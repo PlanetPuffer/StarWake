@@ -1,0 +1,92 @@
+// The prison barge's fire drums (sim/bargefuel.js): off the rack on her stern, astern; they stop, burn and go out, hurt whoever flies in,
+// go off early when shot, hers with them; and none is left once she is gone. And that nobody finds a place by her where nothing comes.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FIRE_DRUMS, asternOf, fireAt, rackEnd } from '../src/sim/bargefuel.js';
+import { TURNS } from '../src/sim/bargeturns.js';
+import { V, meet, on, said, shoot } from './bargelinekit.js';
+
+const ASTERN = V(0, 60, 800), wants = ['fuel'], { rolls, burns, each } = FIRE_DRUMS;
+const rolled = (m) => on(m, 12, () => m.ai.fuel.out.length === each);
+
+test('from her third stage, at one dead astern: every drum off the end of its rack, one after another', () => {
+  const early = meet(ASTERN, { stage: 2, wants });
+  on(early, 6);
+  assert.equal(said(early, 'rattles').length, 0);
+  const m = meet(ASTERN, { stage: 3, wants });
+  assert.ok(asternOf(m.boss, m.sim.player.flight));
+  const gone = new Set();
+  assert.ok(on(m, 12, () => {
+    for (const d of m.ai.fuel.out) if (!gone.has(d)) { gone.add(d); assert.ok(d.from.distanceTo(rackEnd(m.boss, V())) < 5, 'where the rack ends'); }
+    return gone.size === each;
+  }));
+  assert.equal(m.ai.fuel.left, 0);
+  on(m, 12);
+  assert.equal(m.ai.fuel.left, each, 'and the rack fills');
+});
+
+test('they stop where they are sent, burn there and go out by themselves', () => {
+  const m = meet(ASTERN, { stage: 3, wants });
+  rolled(m);
+  on(m, rolls);
+  const [d] = m.ai.fuel.out, was = d.pos.clone();
+  on(m, 1.5);
+  assert.ok(d.pos.distanceTo(was) < 1 && d.wide > FIRE_DRUMS.wide * 0.9);
+  on(m, rolls + burns + 1);
+  assert.equal(m.ai.fuel.out.length, 0);
+  assert.equal(fireAt(rolls + burns), 0);
+  let mines = 0;
+  m.sim.ordnance.forEachActive((o) => { if (o.fuel) mines++; });
+  assert.equal(mines, 0);
+});
+
+test('one in a fire is hurt, by a little at a time; one beside it is not', () => {
+  for (const [off, harmed] of [[0, true], [FIRE_DRUMS.wide + 60, false]]) {
+    const m = meet(ASTERN, { stage: 3, wants });
+    rolled(m);
+    m.at = null;
+    const fires = m.ai.fuel.out, d = fires[0], f = m.sim.player.flight, away = d.to.clone().sub(m.boss.flight.position).normalize().multiplyScalar(off);
+    const spot = d.to.clone().add(off ? V(0, 1, 0).multiplyScalar(off + 60).add(away) : away);
+    m.hurt = 0;
+    on(m, 6, () => false, { each: () => f.position.copy(spot) });
+    assert.equal(m.hurt > 0, harmed, `${off}: ${m.hurt}`);
+    assert.ok(m.hurt < 120);
+  }
+});
+
+test('one shot goes off early, sets off those beside it, and hurts her own there', () => {
+  const m = meet(ASTERN, { stage: 3, wants });
+  assert.ok(on(m, 12, () => m.ai.fuel.out.length >= 3 && m.ai.fuel.out[2].t > 0.2));
+  const own = m.sim.enemies.length, d = m.ai.fuel.out[0];
+  assert.ok(own > 0);
+  let n = 0;
+  assert.ok(on(m, 2, () => said(m, 'early').length > 0, { each: () => { if (n++ % 6 === 0) shoot(m, d.pos.clone().add(V(0, 60, 0)), d.pos, d.o.vel); } }));
+  assert.ok(!m.ai.fuel.out.includes(d));
+});
+
+test('nowhere by her is a place to sit: astern of her tower and hard by her flank, something comes at you within each half minute', () => {
+  for (const at of [ASTERN, V(400, -20, 40), V(-400, -20, 40)]) {
+    const m = meet(at, { stage: 3, wants: ['grip', 'broadside', 'fuel', 'rockets', 'scrap'] });
+    let quiet = 0, most = 0;
+    const begins = new Set(['lights', 'rattles', 'stands', 'scrap', 'opens', 'riot']);
+    let had = 0;
+    on(m, 60, () => false, { each: () => { const now = m.events.filter((e) => begins.has(e.what)).length; quiet = now > had ? 0 : quiet + 1 / 60; had = now; most = Math.max(most, quiet); m.boss.dmg.hull = m.boss.dmg.hullMax * 0.49; m.boss.phase = 3; } });
+    assert.ok(most < 30, `${at.toArray()}: ${most.toFixed(0)} s of nothing`);
+    assert.ok(said(m, at === ASTERN ? 'rattles' : 'lights').length > 0, `${at.toArray()}`);
+  }
+});
+
+test('two that hold or close a way are never on at once, and there is a gap between them', () => {
+  const m = meet(V(-500, 60, 100), { stage: 3, wants: ['grip', 'broadside', 'fuel', 'rockets', 'line'], sector: 8 });
+  m.ai.rockets.winds = 0;
+  let was = null, ended = -1e9, begun = 0;
+  on(m, 60, () => false, { each: () => {
+    m.boss.dmg.hull = m.boss.dmg.hullMax * 0.49; m.boss.phase = 3;
+    const { on: now } = m.ai.turns, { grip, broadside, fuel } = m.ai;
+    assert.ok([grip, broadside, fuel].filter((a) => a.mode !== 'rest').length <= 1);
+    if (now && !was) { begun++; assert.ok(m.sim.time - ended > TURNS.gap - 0.1 || m.ai.turns.ended !== ended, `${now}`); }
+    if (!now && was) ended = m.ai.turns.ended;
+    was = now;
+  } });
+  assert.ok(begun >= 3, `${begun}`);
+});

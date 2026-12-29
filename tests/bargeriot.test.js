@@ -1,0 +1,114 @@
+// The prison barge's riot line (sim/bargeriot.js): out of her hatch and clear of her, how many, their plates, how it breaks up, and that
+// it can be passed.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MAX_ENEMIES } from '../src/sim/world.js';
+import { clearLine } from '../src/sim/bargebeam.js';
+import { PLATE, RIOT, plateStands, plateTakes } from '../src/sim/bargeriot.js';
+import { V, meet, on, said, shoot } from './bargelinekit.js';
+
+const AT = V(620, 60, -420);
+const line = (m) => m.ai.line.ships.filter((s) => s.alive);
+const stands = (m) => on(m, 25, () => m.ai.line.mode === 'stands');
+
+test('six to nine of them, never past the most ships in a fight', () => {
+  const sizes = new Set();
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const m = meet(AT, { wants: ['line'], seed });
+    assert.ok(stands(m), 'it comes');
+    const n = m.ai.line.ships.length;
+    assert.ok(n >= RIOT.least && n <= 9);
+    assert.ok(m.sim.enemies.filter((e) => e.alive && !e.mount).length <= MAX_ENEMIES);
+    sizes.add(n);
+  }
+  assert.ok(sizes.size > 1, `${[...sizes]}: not the same every time`);
+});
+
+test('in her first stage and in her last none is called out', () => {
+  for (const stage of [1, 4]) {
+    const m = meet(AT, { stage, wants: ['line'] });
+    on(m, 8, () => { m.boss.dmg.hull = m.boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01); return false; });
+    assert.equal(said(m, 'riot').length, 0, `stage ${stage}`);
+  }
+});
+
+test('they come out of the hatch and never through anything of hers', () => {
+  const m = meet(AT, { wants: ['line'] }), was = new Map();
+  let first = null;
+  assert.ok(on(m, 25, () => m.ai.line.mode === 'stands', { each: () => {
+    for (const s of line(m)) {
+      const p = s.flight.position.clone(), from = was.get(s.id);
+      if (from && !(s.mount?.shut)) assert.ok(clearLine(m.boss, from, p, 0), `${p.clone().sub(m.boss.flight.position).toArray().map(Math.round)}`);
+      first ??= p.clone().sub(m.boss.flight.position);
+      was.set(s.id, p);
+    }
+  } }));
+  assert.ok(first.z > 38 * 7 && first.z < 44 * 7 && Math.abs(first.x) < 80, 'the first is seen in the hatch');
+});
+
+test('they stand side by side, nose to you, and come on', () => {
+  const m = meet(AT, { wants: ['line'] });
+  assert.ok(stands(m));
+  on(m, 2.5);
+  const { way, at } = m.ai.line, was = at.clone();
+  for (const s of line(m)) {
+    assert.ok(Math.abs(s.flight.position.clone().sub(at).dot(way)) < 26, 'abreast');
+    assert.ok(V(0, 0, -1).applyQuaternion(s.flight.quaternion).angleTo(way) < 0.5, 'their noses to you');
+  }
+  on(m, 2);
+  assert.ok(m.ai.line.at.distanceTo(was) > 40, 'it comes on');
+});
+
+test('a plate slows a shot from ahead, takes none from behind or above, and breaks; the ship is never untouchable', () => {
+  const m = meet(AT, { wants: ['line'] });
+  stands(m);
+  const [s] = line(m), nose = V(0, 0, -1).applyQuaternion(s.flight.quaternion), full = s.riot.plate;
+  assert.ok(plateTakes(s, 10, nose.clone().multiplyScalar(-500)) > 0, 'some goes through');
+  assert.ok(s.riot.plate < full);
+  assert.equal(plateTakes(s, 10, nose.clone().multiplyScalar(500)), 10, 'from behind');
+  assert.equal(plateTakes(s, 10, V(0, -500, 0).applyQuaternion(s.flight.quaternion)), 10, 'from above');
+  const through = plateTakes(s, 1000, nose.clone().multiplyScalar(-500));
+  assert.ok(through >= 1000 - PLATE.hull * m.sim.difficulty.hull, 'a heavy shot breaks it and goes on');
+  assert.ok(!plateStands(s));
+});
+
+for (const [name, off] of [['from the front', (s) => V(0, 0, -1).applyQuaternion(s.flight.quaternion).multiplyScalar(90)], ['from above', () => V(0, 60, 0)]]) test(`one is shot down ${name}, by bolts that fly`, () => {
+  const m = meet(AT, { wants: ['line'] });
+  stands(m);
+  on(m, 1);
+  const s = line(m)[0];
+  let n = 0;
+  assert.ok(on(m, 5, () => !s.alive, { each: () => { if (n++ % 6 === 0) shoot(m, s.flight.position.clone().add(off(s)), s.flight.position, s.flight.velocity, 40); } }), `${s.dmg.hull} of ${s.dmg.hullMax} left, plate ${s.riot?.plate}`);
+});
+
+test('two down and it stands; three down and it breaks up, its plates let go, and those left fight on as rogues do', () => {
+  const m = meet(AT, { wants: ['line'] });
+  stands(m);
+  const ships = [...m.ai.line.ships];
+  const kill = (s) => { let n = 0; assert.ok(on(m, 4, () => !s.alive, { each: () => { if (n++ % 6 === 0) shoot(m, s.flight.position.clone().add(V(0, 60, 0)), s.flight.position, s.flight.velocity, 4000); } })); };
+  kill(ships[0]); kill(ships[1]);
+  assert.equal(m.ai.line.mode, 'stands');
+  kill(ships[2]);
+  on(m, 0.2);
+  assert.equal(said(m, 'breaks').length, 1);
+  assert.equal(m.ai.line.mode, 'rest');
+  const left = ships.filter((s) => s.alive), was = left.map((s) => s.flight.position.clone());
+  assert.ok(left.length >= 3 && left.every((s) => !s.riot && s.side === m.boss.side));
+  assert.ok(m.ai.line.dropped.length > 0, 'plates let go');
+  on(m, 3);
+  assert.equal(m.ai.line.dropped.length, 0, 'and gone');
+  assert.ok(left.every((s, i) => !s.alive || s.flight.position.distanceTo(was[i]) > 30), 'they fly');
+});
+
+test('it can be passed: one who goes round it is behind it before it has turned', () => {
+  const m = meet(AT, { wants: ['line'] });
+  stands(m);
+  on(m, 2);
+  m.at = null;
+  const f = m.sim.player.flight, { way } = m.ai.line, start = m.ai.line.at.clone().addScaledVector(way, 220);
+  f.position.copy(start);
+  const side = way.clone().cross(V(0, 1, 0)).normalize();
+  let behind = false;
+  on(m, 7, () => (behind ||= f.position.clone().sub(m.ai.line.at).dot(m.ai.line.way) < 0), { each: (t) => f.position.copy(start).addScaledVector(side, Math.min(190, 110 * t)).addScaledVector(way, -110 * Math.max(0, t - 1.7)) });
+  assert.ok(behind);
+});

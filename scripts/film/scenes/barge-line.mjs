@@ -12,7 +12,7 @@ const at = () => b.flight.position;
 const by = (x, y, z) => v(x, y, z).applyQuaternion(b.flight.quaternion).add(at());
 const line = () => ai.line.ships.filter((s) => s.alive);
 const alone = () => { for (const e of sim.enemies) if (e !== b && e.mount?.host !== b && !e.riot) e.alive = false; };
-const shootAt = (p, vel, from = f.position) => { const way = p.clone().addScaledVector(vel, p.distanceTo(from) / 1000).sub(from).normalize(); sim.projectiles.spawn({ pos: from.clone().addScaledVector(way, 14), vel: way.multiplyScalar(1000), damage: 60, owner: 'player', by: sim.player.id, life: 2 }); };
+const shootAt = (p, vel, from = f.position) => { const way = p.clone().addScaledVector(vel, p.distanceTo(from) / 1000).sub(from).normalize(); sim.projectiles.spawn({ pos: from.clone().addScaledVector(way, 14), vel: way.multiplyScalar(1000), damage: 60, owner: 'player', by: sim.player.id, life: 2, radius: 1 }); };
 const put = (place) => { f.position.copy(by(...place)); f.velocity.copy(b.flight.velocity); point(at()); };
 
 /** She is in and under way, you at `place` in her frame, in stage `stage`; nothing of hers begins till a scene lets it. */
@@ -62,7 +62,7 @@ export const SCENES = {
     fly: on(() => {
       f.velocity.set(0, 0, 0);
       const { ships } = ai.line, due = [0.8, 1.7, 2.6].filter((s) => t > s).length, down = ships.filter((s) => !s.alive).length;
-      if (down < due) { const s = line()[Math.floor(line().length / 2)]; sim.projectiles.spawn({ pos: s.flight.position.clone().add(v(0, 34, 0)), vel: s.flight.velocity.clone().add(v(0, -900, 0)), damage: 4000, owner: 'player', by: sim.player.id, life: 1 }); }
+      if (down < due) { const s = line()[Math.floor(line().length / 2)]; sim.projectiles.spawn({ pos: s.flight.position.clone().add(v(0, 34, 0)), vel: s.flight.velocity.clone().add(v(0, -900, 0)), damage: 4000, owner: 'player', by: sim.player.id, life: 1, radius: 1 }); }
     }),
     eye: () => { const { at: p, way } = ai.line, side = v(-way.z, 0, way.x); return base ??= p.clone().addScaledVector(way, 170).addScaledVector(side, 70).add(v(0, 30, 0)); }, at: () => ai.line.at,
   },
@@ -76,7 +76,7 @@ export const SCENES = {
     words: 'Then fire in that order. The gap between her two decks is the way through', seconds: 6, rigid: true, seat: true, hud: 'comms',
     set: () => { meet(FLANK); ai.broadside.wait = 0; till(FLANK, () => ai.broadside.mode === 'lights' && ai.broadside.t > 1.2); },
     fly: on(() => { // across her side, up or down into the gap
-      const { deck } = ai.broadside, up = t < 1.2 ? 0 : Math.min(1, (t - 1.2) / 0.9) * (deck === 0 ? -48 : 48);
+      const { deck } = ai.broadside, up = t < 1.2 ? 0 : Math.min(1, (t - 1.2) / 0.9) * (deck === 0 ? 27 : -27);
       f.position.copy(by(560, up, 0)); f.velocity.copy(b.flight.velocity); point(by(230, up * 0.6 - 20, 10));
     }),
   },
