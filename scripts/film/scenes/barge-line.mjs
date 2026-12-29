@@ -6,6 +6,7 @@
 import { boss, f, inShip, key, point, sim, steer, sw, v } from '../kit.js';
 
 const SEED = 19, FAR = 1e9; // a belt, its star far off
+let hold = () => {}; // what keeps a scene's squadmate in his place
 let b, ai, t, base, mate, ships; // the barge, what she is doing, seconds into the scene, and what a scene keeps
 const at = () => b.flight.position;
 /** World coordinates of `x, y, z` in her own frame: right, up, astern. */
@@ -100,13 +101,12 @@ export const SCENES = {
       const place = [540, 10, 0], you = [100, 700, 1500];
       meet(you, { mix: { kind: 'squadron', role: 'attack', wing: 1, capital: null } });
       mate = sim.wing[0];
-      const hold = () => { mate.flight.position.copy(by(...place)); mate.flight.velocity.copy(b.flight.velocity); mate.dmg.hull = mate.dmg.hullMax; put(you); };
+      hold = () => { mate.flight.position.copy(by(...place)); mate.flight.velocity.copy(b.flight.velocity); mate.dmg.hull = mate.dmg.hullMax; put(you); };
       ai.broadside.wait = 0;
       for (let k = 0; k < 900 && !(ai.broadside.mode === 'lights' && ai.broadside.t > 0.8); k++) { hold(); sw.advance(1 / 60); }
       if (ai.broadside.who !== mate) throw new Error('not at the wingman');
-      base = hold;
     },
-    fly: on(() => base()),
+    fly: on(() => hold()),
     eye: () => mate.flight.position.clone().add(v(5, 3.4, -10).applyQuaternion(b.flight.quaternion)), at: () => by(330, -14, 170),
   },
 };

@@ -186,7 +186,7 @@ import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.j
 import { endFalses, stepFalses } from './ghostfalse.js';
 import { GHOST_PILOT, GHOST_TEARS, breakVeil, fireGhost, noteGhostHit, outOfPhase } from './ghostfight.js';
 import { beamOn, stepBarge } from './bargefight.js';
-import { plateTakes } from './bargeriot.js';
+import { plateTakes, yetToCome } from './bargeriot.js';
 import { stepSound } from './organfight.js';
 import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
 import { stepLines } from './lineshot.js';
@@ -5873,14 +5873,15 @@ export function createSim({
   }
 
   /**
-   * Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES (a works' guard still on its rail does).
+   * Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES (a works' guard still on its rail does, and all of a prison barge's riot line, from when her hatch opens).
    * A boss in several bodies has left `sim.enemies` (they are its parts) but still counts as the one flier it is.
    */
   function freeEnemies() {
     let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
+    if (sim.boss?.role === 'barge') n += yetToCome(sim.boss.ai.line);
     let fins = 0;
     for (const e of sim.enemies) {
-      if ((e.mount && !e.ai?.holds) || (e.onStrip && e.onStrip.host !== sim.fort?.body) || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet, but for what a sky fortress is sending out
+      if ((e.mount && !e.ai?.holds && !e.riot) || (e.onStrip && e.onStrip.host !== sim.fort?.body) || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet, but for what a sky fortress is sending out
       if (e.role === 'needlefin') fins++;
       else n++;
     }
@@ -6685,7 +6686,7 @@ export function createSim({
         return;
       }
     }
-    if (ship.riot) amount = plateTakes(ship, amount, vel, fromDir ?? shooterPos(by, source)?.clone().sub(ship.flight.position) ?? null); // one of a prison barge's riot line
+    if (ship.riot) amount = plateTakes(ship, amount, vel, fromDir ?? (hitPos && shooterPos(by, source)?.clone().sub(ship.flight.position)) ?? null); // one of a prison barge's riot line (what burns on it comes from nowhere)
     const typed = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), flesh: multiplier(kind, 'creature'), hull: multiplier(kind, ship.class) };
     const edge = by === 'player' ? sim.ship.shieldEdge : 1; // the Bloom's acid edge on a shield (see sides.js BLOOM_EDGE)
     const mult = edge === 1 ? typed : { ...typed, shield: typed.shield * edge };

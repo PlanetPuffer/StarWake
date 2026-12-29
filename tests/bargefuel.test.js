@@ -80,13 +80,21 @@ test('one that goes off early hurts what of hers is beside it: a rogue, and her 
   assert.equal(took[1], 0, 'one farther off is not');
 });
 
-test('nowhere by her is a place to sit: dead astern of her tower and hard on either flank, what is meant for there comes every cycle of it', () => {
-  for (const [at, what, { every }] of [[ASTERN, 'rattles', FIRE_DRUMS], [V(400, -20, 40), 'lights', BROADSIDE], [V(-400, -20, 40), 'lights', BROADSIDE]]) for (const stage of [3, 4]) {
+test('nowhere by her is a place to sit: dead astern of her tower, off either flank and hard against it, what is meant for there comes every cycle of it', () => {
+  for (const [at, what, { every }] of [[ASTERN, 'rattles', FIRE_DRUMS], [V(400, -20, 40), 'lights', BROADSIDE], [V(-400, -20, 40), 'lights', BROADSIDE], [V(264, -10, 40), 'lights', BROADSIDE], [V(-264, -10, 40), 'lights', BROADSIDE]]) for (const stage of [3, 4]) {
     const m = meet(at, { stage, wants: ['grip', 'broadside', 'fuel', 'rockets', 'scrap'] }), came = [0];
     on(m, 50, () => false, { each: (t) => { if (said(m, what).length >= came.length) came.push(t); m.boss.dmg.hull = m.boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01); m.boss.phase = stage; } });
     const gaps = [...came.slice(1), 50].map((t, i) => t - came[i]), cycle = every[stage - 1] + 6; // (its rest, its warning, and as long as it flies or rolls)
     assert.ok(came.length > 3 && gaps.every((g) => g < cycle), `${at.toArray()}, stage ${stage}: ${gaps.map((g) => g.toFixed(0))}, of ${cycle}`);
   }
+});
+
+test('no place in the air for another: nothing rolls, and that took no turn', () => {
+  const m = meet(ASTERN, { stage: 3, wants });
+  assert.ok(on(m, 5, () => said(m, 'rattles').length > 0));
+  while (m.sim.ordnance.spawn({ kind: 'mine', pos: V(0, 9000, 0), vel: V(), life: 60, arm: Infinity, owner: 'enemy' }));
+  on(m, FIRE_DRUMS.tell + 0.1);
+  assert.deepEqual([said(m, 'rolls').length, m.ai.fuel.mode, m.ai.turns.on, m.ai.turns.last], [0, 'rest', null, null]);
 });
 
 test('two that hold or close a way are never on at once, and there is a gap between them', () => {

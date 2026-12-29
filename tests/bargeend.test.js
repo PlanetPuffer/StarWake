@@ -116,13 +116,18 @@ function fells({ sim, boss, on }) {
 }
 
 test('killed as her line stands and her fire drums burn: the drums go with her at once, her line goes dark and bursts, and none of it is drawn or burns over the store', () => {
-  const it = amid('line'), { sim, m, on, shows } = it, ships = [...it.ai.line.ships];
+  const it = amid('line'), { sim, m, on, shows, scene } = it, ships = [...it.ai.line.ships];
   assert.deepEqual(shows().slice(0, 3), WAVES);
   fells(it);
   let mines = 0;
   sim.ordnance.forEachActive((o) => { if (o.fuel) mines++; });
   assert.equal(mines, 0, 'not one drum');
+  const plates = scene.getObjectByName('barge plates'), first = () => { const at = new THREE.Matrix4(); plates.getMatrixAt(plates.count - 1, at); return V().setFromMatrixPosition(at); };
+  it.ai.line.dropped.push({ pos: V(0, 500, 0), vel: V(0, -26, 0), turn: new THREE.Quaternion(), t: 0, salt: 3, broke: false });
+  on(DT);
+  const fell = first();
   on(0.5);
+  assert.ok(first().y < fell.y - 10, 'a plate in the air falls on');
   m.at = null;
   sim.player.flight.position.copy(it.ai.fuel.out[0].pos); // where one burned
   m.hurt = 0;

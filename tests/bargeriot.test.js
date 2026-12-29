@@ -5,23 +5,74 @@ import assert from 'node:assert/strict';
 import { MAX_ENEMIES } from '../src/sim/world.js';
 import { clearLine } from '../src/sim/bargebeam.js';
 import { PLATE, RIOT, plateStands, plateTakes } from '../src/sim/bargeriot.js';
-import { V, meet, on, said, shoot } from './bargelinekit.js';
+import { V, forMate, meet, on, said, shoot } from './bargelinekit.js';
 
 const AT = V(620, 60, -420);
 const line = (m) => m.ai.line.ships.filter((s) => s.alive);
 const stands = (m) => on(m, 25, () => m.ai.line.mode === 'stands');
 
-test('six to nine of them, never past the most ships in a fight', () => {
+test('six or seven of them in a plain sector, never past the most ships in a fight', () => {
   const sizes = new Set();
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const m = meet(AT, { wants: ['line'], seed });
     assert.ok(stands(m), 'it comes');
     const n = m.ai.line.ships.length;
-    assert.ok(n >= RIOT.least && n <= 9);
+    assert.ok(n >= RIOT.least && n <= 7);
     assert.ok(m.sim.enemies.filter((e) => e.alive && !e.mount).length <= MAX_ENEMIES);
     sizes.add(n);
   }
   assert.ok(sizes.size > 1, `${[...sizes]}: not the same every time`);
+});
+
+test('eight or nine now and then from sector 8, where the field has room for them', () => {
+  const sizes = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
+    const m = meet(AT, { wants: ['line'], seed, sector: 8, wing: 3 });
+    assert.ok(on(m, 25, () => said(m, 'riot').length > 0));
+    return m.ai.line.size;
+  });
+  assert.ok(sizes.every((n) => n >= RIOT.least && n <= 9) && sizes.some((n) => n > 7), `${sizes}`);
+});
+
+test('their places in the field are kept from when the hatch opens: whatever else comes finds no room past the most there may be', () => {
+  const m = meet(AT, { wants: ['line'] }), { sim } = m;
+  let more = 0;
+  assert.ok(on(m, 25, () => m.ai.line.mode === 'stands', { each: () => { if (said(m, 'riot').length && sim.spawnGroup('dart', V(0, 900, 0), 1, undefined, undefined, { fenced: true }) > 0) more++; } }));
+  const flying = sim.enemies.filter((e) => e.alive && !e.mount).length;
+  assert.ok(flying <= MAX_ENEMIES, `${flying} in all, ${more} of them others`);
+  assert.equal(m.ai.line.ships.length, m.ai.line.size, 'and all of hers came');
+});
+
+test('three down while the last are still in the yard: all come out, then it breaks up', () => {
+  const m = meet(AT, { wants: ['line'] });
+  assert.ok(on(m, 25, () => line(m).filter((s) => !s.mount).length >= 3 && line(m).some((s) => s.mount)));
+  for (const s of line(m).filter((s) => !s.mount).slice(0, 3)) shoot(m, s.flight.position.clone().add(V(0, 40, 0)), s.flight.position, s.flight.velocity, 4000);
+  assert.ok(on(m, 1, () => m.ai.line.ships.filter((s) => !s.alive).length >= 3), 'three down');
+  assert.ok(line(m).some((s) => s.mount), 'with some in the yard');
+  assert.ok(on(m, 6, () => said(m, 'breaks').length > 0));
+  assert.equal(m.ai.line.mode, 'rest');
+  assert.ok(line(m).length > 0 && line(m).every((s) => !s.riot && !s.mount));
+});
+
+test('whoever it comes at falls: it turns on you', () => {
+  const m = meet(V(-620, 60, -420), { wants: ['line'], wing: 1 }), { mate, keeps } = forMate(m, 'line', AT);
+  assert.ok(on(m, 25, () => m.ai.line.mode === 'stands', { each: keeps }));
+  assert.equal(m.ai.line.who, mate);
+  mate.alive = false;
+  m.at = null;
+  const off = () => m.ai.line.way.angleTo(m.sim.player.flight.position.clone().sub(m.ai.line.at)), was = off();
+  on(m, 4);
+  assert.equal(m.ai.line.who, m.sim.player);
+  assert.ok(off() < was - 0.5, `${was} to ${off()}`);
+});
+
+test('what burns on one goes round its plate', () => {
+  const m = meet(AT, { wants: ['line'] });
+  stands(m);
+  const [s] = line(m), { plate } = s.riot, had = s.dmg.hull + s.dmg.shield;
+  s.burn = { dps: 5, left: 0.5, puff: 1, kind: null };
+  on(m, 0.6);
+  assert.ok(s.dmg.hull + s.dmg.shield < had);
+  assert.equal(s.riot.plate, plate);
 });
 
 test('in her first stage and in her last none is called out', () => {

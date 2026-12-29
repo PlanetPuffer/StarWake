@@ -62,7 +62,7 @@ begins on somebody she holds.
   you circle faster than she turns), for as long as that takes and 7 s more; where there is room (see Built, her course).
 - **Rocket drums** (PR 2): eight rockets a drum, one after another, that can be shot down; a drum refills in 9 s. The drums take turns: 0.9 s to bear, a rocket every 0.42 s, 3.4 to 2.2 s
   by stage to the next one's. 215 a second, turning at 1 radian a second for 6.5 s; 12 damage each before the sector's scale; from 150 to 1,100 off.
-- **Broadside** (PR 3): from stage 2, every 13, 11, 9 s, at one off either flank, 20 to 620 out from it and within 34 degrees over or under. The cell windows of that side light from bow to stern, 2 s before
+- **Broadside** (PR 3): from stage 2, every 13, 11, 9 s, at one off either flank, up to 620 out from it and within 34 degrees over or under. The cell windows of that side light from bow to stern, 2 s before
   each fires, over 1.3 s; then they fire in that order, three rounds each, 330 a second, 15 damage each before the sector's scale. Two sheets, one from each deck: one is laid where you will be half a second before the first
   shot, the other opens away from it; the gap between the two is the way through.
 - **Corkscrew** (PR 2): a drum's eight at once, winding round one line; through the middle or wide of it. In place of a salvo every 16 s, 12 in her last stage, at one 300 to 950 off. The drum spins
@@ -80,7 +80,7 @@ And the emitter can be shot off for good.
 
 ## 5. Her waves
 
-- **The riot line** (PR 3): in stages 2 and 3, the first 1 to 3.5 s into stage 2, another 34 s after the last has none left. Six or seven small rogue ships, eight or nine from sector 8 where the field has room, come out of the hatch at the back of her yard three
+- **The riot line** (PR 3): in stages 2 and 3, the first 1 to 3.5 s into stage 2, another 34 s after the last has none left. Six or seven small rogue ships, up to nine from sector 8 where the field has room, come out of the hatch at the back of her yard three
   abreast, draw up side by side over her, 20 apart, and come on at 62 a second behind riot plates, turning slowly (0.32 a second), firing within 480. A plate stops 65% of what comes from within 65 degrees of its ship's nose, up to 26 before the sector's
   scale, and breaks. With three down, or 18 s after it drew up, the line breaks up, the plates are let go, and those left fight as any rogue does.
 - **The elites** (PR 4): two, flying as a pair, their ships drawn from the rogues' own pool each time. (The pair is our pick, for the owner to confirm.)
@@ -171,10 +171,11 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 
 - **One at a time** (`bargeturns.js`): the holding beam, the corkscrew, the broadside, the fire drums and the riot line as it comes out take turns, 1.2 s apart, and none comes twice running at the same ship while another could come between (after 9 s it may).
   One called off before it fired took no turn. Nothing that holds or closes a way begins at one with a fire or the line close by. Her scrap guns and salvos keep clocks of their own.
-- **How many ride in the line** (the coordinating session's ruling): six or seven in a plain sector, eight or nine only where the field has room; the most ships in a fight stays as it is. Darts, and from sector 6 strafers two times in five. Killed for points once each, however
-  often a line comes. Her fall ends them as an Organ's guards are ended: dark, each bursting in its turn.
-- **A plate slows, never blocks**: from above, from the side and from behind it does nothing, a heavy shot goes on through what is left of it, and heat goes round it.
-- **The broadside covers her flanks** close in, where no drum sees, and the fire drums her stern, behind the tower: at rest at any of the three, what is meant for there comes every cycle of it. Every shot leaves a window you see lit and passes through
+- **How many ride in the line** (the coordinating session's ruling): six or seven in a plain sector, eight or nine now and then from sector 8 where the field has room; the most ships in a fight stays as it is, and the line's places in it are kept from when the hatch opens. Darts, and from sector 6 strafers two times in five. Killed for points once each, however
+  often a line comes. If whoever it comes at falls, it turns on you. Her fall ends them as an Organ's guards are ended: dark, each bursting in its turn.
+- **A plate slows, never blocks**: from above, from the side and from behind it does nothing, a heavy shot goes on through what is left of it, and what burns on the ship goes round it.
+- **The broadside covers her flanks** close in, where no drum sees, and the fire drums her stern, behind the tower: at rest dead astern, off a flank or hard against it, what is meant for there comes every cycle of it (touching her ribs, most of the shots pass by). Two places are left where only the riot line comes, and nothing in her
+  last stage, to one who could stay there as she turns: close under her (120 to 300 below), and off the quarter of her stern, by the end of her cell block. Every shot leaves a window you see lit and passes through
   nothing of hers. Each window the sim fires from is a pane of glass that is drawn and can be seen from outside (tested against her triangles).
 - **A fire drum is one of the world's mines**, so that any shot finds it. It hurts her own as well, the riot line and her hull.
 - **Whom they go for**: a squadmate one time in four, as every boss's attacks; he is told, and it is said in the comms whose it is. None begins at one she cannot see; a broadside or fire drums not yet gone are called off as you cloak, and

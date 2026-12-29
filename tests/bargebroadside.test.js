@@ -1,5 +1,5 @@
 // The prison barge's broadside (sim/bargebroadside.js): each shot out of a window seen lit, in the order they lit, through nothing of hers;
-// the gap between the two sheets is safe and the sheets are not; whom it is for, and when it may not begin.
+// the gap between the two sheets is safe and the sheets are not; when it may not begin. (Whom it is for: bargewhom.test.js.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Ray } from 'three';
@@ -75,7 +75,7 @@ test('one who stays is hit; one who moves into the gap between the decks is not'
   assert.equal(goes.hurt, 0, 'the gap is');
 });
 
-test('not at one off her bow, dead astern or hard against her, nor in her first stage; nor at one she holds', () => {
+test('not at one off her bow or dead astern, nor in her first stage; nor at one she holds', () => {
   for (const [at, stage] of [[V(0, 60, -900), 2], [V(0, 60, 900), 2], [V(420, -20, 0), 1]]) {
     const m = meet(at, { stage, wants });
     on(m, 6);
@@ -87,16 +87,4 @@ test('not at one off her bow, dead astern or hard against her, nor in her first 
   on(m, 20, () => false, { each: () => { if (m.ai.grip.mode !== 'rest') { m.ai.broadside.wait = 0; if (m.ai.broadside.mode !== 'rest') both++; } } });
   assert.ok(said(m, 'finds').length > 0);
   assert.equal(both, 0);
-});
-
-test('one gone out of sight before it is laid: her windows go dark, and that took no turn', () => {
-  const m = meet(V(420, -20, 0), { wants });
-  assert.ok(on(m, 5, () => m.ai.broadside.mode === 'lights'));
-  m.at = V(0, 0, 9000);
-  on(m, 0.3, () => false, { each: () => { m.ai.seen = false; } });
-  if (m.ai.broadside.mode !== 'rest') m.sim.player.alive = false;
-  on(m, 0.2);
-  assert.equal(m.ai.broadside.mode, 'rest');
-  assert.equal(m.ai.turns.on, null);
-  assert.equal(said(m, 'window').length, 0);
 });

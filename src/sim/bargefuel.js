@@ -52,7 +52,6 @@ export function stepFuel(ship, sim, dt, io, { told, turnOf }) {
   const { who } = fuel;
   if (!who.alive || !io.may(who) || (who === sim.player && !ai.seen)) return void over(); // no more of them
   if (fuel.t < F.tell) return;
-  fuel.mode = 'rolls';
   const gone = F.each - fuel.left;
   if (fuel.left > 0 && fuel.t >= F.tell + gone * F.apart) {
     const f = io.aim(who), from = rackEnd(ship, new Vector3()), to = io.ahead(f.position, f.velocity, turnOf(who), F.rolls * 0.8, new Vector3()), way = _u.copy(to).sub(from).normalize();
@@ -61,7 +60,8 @@ export function stepFuel(ship, sim, dt, io, { told, turnOf }) {
     to.addScaledVector(side, wide * Math.cos(a)).addScaledVector(_off.crossVectors(way, side), wide * Math.sin(a)).addScaledVector(way, (gone % 3 - 1) * 30);
     if (io.stop(from, to, _hit)) to.copy(_hit).lerp(from, 0.08);
     const o = io.fuel(ship, from, { life: F.rolls + F.burns + 1, blast: F.blast, damage: F.boom });
-    if (!o) return void over();
+    if (!o) return void over(); // no place in the air for another
+    fuel.mode = 'rolls';
     fuel.out.push({ o, serial: o.serial, from, to, pos: from.clone(), t: 0, wide: 0, beat: 0, goes: Infinity });
     Object.assign(fuel, { left: fuel.left - 1, shift: 1 });
     told(ai, 'rolls', from, who);

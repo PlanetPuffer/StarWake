@@ -89,7 +89,7 @@ export function createBargeFire(group) {
         unwinds(barge.ai.rockets.screw, light);
         windows(barge.ai.broadside, poseOf(barge), light);
       }
-      wave.sync(last, barge !== null, Math.max(0, left), time, poseOf, light);
+      wave.sync(last, barge !== null, Math.max(0, left), barge ? 0 : after, time, poseOf, light);
       light.end(time);
       mesh.count = n;
       mesh.visible = n > 0;

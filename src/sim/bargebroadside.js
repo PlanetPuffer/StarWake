@@ -16,7 +16,7 @@ const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * out from each other by `splay`; a shot strays by up to `strays` in its own; along her, the windows draw in to `bunches` of the way from one to the next at the mark, no hole where a rib hides some, each round between the one before's ways, none turned more than `turns`.
  * `damage` before the sector's scale.
  */
-export const BROADSIDE = Object.freeze({ from: 2, first: 3, every: Object.freeze([0, 13, 11, 9]), near: 20, reach: 620, past: 60, high: 34 * DEG, tell: 2, runs: 1.3, stands: 0.5, rounds: 3, apart: 0.18, speed: 330, long: 800, splay: 2.4 * DEG, strays: 0.35 * DEG, bunches: 0.5, turns: 30 * DEG, damage: 15 });
+export const BROADSIDE = Object.freeze({ from: 2, first: 3, every: Object.freeze([0, 13, 11, 9]), near: 0, reach: 620, past: 60, high: 34 * DEG, tell: 2, runs: 1.3, stands: 0.5, rounds: 3, apart: 0.18, speed: 330, long: 800, splay: 2.4 * DEG, strays: 0.35 * DEG, bunches: 0.5, turns: 30 * DEG, damage: 15 });
 const { tell, runs, rounds, apart, speed, long } = BROADSIDE;
 const ENDS = runs + (rounds - 1) * apart, FLIES = 1; // its last shot, after its first; and how long it is hers still, its shots on their way
 const SIDES = [1, -1], bow = Math.min(...WINDOWS[1].map(({ at }) => at[2])) * UNIT, stern = Math.max(...WINDOWS[1].map(({ at }) => at[2])) * UNIT;

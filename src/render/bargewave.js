@@ -7,12 +7,12 @@ import { RACK, UNIT } from '../gen/warships/bargelayout.js';
 import { PLATE_UNIT, fireDrum, riotPlate } from '../gen/warships/bargesmall.js';
 import { createKit } from '../gen/shipkit/kit.js';
 import { FIRE_DRUMS } from '../sim/bargefuel.js';
-import { PLATE, plateStands } from '../sim/bargeriot.js';
+import { DROPS, PLATE, plateStands } from '../sim/bargeriot.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { shipMaterial } from './kitship.js';
 
 const PLATES = 24, DRUMS = 2 * RACK.holds; // the most of each: a line's plates standing and dropped; a rackful and those out
-const FALLS_FOR = 1.4, ROUND = 1.42 * UNIT; // a plate dropped is seen so long (bargeriot.js); half as thick as a drum is
+const ROUND = 1.42 * UNIT; // half as thick as a drum is
 const paints = Object.fromEntries(Object.entries({ flesh: 0, bar: 0, heat: 0, skin: 0, fibre: 0, ...BARGE.look.paints }).map(([slot, hex]) => [slot, new Color(hex)]));
 
 /** The fires: each a round of flame turned to your eye, white at its heart, torn and dark at its rim, rising in tongues; thin where you are in it. Laid over the picture as much as added to it. */
@@ -64,8 +64,8 @@ export function createBargeWave(group) {
   const putDrum = (pos, q, rolled) => { if (nd < DRUMS) drums.setMatrixAt(nd++, _m.compose(pos, _turn.copy(q).multiply(_q.setFromAxisAngle(ACROSS, rolled)).multiply(ONTO), _s.setScalar(UNIT))); };
   const putFire = (pos, wide, seed, strong) => { if (nf < DRUMS) { at.setXYZW(nf, pos.x, pos.y, pos.z, wide); look.setXY(nf++, seed, strong); } };
   return {
-    /** All of `barge`'s: she stands (`here`) or is gone, what she leaves fading, `left` of it (1 to 0). `poseOf` as in bargeview.js; soft light into `light`. */
-    sync(barge, here, left, time, poseOf, light) {
+    /** All of `barge`'s: she stands (`here`) or is gone, what she leaves fading, `left` of it (1 to 0), `after` seconds since. `poseOf` as in bargeview.js; soft light into `light`. */
+    sync(barge, here, left, after, time, poseOf, light) {
       np = nd = nf = 0;
       if (barge) {
         const { line, fuel } = barge.ai;
@@ -76,7 +76,7 @@ export function createBargeWave(group) {
           putPlate(_a.copy(position).addScaledVector(_ahead, PLATE.ahead), quaternion, 1);
           if (s.riot.rang > 0) rings(_a, quaternion, s.riot.rang, light);
         }
-        for (const d of line.dropped) putPlate(d.pos, _turn.copy(d.turn).multiply(_q.setFromAxisAngle(_ahead.set(Math.sin(d.salt), 0.4, Math.cos(d.salt)).normalize(), d.t * (d.broke ? 5 : 2.2))), Math.min(1, 3 * (1 - d.t / FALLS_FOR)));
+        for (const d of line.dropped) if (d.t + after < DROPS) putPlate(_a.copy(d.pos).addScaledVector(d.vel, after), _turn.copy(d.turn).multiply(_q.setFromAxisAngle(_ahead.set(Math.sin(d.salt), 0.4, Math.cos(d.salt)).normalize(), (d.t + after) * (d.broke ? 5 : 2.2))), Math.min(1, 3 * (1 - (d.t + after) / DROPS)));
         if (here) {
           const { position, quaternion } = poseOf(barge), { x, y, first, apart, house: [, door] } = RACK;
           for (let i = 0; i < fuel.left; i++) { // each rolls up as one goes, and the next in rolls out of the house

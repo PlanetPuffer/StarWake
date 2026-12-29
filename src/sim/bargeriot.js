@@ -7,7 +7,7 @@ import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from 'three';
 import { HATCH, UNIT } from '../gen/warships/bargelayout.js';
 import { createMount, stageOf } from './boss.js';
 import { holdMark, markFor, spend } from './bossquarry.js';
-import { begins, mayBegin } from './bargeturns.js';
+import { begins, hemmed, mayBegin } from './bargeturns.js';
 import { clearLine } from './bargebeam.js';
 import { forwardOf } from './flight.js';
 
@@ -22,7 +22,8 @@ export const RIOT = Object.freeze({ from: 2, until: 3, first: Object.freeze([1, 
 const KINDS = ['dart', 'strafer'];
 /** A riot plate, `wide` and `tall` to each side: hits from within `arc` of its ship's nose lose `takes` of what they do to it, till it has had `hull` (before the sector's scale) and breaks. */
 export const PLATE = Object.freeze({ hull: 26, takes: 0.65, arc: 65 * DEG, wide: 9, tall: 10, ahead: 7 });
-const DROPS = 1.4; // a plate let go or broken off is seen for so long
+/** A plate let go or broken off is seen for so long (s). */
+export const DROPS = 1.4;
 
 /** `wait` till the next; `mode` rest, opens, comes (out of the hatch and drawing up), stands; `t` seconds into it; `open` the hatch, 0 to 1; `size` how many, `out` how many have come; `ships` them all; `who` it is for; `at` its middle and `way` its front;
  * `dropped`, plates off their ships: `{ pos, vel, turn, t, broke }`; `places`, one a ship, each paid for once however many lines there are. */
@@ -48,6 +49,9 @@ export function plateTakes(ship, amount, vel, from) {
   riot.rang = 1;
   return amount - stopped;
 }
+
+/** How many of a line under way have yet to come out: the field keeps their places. */
+export const yetToCome = ({ mode, size, out }) => (mode === 'opens' || mode === 'comes' ? size - out : 0);
 
 /** The controls of one in the line: it is carried by its place in it (stepRiot), and fires as that tells it. */
 const HELD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0.5, boost: false, fire: false }), FIRES = Object.freeze({ ...HELD, fire: true });
@@ -77,6 +81,11 @@ export function stepRiot(ship, sim, dt, io, { told, turnOf }) {
   line.open = Math.max(0, Math.min(1, line.open + (line.mode === 'opens' || (line.mode === 'comes' && line.out < line.size) || line.ships.some((s) => s.alive && s.ai.ride < R.ride) ? 1 : -0.6) * (dt / R.opens)));
   if (line.mode === 'rest') return void rest();
   line.t += dt;
+  if (!line.who.alive && sim.player.alive && line.who !== sim.player) { // whoever it was for is down: you are next
+    line.who = sim.player;
+    for (const s of line.ships) s.ai.quarry = null;
+    if (line.mode === 'stands') told(ai, 'wall', line.at, line.who);
+  }
   const who = line.who.alive && io.may(line.who) ? line.who : null, flight = who ? io.aim(who) : null;
   if (line.mode === 'opens') {
     if (line.t < R.opens) return;
@@ -87,7 +96,8 @@ export function stepRiot(ship, sim, dt, io, { told, turnOf }) {
   for (const s of line.ships) if (s.alive) alive++;
   const fell = line.out - alive;
   for (const s of line.ships) if (s.alive && s.mount) rideOut(s);
-  if (fell >= R.breaks || (line.mode === 'stands' && line.t >= R.holds) || (line.out === line.size && alive === 0)) return void breakUp();
+  const riding = line.ships.some((s) => s.alive && s.mount); // it does not break up with one of them still in the yard
+  if ((fell >= R.breaks && !riding) || (line.mode === 'stands' && line.t >= R.holds) || (line.out === line.size && alive === 0)) return void breakUp();
   if (line.out === 0) return;
 
   // The wall itself: over her till all are out and drawn up, then on after its mark, round her hull if she is between them.
@@ -121,15 +131,14 @@ export function stepRiot(ship, sim, dt, io, { told, turnOf }) {
     line.wait = Math.max(0, line.wait - dt);
     const room = line.wait > 0 ? 0 : io.room();
     if (room < R.least) return;
-    const mark = markFor(ship, sim, 'line', { seen: ai.seen, may: (g) => g.position.distanceTo(ship.flight.position) < R.sees });
+    const mark = markFor(ship, sim, 'line', { seen: ai.seen, may: (g) => g.position.distanceTo(ship.flight.position) < R.sees && !hemmed(ai, g) });
     if (!mark || !io.may(mark) || !mayBegin(turns, 'line', mark, sim.time)) return;
     holdMark(ship, 'line', sim.time);
     begins(turns, 'line', mark);
     const most = R.most.findLast(([from]) => (sim.sector ?? 1) >= from)[1];
     Object.assign(line, { mode: 'opens', t: 0, out: 0, who: mark, size: Math.min(room, rng.int(R.least, most)), role: (sim.sector ?? 1) >= R.later && rng.next() < R.heavy ? KINDS[1] : KINDS[0], ships: [] });
-    told(ai, 'riot', _a.copy(rideAt(0, 0.4, _b)).applyQuaternion(f0().quaternion).add(f0().position), mark);
+    told(ai, 'riot', _a.copy(rideAt(0, 0.4, _b)).applyQuaternion(ship.flight.quaternion).add(ship.flight.position), mark);
   }
-  function f0() { return ship.flight; }
 
   /** The next row starts out of the back of the hatch. */
   function row() {
@@ -199,7 +208,6 @@ export function stepRiot(ship, sim, dt, io, { told, turnOf }) {
     let left = 0;
     for (const s of line.ships) {
       if (!s.alive) continue;
-      if (s.mount) return; // not with one of them still in the yard
       if (s.riot.plate > 0) drop(line, s, false);
       s.riot = null;
       left++;
