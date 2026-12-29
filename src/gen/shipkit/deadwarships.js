@@ -64,7 +64,7 @@ function* hulk(k, { half: H, bay: BAY, n, side, wounds, bow, stern, stripped, se
     return d <= most ? [x, y, z] : [x * (most / d), y * (most / d), z];
   };
   const ball = ([x, y, z]) => {
-    const c = (Math.min(n - 1, Math.max(0, Math.round((z / R + H) / BAY))) * BAY - H) * R, d = Math.hypot(x, y, z - c), s = (R * 0.95) / d;
+    const c = (Math.min(n - 1, Math.max(0, Math.round((z / R + H) / BAY))) * BAY - H) * R, d = Math.hypot(x, y, z - c), s = (R * 0.94) / d;
     return s >= 1 ? [x, y, z] : [x * s, y * s, c + (z - c) * s];
   };
   const within = (how, draw) => () => k.turned(how, draw);
