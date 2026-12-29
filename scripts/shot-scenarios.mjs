@@ -5898,11 +5898,12 @@ export const SCENARIOS = {
         shots = () => { let n = 0; sim.projectiles.forEachActive(() => n++); return n; }, atIt = () => shots() > 9 && g.exchanges.length > 1;
         ${body}; return 'ok'; })()` });
       const hud = (on) => ({ call: `(() => { document.getElementById('hud').style.display = '${on ? '' : 'none'}'; return 'ok'; })()` });
+      const navy = side === 'hegemony' ? 'Hegemony' : 'Compact';
       const heights = (biome) => [
         { call: `(() => { starwake.run.sectorSeed = ${Number(process.env.SEED ?? 5)}; return starwake.groundWar('push', ${Math.max(8, sector ?? 8)}, true, '${biome}') ? 'ok' : 'FAIL'; })()` }, { wait: 400 }, ...invincible, hud(false),
-        run('till(() => sim.time > 24 && atIt(), 60); look(on(front() - 130, across() * 0.6, 26), on(front() + 60, across(), 10))'), { shot: `${biome}-low`, say: `${biome}: near the ground` },
-        run('till(atIt, 30); look(on(front() - 250, across() * 0.5, 200), on(front() + 60, across() * 0.5, 0))'), { shot: `${biome}-200`, say: `${biome}: from 200 up` },
-        run('till(atIt, 30); look(on(front() - 420, 0, 400), on(front() + 60, 0, 0))'), { shot: `${biome}-400`, say: `${biome}: from 400 up` },
+        run('till(() => sim.time > 24 && atIt(), 60); look(on(front() - 130, across() * 0.6, 26), on(front() + 60, across(), 10))'), { shot: `${biome}-low`, say: `${biome}, you fly for the ${navy}: near the ground` },
+        run('till(atIt, 30); look(on(front() - 250, across() * 0.5, 200), on(front() + 60, across() * 0.5, 0))'), { shot: `${biome}-200`, say: `${biome}, you fly for the ${navy}: from 200 up` },
+        run('till(atIt, 30); look(on(front() - 420, 0, 400), on(front() + 60, 0, 0))'), { shot: `${biome}-400`, say: `${biome}, you fly for the ${navy}: from 400 up` },
         ...(process.env.PITS ? [run('const p = g.field.pits.filter((o) => Math.abs(o.v) < 240).reduce((a, b) => (Math.abs(b.u - front()) - 12 * b.r < Math.abs(a.u - front()) - 12 * a.r ? b : a)); look(on(p.u - 95, p.v + 20, 42), on(p.u, p.v, 0))'), { shot: `${biome}-pit`, say: `${biome}: a great pit` }] : []),
       ];
       if (process.env.BIOMES) return [...launchRun(side, sector), ...process.env.BIOMES.split(',').flatMap(heights)];
