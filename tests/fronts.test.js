@@ -217,6 +217,29 @@ test('shot down in one the run is over as anywhere, and a battle lost is told in
   assert.equal(mergeSummary({ ...summary, fronts: 'x' }).fronts, undefined);
 });
 
+test('leaving or shot down in the fight above one is no battle won or lost: the line, the count and the pay are where they were', () => {
+  const run = { ...runTo('attack'), score: 5000 };
+  for (const dies of [false, true]) {
+    const sim = simOf(run);
+    fly(sim, 2);
+    if (dies) { killPlayer(sim); fly(sim, 4); }
+    assert.equal(sim.groundFight, null);
+    const { summary } = endRun(run, sim, startingProgress(1));
+    assert.deepEqual([summary.fromScore, summary.sectorsCleared, summary.fronts, summary.fromSectors], [500, 0, undefined, 0]);
+    assert.equal(masteryGained(run, sim), masteryGained(run, simOf(run)));
+  }
+});
+
+test('shot down in the middle of one, the battle goes on without you: no pay comes and no gate opens while you are down', () => {
+  const run = { ...runTo('attack'), leg: 'surface', score: 5000 }, sim = build(run);
+  fly(sim, 2);
+  sim.invincible = false;
+  killPlayer(sim);
+  const all = fly(sim, 6);
+  assert.deepEqual([sim.groundFight.over, sim.score, sim.gate, all.some(has('sectorClear'))], [null, 5000, null, false]);
+  assert.equal(endRun(run, sim, startingProgress(1)).summary.fronts, undefined);
+});
+
 test('the sector begun again is the same battle, and its fight above is flown again', () => {
   const run = runTo('attack'), { run: under } = down(run), again = restartSector(under, {});
   assert.deepEqual([again.leg, again.front, again.spaceWaves, again.score], ['space', run.front, 2, run.score]);
