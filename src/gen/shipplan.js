@@ -1049,11 +1049,12 @@ function sporeDesign(r) {
 
 /**
  * A mimic rock: a boulder (rock shards packed round a glowing core, an eye in the gap at the front) or a split
- * rock (two halves closed on a glowing seam, two eyes). Its shards are `rock` material, drawn as the field's rocks.
+ * rock (two halves closed on a glowing seam, two eyes): its bulk, by which it comes apart. A wild one is drawn as one of the
+ * field's own stones with a geode in it (render/geodestone.js), yours as an animal.
  */
 function mimicDesign(r) {
   const parts = [];
-  const shard = (size, pos, opts = {}) => part('shard', 'rock', size, pos, { material: 'rock', seed: r.int(0, 0x7fffffff), ...opts });
+  const shard = (size, pos, opts = {}) => { r.int(0, 0x7fffffff); return part('shard', 'sphere', size, pos, { material: 'dark', ...opts }); };
   const boulder = r.chance(0.5);
   if (boulder) {
     parts.push(spot(1.4, [0, 0, 0]));

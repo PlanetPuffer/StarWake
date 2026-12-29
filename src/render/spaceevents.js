@@ -8,9 +8,7 @@
 // nothing is built or compiled as it comes. In a sector with no event there is nothing; before and after it, nothing is
 // drawn or worked out.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createNoise3D, fbm3 } from '../core/noise.js';
-import { createRng } from '../core/rng.js';
+import { createStone } from './stones.js';
 import { FIXED_DT } from '../platform/loop.js';
 import { COMET, FLARE, burnsAt, halfWidth, shows } from '../sim/spaceevents.js';
 import { stormNoise } from './storm.js';
@@ -266,34 +264,16 @@ function createFlare(sim, root, poseOf) {
   };
 }
 
-/** The comet's lump, about 1 in radius: craggy, its ice pale where it is bare and dark where dust lies on it. */
-function lumpGeometry(seed) {
-  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 16).deleteAttribute('uv').deleteAttribute('normal')), noise = createNoise3D(createRng(seed)), pos = g.attributes.position;
-  const colors = new Float32Array(pos.count * 3), v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    const { x, y, z } = v.fromBufferAttribute(pos, i).normalize();
-    const big = fbm3(noise, x * 1.4, y * 1.4, z * 1.4, { octaves: 2 }), crag = 1 - Math.abs(fbm3(noise, x * 2.4 + 7, y * 2.4, z * 2.4, { octaves: 3 })) * 2;
-    v.multiplyScalar(0.95 + big * 0.36 + crag * 0.07);
-    pos.setXYZ(i, v.x * 1.12, v.y * 0.88, v.z);
-    const ice = 0.07 + 0.36 * ease(0, 0.16, fbm3(noise, x * 2 + 20, y * 2, z * 2, { octaves: 4 }));
-    colors.set([ice * 0.86, ice * 0.95, ice], i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
+let core = null, drawing = 0; // the comet's lump, split to clear ice: made once and kept, its maps while some view (the jump has two) draws it
 /** The comet drawn under `root`: `update(time, quality, alpha)` each frame it is there, `alpha` of the way through the sim's step. */
-function createComet(sim, root) {
+function createComet(sim, root, bake) {
   const group = new THREE.Group();
   group.name = 'comet';
   root.add(group);
   const { u, lay } = createGas(group, 'comet');
-  const ice = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, emissive: 0xa9c4d6, emissiveIntensity: 0.75, transparent: true, opacity: 0 });
-  ice.onBeforeCompile = (shader) => { // its own glow lights the ice, not the dust, so it is a comet under any star
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb;');
-  };
-  const lump = addMesh(group, lumpGeometry(sim.seed), ice, 0);
+  core ??= createStone('ice', 5, { details: [31], face: 512, comet: true, transparent: true, opacity: 0 }); // (it comes up out of the dark)
+  drawing++;
+  const forget = bake(core.bake), lump = addMesh(group, core.geometries[0], core.material, 0);
   lump.name = 'lump';
   lump.scale.setScalar(COMET.radius);
   const glow = addGlow(group, 0xbcd4e4, 0), from = new THREE.Vector3();
@@ -312,15 +292,16 @@ function createComet(sim, root) {
       u.uOn.value = on;
       u.uRun.value = time * TRAIL_RUN;
     },
+    dispose() { forget(); lump.removeFromParent(); if (--drawing === 0) core.letGo(); },
   };
 }
 
 /**
  * What `sim`'s space event looks like, under `root`: `update(time, quality, alpha)` each frame, `alpha` of the way
- * through the sim's step (as it was, when left out). `poseOf(ship)` is where a ship is drawn.
+ * through the sim's step (as it was, when left out). `poseOf(ship)` is where a ship is drawn, `bake` gfx's (see createBakes).
  */
-export function createSpaceEvents(sim, root, poseOf) {
-  const create = () => (sim.space.kind === 'flare' ? createFlare(sim, root, poseOf) : createComet(sim, root));
+export function createSpaceEvents(sim, root, poseOf, bake) {
+  const create = () => (sim.space.kind === 'flare' ? createFlare(sim, root, poseOf) : createComet(sim, root, bake));
   let drawn = sim.space ? create() : null, made = false, part = 1;
   return {
     update(time, quality, alpha = part) {
@@ -331,5 +312,6 @@ export function createSpaceEvents(sim, root, poseOf) {
       made = true;
       if (shows(sim.space)) drawn.update(time, quality, alpha);
     },
+    dispose() { drawn?.dispose?.(); },
   };
 }

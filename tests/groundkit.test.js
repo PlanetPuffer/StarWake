@@ -16,7 +16,7 @@ const { buildShipMesh } = await import('../src/render/ships.js');
 /** A plan of each defence's and each convoy vehicle's model, by its id. */
 const PLANS = (() => {
   const found = {};
-  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'fieldgun']) {
+  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'fieldgun', 'spore', 'mimic']) {
     for (let seed = 1; seed < 40; seed++) {
       const plan = planShip(createRng(seed), role);
       found[groundOf(plan)] ??= plan;
@@ -44,7 +44,7 @@ const moved = (a, b) => a.filter((p, v) => p.distanceTo(b[v]) > 1e-4).length;
 
 test('every defence and vehicle has a model, drawn once', () => {
   assert.deepEqual(Object.keys(PLANS).sort(), Object.keys(GROUND).sort());
-  for (const id of Object.keys(GROUND)) {
+  for (const id of Object.keys(GROUND).filter((id) => id !== 'mimic')) { // (a wild mimic is its field's stone, whole and in petals: geodestone.test.js)
     let meshes = 0;
     build(id).traverse((o) => { if (o.isMesh) meshes++; });
     assert.equal(meshes, 1, id);
@@ -115,7 +115,7 @@ test("a generator's core goes round, and a radar's dish where it is told", () =>
 });
 
 test('however it turns, lifts and opens, it is inside the sphere it is culled by', () => {
-  for (const [id, plan] of Object.entries(PLANS)) {
+  for (const [id, plan] of Object.entries(PLANS).filter(([id]) => id !== 'mimic')) {
     const mesh = build(id), object = hull(mesh), { center, radius } = object.geometry.boundingSphere;
     const poses = plan.pivots ? plan.pivots[0].pitch.flatMap((pitch) => [0, 1.57, 3.14, 4.71].map((yaw) => [yaw, pitch])) : [null];
     for (const glow of [0, 1]) for (const pose of poses) {
@@ -134,15 +134,14 @@ test("a planet site's buildings are drawn in its holder's paint and its nests in
   const THREE = await import('three');
   const { createSites, sitesGeometry } = await import('../src/render/sites.js');
   const { createSim } = await import('../src/sim/world.js');
-  const { BLOOM_PAINT, DEFENCE_PAINTS } = await import('../src/gen/palettes.js');
+  const { DEFENCE_PAINTS } = await import('../src/gen/palettes.js');
   // (a sector with a nest round its hive among its built sites)
   const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
   assert.ok(sim.sites.some((s) => s.nest) && sim.sites.some((s) => !s.nest), 'no nest among built sites');
   const root = new THREE.Group(), sites = createSites(sim, root);
   const meshes = root.children.filter((c) => c.name === 'siteStructures');
   sim.sites.forEach((site, i) => {
-    const flesh = meshes[i].material.userData.u.uPaint.value[SLOTS.indexOf('flesh')].getHex();
-    assert.equal(flesh === new THREE.Color(BLOOM_PAINT.flesh).getHex(), Boolean(site.nest), `${site.kind}: drawn in the wrong paint`);
+    assert.equal(meshes[i].material.customProgramCacheKey().startsWith('bloom-shell'), Boolean(site.nest), `${site.kind}: drawn in the wrong paint`);
     assert.ok(meshes[i].geometry.attributes.slot, `${site.kind}: not drawn from the kit`);
   });
   const i = sim.sites.findIndex((s) => !s.nest), { uPaint } = meshes[i].material.userData.u;

@@ -70,7 +70,9 @@ export function createKit({ fine = true } = {}) {
     if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-9) return;
     const p = here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c];
     if (hides?.(p.slice(0, 3), p.slice(3, 6), p.slice(6))) return;
-    tris.push({ p, uv: grain === 1 ? uv : uv.map((v) => v * grain), slot: slotOf(slot), hot, part, round });
+    const t = { p, uv: grain === 1 ? uv : uv.map((v) => v * grain), slot: slotOf(slot), hot, part, round };
+    tris.push(t);
+    return t;
   };
   /** A shape's triangles: `list` its skin, all wound one way, and `ends` its flat ends. Each is turned to face out (`wound` -1: the skin is wound the wrong way, whatever its shape); its mirror image too, if `both`. */
   const put = (list, both, map = (p) => p, ends = [], wound = 0) => {
@@ -287,6 +289,13 @@ export function createKit({ fine = true } = {}) {
     for (let t = 0; t < p.length / 9; t++) tri([...p.slice(t * 9, t * 9 + 3)], [...p.slice(t * 9 + 3, t * 9 + 6)], [...p.slice(t * 9 + 6, t * 9 + 9)], paint, uv ? [...uv.slice(t * 6, t * 6 + 6)] : [0, 0, 0, 0, 0, 0]);
   }
 
+  /** One face of a thing grown in shell (shellparts.js), its corners wound to face out: `laid` 4 numbers a corner, where it lies on its plate, and `flow` 2, where in the run of its light it is and how fine it is marked. */
+  function grown([a, b, c], paint, laid, flow) {
+    if (mirror) { laid = [...laid.slice(0, 4), ...laid.slice(8), ...laid.slice(4, 8)]; flow = [...flow.slice(0, 2), ...flow.slice(4), ...flow.slice(2, 4)]; }
+    const t = tri(a, b, c, paint, [0, 0, 0, 0, 0, 0]);
+    if (t) Object.assign(t, { laid, flow });
+  }
+
   /** What is drawn so far as `spotsOn` (spots.js) reads it, its faces flat: to pick places on, not to draw. */
   function sketch() {
     const g = new THREE.BufferGeometry(), set = (name, size, of) => g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(tris.flatMap(of)), size));
@@ -314,6 +323,11 @@ export function createKit({ fine = true } = {}) {
     g.setAttribute('slot', new THREE.BufferAttribute(slot, 1));
     g.setAttribute('part', new THREE.BufferAttribute(part, 1));
     g.setAttribute('round', new THREE.BufferAttribute(rounds, 1));
+    if (tris.some((t) => t.laid)) for (const [name, size] of [['laid', 4], ['flow', 2]]) { // what grew in shell: read by its own shader (render/shellcoat.js)
+      const all = new Float32Array(n * 3 * size);
+      tris.forEach((t, i) => { if (t[name]) all.set(t[name], i * 3 * size); });
+      g.setAttribute(name, new THREE.BufferAttribute(all, size));
+    }
     yield;
     // Creases and worn edges a few pieces at a time, cut where one piece ends and the next begins.
     const normals = new Float32Array(n * 9), worn = new Float32Array(n * 9);
@@ -449,8 +463,9 @@ export function createKit({ fine = true } = {}) {
   /** `draw()` only on the fine ship: what is too small to see from far off. */
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
+  const grownPiece = piece((draw) => draw(grown)); // a whole plate, horn or stone of it, whose faces meet smoothly or in an edge
   const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, drape, other }).map(([name, draw]) => [name, piece(draw)]));
-  return { fine, ...pieces, place, turned, mirrored, measured, sized, repainted, coarser, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
+  return { fine, ...pieces, grown: grownPiece, place, turned, mirrored, measured, sized, repainted, coarser, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */

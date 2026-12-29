@@ -12,6 +12,8 @@ globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
 const { buildShipMesh, rimSwatches, RIM_STRENGTH } = await import('../src/render/ships.js');
 
 const painted = (mesh) => mesh.children.map((m) => m.material).filter((m) => ['body', 'accent', 'patch'].includes(m?.name));
+/** …and what grew in shell, wherever it hangs in the mesh. */
+const shelled = (mesh) => { const found = new Set(); mesh.traverse((o) => { if (o.material?.userData.u?.uShell) found.add(o.material); }); return [...found]; };
 const compiled = (material) => {
   const lib = THREE.ShaderLib.standard;
   const shader = { vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, uniforms: THREE.UniformsUtils.clone(lib.uniforms) };
@@ -22,19 +24,23 @@ const compiled = (material) => {
 test("a rimmed hull carries a rim of its colour, added to its light toward the hull's edge, in every finish", () => {
   const hulls = [
     ['carrier', pickPalette(createRng(3), 'raider', 'carrier'), typeColor('carrier').hex, 'clean'], // bump-mapped
-    ['spore', pickPalette(createRng(3), 'creature', 'spore'), TYPE_COLORS.pink.hex, 'flesh'],
+    ['spore', pickPalette(createRng(3), 'creature', 'spore'), TYPE_COLORS.pink.hex, 'flesh'], // grown in shell: its own material
     ['station', wornPalette(createRng(3), null, true), ALLY_COLOR, 'worn'], // your side's: bump-mapped
   ];
   assert.deepEqual(hulls.map(([, p]) => p.finish).sort(), [...RIMMED_FINISHES].sort(), 'a rimmed finish untested');
   for (const [role, palette, color, finish] of hulls) {
     assert.equal(palette.finish, finish, role);
-    const materials = painted(buildShipMesh(planBuilt(createRng(3), role), palette));
+    const mesh = buildShipMesh(planBuilt(createRng(3), role), palette), materials = [...painted(mesh), ...shelled(mesh)];
     assert.ok(materials.length > 0, `${role}: no painted parts`);
     for (const m of materials) {
       assert.equal(!!m.bumpMap, finish !== 'flesh', `${role} ${m.name}: bump map`);
       const shader = compiled(m);
       const want = new THREE.Color(color).multiplyScalar(RIM_STRENGTH);
       assert.deepEqual(shader.uniforms.uRim.value.toArray(), want.toArray(), `${role} ${m.name}`);
+      if (m.userData.u?.uShell) {
+        assert.match(shader.fragmentShader, /totalEmissiveRadiance \+= [^;]*uRim \* pow\( max\( 0\.0, 1\.0 - facing \)/, 'the shell has no rim at its edge');
+        continue;
+      }
       assert.match(shader.fragmentShader, /uniform vec3 uRim;/);
       const at = shader.fragmentShader.indexOf('#include <emissivemap_fragment>');
       const rim = shader.fragmentShader.indexOf('totalEmissiveRadiance += uRim');

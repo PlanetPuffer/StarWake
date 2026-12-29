@@ -156,6 +156,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every triangle,
   paint, part and pose), for a change that moves drawing code and must change nothing seen; mechanisms to share are in
   `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
+- `node tests/tools/shellreach.mjs`: how far each of the Bloom's shelled creatures (rooted ones, a nest's sac and spire, the spore) is drawn past the shape the sim hits it by, at rest, open, aiming and dead, with its triangles, parts and the milliseconds it takes to make; `npm run shot -- shelled --gpu --sheet` (ROOTED=, BIOME=) shows them in those states. `npm run round -- docs/mockups/still-creatures/built.js <out>`: each beside the sheet it was approved from, from the same place.
+- `npm run shot -- mimic --gpu --sheet` (STUFF=ice ENV=ringed): a wild mimic asleep, bursting, awake, biting, struck, from beside, behind and the usual distance. `npm run shot -- still-light --gpu` (BIOMES=, KINDS=, ROUND=): how light the Bloom's rooted creatures, spore and mimic
+  stand against what is behind them, in figures, from where they are fought; the same with that file of scenarios copied into a checkout of the base gives the figures before.
 - `node tests/tools/modelcheck.mjs --from scripts/studio/cairnlife.js --no-tones`: the check on what moves over Cairn and stands on its brink (`src/render/base/craft.js`,
   `cliff.js`). A model with `soup` instead of `draw` is drawn from the base's own shapes. `npm run shot -- baselife --gpu` shows it all from where you fly, two shots a second apart; `npm run film -- cairn-life <out>` films it.
 - `node tests/tools/hiddenfaces.mjs <src/gen/warships/x.js> <EXPORT> [--top 25] [--ways 160] [--clear 8]`: what of a warship's drawing nobody
@@ -375,6 +378,8 @@ whole. Each tool's own header says more.
   what fixing it costs against the pay of defending, and what ten runs of skipping cost; for a change to what brings one or to any price of
   the base. The model is `tests/basepacekit.js`. Its last table: how often an attack breaks the trade port
   and what mending that costs beside what it pays, by the yard.
+- `npm run film -- space-nature <out folder>`: rocks of three stuffs from the seat and shot till they break, a giant's rings down to their rocks, a comet, a nebula and a fight in one, 58 s;
+  `KINDS=sectors,rocks npm run shot -- floating --gpu --sheet`: what floats in space, still, sector by sector. Rocks are `src/render/stones.js` (a field's own by `takeStones`, one apart by `createStone`), checked against the sim's sphere by `tests/stonesgpu.test.js`.
 - `npm run film -- refill-and-sirens <out folder>`: both navies' great rockets and rocket racks firing and filling up again, and Cairn's sirens as an attack begins, by day and night, 35 s.
 - `npm run film -- cairn-reacts <out folder>`: the city as an attack begins, in it, won, in feast and hurt, 52 s. `npm run shot -- cairnalarm --gpu`: the first 30 s of an attack and after it is won, by day and night, from two places; `cairnreacts`: calm,
   feast, hurt, fallen. `npm run gpuframe -- --scenes basefight,basealarm,portfight,portalarm,portcity,portfeast`: what the sirens' beams and a feast cost a frame.
