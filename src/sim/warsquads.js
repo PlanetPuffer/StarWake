@@ -41,8 +41,8 @@ const TRIES = 14;
 const FALLEN = 24;                                 // the last so many that fell here are driven round
 const LIES = 9;
 
-/** The squads of a battle's `armies` over `field` (battlefield.js): `rng` their own stream, `on(a, u)` how far along its way what stands at `u` is for army `a`; `bars(a)` the gun or bunker that keeps the place it is to take from falling, or null; `passed(a, u)` with nobody to come on either side, the nearest of the other army's that has got by whoever is `u` along its way, or null; `walked`: a great walker has the strip's wide side to itself. */
-export function createSquads({ field, armies, rng, on, bars = () => null, passed = () => null, walked = false }) {
+/** The squads of a battle's `armies` over `field` (battlefield.js): `rng` their own stream, `on(a, u)` how far along its way what stands at `u` is for army `a`; `a.bar` the gun or bunker that keeps the place it is to take from falling, or null, and `a.lasts` whether nobody is to come on either side; `passed(a, u)` with nobody to come on either side, the nearest of the other army's that has got by whoever is `u` along its way, or null; `walked`: a great walker has the strip's wide side to itself. */
+export function createSquads({ field, armies, rng, on, passed = () => null, walked = false }) {
   const { at, ways } = field, fallen = [], stands = [];
   const uAt = (a, along) => (a.way > 0 ? along : on(a, along)); // (it is its own way back)
   const place = (v) => { const { x, z } = v.ship.flight.position; v.war.v = at.v(x, z); v.war.u = on(v.war.squad.a, at.u(x, z)); };
@@ -170,7 +170,7 @@ export function createSquads({ field, armies, rng, on, bars = () => null, passed
     return least;
   }
   /** Whether `v` is as near as it goes to one of theirs it can fire at from there. */
-  const stopsFor = (a, v) => { foeAhead(a, v); return stops; };
+  const stopsFor = (a, v) => { foeAhead(a, v); return stops || (a.lasts && v.aim?.kind === 'vehicle' && v.aim.e.alive); };
 
   // ---------- what a squad is about ----------
 
@@ -217,7 +217,7 @@ export function createSquads({ field, armies, rng, on, bars = () => null, passed
     squad.left -= dt;
     let mark = null, over = gone - a.limit, past = false;
     if (led > 0 && !aims && squad.turns === null) { // (one of theirs may be near, and too far aside to fire at)
-      mark = bars(a);
+      mark = a.bar;
       past = over > (mark ? -PASSED.short : PASSED.room);
       const by = mark ? null : passed(a, gone);
       if (by) { mark = by; past = true; over = gone - on(a, at.u(by.flight.position.x, by.flight.position.z)); }
@@ -254,12 +254,12 @@ export function createSquads({ field, armies, rng, on, bars = () => null, passed
     return false;
   }
 
-  /** Whether `v`, one that keeps behind its tanks, stands before a tank of its army that has found no way round it: or each would wait for the other for good. */
+  /** Whether `v`, one that keeps behind its tanks, stands before a tank of its army, or is whom it last had to wait for, that has found no way round it: or each would wait for the other for good. */
   function shutsIn(v) {
     const { war } = v, { list } = war.squad.a.driven;
     for (let i = 0; i < list.length; i++) {
       const o = list[i], on = war.u - o.war.u;
-      if (o !== v && o.ship.alive && !TRAILS[o.kind] && o.war.bars >= BARRED.most && (o.waits || o.war.holds > 0) && on > 0 && on < BARRED.shut && Math.abs(o.war.v - war.v) < BARRED.shut) return true;
+      if (o !== v && o.ship.alive && !TRAILS[o.kind] && o.war.bars >= BARRED.most && (o.waits || o.war.holds > 0) && (o.by === v || (on > 0 && on < BARRED.shut && Math.abs(o.war.v - war.v) < BARRED.shut))) return true;
     }
     return false;
   }
@@ -330,8 +330,9 @@ export function createSquads({ field, armies, rng, on, bars = () => null, passed
     muster, letOut, finds, joins, pace,
     /** All of army `a` gives ground for `takes` seconds. */
     yields(a, takes) { for (const squad of a.squads) begin(squad, 'yield', takes); },
-    /** Whether `e` lies across the line from `v`, not along it. */
+    /** Whether `v` may turn its gun to `e`: it lies across the line from it, not along it. What keeps the place it is to take, and the last of theirs, it fires at wherever they are: they may stand beside it. */
     bears(a, v, e) {
+      if (a.lasts || e === a.bar) return true;
       const q = e.flight.position, { war } = v;
       return on(a, at.u(q.x, q.z)) - war.u > Math.abs(at.v(q.x, q.z) - war.v) * BEARS;
     },

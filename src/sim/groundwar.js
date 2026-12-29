@@ -33,11 +33,11 @@ export const POST_GUN = Object.freeze({ shots: 3, rest: 2.6, hits: 2.6, lives: 1
 /** …and what a bunker fires at whoever is on the ground: the same, drawn as its own (render/warshots.js). */
 const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
 /** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, and at the rest; theirs at what is yours. Your command crawler takes the whole of it, or their few lots never bring it down; what stands in a scrape takes this much of either's. */
-export const FIRE = Object.freeze({ spotted: 4.5, yours: 2, theirs: 1.8, crawler: 2, dugIn: 0.6 });
+export const FIRE = Object.freeze({ spotted: 5, yours: 1.7, theirs: 1.9, crawler: 2, dugIn: 0.6 });
 /** From sector 3, 5, 8 and 12 on: how many times its hull each vehicle of a squad has, of either army, and each gun and bunker… */
-export const TOUGH = Object.freeze([2.8, 2.2, 1.4, 1.2]);
+export const TOUGH = Object.freeze([3, 2.5, 1.4, 1.2]);
 /** …and how much of a hit you and your wing take. */
-export const HITS_YOU = Object.freeze([1.8, 1.5, 0.8, 0.7]);
+export const HITS_YOU = Object.freeze([1.5, 1.2, 0.65, 0.6]);
 /** A place falls with its guns gone and a vehicle of the other side within `near` of its mast along the strip, none of its own there, for `for` seconds. */
 export const TAKES = Object.freeze({ near: 60, for: 4 });
 /** The battle won with their army spent, or lost, the places left with no gun or bunker standing turn to whoever has it, one so long after another (s): four at the most. */
@@ -65,7 +65,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector), stage = stageOf(sector);
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
   const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
-  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, forces: null, skips: 0, alone: false, lasts: false, slow: 1, shaken: 0, ways: [{ from: 'end', points: null, breach: 0 }] }));
+  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, forces: null, skips: 0, alone: false, lasts: false, bar: null, slow: 1, shaken: 0, ways: [{ from: 'end', points: null, breach: 0 }] }));
   armies[0].foe = armies[1];
   armies[1].foe = armies[0];
   armies[0].prey = []; // (theirs go for you and your wing, as at Cairn, and their flak tanks, with neither in reach, for your navy's fliers)
@@ -78,7 +78,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   /** How far along its own way what stands at `u` is, for army `a`. */
   const on = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u);
 
-  const squads = createSquads({ field, armies, rng: rng.fork('squads'), on, bars(a) { const p = goal(a); return p?.gun?.alive ? p.gun : p?.bunker?.alive ? p.bunker : null; }, passed, walked: field.road !== null }), exchanges = createExchanges({ armies, rng: rng.fork('exchanges'), now: () => sim.time });
+  const squads = createSquads({ field, armies, rng: rng.fork('squads'), on, passed, walked: field.road !== null }), exchanges = createExchanges({ armies, rng: rng.fork('exchanges'), now: () => sim.time });
 
   // ---------- the two armies ----------
 
@@ -217,6 +217,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       if (a.fore === -Infinity) a.fore = 0;
       const p = goal(a);
       a.limit = (p ? on(a, p.u) : (PLACES - 1) * APART) + PAST;
+      a.bar = p?.gun?.alive ? p.gun : p?.bunker?.alive ? p.bunker : null;
     }
   }
 
@@ -277,7 +278,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   muster(armies[1], counts.theirs, counts.drops?.theirs);
   for (const a of armies) a.forces.begin();
   if (sector >= CRAWLER.from) crawlers = createWarCrawlers(world, { armies, field, rng: rng.fork('crawlers'), call: (a, c) => air.call(a, c), ground: { weapons: (a) => (a.prey ? YOUR_ARMS : ARMS), also: (a) => (a.prey ? null : flying), spares: kept, aimUp: AIM_UP, size: LARGER, beside: BESIDE, wide: BROAD, known } });
-  walker = field.road ? createWarWalker(world, { armies, places, field, rng: rng.fork('walker'), called: () => { const { waves } = armies[1].forces; return waves.wave >= WAR_WALKER.wave && !waves.breath; }, alone: () => spent(armies[1]) }) : null;
+  walker = field.road ? createWarWalker(world, { armies, places, field, rng: rng.fork('walker'), tough: TOUGH[stage], called: () => { const { waves } = armies[1].forces; return waves.wave >= WAR_WALKER.wave && !waves.breath; }, alone: () => spent(armies[1]) }) : null;
   const air = createWarAir({ ...world, fly: (side, ...of) => world.fly(side, ...of).map((e) => known(e, side)) }, { armies, places, field, crawlers, walker, quiet: () => armies[1].forces.waves.breath, landed: () => drops.down(armies[0]) }, { rng: rng.fork('air'), sector });
   drops = createWarDrops(world, { armies, places, field, squads, crawlers: () => crawlers?.list ?? [], walker: () => walker?.body ?? null, size: LARGER }, {
     rng: rng.fork('drops'),

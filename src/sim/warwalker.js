@@ -37,11 +37,11 @@ export function roadOf({ at, road }) {
 }
 
 /**
- * The walker of `armies[1]` over `field` (`called()`: whether that wave is on; `alone()`: whether its army is spent, and it walks home), or null where the ground has no way for one. `world` is groundwar.js's, with `walker(road, least, army)` besides, which makes it (walkerfight.js createWalker, `army` this file's), `clear(from, to)`, and `strikes`: `{ shell(w, from, at, speed, spec), missile(w, from, at, shot, spec), beam(w, from, to, wide, met, spec) }`.
+ * The walker of `armies[1]` over `field` (`called()`: whether that wave is on; `alone()`: whether its army is spent, and it walks home; `tough`: how many times its hull each vehicle has), or null where the ground has no way for one. `world` is groundwar.js's, with `walker(road, least, army)` besides, which makes it (walkerfight.js createWalker, `army` this file's), `clear(from, to)`, and `strikes`: `{ shell(w, from, at, speed, spec), missile(w, from, at, shot, spec), beam(w, from, to, wide, met, spec) }`.
  */
-export function createWarWalker(world, { armies, places, field, rng, called, alone }) {
+export function createWarWalker(world, { armies, places, field, rng, called, alone, tough = 1 }) {
   const { sim, emit } = world, [mine, theirs] = armies, { at } = field, ground = sim.terrain.surfaceAt, last = (PLACES - 1) * APART;
-  const spec = { damage: WAR_WALKER.damage * sim.difficulty.hull, air: WAR_WALKER.air * sim.difficulty.damage, blast: WAR_WALKER.blast };
+  const spec = { damage: WAR_WALKER.damage * sim.difficulty.hull * tough, air: WAR_WALKER.air * sim.difficulty.damage, blast: WAR_WALKER.blast };
   const from = new Vector3(), way = new Vector3(), spot = new Vector3(), _at = [0, 0, 0], _dir = [0, 0, 0], _aim = { yaw: 0, pitch: 0, run: 0 };
   const held = places.filter((p) => p.side === theirs.side).length;
   let out = false, front = null, goes = 0, next = 0, hurt = 0, mourned = false;

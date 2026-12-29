@@ -458,7 +458,7 @@ function buildSound(ctx, every) {
     /** How loud a burner's fire is near you, 0 (none) to 1 (on top of it). */
     setBurner(level) { fire(level * 0.5, 0.2); },
     /** The guns of a battle on the ground you are over: how loud the whole of it is, 0 (none) to 1, and how near you are to where the two armies meet, 0 to 1. */
-    setGuns(level, near = 0) { guns.far(level * 0.3, 0.5); guns.near(level * near * 0.32, 0.5); },
+    setGuns(level, near = 0) { guns.far(level * 0.3, 0.3); guns.near(level * near * 0.32, 0.3); },
     /** Whether a solar flare burns you: its hiss. */
     setFlare(inside) { flare(inside ? 0.2 : 0, 0.08); },
     /** The lance's charge, 0 (silent) to 1 (charged), then on to 2 at full overcharge, `x` its level, 0 (1) to 1 (5). */
