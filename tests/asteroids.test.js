@@ -111,6 +111,18 @@ test('rubble keeps clear of its own rock, and no field is without the pieces a b
   dispose();
 });
 
+test('rubble is little, close by its rock and unevenly shared', () => {
+  const sim = createSim({ seed: 1 }), { object, dispose } = createRubble(sim), at = object.geometry.attributes.aAt, of = object.geometry.attributes.aRock;
+  const great = sim.asteroids.filter((a) => a.satellite === null && a.radius > 9), each = great.map(() => []);
+  for (let i = 0; i < at.count; i++) if (of.getX(i) < great.length) each[of.getX(i)].push({ reach: Math.hypot(at.getX(i), at.getY(i), at.getZ(i)), size: at.getW(i) });
+  great.forEach((a, i) => assert.ok(each[i].length <= Math.min(32, 6 + a.radius), `${each[i].length} pieces about a rock of ${a.radius.toFixed(0)}`));
+  const all = each.flat(), sizes = all.map((p) => p.size).sort((a, b) => a - b);
+  assert.ok(all.every((p) => p.reach < 2), 'none strays far');
+  assert.ok(sizes[Math.floor(sizes.length * 0.95)] > 3 * sizes[Math.floor(sizes.length * 0.2)], 'of many sizes');
+  assert.ok(new Set(each.map((list, i) => Math.round((list.length / great[i].radius) * 4))).size > 2, 'some rocks shed more than others');
+  dispose();
+});
+
 test("a rock that is dragged takes its rubble with it, and nothing is sent to the GPU for one that is not", () => {
   const sim = createSim({ seed: 1 }), rubble = createRubble(sim), rock = sim.asteroids.find((a) => a.satellite === null && a.radius > 9);
   rubble.update(1);

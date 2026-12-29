@@ -1,25 +1,21 @@
-// Rubble: every great rock in its own loose cloud of broken pieces, and the pieces a rock throws out as it breaks. Each
+// Rubble: a few broken pieces close by every great rock, where it has broken, and the pieces a rock throws out as it breaks. Each
 // is placed off a small texture that says where its cloud's rock is and when it broke (pieces.js draws them).
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { createPieces } from './pieces.js';
 
-const GREAT = 9;             // a rock over this radius has a cloud…
-const CLOUD = [24, 2.6, 130]; // …of this many pieces, so many more for each unit of its radius, up to this many
-const REACH = [1.1, 1.3];    // it goes out from this many of its radii, by so many more
-const FLAT = 0.72;           // …and is flatter by this along the rock's axis
+const GREAT = 9;             // a rock over this radius has pieces by it…
+const CLOUD = [3, 0.45, 32]; // …this many, so many more for each unit of its radius (one rock a fifth of that, the next half as much again), up to this many
+const PLACES = 3;            // they lie off one to this many places on it where it has broken,
+const REACH = [1.12, 0.85];  // from this many of its radii out, by so many more: mostly close in
 const FAR = 520;             // no piece is drawn farther off
-const BURSTS = 12, THROWN = 44; // rocks broken at once with pieces still flying, and how many each throws
+const BURSTS = 12, THROWN = 16; // rocks broken at once with pieces still flying, and how many each throws
 const LEAST = 1.5;           // a smaller rock goes to dust
 const WHOLE = 1e9;           // when a rock that has not broken broke
-/** Where a piece of a cloud lies, in its rock's radii: thick near it, thinner out, round its waist. */
-function inCloud(rng, axis, out) {
+const anyWay = (rng, out) => {
   const z = rng.range(-1, 1), a = rng.range(0, Math.PI * 2), s = Math.sqrt(1 - z * z);
-  out.set(s * Math.cos(a), z, s * Math.sin(a)).multiplyScalar(REACH[0] + REACH[1] * rng.range(0, 1) ** 1.8);
-  out.addScaledVector(axis, -FLAT * out.dot(axis));
-  if (out.length() < REACH[0]) out.setLength(REACH[0] + 0.3 * rng.range(0, 1));
-  return out;
-}
+  return out.set(s * Math.cos(a), z, s * Math.sin(a));
+};
 
 const PARS = 'attribute vec4 aAt; attribute float aRock; uniform sampler2D uRocks; uniform float uClouds;'; // its place from its rock's middle in that rock's radii, and its size; which rock
 const PLACE = /* glsl */ `
@@ -28,27 +24,28 @@ float age = uTime - texelFetch(uRocks, ivec2(int(aRock), 1), 0).x, on = max(age,
 p = rock.xyz + aAt.xyz * rock.w; size = aAt.w; spin += 5.0 * (1.0 - exp(-on)) * (aOwn.x - 0.5);
 if (aRock < uClouds) { // a cloud, that drifts apart once its rock has gone
   p += normalize(aAt.xyz) * rock.w * (0.35 + 0.8 * aOwn.y) * (1.0 - exp(-0.45 * on));
-  size *= smoothstep(11.0, 5.0, on * (0.7 + 0.6 * aOwn.z));
+  size *= smoothstep(4.0, 1.5, on * (0.7 + 0.6 * aOwn.z));
 } else { // thrown out as it broke
   p += normalize(aAt.xyz) * (6.0 + rock.w * 1.3) * (0.25 + 1.5 * aOwn.y * aOwn.y) * (1.0 - exp(-0.9 * on));
-  size *= pow(max(rock.w, 0.0), 0.7) * step(0.0, age) * smoothstep(6.5, 2.2, on * (0.7 + 0.6 * aOwn.z));
+  size *= pow(max(rock.w, 0.0), 0.7) * step(0.0, age) * smoothstep(3.0, 1.0, on * (0.7 + 0.6 * aOwn.z));
 }`;
 
 /** The rubble of `sim`'s rocks: `object`, and the texture that places it, `rocks`; `burst(rock)` as one breaks, `update(time)` each frame. */
 export function createRubble(sim) {
-  const rng = createRng(sim.seed).fork('rubble'), v = new THREE.Vector3(), axis = new THREE.Vector3();
+  const rng = createRng(sim.seed).fork('rubble'), v = new THREE.Vector3(), stray = new THREE.Vector3();
   const great = sim.asteroids.filter((a) => a.alive && a.satellite === null && a.radius > GREAT), cloudOf = new Map(great.map((a, i) => [a, i]));
   const at = [], rockOf = [], wide = great.length + BURSTS;
   great.forEach((a, i) => {
-    axis.fromArray(a.axis);
-    for (let k = Math.min(CLOUD[2], Math.round(CLOUD[0] + a.radius * CLOUD[1])); k > 0; k--) {
-      at.push(...inCloud(rng, axis, v), 0.3 + 2.6 * rng.range(0, 1) ** 6 + a.radius * 0.016);
+    const places = Array.from({ length: 1 + Math.floor(rng.range(0, PLACES)) }, () => anyWay(rng, new THREE.Vector3()));
+    for (let k = Math.min(CLOUD[2], Math.round((CLOUD[0] + a.radius * CLOUD[1]) * rng.range(0.2, 1.5))); k > 0; k--) {
+      const place = places[Math.floor(places.length * rng.range(0, 1) ** 2)]; // most off the first
+      v.copy(place).addScaledVector(anyWay(rng, stray), 0.6 * rng.range(0, 1)).setLength(REACH[0] + REACH[1] * rng.range(0, 1) ** 2.5);
+      at.push(...v, 0.3 + (0.6 + a.radius * 0.06) * rng.range(0, 1) ** 2.5);
       rockOf.push(i);
     }
   });
   for (let i = 0; i < BURSTS * THROWN; i++) {
-    const z = rng.range(-1, 1), a = rng.range(0, Math.PI * 2), s = Math.sqrt(1 - z * z);
-    at.push(...v.set(s * Math.cos(a), z, s * Math.sin(a)).multiplyScalar(rng.range(0.25, 0.8)), 0.1 + 0.42 * rng.range(0, 1) ** 4);
+    at.push(...anyWay(rng, v).multiplyScalar(rng.range(0.25, 0.8)), 0.1 + 0.45 * rng.range(0, 1) ** 3);
     rockOf.push(great.length + Math.floor(i / THROWN));
   }
   const data = new Float32Array(wide * 2 * 4), rocks = new THREE.DataTexture(data, wide, 2, THREE.RGBAFormat, THREE.FloatType);
