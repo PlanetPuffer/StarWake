@@ -211,6 +211,7 @@ test('a hole closes from what is left, and the ship is laid again when it is thi
   built(t);
   const tear = (n) => { for (let j = 0; j < s.ship.slots.length && n > 0; j++) { const i = s.ship.manned[j]; if (i >= 0 && !s.ship.slots[j].spare) { s.state[i] = 0; s.alive--; n--; } } };
   const holes = () => s.ship.slots.reduce((n, p, j) => n + (p.spare === 0 && s.ship.manned[j] < 0 ? 1 : 0), 0);
+  t.until(() => holes() === 0, 8);
   tear(10);
   t.step();
   assert.equal(holes(), 10);
@@ -274,7 +275,7 @@ function takes(act, at, input = null, seed = 3) {
   return { lost: 1e6 - p.dmg.hull, first: events.find((e) => e.type === 'swarm' && ['slug', 'drives', 'ram'].includes(e.what)), from, t };
 }
 const AHEAD = (t) => t.beside(0, 0, 320), UNDER = (t) => t.beside(0, 150), ASTERN = (t) => t.beside(0, 0, -300);
-const aside = ({ s }) => ({ aimDir: s.up.clone(), throttle: 1, boost: true });
+const aside = ({ s }) => ({ aimDir: (s.ship.act === 'drive' || s.ship.act === 'bow' ? s.up : s.right).clone(), throttle: 1, boost: true });
 
 test('ahead of it is its bow gun, under it the stream off its deck, astern of it the ship itself: each with its sign, each hits one who stays, hardly one who goes', () => {
   for (const [act, at, sign] of [['bow', AHEAD, SWARM.ship.bow.tell], ['stream', UNDER, SWARM.ship.stream.tell], ['drive', ASTERN, SWARM.ship.drive.tell]]) {

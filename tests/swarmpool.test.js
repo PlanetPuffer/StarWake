@@ -18,7 +18,7 @@ test('it is in the pool from sector 5, and drawn', () => {
   assert.ok(BOSS_DRAW.droneswarm > 0);
 });
 
-test('the model reads it as three command drones, their drones soft work, a seal each', () => {
+test('the model reads it as three command drones and then the fourth, their drones soft work, a seal each', () => {
   const b = bossSoak(8).pool.find((x) => x.role === 'droneswarm'), body = ROLE_STATS.commanddrone;
   assert.equal(b.share, 3);
   assert.equal(b.hull, body.hull);
@@ -26,6 +26,8 @@ test('the model reads it as three command drones, their drones soft work, a seal
   assert.equal(b.seals, 3);
   assert.deepEqual([b.knee, b.free], [body.knee, body.free]);
   assert.equal(ROLE_STATS.droneswarm.hull, 3 * body.hull, 'its hull is theirs');
+  const { flagdrone } = ROLE_STATS;
+  assert.deepEqual([b.last.hull, b.last.share, b.last.seals, b.last.knee], [flagdrone.hull, 1, 1, flagdrone.knee], 'and the fourth after them');
 });
 
 /** A Swarm arrived in sector 8, and `down()`, which brings its next command drone down by your shot: the events since. */
