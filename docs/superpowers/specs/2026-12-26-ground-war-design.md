@@ -1478,5 +1478,5 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 
 - **Proposed, not set: one planet in three.** Measured with `FRONT_ODDS` 1 in the rival's space and 2/3 in open space, none in yours: 34.5% of planets at 10 sectors and 32.0% at 14, 0.76 and 1.06 battles a run, 3.56 and 4.87 bosses, 6,875 and 12,596 credits. Then every planet of the rival's with the ground for it is a battle, unless the run is owed a boss.
   With the odds as they are, your own space at the design's 1 would by reckoning bring it to about 29% once a defence is made.
-- **A frame** (`gpuframe`, full air, ratio 2): @GPU@
+- **A frame** (`gpuframe`, full air, ratio 2): on High 7.8 ms on lava, 8.5 on ice, 7.9 on rock from 150 up, beside the desert's 8.5, and no more from 60 up; on Low 3.1 to 3.4 (limit 12).
 - **The film:** `npm run film -- ground-lands <out>`, 48 s.
