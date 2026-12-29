@@ -327,7 +327,7 @@ function dropCrossing() {
 const day = createDayClock(); // the hour at your base
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
-const CROSS_MS = 12; // ms of a frame that crossing between your base's ground and the space over it takes, nothing else being drawn but cloud
+const CROSS_MS = 6; // ms of a frame that crossing between your base's ground and the space over it takes, nothing else being drawn but cloud
 const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
 let opening = null; // the steps that make the backdrop behind the title, until it is there
 
