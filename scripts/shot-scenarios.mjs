@@ -28,6 +28,7 @@ import { ENEMY_MINE } from '../src/sim/world.js';
 import { WAR_UNITS } from '../src/sim/warunits.js';
 import { planCity } from '../src/gen/city.js';
 import { OUTPOSTS, POST_FLOOR, onPost } from '../src/gen/baseplan.js';
+import { BASE_VIEWS } from '../src/render/base/showing.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -5707,6 +5708,31 @@ export const SCENARIOS = {
         air(`port${levels[0]}`),
         ...levels.flatMap((n) => ['', 'broken'].flatMap((hurt) => [{ call: `starwake.showBase('port${n}${hurt}', 'strip') && 'ok'` }, ...hours.flatMap(([name, hour]) => from(`${n}${hurt && `-${hurt}`}-${name}`, hour, ...FRONT, 14)),
           ...(n === '5' && !hurt ? hours.flatMap(([name, hour]) => CLOSE.flatMap(([at, view]) => from(`5-${at}-${name}`, hour, ...view, 6))) : [])])),
+      ];
+    },
+  },
+  cairngarage: {
+    describe: 'the Garage by the west gate of your base (--gpu --sheet): its three levels, some of it hurt, broken and being mended, by day and at night; GARAGE=1,2,3,hurt,heavy,empty,broken,mended for some, GARAGEVIEW=garage,garagegate,garagestreet,garagelift,garageover (your seat over the gate), GARAGEHOURS=day',
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side }) => {
+      const { air, from } = OVER_CAIRN, { GARAGE = '1,2,3,hurt,broken', GARAGEVIEW = 'garage,garagegate', GARAGEHOURS = 'day,night' } = process.env, hours = Object.entries({ day: 12, dusk: 18.6, night: 23 }).filter(([name]) => GARAGEHOURS.split(',').includes(name));
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('full'), ...GARAGE.split(',').flatMap((state) => [{ call: `starwake.showBase('garage${state}', 'strip') && 'ok'` },
+        ...hours.flatMap(([h, hour]) => GARAGEVIEW.split(',').flatMap((view, i) => { const { eye, look, fov } = BASE_VIEWS[view]; return from(`${state}-${h}-${view.replace('garage', '') || 'front'}`, hour, eye.join(), look.join(), fov, i ? 0 : 14); }))])];
+    },
+  },
+  cairngaragescreen: {
+    describe: "the Garage on the base's screen among everything else (--gpu --sheet, --size 900x620 for a small window): not built, built, with vehicles of all kinds ready, hurt, broken and in store, one opened, one on sale told of, the Garage broken, and with no vehicle's place free",
+    sheet: { columns: 3, kb: 1400 },
+    steps: ({ side }) => {
+      const tap = (at) => ({ call: `(() => { const b = document.querySelector('${at}'); b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const has = (garage, vehicles = []) => [{ call: `(() => { const { base } = starwake.progress; base.lots.l10 = ${garage}; base.vehicles = ${JSON.stringify(vehicles)}; return 'ok'; })()` }, tap('.bm-at[data-at="l1"]'), tap('.bm-at[data-at="l10"]'), { wait: 100 }];
+      const own = side === 'hegemony' ? 'hegemony' : 'compact', v = (id, level = 1, more = {}) => ({ id, make: own, level, ...more }), all = [v('tank', 2), v('shield', 1, { hull: 0.55 }), v('flaktank'), v('rack', 1, { broken: true }), v('arcgun', 3), v('siegegun')];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { call: `starwake.showBase('full') && 'ok'` },
+        { call: `(() => { starwake.garage(); starwake.progress.credits = 9000; const { base } = starwake.progress; ['hangar', 'power', 'workshop', 'radar', 'builders', 'gunnery', 'beacon', 'medical'].forEach((id, i) => { base.lots['l' + (i + 2)] = { id, level: 1 + (i % 3) }; }); return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, tap('.bm-at[data-at="l10"]'), { wait: 100 }, { shot: 'none' },
+        ...has("{ id: 'garage', level: 1 }"), { shot: 'built' }, ...has("{ id: 'garage', level: 2, bay: 2 }", all), { shot: 'all' }, tap('.bm-pick[data-go="veh0"]'), { wait: 100 }, { shot: 'opened' }, tap('.bm-pick[data-row="rack"]'), { wait: 100 }, { shot: 'sale' },
+        ...has("{ id: 'garage', level: 3, bay: 3, broken: true }", all), { shot: 'broken' },
       ];
     },
   },

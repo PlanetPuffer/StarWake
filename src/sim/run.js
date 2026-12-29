@@ -35,7 +35,7 @@ import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { FRONT_WAVES, frontOn } from './fronts.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
-import { BETWEEN, FEAST, portPays, quieter, thingAt, yardOn, yardWork } from './base.js';
+import { BETWEEN, FEAST, bayOn, portPays, quieter, thingAt, yardOn, yardWork } from './base.js';
 import { angered, attackCard, comesFrom, comesNext, inSpace, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
 
 /** Darts fly in packs of this many. */
@@ -1078,9 +1078,10 @@ const sectorLeft = (run, sim) => yardWorked(portPaid(baseSettled(run, sim), sim)
 /** The run with what its base's port pays, for a sector that was cleared. */
 const portPaid = (run, sim) => (run.base && sim.cleared ? { ...run, portPay: run.portPay + portPays(run.base) } : run);
 
-/** The run with its base's yard a sector on, for one that was cleared; `yardMended`: what it mended, to tell in the next. */
+/** The run with its base's yard and its Garage's bay a sector on, for one that was cleared; `yardMended`: what it mended, to tell in the next. */
 function yardWorked(run, sim) {
   const work = run.base && sim.cleared ? yardWork(run.base) : null;
+  if (run.base && sim.cleared) run = { ...run, base: bayOn(run.base) };
   return work ? { ...run, base: yardOn(run.base), yardMended: work.left > 1 ? null : { at: work.at, thing: thingAt(run.base, work.at).id } } : { ...run, yardMended: null };
 }
 
