@@ -2,7 +2,7 @@
 // its berths (baseshipsup.js), its guns fire on raiders, and their cruiser fires on it before it fires on Cairn (basespace.js). From III you may dock; at IV its great gun fires where you hit: it cripples
 // and never kills. The ships' own shot does what it does without one: a base with everything built and level IV wins the 20 to 22 of 24 it is to all the same (tests/basebandssat.test.js).
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { GREAT, SAT_PLANS } from '../gen/satplan.js';
+import { GREAT, SAT_PLANS, SAT_UNIT, greatDrop } from '../gen/satplan.js';
 import { leadTarget } from './ai.js';
 import { shipHit } from './boss.js';
 import { past } from './berthway.js';
@@ -55,7 +55,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     return { pos: p, out: way, off: p.clone().addScaledVector(way, OFF), quaternion: new Quaternion().setFromRotationMatrix(_m.lookAt(way, _a.set(0, 0, 0), stands.up)), ship: null, jaw: 0, held: false };
   });
   const guns = plan.guns.map((g, i) => ({ ...g, at: at(g.pos), yaw: 0, pitch: 0, kick: 0, foe: null, cool: (i * SAT_GUNS.every) / Math.max(1, plan.guns.length), look: (i * SAT_GUNS.look) / Math.max(1, plan.guns.length) }));
-  const racks = plan.racks.map(at), great = plan.great && { at: at(plan.great.pos), long: plan.great.long, turn: 0.55, aim: 0.75, kick: 0, light: 0, fired: 0, last: -Infinity, ready: false, mark: null, markAt: -Infinity };
+  const racks = plan.racks.map(at), great = plan.great && { rest: at(plan.great.pos), at: at(plan.great.pos), long: plan.great.long, turn: 0.55, aim: 0.75, kick: 0, light: 0, fired: 0, last: -Infinity, ready: false, mark: null, markAt: -Infinity };
   let clock = 0, since = 0, struck = 0, salvo = SAT_MISSILES.every / 2, near = false, docking = 0, docked = false, offered = false, told = false;
 
   const lit = { id: -2, alive: true, radius: 14, flight: { position: new Vector3(), quaternion: turn, velocity: new Vector3() }, dmg: { hull: 1, hullMax: 1, shield: 0, shieldMax: 0 } }; // the berth you may dock at, as the HUD marks it
@@ -173,7 +173,8 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     _b.copy(_a.copy(foe.flight.position).sub(g.at).normalize()).applyQuaternion(inverse);
     const to = -Math.atan2(_b.x, -_b.z), aim = Math.min(GREAT.down, -Math.asin(_b.y)), by = GREAT_SHOT.turns * dt;
     g.turn = wrap(g.turn + Math.max(-by, Math.min(by, wrap(to - g.turn))));
-    g.aim = toward(g.aim, Math.max(-GREAT.up, aim), by); // (no higher, or its barrel is in the ring: it waits)
+    g.aim = toward(g.aim, Math.max(-GREAT.up, aim), by);
+    g.at.copy(g.rest).addScaledVector(stands.up, -greatDrop(g.aim) * SAT_UNIT[level - 1]);
     if (!g.ready || Math.abs(wrap(to - g.turn)) > GREAT_SHOT.aims || Math.abs(aim - g.aim) > GREAT_SHOT.aims) return;
     const mouth = new Vector3().copy(g.at).addScaledVector(_a, g.long), on = foe === cruiser() ? 'cruiser' : 'dropship';
     let spoilt = false;

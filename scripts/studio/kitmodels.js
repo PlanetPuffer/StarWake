@@ -19,7 +19,7 @@ import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
 import { PAINTS as GATE_PAINTS, drawGateRing } from '../../src/gen/shipkit/gatering.js';
 import { DRAW_MARKER, MARKER_PAINTS } from '../../src/gen/shipkit/marker.js';
 import { DRAW_RIVAL_SAT } from '../../src/gen/shipkit/theirsatellites.js';
-import { SAT_UNIT } from '../../src/gen/satplan.js';
+import { GREAT, SAT_UNIT } from '../../src/gen/satplan.js';
 import { ADRIFT, SAT_PAINTS, drawSatellite } from '../../src/gen/shipkit/satellites.js';
 import { FLAME, GUN_PAINT, UNIT as GUN_UNIT, drawHalf } from '../../src/gen/shipkit/twoguns.js';
 import { GROUND } from '../../src/gen/shipkit/ground.js';
@@ -108,7 +108,7 @@ const turns = (house, barrels, { ring = true, dips = false } = {}) => {
 };
 
 /** What moves on the satellite over Cairn: its dish, sails, berths and guns, and the great gun from level to straight down, all the way round. */
-const SAT_TRAVEL = { dish: [0, 6], fold: [0, 1], jaw0: [0, 1], jaw1: [0, 1], jaw2: [0, 1], jaw3: [0, 1], greatTurn: [0, 6], greatAim: [0, Math.PI / 2], greatKick: [0, 1], turretYaw: [-3.1, 3.1], turretPitch: [-0.2, 0.9] };
+const SAT_TRAVEL = { dish: [0, 6], fold: [0, 1], jaw0: [0, 1], jaw1: [0, 1], jaw2: [0, 1], jaw3: [0, 1], greatTurn: [0, 6], greatAim: [-GREAT.up, Math.PI / 2], greatKick: [0, 1], turretYaw: [-3.1, 3.1], turretPitch: [-0.2, 0.9] };
 /** …and on the navies': its dish, its berths and its guns. */
 const RIVAL_SAT_TRAVEL = { dish: [0, 6], jaw0: [0, 1], jaw1: [0, 1], jaw2: [0, 1], turretYaw: [-3.1, 3.1], turretPitch: [-0.2, 0.9] };
 const SAT_REST = Object.fromEntries(Object.keys(SAT_TRAVEL).map((d) => [d, 0]));

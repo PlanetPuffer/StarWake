@@ -8,7 +8,7 @@ import { baseMapModel } from '../src/ui/basemodel.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { createMoves } from '../src/gen/shipkit/motion.js';
-import { SAT_PLANS, SAT_UNIT } from '../src/gen/satplan.js';
+import { GREAT, SAT_PLANS, SAT_UNIT, greatDrop } from '../src/gen/satplan.js';
 import { drawSatellite, satState, satelliteShape } from '../src/gen/shipkit/satellites.js';
 import { inOneGo } from '../src/core/steps.js';
 import { CAIRN, OVER, SAT_STANDS, spaceStart } from '../src/sim/basespace.js';
@@ -117,6 +117,10 @@ test('its jaws shut, its sails fold, its guns turn, and the great gun swings fro
   assert.equal(great.length, 1);
   const level = box({ greatAim: 0, greatTurn: 0 }, (n) => n === great[0]), down = box({ greatAim: Math.PI / 2, greatTurn: 0 }, (n) => n === great[0]);
   assert.ok(level.min.z < -14 && level.max.y - level.min.y < 6 && down.min.y < -23 && down.max.z - down.min.z < 6);
+  // Raised as far as it goes, wherever it points, its barrel is clear of the ring and of the guns under the keeps.
+  const at = (state) => { moves.set({ ...satState(), greatAim: -GREAT.up, ...state }); return Array.from({ length: p.count }, (_, i) => moves.carry(v.fromBufferAttribute(p, i), part.getX(i)).clone()); };
+  const under = at({ greatTurn: 0 }).filter((q, i) => part.getX(i) !== great[0] && Math.hypot(q.x, q.z) > 9 && q.y < 0), rise = Math.tan(GREAT.up), mid = GREAT.pivot[1] - greatDrop(-GREAT.up);
+  for (const q of under) { const r = Math.hypot(q.x, q.z); assert.ok(r > GREAT.long * Math.cos(GREAT.up) + 1 || q.y > mid + r * rise + 1.3 / Math.cos(GREAT.up), `${q.y.toFixed(1)} at ${r.toFixed(1)}`); }
   assert.equal(moved({ jaw2: 1 }).size, 2);
   assert.equal(moved({ fold: 1 }).size, 4);
   const guns = satState().guns; guns[0] = { yaw: 1, pitch: 0, kick: 0 };

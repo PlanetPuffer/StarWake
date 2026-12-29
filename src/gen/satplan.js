@@ -6,7 +6,9 @@ const TAU = Math.PI * 2;
 /** The world's units to one of level I to IV's own. */
 export const SAT_UNIT = Object.freeze([6.5, 8, 10, 10]);
 /** The great gun: the pivot it hangs by and its mouth's distance from that, in the drawing's own units; how far over level it lifts and under level it drops (radians). */
-export const GREAT = Object.freeze({ pivot: Object.freeze([0, -9.1, 0]), long: 15.4, up: 0.45, down: Math.PI / 2 });
+export const GREAT = Object.freeze({ pivot: Object.freeze([0, -9.1, 0]), long: 15.4, up: 0.75, down: Math.PI / 2 });
+/** How far its yoke is let down on its column, in those units, with the gun `aim` under level (raised: under 0): so its barrel clears the ring and the guns under the keeps, whichever way it points. */
+export const greatDrop = (aim) => 17.5 * Math.max(0, -aim - 0.28);
 
 const UPRIGHT = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
 /** The point `r` out at angle `a` (0 ahead, round to the right), `y` up. */

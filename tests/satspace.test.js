@@ -259,16 +259,19 @@ test('the attack over, no berth is offered and no light stays in its gun', () =>
   assert.deepEqual([sat.offers, sat.great.light], [null, 0]);
 });
 
-test('its great gun is raised no higher than its ring lets it, and waits for what is over that', () => {
-  const f = fly({ base: withSat(4, BARE), sector: 8 }), { sat, fight } = f;
-  on(f, GREAT_SHOT.at[0] + 1);
-  const { cruiser } = fight, [part] = cruiser.vital, place = (high) => cruiser.flight.position.copy(sat.great.at).addScaledVector(SAT_STANDS.faces, 700 * Math.cos(high)).addScaledVector(SAT_STANDS.up, 700 * Math.sin(high));
+test('its great gun bears on their cruiser wherever that holds: fired at it in every fight, along its barrel', () => {
   let top = 0;
-  on(f, 8, { each: () => { place(GREAT.up + 0.2); fight.mark(part); top = Math.max(top, -sat.great.aim); } });
-  assert.equal(its(f.events, 'fires').length, 0);
-  assert.ok(top > GREAT.up - 0.02 && top <= GREAT.up + 1e-9, `${top}`);
-  on(f, 4, { each: () => { place(GREAT.up - 0.1); fight.mark(part); } });
-  assert.equal(its(f.events, 'fires').length, 1);
+  for (let seed = 1; seed <= 24; seed++) {
+    const f = fly({ base: withSat(4, BARE), sector: 8, seed }), { sat, fight, sim } = f;
+    on(f, 60, { until: () => fight.cruiser });
+    on(f, GREAT_SHOT.at[0] + 12 - sim.time, { until: () => its(f.events, 'fires').some((e) => e.on === 'cruiser'), each: () => { Object.assign(sat.dmg, { hull: sat.dmg.hullMax, shield: sat.dmg.shieldMax }); if (sim.time > GREAT_SHOT.at[0] - 8) fight.mark(fight.cruiser.vital[0]); } });
+    const shot = its(f.events, 'fires').find((e) => e.on === 'cruiser');
+    assert.ok(shot, `never at ${seed}`);
+    const { great } = sat, way = shot.pos.clone().sub(great.at).normalize(), barrel = new THREE.Vector3(-Math.sin(great.turn) * Math.cos(great.aim), -Math.sin(great.aim), -Math.cos(great.turn) * Math.cos(great.aim)).applyQuaternion(sat.body.flight.quaternion);
+    assert.ok(way.angleTo(barrel) < 0.05, `${seed}: ${way.angleTo(barrel).toFixed(2)} off its barrel`);
+    top = Math.max(top, -great.aim);
+  }
+  assert.ok(top > 0.5 && top < GREAT.up, `${top.toFixed(2)}`);
 });
 
 test('nothing of yours runs through it: the rise, the round of those on guard, the dive home and the Beacon\'s way in, wherever you are', () => {

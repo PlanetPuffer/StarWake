@@ -3,23 +3,24 @@
 import { SAT_STANDS } from '../../../src/sim/basespace.js';
 import { eye, f, fight, nose, sim, sw, v } from '../kit.js';
 import { leaveDock, tab, work } from './base-store.mjs';
-import { CAIRN, OUT, before, begin, at as shoot } from './cairn-space.mjs';
+import { CAIRN, OUT, before, at, begin } from './cairn-space.mjs';
 
 const { place: SAT, faces } = SAT_STANDS, up = OUT, right = () => OUT().cross(faces).normalize();
 /** A place in its own frame: across, up, and toward them. */
 const off = (x, y, z) => SAT.clone().addScaledVector(right(), x).addScaledVector(OUT(), y).addScaledVector(faces, z);
 const satellite = () => fight.sat, $ = (key) => `.bm-at[data-at="${key}"]`, BUY = 6;
+const shoot = (e) => at(e);
 let held = null, foe = null;
-/** The attack on till `done()`, you held where you came out (or at `where`) and unhurt, each step after `each()`. */
-function on(done, { where = f.position.clone(), each = () => {} } = {}) {
-  held = where;
+/** The attack on till `done()`, you held where you came out and unhurt, each step after `each()`. */
+const on = (done, { each = null } = {}) => {
+  held = f.position.clone();
   for (let t = 0; !done(); t += 1 / 30) {
     if (t > 240) throw new Error(`never came: ${done}`);
     sw.input.fire = false; f.position.copy(held); f.velocity.setLength(1);
-    each();
+    each?.();
     sw.advance(1 / 30);
   }
-}
+};
 const start = (level) => { leaveDock(); sw.satellite(level); begin(); };
 const stay = () => { sw.input.fire = false; f.position.copy(held); f.velocity.setLength(1); };
 const vital = () => fight.cruiser.vital.find((p) => p.alive);
