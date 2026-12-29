@@ -25,7 +25,8 @@ export const STEEPEST = 18;
 export const SCRAPE = Object.freeze({ deep: 2.2, long: 24, broad: 13, lip: 0.7 });
 
 const NODE = 5;                 // the ground is worked out at points this far apart, and lies straight between them (what is drawn is the same points: surface.js)
-const KEEP = 0.15, MOST = 16, SOFT = 60;   // of its rise and fall round the line down its middle the strip keeps this share, never more than about this much, and nothing sharper than the land's height at points SOFT apart can tell: a mesa's edge is a slope a tank climbs
+const LANDS = Object.freeze({ rocky: Object.freeze({ keep: 0.09, most: 10 }), any: Object.freeze({ keep: 0.15, most: 16 }) }), SOFT = 60; // of its rise and fall round the line down its middle the strip keeps this share, never more than about this much (a rocky world's ridges give up more), and nothing sharper than the land's height at points SOFT apart can tell: a mesa's edge is a slope a tank climbs
+const DRY = 9, SHORE = 8;       // the strip stands this far over a planet's lava, so that no pit or trench in it is dug down to that; and what is lower is raised to it over so much either side
 const EVEN = [-160, -80, 0, 80, 160], KNOTS = 150, CLIMB = 0.09; // that line goes by the land's mean height at EVEN across, at places this far apart, and climbs no more than this from one to the next
 const HEADINGS = 16, LEANS = [-35, -18, 0, 18, 35]; // the ways the strip is tried: where you face as you arrive, and how far to one side it runs from there (degrees)
 const CRATERS = 104, SMALL = [7, 14], BIG = [14, 30], GREAT = 0.3; // pits, so many of them great ones
@@ -81,14 +82,15 @@ const past = (u, v, side) => Math.hypot(Math.max(0, Math.abs(v) - STRIP.half - (
 const _wu = [0, 0, 0, 0], _wv = [0, 0, 0, 0];
 /** What the four points round a place weigh, `f` of the way from the second to the third, so that what lies between them bends evenly. */
 function weigh(f, out) { out[0] = (1 - f) ** 3 / 6; out[1] = (3 * f ** 3 - 6 * f * f + 4) / 6; out[2] = (-3 * f ** 3 + 3 * f * f + 3 * f + 1) / 6; out[3] = f ** 3 / 6; return out; }
-/** The strip's own ground before anything is dug, in `at`, as far as `to` along and `wide` across: `(u, v) =>` its height, from the land's `heightAt` at points SOFT apart round its middle's `line`. */
-function softened(at, line, heightAt, to, wide) {
+/** The strip's own ground before anything is dug, in `at`, as far as `to` along and `wide` across: `(u, v) =>` its height, from the land's `heightAt` at points SOFT apart round its middle's `line`; never under the liquid of its plan. */
+function softened(at, line, heightAt, to, wide, { biome = null, liquid = null }) {
+  const { keep, most } = LANDS[biome] ?? LANDS.any, dry = liquid ? liquid.level + DRY : -Infinity;
   const u0 = STRIP.from - STRIP.rim - 2 * SOFT, v0 = -wide - 2 * SOFT, n = Math.ceil((to - u0) / SOFT) + 4, m = Math.ceil(-2 * v0 / SOFT) + 4, off = new Float32Array(n * m).fill(NaN);
   const offAt = (i, j) => {
     const k = i * m + j;
     if (Number.isNaN(off[k])) {
-      const u = u0 + i * SOFT, v = v0 + j * SOFT, d = (heightAt(at.x(u, v), at.z(u, v)) - line(u)) * KEEP;
-      off[k] = d / (1 + Math.abs(d) / MOST);
+      const u = u0 + i * SOFT, v = v0 + j * SOFT, d = (heightAt(at.x(u, v), at.z(u, v)) - line(u)) * keep;
+      off[k] = d / (1 + Math.abs(d) / most);
     }
     return off[k];
   };
@@ -98,7 +100,7 @@ function softened(at, line, heightAt, to, wide) {
     weigh(q - j, _wv);
     let h = line(u);
     for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) h += _wu[a] * _wv[b] * offAt(i - 1 + a, j - 1 + b);
-    return h;
+    return h > dry + SHORE ? h : dry + Math.max(0, h - dry + SHORE) ** 2 / (4 * SHORE);
   };
 }
 
@@ -190,12 +192,12 @@ function byStretch(list, reach) {
 }
 
 /**
- * The battlefield on the ground whose own height is `heightAt`, for `seed`: `{ facing (the way you arrive, radians from -z toward +x), side (1 or -1: where it is wider), places: [{ u, mast, gun, bunker }] (each { x, z }), scrapes: [{ u, v, a, x, z }], pits, belts, hulks (planDug's),
+ * The battlefield on the ground whose own height is `heightAt`, for `seed` (`land`: that ground's plan, terrain.js planSurface, for its kind and its liquid): `{ facing (the way you arrive, radians from -z toward +x), side (1 or -1: where it is wider), places: [{ u, mast, gun, bunker }] (each { x, z }), scrapes: [{ u, v, a, x, z }], pits, belts, hulks (planDug's),
  * ways (createWays': how one drives over it), road (`(u) =>` how far off the middle a great walker marches, or null: `walker` whether one does, `crawler` whether a command crawler stands on its way), at (its frame: x(u, v), z(u, v), u(x, z), v(x, z)), over(heightAt), torn(x, z, room), soil(x, z, out) }`: `over` gives the land with the strip in it, `torn` whether
  * (x, z) is within `room` of the strip itself, `soil` how `black`, how freshly `turned` and how `worn` the earth is there (0 to 1 each) and how much of the strip's own it is (`own`).
  */
-export function planBattlefield(seed, heightAt, { walker = false, crawler = false } = {}) {
-  const r = createRng(seed).fork('battlefield'), { at, line, facing, heading, side } = layStrip(heightAt, r.fork('lay')), far = walker ? { u: ROAD.to + ROAD.half + STRIP.rim, v: (crawler ? ROAD.by : ROAD.far) + ROAD.half + STRIP.rim } : { u: STRIP.to + STRIP.rim, v: STRIP.half + STRIP.wide + STRIP.rim }, own = softened(at, line, heightAt, far.u, far.v), posts = planPosts(r.fork('posts')), dug = planDug(r.fork('dug'), side, posts), off = [0, 0];
+export function planBattlefield(seed, heightAt, { walker = false, crawler = false, land = {} } = {}) {
+  const r = createRng(seed).fork('battlefield'), { at, line, facing, heading, side } = layStrip(heightAt, r.fork('lay')), far = walker ? { u: ROAD.to + ROAD.half + STRIP.rim, v: (crawler ? ROAD.by : ROAD.far) + ROAD.half + STRIP.rim } : { u: STRIP.to + STRIP.rim, v: STRIP.half + STRIP.wide + STRIP.rim }, own = softened(at, line, heightAt, far.u, far.v, land), posts = planPosts(r.fork('posts')), dug = planDug(r.fork('dug'), side, posts), off = [0, 0];
   const spot = (u, v) => ({ x: at.x(u, v), z: at.z(u, v) });
   /** How far off the middle a walker's way is at `u`, and how far (u, v) is from the ground eased for it. */
   const roadAt = (u) => side * (ROAD.near + ((crawler ? ROAD.by : ROAD.far) - ROAD.near) * smooth(ROAD.bends[1], ROAD.bends[0], u));
