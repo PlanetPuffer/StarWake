@@ -58,7 +58,7 @@ export const SCENES = {
     }),
   },
   breaks: {
-    words: 'Three down and the line breaks up. Go round it, over it or through it', seconds: 4.8, rigid: true, fov: 48,
+    words: 'Three down and the line breaks up. Go round it, over it or through it', seconds: 4, rigid: true, fov: 48,
     set: () => { lined(OFF, 'stands', 0); ai.line.at.add(v(0, 260, 0)); till(OFF, () => ai.line.t > 5); f.position.copy(ai.line.at).addScaledVector(ai.line.way, 420); mate = ai.line.at.clone(); ships = [...ai.line.ships]; },
     fly: () => { // (those let go fly on: not `on`)
       t += 1 / 60;
@@ -76,7 +76,7 @@ export const SCENES = {
     eye: () => by(650 - 10 * t, 150, -150 + 10 * t), at: () => by(230, -40, 10),
   },
   gap: {
-    words: 'Then fire in that order. The gap between her two decks is the way through', seconds: 6, rigid: true, seat: true, hud: 'comms',
+    words: 'Then fire in that order. The gap between her two decks is the way through', seconds: 4.6, rigid: true, seat: true, hud: 'comms',
     set: () => { meet(FLANK); ai.broadside.wait = 0; till(FLANK, () => ai.broadside.mode === 'lights' && ai.broadside.t > 1.2); },
     fly: on(() => { // across her side, up or down into the gap
       const { deck } = ai.broadside, up = t < 1.2 ? 0 : Math.min(1, (t - 1.2) / 0.9) * (deck === 0 ? 27 : -27);

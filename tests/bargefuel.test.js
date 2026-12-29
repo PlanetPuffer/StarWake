@@ -80,7 +80,7 @@ test('one that goes off early hurts what of hers is beside it: a rogue, and her 
   assert.equal(took[1], 0, 'one farther off is not');
 });
 
-test('nowhere by her is a place to sit: dead astern of her tower, off either flank and hard against it, what is meant for there comes every cycle of it', () => {
+test('dead astern of her tower, off either flank and hard against it, what is meant for there begins every cycle of it', () => {
   for (const [at, what, { every }] of [[ASTERN, 'rattles', FIRE_DRUMS], [V(400, -20, 40), 'lights', BROADSIDE], [V(-400, -20, 40), 'lights', BROADSIDE], [V(264, -10, 40), 'lights', BROADSIDE], [V(-264, -10, 40), 'lights', BROADSIDE]]) for (const stage of [3, 4]) {
     const m = meet(at, { stage, wants: ['grip', 'broadside', 'fuel', 'rockets', 'scrap'] }), came = [0];
     on(m, 50, () => false, { each: (t) => { if (said(m, what).length >= came.length) came.push(t); m.boss.dmg.hull = m.boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01); m.boss.phase = stage; } });

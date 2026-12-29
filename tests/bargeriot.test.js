@@ -34,12 +34,15 @@ test('eight or nine now and then from sector 8, where the field has room for the
 });
 
 test('their places in the field are kept from when the hatch opens: whatever else comes finds no room past the most there may be', () => {
-  const m = meet(AT, { wants: ['line'] }), { sim } = m;
   let more = 0;
-  assert.ok(on(m, 25, () => m.ai.line.mode === 'stands', { each: () => { if (said(m, 'riot').length && sim.spawnGroup('dart', V(0, 900, 0), 1, undefined, undefined, { fenced: true }) > 0) more++; } }));
-  const flying = sim.enemies.filter((e) => e.alive && !e.mount).length;
-  assert.ok(flying <= MAX_ENEMIES, `${flying} in all, ${more} of them others`);
-  assert.equal(m.ai.line.ships.length, m.ai.line.size, 'and all of hers came');
+  for (const seed of [1, 2, 3, 4]) {
+    const m = meet(AT, { wants: ['line'], seed }), { sim } = m;
+    assert.ok(on(m, 25, () => m.ai.line.mode === 'stands', { each: () => { if (said(m, 'riot').length) more += sim.spawnGroup('dart', V(0, 900, 0), 1, undefined, undefined, { fenced: true }).length; } }));
+    const flying = sim.enemies.filter((e) => e.alive && !e.mount).length;
+    assert.ok(flying <= MAX_ENEMIES, `${flying} in all`);
+    assert.equal(m.ai.line.ships.length, m.ai.line.size, 'and all of hers came');
+  }
+  assert.ok(more > 0, 'what room her line left was taken');
 });
 
 test('three down while the last are still in the yard: all come out, then it breaks up', () => {
@@ -51,6 +54,16 @@ test('three down while the last are still in the yard: all come out, then it bre
   assert.ok(on(m, 6, () => said(m, 'breaks').length > 0));
   assert.equal(m.ai.line.mode, 'rest');
   assert.ok(line(m).length > 0 && line(m).every((s) => !s.riot && !s.mount));
+});
+
+test('none is called out at one with a fire close by', () => {
+  const m = meet(AT, { wants: ['line'], stage: 3 }), { fuel } = m.ai;
+  m.ai.line.wait = 0.2;
+  const fire = { o: { active: true, serial: 0, pos: V(), vel: V() }, serial: 0, from: V(), to: V(), pos: V(), t: 2, wide: 40, beat: 1e9, goes: Infinity };
+  on(m, 3, () => false, { each: () => { const { position } = m.sim.player.flight; fire.t = 3; for (const p of [fire.from, fire.to, fire.pos]) p.copy(position); if (!fuel.out.length) fuel.out.push(fire); } });
+  assert.equal(said(m, 'riot').length, 0);
+  fuel.out.length = 0;
+  assert.ok(on(m, 3, () => said(m, 'riot').length > 0), 'and is, once it is out');
 });
 
 test('whoever it comes at falls: it turns on you', () => {
