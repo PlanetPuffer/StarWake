@@ -51,6 +51,8 @@ export function dogfight({ gun = 'pulse', hand = 'average', seed = 1, sector = 8
     eye.see(sim, boss, DT, hitAt);
     const seen = flies(sim);
     let c = boss.hidden ? searches(sim, eye) : seen;
+    const light = eye.light(sim, boss);
+    if (light) c = { ...c, aimDir: light.clone().sub(sim.player.flight.position).normalize(), fire: false };
     if (gun === 'seeker') c = { ...c, fire: false };
     const was = d.hull + d.shield;
     sim.step(DT, c);

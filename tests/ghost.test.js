@@ -19,7 +19,7 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { createExhaust } = await import('../src/render/exhaust.js');
 const { createJumpLight } = await import('../src/render/jumplight.js');
-const { veilOf } = await import('../src/render/ghostview.js');
+const { rippleOf, veilOf } = await import('../src/render/ghostview.js');
 const { createActors } = await import('../src/render/actors.js');
 const { createWarshipViews } = await import('../src/render/warshipview.js');
 const { buildSlices, pending } = await import('../src/render/kitbuild.js');
@@ -258,4 +258,11 @@ test('left before it arrives, nothing made ahead for it is left behind', () => {
   assert.equal(group.children.length, 4, 'its hull, its lines, its wisps and the light it jumps to');
   views.dispose();
   assert.equal(group.children.length, 0);
+});
+
+test('a light runs out over a false ghost now and then, from its middle to its ends, and not at once as it shows', () => {
+  const at = Array.from({ length: 300 }, (_, i) => rippleOf(i / 60)), runs = at.filter((r, i) => r !== null && at[i - 1] === null || i === 0 && r !== null).length;
+  assert.ok(at.slice(0, 29).every((r) => r === null), 'half a second to pick by eye');
+  assert.ok(runs >= 3, `${runs} times in five seconds`);
+  for (let i = 1; i < at.length; i++) if (at[i] !== null && at[i - 1] !== null) assert.ok(at[i] > at[i - 1], 'outward');
 });

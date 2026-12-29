@@ -40,10 +40,13 @@ function dark(ahead, seed) {
 /** It comes out now, `far` ahead of you: where it would, but for the way you look. */
 const comesOut = (far) => { g.ai.t = 99; at().copy(f.position).addScaledVector(nose(), far); g.flight.velocity.set(0, 0, 0); };
 /** A frame on, flying at `speed`, eased onto `on` and led; firing when `fires` and on it. */
-function hunt(on, speed, ease) {
+function hunt(on, speed, ease, light = null) {
   t += 1 / 60;
   alone();
-  if (on) {
+  if (light) {
+    steer(light, 0.1); // to where it will come out
+    sw.input.fire = false;
+  } else if (on) {
     const to = on.flight.position, d = to.distanceTo(f.position), led = to.clone().addScaledVector(on.flight.velocity, d / 440).addScaledVector(f.velocity, -d / 440);
     steer(led, ease);
     sw.input.fire = fires && nose().angleTo(led.sub(f.position)) < 0.12;
@@ -78,8 +81,8 @@ export const SCENES = {
     fly() { round(() => furthest(-1, falses()), ['You pick one...', 'Wrong: the first hit tears a false one, and its shots never hurt you', 'The one that sparks is the real one']); },
   },
   right: {
-    words: 'Again. The stars bend round the real one alone', seconds: 9, seat: true, set: () => dark(200, 41),
-    fly() { round(() => g, ['Look at the stars behind them...', 'Right: it sparks, and its hull falls. It is soft now', 'Its false ghosts go out']); },
+    words: 'Again. A pale light runs over the false ones', seconds: 9, seat: true, set: () => dark(200, 41),
+    fly() { round(() => g, ['Watch their hulls: no light runs over this one', 'Right: it sparks, and its hull falls. It is soft now', 'Its false ghosts go out']); },
   },
   three: {
     words: 'From its second phase: three jumps running', seconds: 13, seat: true, set: () => { stage(130, 77, { mode: 'hunt', t: 0 }); },
@@ -88,7 +91,7 @@ export const SCENES = {
       if (t > 1 && !seen) { seen = 1; jump.next = 0; fires = true; }
       if (mode === 'jump' && jump.triple) say(['', 'Three: it comes out ahead of you', 'Two: on your other side, and it fires again', 'One: watch for the light. It comes out there, and fires'][jump.left + 1] ?? '');
       if (seen && jump.triple && jump.left === 0 && mode !== 'jump') { say('Slow, and soft for three seconds: this is your moment'); seen = 2; }
-      hunt(g, 40, mode === 'jump' ? 0.03 : 0.12);
+      hunt(g, 30, 0.12, mode === 'jump' && t > (seen === 1 ? 1.4 : 0) ? jump.at : null);
     },
   },
   above: {

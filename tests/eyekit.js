@@ -15,9 +15,16 @@ const _to = new Vector3(), _nose = new Vector3();
 /** The eye of a pilot of `hand` ('average' or 'good') on a boss: `see` it each step; `pos` and `vel` are where they think it is and goes. */
 export function createEye(hand) {
   const E = EYES[hand], pos = new Vector3(), vel = new Vector3(), told = [];
-  let age = 0, kicking = false;
+  let age = 0, kicking = false, lit = null, since = 0;
   return {
     pos, vel,
+    /** The light where it is about to come out of a jump, once they have seen that open before them (they turn to it), or null. */
+    light(sim, { ai: { mode, jump } }) {
+      if (mode !== 'jump') return (lit = null);
+      const f = sim.player.flight, off = _to.copy(jump.at).sub(f.position).angleTo(forwardOf(f.quaternion, _nose));
+      if (!lit && off < VIEW) [lit, since] = [jump.at, sim.time];
+      return lit && sim.time - since >= E.late ? lit : null;
+    },
     /** Whether they still shoot at where they think it is. */
     get sure() { return age < E.fires; },
     /** A step of `dt` on: `hitAt` is where a shot of theirs landed on it in the last, or null. */

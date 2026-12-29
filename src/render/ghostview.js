@@ -19,7 +19,7 @@ const GLINT = [0.3, 0.18];       // so long after a shot lands in the dark, this
 const BEND = { size: 34, most: 0.5, rise: 0.5 }; // the stars are bent within so far of its middle; the sine of the widest that is ever seen; it comes on and goes over this long
 const TRIES = [[0.15, 0.6], [0.8, 1.35]], COUGHS = [[0, 0.2], [0.4, 0.52], [0.7, 0.78], [1.15, 1.22]]; // as it falls: when its veil tries to come down again, and when its engines catch
 const ENDED = [0.45, 0.7];       // a false ghost is this long torn to nothing, or going out
-const STARS = 0.55;              // the stars go on bending round the real one, this much, while false ones fly beside it
+const RIPPLE = { from: 0.5, every: 1.3, lasts: 0.7 }; // over a false ghost's hull a light runs out from its middle to both ends: the first so long after the three show, then every so often
 const warm = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
 const SEEN = { lines: 3, most: 90, life: 1.3, wide: 1.3, step: 4, hot: warm(0xffb88a, 0.41), cool: warm(0x6b3a28, 0.255) };
 const WISP = { lines: 1, most: 40, life: 0.9, wide: 1.5, step: 2, hot: warm(0x9aa6bc, 0.5), cool: warm(0x5b6474, 0.315) };
@@ -27,6 +27,12 @@ const WISP = { lines: 1, most: 40, life: 0.9, wide: 1.5, step: 2, hot: warm(0x9a
 /** How far `t` has come from `a` to `b`, either way round: 0 to 1. */
 const ramp = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 const _p = new THREE.Vector3();
+
+/** How far off its middle the light that runs over a false ghost is, `at` since the three showed themselves: null between two of them. */
+export function rippleOf(at) {
+  const t = (at - RIPPLE.from) % RIPPLE.every;
+  return t >= 0 && t < RIPPLE.lasts ? (ENDS * t) / RIPPLE.lasts : null;
+}
 
 /** How much of a Ghost in the dark shows, `far` from you and `since` a shot last landed on it: 0 none of it. */
 export const glimpse = (far, since) => Math.max(EDGE[2] * ramp(far, EDGE[0], EDGE[1]), since < GLINT[0] ? GLINT[1] * (1 - since / GLINT[0]) : 0);
@@ -89,14 +95,13 @@ export function createGhostView(group) {
       const { host, ship, mesh } = view, { ai } = host.falseOf ?? host, real = !host.falseOf; // a false one is drawn as the real one stands
       const far = mesh.position.distanceTo(you), since = time - ai.struck;
       veilOf(ai, far, since, veil);
-      ship.veil(veil.aft, veil.out, veil.near, veil.meet);
+      ship.veil(veil.aft, veil.out, veil.near, real ? veil.meet : rippleOf(ai.falses.at));
       if (real) light.update(ai.jump.at, ai.mode === 'jump' ? ai.t / JUMP.tell : 0, time - ai.jump.landed);
       ship.fittings.brakes.open = ship.flying.brake;
       dark = ai.mode === 'dark' || (ai.mode === 'fade' && ai.t > ENGINES_OUT * FADE);
       ship.flame.visible = !dark;
       bend = (ai.mode === 'dark' ? Math.min(1, ai.t / BEND.rise) : ai.mode === 'strike' && ai.lifts ? Math.max(0, 1 - ai.t / BEND.rise) : 0) * ramp(glimpse(far, since), EDGE[2], 0);
       if (!real) bend = 0;
-      else if (ai.falses.out.length > 0) bend = Math.max(bend, STARS);
       const here = host.arrival <= 0;
       for (let i = 0; i < 3; i++) seen.lay(i, here && !dark ? mouth(view, i) : null, time);
       wisps.lay(0, ai.mode === 'dark' && ai.kick > 0 ? mouth(view, 1) ?? _p.copy(mesh.position) : null, time);

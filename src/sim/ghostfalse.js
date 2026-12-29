@@ -2,14 +2,14 @@
 // images of it, turned about whom it is after: they fly as it flies, glow and fire as it fires, and look as hurt as it is. What
 // they fire flies in a pool of its own (`sim.falseShots`), which nothing in the sim meets: it does no harm, stops at nothing, and
 // is no fire to be warned of. A false ghost is a ship like any other to all that aims (its `falseOf` is the Ghost), and is torn by the first thing that
-// hurts it. Told from the real one by that; by its shots, which go through rock and ship without a spark; and by the stars, which bend round the real one alone.
+// hurts it. Told from the real one by that; by its shots, which go through rock and ship without a spark; and by a light that runs over its hull now and then (ghostview.js).
 import { Quaternion, Vector3 } from 'three';
 
 /**
  * It is warned of for `tell` as the three show themselves, `apart` from each other about whom it is after (radians), on a
- * line leaning up to `lean` from level. They go out after `most`, or as soon as it leaves the modes they fly `with` it.
+ * line leaning up to `lean` from level. Its shield is spent on them, and none comes back while they fly nor for `dry` after. They go out after `most`, or as soon as it leaves the modes they fly `with` it.
  */
-export const FALSE = Object.freeze({ tell: 1.8, apart: 0.42, lean: 0.45, most: 5, with: Object.freeze(['strike', 'hunt', 'chase', 'pass']) });
+export const FALSE = Object.freeze({ tell: 1.8, apart: 0.42, lean: 0.45, most: 5, dry: 5, with: Object.freeze(['strike', 'hunt', 'chase', 'pass']) });
 const PLACED = [[-2, -1], [-1, 1], [1, 2]]; // where the two stand from the real one, by turns of `apart`: it is the first of the three, the middle or the last
 
 const _p = new Vector3(), _axis = new Vector3(), _up = new Vector3(), _to = new Vector3();
@@ -66,6 +66,7 @@ export function splits(ship, { mark }, { clear, addFalse }) {
   }
   if (falses.out.length === 0) return;
   falses.times++;
+  Object.assign(ship.dmg, { shield: 0, regenTimer: Math.max(ship.dmg.regenTimer, FALSE.dry) });
   marksParts(ship);
 }
 
@@ -74,6 +75,7 @@ export function stepFalses(ship, dt, { gone }) {
   const { ai } = ship, { falses } = ai, { out, mark } = falses;
   if (out.length === 0) return;
   falses.at += dt;
+  ship.dmg.regenTimer = Math.max(ship.dmg.regenTimer, FALSE.dry);
   if (!ship.alive || ship.stun > 0 || falses.at > FALSE.most || !FALSE.with.includes(ai.mode) || ai.mark !== mark || !mark.alive) return endFalses(ship, gone);
   if (out.some((f) => !f.alive)) {
     falses.out = out.filter((f) => f.alive);

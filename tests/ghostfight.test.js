@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { ROLE_STATS, flightOf } from '../src/sim/ai.js';
 import { shipGap } from '../src/sim/boss.js';
-import { forwardOf } from '../src/sim/flight.js';
+import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { GHOST_TEARS, GUNS, GUN_TELL, SOFT, TRIPLE, onYourTail } from '../src/sim/ghostfight.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossSim } from './bossquarrykit.js';
@@ -22,10 +22,10 @@ const shoot = (sim, boss, damage) => {
 };
 const down = (part) => { part.dmg.hull = 0; part.alive = false; };
 
-test('it flies the whole round: it hunts, passes, chases, overshoots, runs, and goes dark', () => {
+test('it flies the whole round: it hunts, passes, chases, overshoots, runs, goes dark, and jumps', () => {
   const modes = new Set();
   dogfight({ each: (sim, boss) => modes.add(boss.ai.mode) });
-  assert.deepEqual([...modes].sort(), ['chase', 'dark', 'fade', 'hunt', 'over', 'pass', 'run', 'strike']);
+  assert.deepEqual([...modes].sort(), ['chase', 'dark', 'fade', 'hunt', 'jump', 'landed', 'over', 'pass', 'run', 'strike']);
 });
 
 test('a chase is never over four seconds, never comes again at once, and always ends out in front of you, soft', () => {
@@ -311,6 +311,17 @@ async function onScreen() {
   sim.step(DT, controls(sim));
   return { sim, boss, root, draw };
 }
+
+test('as it gathers to jump its arrow points to where it will come out, blinking, and not to where it is', async () => {
+  const { sim, boss, root, draw } = await onScreen(), f = sim.player.flight, { ai } = boss, right = rightOf(f.quaternion, new Vector3()), astern = forwardOf(f.quaternion, new Vector3()).multiplyScalar(-40).add(f.position);
+  boss.flight.position.copy(astern).addScaledVector(right, -200);
+  Object.assign(ai, { mode: 'jump', t: 0.1 });
+  ai.jump.at.copy(astern).addScaledVector(right, 200);
+  const leans = () => { draw(); const [a] = root.querySelectorAll('.arrow-boss'); return [Number(/translate\(([-\d.]+)/.exec(a.getAttribute('transform'))[1]), a.classList.contains('arrow-tail')]; };
+  const [x, blinks] = leans();
+  ai.mode = 'hunt';
+  assert.ok(blinks && x > leans()[0] + 300, 'over to the other side');
+});
 
 test('its arrow at the edge of the screen is drawn blinking', async () => {
   const { sim, boss, root, draw } = await onScreen(), f = sim.player.flight, blinking = () => { draw(); return root.querySelectorAll('.arrow-tail').length; };

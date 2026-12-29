@@ -16,12 +16,12 @@ import { DT, controls, landed } from './simkit.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
 /** A Ghost `off` you, about to come out of the dark; `then(events, t)` after each step, for `seconds` or until it says false. Yours to see from its first step as three. */
-function out({ seed = 1, off = 220, phase = 1, sim: given = null, fly = () => ({ throttle: 0.4 }), masts = true } = {}) {
+function out({ seed = 1, off = 220, phase = 1, sim: given = null, fly = () => ({ throttle: 0.4 }), masts = true, shield = 0 } = {}) {
   const { sim, boss } = given ?? met({ seed }), f = sim.player.flight, { ai } = boss;
   sim.step(DT, controls(sim));
   boss.phase = ai.phase = phase;
   boss.dmg.hull = [1, 0.55, 0.25][phase - 1] * boss.dmg.hullMax;
-  boss.dmg.shield = 0;
+  boss.dmg.shield = shield;
   boss.flight.position.copy(f.position).addScaledVector(forwardOf(f.quaternion, new Vector3()), off);
   boss.flight.velocity.set(0, 0, 0);
   if (!masts) for (const p of boss.parts) if (p.role === 'veilmast') { p.dmg.hull = 0; p.alive = false; }
@@ -127,6 +127,19 @@ test('no aid tells them apart: each a target, one mark on the radar and at the e
   assert.equal(messageFor(strike, sim).centre, undefined);
   const middle = three.reduce((sum, s) => sum.add(s.flight.position), new Vector3()).divideScalar(3);
   assert.ok(strike.pos.distanceTo(middle) < 8, 'the word says where the three are');
+});
+
+test('its shield is spent on them: none as they show, none back while they fly nor for 5 s after; alone it keeps it', () => {
+  const { boss, falses, go } = out({ shield: 150 });
+  let gone = null, back = null;
+  assert.deepEqual([falses.out.length, boss.dmg.shield], [2, 0]);
+  go(16, (events, t) => {
+    if (gone === null && falses.out.length === 0) gone = t;
+    if (boss.dmg.shield > 0) back = t;
+    return back === null;
+  });
+  assert.ok(gone !== null && back - gone > FALSE.dry - 0.1, `back ${back - gone} s after them`);
+  assert.ok(out({ shield: 150, masts: false }).boss.dmg.shield >= 150);
 });
 
 test('they go out with its strike and what follows it: never longer than 5 s, never beside it as it overshoots, runs, jumps or is stunned, nor once it is down', () => {

@@ -70,7 +70,7 @@ export const JUMP = { share: 0.05, steady: 3, needs: 50, tell: 0.7, breaks: 0.08
  * the rest. They land by `spots` (as JUMP's: the first beside them, the second on their other side, the last ahead of them), `far`
  * from where it was. After the first two its guns glow for `tell` and fire `shots`; after the last `bursts`, and it is soft for `ends`.
  */
-export const TRIPLE = { first: 1, every: [12, 6], jumps: 3, soft: 1.5, breaks: 0.15, far: [110, 420], runs: 2.6, tell: 0.6, shots: 10, bursts: 2, ends: 3, spots: [[[1.8, 0.1, 170], [2, -0.1, 180], [1.6, 0.25, 160]], [[1.5, 0.2, 165], [1.8, -0.1, 175], [1.2, 0.1, 160]], [[2.6, 0.2, 190], [2.4, -0.15, 180], [2.8, 0.25, 210], [2.2, 0.1, 170]]] };
+export const TRIPLE = { first: 1, every: [12, 6], jumps: 3, soft: 1.5, breaks: 0.15, far: [110, 420], runs: 2.6, tell: 0.6, shots: 10, bursts: 2, ends: 3, spots: [[[1.8, 0.1, 170], [2, -0.1, 180], [1.6, 0.25, 160]], [[2, 0.2, 170], [2.2, -0.1, 180], [1.8, 0.1, 165]]], last: { off: [0.3, 0.1, 0.45, 0], turns: 0.75, far: [250, 270, 260, 240] } };
 const SLOTS = { count: 6, long: 0.5 }; // the fire it has taken lately, by the half second
 const LOSES = 0.13;            // each engine gone: this share of its speed, boost and turn
 const HUNT = { close: 75, most: 8, boost: 330, keeps: 25 }; // it passes them this near, or runs after so long; it boosts from farther off than this; behind them and near, it flies this much slower than they do
@@ -473,6 +473,14 @@ function letsBe(ai, soon) {
   if (ai.mode !== 'run') go(ai, 'hunt');
 }
 
+/** The last of its three: where they look as it comes. They are turning from the way they point to it, so it is short of that, on the way there from where it is, and `turns` round them from that at least; `side` and `up`, which way, with it dead ahead of them. */
+function ahead({ to, dist, theirs }, side, up, offers) {
+  const { off, turns, far } = TRIPLE.last, seen = to.clone().divideScalar(-dist), wide = seen.angleTo(theirs), axis = seen.clone().cross(theirs);
+  if (wide < 0.1) axis.copy(up).multiplyScalar(side);
+  axis.normalize();
+  for (const way of [1, -1]) off.forEach((o, i) => offers(seen.clone().applyAxisAngle(axis, way * Math.max(turns, wide - o)), far[i]));
+}
+
 /** The next of its jumps: the places round its mark it could reach are the world's to choose among (`opens`). Whether there are any. */
 function seeks(ship) {
   const { ai, flight: f } = ship, { jump } = ai, { q, theirs } = now, nth = TRIPLE.jumps - jump.left;
@@ -480,11 +488,15 @@ function seeks(ship) {
   jump.spots.length = 0;
   const soon = _a.copy(q.position).addScaledVector(q.velocity, JUMP.tell), from = _miss.copy(f.position).addScaledVector(f.velocity, JUMP.tell);
   const right = q.quaternion ? rightOf(q.quaternion, _b) : _b.crossVectors(theirs, UP).normalize(), up = q.quaternion ? upOf(q.quaternion, _pull) : UP;
-  for (const way of [side, -side]) {
+  const offers = (p, far) => {
+    const d = p.normalize().multiplyScalar(far).add(soon).distanceTo(from);
+    if (d >= least && d <= most) jump.spots.push(p);
+  };
+  if (jump.triple && nth === TRIPLE.jumps - 1) ahead(now, side, up, offers);
+  else for (const way of [side, -side]) {
     for (let i = 0; i < spots.length; i++) {
       const [turn, high, far] = spots[(i + jump.count) % spots.length];
-      const p = theirs.clone().multiplyScalar(-Math.cos(turn)).addScaledVector(right, way * Math.sin(turn)).addScaledVector(up, high).normalize().multiplyScalar(far).add(soon), d = p.distanceTo(from);
-      if (d >= least && d <= most) jump.spots.push(p);
+      offers(theirs.clone().multiplyScalar(-Math.cos(turn)).addScaledVector(right, way * Math.sin(turn)).addScaledVector(up, high), far);
     }
   }
   if (jump.spots.length === 0) return false;
@@ -638,7 +650,7 @@ const MODES = {
       else if (jump.left <= 0) go(ai, 'hunt');
       else if (!now.mark || !seeks(ship)) letsBe(ai, 1);
     }
-    return fly(now.aim, now.dist > JUMP.near + 60 ? JUMP.speed : JUMP.holds);
+    return fly(now.aim, now.dist > JUMP.near + 60 && !(jump.triple && jump.left === 0) ? JUMP.speed : JUMP.holds);
   },
 
   /** Straight on under boost, its masts up, dropping its torpedoes. */
@@ -763,6 +775,7 @@ export function ghost(ship, sim, dt, helm) {
     if (staying) ai.staying = { knee: staying.knee, free: staying.free };
   }
   ai.did.length = 0;
+  if (JUMPS.has(ai.mode)) ship.dmg.regenTimer = Math.max(ship.dmg.regenTimer, JUMP.spent); // its shield's power goes into its jumps
   ai.t += dt;
   ai.gun -= dt;
   ai.veil -= dt;
@@ -821,6 +834,9 @@ export function outOfPhase(ship, time) {
 
 /** Whether `e` is a Ghost that has just jumped: its edge arrow blinks. */
 export const justJumped = (e, time) => e.role === 'ghost' && time - e.ai.jump.landed < JUMPED;
+
+/** Where Ghost `e`, gathering to jump, is about to come out: its edge arrow points there meanwhile. Else null. */
+export const comesOutAt = (e) => (e.role === 'ghost' && e.ai.mode === 'jump' ? e.ai.jump.at : null);
 
 /** Whether `e` is a Ghost in the dark: a scan does not follow it, as it does what else is hidden. */
 export const goneDark = (e) => e.role === 'ghost' && e.hidden === true;
