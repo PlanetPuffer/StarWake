@@ -47,9 +47,9 @@ comes a second after (`bossquarry.js`).
 
 | Hull left | Round | Spears | Bolts | Chain | Balls | Wall starts | Surge |
 |---|---|---|---|---|---|---|---|
-| All to 2/3 | 19.2 s | 0, 6.8 | 8.8, 14.2, 16.6 | none | two at 12.6 | 10.8 | 2.4 |
-| 2/3 to 1/3 | 19.4 s | 7.4, 14.8 | 9.4, 16.6 | 0, 12.6 | two at 11.2 | 5.6 | 2.6 |
-| Under 1/3 | 11.4 s once, then 16.4 and 15.9 by turns | all of it under its Thunderhead, on one clock with its strikes: §8 | | | | | |
+| All to 0.7 | 19.2 s | 0, 6.8 | 8.8, 14.2, 16.6 | none | two at 12.6 | 10.8 | 2.4 |
+| 0.7 to 0.4 | 19.4 s | 7.4, 14.8 | 9.4, 16.6 | 0, 12.6 | two at 11.2 | 5.6 | 2.6 |
+| Under 0.4 | 11.4 s once, then 16.4 and 15.9 by turns | all of it under its Thunderhead, on one clock with its strikes: §8 | | | | | |
 
 *(Ruling)* A dart runs its course in about four and a half seconds, more if its gun has to come round, and a ship has one in it at a time, so
 spears are over five apart. Where no wire can reach you, or with one still in you, a spear's turn is a bolt: staying far off is no rest.
@@ -131,7 +131,7 @@ it has, be creative whilst being realistic."
 
 - *(Ruling)* The wall, the surge and all it had come from its first stage; the second adds the chain, the third the Thunderhead and darts in pairs.
 - *(Owner, 29 December, on the first film)* The Thunderhead "lasts the entire last stage", the fort "still does the other attacks", the great strike "happens a few times too", and it "goes cold not for too long before it's up again".
-- **One clock.** From 1/3 of its hull its rounds are these, seconds in, the first once and the other two by turns:
+- **One clock.** From 0.4 of its hull its rounds are these, seconds in, the first once and the other two by turns:
 
 | Round | Strikes | Its other attacks | Great strike laid, lands | Up again |
 |---|---|---|---|---|

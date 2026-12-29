@@ -6,6 +6,7 @@
 // news of a command drone's fall, putting its drones' lights out as it reaches them.
 import * as THREE from 'three';
 import { COMMAND_UNIT, DRONE_UNIT, FLAG_UNIT, LAUNCH_SHIP } from '../gen/warships/swarm.js';
+import { GUN } from '../sim/droneship.js';
 import { SWARM } from '../sim/droneswarm.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
 import { LAUNCH } from '../sim/launchship.js';
@@ -254,8 +255,8 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
     if (glows < GLOWS) return;
     glows = 0;
     if (W.glow > 0) {
-      effects.flame(s.muzzleAt(at), GLOW, 7 + 12 * W.glow, 0.09);
-      effects.flame(at, WHITE_HOT, 3 + 5 * W.glow, 0.09);
+      effects.flame(s.muzzleAt(at), GLOW, GUN.muzzle * (0.4 + 0.65 * W.glow), 0.09);
+      effects.flame(at, WHITE_HOT, GUN.muzzle * (0.17 + 0.28 * W.glow), 0.09);
     }
     if (W.act === 'bow') {
       const u = clamp(W.lay / SWARM.ship.bow.tell);
@@ -266,8 +267,8 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
     for (const { i } of s.shells) {
       if (s.state[i] !== 7) continue;
       at.set(s.ox[i] + (s.px[i] - s.ox[i]) * alpha, s.oy[i] + (s.py[i] - s.oy[i]) * alpha, s.oz[i] + (s.pz[i] - s.oz[i]) * alpha);
-      effects.flame(at, GLOW, 5 + 8 * s.tell[i], 0.09);
-      effects.flame(at, GLOW, 3.5, 0.45);
+      effects.flame(at, GLOW, 4 + 6 * s.tell[i], 0.09);
+      effects.flame(at, GLOW, 2.5, 0.45);
     }
   }
 
@@ -277,7 +278,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
   return {
     told(ev) {
       if (ev.what === 'shock') ordnance?.droneShock(ev.pos, ev.radius);
-      else if (ev.what === 'thrown' || ev.what === 'slug') effects.greatMuzzle(ev.pos, ev.way, ev.what === 'slug' ? 9 : 6);
+      else if (ev.what === 'thrown' || ev.what === 'slug') effects.greatMuzzle(ev.pos, ev.way, ev.what === 'slug' ? 9 : 3.5);
       else if (ev.what === 'scatters') effects.explosion(ev.pos, 1.2);
     },
     want(role, side) {

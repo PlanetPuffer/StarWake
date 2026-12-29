@@ -45,3 +45,9 @@ test('fully upgraded at sector 12, every ship lives to see its great strike or h
     assert.ok(missed.length <= 2, missed.join('; '));
   }
 });
+
+test('its last stage outlasts one round of its cloud: every fully upgraded ship at sector 12 is struck at twice by the great one, and the first two stages take less of the fight than it', (t) => {
+  const fights = Object.keys(LOADOUTS).map((name) => [name, strongFight(name)]), said = fights.map(([name, f]) => `${name} ${f.greats} (${f.marks.slice(0, 2).map((s) => s.toFixed(0)).join(', ')} of ${f.time.toFixed(0)} s)`).join('; ');
+  t.diagnostic(said);
+  for (const [, { greats, marks, time }] of fights) assert.ok(greats >= 2 && time - marks[1] > marks[1] - marks[0] && marks[0] > 7, said);
+});

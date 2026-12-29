@@ -20,7 +20,7 @@ function stage(ahead, from) {
   sim.waveIndex = sim.waveTotal; // nobody else comes
   for (const e of [g, ...g.parts]) e.arrival = 0;
   g.phase = 2;
-  g.dmg.hull = 0.36 * g.dmg.hullMax;
+  g.dmg.hull = 0.43 * g.dmg.hullMax;
   sim.invincible = true;
   sim.wing.length = 0;
   f.position.copy(at()).add(from.setLength(ahead));
