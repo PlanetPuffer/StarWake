@@ -21,8 +21,8 @@ const { SECTOR_CREDITS, createRun, routeCards } = await from('src/sim/run.js'), 
 const { createSim } = await from('src/sim/world.js'), { hasWalker } = await from('src/gen/walkerpath.js');
 const RUNS = Number(opts.runs), SECTORS = Number(opts.sectors), sides = opts.sides.split(','), CLEAR = 50, BATTLE_GROUND = ['desert', 'forest'];
 
-/** What an average pilot was paid for a battle, won or not, its clear left out: by sector, the nearest below. */
-const BATTLES = { 3: 0, 5: 0, 8: 0, 12: 0 };
+/** What an average pilot was paid for a battle over 24 attacks (`warfight --roles attack --hands average`), won or not, the fliers in it counted, the sector's clear and the walker (they leave it alone) not: by sector, the nearest below. */
+const BATTLES = { 3: 526, 5: 684, 8: 1113, 12: 1473 };
 /** The share of the walkers there are that a pilot is reckoned to fight and fell. */
 const WALKED = 0.5;
 const nearest = (table, k) => table[Object.keys(table).map(Number).filter((s) => s <= k).at(-1)];
