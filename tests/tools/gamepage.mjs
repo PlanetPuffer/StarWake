@@ -241,6 +241,13 @@ const YOURS = (design, far) => `
   if (!sw.sim.home) throw new Error('no capital of yours');
   ${BY_CAPITAL('(c) => c === sw.sim.home.cap', far)}`;
 
+/** Page code: a Bloom pilot's home sector, its attackers held off, the Hive-ark improved to `levels` lying `far` off. */
+const YOUR_ARK = (levels, far) => `sw.progress.side = 'bloom'; for (const r of [sw.run, sw.run.entry ?? {}]) { r.side = 'bloom'; r.home = { broken: [], hit: [], lost: false, levels: ${JSON.stringify(levels)}, own: [] }; }
+  if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['compact'] }, mix: { kind: 'squadron', role: 'defence', wing: 0, capital: 'hiveark' }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+  if (sw.sim.home?.cap.design !== 'hiveark') throw new Error('not the ark');
+  sw.sim.invincible = true; sw.sim.phaseTimer = 1e9; sw.advance(4);
+  ${BY_CAPITAL('(c) => c === sw.sim.home.cap', far)}`;
+
 /** You and eight player ships ahead of you, as many as a fight holds (a squadron's wing and a rival flight): those pilots of `seeds` fly (squadron.js mateShip), every ship with `hull` of its hull left, `far` times as far off. */
 const PILOTS = (seeds, { hull = 1, far = 1 } = {}) => SPACE('belt', 1, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor, pilot = sw.run.war.pilots[0];
@@ -757,6 +764,8 @@ export const SCENES = {
   flank: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 130)}`,
   yours: YOURS('meridian', 220), // your own capital at rest, its traffic out
   yoursbastion: YOURS('bastion', 420),
+  yoursark: YOUR_ARK({}, 420), // the Bloom's, as it is and grown in every part (the capital tab)
+  yoursarkgrown: YOUR_ARK({ sacs: 2, bladders: 1, gut: 2 }, 420),
   raid: `${SPACE('belt', 1)} chord('KeyZ'); sw.sim.invincible = true; sw.advance(6); ${BY_CAPITAL('(c) => !c.battle', 260)}
     { // the first alarm rung, its bay flaring and the first fighters out with their trails
       const cap = sw.sim.capitals[0], p = cap.parts.find((q) => q.alive && ['emitter', 'terracegun'].includes(q.role));

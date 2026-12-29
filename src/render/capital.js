@@ -28,6 +28,7 @@ import { hullOf, hullPoint } from '../sim/boss.js';
 import { APPROACH_RANGE } from '../sim/landing.js';
 import { slideShare } from './arrival.js';
 import { lookOf } from './capitallook.js';
+import { growthOf } from './hivegrowth.js';
 import { inScar, layScars, scarsOf } from './capitalscars.js';
 import { BREACH, EMBER, FIRE_LIGHT, firePoints } from './breach.js';
 import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flames.js';
@@ -224,7 +225,7 @@ const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL, hiveark: HI
  * counts its `windows` and gun `mounts` drawn and holds the `uniforms` its life is drawn with. Without `pd`,
  * it carries its parts (see sim/capitalraid.js): its point-defence and terrace mounts are left bare, live turrets drawn
  * apart there, and its bays hold no craft. `improved` says what of it is (`{ levels, dark }`, and of a ship met
- * as an enemy `{ own, laidUp, scars }`: see capitallook.js, capitalscars.js), in the same draws, or null.
+ * as an enemy `{ own, laidUp, scars }`: see capitallook.js, capitalscars.js; of a living one, hivegrowth.js), in the same draws, or null.
  */
 export const buildCapitalMesh = (plan, quality, pd, improved) => inOneGo(capitalMeshSteps(plan, quality, pd, improved));
 
@@ -257,7 +258,7 @@ export function setDark(group, dark) {
 function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high', colors = plan.colors, detail = DETAIL[plan.design];
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
-  const uniforms = lifeUniforms(plan, ship.hull), pieces = lookOf(plan.design, improved?.levels ?? {}, improved ?? {});
+  const uniforms = lifeUniforms(plan, ship.hull), pieces = lookOf(plan.design, improved?.levels ?? {}, improved ?? {}), grew = plan.living ? yield* growthOf(improved?.levels ?? {}, high) : null;
   const worn = Boolean(plan.paints) && high; // its plate worn as the bosses' (see ironhull.js)
   if (detail.prepare) yield* detail.prepare(quality);
   // A living one is not a navy's plating: its whole hull is its own to draw (see hiveship.js), none of it from its solids.
@@ -295,10 +296,9 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   const glow = lightsMaterial();
   const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])], added = [];
   let at = glows.reduce((n, g) => n + g.attributes.color.array.length, 0); // where each of what is added lies in the merged colours
-  for (const p of pieces.lit) {
-    const g = lookPiece(p, colors);
+  for (const { of, piece: g } of [...pieces.lit.map((p) => ({ of: p.of, piece: lookPiece(p, colors) })), ...(grew?.lights ?? [])]) {
     glows.push(g);
-    added.push({ of: p.of, start: at, own: g.attributes.color.array });
+    added.push({ of, start: at, own: g.attributes.color.array });
     at += g.attributes.color.array.length;
   }
   const scars = scarsOf(plan, improved?.scars ?? []);
@@ -324,7 +324,7 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   group.add(hull, lights, windows, ...(plan.living ? [] : [bayInsides(plan, pd, high, uniforms, ship.hull.reach)]), lamps);
   yield;
   if (plan.living) {
-    const growth = new THREE.Mesh(mergeGeometries(detail.growth(plan, quality)), growthMaterial(hullMaterial(plan.fill, plan.design, uniforms), quality));
+    const growth = new THREE.Mesh(mergeGeometries([...detail.growth(plan, quality), ...grew.grown.map((p) => p.piece)]), growthMaterial(hullMaterial(plan.fill, plan.design, uniforms), quality));
     growth.name = 'growth';
     group.add(growth);
     yield;

@@ -722,7 +722,7 @@ export function messageFor(ev, sim) {
     case 'podAboard': return { news: news('good', `${ev.callsign} ABOARD THE SHUTTLE`) };
     case 'podFetched': return { news: news('good', `POD FETCHED · ${ev.callsign} LIVES`) };
     case 'shuttleLost': return { news: news('bad', `SHUTTLE LOST${ev.had ? ` · ${ev.callsign} WITH IT` : ''}`) };
-    case 'orderRefunded': return { news: news('bad', `NOT SENT · ${ev.amount} CREDITS BACK`) };
+    case 'orderRefunded': return { news: news('bad', ev.amount > 0 ? `NOT SENT · ${ev.amount} CREDITS BACK` : 'NOT SENT') };
     case 'decoysOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW DECOYS') } : null;
     case 'flaresOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW FLARES') } : null;
     case 'crewMend': return { news: news('good', 'THE WRECK\'S DRONES ARE MENDING YOUR HULL') };

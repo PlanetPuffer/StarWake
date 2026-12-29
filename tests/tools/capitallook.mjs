@@ -23,6 +23,9 @@ const VIEWS = {
   below: [1.3, { eye: [760, -520, 420], look: [0, 0, 0], fov: 42 }],
   bay: [1.2, { eye: [330, 30, -230], look: [120, -20, -160], fov: 50 }],
   cleft: [1.2, { eye: [330, 190, -20], look: [0, 50, 0], fov: 50 }],
+  mouth: [0.9, { eye: [230, 40, -600], look: [0, -30, -330], fov: 42 }],
+  stern: [2.3, { eye: [330, 120, 560], look: [90, 0, 330], fov: 42 }],
+  back: [1.2, { eye: [120, 260, -230], look: [0, 130, -60], fov: 42 }],
   shade: [-1.9, { eye: [1100, 120, -420], look: [0, 30, 0], fov: 42 }],
 };
 const bytes = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');

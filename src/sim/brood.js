@@ -127,15 +127,16 @@ export function togglePick(brood, id, slots) {
   return brood.map((x) => (x === m ? { ...x, picked: !x.picked } : x));
 }
 
-/** The sectors `m` takes to regrow: one less for each level of regrowth bought past the first, never under one. */
-export const regrowOf = (m) => Math.max(1, REGROW_SECTORS - ((m.regrowth ?? 1) - 1));
+/** The sectors `m` sits out to regrow: one less for each level of regrowth bought past the first, never under one; and `sooner` with its ark's gut improved, down to none: it flies in the next. */
+export const regrowOf = (m, sooner = 0) => Math.max(1, REGROW_SECTORS - ((m.regrowth ?? 1) - 1)) - sooner;
 
 /**
  * `brood` after what `log` says happened in the sim just flown (`{ flew, fed, fell, regrown, kills }`, or null), and, at a
  * sector's end (`ends`), its feeding and regrowing: one that fell in this sector starts its count whole. One regrown in
  * the Hive-ark's maw (`regrown`, see bayorders.js) lost its food to that fall and sits nothing out, unless it fell again.
+ * One that falls regrows as many sectors `sooner` (capitalstate.js capitalPerks).
  */
-export function settleBrood(brood, log, ends) {
+export function settleBrood(brood, log, ends, sooner = 0) {
   return brood.map((was) => {
     let m = was;
     if (log) {
@@ -143,7 +144,7 @@ export function settleBrood(brood, log, ends) {
       if (kills || log.fed.includes(m.id)) m = { ...m, kills: m.kills + kills, ate: true };
       if (log.flew.includes(m.id)) m = { ...m, flew: true };
       const falls = log.fell.filter((id) => id === m.id).length, back = log.regrown.includes(m.id) ? 1 : 0;
-      if (falls > 0) m = { ...m, fell: true, fallen: m.fallen + falls, xp: 0, regrow: falls > back ? regrowOf(m) : 0 };
+      if (falls > 0) m = { ...m, fell: true, fallen: m.fallen + falls, xp: 0, regrow: falls > back ? regrowOf(m, sooner) : 0 };
     }
     if (!ends) return m;
     const { fell, flew, ate, ...kept } = m;

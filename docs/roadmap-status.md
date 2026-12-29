@@ -74,7 +74,7 @@ The owner's approved queue, in order. The first items are those above.
 3. **A defending satellite** over Cairn, and enemy ones over planets you attack: approved in outline, four levels
    (Lookout, Armed, Station, Fortress); built once the owner has picked from the drawings.
 4. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4): built in PR #676.
-5. **The Hive-ark's page** (`capital-tab`).
+5. **The Hive-ark's page** (`capital-tab` PR 9): built on `hiveark-page`, not merged.
 
 **Parked**
 
