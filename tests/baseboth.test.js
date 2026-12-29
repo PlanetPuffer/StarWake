@@ -8,6 +8,8 @@ import { ABOVE } from '../src/sim/cruiserabove.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { CRUISER_PLANS } from '../src/gen/cruiserplan.js';
 import { DOWN_TO, OVER } from '../src/sim/basespace.js';
+import { RAIDER_PAY } from '../src/sim/baseraiders.js';
+import { lies } from '../src/sim/stalkers.js';
 import { DISARMED, errandGun } from '../src/sim/cruiserwave.js';
 import { advanceRun, createRun, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
@@ -355,7 +357,7 @@ test('a raid that has lost a ship is a raid no more: whoever is left comes after
   const before = record(sim);
   down(mine[0]);
   const after = record(sim);
-  assert.equal(after.owed, before.owed - 1);
+  assert.equal(after.owed.due, before.owed.due - 1);
   assert.equal(after.raiders.length, before.raiders.length + mine.length - 1);
 });
 
@@ -429,6 +431,74 @@ test('the rigs mend the tower while you are above as they do below, a charge at 
   assert.ok(both.tower > 0.3 && both.tower < 0.3 + 2.01 * MENDS.tower, `${both.tower}`);
   for (let i = 0; i < 4000; i++) { alone.step(DT * 4); both.tower = 0.3; }
   assert.deepEqual(Object.values(both.rigs), [0, 0]);
+});
+
+test('the outposts\' ships are as you left them: one shot down is gone for good, one that flew is up over its hill as hurt as it was, the rest stand', () => {
+  const o = { base: withPosts(BASES.full, undefined, 4), seed: 1 }, theirs = (s) => s.baseFight.ships.ships.filter((w) => w.beat >= 40);
+  let sim = begun(o);
+  fly(sim, 60, { until: () => theirs(sim).length === 4 && theirs(sim).every((w) => !w.taxi) });
+  assert.equal(theirs(sim).length, 4);
+  const [lost, hurt] = theirs(sim), is = hurt.beat;
+  down(lost);
+  hurt.dmg.hull = hurt.dmg.hullMax * 0.4;
+  sim = crossed(crossed(sim, o), o);
+  fly(sim, DT);
+  const back = theirs(sim), one = back.find((w) => w.beat === is);
+  assert.ok(!back.some((w) => w.beat === lost.beat), 'the one shot down');
+  assert.ok(Math.abs(one.dmg.hull / one.dmg.hullMax - 0.4) < 0.05 && !one.taxi, `${one.dmg.hull / one.dmg.hullMax}`);
+  assert.ok(Math.hypot(one.flight.position.x - one.keeps.x, one.flight.position.z - one.keeps.z) < one.keeps.r);
+  const seen = new Set([lost.beat]);
+  for (let i = 0; i < 12; i++) { // every one of them shot down as it is up, crossing between: eight in all, however often
+    for (const w of theirs(sim)) { seen.add(w.beat); down(w); }
+    fly(sim, 1);
+    if (i % 3 === 2) { sim = crossed(crossed(sim, o), o); fly(sim, 1); }
+  }
+  assert.equal(seen.size, 8);
+  assert.equal(theirs(sim).length, 0);
+});
+
+test('raiders who fought you above come down with the hull they had there and pay what they did', () => {
+  const o = { base: usualAt(8), seed: 1 };
+  let sim = begun({ ...o, above: true });
+  fly(sim, 20, { until: () => sim.baseFight.fliers.length > 1 });
+  const was = sim.baseFight.fliers.filter((e) => e.alive).map(({ role, dmg }) => [role, Math.round(dmg.hull), Math.round(dmg.hullMax)]).sort();
+  assert.ok(was.length > 1);
+  sim = crossed(sim, o);
+  fly(sim, FOLLOWS + 0.1);
+  const now = sim.baseFight.fliers.filter((e) => e.alive);
+  assert.deepEqual(now.map(({ role, dmg }) => [role, Math.round(dmg.hull), Math.round(dmg.hullMax)]).sort(), was);
+  assert.ok(now.every((e) => e.raider.paysShare === RAIDER_PAY));
+});
+
+test('a stalker with two legs shot off lies there still when you come back, and what its other legs took is kept', () => {
+  const o = { base: BASES.usual, seed: 1, size: 'siege', sector: 14 }, stalker = () => sim.baseFight.vehicles.find((v) => v.walker && v.ship.alive);
+  const rode = { n: 3, w: 1, i: 1, at: 'down', gone: 1, t: 0, alone: 0, went: 0, hull: 0, shield: 0, pace: 1, on: null, squad: null, stands: null }; // (the fourth load of this attack is one)
+  let sim = begun(o);
+  sim = crossed(crossed(sim, o), o, (both) => both.drops.push(rode));
+  fly(sim, DT);
+  const { walker, ship } = stalker();
+  walker.off.add(0).add(2);
+  walker.took[1] = 7;
+  walker.by = 'player';
+  assert.ok(lies(ship));
+  sim = crossed(crossed(sim, o), o);
+  fly(sim, DT);
+  assert.ok(lies(stalker().ship));
+  assert.deepEqual([[...stalker().walker.off], stalker().walker.took, stalker().walker.by], [[0, 2], [0, 7, 0, 0], 'player']);
+});
+
+test('the raids at the base go on where they were: the next goes for what it would have, and one that was here has the shells it had left', () => {
+  const o = { base: usualAt(8), seed: 1 }, raid = () => sim.baseFight.fliers.filter((e) => e.alive && e.raid && !e.raid.far);
+  let sim = begun(o);
+  fly(sim, 120, { until: () => raid().length > 1 && raid().length === raid()[0].raid.of });
+  const job = raid()[0].raid.job, n = raid().length;
+  assert.ok(n > 1);
+  for (const e of raid()) e.raid.left = 1;
+  assert.ok(job > 0, 'not the first there is');
+  sim = crossed(crossed(sim, o), o);
+  fly(sim, 60, { until: () => raid().length > 0 });
+  assert.equal(raid().reduce((sum, e) => sum + e.raid.left, 0), n);
+  assert.ok(raid().every((e) => e.raid.job === job));
 });
 
 test('a tower that falls as you cross goes on falling in the other place, and is told of once', () => {
