@@ -77,7 +77,7 @@ test('times are read from whole runs only: a folder that lacks a shard is refuse
   const times = (...dirs) => spawnSync(process.execPath, [join(dir, 'scripts/ci-suite.mjs'), 'times', ...dirs.map((d) => join(dir, d))], { encoding: 'utf8' }), written = join(dir, 'scripts/test-times.json');
   const r = times('whole', 'part');
   assert.equal(r.status, 1, r.stdout);
-  assert.match(r.stderr, /part lacks shard 3 of 16/);
+  assert.match(r.stderr, new RegExp(`part lacks shard 3 of ${SHARDS}`));
   assert.ok(!existsSync(written));
   assert.equal(times('whole').status, 0);
   assert.deepEqual(JSON.parse(readFileSync(written, 'utf8')), { 'tests/a.test.js': 7 });

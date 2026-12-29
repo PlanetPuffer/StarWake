@@ -95,6 +95,8 @@ async function runPiece(piece, out, limitOf, given = null) {
 /** Runs the pieces of `list`, `slots` at a time, into shard `i`'s results in `out` after `done`, with `grown`, which they were split by; `more` goes over each result. */
 async function runAll(list, { i, out, limitOf, grown, slots = SLOTS, done = [], given = () => null, more = () => null }) {
   mkdirSync(out, { recursive: true });
+  const keep = () => writeFileSync(join(out, `shard-${i}.json`), JSON.stringify({ shard: i, grown, files: done }));
+  keep(); // a shard with nothing to run has results too
   let next = 0;
   await Promise.all(Array.from({ length: slots }, async () => {
     while (next < list.length) {
@@ -102,7 +104,7 @@ async function runAll(list, { i, out, limitOf, grown, slots = SLOTS, done = [], 
       const last = { ...result, ...more(piece) };
       done.push(last);
       appendFileSync(join(out, `shard-${i}.log`), text);
-      writeFileSync(join(out, `shard-${i}.json`), JSON.stringify({ shard: i, grown, files: done })); // kept if the job is cut off
+      keep(); // kept if the job is cut off
       if (last.stopped) annotate('warning', 'STOPPED', `${piece}: ${last.stopped}`);
       else for (const f of last.failures) annotate('error', 'FAIL', said(f));
     }

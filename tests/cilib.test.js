@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, runsWhole, sampled, split, stretches, suiteLine, suiteRun, timesOf, verdictOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
+import { ACCOUNT_JOBS, AT_ONCE, LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, runsWhole, sampled, split, stretches, suiteLine, suiteRun, timesOf, verdictOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -17,21 +17,29 @@ test('timing tests stay local, every other test file runs remotely', () => {
     { remote: ['tests/a.test.js', 'tests/b.test.js'], local: ['tests/fleetperf.test.js', 'tests/perf.test.js'] });
 });
 
-test('every file is in exactly one shard, a long one in parts, and the shards take as long as each other', () => {
-  const files = Array.from({ length: 40 }, (_, i) => `f${i}`);
+test('every piece is in one shard, the longest start first, and the shards shrink so that machines of any speed end together', () => {
+  const files = Array.from({ length: 300 }, (_, i) => `f${i}`);
   const times = { f0: [[0, 170], [4, 160], [9, 170]], f1: [[0, 300], [2, 100]], f2: 230 };
-  for (let i = 3; i < 40; i++) times[i < 30 ? `f${i}` : 'gone'] = 10;
-  const all = pieces(files, times), got = split(files, times, 4, 2);
+  for (let i = 3; i < 300; i++) times[`f${i}`] = 5 + (i % 50);
+  const all = pieces(files, times), got = split(files, times, 40, 2);
   assert.deepEqual(all.slice(0, 6), ['f0#0-4', 'f0#4-9', 'f0#9-', 'f1#0-2', 'f1#2-', 'f2']);
+  assert.equal(got.length, 40);
+  assert.ok(got.every((s) => s.length), 'no shard with nothing to run');
   assert.deepEqual(got.flat().sort(), [...all].sort());
-  assert.equal(new Set(['f1#0-2', 'f2', 'f0#0-4', 'f0#9-'].map((p) => got.findIndex((s) => s.includes(p)))).size, 4, 'the longest are apart');
-  const took = { 'f0#0-4': 170, 'f0#4-9': 160, 'f0#9-': 170, 'f1#0-2': 300, 'f1#2-': 100, f2: 230 };
+  const took = (p) => ({ 'f0#0-4': 170, 'f0#4-9': 160, 'f0#9-': 170, 'f1#0-2': 300, 'f1#2-': 100, f2: 230 })[p] ?? times[p];
   const wall = got.map((s) => { // as the shard runs them: two at once, in this order
     const busy = [0, 0];
-    for (const p of s) busy[busy[0] <= busy[1] ? 0 : 1] += took[p] ?? 10;
+    for (const p of s) busy[busy[0] <= busy[1] ? 0 : 1] += took(p);
     return Math.max(...busy);
   });
-  assert.equal(Math.max(...wall), 300, `${wall}: no longer than the longest part`);
+  assert.ok(got[0].includes('f1#0-2'), 'the longest is in the first shard');
+  assert.ok(wall.at(-1) < wall[0] / 3, `the last to start are short: ${wall}`);
+  // as GitHub runs them: four machines at once, each next shard to the first that is free
+  const free = [0, 0, 0, 0], ends = (speed) => { free.fill(0); wall.forEach((w, i) => { free[free.indexOf(Math.min(...free))] += w * speed(i); }); return Math.max(...free); };
+  const work = wall.reduce((a, b) => a + b, 0) / 4;
+  assert.ok(ends(() => 1) < work * 1.15, `${ends(() => 1)} of ${work}`);
+  assert.ok(ends((i) => (i % 5 ? 1 : 2)) < work * 1.2 * 1.25, `a slow machine costs its own share, not a long wait: ${ends((i) => (i % 5 ? 1 : 2))} of ${work}`);
+  assert.deepEqual(split(['f2', 'f3'], times, 3, 2), [['f2', 'f3'], [], []], 'fewer pieces than places: the rest of the shards have none');
 });
 
 test('by the times there are, the shards run every test file from its first test to its last', () => {
@@ -188,7 +196,7 @@ test('a measurement waits while a suite has shards not started, and for room amo
   const sets = (...status) => () => [{ name: 'plan', status: 'completed' }, ...status.map((s, i) => ({ name: `set ${i}`, status: s }))];
   const never = () => assert.fail('asked GitHub for the jobs of no suite');
   assert.equal(heldBack([], never, RUN_JOBS), null);
-  assert.match(heldBack([suite()], jobs('completed', 'in_progress', 'queued'), 1), /land-1-2 has 2 of 3 machines/);
+  assert.match(heldBack([suite()], jobs('completed', 'in_progress', 'queued'), 1), /land-1-2 has 1 of 2 machines/);
   assert.match(heldBack([suite('queued')], jobs(), 1), /land-1-2 has none of its machines/);
   assert.equal(heldBack([suite()], jobs('completed', 'in_progress'), RUN_JOBS), null, 'all of it has started');
   assert.equal(heldBack([suite('completed')], never, 1), null);
@@ -199,7 +207,15 @@ test('a measurement waits while a suite has shards not started, and for room amo
   assert.match(heldBack(two, sets('queued', 'queued', 'queued', 'queued', 'queued'), 2), /have 7 of/);
   assert.equal(heldBack([two[0], measure('measure old [b]', 'completed')], sets(), 4), null);
   assert.match(heldBack([measure('measure of an older branch [a]')], sets(), 4), /has 5 of/, 'one that does not say how many');
-  assert.ok(RUN_JOBS <= MEASURE_JOBS && SHARDS + 4 <= 20, 'one alone always has room');
+  // a suite of more shards than run at once holds its places until the last of them has begun
+  const many = (running, waiting) => jobs(...Array(running).fill('in_progress'), ...Array(waiting).fill('queued'));
+  assert.match(heldBack([suite()], many(AT_ONCE - 1, 40), 1), /has 15 of 16 machines/);
+  assert.equal(heldBack([suite()], many(AT_ONCE, 40), RUN_JOBS), null, 'the rest of the account is free');
+  const one = [suite(), measure('measure picks [a] x4')], by = (run) => (run.path.endsWith('tests.yml') ? many(AT_ONCE, 40)() : sets()());
+  assert.match(heldBack(one, by, 1), /a measurement has 4 of the 4 machines/, 'a second run would take what the suite\'s next shard needs');
+  const begun = (run) => (run.path.endsWith('tests.yml') ? many(AT_ONCE, 0)() : sets()());
+  assert.equal(heldBack(one, begun, RUN_JOBS), null);
+  assert.ok(RUN_JOBS <= MEASURE_JOBS && AT_ONCE + RUN_JOBS <= ACCOUNT_JOBS, 'one alone always has room');
 });
 
 test('a measurement waits its turn here before it asks GitHub, says why once, and never waits without end', async () => {
@@ -240,6 +256,8 @@ test('the workflows: read-only, no secrets, first-party actions pinned to a comm
   assert.ok(file >= 15 && file <= job - 10, 'a hung file must fail by name before its job is cut off');
   const shards = /shard: \[([\d, ]+)\]/.exec(readFileSync(join(dir, 'tests.yml'), 'utf8'))[1].split(',').length;
   assert.equal(shards, SHARDS);
+  assert.equal(Number(/max-parallel: (\d+)/.exec(readFileSync(join(dir, 'tests.yml'), 'utf8'))[1]), AT_ONCE);
+  assert.ok(SHARDS < 100, 'a run\'s jobs and artifacts come 100 to a page');
   const measure = readFileSync(join(dir, 'measure.yml'), 'utf8');
   assert.match(measure, /^run-name: .* x\$\{\{ inputs\.machines \}\}$/m, 'heldBack reads there how many machines a run takes');
   assert.match(measure, /max-parallel: \$\{\{ fromJSON\(inputs\.machines\) \}\}/);

@@ -5,11 +5,17 @@ import { basename } from 'node:path';
 import { isPerf, lengthOf } from './test-queue-lib.mjs';
 
 /**
- * The suite's jobs on GitHub, and the test files each runs at once (a public runner has 4 cores and 16 GB). A free account
- * runs 20 jobs at once: 16 leave room for measurements (`npm run remote`), and a second suite waits for the first.
+ * The suite on GitHub: SHARDS jobs, AT_ONCE of them running, each next one to the first machine that is free, and the test
+ * files each runs at once (a public runner has 4 cores and 16 GB). A free account runs ACCOUNT_JOBS jobs at once: the rest
+ * are for measurements (`npm run remote`), and a second suite waits for the first. More, smaller jobs, as GitHub's machines
+ * differ twofold; under 100, as GitHub lists a run's jobs and artifacts that many to a page.
  */
-export const SHARDS = 16;
+export const SHARDS = 64;
+export const AT_ONCE = 16;
+export const ACCOUNT_JOBS = 20;
 export const SLOTS = 4;
+/** A shard is given this part of one machine's share of the work still waiting (1 of 1.5 times AT_ONCE), so they shrink. */
+const SHARE_OF_LEFT = 1 / (1.5 * AT_ONCE);
 /** Tools in tests/tools that cannot run on a runner: they time this machine or need its GPU, need a second checkout
  * (simtrace), or are no tool to run (gamepage). */
 export const LOCAL_TOOLS = ['gamepage', 'gpuframe', 'groundlit', 'heat', 'simtrace'];
@@ -95,18 +101,34 @@ export function limitsOf(files, times, grown, most) {
 export const pieceOf = (piece) => { const [, file, part, share] = /^([^#~]*)(?:#(.*)|~(.*))?$/.exec(piece); return { file, part, share }; };
 
 /**
- * The `pieces` of `files` in `shards` lists: the longest first, each to the least loaded place (`slots` run at once in a
- * shard), so long ones are spread. Each list is longest first, the order to start them in.
+ * The `pieces` of `files` in `shards` lists, in the order GitHub starts them. The longest come first, so none starts late;
+ * each list is a share of what is still left, so they get shorter and the last to start end close together, whatever the
+ * machines' speed. A list is as long as its longest piece at least, its other `slots` filled up to that; none is shorter
+ * than it must be for the pieces to fit `shards` lists. Each is longest first, the order to start them in.
  */
 export function split(files, times, shards = SHARDS, slots = SLOTS, grown = {}) {
-  const load = new Array(shards * slots).fill(0);
-  const out = Array.from({ length: shards }, () => []);
-  for (const { piece, seconds } of timed(files, times, grown).sort((a, b) => b.seconds - a.seconds || a.piece.localeCompare(b.piece))) {
-    const at = load.indexOf(Math.min(...load));
-    load[at] += seconds;
-    out[at % shards].push(piece);
-  }
-  return out;
+  const all = timed(files, times, grown).sort((a, b) => b.seconds - a.seconds || a.piece.localeCompare(b.piece));
+  const lists = (least) => {
+    const out = [];
+    for (let left = all, work = sum(all.map((p) => p.seconds)); left.length;) {
+      const most = Math.max(least, (work / slots) * SHARE_OF_LEFT, left[0].seconds), load = new Array(slots).fill(0), list = [], rest = [];
+      for (const p of left) {
+        const at = load.indexOf(Math.min(...load));
+        if (load[at] && load[at] + p.seconds > most) { rest.push(p); continue; }
+        load[at] += p.seconds;
+        work -= p.seconds;
+        list.push(p.piece);
+      }
+      out.push(list);
+      left = rest;
+    }
+    return out;
+  };
+  let low = 0, high = sum(all.map((p) => p.seconds)) + 1;
+  if (lists(low).length > shards) while (high - low > 1) { const least = (low + high) / 2; if (lists(least).length > shards) low = least; else high = least; }
+  else high = low;
+  const out = lists(high);
+  return Array.from({ length: shards }, (_, i) => out[i] ?? []);
 }
 
 /** A file's tests, which `took` so many seconds each, in at most `n` stretches, the longest as short as it can be: `[[first test, seconds], ...]`. */
@@ -258,7 +280,8 @@ export function suiteRun(runs, sha) {
   return mine.find((r) => r.status !== 'completed') ?? mine.find((r) => r.conclusion === 'success' || r.conclusion === 'failure' || r.conclusion === 'timed_out') ?? null;
 }
 
-/** The machines all measurements (`npm run remote`) take at once, and those one run does: the rest is a landing's to start on. */
+/** The machines all measurements (`npm run remote`) take at once, and those one run does: the rest is a landing's to start on.
+ * While a suite still has shards to start they take only what it leaves of the account, or the next shard would wait. */
 export const MEASURE_JOBS = 8;
 export const RUN_JOBS = 4;
 const MEASURE_WORKFLOW = '.github/workflows/measure.yml';
@@ -274,12 +297,15 @@ const machinesOf = (run, jobs) => {
  */
 export function heldBack(runs, jobsOf, wanted) {
   const going = runs.filter((r) => r.status !== 'completed');
+  let room = MEASURE_JOBS;
   for (const run of going.filter((r) => r.path === SUITE_WORKFLOW)) {
     const shards = jobsOf(run).filter((j) => j.name.startsWith('shard ')), begun = shards.filter((j) => j.status === 'in_progress' || j.status === 'completed').length;
-    if (!shards.length || begun < shards.length) return `the suite on ${run.head_branch} has ${shards.length ? `${begun} of ${shards.length}` : 'none of its'} machines`;
+    const running = shards.filter((j) => j.status === 'in_progress').length, waiting = shards.length - begun, places = Math.min(AT_ONCE, running + waiting);
+    if (!shards.length || (waiting && running < places)) return `the suite on ${run.head_branch} has ${shards.length ? `${running} of ${places}` : 'none of its'} machines`;
+    if (waiting) room = Math.min(room, ACCOUNT_JOBS - AT_ONCE);
   }
   const others = going.filter((r) => r.path === MEASURE_WORKFLOW), taken = sum(others.map((r) => machinesOf(r, jobsOf(r))));
-  return taken + wanted > MEASURE_JOBS ? `${others.length === 1 ? 'a measurement has' : `${others.length} measurements have`} ${taken} of the ${MEASURE_JOBS} machines for them` : null;
+  return taken + wanted > room ? `${others.length === 1 ? 'a measurement has' : `${others.length} measurements have`} ${taken} of the ${room} machines for them` : null;
 }
 
 /** How long a measurement waits for its turn at most; after that it starts, on one machine. */
