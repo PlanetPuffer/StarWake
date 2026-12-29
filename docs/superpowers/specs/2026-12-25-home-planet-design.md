@@ -1721,7 +1721,7 @@ Step 3 of 14.6, by the debug key alone (Tab+A twice). No attack in a run has it.
   above all for who goes up once: 21 and 38. The average pilot's siege to and fro, 79 at sector 8, was ruled no limit. The weak pilot breaks no more than one thing over skipping it in any row.
 - **Everything built, an average pilot below: the 40% is of what is destroyed.** Main's attack on the ground alone: 50 / 47% his own, 50 / 53% the base's (24 seeds, 8 / 12). Here it is 31 / 26% and 36 / 40%, and the third that is left is the cruiser's, which runs out of shots and leaves: of what was
   destroyed 46 / 39% is his. Ruled near enough at sector 12.
-- **Checked**: attacks of one place, and every other fight tried, the same to the last bit by `simtrace` (three seeds of 73 scenarios: all of the base and Cairn, the ground, sieges, fortresses, ships, compact and squadron sectors); a step with four outposts at IV 1.79 of a limit of 2, main 1.81; `jumpframes --cairn` loses no frame, up or down. Not measured again since: `gpuframe` on High 6.7 ms below with the cruiser, 5.8 for the crossing's own view above (`overcairnboth`; the space attack's fullest, `overcairnfull`, 7.2).
+- **Checked**: attacks of one place, and every other fight tried, the same to the last bit by `simtrace` (three seeds of 73 scenarios: all of the base and Cairn, the ground, sieges, fortresses, ships, compact and squadron sectors); a step with four outposts at IV 1.79 and 1.90 of a limit of 2, main in turn 1.81 and 1.74; `jumpframes --cairn` loses no frame, up or down. Not measured again since: `gpuframe` on High 6.7 ms below with the cruiser, 5.8 for the crossing's own view above (`overcairnboth`; the space attack's fullest, `overcairnfull`, 7.2).
 
 ### Tanks stand off the wall (tanks-stand-off)
 
