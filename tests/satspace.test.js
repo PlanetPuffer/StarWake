@@ -7,6 +7,8 @@ import { SAT_BREAKS, attackCard, forceAt, knownOf, settleAlone } from '../src/si
 import { CRUISER, SAT_STANDS } from '../src/sim/basespace.js';
 import { DOCK, GREAT_SHOT, SAT_LEVELS, STRIKE, shieldBack } from '../src/sim/satellite.js';
 import { hullGap, shipHit } from '../src/sim/boss.js';
+import { GREAT_GUN } from '../src/sim/cruiser.js';
+import { errandGun } from '../src/sim/cruiserwave.js';
 import { FLIGHT_DEFAULTS, throttleFor } from '../src/sim/flight.js';
 import { GREAT } from '../src/gen/satplan.js';
 import { inOneGo } from '../src/core/steps.js';
@@ -239,6 +241,24 @@ test('left alone it picks for itself: the cruiser before a dropship, of what the
   const [shot] = its(f.events, 'fires');
   assert.deepEqual([shot.on, shot.own, shot.spoilt], ['cruiser', true, false]);
   assert.match(messageFor(shot, sim).news.text, /^CAIRN'S MARK · GREAT GUN HIT THE /);
+});
+
+test('…and that spoils no shot of a cruiser with its gun alone left to take it all, as the same blow at your mark does', () => {
+  for (const yours of [false, true]) {
+    const f = fly({ base: withSat(4, BARE), sector: 8, by: 'compact' }), { fight, sat } = f;
+    sat.dmg.hull = sat.dmg.hullMax *= 9;
+    on(f, GREAT_SHOT.at[0] + GREAT_SHOT.waits + 1);
+    const { cruiser } = fight, gun = errandGun(cruiser), laid = () => cruiser.volley?.shells[0].state === 'laid', at = () => (yours ? fight.mark(gun) : fight.takes(gun, -9));
+    for (const p of cruiser.vital) if (p !== gun) p.alive = false;
+    on(f, 60, { until: laid });
+    const { struck } = sat.kept, was = gun.dmg.hull;
+    on(f, 6, { until: () => its(f.events, 'fires').length > 0, each: at });
+    const [shot] = its(f.events, 'fires');
+    assert.ok(laid() !== yours && was - gun.dmg.hull > GREAT_GUN.spoil * gun.dmg.hullMax, `${was - gun.dmg.hull}`);
+    assert.deepEqual([shot.own, shot.spoilt], [!yours, yours]);
+    on(f, 12, { until: () => sat.kept.struck > struck });
+    assert.equal(sat.kept.struck > struck, !yours);
+  }
 });
 
 test('your own dock, from III, once a fight: slow by a free berth for 3 s, all your shield and half your hull', () => {

@@ -74,8 +74,9 @@ function ring(r, q, y, { w = 1.7, h = 2.1, from = 0, to = 32 } = {}) {
     else if (k.fine) plate(k, s.face(i, 7), [0.1, 0.9], [0.1, 0.9], { rise: 0.06, paint: 'metal' });
   }
 }
+const SHUTS = 0.3; // radians its jaws shut in, on the small ships they hold
 /** The four berths a ring holds, let into its rim; `held`: those a wreck still has. */
-const rimBerths = (r, level, q, y, held = [0, 1, 2, 3]) => { for (const i of held) { const a = quarter(i, 0); berth(r, i, polar(a, q + 0.4, y), [0, -a, 0], 1.6, BERTH_SIZE[level - 1]); } };
+const rimBerths = (r, level, q, y, held = [0, 1, 2, 3]) => { for (const i of held) { const a = quarter(i, 0); berth(r, i, polar(a, q + 0.4, y), [0, -a, 0], 1.6, BERTH_SIZE[level - 1], { shuts: SHUTS }); } };
 /** Racks of missiles either side of each berth. */
 const racks = (r, q, y, s, off, held = [0, 1, 2, 3]) => { for (const i of held) for (const d of [-off, off]) { const a = quarter(i, 0) + d; rack(r, polar(a, q, y), [0, -a, 0], s, 3); } };
 
@@ -112,7 +113,7 @@ function* one(r) {
   sails(r, 0, 2.7, 6.2, 3.5, 0, broken ? [1, 2] : undefined);
   yield;
   aerials(r, 2.0, 0.95, 2.2);
-  berth(r, 0, [0, -2.1, -0.6], [0, 0, 0], 2.2, BERTH_SIZE[0], { jaws: broken ? [1] : undefined });
+  berth(r, 0, [0, -2.1, -0.6], [0, 0, 0], 2.2, BERTH_SIZE[0], { jaws: broken ? [1] : undefined, shuts: SHUTS });
   yield;
   if (broken) adrift(r, ADRIFT[0]);
 }
@@ -129,7 +130,7 @@ function* two(r) {
   sails(r, 3.4, 0.9, 6.6, 3.2, 0.42, broken ? [3, 1] : undefined);
   yield;
   aerials(r, 2.2, 1.2, 2.6);
-  for (const [i, z, yaw] of [[0, -1, 0], [1, 1, Math.PI]]) berth(r, i, [0, -2.7, z * 0.8], [0, yaw, 0], 2.6, BERTH_SIZE[1], { jaws: broken && i ? [-1] : undefined });
+  for (const [i, z, yaw] of [[0, -1, 0], [1, 1, Math.PI]]) berth(r, i, [0, -2.7, z * 0.8], [0, yaw, 0], 2.6, BERTH_SIZE[1], { jaws: broken && i ? [-1] : undefined, shuts: SHUTS });
   for (const a of [0, Math.PI]) { emitter(r, polar(a, 2.3, 0), [-Math.PI / 2, -a, 0], 0.8); yield; }
   if (broken) adrift(r, ADRIFT[1]);
 }

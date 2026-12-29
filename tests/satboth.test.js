@@ -197,7 +197,7 @@ test('left alone it waits, then picks for itself: the heaviest vehicle that a gu
   assert.ok(b.ship.dmg.hull < 1.01e6 && a.ship.dmg.hull === 1e6 && c.ship.dmg.hull === 1e6);
   assert.match(messageFor(shot, sim).news.text, /^CAIRN'S MARK · GREAT GUN HIT /);
   // hit by you, it is yours at once, whatever the base hits
-  fly(sim, GREAT_SHOT.at[1] - GREAT_SHOT.at[0] - GREAT_SHOT.waits - 1 + 1, { each: all });
+  fly(sim, GREAT_SHOT.at[1] - GREAT_SHOT.at[0] - GREAT_SHOT.waits, { each: all });
   fight.mark(a.ship);
   const [yours] = its(fly(sim, 1, { each: all }), 'fires');
   assert.equal(yours.own, false);
@@ -229,7 +229,17 @@ test('…not while you hit anything it goes for, nor at what has a quarter of it
   assert.equal(fired(fly(sim, 1.5, { each: () => helped(a.ship) })), 1);
 });
 
-test('it never kills what it picks, nor hits it near the wall or your ships, in whole attacks with nobody firing', () => {
+test('…nor at what only an outpost\'s guns hit, whose shots do nothing there', () => {
+  const { squad: [a], fight } = squadAt(GREAT_SHOT.at[0], { base: { ...withSat(4), posts: { east: { level: 3 } } } }), picks = [], { helped } = fight.sat;
+  fight.sat.helped = (ship) => { picks.push(ship); helped(ship); };
+  const [{ ship: gun }] = fight.postGuns.all, [{ ship: own }] = fight.guns.guns;
+  assert.equal(fight.takes(a.ship, gun.id), 0);
+  assert.deepEqual(picks, []);
+  assert.ok(fight.takes(a.ship, own.id) > 0);
+  assert.deepEqual(picks, [a.ship]);
+});
+
+test('it never kills what it picks, nor hits it near the wall, in whole attacks with nobody firing', () => {
   let shots = 0;
   for (const seed of [501, 502]) {
     const sim = baseSim({ kind: 'ground', base: withSat(4), sector: 8, seed }), { sat } = sim.baseFight, fires = sat.step;
