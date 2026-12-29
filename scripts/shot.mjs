@@ -27,7 +27,7 @@
 // in fixed steps, so the sector, its waves and its look repeat: two runs of boss and route gave byte-identical PNGs.
 // Not repeatable: the ship's paint behind the title (drawn before the seed applies), and anything wall-clock timed that
 // a shot might catch mid-way (CSS fades; a short wait lets them finish).
-// Without --seed a random one is chosen and printed.
+// Without --seed a random one is chosen and printed (`--check`: seed 1).
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -275,7 +275,7 @@ async function main() {
     console.error(`no scenario "${unknown}"; there are: ${Object.keys(SCENARIOS).join(', ')}`);
     return 1;
   }
-  const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 32);
+  const seed = opts.seed ?? (opts.check ? 1 : Math.floor(Math.random() * 2 ** 32)); // a check says the same each time
   const out = resolve(root, opts.out);
   const before = opts.before === null ? null : resolve(root, opts.before);
   if (before !== null && (before === out || !existsSync(before))) {
