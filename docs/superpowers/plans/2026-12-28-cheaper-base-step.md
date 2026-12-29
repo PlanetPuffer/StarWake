@@ -76,8 +76,8 @@ sector. `tests/shipshape.test.js` asks V8 of your ship in every kind of fight, a
 ### The yardstick
 
 A budget is a time, and is held as a share of the Prism's fight with its old lance (`tests/benchkit.js yardstick`). The cheaper lines of this pass took a quarter off that fight, and so off every budget, with
-nothing slower: `capitalperf` failed. The yardstick is given that work back, to a little under what it cost on main; so is the Prism's fight alone, which a capital's cost on top of it is a share of
-(`busiestFight`). The step and its budget in ms, main, this pass before and now, in turn on one machine; no limit's number moved, and no budget is looser than on main:
+nothing slower: `capitalperf` failed. The yardstick is given that work back, to a little under what it cost on main; so is the Prism's fight alone, which what a capital or a battle's larger arena
+adds to it is a share of (`busiestFight`). The step and its budget in ms, main, this pass before and now, in turn on one machine; no limit's number moved, and no budget is looser than on main:
 
 | | main | before | now |
 |---|---|---|---|

@@ -78,8 +78,8 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
 export const yardstick = () => withOldLance(bossFight(BUSIEST_BOSS));
 
 /**
- * BUSIEST_BOSS's fight as bossFight makes it, its own line traced as OLD_LANCE's beams are, as it was when a capital's cost on top of that fight was given
- * its limit: a share of the fight alone, which a cheaper line had made less than half, the capital's cost the same.
+ * BUSIEST_BOSS's fight as bossFight makes it, its own line traced as OLD_LANCE's beams are, as it was when what a capital, or a battle's larger arena, adds to
+ * that fight was given its limit: a share of the fight alone, which a cheaper line had made less than half, what they add the same.
  */
 export const busiestFight = (o) => withOldLance(bossFight(BUSIEST_BOSS, o), { beams: (s) => s.lines.length, range: OWN_LINE });
 
