@@ -85,9 +85,9 @@ function overlap(a, p, b, q) {
 const LIGHTS = ['tank', 'flaktank', 'tank', 'siegegun', 'rack', 'tank'], ready = (ids) => ids.map((id) => ({ id, make: 'compact', ready: true }));
 
 test('whatever stands there, every one gets out and every one comes home, hurt or whole', () => {
-  let last = 0;
+  let last = 0, mixes = 0;
   for (const level of [1, 2, 3]) for (let h = 0; h * 2 <= GARAGE_PLACES[level]; h++) for (let l = h ? 0 : 1; l + h * 2 <= GARAGE_PLACES[level]; l++) for (const first of [true, false]) for (let hurt = 0; hurt <= Math.min(3, h + l); hurt++) {
-    const [a, b] = [HEAVY.slice(0, h), LIGHTS.slice(0, l)], set = ready(first ? [...a, ...b] : [...b, ...a]).map((v, i) => (i < hurt ? { ...v, hull: 0.4 } : v)), out = rollOut(level, set, 'north'), at = `level ${level}, ${set.map((v) => v.id + (v.hull ? ' hurt' : ''))}`;
+    const [a, b] = [HEAVY.slice(0, h), LIGHTS.slice(0, l)], set = ready(first ? [...a, ...b] : [...b, ...a]).map((v, i) => (i < hurt ? { ...v, hull: 0.4 } : v)), out = rollOut(level, set, SIDES[mixes++ % SIDES.length]), at = `level ${level}, ${set.map((v) => v.id + (v.hull ? ' hurt' : ''))}`;
     assert.equal(out.runs.length, set.length, at);
     assert.ok(out.runs.every((r) => r.leaves < Infinity), `${at}: out`);
     last = Math.max(last, ...out.runs.map((r) => r.leaves));
@@ -125,7 +125,7 @@ test('on every side the first out takes the post nearest where the enemy drives,
   const lanes = (side, x, z) => Math.min(...WAYS_BY_GARAGE.filter((w) => w.from === side).map((w) => along(w.points.slice(0, w.breach + 1), x, z)));
   for (const side of SIDES) {
     const far = COLUMNS[side].map((_, k) => { const { x, z } = postFor(side, k, 'tank'); return lanes(side, x, z); });
-    assert.deepEqual(far, far.toSorted((a, b) => a - b), side);
+    far.forEach((d, k) => assert.ok(k === 0 || d > far[k - 1] - 15, `${side}: ${far.map(Math.round)}`));
     for (const ids of [LIGHTS, ['shield', 'tank', 'flaktank', 'rack', 'tank'], ['shield', 'arcgun', 'tank', 'rack'], HEAVY]) {
       const { runs } = rollOut(3, ready(ids), side), there = runs.map((r) => r.arrives).sort((a, b) => a - b);
       runs.forEach((r, k) => assert.equal(r.post.s, COLUMNS[side][k][0], `${side}, ${ids}: ${k}`));

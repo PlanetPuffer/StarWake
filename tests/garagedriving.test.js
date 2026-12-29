@@ -30,7 +30,7 @@ test('the parked meshes go themselves, from where they stand to their posts, and
   const lasts = base.driving.out('north');
   assert.ok(Math.abs(lasts - way.over) < 1e-9);
   assert.ok(base.run(1) > 0);
-  way.runs.filter((r) => r.leaves > 3).forEach((r) => near(where(base.cars[r.i]), starts[r.i], 0.1, `${r.id} waits its turn`));
+  way.runs.filter((r) => r.leaves > 3).forEach((r) => near(where(base.cars[r.i]), starts[r.i], 0.01, `${r.id} waits its turn`));
   for (let t = 1; t < lasts + 5; t += 1) {
     for (const r of way.runs) { way.at(r.i, t, o); near(where(base.cars[r.i]), [o.x, o.y + base.cars[r.i].foot, o.z], 1.1, `${r.id} at ${t}`); }
     base.run(1);
@@ -40,7 +40,7 @@ test('the parked meshes go themselves, from where they stand to their posts, and
   const after = vehicles.map((v, i) => (i === 2 ? { ...v, hull: 0.4 } : v)), back = base.driving.home(after);
   assert.ok(Math.abs(back - rollHome(3, after, way).over) < 1e-9);
   base.run(back + 4);
-  for (const v of garaged({ ...BASE_STATES.garage3, vehicles: after })) near(where(base.cars[v.i]), [v.at[0], v.at[1] + base.cars[v.i].foot, v.at[2]], 0.05, `${v.id} home`);
+  for (const v of garaged({ ...BASE_STATES.garage3, vehicles: after })) near(where(base.cars[v.i]), [v.at[0], v.at[1] + base.cars[v.i].foot, v.at[2]], 0.01, `${v.id} home`);
   assert.equal(base.run(1), 0);
   assert.deepEqual(base.pieces.map(({ mesh }) => mesh.position.length() < 1e-6), [true, true, true]);
 });
@@ -63,7 +63,7 @@ test('its treads run the way it goes, its lamps come up before it leaves and go 
   base.driving.out('west');
   const [first] = way.runs, c = base.cars[first.i], state = c.ship.userData.state;
   base.run(1);
-  assert.ok(lampOf(c) > 3 && state.walk > 0);
+  assert.ok(lampOf(c) > 2.5 && state.walk > 0);
   base.run(way.over + 3);
   const far = state.walk;
   const home = base.driving.home();

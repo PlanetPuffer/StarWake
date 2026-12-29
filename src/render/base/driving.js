@@ -6,12 +6,13 @@ import { GARAGE, GARAGE_GATE, HALL, garageAt, liftAt } from '../../gen/garagepla
 import { bodyOf, rollHome, rollOut } from '../../sim/garageways.js';
 import { hurtOf } from '../damagelook.js';
 
-const COLD = 1.5, LIT = 3.4, COILS = 0.15; // its lamps as it stands parked (groundlook.js), and as it drives; and how far its coils wake
+const COLD = 1.5, LIT = 2.6, COILS = 0.15; // its lamps as it stands parked (groundlook.js), and as it drives; and how far its coils wake
 const IDLES = 1.2, DRIVES = 14; // its engines' flame at rest; and the speed they are full at
 const WAKES = 0.9, FOLDS = 0.8, SETS = 2.6; // s before it leaves that its lamps and engines come up; that its guns take to lie straight for the way, and to stand up at its post
 const LOOKS = 0.34, RESTS = 0.06; // how far its guns look to either side at its post; and how high they lie (radians)
 const NODS = 0.0042, ROCKS = 0.0011, MOST = 0.03, SOON = 0.22; // how far it dips as it gathers way or stops, and leans out of a bend (radians by units a second squared), at most, and s it takes to
 const DUST = Object.freeze({ from: 4, every: 0.075, size: 2.4 }), EARTH = new THREE.Color(0.6, 0.54, 0.45); // it raises dust from this speed on, a puff so often when it is quick, so big; its colour by noon
+const MOST_DUE = 0.3; // s of dust owed at most, after a frame that took long
 const ROLLS = 2.2; // s between two sounds of one that drives
 const GX = Math.cos(gateYaw(GARAGE_GATE.side)), GZ = -Math.sin(gateYaw(GARAGE_GATE.side));
 const GATE = (([x, z]) => Object.freeze([x, LEVEL + 8, z]))(gateAt(GARAGE_GATE.side));
@@ -56,7 +57,7 @@ export function createDriving() {
     userData.setEngines(IDLES + up * Math.min(1, Math.abs(speed) / DRIVES));
     for (const u of c.lamps) u.uLamp.value = COLD + (LIT - COLD) * up;
     if (going) {
-      c.dust = y - topAt(x, z) < 1 && Math.abs(speed) > DUST.from ? c.dust + (dt * Math.abs(speed)) / DRIVES : 0;
+      c.dust = y - topAt(x, z) < 1 && Math.abs(speed) > DUST.from ? Math.min(MOST_DUE, c.dust + (dt * Math.abs(speed)) / DRIVES) : 0;
       if (t > c.next) { c.next = t + ROLLS; c.rolls = true; }
     }
     if (!c.woke && up > 0 && !homeward) c.woke = c.wakes = true;
@@ -109,7 +110,7 @@ export function createDriving() {
     },
     /** Each frame drawn, at `time`: whether anything that throws a shadow has moved. */
     step(time) {
-      const dt = Math.min(0.1, Math.max(0, time - (was ?? time)));
+      const dt = Math.max(0, time - (was ?? time));
       was = time;
       if (!drive || dt === 0) return false;
       let moved = false;

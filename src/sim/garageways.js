@@ -2,7 +2,7 @@
 // its doors, off its lift or down its ramp, over the yard, out by the west gate and round outside the wall by the north. All of it is laid when it is
 // asked for, as poses a tenth of a second apart, so that a frame only looks one up. Pure: nothing here knows a fight; who asks says who goes and
 // against which side. render/base/garaged.js drives the drawn ones by it, and tests/garageways.test.js holds it to what is drawn.
-import { LEVEL, WALL, gateAt, gateYaw, topAt } from '../gen/baseplan.js';
+import { LANDINGS, LEVEL, WALL, gateAt, gateYaw, topAt } from '../gen/baseplan.js';
 import { FLOORS, GARAGE, GARAGE_GATE, HALL, LANDING, PAVED, RAMP, UPPER_LANE, garageAt, garageStands, hallEnd, liftAt, padAt, rampAt } from '../gen/garageplan.js';
 
 /** Units a second in the building, on its ramp, over the yard and outside the wall; radians a second where one turns on the spot; how fast they gather way and stop, and how hard they are thrown outward in a bend at most (units a second squared); and s the lift, and the gate's doors, take to move. */
@@ -188,12 +188,13 @@ export const COLUMNS = Object.freeze({
   'north-east': [[922, 122], [664, 122], [642, 122], [944, 122], [966, 122], [988, 122]],
   east: [[957, 54], [838, 122], [816, 122], [794, 122], [772, 122], [750, 122]],
 });
-/** How far off the wall's line each kind stands at its post: most of them before the rest, a flak tank behind them, a siege gun by the wall. */
-const DEPTH = Object.freeze({ flaktank: 84, siegegun: 60 }), AHEAD = 112;
-/** The post of `id`, the `k`th (from 0) to go against the side `side`: `{ x, z, yaw, s (how far round the wall), off }`. */
+/** How far off the wall's line each kind stands at its post: most of them before the rest, a flak tank behind them, a siege gun by the wall; how much further back each column is, so that they never stand in one row; and how far round from straight out one turns there, toward where the enemy lands, at most (radians). */
+const DEPTH = Object.freeze({ flaktank: 84, siegegun: 60 }), AHEAD = 112, BACK_BY = [0, 13, 5, 17, 9, 2], TOWARD = 0.2;
+/** The post of `id`, the `k`th (from 0) to go against the side `side`: `{ x, z, yaw, out (straight out from the wall), s (how far round it), off }`. */
 export function postFor(side, k, id) {
-  const [s, most] = COLUMNS[side][k], off = Math.min(DEPTH[id] ?? AHEAD, most - 10);
-  return { ...roundAt(s, off), s, off };
+  const [s, most] = COLUMNS[side][k], off = Math.min(DEPTH[id] ?? AHEAD, most - 10) - (id in DEPTH ? 0 : BACK_BY[k]), { x, z, yaw } = roundAt(s, off), to = LANDINGS.find((l) => l.id === side);
+  const by = Math.atan2(to.x - x, to.z - z) - yaw;
+  return { x, z, yaw: yaw + Math.min(TOWARD, Math.max(-TOWARD, Math.atan2(Math.sin(by), Math.cos(by)))), out: yaw, s, off };
 }
 const YARD = [...here([NARROW, AROUND, ...TO_GATE]), gateBy(0)].map(([x, z]) => [x, z]), OUT = Object.freeze([...ROUND, ...Object.values(COLUMNS).flat().flatMap(([s, most]) => { const a = roundAt(s), b = roundAt(s, most); return [[a.x, a.z, true], [b.x, b.z]]; })]);
 /** How far (x, z) is from any way they drive in the open: what grows there leaves it free. */
@@ -209,13 +210,14 @@ const roadTo = (s) => { const { i } = roundAt(s); return ROUND.slice(1, i + 1).m
 export function wayOut(level, stand, post, id) {
   const { out } = byDoor(stand, HEAVY.has(id)), legs = out.map((l) => ({ ...l })), last = legs.at(-1), [x, , z] = stand.at, [px, pz] = garageAt([x, z]), foot = roundAt(post.s);
   last.drive = [...last.drive, gateBy(-6, 0, yard), gateBy(22, 0, yard), [...ROUND[0], 15, road], ...roadTo(post.s), [foot.x, foot.z, 14, road], [post.x, post.z, 0, road]];
+  legs.push({ turn: post.yaw });
   return lay(level, { x: px, z: pz, yaw: GARAGE.yaw + stand.turn, rides: stand.on === 'lift' }, legs, bodyOf(id), stand.on === 'lift' ? 34 : null);
 }
-/** `turned`: it backs off its post onto the road round the wall, its nose the way home, and goes in by the gate. */
+/** It backs off its post onto the road round the wall, its nose the way home, and goes in by the gate. */
 export function wayHome(level, stand, post, id) {
   const { home } = byDoor(stand, HEAVY.has(id)), legs = home.map((l) => ({ ...l })), first = legs[0], foot = roundAt(post.s), past = roundAt(post.s + 24);
   first.drive = [...roadTo(post.s).toReversed(), [...ROUND[0], 15, road], gateBy(22, 0, yard), gateBy(-6, 0, yard), ...first.drive];
-  return lay(level, { x: post.x, z: post.z, yaw: post.yaw, lift: stand.on === 'lift' ? 0 : 1 }, [{ drive: [[foot.x, foot.z, 14, yard], [past.x, past.z, 0, inside]], back: true }, ...legs], bodyOf(id));
+  return lay(level, { x: post.x, z: post.z, yaw: post.yaw, lift: stand.on === 'lift' ? 0 : 1 }, [{ turn: post.out }, { drive: [[foot.x, foot.z, 14, yard], [past.x, past.z, 0, inside]], back: true }, ...legs], bodyOf(id));
 }
 
 // ---------- who goes when ----------
@@ -295,7 +297,12 @@ function standing(level, vehicles) {
   const hurt = (v) => Boolean(v.broken) || (v.hull ?? 1) < 1, stands = garageStands(level, vehicles.map((v) => ({ heavy: HEAVY.has(v.id), hurt: hurt(v), ready: Boolean(v.ready) })));
   return vehicles.map((v, i) => ({ v, i, stand: stands[i], goes: Boolean(v.ready) && !v.broken })).filter(({ stand }) => stand);
 }
-const still = (level, { v, stand }) => { const [x, z] = garageAt([stand.at[0], stand.at[2]]), pose = { x, z, y: BASE + stand.at[1], yaw: GARAGE.yaw + stand.turn }; return { body: bodyOf(v.id), way: { at: (_, out) => Object.assign(out, pose) } }; };
+/** How vehicle `id` stands parked on `stand` (garagePlaces) of the Garage at `level`: `{ x, y, z, yaw, pitch, roll }`, on the floor there as it lies, just as its way out begins. */
+export function parkedAt(level, stand, id) {
+  const [x, z] = garageAt([stand.at[0], stand.at[2]]), pose = { x, z, y: BASE + stand.at[1], yaw: GARAGE.yaw + stand.turn, pitch: 0, roll: 0 };
+  return stand.on === 'lift' ? pose : rests(level, x, z, pose.yaw, bodyOf(id), stand.on === 'upper', pose);
+}
+const still = (level, { v, stand }) => { const pose = parkedAt(level, stand, v.id); return { body: bodyOf(v.id), way: { at: (_, out) => Object.assign(out, pose) } }; };
 /**
  * The alarm: all of `vehicles` (a base's as the scene has them, sim/base.js: `{ id, ready, hull, broken }`) that stand ready in the Garage at `level` drive out against the side `side` (baseplan.js LANDINGS), one after
  * another, the first out to the post nearest where the enemy drives. See `driven`; each of `runs` is `{ i, id, on, post, way, leaves, arrives }`, in the order they leave.
