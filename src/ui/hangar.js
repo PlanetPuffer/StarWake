@@ -11,10 +11,11 @@ import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { sideShipReason, trackEffect } from './dockmodel.js';
 import { row } from './loadout.js';
-import { PLAYABLE_SIDES, RANK_TITLES, SIDES, STANDING_RANKS, standingRank, standingText } from '../sim/sides.js';
+import { PLAYABLE_SIDES, RANK_TITLES, SIDES, SIDE_IDS, STANDING_RANKS, standingRank, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
 import { RANKS } from '../sim/ranks.js';
 import { lineFor } from '../sim/campaign.js';
+import { leftLine } from './capitalmodel.js';
 import { standsText } from './warmodel.js';
 import { hasHistory } from '../sim/pilots.js';
 
@@ -66,14 +67,14 @@ function switchLine(progress, id) {
 
 /**
  * A side's card: how it fights, its refit (`effect`), your standing with it (`standing`), its ladder (`ranks`, see
- * ladderOf) and what switching to it does to the war (`war`, see switchLine); the side you fly for says so, and any
+ * ladderOf), what switching to it does to the war (`war`, see switchLine) and what becomes of the capital ship you leave (`ship`, or null); the side you fly for says so, and any
  * other is a free switch (`action` 'side').
  */
 function sideCard(progress, id) {
   const chosen = progress.side === id;
   return {
     key: `side:${id}`, name: SIDES[id].name, blurb: SIDES[id].fights, effect: SIDES[id].refitLine, standing: standingText(standingOf(progress, id)),
-    ranks: ladderOf(progress, id), war: switchLine(progress, id),
+    ranks: ladderOf(progress, id), war: switchLine(progress, id), ship: chosen ? null : leftLine(progress, SIDE_IDS.includes(id)),
     level: null, maxLevel: null, owned: chosen, chosen, purchase: null, price: null, affordable: false,
     action: chosen ? null : 'side', label: chosen ? 'Flying for' : 'Fly for',
   };

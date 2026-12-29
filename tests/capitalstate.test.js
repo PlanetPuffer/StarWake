@@ -3,8 +3,9 @@
 // costs and does, and the save.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CAPITAL_PARTS } from '../src/sim/capitalparts.js';
 import {
-  AS_BUILT, CAPITAL_PARTS, FIX_PRICE, IMPROVE_PRICES, LEVELS_MOST, MEND_SECTORS, PART_FLOOR, TOUGHER, WHOLE_PERKS, YOUR_CAPITAL_ODDS, battleEnd, brokenBy, capitalPerks, fixCapital, homeAfter,
+  AS_BUILT, FIX_PRICE, IMPROVE_PRICES, LEVELS_MOST, MEND_SECTORS, PART_FLOOR, TOUGHER, WHOLE_PERKS, YOUR_CAPITAL_ODDS, battleEnd, brokenBy, capitalPerks, fixCapital, homeAfter,
   OWN_PRICE, OWN_UPGRADES, buyOwn, improveCapital, launchHome, leftBeside, mended, mergeCapitals, nextLevel, partOf, shipIn, withBroken,
 } from '../src/sim/capitalstate.js';
 import { createRng } from '../src/core/rng.js';

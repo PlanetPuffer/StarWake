@@ -7,9 +7,12 @@ import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { Vector3 } from 'three';
 import { buildCapitalMesh, setDark, stripPiece } from '../src/render/capital.js';
 import { lookOf } from '../src/render/capitallook.js';
+import { SCARS } from '../src/render/breach.js';
+import { scarsOf } from '../src/render/capitalscars.js';
 import { hullOf } from '../src/sim/boss.js';
 import { solidGap } from '../src/sim/solids.js';
-import { LEVELS_MOST } from '../src/sim/capitalstate.js';
+import { CAPITAL_PARTS } from '../src/sim/capitalparts.js';
+import { LEVELS_MOST, OWN_UPGRADES } from '../src/sim/capitalstate.js';
 import { squadron, battle } from './baykit.js';
 import { capitalsOf } from './battlekit.js';
 
@@ -136,4 +139,55 @@ test("your own capital carries its look into a sector and a battle; the other si
   assert.deepEqual(squadron({ levels, broken: ['decks', 'engines'] }).home.cap.improved, look);
   const { ours, theirs } = capitalsOf(battle({ levels, broken: ['decks', 'engines'] }));
   assert.deepEqual([ours.improved, theirs.improved], [look, null]);
+});
+
+/** What a ship you left shows, all of it bought (capitalstate.js meetShip). */
+const leftShip = (design) => ({ laidUp: true, own: OWN_UPGRADES[design === 'meridian' ? 'compact' : 'hegemony'] });
+
+test('the ship you left has all you bought on it: what would be out round it, and its own upgrades, laid up on the hull; your own has none of that', () => {
+  for (const design of NAVY) {
+    const count = (levels, more) => lookOf(design, levels, more).hull.length, laidUp = true;
+    for (const id of ['defences', 'engines', 'decks']) for (let n = 1; n <= 3; n++) assert.ok(count({ [id]: n }, { laidUp }) > count({ [id]: n - 1 }, { laidUp }), `${design}: ${id} ${n}`);
+    for (const id of leftShip(design).own) {
+      assert.ok(count({}, { laidUp, own: [id] }) > 0, `${design}: ${id}`);
+      assert.equal(count({}, { own: [id] }), 0);
+    }
+    assert.equal(count({}, { laidUp }), 0);
+  }
+});
+
+test('what is laid up lies on the hull and clear of the ways of the bays and of the parts that work', () => {
+  for (const design of NAVY) {
+    const plan = CAPITAL_PLANS[design], solids = hullOf(plan).solids, plain = lookOf(design, ALL), all = lookOf(design, ALL, leftShip(design));
+    const laid = [...all.hull, ...all.lit].slice().filter((p) => ![...plain.hull, ...plain.lit].some((q) => q.at.every((v, i) => v === p.at[i]) && q.half.every((v, i) => v === p.half[i])));
+    const ways = plan.bays.map((b) => { const s = b.open[0], m = b.center[0] + s * b.half[0]; return [[Math.min(m, m + 80 * s), Math.max(m, m + 80 * s)], [b.center[1] - b.half[1], b.center[1] + b.half[1]], [b.center[2] - b.half[2], b.center[2] + b.half[2]]]; });
+    const others = [...plain.hull, ...plain.lit].map(spans);
+    for (const p of laid) {
+      const at = `${design}: ${p.of} at ${p.at}`;
+      assert.ok(!ways.some((w) => meets(spans(p), w)), `${at} is in the way of a bay`);
+      assert.ok(!others.some((o) => meets(spans(p), o)), `${at} is in another improvement`);
+      const gap = Math.min(...solids.map((s) => solidGap(s, new Vector3(...p.on))));
+      assert.ok(gap < 30, `${at} hangs ${gap} off the hull`);
+      for (const m of plan.partMounts) assert.ok(!spans(p).every(([lo, hi], i) => m.pos[i] > lo - 3 && m.pos[i] < hi + 3), `${at} is on the ${m.kind} at ${m.pos}`);
+    }
+  }
+});
+
+test('a scarred ship is burnt where its parts broke, in the same draws, and leaves the next one as it was', () => {
+  const colors = (mesh) => mesh.userData.lit.geometry.attributes.color.array.reduce((a, b) => a + b, 0);
+  for (const design of NAVY) {
+    const plan = CAPITAL_PLANS[design], build = (broken) => buildCapitalMesh(plan, 'high', false, { levels: {}, own: [], laidUp: true, dark: broken, scars: broken });
+    const plain = buildCapitalMesh(plan, 'high', false), clean = build([]), burnt = build(CAPITAL_PARTS), after = build([]);
+    assert.equal(draws(burnt), draws(plain));
+    assert.equal(clean.userData.uniforms.uScars.value, 0);
+    assert.equal(burnt.userData.uniforms.uScars.value, SCARS, 'every part has all of its');
+    assert.ok(colors(burnt) < colors(plain), 'its lights out there');
+    assert.equal(colors(after), colors(plain));
+    const solids = hullOf(plan).solids;
+    for (const id of CAPITAL_PARTS) {
+      const scars = scarsOf(plan, [id]);
+      assert.equal(scars.length, 3, id);
+      for (const [x, y, z, size] of scars) assert.ok(x > 0 && size > 0 && Math.min(...solids.map((s) => solidGap(s, new Vector3(x, y, z)))) < 14, `${design}: ${id} at ${[x, y, z]}`);
+    }
+  }
 });

@@ -165,7 +165,7 @@ import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, keeperOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
 } from './capitalraid.js';
-import { WHOLE_PERKS, brokenBy, readyShip } from './capitalstate.js';
+import { WHOLE_PERKS, brokenBy, meetShip, readyShip } from './capitalstate.js';
 import { createGuards } from './capitalguard.js';
 import { createCrew } from './capitalcrew.js';
 import { createOwn, wear } from './capitalown.js';
@@ -1406,6 +1406,7 @@ export function createSim({
     battleOver: null,   // a fleet battle's end, 'won' or 'lost' (see endBattle): what the run books it by (see run.js)
     battleLeft: null,   // what it left broken of your capital, read as a bar fell (see capitalstate.js brokenBy), or null
     yours: sector?.yours ?? WHOLE_PERKS, // the numbers of your side's capital as the run has it (see capitalstate.js capitalPerks)
+    foeShip: null,      // the enemy's capital in a battle or a raid, kept once it is gone (see capitalstate.js scarsAfter)
     opening: null,      // a fleet battle's opening while it runs, `{ phase: 'warp' | 'bay', t, held }` (see stepOpening), else null
     flawless: true,     // the hull has taken no damage in this sector
     seeds: [],          // the kinds of the seed pods collected in this sector
@@ -7553,6 +7554,7 @@ export function createSim({
     const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies);
     const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
     if (!cap) return null;
+    meetShip(sim.foeShip = cap, sector?.foes);
     const rival = SIDE_IDS.find((id) => id !== sim.ship.side); // whose wrecks the Bloom's fusions are
     const looked = (g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff), ...(g.fusion && { host: rival }) });
     const [patrol, ...alarms] = SCRAMBLE.map((_, k) => scrambleOf(k, cap.side).map(looked));
@@ -7746,6 +7748,7 @@ export function createSim({
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     readyShip(ours, sim.yours);
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
+    meetShip(sim.foeShip = theirs, sector.foes);
     soundAsIs(ours);
     soundAsIs(theirs);
     guards = guardsOf(ours, theirs);

@@ -33,6 +33,10 @@ const SIZE = Object.freeze({ bay: 1.35, engine: 1.2, terracegun: 1.15, emitter: 
 /** A bay burns near its mouth, this far out from its back wall, where its part is. */
 const BAY_MOUTH = 26;
 const GRAVITY = new THREE.Vector4(0, 1, 0, 1);
+/** The most old burns a ship carries (see capitalscars.js), each on both its flanks: three to each of its parts. */
+export const SCARS = 12;
+/** An old burn blackens this far from its middle (units, times its size), and is torn open this far. */
+export const SCAR = 40, SCAR_HOLE = 9;
 
 /** The uniforms a ship's breaches are drawn from, shared by all it is drawn in. */
 export function breachUniforms() {
@@ -42,6 +46,8 @@ export function breachUniforms() {
     uBreach: list(SLOTS, new THREE.Vector4()),                 // each where it is in the ship's frame, and how hot (0 to 1)
     uBreachUp: list(SLOTS, GRAVITY),                           // which way is out of the hull there, and its size
     uCrew: list(SLOTS * CREW, new THREE.Vector4()),            // where each of its crew stands, and how much of them is out
+    uScars: { value: 0 },                                      // how many old burns: none, and the shaders pass them by
+    uScar: list(SCARS, new THREE.Vector4()),                   // each where it is on its starboard flank (its like to port), and its size
   };
 }
 
@@ -53,6 +59,8 @@ export const BREACH = `
 uniform float uBurning;
 uniform vec4 uBreach[ ${SLOTS} ];
 uniform vec4 uBreachUp[ ${SLOTS} ];
+uniform float uScars;
+uniform vec4 uScar[ ${SCARS} ];
 float breachHash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
 float breachNoise( vec2 p ) {
   vec2 i = floor( p ), f = fract( p );
@@ -61,6 +69,21 @@ float breachNoise( vec2 p ) {
 }
 vec4 breachAt( vec3 at, float time ) {
   vec4 all = vec4( 0.0 );
+  if ( uScars > 0.5 ) { // old burns, cold: soot and a torn hole, no fire
+    vec3 side = vec3( abs( at.x ), at.yz );
+    vec2 grain = vec2( at.z, at.x + at.y );
+    float rough = -1.0, less = at.x < 0.0 ? 0.8 : 1.0; // never quite the same to port
+    for ( int i = 0; i < ${SCARS}; i ++ ) {
+      if ( float( i ) >= uScars ) break;
+      vec3 d = side - uScar[ i ].xyz;
+      float r2 = dot( d, d ), size = uScar[ i ].w * less;
+      if ( r2 > ${(SCAR * SCAR).toFixed(1)} * size * size ) continue;
+      if ( rough < 0.0 ) rough = breachNoise( grain * 0.09 ) * 0.65 + breachNoise( grain * 0.31 ) * 0.35;
+      float r = sqrt( r2 ) / size + 26.0 * ( rough - 0.5 );
+      all.x = max( all.x, 1.0 - smoothstep( ${(SCAR * 0.45).toFixed(1)}, ${(SCAR * 0.9).toFixed(1)}, r ) );
+      all.y = max( all.y, 0.9 * ( 1.0 - smoothstep( ${(SCAR_HOLE - 2).toFixed(1)}, ${SCAR_HOLE.toFixed(1)}, r ) ) );
+    }
+  }
   if ( uBurning < 0.5 ) return all;
   for ( int i = 0; i < ${SLOTS}; i ++ ) {
     float heat = uBreach[ i ].w;
