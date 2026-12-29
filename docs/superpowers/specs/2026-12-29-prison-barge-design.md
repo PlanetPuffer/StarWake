@@ -150,7 +150,7 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 - **One drum fires at a time**, the next full one round that sees somebody, so that there is a gap between two salvos. It turns a notch a rocket, as on the film, and each rocket
   lies in the very tube it is drawn in till it goes, out through the guide; its fins fold out in flight. A fired tube is empty; once its turn is over the drum fills tube by tube, 9 s for all eight.
 - **Never through herself**: every rocket's way out is asked of `bargebeam.js clearLine` as it is about to go, from its tube along the barrel as that stands; for a corkscrew, as wide as it winds. In the air a salvo's rocket turns after
-  its mark only while she is not between them, and bears away from her hull if it is flying at it: without that about one in ten went off on her own flank as she turned (639 sent from 15 places round her: none now). A drum kept
+  its mark only while she is not between them, and bears away from her hull if it is flying at it: without that about one in ten went off on her own flank as she turned (639 sent from 15 places round her: none now; circled close and fast, a few still do). A drum kept
   from it waits, and gives its turn up after 2.5 s. One that meets her hull all the same goes off there, harmless. The drums tip 20 degrees low, not 8, so that they see over the edge of
   her roof. Dead astern, behind her tower, and hard against her flank no drum sees you.
 - **All eight of a corkscrew leave by the guide**, in 0.7 s, for the drum has one: the drum lets go and spins right round. So each is an eighth of a turn behind the last, which is what winds them. Each goes off beside a

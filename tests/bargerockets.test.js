@@ -198,7 +198,7 @@ test('stunned mid-salvo a drum stops, and has another turn later; an EMP clears 
   d.boss.dmg.hull = 1;
   d.sim.projectiles.spawn({ pos: V(180, 200, 120).applyQuaternion(d.boss.flight.quaternion).add(d.boss.flight.position), vel: V(0, -700, 0).applyQuaternion(d.boss.flight.quaternion), damage: 1e4, owner: 'player', life: 1, radius: 2 });
   assert.ok(on(d, 1, () => !d.boss.alive), 'she is down');
-  assert.ok(hers(d).every((o) => o.target === null));
+  assert.ok(hers(d).length > 0 && hers(d).every((o) => o.target === null));
 });
 
 /** You at `off` from the line of a corkscrew aimed at one who stands at `at`, once it is laid: what it took off you. */
@@ -245,6 +245,13 @@ test('the drum spins right round as they go, and no other corkscrew begins while
   const drum = m.r.part;
   assert.ok(Math.abs(drum.ai.turned) < 0.5, `${drum.ai.turned}: its first tube is at the guide`);
   let was = drum.ai.turned;
+  const off = meet(V(640, 260, 0), { stage: 3 });
+  assert.ok(on(off, 20, () => off.r.screw.mode === 'laid'));
+  const stunned = off.r.part;
+  on(off, 0.4);
+  stunned.stun = 0.1;
+  on(off, 1.2);
+  assert.ok(Math.abs(stunned.ai.turned) < 0.01, `called off, it is soon back: ${stunned.ai.turned}`);
   on(m, 0.72, () => false, { each: () => { turns.push(drum.ai.turned - was); was = drum.ai.turned; } });
   assert.ok(Math.max(...turns) < 0.4 && turns.filter((t) => t > 0).length > 16, `${turns.map((t) => t.toFixed(2))}`);
   on(m, 4, () => m.r.screw.mode === 'rest', { each: () => { m.r.wait = m.r.winds = 0; assert.notEqual(m.r.screw.mode, 'spins'); } });

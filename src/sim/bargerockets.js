@@ -100,7 +100,10 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
     const what = r.winding || screw.mode === 'spins' || screw.mode === 'laid' ? 'corkscrew' : 'rockets', took = r.t;
     if (what === 'corkscrew') {
       r.winds = restAfter(ship, what, CORKSCREW.every[stage - 1], sim.time, CORKSCREW.tell);
-      if (screw.mode !== 'flies') screw.mode = 'rest';
+      if (screw.mode !== 'flies') {
+        screw.mode = 'rest';
+        r.part.ai.turned = Math.atan2(Math.sin(r.part.ai.turned), Math.cos(r.part.ai.turned)); // back the short way
+      }
     }
     if (r.part.ai.left < TUBES) showsTill(ship, what, sim.time + (what === 'corkscrew' ? screw.left : 3));
     r.wait = what === 'corkscrew' ? ROCKETS.rest[stage - 1] : restAfter(ship, what, ROCKETS.rest[stage - 1], sim.time, ROCKETS.tell);
@@ -171,14 +174,14 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
     if (r.t > COMES + TUBES * R.apart + R.gives) return over(); // it never came round, or nothing more may be in the air
     const off = lay(ship, p, who.flight.position, dt), from = tubeOf(p, _to, _way), far = who.flight.position.distanceTo(from);
     if (r.t < R.tell || r.next > 0) return undefined;
-    const round = Math.abs((TUBES - d.left) * NOTCH - d.turned) < 0.02, odd = 1 + R.differs * Math.sin(r.flying.length * 2.4 + d.left * 1.7), own = { turn: R.turn * odd, speed: R.speed * (2 - odd) };
+    const round = Math.abs((TUBES - d.left) * NOTCH - d.turned) < 0.02;
     if (off > R.aim || !round || !within(p, who.flight, R) || !clearLine(ship, from, _b.copy(from).addScaledVector(_way, far), R.pad, r.own)) {
       return off > R.aim || !round || (r.blocked += dt) < R.gives ? undefined : over(); // it is coming round, or waits for its way to clear
     }
     r.blocked = 0;
     r.next = R.apart;
-    const f = send(R.speed, { damage: R.damage, life: R.life, target: who, targetId: who.id }, 'rocket');
-    if (f) Object.assign(f, own);
+    const odd = 1 + R.differs * Math.sin(r.flying.length * 2.4 + d.left * 1.7), f = send(R.speed, { damage: R.damage, life: R.life, target: who, targetId: who.id }, 'rocket');
+    if (f) Object.assign(f, { turn: R.turn * odd, speed: R.speed * (2 - odd) });
     return d.left === 0 ? over() : undefined;
   }
 
