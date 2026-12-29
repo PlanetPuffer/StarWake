@@ -12,7 +12,7 @@ const SNAPS = 4;                 // drones heard hit at once, at most
 const TORN = 3;                  // so many down to one blow is a hole, and rips
 const BEND = 1.5, TURN = 0.55;   // as they change shape the hum bends up to so many times its note, over this share of the change, and settles over the rest
 /** Its pitch, times its note, once they have locked into each shape. */
-const SETTLES = Object.freeze({ arrive: 1, wall: 1, guns: 1.19, run: 0.89, spear: 1, cage: 1, defend: 1.33, loose: 0.75 });
+const SETTLES = Object.freeze({ arrive: 1, wall: 1, guns: 1.19, run: 0.89, spear: 1, cage: 1, drill: 1, defend: 1.33, loose: 0.75, wake: 0.75, ship: 0.67 });
 
 /** How many of its drones fly to its orders. */
 function flying({ state, N }) {
@@ -40,6 +40,20 @@ export function createSwarmEar(audio, heard) {
       else audio.swarmOrders(heard(was?.commands.find((c) => c.ship.id === ev.id)?.pos ?? ev.pos, YOURS)); // from the one that gives it
     },
     lights: (ev) => audio.wallLights(SWARM.wall.tell, warned(ev)),
+    wakes: (ev) => audio.swarmRallies(heard(ev.pos, YOURS)), // the fourth
+    more: (ev) => audio.swarmRallies(heard(ev.pos, YOURS)), // the last of three calls others in
+    lays: (ev) => audio.wallLights(SWARM.ship.tell, warned(ev)), // the warship's side, bow to stern
+    salvo: (ev) => { audio.broadside(warned(ev)); audio.wallCracks(warned(ev)); },
+    charges: (ev) => audio.spearDraws(SWARM.ship.bow.tell, warned(ev)), // its bow gun
+    slug: (ev) => { audio.cageShuts(warned(ev)); audio.wallCracks(warned(ev)); },
+    draws: (ev) => audio.cannonDraws(ev.lasts, warned(ev)), // its drone cannon
+    gathers: (ev) => audio.wallLights(ev.lasts, warned(ev)),
+    thrown: (ev) => audio.cannonThrows(warned(ev)),
+    quickens: (ev) => audio.clampsBlink(warned(ev)),
+    shock: (ev) => audio.shockBursts(heard(ev.pos, YOURS)),
+    scatters: (ev) => audio.droneRip(heard(ev.pos, YOURS)),
+    comes: (ev) => audio.drillWinds(ev.lasts, warned(ev)), // it means to drive through you
+    drives: (ev) => audio.spearRoars(true, warned(ev)),
     volley: (ev) => audio.wallCracks(warned(ev)),
     light: (ev) => audio.droneTap(warned(ev)),
     shot: (ev) => audio.droneShot(heard(ev.pos)),
@@ -48,6 +62,11 @@ export function createSwarmEar(audio, heard) {
     gore: (ev) => { if (ev.mate === undefined) audio.hitYou(false); },
     burst: (ev) => audio.burstLights(warned(ev)), // a fallen command drone's drones, about to ram you or a wingman
     ram: (ev) => audio.burstDives(ev.struck, heard(ev.pos)),
+    bites: (ev) => { if (ev.mate === undefined) audio.hitYou(false); }, // the drill
+    snaps: (ev) => audio.droneRip(heard(ev.pos, YOURS)),
+    peels: (ev) => audio.clampsBlink(warned(ev)),
+    clamps: (ev) => audio.clampTakes(warned(ev)),
+    shaken: (ev) => audio.clampsOff(warned(ev)),
     shut: (ev) => audio.cageShuts(heard(ev.pos)),
     bump: () => audio.hitYou(false, { level: 0.5 }),
     hit(ev) {
@@ -88,6 +107,15 @@ export function createSwarmEar(audio, heard) {
       pitch = 1;
       return HALF;
     },
+    winds(s, you, yours) {
+      audio.drillWinds(SWARM.drill.tell, heard(s.at, yours ? YOURS : undefined));
+      return Infinity;
+    },
+    turns(s, you, yours) {
+      audio.drillTurns(Boolean(s.chews), heard(s.at, yours ? YOURS : undefined));
+      pitch = 1;
+      return HALF;
+    },
     /** From both sides of you at once, drawn in to the middle as it shuts. */
     cage(s, you) {
       const C = SWARM.cage, shut = Math.min(1, s.t / (C.hold - 0.8)), lit = s.t > C.hold - C.all;
@@ -96,7 +124,8 @@ export function createSwarmEar(audio, heard) {
       return HALF;
     },
   };
-  const holding = (s) => (s.act !== 'hold' || (s.shape !== 'spear' && s.shape !== 'cage') ? 'hum' : s.shape === 'cage' ? 'cage' : s.t < SWARM.spear.tell ? 'draws' : 'roars');
+  const HELD = { spear: ['draws', 'roars'], drill: ['winds', 'turns'] }; // through its warning, and then
+  const holding = (s) => (s.act !== 'hold' ? 'hum' : s.shape === 'cage' ? 'cage' : HELD[s.shape]?.[s.t < SWARM[s.shape].tell ? 0 : 1] ?? 'hum');
 
   return {
     told: (ev) => { HEARD[ev.what]?.(ev); },
