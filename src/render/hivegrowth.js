@@ -78,9 +78,13 @@ const HUNG = [-150, 0, 150].flatMap((z) => [[0, 0.26, 19, 40], [-25, 0.335, 12, 
 const SHOULDERS = [[58, 0.2, 24, 44], [116, 0.215, 29, 52], [172, 0.2, 22, 42]].flatMap(([z, u, r, long]) => [['core', z, u, r, long], ['core', z, 1 - u, r, long]]);
 /** Whether `d` round `at` is clear of every part that works. */
 const free = (at, d) => HIVE.partMounts.every((m) => at.distanceTo(V(m.pos)) > d);
+/** `make(it, i)` of each of `list`, made as it is asked for. */
+function* lazily(list, make) {
+  for (const [i, it] of list.entries()) yield make(it, i);
+}
 /** Those of `places` with room for them beside its guns. */
-const sacs = (places) => (high) => places.map(([name, z, u, r, long], i) => ({ from: on(name, z, u, name === 'core' ? 6 : 2), r, long, seed: i + z * 0.01 }))
-  .filter(({ from, r }) => free(from.at, r + 18)).map(({ from, r, long, seed }) => sac(from, r, long, high, seed));
+const sacs = (places) => (high) => lazily(places.map(([name, z, u, r, long], i) => ({ from: on(name, z, u, name === 'core' ? 6 : 2), r, long, seed: i + z * 0.01 }))
+  .filter(({ from, r }) => free(from.at, r + 18)), ({ from, r, long, seed }) => sac(from, r, long, high, seed));
 
 /** A gas bag along a hull's flank from `z0` to `z1`, half sunk in it, clamped by bands of the ship's own plate, light in its folds; a gullet runs aft to the engine. */
 function bag(name, u, z0, z1, r, high, seed) {
@@ -93,7 +97,7 @@ function bag(name, u, z0, z1, r, high, seed) {
   grown.push(cable([sit(z1 - 10, 0.4 * r), sit(z1 + 6, 9), sit(z1 + 16, 6), sit(z1 + 26, -4)], 13, 8, PAINT.root, 6, 2), ...roots(on(name, z0 + 4, u), 9, high ? 4 : 2, seed));
   return { grown, lights };
 }
-const bags = (high) => [['over', 0.27], ['over', 0.73], ['starboard', 0.22], ['starboard', 0.95], ['port', 0.78], ['port', 0.05]].map(([name, u], i) => bag(name, u, 294, 376, 21, high, i));
+const bags = (high) => lazily([['over', 0.27], ['over', 0.73], ['starboard', 0.22], ['starboard', 0.95], ['port', 0.78], ['port', 0.05]], ([name, u], i) => bag(name, u, 294, 376, 21, high, i));
 
 /** Nothing grows on its back this near a working part of it. */
 const APART = 27;
@@ -132,11 +136,12 @@ function feelers(high) {
 /** What each part's levels grew, one after the other. */
 const GROWS = Object.freeze({ sacs: [sacs(HUNG), sacs(SHOULDERS)], bladders: [bags], gut: [back, feelers] });
 
-/** What the Hive-ark improved to `levels` (`{ [part]: 1 to 2 }`: capitalstate.js) has grown, at High (`high`) or not: painted geometries, `grown` and `lights`, each `{ of (its part), piece }`. */
-export function growthOf(levels, high) {
+/** What the Hive-ark improved to `levels` (`{ [part]: 1 to 2 }`: capitalstate.js) has grown, at High (`high`) or not: painted geometries, `grown` and `lights`, each `{ of (its part), piece }`: in steps (see core/steps.js). */
+export function* growthOf(levels, high) {
   const out = { grown: [], lights: [] };
   for (const [of, steps] of Object.entries(GROWS)) for (const make of steps.slice(0, levels[of] ?? 0)) for (const thing of make(high)) {
     for (const kind of Object.keys(out)) out[kind].push(...thing[kind].map((piece) => ({ of, piece })));
+    yield;
   }
   return out;
 }

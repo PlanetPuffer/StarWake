@@ -293,3 +293,11 @@ test('creatures taken in are ready in 4 seconds with its sacs grown, not 9', () 
   };
   assert.deepEqual([seconds({}), seconds({ levels: { sacs: 1 } }), seconds({ broken: ['sacs'], levels: { sacs: 1 } })], [9, 4, 9]);
 });
+
+test('a free one too late to leave says it was not sent, and gives nothing back', () => {
+  const sim = aboard({ ark: { levels: { sacs: 2 } } });
+  send(sim, 'regrow');
+  sim.cleared = true;
+  const events = calm(sim, LIFT_AFTER + 1);
+  assert.deepEqual(typed(events, 'orderRefunded').map((e) => [e.amount, messageFor(e, sim).news.text]), [[0, 'NOT SENT']]);
+});

@@ -258,7 +258,7 @@ export function setDark(group, dark) {
 function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high', colors = plan.colors, detail = DETAIL[plan.design];
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
-  const uniforms = lifeUniforms(plan, ship.hull), pieces = lookOf(plan.design, improved?.levels ?? {}, improved ?? {}), grew = plan.living ? growthOf(improved?.levels ?? {}, high) : null;
+  const uniforms = lifeUniforms(plan, ship.hull), pieces = lookOf(plan.design, improved?.levels ?? {}, improved ?? {}), grew = plan.living ? yield* growthOf(improved?.levels ?? {}, high) : null;
   const worn = Boolean(plan.paints) && high; // its plate worn as the bosses' (see ironhull.js)
   if (detail.prepare) yield* detail.prepare(quality);
   // A living one is not a navy's plating: its whole hull is its own to draw (see hiveship.js), none of it from its solids.

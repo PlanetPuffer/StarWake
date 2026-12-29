@@ -1,5 +1,6 @@
 // The Hive-ark's own parts (src/sim/capitalstate.js ARK_PARTS): its page in the hangar, a part healed, two grown and seen to grow on the
 // ship, close along everything it grew, and the ark in a fight with all of it.
+import { seedFor } from '../../../src/gen/scene.js';
 import { RANKS } from '../../../src/sim/ranks.js';
 import { ARK_RANK } from '../../../src/sim/capitalstate.js';
 import { engage, f, inShip, point, run, sector, sim, sw, v } from '../kit.js';
@@ -33,7 +34,7 @@ const by = (x, y, z) => v(x * lit(), y, z).applyQuaternion(cap().flight.quaterni
 /** A home sector beside the ark grown to `levels`, its attackers held off while `calm`, `on` seconds in. */
 function home(levels, calm, on) {
   pilot(levels);
-  sector(9, { territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 0, capital: 'hiveark' }, sectorSeed: 4242, twist: null });
+  sector(9, { territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 0, capital: 'hiveark' }, sectorSeed: seedFor('belt', 4248), twist: null });
   if (calm) sim.phaseTimer = 1e9;
   document.body.dataset.mode = 'playing';
   for (const a of sim.asteroids) if (a.pos.distanceTo(cap().flight.position) < 1100) a.pos.y -= 9000; // none between the eye and the ship

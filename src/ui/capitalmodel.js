@@ -31,7 +31,7 @@ const PARTS = Object.freeze({
     name: 'Sacs', broken: 'You cannot buy Regrow in its maw.',
     levels: ['Creatures taken in are ready in 4 seconds, not 9.', 'Regrow in its maw is free.'],
   },
-  bladders: { name: 'Bladders', broken: 'It joins you less often.', levels: ['It joins you in every home defence.'] },
+  bladders: { name: 'Bladders', broken: 'It joins you less often.', levels: ['It joins you in every home defence in space.'] },
   gut: {
     name: 'Gut', broken: 'Repair and rearm aboard cost half as much again.',
     levels: ['A fallen creature is back a sector sooner.', 'Repair and rearm aboard cost half.'],
@@ -60,14 +60,15 @@ const GROWN = Object.freeze({
 const listed = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
 /**
- * What the side screen says of the ship you would leave by flying for another side (null: no navy's, which has none to leave):
- * as it is left, and that you will meet it; so it `meets` you only while the new side is at war with it.
+ * What the side screen says of the ship you would leave by flying for another side (null: you fly for none yet): as it is left,
+ * and that you will meet it, if it is a navy's and the new side `meets` it in battle.
  */
 export function leftLine(progress, meets) {
-  if (!SIDE_IDS.includes(progress.side)) return null;
+  const parts = SHIP_PARTS[progress.side];
+  if (!parts) return null;
   const { broken } = shipIn(progress.capitals, progress.side), n = broken.length;
-  const as = n === 0 ? 'whole' : `${['one part', 'two parts', 'three parts', 'every part'][n - 1]} broken`;
-  return `Your ${NAMES[RAIDED[progress.side]]} waits as you left it, ${as}.${meets ? ' You will meet it in battle at ordinary strength.' : ''}`;
+  const as = n === 0 ? 'whole' : `${n === parts.length ? 'every part' : ['one part', 'two parts', 'three parts'][n - 1]} broken`;
+  return `Your ${NAMES[RAIDED[progress.side]]} waits as you left it, ${as}.${meets && SIDE_IDS.includes(progress.side) ? ' You will meet it in battle at ordinary strength.' : ''}`;
 }
 
 /** The run-over screen's line for `capital` (a summary's: `{ design, broken }`), or null: whole. */
@@ -89,7 +90,7 @@ export function capitalTab(progress, picked) {
   const { broken, levels, own: bought } = shipIn(progress.capitals, progress.side), levelOf = (part) => levels[part] ?? 0;
   const asking = (price) => ({ price, afford: progress.credits >= price }), fixing = (n) => asking(n * FIX_PRICE);
   const own = OWN_UPGRADES[progress.side].map((up) => ({ id: up, ...OWN[up], buy: bought.includes(up) ? null : asking(OWN_PRICE) }));
-  const id = picked ?? broken[0] ?? ids[0], down = broken.includes(id);
+  const id = ids.includes(picked) ? picked : broken[0] ?? ids[0], down = broken.includes(id);
   const at = levelOf(id), does = PARTS[id].levels, next = nextLevel(progress, id);
   const opens = progress.side === 'bloom' ? `Opens at ${RANK_TITLES[ARK_RANK]} of the ${SIDES.bloom.short}.` : `Opens when you win a war for the ${SIDES[progress.side].short}.`;
   /** The chosen part's line and the further one: broken, on offer, or finished. */

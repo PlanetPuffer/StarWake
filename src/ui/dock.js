@@ -1295,7 +1295,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   /** A mark at each part's place on the ship, with a line to it from its name where the names lie round it (a phone has them under it). */
   function placeParts() {
     const lay = body.querySelector('.cap'), leads = lay?.querySelector('.cap-leads');
-    if (!leads || !capital.parts) return;
+    if (!leads) return;
     leads.replaceChildren();
     const { at } = VIEWS[capital.design], frame = leads.getBoundingClientRect();
     preview.project(capital.parts.map((p) => at[p.id])).forEach((to, i) => {

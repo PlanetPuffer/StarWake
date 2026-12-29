@@ -7,6 +7,7 @@ import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { MAW_Z, MOUTH_Y } from '../src/gen/hivehull.js';
 import { buildCapitalMesh, setDark } from '../src/render/capital.js';
 import { growthOf } from '../src/render/hivegrowth.js';
+import { inOneGo } from '../src/core/steps.js';
 import { ARK_PARTS, LEVELS_MOST } from '../src/sim/capitalstate.js';
 import { solidGap } from '../src/sim/solids.js';
 import { hullOf } from '../src/sim/boss.js';
@@ -14,7 +15,8 @@ import { depthOf } from '../src/sim/landing.js';
 import { Vector3 } from 'three';
 
 const PLAN = CAPITAL_PLANS.hiveark, ALL = Object.fromEntries(ARK_PARTS.map((id) => [id, LEVELS_MOST[id]]));
-const pieces = (levels, high = true) => { const g = growthOf(levels, high); return [...g.grown, ...g.lights]; };
+const grownNow = (levels, high) => inOneGo(growthOf(levels, high));
+const pieces = (levels, high = true) => { const g = grownNow(levels, high); return [...g.grown, ...g.lights]; };
 /** Each corner of `piece`. */
 const corners = ({ piece: { attributes: { position: p } } }) => Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i)]);
 const vertices = (mesh, name) => mesh.getObjectByName(name).geometry.attributes.position.count;
@@ -25,7 +27,7 @@ test('each level grows something more, of its own part; none grows nothing', () 
     assert.equal(pieces({}, high).length, 0);
     for (const id of ARK_PARTS) {
       for (let level = 1; level <= LEVELS_MOST[id]; level++) {
-        const now = growthOf({ [id]: level }, high), was = growthOf({ [id]: level - 1 }, high);
+        const now = grownNow({ [id]: level }, high), was = grownNow({ [id]: level - 1 }, high);
         assert.ok(now.grown.length > was.grown.length && now.lights.length > was.lights.length, `${id} ${level}`);
         assert.ok([...now.grown, ...now.lights].every((p) => p.of === id));
       }
@@ -48,7 +50,7 @@ test('it stands clear of the ways out of the sacs, the way into the maw and ever
 });
 
 test('all of it is rooted: every piece begins at the hull or at another that does', () => {
-  const { solids } = hullOf(PLAN), all = growthOf(ALL, false).grown.map((p) => corners(p)), near = (a, b, d) => a.some((v) => b.some((w) => Math.hypot(v[0] - w[0], v[1] - w[1], v[2] - w[2]) < d));
+  const { solids } = hullOf(PLAN), all = grownNow(ALL, false).grown.map((p) => corners(p)), near = (a, b, d) => a.some((v) => b.some((w) => Math.hypot(v[0] - w[0], v[1] - w[1], v[2] - w[2]) < d));
   const loose = all.filter((c) => !c.some((v) => solids.some((s) => solidGap(s, new Vector3(...v)) < 6))), held = all.filter((c) => !loose.includes(c));
   for (const c of loose) assert.ok(held.some((h) => near(c, h, 8)), `a piece at ${c[0].map(Math.round)} is joined to nothing`);
 });
@@ -70,4 +72,11 @@ test("a broken part's growth goes dark, no other's; whole again it is lit", () =
   for (const id of ['bladders', 'gut']) assert.equal(lit(mesh, id), lit(whole, id));
   setDark(mesh, []);
   assert.equal(lit(mesh, 'sacs'), lit(whole, 'sacs'));
+});
+
+test('what it grew is made a piece at a time, so the picture never waits for all of it', () => {
+  const steps = growthOf(ALL, true);
+  let n = 0;
+  while (!steps.next().done) n++;
+  assert.ok(n >= 25, `${n} steps`);
 });

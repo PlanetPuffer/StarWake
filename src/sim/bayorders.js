@@ -208,11 +208,12 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
     step() {
       if (queue.length === 0) return;
       const cap = sim.home.cap, gone = !cap.alive || Boolean(cap.core), over = Boolean(sim.battleOver) || sim.cleared;
-      let refund = 0;
+      let refund = 0, stayed = false;
       queue = queue.filter((q) => {
         const { id, lift, named } = q.order;
         if (gone || (over && id !== 'shuttle') || !hooks.bayStanding(q.bay)) {
           refund += q.share;
+          stayed = true;
           if (++q.order.refunded === q.order.ships) sent.delete(id);
           if (id === 'shuttle') hooks.shuttleBack(q.spec);
           return false;
@@ -224,7 +225,7 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
         q.order.away = true;
         return false;
       });
-      if (refund > 0) hooks.emit({ type: 'orderRefunded', amount: refund });
+      if (stayed) hooks.emit({ type: 'orderRefunded', amount: refund });
     },
 
     /** What was paid for the ships still inside, owed back should the run end now (a won fight's shuttle has still done its work: see rescue.js). */

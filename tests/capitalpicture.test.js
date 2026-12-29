@@ -140,6 +140,9 @@ test("the Hive-ark's broken sacs, bladders and gut burn on the side seen, and wh
   run(view, 0.2);
   assert.ok(fires(view).length >= 3, `${fires(view).length} fires`);
   assert.equal(view.mend(['gut']), true);
+  run(view, 2);
+  const { uCrew } = view.model.children.find((o) => o.userData.uniforms).userData.uniforms;
+  assert.ok(uCrew.value.every((c) => c.w === 0), 'it heals: no crew welds at it');
   run(view, 6);
   assert.ok(fires(view).length > 0 && fires(view).length <= 2, `${fires(view).length} still burn`);
   view.dispose();

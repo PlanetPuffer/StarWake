@@ -3,7 +3,7 @@
 // screen's one line.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capitalLine, capitalTab } from '../src/ui/capitalmodel.js';
+import { capitalLine, capitalTab, leftLine } from '../src/ui/capitalmodel.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
 import { mergeSummary } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
@@ -112,4 +112,19 @@ test("the upgrades only the Compact's ship has: words, price and whether they ar
   assert.deepEqual([foundry.id, foundry.name, armour.id, armour.name, more], ['foundry', 'Foundry', 'armour', 'Bolt-on armour', []]);
   assert.ok(foundry.line.includes(`${FOUNDRY_EVERY} seconds`) && foundry.line.includes(`${{ 3: 'three' }[FOUNDRY_MOST]} a sector`));
   assert.ok(capitalTab(flying('bloom'), null).own[1].line.includes(`${CODES_LATE} seconds`));
+});
+
+test("a part chosen on one side's ship is not kept for another's: the first broken, or the first, is", () => {
+  const at = (side, picked, broken = []) => capitalTab({ ...startingProgress(1), side, capitals: { [side]: { broken } } }, picked).chosen.id;
+  assert.equal(at('bloom', 'bays'), 'sacs');
+  assert.equal(at('bloom', 'bays', ['gut']), 'gut');
+  assert.equal(at('bloom', 'gut'), 'gut');
+  assert.equal(at('compact', 'sacs'), 'bays');
+});
+
+test('leaving the Bloom, the side screen says how the ark waits; it is never met in battle', () => {
+  const left = (broken) => leftLine({ ...startingProgress(1), side: 'bloom', capitals: { bloom: { broken } } }, true);
+  assert.equal(left([]), 'Your Hive-ark waits as you left it, whole.');
+  assert.equal(left(['gut']), 'Your Hive-ark waits as you left it, one part broken.');
+  assert.equal(left(['sacs', 'bladders', 'gut']), 'Your Hive-ark waits as you left it, every part broken.');
 });
