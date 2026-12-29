@@ -73,7 +73,8 @@ test('a hulk a Reaver stripped has lost its armour, and its bare hull shows', ()
       return of / all;
     };
     const whole = hulkGeometry(wreck), bare = hulkGeometry(wreck, { stripped: true });
-    assert.ok(share(bare, ['iron', 'metal', 'keen']) > 1.4 * share(whole, ['iron', 'metal', 'keen']), 'bare metal where its plates were');
+    const [was, is] = [share(whole, ['keen']), share(bare, ['keen'])];
+    assert.ok(is > 0.03 && is > 3 * was, `bright frames where its plates were cut off: ${is.toFixed(3)} of it, whole ${was.toFixed(3)}`);
   }
 });
 

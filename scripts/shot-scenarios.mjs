@@ -6905,12 +6905,14 @@ export const SCENARIOS = {
       ];
       const ROCK = (least) => `sim.asteroids.filter((a) => a.alive && a.satellite === null && a.radius > ${least}).sort((a, b) => b.radius - a.radius)[2]`;
       const look = (shot, ...how) => [{ call: BY_FLOATING(...how) }, { shot }];
+      /** A wreck field with all of it; under another sky, where no more than two to six satellites are, one of three kinds. */
+      const dead = (plan) => { const has = new Set(plan.satellites.map((q) => q.design)).size; return SKY !== 'wrecks' ? has >= 3 : has === SATELLITE_DESIGNS.length && new Set(plan.wrecks.map((w) => hulkSide(w.seed))).size === 2 && plan.wrecks.some((w) => w.pieces.length > 1); };
       return [
         ...launchRun(side, 1), ...invincible, { call: `(starwake.gfx.setQuality('${QUALITY}'), 'ok')` },
         ...(kinds.includes('sectors') ? ['belt', 'ringed', 'corona', 'nebula', 'wrecks'].flatMap((env) => [...go(env), ...look(`sector-${env}`, '{ pos: [0, 0, 0], radius: 900 }', 0.9, 1.2)]) : []),
         ...(kinds.includes('rocks') ? [['belt', 'rock'], ['belt', 'metal'], ['ringed', 'ice'], ['corona', 'carbon']].flatMap(([env, stuff]) => [...go(env, (plan) => plan.material === stuff), ...look(`${stuff}-near`, ROCK(10), 3.4), ...look(`${stuff}-close`, ROCK(10), 1.5)]) : []),
-        ...(kinds.includes('satellites') || kinds.includes('hulks') ? go(SKY, (plan) => SATELLITE_DESIGNS.every((d) => plan.satellites.some((q) => q.design === d)) && (SKY !== 'wrecks' || (new Set(plan.wrecks.map((w) => hulkSide(w.seed))).size === 2 && plan.wrecks.some((w) => w.pieces.length > 1)))) : []),
-        ...(kinds.includes('satellites') ? SATELLITE_DESIGNS.flatMap((d) => look(`satellite-${d}`, `sim.asteroids.filter((a) => a.satellite === '${d}').sort((a, b) => b.radius - a.radius)[0]`, 2.2)) : []),
+        ...(kinds.includes('satellites') || kinds.includes('hulks') ? go(SKY, dead) : []),
+        ...(kinds.includes('satellites') ? SATELLITE_DESIGNS.filter((d) => planSector(seedWith(SKY, dead, seed ?? 5), SKY).satellites.some((q) => q.design === d)).flatMap((d) => look(`satellite-${d}`, `sim.asteroids.filter((a) => a.satellite === '${d}').sort((a, b) => b.radius - a.radius)[0]`, 2.2)) : []),
         ...(kinds.includes('hulks') ? [
           ...['compact', 'hegemony'].flatMap((navy) => [['near', 6], ['close', 2.1], ['far', 13]].flatMap(([shot, off]) => look(`hulk-${navy}-${shot}`, HULK(navy), off, 1))),
           ...look('hulk-broken', HULK(null, true), 8, 1), ...look('hulk-end', HULK(null, true), 4, 2.4),
