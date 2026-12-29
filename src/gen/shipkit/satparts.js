@@ -81,7 +81,7 @@ export function dish(r, at, turn, q, { deep = 0.3, n = 12, lost = [] } = {}) {
     stack(k, [[at[1] - 0.34 * q, ngon(8, q * 0.2)], [at[1] - 0.2 * q, ngon(8, q * 0.26)], [at[1] - 0.02 * q, ngon(8, q * 0.2)]], { paint: (b) => (b ? 'metal' : 'dark'), ends: ['dark', 'dark'] });
     r.stand(at, turn, () => {
       const up = (x) => q * deep * x * x, wide = (TAU / n) * 0.47;
-      solid(k, [[0.1, -0.2], [0.36, -0.12], [0.42, 0.02], [0.4, 0.1], [0.3, 0.07], [0.1, 0.05]].map(([d, y]) => ngon(sides, d * q).map(([x, z]) => [x, y * q, z])), { turned: true, ends: ['dark', 'dark'], paint: (b) => (b < 2 ? 'body' : b === 4 ? 'lamp' : 'metal') });
+      solid(k, [[0.1, -0.2], [0.36, -0.12], [0.42, 0.02], [0.4, 0.1], [0.26, 0.07], [0.18, 0.06], [0.1, 0.05]].map(([d, y]) => ngon(sides, d * q).map(([x, z]) => [x, y * q, z])), { turned: true, ends: ['dark', 'dark'], paint: (b) => (b < 2 ? 'body' : b === 4 ? 'lamp' : b === 5 ? 'dark' : 'metal') });
       for (let i = 0; i < n; i++) {
         if (lost.includes(i)) continue;
         const a = (i / n) * TAU, row = (x, y, half) => [-1, 1].map((u) => polar(a + u * half, x * q, up(x) + y * q)), xs = [[0.34, 0.92], [0.62, 0.98], [0.9, 1], [1.02, 0.84]];

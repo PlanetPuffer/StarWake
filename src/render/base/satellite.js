@@ -10,8 +10,8 @@ import { LAMPS } from './skin.js';
 /** Where it is in Cairn's sky: `round` from south by east and `high` over level (radians), drawn `far` off at `times` its size, its front turned `yaw`. */
 export const IN_SKY = Object.freeze({ round: 2.42, high: 0.593, far: 2250, times: 1.05, yaw: 0.6 });
 const AIR = [new THREE.Color(0xb4c6d4), new THREE.Color(0x2a3850)], HAZE = [0.26, 0.16]; // the air it is seen through by day and by night, and how much of its paint that takes
-const GIVES = [0.3, 0.42], LIT = [1.5, 2.6];                                            // …the share of its paint it gives off, and how bright its windows are
-const GLOW = Object.freeze({ color: 0xfff0d0, sky: [112, 104], bright: [1, 0.8], space: 5.2 });  // its heart's light: how wide it is in the sky and how bright, by day and by night; and in space, in its own units
+const GIVES = [0.3, 0.3], LIT = [1.5, 2.6];                                            // …the share of its paint it gives off, and how bright its windows are
+const GLOW = Object.freeze({ color: 0xfff0d0, sky: [56, 64, 112, 112], bright: [1, 0.8] });  // its heart's light: how wide it is in the sky, by level, and how bright, by day and by night
 const DISH = 0.16;                                                                       // rad/s its dish goes round
 
 /** The light of its heart: a soft square that faces the eye, `uWide` out to each side, with four short rays. */
@@ -37,12 +37,12 @@ function* assembled(sat, fine) {
 
 /** The satellite `sat` over the fight in space, under `root`: `sync(time)` each frame. In steps. */
 export function* createSatelliteOver(sat, root) {
-  const { object, moves, state, u, dispose } = yield* assembled(sat, true), { place, up, faces } = SAT_STANDS, glow = sat.broken ? null : heartGlow();
+  const { object, moves, state, u, dispose } = yield* assembled(sat, true), { place, up, faces } = SAT_STANDS;
   object.name = 'satellite';
   object.position.copy(place);
   object.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(place, new THREE.Vector3().copy(place).add(faces), up));
-  u.uLamp.value = 1.8;
-  if (glow) { glow.position.y = HEART; glow.material.depthTest = true; glow.material.uniforms.uWide.value = GLOW.space * SAT_UNIT[sat.level - 1]; glow.material.uniforms.uK.value = 0.35; object.add(glow); }
+  u.uLamp.value = 1.3;
+  u.uFill.value = sat.broken ? 0.08 : 0.2;
   root.add(object);
   return {
     object, state,
@@ -50,7 +50,7 @@ export function* createSatelliteOver(sat, root) {
       if (!sat.broken) state.dish = (time * DISH) % (2 * Math.PI);
       moves.set(state);
     },
-    dispose() { dispose(); glow?.geometry.dispose(); glow?.material.dispose(); object.removeFromParent(); },
+    dispose() { dispose(); object.removeFromParent(); },
   };
 }
 
@@ -82,6 +82,7 @@ export function createSkySatellite() {
       group.add(object);
       glow.visible = !sat.broken;
       glow.position.y = HEART * object.scale.x;
+      glow.material.uniforms.uWide.value = GLOW.sky[sat.level - 1];
     },
     update(eye) {
       if (!made) return;
@@ -89,11 +90,10 @@ export function createSkySatellite() {
       const n = LAMPS.value, mix = ([day, night]) => day + (night - day) * n;
       if (Math.abs(n - lamps) < 0.01) return;
       lamps = n;
-      const { u } = made;
+      const { u } = made, out = glow.visible ? 1 : 0.4; // (a wreck gives off little)
       for (let i = 0; i < paints.length; i++) u.uPaint.value[i].copy(paints[i]).lerp(AIR[0], mix(HAZE) * (1 - n)).lerp(AIR[1], mix(HAZE) * n);
-      u.uFill.value = mix(GIVES);
+      u.uFill.value = mix(GIVES) * out;
       u.uLamp.value = mix(LIT);
-      glow.material.uniforms.uWide.value = mix(GLOW.sky);
       glow.material.uniforms.uK.value = mix(GLOW.bright);
     },
   };

@@ -172,12 +172,12 @@ test('in Cairn\'s sky: 34 degrees up to the north, wherever you stand; two draws
   assert.ok(IN_SKY.far < 4000);
 });
 
-test('in space it is one hull and its light, its dish going round; freed, nothing of it is left', () => {
+test('in space it is one draw, its dish going round; freed, nothing of it is left', () => {
   const root = new THREE.Group(), over = inOneGo(createSatelliteOver({ level: 2 }, root));
   over.sync(1); const a = over.state.dish; over.sync(2);
   assert.ok(over.state.dish > a);
   let n = 0; root.traverse((o) => { if (o.isMesh) n++; });
-  assert.equal(n, 2);
+  assert.equal(n, 1);
   over.dispose();
   assert.equal(root.children.length, 0);
 });
