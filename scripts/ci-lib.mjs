@@ -7,7 +7,8 @@ import { isPerf, lengthOf } from './test-queue-lib.mjs';
 /**
  * The suite on GitHub: SHARDS jobs, AT_ONCE of them running, each next one to the first machine that is free, and the test
  * files each runs at once (a public runner has 4 cores and 16 GB). A free account runs ACCOUNT_JOBS jobs at once: the rest
- * are for measurements (`npm run remote`), and a second suite waits for the first. More, smaller jobs, as GitHub's machines
+ * are for measurements (`npm run remote`); a second suite started meanwhile takes machines the first would have had next,
+ * so one at a time. More, smaller jobs, as GitHub's machines
  * differ twofold; under 100, as GitHub lists a run's jobs and artifacts that many to a page.
  */
 export const SHARDS = 64;
@@ -59,6 +60,12 @@ function timed(files, times, grown = {}) {
     const shares = Math.ceil(flown / PART_SECONDS);
     return Array.from({ length: shares }, (_, i) => ({ piece: `${f}~${i + 1}/${shares}`, seconds: flown / shares, known }));
   });
+}
+
+/** `secondsOf(piece)`: what each piece the shards run of `files` usually takes. */
+export function secondsOf(files, times, grown) {
+  const all = new Map(timed(files, times, grown).map((p) => [p.piece, p.seconds]));
+  return (piece) => all.get(piece);
 }
 
 /** Whether a test file or kit of this `text` makes tests that cannot be held back (scripts/test-part.mjs), so that every part or share of it would run them all. */
@@ -188,12 +195,13 @@ export function runsOf(runs) {
 /**
  * Of the pieces `expected` of the shards, what the last job runs once more, on its own machine: those `stopped` by the time
  * limit, and those `lost`, of which nothing came back as their machine or its results went. A piece that failed is neither, nor
- * is one of `failed`: the pieces of a shard that named a failure, one of which it may be. When over a quarter is lost it is
- * no one machine, and nothing of it is run. What is lost and not run fails by name.
+ * is one of `failed`: the pieces of a shard that named a failure, one of which it may be. When over a quarter of the work
+ * (by `secondsOf`) is lost it is no one machine, and nothing of it is run. What is lost and not run fails by name.
  */
-export function repeats(expected, results, failed = []) {
+export function repeats(expected, results, failed = [], secondsOf = () => 1) {
   const all = standing(results), lost = expected.filter((p) => !all.some((r) => r.file === p));
-  return { stopped: expected.filter((p) => all.some((r) => r.file === p && r.stopped)), lost: lost.length > expected.length / 4 ? [] : lost.filter((p) => !failed.includes(p)) };
+  const much = sum(lost.map(secondsOf)) > sum(expected.map(secondsOf)) / 4;
+  return { stopped: expected.filter((p) => all.some((r) => r.file === p && r.stopped)), lost: much ? [] : lost.filter((p) => !failed.includes(p)) };
 }
 
 /**

@@ -305,5 +305,10 @@ test('the tests that name a boss, role or item the PR changes run first, a compa
   const near = { ...sources, 'tests/near.test.js': "import '../src/sim/boss.js';" }, times = { 'tests/near.test.js': 2, 'tests/organfight.test.js': 32, 'tests/stormfort.test.js': 90 };
   assert.deepEqual(relatedTests(near, ['src/sim/boss.js'], [], times, [], [], naming), {
     run: ['tests/organfight.test.js', 'tests/stormfortfight.test.js', 'tests/near.test.js'], slow: ['tests/stormfort.test.js'] });
+  assert.deepEqual(relatedTests(near, ['src/sim/boss.js'], ['tests/near.test.js'], times, [], [], naming).run.slice(0, 2), ['tests/near.test.js', 'tests/organfight.test.js'], "the PR's own tests before them");
+  assert.deepEqual(namingTests({ 'tests/word.test.js': 'the rival comes', 'tests/quoted.test.js': "spawn('rival')", 'tests/dot.test.js': 'ROLE_STATS.rival.hull', 'tests/row.test.js': '{ rival: 1 }' }, ['rival']),
+    ['tests/dot.test.js', 'tests/quoted.test.js', 'tests/row.test.js'], 'named as a thing of the game, not as a word');
+  const many = Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`tests/m${i}.test.js`, "'carrier'"]));
+  assert.deepEqual(namingTests({ ...many, 'tests/fort.test.js': "'stormfort'" }, ['carrier', 'stormfort']), ['tests/fort.test.js'], 'a name most tests use tells nothing');
   assert.equal(named('compares', Array.from({ length: 90 }, (_, i) => `tests/quitelongname${i}.test.js`), 6).length, 6);
 });

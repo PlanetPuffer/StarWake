@@ -64,6 +64,13 @@ test('by the times there are, the shards run every test file from its first test
   }
 });
 
+test('a machine or three is lost by what they had to run, not by how many short pieces that was', () => {
+  const expected = ['long', ...Array.from({ length: 9 }, (_, i) => `short${i}`)], secondsOf = (p) => (p === 'long' ? 1000 : 10);
+  const got = (ran) => [{ files: ran.map((file) => ({ file })) }];
+  assert.equal(repeats(expected, got(['long']), [], secondsOf).lost.length, 9, '90 of 1090 seconds: run again');
+  assert.deepEqual(repeats(expected, got(expected.slice(1)), [], secondsOf).lost, [], 'most of the work: not one machine');
+});
+
 test('a long file is cut between its tests, into stretches as even as they allow', () => {
   assert.deepEqual(stretches([100, 20, 30, 90, 60], 2), [[0, 150], [3, 150]]);
   assert.deepEqual(stretches([10, 300, 10, 10], 3), [[0, 10], [1, 300], [2, 20]]);

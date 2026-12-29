@@ -200,7 +200,7 @@ export function surfaceTests(sources) {
  * that import a changed file, first the short ones (as in the quick step), then the changed, then the nearest: a changed file
  * counts for less the more tests import it. Those that `times` puts over RELATED_SECONDS, the curves and the timing tests
  * are only named (`slow`), but not those of `always`, which run before the others (check-pr puts walkerTests among them).
- * Those of `naming` (see namingTests), imported or not, come next after `always`, in their own order.
+ * Those of `naming` (see namingTests), imported or not, come after `always` and the changed tests, in their own order.
  */
 export function relatedTests(sources, changed, changedTests, times, surface = [], always = [], naming = []) {
   const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f))
@@ -209,7 +209,7 @@ export function relatedTests(sources, changed, changedTests, times, surface = []
   const short = (f) => f in times && lengthOf(times[f]) < QUICK_SECONDS;
   const nearness = new Map([...[...surface, ...always, ...naming].map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
   const must = (f) => surface.includes(f) || always.includes(f); // all of them run, however long that takes: so before the others
-  const rank = (f) => (naming.includes(f) ? naming.indexOf(f) : naming.length);
+  const rank = (f) => (!naming.length ? 0 : changedTests.includes(f) ? -1 : naming.includes(f) ? naming.indexOf(f) : naming.length);
   const found = [...nearness].sort(([a, x], [b, y]) => must(b) - must(a) || rank(a) - rank(b) || short(b) - short(a) || (x === y ? a.localeCompare(b) : y - x)).map(([f]) => f);
   const slow = found.filter((f) => !always.includes(f) && (isSlow(f) || (f in times && lengthOf(times[f]) > RELATED_SECONDS)));
   return { run: found.filter((f) => !slow.includes(f)), slow };
@@ -302,6 +302,9 @@ function rows(source, name) {
   return out;
 }
 
+/** A name that more test files than this use (`carrier`, `rival`) makes no list anyone would run. */
+const NAMED_MOST = 40;
+
 /**
  * The roles, bosses and items whose numbers or fight a PR changes: those of NAMED_TABLES with a line of `changes` (see
  * parseDiff) in their row, comments aside, and those a changed file of src/sim is named after: exactly, or, a boss,
@@ -331,11 +334,15 @@ export function changedKeys(base, head, changes) {
 }
 
 /**
- * The tests of `sources` (`{path: text}`) that name one of `keys` in their text, as such a test may set it against another:
+ * The tests of `sources` (`{path: text}`) that name one of `keys` in their text (quoted, or as a property or a row's key:
+ * not as a plain word), as such a test may set it against another. A key that more than NAMED_MOST tests name is passed over:
  * those not named after one of them first (a comparison is rarely in a thing's own tests), then by how few name the key.
  */
 export function namingTests(sources, keys) {
-  const readers = keys.map((key) => Object.keys(sources).filter((f) => new RegExp(`(?<![\\w$])${key}(?![\\w$])`).test(sources[f])));
+  const readers = keys.map((key) => {
+    const names = new RegExp(`(['"\`])${key}\\1|\\.${key}(?![\\w$])|(?<![\\w$.])${key}:`);
+    return Object.keys(sources).filter((f) => names.test(sources[f]));
+  }).filter((files) => files.length <= NAMED_MOST);
   const score = new Map();
   for (const files of readers) for (const f of files) score.set(f, (score.get(f) ?? 0) + 1 / files.length);
   const own = (f) => keys.some((key) => basename(f).startsWith(key));
