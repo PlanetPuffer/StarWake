@@ -6,10 +6,10 @@ import { Vector3 } from 'three';
 
 /**
  * Its cloud takes `vent` to roll out to `wide` from its middle, all but its `eye`; while it hangs a shot from outside the bubble does only
- * `shade` of what it would. After each great strike the fort is `spent` for so long: its bubble down and its coils cold, till for the last
+ * `shade` of what it would, and one from inside `calm` of it. After each great strike the fort is `spent` for so long: its bubble down and its coils cold, till for the last
  * `wakes` of it they light again one by one. The cloud thins by `thins` meanwhile, in `lifts`, and thickens again. Its fort dead, it `clears`.
  */
-export const THUNDER = Object.freeze({ vent: 3, from: 200, wide: 840, eye: 285, shade: 0.45, spent: 2.8, wakes: 1.2, thins: 0.45, lifts: 1, clears: 3 });
+export const THUNDER = Object.freeze({ vent: 3, from: 200, wide: 840, eye: 285, shade: 0.17, calm: 0.55, spent: 2.8, wakes: 1.2, thins: 0.45, lifts: 1, clears: 3 });
 /** A strike: its ways show for `tell` (at the start of a round, and by its great strike), then lightning runs down them, `width` to each side. The one through them is `long` each way, and there is one beside it, `beside` away. */
 export const STRIKE = Object.freeze({ tell: [1.35, 1], damage: 15, width: 9, long: 250, beside: 150, fork: 150, fades: 0.55 });
 /** The great strike: its ways follow them for `grow` and hold still for `hold`: one through them, and one for each great coil that stands round it, `apart` where they are; the others, of `rest` spread all round the fort, go where nobody is asked for. It does `damage` with all its coils, down to `least` of that with none. */

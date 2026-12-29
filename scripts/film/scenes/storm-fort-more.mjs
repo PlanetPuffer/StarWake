@@ -1,112 +1,132 @@
-// The Storm Fort's new attacks: the wall and the surge it now has from the start, its chain lightning, run through you and three
-// wingmen and then got clear of, and its Thunderhead (src/sim/stormcloud.js), its great strike from outside and from the seat,
-// and the fort spent. The pilot and the wing are flown by this file; when each attack comes, and the hull, are the film's.
+// The Storm Fort's last stage: first its chain lightning, run through you and three wingmen; then its Thunderhead, which hangs there to
+// the end: the round of its other attacks under it, its great strike, the fort cold and up again, twice in one run; its surge
+// under the storm; and its end. The pilot and the wing are flown by this file; the attacks and their times are the game's own.
 //
 //   npm run film -- storm-fort-more <out> --sound
+import { CHAIN } from '../../../src/sim/stormchain.js';
 import { clearOf } from '../../../src/sim/stormcloud.js';
-import { boss, f, inShip, point, say, sim, slow, steer, sw, v } from '../kit.js';
+import { BUBBLE, ROUNDS } from '../../../src/sim/stormfortfight.js';
+import { boss, f, inShip, point, say, sim, steer, sw, v } from '../kit.js';
 
 let g, t, way, turns;
 const at = () => g.flight.position;
 const cloud = () => g.ai.thunder;
 
-/** The Storm Fort at the end of its second stage, `ahead` of you; `skip` seconds of its Thunderhead gone already. */
-function stage(ahead, skip = 0, from = v(0, 60, 1), seed = 5) {
+/** The Storm Fort at the end of its second stage, `ahead` of you. */
+function stage(ahead, from) {
   inShip('wayfarer', { primary: 'pulse' });
-  boss('stormfort', { n: 12, ahead: 700, sectorSeed: seed });
+  boss('stormfort', { n: 12, ahead: 700, sectorSeed: 5 });
   g = sim.boss;
   sim.waveIndex = sim.waveTotal; // nobody else comes
   for (const e of [g, ...g.parts]) e.arrival = 0;
   g.phase = 2;
   g.dmg.hull = 0.36 * g.dmg.hullMax;
   sim.invincible = true;
+  sim.wing.length = 0;
   f.position.copy(at()).add(from.setLength(ahead));
   point(at());
   f.velocity.copy(v(0, 0, -60).applyQuaternion(f.quaternion));
   sw.advance(1 / 60);
-  Object.assign(g.ai, { phase: 2, wait: 99 });
+  Object.assign(g.ai, { phase: 2, round: 1, wait: 99 });
   t = 0; way = null; turns = 0;
   alone();
-  if (!skip) return;
-  g.dmg.hull = 0.33 * g.dmg.hullMax;
-  g.phase = 3;
+}
+/** Its last stage well begun, its hull at `hull`, about to do what is `next` in round `round`. */
+function under(ahead, from, round, next, hull) {
+  stage(ahead, from);
   const here = f.position.clone();
-  for (let s = 0; s < skip; s += 1 / 60) { sw.advance(1 / 60); f.position.copy(here); }
-  if (from.x) cloud().strikes.length = 0; // (laid for one who held still)
+  g.phase = 3;
+  for (let s = 0; s < 4; s += 1 / 60) { sw.advance(1 / 60); f.position.copy(here); }
+  g.ai.thunder.strikes.length = 0;
+  g.ai.spears.length = 0;
+  g.dmg.hull = hull * g.dmg.hullMax;
+  g.dmg.staying.seal = 0;
+  Object.assign(g.ai, { round, next, wait: 0.4 });
   point(at());
 }
 
 /** Nobody else is in it, nor anything they threw. */
 function alone() {
+  sim.waveIndex = sim.waveTotal;
   for (const e of sim.enemies) if (e.mount?.host !== g && e !== g) e.alive = false;
   sim.ordnance.forEachActive((o) => { if (!o.ball && o.owner === 'enemy') o.active = false; });
 }
-/** Flies toward `to` at `speed`, but round whatever way is laid ahead of it: of the headings near the one it wants, the one with the most room as each strikes. */
-function weave(to, speed, ease = 0.055) {
+/** How clear `p` is, `till` seconds from now, of what is laid there. */
+function roomAt(p, till) {
+  let room = 60;
+  for (const s of cloud()?.strikes ?? []) if (!s.struck && -s.t < till + 0.5) room = Math.min(room, clearOf(s, p));
+  for (const c of g.ai.chains) if (!c.to && c.t > -c.hold - 0.3) room = Math.min(room, p.distanceTo(c.end) - CHAIN.catches);
+  for (const b of g.ai.bolts) if (!b.to) room = Math.min(room, p.distanceTo(b.mark) - b.of.width);
+  for (const w of g.ai.walls) if (w.t < w.end) {
+    const a = w.places[0], b = w.places[3].clone().sub(a), q = p.clone().sub(a), u = Math.min(1.1, Math.max(-0.1, q.dot(b) / b.lengthSq())), off = q.sub(b.multiplyScalar(u));
+    room = Math.min(room, Math.max(Math.hypot(off.x, off.z), Math.abs(off.y) - 40));
+  }
+  const s = g.ai.surge;
+  if (s && s.t > -1.6) room = Math.min(room, Math.abs(p.y - at().y) - 70);
+  return room;
+}
+/** Its nose held on the fort, so that what comes stays in the picture, and drifting whichever way is clearest of what is laid, about `far` from its middle and `up` over it. */
+function weave(far, up, speed = 75) {
   t += 1 / 60;
   alone();
-  const want = to.clone().sub(f.position).normalize(), laid = cloud()?.strikes.filter((s) => !s.struck) ?? [];
+  const out = f.position.clone().sub(at()), d = out.length(), side = v(0, 1, 0).cross(out).normalize(), rise = out.clone().cross(side).normalize();
   if (turns-- <= 0 || !way) {
-    turns = 6;
-    const x = want.clone().cross(v(0, 1, 0)).normalize(), y = x.clone().cross(want);
+    turns = 8;
+    const want = out.clone().multiplyScalar((far - d) / (60 * d)).addScaledVector(rise, (up - out.y) / 120).addScaledVector(side, 0.35 * Math.sin(t * 0.35));
     let best = -Infinity;
-    for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) {
-      const go = want.clone().addScaledVector(x, i * 0.3).addScaledVector(y, j * 0.28).normalize();
+    for (let k = 0; k <= 16; k++) for (const share of k ? [0.55, 1] : [0]) {
+      const go = side.clone().multiplyScalar(share * Math.cos((k * Math.PI) / 8)).addScaledVector(rise, share * Math.sin((k * Math.PI) / 8)).addScaledVector(out, Math.max(-0.5, Math.min(0.5, (far - d) / 100)) / d);
       let room = 60;
-      for (const s of laid) for (const u of [0.6, 1]) room = Math.min(room, clearOf(s, f.position.clone().addScaledVector(go, -s.t * speed * u)));
-      const worth = Math.min(room, 34) * 0.05 + go.dot(want) + (way ? 0.7 * go.dot(way) : 0);
+      for (const u of [0, 0.3, 0.6, 1, 1.4]) room = Math.min(room, roomAt(f.position.clone().addScaledVector(go, u * speed), u));
+      const worth = Math.min(room, 30) * 0.08 + go.dot(want) - 0.25 * share + (way ? 0.6 * go.dot(way) : 0);
       if (worth > best) [best, way] = [worth, go];
     }
   }
-  steer(f.position.clone().addScaledVector(way, 200), ease);
-  f.velocity.lerp(v(0, 0, -speed).applyQuaternion(f.quaternion), 0.08);
+  steer(at().clone().add(v(0, 40, 0)), 0.05);
+  f.velocity.lerp(way.clone().multiplyScalar(speed), 0.06);
 }
-/** Round the fort `out` off its middle, `up` over it, a little ahead of where you are. */
-function round(out, up, turn = 0.5) {
-  const a = Math.atan2(f.position.x - at().x, f.position.z - at().z) + turn;
-  return at().clone().add(v(Math.sin(a) * out, up, Math.cos(a) * out));
+/** In at it while it is cold, firing. */
+function rush(speed = 150) {
+  t += 1 / 60;
+  alone();
+  way = null;
+  steer(at().clone().add(v(0, 25, 0)), 0.09);
+  sw.input.fire = true;
+  f.velocity.lerp(v(0, 0, -(f.position.distanceTo(at()) > BUBBLE.radius + 130 ? speed : 5)).applyQuaternion(f.quaternion), 0.06);
 }
-
-/** The Storm Fort whole, `ahead` of you, about to begin the `next` of phase `phase`'s round; `wing` wingmen with you. */
-function early(phase, next, ahead, wing = 0, from = v(0.1, 0.15, 1)) {
+/** One step of a pilot in the storm: between its ways, and in at it while it is cold; `least`: the share of its hull it keeps. */
+function fly(far, up, least = 0) {
+  sw.input.fire = false;
+  if (g.ai.spent > 0.5) rush();
+  else weave(far, up);
+  g.dmg.hull = Math.max(g.dmg.hull, least * g.dmg.hullMax);
+}
+/** The Storm Fort in its second stage, `ahead` of you, about to begin its round; `wing` wingmen with you. */
+function early(ahead, wing, from = v(0.1, 0.15, 1)) {
   inShip('wayfarer', { primary: 'pulse' });
   boss('stormfort', { n: 12, ahead: 700, sectorSeed: 5, mix: { kind: 'squadron', role: 'defence', wing } });
   g = sim.boss;
   sim.waveIndex = sim.waveTotal;
   for (const e of [g, ...g.parts, ...sim.wing]) e.arrival = 0;
-  g.phase = phase;
-  g.dmg.hull = [1, 0.6][phase - 1] * g.dmg.hullMax;
+  g.phase = 2;
+  g.dmg.hull = 0.6 * g.dmg.hullMax;
   sim.invincible = true;
   f.position.copy(at()).add(from.setLength(ahead));
   point(at());
   f.velocity.copy(v(0, 0, -40).applyQuaternion(f.quaternion));
   sw.advance(1 / 60);
-  Object.assign(g.ai, { phase, next, wait: 0.5 });
+  Object.assign(g.ai, { phase: 2, round: 1, next: 0, wait: 0.3 });
   t = 0; way = null; turns = 0;
   alone();
 }
-/** Slides `up` and `side` (u/s) with the nose held on `look`, so that what comes stays in the picture. */
-function slide(look, up, side = 0) {
-  t += 1 / 60;
-  alone();
-  steer(look, 0.06);
-  f.position.addScaledVector(v(0, 1, 0), up / 60).addScaledVector(v(1, 0, 0).applyQuaternion(f.quaternion), side / 60);
-}
 /** Its round stops at what was begun. */
 const once = (begun) => { if (begun) g.ai.wait = 99; };
-/** Flies to `to` at `speed`, turning `ease` of the way there each step. */
-function go(to, speed, ease = 0.05) {
-  t += 1 / 60;
-  alone();
-  steer(to, ease);
-  f.velocity.lerp(v(0, 0, -speed).applyQuaternion(f.quaternion), 0.08);
-}
 /** Three wingmen held ahead of where you began, a jump apart from you and each other. */
 function chainStage() {
-  early(2, 0, 520, 3);
+  early(520, 3);
   const me = f.position.clone(), fwd = at().clone().add(v(0, 190, 0)).sub(me).normalize(), right = fwd.clone().cross(v(0, 1, 0)).normalize();
   point(me.clone().add(fwd));
-  berths = [[50, -55, 6], [110, 30, 28], [170, -40, -2]].map(([on, side, up]) => me.clone().addScaledVector(fwd, on).addScaledVector(right, side).add(v(0, up, 0)));
+  berths = [[75, -26, 14], [125, 44, 26], [180, -6, 52]].map(([on, side, up]) => me.clone().addScaledVector(fwd, on).addScaledVector(right, side).add(v(0, up, 0)));
   aim = me.clone().addScaledVector(fwd, 200);
   holdWing();
 }
@@ -122,28 +142,8 @@ function holdWing() {
 let berths, aim;
 
 export const SCENES = {
-  wall: {
-    words: 'Now from the start: its rods stand a live wall across your way', seconds: 8, seat: true, set: () => early(1, 4, 640),
-    fly() {
-      const w = g.ai.walls[0];
-      once(w);
-      if (w && w.t > 2.4) say('Go over it, or round it, or shoot a rod');
-      if (w && w.t > 2.4) slide(at(), 70);
-      else go(at(), 55, 0.04);
-    },
-  },
-  surge: {
-    words: 'And the surge: its ring spins up…', seconds: 8, seat: true, set: () => early(1, 1, 540, 0, v(0.1, 0.06, 1)),
-    fly() {
-      const s = g.ai.surge;
-      once(s);
-      f.velocity.set(0, 0, 0);
-      if (s && s.t > -0.6) say('…and flings it out level. Go over it or under it');
-      slide(at(), s && s.t > -0.3 && s.t < 2.8 ? 55 : 0);
-    },
-  },
   chain: {
-    words: 'Chain lightning: its gas comes for you, then feels on from ship to ship', seconds: 6.5, seat: true, set: chainStage,
+    words: 'Chain lightning: its gas comes for you, then feels on from ship to ship', seconds: 6, seat: true, set: chainStage,
     fly() {
       const c = g.ai.chains[0];
       once(c);
@@ -153,43 +153,33 @@ export const SCENES = {
       if (c?.to) say('Stay at its end and it runs through all of you');
     },
   },
-  clear: {
-    words: 'Again. As the gas stops moving, get off its end', seconds: 6.5, seat: true, set: chainStage,
+  storm: {
+    words: 'Its last stage. It lets go all its gas, and the storm stays to the end', seconds: 33, seat: true, set: () => stage(640, v(0.2, 0.2, 1)),
     fly() {
-      const c = g.ai.chains[0];
-      once(c);
-      holdWing();
-      if (c && c.t > -c.hold + 0.25) slide(aim, c.to ? 10 : 70, c.to ? 5 : 45);
-      else alone();
-      if (c?.to) say('Nothing near its end, so it catches nobody');
+      if (t > 0.7) g.phase = 3;
+      const s = cloud(), { ai } = g, first = ai.round === 2, great = s?.strikes.some((x) => x.great && !x.struck);
+      if (!s || s.t < 2.6) { weave(620, 110, 30); return; }
+      fly(600, 110, 0.2);
+      if (ai.spent > 1.2) say(first ? 'Spent: bubble down, coils cold. Rush in!' : 'Cold again. Hit it!');
+      else if (ai.spent > 0) say('Its coils light one by one, and the bubble closes');
+      else if (great) say(first ? 'Every coil at once: the great strike. Get between its paths' : 'The great strike again, every sixteen seconds');
+      else if (first) say('Lightning follows the glowing gas. Fly between the paths');
+      else {
+        const what = ROUNDS[ai.round].at[Math.max(0, ai.next - 1)][0];
+        say(what < 2 ? 'And its other attacks go on under it: a wall…' : what < 5.5 ? '…chain lightning…' : '…bolts, and darts on wires, between the strikes');
+      }
     },
   },
-  comes: {
-    words: 'Its last stage. The ring stops, and it lets go all its gas', seconds: 12.5, seat: true, set: () => stage(690),
-    fly() {
-      if (t > 1.2 && !cloud()) g.dmg.hull = 0.333 * g.dmg.hullMax;
-      const s = cloud();
-      if (s?.t > 3.2) say('Lightning follows the glowing gas. Fly between the paths');
-      if (s?.t > 8) say('Faster and faster');
-      if (!s || s.t < 3) { sw.input.fire = t < 1.6; weave(at().clone().add(v(0, 40, 0)), 30); } else weave(round(500, 40 + 50 * Math.sin(t * 0.5), 0.75), 95);
-    },
+  surge: {
+    words: 'The surge too: its ring spins up. Go over it or under it', seconds: 6, seat: true, set: () => under(560, v(-0.6, 0.12, 1), 4, 0, 0.12),
+    fly() { fly(560, 190, 0.05); },
   },
-  size: {
-    words: 'Its last strike: every coil at once', seconds: 6, rigid: true, set: () => stage(480, 13),
-    fly() { weave(round(480, 60), 90); if (cloud()?.strikes.some((s) => s.great && s.struck)) slow(0.4); },
-    eye: (u) => at().clone().add(v(560 - 260 * u, 330, 1350)), at,
-  },
-  great: {
-    words: 'The same from your seat. Get between its paths before it comes', seconds: 9.8, seat: true, set: () => stage(640, 12, v(0.8, 0.25, 1)),
+  end: {
+    words: 'Once more…', seconds: 10.5, seat: true, set: () => under(560, v(0.7, 0.2, 1), 4, ROUNDS[4].at.findIndex((a) => a[1] === 'great'), 0.06),
     fly() {
-      const s = cloud();
-      if (s && s.ended === null) return weave(at().clone().add(v(0, 60, 0)), 45, 0.04);
-      if (!s || s.t - s.ended > 0.8) say(g.ai.spent > 0 ? 'Spent: bubble down, coils cold. Hit it now!' : '');
-      sw.input.fire = true;
-      t += 1 / 60;
-      alone();
-      steer(at().clone().add(v(0, 20, 0)), 0.05);
-      f.velocity.lerp(v(0, 0, -(f.position.distanceTo(at()) > 410 ? 70 : -6)).applyQuaternion(f.quaternion), 0.05);
+      if (!g.alive) { t += 1 / 60; sw.input.fire = false; steer(at(), 0.05); f.velocity.multiplyScalar(0.97); say('And the storm goes with it'); return; }
+      fly(580, 90, g.ai.spent > 0 ? 0 : 0.04);
+      if (g.ai.spent > 0) { say('…and while it is cold, finish it'); if (g.ai.spent < 1.5) g.dmg.hull = Math.min(g.dmg.hull, 1); }
     },
   },
 };

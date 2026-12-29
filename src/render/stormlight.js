@@ -56,7 +56,7 @@ void main() {
       wide = min(dot1 * size.y * uFine, max(wide, dot1 * 0.42)) * 9.0;
     } else { // gas you are in or right by is thin air, and never wider than a rope: near the eye its quads would be sheets
       wide = max(min(wide, 0.07 * max(-p.z, 0.0)), dot1 * 2.0);
-      vShape.w *= smoothstep(8.0, 60.0, -p.z);
+      vShape.w *= smoothstep(6.0, 36.0, -p.z);
     }
     if (l > 1e-6) p.xyz += across / l * shape.x * wide;
   }
@@ -335,8 +335,9 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
         if (who) for (let k = 0; k < 4; k++) crawl(_p, 4, seed * 4 + k + Math.floor(time * (soft ? 3 : 9)) * 5, 0.8 * light);
       } else {
         const come = Math.min(1, Math.max(0, (c.t + CHAIN.grow + c.hold) / 0.4 - 0.7 * i)); // one after another
+        const loose = Math.min(5, 0.08 * _y.distanceTo(_p)); // to you at its end there is no way to go
         for (let k = 0; k <= PIECE; k++) {
-          const u = k / PIECE, sway = 5 * Math.min(1, u * 4, (1 - u) * 4);
+          const u = k / PIECE, sway = loose * Math.min(1, u * 4, (1 - u) * 4);
           _a.copy(_y).lerp(_p, u * come);
           _a.x += sway * Math.sin(u * 9 + time * 3.1 + seed); _a.y += sway * Math.sin(u * 7 - time * 2.7 + i * 2); _a.z += sway * Math.cos(u * 8 + time * 2.3 + i * 3);
           _a.toArray(piece, k * 3);
@@ -349,7 +350,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
           glow(_a, 5 + 3 * held, come * (0.7 + 0.5 * held) * Math.min(1, u * 8, (1 - u) * 8));
         }
         glow(_p, 13 + 7 * held, come * (0.35 + 0.5 * held)); // and crawl over whom it has found
-        for (let k = 0; k < 3; k++) crawl(_p, 5, seed * 4 + k + Math.floor(time * (soft ? 3 : 8)) * 5, come * (0.35 + 0.5 * held));
+        for (let k = 0; k < 3; k++) crawl(_p, 2.6, seed * 4 + k + Math.floor(time * (soft ? 3 : 8)) * 5, come * (0.35 + 0.5 * held));
       }
       _y.copy(_p);
     }

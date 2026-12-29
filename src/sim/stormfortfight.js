@@ -30,7 +30,7 @@ export const ROUNDS = Object.freeze([
   { long: 18.4, at: [[0, 'spear'], [2.4, 'surge'], [6.8, 'spear'], [8.8, 'bolt'], [10.8, 'wall'], [12.6, 'balls'], [14, 'bolt'], [16.2, 'bolt']] },
   { long: 19.4, at: [[0, 'chain'], [2.6, 'wall'], [4.4, 'spear'], [6.4, 'bolt'], [8.2, 'balls'], [9.6, 'chain'], [11.8, 'spear'], [13.6, 'bolt'], [15, 'surge']] },
   stormRound(5.9, [[0, 'strike'], [0.8, 'balls'], [1.6, 'strike'], [2.2, 'bolt'], [3.2, 'strike'], [4.1, 'strike']]),
-  stormRound(10.9, [[0, 'wall'], [0.9, 'strike'], [2.2, 'chain'], [4.2, 'strike'], [5.2, 'strike'], [5.9, 'bolt'], [6.9, 'strike'], [7.6, 'spear', 2], [8.9, 'strike']]),
+  stormRound(10.9, [[0, 'wall'], [0.4, 'spear'], [1.3, 'strike'], [2.2, 'chain'], [4.2, 'strike'], [5.2, 'strike'], [5.9, 'bolt', 2], [7.8, 'strike'], [8.2, 'spear', 2], [9, 'strike']]),
   stormRound(10.4, [[0, 'surge'], [1, 'strike'], [3.4, 'balls'], [5.3, 'strike'], [6.2, 'bolt', 2], [8.1, 'strike'], [8.6, 'spear', 2], [9.4, 'strike']]),
 ]);
 const FIRST = 2;     // seconds before its first round…
@@ -112,7 +112,8 @@ export const inBubble = (ship, p) => p.distanceTo(ship.flight.position) < BUBBLE
 export const inLane = (ship, p) => Math.abs(p.y - ship.flight.position.y) < LANE.up && Math.hypot(p.x - ship.flight.position.x, p.z - ship.flight.position.z) < LANE.out;
 /** The share of a hit on its hull that lands, fired from `from` (none: nobody knows where). */
 export function bubbleTakes(ship, from) {
-  if (from && inBubble(ship, from)) return 1;
+  const hazed = ship.ai.thunder && !(ship.ai.spent > 0); // its cloud is in the way
+  if (from && inBubble(ship, from)) return hazed ? THUNDER.calm : 1;
   let coils = 0, lost = 0;
   for (const p of ship.parts) if (p.role === 'stormcoil') {
     coils++;
@@ -121,7 +122,7 @@ export function bubbleTakes(ship, from) {
   const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, far = 1 + (BUBBLE.far - 1) * off, takes = BUBBLE.takes * far;
   const up = takes + ((1 - takes) * lost) / coils;
   if (ship.ai.spent > 0) return Math.max(far, up); // its bubble is down: only the distance is in the way, and never less than with it up
-  return up * (ship.ai.thunder ? THUNDER.shade : 1); // its cloud is in the way
+  return hazed ? up * THUNDER.shade : up;
 }
 /** Whether `at` (from its middle) is in one of its gates, with a roof over it and a wall on each side. */
 function inGate(ship, at) {
