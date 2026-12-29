@@ -23,7 +23,7 @@ import { DT, controls } from './simkit.js';
 const DEG = Math.PI / 180, UP = new Vector3(0, 1, 0);
 const GROUND = { from: 420, off: 130, most: 6 }, AIR = { from: 150, off: 70, most: 1.4 }; // units: they dive at what is on the ground from this far and break off this near; and past what flies; never off it longer than `most` (s)
 /** What they go for first: a foe counts as this many times as far off. What the attack stands on, as they are told, and first a tank at the tower's foot, whose bar they see fall; a flier only while it is NEAR. */
-const WANT = Object.freeze({ tower: 0.3, loaded: 0.5, vehicle: 0.7, dropship: 1, near: 1.4, flier: 5 });
+const WANT = Object.freeze({ marker: 0.35, tower: 0.3, loaded: 0.5, vehicle: 0.7, dropship: 1, near: 1.4, flier: 5 });
 const NEAR = 250;          // units
 const CLOSING = 30;        // units a second: they fly on past only a flier they are closing on faster than this, so one that keeps by them is shot (as handskit.js's do)
 const EASE = Object.freeze({ within: 350, to: 38 }); // with a foe under their guns this near they tap the brake to about half their speed (units a second), as tools/switchblade.mjs's do: a longer pass, and a Switchblade's wings open
@@ -59,7 +59,7 @@ export function defender({ wander, lag, cone, reach }, seed, stays = false, { gu
   const strip = new Vector3(), overStrip = ({ id }) => { const o = outpostAt(id), [x, z] = onPost(o, 0, POST_STRIP.off); return strip.set(x, o.top + POST_FLOOR + 25, z); };
   return (sim) => {
     const p = sim.player, f = p.flight, t = sim.time, { fliers, landings } = sim.baseFight, dist = (e) => e.flight.position.distanceTo(f.position);
-    const worth = (e) => dist(e) * (guards && e.raid?.far ? GUARDS : landings.some((k) => k.ship === e) ? (landings.some((k) => k.ship === e && !k.out) ? WANT.loaded : WANT.dropship) : !fliers.includes(e) ? (atTower(sim, e) ? WANT.tower : WANT.vehicle) : dist(e) < NEAR ? WANT.near : WANT.flier);
+    const worth = (e) => dist(e) * (e.role === 'marker' ? WANT.marker : guards && e.raid?.far ? GUARDS : landings.some((k) => k.ship === e) ? (landings.some((k) => k.ship === e && !k.out) ? WANT.loaded : WANT.dropship) : !fliers.includes(e) ? (atTower(sim, e) ? WANT.tower : WANT.vehicle) : dist(e) < NEAR ? WANT.near : WANT.flier);
     const near = (e) => !stays || Math.hypot(e.flight.position.x, e.flight.position.z) < STAYS;
     if (foe && (!foe.alive || !targetable(foe) || !near(foe))) [foe, away] = [null, 0];
     if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && near(e) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
@@ -223,6 +223,15 @@ function countUp(up, sim) {
   for (const w of ships.ships) if (w.alive && w.flight.position.distanceTo(sim.player.flight.position) < 350) up.near++;
 }
 
+/** The attack flyBaseFight flies, before its first step: `sim`, who comes (`by`), and `fly(sim)`, the controls of its `hands`. */
+export function pilotIn({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, size = 'assault', kind = 'ground', stays = false, raided = false, guards = false, takes = false, invincible = false }) {
+  const [side, by] = PILOTS[seed % PILOTS.length], item = (id) => ({ id, level }), start = startingProgress(seed), h = HANDS[hands];
+  const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((t) => [t, level])) } } }, hull);
+  const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] });
+  const sim = baseSim({ seed, sector, side, by, base, size, kind, posts: drawnFor(base, seed, raided), ship, loadout, invincible }), hand = h && { ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, fly = h ? (kind === 'space' ? skyDefender(hand, seed) : defender(hand, seed, stays, { guards, takes })) : (s) => controls(s);
+  return { sim, by, fly };
+}
+
 /**
  * One attack of `size` on `base` at `sector` to its end, by the four kinds of pilot in turn (`seed` picks: both navies come), flown by `hands` (HANDS, or a
  * sitter) in ship `hull` with first gun `gun`, all of it at `level` (the hands' own by default), alone and with nothing mended. What came of it:
@@ -231,14 +240,11 @@ function countUp(up, sim) {
  * shot down with it, destroyed by `yours` and `base` (`early`: in the first EARLY seconds), the same of the fliers that came (`fliers`: `{ came, yours, base }`), and `taken`, hull and shield lost a minute.
  * `drops`, each dropship that came: `opened` (its load set down), or `at`, how far down it was when shot down with it aboard (0 to 1), `side`,
  * and `by` whom: 'you', 'wing', 'guns' (the base's), 'ships' (the base's) or 'deck' (its deck shot off). `wing`: a beacon's wing flies with you all through; `stays`: he never goes out to where they land. With outposts at `base` the attack goes for
- * one of them as often as one does, or with `raided` always; `kind`: fought on the 'ground' or in 'space' (basespace.js; `cruiser`: its shots, those spoiled, whether it is left); `guards`, `takes`: as for `defender`. `post`: `{ raid, hit, shields }`, whether one was gone for and broke, and the full shields taken.
+ * one of them as often as one does, or with `raided` always; `kind`: fought on the 'ground' or in 'space' (basespace.js; `cruiser`: its shots, those spoiled, whether it is left) or 'both' (on the ground, their cruiser over it: cruiserabove.js; `marks`: its markers that `came`, its shots that `landed` or that `domes` took, and who shot the others' markers down); `guards`, `takes`: as for `defender`. `post`: `{ raid, hit, shields }`, whether one was gone for and broke, and the full shields taken.
  */
 export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, size = 'assault', kind = 'ground', stays = false, raided = false, guards = false, takes = false, watch = null }) {
-  const [side, by] = PILOTS[seed % PILOTS.length], item = (id) => ({ id, level }), start = startingProgress(seed), h = HANDS[hands];
-  const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((t) => [t, level])) } } }, hull);
-  const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] });
-  const sim = baseSim({ seed, sector, side, by, base, size, kind, posts: drawnFor(base, seed, raided), ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, hand = h && { ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, fly = h ? (kind === 'space' ? skyDefender(hand, seed) : defender(hand, seed, stays, { guards, takes })) : (s) => controls(s);
-  const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, few: 0, fewPast: 0, manyPast: 0, kinds: [] }, post: { raid: false, hit: false, shields: 0 } }, alive = new Set(), down = new Map();
+  const { sim, by, fly } = pilotIn({ base, hands, sector, seed, hull, gun, level, size, kind, stays, raided, guards, takes, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim;
+  const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, few: 0, fewPast: 0, manyPast: 0, kinds: [] }, post: { raid: false, hit: false, shields: 0 }, marks: { came: 0, landed: 0, domes: 0, you: 0, wing: 0, guns: 0, ships: 0 } }, alive = new Set(), down = new Map();
   if (wing) {
     sim.callWing();
     sim.beacon.left = seconds;
@@ -251,6 +257,8 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     out.taken += Math.max(0, had - p.dmg.hull - p.dmg.shield);
     const events = sim.drainEvents(), kills = events.filter((e) => e.type === 'kill');
     for (const e of events) {
+      if (e.type === 'cruiserAbove' && e.what === 'marks') out.marks.came++;
+      if (e.type === 'cruiserAbove' && e.what === 'lands') out.marks[e.dome ? 'domes' : 'landed']++;
       if (e.type === 'postRaid') out.post.raid = true;
       if (e.type === 'postShield') out.post.shields++;
       if (e.type === 'baseBroken' && e.thing === 'post') out.post.hit = true;
@@ -263,6 +271,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
         out[who] += share;
         if (who === 'base' && out.seconds < EARLY) out.early += share;
       }
+      else if (e.role === 'marker') { if (e.dmg.hull <= 0) out.marks[killerOf(sim, e, kills)]++; }
       else if (!e.mount) out.fliers[who]++; // (nor a part of their cruiser)
       alive.delete(e);
     }

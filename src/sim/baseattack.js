@@ -48,8 +48,8 @@ export const SIZES = Object.freeze({
  * Which of the loads of an attack of `size` at `sector` come behind a wall of light, a shield vehicle in place of their squad's two tanks, by their place in it: never of the first wave, so that you have met what comes, never one of `stalkers`, and of
  * two one in either half of the rest.
  */
-export function shieldsAmong(rng, sector, size, stalkers) {
-  const { shields } = SIZES[size], lots = wavesOf(sector, size), n = lots.reduce((sum, lot) => sum + lot.length, 0), first = lots[0].length, out = new Set();
+export function shieldsAmong(rng, sector, size, stalkers, n = drops(sector, size)) {
+  const { shields } = SIZES[size], lots = wavesOf(sector, size, undefined, n), first = lots[0].length, out = new Set();
   for (let i = 0; i < shields; i++) {
     const from = first + Math.ceil(((n - first) * i) / shields), to = first + Math.ceil(((n - first) * (i + 1)) / shields), free = Array.from({ length: to - from }, (_, k) => from + k).filter((k) => !stalkers.has(k));
     if (free.length) out.add(rng.pick(free));
@@ -58,9 +58,9 @@ export function shieldsAmong(rng, sector, size, stalkers) {
 }
 /** The dropships of an attack of `size` over sector `s`. */
 export const drops = (s, size = 'assault') => SIZES[size].drops(s);
-/** …and in waves, as waves.js takes them: a dropship a lot, `next` s after the one before it. */
-export function wavesOf(s, size, next = SIZES[size].next) {
-  const n = drops(s, size), { waves } = SIZES[size], many = Math.min(n, waves(n));
+/** …and in waves, as waves.js takes them: a dropship a lot, `next` s after the one before it; `n`, how many there are. */
+export function wavesOf(s, size, next = SIZES[size].next, n = drops(s, size)) {
+  const { waves } = SIZES[size], many = Math.min(n, waves(n));
   return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
@@ -197,6 +197,8 @@ export const breaks = (force, guard) => (force > 0 ? (force * force) / (force + 
 
 /** Whether what stands at `at` is inside the wall, or no way leads to it: the port, on the cliff. */
 const inside = (at) => at[0] === 'i' || at[0] === 'l' || at === 'port'; // (a ship's key is none of them)
+/** How many times as likely as what is inside the thing at `at` is to break, or to be marked (cruiserabove.js). */
+export const likely = (at) => (inside(at) ? 1 : OUTER);
 
 /** The keys of `n` things of `base` broken, drawn from `rng`, at most half of what stands, and ships at most half of them: a gun that goes down with its section is one of them, and goes alone where it is the last. `duty` as for guardOf. With `post`, the key of an outpost that breaks too, it is broken in the place of the last of them, or alone. */
 export function drawBroken(base, n, rng, duty = onDuty(base), post = null) {
@@ -205,7 +207,7 @@ export function drawBroken(base, n, rng, duty = onDuty(base), post = null) {
   while (keys.length < most) {
     const left = standing(now, downed > 0 ? ships : []);
     if (left.length === 0) break;
-    let at = rng.pick(left.flatMap((k) => (inside(k) ? [k] : Array(OUTER).fill(k))));
+    let at = rng.pick(left.flatMap((k) => Array(likely(k)).fill(k)));
     const gun = placeOf(at) === 'wall' && left.includes(`w${at.slice(4)}`) ? `w${at.slice(4)}` : null;
     if (gun && most - keys.length < 2) at = gun;
     if (placeOf(at) === 'ship') downed--;

@@ -14,6 +14,7 @@
 // be no drawing of the kit's but what `object()` gives, a THREE.Object3D (a shot, a glow: not checked, not counted).
 // or drawn from the base's own shapes (src/render/base/soup.js), a stiff body: { name, soup: (c) => {…}, allow? }, `c` as movers.js hands it.
 //
+// `look`, the id of a ground target or a vehicle (gen/shipkit/ground.js): painted and lit as the game does it, in `palette`.
 // `ground`, the height of the ground for what stands on it: all that reaches down to it is held by it.
 //
 // `allow` declares what is meant: [{ kind, part, why, at?, into? }]. `part` is the name a finding gives, `into` what a

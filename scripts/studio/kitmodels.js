@@ -1,7 +1,7 @@
 // Every model the game draws with the ship kit, as the check reads one (check.js): what draws it, and how the studio
 // stands it to measure how light it reads (`show`, stage.js).
 import { createRng } from '../../src/core/rng.js';
-import { DROPSHIP_PAINTS } from '../../src/gen/palettes.js';
+import { DROPSHIP_PAINTS, VEHICLE_PAINTS } from '../../src/gen/palettes.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { BOSS_DRAW } from '../../src/gen/shipkit/bosses.js';
 import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
@@ -11,6 +11,7 @@ import { DROPSHIPS, UNIT } from '../../src/gen/shipkit/dropships.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
+import { DRAW_MARKER, MARKER_PAINTS } from '../../src/gen/shipkit/marker.js';
 import { FLAME, GUN_PAINT, UNIT as GUN_UNIT, drawHalf } from '../../src/gen/shipkit/twoguns.js';
 import { GROUND } from '../../src/gen/shipkit/ground.js';
 import { DRAW_GUARD } from '../../src/gen/shipkit/guards.js';
@@ -191,6 +192,7 @@ const ALL = [
   })))),
   ...GUNS,
   ...['compact', 'hegemony'].map((side, i) => ({ name: `two guns ${side}`, draw: (k) => drawHalf(k, i), unit: GUN_UNIT, palette: GUN_PAINT[i], flame: FLAME, base: { act: 1 }, allow: [{ kind: 'carried', part: 'light', why: 'a ring of light that runs along round the coils' }], poses: { Folded: { act: 0 }, 'As it fires': { act: 1, kick: 1, recoil: 1, feed: 0.5 } } })),
+  ...Object.entries(DRAW_MARKER).map(([side, draw]) => ({ name: `marker ${side}`, draw, paints: MARKER_PAINTS[side] })),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),
@@ -199,7 +201,7 @@ const ALL = [
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
   ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw, field }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] ?? (field ? (id.endsWith('falls') ? { falls: [0, 1] } : { left: [0, 20], door0: [0, 1], door1: [0, 1], door2: [0, 1], clock: [0, 6] }) : undefined) })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
-  ...Object.entries(ATTACKERS).map(([id, { draw, laid, kind, hovers, turrets, long }]) => ({ name: `attacker ${id}`, draw, ground: 0, allow: RUNS_IN[id],
+  ...Object.entries(ATTACKERS).map(([id, { draw, laid, kind, hovers, turrets, long }]) => ({ name: `attacker ${id}`, draw, ground: 0, allow: RUNS_IN[id], palette: VEHICLE_PAINTS[id.split(' ')[0]], look: id,
     travel: { turretYaw: kind === 'siegegun' ? [0, 0] : turrets ? inAll(turrets) : [-3.1, 3.1], turretPitch: laid, ...(kind === 'flaktank' && { jab: [0, 1] }), ...(hovers && { drives: [0, 1], ...(!long && { tuck: [0, 1] }) }) /* (a battle's own never ride in a dropship) */, ...(kind === 'stalker' && { jab: [0, 1], walk: [0, 6], stride: [0, 1], jet: [0, 1] }) } })),
   ...['hegemony', 'compact'].flatMap((side) => [
     ['folded', { tuck: [0, 1], jet: [0, 1] }], ['sunk', { low: LOWS[side], jet: [0, 1] }],

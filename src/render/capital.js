@@ -28,6 +28,7 @@ import { hullOf, hullPoint } from '../sim/boss.js';
 import { APPROACH_RANGE } from '../sim/landing.js';
 import { slideShare } from './arrival.js';
 import { lookOf } from './capitallook.js';
+import { inScar, layScars, scarsOf } from './capitalscars.js';
 import { BREACH, EMBER, FIRE_LIGHT, firePoints } from './breach.js';
 import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flames.js';
 import { flameGeometry, flameMaterial } from './ships.js';
@@ -146,8 +147,8 @@ const DEAD_PAINT = Object.freeze({ meridian: 0.3, bastion: 0.3, hiveark: 0.5 });
 /** …and how far its colour goes grey: a dead body keeps more of its own than a dead hull. */
 const DEAD_GREY = Object.freeze({ meridian: 0.85, bastion: 0.85, hiveark: 0.45 });
 function painted(material, fill, design, uniforms) {
-  const { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunFwd, uGunPose, uHeat } = uniforms;
-  material.userData.uniforms = { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunFwd, uGunPose, uHeat };
+  const { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uScars, uScar, uGunPivot, uGunUp, uGunFwd, uGunPose, uHeat } = uniforms;
+  material.userData.uniforms = { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uScars, uScar, uGunPivot, uGunUp, uGunFwd, uGunPose, uHeat };
   material.userData.dead = { value: DEAD_PAINT[design] };
   material.userData.deadGrey = { value: DEAD_GREY[design] };
   return filled(material, fill);
@@ -222,8 +223,8 @@ const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL, hiveark: HI
  * `flames` (see setFlames), and one more, `doors`, for a plan with bay doors (posed shut, see setDoors), or `shutters` (see setShutters); `userData`
  * counts its `windows` and gun `mounts` drawn and holds the `uniforms` its life is drawn with. Without `pd`,
  * it carries its parts (see sim/capitalraid.js): its point-defence and terrace mounts are left bare, live turrets drawn
- * apart there, and its bays hold no craft. `improved` says what of it is (`{ levels, dark }`: see capitallook.js), in
- * the same draws, or null.
+ * apart there, and its bays hold no craft. `improved` says what of it is (`{ levels, dark }`, and of a ship met
+ * as an enemy `{ own, laidUp, scars }`: see capitallook.js, capitalscars.js), in the same draws, or null.
  */
 export const buildCapitalMesh = (plan, quality, pd, improved) => inOneGo(capitalMeshSteps(plan, quality, pd, improved));
 
@@ -232,6 +233,12 @@ function lookPiece({ color, at, half, on }, colors) {
   const g = paint(block(...half), colors[color] ?? color).translate(...at);
   g.userData.at = new THREE.Vector3(...on);
   return g;
+}
+
+/** Put out what of the lights `g` lies in one of `scars`. */
+function unlit(g, scars) {
+  const { position, color } = g.attributes;
+  for (let i = 0; i < position.count; i++) if (inScar(scars, position.getX(i), position.getY(i), position.getZ(i))) for (let k = 0; k < 3; k++) color.array[3 * i + k] *= UNLIT;
 }
 
 /** An unlit light keeps this share of its colour. */
@@ -250,7 +257,7 @@ export function setDark(group, dark) {
 function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high', colors = plan.colors, detail = DETAIL[plan.design];
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
-  const uniforms = lifeUniforms(plan, ship.hull), pieces = lookOf(plan.design, improved?.levels ?? {});
+  const uniforms = lifeUniforms(plan, ship.hull), pieces = lookOf(plan.design, improved?.levels ?? {}, improved ?? {});
   const worn = Boolean(plan.paints) && high; // its plate worn as the bosses' (see ironhull.js)
   if (detail.prepare) yield* detail.prepare(quality);
   // A living one is not a navy's plating: its whole hull is its own to draw (see hiveship.js), none of it from its solids.
@@ -294,6 +301,9 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
     added.push({ of: p.of, start: at, own: g.attributes.color.array });
     at += g.attributes.color.array.length;
   }
+  const scars = scarsOf(plan, improved?.scars ?? []);
+  layScars(uniforms, scars);
+  if (scars.length > 0) for (const g of glows) unlit(g, scars);
   for (const g of glows) g.setAttribute('aKeep', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.keep ? 1 : 0), 1));
   const lights = new THREE.Mesh(mergeGeometries(glows), sectionLit(glow, uniforms));
   lights.name = 'lights';

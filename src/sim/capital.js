@@ -89,7 +89,8 @@ export function createCapital(id, plan, position, quaternion, side = plan.side) 
     hullBar: null,
     guards: [],     // your own's, what it has put out round itself (see capitalguard.js)
     crew: [],       // …and its small craft at work (see capitalcrew.js)
-    improved: null, // your own's, what is improved of it: `{ levels, dark }` (see capitalstate.js capitalPerks), for its view
+    improved: null, // what its view shows of it: your own's `{ levels, dark }` (capitalstate.js capitalPerks), an enemy's what is known of it (meetShip)
+    knows: false,   // an enemy's: its crew know you, who once flew from it (the same)
     drive: 1,        // the share of its engines standing, its speed and its turn (see capitalraid.js driveOf)
     // With parts (see capitalraid.js settle): the sections shielded, silent and fallen, the one you are engaged with,
     // and how far it has yet to roll for the sections that have fallen.

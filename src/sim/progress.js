@@ -430,12 +430,13 @@ function mergeStanding(saved) {
 export const standingOf = (progress, side) => (Object.hasOwn(progress.standing, side) ? progress.standing[side].points : 0);
 
 /**
- * Fly for side `id` (a playable one, see sides.js): free, and the standing of the side you leave stays. Anything
+ * Fly for side `id` (a playable one, see sides.js): free, and the standing of the side you leave stays. The rival's
+ * capital you fought from there loses its scars (capitalstate.js scarsAfter). Anything
  * else, or the side you already fly for, leaves the progress as it is.
  */
 export function chooseSide(progress, id) {
   if (!PLAYABLE_SIDES.includes(id) || progress.side === id) return progress;
-  const next = { ...progress, side: id };
+  const { scars, ...campaign } = progress.war.campaign, next = { ...progress, side: id, war: scars ? { ...progress.war, campaign } : progress.war };
   return flyable(next, next.ship) ? next : { ...next, ship: 'wayfarer' }; // a side ship stays behind
 }
 

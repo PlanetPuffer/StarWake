@@ -503,6 +503,7 @@ uniform float uBayOn[ ${MAX_BAYS} ];${POWER}${BREACH}`);
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85, 0.17, 0.11 ) * lum, 0.7 * uRed );
     float on = uBayOn[ int( vBay.y + 0.5 ) ];
     diffuseColor.rgb *= mix( 0.07, 1.0, sectionPower( vShipAt.z ) * on );
+    if ( uScars > 0.5 ) diffuseColor.rgb *= 1.0 - 0.8 * breachAt( vShipAt, uTime ).x; // burnt in an earlier battle
     if ( on < 0.5 ) diffuseColor.rgb += paint * ${FIRE_LIGHT} * 1.3 * breachAt( vShipAt, uTime ).w; // gutted, and burning
   }`);
 }

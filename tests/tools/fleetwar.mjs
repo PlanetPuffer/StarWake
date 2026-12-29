@@ -35,7 +35,7 @@ import { rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SHELL_DAMAGE } from '../../src/sim/broadside.js';
-import { CAPITAL_PARTS } from '../../src/sim/capitalstate.js';
+import { CAPITAL_PARTS } from '../../src/sim/capitalparts.js';
 import { BARS_EVERY } from '../battlepilots.js';
 import { tuned } from './tuned.mjs';
 import { fightSlot, holdSlot } from '../../scripts/test-slots.mjs';

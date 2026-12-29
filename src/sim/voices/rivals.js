@@ -26,6 +26,7 @@ const ranked = (facts, ...lines) => lines.map((line) => needs(`ranked ${facts}`,
 const call = (priority, chance, wait, more = {}) => Object.freeze({ priority, odds: 1, chance, wait, small: false, answers: null, ...more });
 export const RIVAL_CALLS = Object.freeze({
   capitalWarns: call(2, 1 / 2, 20), // their capital ship, of the Starwake (as your own does: radio.js capitalSees)
+  capitalKnows: call(3, 1, 30), // their capital ship as it arrives, of you who once flew from it
   hail: call(2.25, 1, 3),
   ward: call(2, 1, 20),
   silence: call(1, 1 / 3, 5, { answers: 'hail' }),
@@ -58,6 +59,12 @@ export const RIVAL_CALLS = Object.freeze({
 
 export const RIVAL_LINES = Object.freeze({
   capitalWarns: { any: STARWAKE.theirCapital },
+  capitalKnows: {
+    any: [
+      'That pilot flew from our deck.', 'We know that pilot. They used to land here.', 'That one used to fly for us. Open fire.',
+      'Careful. That pilot knows this ship.',
+    ],
+  },
   hail: {
     any: [
       ...STARWAKE.stranger.map((line) => needs('starwake own', line)),

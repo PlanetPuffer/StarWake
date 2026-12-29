@@ -3,6 +3,7 @@
 // models to show by open.mjs, which hands them in as `window.DESIGN` (`MODELS`, and `FILMS` if it has them).
 import '../../src/main.js';
 import * as THREE from 'three';
+import { groundLook } from '../../src/render/groundlook.js';
 import { createRng } from '../../src/core/rng.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { SIDE_ROLES, planSideShip } from '../../src/gen/sidekits.js';
@@ -26,13 +27,15 @@ const turn = new THREE.Quaternion(), ground = new THREE.Vector3(), built = new M
 /** A point of the stage in the world: its middle the world's (on a planet, a level spot of its ground). */
 const at = (p) => new THREE.Vector3(...p).applyQuaternion(turn).add(ground);
 
-/** A drawing of the kit's alone, painted as `model` says (a side's `palette`, the Compact's if none, and over it any slot's colour in `paints`). */
+/** A drawing of the kit's alone, painted as `model` says (a side's `palette`, the Compact's if none, and over it any slot's colour in `paints`; `look`: a ground target or vehicle by its id, as the game paints and lights it in that palette). */
 function drawn(model, draw) {
   const k = createKit();
   draw(k);
   const palette = model.palette ?? wornPalette(createRng(3), 'compact');
-  const paints = { ...paintsOf(palette), ...Object.fromEntries(Object.entries(model.paints ?? {}).map(([slot, hex]) => [slot, new THREE.Color(hex)])) };
+  const look = model.look ? groundLook(palette, model.look) : null;
+  const paints = { ...(look?.paints ?? paintsOf(palette)), ...Object.fromEntries(Object.entries(model.paints ?? {}).map(([slot, hex]) => [slot, new THREE.Color(hex)])) };
   const ship = assembleKitShip({ geometry: k.finish(), flames: k.engines.length ? flamesOf(k.engines) : null, parts: k.parts }, { palette, paints, radius: model.radius ?? 36, flame: model.flame ?? 13 });
+  if (look) { look.dress(ship); ship.moves.stock(0, Infinity); } // (every round on it)
   for (const flame of ship.object.children.slice(1)) flame.userData.fire = true; // no part of the model's size or counts
   return ship;
 }

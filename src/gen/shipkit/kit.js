@@ -62,7 +62,8 @@ export function createKit({ fine = true } = {}) {
   let sides = 1; // the share of a drum's sides drawn now (see `coarser`)
   let mirror = false; // whether that is a mirror image, its triangles wound the other way (see `mirrored`)
   let round = 0; // the round of a rack what is drawn now is, 0 none (see `load`)
-  const slotOf = (name) => { const n = SLOTS.indexOf(name); if (n < 0) throw new Error(`no paint "${name}"`); return n; };
+  let renamed = null; // the paints what is drawn now has in place of those it names (see `repainted`)
+  const slotOf = (name) => { const n = SLOTS.indexOf(renamed?.[name] ?? name); if (n < 0) throw new Error(`no paint "${name}"`); return n; };
 
   const tri = (a, b, c, slot, uv, hot = null, part = on) => {
     if (mirror) [b, c, uv, hot] = [c, b, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]]];
@@ -371,6 +372,9 @@ export function createKit({ fine = true } = {}) {
     [here, even, grain, slides] = was;
   }
 
+  /** `draw()` with each paint `names` has in it put down as the one it says: what stands on a hull in paints of its own. */
+  function repainted(names, draw) { const was = renamed; renamed = names; draw(); renamed = was; }
+
   /** `draw()` less every triangle that `hidden(a, b, c)`, its corners as they are put down, says lies out of sight in something else. */
   function without(hidden, draw) {
     const out = hides;
@@ -442,7 +446,7 @@ export function createKit({ fine = true } = {}) {
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
   const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, drape, other }).map(([name, draw]) => [name, piece(draw)]));
-  return { fine, ...pieces, place, turned, mirrored, measured, sized, coarser, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
+  return { fine, ...pieces, place, turned, mirrored, measured, sized, repainted, coarser, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */

@@ -33,10 +33,10 @@ export function breakPart(sim, part, damage = 1e6) {
 }
 
 /** A capital raid sector `number` in `holder`'s space (its capital: the Compact's Meridian carrier, the Hegemony's Bastion, the Bloom's Hive-ark), the player unaligned and unhurt. */
-export function raidSector(seed = 3, number = 8, holder = 'compact') {
+export function raidSector(seed = 3, number = 8, holder = 'compact', foes = null) {
   const sim = createSim({
     seed, environment: 'belt',
-    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, capital: RAIDED[holder], mix: SOLO, territory: { kind: 'rival', sides: [holder] } },
+    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, capital: RAIDED[holder], mix: SOLO, territory: { kind: 'rival', sides: [holder] }, foes },
   });
   sim.invincible = true;
   return sim;

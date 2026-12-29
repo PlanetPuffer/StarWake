@@ -33,6 +33,7 @@ import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { createSim } from './sim/world.js';
+import { createTitleScene } from './render/titlescene.js';
 import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
 import { WALKERS } from './gen/walkerplan.js';
@@ -45,11 +46,11 @@ import { GIVEN_SHIP, SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSid
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
-import { buyOwn, fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
+import { buyOwn, fixCapital, foesOf, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { underHour } from './sim/basespace.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
-import { bankVoyage, endOf, endsStory, giveShip, voyageAfter, voyageFor } from './sim/voyage.js';
+import { bankVoyage, endOf, endsStory, giveShip, storyWon, voyageAfter, voyageFor } from './sim/voyage.js';
 import { boards } from './sim/voyageend.js';
 import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -292,6 +293,7 @@ function saveLoadouts() {
  */
 function show(next, made = null, place = null) {
   const last = view;
+  dropTitle();
   sim = next;
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
@@ -376,6 +378,23 @@ function* makeBackdrop() {
   return { sim: at, view: made };
 }
 
+let titleScene = null; // behind the title in place of your strip, once the story is won (render/titlescene.js)
+
+/** The Starwake out in the dark, in your side's paint, clear of the title's list of keys. */
+function raiseTitle() {
+  const { player } = createSim({ seed: 1, tuning, ship: shipStats(progress, GIVEN_SHIP), loadout: armedLoadout(progress, null, GIVEN_SHIP), bare: {} });
+  titleScene = createTitleScene(player, gfx);
+  drawTitle();
+}
+function drawTitle() {
+  const box = (of) => document.querySelector(of).getBoundingClientRect();
+  titleScene.draw({ right: box('#screen .keys').right, bottom: box('#screen-action').bottom });
+}
+function dropTitle() {
+  titleScene?.dispose();
+  titleScene = null;
+}
+
 /** Go on making it for a part of a frame, or (`hurry`) to the end; it comes into sight whole. */
 function raiseBackdrop(hurry = false) {
   if (!opening) return;
@@ -386,7 +405,8 @@ function raiseBackdrop(hurry = false) {
   }
   opening = null;
   show(step.value.sim, step.value.view, base);
-  frame(0, 1);
+  if (mode === 'title' && storyWon(progress.voyage)) raiseTitle();
+  else frame(0, 1);
   canvas.classList.add('shown');
 }
 
@@ -635,6 +655,13 @@ function route(ev, cleared, arrivals) {
     case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
     case 'cruiserDown': if (ev.design === 'crescent' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
     case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
+    case 'cruiserAbove': // their cruiser over your base (sim/cruiserabove.js): it comes, its marker, its gun, the shot that lands; the marker shot down is heard as its kill
+      if (ev.what === 'comes') audio.arrival('capital', sim.baseFight.by, heard(ev.pos, FULL));
+      else if (ev.what === 'marks') audio.shellWarn(heard(ev.pos, TELL));
+      else if (ev.what === 'aims') audio.tell(ev.time, heard(ev.pos, TELL));
+      else if (ev.what === 'fires') audio.broadside(heard(ev.pos, TELL));
+      else if (ev.what === 'lands' && !ev.dome) { audio.broadsideHit(heard(ev.pos, TELL)); audio.section(heard(ev.pos, TELL)); }
+      break;
     case 'towerDown': audio.section(heard(ev.pos, FULL)); audio.lost(); break;
     case 'baseBlast': case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
     case 'capitalBreak': audio.capitalBreaks(heard(ev.sections[0].position, FULL)); break; // she comes apart
@@ -1206,6 +1233,7 @@ function openHangar(tab = 'shop') {
     screens.showSides(progress);
     return;
   }
+  if (titleScene) showBackdrop(); // your strip again, behind the hangar
   setMode('hangar');
   screens.hide();
   dock.open({ progress, loadouts, midRun: false, tab });
@@ -1234,7 +1262,7 @@ function launch() {
   dock.close();
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
-    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress), progress.base);
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress), progress.base, foesOf(progress));
   way = [];
   sightings = {};
   domeTaught = wallTaught = false;
@@ -1614,7 +1642,8 @@ function setWatched(on) {
 
 /** Show the frozen frame again after something cleared the canvas or changed what it shows (resize, quality change). */
 function redrawIfStill() {
-  if (mode !== 'playing' && mode !== 'takeoff') view?.redraw();
+  if (titleScene) drawTitle();
+  else if (mode !== 'playing' && mode !== 'takeoff') view?.redraw();
 }
 
 /** "Strange sights", full or less, on every screen it changes. */
@@ -1791,7 +1820,7 @@ function debugAirfield() {
  * Debug: an attack on your base on the ground (sim/basefight.js), or with `kind` 'space' over it (basespace.js), as this sector of the run, by a navy against
  * yours, of `size`; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
  */
-function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = 'ground') {
+function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = sim.baseFight && !sim.baseFight.inSpace && !sim.baseFight.above ? 'both' : 'ground') {
   if (!sim.player.alive || !base) return;
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
@@ -1809,15 +1838,15 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
 
 const WAR_ROLES = ['push', 'attack', 'defend'];
 /**
- * Debug: two armies on a desert under you (sim/groundwar.js), yours and the other navy's, `role` as WAR_ROLES (pressed again there: the next). A pilot of no navy flies for the Compact.
+ * Debug: two armies on a desert under you (or on `biome`'s ground) (sim/groundwar.js), yours and the other navy's, `role` as WAR_ROLES (pressed again there: the next). A pilot of no navy flies for the Compact.
  * A great walker leads theirs from sector 5 (`walker`: false for none, or its shape). No battle pays yet (what you shoot down in it counts in the run as anywhere, and so does the side), and N leaves it.
  */
-function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = true) {
+function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = true, biome = 'desert') {
   if (!sim.player.alive) return;
   const was = sim.groundFight?.role, side = run.side === 'hegemony' ? 'hegemony' : 'compact', on = role ?? (was ? WAR_ROLES[(WAR_ROLES.indexOf(was) + 1) % WAR_ROLES.length] : WAR_ROLES[0]);
   run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   const options = sectorOptions(run), own = runShip(run);
-  show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome: 'desert' }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on, walker } } }), null);
+  show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on, walker } } }), null);
   hud.clear();
   hud.debug(`GROUND WAR: ${on.toUpperCase()}`);
 }
@@ -2436,9 +2465,9 @@ window.starwake = {
     return true;
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
-  attackBase(how, by, size, posts, kind) { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
+  attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES, `walker` a great walker's shape (walkerplan.js), or false for none. */
-  groundWar(role, sector, walker) { debugGroundWar(role, sector, walker); return Boolean(sim.groundFight?.places); },
+  groundWar(role, sector, walker, biome) { debugGroundWar(role, sector, walker, biome); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
   anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 }, due: run.sector + 1 }; return Boolean(run.base); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */

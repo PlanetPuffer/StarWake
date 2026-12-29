@@ -36,6 +36,7 @@ import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { GAS } from '../gen/terrain.js';
 import { ROMAN, thingName as nameOfThing } from './basemodel.js';
 import { PORT_PAYS } from '../sim/base.js';
+import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
 
@@ -78,6 +79,24 @@ export const SWARM_SAYS = Object.freeze({
   one: ["THAT'S TWO · MORE COMING TO RAM · ONE LEFT", 'TWO DOWN · DODGE THEM, THEN FINISH THE LAST', 'ONE LEFT · NOW IT THROWS ITS OWN DRONES'],
   oneLeft: ["THAT'S TWO · ONE STILL GIVES THE ORDERS", 'TWO DOWN · ONE BIG ONE TO GO', 'ONE LEFT · FINISH IT'],
 });
+
+/** What their cruiser over your base has marked, by name, which one of several of its kind. */
+const markedName = ({ thing, nth }) => (thing === 'town' ? 'TOWN' : `${nameOfThing(thing).toUpperCase()}${nth ? ` ${nth}` : ''}`);
+/** That cruiser's lines (cruiserabove.js), by `what` it does; its shot, as it leaves and as it lands, is seen and not said. */
+const ABOVE_SAYS = Object.freeze({
+  comes: (ev, name) => ['bad', `THE ${name} IS OVER CAIRN · IT FIRES DOWN`],
+  marks: (ev, name) => ['bad', ev.first ? `THE ${name} MARKS ${ev.nth ? '' : 'THE '}${markedName(ev)} · SHOOT ITS MARKER DOWN` : `MARKED: ${markedName(ev)}`],
+  next: (ev) => ['bad', `NEXT MARK: ${markedName(ev)}`],
+  lost: () => ['good', 'MARKER DOWN · ITS SHOT IS LOST'],
+  lands: (ev) => (ev.dome ? ['good', 'THE DOME TOOK THE SHOT · IT IS DOWN'] : null),
+  leaves: (ev, name) => ['good', `THE ${name} IS OUT OF SHOTS · IT TURNS AWAY`],
+});
+/** …each in the place of the one before it of its kind, and of no other said in the same step. */
+const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser above', next: 'its mark', marks: 'its mark', lost: 'its shot', lands: 'its shot' });
+function aboveSays(ev) {
+  const said = ABOVE_SAYS[ev.what]?.(ev, CRUISER_PLANS[ev.design].name.toUpperCase());
+  return said ? { news: news(...said, { key: ABOVE_KEYS[ev.what] }) } : null;
+}
 
 /** The Swarm's line `what` (see SWARM_SAYS), as this fight says it. */
 const swarmSays = (what, sim, tone = 'plain') => ({ news: news(tone, SWARM_SAYS[what][(sim.boss?.look ?? 0) % SWARM_SAYS[what].length], { key: `swarm ${what}` }) });
@@ -887,6 +906,7 @@ export function messageFor(ev, sim) {
     case 'baseBroken': return { news: news('bad', brokenAt([ev]), { key: 'base broken', value: ev, join: brokenAt }) };
     case 'baseRise': return { news: news('good', "CAIRN'S SHIPS ARE COMING UP TO YOU") };
     case 'baseStruck': return { news: news('bad', `CAIRN IS HIT · ITS TOWER TAKES ${ev.left > 0 ? `${ev.left} MORE` : 'NO MORE'}`, { key: 'cairn cruiser' }) };
+    case 'cruiserAbove': return aboveSays(ev);
     case 'dropshipPast': return { news: news('bad', 'A DROPSHIP GOT DOWN TO CAIRN', { key: 'dropship' }) };
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
