@@ -9,6 +9,7 @@ import { SHELTER_RATE } from '../src/sim/capitalown.js';
 import { HURRIED_REPAIR } from '../src/sim/yourcapital.js';
 import { MORE_BOMBERS, SPARES_RETREAT } from '../src/sim/oldship.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
+import { FOES } from '../src/audio/fight.js';
 import { messageFor } from '../src/ui/messages.js';
 import { battleFor } from './battlepilots.js';
 import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
@@ -90,6 +91,7 @@ test('its platforms fire on you as you come near', () => {
     .filter((e) => (e.type === 'shot' && e.id === sim.foeShip.id) || (e.type === 'oldShipUses' && e.what === 'platforms'));
   assert.ok(shots.some((e) => e.type === 'shot'));
   assert.equal(shots.filter((e) => e.type === 'oldShipUses').length, 1, 'said once');
+  for (const e of shots) if (e.type === 'shot') assert.ok(FOES[e.kind], `a shot heard as ${e.kind}`);
 });
 
 test('its flares meet your missiles', () => {

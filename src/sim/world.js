@@ -8176,8 +8176,9 @@ export function createSim({
       if (!foe) continue;
       const dir = coverAim(cap, at, foe);
       const vel = dir.clone().multiplyScalar(tuning.boltSpeed).add(cap.flight.velocity);
-      if (sim.projectiles.spawn({ pos: at, vel, damage: guns.damage * sim.difficulty.damage, owner: 'enemy', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: fireKind(cap.side, 'pdturret'), source: cap.id, side: cap.side })) {
-        emit({ type: 'shot', owner: 'enemy', id: cap.id, pos: at.clone(), dir: dir.clone() });
+      const kind = fireKind(cap.side, 'pdturret');
+      if (sim.projectiles.spawn({ pos: at, vel, damage: guns.damage * sim.difficulty.damage, owner: 'enemy', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: kind, source: cap.id, side: cap.side })) {
+        emit({ type: 'shot', owner: 'enemy', id: cap.id, kind, pos: at.clone(), dir: dir.clone() });
         old.ship.told('platforms');
       }
     }
