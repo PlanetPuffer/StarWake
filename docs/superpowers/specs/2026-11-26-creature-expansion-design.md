@@ -916,3 +916,25 @@ item draws: no new stream.
   missing acid multiplier, now it bounds the burn's share; the cloud's "not you" test gained a wingman and puffs laid
   with their damage. Dead code dropped (the Shop title's abilities fallback, the harness's unused `extra.dps`, the
   spores event's `linger`).
+
+## Built: the creatures that stay put, in shell (still-creatures)
+
+The owner's picks (29 December) of `docs/mockups/still-creatures/`: "Rooted creatures - shelled / Hives - A / Sac and
+spire - A / Mimic B / Spore A"; of the round before, "too fleshy".
+
+- **Look only.** The sim's shapes, layout by seed and behaviour are unchanged (`simtrace`, three seeds, the same to
+  the last bit). The spitter, the hatching sac, both hives, the acid sac, the spire and the spore are drawn by
+  `gen/shipkit/bloomshells.js` in their own material (`render/shellcoat.js`); a killed one leaves a husk
+  (`render/husks.js`). The wild mimic is the field's own stone, cut into petals (`render/geodestone.js`) over
+  `gen/shipkit/geode.js`; a mimic of your brood keeps its old look.
+- **Held to what is hit:** nothing of a living one is drawn past its shape (`tests/tools/shellreach.mjs`,
+  `tests/bloomshells.test.js`; a nest's structures but the thin ends of their claws and thorns).
+- **Rulings.** The spore keeps its enemy's rim; what is rooted gives it up for its bone's own light. To hold the
+  checks that were here before: the guard spitter's jaws are a little shorter and it is drawn 2% smaller, and the
+  hatching sac's inner leaves are narrower and its light larger. The mimic's open petals stand on the rim of the
+  stone, which the field draws, so the model check is told so.
+- **Kept as they were:** the Hive-ark and its growths, the crawlers, the jelly and the other creatures that move.
+- **Cost** (`gpuframe`, High and Low, ms): a nest of four spitters, four hives and three sacs 6.5 and 1.9 (6.5 and
+  1.8 before); six mimics awake 5.6 and 1.3 (5.4 and 1.0 before, 88 draws for 51). In a sector of a world, the first
+  mimic's build also makes the field's stones (about 0.2 s forced mid-fight); play places them as the sector is made,
+  so it is built with the rest of the loading.
