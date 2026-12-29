@@ -31,7 +31,7 @@ if (aRock < uClouds) { // a cloud, that drifts apart once its rock has gone
   size *= smoothstep(11.0, 5.0, on * (0.7 + 0.6 * aOwn.z));
 } else { // thrown out as it broke
   p += normalize(aAt.xyz) * (6.0 + rock.w * 1.3) * (0.25 + 1.5 * aOwn.y * aOwn.y) * (1.0 - exp(-0.9 * on));
-  size *= pow(rock.w, 0.7) * step(0.0, age) * smoothstep(6.5, 2.2, on * (0.7 + 0.6 * aOwn.z));
+  size *= pow(max(rock.w, 0.0), 0.7) * step(0.0, age) * smoothstep(6.5, 2.2, on * (0.7 + 0.6 * aOwn.z));
 }`;
 
 /** The rubble of `sim`'s rocks: `object`, and the texture that places it, `rocks`; `burst(rock)` as one breaks, `update(time)` each frame. */

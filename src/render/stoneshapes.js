@@ -26,7 +26,7 @@ vec3 craters(vec3 p, float share) {
     if (h1(c + 9.9 + uS) > share) continue;
     float R = 0.28 + 0.42 * r.x * r.x, d = distance(p, c + r) / R;
     if (d < 1.6) {
-      float bowl = d < 1.0 ? (d * d - 1.0) * R : 0.0, lip = exp(-pow((d - 1.0) * (d < 1.0 ? 7.0 : 3.2), 2.0)) * R;
+      float bowl = d < 1.0 ? (d * d - 1.0) * R : 0.0, off = (d - 1.0) * (d < 1.0 ? 7.0 : 3.2), lip = exp(-off * off) * R;
       o.x = min(o.x, bowl * 0.9) + lip * 0.28; o.y = max(o.y, smoothstep(0.75, 0.3, d)); o.z = max(o.z, lip / R);
     }
   }
