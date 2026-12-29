@@ -1448,4 +1448,6 @@ Behind the same key (Tab+PgUp). Runs reaching a battle, its pay, its mark on the
   An attack that fails moves nothing and pays no clear; the gate opens and the run goes on. A battle won counts 2 for mastery, and 5 on the war's line (2.5 in open space).
 - **Read** on the map by five squares under the planet, in their holders' colours, and `FRONT LINE: ATTACK` (or `BOTH ATTACK`) with the most it pays; in the comms on arrival, on the way down, won and lost; in the run's details by `Ground battles`, and by the war's movers.
 - **The guide** has a section Ground war: the front line, the bunker, the shield vehicle, the great rockets, the arc gun and the command crawler. The front line opens once you have flown over one, the others once one was destroyed. They stand there and do not fire, as they have no army to fire for.
+- **Down, nothing is decided.** Once you are shot down the battle goes on and neither side can win it: it counts as none. *(Ruling.)*
+- **The command crawler and its guard** (from sector 8) are paid by their share like all else of theirs.
 - **Walkers on their own have left the deserts** (`GROUNDS` in `walkerpath.js`): there one comes with an army, from sector 5. Forests keep theirs, where no battle is dealt.
