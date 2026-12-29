@@ -20,9 +20,9 @@ const LANDS = 2.5;          // s after the last shell is let go of, by when it i
  * The outposts of `base` in a fight: `posts`, the order the attack goes for them in (baseattack.js drawPosts), `stands` what stands (createBaseStands), `landings` the fight's, sent in turn, `broken` what has broken in it, `rng` a stream of its own,
  * `down(ship)` the world's, for one that breaks. With none that stands nothing here draws or says anything.
  */
-export function createBasePosts({ sim, emit, down }, { base, broken, posts, stands, landings, rng }) {
+export function createBasePosts({ sim, emit, down }, { base, broken, posts, taken = [], stands, landings, rng }) {
   const mine = OUTPOSTS.filter(({ id }) => postLeft(base, id) > 0), at = (side) => (postLeft(base, side, broken) > 0 ? stands.posts.find((s) => s.stand.at === postKey(side) && s.alive) : null);
-  const lamps = Object.fromEntries(mine.map(({ id }) => [id, 0])); // by side, how long you have been low over its strip; gone once its shield is taken
+  const lamps = Object.fromEntries(mine.filter(({ id }) => !taken.includes(id)).map(({ id }) => [id, 0])); // by side, how long you have been low over its strip; gone once its shield is `taken`
   const target = postFor(base, posts), marks = [], pin = { at: new Vector3(), what: 'post' };
   let phase = target ? 'waits' : 'none', raiders = [], hits = 0, falling = 0, toldLot = -1;
   const mark = (m, on) => { const i = marks.indexOf(m); if (on && i < 0) marks.push(m); else if (!on && i >= 0) marks.splice(i, 1); };
@@ -37,8 +37,12 @@ export function createBasePosts({ sim, emit, down }, { base, broken, posts, stan
     marks,
     /** The side of the outpost that is or may yet be broken in this attack, or null. */
     get undecided() { return ['waits', 'told', 'on'].includes(phase) ? target : null; },
+    /** Whether they have not been sent for yet. */
+    get waits() { return phase === 'waits'; },
     /** Whether the outpost on `side` still has a shield to give. */
     lit: (side) => Object.hasOwn(lamps, side),
+    /** …and those that have given theirs. */
+    get taken() { return mine.filter(({ id }) => !(id in lamps)).map(({ id }) => id); },
     /** Whether `at` is clear of them all, for a glide. */
     clearOf: (p) => mine.every((o) => Math.hypot(p.x - o.x, p.z - o.z) > 140),
     /** Where the group that goes for one of them comes in, and at what, `{ from, to, shells }`, told of as it is asked for; null with none, or no more. */

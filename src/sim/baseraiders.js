@@ -51,6 +51,13 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
     const c = cruiser();
     return c && by(c) < BESIDE.cruiser ? c : null;
   }
+  /** `e` is one of them, beside `by` or on its own. */
+  function fit(e, by) {
+    e.ai.power = RAIDER_FIRE * sim.difficulty.damage;
+    e.raider = { beside: by, leavesYou: false, paysShare: RAIDER_PAY };
+    e.salvo = RAIDER_SALVOS[e.role] ?? null;
+    for (const k of ['hull', 'hullMax', 'shield', 'shieldMax']) e.dmg[k] *= RAIDER_HULL;
+  }
   /** The next group, beside `by` or on its own, `room` of it at most: a heavy ship if none is up. */
   function send(by, room) {
     const up = fliers.map(({ role }) => ({ role, count: 1 })), lacks = heavy.length > 0 && !fliers.some(({ role }) => HEAVIES[role]);
@@ -60,10 +67,7 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
     else from.copy(way).multiplyScalar(rng.range(...COMES.far)).addScaledVector(out, rng.range(...COMES.high)).addScaledVector(across, rng.range(-COMES.aside, COMES.aside));
     const ships = fly(role, n, { from, to: by?.landing ? new Vector3() : sim.player.flight.position });
     ships.forEach((e, i) => {
-      e.ai.power = RAIDER_FIRE * sim.difficulty.damage;
-      e.raider = { beside: by, leavesYou: false, paysShare: RAIDER_PAY };
-      e.salvo = RAIDER_SALVOS[e.role] ?? null;
-      for (const k of ['hull', 'hullMax', 'shield', 'shieldMax']) e.dmg[k] *= RAIDER_HULL;
+      fit(e, by);
       if (!by) return;
       e.keeps = { position: new Vector3(), velocity: by.flight.velocity, about: by.flight.position, reach: BESIDE.reach, whoever: true, off: from.clone().sub(by.flight.position).addScaledVector(across, side * 16 * i) };
     });
@@ -74,6 +78,11 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
   return {
     /** Those that fly. */
     fliers,
+    /** `ships` come after you from below (baseboth.js), one of them each. */
+    join(ships) {
+      for (const e of ships) fit(e, null);
+      fliers.push(...ships);
+    },
     step(dt) {
       for (let i = fliers.length - 1; i >= 0; i--) {
         const e = fliers[i];

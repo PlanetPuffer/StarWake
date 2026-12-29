@@ -11,6 +11,7 @@
 //   --card raid          only jumps by a card whose words or label hold this (raid, battle, nebula, planet, a boss by name…): the sector flown from goes up until one comes
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
 //   --descent gas,ice    the way down through the atmosphere of a planet sector instead, to each of these grounds in turn, the first of a page told apart
+//   --cairn              the way up from your base's ground and down to it again in an attack fought in both places (src/sim/baseboth.js), --jumps of them in turn
 //   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
 //   --why                under each late frame, what the page's code was at: each function that held it for 3 ms or more, its callers first, and
 //                        the garbage collector; from a build with its functions' names in it (or --html's), so not for the figures themselves
@@ -29,7 +30,7 @@ import { snareAhead, throughGate } from './snarepage.mjs';
 import { planSector } from '../../src/gen/scene.js';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, visit: false, card: '', ground: false, trap: false, wreck: false, way: '', why: false, descent: [] };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, visit: false, card: '', ground: false, trap: false, wreck: false, way: '', why: false, cairn: false, descent: [] };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -41,6 +42,7 @@ function options(argv) {
     else if (flag === '--late') o.late = Number(value());
     else if (flag === '--launch') o.launch = true;
     else if (flag === '--visit') o.visit = true;
+    else if (flag === '--cairn') o.cairn = true;
     else if (flag === '--ground') o.ground = true;
     else if (flag === '--trap') o.trap = true;
     else if (flag === '--wreck') o.wreck = true;
@@ -159,6 +161,35 @@ try {
     await tab.evaluate((seed) => __shotReseed(seed), SEED); // the same run in every build, however many things each has made (three draws their ids from Math.random too)
     await launch(tab);
     if (quality === 'low') await tab.evaluate(() => starwake.gfx.setQuality('low'));
+    if (o.cairn) {
+      await tab.evaluate(() => { starwake.attackBase('full', 'hegemony', 'assault', null, 'both'); starwake.sim.invincible = true; starwake.loop.setPaused(false); });
+      await tab.waitForTimeout(3000);
+      for (let j = 0; j < o.jumps; j++) {
+        await taken(tab);
+        const profiled = o.why ? await profile(tab) : null, [zero, space] = await tab.evaluate(() => { // at the edge of it, on the way
+          const { sim } = starwake, f = sim.player.flight, space = sim.baseFight.inSpace;
+          if (space) {
+            const { pos, radius } = sim.plan.planets[sim.plan.descent], to = f.position.clone().set(...pos).sub(f.position);
+            f.position.addScaledVector(to, 1 - (radius + 170) / to.length());
+            f.velocity.copy(to).setLength(80);
+          } else {
+            f.position.y = sim.terrain.ceiling - 20;
+            f.velocity.set(0, 80, 0);
+          }
+          f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), f.velocity.clone().normalize());
+          return [performance.now(), space];
+        });
+        await tab.waitForFunction((was) => starwake.sim.baseFight.inSpace !== was, space, { timeout: 30000 });
+        const took = await tab.evaluate((t) => performance.now() - t, zero);
+        await tab.evaluate(() => { starwake.sim.invincible = true; });
+        await tab.waitForTimeout(3000);
+        const frames = lengths(await taken(tab), zero).filter((f) => f.at + f.ms > 0), heldBy = await profiled?.();
+        report(`${j < 2 ? 'FIRST ' : ''}${space ? 'down' : 'up'}, there in ${(took / 1000).toFixed(1)} s`, frames, o.late);
+        for (const f of heldBy ? frames.filter((f) => f.ms > o.late) : []) console.log(`  ${f.ms.toFixed(0)}@${f.at.toFixed(0)}\n${heldBy(zero + f.at, zero + f.at + f.ms).join('\n')}`);
+      }
+      await tab.context().close();
+      continue;
+    }
     if (o.descent.length) {
       for (const [j, biome] of o.descent.entries()) {
         await tab.evaluate(([n, sectorSeed]) => {
