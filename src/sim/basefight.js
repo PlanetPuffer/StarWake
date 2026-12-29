@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty, thingAt } from './base.js';
-import { bothDrops, bothWaves, baseNow, crossAlone, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, raiderAgain, raiderKept, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsAt, standsKept, vehicleKept } from './baseboth.js';
+import { BY_CLOCK, bothDrops, bothWaves, baseNow, crossAlone, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, raiderAgain, raiderKept, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsAt, standsKept, vehicleKept } from './baseboth.js';
 import { DROPS_MOST, SIZES, breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, shieldsAmong, wavesOf } from './baseattack.js';
 import { BASE_FIRE, MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
 import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
@@ -431,9 +431,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
         for (const d of crossAlone(both, dt, room)) comeThrough(d);
         const d = both.drops.find((o) => o.at === 'crosses'); // (they come down in the order they set out)
         if (d) posts.next(((1 - d.gone) * BOTH_PACE.crosses) / d.pace, groundFor(d), landings.length, room(1));
-        standing += crossing(both);
       } else if (waves.next !== null) posts.next(waves.next, grounds[0], landings.length, room(1));
-      waves.step(dt, standing, both ? () => true : room);
+      waves.step(dt, both ? BY_CLOCK : standing, both ? () => true : room);
       const done = waves.spent && landings.every(spent) && (!both || crossing(both) === 0) && (!above || above.settled);
       if (done) {
         over = 'won';

@@ -18,18 +18,24 @@ const LEAST = 3, WAVES = Object.freeze({ assault: 3, siege: 4 });
 export const bothDrops = (s, size) => Math.max(LEAST, drops(s, size) - ABOVE_WORTH);
 export const bothWaves = (s, size, n = bothDrops(s, size)) => wavesOf(s, size, PACE.next, n, WAVES[size]);
 /**
- * The clock of the waves, in s: a dropship `crosses` from where it sets out above to the way down, the first of them, already `begun` that far, `first` s after you arrive; a wave ends `lasts` after it set out, or sooner with
- * nothing of it left in either place, and the next sets out a `breath` later: over the ground they come down as those of an attack there alone do. `next`: between two of a wave.
+ * The clock of the waves, in s: a dropship `crosses` from where it sets out above to the way down, the first of them, already `begun` that far, `first` s after you arrive; a wave ends `lasts` after it set out, whatever has become of it
+ * (`BY_CLOCK`: so much of it stands, for waves.js), and the next sets out a `breath` later: the attack is as long wherever you fight it. `next`: between two of a wave.
  */
-export const PACE = Object.freeze({ crosses: 46, first: 2, begun: 0.35, lasts: 88, breath: 12, next: 8 });
+export const PACE = Object.freeze({ crosses: 46, first: 2, begun: 0.35, lasts: 72, breath: 12, next: 8 });
+export const BY_CLOCK = Infinity;
 /** s that raiders who fought you take to come after you. */
 export const FOLLOWS = 6;
-/** A squad left to the base: s from its dropship's coming through till it drives, and then till the base has settled it; the part of the tower one that stood at it takes as well; and the most of it a whole squad takes, of which it takes the less as more stands guard: below, too, one nobody fights drives on to the tower. */
-export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: 0.5 });
+/**
+ * A squad left to the base: s from its dropship's coming through till it drives, and then till the base has settled it. Till then it takes so much of the tower: `most` of it with nothing in its way, and the less the more stands guard (`past`: where a guard of `unit / past` halves
+ * it, `unit` what each dropship is of the attack's force), and one that stood at it as you left, `tower` more. Below, too, one nobody fights drives on to the tower, and its dropship over it: with that yet it is a whole squad, whatever is left of its vehicles.
+ */
+export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: 0.75, past: 0.06 });
 /** Of the cruiser's shots while you are above, how many a base stops by its guns alone: `most` of them where it stands guard as one with everything built (`guard`), as measured below with nobody firing; and how many a dome that stands takes of the rest. */
 export const SHOTS_STOPPED = Object.freeze({ most: 0.5, guard: 81, dome: 0.5 });
 /** The base's rigs mend the tower while you are above as they do below (groundcrew.js BASE_REPAIR): once it is `under` that a charge gives it `tower` of its hull, one charge each `every` s, the drive and the setting up with it. */
 export const MENDS = Object.freeze({ under: BASE_REPAIR.towerUnder, tower: BASE_REPAIR.tower, every: BASE_REPAIR.most + 3 });
+/** Their cruiser is so many times as tough as in an attack in space alone: it stands over the whole fight, not over its end. */
+export const CRUISER_HOLDS = 1.8;
 const SQUAD = 3;
 
 /** The attack `fight` (`{ by, size, base, from, posts }`) as it begins, for the fight from `seed` at `sector`. */
@@ -73,9 +79,9 @@ function brokenBy(both, base, units, draw, guard) {
 export function createGroundAlone(both, { emit, broken, withYou }) {
   const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
   function settle(d) {
-    const base = now(), keys = brokenBy(both, base, loadLeft(d), rng(`squad ${d.n}`), guard()), force = forceAt(both.sector, both.size), past = force / (force + 1.5 * guardOf(base, guard()));
+    const base = now(), on = guard(), keys = brokenBy(both, base, loadLeft(d), rng(`squad ${d.n}`), on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + ALONE.past * guardOf(base, on));
     broken.push(...keys);
-    both.tower = Math.max(0, both.tower - ALONE.most * past * loadLeft(d) - (atTower(d) ? ALONE.tower : 0));
+    both.tower = Math.max(0, both.tower - ALONE.most * through * (d.hull > 0 ? 1 : loadLeft(d)) - (atTower(d) ? ALONE.tower : 0));
     d.at = 'gone';
     emit({ type: 'squadAlone', stopped: keys.length === 0 && !atTower(d) });
   }
