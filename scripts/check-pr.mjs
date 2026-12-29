@@ -19,7 +19,7 @@ import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { lengthOf } from './test-queue-lib.mjs';
 import { poolEnv, runsAlone, watchWait } from './test-slots.mjs';
-import { TELLING, alwaysRun, areas, attribution, bandsRange, bearing, changedExports, changedKeys, namingTests, clashes, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, laysOutSurface, relatedTests, report, runTest, runWithin, slowRun, surfaceTests, timesCarried, unpushed, walkerTests } from './check-pr-lib.mjs';
+import { TELLING, alwaysRun, areas, attribution, bandsRange, bearing, changedExports, changedKeys, namingTests, passedOver, clashes, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, laysOutSurface, relatedTests, report, runTest, runWithin, slowRun, surfaceTests, timesCarried, unpushed, walkerTests } from './check-pr-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SLOTS = 3, MINUTES = 2, LIMIT = 60; // the related tests: side by side, how long more are begun, and the seconds one may take
@@ -106,7 +106,7 @@ try {
   const names = changedExports(at(base), at(head), code);
   const read = (p) => (existsSync(join(tree, p)) ? readFileSync(join(tree, p), 'utf8') : '');
   const always = [...alwaysRun([...status.keys()], read), ...walkerTests(sources, names, times)], must = [...surface, ...always];
-  const naming = namingTests(sources, changedKeys((p) => show(base, p), (p) => show(head, p), code));
+  const keys = changedKeys((p) => show(base, p), (p) => show(head, p), code), naming = namingTests(sources, keys);
   const { run, slow } = relatedTests(sources, changed, changedTests, times, surface, always, naming);
   grounds = slow.filter((f) => surface.includes(f));
   const unwatch = watchWait(JSON.parse(process.env.STARWAKE_POOL), process.pid, (line) => console.error(`check-pr ${line}`));
@@ -116,7 +116,7 @@ try {
   const ran = results.filter((r) => !r.stopped), stopped = results.filter((r) => r.stopped).map((r) => r.file), sum = (k) => ran.reduce((all, r) => all + r.counts[k], 0);
   telling = bearing(sources, names, times, ran.map((r) => r.file))
     .map((t) => ({ ...t, seconds: Math.round(lengthOf(times[t.file] ?? 0)) }));
-  related = [...(laid ? [`a planet's surface is laid out anew: all ${surface.length} test files that make one run (${grounds.length} slow: below)`] : []),
+  related = [...passedOver(sources, keys), ...(laid ? [`a planet's surface is laid out anew: all ${surface.length} test files that make one run (${grounds.length} slow: below)`] : []),
     `ran ${ran.length} of ${run.length + slow.length} files: ${sum('pass')} pass, ${sum('fail')} fail of ${sum('tests')}`,
     ...ran.flatMap((r) => r.failures.map((f) => `FAIL ${r.file.slice(6)}: ${f.name}`)),
     ...named('compares what this PR changes: run these before landing', naming.filter((f) => !ran.some((r) => r.file === f)), 6),

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, changedKeys, namingTests, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun, walkerTests, exportsOf } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, changedKeys, namingTests, passedOver, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun, walkerTests, exportsOf } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -310,5 +310,6 @@ test('the tests that name a boss, role or item the PR changes run first, a compa
     ['tests/dot.test.js', 'tests/quoted.test.js', 'tests/row.test.js'], 'named as a thing of the game, not as a word');
   const many = Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`tests/m${i}.test.js`, "'carrier'"]));
   assert.deepEqual(namingTests({ ...many, 'tests/fort.test.js': "'stormfort'" }, ['carrier', 'stormfort']), ['tests/fort.test.js'], 'a name most tests use tells nothing');
+  assert.deepEqual(passedOver({ ...many, 'tests/fort.test.js': "'stormfort'" }, ['carrier', 'stormfort']), ['carrier: named by 41 test files, too many to list'], 'and says so');
   assert.equal(named('compares', Array.from({ length: 90 }, (_, i) => `tests/quitelongname${i}.test.js`), 6).length, 6);
 });

@@ -305,6 +305,16 @@ function rows(source, name) {
 /** A name that more test files than this use (`carrier`, `rival`) makes no list anyone would run. */
 const NAMED_MOST = 40;
 
+/** The test files of `sources` that name `key` as a thing of the game. */
+function namers(sources, key) {
+  const names = new RegExp(`(['"\`])${key}\\1|\\.${key}(?![\\w$])|(?<![\\w$.])${key}:`);
+  return Object.keys(sources).filter((f) => names.test(sources[f]));
+}
+
+/** A line for each of `keys` that namingTests passes over, so that no list of it is not taken for nothing to compare. */
+export const passedOver = (sources, keys) => keys.map((key) => [key, namers(sources, key).length])
+  .filter(([, n]) => n > NAMED_MOST).map(([key, n]) => `${key}: named by ${n} test files, too many to list`);
+
 /**
  * The roles, bosses and items whose numbers or fight a PR changes: those of NAMED_TABLES with a line of `changes` (see
  * parseDiff) in their row, comments aside, and those a changed file of src/sim is named after: exactly, or, a boss,
@@ -335,14 +345,11 @@ export function changedKeys(base, head, changes) {
 
 /**
  * The tests of `sources` (`{path: text}`) that name one of `keys` in their text (quoted, or as a property or a row's key:
- * not as a plain word), as such a test may set it against another. A key that more than NAMED_MOST tests name is passed over:
+ * not as a plain word), as such a test may set it against another. A key that more than NAMED_MOST tests name is passed over (see passedOver):
  * those not named after one of them first (a comparison is rarely in a thing's own tests), then by how few name the key.
  */
 export function namingTests(sources, keys) {
-  const readers = keys.map((key) => {
-    const names = new RegExp(`(['"\`])${key}\\1|\\.${key}(?![\\w$])|(?<![\\w$.])${key}:`);
-    return Object.keys(sources).filter((f) => names.test(sources[f]));
-  }).filter((files) => files.length <= NAMED_MOST);
+  const readers = keys.map((key) => namers(sources, key)).filter((files) => files.length <= NAMED_MOST);
   const score = new Map();
   for (const files of readers) for (const f of files) score.set(f, (score.get(f) ?? 0) + 1 / files.length);
   const own = (f) => keys.some((key) => basename(f).startsWith(key));
