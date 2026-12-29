@@ -1,7 +1,6 @@
 // What the comms say of a battle on the ground (src/sim/warwords.js), and what else tells it: the marks, the radar's line, a dropship's bracket.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STRIP } from '../src/gen/battlefield.js';
 import { APART, SAID, WAITS, createWords, waveLine } from '../src/sim/warwords.js';
 import { groundMark, groundText, lineBefore } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -58,7 +57,6 @@ test('the line has a gap among the marks where it runs, and lies across the rada
   assert.deepEqual(gaps(['a', 'b', 'b', 'b', 'b']), [1]);
   const sim = warSim({ role: 'push' }), g = sim.groundFight, { at } = g.field, me = { position: sim.player.flight.position.clone().set(at.x(g.front, 0), 300, at.z(g.front, 0)), quaternion: sim.player.flight.quaternion }, f = radarFront(sim, me, createFront());
   assert.ok(g.front >= g.places[1].u && g.front <= g.places[3].u, `${g.front}`);
-  assert.ok(Math.hypot(f.x1 + f.x2, f.y1 + f.y2) < 1e-6 && Math.hypot(f.x1, f.y1) > 0, 'it runs through you, as you are over it');
-  assert.ok(Math.abs(Math.hypot(f.x1 - f.x2, f.y1 - f.y2) / Math.hypot(f.x1, f.y1) - 2) < 1e-6 && STRIP.half > 0);
+  assert.ok(Math.hypot(f.x1 + f.x2, f.y1 + f.y2) < 1e-6 && Math.hypot(f.x1, f.y1) > 1, 'it runs through you, as you are over it, from rim to rim');
   assert.equal(radarFront(warSim({}).groundFight ? { ...sim, groundFight: null } : sim, me, createFront()), null);
 });

@@ -62,7 +62,7 @@ const node = (tag, attrs, parent) => {
  * The radar, built at the start of `parent`: `update(blips, count, sides, yours, links, linkCount, named)` draws the model's
  * first `count` blips, the legend of `sides` (sidesPresent's mask) for a pilot of side `yours`, and the first
  * `linkCount` of `links` (radarLinks'), or in the legend's place so many of Communion's friends by name (taken.js); `place(p)` the band of a space event (radarPlace's; null for none), dashed at its
- * edges while it is coming, filled once it is there; `front(f)` the line between two armies on the ground (radarFront's; null for none), broken.
+ * edges while it is coming, filled once it is there; `front(f)` the line between two armies on the ground (radarFront's; null for none).
  */
 export function createRadar(parent) {
   const box = document.createElementNS(HTML_NS, 'div');
