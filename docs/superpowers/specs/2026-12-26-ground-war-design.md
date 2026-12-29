@@ -1501,3 +1501,16 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **A frame** (`gpuframe`, ratio 2, six vehicles in): before its doors 6.4 ms on High and 1.9 on Low, beside 5.8 and 1.5 on a base without it; over the whole city 7.8 and 3.1.
 - **Left to row 19:** driving out by the gate and fighting, the instant repairs in a battle and their words on the screen, what they count for in a skipped attack, attackers that go for them, `hurtAt` called by a fight, and the balance of "everything bought".
 - **The film:** `npm run film -- garage <out>`, 58 s.
+
+### Row 19, its first half: the Garage's vehicles drive out and home (not on sale)
+
+*(Owner, 29 December: "ensure the ground vehicles can actually move from parked straight onto the battle field.")*
+
+- **From where they are parked** (`src/sim/garageways.js`, `src/render/base/driving.js`): the parked vehicles themselves leave one after another, out of the bays, off the lift, down the ramp from the upper floor, out by the west gate and round outside the wall by the north to posts before the side attacked; and home by the same way, whoever is hurt onto the lift. Pure functions lay the whole of it as they are asked; a frame only looks it up. No mover and no triangle more than the parked base has.
+- **The building was changed to let them:** taller lower doors, a side door upstairs to a round landing and a wider ramp, the lift and the gate's leaves pieces that move. Each vehicle of both navies' makes is driven over its whole way against all that is drawn, trees and boulders too (`tests/garagedesigns.test.js`).
+- **The clock** (the table is in the plan, `2026-12-29-garage-ways.md`): from the alarm two stand at their posts within 57 s on every side, before the enemy's first vehicle comes within 140 of the wall (60 to 70 s). The last one still comes up to 20 s after it to the north-east, and up to 13 s to the east and north. *Ruling:* the open road is driven at 28, and no earlier alarm: the player should see them leave.
+- **Posts:** the first out takes the one nearest the enemy's lanes; they stand unevenly deep, off those lanes and clear of the guns, a flak tank behind the rest and a siege gun by the wall.
+- **The low wall:** with a Garage the bridge over that gate is raised 3 at wall level I and 1 at II, so that they pass under it, and is as solid as it is drawn: a shot that crossed less than 3 (or 1) over it there now stops. Nothing else of an attack changes, and at level III or without a Garage nothing at all.
+- **A frame** GPUFRAME
+- **Left to the second half:** who sends them in an attack, their fighting, repairs in a battle, balance, the sale. `GARAGE_SALE` stays shut; a base without a Garage is drawn and fought as before, to the last bit.
+- **The film:** `npm run film -- garage-out <out> --sound --mb 12`, 58 s.

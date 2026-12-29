@@ -121,7 +121,7 @@ function ramp(c) {
 /** The repair bay's lift as it stands, up: a round deck on its ram (build.js draws it by itself, as it comes down for whoever drives off it). */
 export function garageLift(c, level) {
   const { s, glow } = c, { x, z, r, up } = liftAt(level);
-  s.lathe([x, 0.3, z], [[3.4, 0], [3.4, Y + up - 1.9], [5.2, Y + up - 1.3]], [P.steel, P.dark], { seg: 14 }); for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU; s.rod([x + Math.cos(a) * 8, 0.4, z + Math.sin(a) * 8], [x + Math.cos(a) * 3.6, Y + up - 1.6, z + Math.sin(a) * 3.6], 0.5, P.metal); }
+  s.lathe([x, 0.3, z], [[3.4, 0], [3.4, Y + up - 1.9], [5.2, Y + up - 1.42]], [P.steel, P.dark], { seg: 14 }); for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU; s.rod([x + Math.cos(a) * 8, 0.4, z + Math.sin(a) * 8], [x + Math.cos(a) * 3.6, Y + up - 1.6, z + Math.sin(a) * 3.6], 0.5, P.metal); }
   s.lathe([x, Y + up - 1.5, z], [[4.4, 0], [r - 1.6, 0.4], [r - 1.2, 1], [r - 1.2, 1.5], [r - 2.6, 1.5], [0.01, 1.5]], [P.dark, P.steel, P.white, P.edge, P.deck], { seg: 26 }); glow.lathe([x, Y + up - 0.75, z], [[r - 1.15, 0], [r - 1.15, 0.36]], L.rose, { seg: 26 });
   for (let k = 0; k < 8; k++) { const a = ((k + 0.5) / 8) * TAU; s.stand([x + Math.cos(a) * (r - 2.7), Y + up, z + Math.sin(a) * (r - 2.7)], -a, () => s.box([0.7, 0.08, 2.6], [0, 0, 0], P.rose)); }
 }
