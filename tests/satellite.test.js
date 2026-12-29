@@ -187,7 +187,7 @@ test('in Cairn\'s sky: 34 degrees up to the north, wherever you stand, small and
   material.onBeforeCompile(shader);
   assert.ok(shader.fragmentShader.includes('mix(gl_FragColor.rgb, uAir, uThick)') && shader.uniforms.uThick === hull().uThick, 'and it is drawn so');
   inOneGo(sky.showing({ level: 4 }));
-  const [, hullOf] = sky.group.children, across = (Math.atan(new THREE.Box3().setFromObject(hullOf).getSize(new THREE.Vector3()).length() / IN_SKY.far) * 180) / Math.PI;
+  const hullOf = sky.group.children.at(-1), across = (Math.atan(new THREE.Box3().setFromObject(hullOf).getSize(new THREE.Vector3()).length() / IN_SKY.far) * 180) / Math.PI;
   assert.ok(across > 4 && across < 12, `the greatest is ${across.toFixed(1)} degrees from corner to corner, its parts not folded: small up there, and still a shape`);
   assert.ok(IN_SKY.far < 4000);
 });

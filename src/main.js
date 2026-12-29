@@ -2157,7 +2157,7 @@ function debugBase() {
   showBackdrop(withSat(BASE_STATES[names[(at + 1) % names.length]]));
 }
 
-let debugSat = null; // the satellite the debug key puts over your base, `{ level, broken }`; it is only seen, and never saved
+let debugSat = null; // the satellite the debug key puts over your base, `{ level, broken }`; it is never saved
 /** What is drawn of a base in `state`, that satellite over it. */
 function withSat(state) { return debugSat ? { ...state, sat: debugSat } : state; }
 const SATS = [null, ...[1, 2, 3, 4].map((level) => ({ level })), ...[1, 2, 3, 4].map((level) => ({ level, broken: true }))];

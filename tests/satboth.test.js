@@ -11,6 +11,9 @@ import { DOCK, GREAT_SHOT, HEARD, SAT_LEVELS, SHIELD_BACK } from '../src/sim/sat
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { rosterRows } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
+import { inOneGo } from '../src/core/steps.js';
+import { createSkySatellite } from '../src/render/base/satellite.js';
+import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { DT, controls } from './simkit.js';
 import { BARE, BASES, baseSim, crossed } from './basefightkit.js';
 
@@ -360,4 +363,57 @@ test('left with it undecided its top level may break in the place of another thi
   }
   assert.ok(broke >= 8 && broke <= 30, `${broke} of 60`);
   assert.equal(none, 0);
+});
+
+// ---------- seen from the ground ----------
+
+test('from the ground: a flash as it is hit, the light in its great gun and the line from it to what it hits, whoever looks from where; broken it is dark at once, and five pieces fall below the horizon', () => {
+  const sky = createSkySatellite(), blasts = [], effects = { explosion: (at) => blasts.push(at.clone()) }, fight = { whole: true, great: { light: 0 } };
+  const seen = () => sky.group.children.filter((m) => m.visible), eye = new Vector3(10, 300, 400), at = (n, t = 1 / 60) => { for (let i = 0; i < n; i++) { now += t; sky.sync(now); sky.update(eye); } };
+  let now = 0;
+  inOneGo(sky.showing({ level: 4 }, true));
+  sky.fight(fight);
+  at(2);
+  const quiet = seen().length;
+  assert.equal(quiet, 2, 'its hull and its glow');
+  sky.handle({ type: 'yourSat', what: 'struck', shield: true, pos: new Vector3() }, effects);
+  at(2);
+  sky.fight(fight); // (as the base asks every frame)
+  assert.equal(seen().length, quiet + 1);
+  at(70);
+  fight.great.light = 0.5;
+  at(1);
+  assert.equal(seen().length, quiet + 1);
+  const pos = new Vector3(-300, 190, 80);
+  sky.handle({ type: 'yourSat', what: 'fires', on: 'vehicle', pos }, effects);
+  at(1);
+  assert.ok(blasts[0].equals(pos));
+  const beam = seen().find((m) => m.geometry.type === 'CylinderGeometry');
+  for (const x of [0, 500]) {
+    eye.x = x;
+    sky.update(eye);
+    sky.group.updateMatrixWorld(true);
+    assert.ok(new Vector3(0, 0, 1).applyMatrix4(beam.matrixWorld).distanceTo(pos) < 0.5, 'it ends where it hit');
+  }
+  at(80);
+  fight.whole = false;
+  sky.handle({ type: 'yourSat', what: 'broken', pos: new Vector3() }, effects);
+  at(150);
+  const falls = seen().filter((m) => m.isInstancedMesh);
+  assert.deepEqual(falls.map((m) => m.count), [5, 5]);
+  assert.equal(seen().length, 3, 'its wreck, and the pieces with their tails: no glow');
+  at(240);
+  assert.equal(seen().length, 1);
+  sky.fight(null);
+  inOneGo(sky.showing({ level: 4, broken: true }, true));
+  assert.equal(seen().length, 1, 'come back to, its wreck hangs there');
+  inOneGo(sky.showing({ level: 3 }));
+  assert.equal(seen().length, 2);
+});
+
+test('the radar has no mark for it on the ground, where it is no place you could fly to, nor for a shot at it', () => {
+  const blips = (sim) => radarBlips(sim, sim.player.flight, [], createBlips());
+  const one = baseSim({ kind: 'both', base: withSat(4, BARE), quiet: true }), none = baseSim({ kind: 'both', base: BARE, quiet: true });
+  fly(one, DT); fly(none, DT);
+  assert.equal(blips(one), blips(none));
 });
