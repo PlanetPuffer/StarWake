@@ -46,7 +46,7 @@ const glows = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, trans
 function shieldBall(radius) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 20), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { uK: { value: 0 } },
-    vertexShader: 'varying float vEdge; void main() { vec4 at = modelViewMatrix * vec4(position, 1.0); vEdge = 1.0 - abs(dot(normalize(normalMatrix * normal), normalize(-at.xyz))); gl_Position = projectionMatrix * at; }',
+    vertexShader: 'varying float vEdge; void main() { vec4 at = modelViewMatrix * vec4(position, 1.0); vEdge = 1.0 - clamp(abs(dot(normalize(normalMatrix * normal), normalize(-at.xyz))), 0.0, 1.0); gl_Position = projectionMatrix * at; }',
     fragmentShader: 'uniform float uK; varying float vEdge; void main() { gl_FragColor = vec4(vec3(0.45, 0.72, 1.0) * uK * (0.06 + 0.9 * vEdge * vEdge * vEdge), 1.0); }',
   }));
   m.visible = false;
@@ -89,7 +89,7 @@ export function* createSatelliteOver(sat, root, fight = null, effects = null) {
     if (great) { state.greatTurn = great.turn; state.greatAim = great.aim; state.greatKick = great.kick; }
     L.hit += dt; L.shot += dt;
     L.shield.visible = stands && L.hit < SHOWS;
-    if (L.shield.visible) L.shield.material.uniforms.uK.value = 1.5 * (1 - L.hit / SHOWS);
+    if (L.shield.visible) L.shield.material.uniforms.uK.value = 1.1 * (1 - L.hit / SHOWS);
     L.beam.visible = L.shot < BEAM.lasts;
     if (L.beam.visible) { const k = 1 - L.shot / BEAM.lasts; L.beam.scale.x = L.beam.scale.y = BEAM.wide * (0.25 + 0.75 * k); L.beam.material.opacity = k; }
     L.charge.visible = stands && great !== null && great.light > 0;
