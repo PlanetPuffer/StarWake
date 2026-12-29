@@ -618,3 +618,6 @@ gun every ship has fired as well, average hands win 3 of 6 and good ones 6 of 6.
 - **Measured** (`tests/tools/ghostjumps.mjs`, with the jump and without): a stock ship meets 1.4 to 1.5 jumps a fight and keeps it from as many (too little boost); average and good hands about 1.2 and 1.2; an upgraded ship, whose fight is over some 25 s after
   the second phase begins, 0.4 to 1.2 gatherings, half of them broken by its fire. The design aimed at two to four. What holds it down is that it never jumps while it is soft, which it is for two thirds of the time it can be seen, and that in its last
   phase the next dark mostly comes first. Letting that dark wait 2 s gave a tenth more jumps, but took the pilot who dodges past the limit of 15 hull a minute, so it does not. Fights are as long as before: a stock ship 95, 104 s at sectors 5, 8 (96, 109 without).
+
+**PR 687, three of it and three jumps** (29 December): §13, which holds its numbers and rulings. `src/sim/ghostfalse.js` is the false ghosts, `TRIPLE` and `HOT` in `src/sim/ghostfight.js` the jumps and what is fired out of them. A frame with
+all three close by is 6.2 ms on High (`gpuframe`'s scene `ghosts`).
