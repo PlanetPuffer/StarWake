@@ -33,7 +33,9 @@ test("the territory and the mix change nothing else on the card, but that a plan
     // Nor its twist where a side's card holds an objective or a fleet battle, which never has one (see run.js
     // keepObjectives and offerBattle); whether a card is a battle is the mix's (battleroute.test.js).
     const objective = cards[0].map((_, i) => cards.some((c) => isObjective(c[i].mix) || c[i].battle));
-    const strip = (c) => c.map(({ territory, mix, biome, twist, battle, battleOffered, ...rest }, i) => ({ ...rest, biome: bloom[i] ? null : biome, twist: objective[i] ? null : twist }));
+    // Nor its boss and its waves where one of them has a battle on its ground, which is by whose space it is (fronts.test.js).
+    const fought = cards[0].map((_, i) => cards.some((c) => c[i].front));
+    const strip = (c) => c.map(({ territory, mix, biome, twist, battle, battleOffered, front, boss, spaceWaves, ...rest }, i) => ({ ...rest, biome: bloom[i] ? null : biome, twist: objective[i] ? null : twist, ...(!fought[i] && { boss, spaceWaves }) }));
     assert.deepEqual(strip(cards[1]), strip(cards[0]));
     assert.deepEqual(strip(cards[2]), strip(cards[0]));
   }
