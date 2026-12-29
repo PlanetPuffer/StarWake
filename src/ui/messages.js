@@ -52,7 +52,7 @@ export const BOSS_PHASE_NOTES = {
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
   devilfish: { 1: 'GUNS, HORNS AND TAIL', 2: 'IT COMES FROM BELOW', 3: 'ITS HORNS BURN' },
   organ: { 1: 'HORNS', 2: 'SATELLITES OUT', 3: 'KEEL OPEN' },
-  stormfort: { 2: 'WALLS UP', 3: 'THUNDERHEAD' },
+  stormfort: { 2: 'CHAIN LIGHTNING', 3: 'THUNDERHEAD' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'SPLIT' },

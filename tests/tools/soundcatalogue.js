@@ -376,7 +376,7 @@ export function catalogue() {
     twice('Warnings', 'A Storm Fort’s wall going live', 'Current runs out along the wall', 'wallLive'),
     run('Warnings', 'A live wall near you', 'You are near a wall while it is live', 4, 1, 'wallBuzz'),
     twice('Blasts and kills', 'A Storm Fort’s rod breaking', 'You shoot a rod out of a wall, and all beyond it goes dead', 'rodBreaks'),
-    entry('Warnings', 'A Storm Fort’s ring spinning up, and its surge', 'Nearly broken, its ring runs up and flings a surge off its rim', 5.6, [[0, 'ringSpins', 3], [3, 'surgeGoes']]),
+    entry('Warnings', 'A Storm Fort’s ring spinning up, and its surge', 'Its ring runs up and flings a surge off its rim', 5.6, [[0, 'ringSpins', 3], [3, 'surgeGoes']]),
     entry('Warnings', 'A Storm Fort’s furnace swelling, and its pulse', 'You stay long under its bubble: its furnace swells and throws you out', 3.2, [[0, 'furnaceSwells', 1.6], [1.6, 'pulseGoes']]),
     entry('Warnings', 'A Storm Fort’s Thunderhead', 'Its last stage: it lets go all its gas, lightning strikes in the cloud, and it is spent', 13, [[0, 'gasVents'], [3, 'gasLaid', 1.2], [4.2, 'thunderClaps'], [5.5, 'thunderClaps'], [6.5, 'stormGathers', 2.7], [9.2, 'greatStrike'], [10.2, 'fortSpent']]),
     twice('Blasts and kills', 'A Storm Fort’s coil lost', 'You destroy one of its great coils', 'coilFalls'),

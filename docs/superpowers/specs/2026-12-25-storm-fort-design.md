@@ -78,7 +78,7 @@ No order, no weapon and no place is needed; each only makes it quicker.
 # 4. What is said and heard
 
 *(Owner)* The middle of the screen is for what is about to kill you. *(Ruling)* The Storm Fort puts **nothing** there. The bar names its
-phases (`WALLS UP`, `RING SPINNING UP`); the comms say each thing once a fight, as it first happens to you, the first coil lost too:
+phases (`CHAIN LIGHTNING`, `THUNDERHEAD`; §8); the comms say each thing once a fight, as it first happens to you, the first coil lost too:
 
 - Bolt: `LAYING GAS · LIGHTNING FOLLOWS IT`
 - Dart in you: `WIRED TO IT · PULL TILL IT SNAPS, OR SHOOT THE GUN`
