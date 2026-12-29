@@ -291,11 +291,11 @@ const OWN_CAPITAL = (side) => [
 ];
 const MINE = 'sim.home.cap';
 /** Your capital's plates, platforms and decoys stood where they go, on its lit flank (sim/capitalguard.js), and `LOOK_FROM`: from `eye` at `at`, both in its own frame, the lit flank as starboard. */
-const LIT_FLANK = `const V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor, M = sw.gfx.camera.matrix.constructor, cap = sim.home.cap;
+const LIT_FLANK = (pick = MINE) => `const V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor, M = sw.gfx.camera.matrix.constructor, cap = ${pick};
   const flank = new V(...sim.plan.star.pos).sub(cap.flight.position).dot(new V(1, 0, 0).applyQuaternion(cap.flight.quaternion)) > 0 ? 1 : -1;
   const local = ([x, y, z]) => new V(x * flank, y, z).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);`;
 const GUARDS_OUT = `(() => {
-  const sw = starwake, sim = sw.sim; ${LIT_FLANK}
+  const sw = starwake, sim = sw.sim; ${LIT_FLANK()}
   const stand = (kind, pos, yaw, guns) => ({ kind, alive: true, guns, flight: { position: local(pos), quaternion: cap.flight.quaternion.clone().multiply(new Q().setFromAxisAngle(new V(0, 1, 0), yaw)) } });
   const aim = [{ yaw: -0.9 * flank, pitch: 0.2 }, { yaw: -0.7 * flank, pitch: 0.1 }], out = flank > 0 ? 0 : Math.PI;
   cap.guards = [
@@ -306,7 +306,7 @@ const GUARDS_OUT = `(() => {
 })()`;
 /** Page code: an enemy ship destroyed off your capital's lit flank, and its tug, flown until it has a piece of it on its way into a bay. */
 const TUG_HOME = `(() => {
-  const sw = starwake, sim = sw.sim; ${LIT_FLANK}
+  const sw = starwake, sim = sw.sim; ${LIT_FLANK()}
   const e = sim.spawnEnemy('reaver', local([420, 40, 60]), undefined, 5, { side: sim.ship.side === 'compact' ? 'hegemony' : 'compact' });
   e.arrival = 0;
   for (let i = 0; i < 120; i++) { // built and drawn, before it breaks up
@@ -331,7 +331,7 @@ const TUG_HOME = `(() => {
 })()`;
 /** The camera flown beside the tug, wherever it goes, for half a second. */
 const BY_THE_TUG = `(() => {
-  const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK}
+  const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK()}
   const tug = cap.crew.find((c) => c.kind === 'tug'), way = tug.go.clone().normalize(), lit = new V(...sim.plan.star.pos).sub(tug.flight.position).projectOnPlane(way).normalize();
   for (let k = 0; k < 30; k++) {
     const at = tug.flight.position.clone().addScaledVector(way, 8), step = tug.flight.velocity.clone().multiplyScalar(1 / 60);
@@ -351,7 +351,7 @@ const BY_THE_TUG = `(() => {
  */
 const SEEN_IN_BATTLE = (what, seconds, off, size) => ({ call: `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight; let t = 0, at = null;
-  ${LIT_FLANK}
+  ${LIT_FLANK()}
   const put = (from, to) => {
     f.position.copy(from);
     f.velocity.set(0, 0, 0);
@@ -392,7 +392,7 @@ const NO_SHIP = `(() => {
 })()`;
 /** Your capital's flares meeting the enemy's missiles, stood on its lit flank (render/capitalguards.js draws them). */
 const CREW_OUT = `(() => {
-  const sw = starwake, sim = sw.sim; ${LIT_FLANK}
+  const sw = starwake, sim = sw.sim; ${LIT_FLANK()}
   const craft = (kind, pos, to) => { const p = local(pos); return { kind, alive: true, flight: { position: p, quaternion: new Q().setFromRotationMatrix(new M().lookAt(p, local(to), new V(0, 1, 0))), velocity: new V() } }; };
   const fan = [[210, 60, -300], [228, 78, -262], [240, 44, -230], [222, 26, -330], [250, 66, -350], [262, 90, -300], [270, 36, -280], [205, 88, -240]].map((p) => craft('flare', p, [0, 0, 0]));
   cap.guards = [craft('decoy', [330, 30, -180], [600, 60, -100])];
@@ -401,7 +401,7 @@ const CREW_OUT = `(() => {
 })()`;
 /** Page code: the enemy's missiles on their way at your capital's lit flank, two already set off by its flares (see CREW_OUT). */
 const MISSILES_IN = `(() => {
-  const sw = starwake, sim = sw.sim; ${LIT_FLANK}
+  const sw = starwake, sim = sw.sim; ${LIT_FLANK()}
   const flares = cap.crew.filter((g) => g.kind === 'flare'), side = sim.ship.side === 'compact' ? 'hegemony' : 'compact', fx = sw.view.effects, pale = sw.gfx.scene.getObjectByProperty('isDirectionalLight', true).color.clone().set(0xffe0b0);
   for (const g of flares.slice(0, 2)) fx.explosion(g.flight.position, 1.2);
   sw.advance(0.4);
@@ -418,7 +418,7 @@ const MISSILES_IN = `(() => {
 })()`;
 /** Page code: three menders round the first of your capital's parts `match` picks, on its hull, torches lit; seen from `off` outward. */
 const MENDERS = (match, off) => `(() => {
-  const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK}
+  const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK()}
   const p = cap.parts.find((p) => ${match});
   if (!p) return 'FAIL: no such part';
   const n = p.mount.normal.clone(), at = p.mount.offset.clone(), along = new V(0, 0, 1), across = new V().crossVectors(n, along), foot = at.clone().addScaledVector(n, -(p.stands ?? 0));
@@ -438,10 +438,10 @@ const MENDERS = (match, off) => `(() => {
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
   return cap.crew.length + ' at ' + p.role;
 })()`;
-const LOOK_FROM = (eye, at) => `(() => {
-  const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK}
+const LOOK_FROM = (eye, at, pick = MINE, hold = 'sim.killAllEnemies();') => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK(pick)}
   for (let k = 0; k < 30; k++) {
-    sim.killAllEnemies();
+    ${hold}
     f.position.copy(local(${JSON.stringify(eye)}));
     f.velocity.set(0, 0, 0);
     f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, local(${JSON.stringify(at)}), new V(0, 1, 0)));
@@ -6616,6 +6616,21 @@ export const SCENARIOS = {
         { call: CAPITAL_LOOK_AT(MINE, 130, 'lit', 370, 'sim.killAllEnemies();') }, { shot: `${name}-engines` },
       ]),
     ],
+  },
+  'old-capital': {
+    describe: "the rival's capital in a raid (--side compact: the Bastion, hegemony: the Meridian): one nobody improved, your old ship with all you bought for it, and a ship scarred in all four parts, each 600, 220 and 55 off its lit flank and 450 off its shaded one, then from above its bow; then your old ship close at what is laid up on it",
+    steps: ({ side, sector }) => {
+      const other = side === 'compact' ? 'hegemony' : 'compact', ships = { [other]: { levels: { bays: 3, defences: 3, engines: 3, decks: 3 }, own: OWN_UPGRADES[other] } };
+      const at = (name, eye, to) => [{ call: LOOK_FROM(eye, to, THEIRS, CLEAR_FIELD) }, { shot: name }];
+      return [
+        ...launchRun(side, sector), ...invincible,
+        ...[['plain', { ships: {}, scars: null }], ['old', { ships, scars: null }], ['scarred', { ships: {}, scars: { side: other, broken: ['bays', 'defences', 'engines', 'decks'] } }]].flatMap(([name, foes]) => [
+          { call: `(starwake.run.foes = ${JSON.stringify(foes)}, 'ok')` }, ...RAID(side), { settle: 2 }, { wait: 3000 }, ...STATE_SHOTS(name, THEIRS, CLEAR_FIELD), ...at(`${name}-above`, [330, 330, -520], [20, 20, -60]),
+          ...(name === 'old' ? [...at('old-plate', [300, 60, -90], [140, 0, 0]), ...at('old-bow', [130, 150, -500], [0, 50, -350]), ...at('old-back', [170, 230, -130], [40, 80, 10])] : []),
+          ...(name === 'scarred' ? at('scarred-stern', [420, 160, 480], [120, 40, 280]) : []),
+        ]),
+      ];
+    },
   },
   'capital-guards': {
     describe: "what your own capital puts out once improved (--side compact: the Meridian, hegemony: the Bastion): its shield plates, gun platforms and decoys, the whole ship, then each close by, and its decoy launchers",

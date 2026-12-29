@@ -2,7 +2,9 @@
 // §9): lit landing decks and crane walls at its bays, armour over its engines and its bays, launchers of decoys on its back,
 // racks of flares on its flanks, a lit ward along it and gantries over it. They are pieces of the ship's own meshes (see capital.js capitalMeshSteps),
 // so they add no draw; and nothing solid, as its small guns are: each keeps clear of the way in and out of a bay, which a
-// ship flies through. What its defences put out round it is drawn apart (see capitalguards.js).
+// ship flies through. What its defences put out round it is drawn apart (see capitalguards.js). The ship you left when you
+// changed sides fights without any of it, so what would be out round it is laid up on its hull, and what its own upgrades
+// work with stands by (LAID_UP): you see all you bought, and that none of it is at work.
 // Plain data in the ship's own frame, its nose along -Z; `color` names one of the plan's.
 import { LAUNCHERS } from '../sim/capitalguard.js';
 import { FLARE_RACKS } from '../sim/capitalflares.js';
@@ -121,17 +123,76 @@ const LOOKS = Object.freeze({
   },
 });
 
+/** A shield plate folded flat against the flank amidships, `x` out, `s` its side and `h` half its height, between the ways of its bays: six slabs in a frame, a band across, its clamps. */
+const shutPlate = (s, x, y, z, h) => ({
+  hull: [
+    box('trim', [s * x, y, z], [3, h, 62]),
+    ...[-1, 0, 1].flatMap((i) => [-1, 1].map((k) => box('hull', [s * (x + 3.6), y + k * h * 0.51, z + i * 40.5], [1.8, h * 0.4, 18.5]))),
+    box('stripe', [s * (x + 3.8), y, z], [1.4, 0.07 * h, 60]),
+    ...[-1, 1].flatMap((i) => [-1, 1].map((k) => box('gun', [s * (x - 2), y + k * (h - 3), z + i * 46], [9, 5, 5]))),
+  ],
+  lit: [],
+});
+/** A gun platform let down on its deck at `(x, y, z)`: its deck, its rim, its guns laid fore and aft. */
+const downPlatform = (x, y, z) => ({
+  hull: [
+    box('hull', [x, y, z], [24, 5, 24]), box('trim', [x, y - 8, z], [15, 5, 15]), box('stripe', [x, y + 0.5, z], [24.6, 1.4, 24.6]), box('trim', [x, y + 8, z], [9, 4, 10]),
+    ...[-4, 4].map((o) => box('gun', [x + o, y + 9, z - 18], [1.5, 1.5, 12])),
+  ],
+  lit: [],
+});
+/** Its tug on a cradle at `(x, y, z)`: a hull, its cab's glass dark, two claws folded. */
+const cradledTug = (x, y, z) => ({
+  hull: [box('trim', [x, y + 1.5, z], [9, 1.5, 13]), box('stripe', [x, y + 7, z + 2], [6, 4, 9]), box('hull', [x, y + 8, z - 6], [4, 3.4, 4]), ...[-5, 5].map((o) => box('gun', [x + o, y + 6, z - 11], [1, 1, 5]))],
+  lit: [],
+});
+/** Its three menders on a rail at `(x, y, z)`. */
+const racked = (x, y, z) => ({
+  hull: [box('trim', [x, y + 1, z], [4, 1, 17]), ...[-11, 0, 11].flatMap((o) => [box('hull', [x, y + 5, z + o], [3.4, 2.4, 3.4]), box('stripe', [x, y + 7.8, z + o], [1.6, 0.6, 3.6])])],
+  lit: [],
+});
+/** A projector of Shelter's at `(x, y, z)`: a drum on a foot, its face dark. */
+const projector = (x, y, z) => ({ hull: [box('trim', [x, y + 4, z], [6, 5, 6]), box('hull', [x, y + 15, z], [10, 6.5, 10]), box('stripe', [x, y + 22, z], [7, 0.8, 7]), box('gun', [x, y + 23.5, z], [4.5, 1, 4.5])], lit: [] });
+/** The winch Pull-back hauls you in by, at `(x, y, z)`: a drum between two cheeks. */
+const winch = (x, y, z) => ({ hull: [box('trim', [x, y + 2, z], [9, 3, 13]), ...[-11, 11].map((o) => box('hull', [x, y + 10, z + o], [7, 8, 1.8])), box('gun', [x, y + 11, z], [5, 5, 9]), box('stripe', [x, y + 11, z], [5.4, 5.4, 1.4])], lit: [] });
+/** The Foundry's shop at `(x, y, z)`: a shed with a stack, its door still warm, what it made in crates beside it. */
+const foundry = (x, y, z) => ({
+  hull: [box('hull', [x, y + 9, z], [16, 9, 15]), box('trim', [x, y + 19, z], [17, 1.5, 16]), box('gun', [x + 8, y + 27, z - 6], [3, 8, 3]), ...[[-9, 24], [3, 24], [-3, 33]].map(([dx, dz]) => box('stripe', [x + dx, y + 4, z + dz], [4.5, 4, 3.6]))],
+  lit: [box(DECK_LAMP.bastion, [x, y + 6, z + 15.4], [7, 4, 0.4])],
+});
+/** Axe plates for your ship's hull in a rack at `(x, y, z)`: six stood on edge. */
+const plateRack = (x, y, z) => ({ hull: [box('trim', [x, y + 2, z], [20, 2, 11]), ...Array.from({ length: 6 }, (_, i) => box(i % 2 ? 'hull' : 'stripe', [x - 15 + 6 * i, y + 13, z], [1.2, 10, 9]))], lit: [] });
+
+/** What each design's ship has laid up on it: by part, what its levels would put out round it, null for one that shows as it is; by upgrade, what only its side's has. */
+const LAID_UP = Object.freeze({
+  meridian: {
+    defences: [pair((s) => shutPlate(s, 92, -2, 0, 25)), [downPlatform(0, 56, -388), downPlatform(0, 67, -326)]],
+    engines: [null, null, [racked(-46, 107, -20)]],
+    decks: [null, null, [cradledTug(46, 107, -20)]],
+    shelter: pair((s) => projector(s * 110, 90, 196)),
+    pullback: pair((s) => winch(s * 88, 57, -186)),
+  },
+  bastion: {
+    defences: [pair((s) => shutPlate(s, 139, -2, 2, 38)), pair((s) => downPlatform(s * 44, 38, -396))],
+    engines: [null, null, [racked(-168, 27, 164)]],
+    decks: [null, null, [cradledTug(168, 27, 164)]],
+    foundry: [foundry(62, 22, -14)],
+    armour: [plateRack(-62, 22, -20), plateRack(-62, 22, 14)],
+  },
+});
+
 /**
  * What `levels` (`{ [part]: 1 to 3 }`: capitalstate.js) show on the ship of `design`, each `of` its part: `hull` and `lit`,
  * its solid-looking pieces and its lights (`{ of, color, at, half, on }`, a box's three half-sizes, and where what it is fitted to
- * stands: its first box's middle, by which all of it comes away with one piece of a ship that breaks up).
+ * stands: its first box's middle, by which all of it comes away with one piece of a ship that breaks up). `laidUp`: and what
+ * else was bought for it, its `own` upgrades among it, laid up on it.
  */
-export function lookOf(design, levels) {
+export function lookOf(design, levels, { laidUp = false, own = [] } = {}) {
   const out = { hull: [], lit: [] };
-  for (const [of, looks] of Object.entries(LOOKS[design] ?? {})) {
-    for (const piece of looks.slice(0, levels[of] ?? 0).flat(2)) {
-      for (const kind of Object.keys(out)) out[kind].push(...piece[kind].map((p) => ({ of, ...p, on: piece.hull[0].at })));
-    }
-  }
+  const show = (of, pieces) => {
+    for (const piece of pieces) for (const kind of Object.keys(out)) out[kind].push(...piece[kind].map((p) => ({ of, ...p, on: piece.hull[0].at })));
+  };
+  for (const [of, looks] of Object.entries(LOOKS[design] ?? {})) show(of, looks.slice(0, levels[of] ?? 0).flat(2));
+  if (laidUp) for (const [of, things] of Object.entries(LAID_UP[design] ?? {})) show(of, own.includes(of) ? things : things.slice(0, levels[of] ?? 0).filter(Boolean).flat());
   return out;
 }
