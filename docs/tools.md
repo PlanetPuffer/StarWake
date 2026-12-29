@@ -160,6 +160,7 @@ whole. Each tool's own header says more.
   `cliff.js`). A model with `soup` instead of `draw` is drawn from the base's own shapes. `npm run shot -- baselife --gpu` shows it all from where you fly, two shots a second apart; `npm run film -- cairn-life <out>` films it.
 - `node tests/tools/hiddenfaces.mjs <src/gen/warships/x.js> <EXPORT> [--top 25] [--ways 160] [--clear 8]`: what of a warship's drawing nobody
   can ever see, by the function that draws it, to take triangles out with the look unchanged (`kit.js` `without`, a rod's `ends: false`). One to three minutes.
+- `node scripts/skygate-shape.mjs`: traces the broken Gate as the game draws it into `src/gen/skygateshape.js`, the mask the sky shows once the story is won. Run it after the Gate is redrawn (see that file); `npm run shot -- sky-gate --gpu --sheet` shows it.
 - `node scripts/mapshapes.mjs [name ...] [--views <out.html> [name ...]]`: traces the game's ships into the war map's flat shapes
   (`src/ui/mapshapes.js`). **Run it after adding or redrawing a boss, a capital, a player ship or a raider** (see that file); `npm run shot -- warmap` shows the map.
 - `node tests/tools/mapfit.mjs [WxH ...] [--five] [--runs n]`: how a warp's choices and the last three sectors flown fit on the war map, for the

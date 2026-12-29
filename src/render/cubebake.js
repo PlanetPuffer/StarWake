@@ -9,9 +9,10 @@ const kept = new Map(); // by its shader, the first material baked with it, neve
 /**
  * The cube map of `material` (a ShaderMaterial's options) on the inside of `geometry` (a sphere round the origin, whose
  * `position` gives the direction). `texture` is what a shader reads, by direction; `bake(renderer)` draws it, before the
- * first frame and again if the GPU loses it (see createBakes); `dispose()` frees it, the geometry being the caller's.
+ * first frame and again if the GPU loses it (see createBakes); `dispose()` frees it, the geometry being the caller's. `over`,
+ * if any, is drawn into it on top, as the caller has made it.
  */
-export function createCubeBake(geometry, material) {
+export function createCubeBake(geometry, material, over = null) {
   // Half floats, as the frame it is drawn into: in bytes, dark shades and the edges cut from a noise would step.
   const map = new THREE.WebGLCubeRenderTarget(FACE, { type: THREE.HalfFloatType, depthBuffer: false });
   return {
@@ -20,7 +21,7 @@ export function createCubeBake(geometry, material) {
       const drawn = new THREE.ShaderMaterial({ ...material, side: THREE.BackSide, depthTest: false, depthWrite: false });
       const inside = new THREE.Mesh(geometry, drawn);
       inside.frustumCulled = false;
-      new THREE.CubeCamera(1, 1e5, map).update(renderer, inside);
+      new THREE.CubeCamera(1, 1e5, map).update(renderer, over ? new THREE.Group().add(inside, over) : inside);
       if (kept.has(material.fragmentShader)) drawn.dispose();
       else kept.set(material.fragmentShader, drawn);
     },
