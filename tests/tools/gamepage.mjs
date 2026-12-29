@@ -1050,7 +1050,7 @@ export const SCENES = {
       for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   // …and that siege with your satellite at IV there: it near and before you, its guns firing, its shield just struck (sim/satellite.js).
-  satfight: `sw.satellite(4); if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
+  satfightspace: `sw.satellite(4); if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, { sat } = fight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, c = sat.body.flight, at = new V(-210, 90, -330).applyQuaternion(c.quaternion).add(c.position); sim.invincible = true;
       const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && sat.guns.some((g) => g.kick > 0.5);
       for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
@@ -1068,6 +1068,9 @@ export const SCENES = {
   // …its satellite: from the strip, up past the tower, without one and at IV; the whole attack with it at IV, on the ground and in space, there straight before you.
   basesky: `sw.showBase('full', 'sky');`, basesat: `sw.satellite(4); sw.showBase('full', 'sky'); sw.satellite(0);`,
   satfight: `sw.satellite(4); ${ATTACKED('{ x: -120, y: 240, z: 372 }', '{ x: 110, y: 430, z: -300 }')} sw.satellite(0);`,
+  // …and it breaking there, seen from the ground: the flash gone, its five pieces coming down.
+  satfalls: `sw.satellite(4); ${ATTACKED('{ x: -120, y: 240, z: 372 }', '{ x: 110, y: 430, z: -300 }')}
+    { const { sat } = sw.sim.baseFight; for (let i = 0; i < 9 && sat.whole; i++) sat.strike('bombard'); if (sat.whole) throw new Error('it never broke'); for (let i = 0; i < 90; i++) sw.advance(1 / 60); } sw.satellite(0);`,
   skyfight: ATTACKED('{ x: -120, y: 240, z: 372 }', '{ x: 110, y: 430, z: -300 }'),
   ...Object.fromEntries([['satspace', true], ['nosatspace', false]].map(([name, seen]) => [name, `sw.satellite(4); if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack'); sw.satellite(0);
     { const { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = sim.baseFight.way.clone().multiplyScalar(-420).add(new V(0, 60, 0)), { object } = sw.view.satellite; sim.invincible = true;

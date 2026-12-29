@@ -248,7 +248,7 @@ for a target four times a second in the foes' own list, no list made.
 - **One event,** `yourSat`, by `what`. All its words are in the comms; under your squadron's list it has a line, a ring on the radar, and `BERTH` on the berth you may use.
 - **Not as designed:** the lamps of a berth you may dock at do not run in a chain; the mark `BERTH` says it.
 - **Till PR 3,** in an attack above and below and in one on the ground it is only seen: no alert, no guns, no berths, nothing hits it or breaks it, skipped or fought. Both are the same to the last bit with one and without.
-- **Figures** (`gpuframe`, High): IV near and before you in a siege, its guns firing and its shield struck, 6.8 ms. `simtrace` flies the attack in space and above and below now: the same without a satellite, to the last bit. The wreck is made while the sector is loaded, in the same steps as the whole one.
+- **Figures** (`gpuframe`, High): IV near and before you in a siege, its guns firing and its shield struck, 5.1 ms *(corrected with PR 3: the 6.8 first written here was the ground's scene of the same name, which hid this one; it is `satfightspace` now)*. `simtrace` flies the attack in space and above and below now: the same without a satellite, to the last bit. The wreck is made while the sector is loaded, in the same steps as the whole one.
 
 **PR 4, `sat-theirs`, 29 December 2026.** The Hegemony's and the Compact's, in the fight above a planet you attack (`sim/rivalsat.js`, plans in `gen/rivalsatplan.js`, drawn in `gen/shipkit/theirsatellites.js`). The Bloom's, firing down and the wreck coming down are PR 5; no word in the game says it fires down.
 
@@ -279,3 +279,15 @@ for a target four times a second in the foes' own list, no list made.
 
   Averaged over the nine, usual gear: 56% won without one, 52 left alone, 57 with the dish broken first, 56 with all of it broken; stock gear 27, 21, 27 and 24. The middle win keeps its whole hull in nearly every line. The most it moves a line: a good pilot in stock gear at 4, 68% without one and 48 left alone, which is over §8's tenth (60 fights a line, so some 9 either way).
 - **Not met:** §8's row on the alarm. In stock gear the scripted hands break the dish in time 9 to 10 in 10 (average, good) and 7 to 8 (weak), where 9, 5 and 2 were asked. They fire from the first second, as no person does, and all three shoot a thing that big and still alike; a dish tough enough for 5 in 10 at sector 4 is out of reach of stock gear at 12.
+
+**PR 3, `sat-both`, 29 December 2026.** Its part in an attack above and below at once, and on the ground (§2, §3, §5, §6). `createSatelliteFar` in `sim/satellite.js` is the rule it is from the ground; `both.sat` is what goes with you at a crossing.
+
+- *(Ruling)* **Their cruiser's shots are 8 in an assault and 5 in a siege,** as `baseboth.js` has them, not the ten and eleven of §5. Those at the satellite are among them: IV leaves 4 and 1 for Cairn.
+- *(Ruling)* **Up already on the ground:** 2, 4, 6 and 8 ships, by level (`SAT_LEVELS.fly`). The alert is given once an attack, and counts them.
+- *(Ruling)* **The great gun on the ground** goes for the vehicle you hit and those within 35 of it: half the hull, never the last of it, and 6 s still. It holds its fire with a ship of yours within 60 or the wall within 45. Three shots an attack, above and below together.
+- *(Ruling)* **An attack on the ground alone** has no cruiser, so nothing can hurt it there: no line on the HUD. From the ground it has no ring on the radar, being no place you could fly to. A shot at it has no marker on Cairn, and is told once: `AIMS AT THE SATELLITE`.
+- **Crossing renews nothing:** its hull and shield as they were, to the last figure, the great gun's shots and wait, your dock. A ship in a berth keeps its place among the eight, and comes down when it is mended, or as it is if the satellite breaks.
+- *(Ruling)* **A top level broken** is drawn in the sky as the level under it once the attack is over, as in space. A skipped attack above and below can break it too (`satBreaks`).
+- **Mended on the way:** a cruiser's shot that landed in the very step you crossed landed again in the other place (`basespace.js`).
+- **Seen** (`createSkySatellite`): its shield as it is struck, heard 3 s after; the light in its great gun and the line down; the flash and the five pieces, below the horizon in 6 s.
+- **Figures.** `gpuframe`, High and Low: the attack on the ground with the satellite in view 6.7 and 2.7 ms (6.7 and 2.8 without), its fall 6.7 and 2.6, above in both 5.4 and 2.0. Without a satellite, 25 attacks and bases the same to the last bit (`simtrace`). MEASURED
