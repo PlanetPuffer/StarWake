@@ -45,12 +45,15 @@ const SECTORS = {
 setFlagsFromString('--allow-natives-syntax');
 /** Whether V8 has `a` and `b` on one hidden class: what the step's speed hangs on. The same fields in the same order are not enough (from 128 of them in one literal it shares none). */
 const oneClass = new Function('a', 'b', 'return %HaveSameMap(a, b)');
+/** …and whether `ship` has one at all: given too much at once, or something deleted, it is a dictionary, slow to read, and two of those are on one class too. */
+const quick = new Function('ship', 'return %HasFastProperties(ship)');
 /** Every one of `ships` has the fields it was made with, in makeShip's order, and shares the first's hidden class. */
 function alike(ships, made = Object.keys(ships.reduce((a, b) => (Object.keys(b).length < Object.keys(a).length ? b : a)))) {
   for (const ship of ships) {
     const fields = Object.keys(ship), late = fields.filter((f) => !made.includes(f)), who = ship.role ?? ship.stand?.kind;
     assert.deepEqual(late, [], `a ${who} was given ${late.join(', ')} after it was made: name it in world.js makeShip, undefined`);
     assert.deepEqual(fields, made, `a ${who}'s fields, in makeShip's order`);
+    assert.ok(quick(ship), `a ${who} is a dictionary`);
     assert.ok(oneClass(ship, ships[0]), `a ${who} and a ${ships[0].role ?? ships[0].stand?.kind} are on two hidden classes`);
   }
 }

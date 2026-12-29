@@ -3153,7 +3153,7 @@ const climbAlong = (way, climb, out) => out.copy(way).multiplyScalar(Math.cos(cl
  * `stepAtmosphere`, with its flight numbers `params`), flying controls `hold` for ESCAPE_REACT (none: from now; its boost
  * as they ask), then for `dir` (a fixed world direction, its wings levelled to the sky, no boost) for ESCAPE_TIME,
  * its `throttle` held throughout, in steps of ESCAPE_STEP. It stops at the first point under `floor`, which it leaves in _escAt; and, after
- * `hold`, as soon as no point to come can be under it: so high over the highest thing there is that flown straight down for all the
+ * `hold`, as soon as no point to come can be under it: so high over the highest thing there is, or that it can come to from there, that flown straight down for all the
  * time left, no faster than it flies or its engines or its fall take it, it would keep that gap (the least told is then of the points before).
  */
 function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = null) {
