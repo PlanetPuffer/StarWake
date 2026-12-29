@@ -3,7 +3,7 @@
 // fight costs, and it grew dearer unseen once (a wing that does less leaves more of the wave flying).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, benchHeld, yardstick } from './benchkit.js';
+import { BUSIEST_BOSS, benchHeld, held, yardstick } from './benchkit.js';
 import { squadronSim } from './handskit.js';
 import { pilot } from './bosskit.js';
 import { DT } from './simkit.js';
@@ -25,12 +25,11 @@ function squadronWave() {
   return sim;
 }
 
-test(`a squadron sector's wave with four wingmen steps within ${WAVE_SHARE * 100}% of the ${BUSIEST_BOSS}'s fight`, (t) => {
-  const { ms: [base, wave] } = benchHeld([yardstick, squadronWave], ({ ms: [base, wave], sims }) => {
+test(`a squadron sector's wave with four wingmen steps within ${WAVE_SHARE * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
+  benchHeld([yardstick, squadronWave], ({ ms: [base, wave], sims }) => {
     assert.equal(sims[1].wing.length, 4, 'the wing flew through the timing');
-    assert.ok(wave <= base * WAVE_SHARE, `${wave.toFixed(3)} ms a step against ${base.toFixed(3)}`);
+    held('a squadron wave', wave / base, WAVE_SHARE, `${wave.toFixed(3)} ms a step against ${base.toFixed(3)}`);
   });
-  t.diagnostic(`${wave.toFixed(3)} ms a step against ${base.toFixed(3)}`);
 });
 
 // The Shepherd's pack (the side ships design, §8): at most 7 drones, under PACK_MS of a step, timed by itself over a
@@ -38,7 +37,7 @@ test(`a squadron sector's wave with four wingmen steps within ${WAVE_SHARE * 100
 // think most (a pick for each drone, and Picket's).
 const PACK_MS = 0.05, STEPS = 3000;
 
-for (const perks of [[], ['b', 'b', 'b']]) test(`a full pack${perks.length ? ', taught' : ''} costs under ${PACK_MS} ms a step in a squadron wave`, (t) => {
+for (const perks of [[], ['b', 'b', 'b']]) test(`a full pack${perks.length ? ', taught' : ''} costs under ${PACK_MS} ms a step in a squadron wave`, () => {
   const sim = squadronSim({ number: 12, wing: 4, level: 5, seed: 7, hull: 'shepherd', perks });
   sim.invincible = true;
   for (let i = 0; i < 12 / DT; i++) {
@@ -56,13 +55,12 @@ for (const perks of [[], ['b', 'b', 'b']]) test(`a full pack${perks.length ? ', 
     }
     best = Math.min(best, (performance.now() - from) / STEPS);
   }
-  t.diagnostic(`${best.toFixed(4)} ms a step`);
-  assert.ok(best < PACK_MS, `${best.toFixed(3)} ms`);
+  held(`the pack${perks.length ? ', taught' : ''} (ms a step)`, best, PACK_MS);
 });
 
 // The Ironclad's batteries (§8): four turrets and both broadsides, under PACK_MS of a step, timed by itself over a
 // squadron wave's ships.
-test(`four turrets cost under ${PACK_MS} ms a step in a squadron wave`, (t) => {
+test(`four turrets cost under ${PACK_MS} ms a step in a squadron wave`, () => {
   const sim = squadronSim({ side: 'hegemony', number: 12, wing: 4, level: 5, seed: 7, hull: 'ironclad', perks: ['a'] }); // Twin mounts
   sim.invincible = true;
   assert.equal(sim.player.plan.pivots.length, 4, 'two mounts a flank');
@@ -82,6 +80,5 @@ test(`four turrets cost under ${PACK_MS} ms a step in a squadron wave`, (t) => {
     }
     best = Math.min(best, (performance.now() - from) / STEPS);
   }
-  t.diagnostic(`${best.toFixed(4)} ms a step`);
-  assert.ok(best < PACK_MS, `${best.toFixed(3)} ms`);
+  held('four turrets (ms a step)', best, PACK_MS);
 });

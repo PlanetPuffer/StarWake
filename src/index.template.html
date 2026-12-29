@@ -1012,6 +1012,14 @@ body[data-mode="docked"] #btn-sound { top: 8px; }
   .dock-box[data-tab="encounters"] .dock-pane { grid-template-rows: minmax(72px, 1fr) auto auto minmax(120px, 1fr); }
 }
 
+/* The story's last page, over the warp tunnel before the route's cards (ui/endingpage.js). */
+#ending { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(2, 4, 10, 0.55); }
+.ending-page { width: min(560px, 100%); display: grid; gap: 18px; padding: 34px 38px; background: rgba(6, 10, 18, 0.86); opacity: 0; animation: route-in 0.9s ease-out 0.3s forwards; }
+.ending-page h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.12em; color: #ffd9a0; }
+.ending-page p { margin: 0; font-size: 19px; line-height: 1.6; color: var(--ink); }
+.ending-on { justify-self: start; margin-top: 8px; padding: 10px 22px; font: inherit; font-size: 14px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.3); cursor: pointer; }
+.ending-on:disabled { opacity: 0.4; cursor: default; }
+.ending-on:not(:disabled):hover, .ending-on:focus-visible { background: rgba(255, 255, 255, 0.18); }
 /* The route screen: inside the warp tunnel, the war map with a destination for each way the route can go, fading in
    once the tunnel is up. */
 #route { position: fixed; inset: 0; display: grid; justify-items: center; align-content: start; padding: 18px 16px 16px; overflow-y: auto; }
@@ -1593,6 +1601,7 @@ body:has(.ro-details:not([hidden])) #btn-sound { display: none; } /* it would si
 <aside id="dock" hidden></aside>
 <div id="cityview" hidden></div>
 <div id="route" hidden></div>
+<div id="ending" hidden></div>
 <section id="visit" aria-label="Cairn" hidden></section>
 <aside id="landing-bay" hidden></aside>
 <aside id="tuning" hidden></aside>

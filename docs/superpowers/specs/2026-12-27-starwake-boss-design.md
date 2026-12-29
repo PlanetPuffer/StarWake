@@ -454,7 +454,7 @@ The riskiest attack is **the road remembers**: the owner wants each boss to keep
 ## The ending
 
 Its hull never reaches nothing. At the last mark its engines go out and it coasts. The recording you carry since chapter 4 plays, in the last watch's
-voice: **"You can come in now."** No shot leaves your ship or its. Its plates shut one by one. You hold beside it, and it speaks the three lines
+voice: **"You can come in now."** No shot leaves your ship or its. Its plates shut one by one. It lies before you, and as they shut it speaks the three lines
 already written: "Somebody is outside." "Are you warm?" "There you are." Its hatch opens, and you have it. Ahead, the beacons light one after another
 down the road, and you fly out along them with the wake behind you for the first time. Then the ending's page, as written, for your side. The chapter's words do not change.
 
@@ -1052,3 +1052,18 @@ No ship or gun is shut out, and who never boosts does as well. It is milder than
 - *Nothing here goes by the clock,* and no figure is for one ship or one gun of yours.
 - *Two new hands in the bench:* one who circles one way, one who hides behind the wreck's pieces.
 - *Its band* is `tests/starwakebalance.test.js`, on seeds nothing was tuned on. The wide limits are for its few fights.
+
+### In a run: the last sector (branch `story-gate`)
+
+The Gate and the duel are the story's fifth chapter's sector. `src/sim/voyageend.js` joins them; the card, the saves and the pages are in the story's spec, "PR 8, step 1".
+
+- **The Gate stands there** as you arrive, 1,500 ahead, and does not jump in. Up to three of your squadron fly with you *(Ruling: the wing sits out the duel and only that, so it is at the Gate)*, and a Bloom pilot's brood.
+- **As it breaks open your wing leaves,** one of them saying so. In the duel no beacon, call or old guard brings anybody *(Ruling)*.
+- **The ship has no name till it stops:** its bar, its tag and who speaks read ???, as in the hangar. The ending's words name it: it is won by then.
+- **As it stops** *(Rulings)*: its fires die in under a second, its smoke is gone within some two, and no plate breaks off it any more; its nose lamp stays on, dimmer. It comes to where you look, in some two seconds, round your ship if it was behind you, and lies there before you and a little to the side it came from: whole in the picture, about a third of its width, its back and its hatch to you. Turn your eyes a little toward it and it stays; turn them further, or away, or roll, and it comes along. In a window as narrow as 4:3 it is whole too, once your eyes rest. Your ship slows by itself: throttle, boost and brake are not yours for these 16 seconds, your eyes are.
+- **Its plates shut with its words:** those that stand open (eleven, at the last of its hull) one by one, a third with each of its three lines, its wounds closing with them; then the hatch opens, in 1.4 s, a light in it. The last watch and the ship speak as friends in the comms, not as foes. You fly it from where it lay, the way you were looking, at 0.6 throttle.
+- **You go aboard** with the guns, shield and modules of the ship you came in, at your levels, and its own ability; what you carried goes back to your stock and is taken again, as in a bay, for nothing. The hull is whole.
+- **What your abilities brought leaves with your wing** as it opens, and in the duel a call, a rider, a shoal and a raised wreck are refused: nothing is brought to it, and the Starwake cannot be ridden. The sector plans no waves, distress call or space event.
+- **The road's gate** stands dead by the last beacon from the moment you are aboard, and opens as that one burns. A beacon burns in its time, or as you come within 400 of it: whoever boosts never outflies the light.
+- **A debug key's duel** ends in the dark as before and gives nothing.
+

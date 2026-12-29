@@ -1602,8 +1602,11 @@ ground. They should be defending ground first. With a couple that comes with me.
 - **Raiders** (`src/sim/baseraiders.js`, in place of the ground's lots): a group is sent for as soon as fewer than four are up (three in a raid; one more with five or more of the base's ships up), from the navy's whole mix at the sector; with no heavy ship
   up the next is one, a gunboat, a Missile frigate, the Compact's Aegis or the Hegemony's Tether. More, to six in all (a raid four), fly beside a dropship as it sets out, or by the cruiser: they fight whoever comes within 460 of it and go free once it is
   gone. Nobody comes once nothing of the force is left.
-- **What makes room for them** *(Rulings)*: a raider has half its hull and shield and does half its harm, and those that hold a trigger down fire in bursts and rest; three at most go for you, the nearest (two with fewer than five of the base's ships up: with one ship beside you at most, a weak pilot lost too much of the usual base at sector 8, 4.7 things of the 4.8 allowed, and loses 4.3 so), and the others leave you to them while any
+- **What makes room for them** *(Rulings)*: a raider has half its hull and shield and does half its harm, and those that hold a trigger down fire in bursts and rest; three at most go for you, the nearest (two with fewer than five of the base's ships up, when at most two are beside you at four, one at two or three and none at one: with three on him a weak pilot lost too much of the usual base at sector 8, which has two ships, 4.7 things of the 4.8 allowed, and loses 4.3 so), and the others leave you to them while any
   of the base's ships is up. A dropship up here has 0.55 of its hull and shield and flies at 36, not 42. Nothing of this is on the ground.
+- **Only those that are up count** *(space-count)*, for how many raiders come and how many go for you: the ships the duties are shared among (`up` in `baseshipsup.js`), not one that rises, flies home hurt or dives. The table below is
+  measured so; the usual base, which never has five, fights as it did. *It can happen* that more go for you than that: a sniper, a minelayer or an Aegis has no other quarry, and over the usual base more than two such are up 5 to 10% of
+  the time by kind of attack, 7% over all eight (`basefight` prints it).
 - **Force and pay** stay as the tables have them: the force is the dropships and the cruiser. So many more raiders would have paid more, so one pays 0.15 of its points, and leaves a chip or a patch 0.15 as often.
 - **Two with you, the rest on guard** (`createDuties`, `baseships.js`), and **never more with you than on guard**: one with two or three up, none with one. When the count falls the last in line of those with you goes on guard at once; another comes only once
   there have been enough up for 5 s together, so that one that goes home to be mended as the next comes up sends nobody to and fro. The first two in line that fly keep to your sides, 36 off, and fight whoever is within 480 of you; one that falls or goes home hurt is followed by the next. The rest go only for who is
@@ -1615,10 +1618,10 @@ ground. They should be defending ground first. With a couple that comes with me.
 
 | | assault 8 | assault 12 | siege 8 | siege 12 |
 |---|---|---|---|---|
-| Everything bought, nobody firing (96 fights): won of 24 | 21.8 → **18.8** | 16.0 → **19.2** | 13.8 → **11.8** | 12.0 → **12.0** |
-| the same: raiders up, share of the time none is | 1.8, 28% → 5.0, 1% | 1.9, 23% → 5.0, 1% | 1.7, 34% → 5.1, 1% | 2.0, 28% → 5.2, 1% |
-| the same: share of the time a heavy ship is up | 21% → 97% | 21% → 97% | 18% → 97% | 20% → 97% |
-| Average pilot, everything bought (48): their own share of the force | 46% → 59% | 44% → 48% | 50% → 53% | 44% → 48% |
+| Everything bought, nobody firing (96 fights): won of 24 | 21.8 → **18.5** | 16.0 → **18.5** | 13.8 → **11.3** | 12.0 → **11.0** |
+| the same: raiders up, share of the time none is | 1.8, 28% → 5.0, 1% | 1.9, 23% → 5.0, 1% | 1.7, 34% → 5.2, 1% | 2.0, 28% → 5.2, 1% |
+| the same: share of the time a heavy ship is up | 21% → 96% | 21% → 97% | 18% → 97% | 20% → 97% |
+| Average pilot, everything bought (48): their own share of the force | 46% → 62% | 44% → 52% | 50% → 53% | 44% → 50% |
 | the same: raiders up, share of the time none is | 0.3, 81% → 4.7, 2% | 0.3, 79% → 4.7, 2% | 0.3, 80% → 4.8, 1% | 0.3, 81% → 4.8, 1% |
 | Average pilot, usual base (48): won | 48 → 48 | 48 → 48 | 48 → 45 | 48 → 45 |
 | the same: things broken, and by skipping it | 0.8 → 2.6, 3.8 | 0.6 → 2.3, 3.8 | 3.4 → 5.4, 7.4 | 3.0 → 4.5, 7.6 |

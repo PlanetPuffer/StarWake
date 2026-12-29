@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { LEVEL, POST_FLOOR, POST_STRIP, onPost, outpostAt } from '../src/gen/baseplan.js';
-import { leadTarget, sideQuarry, targetable } from '../src/sim/ai.js';
+import { QUARRY_ROLES, leadTarget, sideQuarry, targetable } from '../src/sim/ai.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { breaks, drawPosts, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -13,7 +13,7 @@ import { GLIDE_TIME } from '../src/sim/dropships.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { OVER as PLANET } from '../src/sim/basespace.js';
-import { HEAVIES } from '../src/sim/baseraiders.js';
+import { HEAVIES, MANY, ON_YOU } from '../src/sim/baseraiders.js';
 import { errandGun } from '../src/sim/cruiserwave.js';
 import { PILOTS, baseSim } from './basefightkit.js';
 import { DUEL_HANDS } from './duelkit.js';
@@ -199,21 +199,27 @@ function killerOf(sim, ship, kills) {
   return last?.of === ship.id && sim.baseFight.ships.has(last.by) ? 'ships' : 'guns';
 }
 
-/** A step of the fight counted into `up`: of its steps (`of`), their raiders that are up, those with `none`, those with a heavy one (`heavy`), the raiders that go for you (`onYou`), the base's ships within 350 of you (`near`), and which `kinds` came. */
+/** A step of the fight counted into `up`: of its steps (`of`), their raiders that are up, those with `none`, those with a heavy one (`heavy`), the raiders that go for you (`onYou`), the base's ships within 350 of you (`near`), and which `kinds` came. In space too the steps with fewer than MANY of the base's ships up (`few`), and those of them, and of the rest, with more raiders that have no choice but you than may go for you (`fewPast`, `manyPast`: baseraiders.js ON_YOU). */
 function countUp(up, sim) {
-  const { fliers, ships } = sim.baseFight;
-  let n = 0, heavy = 0;
+  const { fliers, ships, inSpace } = sim.baseFight;
+  let n = 0, heavy = 0, bound = 0;
   up.of++;
   for (const e of fliers) {
     if (!e.alive) continue;
     n++;
     if (HEAVIES[e.role]) heavy = 1;
     if (!sideQuarry(e, sim)) up.onYou++;
+    if (!QUARRY_ROLES.includes(e.role)) bound++;
     if (up.kinds.at(-1) !== e.role) up.kinds.push(e.role);
   }
   up.all += n;
   up.heavy += heavy;
   if (n === 0) up.none++;
+  if (inSpace) {
+    const few = ships.up() < MANY;
+    if (few) up.few++;
+    if (bound > (few ? ON_YOU.few : ON_YOU.many)) up[few ? 'fewPast' : 'manyPast']++;
+  }
   for (const w of ships.ships) if (w.alive && w.flight.position.distanceTo(sim.player.flight.position) < 350) up.near++;
 }
 
@@ -232,7 +238,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((t) => [t, level])) } } }, hull);
   const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] });
   const sim = baseSim({ seed, sector, side, by, base, size, kind, posts: drawnFor(base, seed, raided), ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, hand = h && { ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, fly = h ? (kind === 'space' ? skyDefender(hand, seed) : defender(hand, seed, stays, { guards, takes })) : (s) => controls(s);
-  const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, kinds: [] }, post: { raid: false, hit: false, shields: 0 } }, alive = new Set(), down = new Map();
+  const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, few: 0, fewPast: 0, manyPast: 0, kinds: [] }, post: { raid: false, hit: false, shields: 0 } }, alive = new Set(), down = new Map();
   if (wing) {
     sim.callWing();
     sim.beacon.left = seconds;

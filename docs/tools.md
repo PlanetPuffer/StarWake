@@ -322,6 +322,7 @@ whole. Each tool's own header says more.
 - `npm run film -- gate-heart <out folder>`: the Gate's last two stages as a pilot fights them, its two changes and its end. `npm run gpuframe -- --scenes gategeysers,gatemills,gateflower,gatewhole` times its fires.
 - `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them (the first two at twice their speed), the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
   as its design is drawn, its gaps closing, far off, and its great fires.
+- `npm run film -- last-sector <out folder> --sound`: the story's last sector as its pilot sees it won, from their seat in one take: the last pass, the hatch, aboard, the beacons, the gate, the ending's page and on, 58 s. `npm run shot -- lastsector --gpu`: the same in stills, with its card, the Gate's page and the log (`NOSIDE=1`: the page of a pilot of no side). `npm run gpuframe -- --scenes lastsectorroad` times its road out.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces, a gas giant's (`--biomes gas`) too, flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
@@ -422,6 +423,9 @@ whole. Each tool's own header says more.
   (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
 - `npm run t -- <test file or pattern> ... [node --test options]`: those test files, each in its own process, side by side; only a summary, every
   failure in full and a log's path. A test file slow here (over a minute) is said, with the GitHub way, and run all the same.
+- A timing test holds each figure to its limit with `held(name, figure, limit, detail)` (`tests/benchkit.js`), which prints both on a pass or
+  not. `npm run t`, `test:queue` and `scripts/land.sh` (in its last lines, merged or not) name those within 5% of their limit, a line each,
+  one over in a first round and under in a later one among them: look at those before they stop a landing.
 - The pool of test slots (`scripts/test-slots.mjs`): one for every checkout on the machine, two fewer slots than cores (`STARWAKE_SLOTS`).
   `t`, `test:quick`, `test:queue` and check-pr take one a test file; a timing test has the pool to itself; a landing's (branch `land-<n>`) go
   first; a dead process's slot is taken back. A run waiting says who holds it. Plain `node --test` takes none.

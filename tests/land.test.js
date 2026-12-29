@@ -55,6 +55,7 @@ const NPM = `#!/usr/bin/env bash
 [[ "$*" != *test:quick* ]] || exit "\${FAKE_QUICK:-0}"
 [[ "$*" == *test:queue* ]] || exit 0
 cat [abcs].txt > "$FAKE/tested"
+printf 'commit x\n%s' "\${FAKE_NEAR:-}"
 eval "$FAKE_DURING"
 exit "\${FAKE_SUITE:-0}"
 `;
@@ -104,6 +105,16 @@ test('land tests the PRs together, then merges each under its own title', { skip
   assert.deepEqual(s.log(), ['Title 2 (#2)', 'Title 1 (#1)', 'first']);
   assert.match(r.stdout, /main is exactly what was tested/);
   s.tidy();
+});
+
+test('land ends by naming again the figures the run found near their limits, whether it merged or not', { skip }, (t) => {
+  const near = 'near its limit: a 1.99 of 2';
+  for (const env of [{}, { FAKE_SUITE: '1' }]) {
+    const s = setup(t, TWO), r = s.run({ FAKE_NEAR: `${near}\n`, ...env }), out = r.stdout.trimEnd().split('\n');
+    assert.equal(r.status, env.FAKE_SUITE ? 1 : 0, r.stderr);
+    assert.equal(out.at(-1), near, r.stdout);
+    s.tidy();
+  }
 });
 
 test('land says what went in when GitHub fails between two merges', { skip }, (t) => {

@@ -1,6 +1,6 @@
 // The words of the Starwake's story, as the owner approved them (docs/superpowers/specs/2026-12-23-starwake-story-words.md):
 // each chapter's name, the line the log closes it with, its four recordings (the year, who speaks, what they say), the
-// page found in its sector and its relic. The endings are with the last chapter's build. Data only: voyage.js says when.
+// page found in its sector and its relic; and the ending of each side. Data only: voyage.js says when.
 
 const recording = (year, who, ...lines) => Object.freeze({ year, who, text: lines.join('\n') });
 const page = (title, ...paragraphs) => Object.freeze({ title, paragraphs: Object.freeze(paragraphs) });
@@ -53,6 +53,14 @@ export const CHAPTERS = Object.freeze([
     'There were many of you and I kept you warm. Then it was quiet. I went to look. I found some of you outside, and they were cold, so I closed the wound. I found some more. They do not talk.',
     'I have kept a place for everybody. You can come in now.')),
 ]);
+
+/** The story's last page, by the side you flew for (voyage.js endOf): the approved endings, each cut to a page of 40 words at most. */
+export const ENDINGS = Object.freeze({
+  compact: page('The Compact', 'Somebody from the council read it the crew list, every name. It took two days. When she had finished, the lights went down, and it slept.', 'The small ship still wakes for you. Its watch is yours now.'),
+  hegemony: page('The Hegemony', 'They clamped it in the great yard and painted it bronze. It will not start for them.', 'Then you walk past, and it wakes up. They have left the seat the way you had it.'),
+  bloom: page('The Bloom', 'It asked where everybody was, and you told it. They had arrived.', 'It was quiet for some time. It is not angry. It wanted to know if they were warm.'),
+  none: page('Nobody', 'You climbed out, left the hatch open, and stood back. For a long time nothing moved.', 'Then it came after you, slowly, and stopped beside you, and waited. The hatch was still open.'),
+});
 
 /** Every recording in the story's order. */
 export const RECORDINGS = Object.freeze(CHAPTERS.flatMap((c) => c.recordings));
