@@ -7,7 +7,7 @@ import { GARAGE_GATE, GARAGE_PLACES, HALL, garagePlaces, liftAt } from '../src/g
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { HEAVY, MAKES, VEHICLES } from '../src/sim/base.js';
-import { LEAF, bodyOf, offRoads, postsFor, rollHome, rollOut, throughGate, wayHome, wayOut } from '../src/sim/garageways.js';
+import { COLUMNS, DRIVE, LEAF, bodyOf, offRoads, postFor, rollHome, rollOut, throughGate, wayHome, wayOut } from '../src/sim/garageways.js';
 import { CELL, drawnBase, vehicleShape } from './garagewayskit.js';
 
 const SIDES = LANDINGS.map(({ id }) => id), DOWN = liftAt(1).down - HALL.floor - liftAt(1).up;
@@ -32,6 +32,8 @@ function struck(base, way, shape, lifted, step, near) {
   }
   return null;
 }
+/** How far (x, z) is from the line through `points`. */
+const along = (points, x, z) => Math.min(...points.slice(1).map(([bx, bz], i) => { const [ax, az] = points[i], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - ax - t * ex, z - az - t * ez); }));
 const yard = (x, z, r) => Math.hypot(x + 262, z + 30) < 100 + r;
 
 test('what each is taken to be is no less than what is drawn of it', () => {
@@ -45,7 +47,7 @@ for (const level of [1, 2, 3]) test(`at level ${level} each place lets its vehic
   const base = drawn(level, yard), places = garagePlaces(level), wrong = [];
   const kinds = { light: ['compact tank', 'hegemony siegegun', 'hegemony rack'], heavy: ['compact arcgun', 'hegemony arcgun', 'hegemony shield'] };
   for (const [size, designs] of Object.entries(kinds)) for (const stand of places[size]) for (const design of stand ? designs : []) {
-    const [make, id] = design.split(' '), [post] = postsFor('west', [id]), shape = vehicleShape(make, id);
+    const [make, id] = design.split(' '), post = postFor('west', 0, id), shape = vehicleShape(make, id);
     for (const [to, way] of [['out', wayOut(level, stand, post, id)], ['home', wayHome(level, stand, post, id)]]) { const why = struck(base, way, shape, stand.on === 'lift', 0.25, yard); if (why) wrong.push(`${design}, ${stand.on} ${stand.at[0]}, ${to}: ${why}`); }
   }
   assert.deepEqual(wrong, []);
@@ -53,16 +55,15 @@ for (const level of [1, 2, 3]) test(`at level ${level} each place lets its vehic
 
 test('outside they go round the wall to posts clear of it, of the guns there, of the landing grounds and of the lanes of who lands there first', () => {
   const near = (x, z, r) => offRoads(x, z) < 26 + r && !yard(x, z, -20 - r), base = drawn(3, near), wrong = [];
-  const line = (points, x, z) => Math.min(...points.slice(1).map(([bx, bz], i) => { const [ax, az] = points[i], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - ax - t * ex, z - az - t * ez); }));
   for (const side of SIDES) for (const id of ['tank', 'flaktank', 'siegegun', 'arcgun']) {
-    const posts = postsFor(side, Array(6).fill(id));
+    const posts = [0, 1, 2, 3, 4, 5].map((k) => postFor(side, k, id));
     posts.forEach((p, i) => {
       const at = `${side}, ${id} ${i}`, off = offWall(p.x, p.z), [half] = bodyOf(id);
       assert.ok(off > 40 && off < 122, `${at}: ${off.toFixed(0)} off the wall`);
       assert.ok(Math.hypot(p.x, p.z) < brink(Math.atan2(p.z, p.x)) - 20, `${at}: on the plateau`);
       for (const s of SPOTS) assert.ok(Math.hypot(s.x - p.x, s.z - p.z) > s.r + half + 1, `${at}: ${s.id}`);
       for (const l of LANDINGS) assert.ok(Math.hypot(l.x - p.x, l.z - p.z) > l.r + 15, `${at}: the ${l.id} landing ground`);
-      for (const w of WAYS_BY_GARAGE) if (w.from === side) assert.ok(line(w.points.slice(0, w.breach + 1), p.x, p.z) > 42 + half - 2, `${at}: on the lanes to section ${w.section}`);
+      for (const w of WAYS_BY_GARAGE) if (w.from === side) assert.ok(along(w.points.slice(0, w.breach + 1), p.x, p.z) > 42 + half - 2, `${at}: on the lanes to section ${w.section}`);
       posts.slice(i + 1).forEach((q) => assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > 2 * half, `${at}: by another`));
       if (id === 'arcgun') for (const way of [wayOut(3, garagePlaces(3).heavy[1], p, id), wayHome(3, garagePlaces(3).heavy[1], p, id)]) { const why = struck(base, way, vehicleShape('compact', id), false, 0.4, near); if (why) wrong.push(`${at}: ${why}`); }
     });
@@ -120,10 +121,23 @@ test('a wreck stays, one in store is not there, and none goes from a Garage noth
   assert.deepEqual([none.over, none.gate(3), none.lift(3)], [0, 0, 1]);
 });
 
+test('on every side the first out takes the post nearest where the enemy drives, and two stand at theirs within a minute of the alarm', () => {
+  const lanes = (side, x, z) => Math.min(...WAYS_BY_GARAGE.filter((w) => w.from === side).map((w) => along(w.points.slice(0, w.breach + 1), x, z)));
+  for (const side of SIDES) {
+    const far = COLUMNS[side].map((_, k) => { const { x, z } = postFor(side, k, 'tank'); return lanes(side, x, z); });
+    assert.deepEqual(far, far.toSorted((a, b) => a - b), side);
+    for (const ids of [LIGHTS, ['shield', 'tank', 'flaktank', 'rack', 'tank'], ['shield', 'arcgun', 'tank', 'rack'], HEAVY]) {
+      const { runs } = rollOut(3, ready(ids), side), there = runs.map((r) => r.arrives).sort((a, b) => a - b);
+      runs.forEach((r, k) => assert.equal(r.post.s, COLUMNS[side][k][0], `${side}, ${ids}: ${k}`));
+      assert.ok(there[1] < 60 && there.at(-1) < 82, `${side}, ${ids}: ${there.map(Math.round)}`);
+    }
+  }
+});
+
 test('they move by their own motion: no jumps, no faster than they drive, and the last pose is the post or the place', () => {
   const set = ready(LIGHTS), out = rollOut(3, set, 'north'), a = {}, b = {};
   for (const r of out.runs) {
-    for (let t = r.leaves; t < r.arrives; t += 0.1) { out.at(r.i, t, a); out.at(r.i, t + 0.1, b); assert.ok(Math.hypot(b.x - a.x, b.z - a.z) < 1.9 && Math.abs(b.y - a.y) < 0.85 && Math.abs(b.yaw - a.yaw) < 0.25, `${r.id} ${r.on} at ${(t - r.leaves).toFixed(1)}: ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(2)}, ${Math.abs(b.y - a.y).toFixed(2)}, ${Math.abs(b.yaw - a.yaw).toFixed(2)}`); }
+    for (let t = r.leaves; t < r.arrives; t += 0.1) { out.at(r.i, t, a); out.at(r.i, t + 0.1, b); assert.ok(Math.hypot(b.x - a.x, b.z - a.z) < DRIVE.road * 0.105 && Math.abs(b.y - a.y) < 0.85 && Math.abs(b.yaw - a.yaw) < 0.25, `${r.id} ${r.on} at ${(t - r.leaves).toFixed(1)}: ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(2)}, ${Math.abs(b.y - a.y).toFixed(2)}, ${Math.abs(b.yaw - a.yaw).toFixed(2)}`); }
     out.at(r.i, r.arrives, a);
     assert.ok(a.there && Math.hypot(a.x - r.post.x, a.z - r.post.z) < 0.1);
   }
