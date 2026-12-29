@@ -47,7 +47,7 @@ export const TAKES = Object.freeze({ near: 60, for: 4 });
 /** The battle won with their army spent, or lost, the places left with no gun or bunker standing turn to whoever has it, one so long after another (s): four at the most. */
 export const TURNS = 1;
 
-/** The next place before your army has no gun left, one of them at least broken by you, your wing or a bombing run you earned: whoever of theirs is on the ground gives ground for so long (s), and yours pushes on without a halt till it has it (warsquads.js `presses`). The same as the one before it falls, if you had broken it already. */
+/** The post that keeps the next place from your army has no gun left, one of them at least broken by you, your wing or a bombing run you earned: whoever of theirs is on the ground gives ground for so long (s), and yours pushes on without a halt till it has it (warsquads.js `presses`). The same as the one before it falls, if you had broken it already. */
 export const OPENED = 22;
 /** …and for each post of theirs broken so, wherever it is, so many squads more of yours come than the waves have, as there is room. */
 export const MORE = 2;
@@ -206,9 +206,16 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     gives(next);
     if (next === places[PLACES - 1]) armies[1].forces.waves.hurry(); // (only their last is left: they do not wait to send whoever is next)
   }
-  /** `p` is the next before your army, and you have broken what held it: theirs falls back from it. */
+  /** The post of theirs that keeps place `p` from your army: its own, or, where theirs only stand (nobody's as it began, or one of yours they took), the first behind it. */
+  function postAt(p) {
+    for (let n = p.n; n < PLACES; n++) if (places[n].gun && sideOf(places[n].gun.id) === theirs) return places[n];
+    return null;
+  }
+  /** Whether you have opened the way to `p`: that post is broken, by your hand. (By the place's own guns alone, whoever broke their posts first did nothing for an army held up before a place that has none.) */
+  const opened = (p) => { const post = postAt(p); return Boolean(post?.opened) && !guarded(post) && !guarded(p); };
+  /** `p` is the next before your army: with the way to it open, theirs falls back from it. */
   function gives(p) {
-    if (!p?.opened || guarded(p) || p === places[PLACES - 1]) return; // (behind the last there is nowhere to fall back to)
+    if (!p || !opened(p) || p === places[PLACES - 1]) return; // (behind the last there is nowhere to fall back to)
     squads.yields(armies[1], OPENED);
   }
   /** Place `p` is `a`'s from now on. */
@@ -237,7 +244,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       if (a.fore === -Infinity) a.fore = 0;
       const p = goal(a);
       a.limit = (p ? on(a, p.u) : (PLACES - 1) * APART) + PAST;
-      a.presses = Boolean(a.prey && p?.opened && !guarded(p));
+      a.presses = Boolean(a.prey && p && opened(p));
       a.bar = p?.gun?.alive ? p.gun : p?.bunker?.alive ? p.bunker : null;
     }
   }
@@ -423,7 +430,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
         p.opened ||= yours === 'player' || yours === 'wing';
         if (!guarded(p)) { // (its last gun: this can be so only once)
           if (p.opened) armies[0].forces.more(MORE);
-          if (p === asked.next) { words.say(SAID.open); gives(p); }
+          if (asked.next && postAt(asked.next) === p) { words.say(SAID.open); gives(asked.next); }
         }
       }
       if (worths.has(ship.id)) reckoning.fell(worths.get(ship.id) + aboard, yours, sim.time);

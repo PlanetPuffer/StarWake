@@ -184,6 +184,23 @@ test('a post you broke opens its place: theirs falls back from it, yours goes on
   }
 });
 
+test('…and with a place before it that has no guns, nobody\'s or one theirs only stand at, the post behind that opens the way', () => {
+  for (const by of ['player', 'cover']) {
+    const sim = warSim({ seed: 3, role: 'push' }), g = sim.groundFight, [mine, theirs] = g.armies, [, , middle, post] = g.places, yours = by === 'player';
+    sim.invincible = true;
+    const run = (seconds) => { for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); } };
+    run(1);
+    assert.deepEqual([middle.side, middle.gun, mine.presses], [null, null, false]);
+    for (const e of [post.gun, post.bunker]) { e.alive = false; g.fell(e, by); }
+    assert.equal(theirs.squads.every((s) => s.order === 'yield' && s.left === OPENED), yours, by);
+    run(0.1);
+    assert.equal(mine.presses, yours, by);
+    middle.side = theirs.side;
+    run(0.1);
+    assert.equal(mine.presses, yours, `${by}, theirs at it`);
+  }
+});
+
 test('your wing leaves the ground alone till you hit something there, then goes for that for eight seconds, fliers first; it marks nothing for the army', () => {
   const sim = warSim({ seed: 2, sector: 5, side: 'compact' }), g = sim.groundFight, [, they] = g.armies;
   sim.invincible = true;
