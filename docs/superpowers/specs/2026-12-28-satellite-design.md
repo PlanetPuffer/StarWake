@@ -225,6 +225,31 @@ for a target four times a second in the foes' own list, no list made.
 - **Figures** (`gpuframe`, High, without and with level IV): Cairn's sky from the strip 6.4 and 6.4 ms, the attack on the ground seen the same way 6.5 and 6.6, the fight in space with it before you 5.6 and 5.6; `basefight` 7.3. So its 23,200 triangles stay. Made while loading, level IV in some 230 ms, no step over 28 (what the sky shows: 45, none over 7).
   The attacks on Cairn are the same to the last bit as before it (`simtrace`, 12 of 12).
 
+**PR 2, `sat-space`, 29 December 2026.** Its part in an attack fought in space (§2, §3), and its sale: `sim/satellite.js`, its measures `gen/satplan.js`, which the drawing shares.
+
+- *(Ruling)* **The ships' own shot is not touched.** §4 left open by how much it gives way: by nothing. Everything built, nobody firing, 96 fights a cell (`basefight --kind space --hands away --bases full --plus none,sat:4`), as won of 24:
+
+| | none, sector 8 | IV, 8 | none, 12 | IV, 12 |
+|---|---|---|---|---|
+| Assaults | 19.3 | 21.0 | 17.0 | 20.0 |
+| Sieges | 11.8 | 12.5 | 11.0 | 12.5 |
+
+  Without a satellite sector 12 is a little under its 18, as it was before this PR, whose fights without one are the same to the last bit; its band holds. I to III, 48 fights a cell on an earlier step of this PR: 21, 22, 21 at 8 and 19.5, 23.5, 22.5 at 12, too near each other to rank.
+
+- **What it is worth** (48 fights at sector 8, the usual base, before the review's fixes; things broken without it, then at I to IV): an average pilot 2.5, 1.6, 1.3, 1.3, 0.7; a weak one 4.9, 4.1, 3.1, 2.5, 1.9. The base's share stays 7 to 13%. Level I falls just short of §8's "one thing fewer" (0.9 and 0.8). An average pilot over everything
+  built with IV does 58% himself. It broke in 2, 1, 1 and none in ten of an average pilot's fights. §8's "a weak pilot shot down half as often" shows nothing: he is shot down in 1 to 3 of 48 with it or without.
+- **Skipped:** `SAT_BREAKS` as designed. Over the attacks a run really brings, mending costs half of what defending pays or less at every level, with an outpost or none; over sieges alone at sector 8 it was over the pay already and is 6% more at IV.
+- *(Ruling)* **Raiders never break it:** they wear its hull to its last point. Only the cruiser's shot does, so a raid cannot. What they wear off counts: `N MORE AND IT BREAKS` is always so. Rammers are not sent at it.
+- *(Ruling)* **The great gun lets itself down as it is raised** (`satplan.js` `greatDrop`): their cruiser holds a place up to 0.65 above it, and from where it hangs its barrel would go through the ring and the guns under the keeps. Its yoke slides down a column out of the hull, 8 at the most; level or under, it hangs as it was
+  approved. It bears on the cruiser wherever that holds. Its light gathers in the 10 s before it is ready.
+- *(Ruling)* **A broken top level** is drawn, and fights, as the level under it in the next attack. A broken level I has no part and hangs there dark.
+- *(Ruling)* **Berths:** a ship boosts to within 150 of the way in and is drawn in from 110. A hurt one is back 8 s sooner than by the planet at the least, at every level.
+- **Nothing runs through it:** the rise, the dive home, the Beacon's way in and the round of those on guard are held clear of its hull (`tests/satspace.test.js`).
+- **One event,** `yourSat`, by `what`. All its words are in the comms; under your squadron's list it has a line, a ring on the radar, and `BERTH` on the berth you may use.
+- **Not as designed:** the lamps of a berth you may dock at do not run in a chain; the mark `BERTH` says it.
+- **Till PR 3,** in an attack above and below and in one on the ground it is only seen: no alert, no guns, no berths, nothing hits it or breaks it, skipped or fought. Both are the same to the last bit with one and without.
+- **Figures** (`gpuframe`, High): IV near and before you in a siege, its guns firing and its shield struck, 6.5 ms. `simtrace` flies the attack in space and above and below now: the same without a satellite, to the last bit. The wreck is made while the sector is loaded, in the same steps as the whole one.
+
 **PR 4, `sat-theirs`, 29 December 2026.** The Hegemony's and the Compact's, in the fight above a planet you attack (`sim/rivalsat.js`, plans in `gen/rivalsatplan.js`, drawn in `gen/shipkit/theirsatellites.js`). The Bloom's, firing down and the wreck coming down are PR 5; no word in the game says it fires down.
 
 - *(Ruling)* **It is a cruiser to the rest of the sim** (`makeCruiser`, `sim.waveCruiser`): its place on the radar, its target box, what mates and shots make of it and how it comes apart are a cruiser's. Planet sectors have no cruiser of a wave.
