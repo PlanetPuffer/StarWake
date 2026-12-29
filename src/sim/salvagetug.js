@@ -111,7 +111,7 @@ export function createTug(cap, { sim, emit, newId, home = null }) {
   }
 
   function leave(wreck, bay) {
-    tug = { id: newId(), kind: 'tug', alive: true, hull: TUG_HULL, wreck, bay, phase: 'out', t: 0, go: new Vector3(), kept: { phase: null, to: new Vector3(), pace: new Vector3() }, flight: { position: mouth(bay, -depthOf(cap.plan.bays[bay]), new Vector3()), quaternion: new Quaternion(), velocity: new Vector3() } };
+    tug = { id: newId(), kind: 'tug', alive: true, radius: TUG_SIZE, hull: TUG_HULL, ...(home && { hit: takes }), wreck, bay, phase: 'out', t: 0, go: new Vector3(), kept: { phase: null, to: new Vector3(), pace: new Vector3() }, flight: { position: mouth(bay, -depthOf(cap.plan.bays[bay]), new Vector3()), quaternion: new Quaternion(), velocity: new Vector3() } };
     face(_to.fromArray(cap.plan.bays[bay].open).applyQuaternion(cap.flight.quaternion), 1e3);
     wreck.life = Infinity; // it waits for the tug now, however long
     cap.crew.push(tug);
@@ -198,15 +198,19 @@ export function createTug(cap, { sim, emit, newId, home = null }) {
   function shotAt(dt) {
     sim.projectiles.forEachActive((b) => {
       if (!tug || !firedAt(cap, sim, b) || segmentSphereHit(b.pos, _b.copy(b.pos).addScaledVector(b.vel, dt), tug.flight.position, TUG_SIZE + b.radius) === null) return;
-      if ((tug.hull -= b.damage / (b.owner === 'enemy' ? sim.difficulty.damage : sim.difficulty.hull)) <= 0) end();
+      takes(b);
       sim.projectiles.kill(b, _b);
     });
   }
-  /** The tug is destroyed, and what it was bringing fades. */
+  /** The tug takes `shot`. */
+  function takes(shot) {
+    if (tug && (tug.hull -= shot.damage / (shot.owner === 'enemy' ? sim.difficulty.damage : sim.difficulty.hull)) <= 0) end();
+  }
+  /** The tug is shot down, and what it was bringing fades. */
   function end() {
     tug.wreck.life = Math.min(tug.wreck.life, HULK_FADE);
     tug.alive = false;
-    emit({ type: 'explode', pos: tug.flight.position.clone(), size: 5, id: tug.id, role: 'tug' });
+    emit({ type: 'explode', pos: tug.flight.position.clone(), size: 5, id: tug.id, role: 'tug', first: true });
     tug = null;
     rest = Infinity; // its only one
   }

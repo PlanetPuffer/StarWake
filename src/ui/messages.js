@@ -197,7 +197,7 @@ const OLD_SHIP = Object.freeze({
   platforms: ['bad', 'ITS GUN PLATFORMS FIRE ON US · YOU PAID FOR THEM'],
   rails: ['bad', 'ITS SHIPS COME OFF YOUR LAUNCH RAILS'],
   quick: ['bad', 'YOUR OLD CREWS MEND ITS SHIPS FAST'],
-  foundry: ['bad', 'YOUR OLD FOUNDRY ARMS THEIR SHIPS AS THEY LAND'],
+  foundry: ['bad', 'YOUR OLD FOUNDRY GIVES THEIR SHIPS SHIELD CELLS'],
   armour: ['bad', 'ITS LEADERS WEAR YOUR AXE PLATES'],
   shelter: ['bad', 'NEAR IT, THEIR SHIELDS COME BACK FASTER'],
   tug: ['bad', 'YOUR OLD TUG BROUGHT IT A WRECK TO PATCH WITH'],
@@ -208,7 +208,7 @@ const OLD_SHIP_SAYS = new Set(['explode', 'decoysOut', 'flaresOut', 'dronesMende
 /** The words of `ev`, an event of what your old ship has out (its `foe` set), or null. */
 function oldShipNews(ev) {
   switch (ev.type) {
-    case 'explode': return (ev.role === 'tug' || ev.first || ev.last) && OLD_SHIP_LOST[ev.role] ? { news: news('good', OLD_SHIP_LOST[ev.role]) } : null;
+    case 'explode': return (ev.first || ev.last) && OLD_SHIP_LOST[ev.role] ? { news: news('good', OLD_SHIP_LOST[ev.role]) } : null;
     case 'decoysOut': return ev.first ? { news: news('bad', 'ITS DECOYS DRAW OFF OUR BOMBERS · YOUR OLD ONES') } : null;
     case 'flaresOut': return ev.first ? { news: news('bad', 'ITS FLARES STOP OUR MISSILES · YOU PAID FOR THEM') } : null;
     case 'dronesMended': return ev.first ? { news: news('bad', `YOUR OLD DRONES MENDED ITS ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;

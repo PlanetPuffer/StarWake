@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { raiderSet } from '../src/sim/boltarmour.js';
 import { PLATE_HULL } from '../src/sim/capitalguard.js';
+import { SHELTER_RATE } from '../src/sim/capitalown.js';
 import { HURRIED_REPAIR } from '../src/sim/yourcapital.js';
-import { MORE_BOMBERS, SPARES_RETREAT, WARD_SHIPS } from '../src/sim/oldship.js';
+import { MORE_BOMBERS, SPARES_RETREAT } from '../src/sim/oldship.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
 import { messageFor } from '../src/ui/messages.js';
 import { battleFor } from './battlepilots.js';
@@ -14,6 +15,7 @@ import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
 import { breakPart, raidSector } from './capitalkit.js';
 import { foesWith } from './oldship.js';
 import { DT, controls } from './simkit.js';
+import { createSecondary } from '../src/sim/weapons.js';
 
 const battle = (how, side = 'compact', more = {}) => {
   const rival = side === 'compact' ? 'hegemony' : 'compact';
@@ -30,6 +32,21 @@ function shoot(sim, at, damage, owner = 'player') {
   for (let i = 0; i < 6; i++) { sim.step(DT, controls(sim)); out.push(...sim.drainEvents()); }
   return out;
 }
+/** The first named pilot's ship to be out in the battle of `sim`. */
+function named(sim) {
+  sim.invincible = true;
+  for (let i = 0; i < 100 && !sim.enemies.some((e) => e.pilot && !(e.arrival > 0)); i++) fly(sim, 1);
+  return sim.enemies.find((e) => e.pilot);
+}
+/** `e` is shot down by you. */
+function down(sim, e) {
+  const out = [];
+  for (let i = 0; i < 40 && e.alive; i++) {
+    Object.assign(e.dmg, { hull: 1, shield: 0, flesh: 0 });
+    out.push(...shoot(sim, e.flight.position.clone().addScaledVector(e.flight.velocity, 0.03), 1e4));
+  }
+  return out;
+}
 const theirShip = (sim, role = 'strafer') => sim.enemies.find((e) => e.alive && e.carrier === sim.foeShip.id && !e.mount && e.role === role && !(e.arrival > 0));
 
 test('its plates and platforms are out in a battle, solid, and in a raid the plates turn to you; it is whole and a twentieth tougher', () => {
@@ -44,7 +61,7 @@ test('its plates and platforms are out in a battle, solid, and in a raid the pla
   for (const g of cap.guards.filter((x) => x.kind === 'plate')) assert.ok(g.flight.position.clone().sub(cap.flight.position).dot(to) > 0, 'on your side of the ship');
 });
 
-test('you shoot a plate off, and a platform; your fleet\'s shells stop on a plate; its own fire does them no harm', () => {
+test('you shoot a plate off, and a platform; your fleet\'s fire hurts them too; its own fire does them no harm', () => {
   for (const side of ['compact', 'hegemony']) {
     const sim = battle('all', side);
     fly(sim, 6);
@@ -54,7 +71,10 @@ test('you shoot a plate off, and a platform; your fleet\'s shells stop on a plat
     const was = plate.hp;
     sim.projectiles.spawn({ pos: plate.flight.position.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(0, -900, 0), damage: 500, owner: 'enemy', side: sim.foeShip.side, life: 1, radius: 0.6 });
     fly(sim, 0.1);
-    assert.ok(plate.hp === was || !plate.alive || plate.hp <= was, 'theirs');
+    assert.equal(plate.hp, was, 'their own');
+    sim.projectiles.spawn({ pos: plate.flight.position.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(0, -900, 0), damage: 5, owner: 'enemy', side, life: 1, radius: 0.6 });
+    fly(sim, 0.1);
+    assert.ok(plate.hp < was, 'your fleet\'s');
     const out = [...shoot(sim, plate.flight.position, 1e5), ...shoot(sim, platform.flight.position, 1e5)].filter((e) => e.type === 'explode' && e.foe);
     assert.deepEqual(out.map((e) => e.role).sort(), ['gunplatform', 'shieldplate']);
     assert.match(messageFor(out[0], sim).news[0]?.text ?? messageFor(out[0], sim).news.text, /OLD/);
@@ -87,17 +107,19 @@ test('its bays: hurt ships are out again sooner, one group more is aboard, and t
   const leaves = (s) => { let v = 0; for (let i = 0; i < 9000 && v === 0; i++) fly(s, DT, (ev) => { if (ev.type === 'spawn' && ev.ship.carrier === s.foeShip.id && !ev.ship.mount) v = ev.ship.flight.velocity.length(); }); return v; };
   assert.ok(leaves(plain) < 60);
   assert.ok(leaves(sim) > 60);
-  /** How long a ship of its is away, hurt at its very bay. */
-  const away = (s) => {
-    const e = theirShip(s) ?? s.enemies.find((x) => x.alive && x.carrier === s.foeShip.id && !x.mount && x.role !== 'dart');
-    let docked = 0, back = 0;
+  /** How long a named pilot of its is aboard to be mended. */
+  const mending = (foe) => {
+    const s = battleFor({ side: 'compact', hands: 'average', seed: 3, foe }), e = named(s);
     e.dmg.hull = 0.1 * e.dmg.hullMax;
-    for (let i = 0; i < 80 && !docked; i++) fly(s, 1, (ev) => { if (ev.type === 'fighterDocked' && ev.capital === s.foeShip.id) docked = s.time; });
-    const had = s.battleStatus().theirs.aboard;
-    for (let i = 0; i < 12 && !back; i++) fly(s, 1);
-    return { docked, had };
+    for (let i = 0; i < 60 * 60 && e.alive; i++) { e.dmg.shield = 1e4; e.dmg.hull = 0.1 * e.dmg.hullMax; fly(s, DT); }
+    assert.ok(!e.alive && !s.pilotLog[e.pilot.id]?.downed, 'aboard, not shot down');
+    const from = s.time;
+    for (let i = 0; i < 40 * 60 && !e.alive; i++) fly(s, DT);
+    assert.ok(e.alive);
+    return s.time - from;
   };
-  assert.ok(HURRIED_REPAIR < REPAIR_TIME && away(sim).docked > 0);
+  const slow = mending(null), quick = mending('bays:1');
+  assert.ok(Math.abs(quick / slow - HURRIED_REPAIR / REPAIR_TIME) < 0.05, `${quick} s for ${slow}`);
 });
 
 test('its fighters turn for home sooner with its decks improved', () => {
@@ -110,15 +132,36 @@ test('its fighters turn for home sooner with its decks improved', () => {
   }
 });
 
-test('its drones mend a gun of its, once; its tug brings it a wreck, and you can shoot both', () => {
+/** A raid on a ship with its drones, one gun of it broken and the drones out at it. */
+function mending() {
   const sim = raid('engines:3'), cap = sim.foeShip, gun = cap.parts.find((p) => { if (p.role === 'pdturret') breakPart(sim, p); return !p.alive; });
   assert.ok(!gun.alive);
   events(sim, 12);
   const drones = cap.crew.filter((c) => c.kind === 'drone');
   assert.equal(drones.length, 3);
-  shoot(sim, drones[0].flight.position, 5);
-  assert.ok(cap.crew.filter((c) => c.kind === 'drone' && c.alive).length <= 3);
-  assert.ok(events(sim, 160).some((e) => e.type === 'dronesMended' && e.foe && e.id === gun.id));
+  return { sim, gun, drones };
+}
+
+test('its drones mend a gun of its; shot down, they do not: by a bolt, a missile or a lance', () => {
+  const left = mending();
+  assert.ok(events(left.sim, 160).some((e) => e.type === 'dronesMended' && e.foe && e.id === left.gun.id));
+  const { sim, gun, drones } = mending(), [a, b, c] = drones;
+  shoot(sim, a.flight.position, 5);
+  assert.ok(!a.alive, 'a bolt');
+  sim.ordnance.spawn({ kind: 'missile', pos: b.flight.position.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -300, 0), life: 2, damage: 40, owner: 'player', target: gun, targetId: gun.id, speed: 300, turnRate: 0, side: 'compact' });
+  fly(sim, 0.2);
+  assert.ok(!b.alive, 'a missile');
+  const f = sim.player.flight, to = new Vector3();
+  sim.player.secondaries = [createSecondary('lance', 5, 0)];
+  sim.player.selected = 0;
+  for (let i = 0; i < 60 * 8 && c.alive; i++) {
+    f.position.copy(c.flight.position).add(new Vector3(0, 90, 0.01));
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), to.copy(c.flight.position).sub(f.position).normalize());
+    sim.step(DT, controls(sim, { secondary: i % 240 < 200 }));
+  }
+  assert.ok(!c.alive, 'a lance');
+  assert.ok(!events(sim, 60).some((e) => e.type === 'dronesMended' && e.id === gun.id));
 });
 
 test('a leader leaves its bay in plates, which take the blow before its hull; a blow shoots one off', () => {
@@ -144,23 +187,32 @@ test('the Meridian\'s: one of its leaders you shoot down is in its bay instead, 
     fly(sim, 1);
   }
   assert.ok(pulled, 'pulled in');
+  pulled.dock = null;
+  down(sim, pulled);
+  assert.ok(!pulled.alive, 'once');
 });
 
 test('its ward: a named pilot you shoot down is out again in another ship, and your victory over them stays', () => {
-  const sim = battleFor({ side: 'compact', hands: 'average', seed: 3, foe: 'decks:1' });
-  sim.invincible = true;
-  for (let i = 0; i < 100 && !sim.enemies.some((e) => e.pilot && !(e.arrival > 0)); i++) fly(sim, 1);
-  const e = sim.enemies.find((x) => x.pilot), id = e.pilot.id, was = e.dmg.hullMax;
+  const sim = battleFor({ side: 'compact', hands: 'average', seed: 3, foe: 'decks:1' }), e = named(sim), id = e.pilot.id, was = e.dmg.hullMax;
+  Object.assign(e.dmg, { hull: 0.3 * was, shield: 0 });
+  fly(sim, DT);
+  assert.ok(e.dock, 'on the way home');
   e.dmg.hull = 1;
-  e.dmg.shield = 0;
+  shoot(sim, e.flight.position.clone().addScaledVector(e.flight.velocity, 0.03), 1e4);
   for (let i = 0; i < 40 && e.alive; i++) shoot(sim, e.flight.position.clone().addScaledVector(e.flight.velocity, 0.03), 1e4);
   assert.ok(!e.alive, 'down');
   assert.equal(sim.pilotLog[id].downed.by, 'you');
-  let back = false;
-  for (let i = 0; i < 40 && !back; i++) { fly(sim, 1); back = e.alive; }
-  assert.ok(back && e.dmg.hull > 0.5 * was);
+  const elites = { ...sim.elites };
+  assert.ok(Object.values(elites).some((n) => n > 0));
+  for (let i = 0; i < 40 && !e.alive; i++) fly(sim, 1);
+  assert.ok(e.alive && e.dmg.hull > 0.5 * was && !e.dock, 'out to fight');
+  down(sim, e);
+  assert.ok(!e.alive);
+  assert.deepEqual(sim.elites, elites, 'no elite more in your record');
   assert.equal(sim.pilotLog[id].downed.by, 'you');
-  assert.ok(WARD_SHIPS > 0);
+  events(sim, 30);
+  assert.ok(!e.alive, 'once each');
+  assert.ok(sim.enemies.filter((x) => x === e).length <= 1);
 });
 
 test('nothing it does pays or costs you, and what falls with it goes with it', () => {
@@ -181,4 +233,46 @@ test('a wreck its tug brings home patches its worst hurt gun, for no credits of 
   assert.ok(seen.some((e) => e.type === 'oldShipUses' && e.what === 'tug'));
   assert.ok(!seen.some((e) => e.type === 'salvaged'));
   assert.ok(sim.chips >= chips);
+});
+
+test('its Foundry: a fighter that lands comes out with a shield cell, used once its shield is down, and is no elite for it', () => {
+  const sim = battle('foundry'), hurt = () => { for (const e of sim.enemies) if (e.alive && e.carrier === sim.foeShip.id && !e.mount && !e.cell) Object.assign(e.dmg, { hull: 0.2 * e.dmg.hullMax, shield: 1e4 }); };
+  sim.invincible = true;
+  let e = null;
+  for (let i = 0; i < 160 && !e; i++) { hurt(); fly(sim, 1); e = sim.enemies.find((x) => x.alive && x.cell && !x.dock) ?? null; }
+  assert.ok(e && (!e.kit || e.elite || e.pilot));
+  const news = [];
+  e.dmg.shield = 0;
+  fly(sim, DT, (x) => { news.push(x); });
+  assert.ok(e.dmg.shield > 0.9 * e.dmg.shieldMax && !e.cell);
+  e.dmg.shield = 0;
+  fly(sim, DT);
+  assert.ok(e.dmg.shield < 0.1 * e.dmg.shieldMax, 'one');
+  assert.ok([...news, ...events(sim, 12)].some((x) => x.type === 'oldShipUses' && x.what === 'foundry'));
+});
+
+test('its Shelter: near its hull its ships have their shield back twice as fast', () => {
+  /** What the shield of a ship of its gains in half a second, `off` from the hull's middle. */
+  const gains = (how, off) => {
+    const sim = battle(how), e = theirShip(sim) ?? sim.enemies.find((x) => x.alive && x.carrier === sim.foeShip.id && !x.mount), at = sim.foeShip.flight.position.clone().add(new Vector3(0, off, 0));
+    Object.assign(e.dmg, { shield: 1, shieldMax: 1000, regenTimer: 0, regenRate: 25 });
+    for (let i = 0; i < 30; i++) { e.flight.position.copy(at); fly(sim, DT); }
+    return e.dmg.shield - 1;
+  };
+  const plain = gains(null, 300);
+  assert.ok(Math.abs(gains('shelter', 300) / plain - SHELTER_RATE) < 0.05);
+  assert.ok(Math.abs(gains('shelter', 2500) / plain - 1) < 0.05, 'far off, no faster');
+});
+
+test('its tug can be shot, and brings nothing more', () => {
+  const sim = battle('decks:3'), cap = sim.foeShip;
+  let tug = null;
+  for (let i = 0; i < 200 && !tug; i++) { fly(sim, 1); tug = cap.crew.find((c) => c.kind === 'tug' && c.alive) ?? null; }
+  assert.ok(tug, 'out');
+  const out = [];
+  for (let i = 0; i < 40 && tug.alive; i++) { fly(sim, 0.5); out.push(...shoot(sim, tug.flight.position, 1e4)); } // clear of its bay's door
+  assert.ok(!tug.alive);
+  const lost = out.find((x) => x.type === 'explode' && x.role === 'tug' && x.foe);
+  assert.match([messageFor(lost, sim).news].flat()[0].text, /OLD TUG/);
+  assert.ok(!events(sim, 60).some((x) => x.type === 'oldShipUses' && x.what === 'tug'));
 });

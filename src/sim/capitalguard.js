@@ -170,7 +170,7 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
     const s = Math.sign(_a.x) || 1, way = new Vector3(s, 0.25, Math.max(-0.7, Math.min(0.7, _a.z / Math.max(1, Math.abs(_a.x))))).normalize();
     const { x, ys, zs } = LAUNCHERS[cap.design], mouth = (i, into) => hullPoint(cap, _a.set(s * (x + 24), ys[i % zs.length] + 14, zs[i % zs.length]), into);
     for (let i = 0; i < DECOYS; i++) {
-      const g = { id: newId(), kind: 'decoy', alive: true, left: DECOY_TIME, radius: DECOY_SIZE, flight: pose() }, turned = (i - (DECOYS - 1) / 2) * FAN;
+      const g = { id: newId(), kind: 'decoy', alive: true, left: DECOY_TIME, radius: DECOY_SIZE, hit() { g.alive = false; }, flight: pose() }, turned = (i - (DECOYS - 1) / 2) * FAN;
       const dir = way.clone().applyAxisAngle(UP, turned).applyQuaternion(cap.flight.quaternion);
       mouth(i, g.flight.position);
       g.flight.velocity.copy(dir).multiplyScalar(DECOY_SPEED).add(cap.flight.velocity);

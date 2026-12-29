@@ -8,6 +8,8 @@ import { hullGap, nearHull } from './boss.js';
 import { FOUNDRY_EVERY, FOUNDRY_MOST, PULL_HULL, SHELTER_RATE, SHELTER_REACH } from './capitalown.js';
 import { BAY, REPAIR_TIME, RETREAT_AT, works } from './capitalraid.js';
 import { HOME_TIME } from './enemysquad.js';
+import { firedAt } from './capitalflares.js';
+import { segmentSphereHit } from './collision.js';
 import { arriving } from './hyperspace.js';
 import { HURRIED_REPAIR } from './yourcapital.js';
 
@@ -21,8 +23,6 @@ export const MORE_BOMBERS = Object.freeze({
   ships: Object.freeze([{ role: 'gunboat', kind: 'break', flank: -1 }, { role: 'frigate', kind: 'bomb', flank: 1 }].map((s) => Object.freeze({ ...s, job: 'bombing', lead: false, elite: false }))),
 });
 export const MORE_RAIDERS = Object.freeze({ role: 'strafer', count: 2, elite: false });
-/** What the Foundry hands one of its fighters that lands: a seeker, for one shot. */
-export const FOUNDRY_ITEM = Object.freeze({ primary: null, secondaries: Object.freeze(['seeker']), module: null, shield: null, level: 1 });
 /** A wreck its tug brings home mends this share of the hull of its worst hurt gun or bay still standing. */
 export const TUG_MENDS = 0.25;
 /** The comms name what it uses this far apart (s), so that it is a line now and then. */
@@ -33,10 +33,9 @@ export const bought = (improved) => Boolean(improved) && (improved.own.length > 
 
 /**
  * What `cap`, an old ship of yours with the numbers `has` (capitalstate.js capitalPerks), does with what you bought. `world`: `{ sim, emit,
- * takeIn(ship), arm(ship, kit) }`: a ship of its fleet's or its squadron's put at the mouth of its nearest bay on its way in (false:
- * none stands), and armed with a kit.
+ * takeIn(ship) }`: a ship of its fleet's or its squadron's put at the mouth of its nearest bay on its way in (false: none stands).
  */
-export function createOldShip(cap, has, { sim, emit, takeIn, arm }) {
+export function createOldShip(cap, has, { sim, emit, takeIn }) {
   const { own } = has, said = new Set(), toSay = [];
   let quiet = 0, warded = 0, pulled = false, made = 0, ready = 0;
   /** `what` it uses is to be told, once a sector. */
@@ -44,6 +43,16 @@ export function createOldShip(cap, has, { sim, emit, takeIn, arm }) {
     if (said.has(what)) return;
     said.add(what);
     toSay.push({ type: 'oldShipUses', capital: cap.id, what, ...more });
+  }
+  /** What it has out that is no hull (its decoys, drones and tug) and lies within `pad` of the way from `from` to `to` is hit by `shot`: whether any was. */
+  function meets(from, to, pad, shot) {
+    let met = false;
+    for (const list of [cap.guards, cap.crew]) for (const g of list) {
+      if (!g.alive || !g.hit || segmentSphereHit(from, to, g.flight.position, g.radius + pad) === null) continue;
+      g.hit(shot);
+      met = true;
+    }
+    return met;
   }
   const standing = () => cap.alive && !cap.core && !cap.crippled && !arriving(cap);
   /** Whether `e` is one of its pilots of note: named, an elite, or the leader of a group. */
@@ -57,18 +66,19 @@ export function createOldShip(cap, has, { sim, emit, takeIn, arm }) {
   };
   return {
     told,
+    meets,
     /** One of its fighters turns for a bay at this share of its hull. */
     retreatAt: has.service < 1 ? SPARES_RETREAT : RETREAT_AT,
     /** How long one is mended aboard, and one of its named pilots. */
     repair: has.quick ? HURRIED_REPAIR : REPAIR_TIME,
     homeTime: has.quick ? (HOME_TIME * HURRIED_REPAIR) / REPAIR_TIME : HOME_TIME,
-    /** `e` is out of its bay, `spec` as it was sent: at full speed off the rails, the plates on its leaders, an item in its rack. */
+    /** `e` is out of its bay, `spec` as it was sent: at full speed off the rails, the Foundry's shield cell in its rack. */
     launched(e, spec, out) {
       if (has.rails) {
         e.flight.velocity.addScaledVector(out, Math.max(0, e.params.boostSpeed - e.flight.velocity.dot(out)));
         told('rails');
       }
-      if (spec?.item) arm(e, FOUNDRY_ITEM);
+      e.cell = spec?.item === true;
       if (has.quick && spec?.mended) told('quick');
     },
     /** …and once it is known for what it is (an elite, a leader): its crews have clamped plates on it. */
@@ -79,12 +89,11 @@ export function createOldShip(cap, has, { sim, emit, takeIn, arm }) {
     },
     /** What stands before the hull of `e` as a blow lands `at` a point of it or comes `from` a way (damage.js `catches`), or null. */
     plated: (e, at, from, burns) => (!burns && (at || from) && e.plates?.some((l) => l > 0) ? catches(e, at, from) : null),
-    /** One of its fighters is aboard to be mended: whether the Foundry has an item for it. */
+    /** One of its fighters is aboard to be mended: whether the Foundry has an item for it, a shield cell it uses once its shield is down. */
     landed() {
       if (!own.foundry || made === FOUNDRY_MOST || sim.time < ready) return false;
       made++;
       ready = sim.time + FOUNDRY_EVERY;
-      told('foundry');
       return true;
     },
     /** What came of a hit on `e`, `r` (damage.js applyDamage's): the first of its pilots of note to be shot down is in its bay instead. */
@@ -121,6 +130,18 @@ export function createOldShip(cap, has, { sim, emit, takeIn, arm }) {
         else d.shield = Math.min(d.shieldMax, d.shield + (SHELTER_RATE - 1) * d.regenRate * dt);
         told('shelter');
       }
+      if (made > 0) for (const e of sim.enemies) if (e.cell && e.alive && e.dmg.shield <= 0) {
+        e.cell = false;
+        e.dmg.shield = e.dmg.shieldMax;
+        told('foundry');
+      }
+      sim.ordnance.forEachActive((o) => {
+        if (o.kind === 'missile' && firedAt(cap, sim, o) && meets(o.prev, o.pos, 0, o)) {
+          emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
+          sim.ordnance.kill(o);
+        }
+      });
+      if (!cap.alive || cap.core) toSay.length = 0; // it is past using anything
       quiet -= dt;
       if (toSay.length === 0 || quiet > 0 || sim.opening) return;
       quiet = TOLD_EVERY;

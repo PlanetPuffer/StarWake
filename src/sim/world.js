@@ -1096,7 +1096,7 @@ export function createSim({
       callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
       leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
       holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
-      attacker: undefined, attackedAt: undefined, keeps: undefined, raider: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, raider: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined, cell: undefined, second: undefined,
     };
   }
 
@@ -1408,6 +1408,7 @@ export function createSim({
     cleared: false,     // every wave of this sector was cleared (a fleet battle: won)
     battleOver: null,   // a fleet battle's end, 'won' or 'lost' (see endBattle): what the run books it by (see run.js)
     battleLeft: null,   // what it left broken of your capital, read as a bar fell (see capitalstate.js brokenBy), or null
+    foes: sector?.battle || sector?.capital ? sector.foes ?? null : null, // what is known of the navies' ships, with one of them to fight here (see capitalstate.js foesOf)
     yours: sector?.yours ?? WHOLE_PERKS, // the numbers of your side's capital as the run has it (see capitalstate.js capitalPerks)
     foeShip: null,      // the enemy's capital in a battle or a raid, kept once it is gone (see capitalstate.js scarsAfter)
     opening: null,      // a fleet battle's opening while it runs, `{ phase: 'warp' | 'bay', t, held }` (see stepOpening), else null
@@ -5969,7 +5970,7 @@ export function createSim({
         const f = player.flight;
         if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
         sim.kills++;
-        if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
+        if (ship.kit && !ship.second) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
         scoreKill(ship);
         yourKill(ship);
       }
@@ -7857,7 +7858,7 @@ export function createSim({
   /** What works against you on the enemy's capital `cap`, with the numbers `has` (capitalstate.js meetShip), its plates toward `foe`; null with nothing bought for it. */
   function oldShipOf(cap, has, foe) {
     if (!bought(cap.improved)) return null;
-    const ship = createOldShip(cap, has, { sim, emit, takeIn, arm: armKit });
+    const ship = createOldShip(cap, has, { sim, emit, takeIn });
     const world = { sim, newId: () => nextId++, cover: coverAgainst, emit: (ev) => emit({ ...ev, foe: true }), home: ship.salvaged };
     return { cap, ship, craft: createCrew(cap, has.crew, world), guards: createGuards(cap, has.guards, foe, world) };
   }
@@ -8394,6 +8395,7 @@ export function createSim({
     Object.assign(e.dmg, { hull: e.dmg.hullMax, shield: e.dmg.shieldMax, dead: false });
     Object.assign(e, { alive: true, stun: 0, mind: createMind(), order: null });
     e.pilot.pulled = false;
+    if (e.pilot.warded) Object.assign(e, { second: true, dock: null, terms: undefined }); // in their second ship (see oldship.js wards): to fight, and it counts for no elite more
     if (e.strike) e.strike = createStrike();
     e.ai.quarry = null;
     armKit(e, e.kit.plan);
@@ -12545,6 +12547,7 @@ export function createSim({
     } else _to.lerp(_from, 1 - reach);
     if (owner !== 'enemy' && sim.works?.includes(met)) hurtOn(met, shooter.id, sim.time);
     if (owner !== 'enemy' && (met?.kind === 'plate' || met?.kind === 'platform')) met.struck({ owner, damage }); // one of a capital's (capitalguard.js)
+    if (owner !== 'enemy') old?.ship.meets(_from, _to, st.beamRadius, { owner, damage });
     if (owner !== 'enemy') sim.swarm?.beam(_from, _to, damage, shooter.id);
     sim.traffic?.beam(_from, _to, st.beamRadius, damage);
     const hits = [];
