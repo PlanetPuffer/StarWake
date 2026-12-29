@@ -54,6 +54,7 @@ export const DEBUG_ROWS = Object.freeze([
   { dock: true, label: 'Shift+B', keys: { KeyB: ['base'] }, text: 'In the dock between runs: your base behind it as it starts, then in the middle, full and broken, then as it starts again' },
   { tab: true, label: 'Tab+W', keys: { KeyW: ['given'] }, text: 'The Starwake yours, and this sector again flying it; again: not yours, in the Wayfarer' },
   { dock: true, label: 'Shift+I', keys: { KeyI: ['satellite'] }, text: 'In the dock between runs: the next satellite over your base (View city, Satellite), levels I to IV, each broken, none; your own base is untouched' },
+  { dock: true, label: 'Shift+G', keys: { KeyG: ['garage'] }, text: 'In the dock between runs: the Garage for sale on the base’s screen, with its vehicles, till the page is loaded again (they do not fight yet); what you buy stays yours' },
   { dock: true, label: 'Shift+W', keys: { KeyW: ['given'] }, text: 'In the dock between runs: the Starwake yours and chosen, as the end of the story will give it; again: not yours' },
   { tab: true, label: 'Tab+R', keys: { KeyR: ['fill'] }, text: 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)' },
   { tab: true, label: 'Tab+B', keys: { KeyB: ['beacon', {}] }, text: 'Call a beacon wing, spending no beacon (an elite one at its odds)' },

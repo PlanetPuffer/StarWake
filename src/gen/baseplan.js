@@ -242,6 +242,10 @@ export const WAYS = Object.freeze([
   ['north-east', 4, 2, [[324, -463], [290, -132], [258, -115], [242, -107], [220, -45], [189, -33], [141, -33]]],
   ['north-west', 7, 2, [[-212, -524], [-305, -119], [-274, -99], [-259, -89], [-225, -5], [-141, -3]]],
 ].map(([from, section, breach, points]) => Object.freeze({ from, section, breach, points })));
+/** The same ways with the Garage on its lot (garageplan.js), which is where the last of them came in: that one breaks the same section further north and goes round it. Each keeps its number. `garage`: it stands there. */
+export const WAYS_BY_GARAGE = Object.freeze(WAYS.map((way) => Object.freeze({ ...way, garage: true, ...(way.from === 'north-west' && { points: [[-212, -524], [-270, -172], [-243.8, -146.5], [-227, -135], [-201, -101], [-186, -89], [-128, -62]] }) })));
+/** Which of either it is. */
+export const wayNumber = (way) => (way.garage ? WAYS_BY_GARAGE : WAYS).indexOf(way);
 const LANE = 42; // units either side of a way outside the wall that are kept bare: the lane furthest off its middle (sim/basevehicles.js), and half of who drives it
 /** Whether (x, z) is within `by` of a way outside the wall. */
 const onWay = (x, z, by) => WAYS.some(({ breach, points }) => points.some(([ax, az], i) => {

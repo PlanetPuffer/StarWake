@@ -1121,6 +1121,7 @@ export const SCENES = {
       const stay = (s) => { for (let i = 0; i < s * 60; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, p, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } };
       stay(4); if (!sim.walls.some((w) => w.up)) throw new Error('no wall up'); c.ship.dmg.hull = ${left} * c.ship.dmg.hullMax; stay(2); }`])),
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
+  garage: `sw.showBase('fullgarage', 'garage');`, garagelift: `sw.showBase('fullgarage', 'garagelift');`, garagecity: `sw.showBase('fullgarage', 'cityfar');`, garagebare: `sw.showBase('full', 'garage');`, // the Garage, six vehicles in it (garagebare: the same view of a base without)
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
   // The same with four outposts at IV on their hills: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.

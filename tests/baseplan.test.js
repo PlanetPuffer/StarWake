@@ -95,9 +95,9 @@ test('the four hills for the outposts: where the owner agreed to them, level ove
 });
 
 test('a way from every landing ground to each section it faces, and on to the tower, over level ground and round what stands there', () => {
-  assert.deepEqual(B.WAYS.map((w) => `${w.from} ${w.section}`), B.LANDINGS.flatMap((l) => l.faces.map((f) => `${l.id} ${f}`)));
-  for (const w of B.WAYS) {
-    const name = `${w.from} ${w.section}`, from = B.LANDINGS.find((l) => l.id === w.from), last = w.points.at(-1), gap = w.points[w.breach];
+  for (const ways of [B.WAYS, B.WAYS_BY_GARAGE]) assert.deepEqual(ways.map((w) => `${w.from} ${w.section}`), B.LANDINGS.flatMap((l) => l.faces.map((f) => `${l.id} ${f}`)));
+  for (const w of [...B.WAYS, ...B.WAYS_BY_GARAGE]) {
+    const name = `${w.from} ${w.section}${w.garage ? ' by the Garage' : ''}`, from = B.LANDINGS.find((l) => l.id === w.from), last = w.points.at(-1), gap = w.points[w.breach];
     assert.deepEqual(w.points[0], [from.x, from.z], name);
     assert.ok(Math.hypot(...last) <= B.TOWN_FOOT + 10, `${name} ends ${Math.hypot(...last)} out`);
     assert.ok(B.offWall(...gap) < 1.5, `${name} meets the wall ${B.offWall(...gap)} off`);
@@ -114,7 +114,7 @@ test('a way from every landing ground to each section it faces, and on to the to
 });
 
 test('a vehicle has far to go to the wall, by open ground as wide as it is, where no tree grows', () => {
-  for (const w of B.WAYS) {
+  for (const w of [...B.WAYS, ...B.WAYS_BY_GARAGE]) {
     const name = `${w.from} ${w.section}`, before = w.points.slice(0, w.breach + 1);
     let long = 0;
     for (let i = 1; i < before.length; i++) {

@@ -57,7 +57,7 @@ import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
-import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
+import { GARAGE_SALE, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { begunAt, knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
@@ -2221,6 +2221,7 @@ const DEBUG_COMMANDS = {
   given: debugGiven,
   base: debugBase,
   satellite: () => debugSatellite(),
+  garage: () => { GARAGE_SALE.open = true; },
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
@@ -2555,6 +2556,8 @@ window.starwake = {
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
+  /** Debug: the Garage and its vehicles for sale on the base's screen, or not (`showBase('garage3')` and the like show one: render/base/showing.js). */
+  garage(open = true) { GARAGE_SALE.open = open; },
   /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none). */
   satellite(level, broken = false) { debugSat = level ? { level, ...(broken && { broken }) } : null; },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as fronts.js FRONT_PLACES, `walker` a great walker's shape (walkerplan.js), or false for none. */
