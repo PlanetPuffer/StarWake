@@ -24,6 +24,8 @@ export function createWaves(list, { first, lasts, breath, share = 0 }, rng, { se
     get breath() { return wave > 0 && clock < 0; },
     /** The wave that is on, or that the breath is before, from 0. */
     get wave() { return wave; },
+    /** The wave that is on, all of it out, counts as over: the breath before the next begins with the next step. */
+    hurry() { if (lot >= list[wave].length) clock = Math.max(clock, lasts); },
     /** A step of `dt` with `standing` of theirs left, in the air or on the ground; `room(count)`: whether so many more may come now. */
     step(dt, standing, room) {
       clock += dt;

@@ -197,7 +197,10 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   function falls(p, a) {
     words.say(a.prey ? SAID.taken : SAID.lost);
     turns(p, a);
-    if (a.prey) gives(goal(a));
+    if (!a.prey) return;
+    const next = goal(a);
+    gives(next);
+    if (next === places[PLACES - 1]) armies[1].forces.waves.hurry(); // (only their last is left: they do not wait to send whoever is next)
   }
   /** `p` is the next before your army, and you have broken what held it: theirs falls back from it. */
   function gives(p) {

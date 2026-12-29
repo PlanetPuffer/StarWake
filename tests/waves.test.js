@@ -71,3 +71,21 @@ test('a lot may set out in the breath: so long before its wave begins, no sooner
   const late = on({}, { room: (t, sent) => sent !== 1 || t > 100 });
   assert.ok(late.at[0] > 70 && Math.abs(late.at[2] - late.at[0] - 20) <= DT && Math.abs(late.at[1] - late.at[0] - 15) <= DT, `${late.at}`);
 });
+
+test('hurried, a wave that is all out counts as over: the breath before the next begins, and nothing is skipped; one with a lot still to come takes no notice', () => {
+  const sent = [], told = [], waves = createWaves([[one(2), one(2, 5)], [one(3)]], { first: 0, lasts: 35, breath: [10, 10] }, createRng(1), { send: (l, w) => sent.push(w), told: (w) => told.push(w) });
+  const run = (seconds) => { for (let t = 0; t < seconds; t += DT) waves.step(DT, 4, () => true); };
+  run(2);
+  waves.hurry();
+  run(2);
+  assert.deepEqual([sent, told], [[0], []]);
+  run(4);
+  waves.hurry();
+  run(1);
+  assert.deepEqual([sent, told], [[0, 0], [1]]);
+  run(12);
+  assert.deepEqual(sent, [0, 0, 1]);
+  waves.hurry(); // (the last: nobody is to come)
+  run(5);
+  assert.ok(waves.spent);
+});
