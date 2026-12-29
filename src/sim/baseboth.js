@@ -16,12 +16,12 @@ import { CRUISER_OF } from '../gen/cruiserplan.js';
 /** Its dropships, by size, beside the cruiser (at sector 7 three, where two fewer than an attack's would leave two), and in how many waves. */
 const LEAST = 3, WAVES = Object.freeze({ assault: 3, siege: 4 });
 export const bothDrops = (s, size) => Math.max(LEAST, drops(s, size) - ABOVE_WORTH);
-export const bothWaves = (s, size, n = bothDrops(s, size)) => wavesOf(s, size, PACE.next, n, WAVES[size]);
+export const bothWaves = (s, size, n = bothDrops(s, size)) => wavesOf(s, size, PACE.next[size], n, WAVES[size]);
 /**
  * The clock of the waves, in s: a dropship `crosses` from where it sets out above to the way down, the first of them, already `begun` that far, `first` s after you arrive; a wave ends `lasts` after it set out, whatever has become of it
- * (`BY_CLOCK`: so much of it stands, for waves.js), and the next sets out a `breath` later: the attack is as long wherever you fight it. `next`: between two of a wave.
+ * (`BY_CLOCK`: so much of it stands, for waves.js), and the next sets out a `breath` later: the attack is as long wherever you fight it. `next`: between two of a wave; a siege's come one by one, for a base alone cannot meet two and then two again.
  */
-export const PACE = Object.freeze({ crosses: 46, first: 2, begun: 0.35, lasts: Object.freeze({ assault: 84, siege: 84 }), breath: 12, next: 8 });
+export const PACE = Object.freeze({ crosses: 46, first: 2, begun: 0.35, lasts: Object.freeze({ assault: 84, siege: 80 }), breath: 12, next: Object.freeze({ assault: 8, siege: 28 }) });
 export const BY_CLOCK = Infinity;
 /** …as waves.js takes it. */
 export const wavesAt = (size) => ({ first: PACE.first, lasts: PACE.lasts[size], breath: [PACE.breath, PACE.breath] });
