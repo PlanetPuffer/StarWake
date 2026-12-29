@@ -33,7 +33,7 @@ for (const [what, { at, stage, word, who, gone, off }] of Object.entries(ATTACKS
   test(`${what}: none begins at one cloaked, and one that had not gone is called off as you cloak`, () => {
     const cloak = { stage, wants: [what], loadout: { modules: [{ id: 'cloak', level: 5 }] } }, keys = { modules: [true, false] };
     const m = meet(at, cloak);
-    m.ai[what].wait = 1;
+    (what === 'line' ? m.ai.waves : m.ai[what]).wait = 1;
     on(m, 0.5);
     on(m, 0.1, () => false, { keys });
     assert.ok(m.sim.player.unseen);

@@ -27,8 +27,8 @@ const STEELS = [[0.75, 0.8, 0.88], [0.42, 0.45, 0.5], [0.72, 0.36, 0.22], [0.95,
 
 /** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone, brighter as its turn comes; how far each drum is round, and which of its tubes are empty; how far her hatch is open, its lamps lit. */
 export function poseBarge(fittings, rows, { ai }) {
-  const { grip: beam, scrap, rockets, line } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
-  Object.assign(fittings.hatch, { open: line.open, heat: line.open > 0 ? 1 : 0 });
+  const { grip: beam, scrap, rockets, hatch } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
+  Object.assign(fittings.hatch, { open: hatch.open, heat: hatch.open > 0 ? 1 : 0 });
   for (const { part, state } of rows) {
     if (part.role === 'catchbeam') state.heat = Math.max(DARK, charge);
     else if (part.role === 'scrapbank') state.heat = GLOWS * (scrap.tell > 0 ? 1 - scrap.tell / SCRAP.tell : Math.max(0, 1 - (scrap.blasts.at(-1)?.t ?? 1) / 0.5));

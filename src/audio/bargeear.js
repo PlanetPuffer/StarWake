@@ -1,5 +1,5 @@
 // When a prison barge is heard, by its events: its holding beam's line, the beam, being held and coming loose, its scrap guns, and its
-// rocket drums: a rocket gone, a drum empty, one spinning up for a corkscrew, its line laid; her riot line: the alarm as her hatch opens, each row
+// rocket drums: a rocket gone, a drum empty, one spinning up for a corkscrew, its line laid; her riot line and her elites: the alarm as her hatch opens, each row
 // away, the plates closing up, a plate broken off, the line broken up; her broadside: her windows lighting, a tap as it is laid, its shots; her fire
 // drums: the rack, and each one gone. (One going off is the world's own burst.) Its sounds are ones the game has.
 import { BROADSIDE } from '../sim/bargebroadside.js';
@@ -25,6 +25,7 @@ export function createBargeEar(audio, heard) {
     winds: (ev) => audio.boostTell(SCRAP.tell, mine(ev)),
     scrap: (ev) => { audio.explosion(14, heard(ev.pos, YOURS)); audio.doorsJam(heard(ev.pos)); },
     riot: (ev) => audio.siren(mine(ev)),
+    elites: (ev) => audio.siren(mine(ev)),
     launch: (ev) => audio.foe('explosive', heard(ev.pos)),
     wall: (ev) => audio.cageShuts(mine(ev)),
     plate: (ev) => audio.plateOff(heard(ev.pos)),

@@ -48,7 +48,7 @@ begins on somebody she holds.
 | 1 | holding beam, scrap guns, rocket drums | |
 | 2 | the riot line (a wave), broadside from the cell windows | all of 1 |
 | 3 | the elites (a wave), corkscrew of rockets, fire drums | all of 2, faster |
-| 4 | the scrap storm, one block broken off | beam and drums faster, no more waves |
+| 4 | the scrap storm, one block broken off | beam and drums faster, the waves going on |
 
 ### Starting numbers
 
@@ -80,10 +80,13 @@ And the emitter can be shot off for good.
 
 ## 5. Her waves
 
-- **The riot line** (PR 3): in stages 2 and 3, the first 1 to 3.5 s into stage 2, another 34 s after the last has none left. Six or seven small rogue ships, up to nine from sector 8 where the field has room, come out of the hatch at the back of her yard three
+- **When** (PR 4; the owner, 29 Dec, after the films: "Make it harder by having more rounds of riot ships and elites"): from stage 2 to the last, the first 0.5 to 2 s in, either of the two, then turn about. The next comes 11 s after the last
+  began or as soon as that is down to one ship, whichever is later; smaller where the field has little room (no line under four, no fewer than two elites).
+- **The riot line** (PR 3): Six or seven small rogue ships, up to nine from sector 8 where the field has room, come out of the hatch at the back of her yard three
   abreast, draw up side by side over her, 20 apart, and come on at 62 a second behind riot plates, turning slowly (0.32 a second), firing within 480. A plate stops 65% of what comes from within 65 degrees of its ship's nose, up to 26 before the sector's
   scale, and breaks. With three down, or 18 s after it drew up, the line breaks up, the plates are let go, and those left fight as any rogue does.
-- **The elites** (PR 4): two, flying as a pair, their ships drawn from the rogues' own pool each time. (The pair is our pick, for the owner to confirm.)
+- **The elites** (PR 4): two, flying as a pair, three from sector 8, their ships drawn from the rogues' own pool each time, each with an elite's hull and kit, out of the same hatch. They go for one ship together, you or a
+  squadmate, whoever hurts her most first; whoever hits one of them has the other after them for 4 s; and one left more than 320 behind closes up.
 
 ## 6. The whole squadron
 
@@ -110,7 +113,6 @@ PR 5), met by a route card from sector 4. Until then a debug key alone brings he
 
 ## 10. Open with the owner
 
-- The elites as a pair (section 5).
 - Her size: 1,030 long, as on the film, is longer than a capital ship.
 - The emitter stands higher than on the film, on a tower: at the film's height its level shots went through her own gantries.
 - Where she is met (section 8).
@@ -187,3 +189,12 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 - **A frame** at 1728x1000, ratio 2: 5.8 ms on High and 2.2 on Low with her line out and her broadside in the air, 6.5 and 2.3 with your eye among six fires (whole and quiet, 5.8 and 2.3; 12 is the most). No frame is late as the first line, broadside or fire
   drums come (`bossframes`, High and Low). Every other fight is the same to the last bit (`simtrace`).
 - **Rocks**: in 20 real sectors with nobody shooting, 4 of 132 in the line were lost to rocks on their way at you, and no line broke up for it.
+
+**PR 4, first part** (branch `barge-elites`): the elites (`src/sim/bargeelites.js`) and more rounds of both waves (`bargewaves.js`), by one hatch (`bargehatch.js`). Rulings and figures:
+
+- **Which ships**: of the rogues' mix at that depth, those that carry an elite's kit and pick whom they fight: dart, strafer, rammer, gunboat, frigate. A sniper, a minelayer and a shielder pick nobody, and so would never go for a squadmate.
+- **Only the riot line takes a turn** among what holds or closes a way, and one that is due has the next (`bargeturns.js waitsFor`): else her other attacks could keep it waiting. The elites close nothing and take none.
+- **A line of four or five** breaks up with all but two down, not three. Each place in either wave pays once, however often it comes. The one left of a pair joins the next.
+- **Harder**, `bossfights.mjs barge --waves --taken`, 3 seeds, a pilot who never dodges and shoots a wave that comes near before her: hull lost a minute by a full kit 293 before and 385 now at sector 4, 332 and 394 at sector 8; by the
+  stock ship 138 and 438, 123 and 813. Two or three lines and two or three rounds of elites a fight (before, one line).
+- **Her length**: 2,000 of hull, 2,450 from sector 8 (1,800 and 2,200). Full kits 52 to 74 s so flown, 40 to 60 by one who shoots only at her; stock 181 and 296 s, 81 and 96. To be set again once her storm is in.

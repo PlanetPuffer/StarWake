@@ -29,7 +29,7 @@ for (let t = 0; t < seconds; t += DT) {
     if (e.type === 'playerHit') harm++;
     if (e.type !== 'barge') continue;
     counts[e.what] = (counts[e.what] ?? 0) + 1;
-    if (['finds', 'winds', 'opens', 'spins', 'lights', 'rattles', 'riot', 'wall', 'breaks', 'early'].includes(e.what)) log.push(`${t.toFixed(1)} ${e.what}${e.mate !== undefined ? ' (a wingman)' : ''}`);
+    if (['finds', 'winds', 'opens', 'spins', 'lights', 'rattles', 'riot', 'elites', 'wall', 'breaks', 'early'].includes(e.what)) log.push(`${t.toFixed(1)} ${e.what}${e.mate !== undefined ? ' (a wingman)' : ''}`);
   }
   most = Math.max(most, sim.enemies.filter((e) => e.alive && (!e.mount || e.ai?.ride < Infinity)).length);
 }

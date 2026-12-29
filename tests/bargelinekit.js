@@ -8,12 +8,14 @@ const FAR = 1e9;
 /** She at rest in the middle, you at `at`, which stays by her, in `stage`; `wants` (keys of her `ai`) are the attacks that may begin; `wing` squadmates with you. */
 export function meet(at, { stage = 2, wants = [], sector = 4, seed = 3, loadout = {}, wing = 0 } = {}) {
   const sim = wing ? winged(wing, seed) : arena(loadout, {}, seed), boss = sim.spawnBoss(V(), 'barge'), { ai } = boss;
-  sim.sector = sector;
+  sim.sector = sim.curve = sector;
   for (const s of [boss, ...boss.parts]) s.arrival = 0;
   boss.flight.quaternion.identity();
   sim.invincible = false;
   Object.assign(sim.player.dmg, { shield: 0, shieldMax: 0, hull: FAR, hullMax: FAR });
-  for (const k of ['turnIn', 'scrap', 'grip', 'rockets', 'broadside', 'fuel', 'line']) ai[k].wait = wants.includes(k) ? 0 : FAR;
+  for (const k of ['turnIn', 'scrap', 'grip', 'rockets', 'broadside', 'fuel']) ai[k].wait = wants.includes(k) ? 0 : FAR;
+  const wave = ['line', 'elites'].find((k) => wants.includes(k));
+  Object.assign(ai.waves, { kind: wave ?? 'line', wait: wave ? 0 : FAR });
   ai.rockets.winds = FAR;
   boss.phase = stage;
   boss.dmg.hull = boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01);

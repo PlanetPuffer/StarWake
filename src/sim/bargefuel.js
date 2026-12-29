@@ -54,7 +54,7 @@ export function stepFuel(ship, sim, dt, io, { told, turnOf }) {
   if (fuel.t < F.tell) return;
   const gone = F.each - fuel.left;
   if (fuel.left > 0 && fuel.t >= F.tell + gone * F.apart) {
-    const f = io.aim(who), from = rackEnd(ship, new Vector3()), to = io.ahead(f.position, f.velocity, turnOf(who), F.rolls * 0.8, new Vector3()), way = _u.copy(to).sub(from).normalize();
+    const f = io.aim(who), from = rackEnd(ship, new Vector3()), to = io.ahead(f.position, f.velocity, turnOf(ai, who), F.rolls * 0.8, new Vector3()), way = _u.copy(to).sub(from).normalize();
     // The first where they are bound, the rest round it across her line to them, never so near each other that they close it.
     const a = gone * 2.4 + fuel.out.length, wide = F.spread * Math.sqrt(gone / (F.each - 1)), side = _v.set(0, 1, 0).cross(way).normalize();
     to.addScaledVector(side, wide * Math.cos(a)).addScaledVector(_off.crossVectors(way, side), wide * Math.sin(a)).addScaledVector(way, (gone % 3 - 1) * 30);

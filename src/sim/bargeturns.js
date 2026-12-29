@@ -6,13 +6,15 @@ import { Vector3 } from 'three';
 /** Seconds between the end of one and the next; and after so long the same one may come again at the same ship with nothing else between. */
 export const TURNS = Object.freeze({ gap: 1.2, again: 9 });
 /** `on`: what is under way; `last`, `who`: the last thing she began and at whom; `ended`: when the last of these was over;
- * `before`: the last thing before what is under way, and at whom. */
-export const createTurns = () => ({ on: null, last: null, who: null, ended: -Infinity, before: { last: null, who: null } });
+ * `before`: the last thing before what is under way, and at whom; `next`: what the next turn is kept for, till the time `till`. */
+export const createTurns = () => ({ on: null, last: null, who: null, ended: -Infinity, before: { last: null, who: null }, next: null, till: -Infinity });
 
 /** Whether `what` may begin at `who` now, at `time`. */
-export const mayBegin = (turns, what, who, time) => turns.on === null && time - turns.ended >= TURNS.gap && (turns.last !== what || turns.who !== who || time - turns.ended >= TURNS.again);
+export const mayBegin = (turns, what, who, time) => turns.on === null && time - turns.ended >= TURNS.gap && (turns.next === what || time >= turns.till) && (turns.last !== what || turns.who !== who || time - turns.ended >= TURNS.again);
+/** `what` is ready but for its turn: the next is its, for as long as this is said every step. */
+export const waitsFor = (turns, what, time) => { Object.assign(turns, { next: what, till: time + 0.1 }); };
 /** `what` begins at `who`. */
-export const begins = (turns, what, who) => { Object.assign(turns, { before: { last: turns.last, who: turns.who }, on: what, last: what, who }); };
+export const begins = (turns, what, who) => { Object.assign(turns, { before: { last: turns.last, who: turns.who }, on: what, last: what, who, next: null, till: -Infinity }); };
 /** What was under way is called off before it did anything: no turn was taken. */
 export const calledOff = (turns) => { Object.assign(turns, { on: null, ...turns.before }); };
 /** A blast of scrap or a salvo at `who` comes between two of the others. */

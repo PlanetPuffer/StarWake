@@ -6,7 +6,7 @@ import { createBargeEar } from '../src/audio/bargeear.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { BROADSIDE } from '../src/sim/bargebroadside.js';
 import { FIRE_DRUMS } from '../src/sim/bargefuel.js';
-import { RIOT } from '../src/sim/bargeriot.js';
+import { RIDES } from '../src/sim/bargehatch.js';
 import { messageFor } from '../src/ui/messages.js';
 import { V, bolts, meet, on } from './bargelinekit.js';
 
@@ -19,7 +19,8 @@ function heard(ev) {
 const lasts = ([name, args]) => (typeof SOUNDS[name].dur === 'function' ? SOUNDS[name].dur(...args) : SOUNDS[name].dur);
 /** Each attack: its warning, where one stands for it, from which stage, how long it warns, and whether it has begun to hurt. */
 const ATTACKS = {
-  line: { warns: 'riot', at: V(620, 60, -420), stage: 2, tell: RIOT.opens, does: ['launch', 'wall'], hurts: (m) => m.ai.line.ships.length > 0 },
+  line: { warns: 'riot', at: V(620, 60, -420), stage: 2, tell: RIDES.opens, does: ['launch', 'wall'], hurts: (m) => m.ai.line.ships.length > 0 },
+  elites: { warns: 'elites', at: V(620, 60, -420), stage: 2, tell: RIDES.opens, does: ['launch'], hurts: (m) => m.ai.elites.ships.length > 0 },
   broadside: { warns: 'lights', at: V(420, -20, 0), stage: 2, tell: BROADSIDE.tell, does: ['window'], hurts: (m) => bolts(m.sim).length > 0 },
   fuel: { warns: 'rattles', at: V(0, 60, 800), stage: 3, tell: FIRE_DRUMS.tell, does: ['rolls'], hurts: (m) => m.ai.fuel.out.length > 0 },
 };
@@ -50,6 +51,9 @@ test('each has a sound of its own; for a squadmate it is no louder than he is ne
     assert.equal(place.least, 0);
     assert.equal(messageFor(ev, sim).news.text, `${words} ON WREN`);
   }
+  const elites = { type: 'barge', what: 'elites', pos: V(), mate: 7 };
+  assert.equal(heard(elites)[0][0], heard({ ...elites, what: 'riot' })[0][0], 'one hatch, one alarm');
+  assert.equal(messageFor(elites, sim).news.text, 'ELITES ON WREN');
   for (const what of ['finds', 'winds', 'spins', 'laid']) for (const [name] of heard({ type: 'barge', what, pos: V() })) assert.ok(!signs.has(name), `${what} sounds as another`);
   assert.equal(signs.size, 3);
 });

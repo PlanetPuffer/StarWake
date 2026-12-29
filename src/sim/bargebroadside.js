@@ -80,7 +80,7 @@ export function stepBroadside(ship, sim, dt, io, { told, turnOf }) {
   if (!b.laid) {
     if (!who.alive || !io.may(who) || (who === sim.player && !ai.seen)) return void over(); // they slipped out of sight: her windows go dark
     const f = io.aim(who);
-    io.ahead(f.position, f.velocity, turnOf(who), Math.max(0, tell - b.t) + runs / 2 + f.position.distanceTo(ship.flight.position) / speed / 2, b.at);
+    io.ahead(f.position, f.velocity, turnOf(ai, who), Math.max(0, tell - b.t) + runs / 2 + f.position.distanceTo(ship.flight.position) / speed / 2, b.at);
     if (b.t < tell - B.stands) return;
     b.laid = true;
     told(ai, 'aimed', b.at, who);

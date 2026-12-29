@@ -69,9 +69,9 @@ function windsClear(ship, from, way, far, own) {
   return true;
 }
 
-/** Her drums a step on. `lay(ship, part, at, dt)` turns one toward `at`, how far off it it is left; `heldBy(who)`: her beam has them, or a line on them. The rest as bargefight.js stepBarge has it, with `send(ship, spec)`, a rocket into the world, and `gone(o, at)`, one that goes off at `at`, harmless. */
+/** Her drums a step on. `lay(ship, part, at, dt)` turns one toward `at`, how far off it it is left; `heldBy(ai, f)`: her beam has them, or a line on them. The rest as bargefight.js stepBarge has it, with `send(ship, spec)`, a rocket into the world, and `gone(o, at)`, one that goes off at `at`, harmless. */
 export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
-  const { ai } = ship, r = ai.rockets, { screw } = r, drums = ship.parts.filter((p) => p.role === 'rocketdrum'), stage = stageOf(ship);
+  const { ai } = ship, r = ai.rockets, { screw } = r, drums = (ai.drums ??= ship.parts.filter((p) => p.role === 'rocketdrum')), stage = stageOf(ship);
   stepFlying(ship, r, dt, io);
   if (screw.mode === 'flies' && (screw.left -= dt) <= 0) screw.mode = 'rest';
   r.winds -= dt;
@@ -139,7 +139,7 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
         _way.copy(f.position).sub(p.flight.position).normalize();
         return bears(ship, p, f.position, ROCKETS.pad, i) && windsClear(ship, _to.copy(p.flight.position).addScaledVector(_way, 30), _way, f.position.distanceTo(p.flight.position) + 120, i);
       };
-      const who = markFor(ship, sim, 'corkscrew', { seen: ai.seen, may: (f) => !heldBy(f) && !hemmed(ai, f) && drumFor(f, CORKSCREW, sees) >= 0 });
+      const who = markFor(ship, sim, 'corkscrew', { seen: ai.seen, may: (f) => !heldBy(ai, f) && !hemmed(ai, f) && drumFor(f, CORKSCREW, sees) >= 0 });
       if (who && io.may(who) && mayBegin(ai.turns, 'corkscrew', who, sim.time)) {
         take('corkscrew', who, drumFor(who.flight, CORKSCREW, sees));
         begins(ai.turns, 'corkscrew', who);
@@ -206,8 +206,8 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
     screw.t += dt;
     if (screw.mode === 'spins') d.turned = (d.turned + PER_SECOND.spin * smooth(screw.t / C.tell) * dt) % ROUND;
     else d.turned += (2 * ROUND - d.turned) * Math.min(1, dt / Math.max(dt, C.tell - screw.t + dt)); // its first tube to the guide just as they go
-    if (!who.alive || !io.may(who) || heldBy(who.flight) || (screw.mode === 'spins' && who === sim.player && !ai.seen)) return over(); // called off
-    if (screw.mode === 'spins') io.ahead(who.flight.position, who.flight.velocity, turnOf(who), Math.max(C.stands, C.tell - screw.t) + who.flight.position.distanceTo(p.flight.position) / C.speed, screw.aim);
+    if (!who.alive || !io.may(who) || heldBy(ai, who.flight) || (screw.mode === 'spins' && who === sim.player && !ai.seen)) return over(); // called off
+    if (screw.mode === 'spins') io.ahead(who.flight.position, who.flight.velocity, turnOf(ai, who), Math.max(C.stands, C.tell - screw.t) + who.flight.position.distanceTo(p.flight.position) / C.speed, screw.aim);
     const off = lay(ship, p, screw.aim, dt);
     tubeOf(p, screw.from, _way);
     screw.dir.copy(screw.aim).sub(screw.from);

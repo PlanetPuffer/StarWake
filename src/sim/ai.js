@@ -36,6 +36,7 @@ import { SALVO_FIRST, SHELL_GAP, createBroadsides, createRoll, dreadnought, grea
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { barge, createBarge } from './bargefight.js';
+import { pairMark, straysFrom } from './bargeelites.js';
 import { lineControls } from './bargeriot.js';
 import { createDrum } from './bargerockets.js';
 import { createOrgan, createSat, organ } from './organfight.js';
@@ -3035,6 +3036,11 @@ export function aiControls(ship, sim, dt, dodge = null) {
     const bay = ship.escort.parts.find((p) => p.alive && p.role === 'hangar');
     if (!bay) ship.escort = null;
     else if (ship.flight.position.distanceTo(bay.flight.position) > BAY_REACH) return closeOn(ship, sim, bay.flight.position, ship.escort.flight.velocity, flightOf(ship), 1.5);
+  }
+  if (ship.pair) { // one of a prison barge's elites: on whom they go for together, and beside the first of them
+    ship.ai.quarry = pairMark(ship, sim);
+    const first = straysFrom(ship, sim);
+    if (first) return closeOn(ship, sim, _way.copy(first.flight.position).addScaledVector(rightOf(first.flight.quaternion, _right), ESCORT_GAP), first.flight.velocity, flightOf(ship), 1.5);
   }
   // Your Hive-ark's skimmers circle it while there is no one near it to take (see hivehome.js); one that keeps so by a ship of theirs goes for `whoever` comes near it, you too (baseraiders.js).
   if (ship.keeps) {

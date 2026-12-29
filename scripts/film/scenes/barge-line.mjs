@@ -25,7 +25,7 @@ function meet(place, { stage = 2, mix = null } = {}) {
   for (const rock of sim.asteroids) rock.pos.y -= 6000; // nothing between you and her
   for (const e of [b, ...b.parts]) e.arrival = 0;
   alone();
-  for (const k of [ai.turnIn, ai.scrap, ai.grip, ai.rockets, ai.broadside, ai.fuel, ai.line]) k.wait = FAR;
+  for (const k of [ai.turnIn, ai.scrap, ai.grip, ai.rockets, ai.broadside, ai.fuel, ai.waves]) k.wait = FAR;
   ai.rockets.winds = FAR;
   b.phase = stage; b.dmg.hull = b.dmg.hullMax * (1 - (stage - 1) / 4 - 0.02);
   for (let k = 0; k < 90; k++) sw.advance(1 / 60); // she is under way
@@ -37,7 +37,7 @@ function meet(place, { stage = 2, mix = null } = {}) {
 /** On, you at `place`, till `done`. */
 const till = (place, done, most = 1200) => { for (let k = 0; k < most && !done(); k++) { put(place); sw.advance(1 / 60); } if (!done()) throw new Error('it never came to that'); };
 const on = (more = () => {}) => () => { t += 1 / 60; alone(); more(); };
-const lined = (place, mode, after = 0) => { meet(place); ai.line.wait = 0; till(place, () => ai.line.mode === mode && ai.line.t >= after); };
+const lined = (place, mode, after = 0) => { meet(place); Object.assign(ai.waves, { kind: 'line', wait: 0 }); till(place, () => ai.line.mode === mode && ai.line.t >= after); };
 
 const OFF = [620, 60, -420], FLANK = [560, 0, 0], ASTERN = [0, 120, 830], YARD = 3.6; // seconds the camera is in her yard
 
