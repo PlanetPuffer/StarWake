@@ -44,6 +44,10 @@ export function createSpatialGrid(cellSize) {
     query(pos, radius, out = []) {
       return gather(pos.x - radius, pos.y - radius, pos.z - radius, pos.x + radius, pos.y + radius, pos.z + radius, out);
     },
+    /** Everything the line from `p0` to `p1` may meet, once each, in no order to go by: what is in the cells of the box it lies in, a fraction of `query`'s for a long one. */
+    queryLine(p0, p1, out = []) {
+      return gather(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.min(p0.z, p1.z), Math.max(p0.x, p1.x), Math.max(p0.y, p1.y), Math.max(p0.z, p1.z), out);
+    },
     /** Everything in a cell the box `min`–`max` overlaps, once each. */
     queryBox(min, max, out = []) {
       return gather(min.x, min.y, min.z, max.x, max.y, max.z, out);

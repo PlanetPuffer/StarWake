@@ -7187,7 +7187,7 @@ export function createSim({
   /** What a line shot meets and whom it hurts (see lineshot.js): you, and a wingman as any boss's line of fire does. */
   const lineIo = {
     player, wing: () => sim.wing, may: (w) => (w === player ? w.alive : mayStrike(w)), at: (w) => w.flight.position, radius: (w) => shotRadius(w) * HIT_SCALE,
-    stop: (from, to, out) => hitsTerrain(from, to, out, heldDebris),
+    stop: (from, to, out) => lineStops(from, to, out, heldDebris),
     hurt: (w, damage, at, way, ship) => hurt(w, damage * damageScale(ship), at, way, null, null, ship.id),
   };
 
@@ -13231,6 +13231,16 @@ export function createSim({
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
     obstacleGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
+    return firstMet(p0, p1, out, passes, own, theirs, clearOf);
+  }
+  /** Where a long line from p0 to p1 stops, into `out`, as hitsTerrain has it; whether it does. (Not by what: of two rocks it starts inside at once the grid gives it either first.) */
+  function lineStops(p0, p1, out, passes) {
+    _near.length = 0;
+    obstacleGrid.queryLine(p0, p1, _near);
+    return firstMet(p0, p1, out, passes, false, false, null) !== null;
+  }
+  /** hitsTerrain's answer, of what the grid has in `_near`. */
+  function firstMet(p0, p1, out, passes, own, theirs, clearOf) {
     let first = Infinity, met = null;
     for (const a of _near) {
       if (!a.alive || passes?.(a)) continue;
