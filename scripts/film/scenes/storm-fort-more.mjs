@@ -163,7 +163,7 @@ export const SCENES = {
       fly(600, 110, 0.2);
       if (ai.spent > 1.2) say(first ? 'Spent: bubble down, coils cold. Rush in!' : 'Cold again. Hit it!');
       else if (ai.spent > 0) say('Its coils light one by one, and the bubble closes');
-      else if (great) say(first ? 'Every coil at once: the great strike. Get between its paths' : 'The great strike again, every sixteen seconds');
+      else if (great) say(first ? 'Every coil at once: the great strike. Get between its paths' : 'The great strike again, every fifteen seconds');
       else if (first) say('Lightning follows the glowing gas. Fly between the paths');
       else {
         const what = ROUNDS[ai.round].at[Math.max(0, ai.next - 1)][0];

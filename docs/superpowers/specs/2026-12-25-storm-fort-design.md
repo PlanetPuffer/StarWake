@@ -49,7 +49,7 @@ comes a second after (`bossquarry.js`).
 |---|---|---|---|---|---|---|---|
 | All to 0.7 | 19.2 s | 0, 6.8 | 8.8, 14.2, 16.6 | none | two at 12.6 | 10.8 | 2.4 |
 | 0.7 to 0.4 | 19.4 s | 7.4, 14.8 | 9.4, 16.6 | 0, 12.6 | two at 11.2 | 5.6 | 2.6 |
-| Under 0.4 | 11.4 s once, then 16.4 and 15.9 by turns | all of it under its Thunderhead, on one clock with its strikes: §8 | | | | | |
+| Under 0.4 | 10.9 s once, then 15.1 and 15.9 by turns | all of it under its Thunderhead, on one clock with its strikes: §8 | | | | | |
 
 *(Ruling)* A dart runs its course in about four and a half seconds, more if its gun has to come round, and a ship has one in it at a time, so
 spears are over five apart. Where no wire can reach you, or with one still in you, a spear's turn is a bolt: staying far off is no rest.
@@ -135,8 +135,8 @@ it has, be creative whilst being realistic."
 
 | Round | Strikes | Its other attacks | Great strike laid, lands | Up again |
 |---|---|---|---|---|
-| First, 3 s after it vents | 0, 1.6, 3.2, 4.1 | balls 0.8, dart 2.2 | 5.9, 8.6 (11.6 s into the stage) | 11.4 |
-| Second | 1.3, 4.2, 5.2, 7.8, 9 | wall 0, dart 0.4, chain 2.2, two bolts 5.9, two darts 8.2 | 10.9, 13.6 | 16.4 |
+| First, 3 s after it vents | 0, 1.6, 3.2, 4.1 | balls 0.8, dart 2.2 | 5.4, 8.1 (11.1 s into the stage) | 10.9 |
+| Second | 1.3, 4.2, 5.2, 7.8, 9 | wall 0, dart 0.4, chain 2.2, two bolts 5.9, two darts 8.2 | 9.6, 12.3 | 15.1 |
 | Third | 1, 5.3, 8.1, 9.4 | surge 0, balls 3.4, two bolts 6.2, two darts 8.6 | 10.4, 13.1 | 15.9 |
 
 - *(Ruling)* What lands (strikes, bolts, the chain, the great one) lands half a second apart or more (but past 480 from its middle, where its bolts come in threes), nothing out of the cloud or a coil lands while the surge goes by, and its walls let go as the great one is laid: there is always a way out. For you in the eye, under a loaded spear gun, a strike's turn is a dart.
