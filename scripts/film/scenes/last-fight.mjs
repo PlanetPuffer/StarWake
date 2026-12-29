@@ -81,6 +81,20 @@ const changing = (scene, k) => ({ ...scene, set() {
   }
   if (!gun.next) throw new Error('its guns never changed');
 } });
+/** `scene` flown on, its hull held, until the Starwake is close before you: a scene opens on it, not on an empty sky. */
+const facing = (scene) => ({ ...scene, set() {
+  scene.set();
+  const { foe, jump, answers } = sim.starwake, hull = foe.dmg.hull, station = jump?.station;
+  const before = () => !foe.hidden && foe.flight.position.distanceTo(f.position) < 170 && foe.flight.position.clone().sub(f.position).angleTo(nose()) < 0.22;
+  for (let t = 0; t < 40 * RATE && (t < RATE || !before()); t++) {
+    if (jump) Object.assign(jump, { station, stationT: 0 });
+    answers.gap = 1;
+    scene.fly(0.5);
+    sw.advance(1 / RATE);
+    foe.dmg.hull = hull;
+  }
+  if (!before()) throw new Error('it never came before you');
+} });
 /** Only its answer `id` ready. */
 const ready = (id) => {
   const { answers, great } = sim.starwake;
@@ -89,20 +103,28 @@ const ready = (id) => {
   answers.gap = 0;
 };
 /** Your volley about to land on it, `every` so many frames. */
-const volley = (every) => {
+const volley = (every, damage = 15) => {
   if (n % every !== every - 1) return;
   const { foe } = sim.starwake, to = foe.flight.position.clone().sub(f.position).normalize();
-  for (let k = -1; k <= 1; k++) sim.projectiles.spawn({ pos: foe.flight.position.clone().addScaledVector(to, -100).add(v(k * 4, 0, 0)), vel: to.clone().multiplyScalar(420), damage: 15, owner: 'player', life: 0.6, radius: 2 });
+  for (let k = -1; k <= 1; k++) sim.projectiles.spawn({ pos: foe.flight.position.clone().addScaledVector(to, -100).add(v(k * 4, 0, 0)), vel: to.clone().multiplyScalar(420), damage, owner: 'player', life: 0.6, radius: 2 });
 };
 /** It blinks from your volley. */
-const blinks = duel(WRECK.fight, 'Fire on it', 5, { more: () => ready('phaseblink'), fly: (u) => { WRECK.fight.fly(u); volley(70); } });
+const blinks = duel(facing(WRECK.fight), 'Fire on it', 5, { say: 'answers', more: () => ready('phaseblink'), fly: (u) => { WRECK.fight.fly(u); volley(70); } });
 /** It throws flares at your missiles. */
-const flares = duel(WRECK.fight, 'Your missiles away', 5.5, { more: () => ready('flares'), fly: (u) => { WRECK.fight.fly(u); sw.input.secondary = n % 110 < 80; } });
+const flares = duel(facing(WRECK.fight), 'Your missiles away', 5.5, { say: 'answers', more: () => ready('flares'), fly: (u) => { WRECK.fight.fly(u); sw.input.secondary = n % 110 < 80; } });
 /** No cloak: a scene with nothing but the sky is a long one. */
 const noCloak = () => { sim.starwake.answers.waits.cloak = 60; };
+/** It cloaks, hurt badly. */
+const cloaks = duel(facing(JUMP.ahead), 'Hit it hard', 5, { say: 'answers', more: () => ready('cloak'), fly: (u) => { JUMP.ahead.fly(u); volley(40, 0.012 * sim.starwake.foe.dmg.hullMax); } });
+/** Communion, its first quiet seconds gone already. */
+const communion = { ...COMMUNION.communion, set() {
+  COMMUNION.communion.set();
+  for (let t = 0; t < 4 * RATE; t++) { COMMUNION.communion.fly(0); sw.advance(1 / RATE); }
+} };
 /** Its dash, in the wreck: aside as its plates lift. */
 let way = null;
-const dashes = duel(WRECK.fight, 'The dash: its plates lift, then it comes', 6, {
+const dashes = duel(facing(WRECK.fight), 'The dash: its plates lift, then it comes', 5.5, {
+  say: 'answers',
   more: () => { ready(null); sim.starwake.great.nextAt = 0; way = null; },
   fly: (u) => {
     const { great } = sim.starwake;
@@ -144,11 +166,11 @@ const PARTS = {
     opens: cut(HEART.opens, 'It breaks open'),
   },
   3: {
-    out: duel(WRECK.gate, () => (sim.starwake?.waits === false ? 'The Starwake comes out of its heart' : 'The Gate dies'), 10, { say: '' }),
+    out: duel(WRECK.gate, () => (sim.starwake?.waits === false ? 'The Starwake comes out of its heart' : 'The Gate dies'), 8, { say: '' }),
     fight: duel(changing(WRECK.fight, 2), 'Among the pieces', 6, { say: 'answers guns boost' }),
     needle: duel(WRECK.needle, 'Needle and thread: up, out of the gap', 8.5),
     blink: blinks,
-    guns: duel(changing(WRECK.fight, 3), 'It changes its guns', 6, { say: 'answers guns boost' }),
+    guns: duel(changing(WRECK.fight, 3), 'It changes its guns', 5, { say: 'answers guns boost' }),
     dash: dashes,
     flares,
     wound: duel(WRECK.wound, 'Unhurt, its wound closes. A hit holds it', 6),
@@ -156,13 +178,14 @@ const PARTS = {
   },
   4: {
     comes: duel(JUMP.comes, 'Inside the jump', 4),
-    guns: duel(changing(JUMP.ahead, 4), 'It flies ahead', 7),
+    guns: duel(changing(JUMP.ahead, 4), 'It flies ahead', 5, { more: noCloak }),
+    cloak: cloaks,
     round: duel(JUMP.round, 'The long way round: out of the lanes'),
     behind: duel(changing(JUMP.behind, 5), 'Then behind you', 7, { more: noCloak }),
     stair: duel(JUMP.stair, 'The winding stair'),
     remembers: duel(JUMP.remembers, 'The road remembers'),
     beside: duel(changing(JUMP.beside, 6), 'Then beside you', 6, { more: noCloak }),
-    out: duel(JUMP.out, 'At half its hull the wall goes out', undefined, { say: 'answers guns boost' }),
+    out: duel(JUMP.out, 'At half its hull the wall goes out', 7.5, { say: 'answers guns boost' }),
   },
   5: {
     one: duel(ROAD.one, 'Starfall: get out of the shell'),
@@ -174,15 +197,14 @@ const PARTS = {
     organ: duel(WINDOW.organ, 'Its stars open a window: the Organ'),
     maelstrom: duel(WINDOW.maelstrom, 'The Maelstrom: between its lines', 6),
     dreadnought: duel(WINDOW.dreadnought, 'The Dreadnought: toward its bow', 5.5),
-    again: duel(ROAD.again, 'You, again: it hunts you down your own way', 3.4),
-    thrice: duel(ROAD.thrice, 'Break hard as it closes', 3),
+    again: duel(ROAD.again, 'You, again: it hunts you down your own way', 4),
     sets: duel(ROAD.sets, 'Then the light sets'),
     real: duel(ROAD.real, 'and it is a ship: yours, in violet'),
     falters: duel(ROAD.falters, 'Shot down, the Starwake falters'),
   },
   6: {
     warm: duel(ROAD.warm, 'The cold: stay close to it, and warm'),
-    communion: cut(COMMUNION.communion, () => ({ turn: 'Communion: the sky opens its eyes', many: 'Find the one with a wake, and hit it', light: 'The light' })[sim.starwake.road.communion.mode] ?? ''),
+    communion: cut(communion, () => ({ turn: 'Communion: the sky opens its eyes', many: 'Find the one with a wake, and hit it', light: 'The light' })[sim.starwake.road.communion.mode] ?? '', 36),
     pass: duel(DUEL.pass, 'The last pass'),
   },
 };
