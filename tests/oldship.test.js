@@ -7,7 +7,7 @@ import { raiderSet } from '../src/sim/boltarmour.js';
 import { PLATE_HULL } from '../src/sim/capitalguard.js';
 import { SHELTER_RATE } from '../src/sim/capitalown.js';
 import { HURRIED_REPAIR } from '../src/sim/yourcapital.js';
-import { MORE_BOMBERS, SPARES_RETREAT } from '../src/sim/oldship.js';
+import { MORE_BOMBERS, SPARES_RETREAT, bought } from '../src/sim/oldship.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
 import { FOES } from '../src/audio/fight.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -225,7 +225,7 @@ test('nothing it does pays or costs you, and what falls with it goes with it', (
   for (let i = 0; i < 40 && !cap.crippled; i++) { for (const p of cap.parts) if (p.alive && p.role !== 'forge') breakPart(sim, p); fly(sim, 1); }
   assert.ok(cap.crippled);
   assert.deepEqual([cap.guards.length, cap.crew.length], [0, 0]);
-  events(sim, 20);
+  assert.ok(!events(sim, 20).some((e) => e.type === 'oldShipUses'), 'nothing more is said of it');
   assert.ok(cap.crippled, 'no drone brings it back');
 });
 
@@ -277,4 +277,24 @@ test('its tug can be shot, and brings nothing more', () => {
   const lost = out.find((x) => x.type === 'explode' && x.role === 'tug' && x.foe);
   assert.match([messageFor(lost, sim).news].flat()[0].text, /OLD TUG/);
   assert.ok(!events(sim, 60).some((x) => x.type === 'oldShipUses' && x.what === 'tug'));
+});
+
+test('a missile meets its tug and its decoys, and its tug lost with the ship is no news', () => {
+  const sim = battle('decks:3+engines:2'), cap = sim.foeShip, mark = cap.parts.find((p) => p.alive), met = new Set();
+  for (let i = 0; i < 400 && met.size < 2; i++) {
+    fly(sim, 0.5);
+    for (const g of [...cap.guards, ...cap.crew]) {
+      if (!g.alive || (g.kind !== 'tug' && g.kind !== 'decoy')) continue;
+      sim.ordnance.spawn({ kind: 'missile', pos: g.flight.position.clone().add(new Vector3(0, 20, 0)), vel: new Vector3(0, -300, 0), life: 1, damage: 1e4, owner: 'player', target: mark, targetId: mark.id, speed: 300, turnRate: 0, side: 'compact' });
+      fly(sim, 0.12);
+      if (!g.alive) met.add(g.kind);
+    }
+  }
+  assert.deepEqual([...met].sort(), ['decoy', 'tug']);
+  const said = messageFor({ type: 'explode', role: 'tug', foe: true, pos: new Vector3(), size: 5 }, sim);
+  assert.ok(![said?.news ?? []].flat().some((n) => /TUG/.test(n.text)));
+});
+
+test('what it will put out is known before the first step, so that it is drawn beforehand', () => {
+  assert.ok(bought(battleSector({ seed: 5, foes: foesWith('hegemony', 'all') }).foes.ships.hegemony));
 });

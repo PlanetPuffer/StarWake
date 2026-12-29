@@ -91,9 +91,9 @@ export function createOldShip(cap, has, { sim, emit, takeIn }) {
     },
     /** What stands before the hull of `e` as a blow lands `at` a point of it or comes `from` a way (damage.js `catches`), or null. */
     plated: (e, at, from, burns) => (!burns && (at || from) && e.fits.plates.some((l) => l > 0) ? catches(e, at, from) : null),
-    /** One of its fighters is aboard to be mended: whether the Foundry has an item for it, a shield cell it uses once its shield is down. */
-    landed() {
-      if (!own.foundry || made === FOUNDRY_MOST || sim.time < ready) return false;
+    /** Its fighter `e` is aboard to be mended: whether the Foundry has an item for it, a shield cell it uses once its shield is down. */
+    landed(e) {
+      if (!own.foundry || !(e.dmg.shieldMax > 0) || made === FOUNDRY_MOST || sim.time < ready) return false;
       made++;
       ready = sim.time + FOUNDRY_EVERY;
       return true;
@@ -143,7 +143,7 @@ export function createOldShip(cap, has, { sim, emit, takeIn }) {
           sim.ordnance.kill(o);
         }
       });
-      if (!cap.alive || cap.core) toSay.length = 0; // it is past using anything
+      if (!cap.alive || cap.core || (cap.crippled && !cap.battle)) toSay.length = 0; // it is past using anything
       quiet -= dt;
       if (toSay.length === 0 || quiet > 0 || sim.opening) return;
       quiet = TOLD_EVERY;

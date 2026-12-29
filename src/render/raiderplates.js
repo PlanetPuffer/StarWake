@@ -80,7 +80,7 @@ export function createRaiderPlates(root) {
     sync(enemies, meshOf, dt) {
       let n = 0;
       for (const ship of enemies) {
-        if (!ship.fits || !ship.alive) continue;
+        if (!ship.fits?.plates.length || !ship.alive) continue;
         const drawn = meshOf(ship);
         if (!drawn) continue;
         if (!mesh) make();

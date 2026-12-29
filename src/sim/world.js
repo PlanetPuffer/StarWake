@@ -8601,7 +8601,7 @@ export function createSim({
   function stow(fleet, e) {
     const cap = fleet.cap, its = cap === sim.foeShip ? old?.ship : undefined;
     fleet.stowed.push({ ...(e.berth ?? { role: e.role, look: e.look, elite: e.elite === true, host: e.fusion ?? null }), bay: e.dock.bay.slot ? null : e.dock.bay, // mended in the maw, it leaves by a sac
-      repair: fleet === sim.home?.fleet ? repairTime() : its?.repair ?? REPAIR_TIME, bought: e.bought === true, ...(its && { mended: true, item: its.landed() }) });
+      repair: fleet === sim.home?.fleet ? repairTime() : its?.repair ?? REPAIR_TIME, bought: e.bought === true, ...(its && { mended: true, item: its.landed(e) }) });
     fleet.docked++;
     e.alive = false;
     emit({ type: 'fighterDocked', id: e.id, capital: cap.id, first: fleet.docked === 1, pos: e.flight.position.clone() });
