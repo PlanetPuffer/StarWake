@@ -143,10 +143,11 @@ test('the news of the last fall runs outward, and a drone breaks up only after i
   t.run(1);
   shoot(t, bodies[1]);
   shoot(t, bodies[2]);
-  t.run(12); // their wings spent
-  const [c] = swarm.commands, mine = Array.from({ length: swarm.N }, (_, i) => i).filter((i) => swarm.wing[i] === c.w && swarm.state[i] === 1), at = c.pos.clone();
-  const far = new Map(mine.map((i) => [i, Math.hypot(swarm.px[i] - at.x, swarm.py[i] - at.y, swarm.pz[i] - at.z)]));
   shoot(t, bodies[0]);
+  t.run(14); // the fourth awake, and its ship built
+  const c = swarm.fourth, mine = Array.from({ length: swarm.N }, (_, i) => i).filter((i) => swarm.wing[i] === c.w && swarm.state[i] === 1), at = c.pos.clone();
+  const far = new Map(mine.map((i) => [i, Math.hypot(swarm.px[i] - at.x, swarm.py[i] - at.y, swarm.pz[i] - at.z)]));
+  shoot(t, c.ship);
   t.sim.projectiles.forEachActive((b) => t.sim.projectiles.kill(b)); // no last bolt of yours takes one before its time
   const [near, last] = [mine.reduce((a, b) => (far.get(a) < far.get(b) ? a : b)), mine.reduce((a, b) => (far.get(a) > far.get(b) ? a : b))];
   assert.ok(swarm.news[near] < swarm.news[last]);
@@ -166,15 +167,15 @@ test("a fallen command drone's drones do no more harm, the bar only falls, and n
   const fell = () => { const now = swarm.bar(); assert.ok(now <= bar + 1e-9, `${now} > ${bar}`); bar = now; };
   const down = (b) => shoot(t, b, fell);
   run(2);
-  for (const [w, b] of bodies.entries()) {
+  for (const [w, b] of bodies.entries()) { // the fourth too, that joins them at the third's fall
     down(b);
     step();
     assert.equal(swarm.flying(w), 0, 'its drones lose their orders');
     fell();
     for (let k = 0; k < 3; k++) { run(1); fell(); }
   }
-  assert.equal(sim.boss, null);
   assert.ok(swarm.done);
+  assert.equal(sim.boss, null);
   const hull = sim.player.dmg.hull, shots = swarm.shots;
   for (let i = 0; i < swarm.N; i++) {
     if (swarm.state[i] !== 2) continue;
@@ -395,8 +396,12 @@ test('it says what is to be heard, where and for how long: its launch ship in, e
   assert.ok(racks[0].pos.clone().sub(racks[2].pos).dot(bow) > 150, 'from the bow to the stern');
   assert.ok(Math.abs(racks[2].at + racks[2].lasts - LAUNCH.last) < 0.1);
   heard.length = 0;
-  for (const b of bodies) shoot(t, b, listen);
-  assert.deepEqual(heard.filter((e) => !['burst', 'ram', 'fell', 'bump'].includes(e.what)).map((e) => [e.what, e.last]), [['lightsOut', true]], 'only the last fall puts lights out: the others set their wings on you');
+  for (const b of bodies) {
+    shoot(t, b, listen);
+    step();
+    if (swarm.fourth && b !== swarm.fourth.ship) while (swarm.wakes < SWARM.wake.calm + 1) { step(); listen(); }
+  }
+  assert.deepEqual(heard.filter((e) => ['lightsOut', 'wakes'].includes(e.what)).map((e) => [e.what, e.last]), [['lightsOut', true], ['wakes', undefined], ['lightsOut', true]], "the third's fall puts them out, the fourth lights them, and its own is the end");
   assert.ok(heard.find((e) => e.what === 'lightsOut').lasts > 0.1 && heard.every((e) => e.pos.distanceTo(sim.player.flight.position) < 1500));
 });
 

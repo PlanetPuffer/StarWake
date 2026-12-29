@@ -34,6 +34,9 @@ export const HANDS = {
     const spear = flying.find((x) => x.shape === 'spear'), wall = flying.find((x) => x.shape === 'wall');
     if (s.shape === 'cage') return { aimDir: to.copy(s.at).addScaledVector(s.gap, s.radius + 60).sub(f.position).normalize(), throttle: 1, boost: s.act === 'hold' }; // out of the opening
     if (spear && spear.act === 'hold') return { aimDir: to.copy(spear.right), throttle: 1, boost: true }; // aside
+    if (s.dragOn(sim.player) < 1) return { aimDir: to.copy(f.velocity).normalize(), throttle: 1, boost: true }; // off your hull with them
+    const drill = flying.find((x) => x.shape === 'drill');
+    if (drill && drill.act === 'hold') return { aimDir: to.copy(f.position).sub(drill.at).normalize(), throttle: 1, boost: drill.at.distanceTo(f.position) < 130 }; // clear of it, before it is on you
     if (coming) { // across its line, the way it is already off it, and boost
       const off = f.position.clone().sub(coming.pos), along = coming.vel.clone().normalize();
       off.addScaledVector(along, -off.dot(along));

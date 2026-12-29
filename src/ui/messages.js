@@ -74,11 +74,13 @@ export const SWARM_SAYS = Object.freeze({
   arrive: ["LAUNCH SHIP ON SCOPE · DROPPING DRONES · HUNDREDS", 'A SHIP IS SHEDDING DRONES · HUNDREDS OF THEM', 'DRONES OFF A LAUNCH SHIP · HUNDREDS'],
   orders: ['THREE OF THEM GIVE THE ORDERS · WATCH THE LIGHTS', 'THREE BIG ONES CALL IT · THEY LIGHT AS THEY DO', "THREE DRONES FLY THE REST · HIT THEM WHEN LIT"],
   cover: ["THEY'RE COVERING IT · BREAK THROUGH, OR BREATHE", "IT'S CALLED THEM IN · PUNCH THROUGH, OR BREATHE", "THEY'RE CLOSING ROUND IT · CUT IN, OR WAIT"],
-  two: ["THAT'S ONE · ITS DRONES ARE COMING TO RAM", 'ONE DOWN · ITS WHOLE WING IS DIVING IN', 'FIRST ONE GONE · DODGE, ITS DRONES WILL RAM'],
+  two: ["THAT'S ONE · SOME WILL RAM, THE REST JOIN THE OTHERS", 'ONE DOWN · A FEW DIVE IN, THE REST CHANGE HANDS', 'FIRST ONE GONE · WATCH FOR RAMMERS · THE REST REGROUP'],
   twoLeft: ["THAT'S ONE · ITS DRONES ARE ALL GONE", 'ONE DOWN, AND NONE LEFT TO RAM · TWO TO GO', 'FIRST ONE GONE · TWO STILL GIVE THE ORDERS'],
-  one: ["THAT'S TWO · MORE COMING TO RAM · ONE LEFT", 'TWO DOWN · DODGE THEM, THEN FINISH THE LAST', 'ONE LEFT · NOW IT THROWS ITS OWN DRONES'],
+  one: ["THAT'S TWO · A FEW MORE WILL RAM · ONE LEFT", 'TWO DOWN · THE LAST ONE HAS THEM ALL NOW', 'ONE LEFT · IT HAS ALL OF THEM, AND THROWS SOME'],
   three: ["THAT'S THREE · THEY'RE GOING DARK", 'THREE DOWN · THE LIGHTS ARE GOING OUT', "THAT'S THE THIRD · THEY'VE STOPPED"],
   wakes: ["WAIT · ONE MORE JUST LIT UP IN THERE", "IT'S NOT OVER · A FOURTH ONE, A BIG ONE", 'HOLD ON · A FOURTH WAS HIDING IN THERE'],
+  drill: ["IT'S A DRILL · BOOST CLEAR · ROCKS WON'T STOP IT", 'DRILL FORMING · OUTRUN IT OR SHOOT ITS POINT', "THEY'RE SPINNING UP A DRILL · BREAK ITS POINT, OR BOOST"],
+  peels: ['SOME ARE BLINKING · THEY WANT YOUR HULL · BOOST CLEAR', 'A FEW ARE COMING TO CLAMP ON · SHOOT THEM OR BOOST', 'BLINKING ONES CLAMP ON · DO NOT LET THEM NEAR'],
   ship: ['LAUNCH SHIP IS BACK · THEY ARE BUILDING A WARSHIP', "MORE DRONES · THEY'RE MAKING A WARSHIP OF THEMSELVES", 'THEY ARE LINING UP INTO A WARSHIP'],
   oneLeft: ["THAT'S TWO · ONE STILL GIVES THE ORDERS", 'TWO DOWN · ONE BIG ONE TO GO', 'ONE LEFT · FINISH IT'],
 });
@@ -859,9 +861,11 @@ export function messageFor(ev, sim) {
     case 'bossArrive': return ev.role === 'droneswarm' ? swarmSays('arrive', sim) : stageNote(ev.role, 1);
     case 'swarm':
       if (ev.what === 'burst') return ev.mate ? onMate(ev, sim, 'DRONES') : null;
+      if (ev.what === 'peels') return ev.mate ? onMate(ev, sim, 'CLAMPS') : ev.first ? swarmSays('peels', sim, 'bad') : null;
       if (ev.what === 'lays') return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle
       if (ev.what === 'wakes') return swarmSays('wakes', sim, 'bad');
       if (ev.what === 'fell') return swarmSays(ev.left === 0 ? 'three' : `${ev.left === 2 ? 'two' : 'one'}${ev.rams ? '' : 'Left'}`, sim, 'good');
+      if (ev.what === 'change' && ev.shape === 'drill' && !ev.first) return ev.mate ? onMate(ev, sim, 'DRILL') : ev.fresh ? swarmSays('drill', sim, 'bad') : null;
       return ev.what === 'change' && ev.first ? swarmSays({ defend: 'cover', ship: 'ship' }[ev.shape] ?? 'orders', sim) : null;
     case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
@@ -982,8 +986,9 @@ export function messageFor(ev, sim) {
   }
 }
 
-/** The warning while a leech or a rider rides you, or ''. */
+/** The warning while a leech, a rider or the Swarm's drones hold on to you, or ''. */
 export function latchWarning(sim) {
+  if (sim.swarm?.dragOn(sim.player) < 1) return 'DRONES ON YOUR HULL · BOOST OR ROLL THEM OFF';
   let rider = false;
   for (const e of sim.enemies) {
     if (!e.alive || e.latch?.host !== sim.player) continue;

@@ -123,11 +123,19 @@ is with three command drones.
 | **Bombing run** | Three loops, 250 off. 2.2 s, then a dive every 1.7 s, at most 11 s | Each stream passes 42 off you and drops three homing missiles: 20 each | It circles first, then the whole stream straightens, 0.4 s before the first missile; that takes about 2 s to reach you | Cross its line; shoot the missiles or drop flares; hit the stream as it passes |
 | **Spear** | Four flat vanes behind one point, 280 off. 2.2 s | Charges at 235, bending after you no faster than 14 degrees a second: 48 once if it meets you | Draws back and all of it lights, 1.3 s | Boost sideways. Its flank is open as it goes by |
 | **Cage** | A ball round you, 135 out. 2.2 s | Closes to 44 over 5.4 s, firing in, about four shots a second: 4 each. Shut, 45 once | Each gun lights 0.5 s before its shot; you see the cage shrink, and in the last 2 s every gun lights | Pick a side, shoot a door and boost through |
+| **Drill** *(29 December)* | A cone of three threads behind one point, 118 long and 27 round its base, spinning, 150 off. 2.2 s, at most 8 s | Comes after you at 92 (over your cruise, under your boost), turning 0.85 a second, and slower to come round. Whoever is in it: 9 each 0.4 s. It goes through rocks: one 16 across its middle holds it 0.8 s, one 30 1.5 s, and it breaks. A planet ends it | It winds up for 1.4 s, a light running up its threads to the point; a motor climbs; the comms say it the first time, and always when it is a wingman's | Boost clear; turn across it late; put a rock between for time; shoot away half of its point (its first quarter) and it breaks up; an EMP |
 | **Defend** | Two shells round the hurt one, 20 and 32 off. **0.9 s**, holds 5.5 s | Backs away with it. A shot every 0.75 s: 5 each | The rush itself, engines bright; each gun lights 0.5 s before its shot | Stand off and break the shells, then be on it when its seal ends; or turn to another command drone, or let your shield come back |
 
 Flying through drones at any time costs 5 for each one you hit, at most eight a second.
 
 It skips Defend with fewer than 24 drones left.
+
+**Some clamp on** *(the owner, 29 December: "Yes to latch up")*. Beside a wall, the rings, a bombing run or a Defend, never a shape that takes a boost to get out of, three of
+them (four and five with two and one command drones left) leave their places: the first after 8 s, then every 12. They blink where they are for 1.2 s with a sound of their
+own, then come at 128, under a boost, for 6 s at most. Each on a hull takes 12% of its cruising speed: never its boost, its nose or its guns. Half a second of boost
+or a roll of about 150 degrees throws them all off, dead; a shot of anyone else's takes one off; by themselves they let go after 10 s. A wingman gets them as often as the
+rule for all bosses says, and is rid of them in 3 s or sooner; your wing shoots those on you before any other drone. While they are on a ship or coming for it, no spear, drill
+or cage begins on it. They are spent like the rammers: none comes back.
 
 **Why these are fair.** Hull a minute at sector 5, by scripted pilots, one that stands still and one that gives each answer:
 
@@ -149,7 +157,7 @@ It never flies the same shape twice running (a wing too thin for a wall or a spe
 | Far away | Wall, bombing run |
 | Slow or still | Spear, cage, guns |
 
-A spear never follows a cage, nor a cage a spear. The wall needs 50 drones left, the cage 110 and two command drones.
+A drill, the more so with a rock between you and them. A spear never follows a cage, nor a cage a spear. The drill needs 45 drones and is never the first. The wall needs 50 drones left, the cage 110 and two command drones.
 
 ## As command drones fall
 
@@ -159,13 +167,17 @@ the drones under its command will attempt to come suicide onto the ship?" Each s
 | Left | What it flies | Its wings coming to ram |
 |---|---|---|
 | 3 | One shape at a time, neat | None |
-| 2 | Two shapes at once, one to a wing, never the same and never the cage; fewer shots in each | The fallen one's whole wing |
-| 1 | Short shapes, loose ranks, a slower ring of more guns | The fallen one's wing, then 6 of its own at each change, while it keeps enough to Defend |
+| 2 | Two shapes at once, one to a wing, never the same and never the cage; fewer shots in each, and each half as large again | A quarter of the fallen one's wing |
+| 1 | Short shapes, loose ranks, a slower ring of more guns, all that are left in one shape | A quarter of the fallen one's wing, then 6 of its own at each change, while it keeps enough to Defend |
 
-**Coming to ram.** A wing whose command drone falls does not go dark. Its drones come in nine bursts or fewer, 0.7 s apart, from all round. Each
+**A wing whose command drone falls** *(the owner, 29 December: "make a few come suicide but most go to other comman drones")* does not go dark. One in four of it comes to ram. The
+rest light up and fly over to the other command drones, a like share to each, whose shapes grow with them; one stripped bare that is given drones is led, and dark, again. Never
+more drones than before, and the bar, which counts every drone to whoever flies it, only falls.
+
+**Coming to ram.** They come in bursts of eight, 0.7 s apart, from all round. Each
 burst lights its engines and turns on its mark for 0.8 s, then dives fast on the line it took, led to where you were going, so a boost aside or a turn beats it. One
 that meets a ship bursts on it, once; one that misses burns out. They can be shot on the way, and flak, EMP and your shield work on them. A
-squadmate gets one burst in four, with its warning. Rocks and hulks stop them. The wing is spent in about 7 s; the command drone's hull still
+squadmate gets one burst in four, with its warning. Rocks and hulks stop them. They are spent in about 3 s; the command drone's hull still
 has to be shot, so waiting wins nothing. **With the last one down the fight is won: nothing rams, and the lights go out** *(Ruling)*.
 
 ## The fourth, and its warship

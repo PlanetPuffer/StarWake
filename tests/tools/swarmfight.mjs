@@ -8,7 +8,7 @@
 // fall (with the drones that come to ram), the pilot not firing. `--boss`: other bosses the same way, a phase each.
 // Pilots (tests/swarmkit.js): `still` sits where it is and `straight` holds its course at full throttle; `round` circles it, never dodging; `heeds` answers each shape: across a
 // wall's way while it lights, weaving round a ring or a Defend, across the dive's line with boost as missiles come, aside
-// from the spear, and out of the cage's opening.
+// from the spear, away from the drill, and out of the cage's opening; it boosts those on its hull off.
 import { Vector3 } from 'three';
 import * as world from '../../src/sim/world.js';
 import { SWARM } from '../../src/sim/droneswarm.js';
@@ -50,7 +50,7 @@ const mean = (fn) => { let sum = 0; for (let seed = 1; seed <= SEEDS; seed++) su
 if (what === 'landed' || what === 'all') {
   console.log('landed a shape (hull and shield), mean of', SEEDS, 'seeds; a stock ship has 100 hull and 100 shield');
   for (const sector of SECTORS) {
-    for (const shape of ['wall', 'guns', 'run', 'spear', 'cage', 'defend']) {
+    for (const shape of ['wall', 'guns', 'run', 'spear', 'cage', 'drill', 'defend']) {
       console.log(`sector ${sector} ${shape.padEnd(6)} ${Object.keys(HANDS).map((hands) => `${hands} ${mean((seed) => lands(shape, hands, seed, sector)).toFixed(0)}`).join('   ')}`);
     }
   }

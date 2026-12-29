@@ -947,7 +947,19 @@ export function createSim({
     goesOff: (o, at) => (o.kind === 'mine' ? (burst(o, at, 'mine'), true) : goesOff(o, at)),
     emit: (event) => emit(event),
     seal: (ship) => sealHull(ship),
+    /** Whether its drill chews through rock `a`, and that rock broken up by it. */
+    breaks: (a) => a.hp !== Infinity && !a.structure && !a.hold,
+    crumble: (a) => crumble(a),
   };
+  const heavy = {}; // its flight numbers, made once
+  /** `ship`'s flight numbers `params`, its cruising speed less for the Swarm's drones clamped on it: never its boost or its turning. */
+  function dragged(ship, params) {
+    const left = sim.swarm ? sim.swarm.dragOn(ship) : 1;
+    if (left === 1) return params;
+    Object.assign(heavy, params);
+    heavy.maxSpeed = params.minSpeed + (params.maxSpeed - params.minSpeed) * left;
+    return heavy;
+  }
   const wreckRng = createRng(seed).fork('wrecks'); // how a destroyed ship breaks, so a wreck shifts no other draw
   const capitalBreakRng = createRng(seed).fork('capital break-ups'); // how a capital breaks up (see capitalbreak.js)
   const capitalLookRng = createRng(seed).fork('capital looks'); // a capital's parts' designs, so they shift no other draw
@@ -13387,7 +13399,7 @@ export function createSim({
       const fly = terrain ? stepAtmosphere : stepFlight, road = starFight?.jump; // (road: inside the jump, it carries you)
       road?.before();
       const held = siegeHolds(controls), brake = controls.brake === true; // a siege lock holds it where it stopped
-      fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: held ? 0 : controls.throttle, boost: controls.boost && (!held || brake || f.boostLatch), brake }, playerParams, dt);
+      fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: held ? 0 : controls.throttle, boost: controls.boost && (!held || brake || f.boostLatch), brake }, dragged(player, playerParams), dt);
       road?.carries(_prevPos, brake, dt);
       pull(player, dt);
       keepInside(player, dt);
@@ -13406,7 +13418,7 @@ export function createSim({
     });
     sim.wing.forEach((w, i) => {
       if (w.taxi) return sim.baseFight.ships.lead(w, dt);
-      (terrain ? stepAtmosphere : stepFlight)(w.flight, wingmenControls[i], w.params, dt);
+      (terrain ? stepAtmosphere : stepFlight)(w.flight, wingmenControls[i], dragged(w, w.params), dt);
       w.flight.boost = w.params.boostMax; // a wingman's boost never runs out, so it can always catch up
       pull(w, dt);
       keepInside(w, dt);

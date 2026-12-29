@@ -52,13 +52,13 @@ function fight({ look } = {}) {
   return { sim, boss, events, step, down };
 }
 
-test('each command drone pays a third of what the clear does not, and its fall as a whole is no kill of its own', () => {
+test('each command drone pays its part of what the clear does not, the fourth two, and its fall as a whole is no kill of its own', () => {
   const t = fight(), half = (10 * bossPay('droneswarm', 8)) / 2, kills = [];
-  for (let k = 0; k < 3; k++) kills.push(...t.down().filter((e) => e.type === 'kill'));
+  for (let k = 0; k < 4; k++) { kills.push(...t.down().filter((e) => e.type === 'kill')); t.step(); }
   assert.equal(t.boss.alive, false);
-  assert.deepEqual(kills.map((e) => e.role), ['commanddrone', 'commanddrone', 'commanddrone']);
-  for (const e of kills) assert.ok(Math.abs(e.points - half / 3) <= 1, `${e.points} of ${half}`);
-  assert.equal(t.sim.kills, 3);
+  assert.deepEqual(kills.map((e) => e.role), ['commanddrone', 'commanddrone', 'commanddrone', 'flagdrone']);
+  for (const e of kills) assert.ok(Math.abs(e.points - (half * (e.role === 'flagdrone' ? 2 : 1)) / 5) <= 1, `${e.points} of ${half}`);
+  assert.equal(t.sim.kills, 4);
   assert.equal(t.sim.defeated.droneswarm, 1, 'the Swarm itself is down all the same');
 });
 
@@ -70,7 +70,8 @@ test('the comms: as it arrives, at its first change, its first Defend, and as tw
   for (let i = 0; i < 40 / DT; i++) t.step();
   const early = said(t.events).slice(1);
   assert.equal(early.filter((l) => SWARM_SAYS.orders.includes(l)).length, 1, `${early}`);
-  assert.ok(early.every((l) => SWARM_SAYS.orders.includes(l) || SWARM_SAYS.cover.includes(l)), `${early}`);
+  for (const what of ['cover', 'drill', 'peels']) assert.ok(early.filter((l) => SWARM_SAYS[what].includes(l)).length <= 1, `${what} said once: ${early}`);
+  assert.ok(early.every((l) => ['orders', 'cover', 'drill', 'peels'].some((what) => SWARM_SAYS[what].includes(l))), `${early}`);
   const first = said(t.down()), second = said(t.down()), last = said(t.down());
   assert.ok(first.some((l) => SWARM_SAYS.two.includes(l)), `${first}`);
   assert.ok(second.some((l) => SWARM_SAYS.one.includes(l)), `${second}`);

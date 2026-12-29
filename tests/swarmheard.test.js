@@ -142,7 +142,7 @@ test('a command drone falling is a sag of the hum, once, from where it was; the 
   assert.ok(t.named('swarmHum').at(-1).at > t.named('swarmStops')[0].at + 0.5);
 });
 
-test('all three down at one blow is one end, not three', () => {
+test('all three down at one blow go dark once, and the fourth still wakes', () => {
   const t = met();
   t.begin('wall');
   for (const { ship } of t.swarm.commands) {
@@ -151,8 +151,8 @@ test('all three down at one blow is one end, not three', () => {
     strike(t.sim, ship, 500);
   }
   t.step(0.1);
-  assert.ok(t.swarm.done);
-  assert.deepEqual(of(t.sent, 'lightsOut').map((e) => e.last), [true, false, false]);
+  assert.ok(!t.swarm.done && t.swarm.shape === 'dark');
+  assert.deepEqual(of(t.sent, 'lightsOut').map((e) => e.last), [true]);
   const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: { music: 1, effects: 1, off: false }, every: () => () => {} });
   audio.resume();
   for (const e of of(t.sent, 'lightsOut')) audio.swarmStops(e.last);
@@ -452,12 +452,13 @@ test('its end is heard though no drone is left as its last command drone falls',
     strike(sim, ship, 500);
     t.step(0.1);
   }
-  t.step(1);
+  t.step(8);
   assert.equal(sim.swarm, null);
-  assert.deepEqual(t.named('swarmStops').map((h) => h.args[0]), [false, false, true]);
+  assert.deepEqual([...new Set(t.named('swarmStops').map((h) => h.args[0]))], [false, true]);
+  assert.equal(t.named('swarmStops').at(-1).args[0], true);
 });
 
-test('its end, by your shot, is one winding down, and then nothing more of it', () => {
+test('its end, by your shot, is a winding down, and then nothing more of it', () => {
   const t = met(), { swarm, sim } = t;
   t.begin('wall'); // its launch ship long gone
   t.step(1);
@@ -471,7 +472,7 @@ test('its end, by your shot, is one winding down, and then nothing more of it', 
     assert.ok(!c.ship.alive);
   }
   assert.ok(swarm.done);
-  assert.deepEqual(t.named('swarmStops').map((h) => h.args[0]), [false, false, true]);
+  assert.deepEqual(t.named('swarmStops').filter((h) => h.args[0]).length, 2, 'one as the third goes, the lights with it, and one as the fourth does');
   t.heard.length = 0;
   t.step(8);
   assert.equal(sim.swarm, null);
@@ -536,7 +537,7 @@ test('a whole fight at sector 12 in a full squadron keeps every bus within its l
   sim.invincible = true;
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
   assert.equal(sim.swarm.N, 270);
-  const HEARD = ['burst', 'ram', 'fell', 'change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit', 'jumpIn', 'rack', 'jumpOut', 'lightsOut'];
+  const HEARD = ['burst', 'ram', 'fell', 'change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit', 'jumpIn', 'rack', 'jumpOut', 'lightsOut', 'peels', 'clamps', 'shaken', 'bites', 'snaps', 'wakes', 'lays', 'salvo'];
   for (let i = 0; i < 100 / DT; i++) {
     const c = controls(sim);
     sim.step(DT, { ...c, fire: true });
@@ -564,7 +565,7 @@ test('in a run its boss stage is heard at every stage: its coming, its orders, e
   const { boss, swarm } = sim;
   const stage = (seconds) => { step(seconds); stages.push(new Set(ears.heard.map((h) => h.name))); ears.heard.length = 0; };
   stage(12);
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < 4; k++) {
     const { ship } = swarm.commands[k];
     for (let i = 0; i < 3000 && ship.alive; i++) {
       Object.assign(ship.dmg, { floor: 0, hull: Math.min(ship.dmg.hull, 1) });
@@ -577,5 +578,6 @@ test('in a run its boss stage is heard at every stage: its coming, its orders, e
   assert.ok(!boss.alive);
   for (const name of ['launchShipIn', 'rackEmpties', 'launchShipOut', 'swarmHum', 'swarmOrders']) assert.ok(stages[0].has(name), name);
   for (const k of [1, 2]) for (const name of ['burstLights', 'burstDives', 'swarmHum', 'swarmOrders']) assert.ok(stages[k].has(name), `${k} down: ${name}`);
-  assert.ok(!stages[3].has('swarmHum') && !stages[3].has('burstLights'), `after the end: ${[...stages[3]]}`);
+  for (const name of ['launchShipIn', 'swarmRallies', 'swarmHum']) assert.ok(stages[3].has(name), `three down: ${name}`);
+  assert.ok(!stages[4].has('swarmHum') && !stages[4].has('burstLights'), `after the end: ${[...stages[4]]}`);
 });

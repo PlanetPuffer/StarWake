@@ -91,6 +91,27 @@ export const SWARM_SOUNDS = Object.freeze({
     k.burst(t, 0.06, 0.4, 'bandpass', 1900, 700, out, { q: 0.7 });
     k.clang(148, t, 0.6, 0.14, out);
     k.tone('thump', 120, 40, t, 0.4, 0.34, out); } },
+  /** The drill winding up, `seconds` till it comes: a motor running up through its gears. */
+  drillWinds: { bus: 'warn', takes: 1, sure: true, dur: (seconds) => seconds, duck: 'warn', play(k, t, out, seconds) {
+    k.buzz('sawtooth', 52, 156, 0.6, 1.4, t, seconds, 0.12, out, { a: 0.05, slide: seconds });
+    k.tone('triangle', 7 * LOW, 21 * LOW, t, seconds, 0.05, out, { a: 0.1, slide: seconds });
+    for (let i = 0; i < 6; i++) k.burst(t + seconds * (1 - 0.72 ** i), 0.05, 0.14, 'bandpass', 1500 + 200 * i, 1100, out, { q: 2 }); } },
+  /** It turning, half a second and a bit, each run into the next: a flat whine with a beat in it; through a rock (`chews`), stone under it. */
+  drillTurns: { bus: 'warn', takes: 1, sure: true, dur: 0.5 + RUN, duck: 'warn', play(k, t, out, chews) {
+    held(k, 'sawtooth', chews ? 117 : 156, chews ? 117 : 156, t, 0.5, 0.07, out);
+    held(k, 'triangle', 21 * LOW, 21 * LOW, t, 0.5, 0.05, out);
+    for (let i = 0; i < 4; i++) k.burst(t + i * 0.125, 0.07, chews ? 0.34 : 0.14, 'bandpass', chews ? 340 : 1500, chews ? 180 : 1200, out, { q: chews ? 0.6 : 1.6 }); } },
+  /** The few that mean to clamp on, blinking: two quick low notes, twice. */
+  clampsBlink: { bus: 'warn', takes: 0, sure: true, dur: 0.75, gap: 0.4, play(k, t, out) {
+    for (const d of [0, 0.36]) for (const e of [0, 0.12]) k.tone('square', e ? 440 : 587, e ? 440 : 587, t + d + e, 0.08, 0.08, out, { a: 0.004 }); } },
+  /** One taking hold of your hull: a magnet's thud and its latch. */
+  clampTakes: { bus: 'hits', takes: 0, sure: true, dur: 0.3, gap: 0.08, play(k, t, out) {
+    k.tone('thump', 150, 70, t, 0.12, 0.3, out);
+    k.clang(310, t + 0.05, 0.22, 0.1, out); } },
+  /** They let go all at once. */
+  clampsOff: { bus: 'hits', takes: 0, sure: true, dur: 0.4, play(k, t, out) {
+    k.burst(t, 0.3, 0.28, 'bandpass', 700, 2400, out, { q: 0.9 });
+    k.clang(420, t, 0.3, 0.08, out); } },
   /** The rest called back to one that is hurt: one sharp alarm chirp, then their rush. */
   swarmRallies: { bus: 'warn', takes: 0, sure: true, dur: 1.1, duck: 'warn', play(k, t, out) {
     k.tone('square', 1175, 2350, t, 0.13, 0.09, out, { slide: 0.05, hold: 0.07 });

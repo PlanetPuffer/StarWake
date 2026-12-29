@@ -190,7 +190,9 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
   function facing(s, i, speed) {
     const F = s.formOf[s.wing[i]], shape = s.state[i] === 4 ? 'ram' : F.shape; // one come to ram turns its nose on you
     up.copy(UP);
-    if (speed > (shape === 'ship' ? HASTE : FAST)) dir.set(s.vx[i], s.vy[i], s.vz[i]);
+    if (s.state[i] === 6) dir.copy(s.clamps.who.flight.position).sub(at); // its claws to the hull
+    else if (shape === 'drill' && F.act === 'hold') dir.copy(F.way);
+    else if (speed > (shape === 'ship' ? HASTE : FAST)) dir.set(s.vx[i], s.vy[i], s.vz[i]);
     else if (shape === 'wall' || shape === 'spear') { dir.copy(F.way); up.copy(F.up); }
     else if (shape === 'ship') { const { gun } = s.ship.slots[s.rank[i]] ?? NO_PLACE; dir.copy(gun ? F.right : F.way).multiplyScalar(gun || 1); up.copy(F.up); } // her guns run out her sides
     else if (shape === 'cage') dir.copy(F.at).sub(at);
@@ -212,6 +214,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
 
   /** The white light over drone `i` at `at`: an order on its way out, the cage's way out. */
   function signal(s, i, behind) {
+    if (s.state[i] >= 5) return s.tell[i]; // it blinks: it means to clamp on
     if (s.state[i] === 4 || !s.commands[s.wing[i]].ship.alive) return 0; // no order reaches a fallen command drone's: its engines' light stands
     const F = s.formOf[s.wing[i]], since = ordered(s, s.wing[i], behind);
     let level = 0;
@@ -243,7 +246,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
   }
 
   /** Whether the swarm shown is over, but pieces of it are still in the sky. */
-  const breaking = () => Boolean(shown?.spent) && (wrecks.some((w) => w.age < WRECK_LIFE) || set.was.some((state) => state === 1 || state === 2 || state === 4));
+  const breaking = () => Boolean(shown?.spent) && (wrecks.some((w) => w.age < WRECK_LIFE) || set.was.some((state) => state !== 0 && state !== 3));
 
   return {
     want(role, side) {
@@ -301,7 +304,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
         const state = s.state[i], was = set.was[i], k = 4 * i;
         set.was[i] = state;
         if (state === 0) {
-          if (was === 1 || was === 2 || was === 4) breakUp(s, i, blasts++ < BLASTS);
+          if (was !== 0 && was !== 3) breakUp(s, i, blasts++ < BLASTS);
           continue;
         }
         at.set(s.ox[i] + (s.px[i] - s.ox[i]) * alpha, s.oy[i] + (s.py[i] - s.oy[i]) * alpha, s.oz[i] + (s.pz[i] - s.oz[i]) * alpha);
@@ -327,7 +330,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
           white = signal(s, i, behind);
           const F = s.formOf[s.wing[i]];
           if (F.shape === 'ship') fly = s.state[i] === 1 && s.ship.slots[s.rank[i]]?.burn ? 1.5 : 0.25;
-          if (s.state[i] === 4 ? s.dive[i] > 0 : F.shape === 'spear' && F.act === 'hold' && speed > SWARM.top) fly = 1.5;
+          if (s.state[i] === 5 || (s.state[i] === 4 ? s.dive[i] > 0 : F.shape === 'spear' && F.act === 'hold' && speed > SWARM.top)) fly = 1.5;
         }
         set.turn[k] = q.x; set.turn[k + 1] = q.y; set.turn[k + 2] = q.z; set.turn[k + 3] = q.w;
         set.hulls.setMatrixAt(n, m.compose(at, q, size));
