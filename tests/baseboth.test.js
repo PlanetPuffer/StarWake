@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { SIZES, bothDrops, drops } from '../src/sim/baseattack.js';
+import { SIZES, bothDrops, breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothWaves, createGroundAlone, setOut, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
@@ -371,7 +371,15 @@ test('the same crossings at the same steps give the same end', () => {
 test('left with it undecided, all that is left in both places counts, never more than the whole attack; under half the tower\'s hull it falls', () => {
   const both = beginBoth({ by: 'hegemony', size: 'assault', base: usualAt(8) }, { seed: 1, sector: 8 });
   assert.equal(settleBoth(both, null).fell, false);
-  assert.ok(settleBoth(both, null).broken >= settleBoth({ ...both, cruiser: { ...both.cruiser, gone: ABOVE.shots.assault }, sent: 4 }, null).broken);
+  const past = (gone, loads) => { // how much more breaks on average with `loads` squads of the four not settled, the cruiser `gone` so many shots
+    const n = 200, one = (seed) => settleBoth({ ...both, seed, sent: 4, drops: Array.from({ length: 4 }, (_, i) => ({ at: i < loads ? 'crosses' : 'gone', squad: null })), cruiser: { ...both.cruiser, gone } }, null).broken;
+    return Array.from({ length: n }, (_, seed) => one(seed)).reduce((a, b) => a + b, 0) / n;
+  };
+  const share = (units) => breaks((forceAt(8) * units) / 6, guardOf(both.base)), near = (got, units) => assert.ok(Math.abs(got - share(units)) < 0.12, `${got} of ${share(units)}`);
+  assert.equal(past(ABOVE.shots.assault, 0), 0, 'nothing left, nothing more');
+  near(past(0, 0), 2); // the cruiser as two dropships
+  near(past(ABOVE.shots.assault, 2), 2);
+  near(past(0, 2), 4);
   assert.equal(settleBoth({ ...both, tower: 0.49 }, null).fell, true);
   assert.equal(shotsLeft({ ...both, cruiser: { ...both.cruiser, gone: ABOVE.shots.assault } }), 0);
   assert.ok(SHOTS_STOPPED.most <= 0.5);

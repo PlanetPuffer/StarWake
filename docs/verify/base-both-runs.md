@@ -5,6 +5,7 @@ once: in a run at sector 7 or later, in the console, `starwake.progress.base.las
 
 - [ ] The card: is `ABOVE AND BELOW · ABOUT 6 MINUTES` plain at a glance?
 - [ ] On the build map, `On the ground` and `Above` over `Go`: do you see that it is a choice, and is it plain that you may cross later? By mouse, and by keyboard (arrows, Enter).
+- [ ] As you go to it, the jump's white light holds for about half a second while both places are made ready (a fifth of one for an attack in one place). Does it look stuck?
 - [ ] Begin above: is it clear where to go in the first ten seconds, and that you can dive down?
 - [ ] About 6 minutes for an assault and 7 for a siege: does it feel as long as the card says?
 - [ ] End the run in the middle, once above and once below: does the run-over screen say what you expect of Cairn?

@@ -210,10 +210,11 @@ test('closed as you cross, the clouds before you, it settles once, and as it sto
   assert.deepEqual(stands(endRun(there, simOfRun(there), progress).progress.base), stands(before.base), 'and the same from the other side of them');
 });
 
-test('a run that was offered an attack in both places and ended has skipped it, as any', () => {
-  const run = coming(on(at(6))), card = begunAt(attackBeside(atWarp(run, over()), routeCards(run)), 'space');
-  const plain = settleAlone(USUAL, card.fight), other = settleAlone(USUAL, { ...card.fight, kind: 'both', first: 'space' });
-  assert.deepEqual(plain, other);
+test('a run ended with an attack in both places offered has skipped it, as any: the whole of its force, the cruiser with it', () => {
+  const run = coming(on(at(6, { seed: Array.from({ length: 60 }, (_, seed) => seed).find((seed) => atWarp(coming(on(at(6, { seed }))), over()).attack.fight.kind === 'both') }))), { fight } = atWarp(run, over()).attack, progress = { ...startingProgress(1), base: run.base };
+  assert.deepEqual([fight.kind, fight.force], ['both', forceAt(8, fight.size)]);
+  const alone = settleAlone(atWarp(run, over()).base, fight), { summary } = endRun(atWarp(run, over()), over(), progress);
+  assert.deepEqual(summary.base, { by: fight.by, fell: false, broken: alone.broken });
 });
 
 test('no draw of any other card moves: a run whose attacks are all skipped flies the same cards as one with no base', () => {
