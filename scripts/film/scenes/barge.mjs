@@ -48,10 +48,10 @@ function caught(words, place, seconds, eye, more = {}) {
     eye: () => eye(), at: more.at ?? (() => at().clone().lerp(f.position, 0.35)),
   };
 }
-/** You at `place` off her bow as her barrels begin to glow. */
+/** You where `place` was off her bow, still, as she has turned it in to you and her barrels begin to glow. */
 function bowOn(place) {
   meet(place, { scrap: true });
-  for (let k = 0; k < 900 && !(b.ai.scrap.tell > 0); k++) { stay(place); point(at()); sw.advance(1 / 60); }
+  for (let k = 0; k < 900 && !(b.ai.scrap.tell > 0); k++) { b.ai.turnIn.wait = 0; f.velocity.set(0, 0, 0); point(at()); sw.advance(1 / 60); }
 }
 const whole = (words, seconds, eye, to = () => at()) => ({ words, seconds, rigid: true, set: () => { meet([0, 300, 2600]); }, fly() { t += 1 / 60; alone(); }, eye, at: to });
 const behindYou = (back, up, side = 0) => () => { const way = at().clone().sub(f.position).setY(0).normalize(); return f.position.clone().addScaledVector(way, -back).add(v(0, up, 0)).addScaledVector(v(-way.z, 0, way.x), side); };

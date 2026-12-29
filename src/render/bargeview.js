@@ -90,7 +90,7 @@ function beam(barge, time, poseOf, lines) {
   _to.copy(b.held ? poseOf(b.held).position : b.to);
   if (b.mode === 'finds' || b.mode === 'stands') {
     const laid = b.mode === 'stands';
-    lines.add(_from, _to, _c.copy(laid ? LAID : COLD).multiplyScalar(laid ? 1.1 + 0.4 * Math.sin(time * 40) : 0.35 + 0.5 * (b.t / HOLD_BEAM.tell)), laid ? 1.6 : 0.6, NEAR);
+    lines.add(_from, _to, _c.copy(laid ? LAID : COLD).multiplyScalar(laid ? 0.5 + 0.15 * Math.sin(time * 40) : 0.35 + 0.5 * (b.t / HOLD_BEAM.tell)), laid ? 1 : 0.6, laid ? FADES : NEAR);
     return;
   }
   const strong = b.mode === 'holds' ? 1 + 0.15 * Math.sin(time * 34) : b.fade;
