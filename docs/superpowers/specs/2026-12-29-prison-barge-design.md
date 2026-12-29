@@ -160,4 +160,4 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 - **A salvo's rockets** are missiles as any other's: flares, decoys, a shot, an EMP and point defence do to them what they do elsewhere; cloaked, you are sent no more. One salvo in four is for a wingman, as
   every boss's attacks (`bossquarry.js`), told him and said in the comms. As she goes down they lose you and fly on, as an Arsenal's do.
 - **Her length**, `bossfights.mjs`, 2 seeds, full kits: 43 to 60 s at each of sectors 4, 8 and 12, half 53 to 61, stock 80, 91 and 101. Less hull alone did not do it at sector 8 (2,700 of 3,800 gave 57 to 76): most of her length was what
-  she lets through a second, so from sector 8 she has 2,400, and hardens later; before that 1,900. All her attacks are kept.
+  she lets through a second, so from sector 8 she has 2,200 (2,400 before her riot line came), and hardens later; before that 1,800 (1,900). All her attacks are kept.
