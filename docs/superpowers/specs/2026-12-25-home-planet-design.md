@@ -1711,7 +1711,21 @@ Rulings:
   a squad on one of the two ways it covers (east, sections 2 and 3, with the generator on the first spot) shoots at it till it is shot or a nearer way in opens. For the owner: it is what a dome is for, or they should drive in under it, which is up to the wall again.
 - **Two armies' ground war is untouched**: nothing closes a way there. The same battles, step for step, end alike to the last bit.
 
-BALANCE_HERE
+**Balance**, the same seeds on main and here (`basefight`); before, then now:
+
+| Hands, base, size, sector | Won | Destroyed by the base | Tower left | Broken in a fight won (all, where none is) |
+|---|---|---|---|---|
+| Nobody, everything, assault, 8 | 83, 76 of 96 | 99, 97% | 46, 42% | 1.9, 1.8 |
+| Nobody, everything, assault, 12 | 75, 77 of 96 | 95, 95% | 40, 41% | 2.2, 2.1 |
+| Nobody, everything, siege, 8 | 21, 18 of 48 | 86, 85% | 21, 18% | 4.2, 4.4 |
+| Nobody, everything, siege, 12 | 21, 22 of 48 | 84, 86% | 19, 17% | 4.4, 3.4 |
+| Nobody, usual, assault, 5, 8, 12 | none of 144 | 19, 24, 29; 18, 24, 28% | 0% | 6.4, 6.1, 4.4; 6.8, 6.9, 4.1 |
+| Average, usual, assault, 5, 8, 12 | 144, 141 of 144 | 7, 28, 49; 8, 27, 45% | 97, 76, 85; 98, 75, 84% | 2.2, 3.3, 2.6; 2.2, 3.2, 2.6 |
+| Weak, usual, assault, 5 | 96, 95 of 96 | 19, 19% | 86, 85% | 4.5, 4.5 |
+| Weak, usual, assault, 8 | 66, 78 of 96 | 39, 39% | 48, 55% | 5.1, 5.4 |
+| Weak, usual, assault, 12 | 91, 94 of 96 | 59, 60% | 79, 80% | 4.0, 4.4 |
+
+Of 24, everything built holds alone 19.8 assaults before and 19.1 now, 10.5 sieges and 10. Nothing of a tank's was tuned: neither its damage nor its rest.
 
 ## 14. Above and below at once: the cruiser over Cairn
 
