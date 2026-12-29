@@ -73,7 +73,7 @@ The owner's approved queue, in order. The first items are those above.
    Garage, your own vehicles and walker, the walker yard, hired pilots) follow; no start is named.
 3. **A defending satellite** over Cairn, and enemy ones over planets you attack: approved in outline, four levels
    (Lookout, Armed, Station, Fortress); built once the owner has picked from the drawings.
-4. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4): built in PR #676. It fights with everything you bought for it (the owner, 28 December): `old-capital-armed`, built, waits for the owner.
+4. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4): built in PR #676. It fights with everything you bought for it (the owner, 28 December): `old-capital-armed`, built in PR #679. Open: an average pilot wins 29% of battles against everything bought, not the half aimed at.
 5. **The Hive-ark's page** (`capital-tab`).
 
 **Parked**

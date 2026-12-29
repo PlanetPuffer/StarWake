@@ -845,3 +845,20 @@ codes. The ark is no navy's ship, and a navy pilot who raids it meets it as any 
 98 / 101 / 101, a middling one 68 / 69 / 70, the best 61 / 64 / 63; the Bastion 152 / 152 / 153, 104 / 105 / 105, 98 / 98 / 98. So a raid is hardly
 harder: that pilot flies round the plates, and most of what was bought is for fighters and pilots a raid has few of. The pilot is given a hull
 that cannot run out, so this says how long, not how often it is won.
+
+**Measured, a fleet battle** (`fleetwar.mjs --foe --mortal 1`, sector 8, 48 seeds a cell, nothing bought for the ship you fly from, no orders given): battles won, with
+the mean length and in how many you were shot down (such a battle is not won).
+
+| Hands, flying for | nothing bought | half | everything |
+|---|---|---|---|
+| weak, Compact | 13 of 48 (5.8 min, shot down in 14) | 6 (5.6, 13) | 11 (5.7, 10) |
+| weak, Hegemony | 13 (5.1, 25) | 3 (3.8, 34) | 1 (4.1, 30) |
+| average, Compact | 27 (6.6, 0) | 24 (6.6, 3) | **14** (6.5, 5) |
+| average, Hegemony | 25 (6.9, 7) | 22 (6.5, 8) | **14** (6.3, 18) |
+| strong, Compact | 35 (6.6, 0) | 37 (6.6, 1) | 33 (7.4, 1) |
+| strong, Hegemony | 39 (5.3, 0) | 28 (5.1, 2) | 30 (4.9, 4) |
+
+**Open with the owner**: an average pilot wins 29% against everything bought (28 of 96), from 54% with nothing (52 of 96) and 48% with half. That is
+far under the half asked for, so nothing was tuned. Strong hands still win 66%. Not measured: the same with your own ship improved and orders given.
+
+**Not checked**: by a person at the keyboard.
