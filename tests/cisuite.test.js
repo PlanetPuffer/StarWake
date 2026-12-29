@@ -29,6 +29,8 @@ test('what the time limit stopped or a lost machine took is run once more and na
   file('pair1', "import { rmSync } from 'node:fs';\ntest('flies beside the other', async () => beside('a', 'b'));\nasync function beside(mine, other) { if (!existsSync('lost')) return; writeFileSync(mine, ''); for (let i = 0; i < 200 && !existsSync(other); i++) await new Promise((ok) => setTimeout(ok, 20)); if (!existsSync(other)) throw new Error('flown alone'); }");
   file('pair2', "test('flies beside the other', async () => beside('b', 'a'));\nasync function beside(mine, other) { if (!existsSync('lost')) return; writeFileSync(mine, ''); for (let i = 0; i < 200 && !existsSync(other); i++) await new Promise((ok) => setTimeout(ok, 20)); if (!existsSync(other)) throw new Error('flown alone'); }");
   file('grew', "const runs = sample('more', Array.from({ length: 6 }, (_, i) => i), (n) => n);\ntest('all six', () => { if (runs().length !== 6) throw new Error('lost one'); });");
+  file('fresh', "const runs = sample('new', Array.from({ length: 6 }, (_, i) => i), (n) => n);\ntest('all six', () => { if (runs().length !== 6) throw new Error('lost one'); });");
+  writeFileSync(join(dir, 'tests/whole.test.js'), "import test from 'node:test';\nimport { appendFileSync } from 'node:fs';\nappendFileSync('loaded', 'x');\ntest('fine', () => {});\n");
   writeFileSync(join(dir, 'scripts/test-runs.json'), JSON.stringify({ 'tests/grew.test.js': 2 }));
   file('within', "import { appendFileSync } from 'node:fs';\ntest('a run within it is stopped', () => appendFileSync(process.env.STARWAKE_LIMIT_NOTE, '{\"file\":\"/another.test.js\",\"killed\":true}\\n'));");
   file('parts', "for (let i = 0; i < 5; i++) test(`t${i}`, () => {});");
@@ -47,7 +49,9 @@ test('what the time limit stopped or a lost machine took is run once more and na
   assert.deepEqual([piece('tests/parts.test.js#0-2').counts.pass, piece('tests/parts.test.js#2-').counts.pass], [2, 3], 'each test in one part alone');
   assert.deepEqual([1, 2].map((i) => piece(`tests/long.test.js~${i}/2`).runs.map((r) => r.run)), [[1, 9], [4, 16]], 'each run in one share alone, and no test asked');
   assert.deepEqual([1, 2].map((i) => piece(`tests/grew.test.js~${i}/2`).runs.length), [3, 3], 'timed at 100 s for 2 runs, it asks 6 now: 300 s, in two shares');
-  assert.deepEqual(grown, { 'tests/grew.test.js': 3 }, 'said with the results, for who counts them elsewhere');
+  assert.deepEqual([1, 2].map((i) => piece(`tests/fresh.test.js~${i}/2`)?.runs.length), [3, 3], 'never timed, it asks 6, each reckoned at the 50 s of the slowest known: 300 s, in two shares');
+  assert.equal(readFileSync(join(dir, 'loaded'), 'utf8'), 'x', 'a new file whose tests cannot be held back is not loaded to be counted');
+  assert.deepEqual(grown, { 'tests/fresh.test.js': 1, 'tests/grew.test.js': 3 }, 'said with the results, for who counts them elsewhere');
   const lose = (...names) => writeFileSync(kept, JSON.stringify({ shard: 1, files: all.filter((f) => !names.includes(f.file)) }));
   const failsOf = (r) => r.stdout.match(/^FAIL .*/gm);
   lose('tests/long.test.js~2/2', 'tests/pair1.test.js', 'tests/pair2.test.js');
