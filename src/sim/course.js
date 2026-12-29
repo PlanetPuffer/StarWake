@@ -6,7 +6,7 @@
 // them (radians); `moved`, how far they may go from where a leg found them; `run` and `turn`, its speeds along a leg and
 // in the turn between (its top speed is kept for catching up); `swing`, the room its turn asks of a body, for a great
 // ship that turns wider than most; `wide`, half its beam, for a ship far longer than it is wide, whose room is then
-// asked at its bow, middle and stern instead of of a ball round it all; `slow`, the speed it turns at where no way has room at `turn`; `deck`, how wide, high and long the room over its deck is, for one so big that a
+// asked at its bow, middle and stern (and between, see HULL) instead of of a ball round it all; `slow`, the speed it turns at where no way has room at `turn`; `deck`, how wide, high and long the room over its deck is, for one so big that a
 // player flies low over it (see aboard). Pure but for the ship's own `ai.course`: ai.js steers by
 // its `dir` and `speed`. With `about`, a leg flown out it comes about (see begin), turning about the upright and
 // heeling `heel` radians into the turn (flight.js uprightTo).

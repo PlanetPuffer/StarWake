@@ -87,7 +87,8 @@ function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt',
   out.round *= 60 / seconds;
   return out;
 }
-/** How far ahead of its middle a pilot is parked on its bow: 100 to 350 clear of it (the barge's prows are 470 before her middle). */
+/** How far ahead of its middle a pilot is parked on its bow: 100 to 350 clear of it; the barge, whose prows are 470 before her
+ * middle and come round 240 to each side of it, from 150: with less, at the speed of her legs, neither stopping nor turning keeps them off you. */
 const AHEAD = { barge: [620, 720, 820], carrier: [320, 420, 570], arsenal: [230, 330, 480], dreadnought: [320, 420, 570] };
 /** Degrees round a still pilot a minute, at least: the bigger ship is the statelier, and the barge is by far the longest of them: her legs run
  * nearly twice as far off you as the Carrier's, more slowly, and she stops them to turn her bow in. */

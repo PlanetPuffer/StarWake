@@ -102,7 +102,7 @@ function beam(barge, time, poseOf, lines) {
   if (!b.held) return;
   const r = b.held.radius ?? 4;
   _z.copy(_to).sub(_from).normalize();
-for (const wide of WASH) lines.add(_a.copy(_to).addScaledVector(_z, -1.2 * r), _b.copy(_to).addScaledVector(_z, 1.1 * r), _c.copy(COLD).multiplyScalar(0.075 * strong), wide * r, 0, 0.05); // its light washes over them
+  for (const wide of WASH) lines.add(_a.copy(_to).addScaledVector(_z, -1.2 * r), _b.copy(_to).addScaledVector(_z, 1.1 * r), _c.copy(COLD).multiplyScalar(0.075 * strong), wide * r, 0, 0.05); // its light washes over them
   ice(r, time, lines);
 }
 /** Corner `i` of a ring `wide` across its half, `off` along the beam from whoever it holds, turned by `turn`. */

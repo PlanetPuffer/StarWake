@@ -40,15 +40,20 @@ test('the beam that holds you is drawn from her emitter\'s mouth all the way to 
     const { sim, scene, boss, on } = held(at, roll), you = scene.getObjectByName('lines'), end = sim.player.flight.position;
     on(DT);
     assert.ok(boss.ai.grip.held === sim.player);
-    const mouth = mouthOf(emitterOf(boss), new THREE.Vector3()), whole = [];
+    const mouth = mouthOf(emitterOf(boss), new THREE.Vector3()), whole = [], about = [];
     for (let i = 0; i < you.count; i++) {
       you.getMatrixAt(i, m);
       from.setFromMatrixPosition(m);
       way.setFromMatrixColumn(m, 2);
-      if (way.length() < 100) continue; // the ice, and the light on you
+      if (way.length() < 100) { // the ice, and the light on you: from before your middle to behind it, no wider than your ship
+        const middle = from.clone().addScaledVector(way, 0.5), wide = to.setFromMatrixColumn(m, 0).length();
+        if (wide > 0.5) about.push(middle.distanceTo(end) < 1 && way.length() > 2 * sim.player.radius && wide <= sim.player.radius);
+        continue;
+      }
       const near = you.geometry.getAttribute('aNear').getX(i), ends = you.geometry.getAttribute('aEnd'), wide = new THREE.Vector3().setFromMatrixColumn(m, 0).length() * ends.getX(i);
       whole.push({ start: from.distanceTo(mouth), stop: to.copy(from).add(way).distanceTo(end), wide, share: Math.max(ends.getY(i), Math.min(1, (11 / Math.max(near, 1e-3)) ** 2)) });
     }
+    assert.ok(about.length >= 3 && about.every(Boolean), 'its light on you');
     assert.equal(whole.length, 3, 'its glow, its light, its core');
     for (const l of whole) {
       assert.ok(l.start < 2 && l.stop < 1, `${at}: starts ${l.start.toFixed(1)} off the mouth, ends ${l.stop.toFixed(1)} off you`);

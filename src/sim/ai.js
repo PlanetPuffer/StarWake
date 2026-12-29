@@ -113,7 +113,7 @@ const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 1
  * past her own length off you, or her prows would come round through you. And how she flies while she turns her bow in on you.
  */
 const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 860, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 220, wide: 250, deck: Object.freeze([250, 160, 500]) });
-const BARGE_TURN_IN = Object.freeze({ ...BARGE_COURSE, heel: 0.05, run: 14, slow: 14 });
+const BARGE_TURN_IN = Object.freeze({ speed: 14, heel: 0.05 });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed`, `spread` (degrees) and `boltRadius`: a role whose bolts fly faster,
@@ -914,7 +914,7 @@ function lineUp(flight, q) {
  * Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds, and
  * from any obstacles `also` names, each of the same shape (`{ pos, radius }`); and off a capital ship's hull, or a
  * broken one's sections, by their solids (see capital.js hullAvoidance). `round`: the room it asks of
- * all but bodies and hulls to every side: not all its length, for one that is far longer than it is wide and ploughs through rocks.
+ * rocks, hulks and props to every side: not all its length, for one that is far longer than it is wide and ploughs through rocks.
  */
 export function avoidance(ship, sim, out, also = NO_OBSTACLES, round = ship.radius) {
   out.set(0, 0, 0);

@@ -11,7 +11,8 @@ import { DEBUG_ROWS } from '../src/input/debugkeys.js';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
 import { tractorWarning } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
-import { DT, arena, controls } from './simkit.js';
+import { createSim } from '../src/sim/world.js';
+import { DT, arena, controls, landed } from './simkit.js';
 import { flyBoss } from './bossquarrykit.js';
 
 const V = (...p) => new Vector3(...p), DEG = Math.PI / 180;
@@ -184,6 +185,24 @@ test('she turns in only where she has room: not onto one parked too near for her
   assert.equal(m.boss.ai.course.legs > 0, true, 'for a leg');
 });
 
+test('flown round at a cruise, from one length off her to two, wherever she comes in, she turns her bow in on you and fires', () => {
+  const fired = [];
+  for (const ring of [600, 700, 850]) for (const at of [V(0, 0, -ring), V(420, 300, -300), V(-250, -420, 350)]) for (const way of [1, -1]) {
+    const sim = createSim({ seed: 1, environment: 'belt', bare: {} }), boss = landed(sim.spawnBoss(at.clone(), 'barge')), out = V();
+    sim.invincible = true;
+    let blasts = 0;
+    for (let t = 0; t < 200; t += DT) {
+      for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
+      const far = out.copy(sim.player.flight.position).sub(boss.flight.position).length();
+      out.divideScalar(far);
+      sim.step(DT, controls(sim, { throttle: 1, aimDir: V(0.3, 1, 0.2).multiplyScalar(way).normalize().cross(out).normalize().addScaledVector(out, (ring - far) / 100).normalize() }));
+      blasts += sim.drainEvents().filter((e) => e.type === 'barge' && e.what === 'scrap').length;
+    }
+    fired.push(blasts);
+  }
+  assert.ok(Math.min(...fired) >= 2 && fired.reduce((a, b) => a + b) / fired.length >= 3, `${fired} blasts in 200 s`);
+});
+
 /** Round and round her, `ring` off her middle. */
 const round = (ring) => () => (sim) => {
   const off = sim.player.flight.position.clone().sub(sim.boss.flight.position), r = off.length();
@@ -215,6 +234,7 @@ test('where her scrap will meet somebody counts in how her bow swings the guns r
   assert.ok(to.distanceTo(sim.player.flight.position.clone().sub(from)) < 1e-6);
 });
 
+// (She is at a wingman one time in four, so it takes a dozen fights to see a few.)
 test('a wingman sees her line and her scrap are for him; held, he boosts and strains loose; and a beam at him costs you none of yours', () => {
   const ends = [], told = { hold: 0, scrap: 0 };
   let seen = 0, lines = 0, was = null;
@@ -232,7 +252,7 @@ test('a wingman sees her line and her scrap are for him; held, he boosts and str
       if (warned(sim.boss, who, sim.time - DT)) seen++;
     }
   } });
-  assert.ok(ends.length >= 3 && ends.every((why) => why !== 'time') && ends.includes('strain'), ends.join());
+  assert.ok(ends.length >= 4 && ends.every((why) => why !== 'time') && ends.includes('strain'), ends.join());
   assert.ok(told.hold > 0 && told.scrap > 0 && seen === lines, `${seen} of ${lines} steps of ${JSON.stringify(told)}`);
 });
 
