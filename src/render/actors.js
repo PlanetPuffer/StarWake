@@ -24,6 +24,7 @@ import { createWalls } from './walls.js';
 import { wardenSigns } from './wardenwash.js';
 import { landerLook } from './landerlook.js';
 import { createLanderShields } from './landershield.js';
+import { createRaiderPlates } from './raiderplates.js';
 import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, specOf, want, wantBoss, wantPilot, wantPlated, wantRaiders } from './kitbuild.js';
@@ -688,6 +689,7 @@ export function* buildActors(sim, root, shade = null) {
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
   const droneSwarm = createDroneSwarmView(sim, group, effects, { meshOf: (ship) => ships.get(ship.id)?.mesh ?? null, ripple: (pos, radius) => ordnance.ripple(pos, radius) });
   group.add(fins.object);
+  const raiderPlates = createRaiderPlates(group);
   const stalkers = sim.groundFight ? createStalkerLook(group, effects) : null, landerShields = sim.groundFight ? createLanderShields(group) : null;
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
   group.add(turrets.object);
@@ -868,6 +870,13 @@ export function* buildActors(sim, root, shade = null) {
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off
+        break;
+      }
+      case 'raiderPlateOff': { // off a leader of your old ship's (sim/oldship.js)
+        const entry = ships.get(ev.id);
+        if (!entry) break;
+        raiderPlates.off(entry.ship, ev.plate, entry.mesh);
+        effects.sparks(ev.pos, false);
         break;
       }
       case 'plateOff': { // off you (sim/boltarmour.js): it tumbles away whole, its clamps left on you
@@ -1153,6 +1162,7 @@ export function* buildActors(sim, root, shade = null) {
       }
       thrusters.end();
       fins.update(ships.values());
+      raiderPlates.sync(sim.enemies, (ship) => ships.get(ship.id)?.mesh ?? null, dt);
       droneSwarm.update(alpha, dt, (1 - alpha) * stepDt);
       turrets.update(ships.values(), dt);
       warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position, poseOf);
@@ -1285,6 +1295,7 @@ export function* buildActors(sim, root, shade = null) {
     dispose() {
       for (const id of [...ships.keys()]) removeShip(id);
       fins.dispose();
+      raiderPlates.dispose();
       turrets.dispose();
       sites?.dispose();
       convoy?.dispose();

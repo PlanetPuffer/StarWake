@@ -69,7 +69,7 @@ export function leftLine(progress, meets) {
   if (!parts) return null;
   const { broken } = shipIn(progress.capitals, progress.side), n = broken.length;
   const as = n === 0 ? 'whole' : `${n === parts.length ? 'every part' : ['one part', 'two parts', 'three parts'][n - 1]} broken`;
-  return `Your ${NAMES[RAIDED[progress.side]]} waits as you left it, ${as}.${meets && SIDE_IDS.includes(progress.side) ? ' You will meet it in battle at ordinary strength.' : ''}`;
+  return `Your ${NAMES[RAIDED[progress.side]]} waits as you left it, ${as}.${meets && SIDE_IDS.includes(progress.side) ? ' You will meet it in battle, with everything you bought.' : ''}`;
 }
 
 /** The run-over screen's line for `capital` (a summary's: `{ design, broken }`), or null: whole. */
