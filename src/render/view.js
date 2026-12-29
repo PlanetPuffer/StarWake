@@ -109,10 +109,10 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
     }
     yield;
   }
-  const kept = [backdrop, ...planets], forget = gas ? [gfx.bake(gas.bake), gfx.bake(clouds.bake)] : [];
-  if (rings.length) forget.push(gfx.bake(bakeGrain)); // their rocks', where no stone is
-  for (const body of kept) {
-    forget.push(gfx.bake(body.bake)); // its noise, drawn once: enough for a frame's drawing
+  const kept = [backdrop, ...planets], forget = [];
+  // The noise of each drawn once, enough for a frame's drawing: the gas and its clouds, the rings' rocks' (where no stone is), every body's.
+  for (const bake of [...(gas ? [gas.bake, clouds.bake] : []), ...(rings.length ? [bakeGrain] : []), ...kept.map((body) => body.bake)]) {
+    forget.push(gfx.bake(bake));
     yield WAIT;
   }
   const star = createStar(sim.plan.star);
