@@ -4,6 +4,12 @@ Mockups only: nothing here is in the game. The Bloom's creatures are an old ship
 bone grown over a machine, whose joints, pistons and engines show at the seams.
 
 - `shell-pods.js`, `sound.mjs`: the first film, the pods at Cairn, which the owner took ("Yes pods is good").
+- `ground-sheet.js` (`ground-sheet.jpg`, and `-a`, `-b`, `-c`): **the latest round, stills only: three armies that are not animals**, a runner, a bulwark and a sky guard in each, with
+  their outlines beside a navy's tank. The owner turned the animal bodies down ("too animal oriented", "rhinos, pumas, etc") and machines merely taken over ("fully adapted for blooms
+  feeling of otherworldly"). The test is the outline: nobody may name an animal from it. A, the rollers, is the first choice: the flyers' own thick unlike shells, turning round a lit core.
+  Drawn in `otherworld.js`, with `shells.js` (the flyers' kit, copied from `sky.js` on the branch `bloom-army`) and `pieces.js` (long shells along a curve).
+- Everything below draws the animal bodies, set aside with them; what carries over is their timing: the runner's attack (`biting.js`), the flares, which take 20 seconds to refill
+  (`REFILL` in `movers.js`), the digger on foot and boring into a wall (`digging.js`, `wall.js`), and a guard that aims ahead or up. `army-moves.js` and `sheet-3` still show the older guard and its quills.
 - `army-moves.js`, `moves-sound.mjs`: the second film, army A on the move and firing, after the owner's notes on it. A film is made with
   `npm run round -- docs/mockups/bloom-army/<film>.js <out> --film`, then `node docs/mockups/bloom-army/<its sound>.mjs <out>/<film>.mp4 <film with sound.mp4>`.
   One round at a time: two side by side in one worktree take each other's models. The films are not in the repository.

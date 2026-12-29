@@ -93,12 +93,12 @@ export const BULWARK = { stride: 9 };
 const bulwarkWalk = heavy({ stride: BULWARK.stride, lift: 1.5, sink: 0.22, l1: 3.3, l2: 3.0, foot: 1.35, hips: { f: { at: [4.3, 6.0, -1.8], out: 5.2, lead: -0.2 }, h: { at: [3.4, 5.5, 4.8], out: 4.7, lead: 0.2 } } });
 /** Where its six flare pods stand in the shell of its back, each looking up and outward along its own y. */
 export const FLARES = [[-2.6, 10.0], [0.5, 9.95], [3.5, 9.1]].flatMap(([z, y]) => [1, -1].map((k) => [[k * 2.0, y, z], [0, 0, -0.45 * k]]));
-const flareParts = {
+export const flareParts = {
   cup(s) { // a socket sunk in its shell: a lip of bone, steel under it, dark inside
     cyl(s, [0, -1.0, 0], [0, 0.35, 0], 1.25, 1.35, { n: 12, paint: IRON, caps: [true, false] }); cyl(s, [0, 0.1, 0], [0, 0.55, 0], 1.6, 1.45, { n: 12, paint: BONE, caps: [false, false] }); cyl(s, [0, -0.3, 0], [0, -0.25, 0], 1.25, 1.25, { n: 12, paint: DARK });
     cyl(s, [0, 0.45, 0], [0, 0.6, 0], 1.62, 1.5, { n: 12, paint: IVORY, caps: [false, false] });
   },
-  lid(s) { s.plate((u, v) => { const a = (2 * u - 1) * 1.5, r = 2.75 * v; return [-r * Math.cos(a * (1 - 0.55 * v)) , 0.15 + 0.75 * Math.sin(Math.PI * Math.min(1, v * 1.02)) * Math.cos(a * 0.8), 1.35 * Math.sin(a) * Math.sin(Math.PI * (0.14 + 0.72 * v))]; }, { t: 0.32, nu: 5, nv: 5, out: [0, 1, 0], paint: (u, v) => (v < 0.3 ? PLUM : BONE) }); joint(s, [0.05, 0.1, 0], 0.32, 0.8, [0, 0, 1]); },
+  lid(s) { s.plate((u, v) => { const a = (2 * u - 1) * 1.5, r = 2.75 * v; return [-r * (1 - 0.13 * a * a) , 0.15 + 0.75 * Math.sin(Math.PI * Math.min(1, v * 1.02)) * Math.cos(a * 0.8), 1.35 * Math.sin(a) * Math.sin(Math.PI * (0.24 + 0.44 * v))]; }, { t: 0.32, nu: 5, nv: 5, out: [0, 1, 0], paint: (u, v) => (v < 0.3 ? PLUM : BONE) }); joint(s, [0.05, 0.1, 0], 0.32, 0.8, [0, 0, 1]); },
   seeds(s) { for (let i = 0; i < 4; i++) { const p = i ? round((i / 3) * TURN, 0.62, 0) : [0, 0.35, 0]; s.core([p[0], p[1], p[2]], [0.6, 0.85, 0.6], { nu: 7, nv: 5, flow: 1 }); } },
 };
 export const REFILL = 20; // seconds its pods take to fill again (the owner's)
