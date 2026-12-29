@@ -97,7 +97,7 @@ function set(names, to) { for (const n of [names].flat()) Object.assign(S.ship.f
 function hold(me, look, n = 3, dt = 1 / 60) {
   const { sim, aim } = starwake, f = sim.player.flight, p = at(me);
   for (let i = 0; i < n; i++) {
-    for (const e of sim.enemies) if (e !== sim.boss && e.mount?.host !== sim.boss && !(e.ai.fort && e.ai.fort === sim.boss)) e.alive = false;
+    for (const e of sim.enemies) if (e !== sim.boss && e.mount?.host !== sim.boss && !e.riot && !(e.ai.fort && e.ai.fort === sim.boss)) e.alive = false;
     f.position.copy(p);
     f.velocity.set(0, 0, 0);
     f.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(p, at(look), new THREE.Vector3(0, 1, 0)));
