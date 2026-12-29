@@ -49,7 +49,7 @@ export function tornSheet(k) {
   slab(k, [5.4, 0.44, 5.2], [3.1, 0.3, 0.6], 'body', [0, -0.16, -0.22]);
   slab(k, [2.6, 0.3, 3], [-2.2, 0.5, -0.8], 'patch', [0, 0.1, 0.2]);
   for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; slab(k, [2.4 + 2 * hash(i, 1), 0.36, 1.4 + hash(i, 3)], [Math.cos(a) * 4.7, 0.7 * (hash(i, 2) - 0.5), Math.sin(a) * 3.3], i % 3 ? 'patch' : 'body', [0.8 * (hash(i, 4) - 0.5), -a, 0.9 * (hash(i, 5) - 0.5)]); }
-  for (const z of [-1.8, 1.7]) slab(k, [9.4 + 2 * hash(z, 1), 0.6, 0.6], [0.4 * z, -0.4, z], 'dark', [0, 0.05 * z, 0]);
+  for (const z of [-1.8, 1.7]) slab(k, [9.4 + 2 * hash(z, 1), 0.6, 0.6], [0.4 * z, -0.4, z], 'accent', [0, 0.05 * z, 0]);
   slab(k, [3.4, 0.3, 0.34], [2.8, 0.36, 3.3], 'lamp', [0, -0.16, -0.22]);
 }
 /** A length of its cells, some 12 long: a wall between posts, its windows' bars, the floor hanging out of it, a broken end hot. */
