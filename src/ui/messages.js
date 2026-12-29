@@ -37,6 +37,7 @@ import { GAS } from '../gen/terrain.js';
 import { ROMAN, thingName as nameOfThing } from './basemodel.js';
 import { PORT_PAYS } from '../sim/base.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
+import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
 
@@ -894,6 +895,11 @@ export function messageFor(ev, sim) {
     case 'broodStirs': return ev.first ? { news: news('bad', 'NO WRECKS LEFT TO HAUL · THE CRESCENT BREEDS ITS OWN') } : null;
     case 'crescentIn': return { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
     case 'raiderOut': return ev.first ? { news: news('bad', "THE DEAD COME OUT AT ITS STERN · HIT THEM IN THE GATE") } : null;
+    case 'satSees': return { news: news('bad', 'THEIR SATELLITE HAS SEEN US · BREAK ITS DISH BEFORE IT CALLS', { key: 'their satellite' }) };
+    case 'satCalls': return { news: news('bad', ev.early ? 'WE FIRED ON THEIR SATELLITE · IT CALLS THEM NOW' : 'THEIR SATELLITE CALLS · THEIR SHIPS ARE COMING', { key: 'their satellite' }) };
+    case 'satSilenced': return { news: news('good', ev.inTime ? 'ITS DISH IS DOWN · IT NEVER CALLED' : 'ITS DISH IS DOWN · IT CALLS NO MORE', { key: 'their satellite' }) };
+    case 'satMends': return { news: news('bad', 'THEIR SATELLITE MENDS THEIR HURT SHIPS') };
+    case 'satPart': return { news: news('good', `PART OF THEIR SATELLITE IS GONE · ${ev.left} LEFT`, { key: 'their satellite' }) };
     case 'cruiserIn': if (ev.again) return null; // (it was there before you came: baseboth.js)
       if (ev.errand) return { news: news('bad', `A ${ev.design.toUpperCase()} IS HERE · IT WILL FIRE ON CAIRN`, { key: 'cairn cruiser' }) };
       return { news: news('bad', ev.design === 'vigil' ? 'A VIGIL LEADS THEM · ITS LAMPS COVER THEIR SHIPS' : 'A BOMBARD LEADS THEM · KEEP OUT OF ITS LANE') };
@@ -902,7 +908,8 @@ export function messageFor(ev, sim) {
       return ev.mate !== undefined ? onMate(ev, sim, 'THE BOMBARD') : ev.first ? { news: news('bad', 'THE BOMBARD IS CHARGING · HIT ITS BREECH TO SPOIL THE SHOT') } : null;
     case 'shotSpoiled': return ev.errand ? { news: news('good', 'ITS SHOT IS SPOILED', { key: 'cairn cruiser' }) } : ev.leads && ev.first ? { news: news('good', 'ITS SHOT IS SPOILED') } : null;
     case 'lampTurns': return ev.first && ev.mate === undefined ? { news: news('bad', 'ITS FREE LAMPS ARE TURNING ON YOU') } : null;
-    case 'cruiserDown': return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
+    case 'cruiserDown': if (RIVAL_SAT_PLANS[ev.design]) return { news: news('good', 'THEIR SATELLITE IS BREAKING UP', { key: 'their satellite', ends: true }) };
+      return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
     case 'dropship': if (ev.again) return null;

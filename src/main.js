@@ -685,6 +685,9 @@ function route(ev, cleared, arrivals) {
     case 'decoysOut': case 'flaresOut': audio.swarm(0, heard(ev.pos)); break; // rockets leaving; flares' pops are flares'
     case 'broadsideHit': audio.broadsideHit(heard(ev.pos)); break;
     case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
+    case 'satSees': audio.armsGear(heard(ev.pos, FULL)); break; // their satellite's dish comes round to you…
+    case 'satCalls': audio.siren(heard(ev.pos, FULL)); break; // …and it calls
+    case 'satSilenced': case 'satPart': audio.explosion(4, heard(ev.pos, FULL)); break;
     case 'cruiserDown': if (ev.design === 'crescent' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
     case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
     case 'cruiserAbove': // their cruiser over your base (sim/cruiserabove.js): it comes, its marker, its gun, the shot that lands; the marker shot down is heard as its kill

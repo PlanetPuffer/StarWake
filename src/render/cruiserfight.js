@@ -20,6 +20,8 @@ const LIT_FAR = 0.0012, BURN_FAR = 0.002;
 const BEAM = new THREE.Color(0.7, 1.7, 2.6), LIT_SHARE = 0.45, BURN_SHARE = 0.8;
 const MOST = 24;                 // beams drawn at once
 const STREAK = 9, FLASH = 60;    // as it drops out of warp: its streak's width, and its flash
+const JAW = ['jaw0', 'jaw1', 'jaw2'];
+const JAWS = 1.6;                // a satellite's jaws shut at this rate (of their way a second)
 const SPOIL = 4;                 // the blast in a breech whose shot is spoiled (effects.explosion)
 const Z = new THREE.Vector3(0, 0, 1);
 
@@ -80,6 +82,16 @@ export function createCruiserFight(sim, root, effects, cruisers) {
     state.pitch += THREE.MathUtils.clamp(pitch - state.pitch, -by, by);
   }
 
+  /** What moves on a navy's satellite besides its guns (rivalsat.js): its dish on you and lit as its call comes, its jaws on what they mend, and fire where its hull is worn. */
+  function work({ c, ship }, state, dt) {
+    state.dish = c.dish.yaw;
+    state.charge = c.unspoken ? c.dish.charge * (0.75 + 0.25 * Math.sin(sim.time * (3 + 9 * c.dish.charge))) : c.dish.charge;
+    const by = JAWS * dt;
+    for (let i = 0; i < c.berths.length; i++) state[JAW[i]] += THREE.MathUtils.clamp((c.berths[i].held ? 1 : 0) - state[JAW[i]], -by, by);
+    const next = c.plan.scars[ship.scars];
+    if (c.alive && next && c.dmg.hull < next.left * c.dmg.hullMax) ship.scar();
+  }
+
   /** Cruiser `d` as the sim has it. */
   function stand(d, alpha, dt) {
     const { c, ship } = d, { object, state } = ship, f = c.flight;
@@ -96,6 +108,7 @@ export function createCruiserFight(sim, root, effects, cruisers) {
     const { volley } = c, shell = volley?.shells[0];
     state.charge = shell?.state === 'laid' ? 1 - (shell.at - volley.t) / GREAT_GUN.charge : Math.max(0, state.charge - dt / COOL);
     state.recoil = Math.max(0, 1 - (sim.time - d.fired) / RUN_BACK);
+    if (c.sat) work(d, state, dt);
     ship.pose();
   }
 

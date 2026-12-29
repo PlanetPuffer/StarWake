@@ -62,6 +62,7 @@ Check `gh pr list` first: these move fast.
 | `vehicle-colours` | the owner's pick 3, a colour for each weapon (`ground-war` 7e), Cairn's attackers too; your own vehicles once there is a Garage | built in PR #674 |
 | `base-both` | the cruiser over Cairn seen from the ground (`home-planet` §14, steps 1 and 2 of four) | approved, being built |
 | `satellite` | PR 1 of the defending satellite: its four levels over Cairn, seen and not for sale (`satellite` §10) | built, its PR open; next PR 2, its fight and its sale |
+| `sat-theirs` | PR 4 of the satellite: the Hegemony's and the Compact's over planets you attack, in the fight above (`satellite` §7) | built, its PR open; next PR 5, firing down and the wreck |
 | `sky-and-title` | the broken Gate in the sky and the Starwake behind the title, once the story is won | picked (B and C), being built |
 
 ## Next
