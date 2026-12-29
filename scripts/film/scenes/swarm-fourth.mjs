@@ -1,7 +1,7 @@
 // The Swarm's last stage (docs/superpowers/specs/2026-12-24-swarm-design.md, "The fourth"): the third command drone falls and
 // every light goes out; the fourth wakes and the bar climbs to half; it flies what is left in rounds of the earlier attacks (the drill
 // through a rock); at half its hull the launch ship is back and they build the warship under it, from your seat all the way; its drone cannon
-// twice, from your seat and from outside, and its bow gun; its heart is reached. The attacks are the game's own; the film picks which, and where you stand for
+// twice, from your seat and from outside; its heart is reached. Then a Swarm with all four from the start, and one of three as others come in to its last. The attacks are the game's own; the film picks which, and where you stand for
 // each, flies you and aims your shots.
 //
 //   npm run film -- swarm-fourth <out> --sound
@@ -18,23 +18,28 @@ function alone() {
   for (const e of sim.enemies) if (e !== sim.boss && e.mount?.host !== sim.boss) e.alive = false;
   for (const w of sim.wing) w.alive = false;
 }
-/** The Swarm with the last of its three command drones hurt and some of its drones left, `ahead` of you in open space. */
-function meet(ahead = 170) {
+/** A Swarm whose fight goes `way`, its launch ship gone, in open space; the ones of `down` have fallen already. `wait(s)`: so long goes by, you where you were. */
+function comes(way, down) {
   inShip('wayfarer', { primary: 'pulse', secondaries: ['seeker', 'flak'] });
-  sim.swarmWay = 'surprise';
-  boss('droneswarm', { n: 12, ahead: 380, sectorSeed: 77, mix: { kind: 'solo', wing: 0 } });
+  boss('droneswarm', { way, n: 12, ahead: 380, sectorSeed: 77, mix: { kind: 'solo', wing: 0 } });
   Object.assign(sim, { waveIndex: sim.waveTotal - 1, phase: 'boss', phaseTimer: 1e9 }); // the boss's own wave; the sim sends no second one after this, which it did not send itself
   for (const rock of sim.asteroids) if (rock.pos.distanceTo(f.position) < 1200) rock.pos.y -= 4000;
   for (const e of [sim.boss, ...sim.boss.parts]) e.arrival = 0;
   s = sim.swarm;
   s.begin('guns');
-  for (const k of [0, 1]) s.commands[k].ship.alive = false;
+  for (const k of down) s.commands[k].ship.alive = false;
   key('Space', false);
   f.boost = 100;
   const place = f.position.clone(), look = f.quaternion.clone();
   const wait = (seconds) => { for (let k = 0; k < 20 * seconds; k++) { alone(); f.position.copy(place); f.velocity.set(0, 0, 0); f.quaternion.copy(look); sw.aim.reset(look); sw.advance(1 / 20); } };
   wait(9);
-  const c = s.commands[2];
+  t = 0; tale = {}; outside = null; since0 = 0;
+  for (let k = 0; k < 12 && s.clamps.drones.length; k++) wait(0.5); // nothing on your hull as it opens
+  return { place, wait };
+}
+/** The Swarm with the last of its three command drones hurt and some of its drones left, `ahead` of you. */
+function meet(ahead = 170) {
+  const { place, wait } = comes('surprise', [0, 1]), c = s.commands[2];
   Object.assign(c, { defended: true });
   c.ship.phase = 2;
   s.begin('defend', c);
@@ -44,7 +49,15 @@ function meet(ahead = 170) {
   f.position.copy(c.pos).addScaledVector(to, -ahead).add(v(0, 12, 0));
   point(c.pos);
   sw.advance(1 / 20);
-  t = 0; tale = {}; outside = null; across = null;
+  part = 0;
+}
+/** You `off` from the middle of them, looking there. */
+function standOff(off, turn = 0) {
+  const way = f.position.clone().sub(s.bound).setY(0).normalize().applyAxisAngle(v(0, 1, 0), turn);
+  f.position.copy(s.bound).addScaledVector(way, off);
+  f.velocity.set(0, 0, 0);
+  f.boost = 100;
+  point(s.bound);
 }
 /** Flown at `to`, firing when `fires` and on it. */
 function fly(to, { ease = 0.12, throttle = 0.35, fires = false, wide = 0.1, boost = false } = {}) {
@@ -121,7 +134,7 @@ const PARTS = [
   ['cannon', () => { stand(at(215, 16, 30), s.at); sets(0); }, (on) => {
     const W = s.ship, thrown = s.shells.length > 0, [one] = s.shells;
     say(on < 2.4 ? 'What stands on its deck draws together into a gun' : on < 4.4 ? 'It swings on you, and lights from breech to muzzle' : 'It throws its own drones, and each bursts in a shock. Break aside');
-    if (thrown) tale.off ??= s.up.clone().addScaledVector(s.way, 0.5).normalize();
+    if (thrown && s.shells[0].t > 0.5) tale.off ??= s.up.clone().addScaledVector(s.way, 0.5).normalize();
     fly(tale.off ? f.position.clone().addScaledVector(tale.off, 90) : W.act === 'cannon' ? W.pivot : s.at, { ease: tale.off ? 0.09 : 0.1, throttle: tale.off ? 1 : 0, boost: Boolean(tale.off) });
     if (one) tale.last = t;
     return on < 6 || (tale.last ?? t) > t - 0.5;
@@ -134,11 +147,6 @@ const PARTS = [
     if (one) tale.last = t;
     fly(W.act === 'cannon' ? W.pivot : s.at, { ease: 0.1, throttle: 0 });
     return on < 6 || (tale.last ?? t) > t - 1.1;
-  }],
-  ['bow', () => { stand(at(14, 10, 330), s.at); sets(1); }, (on) => {
-    say('Ahead of it is its bow gun');
-    fly(on > 1.5 ? f.position.clone().addScaledVector(s.right, 60) : s.at, { ease: on > 1.5 ? 0.05 : 0.1, throttle: on > 1.5 ? 1 : 0, boost: on > 1.7 && on < 2.7 });
-    return on < 3.2;
   }],
   ['heart', () => { stand(at(10, 26, -210), s.at); Object.assign(s.ship, { act: null, side: 0, reload: 9 }); s.fourth.ship.dmg.staying.seal = 0; s.fourth.ship.dmg.hull = Math.min(s.fourth.ship.dmg.hull, 40); }, (on) => {
     say('Its stern stands open too');
@@ -159,11 +167,17 @@ function over() {
   f.throttle = 0; sw.input.fire = false; key('Space', false);
 }
 
+/** Seen from high off your shoulder: all of them, the two squads that fly each shape. */
+const overYou = (back, up, side = 0) => {
+  const to = s.bound.clone().sub(f.position).setY(0).normalize();
+  return f.position.clone().addScaledVector(to, -back).add(v(0, up, 0)).addScaledVector(to.cross(v(0, 1, 0)), side);
+};
+
 export const SCENES = {
   fourth: {
-    words: '', seconds: 49, hud: 'comms',
+    words: '', seconds: 44, hud: 'comms',
     get seat() { return !outside; },
-    set: () => { meet(); part = 0; since0 = 0; },
+    set: () => meet(),
     fly() {
       t += 1 / 60;
       alone();
@@ -177,5 +191,41 @@ export const SCENES = {
       }
     },
     eye: (u) => outside.eye(u), at: (u) => outside.at(u), rigid: true,
+  },
+  four: {
+    words: 'Some Swarms bring all four from the start, each with its own squad, and no launch ship comes back', seconds: 8.5, hud: 'comms',
+    get seat() { return !outside; },
+    set() {
+      const { wait } = comes('four', []);
+      Object.assign(s.used, { run: 99, spear: 99, cage: 99, drill: 99 }); // it takes what it has flown least: the wall and the rings
+      s.begin();
+      wait(2.2);
+      f.boost = 100;
+      point(s.at);
+    },
+    fly() {
+      t += 1 / 60;
+      alone();
+      document.body.dataset.film = outside ? '' : 'on';
+      outside = t > 4.6 ? { eye: () => (tale.eye ??= overYou(120, 80, 120)), at: () => s.bound.clone() } : null;
+      fly(s.at, { ease: 0.06, throttle: 0.15, fires: true, wide: 0.3 });
+    },
+    eye: (u) => outside.eye(u), at: (u) => outside.at(u), rigid: true,
+  },
+  three: {
+    words: 'Others have three and no more. As the second falls, more fly in to the last', seconds: 5, hud: '',
+    set() {
+      comes('three', [0]);
+      standOff(220, 2.4);
+      Object.assign(tale, { eye: overYou(210, 150), look: s.commands[2].pos.clone() });
+    },
+    fly() {
+      t += 1 / 60;
+      alone();
+      if (t > 0.7 && !tale.fell) { tale.fell = true; s.commands[1].ship.alive = false; }
+      tale.look.lerp(s.commands[2].pos, 0.03);
+      fly(s.commands[2].pos, { ease: 0.05, throttle: 0 });
+    },
+    eye: () => tale.eye, at: () => tale.look, rigid: true,
   },
 };

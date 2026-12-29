@@ -116,7 +116,7 @@ test('the three: a third more drones come in to the last, half as the second fal
   assert.equal(s.N, s.flock + 2 * more);
   assert.equal(s.flying(0) + s.flying(1) + s.flying(2), s.flock, 'none of them at first');
   const run = (seconds) => { for (let t = 0; t < seconds; t += DT) { sim.step(DT, controls(sim)); came.push(...sim.drainEvents().filter((e) => e.type === 'swarm' && e.what === 'more')); } };
-  /** What comes as `now` is done: how many, on how many sides of the last one as you look at it, how far off the nearest. */
+  /** What comes as `now` is done: how many, on how many sides of the last one as you look at it, how far from it the nearest. */
   const comes = (now) => {
     const were = [...s.state], n = came.length;
     now();
@@ -127,7 +127,7 @@ test('the three: a third more drones come in to the last, half as the second fal
     for (let i = s.flock; i < s.N; i++) {
       if (were[i] || !s.state[i]) continue;
       count++;
-      near = Math.min(near, Math.hypot(s.px[i] - at.x, s.py[i] - at.y, s.pz[i] - at.z));
+      near = Math.min(near, s.commands[2].pos.distanceTo(new Vector3(s.px[i], s.py[i], s.pz[i])));
       sides.add(Math.sign(to.x * (s.pz[i] - at.z) - to.z * (s.px[i] - at.x)));
     }
     return { count, near, sides: sides.size };

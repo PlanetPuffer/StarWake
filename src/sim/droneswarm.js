@@ -105,8 +105,8 @@ export const SWARM = Object.freeze({
   // alone (as hard as a fourth is). So many times its hull, and what of it a second lands freely and before it hardens, and where it seals (staying.js); and of four, those left are sealed for `shuts` as one falls.
   braced: { four: { knee: 0.04, free: 0.03, marks: [0.5], shuts: 4 }, three: { times: 3.3, knee: 0.02, free: 0.02, marks: [0.5, 0.2] } },
   // With three and no more, `share` of its drones again come in to its last one: half as the second falls, half as it is down to half its hull, from both sides of it
-  // as you look at it (`side` radians round from it) and `off` from you, in two files, each drone `apart` behind the one before. It is sealed for `seals` as they come.
-  swell: { share: 1 / 3, off: 430, side: 0.85, apart: 5, seals: 6 },
+  // as you look at it (`side` radians off the way you look) and `off` from it, in two files, each drone `apart` behind the one before. It is sealed for `seals` as they come.
+  swell: { share: 1 / 3, off: 400, side: 1.2, apart: 8, seals: 6 },
   pairAfter: 2.5,                          // with two left and two shapes at once, the second begins so long after the first
   wallNeeds: 50,                           // the wall needs so many drones
   bump: { damage: 4, every: 0.125 },       // a drone you fly into dies, and hurts you
@@ -2415,7 +2415,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io, way = 'surprise' 
       const i = known++, side = n % 2 ? -1 : 1;
       strays(i);
       _b.copy(_a).applyAxisAngle(UP, side * W.side);
-      _p.copy(player.flight.position).addScaledVector(_b, W.off + W.apart * (n >> 1));
+      _p.copy(c.pos).addScaledVector(_b, W.off + W.apart * (n >> 1));
       _p.x += 9 * jx[i]; _p.y += 9 * jy[i]; _p.z += 9 * jz[i];
       px[i] = ox[i] = _p.x; py[i] = oy[i] = _p.y; pz[i] = oz[i] = _p.z;
       _v.copy(c.pos).sub(_p).setLength(S.top);

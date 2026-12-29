@@ -340,7 +340,10 @@ test('its drones and command drones are kept out of a planet', () => {
   for (const b of bodies) assert.ok(b.flight.position.distanceTo(planet.pos) >= planet.radius);
 });
 
-test("the Encounters page stages it with three, two and one command drones, and its guns fire in each", () => {
+test("the Encounters page stages it with three, two and one command drones, and its guns fire in each; then as the fourth wakes", () => {
+  const last = stageShow({ id: 'droneswarm', variant: encounterVariants('droneswarm', {})[0], phase: 4, ship: BASE_SHIP, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+  for (let n = 0; n < 12 / DT && !last.sim.swarm?.fourth?.ship.alive; n++) last.step(DT);
+  assert.ok(last.sim.swarm.fourth.ship.alive);
   for (const phase of [1, 2, 3]) {
     const show = stageShow({ id: 'droneswarm', variant: encounterVariants('droneswarm', {})[0], phase, ship: BASE_SHIP, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
     const { sim } = show;

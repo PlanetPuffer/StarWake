@@ -133,8 +133,8 @@ It skips Defend with fewer than 24 drones left.
 **Some clamp on** *(the owner, 29 December: "Yes to latch up")*. Beside a wall, the rings, a bombing run or a Defend, never a shape that takes a boost to get out of, three of
 them (four and five with two and one command drones left) leave their places: the first after 8 s, then every 12. They blink where they are for 1.2 s with a sound of their
 own, then come at 128, under a boost, for 6 s at most. Each on a hull takes 12% of its cruising speed: never its boost, its nose or its guns. Half a second of boost
-or a roll of about 150 degrees throws them all off, dead; a shot of anyone else's takes one off; by themselves they let go after 10 s. A wingman gets them as often as the
-rule for all bosses says, and is rid of them in 3 s or sooner; your wing shoots those on you before any other drone. While they are on a ship or coming for it, no spear, drill
+or a roll of about 150 degrees throws them all off, dead; a shot of anyone else's takes one off; by themselves they let go after 3 s. A wingman gets them as often as the
+rule for all bosses says; your wing shoots those on you before any other drone. While they are on a ship or coming for it, no spear, drill
 or cage begins on it. They are spent like the rammers: none comes back.
 
 **Why these are fair.** Hull a minute at sector 5, by scripted pilots, one that stands still and one that gives each answer:
@@ -196,8 +196,11 @@ the remainder of drones to do a few more rounds of the prev attacks, when it rea
   least so far the likelier, and never one twice running. Beside a wall, a spear and a drill six of its own ram; beside the rings (all three its own) and the run
   (one long stream, seven missiles) some clamp on; the cage comes alone. With fewer than six in ten of the sector's number left (180, 225, 270) the launch ship brings them up to that as the rounds
   begin, and they join as they come. Never more at once than it came with.
-- **The warship, from there.** The launch ship is back, half as quick again as at first, and fills every rack; bow first, as they empty, they build a ship about 290 long round the fourth: frames of twelve drones, two turrets, a
-  bridge and its mast, four engines. **Four drones hold a sheet of armour between them.** A whole sheet stops a shot, which then strikes the nearest of the four; when one
+- **The warship, from there** *(the owner, 29 December: "leave some distance so it's more apparent and we can see the drones come fill up the ship")*. The fourth breaks off. The launch ship is back
+  where you are looking, side-on, about 480 off (more if you are flying at it) and 95 above, so that all of it is in view, and empties its racks at two thirds of its first pace.
+  Under it, 385 from you, a ship about 290 long goes up round the fourth, from its stern to its bow over 5 s: frames of twelve drones, two turrets, a
+  bridge and its mast, four engines. Those already out hold round you and fire, one gun each 0.32 s, till each is called to its place, never between you and what they build. The fourth is sealed
+  till 0.7 s before it is done: meanwhile it is the drones to shoot at. **Four drones hold a sheet of armour between them.** A whole sheet stops a shot, which then strikes the nearest of the four; when one
   of the four dies the sheets it held go. So a hole is torn by killing drones, with any weapon.
 - **It is always under way**: round you about 215 off, its side to you, after you when you leave it behind; it turns and rolls slowly.
 - **What it does is by where you are**, 2.6 s after its last attack, 1.8 with a quarter of its hull left; never the same three times running, so no one place about it is safe for long.
@@ -209,11 +212,29 @@ the remainder of drones to do a few more rounds of the prev attacks, when it rea
 | **Bow gun** | Ahead of it | It holds its line; lights run forward and its bow opens over 1.7 s, BOW GUN under the reticle | Two slugs 0.4 s apart, three when hurt, 26 each, at where you will be, up to 29 degrees off its bow; aimed till 0.45 s before | Break aside as it opens; get off its bow; shoot in by the open bow |
 | **Stream** | Over it, under it, or by its quarters | Those of its hull that face you light one after another, 0.9 s before | Nine drones, 14 when hurt, never more than 13 in a hundred of those left, dive one after another as rammers do; the hull is the thinner for it | Boost across it; shoot them as they come |
 | **Drive** | Astern of it, or far off; and in place of a third broadside or stream | It comes round on you, engines up, a light running to its bow: 1.8 s at the least, some 3.5 from right astern; BREAK ASIDE under the reticle | Drives at 148 at where you will be if you cruise on, hardly bending, till it is by you: 34 once to any ship its hull meets, where it still has drones | One way across it, on boost, once its bow is on you; an EMP; its stern, which is open, goes by you |
+| **Drone cannon** | Its first attack, then every third, within 520 | What stands on its deck draws together into a gun in 1.5 s, side-on so that you see it, swings on you in 1.1 s and lights from breech to muzzle in 1.1 s | Four drones, five when hurt, 0.42 s apart, at 170, each bending after its mark; 95 from a ship of yours its light quickens for 0.55 s, or till it is within 14, then it bursts: 14 to all of yours within 42. **Then it flies home to its place** | Boost aside as the light reaches the muzzle, or as one quickens; shoot one, and it is gone; shoot a quarter of the gun's drones, or an EMP, and it scatters |
 | **Small guns** | Anywhere | Each lights 0.5 s before | 5 a bolt, one each 0.55 s, at whoever its mark is; one each 0.14 s at one who has got inside the hull | Keep turning; do not stay inside |
+
+*(The cannon is the owner's, 29 December: "a few simulate a cannon on the ship, where a few drones gets shot towards us, causing proximity shock damage, then goes back to the ship".)*
 
 **Ways to its heart:** a hole you tore (it closes after 2.6 s, from what is least missed: the turrets, the bridge, the engines); amidships on the side that fires, which parts
 as its guns light and for 1.2 s after; up its stern, which is open. The heart is marked through any of them. With under 72% of the drones it was laid for, the ship is laid again for what is
 left: as long, its frames farther apart, its sheets wider. When its heart dies the lights go out from there along the hull and it comes apart: that is the end.
+
+## Three ways its fight goes
+
+*(The owner, 29 December: "occasionally the fourth is always in the battle the whole time with its own squad. When this happens we don't see the command ship. Another chance is just 3 command drones. With
+this we splice it a up a bit for this boss, so we aren't always 'surprised' by the fourth", and then: "make the 3 commander version scale up a bit in difficulty - ie more drones?")* The sector's seed picks
+(`WAYS` in droneswarm.js); all three pay the same.
+
+| Way | How often | What it is |
+|---|---|---|
+| **Surprise** | Half | Three, and the fourth that hides: all of the above |
+| **Four** | A quarter | Four from the start, a quarter of the drones and of the bar to each. Two shapes at once, two squads to each. As one falls the rest close ranks: sealed for 4 s. No launch ship comes back, no warship |
+| **Three** | A quarter | Three and no more. As the second falls, a sixth more drones than it came with fly in to the last from 400 off, in two files from both sides of it, and as many again when it is down to half its hull; it is sealed for 6 s each time, so it is the drones to shoot as they come. It is as hard to kill as a fourth, and from half its hull it flies the fourth's rounds, with rammers or clamps beside each shape |
+
+- Till the second falls nothing tells three from the surprise: the same bar, marks, words and drones, step for step *(tested)*.
+- The bar never climbs for the drones that come in. At sector 12 that is 360 in all, if you have shot none: it is measured below.
 
 # 6. The launch ship
 
@@ -321,17 +342,7 @@ show, and if one does not, the Swarm's numbers move. It joins `BOSS_FROM` at 5.
 800 at 8. Half comes with the clear, as for all bosses; of the rest, a fifth with each of the first three command drones and two fifths with the fourth. Drones pay nothing, so nobody farms them. If
 the missile ship or the stealth ship lands first, whoever is second re-cuts the ladder.
 
-**With the fourth (29 December).** Hull: 200 for each of the three with a knee of 0.07 and 0.05 free, so that they fall quicker, and 420 for the fourth with 0.02 and
-0.02. By the boss tests' pilot, who never dodges, the middle of five seeds:
-
-| Sector | Pulse | Rail | Needle | Arc | Ricochet | Scatter | Beam | Acid | Rail + Lance | Driver + Lance | Half upgraded | Stock |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 5 | 71 | 58 | 63 | 57 | 52 | 57 | 68 | 68 | 65 | 65 | 71 | 111 |
-| 8 | 69 | 61 | 63 | 58 | 58 | 55 | 64 | 78 | 63 | 69 | 70 | 127 |
-| 12 | 74 | 65 | 66 | 68 | 62 | 59 | 70 | 74 | 64 | 67 | 73 | 150 |
-
-About 35 s of it to the third's fall, 4 dark, 11 to 18 of rounds and 14 to 18 of the warship. **This is over the 60 s of `tests/bosstime.test.js`, which stands as it is till the owner has said.** With hulls of 90
-for the three it still took 56 to 72 s: the seals, the dark and the building are most of it, not the hull.
+@@TIMES@@
 
 # 11. Tests and the build
 
@@ -640,6 +651,6 @@ and the warship with its four attacks. Tests: `tests/swarmattacks.test.js`, `tes
 
 - **Its warship's drive** reckons with a mark that cruises on, never with a boost: of six drives from each of four places, one who holds still is hit by all,
   one who cruises across by 17 of 24 (none from beyond 460), one who boosts one way across by none.
-- **Own hull at stake**, damage at 0.6 as average hands take it, nine fights each: rail, pulse and half upgraded win all at sectors 5, 8 and 12; the stock ship 8, 3 and 2.
+@@HULL@@
 - **A frame on High**, ratio 2: 6.2 ms with the warship whole and its side lit, 8.7 the wall, 8.4 the cage (`npm run gpuframe -- --scenes swarmship,swarmwall,swarmcage`).
-- **Open:** the fight no longer fits the 60 s of `tests/bosstime.test.js` for the pilot who never dodges (§10).
+@@BUILT@@
