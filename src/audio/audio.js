@@ -29,7 +29,7 @@ const CHORD = Object.freeze({ notes: [55, 82.41, 110, 164.81], apart: 4, level: 
 const NOOP = () => {};
 const QUIET = Object.freeze({ scene: 'sector', stage: SECTOR.calm }); // the music till it is told
 /** What is told to the held sounds and the music, rather than made once. */
-const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'setMuffled', 'cut', 'drumFill', 'endMusic'];
+const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setGuns', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'setMuffled', 'cut', 'drumFill', 'endMusic'];
 
 /**
  * The game's sound. `volume` is the player's setting (volume.js; off by default); `resume()` and `suspend()` say whether
@@ -257,6 +257,26 @@ function buildSound(ctx, every) {
   fireNoise.connect(fireFilter);
   fireNoise.start();
 
+  // The guns of a battle on the ground (see groundwar.js): the whole front rolling far off, uneven, and the nearer you are to where it runs, the thud and rattle of it over that.
+  const gunsFar = ctx.createGain(), gunsNear = ctx.createGain(), gunsNoise = ctx.createBufferSource();
+  gunsNoise.buffer = kit.brown;
+  gunsNoise.loop = true;
+  for (const [type, freq, q, rolls, to] of [['lowpass', 85, 0.7, [[0.31, 0.3], [0.83, 0.25]], gunsFar], ['bandpass', 170, 0.9, [[2.7, 0.35], [4.3, 0.3]], gunsNear]]) {
+    const f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    gunsNoise.connect(f).connect(g).connect(to);
+    for (const [beat, depth] of rolls) {
+      const osc = ctx.createOscillator(), d = ctx.createGain();
+      osc.frequency.value = beat;
+      d.gain.value = depth;
+      osc.connect(d).connect(g.gain);
+      osc.start();
+    }
+  }
+  gunsNoise.start();
+
   // A solar flare round you: the same noise hissing over your hull, spitting unevenly, over a little of its roar.
   const flareGain = ctx.createGain(), spit = ctx.createGain();
   for (const [type, freq, peak] of [['highpass', 3400, 0.5], ['bandpass', 210, 1.1]]) {
@@ -376,7 +396,7 @@ function buildSound(ctx, every) {
 
   const engine = { gain: follow(engGain.gain), dull: follow(engFilter.frequency), note: follow(engTone.frequency) };
   const wind = { gain: heldBy(windGain), pitch: follow(windFilter.frequency) };
-  const fire = heldBy(fireGain), flare = heldBy(flareGain);
+  const fire = heldBy(fireGain), flare = heldBy(flareGain), guns = { far: heldBy(gunsFar), near: heldBy(gunsNear) };
   const charging = { gain: heldBy(chargeGain), bright: follow(chargeAir.frequency), notes: chargeSaws.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
   const carbine = { gain: heldBy(beamGain), bright: follow(beamAir.frequency), low: follow(beamLow.frequency), depth: follow(beamLowGain.gain), notes: beamTones.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
 
@@ -437,6 +457,8 @@ function buildSound(ctx, every) {
     },
     /** How loud a burner's fire is near you, 0 (none) to 1 (on top of it). */
     setBurner(level) { fire(level * 0.5, 0.2); },
+    /** The guns of a battle on the ground you are over: how loud the whole of it is, 0 (none) to 1, and how near you are to where the two armies meet, 0 to 1. */
+    setGuns(level, near = 0) { guns.far(level * 0.3, 0.5); guns.near(level * near * 0.32, 0.5); },
     /** Whether a solar flare burns you: its hiss. */
     setFlare(inside) { flare(inside ? 0.2 : 0, 0.08); },
     /** The lance's charge, 0 (silent) to 1 (charged), then on to 2 at full overcharge, `x` its level, 0 (1) to 1 (5). */

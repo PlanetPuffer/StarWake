@@ -77,7 +77,7 @@ import { createAudio } from './audio/audio.js';
 import { createConductor } from './audio/conductor.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
-import { createGroaning, windOn } from './audio/ambient.js';
+import { createGroaning, lineNear, windOn } from './audio/ambient.js';
 import { createGhostEar } from './audio/ghostear.js';
 import { createWalkerEar } from './audio/walkerear.js';
 import { createDiverEar } from './audio/diverear.js';
@@ -749,6 +749,7 @@ function route(ev, cleared, arrivals) {
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
     case 'placeTaken': audio.horn(ev.by === sim.groundFight.yours); break; // one of two armies' five
+    case 'warWave': if (ev.by === sim.groundFight.theirs) audio.waveEngines(); break;
     case 'gustTell': audio.gustTell(tellSeconds(ev)); break; // the wind, all round you
     case 'boltTell': audio.boltTell(tellSeconds(ev), heard(ev.pos)); break;
     case 'tooDeep': audio.tooDeep(); break;
@@ -905,6 +906,8 @@ function frame(dt, alpha, interval = null) {
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
   audio.setChord(p.alive && sim.trail && cover < 0.5 ? speedShare(p.flight.velocity.length(), sim.playerParams) : null, boosting);
   audio.setWind(Math.max(windOn(sim), takeoff ? takeoff.flown.wind : 0) * (1 - cover));
+  const line = lineNear(sim);
+  audio.setGuns(line === null ? 0 : 1 - cover, line ?? 0);
   hearStorm.listen(sim);
   hearOrgan.listen(sim);
   hearCommunion.listen(sim);
@@ -1518,6 +1521,7 @@ function dockAtBase() {
   audio.setEngine(0, false);
   audio.setChord(null);
   audio.setWind(0);
+  audio.setGuns(0, 0);
   hud.clear();
   if (document.pointerLockElement) document.exitPointerLock();
   showVisit();

@@ -27,6 +27,11 @@ export const GROUNDWAR_SOUNDS = Object.freeze({
       for (const [times, v] of [[1, 0.09], [1.5, 0.045], [2, 0.03]]) k.buzz('sawtooth', f * times, f * times, 1.007, 0.6, t + from, long, v, out, { a: 0.09 });
       k.burst(t + from, long * 0.8, 0.025, 'bandpass', f * 3, f * 2.4, out, { q: 1.2, a: 0.1 });
     } } },
+  /** A wave of theirs on its way: engines and tracks a long way off in the haze, that rise under the guns and stay a while. */
+  waveEngines: { bus: 'guns', takes: 0, dur: 9.5, play(k, t, out) {
+    for (const [f, from, long, v] of [[41, 0, 9.4, 0.13], [47, 0.8, 8.4, 0.11], [58, 1.9, 7.2, 0.07]]) k.buzz('sawtooth', f * 0.82, f * 1.12, 1.013, 0.5, t + from, long, v, out, { a: long * 0.6 });
+    k.burst(t, 9.3, 0.16, 'lowpass', 130, 300, out, { a: 6, deep: true });
+    k.burst(t + 1.2, 8, 0.035, 'bandpass', 620, 900, out, { a: 5, q: 2 }); } },
   /** Whoever it filled for has got away: the whine lets go and falls. */
   arcDies: { bus: 'warn', takes: 0, dur: 0.6, play(k, t, out) {
     k.tone('sine', 1300, 180, t, 0.58, 0.07, out, { a: 0.01 });
