@@ -262,8 +262,10 @@ const ON_YOUR_SIX = 'ON YOUR SIX', SHAKE_IT = `${ON_YOUR_SIX} · TURN HARD, SLOW
 const TAIL_GUN = 'TAIL GUN · GET OFF ITS SIX';
 /** …and it fades, the first time, and shows itself again to strike. */
 const GONE_DARK = 'GONE DARK · WATCH FOR ITS WISPS';
-/** …and it jumps, the first time in a fight and after; and its jump is broken. */
-const IT_JUMPED = 'IT JUMPED', JUMP_BROKEN = 'JUMP BROKEN · IT IS STUNNED';
+/** …with two false ones beside it, the first time in a fight and after. */
+const THREE = 'THREE GHOSTS', TWO_FALSE = `${THREE} · TWO ARE FALSE · A HIT TEARS THEM`;
+/** …and it jumps, once or three times running, the first time in a fight and after; and its jump is broken. */
+const IT_JUMPED = 'IT JUMPED', AND_AGAIN = 'IT JUMPS AGAIN · WATCH FOR ITS LIGHT', JUMP_BROKEN = 'JUMP BROKEN · IT IS STUNNED';
 const _from = new Vector3(), _q = new Quaternion();
 /** Which way off your nose `pos` is, in words: HIGH LEFT, LOW, AHEAD, and with it behind you HIGH BEHIND, BEHIND LEFT. */
 export function wayTo(pos, { position, quaternion }) {
@@ -274,12 +276,13 @@ export function wayTo(pos, { position, quaternion }) {
 }
 /** What a Ghost's doings say (`ev`), all in the comms: null for one that says nothing. */
 function ghostSays(ev, sim) {
-  if (ev.what === 'jumped') return ev.told ? { news: news('bad', `${IT_JUMPED} · ${wayTo(ev.pos, sim.player.flight)}`, { key: IT_JUMPED }) } : null;
+  if (ev.what === 'jumped') return ev.told && ev.triple ? { news: news('bad', AND_AGAIN, { key: IT_JUMPED }) } : ev.told ? { news: news('bad', `${IT_JUMPED} · ${wayTo(ev.pos, sim.player.flight)}`, { key: IT_JUMPED }) } : null;
   if (ev.what === 'broken') return { news: news('plain', JUMP_BROKEN) };
   if (ev.mate) return onMate(ev, sim, BOSS_NAMES.ghost);
   if (ev.what === 'chase') return { news: news('bad', ev.first ? SHAKE_IT : ON_YOUR_SIX, { key: ON_YOUR_SIX }) };
   if (ev.what === 'tail') return { news: news('plain', TAIL_GUN) };
   if (ev.what === 'fade') return ev.first ? { news: news('plain', GONE_DARK) } : null;
+  if (ev.what === 'strike' && ev.three) return { news: news('bad', ev.first ? TWO_FALSE : `${THREE} · ${wayTo(ev.pos, sim.player.flight)}`, { key: THREE }) };
   return ev.what === 'strike' ? { news: news('bad', `${BOSS_NAMES.ghost} ${wayTo(ev.pos, sim.player.flight)}`, { key: 'ghost strikes' }) } : null;
 }
 
@@ -903,7 +906,8 @@ export function messageFor(ev, sim) {
       return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
-    case 'dropship': return { news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
+    case 'dropship': return ev.by ? null : { // (two armies' are told of in the comms: sim/warwords.js)
+      news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
     case 'beachhead': return { news: news('bad', 'BEACHHEAD SET DOWN · KILL ITS BURNER', { key: 'beachhead' }) };
     case 'nestBurning': return { news: news('bad', 'A NEST IS BURNING', { key: 'nest' }) };
     case 'nestLost': return { news: news('bad', `NEST LOST · ${ev.left} LEFT`, { key: 'nest' }) };
@@ -956,8 +960,6 @@ export function messageFor(ev, sim) {
     case 'postHeld': return { news: news('good', `${outpost(ev.side)} HOLDS`, { key: 'outpost' }) };
     case 'postShield': return { news: news('good', 'SHIELD FULL') };
     case 'gunsLay': return { news: news('good', 'YOUR GUNS FIRE AT WHAT YOU HIT') };
-    case 'armourRaid': return { news: news('bad', 'FLIERS ON YOUR ARMOUR') };
-    case 'bombRun': return { news: news('good', 'YOUR BOMBERS ARE GOING IN') };
     case 'stalkerBail': return ev.first ? { news: news('bad', 'A STALKER GOT OUT · COMING DOWN') } : null;
     case 'stalkerCrouch': return ev.first ? { news: news('bad', "THEY'RE COMING OVER THE WALL") } : null;
     case 'towerDown': return { turn: turn(NOW, 'bad', 'CAIRN HAS FALLEN', `The ${shortName(ev.by)} brought the tower down`) };

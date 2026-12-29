@@ -1,9 +1,9 @@
 // Two armies on the ground (src/sim/groundwar.js; the ground war design, §2 and §3): whose they are, how they drive, what a hit is worth, and how a place falls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMY, FIRE, TAKES } from '../src/sim/groundwar.js';
+import { ARMY, FIRE, HITS_YOU, TAKES } from '../src/sim/groundwar.js';
 import { phaseLabel } from '../src/ui/hud.js';
-import { placesOf, hullGap, warSim } from './groundwarkit.js';
+import { ENDLESS, alone, placesOf, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
 const fly = (sim, seconds, each = () => {}) => { for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); each(sim.drainEvents(), i); } };
@@ -22,7 +22,7 @@ test('two armies of twelve stand on it as you arrive, yours your side\'s own, th
     }
     assert.deepEqual(places.map((p) => p.side), [side, side, null, sim.groundFight.theirs, sim.groundFight.theirs]);
     assert.equal(sim.baseFight, null);
-    assert.match(phaseLabel(sim), /POSTS · 2 OF 5 HELD/);
+    assert.match(phaseLabel(sim), /TAKE THEIR POSTS/);
   }
 });
 
@@ -33,7 +33,7 @@ test('who holds what as it begins goes by the role', () => {
 
 test('they come in knots, not rows, never into one another nor into a pit, and break: both sides lose some and more come', () => {
   let lined = 0, pairs = 0;
-  for (const seed of [1, 4, 6]) {
+  for (const seed of [1, 4, 7]) {
     const sim = war({ seed }), { armies, field: { at, pits } } = sim.groundFight, gone = { compact: 0, hegemony: 0 }, sides = new Map(sim.enemies.map((e) => [e.id, e.side]));
     fly(sim, 200, (events, i) => {
       for (const e of sim.enemies) sides.set(e.id, e.side);
@@ -135,14 +135,14 @@ test('they fire in exchanges, two or three places at once and each at whoever is
   assert.ok(shots > 100 && busy > steps * 0.3 && great >= 1 && great <= armies.length, `${shots} shots, ${(busy / steps).toFixed(2)} busy, ${great} great shells`);
 });
 
-test('a hit of yours is what your army fires at: three shares, and the whole of it on whoever flies', () => {
+test('a hit of yours is what your army fires at: three shares, and on you what the sector gives', () => {
   const sim = war(), { armies: [mine, theirs], takes, mark } = sim.groundFight, tank = theirs.driven.list[0].ship, own = mine.driven.list[0].ship;
   tank.ai.war.dug = own.ai.war.dug = false;
   assert.equal(takes(tank, own.id), FIRE.yours);
   mark(tank);
   assert.equal(takes(tank, own.id), FIRE.spotted);
   assert.equal(takes(own, tank.id), FIRE.theirs);
-  assert.equal(takes(sim.player, tank.id), 1);
+  for (const [i, sector] of [3, 5, 8, 12].entries()) { const { player, groundFight: g } = war({ sector }); assert.equal(g.takes(player, g.armies[1].driven.list[0].ship.id), HITS_YOU[i]); }
   own.ai.war.dug = true;
   assert.equal(takes(own, tank.id), FIRE.theirs * FIRE.dugIn);
 });
@@ -213,13 +213,12 @@ test('the armies begin apart in every role, none on the bare slope of another\'s
 });
 
 test('no squad is set down on one that still stands at the end of the strip, and one comes as soon as there is room', () => {
-  const sim = war(), { armies: [mine], field: { at } } = sim.groundFight, u = (v) => at.u(v.ship.flight.position.x, v.ship.flight.position.z), [v] = mine.driven.list;
+  const sim = war({ forces: { ...ENDLESS, pace: { ...ENDLESS.pace, lasts: 0 } } }), { armies: [mine], field: { at } } = sim.groundFight, u = (v) => at.u(v.ship.flight.position.x, v.ship.flight.position.z), [v] = mine.driven.list;
   raze(sim, mine.driven.list.slice(3).map((o) => o.ship));
   const x = at.x(-70, 0), z = at.z(-70, 0);
   Object.assign(v.ship.flight.position, { x, z });
   v.stands = v.war.holds = 1e9;
   v.war.backs = 0;
-  mine.next = 0;
   let came = false;
   fly(sim, 6, () => { for (const o of mine.driven.list.slice(3)) if (!came) { came = true; for (const e of mine.driven.list) if (e !== v) assert.ok(Math.hypot(e.ship.flight.position.x - x, e.ship.flight.position.z - z) > 30 || u(e) > 0, 'clear of it'); } });
   assert.ok(came);
@@ -234,15 +233,18 @@ test('nobody is dug in but in a scrape', () => {
 
 test('an army thrown back to its end is still sent more: nobody stands in their way for long', () => {
   const sim = war({ role: 'attack', seed: 1 });
-  let since = 0, longest = 0;
+  let since = 0, longest = 0, fought = 0;
   const were = new Set();
   fly(sim, 640, () => {
+    if (sim.groundFight.over) return;
+    fought = sim.time;
     const [a] = sim.groundFight.armies, { list } = a.driven, n = were.size;
     for (const { squad } of list) were.add(squad);
-    since = were.size > n || placesOf(a) > ARMY - 3 ? 0 : since + DT;
+    since = were.size > n || placesOf(a) > ARMY - 3 || a.forces.waves.wave < 2 ? 0 : since + DT; // (the wave without end is the third)
     longest = Math.max(longest, since);
   });
   assert.ok(longest < 30, `${longest.toFixed(0)} s with room for a squad and none sent`);
+  assert.ok(fought > 240, `over after ${fought.toFixed(0)} s`);
 });
 
 test('a place half taken is let go when the army that took it may no longer have it', () => {
@@ -250,4 +252,15 @@ test('a place half taken is let go when the army that took it may no longer have
   Object.assign(places[3], { by: 'compact', held: 2.5 }); // (theirs, and the one before it nobody's)
   fly(sim, 0.1);
   assert.deepEqual([places[3].by, places[3].held], [null, 0]);
+});
+
+test('a siege gun with two marks as far off as each other lays on one and fires, however its pivot moves as it turns', () => {
+  const waits = [[200, 180], [200, 220], [260, 220], [320, 180]].map(([d, aside]) => {
+    const { it, foes, before, run } = alone('siegegun', 1, { n: 2 });
+    foes.forEach((e, i) => e.flight.position.copy(before(d, i ? aside : -aside)));
+    const was = it.ship.ai.shots;
+    run(20);
+    return it.ship.ai.shots - was;
+  });
+  assert.ok(waits.every((n) => n >= 2), `${waits}`);
 });

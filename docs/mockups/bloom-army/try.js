@@ -1,9 +1,10 @@
-// What is being drawn, in tiles, to look at.  npm run round -- docs/mockups/bloom-army/try.js <out>
-import { PODS } from './pod.js';
+// What is being drawn, in tiles, to look at: the flyers.  npm run round -- docs/mockups/bloom-army/try.js <out>
+import { MODELS as ALL } from '../../../scripts/studio/kitmodels.js';
+import { BELLS } from './bells.js';
 import { SKY } from './sky.js';
-export const MODELS = [...SKY, ...PODS];
-const H = 120, one = (label, model, [x, y, z], state = {}, more = [], down = 0) => ({ label, things: [{ model, at: [0, H, 0], state }, ...more.map((m) => ({ ...m, at: [m.at[0], m.at[1] + H, m.at[2]] }))], eye: [x, y + H, z], look: [0, H - down, 0], fov: 40 });
-const POD = [{ model: 'pod', at: [0, -36.5, 0], state: {} }], Q = (d) => [-0.62 * d, 0.24 * d, -0.75 * d], all = (m, d, a, b, more, down) => [
-  { height: 420, shots: [one('front', m, Q(d), a, more, down), one('side', m, [d, 2, 0], a, more, down), one('behind', m, [0.55 * d, 0.35 * d, 0.8 * d], a, more, down)] },
-  { height: 420, shots: [one('below', m, [-0.3 * d, -0.75 * d, -0.6 * d], a), one('moved', m, Q(d), b), one('above', m, [0.05 * d, d, 0.12 * d], a)] }];
-export const ROUND = { place: 'desert', wide: 1500, rows: [...all('cradle', 92, {}, { open: 1 }, POD, 12), ...all('shutter', 88, {}, { shut: 0 }), ...all('striker', 86, {}, { draw: 1 })] };
+const GUNBOAT = 'gunboat hegemony', H = 115, up = ([x, y, z]) => [x, y + H, z];
+export const MODELS = [...BELLS, ...SKY, ...ALL.filter((m) => m.name === GUNBOAT)];
+const one = (id, label, eye, state = {}) => ({ label, things: [{ model: id, at: [0, H, 0], state }, { model: 'your ship', at: up([-20, -9, -14]), yaw: 0.4, scale: 1.25, state: { burn: 10 } }], eye: up(eye), look: up([0, 0, 0]), fov: 38 });
+const row = (id, b) => ({ height: 330, shots: [one(id, id, [-36, 12, -46]), one(id, 'side', [58, 5, 0]), one(id, 'behind', [28, 18, 48]), one(id, 'at work', [-36, 12, -46], b)] });
+export const ROUND = { place: 'space', wide: 1900, rows: [row('shutter', { open: 1 }), row('striker', { draw: 1, charge: 0.8 }), row('gunner', { aim: [-40, -10, -60], kick: [1, 0, 0], charge: 0.4 })] };
+if (typeof process !== 'undefined') for (const b of SKY) console.log(b.name, JSON.stringify(b.cost()));

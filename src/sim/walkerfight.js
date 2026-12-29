@@ -79,7 +79,7 @@ export function createWalker(world, beat, side, army = null) {
     aim: plan.guns.map((g) => ({ yaw: g.rest, pitch: 0, run: 0 })),
     knees: facts.targets.filter((t) => t.leg !== null).map((t) => world.part(t.role, t.radius)),
     guns: plan.guns.map((_, i) => { const t = facts.targets.find((o) => o.gun === i); return t ? world.part(t.role, t.radius) : null; }),
-    core: null, attacks: null, army, step, has, takes, down, left,
+    core: null, attacks: null, army, step, has, takes, retires, down, left,
     mode: 'work', get open() { return gait.broken >= KNEES_TO_OPEN; },
     hits: walkerHits(sim.curve ?? 1, beat.id), // what its attacks' damage goes by
     opensAt: 0, // how much is `left` as its core opens
@@ -190,8 +190,15 @@ export function createWalker(world, beat, side, army = null) {
     world.tell('calm', mid, null);
   }
 
+  /** What it marched for is over: it lets you go, and from now on it does nothing and nothing hurts it. */
+  function retires() {
+    if (w.mode === 'fight') calm();
+    for (const part of [w.core, ...w.knees, ...w.guns]) if (part) part.beaten = true;
+  }
+
   /** A hit of `amount` by `by` on part `ship`: whether it hurts it. Your fire turns it on you, and with an army hurts it before that; your wing's does nothing to it at its work, and nothing gets into its core shut away. */
   function takes(ship, by, amount) {
+    if (w.core.beaten) return false;
     if (by === 'player') hit(amount);
     return (w.mode === 'fight' || army !== null && by === 'player') && !(ship === w.core && !w.open);
   }

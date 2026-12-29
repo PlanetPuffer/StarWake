@@ -95,7 +95,7 @@ test('a new-shape save keeps every field, and merging twice changes nothing', ()
     items: { pulse: 2, rail: 4, seeker: 1, lance: 3, emp: 5, standard: 1, nova: 2, cloak: 4, drone: 1 },
     stock: { repairkit: 2, scanner: 7 }, defeated: { dart: 14, carrier: 2, silo: 1 }, elites: { dart: 3 }, sideDefeats: { compact: { dart: 9 }, rogue: { dart: 5 } },
     battlesWon: { hegemony: 2 }, heard: 'AAAABBBB|CCCC', voyage: { heard: 9, done: 2 }, base: { ...newBase(), starts: 2 },
-    capitals: { hegemony: { broken: ['bays', 'decks'], levels: { bays: 1, engines: 2 } } }, warsWon: { hegemony: 2 },
+    capitals: { hegemony: { broken: ['bays', 'decks'], levels: { bays: 1, engines: 2 } } }, warsWon: { hegemony: 2 }, fronts: true,
   };
   assert.deepEqual(mergeProgress(structuredClone(p), 3), p);
   for (const old of OLD) {

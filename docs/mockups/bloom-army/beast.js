@@ -104,21 +104,23 @@ export function body(s, spine, { r, h, n = 5, skin = PALE, span = 1.75, belly = 
   lames(s, spine, stops, { r: R, h: H, span, t, nu, nv, keel, lap, flare, paint: (u) => (u < 0.16 || u > 0.84 ? skin.under : skin.shell), rim: skin.rim });
   if (belly) lames(s, spine, stops, { r: (q) => R(q) * 0.96, h: (q) => H(q) * 0.96, span: 1.25, back: [0, -1, 0], t: t * 0.8, nu: 4, nv: 2, keel: 0, lap: -0.06, flare: 0.04, paint: skin.under, rim: skin === PALE ? HORN : EDGE });
 }
-/** A head at `at` that looks ahead, tipped down by `tip`: two halves of shell, `open` apart (radians), the light in its throat, blunt fangs on its lips. `w` half its width, `long` its length, `hook` how far its beak bends down. */
-export function maw(s, at, { w, long, tip = 0.2, yaw = 0, open = 0.4, skin = PALE, hook = 0.25, fangs = 3, high = 0.7, light = LIGHT, brow = true }) {
+/** A head at `at` that looks ahead, tipped down by `tip`: two halves of shell, `open` apart (radians), the light in its throat, blunt fangs on its lips. `w` half its width, `long` its length, `hook` how far its beak bends down;
+ * `only`: its 'skull' (all but the lower half) or its 'jaw' (that half), for one whose jaw is a part that moves. */
+export function maw(s, at, { w, long, tip = 0.2, yaw = 0, open = 0.4, skin = PALE, hook = 0.25, fangs = 3, high = 0.7, light = LIGHT, brow = true, only = null }) {
   s.within(turnAbout(at, [0, 1, 0], yaw), () => s.within(turnAbout(at, [1, 0, 0], -tip), () => {
     const [x0, y0, z0] = at, L = long;
-    joint(s, at, w * 0.6, w * 0.85);
-    s.core([x0, y0 - w * 0.05, z0 - L * 0.22], [w * 0.7, w * 0.5, L * 0.3], { nu: 10, nv: 5, paint: light, flow: 1 });
+    if (only !== 'jaw') joint(s, at, w * 0.6, w * 0.85);
+    if (only !== 'jaw') s.core([x0, y0 - w * 0.05, z0 - L * 0.22], [w * 0.7, w * 0.5, L * 0.3], { nu: 10, nv: 5, paint: light, flow: 1 });
     const half = (up, lean, l, wide, tall) => s.within(turnAbout(at, [1, 0, 0], lean), () => {
       const line = (v) => [y0 + up * w * tall * (0.35 + 0.9 * Math.sin(Math.min(1, v * 1.25 + 0.18) * 2.1) * (1 - 0.35 * v)) - hook * L * v ** 3 * (up > 0 ? 1 : 0.2), z0 + L * 0.14 - l * v];
       const half = (v) => w * wide * (0.82 + 0.5 * v - 1.22 * v ** 2.6);
       s.plate((u, v) => { const k = 2 * u - 1, [y, z] = line(v), e = half(v); return [x0 + Math.sin(k * 1.5) * e, y - up * (1 - Math.cos(k * 1.5)) * w * tall * (0.85 - 0.4 * v), z]; }, { t: w * 0.15, nu: 6, nv: 5, out: [0, up, 0], paint: up > 0 ? skin.shell : skin.under, rim: skin.edge });
       for (let i = 0; i < fangs; i++) both((k) => { const v = 0.42 + (0.44 * i) / fangs, e = half(v) * 0.93, [y, z] = line(v), base = y - up * w * tall * (0.72 - 0.3 * v); s.horn([[x0 + k * e, base, z], [x0 + k * e * 0.86, base - up * w * 0.36 * (1 - 0.2 * i), z - w * 0.1]], [[w * 0.13, w * 0.15], [0.02, 0.02]], { n: 4, rows: 1, paint: IVORY, tip: null }); });
     });
-    both((k) => s.horn([[x0 + k * w * 0.95, y0 + w * 0.5, z0 + L * 0.2], [x0 + k * w * 1.05, y0 - w * 0.1, z0 - L * 0.1], [x0 + k * w * 0.9, y0 - w * 0.75, z0 - L * 0.36]], [[w * 0.2, w * 0.5], [w * 0.24, w * 0.6], [w * 0.1, w * 0.16]], { n: 6, rows: 4, paint: skin.shell, tip: skin.under })); // its cheeks
-    half(1, open * 0.35, L, 1, high); half(-1, -open * 0.55, L * 0.88, 0.86, high * 0.8);
-    if (brow) both((k) => s.horn([[x0 + k * w * 0.62, y0 + w * high * 0.95, z0 - L * 0.3], [x0 + k * w * 1.25, y0 + w * high * 1.5, z0 + L * 0.12], [x0 + k * w * 1.35, y0 + w * high * 1.95, z0 + L * 0.5]], [[w * 0.3, w * 0.24], [w * 0.26, w * 0.22], [0.02, 0.02]], { n: 5, rows: 4, paint: skin.blade, tip: skin.edge }));
+    if (only !== 'jaw') both((k) => s.horn([[x0 + k * w * 0.95, y0 + w * 0.5, z0 + L * 0.2], [x0 + k * w * 1.05, y0 - w * 0.1, z0 - L * 0.1], [x0 + k * w * 0.9, y0 - w * 0.75, z0 - L * 0.36]], [[w * 0.2, w * 0.5], [w * 0.24, w * 0.6], [w * 0.1, w * 0.16]], { n: 6, rows: 4, paint: skin.shell, tip: skin.under })); // its cheeks
+    if (only !== 'jaw') half(1, open * 0.35, L, 1, high);
+    if (only !== 'skull') half(-1, -open * 0.55, L * 0.88, 0.86, high * 0.8);
+    if (brow && only !== 'jaw') both((k) => s.horn([[x0 + k * w * 0.62, y0 + w * high * 0.95, z0 - L * 0.3], [x0 + k * w * 1.25, y0 + w * high * 1.5, z0 + L * 0.12], [x0 + k * w * 1.35, y0 + w * high * 1.95, z0 + L * 0.5]], [[w * 0.3, w * 0.24], [w * 0.26, w * 0.22], [0.02, 0.02]], { n: 5, rows: 4, paint: skin.blade, tip: skin.edge }));
   }));
 }
 /** A leaf of shell on something round: at angle `a` round the upright, `half` wide each way (by v), its outside `[r, y]` along `line`, laid open by `lean` about its foot. */
