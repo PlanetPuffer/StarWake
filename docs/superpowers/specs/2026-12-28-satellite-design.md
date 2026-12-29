@@ -1,12 +1,12 @@
 # The defending satellite: Cairn's, and those over planets you attack
 
-**Waiting for the owner.** 28 December 2026. Settled: the outline the owner said yes to on 28 December. *(Proposal)* marks what this adds to it, *(Ruling)* how a thing is done. Figures are first ones; where one was measured it says how.
-Pictures and their models: `docs/mockups/satellite/` (`yours-a.jpg`, `yours-b.jpg`, `theirs.jpg`, `over-cairn.jpg`, `from-the-strip.jpg`). It builds on the home planet's design, `2026-12-25-home-planet-design.md`: "base §" below is a section of it, §14 the cruiser over Cairn.
+**Settled by the owner on 28 December 2026** (the outline, then §11). PR 1 is built (see "Built" at the end). *(Proposal)* marks what this adds to it, *(Ruling)* how a thing is done. Figures are first ones; where one was measured it says how.
+Pictures and their models: `docs/mockups/satellite/` (`yours-a.jpg`, `theirs.jpg`, `over-cairn.jpg`, `from-the-strip.jpg`). It builds on the home planet's design, `2026-12-25-home-planet-design.md`: "base §" below is a section of it, §14 the cruiser over Cairn.
 
 The owner's words: "It's an upgradable item for Cairn - defending satellite. I want this to be specced for other planets too that we are attacking, various look of the level of the satellite that are there before wave 1." "For our planet, it also increases
-the speed that ships come to help us. Kind of acts like an alert. Ships can also go to the satellite for repairs instead of having to go back to the planet for a round trip." "Have some defenses on it too." "Also the ships shouldn't all follow me."
+the speed that ships come to help us. Kind of acts like an alert. Ships can also go to the satellite for repairs instead of having to go back to the planet for a round trip." "Have some defenses on it too." "Also the ships shouldn't all follow me." Then, asked §11's questions: "Yes upright for the satellite." (look A, the Lantern) and "Let's do 20-22 for satellite." (what a base with everything built and level IV wins of 24 assaults by itself).
 
-**In short.** Yours stands over Cairn and does three things: your ships come sooner, they are repaired up there and not below, and their cruiser has to break it before it fires on Cairn. It pays for that out of your ships' shot, by up to 15% (§4): the base alone wins as often as today, and you are better off in it.
+**In short.** Yours stands over Cairn and does three things: your ships come sooner, they are repaired up there and not below, and their cruiser has to break it before it fires on Cairn. A base with everything built and level IV wins 20 to 22 of 24 assaults with nobody firing (18 to 20 without one). So your ships' shot in space still gives way a little while it stands, by less than was drawn first (§4: PR 2 measures it).
 Theirs stands over a planet you attack: break its dish early and the first wave is late and smaller; leave it and it fires down at you; break it and its wreck falls on their base.
 
 ## 1. Cairn's: what each level has and costs
@@ -15,7 +15,7 @@ Theirs stands over a planet you attack: break its dish early and the first wave 
 |---|---|---|---|---|
 | **Price** | 5,000 | 9,000 | 16,000 | 28,000 |
 | Mending it (a quarter; the Workshop's cut counts) | 1,250 | 2,250 | 4,000 | 7,000 |
-| **Looks** (direction A) | a core, a dish, two sails | four gun arms in a cross | a ring round it, four berths | four keeps on the ring, the great gun under it |
+| **Looks** (the Lantern) | a core, a dish, two sails | four gun arms in a cross | a ring round it, four berths | four keeps on the ring, the great gun under it |
 | Across, high (world units) | 116, 65 | 109, 93 | 267, 141 | 303, 307 |
 | **Stands so many of the cruiser's shots** | 2 | 3 | 3, its shield comes back | 4, its shield comes back |
 | Hull and shield, before `difficulty.hull` | 600, 0 | 600, 300 | 600, 300 | 900, 300 |
@@ -23,7 +23,7 @@ Theirs stands over a planet you attack: break its dish early and the first wave 
 | One repair | 8 s | 8 s | 7 s | 6 s |
 | Guns | none | 4 | 4, and missiles | 8, missiles, the great gun |
 | You can dock | | | once a fight | once a fight |
-| While it stands a base ship's shot in space does (§4) | 0.92 | 0.88 | 0.88 | 0.85 |
+| While it stands a base ship's shot in space does (§4) | *open: over 0.92* | *over 0.88* | *over 0.88* | *over 0.85* |
 
 - **58,000 for all**: beside the Hangar's 51,000, one outpost's 51,000, the Garage's 27,000. Eight runs that clear six sectors, every credit put in. All of Cairn is then 58,000 dearer.
 - It is bought in order, I to IV, on the base's screen, in a place of its own over the map *(Ruling: it needs no Homes, no Power station and takes none of the 26 places: any order can win)*.
@@ -83,7 +83,8 @@ With four outposts beside it the last row stays under (they take 200 off); with 
 
 ## 4. The limits, by numbers
 
-The owner's limits stand: everything built, the satellite at IV among it, wins 18 to 20 of 24 assaults and 10 to 14 of 24 sieges with nobody firing. So whatever the satellite adds there something must give. Measured on today's attack in space (`basefight --kind space`, 24 fights a cell, seeds 501 on; two
+**The owner, 28 December: "Let's do 20-22 for satellite."** With nobody firing, everything built and the satellite at IV wins **20 to 22 of 24 assaults**. Everything built without a satellite stays at 18 to 20, and sieges at 10 to 14 of 24, with it or without.
+So of what the satellite adds, some two fights in 24 are kept and the rest must give. Measured on today's attack in space (`basefight --kind space`, 24 fights a cell, seeds 501 on; two
 either way is chance), with stand-ins: a shot it takes is one more the tower stands (`CRUISER.shots`), a repair up there is one 8 s shorter (`REPAIR_TIME`).
 
 | Everything built, nobody firing: won of 24 | Assault 8 | Assault 12 | Siege 8 | Siege 12 |
@@ -96,10 +97,10 @@ either way is chance), with stand-ins: a shot it takes is one more the tower sta
 | Instead, repairs shorter and one ship of eight kept beside it | 21 | 23 | 11 | 9 |
 | Instead, repairs shorter and two of eight kept beside it | 21 | 20 | 8 | 7 |
 
-- **So what gives way is the ships' shot,** by 0.92, 0.88, 0.88 and 0.85 at I to IV, for the 2, 3, 3 and 4 shots it takes, only in space and only while it stands. IV's was flown; I to III's are drawn from it by the shots they take. Taking ships out of the line instead leaves assaults too easy and loses sieges, which need every ship.
+- **So what gives way is the ships' shot,** only in space and only while it stands, **by less than was flown here: open, for PR 2 to measure.** The 0.85 of the table held IV to 18 to 20; at 1 it won 23 and 22, so 20 to 22 lies between the two, likely 0.9 to 0.95, and I to III's (first drawn 0.92, 0.88 and 0.88, for the 2, 3 and 3 shots they take) come nearer 1 with it. Taking ships out of the line instead leaves assaults too easy and loses sieges, which need every ship.
 - **Quicker repairs add nothing to a base with everything built:** those fights came out the same to the last figure. Sixteen are on duty and eight fly, so a mended ship only joins the end of a line. Over the usual base, whose four all fly, they change the fights but not how they end (sieges at 12, 12 fights: the base's part 16% before,
   15 after). So a ship in a berth keeps its place among those up, no reserve takes it, the duties are shared among those not in a berth, and it is back in the fight as it leaves *(Ruling; not measured)*. Repairs are there to be seen and to keep ships by you, not for their strength; nobody should be sold a level on them.
-- **The numbers to turn, in this order:** that share; then the shots it stands. Never the 18 to 20.
+- **The numbers to turn, in this order:** that share; then the shots it stands. Never the 20 to 22, nor the 18 to 20 without one, nor the sieges.
 - **On the ground** the base alone wins 20.3 and 19.3 of 24 today, the top of what is asked. The great gun waits for you, so only the ships already flying can add to that. If they do, fewer fly already.
 - **Average pilot, everything built:** 63 and 54% of the force his own at 8 and 12 today; 63 and 59% with IV's stand-ins: over the 40 asked. *Open:* with ships that weaker 1.0 and 1.7 things break in his fights (0.8 and 1.0 today), where skipping breaks 0.8 and 1.4: over the limit that going breaks no more, unless the shots the satellite takes make it good, which the stand-in cannot show. The guns and the great gun, which kill none of the force, leave that alone.
 - **Usual base:** its part in space is 12 and 13% today, 11 and 14% with II's shots and repairs: far under 35.
@@ -164,7 +165,7 @@ up, and its body comes down in rags near a nest and takes that.
 
 | | | Tool |
 |---|---|---|
-| Base alone, everything built and IV, in space, on the ground and in both, 8 and 12 | 18 to 20 of 24 assaults, 10 to 14 sieges | `basefight.mjs --sat 0,1,2,3,4` *(new option)*, 96 fights a cell by `npm run remote` |
+| Base alone, everything built and IV, in space, on the ground and in both, 8 and 12 | 20 to 22 of 24 assaults (18 to 20 without a satellite), 10 to 14 sieges | `basefight.mjs --sat 0,1,2,3,4` *(new option)*, 96 fights a cell by `npm run remote` |
 | The same with everything but the satellite | today's, to the last bit | `simtrace` |
 | Average pilot, everything built and IV | at least 40% of the force his own | the same |
 | Usual base with I or II | its part 35% at most; never more broken than without it | the same |
@@ -182,7 +183,7 @@ for a target four times a second in the foes' own list, no list made.
 
 | PR | What, and files | Tests |
 |---|---|---|
-| 1. `sat-look`: buy it, see it | `gen/shipkit/satellites.js` (the owner's direction, four levels, the parts of `docs/mockups/satellite/`), `render/base/satellite.js` (in the sky, over Cairn), `sim/base.js` (prices, `mergeBase`, fix, yard), `ui/basemap.js`, `ui/basemodel.js`; a visit shows it | `modelcheck`, `satellite.test.js`: prices, save, mend, yard; `gpuframe` |
+| 1. `sat-look`: buy it, see it | `gen/shipkit/satellites.js` (the Lantern, four levels), `render/base/satellite.js` (in the sky, over Cairn), `sim/base.js` (prices, `mergeBase`, fix, yard), `ui/basemap.js`, `ui/basemodel.js`; a visit shows it | `modelcheck`, `satellite.test.js`: prices, save, mend, yard; `gpuframe` |
 | 2. `sat-space`: the attack in space | `sim/satellite.js` (hull, shield, guns, berths, dock, great gun), `basespace.js` (`errand.mark`, the alert, `settle`), `baseshipsup.js` (berths before the dive), `baseraiders.js` (two for it), `baseattack.js` (skipped), HUD, comms, sounds | `satellite.test.js`, `basebandsspace.test.js` with IV, `simtrace` clean without one, `basepace.mjs` |
 | 3. `sat-both`: with the ground, **after §14's step 3** | `baseboth.js` (`sat`), `basefight.js` (alert, great gun down), `cruiserabove.js` (its first shots), the fall | `baseboth.test.js`: crossing gains nothing; `basebandsfull` |
 | 4. `sat-theirs`: the navies' over planets | `gen/shipkit/theirsatellites.js`, `sim/rivalsat.js` (alarm, calls, berths, guns), `run.js` (which sector has one, from a fork of its own), `world.js` `startWave`, encounters page, `mapshapes` | `rivalsat.test.js`, curve bands, a sector without one the same to the last bit |
@@ -193,16 +194,30 @@ for a target four times a second in the foes' own list, no list made.
 
 ## 10. What could go wrong
 
-- **It gives a full base little by itself.** The owner's 18 to 20 of 24 stands, so what the satellite adds alone the ships' shot gives back. Its worth is with a pilot there: the cruiser's first shots do not fall on Cairn, a dock, the great gun. Things broken did not fall in the stand-ins (over a usual base 2.5 and 3.2 before, 2.9 and 3.1 with two shots and repairs), for there a shot still broke a thing; PR 2 must show that they do.
+- **It gives a full base little by itself.** The owner's 20 to 22 of 24 allows it two fights in 24 over a base without one; what it adds past that the ships' shot gives back. Its worth is with a pilot there: the cruiser's first shots do not fall on Cairn, a dock, the great gun. Things broken did not fall in the stand-ins (over a usual base 2.5 and 3.2 before, 2.9 and 3.1 with two shots and repairs), for there a shot still broke a thing; PR 2 must show that they do.
 - **The ground and both are not measured,** only reasoned: §14 is not built. There ships already flying and the cruiser's four lost shots both help the base alone; if it wins too often, fewer fly already and the satellite stands one shot less there.
 - **A usual base has two to four ships**, where the alert and the first two shots matter most: I may be the best buy of all. That is meant; if I alone does more than two field guns do, its second shot goes.
 - **On a bad day IV costs 7,000 to mend**, three attacks' pay: one skipped attack in 36. The yard does it for nothing.
 - **Planet sectors grow longer** by the 11 s the call takes. If that breaks the tenth of §8, it calls at 8 s.
 - **Two satellites by name:** the relay and the mine tender of open space are "hostile satellites" already. In code these are `sat` and `rivalsat`; in words `satellite` and `their satellite`.
 
-## 11. For the owner
+## 11. What the owner settled, 28 December 2026
 
-1. **Which look, A or B?** A, "the Lantern", grows upright round one lit heart: a cross, a ring, then the gun beneath. B, "the Harbour", lies flat like a fort with open arms and aims its whole self. *My pick: A.* Each level has a shape of its own even as a small light in the sky; B's II to IV look alike from below; and A's gun swings from
-   their cruiser down to the ground without turning the station.
-2. **The great gun cripples and never kills:** what it hits is left at a quarter of its hull for you to finish. *My pick: yes,* or a full base plays by itself.
-3. **While it stands, your base's ships hit up to 15% less hard in space.** That is the price of "18 to 20 of 24" for a base that has everything. *My pick: yes*. Else, let such a base win 22 or 23 of 24 assaults by itself, and nothing gives way.
+1. **The look: A, the Lantern.** "Yes upright for the satellite." Each level has a shape of its own even as a small light in the sky, and its gun swings from their cruiser down to the ground without turning the station. B is dropped, its drawings with it.
+2. **The great gun cripples and never kills:** what it hits is left at a quarter of its hull.
+3. **What it may add to a base that fights alone:** "Let's do 20-22 for satellite." A base with everything built and level IV wins 20 to 22 of 24 assaults with nobody firing; without a satellite 18 to 20 stays, and sieges stay 10 to 14. By how much the ships' shot gives way for that is open till PR 2 measures it (§4).
+
+## Built
+
+**PR 1, `sat-look`, 28 December 2026.** It can be seen, and is not for sale: `SATELLITE.forSale` in `sim/base.js` is false till PR 2, which turns it. Till then no level can be bought or improved, and the base's screen shows nothing of it.
+
+- **Models** (`gen/shipkit/satellites.js`, `satparts.js`): the four levels at full finish, whole and broken. 5,500, 10,400, 14,000 and 23,200 triangles in one draw, over the 3,000 to 15,000 of §8 at IV; what they cost to draw is below. Plain drawings for far off are 1,700 to 7,500. What moves: the dish, two sails that fold leaf on leaf, two jaws a berth, eight guns (those under the keeps turn and do not
+  lift), the great gun's yoke and barrel. 28 of the kit's 29 moving parts are the most a level has. `satState()` is the state PR 2 poses.
+- *(Ruling)* **Broken** is a drawing of its own a level: every light out, plates scorched, petals and sail leaves gone, an arm, a stretch of ring or a keep torn off, pieces adrift. It is the whole satellite that is dark in the fight and on a visit after, though the level under works again.
+- *(Ruling)* **In Cairn's sky** it goes with your eye, as the sky's giant does: always 34 degrees up to the north-east, never nearer. Two draws; its paint is taken toward the air's, its windows brighter by night. At I and II its glow is half as wide, or its shape is lost in it.
+- *(Ruling)* **View city has a third place, `Satellite`,** up past the tower from the strip: from over the city nobody looks 34 degrees up. It is there when there is a satellite.
+- **In space** it stands where §1 has it (`SAT_STANDS`), no hull, no guns, and no step of the sim knows of it. The beat of the ships on guard still crosses it: PR 2.
+- *(Ruling)* **It is no part of what stands at the base** (`standingOf`): a hit there or the tower's fall leaves it whole. Broken it is kept as an outpost is, `{ level, broken: true }`; there is no `fell`, as nothing makes it cheaper.
+- **The base's screen:** a dashed round place at the top left, off the land. Its lines are the most a panel's neighbours have.
+- **Debug:** Tab+I in flight, Shift+I in the dock; `starwake.satellite(level, broken)` for the tools.
+- **Figures:** GPUFIGURES

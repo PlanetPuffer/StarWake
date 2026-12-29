@@ -1,9 +1,8 @@
 // What the satellites of this round share, drawn into the ship kit: 10 units of the world to one of the drawing's; -z ahead, +y up (away from the planet).
 import { TAU, beam, block, faces, ngon, pipe, plate, solid, stack, stand } from '../../../src/gen/shipkit/groundparts.js';
-import { hash } from '../../../src/gen/shipkit/growparts.js';
-import { arc, dress } from '../sky-fortress/parts.js';
+import { dress } from '../sky-fortress/parts.js';
 
-export { TAU, arc, beam, block, dress, faces, hash, ngon, pipe, plate, solid, stack, stand };
+export { TAU, beam, block, dress, faces, ngon, pipe, plate, solid, stack, stand };
 export const UNIT = 10;
 /** The point `r` out at angle `a` (0 ahead, round to the right), `y` up. */
 export const polar = (a, r, y = 0) => [Math.sin(a) * r, y, -Math.cos(a) * r];
@@ -40,21 +39,6 @@ export function dish(k, at, turn, r, { deep = 0.3, n = 9 } = {}) {
   });
 }
 
-/** A wing of sun panels out along +x from `at`, `long` by `wide`, `n` leaves on a spar with a frame round each, turned by `turn`. */
-export function sail(k, at, turn, long, wide, n = 3, { edge = 'body', tip = 0.8 } = {}) {
-  stand(k, at, turn, () => {
-    beam(k, [[-0.4, 0, 0], [long, 0, 0]], [[0.5, 0.5], [0.3, 0.3]], { paint: 'dark', side: [0, 0, 1] });
-    for (let i = 0; i < n; i++) {
-      const x0 = (i / n) * long + long * 0.06, x1 = ((i + 1) / n) * long, w0 = wide * (1 - (1 - tip) * (i / n)), w1 = wide * (1 - (1 - tip) * ((i + 1) / n));
-      solid(k, [-0.11, 0.11].map((y) => [[x0, y, -w0 / 2], [x1, y, -w1 / 2], [x1, y, w1 / 2], [x0, y, w0 / 2]]), { paint: edge, ends: [edge, edge] });
-      for (const y of [0.11, -0.11]) {
-        const f = [[x0, y, -w0 / 2], [x1, y, -w1 / 2], [x1, y, w1 / 2], [x0, y, w0 / 2]], q = y > 0 ? f.toReversed() : f;
-        for (const [v0, v1] of [[0.05, 0.47], [0.53, 0.95]]) for (const [u0, u1] of [[0.06, 0.5], [0.52, 0.94]]) plate(k, q, [u0, u1], [v0, v1], { rise: 0.035, paint: 'glass' });
-      }
-    }
-  });
-}
-
 /** A turret with two barrels on `at` (its foot), its top along `turn`; `s` its size (1: barrels 2.6 long), its guns raised by `up`. */
 export function turret(k, at, turn, s = 1, { up = 0.25, yaw = 0, n = 2 } = {}) {
   stand(k, at, turn, () => {
@@ -84,41 +68,3 @@ export function rack(k, at, turn, s = 1, cols = 3) {
   });
 }
 
-/** A repair berth out along -z from `at`: an arm to a lit cradle that holds a ship, its two jaws open. */
-export function berth(k, at, turn, long = 2.2, s = 1) {
-  stand(k, at, turn, () => {
-    beam(k, [[0, 0, 0.5], [0, 0, -long]], [[0.75 * s, 0.6 * s], [0.6 * s, 0.45 * s]], { paint: 'patch', side: [1, 0, 0] });
-    block(k, [2.3 * s, 0.4 * s, 0.9 * s], [0, -0.2 * s, -long], { paint: 'dark' });
-    for (const x of [-1, 1]) {
-      beam(k, [[x * 1.0 * s, 0, -long + 0.3 * s], [x * 1.35 * s, 0, -long - 0.8 * s], [x * 0.98 * s, 0, -long - 2.0 * s]], [[0.42 * s, 0.6 * s], [0.42 * s, 0.6 * s], [0.26 * s, 0.4 * s]], { paint: 'body', side: [1, 0, 0] });
-      block(k, [0.16 * s, 0.12 * s, 0.9 * s], [x * 1.3 * s, 0.26 * s, -long - 0.8 * s], { paint: 'lamp' });
-    }
-  });
-}
-
-/** One of the ships' own shield makers: a ribbed dome on a collar. */
-export const emitter = (k, at, turn, s = 1) => stand(k, at, turn, () => {
-  stack(k, [[-0.1 * s, ngon(10, 0.9 * s)], [0.25 * s, ngon(10, 0.82 * s)], [0.3 * s, ngon(10, 0.6 * s)], [0.62 * s, ngon(10, 0.5 * s)], [0.84 * s, ngon(10, 0.26 * s)]], { paint: (b) => (b === 0 ? 'dark' : b === 1 ? 'metal' : 'lamp'), ends: [null, 'metal'] });
-});
-
-/** The great gun, its breech at the middle of `at`, its barrel `long` along -z of `turn`: a breech house, a slotted barrel with coils, a crowned mouth. */
-export function greatGun(k, at, turn, long = 14, s = 1, { house = true } = {}) {
-  stand(k, at, turn, () => {
-    const oc = (z, r, n = 10) => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * TAU; return [Math.sin(a) * r * s, Math.cos(a) * r * s, z]; });
-    const tube = (rows, o) => solid(k, rows.map(([z, r]) => oc(z, r)), { ends: ['dark', 'dark'], ...o });
-    if (house) {
-      const h = tube([[2.9, 1.0], [2.4, 1.6], [0.2, 1.8], [-1.6, 1.8], [-2.4, 1.35]], { paint: (b) => (b === 1 ? 'dark' : 'body') });
-      for (let i = 0; i < 10; i++) { dress(k, h.face(2, i), 1, 2, { salt: i, rise: 0.07 }); if (i % 2) plate(k, h.face(1, i), [0.2, 0.8], [0.12, 0.9], { rise: 0.22, paint: 'metal' }); }
-    }
-    tube([[-2.0, 1.02], [-long * 0.62, 0.9]], { paint: 'dark' });
-    tube([[-long * 0.6, 0.72], [-long + 1.2, 0.66]], { paint: 'metal' });
-    for (let i = 0; i < 4; i++) { const z = -3.1 - i * ((long * 0.62 - 3.4) / 3.4); tube([[z + 0.38, 1.12], [z + 0.24, 1.32], [z - 0.24, 1.32], [z - 0.38, 1.12]], { paint: i % 2 ? 'body' : 'accent' }); }
-    for (const [x, y] of [[-1, 0.75], [1, 0.75], [0, -1.25]]) { // the rams it runs back on
-      const at2 = (z) => [x * 1.18 * s, y * 1.05 * s, z];
-      pipe(k, at2(-1.4), at2(-long * 0.42), 0.32 * s, { n: 7, paint: 'patch' });
-      pipe(k, at2(-long * 0.42), at2(-long * 0.6), 0.18 * s, { n: 6, paint: 'metal' });
-    }
-    tube([[-long * 0.57, 1.0], [-long * 0.59, 1.5], [-long * 0.62, 1.5], [-long * 0.64, 0.9]], { paint: 'body' });
-    solid(k, [[-long + 1.4, 0.7], [-long + 1.2, 1.12], [-long - 0.4, 1.2], [-long - 0.4, 0.8], [-long + 0.6, 0.62]].map(([z, r]) => oc(z, r)), { turned: false, bore: [3], paint: (b) => (b === 1 ? 'accent' : b === 3 ? 'soot' : 'dark'), ends: ['dark', 'fire'] });
-  });
-}

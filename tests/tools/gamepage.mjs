@@ -985,6 +985,14 @@ export const SCENES = {
       const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && fight.landings.filter((k) => k.ship.alive && k.gone > 500).length >= 2;
       for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // …its satellite: from the strip, up past the tower, without one and at IV; the whole attack with it at IV, on the ground and in space, there straight before you.
+  basesky: `sw.showBase('full', 'sky');`, basesat: `sw.satellite(4); sw.showBase('full', 'sky'); sw.satellite(0);`,
+  satfight: `sw.satellite(4); ${ATTACKED('{ x: -120, y: 240, z: 372 }', '{ x: 110, y: 430, z: -300 }')} sw.satellite(0);`,
+  skyfight: ATTACKED('{ x: -120, y: 240, z: 372 }', '{ x: 110, y: 430, z: -300 }'),
+  ...Object.fromEntries([['satspace', true], ['nosatspace', false]].map(([name, seen]) => [name, `sw.satellite(4); if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack'); sw.satellite(0);
+    { const { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = sim.baseFight.way.clone().multiplyScalar(-420).add(new V(0, 60, 0)), { object } = sw.view.satellite; sim.invincible = true;
+      for (let i = 0; i < 1800; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      object.visible = ${seen}; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, object.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`])),
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding

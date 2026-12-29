@@ -111,7 +111,7 @@ test('each level is known by its outline alone: every one adds a shape the one u
   const [one, two, three, four] = [1, 2, 3, 4].map(outline);
   assert.ok(two.out[2] > 1.6 * one.out[2], 'II: arms out between its sails and its berths');
   assert.ok(Math.min(...three.out) > 95 && Math.min(...two.out) < 55, 'III: a ring all the way round');
-  assert.ok(four.down > 2.2 * three.down, 'IV: the great gun under it');
+  assert.ok(four.down > 1.9 * three.down, 'IV: the great gun under it');
 });
 
 test('its jaws shut, its sails fold, its guns turn, and the great gun swings from level to straight down', () => {

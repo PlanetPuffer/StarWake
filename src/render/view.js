@@ -481,6 +481,7 @@ export function* buildView(sim, gfx, base = null) {
     shelled: war?.struck ?? null,
     cruisers,
     crescent,
+    satellite,
     poseOf,
     /** The wrecks that came down on the ground this frame, each `{ pos, size }`: whoever hears them empties it. */
     struck: actors.struck,
