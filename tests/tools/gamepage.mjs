@@ -504,6 +504,13 @@ export const SCENES = {
   freighters: FREIGHTERS(), // an escort's three freighters, from beside the lead
   gate: GATE(), // an ordinary sector's gate open and lit, filling the picture
   menders: MENDERS, // a wreck close by, its drones at your hull
+  mimics: SPACE('belt', 6, `{ // six wild mimics burst out of their stones close before you, the most drawn calls their look can cost
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    s.killAllEnemies(); sw.advance(3); s.killAllEnemies(); sw.advance(0.1);
+    for (let i = 0; i < 6; i++) { const e = s.spawnEnemy('mimic', new V((i % 3 - 1) * 26, (i < 3 ? 1 : -1) * 13, -90).applyQuaternion(f.quaternion).add(f.position)); if (!e) throw new Error("room for only " + i + " mimics"); e.hidden = false; e.ai.mode = 'circle'; e.ai.timer = 5; }
+    for (let i = 0; i < 90; i++) { f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+  }`),
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
     const brood = () => ({ slots: 4, members: ['mimic', 'jelly', 'skimmer', 'veilwing'].map((kind, i) => ({ id: 'brood' + (i + 1), kind, name: 'Vael', temperament: 'clinging', look: 7 + i, xp: 12, kills: 0, sectors: 0, fallen: 0, regrow: 0, fell: false, picked: true })) });
     sw.run.brood = brood();
@@ -909,7 +916,7 @@ export const SCENES = {
     for (let i = 0; i < 4; i++) { s.spawnGround('spitter', i * 34 - 51, -90, 5 + i, { objective: false }); s.spawnGround('hive', i * 50 - 75, -210, 977 * (i + 1), { objective: false }); }
     for (let i = 0; i < 3; i++) s.spawnGround('eggsac', i * 50 - 50, -145, 5 + i, { objective: false });
     sw.advance(1 / 60);
-    f.position.set(0, h(0, 0) + 55, 0); f.velocity.set(0, 0, -1);
+    for (let i = 0; i < 90; i++) { f.position.set(0, h(0, -150) + 75, -20); f.velocity.set(0, 0, -1); f.quaternion.setFromAxisAngle(new f.position.constructor(1, 0, 0), -0.4); sw.aim.reset(f.quaternion); sw.advance(1 / 60); }
   }`),
   wall: SURFACE('ice', 0, `{ // four flak batteries and four pop-up guns at their dearest, two walls' rings before you (flak guns where a build has neither)
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, put = (role, x, z) => { try { return s.spawnGround(role, x, z, 7, { objective: false }); } catch { return s.spawnGround('flak', x, z, 7, { objective: false }); } };

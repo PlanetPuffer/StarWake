@@ -119,6 +119,9 @@ const MEANT = {
   'oldguard rogue other layout': ['16 (hinge -0.42, 0.19, -0.1)', '17 (hinge -0.44, -0.11, -0.1)'].map((n) => ({ kind: 'carried', part: `moving part ${n}`, why: 'the living hull on his left blades' })),
   'turret pd compact': turns(-0.42, 1.69), 'turret pd hegemony': turns(-0.42, 1.69),
   'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
+  // A mimic's model is only what is inside its stone: the petals' feet stand on the back of the field's own rock.
+  'creature mimic': ['1 (hinge 0.68, 0.63, 0.14)', '2 (hinge 0.81, -0.46, 0.14)', '3 (hinge -0.18, -0.91, 0.14)', '4 (hinge -0.92, -0.11, 0.14)', '5 (hinge -0.39, 0.85, 0.14)']
+    .map((n) => ({ part: `moving part ${n}`, why: 'open, its foot stands on the rim of the stone it burst, drawn by render/geodestone.js' })),
   'creature spitter': [
     { kind: 'carried', part: 'moving part 7 (hinge 0, 3, -0.29)', why: 'the light in its throat, shut in by its jaws' },
     { kind: 'cuts', part: 'moving part 7 (hinge 0, 3, -0.29)', why: 'the same light, down its neck as its head lifts' },
