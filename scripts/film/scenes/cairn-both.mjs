@@ -39,12 +39,12 @@ const over = (ship) => { face(ship.flight.position, -150, 62); f.velocity.setLen
 
 export const SCENES = {
   call: {
-    words: 'One attack on Cairn, on the ground and above it', seconds: 6, seat: true,
+    words: 'One attack on Cairn, on the ground and above it', seconds: 5, seat: true,
     set: () => { begin(); on(() => fight.landings.length > 0 && fight.landings[0].phase === 'settle'); foe = fight.landings[0].ship; face(foe.flight.position, 330, 60); },
     fly: () => { f.throttle = 0.15; point(foe.flight.position); },
   },
   ground: {
-    words: 'Stay down, and fight what lands', seconds: 7, seat: true,
+    words: 'Stay down, and fight what lands', seconds: 6, seat: true,
     set: () => { begin(); on(() => tanks().length > 2 && fight.landings[0].phase === 'landed'); foe = tanks()[0].ship; over(foe); },
     fly: (u) => { if (!foe.alive) foe = tanks()[0]?.ship ?? foe; over(foe); sw.input.fire = u > 0.15 && foe.alive; if (u > 0.5) foe.dmg.hull = Math.min(foe.dmg.hull, 4); },
   },
@@ -59,9 +59,9 @@ export const SCENES = {
     fly: () => { taken(); climb(95); },
   },
   gun: {
-    words: 'Break its gun, while Cairn holds the ground', seconds: 11, seat: true,
+    words: 'Break its gun, and their cruiser leaves', seconds: 15, seat: true,
     set: () => { begin(); on(() => fight.above.here && fight.above.due < 34 && fight.above.left < 10); cross(); on(() => fight.cruiser?.volley && fight.cruiser.wait < 5.4); for (const e of fight.fliers) e.alive = false; foe = lens(); before(foe, 520, 60); },
-    fly: (u) => { if (foe.alive) at(foe); else sw.input.fire = false; if (u > 0.6) foe.dmg.hull = Math.min(foe.dmg.hull, 3); },
+    fly: (u) => { if (foe.alive) at(foe); else { sw.input.fire = false; f.throttle = 0; f.velocity.setLength(1); } if (u > 0.25) foe.dmg.hull = Math.min(foe.dmg.hull, 3); },
   },
   dive: {
     words: 'Dive at Cairn, and you are back on the ground', seconds: 8, seat: true,

@@ -985,6 +985,16 @@ export const SCENES = {
       const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && fight.landings.filter((k) => k.ship.alive && k.gone > 500).length >= 2;
       for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // …and the siege that is fought on the ground as well, once you have climbed to it out of the clouds: what is above of it, as the most of them are up.
+  overcairnboth: `if (!sw.attackBase('full', 'hegemony', 'siege', null, 'both')) throw new Error('no attack'); sw.sim.invincible = true;
+    for (let i = 0; i < 3600 && sw.sim.time < 60; i++) { sw.sim.player.flight.position.set(0, 840, 0); sw.sim.player.flight.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+    for (let i = 0; i < 1200 && !sw.sim.baseFight.inSpace; i++) { const f = sw.sim.player.flight; f.position.y = Math.max(f.position.y, sw.sim.terrain.ceiling - 60); f.velocity.set(0, 150, 0); sw.advance(1 / 60); }
+    if (!sw.sim.baseFight.inSpace) throw new Error('never above');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = fight.way.clone().multiplyScalar(-420).add(new V(0, 120, 0)); sim.invincible = true;
+      const full = () => fight.cruiser?.alive && fight.fliers.length >= 4 && fight.landings.some((k) => k.ship.alive && k.gone > 500);
+      for (let i = 0; i < 6000 && !full(); i++) { const c = fight.cruiser; for (const p of c ? [c, ...c.parts] : []) p.dmg.hull = p.dmg.hullMax; f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      if (!full()) throw new Error('never so many');
+      f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
