@@ -18,7 +18,6 @@ const wave = (w, done, how = {}) => {
   return fight.landings.slice(first);
 };
 const behind = (k, far, up, off) => past(k.ship.flight.position, v(0, 230, 0), far, up, off);
-const wallOf = (x) => { const p = x.lane.points[x.lane.breach]; return v(p.x, 215, p.z); };
 
 export const SCENES = {
   first: {
@@ -28,7 +27,7 @@ export const SCENES = {
   },
   wall: {
     words: 'Their squads make for the wall', seconds: 7,
-    set: () => { wave(0, () => fight.vehicles.some((x) => x.kind === 'tank' && x.ship.flight.position.distanceTo(wallOf(x)) < 60)); tank = fight.vehicles.find((x) => x.kind === 'tank' && x.ship.flight.position.distanceTo(wallOf(x)) < 60); for (const x of fight.vehicles) tough(x.ship, 8); from(tank.ship.flight.position, 250, 90, 60); eye.copy(f.position).add(v(0, 20, 60)); },
+    set: () => { wave(0, () => fight.vehicles.some((x) => x.kind === 'tank' && x.aim?.kind === 'wall')); tank = fight.vehicles.find((x) => x.kind === 'tank' && x.aim?.kind === 'wall'); for (const x of fight.vehicles) tough(x.ship, 8); from(tank.ship.flight.position, 250, 90, 60); eye.copy(f.position).add(v(0, 20, 60)); },
     fly: () => engage(tank.ship), eye: () => follow(20, 8), at: () => f.position.clone().lerp(tank.ship.flight.position, 0.42),
   },
   breath: {

@@ -309,8 +309,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/wardenfight.mjs [--how chase,round,over] [--guns pulse,scatter] [--second seeker] [--hands average,good] [--sector 8] [--seeds 8] [--try hull=80,turn=0.3]`:
   one warden fought alone by a scripted hand that flies straight at it, round it or over it: how long it lasts and what it lands; `--shots`: the share of
   its bolts that land on somebody who flies straight and who turns, by distance (`--role gunboat` for another's); `--wing`: what a beacon's wing does to it. For any change to its numbers.
-- `npm run film -- old-capital <out folder>`: the ship you left met as an enemy, 48 s: the side screen, its jump in and its crew's line, what is laid up on it, and a rival's
-  scars. `npm run shot -- old-capital`: it beside one nobody improved and a scarred one; `npm run gpuframe -- --scenes raidnearbastion,raidold,raidscarred`.
+- `npm run film -- old-capital <out folder>`: the ship you left fighting you with all you bought for it, 47 s: the side screen, its jump in and its crew's line, its
+  plates and platforms, a plate shot off, its drones, its fall. `npm run shot -- old-capital` (it beside one nobody improved and a scarred one), `-- old-armed` (in a
+  battle, all of it out); `npm run gpuframe -- --scenes raidnearbastion,raidold,raidscarred,oldbattle`; what it is worth against you: `--foe none|half|all` of `fleetwar` and `raid`.
 - `npm run film -- planet-warden <out folder>`: a warden waiting, rising, its plough struck, gone over, felled, and the other two sides', 48 s.
 - `node tests/tools/grazerflight.mjs [--biomes rocky,ice,...] [--planets 35] [--from 1] [--seconds 60]`: pairs of grazers flown over many planets,
   with somebody passing over and with somebody on their tail: how many flew into the ground (it fails on one), the least room under them, how
@@ -353,6 +354,7 @@ whole. Each tool's own header says more.
   armies from 150 up with a number and no name, for somebody who has not seen them to say what each is: add a kind there with each new vehicle.
 - `npm run film -- ground-rockets <out folder>`: the great rockets and the arc guns of both navies: rising, landing, shot on their rails, one turned inside, two strokes and one broken from behind, 46 s.
 - `npm run film -- ground-war <out folder>`: two armies over a strip of desert and the war round them, from the haze down to among the tanks, you on a column, a post falling, 51 s. `npm run shot -- groundwar --gpu --sheet`: the same in six stills.
+- `npm run film -- cairn-tanks <out folder> --sound --mb 12`: a squad out of its dropship, stopping short of your wall, shooting it, breaking it, driving in and stopping at the tower, 43 s; `--stills --only wall,side,seat,tower`: where they stand, there and at the tower, for a change to that.
 - `npm run film -- cairn-shield <out folder> --mb 12`: the shield vehicle in an attack on your base: out of each navy's dropship, on its way up with a siege gun behind the light, before your wall, from the front, from above and from the
   side as you fly, your guns on what it stood before, and by night. `npm run gpuframe -- --scenes baseshield,baseshieldbare`: its wall so near that it fills the view, and the same with none, for a change to how it is drawn (`src/render/walls.js`).
 - `npm run film -- ground-war-air <out folder> --mb 11`: ground and air as one battle, mostly from the seat: down through the fight for the sky, one falling, a bombing run of each side, low over the armies, 53 s. `npm run gpuframe -- --scenes groundair,groundairlow`: a frame with that air full and five going down. `--scenes groundheavy`: a great rocket leaving near by as an arc gun strikes. `--scenes groundcrawler,groundcrawlersmoke`: their command crawler near by, its guard's wall up, and in its smoke.
