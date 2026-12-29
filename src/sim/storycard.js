@@ -5,7 +5,7 @@ import { environmentOf } from '../gen/scene.js';
 import { OBJECTIVES, isObjective } from './objectives.js';
 import { isSquadron } from './sectormix.js';
 import { fillTerritory } from './territory.js';
-import { CHAPTERS_OUT, chapterDue } from './voyage.js';
+import { CHAPTERS_OUT, chapterDue, endLeft } from './voyage.js';
 
 /** The last duel's sector alone (starwakefight.js), and the whole last boss's: the Gate is fought there first, and the duel begins in what is left of it. Debug keys fly both; the story's own is ENDING_MIX (voyageend.js). */
 export const STARWAKE_MIX = Object.freeze({ kind: 'starwake', wing: 0 }), LAST_BOSS_MIX = Object.freeze({ ...STARWAKE_MIX, gate: true });
@@ -28,16 +28,16 @@ const leastMissed = (c) => (c.capital || c.battle ? 4 : c.planet ? 3 : isObjecti
 
 /**
  * Sector `k`'s route `cards` for `run`, one of them the story's while a chapter waits for its sector (`voyage`: the story as
- * the sector just flown left it, `out` chapters in the game, `mates` of the squadron fit to fly, `owed` whether the run is owed a boss, when the story's own boss waits): on every second draw from that chapter's first, never the only card. Its space is
+ * the sector just flown left it, `out` chapters in the game, `mates` of the squadron fit to fly, `owed` whether the run is owed a boss, when the story's own boss waits): on every second draw from that chapter's first, never the only card. The story over, its last sector comes `again` on every fourth, for a side whose ending you have not had (endLeft). Its space is
  * nobody's. Which card is picked on a stream of its own, so nothing else drawn shifts.
  */
 export function offerStory(cards, { run, k, voyage, mates = 0, owed = false, out = CHAPTERS_OUT }) {
-  const card = CARDS[(chapterDue(voyage, out) ?? 0) - 1];
-  if (!card || k < card.from || (k - card.from) % 2 !== 0 || cards.length < 2 || (card.boss && owed)) return cards;
+  const due = chapterDue(voyage, out), again = due === null && out === CARDS.length && endLeft(voyage, run.side), card = again ? CARDS.at(-1) : CARDS[(due ?? 0) - 1];
+  if (!card || k < card.from || (k - card.from) % (again ? 4 : 2) !== 0 || cards.length < 2 || (card.boss && owed)) return cards;
   const least = Math.min(...cards.map(leastMissed));
   const taken = createRng(hashSeed(run.seed, card.stream, k, run.route.join('.'))).pick(cards.filter((c) => leastMissed(c) === least));
-  const wing = Math.min(card.squad ?? 0, mates);
+  const wing = Math.min(card.squad ?? 0, mates), mix = again ? Object.freeze({ ...card.mix, again }) : card.mix;
   return cards.map((c) => (c !== taken ? c : {
-    ...c, mix: wing ? Object.freeze({ ...card.mix, wing }) : card.mix, territory: fillTerritory('open', run.side), planet: false, biome: null, spaceWaves: null, boss: null, twist: null, capital: null, battle: null, ...(card.sky && { environment: environmentOf(card.sky) }),
+    ...c, mix: wing ? Object.freeze({ ...mix, wing }) : mix, territory: fillTerritory('open', run.side), planet: false, biome: null, spaceWaves: null, boss: null, twist: null, capital: null, battle: null, ...(card.sky && { environment: environmentOf(card.sky) }),
   }));
 }

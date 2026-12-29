@@ -1192,6 +1192,7 @@ function keepEnd() {
 /** Aboard the Starwake: the run flies it from here as you own it, and the picks it comes with are kept as its own. */
 function flyGiven() {
   const r = boards(run, sim, progress);
+  if (!r) return;
   run = r.run;
   sim.armGiven(r.ship, r.loadout, r.consumables);
   loadouts = { ...loadouts, [run.ship]: loadouts[run.ship] ?? run.loadouts[run.ship] };

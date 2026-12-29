@@ -13,8 +13,8 @@ export const THE_GATE_AHEAD = 1500;
 /** Said by a squadmate as the Gate opens and your wing leaves. */
 export const LEAVES = "It isn't looking at us. This one is yours.";
 
-/** What winning it pays, in score, as its gate opens: a chapter's own bonus, and the clear's share of the Gate as a boss (its kill and its parts have paid the rest). */
-export const endPay = (sector) => settleObjective({ sector, saved: 1, total: 1, kills: 0 }).pay + Math.round(10 * bossPay('greatgate', sector) * BOSS_CLEAR_SHARE);
+/** What winning it pays, in score, as its gate opens: a chapter's own bonus, but where you have had it (`again`), and the clear's share of the Gate as a boss (its kill and its parts have paid the rest). */
+export const endPay = (sector, again = false) => (again ? 0 : settleObjective({ sector, saved: 1, total: 1, kills: 0 }).pay) + Math.round(10 * bossPay('greatgate', sector) * BOSS_CLEAR_SHARE);
 
 /**
  * The sector's own part of `sim`, stepped with it: `io.stands()` puts the Gate there, `io.leaves(w)` sends wingman `w` away, `io.parts()` what your abilities brought, `io.emit` an event,
@@ -38,7 +38,7 @@ export function createLastSector(sim, { stands, leaves, parts, emit, opens }) {
       const { gate, burning } = sim.starwake.ending;
       if (gate && burning && !open) {
         open = true;
-        opens(gate, endPay(sim.sector));
+        opens(gate, endPay(sim.sector, sim.mix.again));
       }
     },
   };
@@ -48,8 +48,10 @@ export function createLastSector(sim, { stands, leaves, parts, emit, opens }) {
  * `run` in its last sector `sim`, you aboard the Starwake: `{ run, ship, loadout, consumables }`, as a change of ship in a bay (landing.js
  * swapAboard) but free: from here the run flies it, with the picks it has for it, or, it having none yet, the guns, the shield and the
  * modules of the ship you came in, and its own ability. `progress` is the save, the ship already in it.
+ * Null where the run flies it already: it is the one you came in, as it is.
  */
 export function boards(run, sim, progress) {
+  if (run.ship === GIVEN_SHIP) return null;
   const picks = run.loadouts[GIVEN_SHIP] ?? mergeLoadouts({ [GIVEN_SHIP]: { ...(run.loadouts[run.ship] ?? sim.loadout), abilities: {} } }, null, progress)[GIVEN_SHIP];
   return flying({ ...run, loadouts: { ...run.loadouts, [GIVEN_SHIP]: picks } }, sim, progress, GIVEN_SHIP);
 }
