@@ -1,4 +1,4 @@
-// What a navy's capital puts out round itself once it is improved (docs/superpowers/specs/2026-12-23-capital-tab-design.md,
+// What a navy's capital puts out round itself once it is improved, yours or the one you left, which fights you with it (oldship.js) (docs/superpowers/specs/2026-12-23-capital-tab-design.md,
 // §4), working by itself: two shield plates off the flank that faces the enemy's capital, in the way of its shells and its
 // bombers' fire; two gun platforms that fire on the enemies near them; and decoys, thrown as its bombers close in, that they
 // go for (missiles are not drawn). Plates and platforms are solid as a hull is, so nothing passes them, your own shots too,
@@ -17,6 +17,8 @@ export const PLATE_POSTS = Object.freeze([55, -55].map((y) => Object.freeze([285
 const FLANK_POSTS = Object.freeze([[285, 0, -450], [-285, 0, 450]].map(Object.freeze));
 /** A plate takes this much before it breaks: a broadside is 100, all its shells together. More wins too many battles (see the design's Built, PR 3). */
 export const PLATE_HULL = 50;
+/** Your own fire and your wing's on what an old ship of yours has out does this much of its damage (as on a capital's other parts in a battle: battle.js YOUR_FIRE), less the sector's growth of hulls. */
+const YOUR_SHOTS = 0.4;
 /** They turn about its keel line as the foe does, at this most (radians a second), and slide on ahead of their posts, the further ahead it lies the further, by this most, at this rate. */
 const TURN = 0.2, SLIDE = 120, SLIDE_RATE = 20;
 
@@ -64,11 +66,11 @@ const pose = () => ({ position: new Vector3(), quaternion: new Quaternion(), vel
 
 /**
  * What `cap` puts out, by `has` (`{ plates, platforms, decoys }`: capitalstate.js capitalPerks), against `foe`, the enemy's
- * capital (null: none here, and it is out already). `world`: `{ sim, emit, newId(), cover(cap, turrets, guns, dt) (the
+ * capital, or you in a raid on it (null: none here, and it is out already). `world`: `{ sim, emit, newId(), cover(cap, turrets, guns, dt) (the
  * world's stepCover) }`. `step(dt)` each step, after the capitals'.
  */
 export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
-  const guards = cap.guards, said = new Set();
+  const guards = cap.guards, said = new Set(), theirs = cap.side !== sim.ship.side;
   let out = foe ? 0 : 1, turn = null, slide = 0; // `turn`: about its keel, 0 starboard; `slide`: ahead, less than 0
   let throws = has.decoys ? DECOY_THROWS : 0, wait = 0;
 
@@ -96,9 +98,11 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
   function hurt(g, amount) {
     if (g.alive && (g.hp -= amount) <= 0) broken(g);
   }
-  /** `shot` (a bolt, or a missile) stops on `g`: the enemy's hurts it, by what it is before the sector grows it, so a plate is worth the same everywhere. */
+  /** Whether `shot` was fired by an enemy of the ship's. */
+  const against = (shot) => (shot.owner === 'enemy' ? (shot.side ? hostile(shot.side, cap.side) : !theirs) : theirs);
+  /** `shot` (a bolt, a missile or a beam) stops on `g`: the enemy's hurts it, by what it is before the sector grows it, so a plate is worth the same everywhere. */
   function shotAt(g, shot) {
-    if (shot.owner === 'enemy' && (!shot.side || hostile(shot.side, cap.side))) hurt(g, shot.damage / sim.difficulty.damage);
+    if (against(shot)) hurt(g, shot.owner === 'enemy' ? shot.damage / sim.difficulty.damage : (shot.damage * YOUR_SHOTS) / sim.difficulty.hull);
   }
 
   /** Each where it stands now: `g` at `(x, y, z)` in the ship's frame, turned `a` about its keel line. */
@@ -166,7 +170,7 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
     const s = Math.sign(_a.x) || 1, way = new Vector3(s, 0.25, Math.max(-0.7, Math.min(0.7, _a.z / Math.max(1, Math.abs(_a.x))))).normalize();
     const { x, ys, zs } = LAUNCHERS[cap.design], mouth = (i, into) => hullPoint(cap, _a.set(s * (x + 24), ys[i % zs.length] + 14, zs[i % zs.length]), into);
     for (let i = 0; i < DECOYS; i++) {
-      const g = { id: newId(), kind: 'decoy', alive: true, left: DECOY_TIME, radius: DECOY_SIZE, flight: pose() }, turned = (i - (DECOYS - 1) / 2) * FAN;
+      const g = { id: newId(), kind: 'decoy', alive: true, left: DECOY_TIME, radius: DECOY_SIZE, hit() { g.alive = false; }, flight: pose() }, turned = (i - (DECOYS - 1) / 2) * FAN;
       const dir = way.clone().applyAxisAngle(UP, turned).applyQuaternion(cap.flight.quaternion);
       mouth(i, g.flight.position);
       g.flight.velocity.copy(dir).multiplyScalar(DECOY_SPEED).add(cap.flight.velocity);
@@ -208,9 +212,9 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
     clear();
     for (const e of sim.enemies) if (afterIt(e) && !e.task.lure?.alive) e.task.lure = nearestDecoy(e.flight.position);
     const met = (from, to, pad) => guards.find((g) => g.kind === 'decoy' && g.alive && segmentSphereHit(from, to, g.flight.position, g.radius + pad) !== null);
-    const theirs = (shot) => shot.owner === 'enemy' && shot.side && hostile(shot.side, cap.side);
+    const comes = (shot) => (shot.side || theirs) && against(shot);
     sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'missile' || !theirs(o)) return;
+      if (o.kind !== 'missile' || !comes(o)) return;
       const g = met(o.prev, o.pos, FUSE);
       if (!g) return;
       g.alive = false;
@@ -218,7 +222,7 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
       sim.ordnance.kill(o);
     });
     sim.projectiles.forEachActive((b) => {
-      const g = theirs(b) ? met(b.prev, b.pos, b.radius) : null;
+      const g = comes(b) ? met(b.prev, b.pos, b.radius) : null;
       if (!g) return;
       g.alive = false;
       emit({ type: 'ordnanceHit', targetId: null, pos: g.flight.position.clone() });
@@ -234,7 +238,7 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
   return {
     step(dt) {
       if (arriving(cap)) return;
-      if (!cap.alive || cap.core) { // it falls, and all it has out with it
+      if (!cap.alive || cap.core || (cap.crippled && !cap.battle)) { // it falls (a raid's, dead in space), and all it has out with it
         for (const g of guards) if (g.kind !== 'decoy') broken(g, true);
         guards.length = 0;
         return;
