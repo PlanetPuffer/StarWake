@@ -332,6 +332,8 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     muster, letOut, finds, joins, pace,
     /** All of army `a` gives ground for `takes` seconds. */
     yields(a, takes) { for (const squad of a.squads) begin(squad, 'yield', takes); },
+    /** …and all of `a` that holds or drives pushes on for as long. */
+    pushes(a, takes) { for (const squad of a.squads) if (squad.turns === null) begin(squad, 'rush', takes); },
     /** Whether `v` may turn its gun to `e`: it lies across the line from it, not along it. What keeps the place it is to take, and the last of theirs, it fires at wherever they are: they may stand beside it. */
     bears(a, v, e) {
       if (a.lasts || e === a.bar) return true;

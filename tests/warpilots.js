@@ -17,7 +17,8 @@ const WANT = Object.freeze({ stand: 0.6, dropship: 0.4, vehicle: 0.8, near: 1.2,
 const NEAR = 250, KEEP = 0.6;      // units; they change to another only when it is this much nearer
 const LOW = 35, LOWEST = 15;       // units over the ground
 const LEVEL_TURN = 80 * DEG, LEVEL_UNDER = 250;
-const HIGH = Object.freeze({ at: 310, from: 700, off: 340 }); // one who never comes lower than 300: how high, and how they pass
+/** One who never comes lower than `floor`: they fly over `at` high, dive steeply at what is this near from above (`dives`, along the ground), since a bolt reaches some 460 units and what their own speed adds, pull out as `ahead` seconds more would have them at the floor or they are this near it (`off`), and come round for the next from so far on (`from`, along the ground). */
+const HIGH = Object.freeze({ floor: 300, at: 500, dives: 300, ahead: 0.9, off: 200, from: 330, reach: 560, most: 9 });
 const ROUND = Object.freeze({ out: 200, up: 130, far: 0.35 });
 /** What each goes for: all there is; nothing (`idle`, going round over the front; `away`: out of all reach); only stands, vehicles or fliers; all of it from over 300 up; the walker too, once it is out. */
 export const PLANS = Object.freeze(['all', 'idle', 'away', 'stands', 'vehicles', 'fliers', 'high', 'walker']);
@@ -45,21 +46,27 @@ export function warrior({ wander, lag, cone, reach }, seed, plan = 'all') {
     if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && worth(e) < (foe ? KEEP * worth(foe) : Infinity)) foe = e;
     let d = Infinity;
     if (foe) {
-      const pass = high ? HIGH : foe.grounded || foe.flight.position.y - sim.terrain.surfaceAt(foe.flight.position.x, foe.flight.position.z) < 40 ? GROUND : AIR;
+      const pass = foe.grounded || foe.flight.position.y - sim.terrain.surfaceAt(foe.flight.position.x, foe.flight.position.z) < 40 ? GROUND : AIR;
       d = dist(foe);
-      if (d < pass.off * (reach < 450 && !high ? 0.6 : 1) && (pass !== AIR || rel.copy(foe.flight.position).sub(f.position).normalize().dot(f.velocity) - rel.dot(foe.flight.velocity) > CLOSING)) {
+      const flat = Math.hypot(foe.flight.position.x - f.position.x, foe.flight.position.z - f.position.z), up = f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z);
+      const dives = high && foe.grounded;
+      if (dives) {
+        if (!away && (d < HIGH.off || up + HIGH.ahead * f.velocity.y < HIGH.floor)) { out.copy(f.velocity).setY(0).normalize().setY(0.7).normalize(); away = HIGH.most; }
+        away = flat > HIGH.from && up > HIGH.at - 40 ? 0 : Math.max(0, away - DT);
+      } else if (d < pass.off * (reach < 450 ? 0.6 : 1) && (pass !== AIR || rel.copy(foe.flight.position).sub(f.position).normalize().dot(f.velocity) - rel.dot(foe.flight.velocity) > CLOSING)) {
         if (!away) out.copy(f.velocity).setY(0).normalize().applyAxisAngle(UP, rng.range(-0.8, 0.8)).setY(foe.grounded ? 0.45 : 0.1).normalize();
         away ||= pass.most ?? 6;
       }
-      away = d > pass.from ? 0 : Math.max(0, away - DT);
+      if (!dives) away = d > pass.from ? 0 : Math.max(0, away - DT);
       if (p.hasLead && p.target === foe) want.copy(p.lead);
       else if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
       want.sub(f.position).normalize();
+      if (dives && !away && flat > HIGH.dives) want.setY(0).normalize().setY((HIGH.at - up) / 150).normalize(); // (over to it first)
     } else { // nobody to fight: round over the front
       const a = t * ROUND.far, u = (g.armies[0].fore + places.at(-1).u - g.armies[1].fore) / 2 - 100 + ROUND.out * Math.cos(a), v = ROUND.out * Math.sin(a), x = at.x(u, v), z = at.z(u, v);
       want.set(x, sim.terrain.surfaceAt(x, z) + (high ? HIGH.at : ROUND.up), z).sub(f.position).normalize();
     }
-    if (away) want.copy(out);
+    if (away) want.copy(high && foe?.grounded && f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z) > HIGH.at ? out.setY(0).normalize() : out);
     if (jink <= -HOLDS && p.dmg.shield <= 0 && t - sim.hurtYou.at < STRUCK) {
       const by = sim.enemies.find((e) => e.id === sim.hurtYou.by);
       if (by) {
@@ -80,13 +87,13 @@ export function warrior({ wander, lag, cone, reach }, seed, plan = 'all') {
     const wave = (a, b, k) => (Math.sin(a * t + phase[k]) + Math.sin(b * t + phase[k + 1])) / 2;
     if (!away && jink <= 0) want.addScaledVector(side, Math.tan(wander * DEG * wave(1.7, 0.6, 0))).addScaledVector(UP, Math.tan(wander * DEG * wave(1.3, 0.8, 2))).normalize();
     let least = Infinity;
-    for (const s of [0, 0.4, 0.8, 1.3, 1.9, 2.5]) least = Math.min(least, f.position.y + f.velocity.y * s - (sim.terrain.air ?? sim.terrain).surfaceAt(f.position.x + f.velocity.x * s, f.position.z + f.velocity.z * s));
-    const floor = high ? 300 : LOW;
+    for (const s of high ? [0, HIGH.ahead / 2, HIGH.ahead] : [0, 0.4, 0.8, 1.3, 1.9, 2.5]) least = Math.min(least, f.position.y + f.velocity.y * s - (sim.terrain.air ?? sim.terrain).surfaceAt(f.position.x + f.velocity.x * s, f.position.z + f.velocity.z * s));
+    const floor = high ? HIGH.floor : LOW;
     if (least < floor) want.setY(Math.max(want.y, least < floor - LOW + LOWEST ? 1.5 : 0.5)).normalize();
     if (!started) forwardOf(f.quaternion, aim);
     started = true;
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
-    const range = high ? Math.max(reach, 650) : reach, off = forwardOf(f.quaternion, nose).angleTo(high && foe ? rel.copy(foe.flight.position).sub(f.position).normalize() : clean), s = p.secondaries[p.selected], on = foe && !away && jink <= 0 && d < range;
+    const range = high && foe?.grounded ? HIGH.reach : reach, off = forwardOf(f.quaternion, nose).angleTo(clean), s = p.secondaries[p.selected], on = foe && !away && jink <= 0 && d < range;
     return controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: jink > 0 || (foe !== null && d > 700), fire: Boolean(on && off < cone * DEG), secondary: Boolean(on && s?.phase !== 'locked') });
   };
 }

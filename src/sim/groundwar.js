@@ -34,14 +34,19 @@ export const POST_GUN = Object.freeze({ shots: 3, rest: 2.6, hits: 2.6, lives: 1
 const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
 /** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, and at the rest (`air`: at whoever flies, or your flak would win the sky for you); theirs at what is yours. Your command crawler takes the whole of it, or their few lots never bring it down; what stands in a scrape takes this much of either's. */
 export const FIRE = Object.freeze({ air: Object.freeze({ spotted: 1.9, yours: 0.45 }), spotted: 5, yours: 2, theirs: 1.6, crawler: 2, dugIn: 0.6 });
-/** From sector 3, 5, 8 and 12 on: how many times its hull each vehicle of a squad has, of either army, and each gun and bunker… */
+/** From sector 3, 5, 8 and 12 on: how many times its hull each vehicle of a squad has, of either army… */
 export const TOUGH = Object.freeze([3, 2.2, 1.4, 1.2]);
+/** …and each gun and bunker of a post… */
+export const POSTS = Object.freeze([3, 2.2, 1.4, 1.2]);
 /** …and how much of a hit you and your wing take, whoever of theirs it is from. */
 export const HITS_YOU = Object.freeze([1.35, 0.9, 0.6, 0.55]);
 /** A place falls with its guns gone and a vehicle of the other side within `near` of its mast along the strip, none of its own there, for `for` seconds. */
 export const TAKES = Object.freeze({ near: 60, for: 4 });
 /** The battle won with their army spent, or lost, the places left with no gun or bunker standing turn to whoever has it, one so long after another (s): four at the most. */
 export const TURNS = 1;
+
+/** The next place before your army has lost its last gun to you, your wing or a bombing run you earned: whoever of theirs is on the ground gives ground for so long (s), and yours pushes on for as long. The same again as the one before it falls, if you had broken it already. */
+export const OPENED = 14;
 
 const PAST = 24;                 // they go this far past the mast of the place they are to take
 const LINES = [16, 52, 105, 180], DEEP = 28; // so far behind its first line the squads that stand there as it begins do, and up to so much more
@@ -64,7 +69,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   const words = createWords(outside.say, () => outside.sim.time), world = { ...outside, say: words.say }; // (its walker's and crawlers' lines wait their turn with the rest)
   const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector), stage = stageOf(sector);
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
-  const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
+  const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, opened: false, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
   const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, forces: null, skips: 0, alone: false, lasts: false, bar: null, slow: 1, shaken: 0, ways: [{ from: 'end', points: null, breach: 0 }] }));
   armies[0].foe = armies[1];
   armies[1].foe = armies[0];
@@ -152,6 +157,8 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   }
   /** Whether whoever of theirs shoots from the ground at `ship`'s spot leaves you be: their walker is at you near it (warwalker.js). */
   function kept(ship) { return walker !== null && walker.busy(ship); }
+  /** The place whose gun or bunker `ship` is, if it is one. */
+  const postOf = (ship) => places.find((p) => p.gun === ship || p.bunker === ship);
   const guarded = (p) => Boolean(p.gun?.alive || p.bunker?.alive);
   /** Gun and bunker of place `p`, as it begins. */
   function fortify(p) {
@@ -159,10 +166,10 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     if (!a) return;
     const yaw = Math.atan2(-Math.sin(field.heading) * a.way, Math.cos(field.heading) * a.way);
     p.gun = world.gun(a.side, p.from.gun.x, p.from.gun.z, yaw);
-    p.gun.dmg.hull = p.gun.dmg.hullMax *= TOUGH[stage];
+    p.gun.dmg.hull = p.gun.dmg.hullMax *= POSTS[stage];
     if (a.prey) p.gun.salvo = POST_GUN;
     const { plan, paint } = world.drawn(a.side, 'bunker');
-    p.bunker = world.vehicle(a.side, BUNKER.hull * TOUGH[stage], p.from.bunker.x, p.from.bunker.z, yaw, plan, paint);
+    p.bunker = world.vehicle(a.side, BUNKER.hull * POSTS[stage], p.from.bunker.x, p.from.bunker.z, yaw, plan, paint);
     Object.assign(p.bunker.ai, { hitBy: -1, out: 1, charge: 0, shots: 0 });
     bunkers.push({ ship: p.bunker, a, look: rng.range(0, LOOK), wait: rng.range(0, 1), foe: null });
     for (const [kind, e] of [['gun', p.gun], ['bunker', p.bunker]]) { known(e, a.side, kind); a.foe.marks.push({ e, kind: 'stand' }); }
@@ -190,6 +197,13 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   function falls(p, a) {
     words.say(a.prey ? SAID.taken : SAID.lost);
     turns(p, a);
+    if (a.prey) gives(goal(a));
+  }
+  /** `p` is the next before your army, and you have broken what held it: theirs falls back from it, yours pushes on. */
+  function gives(p) {
+    if (!p?.opened || guarded(p)) return;
+    squads.yields(armies[1], OPENED);
+    squads.pushes(armies[0], OPENED);
   }
   /** Place `p` is `a`'s from now on. */
   function turns(p, a) {
@@ -375,7 +389,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     /** What a hit on `ship` by gun `source` of either army is worth: the whole of it on you, your wing and your navy's fliers, and of what a bombing run of yours drops. */
     takes(ship, source) {
       const by = sideOf(source);
-      if (air.bombs(source)) { ship.bombedAt = sim.time; return ship.grounded ? TOUGH[stage] : 1; } // (it breaks as much from any sector on)
+      if (air.bombs(source)) { ship.bombedAt = sim.time; return !ship.grounded ? 1 : (postOf(ship) ? POSTS : TOUGH)[stage]; } // (it breaks as much from any sector on)
       if (ship === sim.player || ship.wing) return HITS_YOU[stage]; // (their walker's too)
       if (by === undefined) return 1;
       if (!ship.grounded) {
@@ -397,8 +411,12 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       air.fell(ship, by);
       const aboard = drops.fell(ship);
       if (aboard) words.say(worths.has(ship.id) ? SAID.ferryShot : SAID.ferryLost);
-      if (ship === asked.next?.gun || ship === asked.next?.bunker) { const p = asked.next; if (![p.gun, p.bunker].some((e) => e !== ship && e?.alive)) words.say(SAID.open); }
-      if (worths.has(ship.id)) reckoning.fell(worths.get(ship.id) + aboard, by ?? (ship.bombedAt === sim.time ? 'wing' : null), sim.time); // (what a bombing run you earned breaks is yours)
+      const yours = by ?? (ship.bombedAt === sim.time ? 'wing' : null), p = postOf(ship); // (what a bombing run you earned breaks is yours)
+      if (p && p.side === theirs && ![p.gun, p.bunker].some((e) => e !== ship && e?.alive)) {
+        p.opened = yours === 'player' || yours === 'wing';
+        if (p === asked.next) { words.say(SAID.open); gives(p); }
+      }
+      if (worths.has(ship.id)) reckoning.fell(worths.get(ship.id) + aboard, yours, sim.time);
     },
     step(dt) {
       words.step();
