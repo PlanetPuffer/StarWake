@@ -240,7 +240,7 @@ export const WAYS_FLOWN = Object.freeze(['ground', 'above', 'up', 'once', 'betwe
 function crossesNow(way, { baseFight: fight }, { since, trips }) {
   const { above, ground } = fight.whereabouts(), left = ground.drops + ground.vehicles > 0;
   if (way === 'between') return since >= BETWEEN;
-  if (way === 'ground' || way === 'above') return since > 3 && fight.inSpace !== (way === 'above'); // (carried over by a turn in the fight: he goes back)
+  if (way === 'ground' || way === 'above') return since > 3 && Boolean(fight.inSpace) !== (way === 'above'); // (carried over by a turn in the fight: he goes back)
   if (way === 'up') return fight.inSpace && !above.cruiser && above.drops === 0 && left;
   if (way !== 'once') return false;
   return trips === 0 ? Boolean(fight.above?.here) : trips === 1 && !above.cruiser && (left || above.drops > 0);
