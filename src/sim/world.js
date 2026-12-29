@@ -261,6 +261,7 @@ import {
 } from './landing.js';
 
 export const EVENT_TYPES = [
+  'yourSat', // your satellite over your base (satellite.js), by `what`: it is 'struck' by their cruiser or 'broken', its 'shield' is back, it 'mends' a ship, a berth is 'free' for you, you have 'docked', its great gun is 'ready' or 'fires', it has 'held'
   'satSees', 'satCalls', 'satSilenced', 'satMends', 'satPart', // a navy's satellite over a planet (rivalsat.js): it has seen you, calls, has lost its dish, takes a raider in, has lost a part
   'walker', // a planet's great walker's (walkerfight.js): `what` of it
   'diver', // an ocean's diving warship's (diverfight.js), likewise
@@ -2806,6 +2807,17 @@ export function createSim({
     return createBaseSpace({
       sim, emit, ...bothSides(createRng(seed).fork('base looks')),
       cruiser: (design, errand, hull) => callCruiser(design, null, null, { errand, hull }), cruiserLeaves: () => waveCruisers.leave(),
+      satellite: { // your satellite over it (see satellite.js): its body, solid and yours, and what it fires, your side's
+        cripple: (share, least) => waveCruisers.cripple(share, least),
+        body: (plan, at, turn, struck) => Object.assign(makeShip('satellite', plan, null, STATION_FLIGHT, createDamageable({ hull: 1, shield: 0 }), at.clone(), turn.clone(), { side: ship.side ?? UNALIGNED, class: 'structure' }), { friendly: true, struck }),
+        bolt(from, vel, damage, life, body) {
+          if (sim.projectiles.spawn({ pos: from, vel, damage, owner: 'wing', side: body.side, life, radius: BOLT_RADIUS, source: body.id, clearOf: body })) emit({ type: 'shot', owner: 'wing', id: body.id, kind: 'kinetic', pos: from.clone(), dir: vel.clone().normalize() });
+        },
+        missile(from, dir, target, { damage, speed, turn, life }, body) {
+          sim.ordnance.spawn({ kind: 'missile', pos: from, vel: _w.copy(dir).multiplyScalar(speed), damage, life, turnRate: turn, speed, target, targetId: target.id, owner: 'wing', source: body.id, side: body.side, clearOf: body });
+          emit({ type: 'missile', owner: 'wing', id: body.id, pos: from.clone(), mouths: [from.clone()], count: 1, homing: true, friendly: true });
+        },
+      },
     }, { seed, sector: curve, by, base, size, quiet, both });
   }
 
@@ -6567,6 +6579,7 @@ export function createSim({
     const baseShip = by === 'wing' && sim.baseFight !== null && sim.baseFight.ships.has(source); // one of the base's own ships: what it destroys pays nothing, as with its guns
     if (baseShip) by = null;
     if (groundFight && by === 'player') groundFight.mark(ship);
+    else if (by === 'wing' && sim.baseFight?.sat) sim.baseFight.sat.hit(ship);
     else if ((beacon || wound || standoff) && ourFire(by)) provoke(ship, sim.time);
     else if (groundFight && by === null && source >= 0) amount *= groundFight.takes(ship, source); // your side's guns: they hit what you have shot harder
     if (ship.struckHull) amount = ship.struckHull(amount, hitPos, vel, fromDir, by, source); // rockets on their rails, coils on a back (see vehicles.js)
