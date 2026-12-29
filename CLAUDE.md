@@ -40,7 +40,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (`-- --list` names the scenarios, `scripts/shot-scenarios.mjs` holds them)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
-  overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`. **Check a look with this first**, adding a scenario if yours is
+  overrides it), on its own port (the system's pick, never the owner's), with the web fonts refused unless `--fonts`. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
   (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
   `npm run shot -- --check [scenario ...]`: every scenario played with no picture, to find the ones that throw, log an error or no longer

@@ -2,7 +2,7 @@
 // No browser here: `npm run shot` is run by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OWNER_PORTS, SHEET, checkReport, chromeCandidates, findChrome, holdHour, imageStats, isBlockedFont, isOwnerPort, parseArgs, pickPort, sheetLayout, sheetTries } from '../scripts/shot-lib.mjs';
+import { OWNER_PORTS, SHEET, checkReport, chromeCandidates, findChrome, holdHour, imageStats, isBlockedFont, isOwnerPort, parseArgs, sheetLayout, sheetTries } from '../scripts/shot-lib.mjs';
 import { SCENARIOS } from '../scripts/shot-scenarios.mjs';
 
 test('parseArgs: defaults and every option', () => {
@@ -42,19 +42,6 @@ test('the owner ports are never used or accepted', () => {
     assert.throws(() => parseArgs(['x', '--port', String(p)]), /owner/);
   }
   assert.deepEqual([...OWNER_PORTS], [5173, 5182, 5183]);
-});
-
-test('pickPort: the first free port from the start, skipping owner ports even when "free"', async () => {
-  const tried = [];
-  assert.equal(await pickPort(async (p) => { tried.push(p); return p >= 5292; }), 5292);
-  assert.deepEqual(tried, [5290, 5291, 5292]);
-  for (const owner of OWNER_PORTS) {
-    const seen = [];
-    const got = await pickPort(async (p) => { seen.push(p); return true; }, owner - 1);
-    assert.ok(!OWNER_PORTS.includes(got));
-    assert.ok(!seen.some(isOwnerPort), 'an owner port was even probed');
-  }
-  await assert.rejects(pickPort(async () => false), /no free port/);
 });
 
 test('findChrome: CHROME first, then the usual places per platform, a clear error if none', () => {

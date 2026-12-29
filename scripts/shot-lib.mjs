@@ -6,9 +6,7 @@ import { join } from 'node:path';
 
 /** The owner's dev server and bench builds: a shot never opens, reloads or serves on these. */
 export const OWNER_PORTS = Object.freeze([5173, 5182, 5183]);
-export const DEFAULT_PORT = 5290;
 export const SIDES = Object.freeze(['compact', 'hegemony', 'bloom']);
-const PORT_SEARCH = 100; // how many ports past the first are tried
 
 export const USAGE = `usage: npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--hour H] [--out dir]
        [--port N] [--gpu] [--fonts] [--sheet] [--before dir]
@@ -96,18 +94,6 @@ export function parseArgs(argv) {
   o.names = [];
   if (!o.list && o.scenario === null) throw new Error('name a scenario (npm run shot -- --list shows them)');
   return o;
-}
-
-/**
- * The first port from `start` (default 5290) that `isFree(port)` (async) calls free, never an owner's port, looking at
- * most PORT_SEARCH ports on. Throws if none.
- */
-export async function pickPort(isFree, start = DEFAULT_PORT) {
-  for (let port = start; port < start + PORT_SEARCH && port <= 65535; port++) {
-    if (isOwnerPort(port)) continue;
-    if (await isFree(port)) return port;
-  }
-  throw new Error(`no free port from ${start}`);
 }
 
 /** Where Chrome usually is, for `platform` and the environment `env`, most likely first (a CHROME override comes before them). */

@@ -2,8 +2,8 @@
 //                  [--port N] [--hour H] [--gpu] [--fonts] [--sheet] [--before dir]`   (`npm run shot -- --list` names the scenarios)
 // `npm run shot -- --check [scenario ...]`
 //
-// A look at the game without a browser of your own: builds dist/ if it is stale, serves it on a free port (from 5290;
-// never 5173, 5182 or 5183, which are the owner's), drives the installed Chrome headless with a fresh profile (no saved
+// A look at the game without a browser of your own: builds dist/ if it is stale, serves it on a port the system gives
+// (never 5173, 5182 or 5183, which are the owner's), drives the installed Chrome headless with a fresh profile (no saved
 // progress), sets up the scenario's game state, saves PNGs to `shots/` (gitignored) and prints their paths. The server
 // and the browser are stopped when it ends, whatever happens. Exit code 1 on any failure, including a blank or black shot.
 //
@@ -29,15 +29,15 @@
 // a shot might catch mid-way (CSS fades; a short wait lets them finish).
 // Without --seed a random one is chosen and printed (`--check`: seed 1).
 import { spawn } from 'node:child_process';
-import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LIMIT, keeper, lost, startChrome, within } from './chrome.mjs';
 import { SCENARIOS } from './shot-scenarios.mjs';
+import { startServe } from './serve-child.mjs';
 import { fightSlot } from './test-slots.mjs';
-import { SHEET, USAGE, checkReport, findChrome, holdHour, imageStats, isBlockedFont, isStale, parseArgs, pickPort, seededRandomSource, sheetLayout, sheetTries } from './shot-lib.mjs';
+import { SHEET, USAGE, checkReport, findChrome, holdHour, imageStats, isBlockedFont, isStale, parseArgs, seededRandomSource, sheetLayout, sheetTries } from './shot-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist', 'starwake.html');
@@ -49,24 +49,6 @@ const run = (cmd, args, opts = {}) => new Promise((ok, fail) => {
   child.on('error', fail);
   child.on('exit', (code) => (code === 0 ? ok() : fail(new Error(`${cmd} ${args.join(' ')} exited with ${code}`))));
 });
-
-/** Whether nothing listens on `port`. */
-const portIsFree = (port) => new Promise((ok) => {
-  const s = createServer();
-  s.once('error', () => ok(false));
-  s.listen(port, () => s.close(() => ok(true)));
-});
-
-/** Start serve.mjs on `port` with a throwaway saves folder; resolves with the child once it says it is listening. */
-function startServer(port, saveDir) {
-  return new Promise((ok, fail) => {
-    const child = spawn(process.execPath, [join(root, 'serve.mjs')], { env: { ...process.env, PORT: String(port), STARWAKE_SAVE_DIR: saveDir }, stdio: ['ignore', 'pipe', 'inherit'] });
-    child.once('error', fail);
-    child.once('exit', (code) => fail(new Error(`the server exited with ${code}`)));
-    const timer = setTimeout(() => { child.kill(); fail(new Error('the server did not start in 10 s')); }, 10000);
-    child.stdout.on('data', (d) => { if (String(d).includes('Starwake on')) { clearTimeout(timer); ok(child); } });
-  });
-}
 
 /** The pixels of a PNG, drawn in the page (no image library here): the stats `imageStats` judges. */
 async function checkPng(page, png) {
@@ -180,8 +162,8 @@ async function check(names, opts, seed, saveDir, servers) {
   const ports = [];
   for (let i = 0; i < Math.min(CHECK_BROWSERS, names.length); i++) {
     const saves = join(saveDir, String(i));
-    const port = await pickPort(portIsFree, ports.length ? ports.at(-1) + 1 : undefined);
-    servers.push(await startServer(port, saves));
+    const { child, port } = await startServe({ env: { STARWAKE_SAVE_DIR: saves } });
+    servers.push(child);
     ports.push(port);
   }
   await Promise.all(ports.map(async (port, i) => {
@@ -307,8 +289,8 @@ async function main() {
       console.log(`side ${opts.side}, seed ${seed}, sector ${opts.sector}\n${text}`);
       return code;
     }
-    const port = opts.port ?? await pickPort(portIsFree);
-    servers.push(await startServer(port, saveDir));
+    const { child, port } = await startServe({ port: opts.port ?? 0, env: { STARWAKE_SAVE_DIR: saveDir } });
+    servers.push(child);
     console.log(`${opts.scenario}: side ${opts.side}, seed ${seed}, sector ${opts.sector}, ${opts.size.width}x${opts.size.height}, http://localhost:${port}`);
 
     // A Chrome that stalls or crashes is ended and the scenario run again in a fresh one (scripts/chrome.mjs).
