@@ -109,7 +109,7 @@ export function bubbleTakes(ship, from) {
   }
   const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, far = 1 + (BUBBLE.far - 1) * off, takes = BUBBLE.takes * far;
   const up = takes + ((1 - takes) * lost) / coils;
-  if (ship.ai.spent > 0) return Math.max(far, up); // its bubble is down: only the distance is in the way, and never more than it was with it up
+  if (ship.ai.spent > 0) return Math.max(far, up); // its bubble is down: only the distance is in the way, and never less than with it up
   return up * (storming(ship.ai.thunder) ? THUNDER.shade : 1); // its cloud is in the way
 }
 /** Whether `at` (from its middle) is in one of its gates, with a roof over it and a wall on each side. */

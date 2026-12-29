@@ -72,7 +72,7 @@ No order, no weapon and no place is needed; each only makes it quicker.
 - **Outside, coils never**: shots through the bubble do 75% to its hull (it was 45%, then 72%; see Built, 5 and §8), evenly more with each coil lost, and always hurt. Where the ship that fired is decides it, wingmen too.
 - **Outside, coils first**: each coil lost weakens the bubble and quiets the bolts from its bastion; the last bursts it.
 - **Inside**: shots do full from the start, and the arcs are at you.
-- **Staying far off must not pay**: the bolts outreach every gun and come in threes there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all for a stock ship, and slower than from closer outside for a fully upgraded one.
+- **Staying far off must not pay**: the bolts outreach every gun and come in threes there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all for a stock ship, and slower than from closer outside for a fully upgraded one (with §8 built, only just: see its Built).
 - **Hanging back while the squad fights** must not win either: one in four is all they draw.
 
 # 4. What is said and heard

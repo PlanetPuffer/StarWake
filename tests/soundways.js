@@ -30,7 +30,7 @@ export const WAYS = {
   frameBlows: { full: [true], empty: [false] },
   furnaceRoar: { spit: [1.6] },
   furnaceSwells: { pulse: [1.6] },
-  gasFeels: { chain: [2.25] },
+  gasFeels: { chain: [2.55] },
   gasLaid: { bolt: [1.5], arc: [0.95] },
   gateBares: { change: [4] },
   gateBattery: { guns: [4, 0], flak: [3.3, 1] },
