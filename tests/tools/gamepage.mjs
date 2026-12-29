@@ -226,7 +226,8 @@ const LASTBOSS = (stage, eye, { fire = null, t = 0, look = [0, 0, 0] } = {}) => 
     ${[].concat(fire ?? []).map((kind, i) => `s.lightGate('${kind}', ${[].concat(t)[i]});`).join(' ')} ${fire ? 'sw.advance(1 / 60);' : ''} }`);
 
 /** Page code: the Swarm at its most, 270 drones, in `shape`, faced from where you stood as it began it, then `then` (`s` the sim, `w` the swarm, `hold(seconds)` with you still). */
-const SWARM = (shape, look, then) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor, from = f.position.clone();
+const SWARM = (shape, look, then, way = 'surprise') => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor, from = f.position.clone();
+    s.swarmWay = '${way}';
     s.spawnBoss(from.clone().add(new V(0, 0, -340)), 'droneswarm');
     const w = s.swarm, hold = (seconds) => { for (let t = 0; t < seconds; t += 1 / 60) { f.position.copy(from); f.velocity.set(0, 0, 0); sw.advance(1 / 60); } };
     s.invincible = true;
@@ -518,6 +519,13 @@ export const SCENES = {
   freighters: FREIGHTERS(), // an escort's three freighters, from beside the lead
   gate: GATE(), // an ordinary sector's gate open and lit, filling the picture
   menders: MENDERS, // a wreck close by, its drones at your hull
+  mimics: SPACE('belt', 6, `{ // six wild mimics burst out of their stones close before you, the most drawn calls their look can cost
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    s.killAllEnemies(); sw.advance(3); s.killAllEnemies(); sw.advance(0.1);
+    for (let i = 0; i < 6; i++) { const e = s.spawnEnemy('mimic', new V((i % 3 - 1) * 26, (i < 3 ? 1 : -1) * 13, -90).applyQuaternion(f.quaternion).add(f.position)); if (!e) throw new Error("room for only " + i + " mimics"); e.hidden = false; e.ai.mode = 'circle'; e.ai.timer = 5; }
+    for (let i = 0; i < 90; i++) { f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+  }`),
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
     const brood = () => ({ slots: 4, members: ['mimic', 'jelly', 'skimmer', 'veilwing'].map((kind, i) => ({ id: 'brood' + (i + 1), kind, name: 'Vael', temperament: 'clinging', look: 7 + i, xp: 12, kills: 0, sectors: 0, fallen: 0, regrow: 0, fell: false, picked: true })) });
     sw.run.brood = brood();
@@ -744,6 +752,14 @@ export const SCENES = {
   swarmcage: SWARM('cage', 'w.at.clone().addScaledVector(w.gap, -50)', `hold(5.1); // its cage about to shut on you, every gun of it lit, and some twenty just shot
     for (let i = 0, n = 0; i < w.N && n < 20; i += 5) if (w.state[i] === 1) { w.beam(new V(w.px[i], w.py[i], w.pz[i]), new V(w.px[i], w.py[i], w.pz[i] + 0.1), 1e4, s.player.id); n++; }
     hold(0.12);`),
+  swarmthree: SWARM('', 'w.at', `do hold(0.1); while (w.launch); for (const k of [0, 1]) { w.commands[k].ship.alive = false; hold(0.1); } hold(5); w.commands[2].ship.phase = 2; hold(4); w.begin('guns'); while (w.act === 'form') hold(0.05); hold(1);`, 'three'), // the last of three with all that came in to it, near 340 drones in one shape
+  swarmship: SWARM('', 'w.at', `s.stageBoss(4); hold(0.1); // the warship round its fourth command drone, all 270 of them in it, its side lit and its small guns firing, from where you fight it
+    const until = (done) => { for (let t = 0; t < 40 && !done(); t += 0.1) hold(0.1); };
+    until(() => w.fourth && w.wakes === null && w.woke < Infinity);
+    const { ship } = w.fourth; ship.dmg.staying.seal = 0; ship.dmg.hull = ship.dmg.hullMax / 2; ship.phase = 2;
+    until(() => w.ship && w.act === 'hold');
+    from.copy(w.at).addScaledVector(w.right, 170); Object.assign(w.ship, { act: null, reload: 0, waits: 9, last: null });
+    hold(1.7);`),
   prism: BOSS('prism', 420), // the three warships locked in one, all of them in view…
   prismnear: BOSS('prism', 190), // …from close by, a mirror's side of it filling the screen…
   prismapart: `${BOSS('prism', 420)} { // …and come apart, the three out of their berths and unfolded
@@ -917,6 +933,15 @@ export const SCENES = {
   cityday: `${SURFACE('city', 60)} chord('KeyL'); sw.advance(1 / 60);`, // the next palette: by day (the city scenes' own is a night one)
   dome: SURFACE('city', 0, `{ const d = sw.sim.domes[0]; ${FACE('{ x: d.center.x, y: d.center.y + d.radius * 0.2, z: d.center.z }', '{ x: d.center.x + 400, y: d.center.y + d.radius * 0.2, z: d.center.z }')} }`), // a shield dome round the view
   alien: SURFACE('alien', 60),
+  nest: SURFACE('alien', 0, `{ // the Bloom's rooted creatures, more than stand about any one nest, all in view
+    const s = sw.sim, f = s.player.flight, h = (x, z) => s.terrain.surfaceAt(x, z);
+    for (const e of s.enemies) e.alive = false;
+    s.invincible = true;
+    for (let i = 0; i < 4; i++) { s.spawnGround('spitter', i * 34 - 51, -90, 5 + i, { objective: false }); s.spawnGround('hive', i * 50 - 75, -210, 977 * (i + 1), { objective: false }); }
+    for (let i = 0; i < 3; i++) s.spawnGround('eggsac', i * 50 - 50, -145, 5 + i, { objective: false });
+    sw.advance(1 / 60);
+    for (let i = 0; i < 90; i++) { f.position.set(0, h(0, -150) + 75, -20); f.velocity.set(0, 0, -1); f.quaternion.setFromAxisAngle(new f.position.constructor(1, 0, 0), -0.4); sw.aim.reset(f.quaternion); sw.advance(1 / 60); }
+  }`),
   wall: SURFACE('ice', 0, `{ // four flak batteries and four pop-up guns at their dearest, two walls' rings before you (flak guns where a build has neither)
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, put = (role, x, z) => { try { return s.spawnGround(role, x, z, 7, { objective: false }); } catch { return s.spawnGround('flak', x, z, 7, { objective: false }); } };
     for (const e of s.enemies) e.alive = false;
@@ -1023,6 +1048,16 @@ export const SCENES = {
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = fight.way.clone().multiplyScalar(-420).add(new V(0, 120, 0)); sim.invincible = true;
       const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && fight.landings.filter((k) => k.ship.alive && k.gone > 500).length >= 2;
       for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // …and the siege that is fought on the ground as well, once you have climbed to it out of the clouds: what is above of it, as the most of them are up.
+  overcairnboth: `if (!sw.attackBase('full', 'hegemony', 'siege', null, 'both')) throw new Error('no attack'); sw.sim.invincible = true;
+    for (let i = 0; i < 3600 && sw.sim.time < 60; i++) { sw.sim.player.flight.position.set(0, 840, 0); sw.sim.player.flight.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+    for (let i = 0; i < 1200 && !sw.sim.baseFight.inSpace; i++) { const f = sw.sim.player.flight; f.position.y = Math.max(f.position.y, sw.sim.terrain.ceiling - 60); f.velocity.set(0, 150, 0); sw.advance(1 / 60); }
+    if (!sw.sim.baseFight.inSpace) throw new Error('never above');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = fight.way.clone().multiplyScalar(-420).add(new V(0, 120, 0)); sim.invincible = true;
+      const full = () => fight.cruiser?.alive && fight.fliers.length >= 4 && fight.landings.some((k) => k.ship.alive && k.gone > 500);
+      for (let i = 0; i < 6000 && !full(); i++) { const c = fight.cruiser; for (const p of c ? [c, ...c.parts] : []) p.dmg.hull = p.dmg.hullMax; f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      if (!full()) throw new Error('never so many');
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   // …its satellite: from the strip, up past the tower, without one and at IV; the whole attack with it at IV, on the ground and in space, there straight before you.
   basesky: `sw.showBase('full', 'sky');`, basesat: `sw.satellite(4); sw.showBase('full', 'sky'); sw.satellite(0);`,

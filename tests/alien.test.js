@@ -243,8 +243,10 @@ test("a hatching sac's brood shows its light: its glow is seen from every side, 
 test("a spitter's fire is on the side it shoots from", async () => {
   for (let seed = 1; seed <= 10; seed++) {
     const { plan, stood, paint, count, dispose } = await drawn('spitter', seed);
-    let z = 0, n = 0;
-    for (let i = 0; i < count; i++) if (paint(i) === 'fire') z += stood[i * 3 + 2], n++;
+    let z = 0, n = 0, top = 0;
+    for (let i = 0; i < count; i++) if (paint(i) === 'vein') top = Math.max(top, stood[i * 3 + 1]);
+    for (let i = 0; i < count; i++) if (paint(i) === 'vein' && stood[i * 3 + 1] > 0.75 * top) // (the light in its throat, not down its neck)
+      z += stood[i * 3 + 2], n++;
     assert.ok(n > 0 && Math.sign(z / n) === Math.sign(plan.guns[0][2]), `seed ${seed}: its fire at z ${(z / n).toFixed(2)}, the gullet at ${plan.guns[0][2].toFixed(2)}`);
     dispose();
   }

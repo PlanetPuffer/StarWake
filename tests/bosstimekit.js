@@ -180,7 +180,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
    * `first`: a role of its parts, shot off it before all else.
    * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `share`: what part of every
    * hit lands, for a pilot who dodges the rest (the scripted one never does), shots off a boss's mirrors too. `misses`: it does get out of an
-   * Organ's sound, and out of what a Storm Fort throws, but for this share of them it never notices (organkit.js, stormhands.js); `amos`: the old guard is called to help with the first shot (guardhelp.js); a `mortal` ship's `left` is the share of its hull it ends with. `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t, doing)` each step; `doing`: whether it was getting `out` of a sound's way, breaking `away`, or firing (`fires`).
+   * Organ's sound, and out of what a Storm Fort throws, but for this share of them it never notices (organkit.js, stormhands.js); `amos`: the old guard is called to help with the first shot (guardhelp.js); a `mortal` ship's `left` is the share of its hull it ends with. `way`: how a Swarm's fight goes (droneswarm.js WAYS; its seed's own if not told). `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t, doing)` each step; `doing`: whether it was getting `out` of a sound's way, breaking `away`, or firing (`fires`).
    */
   function fight(role, name, opts) {
     // A mirrored shot carries your own damage, not the sector's, so its part of `share` is taken off the mirror.
@@ -193,13 +193,14 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     }
   }
 
-  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, order = null, watch = null, misses = null, amos = false }) {
+  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, order = null, watch = null, misses = null, amos = false, way = null }) {
     const { level, side, loadout, ship } = typeof name === 'object' ? name : LOADOUTS[name] ?? LIGHTER[name];
     const sim = world.createSim({ seed, environment: 'belt', bare: amos ? { lamp: { came: false, armed: true, said: [], sure: true } } : {}, ship: shipAt(level, side, ship), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
     const scale = run.difficulty(sector);
     sim.difficulty = { ...scale, damage: scale.damage * share };
     sim.curve = sector; // a boss's own attacks grow with it
     sim.invincible = false;
+    sim.swarmWay = way; // a Swarm's fight goes this way; null, as its seed has it
     const boss = sim.spawnBoss(new Vector3(0, 0, -AHEAD).applyQuaternion(sim.player.flight.quaternion).add(sim.player.flight.position), role);
     boss.arrival = 0;
     for (const p of boss.parts) p.arrival = 0;

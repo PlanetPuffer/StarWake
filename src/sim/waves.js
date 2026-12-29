@@ -7,13 +7,15 @@
  * A wave begins as its breath is over, or, with no room for its first lot then, as that comes.
  * The rule: the `first` comes after so long; a wave ends with less than `share` of its count left (0: nothing at all), or `lasts` after its first
  * lot came, but never while a lot of it is still to come; then a `breath`, `[least, most]`, drawn from `rng`, and the next begins.
- * `send(lot, w)`: lot `lot` of wave `w` sets out. `told(w)`: the breath before wave `w` begins.
+ * `send(lot, w)`: lot `lot` of wave `w` sets out. `told(w)`: the breath before wave `w` begins. `from`: how it stood (`state`), to go on from there.
  */
-export function createWaves(list, { first, lasts, breath, share = 0 }, rng, { send, told }) {
+export function createWaves(list, { first, lasts, breath, share = 0, from = null }, rng, { send, told }) {
   const total = list.reduce((n, lots) => n + lots.reduce((m, { count }) => m + count, 0), 0);
-  let wave = 0, lot = 0, from = -first, clock = from, out = 0; // the wave that is on or next, its next lot, how long it has been on (below 0: still to go till it begins), at what of that its breath began, how much has set out
+  let { wave, lot, began, clock, out } = from ?? { wave: 0, lot: 0, began: -first, clock: -first, out: 0 }; // the wave that is on or next, its next lot, at what of `clock` its breath began, how long it has been on (below 0: still to go till it begins), how much has set out
   const count = (w) => list[w].reduce((n, l) => n + l.count, 0);
   return {
+    /** How it stands, plain: what `from` takes. */
+    get state() { return { wave, lot, began, clock, out }; },
     /** How much is still to set out. */
     get left() { return total - out; },
     /** How long till the next lot of the wave that is on or next is due (s, below 0: it waits for room); null with none left of it. */
@@ -33,7 +35,7 @@ export function createWaves(list, { first, lasts, breath, share = 0 }, rng, { se
       if (lot < lots.length) {
         const due = lots[lot];
         if (clock < due.after || !room(due.count)) return;
-        if (lot === 0) clock = Math.max(from, due.after); // (it waited for room: the rest come as long after it all the same)
+        if (lot === 0) clock = Math.max(began, due.after); // (it waited for room: the rest come as long after it all the same)
         lot++;
         out += due.count;
         send(due, wave);
@@ -42,7 +44,7 @@ export function createWaves(list, { first, lasts, breath, share = 0 }, rng, { se
       if (wave >= list.length - 1 || (clock < lasts && standing >= Math.max(1, share * count(wave)))) return;
       wave++;
       lot = 0;
-      from = clock = -rng.range(...breath);
+      began = clock = -rng.range(...breath);
       told(wave);
     },
   };

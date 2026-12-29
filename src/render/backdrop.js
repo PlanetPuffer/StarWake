@@ -2,11 +2,12 @@
 // two colours. The nebula never changes within a sector and costs eighteen octaves of noise a pixel, so it is worked out
 // once, into a cube map, as the sector loads (see cubebake.js); the stars, finer than any map of the sky, are drawn afresh each
 // frame. The sky is drawn after everything solid, so only where nothing covers it. Inside a nebula it mixes toward the
-// scene's fog exactly as three fogs its own materials, so distant things fade into it seamlessly at either quality.
+// scene's fog, lit and dark as the gas is that way (gas.js), exactly as everything fogged does, so distant things fade into it seamlessly at either quality.
 import * as THREE from 'three';
 import { createCubeBake } from './cubebake.js';
 import { createSkyGate } from './skygate.js';
 import { NOISE_GLSL } from './glsl.js';
+import { GAS_GLSL } from './gas.js';
 
 const LAST = 100; // renderOrder: after every other opaque thing (the see-through ones come after those whatever theirs)
 
@@ -47,6 +48,7 @@ uniform samplerCube uNebula;
 uniform vec3 fogColor; // three fills this in the colour space of whatever it is drawing into
 uniform float fogDensity; // none in a clear sector
 const float SKY_FOG = 0.7; // how far the sky mixes toward a fog: some of the gas's structure still shows
+${GAS_GLSL}
 #endif
 varying vec3 vDir;
 float hash(vec3 p) {
@@ -82,12 +84,15 @@ void main() {
   stars *= 1.0 - 0.75 * fogged;
 #endif
   gl_FragColor = vec4(nebula.rgb + stars, 1.0);
+#ifdef USE_FOG
+  if (fogDensity > 0.0) gl_FragColor.rgb *= 0.5 + 0.7 * gasAt(dir); // dim behind the dust
+#endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 #ifdef USE_FOG
   // Built-in fog mixes after the output transform, so the sky does too: drawn straight to the screen (Low quality)
   // the two would otherwise disagree, and fogged rocks would stand out against the sky as flat silhouettes.
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogged);
+  if (fogDensity > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fogAt(dir, fogColor), fogged);
 #endif
 }`;
 

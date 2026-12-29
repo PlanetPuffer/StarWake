@@ -36,7 +36,7 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
     next = null;
     if (raids) {
       const toPort = atPort();
-      ships.forEach((e, i) => { e.raid = { job: sent, port: toPort, wait: 0, left: Math.floor((raid.load + i) / ships.length) }; }); // each its part, whole shells
+      ships.forEach((e, i) => { e.raid = { job: sent, port: toPort, of: ships.length, wait: 0, left: Math.floor((raid.load + i) / ships.length) }; }); // each its part, whole shells
       port = null;
       sent++;
       due--;
@@ -57,9 +57,16 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
     lob(e, e.flight.position.clone(), to.flight.position.clone(), flies, raid.bomb);
   }
 
+  const raiding = (e) => Boolean(e.alive && e.raid && !e.raid.far) && fliers.reduce((n, o) => n + (o.alive && o.raid?.job === e.raid.job ? 1 : 0), 0) === e.raid.of;
+
   return {
     /** Those that fly. */
     fliers,
+    /** How many raids are still owed, those here among them; and whether `e` is of one. Once it has lost a ship, or one has no shells left, it is a raid no more: whoever is left of it is a raider as any (baseboth.js). */
+    get owed() { return due + new Set(fliers.filter(raiding).map((e) => e.raid.job)).size; },
+    raiding,
+    /** `ships` fly with the rest. */
+    join(ships) { fliers.push(...ships); },
     /** The next `n` lots are raids. */
     owe(n) { due += n; said = false; },
     /** They fight for `dt` more. */
