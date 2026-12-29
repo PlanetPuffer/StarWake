@@ -152,7 +152,7 @@ test('its paint is its builder’s, its lamps its type’s; a dark one is lifted
   for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (let seed = 0; seed < 6; seed++) {
     const palette = paletteOf(seed, side, role), { paints, tone } = raiderPaints(palette, role), dark = tone !== 'light';
     assert.equal(paints.lamp.getHex(), new THREE.Color(palette.glow).getHex());
-    assert.equal(tone, role === 'tender' ? 'moored' : side === 'compact' || role === 'lander' || role === 'oldguard' ? 'light' : 'dark', `${side} ${role}`);
+    assert.equal(tone, role === 'tender' ? 'moored' : side === 'compact' || role === 'lander' || role === 'oldguard' || role === 'freighter' ? 'light' : 'dark', `${side} ${role}`);
     if (dark) for (const [slot, least] of [['body', 1.05], ['dark', 1.5]]) assert.ok(luminance(paints[slot]) > luminance(new THREE.Color(palette[slot])) * least, `${side} ${role}: its ${slot} no lighter than its paint`);
     assert.equal(shipOf(planOf(role, side), palette, { builder: side }).children[0].children[0].children[0].material.userData.u.uFill.value, { dark: 0.3, light: 0.12, moored: 0.2 }[tone], 'the share of its paint it gives off');
     if (!dark) assert.deepEqual(paints.accent.toArray(), new THREE.Color(palette.accent).toArray());
