@@ -1,10 +1,10 @@
-// The light where a Ghost will come out of its phase jump (ghostview.js): faint as it opens, a bright core as it is about to
+// The light where a Ghost will come out of its phase jump (ghostview.js): a streak as it opens, a bright core as it is about to
 // land, a ring round it closing all the while; it goes out over a moment once the ship is there. One quad turned to the eye.
 import * as THREE from 'three';
 
 const WIDE = 34;    // how far off its middle its ring opens
 const GOES = 0.35;  // s: how long it takes to go out
-const FAR = 0.05;   // it never looks smaller than this share of how far off it is, so it is found from afar
+const FAR = 0.085;   // it never looks smaller than this share of how far off it is, so it is found from afar
 
 const vertex = /* glsl */`
 uniform float uWide;
@@ -22,8 +22,9 @@ void main() {
   float r = length(vAt), edge = max(0.0, 1.0 - r);
   float ring = exp(-abs(r - mix(0.85, 0.12, uOpen)) * 26.0) * edge * 2.0;
   float core = exp(-r * r * mix(60.0, 22.0, uOpen)) * mix(0.55, 1.1, uOpen * uOpen);
+  float flare = exp(-abs(vAt.y) * 60.0) * edge * edge * mix(0.7, 1.4, uOpen); // a streak across it, there from the first: what the eye catches
   float haze = edge * edge * edge * mix(0.2, 0.42, uOpen);
-  gl_FragColor = vec4((vec3(0.45, 0.68, 1.15) * (ring + haze) + vec3(0.9, 1.0, 1.2) * core) * uLeft, 1.0);
+  gl_FragColor = vec4((vec3(0.45, 0.68, 1.15) * (ring + haze) + vec3(0.9, 1.0, 1.2) * (core + flare)) * uLeft, 1.0);
 }`;
 
 /** `update(at, open, since)` each frame: it stands at `at`, `open` of the way (0: not yet), or went out `since` ago. */

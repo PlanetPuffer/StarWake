@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { ROLE_STATS, flightOf } from '../src/sim/ai.js';
 import { shipGap } from '../src/sim/boss.js';
-import { forwardOf } from '../src/sim/flight.js';
-import { GHOST_TEARS, GUNS, GUN_TELL, onYourTail } from '../src/sim/ghostfight.js';
+import { forwardOf, rightOf } from '../src/sim/flight.js';
+import { GHOST_TEARS, GUNS, GUN_TELL, SOFT, TRIPLE, onYourTail } from '../src/sim/ghostfight.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossSim } from './bossquarrykit.js';
 import { ANSWERS, chased, dogfight, fromNose, hunted, met } from './ghostkit.js';
@@ -22,16 +22,17 @@ const shoot = (sim, boss, damage) => {
 };
 const down = (part) => { part.dmg.hull = 0; part.alive = false; };
 
-test('it flies the whole round: it hunts, passes, chases, overshoots, runs, and goes dark', () => {
+test('it flies the whole round: it hunts, passes, chases, overshoots, runs, goes dark, and jumps', () => {
   const modes = new Set();
   dogfight({ each: (sim, boss) => modes.add(boss.ai.mode) });
-  assert.deepEqual([...modes].sort(), ['chase', 'dark', 'fade', 'hunt', 'over', 'pass', 'run', 'strike']);
+  assert.deepEqual([...modes].sort(), ['chase', 'dark', 'fade', 'hunt', 'jump', 'landed', 'over', 'pass', 'run', 'strike']);
 });
 
 test('a chase is never over four seconds, never comes again at once, and always ends out in front of you, soft', () => {
   for (const hand of HANDS) for (const seed of SEEDS) {
-    let since = Infinity, was = 'hunt', chases = 0;
+    let since = Infinity, was = 'hunt', chases = 0, time = 0;
     dogfight({ hand, seed, each: (sim, { ai }) => {
+      time = sim.time;
       if (ai.mode === 'chase') {
         if (was !== 'chase') {
           assert.ok(since > 4, `again after ${since.toFixed(1)} s`);
@@ -45,7 +46,7 @@ test('a chase is never over four seconds, never comes again at once, and always 
       }
       was = ai.mode;
     } });
-    assert.ok(chases >= 3, `${hand}, ${seed}: ${chases} chases in 90 s`);
+    assert.ok(chases >= Math.max(2, Math.floor(time / 30)), `${hand}, ${seed}: ${chases} chases in ${time.toFixed(0)} s`); // some fights are won before the 90 s are up
   }
 });
 
@@ -97,7 +98,7 @@ test('its nose guns glow before every burst, and nothing fires as it fades, in t
     if (shots) {
       assert.ok(!['fade', 'dark', 'strike'].includes(ai.mode), `it fired in ${ai.mode}`);
       if (!lit) {
-        assert.ok(glowed >= GUN_TELL - 2 * DT, `lit for ${glowed.toFixed(2)} s`);
+        assert.ok(glowed >= (ai.mode === 'landed' && ai.jump.left > 0 ? TRIPLE.tell : GUN_TELL) - 2 * DT, `lit for ${glowed.toFixed(2)} s`);
         bursts++;
       }
       lit = true;
@@ -218,10 +219,11 @@ test("its guns swing after you no faster than they may, and never far off its no
   assert.ok(GUNS.swing <= 0.7 && GUNS.cone <= 0.16);
 });
 
-test('while it is soft its hull hardens nearly half as much', () => {
+test('while it is soft its hull hardens a third less: heavy fire wears it 1.5 times as fast', () => {
   let soft = false, turns = 0;
+  assert.equal(SOFT.times, 1.5);
   dogfight({ seconds: 40, each: (sim, { ai, dmg }) => {
-    const times = soft && ai.soft > 0 ? 1.8 : 1;
+    const times = soft && ai.soft > 0 ? SOFT.times : 1;
     if ((soft && ai.soft > 0) !== (ai.soft > 0)) { // it starts to be soft within a step, and is from the next
       soft = ai.soft > 0;
       turns++;
@@ -311,6 +313,17 @@ async function onScreen() {
   sim.step(DT, controls(sim));
   return { sim, boss, root, draw };
 }
+
+test('as it gathers to jump its arrow points to where it will come out, blinking, and not to where it is', async () => {
+  const { sim, boss, root, draw } = await onScreen(), f = sim.player.flight, { ai } = boss, right = rightOf(f.quaternion, new Vector3()), astern = forwardOf(f.quaternion, new Vector3()).multiplyScalar(-40).add(f.position);
+  boss.flight.position.copy(astern).addScaledVector(right, -200);
+  Object.assign(ai, { mode: 'jump', t: 0.1 });
+  ai.jump.at.copy(astern).addScaledVector(right, 200);
+  const leans = () => { draw(); const [a] = root.querySelectorAll('.arrow-boss'); return [Number(/translate\(([-\d.]+)/.exec(a.getAttribute('transform'))[1]), a.classList.contains('arrow-tail')]; };
+  const [x, blinks] = leans();
+  ai.mode = 'hunt';
+  assert.ok(blinks && x > leans()[0] + 300, 'over to the other side');
+});
 
 test('its arrow at the edge of the screen is drawn blinking', async () => {
   const { sim, boss, root, draw } = await onScreen(), f = sim.player.flight, blinking = () => { draw(); return root.querySelectorAll('.arrow-tail').length; };

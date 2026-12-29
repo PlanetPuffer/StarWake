@@ -13,10 +13,14 @@ import { radialFog } from './fog.js';
 import { plain } from './plainkit.js';
 import { TILE_GLSL } from './skybake.js';
 import { SKY_GLSL } from './skyclouds.js';
-import { COLUMNS, RISE, SHELLS, createWarLine } from './warline.js';
+import { COLUMNS, QUICK, RISE, SHELLS, createWarLine } from './warline.js';
 
 const PUFFS = 26;                // puffs in a column
 const CLODS = 130, DUSTS = 5;    // of a shell: what it throws, and the puffs that hang after it
+/** What a column is, as the shader has it: one that rises, a bank along the ground, a bank of a wave's dust; a mark's smoke, one more for each of its colours. */
+const FORMS = Object.freeze({ front: 0, beyond: 0, posts: 0, banks: 1, dust: 2, marks: 3 });
+const EARTH = Object.freeze({ desert: 0x8f6a4c, forest: 0x6a6052, any: 0x776c60 }); // the dust of each ground
+const SMOKES = Object.freeze([[null, 0xb8b2a4], ['compact', 0x3f78b8], ['hegemony', 0xb8502a]]); // the smoke at a place fought over: nobody's, and each navy's (dull: no light is in it)
 const BURSTS = 4;                 // s after which nothing of a shell is left
 const SCARS = 40, SCAR = 7, WIDE = 11; // black places shells leave, so many corners a side, their half width (units)
 const WAKE = Object.freeze({ puffs: 260, every: 6, lasts: 3.4, back: 9 }); // dust behind the vehicles: so many puffs in all, one each so far it drives, each for so long (s), from so far behind its middle
@@ -83,7 +87,7 @@ uniform float uTime;
 uniform vec2 uWind;
 uniform vec3 uSunDir;
 uniform vec4 uFoot[${COLUMNS}]; // where a column stands, and when it began
-uniform vec4 uStands[${COLUMNS}]; // how high, how wide, when it was let go, and whether it is a bank along the ground
+uniform vec4 uStands[${COLUMNS}]; // how high, how wide, when it was let go, and what it is (FORMS)
 uniform vec4 uShell[${SHELLS}]; // where a shell came down, and when
 uniform float uSize[${SHELLS}];
 varying vec2 vUv, vP;
@@ -94,26 +98,29 @@ ${NOISE}
 void main() {
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), at;
   vec2 p = position.xy, size = vec2(0.0);
-  float seed = aHow.w, share = 0.0, tone = 0.0;
+  float seed = aHow.w, share = 0.0, tone = 0.0, base = 0.0, thin = 0.28, kind = 0.0; // kind: a mark's smoke, 5 and more by its colour
   vP = p * 2.0;
   vUv = p + 0.5;
   int i = int(aHow.x + 0.5);
   if (aHow.y < 0.5) {
     vec4 foot = uFoot[i], how = uStands[i];
-    float clock = uTime / ${RISE.toFixed(1)} + aHow.z, t = fract(clock), left = uTime - t * ${RISE.toFixed(1)}, turn = floor(clock); // when this puff left the ground
+    float rise = how.w < 1.5 ? ${RISE.toFixed(1)} : ${QUICK.toFixed(1)}, clock = uTime / rise + aHow.z, t = fract(clock), left = uTime - t * rise, turn = floor(clock); // when this puff left the ground
     float r1 = hash(seed + turn * 0.37), r2 = hash(seed + 5.0 + turn * 0.71), r3 = hash(seed + 9.0 + turn * 0.53);
     at = foot.xyz;
+    base = foot.y;
     float s;
-    if (how.w < 0.5) {
+    if (how.w < 0.5 || how.w > 2.5) {
+      thin = 0.08;
       s = how.y * (1.1 + 3.2 * t) * (0.8 + 0.5 * r1);
       at += vec3(uWind.x, 0.0, uWind.y) * t * t * how.x * 0.5 + vec3(0.0, pow(max(t, 0.0), 0.85) * how.x + s * 0.2, 0.0) + vec3(r2 - 0.5, 0.0, r3 - 0.5) * s * 0.4;
       share = 0.95 * smoothstep(0.0, 0.015, t) * pow(max(1.0 - t, 0.0), 0.9);
+      if (how.w > 2.5) kind = how.w + 2.0;
       tone = 0.03 + 0.6 * t * (0.6 + 0.6 * r2);
     } else {
       s = how.y * (0.9 + 0.8 * t) * (0.7 + 0.7 * r1);
       at += vec3(r2 - 0.5, 0.0, r3 - 0.5) * how.y * 3.6 + vec3(uWind.x, 0.0, uWind.y) * (t - 0.5) * 60.0 + vec3(0.0, how.x * (0.2 + r1), 0.0);
-      share = 0.32 * sin(3.14159 * t);
-      tone = 1.15;
+      share = (how.w < 1.5 ? 0.32 : 0.6) * sin(3.14159 * t);
+      tone = how.w < 1.5 ? 1.15 : 0.6;
     }
     share *= step(foot.w, left) * step(left, how.z);
     size = vec2(s);
@@ -122,6 +129,7 @@ void main() {
     vUv = puffTile(vUv, floor(r1 * 3.99));
   } else if (aHow.y > 3.5) { // dust a vehicle has thrown up behind it
     float age = uTime - aAt.w, t = clamp(age / ${WAKE.lasts.toFixed(1)}, 0.0, 1.0), r1 = hash(seed + aAt.w);
+    base = aAt.y - 1.0;
     at = aAt.xyz + vec3(uWind.x, 0.0, uWind.y) * age * 2.5 + vec3(0.0, 1.0 + 7.0 * t, 0.0);
     size = vec2((5.0 + 15.0 * sqrt(t)) * (0.7 + 0.6 * r1));
     share = step(0.0, age) * 0.62 * (1.0 - t) * (1.0 - t);
@@ -131,6 +139,7 @@ void main() {
     vec4 shell = uShell[i];
     float age = uTime - shell.w, big = uSize[i], r1 = hash(seed + shell.w), r2 = hash(seed * 1.7 + shell.w + 3.0), r3 = hash(seed * 2.3 + shell.w + 7.0), a = r1 * 6.2832;
     at = shell.xyz;
+    base = shell.y;
     if (aHow.y < 1.5) { // a clod: thrown up in a wide fan, down again as it was thrown
       float lean = 0.85 * sqrt(r2), v = (26.0 + 34.0 * sqrt(r3)) * sqrt(big), delay = 0.03 * r2;
       vec3 vel = v * vec3(cos(a) * sin(lean), cos(lean), sin(a) * sin(lean));
@@ -161,14 +170,15 @@ void main() {
   float far = distance(at, cameraPosition);
   if (aHow.y < 2.5 || aHow.y > 3.5) share *= aHow.y > 0.5 && aHow.y < 1.5 ? smoothstep(8.0, 40.0, far) : smoothstep(40.0, 130.0, far); // flown into, it does not blind you
   at += right * p.x * size.x + up * p.y * size.y;
+  if (aHow.y < 0.5 || abs(aHow.y - 2.0) < 0.5 || aHow.y > 3.5) vP.x = (at.y - base) / (thin * size.y); // smoke and dust thin toward the ground they stand on, which would cut them off flat
   vWorld = at;
-  vDo = vec4(aHow.y, share, tone, 0.5 + 0.5 * dot(uSunDir, right));
+  vDo = vec4(aHow.y < 0.5 ? kind : aHow.y, share, tone, 0.5 + 0.5 * dot(uSunDir, right));
   gl_Position = share > 0.004 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 // Smoke and earth cover what is behind them, a flash goes over it: both in one draw, as farwar.js has it.
 const FRAGMENT = /* glsl */ `
 uniform sampler2D uSheet;
-uniform vec3 uSoot, uDust;
+uniform vec3 uSoot, uDust, uMarks[3];
 varying vec2 vUv, vP;
 varying vec4 vDo;
 varying vec3 vWorld;
@@ -185,8 +195,8 @@ void main() {
     color = mix(uSoot, uDust, vDo.z) * 0.55;
   } else {
     vec4 t = texture2D(uSheet, vUv);
-    color = mix(uSoot, uDust, clamp(vDo.z, 0.0, 1.0)) * (0.45 + 1.2 * mix(t.r, t.g, vDo.w));
-    weight = cover = t.a * vDo.y;
+    color = (vDo.x > 4.5 ? uMarks[int(vDo.x - 4.5)] : mix(uSoot, uDust, clamp(vDo.z, 0.0, 1.0))) * (0.45 + 1.2 * mix(t.r, t.g, vDo.w));
+    weight = cover = t.a * vDo.y * smoothstep(0.0, 1.0, vP.x);
   }
   if (weight < 0.003) discard;
   gl_FragColor = vec4(mix(color, skyAt(to / far), haze), 1.0);
@@ -265,7 +275,7 @@ export function createWarAround(sim, root, { sheet, air }) {
     uTime: { value: 0 }, uSheet: { value: sheet }, uWind: { value: new THREE.Vector2(Math.cos(sim.terrain.plan.wind), Math.sin(sim.terrain.plan.wind)) },
     uFoot: { value: line.columns.map(() => new THREE.Vector4()) }, uStands: { value: line.columns.map(() => new THREE.Vector4()) },
     uShell: { value: Array.from({ length: SHELLS }, () => new THREE.Vector4(0, -1e4, 0, -1e3)) }, uSize: { value: new Array(SHELLS).fill(1) },
-    uSoot: { value: new THREE.Color(0x1a1513) }, uDust: { value: new THREE.Color(0x8f6a4c) },
+    uSoot: { value: new THREE.Color(0x1a1513) }, uDust: { value: new THREE.Color(EARTH[sim.terrain.plan.biome] ?? EARTH.any) }, uMarks: { value: SMOKES.map(([, hex]) => new THREE.Color(hex)) },
     uSunDir: air.uSunDir, uZenith: air.uZenith, uHorizon: air.uHorizon,
   };
   const smoke = quads(list), risen = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4).fill(-1e3), 4).setUsage(THREE.DynamicDrawUsage);
@@ -357,7 +367,7 @@ export function createWarAround(sim, root, { sheet, air }) {
       uniforms.uTime.value = line.time;
       line.columns.forEach((c, i) => {
         uniforms.uFoot.value[i].set(c.x, c.y, c.z, c.born);
-        uniforms.uStands.value[i].set(c.high, c.wide, Math.min(c.ends, 1e7), c.kind === 'banks' ? 1 : 0);
+        uniforms.uStands.value[i].set(c.high, c.wide, Math.min(c.ends, 1e7), FORMS[c.kind] + (c.kind === 'marks' ? SMOKES.findIndex(([side]) => side === c.side) : 0));
       });
       for (const s of line.struck) shell(s.x, s.z, s.size);
       lit = 0;

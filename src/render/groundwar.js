@@ -29,7 +29,7 @@ export function createWarView(sim, root, sun, sky) {
   const { places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const masts = new THREE.InstancedMesh(plain(mast, PAINT), material, PLACES), lamps = new THREE.InstancedMesh(new THREE.OctahedronGeometry(LAMP, 1), radialFog(new THREE.MeshBasicMaterial({ toneMapped: false })), PLACES), ruins = new THREE.InstancedMesh(plain(ruin, BURNT), material, 2 * PLACES);
   for (const mesh of [masts, lamps, ruins]) { mesh.frustumCulled = false; root.add(mesh); } // (one draw each, and they stand from end to end of the strip)
-  masts.name = 'masts';
+  masts.name = 'masts'; lamps.name = 'lamps';
   places.forEach((p, i) => {
     const y = ground(p.mast.x, p.mast.z);
     masts.setMatrixAt(i, _m.compose(_s.set(p.mast.x, y, p.mast.z).clone(), _q.setFromAxisAngle(UP, i * 1.7), _s.setScalar(TALL)));
@@ -90,7 +90,9 @@ export function createWarView(sim, root, sun, sky) {
       for (let i = stood.length - 1; i >= 0; i--) if (!stood[i][0][stood[i][1]].alive) wreck(stood.splice(i, 1)[0]);
       places.forEach((p, i) => {
         const by = p.by !== null && Math.sin(time * BLINKS * 2 * Math.PI) > 0 ? p.by : p.by === null ? p.side : null;
-        lamps.setColorAt(i, _c.setRGB(...(LIT[by] ?? DARK)));
+        _c.setRGB(...(LIT[by] ?? DARK));
+        if (quality === 'low') _c.multiplyScalar(1 / Math.max(1, _c.r, _c.g, _c.b)); // (nothing there takes what is over white down again: cut off, blue would be cyan and orange yellow)
+        lamps.setColorAt(i, _c);
       });
       lamps.instanceColor.needsUpdate = true;
       for (const f of fires) {

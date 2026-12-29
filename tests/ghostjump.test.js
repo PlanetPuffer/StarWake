@@ -1,10 +1,10 @@
-// The Ghost's phase jump (src/sim/ghostfight.js JUMP): when it makes one, how it is broken or kept from it, where it lands
+// The Ghost's phase jumps (src/sim/ghostfight.js JUMP, and TRIPLE for its three running): when it makes one, how it is broken or kept from it, where it lands
 // and what it costs it, and that it is the player's own Phase blink.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
-import { GUN_TELL, JUMP, justJumped } from '../src/sim/ghostfight.js';
+import { GUNS, GUN_TELL, HOT, JUMP, TRIPLE, justJumped } from '../src/sim/ghostfight.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossSim } from './bossquarrykit.js';
 import { dogfight, fromNose, met } from './ghostkit.js';
@@ -16,7 +16,7 @@ const down = (part) => { part.dmg.hull = 0; part.alive = false; };
 /** A shot of `share` of its hull into its middle, from right over it. */
 const hit = (sim, boss, share) => sim.projectiles.spawn({ pos: boss.flight.position.clone().addScaledVector(upOf(boss.flight.quaternion, _v), 14), vel: upOf(boss.flight.quaternion, new Vector3()).multiplyScalar(-400).add(boss.flight.velocity), damage: share * boss.dmg.hullMax, owner: 'player', life: 1, radius: 1 });
 /** A Ghost in its second phase running ahead of you, `ahead` off, its tank full, its veil far off. */
-function running({ seed = 1, ahead = 150, from = met, ...more } = {}) {
+function running({ seed = 1, ahead = 150, from = met, three = 60, ...more } = {}) {
   const { sim, boss } = from({ seed }), f = sim.player.flight, { flight, ai } = boss;
   sim.step(DT, controls(sim));
   boss.dmg.hull = 0.55 * boss.dmg.hullMax;
@@ -28,24 +28,27 @@ function running({ seed = 1, ahead = 150, from = met, ...more } = {}) {
   flight.boost = 100;
   Object.assign(ai, { mode: 'run', t: 0, runs: 60, phase: 1, lay: 0, burst: 0, flip: 0, soft: 0, steady: 0, veil: 60, gun: 60, brake: 0, up: 0, ...more });
   ai.rear.rest = 60;
+  ai.jump.next = three; // till its three
   return { sim, boss };
 }
 /** One in a squadron sector, your wing beside you. */
 const squadron = ({ seed }) => { const sim = bossSim({ boss: 'ghost', seed }); return { sim, boss: landed(sim.boss) }; };
 /** On for `seconds`, `share` of its hull shot off it a half second: all that happened, `each(events, t)` after every step. */
-function under(sim, boss, share, seconds, each = () => {}) {
+function under(sim, boss, share, seconds, each = () => {}, fly = () => ({})) {
   const all = [];
   for (let i = 0; i < seconds / DT; i++) {
     if (share && i % 15 === 0) hit(sim, boss, share / 2);
     boss.dmg.hull = Math.max(boss.dmg.hull, 0.5 * boss.dmg.hullMax);
     if (boss.ai.mode === 'run') boss.ai.brake = 0;
-    sim.step(DT, controls(sim, { throttle: 0.7 }));
+    sim.step(DT, controls(sim, { throttle: 0.7, ...fly() }));
     const events = sim.drainEvents();
     all.push(...events);
     if (each(events, i * DT) === false) break;
   }
   return all;
 }
+/** How far off your nose `p` is. */
+const offNose = ({ player: { flight: f } }, p) => forwardOf(f.quaternion, new Vector3()).angleTo(p.clone().sub(f.position));
 const did = (events, what) => events.filter((e) => e.type === 'ghost' && e.what === what);
 /** One gathering to jump: held under fire till its light opens. */
 function gathering(more) {
@@ -69,7 +72,7 @@ test('held under steady fire from its second phase on, it gathers for 0.7 s and 
     assert.ok(gap >= JUMP.near, `${gap.toFixed(0)} from you`);
     assert.ok(forwardOf(f.quaternion, _v).dot(to) > -0.3, 'beside you or behind');
     assert.ok(forwardOf(boss.flight.quaternion, _v).dot(to) > 0.99, 'turned to you');
-    assert.ok(boss.ai.soft > 1.4 && !boss.hidden && boss.ai.mode === 'hunt');
+    assert.ok(boss.ai.soft > 1.4 && !boss.hidden && boss.ai.mode === 'landed');
     assert.ok(from);
     for (const p of boss.parts) assert.ok(p.flight.position.distanceTo(boss.flight.position) < 60, 'its parts with it');
   }
@@ -139,20 +142,20 @@ test('hit hard as it gathers, or by an EMP, it does not jump: stunned where it i
   assert.equal(did(under(sim, boss, 0, 1), 'jumped').length, 1, 'a lighter hit does not break it');
 });
 
-test('landed it has no boost, no hard turn, no slip and no chase for some seconds, and fires no sooner than 1.2 s after, its guns aglow', () => {
+test('landed it has no boost, no hard turn, no slip and no chase for some seconds, and fires two bursts running, each once its guns have glowed for 0.8 s', () => {
   for (const seed of [1, 2, 3, 4]) {
     const { sim, boss } = gathering({ seed }), { ai, flight } = boss;
     under(sim, boss, 0, 1, (es) => !did(es, 'jumped').length);
     const dodge = ai.dodge;
-    let shot = Infinity, lit = Infinity;
+    const shots = [];
     under(sim, boss, 0, 5, (es, t) => {
-      if (es.some((e) => fromNose(boss, e))) shot = Math.min(shot, t);
-      if (ai.lay > 0) lit = Math.min(lit, t);
+      if (es.some((e) => fromNose(boss, e))) shots.push(t);
       if (t < JUMP.spent - 0.05) assert.ok(!flight.boosting && ai.flip === 0 && ai.dodge === dodge && ai.mode !== 'chase' && ai.mode !== 'fade' && ai.mode !== 'dark', `${ai.mode} at ${t}`);
       return true;
     });
-    assert.ok(shot >= JUMP.guns - 0.05, `fires at ${shot}`);
-    assert.ok(shot === Infinity || shot - lit >= GUN_TELL - 0.05);
+    const gaps = shots.map((t, i) => t - (shots[i - 1] ?? 0)).filter((gap) => gap > 0.5);
+    assert.ok(gaps.length >= 2 && gaps.every((gap) => gap >= GUN_TELL - 0.06), `${gaps}`);
+    assert.ok(shots.filter((t) => t < 4.2).length >= 26, `${shots.length} shots`);
   }
 });
 
@@ -194,8 +197,8 @@ test('it lands clear: out of rock, and 90 from you and yours wherever you have g
   assert.equal(seen, false, 'nowhere clear, it does not jump');
 });
 
-test('no sooner than 19 s after the last, never twice between two darks, and never straight into one', () => {
-  let jumps = 0, breaks = 0;
+test('alone no sooner than 19 s after the last and never twice between two darks; three running, one after another; and never straight into a dark', () => {
+  let jumps = 0, breaks = 0, threes = 0;
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     let last = -Infinity, dark = true;
     dogfight({ gun: 'beamcarbine', hand: 'good', seed, seconds: 90, each: (sim, boss, lost, events) => {
@@ -203,12 +206,14 @@ test('no sooner than 19 s after the last, never twice between two darks, and nev
       breaks += did(events, 'broken').length;
       for (const e of did(events, 'jumped')) {
         jumps++;
-        assert.ok(sim.time - last >= JUMP.every && dark, `${(sim.time - last).toFixed(1)} s`);
+        if (!e.triple) assert.ok(sim.time - last >= JUMP.every && dark, `${(sim.time - last).toFixed(1)} s`);
+        else if (boss.ai.jump.left === TRIPLE.jumps - 1) threes++;
         assert.ok(boss.phase >= 2 && e.pos.distanceTo(sim.player.flight.position) >= JUMP.near - 2);
         [last, dark] = [sim.time, false];
       }
     } });
   }
+  assert.ok(threes >= 4, `${threes} times three`);
   assert.ok(jumps + breaks >= 3, `${jumps} jumps, ${breaks} broken`);
 });
 
@@ -273,4 +278,91 @@ test("a wingman's steady fire pins it as yours does", () => {
     seen = boss.ai.mode === 'jump';
   }
   assert.ok(seen);
+});
+
+test('from its second phase on it jumps three times running by its own clock, with no fire on it and no boost: a light for each, shots after each, the last out ahead of you and soft for 3 s', () => {
+  for (const seed of [1, 2, 3, 4, 5]) for (const turns of [false, true]) { // flying straight on, and turning to it all the while
+    const { sim, boss } = running({ seed, three: 0 }), landings = [], opened = [], shots = [];
+    boss.flight.boost = 0;
+    under(sim, boss, 0, 14, (es, t) => {
+      for (const e of did(es, 'opens')) opened.push({ t, pos: e.pos, off: offNose(sim, e.pos) });
+      for (const e of did(es, 'jumped')) landings.push({ t, pos: e.pos, soft: boss.ai.soft, off: offNose(sim, e.pos) });
+      if (es.some((e) => fromNose(boss, e))) shots.push(t);
+      return landings.length < TRIPLE.jumps || boss.ai.mode === 'landed';
+    }, turns ? () => ({ aimDir: _v.copy(boss.flight.position).sub(sim.player.flight.position).normalize().clone() }) : undefined);
+    assert.equal(landings.length, TRIPLE.jumps, `seed ${seed}`);
+    landings.forEach(({ t, pos }, i) => {
+      assert.ok(Math.abs(t - opened[i].t - JUMP.tell) < 0.06, 'its light 0.7 s before');
+      assert.ok(pos.distanceTo(opened[i].pos) < 1, 'where its light was');
+      const next = opened[i + 1]?.t ?? Infinity, fired = shots.filter((s) => s > t && s <= next); // the last of a burst goes as the next light opens
+      assert.equal(fired.length, i < 2 ? TRIPLE.shots : TRIPLE.bursts * GUNS.shots[1], `after jump ${i + 1}`);
+      assert.ok(fired[0] - t >= (i < 2 ? TRIPLE.tell : GUN_TELL) - 0.06, `from ${(fired[0] - t).toFixed(2)} s`);
+    });
+    assert.ok(landings[0].pos.distanceTo(landings[1].pos) > TRIPLE.far[0] && opened[2].off < 0.8, `the last light ${opened[2].off.toFixed(2)} off your nose`);
+    assert.ok(landings[2].soft >= TRIPLE.ends - 0.05 && landings[0].soft < 1, 'soft after the last alone');
+  }
+});
+
+test('its shield does not come back while it jumps, nor for 5 s after', () => {
+  const { sim, boss } = running({ three: 0 });
+  const had = 1;
+  let last = Infinity, back = null;
+  sim.step(DT, controls(sim));
+  boss.dmg.shield = had;
+  boss.dmg.regenTimer = TRIPLE.runs + 0.1; // about to come back
+  under(sim, boss, 0, 20, (es, t) => {
+    if (did(es, 'jumped').length && boss.ai.jump.left === 0) last = t;
+    if (boss.dmg.shield > had) back = t - last;
+    return back === null;
+  });
+  assert.ok(back >= JUMP.spent, `${back} s after the last`);
+});
+
+test('what it fires out of a jump is larger and hurts more than any other burst of its nose guns', () => {
+  const { sim, boss } = running({ three: 0 }), sizes = new Set();
+  under(sim, boss, 0, 5, () => { sim.projectiles.forEachActive((b) => { if (b.source === boss.id) sizes.add(`${b.radius} ${b.damage / GUNS.damage}`); }); });
+  assert.equal(sizes.size, 1);
+  const [radius, times] = [...sizes][0].split(' ').map(Number);
+  assert.ok(radius === HOT.size && radius > GUNS.size && times > 1.5, `${radius}, ${times}`);
+});
+
+test('never in its first phase; and hit hard as it gathers for one of the three, it is stunned and makes none of the rest', () => {
+  const first = running({ three: 0.01, phase: 0 });
+  first.boss.phase = 1;
+  let jumped = 0;
+  for (let i = 0; i < 5 / DT; i++) {
+    first.boss.dmg.hull = first.boss.dmg.hullMax;
+    first.sim.step(DT, controls(first.sim));
+    jumped += did(first.sim.drainEvents(), 'opens').length;
+  }
+  assert.equal(jumped, 0);
+  const { sim, boss } = running({ three: 0 });
+  under(sim, boss, 0, 6, (es) => !did(es, 'jumped').length);
+  under(sim, boss, 0, 6, () => boss.ai.mode !== 'jump');
+  assert.deepEqual([boss.ai.mode, boss.ai.jump.left], ['jump', 1], 'gathering for its second');
+  hit(sim, boss, 1.1 * TRIPLE.breaks);
+  const events = under(sim, boss, 0, 5);
+  assert.deepEqual([did(events, 'broken').length, did(events, 'jumped').length], [1, 0]);
+});
+
+test('three of which the second finds no place are over: it does not begin them again at once', () => {
+  const { sim, boss } = running({ three: 0 });
+  under(sim, boss, 0, 6, (es) => !did(es, 'jumped').length);
+  boss.flight.position.copy(sim.player.flight.position).addScaledVector(forwardOf(sim.player.flight.quaternion, _v), 850); // too far off for any of them
+  const events = under(sim, boss, 0, 3);
+  assert.equal(did(events, 'opens').length, 0);
+  assert.ok(boss.ai.jump.left === 0);
+  assert.ok(boss.ai.jump.next > 5, `the next in ${boss.ai.jump.next} s`);
+});
+
+test('its three come the sooner the less of its hull is left, and no sooner than 5 s', () => {
+  const rests = [0.6, 0.3, 0.02].map((share) => {
+    const { sim, boss } = running({ three: 0 });
+    for (let i = 0; i < 12 / DT && boss.ai.jump.next <= 0; i++) {
+      boss.dmg.hull = share * boss.dmg.hullMax;
+      sim.step(DT, controls(sim, { throttle: 0.7 }));
+    }
+    return boss.ai.jump.next;
+  });
+  assert.ok(rests[0] > rests[1] + 1 && rests[1] > rests[2] + 1 && rests[2] >= 5, `${rests.map((r) => r.toFixed(1))}`);
 });
