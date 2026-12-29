@@ -6,7 +6,7 @@ import { FakeElement, installDom } from './domkit.js';
 import { BASE_PLAN, LEVEL, bare } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
-import { CITY, createOrbit, portRound } from '../src/render/base/orbit.js';
+import { CITY, SKY_ROUND, createOrbit, portRound } from '../src/render/base/orbit.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { portAt } from '../src/gen/baseport.js';
 import { STRIP_VIEW } from '../src/render/base.js';
@@ -85,12 +85,15 @@ test('it never climbs into the cloud: far off it looks from lower down', () => {
   assert.ok(Math.abs(range(orbit.view) - CITY.range[1]) < 1e-6);
 });
 
+let corners = null;
+/** Every corner of all that is built, whatever state the base is in; a piece that states share, once. */
+const built = () => (corners ??= [...new Map(Object.values(BASE_STATES).flatMap((state) => Object.entries(piecesOf(state)).map((piece) => [JSON.stringify(piece), piece]))).values()].flatMap(([name, part]) => {
+  const { s } = drawPiece(name, part, bare);
+  return Array.from({ length: s.pos.length / 3 }, (_, i) => [s.pos[3 * i], s.pos[3 * i + 1], s.pos[3 * i + 2]]);
+}));
+
 test('from nowhere it can reach is it under the land, or in or near anything built', () => {
-  const terrain = createTerrain(BASE_PLAN), points = [];
-  for (const state of Object.values(BASE_STATES)) for (const [name, part] of Object.entries(piecesOf(state))) {
-    const { s } = drawPiece(name, part, bare);
-    for (let i = 0; i < s.pos.length; i += 3) if (s.pos[i + 1] > LEVEL + 20) points.push([s.pos[i], s.pos[i + 1], s.pos[i + 2]]);
-  }
+  const terrain = createTerrain(BASE_PLAN), points = built().filter((p) => p[1] > LEVEL + 20);
   const clear = ({ eye }, how) => {
     assert.ok(eye[1] > terrain.heightAt(eye[0], eye[2]) + 20, `under or near the land ${how}: ${eye}`);
     for (const p of points) {
@@ -214,6 +217,18 @@ test('come near, it looks at the ring the defences stand on, on your side of the
   const was = orbit.view;
   orbit.turnBy(1, 0);
   assert.ok(Math.hypot(orbit.view.look[0] - was.look[0], orbit.view.look[2] - was.look[2]) > 150, 'it does not go along the ring');
+});
+
+test('the look up at the satellite is clear of the land and of all that is built, however it is dragged', () => {
+  const terrain = createTerrain(BASE_PLAN), of = SKY_ROUND, points = built().filter((p) => p[2] > 200);
+  for (const rise of of.rise) for (let r = of.range[0]; r <= of.range[1]; r += 20) for (let by = -0.3; by <= 0.31; by += 0.05) {
+    const o = createOrbit(STRIP_VIEW, { calm: true, of });
+    o.zoom(r / of.start.range);
+    o.turnBy(by, rise - of.start.rise);
+    const { eye } = o.view, how = `range ${r}, rise ${rise.toFixed(2)}, turned ${by.toFixed(2)}: ${eye.map(Math.round)}`;
+    assert.ok(eye[1] > terrain.heightAt(eye[0], eye[2]) + 20, `under or near the land, ${how}`);
+    for (const p of points) if (Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]) < 28) assert.fail(`against something built, ${how}`);
+  }
 });
 
 test('the port has its own round: before it over the drop, clear of the land and of all that is built, however it is dragged', () => {

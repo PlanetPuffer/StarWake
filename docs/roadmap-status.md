@@ -61,7 +61,7 @@ Check `gh pr list` first: these move fast.
 | `ground-front` | the ground war's front line is won and lost: waves, dropships, five places (row 5, first half) | tuning, then its PR |
 | `vehicle-colours` | the owner's pick 3, a colour for each weapon (`ground-war` 7e), Cairn's attackers too; your own vehicles once there is a Garage | built in PR #674 |
 | `base-both` | the cruiser over Cairn seen from the ground (`home-planet` §14, steps 1 and 2 of four) | approved, being built |
-| `satellite` | spec and rough drawings of the defending satellite, yours and theirs | being designed; the drawings go to the owner before any build |
+| `satellite` | PR 1 of the defending satellite: its four levels over Cairn, seen and not for sale (`satellite` §10) | built, its PR open; next PR 2, its fight and its sale |
 | `sky-and-title` | the broken Gate in the sky and the Starwake behind the title, once the story is won | picked (B and C), being built |
 
 ## Next
@@ -71,8 +71,9 @@ The owner's approved queue, in order. The first items are those above.
 1. **Cairn above and below at once** (`base-both`, four PRs, in the place of PR 11): approved.
 2. **Ground war** (`ground-war` §14): its place in a run (row 5). The spec's other rows (lost defences, towns, sieges, the
    Garage, your own vehicles and walker, the walker yard, hired pilots) follow; no start is named.
-3. **A defending satellite** over Cairn, and enemy ones over planets you attack: approved in outline, four levels
-   (Lookout, Armed, Station, Fortress); built once the owner has picked from the drawings.
+3. **A defending satellite** over Cairn, and enemy ones over planets you attack: four levels (Lookout, Armed, Station, Fortress).
+   The owner, 28 December: the upright look (A, the Lantern); with everything built and level IV the base wins 20 to 22 of 24
+   assaults by itself (18 to 20 without one, sieges 10 to 14).
 4. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4): built in PR #676.
 5. **The Hive-ark's page** (`capital-tab` PR 9): built on `hiveark-page`, not merged.
 

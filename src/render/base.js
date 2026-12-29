@@ -12,6 +12,7 @@
 //   feast  sectors the town still feasts for an attack won
 //   port   { level, broken, mending }   the trade port on the cliff, or null
 //   posts  { west: { level, broken, mending }, … }   the outposts, by side
+//   sat    { level, broken }   the satellite over it, or none
 //   shields  whether its domes are up
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
@@ -32,6 +33,7 @@ import { createDaylight } from './base/daylight.js';
 import { createHours } from './base/hours.js';
 import { LAMPS, burn, createNoise, skinMaterial } from './base/skin.js';
 import { createDome, createSmoke } from './base/smoke.js';
+import { createSkySatellite } from './base/satellite.js';
 import { createMist, createSky } from './base/sky.js';
 import { atHome, berthsIn, createParked, parkedIn } from './base/parked.js';
 import { buildShipMesh } from './ships.js';
@@ -125,9 +127,9 @@ export function* buildBase(gfx, clock) {
   object.add(sky.mesh, mist.group, plants.group);
   yield;
   const life = createLife(noise.map.texture);
-  const strips = createStripLamps();
+  const strips = createStripLamps(), satellite = createSkySatellite();
   let attack = null; // the one flown over it now (see react)
-  object.add(life.object, strips.points);
+  object.add(life.object, strips.points, satellite.group);
   yield;
 
   // The light goes with the hour (base/hours.js), and the shadows (base/daylight.js).
@@ -217,6 +219,7 @@ export function* buildBase(gfx, clock) {
     yield;
     life.show(state, all('lamps'), shade.top);
     strips.show(state.posts);
+    yield* satellite.showing(state.sat ?? null);
     yield;
     // What stands on it that is the game's own: defences, smoke, light and domes; and the ships at their berths.
     clear(works);
@@ -331,6 +334,7 @@ export function* buildBase(gfx, clock) {
       top.renderOrder = HIDES;
       plants.update(camera.position, quality);
       relight();
+      satellite.update(camera.position);
       world.update(time, camera, quality);
       life.update(time, camera, bared ? 'low' : quality, LAMPS.value, air.fog, gfx.renderer.domElement.height);
       strips.update(time, attack, LAMPS.value, gfx.renderer.domElement.height);
