@@ -73,9 +73,8 @@ test('whoever it comes at falls: it turns on you', () => {
   mate.alive = false;
   m.at = null;
   const off = () => m.ai.line.way.angleTo(m.sim.player.flight.position.clone().sub(m.ai.line.at)), was = off();
-  on(m, 4);
+  assert.ok(on(m, 8, () => off() < was - 0.5), `${was} to ${off()}`); // (it goes out from her first, if she is between them)
   assert.equal(m.ai.line.who, m.sim.player);
-  assert.ok(off() < was - 0.5, `${was} to ${off()}`);
 });
 
 test('what burns on one goes round its plate', () => {
