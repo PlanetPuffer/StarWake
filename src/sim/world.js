@@ -9940,6 +9940,13 @@ export function createSim({
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone(), salvo: true });
       sim.ordnance.kill(o);
     },
+    point: (ship, at) => hullPoint(ship, at, at),
+    shove: stormIo.shove,
+    blast: (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: 'barge' }),
+    lose(part) {
+      part.alive = false;
+      emit({ type: 'despawn', id: part.id });
+    },
     aim: (who) => (who === player ? sim.decoy?.flight ?? enemyAim(sim) : who.flight),
     bolt(ship, pos, dir, { speed, reach, damage }) {
       sim.projectiles.spawn({ pos, vel: _w.copy(dir).multiplyScalar(speed).add(ship.flight.velocity), damage: damage * damageScale(ship), owner: 'enemy', life: reach / speed, radius: BOLT_RADIUS, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), clearOf: ship });

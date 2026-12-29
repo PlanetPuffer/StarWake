@@ -1,16 +1,18 @@
 // The prison barge's fight (docs/superpowers/specs/2026-12-29-prison-barge-design.md): how she flies, long legs past you and a turn in
 // to bring her scrap guns on; her holding beam, from the thin line that finds you to the ways out of it; and her scrap guns. Her rocket
-// drums: bargerockets.js; her broadside: bargebroadside.js; her fire drums: bargefuel.js; her riot line: bargeriot.js; her elites: bargeelites.js; when each wave comes: bargewaves.js; whose turn it is: bargeturns.js. What any ship flies and aims by is ai.js's, which hands it in (its HELM): that file imports this one. The world
+// drums: bargerockets.js; her broadside: bargebroadside.js; her fire drums: bargefuel.js; her riot line: bargeriot.js; her elites: bargeelites.js; when each wave comes: bargewaves.js; the block that breaks off her: bargebreak.js; the storm it makes: bargestorm.js; whose turn it is: bargeturns.js. What any ship flies and aims by is ai.js's, which hands it in (its HELM): that file imports this one. The world
 // calls `stepBarge` once everything has moved, so each line is laid from where its mouth stands as it is drawn. Whether one is clear
 // of her own hull: bargebeam.js.
 import { Quaternion, Vector3 } from 'three';
 import { BANKS, BARRELS, UNIT } from '../gen/warships/bargelayout.js';
 import { bears, clearLine, mouthOf } from './bargebeam.js';
+import { createBlock, stepBlock } from './bargebreak.js';
 import { createBroadside, stepBroadside } from './bargebroadside.js';
 import { createFuel, stepFuel } from './bargefuel.js';
 import { createElites, stepElites } from './bargeelites.js';
 import { createHatch, riding, stepHatch } from './bargehatch.js';
 import { callsHatch, createLine, stepRiot } from './bargeriot.js';
+import { createStorm, stepStorm, stormAt } from './bargestorm.js';
 import { createWaves, stepWaves } from './bargewaves.js';
 import { begins, between, calledOff, createTurns, hemmed, mayBegin, over } from './bargeturns.js';
 import { stageOf } from './boss.js';
@@ -62,6 +64,7 @@ export const createBarge = () => ({
   rockets: createRockets(), // …her rocket drums (bargerockets.js)
   broadside: createBroadside(), fuel: createFuel(), // …her broadside and her fire drums
   waves: createWaves(), hatch: createHatch(), line: createLine(), elites: createElites(), // …what comes out of her hatch, and when
+  block: createBlock(), storm: createStorm(), // …the block that breaks off her, and what swirls round her then
   turns: createTurns(), // whose turn it is of those, her beam and her corkscrew
   told: new Set(), // what of it you have met before (stormfortfight.js firstTime)
   did: [], // what she did since the world last asked: { what, pos, who }
@@ -243,7 +246,7 @@ function stepBeam(ship, sim, dt, io) {
     const left = lay(ship, part, beam.who?.flight.position ?? null, dt);
     if (beam.wait > 0) return;
     beam.wait = 0;
-    if (!beam.who || !io.may(beam.who) || screwOn(ship, beam.who.flight) || hemmed(ai, beam.who.flight) || !mayBegin(ai.turns, 'hold', beam.who, sim.time)) return; // never held in the way of her corkscrew, her riot line or a fire
+    if (!beam.who || !io.may(beam.who) || screwOn(ship, beam.who.flight) || hemmed(ai, beam.who.flight) || stormAt(ship, beam.who.flight.position).inside || !mayBegin(ai.turns, 'hold', beam.who, sim.time)) return; // never held in the way of her corkscrew, her riot line or a fire, nor where her storm passes
     const clear = left < 0.5 && clearLine(ship, mouthOf(part, mouth), beam.who.flight.position, H.pad) && !io.stop(mouth, beam.who.flight.position, _end);
     if (!clear) { // her hull is in the way, or something else: she comes round, or it waits and another attack has its turn
       if ((beam.blocked += dt) >= (ai.comes ? H.comes : H.gives)) {
@@ -399,6 +402,8 @@ const UNDER_WAY = {
  * `may(ship)`, whether one can be seen and held at all; `damage`; `send` and `gone`, a rocket of hers (bargerockets.js); what her broadside, her fire drums and her riot line need besides, in their files; `emit(what, pos, who, more)`.
  */
 export function stepBarge(ship, sim, dt, io) {
+  stepBlock(ship, sim, dt, io, TOOLS);
+  stepStorm(ship, sim, dt, io, TOOLS);
   stepBeam(ship, sim, dt, io);
   stepScrap(ship, sim, dt, io);
   const { ai } = ship;

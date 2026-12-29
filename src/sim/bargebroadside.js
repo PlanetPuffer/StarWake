@@ -6,6 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import { CELLS, FLANK, UNIT, WINDOWS } from '../gen/warships/bargelayout.js';
 import { stageOf } from './boss.js';
 import { holdMark, markFor, restAfter, showsTill, spend } from './bossquarry.js';
+import { blockStands } from './bargebreak.js';
 import { begins, calledOff, hemmed, mayBegin } from './bargeturns.js';
 
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -35,10 +36,10 @@ export const createBroadside = () => ({ wait: BROADSIDE.first, mode: 'rest', t: 
 const _in = new Vector3(), _q = new Quaternion(), _from = new Vector3(), _way = new Vector3();
 /** Where `at` lies in `ship`'s own frame. */
 const inHer = (ship, at, out) => out.copy(at).sub(ship.flight.position).applyQuaternion(_q.copy(ship.flight.quaternion).invert());
-/** Which flank whoever flies `f` lies off, inside the broadside's reach: 1, -1, or 0 for neither. */
+/** Which flank whoever flies `f` lies off, inside the broadside's reach: 1, -1, or 0 for neither, or for one whose block has broken off. */
 export function flankTo(ship, f) {
   const p = inHer(ship, f.position, _in), out = Math.abs(p.x) - FLANK * UNIT, { near, reach, past, high } = BROADSIDE;
-  return out >= near && out <= reach && p.z >= bow - past && p.z <= stern + past && Math.abs(p.y - middle) <= out * Math.tan(high) + CELLS.tall * UNIT ? Math.sign(p.x) : 0;
+  return out >= near && out <= reach && p.z >= bow - past && p.z <= stern + past && Math.abs(p.y - middle) <= out * Math.tan(high) + CELLS.tall * UNIT && blockStands(ship.ai, Math.sign(p.x)) ? Math.sign(p.x) : 0;
 }
 
 /** A scatter in [-1, 1], the same for the same shot of the same broadside. */
