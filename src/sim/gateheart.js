@@ -211,7 +211,7 @@ function comesHome(ship, from, t, dt) {
 export function stepLast(boss) {
   const { ai, dmg } = boss, phases = BOSS_PHASES.greatgate;
   if (ai.whole === 'done') { dmg.floor = 0; return false; }
-  dmg.floor = LAST.quarter * phases[phases.length - 1].at;
+  dmg.floor = Math.max(dmg.floor, LAST.quarter * phases[phases.length - 1].at); // (a show's is higher, sim/show.js)
   if (dmg.hull > dmg.floor * dmg.hullMax + 0.5 || ai.at < phases.length) return false;
   const begins = ai.whole === null, fire = ai.fire.find((f) => f.kind === 'whole');
   ai.whole = ai.whole ?? 'due';

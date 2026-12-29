@@ -21,9 +21,9 @@ const ROAD = Object.freeze({ from: 230, apart: 170, aside: 62, near: 400 });
 /**
  * Where it comes to lie, from you, along where you look (`before`, `aside`, `over`; the chase camera is 11 behind you): it is there in some
  * two seconds (`pull`, a spring's that never swings past), round your ship by `wide` where it comes from behind. There it stays as you turn your
- * eyes a little, and comes along once they are `turns` off (rad), so that your own ship never covers it; as you roll, it follows in some `rolls` s. `nose` and `back`: which way its nose and its back look, as [aside, over, before] of you.
+ * eyes a little, and comes along once they are `turns` off (rad), so that your own ship never covers it, or `away` from it, so that it stays whole in the picture; as you roll, it follows in some `rolls` s. `nose` and `back`: which way its nose and its back look, as [aside, over, before] of you.
  */
-const REST = Object.freeze({ before: 14, aside: 9.5, over: 5, pull: 3, wide: 26, turns: 0.28, rolls: 0.8, nose: Object.freeze([-0.9, 0.02, -0.12]), back: Object.freeze([0, 0.72, -1.05]) });
+const REST = Object.freeze({ before: 15.5, aside: 8.3, over: 5, pull: 3, wide: 26, turns: 0.28, away: 0.05, rolls: 0.8, nose: Object.freeze([-0.9, 0.02, -0.12]), back: Object.freeze([0, 0.72, -1.05]) });
 
 /** `{ beacons, lit, burning, goesOn, gate }`: where the road's beacons stand (none till they light), how many burn, and whether all do; whether the run `goesOn` from it, and then its warp `gate` (`{ pos, normal }`) by the last of them, there from the first. */
 export const createEnding = (goesOn = false) => ({ beacons: [], lit: 0, burning: false, said: 0, goesOn, gate: null });
@@ -74,8 +74,9 @@ export function createRest() {
         vel.copy(it.velocity).sub(you.velocity);
         side = _to.copy(it.position).sub(you.position).dot(_right.crossVectors(way, up)) < 0 ? -1 : 1;
       }
-      const off = looks.angleTo(way);
-      if (off > REST.turns) looks.lerp(way, 1 - REST.turns / off).normalize(); // your eyes have left it: it comes to where they are now
+      const off = looks.angleTo(way), from = -side * _to.copy(way).sub(looks).normalize().dot(_right.crossVectors(looks, over).normalize()); // (how much of the turn is away from it)
+      const free = REST.turns + (REST.away - REST.turns) * Math.max(0, from);
+      if (off > free) looks.lerp(way, 1 - free / off).normalize(); // your eyes have left it: it comes to where they are now
       over.lerp(up, 1 - Math.exp(-dt / REST.rolls));
       over.addScaledVector(looks, -over.dot(looks)).normalize();
       _to.copy(it.position).sub(you.position);

@@ -1821,6 +1821,7 @@ export function createSim({
     },
     /** A show opens its boss in `phase`: its hull at that phase's mark, or as many of its bodies down as that stage has lost. */
     stageBoss(phase) {
+      if (sim.boss.role === 'greatgate') return void sim.wearGate(phase, true); // its body goes through each change on the way
       const boss = sim.boss, { at, fallen } = BOSS_PHASES[boss.role][phase - 1];
       if (fallen === undefined) boss.dmg.hull = at * boss.dmg.hullMax;
       else {
