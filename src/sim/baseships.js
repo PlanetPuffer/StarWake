@@ -396,7 +396,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
     /** Those of the base's own, and what each is at. */
     own, count,
     /** The outposts' ships, plain, for one who comes back to them: `at` 'stands', 'up' (with the shares of its hull and shield it has) or 'gone'. */
-    get posted() { return theirs.map(({ i, n, ship: kind, level, at, w }) => ({ i, n, ship: kind, level, at: !w ? at : w.alive ? 'up' : 'gone', ...(w?.alive && sharesOf(w)) })); },
+    get posted() { return theirs.map(({ i, n, ship: kind, level, at, w, hull, shield }) => ({ i, n, ship: kind, level, at: !w ? at : w.alive ? 'up' : 'gone', ...(w?.alive ? sharesOf(w) : !w && at === 'up' && { hull, shield }) })); },
     /** Whether ship `id` is, or was, one of them. */
     has: (id) => ids.has(id),
     /** What stands at its berth now, by its place in the line, or on its pad (padOf); `changed` counts up whenever that does. */

@@ -10,6 +10,7 @@ import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOr
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, FLIES } from './cruiserabove.js';
 import { BASE_REPAIR, REPAIR } from './groundcrew.js';
+import { BURNS, LEGS } from './stalkers.js';
 import { STOP_DOWN, recover } from './stops.js';
 import { sharesOf } from './baseships.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
@@ -67,6 +68,7 @@ export const unitsOf = ({ sector, size }) => bothDrops(sector, size) + ABOVE_WOR
 export const shotsLeft = ({ size, cruiser }) => ABOVE.shots[size] - cruiser.gone;
 /** How much of dropship `d`'s load is left, of a whole squad. */
 const loadLeft = (d) => (d.at === 'gone' ? 0 : d.squad ? d.squad.reduce((n, v) => n + v.counts, 0) / SQUAD : 1);
+const lying = ({ legs }) => (legs?.off.length ?? 0) >= LEGS.lies;
 /** Whether any of it stood at the tower as you left it. */
 const atTower = ({ stands, squad }) => stands !== null || Boolean(squad?.some((v) => v.stands !== null));
 /** …and so many vehicles are on the ground. */
@@ -96,6 +98,12 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }) {
     d.at = 'gone';
     emit({ type: 'squadAlone', stopped: keys.length === 0 && took < STOPPED, tower: Math.round(100 * both.tower) });
   }
+  /** A stalker of `d`'s that lies burns on, and is gone (stalkers.js). */
+  function burn(d, dt) {
+    if (!d.squad?.some(lying)) return;
+    for (const v of d.squad) if (lying(v)) v.hull -= dt / BURNS;
+    d.squad = d.squad.filter((v) => v.hull > 0);
+  }
   /** Generator `at`'s dome is up: one that was down as you left has had its time since. */
   function domeUp(at) {
     const kept = both.stood.domes[at];
@@ -120,6 +128,7 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }) {
         if (d.at === 'lands' && (d.t += dt) >= ALONE.lands) Object.assign(d, { at: 'down', shield: 0 });
         else if (d.at === 'down') {
           d.went += dt;
+          burn(d, dt);
           if ((d.alone += dt) >= ALONE.takes) settle(d);
         }
       }
@@ -182,8 +191,8 @@ export const standsAt = ({ atTower, spottedAt = -Infinity }, now) => (atTower ==
 /** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts, stands (s at the tower's foot with none of you at it, or null), legs (a stalker's: those `off` it, what each `took` and `by` whom, or null) }`; `now`: the sim's time. */
 export const vehicleKept = (v, now) => ({ stands: standsAt(v.ship, now), kind: v.kind, i: v.i, way: WAYS.indexOf(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts, legs: v.walker ? { off: [...v.walker.off], took: [...v.walker.took], by: v.walker.by } : null });
 
-/** A raider for the record (`above`: as they are over the planet, baseraiders.js asRaider), and `e` made as it was. */
-export const raiderKept = (e) => ({ role: e.role, above: Boolean(e.raider), ...sharesOf(e) });
+/** A raider for the record (`above`: it came there, as they are over the planet, baseraiders.js asRaider; `fromBelow`: it only followed you there), and `e` made as it was. */
+export const raiderKept = (e) => ({ role: e.role, above: Boolean(e.raider) && !e.fromBelow, ...sharesOf(e) });
 export function raiderAgain(e, { hull, shield }) {
   e.dmg.hull = e.dmg.hullMax * hull;
   e.dmg.shield = e.dmg.shieldMax * shield;

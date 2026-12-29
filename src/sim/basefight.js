@@ -87,6 +87,7 @@ export function comeAfter(sim, fly, raiders, fit = null) {
   raiders.forEach((r, i) => {
     const from = new Vector3((i % 2 ? 1 : -1) * (30 + 24 * i), 0, 420).applyQuaternion(q).addScaledVector(up, 60).add(p), [e] = fly(r.role, 1, { from, to: p.clone() });
     if (!e) return;
+    e.fromBelow = !r.above;
     if (r.above) fit?.(e);
     raiderAgain(e, r);
     out.push(e);

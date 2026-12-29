@@ -455,6 +455,8 @@ test('the outposts\' ships are as you left them: one shot down is gone for good,
   }
   assert.equal(seen.size, 8);
   assert.equal(theirs(sim).length, 0);
+  const up = [{ i: 0, n: 0, ship: 'interceptor', level: 2, at: 'up', hull: 0.4, shield: 1 }];
+  assert.deepEqual(record(crossed(crossed(begun(o), o), o, (both) => { both.posted = up; })).posted, up, 'before the first step too');
 });
 
 test('raiders who fought you above come down with the hull they had there and pay what they did', () => {
@@ -485,6 +487,31 @@ test('a stalker with two legs shot off lies there still when you come back, and 
   fly(sim, DT);
   assert.ok(lies(stalker().ship));
   assert.deepEqual([[...stalker().walker.off], stalker().walker.took, stalker().walker.by], [[0, 2], [0, 7, 0, 0], 'player']);
+  const place = () => stalker().ship.flight.position.clone(), share = () => stalker().ship.dmg.hull / stalker().ship.dmg.hullMax, at = place(), had = share();
+  stalker().counts = 1.5; // (as one that bailed out)
+  sim = crossed(sim, o);
+  fly(sim, 10);
+  sim = crossed(sim, o);
+  fly(sim, DT);
+  assert.ok(place().distanceTo(at) < 7, `${place().distanceTo(at)} units on`); // (its lane goes by steps)
+  assert.ok(Math.abs(had - share() - 1 / 3) < 0.03, `it burns on: ${had} to ${share()}`);
+  assert.equal(stalker().counts, 1.5);
+  sim = crossed(sim, o);
+  fly(sim, 25);
+  assert.deepEqual(record(sim).drops.find((d) => d.n === 3).squad ?? [], [], 'burnt out');
+});
+
+test('one of theirs that came up after you from the ground goes down again as it was there', () => {
+  const o = { base: usualAt(8), seed: 1 }, hulls = () => sim.baseFight.fliers.filter((e) => e.alive && !e.raid).map(({ role, dmg }) => `${role} ${Math.round(dmg.hullMax)}`).sort();
+  let sim = begun(o);
+  fly(sim, 60, { until: () => hulls().length > 0 });
+  const was = hulls(), n = record(sim).raiders.length;
+  assert.ok(was.length > 0 && n === was.length);
+  sim = crossed(sim, o);
+  fly(sim, FOLLOWS + 0.1);
+  sim = crossed(sim, o, (both) => { both.raiders = both.raiders.filter((r) => !r.above); });
+  fly(sim, FOLLOWS + 0.1);
+  assert.deepEqual(hulls(), was);
 });
 
 test('the raids at the base go on where they were: the next goes for what it would have, and one that was here has the shells it had left', () => {
