@@ -14,10 +14,10 @@ const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * From stage `from`, one every `every` by stage, at one from `near` to `reach` out from her flank, no farther past her windows' ends than `past` and no
  * more than `high` over or under it. Each window lights `tell` seconds before its first shot, the first at once and the last `runs` later. `stands`
  * seconds before the first shot the sheets are laid, on where its mark will be, and move no more. A window sends `rounds`, `apart` from each other, `speed` fast for `long`. The sheets open
- * out from each other by `splay`; a shot strays by up to `strays` in its own; along her, the windows draw in to `bunches` of the way from one to the next at the mark, no hole where a rib hides some, each round between the one before's ways, none turned more than `turns`; at one within `hard` of her ribs, by as much as `bends`, up and down too, for there is no room to come round to them otherwise.
+ * out from each other by `splay`; a shot strays by up to `strays` in its own; along her, the windows draw in to `bunches` of the way from one to the next at the mark, half as far again at one hard against her, no hole where a rib hides some, each round between the one before's ways, none turned more than `turns`; at one within `hard` of her ribs, by as much as `bends`, up and down too, for there is no room to come round to them otherwise.
  * `damage` before the sector's scale.
  */
-export const BROADSIDE = Object.freeze({ from: 2, first: 3, every: Object.freeze([0, 13, 11, 9]), near: 0, reach: 620, past: 60, high: 34 * DEG, tell: 2, runs: 1.3, stands: 0.5, rounds: 3, apart: 0.18, speed: 330, long: 800, splay: 2.4 * DEG, strays: 0.35 * DEG, bunches: 0.5, turns: 30 * DEG, hard: 40, bends: 68 * DEG, damage: 15 });
+export const BROADSIDE = Object.freeze({ from: 2, first: 3, every: Object.freeze([0, 13, 11, 9]), near: 0, reach: 620, past: 60, high: 34 * DEG, tell: 2, runs: 1.3, stands: 0.5, rounds: 3, apart: 0.18, speed: 330, long: 800, splay: 2.4 * DEG, strays: 0.35 * DEG, bunches: 0.5, turns: 30 * DEG, hard: 40, bends: 72 * DEG, damage: 15 });
 const { tell, runs, rounds, apart, speed, long } = BROADSIDE;
 const ENDS = runs + (rounds - 1) * apart, FLIES = 1; // its last shot, after its first; and how long it is hers still, its shots on their way
 const SIDES = [1, -1], bow = Math.min(...WINDOWS[1].map(({ at }) => at[2])) * UNIT, stern = Math.max(...WINDOWS[1].map(({ at }) => at[2])) * UNIT;
@@ -57,7 +57,7 @@ export function windowShot(ship, b, s, from, way) {
   const { splay, strays, bunches, bends } = BROADSIDE, [, y, z] = s.at, { position, quaternion } = ship.flight;
   const mark = inHer(ship, b.at, _in), wy = (CELLS.at[1] + 3.1 + b.deck * CELLS.tall) * UNIT, out = Math.max(1, Math.abs(mark.x) - FLANK * UNIT), wz = z * UNIT, n = b.serial * 31 + s.n, near = nearness(out), high = BROADSIDE.high + (bends - BROADSIDE.high) * near, turns = BROADSIDE.turns + (bends - BROADSIDE.turns) * near;
   const up = clamp(Math.atan2(mark.y - wy, out), -high, high) + (s.deck === b.deck ? 0 : Math.sign(s.deck - b.deck) * splay) + strays * stray(s.i, n);
-  const along = clamp(Math.atan2(mark.z + (s.along + (s.n - 1) / rounds - (s.of * (clamp(mark.z, bow, stern) - bow)) / (stern - bow)) * CELLS.pitch * UNIT * bunches - wz, out), -turns, turns) + strays * stray(s.i, n + 7);
+  const along = clamp(Math.atan2(mark.z + (s.along + (s.n - 1) / rounds - (s.of * (clamp(mark.z, bow, stern) - bow)) / (stern - bow)) * CELLS.pitch * UNIT * bunches * (1 - 0.5 * near) - wz, out), -turns, turns) + strays * stray(s.i, n + 7);
   way.set(b.side * Math.cos(up) * Math.cos(along), Math.sin(up) * Math.cos(along), Math.sin(along)).applyQuaternion(quaternion);
   return from.set(b.side * FLANK * UNIT, y * UNIT, wz).applyQuaternion(quaternion).add(position);
 }

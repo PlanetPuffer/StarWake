@@ -12,7 +12,7 @@ import { createRng } from '../core/rng.js';
 import { shipMaterial } from './kitship.js';
 
 /** Sheets, lengths of cells, chips: what each is drawn as, how many, the smallest and largest, half across; how fast the largest and smallest of all tumble; how near her the first fly. */
-const KINDS = [[tornSheet, 230, 15, 36], [cellWall, 230, 15, 36], [tornChip, 500, 7, 16]], TUMBLES = [0.5, 2.6], INNER = 285;
+const KINDS = [[tornSheet, 230, 15, 36], [cellWall, 230, 15, 36], [tornChip, 500, 7, 16]], TUMBLES = [0.5, 2.6], INNER = 270;
 /** It is thinned out within this of your ship, so that nothing fills your eyes; and, she gone, flies apart and is out so long after. */
 const CLEAR = [16, 60];
 export const STORM_ENDS = 5;

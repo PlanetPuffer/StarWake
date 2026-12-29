@@ -14,9 +14,9 @@ import { begins, calledOff, hemmed, mayBegin } from './bargeturns.js';
  * Off her rack from stage `from`, one lot every `every` by stage, at one from `near` to `reach` astern of her rack, no farther off the line astern than `cone` of that and `beside`. The rack rattles `tell` seconds,
  * then `each` drums go, `apart`; one comes to rest `rolls` seconds later, within `spread` of where its mark will be, and burns for `burns`: whoever is within `wide` of it takes `harm` every `beat` seconds.
  * Shot, it bursts: `blast` round it, `boom` on you and yours and `hers` on what is hers; another within `blast` goes with it `chain` seconds later. All before the sector's scale. `fills`: how long the rack takes to fill a place again.
- * Out of a chute from stage `close.from`: `each` of them, at one within `close.reach` of its mouth, about no more than `close.spread` apart.
+ * Out of a chute from stage `close.from`: `each` of them, at one within `close.reach` of its mouth: on where they are bound, half way there and where they are, `close.spread` to a side.
  */
-export const FIRE_DRUMS = Object.freeze({ from: 3, first: 2.5, every: Object.freeze([0, 14, 14, 11]), close: Object.freeze({ from: 2, each: 3, reach: 340, spread: 45 }), near: 40, reach: 640, cone: 0.7, beside: 90, tell: 1.2, each: RACK.holds, apart: 0.32, rolls: 1.9, spread: 85, burns: 7, wide: 40, harm: 5, beat: 0.4, blast: 75, boom: 20, hers: 60, chain: 0.14, fills: 0.8 });
+export const FIRE_DRUMS = Object.freeze({ from: 3, first: 2.5, every: Object.freeze([0, 14, 14, 11]), close: Object.freeze({ from: 2, each: 3, reach: 340, spread: 14 }), near: 40, reach: 640, cone: 0.7, beside: 90, tell: 1.2, each: RACK.holds, apart: 0.32, rolls: 1.9, spread: 85, burns: 7, wide: 40, harm: 5, beat: 0.4, blast: 75, boom: 20, hers: 60, chain: 0.14, fills: 0.8 });
 const GROWS = 0.7, DIES = 0.9; // its fire is so long coming up as it stops, and going out
 
 /** `wait` till the next lot; `mode` rest, rattles, rolls; `t` seconds into it; `who` it is for; `door`, what they come out of (0 her rack, else a chute's number, from 1), and how many have `gone`; `left` on the rack, `fills` how far the next in has come (0 to 1), `shift` how far those left have yet to roll up; `out`, those on their way or burning: `{ o, serial, from, to, pos, t, wide, beat, goes }`. */
@@ -73,8 +73,8 @@ export function stepFuel(ship, sim, dt, io, { told, turnOf }) {
   if (fuel.t < F.tell) return;
   const { door, gone } = fuel, most = door ? F.close.each : F.each;
   if (gone < most && fuel.t >= F.tell + gone * F.apart) {
-    const f = io.aim(who), from = doorAt(ship, door, new Vector3()), to = io.ahead(f.position, f.velocity, turnOf(ai, who), door ? F.rolls + GROWS / 2 : F.rolls * 0.8, new Vector3()), way = _u.copy(to).sub(from).normalize(), bound = to.clone();
-    // (Out of a chute, where they will be as it flares: whoever is hard by her goes along with her, slowly.) The first where they are bound, the rest round it across her line to them, never so near each other that they close it.
+    const f = io.aim(who), from = doorAt(ship, door, new Vector3()), to = io.ahead(f.position, f.velocity, turnOf(ai, who), door ? (F.rolls + GROWS / 2) * (1 - gone / (most - 1)) : F.rolls * 0.8, new Vector3()), way = _u.copy(to).sub(from).normalize(), bound = to.clone();
+    // (Out of a chute, along their way: whoever is hard by her goes slowly, or as she does.) Off her rack the first where they are bound, the rest round it across her line to them, never so near each other that they close it.
     const a = gone * 2.4 + fuel.out.length, wide = (door ? F.close.spread : F.spread) * Math.sqrt(gone / (most - 1)), side = _v.set(0, 1, 0).cross(way).normalize();
     to.addScaledVector(side, wide * Math.cos(a)).addScaledVector(_off.crossVectors(way, side), wide * Math.sin(a)).addScaledVector(way, (gone % 3 - 1) * (door ? 0 : 30));
     if (door && !clearLine(ship, from, to, 0)) to.copy(bound); // never through her: where they are bound, or where they are

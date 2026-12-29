@@ -40,6 +40,12 @@ const storming = (place, side) => { meet(place, side); last(); till(place, () =>
 const OFF = [820, 200, -300], ABOVE = [0, STORM.over + 520, -60];
 
 export const SCENES = {
+  chutes: { // before the storm: hard by her, off her quarter
+    words: 'No quiet place: fire drums out of her side for whoever hides close by her', seconds: 5, rigid: true, fov: 62,
+    set: () => { meet([340, 0, 290]); b.phase = 2; b.dmg.hull = b.dmg.hullMax * 0.7; ai.fuel.wait = 0; till([340, 0, 290], () => ai.fuel.mode === 'rattles'); },
+    fly: on(() => put([340, 0, 290])),
+    eye: () => by(520, -190, 40), at: () => by(270, -50, 160),
+  },
   tears: {
     words: 'HER LAST STAGE: a whole cell block breaks off her', seconds: 6, rigid: true, fov: 62,
     set: () => { meet(OFF); last(); till(OFF, () => ai.block.mode === 'tears' && ai.block.t > 0.7); },

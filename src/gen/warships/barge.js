@@ -154,19 +154,19 @@ function rack(k) {
   hazard(k, roof, 0, [z0 + 0.4, z1 - 0.4], [0.06, 0.94], { bar: 0.5 });
   box(k, [4.4, 3.3, 0.3], [x, y, z1 + 0.05], 'soot', { cut: 0.3 });
 }
-/** A chute under her, its mouth toward -y at the origin: a short square trunk of plate, striped round its lip, black inside, with a flap hung open and a lamp to either side. */
-function chute(k) {
+/** A chute under her, its mouth toward -y at the origin: a square trunk of plate, so `long`, striped round its lip, black inside, with a flap hung open and a lamp to either side. */
+function chute(k, long) {
   for (const s of [-1, 1]) {
-    box(k, [0.6, 4, 5.4], [s * 2.7, 2.2, 0], 'patch', { cut: 0.1 });
-    box(k, [5.4, 4, 0.6], [0, 2.2, s * 2.7], 'body', { cut: 0.1 });
+    box(k, [0.6, long, 5.4], [s * 2.7, 0.2 + long / 2, 0], 'patch', { cut: 0.1 });
+    box(k, [5.4, long, 0.6], [0, 0.2 + long / 2, s * 2.7], 'body', { cut: 0.1 });
     box(k, [0.9, 0.7, 6.2], [s * 2.75, 0.35, 0], 'accent', { cut: 0.12 });
     box(k, [4.6, 0.7, 0.9], [0, 0.35, s * 2.75], 'dark', { cut: 0.12 });
     for (const z of [-1.6, 0, 1.6]) box(k, [0.12, 0.72, 0.7], [s * 3.18, 0.35, z], 'dark', { cut: 0, rot: [0.5, 0, 0] });
-    k.rod([s * 3.1, 0.9, 2.2], [s * 3.1, 3.9, 2.2], 0.28, { seg: 6, paint: 'metal' });
-    box(k, [0.7, 0.5, 0.7], [s * 2.6, 0.95, -3.2], 'vein', { cut: 0.1 });
+    k.rod([s * 2.9, 0.9, 2.2], [s * 2.9, long, 2.2], 0.28, { seg: 6, paint: 'metal' });
+    box(k, [0.7, 0.5, 0.7], [s * 2.6, 0.95, -3], 'vein', { cut: 0.1 });
   }
   box(k, [4.8, 0.3, 4.8], [0, 1.6, 0], 'soot', { cut: 0 });
-  box(k, [4.8, 0.3, 4.4], [0, -1.7, 3.5], 'primer', { cut: 0.1, rot: [-1.05, 0, 0] });
+  box(k, [4.6, 3.2, 0.3], [0, -1.2, 3.1], 'primer', { cut: 0.1, rot: [0.18, 0, 0] });
 }
 /** Where drum `i` stands in her yard. */
 const fuelAt = (i) => [((i % 8) - 3.5) * 3.35 + (hash(i, 1) - 0.5) * 0.4, -5.4, -8 + Math.floor(i / 8) * 5 + (hash(i, 2) - 0.5) * 0.7];
@@ -185,7 +185,7 @@ function* draw(k, rig) {
   yield;
   mast(k);
   rack(k);
-  for (const { at: [x, y, z], way: [out] } of CHUTES) k.turned(([a, b, c]) => (out ? [x - out * b, y + out * a, z + c] : [x + a, y + b, z + c]), () => chute(k)); // (turned to look out along its `way`)
+  for (const { at: [x, y, z], way: [out] } of CHUTES) k.turned(([a, b, c]) => (out ? [x - out * b, y + out * a, z + c] : [x + a, y + b, z + c]), () => chute(k, out ? 9 : 4)); // (turned to look out along its `way`)
   yield;
   hatch(k, rig);
   yield;

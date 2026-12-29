@@ -1,5 +1,5 @@
 // The prison barge met with only what a test lets her do, for the tests of her riot line, her broadside and her fire drums.
-import { Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -33,14 +33,15 @@ function winged(wing, seed) {
   sim.drainEvents();
   return sim;
 }
-/** On for `seconds` or till `done`; you are kept at `m.at` in her frame, unless it is null: then you stay where you are. */
+const _e = new Euler(), headingOf = (q) => { _e.setFromQuaternion(q, 'YXZ'); return new Quaternion().setFromEuler(_e.set(0, _e.y, 0)); };
+/** On for `seconds` or till `done`; you are kept at `m.at` in her frame (`m.level`: turned as she heads, not leaning as she does), unless it is null: then you stay where you are. */
 export function on(m, seconds, done = () => false, { each = () => {}, keys = {} } = {}) {
   const { sim, boss } = m, f = sim.player.flight;
   let stays = null;
   for (let t = 0; t < seconds; t += DT) {
     each(t);
     if (m.at) {
-      const to = m.at.clone().applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+      const to = m.at.clone().applyQuaternion(m.level ? headingOf(boss.flight.quaternion) : boss.flight.quaternion).add(boss.flight.position);
       f.velocity.copy(boss.flight.velocity);
       if (stays && stays.distanceTo(to) < 5) f.velocity.copy(to).sub(stays).divideScalar(DT); // and as she turns
       stays = to;

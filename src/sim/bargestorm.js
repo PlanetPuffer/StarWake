@@ -9,7 +9,7 @@ const TAU = 2 * Math.PI;
  * It comes together in `gathers` seconds, harmless till then. It goes round a line `over` her keel's, along her, from `inner` off that to `outer` amidships and less toward its ends, `long` either way, at `turns` (radians a second).
  * Its `arms` fill `full` of the way round, each wound by `twist` from its middle to either end and trailing `lags` (radians) from its inner edge to its outer. One in an arm takes `harm` before the sector's scale every `beat`; one an arm will be on in `warns` seconds hears it.
  */
-export const STORM = Object.freeze({ gathers: 3, over: 80, inner: 250, mouth: 300, outer: 490, long: 600, turns: 0.4, arms: 3, full: 0.55, twist: 0.8, lags: 0.5, harm: 4, beat: 0.4, warns: 1.1, told: 9 });
+export const STORM = Object.freeze({ gathers: 3, over: 80, inner: 210, mouth: 300, outer: 490, long: 600, turns: 0.4, arms: 3, full: 0.55, twist: 0.8, lags: 0.5, harm: 4, beat: 0.4, warns: 1.1, told: 9 });
 
 /** `mode` rest, gathers, turns; `t` seconds since it began; `turn` how far round it is, `way` which way it goes; `beats`, by id, seconds till one in it is hurt again; `near`, whether you have heard the arm that is coming; `said`, when a squadmate was last said to be in it. */
 export const createStorm = () => ({ mode: 'rest', t: 0, turn: 0, way: 1, beats: new Map(), near: false, said: -Infinity });
