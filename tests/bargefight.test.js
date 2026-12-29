@@ -1,0 +1,146 @@
+// The prison barge's fight (sim/bargefight.js): her holding beam from its line to the ways out of it, whom it goes for, what losing her
+// emitter or a bank of her scrap guns stops, her scrap, and that no run deals her yet. Her lines of fire: bargeline.test.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { BANKS } from '../src/gen/warships/bargelayout.js';
+import { HOLD_BEAM, SCRAP, beamOn, emitterOf } from '../src/sim/bargefight.js';
+import { DEBUG_ROWS } from '../src/input/debugkeys.js';
+import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
+import { tractorWarning } from '../src/ui/hud.js';
+import { messageFor } from '../src/ui/messages.js';
+import { DT, arena, controls } from './simkit.js';
+import { flyBoss } from './bossquarrykit.js';
+
+const V = (...p) => new Vector3(...p);
+/** She at rest in the middle, you `at`; nothing of hers comes but what a test lets. */
+function meet(at = V(560, 160, 120)) {
+  const sim = arena({}, {}, 3);
+  sim.player.flight.position.copy(at);
+  const boss = sim.spawnBoss(V(), 'barge');
+  for (const s of [boss, ...boss.parts]) s.arrival = 0;
+  boss.flight.quaternion.identity();
+  sim.invincible = false;
+  sim.player.flight.throttle = 0;
+  boss.ai.turnIn.wait = boss.ai.scrap.wait = boss.ai.grip.wait = 1e9;
+  return { sim, boss, grip: boss.ai.grip, events: [] };
+}
+/** On for `seconds` or till `done`, with `keys` held and `each` before every step: whether it was. */
+function on(m, seconds, done = () => false, keys = {}, each = () => {}) {
+  for (let t = 0; t < seconds; t += DT) {
+    each();
+    m.sim.step(DT, controls(m.sim, keys));
+    m.events.push(...m.sim.drainEvents().filter((e) => e.type === 'barge'));
+    if (done()) return true;
+  }
+  return false;
+}
+const still = (m) => () => m.sim.player.flight.velocity.set(0, 0, 0);
+/** You held, from `at`. */
+function held(at) {
+  const m = meet(at);
+  m.grip.wait = HOLD_BEAM.tell;
+  assert.ok(on(m, 9, () => m.grip.held === m.sim.player, {}, still(m)), 'it holds you');
+  return m;
+}
+const last = (m, what) => m.events.filter((e) => e.what === what).at(-1);
+
+test('its line finds you, then stands still for half a second, then holds you; you stay where you are, and can turn; it lets go by itself', () => {
+  const m = held(), { sim } = m, f = sim.player.flight, at = f.position.clone(), looked = f.quaternion.clone(), hull = sim.player.dmg.hull;
+  assert.deepEqual(m.events.map((e) => e.what), ['finds', 'stands', 'held']);
+  assert.match(tractorWarning(sim), /^HELD/);
+  on(m, 1, undefined, { throttle: 1, aimDir: V(1, 0, 0).applyQuaternion(looked) });
+  assert.ok(f.position.distanceTo(at) < 2, `${f.position.distanceTo(at).toFixed(2)}`);
+  assert.ok(f.quaternion.angleTo(looked) > 0.5, 'it turns');
+  assert.ok(on(m, HOLD_BEAM.hold, () => !m.grip.held));
+  assert.equal(last(m, 'free').why, 'time');
+  assert.equal(sim.player.dmg.hull, hull, 'it hurts nobody by itself');
+  assert.equal(tractorWarning(sim), '');
+});
+
+test('there are many ways out: off its line as it stands, a boost, a hard hit on the emitter, a rock between, her own hull between', () => {
+  const aside = meet(); // off it
+  aside.grip.wait = HOLD_BEAM.tell;
+  assert.ok(on(aside, 9, () => aside.grip.mode === 'stands', {}, still(aside)));
+  on(aside, 1, () => aside.grip.mode === 'rest', {}, () => aside.sim.player.flight.velocity.set(0, 0, -120));
+  assert.equal(last(aside, 'lost').why, 'miss');
+
+  const boost = held(); // strained loose, sooner than it lets go
+  assert.ok(on(boost, HOLD_BEAM.strain + 0.3, () => !boost.grip.held, { boost: true }));
+  assert.equal(last(boost, 'free').why, 'strain');
+
+  const shot = held(), part = emitterOf(shot.boss);
+  part.dmg.hull -= HOLD_BEAM.breaks * part.dmg.hullMax + 0.1; // hit, by you or by a mate
+  on(shot, DT);
+  assert.equal(last(shot, 'free').why, 'hurt');
+
+  const rock = held(), { from, to } = rock.grip;
+  const [stone] = rock.sim.asteroids;
+  stone.pos.copy(from).lerp(to, 0.5);
+  stone.radius = 25;
+  rock.sim.obstacleGrid.insert(stone, stone.pos, stone.radius);
+  on(rock, DT * 2);
+  assert.equal(last(rock, 'free').why, 'between');
+
+  const hull = held(); // she turns, or you were near her side: whatever brings herself between
+  hull.boss.flight.quaternion.setFromAxisAngle(V(0, 0, 1), Math.PI / 2);
+  on(hull, 0.5, () => !hull.grip.held);
+  assert.ok(['hull', 'swung'].includes(last(hull, 'free')?.why), `${last(hull, 'free')?.why}, at ${hull.boss.ai.lean}`);
+});
+
+test('with her emitter shot off there are no more beams, and one that holds you goes out', () => {
+  const m = held();
+  emitterOf(m.boss).alive = false;
+  on(m, DT);
+  assert.equal(last(m, 'free').why, 'emitter');
+  m.grip.wait = 0;
+  assert.ok(!on(m, 20, () => m.grip.mode !== 'rest', {}, still(m)));
+});
+
+test('her scrap comes after a second of heat, at one off her bow: near it hurts badly, far off little, and a bank shot off is a third of it gone', () => {
+  const blast = (far, lost = 0, serial = 0) => {
+    const m = meet(V(0, -30, -far));
+    m.boss.parts.filter((p) => p.role === 'scrapbank').slice(0, lost).forEach((p) => { p.alive = false; });
+    Object.assign(m.boss.ai.scrap, { wait: 0, serial });
+    const was = m.sim.player.dmg.hull + m.sim.player.dmg.shield;
+    let pieces = 0, heat = 0;
+    on(m, 5, () => { pieces = Math.max(pieces, m.boss.ai.scrap.blasts[0]?.pieces.length ?? 0); if (!pieces) heat += DT; m.boss.ai.scrap.wait = 1e9; return false; }, {}, still(m));
+    return { pieces, heat, took: was - m.sim.player.dmg.hull - m.sim.player.dmg.shield };
+  };
+  const mean = (far) => [0, 1, 2, 3, 4, 5, 6, 7].reduce((sum, serial) => sum + blast(far, 0, serial).took / 8, 0), nigh = mean(500), off = mean(950);
+  const near = blast(460), less = blast(460, 1);
+  assert.equal(near.pieces, SCRAP.each * BANKS.length);
+  assert.ok(Math.abs(near.heat - SCRAP.tell) < 0.1, `${near.heat}`);
+  assert.equal(less.pieces, SCRAP.each * (BANKS.length - 1));
+  assert.ok(nigh > 20 && nigh < 90, `near: ${nigh}`);
+  assert.ok(off > 0 && off < nigh * 0.4, `far: ${off}, near: ${nigh}`);
+  assert.equal(blast(460, 3).pieces, 0);
+});
+
+/** Round and round her, `ring` off her middle. */
+const round = (ring) => () => (sim) => {
+  const off = sim.player.flight.position.clone().sub(sim.boss.flight.position), r = off.length();
+  return controls(sim, { throttle: 1, aimDir: V(0.3, 1, 0.2).cross(off.divideScalar(r)).normalize().addScaledVector(off, (ring - r) / 100).normalize() });
+};
+test('flown round for three minutes she holds you and your wingmen in turn, theirs said as theirs, and nobody for longer than its time', () => {
+  const found = { you: 0, mate: 0 }, held = { you: 0, mate: 0 }, since = new Map();
+  let long = 0;
+  flyBoss({ boss: 'barge', number: 8, wing: 3, mates: 3, seed: 2, seconds: 180, hands: round(700), watch(sim, events) {
+    for (const s of [sim.player, ...sim.wing]) {
+      since.set(s.id, beamOn(sim.boss, s)?.held ? (since.get(s.id) ?? 0) + DT : 0);
+      long = Math.max(long, since.get(s.id));
+    }
+    for (const e of events) if (e.type === 'barge') {
+      if (e.what === 'finds') { found[e.mate ? 'mate' : 'you']++; if (e.mate) assert.ok(messageFor(e, sim)?.news, 'said'); }
+      if (e.what === 'held') held[e.mate ? 'mate' : 'you']++;
+    }
+  } });
+  assert.ok(found.you > found.mate && found.mate > 0, JSON.stringify(found));
+  assert.ok(held.you >= 3 && held.mate > 0, JSON.stringify(held));
+  assert.ok(long > 0.5 && long <= HOLD_BEAM.hold + 0.1, `${long}`);
+});
+
+test('no run deals her yet: a debug key alone brings her in', () => {
+  assert.ok(!('barge' in BOSS_DRAW) && !bossPool(Infinity).includes('barge'));
+  assert.equal(DEBUG_ROWS.filter((r) => Object.values(r.keys).some(([what, who]) => what === 'boss' && who === 'barge')).length, 1);
+});

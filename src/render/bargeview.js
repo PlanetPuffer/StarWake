@@ -11,7 +11,7 @@ const DARK = 0.12, HOT = new Color(1, 0.42, 0.12), COLDSTEEL = new Color(1, 1, 1
 
 /** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone. */
 export function poseBarge(fittings, rows, { ai }) {
-  const { beam, scrap } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
+  const { grip: beam, scrap } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
   for (const { part, state } of rows) {
     if (part.role === 'catchbeam') state.heat = Math.max(DARK, charge);
     else if (part.role === 'scrapbank') state.heat = scrap.tell > 0 ? 1 - scrap.tell / SCRAP.tell : 0;
@@ -64,7 +64,7 @@ export function createBargeFire(group) {
 
 /** Her holding beam as it is now: from where its mouth is drawn, whatever step of the sim that lies between. */
 function beam(barge, time, poseOf, lines) {
-  const { beam: b } = barge.ai, part = emitterOf(barge);
+  const { grip: b } = barge.ai, part = emitterOf(barge);
   if ((b.mode === 'rest' && b.fade <= 0) || !part.alive) return;
   const { position, quaternion } = poseOf(barge), [{ yaw, pitch }] = part.pivots;
   mouthAt(CATCH, yaw, pitch, _from).applyQuaternion(quaternion).add(position);

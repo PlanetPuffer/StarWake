@@ -81,28 +81,28 @@ test('nor does it meet any triangle of the hull she is drawn with', () => {
   assert.ok(n > 60, `${n} of them`);
 });
 
-test('ridden beside for a minute at each of fifteen places about her, every line, beam and hold starts at the mouth, runs clear of her, and she leans till she has you from nearly all of them', () => {
+test('ridden beside for a minute at each of fifteen places about her, every line, beam and hold starts at the mouth, runs clear of her, and she leans till her line finds you from nearly all of them', () => {
   const places = [[0, 60, -600], [450, 40, -300], [-450, 40, -300], [600, 0, 100], [-600, 0, 100], [0, 60, 650], [0, 500, 0], [0, -500, 0], [420, -300, 200], [-420, -300, 200], [300, 330, -200], [0, -330, -420], [380, -30, 0], [0, 900, 100], [0, 30, 1000]];
   const mouth = V(), nose = V(), blind = [];
   for (const place of places) {
-    const { sim, boss } = meet(V(...place)), { beam } = boss.ai, part = emitterOf(boss);
-    let held = 0;
+    const { sim, boss } = meet(V(...place)), { grip: beam } = boss.ai, part = emitterOf(boss);
+    let found = 0;
     sim.invincible = true;
     for (let t = 0; t < 60; t += DT) {
       nose.set(0, 0, -1).applyQuaternion(boss.flight.quaternion);
       sim.player.flight.position.set(...place).applyAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(-nose.x, -nose.z)).add(boss.flight.position);
       sim.player.flight.velocity.copy(boss.flight.velocity);
       sim.step(DT, controls(sim));
-      for (const e of sim.drainEvents()) if (e.type === 'barge' && e.what === 'held') held++;
+      for (const e of sim.drainEvents()) if (e.type === 'barge' && e.what === 'finds') found++;
       if (beam.mode === 'rest') continue;
       assert.ok(beam.from.distanceTo(mouthOf(part, mouth)) < 1e-6, 'from the mouth');
       assert.ok(clearLine(boss, beam.from, beam.to, HOLD_BEAM.pad - 0.01), `${place}: ${beam.mode} through her, ${t.toFixed(1)} s in`);
       assert.ok(barrel(part, 0, V()).angleTo(beam.to.clone().sub(beam.from)) <= HOLD_BEAM.off + 0.02, 'the way the emitter points');
       assert.ok(Math.abs(boss.ai.lean) < 0.85, `${boss.ai.lean}`);
     }
-    if (!held) blind.push(place);
+    if (!found) blind.push(place);
   }
-  assert.ok(blind.every(([, y]) => y <= -300), `only from right under her does she not get it on you: ${blind.join(' | ')}`);
+  assert.ok(blind.every(([, y]) => y <= -300), `only from right under her does her line not find you: ${blind.join(' | ')}`);
 });
 
 test('every piece of scrap starts at its own barrel and flies out of her bow clear of her', () => {

@@ -21,16 +21,19 @@ const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * seconds, once `breaks` of the emitter's whole hull has been shot off since its line lit, or once anything is between. With no clear line for
  * `gives` seconds, or `comes` while she leans to bring it round, it is called off for `later` seconds. `pad`: how clear of her own hull it passes; `off`: how far the emitter may lag one it holds.
  */
-export const HOLD_BEAM = Object.freeze({ first: 6, every: Object.freeze([14, 12, 11, 10]), near: 130, reach: 1000, tell: 2, stands: 0.55, lag: 0.25, wide: 15, hold: 2.2, strain: 0.9, breaks: 0.2, gives: 2.5, comes: 9, later: 4, pad: 11, off: 12 * DEG, fades: 0.35 });
+export const HOLD_BEAM = Object.freeze({ first: 6, every: Object.freeze([14, 12, 11, 10]), near: 130, reach: 1250, tell: 2, stands: 0.55, lag: 0.25, wide: 15, hold: 2.2, strain: 0.9, breaks: 0.2, gives: 2.5, comes: 9, later: 4, pad: 11, off: 12 * DEG, fades: 0.35 });
 /**
  * Her scrap guns: `tell` seconds of heat in their barrels, then `each` torn plates out of every bank that stands, spread `across` and `over`
  * (radians, to each side), each a different way and `speed`, till they have flown `reach`. One takes `damage` before the sector's scale off whom it hits, `wide` its half-size.
  * She fires at a mark within `far`, no more than `aim` off her bow, `every` so often by stage; not at one she holds nearer than `spares`.
  */
-export const SCRAP = Object.freeze({ first: 9, every: Object.freeze([8, 7, 6.5, 6]), tell: 1, each: 20, across: 14 * DEG, over: 10 * DEG, speed: Object.freeze([330, 560]), reach: 1300, far: 900, aim: 22 * DEG, damage: 12, wide: Object.freeze([7, 15]), spares: 380 });
-/** She turns in, bow to you, this often, for so long at the most or till she has fired `blasts`; no nearer than `near`, at `speed`. */
-export const TURNS_IN = Object.freeze({ first: 10, every: 26, long: 16, blasts: 2, near: 430, speed: 16 });
-/** To bring her emitter round to one her own hull is between, she leans as far as clears it: the least of these, and `past` it, looked for `every` seconds, at so many radians a second. */
+export const SCRAP = Object.freeze({ first: 9, every: Object.freeze([8, 7, 6.5, 6]), tell: 1, each: 27, across: 14 * DEG, over: 8 * DEG, speed: Object.freeze([330, 560]), reach: 1300, far: 900, aim: 22 * DEG, damage: 18, wide: Object.freeze([8, 16]), spares: 380 });
+/**
+ * She turns in, bow to you, this often, for so long at the most or till she has fired `blasts`: at one between `near` and `far` of her. She
+ * creeps at `turns` till her bow is on them, by `on`, then closes at `speed`.
+ */
+export const TURNS_IN = Object.freeze({ first: 6, every: 22, long: 24, blasts: 2, near: 430, far: 1000, turns: 8, speed: 26, on: 40 * DEG });
+/** To bring her emitter round to one her own hull is between, she leans as far as clears it: the nearest of these to how she lies, and `past` it, looked for `every` seconds, at so many radians a second. */
 export const LEANS = Object.freeze({ tries: Object.freeze([0, 6, 12, 18, 24, 30, 36, 42].flatMap((d) => (d ? [d * DEG, -d * DEG] : [0]))), past: 2 * DEG, every: 0.5, rate: 9 * DEG });
 /** Her drums' mark is one within this of her. */
 const DRUM_REACH = 1100;
@@ -41,8 +44,8 @@ export const createBarge = () => ({
   turnIn: { wait: TURNS_IN.first, left: 0, blasts: 0 },
   lean: 0, wants: 0, comes: false, look: 0, // how far over she lies (+ her right side up), how far she would, whether that brings her emitter to bear, seconds till she looks again
   // Her holding beam: `mode` rest, finds, stands, holds; `t` seconds into it; `from` its mouth and `to` where its line ends, every step it shows; `fade` 1 to 0 after it.
-  beam: { mode: 'rest', wait: HOLD_BEAM.first, t: 0, who: null, held: null, from: new Vector3(), to: new Vector3(), aim: new Vector3(), trail: [], blocked: 0, strain: 0, hull: 0, fade: 0 },
-  // …her scrap guns: `tell` seconds left of their heat, and what is in the air, each blast `{ t, who, pieces: [{ at, vel, r, salt, gone }], hit }`.
+  grip: { mode: 'rest', wait: HOLD_BEAM.first, t: 0, who: null, held: null, from: new Vector3(), to: new Vector3(), aim: new Vector3(), trail: [], blocked: 0, strain: 0, hull: 0, fade: 0 },
+  // …her scrap guns: `tell` seconds left of their heat, and what is in the air, each blast `{ t, who, serial, pieces: [{ at, vel, r, salt, gone }] }`.
   scrap: { wait: SCRAP.first, tell: 0, who: null, blasts: [], serial: 0 },
   told: new Set(), // what of it you have met before (stormfortfight.js firstTime)
   did: [], // what she did since the world last asked: { what, pos, who }
@@ -57,13 +60,16 @@ const works = (part) => part.alive && !(part.stun > 0);
 const told = (ai, what, pos, who, more) => ai.did.push({ what, pos: pos.clone(), who, ...more });
 const lit = (beam) => beam.mode === 'finds' || beam.mode === 'stands' || beam.mode === 'holds';
 
-/** The least she must lie over (+ her right side up) for her emitter to see `at` past her own hull, or null with none that does. */
+/** How far she must lie over (+ her right side up) for her emitter to see `at` past her own hull: what is nearest to how she lies now; or null with nothing that does. */
 function leanFor(ship, at) {
   const part = emitterOf(ship), f = ship.flight, inHer = _b.copy(at).sub(f.position).applyQuaternion(_q.copy(f.quaternion).invert());
+  let best = null, least = Infinity;
   for (const lean of LEANS.tries) { // where they would stand to her, she so far over
-    if (bears(ship, part, _a.copy(inHer).applyQuaternion(_r.setFromAxisAngle(AFT, ship.ai.lean - lean)).applyQuaternion(f.quaternion).add(f.position), HOLD_BEAM.pad)) return lean + Math.sign(lean) * LEANS.past;
+    const to = lean + Math.sign(lean) * LEANS.past, off = Math.abs(to - ship.ai.lean);
+    if (off >= least || !bears(ship, part, _a.copy(inHer).applyQuaternion(_r.setFromAxisAngle(AFT, ship.ai.lean - lean)).applyQuaternion(f.quaternion).add(f.position), HOLD_BEAM.pad)) continue;
+    [best, least] = [to, off];
   }
-  return null;
+  return best;
 }
 
 /** Her controls this step: her legs past you, and every so often a turn in, bow on, for her scrap guns; leaning so that her emitter sees over her side. */
@@ -79,16 +85,16 @@ export function barge(ship, sim, dt, { ROLE_STATS, flyCourse, readTurn, target, 
   if (turnIn.left > 0) {
     turnIn.left -= dt;
     if (!able || off < TURNS_IN.near || turnIn.blasts >= TURNS_IN.blasts || turnIn.left <= 0) Object.assign(turnIn, { left: 0, wait: TURNS_IN.every });
-  } else if ((turnIn.wait -= dt) <= 0 && able && off > TURNS_IN.near * 1.25) Object.assign(turnIn, { left: TURNS_IN.long, blasts: 0 });
+  } else if ((turnIn.wait -= dt) <= 0 && able && off > TURNS_IN.near * 1.25 && off < TURNS_IN.far) Object.assign(turnIn, { left: TURNS_IN.long, blasts: 0 });
   const c = turnIn.left > 0
-    ? { ...uprightHelm(ship, sim, _to.divideScalar(off || 1), flight, 0), throttle: throttleFor(ship.flight, flight, TURNS_IN.speed), boost: false, fire: false }
+    ? { ...uprightHelm(ship, sim, _to.divideScalar(off || 1), flight, 0), throttle: throttleFor(ship.flight, flight, forwardOf(ship.flight.quaternion, _nose).angleTo(_to) < TURNS_IN.on ? TURNS_IN.speed : TURNS_IN.turns), boost: false, fire: false }
     : flyCourse(ship, sim, dt);
   return lie(ship, sim, dt, c, flight);
 }
 
 /** Her helm's controls `c` with her roll her own: over by what lets her emitter see its mark, level again without one. */
 function lie(ship, sim, dt, c, flight) {
-  const { ai } = ship, { beam } = ai, who = beam.held ?? beam.who, q = ship.flight.quaternion;
+  const { ai } = ship, { grip: beam } = ai, who = beam.held ?? beam.who, q = ship.flight.quaternion;
   const lean = Math.asin(clamp(rightOf(q, _right).y, -1, 1));
   ai.lean = lean;
   ai.look -= dt;
@@ -127,7 +133,7 @@ function rest(beam, wait) {
 const _way = new Vector3(), _end = new Vector3();
 /** Her holding beam a step on. */
 function stepBeam(ship, sim, dt, io) {
-  const { ai } = ship, { beam } = ai, part = emitterOf(ship), H = HOLD_BEAM;
+  const { ai } = ship, { grip: beam } = ai, part = emitterOf(ship), H = HOLD_BEAM;
   beam.fade = Math.max(0, beam.fade - dt / H.fades);
   /** Its line goes out, `why`; whoever it held is free. */
   const letGo = (why, wait = H.every[stageOf(ship) - 1]) => {
@@ -213,9 +219,9 @@ function stepBeam(ship, sim, dt, io) {
 
 /** A scatter in [0, 1), the same for the same blast and piece. */
 const hash = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
-/** Piece `i` of `blast` out of barrel `b`: its way in her own frame, into `out`; outward the farther out its barrel stands, so that none of them meets her prows. */
+/** Piece `i` of `blast` out of barrel `b`: its way in her own frame, into `out`; never so far out that it meets her prows, and over the barrels' heights they cross, so that there is no hole in the middle. */
 export function scrapWay(blast, b, i, out) {
-  const [x, y] = BARRELS[b], u = clamp((hash(i, blast * 3 + b) * 2 - 1) * 0.6 + x / 60, -0.65, 0.65), v = (hash(i, blast * 5 + b + 9) * 2 - 1) * 0.85 + (y + 4.6) / 30;
+  const [x, y] = BARRELS[b], u = clamp((hash(i, blast * 3 + b) * 2 - 1) * 0.75 - x / 60, -0.65, 0.65), v = (hash(i, blast * 5 + b + 9) * 2 - 1) * 0.85 - (y + 4.6) / 30;
   return out.set(Math.tan(SCRAP.across) * u, Math.tan(SCRAP.over) * v, -1).normalize();
 }
 /** Where barrel `b`'s mouth is in her own frame, in the world's units. */
@@ -238,7 +244,7 @@ function stepScrap(ship, sim, dt, io) {
           pieces.push({ at: barrelMouth(b, new Vector3()).applyQuaternion(quaternion).add(position), vel, r: SCRAP.wide[0] + (SCRAP.wide[1] - SCRAP.wide[0]) * hash(i, b + 17) ** 2, salt: i + b * SCRAP.each, gone: false });
         }
       });
-      scrap.blasts.push({ t: 0, who: scrap.who, pieces, hit: new Map(), serial });
+      scrap.blasts.push({ t: 0, who: scrap.who, pieces, serial });
       told(ai, 'scrap', mouth, scrap.who);
       Object.assign(scrap, { tell: 0, who: null });
       ai.turnIn.blasts++;
@@ -248,7 +254,7 @@ function stepScrap(ship, sim, dt, io) {
     if (scrap.wait <= 0) {
       const may = (f) => { const d = _a.copy(f.position).sub(mouth).length(); return d <= SCRAP.far && _a.dot(nose) >= d * Math.cos(SCRAP.aim); };
       const who = markFor(ship, sim, 'scrap', { seen: ai.seen, may });
-      if (who && !(ai.beam.held === who && who.flight.position.distanceTo(mouth) < SCRAP.spares)) {
+      if (who && !(ai.grip.held === who && who.flight.position.distanceTo(mouth) < SCRAP.spares)) {
         Object.assign(scrap, { tell: SCRAP.tell, who, wait: beatAfter(ship, 'scrap', SCRAP.every[stageOf(ship) - 1], sim.time, SCRAP.tell) });
         spend(ship, 'scrap');
         told(ai, 'winds', mouth, who);
@@ -269,7 +275,6 @@ function stepScrap(ship, sim, dt, io) {
         const l = _a.copy(p.at).sub(_p0).length(), along = clamp(_b.copy(s.flight.position).sub(_p0).dot(_a.divideScalar(l || 1)), 0, l);
         if (_b.addScaledVector(_a, -along).length() > p.r + io.radius(s)) return;
         p.gone = true;
-        b.hit.set(s.id, (b.hit.get(s.id) ?? 0) + 1);
         io.damage(s, SCRAP.damage, p.at.clone(), _a.copy(p.vel).normalize().negate().clone(), ship);
       });
       if (!p.gone) flying++;
@@ -309,7 +314,7 @@ export function stepBarge(ship, sim, dt, io) {
 
 /** Whether `barge`'s beam has a line lit at, or holds, ship `s`: { left: seconds till it fires, held }; null for neither. */
 export function beamOn(barge, s) {
-  const beam = barge?.role === 'barge' ? barge.ai.beam : null;
+  const beam = barge?.role === 'barge' ? barge.ai.grip : null;
   if (!beam || !lit(beam) || (beam.held ?? beam.who) !== s) return null;
   return { held: beam.mode === 'holds', left: beam.mode === 'holds' ? 0 : HOLD_BEAM.tell - beam.t };
 }

@@ -109,7 +109,7 @@ export const MARKER_HULL = 100;
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
 /** The prison barge's: the longest of all, round you and past you (see course.js and bargefight.js). */
-const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 640, round: (70 * Math.PI) / 180, moved: 700, run: 38, turn: 24, slow: 12, swing: 240, wide: 100, deck: Object.freeze([120, 160, 420]) });
+const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 520, round: (65 * Math.PI) / 180, moved: 500, run: 38, turn: 14, slow: 10, swing: 220, wide: 100, deck: Object.freeze([120, 160, 420]) });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed`, `spread` (degrees) and `boltRadius`: a role whose bolts fly faster,
@@ -395,7 +395,7 @@ export const ROLE_STATS = {
     holds: true, // its engines hold it against the bodies' pull
     arrives: Object.freeze({ near: 900, far: 1050, room: 560 }), // the whole of it in view
     course: BARGE_COURSE,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 7, pitchRate: 0.1, yawRate: 0.11, rollRate: 0.2, alignRate: 0.5 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 7, pitchRate: 0.1, yawRate: 0.14, rollRate: 0.2, alignRate: 0.8 },
   },
   rocketdrum: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   catchbeam: { class: 'structure', big: true, hull: 170, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
