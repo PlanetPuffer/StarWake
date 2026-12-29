@@ -11761,7 +11761,7 @@ export function createSim({
       sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
     };
     const fight = createStarwakeFight(sim, foe, {
-      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, before: sector.communed, inside: sector.mix.jump === true, plan, waits: sector.mix.gate === true, goesOn: sector.mix.story === true,
+      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, before: sector.communed, inside: sector.mix.jump === true, plan, waits: sector.mix.gate === true, goesOn: sector.mix.story === true, again: sector.mix.again === true,
       burn: (share) => drain(player, share * tuning.playerHull, foe.id),
       sears: (ship, share) => drain(ship, share * tuning.playerHull, foe.id),
       hunted: () => missileOn(foe, near),
@@ -11867,11 +11867,11 @@ export function createSim({
     return e;
   }
 
-  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, the way you look, and there is no other. */
+  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, the way you look, and there is no other. Flying it already, you are there in your own, as it is. */
   function boardStarwake(foe) {
     const f = player.flight, sets = 0.6; // (of its speed, as you take it over)
     endModules();
-    armAboard(shipStats({ ...startingProgress(ship.seed), side: ship.side }, 'starwake'), sim.loadout, player.consumables, null);
+    if (ship.id !== 'starwake') armAboard(shipStats({ ...startingProgress(ship.seed), side: ship.side }, 'starwake'), sim.loadout, player.consumables, null);
     f.position.copy(foe.flight.position);
     f.throttle = sets;
     forwardOf(f.quaternion, f.velocity).multiplyScalar(sets * playerParams.maxSpeed);
@@ -11888,7 +11888,7 @@ export function createSim({
       stands: () => sim.spawnBoss(forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(THE_GATE_AHEAD).add(player.flight.position), 'greatgate', undefined, true),
       opens(gate, pay) {
         const { kind, saved, total, won } = sim.mission;
-        payClear(pay, kind, { kind, saved, total, won, deduction: 0 });
+        payClear(pay, kind, { kind, saved, total, won, deduction: 0, ...(sim.mix.again && { again: true }) });
         deliver(supplyKind(), 'boss');
         openGate(false, gate);
       },

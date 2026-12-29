@@ -74,7 +74,7 @@ The owner's approved queue, in order. The first items are those above.
    flown together, even out their lengths by hull marks (stage 2 is short of 2:00).
 3. **Ground war** (`ground-war` §14): its place in a run (row 5). The spec's other rows (lost defences, towns, sieges, the
    Garage, your own vehicles and walker, the walker yard, hired pilots) follow; no start is named.
-4. **Chapter 5, after its sector** (built, `story-gate`): the berth, the shape in the sky, the ship behind the title, the sector offered again for the other sides.
+4. **Chapter 5, after its sector:** the berth and the sector offered again for the other sides are built (`story-berth`); the shape in the sky and the ship behind the title wait for the owner's pick of the drawings.
 5. **A defending satellite** over Cairn, and enemy ones over planets you attack: the owner's idea, a proposal is with
    them; nothing is written until they answer.
 6. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4).
