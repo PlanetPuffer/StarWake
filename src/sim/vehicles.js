@@ -13,7 +13,7 @@ import { atCoils } from './arcgun.js';
 import { meetsPair, pairAt } from './greatrockets.js';
 import { apart, layGun } from './hullboxes.js';
 import { hypot2 } from './hypot.js';
-import { gunPoint, pivotPoint, reaches, turnPivot } from './pivots.js';
+import { gunPoint, pivotPoint, easePivot, reaches, turnPivot } from './pivots.js';
 import { RAMP } from './lander.js';
 import { BAIL, COUNTS, createStalkers, lies } from './stalkers.js';
 import { rocketOf, salvoState, stepSalvo, breakSalvo } from './rocketsalvo.js';
@@ -491,7 +491,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** Turns gun mount `k` of `v` for `dt` toward `way` (null: straight ahead), and gives how far off it its barrel still points. */
   function lay(v, k, way, dt) {
     if (way) return turnPivot(v.ship, k, way, dt);
-    turnPivot(v.ship, k, (v.glance === 0 ? _ahead.set(0, 0, -1) : _ahead.set(-Math.sin(v.glance), 0, -Math.cos(v.glance))).applyQuaternion(v.ship.flight.quaternion), dt);
+    easePivot(v.ship, k, (v.glance === 0 ? _ahead.set(0, 0, -1) : _ahead.set(-Math.sin(v.glance), 0, -Math.cos(v.glance))).applyQuaternion(v.ship.flight.quaternion), dt);
     return Infinity;
   }
   /** Gun `g` of `v`'s muzzle (into `_from`), short of `at` where the barrel would reach past it, and that it has fired. */

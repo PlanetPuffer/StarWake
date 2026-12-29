@@ -168,7 +168,19 @@ function padGrid(pads) {
 export function createTerrain(plan, pads = [], field = null) {
   const r = createRng(plan.seed).fork('terrain');
   const n1 = createNoise3D(r.fork('a')), n2 = createNoise3D(r.fork('b'));
-  const f = (noise, x, z, scale, octaves) => fbm3(noise, x / scale, 0.37, z / scale, { octaves });
+  /** Gradient noise's fractal sum (core/noise.js `fbm3`, over the ground); where it can only come to less than `least`, `least`, as soon as that is sure. */
+  function f(noise, x, z, scale, octaves, least = -Infinity) {
+    const u = x / scale, v = z / scale, most = 2 - 2 ** (1 - octaves), sure = least * most - 1e-9;
+    let sum = 0, amp = 1, freq = 1, norm = 0;
+    for (let o = 0; o < octaves; o++) {
+      sum += amp * noise(u * freq, 0.37 * freq, v * freq);
+      norm += amp;
+      if (sum + most - norm < sure) return least; // (no octave to come is more than its share)
+      amp *= 0.5;
+      freq *= 2;
+    }
+    return sum / norm;
+  }
   const windX = Math.cos(plan.wind), windZ = Math.sin(plan.wind);
 
   const SHAPES = {
@@ -189,7 +201,7 @@ export function createTerrain(plan, pads = [], field = null) {
     desert(x, z) {
       const u = (x * windX + z * windZ) / 55 + 4 * f(n1, x, z, 500, 3);
       let h = 10 + 28 * (1 - Math.abs(Math.sin(u))) * (0.6 + 0.4 * f(n1, x + 3000, z, 800, 2));
-      const mesa = f(n2, x, z, 700, 4);
+      const mesa = f(n2, x, z, 700, 4, 0.3); // (most of it is flat, and a fight asks for a height hundreds of times a step)
       h += 150 * smooth(0.3, 0.36, mesa) + 25 * smooth(0.5, 0.55, mesa); // a plateau with a step on top
       return h;
     },
