@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { glowTexture, hullTexture } from './textures.js';
 import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozzleBright } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
-import { ROCK_LOOKS } from './mimicrock.js';
+import { buildMimic } from './geodestone.js';
 import { BROOD_CREATURES, CREATURES, animalHandle, creatureGeometry, creatureMaterial } from './creature.js';
 import { BLANCH } from './flesh.js';
 import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
@@ -277,15 +277,10 @@ export const flameMaterial = (color) => new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false,
 });
 
-/**
- * A palette's materials. A flesh palette's skin is smooth (no hull panels); a palette with a `rock` kind (a mimic)
- * draws its rock parts like the field's rocks of that kind.
- */
+/** A palette's materials. A flesh palette's skin is smooth (no hull panels). */
 export function materialsFor(palette) {
   const painted = (color) => paintedMaterial(palette.finish, color, palette.rim);
-  const rock = ROCK_LOOKS[palette.rock ?? 'rock'];
   return {
-    rock: new THREE.MeshStandardMaterial({ color: rock.tints[0], roughness: rock.roughness, metalness: rock.metalness }),
     body: painted(palette.body),
     accent: painted(palette.accent),
     patch: painted(palette.patch ?? palette.body),
@@ -347,7 +342,8 @@ function wearBeacon(ship, lit, top, radius) {
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
 export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false, builder, mirrored, host, seed } = {}) {
-  if (isKitPlan(plan, host)) { // yours, a wingman's, a rival's, a raider's, a boss's or a ground defence
+  if (plan.role === 'mimic' && !own) return buildMimic(plan, palette, { far: far && !ground, seed });
+  if (!own && isKitPlan(plan, host)) { // yours, a wingman's, a rival's, a raider's, a boss's or a ground defence
     const ship = buildPlayerShip(plan, palette, { elite, strobe, far: far && !ground, builder, mirrored, host, seed }); // (a defence is built at once: a site is stood whole)
     if (lit) wearBeacon(ship, lit, ship.userData.top, plan.radius);
     return ship;

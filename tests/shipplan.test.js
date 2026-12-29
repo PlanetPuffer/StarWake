@@ -81,7 +81,7 @@ test('noses point forward (-Z): guns sit ahead of engines', () => {
   }
 });
 
-test('the creatures are soft and alive: flesh palettes, no guns or engines, round shapes; a mimic is rock shards round a glowing core', () => {
+test('the creatures are soft and alive: flesh palettes, no guns or engines, round shapes; a mimic is shards round a glowing core', () => {
   for (let seed = 0; seed < 20; seed++) {
     assert.equal(pickPalette(createRng(seed), 'creature').finish, 'flesh');
     for (const role of CREATURES) {
@@ -91,10 +91,9 @@ test('the creatures are soft and alive: flesh palettes, no guns or engines, roun
       for (const x of p.parts) assert.ok(!['chamfer', 'plate', 'box'].includes(x.shape) || x.kind === 'eye', `${role} ${p.design}: a ${x.shape} ${x.kind}`);
     }
     const mimic = planShip(createRng(seed), 'mimic');
-    const shards = mimic.parts.filter((x) => x.shape === 'rock');
+    const shards = mimic.parts.filter((x) => x.kind === 'shard');
     const drawn = shards.reduce((n, s) => n + (s.mirror ? 2 : 1), 0);
     assert.ok(drawn >= 2, `${mimic.design}: ${drawn} shards`);
-    for (const s of shards) assert.ok(s.material === 'rock' && Number.isInteger(s.seed), 'a shard is rock, with its own shape seed');
     assert.ok(mimic.parts.some((x) => x.kind === 'core' && x.material === 'glow'), 'a core inside');
   }
 });

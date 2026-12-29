@@ -5,6 +5,7 @@
 //
 // A creature's state is a defence's (motion.js): `charge` (0 to 1) what it is about to do, `time` the seconds it has
 // breathed, `turrets[0]` its mount's yaw, pitch and kick, and `dead` (0 to 1) how far it has fallen once killed.
+import { geode } from './geode.js';
 import { BONE, DARK, FLANK, HEM, HORN, IVORY, LIGHT, PLUM, along, each, hash, mix, round, shellwork, turnAbout } from './shellparts.js';
 
 const clamp = (v) => Math.min(1, Math.max(0, v)), ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
@@ -168,7 +169,8 @@ const afloat = (size, beat, draw) => ({ ...shelled(0, 1, 1, size, 'type', beat, 
 export const SHELLED = Object.freeze({
   spitter: shelled(1.45, 4.654, 7.75, 2.6, 'fire', (charge, time) => 1 + 0.12 * breathOf({ time }, 1.9) + 0.3 * charge, spitter, { less: SMALLER, rest: 0.66, hinge: [0, 3, 0], guns: [[0, 3, -1.95]] }),
   hive: shelled(1.0, 3.3, 15, 5.5, 'vein', (charge, time) => 1 + 0.12 * breathOf({ time }, 1.4) + 0.7 * ease(charge), hive, { less: 1.09 }),
-  tallhive: shelled(1.8, 5.408, 15, 4.6, 'vein', (charge, time) => 1.05 + 0.12 * breathOf({ time }, 1.4) + 0.65 * ease(charge), tallhive, { less: 1.015 }),
+  tallhive: shelled(1.8, 5.408, 15, 4.6, 'vein', (charge, time) => 1.2 + 0.12 * breathOf({ time }, 1.4) + 0.5 * ease(charge), tallhive, { less: 1.015 }),
+  mimic: afloat(0.42, (charge, time) => 1.4 + 0.15 * breathOf({ time }, 3) - 0.3 * charge, geode),
   spore: afloat(0.55, (charge, time) => 2.6 + 0.7 * breathOf({ time }, 9), spore),
   eggsac: shelled(0.6, 3.956, 14, 5, 'vein', (charge, time) => 1.9 + 0.15 * breathOf({ time }, 1.4) + 1.1 * ease(charge), eggsac, { less: 1.02 }),
 });

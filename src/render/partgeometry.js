@@ -2,7 +2,6 @@
 // shields and modules, and the parts a capital or a boss hangs on itself.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { rockGeometry } from './mimicrock.js';
 
 const TUBE_SEGMENTS = 10, TUBE_SIDES = 6;
 
@@ -36,7 +35,6 @@ function shapeGeometry(part) {
       return new THREE.TorusGeometry(Math.max(tube, w / 2 - tube), tube, big ? 8 : 6, big ? 24 : 16).scale(1, h / w, 1);
     }
     case 'disc': return new THREE.CircleGeometry(0.5, 20).scale(w, h, 1);
-    case 'rock': return rockGeometry(part.seed).scale(w / 2, h / 2, d / 2);
     case 'tube': return tubeGeometry(part);
     case 'shell': return new THREE.SphereGeometry(0.5, 22, 6, ...part.cut).rotateX(Math.PI / 2).scale(w, h, d); // its pole along Z
     case 'plate': {

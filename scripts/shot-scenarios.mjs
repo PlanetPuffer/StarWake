@@ -1778,7 +1778,7 @@ const STILL_SPACE = `(() => {
   for (const a of sim.asteroids) if (a.pos.distanceTo(from) < 420 && a.pos.distanceTo(from) > 1) a.alive = false;
   ['mimic', 'jelly', 'spore', 'awake'].forEach((name, i) => {
     const e = sim.spawnEnemy(name === 'awake' ? 'mimic' : name, new V(from.x + (i - 1.5) * 90, from.y + 60, from.z - 200));
-    if (name === 'awake') { e.ai.mode = 'circle'; e.ai.timer = 1; }
+    if (name === 'awake') { e.hidden = false; e.ai.mode = 'circle'; e.ai.timer = 1; }
     still[name] = { pos: e.flight.position, radius: e.radius, ship: e };
   });
   return 'ok';
@@ -1795,6 +1795,39 @@ const STANDS = (name, say) => `(() => {
   ${say}
   u.setEngines(0);
   return '${name}';
+})()`;
+/** Eighty frames drawn, for what is built a little a frame (kitbuild.js buildSlices). */
+const MANY_FRAMES = `(() => { starwake.loop.setPaused(true); for (let i = 0; i < 80; i++) starwake.advance(0.02); return 'ok'; })()`;
+/** How light still creature `name` stands on the picture as it now is, by CIE lightness (0 to 100): what it covers and the ground behind it are told apart by drawing the frame without it. */
+const LIGHTNESS = (name) => `(() => {
+  const sw = starwake, it = window.__still['${name}'], from = sw.gfx.renderer.domElement, hide = [];
+  sw.gfx.scene.traverse((o) => { if (it.ship ? o.userData.setEngines && o.position.distanceTo(it.ship.flight.position) < 1 : o.name === 'siteStructures') hide.push(o); });
+  if (!hide.length) return 'FAIL: not drawn';
+  const w = Math.min(from.width, 640), h = Math.min(from.height, 480), page = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  const read = () => { sw.view.redraw(); page.drawImage(from, (from.width - w) / 2, (from.height - h) / 2, w, h, 0, 0, w, h); return page.getImageData(0, 0, w, h).data; };
+  const straight = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), light = (d, i) => { const y = 0.2126 * straight(d[i]) + 0.7152 * straight(d[i + 1]) + 0.0722 * straight(d[i + 2]); return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
+  const as = read(); for (const o of hide) o.visible = false;
+  const bare = read(); for (const o of hide) o.visible = true;
+  sw.view.redraw();
+  const own = [], ground = [], off = [];
+  for (let i = 0; i < as.length; i += 4) if (Math.abs(as[i] - bare[i]) + Math.abs(as[i + 1] - bare[i + 1]) + Math.abs(as[i + 2] - bare[i + 2]) > 18) { own.push(light(as, i)); ground.push(light(bare, i)); off.push(own.at(-1) - ground.at(-1)); }
+  const mean = (l) => (l.reduce((a, b) => a + b, 0) / l.length).toFixed(1), top = [...own].sort((a, b) => b - a).slice(0, Math.ceil(own.length / 10));
+  return '${name}: ' + own.length + ' pixels, lightness ' + mean(own) + ' on ' + mean(ground) + ', brightest tenth ' + mean(top) + ', stands off by ' + mean(off.map(Math.abs)) + ', its light in all ' + off.reduce((a, b) => a + Math.max(0, b), 0).toFixed(0);
+})()`;
+/** The mimic of STILL_SPACE, `open` of the way burst (0: asleep) with `say` done to its handle `u`, its middle `V`, radius `r`; seen from `off` radii, `turn` (radians) round from straight ahead of it. */
+const MIMIC = (open, off, turn, say = '') => `(() => {
+  const sw = starwake, { ship } = window.__still.mimic, c = sw.gfx.camera, V = c.position.constructor, r = ship.radius;
+  for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
+  let mesh = null;
+  sw.gfx.scene.traverse((o) => { if (o.userData.wake && o.position.distanceTo(ship.flight.position) < 1) mesh = o; });
+  if (!mesh) return 'FAIL: not drawn';
+  const u = mesh.userData;
+  u.state.charge = 0; u.fly(9, u.state); u.wake(${open}, 99); u.setGlow(${open} === 1 ? 1 : 0);
+  ${say}
+  u.setEngines(0);
+  c.position.copy(new V(Math.sin(${turn}), 0.35, -Math.cos(${turn})).normalize().multiplyScalar(r * ${off}).applyQuaternion(mesh.quaternion).add(mesh.position));
+  c.up.set(0, 1, 0); c.lookAt(mesh.position); c.updateMatrixWorld(); sw.view.redraw();
+  return u.version ? 'open ' + u.state.act : 'FAIL: its inside is not built yet';
 })()`;
 /** …by what the shot is called. */
 const STOOD = {
@@ -6977,7 +7010,7 @@ export const SCENARIOS = {
       return [
         ...launchRun(side, 9), ...invincible,
         ...(kinds.includes('ground') ? [...SURFACE('alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['spitter', 'eggsac', 'broadhive', 'tallhive', 'pod', 'spire']), { call: BY_FLOATING(`window.__still.pod`, 26) }, HUD_OFF, { shot: 'nest' }, { call: `(starwake.loop.setPaused(false), 'ok')` }] : []),
-        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
+        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { call: MANY_FRAMES }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
       ];
     },
   },
@@ -6992,6 +7025,34 @@ export const SCENARIOS = {
           ...Object.entries(STOOD).flatMap(([as, say]) => [by(name, 2.7, 0.62), { call: STANDS(name, say) }, by(name, 2.7, 0.62), HUD_OFF, { shot: `${name}-${as}` }]),
           { call: STANDS(name, '') }, by(name, 14, 0.5), HUD_OFF, { shot: `${name}-far` },
         ]),
+      ];
+    },
+  },
+  'still-light': {
+    describe: "how light the Bloom's rooted creatures, its spore and a mimic awake stand against what is behind them, from where they are fought, in figures (each line's answer): BIOMES=alien,lava, KINDS=ground,space, ROUND=4 sides of each. For a change to their paint or light, here and in a checkout of the base",
+    steps: ({ side, seed }) => {
+      const kinds = (process.env.KINDS ?? 'ground,space').split(','), sides = Number(process.env.ROUND ?? 4), off = { spitter: 13, eggsac: 12, broadhive: 12, tallhive: 12, pod: 25, spire: 12, spore: 60, mimic: 16 };
+      const seen = (name) => Array.from({ length: sides }, (_, k) => [{ call: BY_FLOATING(`window.__still['${name}']`, off[name], 0.4 + (k * 2 * Math.PI) / sides, name === 'spore' || name === 'mimic' ? 0.25 : 0.6) }, HUD_OFF, { call: LIGHTNESS(name) }]).flat();
+      return [
+        ...launchRun(side, 9), ...invincible,
+        ...(kinds.includes('ground') ? (process.env.BIOMES ?? 'alien,lava').split(',').flatMap((biome) => [...SURFACE(biome), CALM, { call: STILL_ROW }, { call: MANY_FRAMES }, ...['spitter', 'eggsac', 'broadhive', 'tallhive', ...(biome === 'alien' ? ['pod', 'spire'] : [])].flatMap(seen), { shot: biome }]) : []),
+        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { call: `(window.__still.mimic = window.__still.awake, 'ok')` }, { call: MANY_FRAMES }, ...['spore', 'mimic'].flatMap(seen), { shot: 'space' }] : []),
+      ];
+    },
+  },
+  mimic: {
+    describe: 'a wild mimic among its field (--gpu --sheet): asleep, bursting, awake, about to bite, struck, from beside and behind and from the usual distance asleep and awake; STUFF=rock (ice, metal, carbon), ENV=belt (ringed, nebula, corona)',
+    sheet: { columns: 5, kb: 900 },
+    steps: ({ side, seed }) => {
+      const stuff = process.env.STUFF ?? 'rock', env = process.env.ENV ?? 'belt', shots = {
+        asleep: [0, 3.2, 0.6], bursting: [0.35, 3.2, 0.6], awake: [0.8, 3.2, 0.6], biting: [1, 3.2, 0.3], struck: [0.8, 3.2, 0.6, 'u.setStruck(new V(-0.45, 0.3, -0.5).multiplyScalar(r)); u.fly(0.1, u.state);'],
+        beside: [0.8, 3.2, 1.6], behind: [0.8, 3.2, 2.7], 'asleep-usual': [0, 16, 0.6], 'awake-usual': [0.8, 16, 0.6], 'biting-usual': [1, 16, 0.3],
+      };
+      return [
+        ...launchRun(side, 9), ...invincible,
+        { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(env, stuff, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) },
+        { settle: 3 }, { call: STILL_SPACE }, { call: MANY_FRAMES }, { call: `(starwake.loop.setPaused(true), 'ok')` },
+        ...Object.entries(shots).flatMap(([shot, how]) => [{ call: MIMIC(...how) }, HUD_OFF, { shot }]),
       ];
     },
   },

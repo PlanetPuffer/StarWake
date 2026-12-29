@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { grain } from './stones.js';
 
 /** A piece's two colours in each stuff: crust, and heart; none so pale that it glows under a near star, as a pickup does. */
-const TONES = {
+export const PIECE_TONES = {
   rock: [[0.34, 0.30, 0.26], [0.50, 0.33, 0.20]], ice: [[0.42, 0.50, 0.55], [0.17, 0.34, 0.46]],
   metal: [[0.30, 0.26, 0.24], [0.40, 0.40, 0.42]], carbon: [[0.15, 0.145, 0.15], [0.28, 0.25, 0.22]],
 };
@@ -34,7 +34,7 @@ export function createPieces(count, stuff, rng, { attributes = {}, uniforms = {}
   for (const [name, [values, size]] of Object.entries(attributes)) geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(values), size));
   geometry.instanceCount = count;
   const u = { ...uniforms, uTime: { value: 0 }, uShip: { value: new THREE.Vector3() }, uGrain: { value: grain.texture } };
-  const cold = stuff === 'ice', [crust, heart] = TONES[stuff].map((c) => `vec3(${c.join()})`);
+  const cold = stuff === 'ice', [crust, heart] = PIECE_TONES[stuff].map((c) => `vec3(${c.join()})`);
   const material = new THREE.MeshStandardMaterial({ flatShading: true, roughness: cold ? 0.62 : stuff === 'metal' ? 0.5 : 0.9, metalness: stuff === 'metal' ? 0.6 : 0 });
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);

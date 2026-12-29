@@ -128,7 +128,7 @@ export function createStone(stuff, seed, { details, face = FACE, comet = false, 
   const place = new THREE.Vector3((seed * 1.37) % 19, (seed * 2.11) % 23, (seed * 0.71) % 17), uShape = { value: null };
   const skin = cube({ uShape }, SKIN, { ...CUBE, face }), looks = cube({ uShape }, LOOK, { ...CUBE, face });
   const geometries = details.map(unshaped), material = stoneMaterial(stuff, comet, { skin, looks }, more);
-  let shaped = false;
+  let shaped = false, alone = null;
   function shape(renderer, sculpted) {
     const far = details.map((detail) => cornersOf(renderer, sculpted, detail)), sorted = far[0].slice().sort(), outer = sorted[Math.floor(sorted.length * OUTER)];
     geometries.forEach((g, k) => {
@@ -145,6 +145,7 @@ export function createStone(stuff, seed, { details, face = FACE, comet = false, 
   const letGo = () => { skin.dispose(); looks.dispose(); };
   return {
     geometries, material,
+    alone: () => (alone ??= stoneMaterial(stuff, comet, { skin, looks }, more)),
     bake(renderer) {
       bakeGrain(renderer);
       if (shaped && skin.drawnIn(renderer) && looks.drawnIn(renderer)) return;
@@ -159,7 +160,7 @@ export function createStone(stuff, seed, { details, face = FACE, comet = false, 
       sculpted.dispose();
     },
     letGo,
-    dispose() { letGo(); material.dispose(); for (const g of geometries) g.dispose(); },
+    dispose() { letGo(); material.dispose(); alone?.dispose(); for (const g of geometries) g.dispose(); },
   };
 }
 
@@ -167,15 +168,15 @@ export function createStone(stuff, seed, { details, face = FACE, comet = false, 
 const SEEDS = { rock: [83, 85, 122, 11, 35, 130], ice: [58, 77, 69, 141, 92, 148], metal: [83, 35, 79, 122, 46, 14], carbon: [133, 115, 120, 137, 72, 85] };
 const stock = new Map(); // stuff → its stones, and how many fields draw them
 /**
- * The field's STONES stones of `stuff`, made once and kept: a rock's `fine` and `plain` shapes, its material and its
- * `bake`. `release()` when done with them; their maps go only as another stuff is asked for.
+ * The field's STONES stones of `stuff`, made once and kept: a rock's `fine` and `plain` shapes, its material (`alone`: one
+ * for a mesh by itself, so that three does not change the field's from one to the other and back in every frame) and its `bake`. `release()` when done with them; their maps go only as another stuff is asked for.
  */
 export function takeStones(stuff) {
   for (const [other, held] of stock) if (other !== stuff && held.users === 0) for (const s of held.stones) s.letGo();
   if (!stock.has(stuff)) {
     stock.set(stuff, { users: 0, stones: Array.from({ length: STONES }, (_, v) => {
       const s = createStone(stuff, SEEDS[stuff][v], { details: [FINE, PLAIN] });
-      return { fine: s.geometries[0], plain: s.geometries[1], material: s.material, bake: s.bake, letGo: s.letGo };
+      return { fine: s.geometries[0], plain: s.geometries[1], material: s.material, get alone() { return s.alone(); }, bake: s.bake, letGo: s.letGo };
     }) });
   }
   const held = stock.get(stuff);

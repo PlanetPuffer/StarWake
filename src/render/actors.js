@@ -264,9 +264,11 @@ const LOOKS = {
   gear(ship, mesh, t) { // its hub sparks while it is jammed
     mesh.userData.setGlow(ship.jam > 0 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.15);
   },
-  mimic(ship, mesh, t) {
-    if (ship.hidden) mesh.userData.setGlow(0, 0); // dark seams: a rock like any other
-    else mesh.userData.setGlow(ship.ai.mode === 'lunge' ? 0.25 + 0.1 * Math.sin(t * 20) : 0.04 + 0.03 * Math.sin(t * 3), 0.12); // its core is big: a dim glow through the seams
+  mimic(ship, mesh, t, now, dt) {
+    if (!mesh.userData.wake) return; // your own
+    const lunges = ship.ai.mode === 'lunge'; // asleep, a rock like any other; awake it stands open, wider and brighter as it lunges
+    mesh.userData.wake(ship.hidden ? 0 : lunges ? 1 : 0.8 + 0.05 * Math.sin(t * 3), dt);
+    mesh.userData.setGlow(lunges ? 1 : 0);
   },
   veilwing(ship, mesh, t) {
     mesh.userData.setCloak(veilOpacity(ship, t)); // veiled, a shimmer and its rim
@@ -423,7 +425,7 @@ function toLocal(flight, p) {
  * `beforeStep()` before every sim step. `poseOf(ship)` is where a ship is drawn, `meshOf(ship)` its mesh (or null),
  * `shade`, a planet's shadows, for what lies on its ground to wear (groundshade.js). `soloPlayer()` hides all but the player's ship, and `dispose()` takes everything away and frees it.
  */
-export function* buildActors(sim, root, shade = null) {
+export function* buildActors(sim, root, shade = null, bake = null) {
   const group = new THREE.Group();
   group.name = 'actors';
   root.add(group);
@@ -701,6 +703,7 @@ export function* buildActors(sim, root, shade = null) {
     const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded || Boolean(ship.ai?.walker), far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
     if (ship.pieces?.lost > 0) mesh.userData.lose(ship.pieces.list.filter((p) => p.off).map((p) => p.name)); // one a rider has fused: grown over, not mended
     if (ship.plates) mesh.userData.setPlates(ship.plates); // those shot off in a sector before
+    if (bake) mesh.userData.drawStone?.(bake); // (a mimic's)
     if (ship.lander?.off.size > 0) mesh.userData.lose(landerLook.gone(ship.lander));
     if (ship.ai?.gone?.length > 0) mesh.userData.lose(ship.ai.gone); // (a command crawler's: warcrawler.js)
     if (ship.ai?.walker?.off.size > 0) mesh.userData.lose(stalkers.gone(ship));
@@ -786,6 +789,7 @@ export function* buildActors(sim, root, shade = null) {
         effects.arrivalFlash(ev.pos, ev.radius);
         ordnance.ripple(ev.pos, ev.radius * RIPPLE_RADII);
         break;
+      case 'mimicWake': effects.debris(ev.pos, 8, ships.get(ev.id)?.ship.palette.rock); break; // its stone bursts
       case 'stalkerLeap': effects.debris(ev.pos, 5); break;
       case 'stalkerLand': effects.debris(ev.pos, 9); break;
       case 'standDown': effects.debris(ev.pos, 9); effects.explosion(ev.pos, 6); break;
@@ -1140,7 +1144,7 @@ export function* buildActors(sim, root, shade = null) {
         }
         if (ship.guarding) thornLight(entry, dt, effects);
         if (ship.role === 'warden') wardenSigns(entry, dt, sim.terrain, effects);
-        if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
+        if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time, dt);
         if (ship.ai?.walker) stalkers.update(entry, dt, time, sim.terrain?.surfaceAt ?? null);
         mesh.userData.setLit?.(!ship.hidden); // a command drone's lantern
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
