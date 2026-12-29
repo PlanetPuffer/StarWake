@@ -1354,7 +1354,7 @@ Before the ground near it left you be, a weak hand at sector 8 won far less ofte
 
 ### Row 5, first half: the front line is won and lost (ground-front, under way)
 
-Behind the same key (Tab+PgUp). Not finished: the bands and the tuning, the pay, the horn's measured loudness.
+Behind the same key (Tab+PgUp). Not finished: the bands, the tuning and the pay.
 
 - **Waves** (`src/sim/warforces.js`, over `waves.js`): section 3's squads by role and sector in 3d's waves. The first wave, two squads a side, stands on the ground. A wave is told by an event as its breath begins, and in that breath no new fliers of theirs come.
   Kinds: tanks and flak tanks first, siege guns and racks from the second wave, the heavy ones from the third; whoever has come least is next. The squads without end are gone from the game; tests that ask something of a battle under way hand it an army that never runs out (`ENDLESS`, `tests/groundwarkit.js`).
