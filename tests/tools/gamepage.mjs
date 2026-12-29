@@ -1077,10 +1077,10 @@ const CLOUDED = (seconds) => `${STAGE(SKIES.blue, 1.0)} { warships.boss('stormfo
     const at = f.position.clone(); b.dmg.hull = 0.33 * b.dmg.hullMax; for (let i = 0; i < ${seconds} * 60; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); starwake.advance(1 / 60); } warships.view({ eye: [214, 70, -512], look, fov: 62 }); }`;
 /** Its chain `seconds` in, on its way from you over five small rocks. */
 const CHAINED = (seconds) => `${STAGE(SKIES.blue, 1.0)} { warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, f = sim.player.flight, look = [0, 0, 0]; sim.invincible = true; b.ai.wait = Infinity; warships.hold([150, 40, -420], look, 20);
-    const at = f.position.clone(), rocks = [1, 2, 3, 4, 5].map((k) => ({ alive: true, radius: 6, pos: at.clone().add(new warships.THREE.Vector3(-70 * k, 18 * (k % 2), 45 * k)) }));
+    const at = f.position.clone(), rocks = [1, 2, 3, 4, 5].map((k) => ({ alive: true, radius: 6, pos: at.clone().add(new warships.THREE.Vector3(-70 * k, 18 * (k % 2), -12 * k)) }));
     b.phase = 2; Object.assign(b.ai, { phase: 2, next: 0, wait: 0 });
     for (let i = 0; i < ${seconds} * 60; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sim.obstacleGrid.clear(); for (const r of rocks) sim.obstacleGrid.insert(r, r.pos, r.radius); starwake.advance(1 / 60); if (i === 2) b.ai.wait = Infinity; }
-    warships.view({ eye: [214, 70, -512], look: [20, 40, -330], fov: 62 }); }`;
+    warships.view({ eye: [60, 130, -690], look: [0, 30, -400], fov: 62 }); }`;
 const STORMED = (what, phase, n, eye) => `${STAGE(SKIES.blue, 1.0)} { warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, f = sim.player.flight, look = [0, 0, 0]; sim.invincible = true; b.ai.wait = Infinity; warships.hold([150, 40, -420], look, 20);
     const at = f.position.clone(), way = b.flight.position.clone().sub(at).setLength(20), fly = (k) => { for (let i = 0; i < k; i++) { f.position.copy(at); f.velocity.copy(way); starwake.advance(1 / 60); } };
     b.phase = ${phase}; Object.assign(b.ai, { phase: ${phase}, next: ${what}, wait: 0 }); fly(1); b.ai.wait = Infinity; fly(${n}); warships.view({ eye: ${eye}, look, fov: 62 }); }`;

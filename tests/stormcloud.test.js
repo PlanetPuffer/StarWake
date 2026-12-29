@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { GREAT, STRIKE, THUNDER, clearOf, cloudWide, inCloud } from '../src/sim/stormcloud.js';
 import { BUBBLE, SPEAR, bubbleTakes } from '../src/sim/stormfortfight.js';
+import { warned } from '../src/sim/bossquarry.js';
+import { bossSim } from './bossquarrykit.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const did = (events, what) => events.filter((e) => e.type === 'storm' && e.what === what);
@@ -113,11 +115,11 @@ test('a coil shot away before its strike takes the strike with it', () => {
   assert.ok(cut && !cut.struck);
 });
 
-test('its cloud weakens fire from outside, and spent, all of it lands, from anywhere; then its round begins again', () => {
+test('its cloud weakens fire from outside, and spent, all of it lands, but from far off; then its round begins again', () => {
   const { boss, fly } = met(), from = () => boss.flight.position.clone().add(OUT()), whole = bubbleTakes(boss, from());
-  let least = 1, most = 0;
-  const { events } = fly(OUT, LONGEST, () => { if (boss.ai.thunder?.ended === null) least = Math.min(least, bubbleTakes(boss, from())); if (boss.ai.spent > 0) most = bubbleTakes(boss, from()); });
-  assert.ok(Math.abs(least - THUNDER.shade * whole) < 1e-6 && most === 1);
+  let least = 1, most = 0, far = 0;
+  const { events } = fly(OUT, LONGEST, () => { if (boss.ai.thunder?.ended === null) least = Math.min(least, bubbleTakes(boss, from())); if (boss.ai.spent > 0) { most = bubbleTakes(boss, from()); far = bubbleTakes(boss, boss.flight.position.clone().add(new Vector3(0, 0, BUBBLE.most + 5))); } });
+  assert.ok(Math.abs(least - THUNDER.shade * whole) < 1e-6 && most === 1 && Math.abs(far - BUBBLE.far) < 1e-6);
   assert.equal(did(events, 'spent').length, 1);
   const after = fly(OUT, THUNDER.spent + 3).events;
   assert.equal(boss.ai.thunder, null);
@@ -140,4 +142,24 @@ test('its cloud rolls out no faster than a boost outruns, and holds its edge', (
   assert.ok(was === THUNDER.wide && fastest < 340, fastest.toFixed(0));
   assert.ok(inCloud(boss, boss.flight.position.clone().add(OUT())) && !inCloud(boss, boss.flight.position.clone().add(FAR())));
   assert.ok(SPEAR.reach > THUNDER.eye);
+});
+
+test('one in four of its strikes is for a wingman in the cloud, who is warned; and any of them hits whoever is on its way', () => {
+  const sim = bossSim({ boss: 'stormfort', number: 8, wing: 2, mates: 2, seed: 2 }), boss = landed(sim.boss), me = sim.player, all = [me, ...sim.wing];
+  sim.invincible = false;
+  sim.obstacleGrid.clear();
+  boss.dmg.hull = 0.33 * boss.dmg.hullMax;
+  const places = [new Vector3(0, 40, 450), new Vector3(420, 60, -120), new Vector3(-420, 60, -120)], lost = [0, 0, 0], meant = { you: 0, mates: 0 };
+  let warnedOf = 0;
+  for (let i = 0; i < LONGEST / DT; i++) {
+    for (const e of sim.enemies) if (e !== boss && e.mount?.host !== boss) e.alive = false;
+    all.forEach((s, k) => { s.flight.position.copy(boss.flight.position).add(places[k]); s.flight.velocity.set(0, 0, 0); s.dmg.hull = s.dmg.hullMax; });
+    const had = all.map(layers);
+    sim.step(DT, controls(sim, { throttle: -1 }));
+    all.forEach((s, k) => { lost[k] += Math.max(0, had[k] - layers(s)); });
+    for (const e of [...did(sim.drainEvents(), 'vein')]) meant[e.mate ? 'mates' : 'you']++;
+    if (sim.wing.some((w) => warned(boss, w, sim.time))) warnedOf++;
+  }
+  assert.ok(meant.mates >= 1 && meant.mates < meant.you, JSON.stringify(meant));
+  assert.ok(warnedOf > 0 && lost[0] > 0 && lost[1] + lost[2] > 0, JSON.stringify({ warnedOf, lost }));
 });

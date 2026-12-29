@@ -22,7 +22,7 @@ const FORK_POINTS = (TWIG + 1) + TWIGS * (SPRIG + 1), POINTS = KINKS + 1 + FORKS
 const BOLTS = 6;       // struck and still seen at once
 const WIRE = 20;
 const WAVES = 10;
-const POOL = 15, CATCHES = 30; // the gas gathers this wide where it ends, a chain's, that takes whoever is near it
+const POOL = 15, CATCHES = 24; // the gas gathers this wide where it ends, a chain's, that takes whoever is near it
 const KEEP_HEADS = [...CROWN_HEADS, SPIRE_HEAD];
 const BLAST = 60;      // puffs of gas in a pulse
 const BALL_LOOK = 7;   // half as wide as a ball of lightning is drawn
@@ -275,7 +275,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
 
   /** Bolt, arc or chain `b`: its gas on its way and where it ends, its coil's head as it charges; then its lightning, once. */
   function bolt(b, time) {
-    const seed = b.serial * 13 + 1, before = -b.t, laid = b.of.grow + b.hold, pool = b.of === CHAIN ? CATCHES : POOL;
+    const seed = b.serial * 13 + 1, before = -b.t, laid = b.of.grow + b.hold, chained = b.of === CHAIN, pool = chained ? CATCHES : POOL;
     if (before > laid) return; // the last phase's second waits its turn
     if (!b.to) {
       const grown = Math.min(1, (laid - before) / (0.6 * b.of.grow)), held = Math.max(0, 1 - before / b.hold), n = Math.max(1, Math.round(WAY * grown));
@@ -285,7 +285,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       glow(b.from, 12 + 14 * held, 0.5 + 0.8 * held);
       if (grown === 1) for (let i = 0; i < 4; i++) { // where it will strike
         _p.set(rnd(seed, 200 + i) - 0.5, rnd(seed, 210 + i) - 0.5, rnd(seed, 220 + i) - 0.5).multiplyScalar(pool * 0.8).add(b.mark);
-        glow(_p, pool * (0.7 + 0.5 * held), 0.35 + 0.3 * held, i / 4);
+        glow(_p, pool * (0.7 + 0.5 * held), (0.35 + 0.3 * held) * (chained ? 0.4 : 1), i / 4);
       }
       return;
     }
@@ -334,9 +334,9 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
           _a.x += sway * Math.sin(u * 9 + time * 3.1 + seed); _a.y += sway * Math.sin(u * 7 - time * 2.7 + i * 2); _a.z += sway * Math.cos(u * 8 + time * 2.3 + i * 3);
           _a.toArray(piece, k * 3);
         }
-        ribbon(piece, 0, PIECE, 4 + 2 * held, come * (0.6 + 1.1 * held), { kind: WAY_LAID });
-        ribbon(piece, 0, PIECE, 0.09, come * (0.15 + 0.5 * held), { most: 1.4 });
-        glow(_p, 10 + 6 * held, come * (0.3 + 0.5 * held));
+        ribbon(piece, 0, PIECE, 6 + 2 * held, come * (0.9 + 1.1 * held), { kind: WAY_LAID });
+        ribbon(piece, 0, PIECE, 0.09, come * (0.1 + 0.3 * held), { most: 1.2 });
+        glow(_p, 10 + 4 * held, come * (0.2 + 0.4 * held));
       }
       _y.copy(_p);
     }

@@ -238,9 +238,9 @@ test('its walls let go as the ring runs up', () => {
   assert.ok(wall.t >= wall.end && rodsOf(sim).every((r) => !r.alive));
 });
 
-test('its ring does not run up for a ship past where its front comes: a bolt instead, and two at once so far off', () => {
+test('its ring does not run up for a ship past where its front comes: a run of three bolts instead', () => {
   const { boss, events } = surged(new Vector3(0, 0, 640));
   assert.equal(did(events, 'spin').length, 0);
-  assert.equal(did(events, 'bolt').length, 2);
+  assert.equal(did(events, 'bolt').length, 3);
   assert.equal(boss.ai.surge, null);
 });

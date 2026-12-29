@@ -18,9 +18,9 @@ const DRIFT = 12;          // farther off than its phase's range it drifts after
 
 /** Its round in each phase, `long` seconds and then again: `[seconds in, what, how many at once]`. What goes for a wingman in your place is over and above yours (bossquarry.js beatAfter). */
 export const ROUNDS = Object.freeze([
-  { long: 18, at: [[0, 'spear'], [2.4, 'surge'], [7.2, 'wall'], [9, 'bolt'], [10.8, 'balls'], [13, 'bolt'], [14.6, 'spear'], [16.4, 'bolt']] },
-  { long: 20, at: [[0, 'chain'], [2.6, 'wall'], [4.4, 'spear'], [6.2, 'bolt'], [8, 'balls'], [9.8, 'chain'], [12.2, 'spear'], [13.8, 'bolt'], [15.6, 'surge']] },
-  { long: 21, at: [[0, 'spear', 2], [2, 'chain'], [4.4, 'wall'], [6, 'spear', 2], [7.8, 'bolt', 2], [9.8, 'balls'], [11, 'bolt'], [12.6, 'spear', 2], [14.4, 'chain'], [16.8, 'surge']] },
+  { long: 18.4, at: [[0, 'spear'], [2.4, 'surge'], [6.8, 'spear'], [8.8, 'bolt'], [10.8, 'wall'], [12.6, 'balls'], [14, 'bolt'], [16.2, 'bolt']] },
+  { long: 19.4, at: [[0, 'chain'], [2.6, 'wall'], [4.4, 'spear'], [6.4, 'bolt'], [8.2, 'balls'], [9.6, 'chain'], [11.8, 'spear'], [13.6, 'bolt'], [15, 'surge']] },
+  { long: 22, at: [[0, 'spear', 2], [3.4, 'chain'], [5.6, 'wall'], [7, 'spear', 2], [9.4, 'bolt', 2], [11, 'balls'], [12.2, 'chain'], [14, 'spear', 2], [16.8, 'bolt'], [18.2, 'surge']] },
 ]);
 const FIRST = 2;     // seconds before its first round…
 const CHANGES = 1.2; // …and before a new phase's
@@ -41,13 +41,14 @@ export const BALL = Object.freeze({ count: 2, speed: 78, turn: 0.9, life: 9, dam
  * by so much a second. It does `damage` to each ship once, and shoves it out by `shove`.
  */
 export const SURGE = Object.freeze({ spin: 3, rim: 222, speed: 170, life: 3.2, deep: 14, thick: 14, spreads: 20, damage: 26, shove: 60 });
-const SURGE_FAR = Math.hypot(SURGE.rim, SURGE.speed * SURGE.life); // its front gets this far from its middle: for nobody nearer, its ring stays as it is
+const SURGE_FAR = Math.hypot(SURGE.rim, SURGE.speed * SURGE.life); // its front gets this far from its middle: with nobody nearer, its ring stays as it is…
+const RUN = 3; // …and a run of so many bolts comes instead, as in place of a dart for whoever is past its phase's range
 /**
  * Its bubble, `radius` across its half: what is fired from outside it does `takes` of its harm to the fort's hull, and evenly
  * more with every great coil lost; with the last it bursts. From inside all of it lands. The farther off, the more it turns
  * aside: past `near` from its middle that share falls, to `far` of it at `most`.
  */
-export const BUBBLE = Object.freeze({ radius: 262, takes: 0.76, near: 480, most: 640, far: 0.5 });
+export const BUBBLE = Object.freeze({ radius: 262, takes: 0.75, near: 480, most: 580, far: 0.3 });
 /** The lane between its keep and its ring, where its arcs are for whoever flies: this far out at most, and this far up or down. */
 const LANE = Object.freeze({ out: 200, up: 60, wall: 158, lip: 45 }); // …where the ring's inner wall is, and how far over or under its middle an arc may meet it
 /** An arc: a bolt from a coil round the keep, across the lane through where they will be, to the ring's wall. One every `every`, by phase. */
@@ -100,13 +101,14 @@ export const inBubble = (ship, p) => p.distanceTo(ship.flight.position) < BUBBLE
 export const inLane = (ship, p) => Math.abs(p.y - ship.flight.position.y) < LANE.up && Math.hypot(p.x - ship.flight.position.x, p.z - ship.flight.position.z) < LANE.out;
 /** The share of a hit on its hull that lands, fired from `from` (none: nobody knows where). */
 export function bubbleTakes(ship, from) {
-  if (ship.ai.spent > 0 || (from && inBubble(ship, from))) return 1;
+  if (from && inBubble(ship, from)) return 1;
   let coils = 0, lost = 0;
   for (const p of ship.parts) if (p.role === 'stormcoil') {
     coils++;
     if (!p.alive) lost++;
   }
-  const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, takes = BUBBLE.takes * (1 + (BUBBLE.far - 1) * off);
+  const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, far = 1 + (BUBBLE.far - 1) * off, takes = BUBBLE.takes * far;
+  if (ship.ai.spent > 0) return far; // its bubble is down, but for what the clearing cloud turns aside
   return (takes + ((1 - takes) * lost) / coils) * (storming(ship.ai.thunder) ? THUNDER.shade : 1); // its cloud is in the way
 }
 /** Whether `at` (from its middle) is in one of its gates, with a roof over it and a wall on each side. */
@@ -162,10 +164,10 @@ function gunLost(ship, f) {
   return lost;
 }
 
-/** What its round has due, `what`, two at once if `twice`, begun at whom it is for: the attack that was, or null with none: nobody it may go for, or a dart whose gun you shot away. */
-function begin(ship, sim, what, twice, seen, wayOf) {
+/** What its round has due, `what`, `many` at once, begun at whom it is for: the attack that was, or null with none: nobody it may go for, or a dart whose gun you shot away. */
+function begin(ship, sim, what, many, seen, wayOf) {
   const { ai } = ship, pos = new Vector3(), off = (f) => f.position.distanceTo(ship.flight.position);
-  if (what === 'surge' && !(seen && off(sim.player.flight) < SURGE_FAR) && !sim.wing.some((w) => fairGame(w, sim) && off(w.flight) < SURGE_FAR)) what = 'bolt';
+  if (what === 'surge' && !(seen && off(sim.player.flight) < SURGE_FAR) && !sim.wing.some((w) => fairGame(w, sim) && off(w.flight) < SURGE_FAR)) [what, many] = ['bolt', RUN];
   if (what === 'surge') {
     ai.walls.forEach(letGo);
     ai.surge = { t: -SURGE.spin, met: new Set(), serial: ++ai.serial };
@@ -176,7 +178,8 @@ function begin(ship, sim, what, twice, seen, wayOf) {
   const catches = (f) => !speared(ship, f) && gunFor(ship, f) !== null;
   if (what === 'spear' && !(seen && catches(sim.player.flight))) {
     if (gunLost(ship, sim.player.flight)) return null;
-    what = 'bolt'; // with you where no wire reaches, or on one, a dart is a bolt
+    what = 'bolt'; // with you where no wire reaches, or on one, a dart is a bolt…
+    if (off(sim.player.flight) > phaseOf(ship).range) many = RUN; // …and far off, where nothing else would trouble you, a run of them
   }
   if (what === 'wall') {
     const who = markFor(ship, sim, 'wall', { seen, may: (f) => !speared(ship, f) && within(WALL.far)(f) }), wall = who && layWall(ship, ...wayOf(who, LIVE + WALL.room), who);
@@ -189,7 +192,7 @@ function begin(ship, sim, what, twice, seen, wayOf) {
   }
   if (what === 'spear') {
     const who = markFor(ship, sim, 'spear', { seen, may: catches });
-    for (const late of twice ? [0, SPEAR.second] : [0]) {
+    for (const late of many > 1 ? [0, SPEAR.second] : [0]) {
       const part = gunFor(ship, who.flight);
       if (part) ai.spears.push({ part, who, mode: 'aim', t: 0, on: 0, tell: SPEAR.tell + late, speed: SPEAR.speed[ai.phase - 1], beat: 0, pos: gunPoint(part, 0, new Vector3()), vel: new Vector3() });
     }
@@ -212,8 +215,9 @@ function begin(ship, sim, what, twice, seen, wayOf) {
         ai.chains.push(chain);
         pointsAt(sim, part ?? ship, 'laid', who, sim.time - chain.t);
       } else lay(part, 0);
-      const other = twice || off(who.flight) > phaseOf(ship).range ? coilFor(ship, at, part) : null; // two at once for whoever keeps out of its wires' reach
-      if (other) lay(other, BOLT.second);
+      const far = off(who.flight) > phaseOf(ship).range, bolts = Math.max(many, far ? (what === 'chain' ? RUN : 2) : 1); // more for whoever keeps out of its wires' reach
+      const other = bolts > 1 ? coilFor(ship, at, part) : null;
+      if (other) for (let k = 1; k < bolts; k++) lay(k % 2 ? other : part, k * BOLT.second);
       ai.did.push({ what: what === 'chain' ? 'feel' : 'gas', who, pos });
     }
   }
@@ -276,7 +280,7 @@ function keepStorm(ship, sim, dt, seen, wayOf) {
   if (!ai.thunder && hull <= THUNDER.at[ai.thunders] + 1e-6) vent(ship);
   if (!ai.thunder) return false;
   const near = (f) => f.position.distanceTo(ship.flight.position) < THUNDER.eye && !speared(ship, f) && gunFor(ship, f) !== null;
-  if (ai.thunder.t > THUNDER.vent && ai.spears.length === 0 && seen && near(sim.player.flight)) begin(ship, sim, 'spear', false, seen, wayOf);
+  if (ai.thunder.t > THUNDER.vent && ai.spears.length === 0 && seen && near(sim.player.flight)) begin(ship, sim, 'spear', 1, seen, wayOf);
   const over = keepThunder(ship, dt, {
     markOf() {
       const who = markFor(ship, sim, 'thunder', { seen, may: (f) => inCloud(ship, f.position) });
@@ -307,7 +311,7 @@ function keepRound(ship, sim, dt, seen, wayOf) {
   ai.wait -= dt;
   if (ai.wait > 0) return;
   const { long, at } = ROUNDS[phase - 1], [since, what, many = 1] = at[ai.next], rest = (at[ai.next + 1]?.[0] ?? long) - since;
-  const began = begin(ship, sim, what, many > 1, seen, wayOf), mate = began !== null && mateOf(ship, began) !== null;
+  const began = begin(ship, sim, what, many, seen, wayOf), mate = began !== null && mateOf(ship, began) !== null;
   ai.wait += began ? beatAfter(ship, began, rest, sim.time) : rest;
   if (!mate || !ship.ai.marks[began].spared) ai.next = (ai.next + 1) % at.length; // one in your place: yours is still to come
   if (began) spend(ship, began);

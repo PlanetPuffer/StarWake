@@ -300,14 +300,14 @@ test('balls of lightning drift after you, and one shot breaks one; they go with 
 
 test('with no wing its round keeps its beat: what is due, when it is due, in every phase, and a dart is a bolt to a ship past its wires, a surge to one past its front', () => {
   for (const [phase, off] of [[1, 300], [2, 300], [3, 300], [1, 700]]) {
-    const { sim, boss } = throwing('spear', { phase, off }), here = sim.player.flight.position.clone(), { long, at } = ROUNDS[phase - 1], seen = [];
+    const { sim, boss } = throwing('spear', { phase, off }), here = sim.player.flight.position.clone(), away = here.clone().sub(boss.flight.position), { long, at } = ROUNDS[phase - 1], seen = [];
     boss.ai.next = 0;
     sim.player.dmg.hull = sim.player.dmg.hullMax = 1e6;
     let wires = 0, gas = 0, balls = 0, chains = 0;
     const from = sim.time;
     for (let i = 0; i < (long - 0.1) / DT; i++) {
       const { next } = boss.ai;
-      sim.step(DT, still(here)(sim));
+      sim.step(DT, still(here.copy(boss.flight.position).add(away))(sim)); // as far off, though it drifts
       if (boss.ai.next !== next) seen.push([sim.time - from, at[next][1]]);
       for (const e of sim.drainEvents()) if (e.type === 'storm') { wires += e.what === 'glint'; gas += e.what === 'gas'; balls += e.what === 'balls'; chains += e.what === 'feel'; }
     }
@@ -315,7 +315,7 @@ test('with no wing its round keeps its beat: what is due, when it is due, in eve
     seen.forEach(([t], i) => assert.ok(Math.abs(t - at[i][0]) < 0.1, `${at[i]} at ${t.toFixed(2)}`));
     const of = (what) => at.filter((a) => a[1] === what).length, darts = at.reduce((n, a) => n + (a[1] === 'spear' ? a[2] ?? 1 : 0), 0); // still, you have no way for a wall to cross: a bolt
     const bolts = of('bolt') + of('wall'); // …as a dart is past its wires, and a surge past where its front comes
-    assert.deepEqual([wires, gas, balls, chains], off < SPEAR.reach ? [darts, bolts, of('balls'), of('chain')] : [0, bolts + of('spear') + of('surge'), of('balls'), of('chain')], `phase ${phase} at ${off}`);
+    assert.deepEqual([wires, gas, balls, chains], off < SPEAR.reach ? [darts, bolts, of('balls'), of('chain')] : [0, bolts + of('spear') + of('surge'), of('balls'), of('chain')], `phase ${phase} at ${off}: ${[wires, gas, balls, chains]}`);
   }
 });
 

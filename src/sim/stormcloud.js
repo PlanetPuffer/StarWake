@@ -9,7 +9,7 @@ import { Vector3 } from 'three';
  * its `eye`; while it hangs a shot from outside the bubble does only `shade` of what it would. Then come `turns` strikes, `first`
  * apart and by the end `last`; its great strike; and for `spent` its bubble is down and its coils cold, while the cloud `clears`.
  */
-export const THUNDER = Object.freeze({ at: [1 / 3, 1 / 8], vent: 3, from: 200, wide: 840, eye: 285, shade: 0.5, turns: 11, first: 1.15, last: 0.6, spent: 6, clears: 3 });
+export const THUNDER = Object.freeze({ at: [1 / 3, 1 / 8], vent: 3, from: 200, wide: 840, eye: 285, shade: 0.3, turns: 11, first: 1.15, last: 0.6, spent: 6, clears: 3 });
 /** A strike: its ways show for `tell` (at first, and by the last), then lightning runs down them, `width` to each side. The one through them is `long` each way, and there is one beside it, `beside` away. */
 export const STRIKE = Object.freeze({ tell: [1.35, 1], damage: 15, width: 9, long: 250, beside: 150, fork: 150, fades: 0.55 });
 /** The great strike: its ways follow them for `grow` and hold still for `hold`: one through them, and one for each great coil that stands round it, `apart` where they are; the others, of `rest` spread all round the fort, go where nobody is asked for. It does `damage` with all its coils, down to `least` of that with none. */

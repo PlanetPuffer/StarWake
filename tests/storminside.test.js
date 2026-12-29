@@ -71,7 +71,7 @@ test('whose fire it is decides it by where they fly; what nobody is known to hav
   const from = (off) => bubbleTakes(boss, boss.flight.position.clone().add(new Vector3(0, 0, off)));
   assert.equal(from(BUBBLE.near), BUBBLE.takes);
   assert.ok(from(560) < BUBBLE.takes && from(BUBBLE.most) < from(560), 'less from farther off');
-  assert.equal(from(BUBBLE.most), BUBBLE.takes * BUBBLE.far);
+  assert.ok(Math.abs(from(BUBBLE.most) - BUBBLE.takes * BUBBLE.far) < 1e-9);
   assert.equal(from(2000), from(BUBBLE.most), 'but never nothing');
   for (const c of coilsOf(boss)) c.alive = false;
   assert.equal(from(2000), 1, 'and all of it once the bubble is gone');

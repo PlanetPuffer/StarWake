@@ -9,7 +9,8 @@ import { SURGE } from '../src/sim/stormfortfight.js';
 import { controls } from './simkit.js';
 
 const ROOM = 450;     // this near its middle, they break away from its hull
-const SEES = 0.35;    // seconds till they have read a path in the cloud, or the ring running up
+const SEES = 0.35;    // seconds till they have read a path in the cloud
+const CLIMBS = 1.5;   // they go on shooting as the ring runs up, till its front is this long off
 const TURNS = 0.4;    // …and till a turn has taken them off their line…
 const GOES = 110;     // …on which they then make this much a second, boosting
 const SPARE = 14;     // how far clear of a strike they mean to be
@@ -33,9 +34,9 @@ function pending(boss, me) {
     list.push([c, -c.t, (p) => p.distanceTo(from) - reach - r]);
   }
   const { surge } = ai;
-  if (surge && surge.t > SEES - SURGE.spin && !surge.met.has(me.id)) {
+  if (surge && !surge.met.has(me.id)) {
     const flat = (p) => Math.hypot(p.x - middle.x, p.z - middle.z), till = Math.sqrt(Math.max(0, flat(me.flight.position) ** 2 - SURGE.rim ** 2)) / SURGE.speed;
-    if (till > surge.t && till < SURGE.life) list.push([surge, till - surge.t, (p) => Math.abs(p.y - middle.y) - SURGE.thick - SURGE.spreads * till - r]);
+    if (till > surge.t && till - surge.t < CLIMBS && till < SURGE.life) list.push([surge, till - surge.t, (p) => Math.abs(p.y - middle.y) - SURGE.thick - SURGE.spreads * till - r]);
   }
   return list;
 }

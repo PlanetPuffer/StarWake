@@ -130,7 +130,7 @@ export const STORM_SOUNDS = Object.freeze({
     k.burst(t + 0.04, 4.6, 0.42, 'lowpass', 900, 45, out, { deep: true });
     k.burst(t + 0.9, 2.4, 0.22, 'lowpass', 300, 60, out, { deep: true, a: 0.5 }); } },
   /** It is spent: everything on it running down together, and a last few ticks of hot iron. */
-  fortSpent: { bus: 'ships', takes: 0, dur: 2.8, play(k, t, out) {
+  fortSpent: { bus: 'ships', takes: 0, dur: 2.62, play(k, t, out) {
     k.buzz('sawtooth', 260, 24, 2, 1.1, t, 2.6, 0.1, out, { a: 0.03, slide: 2.2 });
     k.tone('sine', 520, 60, t, 2.2, 0.06, out, { slide: 2 });
     for (let i = 0; i < 6; i++) k.clang(720 - 60 * i, t + 1.1 + i * 0.26, 0.12, 0.03, out); } },
