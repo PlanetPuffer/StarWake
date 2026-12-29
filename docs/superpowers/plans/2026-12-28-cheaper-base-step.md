@@ -48,6 +48,15 @@ What came of it, the test's own ratios in turn on one machine, the dearest of th
 The four kinds of whole fight the longest files fly (`stepcost.mjs --whole`, which now flies them all, and profiles them too). Most of what was left was no work of the game's: it was the engine's, looking
 fields up the slow way and compiling the same function again, which a profile shows only as time in whoever asked.
 
+| A whole fight on GitHub, everything built | Before | After | |
+|---|---|---|---|
+| Assault, on the ground | 7.08 s | 4.78 s | -32% |
+| Siege, on the ground | 9.42 s | 6.93 s | -27% |
+| Above and below, flown on the ground | 4.39 s | 2.93 s | -33% |
+| Above and below, flown above only | 1.30 s | 1.20 s | -8% |
+| Above and below, a siege, going between | 6.21 s | 4.36 s | -30% |
+| In space, a satellite at IV | 2.46 s | 1.80 s | -27% |
+
 | Where it went | Instructions off a siege, and a fight in space | What was done |
 |---|---|---|
 | Functions compiled, thrown out at once and compiled again, up to 2,700 times a fight (`far`, `nearestFoe`, `drivable`; in space the enemies' guns). An object made as a module loads, all of whole numbers, is left on an outdated layout for good once another whose fields' names begin the same holds a fraction, and nothing compiled to read it lasts | 12%, 6% | what the step reads of such objects is a constant of its own, or an object of its own shape; `stepcost.mjs --loops` finds them, `tests/steploops.test.js` holds it |
