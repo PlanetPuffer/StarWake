@@ -235,7 +235,7 @@ const WARP_MAP = (side, sector) => [
         starwake.jumpToSector(n, { territory: { kind: 'yours', sides: ['${side === 'compact' ? 'hegemony' : 'compact'}'] } });
         starwake.sim.ship = { ...starwake.sim.ship, perks: { ...starwake.sim.ship.perks, routeExtra: ${count === 3 ? 0 : 2} } }; // a rank's extra cards
         starwake.warpToRoute(${count === 5 ? '[world]' : '[]'});
-        if (document.querySelectorAll('.route-dest').length === ${count} && document.querySelectorAll('.war-map-dot').length === 3) { document.querySelector('.route-dest').focus(); return 'from sector ' + n; }
+        if (document.querySelectorAll('.route-dest:not([data-base])').length === ${count} && document.querySelectorAll('.war-map-dot').length === 3) { document.querySelector('.route-dest:not([data-base])').focus(); return 'from sector ' + n; }
       }
       return 'FAIL: no such route';
     })()` },
@@ -1559,6 +1559,19 @@ const LOOK_AT_SITE = (pick, { far = 1, up = 0.75 } = {}) => `(() => {
   if (!v) return 'no such site on this ' + starwake.sim.terrain.plan.biome + ' surface';
   const said = ${LOOK('v.eye', 'v.at')};
   return v.site.kind + (v.site.nest ? ' (nest)' : '') + ': ' + said;
+})()`;
+
+/** On the ground in sector `n`, the first whose biome passes `test` (a page expression over `biome`) and that stands a radar guard (a repair rig takes its place on some, and some are laid without one). */
+const RADAR_GROUND = (n, test) => `(() => {
+  const sw = starwake;
+  for (let sectorSeed = 1; sectorSeed <= 200; sectorSeed++) {
+    if (!sw.jumpToSector(${n}, { planet: true, leg: 'surface', boss: null, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed })) return 'FAIL: no jump';
+    sw.sim.invincible = true;
+    sw.advance(1);
+    const biome = sw.sim.terrain?.plan.biome;
+    if ((${test}) && sw.sim.enemies.some((e) => e.alive && e.caller)) return biome + ', seed ' + sectorSeed;
+  }
+  return 'FAIL: no radar';
 })()`;
 
 /** The first standing radar (a guard that calls), looked at from 130 out and 80 up, with what stands round it. */
@@ -7412,8 +7425,8 @@ export const SCENARIOS = {
     describe: "a site's radar on open ground and a district's in a city: grown, its amber beacon, and its RADAR marker on the HUD (sector 9 up)",
     steps: ({ side, sector }) => [
       ...launchRun(side, Math.max(sector, 9)), ...invincible,
-      ...[['open', `starwake.sim.terrain?.plan.biome !== 'city'`], ['city', `starwake.sim.terrain?.plan.biome === 'city'`]].flatMap(([where, test]) => [
-        { key: 'KeyL', until: `${test} && starwake.sim.enemies.some((e) => e.alive && e.caller)`, max: 21 },
+      ...[['open', `biome && biome !== 'city'`], ['city', `biome === 'city'`]].flatMap(([where, test]) => [
+        { call: RADAR_GROUND(Math.max(sector, 9), test) },
         { settle: 1 },
         { call: RADAR_CLOSE }, { shot: `${where}-close` },
         { call: `(() => { document.getElementById('hud').style.visibility = ''; return 'HUD shown'; })()` },
