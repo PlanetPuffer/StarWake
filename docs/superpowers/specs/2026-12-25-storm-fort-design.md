@@ -49,7 +49,7 @@ comes a second after (`bossquarry.js`).
 |---|---|---|---|---|---|---|---|
 | All to 2/3 | 18.4 s | 0, 6.8 | 8.8, 14, 16.2 | none | two at 12.6 | 10.8 | 2.4 |
 | 2/3 to 1/3 | 19.4 s | 4.4, 11.8 | 6.4, 13.6 | 0, 9.6 | two at 8.2 | 2.6 | 15 |
-| Under 1/3, once its first Thunderhead (§8) is over | 22 s | 0, 7, 14, each time two darts 0.6 s apart, from two guns | 9.4 with a second 0.9 s after it, 16.8 | 3.4, 12.2 | two at 11 | 5.6 | 18.2 |
+| Under 1/3 | 11.4 s once, then 16.4 and 15.9 by turns | all of it under its Thunderhead, on one clock with its strikes: §8 | | | | | |
 
 *(Ruling)* A dart runs its course in about four and a half seconds, more if its gun has to come round, and a ship has one in it at a time, so
 spears are over five apart. Where no wire can reach you, or with one still in you, a spear's turn is a bolt: staying far off is no rest.
@@ -127,13 +127,22 @@ it has, be creative whilst being realistic."
 | Attack | At | What you see, then what lands | How to beat it |
 |---|---|---|---|
 | **Chain lightning** | the same as a bolt, from its second stage | Gas follows you ≈1.2 s and holds still ≈1.35 s (every ship gets off its end taking off 0.3 s after), and from its end glowing threads feel their way on, up to six times: to whoever is within 42 of its end, then to the nearest ship or rock within 135 of that one, and so on. Then lightning runs all of it: ≈14, and 4 more to each ship after | Off its end as it holds still; spread out; a rock in its way, or one 13 or more across its half nearer than the next ship, takes it into the ground |
-| **Thunderhead** (its ultimate) | everyone | Its ring stops and it lets go all its gas: in 3 s a cloud is out to 840 all round. Eleven strikes run through the cloud, from 1.15 s apart to 0.6, each laid 1.35 to 1 s before in glowing gas, with forks and a second beside it: 15. Then the great one, out of the fort in every direction, a sheaf of its ways round you: follows you 1.1 s, holds still 1.6 s: 32 | Fly between the paths; the calm eye, within 285 of its middle, under its spear guns and its pulse; out past the edge; or break coils: each one gone takes its turns with it, and with none the great one does 0.4 of its harm |
+| **Thunderhead** (its ultimate, and all of its last stage) | everyone | Its ring stops and it lets go all its gas: in 3 s a cloud is out to 840 all round, and there it hangs till the fort falls. Strikes run through the cloud between its other attacks, each laid 1.35 to 1 s before in glowing gas, with forks and a second beside it: 15. Round and round it comes to the great one, out of the fort in every direction, a sheaf of its ways round you: follows you 1.1 s, holds still 1.6 s: 32 | Fly between the paths; the calm eye, within 285 of its middle, under its spear guns and its pulse; out past the edge, where its bolts still reach; or break coils: each one gone takes its turns with it, and with none the great one does 0.4 of its harm |
 
 - *(Ruling)* The wall, the surge and all it had come from its first stage; the second adds the chain, the third the Thunderhead and darts in pairs.
-- **Spent**: after the great strike its bubble is down and it throws nothing for 6 s: fire lands whole from within 480 of its middle, and less from farther, down to a quarter at 580.
-- While the cloud hangs, fire from outside the bubble does three tenths of what it would; from the eye, under the bubble, all of it. It is never shut to you.
+- *(Owner, 29 December, on the first film)* The Thunderhead "lasts the entire last stage", the fort "still does the other attacks", the great strike "happens a few times too", and it "goes cold not for too long before it's up again".
+- **One clock.** From 1/3 of its hull its rounds are these, seconds in, the first once and the other two by turns:
+
+| Round | Strikes | Its other attacks | Great strike laid, lands | Up again |
+|---|---|---|---|---|
+| First, 3 s after it vents | 0, 1.6, 3.2, 4.1 | balls 0.8, bolt 2.2 | 5.9, 8.6 (11.6 s into the stage) | 11.4 |
+| Second | 1.3, 4.2, 5.2, 7.8, 9 | wall 0, dart 0.4, chain 2.2, two bolts 5.9, two darts 8.2 | 10.9, 13.6 | 16.4 |
+| Third | 1, 5.3, 8.1, 9.4 | surge 0, balls 3.4, two bolts 6.2, two darts 8.6 | 10.4, 13.1 | 15.9 |
+
+- *(Ruling)* What lands (strikes, bolts, the chain, the great one) lands half a second apart or more, nothing out of the cloud or a coil lands while the surge goes by, and its walls let go as the great one is laid: there is always a way out. For you in the eye, under a loaded spear gun, a strike's turn is a dart.
+- **Spent**: as each great strike lands its bubble tears open, its coils go cold, the cloud thins by nearly half, and it throws nothing for 2.8 s: fire lands whole from within 480 of its middle, and less from farther, down to a quarter at 580. For the last 1.2 s its coils light again one by one, each with a note, and the bubble closes.
+- While the cloud hangs, fire from outside the bubble does 0.17 of what it would, and from the eye, under the bubble, 0.55. It is never shut to you, and each time it goes cold is worth a rush in.
 - With all six coils broken there is no bubble, so the cloud shades nothing. Spent, a hit never lands less than it did with the bubble up.
-- It comes as the hull falls to 1/3, and once more at 1/8. Nothing else of its round comes while it lasts; walls let go.
 - One in four of its strikes is meant for a wingman; any of them hits whoever is in its way.
 - *(Ruling)* The cloud hides the stars, and never a ship, a path or the fort: going dark is the Ghost's.
 - *(Ruling)* Its strikes flash the cloud less than twice a second, and with Reduce flashing on they come up softly at less than half the light.
