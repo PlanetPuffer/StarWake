@@ -67,7 +67,7 @@ test('broken by the shots it fires, it is out for the fight, then they go for Ca
   assert.equal(fly({ base: withSat(1, BARE, true) }).sat, null);
 });
 
-test('at III and IV its shield is back when no shot of the cruiser\'s has hit it for 35 s; at II it is not', () => {
+test('at III and IV its shield is back when no shot of the cruiser\'s has hit it for 33 s; at II it is not', () => {
   for (const [level, back] of [[2, false], [3, true], [4, true]]) {
     const f = fly({ base: withSat(level, BARE), quiet: true }), { sat } = f;
     sat.strike('bombard');

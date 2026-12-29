@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { LANDINGS, wallAt } from '../src/gen/baseplan.js';
 import { MEDICAL } from '../src/sim/base.js';
 import { settleBoth, shotsLeft } from '../src/sim/baseboth.js';
+import { GREAT_GUN } from '../src/sim/cruiser.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { DOCK, GREAT_SHOT, HEARD, SAT_LEVELS, shieldBack } from '../src/sim/satellite.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
@@ -429,7 +430,7 @@ test('left alone their cruiser breaks it at every level, in an assault and in a 
       assert.equal(sim.baseFight.above.left, ABOVE.shots[size] - takes);
     }
   }
-  assert.equal(shieldBack(), 35);
+  assert.ok(shieldBack() > GREAT_GUN.every + 2 * GREAT_GUN.ram && shieldBack() < 2 * GREAT_GUN.every - GREAT_GUN.charge, 'in space: its two rams gone it still breaks, and a shot spoiled as its charge begins gives the shield back');
 });
 
 test('a shot at it that you spoil up there is no marker told of: the first marker on Cairn after it still says what to do', () => {

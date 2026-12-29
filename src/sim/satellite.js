@@ -21,8 +21,8 @@ export const SAT_LEVELS = Object.freeze([
   { hull: 600, shield: 300, mends: true, alert: { sets: 0, takes: 4 }, fly: 6, bay: 0.6, beacon: 0.6, repair: 7, dock: true },
   { hull: 900, shield: 300, mends: true, alert: { sets: 0, takes: 0 }, fly: 8, bay: 0.5, beacon: 0.65, repair: 6, dock: true },
 ].map(Object.freeze));
-/** s without a shot of the cruiser's on it till its shield is back, for a cruiser that fires every `every` s: longer than from one shot to the next and shorter than over one that you spoil, or it would never break. In space 35. */
-export const shieldBack = (every = GREAT_GUN.every) => 1.75 * every;
+/** s without a shot of the cruiser's on it till its shield is back, for a cruiser that fires every `every` s: longer than from one shot to the next, its rams gone too, or it would never break, and shorter than over one that you spoil, however early. In space 33. */
+export const shieldBack = (every = GREAT_GUN.every) => 1.65 * every;
 /** What a raider's shot does to it, of what it does to you, for each time as tough as in sector 1 it is: so that two of them left alone take some 75 a minute. They wear it down to its `last` and no further: the cruiser breaks it. */
 export const SAT_RAIDER = 0.32, LAST = 1;
 /** Its guns: `damage` a shot every `every` s at a raider within `reach`, the shot `speed` u/s; `others`: what it does to what is no raider; they turn `turns` rad/s, fire within `aims` of their mark and look for one every `look` s. */
