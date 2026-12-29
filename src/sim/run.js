@@ -1106,6 +1106,7 @@ export function advanceRun(flown, sim, card) {
     plates: sim.player.plates,
     mastery: creditMastery(run, sim),
     ...sectorOf(run, card),
+    ...halvedBy(run, sim),
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
     rescueCredits: run.rescueCredits + sim.rescue,
@@ -1322,10 +1323,11 @@ function bankStock(stock, took, left, stowed) {
 /**
  * What the run has earned if it ended now in `sim`'s sector, by source: score ÷ 10 (rounded down), 100 per sector
  * cleared (the one in `sim` too, once cleared), the credit chips, what twists paid, what saved freighters paid, and your trade port for the sectors left;
- * `spent`, what the warp shop was paid, and `baseSpent`, what your base was (below 0: what it gave).
+ * `spent`, what the warp shop was paid, and `baseSpent`, what your base was (below 0: what it gave); and, begun at the berth's
+ * sector, `unpaid`: half of what its first BERTH_HALF sectors earned, or it would earn more in an hour than an ordinary run does.
  */
 function earnings(run, sim) {
-  return {
+  const e = {
     fromScore: Math.floor(sim.score / 10),
     fromSectors: SECTOR_CREDITS * (run.sectorsCleared + (sim.cleared ? 1 : 0)),
     fromChips: run.chips + sim.chips,
@@ -1335,9 +1337,15 @@ function earnings(run, sim) {
     spent: run.spent,
     baseSpent: run.baseSpent ?? 0,
   };
+  return run.skipped ? { ...e, unpaid: Math.floor((run.halved ?? gross(e)) / 2) } : e;
 }
 
-const net = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + e.fromRescues + e.fromPort - e.spent - e.baseSpent;
+const gross = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + e.fromRescues + e.fromPort;
+const net = (e) => gross(e) - e.spent - e.baseSpent - (e.unpaid ?? 0);
+/** So many sectors from the berth on are paid half. */
+const BERTH_HALF = 3;
+/** Of a run begun at the berth's sector, what it had earned (`halved`) as the last of those ended, once it has. */
+const halvedBy = (run, sim) => (run.sector - run.skipped === BERTH_HALF ? { halved: gross(earnings(run, sim)) } : null);
 
 /**
  * The credits the run would bank if it ended now in `sim`'s sector: what it has earned (see earnings) less what it
@@ -1651,7 +1659,7 @@ export function mergeSummary(saved) {
     score: n('score'), best: n('best'), newBest: saved.newBest === true, ...(saved.given === true && { given: true }), sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
-    fromRescues: n('fromRescues'), fromPort: n('fromPort'), spent: n('spent'), baseSpent: cleanWhole(saved.baseSpent), fromWar: n('fromWar'),
+    fromRescues: n('fromRescues'), fromPort: n('fromPort'), spent: n('spent'), baseSpent: cleanWhole(saved.baseSpent), fromWar: n('fromWar'), ...(n('unpaid') > 0 && { unpaid: n('unpaid') }),
     mastery: mergeMasteryLines(saved.mastery),
     standing: mergeStandingLine(saved.standing),
     war: mergeWarLine(saved.war),

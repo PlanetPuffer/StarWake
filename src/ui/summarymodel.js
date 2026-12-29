@@ -187,7 +187,7 @@ function wordOf(s) {
 function detailsOf(s, news) {
   const sources = [
     ['Score', s.fromScore], ['Sectors cleared', s.fromSectors], ['Trade port', s.fromPort], ['Chips', s.fromChips], ['Twists and bounties', s.fromTwists],
-    ['Rescues', s.fromRescues], ['The war', s.fromWar], ['Warp shop', -s.spent], [BASE_NAME, -s.baseSpent],
+    ['Rescues', s.fromRescues], ['The war', s.fromWar], ['Berth, first three at half', -(s.unpaid ?? 0)], ['Warp shop', -s.spent], [BASE_NAME, -s.baseSpent],
   ].filter(([, n]) => n !== 0).map(([label, n]) => [label, signedText(n)]);
   const sections = [
     { title: 'The run', rows: [['Sectors cleared', String(s.sectorsCleared)], [s.given ? 'Best in the Starwake' : 'Best score', scoreText(s.best)]], note: null },

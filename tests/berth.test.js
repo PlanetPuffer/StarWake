@@ -4,11 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FULL_RUN, newWar, runWeight, shiftOf } from '../src/sim/campaign.js';
 import { startingProgress } from '../src/sim/progress.js';
-import { BOSSLESS_MAX, advanceRun, createRun, endRun, routeCards, runCredits, sectorOptions, warReport } from '../src/sim/run.js';
+import { BOSSLESS_MAX, advanceRun, createRun, endRun, mergeSummary, routeCards, runCredits, sectorOptions, warReport } from '../src/sim/run.js';
 import { RELICS, beginsAt, fitRelic, relicFitted, relicsOf } from '../src/sim/storyrelics.js';
 import { mergeVoyage, voyageFor } from '../src/sim/voyage.js';
 import { createSim } from '../src/sim/world.js';
 import { logTab } from '../src/ui/log.js';
+import { summaryModel } from '../src/ui/summarymodel.js';
 
 const DONE = Object.freeze({ heard: 20, done: 5 });
 const owner = (over = {}) => ({ ...startingProgress(3), side: 'compact', voyage: DONE, ...over });
@@ -89,4 +90,32 @@ test('it flies on as any run, and kept as text deals the same cards', () => {
   assert.deepEqual(routeCards(JSON.parse(JSON.stringify(run))), cards);
   const next = advanceRun(run, simOf(run, { cleared: true }), cards[0]);
   assert.deepEqual([next.sector, next.sectorsCleared, next.skipped], [5, 1, 3]);
+});
+
+test('the first three sectors flown with it pay half, to the credit, and those after them in full', () => {
+  const progress = fitRelic(owner(), 'berth');
+  let run = { ...berthed(7), mix: { kind: 'solo', wing: 0 } }, plain = { ...run, skipped: undefined }, score = 0;
+  const seen = [];
+  for (let n = 1; n <= 5; n++) {
+    score += 10010 * n;
+    const sim = simOf(run, { cleared: true, score, chips: 25 }), full = runCredits(plain, sim), paid = runCredits(run, sim), early = n <= 3 ? full : seen[2].full;
+    seen.push({ full, paid });
+    assert.equal(paid, full - Math.floor(early / 2), `after ${n}`);
+    const { summary, progress: banked } = endRun(run, sim, progress);
+    assert.deepEqual([summary.credits, summary.unpaid ?? 0, banked.credits], [paid, Math.floor(early / 2), progress.credits + paid]);
+    assert.equal('unpaid' in endRun(plain, sim, progress).summary, false, 'an ordinary run is paid whole');
+    const shop = { spent: run.spent + 100 };
+    assert.equal(runCredits({ ...run, ...shop }, sim), paid - 100, 'what is spent is spent whole');
+    const card = routeCards(run)[0], solo = { mix: { kind: 'solo', wing: 0 }, planet: false, twist: null, capital: null, battle: null };
+    run = { ...advanceRun(run, sim, { ...card, ...solo }) };
+    plain = { ...advanceRun(plain, sim, { ...card, ...solo }) };
+  }
+  assert.ok(seen[4].paid > seen[3].paid);
+});
+
+test('the run\'s summary says so, and only then', () => {
+  const run = { ...berthed(7), twist: null }, sim = simOf(run, { cleared: true, score: 9000 }), text = (r) => JSON.stringify(summaryModel(endRun(r, sim, owner()).summary));
+  assert.match(text(run), /Berth/);
+  assert.equal(mergeSummary(JSON.parse(JSON.stringify(endRun(run, sim, owner()).summary))).unpaid, 500, 'kept in the file');
+  assert.doesNotMatch(text(launch(owner())), /Berth/);
 });

@@ -4627,6 +4627,78 @@ const OVER_CAIRN = (() => {
   return { air, from };
 })();
 
+
+/** Drawings for the owner, laid over the game's picture and under its words: a sheet of paper as large as the screen, `draw(c, w, h, grab)` on it, `grab()` the game's picture now. */
+const DRAWN_OVER = (draw) => `(() => {
+  const sw = starwake, gl = document.getElementById('game'), w = innerWidth, h = innerHeight;
+  document.getElementById('drawn-over')?.remove();
+  const paper = document.createElement('canvas'), c = paper.getContext('2d');
+  paper.id = 'drawn-over'; paper.width = w; paper.height = h; paper.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  gl.after(paper);
+  const grab = () => { const g = document.createElement('canvas'); g.width = w; g.height = h; sw.view.redraw(); sw.gfx.render(); const x = g.getContext('2d', { willReadFrequently: true }); x.drawImage(gl, 0, 0, w, h); return x; };
+  ${draw}
+  return 'ok';
+})()`;
+/** The Gate broken open as the last sector leaves it, cut out of the game's own picture as a black shape: kept as `window.__shape` ({ canvas, ratio }). */
+const GATE_SHAPE = `(() => {
+  const { sim, boss } = window.__lastBoss, sw = starwake, me = sim.player.flight, V = me.position.constructor, cam = sw.gfx.camera;
+  for (let i = 0; i < 400 && !sim.gateWreck; i++) {
+    boss.dmg.hull = 0; boss.dmg.staying.heat = 0;
+    sim.projectiles.spawn({ pos: (boss.parts.find((p) => p.alive) ?? boss).flight.position.clone(), vel: new V(), damage: 1e6, owner: 'player', life: 0.1, radius: 2 });
+    me.position.set(4000, 4000, 4000); me.velocity.set(0, 0, 0);
+    sw.advance(1 / 60);
+  }
+  if (!sim.gateWreck) return 'FAIL: it did not break';
+  for (let t = 0; t < 14; t += 1 / 30) { me.position.set(4000, 4000, 4000); me.velocity.set(0, 0, 0); sw.advance(1 / 30); }
+  const f = sim.gateWreck.flight, gl = document.getElementById('game'), w = gl.width, h = gl.height, its = [];
+  sw.gfx.scene.traverse((o) => { if (o.isGroup && o.children.length > 3 && o.position.distanceTo(f.position) < 5 && o.userData.dispose) its.push(o); });
+  if (its.length === 0) return 'FAIL: it stands nowhere';
+  const look = (away) => {
+    cam.position.set(0.42, 0.3, -1).applyQuaternion(f.quaternion).multiplyScalar(2300).add(f.position); cam.fov = 40; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(f.position); cam.updateMatrixWorld();
+    for (const o of its) o.visible = !away;
+    sw.view.redraw(); sw.gfx.render();
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(gl, 0, 0); return x;
+  };
+  const a = look(false), b = look(true), one = a.getImageData(0, 0, w, h), two = b.getImageData(0, 0, w, h);
+  let n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+  for (let i = 0; i < one.data.length; i += 4) {
+    const d = Math.abs(one.data[i] - two.data[i]) + Math.abs(one.data[i + 1] - two.data[i + 1]) + Math.abs(one.data[i + 2] - two.data[i + 2]), on = d > 14, x = (i / 4) % w, y = Math.floor(i / 4 / w);
+    one.data[i] = one.data[i + 1] = one.data[i + 2] = 0; one.data[i + 3] = on ? 255 : 0;
+    if (on) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  if (n < 2000) return 'FAIL: nothing of it seen, ' + n + ' of ' + its.length;
+  a.putImageData(one, 0, 0);
+  const cut = document.createElement('canvas'); cut.width = x1 - x0 + 1; cut.height = y1 - y0 + 1;
+  cut.getContext('2d').drawImage(a.canvas, -x0, -y0);
+  window.__shape = cut;
+  return 'cut ' + cut.width + ' by ' + cut.height;
+})()`;
+/** That shape in the sky of the sector you are in, `wide` of the picture's width, its middle at `at` (shares of the picture), turned by `turn`: the sky's own colour there times `dark`, and a white light at its way in (`light` px). */
+const SHAPE_IN_SKY = ({ wide, at: [x, y], turn = 0, dark, light, hazed = 0 }) => DRAWN_OVER(`
+  const sky = grab(), W = ${wide} * w, H = W * __shape.height / __shape.width, X = ${x} * w, Y = ${y} * h;
+  const px = sky.getImageData(Math.max(0, X - W / 2), Math.max(0, Y - H / 2), Math.min(w, W), Math.min(h, H)).data, mean = [0, 0, 0];
+  for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) mean[k] += px[i + k] / (px.length / 4);
+  const cut = document.createElement('canvas'), x2 = cut.getContext('2d'); cut.width = Math.ceil(W); cut.height = Math.ceil(H);
+  x2.drawImage(__shape, 0, 0, W, H); x2.globalCompositeOperation = 'source-in';
+  const fall = x2.createLinearGradient(0, 0, W * 0.4, H), tone = (m) => 'rgb(' + mean.map((v) => Math.round(v * m)).join(',') + ')';
+  fall.addColorStop(0, tone(${dark} * 1.35)); fall.addColorStop(1, tone(${dark} * 0.8)); x2.fillStyle = fall; x2.fillRect(0, 0, W, H);
+  c.translate(X, Y); c.rotate(${turn}); c.globalAlpha = ${1 - hazed}; c.drawImage(cut, -W / 2, -H / 2); c.globalAlpha = 1;
+  const glow = c.createRadialGradient(0, 0, 0, 0, 0, ${light} * 5); glow.addColorStop(0, 'rgba(255,255,255,1)'); glow.addColorStop(0.16, 'rgba(245,250,255,0.85)'); glow.addColorStop(0.35, 'rgba(220,232,255,0.18)'); glow.addColorStop(1, 'rgba(220,232,255,0)');
+  c.fillStyle = glow; c.beginPath(); c.arc(0, 0, ${light} * 5, 0, 7); c.fill();`);
+/** The Bloom's space under sky \`seed\`, nobody in it, you turned by `yaw` and `pitch` and flying on. */
+const BLOOM_SKY = (seed, yaw, pitch = 0) => [
+  { call: `document.getElementById('drawn-over')?.remove() ?? 'ok'` },
+  { call: JUMP(8, `{ territory: ${JSON.stringify(INCURSION_SPACE)}, sectorSeed: ${seed}, planet: false, twist: null, capital: null, battle: null, boss: null, mix: { kind: 'solo', wing: 0 } }`, 'true') },
+  { call: `(() => { const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
+    sim.invincible = true; for (const e of sim.enemies) e.alive = false; for (const a of sim.asteroids) a.pos.y -= 9000;
+    f.quaternion.setFromAxisAngle(new V(0, 1, 0), ${yaw}).multiply(new Q().setFromAxisAngle(new V(1, 0, 0), ${pitch})); sw.aim.reset(f.quaternion);
+    for (let i = 0; i < 100; i++) { for (const e of sim.enemies) e.alive = false; sw.advance(1 / 60); } return 'ok'; })()` },
+];
+/** The title's words, kept before they are clicked away, and put back over whatever is on screen. */
+const KEEP_TITLE = { call: `(() => { const s = document.getElementById('screen'); window.__title = [s.className, s.innerHTML]; return 'ok'; })()` };
+const TITLE_BACK = { call: `(() => { const s = document.getElementById('screen'); [s.className, s.innerHTML] = window.__title; s.hidden = false; s.style.display = ''; document.getElementById('hud').style.display = 'none'; for (const id of ['dock', 'sides']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()` };
+
 export const SCENARIOS = {
   switchblade: {
     describe: "the Switchblade: its Shop card and Loadout with both stances' numbers, then under a dark and a bright sky, High and Low, folded, half way and open, from the chase camera and all round, firing folded and open, a boost and a brake as they swing it, and with its biggest weapons (--side compact|hegemony|bloom)",
@@ -5290,6 +5362,24 @@ export const SCENARIOS = {
       { call: `document.querySelector('.ro-close').click() ?? 'ok'` },
       { call: `(() => { document.getElementById('game').style.visibility = 'hidden'; document.body.style.background = '#fff'; return 'ok'; })()` },
       ...runOvers('white'),
+    ],
+  },
+  'story-shape': {
+    describe: 'DRAWINGS for the owner, not in the game: the Gate, broken open, as a dark shape in the sky of the Bloom\'s space with one white light at its way in, three ways (--gpu)',
+    sheet: { columns: 3, kb: 700 },
+    steps: () => [
+      ...launchRun('compact', 1), { call: LAST_BOSS(5) }, { call: GATE_SHAPE },
+      ...BLOOM_SKY(SKIES.red, 0), { call: SHAPE_IN_SKY({ wide: 0.075, at: [0.68, 0.3], turn: 0.2, dark: 0.3, light: 1.6 }) }, { shot: 'a', say: 'A. Far off: small, near black' },
+      ...BLOOM_SKY(SKIES.dark, 0), { call: SHAPE_IN_SKY({ wide: 0.2, at: [0.74, 0.3], turn: -0.15, dark: 0.35, light: 2.4 }) }, { shot: 'b', say: 'B. As large as a planet, dark' },
+      ...BLOOM_SKY(SKIES.bright, 0), { call: SHAPE_IN_SKY({ wide: 0.62, at: [0.72, 0.26], turn: 0.1, dark: 0.62, light: 3 }) }, { shot: 'c', say: 'C. Half the sky, faint' },
+    ],
+  },
+  'story-title': {
+    describe: 'DRAWINGS for the owner, not in the game: the Starwake behind the title once it is won, three ways (--gpu --fonts)',
+    sheet: { columns: 3, kb: 700 },
+    steps: () => [
+      { wait: 600 }, KEEP_TITLE, { click: '#screen' }, { click: SIDE_CHOICE('compact') }, { wait: 900 }, { key: 'Shift+KeyW' }, { call: `starwake.showBase('full') && 'ok'` }, { wait: 800 },
+      TITLE_BACK, { wait: 300 }, { shot: 'a', say: 'A. On your strip, where your ship stands today' },
     ],
   },
   title: {
