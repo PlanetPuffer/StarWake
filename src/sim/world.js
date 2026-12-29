@@ -1046,7 +1046,7 @@ export function createSim({
    * (see sides.js), `class` (what it is under its shield, see matchups.js; null: untyped) and `fenced`.
    */
   function makeShip(role, shipPlan, palette, flightParams, dmg, position, quaternion, { side, class: under, fenced = false, draws = rng }) {
-    return {
+    const made = {
       id: nextId++, role, plan: shipPlan, palette, radius: shipPlan.radius,
       flight: createFlightState({ position, quaternion, params: flightParams }),
       params: flightParams, // its flight numbers (the player's, kept current; its view reads its flames against them)
@@ -1094,9 +1094,9 @@ export function createSim({
       stolen: null, // a Reaver's stolen turret's kind of damage (see addEnemy and stepStrips); null: its side's (fireKind)
       // What only some ships are given, later: each named here, undefined till then, so that they are all laid out alike.
       // The step reads a few fields of a hundred ships of every kind many times over, and an engine reads them several
-      // times faster off one layout than off many (tests/shipshape.test.js). A new field goes in this list, unless only a
-      // ship there is one of has it (you, a sector's boss, its freighter, a station): from 128 fields here V8 no longer
-      // shares the layout, and it is all undone.
+      // times faster off one layout than off many (tests/shipshape.test.js). A new field goes at the end of `made`'s below, unless only a
+      // ship there is one of has it (you, a sector's boss, its freighter, a station): not in here, as from 128 fields in one literal V8 no
+      // longer shares the layout, and it is all undone.
       // An enemy's, as it is spawned:
       wave: undefined, place: undefined, slot: undefined, parent: undefined, hidden: undefined, woken: undefined,
       scrambled: undefined, raid: undefined, finaleLead: undefined, erratic: undefined, haunt: undefined,
@@ -1123,6 +1123,20 @@ export function createSim({
       holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
       attacker: undefined, attackedAt: undefined, keeps: undefined, raider: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined, fits: undefined, // (what your old ship's crews have on it: see oldship.js)
     };
+    // …and those past the 127: one by one and by name, which keeps the layout shared (Object.assign of so many would not).
+    made.stats = ROLE_STATS[role]; // its role's: looked up by name once, not in every one of the step's rounds of all the ships there are
+    // What stands at your base (basestands.js):
+    made.stand = undefined; made.struck = undefined; made.ofPost = undefined; made.spottedAt = undefined;
+    // One of the base's own ships (baseships.js, basespace.js):
+    made.ofBase = undefined; made.beat = undefined; made.beats = undefined; made.taxi = undefined; made.home = undefined; made.guards = undefined;
+    made.withYou = undefined; made.firstFor = undefined; made.pressShy = undefined;
+    // Who comes for your base: its dropships and vehicles, and its raiders (dropships.js, basevehicles.js, baseraiders.js):
+    made.ofLanding = undefined; made.landing = undefined; made.lander = undefined; made.toldLeft = undefined; made.bound = undefined;
+    made.presses = undefined; made.spire = undefined; made.atTower = undefined; made.owed = undefined; made.raids = undefined; made.fromBelow = undefined;
+    // Whoever fights a battle on the ground (groundwar.js, warair.js, warsquads.js):
+    made.byShare = undefined; made.struckHull = undefined; made.gunBox = undefined; made.crew = undefined; made.lasting = undefined; made.mouth = undefined;
+    made.flank = undefined; made.lot = undefined; made.loose = undefined; made.stungBy = undefined; made.stungAt = undefined;
+    return made;
   }
 
   /** Your side, which you, your wing and the freighter are built on, with your class under the shield (see makeShip). */
@@ -10018,7 +10032,7 @@ export function createSim({
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
    * ship (a leech), a dormant mimic, a clamped barbshell.
    */
-  const anchored = (e) => riding(e) || Boolean(e.onStrip) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
+  const anchored = (e) => riding(e) || Boolean(e.onStrip) || e.grounded || e.stats.moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
 
   /**
    * The ships creature `e` would hunt (see ai.js hunts), as its side's fire hurts them (see foesOf); one that does not
@@ -10396,12 +10410,12 @@ export function createSim({
       e.wardTakes = 1;
     }
     for (const d of sim.enemies) {
-      const w = ROLE_STATS[d.role].ward;
+      const w = d.stats.ward;
       if (!w) continue;
       let sheltered = 0;
       if (d.alive && d.stun <= 0 && !arriving(d) && stands(d, w.from)) {
         for (const e of sim.enemies) {
-          if (e !== d && e.mount?.host !== d && !ROLE_STATS[e.role].ward && e.side === d.side && e.alive && !e.hidden && !arriving(e) && e.wardedBy === null
+          if (e !== d && e.mount?.host !== d && !e.stats.ward && e.side === d.side && e.alive && !e.hidden && !arriving(e) && e.wardedBy === null
             && e.flight.position.distanceTo(d.flight.position) <= w.radius) {
             e.wardedBy = d.id;
             e.wardTakes = w.takes;
@@ -10517,7 +10531,7 @@ export function createSim({
    */
   function pull(ship, dt) {
     const f = ship.flight;
-    if (!ROLE_STATS[ship.role]?.holds) f.velocity.addScaledVector(gravityAt(bodies, f.position, _g), dt);
+    if (!ship.stats?.holds) f.velocity.addScaledVector(gravityAt(bodies, f.position, _g), dt);
     if (sim.wells.length) f.velocity.addScaledVector(pullOfWells(sim.wells, f.position, _g, sim.wellOf.get(ship.id) ?? ship), dt);
   }
 
@@ -10544,7 +10558,7 @@ export function createSim({
    */
   function stepDebrisField(dt) {
     for (const e of sim.enemies) {
-      const spec = ROLE_STATS[e.role].debris;
+      const spec = e.stats.debris;
       if (spec && !e.debris && e.alive && !arriving(e)) e.debris = holdDebris(debris, e, spec, debrisRng);
     }
     for (let i = debris.holds.length - 1; i >= 0; i--) {
@@ -10669,7 +10683,7 @@ export function createSim({
    */
   function stepStrips(dt) {
     for (const e of sim.enemies) {
-      const strip = ROLE_STATS[e.role].strip, w = e.ai?.wreck;
+      const strip = e.stats.strip, w = e.ai?.wreck;
       if (!strip || !e.alive || !w?.alive || w.stripped || e.stun > 0 || arriving(e)) continue;
       const at = stripSpot(w, e.flight.position);
       if (e.flight.position.distanceTo(at.pos) > at.radius + e.radius + strip.reach) continue;
@@ -10767,7 +10781,7 @@ export function createSim({
     if (!player.alive) return;
     const p = player.flight, reach = player.radius * COLLIDE_SCALE + CONTACT_GAP;
     for (const e of sim.enemies) {
-      const c = ROLE_STATS[e.role].contact;
+      const c = e.stats.contact;
       if (!c || !e.alive || e.stun > 0 || passedBy(e) || sim.time - e.touched < c.rest - 1e-9) continue;
       if (shipGap(e, p.position, 1) > reach) continue;
       e.touched = sim.time;
@@ -13541,7 +13555,7 @@ export function createSim({
     if (player.alive && player.wings) swingWings(controls.brake === true, dt);
     crew.forEach((e, i) => {
       if (anchored(e)) return;
-      const fly = terrain && !isCreature(e.role) && !ROLE_STATS[e.role].hovers ? stepAtmosphere : stepFlight; // creatures float, a warden hovers
+      const fly = terrain && !e.stats.creature && !e.stats.hovers ? stepAtmosphere : stepFlight; // creatures float, a warden hovers
       if (e.role === 'devilfish' && !arriving(e)) flyRay(e, dt); // by a rule of its own
       else if (e.role === 'greatgate' && !arriving(e)) flyGate(e, e.ai.at, dt); // …and so does this
       else fly(e.flight, enemyControls[i], flightOf(e), dt);
@@ -13591,11 +13605,11 @@ export function createSim({
           lightRails(e, kit.plan.glint ?? RAIL_GLINT);
         } else {
           fireEnemy(e, gun);
-          if (ROLE_STATS[e.role].twin) fireEnemy(e, gun); // and its other barrel with it
+          if (e.stats.twin) fireEnemy(e, gun); // and its other barrel with it
         }
       }
       if (c.act && e.alive && !(e.disarmed && GUN_ACTS.has(c.act))) ACTS[c.act](e, dt);
-      if (ROLE_STATS[e.role].lance && e.ai.mode === 'aim') traceAim(e);
+      if (e.stats.lance && e.ai.mode === 'aim') traceAim(e);
       if (e.ai?.beam && e.ai.beam.mode !== 'idle' && e.alive) traceBeam(e);
       if (e.role === 'ovarch' && e.alive) {
         if (!(e.stun > 0)) stepAcid(e, dt, acidIo);
