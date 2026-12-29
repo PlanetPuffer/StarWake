@@ -17,7 +17,7 @@ export function pickupAlpha(life) {
 }
 
 // ---------- what lies in the glow ----------
-const LIT = 1, WORN = 0.42, CASE = 0.05; // how much of its light a face gives: its lamp's, a lit edge's, and its dark casing's
+const LIT = 1, WORN = 0.5, CASE = 0.12; // how much of its light a face gives: its lamp's, a lit edge's, and its dark casing's
 /** `geometry`, all of it giving `share` of the light. */
 const part = (geometry, share) => {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -34,8 +34,8 @@ export const SHAPES = {
     drum(0.24, 0.36, 1.55, WORN, 6),
   ]),
   credits: () => mergeGeometries([ // a chip: a lit face each side in a dark frame, its contacts along two edges
-    slab([1.5, 1.5, 0.3], [0, 0, 0], LIT), ...[-1, 1].flatMap((s) => [slab([2.1, 0.32, 0.36], [0, s * 0.9, 0], CASE), slab([0.32, 1.5, 0.36], [s * 0.9, 0, 0], CASE), slab([0.62, 0.62, 0.1], [0, 0, s * 0.17], CASE)]),
-    ...[-1, 1].flatMap((s) => [-0.6, 0, 0.6].map((y) => slab([0.3, 0.26, 0.14], [s * 1.18, y, 0], WORN))),
+    slab([1.8, 1.8, 0.44], [0, 0, 0], LIT), ...[-1, 1].flatMap((s) => [slab([2.2, 0.2, 0.3], [0, s * 1, 0], CASE), slab([0.2, 1.8, 0.3], [s * 1, 0, 0], CASE), slab([0.56, 0.56, 0.1], [0, 0, s * 0.24], CASE)]),
+    ...[-1, 1].flatMap((s) => [-0.6, 0, 0.6].map((y) => slab([0.26, 0.3, 0.2], [s * 1.2, y, 0], LIT))),
   ]),
   consumable: () => mergeGeometries([ // a cell: its light drawn in at the waist between two dark plates, three posts round it
     drum(0.86, 0.95, -0.475, LIT, 6, 0.4), drum(0.4, 0.95, 0.475, LIT, 6, 0.86),
@@ -44,6 +44,9 @@ export const SHAPES = {
   ]),
   seed: () => part(new THREE.IcosahedronGeometry(SIZE, 1).scale(0.95, 0.95, 1.7), LIT),
 };
+
+/** How hot each burns: the less of it is lit, the hotter, so that all glow as far as they always have. */
+const HEAT = { hull: 4.6, credits: 4.6, consumable: 4.4, seed: 2.2 };
 
 /** A pool of `max` drops, one per slot of the sim's pickup pool. */
 export function createPickups(max) {
@@ -79,7 +82,7 @@ export function createPickups(max) {
         mesh.position.copy(p.pos);
         mesh.position.y += Math.sin(time * 3 + i) * 0.4;
         mesh.rotation.set(time * 0.7 + i, time * 1.9, 0);
-        core.material.color.copy(PICKUP_COLORS[p.kind]).multiplyScalar(2.2);
+        core.material.color.copy(PICKUP_COLORS[p.kind]).multiplyScalar(HEAT[p.kind]);
         core.material.opacity = a;
         shell.material.color.copy(PICKUP_COLORS[p.kind]).multiplyScalar(0.5);
         shell.material.opacity = 0.35 * a;

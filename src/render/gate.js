@@ -12,8 +12,8 @@ import { assembleKitShip } from './kitship.js';
 const COLOR = new THREE.Color(0x6ff3ff);
 const HOLE_COLOR = new THREE.Color(0xb46cff);
 const DEAD = new THREE.Color(0x3d454d);
-const TUBE = 0.75;                          // how thick its light is close by, clear of its armour…
-const FAR = [110, 340], FAR_TUBE = 2.3;     // …and by how much thicker from so far off to so far: a gate is found by its light
+const TUBE = 0.6;                          // how thick its light is close by, clear of its armour…
+const FAR = [110, 340], FAR_TUBE = 2.85, HOLE_TUBE = 2.7;    // …and by how much thicker from so far off to so far: a gate is found by its light; a warp hole's, with no armour to be clear of, is as thick from everywhere
 const LAMP = [1.5, 2.5, 1.5];               // a coil's lamp
 const TURNS = 0.1;                          // radians a second the built ring turns
 const Z = new THREE.Vector3(0, 0, 1);
@@ -21,14 +21,14 @@ const WARM = new THREE.Color(1, 0.36, 0.05); // the first beacon's light, deep e
 const ROUND = 2.2;                          // seconds it takes to go round
 const TAU = Math.PI * 2, AFTER = 1.3;       // the turns its tail is wholly gone after
 
-/** The ring's material: its colour, with the warm light `uRound` turns round it from the top (under 0 there is none, and past 1 only its tail is left). */
-function ringMaterial(uRound) {
+/** The ring's material: its colour, with the warm light `uRound` turns round it from the top (under 0 there is none, and past 1 only its tail is left), and at least `uThick` times as thick as drawn. */
+function ringMaterial(uRound, uThick) {
   const material = new THREE.MeshBasicMaterial({ color: COLOR.clone().multiplyScalar(2.5), toneMapped: false, fog: false });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uRound, uWarm: { value: WARM } });
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    Object.assign(shader.uniforms, { uRound, uThick, uWarm: { value: WARM } });
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uThick; varying vec2 vOn;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vOn = position.xy;
-      float grown = mix(1.0, ${FAR_TUBE.toFixed(2)}, smoothstep(${FAR[0].toFixed(1)}, ${FAR[1].toFixed(1)}, length((modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz)));
+      float grown = mix(uThick, ${FAR_TUBE.toFixed(2)}, smoothstep(${FAR[0].toFixed(1)}, ${FAR[1].toFixed(1)}, length((modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz)));
       vec3 line = vec3(normalize(position.xy) * ${RING.toFixed(1)}, 0.0);
       transformed = line + (position - line) * grown;`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uRound; uniform vec3 uWarm; varying vec2 vOn;')
@@ -41,7 +41,7 @@ function ringMaterial(uRound) {
   return material;
 }
 
-const PALETTE = { ...PAINTS, finish: 'worn', glare: 0.3 };
+const PALETTE = { ...PAINTS, finish: 'worn', glare: 0.3, fill: 0.42 }; // lit a little of itself: its light falls on it, and it reads on a dark sky
 
 /** The built ring: a sixth of it drawn and finished, and laid round six times, which is six times as quick. */
 function ringGeometry() {
@@ -53,7 +53,7 @@ function ringGeometry() {
 
 export function createGate() {
   const object = new THREE.Group();
-  const round = { value: -1 }, ring = new THREE.Mesh(new THREE.TorusGeometry(RING, TUBE, 16, 96), ringMaterial(round));
+  const round = { value: -1 }, thick = { value: 1 }, ring = new THREE.Mesh(new THREE.TorusGeometry(RING, TUBE, 16, 96), ringMaterial(round, thick));
   const disc = new THREE.Mesh(
     new THREE.CircleGeometry(RING - TUBE, 64),
     new THREE.MeshBasicMaterial({
@@ -116,6 +116,7 @@ export function createGate() {
       disc.material.color.copy(color).multiplyScalar(hole ? 0.9 : 0.6);
       light(COLOR, 1.4);
       frame.visible = !hole;
+      thick.value = hole ? HOLE_TUBE : 1;
       disc.visible = true;
       place(gate);
     },
