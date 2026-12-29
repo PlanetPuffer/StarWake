@@ -50,7 +50,7 @@ export function beginBoth({ by, size, base, from = null, posts = null }, { seed,
     rigs: Object.fromEntries(Object.entries(base.spots).filter(([, { id, broken }]) => id === 'repairrig' && !broken).map(([at]) => [at, REPAIR.charges])), stood: { t: 0, hulls: {}, domes: {} }, taken: [], mends: 0,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every, down: false, hull: 1, parts: {}, told: 0 },
-    raiders: [], owed: null, ships: null,
+    raiders: [], owed: null, ships: null, fell: null,
   };
 }
 

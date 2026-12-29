@@ -96,7 +96,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), total = both ? bothDrops(sector, size) : drops(sector, size), list = both ? bothWaves(sector, size) : wavesOf(sector, size, pace.next), force = forceAt(sector, size);
   const mix = roleMix(sector, null, 1, { [by]: 1 }), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks');
   const ships = createShipsUp(world, { rng: rng.fork('base ships'), base, broken, out: OUT, home: CAIRN, over: at(330), way, duty: both?.duty, from: both?.legs ? both.ships : null, two: both !== null });
-  let over = null, falling = 0, hits = 0, cruiser = null, called = both?.called ?? false, clock = both?.t ?? 0, back = both !== null && both.legs > 0, follow = FOLLOWS, last = 0;
+  let over = both?.fell ? 'fell' : null, falling = both?.fell ?? 0, hits = 0, cruiser = null, called = both?.called ?? false, clock = both?.t ?? 0, back = both !== null && both.legs > 0, follow = FOLLOWS, last = 0;
   const hitsLeft = () => (both ? both.tower : Math.max(0, 1 - hits / CRUISER.shots));
   const ground = both && createGroundAlone(both, { emit, broken, withYou: () => ships.own.filter((o) => o.w).map((o) => `ship${o.i}`), lost: ships.lost });
   const telling = createTelling({ emit, base, broken, towerShare: hitsLeft });
@@ -209,6 +209,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   /** What the attack had up here as you came: the dropships on their way, the Beacon's ships. */
   function comeBack() {
     back = false;
+    if (over) return;
     for (const d of both.drops) if (d.at === 'crosses') send(null, d.w, d);
     if (both.beacons.length > 0) ships.call(both.beacons.length, both.beacons);
     emit({ type: 'bothCrossed', to: 'space', vehicles: vehiclesDown(both), drops: both.drops.filter((d) => d.at === 'lands').length });
@@ -237,7 +238,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
       else Object.assign(d, asIs(ship), { gone: gone / long });
     }
     return structuredClone({
-      ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken], called, waves: waves.state, beacons: ships.beacons,
+      ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken], called, fell: over === 'fell' ? falling : null, waves: waves.state, beacons: ships.beacons,
       cruiser: { ...both.cruiser, ...(comes && cruiserAsIs()) }, raiders: [...both.raiders, ...fliers.filter((e) => e.alive).map(raiderKept)], ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))),
     });
   }

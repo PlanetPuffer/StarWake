@@ -105,7 +105,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const above = both && shotsLeft(both) > 0 ? createCruiserAbove(world, { from: { ...both.cruiser, t: both.t }, rng: createRng(seed).fork('cruiser above'), by, size, base, broken, guns, side: () => landings[0]?.on ?? LANDINGS[0] }) : null;
   const raids = both ? BOTH_RAIDS : RAIDS.groups(sector); // groups that go for the base with each wave
   const force = forceAt(sector, size), order = both?.order ?? from ?? landingOrder(rng.fork('landings'));
-  let over = null, falling = 0, called = both?.called ?? false;
+  let over = both?.fell ? 'fell' : null, falling = both?.fell ?? 0, called = both?.called ?? false; // (the tower that fell as you left goes on falling, and is told of no more)
   let laid = false;
   const posts = createBasePosts(world, { base, broken, posts: both ? both.posts : goes, taken: both?.taken, stands, landings, rng: rng.fork('outposts') });
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
@@ -270,6 +270,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     const { dmg } = stands.tower;
     dmg.hull = dmg.hullMax * both.tower;
     if (both.legs === 0) return;
+    if (over) return void posts.fell();
     standsAgain(both, { guns: guns.guns, standing: sim.standing, domes: sim.domes });
     for (const d of both.drops) {
       if (d.at === 'lands') comeThrough(d, d.t);
@@ -294,7 +295,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       Object.assign(d, { at: k.out ? 'down' : 'lands', t: k.out ? 0 : carriers.since(k), went: 0, hull: up ? ship.dmg.hull / ship.dmg.hullMax : 0, shield: up && ship.dmg.shieldMax > 0 ? ship.dmg.shield / ship.dmg.shieldMax : 0, pace: up ? ship.lander.pace : 1, squad: squad?.map((v) => vehicleKept(v, sim.time)) ?? null, stands: up ? standsAt(ship, sim.time) : null });
     }
     return structuredClone({
-      ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken, ...(lost ? [lost] : [])], tower: towerShare(), called, waves: waves.state, posts: posts.waits ? both.posts : null,
+      ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken, ...(lost ? [lost] : [])], tower: towerShare(), called, fell: over === 'fell' ? falling : null, waves: waves.state, posts: posts.waits ? both.posts : null,
       ...standsKept(clock, { guns: guns.guns, standing: sim.standing, domes: sim.domes }), taken: posts.taken,
       beacons: beaconsKept(ships.ships), cruiser: { ...both.cruiser, ...above?.state },
       raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !lots.raiding(e)).map(raiderKept)], owed: lots.owed, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))),

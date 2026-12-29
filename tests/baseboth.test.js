@@ -298,6 +298,27 @@ test('the rigs mend the tower while you are above as they do below, a charge at 
   assert.deepEqual(Object.values(both.rigs), [0, 0]);
 });
 
+test('a tower that falls as you cross goes on falling in the other place, and is told of once', () => {
+  for (const above of [false, true]) {
+    let sim = begun({ base: BASES.full, seed: 4 });
+    fly(sim, 1);
+    const last = { n: 0, w: 0, i: 0, at: 'down', gone: 1, t: 0, alone: ALONE.takes, went: 0, hull: 1, shield: 0, pace: 1, on: null, squad: null, stands: null }; // (a squad that has stood its time)
+    if (above) sim = crossed(sim, { base: BASES.full, seed: 4 }, (both) => Object.assign(both, { tower: 1e-3, drops: [last] }));
+    else down(sim.baseFight.stands.tower);
+    const told = fly(sim, 0.5);
+    assert.equal(sim.baseFight.over, 'fell');
+    assert.equal(Boolean(sim.baseFight.inSpace), above);
+    const far = sim.baseFight.down;
+    sim = crossed(sim, { base: BASES.full, seed: 4 });
+    assert.equal(sim.baseFight.over, 'fell');
+    assert.ok(Math.abs(sim.baseFight.down - far) < 1e-9);
+    const then = fly(sim, 4);
+    told.push(...then);
+    assert.deepEqual(['towerDown', 'baseFell'].map((type) => told.filter((e) => e.type === type).length), [1, 1]);
+    assert.ok(!then.some((e) => e.type === 'bothCrossed'));
+  }
+});
+
 test('a squad at the tower has stood there as long when you come back', () => {
   const o = { base: BASES.start, seed: 1 };
   let sim = begun(o);
