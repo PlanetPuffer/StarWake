@@ -76,7 +76,7 @@ void main() {
   }
   vec4 nebula = textureCube(uNebula, dir);
   vec3 stars = starLayer(dir, 140.0, 0.93, 2.2) * 1.4 + starLayer(dir, 320.0, 0.965, 2.6) + starLayer(dir, 60.0, 0.985, 2.0) * 3.0;
-  stars *= 1.0 - max(clamp(nebula.a * 0.8, 0.0, 0.7), nebula.a - 1.0); // (over 1: something solid painted there, and none behind it: skygate.js)
+  stars *= max(0.0, 1.0 - max(clamp(nebula.a * 0.8, 0.0, 0.7), nebula.a - 1.0)); // (over 1: something solid painted there, and none behind it: skygate.js)
 #ifdef USE_FOG
   float fogged = fogDensity > 0.0 ? SKY_FOG : 0.0;
   stars *= 1.0 - 0.75 * fogged;

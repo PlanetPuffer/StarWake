@@ -29,7 +29,7 @@ uniform float uLight;
 varying vec2 vAt; // across the strand, -1 to 1, and how far along it
 void main() {
   float across = max(0.0, 1.0 - vAt.x * vAt.x);
-  float along = pow(1.0 - vAt.y, 1.1) * smoothstep(0.0, 0.03, vAt.y);
+  float along = pow(max(0.0, 1.0 - vAt.y), 1.1) * smoothstep(0.0, 0.03, vAt.y);
   gl_FragColor = vec4(mix(vec3(0.32, 0.6, 1.0), vec3(0.85, 0.95, 1.0), across * along) * across * across * along * uLight, 1.0);
 }`;
 
@@ -101,6 +101,8 @@ export function createTitleScene({ plan, palette }, gfx) {
       clear();
       forget();
       backdrop.dispose();
+      backdrop.object.geometry.dispose(); // (a view frees these with its scene: this scene is its own)
+      backdrop.object.material.dispose();
       ship.userData.dispose?.();
     },
   };

@@ -5352,6 +5352,7 @@ export const SCENARIOS = {
         const x = c.getContext('2d'); x.drawImage(__shape, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, runs = []; let on = false, n = 0;
         for (let i = 3; i < d.length; i += 4) { if ((d[i] >= 128) !== on) { runs.push(n.toString(36)); n = 0; on = !on; } n++; }
         runs.push(n.toString(36)); return 'MASK ' + w + ' ' + h + ' ' + runs.join('.'); })()` },
+      { shot: 'seen' },
     ],
   },
   'title-won': {

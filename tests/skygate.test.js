@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/world.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+import { BASE_SHIP } from '../src/sim/progress.js';
 import { placeSkyGate, SKY_GATE } from '../src/gen/skygate.js';
 import { titleLayout } from '../src/render/titlelayout.js';
 import { SKY_GATE_MASK } from '../src/gen/skygateshape.js';
@@ -27,6 +29,16 @@ test('it hangs where the Bloom is, once won, and nowhere else', () => {
   assert.equal(sim({ territory: { kind: 'open', sides: ['rogue'] } }).skyGate, null);
   assert.equal(sim({ mix: { kind: 'solo', story: true } }).skyGate, null);
   assert.equal(createSim({ seed: 77 }).skyGate, null);
+});
+
+test('a run tells its sectors once the story is won, and a Bloom pilot sees it over their own ground', () => {
+  const told = (done) => sectorOptions({ ...createRun(7), voyage: { ...newVoyage(), heard: 4 * done, done } }).sector.gateBroken;
+  assert.equal(told(5), true);
+  assert.equal(told(4), undefined);
+  const own = { kind: 'yours', sides: ['compact'] };
+  const at = (side) => createSim({ seed: 77, ship: { ...BASE_SHIP, side }, sector: sector({ territory: own }) }).skyGate;
+  assert.ok(at('bloom'));
+  assert.equal(at('compact'), null);
 });
 
 test('the same sector has it in the same place, and is otherwise the same to the last bit', () => {
