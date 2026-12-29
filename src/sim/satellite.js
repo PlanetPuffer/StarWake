@@ -226,7 +226,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
       if (over) {
         if (won && struck > 0 && !told) emit({ type: 'yourSat', what: 'held', pos: stands.place.clone() });
         told = true;
-        lit = null;
+        offered = false;
         if (great) great.light = 0;
         return;
       }
