@@ -1,22 +1,22 @@
 // One attack on Cairn fought on its ground and over it (src/sim/baseboth.js): the ground, the cruiser over it, the climb through the clouds, its gun from near while the comms tell of the ground, the dive back
 // and the end. For a change to the crossing, to what is told of the place you left, or to the goal line.
 import { attackBase, f, fight, nose, park, point, sim, sw, taken, v } from '../kit.js';
-import { OUT, at as shootAt, before } from './cairn-space.mjs';
+import { OUT, at, before } from './cairn-space.mjs';
 
 let foe = null;
 const begin = (how = {}) => { attackBase({ n: 8, how: 'full', by: 'hegemony', kind: 'both', seed: 4265, ...how }); };
 /** On to `done()`, you out of it all. */
-function on(done, each = () => {}) {
+const on = (done, each) => {
   for (let i = 0; !done(); i++) {
     if (i > 24000) throw new Error(`never came: ${done}`);
     if (fight.inSpace) { f.position.copy(OUT().multiplyScalar(500)); f.velocity.setLength(1); } else park(v(0, 900, 1900));
     sw.input.fire = false;
     if (!fight.inSpace) fight.stands.tower.dmg.hull = fight.stands.tower.dmg.hullMax;
-    each();
+    each?.();
     sw.advance(1 / 30);
     taken();
   }
-}
+};
 /** Through the clouds to the other place, flown there at once. */
 function cross() {
   const was = fight.inSpace;
@@ -58,7 +58,7 @@ export const SCENES = {
   gun: {
     words: 'Break its gun, while Cairn holds the ground', seconds: 11, seat: true,
     set: () => { begin(); on(() => fight.above.here && fight.above.due < 34 && fight.above.left < 10); cross(); on(() => fight.cruiser?.volley && fight.cruiser.wait < 5.4); for (const e of fight.fliers) e.alive = false; foe = lens(); before(foe, 520, 60); },
-    fly: (u) => { if (foe.alive) shootAt(foe); else sw.input.fire = false; if (u > 0.6) foe.dmg.hull = Math.min(foe.dmg.hull, 3); },
+    fly: (u) => { if (foe.alive) at(foe); else sw.input.fire = false; if (u > 0.6) foe.dmg.hull = Math.min(foe.dmg.hull, 3); },
   },
   dive: {
     words: 'Dive at Cairn, and you are back on the ground', seconds: 7, seat: true,
