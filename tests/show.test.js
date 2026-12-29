@@ -75,10 +75,13 @@ const UNARMED = new Set(['generator', 'radar', 'relay', 'mast', 'silo', 'truck',
  */
 const DIES = new Set(['rammer', 'spore', 'tank', 'pod', 'gasbarge', 'derelict', 'rider']);
 
+/** The phases of boss `id`: the Gate's five stages, every other's three. */
+const phasesOf = (id) => BOSS_PHASES[id].map((_, k) => k + 1);
+
 test('every entry of every page, at every variant (and every phase of a boss), stages in its design', () => {
   for (const [id, side] of ENTRIES) {
     for (const variant of variantsOf(id, side)) {
-      for (const phase of BOSSES.includes(id) ? [1, 2, 3] : [1]) {
+      for (const phase of BOSSES.includes(id) ? phasesOf(id) : [1]) {
         const label = `${id} ${variant.key} phase ${phase}`;
         const show = stage(id, variant, phase);
         const { ships, structures, rocks } = show.staged;
@@ -94,6 +97,7 @@ test('every entry of every page, at every variant (and every phase of a boss), s
         if (BOSSES.includes(id)) {
           assert.equal(show.sim.boss?.look, variant.look, label);
           assert.equal(show.sim.boss.phase, phase, label);
+          if (id === 'greatgate') assert.deepEqual([show.sim.boss.ai.at, show.sim.boss.ai.change], [phase, null], `${label}: its body as that stage has it`);
         }
         if (id === 'derelict') assert.deepEqual(rocks.map((r) => r.satellite), [variant.design], label);
         if (structures.length) assert.ok(structures.every((s) => s.kind === id), label);
@@ -190,7 +194,7 @@ test('every entry of every page, at every variant, acts within 20 s, and nothing
 
 test('a boss stays in its staged phase for 30 s, alive, in every phase, at every variant', () => {
   for (const id of BOSSES) {
-    for (const [variant, phase] of variantsOf(id).flatMap((v) => [1, 2, 3].map((n) => [v, n]))) {
+    for (const [variant, phase] of variantsOf(id).flatMap((v) => phasesOf(id).map((n) => [v, n]))) {
       const show = stage(id, variant, phase);
       const boss = show.sim.boss;
       const band = BOSS_PHASES[id][phase - 1].at;
@@ -203,7 +207,7 @@ test('a boss stays in its staged phase for 30 s, alive, in every phase, at every
       });
       assert.equal(left, null, `${id} ${variant.key} phase ${phase}: left it at ${left?.toFixed(1)} s`);
       assert.equal(shattered, phase > 1 && id === 'prism', `${id} ${variant.key} phase ${phase}: shattered only in a phase that shatters`);
-      if (!shattered) assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`); // a shatter breaks its parts off
+      if (!shattered && (id !== 'greatgate' || phase !== 4)) assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`); // a shatter breaks its parts off; the Gate throws pieces of its own ring in its fourth stage
     }
   }
 });
@@ -383,13 +387,17 @@ function pound(sim, ship, damage) {
 
 test("a boss under fire that would kill it stops at its floor, in its phase, in every phase", () => {
   for (const id of BOSSES) {
-    for (const phase of [1, 2, 3]) {
+    for (const phase of phasesOf(id)) {
       const show = stage(id, variantsOf(id)[0], phase);
       const boss = show.sim.boss;
       const hit = boss.split?.bodies.filter((b) => b.alive) ?? [boss]; // a boss in several bodies is hit, and floored, on them
       const over = (e) => e.dmg.hull > e.dmg.floor * e.dmg.hullMax + 1e-6;
       for (let k = 0; k < 150 && hit.some(over); k++) {
         pound(show.sim, hit.find(over), 1e9);
+        play(show, 0.25);
+      }
+      if (id === 'greatgate') for (let k = 0; k < 60; k++) { // and stays there: its last stand, which ends its floor, is no part of a show
+        pound(show.sim, boss, 1e9);
         play(show, 0.25);
       }
       for (const e of hit) {
@@ -410,7 +418,7 @@ test("a boss's phase is entered through the sim's own phase change: the ovarch's
 });
 
 test('the ovarch spits acid that bursts into its cloud in its show, at every variant, in every phase', () => {
-  for (const [variant, phase] of variantsOf('ovarch').flatMap((v) => [1, 2, 3].map((n) => [v, n]))) {
+  for (const [variant, phase] of variantsOf('ovarch').flatMap((v) => phasesOf('ovarch').map((n) => [v, n]))) {
     const show = stage('ovarch', variant, phase);
     let puffs = 0;
     const events = play(show, 20, () => { puffs = Math.max(puffs, show.sim.cloud.activeCount); });

@@ -272,6 +272,8 @@ const OTHERS = {
     } };
   },
 };
+/** The pilot called `hands`: `fly(sim)` its controls, `saw(events)` what it sees. */
+export const flyer = (hands, seed) => (STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed));
 export const FLYERS = [...Object.keys(STAR_HANDS), ...Object.keys(OTHERS)];
 
 const TAN = Math.tan((BASE_FOV * Math.PI) / 360), WIDE = 16 / 9, _seat = new Vector3();
@@ -335,7 +337,7 @@ function refusal(s, heat, spare) {
  */
 export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, watch = null, hull = null, dark = false, boosts = true, ...of } = {}) {
   const sim = starwakeSim({ ...of, dark, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
-  const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
+  const who = flyer(hands, seed);
   sim.invincible = invincible;
   if (hull) Object.assign(foe.dmg, { hull: hull[0], hullMax: hull[0], staying: createStaying(hull[0], hull[1], [LAST.at], hull[2], hull[3]) });
   const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, communion: [], wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [], twins: [] };

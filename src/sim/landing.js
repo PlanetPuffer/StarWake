@@ -277,6 +277,12 @@ export function swapQuote(run, sim, progress, id) {
 export function swapAboard(run, sim, progress, id) {
   const { price, reason } = swapQuote(run, sim, progress, id);
   if (reason) return { ok: false, reason };
+  const next = flying(run, sim, progress, id);
+  return { ok: true, ...next, run: pay(next.run, price) };
+}
+
+/** `run` in `sim` flying ship `id` from here, whatever it costs: `{ run, ship, loadout, consumables }` (see swapAboard). */
+export function flying(run, sim, progress, id) {
   const ship = shipStats(progress, id), loadout = armedLoadout(progress, run.loadouts[id] ?? null, id);
   const took = { ...run.took };
   for (const c of sim.player.consumables) took[c.id] = (took[c.id] ?? 0) - c.count;
@@ -285,7 +291,7 @@ export function swapAboard(run, sim, progress, id) {
     took[kind] = (took[kind] ?? 0) + count;
     return { id: kind, count };
   });
-  return { ok: true, run: { ...pay(run, price), ship: id, given: run.given || id === GIVEN_SHIP, took }, ship, loadout, consumables };
+  return { run: { ...run, ship: id, given: run.given || id === GIVEN_SHIP, took }, ship, loadout, consumables };
 }
 
 /** A price as its place in the bay shows it. */

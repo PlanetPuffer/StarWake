@@ -26,6 +26,7 @@ import { ACE_DODGE } from './pilots.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
 import { bossPay, capitalPay } from './bosspay.js';
 import { SEAL_TIME } from './staying.js';
+import { ENDS_FROM } from './storycard.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
 import { CRUISER_PLANS, PART_ROLES as NAVY_ROLES } from '../gen/cruiserplan.js';
@@ -333,7 +334,7 @@ const ENTRIES = {
     name: 'Organ', description: "A Hegemony fort that fights with sound. It stands off from you with a bank of great horns to you, and the sound they throw goes past shields and bites the hull; the satellites in its berths sound with them. Its turrets fire one after another. Hurt, it lets its satellites go, and they sound at you from the sides. At half its hull, its keel opens and sends out guards five at a time, and a sound that passes over a guard sets it firing twice as fast.",
     tip: 'Its horns shake for a second before each sound: climb, dive or turn away, out of the line they point down. Sound comes at whoever they face, your squadron too. Shoot the satellites, in their berths or loose: each one gone leaves fewer sounds. Once its keel is open, fire in there does more. Shoot its guards down as they come: no more come while two of them fly.',
   },
-  greatgate: { // (not in the catalogue, encounters.js, till its fight is in a run)
+  greatgate: {
     name: 'The Gate', description: 'A ring of the Bloom\'s that has swallowed three warships and fires their guns as its own. It turns its face to you, and its great fires come from its rim, its hole and its ships.',
     tip: 'Its great fires go past your shield: a fifth of every hit burns the hull, however full the shield is. Each shows before it burns, and each has a way out of it.',
   },
@@ -575,6 +576,7 @@ function foundOf(id, section) {
   }
   if (section === 'Cruisers') return { from: CRESCENT_FROM, places: ['The last wave of a Bloom incursion with no boss'] };
   if (section === 'Bosses') {
+    if (id === 'greatgate') return { from: ENDS_FROM, places: ["The last sector of the story in the log; the route card says so"] };
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
     // Half the ordinary sectors have a boss, shared out by their weights (run.js BOSS_ODDS, BOSS_DRAW).
     if (!BOSS_DRAW[id]) return { from, places: ['No route card names it yet'] };
@@ -718,7 +720,7 @@ function stayingOf(id) {
       + `At ${marks.map((m) => `${Math.round(m * 100)}%`).join(' and again at ')} of its hull it seals for ${SEAL_TIME} s, and nothing gets through.` + past;
   }
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
-  const at = phases.filter((p) => !p.shatters).map((p) => `${Math.round(p.at * 100)}%`).join(' and again at ');
+  const at = phases.filter((p) => !p.shatters && !p.opens).map((p) => `${Math.round(p.at * 100)}%`).join(' and again at ');
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
     + (at ? `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. ` : '') + `The parts of it that break never harden: spend that fire on them.`
     + past;

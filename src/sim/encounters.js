@@ -15,7 +15,7 @@ export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Satellites', ids: ['derelict', 'relay', 'tender'] },
   { title: 'Ground', ids: ['generator', 'airfield', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'waybuoy', 'balloon', 'gasbarge', 'walkercore', 'divercore', 'fortcore'] },
   { title: 'Guards', ids: ['fork', 'anvil'] }, // an Organ's, and a gas giant's works'
-  { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw'] },
+  { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw', 'greatgate'] },
   { title: 'Capital ships', ids: ['meridian', 'bastion', 'hiveark'] },
   { title: 'Cruisers', ids: ['crescent', 'vigil', 'bombard'] },
 ]);
