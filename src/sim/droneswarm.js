@@ -2264,14 +2264,13 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       for (const b of sim.bodies) near(b);
     }
     for (const r of rocks) {
-      const R = r.radius + 4;
-      const chewed = io.breaks(r);
+      const { x, y, z } = r.pos, R = r.radius + 4, chewed = io.breaks(r);
       for (let i = 0; i < N; i++) {
+        const dx = px[i] - x, dy = py[i] - y, dz = pz[i] - z, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= R * R || d2 < 1e-6) continue; // (first: nearly all of them are)
         if (!out(i) || diving(i) || clamped(i) || (chewed && state[i] === 1 && formOf[wing[i]].shape === 'drill')) continue;
-        const dx = px[i] - r.pos.x, dy = py[i] - r.pos.y, dz = pz[i] - r.pos.z, d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 >= R * R || d2 < 1e-6) continue;
         const f = R / Math.sqrt(d2);
-        px[i] = r.pos.x + dx * f; py[i] = r.pos.y + dy * f; pz[i] = r.pos.z + dz * f;
+        px[i] = x + dx * f; py[i] = y + dy * f; pz[i] = z + dz * f;
       }
       for (const c of s.commands) if (c.ship.alive) pushOut(c, r.pos, r.radius);
     }
