@@ -17,6 +17,7 @@ import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
 import { PAINTS as GATE_PAINTS, drawGateRing } from '../../src/gen/shipkit/gatering.js';
 import { DRAW_MARKER, MARKER_PAINTS } from '../../src/gen/shipkit/marker.js';
+import { DRAW_RIVAL_SAT } from '../../src/gen/shipkit/theirsatellites.js';
 import { ADRIFT, SAT_PAINTS, SAT_UNIT, drawSatellite } from '../../src/gen/shipkit/satellites.js';
 import { FLAME, GUN_PAINT, UNIT as GUN_UNIT, drawHalf } from '../../src/gen/shipkit/twoguns.js';
 import { GROUND } from '../../src/gen/shipkit/ground.js';
@@ -106,6 +107,8 @@ const turns = (house, barrels, { ring = true, dips = false } = {}) => {
 
 /** What moves on the satellite over Cairn: its dish, sails, berths and guns, and the great gun from level to straight down, all the way round. */
 const SAT_TRAVEL = { dish: [0, 6], fold: [0, 1], jaw0: [0, 1], jaw1: [0, 1], jaw2: [0, 1], jaw3: [0, 1], greatTurn: [0, 6], greatAim: [0, Math.PI / 2], greatKick: [0, 1], turretYaw: [-3.1, 3.1], turretPitch: [-0.2, 0.9] };
+/** …and on the navies': its dish, its berths and its guns. */
+const RIVAL_SAT_TRAVEL = { dish: [0, 6], jaw0: [0, 1], jaw1: [0, 1], jaw2: [0, 1], turretYaw: [-3.1, 3.1], turretPitch: [-0.2, 0.9] };
 const SAT_REST = Object.fromEntries(Object.keys(SAT_TRAVEL).map((d) => [d, 0]));
 
 /** What is meant to stand free, or to pass into what it rides: by model, each part by the name the check gives it, and why. */
@@ -219,6 +222,7 @@ const ALL = [
   ...Object.keys(DEAD_SATELLITES).map((kind) => ({ name: `dead ${kind}`, draw: (k) => drawDeadSatellite(k, kind), unit: DEAD_UNIT, paints: DEAD_PAINTS })),
   ...['compact', 'hegemony'].flatMap((side) => [['warship'], ['warship stripped', true], ['warship in two', false, 2]].map(([name, stripped = false, pieces = 1]) => ({ name: `dead ${side} ${name}`, draw: (k) => { for (const _ of drawDeadWarship(k, deadShip(pieces), side, stripped)); }, unit: HULK_R, paints: DEAD_SHIP_PAINTS[side], ...(pieces > 1 && { allow: [{ kind: 'loose', part: 'the hull', why: 'its two halves drift apart' }] }) }))),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
+  ...Object.entries(DRAW_RIVAL_SAT).map(([id, draw]) => ({ name: `rivalsat ${id}`, draw, show: { kind: 'cruiser', id }, travel: RIVAL_SAT_TRAVEL, base: Object.fromEntries(Object.keys(RIVAL_SAT_TRAVEL).map((d) => [d, 0])) })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),
   { name: 'gas lighter', draw: drawLighter },

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -147,12 +147,12 @@ test('the longer tests a change bears on: a name gone first, then a walked table
     'tests/plain.test.js': from('f'), 'tests/walk.test.js': `${from('RADIUS as R')}Object.entries(R);`,
     'tests/gone.test.js': from('GONE'), 'tests/index.test.js': `${from('RADIUS')}RADIUS.a;`,
     'tests/quick.test.js': from('GONE'), 'tests/ran.test.js': from('GONE'), 'tests/star.test.js': "import * as a from '../src/a.js';\na.f();",
-    'tests/other.test.js': "import { f } from '../src/b.js';",
+    'tests/other.test.js': "import { f } from '../src/b.js';", 'tests/shortbands.test.js': from('f'), // (a band: never in the quick step, however short)
   };
   const names = [{ file: 'src/a.js', name: 'RADIUS', table: true }, { file: 'src/a.js', name: 'GONE', gone: true }, { file: 'src/a.js', name: 'f' }];
-  const got = bearing(sources, names, { 'tests/quick.test.js': 1, 'tests/plain.test.js': 50 }, ['tests/ran.test.js']);
+  const got = bearing(sources, names, { 'tests/quick.test.js': 1, 'tests/plain.test.js': 50, 'tests/shortbands.test.js': 1 }, ['tests/ran.test.js']);
   assert.deepEqual(got.map((t) => `${t.file.slice(6, -8)}: ${t.why}`),
-    ['gone: GONE (gone)', 'walk: RADIUS (walked)', 'index: RADIUS', 'plain: f', 'star: f']);
+    ['gone: GONE (gone)', 'walk: RADIUS (walked)', 'index: RADIUS', 'plain: f', 'shortbands: f', 'star: f']);
 });
 
 test('--slow runs the named files on GitHub only for the pushed head, and says what failed', () => {
@@ -233,6 +233,11 @@ test('a change to the ship kit runs the tests that have every kit ship drawn, ho
   const got = relatedTests({ 'tests/near.test.js': "import '../src/render/kitship.js';", 'tests/kitgame.test.js': '', 'tests/kitgpu.test.js': '' }, ['src/render/kitship.js'], [],
     { 'tests/near.test.js': 1, 'tests/kitgame.test.js': 50, 'tests/kitgpu.test.js': 13 }, [], kit);
   assert.deepEqual(got, { run: [...kit, 'tests/near.test.js'], slow: [] });
+});
+
+test('the import and run tests are run for any change, the kit’s with them for the kit', () => {
+  assert.deepEqual(alwaysRun(['docs/a.md']), ['tests/imports.test.js', 'tests/run.test.js']);
+  assert.deepEqual(alwaysRun(['src/render/kitship.js']), ['tests/imports.test.js', 'tests/run.test.js', 'tests/kitgame.test.js', 'tests/kitgpu.test.js']);
 });
 
 test('every test that makes a surface is run, before the others and past the time, the slow ones only named', async () => {

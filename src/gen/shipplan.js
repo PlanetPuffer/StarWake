@@ -71,7 +71,7 @@ export const ROLE_RADIUS = {
   // (tests/partsfit.test.js).
   pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [15, 16.5], firenode: [11, 12], coolant: [12, 13], coupling: [15, 16], forge: [22, 24],
   crawlerrack: [6, 7], crawlergun: [5, 9.5], // …and a command crawler's, whose size its own drawing gives (shipkit/crawlers.js)
-  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], keellens: [10, 11], linewinch: [13, 14], sterngate: [20, 21], hornpeak: [12, 13], sterndrive: [15, 16], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
+  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], keellens: [10, 11], satdish: [16, 17], satheart: [15, 16], linewinch: [13, 14], sterngate: [20, 21], hornpeak: [12, 13], sterndrive: [15, 16], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4],
@@ -1950,7 +1950,7 @@ const DESIGNS = {
   carrier: [(r, loadout, form = 3) => carrierPlan(form)], turret: [turretDesign], hangar: [hangarDesign],
   deckgun: [WARSHIP_PARTS.deckgun],
   pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [emitterDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
-  crawlerrack: [nodeDesign], crawlergun: [nodeDesign], lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], keellens: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], hornpeak: [capacitorDesign], sterndrive: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
+  crawlerrack: [nodeDesign], crawlergun: [nodeDesign], lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], keellens: [capacitorDesign], satdish: [capacitorDesign], satheart: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], hornpeak: [capacitorDesign], sterndrive: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
   bridge: [WARSHIP_PARTS.bridge], // the Carrier's

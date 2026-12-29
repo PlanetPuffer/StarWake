@@ -9,7 +9,7 @@ export const polar = (a, r, y = 0) => [Math.sin(a) * r, y, -Math.cos(a) * r];
 
 /**
  * Kit `k` as the parts here are drawn on it. `stand` as groundparts.js's; `hinge(at, axis, angle, draw)` a moving part whose axis is told where it is drawn, `angle(state)`
- * how far it has turned and `back(state)` how far it has run along `along`. `broken`: what is drawn is a wreck (its lights are out, its plates scorched).
+ * how far it has turned and `back(state)` how far it has run along `along`; one with a `name` can come off (kit.js `move`). `broken`: what is drawn is a wreck (its lights are out, its plates scorched).
  */
 export function createRig(k, { broken = false } = {}) {
   let turned = new Matrix4();
@@ -22,13 +22,13 @@ export function createRig(k, { broken = false } = {}) {
       stand(k, at, turn, draw);
       turned = was;
     },
-    hinge(at, axis, angle, draw, { along = null, back = null } = {}) {
+    hinge(at, axis, angle, draw, { along = null, back = null, name = null } = {}) {
       const a = way(axis), b = along && way(along), out = { turn: [0, 0, 0], ...(b && { slide: [0, 0, 0] }) };
       k.move(at, (s) => {
         const t = angle(s), d = b ? back(s) : 0;
         for (let i = 0; i < 3; i++) { out.turn[i] = a[i] * t; if (b) out.slide[i] = b[i] * d; }
         return out;
-      }, draw, { far: true });
+      }, draw, { far: true, name });
     },
   };
 }
@@ -73,15 +73,15 @@ export const band = (k, y, q, h, t = 0.1, { n = 8, paint = 'dark' } = {}) => sta
 
 /**
  * A dish of `q`, its back at `at` on a mast, looking along `turn` (pitch, yaw) from straight up, and all of it turning round the mast by the state's `dish`: petals on a ribbed cup, a lit ring in
- * its heart, its horn on four booms. `lost`: the petals torn off a wreck's.
+ * its heart (in paint `ring`), its horn on four booms. `lost`: the petals torn off a wreck's; `name`: what it is called, where it can be shot off.
  */
-export function dish(r, at, turn, q, { deep = 0.3, n = 12, lost = [] } = {}) {
+export function dish(r, at, turn, q, { deep = 0.3, n = 12, lost = [], name = null, ring = 'lamp' } = {}) {
   const { k } = r, fine = k.fine, sides = fine ? 16 : 8;
   r.hinge(at, [0, 1, 0], (s) => s.dish, () => {
     stack(k, [[at[1] - 0.34 * q, ngon(8, q * 0.2)], [at[1] - 0.2 * q, ngon(8, q * 0.26)], [at[1] - 0.02 * q, ngon(8, q * 0.2)]], { paint: (b) => (b ? 'metal' : 'dark'), ends: ['dark', 'dark'] });
     r.stand(at, turn, () => {
       const up = (x) => q * deep * x * x, wide = (TAU / n) * 0.47;
-      solid(k, [[0.1, -0.2], [0.36, -0.12], [0.42, 0.02], [0.4, 0.1], [0.26, 0.07], [0.18, 0.06], [0.1, 0.05]].map(([d, y]) => ngon(sides, d * q).map(([x, z]) => [x, y * q, z])), { turned: true, ends: ['dark', 'dark'], paint: (b) => (b < 2 ? 'body' : b === 4 ? 'lamp' : b === 5 ? 'dark' : 'metal') });
+      solid(k, [[0.1, -0.2], [0.36, -0.12], [0.42, 0.02], [0.4, 0.1], [0.26, 0.07], [0.18, 0.06], [0.1, 0.05]].map(([d, y]) => ngon(sides, d * q).map(([x, z]) => [x, y * q, z])), { turned: true, ends: ['dark', 'dark'], paint: (b) => (b < 2 ? 'body' : b === 4 ? ring : b === 5 ? 'dark' : 'metal') });
       for (let i = 0; i < n; i++) {
         if (lost.includes(i)) continue;
         const a = (i / n) * TAU, row = (x, y, half) => [-1, 1].map((u) => polar(a + u * half, x * q, up(x) + y * q)), xs = [[0.34, 0.92], [0.62, 0.98], [0.9, 1], [1.02, 0.84]];
@@ -101,7 +101,7 @@ export function dish(r, at, turn, q, { deep = 0.3, n = 12, lost = [] } = {}) {
       if (fine) pipe(k, [0, q * 0.82, 0], [0, q * 1.02, 0], 0.02 * q, { n: 5, paint: 'metal' });
       stack(k, [[-0.42 * q, ngon(8, q * 0.12)], [-0.12 * q, ngon(8, q * 0.24)]], { paint: 'dark' });
     });
-  });
+  }, { name });
 }
 
 const SHUT = 3.02, SAIL_THICK = 0.13; // radians a leaf folds back on the one before it; half a leaf's thickness
@@ -143,7 +143,7 @@ export function sail(r, at, turn, long, wide, { leaves = 3 } = {}) {
 }
 
 /** Gun `i` of the state's `guns`: a turret of two barrels on `at` (its foot), its top along `turn`, `s` its size; its house turns, and with `lifts` its barrels lift. */
-export function turret(r, i, at, turn, s = 1, { up = 0.35, lifts = true } = {}) {
+export function turret(r, i, at, turn, s = 1, { up = 0.35, lifts = true, name = null } = {}) {
   const { k } = r, fine = k.fine, seg = fine ? 8 : 6;
   r.stand(at, turn, () => {
     stack(k, [[-0.1 * s, ngon(10, 1.15 * s)], [0.22 * s, ngon(10, 1.1 * s)], [0.32 * s, ngon(10, 0.95 * s)]], { paint: 'dark', ends: [null, 'metal'] });
@@ -165,7 +165,7 @@ export function turret(r, i, at, turn, s = 1, { up = 0.35, lifts = true } = {}) 
       });
       if (lifts) r.hinge([0, 0.42 * s, -0.5 * s], [1, 0, 0], (st) => st.guns[i].pitch, barrels, { along: [0, 0, 1], back: (st) => 0.3 * s * st.guns[i].kick });
       else barrels();
-    }));
+    }), { name });
   });
 }
 

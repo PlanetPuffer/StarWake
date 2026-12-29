@@ -3,7 +3,7 @@
 // behaviour, and neither can die except where dying is the act. Each section is staged the way the sim already
 // brings it in, at the variant's look, so nothing here is per enemy. Pure: no drawing; its sim, seed and events are
 // its own, and it is handed the ship, loadout and tuning by value, never progress or the run.
-import { Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { createRng, hashSeed } from '../core/rng.js';
 import { BROOD, createSim } from './world.js';
 import { ENCOUNTER_SECTIONS } from './encounters.js';
@@ -15,6 +15,7 @@ import { ROW_GAP, STRUCTURES } from '../gen/sites.js';
 import { GAS } from '../gen/terrain.js';
 import { SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
+import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { OPENING, showControls } from './showpilot.js';
 
 export { OPENING };
@@ -28,6 +29,7 @@ const GROUND = 'ice';          // …and the ground its ground entries stand on:
 const AHEAD = 300;             // a flier or hostile satellite is staged this far ahead of the stand-in (a mimic
                                // wakes once it closes, just after the opening)…
 const CRUISER_AT = 520;       // …a cruiser this far…
+const SAT_AT = 1.6;           // …a navy's satellite so many of its own widths…
 const DERELICT_AT = 160;       // …a derelict this far…
 const PERCH = [340, 40];       // …and the barbshell's rock this far, this big (PERCH_ROCK and PERCH_RANGE in the world)
 const ROW = 3;                 // a tank or pod row: this many, ROW_GAP apart (LAYOUTS' rows)
@@ -129,7 +131,7 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
     : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];
   // A type a side builds flies for the side it is staged for (its variant's), with what it guards, as that side's
   // waves would hold them; and the stand-in, if it flies for that side, flies unaligned, so the two still fight.
-  const side = pilot ? pilot.side : CRUISER_PLANS[id]?.side ?? variant.holder ?? variant.side;
+  const sat = pilot ? null : RIVAL_SAT_PLANS[variant.design], side = pilot ? pilot.side : (CRUISER_PLANS[id] ?? sat)?.side ?? variant.holder ?? variant.side;
   const sim = createSim({
     seed: pilot ? hashSeed('encounter show', 'pilot', pilot.id) : hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
     ...(onGround ? { surface: { biome: id === 'divercore' ? 'ocean' : id === 'fortcore' ? 'lava' : STRUCTURES[id]?.afloat ? GAS : GROUND, ...(id === 'walkercore' || id === 'divercore' || id === 'fortcore' ? { walker: variant.design } : {}), ...(id === 'airfield' ? { airfield: true } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
@@ -170,6 +172,7 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
     cruiser.flight.position.setLength(CRUISER_AT);
     if (COVERED[id]) sim.spawnGroup(COVERED[id], new Vector3(0, 0, -AHEAD), Infinity, undefined, designLooks(COVERED[id], sim.raiders)[0]);
   }
+  else if (sat) sim.showSatellite(sat.design, { pos: new Vector3(0, 0, -SAT_AT * sat.length), quaternion: new Quaternion().setFromEuler(new Euler(0.2, Math.PI, 0)) });
   else if (id !== 'derelict') stageGroup(sim, id, variant);
 
   const staged = { ships: sim.enemies.filter((e) => e.alive), structures: [...sim.structures], rocks: [...sim.asteroids] };

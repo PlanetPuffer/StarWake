@@ -13,6 +13,7 @@ import { CRESCENT_PLAN } from '../gen/crescentplan.js';
 import { DIVER } from '../gen/diverplan.js';
 import { FORT } from '../gen/fortplan.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
+import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { WALKERS } from '../gen/walkerplan.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS } from './encounters.js';
@@ -143,6 +144,8 @@ function buildVariants(id, side, met) {
   if (id === CRESCENT_PLAN.design) return [{ key: id, look: null, elite: false, design: id, label: CRESCENT_PLAN.name }];
   if (id === 'fortcore') return ['hegemony', 'compact'].map((side) => ({ key: side, look: null, elite: false, side, design: 'fort', label: `${FORT.name}, the ${side === 'compact' ? 'Compact' : 'Hegemony'}'s` }));
   if (id === 'divercore') return [{ key: 'diver', look: null, elite: false, design: 'diver', label: DIVER.name }];
+  const sats = Object.values(RIVAL_SAT_PLANS).filter((p) => p.known === id); // a navy's satellite, its three sizes
+  if (sats.length) return sats.map((p) => ({ key: p.design, look: null, elite: false, design: p.design, label: p.size[0].toUpperCase() + p.size.slice(1) }));
   if (Object.hasOwn(CRUISER_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CRUISER_PLANS[id].name }];
   if (id === 'airfield') return DESIGNS_OF_AIRFIELD.map((holder) => ({ key: holder, look: null, elite: false, design: holder, label: sideCopy(holder).short, holder })); // by whose it is
   if (id === 'walkercore') return Object.keys(WALKERS).map((design) => ({ key: design, look: null, elite: false, design, label: WALKERS[design].name }));

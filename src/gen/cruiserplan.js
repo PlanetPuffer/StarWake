@@ -10,7 +10,7 @@ export const UNIT = 10;
 /** A small gun's hull, and its ring's radius: its capital's own turret (gen/shipplan.js pdturret). */
 const TWIN = { hull: 45, size: 6.6 };
 /** The sim's role for each kind of part (sim/ai.js ROLE_STATS): its small guns are its capital's own turrets. */
-export const PART_ROLES = Object.freeze({ lamp: 'lampgun', twin: 'pdturret', breech: 'breech', ram: 'recoilram', lens: 'keellens' });
+export const PART_ROLES = Object.freeze({ lamp: 'lampgun', twin: 'pdturret', breech: 'breech', ram: 'recoilram', lens: 'keellens', dish: 'satdish', heart: 'satheart' }); // (the last two a navy's satellite's: rivalsatplan.js)
 /** How long one takes to die before it comes apart (seconds). */
 export const DYING = 3;
 
