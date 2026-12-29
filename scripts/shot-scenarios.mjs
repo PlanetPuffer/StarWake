@@ -3248,6 +3248,7 @@ const SWARM_MET = (ctx, seed) => [
         sw.advance(1 / 60);
       }
     };
+    sim.swarmWay = 'surprise';
     if (!sim.spawnBoss(home.clone().add(new V(0, 0, -340)), 'droneswarm')) return 'FAIL: no Swarm';
     const s = sim.swarm, to = (p) => () => p.clone().sub(home), beside = (turn) => () => s.gap.clone().applyAxisAngle(new V(0, 1, 0), turn);
     window.swarm = { s, V, hold, to, beside, shape(name, seconds, way) { s.begin(name); while (s.act === 'form') hold(0.05, way); hold(seconds, way); } };

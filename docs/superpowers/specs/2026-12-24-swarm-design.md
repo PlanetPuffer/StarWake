@@ -131,8 +131,8 @@ Flying through drones at any time costs 5 for each one you hit, at most eight a 
 It skips Defend with fewer than 24 drones left.
 
 **Some clamp on** *(the owner, 29 December: "Yes to latch up")*. Beside a wall, the rings, a bombing run or a Defend, never a shape that takes a boost to get out of, three of
-them (four and five with two and one command drones left) leave their places: the first after 8 s, then every 12. They blink where they are for 1.2 s with a sound of their
-own, then come at 128, under a boost, for 6 s at most. Each on a hull takes 12% of its cruising speed: never its boost, its nose or its guns. Half a second of boost
+them (four and five with two and one command drones left) leave their places: the first after 8 s, then at least 22 s apart *(every 12 at first; the owner: "sure less latching")*. They blink where they are for 1.2 s with a sound of their
+own, then come at 128, under a boost, for 6 s at most. Each on a hull takes 10% of its cruising speed: never its boost, its nose or its guns. Half a second of boost
 or a roll of about 150 degrees throws them all off, dead; a shot of anyone else's takes one off; by themselves they let go after 3 s. A wingman gets them as often as the
 rule for all bosses says; your wing shoots those on you before any other drone. While they are on a ship or coming for it, no spear, drill
 or cage begins on it. They are spent like the rammers: none comes back.
@@ -342,7 +342,26 @@ show, and if one does not, the Swarm's numbers move. It joins `BOSS_FROM` at 5.
 800 at 8. Half comes with the clear, as for all bosses; of the rest, a fifth with each of the first three command drones and two fifths with the fourth. Drones pay nothing, so nobody farms them. If
 the missile ship or the stealth ship lands first, whoever is second re-cuts the ladder.
 
-@@TIMES@@
+**With the fourth, and its three ways (29 December).** Hull: 200 for each command drone with a knee of 0.07 and 0.05 free, so that they fall quicker, and 385 for the fourth with 0.025 and
+0.02. Of four from the start each has 170, with 0.04 and 0.03; the last of three has 660 once it is alone, with 0.02 and 0.02. By the boss tests' pilot, who never dodges, the middle of the test's seeds, in seconds:
+
+| Way | Sector | Pulse | Rail | Needle | Arc | Ricochet | Scatter | Beam | Acid | Rail + Lance | Driver + Lance | Stock |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Surprise | 5 | 63 | 56 | 59 | 56 | 51 | 55 | 61 | 66 | 62 | 61 | 106 |
+| Surprise | 8 | 68 | 57 | 62 | 60 | 57 | 56 | 64 | 67 | 59 | 63 | 123 |
+| Surprise | 12 | 69 | 61 | 66 | 62 | 60 | 57 | 68 | 72 | 62 | 64 | 133 |
+| Four | 5 | 57 | 52 | 56 | 43 | 43 | 57 | 57 | 54 | 59 | 60 | 106 |
+| Four | 8 | 57 | 52 | 60 | 46 | 46 | 54 | 58 | 62 | 58 | 64 | 116 |
+| Four | 12 | 64 | 56 | 58 | 47 | 51 | 56 | 65 | 63 | 62 | 64 | 123 |
+| Three | 5 | 54 | 49 | 50 | 34 | 44 | 47 | 50 | 56 | 51 | 56 | 91 |
+| Three | 8 | 58 | 50 | 53 | 39 | 46 | 47 | 57 | 55 | 53 | 55 | 106 |
+| Three | 12 | 57 | 53 | 56 | 46 | 49 | 50 | 59 | 55 | 57 | 59 | 107 |
+
+The owner allowed this boss 80 s in place of 60 ("Allow increase for 80"). A half upgraded kit takes 60 to 75 s against the surprise, 64 to 75 against four and 57 to 64 against three.
+
+**What a stage lands** at sector 8, hull a minute, 16 seeds: a pilot who never dodges 650, 809 and 1,002 with three, two and one command drones left; one who gives each answer 65, 180 and 167. The guns' and the
+missiles' numbers are those of the first build of this day (12, 8 and 17 shots a ring; 3, 3 and 6 missiles a stream) *(the owner: "no to less fire")*; the clamps come less often and let go after 3 s in place of 10, and
+one that rams does 8 in place of 4, the stream off the warship with it.
 
 # 11. Tests and the build
 
@@ -651,6 +670,9 @@ and the warship with its four attacks. Tests: `tests/swarmattacks.test.js`, `tes
 
 - **Its warship's drive** reckons with a mark that cruises on, never with a boost: of six drives from each of four places, one who holds still is hit by all,
   one who cruises across by 17 of 24 (none from beyond 460), one who boosts one way across by none.
-@@HULL@@
-- **A frame on High**, ratio 2: 6.2 ms with the warship whole and its side lit, 8.7 the wall, 8.4 the cage (`npm run gpuframe -- --scenes swarmship,swarmwall,swarmcage`).
-@@BUILT@@
+- **Own hull at stake**, damage at 0.6 as average hands take it, nine fights each at sectors 5, 8 and 12: rail, pulse and half upgraded win all nine in all three ways; the stock ship 9, 3 and 1 against the surprise, 3, 4 and 4
+  against four, 6, 2 and 3 against three.
+- **Three ways** (`WAYS`): tests in `tests/swarmways.test.js`; Tab+= brings them in turn; `sim.swarmWay` forces one. The Encounters page shows the surprise, all four of its stages.
+- **The drone cannon** (state 7 in droneswarm.js): `tests/swarmcannon.test.js`. A shot is for one ship, but bursts by any of yours it goes past, so nobody is safe behind a wingman *(Ruling)*.
+- **The three's extra drones** come only once two are down, so that nothing gives the way away before *(Ruling)*. 360 drones step within the busiest boss's fight: 0.70 of it, 270 of them 0.82.
+- **A frame on High** with the last of three and all its drones: 6.4 ms (`swarmthree`); the warship 5.7, the wall 6.6, the cage 6.4.

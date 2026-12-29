@@ -104,7 +104,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts|seen] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
-- `npm run film -- swarm-fourth <out folder> --sound --mb 12`: the Swarm's last stage: the third command drone's fall, the fourth waking and the bar climbing, two of its rounds (the drill, the rings and those that clamp on), its warship built and each of its four attacks, its heart reached, 53 s.
+- `npm run film -- swarm-fourth <out folder> --sound --mb 11`: the Swarm's last stage: the third command drone's fall, the fourth waking and the bar climbing, its drill, the launch ship back and the warship filling, its drone cannon from your seat and from outside, its end; then a Swarm of four from the start and one of three as more come in, 58 s. `npm run gpuframe -- --scenes swarmship,swarmthree,swarmwall,swarmcage`; `sim.swarmWay` (`surprise`, `four`, `three`) forces which way it goes, and `--way` of `node tests/tools/swarmfight.mjs`.
 - `node tests/tools/ghostjumps.mjs [--sector 5,8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--hands] [--both]`:
   how often a Ghost jumps in a fight, how often that is broken or it lacks the boost, and how long the fight lasts with its jump
   and without (`--both`), for a change to its numbers (see that file).
