@@ -28,6 +28,7 @@ import { ENEMY_MINE } from '../src/sim/world.js';
 import { WAR_UNITS } from '../src/sim/warunits.js';
 import { planCity } from '../src/gen/city.js';
 import { OUTPOSTS, POST_FLOOR, onPost } from '../src/gen/baseplan.js';
+import { BASE_VIEWS } from '../src/render/base/showing.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -5708,6 +5709,15 @@ export const SCENARIOS = {
         ...levels.flatMap((n) => ['', 'broken'].flatMap((hurt) => [{ call: `starwake.showBase('port${n}${hurt}', 'strip') && 'ok'` }, ...hours.flatMap(([name, hour]) => from(`${n}${hurt && `-${hurt}`}-${name}`, hour, ...FRONT, 14)),
           ...(n === '5' && !hurt ? hours.flatMap(([name, hour]) => CLOSE.flatMap(([at, view]) => from(`5-${at}-${name}`, hour, ...view, 6))) : [])])),
       ];
+    },
+  },
+  cairngarage: {
+    describe: 'the Garage by the west gate of your base (--gpu --sheet): its three levels, some of it hurt, broken and being mended, by day and at night; GARAGE=1,2,3,hurt,heavy,empty,broken,mended for some, GARAGEVIEW=garage,garagegate,garagestreet,garagelift,garageover (your seat over the gate), GARAGEHOURS=day',
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side }) => {
+      const { air, from } = OVER_CAIRN, { GARAGE = '1,2,3,hurt,broken', GARAGEVIEW = 'garage,garagegate', GARAGEHOURS = 'day,night' } = process.env, hours = Object.entries({ day: 12, dusk: 18.6, night: 23 }).filter(([name]) => GARAGEHOURS.split(',').includes(name));
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('full'), ...GARAGE.split(',').flatMap((state) => [{ call: `starwake.showBase('garage${state}', 'strip') && 'ok'` },
+        ...hours.flatMap(([h, hour]) => GARAGEVIEW.split(',').flatMap((view, i) => { const { eye, look, fov } = BASE_VIEWS[view]; return from(`${state}-${h}-${view.replace('garage', '') || 'front'}`, hour, eye.join(), look.join(), fov, i ? 0 : 14); }))])];
     },
   },
   cairnoutposts: {

@@ -6,6 +6,7 @@ import { CARTWAYS, LOWER, OUTPOSTS, bare, baseNoise as f, brink, inWall, lowerBr
 import { radialFog } from '../fog.js';
 import { CLEAR } from './cliff.js';
 import { inWay } from './outpost.js';
+import { offGarage } from '../../gen/garageplan.js';
 import { hash } from './parts.js';
 import { TAU, createSoup } from './soup.js';
 import { BAY, offPlates } from './traffic.js';
@@ -98,9 +99,9 @@ export function createPlants(terrain) {
   const free = ({ x, z, size }) => [...CLEAR, TOWED].every(([p, q, d]) => Math.hypot(x - p, z - q) > d + size * 0.4) && offPlates(x, z, size * 0.4) && CARTWAYS.every((way) => offWay(way, x, z) > BAY + 4 + size * 0.5), offRoad = ({ x, z }) => CARTWAYS.every((way) => offWay(way, x, z) > 2.4);
   const group = new THREE.Group(), shapes = [treeShape(true), treeShape(false), tuftShape()];
   const wide = far.filter(free), onHill = ({ x, z }) => OUTPOSTS.some((o) => Math.hypot(x - o.x, z - o.z) < 170); // (flown low over, those are drawn whole too)
-  const top = near.filter(free).concat(wide.filter(onHill)), full = instanced(shapes[0], top), plain = instanced(shapes[1], top), wild = instanced(shapes[1], wide.filter((t) => !onHill(t)), { cast: false }), grass = instanced(shapes[2], tufts.filter(offRoad), { cast: false, grass: true });
+  const top = near.filter(free).concat(wide.filter(onHill)), full = instanced(shapes[0], top), plain = instanced(shapes[1], top), wild = instanced(shapes[1], wide.filter((t) => !onHill(t)), { cast: false }), mown = tufts.filter(offRoad), grass = instanced(shapes[2], mown, { cast: false, grass: true });
   group.add(full, plain, wild, grass);
-  let town = null, seen = null, posts = '';
+  let town = null, seen = null, posts = ' false';
   const within = (p, reach) => (t) => (t.x - p.x) ** 2 + (t.y - p.y) ** 2 + (t.z - p.z) ** 2 < reach * reach;
   return {
     group,
@@ -114,12 +115,13 @@ export function createPlants(terrain) {
       if (town) { group.remove(town); town.material.dispose(); town.dispose(); }
       group.add((town = instanced(shapes[0], list)));
     },
-    /** The outposts that stand (base.js `posts`) have their hilltops clear. */
-    round(theirs = {}) {
-      const now = Object.keys(theirs).join();
+    /** The outposts that stand (base.js `posts`) have their hilltops clear, and the `garage`, if it stands, the ground it is on. */
+    round(theirs = {}, garage = false) {
+      const now = `${Object.keys(theirs).join()} ${garage}`, cut = (t, w) => garage && offGarage(t.x, t.z) < w;
       if (now === posts) return;
       posts = now;
-      for (const t of top) t.felled = onHill(t) && inWay(theirs, t.x, t.z, t.size * 0.6);
+      for (const t of top) t.felled = (onHill(t) && inWay(theirs, t.x, t.z, t.size * 0.6)) || cut(t, 16 + t.size * 0.5);
+      for (const t of mown) t.felled = cut(t, 12);
       full.userData.only((t) => !t.felled); // (till `update` shares them out by how near they are)
       seen = null;
     },
@@ -130,7 +132,8 @@ export function createPlants(terrain) {
       const close = within(eye, NEAR);
       full.userData.only((t) => close(t) && !t.felled);
       plain.userData.only((t) => !close(t) && !t.felled);
-      grass.userData.only(within(eye, GRASS));
+      const tall = within(eye, GRASS);
+      grass.userData.only((t) => tall(t) && !t.felled);
     },
   };
 }
