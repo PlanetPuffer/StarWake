@@ -114,8 +114,8 @@ PR 5), met by a route card from sector 4. Until then a debug key alone brings he
 see and hold their fire. Her stages come and quicken both attacks. She is in no pool and on no encounter page. Rulings and figures:
 
 - Her size stays as on the film, the emitter on its tower (the coordinating session's rulings).
-- **A frame** at 1728x1000, ratio 2: 5.7 ms on High and 2.1 on Low, held in her beam with scrap in the air 5.8 and 2.2 (the Organ 5.3 and 1.4; 12 is the
-  most). Her 148,904 triangles cost some 0.4 ms more than the Organ's 69,384, so she is drawn whole at any distance. Her hull is built in smaller steps on
+- **A frame** at 1728x1000, ratio 2: 6.4 ms on High and 2.3 on Low, held in her beam with scrap in the air 6.5 and 2.4 (the Organ 5.9 and 1.6; 12 is the
+  most). Her 148,904 triangles cost some 0.5 ms more than the Organ's 69,384, so she is drawn whole at any distance. Her hull is built in smaller steps on
   her way in; warned of as a wave does it, no frame is late as she comes, fires or holds you (`node tests/tools/bossframes.mjs barge`).
 - **The beam** is a faint glow round a thin core and thins away within 420 of your eye, so what it holds and the sky show through.
 - **The scrap went low and wide** because she steered her middle at where you were and fired at anyone within 22 degrees, while the barrels are fast, 32
@@ -125,6 +125,6 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 - **The dying light** of a beam stays on the emitter's line and is out at once where her own hull or a rock cuts it. A wingman sees that the line or the
   scrap is for him, and boosts when held; a beam at him is over and above yours, as every boss's. Each way you come loose is said once.
 - **Her end**: the beam, the ice and the warning go with her at once; plates in the air fly on, harmless, and burn out in 1.2 s; she breaks in three.
-- **A first idea of the length**, `bossfights.mjs`, 2 seeds: at sector 4, 46 to 65 s with a full kit, 58 half, 84 stock; at sector 8, 60 to 91, 87 and 135. The full
+- **A first idea of the length**, `bossfights.mjs`, 2 seeds: at sector 4, 45 to 62 s with a full kit, 58 half, 86 stock; at sector 8, 59 to 96, 87 and 156. The full
   kits at 8 are over the 30 to 60 meant: PRs 2 to 5 set her hull, no band holds her yet. The scripted pilots do not know how long she is and fly into her,
   so what they take says little of her guns.
