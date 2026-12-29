@@ -662,3 +662,17 @@ The owner: "We need to tune it down a bit. Like 30%."
 - **What comes less often with it:** your squadron's mates and your side's capital, which fly in squadron sectors, and a
   Brigadier's extra route card, which follows a sector in your own space (cards from sector 3 there: 25% → 17% with the
   line in the middle, 51% → 34% pushed back, 10% → 7% pushed forward).
+
+## The freighters redrawn (space-small, December 2026)
+
+The owner took A and C of `docs/mockups/freighter/freighters.jpg`, "both as variants": the tanker and the tug with its train
+(`src/gen/shipkit/freighters.js`), drawn with the ships' kit as the raiders are. Rulings:
+
+- Only the look is dealt. The sim's freighter (`src/gen/shipplan.js` `freighterDesign`) keeps its parts as they were: they are what it breaks up into
+  (`src/sim/wreck.js`, whose hulks are solid), and its draws come before its radius and its paint, so every seed's freighter is as big as it was.
+- Every convoy has both: one of its three is unlike the rest, which one and which kind by the sector's seed (`planEscort` `kinds`, a stream of its own). A
+  distress call's is dealt by its own seed.
+- As its hull goes a train loses three holds, at 60, 40 and 20% of it, and a tanker its middle globe's shell at 40% (`src/render/freighterlook.js`). That is only
+  seen: they are no pieces of the sim's (`pieces.js`), and nothing is harder or easier to hit for it. What has gone stays gone if the hull is mended.
+- They wear your side's worn paint with the ally's lamps and rim, as before; a navy's dark body is lifted a little off the black, as a raider's is.
+- The war map's symbol for an escort is three tankers.

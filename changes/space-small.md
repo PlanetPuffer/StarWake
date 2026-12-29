@@ -7,3 +7,6 @@
 - **The warp gate is a built thing.** An armoured ring with six coils, its light in its inner edge. From afar it glows as it did.
 - **Pickups tell their kind by shape too.** A canister mends your hull, a chip is credits, a waisted cell is a consumable, each in
   the glow and colour it had.
+- **Your side's freighters are redrawn, two kinds of them.** One is a tanker, three great globes in a cradle; the other is a strong tug
+  with a train of twelve sealed holds. Every convoy has both. As its hull goes a tanker's middle globe bursts and a train is shot out
+  of its holds. They are as big, as fast and as hard to kill as before, and a distress call's freighter is one or the other.

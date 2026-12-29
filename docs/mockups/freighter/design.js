@@ -14,7 +14,7 @@ const IDEAS = {
   B: ['B. The broad ship: three great hatches down a wide back', broad],
   C: ['C. The tug and its train: a strong tug ahead, twelve sealed holds behind it', train],
 };
-/** Today's, as the game builds it. */
+/** Today's, as the game builds it: since A and C were built (built.js), one of those. */
 const today = () => buildShipMesh(planShip(createRng(3), 'freighter'), wornPalette(createRng(3), SIDE, true));
 export const MODELS = [
   { name: 'today', pieces: { body: { draw: (k) => k.box([0.01, 0.01, 0.01], [0, 0, 0], {}) }, ship: { object: today } }, pose() {} },
