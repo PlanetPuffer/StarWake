@@ -112,7 +112,7 @@ export const SCENES = {
       if (!hers().length || r.who !== mate) throw new Error('none at the wingman');
     },
     fly() { t += 1 / 60; alone(); mate.dmg.hull = mate.dmg.hullMax; f.velocity.copy(b.flight.velocity); },
-    eye: () => { const p = mate.flight.position, way = p.clone().sub(at()).setY(0).normalize(); return p.clone().addScaledVector(way, 15).add(v(-way.z * 9, -5, way.x * 9)); }, at: () => { const p = mate.flight.position; return p.clone().addScaledVector(p.clone().sub(at()).setY(0).normalize(), -30).add(v(0, 9, 0)); },
+    eye: () => { const p = mate.flight.position, way = p.clone().sub(at()).setY(0).normalize(); return p.clone().addScaledVector(way, 6).add(v(-way.z * 17, -5, way.x * 17)); }, at: () => { const p = mate.flight.position; return p.clone().addScaledVector(p.clone().sub(at()).setY(0).normalize(), -30).add(v(0, 9, 0)); },
   },
   broken: {
     words: 'Shoot a drum off, and it fires no more', seconds: 4.5, rigid: true,
