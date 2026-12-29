@@ -12,8 +12,8 @@ test('low quality renders at 1x', () => {
   assert.equal(computePixelRatio(1, 'low'), 1);
 });
 
-test('a drawn rock fills its collision sphere: no invisible walls, little poking out', async () => {
-  const { rockGeometry } = await import('../src/render/asteroids.js');
+test("a mimic's rock fills its collision sphere: no invisible walls, little poking out", async () => {
+  const { rockGeometry } = await import('../src/render/mimicrock.js');
   const { ROCK_EXTENT } = await import('../src/gen/scene.js');
   for (const seed of [1, 7, 11, 157, 2024]) {
     const pos = rockGeometry(seed).attributes.position;

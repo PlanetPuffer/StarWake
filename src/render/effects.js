@@ -178,7 +178,9 @@ const SMOKES = [SMOKE];
 const WHITE_WATER = new THREE.Color(0.47, 0.54, 0.6); // white water
 const STEAMS = Array.from({ length: 8 }, (_, i) => WHITE_WATER.clone().multiplyScalar(0.5 + 0.09 * i)); // …and steam, from its shaded foot to its top
 const SHARDS = [SHARD];
-const DUSTS = [DUST], BLOWN = new THREE.Color(0.62, 0.56, 0.46), _puff = new THREE.Vector3();
+const DUSTS = [DUST];
+const STONE_DUSTS = { ice: [new THREE.Color(0.52, 0.62, 0.70)], metal: [new THREE.Color(0.36, 0.33, 0.32)], carbon: [new THREE.Color(0.22, 0.20, 0.19)] }; // off a rock of another stuff
+const BLOWN = new THREE.Color(0.62, 0.56, 0.46), _puff = new THREE.Vector3();
 const arcColors = [null]; // arcSpark's and bounceSpark's: a burst picks from a list
 const STRONG = [new THREE.Color(2.2, 2.1, 1.6), new THREE.Color(1.8, 1.3, 0.5)]; // a strong hit's white-hot sparks
 const DULL = [new THREE.Color(0.45, 0.45, 0.47)];                             // a weak hit's grey ones…
@@ -615,9 +617,9 @@ export function createEffects(scene) {
       burst(smoke, p, Math.round(6 + 4 * k), 4 * s, SMOKES, 3 * s, 2.0, 1.6, 0, 1.5);
       burst(smoke, p, Math.round(4 + 2 * k), 25 * root, SHARDS, 0.5 * root, 1.0, 0.4);
     },
-    /** A rock breaking: dust and a few sparks. */
-    debris(p, radius) {
-      burst(smoke, p, Math.min(30, Math.round(6 + radius * 0.6)), radius * 2.5, DUSTS, 1.6 + radius * 0.2, 1.6, 1.0, 0, 1.6);
+    /** A rock breaking: dust, of its `stuff`'s colour, and a few sparks. */
+    debris(p, radius, stuff = null) {
+      burst(smoke, p, Math.min(30, Math.round(6 + radius * 0.6)), radius * 2.5, STONE_DUSTS[stuff] ?? DUSTS, 1.6 + radius * 0.2, 1.6, 1.0, 0, 1.6);
       burst(light, p, Math.min(40, Math.round(10 + radius * 2)), radius * 3, EMBERS, 0.8, 0.6, 1.5);
     },
     /**
@@ -698,14 +700,14 @@ export function createEffects(scene) {
       light.spawn(p, 0, 0, 0, FLASH, 5, 0.12, 0);
       burst(light, p, 14, 44, STRONG, 0.9, 0.3, 3);
     },
-    /** A shot stopped by a rock or a structure: a puff of dust and a few sparks (a structure's strong or weak as `sparks`). */
-    rockHit(p, effect = null) {
+    /** A shot stopped by a rock or a structure: a puff of dust, of the rock's `stuff`, and a few sparks (a structure's strong or weak as `sparks`). */
+    rockHit(p, effect = null, stuff = null) {
       if (effect === 'weak') return dud(p);
       if (effect === 'strong') {
         light.spawn(p, 0, 0, 0, FLASH, 5, 0.1, 0);
         burst(light, p, 18, 40, STRONG, 1.0, 0.4, 2.5);
       } else burst(light, p, 6, 25, HOT, 0.6, 0.3, 2.5);
-      burst(smoke, p, 3, 4, DUSTS, 1.4, 0.9, 1.5, 0, 1.5);
+      burst(smoke, p, 3, 4, STONE_DUSTS[stuff] ?? DUSTS, 1.4, 0.9, 1.5, 0, 1.5);
     },
     /** Dust blown out low over the ground from under a ship `radius` across that comes down on it or lifts off, `near` 0 to 1. */
     downwash(p, radius, near) {

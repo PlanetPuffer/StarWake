@@ -908,7 +908,7 @@ export function* buildActors(sim, root, shade = null) {
           entry.own.side = Math.sign(toLocal(entry.ship.flight, ev.pos).x); // which wing's plates it opens (a Starwake's)
         }
         if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
-        if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
+        if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect, sim.plan.material);
         else if (ev.shield && entry?.ship.lander) effects.sparks(landerShields.struck(entry.ship, ev.pos, sim.time), true, ev.effect); // on the shell round it, not on its hull
         else if (ev.shield && entry && !entry.ship.hidden && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.plan.radius, toLocal(entry.ship.flight, ev.pos));
@@ -921,7 +921,7 @@ export function* buildActors(sim, root, shade = null) {
       }
       case 'asteroidBreak':
         if (ev.satellite) effects.sparks(ev.pos, false, 'strong'); // a derelict cracks open
-        effects.debris(ev.pos, ev.satellite ? ev.radius * 0.5 : ev.radius);
+        effects.debris(ev.pos, ev.satellite ? ev.radius * 0.5 : ev.radius, ev.satellite ? null : sim.plan.material);
         break;
       case 'debrisBreak': effects.debris(ev.pos, ev.radius); break; // a piece of a host's debris breaks to dust
       case 'hulkCrush': effects.debris(ev.pos, ev.radius); effects.explosion(ev.pos, ev.radius * 0.3); break; // crushed in a collapse
