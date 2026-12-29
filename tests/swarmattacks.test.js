@@ -250,7 +250,7 @@ test('a wingman gets them too, is slowed, sees to it, and the others are told', 
 test('no spear, drill or cage begins on a ship they are on or coming for', () => {
   for (let seed = 1; seed <= 4; seed++) {
     const t = stage({ seed }), { sim, s } = t;
-    for (let k = 0; k < 60 / DT; k++) {
+    for (let k = 0; k < 100 / DT; k++) {
       const was = s.called, busy = s.clamps.drones.length > 0 && s.clamps.who === sim.player;
       t.step({ throttle: 0 });
       if (s.called !== was && busy) assert.ok(!['spear', 'drill', 'cage'].includes(s.shape), s.shape);

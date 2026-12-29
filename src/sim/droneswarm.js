@@ -27,7 +27,7 @@ export const SWARM = Object.freeze({
   lance: 7,                                // the Lance's reach beyond a drone's own: two ranks of them
   stun: 3,                                 // an EMP leaves every drone in it loose so long
   form: [2.2, 2.6, 3.1],                   // seconds to change shape with three, two and one command drones left
-  ragged: [1.2, 4, 7],                     // how far off its place a drone strays, the same
+  ragged: [1.2, 4, 7, 1.2],                     // how far off its place a drone strays, the same
   lit: 1,                                  // a command drone stays lit so long after a change
   bare: 0.25,                              // with this share of its drones left or less, it is lit for good
   led: 0.1,                                // your squad goes for its command drones while this share of its late harm is yours; else it clears the drones
@@ -56,16 +56,16 @@ export const SWARM = Object.freeze({
   // A command drone down, `few` of its wing come to ram (the rest go to the others): a burst every `every` s, of `size` drones, lit and turning on their mark for `tell`, then diving at `speed` on the line it took, for `life`; one that meets a ship bursts on
   // it. The first burst `first` after the fall. With one command drone left it throws `own` of its own drones at
   // each change, while it keeps enough to Defend.
-  ram: { few: 0.25, size: 8, every: 0.7, first: 0.8, tell: 0.8, speed: 210, life: 3.2, damage: 4, own: 6 },
+  ram: { few: 0.35, size: 8, every: 0.7, first: 0.8, tell: 0.8, speed: 210, life: 3.2, damage: 7, own: 6 },
   // Some of them, `few` by command drones lost, leave a shape that holds you nowhere and clamp on to a ship: the first `first` after
   // the fight begins, then every `every`. Each blinks where it is for `tell`, then comes at `speed` (under a boost), its way bending no
   // faster than `turn`, for `life` at most. On a hull each takes `slows` of its cruising speed, never its boost, its nose or its guns, until
   // it boosts for `boost` seconds or rolls through `roll` radians (a wingman sees to it in `mate` seconds anyway), or they are shot off,
   // or `holds` is up. No spear, drill or cage begins on a ship they are on, and none of them comes at one that flies in those.
-  latch: { few: [3, 4, 5], first: 8, every: 12, tell: 1.2, speed: 128, turn: 2.8, life: 6, slows: 0.12, boost: 0.5, roll: 2.6, mate: 3, holds: 10, needs: 45 },
-  // By command drones lost: a guns ring's shots, a bombing stream's missiles, the seconds between a wall's volleys, and
-  // the share of its time a shape is held.
-  stage: { shots: [12, 8, 17], missiles: [3, 3, 6], wallEvery: [2.7, 2.4, 2], hold: [1, 1, 0.6] },
+  latch: { few: [3, 4, 5, 3], first: 8, every: 30, tell: 1.2, speed: 128, turn: 2.8, life: 6, slows: 0.12, boost: 0.5, roll: 2.6, mate: 3, holds: 10, needs: 45 },
+  // By command drones lost, and last for four at once (two shapes, but the first of its stages, not a later one): a guns ring's shots, a bombing
+  // stream's missiles, the seconds between a wall's volleys, and the share of its time a shape is held.
+  stage: { shots: [12, 8, 12, 6], missiles: [3, 2, 3, 2], wallEvery: [2.7, 2.2, 2, 3.2], hold: [1, 1, 0.6, 1] },
   // The fourth: the third down, every drone goes dark for `calm`; then one more command drone wakes among them, sealed, its
   // order runs out at `news` and lights them again, and the bar climbs over `climbs` to the half that is its own. It was adrift `near` or
   // more from you. `starts` after it wakes it flies them all in rounds, one shape each with something beside it (see ROUNDS), `hold` of a shape's
@@ -74,7 +74,7 @@ export const SWARM = Object.freeze({
   wake: { calm: 3.6, news: 120, climbs: 1.5, starts: 1.7, enough: 0.6, hold: 0.7, missiles: 7, near: 190, quick: 1.5, off: 480, closes: 300, above: 95, room: 220, sees: 0.35 },
   // The warship goes up `off` from you under the launch ship, from its stern to its bow over `fills`, the first in its place `first` after the launch ship is there, its stern under the
   // first racks to empty. What is out already holds round you, `round` off, and fires one gun each `every`, till each is called to its place, so as to be there as the hull has come so far. Its command drone stays sealed till `opens` before it is done.
-  build: { off: 385, below: 20, pace: 0.65, first: 1.9, fills: 5, tops: 45, done: 0.5, opens: 0.7, round: 105, every: 0.24, gap: 0.75, flies: 165 },
+  build: { off: 385, below: 20, pace: 0.65, first: 1.9, fills: 5, tops: 45, done: 0.5, opens: 0.7, round: 105, every: 0.32, gap: 0.75, flies: 165 },
   // The warship they build round it (droneship.js): it sails round its mark `off` from it at `pace`, up to `fast` when left
   // behind, turning no faster than `turn` and rolling no faster than `roll` (radians a second). `every` seconds after its last attack,
   // the first with more than `hurt` of its hull left, it picks the next by where its mark is, never the same three times running:
@@ -99,13 +99,31 @@ export const SWARM = Object.freeze({
     // most, radians a second), lights from breech to muzzle for `gathers`, and throws `shells` of its drones, `gap` apart, at `speed`, each bending after its mark no faster than `bends` (and reckoning with a mark no faster than `leads`: a boost is past it) for `life`
     // at most. One that comes within `arms` of a ship of yours holds its line, its light quickening for `quick`, or till it is within `touch`; then it bursts: `damage` to all of yours within
     // `radius`. Then it flies home. With `breaks` of the gun's drones shot away it scatters.
-    cannon: { every: 3, forms: 1.5, swings: 1.1, gathers: 1.1, turn: 1.7, shells: [4, 5], gap: 0.42, speed: 170, leads: 50, bends: 0.6, life: 3.6, arms: 95, quick: 0.55, touch: 14, radius: 42, damage: 18, breaks: 0.25, reach: 520, top: 300, accel: 1100 },
+    cannon: { every: 3, forms: 1.5, swings: 1.1, gathers: 1.1, turn: 1.7, shells: [4, 5], gap: 0.42, speed: 170, leads: 50, bends: 0.6, life: 3.6, arms: 95, quick: 0.55, touch: 14, radius: 42, damage: 14, breaks: 0.25, reach: 520, top: 300, accel: 1100 },
   },
+  // With nobody hidden the command drones are harder to kill, so that no way of its fight is the short one: each of four from the start, and the last of three once it is
+  // alone (as hard as a fourth is). So many times its hull, and what of it a second lands freely and before it hardens, and where it seals (staying.js).
+  braced: { four: { times: 1.45, knee: 0.04, free: 0.03, marks: [0.5] }, three: { times: 3.1, knee: 0.02, free: 0.02, marks: [0.5, 0.2] } },
   pairAfter: 2.5,                          // with two left and two shapes at once, the second begins so long after the first
   wallNeeds: 50,                           // the wall needs so many drones
   bump: { damage: 4, every: 0.125 },       // a drone you fly into dies, and hurts you
   drift: { last: [1.2, 5], news: 120 }, // a leaderless drone's seconds adrift, and how fast the news reaches it
 });
+
+/**
+ * The ways its fight goes (the owner, 29 December: "so we aren't always 'surprised' by the fourth"), and how often each: three command drones and
+ * a fourth that hides till they are down; four from the start, each with its own drones; three and no more. Which bodies it has (see the world's embody), beside its role's.
+ */
+export const WAYS = Object.freeze({
+  surprise: Object.freeze({ odds: 0.5, bodies: {} }),
+  four: Object.freeze({ odds: 0.25, bodies: { last: null, at: [[-90, 0, 0], [0, 40, 0], [90, 0, 0], [0, 40, 60]] } }),
+  three: Object.freeze({ odds: 0.25, bodies: { last: null } }),
+});
+/** The way of a fight whose own draw is `x` (0 to 1). */
+export function wayOf(x) {
+  for (const [way, { odds }] of Object.entries(WAYS)) if ((x -= odds) < 0) return way;
+  return 'three';
+}
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -143,16 +161,16 @@ const ROUNDS = Object.freeze({ wall: 'rams', guns: 'clamps', run: 'clamps', spea
 const INSTEAD = Object.freeze({ side: 'drive', bow: 'stream', stream: 'drive', drive: 'stream' });
 /** Where on a hull those that clamp on hold, each its own, in shares of its size. */
 const GRIPS = [[0, -1, 0.3], [1.1, -0.5, 0.1], [-1.1, -0.5, 0.1], [0.6, -0.95, -0.9], [-0.6, -0.95, -0.9]].map((v) => new Vector3(...v));
-const NOTHING = Object.freeze([]), EARLIER = Object.freeze([2 / 3, 1 / 3]), LATER = Object.freeze([1 / 4]);
+const NOTHING = Object.freeze([]), EARLIER = Object.freeze([2 / 3, 1 / 3]), LATER = Object.freeze([1 / 4]), FOURTHS = Object.freeze([3 / 4, 1 / 2, 1 / 4]);
 
 /**
- * The Swarm of boss `boss` (its bodies the three command drones, arrived or arriving) at sector `sector`, its draws from
+ * The Swarm of boss `boss` (its bodies the three command drones or the four, arrived or arriving), whose fight goes `way` (see WAYS), at sector `sector`, its draws from
  * `rng`, its own stream. `io` is what it needs of the world: `rocks` (the field's), `damageScale(boss)`, `harm(id,
  * amount)` (what your side did to it, for whom it goes for), `hurt(ship, amount, dir)` (it meets a ship), `goesOff(o, at)` (a shot
  * with a blast goes off) and `emit(event)`.
  */
-export function createDroneSwarm(sim, boss, { sector, rng, io }) {
-  const S = SWARM, N = droneCount(sector), player = sim.player, tough = sim.difficulty.hull;
+export function createDroneSwarm(sim, boss, { sector, rng, io, way = 'surprise' }) {
+  const S = SWARM, N = droneCount(sector), K = boss.split.bodies.length, player = sim.player, tough = sim.difficulty.hull;
   const px = new Float32Array(N), py = new Float32Array(N), pz = new Float32Array(N); // where each drone is…
   const ox = new Float32Array(N), oy = new Float32Array(N), oz = new Float32Array(N); // …was a step ago…
   const vx = new Float32Array(N), vy = new Float32Array(N), vz = new Float32Array(N); // …and how it moves
@@ -176,7 +194,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
 
   const s = {
     N, px, py, pz, ox, oy, oz, vx, vy, vz, state, wing, rank, tell, thrown, hp, news, dive, placed,
-    time: 0, alive: N, killed: 0, shots: 0, done: false, spent: false, bound: new Vector3(), reach: 0,
+    plan: way, time: 0, alive: N, killed: 0, shots: 0, done: false, spent: false, bound: new Vector3(), reach: 0,
     commands: [], used: { wall: 0, guns: 0, run: 0, spear: 0, cage: 0, drill: 0 }, boss,
     launch: null, // the ship that brings it (launchship.js), till it has gone
     paths: [], // the bombing run's, a wing's each
@@ -196,7 +214,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   // The first shape is the Swarm's own (what is read of `shape`, `at` and the rest); with two command drones left a second
   // flies beside it (`pair`), each of one wing.
   Object.assign(s, formation('shape'));
-  s.wings.push(0, 1, 2);
+  s.wings.push(...boss.split.bodies.keys());
   s.second = formation('shape2');
   const forms = [s, s.second], formOf = [s, s, s, s];
   let bumped = 0, rocksIn = 0, ramIn = 0, queued = 0;
@@ -217,11 +235,22 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     return c;
   };
   s.commands = boss.split.bodies.map(command);
+  /** A command drone's hull `dmg` made as strong as this way of the fight has it, what it has lost of it kept as a share. */
+  function brace(dmg) {
+    const { times, ...holds } = S.braced[way];
+    dmg.hull *= times;
+    dmg.hullMax *= times;
+    Object.assign(dmg.staying, { full: dmg.hullMax, ...holds });
+  }
+  if (way === 'four') {
+    for (const b of boss.split.bodies) brace(b.dmg);
+    boss.dmg.hull = boss.dmg.hullMax *= S.braced.four.times;
+  }
 
   // Side-on to where it looks, its bow to one hand or the other.
   s.launch = createLaunchShip(N, boss.flight.position, _q.setFromAxisAngle(UP, rng.chance(0.5) ? Math.PI / 2 : -Math.PI / 2).premultiply(boss.flight.quaternion), boss.side);
   for (let i = 0; i < N; i++) {
-    wing[i] = i % 3;
+    wing[i] = i % K;
     state[i] = 3;
     hp[i] = S.hull * tough;
     s.launch.cell(i, _p);
@@ -245,9 +274,9 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   s.bound.copy(s.at);
   s.reach = 200;
 
-  let living = 3;
-  const clumsy = () => (s.fourth ? 0 : 3 - living);
-  const stage = () => Math.min(2, clumsy());
+  let living = K;
+  const clumsy = () => (s.fourth ? 0 : Math.max(0, 3 - living));
+  const stage = () => (living === 4 ? 3 : Math.min(2, clumsy()));
   /** Whether the last command drone is yet to show itself: the third's fall is not the end. */
   const more = () => !s.fourth && Boolean(boss.split.last);
   const countLiving = () => {
@@ -479,23 +508,23 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       unwarn(s.second);
     }
     take(s.second, []);
-    for (let w = 0; w < 3; w++) formOf[w] = s;
+    for (let w = 0; w < K; w++) formOf[w] = s;
     take(s, livingWings());
   }
 
   /**
-   * The Swarm as one begins `shape` (or the next). With two command drones left, and none of its drones still coming to
+   * The Swarm as one begins `shape` (or the next). With four command drones or two left, and none of its drones still coming to
    * ram, its wings part instead, each to fly its own, the second a little after the first. With one, it throws some of its
    * own at you as it changes, while it keeps enough to Defend.
    */
   function begin(shape = null, guarded = null) {
     gatherUp();
     const wings = livingWings();
-    if (!shape && wings.length === 2 && queued === 0 && bursts.length === 0) {
+    if (!shape && wings.length % 2 === 0 && queued === 0 && bursts.length === 0) {
       s.pair = true;
       s.second.shape = 'loose'; // nothing flies beside the first yet
-      take(s, [wings[0]]);
-      take(s.second, [wings[1]]);
+      take(s, wings.filter((_, k) => k % 2 === 0));
+      take(s.second, wings.filter((_, k) => k % 2));
       beginForm(s);
       beginForm(s.second);
       s.second.over += S.pairAfter;
@@ -503,8 +532,8 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     }
     if (wings.length === 1 && !guarded && !s.fourth) throwOwn(wings[0]);
     beginForm(s, shape, guarded);
-    if (!s.fourth) return;
-    if (ROUNDS[s.shape] === 'rams') throwOwn(3);
+    if (!s.fourth && !(way === 'three' && wings.length === 1 && s.commands[wings[0]].defended)) return; // the last of three, at half its hull, fights on as a fourth would
+    if (s.fourth && ROUNDS[s.shape] === 'rams') throwOwn(3);
     clampIn = ROUNDS[s.shape] === 'clamps' ? 0 : Infinity;
   }
 
@@ -2160,7 +2189,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   };
 
   /**
-   * The boss bar: a third to each of the three command drones, its hull and its part of the drones, whoever flies them now. It only falls,
+   * The boss bar: a like share to each of the command drones it shows from the start, its hull and its part of the drones, whoever flies them now. It only falls,
    * to nothing with the third; then the fourth wakes, and it climbs to the half that is that one's hull.
    */
   s.bar = () => {
@@ -2171,10 +2200,12 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       sum += S.share * (c.ship.dmg.hull / c.ship.dmg.hullMax);
       up++;
     }
-    return (sum + (1 - S.share) * Math.min(up, (s.flying(0) + s.flying(1) + s.flying(2)) / (N / 3))) / 3;
+    let left = 0;
+    for (let w = 0; w < K; w++) left += s.flying(w);
+    return (sum + (1 - S.share) * Math.min(up, left / (N / K))) / K;
   };
   /** Where a stage ends on that bar. */
-  s.marks = () => (s.fourth ? LATER : EARLIER);
+  s.marks = () => (K === 4 ? FOURTHS : s.fourth ? LATER : EARLIER);
 
   /** A show opening with command drones already down: their drones are long gone. */
   s.dismiss = () => {
@@ -2221,7 +2252,8 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       adrift(i, waits ? Infinity : late + rng.range(S.drift.last[0], S.drift.last[1])); // they go out slowly, to be watched
       news[i] = late;
     }
-    if (living) say('fell', c.pos, { left: living, rams: queued > 0 });
+    if (living === 1 && way === 'three') brace(s.commands[heirs[0]].ship.dmg); // nobody comes after it: it is as hard to kill as a fourth
+    if (living) say('fell', c.pos, { left: living, rams: queued > 0, of: K });
     else {
       if (waits) say('fell', c.pos, { left: 0, rams: false });
       say('lightsOut', c.pos, { lasts: wave, last: !s.done });
@@ -2320,7 +2352,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
         continue;
       }
       const F = formOf[c.w], m = counts[c.w], left = s.flying(c.w);
-      c.bare = s.wakes === null && left <= S.bare * (c === s.fourth ? N : N / 3);
+      c.bare = s.wakes === null && left <= S.bare * (c === s.fourth ? N : N / K);
       const n = gather(c.pos.x, c.pos.y, c.pos.z, S.cover);
       let round = 0;
       for (let q = 0; q < n; q++) if (state[found[q]] === 1 && gap2(found[q], c.pos.x, c.pos.y, c.pos.z) < S.cover * S.cover) round++;

@@ -20,6 +20,7 @@ function stage({ seed = 1, sector = 8, safe = true, launching = false } = {}) {
   const sim = arena({}, {}, seed);
   sim.invincible = safe;
   sim.sector = sector;
+  sim.swarmWay = 'surprise';
   const boss = sim.spawnBoss(new Vector3(0, 0, -450), 'droneswarm');
   const swarm = sim.swarm;
   const step = () => sim.step(DT, controls(sim));
@@ -151,7 +152,7 @@ test('the news of the last fall runs outward, and a drone breaks up only after i
   t.sim.projectiles.forEachActive((b) => t.sim.projectiles.kill(b)); // no last bolt of yours takes one before its time
   const [near, last] = [mine.reduce((a, b) => (far.get(a) < far.get(b) ? a : b)), mine.reduce((a, b) => (far.get(a) > far.get(b) ? a : b))];
   assert.ok(swarm.news[near] < swarm.news[last]);
-  for (let k = 0; k < 10 / DT; k++) {
+  for (let k = 0; k < 16 / DT; k++) { // the farthest hears it some 6 s on, and lasts up to 5 more
     const was = mine.filter((i) => swarm.state[i] === 2);
     t.step();
     for (const i of was) if (swarm.state[i] === 0) assert.ok(swarm.news[i] <= 0, 'its lights were out first');
@@ -184,7 +185,7 @@ test("a fallen command drone's drones do no more harm, the bar only falls, and n
   }
   step();
   assert.equal(sim.player.dmg.hull, hull);
-  run(8);
+  run(14);
   assert.equal(swarm.shots, shots);
   assert.equal(sim.swarm, null, 'nothing is left of it');
 });
@@ -597,6 +598,7 @@ function winged(seed = 1) {
   const sim = squadronSim({ wing: 3, seed });
   sim.invincible = true;
   sim.sector = 8;
+  sim.swarmWay = 'surprise';
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -450)), 'droneswarm');
   const step = () => sim.step(DT, controls(sim));
   while (sim.boss.arrival > 0 || sim.wing.length === 0) step();

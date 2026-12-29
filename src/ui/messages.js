@@ -74,9 +74,12 @@ function stageNote(role, phase) {
 export const SWARM_SAYS = Object.freeze({
   arrive: ["LAUNCH SHIP ON SCOPE · DROPPING DRONES · HUNDREDS", 'A SHIP IS SHEDDING DRONES · HUNDREDS OF THEM', 'DRONES OFF A LAUNCH SHIP · HUNDREDS'],
   orders: ['THREE OF THEM GIVE THE ORDERS · WATCH THE LIGHTS', 'THREE BIG ONES CALL IT · THEY LIGHT AS THEY DO', "THREE DRONES FLY THE REST · HIT THEM WHEN LIT"],
+  orders4: ['FOUR OF THEM GIVE THE ORDERS · WATCH THE LIGHTS', 'FOUR BIG ONES, TWO SQUADS EACH WAY · THEY LIGHT AS THEY CALL', 'FOUR DRONES FLY THE REST · HIT THEM WHEN LIT'],
   cover: ["THEY'RE COVERING IT · BREAK THROUGH, OR BREATHE", "IT'S CALLED THEM IN · PUNCH THROUGH, OR BREATHE", "THEY'RE CLOSING ROUND IT · CUT IN, OR WAIT"],
   two: ["THAT'S ONE · SOME WILL RAM, THE REST JOIN THE OTHERS", 'ONE DOWN · A FEW DIVE IN, THE REST CHANGE HANDS', 'FIRST ONE GONE · WATCH FOR RAMMERS · THE REST REGROUP'],
   twoLeft: ["THAT'S ONE · ITS DRONES ARE ALL GONE", 'ONE DOWN, AND NONE LEFT TO RAM · TWO TO GO', 'FIRST ONE GONE · TWO STILL GIVE THE ORDERS'],
+  one4: ["THAT'S THREE · ONE LEFT, AND IT HAS THEM ALL", 'THREE DOWN · THE LAST ONE HAS THE REST', 'ONE LEFT · IT HAS ALL OF THEM, AND THROWS SOME'],
+  two4: ["THAT'S TWO · TWO LEFT · SOME WILL RAM", 'TWO DOWN, TWO TO GO · WATCH FOR RAMMERS', 'HALF OF THEM GONE · THE REST REGROUP'],
   one: ["THAT'S TWO · A FEW MORE WILL RAM · ONE LEFT", 'TWO DOWN · THE LAST ONE HAS THEM ALL NOW', 'ONE LEFT · IT HAS ALL OF THEM, AND THROWS SOME'],
   three: ["THAT'S THREE · THEY'RE GOING DARK", 'THREE DOWN · THE LIGHTS ARE GOING OUT', "THAT'S THE THIRD · THEY'VE STOPPED"],
   wakes: ["WAIT · ONE MORE JUST LIT UP · IT HAS ALL THE REST", "IT'S NOT OVER · A FOURTH, A BIG ONE · IT'S CALLING THEM", 'HOLD ON · A FOURTH WAS HIDING · THEY ANSWER TO IT'],
@@ -868,9 +871,10 @@ export function messageFor(ev, sim) {
       if (ev.what === 'draws') return ev.mate ? onMate(ev, sim, 'DRONE CANNON') : null;
       if (ev.what === 'comes') return ev.mate ? onMate(ev, sim, 'RAM') : null;
       if (ev.what === 'wakes') return swarmSays('wakes', sim, 'bad');
+      if (ev.what === 'fell' && ev.of === 4) return swarmSays({ 3: 'two', 2: 'two4', 1: 'one4' }[ev.left], sim, 'good');
       if (ev.what === 'fell') return swarmSays(ev.left === 0 ? 'three' : `${ev.left === 2 ? 'two' : 'one'}${ev.rams ? '' : 'Left'}`, sim, 'good');
       if (ev.what === 'change' && ev.shape === 'drill' && !ev.first) return ev.mate ? onMate(ev, sim, 'DRILL') : ev.fresh ? swarmSays('drill', sim, 'bad') : null;
-      return ev.what === 'change' && ev.first ? swarmSays({ defend: 'cover', ship: 'ship' }[ev.shape] ?? 'orders', sim) : null;
+      return ev.what === 'change' && ev.first ? swarmSays({ defend: 'cover', ship: 'ship' }[ev.shape] ?? (sim.swarm?.plan === 'four' ? 'orders4' : 'orders'), sim) : null;
     case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
     case 'beamCharge': return ev.mate ? onMate(ev, sim, 'BEAM') : { centre: windUp(sim, ev.id, 'BEAM CHARGING', { over: ev.role.toUpperCase() }) };

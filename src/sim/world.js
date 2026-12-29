@@ -230,7 +230,7 @@ import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { mateOf, noteHarm, spend } from './bossquarry.js';
-import { createDroneSwarm } from './droneswarm.js';
+import { WAYS, createDroneSwarm, wayOf } from './droneswarm.js';
 import { TWO_GUNS, createTwoGuns } from './twoguns.js';
 import { GUARD_TOUGH, HELP as GUARD_HELP, createGuardHelp } from './guardhelp.js';
 import { ROCKETS, stepDrive } from './groundcrew.js';
@@ -1400,6 +1400,7 @@ export function createSim({
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
+    swarmWay: null,     // for tests, films and the debug keys: which of its ways the next Swarm's fight goes (droneswarm.js WAYS); null, as the sector's seed has it
     swarm: null,        // a Swarm's drones, its command drones its boss's bodies (see droneswarm.js); they outlive it a moment
     // Your side's capital as your wing's berth, in a squadron sector (see standYourCapital) and in a fleet battle (see
     // berthAt): `{ cap, fleet (a battle's, else null), cover (its turrets, each `{ pos, up, wait }` in its frame), stowed
@@ -1539,16 +1540,18 @@ export function createSim({
       host.split = null; // in several bodies: `{ bodies }`, and a shattered one's `timer` and `fusing` (see stepSplit); null while one ship
       host.pools = null; // the hull each of a shattered one's ships had left as they last joined, by role (see shatterBoss)
       host.whole = 0; // seconds whole before it may shatter again
+      const way = ROLE_STATS[role].swarm ? sim.swarmWay ?? wayOf(createRng(seed).fork('swarm way').next()) : null; // which of its fights a Swarm's is (droneswarm.js)
       const { bodies } = ROLE_STATS[role];
-      if (bodies) embody(host, bodies);
+      if (bodies) embody(host, { ...bodies, ...WAYS[way]?.bodies });
       const { knee, free } = host.form ?? ROLE_STATS[role];
       host.dmg.staying = createStaying(host.dmg.hullMax, knee, BOSS_PHASES[role].slice(1).map((p) => p.at), free); // its hull hardens and seals
       // its kill, its parts' (mounted as it spawned, see mountParts; its bodies) and (as a fight goes through them) one
       // shattering's ships' share its pay less the clear's, by their POINTS (a part that never dies has none)
-      const shatter = ROLE_STATS[role].shatter, ships = shatter ? shatter.into.reduce((n, r) => n + POINTS[r], 0) : bodies?.last ? POINTS[bodies.last] : 0;
+      const shatter = ROLE_STATS[role].shatter, ships = shatter ? shatter.into.reduce((n, r) => n + POINTS[r], 0) : bodies?.last && way !== 'four' ? POINTS[bodies.last] : 0; // (with no fourth to come, the third's fall pays that one's too: see pointsOf)
       host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / host.parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + ships);
+      host.owes = way === 'three' ? POINTS[bodies.last] : 0;
       sim.boss = host;
-      if (ROLE_STATS[role].swarm) sim.swarm = createDroneSwarm(sim, host, { sector: sim.curve || sim.sector || 1, rng: swarmRng, io: swarmIo });
+      if (ROLE_STATS[role].swarm) sim.swarm = createDroneSwarm(sim, host, { sector: sim.curve || sim.sector || 1, rng: swarmRng, io: swarmIo, way });
       sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       callout('boss', voices(), { enemy: host });
@@ -6885,7 +6888,10 @@ export function createSim({
   function pointsOf(ship) {
     if (paidFor(ship)) return 0;
     const scale = payScaleOf(ship);
-    if (scale) return Math.round(POINTS[ship.role] * scale);
+    if (scale) {
+      const host = ship.mount?.host, ends = host?.owes && host.split.bodies.every((b) => b === ship || !b.alive); // the last of a Swarm of three
+      return Math.round((POINTS[ship.role] + (ends ? host.owes : 0)) * scale);
+    }
     const points = ship.raider ? Math.round(POINTS[ship.role] * ship.raider.paysShare) : ship.woken
       ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
       : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);

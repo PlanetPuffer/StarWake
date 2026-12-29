@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOADOUTS, SURVEY_FROM, killOrders, loadFights, spreadOf } from './bosstimekit.js';
+import { WAYS } from '../src/sim/droneswarm.js';
 
 /** The owner's band (2026-12-21): every boss lasts a fully upgraded ship this long at least… */
 const BOSS_FLOOR = 30;
@@ -31,12 +32,13 @@ const fought = (role, name, sector, fly = quickest, options = {}) => {
   const fights = Array.from({ length: SEEDS[role] ?? 1 }, (_, k) => fly(role, name, { ...options, sector, seed: k + 1 })).sort((a, b) => a.time - b.time);
   return fights[fights.length >> 1];
 };
-const lasts = (role, name, sector) => fought(role, name, sector).time;
+/** The ways a boss's fight may go, each held to all of this: a Swarm's (droneswarm.js WAYS); any other's one. */
+const WAYS_OF = { droneswarm: Object.keys(WAYS) };
 
-for (const [role, from] of Object.entries(SURVEY_FROM)) {
-  test(`the ${role} lasts every fully upgraded loadout its band, the poorest longer than the best, and a stock ship its limit`, (t) => {
+for (const [role, from] of Object.entries(SURVEY_FROM)) for (const way of WAYS_OF[role] ?? [null]) {
+  test(`the ${role}${way ? ` (its ${way})` : ''} lasts every fully upgraded loadout its band, the poorest longer than the best, and a stock ship its limit`, (t) => {
     for (const sector of AT[role] ?? (GROWS[role] ? [1, 4, 8, 12] : [from, 12])) {
-      const [floor, ceiling] = bandOf(role, sector), fights = Object.keys(LOADOUTS).map((name) => [name, fought(role, name, sector)]);
+      const [floor, ceiling] = bandOf(role, sector), fights = Object.keys(LOADOUTS).map((name) => [name, fought(role, name, sector, quickest, { way })]);
       const times = fights.map(([name, { time }]) => [name, time]);
       t.diagnostic(`sector ${sector}: ${times.map(([name, s]) => `${name} ${s.toFixed(1)}`).join(', ')}`);
       for (const [name, s] of times) assert.ok(s >= floor && s <= ceiling, `sector ${sector}, ${name}: ${s.toFixed(1)} s, not ${floor} to ${ceiling}`);
@@ -46,7 +48,7 @@ for (const [role, from] of Object.entries(SURVEY_FROM)) {
       if (GROWS[role] && fights.some(([, f]) => f.guarded)) assert.ok(first >= GUARDS_FIRST, `sector ${sector}: its guards first is the quicker way for ${first} of ${fights.length}`);
     }
     for (const sector of AT[role] ?? [from]) {
-      const stock = lasts(role, 'stock', sector), most = STOCK_OWN[role] ?? (sector === 1 ? STOCK_FIRST : STOCK_LATER);
+      const stock = fought(role, 'stock', sector, quickest, { way }).time, most = STOCK_OWN[role] ?? (sector === 1 ? STOCK_FIRST : STOCK_LATER);
       t.diagnostic(`stock at sector ${sector}: ${stock.toFixed(1)}`);
       assert.ok(stock <= most, `a stock ship at sector ${sector}: ${stock.toFixed(1)} s, over ${most}`);
     }

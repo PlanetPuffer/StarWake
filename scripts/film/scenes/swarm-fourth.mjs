@@ -21,6 +21,7 @@ function alone() {
 /** The Swarm with the last of its three command drones hurt and some of its drones left, `ahead` of you in open space. */
 function meet(ahead = 170) {
   inShip('wayfarer', { primary: 'pulse', secondaries: ['seeker', 'flak'] });
+  sim.swarmWay = 'surprise';
   boss('droneswarm', { n: 12, ahead: 380, sectorSeed: 77, mix: { kind: 'solo', wing: 0 } });
   Object.assign(sim, { waveIndex: sim.waveTotal - 1, phase: 'boss', phaseTimer: 1e9 }); // the boss's own wave; the sim sends no second one after this, which it did not send itself
   for (const rock of sim.asteroids) if (rock.pos.distanceTo(f.position) < 1200) rock.pos.y -= 4000;

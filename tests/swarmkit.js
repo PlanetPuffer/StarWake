@@ -63,9 +63,10 @@ function rammerNear(sim, s, reach) {
   return near;
 }
 
-/** Boss `role` arrived 450 ahead in sector `sector`: a Swarm, its launch ship gone, if not told. */
-export function swarmSim(seed, sector, role = 'droneswarm') {
+/** Boss `role` arrived 450 ahead in sector `sector`: a Swarm, its launch ship gone, if not told, its fight going `way` (droneswarm.js WAYS). */
+export function swarmSim(seed, sector, role = 'droneswarm', way = 'surprise') {
   const sim = arena({}, {}, seed);
+  sim.swarmWay = way;
   sim.invincible = false;
   sim.difficulty = run.difficulty(sector);
   sim.sector = sim.curve = sector;

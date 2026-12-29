@@ -34,6 +34,7 @@ function listening(sim) {
 function met({ seed = 1, sector = 8, sim = arena({}, {}, seed) } = {}) {
   sim.invincible = true;
   sim.sector = sector;
+  sim.swarmWay = 'surprise';
   const boss = sim.spawnBoss(new Vector3(0, 0, -300), 'droneswarm'), { swarm } = sim, ears = listening(sim), sent = [];
   const once = () => {
     sim.step(DT, controls(sim));
@@ -109,6 +110,7 @@ test('each piece of the hum goes on where the last is in its wave, through a ben
 test('it arrives by its launch ship alone: the jump in, its racks bow to stern as each empties, the hum coming up with them, the jump out', () => {
   const sim = arena({}, {}, 1), { heard, named, hears } = listening(sim), arrivals = createArrivalEar(), sent = [];
   sim.invincible = true;
+  sim.swarmWay = 'surprise';
   sim.spawnBoss(new Vector3(0, 0, -350), 'droneswarm');
   for (let i = 0; i < 7 / DT; i++) {
     sim.step(DT, controls(sim));
@@ -489,6 +491,7 @@ test('nothing is held with you dead, with it still jumping in, or in the next se
   assert.deepEqual(t.heard, []);
   const sim = arena({}, {}, 1), ears = listening(sim);
   ears.hears([]);
+  sim.swarmWay = 'surprise';
   sim.spawnBoss(new Vector3(0, 0, -300), 'droneswarm');
   ears.hears([]);
   assert.ok(sim.boss.arrival > 0);
@@ -535,6 +538,7 @@ test('a whole fight at sector 12 in a full squadron keeps every bus within its l
   audio.resume();
   const sim = squadronSim({ number: 12, wing: 4, mates: 4, seed: 6 }), camera = new PerspectiveCamera(), ear = createSwarmEar(audio, createHearing(camera)), unheard = new Set(), most = {};
   sim.invincible = true;
+  sim.swarmWay = 'surprise';
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
   assert.equal(sim.swarm.N, 270);
   const HEARD = ['burst', 'ram', 'fell', 'change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit', 'jumpIn', 'rack', 'jumpOut', 'lightsOut', 'peels', 'clamps', 'shaken', 'bites', 'snaps', 'wakes', 'lays', 'salvo', 'charges', 'slug', 'comes', 'drives', 'chews'];

@@ -34,6 +34,7 @@ test('the model reads it as three command drones and then the fourth, their dron
 function fight({ look } = {}) {
   const sim = arena({}, {}, 3);
   sim.sector = 8;
+  sim.swarmWay = 'surprise';
   const boss = sim.spawnBoss(new Vector3(0, 0, -450), 'droneswarm', look);
   const events = [];
   const step = () => { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); };

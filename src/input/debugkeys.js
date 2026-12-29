@@ -22,7 +22,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: "Tab+'", keys: { Quote: ['reaver'] }, text: 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip' },
   { tab: true, label: 'Tab+U', keys: { KeyU: ['spawn', 'tether'] }, text: "Spawn a Tether ahead: the Hegemony's, whoever the raiders are (an ally while you fly for the Hegemony)" },
   { tab: true, label: 'Tab+9 / Tab+0 / Tab+− / Tab+[ / Tab+] / Tab+\\ / Tab+;', keys: { Digit9: ['boss', 'carrier'], Digit0: ['boss', 'dreadnought'], Minus: ['boss', 'devilfish'], BracketLeft: ['boss', 'ovarch'], BracketRight: ['boss', 'ironmaw'], Backslash: ['boss', 'maelstrom'], Semicolon: ['boss', 'prism'] }, text: 'Bring in a carrier / a dreadnought / a Devilfish / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)' },
-  { tab: true, label: 'Tab+=', keys: { Equal: ['boss', 'droneswarm'] }, text: 'Bring in a Swarm, the drones and their three command drones (no gate when it dies)' },
+  { tab: true, label: 'Tab+=', keys: { Equal: ['boss', 'droneswarm'] }, text: 'Bring in a Swarm (no gate when it dies): the first time with a fourth command drone that hides, then with four from the start, then with three, and round again' },
   { tab: true, label: 'Tab+M', keys: { KeyM: ['boss', 'arsenal'] }, text: 'Bring in an Arsenal, the missile ship (no gate when it dies)' },
   { tab: true, label: 'Tab+T', keys: { KeyT: ['boss', 'stormfort'] }, text: 'Bring in a Storm Fort (no gate when it dies)' },
   { tab: true, label: 'Tab+Q', keys: { KeyQ: ['boss', 'organ'] }, text: 'Bring in an Organ, the fort of horns: its sound, its guns, its satellites and the guards in its keel (no gate when it dies)' },

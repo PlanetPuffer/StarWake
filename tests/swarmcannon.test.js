@@ -159,6 +159,7 @@ test('a rock between you stops them', () => {
 test('it is for your squadmates too, and a burst takes all of yours near it', () => {
   const sim = squadronSim({ number: 8, wing: 4, mates: 4, seed: 5 });
   sim.invincible = true;
+  sim.swarmWay = 'surprise';
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
   const t = third({ sim }), { s } = t, whom = [];
   built(t);

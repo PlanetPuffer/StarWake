@@ -291,6 +291,7 @@ test('with none of its drones left at one end, that end drives through nobody', 
 test('it goes for your squadmates too: whom, is asked afresh for each attack', () => {
   const sim = squadronSim({ number: 8, wing: 4, mates: 4, seed: 5 }), whom = [];
   sim.invincible = true;
+  sim.swarmWay = 'surprise';
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
   const t = third({ sim }), { s } = t;
   built(t);
@@ -307,6 +308,7 @@ test('it goes for your squadmates too: whom, is asked afresh for each attack', (
 test('the wingman it drives at gone, it breaks off: never on at you with no warning', () => {
   const sim = squadronSim({ number: 8, wing: 4, mates: 4, seed: 5 });
   sim.invincible = true;
+  sim.swarmWay = 'surprise';
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
   const t = third({ sim }), { s } = t;
   built(t);
