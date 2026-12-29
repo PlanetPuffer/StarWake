@@ -162,10 +162,10 @@ export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   };
 }
 
-/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space or in both places, and how long; from level I how many dropships; from II the landing grounds, in turn, and the outpost it goes for, if any. */
+/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space or in both places, and how long; from level I how many dropships; from II the landing grounds, in turn, and the outpost it goes for, if any; or, in space, whether its cruiser has your satellite to go for first. */
 export function knownOf(base, { by, size, kind, minutes, drops: n, from, posts }) {
   const radar = levelOf(base, 'radar'), post = radar >= 2 ? postFor(base, posts) : null;
-  return { by, size, minutes, ...(kind === 'space' && { space: true }), ...(kind === 'both' && { both: true }), ...(radar >= 1 && { drops: n }), ...(radar >= 2 && from && { from }), ...(post && { post }) };
+  return { by, size, minutes, ...(kind === 'space' && { space: true }), ...(kind === 'both' && { both: true }), ...(radar >= 1 && { drops: n }), ...(radar >= 2 && from && { from }), ...(post && { post }), ...(radar >= 2 && kind === 'space' && !SIZES[size].light && levelStands(base.sat) > 0 && { sat: true }) };
 }
 /** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`run`'s `wrath` and `due`), or null. */
 export const seenSooner = (base, { wrath, due }, k) => (wrath && due === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);

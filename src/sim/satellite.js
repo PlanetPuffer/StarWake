@@ -117,7 +117,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
       g.look += SAT_GUNS.look;
       g.foe = pick(g);
     }
-    if (!g.foe?.alive) return;
+    if (!g.foe?.alive) return void (g.foe = null);
     const { flight: f } = g.foe;
     if (!leadTarget(g.at, f.position, f.velocity, SAT_GUNS.speed, _a)) return;
     _a.sub(g.at).normalize();

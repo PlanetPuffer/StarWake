@@ -57,7 +57,7 @@ import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
-import { SATELLITE, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
+import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { begunAt, knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
@@ -2542,7 +2542,7 @@ window.starwake = {
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
   /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none); `sold`: as if it were for sale. */
-  satellite(level, broken = false, sold = false) { SATELLITE.forSale ||= sold; debugSat = level ? { level, ...(broken && { broken }) } : null; },
+  satellite(level, broken = false) { debugSat = level ? { level, ...(broken && { broken }) } : null; },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES, `walker` a great walker's shape (walkerplan.js), or false for none. */
   groundWar(role, sector, walker, biome) { debugGroundWar(role, sector, walker, biome); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */

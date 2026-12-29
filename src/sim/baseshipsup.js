@@ -17,7 +17,7 @@ const BEAT = Object.freeze({ out: [160, 420], high: [40, 240], arc: 1.1, there: 
 const COME = Object.freeze({ out: 380, high: 240, apart: 38 }); // where the Beacon's come in, round the way down
 /** Units from the way down within which those that guard it meet whoever comes: farther out he is yours to go for, and what you leave they take. */
 export const GUARD = 760;
-const BERTH = Object.freeze({ from: 34, takes: 1.8, leaves: 1.2, out: 45 }); // it is drawn into its berth from so near the way in, in so long, and let out of it in so long, at so many u/s
+const BERTH = Object.freeze({ boosts: 150, from: 110, takes: 2, leaves: 1, out: 45 }); // it boosts till so near the way into its berth, is drawn in from so near that, in so long, and let out in so long, at so many u/s
 const SHARES = 0.3;             // s between two looks at who goes with you
 const BEACONS = 16;             // the place on the roster of the first of the Beacon's
 const TURN = 3;                 // rad/s at most, on its way
@@ -112,10 +112,11 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   /** `o`, hurt, goes for a berth, on its way to it, or in it, a step on. */
   function berths(o) {
     const { w, berth: b } = o, { flight: f } = w;
+    if (o.at === 'leaves') return;
     if (b.ship !== w) return unberth(o); // the satellite is broken
     if (o.at !== 'berths') return;
     w.dock.point.copy(sat.wayTo(b, f.position));
-    if (f.position.distanceTo(b.off) > BERTH.from) return;
+    if (f.position.distanceTo(b.off) > BERTH.from || !w.dock.point.equals(b.off)) return;
     path(o, 'docks', BERTH.takes, f.position, f.velocity, b.pos, _way.copy(b.out).multiplyScalar(-12));
     w.dock = null;
     w.taxi = o;
@@ -226,7 +227,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
         if (o.at === 'up' && w.dmg.hull <= RETREAT_AT * w.dmg.hullMax && !over_) {
           o.berth = sat?.berth(w) ?? null;
           o.at = o.berth ? 'berths' : 'home';
-          w.dock = { cap: STRIP_HOST, bay: -1, phase: 'approach', leg: 0, point: over.clone() };
+          w.dock = { cap: STRIP_HOST, bay: -1, phase: 'approach', leg: 0, point: over.clone(), ...(o.berth && { boosts: BERTH.boosts }) };
           Object.assign(w.mind, { foe: null, doing: 'escort', think: 0 });
           emit({ type: 'baseShipHome', id: w.id, ...(o.berth && { berth: true }) });
         }

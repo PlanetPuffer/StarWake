@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SATELLITE, SAT_PRICES, breakAt, brokenIn, fall, fixAll, mergeBase, newBase, onDuty, placeOf, sceneOf, standingOf, tryAct, yardOn, yardWork } from '../src/sim/base.js';
+import { SAT_PRICES, breakAt, brokenIn, fall, fixAll, mergeBase, newBase, onDuty, placeOf, sceneOf, standingOf, tryAct, yardOn, yardWork } from '../src/sim/base.js';
 import { baseMapModel } from '../src/ui/basemodel.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
@@ -18,22 +18,12 @@ import { IN_SKY, createSatelliteOver, createSkySatellite } from '../src/render/b
 import { LAMPS } from '../src/render/base/skin.js';
 import { debugCommand } from '../src/input/debugkeys.js';
 
-/** `run()` with the satellite for sale, as it will be. */
-function onSale(run) { const was = SATELLITE.forSale; SATELLITE.forSale = true; try { return run(); } finally { SATELLITE.forSale = was; } }
 const buy = (base, wallet) => tryAct(base, { do: base.sat ? 'improve' : 'buy', at: 'sat' }, wallet);
-const upTo = (level) => onSale(() => { let base = newBase(); for (let i = 0; i < level; i++) base = buy(base).base; return base; });
+const upTo = (level) => { let base = newBase(); for (let i = 0; i < level; i++) base = buy(base).base; return base; };
 const shapes = new Map();
 const shapeOf = (level, broken = false, fine = true) => { const key = `${level}${broken}${fine}`; if (!shapes.has(key)) { const k = createKit({ fine }); drawSatellite(k, level, broken); shapes.set(key, { k, geometry: k.finish({ shade: false }) }); } return shapes.get(key); };
 
-test('not for sale yet: it cannot be bought or improved, and the base\'s screen says nothing of it', () => {
-  assert.equal(SATELLITE.forSale, false);
-  assert.deepEqual(tryAct(newBase(), { do: 'buy', at: 'sat' }).why, { unknown: true });
-  assert.deepEqual(tryAct({ ...newBase(), sat: { level: 1 } }, { do: 'improve', at: 'sat' }).why, { unknown: true });
-  const { places } = baseMapModel({ ...startingProgress(), base: newBase(), credits: 1e6 });
-  assert.equal(places.some((p) => p.at === 'sat'), false);
-});
-
-test('bought in order, I to IV, for 5,000, 9,000, 16,000 and 28,000, with nothing else needed', () => onSale(() => {
+test('bought in order, I to IV, for 5,000, 9,000, 16,000 and 28,000, with nothing else needed', () => {
   let base = newBase();
   for (const [i, price] of [5000, 9000, 16000, 28000].entries()) {
     assert.deepEqual(buy(base, price - 1).why, { short: 1 });
@@ -44,7 +34,7 @@ test('bought in order, I to IV, for 5,000, 9,000, 16,000 and 28,000, with nothin
   assert.deepEqual(buy(base).why, { most: true });
   assert.deepEqual(tryAct(base, { do: 'buy', at: 'sat' }).why, { taken: true });
   assert.equal(placeOf('sat'), 'sat');
-}));
+});
 
 test('broken, its top level is mended for a quarter of that level\'s price, less the Workshop\'s share, and never salvaged', () => {
   for (const [i, price] of SAT_PRICES.entries()) {
@@ -52,7 +42,7 @@ test('broken, its top level is mended for a quarter of that level\'s price, less
     assert.deepEqual(hit.sat, { level: i + 1, broken: true });
     assert.deepEqual([r.cost, r.base.sat], [price / 4, { level: i + 1 }]);
     assert.deepEqual(tryAct(hit, { do: 'salvage', at: 'sat' }).why, { unknown: true });
-    onSale(() => assert.deepEqual(buy(hit).why, { fixFirst: true }));
+    assert.deepEqual(buy(hit).why, { fixFirst: true });
     assert.equal(tryAct({ ...hit, lots: { l1: { id: 'workshop', level: 3 } } }, { do: 'fix', at: 'sat' }).cost, Math.ceil((price * 0.7) / 4));
     assert.equal(brokenIn(hit), 1);
     assert.deepEqual(fixAll(hit).keys, ['sat']);
@@ -89,7 +79,7 @@ test('the save keeps it, drops a level that is none, and leaves an old save as i
   assert.deepEqual(sceneOf(hit).sat, { level: 2, broken: true, mending: true });
 });
 
-test('its place on the base\'s screen: over the map, its name, its level, what the next brings, its price and one button', () => onSale(() => {
+test('its place on the base\'s screen: over the map, its name, its level, what the next brings, its price and one button', () => {
   const model = (base, credits = 1e6) => baseMapModel({ ...startingProgress(), base, credits }, { pick: 'sat' }), spare = ['', ...'I II III IV'.split(' ')];
   const { places } = model(newBase()), at = places.find((p) => p.at === 'sat');
   assert.equal(places.length - 1, baseMapModel({ ...startingProgress(), base: newBase() }).places.filter((p) => p.at !== 'sat').length);
@@ -107,7 +97,7 @@ test('its place on the base\'s screen: over the map, its name, its level, what t
   assert.match(panel.line, /Level III broken\. Works as level II\./);
   assert.deepEqual(panel.buttons.map((b) => b.label)[0], 'Fix');
   assert.equal(panel.buttons.some((b) => b.act.do === 'salvage'), false);
-}));
+});
 
 test('each level is known by its outline alone: every one adds a shape the one under it has not', () => {
   /** How far out it reaches level, at each of 16 ways round, and up and down, in the world's units. */
