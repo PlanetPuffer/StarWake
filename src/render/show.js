@@ -193,9 +193,9 @@ function reachOf(members, n, at) {
  * frame(dt, width, height), dispose() }`. `frame` steps the show (`dt` seconds since the last frame) and places the
  * camera for a canvas `width` × `height` device pixels, ready to render; `show` is the show staged now.
  * `compile(scene, camera)` readies the shaders of what is staged, each time it is, and `bake(draw)`
- * draws a picture it reads (the renderer's, from the preview).
+ * draws a picture it reads and returns what forgets it (the renderer's, from the preview).
  */
-export function createShowView({ compile = () => {}, bake = () => {}, ...options }) {
+export function createShowView({ compile = () => {}, bake = () => () => {}, ...options }) {
   const scene = new THREE.Scene();
   const lights = previewLights();
   scene.add(...lights);
@@ -238,7 +238,7 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     for (const step of smoke?.ready() ?? []) void step;
     let rocks = null;
     if (show.sim.asteroids.length) {
-      rocks = [createAsteroids(show.sim), createSatellites(show.sim)];
+      rocks = [createAsteroids(show.sim, bake), createSatellites(show.sim)];
       for (const r of rocks) root.add(r.object);
     }
     if (show.sim.terrain && !ground) {
@@ -405,7 +405,7 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
         stage.smoke?.handle(ev);
       }
       stage.cruiser?.sync(dt, acc / FIXED_DT, camera.position, sim.time);
-      for (const rocks of stage.rocks ?? []) rocks.update(sim.time);
+      for (const rocks of stage.rocks ?? []) rocks.update(sim.time, camera);
       stage.burners?.update(sim.time);
       stage.floats?.update(sim.time);
       stage.walker?.sync(dt, sim.time, 'high', camera.position);

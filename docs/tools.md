@@ -375,6 +375,8 @@ whole. Each tool's own header says more.
   what fixing it costs against the pay of defending, and what ten runs of skipping cost; for a change to what brings one or to any price of
   the base. The model is `tests/basepacekit.js`. Its last table: how often an attack breaks the trade port
   and what mending that costs beside what it pays, by the yard.
+- `npm run film -- space-nature <out folder>`: rocks of three stuffs from the seat and shot till they break, a giant's rings down to their rocks, a comet, a nebula and a fight in one, 58 s;
+  `KINDS=sectors,rocks npm run shot -- floating --gpu --sheet`: what floats in space, still, sector by sector. Rocks are `src/render/stones.js` (a field's own by `takeStones`, one apart by `createStone`), checked against the sim's sphere by `tests/stonesgpu.test.js`.
 - `npm run film -- refill-and-sirens <out folder>`: both navies' great rockets and rocket racks firing and filling up again, and Cairn's sirens as an attack begins, by day and night, 35 s.
 - `npm run film -- cairn-reacts <out folder>`: the city as an attack begins, in it, won, in feast and hurt, 52 s. `npm run shot -- cairnalarm --gpu`: the first 30 s of an attack and after it is won, by day and night, from two places; `cairnreacts`: calm,
   feast, hurt, fallen. `npm run gpuframe -- --scenes basefight,basealarm,portfight,portalarm,portcity,portfeast`: what the sirens' beams and a feast cost a frame.

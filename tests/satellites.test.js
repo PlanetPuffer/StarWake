@@ -334,17 +334,17 @@ test('the one with a recording has a slow amber light, seen from afar, and no wh
 });
 
 test("the rocks' view gives a derelict no slot and counts none: every rock instance is a rock", async () => {
-  const { Matrix4, Quaternion: Q } = await import('three');
+  const { Matrix4, PerspectiveCamera, Quaternion: Q } = await import('three');
   const { createAsteroids } = await import('../src/render/asteroids.js');
   const sim = createSim({ seed: 9, environment: 'wrecks' });
-  const view = createAsteroids(sim);
-  view.update(0);
+  const view = createAsteroids(sim, () => () => {});
+  view.update(0, new PerspectiveCamera());
   const rocks = sim.asteroids.filter((a) => !a.satellite);
   assert.ok(derelicts(sim).length > 0, 'no derelicts to leave out');
-  const drawn = view.object.children.reduce((n, mesh) => n + mesh.count, 0);
+  const meshes = view.object.children.filter((o) => o.isInstancedMesh), drawn = meshes.reduce((n, mesh) => n + mesh.count, 0);
   assert.equal(drawn, rocks.length, 'one instance a rock, none a derelict');
   const m = new Matrix4(), p = new Vector3(), q = new Q(), s = new Vector3();
-  for (const mesh of view.object.children) {
+  for (const mesh of meshes) {
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, m);
       m.decompose(p, q, s);

@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { glowTexture, hullTexture } from './textures.js';
 import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozzleBright } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
-import { ROCK_LOOKS } from './asteroids.js';
+import { ROCK_LOOKS } from './mimicrock.js';
 import { BROOD_CREATURES, CREATURES, animalHandle, creatureGeometry, creatureMaterial } from './creature.js';
 import { BLANCH } from './flesh.js';
 import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
@@ -279,7 +279,7 @@ export const flameMaterial = (color) => new THREE.MeshBasicMaterial({
 
 /**
  * A palette's materials. A flesh palette's skin is smooth (no hull panels); a palette with a `rock` kind (a mimic)
- * draws its rock parts like the field's rocks of that kind.
+ * draws its rock parts as a lump in that kind's colour (mimicrock.js).
  */
 export function materialsFor(palette) {
   const painted = (color) => paintedMaterial(palette.finish, color, palette.rim);
