@@ -9,11 +9,8 @@ import { shipHit } from './boss.js';
 import { past } from './berthway.js';
 import { GREAT_GUN } from './cruiser.js';
 
-/**
- * What a shot of the cruiser's takes off it, before the sector's scale, as its hull and shield are: so it stands as many at any sector, 2, 3, 3 and 4 by level. In an attack above and below at once they strike harder and it stands 1, 2, 2 and 2: a cruiser has eight shots there or five (cruiserabove.js), and a base left alone would win with
- * four of them gone.
- */
-export const STRIKE = Object.freeze({ space: 300, both: 600 });
+/** What a shot of the cruiser's takes off it, before the sector's scale, as its hull and shield are: so it stands as many at any sector. */
+export const STRIKE = 300;
 /**
  * By level, I to IV. `hull`, `shield`, before the sector's scale, and whether the shield `mends`; the alert: the first of your ships set out `sets` s after you arrive and are with you in `takes` more (0: they are there), the
  * Medical bay's wait is `bay` of what it is, and the Beacon calls as the tower falls under `beacon`; on the ground so many of your ships `fly` as you arrive; `repair`: s a ship lies in a berth; `dock`: you may.
@@ -58,9 +55,9 @@ export const satBegins = (level) => ({ level, broken: false, hull: null, shield:
 
 /**
  * What it is wherever you are in the attack, over Cairn or on its ground, told of as at `place`: its hull and shield, what the cruiser's shots do to it, and when its great gun may fire. `from`: its record as you came, `t` s into the attack.
- * `every`: s from one of their cruiser's shots to the next; `strikes`: what each takes off it. `marks(ship)`: what the great gun goes for of what is hit, or null; `clear(mark)`: whether its shot may land there.
+ * `every`: s from one of their cruiser's shots to the next. `marks(ship)`: what the great gun goes for of what is hit, or null; `clear(mark)`: whether its shot may land there.
  */
-function createStation({ sim, emit }, { level, place, from, t, every, strikes, marks, clear = () => true }) {
+function createStation({ sim, emit }, { level, place, from, t, every, marks, clear = () => true }) {
   const as = SAT_LEVELS[level - 1], scale = sim.difficulty.hull, { at: times, gathers, lately, waits, least } = GREAT_SHOT;
   const dmg = { hull: from.hull ?? as.hull * scale, hullMax: as.hull * scale, shield: from.shield ?? as.shield * scale, shieldMax: as.shield * scale };
   const great = SAT_PLANS[level - 1].great && { fired: from.fired, last: from.last ?? -Infinity, ready: from.ready, light: 0, mark: null, markAt: from.yours ?? -Infinity, own: false, base: new Map() }; // (`base`: when its guns and ships last hit each of the force)
@@ -82,26 +79,26 @@ function createStation({ sim, emit }, { level, place, from, t, every, strikes, m
     return best;
   }
   /** How many more of the cruiser's shots it stands: with the last of them it breaks. */
-  const stood = () => Math.max(0, Math.ceil((dmg.hull - LAST + dmg.shield) / (strikes * scale))); // (all that raiders leave of a hull is as good as gone)
+  const stood = () => Math.max(0, Math.ceil((dmg.hull - LAST + dmg.shield) / (STRIKE * scale))); // (all that raiders leave of a hull is as good as gone)
   return {
     as, dmg, scale, great, take,
     get alive() { return alive; },
     get left() { return alive ? stood() : 0; },
     get kept() { return { level, broken: !alive, hull: dmg.hull, shield: dmg.shield, since, struck, ...(great ? { fired: great.fired, last: Number.isFinite(great.last) ? great.last : null, ready: great.ready, yours: Number.isFinite(great.markAt) ? great.markAt : null } : {}) }; },
-    /** A shot of the cruiser's, a `design`, lands on it: whether that broke it. */
-    strike(design) {
+    /** A shot of the cruiser's, a `design`, lands on it: whether that broke it. `faster`: it fires faster at Cairn from then on (cruiserabove.js). */
+    strike(design, faster = false) {
       if (!alive) return false;
       since = 0;
       struck++;
       const shield = dmg.shield > 0;
-      take(strikes * scale);
+      take(STRIKE * scale);
       if (stood() > 0) {
         emit({ type: 'yourSat', what: 'struck', design, left: stood(), shield, pos: place.clone() });
         return false;
       }
       dmg.hull = 0;
       alive = false;
-      emit({ type: 'yourSat', what: 'broken', design, level, pos: place.clone() });
+      emit({ type: 'yourSat', what: 'broken', design, level, faster, pos: place.clone() });
       return true;
     },
     /** `dt` more of the attack. */
@@ -157,9 +154,9 @@ function createStation({ sim, emit }, { level, place, from, t, every, strikes, m
  * The satellite at `level` (1 to 4) standing at `stands` ({ place, up, faces }). `world`: `{ sim, emit, body(plan, at, quaternion, struck) (its solid hull), bolt(from, vel, damage, life, body), missile(from, dir, target, spec, body),
  * cripple(share, least, spoils) (their cruiser: cruiserwave.js) }`. `raiders()`: theirs that fly; `force()`: their dropships, up here or gone; `cruiser()`: theirs, or null. `from`: its record as you came, `t` s into the attack (baseboth.js), which `kept` gives again.
  */
-export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple }, { level, stands, raiders, force, cruiser, every, strikes, from = satBegins(level), t = 0 }) {
+export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple }, { level, stands, raiders, force, cruiser, every, from = satBegins(level), t = 0 }) {
   const plan = SAT_PLANS[level - 1], inverse = new Quaternion();
-  const station = createStation({ sim, emit }, { level, place: stands.place, from, t, every, strikes, marks }), { as, dmg, scale } = station;
+  const station = createStation({ sim, emit }, { level, place: stands.place, from, t, every, marks }), { as, dmg, scale } = station;
   const turn = new Quaternion().setFromRotationMatrix(_m.lookAt(stands.place, _a.copy(stands.place).add(stands.faces), stands.up)), at = ([x, y, z]) => new Vector3(x, y, z).applyQuaternion(turn).add(stands.place);
   const body = solid(plan, stands.place, turn, graze), clear = body.hull.reach + CLEAR;
   inverse.copy(turn).invert();
@@ -181,8 +178,8 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     station.take(Math.min((shot.damage / sim.difficulty.damage) * scale * SAT_RAIDER, dmg.hull + dmg.shield - LAST));
   }
   /** A shot of the cruiser's, a `design`, lands on it. */
-  function strike(design) {
-    if (!station.strike(design)) return;
+  function strike(design, faster) {
+    if (!station.strike(design, faster)) return;
     body.alive = false;
     for (const b of berths) b.ship = null;
     for (const g of guns) g.foe = null;
@@ -339,7 +336,7 @@ const SKY = Object.freeze(new Vector3().setFromSphericalCoords(SAT_SKY.far, Math
  * `vehicles()`: theirs that drive (vehicles.js). `cruisers`: whether one of theirs is over it, for only then can it be hurt. `from`, `t`: as createSatellite's.
  */
 export function createSatelliteFar({ sim, emit }, { level, vehicles, cruisers, every, from = satBegins(level), t = 0 }) {
-  const station = createStation({ sim, emit }, { level, place: SKY, from, t, every, strikes: STRIKE.both, marks: (ship) => (vehicles().some((v) => v.ship === ship) ? ship : null), clear: (mark) => clearAt(mark.flight.position) }), { great, dmg } = station;
+  const station = createStation({ sim, emit }, { level, place: SKY, from, t, every, marks: (ship) => (vehicles().some((v) => v.ship === ship) ? ship : null), clear: (mark) => clearAt(mark.flight.position) }), { great, dmg } = station;
   const body = { id: -3, friendly: true, class: 'structure', get alive() { return station.alive; }, dmg, flight: { position: SKY, quaternion: new Quaternion(), velocity: new Vector3() } };
   let { salvo } = from, sounds = 0, heard = null;
 
@@ -373,8 +370,8 @@ export function createSatelliteFar({ sim, emit }, { level, vehicles, cruisers, e
     hit: station.hit, helped: station.helped,
     /** Where the ground sees it. */
     place: SKY,
-    strike(design) {
-      const broke = station.strike(design);
+    strike(design, faster) {
+      const broke = station.strike(design, faster);
       [sounds, heard] = [HEARD, broke ? 'broken' : 'struck'];
     },
     step(dt, over = false, won = false) {

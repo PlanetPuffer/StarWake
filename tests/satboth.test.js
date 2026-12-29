@@ -86,26 +86,26 @@ test('while it is whole the Medical bay is quicker and the Beacon calls sooner o
 
 // ---------- the cruiser over Cairn ----------
 
-test('over the ground the cruiser\'s first shots are for it, with no marker, and the first marker comes in time to be met', () => {
+test('over the ground the cruiser\'s first shots are for it, with no marker; it makes up for them, and the first marker comes in time to be met', () => {
   const sim = baseSim({ kind: 'both', base: withSat(2, BARE), sector: 8 }), { sat, above } = sim.baseFight, broke = () => !sat.whole;
   const events = fly(sim, 400, { until: broke });
-  assert.deepEqual(its(events, 'struck').map((e) => e.left), [1]);
+  assert.deepEqual(its(events, 'struck').map((e) => e.left), [2, 1]);
   assert.equal(its(events, 'broken').length, 1);
-  assert.equal(above.left, ABOVE.shots.assault - 2);
+  assert.equal(above.left, ABOVE.shots.assault - 3 + ABOVE.again);
   assert.equal(events.filter((e) => e.type === 'cruiserAbove' && ['lands', 'lost'].includes(e.what)).length, 0);
   assert.ok(above.marker === null && !sim.enemies.some((e) => e.role === 'marker'));
-  assert.deepEqual(events.filter((e) => e.type === 'cruiserAbove' && e.what === 'marks').map((e) => [e.at, e.first]), [['sat', true], ['sat', false]]);
+  assert.deepEqual(events.filter((e) => e.type === 'cruiserAbove' && e.what === 'marks').map((e) => [e.at, e.first]), [['sat', true], ['sat', false], ['sat', false]]);
   assert.ok(sim.baseFight.towerShare() > 0.7, 'none of them hurt the tower');
   let s = 0;
   const after = fly(sim, 60, { until: () => above.marker !== null, each: () => { s += DT; } });
-  assert.ok(Math.abs(s - (ABOVE.every.assault - ABOVE.marks)) < 0.1 && s > 5, `${s}`);
+  assert.ok(Math.abs(s - (ABOVE.every.assault - ABOVE.sooner.assault - ABOVE.marks)) < 0.1 && s > 5, `${s}`);
   const [mark] = after.filter((e) => e.type === 'cruiserAbove' && e.what === 'marks');
   assert.ok(mark.first && mark.at !== 'sat', 'and how a marker is met is told with the first of those');
   assert.deepEqual(sim.baseFight.settle().base.sat, { level: 2, broken: true });
 });
 
 test('…heard some seconds late, told in the comms and nowhere else', () => {
-  const sim = baseSim({ kind: 'both', base: withSat(2, BARE), quiet: true }), { sat } = sim.baseFight;
+  const sim = baseSim({ kind: 'both', base: withSat(1, BARE), quiet: true }), { sat } = sim.baseFight;
   sat.strike('bombard');
   const first = fly(sim, HEARD - 0.1), late = fly(sim, 0.2);
   assert.deepEqual([its(first, 'heard').length, its(late, 'heard').map((e) => e.of)], [0, ['struck']]);
@@ -125,7 +125,7 @@ test('its line stands under your squadron\'s wherever it can be hurt: above and 
   const o = { kind: 'both', base: withSat(1, BARE), quiet: true }, sim = baseSim(o);
   assert.equal(line(sim), 1);
   assert.equal(line(crossed(sim, o)), 1);
-  sim.baseFight.sat.strike('bombard');
+  for (let i = 0; i < 2; i++) sim.baseFight.sat.strike('bombard');
   assert.equal(line(sim), 0);
   fly(sim, DT);
   assert.equal(line(crossed(sim, o)), 0);
@@ -272,8 +272,42 @@ test('crossing with nothing done between changes nothing of it', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(was)), was, 'plain');
 });
 
+test('broken above and below, their cruiser makes up for what struck it: more shots, sooner each, over in seven minutes, wherever you are and whether you cross', () => {
+  for (const [size, above, crosses] of [['assault', false, true], ['assault', true, false], ['siege', false, false], ['siege', true, true]]) {
+    const o = { kind: 'both', base: withSat(4), sector: 8, size, above }, pace = ABOVE.every[size] - ABOVE.sooner[size], told = [];
+    let sim = baseSim(o), t = 0;
+    const pass = (s, more = {}) => { told.push(...fly(sim, s, { ...more, each: () => { t += DT; } })); };
+    pass(300, { until: () => !sim.baseFight.sat.whole });
+    const { cruiser, sat } = record(sim), left = shotsLeft(record(sim)), at = `${size} ${above ? 'above' : 'below'}`;
+    assert.deepEqual([sat.broken, sat.struck, cruiser.gone], [true, 4, 4], at);
+    assert.equal(left, ABOVE.shots[size] - 4 + ABOVE.again);
+    assert.ok(Math.abs(cruiser.due - pace) < 0.6, `${at} ${cruiser.due}`);
+    assert.equal(messageFor(its(told, 'broken')[0], sim).news.text, 'SATELLITE BROKEN · THEY FIRE FASTER ON CAIRN');
+    if (crosses) sim = crossed(sim, o);
+    assert.equal(shotsLeft(record(sim)), left);
+    pass(2 * pace + 1);
+    assert.equal(left - shotsLeft(record(sim)), 2, `${at}: two more by then`);
+    assert.ok(t + record(sim).cruiser.due + (left - 3) * pace < 420, at);
+  }
+});
+
+test('…not for those you spoiled, nor with its gun shot off while the last shot was on its way', () => {
+  for (const [struck, armed, more] of [[2, true, 2], [2, false, 0]]) {
+    const o = { kind: 'both', base: withSat(1, BARE), sector: 8 };
+    let sim = baseSim(o);
+    fly(sim, ABOVE.at + 1);
+    sim.baseFight.sat.strike('bombard');
+    sim = crossed(crossed(sim, o), o, (both) => Object.assign(both.cruiser, { gone: armed ? 5 : 7, due: 0.5, armed })); // (one struck, four spoiled)
+    const told = fly(sim, 1);
+    assert.equal(sim.baseFight.sat.whole, false);
+    assert.equal(record(sim).sat.struck, struck);
+    assert.equal(shotsLeft(record(sim)), armed ? ABOVE.shots.assault - 6 + more : 0);
+    assert.equal(its(told, 'broken')[0].faster, armed);
+  }
+});
+
 test('to and fro makes no shield, hull or shot anew: it stands as many of the cruiser\'s shots, wherever each of them lands', () => {
-  for (const [level, stands] of [[1, 1], [2, 2], [3, 2], [4, 2]]) {
+  for (const [level, stands] of [[1, 2], [2, 3], [3, 3], [4, 4]]) {
     const o = { kind: 'both', base: withSat(level, BARE), quiet: true };
     let sim = baseSim(o), shots = 0;
     while (sim.baseFight.sat?.whole) {
@@ -387,7 +421,7 @@ test('…and as it breaks over the ground, they come down as hurt as they are; o
   hurt(sick, 0.2);
   fly(sim, 30, { until: () => sick.at === 'lies' });
   sim = crossed(sim, o, (both) => { both.ships.find((s) => s.i === other.i).hull = 0.9; });
-  sim.baseFight.sat.strike('bombard');
+  for (let i = 0; i < 2; i++) sim.baseFight.sat.strike('bombard');
   fly(sim, DT);
   const down = sim.baseFight.ships.own.find((k) => k.i === sick.i);
   assert.ok(['up', 'home'].includes(down.at) && down.w.dmg.hull < 0.3 * down.w.dmg.hullMax, `${down.at}`);
@@ -404,7 +438,7 @@ test('…and as it breaks over the ground, they come down as hurt as they are; o
 test('broken in one place it is broken in the other, out for the fight, and its wreck is drawn at the level it fought at', () => {
   const o = { kind: 'both', base: withSat(2, BARE), quiet: true };
   let sim = baseSim(o);
-  for (let i = 0; i < 2; i++) sim.baseFight.sat.strike('bombard');
+  for (let i = 0; i < 3; i++) sim.baseFight.sat.strike('bombard');
   fly(sim, DT);
   sim = crossed(sim, o);
   assert.equal(sim.baseFight.sat, null);
@@ -419,7 +453,7 @@ test('broken in one place it is broken in the other, out for the fight, and its 
 });
 
 test('above, in an attack fought below as well, their cruiser aims at it first, and goes on at it after a crossing, till it breaks', () => {
-  const o = { kind: 'both', base: withSat(2, BARE), sector: 8 };
+  const o = { kind: 'both', base: withSat(1, BARE), sector: 8 };
   let sim = baseSim(o);
   fly(sim, ABOVE.first + 1);
   assert.equal(record(sim).sat.struck, 1);
@@ -504,11 +538,11 @@ test('left alone their cruiser breaks it at every level, in an assault and in a 
   for (const size of ['assault', 'siege']) {
     const every = ABOVE.every[size];
     assert.ok(shieldBack(every) > every + 5 && shieldBack(every) < 2 * every, size);
-    for (const [level, takes] of [[1, 1], [2, 2], [3, 2], [4, 2]]) {
+    for (const [level, takes] of [[1, 2], [2, 3], [3, 3], [4, 4]]) {
       const sim = baseSim({ kind: 'both', base: withSat(level), size }), shots = [];
       while (sim.baseFight.sat.whole && sim.time < ABOVE.first + every * takes) shots.push(...fly(sim, 1).filter((e) => e.type === 'yourSat' && ['struck', 'broken', 'shield'].includes(e.what)).map((e) => e.what));
       assert.deepEqual(shots, [...Array(takes - 1).fill('struck'), 'broken'], `level ${level}, ${size}`);
-      assert.equal(sim.baseFight.above.left, ABOVE.shots[size] - takes);
+      assert.equal(sim.baseFight.above.left, ABOVE.shots[size] - takes + Math.min(takes, ABOVE.again));
     }
   }
   assert.ok(shieldBack() > GREAT_GUN.every + 2 * GREAT_GUN.ram && shieldBack() < 2 * GREAT_GUN.every - GREAT_GUN.charge, 'in space: its two rams gone it still breaks, and a shot spoiled as its charge begins gives the shield back');
