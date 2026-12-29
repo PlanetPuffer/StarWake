@@ -5236,17 +5236,17 @@ export function createSim({
    * livery: the ally paint of your side), with `job`'s fields (a distress call's `left` and `supply`, a convoy's
    * `convoy` lane): the distress freighter's hull, grown with the sector at the wing's half rate, its shield and its
    * recharge (slowed in an ion storm), its slow flight at full throttle. `role`: another ship on that chassis, `tough`
-   * times as hard to kill (the story's beacon tender). On your side, never in the wing (see
+   * times as hard to kill (the story's beacon tender); `kind`: how it is drawn, else as its seed has it. On your side, never in the wing (see
    * sim.freighters). Returns it.
    */
-  function addFreighter(seed, position, course, { role = 'freighter', tough = 1, ...job }) {
+  function addFreighter(seed, position, course, { role = 'freighter', tough = 1, kind, ...job }) {
     const look = createRng(seed);
     const dmg = createDamageable({
       hull: tough * FREIGHTER_HULL * wingGrowth(sim.difficulty.hull), shield: tough * FREIGHTER_SHIELD, regenDelay: FREIGHTER_REGEN_DELAY,
       regenRate: FREIGHTER_REGEN * (twist === 'ion' ? ION_REGEN : 1),
     });
     const heading = lookRotation(position, position.clone().add(course), new Quaternion());
-    const f = makeShip(role, planShip(look, role), role === 'beacontender' ? tenderPalette() : wornPalette(look, sim.ship.side, true), FREIGHTER_FLIGHT, dmg, position, heading, YOURS);
+    const f = makeShip(role, planShip(look, role, null, null, 1, kind), role === 'beacontender' ? tenderPalette() : wornPalette(look, sim.ship.side, true), FREIGHTER_FLIGHT, dmg, position, heading, YOURS);
     f.flight.throttle = 1;
     f.flight.velocity.copy(course).multiplyScalar(FREIGHTER_FLIGHT.maxSpeed);
     Object.assign(f, { wing: true, freighter: true, course: course.clone(), ...job });
@@ -5292,7 +5292,7 @@ export function createSim({
    * lane, facing along the route.
    */
   function arriveConvoy() {
-    escort.looks.forEach((seed, lane) => addFreighter(seed, laneStart(route, lane), route.dir, { convoy: lane, ...(lighting && { role: 'beacontender', tough: TENDER_TOUGH }) }));
+    escort.looks.forEach((seed, lane) => addFreighter(seed, laneStart(route, lane), route.dir, { convoy: lane, kind: escort.kinds?.[lane], ...(lighting && { role: 'beacontender', tough: TENDER_TOUGH }) }));
     emit(lighting ? { type: 'tenderArrive' } : { type: 'convoyArrive', total: CONVOY_SIZE });
   }
 

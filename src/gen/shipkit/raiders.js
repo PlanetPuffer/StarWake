@@ -6,6 +6,7 @@
 // with a `name` can come off.
 import { landingLeg, roundLiftPod, squareLiftPod } from './shelf.js';
 import { BOSS_DRAW, BOSS_MOUNTS } from './bosses.js';
+import { FREIGHTERS, FREIGHTER_LOOKS } from './freighters.js';
 import { MOUTH, drawOldGuard } from './oldguard.js';
 import { CRADLE, grazer } from './grazer.js';
 import { DECK, warden } from './warden.js';
@@ -514,23 +515,24 @@ const GUNS = {
 };
 /** How strong its engines' glow stands far off, a share of the rest's: less for a narrow ship, or one that burns several small fires. */
 const LIGHT = { strafer: 0.6, grazer: 0.28, warden: 0.5, sniper: 0.5, minelayer: 0.7, aegis: 0.52, courier: 0.7, reaver: 0.6, tether: 0.9, ironmaw: 0.6, oldguard: 0.7 };
-const FLAME = { dropship: 5, ironmaw: 20, oldguard: 1.15 }; // its engines' drawn size, where a share of its radius does not suit
+const FLAME = { dropship: 5, ironmaw: 20, oldguard: 1.15, freighter: 4.5 }; // its engines' drawn size, where a share of its radius does not suit
 
-const DRAW = { dart, strafer, grazer, rammer, sniper, minelayer, frigate, gunboat, warden, dropship, lander: (k, side) => DROPSHIPS[side].draw(k), ...ODD, ...ODD_PARTS, oldguard: (k, side, { alt }) => drawOldGuard(k, { grown: alt }) };
+const DRAW = { dart, strafer, grazer, rammer, sniper, minelayer, frigate, gunboat, warden, dropship, lander: (k, side) => DROPSHIPS[side].draw(k), ...ODD, ...ODD_PARTS, oldguard: (k, side, { alt }) => drawOldGuard(k, { grown: alt }), freighter: (k, side, { alt }) => FREIGHTERS[FREIGHTER_LOOKS[Number(alt)]](k) };
 /** The roles drawn here, those that are parts of another among them. */
 export const RAIDER_ROLES = Object.freeze(Object.keys(DRAW));
 /** The parts each host carries on mounts, drawn as ships of their own (oddraiders.js). */
 export const CARRIED = Object.freeze({ buzzsaw: 'buzzblade', aegis: 'aegisring', tether: 'tetherarm', reaver: 'scrap' });
-/** Who builds a role that only one does (the sim's own-side ships: sim/sides.js OWN_SIDE), and its parts; the tender, which any sector's raiders moor, is a rogue's work. */
-const BUILDER = { aegis: 'compact', aegisring: 'compact', tether: 'hegemony', tetherarm: 'hegemony', reaver: 'rogue', scrap: 'rogue', tender: 'rogue', oldguard: 'rogue' };
+/** Who builds a role that only one does (the sim's own-side ships: sim/sides.js OWN_SIDE), and its parts; the tender, which any sector's raiders moor, is a rogue's work; a freighter is your side's, whichever it is. */
+const BUILDER = { aegis: 'compact', aegisring: 'compact', tether: 'hegemony', tetherarm: 'hegemony', reaver: 'rogue', scrap: 'rogue', tender: 'rogue', oldguard: 'rogue', freighter: 'ally' };
 /** Who builds `role`: a boss and its parts (bosses.js) are one of a kind. */
 export const buildersFor = (role) => (BOSS_DRAW[role] ? ['alone'] : role === 'lander' ? Object.keys(DROPSHIPS) : BUILDER[role] ? [BUILDER[role]] : ['compact', 'hegemony', 'rogue']);
-/** Whether a plan has its role's other layout, for the roles whose plans have two: a gunboat's deck turrets abreast, a buzzsaw's saw on edge, a Reaver's plate cut square, the old guard's ship half grown over. */
+/** Whether a plan has its role's other layout, for the roles whose plans have two: a gunboat's deck turrets abreast, a buzzsaw's saw on edge, a Reaver's plate cut square, the old guard's ship half grown over, a freighter's train. */
 const ALT = {
   gunboat: (plan) => Math.abs(plan.pivots[0].at[0]) > 0.01,
   buzzsaw: (plan) => plan.mounts[0].normal[0] !== 0,
   scrap: (plan) => plan.design === 'square',
   oldguard: (plan) => plan.design === 'oldguard-held',
+  freighter: (plan) => plan.design === FREIGHTER_LOOKS[1],
 };
 export const altOf = (role, plan) => ALT[role]?.(plan) ?? false;
 export const layoutsOf = (role) => (ALT[role] ? [false, true] : [false]);

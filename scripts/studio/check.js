@@ -459,7 +459,17 @@ const KINDS = {
   cuts: 'cuts into',
   'inside-out': 'has faces turned inside out',
   flat: 'has no area or no thickness',
+  broken: 'has points that are no numbers',
 };
+
+/** A body's triangles that have a point which is no number (a drawing's sum gone wrong: nothing of them is seen), taken out of it: how many, and in which paints. */
+function broken(body) {
+  const good = [], paints = new Set();
+  body.slot.forEach((slot, t) => { if (body.p.subarray(t * 9, t * 9 + 9).every(Number.isFinite)) good.push(t); else paints.add(slot); });
+  const count = body.slot.length - good.length;
+  if (count) Object.assign(body, { p: Float64Array.from(good.flatMap((t) => [...body.p.subarray(t * 9, t * 9 + 9)])), slot: good.map((t) => body.slot[t]) });
+  return { count, paints: [...paints] };
+}
 
 /**
  * What is wrong with `model`: `{ name, findings, declared, unused, length, poses, ms }`. A finding is `{ kind, part,
@@ -473,9 +483,26 @@ export function checkModel(model) {
   const started = performance.now();
   const { bodies, poses, empty } = read(model), findings = new Map();
   const rest = poses[0], all = new THREE.Box3();
+  /** A finding kept by `key`: the worst of it, and how many poses show it. */
+  const found = (key, kind, part, by, when, text, lump, mark = { pose: rest, red: lump ? lump.tris.map((t) => [lump.body, t]) : [] }, into = undefined) => {
+    const was = findings.get(key);
+    if (was) {
+      was.times++;
+      // The worst of it is told; what was so at rest and gets no worse is told as at rest.
+      if (by > was.by + length * LIMITS.joined) Object.assign(was, { by, when, text, mark });
+      return;
+    }
+    findings.set(key, { kind, part, into, by, when, text, mark, times: 1, at: lump ? middle(lump).toArray().map(round3) : null, box: lump ? boxOf(lump) : null });
+  };
   const has = (pose, body) => pose.has?.(body) ?? true;
   for (const b of bodies) {
+    const { count, paints } = broken(b);
+    if (count) found(`broken ${b.name}`, 'broken', b.name, count, 'as drawn', `${count} of its triangles (${paints.join(', ')}) have points that are no numbers: they are not drawn (a hull whose stations are not all as long?)`);
     b.rest = rest.place(b, new Float64Array(b.p.length));
+    if (!b.rest.every(Number.isFinite)) { // where it stands is no number: nothing more can be said of it
+      found(`nowhere ${b.name}`, 'broken', b.name, 1, 'at rest', 'it stands nowhere: its hinge or its pose is no number');
+      Object.assign(b, { p: new Float64Array(0), slot: [], rest: new Float64Array(0) });
+    }
     for (let i = 0; i < b.p.length; i += 3) all.expandByPoint(new THREE.Vector3(b.rest[i], b.rest[i + 1], b.rest[i + 2]));
   }
   const length = Math.max(...all.getSize(new THREE.Vector3()).toArray()), gap = LIMITS.joined * length, deep = LIMITS.cut * length;
@@ -488,17 +515,6 @@ export function checkModel(model) {
   const percent = (by) => `${round3(by)} (${Math.max(1, Math.round((by / length) * 100))}% of its length)`;
   const middle = (lump) => { const b = placed(bodies[lump.body].rest, lump).box; return new THREE.Vector3((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2); };
   const boxOf = (lump) => placed(bodies[lump.body].rest, lump).box;
-  /** A finding kept by `key`: the worst of it, and how many poses show it. */
-  const found = (key, kind, part, by, when, text, lump, mark = { pose: rest, red: lump ? lump.tris.map((t) => [lump.body, t]) : [] }, into = undefined) => {
-    const was = findings.get(key);
-    if (was) {
-      was.times++;
-      // The worst of it is told; what was so at rest and gets no worse is told as at rest.
-      if (by > was.by + length * LIMITS.joined) Object.assign(was, { by, when, text, mark });
-      return;
-    }
-    findings.set(key, { kind, part, into, by, when, text, mark, times: 1, at: lump ? middle(lump).toArray().map(round3) : null, box: lump ? boxOf(lump) : null });
-  };
   const trisOf = (list) => list.flatMap((l) => l.tris.map((t) => [l.body, t]));
 
   // Faces and areas, as drawn.

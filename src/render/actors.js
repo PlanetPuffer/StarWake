@@ -63,6 +63,7 @@ import { flashes, rippleLands } from './warshots.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
+import { createFreighterLook } from './freighterlook.js';
 import { createTrafficFalls } from './trafficfalls.js';
 import { brokenSatellite, scorchedIn } from './satellites.js';
 import { createWreckage } from './wreckage.js';
@@ -447,6 +448,7 @@ export function* buildActors(sim, root, shade = null) {
   const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
   const cooks = []; // blasts still to come, { pos, wait }
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
+  const freighters = createFreighterLook(effects, wreckage);
   yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
@@ -1154,6 +1156,7 @@ export function* buildActors(sim, root, shade = null) {
         if (ship.star) showStar(entry, sim.player.flight.position, sim.time, effects);
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
         if (ship.dmg.staying) braceLook(entry, dt);
+        if (ship.role === 'freighter') freighters.update(entry);
         if (ship.role === 'ironmaw') {
           mawOf(ship, _maw);
           mawRings(ship, ringOnMaw);

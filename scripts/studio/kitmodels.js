@@ -1,9 +1,11 @@
 // Every model the game draws with the ship kit, as the check reads one (check.js): what draws it, and how the studio
 // stands it to measure how light it reads (`show`, stage.js).
 import { createRng } from '../../src/core/rng.js';
-import { DROPSHIP_PAINTS, VEHICLE_PAINTS } from '../../src/gen/palettes.js';
+import { DROPSHIP_PAINTS, VEHICLE_PAINTS, wornPalette } from '../../src/gen/palettes.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { BOSS_DRAW } from '../../src/gen/shipkit/bosses.js';
+import { FREIGHTER_LOOKS } from '../../src/gen/shipkit/freighters.js';
+import { LOSES } from '../../src/render/freighterlook.js';
 import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
 import { ATTACKERS } from '../../src/gen/shipkit/vehicles.js';
 import { CREATURES, NESTLINGS } from '../../src/gen/shipkit/bloomground.js';
@@ -13,6 +15,7 @@ import { DROPSHIPS, UNIT } from '../../src/gen/shipkit/dropships.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
+import { PAINTS as GATE_PAINTS, drawGateRing } from '../../src/gen/shipkit/gatering.js';
 import { DRAW_MARKER, MARKER_PAINTS } from '../../src/gen/shipkit/marker.js';
 import { DRAW_RIVAL_SAT } from '../../src/gen/shipkit/theirsatellites.js';
 import { ADRIFT, SAT_PAINTS, SAT_UNIT, drawSatellite } from '../../src/gen/shipkit/satellites.js';
@@ -191,7 +194,7 @@ const ALL = [
   ...Object.keys(PRIMARIES).map((id) => weapon(`gun ${id}`, id, [])),
   ...Object.keys(SECONDARIES).map((id) => weapon(`secondary ${id}`, 'pulse', [id])),
   ...Object.entries(STOLEN_MODELS).map(([id, draw]) => ({ name: `stolen ${id}`, draw })),
-  ...[...RAIDER_ROLES, ...Object.keys(BOSS_DRAW)].flatMap((role) => buildersFor(role).flatMap((side) => layoutsOf(role).map((alt) => ({
+  ...[...RAIDER_ROLES, ...Object.keys(BOSS_DRAW)].filter((role) => role !== 'freighter').flatMap((role) => buildersFor(role).flatMap((side) => layoutsOf(role).map((alt) => ({
     name: `${role} ${side}${alt ? ' other layout' : ''}`,
     draw: (k) => { drawRaider(k, { role, side, alt }); },
     travel: LAID[role],
@@ -203,6 +206,12 @@ const ALL = [
     draw: (k) => drawRaider(less(k, list.map((p) => p.name)), { role, side, alt }),
     show: raiderShow(role, side, alt),
   })))),
+  // The freighter's two looks in each navy's paint, and with all they lose as their hull goes gone (render/freighterlook.js).
+  ...FREIGHTER_LOOKS.flatMap((look, i) => {
+    const lost = LOSES[look].map((p) => p.name), as = { role: 'freighter', side: 'ally', alt: i > 0 };
+    return [...['compact', 'hegemony'].map((side) => ({ name: `freighter ${side} ${look}`, draw: (k) => drawRaider(k, as), palette: wornPalette(createRng(3), side, true), show: { kind: 'freighter', side, look } })),
+      { name: `freighter shot up ${look}`, draw: (k) => drawRaider(less(k, lost), as), show: { kind: 'freighter', side: 'compact', look, lost } }];
+  }),
   ...GUNS,
   ...['compact', 'hegemony'].map((side, i) => ({ name: `two guns ${side}`, draw: (k) => drawHalf(k, i), unit: GUN_UNIT, palette: GUN_PAINT[i], flame: FLAME, base: { act: 1 }, allow: [{ kind: 'carried', part: 'light', why: 'a ring of light that runs along round the coils' }], poses: { Folded: { act: 0 }, 'As it fires': { act: 1, kick: 1, recoil: 1, feed: 0.5 } } })),
   ...Object.entries(DRAW_MARKER).map(([side, draw]) => ({ name: `marker ${side}`, draw, paints: MARKER_PAINTS[side] })),
@@ -230,6 +239,7 @@ const ALL = [
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   ...Object.entries(DROPSHIPS).map(([side, { draw }]) => ({ name: `lander ${side}`, draw, unit: UNIT, palette: DROPSHIP_PAINTS[side], travel: { turretPitch: [-0.2, 1.2] }, poses: { Flying: { act: 0 }, 'Its engines up, its legs out': { act: 0.5 }, Landed: { act: 1 } } })),
+  { name: 'warp gate', draw: (k) => drawGateRing(k), palette: { ...GATE_PAINTS, finish: 'worn', glare: 0.3 } },
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   ...[1, 2, 3].map((n) => ({ name: `carrier ${n}`, warship: CARRIERS[n], show: { kind: 'warship', id: `carrier ${n}` } })),
   { name: 'organ', warship: ORGAN, show: { kind: 'warship', id: 'organ' }, allow: ['other', 'box', 'rod'].map((part) => ({ kind: 'flat', part, why: 'all of it buried in the hull, and left out (organparts.js buriedIn)' })).concat({ kind: 'inside-out', part: 'the hull', why: 'open where a face nobody sees is left out, which reads as its back' }) },

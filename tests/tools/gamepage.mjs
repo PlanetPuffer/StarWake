@@ -442,6 +442,10 @@ const GATE = () => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle
     { const s = sw.sim; s.invincible = true; for (let i = 0; i < 150 && !s.gate; i++) { s.killAllEnemies(); sw.advance(2); } if (!s.gate) throw new Error('no gate'); for (let i = 0; i < 150; i++) sw.advance(1 / 60);
       const g = s.gate, n = g.normal;
       ${FACE('{ x: g.pos.x + n.x * 95, y: g.pos.y + n.y * 95, z: g.pos.z + n.z * 95 }', 'g.pos')} }`;
+/** Page code: an escort's convoy of three, both kinds of freighter in it, from close beside its lead. */
+const FREIGHTERS = () => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: ${seedFor('belt', 4248)}, mix: { kind: 'escort', wing: 0 } })) throw new Error('no sector');
+    { const s = sw.sim; s.invincible = true; for (let i = 0; i < 240; i++) sw.advance(1 / 60); const [a] = s.freighters, V = a.flight.position.constructor, by = (x, y, z) => new V(x, y, z).applyQuaternion(a.flight.quaternion).add(a.flight.position);
+      ${FACE('by(-34, 12, -24)', 'by(6, 0, 22)')} }`;
 /** Page code: the air over two armies filled, all of it round the front, and five more shot down. */
 const FULL_AIR = `{ const { sim } = sw, { air, theirs, field: { at } } = sim.groundFight, up = () => [...air.theirs, ...air.ours].filter((e) => e.alive);
     for (let t = 0; t < 200 && (air.theirs.length < 7 || air.ours.length < 4); t++) { for (const e of up()) e.dmg.hull = e.dmg.hullMax = 1e5; sw.advance(1); }
@@ -497,6 +501,7 @@ export const SCENES = {
   lastwatch: LASTWATCH, // the story's old guard close to, his star up
   helped: HELPED(true), // he beside you in a fight; `unhelped`: the same without him
   unhelped: HELPED(false),
+  freighters: FREIGHTERS(), // an escort's three freighters, from beside the lead
   gate: GATE(), // an ordinary sector's gate open and lit, filling the picture
   menders: MENDERS, // a wreck close by, its drones at your hull
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createKit, SLOTS } from '../../../src/gen/shipkit/kit.js';
 import { faces, ngon, pipe, solid, stack, stand } from '../../../src/gen/shipkit/groundparts.js';
 import { createGate } from '../../../src/render/gate.js';
-import { enemyMineGeometry } from '../../../src/render/ordnance.js';
+import { enemyMineGeometry } from '../../../src/render/mine.js'; // "today" on the sheet was the horned ball of before this pick
 
 const TAU = Math.PI * 2, speck = (k) => k.box([0.01, 0.01, 0.01], [0, 0, 0], {});
 const shown = (name, object) => ({ name, pieces: { body: { draw: speck }, hull: { object } }, pose() {} });
