@@ -68,7 +68,7 @@ Check `gh pr list` first: these move fast.
 
 The owner's approved queue, in order. The first items are those above.
 
-1. **Cairn above and below at once** (`base-both`, four PRs, in the place of PR 11): approved. Built so far: their cruiser seen from the ground, and the crossing (`base-both-crossing`), both by the debug key alone.
+1. **Cairn above and below at once** (`base-both`, four PRs, in the place of PR 11): approved. Built so far: their cruiser seen from the ground, and the crossing (`base-both-crossing`, built in PR #684), both by the debug key alone.
 2. **Ground war** (`ground-war` §14): its place in a run (row 5). The spec's other rows (lost defences, towns, sieges, the
    Garage, your own vehicles and walker, the walker yard, hired pilots) follow; no start is named.
 3. **A defending satellite** over Cairn, and enemy ones over planets you attack: four levels (Lookout, Armed, Station, Fortress).
