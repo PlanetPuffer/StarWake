@@ -118,8 +118,8 @@ missile, mine, squad, ace, event, story, radio, model, picture, frame, load, jum
 - **One step, then hand over.** Most usage is a long history read again, and paid for in full after a pause of five
   minutes. After a step and some 60 to 80 commands, a build commits, pushes and reports a handover of at most 20 lines
   (done, left, files, traps). A fresh build goes on; it does not start the next PR itself.
-- **No command waits more than four minutes.** Split a long check into parts side by side, or leave it to the landing
-  run or `npm run remote`. Do the last long check just before reporting.
+- **A run over four minutes ends a helper's part:** it commits, pushes and hands back the command and what to do with each
+  outcome (`docs/build-brief.md`); you run it and start a fresh helper. No command waits longer.
 - **Print little:** long output to a file, then read the lines needed; files by range; one small sheet, not many
   pictures.
 - **One fresh review a PR.** A second look checks only the fixes. The reviewer gets the diff by area, not the whole
@@ -128,7 +128,7 @@ missile, mine, squad, ace, event, story, radio, model, picture, frame, load, jum
 - **Pick the model:** Sonnet for small builds, specs reviews and code reviewers on small builds, for screens and words built to a
   finished spec, and for finishing what is built (its last tests, films, the PR). Opus for full builds and their reviewers, and for
   anything touching balance (`src/sim/`, the curve harness) or the look of a ship.
-- **Never sit out a review or a long run:** a pause past five minutes pays for the whole history again. Do the pictures, the changelog
+- **Never sit out a review:** a pause past five minutes pays for the whole history again. Do the pictures, the changelog
   and the PR text meanwhile, or hand over.
 - **Brief narrowly:** name the spec file and the section(s) the build needs, the files likely touched, and what
   done looks like. Do not paste specs or code into briefs; the agent reads them.

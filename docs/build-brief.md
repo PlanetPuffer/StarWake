@@ -15,7 +15,10 @@ Likely files: <paths>. Out of scope: <what not to touch>.
 
 - Commit and push as you go. The repository is public: nothing private in commits, the pull request or docs.
 - Scratch files, yours and your reviewer's, in a folder named after your branch; touch no folder you did not make.
-- No command over four minutes in the foreground, `--jobs` 2 at most, one browser at a time.
+- A measurement or test run of over four minutes ends your part, in the background or not: commit, push and hand back
+  the exact command and what to do with each outcome. The coordinating session runs it and starts a fresh builder with
+  the figures. (A helper that waits reads its whole history again at full price.)
+- `--jobs` 2 at most, one browser at a time.
 - After 60 to 80 commands with more to do: commit, push and hand over (done, left, files, traps).
 - Films by `npm run film`, design rounds by `npm run round` (`docs/tools.md`), never a script of your own.
 - Before the pull request: `npm run test:quick` passes, with every test your change can reach. Start no full suite.
