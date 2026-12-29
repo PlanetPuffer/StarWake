@@ -1,15 +1,19 @@
-// The front line won and lost (src/sim/groundwar.js), held to the limits of the ground war design's §10 by scripted hands (tests/warpilots.js): who
-// wins it in every sector, how long it takes, how much of it your army does, and that nobody wins it by staying out. `node tests/tools/warfight.mjs` prints the table these come from.
+// The front line won and lost, held by scripted hands (tests/frontbands.js): an average pilot and a good one. The rest: tests/frontbandsweak.test.js.
 import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { sample } from './sample.js';
-import { flyFront } from './warpilots.js';
+import { SECTORS, armyIn, between, flown, lengthOf, wins } from './frontbands.js';
 
-const SECTORS = [3, 5, 8, 12], ROLES = ['attack', 'push'];
-/** `n` battles of each role in each of `sectors`, as a sample that machines can share. */
-const flown = (name, n, { sectors = SECTORS, ...how }) => sample(name, sectors.flatMap((sector) => ROLES.flatMap((role) => Array.from({ length: n }, (_, i) => ({ role, sector, seed: 201 + i })))), (key) => flyFront({ ...how, ...key }));
-const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), middle = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
-const wins = (all) => mean(all.map((r) => Number(r.won))), row = (all, sector) => all.filter((_, i) => Math.floor(i / (all.length / SECTORS.length)) === SECTORS.indexOf(sector));
-const told = (all) => all.map((r) => `seed ${r.seed}: ${r.won ? 'won' : r.died ? `shot down by ${r.killer}` : r.stuck ? 'no end' : 'lost'} ${Math.round(r.seconds)} s`).join('\n');
-const between = (x, least, most, what, all) => assert.ok(x >= least && x <= most, `${what}: ${x.toFixed(2)}, not ${least} to ${most}\n${told(all)}`);
+const average = SECTORS.map((sector) => flown(`average ${sector}`, 14, { hands: 'average', sectors: [sector] })), good = flown('good', 5, { hands: 'good' });
 
+test('an average pilot wins eight battles in ten, in the first sectors as in the last', () => {
+  const rows = average.map((all) => all());
+  between(wins(rows.flat()), 0.75, 0.95, 'won in all', rows.flat());
+  rows.forEach((all, i) => between(wins(all), 0.6, 1, `won at sector ${SECTORS[i]}`, all));
+});
+
+test('…in four to six minutes, a quarter to a half of it broken by the army', () => {
+  const rows = average.map((all) => all());
+  rows.forEach((all, i) => between(lengthOf(all), 210, 400, `s at sector ${SECTORS[i]}`, all));
+  between(armyIn(rows.flat()), 0.2, 0.5, "the army's share", rows.flat());
+});
+
+test('a good pilot wins nine in ten', () => between(wins(good()), 0.88, 1, 'won', good()));
