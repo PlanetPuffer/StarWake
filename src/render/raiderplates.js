@@ -80,19 +80,19 @@ export function createRaiderPlates(root) {
     sync(enemies, meshOf, dt) {
       let n = 0;
       for (const ship of enemies) {
-        if (!ship.plates || !ship.alive) continue;
+        if (!ship.fits || !ship.alive) continue;
         const drawn = meshOf(ship);
         if (!drawn) continue;
         if (!mesh) make();
         const kept = seats.get(ship) ?? { places: [], tries: 0 };
         seats.set(ship, kept);
         if (kept.places.length === 0) {
-          const found = ship.plates.map((_, i) => seat(ship, drawn, i));
+          const found = ship.fits.plates.map((_, i) => seat(ship, drawn, i));
           if (found.some(Boolean) || ++kept.tries > TRIES) kept.places = found.map((f, i) => f ?? middle(ship, i));
         }
         if (!drawn.visible) continue;
         for (const [i, s] of kept.places.entries()) {
-          if (ship.plates[i] <= 0 || n === MOST) continue;
+          if (ship.fits.plates[i] <= 0 || n === MOST) continue;
           pose(s, ship, drawn);
           mesh.setMatrixAt(n++, _m.compose(_p, _q, _s));
         }

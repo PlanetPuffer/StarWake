@@ -167,16 +167,16 @@ test('its drones mend a gun of its; shot down, they do not: by a bolt, a missile
 test('a leader leaves its bay in plates, which take the blow before its hull; a blow shoots one off', () => {
   const sim = battleSector({ seed: 5, foes: foesWith('hegemony', 'armour') }), seen = events(sim, 40);
   assert.equal(seen.filter((x) => x.type === 'oldShipUses' && x.what === 'armour').length, 1);
-  assert.ok(seen.some((x) => x.type === 'spawn' && x.ship.berth?.lead && x.ship.plates));
-  assert.ok(!seen.some((x) => x.type === 'spawn' && x.ship.berth?.kind === 'swarm' && !x.ship.berth.lead && x.ship.plates));
+  assert.ok(seen.some((x) => x.type === 'spawn' && x.ship.berth?.lead && x.ship.fits?.plates.length));
+  assert.ok(!seen.some((x) => x.type === 'spawn' && x.ship.berth?.kind === 'swarm' && !x.ship.berth.lead && x.ship.fits?.plates.length));
   const e = sim.enemies.find((x) => x.alive && x.carrier === sim.foeShip.id && !x.mount && !x.dock && !(x.arrival > 0));
-  e.plates = raiderSet();
+  e.fits = { plates: raiderSet(), cell: false };
   e.dmg.shield = e.dmg.shieldMax = 0;
   e.dmg.hull = e.dmg.hullMax = 400;
   const out = [];
   for (let i = 0; i < 20 && !out.some((x) => x.type === 'hit' && x.targetId === e.id); i++) out.push(...breakPart(sim, e, 60)); // it flies
   assert.ok(out.some((x) => x.type === 'hit' && x.targetId === e.id));
-  assert.ok(e.dmg.hull > 340 && e.plates.some((l) => l < 1), `${e.dmg.hull} ${e.plates}`);
+  assert.ok(e.dmg.hull > 340 && e.fits.plates.some((l) => l < 1), `${e.dmg.hull} ${e.fits.plates}`);
 });
 
 test('the Meridian\'s: one of its leaders you shoot down is in its bay instead, once', () => {
@@ -236,15 +236,15 @@ test('a wreck its tug brings home patches its worst hurt gun, for no credits of 
 });
 
 test('its Foundry: a fighter that lands comes out with a shield cell, used once its shield is down, and is no elite for it', () => {
-  const sim = battle('foundry'), hurt = () => { for (const e of sim.enemies) if (e.alive && e.carrier === sim.foeShip.id && !e.mount && !e.cell) Object.assign(e.dmg, { hull: 0.2 * e.dmg.hullMax, shield: 1e4 }); };
+  const sim = battle('foundry'), hurt = () => { for (const e of sim.enemies) if (e.alive && e.carrier === sim.foeShip.id && !e.mount && !e.fits?.cell) Object.assign(e.dmg, { hull: 0.2 * e.dmg.hullMax, shield: 1e4 }); };
   sim.invincible = true;
   let e = null;
-  for (let i = 0; i < 160 && !e; i++) { hurt(); fly(sim, 1); e = sim.enemies.find((x) => x.alive && x.cell && !x.dock) ?? null; }
+  for (let i = 0; i < 160 && !e; i++) { hurt(); fly(sim, 1); e = sim.enemies.find((x) => x.alive && x.fits?.cell && !x.dock) ?? null; }
   assert.ok(e && (!e.kit || e.elite || e.pilot));
   const news = [];
   e.dmg.shield = 0;
   fly(sim, DT, (x) => { news.push(x); });
-  assert.ok(e.dmg.shield > 0.9 * e.dmg.shieldMax && !e.cell);
+  assert.ok(e.dmg.shield > 0.9 * e.dmg.shieldMax && !e.fits?.cell);
   e.dmg.shield = 0;
   fly(sim, DT);
   assert.ok(e.dmg.shield < 0.1 * e.dmg.shieldMax, 'one');

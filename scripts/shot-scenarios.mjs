@@ -6636,7 +6636,7 @@ export const SCENARIOS = {
     steps: ({ side, sector }) => {
       const n = Math.max(sector, 8), other = side === 'compact' ? 'hegemony' : 'compact', foes = { ships: { [other]: { levels: { bays: 3, defences: 3, engines: 3, decks: 3 }, own: OWN_UPGRADES[other] } }, scars: null };
       const changes = JSON.stringify({ territory: fillTerritory('rival1', side, other), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival: other } });
-      const its = 'sim.capitals.find((c) => c.side !== sim.ship.side)', leader = "(sim.enemies.find((e) => e.alive && e.plates?.every((l) => l > 0) && !e.dock) ?? sim.player)";
+      const its = 'sim.capitals.find((c) => c.side !== sim.ship.side)', leader = "(sim.enemies.find((e) => e.alive && e.fits?.plates.length && e.fits.plates.every((l) => l > 0) && !e.dock) ?? sim.player)";
       return [
         ...launchRun(side, n), ...invincible, { call: `(starwake.run.foes = ${JSON.stringify(foes)}, 'ok')` }, { call: JUMP(n, changes, 'true') }, PASS(20, 'sim.home && !sim.opening'), PASS(12, 'false'), { wait: 2000 },
         ...[['all', [760, 210, -560], [60, 20, 0]], ['plates', [560, 60, -470], [230, 0, -250]], ['platforms', [330, 160, -90], [240, 112, 10]]].flatMap(([name, eye, at]) => [{ call: LOOK_FROM(eye, at, its, '') }, { shot: name }]),

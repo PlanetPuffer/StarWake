@@ -840,5 +840,4 @@ codes. The ark is no navy's ship, and a navy pilot who raids it meets it as any 
   elite more in your record.
 - **A raid's ship loses it all as it is crippled**, so no drone brings back what you broke.
 - **The comms** name each thing the first time it is used, 5 s apart at least, never in the middle of the screen: "ITS SHIELD PLATES ARE OUT - YOUR OLD ONES".
-- **Mended on the way**: with drones out, your lance and missiles passed through them; that holds for the old ship only, as nothing of yours is met by your own.
 

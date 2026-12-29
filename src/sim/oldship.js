@@ -58,6 +58,8 @@ export function createOldShip(cap, has, { sim, emit, takeIn }) {
   /** Whether `e` is one of its pilots of note: named, an elite, or the leader of a group. */
   const ofNote = (e) => Boolean(e.pilot) || e.elite === true || e.berth?.lead === true;
   const flies = (e) => e.carrier === cap.id || Boolean(e.pilot);
+  /** What its crews have on `e`: the plates left on it, and whether a shield cell is in its rack. */
+  const fits = (e) => (e.fits ??= { plates: [], cell: false });
   /** What of a blow on the hull of `e` its plates let through. */
   const catches = (e, at, from) => (amount) => {
     const { through, off } = onPlates(e, null, amount, at, from);
@@ -78,17 +80,17 @@ export function createOldShip(cap, has, { sim, emit, takeIn }) {
         e.flight.velocity.addScaledVector(out, Math.max(0, e.params.boostSpeed - e.flight.velocity.dot(out)));
         told('rails');
       }
-      e.cell = spec?.item === true;
+      if (spec?.item) fits(e).cell = true;
       if (has.quick && spec?.mended) told('quick');
     },
     /** …and once it is known for what it is (an elite, a leader): its crews have clamped plates on it. */
     dressed(e) {
       if (!own.armour || !ofNote(e)) return;
-      e.plates = raiderSet();
+      fits(e).plates = raiderSet();
       told('armour');
     },
     /** What stands before the hull of `e` as a blow lands `at` a point of it or comes `from` a way (damage.js `catches`), or null. */
-    plated: (e, at, from, burns) => (!burns && (at || from) && e.plates?.some((l) => l > 0) ? catches(e, at, from) : null),
+    plated: (e, at, from, burns) => (!burns && (at || from) && e.fits.plates.some((l) => l > 0) ? catches(e, at, from) : null),
     /** One of its fighters is aboard to be mended: whether the Foundry has an item for it, a shield cell it uses once its shield is down. */
     landed() {
       if (!own.foundry || made === FOUNDRY_MOST || sim.time < ready) return false;
@@ -130,8 +132,8 @@ export function createOldShip(cap, has, { sim, emit, takeIn }) {
         else d.shield = Math.min(d.shieldMax, d.shield + (SHELTER_RATE - 1) * d.regenRate * dt);
         told('shelter');
       }
-      if (made > 0) for (const e of sim.enemies) if (e.cell && e.alive && e.dmg.shield <= 0) {
-        e.cell = false;
+      if (made > 0) for (const e of sim.enemies) if (e.fits?.cell && e.alive && e.dmg.shield <= 0) {
+        e.fits.cell = false;
         e.dmg.shield = e.dmg.shieldMax;
         told('foundry');
       }

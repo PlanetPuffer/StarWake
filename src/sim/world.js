@@ -1096,7 +1096,7 @@ export function createSim({
       callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
       leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
       holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
-      attacker: undefined, attackedAt: undefined, keeps: undefined, raider: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined, cell: undefined, second: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, raider: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined, fits: undefined, // (what your old ship's crews have on it: see oldship.js)
     };
   }
 
@@ -5970,7 +5970,7 @@ export function createSim({
         const f = player.flight;
         if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
         sim.kills++;
-        if (ship.kit && !ship.second) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
+        if (ship.kit && !ship.pilot?.back) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
         scoreKill(ship);
         yourKill(ship);
       }
@@ -6584,7 +6584,7 @@ export function createSim({
     struckGlowing(ship, amount);
     const passed = pastShield ? dealt : soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.plates ? old.ship.plated(ship, hitPos, fromDir, burns) : null);
+    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : null);
     if (ship === player) r = capitalOwn.spare(r);
     else if (old && r.destroyed && !ship.mount && !ship.wing) r = old.ship.spare(ship, r);
     ship.hurtAt = sim.time;
@@ -8395,7 +8395,10 @@ export function createSim({
     Object.assign(e.dmg, { hull: e.dmg.hullMax, shield: e.dmg.shieldMax, dead: false });
     Object.assign(e, { alive: true, stun: 0, mind: createMind(), order: null });
     e.pilot.pulled = false;
-    if (e.pilot.warded) Object.assign(e, { second: true, dock: null, terms: undefined }); // in their second ship (see oldship.js wards): to fight, and it counts for no elite more
+    if (e.pilot.warded) { // in their second ship (see oldship.js wards): to fight, and it counts for no elite more
+      e.pilot.back = true;
+      Object.assign(e, { dock: null, terms: undefined });
+    }
     if (e.strike) e.strike = createStrike();
     e.ai.quarry = null;
     armKit(e, e.kit.plan);

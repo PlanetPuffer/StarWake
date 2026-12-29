@@ -44,13 +44,16 @@ export function placeOf(id, radius, i) {
   return [(x || ON_MIDDLE) * (i % 2 ? -1 : 1) * unit, z * unit];
 }
 
+/** How much of each plate on `ship` is left: yours, or a raider's of your old ship (oldship.js). */
+export const platesOn = (ship) => ship.fits?.plates ?? ship.plates;
+
 /** The standing plate of `ship`'s nearest where a blow lands: at `at`, or from the way `from`, both in the world. */
 function nearest(ship, id, at, from) {
   if (at) _local.copy(at).sub(ship.flight.position);
   else _local.copy(from).setLength(ship.radius);
   _local.applyQuaternion(ship.flight.quaternion.clone().invert());
   let best = -1, least = Infinity;
-  ship.plates.forEach((left, i) => {
+  platesOn(ship).forEach((left, i) => {
     if (left <= 0) return;
     const [x, z] = placeOf(id, ship.radius, i), d = (x - _local.x) ** 2 + (z - _local.z) ** 2;
     if (d < least) [best, least] = [i, d];
@@ -69,7 +72,7 @@ export const plateTakes = (id, hullMax) => id === null ? (SET_TAKES / (2 * RAIDE
 export function onPlates(ship, id, amount, at, from) {
   const i = nearest(ship, id, at, from);
   if (i < 0) return { through: amount, off: -1 };
-  const whole = plateTakes(id, ship.dmg.hullMax), takes = Math.min(amount, ship.plates[i] * whole), left = ship.plates[i] - takes / whole;
-  ship.plates[i] = left > 1e-6 ? left : 0;
-  return { through: amount - takes, off: ship.plates[i] > 0 ? -1 : i };
+  const whole = plateTakes(id, ship.dmg.hullMax), takes = Math.min(amount, platesOn(ship)[i] * whole), left = platesOn(ship)[i] - takes / whole;
+  platesOn(ship)[i] = left > 1e-6 ? left : 0;
+  return { through: amount - takes, off: platesOn(ship)[i] > 0 ? -1 : i };
 }
