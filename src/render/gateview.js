@@ -220,7 +220,7 @@ export function createGateView(group, effects) {
       mesh.setVisibleAt(r.id, close || r.far >= 0);
       if (close !== r.near && r.far >= 0) mesh.setGeometryIdAt(r.id, close ? r.fine : r.far);
       r.near = close;
-      const lit = (own ? own.dead !== null : (r.ring && ai.husk && ai.whole !== 'coming') || ai.body.open > 0) ? DARK : LIVE;
+      const lit = own?.piece ? LIVE : (own ? own.dead !== null : (r.ring && ai.husk && ai.whole !== 'coming') || ai.body.open > 0) ? DARK : LIVE;
       if (r.lit !== lit) mesh.setColorAt(r.id, (r.lit = lit));
     }
   }
@@ -228,12 +228,22 @@ export function createGateView(group, effects) {
   function thrownAt({ flight: f }, late) {
     return _m.compose(_p.copy(f.position).addScaledVector(f.velocity, -late), f.quaternion, ONE).premultiply(_home).multiply(SCALE);
   }
+  /** What still glows on piece `o` of it, come apart: the red in its seams, dying and coming again. */
+  function embers(o, time) {
+    const { arc, seams } = LIT[o.arc];
+    for (const { before, behind, late: at } of seams) {
+      const k = 0.25 + 0.5 * Math.max(0, Math.sin(time * 1.3 - at * 2)) ** 2;
+      made.lights.put(_b.set(before[0], before[1], before[2]).applyMatrix4(o.stand[arc]).applyMatrix4(_m), 40, HUE.red, k);
+      made.lights.put(_b.set(behind[0], behind[1], behind[2]).applyMatrix4(o.stand[arc]).applyMatrix4(_m), 28, HUE.fire, 0.6 * k);
+    }
+  }
   /** What a thrown warship burns: her drive, lit, as she comes; dead, fires along her, and blasts one after another until the last. */
   function thrownLights(ai, time, late) {
     const { lights: l, flames: f } = made;
     for (const o of ai.thrown) {
       if (!o.alive) continue;
       thrownAt(o, late);
+      if (o.piece) { embers(o, time); continue; }
       const drive = LIT[o.arc];
       _d.setFromMatrixColumn(o.stand[drive.arc], 2).transformDirection(_m);
       _a.set(drive.drive[0], drive.drive[1], drive.drive[2]).applyMatrix4(o.stand[drive.arc]).applyMatrix4(_m);

@@ -98,8 +98,9 @@ import { alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
-import { BEACON_MIX, STANDOFF_MIX, STARWAKE_MIX, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
+import { BEACON_MIX, LAST_BOSS_MIX, STANDOFF_MIX, STARWAKE_MIX, STARWAKE_SEED, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
 import { darkAt } from './sim/starwakeending.js';
+import { NEEDLE } from './sim/starwakewreck.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -587,6 +588,14 @@ function route(ev, cleared, arrivals) {
     case 'starwakeWindow': case 'starwakeShell': hearRoad.told(ev); break; // a beaten boss fires through its constellation: audio/roadear.js
     case 'starwakeRuns': audio.beam(0, heard(ev.pos, FULL)); break;
     case 'starwakeLoose': audio.seeker(0, heard(ev.pos, FULL)); break;
+    case 'starwakeWreck': // the breaking wreck's (starwakewreck.js): its thread, its wound, the jump it tears
+      if (ev.what === 'sews') audio.boost(true, heard(ev.pos, FULL));
+      else if (ev.what === 'tight') audio.boostTell(NEEDLE.shuts, heard(ev.pos, FULL));
+      else if (ev.what === 'cut') audio.mineArm(heard(ev.pos, FULL));
+      else if (ev.what === 'shut' || ev.what === 'tears') audio.torpedoRun(heard(ev.pos, FULL));
+      else if (ev.what === 'mends') audio.armsGear(heard(ev.pos, FULL));
+      else if (ev.what === 'sears') audio.hitYou(true);
+      break;
     case 'starwakeRam': audio.hitYou(true); break;
     case 'starwakeLight': audio.uncloak(); break;
     case 'starwakeClamp': if (ev.what === 'reaches') audio.boostTell(ev.lasts, heard(ev.pos, FULL)); else if (ev.what === 'holds') audio.hitYou(true); break;
@@ -917,7 +926,7 @@ function frame(dt, alpha, interval = null) {
     if (dock.isOpen) dock.setClock(model.timeLeft);
   }
   hud.setEntry(wash, base?.cloud);
-  if (sim.starwake && mode !== 'jump') hud.setJumpLight(darkAt(sim.mission.beaten), true); // you go aboard, and it ends, in the dark
+  if (sim.starwake && mode !== 'jump') hud.setJumpLight(Math.max(darkAt(sim.mission.beaten), sim.starwake.dark), true); // you go aboard, and it ends, in the dark
   else hud.setJumpLight(jump.look.light, jump.look.calm);
   if (events.some((e) => e.type === 'starwakeOver')) { hud.setJumpLight(0, true); debugDuel(); } // the last duel is over: its sector as it was (the story's end will stand here)
   if (probe) recordFrame(interval, performance.now() - t0, events);
@@ -1649,10 +1658,15 @@ function spawnBossAhead(role) {
   hud.debug(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${sim.fieldMax}`);
 }
 
-/** Debug: the Gate ahead; with one here already, its hull worn to its next stage's mark. */
+/** Debug: the last boss's sector with the Gate ahead, the Starwake to come out of it; with a Gate here already, its hull worn to its next stage's mark. */
 function gateAhead() {
   const { boss } = sim;
-  if (boss?.role !== 'greatgate') { spawnBossAhead('greatgate'); return; }
+  if (!sim.player.alive) return;
+  if (boss?.role !== 'greatgate') {
+    if (!sim.starwake?.waits) lastBoss(LAST_BOSS_MIX);
+    spawnBossAhead('greatgate');
+    return;
+  }
   if (boss.ai.change === null && boss.arrival === 0) sim.wearGate(boss.phase + 1);
 }
 
@@ -1857,14 +1871,21 @@ function debugObjective() {
   hud.debug(next === null ? 'NO OBJECTIVE' : next.says);
 }
 
-/** Debug: this sector again from its space leg as the last duel, the Starwake against you alone in open dark (starwakefight.js); from it, as a plain sector. */
+/** This sector again from its space leg as the last boss's, of `mix` (storycard.js). */
+function lastBoss(mix) {
+  run = restartSector(run, { sectorSeed: STARWAKE_SEED, mix, twist: null, planet: false, capital: null, battle: null, boss: null, arena: ARENA_RADIUS, territory: fillTerritory('open', run.side) });
+  buildSector();
+}
+
+/** Debug: this sector again as the last duel, the Starwake against you alone, begun in a dead Gate (starwakefight.js); from it, as a plain sector. */
 function debugDuel() {
   if (!sim.player.alive) return;
   const on = run.mix?.kind !== 'starwake';
-  run = on
-    ? restartSector(run, { sectorSeed: seedFor('belt', run.sectorSeed), mix: STARWAKE_MIX, twist: null, planet: false, capital: null, battle: null, arena: ARENA_RADIUS, territory: fillTerritory('open', run.side) })
-    : restartSector(run, { mix: SOLO, territory: fillTerritory('rival1', run.side) });
-  buildSector();
+  if (on) lastBoss(STARWAKE_MIX);
+  else {
+    run = restartSector(run, { mix: SOLO, territory: fillTerritory('rival1', run.side) });
+    buildSector();
+  }
   hud.debug(on ? 'THE STARWAKE' : 'NO DUEL');
 }
 

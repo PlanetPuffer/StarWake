@@ -12,7 +12,7 @@ const open = (boss, wait = 0.5) => () => {
   sw.input.fire = sw.input.secondary = false;
   inShip('wayfarer', KIT);
   for (let n = 11; n < 40; n++) {
-    sector(9, { sectorSeed: seedFor('belt', n), boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 } });
+    sector(9, { sectorSeed: seedFor('belt', n), boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, dark: true } });
     ({ road } = sim.starwake);
     if (road.windows.includes(boss)) break;
   }

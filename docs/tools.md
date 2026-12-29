@@ -125,6 +125,9 @@ whole. Each tool's own header says more.
   ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
 - `node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--wings 0,3] [--sworn]`, `--log`, `--meet [--runs n]`: how
   a rival flight fights, a transcript of one, and how often runs meet one (see that file).
+- `node tests/tools/starwakewreck.mjs [good|average|weak] [seeds] [ship] [main gun]`: the last duel's first place alone (`src/sim/starwakewreck.js`), for tuning it: seconds in it, what it does to
+  you, your hull as you leave, crashes into its pieces (its and yours), how near they are, and how often it sews, catches you, mends and has its thread cut. `DARK=1`: the same slice of its hull in open dark.
+  `npm run film -- starwake-wreck <out folder> --stills`; `npm run gpuframe -- --scenes starwakeduel,starwakewreck`.
 - `node tests/tools/starwakefight.mjs [--hands weak,average,good,straight,far] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]`: the last duel, the Starwake against you
   (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it. It says too in which round of the end of the road the lost were lost, and how long that half took. For a change to it.
 - `node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]`: the story's duel with the old guard (`src/sim/lastwatch.js`): how many fights a weak,
