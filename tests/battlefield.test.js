@@ -5,6 +5,7 @@ import { createTerrain, planSurface } from '../src/gen/terrain.js';
 import { groundPatch } from '../src/render/surface.js';
 import { APART, PLACES, STEEPEST, STRIP, planBattlefield } from '../src/gen/battlefield.js';
 import { createRng } from '../src/core/rng.js';
+import { warSim } from './groundwarkit.js';
 
 const lay = (seed, biome = 'desert') => {
   const plan = { ...planSurface(seed, biome), overlay: null }, bare = createTerrain(plan), field = planBattlefield(seed, bare.heightAt);
@@ -88,4 +89,14 @@ test('where fine ground meets coarse no gap shows, and on the strip what is draw
     for (let k = 0; k < p.count; k += 37) { const x = p.getX(k), z = p.getZ(k); if (field.torn(x, z, -40)) assert.ok(Math.abs(p.getY(k) - terrain.heightAt(x, z)) < 1e-3); }
   }
   assert.equal(sizes.size, 2);
+});
+
+test('wrecks that lie in every gap shut nobody out: a way goes over them, never through what is dug there', () => {
+  // (as they lay in a battle that never ended: nobody more of either army found a way in)
+  const lay = [[658, 149], [468, -10], [427, 102], [486, 122], [365, 76], [571, 189], [62, 295], [480, 116], [383, 20], [434, 9], [389, 45], [465, 104], [426, 73], [287, 65], [271, 163], [581, 159], [375, 52], [338, 109], [705, 222], [628, 219], [693, 220], [180, 208], [148, 227], [126, 232]].map(([u, v]) => ({ u, v, r: 9 }));
+  const { ways } = warSim({ seed: 38, sector: 5, walker: true, forces: null }).groundFight.field, vs = Array.from({ length: 44 }, (_, i) => 10 * i - 215);
+  for (const [way, u] of [[1, -40], [-1, 1250]]) {
+    const from = vs.filter((v) => ways.open(u, v)), finds = (lies) => from.filter((v) => ways.path(way, u, v, () => v, lies)).length;
+    assert.ok(finds(lay) >= from.length * 0.7, `${finds(lay)} of ${from.length} from ${u}, ${finds([])} with none there`);
+  }
 });

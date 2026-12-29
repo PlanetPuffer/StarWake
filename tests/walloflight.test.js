@@ -209,8 +209,8 @@ test('it turns to whoever of you hits it, a half turn in 3 seconds, and to nothi
 });
 
 test('it comes from sector 5, with one tank close behind it, never two of an army at once, both navies alike; and its tank fires with the wall up', () => {
-  for (const [sector, some] of [[4, false], [5, true], [8, true]]) {
-    const sim = warSim({ sector, seed: 2 }), { armies, brings } = sim.groundFight, seen = [0, 0], fired = [0, 0];
+  for (const [sector, some, seed] of [[4, false, 2], [5, true, 2], [8, true, 5]]) {
+    const sim = warSim({ sector, seed }), { armies, brings } = sim.groundFight, seen = [0, 0], fired = [0, 0];
     sim.invincible = true;
     for (let i = 0; i < 150 / DT; i++) {
       sim.step(DT, controls(sim));

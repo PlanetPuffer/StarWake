@@ -13,11 +13,11 @@ const GUTTERS = { under: 0.45, wide: 190 }; // with less than this share left it
 const TONE = 0x5fd0ff, SHARE = 2.2, HITS = 3; // by day, over a pale ground: its hits must stand out
 const ROOM = [1.3, 1.55, 1.3]; // how far out of its hull's own box the shell stands, across, up and along
 
-/** `side`'s shell: its half sizes and its middle, in the ship's frame. */
-function fit(side) {
+/** The shell of `side`'s, `size` times as large as drawn: its half sizes and its middle, in the ship's frame. */
+function fit({ side, size }) {
   const { solids } = DROPSHIPS[side], box = new THREE.Box3();
   for (const [x, y, z, a, b, c] of [...solids.hull, ...solids.flying]) box.expandByPoint(new THREE.Vector3(x - a, y - b, z - c)).expandByPoint(new THREE.Vector3(x + a, y + b, z + c));
-  return { half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5).multiply(new THREE.Vector3(...ROOM)), middle: box.getCenter(new THREE.Vector3()) };
+  return { half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5).multiply(new THREE.Vector3(...ROOM)).multiplyScalar(size), middle: box.getCenter(new THREE.Vector3()).multiplyScalar(size) };
 }
 const _p = new THREE.Vector3(), _on = new THREE.Vector3(), _q = new THREE.Quaternion();
 
@@ -37,7 +37,7 @@ export function createLanderShields(scene) {
   function take(ship, time) {
     const s = shells.find((o) => !o.ship);
     if (!s) return;
-    Object.assign(s, { ship, of: (fits[ship.lander.side] ??= fit(ship.lander.side)), came: time, fell: null, last: -Infinity });
+    Object.assign(s, { ship, of: (fits[`${ship.lander.side} ${ship.lander.size}`] ??= fit(ship.lander)), came: time, fell: null, last: -Infinity });
     s.mesh.scale.copy(s.of.half).divideScalar(SHELL_RADIUS);
     s.mesh.material.uniforms.uPatch.value.set(0, 0, 0, 0);
     for (const r of s.ripples) r.since = -Infinity;

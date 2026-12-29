@@ -1,13 +1,13 @@
-// The Ghost's phase jump (src/sim/ghostfight.js JUMP) in whole fights: how long they last with it and without, how often it
-// jumps in one, how often a jump is broken by a hard hit, how often it was pinned with too little boost to jump, and what the
-// pilot took. Two kinds of pilot: bosstimekit.js's scripted one with each loadout to the kill (the middle time of the
+// The Ghost's phase jumps (src/sim/ghostfight.js JUMP and TRIPLE) and its false ghosts (ghostfalse.js) in whole fights: how long they
+// last with the jumps and without, how often in one it jumps alone, sets out on its three and makes them all, how often a jump is broken by a
+// hard hit, how often it comes out of the dark as three, and what the pilot took. Two kinds of pilot: bosstimekit.js's scripted one with each loadout to the kill (the middle time of the
 // seeds), and ghostkit.js's average and good hands (`--hands`), two and a half minutes at most.
 //
-//   node tests/tools/ghostjumps.mjs [--sector 8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--hands] [--both]
+//   node tests/tools/ghostjumps.mjs [--sector 8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--triple '{"ends":4}'] [--hands] [--both]
 //
 // `--both`: each row again without the jump. `--share`: fly with its own hull, that part of every hit landing (a pilot who
-// dodges the rest), and count the wins. `--set`: other numbers for JUMP.
-import { JUMP, pinned } from '../../src/sim/ghostfight.js';
+// dodges the rest), and count the wins. `--set`, `--triple`: other numbers for JUMP and TRIPLE.
+import { JUMP, TRIPLE } from '../../src/sim/ghostfight.js';
 import { LIGHTER, LOADOUTS, loadFights } from '../bosstimekit.js';
 import { dogfight } from '../ghostkit.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
@@ -20,24 +20,30 @@ for (let i = 0; i < args.length; i++) {
   opts[name] = name === 'hands' || name === 'both' ? true : args[++i];
 }
 Object.assign(JUMP, JSON.parse(opts.set ?? '{}'));
-const { needs, share: enough } = JUMP, seeds = Array.from({ length: Number(opts.seeds ?? 6) }, (_, k) => k + 1), share = Number(opts.share ?? 1);
+Object.assign(TRIPLE, JSON.parse(opts.triple ?? '{}'));
+const { share: enough } = JUMP, { first } = TRIPLE, COUNTS = ['single', 'three', 'whole', 'broken', 'false'], seeds = Array.from({ length: Number(opts.seeds ?? 6) }, (_, k) => k + 1), share = Number(opts.share ?? 1);
 const { fight } = await loadFights((path) => import(`../../src/${path}`));
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1], mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
-/** Counts, step by step, what comes of a Ghost pinned. */
+/** Counts, step by step, what comes of its jumps, and how often it comes out of the dark as three. */
 function counter() {
-  const out = { jumps: 0, broken: 0, dry: 0 };
-  let done = false, count = 0, dryAt = -Infinity;
+  const out = Object.fromEntries(COUNTS.map((k) => [k, 0]));
+  let landed = 0, was = null, running = 0, threes = 0;
   return { out, watch(sim, boss) {
-    const { ai, flight } = boss, { jump } = ai;
-    if (jump.done && !done) {
-      if (jump.count > count) out.jumps++; else out.broken++;
-      count = jump.count;
+    const { ai: { jump, mode, falses } } = boss;
+    if (jump.count > landed) {
+      if (!jump.triple) out.single++;
+      else if (++running === TRIPLE.jumps) out.whole++;
+      landed = jump.count;
     }
-    done = jump.done;
-    if ((boss.phase ?? 1) < 2 || (ai.mode !== 'hunt' && ai.mode !== 'run') || ai.soft > 0 || done || jump.rest > 0 || flight.boost >= needs || !pinned(boss)) return;
-    if (sim.time - dryAt > 5) out.dry++;
-    dryAt = sim.time;
+    if (mode === 'jump' && was !== 'jump' && jump.triple && jump.left === TRIPLE.jumps - 1) {
+      out.three++;
+      running = 0;
+    }
+    if (was === 'jump' && boss.stun > 0) out.broken++;
+    was = mode;
+    out.false += falses.times - threes;
+    threes = falses.times;
   } };
 }
 /** One fight of a row: how long, whether it was won, what came of the jumps, what the pilot took. */
@@ -54,21 +60,22 @@ function flown(row, seed, sector) {
 }
 const rows = opts.hands ? ['average', 'good'].flatMap((h) => ['pulse', 'beamcarbine', 'massdriver', 'scatter', 'seeker'].map((g) => `${h} ${g}`)) : opts.loadout?.split(',') ?? [...Object.keys(LOADOUTS), ...Object.keys(LIGHTER)];
 for (const sector of (opts.sector ?? '8').split(',').map(Number)) {
-  console.log(`sector ${sector}, ${seeds.length} fights a row${' '.repeat(6)}${opts.both ? 'without: seconds  won  taken   ' : ''}seconds  won  taken  jumps  broken  too little boost`);
+  console.log(`sector ${sector}, ${seeds.length} fights a row${' '.repeat(6)}${opts.both ? 'without: seconds  won  taken   ' : ''}seconds  won  taken  alone  threes  all three  broken  false ghosts`);
   const all = [];
   for (const row of rows) {
     const cells = [];
     for (const on of opts.both ? [false, true] : [true]) {
       JUMP.share = on ? enough : Infinity;
+      TRIPLE.first = on ? first : Infinity;
       const runs = seeds.map((seed) => flown(row, seed, sector));
       cells.push(`${middle(runs.map((r) => r.time)).toFixed(1).padStart(on ? 7 : 16)}${String(runs.filter((r) => r.won).length).padStart(5)}${mean(runs.map((r) => r.taken)).toFixed(0).padStart(7)}`);
       if (on) {
-        const of = ['jumps', 'broken', 'dry'].map((k) => mean(runs.map((r) => r[k])));
+        const of = COUNTS.map((k) => mean(runs.map((r) => r[k])));
         all.push(of);
-        cells.push(`${of[0].toFixed(1).padStart(5)}${of[1].toFixed(1).padStart(8)}${of[2].toFixed(1).padStart(10)}`);
+        cells.push([5, 8, 11, 8, 14].map((n, k) => of[k].toFixed(1).padStart(n)).join(''));
       }
     }
     console.log(`${row.padEnd(24)}${cells.join('  ')}`);
   }
-  console.log(`${'mean a fight'.padEnd(24)}${[0, 1, 2].map((k) => mean(all.map((a) => a[k])).toFixed(2)).join(' jumps, ').replace(/ jumps, ([\d.]+)$/, ' broken, $1 too little boost')}`);
+  console.log(`${'mean a fight'.padEnd(24)}${COUNTS.map((k, i) => `${k} ${mean(all.map((a) => a[i])).toFixed(2)}`).join(', ')}`);
 }

@@ -1229,7 +1229,7 @@ export function* buildActors(sim, root, shade = null) {
       lines.end();
       beams.sync(sim.lines, time);
       const shell = filling(player) ? player.ability.shell : null; // a Starfall's, about your ship as it is drawn
-      effects.syncBolts(sim.projectiles, joinOf, shell, shell && poseOf(player).position);
+      effects.syncBolts(sim.projectiles, joinOf, shell, shell && poseOf(player).position, sim.falseShots);
       drawStrikes();
       for (let i = cooks.length - 1; i >= 0; i--) if ((cooks[i].wait -= dt) <= 0) {
         const [{ pos }] = cooks.splice(i, 1);

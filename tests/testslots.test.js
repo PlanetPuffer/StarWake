@@ -177,12 +177,18 @@ test('two checkouts at once share one pool, and never run more files than it hol
 });
 
 test('a run that began earlier does not stay ahead of one that asks later', async (t) => {
+  // each of the first run's files stays in until the second has asked, however slowly a busy machine starts it
   const named = (name) => busy.replaceAll("'in\\n'", `'${name}\\n'`);
-  const { a, b, log } = checkouts(t, Object.fromEntries(['a1', 'a2', 'a3', 'a4', 'b1'].map((n) => [`${n}.test.js`, named(n)])));
-  const env = { RAN: log, STARWAKE_SLOTS: '1', STARWAKE_TEST_CONCURRENCY: '2' };
+  const held = (name) => `import { existsSync } from 'node:fs';\n${named(name)}\ntest('asked', async () => { while (!existsSync(process.env.ASKED)) await new Promise((ok) => setTimeout(ok, 20)); });\n`;
+  const { a, b, log } = checkouts(t, { ...Object.fromEntries(['a1', 'a2', 'a3', 'a4'].map((n) => [`${n}.test.js`, held(n)])), 'b1.test.js': named('b1') });
+  const asked = `${log}.asked`, env = { RAN: log, ASKED: asked, STARWAKE_SLOTS: '1', STARWAKE_TEST_CONCURRENCY: '2' };
+  const pool = join(sharedDir(a, {}), 'slots');
   const first = t_(a, ['a1', 'a2', 'a3', 'a4'], env);
-  await until('its first file', () => existsSync(log));
-  for (const r of await Promise.all([first, t_(b, ['b1'], env)])) assert.equal(r.code, 0, r.out);
+  await until('its first file, and its next one waiting', () => existsSync(log) && standing(pool).length === 2);
+  const second = t_(b, ['b1'], env);
+  await until('the second to ask', () => standing(pool).length === 3);
+  writeFileSync(asked, '');
+  for (const r of await Promise.all([first, second])) assert.equal(r.code, 0, r.out);
   const order = readFileSync(log, 'utf8').split('\n').filter((l) => l && l !== 'out');
   assert.ok(order.indexOf('b1') < order.indexOf('a4'), order.join(' '));
 });
