@@ -237,3 +237,20 @@ for a target four times a second in the foes' own list, no list made.
 - *(Ruling)* **A berth** takes light raiders and frigates only, each once; they fly round the hull to it. Stun or your clamp frees one that lies there.
 - **Pay** as §7. The encounters' pages: Iron star, Lens station.
 - **Looks:** scorched and burning at two thirds and one third of its hull, in three pieces at the end.
+- **Checked:** `modelcheck` 6 of 6 clean, none too dark; `gpuframe` on High with a great one filling the view and its wave about it 5.5 ms; a sector without one the same to the last bit (`simtrace`, 140 of 140).
+- **Figures** (`satfight.mjs`, usual gear, 80 fights a line: won, and the middle win's seconds):
+
+| Sector, pilot | no satellite | left alone | dish first | all of it | dish in time |
+|---|---|---|---|---|---|
+| 4, weak | 31%, 240 s | 26%, 198 s | 33%, 221 s | 25%, 239 s | 84% |
+| 4, average | 73%, 93 s | 66%, 105 s | 75%, 104 s | 71%, 100 s | 99% |
+| 4, good | 100%, 76 s | 100%, 89 s | 100%, 82 s | 96%, 81 s | 100% |
+| 8, weak | 4%, 370 s | 5%, 313 s | 6%, 301 s | 10%, 405 s | 79% |
+| 8, average | 51%, 241 s | 46%, 211 s | 45%, 182 s | 51%, 183 s | 100% |
+| 8, good | 98%, 101 s | 88%, 107 s | 94%, 116 s | 94%, 100 s | 100% |
+| 12, weak | 4%, 326 s | 6%, 372 s | 11%, 329 s | 9%, 356 s | 74% |
+| 12, average | 51%, 215 s | 49%, 203 s | 57%, 167 s | 55%, 230 s | 98% |
+| 12, good | 95%, 113 s | 86%, 119 s | 93%, 120 s | 93%, 124 s | 99% |
+
+  Averaged over the nine, usual gear: 56% won without one, 52 left alone, 57 with the dish broken first, 56 with all of it broken; stock gear 27, 21, 27 and 24. The middle win keeps its whole hull in nearly every line. The most it moves a line: a good pilot in stock gear at 4, 68% without one and 48 left alone, which is over §8's tenth (60 fights a line, so some 9 either way).
+- **Not met:** §8's row on the alarm. In stock gear the scripted hands break the dish in time 9 to 10 in 10 (average, good) and 7 to 8 (weak), where 9, 5 and 2 were asked. They fire from the first second, as no person does, and all three shoot a thing that big and still alike; a dish tough enough for 5 in 10 at sector 4 is out of reach of stock gear at 12.
