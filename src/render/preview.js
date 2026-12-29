@@ -11,6 +11,7 @@ import { get, kitScale, specOf } from './kitbuild.js';
 import { assembleKitShip } from './kitship.js';
 import { restState } from '../gen/shipkit/motion.js';
 import { createPacer } from '../platform/loop.js';
+import { createBakes } from './cubebake.js';
 import { createMysteryShip, peeled } from './mysteryship.js';
 
 export const FOV = 30;       // degrees, vertical
@@ -262,7 +263,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   /** The show, moved on `dt` seconds and framed for the canvas as it is now. */
   const play = (dt) => playing.frame(dt, canvas.width, canvas.height);
   /** A show's shaders, readied as it stages, so its first shot or blast stalls no frame. */
-  const compile = (s, c) => renderer.compile(s, c), bake = (draw) => draw(renderer);
+  const compile = (s, c) => renderer.compile(s, c), bake = createBakes(canvas, renderer).add;
 
   function rebuild() {
     if (model) {

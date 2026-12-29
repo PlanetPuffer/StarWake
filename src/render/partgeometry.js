@@ -2,7 +2,7 @@
 // shields and modules, and the parts a capital or a boss hangs on itself.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { rockGeometry } from './asteroids.js';
+import { rockGeometry } from './mimicrock.js';
 
 const TUBE_SEGMENTS = 10, TUBE_SIDES = 6;
 

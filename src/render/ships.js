@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { glowTexture, hullTexture } from './textures.js';
 import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozzleBright } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
-import { ROCK_LOOKS } from './asteroids.js';
+import { ROCK_LOOKS } from './mimicrock.js';
 import { BROOD_CREATURES, CREATURES, animalHandle, creatureGeometry, creatureMaterial } from './creature.js';
 import { BLANCH } from './flesh.js';
 import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';

@@ -1,15 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Color, Matrix4, Quaternion, Vector3 } from 'three';
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
-import { createAsteroids, ROCK_LOOKS } from '../src/render/asteroids.js';
+import { createAsteroids } from '../src/render/asteroids.js';
+import { createRubble } from '../src/render/rubble.js';
+import { STONES, takeStones } from '../src/render/stones.js';
 import { ROCK_MATERIALS } from '../src/gen/scene.js';
 import { breakRock } from './simkit.js';
 
 /** The instance drawn at `pos` with scale `radius` (instance matrices are 32-bit, hence the 1e-3), found by reading every matrix. */
 function instanceAt(view, pos, radius) {
   const m = new Matrix4(), p = new Vector3(), q = new Quaternion(), s = new Vector3();
-  for (const mesh of view.object.children) {
+  for (const mesh of rocksOf(view)) {
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, m);
       m.decompose(p, q, s);
@@ -19,19 +21,20 @@ function instanceAt(view, pos, radius) {
   return null;
 }
 
-const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+const bake = () => () => {}, camera = new PerspectiveCamera(); // no GPU here: the stones stay balls
+const rocksOf = (view) => view.object.children.filter((o) => o.isInstancedMesh);
 
 test('every rock mesh has its colour buffer from the start, so the view compiles the shader the first rock draws with', () => {
-  const view = createAsteroids(createSim({ seed: 1 }));
-  assert.ok(view.object.children.length > 0);
-  for (const mesh of view.object.children) assert.ok(mesh.instanceColor, 'a rock mesh gets its colour buffer (a new shader) on first draw');
+  const view = createAsteroids(createSim({ seed: 1 }), bake);
+  assert.ok(rocksOf(view).length > 0);
+  for (const mesh of rocksOf(view)) assert.ok(mesh.instanceColor, 'a rock mesh gets its colour buffer (a new shader) on first draw');
 });
 
 test("a reused slot is drawn at the fragment's position and size", () => {
   const sim = createSim({ seed: 1 });
   sim.player.flight.position.set(0, 1500, 0);
-  const view = createAsteroids(sim);
-  view.update(0);
+  const view = createAsteroids(sim, bake);
+  view.update(0, camera);
   let reused = null;
   for (let n = 0; n < 40 && !reused; n++) {
     const rock = sim.asteroids.find((a) => a.alive && a.radius > 5);
@@ -40,44 +43,70 @@ test("a reused slot is drawn at the fragment's position and size", () => {
     reused = pieces.find((b) => b.index < before) ?? null;
   }
   assert.ok(reused, 'no fragment reused a slot');
-  view.update(1);
+  view.update(1, camera);
   assert.ok(instanceAt(view, reused.pos, reused.radius), 'the reused slot is not drawn at the fragment');
 });
 
-test('a damaged rock is drawn darker than a whole one, and leans to charcoal at zero hp', () => {
-  const sim = createSim({ seed: 1 });
-  const view = createAsteroids(sim);
-  view.update(0);
+test('a rock is told how worn it is, 0 whole to 1 spent, for its stone to shed its crust by', () => {
+  const sim = createSim({ seed: 1 }), view = createAsteroids(sim, bake);
   const rock = sim.asteroids.filter((a) => !a.satellite).reduce((a, b) => (b.radius > a.radius ? b : a)); // a derelict is drawn apart
-  const at = instanceAt(view, rock.pos, rock.radius);
-  assert.ok(at, 'rock not drawn');
-  const whole = new Color(), half = new Color(), spent = new Color();
-  at.mesh.getColorAt(at.slot, whole);
-  rock.hp = rock.hpMax / 2;
-  view.update(0);
-  at.mesh.getColorAt(at.slot, half);
-  rock.hp = 0;
-  view.update(0);
-  at.mesh.getColorAt(at.slot, spent);
-  assert.ok(luminance(half) < luminance(whole) * 0.8, `half ${luminance(half)} vs whole ${luminance(whole)}`);
-  const char = new Color(0x2a1d17);
-  const expect = whole.clone().lerp(char, 0.65);
-  for (const k of ['r', 'g', 'b']) assert.ok(Math.abs(spent[k] - expect[k]) < 1e-6, `${k}: ${spent[k]} vs ${expect[k]}`);
-});
-
-test('every rock material has a look', () => {
-  for (const m of ROCK_MATERIALS) {
-    assert.equal(ROCK_LOOKS[m].tints.length, 6, m);
-    assert.ok(ROCK_LOOKS[m].roughness > 0 && ROCK_LOOKS[m].roughness <= 1, m);
-    assert.ok(ROCK_LOOKS[m].metalness >= 0 && ROCK_LOOKS[m].metalness <= 1, m);
+  for (const left of [1, 0.5, 0]) {
+    rock.hp = rock.hpMax * left;
+    view.update(0, camera);
+    const at = instanceAt(view, rock.pos, rock.radius);
+    assert.ok(at, 'rock not drawn');
+    assert.ok(Math.abs(at.mesh.instanceColor.getY(at.slot) - (1 - left)) < 1e-6);
   }
 });
 
-test("a sector's rocks are drawn in its material", () => {
-  const sim = createSim({ seed: 3, environment: 'ringed' });
-  const view = createAsteroids(sim);
-  const material = view.object.children[0].material;
-  assert.equal(material.roughness, ROCK_LOOKS[sim.plan.material].roughness);
-  assert.equal(material.metalness, ROCK_LOOKS[sim.plan.material].metalness);
-  view.dispose();
+test('a rock near the camera is drawn fine, one far off plain', () => {
+  const sim = createSim({ seed: 1 }), view = createAsteroids(sim, bake), rock = sim.asteroids.find((a) => a.satellite === null);
+  const triangles = (away) => {
+    const eye = new PerspectiveCamera();
+    eye.position.copy(rock.pos).add(new Vector3(away, 0, 0));
+    view.update(0, eye);
+    return instanceAt(view, rock.pos, rock.radius).mesh.geometry.index.count / 3;
+  };
+  assert.ok(triangles(rock.radius * 3) > triangles(rock.radius * 40) * 4);
+});
+
+test("a stuff's stones are made once: every field of it draws the same ones", () => {
+  for (const stuff of ROCK_MATERIALS) {
+    const one = takeStones(stuff), two = takeStones(stuff);
+    assert.equal(one.stones.length, STONES);
+    one.stones.forEach((s, i) => assert.equal(s, two.stones[i]));
+    one.release();
+    two.release();
+  }
+});
+
+test("a rock that breaks throws pieces out from where it was, though a piece of it has taken its slot", () => {
+  const sim = createSim({ seed: 1 });
+  sim.player.flight.position.set(0, 1500, 0);
+  const view = createAsteroids(sim, bake), rubble = view.object.getObjectByName('rubble');
+  view.update(3, camera);
+  const rock = sim.asteroids.find((a) => a.alive && a.satellite === null && a.radius > 9), was = rock.pos.clone();
+  breakRock(sim, rock);
+  view.update(4, camera);
+  const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' };
+  rubble.material.onBeforeCompile(shader);
+  const { data, width } = shader.uniforms.uRocks.value.image, at = (i) => data.slice(i * 4, i * 4 + 4), broke = (i) => data[(width + i) * 4];
+  const thrown = Array.from({ length: width }, (_, i) => i).filter((i) => broke(i) === 4);
+  assert.equal(thrown.length, 2, 'the cloud it had, drifting apart, and the pieces it throws');
+  for (const i of thrown) {
+    assert.ok(new Vector3(...at(i)).distanceTo(was) < 1e-3);
+    assert.ok(Math.abs(at(i)[3] - rock.radius) < 1e-4);
+  }
+});
+
+test('rubble keeps clear of its own rock, and no field is without the pieces a burst needs', () => {
+  const sim = createSim({ seed: 1 }), { object, rocks, dispose } = createRubble(sim), at = object.geometry.attributes.aAt, of = object.geometry.attributes.aRock;
+  const clouds = sim.asteroids.filter((a) => a.satellite === null && a.radius > 9).length;
+  let thrown = 0;
+  for (let i = 0; i < at.count; i++) {
+    if (of.getX(i) >= clouds) { thrown++; continue; }
+    assert.ok(Math.hypot(at.getX(i), at.getY(i), at.getZ(i)) >= 1.0999, 'a piece inside its rock');
+  }
+  assert.ok(thrown > 0 && rocks.image.width > clouds);
+  dispose();
 });

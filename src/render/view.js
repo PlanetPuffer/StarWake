@@ -6,6 +6,7 @@ import { inOneGo } from '../core/steps.js';
 import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
 import { buildAsteroids } from './asteroids.js';
+import { warmStones } from './stones.js';
 import { createSatellites } from './satellites.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
@@ -117,7 +118,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   root.add(round, over);
 
   yield;
-  const asteroids = yield* buildAsteroids(sim);
+  const asteroids = yield* buildAsteroids(sim, gfx.bake);
   root.add(asteroids.object);
   yield;
   const satellites = createSatellites(sim);
@@ -145,7 +146,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
     update(time, camera) {
       backdrop.object.position.copy(camera.position);
       star.update(time);
-      asteroids.update(time);
+      asteroids.update(time, camera);
       satellites.update(time, camera);
       wrecks.update();
       clouds.update(time);
@@ -163,7 +164,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   };
 }
 
-/** The noise of every sky and planet drawn once, for nobody, in steps: its programs are kept (cubebake.js), and the first space of a page does not wait for them. */
+/** The noise of every sky, planet and stone drawn once, for nobody, in steps: its programs are kept (cubebake.js), and the first space of a page does not wait for them. */
 export function* warmSpace(gfx) {
   const sky = createBackdrop({ colors: [0, 0], density: 0.5 }, 1), planet = createPlanet({ type: 'rocky', pos: [0, 0, 0], radius: 1, colors: [0, 0, 0], axis: [0, 1, 0], rings: null }, [1, 0, 0]);
   for (const body of [sky, planet]) {
@@ -171,6 +172,7 @@ export function* warmSpace(gfx) {
     body.dispose();
     yield;
   }
+  yield* warmStones(gfx.bake);
 }
 
 /** Your `base` (see base.js) as a view's world: lent to its scene, and only taken out of it when the view goes. */

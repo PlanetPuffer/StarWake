@@ -5,6 +5,7 @@ import { createBackdrop } from '../src/render/backdrop.js';
 import { createBakes, createCubeBake } from '../src/render/cubebake.js';
 import { createView } from '../src/render/view.js';
 import { seedFor } from '../src/gen/scene.js';
+import { STONES } from '../src/render/stones.js';
 import { createSim } from '../src/sim/world.js';
 
 // Enough of a 2D canvas for the glow textures (see showview.test.js).
@@ -32,10 +33,11 @@ test("the sky fogs with the scene's own fog colour, after the output transform l
 
 /** A renderer that only writes down what is drawn into what, as a cube camera asks it to. */
 function recorder() {
-  const draws = [];
+  const draws = [], known = new Map();
   let target = null, face = 0;
   return {
     draws, xr: { enabled: false }, coordinateSystem: THREE.WebGLCoordinateSystem,
+    properties: { get: (o) => known.get(o) ?? known.set(o, {}).get(o) }, extensions: { has: () => true }, readRenderTargetPixels() {},
     getRenderTarget: () => target, getActiveCubeFace: () => face, getActiveMipmapLevel: () => 0,
     setRenderTarget(t, f = 0) { target = t; face = f; },
     render(what) { draws.push({ what, target, face }); },
@@ -90,9 +92,10 @@ test('a sector bakes its sky and planets once as it loads, whatever is drawn aft
   for (let i = 0; i < 3; i++) view.frame(1 / 60, 1, new THREE.Quaternion());
   gfx.quality = 'low';
   view.redraw();
-  assert.equal(renderer.draws.length, 6 * bodies, 'not one map each');
-  assert.equal(baked.length, bodies, 'a lost context would leave one black');
-  const maps = new Set(renderer.draws.map((d) => d.target));
+  const drawn = renderer.draws.filter((d) => d.target.texture.type === THREE.HalfFloatType); // (the rest are its stones')
+  assert.equal(drawn.length, 6 * bodies, 'not one map each');
+  assert.equal(baked.length, bodies + STONES, 'a lost context would leave one black');
+  const maps = new Set(drawn.map((d) => d.target));
   assert.equal(maps.size, bodies);
   let freed = 0;
   for (const map of maps) map.addEventListener('dispose', () => freed++);
