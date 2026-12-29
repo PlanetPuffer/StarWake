@@ -71,7 +71,7 @@ No order, no weapon and no place is needed; each only makes it quicker.
 
 - **Outside, coils never**: shots through the bubble do 75% to its hull (it was 45%, then 72%; see Built, 5 and §8), evenly more with each coil lost, and always hurt. Where the ship that fired is decides it, wingmen too.
 - **Outside, coils first**: each coil lost weakens the bubble and quiets the bolts from its bastion; the last bursts it.
-- **Inside**: shots do full from the start (0.55 under its cloud, still the most there is till it goes cold, §8), and the arcs are at you.
+- **Inside**: shots do full from the start (0.65 under its cloud, still the most there is till it goes cold, §8), and the arcs are at you.
 - **Staying far off must not pay**: the bolts outreach every gun and come in threes there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all for a stock ship, and slower than from closer outside for a fully upgraded one (with §8 built, only just: see its Built).
 - **Hanging back while the squad fights** must not win either: one in four is all they draw.
 
@@ -141,7 +141,7 @@ it has, be creative whilst being realistic."
 
 - *(Ruling)* What lands (strikes, bolts, the chain, the great one) lands half a second apart or more (but past 480 from its middle, where its bolts come in threes), nothing out of the cloud or a coil lands while the surge goes by, and its walls let go as the great one is laid: there is always a way out. For you in the eye, under a loaded spear gun, a strike's turn is a dart.
 - **Spent**: as each great strike lands its bubble tears open, its coils go cold, the cloud thins by nearly half, and it throws nothing for 2.8 s: fire lands whole from within 480 of its middle, and less from farther, down to a quarter at 580. For the last 1.2 s its coils light again one by one, each with a note, and the bubble closes.
-- While the cloud hangs, fire from outside the bubble does 0.17 of what it would, and from the eye, under the bubble, 0.55. It is never shut to you, and each time it goes cold is worth a rush in.
+- While the cloud hangs, fire from outside the bubble does 0.17 of what it would, and from the eye, under the bubble, 0.65. It is never shut to you, and each time it goes cold is worth a rush in.
 - With all six coils broken there is no bubble, so the cloud shades nothing. Spent, a hit never lands less than it did with the bubble up.
 - One in four of its strikes is meant for a wingman; any of them hits whoever is in its way.
 - *(Ruling)* The cloud hides the stars, and never a ship, a path or the fort: going dark is the Ghost's.
@@ -242,7 +242,31 @@ The table above, built: `src/sim/stormchain.js`, `src/sim/stormcloud.js`, the ro
 - *(Ruling)* The test pilots answer the attacks (`tests/stormhands.js`): between the cloud's ways, off a chain's end, over or under the surge, shooting on until its front is 1.5 s off; the one outside fires while the fort is spent.
 - *(Ruling)* Its last stage on the owner's word of 29 December: one round after another under the cloud, all in `ROUNDS`, the strikes, the great one, `spent` and `wakes` turns of it like any other. A wingman's turn and yours come at the same moment there, so that the clock never slips.
 - *(Ruling)* A strike's ways lean in at the fort (`STRIKE.leans`): square to the way out they lay beside and behind whoever faced it, and were not seen.
-- *(Ruling)* Its hull is 1450 (1800 before), its knee 0.037: the last stage takes the time its first two gave up. Those it reached for so were moved a little: the second stage's surge comes early, and the first's last bolts later.
+- *(Ruling)* Its hull was 1450 (1800 before), its knee 0.037: the last stage takes the time its first two gave up. Those it reached for so were moved a little: the second stage's surge comes early, and the first's last bolts later. (Since changed: the next part.)
 - Sector 12, the survey's pilot with its own hull over 3 seeds. Never dodging, 60% of hits landing: fully upgraded 41 to 51 s, half 61, stock 89. Getting out of three attacks in four: fully upgraded 52 to 76 s, most in the sixties, half 115, stock 197, all won 3 of 3. Its last stage lasts some 20 to 35 s of that fully upgraded (one or two great strikes, now and then three), 45 half upgraded (three), 90 stock (five or six).
 - Three wingmen, sectors 5, 8 and 12, four minutes: with you hanging back or far off it never fell (73% to 84% of its hull left).
 - Far off against closer outside, fully upgraded, rail, sector 12, nine seeds: 146 s against 144. §3's wish that far off be the slower is still only just true. A stock ship at sector 4: 328 s far off, 240 closer outside.
+
+## Built (longer, `boss-touch`)
+
+The owner, 29 December 2026: "Storm fort yes to 80s." Its own band in `tests/bosstime.test.js` is 30 to 80 s; no other limit moved.
+
+- *(Ruling)* Its hull is 1400 and its knee 0.018 (1450 and 0.037): heavy fire is held back longer, and a stock ship's hardly at all, which leaves it inside its five minutes. A larger hull would not.
+- *(Ruling)* Its second stage begins at 0.7 of its hull and its last at 0.4 (two thirds and a third), so that most of the added time is under its cloud.
+- *(Ruling)* The first round under the cloud lays its great strike at 5.4 s (5.9) and the second at 9.6 (10.9), every other attack kept: so every fully upgraded ship meets it twice at least, at sectors 4, 8 and 12
+  (`tests/stormways.test.js`); before, most met it once.
+- *(Ruling)* From the eye of the cloud fire does 0.65 of what it would (0.55): the lane, the slowest way, would otherwise have been slower still.
+
+| The survey's pilot, never dodging, sector 12 | Before | Now |
+|---|---|---|
+| Ten full loadouts | 34 to 57 s | 57 to 68 s (51 to 64 at sector 4, 52 to 66 at 8) |
+| Its first stage, its second, its last (rail) | 7, 13, 23 s | 11, 20, 27 s |
+| Great strikes in it | one, two for one loadout | two |
+| Poorest over best at sectors 4, 8, 12 | 1.27, 1.19, 1.67 | 1.24, 1.27, 1.21 |
+| Stock ship at sector 4, of 150 | 76 s | 98 s |
+
+- 80 is not reached by a pilot who never dodges: the stock ship's five minutes from outside is what stops it. One who gets out of three attacks in four takes 59 to 111 s fully upgraded at sector 12 (52 to 76 before), half upgraded 128 to 150,
+  and wins every one; a ship with no upgrade at all there needs 200 s to over 240.
+- The stock ship at sector 4 by the ways of §3, nine fights each: coils first 205 s, outside 277 (of 300), over the ring 171, far off some 370 (of 400; one of the nine a little over), in the lane 273 to over 400 (226 to over 400 before).
+- What it takes off a pilot a minute is as it was in its first two stages, and 4 to 5% more in its last for one who never dodges (833, 927 and 1035 at sectors 5, 8 and 12; 797, 887 and 990 before): the great strike comes oftener.
+- Three wingmen, sectors 5, 8 and 12, four minutes: with you hanging back or far off it never fell (78% to 83% of its hull left).
