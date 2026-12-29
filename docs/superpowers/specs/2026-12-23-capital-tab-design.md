@@ -47,11 +47,12 @@ from run to run, not from battle to battle.
   Its crews mend nothing while you fly for someone else.
 - **You will meet your old ship.** In the other navy, the capital you fight is the one you improved: it shows what you
   bought, and its crew know you. One plain line on the radio as it arrives, such as "That pilot flew from our deck."
-- **It fights at ordinary strength**, whole and without your improvements. Nothing you do to it comes back to yours. So
-  nobody can leave it broken and then attack it, or fear facing what they paid for.
+- **Everything you bought for it is used against you** (the owner, 28 December 2026: "I want to have it so everything we paid IS used against
+  us."). This replaces "It fights at ordinary strength". It is whole, whatever was broken as you left it, so nobody can leave it broken and
+  then attack it; and nothing you do to it comes back to yours. What each upgrade does against you: "PR 9" below.
 - **The Bloom** is not in the war. The Hive-ark heals on its own; the navies' two ships wait, unchanged.
 - **The side screen says so before you switch**: "Your Meridian waits as you left it, two parts broken. You will meet it in
-  battle at ordinary strength."
+  battle, with everything you bought."
 
 # The design
 
@@ -250,7 +251,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 2. **60,000 for all eight improvements.**
 3. **The second improvements open after a war won** for that side (a Captain, for the Bloom).
 4. **A run that ends beside your ship breaks a part of it.**
-5. **Your old ship fights at ordinary strength**, showing what you bought.
+5. ~~Your old ship fights at ordinary strength, showing what you bought.~~ Since 28 December 2026: with everything you bought.
 
 **2026-12-24, on what the defences and engines do:**
 6. **No improvement makes the ship come more often**: "For the capital ship upgrades, can we not have it so it comes more
@@ -780,7 +781,7 @@ by about 5). You fly on your own hull.
 `capitalscars.js` how it looks. The Hive-ark's page is a PR of its own.
 
 **Rulings**
-- **What works round the ship is laid up on it.** Shield plates and platforms stop shots and fire, drones mend and the tug pays, so an old ship
+- **What works round the ship is laid up on it.** *(Superseded by PR 10: it is all out, and works.)* Shield plates and platforms stop shots and fire, drones mend and the tug pays, so an old ship
   with them out would not be of ordinary strength, and drawn without that they would be a lie: your shots would pass through a plate. So they
   are folded on its hull: plates against its flanks, platforms on its bow, drones and tug on its back. You see all you bought, and that it is
   not at work. Its own upgrades show nothing on the ship while it is yours; on the old one what they work with stands by
@@ -826,3 +827,66 @@ Measured: unhurt and with nothing grown, 140 of 140 `simtrace` scenarios are the
 down 185 and 176. No difference that chance does not explain. The Regrow and home bands of the Bloom (`broodregrow-*`, `broodbands-home-*`) hold unmoved.
 
 Not checked: how it feels to earn the 35,000 over a career; the look on another screen than the one the pictures were made on.
+
+## PR 10, your old ship armed (2026-12-28)
+The owner: "I want to have it so everything we paid IS used against us." `src/sim/oldship.js` has what is the old ship's alone; its plates, platforms,
+decoys, flares, drones and tug are the same code as your own ship's (`capitalguard.js`, `capitalcrew.js`), which work for either navy now.
+
+| Bought | What it did for you | What it does against you |
+|---|---|---|
+| Bays 1, quick crews | aboard 4 s to be mended, not 9 | its fighters 4 s, not 9; its named pilots back in 9 s, not 20 |
+| Bays 2, a third order | one order more; further ones at the first's price | one group more: two bombers in a battle, two fighters in a raid's last alarm |
+| Bays 3, launch rails | you leave the bay at full boost speed | its ships do |
+| Defences 1, shield plates | two solid plates toward the enemy's capital | the same; in a raid they turn to you |
+| Defences 2, gun platforms | two, firing on the enemy near the ship | the same, on you, your wing and your fleet |
+| Defences 3, flares | meet the enemy's missiles | meet yours |
+| Engines 1, tougher | parts take 5% more | the same |
+| Engines 2, decoys | draw the enemy's bombers off | draw yours off; a raid has none, so nothing there |
+| Engines 3, repair drones | mend one broken gun or bay a sector | the same |
+| Decks 1, ward | a mate shot down lives | its first two named pilots shot down are out again, once each, in another ship; a raid has none, so nothing there |
+| Decks 2, half-price repair and rearm | cheaper | its fighters go home to be mended at 55% of their hull, not 40% |
+| Decks 3, salvage tug | brings wrecks home for credits | each wreck home mends a quarter of its worst hurt gun or bay |
+| Shelter (Meridian) | your shield back twice as fast near it | its ships' shields are |
+| Pull-back (Meridian) | takes you aboard as you would die, once | takes in the first leader, elite or named pilot you would shoot down, once |
+| Foundry (Bastion) | an item as you land, three a sector | a fighter that lands comes out with a shield cell, three a sector, 90 s apart |
+| Bolt-on armour (Bastion) | four plates on your ship | four on each leader, elite and named pilot of its that leaves a bay |
+
+**With no counterpart.** The lower price of a further order, and the tug's credits: it buys nothing. **Not covered**: the Hive-ark's Veil and Old
+codes. The ark is no navy's ship, and a navy pilot who raids it meets it as any ark.
+
+**Rulings**
+- **All of it can be shot off**, by bolt, missile or lance, and the tug and drones too. Your fire on its plates and platforms counts at 0.4, since they were made to stand
+  a capital's guns. Nothing has to be shot off: its parts can be broken in any order past them.
+- **Nothing pays or costs you.** What it has out pays nothing. A pilot the ward sends out again stays your victory over them, and the second ship counts for no
+  elite more in your record.
+- **A raid's ship loses it all as it is crippled**, so no drone brings back what you broke.
+- **The comms** name each thing the first time it is used, 5 s apart at least, never in the middle of the screen: "ITS SHIELD PLATES ARE OUT - YOUR OLD ONES".
+
+**Measured, a raid** (`raid.mjs --foe`, sector 8, nine seeds; seconds to cripple it, with nothing / half / everything bought): the Meridian by a first ship
+98 / 101 / 101, a middling one 68 / 69 / 70, the best 61 / 64 / 63; the Bastion 152 / 152 / 153, 104 / 105 / 105, 98 / 98 / 98. So a raid is hardly
+harder: that pilot flies round the plates, and most of what was bought is for fighters and pilots a raid has few of. The pilot is given a hull
+that cannot run out, so this says how long, not how often it is won.
+
+**Measured, a fleet battle** (`fleetwar.mjs --foe --mortal 1`, sector 8, 48 seeds a cell, nothing bought for the ship you fly from, no orders given): battles won, with
+the mean length and in how many you were shot down (such a battle is not won).
+
+| Hands, flying for | nothing bought | half | everything |
+|---|---|---|---|
+| weak, Compact | 13 of 48 (5.8 min, shot down in 14) | 6 (5.6, 13) | 11 (5.7, 10) |
+| weak, Hegemony | 13 (5.1, 25) | 3 (3.8, 34) | 1 (4.1, 30) |
+| average, Compact | 27 (6.6, 0) | 24 (6.6, 3) | **14** (6.5, 5) |
+| average, Hegemony | 25 (6.9, 7) | 22 (6.5, 8) | **14** (6.3, 18) |
+| strong, Compact | 35 (6.6, 0) | 37 (6.6, 1) | 33 (7.4, 1) |
+| strong, Hegemony | 39 (5.3, 0) | 28 (5.1, 2) | 30 (4.9, 4) |
+
+With orders given (its elite pilot and fighters sent out with you, `--buy elite+fighters`), average hands, sector 8, 48 seeds a cell:
+
+| Flying for | against an ordinary rival | old ship with everything, yours with nothing | yours half improved | yours fully improved |
+|---|---|---|---|---|
+| Compact | 32 of 48 | 19 | 19 | 20 |
+| Hegemony | 37 | 18 | 27 | 23 |
+| both | 72% | 39% | 48% | 45% |
+
+**Decided** (the owner, 29 December, with these figures before them): "keep it this hard". It is the one drawback of switching sides, so it is not to be softened.
+
+**Not checked**: by a person at the keyboard.
