@@ -231,8 +231,8 @@ for a target four times a second in the foes' own list, no list made.
 
 | | none, sector 8 | IV, 8 | none, 12 | IV, 12 |
 |---|---|---|---|---|
-| Assaults | 19.3 | 21.0 | 17.0 | 20.0 |
-| Sieges | 11.8 | 12.5 | 11.0 | 12.5 |
+| Assaults | 19.3 | 20.8 | 17.0 | 20.3 |
+| Sieges | 11.8 | 12.8 | 11.0 | 12.8 |
 
   Without a satellite sector 12 is a little under its 18, as it was before this PR, whose fights without one are the same to the last bit; its band holds. I to III, 48 fights a cell on an earlier step of this PR: 21, 22, 21 at 8 and 19.5, 23.5, 22.5 at 12, too near each other to rank.
 
@@ -248,7 +248,7 @@ for a target four times a second in the foes' own list, no list made.
 - **One event,** `yourSat`, by `what`. All its words are in the comms; under your squadron's list it has a line, a ring on the radar, and `BERTH` on the berth you may use.
 - **Not as designed:** the lamps of a berth you may dock at do not run in a chain; the mark `BERTH` says it.
 - **Till PR 3,** in an attack above and below and in one on the ground it is only seen: no alert, no guns, no berths, nothing hits it or breaks it, skipped or fought. Both are the same to the last bit with one and without.
-- **Figures** (`gpuframe`, High): IV near and before you in a siege, its guns firing and its shield struck, 6.5 ms. `simtrace` flies the attack in space and above and below now: the same without a satellite, to the last bit. The wreck is made while the sector is loaded, in the same steps as the whole one.
+- **Figures** (`gpuframe`, High): IV near and before you in a siege, its guns firing and its shield struck, 6.8 ms. `simtrace` flies the attack in space and above and below now: the same without a satellite, to the last bit. The wreck is made while the sector is loaded, in the same steps as the whole one.
 
 **PR 4, `sat-theirs`, 29 December 2026.** The Hegemony's and the Compact's, in the fight above a planet you attack (`sim/rivalsat.js`, plans in `gen/rivalsatplan.js`, drawn in `gen/shipkit/theirsatellites.js`). The Bloom's, firing down and the wreck coming down are PR 5; no word in the game says it fires down.
 
