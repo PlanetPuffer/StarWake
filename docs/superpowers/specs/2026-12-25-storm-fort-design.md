@@ -45,23 +45,23 @@ hurting it), and the glint and the gas point at whoever is meant.
 Seconds into a round, which then starts again. Each is for you, or one in four for a squadmate; theirs is over and above yours, which
 comes a second after (`bossquarry.js`).
 
-| Hull left | Round | Spears | Bolts | Balls | Wall starts | Surge |
-|---|---|---|---|---|---|---|
-| All to 2/3 | 16 s | 0, 8 | 2.5, 10.6, 13.2 | two at 5.1 | none | none |
-| 2/3 to 1/3 | 18 s | 0, 7, 12.6 | 2.4, 9.2, 11.2, 16 | two at 14 | 5 | none |
-| Under 1/3 | 20.6 s | 0, 7, 13.2, each time two darts 0.6 s apart, from two guns | 2.2, 9.2, 11.2, 16.2, that at 11.2 with a second 0.9 s after it | two at 14.6 | 5.4 | 17.9 |
+| Hull left | Round | Spears | Bolts | Chain | Balls | Wall starts | Surge |
+|---|---|---|---|---|---|---|---|
+| All to 2/3 | 19.2 s | 0, 6.8 | 8.8, 14.2, 16.6 | none | two at 12.6 | 10.8 | 2.4 |
+| 2/3 to 1/3 | 19.4 s | 7.4, 14.8 | 9.4, 16.6 | 0, 12.6 | two at 11.2 | 5.6 | 2.6 |
+| Under 1/3 | 11.4 s once, then 16.4 and 15.9 by turns | all of it under its Thunderhead, on one clock with its strikes: §8 | | | | | |
 
 *(Ruling)* A dart runs its course in about four and a half seconds, more if its gun has to come round, and a ship has one in it at a time, so
 spears are over five apart. Where no wire can reach you, or with one still in you, a spear's turn is a bolt: staying far off is no rest.
 
-- One dart in a ship at a time, but for the last phase's pairs. No wall for a ship with a dart in it, nor while a surge is on its way. Nothing else is thrown while
+- One dart in a ship at a time, but for the last phase's pairs. No wall for a ship with a dart in it. Nothing else is thrown while
   the ring spins up, and its walls let go. *(Ruling)* A wall that has no ship to stop (one with a dart in it, out of reach, or going nowhere) is a bolt. Broken guns and coils drop out, and the rest keep the beat.
 - *(Ruling)* Shooting pays at once. With the spear gun nearest you gone, its darts drop out of the round. A coil shot away before its bolt strikes
   takes the bolt with it. With one coil left there are no second bolts; with none, bolts come from the spire on the keep.
 - *(Ruling)* A wall leaves a way to see it and turn: its current waits, 2.5 s at most, while a ship is within 1.4 s of crossing it at the speed it flies. Every rod stands clear of the fort's hull. Four rods of 45 hull; a
   bastion's cradles take 20 s to fill, and with all three empty there is no wall.
 - *(Ruling)* In the lane its attacks are the arcs and the pulse, in place of the bolts, walls and balls. Under the bubble but over or under the ring, it is the round and the pulse.
-- *(Ruling)* Past 480 from its middle, where it starts to drift after you, bolts come two at once in every phase, and the bubble turns more aside: its share falls from 72% there to two thirds of that at 640. Far off is no place to rest.
+- *(Ruling)* Past 480 from its middle, where it starts to drift after you, bolts come three in a row, 0.9 s apart, in every phase, for a dart's turn and for a surge's that would not reach you (587) too, a chain comes with two bolts after it, and the bubble turns more aside: its share falls from 75% there to a quarter of that at 580. Far off is no place to rest.
 - *(Ruling)* Its ring spinning up stops what is thrown outside; the arcs and the pulse go on, since the surge does not reach the lane.
 - *(Ruling)* The furnace swells for whoever it can see in the bubble: a cloak keeps it quiet. Out of the bubble it runs down as it ran up.
 
@@ -69,23 +69,23 @@ spears are over five apart. Where no wire can reach you, or with one still in yo
 
 No order, no weapon and no place is needed; each only makes it quicker.
 
-- **Outside, coils never**: shots through the bubble do 72% to its hull (it was 45%; see Built, 5), evenly more with each coil lost, and always hurt. Where the ship that fired is decides it, wingmen too.
+- **Outside, coils never**: shots through the bubble do 75% to its hull (it was 45%, then 72%; see Built, 5 and §8), evenly more with each coil lost, and always hurt. Where the ship that fired is decides it, wingmen too.
 - **Outside, coils first**: each coil lost weakens the bubble and quiets the bolts from its bastion; the last bursts it.
-- **Inside**: shots do full from the start, and the arcs are at you.
-- **Staying far off must not pay**: the bolts outreach every gun and come in twos there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all for a stock ship, and slower than from closer outside for a fully upgraded one.
+- **Inside**: shots do full from the start (0.55 under its cloud, still the most there is till it goes cold, §8), and the arcs are at you.
+- **Staying far off must not pay**: the bolts outreach every gun and come in threes there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all for a stock ship, and slower than from closer outside for a fully upgraded one (with §8 built, only just: see its Built).
 - **Hanging back while the squad fights** must not win either: one in four is all they draw.
 
 # 4. What is said and heard
 
 *(Owner)* The middle of the screen is for what is about to kill you. *(Ruling)* The Storm Fort puts **nothing** there. The bar names its
-phases (`WALLS UP`, `RING SPINNING UP`); the comms say each thing once a fight, as it first happens to you, the first coil lost too:
+phases (`CHAIN LIGHTNING`, `THUNDERHEAD`; §8); the comms say each thing once a fight, as it first happens to you, the first coil lost too:
 
 - Bolt: `LAYING GAS · LIGHTNING FOLLOWS IT`
 - Dart in you: `WIRED TO IT · PULL TILL IT SNAPS, OR SHOOT THE GUN`
 - Wall: `RODS OUT AHEAD OF YOU · THAT'LL BE A WALL`
 - Surge: `ITS RING'S SPINNING UP · GO OVER IT OR UNDER IT`
 - Coil lost: `COIL DOWN · ITS BUBBLE'S WEAKER`
-- First time inside: `UNDER ITS BUBBLE · FULL DAMAGE IN HERE`
+- First time inside: `UNDER ITS BUBBLE · YOU HIT HARDEST FROM IN HERE`
 
 What is meant for a wingman is said as theirs, as for any boss.
 
@@ -118,6 +118,35 @@ Each is green alone, and **no run meets it until the last**; the Ringfort stays 
 4. The bubble and its coils, the inside, the end.
 5. The switch: how often it comes and what it pays, the guide, comms and sounds, the difficulty model; the Ringfort's plan, fight, sounds and
    words deleted.
+
+# 8. More ways it attacks (29 December 2026)
+
+*(Owner)* "Storm fort: yes to chain lightning. Bring the wall and surge ring earlier. No to closing triangle. Add another ultimate move that
+it has, be creative whilst being realistic."
+
+| Attack | At | What you see, then what lands | How to beat it |
+|---|---|---|---|
+| **Chain lightning** | the same as a bolt, from its second stage | Gas follows you ≈1.2 s and holds still ≈1.35 s (every ship gets off its end taking off 0.3 s after), and from its end glowing threads feel their way on, up to six times: to whoever is within 42 of its end, then to the nearest ship or rock within 135 of that one, and so on. Then lightning runs all of it: ≈14, and 4 more to each ship after | Off its end as it holds still; spread out; a rock in its way, or one 13 or more across its half nearer than the next ship, takes it into the ground |
+| **Thunderhead** (its ultimate, and all of its last stage) | everyone | Its ring stops and it lets go all its gas: in 3 s a cloud is out to 840 all round, and there it hangs till the fort falls. Strikes run through the cloud between its other attacks, each laid 1.35 to 1 s before in glowing gas, coming at you from the fort's side so that you see it ahead, with forks and a second beside it: 15. Round and round it comes to the great one, out of the fort in every direction, a sheaf of its ways round you: follows you 1.1 s, holds still 1.6 s: 32 | Fly between the paths; the calm eye, within 285 of its middle, under its spear guns and its pulse; out past the edge, where its bolts still reach; or break coils: each one gone takes its turns with it, and with none the great one does 0.4 of its harm |
+
+- *(Ruling)* The wall, the surge and all it had come from its first stage; the second adds the chain, the third the Thunderhead and darts in pairs.
+- *(Owner, 29 December, on the first film)* The Thunderhead "lasts the entire last stage", the fort "still does the other attacks", the great strike "happens a few times too", and it "goes cold not for too long before it's up again".
+- **One clock.** From 1/3 of its hull its rounds are these, seconds in, the first once and the other two by turns:
+
+| Round | Strikes | Its other attacks | Great strike laid, lands | Up again |
+|---|---|---|---|---|
+| First, 3 s after it vents | 0, 1.6, 3.2, 4.1 | balls 0.8, dart 2.2 | 5.9, 8.6 (11.6 s into the stage) | 11.4 |
+| Second | 1.3, 4.2, 5.2, 7.8, 9 | wall 0, dart 0.4, chain 2.2, two bolts 5.9, two darts 8.2 | 10.9, 13.6 | 16.4 |
+| Third | 1, 5.3, 8.1, 9.4 | surge 0, balls 3.4, two bolts 6.2, two darts 8.6 | 10.4, 13.1 | 15.9 |
+
+- *(Ruling)* What lands (strikes, bolts, the chain, the great one) lands half a second apart or more (but past 480 from its middle, where its bolts come in threes), nothing out of the cloud or a coil lands while the surge goes by, and its walls let go as the great one is laid: there is always a way out. For you in the eye, under a loaded spear gun, a strike's turn is a dart.
+- **Spent**: as each great strike lands its bubble tears open, its coils go cold, the cloud thins by nearly half, and it throws nothing for 2.8 s: fire lands whole from within 480 of its middle, and less from farther, down to a quarter at 580. For the last 1.2 s its coils light again one by one, each with a note, and the bubble closes.
+- While the cloud hangs, fire from outside the bubble does 0.17 of what it would, and from the eye, under the bubble, 0.55. It is never shut to you, and each time it goes cold is worth a rush in.
+- With all six coils broken there is no bubble, so the cloud shades nothing. Spent, a hit never lands less than it did with the bubble up.
+- One in four of its strikes is meant for a wingman; any of them hits whoever is in its way.
+- *(Ruling)* The cloud hides the stars, and never a ship, a path or the fort: going dark is the Ghost's.
+- *(Ruling)* Its strikes flash the cloud less than twice a second, and with Reduce flashing on they come up softly at less than half the light.
+- A frame inside it on High: 7.8 ms with its wall, bolts and darts on, 7.7 as the great one comes, 9.8 as its surge goes out under it, 6.2 the fight without it (Low 2.3, 2.3, 2.5, 1.7).
 
 # Pictures
 
@@ -203,3 +232,17 @@ far off, over three seeds at each of sectors 5, 8 and 12 it never fell in four m
 have died in 7 and 9 of 9. What it takes off a pilot outside, a minute by phase: always dodging 73, 131, 178 at sector 5, 71, 149, 201 at 8, 112, 152, 215 at 12; never dodging
 459, 657, 765, then 511, 732, 851, then 571, 816, 950.
 A frame on High: 6.1 ms from the lane with an arc and the pulse, 6.2 in the fight, 6.3 with a wall across the view, the Dreadnought's 6.0, the empty stage's 5.7.
+
+## Built (§8, `storm-more`)
+
+The table above, built: `src/sim/stormchain.js`, `src/sim/stormcloud.js`, the rounds in `stormfortfight.js`, their look in `render/stormlight.js` and
+`render/stormcloud.js`, the bar's phases (`CHAIN LIGHTNING`, `THUNDERHEAD`), the comms, the guide's page and sounds. The film: `npm run film -- storm-fort-more <out> --sound`.
+
+- *(Ruling)* The hull, the bubble's share far off and its hardening were tuned so that the fight keeps inside the bands of §5 with these attacks in it, and whoever keeps past its range gets three bolts in a row.
+- *(Ruling)* The test pilots answer the attacks (`tests/stormhands.js`): between the cloud's ways, off a chain's end, over or under the surge, shooting on until its front is 1.5 s off; the one outside fires while the fort is spent.
+- *(Ruling)* Its last stage on the owner's word of 29 December: one round after another under the cloud, all in `ROUNDS`, the strikes, the great one, `spent` and `wakes` turns of it like any other. A wingman's turn and yours come at the same moment there, so that the clock never slips.
+- *(Ruling)* A strike's ways lean in at the fort (`STRIKE.leans`): square to the way out they lay beside and behind whoever faced it, and were not seen.
+- *(Ruling)* Its hull is 1450 (1800 before), its knee 0.037: the last stage takes the time its first two gave up. Those it reached for so were moved a little: the second stage's surge comes early, and the first's last bolts later.
+- Sector 12, the survey's pilot with its own hull over 3 seeds. Never dodging, 60% of hits landing: fully upgraded 41 to 51 s, half 61, stock 89. Getting out of three attacks in four: fully upgraded 52 to 76 s, most in the sixties, half 115, stock 197, all won 3 of 3. Its last stage lasts some 20 to 35 s of that fully upgraded (one or two great strikes, now and then three), 45 half upgraded (three), 90 stock (five or six).
+- Three wingmen, sectors 5, 8 and 12, four minutes: with you hanging back or far off it never fell (73% to 84% of its hull left).
+- Far off against closer outside, fully upgraded, rail, sector 12, nine seeds: 146 s against 144. §3's wish that far off be the slower is still only just true. A stock ship at sector 4: 328 s far off, 240 closer outside.

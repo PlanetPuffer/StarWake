@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { createStormLight } from '../src/render/stormlight.js';
 import { ARC, BALL, BOLT, BUBBLE, PULSE, SPEAR, SURGE } from '../src/sim/stormfortfight.js';
+import { CHAIN, layChain } from '../src/sim/stormchain.js';
 import { LIVE, WALL, layWall, letGo } from '../src/sim/stormwall.js';
 import { alarming, incomingMissiles } from '../src/ui/hud.js';
 globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
@@ -30,6 +31,29 @@ test('with no Storm Fort there is nothing: nothing is even made', () => {
   view.dispose();
 });
 
+test('a chain is seen to each ship and rock it will run through before it strikes, and once it has, flashes once and is gone', () => {
+  const { boss, step, quads, light, sim } = scene({ off: 420 }), me = sim.player, at = me.flight.position;
+  sim.invincible = true;
+  const chain = (n) => ({ ...layChain(boss.parts[0], me, boss.parts[0].flight.position.clone(), 1, ++boss.ai.serial), t: -0.5, n });
+  const rocks = [60, 120].map((x) => ({ alive: true, radius: 5, pos: at.clone().add(new Vector3(x, 0, 0)) }));
+  const seen = (with_) => {
+    boss.ai.chains = [chain(0)];
+    const drawn = [], lit = [];
+    for (let i = 0; i < (0.5 + CHAIN.fades) / DT + 2; i++) {
+      sim.obstacleGrid.clear();
+      if (with_) for (const r of rocks) sim.obstacleGrid.insert(r, r.pos, r.radius);
+      step();
+      drawn.push(quads()); lit.push(light());
+    }
+    return { drawn, lit };
+  };
+  const alone = seen(false), run = seen(true), hit = Math.round(0.5 / DT);
+  assert.ok(run.drawn[5] >= alone.drawn[5] + 2 * 12, `${run.drawn[5]} against ${alone.drawn[5]}`);
+  const after = run.lit.slice(hit + 1, -3);
+  assert.ok(Math.max(...after.slice(1).map((x, i) => x - after[i])) < 0.1 * Math.max(...after), 'only fading');
+  assert.equal(run.drawn.at(-1), 0);
+});
+
 test('all it can have in the air at once is one draw, inside buffers made once', () => {
   const { sim, boss, root, step, mesh, quads } = scene({ off: 300 }), me = sim.player;
   step();
@@ -52,6 +76,30 @@ test('all it can have in the air at once is one draw, inside buffers made once',
   assert.ok(top > 1500 && top < 0.95 * most, `${top} of ${most}`);
   assert.ok(root.children.filter((c) => c.name === 'stormlight').length === 1 && mesh().geometry === geometry && geometry.attributes.position.array === array);
   assert.ok(array.slice(0, quads() * 12).every(Number.isFinite));
+});
+
+test('its Thunderhead: a cloud while there is one, every strike and the great one inside the buffers, and no flash at a blow for one who asked for less motion', () => {
+  const lights = [false, true].map((soft) => {
+    const { boss, root, step, mesh, quads } = scene({ off: 450, calm: soft }), cloud = () => root.children.find((c) => c.name === 'stormcloud');
+    step();
+    assert.equal(cloud(), undefined, 'none is made before the first');
+    boss.phase = 3;
+    const { array } = mesh().geometry.attributes.position;
+    let top = 0, least = Infinity, dense = 0, was = 0, jump = 0, most = 0;
+    for (let i = 0; i < 34 / DT; i++) {
+      step();
+      top = Math.max(top, quads());
+      const now = cloud().material.uniforms.uGlow.value;
+      jump = Math.max(jump, now - was); most = Math.max(most, now); was = now;
+      const thick = cloud().material.uniforms.uThick.value;
+      if (i > 5 / DT) [least, dense] = [Math.min(least, thick), Math.max(dense, thick)];
+    }
+    assert.ok(top > 1500 && top < 0.95 * array.length / 12, `${top} of ${array.length / 12}`);
+    assert.ok(least > 0.5 && least < 0.7 && dense === 1, `${least} to ${dense}: it thins and thickens, and never clears`);
+    assert.ok(array.slice(0, quads() * 12).every(Number.isFinite));
+    return { jump, most };
+  });
+  assert.ok(lights[1].most < 0.5 * lights[0].most && lights[1].jump < 0.35 * lights[0].jump, JSON.stringify(lights));
 });
 
 test('it leaves nothing on the graphics card', () => {

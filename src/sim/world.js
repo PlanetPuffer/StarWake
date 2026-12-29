@@ -9760,6 +9760,11 @@ export function createSim({
     radius: (ship) => shotRadius(ship) * HIT_SCALE,
     damage: (ship, amount, at, from, by) => hurt(ship, amount * damageScale(by), at, from, null, null, by.id),
     stopped: (from, to, out) => Boolean(hitsTerrain(from, to, out)),
+    rocks(at, reach, fn) {
+      _near.length = 0;
+      obstacleGrid.query(at, reach, _near);
+      for (const r of _near) if (r.alive) fn(r);
+    },
     shove: (ship, way) => ship.flight.velocity.add(way),
     addRod(fort, pos) {
       const { flight, class: under, hull } = ROLE_STATS.stormrod, dmg = createDamageable({ hull: hull * sim.difficulty.hull });

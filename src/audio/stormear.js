@@ -1,6 +1,8 @@
 // When a Storm Fort is heard (its sounds: storm.js): what it does by its events, and what is only near you (a dart in you, a
 // ball of lightning coming, a live wall) frame by frame.
 import { ARC, BOLT, PULSE, SPEAR, SURGE } from '../sim/stormfortfight.js';
+import { CHAIN } from '../sim/stormchain.js';
+import { GREAT, STRIKE, THUNDER } from '../sim/stormcloud.js';
 import { currentAt } from '../sim/stormwall.js';
 
 const NEAREST = 300, SLOW = 0.6, QUICK = 0.14; // a ball this near you is heard, a spit of it this often there and as it reaches you
@@ -19,6 +21,8 @@ export function createStormEar(audio, heard) {
   const HEARD = {
     gas: (ev, phase) => audio.gasLaid(still(BOLT, phase), warned(ev)),
     arcs: (ev, phase) => audio.gasLaid(still(ARC, phase), warned(ev)),
+    feel: (ev, phase) => audio.gasFeels(still(CHAIN, phase), warned(ev)),
+    chain: (ev) => audio.chainRuns(heard(ev.to)),
     bolt: (ev) => audio.boltStrikes(false, heard(ev.to)),
     arc: (ev) => audio.boltStrikes(true, heard(ev.to)),
     glint: (ev) => audio.gunGlints(warned(ev)),
@@ -35,6 +39,13 @@ export function createStormEar(audio, heard) {
     swell: (ev) => audio.furnaceSwells(PULSE.tell, heard(ev.pos)),
     pulse: (ev) => audio.pulseGoes(heard(ev.pos)),
     coil: (ev) => audio.coilFalls(heard(ev.pos)),
+    vent: (ev) => audio.gasVents(warned(ev)),
+    vein: (ev) => audio.gasLaid(STRIKE.tell[1], warned(ev)),
+    strike: (ev) => audio.thunderClaps(heard(ev.pos)),
+    gather: (ev) => audio.stormGathers(GREAT.grow + GREAT.hold, warned(ev)),
+    great: (ev) => audio.greatStrike(warned(ev)),
+    spent: (ev) => audio.fortSpent(warned(ev)),
+    wakes: (ev) => audio.fortWakes(THUNDER.wakes, warned(ev)),
     burst: (ev) => audio.bubbleBursts(warned(ev)),
   };
   return {

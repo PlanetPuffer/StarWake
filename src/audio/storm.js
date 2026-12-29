@@ -8,6 +8,21 @@ export const STORM_SOUNDS = Object.freeze({
     k.burst(t, seconds, 0.2, 'bandpass', 1700, 4200, out, { q: 1.1, a: 0.12 });
     k.burst(t, seconds * 0.5, 0.14, 'lowpass', 900, 260, out, { deep: true, a: 0.03 });
     k.tone('triangle', 160, 420, t + seconds * 0.5, seconds * 0.5, 0.035, out, { a: seconds * 0.45 }); } },
+  /** Gas that feels its way on, `seconds` of it: the hiss, and from halfway small ticks that find one after another, each higher. */
+  gasFeels: { bus: 'warn', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {
+    k.burst(t, seconds, 0.17, 'bandpass', 1500, 3600, out, { q: 1.4, a: 0.12 });
+    k.burst(t, seconds * 0.5, 0.12, 'lowpass', 900, 260, out, { deep: true, a: 0.03 });
+    for (let i = 0; i < 6; i++) {
+      const at = t + seconds * (0.4 + 0.09 * i);
+      k.burst(at, 0.03, 0.15, 'bandpass', 2200 + 420 * i, 1600, out, { q: 2.5 });
+      k.tone('triangle', 300 + 70 * i, 340 + 80 * i, at, 0.09, 0.05, out, { a: 0.01 });
+    } } },
+  /** A chain running: a crack for each it takes, one on the next's heels, and one low knock under them all. */
+  chainRuns: { bus: 'blasts', takes: 0, dur: 0.95, play(k, t, out) {
+    for (let i = 0; i < 4; i++) k.burst(t + 0.055 * i, 0.05, 0.42 - 0.06 * i, 'bandpass', 2700 + 450 * i, 1000, out, { q: 0.8 });
+    crackle(k, t + 0.04, 0.5, 14, 0.15, out, 3300);
+    k.burst(t, 0.9, 0.18, 'lowpass', 1200, 90, out, { deep: true });
+    k.tone('thump', 94, 36, t, 0.45, 0.28, out, { slide: 0.2 }); } },
   /** Lightning down the gas: one hard crack with a low knock under it; an arc's (`small`) is the crack alone. */
   boltStrikes: { bus: 'blasts', takes: 1, dur: (small) => (small ? 0.35 : 0.9), play(k, t, out, small) {
     k.burst(t, 0.06, small ? 0.4 : 0.5, 'bandpass', 3000, 900, out, { q: 0.7 });
@@ -88,6 +103,45 @@ export const STORM_SOUNDS = Object.freeze({
   pulseGoes: { bus: 'blasts', takes: 0, dur: 1, play(k, t, out) {
     k.tone('thump', 110, 30, t, 0.7, 0.42, out, { slide: 0.25 });
     k.burst(t, 1, 0.3, 'lowpass', 1500, 110, out); } },
+  /** All its gas let go: the ring's note running down, and a long roar of gas opening out into a rumble. */
+  gasVents: { bus: 'warn', takes: 0, dur: 4.6, duck: 'warn', hold: 1, play(k, t, out) {
+    k.buzz('sawtooth', 210, 34, 2, 0.8, t, 1.8, 0.08, out, { a: 0.05 });
+    k.burst(t + 0.2, 3.2, 0.34, 'bandpass', 700, 2600, out, { q: 0.6, a: 0.7 });
+    k.burst(t + 0.6, 4, 0.34, 'lowpass', 240, 70, out, { deep: true, a: 1.2 });
+    k.tone('thump', 60, 26, t, 1.4, 0.3, out, { slide: 0.6 }); } },
+  /** A strike in the cloud: the crack of it, and thunder rolling off after. */
+  thunderClaps: { bus: 'blasts', takes: 0, dur: 2.2, play(k, t, out) {
+    k.burst(t, 0.07, 0.5, 'bandpass', 3400, 800, out, { q: 0.6 });
+    crackle(k, t + 0.02, 0.35, 11, 0.16, out, 3200);
+    k.tone('thump', 80, 28, t + 0.02, 0.7, 0.34, out, { slide: 0.25 });
+    k.burst(t + 0.08, 2.1, 0.26, 'lowpass', 520, 60, out, { deep: true });
+    k.burst(t + 0.5, 1.2, 0.14, 'lowpass', 260, 70, out, { deep: true, a: 0.3 }); } },
+  /** The great strike coming, `seconds` of it: every coil and the keep climbing together out of the rumble. */
+  stormGathers: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 1, play(k, t, out, seconds) {
+    k.buzz('sawtooth', 48, 192, 2, 1.4, t, seconds, 0.1, out, { a: seconds * 0.85 });
+    k.tone('sine', 96, 1150, t, seconds, 0.06, out, { a: seconds * 0.9 });
+    k.burst(t, seconds, 0.32, 'bandpass', 500, 4600, out, { q: 1, a: seconds * 0.9 });
+    crackle(k, t + seconds * 0.45, seconds * 0.5, 14, 0.09, out, 3600); } },
+  /** The great strike: the whole cloud at once, then thunder for seconds. */
+  greatStrike: { bus: 'blasts', takes: 0, dur: 4.66, duck: 'big', hold: 1.5, play(k, t, out) {
+    k.burst(t, 0.1, 0.6, 'bandpass', 4200, 700, out, { q: 0.5 });
+    crackle(k, t + 0.02, 0.9, 26, 0.18, out, 3000);
+    k.tone('thump', 96, 22, t, 1.3, 0.5, out, { slide: 0.4 });
+    k.burst(t + 0.04, 4.6, 0.42, 'lowpass', 900, 45, out, { deep: true });
+    k.burst(t + 0.9, 2.4, 0.22, 'lowpass', 300, 60, out, { deep: true, a: 0.5 }); } },
+  /** It is spent: everything on it running down together, and a last few ticks of hot iron. */
+  fortSpent: { bus: 'ships', takes: 0, dur: 1.62, play(k, t, out) {
+    k.buzz('sawtooth', 260, 24, 2, 1.1, t, 1.6, 0.1, out, { a: 0.03, slide: 1.3 });
+    k.tone('sine', 520, 60, t, 1.4, 0.06, out, { slide: 1.2 });
+    for (let i = 0; i < 5; i++) k.clang(720 - 60 * i, t + 0.5 + i * 0.2, 0.12, 0.03, out); } },
+  /** …and coming up again, `seconds` of it: its coils lit one after another, each a note higher, and the hum of its bubble closing over them. */
+  fortWakes: { bus: 'warn', takes: 1, dur: (seconds) => seconds + 0.35, play(k, t, out, seconds) {
+    for (let i = 0; i < 6; i++) {
+      const at = t + (seconds * (i + 1)) / 7;
+      k.tone('sine', 300 + 90 * i, 330 + 100 * i, at, 0.3, 0.09, out, { a: 0.01 });
+      k.burst(at, 0.05, 0.14, 'bandpass', 3000 + 200 * i, 1400, out, { q: 1 });
+    }
+    k.buzz('sawtooth', 40, 170, 2, 1, t, seconds + 0.3, 0.08, out, { a: seconds * 0.8 }); } },
   /** A great coil gone: its hum running down to nothing under its own blast. */
   coilFalls: { bus: 'ships', takes: 0, dur: 1.5, play(k, t, out) {
     k.buzz('sawtooth', 220, 38, 2, 1.2, t + 0.1, 1.4, 0.09, out, { a: 0.03 });
