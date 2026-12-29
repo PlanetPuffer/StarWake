@@ -62,7 +62,7 @@ test('its lamps are lit half a second before every burst, and it fires no more t
   assert.ok(shots.length <= most * 1.02 && shots.length > most * 0.75, `${shots.length} shots, a gunboat's ${most.toFixed(0)}`);
 });
 
-test('there is nowhere near it that its guns do not come round and down to: ahead, behind, over it and low before it', () => {
+test('there is nowhere near it, in its sight, that its guns do not come round and down to: ahead, behind, over it and low before it', () => {
   const { sim, one } = wardenSim({ biome: 'ice' });
   sim.invincible = false;
   let struck = 0, places = 0;
@@ -123,6 +123,19 @@ test('it goes for a wingman near it with you far off, and for you when it is you
   const at = places[0].clone().sub(one.flight.position).setY(0).normalize().applyAxisAngle(new Vector3(0, 1, 0), 1.6).multiplyScalar(60).add(places[0]);
   flyOn(sim, 8, () => ({ at: inSight(sim, one, at), vel: new Vector3(), look: one.flight.position }), () => { beside(); one.harm = new Map([[sim.player.id, { amount: 20, at: sim.time }]]); });
   assert.ok(one.ai.quarry === sim.player || one.ai.quarry === null, 'you');
+});
+
+test('up from its fight over open sea, it comes down again to one low on the water', () => {
+  for (const high of [30, 45, 80]) {
+    const { sim, one } = wardenSim({ biome: 'ocean', seed: 6 }), { site, post } = one.ai, out = new Vector3(post.x - site.x, 0, post.z - site.z).normalize();
+    const at = new Vector3(site.x, 0, site.z).addScaledVector(out, 440);
+    at.y = sim.terrain.surfaceAt(at.x, at.z) + 6;
+    const low = () => ({ at, vel: new Vector3(), look: one.flight.position });
+    flyOn(sim, 8, low);
+    one.flight.position.y += high;
+    flyOn(sim, 10, low);
+    assert.ok(up(sim, one) < 30, `${high} up: still ${up(sim, one).toFixed(0)}`);
+  }
 });
 
 test('a stun loses it its burst', () => {

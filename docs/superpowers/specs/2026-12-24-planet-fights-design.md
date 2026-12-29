@@ -786,7 +786,7 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **Your wing goes over it**, not into its plough (`wayRound`; the way they fly at anything else is as it was). A beacon's two, you 500 off and
   silent, felled 7 of 24 in the 40 seconds they stay; a gunboat, none of 16. It goes for whoever is nearest, you first, and sooner for who hurts it.
 - **Thrown up by a whirlwind** (430 to 590 high) it is back at its post within 15 seconds, off the ground all the way; that wakes it for nobody. (True on three
-  surfaces in four when built; on every one of 272 since `warden-desert`, `tests/wardenground.test.js`: it now brakes in time for its post and its height at
+  surfaces in four when built; on every one of some 270 since `warden-desert`, each thrown one way that is clear of cliffs, `tests/wardenground.test.js`: it now brakes in time for its post and its height at
   once, sees the hills on its way down, and is not pushed about by the arena's edge while it is high. Thrown straight into a cliff it breaks, as any ship does.)
 - **It never met the ground** on 157 planets with somebody passing round it (`tests/tools/wardenflight.mjs`), nor went past 240 from its site.
 - **Its look** (`src/gen/shipkit/warden.js`): a plough, four lift engines and twin long guns, each side's in its own way. Its lamps burn small on the

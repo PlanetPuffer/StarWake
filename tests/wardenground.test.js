@@ -13,9 +13,9 @@ const GROUNDS = { rocky: 45, forest: 60, desert: 45, ice: 45, lava: 55, ocean: 5
 const UP = new Vector3(0, 1, 0), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const up = (sim, one) => one.flight.position.y - sim.terrain.surfaceAt(one.flight.position.x, one.flight.position.z);
 
-/** The first way of eight round `one` that a throw carries it clear of the ground and of what stands on it, or null with something every way. */
-function openWay(sim, one) {
-  const from = one.flight.position, ways = Array.from({ length: 8 }, (_, i) => new Vector3(1, 0, 0).applyAxisAngle(UP, (i * Math.PI) / 4)), at = new Vector3(), near = [], ground = sim.terrain.air ?? sim.terrain; // (trees and all)
+/** The first way of eight round `one`, from the `first` on, that a throw carries it clear of the ground and of what stands on it, or null with something every way. */
+function openWay(sim, one, first) {
+  const from = one.flight.position, ways = Array.from({ length: 8 }, (_, i) => new Vector3(1, 0, 0).applyAxisAngle(UP, ((first + i) * Math.PI) / 4)), at = new Vector3(), near = [], ground = sim.terrain.air ?? sim.terrain; // (trees and all)
   return ways.find((way) => {
     for (let t = 0.05; t < 2; t += 0.05) {
       at.copy(from).addScaledVector(way, (SPOUT_LIFT / 2) * t).setY(from.y + SPOUT_LIFT * t - 15 * t * t);
@@ -41,7 +41,7 @@ const flown = sample('wardens', Object.entries(GROUNDS).flatMap(([biome, n]) => 
   const out = new Vector3(post.x - site.x, 0, post.z - site.z).setLength(900), far = { at: p.clone().add(out).setY(p.y + 200), vel: new Vector3(), look: p }, away = () => { for (const w of wing) w.flight.position.copy(far.at); };
   away();
   flyOn(sim, 1, () => far, away);
-  const way = openWay(sim, one), run = { open: way !== null, back: null, top: 0, least: 1e9, rose: false };
+  const way = openWay(sim, one, seed), run = { open: way !== null, back: null, top: 0, least: 1e9, rose: false };
   if (way) {
     v.addScaledVector(way, SPOUT_LIFT / 2);
     v.y = SPOUT_LIFT;

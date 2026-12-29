@@ -100,7 +100,7 @@ test('with the sky full it keeps its scramble for when there is room', () => {
 });
 
 test('its fighters roll out, run and climb away, through no hill, wall or ground, and never two together; then they fly', () => {
-  for (const [biome, seed] of [['rocky', 1], ['desert', 2], ['ice', 3], ['rocky', 9]]) {
+  for (const [biome, seed] of [['rocky', 1], ['desert', 2], ['ice', 3], ['ice', 4], ['rocky', 9]]) {
     const one = fieldSim({ biome, seed }), { sim, field } = one, { level } = field.site.at, end = spotAt(field.site.at, RUNWAY.x, 0, RUNWAY.lip), along = spotAt({ x: 0, z: 0, level: 0, yaw: field.site.at.yaw }, 0, 0, -1);
     let freed = 0;
     const on = new Set();
@@ -112,7 +112,8 @@ test('its fighters roll out, run and climb away, through no hill, wall or ground
         const p = s.flight.position, ground = sim.terrain.surfaceAt(p.x, p.z);
         assert.ok(p.y - ground > 2, `${biome}: ${(p.y - ground).toFixed(1)} over the ground`);
         assert.ok(s.idle, biome);
-        if (p.clone().sub(end).dot(along) < 0) assert.ok(p.y > level, `${biome}: ${(p.y - level).toFixed(1)} over its strip`); // (off the end of it they hug the ground, which may fall away: airfieldplan.js LANE)
+        if (p.clone().sub(end).dot(along) < 0) assert.ok(p.y > level, `${biome}: ${(p.y - level).toFixed(1)} over its strip`);
+        else assert.ok(p.y - ground > 8, `${biome}: ${(p.y - ground).toFixed(1)} over the ground past its strip`); // (there they hug it 13 up, down with it where it falls away: airfieldplan.js LANE)
         const inside = SHEDS.some((z) => spotAt(field.site.at, (SHED.mouth + SHED.back) / 2, DECK, z).setY(p.y).distanceTo(p) < (SHED.mouth - SHED.back) / 2 + 2); // still under its roof
         if (!inside) assert.equal(shipHit(field.body, p, p, 0.5, 1), null, `${biome}: in a wall at ${p.toArray().map(Math.round)}`);
         for (const o of out) if (o !== s) assert.ok(o.flight.position.distanceTo(p) > 9, `${biome}: ${o.flight.position.distanceTo(p).toFixed(1)} apart`);

@@ -157,21 +157,19 @@ function hold(ship, sim, ground, want, gap, params, to, level = Infinity) {
     want.z += (z / flat) * back;
   }
   let need = -Infinity;
-  const look = (way, s) => {
-    const top = topAt(ground, p.x + way.x * s, p.z + way.z * s);
-    need = Math.max(need, Math.max(top + Math.min(gap, WARDEN.low + 4), Math.min(level, top + gap)) - CLIMB * 0.6 * Math.max(0, s - LAG));
-  };
+  const over = (x, z) => { const top = topAt(ground, x, z); return Math.max(top + Math.min(gap, WARDEN.low + 4), Math.min(level, top + gap)); }; // how high it would be there
+  const look = (way, s) => { need = Math.max(need, over(p.x + way.x * s, p.z + way.z * s) - CLIMB * 0.6 * Math.max(0, s - LAG)); };
   for (const s of REACHES) look(want, s);
   for (const s of GOING) look(v, s);
   const under = topAt(ground, p.x, p.z) + WARDEN.low * 0.9, short = Math.max(need - p.y - 6, 0);
   want.multiplyScalar(1 / (1 + short * 0.2)); // it does not run at a slope it has yet to climb
-  const over = Math.max(need, under) - p.y;
-  want.y = Math.max(-SINK, Math.min(CLIMB, over * 1.4));
-  if (over > -HIGH) return want;
+  const rise = Math.max(need, under) - p.y;
+  want.y = Math.max(-SINK, Math.min(CLIMB, rise * 1.4));
+  if (rise > -HIGH) return want;
   // Thrown high, it falls faster than it could turn into a climb: so by all the ground between it and `to`, and what it is carried over.
   const accel = DROPS * params.accel, spare = HIGH - (SINK * SINK) / (2 * accel), x = to.x - p.x, z = to.z - p.z, far = Math.hypot(x, z) || 1; // (at SINK by HIGH over it)
   let sink = sinkFor(p.y - under - spare, 0, accel);
-  const passes = (ox, oz, s) => { sink = Math.min(sink, sinkFor(p.y - topAt(ground, p.x + ox, p.z + oz) - gap - spare, s, accel)); };
+  const passes = (ox, oz, s) => { sink = Math.min(sink, sinkFor(p.y - over(p.x + ox, p.z + oz) - spare, s, accel)); };
   for (const s of GOING) passes(v.x * s, v.z * s, s);
   for (let d = far; d > 0; d -= SIGHT) passes((x * d) / far, (z * d) / far, d / params.maxSpeed);
   want.y = Math.min(CLIMB, -sink);
