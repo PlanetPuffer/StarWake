@@ -192,7 +192,7 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 
 - A drum is 0.65 of its first size, all three alike: `DRUM.s` 0.585, the one number its ring, trunnions, tube mouths, wounds, hit ball
   (59.2 to 38.5, so 0.42 of the mark it was) and the room lines of fire leave it (105 to 68) follow. Its health, harm and timing stay.
-- A rocket is half as wide as the tube it lies in. Its ribbon is at its widest under half that tube, its flame and the flash at the
+- A rocket is half as wide as the tube it lies in. Its ribbon is at its widest under half that tube (and, its points spaced by its width, about a third as long), its flame and the flash at the
   mouth are 6 across against a bore of 13. The corkscrew stays 55 round, its middle open.
 - It is seen coming by a red lamp blinking at its nose, which its body cannot hide: never narrower than 0.008 of its distance.
 - What a shot must hit to bring a rocket down stays 8 (`ROCKETS.size`): fair play, and not far past what is seen (fins 6.5 out, the lamp).
