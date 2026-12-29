@@ -269,6 +269,6 @@ The owner, 29 December 2026: "Storm fort yes to 80s." Its own band in `tests/bos
   and wins every one; a ship with no upgrade at all there needs 200 s to over 240.
 - The stock ship at sector 4 by the ways of §3, nine fights each: coils first 205 s, outside 277 (of 300), over the ring 171, far off some 370 (of 400; one of the nine a little over), in the lane 273 to over 400 (226 to over 400 before).
 - What it takes off a pilot a minute is as it was in its first two stages, and 4 to 5% more in its last for one who never dodges (833, 927 and 1035 at sectors 5, 8 and 12; 797, 887 and 990 before): the great strike comes oftener.
-- Of that the hull, as `tests/organfight.test.js` flies it at sector 8: 701 a minute in its last stage (636 before), more than the Organ's last takes (689). *(Owner, 29 December)* "Storm fort can hit too hard.": so
+- Of that the hull, as `tests/organfight.test.js` flies it at sector 8: 701 a minute in its last stage (636 before), more than the Organ's last takes (689). *(Owner, 29 December)* "Storm fort can hit too hard.": it may, so
   it stays, and that test holds the Organ over the Fort in the first two stages only.
 - Three wingmen, sectors 5, 8 and 12, four minutes: with you hanging back or far off it never fell (78% to 83% of its hull left).

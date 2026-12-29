@@ -332,11 +332,11 @@ test('the way out: up or down out of a chord, whichever is nearer; straight off 
   assert.ok(!wayOutOf(boss, me, out), 'well out of its way');
 });
 
-// The Storm Fort's last stage, all of it under its cloud, is held to nothing here: "Storm fort can hit too hard." (the owner, 29 December 2026)
+// The Storm Fort's last stage, all of it under its cloud, may take more than the Organ's: "Storm fort can hit too hard." (the owner, 29 December 2026)
 test('at sector 8 one who never dodges loses more hull a minute than to a Storm Fort in the first two stages, and no stage takes less than the one before; one who heeds it all has a fight in every stage', () => {
   const [organ, fort, ace] = [['organ', 'strafer', [1, 2, 3]], ['stormfort', 'strafer', [1, 2]], ['organ', 'ace', [1, 2, 3]]].map(([boss, pilot, phases]) => phases.map((phase) => averaged(boss, phase, pilot, undefined, 8)));
   const said = (of) => of.map((r) => `${r.taken.toFixed(0)} (${r.hull.toFixed(0)})`).join(', ');
-  assert.ok(fort.every((r, i) => organ[i].hull >= 1.05 * r.hull) && organ.every((r, i) => r.taken >= 400 && r.taken >= (organ[i - 1]?.taken ?? 0)), `never dodging: ${said(organ)}; a Storm Fort's first two: ${said(fort)}`);
+  assert.ok(fort.every((r, i) => organ[i].hull >= 1.05 * r.hull) && organ.every((r, i) => r.taken >= 400 && r.hull >= 220 && r.taken >= (organ[i - 1]?.taken ?? 0)), `never dodging: ${said(organ)}; a Storm Fort's first two: ${said(fort)}`);
   assert.ok(ace.every((r) => r.taken >= 60 && r.bitten <= 40), `heeding: ${said(ace)}`);
 });
 
