@@ -2300,3 +2300,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - Where a dead warship is torn deepest you hit it 0.29 of a radius (10 to 19 units) outside what is drawn; a shallower wound would close it, and look flatter.
 - One step of 4 to 5 ms is left when a wreck in two pieces is stripped: the first of `finishSteps` in `src/gen/shipkit/kit.js`, which copies every triangle before it yields.
+
+## Ground battles on lava, ice and rocky ground (ground-lands)
+
+- The slope under a siege gun that walks on its own is told wrong (`gen/walkerpath.js` `footing`, called by `beatFor`): its six feet are not even round its body, so the higher the land lies the steeper it seems, by ten degrees and more at 230 up. A walker that marches with an army is told right.
+  The mend is to give `beatFor` the middle of its feet too (`middleOf`); it moves the beats of lone walkers on forests, so it wants a look at their balance and is a change of its own.
