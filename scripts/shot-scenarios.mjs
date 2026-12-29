@@ -5009,7 +5009,7 @@ export const SCENARIOS = {
         { call: INJECT(`[{ type: 'pickup', kind: 'credits', credits: 30 }, { type: 'callout', what: 'kill', id: 'x', name: 'Xenon', text: 'splash one' }]`) },
         { wait: 500 }, { shot: 'wave' },
         QUIET(),
-        { call: INJECT(`[...${NEWS_EVENTS}, ...${JSON.stringify(EXCHANGE)}, { type: 'beamCharge', role: 'dreadnought' }]`) },
+        { call: INJECT(`[...${NEWS_EVENTS}, ...${JSON.stringify(EXCHANGE)}, { type: 'beamCharge', role: 'dreadnought', pos: starwake.sim.player.flight.position }]`) },
         { wait: 500 }, { shot: 'exchange' },
         QUIET(10),
         { call: INJECT(`[${JSON.stringify(PILOT_IN)}]`) },
@@ -5730,7 +5730,7 @@ export const SCENARIOS = {
     },
   },
   groundcrawlers: {
-    describe: "The two armies' command crawlers (Tab+PgUp at sector 8; --gpu --sheet --sector 8): theirs with its guard from 150 up, close from the front and the side, its flares, its parts gone, its smoke and its end, then yours",
+    describe: "The two armies' command crawlers (Tab+PgUp, sector 8 up; --gpu --sheet): theirs with its guard from 150 up, close from the front and the side, its flares, its parts gone, its smoke and its end, then yours",
     sheet: { columns: 2, kb: 1000 },
     steps: ({ side, sector }) => {
       // From `ahead`, `aside` and `up` of crawler `n` (0 yours), looking at its middle, `then` done to it first.
@@ -5740,7 +5740,7 @@ export const SCENARIOS = {
       const breaks = (...names) => `for (const p of c.parts) if (${JSON.stringify(names)}.includes(p.of)) { p.dmg.hull = 0.01; sim.projectiles.spawn({ pos: p.flight.position.clone().add(new V(0, 40, 0)), vel: new V(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 }); }`;
       const bare = { call: `(() => { document.getElementById('hud').style.display = 'none'; return 'ok'; })()` };
       return [
-        ...launchRun(side, sector), { call: `(() => starwake.groundWar('push') ? 'ok' : 'FAIL')()` }, { wait: 400 }, ...invincible, bare, FRAMES(780),
+        ...launchRun(side, Math.max(sector, 8)), { call: `(() => starwake.groundWar('push') ? 'ok' : 'FAIL')()` }, { wait: 400 }, ...invincible, bare, FRAMES(780),
         at(1, 260, 150, 150), FRAMES(40), at(1, 260, 150, 150), { shot: '1-theirs-from-150', say: 'Theirs and its guard, from 150 up' }, at(1, 90, 60, 40), { shot: '2-theirs-close', say: 'Close' },
         at(1, 30, 130, 60, salvo), FRAMES(26), { shot: '3-flares', say: 'Three missiles on their way: its flares' },
         at(1, 30, 110, 60, breaks('flares', 'quick', 'flak')), FRAMES(24), { shot: '4-parts', say: 'A rack, a quick gun and its flak shot off' }, FRAMES(150), at(1, 30, 110, 60), { shot: '5-parts-gone', say: 'Without them' },
@@ -6772,8 +6772,8 @@ export const SCENARIOS = {
       { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark }), `!starwake.sim.home`) }, ...[0, 42, 80].flatMap((up) => RAISED(up, 'meridian'))],
   },
   'talon-death': {
-    describe: "a raid's Meridian from its first coupling broken to its pieces drifting off: each shell tearing loose, the blasts, its hull breaking in three (--side hegemony)",
-    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), { call: FINISHER_OPEN }, ...TALON_DEATH()],
+    describe: "a raid's Meridian from its first coupling broken to its pieces drifting off: each shell tearing loose, the blasts, its hull breaking in three (flown by the Hegemony, whose raids meet one)",
+    steps: ({ sector }) => [...launchRun('hegemony', sector), ...invincible, ...RAID('hegemony'), { call: FINISHER_OPEN }, ...TALON_DEATH()],
   },
   'bastion-death': {
     describe: "a raid's Bastion from its forge broken to its pieces drifting off, from abeam and from its bow quarter, 0.6, 3, 5.4, 9 and 20 seconds on (--side compact)",
