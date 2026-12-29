@@ -806,6 +806,12 @@ const _u = new Vector3();
 const _t = new Vector3();
 const _mateAim = new Vector3();
 
+/**
+ * Your ship's `unseen`: cloaked, in a storm, in smoke or landing. The enemies then fly to sim.lastSeen and hold fire. One getter for every sector's: an
+ * engine that meets a second one on the same layout makes the ship a dictionary, slow to read, in every sector but a process's first (tests/shipshape.test.js).
+ */
+const UNSEEN = Object.freeze({ get() { return this.alive && (this.cloaked || this.stormed || this.smoked || this.landing !== null); } });
+
 /** A unit direction drawn uniformly from the cone of `degrees` half-angle around `dir`. `out` may be `dir`. */
 export function spreadDirection(dir, degrees, rng, out) {
   const cosT = 1 - rng.next() * (1 - Math.cos((degrees * Math.PI) / 180));
@@ -2272,8 +2278,7 @@ export function createSim({
       for (const cap of sim.solidHulls) for (const { center, extent } of cap.hull.solids) each(_v.copy(center).applyQuaternion(cap.flight.quaternion).add(cap.flight.position), extent, cap.flight.velocity);
     },
   });
-  // Cloaked, in a storm, in smoke or landing, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
-  Object.defineProperty(player, 'unseen', { get: () => player.alive && (player.cloaked || player.stormed || player.smoked || player.landing !== null) });
+  Object.defineProperty(player, 'unseen', UNSEEN);
   /** The planet's mini-boss, a great walker, a diving warship or a sky fortress, or null: made, stepped, hit and paid for alike. */
   const mini = () => sim.walker ?? sim.diver ?? sim.fort;
   /** The player is sheltered by a capital: from a bay's mouth until the launch, and for a launch's protection after it. */

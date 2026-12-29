@@ -36,10 +36,14 @@ export const BENCH_BOSSES = Object.freeze(['carrier', 'dreadnought', 'devilfish'
 export const BUSIEST_BOSS = 'prism';
 const UP = new Vector3(0, 1, 0);
 /**
- * The work of the swept lance the prism had then: beams this long, each traced every step to the first rock on it. It had
- * three; two and what its new fight does come to a little under what it cost (0.18 ms a step against 0.20), so no budget is looser.
+ * The work of the swept lance the prism had then: beams this long, each traced every step to the first rock on it, through every rock in the cube round
+ * its whole length. It had three; two on top of its new fight come to a little under the time that is held against: 0.155 to 0.17 ms a step where it was
+ * 0.165 to 0.185 when the sim's own long lines still cost as much as these (measured in turn; a line of the fight's own counted as one of the two then).
+ * When a cheaper step moves that time, set `range` anew: at most what it was before, so that no budget is looser.
  */
-const OLD_LANCE = Object.freeze({ beams: 2, range: 1200, fan: (4 * Math.PI) / 180 });
+const OLD_LANCE = Object.freeze({ beams: 2, range: 1170, fan: (4 * Math.PI) / 180 });
+/** …and as long a beam for each line of its own that is up comes to a little under what that line's trace cost (see busiestFight): the fight 0.075 ms a step, 0.078 when it did. */
+const OWN_LINE = 1060;
 
 /**
  * A belt sector `BENCH_SECTOR` of `seed` ending in `boss`, taken to its boss's fight: its waves skipped, its boss
@@ -68,20 +72,26 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
 
 /**
  * What the budgets are held against: BUSIEST_BOSS's fight with the work of the lance it had when they were set. Its fight
- * without that lance steps in under half the time, and a budget is a time: were it held against the fight as it is now, every
+ * without that lance steps in a quarter of the time, and a budget is a time: were it held against the fight as it is now, every
  * sector's budget would have halved with nothing in it any slower.
  */
 export const yardstick = () => withOldLance(bossFight(BUSIEST_BOSS));
 
-/** `sim`, a fight with BUSIEST_BOSS, timed with OLD_LANCE's work in each step. */
-function withOldLance(sim) {
+/**
+ * BUSIEST_BOSS's fight as bossFight makes it, its own line traced as OLD_LANCE's beams are, as it was when a capital's cost on top of that fight was given
+ * its limit: a share of the fight alone, which a cheaper line had made less than half, the capital's cost the same.
+ */
+export const busiestFight = (o) => withOldLance(bossFight(BUSIEST_BOSS, o), { beams: (s) => s.lines.length, range: OWN_LINE });
+
+/** `sim`, a fight with BUSIEST_BOSS, timed with OLD_LANCE's work in each step, or that of `beams(sim)` of its beams, `range` long. */
+function withOldLance(sim, { beams = () => OLD_LANCE.beams, range = OLD_LANCE.range } = {}) {
   const from = new Vector3(), to = new Vector3(), at = new Vector3(), near = [];
   sim.benchPilot = (s) => {
     emitterOf(s.boss, from);
-    for (let i = s.lines.length; i < OLD_LANCE.beams; i++) { // (a line of its own now is one of them)
-      to.set(0, 0, -1).applyQuaternion(s.boss.flight.quaternion).applyAxisAngle(UP, (i - 1) * OLD_LANCE.fan).multiplyScalar(OLD_LANCE.range).add(from);
+    for (let i = 0, n = beams(s); i < n; i++) {
+      to.set(0, 0, -1).applyQuaternion(s.boss.flight.quaternion).applyAxisAngle(UP, (i - 1) * OLD_LANCE.fan).multiplyScalar(range).add(from);
       near.length = 0;
-      s.obstacleGrid.query(at.copy(from).add(to).multiplyScalar(0.5), OLD_LANCE.range / 2, near);
+      s.obstacleGrid.query(at.copy(from).add(to).multiplyScalar(0.5), range / 2, near);
       for (const rock of near) if (rock.alive) segmentSphereHit(from, to, rock.pos, rock.radius);
     }
     return pilot(s);

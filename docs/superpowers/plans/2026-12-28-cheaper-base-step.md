@@ -66,3 +66,29 @@ fields up the slow way and compiling the same function again, which a profile sh
 
 Not to try: the grid kept to the cells anything lies in, for every query (its hash gives 40% of near cells another's key, so what it finds would come in another order, and a sum of pushes with another last bit);
 `sim` made fast by hand (4% at the most, and it is a new layout for every sim); a larger young heap (nothing). Left: the forecasts and the way ahead, some 20% of a fight on the ground, whose answers change every step.
+
+### Your own ship
+
+`player.unseen` was a getter made for each sector. V8 keeps a getter in an object's layout, and one that comes to a layout with another there already makes the object a dictionary: so your ship, the most read
+of all, was quick to read in the first sector of a process and slow in every one after it. (It looked as if a capital in the fight did it, as the fight without one was made first.) One getter now serves every
+sector. `tests/shipshape.test.js` asks V8 of your ship in every kind of fight, a sector made before any of them.
+
+### The yardstick
+
+A budget is a time, and is held as a share of the Prism's fight with its old lance (`tests/benchkit.js yardstick`). The cheaper lines of this pass took a quarter off that fight, and so off every budget, with
+nothing slower: `capitalperf` failed. The yardstick is given that work back, to a little under what it cost on main; so is the Prism's fight alone, which a capital's cost on top of it is a share of
+(`busiestFight`). The step and its budget in ms, main, this pass before and now, in turn on one machine; no limit's number moved, and no budget is looser than on main:
+
+| | main | before | now |
+|---|---|---|---|
+| A raid on the Bastion | 0.077 of 0.231 | 0.074 of 0.164 | 0.069 of 0.213 |
+| The Meridian on top of the boss's fight | 0.091 of 0.109 | 0.047 of 0.053 | 0.081 of 0.105 |
+| A squadron with the Meridian, its waves | 0.077 of 0.230 | 0.076 of 0.163 | 0.071 of 0.204 |
+| …its boss | 0.239 of 0.280 | 0.210 of 0.199 | 0.221 of 0.248 |
+| The Swarm | 0.183 of 0.228 | 0.185 of 0.168 | 0.170 of 0.208 |
+| A squadron wave | 0.066 of 0.135 | 0.061 of 0.109 | 0.065 of 0.129 |
+| A rival flight of five | 0.128 of 0.176 | 0.114 of 0.134 | 0.124 of 0.161 |
+| A city's surface, the dearer | 0.237 of 0.597 | 0.221 of 0.465 | 0.230 of 0.517 |
+| A fleet battle, all bought out | 0.337 of 0.400 | 0.314 of 0.298 | 0.291 of 0.350 |
+| Two whole armies | 0.373 of 0.442 | 0.335 of 0.342 | 0.314 of 0.400 |
+| An attack on Cairn, four outposts | 0.340 of 0.456 | 0.271 of 0.282 | 0.242 of 0.428 |
