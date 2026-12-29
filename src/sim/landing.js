@@ -121,13 +121,14 @@ const ORDER_STEP = 0.5; // each further order in a sector costs this share of it
 
 /**
  * Order `id`'s price in `sim` now, to the ten: its own (see bayorders.js SOLD) on the sector's curve less your rank's share off what is bought
- * aboard, half as much again each order placed here (none the dearer with your capital's bays improved: capitalstate.js), no dearer for a second landing; Fighters with one place left sells
+ * aboard, half as much again each order placed here (none the dearer with your capital's bays improved, and Regrow free with the ark's sacs improved twice: capitalstate.js), no dearer for a second landing; Fighters with one place left sells
  * one at half price (the hangar command design, §3). `who` is the named pilot asked for, by id. Null where nothing is
  * sent out, and for a pilot who may not be asked.
  */
 export function orderPrice(sim, id, who = null) {
   const status = sim.orderStatus(), base = id === 'pilot' ? PILOT_PRICES[status?.hires.find((m) => m.id === who)?.tier] : status?.orders[id]?.price;
   if (!status || !base) return null;
+  if (id === 'regrow' && sim.yours.freeRegrow) return 0;
   const full = Math.round((base * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard) * (sim.yours.flatOrders ? 1 : 1 + ORDER_STEP * status.placed)) / 10) * 10;
   return id === 'fighters' && status.orders.fighters.count === 1 ? Math.round(full / 20) * 10 : full;
 }
@@ -317,8 +318,9 @@ function rearmJob(full, price, disabled) {
   return { price: priceText(price), note: price < full ? `of ${priceText(full)}` : '', disabled };
 }
 
-/** What a button asking `price` says of it, and whether it is disabled: short of it, both say so. */
+/** What a button asking `price` (0: free) says of it, and whether it is disabled: short of it, both say so. */
 function asked(run, sim, progress, price) {
+  if (price === 0) return { price: 'Free', disabled: false };
   const short = !affords(run, sim, progress, price);
   return { price: short ? `${priceText(price)}, short` : priceText(price), disabled: short };
 }
@@ -336,7 +338,7 @@ const ORDER_NAMES = Object.freeze({ fighters: 'Fighters', elite: 'Elite', bomber
 /** The ranks the orders open at, by name (bayorders.js SOLD). */
 const AT_RANK = Object.freeze({ elite: 'At Corporal', pilot: 'At Sergeant', bombers: 'At Lieutenant' });
 /** The few words that stand in a refused order's price's place. */
-const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late', bays: 'Bays broken', none: 'No one free', fallen: 'None fallen' });
+const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late', bays: 'Bays broken', sacs: 'Sacs broken', none: 'No one free', fallen: 'None fallen' });
 /** How many went, in a word, for the orders past the last one (capitalstate.js ORDERS). */
 const SENT = Object.freeze({ 2: 'Two', 3: 'Three' });
 /** Where an elite and a pilot may not both go (a squadron sector), what went in place of each. */
@@ -388,7 +390,7 @@ function mendModel(run, sim, progress) {
   if (reason) return { best: null, jobs: [{ id: null, name: 'Repairs', tier: '', price: 'Three done', disabled: true }] };
   return { best, jobs: status.jobs.map((j) => {
     const price = mendPrice(sim, status, j), card = { id: j.id, name: named('Repair', j), tier: j.time ? `${j.time} s` : '', note: j.time ? STOPPED : '' };
-    return { ...card, ...(price > 0 ? asked(run, sim, progress, price) : { price: 'Free', disabled: false }) };
+    return { ...card, ...asked(run, sim, progress, price) };
   }) };
 }
 

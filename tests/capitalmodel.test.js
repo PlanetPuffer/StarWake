@@ -10,7 +10,8 @@ import { startingProgress } from '../src/sim/progress.js';
 import { FLARE_THROWS } from '../src/sim/capitalflares.js';
 import { DECOY_THROWS } from '../src/sim/capitalguard.js';
 import { CODES_LATE, FOUNDRY_EVERY, FOUNDRY_MOST, SHELTER_RATE } from '../src/sim/capitalown.js';
-import { TOUGHER } from '../src/sim/capitalstate.js';
+import { ARK_RANK, TOUGHER } from '../src/sim/capitalstate.js';
+import { STANDING_RANKS } from '../src/sim/sides.js';
 
 const flying = (side, broken = [], credits = 5000, levels = {}) => ({ ...startingProgress(1), side, credits, capitals: { [side]: { broken, levels } } });
 
@@ -76,10 +77,20 @@ test('a broken part is fixed before it is improved, and what was bought for it w
   assert.equal(m.chosen.fix.price, 800);
 });
 
-test("the Bloom's Hive-ark heals itself: shown, with nothing to fix and the upgrades only it has", () => {
-  const { own, ...m } = capitalTab(flying('bloom'), null);
-  assert.deepEqual(m, { design: 'hiveark', name: 'Hive-ark', note: 'It heals itself: nothing to fix.' });
+test("the Bloom's Hive-ark: three parts to heal and to grow, in words of its own, the second growth for a Captain, and the upgrades only it has", () => {
+  const ark = (more = {}) => ({ ...flying('bloom'), credits: 6000, ...more }), ship = (it) => ({ capitals: { bloom: { broken: [], ...it } } }), captain = { standing: { bloom: { points: STANDING_RANKS[ARK_RANK - 1] } } };
+  const { own, ...m } = capitalTab(ark(), null);
+  assert.deepEqual([m.design, m.name, m.words, m.sub, m.fixAll], ['hiveark', 'Hive-ark', { fix: 'Heal', improve: 'Grow' }, null, null]);
+  assert.deepEqual(m.parts.map((p) => [p.name, p.state, p.level, p.most]), [['Sacs', 'Whole', 0, 2], ['Bladders', 'Whole', 0, 1], ['Gut', 'Whole', 0, 2]]);
+  assert.deepEqual(m.chosen, { id: 'sacs', name: 'Sacs', line: 'Creatures taken in are ready in 4 seconds, not 9.', then: null, fix: null, improve: { price: 5000, afford: true, locked: false } });
   assert.deepEqual(own.map((u) => u.id), ['veil', 'oldcodes']);
+  const hurt = capitalTab(ark(ship({ broken: ['bladders', 'gut'], levels: { bladders: 1 } })), null);
+  assert.deepEqual([hurt.sub, hurt.fixAll, hurt.chosen.line, hurt.chosen.then, hurt.chosen.fix.price], ['Clear two sectors and it heals the bladders itself.', { price: 1600, afford: true }, 'It joins you less often.', 'What you grew here works again once it is whole.', 800]);
+  const gut = (more) => capitalTab(ark({ ...ship({ levels: { gut: 1, bladders: 1 } }), ...more }), 'gut');
+  assert.deepEqual([gut().chosen.line, gut().chosen.then, gut().chosen.improve.locked], ['Repair and rearm aboard cost half.', 'Opens at Captain of the Bloom.', true]);
+  assert.deepEqual([gut(captain).chosen.then, gut(captain).chosen.improve], [null, { price: 10000, afford: false, locked: false }]);
+  assert.deepEqual(gut().parts.map((p) => p.state), ['Whole', 'Fully grown', 'Grown once']);
+  assert.equal(capitalLine({ design: 'hiveark', broken: ['sacs', 'gut'] }), 'Hive-ark: sacs and gut broken');
 });
 
 test("the run's end names what is broken in one line, and nothing for a whole ship", () => {

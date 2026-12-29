@@ -1256,12 +1256,8 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     if (unavailable()) el('p', 'dock-blueprint-note', view, unavailable());
     const title = el('div', 'cap-title', view);
     el('h3', null, title, m.name);
-    if (m.sub ?? m.note) el('p', null, title, m.sub ?? m.note);
-    if (!m.parts) {
-      drawOwn(lay);
-      return;
-    }
-    if (m.fixAll) capButton(view, 'Fix all', 'fix', 'all', m.fixAll).classList.add('all');
+    if (m.sub) el('p', null, title, m.sub);
+    if (m.fixAll) capButton(view, `${m.words.fix} all`, 'fix', 'all', m.fixAll).classList.add('all');
     const names = el('div', 'cap-parts', lay);
     for (const p of m.parts) {
       const b = button(names, `cap-part ${p.id}${p.broken ? ' broken' : ''}`, '', { act: 'capital-part', part: p.id }, { pressed: p.id === m.chosen.id });
@@ -1277,8 +1273,8 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const line = el('p', null, told, m.chosen.line);
     line.id = 'cap-line';
     if (m.chosen.then) el('small', null, line, m.chosen.then);
-    if (m.chosen.fix) capButton(told, 'Fix', 'fix', m.chosen.id, m.chosen.fix);
-    if (m.chosen.improve) capButton(told, 'Improve', 'improve', m.chosen.id, m.chosen.improve);
+    if (m.chosen.fix) capButton(told, m.words.fix, 'fix', m.chosen.id, m.chosen.fix);
+    if (m.chosen.improve) capButton(told, m.words.improve, 'improve', m.chosen.id, m.chosen.improve);
     drawOwn(lay);
   }
 
@@ -1586,7 +1582,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
         if (refocus) render();
         break;
       case 'buy-own':
-        refocus = capital.chosen ? `.cap-part.${capital.chosen.id}` : '#dock-tab-capital'; // its button is gone once it is yours; the Hive-ark's has no parts
+        refocus = `.cap-part.${capital.chosen.id}`; // its button is gone once it is yours
         onBuyOwn(d.part);
         if (refocus) render();
         break;

@@ -142,7 +142,7 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
     if (sim.battleOver || sim.cleared || (o.battle && sim.finisher)) return 'late'; // a capital already beaten is nothing to bomb
     // Orders are counted over all your landings in a sector; neither the shuttle nor hurrying the crews is one.
     const where = now.battle ? 'battle' : 'sector', most = sim.yours.orders[where];
-    if (sent.size >= most) return most < ORDERS.built[where] ? 'bays' : 'limit'; // fewer: its bays are broken
+    if (sent.size >= most) return most >= ORDERS.built[where] ? 'limit' : shop() === SOLD.maw ? 'sacs' : 'bays'; // fewer: those are broken
     if (!now.battle && sent.has(o.not)) return 'other';
     if (o.wing && now.allowed <= 0) return now.room <= 0 ? 'full' : 'late';
     return o.refused?.(now) ?? null;
