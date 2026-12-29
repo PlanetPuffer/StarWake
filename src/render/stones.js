@@ -46,7 +46,7 @@ const OVER = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(posit
 /** A tile of fine grain, one for every stone and its rubble, drawn with the first of them: its slope (x, y) and its height (z). */
 export const grain = new THREE.WebGLRenderTarget(256, 256, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
 let grainMaterial = null;
-function bakeGrain(renderer) {
+export function bakeGrain(renderer) {
   if (renderer.properties.get(grain).__webglFramebuffer !== undefined) return;
   grainMaterial ??= new THREE.ShaderMaterial({
     depthTest: false, vertexShader: OVER,
@@ -131,6 +131,7 @@ export function createStone(stuff, seed, { details, face = FACE, comet = false, 
   let shaped = false, alone = null;
   function shape(renderer, sculpted) {
     const far = details.map((detail) => cornersOf(renderer, sculpted, detail)), sorted = far[0].slice().sort(), outer = sorted[Math.floor(sorted.length * OUTER)];
+    if (!(outer > 0)) return; // nothing to read back from a lost context: it is shaped as it is baked again
     geometries.forEach((g, k) => {
       const { position, normal } = g.attributes;
       for (let i = 0; i < position.count; i++) {
@@ -222,7 +223,7 @@ function stoneMaterial(stuff, comet, { skin, looks }, more) {
       vec3 nl = normalize(sk.xyz * 2.0 - 1.0), col; through = vec3(0.0); glint = 0.0;
       vec3 g = vec3(0.0, 0.0, 0.5); float near = smoothstep(170.0, 40.0, length(vViewPosition));
       if (near > 0.0) { // grain of one size on every stone, laid on from its three sides
-        vec3 p = vAt * vOwn.w / 11.0 + vOwn.z * 7.0, w = pow(abs(nl), vec3(4.0)); w /= w.x + w.y + w.z;
+        vec3 p = vAt * vOwn.w / 11.0 + vOwn.z * 7.0, w = nl * nl; w *= w; w /= w.x + w.y + w.z;
         vec3 gx = texture2D(uGrain, p.yz).xyz, gy = texture2D(uGrain, p.zx).xyz, gz = texture2D(uGrain, p.xy).xyz;
         g.z = mix(0.5, dot(w, vec3(gx.z, gy.z, gz.z)), near);
         vec2 a = gx.xy - 0.5, b = gy.xy - 0.5, c = gz.xy - 0.5;
@@ -242,7 +243,7 @@ function stoneMaterial(stuff, comet, { skin, looks }, more) {
     f = swap(f, '#include <emissivemap_fragment>', /* glsl */ `
       {
         vec3 V = normalize(vViewPosition), up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), back = reflect(-V, normal);
-        float rim = pow(1.0 - max(dot(normal, V), 0.0), 3.0), soft = 1.0 - rough;
+        float rim = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 3.0), soft = 1.0 - rough;
         vec3 L = directionalLights[0].direction, sun = ${SUN('directionalLights[0].color', pale)};
         // a sky to be seen in what shines: cold over it, dim under it, and a wide glow about the star
         vec3 sky = mix(vec3(0.02, 0.022, 0.03), vec3(0.11, 0.14, 0.20), smoothstep(-0.5, 0.9, dot(back, up))) + min(sun * 0.16, vec3(0.12)) * pow(max(dot(back, L), 0.0), 5.0);

@@ -60,6 +60,8 @@ const HELD = {
     derelict: 10,
     relay: 20,
     tender: 30,
+    ironstar: 40,
+    lensstation: 50,
   },
   Ground: {
     airfield: 15,

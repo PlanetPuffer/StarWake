@@ -21,11 +21,14 @@ export const isPerf = (file) => basename(file).endsWith('perf.test.js');
 
 /** A file the quick step leaves to the full suite whatever its time: a timing test or a difficulty band. */
 const notQuick = (file) => isPerf(file) || /^curve|bands\w*[-.]/.test(basename(file));
-/** The longest (seconds) a file may take, by scripts/test-times.json, to be part of the quick step. */
-export const QUICK_SECONDS = 3;
+/** The longest (seconds) a file may take, by scripts/test-times.json, to be part of the quick step. Those are GitHub's
+ * seconds, three to four times this machine's: under 12 there is about three here. */
+export const QUICK_SECONDS = 12;
+/** A change anywhere can break these two (an import cycle, a field a run has gained): the quick step and check-pr run them whatever their time. */
+export const GUARDS = Object.freeze(['tests/imports.test.js', 'tests/run.test.js']);
 /** Longer than that and still run: what catches a slip nothing quicker does (a field given late, an event not listed, a sound that says it is over
  * when it is not, a role or structure of no class). */
-const ALWAYS = ['tests/shipshape.test.js', 'tests/soundevents.test.js', 'tests/mix.test.js', 'tests/matchups.test.js'];
+const ALWAYS = [...GUARDS, 'tests/shipshape.test.js', 'tests/soundevents.test.js', 'tests/mix.test.js', 'tests/matchups.test.js'];
 
 /** How long (seconds) the quick step gives a file `times` does not know: it may be a balance test of minutes. */
 export const UNTIMED_SECONDS = 30;
@@ -36,13 +39,15 @@ export const untimed = (files, times) => files.filter((f) => !(f in times) && !A
 export const lengthOf = (t) => t.flown ?? (Array.isArray(t) ? t.reduce((sum, [, s]) => sum + s, 0) : t);
 
 /**
- * The quick step's files, of the `names` in tests/: those `times` puts under three seconds, those it does not know yet,
+ * The quick step's files, of the `names` in tests/: those `times` puts under QUICK_SECONDS, those it does not know yet,
  * and those of ALWAYS whatever their time.
  */
 export function quickFiles(names, times) {
-  const quick = (f) => !notQuick(f) && (ALWAYS.includes(f) || lengthOf(times[f] ?? 0) < QUICK_SECONDS);
-  return partition(names.map((n) => `tests/${n}`)).main.filter(quick);
+  return partition(names.map((n) => `tests/${n}`)).main.filter((f) => isQuick(f, times));
 }
+
+/** Whether test file `f` is one the quick step runs: short enough or one it always runs, and no timing test or band. */
+export const isQuick = (f, times) => !notQuick(f) && (ALWAYS.includes(f) || lengthOf(times[f] ?? 0) < QUICK_SECONDS);
 
 /** `files` as package.json's `test` script runs them: all but `*?perf.test.js` together, then those one at a time. */
 export function partition(files) {

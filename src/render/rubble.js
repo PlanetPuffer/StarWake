@@ -31,7 +31,7 @@ if (aRock < uClouds) { // a cloud, that drifts apart once its rock has gone
   size *= smoothstep(11.0, 5.0, on * (0.7 + 0.6 * aOwn.z));
 } else { // thrown out as it broke
   p += normalize(aAt.xyz) * (6.0 + rock.w * 1.3) * (0.25 + 1.5 * aOwn.y * aOwn.y) * (1.0 - exp(-0.9 * on));
-  size *= pow(rock.w, 0.7) * step(0.0, age) * smoothstep(6.5, 2.2, on * (0.7 + 0.6 * aOwn.z));
+  size *= pow(max(rock.w, 0.0), 0.7) * step(0.0, age) * smoothstep(6.5, 2.2, on * (0.7 + 0.6 * aOwn.z));
 }`;
 
 /** The rubble of `sim`'s rocks: `object`, and the texture that places it, `rocks`; `burst(rock)` as one breaks, `update(time)` each frame. */
@@ -52,7 +52,8 @@ export function createRubble(sim) {
     rockOf.push(great.length + Math.floor(i / THROWN));
   }
   const data = new Float32Array(wide * 2 * 4), rocks = new THREE.DataTexture(data, wide, 2, THREE.RGBAFormat, THREE.FloatType);
-  great.forEach((a, i) => data.set([a.pos.x, a.pos.y, a.pos.z, a.radius], i * 4));
+  const stand = (a, i) => data.set([a.pos.x, a.pos.y, a.pos.z, a.radius], i * 4), stood = great.map((a) => a.pos.clone());
+  great.forEach(stand);
   for (let i = 0; i < wide; i++) data[(wide + i) * 4] = WHOLE;
   rocks.needsUpdate = true;
   const pieces = createPieces(rockOf.length, sim.plan.material, rng, {
@@ -77,6 +78,12 @@ export function createRubble(sim) {
     },
     update(time) {
       now = time;
+      for (let i = 0; i < great.length; i++) { // (an Ironmaw's intake drags rocks: their rubble goes along)
+        if (!great[i].alive || stood[i].equals(great[i].pos)) continue;
+        stood[i].copy(great[i].pos);
+        stand(great[i], i);
+        rocks.needsUpdate = true;
+      }
       pieces.update(time, sim.player.flight.position);
     },
     dispose() { pieces.dispose(); rocks.dispose(); },

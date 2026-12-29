@@ -84,6 +84,7 @@ import { createConvoyView } from './convoy.js';
 import { createDomes } from './domes.js';
 import { easeFlame, flameLength } from './flames.js';
 
+const ROCK_NEAR = 3; // units off a rock's sphere a hit is still on it: a bolt stops a little short
 const CRAWLER_PARTS = new Set(['crawlerrack', 'crawlergun']);
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const LEAN = 0.2, LEANS = 0.5; // a ship with an engine shot off lists this far to that side (radians), easing there in about this long (s)
@@ -912,7 +913,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
           entry.own.side = Math.sign(toLocal(entry.ship.flight, ev.pos).x); // which wing's plates it opens (a Starwake's)
         }
         if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
-        if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect, sim.plan.material);
+        if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect, sim.asteroids.some((a) => a.satellite === null && a.pos.distanceTo(ev.pos) < a.radius + ROCK_NEAR) ? sim.plan.material : null); // a rock's own stone, or the dust of a ground, a wreck or a hull
         else if (ev.shield && entry?.ship.lander) effects.sparks(landerShields.struck(entry.ship, ev.pos, sim.time), true, ev.effect); // on the shell round it, not on its hull
         else if (ev.shield && entry && !entry.ship.hidden && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.plan.radius, toLocal(entry.ship.flight, ev.pos));

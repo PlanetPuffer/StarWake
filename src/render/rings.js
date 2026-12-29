@@ -46,7 +46,7 @@ p = cameraPosition + mod(aAt - cameraPosition + ${WIDE / 2}.0, ${WIDE}.0) - ${WI
 float up = dot(p - uHub, uUp);
 p += uUp * ((fract(up / ${WIDE}.0) - 0.5) * ${2 * THICK}.0 - up);
 float out_ = length(p - uHub);
-size = (0.35 + 1.6 * pow(aOwn.x, 5.0)) * smoothstep(uSpan.x, uSpan.x + 30.0, out_) * smoothstep(uSpan.y, uSpan.y - 30.0, out_);`;
+size = (0.35 + 1.6 * pow(max(aOwn.x, 0.0), 5.0)) * smoothstep(uSpan.x, uSpan.x + 30.0, out_) * smoothstep(uSpan.y, uSpan.y - 30.0, out_);`;
 
 /**
  * The rings of `planet` (a sector plan's), of its colours `c0` to `c1`, its star at `starPos` and of `starColor`: `object`,

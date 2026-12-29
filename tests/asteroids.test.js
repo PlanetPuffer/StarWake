@@ -110,3 +110,16 @@ test('rubble keeps clear of its own rock, and no field is without the pieces a b
   assert.ok(thrown > 0 && rocks.image.width > clouds);
   dispose();
 });
+
+test("a rock that is dragged takes its rubble with it, and nothing is sent to the GPU for one that is not", () => {
+  const sim = createSim({ seed: 1 }), rubble = createRubble(sim), rock = sim.asteroids.find((a) => a.satellite === null && a.radius > 9);
+  rubble.update(1);
+  const sent = rubble.rocks.version;
+  rubble.update(2);
+  assert.equal(rubble.rocks.version, sent);
+  rock.pos.x += 100;
+  rubble.update(3);
+  assert.ok(Math.abs(rubble.rocks.image.data[0] - rock.pos.x) < 1e-3);
+  assert.ok(rubble.rocks.version > sent);
+  rubble.dispose();
+});

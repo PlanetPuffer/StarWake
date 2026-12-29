@@ -1,25 +1,23 @@
-// serve.mjs's save slots: started for real on a test port, with a temp saves folder and a stand-in page.
+// serve.mjs's save slots: started for real on a port of its own, with a temp saves folder and a stand-in page.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { request } from 'node:http';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSave } from '../src/platform/savefmt.js';
+import { startServe } from '../scripts/serve-child.mjs';
 
-const PORT = 5290 + (process.pid % 50);
-const base = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(join(tmpdir(), 'sw-save-'));
 const saves = join(dir, 'saves');
 const page = join(dir, 'page.html');
-let server;
+let server, port, base;
 
 const save = (name, credits, savedAt = 1000) => JSON.stringify(buildSave(name, { progress: { credits, best: credits * 2, side: 'terran', fleet: { wayfarer: {} } } }, savedAt));
 const put = (id, body, headers = {}, query = '') => fetch(`${base}/saves/${id}${query}`, { method: 'PUT', body, headers: { 'content-type': 'text/plain', ...headers } });
 /** A request with the path exactly as written (fetch would fold `..` away before it left). */
 const raw = (method, path, body = save('X', 1)) => new Promise((resolve, reject) => {
-  const r = request({ host: '127.0.0.1', port: PORT, method, path }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+  const r = request({ host: '127.0.0.1', port, method, path }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
   r.on('error', reject);
   r.end(method === 'GET' ? undefined : body);
 });
@@ -27,14 +25,8 @@ const list = async () => (await (await fetch(`${base}/saves`)).json()).saves;
 
 before(async () => {
   writeFileSync(page, '<main id="game">stand-in</main>');
-  server = spawn(process.execPath, ['serve.mjs'], {
-    env: { ...process.env, PORT: String(PORT), STARWAKE_SAVE_DIR: saves, STARWAKE_PAGE: page },
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.stdout.on('data', (d) => { if (String(d).includes('Starwake on')) resolve(); });
-  });
+  ({ child: server, port } = await startServe({ env: { STARWAKE_SAVE_DIR: saves, STARWAKE_PAGE: page } }));
+  base = `http://127.0.0.1:${port}`;
 });
 after(() => { server.kill(); rmSync(dir, { recursive: true, force: true }); });
 
@@ -126,7 +118,7 @@ test('a request under a foreign Host (DNS rebinding) is refused, and its page ca
   const hit = (method, path, host, origin) => new Promise((resolve, reject) => {
     const headers = { host };
     if (origin) headers.origin = origin;
-    const r = request({ host: '127.0.0.1', port: PORT, method, path, headers }, (res) => {
+    const r = request({ host: '127.0.0.1', port, method, path, headers }, (res) => {
       let t = '';
       res.on('data', (c) => { t += c; });
       res.on('end', () => resolve({ status: res.statusCode, text: t }));
@@ -134,12 +126,12 @@ test('a request under a foreign Host (DNS rebinding) is refused, and its page ca
     r.on('error', reject);
     r.end(method === 'PUT' ? save('Pwned', 1) : undefined);
   });
-  const evil = `evil.test:${PORT}`;
+  const evil = `evil.test:${port}`;
   assert.equal((await hit('PUT', '/saves/pwned', evil, `http://${evil}`)).status, 403);
   assert.equal((await hit('GET', '/saves', evil)).status, 403);
   assert.equal(existsSync(join(saves, 'pwned.json')), false);
   assert.doesNotMatch((await hit('GET', '/', evil)).text, /__starwakeSaves/);
-  assert.equal((await hit('GET', '/saves', `localhost:${PORT}`)).status, 200);
+  assert.equal((await hit('GET', '/saves', `localhost:${port}`)).status, 200);
 });
 
 test('a directory or unreadable entry in the folder cannot crash the server', async () => {

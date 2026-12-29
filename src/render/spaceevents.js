@@ -292,7 +292,7 @@ function createComet(sim, root, bake) {
       u.uOn.value = on;
       u.uRun.value = time * TRAIL_RUN;
     },
-    dispose() { forget(); if (--drawing === 0) core.letGo(); },
+    dispose() { forget(); lump.removeFromParent(); if (--drawing === 0) core.letGo(); },
   };
 }
 
