@@ -168,6 +168,31 @@ that meets a ship bursts on it, once; one that misses burns out. They can be sho
 squadmate gets one burst in four, with its warning. Rocks and hulks stop them. The wing is spent in about 7 s; the command drone's hull still
 has to be shot, so waiting wins nothing. **With the last one down the fight is won: nothing rams, and the lights go out** *(Ruling)*.
 
+## The fourth, and its warship
+
+*(The owner, 29 December 2026: "Yes to warship. Anything we can do at later stages? Or add a fourth commanding drone?", and "show me video of the
+fight of the fourth command drone". This takes the place of the end after the third's fall below, and of §6's "not its return".)*
+
+- **The third falls, and it looks won.** Every light goes out for 4.2 s. The bar still shows a quarter: it has had four shares from the start, so it never
+  says the fight is won, and it only falls. The comms say "That's three. They're going dark.", never that it is over.
+- **The fourth wakes.** It was adrift among them, dark: found and hurt there, it wakes at once. Bigger than the others, in four shields of armour, sealed for 5 s as at any
+  mark. Its order runs out and lights the drones again; 1.3 s later the launch ship is back beyond it and empties a drone for every one lost, never
+  more than the sector's number (180, 225, 270).
+- **The warship.** Bow first, as the racks empty, they build a ship about 290 long round it: frames of twelve drones, two turrets, a bridge and its mast, four engines. **Four drones
+  hold a sheet of armour between them.** A whole sheet stops a shot, which then strikes the nearest of the four; when one of the four dies the sheets it held go. So a
+  hole is torn by killing drones, with any weapon.
+- **It is always under way**: round you about 175 off, its side to you, after you when you leave it behind; it turns and rolls slowly.
+
+| Attack | Sign | Numbers | Your answers |
+|---|---|---|---|
+| **Broadside** | One side lights from bow to stern over 1.9 s, with BROADSIDE under the reticle; a wingman's is said in the comms | Three rows of guns straight off its beam, bow to stern in 0.45 s: 17 a bolt. Again after 4.6 s, 3.4 s once it is half hurt | Under it or over it; past an end; before the gap; behind a rock; shoot the lit guns |
+| **Small guns** | Each lights 0.5 s before | 5 a bolt, one each 0.55 s, at whoever its mark is; one each 0.14 s at one who has got inside the hull | Keep turning; do not stay inside |
+| **Some of its own, ramming** | As in "Coming to ram" | Six, at one who keeps 3.5 s where no side bears, while it has 60 or more | Boost aside |
+
+**Ways to its heart:** a hole you tore (it closes after 2.6 s, from what is least missed: the turrets, the bridge, the engines); amidships on the side that fires, which parts
+as its guns light and for 1.5 s after; up its stern, which is open. The heart is marked through any of them. With under 72% of the drones it was laid for, the ship is laid again for what is
+left: as long, its frames farther apart, its sheets wider. When its heart dies the lights go out from there along the hull and it comes apart: that is the end.
+
 # 6. The launch ship
 
 *(Proposal, question 3)* **It launches and leaves.** A plain long slab, about 400 long: flat flanks that are nothing but racks of six-sided

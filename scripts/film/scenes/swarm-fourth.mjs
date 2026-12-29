@@ -21,7 +21,7 @@ function alone() {
 function meet(ahead = 170) {
   inShip('wayfarer', { primary: 'pulse', secondaries: ['seeker', 'flak'] });
   boss('droneswarm', { n: 12, ahead: 380, sectorSeed: 77, mix: { kind: 'solo', wing: 0 } });
-  Object.assign(sim, { waveIndex: sim.waveTotal, phase: 'breather', phaseTimer: 1e9 }); // nobody else comes
+  Object.assign(sim, { waveIndex: sim.waveTotal - 1, phase: 'breather', phaseTimer: 1e9 }); // nobody else comes
   for (const rock of sim.asteroids) if (rock.pos.distanceTo(f.position) < 1200) rock.pos.y -= 4000;
   for (const e of [sim.boss, ...sim.boss.parts]) e.arrival = 0;
   s = sim.swarm;
@@ -91,7 +91,7 @@ export const SCENES = {
     /** The whole of it, from off its bow, drawing slowly down its side. */
     wide: { eye: () => { const on = t - (tale.wide ??= t); return s.at.clone().addScaledVector(s.way, 165 - 16 * on).addScaledVector(out(), 178).add(v(0, 52 - 7 * on, 0)); }, at: () => s.at.clone().addScaledVector(s.way, 8).add(v(0, 8, 0)) },
     /** From where you were as it lit: you go down under it, and what it fires comes by. */
-    dodge: { eye: () => { tale.from ??= f.position.clone().addScaledVector(out(), 62).addScaledVector(s.way, -26).add(v(0, 26, 0)); return tale.from; }, at: () => s.at.clone().lerp(f.position, 0.3) },
+    dodge: { eye: () => { tale.from ??= f.position.clone().addScaledVector(out(), 62).addScaledVector(s.way, -26).add(v(0, 26, 0)); return tale.from; }, at: () => s.at.clone().lerp(f.position, 0.5) },
     fight(built) {
       outside = built < 0.8 ? this.wide : null;
       const { side } = s.ship, c = s.fourth, { dmg } = c.ship;
