@@ -28,7 +28,7 @@ Theirs stands over a planet you attack: break its dish early and the first wave 
 - **58,000 for all**: beside the Hangar's 51,000, one outpost's 51,000, the Garage's 27,000. Eight runs that clear six sectors, every credit put in. All of Cairn is then 58,000 dearer.
 - It is bought in order, I to IV, on the base's screen, in a place of its own over the map *(Ruling: it needs no Homes, no Power station and takes none of the 26 places: any order can win)*.
 - **Where it stands** *(Ruling)*: 300 to the side of the way down and 60 over the sector's middle, fixed: `at(420)` plus 300 along the level way square to `GIANT` (`basespace.js`). Attacks come within 40 degrees of the giant's side and the cruiser within 83, so it is beside the fight, not in it, and stands in your view, 19 degrees to a side, as you
-  come out. By the constants the nearest lane passes 250 from its middle, your ships' way up 320, the Beacon's come in 330 away and the cruiser holds 600 off at the least. A test holds all of these, the rise, the dive and your place at 60 clear of level IV with its gun anywhere, over 200 seeds. The beat of the ships on guard (`BEAT.arc`, 1.1) stops short of it on its side.
+  come out. By the constants the nearest lane passes 250 from its middle, your ships' way up 320, the Beacon's come in some 300 away and the cruiser holds 600 off at the least. A test holds all of these, the rise, the dive and your place at 60 clear of level IV with its gun anywhere, over 200 seeds. The beat of the ships on guard would cross it when an attack comes from its side: a point of the beat within 220 of it is drawn again. Of the two sides square to `GIANT` it takes the one to your right as you come out.
 
 ## 2. What it does, in figures
 
@@ -53,7 +53,7 @@ some fall (base §13, "A fight of two forces"), so guns make it safer near the s
 
 **The great gun** (IV): three shots a fight *(Proposal)*, 10 s of gathering light before each, ready at 100, 150 and 200 s after you arrive, wherever you are.
 
-- **It fires where you hit** *(Ruling)*: at the last thing you or your wing hit within 10 s; with nobody firing it waits, and its shot is kept. So it adds nothing to what the base does alone.
+- **It fires where you hit** *(Ruling)*: at the last thing you or your wing hit within 10 s, a raider not counted; with nobody firing it waits, and its shot is kept. So it adds nothing to what the base does alone.
 - **You are above:** on the cruiser, the shot that was gathering is lost, and a tenth of its hull, shared over those of its `vital` parts that stand; on a dropship, a quarter of its hull.
 - **You are on the ground:** on a vehicle, and all within 35 of it: half their hull, and they stand still for 6 s. Never within 60 of a ship of yours or 45 of the wall.
 - **It cripples, it does not kill** *(Ruling)*: nothing it hits falls under a quarter of its hull. Who finishes a thing is paid for it, and the pilot's share holds.
@@ -64,7 +64,7 @@ some fall (base §13, "A fight of two forces"), so guns make it safer near the s
 
 - **The cruiser first.** Its `errand.mark` is the satellite till that is broken; then Cairn, as today. A shot that lands takes 300, times `difficulty.hull` as its hull and shield are, so the count is the same in every sector: the shield first, then the hull. Its shots come at the pace they have (every 20 s in space, every 30 in both). It can be spoiled at its gun as ever.
 - **Raiders:** two at a time at most, of those that are up and not on you *(Ruling: none are added: how strong an attack is never goes by what you built)*. Left alone two take 75 a minute off it (one number, `SAT_RAIDER`, on what their shots do to it; it grows as its hull does): over a whole assault one shot's worth.
-- **III and IV mend their shield** when no shot of the cruiser has hit for 45 s. Its shots come every 20 or 30 s, so left alone it never does: each one you spoil gives it back a shot's worth.
+- **III and IV mend their shield** when no shot of the cruiser has hit for 35 s. Its shots come every 20 or 30 s, so left alone it never does: each one you spoil gives it back a shot's worth.
 - **A raid** has no cruiser and cannot break it. **An attack on the ground alone:** nobody fights for the sky, it cannot be hurt; its alert and its great gun work.
 - **Broken, it is out for the rest of that fight:** dark, no guns, no berths, no alert; those in its berths fly out as they are. Its top level lies in pieces, some burn down through the air. **After the fight the level under it works again**, and the broken one is
   fixed for a quarter of its price or by the Builders' yard, as an outpost is. One level at the most is broken in an attack.
@@ -98,7 +98,7 @@ either way is chance), with stand-ins: a shot it takes is one more the tower sta
 
 - **So what gives way is the ships' shot,** by 0.92, 0.88, 0.88 and 0.85 at I to IV, for the 2, 3, 3 and 4 shots it takes, only in space and only while it stands. IV's was flown; I to III's are drawn from it by the shots they take. Taking ships out of the line instead leaves assaults too easy and loses sieges, which need every ship.
 - **Quicker repairs add nothing to a base with everything built:** those fights came out the same to the last figure. Sixteen are on duty and eight fly, so a mended ship only joins the end of a line. Over the usual base, whose four all fly, they change the fights but not how they end (sieges at 12, 12 fights: the base's part 16% before,
-  15 after). So a ship in a berth keeps its place among those up, no reserve takes it, and it is back in the fight as it leaves *(Ruling; not measured)*. Repairs are there to be seen and to keep ships by you, not for their strength; nobody should be sold a level on them.
+  15 after). So a ship in a berth keeps its place among those up, no reserve takes it, the duties are shared among those not in a berth, and it is back in the fight as it leaves *(Ruling; not measured)*. Repairs are there to be seen and to keep ships by you, not for their strength; nobody should be sold a level on them.
 - **The numbers to turn, in this order:** that share; then the shots it stands. Never the 18 to 20.
 - **On the ground** the base alone wins 20.3 and 19.3 of 24 today, the top of what is asked. The great gun waits for you, so only the ships already flying can add to that. If they do, fewer fly already.
 - **Average pilot, everything built:** 63 and 54% of the force his own at 8 and 12 today; 63 and 59% with IV's stand-ins: over the 40 asked. *Open:* with ships that weaker 1.0 and 1.7 things break in his fights (0.8 and 1.0 today), where skipping breaks 0.8 and 1.4: over the limit that going breaks no more, unless the shots the satellite takes make it good, which the stand-in cannot show. The guns and the great gun, which kill none of the force, leave that alone.
