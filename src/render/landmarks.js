@@ -1,14 +1,15 @@
 // The landmark on screen, drawn from the sim's own plan (see gen/landmarks.js): one flat-shaded, vertex-coloured mesh, or a relic (relics.js).
 // A bar is an eight-sided bar inside its spheres, each end closed by the dome of its end sphere: the bar's end is
-// drawn at that dome's rim, where the sphere crosses the end face, so the two share their corners; a ball is a ball; a wreck is the space hulks' own hull. So what is drawn is what the
+// drawn at that dome's rim, where the sphere crosses the end face, so the two share their corners; a ball is a ball; a wreck is one of space's dead warships (wrecks.js). So what is drawn is what the
 // sim meets, but for a helipad: a disc on the deck, too thin for spheres, drawn and not solid.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { barSpheres } from '../gen/landmarks.js';
-import { hulkGeometry } from './wrecks.js';
+import { hulkSide } from '../gen/hulks.js';
+import { hulkGeometry, hulkPaints, standHulk } from './wrecks.js';
 import { paint } from './sites.js';
 import { radialFog } from './fog.js';
-import { createRelic } from './relics.js';
+import { createRelic, fieldMaterial } from './relics.js';
 
 const SIDES = 8;
 const PAD_THICK = 1.2; // a helipad's disc is this thick…
@@ -45,9 +46,10 @@ function barParts(bar) {
   ];
 }
 
-/** The landmark (`sim.landmark`) as one geometry with position, normal and colour, in the world. */
+const WRECK_FILL = 0.34; // the share of its paint a crashed warship gives off, as the sea's does (relics.js)
+
+/** The landmark (`sim.landmark`), one built of bars and balls, as one geometry with position, normal and colour, in the world. */
 export function landmarkGeometry(landmark) {
-  if (landmark.wreck) return hulkGeometry(landmark.wreck);
   const colors = PAINT[landmark.kind].map((hex) => new THREE.Color(hex));
   const parts = [
     ...landmark.bars.flatMap((bar) => barParts(bar).map((geo) => paint(geo, colors[bar.trim]))),
@@ -70,8 +72,8 @@ export function createLandmark(sim, root, look = null) {
     root.add(relic.object);
     return { object: relic.object, paint: relic.paint, dispose() { root.remove(relic.object); relic.dispose(); } };
   }
-  const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-  const mesh = new THREE.Mesh(landmarkGeometry(sim.landmark), material);
+  const { wreck } = sim.landmark, material = wreck ? fieldMaterial(hulkPaints(hulkSide(wreck.seed)), { fill: WRECK_FILL }) : radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const mesh = wreck ? standHulk(new THREE.Mesh(hulkGeometry(wreck), material), wreck) : new THREE.Mesh(landmarkGeometry(sim.landmark), material);
   mesh.geometry.computeBoundingSphere();
   root.add(mesh);
   return {
