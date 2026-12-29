@@ -5,13 +5,16 @@ import { Vector3 } from 'three';
 
 /** Seconds between the end of one and the next; and after so long the same one may come again at the same ship with nothing else between. */
 export const TURNS = Object.freeze({ gap: 1.2, again: 9 });
-/** `on`: what is under way; `last`, `who`: the last thing she began and at whom; `ended`: when the last of these was over. */
-export const createTurns = () => ({ on: null, last: null, who: null, ended: -Infinity });
+/** `on`: what is under way; `last`, `who`: the last thing she began and at whom; `ended`: when the last of these was over;
+ * `before`: the last thing before what is under way, and at whom. */
+export const createTurns = () => ({ on: null, last: null, who: null, ended: -Infinity, before: { last: null, who: null } });
 
 /** Whether `what` may begin at `who` now, at `time`. */
 export const mayBegin = (turns, what, who, time) => turns.on === null && time - turns.ended >= TURNS.gap && (turns.last !== what || turns.who !== who || time - turns.ended >= TURNS.again);
 /** `what` begins at `who`. */
-export const begins = (turns, what, who) => { Object.assign(turns, { on: what, last: what, who }); };
+export const begins = (turns, what, who) => { Object.assign(turns, { before: { last: turns.last, who: turns.who }, on: what, last: what, who }); };
+/** What was under way is called off before it did anything: no turn was taken. */
+export const calledOff = (turns) => { Object.assign(turns, { on: null, ...turns.before }); };
 /** A blast of scrap or a salvo at `who` comes between two of the others. */
 export const between = (turns, what, who) => { if (turns.on === null) Object.assign(turns, { last: what, who }); };
 /** What was under way is over at `time`. */

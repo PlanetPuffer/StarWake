@@ -387,6 +387,7 @@ export function createOrdnanceView(scene, effects, max) {
           eggs.setMatrixAt(ne++, m);
           return;
         }
+        if (o.fuel) return; // a prison barge's fire drum: bargewave.js
         if (o.kind === 'mine') {
           const look = MINE_LOOKS[o.owner];
           const hunting = o.target !== null;

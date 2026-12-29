@@ -8,7 +8,7 @@ import { PLATE_UNIT, fireDrum, riotPlate } from '../gen/warships/bargesmall.js';
 import { createKit } from '../gen/shipkit/kit.js';
 import { FIRE_DRUMS } from '../sim/bargefuel.js';
 import { PLATE, plateStands } from '../sim/bargeriot.js';
-import { createMoves } from './kitmoves.js';
+import { createMoves } from '../gen/shipkit/motion.js';
 import { shipMaterial } from './kitship.js';
 
 const PLATES = 24, DRUMS = 2 * RACK.holds; // the most of each: a line's plates standing and dropped; a rackful and those out
@@ -34,9 +34,9 @@ void main() {
   vec2 q = vP * 2.4 + vec2(s, s * 1.7 - uTime * 1.5);
   float w = lump(q + 1.6 * lump(q * 0.8 + uTime * 0.5)), n = 0.62 * w + 0.38 * lump(q * 2.6 - vec2(0.0, uTime * 1.9));
   float body = 1.0 - r + (n - 0.5) * 1.05 - 0.12 * vP.y, flame = smoothstep(0.12, 0.62, body), heart = smoothstep(0.5, 1.0, body);
-  vec3 tone = mix(vec3(0.5, 0.07, 0.01), vec3(1.7, 0.55, 0.09), flame); tone = mix(tone, vec3(2.6, 1.7, 0.75), heart);
+  vec3 tone = mix(vec3(0.3, 0.04, 0.006), vec3(0.95, 0.3, 0.04), flame); tone = mix(tone, vec3(1.25, 0.72, 0.24), heart);
   float cover = smoothstep(0.02, 0.3, body) * vLook.y;
-  gl_FragColor = vec4(tone * cover * (0.35 + 0.85 * flame), cover * 0.5);
+  gl_FragColor = vec4(tone * cover * (0.35 + 0.85 * flame), cover * 0.85);
 }`;
 
 const _m = new Matrix4(), _q = new Quaternion(), _turn = new Quaternion(), _s = new Vector3(), _a = new Vector3(), _ahead = new Vector3(), ACROSS = new Vector3(1, 0, 0), ONTO = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);

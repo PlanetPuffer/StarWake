@@ -9,7 +9,7 @@ import { DRUM, RADII, UNIT } from '../gen/warships/bargelayout.js';
 import { bears, clearLine, mouthOf } from './bargebeam.js';
 import { shipHit, stageOf } from './boss.js';
 import { holdMark, markFor, restAfter, showsTill, spend } from './bossquarry.js';
-import { begins, between, hemmed, mayBegin } from './bargeturns.js';
+import { begins, between, calledOff, hemmed, mayBegin } from './bargeturns.js';
 import { barrel } from './pivots.js';
 import { turnToward } from './steer.js';
 
@@ -103,6 +103,7 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
       r.winds = restAfter(ship, what, CORKSCREW.every[stage - 1], sim.time, CORKSCREW.tell);
       if (screw.mode !== 'flies') {
         screw.mode = 'rest';
+        calledOff(ai.turns);
         r.part.ai.turned = Math.atan2(Math.sin(r.part.ai.turned), Math.cos(r.part.ai.turned)); // back the short way
       }
     }

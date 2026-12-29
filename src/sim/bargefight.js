@@ -9,7 +9,7 @@ import { bears, clearLine, mouthOf } from './bargebeam.js';
 import { createBroadside, stepBroadside } from './bargebroadside.js';
 import { createFuel, stepFuel } from './bargefuel.js';
 import { createLine, stepRiot } from './bargeriot.js';
-import { begins, between, createTurns, hemmed, mayBegin, over } from './bargeturns.js';
+import { begins, between, calledOff, createTurns, hemmed, mayBegin, over } from './bargeturns.js';
 import { stageOf } from './boss.js';
 import { beatAfter, holdMark, markFor, pointsAt, restAfter, spend } from './bossquarry.js';
 import { createRockets, screwOn, stepRockets } from './bargerockets.js';
@@ -214,7 +214,10 @@ function stepBeam(ship, sim, dt, io) {
     wait ??= restAfter(ship, 'hold', H.every[stageOf(ship) - 1], sim.time, H.tell);
     if (beam.held || why === 'miss') beam.fade = FADES.has(why) ? 1 : 0;
     if (beam.held) told(ai, 'free', beam.held.flight.position, beam.held, { why });
-    else if (beam.mode !== 'rest') told(ai, 'lost', beam.from, beam.who, { why });
+    else if (beam.mode !== 'rest') {
+      told(ai, 'lost', beam.from, beam.who, { why });
+      if (why !== 'miss') calledOff(ai.turns);
+    }
     if (beam.mode !== 'rest' && why !== 'blocked') spend(ship, 'hold');
     rest(beam, wait);
   };

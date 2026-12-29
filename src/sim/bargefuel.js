@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import { RACK, UNIT } from '../gen/warships/bargelayout.js';
 import { stageOf } from './boss.js';
 import { holdMark, markFor, restAfter, showsTill, spend } from './bossquarry.js';
-import { begins, hemmed, mayBegin } from './bargeturns.js';
+import { begins, calledOff, hemmed, mayBegin } from './bargeturns.js';
 
 /**
  * From stage `from`, one lot every `every` by stage, at one from `near` to `reach` astern of her rack, no farther off the line astern than `cone` of that and `beside`. The rack rattles `tell` seconds,
@@ -72,6 +72,7 @@ export function stepFuel(ship, sim, dt, io, { told, turnOf }) {
     if (fuel.out.length > 0) showsTill(ship, 'fuel', sim.time + F.rolls);
     fuel.wait = restAfter(ship, 'fuel', F.every[stage - 1], sim.time, F.tell);
     spend(ship, 'fuel');
+    if (fuel.mode === 'rattles') calledOff(ship.ai.turns); // before the first was off the rack
     Object.assign(fuel, { mode: 'rest', t: 0, who: null, fills: 0 });
   }
 }

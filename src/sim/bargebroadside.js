@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import { CELLS, FLANK, UNIT, WINDOWS } from '../gen/warships/bargelayout.js';
 import { stageOf } from './boss.js';
 import { holdMark, markFor, restAfter, showsTill, spend } from './bossquarry.js';
-import { begins, hemmed, mayBegin } from './bargeturns.js';
+import { begins, calledOff, hemmed, mayBegin } from './bargeturns.js';
 
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /**
@@ -59,6 +59,7 @@ export function stepBroadside(ship, sim, dt, io, { told, turnOf }) {
   /** It is over, or called off before it was laid. */
   const over = () => {
     if (b.next > 0) showsTill(ship, 'broadside', sim.time + FLIES);
+    else calledOff(turns);
     b.wait = restAfter(ship, 'broadside', B.every[stage - 1], sim.time, tell);
     spend(ship, 'broadside');
     Object.assign(b, { mode: 'rest', t: 0, who: null, laid: false, next: 0 });

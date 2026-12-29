@@ -130,8 +130,8 @@ function strand({ from, dir }, k, off, speed, winds, out) {
 }
 
 const RIOTERS = 9; // as many of her line as may ring at once
-const WINDOW = new Color(1.7, 0.72, 0.2), WHITE = new Color(2.6, 1.8, 0.9), PANE = { wide: 0.86 * UNIT, hair: 0.0016 }, FLASH = { wide: 6, tip: 1, near: 14, tail: 12 }, HALF = 1.3 * UNIT, GOES = 0.09;
-/** The windows of a broadside: each lit in its turn, white once the sheets are laid, and its shots' fire out of it. */
+const WINDOW = new Color(0.6, 0.24, 0.06), BRIGHT = new Color(0.85, 0.58, 0.28), WHITE = new Color(2.2, 1.5, 0.75), PANE = { wide: 0.86 * UNIT, hair: 0.0016 }, FLASH = { wide: 6, tip: 1, near: 14, tail: 12 }, HALF = 1.3 * UNIT, GOES = 0.09;
+/** The windows of a broadside: each lit in its turn, whiter once the sheets are laid, and its shots' fire out of it. */
 function windows(b, { position, quaternion }, light) {
   if (b.mode === 'rest') return;
   const { tell, stands, rounds, apart } = BROADSIDE;
@@ -142,7 +142,7 @@ function windows(b, { position, quaternion }, light) {
     if (lit <= 0 || dark > 0.35) continue;
     const laid = Math.max(0, Math.min(1, (b.t - tell + stands) / 0.15)), strong = Math.min(1, lit / 0.12) * (0.5 + 0.5 * laid) * (dark > 0 ? 1 - dark / 0.35 : 1);
     _z.set(w.at[0] * UNIT + b.side * 4, w.at[1] * UNIT, w.at[2] * UNIT).applyQuaternion(quaternion).add(position);
-    light.add(_a.copy(_z).sub(_y), _b.copy(_z).add(_y), _c.copy(WINDOW).lerp(WHITE, laid), strong, PANE);
+    light.add(_a.copy(_z).sub(_y), _b.copy(_z).add(_y), _c.copy(WINDOW).lerp(BRIGHT, laid), strong, PANE);
     const since = fired - apart * Math.min(rounds - 1, Math.floor(fired / apart));
     if (fired >= 0 && since < GOES) light.add(_z.addScaledVector(_x, FLANK), _b.copy(_z).addScaledVector(_x, 46), WHITE, 1.3 * (1 - since / GOES), FLASH);
   }
