@@ -47,6 +47,8 @@ export const TURNS = 1;
 
 /** The next place before your army has no gun left, one of them at least broken by you, your wing or a bombing run you earned: whoever of theirs is on the ground gives ground for so long (s), and yours pushes on without a halt till it has it (warsquads.js `presses`). The same as the one before it falls, if you had broken it already. */
 export const OPENED = 22;
+/** …and for each post of theirs broken so, wherever it is, so many squads more of yours come than the waves have, as there is room. */
+export const MORE = 1;
 
 const PAST = 24;                 // they go this far past the mast of the place they are to take
 const LINES = [16, 52, 105, 180], DEEP = 28; // so far behind its first line the squads that stand there as it begins do, and up to so much more
@@ -417,7 +419,10 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       const yours = by ?? (ship.bombedAt === sim.time ? 'wing' : null), p = postOf(ship); // (what a bombing run you earned breaks is yours)
       if (p?.side === theirs) {
         p.opened ||= yours === 'player' || yours === 'wing';
-        if (p === asked.next && !guarded(p)) { words.say(SAID.open); gives(p); }
+        if (!guarded(p)) { // (its last gun: this can be so only once)
+          if (p.opened) armies[0].forces.more(MORE);
+          if (p === asked.next) { words.say(SAID.open); gives(p); }
+        }
       }
       if (worths.has(ship.id)) reckoning.fell(worths.get(ship.id) + aboard, yours, sim.time);
     },

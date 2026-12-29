@@ -5,7 +5,7 @@ import { createRng } from '../src/core/rng.js';
 import { DRY, createReckoning } from '../src/sim/warend.js';
 import { PACE, SQUAD, createForces, forcesOf } from '../src/sim/warforces.js';
 import { thirdsAt } from '../src/sim/vehicles.js';
-import { ARMY, FIRE, OPENED } from '../src/sim/groundwar.js';
+import { ARMY, FIRE, MORE, OPENED } from '../src/sim/groundwar.js';
 import { SAID } from '../src/sim/warwords.js';
 import { warSim } from './groundwarkit.js';
 import { DT, controls, landed } from './simkit.js';
@@ -83,6 +83,20 @@ test('a wave there is no room for goes on arriving as room is made', () => {
   assert.ok(sent.length === 7);
 });
 
+test('squads more than the waves have come one after another as there is room, whatever wave is on, and count as still to come', () => {
+  const sent = [], f = createForces([2, 2], { thirds: thirdsAt(5), rng: createRng(1), has: () => false, told() {}, send: (kinds, w) => { sent.push(w); return true; } });
+  let room = 0;
+  f.begin();
+  f.more(2);
+  assert.equal(f.left, 4);
+  const run = (seconds) => { for (let t = 0; t < seconds; t += 0.1) f.step(0.1, 6, room); };
+  run(5);
+  assert.deepEqual(sent, [0, 0], 'no room, nobody more');
+  room = 6;
+  run(5);
+  assert.deepEqual([sent.length, f.left], [4, 2]);
+});
+
 test('won with no place of theirs left, or their army spent and no gun of theirs standing; lost as your first place falls', () => {
   const yours = 'compact', theirs = 'hegemony', of = () => createReckoning({ yours, theirs, squads: 2, stands: 4 });
   const at = (more) => ({ held: (s) => (s === yours ? 2 : 2), spent: () => false, guarded: true, home: yours, ...more });
@@ -143,7 +157,7 @@ test('won by breaking their army, the places nobody holds turn yours one after a
   assert.ok(all.filter((e) => e.type === 'callout').every((e) => !SAID.taken.includes(e.text)), 'none of them is told by itself');
 });
 
-test('a post you broke opens its place: theirs falls back from it, yours goes on without a halt and fires harder, till no such place is before it; one your army broke by itself does nothing of it', () => {
+test('a post you broke opens its place: theirs falls back from it, yours goes on without a halt and fires harder, one squad more of yours comes, till no such place is before it; one your army broke by itself does nothing of it', () => {
   for (const by of ['player', 'cover']) {
     const sim = warSim({ seed: 3, role: 'attack' }), g = sim.groundFight, [mine, theirs] = g.armies, [, next, after] = g.places, yours = by === 'player';
     sim.invincible = true;
@@ -151,7 +165,9 @@ test('a post you broke opens its place: theirs falls back from it, yours goes on
     run(8);
     const breaks = (p) => { for (const e of [p.gun, p.bunker]) { e.alive = false; g.fell(e, by); } }, shot = () => g.takes(theirs.driven.list.find((v) => v.ship.alive && !(v.ship.spottedAt > 0)).ship, mine.driven.list[0].ship.id);
     const dug = theirs.driven.list.some((v) => v.war.dug);
+    const left = mine.forces.left;
     breaks(next);
+    assert.equal(mine.forces.left, left + (yours ? MORE : 0), 'a squad more of yours for it');
     assert.equal(theirs.squads.every((s) => s.order === 'yield' && s.left === OPENED), yours, by);
     run(1);
     assert.equal(mine.presses, yours);

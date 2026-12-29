@@ -41,6 +41,7 @@ export function forcesOf(role, sector) {
  */
 export function createForces(counts, { thirds, rng, pace: { apart, ...pace } = PACE, comesIn = COMES_IN, drops = 0, has, send, told }) {
   const sent = Object.fromEntries(thirds.map((kind) => [kind, 0])), owed = [], alike = [];
+  let extra = 0; // squads that come besides the waves (`more`)
   let again = 0; // s till one that found no ground is tried again
   /** The third of the next squad of wave `w`: of those that come by then the one that has come least, the newest first. */
   function third(w) {
@@ -73,13 +74,16 @@ export function createForces(counts, { thirds, rng, pace: { apart, ...pace } = P
   return {
     waves,
     /** How many squads are still to set out. */
-    get left() { return waves.left / SQUAD + owed.length; },
+    get left() { return waves.left / SQUAD + owed.length + extra; },
+    /** `n` squads more than the waves have, of the kinds of the wave that is on, one after another as there is room beside those of the waves. */
+    more(n) { extra += n; },
     /** The first wave, all of it at once. */
     begin() { while (waves.wave === 0 && waves.next !== null) waves.step(0, Infinity, () => true); goes(); },
     /** A step of `dt`, with `standing` of its vehicles' places left and room for `room` more. */
     step(dt, standing, room) {
       const due = owed.length * SQUAD;
       waves.step(dt, standing + due, (count) => room >= due + count);
+      if (extra > 0 && due === 0 && owed.length === 0 && room >= SQUAD) { extra--; owed.push({ w: Math.max(1, waves.wave), flown: false }); }
       again -= dt;
       if (again <= 0) goes();
     },
