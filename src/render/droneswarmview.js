@@ -214,7 +214,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
 
   /** The white light over drone `i` at `at`: an order on its way out, the cage's way out. */
   function signal(s, i, behind) {
-    if (s.state[i] >= 5) return s.tell[i]; // it blinks: it means to clamp on
+    if (s.state[i] >= 5) return s.state[i] === 5 ? s.tell[i] : 0; // it blinks: it means to clamp on
     if (s.state[i] === 4 || !s.commands[s.wing[i]].ship.alive) return 0; // no order reaches a fallen command drone's: its engines' light stands
     const F = s.formOf[s.wing[i]], since = ordered(s, s.wing[i], behind);
     let level = 0;

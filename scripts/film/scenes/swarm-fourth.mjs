@@ -109,7 +109,7 @@ const PARTS = [
     const { drones } = s.clamps, held = sim.swarm.dragOn(sim.player) < 1, was = tale.held ??= Infinity;
     if (held && was === Infinity) tale.held = t;
     say(drones.length && !held && tale.held === Infinity ? 'Beside the rings, a few blink: they mean to clamp on to your hull' : held ? 'On your hull they slow you' : tale.held < t ? 'Boost or roll, and they are off' : 'The rings again, with something new beside them');
-    outside = held || tale.held < t ? beside(you, () => nose().multiplyScalar(-24).add(v(9, 9, 0))) : null;
+    outside = held || tale.held < t ? beside(you, () => nose().multiplyScalar(26).add(v(12, 5, 0))) : null;
     const [i] = drones;
     fly(i === undefined || held ? f.position.clone().addScaledVector(nose(), 100) : v(s.px[i], s.py[i], s.pz[i]), { ease: 0.07, throttle: held ? 0.8 : 0.1, boost: tale.held < t - 1.6 && tale.held > t - 3 });
     return on < 11 && !(tale.held < t - 3.2);
@@ -164,7 +164,7 @@ const PARTS = [
 
 export const SCENES = {
   fourth: {
-    words: '', seconds: 54, hud: 'comms',
+    words: '', seconds: 51, hud: 'comms',
     get seat() { return !outside; },
     set: () => { meet(); part = 0; since0 = 0; },
     fly() {

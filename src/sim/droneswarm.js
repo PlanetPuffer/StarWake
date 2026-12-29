@@ -1537,7 +1537,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     _p.copy(GRIPS[clamps.spots[i]]).multiplyScalar(clamps.who.radius + 2.4).applyQuaternion(f.quaternion).add(f.position);
     px[i] = _p.x; py[i] = _p.y; pz[i] = _p.z;
     vx[i] = f.velocity.x; vy[i] = f.velocity.y; vz[i] = f.velocity.z;
-    tell[i] = 0.7;
+    tell[i] = 0.3;
   }
 
   /** The share of its cruising speed ship `e` is left with those on it. */

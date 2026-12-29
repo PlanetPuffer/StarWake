@@ -101,10 +101,10 @@ whole. Each tool's own header says more.
 - `node tests/tools/devilfishseen.mjs [--hands average,good] [--dodge] [--sector 10] [--seeds n] [--stage 3]`: what you see from the seat of each of the
   Devilfish's attacks, over many fights: whether its sign and its fire read, how far off it is and how much of the screen, its horns as they come again apart, for a change to
   where, when or how it begins one (see that file).
-- `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
+- `node tests/tools/swarmfight.mjs [landed|minute|lasts|seen] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
-- `npm run film -- swarm-fourth <out folder> --sound --mb 12`: the Swarm's last stage: the third command drone's fall, the fourth waking and the bar climbing, two of its rounds (the drill, the rings and those that clamp on), its warship built and each of its four attacks, its heart reached, 54 s.
+- `npm run film -- swarm-fourth <out folder> --sound --mb 12`: the Swarm's last stage: the third command drone's fall, the fourth waking and the bar climbing, two of its rounds (the drill, the rings and those that clamp on), its warship built and each of its four attacks, its heart reached, 51 s.
 - `node tests/tools/ghostjumps.mjs [--sector 5,8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--hands] [--both]`:
   how often a Ghost jumps in a fight, how often that is broken or it lacks the boost, and how long the fight lasts with its jump
   and without (`--both`), for a change to its numbers (see that file).
