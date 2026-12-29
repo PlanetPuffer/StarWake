@@ -12,8 +12,8 @@ import { SQUAD, forcesOf } from './warforces.js';
 
 /** The page of the battle. */
 export const FRONT_PAGE = 'frontline';
-/** Each page's vehicles as they are staged (vehicles.js kinds): the battle's a squad. */
-export const WAR_UNITS = Object.freeze({ [FRONT_PAGE]: ['tank', 'flaktank', 'tank'], bunker: ['bunker'], shieldvehicle: ['shield'], greatrockets: ['greatrockets'], arcgun: ['arcgun'], commandcrawler: ['crawler'] });
+/** Each page's vehicles as they are staged (vehicles.js kinds): the battle's a squad. (A site's concrete cover is the `bunker` of gen/sites.js.) */
+export const WAR_UNITS = Object.freeze({ [FRONT_PAGE]: ['tank', 'flaktank', 'tank'], postbunker: ['bunker'], shieldvehicle: ['shield'], greatrockets: ['greatrockets'], arcgun: ['arcgun'], commandcrawler: ['crawler'] });
 const PAGE_OF = new Map(Object.entries(WAR_UNITS).filter(([id]) => id !== FRONT_PAGE).map(([id, [kind]]) => [kind, id]));
 /** The page of a vehicle drawn as `design` (`hegemony field-shield`), or null: a tank has none of its own. */
 export const unitPage = (design) => PAGE_OF.get(design?.split(' ').at(-1).replace('field-', '')) ?? null;
@@ -32,7 +32,7 @@ export function unitPoints(id, k) {
 /** Page `id`'s vehicles of `side` stood on `sim`'s bare ground, side by side, their looks drawn from `rng`. */
 export function stageUnits(sim, id, side, rng) {
   WAR_UNITS[id].forEach((kind, i, all) => {
-    const e = sim.spawnGround('vehicle', (i - (all.length - 1) / 2) * APART, 0, rng.int(0, 0xffffffff), { objective: false, side, yaw: TURNED, body: planVehicle(rng, side, onField(side, kind), LARGER), paint: fieldPaint(side) });
+    const e = sim.spawnGround('vehicle', (i - (all.length - 1) / 2) * APART, 0, rng.int(0, 0xffffffff), { objective: false, side, yaw: TURNED, body: planVehicle(rng, side, onField(side, kind), kind === 'bunker' ? 1 : LARGER), paint: fieldPaint(side, kind) });
     e.dmg = createDamageable({ hull: unitHull(id), shield: 0 });
   });
 }

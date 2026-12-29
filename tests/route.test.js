@@ -188,7 +188,7 @@ test("the page styles a squadron's lines: its own in the ally colour, a defence'
   assert.equal(rule('wing'), 'ally');
   assert.equal(rule('boss'), 'danger');
   assert.equal(rule('finale'), 'boost');
-  assert.ok(!html.includes('data-kind="front"'), 'no rule left for the old front line kind');
+  assert.equal(rule('front'), 'boost', 'a battle on its planet\'s ground');
 });
 
 test("an offer that can't be bought is marked aria-disabled, not disabled, so a keyboard buyer keeps its focus", () => {

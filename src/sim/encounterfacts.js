@@ -278,7 +278,7 @@ const ENTRIES = {
     name: 'Front line', description: 'Two armies fight for five places. Break what holds a place and your side takes it. Your guns fire at what you hit. Left alone, you lose.',
     tip: 'Dive on the gun and the bunker of the next post. The five marks at the top say who holds what.',
   },
-  bunker: {
+  postbunker: {
     name: 'Bunker', description: 'It holds a post beside a flak gun: a low block with two quick guns that turn on whoever is near, tanks or you. It fires only the way it faces, along the strip.',
     tip: 'Come at it from the side or from behind. Explosives crack it. With it and its flak gun gone your tanks take the post.',
   },

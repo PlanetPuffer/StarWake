@@ -96,7 +96,7 @@ const HELD = {
     walkercore: 250,
     waybuoy: 241,
   },
-  'Ground war': { frontline: 1, bunker: 2, shieldvehicle: 3, greatrockets: 4, arcgun: 5, commandcrawler: 6 },
+  'Ground war': { frontline: 1, postbunker: 2, shieldvehicle: 3, greatrockets: 4, arcgun: 5, commandcrawler: 6 },
   Guards: {
     anvil: 20,
     fork: 10,
