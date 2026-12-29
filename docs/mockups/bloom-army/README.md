@@ -12,7 +12,10 @@ bone grown over a machine, whose joints, pistons and engines show at the seams.
 - `digging.js`, `ground.js`: the digger in, along, up and thrown out by a rocket; the ground it breaks, whose every piece stays in its own place.
 - `field.js`: Cairn's plain, the wall's guns and their fire, for both films. `dub.mjs`: what lays the game's sounds under either.
 - `sheet-1`: the pod, and the runner, the ram and the burrower in two makes. `sheet-3`: the three that shoot from the ground, the longhorn, the lobber and the sky guard.
-- `sky.js`, `sheet-2.js`: six middle-sized flyers, first drawings, set aside unfinished (the four doors still read as wings, the Crescent is not at its scale).
+- `sky.js`, `sheet-4`: the three middle-sized flyers, as the owner asked on 29 December: neither an animal nor a ship with shell on it, but a hull in a few
+  great parts that hang apart, held by light. The cradle carries a pod, the shutter is a roof over those on the ground, the striker hunts ships. A fifth of each at most is
+  found (a cargo keel and an engine; a broken shield ring; a cruiser's gun and an engine). Its two earlier tries, both turned down: animals in outline (the yoke, the visor,
+  the hammerhead) with a film's scenes, in commit 016c1e212; navy ships with shell on them were never kept. No film until the army's own direction is chosen.
 - `army-a.js`: the shellbacks, four legs under lapped pale plates, amber light. `army-b.js`: the blackhorns, not gone on with. `pod.js`: the pod, its crater, a jaw broken off.
 - `beast.js` (legs, joints, pistons, bells, jaws, lames) and `shellwork.js` (plates, horns, their light) are what they are drawn with.
 - `try.js`: the digger's moves in tiles, to look at while drawing.
