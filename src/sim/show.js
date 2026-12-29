@@ -17,6 +17,7 @@ import { SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { OPENING, showControls } from './showpilot.js';
+import { WAR_UNITS, stageUnits } from './warunits.js';
 
 export { OPENING };
 export const SHOW_LOOP = 40;   // a show restarts from its seed this often…
@@ -126,7 +127,8 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   const section = pilot ? 'Pilots' : SECTION.get(id);
   if (!section) throw new Error(`unknown encounter '${id}'`);
   const flies = id === 'grazer' || id === 'warden'; // the ships met only over a planet
-  const onGround = section === 'Ground' || flies;
+  const army = Object.hasOwn(WAR_UNITS, id ?? '');
+  const onGround = section === 'Ground' || army || flies;
   const rocks = id === 'derelict' ? [{ pos: [0, 0, -DERELICT_AT], radius: SATELLITE_MIDDLE, satellite: variant.design }]
     : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];
   // A type a side builds flies for the side it is staged for (its variant's), with what it guards, as that side's
@@ -157,6 +159,7 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
       const along = Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * ROW_GAP).sort((a, b) => Math.abs(a) - Math.abs(b));
       for (const x of along) sim.placeStructure(id, x, 0, 0);
     } else if (flies) stageGroup(sim, id, variant);
+    else if (army) stageUnits(sim, id, variant.holder, createRng(hashSeed('encounter show', id, variant.key)));
     else {
       sim.spawnGround(id, 0, 0, variant.look, { objective: false });
       (PATIENTS[id] ?? []).forEach((role, k) => {

@@ -452,7 +452,7 @@ export function arrivalMessage(sim, opens = false) {
   if (sim.snare) return { news: news('bad', 'SNARED · BREAK ITS THREE CLAWS') };
   const where = whereText(sim);
   const role = isSquadron(sim.mix) && !sim.duel ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
-  const kind = sim.stage === 'space' && !sim.baseFight ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound', 'standoff', 'lastwatch', 'starwake'].includes(sim.mission?.kind) ? (sim.mission.kind === 'lastwatch' ? 'THE LAST WATCH' : sim.mission.kind === 'starwake' ? (sim.starwake.waits ? 'THE GATE' : MARKS) : sim.mission.kind.toUpperCase()) : null;
+  const kind = sim.front ? (sim.terrain ? 'FRONT LINE' : 'FRONT LINE BELOW') : sim.stage === 'space' && !sim.baseFight ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound', 'standoff', 'lastwatch', 'starwake'].includes(sim.mission?.kind) ? (sim.mission.kind === 'lastwatch' ? 'THE LAST WATCH' : sim.mission.kind === 'starwake' ? (sim.starwake.waits ? 'THE GATE' : MARKS) : sim.mission.kind.toUpperCase()) : null;
   // `opens`: a fleet battle or a capital raid, whose own opening line says where it is (one line, not two).
   const head = opens ? undefined : sim.duel ? turn(SMALL, 'plain', 'SQUADRON DUEL', 'Break them before they break you') : kind ? turn(SMALL, 'plain', kind, where) : turn(SMALL, 'plain', `SECTOR ${sim.sector}`, placeLabel(sim));
   const lines = [];
@@ -544,6 +544,7 @@ function clearedBy(ev) {
   if (Object.hasOwn(CAPITAL_NAMES, ev.role)) return `${CAPITAL_NAMES[ev.role]} CRIPPLED`;
   if (ev.role) return `${BOSS_NAMES[ev.role]} DOWN`;
   if (ev.duel) return 'DUEL WON';
+  if (ev.front) return 'FRONT LINE WON';
   if (ev.held !== undefined) return `CAIRN HELD · ${ev.held > 0 ? ev.held : 'NOTHING'} BROKEN`;
   if (ev.groundHeld !== undefined) return ev.groundHeld ? 'LANDING FORCE DOWN' : 'NESTS LOST';
   return ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave or surface
@@ -818,6 +819,7 @@ export function messageFor(ev, sim) {
     case 'reservesOut': return reserveLine(ev, sim);
     case 'groupAway': return launchNews(ev, sim);
     case 'battleOpen': return { turn: turn(SMALL, 'plain', 'THE FLEETS CLOSE', `${shortName(sim.ship.side)} against ${shortName(ev.rival)}`) };
+    case 'warOver': return ev.how === 'lost' ? { turn: turn(BIG, 'bad', 'FRONT LINE LOST', 'No clear bonus') } : null; // (won, the clear says so)
     case 'battleOver':
       return ev.won ? null : { turn: turn(BIG, 'bad', 'BATTLE LOST', 'Your capital is down'), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
     case 'rocketLane': return ev.mate ? onMate(ev, sim, 'ROCKETS') : null;
@@ -934,7 +936,7 @@ export function messageFor(ev, sim) {
     case 'domeDown': return ev.guarding && !ev.yours ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;
     case 'objectiveDone':
       return { turn: turn(SMALL, 'good', sim.landing ? 'GROUND HELD' : 'TARGETS DOWN', `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}`) };
-    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : biomeBelow(sim) === GAS ? 'Destroy the targets on the works' : 'Destroy the ground targets') };
+    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : sim.front ? 'Two armies fight below' : biomeBelow(sim) === GAS ? 'Destroy the targets on the works' : 'Destroy the ground targets') };
     case 'gateOpen': // a warp hole opens on a lost battle, which has said so; a duel's way out says which it is
       if (ev.snare) return { news: news('good', 'WARP GATE OPEN') };
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };

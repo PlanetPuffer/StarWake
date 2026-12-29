@@ -72,6 +72,8 @@ import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './match
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { createBaseTerrain } from './baseground.js';
 import { DROPS_MOST, attackPay } from './baseattack.js';
+import { FRONT_WIN, frontPay } from './fronts.js';
+import { FRONT_PAGE, unitPage } from './warunits.js';
 import { tear, tornFrom } from './lander.js';
 import { tearLeg } from './stalkers.js';
 import { baseThink } from './baseships.js';
@@ -1372,6 +1374,7 @@ export function createSim({
     traffic: null,      // over a city: its flying craft, nobody's (see citytraffic.js)
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
+    front: sector?.front ?? null, // the battle on this planet's ground, over it too (see fronts.js), or null
     groundFight: null,  // whoever runs a fight on the ground, for what any of them is asked (its end, who comes, what is solid, what a kill is worth): over your base, `baseFight`
     baseFight: null,    // over your own base, the attack on it (see basefight.js), for what is the base's own: its tower, its ships
     landing: null,      // on a Bloom pilot's own ground, the landing force come down on it (see landingforce.js)
@@ -2283,7 +2286,10 @@ export function createSim({
   if (holdsMini) placeFort();
   if (ground && !home) placeWarden(); // (among what stands there)
   if (attack) sim.groundFight = sim.baseFight = onBase ? placeBaseFight() : placeBaseSpace();
-  if (front) sim.groundFight = placeGroundWar();
+  if (front) {
+    sim.groundFight = placeGroundWar();
+    defeat(FRONT_PAGE); // its page is open once you have flown over one
+  }
   const wreckInside = deadShip && createWreckInside(sim, deadShip, {
     id: () => nextId++, rng: createRng(seed).fork('dead ship guns'), radius: BOLT_RADIUS, spread: spreadDirection, emit,
     targets: () => foesOf('enemy', 'wreck').filter((s) => !s.unseen && !s.hidden && !s.mount), // whom its bolts can hurt
@@ -6005,12 +6011,12 @@ export function createSim({
       return;
     }
     sim.groundFight?.fell(ship, by);
-    if (by && sim.groundFight) payForce(ship);
+    if (sim.groundFight && (by || front)) payForce(ship); // (a bombing run you earned is nobody's, and two armies' battle knows it)
     const wasPaid = paidFor(ship); // a part in a place already paid pays and drops nothing
     // A boss that is only its bodies (a Swarm) was killed as they were: its fall is that boss defeated, no kill of its own.
     const fall = Boolean(ROLE_STATS[ship.role].bodies);
     if (by === 'player') {
-      defeat(ship.role, ship.side);
+      defeat((ship.role === 'vehicle' && unitPage(ship.plan.design)) || ship.role, ship.side);
       if (!fall) {
         const f = player.flight;
         if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
@@ -6883,10 +6889,10 @@ export function createSim({
    * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace; a woken wreck WAKE_SCORE of
    * its POINTS, rounded. A ship of a boss-less sector's final wave pays FINALE_PAY of that, rounded, and the lead the
    * final wave was given as a plain ship (the boss odds design, Built). One of many has its share of it alone (its `raider`'s, baseraiders.js). A part pays once a place:
-   * one in a place already paid (a socket's rebuild) pays nothing.
+   * one in a place already paid (a socket's rebuild) pays nothing, nor does what is paid by its share of a battle on the ground (payForce).
    */
   function pointsOf(ship) {
-    if (paidFor(ship)) return 0;
+    if (paidFor(ship) || ship.byShare) return 0;
     const scale = payScaleOf(ship);
     if (scale) return Math.round(POINTS[ship.role] * scale);
     const points = ship.raider ? Math.round(POINTS[ship.role] * ship.raider.paysShare) : ship.woken
@@ -11578,7 +11584,7 @@ export function createSim({
         else if (climbsAway() && player.flight.position.y > terrain.ceiling) leaveLeg(false);
         return;
       }
-      if (front) return void (sim.groundFight.over && openGate(false, { pos: sim.groundFight.wayOut, normal: null }));
+      if (front) return void (sim.groundFight.over && frontOver());
       if (stage === 'surface' && endsOnSurface && (!sim.objective || sim.objective.done)) clearSurface();
       else if (stage === 'surface' && !endsOnSurface && player.flight.position.y > terrain.ceiling) leaveLeg(false);
       else directSurface(dt);
@@ -12311,20 +12317,30 @@ export function createSim({
     openGate();
   }
 
+  /** The battle on the ground is over: won, the clear with the half of its pay that is for winning, and the supply drop; lost, nothing but the gate, which opens over your end of the strip either way. */
+  function frontOver() {
+    const { over, wayOut } = sim.groundFight;
+    if (over === 'won') {
+      payClear(Math.round(10 * frontPay(sim.sector) * FRONT_WIN), null, null, { front: true });
+      deliver(supplyKind(), 'boss');
+    }
+    openGate(false, { pos: wayOut, normal: null });
+  }
+
   /** A hit on a dropship over your base may bring something off it; its deck takes its load down with it. */
   function tearLander(ship, pos, amount, by) {
     const part = tear(ship, pos, amount);
     if (!part) return;
     emit({ type: 'landerTorn', id: ship.id, part, ...tornFrom(ship, part) });
     const share = part === 'deck' ? sim.groundFight.spill(ship, by) : 0;
-    if (by === 'player' || by === 'wing') payShare(share);
+    if (front || by === 'player' || by === 'wing') payShare(share);
   }
 
-  /** The other half, shared over the dropships and vehicles you or your wing destroy; what your base's guns do pays nothing. */
+  /** The other half, shared over what you or your wing destroy of their force; what your base's guns or your army do pays nothing. */
   function payForce(ship) {
     payShare(sim.groundFight.worth(ship));
   }
-  function payShare(share) { if (share > 0) sim.score += Math.round(10 * attackPay(sim.sector, attack.size) * (1 - ATTACK_WIN) * share); }
+  function payShare(share) { if (share > 0) sim.score += Math.round(10 * share * (attack ? attackPay(sim.sector, attack.size) * (1 - ATTACK_WIN) : frontPay(sim.sector) * (1 - FRONT_WIN))); }
 
   /** This leg of a planet sector is over: down into the atmosphere (`entering`) or up out of it. */
   function leaveLeg(entering) {

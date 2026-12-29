@@ -440,7 +440,8 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  */
 function sectorSim(r, { biome, walker, airfield } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
-  const own = runShip(r), made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
+  const own = runShip(r), { front } = options.sector;
+  const made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
 }
 
@@ -448,7 +449,15 @@ function sectorSim(r, { biome, walker, airfield } = {}) {
 function buildSector(options) {
   visit = null;
   show(sectorSim(run, options), null, onBase(run) ? base : null); // a fight restarted (debug) is over your base still
+  noteFront();
   announceSector();
+}
+
+/** The first battle on the ground of a save says how one is won: once over one, it has been said. */
+function noteFront() {
+  if (progress.fronts || !sim.front || !sim.terrain) return;
+  progress = { ...progress, fronts: true };
+  saveProgress();
 }
 
 /** The other place of an attack on your base, made a part of a frame further, or (`hurry`) to the end: whole, you are in it, out of the clouds. */
@@ -1887,7 +1896,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
 const WAR_ROLES = ['push', 'attack', 'defend'];
 /**
  * Debug: two armies on a desert under you (or on `biome`'s ground) (sim/groundwar.js), yours and the other navy's, `role` as WAR_ROLES (pressed again there: the next). A pilot of no navy flies for the Compact.
- * A great walker leads theirs from sector 5 (`walker`: false for none, or its shape). No battle pays yet (what you shoot down in it counts in the run as anywhere, and so does the side), and N leaves it.
+ * A great walker leads theirs from sector 5 (`walker`: false for none, or its shape). It pays and counts in the run as one a run deals, and N leaves it.
  */
 function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = true, biome = 'desert') {
   if (!sim.player.alive) return;
@@ -1895,7 +1904,7 @@ function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = 
   run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   const options = sectorOptions(run), own = runShip(run);
   show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on, walker, first: !progress.fronts } } }), null);
-  if (!progress.fronts) { progress = { ...progress, fronts: true }; saveProgress(); }
+  noteFront();
   hud.clear();
   hud.debug(`GROUND WAR: ${on.toUpperCase()}`);
 }
@@ -2530,7 +2539,7 @@ window.starwake = {
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
   /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none); `sold`: as if it were for sale. */
   satellite(level, broken = false, sold = false) { SATELLITE.forSale ||= sold; debugSat = level ? { level, ...(broken && { broken }) } : null; },
-  /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES, `walker` a great walker's shape (walkerplan.js), or false for none. */
+  /** Debug (the same): the two armies (Tab+PgUp), `role` as fronts.js FRONT_PLACES, `walker` a great walker's shape (walkerplan.js), or false for none. */
   groundWar(role, sector, walker, biome) { debugGroundWar(role, sector, walker, biome); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
   anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 }, due: run.sector + 1 }; return Boolean(run.base); },
@@ -2556,7 +2565,7 @@ window.starwake = {
     this.settleJump();
     if (!liveRun() || !sim.player.alive || !Number.isInteger(n) || n < 1) return false;
     const pool = bossPool(n).filter((id) => BOSS_DRAW[id] > 0);
-    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, ...changes });
+    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, front: null, ...changes });
     buildSector();
     return true;
   },

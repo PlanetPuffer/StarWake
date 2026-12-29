@@ -13,6 +13,7 @@ import { CONVOY_SIZE } from '../sim/escort.js';
 import { capitalOf } from '../sim/yourcapital.js';
 import { battleDesign } from '../sim/battle.js';
 import { battlePay, bossPay } from '../sim/bosspay.js';
+import { FRONT_WORDS, frontPay } from '../sim/fronts.js';
 import { INCURSION_PAY, bloomHeld } from '../sim/territory.js';
 import { BASE_NAME } from '../sim/base.js';
 import { SIZES, attackPay, knownOf, seenSooner } from '../sim/baseattack.js';
@@ -123,7 +124,7 @@ const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER', beac
 
 /**
  * What a card's sector ends in: its boss and what it pays (see bosspay.js bossPay), or with none (the boss odds design,
- * §5) its elite-led final wave, or a planet's its surface; a capital raid's ship, a fleet battle's rival capital and what winning pays (see
+ * §5) its elite-led final wave, or a planet's its surface or the battle on it (fronts.js) and the most it pays; a capital raid's ship, a fleet battle's rival capital and what winning pays (see
  * bosspay.js battlePay), or an objective's stake (an escort's convoy, a defend's station or an intercept's courier, and
  * its bonus).
  */
@@ -136,6 +137,7 @@ function bossLine(card, sector) {
     const what = card.mix.kind === 'escort' ? `${CONVOY_SIZE} FREIGHTERS` : `THE ${CHARGE[card.mix.kind]}`;
     return { kind: 'stake', text: `${what} · ${scoreText(objectiveBonus(sector))} CREDITS AT STAKE` };
   }
+  if (card.front) return { kind: 'front', text: `FRONT LINE: ${FRONT_WORDS[card.front.role].toUpperCase()} · UP TO ${scoreText(frontPay(sector))} CREDITS` };
   if (!card.boss) return card.planet ? { kind: 'surface', text: 'NO BOSS · ENDS ON THE SURFACE' } : { kind: 'finale', text: 'NO BOSS · ELITE-LED FINAL WAVE' };
   return { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]} · ${scoreText(bossPay(card.boss, sector))} CREDITS` };
 }

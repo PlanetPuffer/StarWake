@@ -162,3 +162,11 @@ test("a squadron duel's card says so, how many of each side, and that it ends wh
     { kind: 'finale', text: 'ENDS WHEN A SQUADRON BREAKS' },
   ]);
 });
+
+test('a battle on a planet\'s ground: what it is for you and the most it pays, in place of the boss, and that two waves come first', () => {
+  const text = (role) => cardLines(card(0, { planet: true, biome: 'forest', boss: null, spaceWaves: 2, front: { theirs: 'hegemony', role } }), 5).map((l) => l.text);
+  assert.ok(text('attack').includes('FRONT LINE: ATTACK · UP TO 675 CREDITS'), text('attack').join('\n'));
+  assert.ok(text('push').includes('FRONT LINE: BOTH ATTACK · UP TO 675 CREDITS'));
+  assert.ok(text('attack').includes('PLANET · FOREST · 2 WAVES, THEN DOWN'));
+  assert.ok(!text('attack').some((t) => t.startsWith('NO BOSS')));
+});

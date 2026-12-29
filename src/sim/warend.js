@@ -1,6 +1,6 @@
 // How a battle on the ground ends (the ground war design, §3): what each thing of theirs is worth of their whole force, who broke it,
-// and whether it is won, lost or run dry. It pays nothing and moves nobody: groundwar.js asks it once a step, and what the
-// sums are for is the run's.
+// and whether it is won, lost or run dry. It pays nothing and moves nobody: groundwar.js asks it once a step, and the
+// world pays by its sums.
 import { SQUAD } from './warforces.js';
 import { PLACES_OF } from './vehicles.js';
 

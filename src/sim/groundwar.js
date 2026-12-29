@@ -18,10 +18,9 @@ import { ARMS, YOUR_ARMS, createExchanges } from './warexchange.js';
 import { WAR_WALKER, createWarWalker } from './warwalker.js';
 import { createSquads } from './warsquads.js';
 import { APART as APART_BY, SAID, createWords, waveLine } from './warwords.js';
+import { FRONT_PLACES, frontGoal } from './fronts.js';
 import { Vector3 } from 'three';
 
-/** Whose the places are as it begins, from your end: yours, nobody's, theirs. */
-export const ROLES = Object.freeze({ attack: [1, 0, 4], push: [2, 1, 2], defend: [4, 0, 1] });
 /** A battle's vehicles are drawn, hit and driven this much larger than Cairn's: from 150 up those looked small. */
 export const LARGER = 1.25;
 /** The most of a side that drive at once (a heavy one counts as two: vehicles.js PLACES_OF). */
@@ -66,12 +65,12 @@ const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], shield: [], siegegun: K
 const _from = new Vector3(), _way = new Vector3();
 
 /**
- * The battle over `field` (gen/battlefield.js): `yours` and `theirs` the two navies, `role` one of ROLES. A great walker leads theirs where the field has a road for one. `world`: `{ sim, emit, spent, clear, arms, drawn(side, kind), vehicle(side, hull, x, z, yaw, body, paint), gun(side, x, z, yaw) (a post's flak gun) }` and what createWarAir asks for (its `sector` the place on the curve),
+ * The battle over `field` (gen/battlefield.js): `yours` and `theirs` the two navies, `role` one of FRONT_PLACES. A great walker leads theirs where the field has a road for one. `world`: `{ sim, emit, spent, clear, arms, drawn(side, kind), vehicle(side, hull, x, z, yaw, body, paint), gun(side, x, z, yaw) (a post's flak gun) }` and what createWarAir asks for (its `sector` the place on the curve),
  * as createBaseFight has them. `forces`: `{ yours, theirs (the squads of each wave), drops, pace, comesIn }` in place of what the role and the sector give (warforces.js). `first`: the pilot's first such battle, of which the comms say a little more. What a ground fight is asked it answers as that does (`sim.groundFight`).
  */
 export function createGroundWar(outside, { seed, sector, yours, theirs, role = 'push', field, forces: given = null, first = false }) {
   const words = createWords(outside.say, () => outside.sim.time), world = { ...outside, say: words.say }; // (its walker's and crawlers' lines wait their turn with the rest)
-  const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector), stage = stageOf(sector);
+  const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = FRONT_PLACES[role], thirds = thirdsAt(sector), stage = stageOf(sector);
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
   const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, opened: false, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
   const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, forces: null, skips: 0, alone: false, lasts: false, bar: null, slow: 1, shaken: 0, presses: false, ways: [{ from: 'end', points: null, breach: 0 }] }));
@@ -289,7 +288,10 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   const ofCrawler = (ship) => crawlers !== null && (ship.mount?.host ?? ship) === crawlers.list[0].ship;
   const sides = new Map(); // by id, the dead too: a shot outlives who fired it
   const worths = new Map(); // by id, what breaking one of theirs is worth
-  const known = (e, side, kind = null) => { sides.set(e.id, side); if (kind && side === theirs) worths.set(e.id, worthOf(kind)); return e; };
+  const known = (e, side, kind = null) => { sides.set(e.id, side); if (kind && side === theirs) { worths.set(e.id, worthOf(kind)); e.byShare = true; } return e; };
+  let paid = 0;
+  /** The share of their force that you and your wing have broken since it was last asked: what is to be paid for it. */
+  const earned = () => { const due = Math.min(1, reckoning.share) - paid; paid += due; return due; };
   let looked = 0;
   const lent = []; // what you hit a moment ago, which your wing may go for besides whoever flies (`forWing`: wing.js, and world.js for their shots)
   const gone = (list, dead) => { let n = 0; for (let i = 0; i < list.length; i++) if (!dead(list[i])) list[n++] = list[i]; list.length = n; };
@@ -388,7 +390,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     dropsLeft: () => 0,
     solid: [],
     /** What the goal line says; who holds what stands under it (ui/hud.js). */
-    goal: role === 'defend' ? 'HOLD YOUR POSTS' : 'TAKE THEIR POSTS',
+    goal: frontGoal(role),
     /** How far along the strip the line between the two armies runs: half way between their foremost tanks, and never past the foremost place of either. */
     get front() {
       const [a, b] = armies, long = (PLACES - 1) * APART;
@@ -417,13 +419,14 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       }
       return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, armies[0].presses ? FIRE.opened : FIRE.yours) : ofCrawler(ship) ? FIRE.crawler : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1) * (armies[0].lasts ? LAST_ONES : 1);
     },
-    worth: () => 0,
-    /** The deck of dropship `ship` is shot off it by `by`, and its load with it; it pays nothing yet. */
+    /** The share of their force to pay for, asked as anything is destroyed. */
+    worth: earned,
+    /** The deck of dropship `ship` is shot off it by `by`, and its load with it: the share of their force to pay for. */
     spill(ship, by) {
       const lost = drops.fell(ship, true);
       if (sideOf(ship.id) === theirs) reckoning.fell(lost, by, sim.time);
       if (lost) words.say(sideOf(ship.id) === theirs ? SAID.ferryShot : SAID.ferryLost);
-      return 0;
+      return earned();
     },
     fell(ship, by) {
       air.fell(ship, by);

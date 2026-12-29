@@ -74,7 +74,8 @@ function picture(c, k, to) {
     else if (p.world) {
       const [base, shade, look, mark] = WORLDS[p.world];
       world(p.x, p.y, p.r, look, [base, shade, mark], g);
-    } else if (p.path) node('path', { d: p.path, fill: p.fill }, g);
+    } else if (p.post !== undefined) node('rect', { x: p.x - 5, y: p.y - 5, width: 10, height: 10, fill: p.post ? TONES[p.post][1] : 'none', stroke: p.post ? TONES[p.post][1] : INK, 'stroke-width': 2 }, g);
+    else if (p.path) node('path', { d: p.path, fill: p.fill }, g);
     else shipAt(p, g);
   }
 }
