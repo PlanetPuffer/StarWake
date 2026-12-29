@@ -1,115 +1,102 @@
-// Wreck hulks: each piece of a dead capital ship is an eight-sided hull with
-// tapered ends, ribbed every other collision sphere and dotted with boxy
-// greebles. Every part stays inside the piece's collision spheres and the hull
-// fills them, so what you see is what you hit. One merged mesh per hulk.
+// The dead warships of a wreck field (their drawing: gen/shipkit/deadwarships.js): each hulk one mesh in the kit ships' own material, whole from
+// near and a plain drawing of the same ship from afar. Every part stays inside the hulk's collision spheres and nearly fills them, so what you
+// see is what you hit.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createRng } from '../core/rng.js';
+import { hulkSide } from '../gen/hulks.js';
+import { PAINTS, R, drawDeadWarship } from '../gen/shipkit/deadwarships.js';
+import { createKit } from '../gen/shipkit/kit.js';
+import { createMoves, restState } from '../gen/shipkit/motion.js';
+import { shipMaterial } from './kitship.js';
 
-const SIDES = 8;
-const HULL = 0.9; // hull radius, in sphere radii
-const END = 0.4; // how far the full-width hull runs past the end spheres' centres
-const NOSE = 0.85; // where the tapered end closes, past the end centres
-const RIB = 0.95, RIB_WIDTH = 0.12;
-const GREEBLE_BASE = 0.8, GREEBLE_TOP = 0.93, GREEBLE_HALF = 0.2; // keep the corners inside the sphere they sit on
-const HULL_SHADE = new THREE.Color(0x5a6068), RIB_SHADE = new THREE.Color(0x3f444b), GREEBLE_SHADE = new THREE.Color(0x7a7f86);
-const STRIPPED_SHADE = 0.55; // a stripped hulk's panels, this bright: scorched bare metal
-const UP = new THREE.Vector3(0, 1, 0);
+const NEAR = 8, SLACK = 1.12; // a hulk is drawn whole within this many of its radii of its nearest part, and stays so until this much farther
+const FILL = 0.2; // the share of its paint it gives off, so its shaded side is a ship and not a hole in the sky
 
-/** Paint every triangle of a non-indexed geometry `shade`, varied per panel by `rng`. */
-function paint(geometry, shade, rng) {
-  const count = geometry.attributes.position.count;
-  const colors = new Float32Array(count * 3);
-  const c = new THREE.Color();
-  for (let i = 0; i < count; i += 3) {
-    c.copy(shade).multiplyScalar(rng.range(0.75, 1.1));
-    for (let k = 0; k < 3; k++) c.toArray(colors, (i + k) * 3);
+/** A dead warship's paints, by which navy's it was. */
+export const hulkPaints = (side) => Object.fromEntries(Object.entries(PAINTS[side]).map(([name, hex]) => [name, new THREE.Color(hex)]));
+
+/** The geometry of hulk `wreck`, made in steps, in its own units (standHulk places it): `stripped`, as a Reaver leaves it; `fine` false, the plain one. */
+export function* hulkSteps(wreck, { stripped = false, fine = true } = {}) {
+  const k = createKit({ fine });
+  yield* drawDeadWarship(k, wreck, hulkSide(wreck.seed), stripped);
+  const g = yield* k.finishSteps({ shade: false, flat: true });
+  yield* shadeWounds(g, wreck);
+  return g;
+}
+const SLICE = 6000; // the corners shaded between two yields
+const _b = new THREE.Vector3(), _p = new THREE.Vector3(), _l = new THREE.Line3();
+/** Its corners' shade, by how deep in the hull each is: so a wound is dark at its bottom. */
+function* shadeWounds({ attributes: { position, lit } }, { pieces }) {
+  const { centers, radius } = pieces[0], home = new THREE.Vector3(...centers[0]).add(_b.fromArray(centers.at(-1))).multiplyScalar(0.5);
+  const axes = pieces.map((p) => [p.centers[0], p.centers.at(-1)].map((c) => new THREE.Vector3(...c).sub(home).multiplyScalar(R / radius)));
+  for (let i = 0; i < position.count; i++) {
+    if (i && i % SLICE === 0) yield;
+    _p.fromBufferAttribute(position, i);
+    let r = Infinity;
+    for (const [a, b] of axes) r = Math.min(r, _l.set(a, b).closestPointToPoint(_p, true, _b).distanceTo(_p));
+    lit.array[i] = THREE.MathUtils.clamp((r / R - 0.52) / 0.28, 0.45, 1);
   }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.deleteAttribute('uv');
-  return geometry;
+}
+const inOneGo = (steps) => { for (;;) { const { done, value } = steps.next(); if (done) return value; } };
+export const hulkGeometry = (wreck, how) => inOneGo(hulkSteps(wreck, how));
+
+/** `mesh`, of a hulkGeometry of `wreck`, put where the hulk is. */
+export function standHulk(mesh, { pieces: [{ centers, radius }] }) {
+  mesh.position.fromArray(centers[0]).add(new THREE.Vector3(...centers.at(-1))).multiplyScalar(0.5);
+  mesh.scale.setScalar(radius / R);
+  return mesh;
 }
 
-/**
- * The parts of one piece, built along +y around its midpoint, then turned onto its axis. `stripped` (a Reaver took its
- * plating, see the sim's stepStrips): its greebles are drawn but left off, so its panels' shades are the whole hulk's.
- */
-function pieceParts(piece, rng, stripped) {
-  const R = piece.radius, n = piece.centers.length;
-  const half = piece.centers[0].reduce((s, v, i) => s + (piece.centers[n - 1][i] - v) ** 2, 0) ** 0.5 / 2;
-  const ends = half + NOSE * R;
-  const profile = [
-    [0, -ends], [R * 0.45, -ends], [R * HULL, -(half + END * R)], [R * HULL, half + END * R], [R * 0.45, ends], [0, ends],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const parts = [paint(new THREE.LatheGeometry(profile, SIDES).toNonIndexed(), HULL_SHADE, rng)];
-  const step = (2 * half) / Math.max(1, n - 1);
-  for (let i = 0; i < n; i += 2) {
-    const rib = new THREE.CylinderGeometry(R * RIB, R * RIB, R * RIB_WIDTH, SIDES).toNonIndexed();
-    rib.translate(0, -half + i * step, 0);
-    parts.push(paint(rib, RIB_SHADE, rng));
-  }
-  const m = new THREE.Matrix4(), x = new THREE.Vector3(), normal = new THREE.Vector3();
-  for (let g = rng.int(3, 7); g > 0; g--) {
-    const phi = (rng.int(0, SIDES - 1) + 0.5) * ((2 * Math.PI) / SIDES); // the middle of a hull face
-    const at = rng.int(0, n - 1);
-    const height = R * (GREEBLE_TOP - GREEBLE_BASE);
-    const box = new THREE.BoxGeometry(R * rng.range(0.15, 2 * GREEBLE_HALF), height, R * rng.range(0.15, 2 * GREEBLE_HALF)).toNonIndexed();
-    normal.set(Math.sin(phi), 0, Math.cos(phi));
-    x.crossVectors(normal, UP);
-    m.makeBasis(x, normal, UP).setPosition(normal.clone().multiplyScalar(R * GREEBLE_BASE + height / 2).add(new THREE.Vector3(0, -half + at * step, 0)));
-    const greeble = paint(box.applyMatrix4(m), GREEBLE_SHADE, rng);
-    if (stripped) greeble.dispose();
-    else parts.push(greeble);
-  }
-  const first = new THREE.Vector3(...piece.centers[0]), last = new THREE.Vector3(...piece.centers[n - 1]);
-  const place = new THREE.Matrix4().compose(
-    first.add(last).multiplyScalar(0.5),
-    new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(...piece.axis)),
-    new THREE.Vector3(1, 1, 1),
-  );
-  for (const p of parts) p.applyMatrix4(place);
-  return parts;
+/** The hulls of `sides`' dead warships: one material each. */
+function materialsOf(sides) {
+  const moves = createMoves([]);
+  moves.set(restState());
+  return new Map([...new Set(sides)].map((side) => [side, shipMaterial(hulkPaints(side), { moves, fill: FILL })]));
 }
 
+const _at = new THREE.Vector3();
 /**
- * One hulk's hull, ribs and greebles as a single non-indexed geometry with per-panel colours; `stripped`, bare: its
- * greebles torn off and every panel STRIPPED_SHADE as bright.
+ * The field's derelict hulks, made in steps; `records` the sim's (its `derelictHulks`, in the same order): `update(camera)` draws each whole or
+ * plain by how far it is, and one stripped, a little more of it made each frame, once its record is.
  */
-export function hulkGeometry(wreck, { stripped = false } = {}) {
-  const rng = createRng(wreck.seed);
-  const parts = wreck.pieces.flatMap((piece) => pieceParts(piece, rng, stripped));
-  const merged = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  if (stripped) {
-    const c = merged.attributes.color.array;
-    for (let i = 0; i < c.length; i++) c[i] *= STRIPPED_SHADE;
+export function* buildWrecks(wrecks, records = []) {
+  const group = new THREE.Group(), materials = materialsOf(wrecks.map((w) => hulkSide(w.seed)));
+  const hulks = [];
+  for (const wreck of wrecks) {
+    const [near, far] = [yield* hulkSteps(wreck), yield* hulkSteps(wreck, { fine: false })].map((g) => {
+      const mesh = standHulk(new THREE.Mesh(g, materials.get(hulkSide(wreck.seed))), wreck);
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
+      group.add(mesh);
+      return mesh;
+    });
+    near.name = far.name = 'dead warship';
+    far.visible = false;
+    hulks.push({ near, far, ends: wreck.pieces.flatMap((p) => [p.centers[0], p.centers[p.centers.length >> 1], p.centers.at(-1)]).map((p) => new THREE.Vector3(...p)), radius: wreck.pieces[0].radius, bare: null, wreck });
+    yield;
   }
-  return merged;
-}
-
-/**
- * The field's derelict hulks, one mesh each; `records` the sim's (its `derelictHulks`, in the same order): `update`
- * redraws one bare (see hulkGeometry) once its record is stripped.
- */
-export function createWrecks(wrecks, records = []) {
-  const group = new THREE.Group();
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7, metalness: 0.4 });
-  for (const w of wrecks) group.add(new THREE.Mesh(hulkGeometry(w), material));
-  const bare = wrecks.map(() => false);
+  /** How hulk `h` looks once stripped, in steps: both its drawings, put in place of the whole ship's at once. */
+  function* strip(h) {
+    const made = [yield* hulkSteps(h.wreck, { stripped: true }), yield* hulkSteps(h.wreck, { stripped: true, fine: false })];
+    [h.near, h.far].forEach((mesh, i) => { mesh.geometry.dispose(); mesh.geometry = made[i]; });
+  }
   return {
     object: group,
-    update() {
-      records.forEach((r, i) => {
-        if (!r.stripped || bare[i]) return;
-        bare[i] = true;
-        const mesh = group.children[i];
-        mesh.geometry.dispose();
-        mesh.geometry = hulkGeometry(wrecks[i], { stripped: true });
+    update(camera) {
+      hulks.forEach((h, i) => {
+        if (records[i]?.stripped) (h.bare ??= strip(h)).next();
+        let off = Infinity;
+        for (const at of h.ends) off = Math.min(off, _at.copy(camera.position).distanceTo(at));
+        const near = off < h.radius * NEAR * (h.near.visible ? SLACK : 1);
+        h.near.visible = near;
+        h.far.visible = !near;
       });
     },
     dispose() {
       for (const mesh of group.children) mesh.geometry.dispose();
-      material.dispose();
+      for (const m of materials.values()) m.dispose();
     },
   };
 }
+
+/** `buildWrecks` in one go. */
+export const createWrecks = (wrecks, records) => inOneGo(buildWrecks(wrecks, records));

@@ -12,6 +12,7 @@ import { HULL_REACH, livingHullDesign } from './hullplan.js';
 import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
 import { DROPSHIPS } from './shipkit/dropships.js';
+import { FREIGHTER_LOOKS } from './shipkit/freighters.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { AIRFIELD_REACH, GROUND } from './shipkit/ground.js';
 import { ATTACKERS } from './shipkit/vehicles.js';
@@ -1394,11 +1395,11 @@ function tenderDesign(r) {
 // ---------- the allied freighter (see sim/distress.js) ----------
 
 /**
- * An allied freighter: a long cargo spine with a bridge at its nose, rows of cargo pods clamped down both flanks (and,
- * stacked, along its back too), and a block of four heavy engines at its tail. Worn like your ships, with a patched
- * pod or two. No guns.
+ * An allied freighter as the sim has it and as it breaks: a long cargo spine, pods down both flanks (and, stacked, along its back
+ * too), a block of engines at its tail. No guns. It is drawn by shipkit/freighters.js as `look`, one of FREIGHTER_LOOKS, or as its
+ * seed has it, from a stream of its own: what this draws from `r` comes before its radius and its paint, so it stays as it is.
  */
-function freighterDesign(r) {
+function freighterDesign(r, _, look = r.fork('look').pick(FREIGHTER_LOOKS)) {
   const L = r.range(15, 17), W = 1.2, H = 1.1;
   const spine = part('spine', 'chamfer', [W, H, L], [0, 0, 0], { taper: [0.85, 0.85] });
   const bridgeZ = -L / 2 + 0.9;
@@ -1430,7 +1431,7 @@ function freighterDesign(r) {
   const mast = r.range(0.9, 1.3), side = r.chance(0.5) ? 1 : -1;
   parts.push(part('antenna', 'cylinder', [0.06, 0.06, mast], [side * W * 0.5, H * 1.15 + mast / 2, bridgeZ + 0.5], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
   parts.push(part('lamp', 'sphere', [0.22, 0.22, 0.22], [side * W * 0.5, H * 1.15 + mast, bridgeZ + 0.5], { material: 'glow' }));
-  return { design: stacked ? 'stacked' : 'flat', parts, engines, guns: [] };
+  return { design: look, parts, engines, guns: [] };
 }
 
 // ---------- a navy's landing force (see sim/landingforce.js) ----------
@@ -1992,7 +1993,7 @@ const scaleSolid = (b, s) => ({ ...b, center: scale3(b.center, s), ...(b.type ==
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a
  * vehicle, whose trims size nothing).
- * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given.
+ * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given. A freighter's `form` is its look (shipkit/freighters.js).
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.
  */
 export function planShip(rng, role, radius = null, loadout = null, grow = 1, form = undefined) {

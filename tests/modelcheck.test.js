@@ -89,6 +89,16 @@ test('a shape with no area or no thickness is found', () => {
   assert.match(only(paper, 'flat', 'the hull').says, /no thickness/);
 });
 
+test('points that are no numbers are found, drawn or only as its part stands, and the rest is still looked at', () => {
+  // Its hull's stations are not all as long: the short ones say nothing of where the middle lies.
+  const keys = [[-2, 0.5, 0.5, 0.5, 0, 0], [0, 1, 1, 1], [2, 0.5, 0.5, 0.5, 0, 0]];
+  const f = only(checkModel({ name: 'ship', draw: (k) => { body(k); k.hull(keys, { paint: 'patch' }); } }), 'broken', 'the hull');
+  assert.match(f.says, /^\d+ of its triangles \(patch\) have points that are no numbers/);
+  const r = checkModel({ name: 'ship', draw: (k) => { body(k); k.hull(keys); box(k, [0.5, 0.5, 0.5], [2, 0, 0]); } });
+  assert.deepEqual(kinds(r), ['broken the hull', 'loose the hull'], report(r));
+  only(checkModel({ name: 'ship', draw: (k) => { body(k); k.move([0, 0, 0], (s) => ({ turn: [0, s.none * 2, 0] }), () => box(k, [0.5, 0.5, 0.5], [0, 0.6, 0]), { name: 'mast' }); } }), 'broken', 'mast');
+});
+
 test('what is meant to float is declared by name with a reason, and a declaration of nothing is told', () => {
   const draw = (k) => { body(k); box(k, [0.5, 0.5, 0.5], [2, 0, 0]); };
   const r = checkModel({ name: 'ship', draw, allow: [{ kind: 'loose', part: 'the hull', why: 'it hovers' }, { kind: 'cuts', part: 'gun', why: 'gone' }] });

@@ -4,7 +4,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
-import { hulkSpheres } from '../gen/hulks.js';
+import { hulkSide, hulkSpheres } from '../gen/hulks.js';
 import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planAirfieldFor, planBaseFlak, planLander, planShip, planStation, planVehicle } from '../gen/shipplan.js';
 import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, fieldPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, violetPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
@@ -969,13 +969,13 @@ export function createSim({
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // The field's derelict hulks (see gen/hulks.js), one record each: its plan's `seed`, its `spheres`, and what a Reaver
-  // strips (see stepStrips): `stripped`, `left` and `side`, the side whose capital it was, drawn evenly between the
-  // playable two from its own seed (its stolen turret's kind once stripped). A hulk's spheres are unbreakable rocks:
+  // strips (see stepStrips): `stripped`, `left` and `side`, the side whose capital it was (hulkSide: how it is
+  // drawn, and its stolen turret's kind once stripped). A hulk's spheres are unbreakable rocks:
   // they never lose hp, so everything that meets a rock meets them the same way, stripped or not (scenery).
   const derelictHulks = terrain || bare ? [] : plan.wrecks.map((w) => ({
     seed: w.seed,
     spheres: hulkSpheres([w]).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true })),
-    side: createRng(w.seed).fork('side').chance(0.5) ? 'compact' : 'hegemony', alive: true, stripped: false, left: 1,
+    side: hulkSide(w.seed), alive: true, stripped: false, left: 1,
   }));
   const hulks = derelictHulks.flatMap((d) => d.spheres);
   for (const d of derelictHulks) for (const s of d.spheres) s.whole = d; // one thing to a close call (see closecall.js)
@@ -5249,17 +5249,17 @@ export function createSim({
    * livery: the ally paint of your side), with `job`'s fields (a distress call's `left` and `supply`, a convoy's
    * `convoy` lane): the distress freighter's hull, grown with the sector at the wing's half rate, its shield and its
    * recharge (slowed in an ion storm), its slow flight at full throttle. `role`: another ship on that chassis, `tough`
-   * times as hard to kill (the story's beacon tender). On your side, never in the wing (see
+   * times as hard to kill (the story's beacon tender); `kind`: how it is drawn, else as its seed has it. On your side, never in the wing (see
    * sim.freighters). Returns it.
    */
-  function addFreighter(seed, position, course, { role = 'freighter', tough = 1, ...job }) {
+  function addFreighter(seed, position, course, { role = 'freighter', tough = 1, kind, ...job }) {
     const look = createRng(seed);
     const dmg = createDamageable({
       hull: tough * FREIGHTER_HULL * wingGrowth(sim.difficulty.hull), shield: tough * FREIGHTER_SHIELD, regenDelay: FREIGHTER_REGEN_DELAY,
       regenRate: FREIGHTER_REGEN * (twist === 'ion' ? ION_REGEN : 1),
     });
     const heading = lookRotation(position, position.clone().add(course), new Quaternion());
-    const f = makeShip(role, planShip(look, role), role === 'beacontender' ? tenderPalette() : wornPalette(look, sim.ship.side, true), FREIGHTER_FLIGHT, dmg, position, heading, YOURS);
+    const f = makeShip(role, planShip(look, role, null, null, 1, kind), role === 'beacontender' ? tenderPalette() : wornPalette(look, sim.ship.side, true), FREIGHTER_FLIGHT, dmg, position, heading, YOURS);
     f.flight.throttle = 1;
     f.flight.velocity.copy(course).multiplyScalar(FREIGHTER_FLIGHT.maxSpeed);
     Object.assign(f, { wing: true, freighter: true, course: course.clone(), ...job });
@@ -5305,7 +5305,7 @@ export function createSim({
    * lane, facing along the route.
    */
   function arriveConvoy() {
-    escort.looks.forEach((seed, lane) => addFreighter(seed, laneStart(route, lane), route.dir, { convoy: lane, ...(lighting && { role: 'beacontender', tough: TENDER_TOUGH }) }));
+    escort.looks.forEach((seed, lane) => addFreighter(seed, laneStart(route, lane), route.dir, { convoy: lane, kind: escort.kinds?.[lane], ...(lighting && { role: 'beacontender', tough: TENDER_TOUGH }) }));
     emit(lighting ? { type: 'tenderArrive' } : { type: 'convoyArrive', total: CONVOY_SIZE });
   }
 

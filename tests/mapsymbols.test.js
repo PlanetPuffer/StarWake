@@ -63,6 +63,9 @@ test('as many ships are drawn as fly, and all of every picture is inside its box
     }
   }
   for (const boss of Object.keys(BOSS_DRAW)) box(card({ boss }));
+  const { pieces } = box(card({ mix: { kind: 'escort', wing: 0 } })), clear = (a, b) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
+  assert.equal(pieces.length, 3);
+  assert.ok(pieces.every((a, i) => pieces.slice(i + 1).every((b) => clear(a, b))), 'a convoy ship over another');
 });
 
 test("a ship wears its own side's colour whoever looks at it, the Compact's flying to the right and the Hegemony's to the left", () => {

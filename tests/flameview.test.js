@@ -20,7 +20,7 @@ const { CAPITAL_SPEED } = await import('../src/sim/capital.js');
 const SHIP_PALETTE = Object.freeze({ finish: 'clean', glare: 0.45, body: 0x808890, accent: 0x445566, dark: 0x16191d, glow: 0x8ff0ff });
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const plan = (role, seed = 3) => planShip(createRng(seed).fork(role), role);
-const PARTS_SHIPS = ['freighter'].map((role) => plan(role)); // drawn from their parts (yours and the raiders are the kit's: kitgame.test.js, raiderlooks.test.js)
+const PARTS_SHIPS = [planDrone()]; // drawn from its parts (the rest are the kit's: kitgame.test.js, raiderlooks.test.js)
 const enginesOf = (group) => {
   const flames = [], sprites = [];
   group.traverse((o) => {
@@ -148,7 +148,7 @@ test('its flames shorten as it slows, go dark once crippled, and a broken engine
 
 test('the lit nozzle faces dim with the glow, and nothing else that glows does: no new material or mesh', () => {
   let others = 0;
-  for (const p of [...PARTS_SHIPS, planDrone()]) { // the drone's eye and lines are other lights
+  for (const p of PARTS_SHIPS) { // the drone's eye and lines are other lights
     const role = p.role, mesh = buildShipMesh(p, SHIP_PALETTE);
     const lit = [];
     mesh.traverse((o) => { if (o.isMesh && o.geometry.attributes.nozzle) lit.push(o); });
