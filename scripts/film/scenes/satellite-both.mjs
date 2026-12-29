@@ -17,6 +17,18 @@ const STRIP = () => v(-120, 262, 420);
 const watch = (toward = 0) => still(STRIP(), inSky(STRIP()).lerp(fight.above ? fight.above.place.clone().normalize().multiplyScalar(1000).add(STRIP()) : inSky(STRIP()), toward).add(v(0, -170, 0)));
 let foe = null;
 
+/** From a tank to the eye: out from Cairn, turned a little so that the line comes down at one side of it. */
+const back = (p) => v(p.x, 0, p.z).normalize().applyAxisAngle(v(0, 1, 0), -0.35);
+const from = (ship, far, up) => ship.flight.position.clone().addScaledVector(back(ship.flight.position), far).add(v(0, up, 0));
+/** A tank out in the open: no dropship near it, nor between it and the eye, and well out of the town. */
+function open() {
+  const clear = ({ ship: { flight: { position: p } } }) => Math.hypot(p.x, p.z) > 260 && fight.landings.every(({ ship }) => {
+    const d = ship.flight.position.clone().sub(p).setY(0), along = d.dot(back(p));
+    return d.length() > 80 && (along < 0 || along > 140 || d.addScaledVector(back(p), -along).length() > 60);
+  });
+  return tanks().find(clear)?.ship;
+}
+
 export const SCENES = {
   alert: {
     words: 'Your satellite sees them first: your ships are up as you arrive', seconds: 7, seat: true,
@@ -36,10 +48,10 @@ export const SCENES = {
     fly: () => { f.position.copy(off(0, 700, 900)); f.velocity.setLength(1); }, eye: (u) => off(-330 + 50 * u, 120, -430), at: () => off(0, -20, 0),
   },
   great: {
-    words: 'Level IV: hit a tank, and the great gun comes down on it', seconds: 9, fov: 62,
-    set: () => { begin(); on(() => fight.sat.great.ready && tanks().length > 2 && !fight.landings.some((k) => k.phase === 'settle')); foe = tanks()[0].ship; for (const { ship } of tanks()) ship.dmg.hull = ship.dmg.hullMax; },
-    fly: (u) => { still(foe.flight.position.clone().add(v(-60, 95, 150)), foe.flight.position); if (u > 0.4 && fight.sat.great.fired === 0) fight.mark(foe); },
-    eye: (u) => { const p = foe.flight.position, to = inSky(p).sub(p).setY(0).normalize(); return p.clone().addScaledVector(to, -170 + 14 * u).add(v(0, 36, 0)).addScaledVector(v(to.z, 0, -to.x), 60); }, at: () => inSky(foe.flight.position, 170).add(v(0, -52, 0)),
+    words: 'Level IV: hit a tank, and the great gun comes down on it', seconds: 9, fov: 50,
+    set: () => { begin(); on(() => fight.sat.great.ready && !fight.landings.some((k) => k.phase === 'settle') && (foe = open())); for (const { ship } of tanks()) ship.dmg.hull = ship.dmg.hullMax; },
+    fly: (u) => { still(from(foe, 420, 200), foe.flight.position); if (u > 0.3 && fight.sat.great.fired === 0) fight.mark(foe); },
+    eye: (u) => from(foe, 160 - 20 * u, 46), at: () => foe.flight.position.clone().add(v(0, 24, 0)),
   },
   falls: {
     words: 'Broken, it burns down behind the hills. You fix it after', seconds: 9, seat: true,
