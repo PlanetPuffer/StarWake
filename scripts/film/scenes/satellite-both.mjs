@@ -28,11 +28,11 @@ export const SCENES = {
   },
   climb: {
     words: 'Climb through the clouds to stop the next shot', seconds: 7, seat: true,
-    set: () => { begin(); on(() => fight.above.here && fight.above.due < 30 && fight.sat.left < 4); f.position.set(0, sim.terrain.ceiling - 250, 300); climb(95); }, fly: () => climb(95),
+    set: () => { begin(); on(() => fight.above.here && fight.above.due < 30 && fight.sat.kept.struck > 0); f.position.set(0, sim.terrain.ceiling - 250, 300); climb(95); }, fly: () => climb(95),
   },
   above: {
     words: 'Up there you can hit its gun as it takes aim', seconds: 8, up: OUT, fov: 50,
-    set: () => { begin(); on(() => fight.above.here && fight.above.due < 32 && fight.sat.left < 4); cross(); on(() => fight.cruiser?.volley && fight.cruiser.wait < 4); },
+    set: () => { begin(); on(() => fight.above.here && fight.above.due < 32 && fight.sat.kept.struck > 0); cross(); on(() => fight.cruiser?.volley && fight.cruiser.wait < 4); },
     fly: () => { f.position.copy(off(0, 700, 900)); f.velocity.setLength(1); }, eye: (u) => off(-330 + 50 * u, 120, -430), at: () => off(0, -20, 0),
   },
   great: {
