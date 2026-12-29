@@ -4111,10 +4111,10 @@ const HUD_KIT = (side, full, guns = 3) => ({ call: `(() => {
   const secondaries = (full ? ['seeker', 'flak', 'mines'] : ['seeker', 'flak']).slice(0, ${guns}), modules = full ? ['cloak', 'overdrive'] : ['cloak'];
   const ability = { compact: 'arcburst', hegemony: 'mortarstrike', bloom: 'callshoal' }['${side}'];
   for (const id of [...secondaries, ...modules, ability]) p.items[id] = 3;
-  Object.assign(p.fleet[run.ship], { secondarySlots: 3, moduleSlots: 2 });
+  Object.assign(p.fleet[run.ship], { secondarySlots: ${guns}, moduleSlots: 2 });
   p.standing = { ...p.standing, ${side}: { points: Math.max(60, p.standing?.${side}?.points ?? 0) } };
   const item = (id) => (id ? { id, level: 3 } : null), slots = (ids, n) => Array.from({ length: n }, (_, i) => item(ids[i]));
-  run.loadouts[run.ship] = { primary: item('pulse'), secondarySlots: 3, secondaries: slots(secondaries, 3), shield: item('standard'), moduleSlots: 2, modules: slots(modules, 2),
+  run.loadouts[run.ship] = { primary: item('pulse'), secondarySlots: ${guns}, secondaries: slots(secondaries, ${guns}), shield: item('standard'), moduleSlots: 2, modules: slots(modules, 2),
     consumables: ['repairkit', null, null, null], abilities: { '${side}': item(ability) } };
   return 'ok';
 })()` });
@@ -4563,7 +4563,7 @@ const GUN_RAIDER = (role, side) => `(() => {
 })()`;
 const RAIDER_GUN = `(() => { const e = starwake.shown, q = e.flight.quaternion, p = e.plan.pivots[0]; return { at: new V(...p.at).applyQuaternion(q).add(e.flight.position), up: new V(0, 1, 0).applyQuaternion(q), fwd: new V(0, 0, -1).applyQuaternion(q), r: e.radius }; })()`;
 
-/** The Carrier alone ahead, and its highest turret as GUN_LOOK picks. */
+/** The Carrier alone ahead, and its highest deck gun as GUN_LOOK picks. */
 const GUN_CARRIER = `(() => {
   const sim = starwake.sim, V = sim.player.flight.position.constructor;
   sim.invincible = true;
@@ -4571,9 +4571,9 @@ const GUN_CARRIER = `(() => {
   starwake.advance(0.1);
   starwake.shown = sim.spawnEnemy('carrier', new V(0, 0, -900), undefined, 3);
   starwake.advance(0.5);
-  return starwake.shown ? 'turrets ' + sim.enemies.filter((e) => e.alive && e.role === 'turret').length : 'FAIL: no carrier';
+  return starwake.shown ? 'deck guns ' + sim.enemies.filter((e) => e.alive && e.role === 'deckgun').length : 'FAIL: no carrier';
 })()`;
-const CARRIER_GUN = `(() => { const host = starwake.shown, t = sim.enemies.filter((e) => e.alive && e.role === 'turret' && e.mount?.host === host).sort((a, b) => b.flight.position.y - a.flight.position.y)[0], q = t.flight.quaternion; return { at: t.flight.position.clone(), up: t.mount.normal ? t.mount.normal.clone().applyQuaternion(host.flight.quaternion) : new V(0, 1, 0).applyQuaternion(q), fwd: new V(0, 0, -1).applyQuaternion(host.flight.quaternion), r: t.radius }; })()`;
+const CARRIER_GUN = `(() => { const host = starwake.shown, t = sim.enemies.filter((e) => e.alive && e.role === 'deckgun' && e.mount?.host === host).sort((a, b) => b.flight.position.y - a.flight.position.y)[0], q = t.flight.quaternion; return { at: t.flight.position.clone(), up: t.mount.normal ? t.mount.normal.clone().applyQuaternion(host.flight.quaternion) : new V(0, 1, 0).applyQuaternion(q), fwd: new V(0, 0, -1).applyQuaternion(host.flight.quaternion), r: t.radius }; })()`;
 
 /** A capital of `design` alone ahead with its parts, at rest. */
 const GUN_CAPITAL = (design, side) => `(() => {
