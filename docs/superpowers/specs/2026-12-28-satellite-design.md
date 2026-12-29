@@ -17,7 +17,7 @@ Theirs stands over a planet you attack: break its dish early and the first wave 
 | Mending it (a quarter; the Workshop's cut counts) | 1,250 | 2,250 | 4,000 | 7,000 |
 | **Looks** (the Lantern) | a core, a dish, two sails | four gun arms in a cross | a ring round it, four berths | four keeps on the ring, the great gun under it |
 | Across, high (world units) | 87, 53 | 85, 76 | 212, 113 | 239, 172 (its gun level) |
-| **Stands so many of the cruiser's shots** | 2 | 3 | 3, its shield comes back | 4, its shield comes back |
+| **Stands so many of the cruiser's shots** (in space; fewer above and below, §9 PR 3) | 2 | 3 | 3, its shield comes back | 4, its shield comes back |
 | Hull and shield, before `difficulty.hull` | 600, 0 | 600, 300 | 600, 300 | 900, 300 |
 | **Repair spots** | 1 | 2 | 4 | 4 |
 | One repair | 8 s | 8 s | 7 s | 6 s |
@@ -54,7 +54,7 @@ some fall (base §13, "A fight of two forces"), so guns make it safer near the s
 **The great gun** (IV): three shots a fight *(Proposal)*, 10 s of gathering light before each, ready at 100, 150 and 200 s after you arrive, wherever you are.
 
 - **It fires where you hit** *(Ruling)*: at the last thing you or your wing hit within 10 s, a raider not counted.
-- **Left alone it picks for itself** *(Ruling, 29 December 2026; it replaces "with nobody firing it waits, so it adds nothing to what the base does alone", by which IV added nothing on the ground)*: with a shot ready for 20 s and nothing hit by you in them, it fires at the heaviest of what Cairn's own guns or ships hit within 10 s, one it can still hurt. The same three shots, times and light, in space, on the ground and in both. It spoils no shot of the cruiser's: only your mark does. The comms say whose mark it was: `YOUR MARK · GREAT GUN HIT 2 VEHICLES`, `CAIRN'S MARK · ...`.
+- **Left alone it picks for itself** *(Ruling, 29 December 2026; it replaces "with nobody firing it waits, so it adds nothing to what the base does alone", by which IV added nothing on the ground)*: with a shot ready for 20 s and none of what it goes for hit by you in them (a raider, or from the ground a dropship, does not count: busy with those, you get its help), it fires at the heaviest of what Cairn's own guns or ships hit within 10 s, one it can still hurt. The same three shots, times and light, in space, on the ground and in both. It spoils no shot of the cruiser's: only your mark does. The comms say whose mark it was: `YOUR MARK · GREAT GUN HIT 2 VEHICLES`, `CAIRN'S MARK · ...`.
 - **You are above:** on the cruiser, the shot that was gathering is lost, and a tenth of its hull, shared over those of its `vital` parts that stand; on a dropship, a quarter of its hull.
 - **You are on the ground:** on a vehicle, and all within 35 of it: half their hull, and they stand still for 6 s. Never within 60 of a ship of yours or 45 of the wall.
 - **It cripples, it does not kill** *(Ruling)*: nothing it hits falls under a quarter of its hull. Who finishes a thing is paid for it, and the pilot's share holds.
@@ -63,7 +63,7 @@ some fall (base §13, "A fight of two forces"), so guns make it safer near the s
 
 ## 3. What comes for it, and how it is mended
 
-- **The cruiser first.** Its `errand.mark` is the satellite till that is broken; then Cairn, as today. A shot that lands takes 300, times `difficulty.hull` as its hull and shield are, so the count is the same in every sector: the shield first, then the hull. Its shots come at the pace they have (every 20 s in space, every 30 in both). It can be spoiled at its gun as ever.
+- **The cruiser first.** Its `errand.mark` is the satellite till that is broken; then Cairn, as today. A shot that lands takes 300 (more above and below: PR 3 below), times `difficulty.hull` as its hull and shield are, so the count is the same in every sector: the shield first, then the hull. Its shots come at the pace they have (every 20 s in space, every 30 in both). It can be spoiled at its gun as ever.
 - **Raiders:** two at a time at most, of those that are up and not on you *(Ruling: none are added: how strong an attack is never goes by what you built)*. Left alone two take 75 a minute off it (one number, `SAT_RAIDER`, on what their shots do to it; it grows as its hull does): over a whole assault one shot's worth.
 - **III and IV mend their shield** when no shot of the cruiser has hit for 1.65 times as long as it takes from one to the next: 33 s in space, where they come every 20 *(corrected with PR 3: above and below they come every 36 or 54, not 30, so there it is 59 or 89; at the 35 first written it never broke there, and in space a shot spoiled early gave no shield)*. So left alone it never does: each one you spoil gives it back a shot's worth.
 - **A raid** has no cruiser and cannot break it. **An attack on the ground alone:** nobody fights for the sky, it cannot be hurt; its alert and its great gun work.
@@ -112,7 +112,7 @@ either way is chance), with stand-ins: a shot it takes is one more the tower sta
 
 - **The cruiser's shots at the satellite are among its ten** (eleven in a siege). So no fight is longer, and its first two to four markers do not come: over the ground you see its light, a flash on the shield, and hear it 3 s late. The first marker comes 16 s after the shot that breaks it, that marker's shot 30 s after.
   An assault's ten shots leave eight, seven, seven and six for Cairn, and eight fell the tower: from II on the cruiser alone cannot any more. The ground has to go wrong too. (A siege's eleven: from IV on.) *(Not so as built: eight and five shots, and it stands fewer of them; see PR 3 below.)*
-- **You are on the ground:** the satellite is a rule, not a fight: each shot takes its 300 unless spoiled, the raiders nothing. **You are above:** it is fought for real.
+- **You are on the ground:** the satellite is a rule, not a fight: each shot takes what it takes there (PR 3 below) unless spoiled, the raiders nothing. **You are above:** it is fought for real.
 - **Carried from one crossing to the next** (`run.both.sat`): hull, shield, the wait till that comes back, the great gun's shots and wait, your dock used, who lies in which berth and for how long. A ship in a berth is not one of the two that cross with you.
 - **The pause it makes** is the player's: go up and save it at the cruiser's gun, or use it to clear the ground.
 - **In space alone** it is the same without the ground, and the cruiser's shots are not counted.
@@ -292,7 +292,7 @@ for a target four times a second in the foes' own list, no list made.
 - *(Ruling)* **A top level broken** hangs dark over Cairn till it is fixed, as PR 1 has it; in the next attack the level under it is what stands and is drawn. A skipped attack above and below can break it too (`satBreaks`).
 - **Mended on the way:** a cruiser's shot that landed in the very step you crossed landed again in the other place (`basespace.js`).
 - **Seen** (`createSkySatellite`): its shield as it is struck, heard 3 s after; the light in its great gun and the line down; the flash and the five pieces, below the horizon in 6 s.
-- **Figures.** `gpuframe`, High and Low: the attack on the ground with the satellite in view 6.7 and 2.7 ms (6.7 and 2.8 without), its fall 6.7 and 2.6, above in both 5.4 and 2.0. Without a satellite, 25 attacks and bases the same to the last bit (`simtrace`).
+- **Figures.** `gpuframe`, High and Low: the attack on the ground with the satellite in view 6.7 and 2.7 ms (6.7 and 2.8 without), its fall 6.7 and 2.6, above in both 5.4 and 2.0. Without a satellite, attacks and bases are the same to the last bit (`simtrace`) but for the two things below: what a squad left to the base takes in a siege, and the last squad's blow.
 - **On the way: the last squad's blow.** With you above, a squad that settled as the attack's last and took the last of the tower left it won: that was looked at a step too late (`basespace.js`). From above, 16.5 of 24 sieges were won at sector 8 for it. With that mended a squad left to the base takes 0.214 of the tower in a siege, not 0.235 (`ALONE.most`).
 - **The limits** (`basefight --hands away --bases full --seeds 1-96`, won of 24, sectors 8 and 12). Being measured: figures in *italics* are of a step before the last numbers.
 
