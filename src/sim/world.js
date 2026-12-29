@@ -11867,11 +11867,11 @@ export function createSim({
     return e;
   }
 
-  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, the way you look, and there is no other. */
+  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, the way you look, and there is no other. Flying it already, you are there in your own, as it is. */
   function boardStarwake(foe) {
     const f = player.flight, sets = 0.6; // (of its speed, as you take it over)
     endModules();
-    armAboard(shipStats({ ...startingProgress(ship.seed), side: ship.side }, 'starwake'), sim.loadout, player.consumables, null);
+    if (ship.id !== 'starwake') armAboard(shipStats({ ...startingProgress(ship.seed), side: ship.side }, 'starwake'), sim.loadout, player.consumables, null);
     f.position.copy(foe.flight.position);
     f.throttle = sets;
     forwardOf(f.quaternion, f.velocity).multiplyScalar(sets * playerParams.maxSpeed);

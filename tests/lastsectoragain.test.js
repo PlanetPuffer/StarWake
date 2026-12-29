@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { mergeVoyage, bankVoyage, chapterDue, endLeft, voyageAfter } from '../src/sim/voyage.js';
-import { GIVEN_SHIP, armedLoadout, shipStats, startingProgress } from '../src/sim/progress.js';
+import { GIVEN_SHIP, armedLoadout, mergeLoadouts, shipStats, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { ENDING_MIX, offerStory } from '../src/sim/storycard.js';
 import { END, WORDS, WORDS_AGAIN, createEnding, stepEnding } from '../src/sim/starwakeending.js';
@@ -57,11 +57,11 @@ test('won again, your side\'s ending is kept beside the others and nothing else 
   assert.ok(endLeft(voyageAfter({ voyage: WON, sector: 6, side: 'bloom' }, sim(null)), 'bloom'));
 });
 
-test('an old save with every chapter done and no ending kept: any side\'s is offered, and winning gives the ship', () => {
+test('an old save with every chapter done, but no ship and no ending kept: any side\'s is offered, told as the first time, and winning gives the ship', () => {
   const old = { ...mergeVoyage({ heard: 20, done: 5 }), rank: 10 };
   assert.equal(chapterDue(old), null);
-  assert.equal(dealt('compact', 6, old).length, 1);
-  const got = voyageAfter({ voyage: old, sector: 6, side: 'compact' }, { mix: { ...ENDING_MIX, again: true }, mission: { kind: 'starwake', won: true } });
+  assert.deepEqual(dealt('compact', 6, old).map((c) => c.mix), [ENDING_MIX], 'nothing names the ship before it is won');
+  const got = voyageAfter({ voyage: old, sector: 6, side: 'compact' }, { mix: ENDING_MIX, mission: { kind: 'starwake', won: true } });
   assert.deepEqual([got.ship, got.ends], [true, ['compact']]);
 });
 
@@ -69,10 +69,13 @@ test('it pays the clear of its boss and no chapter\'s bonus', () => {
   for (const s of [6, 10]) assert.ok(endPay(s, true) > 0 && endPay(s, true) < endPay(s));
 });
 
-test('flying the Starwake already you fly on as you are; in another ship you go aboard yours with your own picks', () => {
+test('flying the Starwake already there is no other to go aboard; in another ship you go aboard yours, with your own picks', () => {
   const progress = { ...startingProgress(3), side: 'bloom', voyage: { heard: 20, done: 5, ship: true, ends: ['compact'] } };
   const inIt = runOf('bloom', { ship: GIVEN_SHIP, given: true });
   assert.equal(boards(inIt, {}, progress), null);
+  const items = { ...progress.items, scatter: 4 }, mine = mergeLoadouts({ [GIVEN_SHIP]: { primary: { id: 'scatter' } } }, null, { ...progress, items })[GIVEN_SHIP];
+  const got = boards(runOf('bloom', { loadouts: { [GIVEN_SHIP]: mine } }), { player: { consumables: [] } }, { ...progress, items });
+  assert.deepEqual([got.run.ship, got.run.given, got.loadout.primary], [GIVEN_SHIP, true, { id: 'scatter', level: 4 }]);
 });
 
 test('what is said there knows you have been', () => {
@@ -84,7 +87,7 @@ test('what is said there knows you have been', () => {
 });
 
 test('flown in the Starwake: it is named, it stops, you stay in your own as it is, the road opens and the sector is paid as a boss\'s', () => {
-  const progress = { ...startingProgress(3), side: 'compact', ship: GIVEN_SHIP, voyage: { heard: 20, done: 5, ship: true, ends: ['hegemony'] } };
+  const progress = { ...startingProgress(3), side: 'compact', standing: { compact: { points: 1e6 } }, ship: GIVEN_SHIP, voyage: { heard: 20, done: 5, ship: true, ends: ['hegemony'] } };
   const before = { ...createRun(9, [], GIVEN_SHIP, 'compact', {}, 0, [], [], '', null, null, [], undefined, { ...progress.voyage, rank: 10 }), sector: 5 };
   const armed = (run) => createSim({ ...sectorOptions(run), ship: shipStats(progress, run.ship), loadout: armedLoadout(progress, null, run.ship) });
   const card = routeCards(before).find((c) => c.mix.story);
@@ -92,7 +95,8 @@ test('flown in the Starwake: it is named, it stops, you stay in your own as it i
   sim.invincible = true;
   sim.wearGate(5, true);
   const shot = (foe) => sim.projectiles.spawn({ pos: foe.flight.position.clone(), vel: p.flight.velocity.clone(), damage: 1e6, owner: 'player', life: 0.1, radius: 2 });
-  let named = null, clear = null;
+  const yours = sim.ship, gun = p.primary;
+  let named = null, clear = null, hurt = null;
   while (sim.phase !== 'warped' && sim.time < 400) {
     const { boss: b, starwake } = sim;
     if (b && starwake.waits) {
@@ -105,13 +109,18 @@ test('flown in the Starwake: it is named, it stops, you stay in your own as it i
       starwake.foe.dmg.staying.heat = 0;
       shot(starwake.foe);
     }
+    if (at.starwakeStops && !at.starwakeAboard) hurt = p.dmg.hull = 0.3 * p.dmg.hullMax;
     const { gate } = starwake.ending;
     sim.step(DT, controls(sim, gate ? { aimDir: to.copy(gate.pos).sub(p.flight.position).normalize().clone(), throttle: 1 } : {}));
     for (const ev of sim.drainEvents()) {
       at[ev.type] ??= sim.time;
       if (ev.type === 'callout' && at.starwakeStops) said.push(ev.text);
       if (ev.type === 'sectorClear') clear = ev;
-      if (ev.type === 'starwakeAboard') assert.equal(boards(run, sim, progress), null);
+      if (ev.type === 'starwakeAboard') {
+        assert.equal(boards(run, sim, progress), null);
+        assert.ok(p.dmg.hull < hurt + 0.05 * p.dmg.hullMax, `not made whole: ${hurt} then ${p.dmg.hull}`);
+        assert.ok(sim.ship === yours && p.primary === gun && yours.perks.routeExtra > 0, 'nor changed for one with nothing earned');
+      }
     }
   }
   assert.equal(sim.phase, 'warped', JSON.stringify(at));

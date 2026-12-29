@@ -7,6 +7,7 @@ import { startingProgress } from '../src/sim/progress.js';
 import { BOSSLESS_MAX, advanceRun, createRun, endRun, mergeSummary, routeCards, runCredits, sectorOptions, warReport } from '../src/sim/run.js';
 import { RELICS, beginsAt, fitRelic, relicFitted, relicsOf } from '../src/sim/storyrelics.js';
 import { mergeVoyage, voyageFor } from '../src/sim/voyage.js';
+import { FACTS } from '../src/sim/voices/facts.js';
 import { createSim } from '../src/sim/world.js';
 import { logTab } from '../src/ui/log.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
@@ -118,4 +119,18 @@ test('the run\'s summary says so, and only then', () => {
   assert.match(text(run), /Berth/);
   assert.equal(mergeSummary(JSON.parse(JSON.stringify(endRun(run, sim, owner()).summary))).unpaid, 500, 'kept in the file');
   assert.doesNotMatch(text(launch(owner())), /Berth/);
+});
+
+test('jumped past the third by a debug key, the half ends with the sector left', () => {
+  const run = { ...berthed(7), sector: 9 }, next = advanceRun(run, simOf(run, { cleared: true, score: 9000 }), routeCards(run)[0]);
+  assert.ok(next.halved > 0);
+  assert.equal(advanceRun(next, simOf(next, { cleared: true, score: 20000 }), routeCards(next)[0]).halved, next.halved);
+});
+
+test('what counts how long you have been out counts the sectors flown: the summary\'s wake, and the squad\'s tired lines', () => {
+  const run = berthed(7), { summary } = endRun(run, simOf(run), owner());
+  assert.equal(summaryModel(summary).wake.passed, 0);
+  assert.equal(summaryModel(mergeSummary(JSON.parse(JSON.stringify(summary)))).wake.passed, 0);
+  const tired = (r) => FACTS.longRun({ sim: { sector: r.sector }, air: sectorOptions(r).sector.radio });
+  assert.deepEqual([tired({ ...run, sector: 8 }), tired({ ...run, sector: 11 }), tired({ ...launch(owner()), sector: 8 })], [false, true, true]);
 });

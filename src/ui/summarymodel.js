@@ -216,9 +216,9 @@ function detailsOf(s, news) {
 
 /** The run-over screen for summary `s` (see run.js endRun and mergeSummary). */
 export function summaryModel(s) {
-  const news = pilotNews(s.war);
+  const news = pilotNews(s.war), flown = s.sector - (s.skipped ?? 0);
   return {
-    wake: { passed: Math.min(s.sector, WAKE_MAX) - 1, many: s.sector > WAKE_MANY },
+    wake: { passed: Math.min(flown, WAKE_MAX) - 1, many: flown > WAKE_MANY },
     reached: !s.war?.resolved && s.score === 0 ? null : s.sector, // with no score the hero line says the sector
     hero: hero(s),
     kills: s.kills,

@@ -1302,10 +1302,10 @@ const settled = (brood, sim, ends) => (brood ? { ...brood, members: settleBrood(
 /**
  * What the run brings a sector's radio (radio.js createRadio) and the facts its lines need (voices/facts.js): what was
  * heard before the run and in it, how often each mate has spoken, the front line at launch, what the run has met of the
- * pilots before this sector, its squadron's ids, and how many of them and of those hired it has lost.
+ * pilots before this sector, how many sectors it `skipped` (the berth), its squadron's ids, and how many of them and of those hired it has lost.
  */
-function airOf({ radio, war: { line, met = {}, squadron = NONE, hires = NONE, past } }) {
-  return { ...radio, ...past, line, met, squadron: squadron.map((m) => m.id), lost: [...squadron, ...hires].filter((m) => met[m.id]?.downed).length };
+function airOf({ skipped, radio, war: { line, met = {}, squadron = NONE, hires = NONE, past } }) {
+  return { ...radio, ...past, ...(skipped && { skipped }), line, met, squadron: squadron.map((m) => m.id), lost: [...squadron, ...hires].filter((m) => met[m.id]?.downed).length };
 }
 
 /**
@@ -1344,8 +1344,8 @@ const gross = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + 
 const net = (e) => gross(e) - e.spent - e.baseSpent - (e.unpaid ?? 0);
 /** So many sectors from the berth on are paid half. */
 const BERTH_HALF = 3;
-/** Of a run begun at the berth's sector, what it had earned (`halved`) as the last of those ended, once it has. */
-const halvedBy = (run, sim) => (run.sector - run.skipped === BERTH_HALF ? { halved: gross(earnings(run, sim)) } : null);
+/** Of a run begun at the berth's sector, what it had earned (`halved`) as the last of those ended, once it has (or, jumped past by a debug key, the next). */
+const halvedBy = (run, sim) => (run.halved === undefined && run.sector - run.skipped >= BERTH_HALF ? { halved: gross(earnings(run, sim)) } : null);
 
 /**
  * The credits the run would bank if it ended now in `sim`'s sector: what it has earned (see earnings) less what it
@@ -1566,7 +1566,7 @@ export function endRun(flown, sim, progress) {
       standing,
     },
     summary: {
-      score, best, was, newBest, ...(run.given && { given: true }), sector: run.sector, sectorsCleared,
+      score, best, was, newBest, ...(run.given && { given: true }), sector: run.sector, ...(run.skipped && { skipped: run.skipped }), sectorsCleared,
       kills: run.kills + sim.kills, credits, ...e, fromWar: war.pay.credits,
       mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
@@ -1656,7 +1656,7 @@ export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
   const n = (k) => cleanAmount(saved[k]);
   return {
-    score: n('score'), best: n('best'), newBest: saved.newBest === true, ...(saved.given === true && { given: true }), sector: Math.max(1, n('sector')),
+    score: n('score'), best: n('best'), newBest: saved.newBest === true, ...(saved.given === true && { given: true }), sector: Math.max(1, n('sector')), ...(n('skipped') > 0 && { skipped: n('skipped') }),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
     fromRescues: n('fromRescues'), fromPort: n('fromPort'), spent: n('spent'), baseSpent: cleanWhole(saved.baseSpent), fromWar: n('fromWar'), ...(n('unpaid') > 0 && { unpaid: n('unpaid') }),

@@ -7013,6 +7013,18 @@ export const SCENARIOS = {
       { click: '#dock-tab-shop' }, { wait: 600 }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 1600 }, { shot: 'hangar' },
     ],
   },
+  berth: {
+    describe: "the last chapter's relic: the five relics in Loadout with the berth fitted, the sector a run then begins in, and the last sector's card offered again for a side whose ending is not had",
+    steps: () => [
+      { click: '#screen' }, { click: SIDE_CHOICE('hegemony') }, { wait: 600 },
+      { call: `(() => { starwake.progress.voyage = { heard: 20, done: 5, ship: true, seen: true, ends: ['compact'] }; return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="shop"]' }, { click: '.dock-tab[data-tab="loadout"]' }, { wait: 500 },
+      { click: '.relics .card:nth-child(5)' }, { wait: 700 }, { shot: 'loadout' },
+      ...launchFromDock(1), ...invincible, { call: `starwake.run.sector === 4 && starwake.run.skipped === 3 ? 'ok' : 'FAIL: sector ' + starwake.run.sector` }, { shot: 'begins' },
+      { call: `starwake.jumpToSector(5) || 'FAIL'` }, { settle: 1 }, { call: `starwake.warpToRoute() ? 'ok' : 'FAIL: no route'` }, { wait: 200 }, FRAMES(95), { wait: 2200 },
+      { call: `/An ending you have not had/i.test(document.getElementById('route').innerText) ? 'ok' : 'FAIL: it is not offered'` }, { shot: 'again' },
+    ],
+  },
   relic: {
     describe: "the first chapter's relic: its row in Loadout, fitted, and the route screen with the gate key's button, before and after it is used",
     steps: ({ side }) => [
