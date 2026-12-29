@@ -1,7 +1,7 @@
 // Two armies on the ground (src/sim/groundwar.js; the ground war design, §2 and §3): whose they are, how they drive, what a hit is worth, and how a place falls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMY, FIRE, TAKES } from '../src/sim/groundwar.js';
+import { ARMY, FIRE, HITS_YOU, TAKES } from '../src/sim/groundwar.js';
 import { phaseLabel } from '../src/ui/hud.js';
 import { ENDLESS, alone, placesOf, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
@@ -135,14 +135,14 @@ test('they fire in exchanges, two or three places at once and each at whoever is
   assert.ok(shots > 100 && busy > steps * 0.3 && great >= 1 && great <= armies.length, `${shots} shots, ${(busy / steps).toFixed(2)} busy, ${great} great shells`);
 });
 
-test('a hit of yours is what your army fires at: three shares, and the whole of it on whoever flies', () => {
+test('a hit of yours is what your army fires at: three shares, and on you what the sector gives', () => {
   const sim = war(), { armies: [mine, theirs], takes, mark } = sim.groundFight, tank = theirs.driven.list[0].ship, own = mine.driven.list[0].ship;
   tank.ai.war.dug = own.ai.war.dug = false;
   assert.equal(takes(tank, own.id), FIRE.yours);
   mark(tank);
   assert.equal(takes(tank, own.id), FIRE.spotted);
   assert.equal(takes(own, tank.id), FIRE.theirs);
-  assert.equal(takes(sim.player, tank.id), 1);
+  for (const [i, sector] of [3, 5, 8, 12].entries()) { const { player, groundFight: g } = war({ sector }); assert.equal(g.takes(player, g.armies[1].driven.list[0].ship.id), HITS_YOU[i]); }
   own.ai.war.dug = true;
   assert.equal(takes(own, tank.id), FIRE.theirs * FIRE.dugIn);
 });

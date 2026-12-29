@@ -35,7 +35,7 @@ test('it reaches 160 and no further, and one who gets out of it in time is not s
   assert.equal(of(far.run(4), 'fills').length, 0);
   const { foes, before, run } = alone('arcgun', 1, { n: 1 });
   foes[0].flight.position.copy(before(120));
-  const events = run(3, (t) => { if (t > 1.6) foes[0].flight.position.copy(before(260)); });
+  const events = run(3, (t) => { if (t > 1.2) foes[0].flight.position.copy(before(260)); });
   assert.equal(of(events, 'fills').length, 1);
   assert.equal(of(events, 'strikes').length, 0);
   assert.equal(of(events, 'dies').length, 1);

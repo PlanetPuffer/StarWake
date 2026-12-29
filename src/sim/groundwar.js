@@ -32,8 +32,8 @@ export const BUNKER = Object.freeze({ hull: 260, reach: 300, every: 0.4, damage:
 export const POST_GUN = Object.freeze({ shots: 3, rest: 2.6, hits: 2.6, lives: 1.6, reach: 420 });
 /** …and what a bunker fires at whoever is on the ground: the same, drawn as its own (render/warshots.js). */
 const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
-/** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, and at the rest; theirs at what is yours. Your command crawler takes the whole of it, or their few lots never bring it down; what stands in a scrape takes this much of either's. */
-export const FIRE = Object.freeze({ spotted: 5, yours: 1.7, theirs: 1.9, crawler: 2, dugIn: 0.6 });
+/** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, and at the rest (`air`: at whoever flies, or your flak would win the sky for you); theirs at what is yours. Your command crawler takes the whole of it, or their few lots never bring it down; what stands in a scrape takes this much of either's. */
+export const FIRE = Object.freeze({ air: Object.freeze({ spotted: 1.9, yours: 0.45 }), spotted: 5, yours: 1.7, theirs: 1.9, crawler: 2, dugIn: 0.6 });
 /** From sector 3, 5, 8 and 12 on: how many times its hull each vehicle of a squad has, of either army, and each gun and bunker… */
 export const TOUGH = Object.freeze([3, 2.5, 1.4, 1.2]);
 /** …and how much of a hit you and your wing take, whoever of theirs it is from. */
@@ -375,12 +375,14 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     /** What a hit on `ship` by gun `source` of either army is worth: the whole of it on you, your wing and your navy's fliers, and of what a bombing run of yours drops. */
     takes(ship, source) {
       const by = sideOf(source);
-      if (air.bombs(source)) ship.bombedAt = sim.time;
-      if (air.bombs(source)) return ship.grounded ? TOUGH[stage] : 1; // (it breaks as much from any sector on)
+      if (air.bombs(source)) { ship.bombedAt = sim.time; return ship.grounded ? TOUGH[stage] : 1; } // (it breaks as much from any sector on)
       if (ship === sim.player || ship.wing) return HITS_YOU[stage]; // (their walker's too)
       if (by === undefined) return 1;
-      if (!ship.grounded && by === yours) air.sting(ship, source);
-      if (!ship.grounded && by !== yours) return 1;
+      if (!ship.grounded) {
+        if (by !== yours) return 1;
+        air.sting(ship, source);
+        return gunFire(ship, sim.time, FIRE.air.spotted, FIRE.air.yours);
+      }
       return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, FIRE.yours) : ofCrawler(ship) ? FIRE.crawler : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);
     },
     worth: () => 0,

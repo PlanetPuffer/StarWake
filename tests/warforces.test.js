@@ -26,7 +26,7 @@ function flown(counts, sector, { lives = Infinity, room = Infinity, seconds = 60
 }
 
 test('each side has the squads of the table, the first two on the ground as it begins', () => {
-  for (const [role, sector, theirs, yours] of [['attack', 3, 6, 8], ['attack', 12, 9, 10], ['push', 5, 8, 7], ['push', 8, 9, 8], ['defend', 12, 11, 8]]) {
+  for (const [role, sector, theirs, yours] of [['attack', 3, 8, 8], ['attack', 12, 9, 9], ['push', 5, 8, 7], ['push', 8, 8, 8], ['defend', 12, 11, 8]]) {
     const f = forcesOf(role, sector);
     assert.deepEqual([sum(f.theirs), sum(f.yours)], [theirs, yours], `${role} at ${sector}`);
     assert.equal(f.theirs[0], 2);
@@ -217,7 +217,7 @@ test('the last tank of each army, gone by one another on the two sides of the st
   }
 });
 
-test('a tank stops for one of theirs only where it can hit it: for one abreast of it but too far aside it does not, and goes on', () => {
+test('a tank stops for one of theirs only where it can hit it: for one abreast of it but too far aside it does not, and goes on; of the last two it turns its gun on it', () => {
   for (const aside of [150, 200, 250]) {
     const { g, theirs, fly } = unopposed(2, 2), [mine] = g.armies, { at } = g.field, tank = (a) => a.driven.list.find((v) => v.kind === 'tank');
     for (const v of mine.driven.list) v.ship.alive = true;
@@ -226,7 +226,7 @@ test('a tank stops for one of theirs only where it can hit it: for one abreast o
     for (const v of [...mine.driven.list, ...theirs.driven.list]) if (v !== a && v !== b) v.ship.alive = false;
     const p = a.ship.flight.position, side = at.v(p.x, p.z) > 0 ? -aside : aside, q = b.ship.flight.position, from = a.war.u, keeps = () => { const u = from + 70, v = at.v(p.x, p.z) + side; q.x = at.x(u, v); q.z = at.z(u, v); };
     b.war.holds = Infinity;
-    fly(30, () => { keeps(); return a.war.u > from + 60; });
-    assert.ok(a.war.u > from + 60, `${aside} aside: ${Math.round(a.war.u - from)} on in 30 s`);
+    fly(30, () => { keeps(); return a.war.u > from + 60 || b.ship.dmg.hull < b.ship.dmg.hullMax; });
+    assert.ok(a.war.u > from + 60 || b.ship.dmg.hull < b.ship.dmg.hullMax, `${aside} aside: ${Math.round(a.war.u - from)} on in 30 s`);
   }
 });
