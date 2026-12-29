@@ -35,17 +35,23 @@ function meet(place, { scrap = false, wait = 1e9 } = {}) {
 }
 /** You at `place` beside her, till her line finds you: then where you are, for it to meet. */
 const stay = (place) => { if (b.ai.grip.held) return; if (b.ai.grip.mode === 'rest') { f.position.copy(by(...place)); f.velocity.copy(b.flight.velocity); } else f.velocity.set(0, 0, 0); };
+/** Beside your ship and a little behind it, `side` of it: you near on one side of the picture, her emitter far on the other, the whole of her beam between. */
+const both = (side, back = 26, up = 8, out = 21) => {
+  const e = emitter().flight.position.clone().sub(f.position).normalize(), eye = f.position.clone().addScaledVector(e, -back).addScaledVector(v(-e.z, 0, e.x).normalize(), side * out).add(v(0, up, 0));
+  return { eye, at: f.position.clone().sub(eye).normalize().add(emitter().flight.position.clone().sub(eye).normalize()).multiplyScalar(200).add(eye) };
+};
 /** Her beam at you at `place`, from the moment its line lights, `before` seconds sooner. */
-function caught(words, place, seconds, eye, more = {}) {
+function caught(words, place, seconds, side, more = {}) {
   return {
     words, seconds, rigid: true,
     set() {
       meet(place, { wait: 0.5 });
-      for (let k = 0; k < 900 && b.ai.grip.mode === 'rest'; k++) { stay(place); point(at()); if (more.lean && Math.abs(b.ai.lean) > 0.05) break; sw.advance(1 / 60); }
+      for (let k = 0; k < 900 && !(b.ai.grip.mode !== 'rest' && b.ai.grip.t > 0.2); k++) { stay(place); point(at()); if (more.lean && Math.abs(b.ai.lean) > 0.05) break; sw.advance(1 / 60); }
+      if (!more.lean && b.ai.grip.mode === 'rest') throw new Error(`no line for one at ${place}`);
       Object.assign(b.ai.grip, { t: Math.min(b.ai.grip.t, 0) });
     },
     fly() { t += 1 / 60; alone(); stay(place); f.throttle = 0; steer(at(), 0.2); more.fly?.(); },
-    eye: () => eye(), at: more.at ?? (() => at().clone().lerp(f.position, 0.35)),
+    eye: more.eye ?? (() => both(side).eye), at: more.at ?? (() => both(side).at),
   };
 }
 /** You where `place` was off her bow, still, as she has turned it in to you and her barrels begin to glow. */
@@ -54,23 +60,22 @@ function bowOn(place) {
   for (let k = 0; k < 900 && !(b.ai.scrap.tell > 0); k++) { b.ai.turnIn.wait = 0; f.velocity.set(0, 0, 0); point(at()); sw.advance(1 / 60); }
 }
 const whole = (words, seconds, eye, to = () => at()) => ({ words, seconds, rigid: true, set: () => { meet([0, 300, 2600]); }, fly() { t += 1 / 60; alone(); }, eye, at: to });
-const behindYou = (back, up, side = 0) => () => { const way = at().clone().sub(f.position).setY(0).normalize(); return f.position.clone().addScaledVector(way, -back).add(v(0, up, 0)).addScaledVector(v(-way.z, 0, way.x), side); };
 
 export const SCENES = {
   bow: whole('THE PRISON BARGE: a prison ship the rogues took over', 3.5, () => by(520 - 30 * t, 200, -900 + 20 * t)),
   side: whole('Two blocks of cells, a yard between, three drums of rockets', 3, () => by(-820, 260 - 10 * t, 60 - 60 * t)),
   stern: whole('The holding beam stands on a tower, over her own decks', 3, () => by(330 - 30 * t, 380, 820 - 20 * t), () => by(40, 160, 260)),
-  ahead: caught('THE HOLDING BEAM: a cold line finds you, stops, then holds you. From ahead...', [120, 150, -620], 4.8, behindYou(150, 60, 60)),
-  beside: caught('...from beside...', [640, 120, 40], 4, behindYou(150, 44, -40)),
-  behind: caught('...and from behind, always out of its own mouth', [60, 140, 900], 4, behindYou(140, 44, 40)),
-  leans: caught('Her own hull in the way? It does not fire. She rolls till it can see you', [-620, 0, 100], 6.5, () => by(-560, 330, 1000), { lean: true, at: () => by(-190, 40, 120) }),
+  ahead: caught('THE HOLDING BEAM: a cold line finds you, stops, then holds you. Off her bow...', [120, 230, -640], 4.8, 1),
+  beside: caught('...off her side...', [700, 120, 40], 4.4, -1),
+  behind: caught('...and astern: out of its own mouth, all the way to your ship', [60, 140, 900], 4.4, 1),
+  leans: caught('Her own hull in the way? It does not fire. She rolls till it can see you', [-660, 0, 100], 6.5, -1, { lean: true }),
   boost: {
     words: 'HELD: you can still turn and shoot. Boost, and you strain loose', seconds: 6, rigid: true, seat: true, hud: 'comms',
-    set: () => { meet([300, 190, -640], { wait: 0.4 }); for (let k = 0; k < 400 && !(b.ai.grip.mode === 'finds' && b.ai.grip.t > 0.9); k++) { stay([300, 190, -640]); point(at()); sw.advance(1 / 60); } },
+    set: () => { meet([300, 330, -640], { wait: 0.4 }); for (let k = 0; k < 400 && !(b.ai.grip.mode === 'finds' && b.ai.grip.t > 0.9); k++) { stay([300, 330, -640]); point(at()); sw.advance(1 / 60); } },
     fly() { // held, you shoot at her; then you turn away and boost
       t += 1 / 60; alone();
       if (b.ai.grip.held) from ??= t;
-      if (from === null) stay([300, 190, -640]);
+      if (from === null) stay([300, 330, -640]);
       const away = from !== null && t > from + 0.9;
       steer(away ? turned(v(260, 130, -160)).add(f.position) : at(), away ? 0.07 : 0.1);
       f.throttle = away ? 1 : 0; sw.input.fire = !away && from !== null; key('Space', away && t < from + 3.2);
@@ -82,11 +87,12 @@ export const SCENES = {
     fly() { // you fly across it, and as the line stops you turn hard up and boost
       t += 1 / 60; alone();
       if (b.ai.grip.mode === 'stands') swerves = true;
-      steer(turned(swerves ? v(0, 300, 0) : v(300, 0, 0)).add(f.position), swerves ? 0.2 : 0.12); f.throttle = 1; key('Space', swerves && t < 3);
+      steer(turned(swerves ? v(-60, 300, 0) : v(300, 0, 0)).add(f.position), swerves ? 1 : 0.12); f.throttle = 1; key('Space', swerves && t < 3);
     },
-    eye: () => { from ??= behindYou(130, 50, -70)(); return from; }, at: () => f.position.clone().lerp(at(), 0.18),
+    eye: () => both(-1, 44, 12, 34).eye, at: () => both(-1, 44, 12, 34).at,
   },
-  emitter: caught('Or shoot the emitter: a hard hit lets you go, and it can be shot off for good', [330, 230, 420], 4.6, () => by(300, 330, 700), {
+  emitter: caught('Or shoot the emitter: a hard hit lets you go, and it can be shot off for good', [330, 230, 420], 4.6, 1, {
+    eye: () => by(300, 330, 700),
     at: () => by(56, 230, 380),
     fly() { const e = emitter(), { held } = b.ai.grip; steer(e.flight.position, 0.3); if (held && b.ai.grip.t > 0.6 && e.alive && Math.round(t * 60) % 6 === 0) { const dir = e.flight.position.clone().sub(f.position).normalize(); sim.projectiles.spawn({ pos: f.position.clone().addScaledVector(dir, 12), vel: dir.multiplyScalar(700).add(b.flight.velocity), damage: 60, owner: 'player', life: 1.5, radius: 2 }); } },
   }),
@@ -97,12 +103,12 @@ export const SCENES = {
     eye: () => { from ??= by(-60, -50, -980); return from; }, at: () => by(10, -20, -500),
   },
   seat: {
-    words: 'She turns her bow to where you are going. Turn away as it glows', seconds: 4.5, rigid: true, seat: true, hud: 'comms',
+    words: 'She turns her bow to where you are going. Turn away as it glows', seconds: 3.5, rigid: true, seat: true, hud: 'comms',
     set: () => bowOn([20, 10, -760]),
     fly() { t += 1 / 60; alone(); b.ai.scrap.wait = 1e9; const go = t > 0.55; steer(go ? turned(v(300, 150, -260)).add(f.position) : at(), go ? 0.05 : 0.2); f.throttle = go ? 1 : 0; key('Space', go && t < 2.2); },
   },
   end: {
-    words: 'Any part, any order: her hull gives out, and she breaks in three', seconds: 8, rigid: true,
+    words: 'Any part, any order: her hull gives out, and she breaks in three', seconds: 7.5, rigid: true,
     set: () => { meet([300, 220, -300], { wait: 0.5 }); for (let k = 0; k < 900 && !b.ai.grip.held; k++) { stay([300, 220, -300]); point(at()); sw.advance(1 / 60); } from = by(620, 330, -760); b.dmg.hull = 1; b.phase = 4; },
     fly() { t += 1 / 60; alone(); if (t > 0.5 && b.alive) { const down = v(0, -1, 0).applyQuaternion(b.flight.quaternion); sim.projectiles.spawn({ pos: v(180, 220, 120).applyQuaternion(b.flight.quaternion).add(at()), vel: down.multiplyScalar(700), damage: 1e4, owner: 'player', life: 1, radius: 2 }); } steer(turned(v(200, 120, -300)).add(f.position), 0.03); f.throttle = b.alive ? 0 : 1; },
     eye: () => from, at: () => (b.alive ? (gone = at().clone()) : gone),

@@ -44,17 +44,23 @@ function patch(shader) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>
 attribute float aNear;
+attribute vec2 aEnd;
 varying float vNear;
+varying float vLeast;
 varying vec3 vEye;`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+transformed.xy *= mix(1.0, aEnd.x, position.z);`)
     .replace('#include <project_vertex>', `#include <project_vertex>
 vNear = aNear;
+vLeast = aEnd.y;
 vEye = mvPosition.xyz;`);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
 varying float vNear;
+varying float vLeast;
 varying vec3 vEye;`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.a *= min(1.0, dot(vEye, vEye) / max(vNear * vNear, 1e-6));`);
+diffuseColor.a *= clamp(dot(vEye, vEye) / max(vNear * vNear, 1e-6), vLeast, 1.0);`);
 }
 
 /** A pool of up to `max` lines: begin(), add() each line, end(). */
@@ -64,6 +70,8 @@ export function createLines(scene, max) {
   material.onBeforeCompile = patch;
   const whole = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage); // each line's `near`
   tube.setAttribute('aNear', whole);
+  const ends = new THREE.InstancedBufferAttribute(new Float32Array(2 * max), 2).setUsage(THREE.DynamicDrawUsage); // …and its `tip` and `least`
+  tube.setAttribute('aEnd', ends);
   const mesh = new THREE.InstancedMesh(tube, material, max);
   mesh.name = 'lines';
   mesh.frustumCulled = false;
@@ -74,8 +82,8 @@ export function createLines(scene, max) {
   let n = 0;
   return {
     begin() { n = 0; },
-    /** A line from `from` to `to`, `width` across, in `color` (additive, so brighter is stronger); within `near` of your eye it thins away. */
-    add(from, to, color, width, near = 0) {
+    /** A line from `from` to `to`, `width` across, in `color` (additive, so brighter is stronger); within `near` of your eye it thins away, to no less than `least` of itself; `tip` times as wide at `to`. */
+    add(from, to, color, width, near = 0, tip = 1, least = 0) {
       if (n >= max) return;
       d.copy(to).sub(from);
       const len = d.length();
@@ -84,13 +92,15 @@ export function createLines(scene, max) {
       mesh.setMatrixAt(n, m.compose(from, q, s.set(width, width, len)));
       mesh.setColorAt(n, color);
       whole.array[n] = near;
+      ends.array[2 * n] = tip;
+      ends.array[2 * n + 1] = least;
       n++;
     },
     end() {
       mesh.count = n;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
-      whole.needsUpdate = true;
+      whole.needsUpdate = ends.needsUpdate = true;
     },
     dispose() {
       scene.remove(mesh);

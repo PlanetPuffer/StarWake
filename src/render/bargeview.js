@@ -6,9 +6,13 @@ import { CATCH, mouthAt } from '../gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, emitterOf } from '../sim/bargefight.js';
 
 const COLD = new Color(0.3, 0.95, 1.7), LAID = new Color(0.7, 1.5, 2.2), CORE = new Color(1.9, 2.4, 2.6);
-const NEAR = 60, RINGS = 3, SIDES = 20; // the ice's rings, of so many sides
-/** The beam, from its glow in to its core: half as wide, its colour, how strong. Faint enough to see the ship it holds, and the sky, through it; within FADES of your eye it thins away, for held, you look up along it. */
-const LAYERS = [[11, COLD, 0.2], [5.5, COLD, 0.26], [1.6, CORE, 0.5]], FADES = 420;
+const RINGS = 3, SIDES = 20; // the ice's rings, of so many sides
+/**
+ * The beam, from its glow in to its core: half as wide as it leaves her, as it comes to whom it holds, its colour, how strong. It narrows onto them, for held, you look along it from
+ * three lengths behind yourself: thin enough there to see by, and never gone, so that it is seen to come all the way. Within FADES of your eye it is fainter, by no more than to LEAST of itself.
+ */
+const LAYERS = [[11, 1.5, COLD, 0.2], [5.5, 0.9, COLD, 0.26], [1.6, 0.3, CORE, 0.5]], FADES = 40, LEAST = 0.4;
+const WASH = [0.9, 0.65, 0.42, 0.24]; // how wide its light lies about whoever it holds, in their radii, one within another
 const DARK = 0.12, GLOWS = 0.3, HOT = new Color(1, 0.4, 0.1), COOLS = 0.8; // what her lamps show at rest; how hot her scrap guns' barrels come as they wind up, which they are for half a second after; a plate is hot from the barrel for so long…
 const STEELS = [[0.75, 0.8, 0.88], [0.42, 0.45, 0.5], [0.72, 0.36, 0.22], [0.95, 0.95, 0.92], [0.3, 0.3, 0.32]].map((c) => new Color(...c)); // …and then what it was torn off: pale plate, dark, rust
 
@@ -90,21 +94,24 @@ function beam(barge, time, poseOf, lines) {
   _to.copy(b.held ? poseOf(b.held).position : b.to);
   if (b.mode === 'finds' || b.mode === 'stands') {
     const laid = b.mode === 'stands';
-    lines.add(_from, _to, _c.copy(laid ? LAID : COLD).multiplyScalar(laid ? 0.5 + 0.15 * Math.sin(time * 40) : 0.35 + 0.5 * (b.t / HOLD_BEAM.tell)), laid ? 1 : 0.6, laid ? FADES : NEAR);
+    lines.add(_from, _to, _c.copy(laid ? LAID : COLD).multiplyScalar(laid ? 0.5 + 0.15 * Math.sin(time * 40) : 0.35 + 0.5 * (b.t / HOLD_BEAM.tell)), laid ? 1 : 0.6, FADES, 1, LEAST);
     return;
   }
   const strong = b.mode === 'holds' ? 1 + 0.15 * Math.sin(time * 34) : b.fade;
-  for (const [wide, color, share] of LAYERS) lines.add(_from, _to, _c.copy(color).multiplyScalar(strong * share), wide, FADES);
-  if (b.held) ice(b.held.radius ?? 4, time, lines);
+  for (const [wide, tip, color, share] of LAYERS) lines.add(_from, _to, _c.copy(color).multiplyScalar(strong * share), wide, FADES, tip / wide, LEAST);
+  if (!b.held) return;
+  const r = b.held.radius ?? 4;
+  _z.copy(_to).sub(_from).normalize();
+for (const wide of WASH) lines.add(_a.copy(_to).addScaledVector(_z, -1.2 * r), _b.copy(_to).addScaledVector(_z, 1.1 * r), _c.copy(COLD).multiplyScalar(0.075 * strong), wide * r, 0, 0.05); // its light washes over them
+  ice(r, time, lines);
 }
 /** Corner `i` of a ring `wide` across its half, `off` along the beam from whoever it holds, turned by `turn`. */
 function corner(turn, i, off, wide, out) {
   const a = turn + (i / SIDES) * Math.PI * 2;
   return out.copy(_to).addScaledVector(_z, off).addScaledVector(_x, Math.cos(a) * wide).addScaledVector(_y, Math.sin(a) * wide);
 }
-/** Rings of ice about whoever it holds, turning slowly, tightening as the seconds go: you see out between them. */
+/** Rings of ice about whoever it holds, across the beam (`_z`), turning slowly, tightening as the seconds go: you see out between them. */
 function ice(radius, time, lines) {
-  _z.copy(_to).sub(_from).normalize();
   _x.set(0, 1, 0).cross(_z).normalize();
   _y.crossVectors(_z, _x);
   const r = radius * 1.9 + 3;

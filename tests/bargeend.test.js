@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { HOLD_BEAM, beamOn } from '../src/sim/bargefight.js';
+import { mouthOf } from '../src/sim/bargebeam.js';
+import { HOLD_BEAM, beamOn, emitterOf } from '../src/sim/bargefight.js';
 import { FALLS } from '../src/sim/breakup.js';
 import { tractorWarning } from '../src/ui/hud.js';
 import { DT, arena, controls } from './simkit.js';
@@ -15,12 +16,12 @@ const { createActors } = await import('../src/render/actors.js');
 const camera = new THREE.PerspectiveCamera(70, 1.6, 0.1, 5000);
 
 /** You held, off her bow, a blast of her scrap just out of its barrels. */
-function held() {
+function held(at = [200, 200, -620], roll = 0) {
   const sim = arena({}, {}, 3), scene = new THREE.Group(), actors = createActors(sim, scene), boss = sim.spawnBoss(new THREE.Vector3(), 'barge'), f = sim.player.flight, quiet = controls(sim), events = [];
-  f.position.set(200, 200, -620);
+  f.position.set(...at);
   f.velocity.set(0, 0, 0);
   for (const s of [boss, ...boss.parts]) s.arrival = 0;
-  boss.flight.quaternion.identity();
+  boss.flight.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), roll);
   sim.invincible = true;
   const { grip, scrap, turnIn } = boss.ai;
   turnIn.wait = scrap.wait = 1e9;
@@ -32,6 +33,30 @@ function held() {
   on(0.2);
   return { sim, scene, actors, boss, on, events, plates: () => scene.getObjectByName('barge scrap'), lines: () => scene.getObjectByName('lines').count };
 }
+
+test('the beam that holds you is drawn from her emitter\'s mouth all the way to your ship, thin there and never gone, wherever you are and however she lies', () => {
+  const m = new THREE.Matrix4(), from = new THREE.Vector3(), to = new THREE.Vector3(), way = new THREE.Vector3();
+  for (const [at, roll] of [[[200, 200, -620]], [[700, 160, 60]], [[60, 200, 900]], [[-640, 60, 100], 0.5]]) {
+    const { sim, scene, boss, on } = held(at, roll), you = scene.getObjectByName('lines'), end = sim.player.flight.position;
+    on(DT);
+    assert.ok(boss.ai.grip.held === sim.player);
+    const mouth = mouthOf(emitterOf(boss), new THREE.Vector3()), whole = [];
+    for (let i = 0; i < you.count; i++) {
+      you.getMatrixAt(i, m);
+      from.setFromMatrixPosition(m);
+      way.setFromMatrixColumn(m, 2);
+      if (way.length() < 100) continue; // the ice, and the light on you
+      const near = you.geometry.getAttribute('aNear').getX(i), ends = you.geometry.getAttribute('aEnd'), wide = new THREE.Vector3().setFromMatrixColumn(m, 0).length() * ends.getX(i);
+      whole.push({ start: from.distanceTo(mouth), stop: to.copy(from).add(way).distanceTo(end), wide, share: Math.max(ends.getY(i), Math.min(1, (11 / Math.max(near, 1e-3)) ** 2)) });
+    }
+    assert.equal(whole.length, 3, 'its glow, its light, its core');
+    for (const l of whole) {
+      assert.ok(l.start < 2 && l.stop < 1, `${at}: starts ${l.start.toFixed(1)} off the mouth, ends ${l.stop.toFixed(1)} off you`);
+      assert.ok(l.wide < 3.2, `${at}: ${l.wide.toFixed(1)} wide at you: your eye is not in it`); // it stands 3.2 over your ship, 11 behind (camera.js CHASE)
+      assert.ok(l.share >= 0.35, `${at}: ${l.share.toFixed(2)} of it left at your seat`);
+    }
+  }
+});
 
 test('killed by your own shot as she holds you and her scrap flies, she is drawn on to her end in three pieces, and nothing of her fight is left', () => {
   const { sim, scene, boss, on, events, plates, lines } = held();
