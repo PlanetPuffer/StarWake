@@ -185,7 +185,18 @@ test('she turns in only where she has room: not onto one parked too near for her
   assert.equal(m.boss.ai.course.legs > 0, true, 'for a leg');
 });
 
-test('flown round at a cruise, from one length off her to two, wherever she comes in, she turns her bow in on you and fires', () => {
+test('one she holds, or who has just stopped, does not end her turn onto them, near her as they are; one who stays there does', () => {
+  const m = meet(V(620, 0, 0)), f = m.sim.player.flight;
+  m.sim.invincible = true;
+  m.boss.ai.scrap.wait = 4;
+  m.boss.ai.turnIn.wait = 0;
+  assert.ok(on(m, 1, () => m.boss.ai.turnIn.left > 0, {}, () => f.velocity.set(0, 0, -60)), 'she turns in on one who flies');
+  m.boss.ai.scrap.wait = 1e9;
+  assert.ok(!on(m, HOLD_BEAM.hold + 0.3, () => m.boss.ai.turnIn.left <= 0, {}, still(m)), 'and goes on as they are held');
+  assert.ok(on(m, TURNS_IN.stands, () => m.boss.ai.turnIn.left <= 0, {}, still(m)), 'they stay there');
+});
+
+test('flown round at a cruise, 600 to 850 off her middle, wherever she comes in, she turns her bow in on you and fires', () => {
   const fired = [];
   for (const ring of [600, 700, 850]) for (const at of [V(0, 0, -ring), V(420, 300, -300), V(-250, -420, 350)]) for (const way of [1, -1]) {
     const sim = createSim({ seed: 1, environment: 'belt', bare: {} }), boss = landed(sim.spawnBoss(at.clone(), 'barge')), out = V();

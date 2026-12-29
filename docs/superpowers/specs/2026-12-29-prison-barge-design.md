@@ -129,7 +129,7 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 - **Her course** (`tests/bosscourse.test.js`, the limits of every other boss): it was set for a ship half as wide as she is, and shorter. Her half beam is 250; her legs
   end 860 off you, not 520, for a leg that ends within her own length brings her prows round through you; 34 a second, and she brakes at 9. She steered round every
   rock within half a kilometre and so never flew the leg she had chosen: she asks 150 of them (she breaks what she touches). A leg is asked for room between her bow, middle and stern as
-  well. Worst figures, without a turn-in and before: 177 from one parked at the arena's edge (-39; the limit 90), 83 clear of a body one hides by (-76; 0).
+  well. Worst figures, turn-ins and all: 132 from one parked at the arena's edge (before, without her turn-ins, 39 into them; the limit 90), 101 clear of a body one hides by (76 into it; 0).
 - **Her turn-in** needs 110 round the whole of her, whichever way she lies, from a body, the edge and one who stands still, and is left when that runs out. One who flies (35 a second and up) passes
   her bow by himself. Her rows in that test: parked from 150 before her prows (the others' from 86 to 120: a hull this long, at the speed of her legs, can neither stop
   nor turn off somebody put 100 before it), circled 700 off (at 400 a pilot is inside her), 75 degrees round you a minute, her legs watched for 180 s.

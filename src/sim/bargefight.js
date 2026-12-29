@@ -303,7 +303,7 @@ export const barrelMouth = (b, out) => out.fromArray(BARRELS[b]).multiplyScalar(
 
 /** How whoever flies `f` turns, as she reads it. */
 const turnOf = (sim, ai, f) => ai.read.get((sim.player.flight === f ? sim.player : sim.wing.find((w) => w.flight === f))?.id)?.turn;
-const SETTLES = 0.25; // s
+const SETTLES = 0.25; // seconds her swing is read over
 const _hit = new Vector3(), _p0 = new Vector3(), _mouth = new Vector3();
 /** Whom her plates may meet this step. */
 const _struck = [], struck = (s) => { _struck.push(s); };
