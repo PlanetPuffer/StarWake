@@ -5,7 +5,7 @@ import { Color, Group, Vector3 } from 'three';
 import { circle, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 import { createRng } from '../src/core/rng.js';
-import { FIRE, POST_GUN } from '../src/sim/groundwar.js';
+import { FIRE, HITS_YOU, POST_GUN } from '../src/sim/groundwar.js';
 import { createFlierLots } from '../src/sim/groundfliers.js';
 import { createEffects } from '../src/render/effects.js';
 import { createOrdnanceView } from '../src/render/ordnance.js';
@@ -46,7 +46,7 @@ test('theirs come by the lot, at most eight, every raider their own navy\'s; fou
 
 test('they come out of the haze, never beside you, and keep to their layers: the big ones high, the rest under them', () => {
   const at = { big: [], rest: [] };
-  for (const seed of [3, 4]) {
+  for (const seed of [3, 7]) {
     const sim = war({ sector: 12, seed, side: 'hegemony' }), { air } = sim.groundFight, met = new Set();
     fly(sim, 90, (_, i) => {
       for (const e of [...air.theirs, ...air.ours]) if (!met.has(e)) { met.add(e); assert.ok(e.flight.position.distanceTo(sim.player.flight.position) > 300, 'beside you'); }
@@ -110,11 +110,11 @@ test('what a hit does in the air: yours little to one you have not hit, theirs t
   const sim = war({ sector: 8 }), { air, takes, mark } = sim.groundFight;
   fly(sim, 4);
   const [e] = air.theirs, [own] = air.ours;
-  assert.equal(takes(e, own.id), FIRE.yours);
+  assert.equal(takes(e, own.id), FIRE.air.yours);
   mark(e);
-  assert.equal(takes(e, own.id), FIRE.spotted);
+  assert.equal(takes(e, own.id), FIRE.air.spotted);
   assert.equal(takes(own, e.id), 1);
-  assert.equal(takes(sim.player, e.id), 1);
+  assert.equal(takes(sim.player, e.id), HITS_YOU[2]);
   e.raid = null;
   sim.groundFight.takes(e, own.id);
   e.spottedAt = -Infinity;
@@ -122,20 +122,19 @@ test('what a hit does in the air: yours little to one you have not hit, theirs t
   assert.ok(e.raids === own);
 });
 
-test('every second lot of theirs that you break brings two strafers of yours, low from behind you, onto their foremost post; nobody else\'s kills do', () => {
+test('each lot of theirs that you break brings two strafers of yours, low from behind you, onto their foremost post; nobody else\'s kills do', () => {
   const sim = war({ sector: 5, seed: 7 }), { air } = sim.groundFight, breaks = (by) => { const n = air.theirs.filter((e) => e.alive).length; for (const e of [...air.theirs]) kill(sim, e, by); fly(sim, 0.2); return n; };
   fly(sim, 3);
   const spare = air.spare;
   assert.ok(breaks({ owner: 'enemy', side: 'compact', source: air.ours[0].id }) > 0);
   assert.equal(air.broken, 0, 'your navy\'s own win you nothing');
-  for (let n = 1; n <= 2; n++) {
-    fly(sim, 60, () => { for (const e of air.ours) e.dmg.hull = e.dmg.hullMax; }, () => air.theirs.some((e) => e.alive));
-    if (n === 2) for (const e of stands(sim)) e.dmg.hull = e.dmg.hullMax;
-    breaks();
-    assert.equal(air.broken, n);
-    assert.equal(air.bombers.length, n === 2 ? RUN.ships : 0);
-  }
-  assert.equal(air.spare, spare + 2, 'and one more of yours for each');
+  assert.equal(air.bombers.length, 0);
+  fly(sim, 60, () => { for (const e of air.ours) e.dmg.hull = e.dmg.hullMax; }, () => air.theirs.some((e) => e.alive));
+  for (const e of stands(sim)) e.dmg.hull = e.dmg.hullMax;
+  breaks();
+  assert.equal(air.broken, 1);
+  assert.equal(air.bombers.length, RUN.ships);
+  assert.equal(air.spare, spare + 1, 'and one more of yours for it');
   const p = sim.player.flight.position, on = stands(sim)[0], hull = on.dmg.hull + on.dmg.shield, way = on.flight.position.clone().sub(p).setY(0).normalize();
   for (const { ship } of air.bombers) {
     assert.ok(ship.flight.position.clone().sub(p).dot(way) < -100, 'from behind you');

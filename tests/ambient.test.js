@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { RUSH, createGroaning, windOn } from '../src/audio/ambient.js';
+import { RUSH, createGroaning, lineNear, windOn } from '../src/audio/ambient.js';
 import { hullGap } from '../src/sim/boss.js';
 import { COMET, freeAt } from '../src/sim/spaceevents.js';
 import { groundSim } from './groundkit.js';
+import { warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 import { stage } from './spacekit.js';
 import { wreckSim } from './wreckkit.js';
@@ -57,4 +58,16 @@ test('a dead ship groans as you come close to its hull, once more if you stay by
   assert.deepEqual(over(60, far), []);
   assert.deepEqual(over(60, near), []);
   assert.equal(groans({ ...sim, deadShip: null }), false);
+});
+
+test('over a battle on the ground its guns are heard, the nearer where the armies meet the louder, and no more once it is over', () => {
+  const sim = warSim({}), g = sim.groundFight, { at } = g.field, over = (u, up) => { const x = at.x(u, 0), z = at.z(u, 0); sim.player.flight.position.set(x, sim.terrain.surfaceAt(x, z) + up, z); return lineNear(sim); };
+  assert.equal(over(g.front, 60), 1);
+  const [near, far] = [over(g.front - 250, 60), over(g.front - 500, 60)];
+  assert.ok(near < 1 && far < near && far > 0, `${near} ${far}`);
+  assert.equal(over(g.front, 900), 0, 'the whole front is heard still');
+  for (const p of g.places) p.side = g.yours;
+  sim.step(DT, controls(sim));
+  assert.equal(over(g.front, 60), null);
+  assert.equal(lineNear({ ...sim, groundFight: null }), null);
 });

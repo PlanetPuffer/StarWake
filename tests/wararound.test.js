@@ -8,6 +8,21 @@ import { createWarView } from '../src/render/groundwar.js';
 import { warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
+test("a mast's lamp is in its holder's own colour on High and on Low, where nothing brighter than white is drawn", () => {
+  const sim = warSim(), root = new THREE.Group(), uniform = () => ({ value: new THREE.Vector3(0, 1, 0) }), c = new THREE.Color(), { places } = sim.groundFight;
+  const view = createWarView(sim, root, new THREE.Vector3(0, 1000, 0), { sheet: null, air: { uSunDir: uniform(), uZenith: uniform(), uHorizon: uniform() } }), lamps = root.children.find((m) => m.name === 'lamps');
+  for (const quality of ['high', 'low']) {
+    view.update(DT, 0, quality, [], () => null);
+    for (const [i, { side }] of places.entries()) {
+      if (!side) continue;
+      lamps.getColorAt(i, c);
+      const [r, g, b] = c.toArray().map((v) => Math.min(1, v)), most = side === 'compact' ? b : r;
+      if (quality === 'low') assert.ok(most === 1 && g < 0.6, `${side}: ${[r, g, b]}`);
+      else assert.ok(Math.max(...c.toArray()) > 3);
+    }
+  }
+});
+
 test('a hulk is left where each vehicle fell, each that lives has its shadow and its navy\'s light under it, the ground goes up where its shells land, and nothing grows without end', () => {
   const sim = warSim({ seed: 4 }), root = new THREE.Group(), uniform = () => ({ value: new THREE.Vector3(0, 1, 0) });
   sim.invincible = true;

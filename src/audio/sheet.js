@@ -298,6 +298,8 @@ export const SHEET = Object.freeze({
   arcFills: 1,
   arcStrikes: 1,
   arcDies: 1,
+  horn: 1,
+  waveEngines: 1,
   walkerStep: 1,
   walkerWakes: 1,
   walkerLays: 1,

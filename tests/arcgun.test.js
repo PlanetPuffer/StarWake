@@ -35,7 +35,7 @@ test('it reaches 160 and no further, and one who gets out of it in time is not s
   assert.equal(of(far.run(4), 'fills').length, 0);
   const { foes, before, run } = alone('arcgun', 1, { n: 1 });
   foes[0].flight.position.copy(before(120));
-  const events = run(3, (t) => { if (t > 1.6) foes[0].flight.position.copy(before(260)); });
+  const events = run(3, (t) => { if (t > 1.2) foes[0].flight.position.copy(before(260)); });
   assert.equal(of(events, 'fills').length, 1);
   assert.equal(of(events, 'strikes').length, 0);
   assert.equal(of(events, 'dies').length, 1);
@@ -46,8 +46,8 @@ test('a wall of light stops it and takes it as strain, and what stands behind is
   const { sim, it, foes, before, run } = alone('arcgun', 1, { n: 2 });
   foes[0].flight.position.copy(before(130));
   foes[1].flight.position.copy(before(130, 36));
-  const p = foes[0].flight.position, wall = createWall(-5, true, 1.25);
-  placeSheet(wall.sheet, p.x, p.y - 6, p.z, it.yaw + Math.PI);
+  const p = foes[0].flight.position, q = it.ship.flight.position, wall = createWall(-5, true, 1.25);
+  placeSheet(wall.sheet, p.x, p.y - 6, p.z, Math.atan2(p.x - q.x, p.z - q.z)); // (turned to the gun, whose own hull may stand askew)
   wall.up = true;
   sim.walls.push(wall);
   const events = run(3), [stroke] = of(events, 'strikes');

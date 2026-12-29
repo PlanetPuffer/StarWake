@@ -61,3 +61,31 @@ test('what is still to come, and that it is spent once the last lot is out', () 
   const done = run([[one(1)], [one(2)]], RULE).waves;
   assert.deepEqual([done.left, done.spent, done.breath], [0, true, false]);
 });
+
+test('a lot may set out in the breath: so long before its wave begins, no sooner than the breath, and with no room for it the wave waits as long', () => {
+  const list = [[one(1)], [one(2, -20), one(2, -5), one(1)]];
+  const on = (rule, more) => { const { sent, told, quiet } = run(list, { ...RULE, ...rule }, { standing: () => 0, ...more }); return { at: sent.slice(1).map((s) => s.t - told[0].t), quiet: quiet.filter((t) => t >= told[0].t).length * DT }; };
+  assert.deepEqual(on({}).at, [40, 55, 60]);
+  assert.equal(on({}).quiet, 60, 'the breath is no shorter for it');
+  assert.deepEqual(on({ breath: [15, 15] }).at, [0.5, 10.5, 15.5]);
+  const late = on({}, { room: (t, sent) => sent !== 1 || t > 100 });
+  assert.ok(late.at[0] > 70 && Math.abs(late.at[2] - late.at[0] - 20) <= DT && Math.abs(late.at[1] - late.at[0] - 15) <= DT, `${late.at}`);
+});
+
+test('hurried, a wave that is all out counts as over: the breath before the next begins, and nothing is skipped; one with a lot still to come takes no notice', () => {
+  const sent = [], told = [], waves = createWaves([[one(2), one(2, 5)], [one(3)]], { first: 0, lasts: 35, breath: [10, 10] }, createRng(1), { send: (l, w) => sent.push(w), told: (w) => told.push(w) });
+  const run = (seconds) => { for (let t = 0; t < seconds; t += DT) waves.step(DT, 4, () => true); };
+  run(2);
+  waves.hurry();
+  run(2);
+  assert.deepEqual([sent, told], [[0], []]);
+  run(4);
+  waves.hurry();
+  run(1);
+  assert.deepEqual([sent, told], [[0, 0], [1]]);
+  run(12);
+  assert.deepEqual(sent, [0, 0, 1]);
+  waves.hurry(); // (the last: nobody is to come)
+  run(5);
+  assert.ok(waves.spent);
+});

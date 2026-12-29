@@ -2715,8 +2715,8 @@ function endRake(ai) {
 
 /** A ship guns, locks, paint and missiles may take as their target: alive, not hiding, not still jumping in, and not a boss in several bodies (they are). */
 export const targetable = (ship) => markable(ship) && !isShut(ship) && (!ship.mount?.host.capital || open(ship)); // a capital's closed part is nothing to lock, nor a boss's shut one
-/** A ship there to be seen and pointed at, open or not (see targeting.js); a mirror on a Guard that flies free is the Guard's. */
-export const markable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted && !ship.mount?.on?.mount?.free;
+/** A ship there to be seen and pointed at, open or not (see targeting.js), and no part of an army whose battle is over (groundwar.js `beaten`); a mirror on a Guard that flies free is the Guard's. */
+export const markable = (ship) => ship.alive && !ship.hidden && !ship.beaten && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted && !ship.mount?.on?.mount?.free;
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';
@@ -3036,10 +3036,6 @@ export function aiControls(ship, sim, dt, dodge = null) {
  */
 export function pullUp(ship, sim, c, { params, goal, floats = false, way = null }) {
   const f = ship.flight, terrain = sim.terrain.air ?? sim.terrain; // over your base, its houses and wall too (see basestands.js)
-  const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
-  const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
-  const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
-  const low = pathLow(ship, terrain, ahead, _c);
   const floor = params.maxSpeed * ATMOSPHERE.stall * STALL_MARGIN;
   const throttle = floats ? c.throttle
     : Math.max(c.throttle, f.velocity.length() < floor ? 1 : throttleFor(f, params, floor));
@@ -3047,6 +3043,10 @@ export function pullUp(ship, sim, c, { params, goal, floats = false, way = null 
   const reach = f.velocity.length() * ESCAPE_TIME + LOW_CLEARANCE + ESCAPE_MARGIN;
   const out = ship.climbOut;
   if (sim.time < out.until) return { ...c, ...steerTo(f, out.dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle, boost: false };
+  const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
+  const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
+  const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
+  const low = pathLow(ship, terrain, ahead, _c);
   const found = sim.time < out.found && low > f.velocity.length() * CLEAR_FOR;
   if (!found && (low < reach || (ahead < LOOK_AHEAD && pathLow(ship, terrain, LOOK_AHEAD, _escAt) < reach))) {
     if (mustEscape(ship, sim, c, params, floats, throttle, way)) {

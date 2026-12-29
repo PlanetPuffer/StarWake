@@ -1485,18 +1485,18 @@ function dropshipDesign(r) {
   return { design: 'dropship', parts, engines, guns, pivots, foot: 2.35 };
 }
 
-/** How big the dropship of an attack on your base is, and how fast its guns turn and lift (radians a second). */
+/** How big the dropship of an attack on your base is (a battle on the ground has a larger one: sim/wardrops.js), and how fast its guns turn and lift (radians a second). */
 export const LANDER_RADIUS = 45;
 const LANDER_LAYS = Object.freeze([1.8, 1.4]);
-/** The dropship of an attack on your base as `side` builds it, as big as it is drawn (shipkit/dropships.js): its guns turn as far as they are drawn to. What is hit of it, as it flies and as it stands open: sim/lander.js. */
-export function planLander(rng, side) {
+/** The dropship of an attack on your base as `side` builds it, `size` times as big as it is drawn (shipkit/dropships.js): its guns turn as far as they are drawn to. What is hit of it, as it flies and as it stands open: sim/lander.js. */
+export function planLander(rng, side, size = 1) {
   const { foot, guns, solids, breaks } = DROPSHIPS[side];
   return { ...finishPlan(rng, 'dropship', {
     design: `${side}-lander`, foot, reach: LANDER_RADIUS, engines: [],
     parts: solids.hull.map(([x, y, z, ...half]) => part('hull', 'box', half.map((v) => 2 * v), [x, y, z])),
     guns: guns.flatMap((g) => g.muzzles),
     pivots: guns.map(({ at, hinge, yaw, pitch }, n) => ({ at: [at[0], hinge[1], at[2]], trunnion: at[2] - hinge[2], yaw, pitch, rate: LANDER_LAYS, kick: 1, guns: [2 * n, 2 * n + 1] })),
-  }, LANDER_RADIUS), cuts: breaks };
+  }, LANDER_RADIUS * size), cuts: breaks.map((z) => z * size) };
 }
 
 /**
