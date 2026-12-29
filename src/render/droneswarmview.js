@@ -55,8 +55,8 @@ export function commandDroneMesh(side = null, flag = false) {
     /** This frame: how hard it flies, `flare` an order just given, `pixel` as uPixel. */
     look(dt, fly, flare, pixel) {
       lit += (to - lit) * (1 - Math.exp(-dt * (to > lit ? 9 : 4)));
-      u.uLantern.value = lit * (1.5 + 1.6 * flare);
-      glow.uniforms.uLantern.value = lit * (0.75 + 0.6 * flare);
+      u.uLantern.value = lit * (1.5 + 1.6 * flare) * (flag ? 1.6 : 1);
+      glow.uniforms.uLantern.value = lit * (0.75 + 0.6 * flare) * (flag ? 1.9 : 1);
       glow.uniforms.uPixel.value = pixel;
       for (const l of [u.light.value, glow.uniforms.light.value]) l.set(0, 0, fly, 1);
     },
@@ -354,7 +354,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
       hull.update(s, alpha, dt);
       for (const c of s.commands) {
         const since = ordered(s, c.w, behind);
-        meshOf(c.ship)?.userData.look(dt, c.rides ? 0.1 : clamp(c.vel.length() / SWARM.speed), since < 1 ? 1 - since : 0, pixel);
+        meshOf(c.ship)?.userData.look(dt, c.rides ? 0.1 : clamp(c.vel.length() / SWARM.speed), s.ship && c === s.fourth ? Math.max(...s.ship.opens, since < 1 ? 1 - since : 0) : since < 1 ? 1 - since : 0, pixel);
       }
     },
     draw(camera, height) {

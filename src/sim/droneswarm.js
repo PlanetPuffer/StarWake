@@ -62,14 +62,14 @@ export const SWARM = Object.freeze({
   // The warship they build round it (droneship.js): it sails round its mark `off` from it at `pace`, up to `fast` when left
   // behind, turning no faster than `turn` and rolling no faster than `roll` (radians a second). `every` seconds after its last,
   // whole and hurt, it lays the side that bears (its mark within `reach` and no more than `bears` off its beam): the guns light
-  // from bow to stern over `tell`, their aim taken for the last `lock` of it, `lean` off the beam at most; then they fire the
+  // from bow to stern over `tell`, their aim taken for the last `lock` of it, `lean` up or down at most, their rows `toe` apart; it waits up to `waits` till you lie before them and not (`clear`) before where it parts; then they fire the
   // same way over `ripple`. As they light that side parts amidships by `parts`, and stays so for `open`. A hole closes after
   // `mend` from what is least missed, one each `mends`; under `thin` of the drones it was laid for, it is laid again for what
-  // is left. A small gun every `guns`; on one who keeps `astern` seconds where no side bears, some of its own, while it has `needs`.
+  // is left. A small gun every `guns`, or `inside` on one inside its hull; on one who keeps `astern` seconds where no side bears, some of its own, while it has `needs`.
   ship: {
-    hold: Infinity, off: 185, pace: 44, fast: 105, turn: 0.4, roll: 0.42, every: [4.6, 3.4], first: 1.2, bears: 0.85, reach: 420, tell: 1.9, lock: 0.45, ripple: 0.45, lean: 0.3,
+    hold: Infinity, off: 175, pace: 44, fast: 105, turn: 0.4, roll: 0.42, every: [4.6, 3.4], first: 1.2, bears: 0.85, reach: 420, tell: 1.9, lock: 0.45, ripple: 0.45, lean: 0.42, toe: 0.045, clear: 34, waits: 3,
     parts: 15, open: 1.5, mend: 2.6, mends: 0.09, thin: 0.72, bolt: { speed: 205, damage: 17, radius: 3.4, life: 2.6 },
-    guns: 0.55, small: { speed: 220, damage: 5, radius: 0.8, life: 2 }, astern: 3.5, needs: 60,
+    guns: 0.55, inside: 0.14, small: { speed: 220, damage: 5, radius: 0.8, life: 2 }, astern: 3.5, needs: 60,
   },
   pairAfter: 2.5,                          // with two left and two shapes at once, the second begins so long after the first
   wallNeeds: 50,                           // the wall needs so many drones
@@ -126,6 +126,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   const news = new Float32Array(N); // adrift, its seconds till the news reaches it and its lights go out; below 0, how long they have been out
   const told = new Float32Array(N); // how long its gun has been lit without a break: it fires only after the whole tell
   const state = new Uint8Array(N), wing = new Uint8Array(N), rank = new Uint16Array(N); // 0 dead, 1 flying, 2 adrift, 3 in its cell on the launch ship, 4 ramming; whose; its place in the shape
+  const placed = new Uint8Array(N); // in the warship: whether it is up with its place
   const dive = new Float32Array(N), rammed = new Int32Array(N); // ramming: its seconds of dive left, 0 till it dives; its mark's id, 0 you
   const lists = [0, 1, 2, 3].map(() => new Uint16Array(N)), counts = [0, 0, 0, 0]; // each wing's drones in the shape
   // The grid your fire asks: each bucket's first drone, each drone's next and its cell.
@@ -784,7 +785,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   }
 
   // ---- the last command drone, and its warship
-  const _want = new Vector3(), _bear = new Vector3();
+  const _want = new Vector3(), _bear = new Vector3(), _from = new Vector3(), _to = new Vector3();
 
   /** It was here all along: dark, adrift among the rest a little beyond where `fallen`, the third, went up. */
   function hide(fallen) {
@@ -896,13 +897,14 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
         wait[i] = old ? rng.range(0, 0.4) : 0;
       });
     }
-    const guns = old ?? { opens: [0, 0], side: 0, flank: 1, lay: 0, reload: S.ship.first, open: 0, aim: new Vector3(), meant: null, turning: 0, small: 0, astern: 0, mends: 0 };
-    /** Whether the sheet between the slots `four` is where that side now stands open. */
-    const parted = (four) => {
-      const one = slots[four[0]], other = slots[four[2]];
-      return one.z * other.z <= 0 && parts(one, plan.deep) && parts(other, plan.deep) && s.ship.opens[one.x > 0 ? 0 : 1] > 0.12;
-    };
-    s.ship = { ...guns, ...plan, parted, full, laid: crew.length, manned, torn: new Float32Array(slots.length) };
+    const guns = old ?? { opens: [0, 0], side: 0, flank: 1, lay: 0, reload: S.ship.first, open: 0, aim: new Vector3(), tilt: 0, waits: 0, meant: null, turning: 0, spin: new Vector3(), small: 0, astern: 0, mends: 0 };
+    // Each sheet's middle and way out in the ship's own frame, and the side that opens where it is (0 right, 1 left; -1 neither).
+    const sheets = plan.plates.map((four) => {
+      const [a, b, c, d] = four.map((j) => slots[j]), out = new Vector3(c.x - a.x, c.y - a.y, c.z - a.z).cross(_p.set(d.x - b.x, d.y - b.y, d.z - b.z)).normalize();
+      const mid = new Vector3(a.x + b.x + c.x + d.x, a.y + b.y + c.y + d.y, a.z + b.z + c.z + d.z).divideScalar(4);
+      return { four, out, mid, reach: Math.max(...[a, b, c, d].map((p) => Math.hypot(p.x - mid.x, p.y - mid.y, p.z - mid.z))), side: a.z * c.z <= 0 && parts(a, plan.deep) && parts(c, plan.deep) ? (a.x > 0 ? 0 : 1) : -1 };
+    });
+    s.ship = { ...guns, ...plan, sheets, whole: new Uint8Array(sheets.length), full, laid: crew.length, manned, torn: new Float32Array(slots.length) };
   }
 
   /** Its hull seen to: one that dies leaves a hole, and after a while what is least missed fills it. */
@@ -920,6 +922,11 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
         torn[j] += dt;
         if (slots[j].spare === 0 && torn[j] > P.mend && (hole < 0 || torn[j] > torn[hole])) hole = j;
       }
+    }
+    const stands = (j) => manned[j] >= 0 && state[manned[j]] === 1 && thrown[manned[j]] <= 0 && placed[manned[j]] === 1;
+    for (let p = 0; p < W.sheets.length; p++) {
+      const { four, side } = W.sheets[p];
+      W.whole[p] = (side < 0 || W.opens[side] < 0.12) && stands(four[0]) && stands(four[1]) && stands(four[2]) && stands(four[3]) ? 1 : 0;
     }
     if (s.act !== 'hold') return;
     if (left < P.thin * W.laid && left > 30 && W.side === 0) return void build();
@@ -948,6 +955,8 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       if (gap < 260) _want.addScaledVector(_a.copy(at).sub(b.pos).normalize(), 2 * (1 - gap / 260));
     }
     _want.normalize();
+    _from.copy(way);
+    _to.copy(up);
     const angle = way.angleTo(_want), most = 0.25 * dt; // it comes round slowly, and as slowly stops
     W.turning += clamp((sails ? Math.min(P.turn, angle * 1.2) : 0) - W.turning, -most, most);
     if (angle > 1e-3) way.lerp(_want, Math.min(1, (W.turning * dt) / angle)).normalize();
@@ -962,23 +971,24 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     if (over > 1e-3) up.lerp(_b, Math.min(1, (P.roll * dt) / over));
     up.addScaledVector(way, -up.dot(way)).normalize();
     right.crossVectors(way, up).normalize();
-    const pace = sails ? lerp(P.pace, P.fast, clamp((d - 240) / 160, 0, 1) * clamp(way.dot(_bear), 0, 1)) : LAUNCH.crawl;
+    W.spin.crossVectors(_from, way).addScaledVector(way, _to.cross(up).dot(way)).divideScalar(dt); // how it turns: its drones turn with it
+    let pace = sails ? lerp(P.pace, P.fast, clamp((d - 240) / 160, 0, 1) * clamp(way.dot(_bear), 0, 1)) : LAUNCH.crawl;
+    if (sails && W.side === 0 && W.reload < 1.5 && d < P.reach && !lies(W.reload + P.tell)) pace *= way.dot(_bear) > 0.1 ? 0.5 : 1.8; // it goes ahead, or hangs back, to bring its guns before its mark
     drift.lerp(_a.copy(way).multiplyScalar(pace), 1 - Math.exp(-0.8 * dt));
   }
 
   /** The side that is laid, a step on: lit from bow to stern, its aim taken, fired the same way, and open amidships from as it lights. */
   function stepSide(dt) {
-    const P = S.ship, W = s.ship, { at, right } = s, who = W.meant, d = who.flight.position.distanceTo(at);
+    const P = S.ship, W = s.ship, { at, right, up, way, drift } = s, who = W.meant, d = who.flight.position.distanceTo(at);
     const was = W.lay, fires = (W.lay += dt) - P.tell;
-    if (fires < -P.lock || was === 0) { // where its mark will be, as far as a gun trains off the beam
-      _want.copy(right).multiplyScalar(W.side);
-      _a.copy(who.flight.position).addScaledVector(who.flight.velocity, d / P.bolt.speed + P.lock).sub(at).normalize();
-      const off = _want.angleTo(_a);
-      W.aim.copy(_want).lerp(_a, off > P.lean ? P.lean / off : 1).normalize();
+    if (fires < -P.lock || was === 0) { // straight off its side, and up or down to where its mark will be, as far as a gun lays
+      _a.copy(who.flight.position).addScaledVector(who.flight.velocity, d / P.bolt.speed + P.lock).sub(at);
+      W.tilt = clamp(Math.atan2(_a.dot(up), Math.max(1, _a.dot(right) * W.side)), -P.lean, P.lean);
     }
+    W.aim.copy(right).multiplyScalar(W.side * Math.cos(W.tilt)).addScaledVector(up, Math.sin(W.tilt));
     if (W.lay > 0.35 * P.tell && fires < P.ripple) W.open = P.open;
     for (let j = 0; j < W.slots.length; j++) {
-      const { gun, down } = W.slots[j], i = W.manned[j];
+      const { gun, down, row } = W.slots[j], i = W.manned[j];
       if (gun !== W.side || i < 0 || told[i] < 0) continue;
       if (!fit(i)) { told[i] = 0; continue; }
       const lit = clamp((W.lay / P.tell - 0.55 * down) / 0.2, 0, 1);
@@ -987,7 +997,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
         told[i] += dt;
       }
       if (fires >= P.ripple * down && told[i] > S.defend.tell) {
-        shoot(i, W.aim, P.bolt);
+        shoot(i, _want.copy(W.aim).addScaledVector(way, (row - 1) * P.toe).addScaledVector(drift, 1 / P.bolt.speed).normalize(), P.bolt); // with the ship's own way on it, each row a little apart
         told[i] = -1; // its one shot
       }
     }
@@ -998,6 +1008,12 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     W.reload = P.every[s.fourth.ship.phase >= 2 ? 1 : 0];
   }
 
+  /** Whether its mark, as both go, will lie before its guns `seconds` on: along its side, and not before where it parts. */
+  const lies = (seconds) => {
+    const z = Math.abs(_a.copy(s.markPos).sub(s.at).dot(s.way) + seconds * _b.copy(s.markVel).sub(s.drift).dot(s.way));
+    return z > S.ship.clear && z < 0.42 * s.ship.length;
+  };
+
   /** The warship: it sails, mends, and fights its sides, its small guns, and one who keeps where no side of it bears. */
   function holdShip(F, dt) {
     const P = S.ship, who = F.mark ?? player, seen = who.alive && !who.unseen;
@@ -1007,7 +1023,8 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     _bear.copy(markPos).sub(at);
     const d = Math.max(1, _bear.length()), beam = _bear.dot(right) / d;
     if (W.side) stepSide(dt);
-    else if ((W.reload -= dt) <= 0 && seen && d < P.reach && Math.abs(beam) > Math.cos(P.bears)) {
+    else if ((W.reload -= dt) <= 0 && seen && d < P.reach && Math.abs(beam) > Math.cos(P.bears) && (lies(P.tell + 0.3) || (W.waits += dt) > P.waits)) {
+      W.waits = 0;
       W.side = W.flank = Math.sign(beam);
       W.lay = 0;
       W.meant = who;
@@ -1016,10 +1033,10 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     W.open = Math.max(0, W.open - dt);
     for (const k of [0, 1]) W.opens[k] += clamp((W.open > 0 && W.flank === (k ? -1 : 1) ? 1 : 0) - W.opens[k], -1.4 * dt, 1.8 * dt);
     W.small += dt;
-    if (W.small > P.guns) {
+    if (W.small > (d < 45 ? P.inside : P.guns)) { // …and all of those round one who has got in
       W.small = 0;
       const j = Math.floor(rng.next() * W.slots.length);
-      if (W.manned[j] >= 0 && W.slots[j].gun === 0) warn(W.manned[j], P.small, S.defend.tell);
+      if (W.manned[j] >= 0 && (W.slots[j].gun === 0 || !W.side)) warn(W.manned[j], P.small, S.defend.tell);
     }
     W.astern = seen && d < 300 && Math.abs(beam) < 0.5 ? W.astern + dt : Math.max(0, W.astern - dt);
     if (W.astern > P.astern && queued === 0 && s.flying(3) > P.needs) {
@@ -1302,7 +1319,34 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       }
     }
     hitAt = best;
-    return who;
+    return s.shape === 'ship' ? sheetMet(a, b, best, who, hits) : who;
+  }
+
+  /** The warship's armour: a shot from `a` to `b` that meets a whole sheet before `upTo` strikes the nearest of the four that hold it, else `who`. */
+  function sheetMet(a, b, upTo, who, hits) {
+    const { sheets, whole, manned } = s.ship;
+    aboard(a.x, a.y, a.z, _from);
+    aboard(b.x, b.y, b.z, _to);
+    let met = -1;
+    for (let p = 0; p < sheets.length; p++) {
+      if (!whole[p]) continue;
+      const { out, mid, reach } = sheets[p], from = out.dot(_from) - out.dot(mid), to = out.dot(_to) - out.dot(mid);
+      if (from * to > 0 || from === to) continue;
+      const t = from / (from - to);
+      if (t > hitAt || t > upTo) continue;
+      const x = _from.x + (_to.x - _from.x) * t - mid.x, y = _from.y + (_to.y - _from.y) * t - mid.y, z = _from.z + (_to.z - _from.z) * t - mid.z;
+      if (x * x + y * y + z * z > 0.62 * reach * reach) continue;
+      hitAt = t;
+      met = p;
+    }
+    if (met < 0) return who;
+    _to.sub(_from).multiplyScalar(hitAt).add(_from); // where, in its own frame
+    let best = Infinity, struck = who;
+    for (const j of sheets[met].four) {
+      const i = manned[j], { x, y, z } = s.ship.slots[j], d = (x - _to.x) ** 2 + (y - _to.y) ** 2 + (z - _to.z) ** 2;
+      if (d < best && !(hits && hits.includes(-2 - i))) { best = d; struck = i; }
+    }
+    return struck;
   }
 
   /** Where drone `i` is, into `out`. */
@@ -1510,6 +1554,10 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       if (its && state[i] === 3) { state[i] = 0; s.alive--; } // never launched: it leaves as it came
       if (living ? !its || state[i] !== 1 : state[i] !== 1 && state[i] !== 4) continue;
       vx[i] += rng.range(-12, 12); vy[i] += rng.range(-12, 12); vz[i] += rng.range(-12, 12);
+      if (c === s.fourth) { // its ship is blown apart from the heart
+        const d = Math.sqrt(gap2(i, c.pos.x, c.pos.y, c.pos.z)) || 1, push = 34 / (1 + d / 60) / d;
+        vx[i] += (px[i] - c.pos.x) * push; vy[i] += (py[i] - c.pos.y) * push; vz[i] += (pz[i] - c.pos.z) * push;
+      }
       if (living) {
         enlist(i);
         continue;
@@ -1733,7 +1781,8 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
           vx[i] *= d; vy[i] *= d; vz[i] *= d;
         } else {
           place(F, kIn[w], rank[i], Math.max(1, counts[w]), w, _slot);
-          const charging = F.shape === 'spear' && F.act === 'hold', top = charging ? S.spear.top : S.top, accel = charging ? S.spear.accel : S.accel, drift = F.drift;
+          if (F.shape === 'ship') placed[i] = gap2(i, _slot.x, _slot.y, _slot.z) < 81 ? 1 : 0;
+          const charging = F.shape === 'spear' && F.act === 'hold', top = charging ? S.spear.top : S.top, accel = charging ? S.spear.accel : S.accel, drift = F.shape === 'ship' ? _p.copy(_slot).sub(F.at).cross(s.ship.spin).negate().add(F.drift) : F.drift;
           const wob = s.time * 0.9 + i, stray = ragged * (0.7 + 0.3 * Math.sin(wob));
           let ax = (_slot.x + jx[i] * stray - px[i]) * S.pull + drift.x, ay = (_slot.y + jy[i] * stray - py[i]) * S.pull + drift.y, az = (_slot.z + jz[i] * ragged - pz[i]) * S.pull + drift.z;
           const v = Math.sqrt(ax * ax + ay * ay + az * az);

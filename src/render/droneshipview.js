@@ -6,7 +6,6 @@ import * as THREE from 'three';
 
 const MOST = 260;              // sheets at once
 const SPREADS = 0.45, TEARS = 0.16; // how long one takes to run in, and to go (s)
-const NEAR = 9;                // a drone this near its place holds its corner
 const TELL = new THREE.Color(0xff7a22);
 
 const PARS = `attribute vec2 corner; attribute vec3 sheet; varying vec2 vCorner; varying vec3 vSheet;`;
@@ -24,16 +23,19 @@ function material(paints) {
         float rim = min(in2.x, in2.y), front = vSheet.x * 0.52;
         if (rim > front) discard; // it runs in from its edges
         float seam = min(abs(fract(vCorner.x * 2.0) - 0.5), abs(fract(vCorner.y * 3.0) - 0.5) * 0.7), fine = fwidth(rim) + 0.012;
-        diffuseColor.rgb *= 0.62 + 0.38 * vSheet.z;
+        diffuseColor.rgb *= 0.8 + 0.45 * vSheet.z;
         diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.03 + fine, seam)) * mix(1.25, 1.0, smoothstep(0.03, 0.03 + fine, rim));`)
       .replace('#include <emissivemap_fragment>', `
         float line = 1.0 - smoothstep(0.012, 0.02 + fine, rim), run = (1.0 - smoothstep(0.0, 0.07, front - rim)) * step(vSheet.x, 0.97);
-        totalEmissiveRadiance += diffuseColor.rgb * 0.16 + uEdge * (0.32 * line + 1.6 * run);
+        totalEmissiveRadiance += diffuseColor.rgb * 0.22 + uEdge * (0.32 * line + 1.6 * run);
         totalEmissiveRadiance += uTell * vSheet.y * (0.10 + 0.9 * pow(1.0 - min(1.0, rim * 2.4), 3.0));`);
   };
   m.customProgramCacheKey = () => 'swarm sheet';
   return m;
 }
+
+/** Its heart gone: whether the news has yet to reach any of the four that hold a sheet. */
+const led = (s, ship, four) => four.every((j) => ship.manned[j] >= 0 && s.state[ship.manned[j]] === 2 && s.news[ship.manned[j]] > 0);
 
 /** The sheets of one swarm flown in `paints`, drawn into `group`: `update(s, alpha, dt)` a frame, `s` the sim's swarm. */
 export function createDroneShipView(group, paints) {
@@ -51,33 +53,22 @@ export function createDroneShipView(group, paints) {
   mesh.name = 'swarm hull';
   mesh.visible = false;
   group.add(mesh);
-  const held = new Float32Array(MOST), slot = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = [0, 1, 2, 3].map(() => new THREE.Vector3());
-  const stands = new Uint8Array(512);
+  const held = new Float32Array(MOST), a = new THREE.Vector3(), b = new THREE.Vector3(), c = [0, 1, 2, 3].map(() => new THREE.Vector3());
   let plates = null;
   return {
     mesh,
     update(s, alpha, dt) {
       const ship = s?.ship;
-      if (!ship || s.shape === 'gone') { // it comes apart with its last order
-        if (mesh.visible && s) for (let p = 0; p < MOST; p++) held[p] = 0;
-        mesh.visible = false;
-        return;
-      }
+      if (!ship) { mesh.visible = false; return; }
       if (plates !== ship.plates) { // laid again: every sheet runs in afresh
         plates = ship.plates;
         held.fill(0);
       }
       const { px, py, pz, ox, oy, oz } = s;
-      for (let j = 0; j < ship.slots.length; j++) {
-        const i = ship.manned[j];
-        s.slotAt(j, slot);
-        stands[j] = i >= 0 && s.state[i] === 1 && s.thrown[i] <= 0 && (px[i] - slot.x) ** 2 + (py[i] - slot.y) ** 2 + (pz[i] - slot.z) ** 2 < NEAR * NEAR ? 1 : 0;
-      }
       let n = 0;
       for (let p = 0; p < plates.length && p < MOST; p++) {
-        const four = plates[p], part = ship.parted(four);
-        const whole = !part && stands[four[0]] && stands[four[1]] && stands[four[2]] && stands[four[3]];
-        held[p] = Math.min(1, Math.max(0, held[p] + (whole ? dt / SPREADS : -dt / TEARS)));
+        const four = plates[p];
+        held[p] = Math.min(1, Math.max(0, held[p] + ((s.done ? led(s, ship, four) : ship.whole[p]) ? dt / SPREADS : -dt / TEARS)));
         if (held[p] <= 0) continue;
         let lit = 0;
         for (let k = 0; k < 4; k++) {
