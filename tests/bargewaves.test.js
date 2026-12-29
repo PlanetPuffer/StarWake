@@ -62,7 +62,23 @@ test('…and no sooner than that is down to one', () => {
   on(m, WAVES.every + 4);
   assert.deepEqual(called(m), ['elites'], 'two still fly');
   fell(m, 1);
-  assert.ok(on(m, 6, () => called(m).length === 2), 'and with one left the line comes');
+  assert.ok(on(m, 16, () => called(m).length === 2), 'and with one left the line comes');
+});
+
+test('then she lets you have a breath, longer the longer they took to beat, and those left over count among the next', () => {
+  const rests = [2, 24, 70].map((late) => {
+    const m = meet(AT, { wants: ['elites'], sector: 8 });
+    assert.ok(out(m));
+    on(m, late);
+    const since = m.sim.time;
+    fell(m, 1);
+    assert.ok(on(m, 40, () => called(m).length === 2));
+    assert.ok(m.ai.line.size + 1 <= 9, 'one round of them at the most');
+    return m.sim.time - since;
+  });
+  assert.ok(rests[0] < 10, `beaten at once, ${rests[0]} s`);
+  assert.ok(rests[1] > rests[0] && rests[1] > 11 && rests[1] < 17, `${rests[1]} s`);
+  assert.ok(Math.abs(rests[2] - WAVES.most) < 1.5, `never longer than ${WAVES.most}: ${rests[2]} s`);
 });
 
 test('with little room a smaller wave comes, never past the most ships in a fight; with next to none it waits for room', () => {
