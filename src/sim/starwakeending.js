@@ -14,6 +14,8 @@ export const WORDS = Object.freeze([
   Object.freeze({ at: 7.8, who: 'The Starwake', text: 'Are you warm?' }),
   Object.freeze({ at: 10.6, who: 'The Starwake', text: 'There you are.' }),
 ]);
+/** …and where the story has ended for you once, for another side: the ship is yours, and what the Gate has grown again is what it remembers of it. */
+export const WORDS_AGAIN = Object.freeze([['The last watch', 'The Gate grew again. It remembers her.'], ['The Starwake', 'Somebody is outside.'], ['The Starwake', 'It is you.'], ['The Starwake', 'There you are.']].map(([who, text], i) => Object.freeze({ at: WORDS[i].at, who, text })));
 /** With each of its own lines a third of its open plates shut, over so long (s). */
 const SPEAKS = WORDS.slice(1).map((w) => w.at), SHUTS = 2.2;
 /** The road's beacons: the first so far before you, so far apart, and all to its right; however fast you fly, one burns by the time you are so far from it. */
@@ -25,12 +27,12 @@ const ROAD = Object.freeze({ from: 230, apart: 170, aside: 62, near: 400 });
  */
 const REST = Object.freeze({ before: 15.5, aside: 8.3, over: 5, pull: 3, wide: 26, turns: 0.28, away: 0.05, rolls: 0.8, nose: Object.freeze([-0.9, 0.02, -0.12]), back: Object.freeze([0, 0.72, -1.05]) });
 
-/** `{ beacons, lit, burning, goesOn, gate }`: where the road's beacons stand (none till they light), how many burn, and whether all do; whether the run `goesOn` from it, and then its warp `gate` (`{ pos, normal }`) by the last of them, there from the first. */
-export const createEnding = (goesOn = false) => ({ beacons: [], lit: 0, burning: false, said: 0, goesOn, gate: null });
+/** `{ beacons, lit, burning, goesOn, gate }`: where the road's beacons stand (none till they light), how many burn, and whether all do; whether the run `goesOn` from it, and then its warp `gate` (`{ pos, normal }`) by the last of them, there from the first; and the `words` said, others where it is not the first time (`again`). */
+export const createEnding = (goesOn = false, again = false) => ({ beacons: [], lit: 0, burning: false, said: 0, words: again ? WORDS_AGAIN : WORDS, goesOn, gate: null });
 
 /** `e` at `t`: what is said now, by `say(text, who)`, and the beacons that light on the road from `at` along `way`, `right` of it. */
 export function stepEnding(e, t, at, way, right, say) {
-  while (e.said < WORDS.length && t >= WORDS[e.said].at) { const { text, who } = WORDS[e.said++]; say(text, who); }
+  while (e.said < e.words.length && t >= e.words[e.said].at) { const { text, who } = e.words[e.said++]; say(text, who); }
   if (t < END.aboard) return;
   if (e.beacons.length === 0) {
     for (let k = 0; k < END.beacons; k++) e.beacons.push(at.clone().addScaledVector(way, ROAD.from + k * ROAD.apart).addScaledVector(right, ROAD.aside));
