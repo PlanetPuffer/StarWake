@@ -12,7 +12,7 @@ const BOSS_CEILING = 60;
 /** A loadout must go on mattering: the poorest takes at least this many times as long as the best. */
 const SPREAD = 1.2;
 /** A boss whose own shape spreads the loadouts wider than the band, so its limits are its own (§3, "Where it lands"). */
-const OWN = { devilfish: [28, 62] };
+const OWN = { devilfish: [28, 62], droneswarm: [30, 80] }; // the Swarm's by the owner (29 December 2026, "Allow increase for 80"): its last stage, the fourth command drone and the warship built round it, is most of what is over the 60
 /** A fight that grows (the warship bosses design, §10, approved 2026-12-24): its band from each sector on. */
 const GROWS = { dreadnought: [[1, 30, 60], [4, 45, 80], [8, 60, 110]], carrier: [[1, 30, 60], [4, 45, 80], [8, 60, 110]], organ: [[1, 30, 60], [8, 60, 110]] };
 const bandOf = (role, sector) => GROWS[role]?.findLast(([at]) => sector >= at).slice(1) ?? OWN[role] ?? [BOSS_FLOOR, BOSS_CEILING];

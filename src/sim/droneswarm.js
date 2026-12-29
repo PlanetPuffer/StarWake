@@ -99,7 +99,7 @@ export const SWARM = Object.freeze({
     // most, radians a second), lights from breech to muzzle for `gathers`, and throws `shells` of its drones, `gap` apart, at `speed`, each bending after its mark no faster than `bends` (and reckoning with a mark no faster than `leads`: a boost is past it) for `life`
     // at most. One that comes within `arms` of a ship of yours holds its line, its light quickening for `quick`, or till it is within `touch`; then it bursts: `damage` to all of yours within
     // `radius`. Then it flies home. With `breaks` of the gun's drones shot away it scatters.
-    cannon: { every: 3, forms: 1.5, swings: 1.1, gathers: 1.1, turn: 1.7, shells: [4, 5], gap: 0.42, speed: 170, leads: 50, bends: 0.6, life: 3.6, arms: 95, quick: 0.55, touch: 14, radius: 42, damage: 18, breaks: 0.25, reach: 520, top: 260 },
+    cannon: { every: 3, forms: 1.5, swings: 1.1, gathers: 1.1, turn: 1.7, shells: [4, 5], gap: 0.42, speed: 170, leads: 50, bends: 0.6, life: 3.6, arms: 95, quick: 0.55, touch: 14, radius: 42, damage: 18, breaks: 0.25, reach: 520, top: 300, accel: 1100 },
   },
   pairAfter: 2.5,                          // with two left and two shapes at once, the second begins so long after the first
   wallNeeds: 50,                           // the wall needs so many drones
@@ -2467,7 +2467,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
             place(F, kIn[w], rank[i], Math.max(1, counts[w]), w, _slot);
             if (F.shape === 'ship') placed[i] = gap2(i, _slot.x, _slot.y, _slot.z) < 81 ? 1 : 0;
           }
-          const charging = F.act === 'hold' && (F.shape === 'spear' || F.shape === 'drill'), top = charging ? S[F.shape].top : aims ? S.ship.cannon.top : S.top, accel = charging ? S[F.shape].accel : S.accel;
+          const charging = F.act === 'hold' && (F.shape === 'spear' || F.shape === 'drill'), top = charging ? S[F.shape].top : aims ? S.ship.cannon.top : S.top, accel = charging ? S[F.shape].accel : aims ? S.ship.cannon.accel : S.accel;
           const drift = waits ? _p.copy(F.markVel) : F.shape === 'ship' ? _p.copy(_slot).sub(F.at).cross(s.ship.spin).negate().add(F.drift) : charging && F.shape === 'drill' ? _p.copy(_slot).sub(F.at).cross(F.way).multiplyScalar(-S.drill.spin * Math.min(1, F.t / S.drill.tell)).add(F.drift) : F.drift;
           if (aims) drift.add(_v.copy(s.ship.swings).cross(_a.copy(_slot).sub(s.ship.pivot))); // it swings with its gun
           const wob = s.time * 0.9 + i, stray = ragged * (0.7 + 0.3 * Math.sin(wob));

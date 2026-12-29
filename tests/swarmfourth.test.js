@@ -310,7 +310,7 @@ test('the wingman it drives at gone, it breaks off: never on at you with no warn
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
   const t = third({ sim }), { s } = t;
   built(t);
-  t.until(() => s.ship.act === 'drive' && s.ship.meant !== sim.player, 240);
+  t.until(() => { if (!s.ship.act) s.ship.reload = 0; return s.ship.act === 'drive' && s.ship.meant !== sim.player; }, 240);
   s.ship.meant.alive = false;
   t.step({ throttle: 0 });
   t.step({ throttle: 0 });

@@ -14,7 +14,7 @@ function along(points, at) {
 /** Half its beam and half its depth amidships; and its length, for so many drones or more. */
 export const HULL = Object.freeze({ beam: 29, deep: 20, length: 292, from: 270, room: 0.6 });
 /** Its drone cannon: rings of `RING` drones along a barrel, a thick breech of two (of the fewest, one) and a wide muzzle, at least `least` rings and at most `most`; and the drones it throws, one behind another inside it. */
-export const RING = 6, GUN = Object.freeze({ least: 3, most: 7, breech: 13.5, barrel: 9, muzzle: 13, long: 78, back: 24, lift: 21 });
+export const RING = 6, GUN = Object.freeze({ least: 3, most: 7, breech: 18, barrel: 11.5, muzzle: 18, long: 112, back: 32, lift: 28 });
 /** One frame, from the deck's right round by the keel to its left: how far out and up, as shares, and which row of the broadside's guns (0 none). */
 const FRAME = [[0.3, 0.8, 0], [0.8, 0.74, 1], [1, 0.26, 2], [0.96, -0.26, 3], [0.62, -0.74, 0], [0.2, -1, 0]];
 export const ROUND = 2 * FRAME.length;
@@ -71,8 +71,8 @@ export function layShip(n, full = n) {
  * turns on, the rings' first, breech to muzzle, then the shells', the foremost first; and `long`, where its muzzle is.
  */
 export function layGun(rings, shells) {
-  const slots = [], { long } = GUN, last = long - 11; // however few its rings, it is as long
-  const at = (r) => (r === 0 ? -GUN.back : r === 1 && rings > 3 ? -GUN.back + 13 : r === rings - 1 ? long : rings === 3 ? 4 : last - ((last - 10) * (rings - 2 - r)) / Math.max(1, rings - 4));
+  const slots = [], { long } = GUN, last = long - 13; // however few its rings, it is as long
+  const at = (r) => (r === 0 ? -GUN.back : r === 1 && rings > 3 ? -GUN.back + 18 : r === rings - 1 ? long : rings === 3 ? 4 : last - ((last - 10) * (rings - 2 - r)) / Math.max(1, rings - 4));
   for (let r = 0; r < rings; r++) {
     const wide = r < Math.min(2, rings - 2) ? GUN.breech : r === rings - 1 ? GUN.muzzle : GUN.barrel;
     for (let k = 0; k < RING; k++) slots.push({ x: Math.cos((k * 2 * Math.PI) / RING) * wide, y: Math.sin((k * 2 * Math.PI) / RING) * wide, z: at(r) });

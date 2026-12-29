@@ -304,7 +304,7 @@ export function createOrdnanceView(scene, effects, max) {
     },
     /** One of the Swarm's thrown drones bursting, out to `radius`: a hot flash, a bright ring at the edge of its reach and one running out to it. */
     droneShock(pos, radius) {
-      effects.explosion(pos, 0.9);
+      effects.explosion(pos, 0.45);
       effects.pulse(pos, radius);
       ring(pos, radius, SWARM_RING, 0.7);
       ring(pos, radius * 0.98, SWARM_RING, 0.5, 'steady');

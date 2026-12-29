@@ -254,20 +254,20 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
     if (glows < GLOWS) return;
     glows = 0;
     if (W.glow > 0) {
-      effects.flame(s.muzzleAt(at), GLOW, 10 + 26 * W.glow, 0.09);
-      effects.flame(at, WHITE_HOT, 5 + 9 * W.glow, 0.09);
+      effects.flame(s.muzzleAt(at), GLOW, 7 + 12 * W.glow, 0.09);
+      effects.flame(at, WHITE_HOT, 3 + 5 * W.glow, 0.09);
     }
     if (W.act === 'bow') {
       const u = clamp(W.lay / SWARM.ship.bow.tell);
       at.copy(s.at).addScaledVector(s.way, W.length / 2 + 10);
-      effects.flame(at, GLOW, 8 + 30 * u, 0.09);
-      effects.flame(at, WHITE_HOT, 3 + 11 * u, 0.09);
+      effects.flame(at, GLOW, 7 + 15 * u, 0.09);
+      effects.flame(at, WHITE_HOT, 3 + 6 * u, 0.09);
     }
     for (const { i } of s.shells) {
       if (s.state[i] !== 7) continue;
       at.set(s.ox[i] + (s.px[i] - s.ox[i]) * alpha, s.oy[i] + (s.py[i] - s.oy[i]) * alpha, s.oz[i] + (s.pz[i] - s.oz[i]) * alpha);
-      effects.flame(at, GLOW, 9 + 12 * s.tell[i], 0.09);
-      effects.flame(at, GLOW, 6, 0.45);
+      effects.flame(at, GLOW, 5 + 8 * s.tell[i], 0.09);
+      effects.flame(at, GLOW, 3.5, 0.45);
     }
   }
 
@@ -277,7 +277,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
   return {
     told(ev) {
       if (ev.what === 'shock') ordnance?.droneShock(ev.pos, ev.radius);
-      else if (ev.what === 'thrown' || ev.what === 'slug') effects.greatMuzzle(ev.pos, ev.way, ev.what === 'slug' ? 13 : 9);
+      else if (ev.what === 'thrown' || ev.what === 'slug') effects.greatMuzzle(ev.pos, ev.way, ev.what === 'slug' ? 9 : 6);
       else if (ev.what === 'scatters') effects.explosion(ev.pos, 1.2);
     },
     want(role, side) {
