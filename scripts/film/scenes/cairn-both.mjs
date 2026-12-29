@@ -65,8 +65,8 @@ export const SCENES = {
   },
   dive: {
     words: 'Dive at Cairn, and you are back on the ground', seconds: 8, seat: true,
-    set: () => { begin(); on(() => fight.above.here && fight.above.due < 20); cross(); on(() => fight.whereabouts().ground.vehicles > 0); dive(130, 620); },
-    fly: () => { taken(); dive(130, 620); },
+    set: () => { begin(); on(() => fight.above.here && fight.above.due < 20); cross(); on(() => fight.whereabouts().ground.vehicles > 0); dive(210, 1000); },
+    fly: () => { taken(); dive(210, 1000); },
   },
   end: {
     words: 'Both places clear: Cairn stands', seconds: 7, seat: true,
