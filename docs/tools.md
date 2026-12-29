@@ -422,8 +422,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/broodfeed.mjs [--broods h,g,e,hh,...] [--hands average,good] [--seeds n] [--from n]`, `--report <files>`:
   what feeding a creature does to a Bloom pilot's sector, by stage and number, paired flight by flight (clear time,
   falls, share of kills, hull lost), for a change to the brood's numbers (see that file).
-- `node tests/tools/homeown.mjs [--own none,veil,oldcodes,veil+oldcodes] [--hands average,weak] [--sectors 5,8,12] [--seeds 16] [--near]`: what the
-  upgrades only the Hive-ark has do in a Bloom pilot's home sector, the same flights with each set (cleared, shot down, what is lost a minute, missiles that lost you).
+- `node tests/tools/homeown.mjs [--own none,veil,oldcodes,veil+oldcodes,grown] [--hands average,weak] [--sectors 5,8,12] [--seeds 16] [--near]`: what the
+  upgrades only the Hive-ark has, or its parts `grown`, do in a Bloom pilot's home sector, the same flights with each set (cleared, shot down, what is lost a minute, missiles that lost you).
 - `node tests/tools/regrowth.mjs [--broods h,hh,...] [--hands average,good] [--sectors 5,8,12] [--seeds n]`: what buying a
   fallen creature back does in a Bloom pilot's home sector, paired flight by flight (time its creatures are out, falls, kills).
 - `node tests/tools/broodmargins.mjs [--held a,b] [--each] [--regrow same|late|never]`: how near each difficulty band every brood comes, in seconds

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { findChrome } from '../scripts/shot-lib.mjs';
-import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
+import { OWN_UPGRADES, SHIP_PARTS } from '../src/sim/capitalstate.js';
 
 const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
 let chrome = null;
@@ -27,20 +27,20 @@ test('the Capital tab: every name and button has its own place, is whole and tak
     const page = await browser.newPage();
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     const wide = 'Verdana, "DejaVu Sans"'; // for a computer without the game's own
-    for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [844, 390], [844, 390, wide], [820, 1180], [600, 960], [390, 844], [360, 640], [360, 640, wide]]) for (const [side, improved] of [['compact'], ['hegemony'], ['compact', true], ['hegemony', true], ['bloom'], [null]]) {
+    for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [844, 390], [844, 390, wide], [820, 1180], [600, 960], [390, 844], [360, 640], [360, 640, wide]]) for (const [side, improved] of [['compact'], ['hegemony'], ['compact', true], ['hegemony', true], ['bloom'], ['bloom', true], [null]]) {
       const at = `${side ?? 'no side'}${improved ? ', improved,' : ''} at ${width}x${height}${font ? ' in a wide font' : ''}`;
       await page.setViewportSize({ width, height });
       await page.setContent(template);
       if (font) await page.addStyleTag({ content: `:root { --font-display: ${font}, sans-serif !important; }` });
       await page.addScriptTag({ content: text });
-      const { parts, cut, tabs, sound, room, box, body } = await page.evaluate(([side, improved]) => {
+      const { parts, cut, tabs, sound, room, box, body } = await page.evaluate(([side, improved, ids]) => {
         HTMLCanvasElement.prototype.getContext = () => null; // no picture: the layout alone
         document.body.dataset.mode = 'hangar';
         const root = document.getElementById('dock'), noop = () => {};
         const dock = Dock.createDock(root, { tuning: Dock.TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
-        const progress = { ...Dock.startingProgress(1), side, credits: 100, capitals: side ? { [side]: improved ? { broken: [], levels: { bays: 1, defences: 1, engines: 1, decks: 1 } } : { broken: ['bays', 'defences', 'engines', 'decks'] } } : {} };
+        const progress = { ...Dock.startingProgress(1), side, credits: 100, capitals: side ? { [side]: improved ? { broken: [], levels: Object.fromEntries(ids.map((id) => [id, 1])) } : { broken: ids } } : {} };
         dock.open({ progress, loadouts: Dock.mergeLoadouts(null, null, progress), midRun: false, tab: 'capital' });
-        root.querySelector(improved ? '.cap-part.bays' : '.cap-part.defences')?.click(); // the longest line
+        root.querySelector(`.cap-part.${{ bloom: 'gut' }[side] ?? (improved ? 'bays' : 'defences')}`)?.click(); // the longest line
         const of = (e) => { const { x, y, width, height } = e.getBoundingClientRect(); return { x, y, width, height }; };
         const all = [...root.querySelectorAll('.cap-title, .cap-part, .cap-told h4, .cap-told p, .cap-own h4, .cap-up strong, .cap-up p, .cap button.cap-buy, .cap-none p, .cap-none button')].filter((e) => e.getClientRects().length > 0);
         const parts = all.map((e) => {
@@ -61,10 +61,10 @@ test('the Capital tab: every name and button has its own place, is whole and tak
         const sound = of(document.getElementById('btn-sound'));
         const stage = root.querySelector('.cap-stage'), panel = root.querySelector('.dock-body');
         return { parts, cut, tabs, sound, room: stage && of(stage), box: of(root.querySelector('.dock-box')), body: { wide: panel.scrollWidth - panel.clientWidth, tall: panel.scrollHeight - panel.clientHeight } };
-      }, [side, improved]);
-      const navy = side === 'compact' || side === 'hegemony';
+      }, [side, improved, SHIP_PARTS[side] ?? []]);
+      const each = SHIP_PARTS[side]?.length ?? 0;
       const ownRow = 3 * (OWN_UPGRADES[side]?.length ?? 0) + (width > 820 ? 1 : 0); // a name, a line and a button each, under their heading
-      assert.equal(parts.length, navy ? (width > 820 ? 9 : 8) - (improved ? 1 : 0) + ownRow : side ? 1 + ownRow : 2, at); // a whole ship has no Fix all
+      assert.equal(parts.length, side ? each + (width > 820 ? 5 : 4) - (improved ? 1 : 0) + ownRow : 2, at); // a whole ship has no Fix all
       for (const p of parts) {
         assert.ok(p.hit, `${p.name} takes a click: ${at}`);
         assert.ok(p.x >= box.x && p.x + p.width <= box.x + box.width + 0.5, `${p.name} is in the dock: ${at}`);
@@ -79,8 +79,8 @@ test('the Capital tab: every name and button has its own place, is whole and tak
       if (height >= (width > 820 ? 600 : 700)) assert.ok(body.tall <= 0, `nothing to scroll: ${at}, ${body.tall} over`);
       if (!side) continue;
       assert.ok(room.width >= 340 && room.height >= 188, `the ship has room: ${at}, ${room.width}x${room.height}`);
-      const names = parts.filter((p) => /(Broken|Improved once|Whole)$/.test(p.name));
-      if (navy) assert.equal(names.length, 4, at);
+      const names = parts.filter((p) => /(Broken|Improved once|Grown once|Fully grown|Whole)$/.test(p.name));
+      assert.equal(names.length, each, at);
       for (const n of names) assert.equal(meets(n, room), width > 820, `${n.name}: ${at}`);
     }
   } finally {

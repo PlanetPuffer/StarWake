@@ -53,7 +53,7 @@ const BUILT = Object.freeze({
 });
 const GROWN = Object.freeze({
   fix: 'Heal', improve: 'Grow', states: ['Whole', 'Grown once'], finished: 'Fully grown',
-  slept: 'What you grew here works again once it is whole.', mends: (part) => `Clear two sectors and it heals the ${part} itself.`,
+  slept: 'What you grew here works again once it is whole.', mends: (part) => `Clear two sectors and its ${part} will heal.`,
 });
 
 /** `words` as a list in a sentence: `a`, `a and b`, `a, b and c`. */

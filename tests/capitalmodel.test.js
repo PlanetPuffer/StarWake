@@ -85,7 +85,7 @@ test("the Bloom's Hive-ark: three parts to heal and to grow, in words of its own
   assert.deepEqual(m.chosen, { id: 'sacs', name: 'Sacs', line: 'Creatures taken in are ready in 4 seconds, not 9.', then: null, fix: null, improve: { price: 5000, afford: true, locked: false } });
   assert.deepEqual(own.map((u) => u.id), ['veil', 'oldcodes']);
   const hurt = capitalTab(ark(ship({ broken: ['bladders', 'gut'], levels: { bladders: 1 } })), null);
-  assert.deepEqual([hurt.sub, hurt.fixAll, hurt.chosen.line, hurt.chosen.then, hurt.chosen.fix.price], ['Clear two sectors and it heals the bladders itself.', { price: 1600, afford: true }, 'It joins you less often.', 'What you grew here works again once it is whole.', 800]);
+  assert.deepEqual([hurt.sub, hurt.fixAll, hurt.chosen.line, hurt.chosen.then, hurt.chosen.fix.price], ['Clear two sectors and its bladders will heal.', { price: 1600, afford: true }, 'It joins you less often.', 'What you grew here works again once it is whole.', 800]);
   const gut = (more) => capitalTab(ark({ ...ship({ levels: { gut: 1, bladders: 1 } }), ...more }), 'gut');
   assert.deepEqual([gut().chosen.line, gut().chosen.then, gut().chosen.improve.locked], ['Repair and rearm aboard cost half.', 'Opens at Captain of the Bloom.', true]);
   assert.deepEqual([gut(captain).chosen.then, gut(captain).chosen.improve], [null, { price: 10000, afford: false, locked: false }]);
