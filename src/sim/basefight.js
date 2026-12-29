@@ -89,7 +89,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
   const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken, withYou: comes });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), landings = [], as = SIZES[size], asDrops = comes ? ABOVE_WORTH : 0, total = drops(sector, size) - asDrops, list = wavesOf(sector, size, undefined, total);
-  const above = comes ? createCruiserAbove(world, { rng: createRng(seed).fork('cruiser above'), by, size, base, broken, guns }) : null;
+  const above = comes ? createCruiserAbove(world, { rng: createRng(seed).fork('cruiser above'), by, size, base, broken, guns, side: () => landings[0]?.on ?? LANDINGS[0] }) : null;
   const force = forceAt(sector, size), order = from ?? landingOrder(rng.fork('landings'));
   let over = null, falling = 0, called = false;
   let laid = false;

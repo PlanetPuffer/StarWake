@@ -36,6 +36,7 @@ import { createWalkerView } from './walkerview.js';
 import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
+import { createCruiserAboveView } from './cruiserabove.js';
 import { createCruiserFight } from './cruiserfight.js';
 import { drawnAs, errandPlan } from '../gen/cruiserplan.js';
 import { createCairnBelow } from './cairnbelow.js';
@@ -261,6 +262,7 @@ export function* buildView(sim, gfx, base = null) {
   if (deadShip) yield* deadShip.build(gfx);
   const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
   const cairn = sim.baseFight?.inSpace ? createCairnBelow(sim, root, effects) : null; // your base, far below the fight over it
+  const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship)) : null; // their cruiser, far over the fight on its ground
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
@@ -300,6 +302,7 @@ export function* buildView(sim, gfx, base = null) {
     capitalFight.handle(ev);
     cruiserFight.handle(ev);
     cairn?.handle(ev);
+    above?.handle(ev);
     scramble.handle(ev);
     finisher.handle(ev);
     crewLook.handle(ev, sim.capitals);
@@ -387,6 +390,7 @@ export function* buildView(sim, gfx, base = null) {
     crewLook.sync(dt, sim.capitals, camera.position);
     cruiserFight.sync(dt, alpha, camera.position);
     cairn?.sync(dt, time);
+    above?.sync(dt, time);
     cruisers.update(dt, time, gfx.quality, camera.position);
     crescent.sync(dt, alpha, camera.position, gfx.quality);
     hazards?.update(dt, time, camera, gfx.quality);

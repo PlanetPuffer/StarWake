@@ -11,6 +11,7 @@ import { DROPSHIPS, UNIT } from '../../src/gen/shipkit/dropships.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
+import { DRAW_MARKER, MARKER_PAINTS } from '../../src/gen/shipkit/marker.js';
 import { FLAME, GUN_PAINT, UNIT as GUN_UNIT, drawHalf } from '../../src/gen/shipkit/twoguns.js';
 import { GROUND } from '../../src/gen/shipkit/ground.js';
 import { DRAW_GUARD } from '../../src/gen/shipkit/guards.js';
@@ -191,6 +192,7 @@ const ALL = [
   })))),
   ...GUNS,
   ...['compact', 'hegemony'].map((side, i) => ({ name: `two guns ${side}`, draw: (k) => drawHalf(k, i), unit: GUN_UNIT, palette: GUN_PAINT[i], flame: FLAME, base: { act: 1 }, allow: [{ kind: 'carried', part: 'light', why: 'a ring of light that runs along round the coils' }], poses: { Folded: { act: 0 }, 'As it fires': { act: 1, kick: 1, recoil: 1, feed: 0.5 } } })),
+  ...Object.entries(DRAW_MARKER).map(([side, draw]) => ({ name: `marker ${side}`, draw, paints: MARKER_PAINTS[side] })),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),

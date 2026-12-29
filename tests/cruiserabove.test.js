@@ -155,7 +155,7 @@ test('a dome that is up takes it all for what is under it, and is down till it h
   assert.equal(of(events, 'lands')[0].dome, true);
   assert.equal(dome.up, false);
   assert.ok(events.some((e) => e.type === 'domeBreak'));
-  assert.deepEqual([tower.dmg.hull, n(), above.landed.dome], [hull, had, true]);
+  assert.deepEqual([tower.dmg.hull, n(), above.landed.dome], [hull, had, dome]);
   fly(sim, 12);
   assert.equal(dome.up, true);
 });

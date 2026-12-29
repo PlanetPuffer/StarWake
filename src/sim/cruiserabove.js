@@ -10,11 +10,11 @@ import { levelLeft, thingAt } from './base.js';
 import { likely } from './baseattack.js';
 
 /**
- * It comes at `at` s of the attack. Its shots land at `first` s and `every` s from then on, so many of them by the attack's size; its light gathers from `gathers` s before one lands till `full` s before it.
- * Its marker comes `marks` s before, from `from` over where it hangs, in `down` s, and hangs `hangs` over what it marks, `over` at least over a dome. A shot takes one of `fells` parts of the tower, and whoever is within `reach` of it takes `harm`.
+ * It stands `far` units from the tower, `high` radians over level, `round` radians round from the side they land on. It comes at `at` s of the attack. Its shots land at `first` s and `every` s from then on, so many of them by the attack's size; its light gathers from `gathers` s before one lands till `full` s before it.
+ * Its marker comes `marks` s before, from `from` over where it hangs, in `down` s, and hangs `hangs` over what it marks, `over` at least over a dome. The last `aims` s before a shot leaves are heard. A shot takes one of `fells` parts of the tower, and whoever is within `reach` of it takes `harm`.
  */
 export const ABOVE = Object.freeze({
-  at: 60, first: 92, every: 30, shots: Object.freeze({ assault: 10, siege: 11 }), gathers: 12, full: 2, marks: 14, down: 3, from: 320, hangs: 95, over: 26, fells: 8, reach: 30, harm: 60,
+  far: 2250, high: 0.52, round: 0.5, at: 60, first: 92, every: 30, shots: Object.freeze({ assault: 10, siege: 11 }), gathers: 12, full: 2, marks: 14, down: 3, from: 320, hangs: 95, over: 26, fells: 8, reach: 30, harm: 60, aims: 4,
 });
 /** s its shot takes from its gun to the ground, by design: the Bombard's shell, the Vigil's light. */
 export const FLIES = Object.freeze({ bombard: 1.7, vigil: 0.25 });
@@ -25,15 +25,17 @@ const TOWN = Object.freeze([0, 150]);
 const KINDS = Object.freeze(['gun', 'generator', 'building']); // what it marks, in turn
 const SWAYS = 1.5; // units its marker rises and sinks as it hangs
 
+/** The dome of the base's that is up over `pos`, or null: a shot for what is there ends on it. */
+export const domeOver = (sim, pos) => sim.domes.find((d) => d.yours && d.up && pos.distanceTo(d.center) < d.radius) ?? null;
 const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 
 /**
- * The cruiser of navy `by` over `base` in an attack of `size`; `broken` what has broken in it, `guns` its guns (baseguns.js), `rng` its own stream. `world`: `{ sim, emit, marker(at) (their marker made there), gone(ship) (it goes, unhurt), down(ship) (a thing of the
+ * The cruiser of navy `by` over `base` in an attack of `size`; `broken` what has broken in it, `guns` its guns (baseguns.js), `rng` its own stream, `side()` where they land, `{ x, z }`. `world`: `{ sim, emit, marker(at) (their marker made there), gone(ship) (it goes, unhurt), down(ship) (a thing of the
  * base's destroyed), quake(share) (so much of the tower's hull), ring(at, reach, harm) (whoever is there hurt), burst(dome, at) (a dome broken by what it took) }`. `step(dt, over)` each step, `over` once the fight is.
  */
-export function createCruiserAbove(world, { rng, by, size, base, broken, guns }) {
-  const { sim, emit } = world, design = CRUISER_OF[by], shots = ABOVE.shots[size], flies = FLIES[design];
-  let t = 0, n = 0, here = false, mark = null, last = null, marker = null, marked = false, fired = false, lost = null, told = 0;
+export function createCruiserAbove(world, { rng, by, size, base, broken, guns, side }) {
+  const { sim, emit } = world, design = CRUISER_OF[by], shots = ABOVE.shots[size], flies = FLIES[design], place = new Vector3();
+  let t = 0, n = 0, here = false, mark = null, last = null, marker = null, marked = false, aimed = false, fired = false, lost = null, told = 0;
   /** s from now till shot `n` lands. */
   const due = () => ABOVE.first + ABOVE.every * n - t;
   const settled = () => n >= shots;
@@ -56,7 +58,7 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns })
   const said = ({ at, thing, nth }) => ({ design, at, thing, nth });
   /** Shot `n`'s mark is drawn as the last one lands; a Radar station at II tells of it then. */
   function next() {
-    [marked, fired, lost] = [false, false, null];
+    [marked, aimed, fired, lost] = [false, false, false, null];
     mark = choose(rng.fork(`mark ${n}`));
     if (levelLeft(base, 'radar', broken) >= 2) emit({ type: 'cruiserAbove', what: 'next', ...said(mark) });
   }
@@ -68,6 +70,11 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns })
       if (d.yours && off < d.radius + ABOVE.over) y = Math.max(y, d.center.y + Math.sqrt(Math.max(0, d.radius ** 2 - off ** 2)) + ABOVE.over);
     }
     return y;
+  }
+  /** Where it stands from now on: over the side they land on. */
+  function takePlace() {
+    const { x, z } = side(), a = Math.atan2(x, z) + ABOVE.round, flat = Math.cos(ABOVE.high) * ABOVE.far;
+    place.set(Math.sin(a) * flat, Math.sin(ABOVE.high) * ABOVE.far, Math.cos(a) * flat);
   }
   function letDown() {
     if (mark.ship && !mark.ship.alive) mark = choose(rng.fork(`mark ${n} again`)); // (gone since it was drawn)
@@ -87,19 +94,21 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns })
     f.position.y = y;
   }
   function land() {
-    const { pos, ship } = mark, dome = sim.domes.find((d) => d.yours && d.up && pos.distanceTo(d.center) < d.radius) ?? null;
+    const { pos, ship } = mark, dome = domeOver(sim, pos);
     if (dome) world.burst(dome, pos);
     else {
       if (ship?.alive) world.down(ship);
       world.ring(pos, ABOVE.reach, ABOVE.harm);
       world.quake(1 / ABOVE.fells);
     }
-    last = { pos, t, dome: dome !== null };
-    emit({ type: 'cruiserAbove', what: 'lands', ...said(mark), pos: pos.clone(), dome: last.dome });
+    last = { pos, t, dome };
+    emit({ type: 'cruiserAbove', what: 'lands', ...said(mark), pos: pos.clone(), dome: dome !== null });
   }
 
   return {
     design, flies, shots,
+    /** Where it stands, once it is here (render/cruiserabove.js brings it in). */
+    place,
     /** Whether it has come; and s since. */
     get here() { return here; },
     get since() { return t - ABOVE.at; },
@@ -111,7 +120,7 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns })
     get marker() { return marker; },
     get due() { return due(); },
     get lost() { return lost === null ? null : t - lost; },
-    /** Its last shot that was not lost, `{ pos, at (s since it landed), dome }`, or null. */
+    /** Its last shot that was not lost, `{ pos, at (s since it landed), dome (the one that took it, or null) }`, or null. */
     get landed() { return last && { ...last, at: t - last.t }; },
     /** How far its light has gathered, 0 to 1. */
     get gathered() { return !here || settled() || lost !== null ? 0 : Math.min(1, Math.max(0, (ABOVE.gathers - due()) / (ABOVE.gathers - ABOVE.full))); },
@@ -120,7 +129,8 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns })
       if (over) return void dismiss();
       if (!here && t >= ABOVE.at) {
         here = true;
-        emit({ type: 'cruiserAbove', what: 'comes', design });
+        takePlace();
+        emit({ type: 'cruiserAbove', what: 'comes', design, pos: place.clone() });
         next();
       }
       if (!here || settled()) return;
@@ -131,9 +141,13 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns })
         emit({ type: 'cruiserAbove', what: 'lost', ...said(mark), pos: mark.pos.clone(), flying: fired });
       }
       if (marker) hang(dt);
+      if (!aimed && lost === null && due() <= flies + ABOVE.aims) {
+        aimed = true;
+        emit({ type: 'cruiserAbove', what: 'aims', design, time: ABOVE.aims, pos: place.clone() });
+      }
       if (!fired && lost === null && due() <= flies) {
         fired = true;
-        emit({ type: 'cruiserAbove', what: 'fires', design, pos: mark.pos.clone() });
+        emit({ type: 'cruiserAbove', what: 'fires', design, pos: place.clone() });
       }
       if (due() > 0) return;
       dismiss();
