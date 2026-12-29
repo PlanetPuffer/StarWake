@@ -1312,7 +1312,7 @@ Rulings:
 - **The siege mortar reaches 830**, not 700: every landing ground from anywhere in the yard, as before. The other guns reach what they did, so each of them covers
   fewer landing grounds: a squad is met on its way, not as it sets down.
 - **The build map shows all of the land.** Its marks keep their size against the land, so they are a sixth smaller across the sheet and about a quarter on the screen.
-- **Tanks** (`vehicles.js`): the second of a squad stops before a whole wall 24 behind the first, one waits a little sooner beside another (`BESIDE` 13, not 11), and one
+- **Tanks** (`vehicles.js`): the second of a squad stops before a whole wall 24 behind the first (both much further off since: "Tanks stand off the wall"), one waits a little sooner beside another (`BESIDE` 13, not 11), and one
   that turns to a gap joins that lane past whoever has dug in beside it, and no longer turns back first. With longer lanes two came abreast more often and
   touched; they did on main too, on seeds its tests do not fly. Now none touch in 36 fights of four squads, looked at every step.
 - **No speed or timing was changed**: the fight is as long as it was.
@@ -1684,6 +1684,32 @@ Steps 1 and 2 of 14.6, by the debug key alone (Tab+A, and again). No attack in a
   navy. The light of a shot is dimmer than in the pictures. The marker is a kit model of each navy (`modelcheck` clean).
 - **Frame** (`gpuframe`, High and Low, 1728 by 1000 at 2): `basefight` 7.6 and 3.3 ms; `basefightabove` (new: its gun full of light, its marker lit, before the camera) 6.9 and 2.4 ms, of 10.5. Without it, 140 of 140 fights of `simtrace` are the same to the last bit. A step of the attack with four outposts at IV, of a limit of 2: main 1.73 to 1.76, here 1.72 to 1.80, with the cruiser over it and a marker always up 1.78 to 1.84.
 - **Left for steps 3 and 4**: `sim/baseboth.js`, the crossing, when it comes, the card, saving. By 14.4's table sector 7 has three dropships beside it, where two fewer than today's leaves two; and a siege four waves, where today's rule gives five.
+
+### Tanks stand off the wall (tanks-stand-off)
+
+The owner, 28 December: "The tanks are firing at the walls while being right up against the wall. Is that correct? Shouldn't they be a bit away?"
+
+| Its front to the wall, before a section that stands | Before | Now |
+|---|---|---|
+| The first tank of a squad | 13 to 16 | 76 to 94 |
+| The second | 30 to 39 | 85 to 120 |
+| It begins to fire at the wall from | 40 to 74 | 95 to 140 |
+| A flak tank | 22 on three ways, else 34 to 102 | 52 to 109 |
+
+Rulings:
+
+- **Where a tank stops is the ground's to say** (`basevehicles.js` `halt`, `HALTS`): where its lane first comes within 86 to 106 of the wall, any of it, the second 8 to 32 further
+  back; anywhere in between, by which squad it is. It was so far along its lane, for all alike, and lanes that come at the wall aslant run near it long before they are through.
+- **It stops only where it sees the wall** (`vehicles.js` `faced`), looked at twice a second; till it does it drives on, 24 short of the section at the nearest. With the place its way goes through hidden behind the next section
+  it lays on the nearest piece of its own that shows (`through`). So on every way both see it from where they stop.
+- **A way in that opens is turned to from there too**, if it is nearer than its own.
+- **A flak tank keeps 60 off the wall** (`STANDS`), where a tank on its way in goes by it. Tanks used to have passed that place before it came; now they pass it after, and one would have waited behind it for good.
+- **`goesBy` took a bend in a lane too easily**: it asked how far ahead one stood from the lane's points, not from between them. Put right, which moves one stop of the shield vehicle: 60 further out, on the way from the north-east.
+- **The others stay**: siege guns hold where they did, a shield vehicle with 73 to 170 to the wall and who it covers behind it. A stalker without its legs lies where it fell and shoots from there. No arc gun comes to Cairn.
+  At the tower a tank stops as it did, its ram at the foot.
+- **Two armies' ground war is untouched**: nothing closes a way there. The same battles, step for step, end alike to the last bit.
+
+BALANCE_HERE
 
 ## 14. Above and below at once: the cruiser over Cairn
 
