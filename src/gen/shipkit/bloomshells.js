@@ -21,7 +21,7 @@ const SMALLER = 1.03, NECK = 5 * SMALLER; // its head's hinge, over the ground: 
 /** The spitter: a hunched back of lames on six claws, its head a beak of four jaws that opens at you. Its neck turns with its aim, its head lifts. */
 function spitter(s) {
   const spine = [[0, 0.8, 1.2], [0, 3.0, 2.3], [0, 4.7, 1.9], [0, NECK + 0.1, 0.5]];
-  each(6, (a) => s.claw(a, 2.6, 1.7, 6.5, 0.8), 0.5);
+  each(6, (a) => s.claw(a, 2.6, 1.7, 7.5, 0.85), 0.5);
   s.core([0, 0.8, 0.3], [3.6, 2.4, 3.6], { nu: 10, nv: 5, paint: PLUM, from: 0.4 });
   each(6, (a) => s.leaf(a, [[4.2, 0.2], [3.8, 1.6], [3.0, 3.0], [2.7, 3.9]], [0.34, 0.36, 0.2, 0.02], { t: 0.22, nu: 2, nv: 3, keel: 0.3, paint: PLUM, rim: HORN }), 0.5);
   each(6, (a) => s.leaf(a, [[4.7, 0.0], [4.4, 1.3], [3.7, 2.5], [3.5, 3.3]], [0.36, 0.4, 0.26, 0.02], { t: 0.3, nu: 2, nv: 4, keel: 0.45, paint: HEM }));
@@ -55,33 +55,34 @@ function spitter(s) {
 /** The hatching sac: a great bud of plates wound shut over its light, plum leaves behind bone, thorned plates round its foot. */
 function eggsac(s) {
   const wind = 0.85, n = 5, bud = [[6.0, 1.4], [7.2, 4.6], [6.3, 8.4], [3.9, 11.8], [1.7, 13.4], [1.3, 14.7]], inner = [[5.4, 1.4], [6.4, 4.6], [5.5, 8.4], [3.3, 11.4], [1.4, 12.8]];
-  each(7, (a) => s.claw(a, 7.0, 2.2, 11.7, 1.25), 0.2);
+  each(7, (a) => s.claw(a, 7.0, 2.2, 13.5, 1.35), 0.2);
   s.core([0, 0.6, 0], [8.0, 2.6, 8.0], { nu: 14, nv: 5, paint: DARK, from: 0.45 });
   s.moving([0, 0.6, 0], UP, (state) => { const d = state.dead ?? 0, q = 1 + 0.02 * breathOf(state, 1.4) + 0.05 * openOf(state) - 0.1 * d; return { size: [q, q - 0.62 * d, q] }; }, () => s.core([0, 6.9, 0], [4.7, 6.4, 4.7], { nu: 14, nv: 9, flow: 0.8 }));
-  each(n, (a, i) => s.petal(a, inner, [0.09, 0.09, 0.09, 0.07, 0.02], (state) => 0.08 * openOf(state) + 0.24 * FALL[i + 1] * (state.dead ?? 0), { t: 0.3, nu: 2, nv: 6, twist: wind, keel: 0.35, paint: PLUM, rim: HORN, flow: [0.3, 1] }), 0.75);
-  each(n, (a, i) => s.petal(a, bud, [0.3, 0.3, 0.3, 0.28, 0.24, 0.05], (state) => 0.03 + 0.025 * loose(state, i) + 0.125 * openOf(state) + 0.42 * FALL[i] * (state.dead ?? 0), { t: 0.45, nu: 4, nv: 7, twist: wind, keel: 0.9, flow: [0.3, 1] }), 0.25);
+  each(n, (a, i) => s.petal(a, inner, [0.13, 0.13, 0.13, 0.1, 0.02], (state) => 0.08 * openOf(state) + 0.24 * FALL[i + 1] * (state.dead ?? 0), { t: 0.3, nu: 2, nv: 6, twist: wind, keel: 0.35, paint: PLUM, rim: HORN, flow: [0.3, 1] }), 0.75);
+  each(n, (a, i) => s.petal(a, bud, [0.34, 0.36, 0.37, 0.36, 0.3, 0.05], (state) => 0.03 + 0.025 * loose(state, i) + 0.125 * openOf(state) + 0.42 * FALL[i] * (state.dead ?? 0), { t: 0.45, nu: 4, nv: 7, twist: wind, keel: 0.9, flow: [0.3, 1] }), 0.25);
   each(7, (a, i) => s.petal(a, [[9.1, 0.2], [9.3, 2.6], [8.4, 4.5], [8.8, 6.4 - 1.0 * (i % 2)]], [0.4, 0.43, 0.3, 0.02], (state) => 0.13 * openOf(state) + 0.28 * FALL[i] * (state.dead ?? 0), { t: 0.45, nu: 2, nv: 5, keel: 1.1, paint: HEM }), 0.7);
 }
 
-/** The broad hive: seven arches of shell, each standing over the one behind, the brood's light under every lip and between the ribs of its front; three hollow horns on its back that its young leave by. */
+/** The broad hive: seven arches of shell, each standing over the next as you go out from its crown to either end, the brood's light under every lip and between the ribs of its front; three hollow horns on its back that its young leave by. */
 function hive(s) {
   const N = 7, Z = [-12.4, 12.4], spine = [[0, 0.3, Z[0]], [0, 0.3, Z[1]]], stops = Array.from({ length: N + 1 }, (_, i) => (i / N) * 0.92);
   const r = (t) => along([5.0, 9.0, 11.1, 11.4, 10.2, 7.7, 4.5, 1.4], t), h = (t) => along([3.7, 7.2, 9.9, 10.7, 9.4, 7.0, 4.2, 1.2], t);
   const sunk = (state) => 1 - 0.28 * ease(state.dead ?? 0); // dead, it falls in on itself
   for (let i = 0; i < N; i++) s.core([0, 0.3, mix(...Z, stops[i] + 0.06)], [r(stops[i] + 0.05) * 0.93, h(stops[i] + 0.05) * (0.93 - (i ? 0 : 0.1)), i ? 1.9 : 1.0], { nu: 12, nv: 4, from: 0.48, flow: i / N });
   for (let i = 0; i < N; i++) {
-    const t = stops[i], z = mix(...Z, t), w = r(t) * 1.13, y = h(t) * 1.13;
+    // Its lip, the edge that stands proud over the light, is ahead of the crown its front one, behind it its back one.
+    const back = i > 3 ? 1 : -1, end = stops[i + 1] - 0.03, t = back > 0 ? end : stops[i], z = mix(...Z, t), w = r(t) * 1.13, y = h(t) * 1.13;
     s.moving([0, 0.3, z], UP, (state) => {
       const q = 1 + 0.008 * loose(state, i) + (0.075 - 0.045 * (r(t) > 8)) * openOf(state), d = state.dead ?? 0;
-      return { size: [q, (q + 0.1 * openOf(state)) * sunk(state) * (1 - 0.12 * hash(i, 4) * d), 1 - 0.33 * openOf(state)], slide: [0, 0, -0.35 * openOf(state)] }; // (it draws back along the body, so the light shows in bands and nothing goes out past what is hit)
+      return { size: [q, (q + 0.1 * openOf(state)) * sunk(state) * (1 - 0.12 * hash(i, 4) * d), 1 - 0.33 * openOf(state)], slide: [0, 0, 0.35 * back * openOf(state)] }; // (it draws in under its lip, so the light shows in bands and nothing goes out past what is hit)
     }, () => {
-      s.lame(spine, t, stops[i + 1] + (stops[i + 1] - t) * 0.08, { r, h, span: 1.5, keel: 0.15, lift: 0.1, t: 0.55, nu: 8, nv: 3, paint: FLANK });
-      for (const a of [-0.95, 0, 0.95]) s.horn([0.7, 1.08].map((q) => [Math.sin(a) * r(t + 0.05) * q, 0.3 + Math.cos(a) * h(t + 0.05) * q, z + 1.1]), [[0.45, 0.45], [0.4, 0.4]], { side: [0, 0, 1], rows: 1, n: 4, paint: PLUM, tip: null }); // the ribs that carry it
+      s.lame(spine, t, back > 0 ? stops[i] - 0.004 : stops[i + 1] + 0.004, { r, h, span: 1.5, keel: 0.15, lift: 0.1, t: 0.55, nu: 8, nv: 3, paint: FLANK });
+      for (const a of [-0.95, 0, 0.95]) s.horn([0.7, 1.08].map((q) => [Math.sin(a) * r(t - 0.05 * back) * q, 0.3 + Math.cos(a) * h(t - 0.05 * back) * q, z - 1.1 * back]), [[0.45, 0.45], [0.4, 0.4]], { side: [0, 0, 1], rows: 1, n: 4, paint: PLUM, tip: null }); // the ribs that carry it
       for (const x of [1, -1]) { // spines at each arch's foot and on its shoulder, swept back
-        s.horn([[x * w * 0.93, h(t) * 0.3, z + 0.6], [x * (w + 0.6), h(t) * 0.16 + 0.5, z + 1.7], [x * (w + 0.4), -0.3, z + 3.2]], [[0.95, 0.6], [0.7, 0.44], [0.02, 0.02]], { side: [0, 0, 1], rows: 4, n: 4 });
-        s.horn([[x * w * 0.68, y * 0.7, z + 0.5], [x * w * 0.78, y * 0.84, z + 1.0], [x * w * 0.8, y * 0.98, z + 2.6]], [[0.42, 0.6], [0.3, 0.42], [0.02, 0.02]], { rows: 3, n: 4 });
+        s.horn([[x * w * 0.93, h(t) * 0.3, z + (back > 0 ? -0.9 : 0.6)], [x * (w + 0.6), h(t) * 0.16 + 0.5, z + (back > 0 ? 0.2 : 1.7)], [x * (w + 0.4), -0.3, z + (back > 0 ? 1.7 : 3.2)]], [[0.95, 0.6], [0.7, 0.44], [0.02, 0.02]], { side: [0, 0, 1], rows: 4, n: 4 });
+        s.horn([[x * w * 0.68, y * 0.7, z - 0.5 * back], [x * w * 0.78, y * 0.84, z + 1.0], [x * w * 0.8, y * 0.98, z + 2.6]], [[0.42, 0.6], [0.3, 0.42], [0.02, 0.02]], { rows: 3, n: 4 });
       }
-      s.horn([[0, y * 1.08, z + 0.2], [0, y * 1.14 + 0.8, z + 1.0], [0, y * 1.14 + 1.5, z + 2.8]], [[0.45, 0.9], [0.34, 0.6], [0.02, 0.02]], { rows: 3, n: 4 });
+      s.horn([[0, y * 1.08, z - 0.2 * back], [0, y * 1.14 + 0.8, z + 1.0], [0, y * 1.14 + 1.5, z + 2.8]], [[0.45, 0.9], [0.34, 0.6], [0.02, 0.02]], { rows: 3, n: 4 });
     });
   }
   // Ribs down its open front, horns out over it.
@@ -108,7 +109,7 @@ function hive(s) {
 /** The tall hive: a spindle of four long blades wound round a stem of light, their points parted at its top. */
 function tallhive(s) {
   const line = [[5.6, 0], [4.3, 3.2], [3.9, 7.4], [3.0, 12], [2.5, 15.2], [3.2, 18.0]];
-  each(4, (a) => s.claw(a, 4.0, 1.6, 9.4, 1.25), 0.5);
+  each(4, (a) => s.claw(a, 4.0, 1.6, 10.6, 1.45), 0.5);
   s.core([0, 0.4, 0], [4.6, 2.2, 4.6], { nu: 10, nv: 4, paint: PLUM, from: 0.45 });
   s.moving([0, 0, 0], UP, (state) => { const q = 1 + 0.02 * breathOf(state, 1.4) + 0.09 * openOf(state), d = ease(state.dead ?? 0); return { size: [q, 1 - 0.28 * d, q] }; }, () => {
     s.horn([[0, 0, 0], [0, 5, 0], [0, 11, 0], [0, 16.4, 0]], [[3.4, 3.4], [2.9, 2.9], [2.1, 2.1], [1.5, 1.5]], { n: 10, rows: 7, paint: LIGHT, tip: null, flow: [0, 1] });
@@ -122,7 +123,7 @@ function tallhive(s) {
 /** The acid sac: a pointed globe of green light in four hooked plates that do not quite meet, a thorn on the back of each. */
 function pod(s) {
   const line = [[1.75, 0.3], [2.85, 1.6], [3.1, 3.3], [2.8, 5.2], [1.2, 6.4], [0.55, 7.0]];
-  each(4, (a) => s.claw(a, 1.8, 0.6, 2.05, 0.33, { rows: 5 }));
+  each(4, (a) => s.claw(a, 2.0, 0.6, 3.4, 0.42, { rows: 5 }));
   s.core([0, 3.0, 0], [3.0, 2.6, 3.0], { nu: 12, nv: 5, to: 0.55, flow: 0.7 });
   s.horn([[0, 3.0, 0], [0, 4.6, 0], [0, 5.8, 0], [0, 6.8, 0]], [[3.0, 3.0], [2.7, 2.7], [1.5, 1.5], [0.15, 0.15]], { n: 12, rows: 5, paint: LIGHT, tip: null, flow: [0.7, 1] });
   each(4, (a) => s.leaf(a, [[2.2, 0.2], [2.85, 1.2], [2.85, 2.4]], [0.3, 0.3, 0.02], { t: 0.16, nu: 2, nv: 2, keel: 0.2, paint: PLUM, rim: HORN }));
@@ -142,6 +143,10 @@ function spire(s) {
   each(6, (a) => s.leaf(a, [[3.3, 0], [3.55, 2.4], [3.05, 4.8]], [0.5, 0.46, 0.06], { t: 0.35, nu: 2, nv: 3, keel: 0.2 }));
   // The young shoot that climbs one side of it, in bone over the same light, and the thorns that stand off it in pairs.
   s.horn([[-4.3, 0, 0.4], [-3.75, 4.2, 0], [-3.1, 11.6, 0], [-2.5, 18.9, 0], [-1.5, 28, 0], [-0.7, 32, 0]], [[1.55, 1.5], [1.4, 1.35], [1.2, 1.15], [0.95, 0.9], [0.6, 0.55], [0.03, 0.03]], { side: [0, 0, 1], rows: 12, n: 6 });
+  for (let i = 0; i < 6; i++) { // …and up the shoot's back, hooked, one to either side in turn
+    const y = 7 + i * 4.4, b = -Math.PI / 2 + (i % 2 ? 0.3 : -0.3), r = wide(y), at = (q, up) => { const [x, h, z] = round(b, r * q, y + up); return [x + bend(y), h, z]; };
+    s.horn([at(1.05, 0), at(1.6, 0.9), at(1.72, 3.2)], [[r * 0.3, r * 0.26], [r * 0.2, r * 0.18], [0.02, 0.02]], { side: [0, 0, 1], rows: 3, n: 4 });
+  }
   for (const [y, out] of [[6, 3.3], [15, 2.7], [24, 2.1]]) for (const z of [-1, 1]) s.horn([[bend(y), y - 1.4, z * out * 0.5], [bend(y) + 0.1, y - 0.2, z * out], [bend(y) + 0.1, y + 1.5, z * (out + 0.75)]], [[1.1, 0.9], [0.8, 0.65], [0.02, 0.02]], { side: [1, 0, 0], rows: 3, n: 4, paint: HORN });
 }
 

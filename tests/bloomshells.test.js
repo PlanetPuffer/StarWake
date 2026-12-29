@@ -8,10 +8,11 @@ import { STATES, shells } from './tools/shellreach.mjs';
 
 const made = [...shells()], { dead: _, ...alive } = STATES;
 
-test('nothing of a living one is drawn past the shape it is hit by, nor all of it far inside', () => {
+test('nothing of a living one is drawn past the shape it is hit by (a structure of a nest: but the thin ends of its claws and thorns), nor all of it far inside', () => {
   for (const { name, reach } of made) {
+    assert.ok(reach({}).proud < 0.05, `${name}: ${(100 * reach({}).proud).toFixed(1)}% of it stands out past it`);
     const rooms = Object.entries(alive).map(([state, asked]) => [state, reach(asked).past]), structure = name === 'pod' || name === 'spire';
-    for (const [state, past] of rooms) assert.ok(past < (structure ? 0.3 : 0.01), `${name} ${state}: ${past.toFixed(3)} past it`);
+    for (const [state, past] of rooms) assert.ok(past < (structure ? 1 : 0.01), `${name} ${state}: ${past.toFixed(3)} past it`);
     assert.ok(Math.max(...rooms.map(([, past]) => past)) > -0.11, `${name}: a shot is met well clear of all that is drawn`);
   }
 });

@@ -17,7 +17,8 @@ export const shellPaints = (inner) => ({ ...Object.fromEntries(Object.entries(PA
 export const SHELL_FILL = 0.2; // the share of its paint it gives off, so it reads in the dark: the least (groundlook.js shellShares)
 const RIPPLE = 0.7;      // the light runs out from where it was struck for this long (s)…
 const RUNS = 3.4;        // …this many plates' widths a second…
-const SPLIT = 1.75;      // …and the plates crack this many widths round it, and round each wound that is wide open
+const SPLIT = 1.9;       // …the plates crack this many widths round it, and round each wound that is wide open…
+const MENDS = 1.8;       // …and close again over this long (s)
 const is = (...names) => names.map((name) => `k == ${SLOTS.indexOf(name)}`).join(' || ');
 
 const VERTEX = `
@@ -37,7 +38,7 @@ void main() {
 const PARS = `
 varying float vShare;
 varying vec3 vPaint, vAt, vNow, vEye; varying vec4 vLaid; varying vec3 vFlow; varying float vKind;
-uniform vec3 uInner, uRim, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}], uVein; uniform vec4 uShell, uStruck; // uShell: how far the light has run up it before it acts, how dead it is, its middling plate's width; uStruck: where it was hit, and how long ago (0 to 1; 1: long since)
+uniform vec3 uInner, uRim, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}], uVein; uniform vec4 uShell, uStruck; // uShell: how far the light has run up it before it acts, how dead it is, its middling plate's width; uStruck: where it was hit, and how long ago (0 to 1: its cracks have closed)
 float hiveRidge = 0.0, kBone, kStone, kLight, kGlass, kDark, cracked, inside, broken, near;
 ${SKIN_PARS}
 float line( float d, float w, float a ) { return 1.0 - smoothstep( w, w + a * 1.5 + 1e-5, abs( d ) ); }
@@ -68,10 +69,10 @@ const SURFACE = `
     c *= mix( 1.0, 0.42 + 0.58 * smoothstep( 0.05, 0.75, vFlow.z ), 1.0 - kLight );
     hiveRidge = near * ( 1.0 - inside ) / vFlow.y * ( kBone * ( -0.022 * band - 0.03 * groove + 0.004 * fine ) + kStone * ( 0.12 * mid + 0.045 * fine ) );
     // Cracked round its wounds and round the last hit: how near the middle of one this is, 0 there to 1 at its edge.
-    float reach = ${SPLIT.toFixed(2)} * uShell.z; broken = uStruck.w < 1.0 ? distance( vNow, uStruck.xyz ) / ( reach * ( 1.0 - 0.6 * uStruck.w ) ) : 9.0;
+    float reach = ${SPLIT.toFixed(2)} * uShell.z; broken = uStruck.w < 1.0 ? distance( vNow, uStruck.xyz ) / ( reach * ( 1.0 - 0.6 * uStruck.w * uStruck.w ) ) : 9.0;
     for ( int i = 0; i < ${WOUNDS}; i ++ ) if ( uOpen[i] > 0.02 ) broken = min( broken, distance( vAt, uWound[i] ) / ( reach * uOpen[i] ) );
     cracked = 0.0;
-    if ( broken < 1.0 && kLight < 0.5 ) { cracked = 1.0 - smoothstep( 0.0, 0.075 * ( 1.0 - broken ) + 0.002, breaks( q * 1.7 + 3.1 ) ); c *= ( 1.0 - 0.45 * ( 1.0 - smoothstep( 0.0, 0.55, broken ) ) ) * ( 1.0 - 0.8 * cracked ); }
+    if ( broken < 1.0 && kLight < 0.5 ) { float apart = 0.075 * ( 1.0 - broken ) + 0.002; cracked = 1.0 - smoothstep( 0.0, apart + min( 1.3 * length( fwidth( q ) ), 0.4 * ( 1.0 - broken ) ), breaks( q * 1.7 + 3.1 ) );  c *= ( 1.0 - 0.45 * ( 1.0 - smoothstep( 0.0, 0.55, broken ) ) ) * ( 1.0 - 0.8 * cracked ); }
     c = mix( c, mix( vec3( dot( c, vec3( 0.3, 0.5, 0.2 ) ) ), c, 0.35 ) * vec3( 0.60, 0.56, 0.54 ) * ( 0.55 + 0.6 * mid ), dead );
     diffuseColor.rgb = c;
   }`;
@@ -100,10 +101,10 @@ const LIT = `
       diffuseColor.rgb = mix( uInner * 0.10 + 0.02, vec3( 0.06, 0.055, 0.06 ) * ( 0.6 + tone ), uShell.y );
     }
     if ( uStruck.w < 1.0 ) { // the light running out from where it was struck, and dying away
-      float within = distance( vNow, uStruck.xyz ) / uShell.z, ago = uStruck.w * ${RIPPLE.toFixed(2)}, ring = exp( -pow( ( within - ago * ${RUNS.toFixed(2)} ) / 0.16, 2.0 ) ), core = exp( - within / 0.3 );
-      totalEmissiveRadiance += mix( uInner, hot, 0.5 ) * ( ring * ( 0.34 + 0.5 * deep + 0.12 * kGlass ) + 0.9 * core ) * alive * ( 1.0 - uStruck.w );
+      float within = distance( vNow, uStruck.xyz ) / uShell.z, ago = uStruck.w * ${MENDS.toFixed(2)}, fades = max( 0.0, 1.0 - ago / ${RIPPLE.toFixed(2)} ), ring = exp( -pow( ( within - ago * ${RUNS.toFixed(2)} ) / 0.16, 2.0 ) ), core = exp( - within / 0.3 );
+      totalEmissiveRadiance += mix( uInner, hot, 0.5 ) * ( ring * ( 0.34 + 0.5 * deep + 0.12 * kGlass ) + ( 0.9 - 0.6 * kLight ) * core ) * alive * fades;
     }
-    totalEmissiveRadiance += mix( uInner, hot, 0.4 ) * cracked * ( 0.35 + 1.1 * exp( - broken / 0.35 ) ) * full * alive + uRim * pow( 1.0 - facing, 2.5 );
+    totalEmissiveRadiance += mix( uInner, hot, 0.4 ) * cracked * ( 0.6 + 1.3 * exp( - broken / 0.45 ) ) * max( full, 1.0 ) * alive + uRim * pow( 1.0 - facing, 2.5 );
   }`;
 
 function patch(shader) {
@@ -129,4 +130,4 @@ export function shellMaterial(dials, { inner, size }) {
 
 /** Where it was last struck, on the dials `u`: `at` in its own units, or `dt` later. */
 export const strike = (u, at) => u.uStruck.value.set(at.x, at.y, at.z, 0);
-export const settle = (u, dt) => { u.uStruck.value.w = Math.min(1, u.uStruck.value.w + dt / RIPPLE); };
+export const settle = (u, dt) => { u.uStruck.value.w = Math.min(1, u.uStruck.value.w + dt / MENDS); };
