@@ -17,7 +17,7 @@ import { CRAWLER, createWarCrawlers } from './warcrawler.js';
 import { ARMS, YOUR_ARMS, createExchanges } from './warexchange.js';
 import { WAR_WALKER, createWarWalker } from './warwalker.js';
 import { createSquads } from './warsquads.js';
-import { SAID, createWords, waveLine } from './warwords.js';
+import { APART as APART_BY, SAID, createWords, waveLine } from './warwords.js';
 import { Vector3 } from 'three';
 
 /** Whose the places are as it begins, from your end: yours, nobody's, theirs. */
@@ -67,9 +67,9 @@ const _from = new Vector3(), _way = new Vector3();
 
 /**
  * The battle over `field` (gen/battlefield.js): `yours` and `theirs` the two navies, `role` one of ROLES. A great walker leads theirs where the field has a road for one. `world`: `{ sim, emit, spent, clear, arms, drawn(side, kind), vehicle(side, hull, x, z, yaw, body, paint), gun(side, x, z, yaw) (a post's flak gun) }` and what createWarAir asks for (its `sector` the place on the curve),
- * as createBaseFight has them. `forces`: `{ yours, theirs (the squads of each wave), drops, pace, comesIn }` in place of what the role and the sector give (warforces.js). What a ground fight is asked it answers as that does (`sim.groundFight`).
+ * as createBaseFight has them. `forces`: `{ yours, theirs (the squads of each wave), drops, pace, comesIn }` in place of what the role and the sector give (warforces.js). `first`: the pilot's first such battle, of which the comms say a little more. What a ground fight is asked it answers as that does (`sim.groundFight`).
  */
-export function createGroundWar(outside, { seed, sector, yours, theirs, role = 'push', field, forces: given = null }) {
+export function createGroundWar(outside, { seed, sector, yours, theirs, role = 'push', field, forces: given = null, first = false }) {
   const words = createWords(outside.say, () => outside.sim.time), world = { ...outside, say: words.say }; // (its walker's and crawlers' lines wait their turn with the rest)
   const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector), stage = stageOf(sector);
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
@@ -323,6 +323,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   });
   let over = null;
   words.say(SAID[role]);
+  if (first) for (const line of SAID.first) words.say(line, false, 4 * APART_BY);
   const asked = { held: (side) => { let n = 0; for (const p of places) if (p.side === side) n++; return n; }, spent: (side) => spent(side === yours ? armies[0] : armies[1]), guarded: false, home: null, next: null, lasts: false };
   /** Whether it has just ended: then nobody on the ground fires any more or can be shot, and who lost drives back to its end. */
   function ends() {

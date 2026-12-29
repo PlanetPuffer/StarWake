@@ -9,6 +9,8 @@ export const SAID = Object.freeze({
   attack: "That's our armour below you. Their first post is just past it. Open it up for us.",
   push: "That's our armour below you. The post ahead is nobody's yet. Get us to it.",
   defend: "That's our armour below you. They're coming for our posts. Break them up before they get there.",
+  /** To a pilot who has never flown over such a battle: how it is won, after the first line. */
+  first: Object.freeze(['Break what holds a post and we take it.', 'Our guns fire at whatever you hit.']),
   open: 'That post has no guns left. Our tanks can take it now.',
   taken: Object.freeze(["Post's ours. On to the next.", "That's another one ours. Keep going.", 'One more. They are running out of posts.']),
   lost: Object.freeze(["They've taken a post. Hit their tanks and ours can take it back.", "Another post gone. Don't let them get to the next."]),
@@ -30,12 +32,12 @@ export function createWords(say, now) {
   const said = new Set(), queue = [];
   let next = 0;
   return {
-    /** `text` has its turn next, or soon: never twice in one battle. Of a list the first not said yet. `first`: before all that wait. */
-    say(text, first = false) {
+    /** `text` has its turn next, or soon: never twice in one battle. Of a list the first not said yet. `first`: before all that wait; `waits`: how long it may (s). */
+    say(text, first = false, waits = WAITS) {
       const line = Array.isArray(text) ? text.find((one) => !said.has(one)) : text;
       if (!line || said.has(line)) return;
       said.add(line);
-      queue[first ? 'unshift' : 'push']({ line, till: now() + WAITS });
+      queue[first ? 'unshift' : 'push']({ line, till: now() + waits });
     },
     /** …and that is the last: nothing that still waited is said. */
     last(text) { queue.length = 0; queue.push({ line: text, till: Infinity }); },

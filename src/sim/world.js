@@ -866,7 +866,7 @@ export function createSim({
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
   const onBase = surface && sector?.fight ? sector.fight : null, attack = onBase ?? overhead; // over your own base (see basefight.js), whose ground is its own: `{ by, base }`, the navy that attacks and the base as the save has it
-  const front = surface && !attack && sector?.front ? sector.front : null; // two armies fight over this ground (see groundwar.js): `{ theirs, role, walker, forces }`, the navy yours is up against, who holds what, whether a great walker leads theirs (true, or its shape), and the armies in place of the usual ones (warforces.js)
+  const front = surface && !attack && sector?.front ? sector.front : null; // two armies fight over this ground (see groundwar.js): `{ theirs, role, walker, forces, first }`, the navy yours is up against, who holds what, whether a great walker leads theirs (true, or its shape), and the armies in place of the usual ones (warforces.js)
   const groundRng = surface && sector && !attack && !front ? createRng(seed).fork('ground') : null;
   const home = Boolean(groundRng) && surface.biome === 'alien' && homeGround(sector.territory ?? null, ship.side); // a Bloom pilot's own ground (see landingforce.js)
   const overCloud = surface?.biome === GAS; // over a gas giant: its works carry what stands on the ground elsewhere (see gasgiant.js)
@@ -2815,7 +2815,7 @@ export function createSim({
         return (sim.walker = createWalker(miniIo('walker', theirs, null), beat, theirs, army));
       },
       strikes: walkerStrikes(),
-    }, { seed, sector: curve, yours: ship.side, theirs: front.theirs, role: front.role, field, forces: front.forces });
+    }, { seed, sector: curve, yours: ship.side, theirs: front.theirs, role: front.role, field, forces: front.forces, first: front.first });
   }
 
   /** What a great walker at the head of an army does to yours (see warwalker.js), its `core` the ship each comes from: `damage` on the ground within `blast`, `air` to whoever flies there. */

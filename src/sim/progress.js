@@ -333,6 +333,7 @@ export function resetProgress(progress, shipSeed) {
     battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard, voyage: { ...progress.voyage }, base: { ...newBase(), starts: progress.base.starts }, // what was built there is bought; how to fly is not forgotten
     ...(progress.voyage.ship && { bestGiven: progress.bestGiven ?? 0 }),
     ...(progress.relic && { relic: progress.relic }),
+    ...(progress.fronts && { fronts: true }), // it has been told how two armies fight (see warwords.js): how to is not bought
     ...(progress.brood && { brood: unboughtBrood(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
@@ -511,6 +512,7 @@ export function mergeProgress(saved, shipSeed) {
   if (merged.voyage.ship) merged.bestGiven = cleanAmount(src.bestGiven);
   const relic = relicFitted({ voyage: merged.voyage, relic: src.relic });
   if (relic) merged.relic = relic;
+  if (src.fronts === true) merged.fronts = true;
   return chooseShip(merged, src.ship);
 }
 

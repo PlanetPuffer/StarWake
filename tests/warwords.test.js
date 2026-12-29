@@ -42,6 +42,16 @@ test('a whole battle is told so: the start, every wave of theirs, the dropships,
   }
 });
 
+test("a pilot's first battle says how it is won, right after its first line, and no other does", () => {
+  for (const first of [true, false]) {
+    const sim = warSim({ sector: 3, forces: null, first }), said = [];
+    sim.invincible = true;
+    for (let i = 0; i < 40 / DT; i++) { sim.step(DT, controls(sim)); for (const ev of sim.drainEvents()) if (ev.type === 'callout') said.push(ev.text); }
+    if (first) assert.deepEqual(said.slice(0, 3), [SAID.push, ...SAID.first]);
+    else for (const line of SAID.first) assert.ok(!said.includes(line));
+  }
+});
+
 test('a dropship with its load aboard has its bracket, and is no news of its own', () => {
   const sim = warSim({}), of = (friendly, loaded = true) => ({ alive: true, loaded, friendly, role: 'dropship', dmg: { hull: 1, hullMax: 2 } });
   assert.ok(groundMark(sim, of(false), 'target') && groundMark(sim, of(true), 'nest'));

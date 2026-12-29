@@ -1851,7 +1851,8 @@ function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = 
   const was = sim.groundFight?.role, side = run.side === 'hegemony' ? 'hegemony' : 'compact', on = role ?? (was ? WAR_ROLES[(WAR_ROLES.indexOf(was) + 1) % WAR_ROLES.length] : WAR_ROLES[0]);
   run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   const options = sectorOptions(run), own = runShip(run);
-  show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on, walker } } }), null);
+  show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on, walker, first: !progress.fronts } } }), null);
+  if (!progress.fronts) { progress = { ...progress, fronts: true }; saveProgress(); }
   hud.clear();
   hud.debug(`GROUND WAR: ${on.toUpperCase()}`);
 }
