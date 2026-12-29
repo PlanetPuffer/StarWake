@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { Vector3 } from 'three';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { WARDEN } from '../src/sim/warden.js';
-import { flyOn, roundIt, wardenSim } from './wardenkit.js';
+import { before, flyOn, inSight, roundIt, wardenSim } from './wardenkit.js';
 
 const up = (sim, one) => one.flight.position.y - sim.terrain.surfaceAt(one.flight.position.x, one.flight.position.z);
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -68,7 +68,8 @@ test('there is nowhere near it that its guns do not come round and down to: ahea
   let struck = 0, places = 0;
   for (const [r, high] of [[70, 15], [70, 90], [200, 15], [200, 160], [380, 20], [380, 140]]) for (const from of [0, 1.6, 3.2, 4.8]) {
     let hurt = 0, shots = 0;
-    flyOn(sim, 9, roundIt(sim, one, { r, up: high, rate: 0.04, from }), (events) => {
+    const round = roundIt(sim, one, { r, up: high, rate: 0.04, from, c: one.flight.position }); // (so far off it wherever it goes, and where no hill hides you)
+    flyOn(sim, 9, (t) => { const w = round(t); inSight(sim, one, w.at); return w; }, (events) => {
       const d = sim.player.dmg;
       hurt += d.hullMax - d.hull + d.shieldMax - d.shield;
       [d.hull, d.shield] = [d.hullMax, d.shieldMax];
@@ -114,13 +115,13 @@ test('shot from further off than 500 it comes up, brings its plough round to who
 test('it goes for a wingman near it with you far off, and for you when it is you that hurts it', () => {
   const { sim, one } = wardenSim({ wing: true }), wing = sim.wing, away = off(one, 900);
   for (const w of wing) w.dmg.hull = w.dmg.hullMax = 1e6;
-  const by = one.flight.position.clone(), beside = () => wing.forEach((w, i) => { w.flight.position.copy(by).add(new Vector3(180 + i * 30, 40, 60 * i)); w.flight.velocity.set(0, 0, 0); });
+  const places = wing.map((_, i) => before(sim, one, { turn: i * 0.25 })), beside = () => wing.forEach((w, i) => { w.flight.position.copy(inSight(sim, one, places[i])); w.flight.velocity.set(0, 0, 0); });
   flyOn(sim, 8, away, beside);
   assert.ok(wing.includes(one.ai.quarry), 'a wingman');
   assert.ok(wing.some((w) => w.dmg.shield < w.dmg.shieldMax || w.dmg.hull < w.dmg.hullMax), 'and hits them');
-  // You at about their distance, doing the harm.
-  const near = off(one, 260, { turn: 2 });
-  flyOn(sim, 8, near, () => { beside(); one.harm = new Map([[sim.player.id, { amount: 20, at: sim.time }]]); });
+  // You beside them and no nearer than they are, doing the harm. (A wingman three times nearer than you it stays on: see bossquarry.js.)
+  const at = places[0].clone().sub(one.flight.position).setY(0).normalize().applyAxisAngle(new Vector3(0, 1, 0), 1.6).multiplyScalar(60).add(places[0]);
+  flyOn(sim, 8, () => ({ at: inSight(sim, one, at), vel: new Vector3(), look: one.flight.position }), () => { beside(); one.harm = new Map([[sim.player.id, { amount: 20, at: sim.time }]]); });
   assert.ok(one.ai.quarry === sim.player || one.ai.quarry === null, 'you');
 });
 
