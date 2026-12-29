@@ -1756,6 +1756,34 @@ const BY_FLOATING = (pick, off, turn = 0.7) => `(() => {
   c.up.set(0, 1, 0); c.lookAt(at); c.updateMatrixWorld(); sw.view.redraw();
   return 'radius ' + it.radius.toFixed(0);
 })()`;
+/** What the Bloom has that stays put, stood in a row on open ground (window.__still, by name), with a pod and a spire of a nest and the nearest growths. */
+const STILL_ROW = `(() => {
+  const sw = starwake, { sim } = sw, V = sim.player.flight.position.constructor, still = (window.__still = {});
+  sim.invincible = true;
+  for (const e of sim.enemies) if (e.alive) e.alive = false;
+  const put = (name, e) => { still[name] = { pos: e.flight.position, radius: e.radius, ship: e }; };
+  put('spitter', sim.spawnGround('spitter', 0, 0, 5, { objective: false }));
+  put('eggsac', sim.spawnGround('eggsac', 70, 0, 5, { objective: false }));
+  for (let look = 1; look < 60 && !(still.broadhive && still.tallhive); look++) {
+    const e = sim.spawnGround('hive', still.broadhive || still.tallhive ? 140 : 210, 0, look * 977, { objective: false }), name = /tall|spire|chimney/.test(e.plan.design) ? 'tallhive' : 'broadhive';
+    if (still[name]) e.alive = false; else put(name, e);
+  }
+  for (const site of sim.sites ?? []) for (const p of site.pieces ?? []) if (['pod', 'spire'].includes(p.kind) && !still[p.kind]) still[p.kind] = { pos: new V(p.x, sim.terrain.surfaceAt(p.x, p.z) + (p.kind === 'pod' ? 4 : 11), p.z), radius: p.kind === 'pod' ? 6 : 13 };
+  return Object.entries(still).map(([k, v]) => k + ' ' + (v.ship?.plan.design ?? '') + ' ' + v.radius.toFixed(1)).join(', ');
+})()`;
+/** …and those of space: a mimic lying still and one awake, a jelly, a spore. */
+const STILL_SPACE = `(() => {
+  const sw = starwake, { sim } = sw, V = sim.player.flight.position.constructor, still = (window.__still = {}), from = sim.player.flight.position;
+  for (const e of sim.enemies) if (e.alive) e.alive = false;
+  for (const a of sim.asteroids) if (a.pos.distanceTo(from) < 420 && a.pos.distanceTo(from) > 1) a.alive = false;
+  ['mimic', 'jelly', 'spore', 'awake'].forEach((name, i) => {
+    const e = sim.spawnEnemy(name === 'awake' ? 'mimic' : name, new V(from.x + (i - 1.5) * 90, from.y + 60, from.z - 200));
+    if (name === 'awake') { e.ai.mode = 'circle'; e.ai.timer = 1; }
+    still[name] = { pos: e.flight.position, radius: e.radius, ship: e };
+  });
+  return 'ok';
+})()`;
+
 /** The first seed from `from` whose sector in `env` has rocks of `material` (any, when null). */
 const seedWith = (env, material, from = 1) => { for (let s = from; ; s++) { const seed = seedFor(env, s); if (!material || planSector(seed, env).material === material) return seed; } };
 
@@ -6907,6 +6935,19 @@ export const SCENARIOS = {
         ...(kinds.includes('rocks') ? [['belt', 'rock'], ['belt', 'metal'], ['ringed', 'ice'], ['corona', 'carbon']].flatMap(([env, stuff]) => [...go(env, stuff), ...look(`${stuff}-near`, ROCK(10), 3.4), ...look(`${stuff}-close`, ROCK(10), 1.5)]) : []),
         ...(kinds.includes('satellites') ? [...go('wrecks'), ...['bus', 'dish', 'boom'].flatMap((d) => look(`satellite-${d}`, `sim.asteroids.filter((a) => a.satellite === '${d}').sort((a, b) => b.radius - a.radius)[0]`, 3))] : []),
         ...(kinds.includes('hulks') ? [...go('wrecks'), ...look('hulk-near', '(() => { const p = sim.plan.wrecks[0].pieces[0]; return { pos: p.centers[p.centers.length >> 1], radius: p.radius * 4 }; })()', 2.4), ...look('hulk-close', '(() => { const p = sim.plan.wrecks[0].pieces[0]; return { pos: p.centers[p.centers.length >> 1], radius: p.radius }; })()', 3)] : []),
+      ];
+    },
+  },
+  'still-creatures': {
+    describe: "the Bloom's living things that stay put (--gpu --sheet): on alien ground the spitter, the hatching sac, both hives, a nest's pod and spire and a whole nest, in space the mimic, the jelly and a spore, each close by and from the usual distance; KINDS=ground,space for some",
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side, seed }) => {
+      const kinds = (process.env.KINDS ?? 'ground,space').split(','), near = (name, off, shot) => [{ call: BY_FLOATING(`window.__still['${name}']`, off) }, HUD_OFF, { shot: `${name}-${shot}` }];
+      const both = (names) => names.flatMap((name) => [...near(name, 3, 'near'), ...near(name, name === 'spore' ? 40 : 14, 'usual')]);
+      return [
+        ...launchRun(side, 9), ...invincible,
+        ...(kinds.includes('ground') ? [...SURFACE('alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['spitter', 'eggsac', 'broadhive', 'tallhive', 'pod', 'spire']), { call: BY_FLOATING(`window.__still.pod`, 26) }, HUD_OFF, { shot: 'nest' }, { call: `(starwake.loop.setPaused(false), 'ok')` }] : []),
+        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { settle: 0.3 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
       ];
     },
   },
