@@ -132,12 +132,13 @@ export function createDuties() {
       if (w.withYou) continue;
       rest++;
       w.guards = guards;
+      if (!guards) continue; // (over the ground nobody goes for anything first)
       w.firstFor ??= 'cruiser';
       if (w.firstFor === 'dropship') stay++;
     }
     stay -= Math.ceil(rest / STAY); // (whoever changes first is first in line, so that the others keep to what they are at)
     for (const w of ships) {
-      if (stay === 0) break;
+      if (stay === 0 || !guards) break;
       if (w.withYou || w.firstFor !== (stay < 0 ? 'cruiser' : 'dropship')) continue;
       w.firstFor = stay < 0 ? 'dropship' : 'cruiser';
       stay -= Math.sign(stay);
@@ -189,7 +190,7 @@ export function baseThink(w, sim) {
  * `to`: warping in, or `launched`, standing there) }`. `withYou`: the first two of those that fly keep by you (see createDuties), and the rest hold the ground as ever.
  */
 export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYou = false }) {
-  const share = withYou ? createDuties() : null;
+  const share = withYou ? createDuties() : null, free = [];
   const ships = [], ids = new Set(), _in = new Vector3(), _at = new Vector3(), _to = new Vector3(), _q = new Quaternion(), _turn = new Quaternion(), AHEAD = new Vector3(0, 0, -1);
   // One of the base's own: `at` 'stands', 'sent' (on its way to the air), 'up', 'home' (making for the strip), 'in' (down on it, to its berth),
   // 'mends', 'bay' (shot down, a new hull coming) or 'gone'; `left` seconds of a mend or a wait; `again`: the Medical bay has sent it up once.
@@ -388,7 +389,11 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
     step(dt, over = false, ground = null) {
       stepOwn(dt, over);
       stepTheirs(ground, over);
-      share?.(own.filter((o) => o.at === 'up' && o.w?.alive).map((o) => o.w), null, dt);
+      if (share) {
+        free.length = 0;
+        for (const o of own) if (o.at === 'up' && o.w?.alive) free.push(o.w);
+        share(free, null, dt);
+      }
       for (let i = ships.length - 1; i >= 0; i--) if (!ships[i].alive) ships.splice(i, 1);
     },
   };

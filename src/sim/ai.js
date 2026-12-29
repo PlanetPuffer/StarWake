@@ -103,8 +103,8 @@ const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5,
 const PRISM_SHIP_FLIGHT = Object.freeze({ ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 });
 /** The Carrier's legs round you (see course.js): shorter than the Dreadnought's, closer in and turning a little faster. */
 const CARRIER_COURSE = Object.freeze({ about: true, reach: 480, round: (65 * Math.PI) / 180, moved: 1000, run: 42, turn: 22, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 40, 220]), heel: 0.04 }); // it comes about between legs, level, as the Arsenal does; a long `moved`, so a pilot can fly round it to its far bay
-/** How tough the marker is that a cruiser over your base lets down (cruiserabove.js), before the sector's growth: the one number that sets how many of its shots a base stops by itself. */
-export const MARKER_HULL = 60;
+/** How tough the marker is that a cruiser over your base lets down (cruiserabove.js), before the sector's growth: some two seconds of the plainest gun of yours (what a gun of the base's does to it: baseguns.js MARKER_FIRE). */
+export const MARKER_HULL = 100;
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses

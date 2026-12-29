@@ -5,7 +5,8 @@ import { Matrix4, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planVehicle } from '../src/gen/shipplan.js';
 import { ABOVE, ABOVE_WORTH } from '../src/sim/cruiserabove.js';
-import { breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
+import { MARKER_FIRE } from '../src/sim/baseguns.js';
+import { SIZES, breaks, drops, forceAt, guardOf, shieldsAmong } from '../src/sim/baseattack.js';
 import { thingAt } from '../src/sim/base.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -173,12 +174,24 @@ test('it is out of reach: nothing of it can be hit, and nobody fires at it; the 
   assert.ok(events.every((e) => e.type !== 'kill' || e.role !== 'cruiser'));
 });
 
-test('left undecided it counts as two dropships, and settled as none', () => {
-  const sim = over({ base: BASES.bare }), fight = sim.baseFight, { above, stands: { tower } } = fight;
+test('its last shot can fell the tower too: then the base has fallen, and nothing is won', () => {
+  const sim = over({ base: BASE_STATES.full }), fight = sim.baseFight, { above, stands: { tower } } = fight;
+  noDomes(sim);
+  const events = fly(sim, 400, { until: () => fight.over, each: () => { noDomes(sim); if (above.left > 1) tower.dmg.hull = 0.1 * tower.dmg.hullMax + tower.dmg.hullMax / ABOVE.fells; } });
+  assert.equal(above.settled, true);
+  assert.equal(fight.over, 'fell');
+  assert.equal(events.filter((e) => e.type === 'towerDown').length, 1);
+  assert.equal(events.filter((e) => e.type === 'sectorClear').length, 0);
+  assert.equal(fight.settle().fell, true);
+});
+
+test('left undecided it counts as two dropships more to come', () => {
+  const sim = over({ base: BASES.start }), fight = sim.baseFight, { above, stands: { tower } } = fight;
   fly(sim, 330, { until: () => fight.dropsLeft() === 0 && fight.vehicles.length === 0, each: () => { tower.dmg.hull = tower.dmg.hullMax; for (const { ship } of fight.guns.guns) ship.dmg.hull = ship.dmg.hullMax; } });
   assert.equal(above.settled, false);
   const { broken } = fight.settle();
-  assert.ok(broken > fight.broken.length || breaks(forceAt(8) / 3, guardOf(fight.base)) < 1, `${broken}`);
+  assert.ok(breaks((forceAt(8) * ABOVE_WORTH) / drops(8), guardOf(fight.base)) >= 1);
+  assert.ok(broken > fight.broken.length, `${broken}`);
   assert.equal(fight.over, null);
 });
 
@@ -205,6 +218,27 @@ test('any stock gun has the marker in time: an average pilot who turns to it fro
     const events = fly(sim, above.due + 0.1, { at: null, hand });
     assert.equal(of(events, 'lost').length, 1, `${gun} at ${sector}, seed ${seed}`);
   }
+});
+
+test('a siege with it brings its two shield vehicles still', () => {
+  for (let seed = 1; seed <= 40; seed++) assert.equal(shieldsAmong(createRng(seed), 12, 'siege', new Set(), drops(12, 'siege') - ABOVE_WORTH).size, SIZES.siege.shields);
+  for (let seed = 1; seed <= 40; seed++) assert.ok([...shieldsAmong(createRng(seed), 12, 'siege', new Set(), drops(12, 'siege') - ABOVE_WORTH)].every((n) => n < drops(12, 'siege') - ABOVE_WORTH));
+});
+
+test('a gun of the base\'s does little to a marker, and more to one you have hit', () => {
+  const sim = over({ base: baseWith({ o1: 'flak' }) }), { above, guns } = sim.baseFight, gun = guns.guns[0].ship.id;
+  fly(sim, 80);
+  const m = above.marker, by = sim.baseFight.takes(m, gun);
+  assert.ok(Math.abs(by - MARKER_FIRE * sim.difficulty.hull) < 1e-9);
+  sim.baseFight.mark(m);
+  assert.ok(sim.baseFight.takes(m, gun) > 2 * by);
+});
+
+test('no line of it takes another\'s place in the step both are said', () => {
+  const key = (what, more = {}) => messageFor({ type: 'cruiserAbove', what, design: 'bombard', thing: 'flak', nth: 1, ...more }, {}).news.key;
+  assert.equal(new Set([key('comes'), key('next')]).size, 2);
+  assert.equal(new Set([key('lands', { dome: true }), key('next'), key('leaves')]).size, 3);
+  assert.equal(key('next'), key('marks'));
 });
 
 test('told in the comms alone: who comes, the first mark with what to do, then the mark alone; its next by a Radar station at II', () => {

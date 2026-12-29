@@ -76,6 +76,7 @@ export function createMarkerMesh(side) {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
     const m = new THREE.Mesh(g, lit ? new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.2, 2.2, 2.2), fog: false }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3, fog: false }));
+    m.frustumCulled = false;
     object.add(m);
     return m;
   });
@@ -190,6 +191,7 @@ export function createCruiserAboveView(sim, root, effects, meshOf) {
     },
     sync(dt, time) {
       awake ||= above.here;
+      if (dt === 0 && !awake) return; // set out by the view as it is made ready (view.js settle): it is all drawn once, too small to be seen
       for (const m of none) m.visible = false;
       if (!awake) return;
       relight();

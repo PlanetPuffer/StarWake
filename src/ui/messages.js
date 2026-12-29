@@ -91,9 +91,11 @@ const ABOVE_SAYS = Object.freeze({
   lands: (ev) => (ev.dome ? ['good', 'THE DOME TOOK THE SHOT · IT IS DOWN'] : null),
   leaves: (ev, name) => ['good', `THE ${name} IS OUT OF SHOTS · IT TURNS AWAY`],
 });
+/** …each in the place of the one before it of its kind, and of no other said in the same step. */
+const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser above', next: 'its mark', marks: 'its mark', lost: 'its shot', lands: 'its shot' });
 function aboveSays(ev) {
   const said = ABOVE_SAYS[ev.what]?.(ev, CRUISER_PLANS[ev.design].name.toUpperCase());
-  return said ? { news: news(...said, { key: 'cruiser above' }) } : null;
+  return said ? { news: news(...said, { key: ABOVE_KEYS[ev.what] }) } : null;
 }
 
 /** The Swarm's line `what` (see SWARM_SAYS), as this fight says it. */

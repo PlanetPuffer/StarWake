@@ -7,7 +7,7 @@ import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty, thingAt } from './base.js';
 import { DROPS_MOST, SIZES, breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, shieldsAmong, wavesOf } from './baseattack.js';
-import { BASE_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
+import { BASE_FIRE, MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
 import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
 import { SPIRE_SPAN, createBaseStands } from './basestands.js';
 import { SOONER, createBasePosts } from './baseposts.js';
@@ -96,7 +96,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
   const posts = createBasePosts(world, { base, broken, posts: goes, stands, landings, rng: rng.fork('outposts') });
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
-  const shields = shieldsAmong(createRng(seed).fork('shields'), sector, size, stalkers), squad = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
+  const shields = shieldsAmong(createRng(seed).fork('shields'), sector, size, stalkers, total), squad = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
   const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: baseGround(sim, guns), rng, stalkers, squad }), vehicles = driven.list;
 
   /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
@@ -257,9 +257,9 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     mark(ship) { ship.spottedAt = sim.time; },
     /**
      * What a hit on `ship` by gun or ship `source` of the base's is worth: more of a gun's on a dropship or a vehicle that you have marked, and of an outpost's gun nothing on one you have not (so
-     * that outposts win no fight at the tower); a flier takes it whole.
+     * that outposts win no fight at the tower); of any of the base's a little on a marker of the cruiser over it, and as much more once you have hit that; a flier takes it whole.
      */
-    takes: (ship, source) => (!ship.ofLanding ? 1 : ships.has(source) ? SHIP_ON_FORCE : gunFire(ship, sim.time, SPOTTED_FIRE, postGuns.has(source) ? 0 : BASE_FIRE * sim.difficulty.hull)),
+    takes: (ship, source) => (ship.role === 'marker' ? gunFire(ship, sim.time, SPOTTED_FIRE, MARKER_FIRE * sim.difficulty.hull) : !ship.ofLanding ? 1 : ships.has(source) ? SHIP_ON_FORCE : gunFire(ship, sim.time, SPOTTED_FIRE, postGuns.has(source) ? 0 : BASE_FIRE * sim.difficulty.hull)),
     /** What a hit on the wall of light of shield vehicle `id` is worth to it: as one on that vehicle is, whoever fires; yours marks the vehicle, too. */
     strains(id, owner, source) {
       const { ship } = vehicles.find((v) => v.ship.id === id);
@@ -300,6 +300,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       return { by, fell: false, broken: broken.length + more.length, base: more.reduce(breakAt, now) };
     },
     step(dt) {
+      if (!quiet) above?.step(dt, over !== null); // (before what has fallen is told: its last shot may take the tower)
       for (const { at, kind } of stands.step()) { // a section of wall takes the gun on it down with it
         const on = kind === 'wall' && guns.guns.find((g) => g.at === `w${at.slice(4)}`);
         if (on) world.down(on.ship);
@@ -319,7 +320,6 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       report();
       if (over === null) posts.step(dt);
       if (quiet) return;
-      above?.step(dt, over !== null);
       lots.step(dt);
       for (const k of landings) {
         carriers.step(k, dt);
