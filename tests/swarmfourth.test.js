@@ -7,12 +7,13 @@ import { layShip } from '../src/sim/droneship.js';
 import { SWARM, droneCount } from '../src/sim/droneswarm.js';
 import { DT, controls } from './simkit.js';
 import { bossBar, broadsideWarning } from '../src/ui/hud.js';
+import { squadronSim } from './handskit.js';
 import { swarmSim } from './swarmkit.js';
 
 const W = SWARM.wake;
 /** A Swarm at `sector` whose third command drone has just fallen; `events` its own, `step(input)` one step. */
-function third({ seed = 3, sector = 8 } = {}) {
-  const sim = swarmSim(seed, sector), events = [];
+function third({ seed = 3, sector = 8, sim = swarmSim(seed, sector) } = {}) {
+  const events = [];
   sim.invincible = true;
   const step = (input = {}) => {
     sim.step(DT, controls(sim, input));
@@ -41,8 +42,8 @@ const half = (t) => {
   t.until(() => t.s.shape === 'ship');
 };
 const built = (t) => { half(t); t.until(() => t.s.act === 'hold'); };
-/** The warship set to do `act` next, at you, from where `beside` (as t.beside) puts you. */
-const sets = (t, act) => { Object.assign(t.s.ship, { act: null, side: 0, reload: 0, waits: 0, last: null, times: 0 }); t.until(() => t.s.ship.act, 4); assert.equal(t.s.ship.act, act); };
+/** The warship set to do `act` next, at you, from where `beside` (as t.beside) puts you; it has done `last` twice running. */
+const sets = (t, act, last = null) => { Object.assign(t.s.ship, { act: null, side: 0, reload: 0, waits: 0, last, times: last ? 2 : 0 }); t.until(() => t.s.ship.act, 4); assert.equal(t.s.ship.act, act); };
 const said = (events, what) => events.filter((e) => e.type === 'swarm' && e.what === what);
 
 test('every drone has a place in the ship, for any number of them, and with fewer it is as long and thinner', () => {
@@ -228,7 +229,6 @@ test('its fall is the end: the boss is down, nothing is left to come', () => {
   built(t);
   s.fourth.ship.dmg.hull = 1;
   s.fourth.ship.dmg.staying.seal = 0;
-  s.torn = 0;
   t.until(() => {
     sim.projectiles.spawn({ pos: s.fourth.pos.clone(), vel: new Vector3(0, 0, 1), damage: 60, owner: 'player', life: 0.1, radius: 14, source: sim.player.id });
     return s.done;
@@ -258,11 +258,11 @@ test('the fourth killed before its lights are all back: the dark ones break up t
 });
 
 /** What each of its other attacks takes of you: set off from where `at` puts you, then `input` flown (or held still) till it is over. */
-function takes(act, at, input = null, seed = 3) {
+function takes(act, at, input = null, seed = 3, last = null) {
   const t = third({ seed }), { sim, s, events } = t, p = sim.player;
   built(t);
   at(t);
-  sets(t, act);
+  sets(t, act, last);
   sim.invincible = false;
   Object.assign(p.dmg, { hull: 1e6, hullMax: 1e6, shield: 0, shieldMax: 0 });
   events.length = 0;
@@ -272,10 +272,20 @@ function takes(act, at, input = null, seed = 3) {
     if (!input) { p.flight.position.copy(there); p.flight.velocity.set(0, 0, 0); }
     t.step(input ? input(t) : { throttle: 0 });
   }
-  return { lost: 1e6 - p.dmg.hull, first: events.find((e) => e.type === 'swarm' && ['slug', 'drives', 'ram'].includes(e.what)), from, t };
+  return { lost: 1e6 - p.dmg.hull, met: events.some((e) => e.type === 'swarm' && e.what === 'gore'), first: events.find((e) => e.type === 'swarm' && ['slug', 'drives', 'ram'].includes(e.what)), from, t };
 }
 const AHEAD = (t) => t.beside(0, 0, 320), UNDER = (t) => t.beside(0, 150), ASTERN = (t) => t.beside(0, 0, -300);
-const aside = ({ s }) => ({ aimDir: (s.ship.act === 'drive' || s.ship.act === 'bow' ? s.up : s.right).clone(), throttle: 1, boost: true });
+/** Boost held, across the way it faces: off to one side of the stream, over or under the bow gun, and one way kept to from when its bow is on you as it comes round. */
+const aside = ({ s, sim }) => {
+  const W = s.ship;
+  if (W.act !== 'drive') return { aimDir: (W.act === 'bow' ? s.up : s.right).clone(), throttle: 1, boost: true };
+  if (W.lay < W.tells - SWARM.ship.drive.settles) return { throttle: 0 };
+  if (W.lay - DT < W.tells - SWARM.ship.drive.settles) { // across its way at you, on the side your nose is already
+    const { position, quaternion } = sim.player.flight, from = position.clone().sub(s.at).normalize(), nose = new Vector3(0, 0, -1).applyQuaternion(quaternion);
+    sim.broke = nose.addScaledVector(from, -nose.dot(from)).addScaledVector(s.up, 0.05).normalize();
+  }
+  return { aimDir: sim.broke.clone(), throttle: 1, boost: true };
+};
 
 test('ahead of it is its bow gun, under it the stream off its deck, astern of it the ship itself: each with its sign, each hits one who stays, hardly one who goes', () => {
   for (const [act, at, sign] of [['bow', AHEAD, SWARM.ship.bow.tell], ['stream', UNDER, SWARM.ship.stream.tell], ['drive', ASTERN, SWARM.ship.drive.tell]]) {
@@ -289,6 +299,56 @@ test('ahead of it is its bow gun, under it the stream off its deck, astern of it
     assert.ok(stays > 45, `${act}: staying lost ${stays}`);
     assert.ok(goes < 0.45 * stays, `${act}: going lost ${goes} of ${stays}`);
   }
+});
+
+test('it drives home from wherever it sets out: astern of it, on its quarter, over it, far off; one who breaks aside is missed', () => {
+  for (const [at, last] of [[ASTERN], [(t) => t.beside(200, 0, -230)], [(t) => t.beside(0, 200), 'stream'], [(t) => t.beside(200), 'side'], [(t) => t.beside(0, 0, -480)]]) {
+    assert.ok(takes('drive', at, null, 3, last).met, `${at}: one who stays`);
+    assert.ok(!takes('drive', at, aside, 3, last).met, `${at}: one who breaks aside`);
+  }
+});
+
+test('with none of its drones left at one end, that end drives through nobody', () => {
+  const t = third(), { sim, s } = t, f = sim.player.flight;
+  built(t);
+  ASTERN(t);
+  const there = f.position.clone();
+  sets(t, 'drive');
+  while (s.ship?.act === 'drive') {
+    f.position.copy(there); f.velocity.set(0, 0, 0);
+    s.stun(s.at, 400);
+    t.step({ throttle: 0 });
+  }
+  assert.ok(!t.events.some((e) => e.type === 'swarm' && e.what === 'gore'), 'all adrift: there is no hull to be hit by');
+});
+
+test('it goes for your squadmates too: whom, is asked afresh for each attack', () => {
+  const sim = squadronSim({ number: 8, wing: 4, mates: 4, seed: 5 }), whom = [];
+  sim.invincible = true;
+  sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
+  const t = third({ sim }), { s } = t;
+  built(t);
+  for (let k = 0; k < 90 / DT; k++) {
+    for (const w of sim.wing) w.dmg.hull = w.dmg.hullMax;
+    const was = s.ship.act;
+    t.step({ throttle: 0.6 });
+    if (s.ship.act && !was) whom.push(s.ship.meant === sim.player);
+  }
+  const yours = whom.filter(Boolean).length;
+  assert.ok(whom.length > 6 && yours > 1 && yours < whom.length, `${yours} of ${whom.length} yours`);
+});
+
+test('worn thin, it still has more than one thing to do, and never the same three times running', () => {
+  const t = third(), { s } = t, acts = [];
+  built(t);
+  for (let i = 0, left = 0; i < s.N; i++) if (s.state[i] === 1 && ++left > 60) { s.state[i] = 0; s.alive--; }
+  for (let k = 0; k < 45 / DT; k++) {
+    t.beside(0, 170);
+    const was = s.ship.act;
+    t.step({ throttle: 0 });
+    if (s.ship.act && !was) acts.push(s.ship.act);
+  }
+  assert.ok(acts.length > 3 && acts.every((a, i) => i < 2 || a !== acts[i - 1] || a !== acts[i - 2]), acts.join());
 });
 
 test('wherever you stay about it you meet more than one of its attacks, and the stream thins it', () => {

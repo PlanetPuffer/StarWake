@@ -111,7 +111,31 @@ test('its point shot away, the drill breaks up, whatever else of it is left', ()
   assert.notEqual(s.shape, 'drill');
 });
 
-test('a rock you hide behind holds the drill for a while, breaks, and it comes on; a hulk is not broken', () => {
+test('an EMP over its point breaks the drill up, and it bites nobody with no drone near', () => {
+  const t = drilling(), { s } = t;
+  t.run(D.tell + 0.1, { throttle: 0 });
+  s.stun(s.at.clone().addScaledVector(s.way, -10), 200);
+  t.run(0.1, { throttle: 0 });
+  assert.equal(t.said('snaps').length, 1);
+  assert.equal(t.said('bites').length, 0);
+});
+
+test('what never breaks holds the drill as long as a rock would, and stands', () => {
+  const t = drilling(), { sim, s } = t, you = sim.player.flight.position;
+  t.run(D.tell, { throttle: 0 });
+  const rock = sim.asteroids.find((a) => a.alive && a.hp !== Infinity && !a.structure);
+  Object.assign(rock, { radius: 16, hp: Infinity });
+  rock.pos.copy(you).lerp(s.at, 0.5);
+  let held = 0;
+  while (s.shape === 'drill' && t.said('bites').length === 0) {
+    t.step({ throttle: 0 });
+    if (s.chews) held += DT;
+  }
+  assert.ok(rock.alive && held > 0.6, `held ${held.toFixed(2)} s`);
+  assert.ok(t.said('bites').length > 0, 'it winds on past it');
+});
+
+test('a rock you hide behind holds the drill for a while, breaks, and it comes on', () => {
   const t = drilling(), { sim, s } = t, you = sim.player.flight.position;
   t.run(D.tell, { throttle: 0 });
   const rock = sim.asteroids.find((a) => a.alive && a.hp !== Infinity && !a.structure);

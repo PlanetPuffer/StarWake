@@ -201,14 +201,14 @@ the remainder of drones to do a few more rounds of the prev attacks, when it rea
   of the four dies the sheets it held go. So a hole is torn by killing drones, with any weapon.
 - **It is always under way**: round you about 215 off, its side to you, after you when you leave it behind; it turns and rolls slowly.
 - **What it does is by where you are**, 2.6 s after its last attack, 1.8 with a quarter of its hull left; never the same three times running, so no one place about it is safe for long.
-  Each is for whoever the bosses' rule names, a wingman at times. Nothing it throws comes back to it.
+  Each is for whoever the bosses' rule names, asked afresh for each: a wingman at times. Nothing it throws comes back to it.
 
 | Attack | Where you are | Sign | Numbers | Your answers |
 |---|---|---|---|---|
 | **Broadside** | On its beam | One side lights from bow to stern over 1.9 s, BROADSIDE under the reticle | Three rows of guns straight off its beam, bow to stern in 0.45 s: 17 a bolt | Under it or over it; past an end; before the gap; behind a rock; shoot the lit guns |
 | **Bow gun** | Ahead of it | It holds its line; lights run forward and its bow opens over 1.7 s, BOW GUN under the reticle | Two slugs 0.4 s apart, three when hurt, 26 each, at where you will be, up to 29 degrees off its bow; aimed till 0.45 s before | Break aside as it opens; get off its bow; shoot in by the open bow |
-| **Stream** | Over it, under it, or by its quarters | Those of its hull that face you light one after another, 0.9 s before | Nine drones, 14 when hurt, dive one after another as rammers do; the hull is the thinner for it. Not with fewer than 70 | Boost across it; shoot them as they come |
-| **Drive** | Astern of it, or far off; and in place of a third broadside or stream | It comes round on you, engines up, a light running to its bow, for 1.8 s, BREAK ASIDE under the reticle | Drives at 148 for 2.6 s, hardly bending: 34 once to any ship its hull meets | Over, under or aside; its stern, which is open, goes by you |
+| **Stream** | Over it, under it, or by its quarters | Those of its hull that face you light one after another, 0.9 s before | Nine drones, 14 when hurt, never more than 13 in a hundred of those left, dive one after another as rammers do; the hull is the thinner for it | Boost across it; shoot them as they come |
+| **Drive** | Astern of it, or far off; and in place of a third broadside or stream | It comes round on you, engines up, a light running to its bow: 1.8 s at the least, some 3.5 from right astern; BREAK ASIDE under the reticle | Drives at 148 at where you will be if you cruise on, hardly bending, till it is by you: 34 once to any ship its hull meets, where it still has drones | One way across it, on boost, once its bow is on you; an EMP; its stern, which is open, goes by you |
 | **Small guns** | Anywhere | Each lights 0.5 s before | 5 a bolt, one each 0.55 s, at whoever its mark is; one each 0.14 s at one who has got inside the hull | Keep turning; do not stay inside |
 
 **Ways to its heart:** a hole you tore (it closes after 2.6 s, from what is least missed: the turrets, the bridge, the engines); amidships on the side that fires, which parts
@@ -318,7 +318,7 @@ three seals, one each, and the same hull and damage multipliers as every boss. T
 show, and if one does not, the Swarm's numbers move. It joins `BOSS_FROM` at 5.
 
 **Pay**: a step on the ladder in `bosspay.js` between the Ringfort and the Maelstrom, 4/8, the ladder then in eighths. About 450 credits at sector 5 and
-800 at 8. Half comes with the clear, as for all bosses; of the rest, a third with each command drone. Drones pay nothing, so nobody farms them. If
+800 at 8. Half comes with the clear, as for all bosses; of the rest, a fifth with each of the first three command drones and two fifths with the fourth. Drones pay nothing, so nobody farms them. If
 the missile ship or the stealth ship lands first, whoever is second re-cuts the ladder.
 
 **With the fourth (29 December).** Hull: 200 for each of the three with a knee of 0.07 and 0.05 free, so that they fall quicker, and 420 for the fourth with 0.02 and
@@ -396,7 +396,7 @@ The Swarm flies from its debug key (Tab+=) and has its Encounters entry. It is i
 - **Built:** the ranks and changes, tears, chains and the shove, the wall, the guns, Defend, choosing what comes next,
   command drones lit and dark, their deaths and the last wave, rocks parting the drones, and every weapon's effect on
   drones, the swarm pod's paint included (one dart to a drone, when there is no ship to paint).
-- **Bar:** a third to each command drone, 70% its hull and 30% its drones.
+- **Bar** *(as first built; for the four see "The fourth, and its warship")*: a third to each command drone, 70% its hull and 30% its drones.
 - **Wing:** with no ship to go for, a wingman shoots the drone nearest it.
 
 Rulings:
@@ -590,7 +590,7 @@ The Swarm is drawn from sector 5 (`BOSS_DRAW` 2, between the warships' 3 and the
   work at their raw hull, all of them, which is more than a fight shoots down.
 - **Boss times** (`tests/bosstime.test.js`): at sectors 5, 8 and 12, the stock ship too, the middle of fifteen fights: the middle of
   five still moved by up to eight seconds.
-- **Pay:** 4/8 on the ladder, now in eighths: 450, 800 and 1,267 credits at sectors 5, 8 and 12, as before. Half with the clear, a third of the rest with each command drone
+- **Pay:** 4/8 on the ladder, now in eighths: 450, 800 and 1,267 credits at sectors 5, 8 and 12, as before. Half with the clear; of the rest a fifth with each of the three command drones and two fifths with the fourth
   (`POINTS.droneswarm` 0). The last one's fall is the Swarm defeated, and no kill, points or combo of its own.
 - **Comms** (`ui/messages.js` `SWARM_SAYS`): §8's lines and two other ways of saying each; a fight keeps to one way. As the first two
   command drones fall they say that their drones come to ram, or that none is left to; SWARM DOWN says the last. Nothing of it is in the middle of the screen.
