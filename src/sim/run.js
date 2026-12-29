@@ -25,7 +25,7 @@ import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, m
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
-import { crewsMend, guardComes, gunsFly } from './storyrelics.js';
+import { beginsAt, crewsMend, guardComes, gunsFly } from './storyrelics.js';
 import { lampOf } from './guardhelp.js';
 import { bankVoyage, dronesTame, launchVoyage, peaceKept, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
@@ -849,7 +849,7 @@ export function planWaves(rng, s, environment = null, {
 export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null, base = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
-  return entering({
+  const run = {
     seed, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false,
     given: ship === GIVEN_SHIP, // the Starwake has flown in it, so its score is for a best of its own (see endRun)
@@ -913,8 +913,45 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     war: { line, ...NO_TALLY, pilots: cast, squadron, hires, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
     voyage: launchVoyage(voyage), // the story as this run has it (see voyage.js), or null
-  });
+  };
+  return entering(beginsAt(voyage) > 1 ? skipTo(run, beginsAt(voyage)) : run);
 }
+
+/**
+ * `run`, just made, at sector `at` with the ones before it `skipped`: nothing in them flown, cleared or paid. It has come by the
+ * cards an ordinary run would have been dealt, each taken by a draw of its own, so what it begins in and what it is dealt after have an ordinary run's odds.
+ */
+function skipTo(run, at) {
+  const ways = createRng(hashSeed(run.seed, 'berth'));
+  let on = { ...run, skipped: at - 1 };
+  while (on.sector < at) {
+    const card = ways.pick(routeCards(on));
+    on = { ...on, ...sectorOf(on, card), environment: environmentOf(on.sectorSeed), deadShip: deadShipAt(on, card) };
+  }
+  return on;
+}
+
+/** What `card` makes of `run`'s next sector, and what its route keeps count of. */
+const sectorOf = (run, card) => ({
+  planet: card.planet,
+  spaceWaves: card.spaceWaves ?? null,
+  boss: card.boss,
+  bossless: bosslessAfter(run, card),
+  twist: card.twist,
+  mix: card.mix,
+  territory: card.territory,
+  capital: card.capital,
+  capitalRaids: run.capitalRaids + (card.capital && card.capital !== RAIDED.bloom ? 1 : 0),
+  battle: card.battle ?? null,
+  arena: card.battle ? BATTLE_ARENA_RADIUS : ARENA_RADIUS, // a battle's arena is larger (see gen/scene.js)
+  lastBattle: card.battleOffered ? run.sector + 1 : run.lastBattle,
+  lastDuel: card.mix?.duel ? run.sector + 1 : run.lastDuel ?? 0,
+  route: [...run.route, card.index],
+  lastPlanet: routePlanet(run) ? run.sector : run.lastPlanet,
+  sector: run.sector + 1,
+  curveLag: (run.curveLag ?? 0) + (run.battle ? 1 : 0), // a battle holds the curve (see curveAfter)
+  sectorSeed: card.sectorSeed,
+});
 
 /**
  * The run's sector's place on the difficulty curve: its sector number less `run.curveLag`, the fleet battles flown
@@ -1068,33 +1105,16 @@ export function advanceRun(flown, sim, card) {
     rack: sim.rack?.guns ?? run.rack ?? null,
     plates: sim.player.plates,
     mastery: creditMastery(run, sim),
-    planet: card.planet,
-    spaceWaves: card.spaceWaves ?? null,
-    boss: card.boss,
-    bossless: bosslessAfter(run, card),
-    twist: card.twist,
-    mix: card.mix,
-    territory: card.territory,
-    capital: card.capital,
-    capitalRaids: run.capitalRaids + (card.capital && card.capital !== RAIDED.bloom ? 1 : 0),
-    battle: card.battle ?? null,
-    arena: card.battle ? BATTLE_ARENA_RADIUS : ARENA_RADIUS, // a battle's arena is larger (see gen/scene.js)
-    lastBattle: card.battleOffered ? run.sector + 1 : run.lastBattle,
-    lastDuel: card.mix?.duel ? run.sector + 1 : run.lastDuel ?? 0,
+    ...sectorOf(run, card),
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
     rescueCredits: run.rescueCredits + sim.rescue,
-    route: [...run.route, card.index],
-    lastPlanet: routePlanet(run) ? run.sector : run.lastPlanet,
     leg: trap ? 'trap' : card.leg ?? 'space',
     carry: null,
     snared: trap,
     deadShip: deadShipAt(run, card),
     afterEvent: Boolean(sim.space),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
-    sector: run.sector + 1,
-    curveLag: (run.curveLag ?? 0) + (run.battle ? 1 : 0), // a battle holds the curve (see curveAfter)
-    sectorSeed: card.sectorSeed,
     environment: sim.plan.environment,
     score: sim.score,
     kills: run.kills + sim.kills,
