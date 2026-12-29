@@ -28,7 +28,7 @@ test('the Capital tab: every name and button has its own place, is whole and tak
     const page = await browser.newPage();
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     const wide = 'Verdana, "DejaVu Sans"'; // for a computer without the game's own
-    for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [844, 390], [844, 390, wide], [820, 1180], [600, 960], [390, 844], [360, 640], [360, 640, wide]]) for (const [side, improved] of [['compact'], ['hegemony'], ['compact', true], ['hegemony', true], ['bloom'], ['bloom', true], [null]]) {
+    for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [844, 390], [844, 390, wide], [820, 1180], [600, 960], [390, 844], [390, 844, wide], [360, 640], [360, 640, wide]]) for (const [side, improved] of [['compact'], ['hegemony'], ['compact', true], ['hegemony', true], ['bloom'], ['bloom', true], [null]]) {
       const at = `${side ?? 'no side'}${improved ? ', improved,' : ''} at ${width}x${height}${font ? ' in a wide font' : ''}`;
       await page.setViewportSize({ width, height });
       await page.setContent(template);

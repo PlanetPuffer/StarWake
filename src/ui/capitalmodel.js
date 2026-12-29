@@ -44,8 +44,8 @@ const OWN = Object.freeze({
   pullback: { name: 'Pull-back', line: 'Once a sector, as you would be shot down, it pulls you into a working bay with little hull left.' },
   foundry: { name: 'Foundry', line: 'Each landing gives you one free item you have room for, 90 seconds apart, three a sector.' },
   armour: { name: 'Bolt-on armour', line: 'You leave its bay in plates that take the first hits.' },
-  veil: { name: 'Veil', line: 'Near the ark, enemy missiles cannot lock on you or your brood.' },
-  oldcodes: { name: 'Old codes', line: 'Once a sector, badly hurt or late in the last wave, a false order holds their next group back 20 seconds.' },
+  veil: { name: 'Veil', line: 'Near the ark, missiles cannot lock on you or your brood.' },
+  oldcodes: { name: 'Old codes', line: 'Once a sector, badly hurt or late in the last wave, it delays their next group 20 seconds.' },
 });
 /** How the tab speaks of a ship that is built, and of the one that lives: its buttons (`fix`, `improve`), a whole part by its level and with no more to come, what is `slept` through while it is broken, and who mends a `part` for free. */
 const BUILT = Object.freeze({
