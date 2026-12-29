@@ -821,8 +821,8 @@ Built as §7 has it: the sacs, the bladders and the gut, broken only by a run th
   part, are made a piece at a time, and are not solid. A sac with no room beside a working part is left out (two of 18).
 - **Healing** shows no welders at it, as a living ship has no crew.
 
-Measured: unhurt and with nothing grown, 140 of 140 `simtrace` scenarios are the same to the last bit. `gpuframe` on High, the ark 420 off:
-5.0 ms as it is, 5.1 ms with all grown, 43 draws both. `homeown.mjs`, 96 home flights a pilot: `average` cleared 51 as it is and 58 grown, shot down 28 and 29; `weak` cleared 23 as it is and 20
-grown, shot down 58 and 60: nothing here makes a fight easier or harder. The Bloom's bands held unmoved.
+Measured: unhurt and with nothing grown, 140 of 140 `simtrace` scenarios are the same to the last bit (flown before the review's fixes). `gpuframe` on High, the ark 420 off:
+5.0 ms as it is, 5.1 ms with all grown, 43 draws both. `homeown.mjs`, 288 home flights a pilot, as it is and with all grown: `average` cleared 149 and 152, shot down 84 and 84; `weak` cleared 53 and 49, shot
+down 185 and 176. No difference that chance does not explain. The Regrow and home bands of the Bloom (`broodregrow-*`, `broodbands-home-*`) hold unmoved.
 
 Not checked: how it feels to earn the 35,000 over a career; the look on another screen than the one the pictures were made on.
