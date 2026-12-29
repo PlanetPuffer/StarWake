@@ -8,6 +8,7 @@ const ACROSS = 8;                // between two places across, and so its steepe
 const WIDE = 8;                  // half a vehicle's width, and a little
 const SHUT = 200;                // what a place in something costs, and as much again at its middle: any way round is cheaper
 const THROUGH = 1.3 * SHUT;      // a way that goes this deep into something is none
+const NO_WAY = 5000;             // …and what each place so deep in it costs besides, so that a way over the wrecks that lie in every gap (they shut a place like the rest, and can be driven over) is always cheaper
 const NEAR = 22;                 // so far from where it wishes to be costs one, further off in proportion
 const TURNS = 0.8, ASIDE = 0.25; // what turning costs, and going aside at all
 const EASY = 0.21, STEEP = 900;  // ground that rises more than this in one costs so much a unit more
@@ -58,6 +59,7 @@ export function createWays({ strip, high, side, at, pits, cuts, scrapes, belts, 
     for (const { u, v } of hulks) shut(costs, u, v, u, v, ROOM.hulk);
     for (const post of posts) for (const [kind, [u, v]] of Object.entries(post)) shut(costs, u, v, u, v, ROOM[kind]);
     for (const { u, v } of scrapes) for (let i = Math.ceil((u - IN - strip.from) / WAY); uOf(i) <= u + IN; i++) for (let j = Math.ceil((v - IN - low) / ACROSS); vOf(j) <= v + IN; j++) if (costs[i * rows + j] === 0) costs[i * rows + j] = -DRAWN_TO;
+    for (let i = 0; i < costs.length; i++) if (costs[i] > THROUGH) costs[i] += NO_WAY;
     return costs;
   }
 

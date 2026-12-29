@@ -6,6 +6,8 @@ import { RAILS } from '../src/gen/shipkit/rails.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { createRng } from '../src/core/rng.js';
 import { planVehicle } from '../src/gen/shipplan.js';
+import { HITS_YOU } from '../src/sim/groundwar.js';
+import { stageOf } from '../src/sim/warforces.js';
 import { pairAt } from '../src/sim/greatrockets.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
@@ -163,14 +165,14 @@ test('its tank lost, it still fires once it has loaded: it calls for an exchange
   assert.ok(fired > 1, `${fired} salvos`);
 });
 
-test('it reaches somebody who does not move, and does 60 to them, not 160', () => {
-  const { sim, run } = provoked(61);
+test('it reaches somebody who does not move, and does 60 to them, not 160, by the share the sector gives', () => {
+  const { sim, run } = provoked(61), share = sim.difficulty.damage * HITS_YOU[stageOf(8)];
   sim.invincible = false;
   const p = sim.player.dmg;
   p.shield = p.shieldMax = 0;
   p.hull = p.hullMax = 1e5;
   run(8);
-  assert.ok(1e5 - p.hull > 25 * sim.difficulty.damage && 1e5 - p.hull <= 61 * sim.difficulty.damage, `${1e5 - p.hull} of ${sim.difficulty.damage}`);
+  assert.ok(1e5 - p.hull > 25 * share && 1e5 - p.hull <= 61 * share, `${1e5 - p.hull} of ${share}`);
 });
 
 test('it turns 0.6 a second and flies 130, and one turned inside flies on and is done', () => {

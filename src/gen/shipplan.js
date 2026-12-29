@@ -62,7 +62,7 @@ export const ROLE_RADIUS = {
   organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], organbay: [BAY_RADIUS, BAY_RADIUS], fork: [GUARD_RADIUS.fork, GUARD_RADIUS.fork], anvil: [GUARD_RADIUS.anvil, GUARD_RADIUS.anvil], // …the Organ's…
   devilfish: [125, 125], rayhorn: [60, 60], raywing: [60, 60], raytail: [60, 60], // …the Devilfish's, its parts sized by the rig that bends them…
   greatgate: [820, 820], gatebow: [120, 120], gategun: [120, 120], gatehood: [120, 120], gatehorn: [120, 120], gatepetal: [120, 120], gateeye: [60, 60], gateheart: [120, 120], // …the Gate's, asleep, and what can be shot off it (gen/warships/gate/body.js)…
-  ghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1], // …and the Ghost's, a fighter
+  ghost: [27, 27], falseghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1], // …and the Ghost's, a fighter
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
   // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick,
   // the Bastion's terrace battery on a shelf over its bays, a fire-control node and a coolant line. Its guns are few
@@ -1486,18 +1486,18 @@ function dropshipDesign(r) {
   return { design: 'dropship', parts, engines, guns, pivots, foot: 2.35 };
 }
 
-/** How big the dropship of an attack on your base is, and how fast its guns turn and lift (radians a second). */
+/** How big the dropship of an attack on your base is (a battle on the ground has a larger one: sim/wardrops.js), and how fast its guns turn and lift (radians a second). */
 export const LANDER_RADIUS = 45;
 const LANDER_LAYS = Object.freeze([1.8, 1.4]);
-/** The dropship of an attack on your base as `side` builds it, as big as it is drawn (shipkit/dropships.js): its guns turn as far as they are drawn to. What is hit of it, as it flies and as it stands open: sim/lander.js. */
-export function planLander(rng, side) {
+/** The dropship of an attack on your base as `side` builds it, `size` times as big as it is drawn (shipkit/dropships.js): its guns turn as far as they are drawn to. What is hit of it, as it flies and as it stands open: sim/lander.js. */
+export function planLander(rng, side, size = 1) {
   const { foot, guns, solids, breaks } = DROPSHIPS[side];
   return { ...finishPlan(rng, 'dropship', {
     design: `${side}-lander`, foot, reach: LANDER_RADIUS, engines: [],
     parts: solids.hull.map(([x, y, z, ...half]) => part('hull', 'box', half.map((v) => 2 * v), [x, y, z])),
     guns: guns.flatMap((g) => g.muzzles),
     pivots: guns.map(({ at, hinge, yaw, pitch }, n) => ({ at: [at[0], hinge[1], at[2]], trunnion: at[2] - hinge[2], yaw, pitch, rate: LANDER_LAYS, kick: 1, guns: [2 * n, 2 * n + 1] })),
-  }, LANDER_RADIUS), cuts: breaks };
+  }, LANDER_RADIUS * size), cuts: breaks.map((z) => z * size) };
 }
 
 /**
@@ -1957,7 +1957,7 @@ const DESIGNS = {
   bridge: [WARSHIP_PARTS.bridge], // the Carrier's
   arsenal: [() => arsenalPlan()], frame: [WARSHIP_PARTS.frame], hatch: [WARSHIP_PARTS.hatch], rockets: [WARSHIP_PARTS.rockets], // the Arsenal's
   greatgate: [() => gatePlan()], gatebow: [gatePart(0)], gategun: [gatePart(3)], gatehood: [gatePart(6)], gatehorn: [gatePart(9)], gatepetal: [gatePart(12)], gateeye: [gatePart(18)], gateheart: [gatePart(19)], // the Gate's
-  ghost: [() => ghostPlan()], nose: [WARSHIP_PARTS.nose], drive: [WARSHIP_PARTS.drive], veilmast: [WARSHIP_PARTS.veilmast], tailgun: [WARSHIP_PARTS.tailgun], // the Ghost's
+  ghost: [() => ghostPlan()], falseghost: [() => ghostPlan()], nose: [WARSHIP_PARTS.nose], drive: [WARSHIP_PARTS.drive], veilmast: [WARSHIP_PARTS.veilmast], tailgun: [WARSHIP_PARTS.tailgun], // the Ghost's
   stormfort: [() => stormfortPlan()], stormcoil: [WARSHIP_PARTS.stormcoil], speargun: [WARSHIP_PARTS.speargun], stormrod: [WARSHIP_PARTS.stormrod], // the Storm Fort's
   organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], organbay: [WARSHIP_PARTS.organbay], fork: [forkPlan], anvil: [anvilPlan], // the Organ's
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],

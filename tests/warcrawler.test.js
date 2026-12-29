@@ -7,6 +7,7 @@ import { FLARES } from '../src/sim/capitalflares.js';
 import { FIRE } from '../src/sim/groundwar.js';
 import { inSmoke } from '../src/sim/smoke.js';
 import { WALL } from '../src/sim/walls.js';
+import { APART } from '../src/sim/warwords.js';
 import { DT, controls } from './simkit.js';
 import { warSim } from './groundwarkit.js';
 
@@ -132,9 +133,9 @@ test('the shield of its guard turns to whoever hits it, and the next lot of its 
   assert.ok(sim.enemies.some((e) => e.lot?.home === c), 'a lot has come');
 });
 
-test('their fire does the whole of its damage to your crawler and its parts, and the usual share to the rest of what is yours', () => {
+test('their fire has a share of its own for your crawler and its parts, and the usual one for the rest of what is yours', () => {
   const { sim, yours, theirs } = battle(), { groundFight: war } = sim, by = theirs.guard[0].ship.id;
-  assert.deepEqual([yours.ship, yours.parts[0], yours.guard[1].ship].map((e) => war.takes(e, by)), [1, 1, FIRE.theirs]);
+  assert.deepEqual([yours.ship, yours.parts[0], yours.guard[1].ship].map((e) => war.takes(e, by)), [FIRE.crawler, FIRE.crawler, FIRE.theirs]);
 });
 
 test('its shield has its wall up toward whoever comes, before anything has hit it, and that wall holds more than another', () => {
@@ -208,7 +209,7 @@ test('a squad that never sets out is one its army sends no vehicle of', () => {
 
 test('yours hurt, your control calls you back at half its hull and at a quarter, once each', () => {
   const { sim, yours: c, away } = battle();
-  const said = (share) => { c.ship.dmg.hull = share * c.ship.dmg.hullMax; return run(sim, 1, away).filter((e) => e.type === 'callout' && /crawler/.test(e.text)); };
+  const said = (share) => run(sim, APART + 1, () => { away(); c.ship.dmg.hull = share * c.ship.dmg.hullMax; }).filter((e) => e.type === 'callout' && /use you back there/.test(e.text));
   assert.equal(said(0.6).length, 0);
   const [half, ...more] = said(0.49), [quarter] = said(0.24);
   assert.match(half.text, /use you back there/);

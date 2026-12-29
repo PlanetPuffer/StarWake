@@ -3,6 +3,7 @@
 // with all that rides on it. dropships.js flies it down and up, basefight.js says what it carries.
 import { Quaternion, Vector3 } from 'three';
 import { DROPSHIPS, STAGES } from '../gen/shipkit/dropships.js';
+import { LANDER_RADIUS } from '../gen/shipplan.js';
 import { hullOf } from './boss.js';
 
 /** Seconds its hold takes to open, and to shut again before it lifts. */
@@ -19,24 +20,24 @@ const DODGES = { yaw: 0.8, pitch: 0.28 }; // radians: a gun on its middle line d
 export const RAMP = Object.freeze({ hegemony: 'jaw', compact: 'deck' });
 
 const poses = ['flying', 'landed'], hulls = new Map();
-/** Its solids by pose, without what of `side`'s has come `off`. */
-function hullFor(side, pose, off) {
-  const { solids } = DROPSHIPS[side], key = `${side} ${pose} ${[...off].filter((name) => solids.of[pose][name]).sort()}`;
-  if (!hulls.has(key)) hulls.set(key, hullOf({ boxes: [...solids.hull, ...(solids.room && pose === 'flying' && !off.has('deck') ? solids.room : []), ...solids[pose].filter((_, i) => ![...off].some((name) => solids.of[pose][name]?.includes(i)))] }));
+/** Its solids by pose, `size` times as large, without what of `side`'s has come `off`. */
+function hullFor(side, pose, off, size) {
+  const { solids } = DROPSHIPS[side], key = `${side} ${size} ${pose} ${[...off].filter((name) => solids.of[pose][name]).sort()}`;
+  if (!hulls.has(key)) hulls.set(key, hullOf({ boxes: [...solids.hull, ...(solids.room && pose === 'flying' && !off.has('deck') ? solids.room : []), ...solids[pose].filter((_, i) => ![...off].some((name) => solids.of[pose][name]?.includes(i)))].map((box) => box.map((v) => v * size)) }));
   return hulls.get(key);
 }
 
-/** `ship`, just made, is `side`'s dropship with `cargo` aboard (vehicles.js `load`): in the air, shut. */
+/** `ship`, just made, is `side`'s dropship with `cargo` aboard (vehicles.js `load`): in the air, shut. It is as many times the drawing's size as its plan is. */
 export function fitOut(ship, side, cargo) {
-  ship.lander = { side, shielded: true, act: 0, pose: null, shed: 0, off: new Set(), took: {}, cargo, pace: 1, hang: new Quaternion(), hangs: new Quaternion() };
+  ship.lander = { side, size: ship.plan.radius / LANDER_RADIUS, shielded: true, act: 0, pose: null, shed: 0, off: new Set(), took: {}, cargo, pace: 1, hang: new Quaternion(), hangs: new Quaternion() };
   setAct(ship, 0);
 }
 
 /** `ship` stands `act` of the way (dropships.js STAGES) from flying to landed and open. */
 export function setAct(ship, act) {
-  const { lander } = ship, { side, off } = lander, pose = poses[Number(act > (SHUT + 1) / 2)];
+  const { lander } = ship, { side, off, size } = lander, pose = poses[Number(act > (SHUT + 1) / 2)];
   lander.act = act;
-  if (pose !== lander.pose || off.size !== lander.shed) [lander.pose, lander.shed, ship.hull] = [pose, off.size, hullFor(side, pose, off)];
+  if (pose !== lander.pose || off.size !== lander.shed) [lander.pose, lander.shed, ship.hull] = [pose, off.size, hullFor(side, pose, off, size)];
   DROPSHIPS[side].guns.forEach(({ at }, n) => {
     const p = ship.pivots[n];
     p.out = off.has(`gun${n}`) || (side === 'hegemony' && at[0] === 0 && act > SHUT && !off.has('jaw') && Math.abs(p.yaw) < DODGES.yaw && p.pitch < DODGES.pitch);
@@ -55,8 +56,8 @@ export function shieldFails(ship) {
 const NOSE = new Vector3(0, 0, -1), _p = new Vector3(), _q = new Quaternion();
 /** What of `ship` a hit at `pos` lands on that can come off it, or null. */
 export function partAt(ship, pos) {
-  const { side, pose, off } = ship.lander, { solids, targets } = DROPSHIPS[side];
-  _p.copy(pos).sub(ship.flight.position).applyQuaternion(_q.copy(ship.flight.quaternion).invert());
+  const { side, size, pose, off } = ship.lander, { solids, targets } = DROPSHIPS[side];
+  _p.copy(pos).sub(ship.flight.position).applyQuaternion(_q.copy(ship.flight.quaternion).invert()).divideScalar(size); // (as it is drawn)
   for (const [name, { at: [x, y, z], wide }] of Object.entries(targets)) if (name.startsWith('gun') && !off.has(name) && Math.hypot(_p.x - x, _p.y - y, _p.z - z) < wide + NEAR) return name;
   for (const [name, of] of Object.entries(solids.of[pose])) {
     if (!off.has(name) && of.some((i) => { const [x, y, z, a, b, c] = solids[pose][i]; return Math.abs(_p.x - x) < a + NEAR && Math.abs(_p.y - y) < b + NEAR && Math.abs(_p.z - z) < c + NEAR; })) return name;
@@ -86,7 +87,7 @@ export function tear(ship, pos, amount) {
 }
 /** For the view, part `name` of `ship` as it is torn off: the moving parts it `takes`, where `from`, in the ship's frame, and at what `pos` in the world; `blows`, where what held it bursts (a deck's winches), and how big each is. */
 export function tornFrom(ship, name) {
-  const { takes, at, wide, torn = [at] } = DROPSHIPS[ship.lander.side].targets[name], from = new Vector3().fromArray(at);
-  const over = (p) => new Vector3().fromArray(p).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
-  return { takes, from, pos: over(at), blows: torn.map(over), size: wide * 0.35 / Math.sqrt(torn.length) };
+  const { side, size } = ship.lander, { takes, at, wide, torn = [at] } = DROPSHIPS[side].targets[name], placed = (p) => new Vector3().fromArray(p).multiplyScalar(size);
+  const over = (p) => placed(p).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
+  return { takes, from: placed(at), pos: over(at), blows: torn.map(over), size: size * wide * 0.35 / Math.sqrt(torn.length) };
 }

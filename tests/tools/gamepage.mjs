@@ -264,6 +264,20 @@ const PILOTS = (seeds, { hull = 1, far = 1 } = {}) => SPACE('belt', 1, `{
 
 const COMMON = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat'];
 const ODD = ['shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', 'aegis', 'tether', 'reaver'];
+/** A Ghost `far` ahead of you as it has just come out of the dark, with its two false ghosts beside it (src/sim/ghostfalse.js). */
+const THREE_GHOSTS = (far) => SPACE('belt', 8, `{
+  const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+  s.invincible = true;
+  s.killAllEnemies();
+  const g = s.spawnBoss(new V(0, 0, -${far}).applyQuaternion(f.quaternion).add(f.position), 'ghost'), place = () => { g.flight.position.set(0, 0, -${far}).applyQuaternion(f.quaternion).add(f.position); g.flight.velocity.set(0, 0, 0); f.velocity.set(0, 0, 0); };
+  for (const e of [g, ...g.parts]) e.arrival = 0;
+  sw.advance(1 / 60);
+  Object.assign(g.ai, { mode: 'dark', t: 99, veil: 60 });
+  Object.assign(g.ai.dark, { turnsIn: true, cold: 9 });
+  for (let k = 0; k < 60; k++) { place(); sw.advance(1 / 60); }
+  if (g.ai.falses.out.length !== 2) throw new Error('false ghosts: ' + g.ai.falses.out.length);
+}`);
+
 /** You and a full field of raiders ahead of you, the kinds of `roles` that fly in space, by the sides that build them in turn: the nearest 45 off, times `far`. */
 const RAIDERS = (far, roles = COMMON) => SPACE('belt', 4, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor;
@@ -547,6 +561,7 @@ export const SCENES = {
     }`,
   raiders: RAIDERS(1),
   raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
+  ghosts: THREE_GHOSTS(130), // a Ghost and its two false ghosts, close by
   starwake: STARWAKE(SPACE('belt', 1, LOOK_BACK)), // the Starwake, its wake at its longest across the view
   starwakefight: STARWAKE(RAIDERS(1)), // …and in a full fight, to set beside `raiders`
   starfall: STARWAKE(`sw.progress.items.scatter = 5; sw.progress.items.starfall = 5; sw.run.loadouts.starwake = { ...sw.run.loadouts.starwake, primary: { id: 'scatter', level: 5 } }; ${RAIDERS(1)} // …and with a full shell of its own ability's shots hanging about it

@@ -32,7 +32,7 @@ const DIM = 0.35; // how near its sounds in the dark are, wherever it is
 test('a fight is heard: each fade, kick, strike, wall and overshoot, each time its guns warm behind you, and in the dark no more than that', () => {
   const { heard, named, hears } = listening(), did = { fade: 0, strike: 0, wall: 0, forced: 0, kick: 0, over: 0, warm: 0 };
   let mode = null, kick = 0, told = false, behind = null;
-  dogfight({ seed: 3, seconds: 80, each: (sim, boss, lost, events) => {
+  dogfight({ seed: 3, seconds: 120, each: (sim, boss, lost, events) => {
     const { ai } = boss, n = heard.length;
     for (const e of events) if (e.type === 'ghost' && e.what in did) did[e.what]++;
     did.kick += ai.kick > 0 && kick <= 0;

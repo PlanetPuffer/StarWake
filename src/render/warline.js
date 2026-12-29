@@ -5,11 +5,11 @@
 import { createRng } from '../core/rng.js';
 import { APART, PLACES, STRIP } from '../gen/battlefield.js';
 
-/** Columns of smoke: this many stand on the front at its heavy places, this many past the strip's two sides where the front goes on over the hills, and one at each post whose gun or bunker is broken; low banks of dust and smoke hang along it. */
-export const STANDS = Object.freeze({ front: 5, beyond: 4, posts: PLACES, banks: 4 });
-export const COLUMNS = STANDS.front + STANDS.beyond + STANDS.posts + STANDS.banks;
-/** The s a puff of smoke takes to the top of its column. */
-export const RISE = 38;
+/** Columns of smoke: this many stand on the front at its heavy places, this many past the strip's two sides where the front goes on over the hills, and one at each post whose gun or bunker is broken; low banks of dust and smoke hang along it. `marks`: the thin one at the mast of each place that is fought over, in the colour of whoever holds it; `dust`: the banks that rise out of the haze where their next wave gathers. */
+export const STANDS = Object.freeze({ front: 5, beyond: 4, posts: PLACES, banks: 4, marks: PLACES, dust: 7 });
+export const COLUMNS = Object.values(STANDS).reduce((a, b) => a + b, 0);
+/** The s a puff of smoke takes to the top of its column, and one of a mark's smoke or of a wave's dust. */
+export const RISE = 38, QUICK = 11;
 /** Shells in the air or bursting at once, how near you none ever comes down, and how near a vehicle. */
 export const SHELLS = 32, CLEAR = 60, SPARES = 20;
 
@@ -25,15 +25,18 @@ const FADES = RISE;              // s in which a column that is let go thins fro
 const WALKS = [28, 46], STRIDE = [13, 20], STEPS = [11, 16], EVERY_STEP = [0.16, 0.3]; // a barrage that walks: s between two, units and s between its shells, and how many
 const STORES = [24, 40], STORE = 3.4; // a store that goes up: s between two, and how much larger than a shell it is
 const HILLS = [350, 1150];       // how far out the smoke past the strip stands
+const FOUGHT = 150, LINGERS = 6; // a place is fought over with a vehicle so near its mast along the strip whose side does not hold it (nobody's: one of each side), and for so long after (s)
+const GATHERS = [0, 110], ROLLS = 9; // a wave's dust rises so far before their end of the strip, one bank after another over so many seconds of the breath, and goes on as long once the wave has begun
 
-/** The war round `sim`'s two armies: `front` (u, along the strip), `heavy` its places `[{ u, v, left }]`, `columns` `[{ x, y, z, u, v, kind, born, ends, high, wide }]`, `struck` the shells of this step `[{ x, y, z, size, at }]`, and `step(dt)`. */
+/** The war round `sim`'s two armies: `front` (u, along the strip), `heavy` its places `[{ u, v, left }]`, `columns` `[{ x, y, z, u, v, kind, side (of a mark: whose colour, null: pale), born, ends, high, wide }]`, `struck` the shells of this step `[{ x, y, z, size, at }]`, and `step(dt)`. */
 export function createWarLine(sim) {
   const { field, armies, places, exchanges } = sim.groundFight, { at } = field, r = createRng(sim.terrain.plan.seed).fork('war line'), ground = (x, z) => sim.terrain.surfaceAt(x, z);
   const whole = (PLACES - 1) * APART, between = () => Math.max(STRIP.from + 60, Math.min(STRIP.to - 60, (armies[0].fore + whole - armies[1].fore) / 2));
-  const heavy = [], struck = [], columns = Array.from({ length: COLUMNS }, () => ({ x: 0, y: -1e4, z: 0, u: 0, v: 0, kind: null, born: -1e3, ends: -1e3, high: 0, wide: 0 }));
+  const heavy = [], struck = [], columns = Array.from({ length: COLUMNS }, () => ({ x: 0, y: -1e4, z: 0, u: 0, v: 0, kind: null, side: null, born: -1e3, ends: -1e3, high: 0, wide: 0 }));
   let time = 0, front = between(), salvo = 0, wait = 0.5, on = null, first = 0, walk = null, walks = r.range(...WALKS) / 2, stores = r.range(...STORES) / 2;
-  const slots = {};
-  for (const kind of ['front', 'beyond', 'posts', 'banks']) { slots[kind] = columns.slice(first, first += STANDS[kind]); for (const c of slots[kind]) c.kind = kind; }
+  const slots = {}, own = r.fork('marks and dust'), fought = places.map(() => -Infinity); // `fought`: when each place last was
+  let breath = -1; // how long the breath before their next wave has been on, or below 0
+  for (const kind of Object.keys(STANDS)) { slots[kind] = columns.slice(first, first += STANDS[kind]); for (const c of slots[kind]) c.kind = kind; }
 
   /** Column `c` begins at (u, v). `aged`: it has stood there a while already. */
   function raise(c, u, v, high, wide, aged) {
@@ -73,6 +76,33 @@ export function createWarLine(sim) {
       if (!aged && c.ends > time - FADES) return;
       const place = heavy[i % HEAVY];
       raise(c, front + r.range(-45, 45), i < 2 ? place.v + r.range(-60, 60) : r.range(-STRIP.half, STRIP.half), 16, r.range(34, 52), aged);
+    });
+  }
+  /** Whether a vehicle of army `a` is by the mast of place `p`. */
+  function near({ driven: { list } }, p) {
+    for (let i = 0; i < list.length; i++) { const { alive, flight: { position: q } } = list[i].ship; if (alive && Math.abs(at.u(q.x, q.z) - p.u) < FOUGHT) return true; }
+    return false;
+  }
+  /** Smoke at the mast of each place that is fought over, in its holder's colour, or whoever's is taking it; let go as nobody fights for it any more or the colour is another's. */
+  function mark() {
+    slots.marks.forEach((c, i) => {
+      const p = places[i], side = p.side ?? p.by;
+      if (p.by !== null || armies.every((a) => a.side === p.side || near(a, p))) fought[i] = time;
+      const on = time - fought[i] < LINGERS;
+      if (c.ends === Infinity) { if (!on || c.side !== side) c.ends = time; return; }
+      if (!on || c.ends > time - QUICK) return;
+      raise(c, p.u + own.range(-5, 5), at.v(p.mast.x, p.mast.z) + own.range(-5, 5), own.range(95, 125), own.range(5, 6.5), false);
+      c.side = side;
+    });
+  }
+  /** Dust along the haze at their end while their next wave gathers. */
+  function gather(dt) {
+    const { breath: on } = armies[1].forces.waves;
+    breath = on ? Math.max(0, breath) + dt : -1;
+    slots.dust.forEach((c, i) => {
+      if (c.ends === Infinity) { if (!on) c.ends = time + ROLLS; return; }
+      if (!on || c.ends > time - QUICK || breath < (i / STANDS.dust) * ROLLS) return;
+      raise(c, STRIP.to - own.range(...GATHERS), own.range(-1, 1) * STRIP.half * 1.3, own.range(30, 62), own.range(42, 74), false);
     });
   }
   /** Whether a shell may come down at (x, z), or something `times` as large: not near you, and on nobody. */
@@ -134,6 +164,8 @@ export function createWarLine(sim) {
         const c = slots.posts[i], p = places[i], from = p.gun?.alive === false ? p.from.gun : p.bunker?.alive === false ? p.from.bunker : null;
         if (from && c.ends !== Infinity) raise(c, at.u(from.x, from.z), at.v(from.x, from.z), r.range(260, 340), r.range(20, 28), false);
       }
+      mark();
+      gather(dt);
       happens(dt);
       wait -= dt;
       if (wait > 0) return;

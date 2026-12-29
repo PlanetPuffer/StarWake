@@ -35,6 +35,7 @@ export function kitOf(gun, hand) {
   return { primary: item(missile ? 'pulse' : gun), secondaries: missile ? [item('seeker')] : [], shield: item('standard'), modules: [] };
 }
 
+const BESIDE = 110;
 const SHOTS = 440;
 /** Into the dark after it, as `eye` (eyekit.js) has it: they turn to where they think it is, and shoot at it until nothing has told them for a while. */
 function searches(sim, eye) {
@@ -51,6 +52,9 @@ export function dogfight({ gun = 'pulse', hand = 'average', seed = 1, sector = 8
     eye.see(sim, boss, DT, hitAt);
     const seen = flies(sim);
     let c = boss.hidden ? searches(sim, eye) : seen;
+    const light = eye.light(sim, boss);
+    if (light) c = { ...c, aimDir: light.clone().sub(sim.player.flight.position).normalize(), fire: false };
+    if (boss.stun > 0 && boss.flight.position.distanceTo(sim.player.flight.position) < BESIDE) c = { ...c, throttle: -1, brake: true }; // stunned, it cannot get out of their way: they stop short of it and shoot
     if (gun === 'seeker') c = { ...c, fire: false };
     const was = d.hull + d.shield;
     sim.step(DT, c);
