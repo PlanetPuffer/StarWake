@@ -149,14 +149,15 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 
 - **One drum fires at a time**, the next full one round that sees somebody, so that there is a gap between two salvos. It turns a notch a rocket, as on the film, and each rocket
   lies in the very tube it is drawn in till it goes, out through the guide; its fins fold out in flight. A fired tube is empty; once its turn is over the drum fills tube by tube, 9 s for all eight.
-- **Never through herself**: every rocket's way out is asked of `bargebeam.js clearLine` as it is about to go, from its tube along the barrel as that stands; for a corkscrew, as wide as it winds. A drum kept
-  from it waits, and gives its turn up after 2.5 s. One that comes round after you into her hull goes off there, harmless. The drums tip 20 degrees low, not 8, so that they see over the edge of
+- **Never through herself**: every rocket's way out is asked of `bargebeam.js clearLine` as it is about to go, from its tube along the barrel as that stands; for a corkscrew, as wide as it winds. In the air a salvo's rocket turns after
+  its mark only while she is not between them, and bears away from her hull if it is flying at it: without that about one in ten went off on her own flank as she turned (639 sent from 15 places round her: none now). A drum kept
+  from it waits, and gives its turn up after 2.5 s. One that meets her hull all the same goes off there, harmless. The drums tip 20 degrees low, not 8, so that they see over the edge of
   her roof. Dead astern, behind her tower, and hard against her flank no drum sees you.
 - **All eight of a corkscrew leave by the guide**, in 0.7 s, for the drum has one: the drum lets go and spins right round. So each is an eighth of a turn behind the last, which is what winds them. Each goes off beside a
   ship within 18 of it, so there is no slipping between two in the wall; about 30 round the middle is clear, and more than 80 off the line.
-  They hunt nobody, so a decoy does not draw them; a flare, a shot or an EMP stops one. Shoot some down and there is a hole to go through.
+  They hunt nobody, so no decoy draws them and no flare goes for one, though one that touches a flare goes off; a shot or an EMP stops them. Shoot some down and there is a hole to go through.
 - **Never with her beam**: no corkscrew begins on one she holds or has a line on, and no line on one a corkscrew is for.
 - **A salvo's rockets** are missiles as any other's: flares, decoys, a shot, an EMP and point defence do to them what they do elsewhere; cloaked, you are sent no more. One salvo in four is for a wingman, as
-  every boss's attacks (`bossquarry.js`), told him and said in the comms.
-- **Her length**, `bossfights.mjs`, 2 seeds, full kits: 43 to 60 s at each of sectors 4, 8 and 12, half 53 to 61, stock 78, 90 and 101. Less hull alone did not do it at sector 8 (2,700 of 3,800 gave 57 to 76): most of her length was what
+  every boss's attacks (`bossquarry.js`), told him and said in the comms. As she goes down they lose you and fly on, as an Arsenal's do.
+- **Her length**, `bossfights.mjs`, 2 seeds, full kits: 43 to 60 s at each of sectors 4, 8 and 12, half 53 to 61, stock 80, 91 and 101. Less hull alone did not do it at sector 8 (2,700 of 3,800 gave 57 to 76): most of her length was what
   she lets through a second, so from sector 8 she has 2,400, and hardens later; before that 1,900. All her attacks are kept.

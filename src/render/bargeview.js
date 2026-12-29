@@ -5,7 +5,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { CATCH, DRUM, mouthAt } from '../gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, emitterOf } from '../sim/bargefight.js';
-import { CORKSCREW, openAt } from '../sim/bargerockets.js';
+import { CORKSCREW, lastOf, openAt } from '../sim/bargerockets.js';
 import { createSoftLines } from './softlines.js';
 
 const COLD = new Color(0.3, 0.95, 1.7), LAID = new Color(0.7, 1.5, 2.2), CORE = new Color(1.9, 2.4, 2.6);
@@ -106,8 +106,8 @@ export function createBargeFire(group) {
 const STRANDS = 4, STEPS = 28, WAY = new Color(1.7, 0.62, 0.16), PAST = 150, STRAND = { wide: 0.5, tip: 0.5, hair: 0.0022, near: 14, tail: 0, runs: 0.35 };
 function unwinds(screw, light) {
   if (screw.mode === 'rest') return;
-  const { speed, winds, tell, stands, long, apart } = CORKSCREW, flies = screw.mode === 'flies', far = Math.min(long, screw.far + PAST);
-  const gone = flies ? (long / speed + DRUM.tubes * apart - screw.left) * speed : 0, from = Math.max(0, gone - 60); // it goes out behind the last of them
+  const { speed, winds, tell, stands, long } = CORKSCREW, flies = screw.mode === 'flies', far = Math.min(long, screw.far + PAST);
+  const from = flies ? lastOf(screw) - 30 : 0; // it goes out behind the last of them
   const strong = screw.mode === 'spins' ? 0.12 + 0.28 * Math.min(1, screw.t / (tell - stands)) : flies ? 0.4 : 0.62, long1 = far / STEPS;
   _y.set(0, 1, 0).addScaledVector(screw.dir, -screw.dir.y).normalize();
   _z.crossVectors(screw.dir, _y);

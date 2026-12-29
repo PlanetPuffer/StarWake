@@ -6515,7 +6515,7 @@ export function createSim({
     }
     const parts = new Set(boss.parts.map((p) => p.id));
     sim.ordnance.forEachActive((o) => {
-      if (boss.role === 'arsenal' && o.kind === 'missile' && o.source === boss.id) o.target = null; // its missiles and torpedoes lose you, and fly on
+      if ((boss.role === 'arsenal' || o.drum) && o.kind === 'missile' && o.source === boss.id) o.target = null; // its missiles and torpedoes, and a prison barge's rockets, lose you, and fly on
       const own = (o.kind === 'egg' || o.kind === 'glob' || o.kind === 'mine' || o.ball) ? o.source === boss.id : o.kind === 'blade' && parts.has(o.source);
       if (!own) return;
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
@@ -13355,7 +13355,7 @@ export function createSim({
   /**
    * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, the wing's those off the
    * ground, an enemy's the player, the wing and the freighter). Missiles hit the first foe they pass within its radius
-   * plus MISSILE_FUSE; flak shells burst beside the first foe they pass within their fuse; armed mines blow for a foe
+   * plus MISSILE_FUSE (and its own fuse, if it has one); flak shells burst beside the first foe they pass within their fuse; armed mines blow for a foe
    * within their fuse and go after one within their reach (see minehunt.js). Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
    * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
    * side's (yours and the wing's) stops at a standing dome, as its bolts do.

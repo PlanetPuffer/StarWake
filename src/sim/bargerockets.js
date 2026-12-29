@@ -5,11 +5,12 @@
 // missiles (ordnance.js), so all that stops or fools one does; what is hers alone is here: its way out of the tube, that it never passes
 // through her, and how it winds. bargefight.js steps this, and hands in what swivels a drum.
 import { Vector3 } from 'three';
-import { DRUM, UNIT } from '../gen/warships/bargelayout.js';
+import { DRUM, RADII, UNIT } from '../gen/warships/bargelayout.js';
 import { bears, clearLine, mouthOf } from './bargebeam.js';
-import { stageOf } from './boss.js';
+import { shipHit, stageOf } from './boss.js';
 import { holdMark, markFor, restAfter, showsTill, spend } from './bossquarry.js';
 import { barrel } from './pivots.js';
+import { turnToward } from './steer.js';
 
 const DEG = Math.PI / 180, TUBES = DRUM.tubes, NOTCH = (2 * Math.PI) / TUBES;
 
@@ -27,9 +28,10 @@ export const ROCKETS = Object.freeze({ first: 4, tell: 0.9, apart: 0.42, rest: O
  * the way through is down the middle, or wide, or where one has been shot out of it. Not at one she holds, or has a line on.
  */
 export const CORKSCREW = Object.freeze({ from: 3, first: 1, every: Object.freeze([0, 0, 16, 12]), tell: 1.9, stands: 0.6, apart: 0.09, near: 300, reach: 950, winds: 3, round: 55, opens: 0.9, speed: 230, long: 1150, fuse: 16, damage: 24 });
-const SPUN = 12 / 9, PER_SECOND = Object.freeze({ notch: 4, spin: 14 }); // how fast a drum turns, a notch at a time and let go (radians a second)
+const ROUND = 2 * Math.PI, PER_SECOND = Object.freeze({ notch: 4, spin: 14, goes: 18 }); // how fast a drum turns: a notch at a time, spun up, and as all eight go (radians a second)
 const COMES = 8;     // a drum that is not round to its mark in so long gives it up
 const LEAVES = 0.24; // seconds a corkscrew's rocket flies straight, out of its tube, before it winds
+const AHEAD = 1;     // a salvo's rocket that would meet her within so long bears away
 const OWN = 1.2;     // for so long a rocket is not asked about the drum it left
 const PLATE = 5;     // half as thick as a rocket is where it meets her
 
@@ -87,9 +89,9 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
         d.fills += ROCKETS.refill / TUBES;
       }
     }
-    if (!(p === r.part && screw.mode === 'spins')) { // the next tube round to the guide, or the one filled last
+    if (!(p === r.part && (screw.mode === 'spins' || screw.mode === 'laid'))) { // the next tube round to the guide, or the one filled last
       const off = (TUBES - d.left) * NOTCH - d.turned;
-      d.turned += Math.sign(off) * Math.min(Math.abs(off), (p === r.part && r.winding ? PER_SECOND.spin * SPUN : PER_SECOND.notch) * dt);
+      d.turned += Math.sign(off) * Math.min(Math.abs(off), (p === r.part && r.winding ? PER_SECOND.goes : PER_SECOND.notch) * dt);
     }
   });
 
@@ -127,7 +129,7 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
       Object.assign(r, { part: drums[i], own: i, who, t: 0, next: 0, blocked: 0, turn: i, winding: false });
       r.part.ai.on = true;
     };
-    if (stage >= CORKSCREW.from && r.winds <= 0) {
+    if (stage >= CORKSCREW.from && r.winds <= 0 && screw.mode === 'rest') {
       const sees = (p, i, f) => { // by a line from its trunnions: its own is asked for as it is laid
         _way.copy(f.position).sub(p.flight.position).normalize();
         return bears(ship, p, f.position, ROCKETS.pad, i) && windsClear(ship, _to.copy(p.flight.position).addScaledVector(_way, 30), _way, f.position.distanceTo(p.flight.position) + 120, i);
@@ -166,17 +168,17 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
     if (!who.alive || !io.may(who) || (who === sim.player && !ai.seen)) return over();
     r.t += dt;
     r.next -= dt;
+    if (r.t > COMES + TUBES * R.apart + R.gives) return over(); // it never came round, or nothing more may be in the air
     const off = lay(ship, p, who.flight.position, dt), from = tubeOf(p, _to, _way), far = who.flight.position.distanceTo(from);
     if (r.t < R.tell || r.next > 0) return undefined;
-    const round = Math.abs((TUBES - d.left) * NOTCH - d.turned) < 0.02;
+    const round = Math.abs((TUBES - d.left) * NOTCH - d.turned) < 0.02, odd = 1 + R.differs * Math.sin(r.flying.length * 2.4 + d.left * 1.7), own = { turn: R.turn * odd, speed: R.speed * (2 - odd) };
     if (off > R.aim || !round || !within(p, who.flight, R) || !clearLine(ship, from, _b.copy(from).addScaledVector(_way, far), R.pad, r.own)) {
-      if (off > R.aim || !round || (r.blocked += dt) < R.gives) { if (r.t > COMES + 8 * R.apart) over(); return undefined; } // it is coming round, or waits for its way to clear
-      return over();
+      return off > R.aim || !round || (r.blocked += dt) < R.gives ? undefined : over(); // it is coming round, or waits for its way to clear
     }
     r.blocked = 0;
     r.next = R.apart;
-    const odd = 1 + R.differs * Math.sin(r.flying.length * 2.4 + d.left * 1.7), f = send(R.speed, { damage: R.damage, life: R.life, target: who, targetId: who.id }, 'rocket');
-    if (f) Object.assign(f, { turn: R.turn * odd, speed: R.speed * (2 - odd) });
+    const f = send(R.speed, { damage: R.damage, life: R.life, target: who, targetId: who.id }, 'rocket');
+    if (f) Object.assign(f, own);
     return d.left === 0 ? over() : undefined;
   }
 
@@ -191,13 +193,13 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
       r.next += C.apart;
       const i = TUBES - d.left, f = send(C.speed, { damage: C.damage, fuse: C.fuse, life: C.long / C.speed + LEAVES }, 'uncoils');
       if (!f) return over(); // no room for one more in the air
-      d.turned = (i + 1) * NOTCH;
       f.wind = { start: f.o.pos.clone(), way: _way.clone(), on: _a.copy(f.o.pos).sub(screw.from).dot(screw.dir), from: screw.from.clone(), dir: screw.dir.clone(), at: i * NOTCH };
       return undefined;
     }
     screw.t += dt;
-    d.turned = (d.turned + PER_SECOND.spin * smooth(screw.t / C.tell) * dt) % (2 * Math.PI);
-    if (!who.alive || !io.may(who) || heldBy(who.flight)) return over(); // called off
+    if (screw.mode === 'spins') d.turned = (d.turned + PER_SECOND.spin * smooth(screw.t / C.tell) * dt) % ROUND;
+    else d.turned += (2 * ROUND - d.turned) * Math.min(1, dt / Math.max(dt, C.tell - screw.t + dt)); // its first tube to the guide just as they go
+    if (!who.alive || !io.may(who) || heldBy(who.flight) || (screw.mode === 'spins' && who === sim.player && !ai.seen)) return over(); // called off
     if (screw.mode === 'spins') io.ahead(who.flight.position, who.flight.velocity, turnOf(who), Math.max(C.stands, C.tell - screw.t) + who.flight.position.distanceTo(p.flight.position) / C.speed, screw.aim);
     const off = lay(ship, p, screw.aim, dt);
     tubeOf(p, screw.from, _way);
@@ -218,7 +220,15 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
   }
 }
 
-/** Her rockets in the air a step on: out of its tube one turns after its mark, or winds; one that would meet any of her goes off there. */
+/** Whether a rocket's way from `a` to `b` meets her hull, or a drum of hers that stands, but the `own`th. */
+function meetsHer(ship, a, b, own) {
+  if (shipHit(ship, a, b, PLATE, 1) !== null) return true;
+  let n = -1;
+  return ship.parts.some((p) => p.role === 'rocketdrum' && ++n !== own && p.alive && p.flight.position.distanceTo(b) < RADII.rocketdrum + PLATE);
+}
+/** Whether no part of her hull is between rocket `o` and `at`. */
+const openTo = (ship, o, at) => shipHit(ship, o.pos, at, ROCKETS.pad, 1) === null;
+/** Her rockets in the air a step on: out of its tube one turns after its mark, but not while she is between them, and bears away from her, or winds; one that would meet any of her goes off there. */
 function stepFlying(ship, r, dt, io) {
   for (let k = r.flying.length - 1; k >= 0; k--) {
     const f = r.flying[k], { o } = f;
@@ -226,7 +236,7 @@ function stepFlying(ship, r, dt, io) {
       r.flying.splice(k, 1);
       continue;
     }
-    if (f.t > 0 && o.pos.distanceTo(ship.flight.position) < ship.radius + 60 && !clearLine(ship, o.prev, o.pos, PLATE, f.t < OWN ? f.own : -1)) {
+    if (f.t > 0 && o.pos.distanceTo(ship.flight.position) < ship.radius + 60 && meetsHer(ship, o.prev, o.pos, f.t < OWN ? f.own : -1)) {
       io.gone(o);
       r.flying.splice(k, 1);
       continue;
@@ -236,7 +246,15 @@ function stepFlying(ship, r, dt, io) {
       wound(f, f.t + dt, _to);
       o.vel.copy(_to).sub(o.pos).divideScalar(dt); // to where it is to be a step from now
       o.speed = o.vel.length();
-    } else if (o.turnRate === 0 && f.t >= ROCKETS.straight) Object.assign(o, { turnRate: f.turn, speed: f.speed });
+    } else if (f.t >= ROCKETS.straight && o.target) {
+      Object.assign(o, { speed: f.speed, turnRate: openTo(ship, o, o.target.flight.position) ? f.turn : 0 });
+      if (!openTo(ship, o, _a.copy(o.vel).sub(ship.flight.velocity).multiplyScalar(AHEAD).add(o.pos))) { // off from her keel's line
+        o.turnRate = 0;
+        _b.copy(o.pos).sub(ship.flight.position);
+        _b.addScaledVector(_u.set(0, 0, 1).applyQuaternion(ship.flight.quaternion), -_b.dot(_u)).add(o.pos);
+        turnToward(o.vel, o.pos, _b, f.turn * dt, f.speed);
+      }
+    }
   }
 }
 /** Where corkscrew rocket `f` is `t` seconds out, into `out`: straight out of its tube, then onto its own turn round the line. */
@@ -248,5 +266,7 @@ function wound({ wind: { start, way, on, from, dir, at } }, t, out) {
   out.copy(from).addScaledVector(dir, on + speed * t).addScaledVector(_u, open * Math.cos(a)).addScaledVector(_v, open * Math.sin(a));
   return out.lerp(_a.copy(start).addScaledVector(way, speed * t), 1 - smooth((t - LEAVES) / (CORKSCREW.opens * 0.7)));
 }
+/** How far along its line the last of a corkscrew under way is. */
+export const lastOf = (screw) => Math.max(0, CORKSCREW.long - screw.left * CORKSCREW.speed + CORKSCREW.apart * CORKSCREW.speed);
 /** Whether a corkscrew of `barge`'s comes at whoever flies `f`, or is about to. */
 export const screwOn = (barge, f) => { const { rockets: r } = barge.ai; return r.screw.mode !== 'rest' && (r.screw.mode === 'flies' || r.who?.flight === f); };

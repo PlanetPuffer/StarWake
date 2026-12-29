@@ -29,18 +29,22 @@ function meet(at = V(560, 160, 120), { wait = 0.1, stage = 1, loadout = {}, stil
   boss.ai.rockets.winds = stage >= CORKSCREW.from ? 0 : 1e9;
   boss.phase = stage;
   if (stage > 1) boss.dmg.hull = boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01);
-  const m = { sim, boss, r: boss.ai.rockets, drums: boss.parts.filter((p) => p.role === 'rocketdrum'), events: [], hits: [], at: at.clone(), still };
+  const m = { sim, boss, r: boss.ai.rockets, drums: boss.parts.filter((p) => p.role === 'rocketdrum'), events: [], onHer: 0, at: at.clone(), still };
   return m;
 }
 /** On for `seconds` or till `done`; you stand where you are put unless `keys` fly you. */
 function on(m, seconds, done = () => false, { keys = {}, each = () => {} } = {}) {
   for (let t = 0; t < seconds; t += DT) {
     each(t);
-    if (m.still) { m.sim.player.flight.position.copy(m.at); m.sim.player.flight.velocity.set(0, 0, 0); }
+    if (m.still) { // (put along, you fly as fast as you are put)
+      const { position, velocity } = m.sim.player.flight;
+      velocity.copy(m.at).sub(m.was ?? m.at).divideScalar(DT);
+      position.copy(m.was = m.at.clone());
+    }
     m.sim.step(DT, controls(m.sim, keys));
     const all = m.sim.drainEvents();
     m.events.push(...all.filter((e) => e.type === 'barge'));
-    m.hits.push(...all.filter((e) => e.type === 'ordnanceHit'));
+    m.onHer += all.filter((e) => e.type === 'ordnanceHit' && e.targetId === null && e.salvo).length; // (bargeIo.gone's)
     if (done()) return true;
   }
   return false;
@@ -91,7 +95,7 @@ test('an empty drum fills again tube by tube in nine seconds, and fires again; t
 
 test('all round her, no rocket passes through any of her, and most places are fired at', () => {
   const places = [[0, 60, -700], [450, 60, -300], [-450, 60, -300], [600, 0, 100], [-600, 0, 100], [0, 60, 750], [0, 500, 0], [0, -500, 0], [420, -300, 200], [-420, -300, 200], [300, 330, -200], [0, -330, -420], [380, -30, 0], [0, 900, 100], [-300, -250, -500]];
-  const blind = [];
+  const blind = [], lost = [0, 0]; // rockets that went off on her, and all of them
   for (const place of places) for (const stage of [1, 3]) {
     const m = meet(V(...place), { stage, wait: 0.2 }), aside = new Vector3();
     m.sim.invincible = true;
@@ -104,8 +108,11 @@ test('all round her, no rocket passes through any of her, and most places are fi
       }
     } });
     if (!n) blind.push([...place, stage]);
+    lost[0] += m.onHer;
+    lost[1] += m.events.filter((e) => e.what === 'rocket' || e.what === 'uncoils').length;
   }
-  assert.ok(blind.every(([x, y, z]) => (x === 0 && z === 750) || (x === 380 && y === -30)), `only dead astern of her tower, and hard by her flank, does no drum see you:: ${blind.join(' | ')}`);
+  assert.ok(blind.every(([x, y, z]) => (x === 0 && z === 750) || (x === 380 && y === -30)), `only dead astern of her tower, and hard by her flank, does no drum see you: ${blind.join(' | ')}`);
+  assert.ok(lost[1] > 200 && lost[0] <= 0.01 * lost[1], `${lost[0]} of ${lost[1]} went off on her own hull`);
 });
 
 test('a drum that cannot see you holds its fire: with her other drums gone, one on the roof fires at nobody right under her', () => {
@@ -119,9 +126,12 @@ test('a drum that cannot see you holds its fire: with her other drums gone, one 
 
 test('a rocket is shot down by one bolt, and does no harm then', () => {
   const m = meet(V(620, 200, 0)), hull = m.sim.player.dmg.hull;
+  const shot = new Set();
   on(m, 24, () => false, { each: () => {
     for (const o of hers(m)) {
-      if (m.shot === o.serial * 1000 + o.index || o.pos.distanceTo(m.at) > 260) continue;
+      const key = o.serial * 1000 + o.index;
+      if (shot.has(key) || o.pos.distanceTo(m.at) > 260) continue;
+      shot.add(key);
       const way = o.pos.clone().sub(m.at).normalize();
       m.sim.projectiles.spawn({ pos: o.pos.clone().addScaledVector(way, -14), vel: way.multiplyScalar(900), damage: 1, owner: 'player', life: 0.2, radius: 1 });
     }
@@ -167,6 +177,30 @@ test('cloaked, you are sent no more of them (what flies finds you still, as any 
   assert.ok(on(d, 2, () => hers(d).some((o) => o.target === d.sim.decoy)), 'one goes for it');
 });
 
+test('stunned mid-salvo a drum stops, and has another turn later; an EMP clears the air; as she goes down what flies loses you', () => {
+  const m = meet();
+  m.sim.invincible = true;
+  assert.ok(on(m, 12, () => m.r.part?.ai.left === 5));
+  const drum = m.r.part;
+  drum.stun = 2;
+  on(m, 2 * DT);
+  assert.notEqual(m.r.part, drum);
+  assert.ok(on(m, 60, () => m.r.part === drum), 'it comes round again');
+  const e = meet(undefined, { loadout: { secondaries: [{ id: 'emp', level: 5 }] } });
+  assert.ok(on(e, 14, () => hers(e).some((o) => o.pos.distanceTo(e.at) < 60)));
+  const before = hers(e).length;
+  on(e, 0.1, () => false, { keys: { secondary: true } });
+  on(e, 0.1);
+  assert.ok(hers(e).length < before && e.sim.player.dmg.hull === e.sim.player.dmg.hullMax, `${before} then ${hers(e).length}`);
+  const d = meet();
+  assert.ok(on(d, 12, () => hers(d).length >= 3));
+  d.boss.phase = 4;
+  d.boss.dmg.hull = 1;
+  d.sim.projectiles.spawn({ pos: V(180, 200, 120).applyQuaternion(d.boss.flight.quaternion).add(d.boss.flight.position), vel: V(0, -700, 0).applyQuaternion(d.boss.flight.quaternion), damage: 1e4, owner: 'player', life: 1, radius: 2 });
+  assert.ok(on(d, 1, () => !d.boss.alive), 'she is down');
+  assert.ok(hers(d).every((o) => o.target === null));
+});
+
 /** You at `off` from the line of a corkscrew aimed at one who stands at `at`, once it is laid: what it took off you. */
 function wound(off, at = V(640, 260, 0)) {
   const m = meet(at, { stage: 3 }), { sim, r } = m, hull = sim.player.dmg.hull;
@@ -202,6 +236,18 @@ test('it is told of before it comes, in the comms alone; it begins on nobody she
   on(held, 0.05);
   assert.equal(held.r.screw.mode, 'rest');
   assert.equal(boss.alive, true);
+});
+
+test('the drum spins right round as they go, and no other corkscrew begins while one flies', () => {
+  const m = meet(V(640, 260, 0), { stage: 3 }), turns = [];
+  m.sim.invincible = true;
+  assert.ok(on(m, 20, () => m.r.screw.mode === 'flies'));
+  const drum = m.r.part;
+  assert.ok(Math.abs(drum.ai.turned) < 0.5, `${drum.ai.turned}: its first tube is at the guide`);
+  let was = drum.ai.turned;
+  on(m, 0.72, () => false, { each: () => { turns.push(drum.ai.turned - was); was = drum.ai.turned; } });
+  assert.ok(Math.max(...turns) < 0.4 && turns.filter((t) => t > 0).length > 16, `${turns.map((t) => t.toFixed(2))}`);
+  on(m, 4, () => m.r.screw.mode === 'rest', { each: () => { m.r.wait = m.r.winds = 0; assert.notEqual(m.r.screw.mode, 'spins'); } });
 });
 
 test('shot at as it comes, the corkscrew has a hole in it to go through', () => {
