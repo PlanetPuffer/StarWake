@@ -8,17 +8,17 @@ import { createWaves } from './waves.js';
 export const SQUAD = 3;
 /** Squads in all, theirs and yours, by the role you have, from sector 3, 5, 8 and 12 on. */
 export const SQUADS = Object.freeze({
-  attack: Object.freeze({ theirs: [8, 8, 8, 9], yours: [8, 8, 8, 9] }),
-  push: Object.freeze({ theirs: [8, 8, 8, 9], yours: [7, 7, 8, 9] }),
+  attack: Object.freeze({ theirs: [12, 12, 12, 12], yours: [10, 10, 10, 10] }),
+  push: Object.freeze({ theirs: [12, 12, 12, 12], yours: [10, 10, 10, 10] }),
   defend: Object.freeze({ theirs: [8, 9, 10, 11], yours: [6, 6, 7, 8] }),
 });
 const STAGES = [5, 8, 12];
 /** Which of those four `sector` has: 0 to 3. */
 export const stageOf = (sector) => STAGES.filter((s) => sector >= s).length;
 /** So many squads, in waves: the first stands on the ground as it begins. */
-const IN_WAVES = Object.freeze({ 6: [2, 2, 2], 7: [2, 2, 3], 8: [2, 2, 2, 2], 9: [2, 2, 2, 3], 10: [2, 2, 3, 3], 11: [2, 3, 3, 3] });
+const IN_WAVES = Object.freeze({ 6: [2, 2, 2], 7: [2, 2, 3], 8: [2, 2, 2, 2], 9: [3, 3, 3], 10: [3, 3, 4], 11: [3, 4, 4], 12: [3, 3, 3, 3] });
 /** A wave ends with less than this share of it left or so long after it came, then there is a breath before the next; one squad of it sets out so long after the one before it (s). */
-export const PACE = Object.freeze({ lasts: 75, breath: Object.freeze([15, 25]), share: 1 / 3, apart: 4 });
+export const PACE = Object.freeze({ lasts: 60, breath: Object.freeze([12, 20]), share: 1 / 3, apart: 4 });
 /**
  * Of every wave but the first so many squads ride down in dropships (sim/wardrops.js), theirs more from sector `from` on. Their third is a flak tank: nothing longer or wider stands in a hold beside two tanks.
  * The first sets out `ahead` s before its wave begins, to be down within its first seconds, the next `apart` s later.
