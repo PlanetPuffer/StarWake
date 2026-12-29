@@ -290,4 +290,13 @@ for a target four times a second in the foes' own list, no list made.
 - *(Ruling)* **A top level broken** hangs dark over Cairn till it is fixed, as PR 1 has it; in the next attack the level under it is what stands and is drawn. A skipped attack above and below can break it too (`satBreaks`).
 - **Mended on the way:** a cruiser's shot that landed in the very step you crossed landed again in the other place (`basespace.js`).
 - **Seen** (`createSkySatellite`): its shield as it is struck, heard 3 s after; the light in its great gun and the line down; the flash and the five pieces, below the horizon in 6 s.
-- **Figures.** `gpuframe`, High and Low: the attack on the ground with the satellite in view 6.7 and 2.7 ms (6.7 and 2.8 without), its fall 6.7 and 2.6, above in both 5.4 and 2.0. Without a satellite, 25 attacks and bases the same to the last bit (`simtrace`). MEASURED
+- **Figures.** `gpuframe`, High and Low: the attack on the ground with the satellite in view 6.7 and 2.7 ms (6.7 and 2.8 without), its fall 6.7 and 2.6, above in both 5.4 and 2.0. Without a satellite, 25 attacks and bases the same to the last bit (`simtrace`).
+- **The limits** (`basefight --hands away --bases full --seeds 1-96`, won of 24, sectors 8 and 12):
+
+| | Assaults, none | Assaults, IV | Sieges, none | Sieges, IV |
+|---|---|---|---|---|
+| On the ground | 19.0, 19.3 | 20.0, **18.3** | 10.3, 12.0 | 12.8, 12.5 |
+| Above and below, from the ground | 20.8, 17.8 | 22, 20 *(24 fights)* | 11.3, 10.5 | **15, 15** *(24 fights)* |
+| Above and below, from above | 20.5, 20.3 | open | 16.5, 13.5 | open |
+
+  *Open:* on the ground alone IV adds nothing with nobody firing (153 of 192 assaults won with it and 153 without), so sector 12 is under the 20 asked; all eight ships are up already, and the great gun waits for you, so nothing is left to turn there. Above and below the sieges look over 14: 96 fights must say.
