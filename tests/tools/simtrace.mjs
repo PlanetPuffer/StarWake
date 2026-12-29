@@ -32,10 +32,10 @@ async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
   const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground, basekit, basepilots, { OUTPOSTS, SPOTS, LEVEL }, forts] = await Promise.all([
     'tests/battlekit.js', 'tests/battlepilots.js', 'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'tests/baykit.js', 'src/sim/run.js',
-    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'tests/basepilots.js', 'src/gen/baseplan.js', 'tests/fortkit.js'].map(m));
+    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'tests/basepilots.js', 'src/gen/baseplan.js', 'tests/fortkit.js'].map(m)), war = await m('tests/groundwarkit.js');
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { battlekit, pilots, forts, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, OUTPOSTS, SPOTS, LEVEL } };
+  return { battlekit, pilots, war, forts, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, OUTPOSTS, SPOTS, LEVEL } };
 }
 
 /**
@@ -131,11 +131,13 @@ add('reaver and its escorts', (k, seed) => {
   return sim;
 });
 add('squadron bloom space', (k, seed) => sector(k, seed, { number: 12, slot: 'rival2', mix: { kind: 'squadron', role: 'attack', wing: 3 } }));
-for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien']) {
+for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien', 'forest']) {
   add(`surface ${biome}`, (k, seed) => sector(k, seed, { number: 10, biome, more: { planet: true, leg: 'surface' } }));
 }
 // A Bloom pilot's own ground: the first dropship is down 36 s in, the last not before 90 (give it --seconds 120).
 for (const holder of ['compact', 'hegemony']) for (const number of [5, 8]) add(`home ground ${holder} ${number}`, (k, seed) => k.ground.groundSim({ seed, sector: number, territory: { kind: 'yours', sides: [holder] } }));
+// Two armies on the ground, in the waves the game sends and with their great walker (give it --seconds 200 for that and the dropships).
+for (const biome of ['desert', 'forest', 'lava', 'ice', 'rocky']) for (const sector of [4, 8]) add(`ground battle ${biome} ${sector}`, (k, seed) => k.war.warSim({ seed, sector, biome, role: sector === 4 ? 'attack' : 'push', side: seed % 2 ? 'compact' : 'hegemony', walker: true, forces: null }));
 // Your base attacked, from its start (give it --seconds 200 for both dropships' and vehicles' part of it) and at its fullest.
 for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact'], ['bloom', 'compact']]) add(`your base ${side}`, (k, seed) => k.attack.baseSim({ seed, sector: 12, side, by, base: k.attack.BASES.full }));
 add('your base at its fullest', (k, seed) => fullAttack(k.attack, FULL[seed - 1]));

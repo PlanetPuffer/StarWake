@@ -638,10 +638,10 @@ function foundOf(id, section) {
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
   if (id === 'fortcore') return { from: WALKER_FROM, places: ['Half of the cities, lava worlds and gas giants with no convoy, drifting high off to one side of the targets'] };
   if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
-  if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, forest and icy worlds with no convoy, walking its beat off to one side of the targets', 'At the head of their army in a battle on a planet\'s ground'] };
+  if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some forest worlds with no convoy, walking its beat off to one side of the targets', 'At the head of their army in a battle on a planet\'s ground'] };
   if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
   if (section === 'Ground') return groundPlaces(id);
-  if (section === 'Ground war') return { from: frontFrom(WAR_UNITS[id][0]), places: ['A front line on a desert or forest world, for a Compact or Hegemony pilot; the map says which'] };
+  if (section === 'Ground war') return { from: frontFrom(WAR_UNITS[id][0]), places: ['A front line on a desert, forest, lava, icy or rocky world, for a Compact or Hegemony pilot; the map says which'] };
   if (section === 'Guards') return { from: GAS_FROM, places: ['Gas giants, on racks under the works', 'The bay of an Organ'] };
   if (id === 'grazer') return { from: GRAZERS_FROM, places: ['Every planet but the cities, the gas giants and those the Bloom holds, in place of half the strafers'] };
   if (id === 'warden') return { from: WARDENS_FROM, places: ['Beside one site on about six planets in ten, in place of the gunboats; not on a planet a great walker walks, the gas giants or the planets the Bloom holds'] };

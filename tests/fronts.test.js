@@ -78,7 +78,7 @@ test('it is drawn by one number of the card\'s own: nothing else is asked', () =
   assert.deepEqual(frontOn(low, card, at), { theirs: 'hegemony', role: 'attack' });
   assert.equal(frontOn(high, card, at), null);
   assert.deepEqual([low.drawn, high.drawn], [1, 1]);
-  assert.equal(frontOn(createRng(1), { ...card, biome: 'ice' }, at), null);
+  assert.equal(frontOn(createRng(1), { ...card, biome: 'ocean' }, at), null);
   assert.equal(frontOn(createRng(1), card, { ...at, k: 2 }), null);
 });
 

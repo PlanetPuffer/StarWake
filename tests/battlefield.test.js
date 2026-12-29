@@ -1,14 +1,18 @@
-// The ground two armies fight over (src/gen/battlefield.js): lanes a tank can drive on every desert, nothing dug across one, and one ground for all who ask.
+// The ground two armies fight over (src/gen/battlefield.js): ways a tank can drive on every kind of world it is fought on, nothing dug across one, and one ground for all who ask.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTerrain, planSurface } from '../src/gen/terrain.js';
+import { createTerrain, planSurface, withoutShaping } from '../src/gen/terrain.js';
+import { planMarch } from '../src/gen/walkerpath.js';
+import { WALKERS } from '../src/gen/walkerplan.js';
+import { FRONT_GROUNDS } from '../src/sim/fronts.js';
+import { roadOf } from '../src/sim/warwalker.js';
 import { groundPatch } from '../src/render/surface.js';
 import { APART, PLACES, STEEPEST, STRIP, planBattlefield } from '../src/gen/battlefield.js';
 import { createRng } from '../src/core/rng.js';
 import { warSim } from './groundwarkit.js';
 
-const lay = (seed, biome = 'desert') => {
-  const plan = { ...planSurface(seed, biome), overlay: null }, bare = createTerrain(plan), field = planBattlefield(seed, bare.heightAt);
+const lay = (seed, biome = 'desert', armed = {}) => {
+  const plan = withoutShaping(planSurface(seed, biome)), bare = createTerrain(plan), field = planBattlefield(seed, bare.heightAt, { ...armed, land: plan });
   return { bare, field, terrain: createTerrain(plan, [], field) };
 };
 /** The steepest a hull's length of the way through `points` is, in degrees. */
@@ -31,9 +35,11 @@ function someWays(field, seed, n = 6) {
   return out;
 }
 
-test('whoever drives over any desert finds a way a tank can drive, round every pit, trench, wire and post', () => {
-  for (let seed = 1; seed <= 40; seed++) {
-    const { field, terrain } = lay(seed), { at } = field;
+const SEEDS = { desert: 40, forest: 12, lava: 100, ice: 100, rocky: 100 };
+
+for (const biome of FRONT_GROUNDS) test(`whoever drives over any ${biome} world finds a way a tank can drive, round every pit, trench, wire and post, and none of it is under lava`, () => {
+  for (let seed = 1; seed <= SEEDS[biome]; seed++) {
+    const { field, terrain } = lay(seed, biome), { at } = field;
     for (const points of someWays(field, seed)) {
       const worst = steepest(terrain, points);
       assert.ok(worst < STEEPEST, `seed ${seed}: ${worst.toFixed(1)} degrees`);
@@ -42,6 +48,17 @@ test('whoever drives over any desert finds a way a tank can drive, round every p
         for (const { gun, bunker, mast } of field.places) for (const [e, room] of [[gun, 13], [bunker, 15], [mast, 9]]) assert.ok(Math.hypot(p.x - e.x, p.z - e.z) > room, `seed ${seed}: in a post`);
       }
     }
+    for (let u = STRIP.from; terrain.plan.liquid && u <= STRIP.to; u += 10) for (let v = -STRIP.half - STRIP.wide; v <= STRIP.half + STRIP.wide; v += 10) {
+      const x = at.x(u, v), z = at.z(u, v);
+      if (field.torn(x, z)) assert.equal(terrain.liquidAt(x, z), null, `seed ${seed}: lava at ${u}, ${v}`);
+    }
+  }
+});
+
+for (const biome of FRONT_GROUNDS) test(`each great walker can walk its road from the haze to your end on any ${biome} world, a crawler on its way or none`, () => {
+  for (let seed = 1; seed <= SEEDS[biome]; seed++) for (const crawler of [false, true]) {
+    const { field, terrain } = lay(seed, biome, { walker: true, crawler }), road = roadOf(field);
+    for (const id of Object.keys(WALKERS)) assert.equal(planMarch(terrain, [id], road, 1)?.places.length, road.length - 1, `seed ${seed}: ${id}`);
   }
 });
 

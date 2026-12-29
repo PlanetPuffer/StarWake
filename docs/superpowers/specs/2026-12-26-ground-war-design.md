@@ -1451,3 +1451,41 @@ Behind the same key (Tab+PgUp). Runs reaching a battle, its pay, its mark on the
 - **Down, nothing is decided.** Once you are shot down the battle goes on and neither side can win it: it counts as none. *(Ruling.)*
 - **The command crawler and its guard** (from sector 8) are paid by their share like all else of theirs.
 - **Walkers on their own have left the deserts** (`GROUNDS` in `walkerpath.js`): there one comes with an army, from sector 5. Forests keep theirs, where no battle is dealt.
+
+### Row 11, its ground: lava, ice and rocky worlds (ground-lands)
+
+A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Defence, and what losing one costs, are the rest of row 11.
+
+- **The strip on each** (`src/gen/battlefield.js` `LANDS`). *Ice* needed nothing: its cracks are smoothed over with the rest. *Lava*: the strip and the walker's road stand at least 9 over the lava, eased up to it, so no pit or trench is dug down to it, and lakes lie at its sides; before, 105 of 200 worlds had lava on the strip, up to a quarter of it. *Rocky* keeps 9% of its rise and fall, not 15, and goes back to its ridges over 600, not 260.
+  On 200 seeds each no way of a vehicle is 18 degrees or more (at worst lava 14.4, ice 15.1, rocky 17.0), and each of the three walkers walks its whole road, a crawler on its way or none. Tests hold 100 seeds of each.
+- **A slope told wrong.** The siege gun's feet are not even round its body, so the higher the land lay the steeper it seemed, and on 2 of 200 rocky worlds it stopped half way. Put right for a march (`walkerpath.js` `planMarch`). *(Ruling: not for walkers on their own, whose beats on forests it would move; in the backlog.)*
+- **What each looks like** (`src/render/warland.js`). *Lava*: the crust is shelled to pale ash, and its glowing cracks are gone but at the bottom of the greatest pits, which went through it; black plates round them, and one clod in five of a shell's earth is molten. *Ice*: trodden snow with dark blue ruts and pits, slabs of blue ice thrown out of them, white dust.
+  *Rocky*: pale broken stone, blocks round the pits, and neither grass nor moss where the ground is torn. The plates are in the draw of the traps. The planets' skies are as they were. The desert and the forest look as before.
+  *(Ruling: section 3c wants nothing that is only drawn blue or orange within the strip. The pits are a dull, dark red and never move, the molten clods darken as they fall, the slabs are paler than the Compact's blue and give no light. What can hit you is still the brightest thing there.)*
+- **As hard as on the desert.** `warfight`, average hands, 20 battles a row (40 for the desert and rock):
+
+| | Won | Your army's share of their force, mean of the eight rows |
+|---|---|---|
+| Desert | 299 of 320 | 53% |
+| Lava | 155 of 160 | 55% |
+| Ice | 153 of 160 | 55% |
+| Rocky | 293 of 320 | 50% |
+
+  The army's share is over section 10's half on the new grounds as on the desert (the miss recorded above): it is no worse there, and the new test does not ask for it. Weak hands won 68 of 80 on lava and 70 of 80 on ice; weak hands on rock, and strong ones, were not measured.
+  A rocky world was harder at first, 133 wins of 160 where the desert has 152 on the same seeds (144 since): ridges close to the strip shut a pilot in. So the ridges were moved off (the 600 above), not the band. `tests/frontbandsgrounds.test.js` holds a small sample of each.
+- **Walkers on their own have left rocky ground and ice too** (`GROUNDS` in `walkerpath.js`); forests keep theirs. An airfield and a lone walker no longer meet, so the test of that pair is gone.
+- **How often** (`groundruns`, 1,500 runs, both navies alike), by the odds of section 9:
+
+| | A run of 10 sectors, before | now | A run of 14, before | now |
+|---|---|---|---|---|
+| Planets with a battle | 8.1% | 21.2% | 7.5% | 19.9% |
+| Battles a run | 0.18 | 0.47 | 0.25 | 0.66 |
+| Runs with one | 1 in 5.9 | 1 in 2.5 | 1 in 4.4 | 1 in 1.9 |
+| Bosses a run | 3.89 | 3.72 | 5.31 | 5.07 |
+| Walkers on their own, and with an army | 0.18, 0.12 | 0.03, 0.30 | 0.30, 0.19 | 0.06, 0.49 |
+| Credits a run | 6,825 | 6,840 | 12,504 | 12,525 |
+
+- **One planet in three** *(Owner; the odds are the coordinating session's ruling)*. The table is by the odds of section 9, which fell short of it with your own space at none. `FRONT_ODDS` is now 0.85 in the rival's space and 0.95 in open space, so that some planets of the rival's keep their sites and airfields. Measured as above, for runs of 10 and of 14 sectors:
+  32.4% and 30.6% of planets, 0.72 and 1.02 battles a run, one run in 1.8 and in 1.5 with one; 3.59 and 4.89 bosses a run (3.98 and 5.45 before there were battles), 6,868 and 12,591 credits. Once your own space deals defences these come down again: by reckoning, all three at 0.75.
+- **A frame** (`gpuframe`, full air, ratio 2): on High 7.8 ms on lava, 8.5 on ice, 7.9 on rock from 150 up, beside the desert's 8.5, and no more from 60 up; on Low 3.1 to 3.4 (limit 12).
+- **The film:** `npm run film -- ground-lands <out>`, 48 s.

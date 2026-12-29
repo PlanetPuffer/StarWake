@@ -2301,7 +2301,18 @@ it), and add new deferred findings here in the PR that defers them.
 - Where a dead warship is torn deepest you hit it 0.29 of a radius (10 to 19 units) outside what is drawn; a shallower wound would close it, and look flatter.
 - One step of 4 to 5 ms is left when a wreck in two pieces is stripped: the first of `finishSteps` in `src/gen/shipkit/kit.js`, which copies every triangle before it yields.
 
+## Ground battles on lava, ice and rocky ground (ground-lands)
+
+- The slope under a siege gun that walks on its own is told wrong (`gen/walkerpath.js` `footing`, called by `beatFor`): its six feet are not even round its body, so the higher the land lies the steeper it seems, by ten degrees and more at 230 up. A walker that marches with an army is told right.
+  The mend is to give `beatFor` the middle of its feet too (`middleOf`); it moves the beats of lone walkers on forests, so it wants a look at their balance and is a change of its own.
+- A fighter that leaves an airfield on ice may dip up to 0.4 under the strip's level as it begins to climb, past the strip's end, where the land falls away (on some three to six ice worlds in 14; never into the ground). `tests/airfield.test.js` asks for none at all, on one ice world where there is none. Older than the ground battles.
+
 ## Cairn above and below, in a run (base-both-runs)
 
 - A shield vehicle's wall of light is whole again as you come back to the ground, whatever you had shot off it, and so are the parts shot off a dropship that is still over the town.
 - A repair rig's charge counts for half above of what it does for the tower below (`MENDS.costs`): the other half is said to go to the guns and the wall, but nothing mends those while you are above.
+
+## Wardens (found by ground-runs)
+
+- On some desert surfaces a warden is still 33 up fifteen seconds after its whirlwind, and stays on a wingman while you are the one that hurts it. Two of its tests fail there, and did before ground battles; `tests/surfacekit.js` keeps to the surfaces those tests had (its `lot`), so it is hidden, not mended.
+- The war books' `Front line lost`, a squadron's defence lost, reads like the comms' `FRONT LINE LOST` of a battle on the ground.

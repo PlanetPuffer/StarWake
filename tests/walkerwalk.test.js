@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { hullGap } from '../src/sim/boss.js';
 import { solidBounds, solidGap, solidSpread } from '../src/sim/solids.js';
-import { BEAT, WALKER_ODDS, alongBeat, drawnOn, hasWalker, planBeat } from '../src/gen/walkerpath.js';
+import { BEAT, WALKER_ODDS, alongBeat, drawnOn, hasWalker, planBeat, shapesFor } from '../src/gen/walkerpath.js';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
 import { LANDMARKS } from '../src/gen/landmarks.js';
 
@@ -12,22 +12,21 @@ const STILL = { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0), thro
 const surface = (seed, biome, over = {}, number = 8, walker = null) => createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, ...over }, surface: { biome, walker, airfield: false } });
 const SEEDS = { rocky: [8, 11, 16, 24], forest: [1, 2, 3, 4, 6, 7], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
 const GENTLE = [8, 10, 12]; // rock with ground gentle enough for a gantry
-/** The first `n` of `biome`'s surfaces with a walker, `walker` if asked for. */
+/** The first `n` of `biome`'s surfaces with a walker, `walker` if asked for; where none walks alone in the game it is asked for by its shape, as a debug key does. */
 function* walked(biome, n, walker = null) {
   for (const seed of (walker === 'gantry' && biome === 'rocky' ? GENTLE : SEEDS[biome]).slice(0, n)) {
-    const sim = surface(seed, biome, {}, 8, walker);
+    const sim = surface(seed, biome, {}, 8, walker ?? (biome === 'forest' ? null : shapesFor(seed, 'compact', biome)[0]));
     assert.ok(sim.walker, `${biome} ${seed} has none`);
     yield sim;
   }
 }
 const drained = (sim) => { sim.drainEvents(); return sim; };
 
-test('one comes from sector 5, on half of the rocky, forest and icy surfaces, never on others: on a desert they come with an army alone', () => {
+test('one comes from sector 5, on half of the forest surfaces, never on others: where there are front lines they come with an army alone', () => {
   let has = 0;
   for (let seed = 1; seed <= 600; seed++) {
-    if (hasWalker(seed, 5, 'rocky')) has++;
-    assert.equal(hasWalker(seed, 5, 'forest'), hasWalker(seed, 5, 'rocky'));
-    assert.ok(!hasWalker(seed, 4, 'rocky') && !['desert', 'ocean', 'city', 'lava', 'alien'].some((biome) => hasWalker(seed, 9, biome)));
+    if (hasWalker(seed, 5, 'forest')) has++;
+    assert.ok(!hasWalker(seed, 4, 'forest') && !['desert', 'rocky', 'ice', 'ocean', 'city', 'lava', 'alien'].some((biome) => hasWalker(seed, 9, biome)));
   }
   assert.ok(Math.abs(has / 600 - WALKER_ODDS) < 0.06, `${has} of 600`);
 });

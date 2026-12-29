@@ -19,7 +19,7 @@ for (let i = 0; i < args.length; i += 2) {
 const from = (file) => import(pathToFileURL(join(resolve(opts.root), file)).href);
 const { SECTOR_CREDITS, createRun, routeCards } = await from('src/sim/run.js'), { bossPay } = await from('src/sim/bosspay.js'), { walkerPay } = await from('src/sim/walkerfight.js');
 const { createSim } = await from('src/sim/world.js'), { hasWalker } = await from('src/gen/walkerpath.js');
-const RUNS = Number(opts.runs), SECTORS = Number(opts.sectors), sides = opts.sides.split(','), CLEAR = 50, BATTLE_GROUND = ['desert', 'forest'];
+const RUNS = Number(opts.runs), SECTORS = Number(opts.sectors), sides = opts.sides.split(','), CLEAR = 50, BATTLE_GROUND = (await from('src/sim/fronts.js')).FRONT_GROUNDS;
 
 /** What an average pilot was paid for a battle over 24 attacks (`warfight --roles attack --hands average`), won or not, the fliers in it counted, the sector's clear and the walker (they leave it alone) not: by sector, the nearest below. */
 const BATTLES = { 3: 526, 5: 684, 8: 1055, 12: 1479 };

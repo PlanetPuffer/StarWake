@@ -104,10 +104,10 @@ const SIDES = ['compact', 'hegemony'];
  * One battle to its end: `hands` (weak, average or good) by `plan`, in ship `hull` with first gun `gun`, all of it at `level` (the hands' own by default), alone or with a beacon's `wing`; `walker`: a great walker leads theirs, as from sector 5 it does.
  * What came of it: `won`, `died`, `killer`, `seconds`, `dry`, `low` (the least shield and hull left, of the whole), `taken` (hull and shield lost a minute), the shares of their force broken by `you`, `wing` and `army`, `lost` (your army's vehicles), `held` (places yours at the end), `fell` (places that fell, `{ t, yours }`).
  */
-export function flyFront({ role = 'attack', sector = 5, seed = 1, hands = 'average', plan = 'all', hull = 'wayfarer', gun = 'pulse', secondary = 'seeker', level = HANDS[hands].level, wing = false, walker = true, seconds = 900, watch = null }) {
+export function flyFront({ role = 'attack', sector = 5, seed = 1, hands = 'average', plan = 'all', hull = 'wayfarer', gun = 'pulse', secondary = 'seeker', level = HANDS[hands].level, wing = false, walker = true, biome = 'desert', seconds = 900, watch = null }) {
   const side = SIDES[seed % 2], fit = fitted(level, { primary: gun, secondary }), start = startingProgress(seed);
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((k) => [k, level])) } } }, hull);
-  const sim = warSim({ role, sector, seed, side, walker, forces: null, ...fit, ship }), { groundFight: g, player: p } = sim, h = HANDS[hands], sits = plan === 'idle' || plan === 'away';
+  const sim = warSim({ role, sector, seed, side, walker, biome, forces: null, ...fit, ship }), { groundFight: g, player: p } = sim, h = HANDS[hands], sits = plan === 'idle' || plan === 'away';
   const fly = sits ? null : warrior({ ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, seed, plan), idle = plan === 'idle' ? warrior(h, seed, 'none') : null;
   const out = { seed, low: 1, taken: 0, seconds: 0, fell: [], lost: 0 }, mine = new Set(), whole = p.dmg.hullMax + p.dmg.shieldMax;
   sim.invincible = plan === 'away';
