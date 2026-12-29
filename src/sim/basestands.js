@@ -5,9 +5,9 @@
 // The houses are never a target and never break (the home-planet design's §2).
 import { Quaternion, Vector3 } from 'three';
 import { postKey } from './base.js';
-import { GARAGE, HALL, LANDING, RAMP, hallEnd, liftAt, rampAt } from '../gen/garageplan.js';
+import { GARAGE, GARAGE_GATE, HALL, LANDING, RAMP, hallEnd, liftAt, rampAt } from '../gen/garageplan.js';
 import { DECK, LEAN, PORT_YAW, onPier, padAt, padWide, portAt, portPlan, rim, standAt } from '../gen/baseport.js';
-import { BASTION, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_PADS, POST_WALL, SECTIONS, WALL, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
+import { BASTION, FILL, GATE_WAY, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_PADS, POST_WALL, SECTIONS, WALL, bridgeOver, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
 
 /** The hull of the tower, a building and a section of wall, by level, before the sector's growth. */
 export const STAND_HULL = Object.freeze({ tower: [3000, 4000, 5000], building: [400, 600, 900], wall: [600, 1000, 1600], port: [400, 500, 600, 750, 900] });
@@ -55,14 +55,15 @@ const bodyOf = (bodies, { x, z, yaw }) => bodies.map(([hx, hz, h, cx = 0, cz = 0
   return box(x + cx * c + cz * s, z - cx * s + cz * c, hx, hz, h, yaw + turn, x, z);
 });
 
-/** The solids of wall section `s` at `level`, about (mx, mz): its sides, and the head at the corner each starts from. */
-function wallSolids(s, level, mx, mz) {
+/** The solids of wall section `s` at `level`, about (mx, mz): its sides, and the head at the corner each starts from; and the raised bridge of the gate your vehicles go out by (`drives`). */
+function wallSolids(s, level, mx, mz, drives) {
   return s.sides.flatMap((i) => {
     const [[ax, az], [bx, bz]] = sideOf(i), long = Math.hypot(bx - ax, bz - az) / 2, yaw = Math.atan2(az - bz, bx - ax), x = (ax + bx) / 2, z = (az + bz) / 2;
     return [
       box(x, z, long, WALL_HALF, wallHigh(level, WALL_BANK), yaw, mx, mz),
       box(x, z, long, WALL_THIN, wallHigh(level, WALL_TOP), yaw, mx, mz),
       drum(ax, az, HEAD, FOOT, wallHigh(level, BASTION), mx, mz),
+      ...(drives && i === GARAGE_GATE.side && bridgeOver(level) ? [box(x, z, GATE_WAY + 1, 6.5, wallHigh(level, 22.8) + bridgeOver(level), yaw, mx, mz)] : []),
     ];
   });
 }
@@ -143,7 +144,7 @@ export function standsOf(base) {
     const w = base.walls[s.id];
     if (!w || w.broken) continue;
     const [x, z] = WALL[s.gun];
-    out.push({ at: `wall${s.id}`, kind: 'wall', id: 'wall', x, z, hull: STAND_HULL.wall[w.level - 1], solids: wallSolids(s, w.level, x, z) });
+    out.push({ at: `wall${s.id}`, kind: 'wall', id: 'wall', x, z, hull: STAND_HULL.wall[w.level - 1], solids: wallSolids(s, w.level, x, z, Boolean(garage) && s.id === GARAGE_GATE.section) });
   }
   if (base.port) out.push(portStand(base.port));
   for (const o of OUTPOSTS) if (base.posts?.[o.id]) out.push(postStand(o, base.posts[o.id]));
