@@ -31,11 +31,12 @@ export function fullWar(seed, { DT = 1 / 60, seconds = 40 } = {}) {
   const { armies, air } = sim.groundFight;
   for (let i = 0; i < seconds / DT || armies.some((a) => placesOf(a) < 12) || air.theirs.length + air.ours.length < THEIRS + YOURS - 2; i++) {
     if (i > 200 / DT) return null;
-    for (const a of armies) for (const { ship } of a.driven.list) ship.dmg.hull = ship.dmg.hullMax;
+    for (const a of armies) for (const { ship } of a.driven.list) ship.dmg.hull = 1e5; // (a great shell takes a whole hull at once, and with one gone there is no room for a squad)
     for (const list of [air.theirs, air.ours]) for (const e of list) if (e.alive) e.dmg.hull = e.dmg.hullMax = 1e5; // (your navy sends only so many)
     sim.step(DT, controls(sim));
     sim.drainEvents();
   }
+  for (const a of armies) for (const { ship } of a.driven.list) ship.dmg.hull = ship.dmg.hullMax;
   return sim;
 }
 
