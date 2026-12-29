@@ -1737,14 +1737,25 @@ Step 4 of 14.6. The debug key is kept.
 - **Left in the middle**, by closing the page, ending the run or being shot down, before a crossing and after, above and below: as 14.5 has it, each tested. Nothing of the fight is in the save, whose shape is as it was: `run.both` lives as long as the run, and a base is saved as it is settled.
 - **Mended**: the debug key pressed in a real attack kept half of that attack.
 - **Why an average pilot loses more sieges to and fro** (17 of 24 at sector 8, 24 of 24 below): two lost fights followed step by step. He crosses every 40 s whatever goes on. Of the tower a third to three fifths went to squads he left alone, a quarter in all to the cruiser's shots, which he was not there to stop. That is the price of leaving as 14.3 sets it, and no fault: left as it is.
-- **Crossing paid, and pays no more.** Who fired at nothing and crossed every 40 s held sieges over a full base 75 and 66 times in 100 at sectors 8 and 12 (96 fights each), who stayed 44 to 56. The cause: a repair rig with no charge left was made anew as one that waits for work, and so found one
+- **Crossing paid, and pays no more.** Who fired at nothing and crossed every 40 s held sieges over a full base 75 and 66 times in 100 at sectors 8 and 12 (96 fights each), who stayed 44 to 56; now 36 and 27. The cause: a repair rig with no charge left was made anew as one that waits for work, and so found one
   more charge, 8% of the tower, at every return to the ground; and one so overdrawn had them without end while he was above. The tower got back 0.70 of its hull a fight, not the 0.28 to 0.40 of who stays. A spent rig stays spent now.
   The reckoning itself was set beside the ground flown with nobody firing (48 sieges, sector 8, in hulls of the tower a fight): squads take 1.15 above and 0.88 below, the cruiser 0.20 and 0.19, the rigs give back 0.40 and 0.28, and both are held about half the time. So it is no kinder than the ground, and no number of it was moved.
 - **What else came back otherwise than it was left**, found by the review of that: the outposts' ships stood on their pads whole again at each return (eight more a crossing with four outposts at IV); raiders who fought you above came down with twice the hull and at full pay, not at 15 in 100; a stalker with its legs shot off stood up, had walked on and had not burnt; one that had bailed out counted double; and the
   raids at the base began again with the first, their shells whole. All of it is in the record now, each with its test. Left: a wall of light a shield vehicle holds is whole again as you come back.
 - **The base's guns stop fewer markers** (`MARKER_FIRE` 0.034 to 0.028; two shots in five with everything built, not half). Nobody firing, everything built, below: over new seeds (101 to 136) an assault at sector 8 was held 36 times of 36, not the 22 of 24 seen before; now 32 and 25 of 36 at sectors 8 and 12, 19 of 24 over both.
-- **Measured before that change** (seeds 101 to 124; won in 100, sector 8 then 12): the average pilot over the usual base, an assault 100, 100 below, 100, 96 above, 100, 96 up first, 100, 96 up once, 100, 100 to and fro; a siege 100, 100, 96, 100, 96, 100 and 96, 96. Everything built 96 to 100, his own share of what is destroyed 48 and 40% below. The weak pilot 88 to 100 of assaults and 63 to 100 of sieges, never more than half a thing broken over skipping it.
-  A good pilot in the stock ships, an assault at sector 8, 66 fights a way: 79 below, 83 above, 74 up first, 77 up once: 78 in all, of 80 asked.
+- **Measured as built** (`tests/basebandsboth.test.js`, 996 fights, all of its limits held; won in 100, sector 8 then 12):
+
+| Hands, base | Size | Stays below | Stays above | Up first | Up once | To and fro |
+|---|---|---|---|---|---|---|
+| Nobody firing, everything built | assault | 89, 69 | 83, 78 | | | 67, 58 |
+| Nobody firing, everything built | siege | 50, 50 | 50, 44 | | | 46, 38 |
+| Average, usual | assault | 100, 100 | 100, 100 | 100, 100 | 100, 100 | 100, 100 |
+| Average, usual | siege | 100, 100 | 100, 100 | 100, 100 | 100, 100 | |
+| Average, everything built | assault | 100, 100 | 100, 100 | 100, 100 | | |
+| Weak, usual | assault | 92, 100 | 100, 96 | 96, 96 | | 96, 96 |
+| Good, stock ship, usual, sector 8 | assault | 85 | 82 | 82 | 85 | |
+
+  Nobody firing: 36 fights a figure, 24 to and fro. The average pilot's: 12, the weak one's 24, the stock ships' 33. With everything built 56 and 39% of what is destroyed below is the average pilot's own, 48 over both sectors. The weak pilot breaks at most 0.6 of a thing more than skipping it does. An assault takes the average pilot 4 to 6 minutes at the middle, a siege 5.6 to 6.7.
 
 ### Tanks stand off the wall (tanks-stand-off)
 
