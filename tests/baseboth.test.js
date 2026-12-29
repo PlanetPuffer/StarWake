@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { SIZES, drops } from '../src/sim/baseattack.js';
-import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothDrops, bothWaves, createGroundAlone, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
+import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothDrops, bothWaves, createGroundAlone, setOut, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { CRUISER_PLANS } from '../src/gen/cruiserplan.js';
@@ -38,6 +38,68 @@ test('who comes: three dropships beside the cruiser at sector 7, four from 8 on,
   assert.deepEqual(['assault', 'siege'].map((size) => bothWaves(12, size).map((lots) => lots.length)), [[1, 1, 2], [2, 2, 2, 1]]);
   assert.equal(drops(7, 'assault'), 4);
   assert.equal(SIZES.siege.waves(9), 5);
+});
+
+test('only the very first dropship of an attack has set out before you come, a siege\'s second as little as any', () => {
+  for (const size of ['assault', 'siege']) {
+    const both = beginBoth({ by: 'hegemony', size, base: BASES.start }, { seed: 1, sector: 12 });
+    assert.deepEqual([setOut(both, 0), setOut(both, 0), setOut(both, 1)].map((d) => d.gone), [PACE.begun, 0, 0], size);
+  }
+});
+
+test('no shield vehicle comes in the first wave of a siege in both places, whose first is its largest', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const { driven } = begun({ size: 'siege', sector: 12, seed, quiet: true }).baseFight, waves = bothWaves(12, 'siege'), loads = Array.from({ length: bothDrops(12, 'siege') }, () => driven.load());
+    const at = loads.flatMap(({ all }, n) => (all[0].kind === 'shield' ? [n] : []));
+    assert.equal(at.length, SIZES.siege.shields);
+    assert.ok(at.every((n) => n >= waves[0].length), `seed ${seed}: ${at}`);
+  }
+});
+
+test('in space the attacker holds, too, its cruiser comes over Cairn, and no satellite of theirs is there', () => {
+  for (const [by, side] of [['hegemony', 'compact'], ['compact', 'hegemony']]) {
+    const o = { base: BASES.full, seed: 3, by, side, land: 'rival' };
+    let sim = begun(o);
+    fly(sim, 1);
+    sim = crossed(sim, o);
+    fly(sim, ABOVE.at + 5);
+    assert.equal(sim.rivalSat, null);
+    assert.ok(sim.baseFight.cruiser?.alive);
+    assert.ok(record(sim).cruiser.here);
+  }
+});
+
+test('a cruiser kept away past its time has its first shot as long after it comes as ever, below and above', () => {
+  const o = { base: BASES.full, seed: 3 }, late = 60;
+  const kept = () => {
+    const sim = begun({ ...o, above: true });
+    sim.waveCruiser = { alive: false }; // (a wreck's place is not free)
+    fly(sim, ABOVE.at + late);
+    assert.equal(sim.baseFight.cruiser, null);
+    return sim;
+  };
+  const below = crossed(kept(), o), struck = (events) => events.filter((e) => e.type === 'cruiserAbove' && ['lands', 'lost'].includes(e.what)).length;
+  assert.equal(struck(fly(below, ABOVE.first - ABOVE.at - 5)), 0);
+  assert.ok(shotsLeft(record(below)) === ABOVE.shots.assault);
+  fly(below, 10);
+  assert.equal(shotsLeft(record(below)), ABOVE.shots.assault - 1);
+  const above = kept();
+  above.waveCruiser = null;
+  const came = () => above.baseFight.cruiser.shots + above.baseFight.cruiser.spoilt;
+  fly(above, ABOVE.first - ABOVE.at - 5);
+  assert.equal(came(), 0);
+  fly(above, 10);
+  assert.equal(came(), 1);
+});
+
+test('a tower that is down as the fight is asked how it stands falls there all the same', () => {
+  const sim = begun({ base: BASES.full, seed: 4 });
+  fly(sim, 1);
+  down(sim.baseFight.stands.tower);
+  assert.ok(sim.baseFight.settle().fell);
+  const told = fly(sim, 5);
+  assert.equal(sim.baseFight.over, 'fell');
+  assert.deepEqual(['towerDown', 'baseFell'].map((type) => told.filter((e) => e.type === type).length), [1, 1]);
 });
 
 test('the record is plain, and crossing with nothing done between changes nothing in it but the count of legs', () => {

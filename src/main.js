@@ -1865,14 +1865,15 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
   if (!sim.player.alive || !base) return;
   dropCrossing();
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), kind === 'space' ? 'space' : 'surface');
-  const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
+  const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
+  const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;
   if (kind !== 'space') {
     base.show(state);
     base.settle(FIGHT_START);
   }
   const own = runShip(run);
-  const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: kind === 'space' ? null : { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size, kind, posts } } });
+  const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, sector: { ...options.sector, boss: null } });
   show(kind === 'space' ? underHour(made, day.hour) : made, null, kind === 'space' ? null : base);
   if (kind === 'both') spare = workOn(makeSector(crossLeg(run, made, 'space')), 0, { hurry: true }).value.view; // (the way up is as smooth the first time)
   hud.clear();

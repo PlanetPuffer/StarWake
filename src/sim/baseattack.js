@@ -45,11 +45,11 @@ export const SIZES = Object.freeze({
   siege: { name: 'Siege of', over: 'Siege over', drops: () => SIEGE_DROPS, force: 1.5, pay: 1.8, shields: 2, waves: () => 5, ...PACE.siege, minutes: () => 8 },
 });
 /**
- * Which of the loads of an attack of `size` at `sector` come behind a wall of light, a shield vehicle in place of their squad's two tanks, by their place in it: never of the first wave, so that you have met what comes, never one of `stalkers`, and of
+ * Which of the loads of an attack of `size` that comes in `waves` (wavesOf's, or baseboth.js bothWaves') come behind a wall of light, a shield vehicle in place of their squad's two tanks, by their place in it: never of the first wave, so that you have met what comes, never one of `stalkers`, and of
  * two one in either half of the rest.
  */
-export function shieldsAmong(rng, sector, size, stalkers, n = drops(sector, size)) {
-  const { shields } = SIZES[size], lots = wavesOf(sector, size, undefined, n), first = lots[0].length, out = new Set();
+export function shieldsAmong(rng, size, stalkers, waves) {
+  const { shields } = SIZES[size], n = waves.flat().length, first = waves[0].length, out = new Set();
   for (let i = 0; i < shields; i++) {
     const from = first + Math.ceil(((n - first) * i) / shields), to = first + Math.ceil(((n - first) * (i + 1)) / shields), free = Array.from({ length: to - from }, (_, k) => from + k).filter((k) => !stalkers.has(k));
     if (free.length) out.add(rng.pick(free));

@@ -14,6 +14,7 @@ import { messageFor } from '../src/ui/messages.js';
 import { phaseLabel } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { DT, controls } from './simkit.js';
+import { bothWaves } from '../src/sim/baseboth.js';
 import { BASES, baseSim, baseWith } from './basefightkit.js';
 import { pilotIn } from './basepilots.js';
 
@@ -238,8 +239,12 @@ test('it is all drawn as the view is made ready, before it comes, and hidden fro
 });
 
 test('a siege with it brings its two shield vehicles still', () => {
-  for (let seed = 1; seed <= 40; seed++) assert.equal(shieldsAmong(createRng(seed), 12, 'siege', new Set(), drops(12, 'siege') - ABOVE_WORTH).size, SIZES.siege.shields);
-  for (let seed = 1; seed <= 40; seed++) assert.ok([...shieldsAmong(createRng(seed), 12, 'siege', new Set(), drops(12, 'siege') - ABOVE_WORTH)].every((n) => n < drops(12, 'siege') - ABOVE_WORTH));
+  const waves = bothWaves(12, 'siege');
+  for (let seed = 1; seed <= 40; seed++) {
+    const at = [...shieldsAmong(createRng(seed), 'siege', new Set(), waves)];
+    assert.equal(at.length, SIZES.siege.shields);
+    assert.ok(at.every((n) => n < drops(12, 'siege') - ABOVE_WORTH));
+  }
 });
 
 test('a gun of the base\'s does little to a marker, and more to one you have hit', () => {

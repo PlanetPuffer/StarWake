@@ -312,7 +312,10 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
       raiders.step(dt);
       for (const k of landings) if (k.ship.alive) cross(k, dt);
       if (over) return;
-      if (cruiserDue() && clock >= CRUISER.at) bringCruiser();
+      if (cruiserDue() && clock >= CRUISER.at) {
+        bringCruiser();
+        if (both && !cruiser) both.cruiser.due += dt; // (kept away, it fires none of its shots meanwhile: they are all still to come once it is here)
+      }
       if (both) {
         if (both.tower <= 1e-9) return void fallen(); // (before a rig mends what its last shot took)
         followed(dt);

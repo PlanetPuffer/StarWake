@@ -106,11 +106,11 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const raids = both ? BOTH_RAIDS : RAIDS.groups(sector); // groups that go for the base with each wave
   const force = forceAt(sector, size), order = both?.order ?? from ?? landingOrder(rng.fork('landings'));
   let over = both?.fell ? 'fell' : null, falling = both?.fell ?? 0, called = both?.called ?? false; // (the tower that fell as you left goes on falling, and is told of no more)
-  let laid = false;
+  let laid = false, felled = false;
   const posts = createBasePosts(world, { base, broken, posts: both ? both.posts : goes, taken: both?.taken, stands, landings, rng: rng.fork('outposts') });
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
-  const shields = shieldsAmong(createRng(seed).fork('shields'), sector, size, stalkers, total), squad = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
+  const shields = shieldsAmong(createRng(seed).fork('shields'), size, stalkers, list), squad = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
   const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: baseGround(sim, guns), rng, stalkers, squad }), vehicles = driven.list;
 
   /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
@@ -283,16 +283,14 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     if (both.raiders.length === 0 || (follow -= dt) > 0) return;
     lots.join(comeAfter(sim, world.fly, both.raiders.splice(0)));
   }
-  /** What has broken of what stands is let go of, a section of wall with the gun on it; whether the tower is among it. */
+  /** What has broken of what stands is let go of, a section of wall with the gun on it; `felled` once the tower is among it. */
   function lettingGo() {
-    let fell = false;
     for (const { at, kind } of stands.step()) {
       const on = kind === 'wall' && guns.guns.find((g) => g.at === `w${at.slice(4)}`);
       if (on) world.down(on.ship);
       if (kind === 'post') postGuns.lose(at.slice(4));
-      if (kind === 'tower') fell = true;
+      if (kind === 'tower') felled = true;
     }
-    return fell;
   }
   /** The attack's record as it stands, to go on from above (baseboth.js). */
   function handBack() {
@@ -408,7 +406,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       clock += dt;
       if (back) comeBack();
       if (!quiet) above?.step(dt, over !== null); // (before what has fallen is told: its last shot may take the tower)
-      if (lettingGo() && !over) {
+      lettingGo();
+      if (felled && !over) {
         over = 'fell';
         posts.fell();
         falling = FALLING;

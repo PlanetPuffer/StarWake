@@ -153,7 +153,7 @@ export const crossing = (both) => both.drops.reduce((n, d) => n + (d.at === 'cro
 
 /** The next dropship of `both` sets out, of wave `w`. */
 export function setOut(both, w) {
-  const d = { n: both.sent++, w, i: both.drops.filter((o) => o.w === w).length, at: 'crosses', gone: w === 0 ? PACE.begun : 0, t: 0, alone: 0, went: 0, hull: 1, shield: 1, pace: 1, on: null, squad: null, stands: null };
+  const n = both.sent++, d = { n, w, i: both.drops.filter((o) => o.w === w).length, at: 'crosses', gone: n === 0 ? PACE.begun : 0, t: 0, alone: 0, went: 0, hull: 1, shield: 1, pace: 1, on: null, squad: null, stands: null };
   both.drops.push(d);
   return d;
 }
