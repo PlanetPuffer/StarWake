@@ -1,16 +1,16 @@
 // What is on the two sheets: rows of [label, picture] (main.js `shot`, or `film`: a moment of the film).
-const from = { at: [0, 0, 620], to: [0, 0, 0] };
+const HIGH = { at: [545, 330, 1620], to: [60, 40, 500] }, WATER = { at: [640, 46, 560], to: [60, 70, -120] }, INSIDE = { at: [40, 84, 190], to: [37, 88, 0] };
+const three = (letter, name, light, t) => [[[`${letter}. ${name}`, { light, t: t[0], ...HIGH }]], [[`${letter}, the row of hulls from the water`, { light, t: t[1], ...WATER }], [`${letter}, inside the cut hull`, { light, t: t[2], ...INSIDE }]]];
+const WAY_IN = { place: 'space', t: 6, at: [0, 20, 690], to: [0, 10, 0] }, DRIFT = { place: 'space', at: [10, 10, -950], to: [110, 24, -1200] };
 export const SHEETS = {
-  'rogue-space': { title: 'Rogue space: what is left when everything has been cut up', rows: [
-    [['A. Thin: a few big pieces, wide open room', { place: 'thin', ...from }]],
-    [['B. Thick: drifts to weave and hide in, lanes between', { place: 'thick', ...from }]],
-    [['A, among the pieces', { place: 'thin', at: [-60, -20, 240], to: [-215, -30, 40], roll: -0.35 }], ['B, among the pieces', { place: 'thick', at: [-60, -20, 240], to: [-215, -30, 40], roll: -0.35 }]],
-    [['A rogue ship at work, cutting a hull', { place: 'thin', at: [158, 38, 6], to: [214, 10, -92], roll: 0.1 }], ['They come out from behind the pieces (rough)', { place: 'thick', at: [60, -16, 210], to: [190, 10, -130], roll: -0.3, foes: true }]],
+  'breaking-shore': { title: 'The Breaking Shore: three lights to pick from', rows: [
+    ...three('A', 'A clear bright morning', 'morning', [3, 3, 3]), ...three('B', 'A fresh windy day, cloud shadows going over (my pick)', 'windy', [3, 3, 60]), ...three('C', 'Just after sunrise: rose and lilac, the moon still up', 'early', [3, 3, 3]),
+    [['Night, the same for all three: clear, stars, warm lamps', { light: 'night', at: [-160, 150, 980], to: [-330, 70, 440] }]],
   ] },
-  'breaking-shore': { title: 'The Breaking Shore: where ships are brought down and cut up', rows: [
-    [['Dusk, coming down through the smoke', { at: [560, 330, 1720], to: [120, 40, 700] }], ['Night, from high up', { night: 1, at: [-345, 306, -570], to: [-120, 170, -140] }]],
-    [['Along the shore, past ships run aground', { film: 10.6 }], ['In through a hull, the slums on its walls', { film: 13.9 }]],
-    [['The same hull by night', { night: 1, at: [40, 84, 190], to: [37, 88, 0] }], ['Out of its broken side, over the sea', { film: 16.7 }]],
-    [['A fight among the ribs', { film: 24.2 }], ['Slag, torches and chimneys', { night: 1, at: [-250, 92, 420], to: [-470, 40, 60], roll: 0.2 }]],
+  'rogue-space': { title: 'Rogue space: wide open room, two skies to pick from', rows: [
+    [['A. Deep blue and teal', { light: 'teal', ...WAY_IN }]], [["B. Over the Breaking Shore's own world (my pick)", { light: 'world', ...WAY_IN }]],
+    [['A, in a thick drift', { light: 'teal', ...DRIFT }], ['B, in a thick drift', { light: 'world', ...DRIFT }]],
+    [['Two of them cutting a hull', { place: 'space', light: 'world', t: 4, at: [122, 30, -22], to: [206, 0, -108], roll: -0.1 }], ['Two of them hauling a piece on lines', { place: 'space', light: 'world', t: 8, at: [-60, 92, -330], to: [-70, 124, -500], roll: 0.1 }]],
+    [['One welding a plate on to a bow', { place: 'space', light: 'teal', t: 4, at: [-20, 52, 322], to: [-136, 40, 262], roll: 0.1 }], ['A ship half stripped, a crane on its back', { place: 'space', light: 'teal', t: 4, at: [-70, 40, -540], to: [-215, 0, -770], roll: 0.15 }]],
   ] },
 };

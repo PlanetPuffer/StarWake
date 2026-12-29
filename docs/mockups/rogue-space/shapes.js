@@ -8,16 +8,18 @@ import { DRAW_CRUISER } from '../../../src/gen/shipkit/cruisers.js';
 import { drawRaider } from '../../../src/gen/shipkit/raiders.js';
 
 export const WARM = 0xff9238, AMBER = 0xffb060, COLD = 0xcfe4ff, HOT = 0xff6a20, TORCH = 0x9fd0ff;
-/** How a paint is drawn: 0 plain, 1 in its instance's own tint, 2 a window, 3 hot metal, 4 patched cloth. */
+/** How a paint is drawn: 0 plain, 1 in its instance's own tint, 2 a window, 3 hot metal, 4 cloth (5 a washed wall; a quarter more, a hull's skin, painted at its waterline: see geometryOf). */
 const KIND = { accent: 1, lamp: 2, fire: 3, fibre: 4 };
-const STEEL = { body: 0x6e675f, accent: 0xffffff, patch: 0x9a958a, dark: 0x34343a, metal: 0x85888c, glass: 0x10161c, soot: 0x0c0b0a, iron: 0x7a4a2c, primer: 0x646a4a, keen: 0xb9b4a6, bar: 0x8a5a30, mark: 0xc9a22c, heat: 0x4a3a34, skin: 0x5a4c42 };
+const STEEL = { body: 0x98a0a8, accent: 0xffffff, patch: 0xc4c8c8, dark: 0x4a5058, metal: 0xa4a9ae, glass: 0x18242e, soot: 0x1a1a1c, iron: 0x9a5a4a, primer: 0x6a8478, keen: 0xc4c6c4, bar: 0xa04a40, mark: 0xd8b020, heat: 0x5a5054, skin: 0x7a7476 };
+/** A capital's frames and decks, in the pale primers they were built in. */
+const PRIMED = { ...STEEL, body: 0xdde3e3, iron: 0xb9d6cb, dark: 0x9ab4bc };
 const NAVY = {
   compact: { ...STEEL, body: 0x8d9bab, accent: 0x3f6fa0, patch: 0xb4bcc0, dark: 0x3b4654 },
   hegemony: { ...STEEL, body: 0x5d646e, accent: 0xa85e2a, patch: 0x82878c, dark: 0x333943 },
 };
 
-/** What the kit drew, as look.js reads it, `unit` world units to one of the kit's; `keep(x, y, z)` false: cut away there. `grain`: how many world units its plates' pattern is across. */
-function geometryOf(draw, { unit = 5, paints = STEEL, keep = null, fine = true, plain = false, grain = 26 } = {}) {
+/** What the kit drew, as look.js reads it, `unit` world units to one of the kit's; `keep(x, y, z)` false: cut away there. `grain`: how many world units its plates' pattern is across; `line`: a hull's skin, another paint under its waterline; `walls`: a house, its walls washed in colours. */
+function geometryOf(draw, { unit = 5, paints = STEEL, keep = null, fine = true, plain = false, grain = 26, line = false, walls = false } = {}) {
   const k = createKit({ fine });
   draw(k);
   let g = k.finish({});
@@ -33,10 +35,10 @@ function geometryOf(draw, { unit = 5, paints = STEEL, keep = null, fine = true, 
   }
   const n = g.attributes.position.count, color = new Float32Array(n * 3), fin = new Float32Array(n * 4), c = new THREE.Color(), { slot, lit, round } = g.attributes;
   for (let i = 0; i < n; i++) {
-    const name = SLOTS[slot.getX(i)];
-    c.set(paints[name] ?? 0xffffff);
+    const name = SLOTS[slot.getX(i)], skin = line && (name === 'accent' || name === 'patch'), kind = (walls && name === 'body' ? 5 : walls && name === 'patch' ? 5.125 : plain && (name === 'accent' || name === 'lamp') ? 0 : KIND[name] ?? 0) + (skin ? 0.25 : 0);
+    c.set(paints[plain && name === 'lamp' ? 'glass' : name] ?? 0xffffff); // no light in a wreck
     color.set([c.r, c.g, c.b], i * 3);
-    fin.set([plain && name === 'accent' ? 0 : KIND[name] ?? 0, lit ? lit.getX(i) : 1, round.getX(i), grain], i * 4);
+    fin.set([kind, lit ? lit.getX(i) : 1, round.getX(i), grain], i * 4);
   }
   g.setAttribute('color', new THREE.BufferAttribute(color, 3));
   g.setAttribute('aFin', new THREE.BufferAttribute(fin, 4));
@@ -156,7 +158,7 @@ let pane = 0;
 const window_ = (k, p, w = 0.32, h = 0.26, rot = null) => { box(k, [w + 0.12, h + 0.12, 0.06], p, 'dark', { cut: 0, rot }); k.tag((pane = (pane % 60) + 1), () => box(k, [w, h, 0.09], [p[0], p[1], p[2] + 0.015], 'lamp', { cut: 0, rot })); };
 const row = (k, x0, x1, y, z, n) => { for (let i = 0; i < n; i++) window_(k, [x0 + ((x1 - x0) * (i + 0.5)) / n, y, z]); };
 const patches = (k, r, w, y0, y1, z, n) => { for (let i = 0; i < n; i++) box(k, [r.range(0.5, 1.1), r.range(0.4, 0.8), 0.05], [r.range(-w / 2 + 0.4, w / 2 - 0.4), r.range(y0, y1), z + r.range(0, 0.02)], r.pick(['iron', 'patch', 'accent', 'dark', 'primer']), { cut: 0.02, rot: [0, 0, r.range(-0.14, 0.14)] }); };
-const awning = (k, x, y, z, w, d, paint = 'fibre') => k.drape([0, 1, 2].map((i) => Array.from({ length: 5 }, (_, j) => [x + (j / 4 - 0.5) * w, y - (i / 2) * d * 0.42 - 0.12 * Math.sin((j / 4) * Math.PI) * (i / 2), z + (i / 2) * d])), { paint, way: [0, 1, 0.3] });
+const awning = (k, x, y, z, w, d) => k.tag((pane = (pane % 60) + 1), () => k.drape([0, 1, 2].map((i) => Array.from({ length: 5 }, (_, j) => [x + (j / 4 - 0.5) * w, y - (i / 2) * d * 0.42 - 0.12 * Math.sin((j / 4) * Math.PI) * (i / 2), z + (i / 2) * d])), { paint: 'fibre', way: [0, 1, 0.3] }));
 const struts = (k, w, d, drop) => { for (const x of [-w * 0.38, w * 0.38]) k.rod([x, -0.1, d * 0.9], [x, -drop, 0], 0.1, { paint: 'iron', seg: 5 }); };
 const mast = (k, x, y, z, h) => { k.rod([x, y, z], [x + 0.04, y + h, z], 0.05, { r1: 0.02, paint: 'dark', seg: 4 }); for (let i = 1; i < 3; i++) k.rod([x - 0.3, y + h * (0.45 + i * 0.16), z], [x + 0.3, y + h * (0.47 + i * 0.16), z], 0.02, { paint: 'metal', seg: 3 }); };
 const rail = (k, x0, x1, y, z) => { k.rod([x0, y + 0.42, z], [x1, y + 0.42, z], 0.03, { paint: 'metal', seg: 3 }); const n = Math.round((x1 - x0) / 1.1); for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; k.rod([x, y, z], [x, y + 0.42, z], 0.025, { paint: 'metal', seg: 3 }); } };
@@ -170,7 +172,7 @@ const SLUM = {
       const x = [0, 0.35, -0.4, 0.7][i], rot = [0, [0.02, -0.07, 0.06, -0.12][i], [0, 0.02, -0.025, 0.04][i]];
       box(k, [w, h, d], [x, y + h / 2, d / 2], ['body', 'accent', 'iron', 'patch'][i], { cut: 0.12, rot }); box(k, [w + 0.35, 0.12, d + 0.35], [x, y, d / 2 + 0.1], 'dark', { cut: 0.03, rot });
       row(k, x - w * 0.38, x + w * 0.38, y + h * 0.56, d + 0.04, [4, 3, 4, 2][i]);
-      if (i < 3) { patches(k, r, w, y + 0.3, y + h - 0.3, d + 0.02, 2); awning(k, x + r.range(-0.6, 0.6), y + h * 0.95, d + 0.05, 1.6, 0.8, i % 2 ? 'accent' : 'fibre'); }
+      if (i < 3) { patches(k, r, w, y + 0.3, y + h - 0.3, d + 0.02, 2); awning(k, x + r.range(-0.6, 0.6), y + h * 0.95, d + 0.05, 1.6, 0.8); }
       y += h;
     });
     box(k, [1.5, 0.1, 1.5], [0.7, y + 0.05, 0.9], 'dark', { rot: [0.15, 0, 0.1] }); mast(k, 0.2, y, 0.6, 2.2); pipe(k, [[-2.3, 0.2, 0.6], [-2.35, 3.6, 0.6], [-2.1, 4.9, 0.7]], 0.12, 'iron', 5); stackpipe(k, -1.2, 0.7, 4.4, 6.2); struts(k, 4.2, 2.6, 2.4);
@@ -193,7 +195,7 @@ const SLUM = {
   terrace(k) {
     const r = createRng(5);
     box(k, [9, 1.9, 2.6], [0, 0.95, 1.3], 'body', { cut: 0.08 }); box(k, [9.4, 0.14, 3.6], [0, 0, 1.8], 'dark', { cut: 0.03 });
-    [-3.5, -1.2, 1.1, 3.4].forEach((x, i) => { box(k, [1.7, 1.25, 0.1], [x, 0.75, 2.6], 'dark', { cut: 0.02 }); k.tag(70 + i, () => box(k, [1.5, 1.05, 0.12], [x, 0.75, 2.62], 'lamp', { cut: 0 })); box(k, [1.4, 0.35, 0.3], [x, 0.3, 2.8], r.pick(['iron', 'patch']), { cut: 0.03 }); awning(k, x, 1.75, 2.65, 1.9, 1.05, i % 2 ? 'fibre' : 'accent'); });
+    [-3.5, -1.2, 1.1, 3.4].forEach((x, i) => { box(k, [1.7, 1.25, 0.1], [x, 0.75, 2.6], 'dark', { cut: 0.02 }); k.tag(70 + i, () => box(k, [1.5, 1.05, 0.12], [x, 0.75, 2.62], 'lamp', { cut: 0 })); box(k, [1.4, 0.35, 0.3], [x, 0.3, 2.8], r.pick(['iron', 'patch']), { cut: 0.03 }); awning(k, x, 1.75, 2.65, 1.9, 1.05); });
     roof(k, 9.3, 3.1, 2.3, 1.45, 0.4); box(k, [3, 1.3, 2], [-2, 2.9, 1.1], 'iron', { rot: [0, 0.05, 0.02] }); row(k, -3.2, -0.8, 2.95, 2.13, 4); roof(k, 3.4, 2.4, 3.8, 1.1, 0.35, 'patch'); stackpipe(k, 1.6, 0.8, 2, 4.2); stackpipe(k, 3.6, 0.8, 2, 3.8); patches(k, r, 8.5, 0.5, 1.6, 2.62, 3); struts(k, 8.4, 3.4, 2.4);
   },
   /** An engine's bell turned on its side: a smelter's mouth, its fire lit. */
@@ -210,6 +212,19 @@ const SLUM = {
   },
 };
 const LIGHT = { stack: [[1, 9, 22, WARM, 2.2, 60], [-3, 26, 20, AMBER, 1.4, 46]], fuselage: [[-6, 11, 26, WARM, 2.2, 62]], tower: [[0, 14, 28, AMBER, 1.8, 56]], terrace: [[-14, 5, 22, WARM, 2.2, 52], [12, 5, 22, AMBER, 2.2, 52]], forge: [[0, 12, 36, HOT, 2.6, 90]], spire: [[0, 46, 18, WARM, 2.4, 66], [0, 10, 18, WARM, 1.4, 44]] };
+
+/** Something small hung out, each piece its own colour. */
+const hung = (k, p, w, h, rot = null) => k.tag((pane = (pane % 60) + 1), () => box(k, [w, h, 0.05], p, 'fibre', { cut: 0, rot }));
+const CLOTHS = {
+  /** Washing on a line between two poles. */
+  washing(k) { const r = createRng(21), y = (x) => 4 - 0.55 * (1 - (x / 5) ** 2); for (const s of [-1, 1]) k.rod([s * 5, -0.6, 0], [s * 5.05, 4.3, 0], 0.08, { paint: 'dark', seg: 5 }); for (let x = -5; x < 5; x += 2) k.rod([x, y(x), 0], [x + 2, y(x + 2), 0], 0.025, { paint: 'dark', seg: 3 }); for (let x = -4.3; x < 4.3;) { const w = r.range(0.6, 1.3), h = r.range(0.8, 1.9); hung(k, [x + w / 2, y(x + w / 2) - h / 2, 0], w, h, [r.range(-0.25, 0.25), 0, 0]); x += w + r.range(0.12, 0.4); } },
+  /** Flags on a line, slung from wall to wall: 16 across. */
+  bunting(k) { const y = (x) => -1.5 * (1 - (x / 8) ** 2); for (let i = 0; i < 32; i++) { const x = -8 + i * 0.5; k.rod([x, y(x), 0], [x + 0.5, y(x + 0.5), 0], 0.02, { paint: 'dark', seg: 3 }); if (i % 3) hung(k, [x + 0.25, y(x) - 0.27, 0], 0.36, 0.5, [0.2 * Math.sin(i * 2.3), 0, 0]); } },
+  /** A great sheet stretched over a market, on four poles. */
+  canopy(k) { for (const x of [-4, 4]) for (const z of [-3, 3]) k.rod([x, -0.5, z], [x, 3 + 0.4 * Math.sin(x + z), z], 0.09, { paint: 'dark', seg: 5 }); k.tag((pane = (pane % 60) + 1), () => k.drape(Array.from({ length: 6 }, (_, i) => Array.from({ length: 7 }, (_, j) => { const u = i / 2.5 - 1, v = j / 3 - 1; return [v * 4.3, 2.4 + 0.75 * Math.max(u * u, v * v) ** 1.5 + 0.35 * Math.sin(v * 4 + u) * 0.4, u * 3.3]; })), { paint: 'fibre', way: [0, 1, 0] })); for (let i = 0; i < 5; i++) hung(k, [-3 + i * 1.5, 0.5, 1.2 * Math.sin(i * 2.2)], 1.1, 0.8, [1.3, i, 0]); },
+  /** A small boat, its nose up, a sheet over its back. */
+  boat(k) { box(k, [2, 1.1, 6.4], [0, 0.35, 0], 'accent', { nose: [0.15, 1], tail: [0.8, 0.9], cut: 0.3 }); box(k, [1.7, 0.1, 5], [0, 0.92, 0.3], 'iron', { nose: [0.4, 1] }); box(k, [1.2, 1, 1.4], [0, 1.4, 1.3], 'body', { cut: 0.1 }); box(k, [1.26, 0.35, 1.1], [0, 1.6, 1.2], 'glass', { cut: 0 }); awning(k, 0, 2.1, -1.5, 1.7, 2); k.rod([0, 1, -0.4], [0, 3.6, -0.4], 0.05, { paint: 'dark', seg: 4 }); hung(k, [0.4, 3.3, -0.4], 0.8, 0.5); },
+};
 
 const WORKS = {
   /** 40 long, four chords: what cranes are made of. */
@@ -228,11 +243,12 @@ let made = null;
 export function shapes() {
   if (made) return made;
   made = {};
-  const put = (name, draw, o, lamps = []) => { made[name] = { geometry: geometryOf(draw, o), lamps }; };
-  for (const [n, draw] of Object.entries(SLUM)) put(n, draw, { grain: 18 }, LIGHT[n]);
-  for (const [n, draw] of Object.entries(WORKS)) put(n, draw, { grain: 18 });
-  for (const [n, draw] of Object.entries(CAPITALS)) put(n, draw, { unit: 10, grain: 90 });
-  for (const [n, draw] of Object.entries(LITTER)) put(n, draw, /^(slice|bow|flank|cage)$/.test(n) ? { unit: 9, grain: 70 } : { grain: 30 });
+  /** `plain`: the same drawn cheap, for far off. */
+  const put = (name, draw, o, lamps = []) => { made[name] = { geometry: geometryOf(draw, o), plain: geometryOf(draw, { ...o, fine: false }), lamps }; };
+  for (const [n, draw] of Object.entries(SLUM)) put(n, draw, { grain: 18, walls: true, paints: { ...STEEL, iron: 0x8c9aa0 } }, LIGHT[n]);
+  for (const [n, draw] of Object.entries({ ...WORKS, ...CLOTHS })) put(n, draw, { grain: 18, walls: n === 'boat', unit: n === 'bunting' ? 10 : 5 });
+  for (const [n, draw] of Object.entries(CAPITALS)) put(n, draw, { unit: 10, grain: 90, line: true, paints: PRIMED });
+  for (const [n, draw] of Object.entries(LITTER)) put(n, draw, /^(slice|bow|flank|cage)$/.test(n) ? { unit: 9, grain: 70, line: true, paints: PRIMED } : { grain: 30, paints: { ...STEEL, iron: 0x8f8580 } });
   const hull = (name, draw, unit, paints, keep) => put(name, draw, { unit, paints, keep, plain: true, fine: false, grain: 60 });
   hull('vigil', DRAW_CRUISER.vigil, 8, NAVY.compact, (x, y, z) => z < 4 + ragged(x, y));
   hull('bombard', DRAW_CRUISER.bombard, 10, NAVY.hegemony, (x, y, z) => z > -6 + ragged(x, y));

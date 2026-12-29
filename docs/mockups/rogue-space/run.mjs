@@ -1,10 +1,10 @@
 // The rogues' littered space and the Breaking Shore, drawn on the GPU by the game's own renderer:
-//   node docs/mockups/rogue-space/run.mjs <out folder> sheets [space|shore]     the two sheets
+//   node docs/mockups/rogue-space/run.mjs <out folder> sheets [breaking-shore|rogue-space]     the two sheets
 //   ... <out folder> try '<shot>' ...           pictures by themselves (main.js `shot`), named 1.jpg and on
 //   ... <out folder> stills 0.5,3,8 ...         moments of the film on one sheet
 //   ... <out folder> film [from to]             its frames (from, to: seconds) as a silent piece
 //   ... <out folder> sound                      its sound, sound.wav
-//   ... <out folder> clear                      where the film's way, or a rogue's, runs into something
+//   ... <out folder> clear                      where the film's way runs into something
 //   ... <out folder> cost '<shot>' ...          the GPU's milliseconds
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ try {
   const page = await browser.newPage({ viewport: cost ? { width: 1728, height: 1000 } : { width: 1280, height: 720 }, deviceScaleFactor: cost ? 2 : 1.5 });
   page.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 1500)); });
   page.on('pageerror', (e) => console.log(e.stack.slice(0, 1500)));
-  if (what === 'sound') await page.addInitScript(OFFLINE(33));
+  if (what === 'sound') await page.addInitScript(OFFLINE(34.8));
   await page.goto(`file://${encodeURI(file)}`);
   if (what === 'try') for (const [i, j] of rest.entries()) { const { url, ...o } = await page.evaluate(`stage.shot(${j})`); writeFileSync(join(out, `${i + 1}.jpg`), bytes(url)); console.log(i + 1, JSON.stringify(o)); }
   else if (what === 'clear') console.log(await page.evaluate(() => stage.clear()));
@@ -38,7 +38,7 @@ try {
     spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-start_number', '0', '-i', join(out, 'still-%02d.jpg'), '-frames:v', '1', '-vf', `scale=800:-2,tile=2x${Math.ceil(ts.length / 2)}`, '-q:v', '3', join(out, 'stills.jpg')], { stdio: 'inherit' });
     for (const i of ts.keys()) rmSync(join(out, `still-${String(i).padStart(2, '0')}.jpg`));
   } else if (what === 'film') {
-    const [from, to] = [Number(rest[0] ?? 0), Number(rest[1] ?? 33)], film = reel(join(out, `piece-${from}.mp4`), 6000), t0 = Date.now();
+    const [from, to] = [Number(rest[0] ?? 0), Number(rest[1] ?? 34.8)], film = reel(join(out, `piece-${from}.mp4`), 6000), t0 = Date.now();
     for (let i = from * 60; i < to * 60; i++) await film.frame(bytes(await page.evaluate((n) => stage.film(n), i)));
     await film.end(); console.log(`${from} to ${to}: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   } else if (what === 'sound') {
@@ -49,10 +49,10 @@ try {
     const drawn = [];
     for (const row of rows) { const r = []; for (const [label, o] of row) { const { url, ...o_ } = await page.evaluate((s) => (s.film !== undefined ? { url: stage.film(Math.round(s.film * 60), s) } : stage.shot(s)), o); console.log(label, JSON.stringify(o_)); r.push([label, url]); } drawn.push(r); }
     writeFileSync(join(out, `${name}.jpg`), bytes(await page.evaluate(async ([head, list]) => {
-      const W = 1600, GAP = 8, BAR = 46, TOP = 70, c = document.createElement('canvas'), g = c.getContext('2d'), highs = list.map((r) => Math.round((((W - GAP * (r.length - 1)) / r.length) * 9) / 16)); c.width = W; c.height = TOP + highs.reduce((s, h) => s + h + BAR + GAP, 0);
-      g.fillStyle = '#15130f'; g.fillRect(0, 0, W, c.height); g.fillStyle = '#f4efe6'; g.font = '700 40px system-ui, sans-serif'; g.fillText(head, 18, 48);
+      const W = 1400, GAP = 8, BAR = 46, TOP = 70, c = document.createElement('canvas'), g = c.getContext('2d'), highs = list.map((r) => Math.round((((W - GAP * (r.length - 1)) / r.length) * 9) / 16)); c.width = W; c.height = TOP + highs.reduce((s, h) => s + h + BAR + GAP, 0);
+      g.fillStyle = '#10151c'; g.fillRect(0, 0, W, c.height); g.fillStyle = '#f4efe6'; g.font = '700 40px system-ui, sans-serif'; g.fillText(head, 18, 48);
       let y = TOP; for (const [i, r] of list.entries()) { const w = (W - GAP * (r.length - 1)) / r.length; for (const [j, [label, url]] of r.entries()) { const im = new Image(); im.src = url; await im.decode(); const x = j * (w + GAP); g.imageSmoothingQuality = 'high'; g.drawImage(im, x, y + BAR, w, highs[i]); g.fillStyle = '#f4efe6'; g.font = '600 27px system-ui, sans-serif'; g.fillText(label, x + 14, y + 33); } y += highs[i] + BAR + GAP; }
-      return c.toDataURL('image/jpeg', 0.85);
+      return c.toDataURL('image/jpeg', 0.8);
     }, [title, drawn])));
   }
 } finally { clearTimeout(stop); await browser.close(); rmSync(file, { force: true }); }

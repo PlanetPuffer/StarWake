@@ -10,7 +10,7 @@ import { wayfarer } from '../planet-fights/yours.js';
 export const yours = () => wayfarer();
 /** A rogue ship: near black, its hazard yellow, `scale` the size it is drawn at. */
 export function rogue(role, seed = 1, scale = 1) {
-  const paint = DEFENCE_PAINTS.rogue, built = get(raiderSpec(role, 'rogue'), true), palette = { ...pickPalette(createRng(seed), 'raider', role), accent: paint.accent, patch: paint.patch, body: 0x44454b, fill: 1.1, rim: 0xffc27a, engine: 0xff8a3a };
+  const paint = DEFENCE_PAINTS.rogue, built = get(raiderSpec(role, 'rogue'), true), palette = { ...pickPalette(createRng(seed), 'raider', role), accent: paint.accent, patch: paint.patch, body: 0x44454b, fill: 1.1, rim: 0x8fa8c8, engine: 0xff8a3a };
   const v = assembleKitShip(built, { palette, radius: 3, flame: built.flame ?? 1, wounds: [0, 1, 2].map(() => new THREE.Vector3(0, 99, 0)) });
   v.pose({ ...restState(), speed: 0.8 }, 3.4);
   v.object.scale.setScalar(scale);
@@ -37,12 +37,12 @@ export function streaks(most) {
 }
 /** A cutting torch's fire at `at`: a white-blue point, its glare, and sparks thrown along \`way\`; flickers and dies with the time. */
 export function torch(at, way, seed, size = 1) {
-  const group = new THREE.Group(), r = createRng(seed), core = flare(9 * size, 0xffffff, 6), halo = flare(46 * size, 0x7fb8ff, 0.9), sparks = Array.from({ length: 26 }, () => ({ t: r.next(), v: new THREE.Vector3(r.range(-1, 1), r.range(-0.4, 1), r.range(-1, 1)).multiplyScalar(0.5).add(way).multiplyScalar(r.range(16, 40) * size), l: r.range(0.5, 1.1) }));
+  const group = new THREE.Group(), r = createRng(seed), core = flare(9 * size, 0xffffff, 6), halo = flare(34 * size, 0x6fb0ff, 0.8), sparks = Array.from({ length: 26 }, () => ({ t: r.next(), v: new THREE.Vector3(r.range(-1, 1), r.range(-0.4, 1), r.range(-1, 1)).multiplyScalar(0.5).add(way).multiplyScalar(r.range(16, 40) * size), l: r.range(0.5, 1.1) }));
   core.position.copy(at); halo.position.copy(at); group.add(core, halo);
   return { group, at, /** Its sparks at time `t`, falling by `fall`; how bright it burns is `userData.k`. */
     set(t, out, fall = 30) {
       const spell = Math.sin(t * 0.7 + seed * 2.1) > -0.55 ? 1 : 0, k = spell * (0.65 + 0.35 * Math.sin(t * 61 + seed) * Math.sin(t * 37 + seed * 3));
-      core.visible = halo.visible = spell > 0; core.scale.setScalar(9 * size * (0.7 + 0.5 * k)); halo.scale.setScalar(46 * size * (0.6 + 0.6 * k));
-      if (spell) for (const s of sparks) { const u = ((t / s.l + s.t) % 1) * s.l, p = (x) => new THREE.Vector3().copy(at).addScaledVector(s.v, x).add(new THREE.Vector3(0, -fall * x * x, 0)); out.push({ a: p(u), b: p(u + 0.05), r: 0.16 * size, color: 0xffa04a, k: 3.2 * (1 - u / s.l) }); }
+      core.visible = halo.visible = spell > 0; core.scale.setScalar(9 * size * (0.7 + 0.5 * k)); halo.scale.setScalar(34 * size * (0.6 + 0.6 * k));
+      if (spell) for (const s of sparks) { const u = ((t / s.l + s.t) % 1) * s.l, p = (x) => new THREE.Vector3().copy(at).addScaledVector(s.v, x).add(new THREE.Vector3(0, -fall * x * x, 0)); out.push({ a: p(u), b: p(u + 0.05), r: 0.16 * size, color: 0xffd8a8, k: 3.2 * (1 - u / s.l) }); }
     } };
 }
