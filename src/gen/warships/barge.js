@@ -23,7 +23,7 @@ function cradle(k) {
 function drum(k) {
   k.drum([0, 0], [[-6.6, 0.01, 0.01, 'dark'], [-6.6, 2.2, 2.2, 'metal'], [-6.2, 2.4, 2.4, 'dark'], [-6.2, 3, 3, 'dark'], [6.2, 3, 3, 'dark'], [6.2, 0.01, 0.01, 'dark']], { seg: 20, both: false });
   for (let i = 0; i < CHAMBERS; i++) rolled(k, [0, 0, 0], -(i / CHAMBERS) * TAU, () => {
-    k.drum([0, BORE], [[4.4, 0.01, 0.01, 'soot'], [4.4, 1.62, 1.62, 'soot'], [-6.6, 1.62, 1.62, 'soot']].toReversed(), { seg: 10, both: false }); k.drum([0, BORE], [[-6.6, 1.6, 1.6, 'metal'], [-6.6, 2, 2, 'metal'], [-5.8, 2.1, 2.1, i % 2 ? 'accent' : 'patch'], [-4.9, 2.1, 2.1, 'body'], [5.6, 2.1, 2.1, 'dark'], [5.6, 0.4, 0.4, 'dark']], { seg: 12, both: false });
+    k.drum([0, BORE], [[4.4, 0.01, 0.01, 'soot'], [4.4, 1.62, 1.62, 'soot'], [-6.6, 1.62, 1.62, 'soot']], { seg: 10, both: false }); k.drum([0, BORE], [[-6.6, 1.6, 1.6, 'metal'], [-6.6, 2, 2, 'metal'], [-5.8, 2.1, 2.1, i % 2 ? 'accent' : 'patch'], [-4.9, 2.1, 2.1, 'body'], [5.6, 2.1, 2.1, 'dark'], [5.6, 0.4, 0.4, 'dark']], { seg: 12, both: false });
     box(k, [2.3, 1.1, 10.4], [0, 5.9, 0.4], 'body', { cut: 0.35 }); box(k, [1.1, 0.5, 5], [0, 6.5, 1], i % 4 ? 'patch' : 'primer', { cut: 0.15 }); k.rod([1.7, 5.1, -5], [1.7, 5.1, 5.6], 0.26, { seg: 6, paint: 'metal' });
     box(k, [1.5, 1.3, 1.2], [0, 6.2, 6.5], 'metal', { cut: 0.2 });
   });
@@ -92,7 +92,7 @@ function* middle(k) {
 /** One short barrel of her scrap guns, its mouth at [x, y, z], hot at its breech while it winds up. */
 function barrel(k, [x, y, z], i) {
   k.drum([x, y], [[z, 2.1, 2.1, 'soot'], [z, 3, 3, 'metal'], [z + 1.2, 3.1, 3.1, i % 3 ? 'patch' : 'accent'], [z + 3, 2.7, 2.7, 'dark'], [z + 6, 2.7, 2.7, 'metal'], [z + 8, 3, 3, 'dark']], { seg: 20, both: false });
-  k.drum([x, y], [[z, 2.2, 2.2, 'soot'], [z + 2.4, 2.2, 2.2, 'soot'], [z + 2.4, 1.9, 1.9, 'lamp'], [z + 2.4, 0.01, 0.01, 'lamp']], { seg: 20, both: false });
+  k.drum([x, y], [[z + 2.4, 0.01, 0.01, 'lamp'], [z + 2.4, 1.9, 1.9, 'lamp'], [z + 2.4, 2.2, 2.2, 'soot'], [z, 2.2, 2.2, 'soot']], { seg: 20, both: false });
 }
 /** What is left of one: split open, its strips bent back. */
 const burst = (k, [x, y, z], i) => { for (let j = 0; j < 6; j++) { const a = (j / 6) * TAU + i, c = Math.cos(a), n = Math.sin(a), w = 3.2 + 2 * hash(i, j); k.rod([x + c * 2.5, y + n * 2.5, z + 8], [x + c * 2.6, y + n * 2.6, z + 4.6], 0.7, { r1: 0.5, seg: 5, paint: j % 2 ? 'metal' : 'dark' }); k.rod([x + c * 2.6, y + n * 2.6, z + 4.6], [x + c * w, y + n * w, z + 2.4 + hash(j, i)], 0.5, { r1: 0.14, seg: 5, paint: 'soot' }); } };

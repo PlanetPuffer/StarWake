@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BARGE } from '../src/gen/warships/barge.js';
-import { BANKS, CATCH, DRUM, DRUMS, mouthAt } from '../src/gen/warships/bargelayout.js';
+import { BANKS, BARRELS, CATCH, DRUM, DRUMS, mouthAt } from '../src/gen/warships/bargelayout.js';
 import { get } from '../src/render/kitbuild.js';
 import { bears, clearLine, mouthOf } from '../src/sim/bargebeam.js';
 import { HOLD_BEAM, SCRAP, barrelMouth, emitterOf, scrapWay } from '../src/sim/bargefight.js';
@@ -114,4 +114,17 @@ test('every piece of scrap starts at its own barrel and flies out of her bow cle
     assert.ok(clearLine(boss, from, way.multiplyScalar(900).add(from), SCRAP.wide[1] * 0.6), `barrel ${b}, piece ${i}`);
     assert.ok(from.z > -480 && from.z < -300);
   }
+});
+
+test('the breech of every scrap barrel faces out of it, so that its heat is seen from before her', () => {
+  const { act, position } = get({ warship: BARGE }, true).geometry.attributes, first = BARGE.fittings.findIndex((f) => f.name === 'bank-1'), z = BARRELS.map((b) => b[2] + 2.4);
+  let faces = 0;
+  for (let v = 0; v < position.count; v += 3) {
+    const bank = act.getX(v) - first;
+    if (bank < 0 || bank > 2 || act.getY(v) !== act.getY(v + 1) || !z.some((at) => [0, 1, 2].every((i) => Math.abs(position.getZ(v + i) - at) < 0.02))) continue;
+    const [a, b, c] = [0, 1, 2].map((i) => V().fromBufferAttribute(position, v + i));
+    assert.ok(b.sub(a).cross(c.sub(a)).z < 0, 'it faces ahead');
+    faces++;
+  }
+  assert.ok(faces >= 9 * 20, `${faces}`);
 });

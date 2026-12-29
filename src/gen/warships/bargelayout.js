@@ -61,11 +61,11 @@ export const SCARS = [['prow', [-26, 3, -56], [-0.8, 0.5, -0.2], 34, 40, 0], ['f
 
 /** What she falls into: her two cell blocks, and her stern with the yard; each its middle, the way it goes, and the spheres that stand for it. */
 const PIECES = [
-  ...SIDES.map((s) => ({ at: [s * 26, 0, -8], out: [s * 1.2, 0.15 * s, -0.1], spheres: [[s * 26, 0, -52, 9], [s * 26, 0, -28, 10], [s * 26, 0, 0, 10], [s * 26, 0, 26, 10]] })),
-  { at: [0, 0, 44], out: [0, -0.2, 1], spheres: [[0, -8, -26, 9], [0, -9, 10, 9], [0, 0, 56, 14], [-19, 20, 56, 10]] },
+  ...SIDES.map((s) => ({ at: [s * 26, 0, -8], out: [s * 4, 0.6 * s, -0.8], spheres: [[s * 26, 0, -52, 9], [s * 26, 0, -28, 10], [s * 26, 0, 0, 10], [s * 26, 0, 26, 10]] })),
+  { at: [0, 0, 44], out: [0, -0.8, 3.4], spheres: [[0, -8, -26, 9], [0, -9, 10, 9], [0, 0, 56, 14], [-19, 20, 56, 10]] },
 ];
 export const pieceOf = ([x, , z]) => (z > 48 * UNIT || Math.abs(x) < 16 * UNIT ? 2 : x < 0 ? 0 : 1);
-const RUNS = [[0.1, [30, 6, -40], 13], [0.45, [-32, 4, -10], 14], [0.8, [8, 20, 40], 12], [1.1, [-24, 10, 30], 15], [1.45, [34, 0, 12], 14], [1.8, [-12, -6, -44], 15], [2.1, [-19, 24, 56], 16]].map(([t, at, r]) => [t, world(at), r]);
+const RUNS = [[0.1, [30, 6, -40], 24], [0.45, [-32, 4, -10], 28], [0.8, [8, 20, 40], 24], [1.1, [-24, 10, 30], 30], [1.45, [34, 0, 12], 28], [1.8, [-12, -6, -44], 32], [2.1, [-19, 24, 56], 34]].map(([t, at, r]) => [t, world(at), r]);
 /** The ball that holds her, about her middle. */
 export const REACHES = 566;
 /** What the sim hits of each kind of part: a ball about a drum's or the emitter's trunnions; a bank by its box. */
@@ -76,7 +76,7 @@ export const bargePlan = () => ({
   design: 'barge', reach: REACHES, warship: 1, solids: SOLIDS, guns: [], engines: [],
   mounts: FITTINGS.filter((f) => f.kind in RADII).map((f) => ({ kind: f.kind, variant: 'warship', pos: [...f.at], normal: [...f.normal], size: RADII[f.kind] / REACHES })),
   parts: SOLIDS.map(({ center, half }) => part('hull', 'box', half.map((v) => 2 * v), center)),
-  breaks: PIECES.map(({ at, out, spheres }) => ({ center: world(at), out, spheres: spheres.map(world) })), falls: { runs: RUNS, at: [world([-18, 2, 0]), world([18, 2, 0]), world([0, 4, 54])], large: 20 },
+  breaks: PIECES.map(({ at, out, spheres }) => ({ center: world(at), out, spheres: spheres.map(world) })), falls: { runs: RUNS, at: [world([-18, 2, 0]), world([18, 2, 0]), world([0, 4, 54])], large: 52 },
 });
 const swivel = (design, radius, unit, { mouth, pitch, rate }) => ({
   design, reach: radius, engines: [], parts: [part('turret', 'chamfer', [1.3 * radius, 1.3 * radius, 1.3 * radius], [0, 0, 0]), part('barrel', 'box', [0.4 * radius, 0.4 * radius, radius], [0, mouth[1] * unit, -radius])],
