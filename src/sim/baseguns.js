@@ -27,7 +27,7 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
 export const BASE_FIRE = 0.0192;
 export const SPOTTED_FIRE = 0.3;
 /** …and what one does to the marker that a cruiser over the base lets down (cruiserabove.js): it hangs still and no shot at it misses, so that whole it would be down at once. How many of the cruiser's shots a base stops by itself. */
-export const MARKER_FIRE = 0.055;
+export const MARKER_FIRE = 0.04;
 /** One you have hit counts as this much of its distance to a gun that picks a foe: they turn to it. */
 const SPOTTED_NEAR = 0.25;
 /** …as long as fewer than this many others are on it: the rest of a great base's guns stay on whatever is nearest to them (it, too, once it is that), and leave you more of your part. */

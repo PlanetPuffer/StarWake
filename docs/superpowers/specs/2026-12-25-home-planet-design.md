@@ -1676,12 +1676,13 @@ Steps 1 and 2 of 14.6, by the debug key alone (Tab+A, and again). No attack in a
 - **Two with you**: `createDuties` of the space attack, now over the ground too, in this attack alone. The rest hold the ground as ever.
 - **Two numbers, not one** *(Ruling, measured)*: a marker tough enough that a usual base stops one in eight by itself was out of reach of every stock gun of yours in the time there is (`MARKER_HULL` 600: missed by all). It hangs still, so no shot of the base's misses it. So its
   hull is two seconds or so of your plainest gun (`MARKER_HULL` 100), and what the base's guns do to it is a number beside `BASE_FIRE` (`MARKER_FIRE`); once you have hit it they do more, as with whatever you hit.
-@@MEASURED@@
+- **Measured** (`basefight --kind both`, 12 seeds, sectors 8 and 12; you out of it unless said): of its shots a base stops by its guns, usual and with everything built, at `MARKER_FIRE` 0.03: 0 and 2%, 39 and 32%; at 0.045: 4 and 7%, 62 and 73%; at 0.07: 11 and 16%, 91 and 88%. No one value gives an
+  eighth and a half: it is **0.04**, for the half, as a full base that stops nine in ten leaves you nothing to stay for. The dome takes half of what a usual base is shot with (48 to 52%), so it is still felt there. An average pilot who stays shoots down 69 to 76% of them, and 0 to 8% land.
 - **Rulings**: the marker can be shot down till the shot lands, and a shell on its way then bursts in the air; the next mark is drawn as the last shot lands, and again if it has fallen since; with nothing left to mark it is the town; the marker hangs clear of a dome, up or down; a dome
   that is up takes the shot, the ring's harm and the tower's eighth; the base's own guns within the ring are not hurt but for the marked one; a vehicle in it is destroyed and pays nothing; a marker shot down scores 100; its last shot may take the tower, and then the base has fallen.
 - **Drawn** (`render/cruiserabove.js`): the game's own two models, 4.4 times as large as their models' measure, which comes to what the pictures showed. All of it is made with the view and drawn once, too small to see, as the view is warmed: no program is new when it comes, for either
   navy. The light of a shot is dimmer than in the pictures. The marker is a kit model of each navy (`modelcheck` clean).
-@@FRAME@@
+- **Frame** (`gpuframe`, High and Low, 1728 by 1000 at 2): `basefight` 7.6 and 3.3 ms; `basefightabove` (new: its gun full of light, its marker lit, before the camera) 6.9 and 2.4 ms, of 10.5. Without it, 140 of 140 fights of `simtrace` are the same to the last bit.
 - **Left for steps 3 and 4**: `sim/baseboth.js`, the crossing, when it comes, the card, saving. By 14.4's table sector 7 has three dropships beside it, where two fewer than today's leaves two; and a siege four waves, where today's rule gives five.
 
 ## 14. Above and below at once: the cruiser over Cairn
@@ -1712,7 +1713,7 @@ Climb into the clouds at any time and you are above; dive at the planet and you 
 ### 14.2 What you can do from the ground
 
 - **Shoot the marker down, and that shot is lost.** Any gun of any ship does it: it hangs still, about two seconds of an average pilot's fire. It is this and nothing more that makes staying a choice: every 30 s it asks whether you leave the tank you are on.
-- **The base helps.** Its guns that hit air, and its ships, go for a marker as for any flier. How tough the marker is sets how many a base stops by itself, and is **the one number to turn** in tuning: about one shot in eight with a usual base, half with
+- **The base helps.** Its guns that hit air, and its ships, go for a marker as for any flier. What its guns do to the marker (`MARKER_FIRE`) sets how many a base stops by itself, and is **the one number to turn** in tuning *(as built, §13: one in twenty with a usual base)*: about one shot in eight with a usual base, half with
   everything built. So every flak gun, battery and ship you bought is felt here.
 - **A dome that is up takes the shot** for what is under it, the tower's eighth too, and is down till it has recharged.
 - **Radar station II** names the next mark as the last shot lands, some 16 s before its marker comes. It names the thing alone; what to do is yours.

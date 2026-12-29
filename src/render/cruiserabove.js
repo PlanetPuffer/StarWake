@@ -37,26 +37,26 @@ const GROUND = 'varying vec2 vUv; void main() { vUv = uv; vec3 at = (modelViewMa
 const FACING = 'uniform float uWide; varying vec2 vUv; void main() { vUv = uv; vec4 at = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); at.xy += position.xy * uWide; gl_Position = projectionMatrix * at; }';
 const DRAWN = {
   // Its gun gathering: rays that run in, and a heart that grows.
-  gathers: [FACING, 'vec2 v = vUv * 2.0 - 1.0; float d = length(v), a = atan(v.y, v.x), run = fract(d * 1.3 + uTime * 1.1 + 0.37 * floor(a * 3.8197)); float ray = pow(abs(sin(a * 12.0)), 10.0) * smoothstep(0.55, 1.0, run) * smoothstep(0.05, 0.3, d); return (ray * 0.8 * uT + exp(-d * d * mix(150.0, 18.0, uT)) * (0.6 + 3.4 * uT) + exp(-d * 6.0) * 0.6 * uT) * smoothstep(1.0, 0.7, d);'],
+  gathers: [FACING, 'vec2 v = vUv * 2.0 - 1.0; float d = length(v), a = atan(v.y, v.x), run = fract(d * 1.3 + uTime * 1.1 + 0.37 * floor(a * 3.8197)); float ray = pow(max(abs(sin(a * 12.0)), 0.0), 10.0) * smoothstep(0.55, 1.0, run) * smoothstep(0.05, 0.3, d); return (ray * 0.8 * uT + exp(-d * d * mix(150.0, 18.0, uT)) * (0.6 + 3.4 * uT) + exp(-d * 6.0) * 0.6 * uT) * smoothstep(1.0, 0.7, d);'],
   // The ring its shot opens in the cloud.
   hole: [FACING, 'vec2 v = vUv * 2.0 - 1.0; float d = length(v), a = atan(v.y, v.x), r = 0.25 + 0.65 * sqrt(uT) + 0.03 * sin(a * 7.0) + 0.02 * sin(a * 13.0 + 2.0); return smoothstep(0.22, 0.0, abs(d - r)) * (1.0 - uT) + exp(-d * d * 14.0) * (1.0 - uT) * (1.0 - uT) * 1.6;'],
-  cone: [FLAT, 'float lines = 0.6 + 0.4 * sin(vUv.y * 60.0 + uTime * 5.0), edge = 0.35 + 0.65 * pow(abs(sin(vUv.x * 18.85 + uTime * 0.5)), 6.0); return lines * edge * (0.2 + 0.32 * uT) * (0.35 + 0.65 * vUv.y);'],
+  cone: [FLAT, 'float lines = 0.6 + 0.4 * sin(vUv.y * 60.0 + uTime * 5.0), edge = 0.35 + 0.65 * pow(max(abs(sin(vUv.x * 18.85 + uTime * 0.5)), 0.0), 6.0); return lines * edge * (0.2 + 0.32 * uT) * (0.35 + 0.65 * vUv.y);'],
   // The ring on the ground, its ticks, and the one that closes on it.
   ring: [GROUND, 'vec2 v = (vUv * 2.0 - 1.0) * 2.0; float d = length(v), a = atan(v.y, v.x), near = mix(1.9, 0.98, uT); float tick = step(0.86, fract((a / 6.2832) * 12.0 + 0.07)) * step(0.80, d) * step(d, 0.98); float closes = smoothstep(0.05, 0.015, abs(d - near)) * step(0.25, fract((a / 6.2832) * 4.0 - uTime * 0.12)); return smoothstep(0.05, 0.02, abs(d - 0.98)) * 0.8 + tick * 0.7 + closes + step(d, 0.98) * (0.06 + 0.1 * uT);'],
   tail: [FLAT, 'return vUv.y * vUv.y * (0.8 + 0.2 * sin(vUv.y * 40.0 - uTime * 30.0)) * 1.1;'],
   head: [FACING, 'float d = length(vUv * 2.0 - 1.0); return (exp(-d * d * 30.0) * 6.0 + exp(-d * 5.0) * 1.1) * smoothstep(1.0, 0.7, d);'],
   beam: [FLAT, 'return 0.7 * uT;'],
   halo: [FLAT, 'return 0.07 * uT;'],
-  flash: [FACING, 'float d = length(vUv * 2.0 - 1.0); return (exp(-d * d * 60.0) * 2.0 + exp(-d * 6.0) * 0.35) * pow(1.0 - uT, 1.5) * smoothstep(1.0, 0.7, d);'],
-  shock: [GROUND, 'float d = length(vUv * 2.0 - 1.0), r = pow(uT, 0.55) * 0.92; return (smoothstep(0.09, 0.0, abs(d - r)) + step(d, r) * 0.03) * (1.0 - uT) * 0.7;'],
+  flash: [FACING, 'float d = length(vUv * 2.0 - 1.0); return (exp(-d * d * 60.0) * 2.0 + exp(-d * 6.0) * 0.35) * pow(max(1.0 - uT, 0.0), 1.5) * smoothstep(1.0, 0.7, d);'],
+  shock: [GROUND, 'float d = length(vUv * 2.0 - 1.0), r = pow(max(uT, 0.0), 0.55) * 0.92; return (smoothstep(0.09, 0.0, abs(d - r)) + step(d, r) * 0.03) * (1.0 - uT) * 0.7;'],
 };
 /** The smoke of a hit: puffs that rise one after another, each drawn facing the eye, with no step of its own. */
 const PUFF = `attribute float puff; uniform float uT; varying vec2 vUv; varying float vAge, vN;
 void main() {
   float turn = uT * 0.16 + puff / ${PUFFS}.0; vAge = fract(turn); vN = puff; vUv = uv;
   float up = step(1.0, turn) * step(vAge, uT * 0.16), on = up * (1.0 - smoothstep(${SMOKES - 5}.0, ${SMOKES}.0, uT + vAge * 3.0)); // (none before the hit: each begins as its turn comes)
-  vec4 at = modelViewMatrix * vec4(34.0 * vAge * vAge + 3.0 * sin(puff * 2.4), 4.0 + 105.0 * pow(vAge, 0.8), 3.0 * cos(puff * 2.4), 1.0);
-  at.xy += position.xy * (6.0 + 24.0 * pow(vAge, 0.7)) * on; gl_Position = projectionMatrix * at;
+  vec4 at = modelViewMatrix * vec4(34.0 * vAge * vAge + 3.0 * sin(puff * 2.4), 4.0 + 105.0 * pow(max(vAge, 0.0), 0.8), 3.0 * cos(puff * 2.4), 1.0);
+  at.xy += position.xy * (6.0 + 24.0 * pow(max(vAge, 0.0), 0.7)) * on; gl_Position = projectionMatrix * at;
 }`;
 const PUFF_PAINT = `uniform vec3 uColor; varying vec2 vUv; varying float vAge, vN;
 void main() { vec2 v = vUv * 2.0 - 1.0; float d = length(v) + 0.16 * sin(v.x * 6.0 + vN) * sin(v.y * 5.0 - vN) + 0.07 * sin(v.x * 13.0); float hot = smoothstep(0.16, 0.0, vAge); gl_FragColor = vec4(mix(uColor * (1.0 + 0.5 * v.y), vec3(2.6, 0.9, 0.2), hot), smoothstep(1.0, 0.25, d) * 0.8 * smoothstep(1.0, 0.5, vAge)); }`;
