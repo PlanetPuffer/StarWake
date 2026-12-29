@@ -7,6 +7,7 @@ import { SAT_BREAKS, attackCard, forceAt, knownOf, settleAlone } from '../src/si
 import { CRUISER, SAT_STANDS } from '../src/sim/basespace.js';
 import { DOCK, GREAT_SHOT, SAT_LEVELS, STRIKE, shieldBack } from '../src/sim/satellite.js';
 import { hullGap, shipHit } from '../src/sim/boss.js';
+import { FLIGHT_DEFAULTS, throttleFor } from '../src/sim/flight.js';
 import { GREAT } from '../src/gen/satplan.js';
 import { inOneGo } from '../src/core/steps.js';
 import { createSatelliteOver } from '../src/render/base/satellite.js';
@@ -259,6 +260,35 @@ test('your own dock, from III, once a fight: slow by a free berth for 3 s, all y
     hold(5);
     assert.equal(its(f.events, 'docked').length, 1);
     assert.equal(sat.offers, null);
+  }
+});
+
+test('your own dock, flown: a pilot with an ordinary hand comes in to any berth at III and IV, its neighbours full, and docks there with no knock from the satellite or a ship in its claws', () => {
+  for (const level of [3, 4]) for (const n of [0, 1, 2, 3]) {
+    const f = fly({ base: withSat(level, BASES.third), quiet: true }), { sim, sat, fight } = f, { dmg, flight, radius } = sim.player, to = new THREE.Vector3(), mine = {};
+    on(f, 20);
+    for (const b of sat.berths) b.ship = b.slot === n ? mine : null; // (kept free of them, and then for you)
+    const sick = fight.ships.own.filter((o) => o.at === 'up').slice(0, 3);
+    sick.forEach(hurt);
+    on(f, 30, { until: () => sat.berths.filter((b) => b.held).length === 3 });
+    const b = sat.berths[n], lying = sat.berths.filter((o) => o !== b).map((o) => o.ship);
+    b.ship = null;
+    assert.ok(lying.every((w) => w?.radius > 0), `${lying.length} lie there`);
+    for (const w of lying) for (const o of lying) assert.ok(w === o || w.flight.position.distanceTo(o.flight.position) > w.radius + o.radius, 'clear of each other');
+    flight.position.copy(b.pos).addScaledVector(b.out, 320).add(new THREE.Vector3(50, 30, -20));
+    flight.velocity.set(0, 0, 0);
+    Object.assign(dmg, { hull: 0.4 * dmg.hullMax, shield: 0 });
+    let least = dmg.hull, apart = Infinity;
+    const docked = () => its(f.events, 'docked').length > 0;
+    for (let t = 0; t < 25 && !docked(); t += DT) {
+      const d = to.copy(b.off).lerp(b.pos, 0.5).sub(flight.position).length();
+      sim.step(DT, controls(sim, { aimDir: to.clone().normalize(), throttle: throttleFor(flight, FLIGHT_DEFAULTS, d > 100 ? 60 : 13) }));
+      f.events.push(...sim.drainEvents());
+      if (!docked()) least = Math.min(least, dmg.hull);
+      for (const w of lying) if (w.alive) apart = Math.min(apart, w.flight.position.distanceTo(flight.position) - w.radius - radius);
+    }
+    assert.ok(docked(), `berth ${n} at ${level}: ${flight.position.distanceTo(b.pos).toFixed(0)} off at ${flight.velocity.length().toFixed(0)} u/s`);
+    assert.ok(least >= 0.4 * dmg.hullMax - 1e-6 && apart > 0, `knocked at ${n}, ${level}; ${apart.toFixed(1)} clear`);
   }
 });
 
