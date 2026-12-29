@@ -326,8 +326,9 @@ the missile ship or the stealth ship lands first, whoever is second re-cuts the 
 
 | Sector | Pulse | Rail | Needle | Arc | Ricochet | Scatter | Beam | Acid | Rail + Lance | Driver + Lance | Half upgraded | Stock |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 5 | 70 | 58 | 62 | 56 | 52 | 59 | 68 | 69 | 62 | 65 | 70 | 110 |
-| 12 | 74 | 65 | 66 | 66 | 61 | 57 | 70 | 76 | 64 | 71 | 75 | 140 |
+| 5 | 71 | 58 | 63 | 57 | 52 | 57 | 68 | 68 | 65 | 65 | 71 | 111 |
+| 8 | 69 | 61 | 63 | 58 | 58 | 55 | 64 | 78 | 63 | 69 | 70 | 127 |
+| 12 | 74 | 65 | 66 | 68 | 62 | 59 | 70 | 74 | 64 | 67 | 73 | 150 |
 
 About 35 s of it to the third's fall, 4 dark, 11 to 18 of rounds and 14 to 18 of the warship. **This is over the 60 s of `tests/bosstime.test.js`, which stands as it is till the owner has said.** With hulls of 90
 for the three it still took 56 to 72 s: the seals, the dark and the building are most of it, not the hull.

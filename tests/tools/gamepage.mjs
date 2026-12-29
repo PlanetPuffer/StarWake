@@ -720,6 +720,13 @@ export const SCENES = {
   swarmcage: SWARM('cage', 'w.at.clone().addScaledVector(w.gap, -50)', `hold(5.1); // its cage about to shut on you, every gun of it lit, and some twenty just shot
     for (let i = 0, n = 0; i < w.N && n < 20; i += 5) if (w.state[i] === 1) { w.beam(new V(w.px[i], w.py[i], w.pz[i]), new V(w.px[i], w.py[i], w.pz[i] + 0.1), 1e4, s.player.id); n++; }
     hold(0.12);`),
+  swarmship: SWARM('', 'w.at', `s.stageBoss(4); hold(0.1); // the warship round its fourth command drone, all 270 of them in it, its side lit and its small guns firing, from where you fight it
+    const until = (done) => { for (let t = 0; t < 40 && !done(); t += 0.1) hold(0.1); };
+    until(() => w.fourth && w.wakes === null && w.woke < Infinity);
+    const { ship } = w.fourth; ship.dmg.staying.seal = 0; ship.dmg.hull = ship.dmg.hullMax / 2; ship.phase = 2;
+    until(() => w.ship && w.act === 'hold');
+    from.copy(w.at).addScaledVector(w.right, 170); Object.assign(w.ship, { act: null, reload: 0, waits: 9, last: null });
+    hold(1.7);`),
   prism: BOSS('prism', 420), // the three warships locked in one, all of them in view…
   prismnear: BOSS('prism', 190), // …from close by, a mirror's side of it filling the screen…
   prismapart: `${BOSS('prism', 420)} { // …and come apart, the three out of their berths and unfolded

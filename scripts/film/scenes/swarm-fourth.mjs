@@ -135,14 +135,16 @@ const PARTS = [
   }],
   ['bow', () => { stand(at(14, 10, 330), s.at); sets(); }, (on) => {
     say('Ahead of it: its bow opens, and it fires one heavy gun');
-    fly(on > 1.5 ? f.position.clone().addScaledVector(s.right, 60).addScaledVector(nose(), 60) : s.at, { ease: on > 1.5 ? 0.05 : 0.1, throttle: on > 1.5 ? 1 : 0, boost: on > 1.6 && on < 2.6 });
+    fly(on > 1.5 ? f.position.clone().addScaledVector(s.right, 60) : s.at, { ease: on > 1.5 ? 0.05 : 0.1, throttle: on > 1.5 ? 1 : 0, boost: on > 1.6 && on < 2.6 });
     return on < 3.6;
   }],
   ['drive', () => { stand(at(30, 34, -330), s.at); sets(); }, (on) => {
-    say(on < 2.2 ? 'Astern of it: it comes round on you, engines up' : 'Then it drives through where you were');
-    outside = on > 1.9 ? beside(you, () => (tale.look ??= s.right.clone().multiplyScalar(130).add(v(0, 74, 0))), () => f.position.clone().lerp(s.at, 0.45)) : null;
-    fly(on > 1.9 ? f.position.clone().addScaledVector(s.up, 80).addScaledVector(nose(), 20) : s.at, { ease: 0.12, throttle: on > 1.9 ? 1 : 0, boost: on > 1.9 });
-    return on < 5;
+    const W = s.ship, comes = on > 0.6 && (W.act !== 'drive' || W.lay > W.tells - 0.6);
+    say(comes ? 'Then it drives at you: break aside' : 'Astern of it: it comes round on you, engines up');
+    if (comes) tale.away ??= nose().cross(v(0, 1, 0)).normalize();
+    outside = comes ? beside(you, () => (tale.look ??= tale.away.clone().multiplyScalar(-90).add(v(0, 80, 0))), () => f.position.clone().lerp(s.at, 0.4)) : null;
+    fly(comes ? f.position.clone().addScaledVector(tale.away, 80) : s.at, { ease: 0.12, throttle: comes ? 1 : 0, boost: comes });
+    return on < 0.6 || W.act === 'drive' && W.lay < W.tells + 2.6;
   }],
   ['stream', () => { stand(at(0, 225, -20), s.at); sets(); }, (on) => {
     say('Over it or under it: its own drones peel off and dive in a stream');
@@ -175,7 +177,7 @@ function over() {
 
 export const SCENES = {
   fourth: {
-    words: '', seconds: 51, hud: 'comms',
+    words: '', seconds: 53, hud: 'comms',
     get seat() { return !outside; },
     set: () => { meet(); part = 0; since0 = 0; },
     fly() {
