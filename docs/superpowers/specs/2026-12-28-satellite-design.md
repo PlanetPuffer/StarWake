@@ -293,12 +293,13 @@ for a target four times a second in the foes' own list, no list made.
 - **Mended on the way:** a cruiser's shot that landed in the very step you crossed landed again in the other place (`basespace.js`).
 - **Seen** (`createSkySatellite`): its shield as it is struck, heard 3 s after; the light in its great gun and the line down; the flash and the five pieces, below the horizon in 6 s.
 - **Figures.** `gpuframe`, High and Low: the attack on the ground with the satellite in view 6.7 and 2.7 ms (6.7 and 2.8 without), its fall 6.7 and 2.6, above in both 5.4 and 2.0. Without a satellite, 25 attacks and bases the same to the last bit (`simtrace`).
-- **The limits** (`basefight --hands away --bases full --seeds 1-96`, won of 24, sectors 8 and 12):
+- **On the way: the last squad's blow.** With you above, a squad that settled as the attack's last and took the last of the tower left it won: that was looked at a step too late (`basespace.js`). From above, 16.5 of 24 sieges were won at sector 8 for it. With that mended a squad left to the base takes 0.214 of the tower in a siege, not 0.235 (`ALONE.most`).
+- **The limits** (`basefight --hands away --bases full --seeds 1-96`, won of 24, sectors 8 and 12). Being measured: figures in *italics* are of a step before the last numbers.
 
 | | Assaults, none | Assaults, IV | Sieges, none | Sieges, IV |
 |---|---|---|---|---|
-| On the ground | 19.0, 19.3 | 20.0, **18.3** | 10.3, 12.0 | 12.8, 12.5 |
-| Above and below, from the ground | 20.8, 17.8 | 22, 20 *(24 fights)* | 11.3, 10.5 | **15, 15** *(24 fights)* |
-| Above and below, from above | 20.5, 20.3 | open | 16.5, 13.5 | open |
-
-  *Open:* on the ground alone IV adds nothing with nobody firing (153 of 192 assaults won with it and 153 without), so sector 12 is under the 20 asked; all eight ships are up already, and the great gun waits for you, so nothing is left to turn there. Above and below the sieges look over 14: 96 fights must say.
+| On the ground | 19.0, 19.3 | *22.8, 22.5: over; how long it waits is to be turned* | 10.3, 12.0 | *14.5, 15.8: over* |
+| In space | | *22.2, 22.0 (its own pick spoiled shots then)* | | *14.2, 14.5* |
+| Above and below, from the ground | 20.8, 17.8 | open | 11.3, 10.5 | open |
+| Above and below, from above | 20.5, 20.2 | 21.2, 20.0 | *15.0, 11.2 (at 0.211)* | *11.5, 8.0 (four made up for)* |
+| Above and below, to and fro (never better than staying) | 17.0, 14.0 | open | 9.8, 8.2 | open |
