@@ -47,12 +47,8 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+Enter', keys: { Enter: ['gasGiant'] }, text: "This sector's surface over a gas giant, whatever its planet is, but where every planet is alien (L: on to the next kind of ground)" },
   { tab: true, label: 'Tab+`', keys: { Backquote: ['walker'] }, text: "This sector's planet surface with a great walker on it, on an ocean the diving warship, or over a city, lava or a gas giant the sky fortress (again: the next)" },
   { tab: true, label: 'Tab+Left', keys: { ArrowLeft: ['airfield'] }, text: "This sector's planet surface with an airfield on it, from sector 4 (again: the next ground that has them)" },
-<<<<<<< HEAD
   { tab: true, label: 'Tab+A', keys: { KeyA: ['baseFight'] }, text: 'Your base under attack, a usual set of defences on it (again: with their cruiser over it, fought above and below: climb to go up, dive at Cairn to come down): beat it and the gate opens, lose the tower and the run ends (its vehicles are stand-ins, and your own base is untouched); N leaves it' },
-=======
-  { tab: true, label: 'Tab+A', keys: { KeyA: ['baseFight'] }, text: 'Your base under attack, a usual set of defences on it (again: with their cruiser over it, which fires down on what it marks): beat it and the gate opens, lose the tower and the run ends (its vehicles are stand-ins, and your own base is untouched); N leaves it' },
   { tab: true, label: 'Tab+I', keys: { KeyI: ['satellite'] }, text: 'An attack on your base with its satellite over it, for its look alone: levels I to IV, then each broken, then none (in space, or over its ground if you are in a fight there)' },
->>>>>>> origin/main
   { tab: true, label: 'Tab+PgUp', keys: { PageUp: ['groundWar'] }, text: 'Two armies fighting over a strip of desert, yours and the other navy\'s, both pushing (again: you attack, you defend): nothing is won or paid yet; N leaves it' },
   { tab: true, label: 'Tab+C', keys: { KeyC: ['credits'] }, text: `+${CHEAT_CREDITS.toLocaleString('en')} credits (between runs, in the dock: Shift+C)` },
   { dock: true, label: 'Shift+B', keys: { KeyB: ['base'] }, text: 'In the dock between runs: your base behind it as it starts, then in the middle, full and broken, then as it starts again' },
