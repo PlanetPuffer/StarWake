@@ -23,7 +23,7 @@ import { createCrewLook } from './capitalcrew.js';
 import { createCapitalFight } from './capitalfight.js';
 import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
-import { createGate } from './gate.js';
+import { createGate, gateShapes } from './gate.js';
 import { beaconShapes, createFirstBeacon } from './firstbeacon.js';
 import { createDrones, droneShapes } from './drones.js';
 import { createHullLight, hullShapes } from './livinghull.js';
@@ -240,6 +240,7 @@ export function* buildView(sim, gfx, base = null) {
   const scramble = createScramble(sim, root, poseOf);
   const finisher = createFinisherView(sim, root);
   yield;
+  yield* gateShapes();
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
@@ -606,6 +607,7 @@ export function* buildView(sim, gfx, base = null) {
       diver?.dispose();
       fort?.dispose();
       beacon?.dispose();
+      gate.dispose();
       drones?.dispose();
       hullLight?.dispose();
       weather?.dispose();

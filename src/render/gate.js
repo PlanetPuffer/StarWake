@@ -43,12 +43,20 @@ function ringMaterial(uRound, uThick) {
 
 const PALETTE = { ...PAINTS, finish: 'worn', glare: 0.3, fill: 0.42 }; // lit a little of itself: its light falls on it, and it reads on a dark sky
 
-/** The built ring: a sixth of it drawn and finished, and laid round six times, which is six times as quick. */
-function ringGeometry() {
+let built = null; // the built ring's geometry, made once for the page: a view that lets it go frees only what the GPU holds of it
+/** The built ring made ready, a slice at a time: a sixth of it drawn and finished, and laid round six times, which is six times as quick. */
+export function* gateShapes() {
+  if (built) return;
   const kit = createKit();
   drawGateRing(kit, 1);
-  const sixth = kit.finish();
-  return mergeGeometries(Array.from({ length: COILS }, (_, i) => sixth.clone().rotateZ((i / COILS) * TAU)));
+  yield;
+  const sixth = yield* kit.finishSteps();
+  yield;
+  built ??= mergeGeometries(Array.from({ length: COILS }, (_, i) => sixth.clone().rotateZ((i / COILS) * TAU)));
+}
+function ringGeometry() {
+  for (const _ of gateShapes());
+  return built;
 }
 
 export function createGate() {
@@ -133,5 +141,7 @@ export function createGate() {
       round.value = Math.min(AFTER, (time - from) / ROUND);
       warm();
     },
+    /** What its lamps hold beside their shape and paint, which go with the view's. */
+    dispose() { lamps.dispose(); },
   };
 }
