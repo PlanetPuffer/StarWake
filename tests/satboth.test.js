@@ -105,7 +105,7 @@ test('over the ground the cruiser\'s first shots are for it, with no marker, and
 });
 
 test('…heard some seconds late, told in the comms and nowhere else', () => {
-  const sim = baseSim({ kind: 'both', base: withSat(1, BARE), quiet: true }), { sat } = sim.baseFight;
+  const sim = baseSim({ kind: 'both', base: withSat(2, BARE), quiet: true }), { sat } = sim.baseFight;
   sat.strike('bombard');
   const first = fly(sim, HEARD - 0.1), late = fly(sim, 0.2);
   assert.deepEqual([its(first, 'heard').length, its(late, 'heard').map((e) => e.of)], [0, ['struck']]);
@@ -125,7 +125,7 @@ test('its line stands under your squadron\'s wherever it can be hurt: above and 
   const o = { kind: 'both', base: withSat(1, BARE), quiet: true }, sim = baseSim(o);
   assert.equal(line(sim), 1);
   assert.equal(line(crossed(sim, o)), 1);
-  for (let i = 0; i < 2; i++) sim.baseFight.sat.strike('bombard');
+  sim.baseFight.sat.strike('bombard');
   assert.equal(line(sim), 0);
   fly(sim, DT);
   assert.equal(line(crossed(sim, o)), 0);
@@ -377,7 +377,7 @@ test('…and as it breaks over the ground, they come down as hurt as they are; o
   hurt(sick, 0.2);
   fly(sim, 30, { until: () => sick.at === 'lies' });
   sim = crossed(sim, o, (both) => { both.ships.find((s) => s.i === other.i).hull = 0.9; });
-  for (let i = 0; i < 2; i++) sim.baseFight.sat.strike('bombard');
+  sim.baseFight.sat.strike('bombard');
   fly(sim, DT);
   const down = sim.baseFight.ships.own.find((k) => k.i === sick.i);
   assert.ok(['up', 'home'].includes(down.at) && down.w.dmg.hull < 0.3 * down.w.dmg.hullMax, `${down.at}`);
@@ -394,7 +394,7 @@ test('…and as it breaks over the ground, they come down as hurt as they are; o
 test('broken in one place it is broken in the other, out for the fight, and its wreck is drawn at the level it fought at', () => {
   const o = { kind: 'both', base: withSat(2, BARE), quiet: true };
   let sim = baseSim(o);
-  for (let i = 0; i < 3; i++) sim.baseFight.sat.strike('bombard');
+  for (let i = 0; i < 2; i++) sim.baseFight.sat.strike('bombard');
   fly(sim, DT);
   sim = crossed(sim, o);
   assert.equal(sim.baseFight.sat, null);
@@ -409,7 +409,7 @@ test('broken in one place it is broken in the other, out for the fight, and its 
 });
 
 test('above, in an attack fought below as well, their cruiser aims at it first, and goes on at it after a crossing, till it breaks', () => {
-  const o = { kind: 'both', base: withSat(1, BARE), sector: 8 };
+  const o = { kind: 'both', base: withSat(2, BARE), sector: 8 };
   let sim = baseSim(o);
   fly(sim, ABOVE.first + 1);
   assert.equal(record(sim).sat.struck, 1);
