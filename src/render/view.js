@@ -280,8 +280,9 @@ export function* buildView(sim, gfx, base = null) {
   if (deadShip) yield* deadShip.build(gfx);
   const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
   const cairn = sim.baseFight?.inSpace ? createCairnBelow(sim, root, effects) : null; // your base, far below the fight over it
-  const yours = cairn && sim.baseFight.sat, satellite = cairn && sim.baseFight.base.sat ? yield* createSatelliteOver(yours ? { level: yours.level } : sim.baseFight.base.sat, root, yours, effects) : null; // …and yours beside it (broken, the level under it fights)
-  const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship)) : null; // their cruiser, far over the fight on its ground
+  const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects) : null; // …and yours beside it (broken, the level under it fights)
+  const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
+  const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship), sky?.group.position) : null; // their cruiser, far over the fight on its ground
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
@@ -322,6 +323,7 @@ export function* buildView(sim, gfx, base = null) {
     cruiserFight.handle(ev);
     cairn?.handle(ev);
     satellite?.handle(ev);
+    sky?.handle(ev, effects);
     above?.handle(ev);
     scramble.handle(ev);
     finisher.handle(ev);
@@ -411,6 +413,7 @@ export function* buildView(sim, gfx, base = null) {
     cruiserFight.sync(dt, alpha, camera.position);
     cairn?.sync(dt, time);
     satellite?.sync(time);
+    sky?.sync(time);
     above?.sync(dt, time);
     cruisers.update(dt, time, gfx.quality, camera.position);
     crescent.sync(dt, alpha, camera.position, gfx.quality);

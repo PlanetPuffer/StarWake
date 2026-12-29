@@ -219,7 +219,7 @@ export function* buildBase(gfx, clock) {
     yield;
     life.show(state, all('lamps'), shade.top);
     strips.show(state.posts);
-    yield* satellite.showing(state.sat ?? null);
+    yield* satellite.showing(state.sat ?? null, Boolean(state.fight));
     yield;
     // What stands on it that is the game's own: defences, smoke, light and domes; and the ships at their berths.
     clear(works);
@@ -340,7 +340,9 @@ export function* buildBase(gfx, clock) {
       strips.update(time, attack, LAMPS.value, gfx.renderer.domElement.height);
     },
     /** The attack on it that is flown now (sim/basefight.js), or null: the city takes it as base/mood.js says; `hear` what that sounds like. */
-    react(fight) { life.react(attack = fight); }, hear: life.hear,
+    react(fight) { life.react(attack = fight); satellite.fight(fight?.sat ?? null); }, hear: life.hear,
+    /** Your satellite in its sky (base/satellite.js). */
+    satellite,
     /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */
     foes,
     /** How smoke is lit now, `{ way, tone }`, and the tint of the clouds you fly into, in CSS: white by day. Both follow the hour. */
