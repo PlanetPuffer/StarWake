@@ -5770,7 +5770,7 @@ export const SCENARIOS = {
       const LEVELS = [['works1', 'I'], ['works2', 'II'], ['full', 'III']], NAMES = { builders: "Builders' yard", gunnery: 'Gunnery school', beacon: 'Beacon', tower: "The tower's armour" };
       const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
       const seen = (state, from, say) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot: `${from}-${state}`, say }];
-      const flyTo = (at, to) => ({ call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, first = sw.sim.baseFight.ships.ships[0]?.flight.position; f.position.${to ? `set(${at})` : 'copy(first).add({ x: 30, y: 14, z: 30 })'}; f.velocity.set(0, 0, 0);
+      const flyTo = (at, to) => ({ call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, first = sw.sim.baseFight.ships.ships.find((w) => w.beat >= 16)?.flight.position; f.position.${to ? `set(${at})` : 'copy(first).add({ x: 30, y: 14, z: 30 })'}; f.velocity.set(0, 0, 0);
         const to = ${to ? `new V(${to})` : 'first.clone().add({ x: 9, y: 3, z: -9 })'}; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
       const fight = (state) => [{ call: `starwake.attackBase('${state}') ? 'ok' : 'FAIL'` }, { wait: 300 }, ...invincible];
       const pick = (at) => ({ call: `(() => { const b = document.querySelector('.bm-at[data-at="${at}"]'); if (!b) return 'FAIL: no ${at}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
@@ -5787,7 +5787,7 @@ export const SCENARIOS = {
         ...panel('l9', 'shop-yard', "The yard's page"), ...panel('l1', 'shop-school', "The school's"), ...panel('l7', 'shop-beacon', "The Beacon's"), ...panel('tower', 'shop-tower', "The tower's"),
         ...launchFromDock(8), ...invincible,
         ...LEVELS.flatMap(([state, n]) => [...fight(state), flyTo([-340, 310, 290], [-50, 268, 30]), { shot: `seat-${state}`, say: `From the seat, all four at ${n === 'I' ? 'I, no armour' : n}` }]),
-        FRAMES(600), { call: `(() => { const { dmg } = starwake.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; starwake.advance(1 / 60); return starwake.sim.baseFight.ships.ships.length === 3 ? 'ok' : 'FAIL: none came'; })()` },
+        FRAMES(600), { call: `(() => { const { dmg } = starwake.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; starwake.advance(1 / 60); const n = starwake.sim.baseFight.ships.ships.filter((w) => w.beat >= 16).length; return n === 3 ? 'ok' : 'FAIL: ' + n + ' came'; })()` },
         FRAMES(80), flyTo(), { shot: 'seat-ships', say: "One of the Beacon's three ships" },
       ];
     },
@@ -5824,10 +5824,10 @@ export const SCENARIOS = {
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector > 1 ? sector : 8), ...invincible,
         { call: `(() => starwake.attackBase('full') ? 'ok' : 'FAIL')()` }, { wait: 300 }, ...invincible, FRAMES(600), { shot: '1-before' },
         from([330, 420, 420], 'new V(0, 380, 0)'),
-        { call: `(() => { const { dmg } = starwake.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; starwake.advance(1 / 60); return starwake.sim.baseFight.ships.ships.length === 3 ? 'ok' : 'FAIL: none came'; })()` },
+        { call: `(() => { const { dmg } = starwake.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; starwake.advance(1 / 60); const n = starwake.sim.baseFight.ships.ships.filter((w) => w.beat >= 16).length; return n === 3 ? 'ok' : 'FAIL: ' + n + ' came'; })()` },
         from([330, 420, 420], ours), FRAMES(24), from([330, 420, 420], ours), { shot: '2-coming' }, FRAMES(70), from([330, 420, 420], ours), { shot: '3-here' }, FRAMES(180), from([330, 420, 420], ours), { shot: '4-at-work' },
-        { call: `(() => { const sw = starwake, w = sw.sim.baseFight.ships.ships[0], f = sw.sim.player.flight; f.position.copy(w.flight.position).add({ x: 26, y: 9, z: 26 }); return 'ok'; })()` }, 
-        { call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, w = sw.sim.baseFight.ships.ships[0]; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, w.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); f.velocity.copy(w.flight.velocity); sw.advance(1 / 60); return 'ok'; })()` }, { shot: '5-one-close' },
+        { call: `(() => { const sw = starwake, w = sw.sim.baseFight.ships.ships.find((w) => w.beat >= 16), f = sw.sim.player.flight; f.position.copy(w.flight.position).add({ x: 26, y: 9, z: 26 }); return 'ok'; })()` }, 
+        { call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, w = sw.sim.baseFight.ships.ships.find((w) => w.beat >= 16); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, w.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); f.velocity.copy(w.flight.velocity); sw.advance(1 / 60); return 'ok'; })()` }, { shot: '5-one-close' },
       ];
     },
   },
