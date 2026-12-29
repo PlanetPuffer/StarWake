@@ -30,7 +30,8 @@ export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', sid
   const natural = walker === true; // (a shape by its name is asked of the surface itself, as a debug key does)
   const level = DUEL_HANDS[hands]?.level ?? 3, item = (id) => ({ id, level });
   let sectorSeed = seed * 7919 + number;
-  for (let tries = 0; (hasWalker(sectorSeed, number, biome) || hasDiver(sectorSeed, number, biome) || hasFort(sectorSeed, number, biome)) !== natural; sectorSeed += 104729) if (tries++ > 500) throw new Error(`no ${biome} world at sector ${number} ${natural ? 'has' : 'is without'} a walker of its own`);
+  const lot = !natural && ['desert', 'rocky', 'ice'].includes(biome) ? 'forest' : biome; // (the surfaces of these are still those they had while walkers walked alone there, by the same lot)
+  for (let tries = 0; (hasWalker(sectorSeed, number, lot) || hasDiver(sectorSeed, number, biome) || hasFort(sectorSeed, number, biome)) !== natural; sectorSeed += 104729) if (tries++ > 500) throw new Error(`no ${biome} world at sector ${number} ${natural ? 'has' : 'is without'} a walker of its own`);
   const run = {
     ...createRun(seed, [], 'wayfarer', side, {}, 0, []), sector: number, sectorSeed, boss: null, planet: true, leg: 'surface', spaceWaves: 0,
     twist: null, capital: null, battle: null, territory: held ? fillTerritory(held, side, side === 'hegemony' ? 'compact' : 'hegemony') : null,
