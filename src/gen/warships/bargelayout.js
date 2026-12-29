@@ -27,8 +27,25 @@ export const BARRELS = [0, 1].flatMap((row) => Array.from({ length: 5 - row }, (
 export const BANKS = [{ at: [-11, -5, -49.6], half: [5.2, 6, 3.6], barrels: [0, 1, 5] }, { at: [0, -4, -49.6], half: [5.6, 7, 3.6], barrels: [2, 6, 7] }, { at: [11, -5, -49.6], half: [5.2, 6, 3.6], barrels: [3, 4, 8] }];
 /** Her engines' mouths, and how wide. */
 export const BELLS = [-21, -7, 7, 21].map((x) => [x, 0, 74]);
-/** Where fuel drum `i` stands in her yard. */
+/** How many fuel drums stand in her yard. */
 export const FUEL = 72;
+/** Her cells' windows along each flank: how many in a deck, the decks, from one to the next, from a deck to that over it, and the middle of the wall's foot, on her right. */
+export const CELLS = { across: 28, decks: 2, pitch: 2.93, tall: 6, at: [33.6, -6.4, 3] };
+/** Where the ribs across her flanks stand, each `RIB` to either side; and the boards nailed over her left flank, each its middle's height, how far aft, how tall, how long, its paint and tilt. */
+export const RIBS = [-41, -19.5, 3, 25.5, 47], RIB = 2.6;
+export const BOARDS = [[2, 10, 8, 9, 'accent', 0.1], [-2.6, 17, 7, 8, 'primer', -0.12], [3, 20, 6, 6, 'patch', 0.2]];
+/** The windows of flank `s` (1 her right, -1 her left) that look out free, bow first: `deck` 0 or 1, `at` the middle of its glass. */
+const windowsOf = (s) => Array.from({ length: CELLS.across * CELLS.decks }, (_, i) => {
+  const deck = i % CELLS.decks, [x, y, z] = CELLS.at;
+  return { deck, at: [s * (x - 0.1), y + deck * CELLS.tall + 3.1, z + (Math.floor(i / CELLS.decks) - (CELLS.across - 1) / 2) * CELLS.pitch] };
+}).filter(({ at: [, y, z] }) => RIBS.every((rib) => Math.abs(z - rib) > RIB + 0.8) && (s > 0 || BOARDS.every(([up, aft, high, long]) => Math.abs(y - up) > high / 2 + 1 || Math.abs(z - aft) > long / 2 + 0.8)));
+export const WINDOWS = { 1: windowsOf(1), [-1]: windowsOf(-1) };
+/** How far out from her keel a shot from a window is clear of the ribs beside it. */
+export const FLANK = 37;
+/** The hatch in the face of her stern, at the back of her yard: how wide (half), its sill and its head, how deep it is before her wall, and the way out of it, over the yard's drums and up between her gantries, `out` its last. */
+export const HATCH = { wide: 7.4, sill: -3.2, head: 4.6, face: 38.2, back: 43.6, way: [[0, 0.7, 41.8], [0, 0.6, 36], [0, 2.4, 29], [0, 12, 24], [0, 34, 20]] };
+/** The rack on her stern her fire drums lie across, on their sides, and roll off aft: where the first lies, from one to the next, how many, and the house they come out of. */
+export const RACK = { x: 24, y: 12.6, first: 70.4, apart: 3.1, holds: 6, end: 73.4, house: [46, 52] };
 
 // ---------- her solids ----------
 
@@ -48,6 +65,8 @@ export const SOLIDS = [
   box([-32.6, 32.6], [-10.4, 10.6], [43.4, 68.6]), box([-26.6, 26.6], [-5.6, 5.6], [68.6, 80]), // her stern, her engines
   box([-27.4, -10.4], [8, 15.8], [45.6, 68]), box([-26.8, -9.6], [15.8, 31.8], [46.4, 65.8]), box([-27, -19], [31.8, 45], [56, 62]), // her bridge, its masts
   box([0.4, 15.6], [9, 22], [50, 64]), box([-0.6, 16.6], [21.4, 24], [48.4, 65.6]), // her emitter's tower, and its ring
+  ...SIDES.map((s) => box(both(s, [HATCH.wide, HATCH.wide + 2.2]), [-7.2, HATCH.head + 1.8], [HATCH.face, 43.4])), box([-HATCH.wide, HATCH.wide], [HATCH.head, HATCH.head + 1.8], [HATCH.face, 43.4]), box([-HATCH.wide, HATCH.wide], [-7.2, HATCH.sill], [HATCH.face, 43.4]), // the frame of her hatch
+  box([RACK.x - 2.8, RACK.x + 2.8], [10, 14.2], [RACK.house[1], RACK.end]), box([RACK.x - 3.2, RACK.x + 3.2], [10, 15.6], RACK.house), // her fire drums' rack, and their house
 ];
 
 // ---------- what works or can be shot off her ----------
@@ -58,6 +77,7 @@ export const FITTINGS = [
   ...DRUMS.map(({ at, pivot, frame }, i) => ({ name: `drum-${i + 1}`, kind: 'rocketdrum', at: world(pivot), normal: frame[1], frame, size: [120, 120], wound: burns([at[0], at[1] + frame[1][1] * 4, at[2]], frame[1], 40, 60, 260) })),
   { name: 'emitter', kind: 'catchbeam', at: world(CATCH.pivot), normal: [0, 1, 0], frame: CATCH.frame, size: [100, 120], wound: burns([8, 25, 57], [0, 1, 0], 36, 60, 260) },
   ...BANKS.map(({ at, barrels }, i) => ({ name: `bank-${i + 1}`, kind: 'scrapbank', at: world(at), normal: [0, 0, -1], size: [80, 90], barrels, wound: burns([at[0], at[1], -46], [0, 0.2, -1], 34, 40, i === 1 ? 0 : 200) })),
+  { name: 'hatch', kind: 'hatch', at: world([0, 0.7, HATCH.face]), normal: [0, 0, -1], size: [100, 60], wound: burns([0, 0.7, 40], [0, 0.3, -1], 20, 30) }, // it opens for her riot line, and is no part to shoot off
   ...SIDES.map((s) => ({ name: `break-${s < 0 ? 'left' : 'right'}`, kind: 'break', at: world([s * 16, 0, 6]), normal: [0, 1, 0], size: [200, 90], wound: burns([s * 16, 4, 6], [0, 1, 0], 60, 70, 300) })),
 ];
 /** Where her hull itself opens as she is worn down. */

@@ -9,6 +9,7 @@ import { DRUM, RADII, UNIT } from '../gen/warships/bargelayout.js';
 import { bears, clearLine, mouthOf } from './bargebeam.js';
 import { shipHit, stageOf } from './boss.js';
 import { holdMark, markFor, restAfter, showsTill, spend } from './bossquarry.js';
+import { begins, between, hemmed, mayBegin } from './bargeturns.js';
 import { barrel } from './pivots.js';
 import { turnToward } from './steer.js';
 
@@ -137,9 +138,10 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
         _way.copy(f.position).sub(p.flight.position).normalize();
         return bears(ship, p, f.position, ROCKETS.pad, i) && windsClear(ship, _to.copy(p.flight.position).addScaledVector(_way, 30), _way, f.position.distanceTo(p.flight.position) + 120, i);
       };
-      const who = markFor(ship, sim, 'corkscrew', { seen: ai.seen, may: (f) => !heldBy(f) && drumFor(f, CORKSCREW, sees) >= 0 });
-      if (who && io.may(who)) {
+      const who = markFor(ship, sim, 'corkscrew', { seen: ai.seen, may: (f) => !heldBy(f) && !hemmed(ai, f) && drumFor(f, CORKSCREW, sees) >= 0 });
+      if (who && io.may(who) && mayBegin(ai.turns, 'corkscrew', who, sim.time)) {
         take('corkscrew', who, drumFor(who.flight, CORKSCREW, sees));
+        begins(ai.turns, 'corkscrew', who);
         Object.assign(screw, { mode: 'spins', t: 0 });
         told(ai, 'spins', r.part.flight.position, who);
         return;
@@ -147,8 +149,9 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
     }
     const sees = (p, i, f) => bears(ship, p, f.position, ROCKETS.pad, i);
     const who = markFor(ship, sim, 'rockets', { seen: ai.seen, may: (f) => drumFor(f, ROCKETS, sees) >= 0 });
-    if (!who || !io.may(who)) return;
+    if (!who || !io.may(who) || ((ai.turns.on === 'broadside' || ai.turns.on === 'fuel') && ai.turns.who === who)) return;
     take('rockets', who, drumFor(who.flight, ROCKETS, sees));
+    between(ai.turns, 'rockets', who);
     told(ai, 'opens', r.part.flight.position, who);
   }
 

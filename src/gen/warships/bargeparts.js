@@ -1,6 +1,7 @@
 // What a hull the rogues took over is built of (docs/superpowers/specs/2026-12-29-prison-barge-design.md): plated blocks and beams, lattice
 // girders, cabins, hazard paint, lamps. Lengths are the kit's; forward is -z, up +y. The prison barge (barge.js) is made of them.
 import { brick, stand, tinyGun } from '../capitals/works.js';
+import { CELLS } from './bargelayout.js';
 import { hash } from './fittings.js';
 import { cable, lerp, lights, litter, loft, louvres, panel, quads, stood } from './ringwork.js';
 
@@ -88,16 +89,14 @@ export function pipes(k, way, r, n = 3, { paint = 'metal', side = [1, 0, 0] } = 
 
 export const GREY = [['body', 0.95], ['dark', 0.05]], BLACK = [['patch', 0.84], ['dark', 0.16]], WHITE = [['iron', 0.9], ['dark', 0.1]];
 export const box = (k, size, at, paint, o = {}) => k.box(size, at, { paint, both: false, ...o });
-/** From one cell window to the next along a wall. */
-export const PITCH = 2.93;
 /** `draw` set down at `p`, turned `yaw` about the upright. */
 export const placed = (k, [x, y, z], yaw, draw) => { const c = Math.cos(yaw), n = Math.sin(yaw); k.turned(([a, b, d]) => [x + a * c + d * n, y + b, z - a * n + d * c], draw); };
 /** A wall of barred cells looking along +x, its face at x = 0: `decks` rows of `n` windows, the lowest floor at y = 0. */
 export function bars(k, decks, n, salt = 0) {
-  const long = n * PITCH; for (let f = 0; f <= decks; f++) { box(k, [3.4, 0.9, long + 0.8], [-0.8, f * 6, 0], f % 2 ? 'patch' : 'body', { cut: 0.2 }); box(k, [0.7, 0.42, long + 0.4], [1.1, f * 6 + 0.3, 0], 'metal', { cut: 0.1 }); }
+  const long = n * CELLS.pitch; for (let f = 0; f <= decks; f++) { box(k, [3.4, 0.9, long + 0.8], [-0.8, f * 6, 0], f % 2 ? 'patch' : 'body', { cut: 0.2 }); box(k, [0.7, 0.42, long + 0.4], [1.1, f * 6 + 0.3, 0], 'metal', { cut: 0.1 }); }
   for (let d = 0; d < decks; d++) for (let i = 0; i < n; i++) {
-    const y = d * 6 + 3.1, z = (i - (n - 1) / 2) * PITCH, v = hash(i + d * 13, salt);
-    brick(k, [3.4, 5.2, PITCH - 0.08], [-2.1, y, z], v > 0.93 ? 'patch' : 'body');
+    const y = d * 6 + 3.1, z = (i - (n - 1) / 2) * CELLS.pitch, v = hash(i + d * 13, salt);
+    brick(k, [3.4, 5.2, CELLS.pitch - 0.08], [-2.1, y, z], v > 0.93 ? 'patch' : 'body');
     brick(k, [0.8, 3.5, 2.35], [-0.5, y, z], 'dark');
     brick(k, [0.24, 2.6, 1.6], [-0.2, y, z], v < 0.12 ? 'soot' : v > 0.7 ? 'vein' : 'lamp');
     for (const w of [-0.52, 0, 0.52]) k.rod([0.22, y - 1.5, z + w], [0.22, y + 1.5, z + w], 0.13, { seg: 4, paint: 'metal', ends: false });

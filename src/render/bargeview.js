@@ -1,11 +1,13 @@
 // How the prison barge is drawn in a fight, by what the sim says of her (sim/bargefight.js): her lamps by her stage of an attack, her
 // holding beam's line and light out of the emitter's mouth as it is drawn, the ice about whoever it holds, and the torn plates her
 // scrap guns throw. The light that holds you is of the lines every line shot is drawn with (lines.js); what runs to you before it, or past
-// you, has soft edges (softlines.js), one draw call; the plates are another.
+// you, has soft edges (softlines.js), one draw call, with her windows lit for a broadside; the torn plates are another. Her riot line's plates and her fire drums: bargewave.js.
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
-import { CATCH, DRUM, mouthAt } from '../gen/warships/bargelayout.js';
+import { CATCH, DRUM, FLANK, UNIT, mouthAt } from '../gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, emitterOf } from '../sim/bargefight.js';
+import { BROADSIDE, LIGHTS } from '../sim/bargebroadside.js';
 import { CORKSCREW, lastOf, openAt } from '../sim/bargerockets.js';
+import { createBargeWave } from './bargewave.js';
 import { createSoftLines } from './softlines.js';
 
 const COLD = new Color(0.3, 0.95, 1.7), LAID = new Color(0.7, 1.5, 2.2), CORE = new Color(1.9, 2.4, 2.6);
@@ -23,9 +25,10 @@ const WASH = [0.9, 0.65, 0.42, 0.24]; // how wide its light lies about whoever i
 const DARK = 0.12, GLOWS = 0.3, HOT = new Color(1, 0.4, 0.1), COOLS = 0.8; // what her lamps show at rest; how hot her scrap guns' barrels come as they wind up, which they are for half a second after; a plate is hot from the barrel for so long…
 const STEELS = [[0.75, 0.8, 0.88], [0.42, 0.45, 0.5], [0.72, 0.36, 0.22], [0.95, 0.95, 0.92], [0.3, 0.3, 0.32]].map((c) => new Color(...c)); // …and then what it was torn off: pale plate, dark, rust
 
-/** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone, brighter as its turn comes; how far each drum is round, and which of its tubes are empty. */
+/** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone, brighter as its turn comes; how far each drum is round, and which of its tubes are empty; how far her hatch is open, its lamps lit. */
 export function poseBarge(fittings, rows, { ai }) {
-  const { grip: beam, scrap, rockets } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
+  const { grip: beam, scrap, rockets, line } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
+  Object.assign(fittings.hatch, { open: line.open, heat: line.open > 0 ? 1 : 0 });
   for (const { part, state } of rows) {
     if (part.role === 'catchbeam') state.heat = Math.max(DARK, charge);
     else if (part.role === 'scrapbank') state.heat = GLOWS * (scrap.tell > 0 ? 1 - scrap.tell / SCRAP.tell : Math.max(0, 1 - (scrap.blasts.at(-1)?.t ?? 1) / 0.5));
@@ -59,7 +62,8 @@ export function createBargeFire(group) {
   mesh.visible = false;
   mesh.setColorAt(0, HOT);
   group.add(mesh);
-  const light = createSoftLines(group, LAYERS.length + STRANDS * STEPS, 'barge light');
+  const light = createSoftLines(group, LAYERS.length + STRANDS * STEPS + 2 * LIGHTS[1].length + RIOTERS, 'barge light'), wave = createBargeWave(group);
+  light.up = new Vector3(0, 1, 0);
   let last = null, ended = 0; // the barge drawn last, and when she was gone
   return {
     /** Everything it shows of `sim`'s barge, once its ships stand where `poseOf` has them; the light that holds you into `lines`. */
@@ -68,8 +72,8 @@ export function createBargeFire(group) {
       if (barge) [last, ended] = [barge, time];
       const after = time - ended, left = 1 - after / AFTER;
       let n = 0;
-      if (last && left <= 0) last = null;
-      if (last) {
+      if (last && left <= 0 && !last.ai.line.ships.some((s) => s.alive)) last = null; // (her riot line goes a ship at a time)
+      if (last && left > 0) {
         for (const { t: flown, pieces, serial } of last.ai.scrap.blasts) for (const p of pieces) {
           if (p.gone || n >= MOST) continue;
           const wide = 2 * p.r * left, t = flown + after, heat = Math.max(0, 1 - t / COOLS) ** 1.5;
@@ -83,7 +87,9 @@ export function createBargeFire(group) {
       if (barge) {
         beam(barge, time, poseOf, lines, light);
         unwinds(barge.ai.rockets.screw, light);
+        windows(barge.ai.broadside, poseOf(barge), light);
       }
+      wave.sync(last, barge !== null, Math.max(0, left), time, poseOf, light);
       light.end(time);
       mesh.count = n;
       mesh.visible = n > 0;
@@ -94,6 +100,7 @@ export function createBargeFire(group) {
     },
     dispose() {
       light.dispose();
+      wave.dispose();
       group.remove(mesh);
       mesh.geometry.dispose();
       mesh.material.dispose();
@@ -120,6 +127,25 @@ function unwinds(screw, light) {
 function strand({ from, dir }, k, off, speed, winds, out) {
   const t = off / speed, a = (k / STRANDS) * 2 * Math.PI + winds * t, open = openAt(t);
   return out.copy(from).addScaledVector(dir, off).addScaledVector(_y, open * Math.cos(a)).addScaledVector(_z, open * Math.sin(a));
+}
+
+const RIOTERS = 9; // as many of her line as may ring at once
+const WINDOW = new Color(1.7, 0.72, 0.2), WHITE = new Color(2.6, 1.8, 0.9), PANE = { wide: 0.86 * UNIT, hair: 0.0016 }, FLASH = { wide: 6, tip: 1, near: 14, tail: 12 }, HALF = 1.3 * UNIT, GOES = 0.09;
+/** The windows of a broadside: each lit in its turn, white once the sheets are laid, and its shots' fire out of it. */
+function windows(b, { position, quaternion }, light) {
+  if (b.mode === 'rest') return;
+  const { tell, stands, rounds, apart } = BROADSIDE;
+  _x.set(b.side, 0, 0).applyQuaternion(quaternion);
+  _y.set(0, HALF, 0).applyQuaternion(quaternion);
+  for (const w of LIGHTS[b.side]) {
+    const lit = b.t - w.t, fired = lit - tell, dark = fired - (rounds - 1) * apart;
+    if (lit <= 0 || dark > 0.35) continue;
+    const laid = Math.max(0, Math.min(1, (b.t - tell + stands) / 0.15)), strong = Math.min(1, lit / 0.12) * (0.5 + 0.5 * laid) * (dark > 0 ? 1 - dark / 0.35 : 1);
+    _z.set(w.at[0] * UNIT + b.side * 4, w.at[1] * UNIT, w.at[2] * UNIT).applyQuaternion(quaternion).add(position);
+    light.add(_a.copy(_z).sub(_y), _b.copy(_z).add(_y), _c.copy(WINDOW).lerp(WHITE, laid), strong, PANE);
+    const since = fired - apart * Math.min(rounds - 1, Math.floor(fired / apart));
+    if (fired >= 0 && since < GOES) light.add(_z.addScaledVector(_x, FLANK), _b.copy(_z).addScaledVector(_x, 46), WHITE, 1.3 * (1 - since / GOES), FLASH);
+  }
 }
 
 /** Her holding beam as it is now: from where its mouth is drawn, whatever step of the sim that lies between. */

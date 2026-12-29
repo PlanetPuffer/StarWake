@@ -36,6 +36,7 @@ import { SALVO_FIRST, SHELL_GAP, createBroadsides, createRoll, dreadnought, grea
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { barge, createBarge } from './bargefight.js';
+import { lineControls } from './bargeriot.js';
 import { createDrum } from './bargerockets.js';
 import { createOrgan, createSat, organ } from './organfight.js';
 import { FAR as GUARDS_FAR, RINGS, createGuard } from './organwave.js';
@@ -3027,6 +3028,7 @@ export function aiControls(ship, sim, dt, dodge = null) {
   }
   if (isShut(ship) || ship.ai?.ride < Infinity) return HOLD; // or on its way down its rail
   if (ship.dock) return docking(ship, sim);
+  if (ship.riot) return lineControls(ship); // in a prison barge's riot line
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
   if (ship.escort) { // a carrier's: on whoever is hurting it, and back to a standing bay of its when it strays
     ship.ai.quarry = harmer(ship.escort, sim) ?? ship.ai.quarry;
