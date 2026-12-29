@@ -114,7 +114,7 @@ test('raiders come after you some seconds on, with the hull they had', () => {
   assert.ok(sim.baseFight.fliers.length >= n);
 });
 
-test('its shots are ten wherever they are fired, one every 30 s, and it leaves once they are gone', () => {
+test('its shots are eight wherever they are fired, one every 36 s, and it leaves once they are gone', () => {
   const o = { base: BASES.full, seed: 4 };
   let sim = begun({ ...o, above: true }), landed = 0, leaves = 0;
   for (let i = 0; i < 9 && shotsLeft(record(sim)) > 0; i++) {

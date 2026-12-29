@@ -10,7 +10,7 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty } from './base.js';
 import { SIZES, breaks, drawBroken, drops, forceAt, guardOf, wavesOf } from './baseattack.js';
-import { BY_CLOCK, CRUISER_HOLDS, FOLLOWS, PACE as BOTH_PACE, baseNow, bothDrops, bothWaves, createGroundAlone, raiderKept, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown } from './baseboth.js';
+import { BY_CLOCK, CRUISER_HOLDS, FOLLOWS, baseNow, bothDrops, bothWaves, createGroundAlone, raiderKept, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt } from './baseboth.js';
 import { FALLING, comeAfter, createTelling } from './basefight.js';
 import { CAPITAL_ARRIVAL } from './capital.js';
 import { waitOf } from './cruiser.js';
@@ -189,7 +189,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const cruiserLeft = () => cruiserDue() || Boolean(cruiser?.alive);
 
   // ---------- who comes when ----------
-  const waves = createWaves(list, both ? { ...BOTH_PACE, breath: [BOTH_PACE.breath, BOTH_PACE.breath], from: both.waves } : { first: FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
+  const waves = createWaves(list, both ? { ...wavesAt(size), from: both.waves } : { first: FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
     send, told(w) { emit({ type: 'waveNext', n: w + 1, from: null }); },
   });
   const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up }), { fliers } = raiders;

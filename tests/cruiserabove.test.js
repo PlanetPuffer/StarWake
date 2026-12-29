@@ -40,13 +40,13 @@ const things = ({ broken }) => broken.filter((at) => !at.startsWith('ship'));
 /** The marker shot down by you. */
 const shoot = (sim) => { const m = sim.baseFight.above.marker; sim.projectiles.spawn({ pos: m.flight.position.clone().add(new Vector3(0, 0, 40)), vel: new Vector3(0, 0, -900), damage: 1e6, life: 1, radius: 2, owner: 'player' }); };
 
-test('it is there by its own clock alone: at 60 s, its first shot at 92, one every 30 s, ten in an assault and eleven in a siege, and an attack without it has none of it', () => {
+test('it is there by its own clock alone: at 60 s, its first shot at 92, one every 36 s, eight in an assault and nine in a siege, and an attack without it has none of it', () => {
   assert.equal(baseSim({}).baseFight.above, null);
-  for (const [size, shots] of [['assault', 10], ['siege', 11]]) {
+  for (const [size, shots] of [['assault', 8], ['siege', 9]]) {
     const sim = over({ size, base: BASE_STATES.full }), { stands: { tower }, above } = sim.baseFight, events = fly(sim, 420, { until: () => above.settled, each: () => { tower.dmg.hull = tower.dmg.hullMax; } });
     assert.ok(Math.abs(of(events, 'comes')[0].t - 60) < 0.1);
     const lands = of(events, 'lands');
-    assert.deepEqual(lands.map((e) => Math.round(e.t)), Array.from({ length: shots }, (_, i) => 92 + 30 * i));
+    assert.deepEqual(lands.map((e) => Math.round(e.t)), Array.from({ length: shots }, (_, i) => 92 + 36 * i));
     assert.equal(of(events, 'leaves').length, 1);
     assert.equal(sim.baseFight.above.left, 0);
   }
@@ -65,7 +65,7 @@ test('every mark stands as its marker comes down, and is a gun, a generator or a
       assert.ok(!kinds.some((k) => k.at === mark.at), `${mark.at} twice`);
       kinds.push(mark);
     } });
-    assert.equal(kinds.length, 10);
+    assert.equal(kinds.length, 8);
     const kindOf = ({ thing, ship }) => (ship.stand ? ship.stand.kind : thing === 'generator' ? 'generator' : 'gun');
     assert.deepEqual(kinds.slice(0, 4).map(kindOf), ['gun', 'generator', 'building', 'gun']);
     for (const k of kinds) { seen.add(kindOf(k)); assert.equal(thingAt(sim.baseFight.base, k.at).id, k.thing); }
@@ -82,7 +82,7 @@ test('what falls between the naming and the marker is not marked: another is; an
   const left = guns.guns.filter((g) => g.ship.alive);
   assert.equal(above.mark.at, left[0].at);
   fly(sim, 16);
-  assert.equal(above.left, 9);
+  assert.equal(above.left, 7);
   fly(sim, 14);
   assert.equal(above.mark.at, null);
   assert.ok(above.marker.alive);
@@ -118,8 +118,8 @@ test('its marker shot down, that shot is lost: nothing breaks, the tower keeps i
     assert.deepEqual(things(sim.baseFight), []);
     assert.equal(tower.dmg.hull, tower.dmg.hullMax);
     assert.ok(mark.ship.alive);
-    assert.equal(above.left, 9);
-    assert.equal(of(fly(sim, 30), 'marks').length, 1);
+    assert.equal(above.left, 7);
+    assert.equal(of(fly(sim, 36), 'marks').length, 1);
   }
 });
 
@@ -149,7 +149,7 @@ test('eight that land fell the tower, whatever its level', () => {
 
 test('a dome that is up takes it all for what is under it, and is down till it has recharged', () => {
   const sim = over({ base: BASE_STATES.full }), { above, stands: { tower } } = sim.baseFight, n = () => things(sim.baseFight).length;
-  fly(sim, 121); // the second is for the generator, under its own dome
+  fly(sim, 127); // the second is for the generator, under its own dome
   assert.equal(above.mark.thing, 'generator');
   const hull = tower.dmg.hull, had = n(), dome = sim.domes.find((d) => above.mark.pos.distanceTo(d.center) < d.radius);
   assert.ok(dome.up);
@@ -171,7 +171,7 @@ test('it is out of reach: nothing of it can be hit, and nobody fires at it; the 
   } });
   assert.equal(fight.over, 'won');
   assert.equal(fight.landings.length, all);
-  assert.ok(sim.time > 361 && above.settled);
+  assert.ok(sim.time > 343 && above.settled);
   assert.ok(events.every((e) => e.type !== 'kill' || e.role !== 'cruiser'));
 });
 
