@@ -101,13 +101,14 @@ export const inBubble = (ship, p) => p.distanceTo(ship.flight.position) < BUBBLE
 export const inLane = (ship, p) => Math.abs(p.y - ship.flight.position.y) < LANE.up && Math.hypot(p.x - ship.flight.position.x, p.z - ship.flight.position.z) < LANE.out;
 /** The share of a hit on its hull that lands, fired from `from` (none: nobody knows where). */
 export function bubbleTakes(ship, from) {
-  if (ship.ai.spent > 0 || (from && inBubble(ship, from))) return 1;
+  if (from && inBubble(ship, from)) return 1;
   let coils = 0, lost = 0;
   for (const p of ship.parts) if (p.role === 'stormcoil') {
     coils++;
     if (!p.alive) lost++;
   }
-  const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, takes = BUBBLE.takes * (1 + (BUBBLE.far - 1) * off);
+  const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, far = 1 + (BUBBLE.far - 1) * off, takes = BUBBLE.takes * far;
+  if (ship.ai.spent > 0) return far; // its bubble is down: only the distance is in the way
   return (takes + ((1 - takes) * lost) / coils) * (storming(ship.ai.thunder) ? THUNDER.shade : 1); // its cloud is in the way
 }
 /** Whether `at` (from its middle) is in one of its gates, with a roof over it and a wall on each side. */

@@ -130,7 +130,7 @@ it has, be creative whilst being realistic."
 | **Thunderhead** (its ultimate) | everyone | Its ring stops and it lets go all its gas: in 3 s a cloud is out to 840 all round. Eleven strikes run through the cloud, from 1.15 s apart to 0.6, each laid 1.35 to 1 s before in glowing gas, with forks and a second beside it: 15. Then the great one, out of the fort in every direction, a sheaf of its ways round you: follows you 1.1 s, holds still 1.6 s: 32 | Fly between the paths; the calm eye, within 285 of its middle, under its spear guns and its pulse; out past the edge; or break coils: each one gone takes its turns with it, and with none the great one does 0.4 of its harm |
 
 - *(Ruling)* The wall, the surge and all it had come from its first stage; the second adds the chain, the third the Thunderhead and darts in pairs.
-- **Spent**: after the great strike its bubble is down and it throws nothing for 6 s: fire from anywhere lands whole.
+- **Spent**: after the great strike its bubble is down and it throws nothing for 6 s: fire lands whole from within 480 of its middle, and less from farther, down to a quarter at 580.
 - While the cloud hangs, fire from outside the bubble does three tenths of what it would; from the eye, under the bubble, all of it. It is never shut to you.
 - It comes as the hull falls to 1/3, and once more at 1/8. Nothing else of its round comes while it lasts; walls let go.
 - One in four of its strikes is meant for a wingman; any of them hits whoever is in its way.

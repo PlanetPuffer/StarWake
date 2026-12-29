@@ -115,11 +115,11 @@ test('a coil shot away before its strike takes the strike with it', () => {
   assert.ok(cut && !cut.struck);
 });
 
-test('its cloud weakens fire from outside, and spent, all of it lands, from anywhere; then its round begins again', () => {
+test('its cloud weakens fire from outside, and spent, all of it lands, but from far off; then its round begins again', () => {
   const { boss, fly } = met(), from = () => boss.flight.position.clone().add(OUT()), whole = bubbleTakes(boss, from());
-  let least = 1, most = 0;
-  const { events } = fly(OUT, LONGEST, () => { if (boss.ai.thunder?.ended === null) least = Math.min(least, bubbleTakes(boss, from())); if (boss.ai.spent > 0) most = Math.min(bubbleTakes(boss, from()), bubbleTakes(boss, boss.flight.position.clone().add(new Vector3(0, 0, BUBBLE.most + 5)))); });
-  assert.ok(Math.abs(least - THUNDER.shade * whole) < 1e-6 && most === 1);
+  let least = 1, most = 0, far = 0;
+  const { events } = fly(OUT, LONGEST, () => { if (boss.ai.thunder?.ended === null) least = Math.min(least, bubbleTakes(boss, from())); if (boss.ai.spent > 0) { most = bubbleTakes(boss, from()); far = bubbleTakes(boss, boss.flight.position.clone().add(new Vector3(0, 0, BUBBLE.most + 5))); } });
+  assert.ok(Math.abs(least - THUNDER.shade * whole) < 1e-6 && most === 1 && Math.abs(far - BUBBLE.far) < 1e-6);
   assert.equal(did(events, 'spent').length, 1);
   const after = fly(OUT, THUNDER.spent + 3).events;
   assert.equal(boss.ai.thunder, null);
