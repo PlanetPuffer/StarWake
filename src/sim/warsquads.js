@@ -21,7 +21,7 @@ const BENDS = 190, SWAY = 62;                      // a way bends every so often
 const FACES = [0.75, 35];                          // so many are sent to face a squad of theirs, so far aside of it at the most: the fight is in knots too
 const SPREAD = 45;                                 // squads keep this far from the strip's edge
 const ROOM = 36, CLEAR = [11, 1];                  // nobody is set down nearer than this to another, nor, where one is long, than so much more than the room they leave (vehicles.js `roomOf`): of another squad, and of its own
-const UP_TO = 2, BEHIND = 150;                     // they come up at this many times their speed till they are this near to their own foremost
+const UP_TO = 2, BEHIND = 150;                     // they come up at this many times their speed till they are this near to their own foremost, and with nobody to come on either side wherever nobody is before them
 const RUSH = Object.freeze({ speed: 2, takes: [3, 6.5], late: 1.1, joins: 0.35 }); // a push: at so many times its speed, for so long (s), each up to so much late; and how often the squad beside it goes too
 const YIELDS = Object.freeze({ odds: 0.4, near: 105, takes: [5, 9] }); // a squad that has them so near gives ground now and then instead, its guns on them, for so long (s)
 const HOLDS = [5, 13], STOPS = 2.2;                // s between two pushes, and in which each stops for it
@@ -309,7 +309,7 @@ export function createSquads({ field, armies, rng, on, bars = () => null, passed
     if (war.u >= a.limit || stopsFor(a, v)) return halts(v);
     if (!trails && v.aim?.e.alive && v.aim.kind === 'stand') { const q = v.aim.e.flight.position; if (on(a, at.u(q.x, q.z)) - war.u < STAND_OFF.stand) return halts(v); }
     war.late -= dt;
-    let times = a.fore - war.u > BEHIND ? UP_TO : 1;
+    let times = a.fore - war.u > BEHIND || (a.lasts && foeAhead(a, v) > SEES) ? UP_TO : 1; // (nor do the last of a battle take their time to whoever is left)
     if (trails && shutsIn(v)) return moves(v, times);
     if (trails && squad.lead === Infinity) return a.alone || war.u < a.fore - trails ? moves(v, times) : halts(v); // (its tanks are gone: behind anyone's, or on by itself where the army has no more)
     const off = war.u + war.back - squad.lead;
