@@ -112,20 +112,23 @@ export const muzzleAt = (yaw, s) => { const x = s * 4.8, z = -85, c = Math.cos(y
 
 /** Her scrap guns, at the head of the yard: where each short barrel's mouth is. */
 export const BARRELS = [0, 1].flatMap((row) => Array.from({ length: 5 - row }, (_, i) => [(i - (4 - row) / 2) * 6.6, -7.6 + row * 6, -52 + row * 2]));
-function barge(k) {
-  for (const s of [-1, 1]) {
-    const x = s * 25; armoured(k, [[-40, cutBox(8, 9, 1.8, x, 0)], [46, cutBox(8, 9, 1.8, x, 0)]], { of: GREY, salt: 7 + s, across: 3, long: 4.6, faces: [0, 1, 7, 3, 4, 5], ends: ['dark', 'dark'], rise: 0.26 });
-    placed(k, [x + s * 8.6, -6.4, 3], s > 0 ? 0 : Math.PI, () => bars(k, 2, 28, 5 + s)); placed(k, [x - s * 8.6, -6.4, 8], s > 0 ? Math.PI : 0, () => bars(k, 2, 24, 9 + s));
-    for (const [i, z] of [-41, -19.5, 3, 25.5, 47].entries()) { beam(k, [x + s * 9.8, 8.4, z], [x + s * 9.8, -8.6, z], 1.5, 2.2, { up: [0, 0, 1], of: i % 2 ? BLACK : GREY, salt: i, small: 0.3 }); beam(k, [x + s * 9.6, 8.6, z], [x + s * 2, 11, z], 1.2, 2, { up: [0, 0, 1], of: BLACK, salt: i + 9 }); for (const y of [7, -7]) box(k, [3.6, 1.8, 5], [x + s * 10, y, z], 'dark', { cut: 0.3 }); }
-    // Her two prows, blunt and burnt black, that hold the yard's mouth between them.
-    const p = armoured(k, [[-66, cutBox(4.4, 6.6, 1.6, x + s * 1.6, 0.4)], [-60, cutBox(7, 9, 2, x + s * 0.6, 0)], [-40, cutBox(8.8, 10.4, 2.2, x, 0)]], { of: s > 0 ? BLACK : GREY, salt: 21 + s, across: 3, long: 4, faces: [0, 1, 2, 3, 4, 5, 6, 7], ends: ['dark', 'dark'], rise: 0.3 }); hazard(k, p, 0, [-48, -43], [0.04, 0.96], { bar: 0.7 }); for (const j of [2, 6]) lights(k, p, j, 0.55, [-58, -42], { gap: 1.4, wide: 0.5, tall: 0.4, off: 0.3, on: 0.5, salt: j }); box(k, [9, 11, 1.6], [x + s * 1.4, 0.2, -66.6], 'patch', { cut: 1.4 });
-    if (s < 0) { [[2, -4, 8, 9, 'accent', 0.1], [-2.6, 3, 7, 8, 'primer', -0.12], [3, 6, 6, 6, 'patch', 0.2]].forEach(([y, z, h, l, paint, a], q) => box(k, [0.7, h, l], [x - 10.4 - q * 0.2, y, 14 + z], paint, { cut: 0.15, rot: [a, 0, 0] })); }
-    for (const z of [-32, 14, 34]) tinyGun(k, [x + s * 4, 9.4, z], [0, 1, 0], s * 0.8, 1.7); k.repainted(s > 0 ? { body: 'iron', patch: 'keen' } : {}, () => mainGun(k, [x, 9.6, s > 0 ? 4 : 28], [0, 1, 0], { r: 2.4, yaw: 0.6, pitch: 0.12, square: s < 0 })); pipes(k, [[x - s * 5, 9.8, -36], [x - s * 5, 9.8, 44]], 0.34, 2, { side: [0, 1, 0] });
-  }
-  // The yard between them: its floor, lit along its edges, and the ships that stand in it.
+/** One of her two cell blocks, `s` -1 or 1, with the guns on its roof and the prow before it. */
+export function block(k, s) {
+  const x = s * 25; armoured(k, [[-40, cutBox(8, 9, 1.8, x, 0)], [46, cutBox(8, 9, 1.8, x, 0)]], { of: GREY, salt: 7 + s, across: 3, long: 4.6, faces: [0, 1, 7, 3, 4, 5], ends: ['dark', 'dark'], rise: 0.26 });
+  placed(k, [x + s * 8.6, -6.4, 3], s > 0 ? 0 : Math.PI, () => bars(k, 2, 28, 5 + s)); placed(k, [x - s * 8.6, -6.4, 8], s > 0 ? Math.PI : 0, () => bars(k, 2, 24, 9 + s));
+  for (const [i, z] of [-41, -19.5, 3, 25.5, 47].entries()) { beam(k, [x + s * 9.8, 8.4, z], [x + s * 9.8, -8.6, z], 1.5, 2.2, { up: [0, 0, 1], of: i % 2 ? BLACK : GREY, salt: i, small: 0.3 }); beam(k, [x + s * 9.6, 8.6, z], [x + s * 2, 11, z], 1.2, 2, { up: [0, 0, 1], of: BLACK, salt: i + 9 }); for (const y of [7, -7]) box(k, [3.6, 1.8, 5], [x + s * 10, y, z], 'dark', { cut: 0.3 }); }
+  // Her two prows, blunt and burnt black, that hold the yard's mouth between them.
+  const p = armoured(k, [[-66, cutBox(4.4, 6.6, 1.6, x + s * 1.6, 0.4)], [-60, cutBox(7, 9, 2, x + s * 0.6, 0)], [-40, cutBox(8.8, 10.4, 2.2, x, 0)]], { of: s > 0 ? BLACK : GREY, salt: 21 + s, across: 3, long: 4, faces: [0, 1, 2, 3, 4, 5, 6, 7], ends: ['dark', 'dark'], rise: 0.3 }); hazard(k, p, 0, [-48, -43], [0.04, 0.96], { bar: 0.7 }); for (const j of [2, 6]) lights(k, p, j, 0.55, [-58, -42], { gap: 1.4, wide: 0.5, tall: 0.4, off: 0.3, on: 0.5, salt: j }); box(k, [9, 11, 1.6], [x + s * 1.4, 0.2, -66.6], 'patch', { cut: 1.4 });
+  if (s < 0) { [[2, -4, 8, 9, 'accent', 0.1], [-2.6, 3, 7, 8, 'primer', -0.12], [3, 6, 6, 6, 'patch', 0.2]].forEach(([y, z, h, l, paint, a], q) => box(k, [0.7, h, l], [x - 10.4 - q * 0.2, y, 14 + z], paint, { cut: 0.15, rot: [a, 0, 0] })); }
+  for (const z of [-32, 14, 34]) tinyGun(k, [x + s * 4, 9.4, z], [0, 1, 0], s * 0.8, 1.7); k.repainted(s > 0 ? { body: 'iron', patch: 'keen' } : {}, () => mainGun(k, [x, 9.6, s > 0 ? 4 : 28], [0, 1, 0], { r: 2.4, yaw: 0.6, pitch: 0.12, square: s < 0 })); pipes(k, [[x - s * 5, 9.8, -36], [x - s * 5, 9.8, 44]], 0.34, 2, { side: [0, 1, 0] });
+}
+/** The shuttles that stand in her yard. */
+export const parked = (k) => { for (const [i, [x, z]] of [[-9, 4], [0, -2], [9, 6], [-9, 20], [9, 22], [0, 30]].entries()) placed(k, [x, -5.7, z], 0.06 * (i - 2), () => shuttle(k)); };
+/** Between the blocks: the yard, its floor lit along its edges, the scrap guns before it and the engines behind. */
+export function middle(k) {
   armoured(k, [[-44, cutBox(16.6, 2.4, 1, 0, -10)], [48, cutBox(16.6, 2.4, 1, 0, -10)]], { of: [['dark', 0.6], ['patch', 0.4]], salt: 33, across: 5, long: 5, faces: [0, 1, 3, 4, 5, 7], rise: 0.12, small: 0.2 });
   for (const s of [-1, 1]) { for (let i = 0; i < 15; i++) box(k, [0.8, 0.3, 2.2], [s * 13.6, -7.3, -22 + i * 4.6], i % 3 ? 'vein' : 'accent', { cut: 0 }); box(k, [0.7, 0.24, 62], [s * 4.6, -7.4, 14], 'accent', { cut: 0 }); }
-  for (const [i, [x, z]] of [[-9, 4], [0, -2], [9, 6], [-9, 20], [9, 22], [0, 30]].entries()) placed(k, [x, -5.7, z], 0.06 * (i - 2), () => shuttle(k)); for (const z of [15, 39]) { for (const s of [-1, 1]) truss(k, [s * 17, 9, z], [s * 12, 20, z], 2, 2, 3, { up: [0, 0, 1], r: 0.3 }); truss(k, [-12.6, 20, z], [12.6, 20, z], 2.4, 2.4, 8, { r: 0.32 }); for (const x of [-7, 0, 7]) flood(k, [x, 18.4, z], [0, -1, -0.2], 0.9); }
+  for (const z of [15, 39]) { for (const s of [-1, 1]) truss(k, [s * 17, 9, z], [s * 12, 20, z], 2, 2, 3, { up: [0, 0, 1], r: 0.3 }); truss(k, [-12.6, 20, z], [12.6, 20, z], 2.4, 2.4, 8, { r: 0.32 }); for (const x of [-7, 0, 7]) flood(k, [x, 18.4, z], [0, -1, -0.2], 0.9); }
   // The battery: short fat barrels in a slab of plate, with the heap of scrap and the chutes that feed them behind.
   armoured(k, [[-46, cutBox(16.8, 6.4, 1.6, 0, -4.6)], [-34, cutBox(16.8, 6.8, 1.6, 0, -4.2)]], { of: [['primer', 0.5], ['patch', 0.5]], salt: 44, across: 5, long: 4, faces: [0, 1, 4, 7], ends: ['dark', 'dark'], rise: 0.3 });
   for (const [i, [x, y, z]] of BARRELS.entries()) { k.drum([x, y], [[z, 2.1, 2.1, 'soot'], [z, 3, 3, 'metal'], [z + 1.2, 3.1, 3.1, i % 3 ? 'patch' : 'accent'], [z + 3, 2.7, 2.7, 'dark'], [z + 6, 2.7, 2.7, 'metal'], [z + 8, 3, 3, 'dark']], { seg: 20, both: false }); k.drum([x, y], [[z + 1.6, 0.01, 0.01, 'soot'], [z + 1.6, 2.2, 2.2, 'soot'], [z, 2.2, 2.2, 'soot']].toReversed(), { seg: 20, both: false }); }
@@ -135,7 +138,9 @@ function barge(k) {
   const e = armoured(k, [[44, cutBox(31, 9.6, 2.4)], [60, cutBox(32, 9.8, 2.4)], [68, cutBox(28, 8, 2.2)]], { of: GREY, salt: 55, across: 7, long: 4.6, faces: [0, 1, 2, 3, 4, 5, 6, 7], ends: ['dark', 'dark'], rise: 0.28 }); for (const j of [2, 6]) louvres(k, e, j, [48, 62], [0.16, 0.84], 10, 0.6); hazard(k, e, 0, [45, 47.4], [0.1, 0.9], { bar: 0.8 });
   for (const x of [-21, -7, 7, 21]) k.bell([x, 0, 74], 5, 5, { still: true, both: false, long: 1.1 }); k.turned(([x, y, z]) => [x - 19, y - 8.6, z + 2], () => bridge(k));
 }
-export const BARGE = shipOf({ name: 'the barge', radius: 90, hull: barge, turrets: [{ at: [25, 9.6, -26], up: 1 }, { at: [-25, 9.6, -12], up: 1 }, { at: [0, -12.6, 18], up: -1 }], beam: { at: [8, 9.8, 56], up: 1 } });
+/** What stands where on her. */
+export const BARGE_MOUNTS = { radius: 90, turrets: [{ at: [25, 9.6, -26], up: 1 }, { at: [-25, 9.6, -12], up: 1 }, { at: [0, -12.6, 18], up: -1 }], beam: { at: [8, 9.8, 56], up: 1 } };
+export const BARGE = shipOf({ name: 'the barge', ...BARGE_MOUNTS, hull: (k) => { block(k, -1); block(k, 1); middle(k); parked(k); } });
 
 // ---------- 3. the wheel ----------
 
