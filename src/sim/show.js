@@ -131,7 +131,7 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
     : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];
   // A type a side builds flies for the side it is staged for (its variant's), with what it guards, as that side's
   // waves would hold them; and the stand-in, if it flies for that side, flies unaligned, so the two still fight.
-  const sat = RIVAL_SAT_PLANS[variant.design], side = pilot ? pilot.side : (CRUISER_PLANS[id] ?? sat)?.side ?? variant.holder ?? variant.side;
+  const sat = pilot ? null : RIVAL_SAT_PLANS[variant.design], side = pilot ? pilot.side : (CRUISER_PLANS[id] ?? sat)?.side ?? variant.holder ?? variant.side;
   const sim = createSim({
     seed: pilot ? hashSeed('encounter show', 'pilot', pilot.id) : hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
     ...(onGround ? { surface: { biome: id === 'divercore' ? 'ocean' : id === 'fortcore' ? 'lava' : STRUCTURES[id]?.afloat ? GAS : GROUND, ...(id === 'walkercore' || id === 'divercore' || id === 'fortcore' ? { walker: variant.design } : {}), ...(id === 'airfield' ? { airfield: true } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
