@@ -8,7 +8,7 @@ import { SCAR, SCARS } from './breach.js';
 /** The burns to each broken part, on each flank. */
 const EACH = 3;
 /** How big a part's burns are. */
-const SIZE = Object.freeze({ bays: 1.15, defences: 1, engines: 1.5, decks: 1.3 });
+const SIZE = Object.freeze({ bays: 1.7, defences: 1.5, engines: 2.3, decks: 1.9 });
 /** Where its decks burnt, along its back, and its engines, round their quarters: neither has working parts on the side seen. */
 const PLACES = Object.freeze({
   meridian: { decks: [[46, 111, 40], [62, 137, 230], [40, 88, -150]], engines: [[147, 0, 340], [150, 45, 300], [100, 90, 330]] },

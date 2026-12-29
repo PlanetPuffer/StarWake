@@ -173,7 +173,7 @@ const LAID_UP = Object.freeze({
     pullback: pair((s) => winch(s * 88, 57, -186)),
   },
   bastion: {
-    defences: [pair((s) => shutPlate(s, 139, -2, 2, 38)), pair((s) => downPlatform(s * 44, 38, -396))],
+    defences: [pair((s) => shutPlate(s, 139, -2, 2, 38)), pair((s) => downPlatform(s * 44, 49, -396))],
     engines: [null, null, [racked(-168, 27, 164)]],
     decks: [null, null, [cradledTug(168, 27, 164)]],
     foundry: [foundry(62, 22, -14)],

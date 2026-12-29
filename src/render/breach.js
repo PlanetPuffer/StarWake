@@ -80,7 +80,7 @@ vec4 breachAt( vec3 at, float time ) {
       if ( r2 > ${(SCAR * SCAR).toFixed(1)} ) continue;
       if ( rough < 0.0 ) rough = breachNoise( grain * 0.09 ) * 0.65 + breachNoise( grain * 0.31 ) * 0.35;
       float r = sqrt( r2 ) + 26.0 * ( rough - 0.5 );
-      all.x = max( all.x, 0.95 * ( 1.0 - smoothstep( ${(SCAR * 0.3).toFixed(1)}, ${(SCAR * 0.85).toFixed(1)}, r ) ) );
+      all.x = max( all.x, 1.0 - smoothstep( ${(SCAR * 0.45).toFixed(1)}, ${(SCAR * 0.9).toFixed(1)}, r ) );
       all.y = max( all.y, 0.9 * ( 1.0 - smoothstep( ${(SCAR_HOLE - 2).toFixed(1)}, ${SCAR_HOLE.toFixed(1)}, r ) ) );
     }
   }
