@@ -795,6 +795,9 @@ by about 5). You fly on your own hull.
   all over. Three burns to a part on each flank, its lights out there, in the shaders its fires are drawn by.
 - An old ship of yours can carry scars too: they are of the war you now fight, not the damage you left it with.
 
+- **Mended on the way**: what a ship of yours puts out (PR 3 and 5) stopped the picture, since the kit had been given paints its look did not name.
+  A paint a look has no colour for is black now (`kitship.js`).
+
 **Measured**
 - `simtrace` against the PR's base: every fight the same to the last bit. A battle and a raid against an old ship, scarred or not, are the
   same to the last bit as against one nobody improved (`tests/oldcapital.test.js`).
