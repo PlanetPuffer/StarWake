@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { DRY, createReckoning } from '../src/sim/warend.js';
-import { PACE, SQUAD, createForces, forcesOf } from '../src/sim/warforces.js';
+import { DROPS, PACE, SQUAD, createForces, forcesOf } from '../src/sim/warforces.js';
 import { thirdsAt } from '../src/sim/vehicles.js';
 import { ARMY, FIRE, MORE, OPENED } from '../src/sim/groundwar.js';
 import { SAID } from '../src/sim/warwords.js';
@@ -25,24 +25,24 @@ function flown(counts, sector, { lives = Infinity, room = Infinity, seconds = 60
   return { sent, told, left: f.left };
 }
 
-test('each side has the squads of the table, the first two on the ground as it begins', () => {
-  for (const [role, sector, theirs, yours] of [['attack', 3, 8, 8], ['attack', 12, 9, 9], ['push', 5, 8, 7], ['push', 8, 8, 8], ['defend', 12, 11, 8]]) {
+test('each side has the squads of the table, three of them on the ground as it begins', () => {
+  for (const [role, sector, theirs, yours] of [['attack', 3, 12, 10], ['attack', 12, 12, 10], ['push', 5, 12, 10], ['push', 8, 12, 10], ['defend', 12, 11, 8]]) {
     const f = forcesOf(role, sector);
     assert.deepEqual([sum(f.theirs), sum(f.yours)], [theirs, yours], `${role} at ${sector}`);
-    assert.equal(f.theirs[0], 2);
+    assert.equal(f.theirs[0], 3);
     for (const l of [f.theirs, f.yours]) l.forEach((n, i) => assert.ok(i === 0 || n >= l[i - 1], 'no wave smaller than the last'));
   }
   const { armies } = warSim({ forces: null }).groundFight;
-  for (const a of armies) assert.equal(a.driven.list.length, 6);
+  for (const a of armies) assert.equal(a.driven.list.length, 9);
 });
 
-test('a wave comes 75 s after the last or once a third of it is left, and there is a breath of 15 to 25 s before it, told as it begins', () => {
+test('a wave comes a minute after the last or once a third of it is left, and there is a breath of 12 to 20 s before it, told as it begins', () => {
   const slow = flown([2, 2, 3], 5), quick = flown([2, 2, 3], 5, { lives: 30 });
   assert.deepEqual(slow.told.map(({ w }) => w), [1, 2]);
   assert.ok(Math.abs(slow.told[0].t - PACE.lasts) < 1);
   for (const { told, sent } of [slow, quick]) for (const { t, w } of told) {
     const first = sent.find((s) => s.w === w).t - t;
-    assert.ok(first >= 14.9 && first <= 25.2, `a breath of ${first}`);
+    assert.ok(first >= PACE.breath[0] - 0.1 && first <= PACE.breath[1] + 0.2, `a breath of ${first}`);
   }
   assert.ok(quick.told[0].t < 32, 'all of it gone, nobody waits');
   assert.equal(slow.sent.length, 7);
@@ -58,9 +58,9 @@ test('of every wave but the first one squad of theirs is flown down, two from se
     for (const { w, t } of told) {
       const [a, b, first] = sent.filter((s) => s.w === w);
       for (const s of [a, b]) assert.deepEqual(s.kinds, ['tank', 'tank', 'flaktank']);
-      assert.ok(first.t - a.t > 14.8 && first.t - a.t < 20.2, `${first.t - a.t} s before the rest`);
-      assert.ok(b.t - a.t > 3.9 && first.t - b.t > 10.8, 'one after the other');
-      assert.ok(first.t - t >= 14.9 && first.t - t <= 25.2, 'the breath is as long as without');
+      assert.ok(first.t - a.t > PACE.breath[0] - 0.2 && first.t - a.t < DROPS.ahead + 0.2, `${first.t - a.t} s before the rest`);
+      assert.ok(b.t - a.t > 0.9 && first.t - b.t > DROPS.ahead - DROPS.apart - 0.2, 'one after the other');
+      assert.ok(first.t - t >= PACE.breath[0] - 0.1 && first.t - t <= PACE.breath[1] + 0.2, 'the breath is as long as without');
     }
   }
 });
