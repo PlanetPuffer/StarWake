@@ -49,7 +49,7 @@ export function beginBoth({ by, size, base, from = null, posts = null }, { seed,
     legs: 0, t: 0, broken: [], tower: 1, called: 0, beacons: [],
     rigs: Object.fromEntries(Object.entries(base.spots).filter(([, { id, broken }]) => id === 'repairrig' && !broken).map(([at]) => [at, REPAIR.charges])), stood: { t: 0, hulls: {}, domes: {} }, taken: [], mends: 0,
     waves: null, sent: 0, drops: [],
-    cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every, down: false, hull: 1, parts: {}, told: 0 },
+    cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every, hull: 1, parts: {}, told: 0 },
     raiders: [], owed: null, ships: null, fell: null,
   };
 }
@@ -60,7 +60,7 @@ export const baseNow = (both) => both.broken.reduce(breakAt, both.base);
 export const standsNow = (both) => ({ ...baseNow(both), ships: both.base.ships });
 /** What `both` counts as, in dropships: those of the force and the cruiser. */
 export const unitsOf = ({ sector, size }) => bothDrops(sector, size) + ABOVE_WORTH;
-export const shotsLeft = ({ size, cruiser }) => (cruiser.down ? 0 : ABOVE.shots[size] - cruiser.gone);
+export const shotsLeft = ({ size, cruiser }) => ABOVE.shots[size] - cruiser.gone;
 /** How much of dropship `d`'s load is left, of a whole squad. */
 const loadLeft = (d) => (d.at === 'gone' ? 0 : d.squad ? d.squad.reduce((n, v) => n + v.counts, 0) / SQUAD : 1);
 /** Whether any of it stood at the tower as you left it. */

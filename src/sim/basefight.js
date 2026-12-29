@@ -244,6 +244,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   /** What still drives, as so many vehicles: a stalker is a whole squad's worth. */
   const load = () => vehicles.reduce((n, v) => n + v.counts, 0);
   const towerShare = () => Math.max(0, stands.tower.dmg.hull / stands.tower.dmg.hullMax);
+  if (both) stands.tower.dmg.hull = stands.tower.dmg.hullMax * both.tower;
   const telling = createTelling({ emit, base, broken, towerShare });
   /** How many dropships are up, down or still to come. */
   function dropsLeft() {
@@ -267,8 +268,6 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   /** What the attack had here as you left it: the tower's hull, the dropships that are down and their squads, the Beacon's ships. */
   function comeBack() {
     back = false;
-    const { dmg } = stands.tower;
-    dmg.hull = dmg.hullMax * both.tower;
     if (both.legs === 0) return;
     if (over) return void posts.fell();
     standsAgain(both, { guns: guns.guns, standing: sim.standing, domes: sim.domes });
@@ -284,8 +283,21 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     if (both.raiders.length === 0 || (follow -= dt) > 0) return;
     lots.join(comeAfter(sim, world.fly, both.raiders.splice(0)));
   }
+  /** What has broken of what stands is let go of, a section of wall with the gun on it; whether the tower is among it. */
+  function lettingGo() {
+    let fell = false;
+    for (const { at, kind } of stands.step()) {
+      const on = kind === 'wall' && guns.guns.find((g) => g.at === `w${at.slice(4)}`);
+      if (on) world.down(on.ship);
+      if (kind === 'post') postGuns.lose(at.slice(4));
+      if (kind === 'tower') fell = true;
+    }
+    return fell;
+  }
   /** The attack's record as it stands, to go on from above (baseboth.js). */
   function handBack() {
+    lettingGo(); // (what broke since the last step too)
+    guns.count();
     ships.count();
     const { undecided } = posts, lost = undecided && !posts.waits ? postLost(base, undecided, seed) : null;
     for (const k of landings) {
@@ -396,11 +408,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       clock += dt;
       if (back) comeBack();
       if (!quiet) above?.step(dt, over !== null); // (before what has fallen is told: its last shot may take the tower)
-      for (const { at, kind } of stands.step()) { // a section of wall takes the gun on it down with it
-        const on = kind === 'wall' && guns.guns.find((g) => g.at === `w${at.slice(4)}`);
-        if (on) world.down(on.ship);
-        if (kind === 'post') postGuns.lose(at.slice(4));
-        if (kind !== 'tower' || over) continue;
+      if (lettingGo() && !over) {
         over = 'fell';
         posts.fell();
         falling = FALLING;

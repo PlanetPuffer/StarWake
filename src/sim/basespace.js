@@ -221,7 +221,6 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   /** The cruiser for the record: a shot of its on the way down is still to land. */
   function cruiserAsIs() {
     if (!cruiser) return { due: both.t + both.cruiser.due - clock };
-    if (!cruiser.alive && !cruiser.vital.some((p) => p.alive) && cruiser.shots + cruiser.spoilt < errand.shots) return { down: true };
     if (!cruiser.alive) return { gone: ABOVE.shots[size] };
     const v = cruiser.volley, shell = v?.shells[0], flying = shell && shell.state !== 'laid', all = errandGun(cruiser).alive ? both.cruiser.gone + cruiser.shots + cruiser.spoilt : ABOVE.shots[size], gone = all - (flying ? 1 : 0); // (with no gun left it has no more shots)
     return {
@@ -315,9 +314,9 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
       if (over) return;
       if (cruiserDue() && clock >= CRUISER.at) bringCruiser();
       if (both) {
+        if (both.tower <= 1e-9) return void fallen(); // (before a rig mends what its last shot took)
         followed(dt);
         ground.step(dt);
-        if (both.tower <= 1e-9) return void fallen();
       }
       waves.step(dt, both ? BY_CLOCK : up(), () => true);
       const more = forceLeft();

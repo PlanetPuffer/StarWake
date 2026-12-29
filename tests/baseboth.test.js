@@ -192,6 +192,21 @@ test('a ship of the base\'s that the ground lost while you were above flies no m
   assert.equal(record(sim).broken.filter((at) => at === `ship${held.i}`).length, 1);
 });
 
+test('a ship that a squad left alone breaks is let go of', () => {
+  let broke = 0;
+  for (let seed = 1; seed <= 12 && broke === 0; seed++) {
+    const o = { base: BASES.full, seed, sector: 12 };
+    let sim = begun(o);
+    fly(sim, 1);
+    sim = crossed(sim, o, (both) => { both.drops = Array.from({ length: 7 }, (_, n) => ({ n, w: 0, i: n, at: 'down', gone: 1, t: 0, alone: ALONE.takes, went: 0, hull: 1, shield: 0, pace: 1, on: null, squad: null, stands: null })); });
+    fly(sim, 2 * DT);
+    const lost = sim.baseFight.broken.filter((at) => at.startsWith('ship'));
+    broke += lost.length;
+    for (const at of lost) assert.equal(record(sim).ships.find((s) => `ship${s.i}` === at).at, 'gone');
+  }
+  assert.ok(broke > 0);
+});
+
 test('the Beacon\'s ships cross with the hull they have, and are not told of again; one of the base\'s shot down in the last step is not whole again', () => {
   const o = { base: BASES.full, seed: 1 };
   for (const above of [true, false]) {
@@ -208,6 +223,43 @@ test('the Beacon\'s ships cross with the hull they have, and are not told of aga
     assert.deepEqual(theirs(sim).map((w) => Math.round(100 * w.dmg.hull / w.dmg.hullMax)), [60, 60, 60]);
     assert.equal(events.filter((e) => e.type === 'baseShips').length, 0);
   }
+});
+
+test('what breaks in the very step you cross is broken there too: a gun, a wall with the gun on it, a building', () => {
+  const o = { base: BASES.full, seed: 3 }, sim = begun(o);
+  fly(sim, 5);
+  const { guns, standing } = { guns: sim.baseFight.guns.guns, standing: sim.standing }, onWall = guns.find((g) => /^w\d/.test(g.at) && standing.some((s) => s.stand.at === `wall${g.at.slice(1)}`)), wall = standing.find((s) => s.stand.at === `wall${onWall.at.slice(1)}`);
+  const gun = guns.find((g) => !g.at.startsWith('w')), house = standing.find((s) => s.stand.kind === 'building');
+  for (const e of [gun.ship, wall, house]) down(e);
+  const { broken } = record(sim);
+  assert.deepEqual([...broken].sort(), [gun.at, onWall.at, wall.stand.at, house.stand.at].sort());
+  assert.deepEqual(record(sim).broken, broken);
+});
+
+test('a tower past half its hull is told of once, and a dropship on its way as you came is not told of again', () => {
+  const o = { base: BASES.full, seed: 1 }, warns = (events) => events.filter((e) => e.type === 'towerWarn').length;
+  let sim = begun(o);
+  fly(sim, PACE.first + 1);
+  const { dmg } = sim.baseFight.stands.tower;
+  dmg.hull = 0.4 * dmg.hullMax;
+  assert.equal(warns(fly(sim, 0.2)), 1);
+  for (let i = 0; i < 4; i++) {
+    const coming = record(sim).drops.length;
+    sim = crossed(sim, o);
+    const told = fly(sim, 0.2), sent = told.filter((e) => e.type === 'dropship');
+    assert.equal(warns(told), 0);
+    assert.ok(coming > 0 && (!sim.baseFight.inSpace || sent.length > 0));
+    assert.ok(sent.every((e) => e.again && messageFor(e, sim) === null));
+  }
+});
+
+test('a shot that takes the last of the tower has taken it, with a rig about to mend it', () => {
+  const o = { base: BASES.full, seed: 1 };
+  let sim = begun(o);
+  fly(sim, 1);
+  sim = crossed(sim, o, (both) => Object.assign(both, { tower: 0, mends: 0 }));
+  fly(sim, 2 * DT);
+  assert.equal(sim.baseFight.over, 'fell');
 });
 
 test('a squad that came down without you has driven as long as it has been down', () => {
@@ -258,9 +310,9 @@ test('the same crossings at the same steps give the same end', () => {
 test('left with it undecided, all that is left in both places counts, never more than the whole attack; under half the tower\'s hull it falls', () => {
   const both = beginBoth({ by: 'hegemony', size: 'assault', base: usualAt(8) }, { seed: 1, sector: 8 });
   assert.equal(settleBoth(both, null).fell, false);
-  assert.ok(settleBoth(both, null).broken >= settleBoth({ ...both, cruiser: { ...both.cruiser, down: true }, sent: 4 }, null).broken);
+  assert.ok(settleBoth(both, null).broken >= settleBoth({ ...both, cruiser: { ...both.cruiser, gone: ABOVE.shots.assault }, sent: 4 }, null).broken);
   assert.equal(settleBoth({ ...both, tower: 0.49 }, null).fell, true);
-  assert.equal(shotsLeft({ ...both, cruiser: { ...both.cruiser, down: true } }), 0);
+  assert.equal(shotsLeft({ ...both, cruiser: { ...both.cruiser, gone: ABOVE.shots.assault } }), 0);
   assert.ok(SHOTS_STOPPED.most <= 0.5);
 });
 
@@ -386,7 +438,7 @@ test('with nothing left of the attack in either place its last raiders fight on 
   const o = { base: BASES.full, seed: 1 }, was = begun({ ...o, above: true });
   fly(was, 12);
   const sim = crossed(crossed(was, o), o, (r) => {
-    Object.assign(r.cruiser, { down: true });
+    r.cruiser.gone = ABOVE.shots.assault;
     r.waves = { wave: bothWaves(8, 'assault').length - 1, lot: 9, wait: 0, since: 0, out: bothDrops(8, 'assault') };
     r.sent = 4;
     for (const d of r.drops) d.at = 'gone';

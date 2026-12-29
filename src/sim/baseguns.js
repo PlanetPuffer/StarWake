@@ -271,8 +271,10 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
 
   return {
     guns,
+    /** Those destroyed since the last step are let go of. */
+    count() { for (let i = guns.length - 1; i >= 0; i--) if (!guns[i].ship.alive) broken.push(guns.splice(i, 1)[0].at); },
     step(dt) {
-      for (let i = guns.length - 1; i >= 0; i--) if (!guns[i].ship.alive) broken.push(guns.splice(i, 1)[0].at);
+      this.count();
       if (broken.length !== down) drill();
       down = broken.length;
       for (due = Math.min(guns.length, due + (guns.length * dt) / LOOK); due >= 1; due--) {
