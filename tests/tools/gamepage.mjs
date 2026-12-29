@@ -990,6 +990,10 @@ export const SCENES = {
       while (fight.broken.length < 9) fight.broken.push(fight.broken[0] ?? 'wall1');
       const at = new V().copy(${at}), to = fight.town.flight.position.clone(); to.lerp(fight.cruiser.flight.position, ${1 - down});
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`])),
+  // A great satellite of the Hegemony's over the planet you attack (sim/rivalsat.js), filling the view, its wave about it.
+  rivalsat: `if (!sw.jumpToSector(12, { territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, planet: true, spaceWaves: 2, boss: null, capital: null, battle: null, sectorSeed: 4245 })) throw new Error('no sector');
+    { const { sim } = sw, c = sim.rivalSat, f = sim.player.flight, M = sw.gfx.camera.matrix.constructor, V = f.position.constructor; if (!c) throw new Error('no satellite'); sim.invincible = true; sw.advance(16);
+      f.position.copy(new V(-130, 90, -300).applyQuaternion(c.flight.quaternion).add(c.flight.position)); f.velocity.set(0, 0, 0); f.throttle = 0; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   // …and a siege of it as the most of them are up: raiders, two dropships, the cruiser and your base's ships, all before you.
   overcairnfull: `if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = fight.way.clone().multiplyScalar(-420).add(new V(0, 120, 0)); sim.invincible = true;
