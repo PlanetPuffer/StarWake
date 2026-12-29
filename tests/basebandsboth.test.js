@@ -16,8 +16,8 @@ const fro = flown('to and fro', 'away', BASES.full, 24, ['between']), froSiege =
 const STAYS = ['ground', 'above', 'up', 'once'], WAYS = [...STAYS, 'between'], usual = flown('usual', 'average', usualAt, 12, WAYS), sieges = flown('siege', 'average', usualAt, 12, STAYS, { size: 'siege' });
 const full = flown('full', 'average', BASES.full, 12, ['ground', 'above', 'up']), weak = flown('weak', 'weak', usualAt, 24, ['ground', 'above', 'up', 'between']);
 
-// The owner: "if all is bought, then we need to make it win 18-20 fights without me" (of 24), and a siege 10 to 14. Below at sector 8 an assault is held 22 times of 24, which was accepted for now (29 December 2026): that one alone may be held oftener.
-for (const [way, sector, all] of alone) test(`everything built and the pilot not firing, ${way}, wins 18 to 20 assaults of 24 at sector ${sector}`, () => { atLeast(all(), won, 0.67); atMost(all(), won, way === 'ground' && sector === 8 ? 0.98 : 0.92); });
+// The owner: "if all is bought, then we need to make it win 18-20 fights without me" (of 24), and a siege 10 to 14.
+for (const [way, sector, all] of alone) test(`everything built and the pilot not firing, ${way}, wins 18 to 20 assaults of 24 at sector ${sector}`, () => { atLeast(all(), won, 0.67); atMost(all(), won, 0.92); });
 for (const [way, sector, all] of siege) test(`…and, ${way}, 10 to 14 sieges of 24 at sector ${sector}`, () => { atLeast(all(), won, 0.33); atMost(all(), won, 0.67); });
 
 test('a pilot who crosses every 40 s and does nothing else is never better off for it', () => {
@@ -60,8 +60,8 @@ test('a weak pilot over the usual base loses at most one thing more than skippin
 
 const GUNS = ['pulse', 'scatter', 'rail'], HULLS = Object.keys(SHIPS);
 const stock = STAYS.map((way) => sample(`stock ${way}`, HULLS.flatMap((hull, i) => GUNS.map((gun, k) => ({ hull, gun, seed: 101 + 3 * i + k }))), (key) => flyBaseFight({ kind: 'both', way, hands: 'good', sector: 8, level: 1, base: usualAt(8), ...key })));
-// (80 in 100 are asked. 33 fights a way move 7 in 100 by chance alone, the 132 of all four 3.5: twice that is left under each.)
-test('a good pilot in the stock ships, each with each first gun, wins 80 in 100 assaults over the usual base, whichever way', () => {
+// (At sector 8 they are asked for 70 in 100, as in tests/basebandsstock.test.js. All four ways together are held over that; the 33 fights of one way alone move 8 in 100 by chance.)
+test('a good pilot in the stock ships, each with each first gun, wins 70 in 100 assaults over the usual base at sector 8, whichever way', () => {
   for (const all of stock) atLeast(all(), won, 0.66);
   atLeast(stock.flatMap((all) => all()), won, 0.73);
 });

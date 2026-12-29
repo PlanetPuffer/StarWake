@@ -407,6 +407,18 @@ test('what stands is as you left it when you come back: a hurt gun and wall, a r
   assert.equal(sim.baseFight.posts.lit('west'), false);
 });
 
+test('a rig whose last charge is gone is spent for good: it mends nothing more each time you come down', () => {
+  const o = { base: BASES.full, seed: 1 }, rigs = (s) => s.baseFight.guns.guns.filter(({ ship }) => ship.role === 'repairrig').map(({ ship }) => ship.ai);
+  let sim = begun(o);
+  fly(sim, 1);
+  sim = crossed(crossed(sim, o, (both) => { for (const at of Object.keys(both.rigs)) both.rigs[at] = 0; both.tower = 0.45; }), o);
+  const was = sim.baseFight.towerShare();
+  fly(sim, 25);
+  assert.equal(rigs(sim).length, 2);
+  assert.ok(rigs(sim).every(({ left, mode }) => left === 0 && mode === 'spent'), JSON.stringify(rigs(sim).map(({ left, mode }) => [left, mode])));
+  assert.ok(sim.baseFight.towerShare() <= was + 1e-9, `${sim.baseFight.towerShare()}, not ${was}`);
+});
+
 test('the rigs mend the tower while you are above as they do below, a charge at a time, and never more than they have', () => {
   const o = { base: BASES.full, seed: 1 };
   const sim = begun({ ...o, above: true, quiet: true });

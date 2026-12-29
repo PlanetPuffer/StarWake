@@ -171,7 +171,7 @@ export function standsKept(t, { guns, standing, domes }) {
 export function standsAgain({ t, stood, rigs }, { guns, standing, domes }) {
   for (const { at, ship } of [...guns, ...standing.map((ship) => ({ at: ship.stand.at, ship }))]) {
     if (at in stood.hulls) ship.dmg.hull = ship.dmg.hullMax * stood.hulls[at];
-    if (at in rigs) ship.ai.left = rigs[at];
+    if (at in rigs) Object.assign(ship.ai, { left: rigs[at], ...(rigs[at] === 0 && { mode: 'spent', spent: 1 }) }); // (one with none left has fallen still: made anew, it would find one more)
     if (at in stood.domes) recover(Object.assign(domes.find((d) => d.sources[0].id === ship.id), stood.domes[at]), t - stood.t, false);
   }
 }
