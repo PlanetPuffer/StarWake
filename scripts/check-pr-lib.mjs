@@ -200,15 +200,17 @@ export function surfaceTests(sources) {
  * that import a changed file, first the short ones (as in the quick step), then the changed, then the nearest: a changed file
  * counts for less the more tests import it. Those that `times` puts over RELATED_SECONDS, the curves and the timing tests
  * are only named (`slow`), but not those of `always`, which run before the others (check-pr puts walkerTests among them).
+ * Those of `naming` (see namingTests), imported or not, come next after `always`, in their own order.
  */
-export function relatedTests(sources, changed, changedTests, times, surface = [], always = []) {
+export function relatedTests(sources, changed, changedTests, times, surface = [], always = [], naming = []) {
   const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f))
     .map(([f, text]) => ({ f, hits: new Set(imports(text, posix.dirname(f)).filter((i) => changed.includes(i))) })).filter((t) => t.hits.size);
   const near = ({ hits }) => [...hits].reduce((sum, i) => sum + 1 / importers.filter((t) => t.hits.has(i)).length, 0);
   const short = (f) => f in times && lengthOf(times[f]) < QUICK_SECONDS;
-  const nearness = new Map([...[...surface, ...always].map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
+  const nearness = new Map([...[...surface, ...always, ...naming].map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
   const must = (f) => surface.includes(f) || always.includes(f); // all of them run, however long that takes: so before the others
-  const found = [...nearness].sort(([a, x], [b, y]) => must(b) - must(a) || short(b) - short(a) || (x === y ? a.localeCompare(b) : y - x)).map(([f]) => f);
+  const rank = (f) => (naming.includes(f) ? naming.indexOf(f) : naming.length);
+  const found = [...nearness].sort(([a, x], [b, y]) => must(b) - must(a) || rank(a) - rank(b) || short(b) - short(a) || (x === y ? a.localeCompare(b) : y - x)).map(([f]) => f);
   const slow = found.filter((f) => !always.includes(f) && (isSlow(f) || (f in times && lengthOf(times[f]) > RELATED_SECONDS)));
   return { run: found.filter((f) => !slow.includes(f)), slow };
 }
@@ -282,6 +284,62 @@ function readersOf(sources, names) {
     }
   }
   return found;
+}
+
+/** The tables of the game's roles, bosses and items, by the export that holds each: a row's key is the thing's name. */
+export const NAMED_TABLES = Object.freeze({ ROLE_STATS: 'src/sim/ai.js', BOSS_PHASES: 'src/sim/boss.js', ITEMS: 'src/sim/arsenal.js', STRUCTURES: 'src/gen/sites.js' });
+
+/** The rows of the table `name` of the module `source`, as `{ key, from, to }` (lines from 1). */
+function rows(source, name) {
+  const table = exportsOf(source).get(name);
+  if (!table) return [];
+  const lines = source.split('\n'), out = [];
+  for (let at = table.from; at < table.to; at++) {
+    const key = /^ {2}'?([\w-]+)'?\s*:/.exec(lines[at])?.[1];
+    if (key) out.push({ key, from: at + 1, to: table.to });
+    if (key && out.length > 1) out.at(-2).to = at;
+  }
+  return out;
+}
+
+/**
+ * The roles, bosses and items whose numbers or fight a PR changes: those of NAMED_TABLES with a line of `changes` (see
+ * parseDiff) in their row, comments aside, and those a changed file of src/sim is named after: exactly, or, a boss,
+ * whose fight takes several files, by the start of its name (stormfortfight.js: stormfort; droneship.js is no drone's).
+ * `base(path)` and `head(path)` give a file's text.
+ */
+export function changedKeys(base, head, changes) {
+  const out = new Set(), all = new Set(), split = new Set();
+  const code = changes.filter((c) => !COMMENT.test(c.text));
+  for (const [name, path] of Object.entries(NAMED_TABLES)) {
+    const was = rows(base(path), name), is = rows(head(path), name);
+    for (const { key } of is) {
+      all.add(key);
+      if (name === 'BOSS_PHASES') split.add(key);
+    }
+    for (const c of code.filter((c) => c.file === path)) {
+      const row = (c.sign === '-' ? was : is).find((r) => c.line >= r.from && c.line <= r.to);
+      if (row) out.add(row.key);
+    }
+  }
+  for (const c of code) {
+    const file = /^src\/sim\/(\w+)\.js$/.exec(c.file)?.[1];
+    const own = file && (all.has(file) ? file : [...split].filter((key) => file.startsWith(key)).sort((a, b) => b.length - a.length)[0]);
+    if (own) out.add(own);
+  }
+  return [...out].sort();
+}
+
+/**
+ * The tests of `sources` (`{path: text}`) that name one of `keys` in their text, as such a test may set it against another:
+ * those not named after one of them first (a comparison is rarely in a thing's own tests), then by how few name the key.
+ */
+export function namingTests(sources, keys) {
+  const readers = keys.map((key) => Object.keys(sources).filter((f) => new RegExp(`(?<![\\w$])${key}(?![\\w$])`).test(sources[f])));
+  const score = new Map();
+  for (const files of readers) for (const f of files) score.set(f, (score.get(f) ?? 0) + 1 / files.length);
+  const own = (f) => keys.some((key) => basename(f).startsWith(key));
+  return [...score.keys()].sort((a, b) => own(a) - own(b) || score.get(b) - score.get(a) || a.localeCompare(b));
 }
 
 /**
@@ -361,13 +419,13 @@ export function slowRun(root, branch, head, files, run = spawnSync) {
   return [`on GitHub: ${got.status === 0 ? `all ${files.length} passed` : `FAILED (exit ${got.status})`}; output ${log}`, ...failed];
 }
 
-/** The test `files` by their short names after `why`, in at most three lines of the report, how many more there are at the end; none for none. */
-export function named(why, files) {
+/** The test `files` by their short names after `why`, in at most `most` lines of the report, how many more there are at the end; none for none. */
+export function named(why, files, most = 3) {
   const lines = files.length ? [`${why}: ${files.length}:`] : [];
   for (const [i, f] of files.entries()) {
     const name = basename(f, '.test.js'), more = ` and ${files.length - i} more`;
     if (lines.at(-1).length + name.length + more.length + 4 > WIDTH) {
-      if (lines.length === 3) return [...lines.slice(0, 2), lines[2] + more];
+      if (lines.length === most) return [...lines.slice(0, -1), lines.at(-1) + more];
       lines.push('  ');
     }
     lines[lines.length - 1] += ` ${name}`;

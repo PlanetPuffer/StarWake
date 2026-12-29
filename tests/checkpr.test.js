@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun, walkerTests, exportsOf } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, changedKeys, namingTests, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun, walkerTests, exportsOf } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -287,4 +287,23 @@ test('every test that makes a surface is run, before the others and past the tim
   let clock = 0;
   const ran = await runWithin(['a', 'b', 'c', 'd'], (f) => { clock += 1; return f; }, { slots: 1, until: 1, must: ['a', 'b', 'c'], now: () => clock });
   assert.deepEqual(ran, { results: ['a', 'b', 'c'], left: ['d'] });
+});
+
+test('the tests that name a boss, role or item the PR changes run first, a comparison before its own tests', () => {
+  const boss = (organ, fort) => `export const BOSS_PHASES = Object.freeze({\n  organ: Object.freeze([${organ}]),\n  stormfort: Object.freeze([\n    ${fort},\n  ]),\n  maelstrom: 1,\n});\n`;
+  const items = "export const ITEMS = {\n  'rail-gun': { damage: 2 },\n  pulse: { damage: 1 },\n};\n";
+  const roles = "export const ROLE_STATS = {\n  drone: { hull: 1 },\n};\n";
+  const at = (fort, rail) => (p) => ({ 'src/sim/boss.js': boss(1, fort), 'src/sim/arsenal.js': items.replace('2', rail), 'src/sim/ai.js': roles }[p] ?? '');
+  const line = (file, sign, n, text) => ({ file, sign, line: n, text });
+  assert.deepEqual(changedKeys(at(1, 2), at(2, 2), [line('src/sim/boss.js', '-', 4, '    1,'), line('src/sim/boss.js', '+', 4, '    2,')]), ['stormfort']);
+  assert.deepEqual(changedKeys(at(1, 2), at(1, 3), [line('src/sim/arsenal.js', '+', 2, "  'rail-gun': { damage: 3 },")]), ['rail-gun']);
+  assert.deepEqual(changedKeys(at(1, 2), at(1, 2), [line('src/sim/boss.js', '+', 3, '  // the organ'), line('src/sim/organfight.js', '+', 9, 'const x = 1;'),
+    line('src/sim/stormcloud.js', '+', 1, 'calm: 1'), line('src/render/organview.js', '+', 1, 'x'), line('src/sim/droneship.js', '+', 1, 'x')]), ['organ'], 'by its own file of the sim, comments aside; a role only by its whole name');
+  const sources = { 'tests/stormfort.test.js': "spawn('stormfort')", 'tests/stormfortfight.test.js': 'BOSS_PHASES.stormfort', 'tests/organfight.test.js': "['organ', 'stormfort']", 'tests/other.test.js': 'stormforts' };
+  const naming = namingTests(sources, ['stormfort']);
+  assert.deepEqual(naming, ['tests/organfight.test.js', 'tests/stormfort.test.js', 'tests/stormfortfight.test.js']);
+  const near = { ...sources, 'tests/near.test.js': "import '../src/sim/boss.js';" }, times = { 'tests/near.test.js': 2, 'tests/organfight.test.js': 32, 'tests/stormfort.test.js': 90 };
+  assert.deepEqual(relatedTests(near, ['src/sim/boss.js'], [], times, [], [], naming), {
+    run: ['tests/organfight.test.js', 'tests/stormfortfight.test.js', 'tests/near.test.js'], slow: ['tests/stormfort.test.js'] });
+  assert.equal(named('compares', Array.from({ length: 90 }, (_, i) => `tests/quitelongname${i}.test.js`), 6).length, 6);
 });
