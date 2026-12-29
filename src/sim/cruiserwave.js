@@ -85,7 +85,7 @@ export function createWaveCruiser(world) {
   /**
    * The cruiser `design` jumps in from the way of `from` (a direction from the middle; see ring.js wayIn), of wave `wave` (null: of none). Null with a cruiser or a battle here.
    * With a `errand` (basespace.js) it hunts nobody: from `errand.from` it makes for `errand.place` at `errand.pace`, holds there with `errand.up` over it, and fires its gun on
-   * `errand.mark`, the first shot `errand.first` s after it is here, its small guns resting `errand.rests` times as long between their shots; each that lands is `errand.landed(c)`. `errand.every`: s between two of them, where it is not a battle's; `errand.shots`: how many it has, and once the last has gone, or its gun, `errand.out()`.
+   * `errand.mark`, the first shot `errand.first` s after it is here, its small guns resting `errand.rests` times as long between their shots; each that lands is `errand.landed(c)`. `errand.every`: s between two of them, where it is not a battle's; `errand.shots`: how many it has, and once the last has gone, or DISARMED s after its gun is broken (`errand.disarmed()` as it is), `errand.out()`.
    * `errand.again`: it has been here before (baseboth.js): in its place at once, untold, with the `hull` and `parts` (shares, by the part's name; 0: gone) it had. `hull`: so many times as tough. What it is worth is its errand's to say.
    */
   function stand(design, from, { wave = null, palette, errand = null, hull = 1 }) {
@@ -307,8 +307,11 @@ export function createWaveCruiser(world) {
   function stepErrand(c, dt) {
     const { every = GREAT_GUN.every, shots = Infinity } = c.errand, gone = c.shots + c.spoilt;
     const gun = errandGun(c), up = c.alive && gun.alive;
-    if (c.alive && !gun.alive) c.disarmed += dt;
-    if (!c.volley && (gone >= shots || (c.errand.out && c.disarmed >= DISARMED))) return void c.errand.out();
+    if (c.errand.out && c.alive && !gun.alive) {
+      if (c.disarmed === 0) c.errand.disarmed();
+      c.disarmed += dt;
+    }
+    if (!c.volley && (gone >= shots || c.disarmed >= DISARMED)) return void c.errand.out();
     const laid = c.volley?.shells[0].state === 'laid';
     if (up) {
       if (laid && isSpoiled(c, gun)) return void spoil(c, gun, every);

@@ -89,7 +89,8 @@ const ABOVE_SAYS = Object.freeze({
   next: (ev) => ['bad', `NEXT MARK: ${markedName(ev)}`],
   lost: () => ['good', 'MARKER DOWN · ITS SHOT IS LOST'],
   lands: (ev) => (ev.dome ? ['good', 'THE DOME TOOK THE SHOT · IT IS DOWN'] : null),
-  leaves: (ev, name) => ['good', `THE ${name} IS OUT OF SHOTS · IT TURNS AWAY`],
+  disarmed: (ev, name) => ['good', `THE ${name}'S ${ev.design === 'vigil' ? 'LENS' : 'BREECH'} IS BROKEN · IT TURNS AWAY`],
+  leaves: (ev, name) => (ev.armed === false ? null : ['good', `THE ${name} IS OUT OF SHOTS · IT TURNS AWAY`]), // (its gun broken, that was said)
 });
 /** What goes on in the place of the attack you have just left (baseboth.js), as you come to the other. */
 function crossedSays({ to, vehicles, drops, design, shots, here }) {
@@ -99,7 +100,7 @@ function crossedSays({ to, vehicles, drops, design, shots, here }) {
   return shots === 0 ? news('good', 'THE SKY IS CLEAR OF THEIR CRUISER') : news('bad', here ? `THE ${name} IS STILL UP THERE · ${n(shots, 'SHOT')} LEFT` : `A ${name} IS ON ITS WAY`);
 }
 /** …each in the place of the one before it of its kind, and of no other said in the same step. */
-const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser above', next: 'its mark', marks: 'its mark', lost: 'its shot', lands: 'its shot' });
+const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser above', disarmed: 'cruiser above', next: 'its mark', marks: 'its mark', lost: 'its shot', lands: 'its shot' });
 function aboveSays(ev) {
   const said = ABOVE_SAYS[ev.what]?.(ev, CRUISER_PLANS[ev.design].name.toUpperCase());
   return said ? { news: news(...said, { key: ABOVE_KEYS[ev.what] }) } : null;

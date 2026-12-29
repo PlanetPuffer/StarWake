@@ -169,7 +169,13 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
       emit({ type: 'baseStruck', from: c.id, design: c.design, pos: CAIRN.clone(), left: CRUISER.shots - hits });
       if (hits >= CRUISER.shots) fallen();
     },
-    ...(both && { every: ABOVE.every, shots: shotsLeft(both), out() { world.cruiserLeaves(); emit({ type: 'cruiserAbove', what: 'leaves', design: CRUISER_OF[by] }); } }),
+    ...(both && { every: ABOVE.every, shots: shotsLeft(both), disarmed: () => emit({ type: 'cruiserAbove', what: 'disarmed', design: CRUISER_OF[by] }),
+      out() {
+        const armed = errandGun(cruiser).alive;
+        world.cruiserLeaves();
+        emit({ type: 'cruiserAbove', what: 'leaves', design: CRUISER_OF[by], armed });
+      },
+    }),
   };
   function fallen() {
     over = 'fell';
