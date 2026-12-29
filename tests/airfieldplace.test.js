@@ -50,4 +50,3 @@ test('its ground is level, clear of the other sites, the start and the edge, and
     for (const prop of sim.props ?? []) assert.ok(flat(prop.pos ?? prop, field.e.flight.position) > 60, `${label}: a rock on it`);
   }
 });
-

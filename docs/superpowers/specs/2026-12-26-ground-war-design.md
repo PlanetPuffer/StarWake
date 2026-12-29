@@ -1462,8 +1462,17 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **What each looks like** (`src/render/warland.js`). *Lava*: the crust is shelled to pale ash, and its glowing cracks are gone but at the bottom of the greatest pits, which went through it; black plates round them, and one clod in five of a shell's earth is molten. *Ice*: trodden snow with dark blue ruts and pits, slabs of blue ice thrown out of them, white dust.
   *Rocky*: pale broken stone, blocks round the pits, and neither grass nor moss where the ground is torn. The plates are in the draw of the traps. The planets' skies are as they were. The desert and the forest look as before.
   *(Ruling: section 3c wants nothing that is only drawn blue or orange within the strip. The pits are a dull, dark red and never move, the molten clods darken as they fall, the slabs are paler than the Compact's blue and give no light. What can hit you is still the brightest thing there.)*
-- **As hard as on the desert.** `warfight`, average hands, @WARFIGHT@
-  A rocky world was harder at first, 133 wins of 160: ridges close to the strip shut a pilot in. So the ridges were moved off (the 600 above), not the band. `tests/frontbandsgrounds.test.js` holds a small sample of each.
+- **As hard as on the desert.** `warfight`, average hands, 20 battles a row (40 for the desert and rock):
+
+| | Won | Your army's share of their force, mean of the eight rows |
+|---|---|---|
+| Desert | 299 of 320 | 53% |
+| Lava | 155 of 160 | 55% |
+| Ice | 153 of 160 | 55% |
+| Rocky | 293 of 320 | 50% |
+
+  The army's share is over section 10's half on the new grounds as on the desert (the miss recorded above): it is no worse there, and the new test does not ask for it. Weak hands won 68 of 80 on lava and 70 of 80 on ice; weak hands on rock, and strong ones, were not measured.
+  A rocky world was harder at first, 133 wins of 160 where the desert has 152 on the same seeds (144 since): ridges close to the strip shut a pilot in. So the ridges were moved off (the 600 above), not the band. `tests/frontbandsgrounds.test.js` holds a small sample of each.
 - **Walkers on their own have left rocky ground and ice too** (`GROUNDS` in `walkerpath.js`); forests keep theirs. An airfield and a lone walker no longer meet, so the test of that pair is gone.
 - **How often** (`groundruns`, 1,500 runs, both navies alike; no odds are changed here):
 
