@@ -183,7 +183,7 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 - **Heard and said** (`src/audio/bargeear.js`, `messages.js`): a siren as the hatch opens, the windows' whine as they light, the drums coughing alight on the rack; each its own, over by the time it can hurt. One line each in the comms, shorter after the first
   time. Nothing in the middle of the screen.
 - **Her end**: the drums go with her at once, and no fire is left over the store or the jump; not another window fires.
-- **Her length**, full kits: 40 to 59 s, stock 79 and 88, with 1,800 of hull and 2,200 from sector 8.
+- **Her length**, `bossfights.mjs`, 2 seeds at sectors 4 and 8: full kits 40 to 61 s (acid 61 at sector 4, the arc gun 61 at 8, the rest 58 or under), stock 79 and 88, with 1,800 of hull and 2,200 from sector 8.
 - **A frame** at 1728x1000, ratio 2: 5.8 ms on High and 2.2 on Low with her line out and her broadside in the air, 6.5 and 2.3 with your eye among six fires (whole and quiet, 5.8 and 2.3; 12 is the most). No frame is late as the first line, broadside or fire
   drums come (`bossframes`, High and Low). Every other fight is the same to the last bit (`simtrace`).
 - **Rocks**: in 20 real sectors with nobody shooting, 4 of 132 in the line were lost to rocks on their way at you, and no line broke up for it.
