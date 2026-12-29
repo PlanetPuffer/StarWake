@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun, walkerTests } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun, walkerTests, exportsOf } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -139,6 +139,11 @@ test('the exported names a change touches: a table that grew, a name that is gon
     { file: 'src/a.js', sign: '+', line: 9, text: 'function own() { return 0; }' }];
   assert.deepEqual(changedExports(base, head, changes).map((n) => `${n.name} ${n.gone} ${n.table}`),
     ['RADIUS false true', 'GONE true false', 'f false false']);
+});
+
+test('a table frozen through a helper is a table too, and a call of another kind is not', () => {
+  const found = exportsOf(['export const A = deepFreeze({', '});', 'export const B = freezeRows({', '});', 'export const C = Object.freeze([', ']);', 'export const D = make({', '});'].join('\n'));
+  assert.deepEqual([...found].map(([name, d]) => `${name} ${d.table}`), ['A true', 'B true', 'C true', 'D false']);
 });
 
 test('the longer tests a change bears on: a name gone first, then a walked table, then the rarer name; quick and run ones left out', () => {

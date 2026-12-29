@@ -216,7 +216,7 @@ export function relatedTests(sources, changed, changedTests, times, surface = []
 const DECLARED = /^(export\s+)?(?:default\s+)?(?:async\s+)?(?:const|let|var|class|function)\b\s*\*?\s*([A-Za-z_$][\w$]*)/;
 const TOP = /^(?:export|import|const|let|var|class|function|async|\/\/|\/\*)\b|^\/[/*]/;
 
-/** The exported declarations of a module, by name: the lines each takes, and whether it is a table (an object or array written out). */
+/** The exported declarations of a module, by name: the lines each takes, and whether it is a table (an object or array written out, frozen or not). */
 export function exportsOf(source) {
   const lines = source.split('\n'), found = new Map();
   const listed = new Set([...source.matchAll(/^export\s*\{([^}]*)\}(?!\s*from)/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim().split(/\s+as\s+/)[0])));
@@ -225,7 +225,7 @@ export function exportsOf(source) {
     if (!m || (!m[1] && !listed.has(m[2]))) continue;
     let to = i + 1;
     while (to < lines.length && !TOP.test(lines[to])) to += 1;
-    found.set(m[2], { from: i + 1, to, table: /=\s*(?:Object\.freeze\(\s*)?[[{]/.test(line) });
+    found.set(m[2], { from: i + 1, to, table: /=\s*(?:(?:Object\.)?\w*[fF]reeze\w*\(\s*)?[[{]/.test(line) });
   }
   return found;
 }
