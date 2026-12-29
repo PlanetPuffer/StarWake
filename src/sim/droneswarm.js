@@ -578,6 +578,8 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
 
   // ---- its guns
   const fit = (i) => state[i] === 1 && thrown[i] <= 0;
+  /** Whether drone `i` is stunned, by an EMP: thrown for longer than any hit throws one. */
+  const stunned = (i) => thrown[i] > S.thrown * 1.5;
 
   /** Drone `i` fires `bolt` along `dir`. */
   function shoot(i, dir, bolt) {
@@ -786,10 +788,10 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     say('drop', pos);
   }
 
-  /** Whether a drone of `F`'s, none thrown or stunned off its place, is within `near` of ship `e`'s hull. */
+  /** Whether a drone of `F`'s, not stunned, is within `near` of ship `e`'s hull. */
   function crewed(e, near, F) {
     const p = e.flight.position, reach = e.radius + near, n = gather(p.x, p.y, p.z, reach);
-    for (let k = 0; k < n; k++) if (fit(found[k]) && formOf[wing[found[k]]] === F && gap2(found[k], p.x, p.y, p.z) < reach * reach) return true;
+    for (let k = 0; k < n; k++) if (state[found[k]] === 1 && !stunned(found[k]) && formOf[wing[found[k]]] === F && gap2(found[k], p.x, p.y, p.z) < reach * reach) return true;
     return false;
   }
 
@@ -853,7 +855,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       if (state[i] !== 1 || formOf[wing[i]] !== F) continue;
       const u = drillAlong(j * wings + kIn[w], counts[w] * wings);
       tell[i] = Math.max(tell[i], tells(u));
-      if (u < S.drill.point && thrown[i] <= 0) n++;
+      if (u < S.drill.point && !stunned(i)) n++;
     }
     return n;
   }
@@ -1269,6 +1271,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   /** It comes round on its mark and drives through where that will be. */
   function stepDrive(dt) {
     const W = s.ship, D = S.ship.drive, was = W.lay, u = (W.lay += dt) / W.tells;
+    if (W.meant !== player && s.mark !== W.meant) return over(); // the wingman it was for is gone: never on at another with no sign
     for (let j = 0; j < W.slots.length; j++) {
       const i = W.manned[j], { burn, down } = W.slots[j];
       if (i >= 0 && fit(i) && (burn || Math.abs(((W.lay / 0.9) % 1) - (1 - down)) < 0.09)) tell[i] = Math.max(tell[i], burn ? Math.min(1, u) : 0.8); // a light runs up her, stern to bow
@@ -1425,7 +1428,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   /** Ramming drone `i` a step on: lit, it turns its nose on its mark; diving, it holds its line, led to where its mark was going. */
   function fly(i, dt) {
     const R = S.ram;
-    if (thrown[i] > S.thrown * 1.5) { adrift(i, rng.range(0.6, 1.4)); return; } // an EMP: loose for good
+    if (stunned(i)) { adrift(i, rng.range(0.6, 1.4)); return; } // an EMP: loose for good
     if (dive[i] === 0) {
       const b = bursts.find((x) => x.drones.includes(i));
       const d = Math.exp(-2.2 * dt);
@@ -1503,7 +1506,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     C.on = 0;
     for (let k = C.drones.length - 1; k >= 0; k--) {
       const i = C.drones[k];
-      if (state[i] === 6 && thrown[i] > S.thrown * 1.5) adrift(i, rng.range(0.6, 1.4)); // an EMP
+      if (state[i] === 6 && stunned(i)) adrift(i, rng.range(0.6, 1.4)); // an EMP
       if (state[i] === 6) C.on++;
       else if (state[i] !== 5) C.drones.splice(k, 1);
     }
@@ -1526,7 +1529,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   /** Drone `i`, coming to clamp on, a step on: it blinks, then flies at its ship, and takes hold where it meets it. */
   function flyClamp(i, dt) {
     const L = S.latch, C = clamps, f = C.who.flight;
-    if (thrown[i] > S.thrown * 1.5 || (dive[i] -= C.t > 0 ? 0 : dt) <= 0 || !C.who.alive || (C.who.unseen && C.t <= 0)) { adrift(i, rng.range(0.6, 1.4)); return; }
+    if (stunned(i) || (dive[i] -= C.t > 0 ? 0 : dt) <= 0 || !C.who.alive || (C.who.unseen && C.t <= 0)) { adrift(i, rng.range(0.6, 1.4)); return; }
     _a.copy(f.position).sub(droneAt(i, _p));
     const d = _a.length();
     if (C.t > 0) { // out of its place, its lights blinking

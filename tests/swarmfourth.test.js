@@ -338,6 +338,19 @@ test('it goes for your squadmates too: whom, is asked afresh for each attack', (
   assert.ok(whom.length > 6 && yours > 1 && yours < whom.length, `${yours} of ${whom.length} yours`);
 });
 
+test('the wingman it drives at gone, it breaks off: never on at you with no warning', () => {
+  const sim = squadronSim({ number: 8, wing: 4, mates: 4, seed: 5 });
+  sim.invincible = true;
+  sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
+  const t = third({ sim }), { s } = t;
+  built(t);
+  t.until(() => s.ship.act === 'drive' && s.ship.meant !== sim.player, 240);
+  s.ship.meant.alive = false;
+  t.step({ throttle: 0 });
+  t.step({ throttle: 0 });
+  assert.notEqual(s.ship.act, 'drive');
+});
+
 test('worn thin, it still has more than one thing to do, and never the same three times running', () => {
   const t = third(), { s } = t, acts = [];
   built(t);

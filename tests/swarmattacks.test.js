@@ -111,6 +111,16 @@ test('its point shot away, the drill breaks up, whatever else of it is left', ()
   assert.notEqual(s.shape, 'drill');
 });
 
+test('one bolt into its point throws those round it about, and no more: it takes half its point shot away', () => {
+  const t = drilling(), { sim, s } = t;
+  t.run(D.tell + 0.1, { throttle: 0 });
+  const point = s.at.clone().addScaledVector(s.way, -10);
+  s.beam(point.clone().addScaledVector(s.right, 60), point.clone().addScaledVector(s.right, -60), 6, sim.player.id);
+  t.run(0.5, { throttle: 0 });
+  assert.equal(t.said('snaps').length, 0);
+  assert.equal(s.shape, 'drill');
+});
+
 test('an EMP over its point breaks the drill up, and it bites nobody with no drone near', () => {
   const t = drilling(), { s } = t;
   t.run(D.tell + 0.1, { throttle: 0 });
