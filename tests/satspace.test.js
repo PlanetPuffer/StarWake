@@ -226,9 +226,11 @@ test('…and a dropship\'s: a quarter of its hull a shot, never the last of it, 
 });
 
 test('left alone it picks for itself: the cruiser before a dropship, of what the base\'s own ships hit, and nothing of what only its own guns do', () => {
-  const f = fly({ base: withSat(4, BARE), sector: 8 }), { fight, sat, sim } = f, { cruiser } = fight;
+  const f = fly({ base: withSat(4, BARE), sector: 8 }), { fight, sat, sim } = f;
   let ship = null;
+  sat.dmg.hull = sat.dmg.hullMax *= 9; // (or their cruiser breaks it first)
   on(f, GREAT_SHOT.at[0] + GREAT_SHOT.waits + 1);
+  const { cruiser } = fight;
   on(f, 60, { until: () => (ship = fight.landings.find((k) => k.ship.alive && k.phase === 'crosses' && k.gone < 0.4 * k.long)?.ship) });
   on(f, 3, { each: () => { fight.takes(ship, sat.body.id); fight.takes(cruiser.vital[0], sat.body.id); } });
   assert.equal(its(f.events, 'fires').length, 0);
