@@ -443,6 +443,9 @@ const FULL_AIR = `{ const { sim } = sw, { air, theirs, field: { at } } = sim.gro
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
+  // The same in the Bloom's space, without and with the broken Gate in the sky (the story won), looking at where it hangs.
+  ...Object.fromEntries([['bloomspace', 0], ['skygate', 5]].map(([name, done]) => [name, SPACE('belt', 12, `const at = sw.sim.skyGate; if (at) { const f = sw.sim.player.flight, V = f.position.constructor; f.quaternion.setFromUnitVectors(new V(0, 0, -1), new V(...at)); sw.aim.reset(f.quaternion); sw.advance(2); }`,
+    `, territory: { kind: 'rival', sides: ['bloom'] }, voyage: { heard: ${4 * done}, done: ${done} }`)])),
   twoguns: SPACE('belt', 12, 'sw.input.fire = true; sw.advance(1);', ", voyage: { heard: 12, done: 3, rank: 6, opened: 0, openedIn: 0, waiting: [], relic: 'twoguns' }"), // the same with the story's two guns at your side, firing
   planet: SPACE('ringed', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.planets.reduce((a, b) => (a.radius / Math.hypot(...a.pos) > b.radius / Math.hypot(...b.pos) ? a : b)).pos'))),
   star: SPACE('corona', 6, `{ const s = sw.sim.plan.star, k = 1 - s.radius * ${STAR_HEAT_RANGE} / Math.hypot(...s.pos); ${FACE('{ x: s.pos[0] * k, y: s.pos[1] * k, z: s.pos[2] * k }', AT('s.pos'))} }`), // close by, at the edge of its heat

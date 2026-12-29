@@ -85,7 +85,7 @@ const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no ju
  * frees them.
  */
 function* buildSpaceWorld(sim, root, scene, gfx) {
-  const backdrop = createBackdrop(sim.plan.nebula, sim.seed);
+  const backdrop = createBackdrop(sim.plan.nebula, sim.seed, sim.skyGate);
   root.add(backdrop.object);
   yield;
   const { color, density } = sim.plan.fog ?? { color: 0, density: 0 };
