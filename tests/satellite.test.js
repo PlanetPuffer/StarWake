@@ -199,10 +199,10 @@ test('in space it is one draw, its dish going round; freed, nothing of it is lef
   assert.equal(root.children.length, 0);
 });
 
-test('its shapes are made in steps none of which is long, and kept', () => {
+test('its shapes are made in steps, a part of it each, and kept', () => {
   const steps = satelliteShape(4);
   let n = 0, got; for (;;) { got = steps.next(); if (got.done) break; n++; }
-  assert.ok(n > 10);
+  assert.ok(n > 30, `${n}`);
   assert.equal(inOneGo(satelliteShape(4)), got.value);
   assert.ok(shapeOf(4).k.size() < 26000 && shapeOf(4, false, false).k.size() < 8000);
 });

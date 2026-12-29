@@ -220,4 +220,5 @@ for a target four times a second in the foes' own list, no list made.
 - *(Ruling)* **It is no part of what stands at the base** (`standingOf`): a hit there or the tower's fall leaves it whole. Broken it is kept as an outpost is, `{ level, broken: true }`; there is no `fell`, as nothing makes it cheaper.
 - **The base's screen:** a dashed round place at the top left, off the land. Its lines are the most a panel's neighbours have.
 - **Debug:** Tab+I in flight, Shift+I in the dock; `starwake.satellite(level, broken)` for the tools.
-- **Figures:** GPUFIGURES
+- **Figures** (`gpuframe`, High, without and with level IV): Cairn's sky from the strip 6.4 and 6.4 ms, the attack on the ground seen the same way 6.5 and 6.6, the fight in space with it before you 5.6 and 5.6; `basefight` 7.3. So its 23,200 triangles stay. Made while loading, level IV in some 230 ms, no step over 28 (what the sky shows: 45, none over 7).
+  The attacks on Cairn are the same to the last bit as before it (`simtrace`, 12 of 12).

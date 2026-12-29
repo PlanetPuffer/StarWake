@@ -86,11 +86,11 @@ test('it never climbs into the cloud: far off it looks from lower down', () => {
 });
 
 let corners = null;
-/** Every corner of all that is built, whatever state the base is in. */
-const built = () => (corners ??= Object.values(BASE_STATES).flatMap((state) => Object.entries(piecesOf(state)).flatMap(([name, part]) => {
+/** Every corner of all that is built, whatever state the base is in; a piece that states share, once. */
+const built = () => (corners ??= [...new Map(Object.values(BASE_STATES).flatMap((state) => Object.entries(piecesOf(state)).map((piece) => [JSON.stringify(piece), piece]))).values()].flatMap(([name, part]) => {
   const { s } = drawPiece(name, part, bare);
   return Array.from({ length: s.pos.length / 3 }, (_, i) => [s.pos[3 * i], s.pos[3 * i + 1], s.pos[3 * i + 2]]);
-})));
+}));
 
 test('from nowhere it can reach is it under the land, or in or near anything built', () => {
   const terrain = createTerrain(BASE_PLAN), points = built().filter((p) => p[1] > LEVEL + 20);
