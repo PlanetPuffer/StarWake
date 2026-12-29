@@ -294,6 +294,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     setArms(stowed, glow) {
       for (const v of Object.values(variants)) v.hull.material.userData.u.uArms.value.set(glow?.r ?? 0, glow?.g ?? 0, glow?.b ?? 0, stowed);
     },
+    /** The share of its paint its hull gives off (`palette.fill` says it at first). */
+    setFill(fill) {
+      for (const v of Object.values(variants)) v.hull.material.userData.u.uFill.value = fill;
+    },
     /** A Devilfish's glow clinging to its skin (sim/damage.js `clung`), `left` seconds more: its edges burn green. */
     setClung(left) { clung = left; },
     /** Your violet self's light on its edges, as `near` as it has come (0 to 1: sim/starwakeagain.js). */

@@ -95,12 +95,12 @@ export const OBJECTIVES = Object.freeze({
     found: (t) => t.kind === 'open',
     won: null, lost: null,
   }),
-  // The last duel (starwakefight.js): one enemy, and you alone against it. On no card yet: a debug key hands it out.
+  // The story's last sector (voyageend.js), the fifth: the Gate with your squadron, then the duel, one enemy and you alone against it.
   starwake: Object.freeze({
-    share: 0, wingOdds: 0, wing: 0,
+    share: 0, wingOdds: 0, wing: 3,
     sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 1 }) }),
-    wingField: 0,
-    found: () => false,
+    wingField: 3,
+    found: (t) => t.kind === 'open',
     won: null, lost: null,
   }),
   // The last watch (lastwatch.js), the story's fourth: one enemy, and you alone against him.

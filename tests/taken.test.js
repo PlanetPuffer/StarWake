@@ -39,7 +39,7 @@ test('friends stand about you on the radar, all within its reach, under whatever
 test('it has a bar till it has stopped, under your own ship\'s name while that is taken', () => {
   const sim = starwakeSim(), { foe } = sim.starwake;
   foe.dmg.hull = 0.3 * foe.dmg.hullMax;
-  assert.equal(bossBar(sim).name, 'THE STARWAKE');
+  assert.equal(bossBar(sim).name, '???');
   assert.ok(Math.abs(bossBar(sim).hull - 0.3) < 1e-9);
   assert.equal(bossBar(sim, { name: true }).name, 'WAYFARER');
   assert.ok(bossBar(sim, { name: true }).ours);
