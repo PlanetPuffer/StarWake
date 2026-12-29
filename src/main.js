@@ -33,6 +33,7 @@ import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { createSim } from './sim/world.js';
+import { createTitleScene } from './render/titlescene.js';
 import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
 import { WALKERS } from './gen/walkerplan.js';
@@ -49,7 +50,7 @@ import { buyOwn, fixCapital, homeAfter, improveCapital, shipIn } from './sim/cap
 import { underHour } from './sim/basespace.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
-import { bankVoyage, endOf, endsStory, giveShip, voyageAfter, voyageFor } from './sim/voyage.js';
+import { bankVoyage, endOf, endsStory, giveShip, storyWon, voyageAfter, voyageFor } from './sim/voyage.js';
 import { boards } from './sim/voyageend.js';
 import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -292,6 +293,7 @@ function saveLoadouts() {
  */
 function show(next, made = null, place = null) {
   const last = view;
+  dropTitle();
   sim = next;
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
@@ -376,6 +378,23 @@ function* makeBackdrop() {
   return { sim: at, view: made };
 }
 
+let titleScene = null; // behind the title in place of your strip, once the story is won (render/titlescene.js)
+
+/** The Starwake out in the dark, in your side's paint, clear of the title's list of keys. */
+function raiseTitle() {
+  const { player } = createSim({ seed: 1, tuning, ship: shipStats(progress, GIVEN_SHIP), loadout: armedLoadout(progress, null, GIVEN_SHIP), bare: {} });
+  titleScene = createTitleScene(player, gfx);
+  drawTitle();
+}
+function drawTitle() {
+  const box = (of) => document.querySelector(of).getBoundingClientRect();
+  titleScene.draw({ right: box('#screen .keys').right, bottom: box('#screen-action').bottom });
+}
+function dropTitle() {
+  titleScene?.dispose();
+  titleScene = null;
+}
+
 /** Go on making it for a part of a frame, or (`hurry`) to the end; it comes into sight whole. */
 function raiseBackdrop(hurry = false) {
   if (!opening) return;
@@ -386,7 +405,8 @@ function raiseBackdrop(hurry = false) {
   }
   opening = null;
   show(step.value.sim, step.value.view, base);
-  frame(0, 1);
+  if (mode === 'title' && storyWon(progress.voyage)) raiseTitle();
+  else frame(0, 1);
   canvas.classList.add('shown');
 }
 
@@ -1195,6 +1215,7 @@ function keepEnd() {
 /** Aboard the Starwake: the run flies it from here as you own it, and the picks it comes with are kept as its own. */
 function flyGiven() {
   const r = boards(run, sim, progress);
+  if (!r) return;
   run = r.run;
   sim.armGiven(r.ship, r.loadout, r.consumables);
   loadouts = { ...loadouts, [run.ship]: loadouts[run.ship] ?? run.loadouts[run.ship] };
@@ -1208,6 +1229,7 @@ function openHangar(tab = 'shop') {
     screens.showSides(progress);
     return;
   }
+  if (titleScene) showBackdrop(); // your strip again, behind the hangar
   setMode('hangar');
   screens.hide();
   dock.open({ progress, loadouts, midRun: false, tab });
@@ -1617,7 +1639,8 @@ function setWatched(on) {
 
 /** Show the frozen frame again after something cleared the canvas or changed what it shows (resize, quality change). */
 function redrawIfStill() {
-  if (mode !== 'playing' && mode !== 'takeoff') view?.redraw();
+  if (titleScene) drawTitle();
+  else if (mode !== 'playing' && mode !== 'takeoff') view?.redraw();
 }
 
 /** "Strange sights", full or less, on every screen it changes. */

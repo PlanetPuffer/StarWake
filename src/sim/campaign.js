@@ -321,7 +321,7 @@ function moveLine(from, push) {
 }
 
 /**
- * Where a run that entered `sectors` sectors with `tally` (see tallySector) leaves a line that stood at `from` (all
+ * Where a run that entered `sectors` sectors (none it `skipped`: run.js skipTo) with `tally` (see tallySector) leaves a line that stood at `from` (all
  * from the side flown's view): `{ reasons, weight, push, to }`. `reasons` lists each mover it did, `{ key, count, move }`
  * (`move` its push, before the weight), then the pilots' (see pilotReasons: `pilots`, pushing whatever the run's
  * length, for they fought the whole front); `weight` is runWeight's, on the run's own movers; `push` the total; `to` the
@@ -411,7 +411,7 @@ export function bankWar(war, run, tally, met = {}, perks = NO_PERKS, fell = fals
     squadron: Object.fromEntries(was.sides.map((s) => [s, mergePick(was.squadron?.[s], rosters[s])])), // the dead leave it
   };
   const rivalLet = Object.values(met).filter((m) => m.let).length;
-  const shift = shiftOf(from, { ...tally, rivalDowned: downedByYou(met), rivalLet }, run.sector, pilotReasons(c, run.side), run.given ? GIVEN_PUSH : Infinity);
+  const shift = shiftOf(from, { ...tally, rivalDowned: downedByYou(met), rivalLet }, run.sector - (run.skipped ?? 0), pilotReasons(c, run.side), run.given ? GIVEN_PUSH : Infinity);
   const ours = run.side === c.sides[0];
   const view = (n) => (ours ? n : -n || 0);
   const path = [...c.path, view(shift.to)].slice(-PATH_MAX);

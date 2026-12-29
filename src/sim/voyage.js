@@ -55,6 +55,10 @@ export const giveShip = (voyage) => ({ ...voyage, ship: true });
 export const ENDS = Object.freeze(['compact', 'hegemony', 'bloom', 'none']);
 /** The ending of whoever flies for `side`. */
 export const endOf = (side) => (ENDS.includes(side) ? side : 'none');
+/** Whether the story is won in `voyage`: its last chapter done. From then the sky and the title show what it left. */
+export const storyWon = (voyage) => (voyage?.done ?? 0) >= SECTORS.length;
+/** Whether the story has ended, but not for `side`, whose ending you have not had: its last sector is offered again (storycard.js). */
+export const endLeft = (voyage, side) => storyWon(voyage) && !voyage.ends?.includes(endOf(side));
 /** The story's end: `voyage` with the ship yours and the ending of `side` had, once however often it is. */
 export const tookHome = (voyage, side) => ({ ...giveShip(voyage), ends: [...new Set([...(voyage.ends ?? []), endOf(side)])] });
 
@@ -113,10 +117,10 @@ const SECTORS = ['beacon', 'wound', 'standoff', 'lastwatch', 'starwake'];
 /** Whether `sim` is the story's last sector, won (voyageend.js); a debug key's duel is not. */
 export const endsStory = (sim) => sim.mix?.story === true && sim.mission?.won === true;
 
-/** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after. */
+/** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after; and its last sector won again is one more ending. */
 export function voyageAfter({ voyage: had, sector, side }, sim, out = CHAPTERS_OUT) {
   const now = sim.voyage, due = chapterDue(had, out), won = due !== null && sim.mission?.won === true && sim.mission.kind === SECTORS[due - 1] && (due < SECTORS.length || endsStory(sim));
-  const done = won ? { ...had, done: due } : had, voyage = won && due === SECTORS.length ? tookHome(done, side) : done;
+  const done = won ? { ...had, done: due } : had, voyage = endsStory(sim) && done?.done === SECTORS.length ? tookHome(done, side) : done;
   if (!voyage) return null;
   const on = { ...voyage, ...(sim.said?.length > 0 && { said: [...sim.said] }), ...sim.guardHelp?.carried };
   if (!now) return on;

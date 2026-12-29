@@ -94,7 +94,7 @@ export function createStarwakeFight(sim, foe, io) {
   const lostIn = new Float64Array(BUCKETS), said = new Set();
   const to = new Vector3(), goal = new Vector3(), rel = new Vector3(), nose = new Vector3(), yours = new Vector3(), side = new Vector3(), up = new Vector3(), escape = new Vector3(), aim = new Vector3(), was = new Vector3(), mark = new Vector3();
   const controls = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false, aim: null, drift: null };
-  const press = { held: false, target: you, candidates: [you], slow: sim.ship.lockSlow }, great = createGreat(), ending = createEnding(io.goesOn), rest = createRest(), eyes = new Vector3(), crown = new Vector3(), road = createRounds(rng.fork('the end of the road'), io.before);
+  const press = { held: false, target: you, candidates: [you], slow: sim.ship.lockSlow }, great = createGreat(), ending = createEnding(io.goesOn, io.again), rest = createRest(), eyes = new Vector3(), crown = new Vector3(), road = createRounds(rng.fork('the end of the road'), io.before);
   let changes = 0, wreck = null, jump = null, ways = null; // (the first and second of its three places, each while it lasts: starwakewreck.js, starwakejump.js; and what it does with that one's road)
   const gun = { main: null, second: null, next: null }, s = {
     outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,

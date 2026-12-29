@@ -25,9 +25,9 @@ import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, m
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
-import { crewsMend, guardComes, gunsFly } from './storyrelics.js';
+import { beginsAt, crewsMend, guardComes, gunsFly } from './storyrelics.js';
 import { lampOf } from './guardhelp.js';
-import { bankVoyage, dronesTame, launchVoyage, peaceKept, roadLit, voyageAfter, voyageHere } from './voyage.js';
+import { bankVoyage, dronesTame, launchVoyage, peaceKept, storyWon, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
@@ -849,7 +849,7 @@ export function planWaves(rng, s, environment = null, {
 export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null, base = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
-  return entering({
+  const run = {
     seed, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false,
     given: ship === GIVEN_SHIP, // the Starwake has flown in it, so its score is for a best of its own (see endRun)
@@ -913,8 +913,45 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     war: { line, ...NO_TALLY, pilots: cast, squadron, hires, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
     voyage: launchVoyage(voyage), // the story as this run has it (see voyage.js), or null
-  });
+  };
+  return entering(beginsAt(voyage) > 1 ? skipTo(run, beginsAt(voyage)) : run);
 }
+
+/**
+ * `run`, just made, at sector `at` with the ones before it `skipped`: nothing in them flown, cleared or paid. It has come by the
+ * cards an ordinary run would have been dealt, each taken by a draw of its own, so what it begins in and what it is dealt after have an ordinary run's odds.
+ */
+function skipTo(run, at) {
+  const ways = createRng(hashSeed(run.seed, 'berth'));
+  let on = { ...run, skipped: at - 1 };
+  while (on.sector < at) {
+    const card = ways.pick(routeCards(on));
+    on = { ...on, ...sectorOf(on, card), environment: environmentOf(on.sectorSeed), deadShip: deadShipAt(on, card) };
+  }
+  return on;
+}
+
+/** What `card` makes of `run`'s next sector, and what its route keeps count of. */
+const sectorOf = (run, card) => ({
+  planet: card.planet,
+  spaceWaves: card.spaceWaves ?? null,
+  boss: card.boss,
+  bossless: bosslessAfter(run, card),
+  twist: card.twist,
+  mix: card.mix,
+  territory: card.territory,
+  capital: card.capital,
+  capitalRaids: run.capitalRaids + (card.capital && card.capital !== RAIDED.bloom ? 1 : 0),
+  battle: card.battle ?? null,
+  arena: card.battle ? BATTLE_ARENA_RADIUS : ARENA_RADIUS, // a battle's arena is larger (see gen/scene.js)
+  lastBattle: card.battleOffered ? run.sector + 1 : run.lastBattle,
+  lastDuel: card.mix?.duel ? run.sector + 1 : run.lastDuel ?? 0,
+  route: [...run.route, card.index],
+  lastPlanet: routePlanet(run) ? run.sector : run.lastPlanet,
+  sector: run.sector + 1,
+  curveLag: (run.curveLag ?? 0) + (run.battle ? 1 : 0), // a battle holds the curve (see curveAfter)
+  sectorSeed: card.sectorSeed,
+});
 
 /**
  * The run's sector's place on the difficulty curve: its sector number less `run.curveLag`, the fleet battles flown
@@ -1068,33 +1105,17 @@ export function advanceRun(flown, sim, card) {
     rack: sim.rack?.guns ?? run.rack ?? null,
     plates: sim.player.plates,
     mastery: creditMastery(run, sim),
-    planet: card.planet,
-    spaceWaves: card.spaceWaves ?? null,
-    boss: card.boss,
-    bossless: bosslessAfter(run, card),
-    twist: card.twist,
-    mix: card.mix,
-    territory: card.territory,
-    capital: card.capital,
-    capitalRaids: run.capitalRaids + (card.capital && card.capital !== RAIDED.bloom ? 1 : 0),
-    battle: card.battle ?? null,
-    arena: card.battle ? BATTLE_ARENA_RADIUS : ARENA_RADIUS, // a battle's arena is larger (see gen/scene.js)
-    lastBattle: card.battleOffered ? run.sector + 1 : run.lastBattle,
-    lastDuel: card.mix?.duel ? run.sector + 1 : run.lastDuel ?? 0,
+    ...sectorOf(run, card),
+    ...halvedBy(run, sim),
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
     rescueCredits: run.rescueCredits + sim.rescue,
-    route: [...run.route, card.index],
-    lastPlanet: routePlanet(run) ? run.sector : run.lastPlanet,
     leg: trap ? 'trap' : card.leg ?? 'space',
     carry: null,
     snared: trap,
     deadShip: deadShipAt(run, card),
     afterEvent: Boolean(sim.space),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
-    sector: run.sector + 1,
-    curveLag: (run.curveLag ?? 0) + (run.battle ? 1 : 0), // a battle holds the curve (see curveAfter)
-    sectorSeed: card.sectorSeed,
     environment: sim.plan.environment,
     score: sim.score,
     kills: run.kills + sim.kills,
@@ -1234,6 +1255,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
       ...(roadLit(run.voyage) && { lit: true }),
       ...(dronesTame(run.voyage) && { tame: true }),
       ...(peaceKept(run.voyage) && { kept: true }),
+      ...(storyWon(run.voyage) && { gateBroken: true }),
       ...(crewsMend(run.voyage) && { mends: true }),
       ...(gunsFly(run.voyage) && { twoGuns: true }),
       ...(guardComes(run.voyage) && { lamp: lampOf(run.voyage) }),
@@ -1281,10 +1303,10 @@ const settled = (brood, sim, ends) => (brood ? { ...brood, members: settleBrood(
 /**
  * What the run brings a sector's radio (radio.js createRadio) and the facts its lines need (voices/facts.js): what was
  * heard before the run and in it, how often each mate has spoken, the front line at launch, what the run has met of the
- * pilots before this sector, its squadron's ids, and how many of them and of those hired it has lost.
+ * pilots before this sector, how many sectors it `skipped` (the berth), its squadron's ids, and how many of them and of those hired it has lost.
  */
-function airOf({ radio, war: { line, met = {}, squadron = NONE, hires = NONE, past } }) {
-  return { ...radio, ...past, line, met, squadron: squadron.map((m) => m.id), lost: [...squadron, ...hires].filter((m) => met[m.id]?.downed).length };
+function airOf({ skipped, radio, war: { line, met = {}, squadron = NONE, hires = NONE, past } }) {
+  return { ...radio, ...past, ...(skipped && { skipped }), line, met, squadron: squadron.map((m) => m.id), lost: [...squadron, ...hires].filter((m) => met[m.id]?.downed).length };
 }
 
 /**
@@ -1302,10 +1324,11 @@ function bankStock(stock, took, left, stowed) {
 /**
  * What the run has earned if it ended now in `sim`'s sector, by source: score ÷ 10 (rounded down), 100 per sector
  * cleared (the one in `sim` too, once cleared), the credit chips, what twists paid, what saved freighters paid, and your trade port for the sectors left;
- * `spent`, what the warp shop was paid, and `baseSpent`, what your base was (below 0: what it gave).
+ * `spent`, what the warp shop was paid, and `baseSpent`, what your base was (below 0: what it gave); and, begun at the berth's
+ * sector, `unpaid`: half of what its first BERTH_HALF sectors earned, or it would earn more in an hour than an ordinary run does.
  */
 function earnings(run, sim) {
-  return {
+  const e = {
     fromScore: Math.floor(sim.score / 10),
     fromSectors: SECTOR_CREDITS * (run.sectorsCleared + (sim.cleared ? 1 : 0)),
     fromChips: run.chips + sim.chips,
@@ -1315,9 +1338,15 @@ function earnings(run, sim) {
     spent: run.spent,
     baseSpent: run.baseSpent ?? 0,
   };
+  return run.skipped ? { ...e, unpaid: Math.floor((run.halved ?? gross(e)) / 2) } : e;
 }
 
-const net = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + e.fromRescues + e.fromPort - e.spent - e.baseSpent;
+const gross = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + e.fromRescues + e.fromPort;
+const net = (e) => gross(e) - e.spent - e.baseSpent - (e.unpaid ?? 0);
+/** So many sectors from the berth on are paid half. */
+const BERTH_HALF = 3;
+/** Of a run begun at the berth's sector, what it had earned (`halved`) as the last of those ended, once it has (or, jumped past by a debug key, the next). */
+const halvedBy = (run, sim) => (run.halved === undefined && run.sector - run.skipped >= BERTH_HALF ? { halved: gross(earnings(run, sim)) } : null);
 
 /**
  * The credits the run would bank if it ended now in `sim`'s sector: what it has earned (see earnings) less what it
@@ -1538,7 +1567,7 @@ export function endRun(flown, sim, progress) {
       standing,
     },
     summary: {
-      score, best, was, newBest, ...(run.given && { given: true }), sector: run.sector, sectorsCleared,
+      score, best, was, newBest, ...(run.given && { given: true }), sector: run.sector, ...(run.skipped && { skipped: run.skipped }), sectorsCleared,
       kills: run.kills + sim.kills, credits, ...e, fromWar: war.pay.credits,
       mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
@@ -1628,10 +1657,10 @@ export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
   const n = (k) => cleanAmount(saved[k]);
   return {
-    score: n('score'), best: n('best'), newBest: saved.newBest === true, ...(saved.given === true && { given: true }), sector: Math.max(1, n('sector')),
+    score: n('score'), best: n('best'), newBest: saved.newBest === true, ...(saved.given === true && { given: true }), sector: Math.max(1, n('sector')), ...(n('skipped') > 0 && { skipped: n('skipped') }),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
-    fromRescues: n('fromRescues'), fromPort: n('fromPort'), spent: n('spent'), baseSpent: cleanWhole(saved.baseSpent), fromWar: n('fromWar'),
+    fromRescues: n('fromRescues'), fromPort: n('fromPort'), spent: n('spent'), baseSpent: cleanWhole(saved.baseSpent), fromWar: n('fromWar'), ...(n('unpaid') > 0 && { unpaid: n('unpaid') }),
     mastery: mergeMasteryLines(saved.mastery),
     standing: mergeStandingLine(saved.standing),
     war: mergeWarLine(saved.war),

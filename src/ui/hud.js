@@ -1092,7 +1092,7 @@ export function bossBar(sim, taken = null) {
   if (!b?.alive && sim.diver?.mode === 'fight') return { name: sim.diver.plan.name.toUpperCase(), hull: sim.diver.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [], fuse: null };
   const star = sim.starwake?.foe;
   if (!b?.alive && star?.alive && !sim.starwake.waits && !sim.mission.done) { // the last duel's, under your own ship's name while Communion has it so
-    return { name: taken?.name ? SHIPS[sim.ship.id].name.toUpperCase() : MARKS, ours: taken?.name === true, hull: star.dmg.hull / star.dmg.hullMax, shield: 0, armored: false, hardened: star.dmg.staying.hard, sealed: 0, veiled: false, marks: [], fuse: null, mends: sim.starwake.wreck?.closing ?? 0 };
+    return { name: taken?.name ? SHIPS[sim.ship.id].name.toUpperCase() : sim.mix.again ? SHIPS.starwake.name.toUpperCase() : MARKS, ours: taken?.name === true, hull: star.dmg.hull / star.dmg.hullMax, shield: 0, armored: false, hardened: star.dmg.staying.hard, sealed: 0, veiled: false, marks: [], fuse: null, mends: sim.starwake.wreck?.closing ?? 0 };
   }
   if (!b?.alive) return null;
   const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;

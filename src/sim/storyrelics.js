@@ -9,6 +9,7 @@ export const RELICS = Object.freeze({
   wreckdrones: Object.freeze({ name: 'Wreck drones', chapter: 2, rule: 'Drones at wrecks come and mend your hull' }),
   twoguns: Object.freeze({ name: 'Two guns', chapter: 3, rule: 'They fly at your side and fire where you aim' }),
   lamp: Object.freeze({ name: "The old guard's lamp", chapter: 4, rule: 'Badly hurt, the old guard may come. Once a run' }),
+  berth: Object.freeze({ name: 'Berth', chapter: 5, rule: 'A run begins at sector 4. Its first three sectors pay half' }),
 });
 
 /** The relics you have, by the story in `voyage`. */
@@ -40,3 +41,5 @@ export const crewsMend = (voyage) => voyage?.relic === 'wreckdrones';
 export const gunsFly = (voyage) => voyage?.relic === 'twoguns';
 /** …and with the old guard's lamp: badly hurt, he may come (guardhelp.js). */
 export const guardComes = (voyage) => voyage?.relic === 'lamp';
+/** The sector a run with `voyage` begins at: the berth's, or the first. */
+export const beginsAt = (voyage) => (voyage?.relic === 'berth' ? 4 : 1);

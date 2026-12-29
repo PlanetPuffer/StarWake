@@ -23,7 +23,7 @@ test('its card comes on every second draw from sector 6, never the only one, in 
   assert.deepEqual([4, 5, 6, 7, 8, 9, 10].map((k) => ofStory(dealt(k)).length), [0, 0, 1, 0, 1, 0, 1]);
   assert.equal(offerStory(PLAIN.slice(0, 1), { run: runOf(), k: 6, voyage: DUE, out: OUT })[0].mix.kind, 'solo');
   assert.equal(ofStory(dealt(6, { voyage: { ...DUE, heard: 19 } })).length, 0, 'a recording short');
-  assert.equal(ofStory(dealt(6, { voyage: { ...DUE, done: 5 } })).length, 0, 'done');
+  assert.equal(ofStory(dealt(6, { voyage: { ...DUE, done: 5, ends: ['compact'] } })).length, 0, 'done');
   const [card] = ofStory(dealt(6, { mates: 2 }));
   assert.deepEqual(card.mix, { ...ENDING_MIX, wing: 2 });
   assert.equal(ofStory(dealt(6))[0].mix.wing, 0, 'nobody to bring');
@@ -45,7 +45,7 @@ test('nothing else dealt shifts: the other cards of every draw are as they were,
   let dealtAt = 0;
   for (let seed = 1; seed <= 40; seed++) {
     const run = { ...createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], []), sector: 5 + (seed % 6), route: [seed % 2, 1] };
-    const without = routeCards(run, undefined, {}, null, { ...DUE, done: 5 });
+    const without = routeCards(run, undefined, {}, null, { ...DUE, done: 5, ends: ['compact'] });
     const now = offerStory(without, { run, k: run.sector + 1, voyage: DUE, out: OUT });
     now.forEach((c, i) => {
       if (!c.mix.story) assert.deepEqual(c, without[i]);
@@ -121,5 +121,5 @@ test('four endings, each a page of 40 plain words at most; the log keeps the one
   assert.deepEqual(fifth({ heard: 20, done: 5, ship: true }), ['Starwake', 'Starwake']);
   assert.deepEqual(shown({ heard: 20, done: 4 }).ends, []);
   assert.deepEqual(shown({ heard: 20, done: 5, ship: true, ends: ['bloom'] }).ends, [ENDINGS.bloom]);
-  assert.equal(shown({ heard: 20, done: 5, ship: true }).relic, null, 'its relic is not in the game yet');
+  assert.equal(shown({ heard: 20, done: 5, ship: true }).relic, 'The berth');
 });

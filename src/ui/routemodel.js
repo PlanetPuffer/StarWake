@@ -73,7 +73,7 @@ const KIND_NAMES = Object.freeze({ lastwatch: 'LAST WATCH', starwake: 'THE GATE'
  */
 function holderLines(territory, mix) {
   if (isObjective(mix)) {
-    const kind = { kind: 'objective', text: `${holderText(territory)} · ${KIND_NAMES[mix.kind] ?? mix.kind.toUpperCase()}` };
+    const kind = { kind: 'objective', text: `${holderText(territory)} · ${KIND_NAMES[mix.kind] ?? mix.kind.toUpperCase()}${mix.again ? ' AGAIN' : ''}` };
     const wing = WITH_YOU.includes(mix.kind) ? `${mix.wing} ${mix.wing === 1 ? 'WINGMAN FLIES' : 'WINGMEN FLY'} WITH YOU` : `${mix.wing} WINGMEN GUARD THE ${CHARGE[mix.kind]}`;
     return mix.wing > 0 ? [kind, { kind: 'wing', text: wing }] : [kind];
   }

@@ -79,6 +79,7 @@ import { createBaseSpace, overCairn, spaceStart } from './basespace.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
 import { FLAK_GROUND, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
+import { placeSkyGate } from '../gen/skygate.js';
 import { INCURSION_PAY, alienWorld, bloomHeld, homeGround, raiderSide } from './territory.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { ATTACKERS, onField } from '../gen/shipkit/vehicles.js';
@@ -1336,6 +1337,8 @@ export function createSim({
     tame: sector?.tame === true, // the repair drones at the wrecks know you (voyage.js dronesTame): drawn (render/drones.js) and spoken of, and nothing in the fight
     lit: sector?.lit === true, // the story's first beacon is lit (voyage.js roadLit): so is every gate of the road, which mends you as you pass (litgate.js)
     kept: sector?.kept === true, // you kept two warships from firing on each other, in the story (voyage.js peaceKept): spoken of on the radio, and nothing else
+    // Where the broken Gate hangs in the sky, once the story is won: in space where the Bloom is (voyage.js storyWon; render/skygate.js).
+    skyGate: sector?.gateBroken && !sector.mix?.story && !terrain && alienWorld(sector.territory ?? null, ship.side) ? placeSkyGate(createRng(seed).fork('sky gate'), plan) : null,
     said: [...(sector?.said ?? [])], // what the comms have told of the story's gifts this run: 'gate', 'crew' (voyage.js voyageAfter)
     guardHelp: null, helper: null, // the old guard's lamp fitted (see guardhelp.js), and he while he is here to help you; null without
     twoGuns: null,   // the pair of guns at your side (see twoguns.js); null without that relic
@@ -11773,7 +11776,7 @@ export function createSim({
       sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
     };
     const fight = createStarwakeFight(sim, foe, {
-      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, before: sector.communed, inside: sector.mix.jump === true, plan, waits: sector.mix.gate === true, goesOn: sector.mix.story === true,
+      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, before: sector.communed, inside: sector.mix.jump === true, plan, waits: sector.mix.gate === true, goesOn: sector.mix.story === true, again: sector.mix.again === true,
       burn: (share) => drain(player, share * tuning.playerHull, foe.id),
       sears: (ship, share) => drain(ship, share * tuning.playerHull, foe.id),
       hunted: () => missileOn(foe, near),
@@ -11879,11 +11882,11 @@ export function createSim({
     return e;
   }
 
-  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, the way you look, and there is no other. */
+  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, the way you look, and there is no other. Flying it already, you are there in your own, as it is. */
   function boardStarwake(foe) {
     const f = player.flight, sets = 0.6; // (of its speed, as you take it over)
     endModules();
-    armAboard(shipStats({ ...startingProgress(ship.seed), side: ship.side }, 'starwake'), sim.loadout, player.consumables, null);
+    if (ship.id !== 'starwake') armAboard(shipStats({ ...startingProgress(ship.seed), side: ship.side }, 'starwake'), sim.loadout, player.consumables, null);
     f.position.copy(foe.flight.position);
     f.throttle = sets;
     forwardOf(f.quaternion, f.velocity).multiplyScalar(sets * playerParams.maxSpeed);
@@ -11900,7 +11903,7 @@ export function createSim({
       stands: () => sim.spawnBoss(forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(THE_GATE_AHEAD).add(player.flight.position), 'greatgate', undefined, true),
       opens(gate, pay) {
         const { kind, saved, total, won } = sim.mission;
-        payClear(pay, kind, { kind, saved, total, won, deduction: 0 });
+        payClear(pay, kind, { kind, saved, total, won, deduction: 0, ...(sim.mix.again && { again: true }) });
         deliver(supplyKind(), 'boss');
         openGate(false, gate);
       },

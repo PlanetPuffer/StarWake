@@ -480,7 +480,7 @@ function clearedBy(ev) {
   if (o?.kind === 'escort') return o.won ? `ESCORT WON · ${o.saved}/${o.total} THROUGH` : 'ESCORT LOST';
   if (o?.kind === 'wound') return o.won ? 'THE HULL IS WHOLE' : 'THE HULL IS LOST';
   if (o?.kind === 'lastwatch') return 'HE HAS COME IN';
-  if (o?.kind === 'starwake') return 'THE STARWAKE IS YOURS';
+  if (o?.kind === 'starwake') return o.again ? 'THE WAY IS OPEN' : 'THE STARWAKE IS YOURS';
   if (o?.kind === 'standoff') return o.won ? 'NOBODY FIRED' : 'THE WAR GOES ON';
   if (o?.kind === 'beacon') return o.won ? 'THE ROAD IS OPEN' : 'THE BEACON STAYS DARK';
   if (o?.kind === 'defend') return !o.won ? 'STATION LOST' : o.saved < o.total ? `STATION HELD · ${o.saved}/${o.total} STANDING` : 'STATION HELD';
