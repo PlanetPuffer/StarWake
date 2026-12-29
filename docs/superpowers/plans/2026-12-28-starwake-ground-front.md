@@ -9,3 +9,20 @@ Spec: `docs/superpowers/specs/2026-12-26-ground-war-design.md`, sections 3, 3b, 
 5. **Dropships** (`src/sim/wardrops.js`): both sides', behind the foremost place, flown by `dropships.js`.
 6. **What is told**: the comms (`src/sim/warwords.js`, one line in 8 s), five marks at the top, the line on the radar, the horn.
 7. **Pilots** (`tests/warpilots.js`, `tests/tools/warfight.mjs`) that measure section 10's table; the limits held in `tests/frontbands.test.js`.
+
+## Measured, 28 December (warfight, 40 battles a row, seeds 1 to 40; commit 'your army holds its own')
+
+Won / shot down / middle length won / the army's share of what fell.
+
+| | weak | average | good |
+|---|---|---|---|
+| attack 3 | 65% / 35% / 5:59 / 37% | 87% / 13% / 4:50 / 25% | 97% / 3% / 3:04 / 10% |
+| attack 5 | 35% / 43% / 6:27 / 38% | 77% / 23% / 5:23 / 25% | 100% / 0% / 2:60 / 15% |
+| attack 8 | 45% / 15% / 5:59 / 46% | 75% / 5% / 5:11 / 35% | 97% / 3% / 3:35 / 19% |
+| attack 12 | 37% / 23% / 6:12 / 52% | 80% / 8% / 5:52 / 36% | 97% / 3% / 4:08 / 20% |
+| push 3 | 70% / 30% / 5:55 / 34% | 92% / 8% / 4:24 / 21% | 100% / 0% / 2:40 / 8% |
+| push 5 | 40% / 38% / 6:06 / 38% | 72% / 25% / 4:47 / 26% | 97% / 3% / 2:46 / 13% |
+| push 8 | 45% / 30% / 5:60 / 44% | 82% / 13% / 5:27 / 30% | 100% / 0% / 3:28 / 15% |
+| push 12 | 45% / 30% / 6:36 / 48% | 92% / 3% / 5:44 / 36% | 100% / 0% / 3:54 / 14% |
+
+With slightly harder numbers (`FIRE` yours 1.7, theirs 1.9), 16 a row, average: only fliers 0 to 87%, only vehicles 56 to 87%, the walker first 25 to 62%, **only stands 0 to 6%, never under 300 up 0%** (from that high the hand breaks 1 to 3% of them: look whether it is the hand that misses). Circling and never firing: 0% everywhere. Away, 20 a row: 0 to 5% with the walker, 0 to 30% without.

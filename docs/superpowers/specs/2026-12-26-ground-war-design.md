@@ -113,8 +113,8 @@ The mast stands 15 to 60 off the middle, the bunker and the gun 95 to 175 to eit
 | The share of its damage a gun does | |
 |---|---|
 | Yours, at what you have hit in the last 8 seconds | 1.9 *(built: 5, and 1.9 at whoever flies)* |
-| Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.45 *(built: 1.7, and 0.45 at whoever flies)* |
-| Theirs, at your vehicles and stands | 0.52 *(built: 1.9; hulls are 1.2 to 3 times as thick, see "Built")* |
+| Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.45 *(built: 2, and 0.45 at whoever flies)* |
+| Theirs, at your vehicles and stands | 0.52 *(built: 1.6; hulls are 1.2 to 3 times as thick, see "Built")* |
 | Either, at a wall or gate | 0.5 |
 | Anyone's at you or your wing | whole |
 | Their great rockets, arc gun and walker; a bombing run | their figures are what arrives: no share is taken |
