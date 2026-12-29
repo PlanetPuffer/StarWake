@@ -73,7 +73,7 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
 /**
  * What the budgets are held against: BUSIEST_BOSS's fight with the work of the lance it had when they were set. Its fight
  * without that lance steps in a quarter of the time, and a budget is a time: were it held against the fight as it is now, every
- * sector's budget would have halved with nothing in it any slower.
+ * sector's budget would be a quarter of what it was with nothing in it any slower.
  */
 export const yardstick = () => withOldLance(bossFight(BUSIEST_BOSS));
 

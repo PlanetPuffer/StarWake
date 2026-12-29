@@ -70,7 +70,7 @@ Not to try: the grid kept to the cells anything lies in, for every query (its ha
 ### Your own ship
 
 `player.unseen` was a getter made for each sector. V8 keeps a getter in an object's layout, and one that comes to a layout with another there already makes the object a dictionary: so your ship, the most read
-of all, was quick to read in the first sector of a process and slow in every one after it. (It looked as if a capital in the fight did it, as the fight without one was made first.) One getter now serves every
+of all, was quick to read in the first sector of a process and slow in any made while the last was still in memory (with that collected first, V8 has forgotten its layout, and the ship is quick). (It looked as if a capital in the fight did it, as the fight without one was made first.) One getter now serves every
 sector. `tests/shipshape.test.js` asks V8 of your ship in every kind of fight, a sector made before any of them.
 
 ### The yardstick

@@ -808,7 +808,7 @@ const _mateAim = new Vector3();
 
 /**
  * Your ship's `unseen`: cloaked, in a storm, in smoke or landing. The enemies then fly to sim.lastSeen and hold fire. One getter for every sector's: an
- * engine that meets a second one on the same layout makes the ship a dictionary, slow to read, in every sector but a process's first (tests/shipshape.test.js).
+ * engine that meets a second one on the same layout makes the ship a dictionary, slow to read, in any sector made while the last is still in memory (tests/shipshape.test.js).
  */
 const UNSEEN = Object.freeze({ get() { return this.alive && (this.cloaked || this.stormed || this.smoked || this.landing !== null); } });
 

@@ -60,7 +60,7 @@ function alike(ships, made = Object.keys(ships.reduce((a, b) => (Object.keys(b).
 }
 
 // Your own ship has fields no other has, so it shares no layout, but it is read more than any: it must never be a dictionary.
-// The first sector of a process can hide what makes it one (a getter made for each sector did, in all but the first), so one is made before any is looked at.
+// The first sector of a process can hide what makes it one (a getter made for each sector did, in any made while the last was still in memory), so one is made before any is looked at.
 quiet();
 const yours = (sim, when = '') => assert.ok(quick(sim.player), `your ship is a dictionary${when}`);
 
