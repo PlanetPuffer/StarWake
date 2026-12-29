@@ -34,7 +34,7 @@ export const DOCK = Object.freeze({ near: 170, shows: 700, within: 40, slow: 15,
 /** The great gun: ready at each of `at` s and no sooner than `gathers` s after its last shot; at what you or your wing hit within `lately` s. A shot ready for `waits` s with none of what it goes for hit by you in them is its own to place: at the heaviest of what the base's guns and ships hit within `lately` s; that spoils no shot of the cruiser's. `cruiser`, `dropship`: the share of its hull it takes, and none is left under `least`.
  * On the ground: `vehicle`, of each within `wide` of its mark, and they stand still for `stops` s; never so near a ship of yours as `spares`, nor the wall as `wall`.
  */
-export const GREAT_SHOT = Object.freeze({ at: Object.freeze([100, 150, 200]), gathers: 10, lately: 10, waits: 40, cruiser: 0.1, dropship: 0.25, vehicle: 0.5, least: 0.25, turns: 0.9, aims: 0.04, wide: 35, stops: 6, spares: 60, wall: 45 });
+export const GREAT_SHOT = Object.freeze({ at: Object.freeze([100, 150, 200]), gathers: 10, lately: 10, waits: 40, cruiser: 0.1, dropship: 0.25, vehicle: 0.5, least: 0.25, turns: 0.9, aims: 0.04, wide: 20, stops: 6, spares: 60, wall: 45 });
 /** s till the ground hears what befalls it up there. */
 export const HEARD = 3;
 const OFF = 60;       // units out from a berth that a ship makes for before it goes in
