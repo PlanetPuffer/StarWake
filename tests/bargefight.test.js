@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BANKS } from '../src/gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, TURNS_IN, beamOn, emitterOf, meets } from '../src/sim/bargefight.js';
+import { shipGap } from '../src/sim/boss.js';
 import { warned } from '../src/sim/bossquarry.js';
 import { DEBUG_ROWS } from '../src/input/debugkeys.js';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
@@ -157,6 +158,32 @@ test('her scrap meets one who circles her: she turns her bow round to them, and 
   assert.equal(m.boss.ai.scrap.tell, 0);
 });
 
+test('she turns in only where she has room: not onto one parked too near for her length, nor by a body or the arena\'s edge, and she leaves one as it runs out', () => {
+  const turnsIn = (at, seconds = 6, set = () => {}) => {
+    const m = meet(at);
+    m.sim.invincible = true;
+    m.boss.ai.scrap.wait = 1;
+    m.boss.ai.turnIn.wait = 0;
+    set(m);
+    let near = Infinity, turning = 0;
+    on(m, seconds, () => { if (m.boss.ai.turnIn.left > 0) { turning += DT; near = Math.min(near, shipGap(m.boss, m.sim.player.flight.position, 1)); } return false; }, {}, still(m));
+    return { ...m, turning, near };
+  };
+  const side = V(980, 0, 0);
+  assert.ok(turnsIn(side).turning > 5, 'she has room');
+  assert.equal(turnsIn(V(660, 0, 0)).turning, 0, 'parked by her: her prows would come round through them');
+  const wall = (m) => m.sim.bodies.push({ pos: V(700, 0, -450), harm: 200, radius: 200 });
+  assert.equal(turnsIn(side, 6, wall).turning, 0, 'a body where she would come round to');
+  assert.equal(turnsIn(side, 6, (m) => { m.sim.plan.arena = 800; }).turning, 0, 'the edge');
+  const long = turnsIn(V(0, 0, -860), 20, (m) => { m.boss.ai.scrap.wait = 4.9; }); // on her bow, all she does is come on: she breaks it off
+  assert.ok(long.turning > 0 && long.near > 90, `${long.turning.toFixed(1)} s, as near as ${long.near.toFixed(0)}`);
+  const m = turnsIn(side, 2);
+  assert.ok(m.boss.ai.turnIn.left > 0);
+  wall(m);
+  assert.ok(on(m, 1, () => m.boss.ai.turnIn.left === 0, {}, still(m)), 'she leaves it');
+  assert.equal(m.boss.ai.course.legs > 0, true, 'for a leg');
+});
+
 /** Round and round her, `ring` off her middle. */
 const round = (ring) => () => (sim) => {
   const off = sim.player.flight.position.clone().sub(sim.boss.flight.position), r = off.length();
@@ -191,7 +218,7 @@ test('where her scrap will meet somebody counts in how her bow swings the guns r
 test('a wingman sees her line and her scrap are for him; held, he boosts and strains loose; and a beam at him costs you none of yours', () => {
   const ends = [], told = { hold: 0, scrap: 0 };
   let seen = 0, lines = 0, was = null;
-  for (const seed of [1, 2, 3]) flyBoss({ boss: 'barge', number: 8, wing: 3, mates: 3, seed, seconds: 100, hands: () => (sim) => controls(sim, { throttle: 0 }), watch(sim, events) {
+  for (const seed of [1, 2, 3, 4, 5, 6]) for (const hands of [() => (sim) => controls(sim, { throttle: 0 }), round(700)]) flyBoss({ boss: 'barge', number: 8, wing: 3, mates: 3, seed, seconds: 100, hands, watch(sim, events) {
     const { grip, scrap } = sim.boss.ai;
     for (const e of events) if (e.type === 'barge' && e.mate) {
       if (e.what === 'free') ends.push(e.why);

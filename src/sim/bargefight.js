@@ -31,9 +31,12 @@ export const HOLD_BEAM = Object.freeze({ first: 6, every: Object.freeze([14, 12,
 export const SCRAP = Object.freeze({ first: 9, every: Object.freeze([8, 7, 6.5, 6]), tell: 1, each: 27, across: 14 * DEG, over: 8 * DEG, speed: Object.freeze([330, 560]), reach: 1300, far: 900, aim: Object.freeze([4 * DEG, 5 * DEG]), damage: 18, wide: Object.freeze([8, 16]), spares: 380 });
 /**
  * She turns in, her bow round to you, this often once her scrap guns are `soon` ready, for so long at the most or till she has fired `blasts`: at one between
- * `near` and `far` of her, at `speed`. She comes round whichever way meets you sooner, against you if you circle her faster than she turns; `keeps`: the other way must be this much sooner for her to change.
+ * `near` and `far` of her. She comes round whichever way meets you sooner, against you if you circle her faster than she turns; `keeps`: the other way must be this much sooner for her to change.
+ * She begins none, and leaves one, with no room for it: `clear` round the whole of her, whichever way she lies, so that nothing she comes round over is in it;
+ * `spare` more to begin one. Asked of a body's harm and the arena's edge from `on` farther along her way, where she will be before she has turned off it again; and
+ * of you, if you go slower than `parked`: faster, you pass her bow by yourself.
  */
-export const TURNS_IN = Object.freeze({ first: 6, every: 18, soon: 5, long: 26, blasts: 2, near: 380, far: 1000, speed: 26, heel: 0.05, keeps: 0.7 });
+export const TURNS_IN = Object.freeze({ first: 6, every: 22, soon: 5, long: 18, blasts: 1, near: 380, far: 1250, keeps: 0.7, clear: 110, spare: 80, on: 100, parked: 60 });
 /** To bring her emitter round to one her own hull is between, she leans as far as clears it: the nearest of these to how she lies, and `past` it, looked for `every` seconds, at so many radians a second. */
 export const LEANS = Object.freeze({ tries: Object.freeze([0, 6, 12, 18, 24, 30, 36, 42].flatMap((d) => (d ? [d * DEG, -d * DEG] : [0]))), past: 2 * DEG, every: 0.5, rate: 9 * DEG });
 /** Her drums' mark is one within this of her. */
@@ -78,7 +81,7 @@ function leanFor(ship, at) {
 
 /** Her controls this step: her legs past you, and every so often a turn in, bow on, for her scrap guns; leaning so that her emitter sees over her side. */
 export function barge(ship, sim, dt, { ROLE_STATS, curveAhead, flyCourse, readTurn, target, throttleFor, uprightHelm, visible }) {
-  const { ai } = ship, { flight } = ROLE_STATS.barge, you = target(sim);
+  const { ai } = ship, { flight, turnsIn } = ROLE_STATS.barge, you = target(sim);
   for (const who of [sim.player, ...sim.wing]) {
     if (!who.alive) continue;
     if (!ai.read.has(who.id)) ai.read.set(who.id, { seen: null, turn: new Vector3() });
@@ -87,13 +90,27 @@ export function barge(ship, sim, dt, { ROLE_STATS, curveAhead, flyCourse, readTu
   ai.seen = visible(sim, ship);
   const { turnIn } = ai, off = _to.copy(you.position).sub(ship.flight.position).length(), able = banksOf(ship).some(works) && sim.player.alive;
   if (turnIn.left > 0) {
-    if (!(ai.scrap.tell > 0)) turnIn.left -= dt; // never away while they glow
-    if (!able || off < TURNS_IN.near || turnIn.blasts >= TURNS_IN.blasts || turnIn.left <= 0) Object.assign(turnIn, { left: 0, wait: TURNS_IN.every });
-  } else if ((turnIn.wait -= dt) <= 0 && able && ai.scrap.wait < TURNS_IN.soon && off > TURNS_IN.near * 1.1 && off < TURNS_IN.far) Object.assign(turnIn, { left: TURNS_IN.long, blasts: 0, side: 0 });
+    if (!(ai.scrap.tell > 0)) { // never away while they glow
+      turnIn.left -= dt;
+      if (off < TURNS_IN.near || turnIn.blasts >= TURNS_IN.blasts || !roomIn(ship, sim, you, 0)) turnIn.left = 0;
+    }
+    if (!able || turnIn.left <= 0) {
+      Object.assign(turnIn, { left: 0, wait: TURNS_IN.every });
+      ai.course.spec = null; // her old leg was laid from where she no longer is
+    }
+  } else if ((turnIn.wait -= dt) <= 0 && able && ai.scrap.wait < TURNS_IN.soon && off > TURNS_IN.near * 1.1 && off < TURNS_IN.far && roomIn(ship, sim, you, TURNS_IN.spare)) Object.assign(turnIn, { left: TURNS_IN.long, blasts: 0, side: 0 });
   const c = turnIn.left > 0
-    ? { ...uprightHelm(ship, sim, bowTo(ship, you, ai.read.get(sim.player.id)?.turn, flight.yawRate, curveAhead), flight, TURNS_IN.heel), throttle: throttleFor(ship.flight, flight, TURNS_IN.speed), boost: false, fire: false }
+    ? { ...uprightHelm(ship, sim, bowTo(ship, you, ai.read.get(sim.player.id)?.turn, flight.yawRate, curveAhead), flight, turnsIn.heel), throttle: throttleFor(ship.flight, flight, turnsIn.run), boost: false, fire: false }
     : flyCourse(ship, sim, dt);
   return lie(ship, sim, dt, c, flight);
+}
+
+/** Whether she has room to come round, `spare` more than she needs: see TURNS_IN. */
+function roomIn(ship, sim, you, spare) {
+  const { position, quaternion } = ship.flight, needs = ship.radius + TURNS_IN.clear + spare;
+  if (you.velocity.length() < TURNS_IN.parked && you.position.distanceTo(position) < needs) return false;
+  const on = forwardOf(quaternion, _nose).multiplyScalar(TURNS_IN.on).add(position);
+  return sim.plan.arena - on.length() >= needs && sim.bodies.every((b) => on.distanceTo(b.pos) - b.harm >= needs);
 }
 
 const _soon = new Vector3(), _way2 = new Vector3(), UP = new Vector3(0, 1, 0), FLIES = (SCRAP.speed[0] + SCRAP.speed[1]) / 2;
