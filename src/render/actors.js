@@ -27,7 +27,7 @@ import { createLanderShields } from './landershield.js';
 import { createRaiderPlates } from './raiderplates.js';
 import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
-import { buildSlices, pending, specOf, want, wantBoss, wantPilot, wantPlated, wantRaiders } from './kitbuild.js';
+import { buildSlices, pending, specOf, want, wantBoss, wantPilot, wantPlated, wantRaiders, wantSpore } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { wantDiver } from './diverview.js';
 import { wantFort } from './fortview.js';
@@ -67,6 +67,7 @@ import { createFreighterLook } from './freighterlook.js';
 import { createTrafficFalls } from './trafficfalls.js';
 import { brokenSatellite, scorchedIn } from './satellites.js';
 import { createWreckage } from './wreckage.js';
+import { createHusks } from './husks.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createBurstWalls } from './burstwall.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
@@ -266,9 +267,11 @@ const LOOKS = {
   gear(ship, mesh, t) { // its hub sparks while it is jammed
     mesh.userData.setGlow(ship.jam > 0 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.15);
   },
-  mimic(ship, mesh, t) {
-    if (ship.hidden) mesh.userData.setGlow(0, 0); // dark seams: a rock like any other
-    else mesh.userData.setGlow(ship.ai.mode === 'lunge' ? 0.25 + 0.1 * Math.sin(t * 20) : 0.04 + 0.03 * Math.sin(t * 3), 0.12); // its core is big: a dim glow through the seams
+  mimic(ship, mesh, t, now, dt) {
+    if (!mesh.userData.wake) return; // your own
+    const lunges = ship.ai.mode === 'lunge'; // asleep, a rock like any other; awake it stands open, wider and brighter as it lunges
+    mesh.userData.wake(ship.hidden ? 0 : lunges ? 1 : 0.8 + 0.05 * Math.sin(t * 3), dt);
+    mesh.userData.setGlow(lunges ? 1 : 0);
   },
   veilwing(ship, mesh, t) {
     mesh.userData.setCloak(veilOpacity(ship, t)); // veiled, a shimmer and its rim
@@ -425,7 +428,7 @@ function toLocal(flight, p) {
  * `beforeStep()` before every sim step. `poseOf(ship)` is where a ship is drawn, `meshOf(ship)` its mesh (or null),
  * `shade`, a planet's shadows, for what lies on its ground to wear (groundshade.js). `soloPlayer()` hides all but the player's ship, and `dispose()` takes everything away and frees it.
  */
-export function* buildActors(sim, root, shade = null) {
+export function* buildActors(sim, root, shade = null, bake = null) {
   const group = new THREE.Group();
   group.name = 'actors';
   root.add(group);
@@ -449,6 +452,7 @@ export function* buildActors(sim, root, shade = null) {
   const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
   const cooks = []; // blasts still to come, { pos, wait }
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
+  const husks = createHusks(group, effects);
   const freighters = createFreighterLook(effects, wreckage);
   yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
@@ -703,6 +707,7 @@ export function* buildActors(sim, root, shade = null) {
     const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded || Boolean(ship.ai?.walker), far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
     if (ship.pieces?.lost > 0) mesh.userData.lose(ship.pieces.list.filter((p) => p.off).map((p) => p.name)); // one a rider has fused: grown over, not mended
     if (ship.plates) mesh.userData.setPlates(ship.plates); // those shot off in a sector before
+    if (bake) mesh.userData.drawStone?.(bake); // (a mimic's)
     if (ship.lander?.off.size > 0) mesh.userData.lose(landerLook.gone(ship.lander));
     if (ship.ai?.gone?.length > 0) mesh.userData.lose(ship.ai.gone); // (a command crawler's: warcrawler.js)
     if (ship.ai?.walker?.off.size > 0) mesh.userData.lose(stalkers.gone(ship));
@@ -789,6 +794,7 @@ export function* buildActors(sim, root, shade = null) {
         effects.arrivalFlash(ev.pos, ev.radius);
         ordnance.ripple(ev.pos, ev.radius * RIPPLE_RADII);
         break;
+      case 'mimicWake': effects.debris(ev.pos, 8, ships.get(ev.id)?.ship.palette.rock); break; // its stone bursts
       case 'stalkerLeap': effects.debris(ev.pos, 5); break;
       case 'stalkerLand': effects.debris(ev.pos, 9); break;
       case 'standDown': effects.debris(ev.pos, 9); effects.explosion(ev.pos, 6); break;
@@ -854,7 +860,10 @@ export function* buildActors(sim, root, shade = null) {
         else if (entry?.whole) warships.lost(entry.ship);
         else if (entry) { // cut from its mesh before its despawn takes it away
           if (entry.ship.lander) landerLook.spill(entry, (drawn) => wreckage.spill(entry.ship, drawn, LOAD_PUFF));
-          wreckage.break(entry, ev);
+          if (entry.ship.grounded && entry.mesh.userData.setStruck) { // what is rooted and grew in shell stands where it died
+            husks.take(entry.ship, entry.mesh);
+            ships.delete(ev.id);
+          } else wreckage.break(entry, ev);
         }
         if (dying?.violet) { effects.violetBreak(ev.pos, ev.size); break; } // your violet self (starwakeagain.js): no fireball, no smoke
         if (ev.torn) { // no fireball to hide the gun coming in (lash.js)
@@ -904,6 +913,7 @@ export function* buildActors(sim, root, shade = null) {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
         if (entry) {
           entry.own.struck = sim.time;
+          entry.mesh.userData.setStruck?.(toLocal(entry.ship.flight, ev.pos));
           entry.own.side = Math.sign(toLocal(entry.ship.flight, ev.pos).x); // which wing's plates it opens (a Starwake's)
         }
         if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
@@ -1104,6 +1114,7 @@ export function* buildActors(sim, root, shade = null) {
       let hurry = false;
       for (; pending(hurry) > 0; hurry = yield) buildSlices(BUILD_MS);
       wantRaiders(raidersAhead(sim, read), sim.raiders);
+      wantSpore();
       wantDiver(sim);
       wantFort(sim);
       for (; !hurry && pending() > 0; hurry = yield) buildSlices(BUILD_MS);
@@ -1147,7 +1158,7 @@ export function* buildActors(sim, root, shade = null) {
         }
         if (ship.guarding) thornLight(entry, dt, effects);
         if (ship.role === 'warden') wardenSigns(entry, dt, sim.terrain, effects);
-        if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
+        if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time, dt);
         if (ship.ai?.walker) stalkers.update(entry, dt, time, sim.terrain?.surfaceAt ?? null);
         mesh.userData.setLit?.(!ship.hidden); // a command drone's lantern
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
@@ -1237,6 +1248,7 @@ export function* buildActors(sim, root, shade = null) {
         effects.explosion(pos, 2.2);
         effects.debris(pos, 6);
       }
+      husks.update(dt);
       wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       heavyFire?.update(dt, time);
@@ -1326,6 +1338,7 @@ export function* buildActors(sim, root, shade = null) {
       droneSwarm.dispose();
       thrusters.dispose();
       wreckage.dispose();
+      husks.dispose();
       warships.dispose();
       gate.dispose();
       stormlight.dispose();
@@ -1343,4 +1356,4 @@ export function* buildActors(sim, root, shade = null) {
   };
 }
 
-export const createActors = (sim, root) => inOneGo(buildActors(sim, root));
+export const createActors = (sim, root, bake = null) => inOneGo(buildActors(sim, root, null, bake));

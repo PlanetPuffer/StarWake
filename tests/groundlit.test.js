@@ -41,10 +41,31 @@ function groundMeshes() {
   return out;
 }
 
+/** What a creature in shell gives off at rest by the area of each of its paints, of what lies open (its light, deep among its plates too), and what the floors ask of those same areas; a light asks nothing and gives its own. */
+function byArea(mesh, given) {
+  const { position, slot, lit } = meshes(mesh)[0].geometry.attributes, [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()), u = uniforms(mesh), light = lum(u.uInner.value) * 0.6 * u.uVein.value;
+  let gives = 0, asked = 0, whole = 0;
+  for (let i = 0; i < position.count; i += 3) {
+    const name = SLOTS[Math.round(slot.getX(i))], open = lit.getX(i) >= 0.55;
+    if (!open && name !== 'vein') continue; // (its light is seen in there)
+    const size = b.fromBufferAttribute(position, i + 1).sub(a.fromBufferAttribute(position, i)).cross(c.fromBufferAttribute(position, i + 2).sub(a)).length();
+    whole += size;
+    if (name === 'vein') gives += size * light;
+    else { gives += size * given(name); asked += size * GROUND_FLOOR[FLOORED[name]]; }
+  }
+  return { gives: gives / whole, asked: asked / whole };
+}
+
 test("every painted part of a ground target gives off its paint up to its floor where it faces you, in every paint, and is painted not metal", () => {
   for (const [label, mesh] of groundMeshes()) {
     if (mesh.userData.kit) {
-      for (const [slot, floor] of Object.entries(FLOORED)) assert.ok(lum(paintOf(mesh, slot)) * uniforms(mesh).uShare.value[SLOTS.indexOf(slot)] >= GROUND_FLOOR[floor] - 1e-9, `${label}: ${slot} under its floor`);
+      const given = (slot) => lum(paintOf(mesh, slot)) * uniforms(mesh).uShare.value[SLOTS.indexOf(slot)];
+      if (meshes(mesh)[0].material.customProgramCacheKey() === 'bloom-shell') { // bone, plum bands left dark on purpose, and the light between them: held to the floor as a whole
+        // The bone meets its floor slot by slot; the plum and the lining are under theirs, made up for by the light, some of it deep in.
+        for (const slot of ['body', 'metal', 'patch']) assert.ok(given(slot) >= GROUND_FLOOR[FLOORED[slot]] - 1e-9, `${label}: ${slot} under its floor`);
+        const { gives, asked } = byArea(mesh, given);
+        assert.ok(gives >= asked, `${label}: gives off ${gives.toFixed(3)} by area, its floor ${asked.toFixed(3)}`);
+      } else for (const [slot, floor] of Object.entries(FLOORED)) assert.ok(given(slot) >= GROUND_FLOOR[floor] - 1e-9, `${label}: ${slot} under its floor`);
     }
     for (const m of painted(mesh)) {
       const floor = GROUND_FLOOR[m.name];

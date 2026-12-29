@@ -4,8 +4,6 @@ import { cross, faces, mean, solid, sub, unit } from './groundparts.js';
 
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 export const hash = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
-/** The point `r` out from the upright axis at angle `a` (0: ahead, -z) and `y` up. */
-export const at = (a, r, y) => [Math.sin(a) * r, y, -Math.cos(a) * r];
 /** Points along a smooth curve through `pts`, `n` a span. */
 export function curve(pts, n = 2) {
   const out = [], g = (i) => pts[Math.min(pts.length - 1, Math.max(0, i))];
@@ -34,5 +32,3 @@ export function shell(k, grid, c, t, { paint = 'body', inner = 'dark', edge = 'p
   for (let j = 0; j < C; j++) for (const i of [0, R]) rim(grid[i][j], grid[i][j + 1], inside[i][j], inside[i][j + 1]);
   for (const [p, l] of Object.entries(by)) faces(k, l, p);
 }
-/** A leaf of armour standing round the upright axis at angle `a`: `rows` of [radius, height, half width in radians]; pointed where that is 0. */
-export const leaf = (k, a, rows, t, o = {}, cols = 2) => shell(k, rows.map(([r, y, w]) => Array.from({ length: cols + 1 }, (_, j) => at(a + w * ((j / cols) * 2 - 1), r * (1 + 0.06 * (1 - Math.abs((j / cols) * 2 - 1))), y))), [0, mean(rows.map((q) => [q[1]]))[0], 0], t, o);

@@ -215,7 +215,7 @@ export function* buildView(sim, gfx, base = null) {
   const weather = sim.terrain && !base ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust, your base neither
   if (weather) root.add(weather.object);
   yield;
-  const actors = yield* buildActors(sim, root, world.shade ?? null);
+  const actors = yield* buildActors(sim, root, world.shade ?? null, gfx.bake);
   yield;
   const { effects, poseOf } = actors;
   if (sim.space) yield* bakeStormNoise();

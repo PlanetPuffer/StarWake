@@ -12,21 +12,6 @@ test('low quality renders at 1x', () => {
   assert.equal(computePixelRatio(1, 'low'), 1);
 });
 
-test("a mimic's rock fills its collision sphere: no invisible walls, little poking out", async () => {
-  const { rockGeometry } = await import('../src/render/mimicrock.js');
-  const { ROCK_EXTENT } = await import('../src/gen/scene.js');
-  for (const seed of [1, 7, 11, 157, 2024]) {
-    const pos = rockGeometry(seed).attributes.position;
-    const r = [];
-    for (let i = 0; i < pos.count; i++) r.push(Math.hypot(pos.getX(i), pos.getY(i), pos.getZ(i)));
-    r.sort((a, b) => a - b);
-    const median = r[Math.floor(r.length / 2)];
-    assert.ok(median >= 0.88, `seed ${seed}: median surface at ${median.toFixed(2)} of the collider`);
-    assert.ok(r[0] >= 0.68, `seed ${seed}: deepest point at ${r[0].toFixed(2)}`);
-    assert.ok(r.at(-1) <= ROCK_EXTENT, `seed ${seed}: a bump reaches ${r.at(-1).toFixed(2)}, past the planner's ${ROCK_EXTENT}`);
-  }
-});
-
 test('bolt shapes by kind: bolts as before, short pellets, long violet slugs', async () => {
   const { boltShape } = await import('../src/render/effects.js');
   const player = boltShape('bolt', 'player'), enemy = boltShape('bolt', 'enemy');
@@ -206,7 +191,7 @@ test('every ship builds into clean geometry that stays near its collision sphere
   for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'leech', 'jelly', 'spore', 'mimic']) for (let seed = 0; seed < 12; seed++) {
     const plan = planBuilt(createRng(seed), role);
     const geos = shipGeometries(plan);
-    assert.ok(Object.keys(geos).length >= (role === 'mimic' ? 2 : 3), `${role}: ${Object.keys(geos)}`); // a mimic is rock and glow
+    assert.ok(Object.keys(geos).length >= (role === 'mimic' ? 2 : 3), `${role}: ${Object.keys(geos)}`); // a mimic is shards and glow
     let reach = 0;
     for (const [mat, g] of Object.entries(geos)) {
       const pos = g.attributes.position.array;
