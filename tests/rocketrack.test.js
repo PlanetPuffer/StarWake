@@ -10,7 +10,7 @@ import { DT, controls } from './simkit.js';
 
 const ST = VEHICLES.rack;
 /** A battle at `sector` on till one of `a`'s racks stands ready with something to shoot at, you far off; `each(events, rack)` a step. */
-function battle({ sector = 8, a = 1, seed = 2, ...over } = {}) {
+function battle({ sector = 8, a = 1, seed = 1, ...over } = {}) {
   const sim = warSim({ sector, seed, ...over }), away = new Vector3(0, 900, 0);
   sim.invincible = true;
   const fly = (seconds, each = () => {}, at = away) => { for (let i = 0; i < seconds / DT; i++) { sim.player.flight.position.copy(at); sim.player.flight.velocity.set(0, 0, 0); sim.step(DT, controls(sim)); if (each(sim.drainEvents()) === false) return true; } return false; };
@@ -95,7 +95,7 @@ test('at you only within 350 and once you have hit it: three lanes, straight, a 
 
 test('hit once, empty or all but loaded, its next salvo is for you, and only that one; from steep over it, it fires at the ground all the same', () => {
   for (const [up, back, atYou, loaded] of [[110, 190, true, false], [110, 190, true, true], [215, 35, false, false]]) {
-    const { sim, fly, racks } = battle({ seed: 3 }), at = new Vector3();
+    const { sim, fly, racks } = battle(), at = new Vector3();
     let v = null;
     assert.ok(fly(120, () => { v = racks().find((r) => (loaded ? r.salvo.mode === 'pack' && r.salvo.timer < 1 && r.salvo.sent === 12 : r.salvo.mode === 'stow')); return !v; }), 'one that is as it should be');
     v.ship.dmg.hull = v.ship.dmg.hullMax = 1e6;
