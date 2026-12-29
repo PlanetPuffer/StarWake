@@ -44,8 +44,6 @@ export const PORT_PAYS = Object.freeze([0, 10, 25, 50, 75, 100]);
 export const POST_PRICES = Object.freeze([5000, 8000, 14000, 24000]);
 /** The satellite over it (docs/superpowers/specs/2026-12-28-satellite-design.md §1): what each of its four levels costs. */
 export const SAT_PRICES = Object.freeze([5000, 9000, 16000, 28000]);
-/** Whether it can be bought and is on the base's screen: not before it does something (the same design's PR 2). A test turns it on. */
-export const SATELLITE = { forSale: false };
 /** The tower as it stands is level I, free; II and III are its armour. */
 export const TOWER_PRICES = Object.freeze([0, 4000, 12000]);
 /** What each defending ship costs at first. */
@@ -283,7 +281,6 @@ const noHangar = (base) => (Object.values(base.lots).some((t) => t.id === 'hanga
 const ACTS = {
   buy(base, { at, id }) {
     const kind = placeOf(at);
-    if (kind === 'sat' && !SATELLITE.forSale) return no({ unknown: true });
     if (kind === 'wall' || kind === 'tower' || IN_LEVELS.includes(kind)) {
       if (keptAt(base, at)) return no({ taken: true });
       const level = kind === 'tower' ? 2 : 1;
@@ -301,7 +298,7 @@ const ACTS = {
   },
   improve(base, { at }) {
     const t = thingAt(base, at);
-    if (!t || (at === 'sat' && !SATELLITE.forSale)) return no({ unknown: true });
+    if (!t) return no({ unknown: true });
     if (t.broken) return no({ fixFirst: true });
     const price = pricesOf(t.id)[t.level];
     return price === undefined ? no({ most: true }) : done(base, put(base, at, record(at, t, { level: t.level + 1 })), price);

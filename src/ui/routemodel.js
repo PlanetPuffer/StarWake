@@ -31,9 +31,9 @@ export const defendCard = (attack, base) => ({ ...BASE_CARD, attack, known: know
 /** What an attack known as `known` (baseattack.js) is called. */
 export const attackName = ({ size, space }) => `${SIZES[size][space ? 'over' : 'name']} ${BASE_NAME}`;
 
-/** `known` of an attack (baseattack.js knownOf), after who: how many come and where the first of each wave lands, in turn, and the outpost some go for; '' for neither. */
-export function attackText({ size, drops, from, post }) {
-  return [drops && `${drops} dropships`, from && `${SIZES[size].light ? 'landing' : 'the first of each wave landing'} ${from.join(', then ')}`, post && `raiders for the ${post} outpost`].filter(Boolean).join(', ');
+/** `known` of an attack (baseattack.js knownOf), after who: how many come and where the first of each wave lands, in turn, the outpost some go for and whether their cruiser fires on your satellite first; '' for none. */
+export function attackText({ size, drops, from, post, sat }) {
+  return [drops && `${drops} dropships`, from && `${SIZES[size].light ? 'landing' : 'the first of each wave landing'} ${from.join(', then ')}`, post && `raiders for the ${post} outpost`, sat && 'their cruiser for the satellite first'].filter(Boolean).join(', ');
 }
 
 /** What the warp to sector `sector` says of an attack on your base: one offered now (`card`, a defendCard), one your Radar station sees coming after it, or null. */

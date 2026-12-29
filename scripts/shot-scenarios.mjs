@@ -5754,7 +5754,7 @@ export const SCENARIOS = {
       if (['near', 'far'].some((v) => views.includes(v))) return [...launchRun(side, 10), ...invincible, ...space];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
-        ...(views.includes('map') ? [{ call: `(() => { starwake.satellite(0, false, true); starwake.progress.credits = 20000; return 'ok'; })()` }, { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, tap('.bm-at[data-at="sat"]'), { wait: 100 }, { shot: 'map-none' }, tap('.bm-panel .bm-do'), tap('.bm-panel .bm-do'), { wait: 100 }, { shot: 'map-two' },
+        ...(views.includes('map') ? [{ call: `(() => { starwake.satellite(0); starwake.progress.credits = 20000; return 'ok'; })()` }, { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, tap('.bm-at[data-at="sat"]'), { wait: 100 }, { shot: 'map-none' }, tap('.bm-panel .bm-do'), tap('.bm-panel .bm-do'), { wait: 100 }, { shot: 'map-two' },
           { call: `(() => { starwake.progress.base.sat.broken = true; return 'ok'; })()` }, tap('.bm-at[data-at="l1"]'), tap('.bm-at[data-at="sat"]'), { wait: 100 }, { shot: 'map-broken' }, { call: `(() => { starwake.progress.base.sat = null; return 'ok'; })()` }] : []),
         ...(views.includes('city') ? hours.flatMap(([h, hour]) => [{ call: `(() => { starwake.day.set(${hour}); starwake.satellite(4); starwake.showBase('full'); return 'ok'; })()` }, { click: '.dock-view' }, { wait: 300 }, { call: `(() => { [...document.querySelectorAll('.cityview-names button')].find((b) => b.textContent === 'Satellite').click(); return 'ok'; })()` }, { wait: 4000 }, { shot: `city-${h}` }, { click: '.cityview-back' }, { wait: 200 }]) : []),
         ...(views.includes('strip') ? [air('full'), ...sats.flatMap(([name, sat], i) => [{ call: `(() => { starwake.satellite(${sat}); return starwake.showBase('full', 'strip') && 'ok'; })()` }, ...hours.flatMap(([h, hour]) => from(`${name}-strip-${h}`, hour, '-120, 226, 372', '110, 430, -300', 62, i ? 0 : 14))])] : []),
@@ -5810,6 +5810,31 @@ export const SCENARIOS = {
         ...till('(sw.fireAt ??= s.time) < s.time - 14', '12-burns', 'Nine things broken, from your seat'),
         ...till('sw.fireAt < s.time - 15', '13-burns-near', 'and from over it', `${CAIRN}.multiplyScalar(0.25).add(new V(90, 40, -90))`, CAIRN),
       ].map((st) => (st.call ? { call: st.call.replaceAll('f_(s)', 's.baseFight') } : st));
+    },
+  },
+  satfight: {
+    describe: 'your satellite in the attack on your base in space (--gpu --sheet): each level with its guns firing and a ship in a berth (no berth to see from there at I), then at IV its shield hit, the great gun on the cruiser, it broken, and your own seat (its words on the base\'s screen: `satellite`, SATVIEW=map); `BY=compact` for the Vigil, `SATS=4` for some, `PARTS=levels,gun,seat` for a few',
+    sheet: { columns: 3, kb: 900 },
+    steps: ({ side, sector }) => {
+      const { BY: by = 'hegemony', SATS = '1,2,3,4', PARTS = 'levels,gun,seat' } = process.env, parts = PARTS.split(','), D = [135, 180, 330, 430];
+      const start = (level, state = 'full') => [{ call: `(() => { starwake.loop.setPaused(true); starwake.satellite(${level}); starwake.held = null; return starwake.attackBase('${state}', '${by}', 'assault', null, 'space') ? 'ok' : 'FAIL'; })()` }, { wait: 200 }];
+      // Steps the fight, you unhurt and out of the way, till `until`; then the camera at `way` (right, up, toward them; of the satellite's frame) looking at it, or your own seat (null).
+      const till = (until, shot, say, way = null, to = [0, 0, 0], fov = 46) => [{ call: `(() => { const sw = starwake, s = sw.sim, f = s.baseFight, sat = f.sat, p = s.player.flight; let n = 0; s.invincible = true;
+        for (; n < 16000 && !(${until}); n++) { sw.held ??= p.position.clone(); p.position.copy(sw.held); p.velocity.setLength(1); sw.advance(1 / 60); s.combo = 0; }
+        if (n === 16000) return 'FAIL: never ${shot}';
+        ${way ? `const c = sw.gfx.camera, o = sw.gfx.scene.getObjectByName('satellite'), V = c.position.constructor, at = (q) => new V(...q).applyQuaternion(o.quaternion).add(o.position); for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('visibility', 'hidden');
+        c.position.copy(at([${way}])); c.up.copy(new V(0, 1, 0).applyQuaternion(o.quaternion)); c.lookAt(at([${to}])); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw();` : "document.getElementById('hud')?.style.setProperty('visibility', 'visible');"} return 'ok'; })()` }, { shot, say }];
+      const hurtOne = { call: `(() => { const o = starwake.sim.baseFight.ships.own.filter((x) => x.at === 'up' && !x.w.withYou); for (const x of o.slice(0, 3)) x.w.dmg.hull = 0.3 * x.w.dmg.hullMax; return 'ok'; })()` };
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector > 1 ? sector : 8),
+        ...(parts.includes('levels') ? SATS.split(',').map(Number).flatMap((l) => [...start(l), ...till('s.time > 12', `${l}-0`, ''), hurtOne, ...till(l > 1 ? 'sat.berths.some((b) => b.held) && sat.guns.some((g) => g.kick > 0.95)' : 'sat.berths.some((b) => b.held)', `level-${l}`, ['Level I: a berth', 'Level II: four guns', 'Level III: four berths, missiles, your dock', 'Level IV: eight guns, the great gun'][l - 1], [-0.55 * D[l - 1], 0.3 * D[l - 1], -D[l - 1]])]).filter((st) => !st.shot?.endsWith('-0')) : []),
+        ...(parts.includes('gun') ? [...start(4),
+          ...till("(s.drainedStruck ??= f.cruiser?.volley?.shells[0].state === 'away' ? s.time : null) && sat.dmg.shield === 0", 'shield', 'Its shield takes the first shot', [-260, 120, -420], [0, -20, 0]),
+          ...till("(sat.great.fired > 0 ? (sw.fired ??= s.time) < s.time - 0.12 : (f.cruiser && s.time > 101 && f.cruiser.volley && f.mark(f.cruiser.vital.find((x) => x.alive)), false))", 'gun', 'The great gun, on their cruiser', [430, 60, 260], [-60, 70, -300], 66),
+          ...till('!sat.whole && (sw.fell ??= s.time) < s.time - 0.9', 'broken', 'Broken by the fourth', [-300, 90, -430], [0, -30, 0]),
+        ] : []),
+        ...(parts.includes('seat') ? [...start(4), ...till('s.time > 1.2', 'seat', 'From your seat, as you come out'), ...till("f.cruiser?.volley && s.time > 80", 'seat-aims', 'Their cruiser takes aim at it')] : []),
+      ];
     },
   },
   baselife: {

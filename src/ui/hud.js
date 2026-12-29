@@ -307,6 +307,7 @@ export function objectiveShips(sim, out) {
   for (const f of sim.freighters) if (f.alive) out.push(f);
   if (sim.station?.alive) out.push(sim.station);
   if (sim.baseFight?.inSpace && sim.baseFight.over !== 'won') out.push(sim.baseFight.town);
+  if (sim.baseFight?.sat?.offers) out.push(sim.baseFight.sat.offers);
   return out.length;
 }
 
@@ -314,6 +315,7 @@ export function objectiveShips(sim, out) {
 export function objectiveName(sim, s) {
   if (s === sim.courier) return COURIER_NAME;
   if (s === sim.baseFight?.town) return 'CAIRN';
+  if (sim.baseFight?.sat && s === sim.baseFight.sat.offers) return 'BERTH';
   if (s === sim.station) return sim.mission.kind === 'wound' ? HULL_NAME : STATION_NAME;
   if (s.shuttle) return SHUTTLE_NAME;
   if (sim.mission?.kind === 'beacon') return TENDER_NAME;
@@ -352,6 +354,7 @@ export function rosterRows(sim) {
     else if (sim.mission.kind === 'beacon') rows.push(row(f, TENDER_NAME, sim.mission.done ? null : `${Math.round(100 * tenderShare(sim.mission))}%`));
     else rows.push(row(f, objectiveName(sim, f), `${Math.round(100 * Math.min(1, Math.max(0, progressOf(sim.mission.route, f.convoy, f.flight.position))))}%`));
   }
+  if (sim.baseFight?.sat?.whole && sim.baseFight.over !== 'won') rows.push(row(sim.baseFight.sat.body, 'SATELLITE', null));
   if (sim.station?.alive) rows.push(row(sim.station, objectiveName(sim, sim.station), sim.mission.done ? null : `${Math.ceil(sim.mission.left)} S`));
   return rows;
 }

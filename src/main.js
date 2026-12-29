@@ -57,7 +57,7 @@ import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
-import { SATELLITE, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
+import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { begunAt, knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
@@ -845,7 +845,18 @@ function route(ev, cleared, arrivals) {
     case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
     case 'supply': case 'postShield': audio.pickup('consumable'); break;
-    case 'baseRise': case 'postLift': audio.liftOff(heard(ev.pos)); break; // one of an outpost's ships, far off
+    case 'baseRise': case 'postLift': // one of an outpost's ships, far off
+      if (ev.seen) audio.satAlert();
+      if (!ev.there) audio.liftOff(heard(ev.pos));
+      break;
+    case 'yourSat': // your satellite over the fight (sim/satellite.js)
+      if (ev.what === 'struck') audio.section(heard(ev.pos, FULL));
+      else if (ev.what === 'broken') audio.satFalls(heard(ev.pos, FULL));
+      else if (ev.what === 'mends') audio.jawsShut(heard(ev.pos));
+      else if (ev.what === 'docked') audio.pickup('consumable');
+      else if (ev.what === 'ready') audio.tell(1, heard(ev.pos, FULL));
+      else if (ev.what === 'fires') audio.greatGun(heard(ev.from, FULL));
+      break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
@@ -2532,8 +2543,8 @@ window.starwake = {
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
-  /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none); `sold`: as if it were for sale. */
-  satellite(level, broken = false, sold = false) { SATELLITE.forSale ||= sold; debugSat = level ? { level, ...(broken && { broken }) } : null; },
+  /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none). */
+  satellite(level, broken = false) { debugSat = level ? { level, ...(broken && { broken }) } : null; },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES, `walker` a great walker's shape (walkerplan.js), or false for none. */
   groundWar(role, sector, walker, biome) { debugGroundWar(role, sector, walker, biome); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
