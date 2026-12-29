@@ -5,6 +5,8 @@ import { sample } from './sample.js';
 import { flyFront } from './warpilots.js';
 
 export const SECTORS = [3, 5, 8, 12];
+/** The table of §10, "How hard": wins, least and most; an average pilot's middle length (s), and the longest at any sector; your army's share of what falls. */
+export const LIMITS = Object.freeze({ weak: [0.6, 1], average: [0.8, 0.95], good: [0.93, 1], away: [0, 0.1], stands: [0.65, 1], vehicles: [0.65, 1], high: [0.65, 1], fliers: [0.6, 1], length: [240, 360], longest: 480, army: [0.25, 0.5] });
 /** `n` battles of an attack and as many in open space at each of `sectors`, as a sample (sample.js) that machines can share: `how` they are flown (warpilots.js flyFront). */
 export const flown = (name, n, { sectors = SECTORS, ...how } = {}) => sample(name, sectors.flatMap((sector) => ['attack', 'push'].flatMap((role) => Array.from({ length: n }, (_, i) => ({ role, sector, seed: 201 + i })))), (key) => ({ sector: key.sector, role: key.role, ...flyFront({ ...how, ...key }) }));
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);

@@ -229,6 +229,18 @@ test('with their tanks gone and none to come, a siege gun or a rack goes on by i
   assert.equal(g.over, 'won');
 });
 
+test('one that was barred as its squad turned back keeps its way back: with another it would stand at the head of that and shut the rest in', () => {
+  const sim = warSim({ seed: 3 }), [a] = sim.groundFight.armies;
+  sim.invincible = true;
+  for (let i = 0; i < 12 / DT; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  const squad = a.squads.find((s) => s.all.length === 3), lanes = squad.all.map((v) => v.lane);
+  Object.assign(squad, { order: 'yield', turns: 0, left: 30 });
+  for (const v of squad.all) { v.ship.dmg.hull = v.ship.dmg.hullMax = 1e6; v.war.backs = 3; v.war.hurt = false; }
+  for (let i = 0; i < 2 / DT; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.ok(squad.all.every((v) => v.war.backs <= 0));
+  assert.deepEqual(squad.all.map((v, i) => v.lane === lanes[i]), [true, true, true]);
+});
+
 test('the last tank of each army, gone by one another on the two sides of the strip, turn and fight it out', () => {
   for (const seed of [1, 2, 4]) {
     const { sim, g, theirs, fly } = unopposed(seed, 2), [mine] = g.armies, tank = (a) => a.driven.list.filter((v) => v.kind === 'tank');
