@@ -5,3 +5,8 @@
   comes back to yours. The side screen says how the ship you leave will wait, before you switch.
 - **A rival's capital keeps its scars.** What you broke of it in a battle it came home from is burnt and dark when you next meet
   it. Its crews have made it fight again: the scars are only its look. They go when it is destroyed, when the war ends or when you change sides.
+
+### Fixed
+
+- **An improved capital ship is drawn again.** With shield plates, gun platforms, decoys, repair drones or the tug out beside your capital ship, the
+  picture stopped.

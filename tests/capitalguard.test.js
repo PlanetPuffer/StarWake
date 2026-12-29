@@ -3,6 +3,7 @@
 // bombers; each breaks for the rest of the battle, and none of it is there as built.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createGuard } from '../src/render/capitalguards.js';
 import { Group, Vector3 } from 'three';
 import { hullPoint, shipHit, toLocal } from '../src/sim/boss.js';
 import { lanePoint } from '../src/sim/broadside.js';
@@ -306,5 +307,15 @@ test('in a squadron sector they are out from the start, a plate off each flank, 
       }
     }
     assert.ok(clear > 1000 && lost / clear < 0.02, `${side}: its guns lose ${lost} of ${clear}`);
+  }
+});
+
+test('everything it puts out has a colour for each paint of the kit, used by its drawing or not: a missing one stops the frame', () => {
+  for (const side of ['compact', 'hegemony']) {
+    for (const kind of ['plate', 'platform', 'decoy', 'drone', 'tug']) {
+      const guard = createGuard(side, kind);
+      for (const mesh of guard.object.children) for (const paint of mesh.material.userData.u?.uPaint?.value ?? []) assert.ok(paint?.isColor, `${side} ${kind}`);
+      guard.dispose();
+    }
   }
 });
