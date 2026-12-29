@@ -168,12 +168,13 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     landed(c) {
       if (over) return;
       if (c.volley.foe.sat) {
-        sat.strike(c.design);
+        const armed = both !== null && errandGun(c).alive;
+        sat.strike(c.design, armed);
         if (sat.whole) return;
         errand.mark = onCairn;
         cairnFrom = (both?.cruiser.gone ?? 0) + c.shots + c.spoilt;
-        if (both) { // it makes up for them (cruiserabove.js ABOVE.again)
-          more = makesUp(size, cairnFrom);
+        if (armed) { // it makes up for them (cruiserabove.js ABOVE.again)
+          more = makesUp(size, sat.kept.struck, armed);
           errand.shots += more;
           errand.every -= ABOVE.sooner[size];
           c.wait -= ABOVE.sooner[size];
@@ -244,9 +245,9 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     if (!cruiser) return { due: both.t + both.cruiser.due - clock };
     const shots = ABOVE.shots[size] + more;
     if (!cruiser.alive) return { gone: shots, more };
-    const v = cruiser.volley, shell = v?.shells[0], flying = shell?.state === 'away', all = errandGun(cruiser).alive ? both.cruiser.gone + cruiser.shots + cruiser.spoilt : shots, gone = all - (flying ? 1 : 0); // (with no gun left it has no more shots)
+    const v = cruiser.volley, shell = v?.shells[0], flying = shell?.state === 'away', armed = errandGun(cruiser).alive, all = armed ? both.cruiser.gone + cruiser.shots + cruiser.spoilt : shots, gone = all - (flying ? 1 : 0); // (with no gun left it has no more shots)
     return {
-      here: true, gone, more, due: flying ? Math.max(0.05, shell.at + shell.travel - v.t) : cruiser.wait + shotFlies(both), every: waitOf(cruiser, errand.every), hull: cruiser.dmg.hull / cruiser.dmg.hullMax,
+      here: true, gone, more, armed, due: flying ? Math.max(0.05, shell.at + shell.travel - v.t) : cruiser.wait + shotFlies(both), every: waitOf(cruiser, errand.every), hull: cruiser.dmg.hull / cruiser.dmg.hullMax,
       parts: Object.fromEntries(cruiser.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), told: both.cruiser.told + Math.max(0, gone - cairnFrom), // (those at your satellite show nobody a marker)
     };
   }
