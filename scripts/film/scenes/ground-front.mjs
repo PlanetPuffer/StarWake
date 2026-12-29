@@ -45,6 +45,9 @@ function seat(p, to, speed = 60, frames = 40) {
   for (let i = 0; i < frames; i++) { f.position.copy(p); point(to); f.velocity.copy(nose()).multiplyScalar(speed); sw.input.fire = false; sw.advance(1 / 60); }
   f.position.copy(p);
 }
+/** `back` behind flier `e` and a little over it; whether it flies toward the middle of the field. */
+const tailOf = (e, back) => { const to = e.flight.position.clone().addScaledVector(e.flight.velocity.clone().setY(0).normalize(), -back).add(v(0, 11, 0)); to.y = Math.max(to.y, sim.terrain.surfaceAt(to.x, to.z) + 28); return to; };
+const inward = (e) => e.flight.velocity.dot(over(front(), 0, 60).sub(e.flight.position)) > 0;
 const theirs = () => g.places.find((p) => p.side === g.theirs && (p.gun?.alive || p.bunker?.alive));
 const guns = (p) => [p.gun, p.bunker].filter((e) => e?.alive);
 /** At the post before you, one after the other of what holds it. */
@@ -97,17 +100,23 @@ export const SCENES = {
     fly: hang, eye: (u) => path(u), at: () => one.flight.position.clone().add(v(0, 4, 0)),
   },
   sky: {
-    words: 'Their fliers go for your armour', seconds: 6, seat: true,
+    words: 'Their fliers go for your armour', seconds: 4, seat: true,
     set: () => {
-      const near = () => alive(g.air.theirs).filter((e) => e.role !== 'gunboat' && e.role !== 'frigate' && Math.abs(uOf(e.flight.position) - front()) < 330 && Math.abs(vOf(e.flight.position)) < 230 && e.flight.position.y - over(uOf(e.flight.position), vOf(e.flight.position)).y > 50);
-      begin(); wait(() => sim.time > 30 && near().length > 1, 90); one = near()[0] ?? g.air.theirs[0];
-      const p = one.flight.position, w = one.flight.velocity.clone().setY(0).normalize(); one.dmg.hull = Math.min(one.dmg.hull, one.dmg.hullMax * 0.5); one.dmg.shield = 0;
-      seat(p.clone().addScaledVector(w, -150).add(v(0, 14, 0)), p.clone(), 70);
-      const q = one.flight.position; f.position.copy(q).addScaledVector(one.flight.velocity.clone().setY(0).normalize(), -95).add(v(0, 14, 0)); point(q);
+      const inField = (e) => { const p = e.flight.position; return Math.abs(uOf(p) - front()) < 260 && Math.abs(vOf(p)) < 170 && high(p) > 45 && high(p) < 170; };
+      // No dropship near: one coming the other way fills the picture.
+      const pick = () => (alive(g.air.theirs).length > 2 ? alive(g.air.theirs).find((e) => inField(e) && e.role === 'dart' && inward(e) && g.landings.every((l) => l.ship.flight.position.distanceTo(e.flight.position) > 800)) : null);
+      begin(); wait(() => sim.time > 30 && pick(), 150); one = pick(); if (!one) throw new Error('nobody to follow');
+      one.dmg.shield = 0;
+      seat(tailOf(one, 130), one.flight.position.clone(), 70);
+      f.position.copy(tailOf(one, 110)); point(one.flight.position);
     },
-    fly: () => {
-      if (!one.alive) { const p = f.position; one = alive(g.air.theirs).sort((a, b) => a.flight.position.distanceTo(p) - b.flight.position.distanceTo(p))[0] ?? one; }
-      engage(one); f.throttle = 0.7;
+    fly: (u) => { // on its tail, drawn after it, till it goes down; then level and on
+      if (!one.alive) { sw.input.fire = false; const on = nose().setY(0.05).normalize(); f.velocity.copy(on).multiplyScalar(90); f.position.addScaledVector(on, 1.5); steer(f.position.clone().addScaledVector(on, 200), 0.05); return; }
+      const was = f.position.clone();
+      f.position.lerp(tailOf(one, 110), 0.05); if (f.position.distanceTo(was) > 3) f.position.copy(was).add(f.position.clone().sub(was).setLength(3));
+      f.velocity.copy(f.position).sub(was).multiplyScalar(60).clampLength(0, 120);
+      const lead = one.flight.position.clone().addScaledVector(one.flight.velocity.clone().sub(f.velocity), one.flight.position.distanceTo(f.position) / 420);
+      steer(lead, 0.14); sw.input.fire = u > 0.15 && nose().angleTo(lead.sub(f.position)) < 0.07;
     },
   },
   walker: {
