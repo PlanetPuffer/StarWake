@@ -131,7 +131,7 @@ The mast stands 15 to 60 off the middle, the bunker and the gun 95 to 175 to eit
 
 | You do | It gives |
 |---|---|
-| Break a post's gun and bunker | the next squad drives in and takes it |
+| Break a post's gun and bunker | the next squad drives in and takes it *(built: one squad more of yours comes for it, theirs gives ground, yours pushes on without a halt and fires harder: "Built", row 5)* |
 | Hit their tanks | your army finishes them, and yours live to take the post |
 | Shoot down a dropship before it lands | its three vehicles with it |
 | Take their walker's knees and core (section 6) | their army falls back one place |
@@ -157,7 +157,7 @@ army. They are shot at by all that shoots at you. A pilot who sits out loses wit
 - **Yours: 4 of your navy's own, besides your wing**, that truly fight: two darts, a strafer and, from sector 5, a gunboat. One shot down is replaced after 25 seconds, six in all. They have the mind of Cairn's
   ships (`baseThink`: the nearest that flies, never two on one while others are free) and fire at 0.5 of a wingman's.
 - **They never win it for you.** What they do to a flier or vehicle you have not hit is 0.15 of a full hit, as the army's (section 3), so left alone they hold the sky for a minute and a half and then lose it. A test holds it (section 10).
-- **Winning the air wins ground.** Every second lot of theirs that is gone with you or your wing having shot down half of it brings **a bombing run of yours**: two strafers come in low from behind you and
+- **Winning the air wins ground.** Every lot of theirs *(it was every second one; measured, those brought too little to win by the air alone)* that is gone with you or your wing having shot down half of it brings **a bombing run of yours**: two strafers come in low from behind you and
   lay a stick of shells on the foremost stand that is theirs, enough for a gun or a bunker and a half (400 in all). In a siege: the posts, then the gate, then the dome's generator, then the nearest of the four buildings. They can be shot down on the way. So a pilot who never touches the ground still moves the line. *(Proposal)*
 - **Dropships** come with two darts each from sector 5. **Whoever is shot down falls**: burning, on a long curve, and hits the ground with a spout of earth (`fallen.js` has the rest). It hurts nobody.
 - **Flak and missiles go up from both sides**, but only the enemy's can hurt you: yours is blue and passes you by. Their flak bursts are black with an orange heart, yours grey with a blue one.
@@ -1421,3 +1421,10 @@ Behind the same key (Tab+PgUp). Not finished: the bands, the tuning and the pay.
 - **The walker** sets out with their third wave, or as two of their places are lost, in place of its 100 s; with its army spent it walks home.
 - **The wing** goes for what you have hit on the ground in the last 8 seconds, whoever flies first (counted 400 nearer), by one mark on the ship (`forWing`), which only a battle sets.
 - **A siege gun between two marks as far off as each other** turned from one to the other and never fired: in 54 of 160 set-ups. In a battle it now lays on one till that shell is away. At Cairn it is as it was (backlog).
+- **What the pilot does turns it; the army by itself loses the ground slowly.** Four things follow the pilot, and none of them is harm of theirs to anyone:
+  a post of theirs broken by you, your wing or a bombing run you earned (one of its two at least) is **open**: theirs on the ground gives ground for `OPENED` seconds as it is the next before your army, yours goes on without a halt till it has the place and fires harder while it does (`FIRE.opened`), and one squad more than your waves have comes for it (`MORE`), wherever the post is.
+  Broken before its turn, it counts as the one before it falls; behind their last place there is nowhere to fall back to. What you hit is fired at harder than the rest, as before (`FIRE.spotted`). Each lot of theirs in the air that you break brings a bombing run, where it was every second one.
+  With only their last place left they do not wait to send their next wave (`waves.js` `hurry`), so a push is not over in its first two minutes.
+- **Two more causes of a battle without an end, both mended.** *Wrecks shut the strip:* the last 24 to fall are driven round, and a way that found every gap taken went through a trench instead, which counts as no way at all, so nobody more of either army found a way in and "both spent" could never be so (squads still to come). What nobody can cross now always costs more than a wreck, which can be driven over.
+  *The last ones never came round to a gun they had passed:* one that was barred as its squad turned back threw its way back away for a new one, stood at the head of that and shut the rest in; and a squad wide apart went back by how far its middle was aside, not whoever of it was furthest, so it never came near enough to cross. It goes back by its furthest now, and further each time in a row.
+- **Hands** (`tests/warpilots.js`): the one who stays over 300 could not hit at all. It flew at 310 and pulled up as soon as its nose was down, and a bolt reaches some 460. It now flies over at 500, dives steeply from 300 off and pulls out by 300, and counts what is on the ground by how far along it lies, or it would leave it for whoever flies near. That is what a pilot who stays high does; under 285 for 1 to 2 in 100 of the time.
