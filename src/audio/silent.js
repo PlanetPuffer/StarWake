@@ -153,5 +153,5 @@ export const QUIET = Object.freeze({
   gust: 'the wind is heard rising with it', spout: 'the hurt it does is heard as a hit',
   structureDown: 'its explosion is heard', beachhead: HEARD, lowFlight: NONE, descent: SHOWN,
   droneDown: "one of your pack, which builds it again; the HUD's count says it", wakeStop: 'its husk blowing up is heard',
-  stationWarn: SPOKEN, beaconStall: SPOKEN, woundTorn: SPOKEN, huntersBehind: SPOKEN, stationHeld: SPOKEN, towerWarn: SPOKEN, towerLeft: SPOKEN, gunsLay: SPOKEN, armourRaid: SPOKEN, bombRun: SPOKEN, waveNext: SPOKEN, landingSoon: SPOKEN, raidSoon: SPOKEN, postRaid: SPOKEN, postHeld: SPOKEN, stalkerBail: SPOKEN, dropshipPast: SPOKEN, baseShipHome: 'its engines are heard as it goes by', baseShips: SPOKEN, baseBroken: 'its explosion is heard', baseFell: 'the run-over screen comes with its own sound',
+  stationWarn: SPOKEN, beaconStall: SPOKEN, woundTorn: SPOKEN, huntersBehind: SPOKEN, stationHeld: SPOKEN, towerWarn: SPOKEN, towerLeft: SPOKEN, gunsLay: SPOKEN, armourRaid: SPOKEN, warOver: SPOKEN, bombRun: SPOKEN, waveNext: SPOKEN, landingSoon: SPOKEN, raidSoon: SPOKEN, postRaid: SPOKEN, postHeld: SPOKEN, stalkerBail: SPOKEN, dropshipPast: SPOKEN, baseShipHome: 'its engines are heard as it goes by', baseShips: SPOKEN, baseBroken: 'its explosion is heard', baseFell: 'the run-over screen comes with its own sound',
 });

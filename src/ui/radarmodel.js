@@ -89,6 +89,10 @@ export function radarBlips(sim, me, incoming, out, taken = null) {
   if (sim.starwake?.road.again.hunting && !add(sim.starwake.road.again.position, 'dot', AFTER_YOU, true)) return n; // your violet self, a light yet
   for (const e of sim.enemies) {
     if (!e.alive || e.ofPost || riding(e) || e.role === 'walkerknee' || e.role === 'walkergun' || e.role === 'divergun' || e.role === 'fortfan' || e.role === 'fortgun' || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
+    if (e.falseOf) { // marked as the Ghost it is the image of
+      if (!add(e.flight.position, 'diamond', e.palette.glow, true)) return n;
+      continue;
+    }
     const mark = markOf(e, sim);
     const left = leftAtTower(e, sim.time);
     const own = mark === null; // the boss's part or ship, or a ground target: in its flame (a dome's generator in the dome's colour)
@@ -168,6 +172,23 @@ export function radarPlace(sim, me, out) {
   out.half2 = halfWidth(e, 1) / RADAR_RANGE;
   out.kind = e.kind;
   out.lit = e.phase === 'on';
+  return out;
+}
+
+/** Where the line between two armies on the ground lies on the disc, filled in place by radarFront: from (`x1`, `y1`) to (`x2`, `y2`) (the rim at 1). */
+const ACROSS = 2 * RADAR_RANGE; // so far to either side: across the whole dial, whose rim cuts it off (as wide as the strip it is lost under the vehicles)
+export const createFront = () => ({ x1: 0, y1: 0, x2: 0, y2: 0 });
+
+/** `out` (createFront's) filled with the line across the strip of a battle on the ground (sim/groundwar.js `front`) round `me`; null where there is none, or no more. */
+export function radarFront(sim, me, out) {
+  const g = sim.groundFight;
+  if (!g?.places || g.over || !sim.player.alive) return null;
+  const { at } = g.field, u = g.front;
+  _inv.copy(me.quaternion).invert();
+  _rel.set(at.x(u, -ACROSS), me.position.y, at.z(u, -ACROSS)).sub(me.position).applyQuaternion(_inv);
+  out.x1 = _rel.x / RADAR_RANGE; out.y1 = -_rel.z / RADAR_RANGE;
+  _rel.set(at.x(u, ACROSS), me.position.y, at.z(u, ACROSS)).sub(me.position).applyQuaternion(_inv);
+  out.x2 = _rel.x / RADAR_RANGE; out.y2 = -_rel.z / RADAR_RANGE;
   return out;
 }
 

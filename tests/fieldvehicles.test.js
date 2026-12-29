@@ -41,9 +41,9 @@ test('from the smallest to the largest: flak tank, tank, rocket rack, siege gun,
   }
 });
 
-test('a battle\'s are its own, their hulls as strong as ever; what comes at Cairn is not touched', () => {
+test('a battle\'s are its own, by Cairn\'s numbers (how much thicker their hulls are is of the battle: warforces.test.js); what comes at Cairn is not touched', () => {
   const seen = new Set();
-  each([1, 2, 3, 4], (v, a) => {
+  each([1, 2, 3, 4, 5, 6, 7, 8], (v, a) => {
     seen.add(`${a.side} ${v.kind}`);
     assert.equal(v.ship.plan.design, design(a.side, v.kind));
     assert.equal(v.st.hull, VEHICLES[v.kind].hull);

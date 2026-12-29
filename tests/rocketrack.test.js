@@ -116,7 +116,7 @@ test('hit once, empty or all but loaded, its next salvo is for you, and only tha
 
 test('of an army one rack at a time fires at the ground, and only while its squad is in an exchange as it begins', () => {
   let begun = 0;
-  for (const seed of [1, 2]) {
+  for (const seed of [1, 2, 3]) {
     const { sim, fly } = battle({ seed }), was = new Map();
     fly(150, () => {
       for (const a of sim.groundFight.armies) {

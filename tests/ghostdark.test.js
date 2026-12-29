@@ -177,7 +177,7 @@ test('in its last phase a strike is two walls, 0.9 s apart, not the same place e
   for (let t = 0; t < 4; t += DT) {
     sim.step(DT, controls(sim));
     for (const did of boss.ai.did) if (did.what === 'wall') gaps.push(did.gap);
-    for (const e of sim.drainEvents()) if (e.type === 'ghost' && e.what === 'wall') at.push(t);
+    for (const e of sim.drainEvents()) if (e.type === 'ghost' && e.what === 'wall' && e.id === boss.id) at.push(t);
   }
   assert.equal(at.length, 2);
   assert.ok(Math.abs(at[1] - at[0] - STRIKE.again) < 2 * DT);
@@ -294,15 +294,18 @@ test('an EMP breaks its veil at once, fading or dark', () => {
   }
 });
 
-test('at a phase\'s end it fades, at once or, on your tail, once it has let you go; with no mast left it does not', () => {
-  const next = (mode, masts = 4) => {
+test('at a phase\'s end it fades, at once or, on your tail, once it has let you go, and at its first\'s after three jumps; with no mast left it does not', () => {
+  const next = (mode, masts = 4, ends = 2) => {
     const { sim, boss } = met({}), seen = [];
     into(sim, boss, mode, { runs: 9 });
+    boss.phase = ends;
+    boss.ai.phase = ends - 1;
+    boss.ai.jump.next = ends === 1 ? boss.ai.jump.next : 99; // its clock is not what this is about
     MASTS(boss).slice(masts).forEach(down);
     if (mode === 'chase') Object.assign(boss.ai.tail, { rest: 0, near: false, lost: 0, slow: 0, work: 0 });
     sim.step(DT, controls(sim));
-    boss.phase = 2;
-    for (let t = 0; t < 12 && seen.at(-1) !== 'fade'; t += DT) {
+    boss.phase = ends + 1;
+    for (let t = 0; t < 20 && seen.at(-1) !== 'fade'; t += DT) {
       sim.step(DT, controls(sim));
       if (seen.at(-1) !== boss.ai.mode) seen.push(boss.ai.mode);
     }
@@ -311,6 +314,9 @@ test('at a phase\'s end it fades, at once or, on your tail, once it has let you 
   assert.deepEqual(next('hunt'), ['fade']);
   assert.deepEqual(next('run'), ['fade']);
   assert.deepEqual(next('chase'), ['chase', 'over', 'run', 'fade']);
+  for (const mode of ['run', 'chase']) assert.equal(next(mode, 4, 1).at(-1), 'fade', `its first's, in a ${mode}`);
+  const first = next('hunt', 4, 1);
+  assert.deepEqual([first.slice(0, 8), first.at(-1)], [['hunt', 'jump', 'landed', 'jump', 'landed', 'jump', 'landed', 'hunt'], 'fade']);
   assert.ok(!next('hunt', 0).includes('fade'));
 });
 
@@ -471,7 +477,9 @@ test('it is told in the comms alone: the first fade, and which side a strike com
     }
   } });
   assert.equal(said.filter((x) => x === 'fade: GONE DARK · WATCH FOR ITS WISPS').length, SEEDS.length);
-  assert.ok(said.filter((x) => x.startsWith('strike: GHOST ')).length >= 2 * SEEDS.length);
+  assert.ok(said.filter((x) => x.startsWith('strike: THREE GHOSTS · ')).length >= 2 * SEEDS.length);
+  const { sim, boss } = met({}), alone = { type: 'ghost', what: 'strike', id: boss.id, pos: boss.flight.position.clone() }; // in plain sight, its masts gone
+  assert.match(messageFor(alone, sim).news.text, /^GHOST AHEAD/);
   assert.ok(said.filter((x) => x.startsWith('wall') || x.startsWith('forced')).every((x) => x.endsWith(': ')));
   const from = { position: new Vector3(), quaternion: openSpace(arena()).player.flight.quaternion.clone().identity() };
   assert.deepEqual([[-9, 9, -9], [9, 0, 0], [0, -9, 0], [0, 0, 9], [1, 1, -9], [-9, 1, 9], [2, 9, 9], [1, -9, 9]].map((p) => wayTo(new Vector3(...p), from)), ['HIGH LEFT', 'RIGHT', 'LOW', 'BEHIND', 'AHEAD', 'BEHIND LEFT', 'HIGH BEHIND', 'LOW BEHIND']);
@@ -535,7 +543,7 @@ test('with a squadron a strike is a wingman\'s now and then: its torpedoes, its 
           assert.match(messageFor(e, sim).news.text, /^GHOST ON /);
         }
       }
-      sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && sim.wing.includes(o.target)) { torpedoes++; assert.ok(warned(sim.boss, o.target, sim.time), 'its warning stands while it flies'); } });
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.owner === 'enemy' && sim.wing.includes(o.target)) { torpedoes++; assert.ok(warned(sim.boss, o.target, sim.time), 'its warning stands while it flies'); } });
     }
   }
   assert.ok(mates >= 2 && yours >= 6 && torpedoes > 0, `${mates} at a wingman, ${yours} at you`);

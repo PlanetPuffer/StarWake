@@ -25,7 +25,7 @@ import { BOSS_PHASES, bossForm, isShut, phaseOf } from '../sim/boss.js';
 import { doorPose, gunsGlow } from '../sim/launchdoors.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 import { createDevilfishView, devilfishDies, poseDevilfish } from './devilfishview.js';
-import { createGhostView, ghostDies, poseGhost } from './ghostview.js';
+import { createGhostView, falseEnds, ghostDies, poseGhost } from './ghostview.js';
 import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
 import { poseCarrier } from './carrierview.js';
@@ -39,6 +39,8 @@ import { createWarship } from './warship.js';
 
 /** Where the Prism's hull opens as it is worn down, whole or apart: each of its three has only its own of these. */
 const PRISM_WORN = [['shoulder', 0.8], ['wing-left', 0.65], ['flank', 0.5], ['spine', 0.42], ['wing', 0.36], ['shoulder-left', 0.32], ['flank-left', 0.22], ['root', 0.12], ['spine-left', 0.06]];
+/** Where the Ghost's hull opens, and its false ghosts' with it. */
+const GHOST_WORN = [['claw', 0.75], ['back', 0.5], ['flank', 0.25]];
 /** Each warship boss's designs by form (1 where it has none), its holder's paints, `worn`: its hull opens at these scars as it falls to these shares, `apart`: the roles it comes apart into, whose hulls stand ready with its own, `with`: the drawings its `more` needs built with it, what else stands its fittings each frame (`pose`), what moves its hull off its place (`rock`), and what makes the rest of its picture, one for each (`more`). */
 const WARSHIPS = {
   carrier: { designs: CARRIERS, paints: CARRIER_PAINTS, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['island', 0.15], ['island-left', 0.15]], pose: poseCarrier },
@@ -51,7 +53,8 @@ const WARSHIPS = {
   prism: { designs: { 1: PRISM }, paints: {}, worn: PRISM_WORN, pose: posePrism, apart: Object.keys(PRISM_SHIPS) }, // nobody's
   ...Object.fromEntries(Object.entries(PRISM_SHIPS).map(([role, design]) => [role, { designs: { 1: design }, paints: {}, worn: PRISM_WORN, pose: posePrism }])),
   devilfish: { designs: { 1: DEVILFISH }, paints: {}, worn: [['shoulder', 0.75], ['haunch', 0.5], ['back', 0.25]], pose: poseDevilfish, more: createDevilfishView, dies: devilfishDies }, // the Bloom's: one paint
-  ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView, dies: ghostDies }, // nobody's
+  ghost: { designs: { 1: GHOST }, paints: {}, worn: GHOST_WORN, pose: poseGhost, more: createGhostView, dies: ghostDies, apart: ['falseghost', 'falseghost'] }, // nobody's
+  falseghost: { designs: { 1: GHOST }, paints: {}, worn: GHOST_WORN, pose: poseGhost, more: createGhostView, ends: falseEnds },
 };
 const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end
 const DECK_TELL = 0.3;
@@ -82,7 +85,7 @@ export const onWarship = (ship) => (Boolean(ship.mount?.host.plan?.warship) && s
 /** Whether `part` had flown off its place when it was lost, so that nothing burns there: an Organ's satellite out of its berth. */
 const flownOff = (part) => part.ai.out > 0;
 /** The parts that ride `ship`: its own, or those of its host that sit on it (a Prism's mirrors, on its Guard once it is apart). */
-const partsOn = (ship) => ship.parts ?? ship.mount?.host.parts?.filter((p) => p.mount.on === ship) ?? [];
+const partsOn = (ship) => (ship.falseOf ?? ship).parts ?? ship.mount?.host.parts?.filter((p) => p.mount.on === ship) ?? [];
 
 /** Set `state`, a gun fitting's, as `pivot` of the sim's part there stands: a great gun's rest is out of its side, and one under the hull is upside down. */
 export function aimed(fitting, { yaw, pitch }, state) {
@@ -109,7 +112,7 @@ const SHUDDER = { time: 0.45, reach: 1.6 }; // s, and units either way
 
 /** The warships under `group`. What of them burns (`fires`, at most `most` tongues and trails) is drawn with the fallen wrecks' fire (fallen.js). See the top of this file. */
 export function createWarshipViews(group) {
-  const views = new Map(), wrecks = [], loose = [], fires = [];
+  const views = new Map(), wrecks = [], loose = [], fires = [], ending = []; // (ending: false ghosts torn or going out, whose hulls stand ready again after)
   const spares = []; // those that are coming, made ahead, and a hull put by while its own ship (`of`) is apart: `{ role, design, side, ship, more, shown, of }`
 
   const build = (role, design, side) => createWarship(design, { paints: WARSHIPS[role].paints[side] ?? {} });
@@ -126,6 +129,8 @@ export function createWarshipViews(group) {
       const [spare] = spares.splice(at, 1);
       v.ship = spare.ship;
       v.ship.object.scale.setScalar(v.design.unit);
+      v.ship.object.position.set(0, 0, 0);
+      v.ship.object.quaternion.identity();
       v.ship.object.visible = true;
       v.ship.veil(null);
       v.more = spare.more;
@@ -222,6 +227,11 @@ export function createWarshipViews(group) {
             v.ship.object.visible = false;
             group.add(v.ship.object);
             spares.push({ role: ship.role, design, side: ship.side, ship: v.ship, more: v.more, shown: SHOWN, of: ship });
+          } else if (WARSHIPS[ship.role].ends) {
+            v.ship.object.position.copy(mesh.position);
+            v.ship.object.quaternion.copy(mesh.quaternion);
+            group.add(v.ship.object);
+            ending.push(v);
           } else drop(v);
         },
       };
@@ -231,6 +241,7 @@ export function createWarshipViews(group) {
     },
     /** Its part `part` is lost: a slab, a plate, a mirror or a storm coil's stack falls away, anything else burns where it stood. */
     lost(part) {
+      for (const f of views.values()) if (f.host.falseOf === part.mount.host) f.ship.hurt(f.rows.find((r) => r.part === part).fitting.name); // its images are as hurt as it is
       const v = views.get((part.mount.on ?? part.mount.host).id), row = v?.rows.find((r) => r.part === part);
       if (!row || row.state.gone || !part.mount.host.alive || !row.fitting.wound || flownOff(part)) return;
       if (part.role === 'frame') v.shudder = SHUDDER.time;
@@ -250,6 +261,7 @@ export function createWarshipViews(group) {
       wrecks.push({ ship: v.ship, fall, pieces: null, dies, more });
       v.ship = null; // no more its mesh's to dispose of
       if (more) v.more = null;
+      if (WARSHIPS[v.host.role].apart?.some((role) => WARSHIPS[role].ends)) for (let i = spares.length - 1; i >= 0; i--) if (WARSHIPS[spares[i].role].ends) spares.splice(i, 1).forEach(drop); // no more of its images are to come
     },
     /** A frame on, once every ship stands where it is drawn: `time` the sim's, `recoil(age)` a barrel's (actors.js), `you` where you are, `poseOf(ship)` where any stands. */
     update(dt, time, recoil, you, poseOf) {
@@ -262,7 +274,7 @@ export function createWarshipViews(group) {
         spare.shown++;
       }
       for (const v of views.values()) {
-        const { host, ship } = v, share = host.dmg.hull / host.dmg.hullMax;
+        const { host, ship } = v, { dmg } = host.falseOf ?? host, share = dmg.hull / dmg.hullMax;
         if (v.shudder > 0) { // a rack blown: it shakes where it is, and keeps its way
           v.shudder = Math.max(0, v.shudder - dt);
           const a = SHUDDER.reach * (v.shudder / SHUDDER.time);
@@ -282,6 +294,14 @@ export function createWarshipViews(group) {
         ship.pose();
         ship.update(dt);
         if (!v.more?.dark) fires.push(...ship.fires);
+      }
+      for (let i = ending.length - 1; i >= 0; i--) {
+        const v = ending[i];
+        if (WARSHIPS[v.host.role].ends(v, dt, time)) continue;
+        ending.splice(i, 1);
+        v.ship.object.visible = false;
+        if (v.host.falseOf.alive) spares.push({ role: v.host.role, design: v.design, side: v.host.side, ship: v.ship, more: v.more, shown: SHOWN });
+        else drop(v);
       }
       for (let i = loose.length - 1; i >= 0; i--) {
         const l = loose[i];
@@ -330,6 +350,7 @@ export function createWarshipViews(group) {
     dispose() {
       for (const l of loose) l.dispose();
       wrecks.forEach(drop);
+      ending.forEach(drop);
       dropSpares();
     },
   };

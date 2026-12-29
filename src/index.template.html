@@ -270,6 +270,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .radar .blip.pinned { opacity: 0.45; }
 .radar .blip.hollow { fill: none; stroke: currentColor; stroke-width: 1.2; }
 .radar .radar-link { stroke: #5fd0ff; stroke-opacity: 0.4; stroke-width: 1.2; } /* a generator to its shield dome, in the dome's colour (render/domes.js DOME_COLOR) */
+.radar-front { stroke: #e8eef4; stroke-opacity: 0.75; stroke-width: 1.8; } /* where two armies on the ground meet */
 .radar-place { --place: #ff8a3c; stroke: var(--place); stroke-width: 1.6; stroke-dasharray: 6 5; } /* a solar flare's course, coming… */
 .radar-place.lit { stroke-dasharray: none; } /* …and there */
 .radar-place.comet { --place: #9cc4d8; } /* a comet's trail */
@@ -473,6 +474,11 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 .status-sector { font: 500 0.78em var(--font-mono); color: var(--mute); }
 .status-phase { font-size: 1.2em; font-weight: 600; line-height: 1.25; letter-spacing: 0.06em; text-wrap: balance; color: var(--ink); }
 .status-steps { display: flex; flex-wrap: wrap; gap: 0 0.9em; font: 600 0.78em var(--font-mono); color: var(--mute); }
+.status-posts { display: flex; gap: 5px; margin: 3px 0; color: var(--mute); }
+.status-posts[hidden] { display: none; }
+.status-posts i { box-sizing: border-box; width: 11px; height: 11px; border: 2px solid currentColor; background: currentColor; }
+.status-posts i[data-held="none"] { background: none; } /* nobody's */
+.status-posts i.gap { margin-left: 13px; } /* the line runs here */
 .status-step[data-state="done"] { color: #6fbf8a; }
 .status-step[data-state="now"] { color: var(--hull); }
 .status-step[data-state="now"]::before { content: "› "; }

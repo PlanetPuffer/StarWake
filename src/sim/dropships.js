@@ -36,9 +36,9 @@ export const createLanding = (spot) => ({ spot, ship: null, out: false, phase: '
  * The dropships of one fight. `emit`, the sim's; `ground(x, z)`, the height they land on; `clear(at)`, whether the air
  * there is open; `dropship(at, facing)`, one made; `rng`, the fight's stream; `setDown(landing)`, what one carries put
  * on the ground. `stand`, for one that opens on the ground and stands till its load has driven out: `{ opens (s), shut (its
- * act on its legs, shut), pose(ship, act), inside(landing) (whether any of its load is still in it), faces(landing, out) (the way its nose points as it stands, flat, into `out`) }`.
+ * act on its legs, shut), pose(ship, act), inside(landing) (whether any of its load is still in it), faces(landing, out) (the way its nose points as it stands, flat, into `out`) }`. `bearings()`: where one may come from as seen from its spot (radians), in place of anywhere.
  */
-export function createDropships({ emit, ground, clear, dropship, rng, setDown, stand = null }) {
+export function createDropships({ emit, ground, clear, dropship, rng, setDown, stand = null, bearings = null }) {
   /** Where a dropship is `t` (0 to 1) along its glide from over `from` to HOVER over `spot`, into `out`. */
   function glideAt(spot, from, t, out) {
     const s = 1 - (1 - t) ** 1.6; // it slows as it comes in
@@ -47,6 +47,9 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown, s
     out.y = Math.max(over + GLIDE_FALL * (1 - s), ground(out.x, out.z) + OVER);
     return out;
   }
+
+  /** Eight bearings all round, from `start` on. */
+  const anywhere = (start) => Array.from({ length: 8 }, (_, i) => start + (i * Math.PI) / 4);
 
   /** Fly landing `k`'s dropship down, set its load down and lift it off, holding while it is stunned. */
   function land(k, dt) {
@@ -111,9 +114,8 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown, s
     /** Sends landing `k`'s dropship: its glide starts GLIDE off its spot on the bearing with the clearest air. `again`: it was on its way before you came (baseboth.js), and is not told of. */
     send(k, again = false) {
       let best = null, most = -1;
-      const start = rng.range(0, Math.PI * 2);
-      for (let i = 0; i < 8; i++) {
-        const a = start + (i * Math.PI) / 4, from = new Vector3(k.spot.x + Math.cos(a) * GLIDE, 0, k.spot.z + Math.sin(a) * GLIDE);
+      for (const a of bearings?.() ?? anywhere(rng.range(0, Math.PI * 2))) {
+        const from = new Vector3(k.spot.x + Math.cos(a) * GLIDE, 0, k.spot.z + Math.sin(a) * GLIDE);
         let open = 0;
         for (let s = 0; s <= 9; s++) if (clear(glideAt(k.spot, from, s / 9, _at))) open++;
         if (open > most) [best, most] = [from, open];
