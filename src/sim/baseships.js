@@ -99,7 +99,7 @@ export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3 
 /**
  * Who goes with you and who guards the base: the first two in the line of those that fly (fewer with under four up: withYouOf) are `withYou`, on either side of you, and go for a foe only within `reach` of you; the rest guard: they go for one only within
  * `r` of the place they guard (`guards`: `{ at, r }`), wherever you are. One in three of those (`firstFor` 'dropship') never leaves it; the others ('cruiser') go out to a cruiser that fires on the base too. Any roster of the base's ships may ask for it with
- * createDuties, over the ground too, where today nobody follows you: they go for the nearest foe anywhere, one in three of them keeping by the tower (`keeps`).
+ * createDuties, over the ground too, but for whom to go for first (no `guards`), and there only with a cruiser over it (basefight.js `above`): the rest go for the nearest foe anywhere, one in three of them keeping by the tower (`keeps`).
  */
 export const WITH_YOU = Object.freeze({ ships: 2, reach: 480, off: 36, again: 5 });
 const STAY = 3; // one in so many of those on guard
@@ -132,12 +132,13 @@ export function createDuties() {
       if (w.withYou) continue;
       rest++;
       w.guards = guards;
+      if (!guards) continue; // (over the ground nobody goes for anything first)
       w.firstFor ??= 'cruiser';
       if (w.firstFor === 'dropship') stay++;
     }
     stay -= Math.ceil(rest / STAY); // (whoever changes first is first in line, so that the others keep to what they are at)
     for (const w of ships) {
-      if (stay === 0) break;
+      if (stay === 0 || !guards) break;
       if (w.withYou || w.firstFor !== (stay < 0 ? 'cruiser' : 'dropship')) continue;
       w.firstFor = stay < 0 ? 'dropship' : 'cruiser';
       stay -= Math.sign(stay);
@@ -154,7 +155,7 @@ const pull = (w, e) => (w.firstFor === 'cruiser' && e.mount?.host.errand ? (e ==
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it does not count as within `most`. */
 function far(w, e, sim, most = Infinity) {
   const as = e.flight.position.distanceTo(w.flight.position) * pull(w, e); // (weighed before `most` is: that is what another weighed)
-  if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || offDuty(w, e, sim)) return Infinity;
+  if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && !w.withYou && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || offDuty(w, e, sim)) return Infinity;
   return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? as * CROWD : as;
 }
 
@@ -186,9 +187,10 @@ export function baseThink(w, sim) {
 /**
  * The roster of the base's ships in a fight over it: those of `base` on duty, in the order of its line, and the Beacon's. `broken`: what has broken in the fight,
  * by its key in the save; one lost for good is added. `world`: `{ sim, emit, ship(spec, at, to, launched) (one of them made at `at`, its nose to
- * `to`: warping in, or `launched`, standing there) }`.
+ * `to`: warping in, or `launched`, standing there) }`. `withYou`: the first two of those that fly keep by you (see createDuties), and the rest hold the ground as ever.
  */
-export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
+export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYou = false }) {
+  const share = withYou ? createDuties() : null, free = [];
   const ships = [], ids = new Set(), _in = new Vector3(), _at = new Vector3(), _to = new Vector3(), _q = new Quaternion(), _turn = new Quaternion(), AHEAD = new Vector3(0, 0, -1);
   // One of the base's own: `at` 'stands', 'sent' (on its way to the air), 'up', 'home' (making for the strip), 'in' (down on it, to its berth),
   // 'mends', 'bay' (shot down, a new hull coming) or 'gone'; `left` seconds of a mend or a wait; `again`: the Medical bay has sent it up once.
@@ -387,6 +389,11 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     step(dt, over = false, ground = null) {
       stepOwn(dt, over);
       stepTheirs(ground, over);
+      if (share) {
+        free.length = 0;
+        for (const o of own) if (o.at === 'up' && o.w?.alive) free.push(o.w);
+        share(free, null, dt);
+      }
       for (let i = ships.length - 1; i >= 0; i--) if (!ships[i].alive) ships.splice(i, 1);
     },
   };

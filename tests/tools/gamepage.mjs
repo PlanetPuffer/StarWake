@@ -360,22 +360,25 @@ const LAST_ROAD = `sw.progress.voyage = { heard: 20, done: 4 };
     for (let i = 0; i < 60 * 24 && s().starwake.ending.lit < 4; i++) { s().player.flight.throttle = 0.4; sw.advance(1 / 60); }
     if (s().ship.id !== 'starwake') throw new Error('not aboard'); }`;
 
-/** Page code: your base with everything built, in a siege, at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`. */
-const ATTACKED = (eye, at, how = 'full') => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('${how}', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
+/** Page code: your base with everything built, in a siege, at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`; of `kind` 'both' with their cruiser over it (`c` where it stands), its marker (`m`) lit and its gun full of light. */
+const ATTACKED = (eye, at, how = 'full', kind = 'ground') => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('${how}', null, 'siege', null, '${kind}')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
-      const low = () => fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed').length;
-      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() && fight.vehicles.some((v) => v.walker && v.next > 2)); t++) { // (a stalker on its way among them)
+      const low = () => fight.above || fight.landings.some((k) => k.ship.alive && k.phase !== 'landed'); // (with a cruiser over it two of them fewer come, the stalker's perhaps)
+      const walks = () => fight.above || fight.vehicles.some((v) => v.walker && v.next > 2);
+      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() && walks()); t++) { // (a stalker on its way among them)
         f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
         for (const e of [...fight.fliers, ...fight.landings.map((k) => k.ship), ...fight.vehicles.map((v) => v.ship), ...fight.guns.guns.map((g) => g.ship)]) if (e.alive) mend(e);
       }
       const w = fight.vehicles.find((v) => v.walker)?.ship.flight.position;
-      if (fight.fliers.length < 5 || !low() || !w) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
+      if (fight.fliers.length < 5 || !low() || !(w || fight.above)) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
       fight.stands.tower.dmg.hull = 0.45 * fight.stands.tower.dmg.hullMax; sw.advance(0.25); mend(fight.stands.tower);
       for (let t = 0; t < 8; t++) sw.advance(0.25);
       if (fight.ships.ships.length < 9) throw new Error('only ' + fight.ships.ships.length + ' ships of the base up');
-      const [k] = fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed'), p = k.ship.flight.position.clone();
-      for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: k.ship.side });
-      for (const x of [-60, 60]) s.spawnEnemy('dropship', p.clone().add({ x, y: 20, z: 0 }), undefined, 5, { side: k.ship.side });
+      const { above } = fight, c = above?.place, m = () => above.mark.pos;
+      for (let t = 0; above && !(above.marker && above.due < 4 && above.due > 2.5); t++) { if (t > 1500) throw new Error('no marker'); f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); if (above.marker?.alive) above.marker.dmg.hull = 1e7; mend(fight.stands.tower); sw.advance(0.25); }
+      const [k] = fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed'), p = (k?.ship.flight.position ?? s.enemies[0].flight.position).clone();
+      for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: fight.by });
+      for (const x of [-60, 60]) s.spawnEnemy('dropship', p.clone().add({ x, y: 20, z: 0 }), undefined, 5, { side: fight.by });
       ${FACE(eye, at)} }`;
 /** Page code: the first dropship of an attack on a full base from near by, just before it sets down. */
 const COMES_DOWN = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
@@ -983,7 +986,7 @@ export const SCENES = {
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
-  ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }'], ['basestalker', '{ x: w.x + 45, y: w.y + 25, z: w.z + 45 }', 'w']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing; and a stalker from near by
+  ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }'], ['basefightabove', '{ x: m().x - 0.12 * c.x, y: m().y + 40, z: m().z - 0.12 * c.z }', '{ x: 0.2 * c.x, y: 330, z: 0.2 * c.z }', 'both'], ['basestalker', '{ x: w.x + 45, y: w.y + 25, z: w.z + 45 }', 'w']].map(([name, eye, at, kind]) => [name, ATTACKED(eye, at, 'full', kind)])), // attacked with everything built, all of it firing; their cruiser over it, its gun full of light and its marker lit; and a stalker from near by
   basedropship: COMES_DOWN,
   // Two armies over a strip of desert half a minute on (sim/groundwar.js), from 150 and from 60 up, and at ground's height among them; and `groundair`, with every ship that may fly over it up and before you (sim/warair.js) and five going down burning.
   ...Object.fromEntries([['groundwar', 330, -30, 150, 640], ['groundwarlow', 440, 40, 60, 640], ['groundwarin', 520, -40, 22, 680], ['groundair', 330, -30, 150, 640, true], ['groundairlow', 440, 40, 60, 640, true]].map(([name, u, v, up, to, full]) => [name, `${SPACE('belt', 5)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(22); for (let i = 0; i < 360; i++) sw.advance(1 / 60); // (the last seconds drawn as they go: the war round the armies, its shells and its dust, is there only once it has been drawn that long)

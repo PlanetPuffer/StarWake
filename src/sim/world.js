@@ -292,7 +292,7 @@ export const EVENT_TYPES = [
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
-  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'baseStruck', 'baseRise', 'baseShipHome', 'dropshipPast', 'towerWarn', 'towerLeft', 'waveNext', 'armourRaid', 'bombRun', 'gunsLay', 'landingSoon', 'raidSoon', 'postRaid', 'postHeld', 'postShield', 'postLift', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
+  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'baseStruck', 'cruiserAbove', 'baseRise', 'baseShipHome', 'dropshipPast', 'towerWarn', 'towerLeft', 'waveNext', 'armourRaid', 'bombRun', 'gunsLay', 'landingSoon', 'raidSoon', 'postRaid', 'postHeld', 'postShield', 'postLift', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
 ];
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
@@ -338,7 +338,7 @@ export const POINTS = Object.freeze({
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, fieldgun: 275, repairrig: 300, smokegun: 275,
   vehicle: 300, // an attacker's on your base's ground
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 150, anvil: 300, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, marker: 100, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 150, anvil: 300, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -2724,7 +2724,30 @@ export function createSim({
       },
       arms: vehicleArms(createRng(seed).fork('base arms')),
       open: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
-    }, { seed, sector: curve, by, base: attack.base, size: attack.size, from: attack.from, posts: attack.posts, quiet: attack.quiet });
+      marker: (at) => theirs(addEnemy('marker', at, new Quaternion(), looks.int(0, 0xffffffff), { side: by })),
+      gone: (e) => { e.alive = false; emit({ type: 'despawn', id: e.id }); },
+      /** Their cruiser's shot goes through the rock: the tower loses `share` of its hull, whoever fights them. */
+      quake(share) {
+        const [tower] = sim.standing, { dmg } = tower;
+        dmg.hull -= dmg.hullMax * share;
+        if (dmg.hull > dmg.hullMax * 1e-9) return;
+        dmg.hull = 0;
+        destroy(tower, null);
+      },
+      /** …and hurts whoever is within `reach` of where it lands, yours and theirs alike, but none of the base's guns: no vehicle stands it. */
+      ring(at, reach, harm) {
+        for (const e of [player, ...sim.wing, ...sim.enemies]) {
+          if (!e.alive || (e.grounded && e.friendly) || shipGap(e, at, HIT_SCALE) > reach) continue;
+          if (e.role === 'vehicle') hurt(e, e.dmg.hullMax * 10, null, null, null);
+          else hurt(e, harm * sim.difficulty.damage, e.flight.position.clone(), e.flight.position.clone().sub(at).normalize(), null, 'explosive');
+        }
+      },
+      burst(dome, at) {
+        const damage = dome.breakAt;
+        stopSays(dome, 'hit', offSkin(dome, at.clone().setY(at.y + dome.radius)), 'enemy');
+        if (strainStop(dome, damage)) stopSays(dome, 'breaks', at, 'enemy');
+      },
+    }, { seed, sector: curve, by, base: attack.base, size: attack.size, from: attack.from, posts: attack.posts, quiet: attack.quiet, above: attack.kind === 'both' });
   }
 
   /** …fought in space, over it (see basespace.js). */
@@ -5870,7 +5893,7 @@ export function createSim({
     const hauls = !razing && !terrain && crescents.wants() ? wakeAs(ship) : null; // left whole for the Crescent, a burnt hull adrift
     if (hauls) crescents.wreck({ of: ship.id, as: hauls, plan: ship.plan, palette: ship.wing ? null : ship.palette, look: ship.look ?? ship.id, radius: ship.radius }, ship.flight.position, ship.flight.quaternion, ship.flight.velocity);
     const wreck = !hauls && bodily(ship) && !ship.stand && ship.role !== 'airfield' ? breakUp(ship) : null; // a boss in several bodies has none of its own to break up
-    emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck, ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
+    emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius * (ROLE_STATS[ship.role]?.blast ?? 1), id: ship.id, role: ship.role, wreck, ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
     if (!hauls && !noteClaim(ship, wreck)) {
       noteFallen(ship, wreck);
       smallCraft?.fell(ship, wreck);
