@@ -21,7 +21,7 @@ import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBat
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, RAIDED, raidAt, raidCard } from './capitalraid.js';
-import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
+import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, scarsAfter, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
@@ -844,9 +844,9 @@ export function planWaves(rng, s, environment = null, {
  * `hires` is who else of your side's roster may be hired for a sector from your capital's bay (squadron.js hiresFor).
  * `capital` is your side's capital as it was left (capitalstate.js shipIn): the run holds its state from here (`home`).
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
- * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). `voyage` is the story as you have it (voyage.js voyageFor). `base` is your base as saved (base.js), the run's own from launch as `home` is; with none nobody comes for it. What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). `foes` is what it knows of the navies' ships it may fight (capitalstate.js foesOf). `voyage` is the story as you have it (voyage.js voyageFor). `base` is your base as saved (base.js), the run's own from launch as `home` is; with none nobody comes for it. What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null, base = null) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null, base = null, foes = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   const run = {
@@ -910,6 +910,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
     home: side ? launchHome(capital) : null, // your side's capital as this run has it (see capitalstate.js homeAfter); the Bloom's is never broken
+    foes, // the navies' ships it may fight, as it knows them (capitalstate.js foesOf), or null
     war: { line, ...NO_TALLY, pilots: cast, squadron, hires, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
     voyage: launchVoyage(voyage), // the story as this run has it (see voyage.js), or null
@@ -1128,6 +1129,7 @@ export function advanceRun(flown, sim, card) {
     objectivesWon: objectivesWon(run, sim),
     battlesWon: battlesWon(run, sim),
     home: homeAfter(run.home, run.battle, sim),
+    foes: foesAfter(run, sim),
     war: { ...tallied(run, sim), met: metWith(run, sim), forced: forcedWith(run, sim) },
     radio: { ...run.radio, ...sim.radio?.carried },
     voyage: voyageAfter(run, sim),
@@ -1235,7 +1237,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
     seed,
     sector: {
       number: run.sector, curve: curveOf(run), boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
-      capital: run.capital, battle: run.battle, yours: run.home ? capitalPerks(run.home) : null,
+      capital: run.capital, battle: run.battle, yours: run.home ? capitalPerks(run.home) : null, foes: run.foes ?? null,
       planet: run.planet, stage: run.leg === 'trap' ? 'trap' : run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
       ...(run.deadShip && run.leg !== 'trap' && { deadShip: true }),
@@ -1537,7 +1539,7 @@ export function endRun(flown, sim, progress) {
   const run = here.attack ? skipped(here) : here; // an attack offered and not flown is skipped
   const score = sim.score;
   const e = earnings(run, sim);
-  const war = bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side), sim.player.alive === false);
+  const war = bankWar(progress.war, { ...run, foes: foesAfter(run, sim) }, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side), sim.player.alive === false);
   const credits = net(e) + war.pay.credits;
   const ownBest = run.given ? 'bestGiven' : 'best', was = progress[ownBest] ?? 0, newBest = score > was, best = Math.max(score, was);
   const gains = Object.entries(creditMastery(run, sim)).filter(([ship, gain]) => gain > 0 && SHIP_IDS.includes(ship));
@@ -1579,6 +1581,9 @@ export function endRun(flown, sim, progress) {
     },
   };
 }
+
+/** The navies' ships as `run` knows them after `sim`'s sector: the rival's with what was broken of it there. */
+const foesAfter = (run, sim) => run.foes && { ...run.foes, scars: scarsAfter(run.foes.scars, sim) };
 
 /** The run's capital, a navy's, as it ends in `sim`'s sector: what the sector did to it, and a part of it broken by leaving it there uncleared. */
 function homeAtEnd(run, sim) {

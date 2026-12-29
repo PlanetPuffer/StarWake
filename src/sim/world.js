@@ -164,7 +164,7 @@ import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, keeperOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
 } from './capitalraid.js';
-import { WHOLE_PERKS, brokenBy, readyShip } from './capitalstate.js';
+import { WHOLE_PERKS, brokenBy, meetShip, readyShip } from './capitalstate.js';
 import { createGuards } from './capitalguard.js';
 import { createCrew } from './capitalcrew.js';
 import { createOwn, wear } from './capitalown.js';
@@ -7546,6 +7546,7 @@ export function createSim({
     const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies);
     const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
     if (!cap) return null;
+    meetShip(cap, sector?.foes);
     const rival = SIDE_IDS.find((id) => id !== sim.ship.side); // whose wrecks the Bloom's fusions are
     const looked = (g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff), ...(g.fusion && { host: rival }) });
     const [patrol, ...alarms] = SCRAMBLE.map((_, k) => scrambleOf(k, cap.side).map(looked));
@@ -7739,6 +7740,7 @@ export function createSim({
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     readyShip(ours, sim.yours);
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
+    meetShip(theirs, sector.foes);
     soundAsIs(ours);
     soundAsIs(theirs);
     guards = guardsOf(ours, theirs);

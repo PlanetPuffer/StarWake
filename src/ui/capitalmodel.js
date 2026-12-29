@@ -4,7 +4,7 @@
 // its ship.
 import { RAIDED } from '../sim/capitalraid.js';
 import { CAPITAL_PARTS, FIX_PRICE, LEVELS_MOST, OWN_PRICE, OWN_UPGRADES, nextLevel, shipIn } from '../sim/capitalstate.js';
-import { SIDES } from '../sim/sides.js';
+import { SIDES, SIDE_IDS } from '../sim/sides.js';
 
 /** Each design in a word (its plan's name says what it is besides: `Meridian carrier`). */
 const NAMES = Object.freeze({ meridian: 'Meridian', bastion: 'Bastion', hiveark: 'Hive-ark' });
@@ -42,6 +42,17 @@ const STATES = Object.freeze(['Whole', 'Improved once', 'Improved twice', 'Finis
 
 /** `words` as a list in a sentence: `a`, `a and b`, `a, b and c`. */
 const listed = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+
+/**
+ * What the side screen says of the ship you would leave by flying for another side (null: no navy's, which has none to leave):
+ * as it is left, and that you will meet it; so it `meets` you only while the new side is at war with it.
+ */
+export function leftLine(progress, meets) {
+  if (!SIDE_IDS.includes(progress.side)) return null;
+  const { broken } = shipIn(progress.capitals, progress.side), n = broken.length;
+  const as = n === 0 ? 'whole' : `${['one part', 'two parts', 'three parts', 'every part'][n - 1]} broken`;
+  return `Your ${NAMES[RAIDED[progress.side]]} waits as you left it, ${as}.${meets ? ' You will meet it in battle at ordinary strength.' : ''}`;
+}
 
 /** The run-over screen's line for `capital` (a summary's: `{ design, broken }`), or null: whole. */
 export const capitalLine = (capital) => (capital ? `${NAMES[capital.design]}: ${listed(capital.broken)} broken` : null);

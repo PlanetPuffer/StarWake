@@ -28,12 +28,14 @@ const ECHO_AFTER = 2, ECHOED_AFTER = 3;
 const FOUND = 0.15;
 /** A capital ship speaks of the Starwake this long into its sector, or after it comes. */
 const CAPITAL_AFTER = [8, 16];
+/** An enemy's capital whose crew know you says so this long after it has come in. */
+const KNOWS_AFTER = 1;
 /** What waits for the air is asked for again this many seconds on, not every frame. */
 const RETRY = 0.25;
 /** A source's blow counts as what killed a ship only this fresh. */
 const FRESH = 0.1;
 
-const SEEN = new Set(['oath', 'pilotArrive', 'pilotDown', 'aceArrive', 'reaverArrive', 'explode', 'wingDown', 'playerDestroyed', 'riderFuse',
+const SEEN = new Set(['oath', 'capitalArrived', 'pilotArrive', 'pilotDown', 'aceArrive', 'reaverArrive', 'explode', 'wingDown', 'playerDestroyed', 'riderFuse',
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'trailMend', 'droneMend']);
 const UNITS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
@@ -385,15 +387,28 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     });
   }
 
+  /** Capital ship `cap` as it speaks on the radio: under its own name. */
+  const bridgeOf = ({ plan: { design } }) => ({ pilot: { id: `capital ${design}`, callsign: design.toUpperCase(), habit: null, traits: { nerve: 0.5, aggression: 0.5 } } });
+
+  /** The enemy's capital `cap` has come in, and its crew know you (capitalstate.js meetShip): one line, once you are out to hear it. */
+  function knowsYou(cap) {
+    later(KNOWS_AFTER, RIVAL_CALLS.capitalKnows.wait, () => {
+      if (!cap.alive) return true;
+      if (sim.opening) return false;
+      const line = sim.radio.say({ what: 'capitalKnows', from: [bridgeOf(cap)] }, sim.time);
+      if (line) emit({ type: 'callout', ...line, side: cap.side, foe: true });
+      return Boolean(line);
+    });
+  }
+
   /** Capital ship `cap` has something to say of the Starwake, under its own name: yours or theirs (none of the Bloom's speaks). */
   function seesYou(cap) {
     sighted.add(cap);
     if (cap.side === 'bloom' || !mayNotice(sim)) return;
-    const yours = cap.side === sim.player.side, name = cap.plan.design;
-    const by = { id: `capital ${name}`, callsign: name.toUpperCase(), habit: null, traits: { nerve: 0.5, aggression: 0.5 } };
+    const yours = cap.side === sim.player.side;
     due(yours ? 'capitalSees' : 'capitalWarns', () => {
       if (!cap.alive || !mayNotice(sim)) return true;
-      const line = noticed(sim, sim.radio.say({ what: yours ? 'capitalSees' : 'capitalWarns', from: [{ pilot: by }] }, sim.time));
+      const line = noticed(sim, sim.radio.say({ what: yours ? 'capitalSees' : 'capitalWarns', from: [bridgeOf(cap)] }, sim.time));
       if (line) emit({ type: 'callout', ...line, ...(yours ? {} : { side: cap.side, foe: true }) });
       return Boolean(line);
     }, rng.range(...CAPITAL_AFTER));
@@ -446,6 +461,10 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
         return s && parleys(s, ev);
       }
       case 'pilotArrive': case 'aceArrive': case 'reaverArrive': return arrived(ev);
+      case 'capitalArrived': {
+        const cap = sim.capitals.find((c) => c.id === ev.id);
+        return cap?.knows && knowsYou(cap);
+      }
       case 'pilotDown': {
         const s = speakers.get(ev.id);
         return s && rivalDown(s, ev);
