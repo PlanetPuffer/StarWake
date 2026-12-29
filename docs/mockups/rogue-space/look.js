@@ -15,22 +15,23 @@ vec3 cloth(float h) { return h < 0.2 ? vec3(0.72, 0.06, 0.05) : h < 0.38 ? vec3(
 vec3 below(float h) { return h < 0.6 ? vec3(0.42, 0.075, 0.06) : h < 0.8 ? vec3(0.04, 0.27, 0.23) : vec3(0.05, 0.09, 0.2); }`;
 
 /** The one paint of every shape: its colour, plates, rust and grime, the sky's light, and the grid's. */
-export function scrapMaterial() {
-  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+export function scrapMaterial(side = THREE.FrontSide) {
+  const m = new THREE.MeshLambertMaterial({ side });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, { uPanels: { value: panelMap() } });
     // A hull's patches (0.25) are nearer its own paint than white: plates changed, not a chequered board.
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec3 color, edge; attribute vec4 aFin, aTint; varying vec3 vPaint, vRim, vOwn, vWay, vAt, vFace; varying vec4 vFin; varying float vSeed;`)
+attribute vec3 color; attribute vec4 aFin, aTint; varying vec3 vPaint, vOwn, vWay, vAt; varying vec4 vFin; varying float vSeed;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vPaint = aFin.x > 0.5 && aFin.x < 1.5 ? aTint.rgb : aFin.x > 0.2 && aFin.x < 0.3 ? mix(color, aTint.rgb, 0.62) : color; vRim = edge; vFin = aFin; vSeed = aTint.w; vOwn = position; vWay = normal;
-vAt = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; mat3 stood = mat3(modelMatrix * instanceMatrix); vFace = normalize(stood * (normal / vec3(dot(stood[0], stood[0]), dot(stood[1], stood[1]), dot(stood[2], stood[2]))));`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vPaint, vRim, vOwn, vWay, vAt, vFace; varying vec4 vFin; varying float vSeed; uniform sampler2D uPanels;\n${AIR}\n${PICKS}`)
+vPaint = aFin.x > 0.5 && aFin.x < 1.5 ? aTint.rgb : aFin.x > 0.2 && aFin.x < 0.3 ? mix(color, aTint.rgb, 0.62) : color; vFin = aFin; vSeed = aTint.w; vOwn = position; vWay = normal;
+vAt = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vPaint, vOwn, vWay, vAt; varying vec4 vFin; varying float vSeed; uniform sampler2D uPanels;\n${AIR}\n${PICKS}`)
       .replace('#include <map_fragment>', `
-        vec3 own = vOwn + vSeed * 37.0, face = normalize(vFace) * (gl_FrontFacing ? 1.0 : -1.0), w = abs(vWay), g = own / vFin.w;
+        vec3 own = vOwn + vSeed * 37.0, face = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz) * (gl_FrontFacing ? 1.0 : -1.0), w = abs(vWay), g = own / vFin.w;
         vec2 gx = w.x > w.y && w.x > w.z ? g.zy : w.y > w.z ? g.zx : g.xy;
         vec3 dx = dFdx(g), dy = dFdy(g); vec2 ax = w.x > w.y && w.x > w.z ? dx.zy : w.y > w.z ? dx.zx : dx.xy, ay = w.x > w.y && w.x > w.z ? dy.zy : w.y > w.z ? dy.zx : dy.xy;
-        float kind = vFin.x, panel = textureGrad(uPanels, gx, ax, ay).g, big = fbm(g * 2.2), fine = fbm(own * 0.9), run = n3(vec3(own.x * 0.5, vAt.y * 0.035, own.z * 0.5));
+        float kind = vFin.x, panel = textureGrad(uPanels, gx, ax, ay).g, big = fbm(g * 2.2), away = distance(vAt, cameraPosition), close = smoothstep(1000.0, 650.0, away), fine = 0.47, run = 0.5;
+        if (close > 0.0) { fine = mix(fine, fbmAt(own * 0.9, max(0.0, log2(away / 90.0))), close); run = mix(run, n3(vec3(own.x * 0.5, vAt.y * 0.035, own.z * 0.5)), close); } // too fine to see from far off
         vec3 paint = vPaint; run *= 1.0 - 0.7 * abs(face.y);
         if (kind > 3.5 && kind < 4.5) { float h = h3(vec3(vFin.z, vSeed * 53.0, 7.0)); paint = cloth(h); if (fract(h * 17.0) < 0.5) paint = mix(paint, vec3(0.78), step(0.5, fract((vOwn.x + vOwn.z * 0.2) / 5.0))); paint *= 0.86 + 0.28 * fine; }
         else {
@@ -41,7 +42,6 @@ vAt = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; mat3 stood = mat
           float rust = (vFin.w < 20.0 ? 0.4 : 1.0) * smoothstep(0.58, 0.76, big * 0.66 + run * 0.24 + fine * 0.2 + (1.0 - panel) * 0.3);
           paint = mix(paint, mix(vec3(0.16, 0.075, 0.05), vec3(0.36, 0.17, 0.11), fine * 1.2), rust * 0.68);
           paint *= mix(1.0, 0.72, smoothstep(0.6, 0.85, run) * (1.0 - abs(face.y)));
-          float rim = min(vRim.x, min(vRim.y, vRim.z)); paint = mix(paint, vec3(0.6, 0.62, 0.64), (1.0 - smoothstep(0.004, 0.05, rim)) * step(0.42, fine) * 0.4);
         }
         float open = clamp(vFin.y, 0.0, 1.0);
         diffuseColor.rgb = kind > 1.5 && kind < 3.5 ? vec3(0.03) : paint;`)
@@ -77,7 +77,7 @@ export function ground(height, [cx, cz], half, slag, cells = 340) {
         vec3 face = normalize(vFace), q = vec3(vAt.xz * 0.01, 0.0); float big = fbm(q * 0.8), mid = fbm(q * 5.0), fine = fbm(vec3(vAt.xz * 0.45, 0.0));
         float tr = n3(vec3(vAt.z * 0.11 + 1.5 * n3(vec3(vAt.xz * 0.006, 2.0)), vAt.x * 0.0035, 8.0)), near_ = smoothstep(-160.0, 60.0, vAt.x + 260.0) * smoothstep(2900.0, 2500.0, abs(vAt.z + 200.0)), track = smoothstep(0.62, 0.76, tr) * near_;
         vec3 paint = uSand * (0.58 + 0.36 * mid + 0.22 * fine); paint *= 1.0 - 0.3 * track;
-        float in_ = -vAt.x - 420.0 + max(0.0, abs(vAt.z + 200.0) - 2500.0) * 0.6, grown = smoothstep(150.0, 900.0, in_) * smoothstep(0.36, 0.44, fbm(q * 0.6 + 3.0) + 0.1 * mid) + smoothstep(900.0, 2000.0, in_);
+        float in_ = -vAt.x - 420.0 + max(0.0, abs(vAt.z + 200.0) - 2500.0) * 0.6, grown = smoothstep(150.0, 900.0, in_) * smoothstep(0.36, 0.44, (in_ > 100.0 ? fbmAt(q * 0.6 + 3.0, 0.0) : 0.4) + 0.1 * mid) + smoothstep(900.0, 2000.0, in_);
         paint = mix(paint, mix(vec3(0.05, 0.13, 0.045), vec3(0.17, 0.27, 0.09), fine) * (0.7 + 0.7 * mid), clamp(grown, 0.0, 1.0) * smoothstep(0.4, 0.75, face.y)); paint = mix(paint, vec3(0.3, 0.31, 0.35) * (0.6 + 0.6 * mid), smoothstep(0.8, 0.6, face.y + 0.12 * (mid - 0.5)) * smoothstep(900.0, 2000.0, in_));
         float wet = smoothstep(9.0, 1.0, vAt.y + 5.0 * (mid - 0.45)), pool = smoothstep(0.535, 0.57, big * 0.62 + mid * 0.2 + (0.09 + 0.06 * uMirror) * smoothstep(12.0, 1.0, vAt.y)) * smoothstep(0.95, 0.99, face.y) * smoothstep(15.0, 8.0, vAt.y);
         float soot = vBurnt.y * smoothstep(1.15, 0.6, vBurnt.x + 0.6 * (mid - 0.5)), hot = vBurnt.y * smoothstep(0.42, 0.05, vBurnt.x + 0.5 * (mid - 0.5));
@@ -87,7 +87,7 @@ export function ground(height, [cx, cz], half, slag, cells = 340) {
         vec3 eye = normalize(vAt - cameraPosition), back = reflect(eye, normalize(face + vec3(0.02 * (fine - 0.45), 0.0, 0.02 * (mid - 0.45)))); back.y = abs(back.y);
         float fres = 0.03 + 0.97 * pow(1.0 - max(dot(-eye, face), 0.0), 4.0);
         totalEmissiveRadiance += max(pool, wet * (0.22 + 0.5 * uMirror)) * fres * textureLod(uSky, back, 3.0 * (1.0 - pool)).rgb * shut;
-        float crack = pow(1.0 - abs(2.0 * fbm(vec3(vAt.xz * 0.075, uTime * 0.02)) - 1.0), 5.0); totalEmissiveRadiance += hot * vec3(1.0, 0.2, 0.03) * (0.12 + 2.6 * crack);`, {}, ' vBurnt = aBurnt;'));
+        if (hot > 0.0) { float crack = pow(1.0 - abs(2.0 * fbmAt(vec3(vAt.xz * 0.075, uTime * 0.02), 0.0) - 1.0), 5.0); totalEmissiveRadiance += hot * vec3(1.0, 0.2, 0.03) * (0.12 + 2.6 * crack); }`, {}, ' vBurnt = aBurnt;'));
   land.receiveShadow = true;
   // The sea: how deep it is, from a small chart of the ground under it, gives its colour; foam where it runs up the sand.
   const [x0, z0, x1, z1] = SEEN, nx = 256, nz = 512, chart = new Uint8Array(nx * nz * 4);
@@ -108,6 +108,7 @@ export function ground(height, [cx, cz], half, slag, cells = 340) {
   return { land, sea };
 }
 
+const SHEETS = /^(canopy|washing|bunting|plate|whole|half|ribs|nave|slice|bow|flank|cage|vigil|bombard|tanker|train)$/; // cloth, plates and hulls cut open: seen from both sides
 /** A place being put together: `add(shape, position, { turn, size, tint })` stands a shape there, `lamp` a light with no shape; `build()` makes its meshes. */
 export function createPlace() {
   const stood = new Map(), lamps = [], all = shapes(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -120,7 +121,7 @@ export function createPlace() {
   };
   const lamp = (at, color, power, reach = 60) => lamps.push({ at: new THREE.Vector3(...at), color, power, reach });
   /** Its meshes: each shape drawn fine near by, plain far off. `see(camera)` picks which stand where, and leaves out what is behind you; `see(null)` has all of them, for the shadows. */
-  function build(material) {
+  function build(material, cloth = material) {
     const group = new THREE.Group(), c = new THREE.Color(), sets = [];
     for (const [name, list] of stood) {
       const { geometry, plain } = all[name]; geometry.computeBoundingSphere(); const ball = geometry.boundingSphere;
@@ -128,7 +129,7 @@ export function createPlace() {
       const [near, far] = [geometry, plain].map((from) => {
         const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(from.attributes)) g.setAttribute(n, a);
         g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4));
-        const mesh = new THREE.InstancedMesh(g, material, list.length); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = -2; group.add(mesh); return mesh;
+        const mesh = new THREE.InstancedMesh(g, SHEETS.test(name) ? cloth : material, list.length); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = -2; group.add(mesh); return mesh;
       });
       sets.push({ kept, near, far });
     }

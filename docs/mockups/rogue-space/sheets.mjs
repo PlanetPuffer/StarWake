@@ -1,16 +1,17 @@
-// What is on the two sheets: rows of [label, picture] (main.js `shot`, or `film`: a moment of the film).
-const HIGH = { at: [545, 330, 1620], to: [60, 40, 500] }, WATER = { at: [640, 46, 560], to: [60, 70, -120] }, INSIDE = { at: [40, 84, 190], to: [37, 88, 0] };
-const three = (letter, name, light, t) => [[[`${letter}. ${name}`, { light, t: t[0], ...HIGH }]], [[`${letter}, the row of hulls from the water`, { light, t: t[1], ...WATER }], [`${letter}, inside the cut hull`, { light, t: t[2], ...INSIDE }]]];
-const WAY_IN = { place: 'space', t: 6, at: [0, 20, 690], to: [0, 10, 0] }, DRIFT = { place: 'space', at: [10, 10, -950], to: [110, 24, -1200] };
+// What is on the two sheets: rows of [label, picture] (main.js `shot`; `film`: a moment of the film; `file`: a picture kept here, of the round before).
+const space = (o) => ({ place: 'space', light: 'world', t: 6, ...o });
+const SEAT = { at: [0, 20, 690], to: [0, 10, 0] }, AFAR = { at: [760, 430, 1050], to: [0, -40, -560] }, THICK = { at: [40, 14, -920], to: [110, 24, -1200] };
 export const SHEETS = {
-  'breaking-shore': { title: 'The Breaking Shore: three lights to pick from', rows: [
-    ...three('A', 'A clear bright morning', 'morning', [3, 3, 3]), ...three('B', 'A fresh windy day, cloud shadows going over (my pick)', 'windy', [3, 3, 60]), ...three('C', 'Just after sunrise: rose and lilac, the moon still up', 'early', [3, 3, 3]),
-    [['Night, the same for all three: clear, stars, warm lamps', { light: 'night', at: [-160, 150, 980], to: [-330, 70, 440] }]],
+  'rogue-space': { title: 'Rogue space B, filled up: 1 a little, 2 clearly (my pick)', rows: [
+    [['Before, from your seat', { file: 'before-seat.jpg' }]], [['1. A little fuller', space({ full: 1, ...SEAT })]], [['2. Clearly fuller (my pick): each wreck is one ship, lying in line', space({ full: 2, ...SEAT })]],
+    [['Before, from afar', { file: 'before-afar.jpg' }], ['1, from afar', space({ full: 1, ...AFAR })]], [['2, from afar: four ships in pieces, open lanes between', space({ full: 2, ...AFAR })]],
+    [['Before, a thick place', { file: 'before-thick.jpg' }], ['1, a thick place', space({ full: 1, ...THICK })]], [['2, a thick place: you fly through its rings', space({ full: 2, ...THICK })]],
+    [['Cutting a ship apart', space({ t: 4.6, at: [-215, 88, 176], to: [-345, 82, -20], roll: 0.1 })], ['A crane loading a hauler', space({ t: 6.2, at: [60, 60, -330], to: [300, 16, -520], roll: -0.1 })]],
+    [['Two tugs hauling a ring of hull', space({ t: 9, at: [-190, 150, -660], to: [-30, 152, -880], roll: 0.1 })], ['Shoot at a crew and it fights back', { film: 12.95 }]],
   ] },
-  'rogue-space': { title: 'Rogue space: wide open room, two skies to pick from', rows: [
-    [['A. Deep blue and teal', { light: 'teal', ...WAY_IN }]], [["B. Over the Breaking Shore's own world (my pick)", { light: 'world', ...WAY_IN }]],
-    [['A, in a thick drift', { light: 'teal', ...DRIFT }], ['B, in a thick drift', { light: 'world', ...DRIFT }]],
-    [['Two of them cutting a hull', { place: 'space', light: 'world', t: 4, at: [122, 30, -22], to: [206, 0, -108], roll: -0.1 }], ['Two of them hauling a piece on lines', { place: 'space', light: 'world', t: 8, at: [-60, 92, -330], to: [-70, 124, -500], roll: 0.1 }]],
-    [['One welding a plate on to a bow', { place: 'space', light: 'teal', t: 4, at: [-20, 52, 322], to: [-136, 40, 262], roll: 0.1 }], ['A ship half stripped, a crane on its back', { place: 'space', light: 'teal', t: 4, at: [-70, 40, -540], to: [-215, 0, -770], roll: 0.15 }]],
+  'breaking-shore': { title: 'The Breaking Shore at sunrise (C, finished)', rows: [
+    [['Coming in over the row of hulls', { light: 'early', at: [545, 330, 1620], to: [60, 40, 500] }]], [['Against the sun: hulls, cranes and cutters', { light: 'early', t: 4, at: [-420, 190, 470], to: [60, 120, -60] }]],
+    [['Cutters at work on the open hull', { light: 'early', t: 4, at: [250, 130, 420], to: [70, 120, 170] }], ['Inside it, the sun coming in', { light: 'early', at: [40, 84, 190], to: [37, 88, 0] }]],
+    [['Rogues coming at you', { film: 25.1 }], ['After them, into the sun', { film: 39.6 }]], [['The row in the first light, the moon still up', { film: 46.6 }]],
   ] },
 };

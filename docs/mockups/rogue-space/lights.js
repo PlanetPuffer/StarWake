@@ -6,7 +6,7 @@ import { U, paintSky } from './air.js';
 
 export const LIGHTS = {
   /** The Breaking Shore, just after sunrise: the sun low over the sea, gold on the hulls; rose round it, clear blue and lilac behind; the wet sand a mirror, the moon still up. */
-  early: { gain: 0.42, sun: [[0.82, 0.27, -0.5], [1, 0.7, 0.47], 5.7], high: [0.06, 0.13, 0.53], mid: [0.32, 0.35, 0.9], edge: [1.05, 0.57, 0.6], glow: [1.25, 0.66, 0.3], air: [0.52, 0.48, 0.86], sunAir: [1.15, 0.66, 0.56], lit: [1.5, 0.92, 0.82], dark: [0.44, 0.4, 0.72], cloud: [0.41, 2300, 700, 2300],
+  early: { gain: 0.42, sun: [[0.82, 0.27, -0.5], [1, 0.64, 0.4], 5], high: [0.06, 0.13, 0.53], mid: [0.32, 0.35, 0.9], edge: [1.05, 0.57, 0.6], glow: [1.25, 0.66, 0.3], air: [0.52, 0.48, 0.86], sunAir: [1.15, 0.66, 0.56], lit: [1.5, 0.92, 0.82], dark: [0.44, 0.4, 0.72], cloud: [0.41, 2300, 700, 2300],
     upper: [0.34, 0.41, 0.66], under: [0.4, 0.32, 0.3], haze: 1 / 15000, shallow: [0.1, 0.48, 0.58], deep_: [0.02, 0.13, 0.34], sand: [0.72, 0.62, 0.55], mirror: 1, moon: [[-0.75, 0.42, 0.3], 0.07, [0.5, 0.48, 0.62]], ships: [0xd6dcff, 0xd0a898, 1.7] },
   /** Night: clear and deep blue, a high moon, warm lamps. */
   night: { gain: 1, sun: [[0.55, 0.62, -0.3], [0.55, 0.72, 1], 0.9], disc: false, high: [0.006, 0.02, 0.075], mid: [0.012, 0.045, 0.14], edge: [0.035, 0.1, 0.22], glow: [0.03, 0.06, 0.12], upper: [0.05, 0.09, 0.2], under: [0.03, 0.05, 0.09], haze: 1 / 15000, lamps: 1.15, stars: 1, shallow: [0.004, 0.06, 0.09], deep_: [0.004, 0.035, 0.1], sand: [0.6, 0.58, 0.54], moon: [[-0.62, 0.36, -0.62], 0.05, [1.1, 1.2, 1.4]], ships: [0x7f9fdc, 0x3a4860, 0.8] },

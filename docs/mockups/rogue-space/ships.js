@@ -8,9 +8,9 @@ import { restState } from '../../../src/gen/shipkit/motion.js';
 import { wayfarer } from '../planet-fights/yours.js';
 
 export const yours = () => wayfarer();
-/** A rogue ship: near black, its hazard yellow, `scale` the size it is drawn at. */
-export function rogue(role, seed = 1, scale = 1) {
-  const paint = DEFENCE_PAINTS.rogue, built = get(raiderSpec(role, 'rogue'), true), palette = { ...pickPalette(createRng(seed), 'raider', role), accent: paint.accent, patch: paint.patch, body: 0x44454b, fill: 1.1, rim: 0x8fa8c8, engine: 0xff8a3a };
+/** A rogue ship: near black (`body`), lit by itself as much as `fill`, its hazard yellow, `scale` the size it is drawn at. */
+export function rogue(role, seed = 1, scale = 1, body = 0x44454b, fill = 1.1) {
+  const paint = DEFENCE_PAINTS.rogue, built = get(raiderSpec(role, 'rogue'), true), palette = { ...pickPalette(createRng(seed), 'raider', role), accent: paint.accent, patch: paint.patch, body, fill, rim: 0x8fa8c8, engine: 0xff8a3a };
   const v = assembleKitShip(built, { palette, radius: 3, flame: built.flame ?? 1, wounds: [0, 1, 2].map(() => new THREE.Vector3(0, 99, 0)) });
   v.pose({ ...restState(), speed: 0.8 }, 3.4);
   v.object.scale.setScalar(scale);

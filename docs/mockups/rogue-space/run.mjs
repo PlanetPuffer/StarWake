@@ -30,7 +30,7 @@ try {
   page.on('pageerror', (e) => console.log(e.stack.slice(0, 1500)));
   if (what === 'sound') await page.addInitScript(OFFLINE(SECONDS));
   await page.goto(`file://${encodeURI(file)}`);
-  if (what === 'try') for (const [i, j] of rest.entries()) { const { url, ...o } = await page.evaluate(`stage.shot(${j})`); writeFileSync(join(out, `${i + 1}.jpg`), bytes(url)); console.log(i + 1, JSON.stringify(o)); }
+  if (what === 'try') for (const [i, j] of rest.entries()) { const { url } = await page.evaluate(`stage.shot(${j})`); writeFileSync(join(out, `${i + 1}.jpg`), bytes(url)); console.log(i + 1); }
   else if (what === 'clear') console.log(await page.evaluate(() => stage.clear()));
   else if (cost) for (const [n, o] of Object.entries(await page.evaluate(`stage.cost(${readFileSync(rest[0], 'utf8')})`))) console.log(n.padEnd(28), JSON.stringify(o));
   else if (what === 'stills') {
@@ -48,7 +48,7 @@ try {
   } else for (const [name, { title, rows }] of Object.entries(SHEETS)) {
     if (rest.length && !rest.includes(name)) continue;
     const drawn = [];
-    for (const row of rows) { const r = []; for (const [label, o] of row) { const { url, ...o_ } = await page.evaluate((s) => (s.film !== undefined ? { url: stage.film(Math.round(s.film * 60), s) } : stage.shot(s)), o); console.log(label, JSON.stringify(o_)); r.push([label, url]); } drawn.push(r); }
+    for (const row of rows) { const r = []; for (const [label, o] of row) r.push([label, o.file ? `data:image/jpeg;base64,${readFileSync(here(o.file)).toString('base64')}` : (await page.evaluate((s) => (s.film !== undefined ? { url: stage.film(Math.round(s.film * 60)) } : stage.shot(s)), o)).url]); drawn.push(r); }
     writeFileSync(join(out, `${name}.jpg`), bytes(await page.evaluate(async ([head, list]) => {
       const W = 1400, GAP = 8, BAR = 46, TOP = 70, c = document.createElement('canvas'), g = c.getContext('2d'), highs = list.map((r) => Math.round((((W - GAP * (r.length - 1)) / r.length) * 9) / 16)); c.width = W; c.height = TOP + highs.reduce((s, h) => s + h + BAR + GAP, 0);
       g.fillStyle = '#10151c'; g.fillRect(0, 0, W, c.height); g.fillStyle = '#f4efe6'; g.font = '700 40px system-ui, sans-serif'; g.fillText(head, 18, 48);

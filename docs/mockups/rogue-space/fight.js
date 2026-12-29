@@ -7,8 +7,8 @@ import { flare, rogue } from './ships.js';
 const EVERY = 0.075, UP = new THREE.Vector3(0, 1, 0);
 export function fight() {
   const group = new THREE.Group(), foes = FOES.map((f) => {
-    const ship = rogue(f.role, f.seed, 1.7), r = createRng(f.seed), flash = flare(1, 0xffb070, 3), ball = flare(1, 0xff5a20, 1.6), bits = Array.from({ length: 46 }, () => ({ v: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize().multiplyScalar(r.range(10, 60)), l: r.range(0.5, 1.4), hot: r.chance(0.6) }));
-    group.add(ship, flash, ball); return { f, ship, flash, ball, bits };
+    const ship = rogue(f.role, f.seed, 3, 0x26272d, 0.15), r = createRng(f.seed), flash = flare(1, 0xffb070, 3), ball = flare(1, 0xff5a20, 1.6), bits = Array.from({ length: 46 }, () => ({ v: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize().multiplyScalar(r.range(10, 60)), l: r.range(0.5, 1.4), hot: r.chance(0.6) }));
+    const burn = flare(3.2, 0xff8030, 2.4); burn.position.set(0, 0, 4.4); ship.add(burn); group.add(ship, flash, ball); return { f, ship, flash, ball, bits };
   });
   /** All of it at time `t` of the film; the streaks of light it needs go into `out`. */
   function set(t, out) {
@@ -20,7 +20,7 @@ export function fight() {
         for (const s of bits) { if (since > s.l) continue; const w = (x) => p.clone().addScaledVector(s.v, x * (1 - 0.3 * x)); out.push({ a: w(since), b: w(since + 0.07), r: s.hot ? 0.3 : 0.18, color: s.hot ? 0xff9a40 : 0xffe2b8, k: 3 * (1 - since / s.l) }); }
       }
       // Its own fire: short bursts, ahead of you, then past you.
-      if (f.fires) for (let n = Math.ceil((t - 0.7) / 0.16); n * 0.16 <= t; n++) { const s = n * 0.16; if (s < f.fires || s > (f.shot ?? f.to) - 0.8 || n % 7 > 3) continue; const a = foeAt(f, s), b = pilotAt(s + 0.6).add(new THREE.Vector3(6 * Math.sin(n * 2.1), 3 + 3 * Math.cos(n * 1.3), 0)), u = (t - s) / 0.6; out.push({ a: a.clone().lerp(b, u), b: a.clone().lerp(b, u + 0.06), r: 0.3, color: 0xff6a30, k: 3 }); }
+      if (f.fires) for (let n = Math.ceil((t - 0.7) / 0.16); n * 0.16 <= t; n++) { const s = n * 0.16; if (s < f.fires || s > (f.shot ?? f.to) - 0.8 || n % 7 > 3) continue; const a = foeAt(f, s), b = pilotAt(s + 0.6).add(new THREE.Vector3(6 * Math.sin(n * 2.1), 3 + 3 * Math.cos(n * 1.3), 0)), u = (t - s) / 0.6; if (u < 0.8) out.push({ a: a.clone().lerp(b, u), b: a.clone().lerp(b, u + 0.05), r: 0.24, color: 0xff6a30, k: 2.6 }); }
     }
     // Yours: two at a time, at where it will be.
     for (let n = Math.ceil((t - 0.3) / EVERY); n * EVERY <= t; n++) {

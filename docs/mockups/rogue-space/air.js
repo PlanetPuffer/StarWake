@@ -22,8 +22,10 @@ function noiseVolume() {
 const NOISE = /* glsl */ `
 uniform sampler3D uNoise;
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float n3(vec3 x) { vec3 i = floor(x), f = fract(x); return texture(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0).r; }
-float fbm(vec3 p) { return texture(uNoise, p * 0.125 + 0.0078).g; }`;
+float n3(vec3 x) { vec3 i = floor(x), f = fract(x); return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0, 0.0).r; }
+float fbm(vec3 p) { return texture(uNoise, p * 0.125 + 0.0078).g; }
+/** The same at a level of detail given, for inside a branch. */
+float fbmAt(vec3 p, float lod) { return textureLod(uNoise, p * 0.125 + 0.0078, lod).g; }`;
 export const AIR = /* glsl */ `
 precision highp sampler3D;
 uniform sampler3D uField; uniform samplerCube uSky; uniform vec3 uLow, uSize, uSunWay, uSunTone, uUpper, uUnder, uHaze, uAir, uSunAir; uniform float uLamps, uTime, uShare;
@@ -92,18 +94,32 @@ export function paintSky(renderer, light) {
   new THREE.CubeCamera(1, 100, target).update(renderer, stage); renderer.setRenderTarget(null); U.uSky.value = target.texture;
 }
 
-/** The sky round the eye: the cube, and over it what is too fine for one: the sun's disc, the stars, the moon. Drawn after everything solid. */
+/** The sky round the eye: the cube, and over it what is too fine for one: the sun's disc and the moon. Drawn after everything solid. */
 export function sky() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({
     uniforms: U, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100.0, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 vD; uniform float uStars; uniform vec4 uMoon; uniform vec3 uMoonTone; ${AIR}
-      vec3 stars(vec3 d, float scale, float keep, float sharp) { vec3 p = d * scale, i = floor(p); float h = h3(i); if (h < keep) return vec3(0.0); vec3 j = vec3(h3(i + 3.1), h3(i + 7.7), h3(i + 13.3)) - 0.5; float b = pow(max(0.0, 1.0 - length(fract(p) - 0.5 - j * 0.6) * sharp), 5.0) * (h - keep) / (1.0 - keep); return mix(vec3(0.62, 0.8, 1.0), vec3(1.0, 0.9, 0.82), h3(i + 21.0)) * b; }
-      void main() { vec3 d = normalize(vD); vec4 k = textureCube(uSky, d); vec3 c = k.rgb; float free = 1.0 - k.a;
-        if (uMoon.w > 0.0) { vec3 o = uMoon.xyz; float r = length(d - o) / uMoon.w; if (r < 1.0) { vec3 e = (d - o) / uMoon.w, n = normalize(e - o * sqrt(1.0 - r * r)); float sun = smoothstep(-0.1, 0.7, dot(n, normalize(uSunWay + vec3(0.0, 0.25, 0.5)))), a = smoothstep(1.0, 0.985, r); vec3 g = uMoonTone * (0.62 + 0.5 * fbm(n * 3.0 + 4.0) - 0.25 * smoothstep(0.42, 0.6, fbm(n * 1.6 + 9.0))); c += g * sun * a; free *= 1.0 - a; } }
-        if (uStars > 0.0) c += free * uStars * smoothstep(0.0, 0.18, d.y + uHaze.y * -0.02 + (uHaze.y > 0.0 ? 0.0 : 1.0)) * (stars(d, 150.0, 0.93, 2.2) * 2.4 + stars(d, 330.0, 0.95, 2.4) * 1.3 + stars(d, 62.0, 0.985, 2.3) * 6.0) * smoothstep(0.32, 0.1, dot(c, vec3(0.33)));
+    fragmentShader: `varying vec3 vD; uniform vec4 uMoon; uniform vec3 uMoonTone; ${AIR}
+      void main() { vec3 d = normalize(vD); vec3 c = textureCube(uSky, d).rgb; 
+        if (uMoon.w > 0.0) { vec3 o = uMoon.xyz; float r = length(d - o) / uMoon.w; if (r < 1.0) { vec3 e = (d - o) / uMoon.w, n = normalize(e - o * sqrt(1.0 - r * r)); float sun = smoothstep(-0.1, 0.7, dot(n, normalize(uSunWay + vec3(0.0, 0.25, 0.5)))), a = smoothstep(1.0, 0.985, r); vec3 g = uMoonTone * (0.62 + 0.5 * fbm(n * 3.0 + 4.0) - 0.25 * smoothstep(0.42, 0.6, fbm(n * 1.6 + 9.0))); c += g * sun * a; } }
         c += uSunTone * 30.0 * smoothstep(0.99972, 0.99982, dot(d, uSunWay)) * step(0.001, uSunTone.r);
         gl_FragColor = vec4(c, 1.0); }`,
   }));
   m.frustumCulled = false; m.renderOrder = 50;
+  return m;
+}
+
+/** The stars: points, so that no other part of the sky pays for them; none before the planet, few where the gas is bright. */
+export function starfield(n = 7000) {
+  const g = new THREE.BufferGeometry(), at = new Float32Array(n * 3), of = new Float32Array(n * 2); let s = 77; const next = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = 0; i < n; i++) { const y = next() * 2 - 1, a = next() * 6.2832, r = Math.sqrt(1 - y * y); at.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3); of.set([next() ** 40, next()], i * 2); }
+  g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('aOf', new THREE.BufferAttribute(of, 2));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({
+    uniforms: { uSky: U.uSky, uStars: U.uStars, uHaze: U.uHaze, uWide: { value: 1 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    vertexShader: `attribute vec2 aOf; varying vec3 vC; uniform samplerCube uSky; uniform float uStars, uWide; uniform vec3 uHaze;
+      void main() { vec4 k = textureLod(uSky, position, 0.0); float on = uStars * (1.0 - k.a) * smoothstep(0.34, 0.12, dot(k.rgb, vec3(0.33))) * mix(1.0, smoothstep(0.0, 0.18, position.y), uHaze.y); vC = mix(vec3(0.62, 0.8, 1.0), vec3(1.0, 0.9, 0.82), aOf.y) * on * (0.3 + 1.7 * aOf.x);
+        vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100.0, 1.0); gl_Position = on > 0.01 ? p.xyww : vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = uWide * (1.8 + 2.6 * aOf.x); }`,
+    fragmentShader: 'varying vec3 vC; void main() { float r = length(gl_PointCoord * 2.0 - 1.0); gl_FragColor = vec4(vC * pow(max(0.0, 1.0 - r), 1.6) * 2.0, 1.0); }',
+  }));
+  m.frustumCulled = false; m.renderOrder = 51; m.onBeforeRender = (renderer) => { m.material.uniforms.uWide.value = renderer.getPixelRatio() * 1.25; };
   return m;
 }

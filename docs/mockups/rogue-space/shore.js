@@ -18,7 +18,7 @@ export const HULLS = [
 ];
 const n2 = (x, z) => { const h = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
 /** Each hull's old paint, in their order. */
-const HULL = [0x234a86, 0xe8e8e4, 0xb02f2a, 0xdfe4e6, 0x2f8f7c, 0xe8e8e4, 0x6fa6cc, 0xb02f2a, 0x234a86, 0xe8e8e4, 0x2f8f7c, 0x234a86, 0xe8e8e4, 0xb02f2a, 0x6fa6cc, 0xc3cacf, 0xb86a6e];
+const HULL = [0x234a86, 0xe8e8e4, 0xb02f2a, 0xccd0ce, 0x2f8f7c, 0xe8e8e4, 0x6fa6cc, 0xb02f2a, 0x234a86, 0xe8e8e4, 0x2f8f7c, 0x234a86, 0xe8e8e4, 0xb02f2a, 0x6fa6cc, 0xc3cacf, 0xb86a6e];
 const SLAG = [[-470, 60, 74, 1], [-520, -930, 81, 1], [-430, 930, 68, 1], [210, 330, 34, 0.7], [-560, 1330, 74, 0.9], [-540, -1780, 81, 1], [-250, -480, 60, 0.9], [-660, -330, 62, 0.8], [-250, 440, 55, 0.9], [-1250, 40, 93, 0.8], [120, -930, 40, 0.8], [-270, -1340, 60, 0.9]];
 export function heightAt(x_, z) {
   const far = Math.max(0, Math.abs(z + 200) - 2500), x = x_ - 1500 * Math.min(1.6, far / 4200) ** 1.5, inland = Math.max(0, -x - 520), base = x > 250 ? -(x - 250) * 0.05 : (250 - x) * 0.022; // the shore a wide bay, its ends coming round
@@ -82,7 +82,7 @@ export function buildShore() {
   // A thin column off each chimney, leaning with the wind.
   const puffs = [];
   for (const [x, y, z, size] of stacks) for (let i = 0; i < 15; i++) puffs.push({ at: [x, y, z], size: 10, spin: r.range(0, 6), thin: 0.5, pale: 0.5, seed: r.next(), move: (s, t) => { const u = (i / 15 + t * 0.013 + (Math.abs(x) % 7) / 9) % 1; s.at = [x - 30 * u - 130 * u * u, y + 290 * u ** 0.85, z + 170 * u * u + 7 * Math.sin(u * 9 + i)]; s.size = 9 * size + 62 * u; s.thin = 0.62 * Math.min(1, u * 14) * (1 - u) ** 1.2; s.pale = 0.25 + 0.75 * u; } });
-  const root = new THREE.Group(), material = scrapMaterial(), built = place.build(material), { land, sea } = ground(heightAt, [-250, -200], 2700, SLAG), haze = smoke(puffs);
+  const root = new THREE.Group(), material = scrapMaterial(), built = place.build(material, scrapMaterial(THREE.DoubleSide)), { land, sea } = ground(heightAt, [-250, -200], 2700, SLAG), haze = smoke(puffs);
   torches.push(...gangs.map((c) => c.torch)); root.add(built.group, land, sea, haze, ...gangs.map((c) => c.ship), ...torches.map((t) => t.group));
   return { root, built, field, haze, torches, movers: gangs.map((c) => c.move) };
 }

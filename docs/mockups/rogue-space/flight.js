@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { inSpace, onShore } from './way.js';
 
 /** When the space ends and the shore begins; `CLOUD`: how long the white between them lasts either side. */
-export const FPS = 60, SECONDS = 48, DOWN = 21.6, CLOUD = 0.75;
+export const FPS = 60, SECONDS = 47, DOWN = 21.6, CLOUD = 0.75;
 /** The light each part is in. */
 export const CHOICE = { space: 'world', shore: 'early' };
 export const ease = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
@@ -21,9 +21,9 @@ export function flight(t) {
  * moment, so one comes at you or draws off), `off` how far beside it, `shot`: when it is shot down; it fires from `fires`.
  */
 export const FOES = [
-  { role: 'reaver', seed: 51, from: 8.6, to: 13.1, lead: [2.2, 0.95], off: [9, 5], shot: 12.9 }, { role: 'strafer', seed: 52, from: 9, to: 18.2, lead: [2.5, 0.85], off: [-6, 3], shot: 17.9 },
+  { role: 'reaver', seed: 51, from: 8.6, to: 13.1, lead: [1.8, 0.8], off: [9, 6], shot: 12.9 }, { role: 'strafer', seed: 52, from: 9, to: 18.2, lead: [2.1, 0.62], off: [-7, 5], shot: 17.7 },
   { role: 'reaver', seed: 53, from: 23.2, to: 26.4, lead: [4.2, -0.4], off: [15, 9], fires: 24.2 }, { role: 'reaver', seed: 54, from: 23.6, to: 27.1, lead: [4.6, -0.4], off: [-17, 5], shot: 26.1, fires: 24.6 },
-  { role: 'strafer', seed: 55, from: 36.8, to: 41.6, lead: [1.9, 0.95], off: [7, 5], shot: 41.3 }, { role: 'gunboat', seed: 56, from: 37.4, to: 47.9, lead: [2.4, 1.15], off: [-11, 8], shot: 44.6 },
+  { role: 'strafer', seed: 55, from: 36.4, to: 40.6, lead: [1.3, 0.5], off: [9, 7], shot: 40.2 }, { role: 'gunboat', seed: 56, from: 36.8, to: 47.9, lead: [1.7, 0.6], off: [-10, 9], shot: 44.4 },
 ];
 const inPlace = (t, place) => (place === 'space' ? inSpace(t) : onShore(t - DOWN));
 /** Where foe `f` is at `t`, on the way of the place it is met in, weaving. */

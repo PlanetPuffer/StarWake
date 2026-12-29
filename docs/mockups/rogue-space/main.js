@@ -1,7 +1,7 @@
 // The page: the two places on the game's own renderer. `stage.shot(o)` a picture, `stage.film(i)` a frame, `stage.hear()` its sound.
 import * as THREE from 'three';
 import { createRenderer } from '../../../src/render/renderer.js';
-import { U, sky } from './air.js';
+import { U, sky, starfield } from './air.js';
 import { setLight } from './lights.js';
 import { buildShore } from './shore.js';
 import { buildSpace } from './space.js';
@@ -12,7 +12,7 @@ import { hearFlight } from './heard.js';
 
 const canvas = document.querySelector('canvas'), gfx = createRenderer(canvas, { quality: 'high' }), { renderer, camera } = gfx, scene = gfx.scene, sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x808080, 1), dome = sky(), me = yours(), lines = streaks(1400), foes = fight();
 gfx.resize(); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = 1.6; sun.shadow.bias = -0.0004; sun.shadow.radius = 2; renderer.shadowMap.autoUpdate = false;
-scene.add(dome, sun, sun.target, hemi, me, lines, foes.group);
+scene.add(dome, starfield(), sun, sun.target, hemi, me, lines, foes.group);
 me.traverse((o) => { o.renderOrder = -3; });
 const places = {}, V = (a) => (a.isVector3 ? a : new THREE.Vector3(...a)), BOX = { shore: [1700, [-150, 60, -150]], space: [1450, [-50, 0, -640]] }; let open = null;
 /** Place `name` ('shore', 'space') on the stage in `light` (lights.js), its shadows drawn once with all of it standing. */
@@ -47,19 +47,17 @@ const parts = { gfx, scene, sun, dome, me, places, lines, THREE };
 const ROUND = [[0, 0, 0], [6, 0, 0], [-6, 0, 0], [0, 5, 0], [0, -4, 0], [0, 0, 6], [0, 0, -6]];
 const stage = (window.stage = {
   FPS, SECONDS,
-  shot({ place = 'shore', light, full, t = 3, ...o }) { const p = stand(place, light, full); frame(o); draw(t); return { url: canvas.toDataURL('image/jpeg', 0.95), triangles: Math.round(p.built.triangles), draws: p.built.draws }; },
+  shot({ place = 'shore', light, full, t = 3, ...o }) { stand(place, light, full); frame(o); draw(t); return { url: canvas.toDataURL('image/jpeg', 0.95) }; },
   film(i, o = {}) { const t = i / FPS, f = { ...flight(t), ...o }; stand(f.place, f.light); frame(f); draw(t, t); return whitened(f.white); },
   clear() { const hit = []; for (let t = 0; t < SECONDS; t += 0.05) { const { field } = stand(t < DOWN ? 'space' : 'shore'); if (ROUND.some((o) => field.solid(pilotAt(t).add(V(o))))) hit.push(t.toFixed(2)); } return hit.join(' ') || 'clear'; },
   hear: () => hearFlight(),
-  /** The GPU's milliseconds of `shots`, taken in turns so that a busy moment falls on all of them alike: { name: [shot, a function that changes the stage and gives back its undoing] }. */
-  async cost(shots, turns = 8) {
-    const got = {}, draws = {}; if (!gfx.probeGpu(true)) return null;
+  /** The GPU's milliseconds a frame of `shots` (`{ film: seconds }`: a moment of the film), as `npm run gpuframe` takes them (frames back to back, the GPU waited for), in turns so that a busy moment falls on all alike: { name: [shot, a function that changes the stage and gives back its undoing] }. */
+  cost(shots, turns = 8, frames = 6) {
+    const got = {}, gl = renderer.getContext(), one = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
     for (let n = 0; n < turns; n++) for (const [name, [o, change]] of Object.entries(shots)) {
-      const undo = change?.(parts); stage.shot(o);
-      for (let i = 0; i < 10; i++) { gfx.render(); await new Promise((ok) => setTimeout(ok, 12)); gfx.pollGpu().forEach((x) => { if (i > 3) (got[name] ??= []).push(x.ms); }); }
-      undo?.();
+      const undo = change?.(parts); if (o.film === undefined) stage.shot(o); else stage.film(Math.round(o.film * FPS)); gfx.render(); wait();
+      const from = performance.now(); for (let i = 0; i < frames; i++) gfx.render(); wait(); (got[name] ??= []).push((performance.now() - from) / frames); undo?.();
     }
-    gfx.probeGpu(false); const mid = (a, k) => +a.sort((x, y) => x - y)[Math.floor(a.length * k)].toFixed(1);
-    return Object.fromEntries(Object.entries(got).map(([n, a]) => [n, { usual: mid(a, 0.5), quiet: mid(a, 0.1), of: a.length }]));
+    return Object.fromEntries(Object.entries(got).map(([n, a]) => [n, { best: +Math.min(...a).toFixed(1), median: +a.sort((x, y) => x - y)[a.length >> 1].toFixed(1) }]));
   },
 });

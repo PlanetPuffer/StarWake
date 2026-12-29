@@ -42,7 +42,7 @@ function geometryOf(draw, { unit = 5, paints = STEEL, keep = null, fine = true, 
   }
   g.setAttribute('color', new THREE.BufferAttribute(color, 3));
   g.setAttribute('aFin', new THREE.BufferAttribute(fin, 4));
-  for (const name of ['slot', 'lit', 'part', 'round', 'uv']) g.deleteAttribute(name);
+  for (const name of ['slot', 'lit', 'part', 'round', 'uv', 'edge']) g.deleteAttribute(name);
   g.scale(unit, unit, unit);
   return g;
 }
@@ -72,6 +72,8 @@ function capital(k, { long, wide, high, skin, rib = () => true, deck = () => [],
   const paint = (i, j) => { const b = Math.floor(i / 3), c = Math.floor(j / 2), h = (b * 7 + c * 13) % 17; return h === 0 ? 'dark' : h < 3 ? 'patch' : h < 5 ? 'iron' : 'accent'; };
   k.drape(zs.map((z, i) => Array.from({ length: FACETS + 1 }, (_, j) => at(j / FACETS, z, -lap(i, j)))), { paint: (i, j) => (cell(i, j) ? paint(i, j) : null) });
   if (!coarse) k.turned((p) => p, () => k.drape(zs.map((z) => Array.from({ length: FACETS + 1 }, (_, j) => at(1 - j / FACETS, z, 0.22))), { paint: (i, j) => (cell(i, FACETS - 1 - j) ? 'dark' : null) }));
+  // The bow's own end, closed.
+  if (from <= -0.5) k.drape([[0, 0], [0.45, 0.016], [0.8, 0.012], [1, 0]].map(([share, out]) => Array.from({ length: FACETS + 1 }, (_, j) => { const [x, y, z] = at(1 - j / FACETS, from), [, m] = at(0.25, from); return [x * share, m + (y - m) * share, z - (share < 1 ? (1 - share) * 0.02 * long + out : 0)]; })), { paint: () => 'accent' });
   const beam = (pts, w, d) => k.drape(pts.map(([o, n]) => [[-w, 0], [w, 0], [w, d], [-w, d], [-w, 0]].map(([z, r]) => [o[0] + (n[0] - o[0]) * r, o[1] + (n[1] - o[1]) * r, o[2] + z])), { paint: (i, j) => (coarse && j !== 2 && j !== 1 ? null : j === 1 || j === 3 ? 'iron' : 'body'), ends: coarse ? false : ['dark', 'dark'] });
   for (let z = Math.ceil((from * long) / step) * step; z <= to * long; z += step) {
     const main = Math.round(z / step) % 3 === 0, thick = main ? 0.34 : 0.2, deep = main ? 1.5 : 0.95, s = z / long, M = coarse ? 20 : 40;
@@ -257,7 +259,7 @@ function bare(g, share) {
 export function shapes() {
   if (made) return made;
   made = {};
-  const put = (name, draw, o, lamps = []) => { const geometry = geometryOf(draw, o); coarse = true; const cheap = geometryOf(draw, { ...o, fine: false }); coarse = false; made[name] = { geometry, plain: bare(cheap, SLUM[name] ? 0.13 : 0.24), lamps }; };
+  const put = (name, draw, o, lamps = []) => { const geometry = geometryOf(draw, o); coarse = true; const cheap = geometryOf(draw, { ...o, fine: false }); coarse = false; made[name] = { geometry, plain: bare(cheap, SLUM[name] ? 0.27 : name === 'cargo' ? 0.4 : 0.24), lamps }; };
   for (const [n, draw] of Object.entries(SLUM)) put(n, draw, { grain: 18, walls: true, paints: { ...STEEL, iron: 0x8c9aa0 } }, LIGHT[n]);
   for (const [n, draw] of Object.entries({ ...WORKS, ...CLOTHS })) put(n, draw, { grain: 18, walls: n === 'boat', unit: n === 'bunting' ? 10 : 5 });
   for (const [n, draw] of Object.entries(CAPITALS)) put(n, draw, { unit: 10, grain: 90, line: true, paints: PRIMED });

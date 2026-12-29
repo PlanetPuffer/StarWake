@@ -43,7 +43,7 @@ const FAR = [
 ];
 
 export function buildSpace(full = 2) {
-  const place = createPlace(), r = createRng(52), all = shapes(), root = new THREE.Group(), material = scrapMaterial(), torches = [], ships = [], lights = [], movers = [], pieces = {};
+  const place = createPlace(), r = createRng(52), all = shapes(), root = new THREE.Group(), material = scrapMaterial(), thin = scrapMaterial(THREE.DoubleSide), torches = [], ships = [], lights = [], movers = [], pieces = {};
   const half = (n) => { const g = all[n].geometry; g.computeBoundingBox(); return g.boundingBox; };
   const put = (name, at, quat, size, tint) => { const p = { name, at: V(at), quat, size, tint, box: half(name) }; place.add(name, p.at.toArray(), { quat, size, tint }); return p; };
   /** A place on piece `p`: x, y, z each -1 to 1 across the box round it. */
@@ -75,9 +75,9 @@ export function buildSpace(full = 2) {
   work(at(-100, 95, -170), [-44, 26, 24], 11); if (full === 2) work(at(-60, 150, -330), [-20, 40, 34], 13, 'strafer', 2.4);
   const hauler = rogue('freighter', 6, 17); hauler.position.set(tip.x + 6, tip.y - 205, tip.z + 10); hauler.quaternion.setFromEuler(new THREE.Euler(0.02, 2.75, 0.03)); ships.push(hauler); lamp(hauler.position.clone().add(V([0, 34, 0])), 2, 0xffc890, 110);
 
-  const field = createField(place, [-1200, -480, -1900], [1340, 520, 760], 16), built = place.build(material), also = [];
+  const field = createField(place, [-1200, -480, -1900], [1340, 520, 760], 16), built = place.build(material, thin), also = [];
   // What moves, each a small place of its own: the plate on the crane's hook, the tug's ring of hull, the plates carried over.
-  const loose = (list) => { const p = createPlace(); for (const [name, where, o] of list) p.add(name, where, o); const b = p.build(material); also.push(b); return b.group; };
+  const loose = (list) => { const p = createPlace(); for (const [name, where, o] of list) p.add(name, where, o); const b = p.build(material, thin); also.push(b); return b.group; };
   const hook = loose([['magnet', [0, 0, 0], {}], ['plate', [0, -16, 0], { turn: [1.5, 0.4, 0.1], size: 1.5, tint: GREEN }]]), line = rope(tip, tip.clone().add(V([0, -1, 0]))); root.add(hook, line);
   movers.push((t) => { const down = 62 + 62 * (0.5 - 0.5 * Math.cos(t * 0.42)); hook.position.set(tip.x, tip.y - down, tip.z); line.position.set(tip.x, tip.y - down / 2 + 4, tip.z); line.scale.y = down - 8; });
   // Two of them hauling a ring of hull on lines across the way, all three under way.
