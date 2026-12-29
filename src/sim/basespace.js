@@ -344,6 +344,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
         if (both.tower <= 1e-9) return void fallen(); // (before a rig mends what its last shot took)
         followed(dt);
         ground.step(dt);
+        if (both.tower <= 1e-9) return void fallen(); // (or the last squad of the attack, that took the last of it, would leave it won)
       }
       waves.step(dt, both ? BY_CLOCK : up(), () => true);
       const more = forceLeft();

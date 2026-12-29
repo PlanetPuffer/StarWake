@@ -325,6 +325,17 @@ test('a shot that takes the last of the tower has taken it, with a rig about to 
   assert.equal(sim.baseFight.over, 'fell');
 });
 
+test('…and the last squad of an attack that takes the last of the tower while you are above has taken it: that is no win', () => {
+  const o = { base: BASES.full, seed: 4, size: 'siege' };
+  let sim = begun(o);
+  fly(sim, 1);
+  const last = { n: 6, w: 3, i: 0, at: 'down', gone: 1, t: 0, alone: ALONE.takes - 2, went: 0, hull: 1, shield: 0, pace: 1, on: null, squad: null, stands: null };
+  sim = crossed(sim, o, (both) => Object.assign(both, { tower: 1e-3, drops: [last], waves: { wave: 3, lot: 1, began: 0, clock: 60, out: 7 }, raiders: [], cruiser: { ...both.cruiser, gone: ABOVE.shots.siege } }));
+  const told = fly(sim, 60, { until: () => sim.baseFight.over !== null });
+  assert.equal(sim.baseFight.over, 'fell');
+  assert.ok(told.some((e) => e.type === 'towerDown'));
+});
+
 test('a squad that came down without you has driven as long as it has been down', () => {
   const o = { base: BASES.full, seed: 2 }, togo = (s) => {
     let sim = begun({ ...o, above: true });
