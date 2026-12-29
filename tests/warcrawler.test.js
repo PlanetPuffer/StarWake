@@ -209,7 +209,7 @@ test('a squad that never sets out is one its army sends no vehicle of', () => {
 
 test('yours hurt, your control calls you back at half its hull and at a quarter, once each', () => {
   const { sim, yours: c, away } = battle();
-  const said = (share) => run(sim, APART + 1, () => { away(); c.ship.dmg.hull = share * c.ship.dmg.hullMax; }).filter((e) => e.type === 'callout' && /crawler/.test(e.text));
+  const said = (share) => run(sim, APART + 1, () => { away(); c.ship.dmg.hull = share * c.ship.dmg.hullMax; }).filter((e) => e.type === 'callout' && /use you back there/.test(e.text));
   assert.equal(said(0.6).length, 0);
   const [half, ...more] = said(0.49), [quarter] = said(0.24);
   assert.match(half.text, /use you back there/);

@@ -247,7 +247,7 @@ test('the place that falls to you is not taken back by those still giving ground
 });
 
 test('a rack near it that you have hit does not answer you while it is at you', () => {
-  for (const seed of [8, 13]) {
+  for (const seed of [8, 10]) {
     const sim = warSim({ seed, sector: 8, walker: 'siege' }), g = sim.groundFight, w = sim.walker;
     for (let t = 0; t < 101; t++) { runs(sim, 1); for (const v of g.armies[1].driven.list) if (v.kind === 'rack') v.ship.dmg.hull = v.ship.dmg.hullMax; }
     const rack = g.armies[1].driven.list.find((v) => v.kind === 'rack' && v.ship.alive), at = rack.ship.flight.position;

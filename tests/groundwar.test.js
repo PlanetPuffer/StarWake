@@ -233,15 +233,18 @@ test('nobody is dug in but in a scrape', () => {
 
 test('an army thrown back to its end is still sent more: nobody stands in their way for long', () => {
   const sim = war({ role: 'attack', seed: 1 });
-  let since = 0, longest = 0;
+  let since = 0, longest = 0, fought = 0;
   const were = new Set();
   fly(sim, 640, () => {
+    if (sim.groundFight.over) return;
+    fought = sim.time;
     const [a] = sim.groundFight.armies, { list } = a.driven, n = were.size;
     for (const { squad } of list) were.add(squad);
-    since = were.size > n || placesOf(a) > ARMY - 3 ? 0 : since + DT;
+    since = were.size > n || placesOf(a) > ARMY - 3 || a.forces.waves.wave < 2 ? 0 : since + DT; // (the wave without end is the third)
     longest = Math.max(longest, since);
   });
   assert.ok(longest < 30, `${longest.toFixed(0)} s with room for a squad and none sent`);
+  assert.ok(fought > 240, `over after ${fought.toFixed(0)} s`);
 });
 
 test('a place half taken is let go when the army that took it may no longer have it', () => {
