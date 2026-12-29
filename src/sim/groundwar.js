@@ -36,6 +36,8 @@ const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
 export const FIRE = Object.freeze({ spotted: 1.9, yours: 0.45, theirs: 0.52, crawler: 1, dugIn: 0.6 });
 /** A place falls with its guns gone and a vehicle of the other side within `near` of its mast along the strip, none of its own there, for `for` seconds. */
 export const TAKES = Object.freeze({ near: 60, for: 4 });
+/** The battle won with their army spent, or lost, the places left with no gun or bunker standing turn to whoever has it, one so long after another (s): four at the most. */
+export const TURNS = 1;
 
 const PAST = 24;                 // they go this far past the mast of the place they are to take
 const LINES = [16, 52, 105, 180], DEEP = 28; // so far behind its first line the squads that stand there as it begins do, and up to so much more
@@ -179,11 +181,15 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       falls(p, a);
     }
   }
-  /** Place `p` is `a`'s from now on. */
+  /** Place `p` is taken by `a`. */
   function falls(p, a) {
+    words.say(a.prey ? SAID.taken : SAID.lost);
+    turns(p, a);
+  }
+  /** Place `p` is `a`'s from now on. */
+  function turns(p, a) {
     const was = p.side;
     Object.assign(p, { side: a.side, held: 0, by: null });
-    words.say(a.prey ? SAID.taken : SAID.lost);
     emit({ type: 'placeTaken', n: p.n, by: a.side, from: was, pos: new Vector3(p.mast.x, sim.terrain.surfaceAt(p.mast.x, p.mast.z), p.mast.z) });
   }
   /** Their walker is down: they hold their fire and give ground for a while, and the next place before your army is yours, its guns blown up. */
@@ -299,8 +305,20 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     squads.yields(armies[over === 'won' ? 1 : 0], Infinity);
     air.ends(over);
     drops.ends();
-    words.last(reckoning.dry ? (over === 'won' ? SAID.dryWon : SAID.dryLost) : over === 'won' ? SAID.won : SAID.lostAll);
+    after = TURNS;
     emit({ type: 'warOver', how: over, share: reckoning.share, broken: { ...reckoning.broken }, force: reckoning.force });
+  }
+
+  let after = Infinity; // s since the last place turned, the battle over, till the last line is said
+  /** Over: the places that nobody holds any more turn to whoever has it, one after another from their side of the line, and the last line is said after the last. With both armies spent there is nobody to go there. */
+  function settles(dt) {
+    if (after === Infinity || (after += dt) < TURNS) return;
+    const a = armies[over === 'won' ? 0 : 1], left = () => { const p = reckoning.dry ? null : goal(a); return p && !guarded(p) ? p : null; }, p = left();
+    if (p) turns(p, a);
+    after = 0;
+    if (left()) return;
+    words.last(reckoning.dry ? (over === 'won' ? SAID.dryWon : SAID.dryLost) : over === 'won' ? SAID.won : SAID.lostAll);
+    after = Infinity;
   }
 
   return {
@@ -408,7 +426,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       gone(bunkers, isDown);
       air.step(dt);
       drops.step(dt);
-      if (over) return;
+      if (over) { settles(dt); return; }
       hold(dt);
       for (const a of armies) { const n = taken(a) + drops.aboard(a); a.forces.step(dt, n, ARMY - n); }
       ends();

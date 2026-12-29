@@ -6,6 +6,7 @@ import { DRY, createReckoning } from '../src/sim/warend.js';
 import { PACE, SQUAD, createForces, forcesOf } from '../src/sim/warforces.js';
 import { thirdsAt } from '../src/sim/vehicles.js';
 import { ARMY } from '../src/sim/groundwar.js';
+import { SAID } from '../src/sim/warwords.js';
 import { warSim } from './groundwarkit.js';
 import { DT, controls, landed } from './simkit.js';
 
@@ -124,6 +125,22 @@ test('over, nobody on the ground fires or can be shot, who lost drives back, and
   assert.ok(they.filter(([v, from]) => u(v) > from + 15).length >= they.length / 2, 'they go back');
   assert.equal(g.air.theirs.filter((e) => e.alive).length, 0, 'their ships are gone');
   assert.ok(g.armies.every((a) => a.driven.list.length <= ARMY));
+});
+
+test('won by breaking their army, the places nobody holds turn yours one after another within four seconds, and only then is it said', () => {
+  const sim = warSim({ seed: 3, role: 'attack', forces: { yours: [2], theirs: [2] } }), g = sim.groundFight, all = [];
+  sim.invincible = true;
+  const run = (seconds) => { for (let i = 0; i < seconds / DT; i++) { sim.player.flight.position.set(0, 1100, 0); sim.step(DT, controls(sim)); for (const e of sim.drainEvents()) all.push({ ...e, at: sim.time }); } };
+  run(1);
+  for (const v of g.armies[1].driven.list) v.ship.alive = false;
+  for (const p of g.places) if (p.side === g.theirs) for (const e of [p.gun, p.bunker]) e.alive = false;
+  run(20);
+  const { at: over, how } = all.find((e) => e.type === 'warOver'), turned = all.filter((e) => e.type === 'placeTaken'), said = all.find((e) => e.type === 'callout' && e.text === SAID.won);
+  assert.equal(how, 'won');
+  assert.deepEqual(turned.map((e) => [e.n, e.by]), [1, 2, 3, 4].map((n) => [n, g.yours]));
+  turned.slice(1).forEach((e, i) => assert.ok(e.at - turned[i].at > 0.7, 'one after another'));
+  assert.ok(turned.at(-1).at - over <= 4 && said.at >= turned.at(-1).at, `the last ${turned.at(-1).at - over} s after, said at ${said.at - over}`);
+  assert.ok(all.filter((e) => e.type === 'callout').every((e) => !SAID.taken.includes(e.text)), 'none of them is told by itself');
 });
 
 test('your wing leaves the ground alone till you hit something there, then goes for that for eight seconds, fliers first; it marks nothing for the army', () => {
