@@ -31,6 +31,7 @@ Spec: `docs/superpowers/specs/2026-12-26-ground-war-design.md`, sections 3, 3b, 
 | push 8 | 85% 4:12 73% | 97.5% 4:03 65% | 100% 2:57 46% | 85% 4:06 80% | 82.5% 4:46 31% | 92.5% 4:26 88% | 100% 4:26 67% | 0%, 6:38 | 12.5%, 7:28 |
 | push 12 | 90% 4:22 76% | 97.5% 3:49 65% | 100% 3:01 47% | 90% 4:00 81% | 85% 5:06 32% | 92.5% 4:37 90% | 100% 4:19 67% | 2.5%, 6:25 | 5%, 7:50 |
 
+- That commit had no `DRY.still` yet. With it the 347 battles long enough to be touched by it (over 6:40 flown, over 8:00 not) were flown again: all 156 flown ones to the same second, 6 of 191 nobody flew ended sooner (one of them won before, now lost; the one without an end lost at 10:25). The longest of all is 13:14.
 - Holds: weak 60 (75 to 90), average 80 and at most 95 over all (299 of 320, 93%; 97.5% in four rows), good 93 (95 to 100), only stands 65 (67 to 90), only vehicles 65 (65 to 92), only fliers 60 (90 to 100), over 300 65 (97 to 100), 8 minutes at the most.
 - **Does not:** the average's length is under 4:00 in two rows of a push (3:27 at sector 3, 3:49 at 12; 4:03 to 4:54 in the rest). The army's share is over half where the average fights at 8 and 12 (61 to 65%) and 51% in a push at 3 and 5. Without a walker, which only happens at 3 in the game, staying out wins 12 to 15% at 8 and 12 (3% of all 640 battles nobody flew). Such a battle is lost in 5:37 to 9:44 where 3 to 7 minutes are wanted. Closest to its limit: only vehicles in a push at 3 (26 of 40), only stands at 5 (27 of 40).
 
