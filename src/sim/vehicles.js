@@ -381,7 +381,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** `v` goes `by` units backward the way it came, its front toward `to`, where it was going (it turns there first), unless one of its own stands there; 0: it stands, its hull askew. */
   function backOff(v, to, by, dt) {
     const f = v.ship.flight, p = f.position, back = by > 0 ? v.lane.points[v.next - 1] : null, far = back ? hypot2(back.x - p.x, back.z - p.z) : 0;
-    if (back && far < 1) { if (v.next > 1) v.next--; return; }
+    if (back && far < 1) { if (v.next > Math.max(1, v.exits)) v.next--; return; } // (never back up the ramp it came down: it would be leaving its dropship again)
     const off = wrap((back ? Math.atan2(back.x - p.x, back.z - p.z) : Math.atan2(p.x - to.x, p.z - to.z) + v.skew) - v.yaw);
     turn(v, !back && v.wall && v.faces !== null ? wrap(v.faces - v.yaw) : off, dt);
     if (!back) return;

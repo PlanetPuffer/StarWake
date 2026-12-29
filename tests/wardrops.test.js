@@ -69,6 +69,13 @@ test('it stands till its three are out, by its ramp and clear of each other, and
   }
 });
 
+test('one that is out and backs off stays out: it never counts as in its dropship again, where it could go nowhere', () => {
+  const sim = battle({ seed: 3 }), k = first(sim, 1, 'unload');
+  fly(sim, 40, { until: () => k.squad.length === 3 && k.squad.every((v) => v.next >= v.exits) });
+  for (const v of k.squad) v.war.backs = 55;
+  fly(sim, 12, { each: () => { for (const v of k.squad) assert.ok(!v.ship.alive || v.next >= v.exits, `${v.kind}: ${v.next} of ${v.exits}`); } });
+});
+
 test('shot down with its load aboard it takes its three with it, and they count for whoever did it; so does its deck; empty, it is one ship', () => {
   for (const how of ['down', 'deck', 'empty']) {
     const sim = battle({ side: 'hegemony', seed: 2 }), { force } = sim.groundFight.reckoning, posts = sim.groundFight.places.filter((p) => p.side === sim.groundFight.theirs).length, k = first(sim, 1, how === 'empty' ? 'lift' : 'glide'), g = sim.groundFight, { ship } = k, was = g.reckoning.broken.army;
