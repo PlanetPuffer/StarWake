@@ -1,7 +1,7 @@
 // Their cruiser over your base, seen from the ground: what it marks and when, its marker, what a shot of its does, and what stops one (the home-planet design's §14.1, §14.2).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Matrix4, Vector3 } from 'three';
+import { Group, Matrix4, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planVehicle } from '../src/gen/shipplan.js';
 import { ABOVE, ABOVE_WORTH } from '../src/sim/cruiserabove.js';
@@ -9,6 +9,7 @@ import { MARKER_FIRE } from '../src/sim/baseguns.js';
 import { SIZES, breaks, drops, forceAt, guardOf, shieldsAmong } from '../src/sim/baseattack.js';
 import { thingAt } from '../src/sim/base.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
+import { createCruiserAboveView } from '../src/render/cruiserabove.js';
 import { messageFor } from '../src/ui/messages.js';
 import { phaseLabel } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
@@ -202,6 +203,7 @@ test('two of the base\'s ships keep by you, the first in line, and the rest hold
   assert.equal(mates().length, 2);
   assert.ok(mates().every((w) => w.flight.position.distanceTo(sim.player.flight.position) < 200), mates().map((w) => w.flight.position.distanceTo(sim.player.flight.position)).join());
   assert.ok(ships.ships.length > 4);
+  assert.ok(ships.ships.every((w) => !w.firstFor && !w.guards)); // (over the ground nobody goes for dropships first)
   const plain = baseSim({ base: BASE_STATES.full });
   for (let i = 0; i < 30 / DT; i++) plain.step(DT, controls(plain));
   assert.ok(plain.baseFight.ships.ships.every((w) => !w.withYou));
@@ -218,6 +220,18 @@ test('any stock gun has the marker in time: an average pilot who turns to it fro
     const events = fly(sim, above.due + 0.1, { at: null, hand });
     assert.equal(of(events, 'lost').length, 1, `${gun} at ${sector}, seed ${seed}`);
   }
+});
+
+test('it is all drawn as the view is made ready, before it comes, and hidden from the first step on', () => {
+  const sim = over({ base: BASE_STATES.full }), view = createCruiserAboveView(sim, new Group(), { explosion() {} }, () => null), shown = () => view.group.children.filter((o) => o.visible).length;
+  view.sync(0, 0);
+  assert.equal(shown(), view.group.children.length);
+  view.sync(DT, DT);
+  assert.equal(shown(), 0);
+  fly(sim, 90.8);
+  view.sync(DT, 1);
+  assert.ok(shown() >= 6, `${shown()}`); // the cruiser, its light, its marker, cone and ring, the shell with its tail
+  view.dispose();
 });
 
 test('a siege with it brings its two shield vehicles still', () => {

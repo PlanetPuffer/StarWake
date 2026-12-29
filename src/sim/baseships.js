@@ -99,7 +99,7 @@ export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3 
 /**
  * Who goes with you and who guards the base: the first two in the line of those that fly (fewer with under four up: withYouOf) are `withYou`, on either side of you, and go for a foe only within `reach` of you; the rest guard: they go for one only within
  * `r` of the place they guard (`guards`: `{ at, r }`), wherever you are. One in three of those (`firstFor` 'dropship') never leaves it; the others ('cruiser') go out to a cruiser that fires on the base too. Any roster of the base's ships may ask for it with
- * createDuties, over the ground too, where today nobody follows you: they go for the nearest foe anywhere, one in three of them keeping by the tower (`keeps`).
+ * createDuties, over the ground too, but for whom to go for first (no `guards`), and there only with a cruiser over it (basefight.js `above`): the rest go for the nearest foe anywhere, one in three of them keeping by the tower (`keeps`).
  */
 export const WITH_YOU = Object.freeze({ ships: 2, reach: 480, off: 36, again: 5 });
 const STAY = 3; // one in so many of those on guard
