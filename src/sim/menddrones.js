@@ -8,9 +8,9 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hullPoint, shipHit } from './boss.js';
 import { asIf, atWork, raise } from './battlerepairs.js';
 import { BAY, TURRET, dark, silenced } from './capitalraid.js';
+import { firedAt } from './capitalflares.js';
 import { segmentSphereHit } from './collision.js';
 import { bayOpen, depthOf } from './landing.js';
-import { hostile } from './sides.js';
 
 export const DRONES = 3;
 /** They crawl this fast (units a second)… */
@@ -85,7 +85,8 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
     const bay = bayBy(p.mount.offset);
     drones = Array.from({ length: DRONES }, (_, i) => {
       const { at: spot, up } = bay ? doorstep(bay, i) : { at: p.mount.offset.clone(), up: p.mount.normal.clone() };
-      return { id: newId(), kind: 'drone', alive: true, at: spot, up, way: new Vector3(0, 0, -1), working: false, flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() } };
+      const d = { id: newId(), kind: 'drone', alive: true, radius: SIZE, hit: () => lost(d), at: spot, up, way: new Vector3(0, 0, -1), working: false, flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() } };
+      return d;
     });
     cap.crew.push(...drones);
   }
@@ -163,14 +164,15 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
     f.quaternion.copy(cap.flight.quaternion).multiply(_q.setFromRotationMatrix(_m.lookAt(ORIGIN, _n, d.up)));
   }
 
+  /** Drone `d` is hit. */
+  function lost(d) {
+    d.alive = false;
+    emit({ type: 'explode', pos: d.flight.position.clone(), size: 3, id: d.id, role: 'menddrone', last: mended < mends && drones.every((o) => !o.alive) }); // their work done, they are no loss
+  }
   /** What the enemy hits of them this step. */
   function losses(dt) {
-    const lost = (d) => {
-      d.alive = false;
-      emit({ type: 'explode', pos: d.flight.position.clone(), size: 3, id: d.id, role: 'menddrone', last: mended < mends && drones.every((o) => !o.alive) }); // their work done, they are no loss
-    };
     sim.projectiles.forEachActive((b) => {
-      if (b.owner !== 'enemy' || !b.side || !hostile(b.side, cap.side)) return;
+      if (!firedAt(cap, sim, b)) return;
       _a.copy(b.pos).addScaledVector(b.vel, dt); // where it flies this step: it may stop on the hull under one
       const d = drones.find((o) => o.alive && segmentSphereHit(b.pos, _a, o.flight.position, SIZE + b.radius) !== null);
       if (!d) return;
