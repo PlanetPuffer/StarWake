@@ -9,6 +9,8 @@ import { LOSES } from '../../src/render/freighterlook.js';
 import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
 import { ATTACKERS } from '../../src/gen/shipkit/vehicles.js';
 import { CREATURES, NESTLINGS } from '../../src/gen/shipkit/bloomground.js';
+import { DEAD_PAINTS, DEAD_SATELLITES, UNIT as DEAD_UNIT, drawDeadSatellite } from '../../src/gen/shipkit/deadsatellites.js';
+import { PAINTS as DEAD_SHIP_PAINTS, R as HULK_R, drawDeadWarship } from '../../src/gen/shipkit/deadwarships.js';
 import { DROPSHIPS, UNIT } from '../../src/gen/shipkit/dropships.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
@@ -50,6 +52,9 @@ import { hardware, specOf } from '../../src/render/kitbuild.js';
 
 /** Kit `k` with nothing drawn on its moving parts `names`. */
 const less = (k, names) => ({ ...k, get fine() { return k.fine; }, move: (at, pose, draw, o) => (names.includes(o?.name) ? undefined : k.move(at, pose, draw, o)) });
+
+/** A dead warship as gen/hulks.js plans one, lying along z, of so many `pieces`. */
+const deadShip = (pieces) => ({ seed: 5, pieces: Array.from({ length: pieces }, (_, i) => ({ radius: 1, axis: [0, 0, 1], centers: Array.from({ length: pieces > 1 ? 5 : 8 }, (_, j) => [0, 0, i * 6.2 + j * 0.8]) })) });
 
 const loadout = (primary, secondaries = []) => ({ primary: { id: primary, level: 5 }, secondaries: secondaries.map((id) => ({ id, level: 5 })) });
 
@@ -211,6 +216,8 @@ const ALL = [
     name: `satellite ${level}${broken ? ' broken' : ''}`, draw: (k) => drawSatellite(k, level, broken), unit: SAT_UNIT[level - 1], palette: SAT_PAINTS, paints: { glass: SAT_PAINTS.glass, heat: SAT_PAINTS.heat }, travel: SAT_TRAVEL, base: SAT_REST,
     ...(broken && { allow: ADRIFT[level - 1].map(([at]) => ({ kind: 'loose', part: 'the hull', at, why: 'a piece torn off it, adrift beside it' })) }),
   }))),
+  ...Object.keys(DEAD_SATELLITES).map((kind) => ({ name: `dead ${kind}`, draw: (k) => drawDeadSatellite(k, kind), unit: DEAD_UNIT, paints: DEAD_PAINTS })),
+  ...['compact', 'hegemony'].flatMap((side) => [['warship'], ['warship stripped', true], ['warship in two', false, 2]].map(([name, stripped = false, pieces = 1]) => ({ name: `dead ${side} ${name}`, draw: (k) => { for (const _ of drawDeadWarship(k, deadShip(pieces), side, stripped)); }, unit: HULK_R, paints: DEAD_SHIP_PAINTS[side], ...(pieces > 1 && { allow: [{ kind: 'loose', part: 'the hull', why: 'its two halves drift apart' }] }) }))),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),

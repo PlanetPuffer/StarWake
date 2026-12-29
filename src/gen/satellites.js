@@ -3,8 +3,9 @@
 import { CLEAR_RADIUS, FIELD_RADIUS, ROCK_EXTENT } from './field.js';
 import { add, basis, dist, gaussian, len, scale, unitVector } from './geom.js';
 
-/** The three designs: a box bus with folded panel wings, a dish on a truss, a long boom with a cracked sphere. */
-export const SATELLITE_DESIGNS = Object.freeze(['bus', 'dish', 'boom']);
+/** The six kinds, by what the Encounters page calls each (drawn by gen/shipkit/deadsatellites.js). */
+export const SATELLITE_NAMES = Object.freeze({ comsat: 'Relay, one wing snapped', dish: 'Great dish', telescope: 'Telescope', sentry: "A navy's gun satellite", station: 'Little station', depot: 'Fuel depot' });
+export const SATELLITE_DESIGNS = Object.freeze(Object.keys(SATELLITE_NAMES));
 /** How many derelicts each environment holds, [fewest, most] (twice as many in a salvage field). */
 export const SATELLITE_COUNTS = Object.freeze({ wrecks: [6, 9], ringed: [4, 6], belt: [3, 5], nebula: [2, 4], corona: [2, 3] });
 /** A derelict's radius, [smallest, largest]; its hull grows with it (a rock's hit points at that radius). */

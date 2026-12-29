@@ -5,7 +5,7 @@
 // its designs are that side's. Read from the game's own plans; nothing here draws from a sim.
 import { createRng } from '../core/rng.js';
 import { buildersOf, planRole } from '../gen/sidekits.js';
-import { SATELLITE_DESIGNS } from '../gen/satellites.js';
+import { SATELLITE_DESIGNS, SATELLITE_NAMES } from '../gen/satellites.js';
 import { DESIGNS_OF_AIRFIELD } from '../gen/shipplan.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
@@ -137,7 +137,7 @@ export function encounterVariants(id, elites, side = null) {
 
 /** Encounter `id`'s variants as `side` builds it (see encounterVariants), with a Ship's elites once `met`. */
 function buildVariants(id, side, met) {
-  if (id === 'derelict') return SATELLITE_DESIGNS.map((design) => ({ key: design, look: null, elite: false, design, label: capital(design) }));
+  if (id === 'derelict') return SATELLITE_DESIGNS.map((design) => ({ key: design, look: null, elite: false, design, label: SATELLITE_NAMES[design] }));
   if (Object.hasOwn(STRUCTURES, id)) return [{ key: id, look: null, elite: false, design: id, label: capital(id) }];
   if (Object.hasOwn(CAPITAL_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CAPITAL_PLANS[id].name }];
   if (id === CRESCENT_PLAN.design) return [{ key: id, look: null, elite: false, design: id, label: CRESCENT_PLAN.name }];
