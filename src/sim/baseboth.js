@@ -38,8 +38,6 @@ export const SHOTS_STOPPED = Object.freeze({ most: 0.35, guard: 81, dome: 0.35 }
 export const MENDS = Object.freeze({ under: BASE_REPAIR.towerUnder, tower: BASE_REPAIR.tower, every: BASE_REPAIR.most + 3, costs: 2 });
 /** Groups of raiders that go for the base itself with each wave, below: the rest of them are for whoever is above. */
 export const RAIDS = 1;
-/** Their cruiser is so many times as tough as in an attack in space alone: it stands over the whole fight, not over its end. */
-export const CRUISER_HOLDS = 2;
 const SQUAD = 3;
 
 /** The attack `fight` (`{ by, size, base, from, posts }`) as it begins, for the fight from `seed` at `sector`. */

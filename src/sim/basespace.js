@@ -10,7 +10,7 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty } from './base.js';
 import { SIZES, breaks, drawBroken, drops, forceAt, guardOf, wavesOf } from './baseattack.js';
-import { BY_CLOCK, CRUISER_HOLDS, FOLLOWS, baseNow, bothDrops, bothWaves, createGroundAlone, raiderKept, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt } from './baseboth.js';
+import { BY_CLOCK, FOLLOWS, baseNow, bothDrops, bothWaves, createGroundAlone, raiderKept, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt } from './baseboth.js';
 import { FALLING, comeAfter, createTelling } from './basefight.js';
 import { CAPITAL_ARRIVAL } from './capital.js';
 import { waitOf } from './cruiser.js';
@@ -182,7 +182,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
       errand.first = Math.max(0, both.t + both.cruiser.due - clock - shotFlies(both) - (here ? 0 : CAPITAL_ARRIVAL));
       if (here) errand.again = { hull, parts };
     }
-    cruiser = world.cruiser(CRUISER_OF[by], errand, CRUISER.hull[size] * (both ? CRUISER_HOLDS : 1));
+    cruiser = world.cruiser(CRUISER_OF[by], errand, CRUISER.hull[size]);
   }
   const comes = due > 0 && (!both || shotsLeft(both) > 0), cruiserDue = () => comes && !cruiser;
   /** The cruiser is still to come, or fights on. */
