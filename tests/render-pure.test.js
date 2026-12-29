@@ -84,6 +84,24 @@ test('each kind of pickup has its own shape, in the same shell: a canister talle
   assert.ok(shells[0].geometry === shells[1].geometry && shells[1].geometry === shells[2].geometry && shells[0].scale.x === 1.9);
 });
 
+test('a pickup is lit from whichever side you see it', async () => {
+  const { Mesh, MeshBasicMaterial, Raycaster, Vector3 } = await import('three');
+  const { SHAPES } = await import('../src/render/pickups.js'), ray = new Raycaster(), STEP = 0.22;
+  for (const [kind, draw] of Object.entries(SHAPES)) {
+    const mesh = new Mesh(draw(), new MeshBasicMaterial()), share = mesh.geometry.attributes.color;
+    for (const from of [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => new Vector3(x, y, z)))).filter((d) => d.lengthSq())) {
+      const eye = from.normalize(), u = new Vector3(0.3, 0.5, 0.8).cross(eye).normalize(), v = eye.clone().cross(u), along = eye.clone().negate();
+      let lit = 0;
+      for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) {
+        ray.set(eye.clone().multiplyScalar(9).addScaledVector(u, i * STEP).addScaledVector(v, j * STEP), along);
+        const [hit] = ray.intersectObject(mesh);
+        if (hit) lit += share.getX(hit.face.a) * STEP * STEP;
+      }
+      assert.ok(lit > (kind === 'hull' ? 1 : 0.35), `${kind} from ${eye.toArray().map((n) => n.toFixed(1))}: ${lit.toFixed(2)} of it lit`);
+    }
+  }
+});
+
 test('pickups blink only in their last 4 seconds', async () => {
   const { pickupAlpha } = await import('../src/render/pickups.js');
   assert.equal(pickupAlpha(20), 1);

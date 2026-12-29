@@ -28,9 +28,9 @@ const drum = (r, h, y, share, n = 8, r1 = r) => part(new THREE.CylinderGeometry(
 const slab = (size, at, share) => part(new THREE.BoxGeometry(...size).translate(...at), share);
 /** Each kind's own shape, about as big as the shell is in the middle. */
 export const SHAPES = {
-  hull: () => mergeGeometries([ // a canister: a lit tube in dark hoops, capped, its valve on top
+  hull: () => mergeGeometries([ // a canister: a lit tube in dark hoops, a lit end each side (end on it must glow too), its valve on top
     drum(0.72, 2.1, 0, LIT), drum(0.84, 0.34, 0, CASE),
-    ...[-1, 1].flatMap((s) => [drum(0.86, 0.36, s * 1.06, CASE), drum(s > 0 ? 0.8 : 0.5, 0.2, s * 1.32, CASE, 8, s > 0 ? 0.5 : 0.8)]),
+    ...[-1, 1].flatMap((s) => [drum(0.86, 0.36, s * 1.06, CASE), drum(0.68, 0.2, s * 1.32, LIT)]),
     drum(0.24, 0.36, 1.55, WORN, 6),
   ]),
   credits: () => mergeGeometries([ // a chip: a lit face each side in a dark frame, its contacts along two edges
