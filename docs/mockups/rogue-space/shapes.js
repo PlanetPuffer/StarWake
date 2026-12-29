@@ -55,6 +55,7 @@ const pipe = (k, pts, r, paint = 'metal', seg = 7) => { for (let i = 1; i < pts.
 
 // ---- capitals: ribs, stringers, decks and what skin is left ----
 const FACETS = 20;
+let coarse = false; // drawing for far off: the skin and the great frames only
 /** The outline of a capital at `a` (0 the crown, clockwise round to 1), its half width 1 and half height 1: a flat keel, full bilges, sides that lean in to a narrow back. */
 const outline = (a) => { const t = a * TAU, s = Math.sin(t), c = Math.cos(t), p = (v, e) => Math.sign(v) * Math.abs(v) ** e; return [p(s, 0.62) * (c > 0 ? 1 - 0.34 * c * c : 1), p(c, 0.55)]; };
 /**
@@ -70,20 +71,21 @@ function capital(k, { long, wide, high, skin, rib = () => true, deck = () => [],
   const lap = (i, j) => 0.09 * (((Math.floor(i / 3) * 5 + Math.floor((j % FACETS) / 2) * 3) % 4) / 3);
   const paint = (i, j) => { const b = Math.floor(i / 3), c = Math.floor(j / 2), h = (b * 7 + c * 13) % 17; return h === 0 ? 'dark' : h < 3 ? 'patch' : h < 5 ? 'iron' : 'accent'; };
   k.drape(zs.map((z, i) => Array.from({ length: FACETS + 1 }, (_, j) => at(j / FACETS, z, -lap(i, j)))), { paint: (i, j) => (cell(i, j) ? paint(i, j) : null) });
-  k.turned((p) => p, () => k.drape(zs.map((z) => Array.from({ length: FACETS + 1 }, (_, j) => at(1 - j / FACETS, z, 0.22))), { paint: (i, j) => (cell(i, FACETS - 1 - j) ? 'dark' : null) }));
-  const beam = (pts, w, d) => k.drape(pts.map(([o, n]) => [[-w, 0], [w, 0], [w, d], [-w, d], [-w, 0]].map(([z, r]) => [o[0] + (n[0] - o[0]) * r, o[1] + (n[1] - o[1]) * r, o[2] + z])), { paint: (i, j) => (j === 1 || j === 3 ? 'iron' : 'body'), ends: ['dark', 'dark'] });
+  if (!coarse) k.turned((p) => p, () => k.drape(zs.map((z) => Array.from({ length: FACETS + 1 }, (_, j) => at(1 - j / FACETS, z, 0.22))), { paint: (i, j) => (cell(i, FACETS - 1 - j) ? 'dark' : null) }));
+  const beam = (pts, w, d) => k.drape(pts.map(([o, n]) => [[-w, 0], [w, 0], [w, d], [-w, d], [-w, 0]].map(([z, r]) => [o[0] + (n[0] - o[0]) * r, o[1] + (n[1] - o[1]) * r, o[2] + z])), { paint: (i, j) => (coarse && j !== 2 && j !== 1 ? null : j === 1 || j === 3 ? 'iron' : 'body'), ends: coarse ? false : ['dark', 'dark'] });
   for (let z = Math.ceil((from * long) / step) * step; z <= to * long; z += step) {
-    const main = Math.round(z / step) % 3 === 0, thick = main ? 0.34 : 0.2, deep = main ? 1.5 : 0.95, s = z / long, M = 40;
+    const main = Math.round(z / step) % 3 === 0, thick = main ? 0.34 : 0.2, deep = main ? 1.5 : 0.95, s = z / long, M = coarse ? 20 : 40;
     let run = [];
     for (let i = 0; i <= M; i++) {
       if (rib(i / M, s)) { const o = at(i / M, s, 0.2), n = at(i / M, s, 0.2 + deep); run.push([o, n]); }
       if ((!rib(i / M, s) || i === M) && run.length) { if (run.length > 1) beam(run, thick, 1); run = []; }
     }
   }
-  for (const a of [0.07, 0.17, 0.25, 0.33, 0.42, 0.5, 0.58, 0.67, 0.75, 0.83, 0.93]) for (let i = 0; i < rows; i++) if (rib(a, zs[i]) && rib(a, zs[i + 1])) k.rod(at(a, zs[i], 0.45), at(a, zs[i + 1], 0.45), 0.17, { paint: 'iron', seg: 4, ends: false });
-  for (let i = 0; i < rows; i += 2) for (const share of deck((zs[i] + zs[Math.min(rows, i + 2)]) / 2)) {
+  if (!coarse) for (const a of [0.07, 0.17, 0.25, 0.33, 0.42, 0.5, 0.58, 0.67, 0.75, 0.83, 0.93]) for (let i = 0; i < rows; i++) if (rib(a, zs[i]) && rib(a, zs[i + 1])) k.rod(at(a, zs[i], 0.45), at(a, zs[i + 1], 0.45), 0.17, { paint: 'iron', seg: 4, ends: false });
+  const by = coarse ? 6 : 2;
+  for (let i = 0; i < rows; i += by) for (const share of deck((zs[i] + zs[Math.min(rows, i + 2)]) / 2)) {
     const z = (zs[i] + zs[Math.min(rows, i + 2)]) / 2, y = high * share, [gw] = girth(z), hw = (wide / 2) * gw * Math.min(1, Math.sqrt(Math.max(0, 1 - ((share - 0.5) * 2) ** 6))) - 1.4;
-    for (const s of [-1, 1]) { if (gap(s, z)) continue; const w = hw * (0.34 + 0.1 * Math.sin(i * 2.1 + s + share * 9)); box(k, [w, 0.26, ((to - from) * long * 2) / rows - 0.15], [s * (hw - w / 2), y, z * long], (i / 2) % 3 ? 'body' : 'iron', { cut: 0 }); box(k, [0.24, 0.5, 2], [s * (hw - w), y + 0.1, z * long], 'dark', { cut: 0 }); if (share > 0.1) k.rod([s * (hw - w + 0.3), y - 0.1, z * long], [s * (hw - 0.2), y - w * 0.75, z * long], 0.2, { paint: 'iron', seg: 5 }); }
+    for (const s of [-1, 1]) { if (gap(s, z)) continue; const w = hw * (0.34 + 0.1 * Math.sin(i * 2.1 + s + share * 9)); if (coarse) { box(k, [w, 0.4, ((to - from) * long * by) / rows - 0.15], [s * (hw - w / 2), y, z * long], 'body', { cut: 0 }); continue; } box(k, [w, 0.26, ((to - from) * long * 2) / rows - 0.15], [s * (hw - w / 2), y, z * long], (i / 2) % 3 ? 'body' : 'iron', { cut: 0 }); box(k, [0.24, 0.5, 2], [s * (hw - w), y + 0.1, z * long], 'dark', { cut: 0 }); if (share > 0.1) k.rod([s * (hw - w + 0.3), y - 0.1, z * long], [s * (hw - 0.2), y - w * 0.75, z * long], 0.2, { paint: 'iron', seg: 5 }); }
   }
   if (engines && to > 0.45) for (const [x, y] of [[-0.5, 0.36], [0.5, 0.36], [0, 0.62], [0, 0.22]]) k.turned(([a, b, c]) => [a + x * wide * 0.5, b + y * high * 0.8, c + long * 0.5 - 0.4], () => round(k, [[-1.6, 1, 'dark'], [0, 1.5, 'metal'], [1.7, 2.1, 'body'], [2.6, 2.3, 'metal'], [2.6, 2.05, 'soot'], [0.6, 1.4, 'soot'], [0, 0.01, 'soot']], 16));
 }
@@ -239,12 +241,23 @@ const WORKS = {
 
 const ragged = (x, y) => 0.5 * Math.sin(x * 2.3 + y) + 0.35 * Math.sin(y * 4.1 - x * 1.3);
 let made = null;
-/** Every shape by name: { geometry, lamps }. */
+/** `g` without its small loose pieces, those under `share` of it across: what nobody can tell from far off. */
+function bare(g, share) {
+  const p = g.attributes.position, n = p.count, ids = new Map(), of = new Uint32Array(n), up_ = [], find = (a) => { while (up_[a] !== a) a = up_[a] = up_[up_[a]]; return a; };
+  for (let i = 0; i < n; i++) { const k = `${p.getX(i).toFixed(2)},${p.getY(i).toFixed(2)},${p.getZ(i).toFixed(2)}`; let id = ids.get(k); if (id === undefined) { ids.set(k, (id = up_.length)); up_.push(id); } of[i] = id; }
+  for (let t = 0; t < n; t += 3) { const a = find(of[t]); up_[find(of[t + 1])] = a; up_[find(of[t + 2])] = find(a); }
+  const boxes = new Map(), v = new THREE.Vector3(), left = [];
+  for (let i = 0; i < n; i++) { const a = find(of[i]); if (!boxes.has(a)) boxes.set(a, new THREE.Box3()); boxes.get(a).expandByPoint(v.fromBufferAttribute(p, i)); }
+  g.computeBoundingSphere(); const least = g.boundingSphere.radius * 2 * share, out = new THREE.BufferGeometry();
+  for (let t = 0; t < n; t += 3) if (boxes.get(find(of[t])).getSize(v).length() > least) left.push(t);
+  for (const [name, a] of Object.entries(g.attributes)) { const w = a.itemSize * 3, b = new a.array.constructor(left.length * w); left.forEach((t, i) => b.set(a.array.subarray(t * a.itemSize, t * a.itemSize + w), i * w)); out.setAttribute(name, new THREE.BufferAttribute(b, a.itemSize)); }
+  return out;
+}
+/** Every shape by name: { geometry, lamps }, and `plain`: the same drawn cheap, for far off. */
 export function shapes() {
   if (made) return made;
   made = {};
-  /** `plain`: the same drawn cheap, for far off. */
-  const put = (name, draw, o, lamps = []) => { made[name] = { geometry: geometryOf(draw, o), plain: geometryOf(draw, { ...o, fine: false }), lamps }; };
+  const put = (name, draw, o, lamps = []) => { const geometry = geometryOf(draw, o); coarse = true; const cheap = geometryOf(draw, { ...o, fine: false }); coarse = false; made[name] = { geometry, plain: bare(cheap, SLUM[name] ? 0.13 : 0.24), lamps }; };
   for (const [n, draw] of Object.entries(SLUM)) put(n, draw, { grain: 18, walls: true, paints: { ...STEEL, iron: 0x8c9aa0 } }, LIGHT[n]);
   for (const [n, draw] of Object.entries({ ...WORKS, ...CLOTHS })) put(n, draw, { grain: 18, walls: n === 'boat', unit: n === 'bunting' ? 10 : 5 });
   for (const [n, draw] of Object.entries(CAPITALS)) put(n, draw, { unit: 10, grain: 90, line: true, paints: PRIMED });

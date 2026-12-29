@@ -6,8 +6,8 @@ import { AIR, U } from './air.js';
 import { shapes } from './shapes.js';
 
 const RANGE = 10; // the brightest light the grid holds (air.js reads it so)
-/** The sun taken away by the clouds, three's own fill light left out: the sky's is worked out here. */
-const SUNLIT = 'float open_ = sunny(vAt); reflectedLight.directDiffuse *= open_; reflectedLight.directSpecular *= open_; reflectedLight.indirectDiffuse = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);';
+/** Three's own fill light left out: the sky's is worked out here. */
+const SUNLIT = 'reflectedLight.indirectDiffuse = vec3(0.0);';
 /** Old paints, washed walls and cloth, as the shaders pick among them. */
 const PICKS = /* glsl */ `
 vec3 wall(float h) { return h < 0.2 ? vec3(0.72, 0.72, 0.7) : h < 0.36 ? vec3(0.1, 0.42, 0.66) : h < 0.48 ? vec3(0.72, 0.17, 0.12) : h < 0.64 ? vec3(0.12, 0.55, 0.42) : h < 0.75 ? vec3(0.72, 0.3, 0.36) : h < 0.87 ? vec3(0.05, 0.16, 0.45) : vec3(0.55, 0.64, 0.7); }
@@ -16,13 +16,14 @@ vec3 below(float h) { return h < 0.6 ? vec3(0.42, 0.075, 0.06) : h < 0.8 ? vec3(
 
 /** The one paint of every shape: its colour, plates, rust and grime, the sky's light, and the grid's. */
 export function scrapMaterial() {
-  const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0.05 });
+  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, { uPanels: { value: panelMap() } });
+    // A hull's patches (0.25) are nearer its own paint than white: plates changed, not a chequered board.
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec3 color, edge; attribute vec4 aFin, aTint; varying vec3 vPaint, vRim, vOwn, vWay, vAt, vFace; varying vec4 vFin; varying float vSeed;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vPaint = aFin.x > 0.5 && aFin.x < 1.5 ? aTint.rgb : color; vRim = edge; vFin = aFin; vSeed = aTint.w; vOwn = position; vWay = normal;
+vPaint = aFin.x > 0.5 && aFin.x < 1.5 ? aTint.rgb : aFin.x > 0.2 && aFin.x < 0.3 ? mix(color, aTint.rgb, 0.62) : color; vRim = edge; vFin = aFin; vSeed = aTint.w; vOwn = position; vWay = normal;
 vAt = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; mat3 stood = mat3(modelMatrix * instanceMatrix); vFace = normalize(stood * (normal / vec3(dot(stood[0], stood[0]), dot(stood[1], stood[1]), dot(stood[2], stood[2]))));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vPaint, vRim, vOwn, vWay, vAt, vFace; varying vec4 vFin; varying float vSeed; uniform sampler2D uPanels;\n${AIR}\n${PICKS}`)
       .replace('#include <map_fragment>', `
@@ -63,45 +64,47 @@ export function ground(height, [cx, cz], half, slag, cells = 340) {
   const g = new THREE.PlaneGeometry(2, 2, cells, cells).rotateX(-Math.PI / 2), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = cx + spread(p.getX(i), half, 10500), z = cz + spread(p.getZ(i), half, 10500); p.setXYZ(i, x, height(x, z), z); }
   g.computeVertexNormals();
-  const uSlag = { value: Array.from({ length: 12 }, (_, i) => new THREE.Vector4(...(slag[i] ?? [0, 0, 1, 0]))) };
-  const lit = (m, extra, map, glow, more = {}) => { m.onBeforeCompile = (s) => {
+  const burnt = new Float32Array(p.count * 2); // how near the nearest slag heap is, in its own radii, and how hot that one is
+  for (let i = 0; i < p.count; i++) { let d = 9, heat = 0; for (const [x, z, r, k] of slag) { const e = Math.hypot(p.getX(i) - x, p.getZ(i) - z) / r; if (e < d) { d = e; heat = k; } } burnt.set([Math.min(d, 3), heat], i * 2); }
+  g.setAttribute('aBurnt', new THREE.BufferAttribute(burnt, 2));
+  const lit = (m, extra, map, glow, more = {}, point = '') => { m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, more);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt, vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normal;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt, vFace; ${point ? 'attribute vec2 aBurnt; varying vec2 vBurnt;' : ''}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normal;' + point);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt, vFace; uniform vec3 uSand, uShallow, uDeep; uniform float uMirror; ${extra}\n${AIR}`).replace('#include <map_fragment>', map).replace('#include <aomap_fragment>', SUNLIT).replace('#include <emissivemap_fragment>', glow)
       .replace('#include <opaque_fragment>', 'outgoingLight = hazed(outgoingLight, vAt);\n#include <opaque_fragment>');
   }; m.customProgramCacheKey = () => extra; return m; };
-  const land = new THREE.Mesh(g, lit(new THREE.MeshStandardMaterial({ roughness: 1 }), 'uniform vec4 uSlag[12];', `
+  const land = new THREE.Mesh(g, lit(new THREE.MeshLambertMaterial(), 'varying vec2 vBurnt;', `
         vec3 face = normalize(vFace), q = vec3(vAt.xz * 0.01, 0.0); float big = fbm(q * 0.8), mid = fbm(q * 5.0), fine = fbm(vec3(vAt.xz * 0.45, 0.0));
         float tr = n3(vec3(vAt.z * 0.11 + 1.5 * n3(vec3(vAt.xz * 0.006, 2.0)), vAt.x * 0.0035, 8.0)), near_ = smoothstep(-160.0, 60.0, vAt.x + 260.0) * smoothstep(2900.0, 2500.0, abs(vAt.z + 200.0)), track = smoothstep(0.62, 0.76, tr) * near_;
         vec3 paint = uSand * (0.58 + 0.36 * mid + 0.22 * fine); paint *= 1.0 - 0.3 * track;
         float in_ = -vAt.x - 420.0 + max(0.0, abs(vAt.z + 200.0) - 2500.0) * 0.6, grown = smoothstep(150.0, 900.0, in_) * smoothstep(0.36, 0.44, fbm(q * 0.6 + 3.0) + 0.1 * mid) + smoothstep(900.0, 2000.0, in_);
         paint = mix(paint, mix(vec3(0.05, 0.13, 0.045), vec3(0.17, 0.27, 0.09), fine) * (0.7 + 0.7 * mid), clamp(grown, 0.0, 1.0) * smoothstep(0.4, 0.75, face.y)); paint = mix(paint, vec3(0.3, 0.31, 0.35) * (0.6 + 0.6 * mid), smoothstep(0.8, 0.6, face.y + 0.12 * (mid - 0.5)) * smoothstep(900.0, 2000.0, in_));
         float wet = smoothstep(9.0, 1.0, vAt.y + 5.0 * (mid - 0.45)), pool = smoothstep(0.535, 0.57, big * 0.62 + mid * 0.2 + (0.09 + 0.06 * uMirror) * smoothstep(12.0, 1.0, vAt.y)) * smoothstep(0.95, 0.99, face.y) * smoothstep(15.0, 8.0, vAt.y);
-        float hot = 0.0, soot = 0.0; for (int i = 0; i < 12; i++) { float d = distance(vAt.xz, uSlag[i].xy) / uSlag[i].z; soot = max(soot, uSlag[i].w * smoothstep(1.15, 0.6, d + 0.6 * (mid - 0.5))); hot += uSlag[i].w * smoothstep(0.42, 0.05, d + 0.5 * (mid - 0.5)); }
+        float soot = vBurnt.y * smoothstep(1.15, 0.6, vBurnt.x + 0.6 * (mid - 0.5)), hot = vBurnt.y * smoothstep(0.42, 0.05, vBurnt.x + 0.5 * (mid - 0.5));
         paint = mix(paint * mix(1.0, 0.55, wet), vec3(0.17, 0.165, 0.18) * (0.6 + 0.9 * fine), soot * 0.85); diffuseColor.rgb = mix(paint, mix(uSand * 0.3, uShallow * 0.5, 0.6), pool * 0.85);`, `
         vec4 near = gridAt(vAt + face * 8.0); float shut = mix(1.0, near.a, 0.85);
         totalEmissiveRadiance += diffuseColor.rgb * (uUpper * shut + near.rgb * 1.1);
         vec3 eye = normalize(vAt - cameraPosition), back = reflect(eye, normalize(face + vec3(0.02 * (fine - 0.45), 0.0, 0.02 * (mid - 0.45)))); back.y = abs(back.y);
         float fres = 0.03 + 0.97 * pow(1.0 - max(dot(-eye, face), 0.0), 4.0);
         totalEmissiveRadiance += max(pool, wet * (0.22 + 0.5 * uMirror)) * fres * textureLod(uSky, back, 3.0 * (1.0 - pool)).rgb * shut;
-        float crack = pow(1.0 - abs(2.0 * fbm(vec3(vAt.xz * 0.075, uTime * 0.02)) - 1.0), 5.0); totalEmissiveRadiance += hot * vec3(1.0, 0.2, 0.03) * (0.12 + 2.6 * crack);`, { uSlag }));
+        float crack = pow(1.0 - abs(2.0 * fbm(vec3(vAt.xz * 0.075, uTime * 0.02)) - 1.0), 5.0); totalEmissiveRadiance += hot * vec3(1.0, 0.2, 0.03) * (0.12 + 2.6 * crack);`, {}, ' vBurnt = aBurnt;'));
   land.receiveShadow = true;
   // The sea: how deep it is, from a small chart of the ground under it, gives its colour; foam where it runs up the sand.
   const [x0, z0, x1, z1] = SEEN, nx = 256, nz = 512, chart = new Uint8Array(nx * nz * 4);
   for (let j = 0, i = 0; j < nz; j++) for (let k = 0; k < nx; k++, i += 4) { chart[i] = Math.sqrt(Math.min(1, Math.max(0, -height(x0 + ((k + 0.5) / nx) * (x1 - x0), z0 + ((j + 0.5) / nz) * (z1 - z0))) / 90)) * 255; chart[i + 3] = 255; }
   const uChart = { value: new THREE.DataTexture(chart, nx, nz) }; uChart.value.minFilter = uChart.value.magFilter = THREE.LinearFilter; uChart.value.needsUpdate = true;
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(38000, 38000).rotateX(-Math.PI / 2), lit(new THREE.MeshStandardMaterial({ roughness: 1 }), 'uniform sampler2D uChart;', `
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(38000, 38000).rotateX(-Math.PI / 2), lit(new THREE.MeshLambertMaterial(), 'uniform sampler2D uChart;', `
         vec2 at_ = (vAt.xz - vec2(${x0.toFixed(1)}, ${z0.toFixed(1)})) / vec2(${(x1 - x0).toFixed(1)}, ${(z1 - z0).toFixed(1)}); float r_ = texture2D(uChart, at_).r, depth = r_ * r_ * 90.0 + max(0.0, max(at_.x - 1.0, abs(at_.y - 0.5) - 0.5)) * 300.0, far = length(vAt - cameraPosition), calm = 1.0 / (1.0 + far * 0.0022); vec2 w_ = vAt.xz * 0.03;
         float a1 = n3(vec3(w_ * vec2(1.0, 0.45), uTime * 0.35)), a2 = n3(vec3(w_ * 4.1 + a1, uTime * 0.7)), a3 = n3(vec3(w_.yx * vec2(1.4, 0.8) + 9.0, uTime * 0.3)), a4 = n3(vec3(w_.yx * 3.3, uTime * 0.6)), patch_ = fbm(vec3(vAt.xz * 0.0011, 5.0));
         vec3 bed = uSand * 0.62 * exp(-depth * vec3(0.32, 0.055, 0.07)), body = mix(uShallow, uDeep, 1.0 - exp(-depth * 0.034 * (0.7 + 0.7 * patch_)));
         diffuseColor.rgb = bed * exp(-depth * 0.09) + body * (1.0 - exp(-depth * 0.22)) * (0.86 + 0.3 * a1);
-        float shore = exp(-depth * 0.75), roll = sin(depth * 1.5 + uTime * 1.1 + a3 * 5.0 + n3(vec3(vAt.xz * 0.008, 1.0)) * 9.0), lace = n3(vec3(vAt.xz * 0.22, uTime * 0.5)), foam = max(shore * smoothstep(0.35, 0.7, lace + shore * 0.45), smoothstep(0.8, 1.0, roll) * exp(-depth * 0.22) * smoothstep(0.35, 0.6, lace)) + smoothstep(0.80, 0.9, a1 * 0.6 + a2 * 0.42) * 0.5 * uShade * calm;
+        float shore = exp(-depth * 0.75), roll = sin(depth * 1.5 + uTime * 1.1 + a3 * 5.0 + n3(vec3(vAt.xz * 0.008, 1.0)) * 9.0), lace = n3(vec3(vAt.xz * 0.22, uTime * 0.5)), foam = max(shore * smoothstep(0.35, 0.7, lace + shore * 0.45), smoothstep(0.8, 1.0, roll) * exp(-depth * 0.22) * smoothstep(0.35, 0.6, lace));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.92), clamp(foam, 0.0, 1.0) * 0.8);`, `
         totalEmissiveRadiance += diffuseColor.rgb * uUpper;
         vec3 eye = normalize(vAt - cameraPosition), n_ = normalize(vec3((a1 - 0.5 + 0.7 * (a2 - 0.5)) * 0.3 * calm, 1.0, (a3 - 0.5 + 0.7 * (a4 - 0.5)) * 0.3 * calm)), back = reflect(eye, n_); back.y = abs(back.y) + 0.02;
         float fres = 0.02 + 0.98 * pow(1.0 - max(dot(-eye, n_), 0.0), 5.0); vec3 up_ = normalize(back);
-        totalEmissiveRadiance += fres * 0.75 * textureLod(uSky, up_, 1.5).rgb + gridAt(vAt + up_ * 60.0).rgb * fres * 0.5 + uSunTone * sunny(vAt) * 2.2 * pow(max(dot(up_, uSunWay), 0.0), 420.0);`, { uChart }));
-  sea.position.set(cx, 0, cz); sea.receiveShadow = true;
+        totalEmissiveRadiance += fres * 0.75 * textureLod(uSky, up_, 1.5).rgb + gridAt(vAt + up_ * 60.0).rgb * fres * 0.5 + uSunTone * 2.2 * pow(max(dot(up_, uSunWay), 0.0), 420.0);`, { uChart }));
+  sea.position.set(cx, 0, cz); sea.receiveShadow = true; sea.renderOrder = -1; // over the sand it covers, so before it
   return { land, sea };
 }
 
@@ -125,7 +128,7 @@ export function createPlace() {
       const [near, far] = [geometry, plain].map((from) => {
         const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(from.attributes)) g.setAttribute(n, a);
         g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4));
-        const mesh = new THREE.InstancedMesh(g, material, list.length); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; group.add(mesh); return mesh;
+        const mesh = new THREE.InstancedMesh(g, material, list.length); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = -2; group.add(mesh); return mesh;
       });
       sets.push({ kept, near, far });
     }
@@ -135,9 +138,10 @@ export function createPlace() {
       if (camera) { cone.setFromProjectionMatrix(eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); at.setFromMatrixPosition(camera.matrixWorld); }
       for (const { kept, near, far } of sets) {
         near.count = far.count = 0;
+        if (camera) { for (const o of kept) o.far = ball.copy(o.ball).applyMatrix4(group.matrixWorld).center.distanceToSquared(at); kept.sort((a, b) => a.far - b.far); } // the nearest first, what they hide is then not painted
         for (const o of kept) {
           ball.copy(o.ball).applyMatrix4(group.matrixWorld); if (camera && !cone.intersectsSphere(ball)) continue;
-          const mesh = camera && ball.center.distanceTo(at) - ball.radius > ball.radius * 9 + 60 ? far : near, i = mesh.count++;
+          const mesh = camera && ball.center.distanceTo(at) - ball.radius > ball.radius * 3.4 + 90 ? far : near, i = mesh.count++;
           mesh.instanceMatrix.array.set(o.m, i * 16); mesh.geometry.attributes.aTint.array.set(o.paint, i * 4);
         }
         for (const mesh of [near, far]) { mesh.visible = mesh.count > 0; if (!mesh.visible) continue; mesh.instanceMatrix.needsUpdate = mesh.geometry.attributes.aTint.needsUpdate = true; built.draws++; built.triangles += (mesh.geometry.attributes.position.count / 3) * mesh.count; }

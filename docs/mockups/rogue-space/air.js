@@ -8,31 +8,29 @@ const vec = (...a) => ({ value: new THREE.Vector3(...a) }), tone = (...a) => ({ 
 export const U = {
   uField: { value: null }, uLow: vec(), uSize: vec(1, 1, 1), uLamps: { value: 1 }, uTime: { value: 0 }, uNoise: { value: noiseVolume() }, uSky: { value: null },
   uSunWay: vec(0, 1, 0), uSunTone: tone(1, 1, 1), uUpper: tone(1, 1, 1), uUnder: tone(1, 1, 1), uHaze: vec(1 / 9000, 0, 0), uAir: tone(1, 1, 1), uShare: { value: 1 }, uStars: { value: 0 },
-  uShade: { value: 0 }, uMoon: { value: new THREE.Vector4(0, 1, 0, 0) }, uMoonTone: tone(1, 1, 1), uShallow: tone(0.05, 0.45, 0.45), uDeep: tone(0.01, 0.12, 0.28), uSand: tone(0.7, 0.65, 0.56), uMirror: { value: 0 },
+  uSunAir: tone(1, 1, 1), uMoon: { value: new THREE.Vector4(0, 1, 0, 0) }, uMoonTone: tone(1, 1, 1), uShallow: tone(0.05, 0.45, 0.45), uDeep: tone(0.01, 0.12, 0.28), uSand: tone(0.7, 0.65, 0.56), uMirror: { value: 0 },
 };
-/** 64 a side, wrapping: in red plain noise, in green three octaves of it, eight cells to the side; in halves of a float, as bytes show in the clouds as steps. */
+/** 64 a side, wrapping: in red plain noise, in green four octaves of it, eight cells to the side; in halves of a float, as bytes show in the clouds as steps. */
 function noiseVolume() {
-  const n = 64, raw = new Float32Array(n * n * n), data = new Uint16Array(n * n * n * 4), half = THREE.DataUtils.toHalfFloat; let s = 12345;
+  const n = 64, raw = new Float32Array(n * n * n), data = new Uint16Array(n * n * n * 2), half = THREE.DataUtils.toHalfFloat; let s = 12345;
   for (let i = 0; i < raw.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; raw[i] = s / 4294967296; }
   const at = (x, y, z, m, off) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (v) => v * v * (3 - 2 * v), u = f(x - i), v = f(y - j), w = f(z - k), g = (a, b, c) => raw[(a % m) + off + n * ((b % m) + off + n * ((c % m) + off))], l = (a, b, t) => a + (b - a) * t; return l(l(l(g(i, j, k), g(i + 1, j, k), u), l(g(i, j + 1, k), g(i + 1, j + 1, k), u), v), l(l(g(i, j, k + 1), g(i + 1, j, k + 1), u), l(g(i, j + 1, k + 1), g(i + 1, j + 1, k + 1), u), v), w); };
-  for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { data[i * 4] = half(raw[i]); data[i * 4 + 1] = half(0.5 * at(x / 8, y / 8, z / 8, 8, 0) + 0.25 * at(x / 4, y / 4, z / 4, 16, 9) + 0.125 * at(x / 2, y / 2, z / 2, 32, 27)); data[i * 4 + 3] = half(1); }
-  const map = new THREE.Data3DTexture(data, n, n, n); map.format = THREE.RGBAFormat; map.type = THREE.HalfFloatType; map.minFilter = THREE.LinearMipmapLinearFilter; map.magFilter = THREE.LinearFilter; map.wrapS = map.wrapT = map.wrapR = THREE.RepeatWrapping; map.generateMipmaps = true; map.needsUpdate = true;
+  for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { data[i * 2] = half(raw[i]); data[i * 2 + 1] = half(0.5 * at(x / 8, y / 8, z / 8, 8, 0) + 0.25 * at(x / 4, y / 4, z / 4, 16, 9) + 0.125 * at(x / 2, y / 2, z / 2, 32, 27) + 0.094 * raw[(i + 137813) % raw.length]); }
+  const map = new THREE.Data3DTexture(data, n, n, n); map.format = THREE.RGFormat; map.type = THREE.HalfFloatType; map.minFilter = THREE.LinearMipmapLinearFilter; map.magFilter = THREE.LinearFilter; map.wrapS = map.wrapT = map.wrapR = THREE.RepeatWrapping; map.generateMipmaps = true; map.needsUpdate = true;
   return map;
 }
 const NOISE = /* glsl */ `
 uniform sampler3D uNoise;
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x) { vec3 i = floor(x), f = fract(x); return texture(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0).r; }
-float fbm(vec3 p) { return texture(uNoise, p * 0.125 + 0.0078).g + 0.094 * texture(uNoise, p * 0.13 + 0.3).r; }`;
+float fbm(vec3 p) { return texture(uNoise, p * 0.125 + 0.0078).g; }`;
 export const AIR = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D uField; uniform samplerCube uSky; uniform vec3 uLow, uSize, uSunWay, uSunTone, uUpper, uUnder, uHaze, uAir; uniform float uLamps, uTime, uShare, uShade;
+uniform sampler3D uField; uniform samplerCube uSky; uniform vec3 uLow, uSize, uSunWay, uSunTone, uUpper, uUnder, uHaze, uAir, uSunAir; uniform float uLamps, uTime, uShare;
 ${NOISE}
 vec4 gridAt(vec3 p) { vec3 q = (p - uLow) / uSize; vec4 v = texture(uField, q); vec3 e = smoothstep(vec3(0.0), vec3(0.04), q) * smoothstep(vec3(0.0), vec3(0.04), 1.0 - q); float in_ = e.x * e.y * e.z; return vec4(v.rgb * v.rgb * ${RANGE.toFixed(1)} * in_ * uLamps, mix(1.0, v.a, in_)); }
-/** The sun let through by the clouds going over, 1 where it is clear. */
-float sunny(vec3 p) { if (uShade <= 0.0) return 1.0; vec2 q = (p.xz + uSunWay.xz / max(uSunWay.y, 0.2) * -p.y) / 900.0 + vec2(-0.055, 0.03) * uTime; return 1.0 - uShade * smoothstep(0.44, 0.54, texture(uNoise, vec3(q * 0.125, 0.37)).g); }
 /** What the clear air between the eye and \`p\` does to \`c\`: uHaze.x is how thick it is, uHaze.y how much is left of it at most. */
-vec3 hazed(vec3 c, vec3 p) { vec3 d = p - cameraPosition; float l = length(d); vec3 w = d / max(l, 1e-3); return mix(c, uHaze.y > 0.0 ? uAir * (1.0 + 0.25 * pow(max(dot(w, uSunWay), 0.0), 3.0)) : textureLod(uSky, w, 6.0).rgb, 1.0 - exp(-l * uHaze.x)); }`;
+vec3 hazed(vec3 c, vec3 p) { vec3 d = p - cameraPosition; float l = length(d); vec3 w = d / max(l, 1e-3); return mix(c, uHaze.y > 0.0 ? mix(uAir, uSunAir, pow(0.5 + 0.5 * dot(w, uSunWay), 3.0)) : textureLod(uSky, w, 6.0).rgb, 1.0 - exp(-l * uHaze.x)); }`;
 
 // ---- the sky, once ----
 const S = { uHigh: tone(), uMid: tone(), uEdge: tone(), uGlow: tone(), uLit: tone(), uDark: tone(), uCloud: { value: new THREE.Vector4() }, uKind: { value: 0 }, uGain: { value: 1 } };
@@ -50,14 +48,14 @@ float cloudAt(vec3 p) {
 }
 vec3 day(vec3 d) {
   float up = max(d.y, 0.0), sun = max(dot(d, uSunWay), 0.0);
-  vec3 c = mix(uEdge, uMid, 1.0 - exp(-up * 7.0)); c = mix(c, uHigh, 1.0 - exp(-up * 1.9)); c += uGlow * (0.22 * pow(sun, 6.0) + 0.5 * pow(sun, 60.0));
+  vec3 edge = mix(uEdge * vec3(0.68, 0.76, 1.3), uEdge, smoothstep(-0.7, 0.8, dot(normalize(d.xz + 1e-5), normalize(uSunWay.xz)))), c = mix(edge, uMid, 1.0 - exp(-up * 4.8)); c = mix(c, uHigh, 1.0 - exp(-up * 1.9)); c += uGlow * (0.3 * pow(sun, 5.0) + 0.45 * pow(sun, 50.0));
   if (d.y > 0.012 && uCloud.x > 0.0) {
-    float bend = d.y + 0.03, a = uCloud.y / bend, b = min((uCloud.y + uCloud.z) / bend, a + 14000.0), s = (b - a) / 180.0, left = 1.0, jog = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec3 got = vec3(0.0);
-    for (int i = 0; i < 180 && left > 0.02; i++) {
+    float bend = d.y + 0.03, a = uCloud.y / bend, b = min((uCloud.y + uCloud.z) / bend, a + 14000.0), s = (b - a) / 220.0, left = 1.0, jog = h3(d * 913.7); vec3 got = vec3(0.0);
+    for (int i = 0; i < 220 && left > 0.02; i++) {
       float t = a + (float(i) + jog) * s; vec3 p = d * t; p.y = t * bend; float n = cloudAt(p); if (n <= 0.0) continue;
       float thick = 0.0; for (int j = 1; j < 5; j++) thick += cloudAt(p + uSunWay * uCloud.z * 0.07 * float(j * j) * 0.6) ;
       float h = (p.y - uCloud.y) / uCloud.z, k = 1.0 - exp(-n * s * 0.012), sunlit = exp(-thick * 0.75); vec3 tone = mix(uDark * (0.75 + 0.45 * h), uLit, sunlit);
-      tone = mix(tone, uEdge, 1.0 - exp(-t / 26000.0)); got += left * k * tone; left *= 1.0 - k;
+      tone = mix(tone, edge, 1.0 - exp(-t / 26000.0)); got += left * k * tone; left *= 1.0 - k;
     }
     c = c * left + got;
   }
@@ -103,7 +101,7 @@ export function sky() {
       void main() { vec3 d = normalize(vD); vec4 k = textureCube(uSky, d); vec3 c = k.rgb; float free = 1.0 - k.a;
         if (uMoon.w > 0.0) { vec3 o = uMoon.xyz; float r = length(d - o) / uMoon.w; if (r < 1.0) { vec3 e = (d - o) / uMoon.w, n = normalize(e - o * sqrt(1.0 - r * r)); float sun = smoothstep(-0.1, 0.7, dot(n, normalize(uSunWay + vec3(0.0, 0.25, 0.5)))), a = smoothstep(1.0, 0.985, r); vec3 g = uMoonTone * (0.62 + 0.5 * fbm(n * 3.0 + 4.0) - 0.25 * smoothstep(0.42, 0.6, fbm(n * 1.6 + 9.0))); c += g * sun * a; free *= 1.0 - a; } }
         if (uStars > 0.0) c += free * uStars * smoothstep(0.0, 0.18, d.y + uHaze.y * -0.02 + (uHaze.y > 0.0 ? 0.0 : 1.0)) * (stars(d, 150.0, 0.93, 2.2) * 2.4 + stars(d, 330.0, 0.95, 2.4) * 1.3 + stars(d, 62.0, 0.985, 2.3) * 6.0) * smoothstep(0.32, 0.1, dot(c, vec3(0.33)));
-        c += uSunTone * 30.0 * smoothstep(0.99985, 0.99992, dot(d, uSunWay)) * step(0.001, uSunTone.r);
+        c += uSunTone * 30.0 * smoothstep(0.99972, 0.99982, dot(d, uSunWay)) * step(0.001, uSunTone.r);
         gl_FragColor = vec4(c, 1.0); }`,
   }));
   m.frustumCulled = false; m.renderOrder = 50;

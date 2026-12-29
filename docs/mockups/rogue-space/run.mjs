@@ -5,7 +5,7 @@
 //   ... <out folder> film [from to]             its frames (from, to: seconds) as a silent piece
 //   ... <out folder> sound                      its sound, sound.wav
 //   ... <out folder> clear                      where the film's way runs into something
-//   ... <out folder> cost '<shot>' ...          the GPU's milliseconds
+//   ... <out folder> cost <file>                the GPU's milliseconds: { name: [shot, change] } (main.js `cost`)
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,7 @@ import { chromium } from 'playwright-core';
 import { reel } from '../../../scripts/film/encode.mjs';
 import { OFFLINE } from '../../../scripts/film/sound.mjs';
 import { chromeArgs, findChrome } from '../../../scripts/shot-lib.mjs';
+import { SECONDS } from './flight.js';
 import { SHEETS } from './sheets.mjs';
 
 const here = (n) => fileURLToPath(new URL(n, import.meta.url)), [out, what, ...rest] = process.argv.slice(2), bytes = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
@@ -27,18 +28,18 @@ try {
   const page = await browser.newPage({ viewport: cost ? { width: 1728, height: 1000 } : { width: 1280, height: 720 }, deviceScaleFactor: cost ? 2 : 1.5 });
   page.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 1500)); });
   page.on('pageerror', (e) => console.log(e.stack.slice(0, 1500)));
-  if (what === 'sound') await page.addInitScript(OFFLINE(34.8));
+  if (what === 'sound') await page.addInitScript(OFFLINE(SECONDS));
   await page.goto(`file://${encodeURI(file)}`);
   if (what === 'try') for (const [i, j] of rest.entries()) { const { url, ...o } = await page.evaluate(`stage.shot(${j})`); writeFileSync(join(out, `${i + 1}.jpg`), bytes(url)); console.log(i + 1, JSON.stringify(o)); }
   else if (what === 'clear') console.log(await page.evaluate(() => stage.clear()));
-  else if (cost) for (const j of rest) console.log(j.slice(0, 90), JSON.stringify(await page.evaluate(`stage.cost(${j})`)));
+  else if (cost) for (const [n, o] of Object.entries(await page.evaluate(`stage.cost(${readFileSync(rest[0], 'utf8')})`))) console.log(n.padEnd(28), JSON.stringify(o));
   else if (what === 'stills') {
     const ts = rest[0].split(',').map(Number);
     for (const [i, t] of ts.entries()) writeFileSync(join(out, `still-${String(i).padStart(2, '0')}.jpg`), bytes(await page.evaluate((n) => stage.film(n), Math.round(t * 60))));
     spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-start_number', '0', '-i', join(out, 'still-%02d.jpg'), '-frames:v', '1', '-vf', `scale=800:-2,tile=2x${Math.ceil(ts.length / 2)}`, '-q:v', '3', join(out, 'stills.jpg')], { stdio: 'inherit' });
     for (const i of ts.keys()) rmSync(join(out, `still-${String(i).padStart(2, '0')}.jpg`));
   } else if (what === 'film') {
-    const [from, to] = [Number(rest[0] ?? 0), Number(rest[1] ?? 34.8)], film = reel(join(out, `piece-${from}.mp4`), 6000), t0 = Date.now();
+    const [from, to] = [Number(rest[0] ?? 0), Number(rest[1] ?? SECONDS)], film = reel(join(out, `piece-${from}.mp4`), 6000), t0 = Date.now();
     for (let i = from * 60; i < to * 60; i++) await film.frame(bytes(await page.evaluate((n) => stage.film(n), i)));
     await film.end(); console.log(`${from} to ${to}: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   } else if (what === 'sound') {

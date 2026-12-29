@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createRng } from '../../../src/core/rng.js';
 import { AMBER, COLD, SHIP, TORCH, WARM, wallAt } from './shapes.js';
 import { createField, createPlace, ground, scrapMaterial, smoke } from './look.js';
-import { torch } from './ships.js';
+import { cutter, torch } from './ships.js';
 import { PAINT } from './space.js';
 
 const SHEET = [0xe0e2de, 0x2f7fb0, 0xc0483a, 0xe8e6e0, 0x2f9a88, 0xa4b8c4, 0x2c5fa8, 0xcc7a86];
@@ -54,6 +54,9 @@ export function buildShore() {
     // Torches at its cut edges.
     if (near) for (let i = 0; i < 3; i++) { const side = r.pick([1, -1]), [x, y, z] = wallAt(r.range(0.35, 0.8), r.range(-0.3, 0.3), side); v.set(x, y, z).applyMatrix4(m); torches.push(torch(v.clone(), new THREE.Vector3(side * 0.4, 0.3, 0.2), torches.length + 1, 1.5)); place.lamp(v.toArray(), TORCH, 3, 80); }
   }
+  // The gangs' own ships at the great cuts: which hull, how high up its side, how far along, which side, from where.
+  const gangs = [], cuts = [[3, 0.72, 0.4, 1, [46, 26, 34]], [3, 0.5, -0.02, 1, [58, 16, -18]], [3, 0.8, -0.44, -1, [-44, 30, -30]], [2, 0.6, 0.34, 1, [30, 34, 44]], [2, 0.7, 0.05, -1, [-26, 40, -34]], [1, 0.72, 0.2, 1, [20, 36, 50]], [0, 0.66, 0.36, -1, [40, 38, -30]], [4, 0.74, 0.12, 1, [46, 30, 30]], [5, 0.6, 0.3, 1, [40, 20, 40]]];
+  for (const [i, [no, share, z, side, off]] of cuts.entries()) { const [x, y, zz] = wallAt(share, z, side); v.set(x, y, zz).applyMatrix4(mount(HULLS[no])); const c = cutter(v.clone(), new THREE.Vector3(...off), 40 + i, i % 3 === 1 ? 'strafer' : 'reaver', 2.7); gangs.push(c); place.lamp(v.toArray(), TORCH, 2.4, 100); }
   // Between them: huts in huddles, heaps of what was cut off, lamps on posts.
   for (const [cx, cz, n] of [[-330, 930, 12], [-340, 440, 14], [-420, -440, 14], [-360, -930, 14], [-390, -1340, 12], [-420, 1330, 10], [-640, 120, 9], [-650, -760, 9], [-640, 700, 8]]) for (let i = 0; i < n; i++) { const a = i * 2.4 + r.range(-0.3, 0.3), d = 26 * Math.sqrt(i + 0.6), x = cx + Math.cos(a) * d * 1.25, z = cz + Math.sin(a) * d * 0.72; home(r.pick(HOMES), [x, heightAt(x, z) - 1, z], r.pick([0, 1.57, 3.14, 4.71]) + r.range(-0.3, 0.3), r.range(0.85, 1.35), i % 3 === 2); for (let k = 0; k < 2; k++) { const u = x + r.range(18, 34) * (k ? -1 : 1), w = z + r.range(-26, 26); place.add(r.pick(['washing', 'canopy']), [u, heightAt(u, w), w], { turn: [0, r.range(0, 6.2), 0], size: r.range(0.9, 1.5) }); } }
   // Boats drawn up and out on the water.
@@ -80,6 +83,6 @@ export function buildShore() {
   const puffs = [];
   for (const [x, y, z, size] of stacks) for (let i = 0; i < 15; i++) puffs.push({ at: [x, y, z], size: 10, spin: r.range(0, 6), thin: 0.5, pale: 0.5, seed: r.next(), move: (s, t) => { const u = (i / 15 + t * 0.013 + (Math.abs(x) % 7) / 9) % 1; s.at = [x - 30 * u - 130 * u * u, y + 290 * u ** 0.85, z + 170 * u * u + 7 * Math.sin(u * 9 + i)]; s.size = 9 * size + 62 * u; s.thin = 0.62 * Math.min(1, u * 14) * (1 - u) ** 1.2; s.pale = 0.25 + 0.75 * u; } });
   const root = new THREE.Group(), material = scrapMaterial(), built = place.build(material), { land, sea } = ground(heightAt, [-250, -200], 2700, SLAG), haze = smoke(puffs);
-  root.add(built.group, land, sea, haze, ...torches.map((t) => t.group));
-  return { root, built, field, haze, torches };
+  torches.push(...gangs.map((c) => c.torch)); root.add(built.group, land, sea, haze, ...gangs.map((c) => c.ship), ...torches.map((t) => t.group));
+  return { root, built, field, haze, torches, movers: gangs.map((c) => c.move) };
 }
