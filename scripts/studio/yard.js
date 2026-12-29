@@ -40,8 +40,8 @@ function shape({ scene, renderer, camera }) {
  * `words` ([title, line]) at its foot. `clear`: with no haze. `near` ([x, z], half): the sun's shadows drawn fine about there. `blasts` ([{ at, size }])
  * go off now, and all that have burn on by `step` seconds. `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in
  * that one's drawing. `up` is the way up in the picture. `bolts` ([{ at, way, kind, owner }]) are the game's own shots (effects.js boltShape), `rings` ([{ at, radius, color, light, from, sweep, thick, turn }])
- * its thin rings, or the `sweep` of one from the angle `from`, facing the camera, or turned by `turn` (three angles). `effects` ([{ do, at, color, light, size, life, ago }])
- * are its own bursts by name (BURSTS), going off now or `ago` seconds since; `fresh`: with nothing left over from the picture before.
+ * its thin rings, or the `sweep` of one from the angle `from`, facing the camera, or turned by `turn` (three angles). `effects` ([{ do, at, color, light, size, life, ago, way }])
+ * are its own bursts by name (BURSTS), going off now or `ago` seconds since, a billow drifting by `way` a second; `fresh`: with nothing left over from the picture before.
  */
 function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, outline = false, lights = [], up = [0, 1, 0], bolts = [], rings = [], effects = [], fresh = false }, [w, h]) {
   const { gfx } = starwake, place = stage(), stood = [], used = new Map();
@@ -82,7 +82,7 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   const fx = starwake.view.effects, on = (dt) => { for (let left = dt; left > 1e-6; left -= 1 / 30) fx.update(Math.min(left, 1 / 30), gfx.renderer.domElement.height, cam); };
   if (fresh) on(4);
   [...effects].sort((a, b) => (b.ago ?? 0) - (a.ago ?? 0)).forEach((e, i, all) => {
-    BURSTS[e.do](fx, place.at(e.at), new THREE.Color(e.color ?? 0xffffff).multiplyScalar(e.light ?? 2), e);
+    BURSTS[e.do](fx, place.at(e.at), new THREE.Color(e.color ?? 0xffffff).multiplyScalar(e.light ?? 2), { ...e, way: new THREE.Vector3(...(e.way ?? [0, 2, 0])).applyQuaternion(place.turn).toArray() });
     on((e.ago ?? 0) - (all[i + 1]?.ago ?? 0));
   });
   for (const b of blasts) fx.explosion(place.at(b.at), b.size);
@@ -117,7 +117,7 @@ const BURSTS = {
   flame: (fx, at, color, { size = 3, life = 0.2 }) => fx.flame(at, color, size, life),
   puff: (fx, at, color, { size = 0.6 }) => fx.smoke(at, size),
   explosion: (fx, at, color, { size = 1 }) => fx.explosion(at, size),
-  billow: (fx, at, color, { way = [0, 2, 0], size = 3, life = 2 }) => fx.billow(at, ...way, size, life), // pale smoke or dust on its way
+  billow: (fx, at, color, { way, size = 3, life = 2 }) => fx.billow(at, ...way, size, life), // pale smoke or dust on its way
   soot: (fx, at, color, { size = 3, life = 2 }) => fx.soot(at, size, life), // dark smoke that hangs
   debris: (fx, at, color, { size = 3 }) => fx.debris(at, size),
 };
