@@ -5,7 +5,7 @@
 // The houses are never a target and never break (the home-planet design's §2).
 import { Quaternion, Vector3 } from 'three';
 import { postKey } from './base.js';
-import { GARAGE, HALL, RAMP, hallEnd, liftAt } from '../gen/garageplan.js';
+import { GARAGE, HALL, LANDING, RAMP, hallEnd, liftAt, rampAt } from '../gen/garageplan.js';
 import { DECK, LEAN, PORT_YAW, onPier, padAt, padWide, portAt, portPlan, rim, standAt } from '../gen/baseport.js';
 import { BASTION, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_PADS, POST_WALL, SECTIONS, WALL, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
 
@@ -32,12 +32,12 @@ const BODIES = Object.freeze({
   medical: [[[24, 19, 11]], [[23, 18, 12], [11, 8, 17, -9, -3]], [[24, 19, 12], [13, 8, 17, -7, -3]]],
   builders: [[[23, 19, 12], [10, 9, 33, 2, -2]], [[23, 19, 16], [12, 11, 42, 3, -2]], [[24, 19, 18], [16, 12, 60, 2, 0]]],
 });
-/** The Garage's, as BODIES: its hall and roof, its watch tower, its ramp in steps from level II, and the lift with the foot of its gantry on either side. */
+/** The Garage's, as BODIES: its hall and roof, its watch tower, its ramp in steps and the landing at its head from level II, and the lift with the foot of its gantry on either side. */
 const GARAGE_BODIES = [1, 2, 3].map((level) => {
   const x1 = hallEnd(level), lift = liftAt(level), long = RAMP.foot - RAMP.top, high = [22, 38, 38][level - 1], steps = level > 1 ? [0, 1, 2, 3] : [];
   return [
-    [(x1 - HALL.x) / 2 + HALL.side + 1, (HALL.front - HALL.back) / 2 + 1, high, (x1 + HALL.x) / 2, (HALL.front + HALL.back) / 2], [6, 6, [26, 42, 46][level - 1], HALL.x - 3.2, HALL.back + 5.4],
-    ...steps.map((k) => [RAMP.half + 1, long / 8, 4 + (15.6 * (k + 1)) / 4, RAMP.x, RAMP.foot - (long * (k + 0.5)) / 4]), ...(level > 1 ? [[RAMP.half + 1, (RAMP.top - HALL.back) / 2, 20, RAMP.x, (RAMP.top + HALL.back) / 2]] : []),
+    [(x1 - HALL.x) / 2 + HALL.side + 1, (HALL.front - HALL.back) / 2 + 1, high, (x1 + HALL.x) / 2, (HALL.front + HALL.back) / 2], [6, 6, [26, 42, 46][level - 1], HALL.x + 1.5, HALL.back - 3],
+    ...steps.map((k) => { const z = RAMP.foot - (long * (k + 0.5)) / 4; return [RAMP.half + 1, long / 8, rampAt(z - long / 8) + 1.5, RAMP.x, z]; }), ...(level > 1 ? [[LANDING.r * 0.86, LANDING.r * 0.86, 20, LANDING.x, LANDING.z]] : []),
     [11.4, 11.4, 6, lift.x, lift.z], ...[-1, 1].map((e) => [2.6, 3, 17, lift.x + e * (lift.r + 1.2), lift.z - 7]), [9, 2.6, 24, lift.x, lift.z - 5.4],
   ];
 });

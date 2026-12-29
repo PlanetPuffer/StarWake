@@ -223,6 +223,8 @@ export const plateSize = (id) => (/^(fill|hands)/.test(id) ? PLATE_HALF.small : 
 export const grownBy = ({ lots, walls, spots, store = [], port = null }) => [lots, walls, spots, store, port ? [port] : []].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
 /** The middle of the gate in side `i`. */
 export const gateAt = (i) => { const [a, b] = sideOf(i); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+/** Which way the gate in side `i` looks: +z of its own frame is out of the base. */
+export const gateYaw = (i) => { const [a, b] = sideOf(i), x = b[1] - a[1], z = a[0] - b[0], out = Math.sign(x * a[0] + z * a[1]); return Math.atan2(x * out, z * out); };
 /** How far out the town's lowest terrace reaches: a vehicle that comes this near is at the tower's foot. */
 export const TOWN_FOOT = 142;
 /**
