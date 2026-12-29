@@ -7,7 +7,7 @@ import { createDrones } from './menddrones.js';
 import { createTug } from './salvagetug.js';
 
 /**
- * `cap`'s, by `has` (`{ flares, drones, tug }`: capitalstate.js capitalPerks). `world`: `{ sim, emit, newId() }`. `step(dt)`
+ * `cap`'s, by `has` (`{ flares, drones, tug }`: capitalstate.js capitalPerks). `world`: `{ sim, emit, newId(), home }` (`home`: see createTug). `step(dt)`
  * each step, after the capitals'; `fell(ship, wreck)` for each ship destroyed, whose wreck nothing else has.
  */
 export function createCrew(cap, has, world) {
@@ -16,7 +16,7 @@ export function createCrew(cap, has, world) {
   return {
     step(dt) {
       if (arriving(cap)) return;
-      if (!cap.alive || cap.core) { // it falls, and all of them with it
+      if (!cap.alive || cap.core || (cap.crippled && !cap.battle)) { // it falls (a raid's, dead in space), and all of them with it
         if (!fallen) tug?.lost();
         fallen = true;
         cap.crew.length = 0;

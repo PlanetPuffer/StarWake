@@ -74,8 +74,8 @@ The owner's approved queue, in order. The first items are those above.
 3. **A defending satellite** over Cairn, and enemy ones over planets you attack: four levels (Lookout, Armed, Station, Fortress).
    The owner, 28 December: the upright look (A, the Lantern); with everything built and level IV the base wins 20 to 22 of 24
    assaults by itself (18 to 20 without one, sieges 10 to 14).
-4. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4): built in PR #676.
-5. **The Hive-ark's page** (`capital-tab` PR 9): built on `hiveark-page`, not merged.
+4. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4): built in PR #676. It fights with everything you bought for it (the owner, 28 December): `old-capital-armed`, built in PR #679. It stays as hard as it is (the owner, 29 December: "keep it this hard", the one drawback of switching sides): with orders given an average pilot wins 39 to 48% against it, 72% against an ordinary rival.
+5. **The Hive-ark's page** (`capital-tab` PR 9): built in PR #677.
 
 **Parked**
 
