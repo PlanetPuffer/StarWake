@@ -8,6 +8,7 @@ import { MEDICAL } from '../src/sim/base.js';
 import { settleBoth, shotsLeft } from '../src/sim/baseboth.js';
 import { GREAT_GUN } from '../src/sim/cruiser.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
+import { errandGun } from '../src/sim/cruiserwave.js';
 import { DOCK, GREAT_SHOT, HEARD, SAT_LEVELS, shieldBack } from '../src/sim/satellite.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { rosterRows } from '../src/ui/hud.js';
@@ -305,6 +306,19 @@ test('…not for those you spoiled, nor with its gun shot off while the last sho
     assert.equal(record(sim).sat.struck, struck);
     assert.equal(shotsLeft(record(sim)), armed ? ABOVE.shots.assault - 6 + more : 0);
     assert.equal(its(told, 'broken')[0].faster, armed);
+  }
+});
+
+test('…nor with its gun shot off up there while that shot is on its way', () => {
+  for (const armed of [true, false]) {
+    const sim = baseSim({ kind: 'both', base: withSat(1, BARE), sector: 8, above: true }), { sat } = sim.baseFight, away = () => sim.baseFight.cruiser?.volley?.shells[0].state === 'away';
+    sat.strike('bombard');
+    fly(sim, 200, { until: away });
+    assert.ok(away() && sat.whole);
+    errandGun(sim.baseFight.cruiser).alive = armed;
+    const [broke] = its(fly(sim, 20, { until: () => !sat.whole }), 'broken');
+    assert.equal(broke.faster, armed);
+    assert.equal(record(sim).cruiser.more, armed ? 2 : 0);
   }
 });
 
