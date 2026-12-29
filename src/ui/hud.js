@@ -786,10 +786,16 @@ export function descentMark(sim) {
 /** The top-left status line: the sector's number and its place (its seed is the pause screen's). */
 export const runLabel = (sim) => (sim.sector === null ? placeLabel(sim) : `SECTOR ${sim.sector} · ${placeLabel(sim)}`); // no sector: a place only looked at
 
+/** The goal line of one fought in two places: what is left in each. */
+function leftInBoth({ above, ground }) {
+  const n = (k, word) => (k > 0 ? [`${k} ${word}${k > 1 ? 'S' : ''}`] : []), up = [...n(above.drops, 'DROPSHIP'), ...n(Number(above.cruiser), 'CRUISER')], down = [...n(ground.drops, 'DROPSHIP'), ...n(ground.vehicles, 'VEHICLE')];
+  return `DEFEND CAIRN${up.length ? ` · ABOVE: ${up.join(', ')}` : ''}${down.length ? ` · GROUND: ${down.join(', ')}` : ''}`;
+}
 /** An attack on your base's goal line: what of it is left. */
 function attackLeft(fight) {
   if (fight.over === 'fell') return '';
-  const d = fight.dropsLeft(), v = fight.vehicles.length, c = fight.cruiser?.alive || (fight.above && !fight.above.settled) ? 1 : 0, n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
+  if (fight.places) return leftInBoth(fight.places());
+  const d = fight.dropsLeft(), v = fight.vehicles.length, c = Number(Boolean(fight.cruiser?.alive)), n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
   return `DEFEND CAIRN${n(d, 'DROPSHIP')}${n(v, 'VEHICLE')}${n(c, 'CRUISER')}`;
 }
 

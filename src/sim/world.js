@@ -75,6 +75,7 @@ import { DROPS_MOST, attackPay } from './baseattack.js';
 import { tear, tornFrom } from './lander.js';
 import { tearLeg } from './stalkers.js';
 import { baseThink } from './baseships.js';
+import { beginBoth } from './baseboth.js';
 import { createBaseSpace, overCairn, spaceStart } from './basespace.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
 import { FLAK_GROUND, SIEGE, fallTo, siegeSpot } from './baseguns.js';
@@ -292,7 +293,7 @@ export const EVENT_TYPES = [
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
-  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'baseStruck', 'cruiserAbove', 'baseRise', 'baseShipHome', 'dropshipPast', 'towerWarn', 'towerLeft', 'waveNext', 'armourRaid', 'bombRun', 'gunsLay', 'landingSoon', 'raidSoon', 'postRaid', 'postHeld', 'postShield', 'postLift', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
+  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'baseStruck', 'cruiserAbove', 'baseRise', 'baseShipHome', 'dropshipPast', 'bothCrossed', 'squadAlone', 'baseSpared', 'towerWarn', 'towerLeft', 'waveNext', 'armourRaid', 'bombRun', 'gunsLay', 'landingSoon', 'raidSoon', 'postRaid', 'postHeld', 'postShield', 'postLift', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
 ];
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
@@ -2710,9 +2711,9 @@ export function createSim({
 
   /** The attack on your base (see basefight.js): its defences stood as they were bought, yours whoever you fly for, and the attacker's ships made. */
   function placeBaseFight() {
-    const { by } = attack, looks = createRng(seed).fork('base looks'), side = ship.side ?? UNALIGNED, both = bothSides(looks), { theirs, grown } = both;
+    const { by } = attack, looks = createRng(seed).fork('base looks'), side = ship.side ?? UNALIGNED, made = bothSides(looks), { theirs, grown } = made, both = bothOf();
     return createBaseFight({
-      sim, emit, ...both, thing: standThing, down: (e) => destroy(e, null), spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + LANDER_RADIUS && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
+      sim, emit, ...made, thing: standThing, down: (e) => destroy(e, null), spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + LANDER_RADIUS && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
       stand: (role, x, y, z, yaw) => sim.spawnGround(role, x, z, BASE_LOOK, { objective: false, side, floor: y + GROUND_SINK, yaw, paint: { ...DEFENCE_PAINTS.base }, body: role === 'flak' ? planBaseFlak(createRng(BASE_LOOK)) : null }),
       hull: (e, times) => grown(e, ROLE_STATS[e.role].hull * times, ROLE_STATS[e.role].shield * times), // the same whoever you fly for
       dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }], times), yours: true }),
@@ -2747,16 +2748,22 @@ export function createSim({
         stopSays(dome, 'hit', offSkin(dome, at.clone().setY(at.y + dome.radius)), 'enemy');
         if (strainStop(dome, damage)) stopSays(dome, 'breaks', at, 'enemy');
       },
-    }, { seed, sector: curve, by, base: attack.base, size: attack.size, from: attack.from, posts: attack.posts, quiet: attack.quiet, above: attack.kind === 'both' });
+    }, { seed, sector: curve, by, base: attack.base, size: attack.size, from: attack.from, posts: attack.posts, quiet: attack.quiet, both });
+  }
+
+  /** The record of an attack fought on its ground and over it (see baseboth.js), as you left it or as it begins; null of any other. Its own copy: the fight changes it. */
+  function bothOf() {
+    if (attack.kind !== 'both') return null;
+    return attack.both ? structuredClone(attack.both) : beginBoth(attack, { seed, sector: curve });
   }
 
   /** …fought in space, over it (see basespace.js). */
   function placeBaseSpace() {
-    const { by, base, size, quiet } = attack;
+    const { by, base, size, quiet } = attack, both = bothOf();
     return createBaseSpace({
       sim, emit, ...bothSides(createRng(seed).fork('base looks')),
-      cruiser: (design, errand, hull) => callCruiser(design, null, null, { errand, hull }),
-    }, { seed, sector: curve, by, base, size, quiet });
+      cruiser: (design, errand, hull) => callCruiser(design, null, null, { errand, hull }), cruiserLeaves: () => waveCruisers.leave(),
+    }, { seed, sector: curve, by, base, size, quiet, both });
   }
 
   /** The two armies on this ground (see groundwar.js), each in its navy's paint. */
@@ -10541,7 +10548,7 @@ export function createSim({
 
   function keepInside(ship, dt) {
     const f = ship.flight;
-    const outside = !starFight?.endless && outsideArena(f.position, 0, ship !== player || stage !== 'surface' || endsOnSurface); // a surface leg is left by its ceiling, but the one that ends its sector
+    const outside = !starFight?.endless && outsideArena(f.position, 0, ship !== player || stage !== 'surface' || (endsOnSurface && !climbsAway())); // a surface leg is left by its ceiling, but the one that ends its sector
     // (The Starwake's road out, once you are aboard it, has no end, nor has its open sky.) The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js).
     if (outside && ship !== player && ship.role !== 'greatgate') f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
@@ -11421,7 +11428,11 @@ export function createSim({
   function direct(dt) {
     if (!player.alive) return;
     if (sim.phase === 'surface') {
-      if (attack) return void (sim.baseFight.over === 'won' && clearBase()); // its fliers and its end are its own
+      if (attack) { // its fliers and its end are its own
+        if (sim.baseFight.over === 'won') clearBase();
+        else if (climbsAway() && player.flight.position.y > terrain.ceiling) leaveLeg(false);
+        return;
+      }
       if (front) return; // (nothing ends it yet)
       if (stage === 'surface' && endsOnSurface && (!sim.objective || sim.objective.done)) clearSurface();
       else if (stage === 'surface' && !endsOnSurface && player.flight.position.y > terrain.ceiling) leaveLeg(false);
@@ -11429,7 +11440,8 @@ export function createSim({
       return;
     }
     if (overhead) { // your base's, over it: its own waves, and its end
-      if (sim.phase !== 'gate' && sim.baseFight.over === 'won') clearBase();
+      if (sim.phase === 'wave' && sim.baseFight.over === 'won') clearBase();
+      else if (sim.phase === 'wave' && climbsAway() && divingIn()) leaveLeg(true);
       return;
     }
     if (sim.phase === 'descend') {
@@ -12120,6 +12132,9 @@ export function createSim({
     flashCallers();
   }
 
+  /** Over your base in an attack fought in both places, till it has ended: its sky and the planet under it let you through. */
+  const climbsAway = () => attack?.kind === 'both' && sim.phase !== 'gate' && sim.baseFight.over === null;
+
   /** The player is inside the descent planet's atmosphere, closing on the planet. */
   function divingIn() {
     const planet = plan.planets[plan.descent], f = player.flight;
@@ -12140,7 +12155,7 @@ export function createSim({
 
   /** The attack on your base beaten: half of what it pays for the win, the supply drop and the gate. */
   function clearBase() {
-    payClear(Math.round(10 * attackPay(sim.sector, attack.size) * ATTACK_WIN), null, null, { held: sim.baseFight.broken.length });
+    payClear(Math.round(10 * attackPay(sim.sector, attack.size) * ATTACK_WIN), null, null, { held: (sim.baseFight.before ?? 0) + sim.baseFight.broken.length });
     deliver(supplyKind(), 'boss');
     openGate();
   }

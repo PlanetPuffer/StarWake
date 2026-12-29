@@ -54,6 +54,7 @@ import { bankVoyage, endOf, endsStory, giveShip, storyWon, voyageAfter, voyageFo
 import { boards } from './sim/voyageend.js';
 import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
+import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
 import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { knownOf } from './sim/baseattack.js';
@@ -289,9 +290,9 @@ function saveLoadouts() {
 /**
  * Put `next` on screen in place of the current sim, in the view made for it (`made`), or one made now. The tuning object
  * is shared, so panel changes carry over. The last view goes only once the next is there: what both draw with is then
- * compiled once. `place`: where it stands, if not in its own sector (see showBackdrop).
+ * compiled once. `place`: where it stands, if not in its own sector (see showBackdrop). `keep`: the last is kept, undrawn, as `spare`: you will be back where it was.
  */
-function show(next, made = null, place = null) {
+function show(next, made = null, place = null, keep = false) {
   const last = view;
   dropTitle();
   sim = next;
@@ -301,15 +302,25 @@ function show(next, made = null, place = null) {
   if (made) made.enter();
   else jump.stop(); // shown at once, whatever was under way
   view = made ?? createView(sim, gfx, place);
-  last?.dispose();
+  dropSpare();
+  if (keep) spare = last;
+  else last?.dispose();
   if (!place) { wanted = null; base?.rest(); }
   wasBoosting = false;
   if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
 }
 
+let spare = null; // in an attack on your base fought in two places, a view of the one you are not in, for the GPU to keep what that is drawn with
+function dropSpare() {
+  spare?.dispose();
+  spare = null;
+}
+let crossing = null; // …and the steps that make the other one, under the clouds between them, or null
+
 const day = createDayClock(); // the hour at your base
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
+const CROSS_MS = 12; // ms of a frame that crossing between your base's ground and the space over it takes, nothing else being drawn but cloud
 const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
 let opening = null; // the steps that make the backdrop behind the title, until it is there
 
@@ -420,7 +431,7 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  */
 function sectorSim(r, { biome, walker, airfield } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
-  const made = createSim({ tuning, ...runShip(r), ...options, sector: { ...options.sector, communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
+  const own = runShip(r), made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
 }
 
@@ -429,6 +440,18 @@ function buildSector(options) {
   visit = null;
   show(sectorSim(run, options), null, onBase(run) ? base : null); // a fight restarted (debug) is over your base still
   announceSector();
+}
+
+/** The other place of an attack on your base, made a part of a frame further: whole, you are in it, out of the clouds. */
+function crossOver() {
+  const { done, value: made } = workOn(crossing, CROSS_MS);
+  if (!done) return;
+  crossing = null;
+  run = made.run;
+  show(made.sim, made.view, onBase(run) ? base : null, true);
+  hud.blinkTarget(null, 0, 0);
+  hud.clear();
+  passage = ENTRY_SWAP;
 }
 
 /** The HUD made ready for the sector just shown. The orbit leg arrives unannounced: its boss warning speaks for it. */
@@ -445,10 +468,10 @@ function announceSector() {
  */
 function* makeSector(r, known = null) {
   const next = known ?? sectorSim(r);
-  if (!known) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
+  if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
   if (onBase(r)) {
-    yield* base.showing({ ...sceneOf(r.base), fight: true });
+    yield* base.showing({ ...sceneOf(r.both ? standsNow(r.both) : r.base), fight: true });
     yield* base.settling(FIGHT_START);
   }
   const made = yield* buildView(next, gfx, onBase(r) ? base : null);
@@ -581,7 +604,7 @@ function route(ev, cleared, arrivals) {
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break; // a wreck torn apart
     case 'spawn': case 'warpIn': case 'capitalIn': case 'cruiserIn': case 'bossFuse': { // ships coming in: all at once are heard as one
       const came = arrivals.get(ev);
-      if (came) audio.arrival(came.kind, came.side, heard(came.pos, came));
+      if (came && !ev.again) audio.arrival(came.kind, came.side, heard(came.pos, came));
       break;
     }
     case 'wingOut': case 'freighterSafe': case 'convoySafe': case 'courierJump': case 'pilotOut': audio.departure('ship', heard(ev.pos, AFAR)); break;
@@ -785,6 +808,10 @@ function route(ev, cleared, arrivals) {
       passage = 0;
       audio.heatRoar();
       after(ENTRY_SWAP, () => { // on the same clock as the passage, so it is under full cover
+        if (sim.baseFight) { // …over your base in an attack fought above and below at once: made a part of a frame at a time, all of it standing still
+          crossing = makeSector(foldLeg(run, sim, ev.entering ? 'surface' : 'space'));
+          return;
+        }
         run = foldLeg(run, sim, ev.entering ? 'surface' : 'orbit');
         buildSector();
         passage = ENTRY_SWAP; // the clouds clear over the new leg
@@ -1005,6 +1032,7 @@ function recordFrame(interval, frameMs, events) {
 
 function step(dt) {
   if (mode === 'route' || mode === 'jump' || mode === 'docked') return; // the sim waits in the warp while the route is chosen and the next sector made, and on your strip
+  if (crossing) return;
   const t0 = probe ? performance.now() : 0;
   view.beforeStep();
   if (mode === 'takeoff') {
@@ -1832,6 +1860,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
   const own = runShip(run);
   const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: kind === 'space' ? null : { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size, kind, posts } } });
   show(kind === 'space' ? underHour(made, day.hour) : made, null, kind === 'space' ? null : base);
+  if (kind === 'both') spare = workOn(makeSector(foldLeg(run, made, 'space')), 0, { hurry: true }).value.view; // (the way up is as smooth the first time)
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }

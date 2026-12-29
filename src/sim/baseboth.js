@@ -1,0 +1,148 @@
+// One attack on your base fought in two places, on its ground and over it (the home-planet design's §14.3): the record that crosses with you, and what
+// goes on in the place you are not in. The record is plain data: the clock, the waves, every dropship with its squad, their cruiser, the raiders, the
+// base's ships and what is broken. basefight.js and basespace.js are each made from it (`both`) and hand it back (`handBack`). While you are above, a
+// squad on the ground is stopped by the base by itself, and may break something first; while you are below, a dropship above crosses by the clock and
+// comes down before you. Every draw here is on a fork named by the squad or the shot, never by when you crossed. What settles so is never paid.
+import { createRng } from '../core/rng.js';
+import { WAYS } from '../gen/baseplan.js';
+import { breakAt, fall, onDuty } from './base.js';
+import { breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, wavesOf } from './baseattack.js';
+import { REPAIR_TIME } from './capitalraid.js';
+import { ABOVE, ABOVE_WORTH, FLIES } from './cruiserabove.js';
+import { CRUISER_OF } from '../gen/cruiserplan.js';
+
+/** Its dropships, by size, beside the cruiser (at sector 7 three, where two fewer than an attack's would leave two), and in how many waves. */
+const LEAST = 3, WAVES = Object.freeze({ assault: 3, siege: 4 });
+export const bothDrops = (s, size) => Math.max(LEAST, drops(s, size) - ABOVE_WORTH);
+export const bothWaves = (s, size, n = bothDrops(s, size)) => wavesOf(s, size, PACE.next, n, WAVES[size]);
+/**
+ * The clock of the waves, in s: a dropship `crosses` from where it sets out above to the way down, the first of them, already `begun` that far, `first` s after you arrive; a wave ends `lasts` after it set out, or sooner with
+ * nothing of it left in either place, and the next sets out a `breath` later: over the ground they come down as those of an attack there alone do. `next`: between two of a wave.
+ */
+export const PACE = Object.freeze({ crosses: 46, first: 2, begun: 0.35, lasts: 88, breath: 12, next: 8 });
+/** s that raiders who fought you take to come after you. */
+export const FOLLOWS = 6;
+/** A squad left to the base: s from its dropship's coming through till it drives, and then till the base has settled it; and the part of the tower one that stood at it takes as well. */
+export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells });
+/** Of the cruiser's shots while you are above, how many a base stops by its guns alone: `most` of them where it stands guard as one with everything built (`guard`), as measured below with nobody firing; and how many a dome that stands takes of the rest. */
+export const SHOTS_STOPPED = Object.freeze({ most: 0.5, guard: 81, dome: 0.5 });
+const SQUAD = 3;
+
+/** The attack `fight` (`{ by, size, base, from, posts }`) as it begins, for the fight from `seed` at `sector`. */
+export function beginBoth({ by, size, base, from = null, posts = null }, { seed, sector }) {
+  return {
+    seed, sector, by, size, base, posts, order: from ?? landingOrder(createRng(seed).fork('landings')), duty: onDuty(base),
+    legs: 0, t: 0, broken: [], tower: 1, called: 0, beacons: 0,
+    waves: null, sent: 0, drops: [],
+    cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every, down: false, hull: 1, parts: {}, told: 0 },
+    raiders: [], owed: null, ships: null,
+  };
+}
+
+/** What the attack `both` stands up to now: `base` with all that has broken in it. */
+export const baseNow = (both) => both.broken.reduce(breakAt, both.base);
+/** …as it is drawn: each ship at the berth it had as the attack began. */
+export const standsNow = (both) => ({ ...baseNow(both), ships: both.base.ships });
+/** What `both` counts as, in dropships: those of the force and the cruiser. */
+export const unitsOf = ({ sector, size }) => bothDrops(sector, size) + ABOVE_WORTH;
+export const shotsLeft = ({ size, cruiser }) => (cruiser.down ? 0 : ABOVE.shots[size] - cruiser.gone);
+/** How much of dropship `d`'s load is left, of a whole squad. */
+const loadLeft = (d) => (d.at === 'gone' ? 0 : d.squad ? d.squad.reduce((n, v) => n + v.counts, 0) / SQUAD : 1);
+/** …and so many vehicles are on the ground. */
+export const vehiclesDown = (both) => both.drops.reduce((n, d) => n + (d.at === 'down' ? (d.squad ? d.squad.length : SQUAD) : 0), 0);
+/** The landing ground the `n`th dropship's wave comes down on first. */
+export const groundOfWave = ({ order }, w) => order[w % order.length];
+
+/** What breaks of `base` by so many `units` of the attack's force, drawn on `draw`: its share of what the whole of it breaks alone, `guard` (keys) the ships that hold the ground. */
+function brokenBy(both, base, units, draw, guard) {
+  const force = forceAt(both.sector, both.size), all = breaks(force, guardOf(base, guard));
+  return units > 0 ? drawBroken(base, (all * units) / unitsOf(both), draw, guard) : [];
+}
+
+/**
+ * The ground while you are above, for the attack `both`, whose record it changes. `broken`: what has broken since you came up; `withYou()`: the keys of the ships that are up with you; `emit`: the sim's.
+ * `step(dt)`, `left()`: how many squads are down there or on their way down; `strike(n)`: shot `n` of the cruiser's comes down: 'stopped', 'dome', or 'lands', with one thing broken and its part of the tower gone.
+ */
+export function createGroundAlone(both, { emit, broken, withYou }) {
+  const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
+  function settle(d) {
+    const keys = brokenBy(both, now(), loadLeft(d), rng(`squad ${d.n}`), guard());
+    broken.push(...keys);
+    if (d.tower) both.tower = Math.max(0, both.tower - ALONE.tower);
+    d.at = 'gone';
+    emit({ type: 'squadAlone', stopped: keys.length === 0 && !d.tower });
+  }
+  return {
+    left: () => both.drops.filter((d) => d.at === 'lands' || d.at === 'down').length,
+    step(dt) {
+      for (const d of both.drops) {
+        if (d.at === 'lands' && (d.t += dt) >= ALONE.lands) Object.assign(d, { at: 'down', shield: 0 });
+        else if (d.at === 'down') {
+          d.went += dt;
+          if ((d.alone += dt) >= ALONE.takes) settle(d);
+        }
+      }
+    },
+    strike(n) {
+      const base = now(), draw = rng(`shot ${n}`), stops = draw.chance(SHOTS_STOPPED.most * Math.min(1, guardOf(base, guard()) / SHOTS_STOPPED.guard)), covered = draw.chance(SHOTS_STOPPED.dome), dome = Object.values(base.spots).some((t) => t.id === 'generator' && !t.broken);
+      if (stops) return 'stopped';
+      if (dome && covered) return 'dome';
+      broken.push(...drawBroken(base, 1, draw, []));
+      both.tower = Math.max(0, both.tower - 1 / ABOVE.fells);
+      return 'lands';
+    },
+  };
+}
+
+/** The dropships that cross while you are on the ground, by the clock: those of `both` that are through after `dt` more, in turn; they wait for `room()`. */
+export function crossAlone(both, dt, room) {
+  const through = [];
+  for (const d of both.drops) {
+    if (d.at !== 'crosses') continue;
+    d.gone = Math.min(1, d.gone + (dt * d.pace) / PACE.crosses);
+    if (d.gone >= 1 && room(1 + through.length)) through.push(d);
+  }
+  return through;
+}
+/** How many of its dropships are between the two. */
+export const crossing = (both) => both.drops.reduce((n, d) => n + (d.at === 'crosses'), 0);
+
+/** The next dropship of `both` sets out, of wave `w`. */
+export function setOut(both, w) {
+  const d = { n: both.sent++, w, i: both.drops.filter((o) => o.w === w).length, at: 'crosses', gone: w === 0 ? PACE.begun : 0, t: 0, alone: 0, went: 0, hull: 1, shield: 1, pace: 1, on: null, squad: null, tower: false };
+  both.drops.push(d);
+  return d;
+}
+
+/** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts }`. */
+export const vehicleKept = (v) => ({ kind: v.kind, i: v.i, way: WAYS.indexOf(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts });
+
+/** A raider for the record, and `ships` as they come after you. */
+export const raiderKept = (e) => ({ role: e.role, hull: e.dmg.hull / e.dmg.hullMax, shield: e.dmg.shieldMax > 0 ? e.dmg.shield / e.dmg.shieldMax : 0 });
+export function raiderAgain(e, { hull, shield }) {
+  e.dmg.hull = e.dmg.hullMax * hull;
+  e.dmg.shield = e.dmg.shieldMax * shield;
+}
+
+/** The base's own ships, for the record, from a roster's: one on its way is up, one that lands or dives is mended from now on. */
+export const shipKept = ({ i, at, left, again, w, kept }) => {
+  const up = w?.alive && ['sent', 'rises', 'up', 'home'].includes(at), mends = at === 'in' || at === 'dives';
+  if (at === 'holds') return { i, at: 'up', left, again, hull: kept.hull, shield: kept.shield, withYou: null };
+  return { i, at: up ? 'up' : mends ? 'mends' : at === 'waits' || w ? 'stands' : at, left: mends ? REPAIR_TIME : left, again, hull: up ? w.dmg.hull / w.dmg.hullMax : 1, shield: up && w.dmg.shieldMax > 0 ? w.dmg.shield / w.dmg.shieldMax : 1, withYou: up ? w.withYou ?? null : null };
+};
+
+/** s the cruiser's shot takes from its gun to the ground. */
+export const shotFlies = (both) => FLIES[CRUISER_OF[both.by]];
+
+/**
+ * The base as the attack `both`, its record as it stands, leaves it were you gone from it now (see basefight.js settle): `over`, how it has ended, if it has.
+ */
+export function settleBoth(both, over, quiet = false) {
+  const { base, by, duty, seed, sector, size } = both, now = baseNow(both);
+  if (over === 'fell' || (over === null && both.tower < 0.5)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty) };
+  if (over === 'won' || quiet) return { by, fell: false, broken: both.broken.length, base: now };
+  const units = bothDrops(sector, size) - both.sent + both.drops.reduce((n, d) => n + loadLeft(d), 0) + (shotsLeft(both) > 0 ? ABOVE_WORTH : 0), force = forceAt(sector, size);
+  const alone = Math.min(breaks((force * units) / unitsOf(both), guardOf(now, duty)), breaks(force, guardOf(base)));
+  const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, both.posts, seed));
+  return { by, fell: false, broken: both.broken.length + more.length, base: more.reduce(breakAt, now) };
+}

@@ -69,6 +69,7 @@ const TURNS = Object.freeze({ on: 40, by: 15 }); // a tank turns to another way 
 /** The siege gun or flak tank that comes with a shield vehicle over ground that has no squads of its own mind (your base) keeps so far behind it (units), and fires from there. */
 const FOLLOWS = 30, IN_LEE = 12, NEAR_BY = 10; // …once it is no further than this to either side of straight behind it, and so much further back at the most
 const COVERS = 0.6; // radians to either side of where its wall faces from which nothing gets round it at who is behind
+const SHORT_OF = 5;       // …and so many places short of a wall that stands one left on its way is found again at most
 export const JOINS = 6;    // the place on its lane where one just set down joins it…
 const ONWARD = 3;          // …or, driven out of a dropship, so many places past the nearest to where that leaves it
 const FOOT = 2;            // of the places one drives out of a dropship by, the ramp's end
@@ -194,6 +195,24 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** The next squad where the army already stands as the battle begins: on way `w`, each at the place `at(i)` of its lane. */
   function place(w, at) {
     const { n, all } = load(), squad = all.map((one, i) => { const whole = laneFor(w, one.kind, i), k = at(i); return made(one, joined([whole.points[k]], whole, k + 1), { n, i }); });
+    list.push(...squad);
+    return squad;
+  }
+  /** The next load is the `n`th there is. */
+  function loadsFrom(n) { squads = n; }
+  /** Squad `n` as it was left on its way (baseboth.js vehicleKept): each of `left` as far from its lane's end as it was, `on` s of driving nearer, but behind a wall that stands; `left` null: whole, set down at landing ground `id`. */
+  function again(n, left, on, id) {
+    loadsFrom(n);
+    const w = left ? null : wayFrom(id), { all } = load(), squad = (left ?? all.map(({ kind }, i) => ({ kind, i, way: w, left: Infinity, hull: 1 }))).map(({ kind, i, way, left: far, hull }) => {
+      const whole = laneFor(way, kind, i, i > 0 && all[0].kind === 'shield'), least = closes(whole.way) ? whole.left[Math.min(whole.hold, whole.breach - SHORT_OF)] : 0;
+      let k = whole.left.findIndex((d) => d <= Math.max(least, far - on * weapons[kind].speed));
+      k = Math.min(Math.max(JOINS, k < 0 ? whole.points.length : k), whole.points.length - 2);
+      const v = made(all[i], joined([whole.points[k]], whole, k + 1), { n, i });
+      v.ship.dmg.hull = v.ship.dmg.hullMax * hull;
+      return v;
+    });
+    const shield = squad.find((v) => v.wall), other = squad.find((v) => !v.wall);
+    if (!pace && shield && other) [other.lead, shield.covers] = [shield, other];
     list.push(...squad);
     return squad;
   }
@@ -858,7 +877,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
 
   return {
-    list, load, setDown, place, bailOut, aboard, wayFrom, nextStalks,
+    list, load, loadsFrom, again, setDown, place, bailOut, aboard, wayFrom, nextStalks,
     step(dt) {
       for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) { if (list[i].kind === 'greatrockets') goesUp(list[i]); if (list[i].wall) sim.walls.splice(sim.walls.indexOf(list[i].wall), 1); list.splice(i, 1); }
       for (const v of list) draw(v, dt);

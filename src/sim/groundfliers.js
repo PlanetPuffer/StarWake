@@ -60,6 +60,10 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
   return {
     /** Those that fly. */
     fliers,
+    /** How many raids are still owed, those here with shells left among them. */
+    get owed() { return due + new Set(fliers.filter((e) => e.alive && e.raid && !e.raid.far).map((e) => e.raid.job)).size; },
+    /** `ships` fly with the rest. */
+    join(ships) { fliers.push(...ships); },
     /** The next `n` lots are raids. */
     owe(n) { due += n; said = false; },
     /** They fight for `dt` more. */

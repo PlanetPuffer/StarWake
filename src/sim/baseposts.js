@@ -37,6 +37,8 @@ export function createBasePosts({ sim, emit, down }, { base, broken, posts, stan
     marks,
     /** The side of the outpost that is or may yet be broken in this attack, or null. */
     get undecided() { return ['waits', 'told', 'on'].includes(phase) ? target : null; },
+    /** Whether they have not been sent for yet. */
+    get waits() { return phase === 'waits'; },
     /** Whether the outpost on `side` still has a shield to give. */
     lit: (side) => Object.hasOwn(lamps, side),
     /** Whether `at` is clear of them all, for a glide. */

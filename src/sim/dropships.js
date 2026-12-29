@@ -128,6 +128,25 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown, s
       next(k, 'glide');
       emit({ type: 'dropship', id: k.ship.id, pos: _at.clone() });
     },
+    /** How far landing `k` is on its way down, in s from where its glide begins. */
+    since: (k) => k.t + (k.phase === 'glide' ? 0 : GLIDE_TIME + (k.phase === 'settle' ? 0 : SETTLE)),
+    /** Landing `k`, sent already, is so far on it (as `since` has it, and still loaded). */
+    along(k, since) {
+      if (since < GLIDE_TIME) k.t = since;
+      else {
+        next(k, 'settle');
+        k.t = Math.min(SETTLE, since - GLIDE_TIME);
+      }
+    },
+    /** Landing `k` is long done, its dropship made anew at `at`, over its spot: it flies as one that has landed does. */
+    landed(k, at) {
+      k.ship = dropship(at, k.facing);
+      k.ship.bound = at.clone();
+      k.ship.flight.throttle = 1;
+      Object.assign(k, { phase: 'landed', out: true });
+    },
+    /** Where one that is done circles, over `spot`. */
+    over: (spot) => new Vector3(spot.x, ground(spot.x, spot.z) + PATROL, spot.z),
     /** Landing `k` has nothing left to land: its dropship flies on as it was going, or lifts off. */
     leave(k) {
       k.high = aloft(k);

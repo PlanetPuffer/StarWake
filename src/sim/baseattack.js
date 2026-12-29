@@ -58,9 +58,9 @@ export function shieldsAmong(rng, sector, size, stalkers, n = drops(sector, size
 }
 /** The dropships of an attack of `size` over sector `s`. */
 export const drops = (s, size = 'assault') => SIZES[size].drops(s);
-/** …and in waves, as waves.js takes them: a dropship a lot, `next` s after the one before it; `n`, how many there are. */
-export function wavesOf(s, size, next = SIZES[size].next, n = drops(s, size)) {
-  const { waves } = SIZES[size], many = Math.min(n, waves(n));
+/** …and in waves, as waves.js takes them: a dropship a lot, `next` s after the one before it; `n`, how many there are, in `waves` waves. */
+export function wavesOf(s, size, next = SIZES[size].next, n = drops(s, size), waves = SIZES[size].waves(n)) {
+  const many = Math.min(n, waves);
   return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
