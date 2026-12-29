@@ -15,7 +15,7 @@ import { apart, layGun } from './hullboxes.js';
 import { hypot2 } from './hypot.js';
 import { gunPoint, pivotPoint, easePivot, reaches, turnPivot } from './pivots.js';
 import { RAMP } from './lander.js';
-import { BAIL, COUNTS, createStalkers, lies } from './stalkers.js';
+import { BAIL, COUNTS, createStalkers, lies, paceOn } from './stalkers.js';
 import { rocketOf, salvoState, stepSalvo, breakSalvo } from './rocketsalvo.js';
 import { inSmoke } from './smoke.js';
 import { STOP_DOWN, recover } from './stops.js';
@@ -216,13 +216,15 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** Squad `n` as it was left on its way (baseboth.js vehicleKept): each of `left` as far from its lane's end as it was, `on` s of driving nearer, but no nearer to a wall that stands than it would stop; `left` null: whole, set down at landing ground `id` so long ago. */
   function again(n, left, on, id) {
     loadsFrom(n);
-    const w = left ? null : wayFrom(id), { all } = load(), squad = (left ?? all.map(({ kind }, i) => ({ kind, i, way: w, left: null, hull: 1 }))).map(({ kind, i, way, left: far, hull, stands = null }) => {
+    const w = left ? null : wayFrom(id), { all } = load(), squad = (left ?? all.map(({ kind }, i) => ({ kind, i, way: w, left: null, hull: 1 }))).map(({ kind, i, way, left: far, hull, stands = null, counts = null, legs = null }) => {
       const whole = laneFor(way, kind, i, i > 0 && all[0].kind === 'shield'), least = !closes(whole.way) ? 0 : kind === 'tank' ? whole.left[whole.breach] + halt(whole, i, n) : whole.left[Math.min(whole.hold, whole.breach - SHORT_OF)], was = far ?? whole.left[JOINS];
-      let k = whole.left.findIndex((d) => d <= Math.max(Math.min(was, least), was - on * weapons[kind].speed));
+      let k = whole.left.findIndex((d) => d <= Math.max(Math.min(was, least), was - on * weapons[kind].speed * paceOn(legs?.off.length ?? 0)));
       k = Math.min(Math.max(JOINS, k < 0 ? whole.points.length : k), whole.points.length - 2);
       const v = made(all[i], joined([whole.points[k]], whole, k + 1), { n, i, whole });
       v.ship.dmg.hull = v.ship.dmg.hullMax * hull;
       if (stands !== null) v.ship.atTower = sim.time - stands - on;
+      if (counts !== null) v.counts = counts;
+      if (legs) Object.assign(v.walker, { off: new Set(legs.off), took: [...legs.took], by: legs.by });
       return v;
     });
     const shield = squad.find((v) => v.wall), other = squad.find((v) => !v.wall);

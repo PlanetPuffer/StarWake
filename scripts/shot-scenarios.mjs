@@ -6250,6 +6250,34 @@ export const SCENARIOS = {
       ];
     },
   },
+  basebothrun: {
+    describe: 'an attack fought above and below at once met in a run (--gpu --sheet): the warning, its card, the build map as it opens, `Above` chosen by the keys alone, the fight begun above and its way in, and begun on the ground',
+    steps: ({ side, sector }) => {
+      const card = `document.querySelector('.route-dest[data-base]')`, button = (label) => `[...document.querySelectorAll('.bm-panel .bm-do')].find((b) => b.textContent === '${label}')`;
+      const says = (what, or) => ({ call: `(() => (${what} ? 'ok' : 'FAIL: ' + (${or ?? 'starwake.mode'})))()` }), press = (key) => `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', code: '${key}', bubbles: true }));`;
+      const met = { call: `(() => {
+        const by = starwake.run.side === 'compact' ? 'hegemony' : 'compact';
+        for (let n = ${sector > 1 ? sector : 8}; n < 40; n++) {
+          starwake.jumpToSector(n, { planet: false, battle: null, capital: null, warped: false }); starwake.advance(1 / 60);
+          if (!starwake.anger(by) || !starwake.warpToRoute()) return 'FAIL: no attack';
+          ${card}.focus();
+          if (/ABOVE AND BELOW/.test(${card}.getAttribute('aria-label'))) return 'from sector ' + n;
+        }
+        return 'FAIL: none in both places';
+      })()` };
+      const begun = (above) => [
+        { call: `(() => { starwake.settleJump(); starwake.loop.setPaused(true); starwake.sim.invincible = true; const f = starwake.sim.baseFight; return f?.handBack && Boolean(f.inSpace) === ${above} ? 'ok' : 'FAIL: not there'; })()` },
+        FRAMES(60), { shot: above ? '5-begun-above' : '7-begun-below' }, ...(above ? [FRAMES(420), { shot: '6-above' }] : []),
+      ];
+      return [
+        ...ATTACKED(side, sector), met, FRAMES(130), { wait: 1700 }, { shot: '1-warning' },
+        { call: `(() => { ${card}.focus(); return 'ok'; })()` }, { wait: 100 }, { shot: '2-card' }, { call: `(() => { ${card}.click(); return 'ok'; })()` }, { wait: 200 }, { shot: '3-build-map' },
+        { call: `(() => { ${button('On the ground')}.focus(); ${press('ArrowRight')} return 'ok'; })()` }, { key: 'Enter' }, says(`${button('Above')}.getAttribute('aria-pressed') === 'true' && document.activeElement === ${button('Above')}`), { shot: '4-above-chosen' },
+        { call: `(() => { ${press('ArrowDown')} return document.activeElement === ${button('Go')} ? 'ok' : 'FAIL: not on Go'; })()` }, { key: 'Enter' }, { wait: 100 }, ...begun(true),
+        met, FRAMES(130), { wait: 1700 }, { call: `(() => { ${card}.click(); ${button('Go')}.click(); return 'ok'; })()` }, { wait: 100 }, ...begun(false),
+      ];
+    },
+  },
   baseskip: {
     describe: 'an attack on your base skipped in a run (--gpu): what the comms say in the sector after, and the warp map and the build map with what broke',
     steps: ({ side, sector }) => {
