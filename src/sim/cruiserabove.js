@@ -15,12 +15,12 @@ import { likely } from './baseattack.js';
  * Your satellite broken, it makes up for those that struck that: at most `again` more, `sooner` s sooner each from then on, so that no attack takes longer: an assault's last lands as soon as ever, a siege's before its last squad is done.
  */
 export const ABOVE = Object.freeze({
-  far: 2250, high: 0.52, round: 0.5, at: 60, first: 92, every: Object.freeze({ assault: 36, siege: 54 }), shots: Object.freeze({ assault: 8, siege: 5 }), again: Object.freeze({ assault: 3, siege: 4 }), sooner: Object.freeze({ assault: 16, siege: 27 }), gathers: 12, full: 2, marks: 14, down: 3, from: 320, hangs: 95, over: 26, fells: 8, reach: 30, harm: 60, aims: 4,
+  far: 2250, high: 0.52, round: 0.5, at: 60, first: 92, every: Object.freeze({ assault: 36, siege: 54 }), shots: Object.freeze({ assault: 8, siege: 5 }), again: 3, sooner: Object.freeze({ assault: 16, siege: 27 }), gathers: 12, full: 2, marks: 14, down: 3, from: 320, hangs: 95, over: 26, fells: 8, reach: 30, harm: 60, aims: 4,
 });
 /** s its shot takes from its gun to the ground, by design: the Bombard's shell, the Vigil's light. */
 export const FLIES = Object.freeze({ bombard: 1.7, vigil: 0.25 });
-/** How many more shots it has for an attack of `size` with your satellite broken, `struck` by so many of them; none with its gun gone, not `armed`. */
-export const makesUp = (size, struck, armed) => (armed ? Math.min(ABOVE.again[size], struck) : 0);
+/** How many more shots it has with your satellite broken, `struck` by so many of them: none with its gun gone, not `armed`. */
+export const makesUp = (struck, armed) => (armed ? Math.min(ABOVE.again, struck) : 0);
 /** With nothing left to mark it aims at the town, here. */
 const TOWN = Object.freeze([0, 150]);
 const KINDS = Object.freeze(['gun', 'generator', 'building']); // what it marks, in turn
@@ -108,7 +108,7 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns, s
       if (sat.whole || !armed) return;
       [firstDue, began] = [firstDue + every * (n - began), n];
       every -= ABOVE.sooner[size];
-      more = makesUp(size, sat.kept.struck, armed);
+      more = makesUp(sat.kept.struck, armed);
       return;
     }
     const dome = domeOver(sim, pos);
