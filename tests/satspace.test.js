@@ -189,7 +189,7 @@ test('its guns fire on raiders in reach, none of it in the way, and hardly hurt 
   assert.equal(fight.takes({ mount: null }, sat.body.id), hull);
 });
 
-test('the great gun waits for you: with nobody firing it never fires; it goes for what you hit, no raider, spoils the shot that gathers, and leaves a quarter of a hull at the least', () => {
+test('the great gun waits for you: with nothing hit by you or the base it never fires; it goes for what you hit, no raider, spoils the shot that gathers, and leaves a quarter of a hull at the least', () => {
   const f = fly({ base: withSat(4, BARE), sector: 8 }), { sat, fight } = f;
   on(f, GREAT_SHOT.at[0] - 0.5);
   assert.equal(its(f.events, 'ready').length, 0);
@@ -223,6 +223,19 @@ test('…and a dropship\'s: a quarter of its hull a shot, never the last of it, 
   on(f, 6, { until: () => its(f.events, 'fires').length > 0, each: () => fight.mark(ship) });
   assert.equal(its(f.events, 'fires')[0].on, 'dropship');
   assert.ok(Math.abs(ship.dmg.hull - 0.65 * hullMax) < 0.02 * hullMax);
+});
+
+test('left alone it picks for itself: the cruiser before a dropship, of what the base\'s own ships hit, and nothing of what only its own guns do', () => {
+  const f = fly({ base: withSat(4, BARE), sector: 8 }), { fight, sat, sim } = f, { cruiser } = fight;
+  let ship = null;
+  on(f, GREAT_SHOT.at[0] + GREAT_SHOT.waits + 1);
+  on(f, 60, { until: () => (ship = fight.landings.find((k) => k.ship.alive && k.phase === 'crosses' && k.gone < 0.4 * k.long)?.ship) });
+  on(f, 3, { each: () => { fight.takes(ship, sat.body.id); fight.takes(cruiser.vital[0], sat.body.id); } });
+  assert.equal(its(f.events, 'fires').length, 0);
+  on(f, 6, { until: () => its(f.events, 'fires').length > 0, each: () => { fight.takes(ship, -9); fight.takes(cruiser.vital[0], -9); } });
+  const [shot] = its(f.events, 'fires');
+  assert.deepEqual([shot.on, shot.own], ['cruiser', true]);
+  assert.match(messageFor(shot, sim).news.text, /^CAIRN'S MARK · GREAT GUN HIT THE /);
 });
 
 test('your own dock, from III, once a fight: slow by a free berth for 3 s, all your shield and half your hull', () => {

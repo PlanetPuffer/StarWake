@@ -122,7 +122,7 @@ function satelliteSays(ev) {
     case 'free': return { news: news('plain', 'BERTH FREE · SLOW DOWN TO DOCK', { key: 'satellite' }) };
     case 'docked': return { news: news('good', 'SHIELD FULL · HALF YOUR HULL BACK', { key: 'satellite' }) };
     case 'ready': return { news: news('good', ev.first ? 'GREAT GUN READY · IT FIRES WHERE YOU HIT' : 'GREAT GUN READY', { key: 'great gun' }) };
-    case 'fires': return { news: news('good', `GREAT GUN HIT ${ev.on === 'cruiser' ? `THE ${ev.design.toUpperCase()}` : ev.on === 'dropship' ? 'A DROPSHIP' : ev.count > 1 ? `${ev.count} VEHICLES` : 'A VEHICLE'}`, { key: 'great gun' }) };
+    case 'fires': return { news: news('good', `${ev.own ? "CAIRN'S" : 'YOUR'} MARK · GREAT GUN HIT ${ev.on === 'cruiser' ? `THE ${ev.design.toUpperCase()}` : ev.on === 'dropship' ? 'A DROPSHIP' : ev.count > 1 ? `${ev.count} VEHICLES` : 'A VEHICLE'}`, { key: 'great gun' }) };
     case 'saw': return { news: news('good', `THE SATELLITE SAW THEM · ${ev.count === 1 ? 'A SHIP OF OURS IS' : `${ev.count} SHIPS OF OURS ARE`} UP`, { key: 'satellite' }) };
     case 'held': return { news: news('good', 'THE SATELLITE HELD', { key: 'satellite' }) };
     default: return null;

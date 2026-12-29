@@ -292,7 +292,11 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
       ship.spottedAt = sim.time;
       sat?.hit(ship);
     },
-    takes: (ship, source) => (source === sat?.body.id ? sat.takes(ship) : !ships.has(source) ? 1 : sim.difficulty.hull * (ship.ofLanding ? SHIP_ON_DROPSHIP : ship === cruiser || ship.mount?.host === cruiser ? SHIP_ON_CRUISER : SHIP_ON_RAIDER)),
+    takes(ship, source) {
+      if (source === sat?.body.id) return sat.takes(ship);
+      sat?.helped(ship);
+      return !ships.has(source) ? 1 : sim.difficulty.hull * (ship.ofLanding ? SHIP_ON_DROPSHIP : ship === cruiser || ship.mount?.host === cruiser ? SHIP_ON_CRUISER : SHIP_ON_RAIDER);
+    },
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship's, or a part of the cruiser's that counts. */
     worth(ship) {
       if (landings.some((k) => k.ship === ship && !k.lost)) return 1 / (total + due);

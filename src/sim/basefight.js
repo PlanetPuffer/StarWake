@@ -372,7 +372,12 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
      * What a hit on `ship` by gun or ship `source` of the base's is worth: more of a gun's on a dropship or a vehicle that you have marked, and of an outpost's gun nothing on one you have not (so
      * that outposts win no fight at the tower); of any of the base's a little on a marker of the cruiser over it, and as much more once you have hit that; a flier takes it whole.
      */
-    takes: (ship, source) => (ship.role === 'marker' ? gunFire(ship, sim.time, SPOTTED_FIRE, MARKER_FIRE * sim.difficulty.hull) : !ship.ofLanding ? 1 : ships.has(source) ? SHIP_ON_FORCE : gunFire(ship, sim.time, SPOTTED_FIRE, postGuns.has(source) ? 0 : BASE_FIRE * sim.difficulty.hull)),
+    takes(ship, source) {
+      sat?.helped(ship);
+      if (ship.role === 'marker') return gunFire(ship, sim.time, SPOTTED_FIRE, MARKER_FIRE * sim.difficulty.hull);
+      if (!ship.ofLanding) return 1;
+      return ships.has(source) ? SHIP_ON_FORCE : gunFire(ship, sim.time, SPOTTED_FIRE, postGuns.has(source) ? 0 : BASE_FIRE * sim.difficulty.hull);
+    },
     /** What a hit on the wall of light of shield vehicle `id` is worth to it: as one on that vehicle is, whoever fires; yours marks the vehicle, too. */
     strains(id, owner, source) {
       const { ship } = vehicles.find((v) => v.ship.id === id);

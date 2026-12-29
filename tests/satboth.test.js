@@ -186,9 +186,56 @@ test('…not near a ship of yours or the wall, nor for a raider or a dropship; t
   assert.equal(tries(sim.drainEvents()), 1);
 });
 
-test('with nobody firing it never fires on the ground: it adds nothing to what the base does alone', () => {
-  const sim = baseSim({ kind: 'ground', base: withSat(4, BASES.third), sector: 8 });
-  assert.equal(its(fly(sim, 160), 'fires').length, 0);
+test('left alone it waits, then picks for itself: the heaviest vehicle that a gun or ship of the base has just hit, and says whose mark it was', () => {
+  const { sim, squad, fight } = squadAt(GREAT_SHOT.at[0] - 4), [a, b, c] = squad, id = [...fight.ships.own].find((o) => o.w)?.w.id ?? -9;
+  const far = new Vector3(400, 0, 0);
+  [a, b, c].forEach(({ ship }, i) => { ship.dmg.hull = ship.dmg.hullMax = 1e6 * (1 + (i === 1)); ship.flight.position.add(far.clone().setZ(i * 200)); });
+  const all = () => { for (const { ship } of [a, b, c]) fight.takes(ship, id); };
+  assert.equal(its(fly(sim, 4 + GREAT_SHOT.waits - 1, { each: all }), 'fires').length, 0, 'it waits for you first');
+  const [shot] = its(fly(sim, 2, { each: all }), 'fires');
+  assert.deepEqual([shot.own, shot.on], [true, 'vehicle']);
+  assert.ok(b.ship.dmg.hull < 1.01e6 && a.ship.dmg.hull === 1e6 && c.ship.dmg.hull === 1e6);
+  assert.match(messageFor(shot, sim).news.text, /^CAIRN'S MARK · GREAT GUN HIT /);
+  // hit by you, it is yours at once, whatever the base hits
+  fly(sim, GREAT_SHOT.at[1] - GREAT_SHOT.at[0] - GREAT_SHOT.waits - 1 + 1, { each: all });
+  fight.mark(a.ship);
+  const [yours] = its(fly(sim, 1, { each: all }), 'fires');
+  assert.equal(yours.own, false);
+  assert.ok(a.ship.dmg.hull < 0.51e6);
+  assert.match(messageFor(yours, sim).news.text, /^YOUR MARK · GREAT GUN HIT /);
+});
+
+test('…not while you hit anything it goes for, nor at what has a quarter of its hull left, nor near a ship of yours, nor with nothing hit', () => {
+  const { sim, squad, fight } = squadAt(GREAT_SHOT.at[0]), [a] = squad, p = a.ship.flight.position, fired = (events) => its(events, 'fires').length;
+  assert.equal(fired(fly(sim, GREAT_SHOT.waits + 5)), 0, 'nothing is hit');
+  a.ship.dmg.hull = GREAT_SHOT.least * a.ship.dmg.hullMax;
+  assert.equal(fired(fly(sim, 1, { each: () => fight.takes(a.ship, -9) })), 0, 'nothing left to take');
+  a.ship.dmg.hull = a.ship.dmg.hullMax;
+  assert.equal(fired(fly(sim, 1, { held: false, each: () => { sim.player.flight.position.copy(p).y += GREAT_SHOT.spares - 5; fight.takes(a.ship, -9); } })), 0, 'you are by it');
+  sim.player.flight.position.copy(HIGH[0]);
+  fight.sat.hit(a.ship);
+  a.ship.flight.position.y += 1;
+  fight.sat.great.mark = null; // (yours is gone, and you hit it this moment)
+  assert.equal(fired(fly(sim, GREAT_SHOT.waits - 1, { each: () => fight.takes(a.ship, -9) })), 0, 'you are at it');
+  assert.equal(fired(fly(sim, 1.5, { each: () => fight.takes(a.ship, -9) })), 1);
+});
+
+test('it never kills what it picks, nor hits it near the wall or your ships, in whole attacks with nobody firing', () => {
+  let shots = 0;
+  for (const seed of [501, 502]) {
+    const sim = baseSim({ kind: 'ground', base: withSat(4), sector: 8, seed }), { sat } = sim.baseFight, fires = sat.step;
+    sat.step = (...a) => { // (nothing else takes any hull inside its own step)
+      const alive = sim.baseFight.vehicles.filter(({ ship }) => ship.alive);
+      fires(...a);
+      assert.ok(alive.every(({ ship }) => ship.alive && ship.dmg.hull > 0));
+    };
+    for (const e of its(fly(sim, 240, { until: () => sim.baseFight.over !== null }), 'fires')) {
+      shots++;
+      assert.ok(e.own && e.count > 0);
+      assert.ok(Math.abs(Math.hypot(e.pos.x, e.pos.z) - wallAt(Math.atan2(e.pos.z, e.pos.x))) >= GREAT_SHOT.wall);
+    }
+  }
+  assert.ok(shots >= 3, `${shots}`);
 });
 
 // ---------- to and fro ----------
@@ -253,6 +300,21 @@ test('the great gun has three shots a fight and no more, 10 s apart at the least
   assert.equal(ready, 3);
   assert.ok(times.every((at, i) => at >= GREAT_SHOT.at[i]), times.join());
   assert.equal(record(sim).sat.fired, 3);
+});
+
+test('crossing brings its own pick no sooner: it waits as long since you last hit something, wherever that was', () => {
+  const o = { kind: 'both', base: withSat(4, BARE), quiet: true };
+  let sim = baseSim(o);
+  fly(sim, GREAT_SHOT.at[0] + GREAT_SHOT.waits - 1);
+  const squad = (f) => f.driven.setDown('east', LANDINGS.find(({ id }) => id === 'east')).map((v) => { v.ship.dmg.hull = v.ship.dmg.hullMax = 1e6; return v.ship; });
+  const [ship] = squad(sim.baseFight);
+  sim.player.flight.position.copy(ship.flight.position).y += 20; // (too near you to be fired at)
+  sim.baseFight.mark(ship);
+  sim = crossed(crossed(sim, o), o);
+  const [on] = sim.baseFight.vehicles.length ? sim.baseFight.vehicles.map((v) => v.ship) : squad(sim.baseFight), hits = () => sim.baseFight.takes(on, -9);
+  on.dmg.hull = on.dmg.hullMax = 1e6;
+  assert.equal(its(fly(sim, GREAT_SHOT.waits - 2, { each: hits }), 'fires').length, 0);
+  assert.equal(its(fly(sim, 3, { each: hits }), 'fires').length, 1);
 });
 
 test('your dock is once a fight, and its missiles wait as long as if you had stayed', () => {
