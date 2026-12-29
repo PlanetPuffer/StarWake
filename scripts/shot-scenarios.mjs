@@ -307,6 +307,7 @@ const GUARDS_OUT = `(() => {
 /** Page code: an enemy ship destroyed off your capital's lit flank, and its tug, flown until it has a piece of it on its way into a bay. */
 const TUG_HOME = `(() => {
   const sw = starwake, sim = sw.sim; ${LIT_FLANK()}
+  for (let i = 0; i < 90; i++) sw.advance(1); // the wrecks of the waves cleared before, built and drawn by nobody, fetched or gone (WRECK_WAIT): only this one is left to fetch
   const e = sim.spawnEnemy('reaver', local([420, 40, 60]), undefined, 5, { side: sim.ship.side === 'compact' ? 'hegemony' : 'compact' });
   e.arrival = 0;
   for (let i = 0; i < 120; i++) { // built and drawn, before it breaks up
@@ -6709,13 +6710,17 @@ export const SCENARIOS = {
       const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
       const battle = [{ call: `(starwake.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }, 'ok')` }, { call: JUMP(n, changes, 'true') }, PASS(20, 'sim.home && !sim.opening')];
       const guard = (kind) => `cap.guards.find((g) => g.alive && g.kind === '${kind}'`;
+      // Its flares wait for a salvo on its way to it, which a battle may not bring: one of theirs at a gun of yours.
+      const salvo = { call: `(() => { const { sim } = starwake, cap = sim.home.cap, p = cap.parts.find((x) => x.alive), at = p.flight.position, out = p.mount.normal.clone().applyQuaternion(cap.flight.quaternion); for (let i = 0; i < 4; i++) { const pos = at.clone().addScaledVector(out, 190 + 8 * i); sim.ordnance.spawn({ kind: 'missile', pos, vel: at.clone().sub(pos).setLength(60), life: 8, damage: 0, blast: 0, turnRate: 1, speed: 60, target: p, targetId: p.id, owner: 'enemy', side: '${rival}' }); } return 'salvo'; })()` };
+      // Its menders wait for something broken: its first small gun.
+      const broken = { call: `(() => { const p = starwake.sim.home.cap.parts.find((x) => x.alive && x.role === 'pdturret'); p.alive = false; return 'broken'; })()` };
       return [
         ...launchRun(side, n), ...invincible, ...battle, { shot: '1-launched' },
         SEEN_IN_BATTLE(`sim.capitals.some((c) => c.volley?.foe === cap && c.volley.fired) && ${guard('plate')})?.flight.position`, 90, 260, 70), { shot: '2-plates' },
         ...battle, SEEN_IN_BATTLE(`${guard('platform')} && g.guns.some((gun) => gun.kick > 0.3))?.flight.position`, 200, 130, 60), { shot: '3-platform' },
         ...battle, SEEN_IN_BATTLE(`${guard('decoy')})?.flight.position`, 240, 150, 12), { shot: '4-decoys' },
-        ...battle, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.kind === 'flare')?.flight.position`, 240, 110, 3), { shot: '5-flares' },
-        ...battle, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.working)?.flight.position`, 300, 45, 4), { shot: '6-drones' },
+        ...battle, salvo, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.kind === 'flare')?.flight.position`, 240, 110, 3), { shot: '5-flares' },
+        ...battle, broken, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.working)?.flight.position`, 300, 45, 4), { shot: '6-drones' },
         ...battle, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.kind === 'tug' && g.held)?.flight.position`, 300, 45, 22), { shot: '7-tug' },
       ];
     },
@@ -6724,7 +6729,7 @@ export const SCENARIOS = {
     describe: "your own capital's third improvements (--side compact: the Meridian, hegemony: the Bastion; --sector 8 or later): its launch rails, its tug bringing a wreck home, its flares setting missiles off, the whole ship, then its menders at a small broken gun in a fleet battle",
     steps: ({ side, sector }) => {
       const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact', X = side === 'compact' ? 80 : 194, Y = side === 'compact' ? 0 : -24, Z = side === 'compact' ? 135 : 170, B = side === 'compact' ? 179 : 205;
-      const gun = `p.role === 'pdturret' && ${side === 'compact' ? 'p.mount.normal.x * flank > 0.9' : 'p.mount.offset.x * flank > 0'} && p.mount.offset.y > 0`;
+      const gun = `p.role === 'pdturret' && p.mount.offset.x * flank > 0 && p.mount.offset.y > 0`;
       const battle = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: SKIES.red });
       return [
         ...launchRun(side, n), ...invincible, { call: `(starwake.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }, 'ok')` }, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 3000 },
