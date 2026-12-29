@@ -299,7 +299,9 @@ for a target four times a second in the foes' own list, no list made.
 | | Assaults, none | Assaults, IV | Sieges, none | Sieges, IV |
 |---|---|---|---|---|
 | On the ground | 19.0, 19.3 | *22.8, 22.5: over; how long it waits is to be turned* | 10.3, 12.0 | *14.5, 15.8: over* |
-| In space | | *22.2, 22.0 (its own pick spoiled shots then)* | | *14.2, 14.5* |
+| In space | | *22.2, 22.0: a little over* | | *14.2, 14.5* |
 | Above and below, from the ground | 20.8, 17.8 | open | 11.3, 10.5 | open |
 | Above and below, from above | 20.5, 20.2 | 21.2, 20.0 | *15.0, 11.2 (at 0.211)* | *11.5, 8.0 (four made up for)* |
-| Above and below, to and fro (never better than staying) | 17.0, 14.0 | open | 9.8, 8.2 | open |
+| Above and below, to and fro (never better than staying) | 17.0, 14.0 | 17.5, 17.0 | 9.8, 8.2 | *12.2, 9.0* |
+
+  With IV above and below, 48 fights: an average pilot over a full base destroys 29 and 29% of the force from the ground (31 and 26 without one) and 84 and 80 from above; a weak one over the usual base breaks 4.3 and 3.9 things from the ground, 0.4 and 0.3 from above, where skipping breaks 3.8.
