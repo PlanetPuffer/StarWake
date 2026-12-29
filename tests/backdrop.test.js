@@ -5,6 +5,8 @@ import { createBackdrop } from '../src/render/backdrop.js';
 import { createBakes, createCubeBake } from '../src/render/cubebake.js';
 import { createView } from '../src/render/view.js';
 import { seedFor } from '../src/gen/scene.js';
+import { createGasSky } from '../src/render/gas.js';
+import { createClouds } from '../src/render/nebula.js';
 import { STONES } from '../src/render/stones.js';
 import { createSim } from '../src/sim/world.js';
 
@@ -143,4 +145,32 @@ test('the stars are bent behind a Ghost in the dark, seen from the camera, and b
   view.frame(1 / 60, 1, sim.player.flight.quaternion);
   assert.equal(bend.w, 0);
   view.dispose();
+});
+
+test("a nebula's gas is in the picture its fogged things read, and again when another's has been drawn there", () => {
+  const one = createGasSky(5), two = createGasSky(900), renderer = recorder(), places = [];
+  renderer.render = ({ material }) => places.push(material.uniforms.uAt.value.toArray().join());
+  one.bake(renderer);
+  assert.equal(one.lost(), false);
+  two.bake(renderer);
+  assert.equal(one.lost(), true, 'a jump from nebula to nebula would leave the one still seen in the gas of the next');
+  assert.equal(two.lost(), false);
+  assert.notEqual(places[0], places[6], 'two sectors in one gas');
+});
+
+test("the gas is only in space's fog: a planet's haze keeps three's own words", () => {
+  const { fog_fragment, fog_pars_fragment, fog_vertex } = THREE.ShaderChunk;
+  const space = (glsl) => glsl.split('#ifdef FOG_EXP2').slice(1).map((s) => s.split(/#else|#endif/)[0]).join('');
+  assert.ok(space(fog_pars_fragment).includes('fogAt') && space(fog_vertex).includes('vFogWay'));
+  assert.ok(fog_fragment.includes('#else\n\t\tgl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );'));
+  const made = new THREE.MeshStandardMaterial(), uniforms = THREE.UniformsUtils.clone(THREE.ShaderLib.standard.uniforms);
+  assert.ok(uniforms.uGas.value && uniforms.uGas.value === THREE.UniformsUtils.clone(THREE.UniformsLib.fog).uGas.value, 'a picture for each material');
+  made.dispose();
+});
+
+test('a nebula without banks draws none, and one with them hides no more of what is behind than its banks say', () => {
+  assert.equal(createClouds([], [0, 0], [0, 0, 1]).object.visible, false);
+  const { object } = createClouds([{ pos: [0, 0, 0], radius: 200, opacity: 0.2 }], [0xff0000, 0xff], [0, 0, 900]), own = object.geometry.attributes.aOwn;
+  assert.equal(own.count, 4);
+  for (let i = 0; i < 4; i++) assert.ok(own.getZ(i) <= 0.2 * 2.6 + 1e-6);
 });

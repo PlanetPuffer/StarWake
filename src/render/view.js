@@ -6,6 +6,8 @@ import { inOneGo } from '../core/steps.js';
 import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
 import { buildAsteroids } from './asteroids.js';
+import { createGasSky } from './gas.js';
+import { createRings } from './rings.js';
 import { warmStones } from './stones.js';
 import { createSatellites } from './satellites.js';
 import { createWrecks } from './wrecks.js';
@@ -93,17 +95,21 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   yield;
   const { color, density } = sim.plan.fog ?? { color: 0, density: 0 };
   scene.fog = new THREE.FogExp2(color, density); // one in every sector, of no density where it is clear: with and without are different programs, all compiled again between the two
-  const clouds = createClouds(sim.plan.clouds, sim.plan.nebula.colors);
+  const clouds = createClouds(sim.plan.clouds, sim.plan.nebula.colors, sim.plan.star.pos), gas = sim.plan.fog && createGasSky(sim.seed);
   root.add(clouds.object);
   yield;
-  const planets = [];
+  const planets = [], rings = [];
   for (const p of sim.plan.planets) {
     const planet = createPlanet(p, sim.plan.star.pos);
     planets.push(planet);
     root.add(planet.object);
+    if (p.rings) {
+      rings.push(createRings(p, [planet.colors[2], planet.colors[0]], sim.plan.star.pos, sim.plan.star.color));
+      root.add(rings.at(-1).object);
+    }
     yield;
   }
-  const kept = [backdrop, ...planets], forget = [];
+  const kept = [backdrop, ...planets], forget = gas ? [gfx.bake(gas.bake), gfx.bake(clouds.bake)] : [];
   for (const body of kept) {
     forget.push(gfx.bake(body.bake)); // its noise, drawn once: enough for a frame's drawing
     yield WAIT;
@@ -129,7 +135,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   const dust = createSpaceDust();
   root.add(dust.object);
   yield;
-  const far = [clouds, star, ...planets];
+  const far = [clouds, star, ...planets, ...rings];
   return {
     /** Whether the stars are drawn: not while Communion's sky lies over all of it (starwakesky.js); and whether the bodies and clouds before them are, which its light then lies over. In the `tunnel` of the jump the dust, which stands still, is not. */
     hide(hidden, emptied, tunnel) {
@@ -146,6 +152,8 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
     update(time, camera) {
       backdrop.object.position.copy(camera.position);
       star.update(time);
+      if (gas?.lost()) gfx.bake(gas.bake)();
+      for (const r of rings) r.update(time, camera, sim.player.flight.position);
       asteroids.update(time, camera);
       satellites.update(time, camera);
       wrecks.update();
@@ -155,6 +163,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
     dispose() {
       for (const f of forget) f();
       for (const body of kept) body.dispose();
+      for (const r of rings) r.dispose();
       asteroids.dispose();
       satellites.dispose();
       wrecks.dispose();
@@ -164,7 +173,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   };
 }
 
-/** The noise of every sky, planet and stone drawn once, for nobody, in steps: its programs are kept (cubebake.js), and the first space of a page does not wait for them. */
+/** The noise of every sky, planet, nebula's gas and stone drawn once, for nobody, in steps: its programs are kept (cubebake.js), and the first space of a page does not wait for them. */
 export function* warmSpace(gfx) {
   const sky = createBackdrop({ colors: [0, 0], density: 0.5 }, 1), planet = createPlanet({ type: 'rocky', pos: [0, 0, 0], radius: 1, colors: [0, 0, 0], axis: [0, 1, 0], rings: null }, [1, 0, 0]);
   for (const body of [sky, planet]) {
@@ -172,6 +181,8 @@ export function* warmSpace(gfx) {
     body.dispose();
     yield;
   }
+  gfx.bake(createGasSky(1).bake)();
+  yield;
   yield* warmStones(gfx.bake);
 }
 
@@ -207,7 +218,7 @@ export function* buildView(sim, gfx, base = null) {
   yield;
   const { effects, poseOf } = actors;
   if (sim.space) yield* bakeStormNoise();
-  const spaceEvents = createSpaceEvents(sim, root, poseOf);
+  const spaceEvents = createSpaceEvents(sim, root, poseOf, gfx.bake);
   const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects, base?.smoke) : null;
   let wake = sim.trail ? createTrailView(root) : null; // the Starwake's, or made once one is boarded in mid-sector
   const itsLights = sim.starwake ? createStarwakeLights(sim, root) : null; // …and what stands there besides the two of you
@@ -586,6 +597,7 @@ export function* buildView(sim, gfx, base = null) {
       cruisers.dispose();
       guards.dispose();
       crewLook.dispose();
+      spaceEvents.dispose();
       world.dispose();
       landmark?.dispose();
       deadShip?.dispose();
