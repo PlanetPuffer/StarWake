@@ -8,7 +8,7 @@ import { createPlanet, createStar } from './bodies.js';
 import { buildAsteroids } from './asteroids.js';
 import { createGasSky } from './gas.js';
 import { createRings } from './rings.js';
-import { warmStones } from './stones.js';
+import { bakeGrain, warmStones } from './stones.js';
 import { createSatellites } from './satellites.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
@@ -110,6 +110,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
     yield;
   }
   const kept = [backdrop, ...planets], forget = gas ? [gfx.bake(gas.bake), gfx.bake(clouds.bake)] : [];
+  if (rings.length) forget.push(gfx.bake(bakeGrain)); // their rocks', where no stone is
   for (const body of kept) {
     forget.push(gfx.bake(body.bake)); // its noise, drawn once: enough for a frame's drawing
     yield WAIT;

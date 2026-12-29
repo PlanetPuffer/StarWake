@@ -46,7 +46,7 @@ const OVER = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(posit
 /** A tile of fine grain, one for every stone and its rubble, drawn with the first of them: its slope (x, y) and its height (z). */
 export const grain = new THREE.WebGLRenderTarget(256, 256, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
 let grainMaterial = null;
-function bakeGrain(renderer) {
+export function bakeGrain(renderer) {
   if (renderer.properties.get(grain).__webglFramebuffer !== undefined) return;
   grainMaterial ??= new THREE.ShaderMaterial({
     depthTest: false, vertexShader: OVER,

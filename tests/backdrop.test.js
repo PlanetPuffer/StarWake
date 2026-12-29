@@ -97,7 +97,7 @@ test('a sector bakes its sky and planets once as it loads, whatever is drawn aft
   view.redraw();
   const drawn = renderer.draws.filter((d) => d.target.texture.type === THREE.HalfFloatType); // (the rest are its stones')
   assert.equal(drawn.length, 6 * bodies, 'not one map each');
-  assert.equal(baked.length, bodies + STONES, 'a lost context would leave one black');
+  assert.equal(baked.length, bodies + STONES + (sim.plan.planets.some((p) => p.rings) ? 1 : 0), 'a lost context would leave one black');
   const maps = new Set(drawn.map((d) => d.target));
   assert.equal(maps.size, bodies);
   let freed = 0;

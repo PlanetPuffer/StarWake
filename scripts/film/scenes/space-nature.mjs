@@ -20,9 +20,9 @@ function field(env, stuff, nth, from, ship = 'gunship') {
 /** A way in curves past the field's great rocks from `rock`: clear of each by its own radius and more. */
 function through(speed = 95) {
   const star = v(...sim.plan.star.pos).sub(rock.pos).normalize(), all = sim.asteroids.filter((a) => a.alive && a.satellite === null), from = rock.pos.clone().addScaledVector(star, rock.radius + 30);
-  const near = all.filter((a) => a.pos.distanceTo(from) < 620 && a.pos.distanceTo(from) > 120), across = v(0, 0, 0);
-  for (const a of near) across.addScaledVector(a.pos.clone().sub(from).normalize(), a.radius);
-  across.setY(across.y * 0.3).normalize(); // toward where most of them are
+  // the way out of there with the most rock beside it
+  const beside = (way) => all.reduce((n, a) => { const off = a.pos.clone().sub(from), on = off.dot(way); return n + (on > 60 && on < 680 && off.addScaledVector(way, -on).length() < 60 + 2.5 * a.radius ? a.radius : 0); }, 0);
+  const across = Array.from({ length: 144 }, (_, i) => v(0, 0, 1).applyAxisAngle(v(1, 0, 0), ((i % 4) - 1.5) * 0.25).applyAxisAngle(v(0, 1, 0), Math.floor(i / 4) * (Math.PI / 18))).sort((p, q) => beside(q) - beside(p))[0];
   from.addScaledVector(across, -120);
   const solid = [...sim.asteroids.filter((a) => a.alive).map((a) => [a.pos, a.radius]), ...sim.hulks.map((h) => [h.pos, h.radius])];
   const points = Array.from({ length: 260 }, (_, i) => from.clone().addScaledVector(across, (i / 20) * speed).add(v(0, 22 * Math.sin(i / 26), 0)).addScaledVector(star, 26 * Math.sin(i / 34)));
