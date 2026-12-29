@@ -27,13 +27,13 @@ export const BY_CLOCK = Infinity;
 export const FOLLOWS = 6;
 /**
  * A squad left to the base: s from its dropship's coming through till it drives, and then till the base has settled it. Till then it takes so much of the tower: `most` of it with nothing in its way, and the less the more stands guard (`past`: where a guard of `unit / past` halves
- * it, `unit` what each dropship is of the attack's force), and one that stood at it as you left, `tower` more. Below, too, one nobody fights drives on to the tower, and its dropship over it: with that yet it is a whole squad, whatever is left of its vehicles.
+ * it, `unit` what each dropship is of the attack's force), and one that stood at it as you left, `tower` more. Below, too, one nobody fights drives on to the tower, and its dropship over it: with that yet it is a whole squad, whatever is left of its vehicles. No two go alike: each takes so many times its share as is drawn within `luck`.
  */
-export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: 0.75, past: 0.06 });
+export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: Object.freeze({ assault: 0.75, siege: 0.55 }), past: 0.06, luck: Object.freeze([0.5, 1.5]) });
 /** Of the cruiser's shots while you are above, how many a base stops by its guns alone: `most` of them where it stands guard as one with everything built (`guard`), as measured below with nobody firing; and how many a dome that stands takes of the rest. */
 export const SHOTS_STOPPED = Object.freeze({ most: 0.5, guard: 81, dome: 0.5 });
-/** The base's rigs mend the tower while you are above as they do below (groundcrew.js BASE_REPAIR): once it is `under` that a charge gives it `tower` of its hull, one charge each `every` s, the drive and the setting up with it. */
-export const MENDS = Object.freeze({ under: BASE_REPAIR.towerUnder, tower: BASE_REPAIR.tower, every: BASE_REPAIR.most + 3 });
+/** The base's rigs mend the tower while you are above as they do below (groundcrew.js BASE_REPAIR): once it is `under` that a charge gives it `tower` of its hull, one each `every` s, the drive and the setting up with it. It `costs` so many: the others go to the guns and the wall. */
+export const MENDS = Object.freeze({ under: BASE_REPAIR.towerUnder, tower: BASE_REPAIR.tower, every: BASE_REPAIR.most + 3, costs: 2 });
 /** Their cruiser is so many times as tough as in an attack in space alone: it stands over the whole fight, not over its end. */
 export const CRUISER_HOLDS = 1.8;
 const SQUAD = 3;
@@ -79,9 +79,9 @@ function brokenBy(both, base, units, draw, guard) {
 export function createGroundAlone(both, { emit, broken, withYou }) {
   const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
   function settle(d) {
-    const base = now(), on = guard(), keys = brokenBy(both, base, loadLeft(d), rng(`squad ${d.n}`), on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + ALONE.past * guardOf(base, on));
+    const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...ALONE.luck), keys = brokenBy(both, base, loadLeft(d), draw, on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + ALONE.past * guardOf(base, on));
     broken.push(...keys);
-    both.tower = Math.max(0, both.tower - ALONE.most * through * (d.hull > 0 ? 1 : loadLeft(d)) - (atTower(d) ? ALONE.tower : 0));
+    both.tower = Math.max(0, both.tower - ALONE.most[both.size] * through * luck * (d.hull > 0 ? 1 : loadLeft(d)) - (atTower(d) ? ALONE.tower : 0));
     d.at = 'gone';
     emit({ type: 'squadAlone', stopped: keys.length === 0 && !atTower(d) });
   }
@@ -91,7 +91,7 @@ export function createGroundAlone(both, { emit, broken, withYou }) {
     if (both.mends > 0 || both.tower >= MENDS.under) return;
     const { spots } = now(), [at, left] = Object.entries(both.rigs).filter(([at]) => !spots[at].broken).sort((a, b) => b[1] - a[1])[0] ?? [];
     if (!left) return;
-    both.rigs[at]--;
+    both.rigs[at] = Math.max(0, left - MENDS.costs);
     both.mends = MENDS.every;
     both.tower = Math.min(1, both.tower + MENDS.tower);
   }
