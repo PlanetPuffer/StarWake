@@ -632,3 +632,14 @@ In a squadron sector with a wing of three (`tests/tools/bossquarry.mjs`, 8 seeds
 | The same: its hull left | 80, 71, 71% | 100, 98, 99% |
 | Average hands, with the wing / alone | 116 s / 146 s | 86 s / 123 s |
 | Good hands, with the wing / alone | 94 s / 102 s | 77 s / 92 s |
+
+## More ways to attack, and the fourth (29 December)
+
+Built as §5 and "The fourth, and its warship" now say: the drill, those that clamp on, a fallen command drone's wing changing hands, the fourth's rounds
+and the warship with its four attacks. Tests: `tests/swarmattacks.test.js`, `tests/swarmfourth.test.js`. Film: `npm run film -- swarm-fourth <out> --sound`.
+
+- **Its warship's drive** reckons with a mark that cruises on, never with a boost: of six drives from each of four places, one who holds still is hit by all,
+  one who cruises across by 17 of 24 (none from beyond 460), one who boosts one way across by none.
+- **Own hull at stake**, damage at 0.6 as average hands take it, nine fights each: rail, pulse and half upgraded win all at sectors 5, 8 and 12; the stock ship 8, 3 and 2.
+- **A frame on High**, ratio 2: 6.2 ms with the warship whole and its side lit, 8.7 the wall, 8.4 the cage (`npm run gpuframe -- --scenes swarmship,swarmwall,swarmcage`).
+- **Open:** the fight no longer fits the 60 s of `tests/bosstime.test.js` for the pilot who never dodges (§10).
