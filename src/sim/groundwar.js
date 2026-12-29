@@ -72,7 +72,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   /** How far along its own way what stands at `u` is, for army `a`. */
   const on = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u);
 
-  const squads = createSquads({ field, armies, rng: rng.fork('squads'), on, bars(a) { const p = goal(a); return p?.gun?.alive ? p.gun : p?.bunker?.alive ? p.bunker : null; }, walked: field.road !== null }), exchanges = createExchanges({ armies, rng: rng.fork('exchanges'), now: () => sim.time });
+  const squads = createSquads({ field, armies, rng: rng.fork('squads'), on, bars(a) { const p = goal(a); return p?.gun?.alive ? p.gun : p?.bunker?.alive ? p.bunker : null; }, passed, walked: field.road !== null }), exchanges = createExchanges({ armies, rng: rng.fork('exchanges'), now: () => sim.time });
 
   // ---------- the two armies ----------
 
@@ -127,6 +127,13 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   }
   /** Whether `a` has no squad to come, by the road or in the air. */
   const last = (a) => a.forces.left === 0 && drops.aboard(a) === 0;
+  /** With nobody to come on either side, the nearest of the other army's that has got by whoever of `a` is `u` along its way, or null: or the last of each could take the same place from one another for good. */
+  function passed(a, u) {
+    if (!a.forces || !a.foe.forces || !last(a) || !last(a.foe)) return null;
+    let best = null, most = -Infinity;
+    for (const v of a.foe.driven.list) { const w = on(a, along(v.ship)); if (v.ship.alive && w < u && w > most) [best, most] = [v.ship, w]; }
+    return best;
+  }
   /** …and no vehicle left that can break a post: a flak tank or a heavy one by itself takes nothing, nor does a crawler with its guard. */
   const spent = (a) => last(a) && !a.driven.list.some((v) => v.ship.alive && JOBS[v.kind].length > 0);
 

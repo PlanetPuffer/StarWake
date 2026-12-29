@@ -5584,6 +5584,29 @@ export const SCENARIOS = {
       ];
     },
   },
+  groundfront: {
+    describe: "The front line as a battle won or lost (Tab+PgUp; --gpu --fonts --sheet), with the display: as you come down on it, a dropship of theirs from 300, 150 and 60 up, one of yours, a place that falls, and the end won and lost with the gate",
+    sheet: { columns: 3, kb: 1200 },
+    steps: ({ side, sector }) => {
+      const own = `const sw = starwake, { sim } = sw, g = sim.groundFight, { at } = g.field, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor,
+        on = (u, v, up) => { const x = at.x(u, v), z = at.z(u, v); return new V(x, sim.terrain.surfaceAt(x, z) + up, z); }, F = (g.armies[0].fore + 1200 - g.armies[1].fore) / 2,
+        look = (from, to, frames = 20) => { for (let i = 0; i < frames; i++) { f.position.copy(from); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } },
+        till = (cond, most) => { for (let i = 0; i < most * 60 && !cond(); i++) { f.position.copy(on(F - 200, 0, 300)); f.velocity.set(0, 0, 0); sw.advance(1 / 60); } if (!cond()) throw new Error('it never came'); },
+        ship = (hers) => g.landings.find((k) => k.ship.alive && Boolean(k.ship.friendly) !== hers)?.ship, low = (hers) => { const s = ship(hers); return s && s.flight.position.y - sim.terrain.surfaceAt(s.flight.position.x, s.flight.position.z) < 26; }`;
+      const run = (body) => ({ call: `(() => { try { ${own}; ${body}; } catch (e) { return 'FAIL: ' + e.message; } return 'ok'; })()` });
+      const battle = () => [{ call: `(() => starwake.groundWar('push', ${Math.max(5, sector ?? 5)}) ? 'ok' : 'FAIL')()` }, { wait: 400 }, ...invincible];
+      const near = (hers, back, up) => run(`const q = ship(${hers}).flight.position, u = at.u(q.x, q.z), v = at.v(q.x, q.z); look(on(u ${hers ? '-' : '+'} ${back}, v * 0.5, ${up}), q, 2)`);
+      const ends = (won) => run(`const a = g.armies[${won ? 1 : 0}]; till(() => { a.forces.left = 0; for (const v of a.driven.list) if (v.ship.alive) v.ship.alive = false; return g.over !== null; }, 60)`);
+      return [
+        ...launchRun(side, sector), ...battle(), FRAMES(60), { shot: '1-start', say: 'As you come down on it' },
+        run('till(() => low(true), 200)'), near(true, 420, 300), { shot: '2-lands-300', say: 'A dropship of theirs, from 300 up' }, near(true, 260, 150), { shot: '3-lands-150', say: 'From 150' }, near(true, 110, 60), { shot: '4-lands-60', say: 'From 60' },
+        run('till(() => low(false), 300)'), near(false, 120, 60), { shot: '5-yours', say: 'One of yours, from 60 up' },
+        run('const held = () => g.places.filter((p) => p.side === g.yours).length, was = held(); for (const p of g.places) if (p.side === g.theirs && p.n === was) for (const e of [p.gun, p.bunker]) if (e) e.alive = false; till(() => held() !== was, 300); look(on(F - 260, 0, 150), on(F + 60, 0, 0), 40)'), { shot: '6-falls', say: 'A place falls' },
+        ends(true), run('look(on(F - 260, 0, 150), on(F + 100, 0, 60), 120)'), { shot: '7-won', say: 'Won' },
+        ...battle(), FRAMES(300), ends(false), run('look(on(F - 260, 0, 150), on(F + 100, 0, 60), 120)'), { shot: '8-lost', say: 'Lost' },
+      ];
+    },
+  },
   groundwalker: {
     describe: 'The great walker that leads their army (Tab+PgUp; --gpu --sheet; WALKER=siege|keep|gantry): out of the haze, its line on your tanks and its strike, you at its knees with the battle behind, its end and what their army does',
     sheet: { columns: 2, kb: 1100 },

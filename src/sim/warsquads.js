@@ -2,7 +2,7 @@
 // way each of it finds over the torn ground (gen/battleways.js), and what it is about: it drives up, holds behind what cover there is while another goes on,
 // then rushes on and stops again, or gives ground. Some go round by a flank, the hurt back off, and one whose way is barred looks for another.
 import { STRIP } from '../gen/battlefield.js';
-import { through } from '../gen/battleways.js';
+import { WAY, through } from '../gen/battleways.js';
 import { leftOf } from './vehicles.js';
 
 /** Where a squad's tanks and its third stand: so far `back` from its foremost, so far to one `side`. */
@@ -40,8 +40,8 @@ const TRIES = 14;
 const FALLEN = 24;                                 // the last so many that fell here are driven round
 const LIES = 9;
 
-/** The squads of a battle's `armies` over `field` (battlefield.js): `rng` their own stream, `on(a, u)` how far along its way what stands at `u` is for army `a`; `bars(a)` the gun or bunker that keeps the place it is to take from falling, or null; `walked`: a great walker has the strip's wide side to itself. */
-export function createSquads({ field, armies, rng, on, bars = () => null, walked = false }) {
+/** The squads of a battle's `armies` over `field` (battlefield.js): `rng` their own stream, `on(a, u)` how far along its way what stands at `u` is for army `a`; `bars(a)` the gun or bunker that keeps the place it is to take from falling, or null; `passed(a, u)` with nobody to come on either side, the nearest of the other army's that has got by whoever is `u` along its way, or null; `walked`: a great walker has the strip's wide side to itself. */
+export function createSquads({ field, armies, rng, on, bars = () => null, passed = () => null, walked = false }) {
   const { at, ways } = field, fallen = [], stands = [];
   const uAt = (a, along) => (a.way > 0 ? along : on(a, along)); // (it is its own way back)
   const place = (v) => { const { x, z } = v.ship.flight.position; v.war.v = at.v(x, z); v.war.u = on(v.war.squad.a, at.u(x, z)); };
@@ -141,12 +141,16 @@ export function createSquads({ field, armies, rng, on, bars = () => null, walked
     stands.push(...fallen);
     for (const o of armies) for (const e of o.driven.list) if (e !== v && e.ship.alive && Math.hypot(e.war.v - v.war.v, uAt(o, e.war.u) - uAt(a, v.war.u)) < 140) stands.push({ u: uAt(o, e.war.u), v: e.war.v, r: BARRED.room });
     const came = v.lane.points.slice(Math.max(v.exits, v.next - BARRED.keeps), v.next), lane = wayOn(a, v.war, v.war.u, v.war.v, stands, came);
-    if (!lane) return;
-    v.lane = lane;
-    v.next = came.length + 1;
-    v.exits = 0;
-    v.war.next = 0;
+    if (lane) sets(v, lane, came);
   }
+
+  /** …and a way back for `far` units from where it stands, whichever it came by. */
+  function wayBack(a, v, far) {
+    const back = ways.path(-a.way, uAt(a, v.war.u), v.war.v, () => inward(v.war.v), fallen)?.slice(1, 2 + Math.ceil(far / (2 * WAY))).reverse(), lane = back && wayOn(a, v.war, v.war.u, v.war.v, fallen, back);
+    if (lane) sets(v, lane, back);
+  }
+  /** `v` is on `lane` from now on, where it stands, with `came` behind it. */
+  const sets = (v, lane, came) => { v.lane = lane; v.next = came.length + 1; v.exits = v.war.next = 0; };
 
   /** How far ahead of `v` the nearest of the other army is, of those not far aside: Infinity with none. */
   function foeAhead(a, { war }) {
@@ -166,13 +170,14 @@ export function createSquads({ field, armies, rng, on, bars = () => null, walked
     squad.left = left;
     for (const v of squad.all) v.war.late = rng.range(0, order === 'rush' ? RUSH.late : STOPS);
   }
-  /** `squad` has gone by the gun or bunker that still holds the place, too far aside to fire at it: it gives ground, and then crosses to it (`turned`). */
-  function turns(a, squad, stand) {
-    const { x, z } = stand.flight.position;
-    squad.turns = inward(at.v(x, z));
+  /** `squad` is `over` so far past where it is to go: it gives ground, and then crosses to `mark` (`turned`): the gun or bunker that still holds the place, too far aside to fire at, or one of theirs that got by; with none, to the open place, where it stood across. */
+  function turns(a, squad, mark, over) {
+    squad.turns = mark ? inward(at.v(mark.flight.position.x, mark.flight.position.z)) : squad.across;
     squad.stuck = 0;
     squad.came = -Infinity;
-    begin(squad, 'yield', Math.min(PASSED.most, (PASSED.aside * Math.abs(squad.turns - squad.across) + PASSED.room) / (BACKS.speed * squad.all[0].st.speed)));
+    const far = Math.max(0, over) + PASSED.aside * Math.abs(squad.turns - squad.across) + PASSED.room;
+    for (const v of squad.all) if (v.ship.alive) wayBack(a, v, far);
+    begin(squad, 'yield', Math.min(PASSED.most, far / (BACKS.speed * squad.all[0].st.speed)));
   }
   function turned(a, squad) {
     const to = squad.turns;
@@ -200,10 +205,16 @@ export function createSquads({ field, armies, rng, on, bars = () => null, walked
     squad.across = across / n;
     squad.lead = tanks ? lead / led : Infinity;
     squad.left -= dt;
-    const past = tanks > 0 && !fights && squad.order === 'drive' && gone > a.limit - PASSED.short ? bars(a) : null;
+    let mark = null, over = gone - a.limit, past = false;
+    if (led > 0 && !fights && squad.order === 'drive') {
+      mark = bars(a);
+      past = over > (mark ? -PASSED.short : PASSED.room);
+      const by = mark ? null : passed(a, gone);
+      if (by) { mark = by; past = true; over = gone - on(a, at.u(by.flight.position.x, by.flight.position.z)); }
+    }
     squad.stuck = past && gone < squad.came + PASSED.by ? squad.stuck + dt : 0;
     if (squad.stuck === 0) squad.came = gone;
-    if (squad.stuck > PASSED.after) turns(a, squad, past);
+    if (squad.stuck > PASSED.after) turns(a, squad, mark, over);
     else if (squad.order === 'drive') { if (fights) begin(squad, 'hold', rng.range(...HOLDS)); }
     else if (squad.left > 0) return true;
     else if (squad.turns !== null) turned(a, squad);
@@ -223,10 +234,13 @@ export function createSquads({ field, armies, rng, on, bars = () => null, walked
     return true;
   }
 
-  /** Whether one of its squad backs off from a barred way, close by: then whoever trails goes back too, or they could not. */
+  /** Whether one of its squad backs off from a barred way, close by, or any squad's gives ground to turn (`turns`): then whoever trails goes back too, or they could not. */
   function comeBack(v) {
-    const { all } = v.war.squad;
-    for (let i = 0; i < all.length; i++) if (all[i] !== v && all[i].ship.alive && all[i].war.backs > 0 && Math.hypot(all[i].war.u - v.war.u, all[i].war.v - v.war.v) < CLOSE + BARRED.by) return true;
+    const { squad } = v.war, { list } = squad.a.driven;
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i], turning = o.war.squad.order === 'yield' && o.war.squad.turns !== null;
+      if (o !== v && o.ship.alive && !TRAILS[o.kind] && (turning || (o.war.squad === squad && o.war.backs > 0)) && Math.hypot(o.war.u - v.war.u, o.war.v - v.war.v) < CLOSE + BARRED.by) return true;
+    }
     return false;
   }
 
@@ -280,13 +294,13 @@ export function createSquads({ field, armies, rng, on, bars = () => null, walked
     }
     const before = war.scrapes[war.next - 1];
     war.dug = Boolean((s && Math.hypot(s.x - p.x, s.z - p.z) < 14) || (before && Math.hypot(before.x - p.x, before.z - p.z) < 14));
-    if (war.u >= a.limit || foeAhead(a, v) < STAND_OFF.vehicle) return halts(v);
     const trails = TRAILS[v.kind] ?? (v.kind === 'shield' && squad.lead === Infinity ? ALONE : undefined);
+    if (trails && comeBack(v)) return -BACKS.speed;
+    if (war.u >= a.limit || foeAhead(a, v) < STAND_OFF.vehicle) return halts(v);
     if (!trails && v.aim?.e.alive && v.aim.kind === 'stand') { const q = v.aim.e.flight.position; if (on(a, at.u(q.x, q.z)) - war.u < STAND_OFF.stand) return halts(v); }
     war.late -= dt;
     let times = a.fore - war.u > BEHIND ? UP_TO : 1;
     if (trails && shutsIn(v)) return moves(v, times);
-    if (trails && comeBack(v)) return -BACKS.speed;
     if (trails && squad.lead === Infinity) return a.alone || war.u < a.fore - trails ? moves(v, times) : halts(v); // (its tanks are gone: behind anyone's, or on by itself where the army has no more)
     const off = war.u + war.back - squad.lead;
     if (trails) return off > STATION.off || war.u > a.fore - trails * 0.5 ? halts(v) : moves(v, off < -STATION.off ? times * STATION.quick : times);

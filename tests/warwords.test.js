@@ -26,7 +26,7 @@ test('a whole battle is told so: the start, every wave of theirs, the dropships,
   for (const [role, side] of [['attack', 'compact'], ['defend', 'hegemony']]) {
     const sim = warSim({ role, side, sector: 8, seed: 3, forces: null }), said = [];
     sim.invincible = true;
-    for (let i = 0; i < 700 / DT && !(sim.groundFight.over && sim.gate); i++) {
+    for (let i = 0; i < 1100 / DT && !(sim.groundFight.over && sim.gate); i++) {
       sim.player.flight.position.set(0, 1100, 0);
       sim.step(DT, controls(sim));
       for (const ev of sim.drainEvents()) if (ev.type === 'callout') said.push({ t: sim.time, text: ev.text });
