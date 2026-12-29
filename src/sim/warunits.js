@@ -4,11 +4,11 @@ import { onField } from '../gen/shipkit/vehicles.js';
 import { planVehicle } from '../gen/shipplan.js';
 import { createDamageable } from './damage.js';
 import { FRONT_PLACES, FRONT_WIN, frontPay } from './fronts.js';
-import { BUNKER, LARGER } from './groundwar.js';
+import { BUNKER, LARGER, theirForce } from './groundwar.js';
 import { VEHICLES } from './vehicles.js';
 import { CRAWLER } from './warcrawler.js';
-import { WORTH, worthOf } from './warend.js';
-import { SQUAD, forcesOf } from './warforces.js';
+import { forceOf, worthOf } from './warend.js';
+import { forcesOf } from './warforces.js';
 
 /** The page of the battle. */
 export const FRONT_PAGE = 'frontline';
@@ -24,8 +24,8 @@ export const unitHull = (id) => ({ bunker: BUNKER, crawler: CRAWLER }[WAR_UNITS[
 /** What page `id` pays, in points, in the attacks of sector `k`: the battle all of it, a unit its share of their force. */
 export function unitPoints(id, k) {
   if (id === FRONT_PAGE) return 10 * frontPay(k);
-  const { theirs, drops } = forcesOf('attack', k), [, , posts] = FRONT_PLACES.attack, sum = (list) => list.reduce((n, of) => n + of, 0);
-  const force = SQUAD * sum(theirs) + WORTH.dropship * sum(theirs.map((squads, w) => (w > 0 ? Math.min(squads, drops?.theirs ?? 0) : 0))) + posts * (WORTH.gun + WORTH.bunker);
+  const [, , posts] = FRONT_PLACES.attack;
+  const force = forceOf(theirForce(forcesOf('attack', k), posts, id === 'commandcrawler' ? Math.max(k, CRAWLER.from) : k)); // (its own page is reckoned where there is one)
   return Math.round((10 * frontPay(k) * (1 - FRONT_WIN) * worthOf(WAR_UNITS[id][0])) / force);
 }
 

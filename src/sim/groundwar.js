@@ -1,7 +1,7 @@
 // Two armies over a strip of ground (the ground war design, §2 and §3): five places, each held by a side, squads of three that
 // drive up between them, fire, are hit and burn, and take a place once its guns are gone.
 // The ground itself is gen/battlefield.js; how a squad moves is warsquads.js, who fires when warexchange.js; how a vehicle drives, aims and fires is vehicles.js, handed here what a battle asks
-// of it. When squads come is warforces.js, how it ends warend.js. Behind a debug key so far: it pays nothing.
+// of it. When squads come is warforces.js, how it ends warend.js. Dealt into runs by fronts.js.
 import { createRng } from '../core/rng.js';
 import { APART, PLACES, STRIP } from '../gen/battlefield.js';
 import { hostile } from './sides.js';
@@ -13,7 +13,7 @@ import { createWarAir } from './warair.js';
 import { createWarDrops } from './wardrops.js';
 import { createForces, forcesOf, stageOf } from './warforces.js';
 import { createReckoning, worthOf } from './warend.js';
-import { CRAWLER, createWarCrawlers } from './warcrawler.js';
+import { GUARD, CRAWLER, createWarCrawlers } from './warcrawler.js';
 import { ARMS, YOUR_ARMS, createExchanges } from './warexchange.js';
 import { WAR_WALKER, createWarWalker } from './warwalker.js';
 import { createSquads } from './warsquads.js';
@@ -63,6 +63,17 @@ const KINDS = Object.freeze(['stand', 'vehicle']);
 const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], shield: [], siegegun: KINDS, rack: ['vehicle', 'stand'], greatrockets: [], arcgun: [], flaktank: [] });
 
 const _from = new Vector3(), _way = new Vector3();
+
+/** What their army is made of for a battle's reckoning (warend.js): `counts` their squads and dropships by wave (forcesOf), `posts` the places they hold as it begins; a command crawler and its guard come from CRAWLER.from. */
+export function theirForce(counts, posts, sector) {
+  const { theirs, drops } = counts;
+  return {
+    squads: theirs.reduce((a, b) => a + b, 0),
+    ships: theirs.reduce((n, squads, w) => n + (w > 0 ? Math.min(squads, drops?.theirs ?? 0) : 0), 0),
+    stands: posts * (worthOf('gun') + worthOf('bunker')),
+    others: sector >= CRAWLER.from ? GUARD.reduce((n, [kind]) => n + worthOf(kind), worthOf('crawler')) : 0,
+  };
+}
 
 /**
  * The battle over `field` (gen/battlefield.js): `yours` and `theirs` the two navies, `role` one of FRONT_PLACES. A great walker leads theirs where the field has a road for one. `world`: `{ sim, emit, spent, clear, arms, drawn(side, kind), vehicle(side, hull, x, z, yaw, body, paint), gun(side, x, z, yaw) (a post's flak gun) }` and what createWarAir asks for (its `sector` the place on the curve),
@@ -318,11 +329,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       if (a.prey) { air.lures(); words.say(SAID.ferry); } else air.guards(ship);
     },
   });
-  const reckoning = createReckoning({
-    yours, theirs, squads: counts.theirs.reduce((a, b) => a + b, 0), ships: counts.theirs.reduce((n, squads, w) => n + (w > 0 ? Math.min(squads, counts.drops?.theirs ?? 0) : 0), 0),
-    stands: places.reduce((n, p) => n + (p.side === theirs ? worthOf('gun') + worthOf('bunker') : 0), 0),
-    others: crawlers ? worthOf('crawler') + crawlers.list[1].guard.reduce((n, v) => n + worthOf(v.kind), 0) : 0,
-  });
+  const reckoning = createReckoning({ yours, theirs, ...theirForce(counts, places.filter((p) => p.side === theirs).length, sector) });
   let over = null;
   words.say(SAID[role]);
   if (first) for (const line of SAID.first) words.say(line, false, 4 * APART_BY);
@@ -483,7 +490,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       if (over) { settles(dt); return; }
       hold(dt);
       for (const a of armies) { const n = taken(a) + drops.aboard(a); a.forces.step(dt, n, ARMY - n); }
-      ends();
+      if (sim.player.alive) ends(); // (nothing is decided once you are down)
     },
   };
 }

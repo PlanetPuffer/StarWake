@@ -8,6 +8,8 @@ import { CLEAR_BONUS, FLAWLESS_BONUS, createSim } from '../src/sim/world.js';
 import { BOSSLESS_MAX, SECTOR_CREDITS, advanceRun, createRun, endRun, foldLeg, masteryGained, mergeSummary, restartSector, routeCards, runCredits, sectorOptions } from '../src/sim/run.js';
 import { FRONT_FROM, FRONT_GROUNDS, FRONT_ODDS, FRONT_WAVES, FRONT_WIN, frontOn, frontPay, frontRole } from '../src/sim/fronts.js';
 import { bossPay } from '../src/sim/bosspay.js';
+import { unitPoints } from '../src/sim/warunits.js';
+import { worthOf } from '../src/sim/warend.js';
 import { MOVES } from '../src/sim/campaign.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { fillTerritory } from '../src/sim/territory.js';
@@ -238,6 +240,20 @@ test('shot down in the middle of one, the battle goes on without you: no pay com
   const all = fly(sim, 6);
   assert.deepEqual([sim.groundFight.over, sim.score, sim.gate, all.some(has('sectorClear'))], [null, 5000, null, false]);
   assert.equal(endRun(run, sim, startingProgress(1)).summary.fronts, undefined);
+  for (const p of sim.groundFight.places) p.side = 'compact'; // (your army takes the last of them without you)
+  fly(sim, 3);
+  assert.equal(sim.groundFight.over, null);
+});
+
+test('from sector 8 their command crawler and its guard are paid by their share like all else of theirs, as the guide says', () => {
+  const run = { ...runTo('attack'), leg: 'surface', sector: 8 }, sim = createSim({ ship: shipOf(run), ...sectorOptions(run), sector: { ...sectorOptions(run).sector, number: 8, curve: 8 } }), g = sim.groundFight;
+  const crawler = g.crawlers[1];
+  for (const { ship } of [crawler.v, ...crawler.guard]) {
+    const before = g.reckoning.broken.you;
+    g.fell(ship, 'player');
+    assert.ok(ship.byShare && g.reckoning.broken.you > before, ship.plan.design);
+  }
+  assert.equal(unitPoints('commandcrawler', 8), Math.round((10 * frontPay(8) * (1 - FRONT_WIN) * worthOf('crawler')) / g.reckoning.force));
 });
 
 test('the sector begun again is the same battle, and its fight above is flown again', () => {
