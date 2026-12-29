@@ -6,7 +6,7 @@ import { createRng } from '../../core/rng.js';
 import { FILL, HALLS, LEVEL, LOTS, OUTPOSTS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { lift, spout } from './cliff.js';
-import { GARAGE, hallEnd, liftAt } from '../../gen/garageplan.js';
+import { GARAGE, HALL, hallEnd, liftAt } from '../../gen/garageplan.js';
 import { GARAGE_HIGH, garage } from './garage.js';
 import { berthsIn } from './parked.js';
 import { farGuns, outpost } from './outpost.js';
@@ -114,7 +114,15 @@ function garageLot(c, { level, bay, broken, mending }) {
   within(c, [x, LEVEL + 0.3, z], yaw, () => garage(c, level, bay));
   if (!broken) return;
   const none = () => -1e6, at = (a, b) => [x + a * Math.cos(yaw) + b * Math.sin(yaw), z - a * Math.sin(yaw) + b * Math.cos(yaw)];
-  c.s.wreck(from, (p, q) => LEVEL + 3.4 + h * Math.max(0, 0.2 + 0.42 * Math.sin(p * 0.19 + 1.3) * Math.cos(q * 0.14 + 0.4) + 0.1 * Math.sin(p * 0.8 + q * 0.7))); c.glow.wreck(lit, none); c.vines.wreck(leaves, none);
+  // Its back wall, its two ends and its watch tower stand yet, torn off at uneven heights; what those walls held up between them is down: a floor kept there would hang on nothing.
+  const x1 = hallEnd(level), torn = (p, q) => 0.5 + 0.34 * Math.sin(p * 0.31 + 1.3) * Math.cos(q * 0.27 + 0.4) + 0.12 * Math.sin(p * 0.9 + q * 0.7);
+  c.s.wreck(from, (p, q) => {
+    const dx = p - x, dz = q - z, a = dx * Math.cos(yaw) - dz * Math.sin(yaw), b = dx * Math.sin(yaw) + dz * Math.cos(yaw), t = torn(p, q);
+    if (a < HALL.x && b < -6) return LEVEL + 6 + h * 0.6 * t; // the tower
+    if (b < HALL.back + 2.4 && a < x1 + 3) return LEVEL + 4 + h * 0.72 * t;
+    if (b < HALL.front - 1 && (Math.abs(a - HALL.x + 1.5) < 2.6 || Math.abs(a - x1 - 1.5) < 2.6)) return LEVEL + 4 + h * 0.6 * t;
+    return LEVEL + 3 + (a > lift.x + 16 ? 5 : a > x1 + 5 ? 15 : 11.5) * t; // the piers, the ramp and the gantry's legs; the crane's hook is down
+  }); c.glow.wreck(lit, none); c.vines.wreck(leaves, none);
   for (const [k, [a, b, R]] of [[mid, 6, 12], [mid - 13, -4, 9], [mid + 14, 2, 10], [lift.x, lift.z, 8]].entries()) { const [p, q] = at(a, b); rubble(c, [p, LEVEL + 2.6, q], R, 4.5 + 3 * hash(k, 5), k + 50); }
   const [p, q] = at(mid, -4), [u, v] = at(lift.x - 8, 0);
   c.burns.push([p, LEVEL + 5, q, 40], [u, LEVEL + 4, v, 24]);
