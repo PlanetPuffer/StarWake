@@ -4,21 +4,23 @@ import * as THREE from 'three';
 import { NOISE_GLSL } from '../../../src/render/glsl.js';
 
 let sheets = {};
-/** Four billows on one picture: the lean of each place (x, y), how thick it is, and its height. `kind`: round heads, or torn threads. */
+/** Four billows on one picture: the lean of each place (x, y), how thick it is, and its height. `kind`: round heads, dust, or veils. */
 function billows(renderer, kind) {
   if (sheets[kind]) return sheets[kind].texture;
   const map = sheets[kind] = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 vUv; ${NOISE_GLSL}
     float at(vec2 v) {
       vec2 tile = floor(v * 2.0), c = fract(v * 2.0) * 2.0 - 1.0; vec3 q = vec3(c, tile.x * 7.3 + tile.y * 13.1);
-      ${kind === 'heads' ? `q.xy += 0.22 * vec2(snoise(q * 1.5), snoise(q * 1.5 + 9.0)); float s = 0.0, k = 0.5; vec3 w = q * 1.5; for (int i = 0; i < 5; i++) { s += k * sqrt(abs(snoise(w)) + 0.01); w = w * 2.2 + 5.0; k *= 0.5; }
-      return s * 1.15 + 0.12 - 1.05 * dot(c, c);`
-    : kind === 'dust' ? `q.xy += 0.3 * vec2(snoise(q * 1.1), snoise(q * 1.1 + 9.0)); return fbm(q * 1.5, 7) * 0.9 + 0.5 - 1.25 * dot(c, c);`
-    : `q.xy += 0.35 * vec2(snoise(q * 1.1), snoise(q * 1.1 + 9.0)); float s = fbm(vec3(q.x * 0.9, q.y * 5.0, q.z), 6) * 0.7 + 0.35 * (1.0 - 2.0 * abs(snoise(vec3(q.x * 1.3, q.y * 3.4, q.z + 4.0))));
-      return s + 0.42 - 1.2 * dot(c, c);`}
+      ${kind === 'heads' ? `// a heap of balls, small ones on the great, and a little noise over them
+      q.xy += 0.05 * vec2(snoise(q * 3.0), snoise(q * 3.0 + 9.0)) + 0.02 * vec2(snoise(q * 8.0), snoise(q * 8.0 + 9.0)); float s = 0.0;
+      for (int i = 0; i < 46; i++) { float k = float(i) + tile.x * 61.0 + tile.y * 137.0, a = fract(sin(k * 12.99) * 43758.5) * 6.2832, r = (i < 8 ? 0.42 : 0.72) * sqrt(fract(sin(k * 78.23) * 43758.5)), R = i < 8 ? 0.34 : 0.10 + 0.13 * fract(sin(k * 39.4) * 43758.5);
+        vec2 o = q.xy - r * vec2(cos(a), sin(a) * 0.8); float d = 1.0 - dot(o, o) / (R * R); if (d > 0.0) { float z = R * sqrt(d) + 0.30 * (1.0 - r); s = max(s, z) + 0.05 * min(s, z) * d; } }
+      return s * 1.5 + (0.07 * snoise(q * 4.0) + 0.02 * snoise(q * 11.0)) * smoothstep(0.0, 0.3, s);`
+    : kind === 'dust' ? `return fbm(q * 1.4, 6) * 0.8 + 0.55 - 1.25 * dot(c, c);`
+    : `return fbm(vec3(q.x * 0.8, q.y * 2.6 + 0.5 * snoise(vec3(q.x * 1.2, 0.0, q.z)), q.z), 5) * 0.7 + 0.5 - 1.2 * dot(c, c);`}
     }
-    void main() { float e = 1.0 / 512.0, h = at(vUv), a = smoothstep(0.0, ${kind === 'heads' ? '0.6' : '1.1'}, h); vec2 c = abs(fract(vUv * 2.0) * 2.0 - 1.0); a *= smoothstep(1.0, 0.8, max(c.x, c.y));
-      gl_FragColor = vec4(clamp(0.5 + vec2(h - at(vUv + vec2(e, 0.0)), h - at(vUv + vec2(0.0, e))) * 6.0, 0.0, 1.0), a, clamp(h, 0.0, 1.0)); }` }));
+    void main() { float e = 1.0 / 512.0, h = at(vUv), a = smoothstep(0.0, ${kind === 'heads' ? '0.95' : '1.1'}, h); vec2 c = abs(fract(vUv * 2.0) * 2.0 - 1.0); a *= smoothstep(1.0, 0.8, max(c.x, c.y));
+      gl_FragColor = vec4(clamp(0.5 + vec2(h - at(vUv + vec2(e, 0.0)), h - at(vUv + vec2(0.0, e))) * ${kind === 'heads' ? '9.0' : '5.0'}, 0.0, 1.0), a, clamp(h, 0.0, 1.0)); }` }));
   mesh.frustumCulled = false;
   const was = renderer.getRenderTarget();
   renderer.setRenderTarget(map); renderer.render(mesh, new THREE.OrthographicCamera()); renderer.setRenderTarget(was);

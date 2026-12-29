@@ -5,9 +5,9 @@ import * as THREE from 'three';
 export const CHIP_COLORS = {
   rock: [[0.34, 0.30, 0.26], [0.50, 0.33, 0.20]], ice: [[0.75, 0.86, 0.92], [0.30, 0.52, 0.66]], metal: [[0.30, 0.26, 0.24], [0.62, 0.62, 0.64]], carbon: [[0.15, 0.145, 0.15], [0.28, 0.25, 0.22]],
 };
-/** A chip's shape: a small ball knocked flat on a few sides (80 faces). */
-function chip() {
-  const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, v = new THREE.Vector3(), cuts = [];
+/** A chip's shape: a small ball knocked flat on a few sides (20 faces, or 80 for blocks). */
+function chip(detail) {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, v = new THREE.Vector3(), cuts = [];
   for (let i = 0; i < 7; i++) { const z = 1 - (2 * (i + 0.5)) / 7, a = i * 2.4, s = Math.sqrt(1 - z * z); cuts.push([new THREE.Vector3(s * Math.cos(a), z, s * Math.sin(a)), 0.55 + 0.3 * ((i * 0.618) % 1)]); }
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); let k = 1; for (const [n, far] of cuts) k = Math.min(k, far / Math.max(v.dot(n), 0.05)); v.multiplyScalar(k); p.setXYZ(i, v.x, v.y * 0.72, v.z * 0.9); }
   g.deleteAttribute('uv'); g.computeVertexNormals();
@@ -19,8 +19,8 @@ const TURN = 'mat3 turnBy(vec3 a, float t) { float s = sin(t), c = cos(t), k = 1
  * `n` chips of `stuff`: `at` ([x, y, z, size]) for each, its place, or its place in a box that goes with the camera (`wrap`
  * as wide), which `where` (GLSL: `p` its place, `size`; the uniforms of `more`) may bend. Placed about `gfx`'s camera and clear of `ship()`.
  */
-export function createChips(n, stuff, at, { gfx, ship, far = 260, wrap = 0, where = '', more = {} }) {
-  const g = new THREE.InstancedBufferGeometry().copy(chip()), place = new Float32Array(n * 4), own = new Float32Array(n * 4);
+export function createChips(n, stuff, at, { gfx, ship, far = 260, wrap = 0, where = '', more = {}, detail = 0 }) {
+  const g = new THREE.InstancedBufferGeometry().copy(chip(detail)), place = new Float32Array(n * 4), own = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { place.set(at(i), i * 4); own.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4); }
   g.setAttribute('aAt', new THREE.InstancedBufferAttribute(place, 4)); g.setAttribute('aOwn', new THREE.InstancedBufferAttribute(own, 4));
   g.instanceCount = n;

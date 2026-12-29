@@ -31,7 +31,7 @@ const SKINS = {
     rock: `vec3 bed = mask < 0.33 ? vec3(0.46, 0.38, 0.30) : mask < 0.6 ? vec3(0.36, 0.33, 0.31) : mask < 0.82 ? vec3(0.42, 0.25, 0.17) : vec3(0.58, 0.53, 0.46); col = bed * (0.28 + 1.0 * tone); rough = 0.92;`,
     ice: `vec3 clear = vec3(0.16, 0.40, 0.56); col = mix(clear, vec3(0.80, 0.88, 0.93), mask); col = mix(vec3(0.92, 0.97, 1.0), col, 0.4 + 0.6 * tone); rough = mix(0.08, 0.7, mask); through = mix(vec3(0.02, 0.22, 0.44), vec3(0.02, 0.08, 0.14), mask) * (0.45 + 0.4 * (1.0 - tone) + 2.2 * (1.0 - crack));`,
     metal: `col = mix(vec3(0.17, 0.175, 0.19), vec3(0.76, 0.77, 0.80), mask * (0.4 + 0.95 * tone)); col = mix(col, vec3(0.30, 0.15, 0.08), (1.0 - mask) * smoothstep(0.55, 0.8, tone) * 0.6); rough = mix(0.62, 0.40, mask); steel = mix(0.4, 0.95, mask);`,
-    carbon: `col = mix(vec3(0.04, 0.042, 0.05), vec3(0.19, 0.19, 0.205), tone * tone); col = mix(col, vec3(0.26, 0.21, 0.17), mask * 0.7); rough = mix(0.32, 0.6, tone); steel = 0.25;`,
+    carbon: `col = mix(vec3(0.07, 0.072, 0.082), vec3(0.32, 0.32, 0.34), tone * tone); col = mix(col, vec3(0.26, 0.21, 0.17), mask * 0.7); rough = mix(0.32, 0.6, tone); steel = 0.25;`,
   },
   A: {
     rock: `vec3 heart = tone < 0.5 ? mix(vec3(0.22, 0.10, 0.06), vec3(0.60, 0.33, 0.17), tone * 2.0) : mix(vec3(0.60, 0.33, 0.17), vec3(0.84, 0.74, 0.58), tone * 2.0 - 1.0); col = mix(mix(vec3(0.08, 0.07, 0.065), vec3(0.30, 0.27, 0.24), tone), heart, mask); rough = mix(0.95, 0.42, mask);`,
@@ -45,12 +45,12 @@ const COMET_SKIN = {
   C: `col = mix(mix(vec3(0.04, 0.038, 0.037), vec3(0.17, 0.155, 0.14), tone), vec3(0.76, 0.86, 0.92), mask); rough = mix(0.95, 0.45, mask); through = vec3(0.12, 0.32, 0.42) * mask + vec3(0.02, 0.025, 0.03);`,
   A: SKINS.A.ice.replace('vec3(0.03, 0.27, 0.50) * mask', 'vec3(0.012, 0.018, 0.022) + vec3(0.10, 0.50, 0.72) * mask'),
 };
-// How a stone shows it is worn (`worn`, 0 whole to 1 about to break): the cracks open and go dark, hot deep in; and in
-// each choice something of its own: the crust coming off its heart (A), soot (B), pale fresh breaks along the cracks (C).
+// How a stone shows it is worn (`worn`, 0 whole to 1 about to break): the cracks open and go dark; and in
+// each choice something of its own: the crust coming off its heart (A), soot and heat deep in the cracks (B), pale fresh breaks along the cracks (C).
 const WORN = {
-  B: `float gap = smoothstep(0.02, 0.55 * worn + 0.03, crack + 0.25 * g.z - 0.1); col = mix(col, col * 0.4, worn * smoothstep(0.75, 0.3, shut + 0.3 * tone)); `,
-  C: `float gap = smoothstep(0.0, 0.42 * worn + 0.02, crack); float lip = smoothstep(0.75 * worn + 0.05, 0.3 * worn, crack) * gap; col = mix(col, col * 1.5 + 0.07, lip * step(0.02, worn)); `,
-  A: `float gap = smoothstep(0.02, 0.4 * worn + 0.03, crack + 0.2 * g.z - 0.08); `,
+  B: `float gap = smoothstep(0.02, 0.34 * worn + 0.03, crack + 0.35 * (g.z - 0.5) + 0.12 * (tone - 0.5)), hot = smoothstep(0.4, 1.0, worn) * smoothstep(0.13, 0.0, crack + 0.35 * (g.z - 0.5)); col = mix(col, col * 0.35, worn * smoothstep(0.8, 0.3, shut + 0.4 * tone)); `,
+  C: `float gap = smoothstep(0.0, 0.22 * worn + 0.02, crack + 0.2 * (g.z - 0.5)), hot = 0.0; float lip = smoothstep(0.8 * worn + 0.05, 0.25 * worn, crack + 0.3 * (g.z - 0.5)) * gap; col = mix(col, col * 1.7 + 0.10, lip * step(0.02, worn)); `,
+  A: `float gap = smoothstep(0.02, 0.2 * worn + 0.03, crack + 0.35 * (g.z - 0.5)), hot = 0.0; `,
 };
 
 const PARS = /* glsl */ `
@@ -112,9 +112,9 @@ export function stoneMaterial(renderer, shape, look, stuff, more = {}) {
           totalEmissiveRadiance += through * (0.10 + 0.34 * wrap * wrap + 0.5 * thru + 0.35 * rim);
           float s = step(0.965, fract(sin(dot(floor(vAt * vOwn.w * 5.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453));
           totalEmissiveRadiance += glint * s * smoothstep(120.0, 30.0, length(vViewPosition)) * sun * 0.35 * max(dot(normal, L), 0.0);
-          totalEmissiveRadiance += vec3(1.0, 0.30, 0.06) * (1.0 - gap) * smoothstep(0.35, 1.0, worn) * 1.1 * smoothstep(0.35, 0.0, crack);
+          totalEmissiveRadiance += ${cold ? 'vec3(0.35, 0.75, 1.0)' : 'vec3(1.0, 0.30, 0.06)'} * hot * 1.2;
         }`)
-      .replace('vec3 totalSpecular = reflectedLight.directSpecular', `vec3 totalSpecular = min(reflectedLight.directSpecular, vec3(${stuff === 'metal' ? '0.8' : '0.5'}))`) // (its glint under the glare of a shot)
+      .replace('vec3 totalSpecular = reflectedLight.directSpecular', `vec3 totalSpecular = min(reflectedLight.directSpecular, vec3(${stuff === 'metal' ? '0.55' : '0.5'}))`) // (its glint under the glare of a shot)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight ); directLight.color = mix(directLight.color, vec3(dot(directLight.color, vec3(0.3, 0.5, 0.2))), ${pale.toFixed(2)}) * mix(0.55, 1.0, shut);`))
       .replaceAll('GRAIN', cold ? '0.55' : '1.5');
   };

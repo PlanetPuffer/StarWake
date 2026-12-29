@@ -13,8 +13,9 @@ const page = await buildMockup(join(out, 'mockup.html'), { nebula: process.env.N
 try {
   const tab = await openGame(chrome.browser, page, { size: [1280, 800], ratio: 1 });
   await tab.evaluate(`(() => { for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none'); ${LOOK_FROM} })()`);
-  for (const name of sets) for (const { shot, code } of SETS[name]()) {
+  for (const name of sets) for (const { shot, code, say } of SETS[name]()) {
     const said = await tab.evaluate(`(async () => { const sw = starwake; ${code} })()`);
+    if (say) console.log(say, said);
     if (!shot) continue;
     await tab.waitForTimeout(120);
     writeFileSync(join(out, `${shot}.png`), await tab.screenshot());

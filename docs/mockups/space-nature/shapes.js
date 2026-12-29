@@ -172,7 +172,7 @@ void stone(vec3 d, out float h, out vec3 look) {
   h = egg(d, vec3(1.12, 0.84, 1.0)) * (1.0 + 0.2 * fbm(d * 1.2 + uS, 3));
   float mesa = fbm(d * 1.1 + uS, 3) * 4.0, i = floor(mesa), t = fract(mesa); h += 0.09 * (i + smoothstep(0.4, 0.6, t));
   vec3 a = craters(d * 2.6 + uS, 0.4), b = craters(d * 6.0 + uS, 0.4), s = cells(d * 13.0 + uS); h += a.x * 0.22 + b.x * 0.05 + max(0.0, 0.45 - s.x) * 0.06 * step(0.7, s.z) + 0.014 * fbm(d * 9.0 + uS, 4);
-  float bare = max(smoothstep(0.34, 0.44, t) * smoothstep(0.68, 0.58, t), a.y * 0.9) * smoothstep(-0.3, 0.1, fbm(d * 1.6 + uS + 2.0, 3));
+  float bare = max(smoothstep(0.34, 0.44, t) * smoothstep(0.68, 0.58, t), a.y * 0.9) * smoothstep(-0.02, 0.35, fbm(d * 1.3 + uS + 2.0, 4) + 0.25 * d.y);
   look = vec3(0.5 + 0.35 * fbm(d * 6.0 + uS, 4), clamp(bare, 0.0, 1.0), cracks(d * 2.0 + uS, 0.12));
 }`,
   C: /* glsl */ `

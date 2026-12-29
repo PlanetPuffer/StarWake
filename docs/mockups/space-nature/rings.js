@@ -76,7 +76,7 @@ export function createPlanet(planet, starPos) {
   // Round you, as you come to them, the rings are what they are made of.
   const { gfx } = window.starwake, n = new THREE.Vector3(0, 0, 1).applyQuaternion(ring.quaternion), size = { A: '0.35 + 1.6 * pow(aOwn.x, 5.0)', B: '1.0 + 5.5 * pow(aOwn.x, 4.0)', C: '0.14 + 0.3 * aOwn.x' }[look], thick = { A: 7, B: 14, C: 5 }[look], wide = { A: 420, B: 620, C: 260 }[look];
   const chips = createChips({ A: 3600, B: 2200, C: 3000 }[look], 'ice', () => [Math.random() * wide, Math.random() * wide, Math.random() * wide, 1], {
-    gfx, ship: () => window.starwake.sim.player.flight.position, wrap: wide, far: wide * 0.5,
+    gfx, ship: () => window.starwake.sim.player.flight.position, wrap: wide, detail: look === 'B' ? 1 : 0, far: wide * 0.5,
     where: `vec3 away = p - uHub; float up = dot(away, uUp), over = dot(cameraPosition - uHub, uUp); p += uUp * (-up + (fract(up / uWrap) - 0.5) * 2.0 * ${thick.toFixed(1)}); float out_ = length(p - uHub);
       size = (${size}) * smoothstep(uSpan.x, uSpan.x + 30.0, out_) * smoothstep(uSpan.y, uSpan.y - 30.0, out_);`,
     more: { uHub: { value: new THREE.Vector3(...planet.pos) }, uUp: { value: n }, uSpan: { value: new THREE.Vector3(was.uInner.value, was.uOuter.value, 0) } },
