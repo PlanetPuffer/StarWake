@@ -8,9 +8,9 @@ import { DIGGER, SLAG, SLAG_LONG } from './digger.js';
 import { STARSHIP } from './star.js';
 import { TAU, clamp, hash, mix, plainRock, rockOf, skinOf, stone } from './parts.js';
 
-const AMBER = 0xff8a2a, HOT = 0xff6a1c, RUST = 0xffa050, COLD = 0x7fc4ff, MINE = 0xb8ffb0, WHITE = 0xffffff;
-const rockModel = (name, object) => ({ name, origin: true, unit: 10, radius: 60, pieces: { all: { object } }, pose() {} });
-const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const AMBER = 0xff8a2a, HOT = 0xff6a1c, RUST = 0xffa050, COLD = 0x7fc4ff, MINE = 0xb8ffb0, WHITE = 0xffffff;
+export const rockModel = (name, object) => ({ name, origin: true, unit: 10, radius: 60, pieces: { all: { object } }, pose() {} });
+export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** A great rock that has been bored through: the hole's wall raw, its lip still molten. */
 const bored = () => new THREE.Mesh(rockOf(12, 90, (v, n) => {
   const s = skinOf(v, n), p = [v.x * s * 58, v.y * s * 47, v.z * s * 46], a = Math.atan2(p[1], p[0]), out = Math.hypot(p[0], p[1]), R = 25 + 2.6 * n(Math.cos(a) * 2, Math.sin(a) * 2, 1, 4);
@@ -22,23 +22,23 @@ const bored = () => new THREE.Mesh(rockOf(12, 90, (v, n) => {
 export const ROCKS = [rockModel('bored rock', bored), ...[21, 34, 55].map((seed, i) => rockModel(`rock ${i}`, plainRock(seed, 10, { base: 0x9a8d7e, dark: 0x483f37 }))), rockModel('great rock', () => new THREE.Mesh(rockOf(91, 90, (v, n) => ({ p: v.clone().multiplyScalar(22 * skinOf(v, n)).toArray() })), stone({ base: 0x9a8d7e, dark: 0x483f37, scale: 0.13 }))), rockModel('ore', plainRock(77, 10, { base: 0xff9a40, dark: 0x7a2a08 }))];
 
 /** A point of a boss's drawing in the world. */
-const of = (model, o, p) => on(o, p.map((v) => v * model.unit));
-const ship = (things, fx, at, way, roll = 0, k = 1.3) => { const m = yours(at, way, roll); things.push(m); lit(fx, m, COLD, k); return m; };
-const rock = (things, i, at, size, turn = 0) => things.push({ model: `rock ${i}`, at, scale: size / 100, yaw: turn, pitch: turn * 0.7 });
+export const of = (model, o, p) => on(o, p.map((v) => v * model.unit));
+export const ship = (things, fx, at, way, roll = 0, k = 1.3) => { const m = yours(at, way, roll); things.push(m); lit(fx, m, COLD, k); return m; };
+export const rock = (things, i, at, size, turn = 0) => things.push({ model: `rock ${i}`, at, scale: size / 100, yaw: turn, pitch: turn * 0.7 });
 /** An engine's flame at `p` of the drawing, burning aft. */
-const drive = (fx, model, o, p, r, long, hex = HOT) => { const a = of(model, o, p), w = sub(of(model, o, add(p, [0, 0, 1])), a); put(fx, 'flame', [a, w, r * model.unit, long, hex, 0.8]); put(fx, 'glow', [a, r * model.unit * 1.7, hex, 0.32]); };
+export const drive = (fx, model, o, p, r, long, hex = HOT) => { const a = of(model, o, p), w = sub(of(model, o, add(p, [0, 0, 1])), a); put(fx, 'flame', [a, w, r * model.unit, long, hex, 0.8]); put(fx, 'glow', [a, r * model.unit * 1.7, hex, 0.32]); };
 const diggerFires = (fx, o) => { drive(fx, DIGGER, o, [-15.6, 3, 26], 3, 330); drive(fx, DIGGER, o, [15.6, 3, 26], 3, 330, COLD); for (const x of [-7, 7]) drive(fx, DIGGER, o, [x, -4.6, 22], 2.2, 220); for (const [x, y, z] of [[-3.6, 21, 8], [-1.1, 18.6, 9.4], [-5, 17, 11]]) for (let i = 0; i < 5; i++) put(fx, 'smoke', [of(DIGGER, o, [x + i * 0.6, y + 1 + i * 1.5, z + i * 2.6]), 20 + i * 15, i ? 0x3a3432 : 0x8a4a24, 0.4 - i * 0.07, i + x]); };
 const starFires = (fx, o) => { for (const [x, y, r] of [[0, 3.4, 2.9], [-3.2, -2.2, 2.7], [3.2, -2.2, 2.7], [-11.6, -15.6, 2.4], [11.6, -15.6, 2.4]]) drive(fx, STARSHIP, o, [x, y, y < -9 ? 32.6 : 50], r * 0.9, 240, Math.abs(x) > 9 && x > 0 ? COLD : HOT); };
 const denFires = (fx, o) => { drive(fx, DEN, o, [-17, 9, 52], 6.4, 520); drive(fx, DEN, o, [-13, -13, 51], 5, 440, COLD); drive(fx, DEN, o, [-31, -3, 50], 4.2, 380); };
 /** A tongue of fire from `a` along `way`, `long`, opening to `wide`, falling off toward `sag`: several sheets through each other. */
-function tongue(fx, a, way, long, w0, w1, { side = [1, 0, 0], up = [0, 1, 0], sag = [0, 0, 0], hex = HOT, k = 1.2, sheets = 4, grain = 1.6 } = {}) {
+export function tongue(fx, a, way, long, w0, w1, { side = [1, 0, 0], up = [0, 1, 0], sag = [0, 0, 0], hex = HOT, k = 1.2, sheets = 4, grain = 1.6 } = {}) {
   const d = unit(way);
   for (let s = 0; s < sheets; s++) {
     const t = (s / sheets) * Math.PI, ax = side.map((v, c) => v * Math.cos(t) + up[c] * Math.sin(t) * 0.45);
     put(fx, 'fire', { hex, k: k * (s ? 0.75 : 1), grain, salt: s * 3 + 1, rows: Array.from({ length: 26 }, (_, i) => { const u = i / 25, mid = add(add(a, d, long * u), sag, u * u), w = mix(w0, w1, u ** 0.8) * (1 + 0.12 * Math.sin(u * 17 + s * 2)); return Array.from({ length: 13 }, (_, j) => { const e = j / 6 - 1; return [...add(mid, ax, e * w), (1 - e * e) * (1 - u ** 3) * smooth(0, 0.04, u) * 1.15]; }); }) });
   }
 }
-const spray = (fx, a, way, long, wide, n, size, salt = 0, hex = 0xffa040) => { const d = unit(way); for (let i = 0; i < n; i++) { const u = hash(i, salt), q = [0, 1, 2].map((c) => (hash(i, salt + 2 + c) - 0.5) * 2 * wide * u); put(fx, 'ember', [add(add(a, d, long * u), q), size * (0.4 + 1.2 * hash(i, salt + 7)), i % 4 ? hex : 0xffe6b0, 2.4 * (1 - u * 0.7)]); } };
+export const spray = (fx, a, way, long, wide, n, size, salt = 0, hex = 0xffa040) => { const d = unit(way); for (let i = 0; i < n; i++) { const u = hash(i, salt), q = [0, 1, 2].map((c) => (hash(i, salt + 2 + c) - 0.5) * 2 * wide * u); put(fx, 'ember', [add(add(a, d, long * u), q), size * (0.4 + 1.2 * hash(i, salt + 7)), i % 4 ? hex : 0xffe6b0, 2.4 * (1 - u * 0.7)]); } };
 
 export const SCENES = {
   // ---- the mine digger ----
