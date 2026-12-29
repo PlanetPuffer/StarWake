@@ -4,6 +4,7 @@
 // from its own stream and says where each freighter flies; the world builds, flies and hurts them (see world.js), on
 // the distress call's freighter (distress.js), and the frame settles it (objectives.js).
 import { Vector3 } from 'three';
+import { FREIGHTER_LOOKS } from '../gen/shipkit/freighters.js';
 import { planWaves } from './run.js';
 import { objectiveSizing } from './objectives.js';
 
@@ -41,9 +42,9 @@ export const ATTACK_FROM = Object.freeze(['ahead', 'left', 'right']);
 
 /**
  * An escort sector `s` held by `territory`, of `mix` (`{ kind: 'escort', wing }`), from its own stream `rng` (the
- * sector seed's `convoy` fork): `{ heading, looks, attacks }`. `heading` is the route's first try, an angle round the
+ * sector seed's `convoy` fork): `{ heading, looks, kinds, attacks }`. `heading` is the route's first try, an angle round the
  * up axis (the world turns it until the route is clear of the bodies' heat); `looks`, each freighter's design and
- * livery seed; `attacks`, each `{ at, from, ahead, groups }`: the convoy's progress it comes at (0 to 1; the first
+ * livery seed; `kinds`, how each is drawn (FREIGHTER_LOOKS), both in every convoy; `attacks`, each `{ at, from, ahead, groups }`: the convoy's progress it comes at (0 to 1; the first
  * at 0, held for the fair start), where it comes from (ahead, left, right), how far ahead (FAIR_AHEAD for the first,
  * else ATTACK_AHEAD) and its groups, a wave of the sector's raiders with no field's creatures (the holder's attackers,
  * not the field's), no twist and no rogue raid, its elites, kits and sides as a wave's (see planWaves), each drawn from
@@ -61,7 +62,13 @@ export function planEscort(rng, s, { territory, mix, veterans = 0 }) {
   const attacks = waves.map((groups, w) => (w === 0
     ? { at: 0, from: 'ahead', ahead: FAIR_AHEAD, groups }
     : { at: ATTACK_FIRST + (w - 1) * step, from: rng.pick(ATTACK_FROM), ahead: ATTACK_AHEAD, groups }));
-  return { heading, looks, attacks };
+  return { heading, looks, kinds: kindsOf(rng.fork('kinds')), attacks };
+}
+
+/** How each freighter of a convoy is drawn: one of them unlike the rest. */
+function kindsOf(rng) {
+  const odd = rng.int(0, CONVOY_SIZE - 1), most = rng.int(0, 1);
+  return Array.from({ length: CONVOY_SIZE }, (_, lane) => FREIGHTER_LOOKS[lane === odd ? 1 - most : most]);
 }
 
 /**
