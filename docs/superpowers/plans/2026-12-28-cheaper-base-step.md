@@ -42,3 +42,19 @@ from the same numbers the land is made of) and of what stands on it (`createTops
 Tried and dropped, no gain: three.js's turning and angles written out in the flight step (what is left there is sines and arctangents), and `sim` itself, a dictionary of 224 keys, made fast.
 
 What came of it, the test's own ratios in turn on one machine, the dearest of the eight: 1.92, 2.03, 2.05 before, 1.77, 1.76, 1.79 after.
+
+## The third pass: what V8 makes of it
+
+The four kinds of whole fight the longest files fly (`stepcost.mjs --whole`, which now flies them all, and profiles them too). Most of what was left was no work of the game's: it was the engine's, looking
+fields up the slow way and compiling the same function again, which a profile shows only as time in whoever asked.
+
+| Where it went | Instructions off a siege | What was done |
+|---|---|---|
+| Functions compiled, thrown out at once and compiled again, up to 2,700 times a fight (`far`, `nearestFoe`, `drivable`; in space the enemies' guns). An object made as a module loads, all of whole numbers, is left on an outdated layout for good once another whose fields' names begin the same holds a fraction, and nothing compiled to read it lasts | 17% (in space 8%) | what the step reads of such objects is a constant of its own, or an object of its own shape; `stepcost.mjs --loops` finds them, `tests/steploops.test.js` holds it |
+| The ships of the attack on 19 layouts: what stands, lands, raids or belongs to the base got its fields late, and `tests/shipshape.test.js`, which holds the rest of the game to one, had no such fight | 12% | named in `makeShip` past its literal's 127, one by one, which V8 keeps shared; the test flies the attacks, and a ground battle, and asks V8 itself |
+| `ROLE_STATS[e.role]` looked up by name in eight rounds of all the ships a step | 2%, with the ground of the rigs' ways | the ship has its role's (`stats`) |
+| The way ahead looked at every 8 units, and the forecast of a way out | 3% | asked first how high anything is in the box it lies in, by squares (`basestands.js highestIn`); only what that does not settle is looked at |
+| In space: a beam looks for rocks in a cube round its whole length, a thousand cells, each step | (none on the ground) | the box the line lies in, where only the point it stops at is asked for (`collision.js queryLine`) |
+
+Not to try: the grid kept to the cells anything lies in, for every query (its hash gives 40% of near cells another's key, so what it finds would come in another order, and a sum of pushes with another last bit);
+`sim` made fast by hand (4% at the most, and it is a new layout for every sim); a larger young heap (nothing). Left: the forecasts and the way ahead, some 20% of a fight on the ground, whose answers change every step.
