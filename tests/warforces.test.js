@@ -202,6 +202,7 @@ test('the hull of every vehicle, gun and bunker is so many times as thick by the
 const dry = (...all) => { for (const a of all) Object.defineProperty(a.forces, 'left', { value: 0 }); };
 
 test('with nobody to come on either side what one army hits the other for counts three times, not before', () => {
+  assert.ok(LAST_ONES > 1);
   const sim = warSim({ role: 'attack', forces: null }), g = sim.groundFight, [mine, theirs] = g.armies, own = mine.driven.list[0].ship, tank = theirs.driven.list[0].ship;
   tank.ai.war.dug = own.ai.war.dug = false;
   dry(theirs);
