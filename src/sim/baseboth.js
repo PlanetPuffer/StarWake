@@ -21,7 +21,7 @@ export const bothWaves = (s, size, n = bothDrops(s, size)) => wavesOf(s, size, P
  * The clock of the waves, in s: a dropship `crosses` from where it sets out above to the way down, the first of them, already `begun` that far, `first` s after you arrive; a wave ends `lasts` after it set out, whatever has become of it
  * (`BY_CLOCK`: so much of it stands, for waves.js), and the next sets out a `breath` later: the attack is as long wherever you fight it. `next`: between two of a wave.
  */
-export const PACE = Object.freeze({ crosses: 46, first: 2, begun: 0.35, lasts: Object.freeze({ assault: 84, siege: 88 }), breath: 12, next: 8 });
+export const PACE = Object.freeze({ crosses: 46, first: 2, begun: 0.35, lasts: Object.freeze({ assault: 84, siege: 84 }), breath: 12, next: 8 });
 export const BY_CLOCK = Infinity;
 /** …as waves.js takes it. */
 export const wavesAt = (size) => ({ first: PACE.first, lasts: PACE.lasts[size], breath: [PACE.breath, PACE.breath] });
@@ -31,7 +31,7 @@ export const FOLLOWS = 6;
  * A squad left to the base: s from its dropship's coming through till it drives, and then till the base has settled it. Till then it takes so much of the tower: `most` of it with nothing in its way, and the less the more stands guard (`past`: where a guard of `unit / past` halves
  * it, `unit` what each dropship is of the attack's force), and one that stood at it as you left, `tower` more. Below, too, one nobody fights drives on to the tower, and its dropship over it: with that alone left it is a vehicle more. No two go alike: each takes so many times its share as is drawn within `luck`.
  */
-export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: Object.freeze({ assault: 0.24, siege: 0.19 }), past: 0.005, luck: Object.freeze([0.5, 1.5]) });
+export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: Object.freeze({ assault: 0.255, siege: 0.18 }), past: 0.005, luck: Object.freeze([0.5, 1.5]) });
 /** Of the cruiser's shots while you are above, how many a base stops by its guns alone: `most` of them where it stands guard as one with everything built (`guard`), as measured below with nobody firing; and how many a dome that stands takes of the rest. */
 export const SHOTS_STOPPED = Object.freeze({ most: 0.35, guard: 81, dome: 0.35 });
 /** The base's rigs mend the tower while you are above as they do below (groundcrew.js BASE_REPAIR): once it is `under` that a charge gives it `tower` of its hull, one each `every` s, the drive and the setting up with it. It `costs` so many: the others go to the guns and the wall. */

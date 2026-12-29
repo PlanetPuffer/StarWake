@@ -14,6 +14,7 @@ import { BY_CLOCK, FOLLOWS, baseNow, bothDrops, bothWaves, createGroundAlone, ra
 import { FALLING, comeAfter, createTelling } from './basefight.js';
 import { CAPITAL_ARRIVAL } from './capital.js';
 import { waitOf } from './cruiser.js';
+import { errandGun } from './cruiserwave.js';
 import { ABOVE } from './cruiserabove.js';
 import { createRaiders } from './baseraiders.js';
 import { createShipsUp } from './baseshipsup.js';
@@ -211,8 +212,9 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   /** The cruiser for the record: a shot of its on the way down is still to land. */
   function cruiserAsIs() {
     if (!cruiser) return { due: both.t + both.cruiser.due - clock };
-    if (!cruiser.alive) return cruiser.vital.some((p) => p.alive) || cruiser.shots + cruiser.spoilt >= errand.shots ? { gone: ABOVE.shots[size] } : { down: true };
-    const v = cruiser.volley, shell = v?.shells[0], flying = shell && shell.state !== 'laid', gone = both.cruiser.gone + cruiser.shots + cruiser.spoilt - (flying ? 1 : 0);
+    if (!cruiser.alive && !cruiser.vital.some((p) => p.alive) && cruiser.shots + cruiser.spoilt < errand.shots) return { down: true };
+    if (!cruiser.alive) return { gone: ABOVE.shots[size] };
+    const v = cruiser.volley, shell = v?.shells[0], flying = shell && shell.state !== 'laid', all = errandGun(cruiser).alive ? both.cruiser.gone + cruiser.shots + cruiser.spoilt : ABOVE.shots[size], gone = all - (flying ? 1 : 0); // (with no gun left it has no more shots)
     return {
       here: true, gone, due: flying ? Math.max(0.05, shell.at + shell.travel - v.t) : cruiser.wait + shotFlies(both), every: waitOf(cruiser, ABOVE.every), hull: cruiser.dmg.hull / cruiser.dmg.hullMax,
       parts: Object.fromEntries(cruiser.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), told: Math.max(both.cruiser.told, gone),
@@ -314,7 +316,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
         over = 'won';
         return;
       }
-      if (more && !both?.raiders.length) raiders.next(dt); // (with none of the force left nobody else comes: those that are here are the last of them)
+      if (more && !both?.raiders.length && (!both || up() > 0 || cruiser?.alive)) raiders.next(dt); // (with none of the force left nobody else comes: those that are here are the last of them; nor, in one fought below too, while there is nothing up here for them to fly with)
     },
   };
 }

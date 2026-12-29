@@ -62,6 +62,8 @@ export function leadsLast({ territory, number, you, twist = null }) {
   return you !== 'bloom' && number >= NAVY_FROM ? CRUISER_OF[territory.sides[0]] ?? null : null;
 }
 
+/** One with an errand that is to leave when it is done with it (`errand.out`) is done once its gun is broken too: it is gone so many s later, unless you break it up first. */
+export const DISARMED = 10;
 const HOLDS_AT = Object.freeze({ ease: 0.35, settle: 0.6, turn: 0.12 }); // one with an errand makes for its place at this share of its distance a second, its way changing by this share, and turns so fast (rad/s)
 /** The gun one with an errand fires on what lies below: the Bombard's great gun, or the lens under the Vigil's keel. */
 export const errandGun = (c) => c.parts.find((p) => p.role === 'breech' || p.role === 'keellens');
@@ -83,7 +85,7 @@ export function createWaveCruiser(world) {
   /**
    * The cruiser `design` jumps in from the way of `from` (a direction from the middle; see ring.js wayIn), of wave `wave` (null: of none). Null with a cruiser or a battle here.
    * With a `errand` (basespace.js) it hunts nobody: from `errand.from` it makes for `errand.place` at `errand.pace`, holds there with `errand.up` over it, and fires its gun on
-   * `errand.mark`, the first shot `errand.first` s after it is here, its small guns resting `errand.rests` times as long between their shots; each that lands is `errand.landed(c)`. `errand.every`: s between two of them, where it is not a battle's; `errand.shots`: how many it has, and once the last has gone `errand.out()`.
+   * `errand.mark`, the first shot `errand.first` s after it is here, its small guns resting `errand.rests` times as long between their shots; each that lands is `errand.landed(c)`. `errand.every`: s between two of them, where it is not a battle's; `errand.shots`: how many it has, and once the last has gone, or its gun, `errand.out()`.
    * `errand.again`: it has been here before (baseboth.js): in its place at once, untold, with the `hull` and `parts` (shares, by the part's name; 0: gone) it had. `hull`: so many times as tough. What it is worth is its errand's to say.
    */
   function stand(design, from, { wave = null, palette, errand = null, hull = 1 }) {
@@ -95,6 +97,7 @@ export function createWaveCruiser(world) {
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: design, class: ROLE_STATS[design].class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
+      disarmed: 0, // s since its gun was broken, on an errand
       next: BURN.first, seen: false, turned: false,      // seconds to its lamps' next burn; whether its first charge and its first burn on you have been told
     });
     c.wait = SIEGE.first;
@@ -303,8 +306,10 @@ export function createWaveCruiser(world) {
   /** …and its gun a step on, as stepSiege's: the wait, the warning with its lane lit, a shot that is spoiled, or one that goes down it and lands. */
   function stepErrand(c, dt) {
     const { every = GREAT_GUN.every, shots = Infinity } = c.errand, gone = c.shots + c.spoilt;
-    if (gone >= shots && !c.volley) return void c.errand.out();
-    const gun = errandGun(c), up = c.alive && gun.alive, laid = c.volley?.shells[0].state === 'laid';
+    const gun = errandGun(c), up = c.alive && gun.alive;
+    if (c.alive && !gun.alive) c.disarmed += dt;
+    if (!c.volley && (gone >= shots || (c.errand.out && c.disarmed >= DISARMED))) return void c.errand.out();
+    const laid = c.volley?.shells[0].state === 'laid';
     if (up) {
       if (laid && isSpoiled(c, gun)) return void spoil(c, gun, every);
       c.wait -= dt;
