@@ -2,7 +2,7 @@
 // wake; a rule a test. How it goes over many fights is measured by tests/tools/starwakefight.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Quaternion, Vector3 } from 'three';
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { PRIMARY_IDS, SECONDARY_IDS } from '../src/sim/arsenal.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
@@ -17,10 +17,11 @@ import { TRAIL, inTrail, newTrail, slotOf, stepTrail } from '../src/sim/trail.js
 import { applyDamage } from '../src/sim/damage.js';
 import { harden, stepStaying } from '../src/sim/staying.js';
 import { DASH, LAST, LIGHT, createGreat } from '../src/sim/starwakegreat.js';
-import { END, WORDS, darkAt } from '../src/sim/starwakeending.js';
+import { END, WORDS, createEnding, darkAt, stepEnding } from '../src/sim/starwakeending.js';
 import { glowAt, showStar, stowedAt } from '../src/render/starwakearms.js';
-import { CHASE } from '../src/render/camera.js';
+import { BASE_FOV, CHASE, createChaseRig, updateChaseCamera } from '../src/render/camera.js';
 import { clampLines } from '../src/render/lines.js';
+import { openPlates, wholeWings } from '../src/gen/shipkit/starwake.js';
 import { starwakePalette } from '../src/gen/palettes.js';
 import { kitScale } from '../src/render/kitbuild.js';
 
@@ -595,18 +596,19 @@ test('at the last of its hull it holds, and comes three times, faster each time,
   assert.equal(events.filter((e) => e.type === 'callout' && e.text === 'Are you warm?').length, 1);
 });
 
-test('the ending: it comes to rest beside you, its plates shut, the four lines are said; then it is yours, the beacons light in turn, and it is over', () => {
+test('the ending: it comes to lie before you, its plates shut, the four lines are said, none as a foe\'s; then it is yours, the beacons light in turn, and it is over', () => {
   const sim = safe();
   flown(sim, 5);
   sim.starwake.beaten();
   const { foe, ending } = sim.starwake, was = sim.player.plan.design, stick = (s) => controls(s, { throttle: -1, fire: true, secondary: true, modules: [true], ability: true });
-  const events = flown(sim, END.aboard - 0.1, stick), said = events.filter((e) => e.type === 'callout').map((e) => e.text);
-  assert.deepEqual(said.slice(-4), WORDS.map((w) => w.text));
+  const events = flown(sim, END.aboard - 0.1, stick), said = events.filter((e) => e.type === 'callout');
+  assert.deepEqual(said.slice(-4).map((e) => [e.text, e.foe]), WORDS.map((w) => [w.text, false]));
   assert.ok(foe.flight.position.distanceTo(sim.player.flight.position) < 60, `${foe.flight.position.distanceTo(sim.player.flight.position)}`);
-  assert.ok(foe.shuts === 1 && foe.hatch && ending.lit === 0 && was === 'wayfarer');
-  const lay = foe.flight.position.clone();
+  assert.ok(foe.shuts === 1 && foe.hatch === 1 && ending.lit === 0 && was === 'wayfarer');
+  const lay = foe.flight.position.clone(), looked = forwardOf(sim.player.flight.quaternion, new Vector3());
   events.push(...flown(sim, 0.2, stick));
   assert.ok(sim.player.plan.design === 'starwake' && sim.trail && !foe.alive && sim.player.flight.position.distanceTo(lay) < 30);
+  assert.ok(forwardOf(sim.player.flight.quaternion, new Vector3()).angleTo(looked) < 0.05 && sim.player.flight.throttle > 0.4, 'the way you looked, under way');
   events.push(...flown(sim, END.done - END.aboard - 0.5, stick));
   assert.ok(ending.lit === END.beacons && !events.some((e) => e.type === 'starwakeOver'));
   events.push(...flown(sim, 1, stick));
@@ -614,10 +616,100 @@ test('the ending: it comes to rest beside you, its plates shut, the four lines a
   assert.ok(!events.some((e) => FIRED.includes(e.type)), 'no shot leaves either of you');
 });
 
+/** Its outline: nose, tail, wingtips fore and aft, tails (the kit's units, gen/shipkit/starwake.js). */
+const OUTLINE = [[0, 0, -7], [0, 0, 6.3], [7.74, -0.1, 1.5], [7.74, -0.1, 6], [-7.74, -0.1, 1.5], [-7.74, -0.1, 6], [4.3, 2.3, 5.5], [-4.3, 2.3, 5.5]].map((p) => new Vector3(...p));
+/** It in the picture of a pilot who looks along `aim`: how far its middle is from the picture's, and its share of the width (of the picture's), whether it is whole in it, how much its back is turned to the eye (1: all), and how near your ship it comes. */
+function inPicture(sim, aim, aspect = 16 / 9) {
+  const camera = new PerspectiveCamera(BASE_FOV, aspect, 0.1, 5000), { foe } = sim.starwake, q = foe.flight.quaternion;
+  updateChaseCamera(camera, createChaseRig(), sim.player.flight.position, aim, DT, 0, 0, sim.ship.id);
+  camera.updateMatrixWorld();
+  const at = OUTLINE.map((p) => p.clone().multiplyScalar(kitScale(foe.plan)).applyQuaternion(q).add(foe.flight.position).project(camera)), xs = at.map((p) => p.x / 2);
+  const [lo, hi] = [Math.min(...xs), Math.max(...xs)], up = upOf(q, new Vector3());
+  return { off: Math.abs(lo + hi) / 2, wide: hi - lo, whole: at.every((p) => p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1), back: up.dot(camera.position.clone().sub(foe.flight.position).normalize()), clear: Math.min(...at.map((p) => p.clone().unproject(camera).distanceTo(sim.player.flight.position))) };
+}
+const UPRIGHT = new Vector3(0, 1, 0);
+/** What each does as it stops: how their controls are, and where they look at `t`, `began` what they looked along. */
+const LOOKERS = {
+  'holds still': { stick: { throttle: -1 }, looks: (t, began) => began },
+  'flies on at full throttle': { stick: { throttle: 1, boost: true }, looks: (t, began) => began },
+  'turns away': { stick: { throttle: 0.3 }, looks: (t, began) => new Quaternion().setFromAxisAngle(UPRIGHT, Math.min(2.6, 2 * t)).multiply(began) },
+  'glances away from it': { stick: { throttle: 0 }, looks: (t, began, side) => new Quaternion().setFromAxisAngle(UPRIGHT, side * Math.min(0.27, 0.1 * Math.max(0, t - 3))).multiply(began) },
+  'glances up': { stick: { throttle: 0 }, looks: (t, began) => began.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.min(0.27, 0.1 * Math.max(0, t - 3)))) },
+  'rolls over': { stick: { throttle: 0 }, looks: (t, began) => began.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.min(1.5, t))) },
+  'turns their eyes on it': { stick: { throttle: 0 }, onIt: true, looks: (t, began) => began },
+};
+for (const [who, { stick, looks, onIt }] of Object.entries(LOOKERS)) {
+  for (const ship of ['wayfarer', 'gunship']) test(`stopped, it comes to lie whole in the picture, a third of its width and near its middle, its back to you: a pilot of the ${ship} who ${who}`, () => {
+    const sim = safe({ ship });
+    flown(sim, 5);
+    sim.starwake.beaten();
+    const f = sim.player.flight, began = f.quaternion.clone(), aim = began.clone(), to = new Vector3(), m = new Matrix4(), none = new Vector3();
+    let came = null, last = null, least = 1;
+    for (let t = 0; t < END.aboard - 0.9; t += DT) {
+      if (onIt && t > 3) aim.rotateTowards(new Quaternion().setFromRotationMatrix(m.lookAt(none, to.copy(sim.starwake.foe.flight.position).sub(f.position), UPRIGHT)), 0.5 * DT);
+      else aim.copy(looks(t, began, Math.sign(to.copy(sim.starwake.foe.flight.position).sub(f.position).dot(rightOf(began, new Vector3())))));
+      sim.step(DT, controls(sim, { ...stick, aimDir: forwardOf(aim, new Vector3()), aimUp: upOf(aim, new Vector3()) }));
+      const now = last = inPicture(sim, aim);
+      if (now.whole) came ??= t;
+      if (t < 3.5) continue;
+      least = Math.min(least, now.wide);
+      const says = `${t.toFixed(1)} s: ${JSON.stringify(now)}`;
+      assert.ok(now.whole && now.back > 0.45 && (who.startsWith('glances') || inPicture(sim, aim, 4 / 3).whole), says);
+      assert.ok(now.wide > 0.25 && now.wide < 0.42, says);
+      assert.ok(now.off < 0.25 && now.clear > 8, says);
+    }
+    assert.ok(came < 2.5, `there after ${came} s`);
+    if (onIt) assert.ok(last.off < 0.13, `it lets itself be looked at: ${last.off}`);
+    assert.ok(f.velocity.length() < 12, `your ship has slowed by itself: ${f.velocity.length()}`);
+    console.log(ship, who, came?.toFixed(1), least.toFixed(3), JSON.stringify(last));
+  });
+}
+
+test('its plates shut one by one, some with each of its three lines and none between them; its hatch opens after the last, over a second', () => {
+  const sim = safe(), open = [], hatch = [];
+  sim.starwake.foe.dmg.hull = LAST.at * HULL;
+  sim.starwake.beaten();
+  const torn = wholeWings(), count = () => { const { right, left } = openPlates(torn, sim.starwake.foe.shuts); return right + left; }, [, a, b, c] = WORDS.map((w) => w.at);
+  for (let t = 0; t < END.aboard - 0.1; t += DT) {
+    flown(sim, DT);
+    const n = count();
+    assert.ok(open.length === 0 || (n <= open.at(-1)[1] && n >= open.at(-1)[1] - 1), 'one at a time');
+    open.push([t, n]);
+    hatch.push([t, sim.starwake.foe.hatch]);
+  }
+  const at = (list, t) => list.find(([when]) => when >= t)[1];
+  assert.deepEqual([a - 0.1, b - 0.1, c - 0.1, END.hatch].map((t) => at(open, t)), [11, 7, 3, 0]);
+  assert.deepEqual([at(hatch, END.hatch - 0.1), at(hatch, END.hatch + 2)], [0, 1]);
+  assert.ok(Math.abs(at(hatch, END.hatch + 0.7) - 0.5) < 0.05);
+});
+
+test('while it lies there your throttle, boost and brake are not yours, and before and after they are', () => {
+  const sim = safe(), press = { ...controls(sim), throttle: 1, boost: true, brake: true };
+  assert.equal(sim.starwake.eased(press), press);
+  sim.starwake.beaten();
+  const { throttle, boost, brake, aimDir } = sim.starwake.eased(press);
+  assert.deepEqual([throttle, boost, brake, aimDir], [-1, false, false, press.aimDir]);
+  flown(sim, END.aboard + 0.1);
+  assert.equal(sim.starwake.eased(press), press);
+});
+
 test('the dark falls as you go aboard and at the end, and at no other time', () => {
-  const at = [null, 0, END.hatch, END.aboard, END.lights, END.done - 3, END.done].map(darkAt);
+  const at = [null, 0, END.hatch, END.aboard, END.lights, END.done - 3, END.done].map((t) => darkAt(t));
   assert.deepEqual(at.map((x) => x > 0), [false, false, false, true, false, false, true]);
   assert.deepEqual([at[3], at[6]], [1, 1]);
+  assert.deepEqual([END.aboard, END.done - 1, END.done, 2 * END.done].map((t) => darkAt(t, true)), [1, 0, 0, 0], 'where the run goes on, only as you go aboard');
+});
+
+test('a beacon burns in its time, or before it for whoever flies faster; where the run goes on its gate stands by the last from the first', () => {
+  const way = new Vector3(0, 0, -1), right = new Vector3(1, 0, 0), at = new Vector3(), slow = createEnding(true), fast = createEnding(true), dark = createEnding();
+  for (const e of [slow, fast, dark]) stepEnding(e, END.aboard, at, way, right, () => {});
+  assert.equal(dark.gate, null);
+  assert.ok(slow.gate.pos.distanceTo(slow.beacons.at(-1)) < 100 && slow.gate.normal.z === 1 && slow.lit === 0);
+  stepEnding(slow, END.lights + 0.1, at, way, right, () => {});
+  stepEnding(fast, END.lights + 0.1, slow.gate.pos.clone().setZ(slow.gate.pos.z + 300), way, right, () => {});
+  assert.ok(slow.lit < END.beacons && !slow.burning && fast.burning, `${slow.lit}, ${fast.lit}`);
+  stepEnding(slow, END.lights + END.every * END.beacons, at, way, right, () => {});
+  assert.ok(slow.burning);
 });
 
 test('its road out has no end: past the edge of the sector you are not turned back', () => {

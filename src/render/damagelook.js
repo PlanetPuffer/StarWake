@@ -34,6 +34,7 @@ export const STATES = [
 /** What smokes where a piece was shot off, a second: as STATES; `most`, its smoke however fast the ship flies. */
 const STUMPS = { engine: { smoke: 14, most: TRAIL_CAP, size: 0.24, life: 1.3, sparks: 1.6 }, gun: { smoke: 9, most: 16, size: 0.15, life: 0.9, sparks: 0.8 } };
 const STUMP = 0.8; // how far out along the way to a lost piece's middle its stump is
+const DIES = 0.7; // a ship that has stopped for good (the Starwake, sim/starwakefight.js) burns out in so long (s): then only what smoke hangs there is left to thin away
 const CHANNELS = ['smoke', 'flame', 'sparks', 'pops', 'panels'];
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -163,9 +164,11 @@ export function createDamageLook(effects) {
     update(entry, dt) {
       const { ship } = entry, d = ship.dmg;
       if (!d) return;
-      entry.mesh.userData.setHurt?.(hurtOf(d.hull / d.hullMax), dt);
+      entry.mesh.userData.setHurt?.(hurtOf(Math.max(d.hull / d.hullMax, ship.shuts ?? 0)), dt); // (its wounds close as its plates shut)
       if (!shows(ship)) return;
       if (ship.pieces?.lost > 0 && effects.room()) stumps(entry, dt);
+      const left = ship.stopped ? Math.max(0, 1 - (entry.out = (entry.out ?? 0) + dt) / DIES) : 1; // of its fires
+      if (left === 0) return;
       const look = STATES[damageState(d.hull / d.hullMax)];
       if (!look || !effects.room()) return;
       ready(entry);
@@ -179,9 +182,9 @@ export function createDamageLook(effects) {
       for (let k = 0; k < (look.wounds * wounds.length) / WOUNDS; k++) {
         for (let c = 0; c < CHANNELS.length; c++) {
           const channel = CHANNELS[c], rate = channel === 'smoke' ? smoke : entry.flesh ? 0 : look[channel];
-          if (rate <= 0) continue;
+          if (rate <= 0 || (ship.stopped && channel === 'panels')) continue; // (nothing more breaks off it)
           const i = k * CHANNELS.length + c;
-          carry[i] += rate * dt;
+          carry[i] += rate * left * dt;
           const n = Math.floor(carry[i]);
           carry[i] -= n;
           if (n > 0) lay(entry, k, channel, Math.min(n, MOST), look);

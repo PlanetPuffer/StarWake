@@ -612,7 +612,7 @@ export function* buildActors(sim, root, shade = null) {
     flightWant(asked, ship.flight, entry.prevQuat, stepDt, change, ship.params);
     asked.kick = mesh.userData.state.kick;
     asked.spin = mesh.userData.state.spin;
-    asked.act = OWN[ship.plan.design]?.(entry) ? 1 : 0;
+    asked.act = Number(OWN[ship.plan.design]?.(entry) ?? 0);
     asked.wings = ship.wings ? wingsSeen(ship.wings, mesh.userData.state.act, dt) : null;
     asked.hurt = ship.plan.design === 'grafter' ? Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)) : 0; // a Grafter's flesh splits and dims as it smokes
     if (ship.plan.design === 'starwake') { // its wings' plates stand open over its wounds

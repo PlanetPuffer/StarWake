@@ -88,7 +88,7 @@ objective fails and you live, the run goes on.
 | 2 | Keep the scrappers off until the wound closes | The defend, with rogues, the Reaver last. The wound is its timer | The drones leave you alone, and mend your hull | 4 |
 | 3 | Keep the rogues off two warships until both stand down | The defend, with two things to guard (`2026-12-27-standoff-design.md`) | Their guns glow as they anger; both officers say the same words | 5 |
 | 4 | Beat the old guard, one on one | The one on one and the bounty's ace, in a fused ship | He stops fighting when he hears her voice | 6 |
-| 5 | Reach the ship at the heart | Below | No boss | 6 |
+| 5 | Break the Gate, then the ship inside it, one on one | `2026-12-27-starwake-boss-design.md` | The hardest fight in the game, and you fly out in what you fought | 6 |
 
 **The great moment, in 1** *(Owner's direction: make it big)*. The tender crosses the sector to a beacon 90 tall, dead beside a dead
 gate, and docks. The last attack comes while the reactor starts: lights climb the tower, ring by ring, for 30 seconds, so the tower
@@ -104,7 +104,7 @@ The scrappers, the strikers and the old guard are rogues or no side's, so every 
 same sector. Today only navy pilots are given an escort, a defend or an intercept: PRs 3 to 5 open those
 pieces to everyone, for these cards only. A line for "a pilot beside you" is said only by a mate with a name; if you fly alone, the Reaver has one.
 
-**The last sector**, 6 to 8 minutes *(Proposal)*:
+**The last sector.** *(Replaced, 28 December 2026: the four steps below were a proposal and are not built. The sector is the Gate and then the duel, `2026-12-27-starwake-boss-design.md`; its way out and its page are as step 4 has them. See "PR 8, step 1" in Built.)* The old proposal, 6 to 8 minutes:
 
 1. **Outside** (2 to 3 minutes). The great wreck: hundreds of ships grown together, in the Hive-ark's flesh and twice its length. Both navies are fighting
    round it and each other. Your side's ships help you; with no side, both shoot at you, as they do everywhere.
@@ -670,3 +670,18 @@ hardest at sector 6 (5 of 20 there, 10 at sectors 4 and 10); before, it was hard
 
 **Any ship, any gun**, a good pilot, of 20 (sectors 5 and 6): every ship wins 17 to 20 in the first beacon and 15 to 20 in the living hull (Mattock 15), every main gun 20 and 15 to
 20 (arc caster 15). Twenty fights each, so good to about 2.
+
+### PR 8, step 1: the last sector in a run (branch `story-gate`)
+
+The plan is `docs/superpowers/plans/2026-12-28-story-last-sector.md`; what happens in the sector is in the boss's spec, "In a run: the last sector".
+
+- **The card** comes as the other chapters' do, from sector 6 on every second draw, and is never the only one. *(Ruling)* It counts as a boss sector, and while the run is owed a boss it waits for its next draw: over 60 runs to sector 14 it came on 271 of its 300 draws, first at sector 6 in 52 of them and at 8 in the rest. It is picked on a stream of its own.
+- **Its sky** is always the one the Gate was drawn under; everything else is drawn from the seed of the card it took the place of, so no two tries are alike.
+- **What it pays** *(Ruling)*: the Gate as the hardest boss of the sector, its kill and parts as they fall and its clear's half at the end; and a chapter's own bonus. Losing it costs the run, as any death does, and nothing else.
+- **Yours from the moment it stops:** the chapter, the ship and the ending are saved then, not as the run ends, so closing the game loses nothing. The picks it came with are kept as its own.
+- **The ending's page** is over the tunnel, before the next cards: the approved endings cut to 40 words at most. The save keeps which endings you have had (`voyage.ends`: compact, hegemony, bloom, none), and the log shows them.
+- **In the game** (`CHAPTERS_OUT` 5). *(Ruling)* The log's fifth chapter bears the ship's name, so it reads ??? until the sector is won. Its recordings are unchanged: "The Starwake left today" is said from the first chapter on. A game closed right after the win has the chapter, the ship and the ending already; a run is kept nowhere but in the game, so there is no save at the route screen to deal the card again.
+- **Stopped, it is nobody's foe:** off the roster, unnamed, never locked onto, marked as yours.
+- **Seen:** `npm run shot -- lastsector --gpu`, `npm run film -- last-sector <out>`, and `npm run gpuframe -- --scenes lastsectorroad` (4.7 ms a frame on High).
+- **Left for the next step:** the berth (`storyrelics.js` has no fifth relic, so the log names none), the dark shape in the sky, the ship behind the title, and the sector offered again for the other sides (`storycard.js offerStory` asks `chapterDue`; `voyage.ends` says which are had).
+

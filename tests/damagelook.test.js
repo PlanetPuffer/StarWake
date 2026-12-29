@@ -28,6 +28,17 @@ test("a ship's wounds are its own: the same every time, on its hull, as many as 
   assert.ok(other.some((p, k) => !p.equals(a[k])), 'another ship of the same plan burns from the same places');
 });
 
+test('a ship that has stopped for good burns out: nothing more breaks off it, its fires are dead within a second and its smoke gone within two and a half', () => {
+  const fx = createEffects(new Group()), look = createDamageLook(fx), e = entryOf('frigate', 0.04), left = [];
+  const steps = (seconds) => { for (let k = 0; k < seconds * 60; k++) { look.update(e, 1 / 60); fx.update(1 / 60, 800, camera); } };
+  steps(2);
+  assert.ok(fx.liveSmoke > 0 && fx.liveParticles > 0 && fx.livePanels > 0);
+  const loose = fx.livePanels;
+  e.ship.stopped = true;
+  for (const seconds of [0.5, 1, 1]) { steps(seconds); left.push([fx.liveSmoke, fx.liveParticles]); assert.ok(fx.livePanels <= loose, 'a panel more'); }
+  assert.deepEqual([left[1][1] < 0.1 * left[0][1] + 1, left[2]], [true, [0, 0]], JSON.stringify(left));
+});
+
 test('the panel pool never holds more than its bound, and every panel burns out', () => {
   const fx = createEffects(new Group());
   const p = new Vector3();

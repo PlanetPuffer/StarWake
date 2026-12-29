@@ -60,6 +60,9 @@ function holderText({ kind, sides }) {
   return kind === 'rival' ? `${sideName(sides[0])} SPACE` : kind === 'border' ? `BORDER · ${sides.map(sideName).join(' AND ')}` : 'OPEN SPACE · ROGUES';
 }
 
+/** What an objective's sector is called where its kind is no name for it (the story's last boss is never named before it is won: ui/mystery.js); and the kinds whose wing flies with you and guards nothing. */
+const KIND_NAMES = Object.freeze({ lastwatch: 'LAST WATCH', starwake: 'THE GATE' }), WITH_YOU = Object.freeze(['intercept', 'standoff', 'starwake']);
+
 /**
  * Who holds a card's sector and its mix (see sectormix.js), as its lines: a solo sector's holder and SOLO (kind
  * 'territory'); a squadron's holder, attack or defence (kind 'squadron'), and its wing: in a defence with who attacks
@@ -70,8 +73,8 @@ function holderText({ kind, sides }) {
  */
 function holderLines(territory, mix) {
   if (isObjective(mix)) {
-    const kind = { kind: 'objective', text: `${holderText(territory)} · ${mix.kind === 'lastwatch' ? 'LAST WATCH' : mix.kind.toUpperCase()}` };
-    const wing = mix.kind === 'intercept' || mix.kind === 'standoff' ? `${mix.wing} ${mix.wing === 1 ? 'WINGMAN FLIES' : 'WINGMEN FLY'} WITH YOU` : `${mix.wing} WINGMEN GUARD THE ${CHARGE[mix.kind]}`;
+    const kind = { kind: 'objective', text: `${holderText(territory)} · ${KIND_NAMES[mix.kind] ?? mix.kind.toUpperCase()}` };
+    const wing = WITH_YOU.includes(mix.kind) ? `${mix.wing} ${mix.wing === 1 ? 'WINGMAN FLIES' : 'WINGMEN FLY'} WITH YOU` : `${mix.wing} WINGMEN GUARD THE ${CHARGE[mix.kind]}`;
     return mix.wing > 0 ? [kind, { kind: 'wing', text: wing }] : [kind];
   }
   if (!isSquadron(mix)) return [{ kind: 'territory', text: `${holderText(territory)} · SOLO` }];
@@ -116,7 +119,7 @@ function incursionLines(card, aligned) {
 }
 
 /** What each objective puts at stake (and an escort's or a defend's wing guards), as a card says it. */
-const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER', beacon: 'TENDER', wound: 'LIVING HULL', standoff: 'PEACE', lastwatch: 'LAST BEACON', starwake: 'STARWAKE' };
+const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER', beacon: 'TENDER', wound: 'LIVING HULL', standoff: 'PEACE', lastwatch: 'LAST BEACON' };
 
 /**
  * What a card's sector ends in: its boss and what it pays (see bosspay.js bossPay), or with none (the boss odds design,
@@ -128,6 +131,7 @@ function bossLine(card, sector) {
   if (card.mix?.duel) return { kind: 'finale', text: 'ENDS WHEN A SQUADRON BREAKS' };
   if (card.capital) return { kind: 'capital', text: `CAPITAL SHIP · ${CAPITAL_NAMES[card.capital]}` };
   if (card.battle) return { kind: 'capital', text: `RIVAL CAPITAL · ${CAPITAL_NAMES[battleDesign(card.battle.rival)]} · ${scoreText(battlePay(sector))} CREDITS TO WIN` };
+  if (card.mix?.gate) return { kind: 'boss', text: `BOSS · ${BOSS_NAMES.greatgate} · ${scoreText(bossPay('greatgate', sector) + objectiveBonus(sector))} CREDITS` };
   if (isObjective(card.mix)) {
     const what = card.mix.kind === 'escort' ? `${CONVOY_SIZE} FREIGHTERS` : `THE ${CHARGE[card.mix.kind]}`;
     return { kind: 'stake', text: `${what} · ${scoreText(objectiveBonus(sector))} CREDITS AT STAKE` };
