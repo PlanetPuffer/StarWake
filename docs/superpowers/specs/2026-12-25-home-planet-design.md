@@ -1707,8 +1707,8 @@ Rulings:
 - **`goesBy` took a bend in a lane too easily**: it asked how far ahead one stood from the lane's points, not from between them. Put right, which moves one stop of the shield vehicle, and of the siege gun or flak tank that comes behind it: 60 further out, on the way from the north-east.
 - **The others stay**: siege guns that come without a shield vehicle hold where they did, a shield vehicle with 73 to 170 to the wall and who it covers behind it. A stalker without its legs lies where it fell and shoots from there. No arc gun comes to Cairn.
   At the tower a tank stops as it did, its ram at the foot.
-- **A section under a shield dome is safe from tanks alone now.** A dome stops what is fired from outside its 96, and the first of a squad used to stand 95 from its middle: just inside, by chance. Now both stand outside, and what two tanks do is less than what leaks from a dome's strain.
-  It takes a siege gun, a squad more or a way in elsewhere, which the tanks before it turn to if it is nearer.
+- **A section under a shield dome is safe from tanks alone now.** A dome stops what is fired from outside its 96, and the first of a squad used to stand 95 from its middle: just inside, by chance. Now both stand outside, and what a squad does is far less than what leaks from a dome's strain:
+  a squad on one of the two ways it covers (east, sections 2 and 3, with the generator on the first spot) shoots at it till it is shot or a nearer way in opens. For the owner: it is what a dome is for, or they should drive in under it, which is up to the wall again.
 - **Two armies' ground war is untouched**: nothing closes a way there. The same battles, step for step, end alike to the last bit.
 
 BALANCE_HERE
