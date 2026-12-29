@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { tinyGun } from '../../../src/gen/capitals/works.js';
 import { NOISE_GLSL } from '../../../src/render/glsl.js';
 import { mainGun } from '../capital-look/parts.js';
-import { TAU, armoured, beam, cabin, cable, clamp, cutBox, flood, hash, hazard, lampOf, lights, loft, louvres, mix, panel, pipes, rolled, stood } from './parts.js';
+import { PAINTS, TAU, armoured, beam, cabin, cable, clamp, cutBox, flood, hash, hazard, lampOf, lights, loft, louvres, mix, panel, pipes, rolled, stood } from './parts.js';
 
 export const STAR = 10, HINGE = [7.5, 19.5];
 /** Round from the top: the five ribs, the keel in the gap below. */

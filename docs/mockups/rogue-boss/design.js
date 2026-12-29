@@ -2,10 +2,10 @@
 //   npm run round -- docs/mockups/rogue-boss/digger-sheet.js <out folder>   (star-sheet.js, den-sheet.js, all-sheet.js)
 import { DREADNOUGHTS } from '../../../src/gen/warships/dreadnought.js';
 import { FX } from '../starwake-boss/fx.js';
-import { setOf } from '../starwake-boss/scenes.js';
+import { pictureOf, setOf } from '../starwake-boss/scenes.js';
 import { DEN } from './den.js';
 import { DIGGER } from './digger.js';
-import { SCENES } from './scenes.js';
+import { ROCKS, SCENES } from './scenes.js';
 import { STARSHIP } from './star.js';
 
 export const MODELS = [setOf(SCENES), FX, DIGGER, STARSHIP, DEN, ...ROCKS, { name: 'dreadnought 2', warship: DREADNOUGHTS[2] }, { name: 'rogue', show: { kind: 'raider', role: 'gunboat', side: 'rogue' } }];

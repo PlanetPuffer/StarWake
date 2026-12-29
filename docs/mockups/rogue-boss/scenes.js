@@ -2,7 +2,7 @@
 // (the starwake-boss mockup's), and gives where it is seen from. Ahead of the camera is -z.
 import * as THREE from 'three';
 import { add, burst, put, shots, sub, unit } from '../starwake-boss/fx.js';
-import { on, yours, lit } from '../starwake-boss/scenes.js';
+import { heading, on, yours, lit } from '../starwake-boss/scenes.js';
 import { DEN, HEART, seamAt } from './den.js';
 import { DIGGER, SLAG, SLAG_LONG } from './digger.js';
 import { STARSHIP } from './star.js';
