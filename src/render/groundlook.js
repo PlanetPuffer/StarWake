@@ -8,6 +8,7 @@ import { SLOTS } from '../gen/shipkit/kit.js';
 import { MOUNT } from '../gen/shipkit/vehicles.js';
 import { BLOOM_PAINT, vehiclePaint } from '../gen/palettes.js';
 import { paintsOf } from './kitship.js';
+import { shellPaints } from './shellcoat.js';
 
 // A ground target's light (see ships.js `lightGround`): its own paint given off as light on every face. Each floor is
 // the linear luminance that light has where a face looks at you, the same for every paint.
@@ -118,9 +119,16 @@ function vehicleLook(palette, def) {
   };
 }
 
+/** The look of what grew in shell (bloomshells.js `shell`): its own paints and light, and the material that wears them. */
+function shellLook(palette, { rest, shell: { inner, beat, size } }) {
+  const light = inner === 'type' ? palette.glow : BLOOM_PAINT[inner];
+  return { paints: shellPaints(light), shell: { inner: light, size }, dress(v) { v.hull.material.userData.u.uRim.value.set(0); }, charge: (l) => l, fire: () => 0, lamp: () => 0, vein: (l, charge, time) => beat(charge, time), plates: () => 0, rest, spins: false };
+}
+
 /** How defence `id` is seen in `palette`: what playership.js asks of it beside what it asks of any kit ship. */
 export function groundLook(palette, id) {
   if (GROUND[id].vehicle) return vehicleLook(palette, GROUND[id]);
+  if (GROUND[id].shell) return shellLook(palette, GROUND[id]);
   const def = GROUND[id], lights = def.bloom ? creatureLights(def) : LIGHTS[def.field ? (id.endsWith('falls') ? 'fallen' : 'airfield') : id] ?? {}, paints = def.bloom ? bloomPaints() : groundPaints(palette, id);
   return {
     paints,

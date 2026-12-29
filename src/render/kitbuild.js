@@ -58,7 +58,7 @@ const middleOf = (role) => DRAWN[role] ?? (radiiOf(role)[0] + radiiOf(role)[1]) 
 export function kitScale(plan, host) {
   if (gunOf(plan)) return 1; // a gun is drawn to its plan's own measures
   const defence = groundOf(plan);
-  if (defence) return plan.foot / GROUND[defence].foot; // it stands on the ground its plan stands it on
+  if (defence) return GROUND[defence].afloat ? plan.radius / GROUND[defence].reach : plan.foot / GROUND[defence].foot; // it stands on the ground its plan stands it on
   const role = raiderOf(plan, null, host)?.role ?? plan.design;
   return BOSS_DRAW[role] ? unitOf(role, plan) : plan.radius / middleOf(role);
 }

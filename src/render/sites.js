@@ -12,18 +12,17 @@ import { onPad, pavingMaterial } from './paving.js';
 import { BLOOM_PAINT, DEFENCE_PAINTS } from '../gen/palettes.js';
 import { createKit, SLOTS } from '../gen/shipkit/kit.js';
 import { FIT, WORKS } from '../gen/shipkit/works.js';
-import { NESTLINGS } from '../gen/shipkit/bloomground.js';
-import { LAMP_UNIT, VEIN_UNIT, bloomPaints, groundPaints, shares } from './groundlook.js';
+import { NESTLINGS, NEST_SHELL } from '../gen/shipkit/bloomshells.js';
+import { groundPaints, shares } from './groundlook.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { shipMaterial } from './kitship.js';
+import { shellMaterial, shellPaints } from './shellcoat.js';
 
 const SHADE = 0.05;      // each corner's colour is up to this share lighter or darker
 const PAD_LIFT = 0.3;    // the paving lies this far over the levelled ground (and is drawn in front of it)…
 const PAD_SIDES = 24;    // …as a disc of this many sides
 const PAD_BLEND = 0.35;  // …in its kind's colour, this share of the way to the ground's
-const GRAIN = 0.2;  // the kit's plates are drawn for a gun's size: a structure's are this many times as broad…
-const GROWN_GRAIN = 0.1; // …and a grown one's, broader still
-const NEST_VEIN = 0.6, NEST_LAMP = 0.62, NEST_BREATH = 0.14; // a nest's brood light, and its acid, which breathes (bloomground.js's units)
+const GRAIN = 0.2;  // the kit's plates are drawn for a gun's size: a structure's are this many times as broad
 const FUEL = { mark: 0xa8482a, bar: 0xc9bfa6 }; // a fuel drum is rust red and cream, whoever holds it…
 const FUEL_AS = { accent: 'mark', patch: 'bar' }; // …in these slots, in place of its holder's
 /** A site's paving by its layout (a nest's whatever its shape). */
@@ -64,14 +63,17 @@ function work(kind) {
   k.place([0, 0, 0], FIT[kind], () => WORKS[kind](k));
   g = k.finish();
   const { uv, slot } = g.attributes;
-  for (let i = 0; i < uv.array.length; i++) uv.array[i] *= Object.hasOwn(NESTLINGS, kind) ? GROWN_GRAIN : GRAIN;
+  for (let i = 0; i < uv.array.length; i++) uv.array[i] *= GRAIN;
   if (kind === 'tank') for (const [from, to] of Object.entries(FUEL_AS)) for (let v = 0; v < slot.count; v++) if (slot.getX(v) === SLOTS.indexOf(from)) slot.setX(v, SLOTS.indexOf(to));
   drawn.set(kind, g);
   return g;
 }
 
+/** …and of what has grown in a nest. */
+const nestPaints = () => shellPaints(BLOOM_PAINT[NEST_SHELL.inner]);
+
 /** The paints a structure of `kind` wears where none are said: a grown one the Bloom's, a built one the Hegemony's. */
-const paintsFor = (kind) => (Object.hasOwn(NESTLINGS, kind) ? bloomPaints() : worksPaints('hegemony'));
+const paintsFor = (kind) => (Object.hasOwn(NESTLINGS, kind) ? nestPaints() : worksPaints('hegemony'));
 
 /**
  * A structure (`{ kind, x, y, z, yaw }`) as one geometry with position, normal and colour, in the world. It is painted
@@ -147,13 +149,20 @@ function worksMaterial(paints, rim) {
   u.uShare.value = shares(paints);
   u.uFire.value = 0.3;
   u.uLamp.value = 0.8;
-  // (and in the radial fog the ground under it wears, over the kit's own shader: a program of its own)
+  return onGround(material);
+}
+/** What the shell's shader draws of a nest. */
+const nestMaterial = (paints) => onGround(shellMaterial(shipMaterial(paints, { moves: createMoves([]) }).userData.u, { inner: BLOOM_PAINT[NEST_SHELL.inner], size: NEST_SHELL.size }));
+
+/** `material` in the radial fog the ground under it wears, over its own shader: a program of its own. */
+function onGround(material) {
   const paint = material.onBeforeCompile, fog = radialFog(new THREE.Material()).onBeforeCompile;
   material.onBeforeCompile = function (shader) {
     paint.call(this, shader);
     fog(shader);
   };
-  material.customProgramCacheKey = () => 'ship-kit-site';
+  const own = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${own}-site`;
   return material;
 }
 
@@ -167,9 +176,7 @@ export function createSites(sim, root, shade = null) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);
   // A site is built or a nest, so one material draws its structures.
   const paints = worksPaints(sim.raiders), built = worksMaterial(paints, DEFENCE_PAINTS[sim.raiders].rim);
-  const flesh = bloomPaints(), grown = worksMaterial(flesh, BLOOM_PAINT.rim), lights = grown.userData.u;
-  lights.uMottle.value = 1;
-  lights.uVein.value = NEST_VEIN / VEIN_UNIT;
+  const flesh = nestPaints(), grown = nestMaterial(flesh), lights = grown.userData.u;
   const paintsAt = (i) => (sim.sites[i].nest ? flesh : paints);
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
   const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial(sim.terrain.plan.biome)) : null;
@@ -199,7 +206,7 @@ export function createSites(sim, root, shade = null) {
       if (site !== null) stale.add(site); // (what floats is drawn by gasgiant/floats.js)
     },
     sync(time = 0) {
-      lights.uLamp.value = (NEST_LAMP + NEST_BREATH * Math.sin(time * 2)) / LAMP_UNIT;
+      lights.uVein.value = NEST_SHELL.beat(0, time);
       for (const i of stale) {
         const mesh = meshes[i];
         mesh.geometry.dispose();

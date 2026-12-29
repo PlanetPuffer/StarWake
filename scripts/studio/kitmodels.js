@@ -6,7 +6,8 @@ import { planShip } from '../../src/gen/shipplan.js';
 import { BOSS_DRAW } from '../../src/gen/shipkit/bosses.js';
 import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
 import { ATTACKERS } from '../../src/gen/shipkit/vehicles.js';
-import { CREATURES, NESTLINGS } from '../../src/gen/shipkit/bloomground.js';
+import { CREATURES } from '../../src/gen/shipkit/bloomground.js';
+import { NESTLINGS } from '../../src/gen/shipkit/bloomshells.js';
 import { DROPSHIPS, UNIT } from '../../src/gen/shipkit/dropships.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
@@ -108,11 +109,9 @@ const MEANT = {
   'turret pd compact': turns(-0.42, 1.69), 'turret pd hegemony': turns(-0.42, 1.69),
   'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
   'creature spitter': [
-    { kind: 'cuts', part: 'moving part 1 (hinge 0, 3, 0)', into: 'the hull', why: 'its breech settles into the collar of its neck as it cranes up' },
-    { kind: 'cuts', part: 'moving part 1 (hinge 0, 3, 0)', into: 'moving part 0 (hinge 0, 0, 0)', why: 'its breech is cradled in its yoke' },
-    ...[4, 5].map((n) => ({ kind: 'cuts', part: `moving part ${n} (hinge 0, 3, -0.86)`, into: 'moving part 0 (hinge 0, 0, 0)', why: 'its lower jaws gape past the yoke under them' })),
+    { kind: 'carried', part: 'moving part 7 (hinge 0, 3, -0.3)', why: 'the light in its throat, shut in by its jaws' },
+    { kind: 'cuts', part: 'moving part 7 (hinge 0, 3, -0.3)', why: 'the same light, down its neck as its head lifts' },
   ],
-  'creature tallhive': [{ kind: 'carried', part: 'moving part 1 (hinge 0, 0, 0)', why: 'the bulge of what it sends climbs inside its throat' }],
   arsenal: ['hatch-1', 'hatch-2', 'reload'].map((part) => ({ kind: 'loose', part, why: 'a missile rising out of its cell as it is launched' })),
   'defence popup': [
     { kind: 'carried', part: 'moving part 2 (hinge 0, 0.35, 0)', why: 'its column goes down out of sight under its lids' },
@@ -216,7 +215,7 @@ const ALL = [
     ['folded', { tuck: [0, 1], jet: [0, 1] }], ['sunk', { low: LOWS[side], jet: [0, 1] }],
     ...['down', 'up'].map((way, i) => [`walking, its guns ${way}`, { walk: [0, 6], turretYaw: [-3.1, 3.1] }, { stride: 1, turretPitch: ATTACKERS[`${side} stalker`].laid[i] }]),
   ].map(([name, dials, base]) => ({ name: `attacker ${side} stalker ${name}`, draw: ATTACKERS[`${side} stalker`].draw, ground: 0, base, travel: { ...STILL, ...(base && { turretPitch: [base.turretPitch, base.turretPitch] }), ...dials } }))),
-  ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
+  ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ...(name !== 'spore' && { ground: 0 }) })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   ...Object.entries(DROPSHIPS).map(([side, { draw }]) => ({ name: `lander ${side}`, draw, unit: UNIT, palette: DROPSHIP_PAINTS[side], travel: { turretPitch: [-0.2, 1.2] }, poses: { Flying: { act: 0 }, 'Its engines up, its legs out': { act: 0.5 }, Landed: { act: 1 } } })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },

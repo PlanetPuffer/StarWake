@@ -9,6 +9,7 @@ import { WOUNDS, woundsOf } from '../gen/shipkit/spots.js';
 import { BAR_PAINT } from '../gen/palettes.js';
 import { WEAR_GLSL } from './glsl.js';
 import { MOVES } from './kitmoves.js';
+import { shellMaterial } from './shellcoat.js';
 import { WORN_FRAGMENT, WORN_PASS, WORN_VERTEX, wearUniforms } from './worn.js';
 
 export { spotsOn, woundsOf } from '../gen/shipkit/spots.js';
@@ -244,6 +245,7 @@ export function hurtHull(u, hurt) {
  * `pose(state, length)` stands its moving parts as `state` says (motion.js) and burns its flames `length` long
  * (flames.js flameLength). The hull's dials are `hull.material.userData.u` (uLamp, uFill, uRim), the
  * glow's `flame.userData.glow`; `moves.stock` and `moves.hide` spend a rack's rounds and take a part off.
+ * `shell`: what grew in shell is painted by its own material, `{ inner, size }` (shellcoat.js).
  * A finished ship's geometry and materials are its own: dispose of them with it.
  */
 export function buildKitShip(kit, { seed = 0, wounds, ...look }) {
@@ -256,9 +258,9 @@ export function buildKitShip(kit, { seed = 0, wounds, ...look }) {
  * The same from a ship already built: its `geometry` (kit.finish), its `flames` (kitflames.js flamesOf; null with no
  * engine) and its moving `parts`. Its geometry may be shared by many; each has its own materials and motion.
  */
-export function assembleKitShip({ geometry, flames, parts, worn = null }, { palette, radius, flame, night = false, paints = paintsOf(palette, { night }), wounds }) {
+export function assembleKitShip({ geometry, flames, parts, worn = null }, { palette, radius, flame, night = false, paints = paintsOf(palette, { night }), wounds, shell = null }) {
   const moves = createMoves(parts);
-  const material = shipMaterial(paints, { moves, rim: palette.rim ?? null, fill: palette.fill, wounds, wear: worn });
+  const plain = shipMaterial(paints, { moves, rim: palette.rim ?? null, fill: palette.fill, wounds, wear: worn }), material = shell ? shellMaterial(plain.userData.u, shell) : plain;
   const hull = new THREE.Mesh(geometry, material);
   hull.frustumCulled = false; // its moving parts reach past the bounds of the ship at rest
   hull.userData.paintOf = paintOf(geometry, material.userData.u, moves);
