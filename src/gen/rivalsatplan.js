@@ -55,7 +55,7 @@ export const LENS = Object.freeze([
 ]);
 
 /** Each size: the hull of all of it before the sector's scale, its dish's, how many ships it mends at once. */
-export const SAT_SIZES = Object.freeze({ small: Object.freeze({ hull: 260, dish: 70 }), middling: Object.freeze({ hull: 480, dish: 90 }), great: Object.freeze({ hull: 800, dish: 90 }) });
+export const SAT_SIZES = Object.freeze({ small: Object.freeze({ hull: 700, dish: 200 }), middling: Object.freeze({ hull: 1300, dish: 240 }), great: Object.freeze({ hull: 2300, dish: 240 }) });
 const SIZES = Object.keys(SAT_SIZES);
 
 /** The place of a ship held in berth `b` (its jaws round it), and the way out of it. */

@@ -41,6 +41,8 @@ const LOOKS = {
 };
 /** A navy's satellite's over those: its iron is paler, or its star is lost against the dark (the tones' rule), and the cells of its ear and the heart of its dish are the light it calls with. */
 const RIVAL_SAT_PAINTS = { hegemony: { body: 0x7b838e, accent: 0xa87a45, patch: 0x929aa4, dark: 0x363b43, metal: 0x98a0a8, lamp: 0xffb45c, heat: 0xff9a30 }, compact: { body: 0xe4decd, patch: 0xb4af9f, lamp: 0x4f98c8, heat: 0x8fd4ff } };
+/** …and it gives off this much of its own paint: it lies still before a bright planet, its near side in the dark. */
+const RIVAL_SAT_FILL = { hegemony: 0.4, compact: 0.26 };
 /** Where it is blackened besides behind its engines (worn.js): the mouth of the Bombard's great gun. */
 const SOOT = { bombard: [{ at: [0, 3.5, -183], r: 14, along: [0, 0, 1], long: 70, dark: 0.9 }] };
 /** Each paint's roughness and metalness, how strongly the panel lines show on it, and how easily its edges wear. */
@@ -187,7 +189,7 @@ export function createCruiser(design, { paints = RIVAL_SAT_PAINTS[RIVAL_SAT_PLAN
   const u = {
     ...moves.uniforms, ...wearUniforms(fine.soot),
     uPaint: { value: SLOTS.map((s) => c(all[s] ?? all.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...(FINISH[s] ?? [1, 0, 0, 0]))) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
-    uFill: { value: look.fill }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: 0.95 }, uGun: { value: GUN_IDLE }, uTime: { value: 0 }, uDead: { value: 0 }, uHurt: { value: 0 },
+    uFill: { value: plan.berths ? RIVAL_SAT_FILL[plan.side] : look.fill }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: 0.95 }, uGun: { value: GUN_IDLE }, uTime: { value: 0 }, uDead: { value: 0 }, uHurt: { value: 0 },
     uRim: { value: c(0x10141a) }, uWound: { value: Array.from({ length: WOUNDS }, () => new THREE.Vector4(0, 0, 0, 0)) }, // w its reach: none yet
   };
   const keep = (from, to) => ({ ...u, uKeep: { value: new THREE.Vector2(from, to) } });
