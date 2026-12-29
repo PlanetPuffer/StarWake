@@ -336,7 +336,7 @@ the planet, gone once in its air, and rises again mended after the same 9 s. The
 (`arrive`, `dockAlly`, `stowAlly`); new is a home that is a place on the planet, not a bay: the rise, the dive, and a planet that
 is no wall to them.
 
-**Replaced by §14** (28 December, waiting for the owner): the cruiser is in it, both places are open at any time, and only two of the base's ships go with you. What follows is the old plan.
+**Replaced by §14** (28 December, settled): the cruiser is in it, both places are open at any time, and only two of the base's ships go with you. What follows is the old plan.
 
 **Both** *(Owner: a fight may be in space, on the planet, or both, and both may go either way round: "clear the space then the
 planet, or vice versa too maybe")*. Two legs, at most 7 minutes. *(Ruling)*: no cruiser in it, whichever is first, or it is two
@@ -1670,7 +1670,7 @@ trial's film, with more daylight and enemies as easy to see by night as by day.
 
 ## 14. Above and below at once: the cruiser over Cairn
 
-**Waiting for the owner.** 28 December 2026. Replaces §4 "Both" and PR 11 of §12. Rough pictures and film: `docs/mockups/cairn-both/`. Every figure here is a first one, to be measured.
+**Settled.** The owner, 28 December 2026, of its pictures and film: "the fight looks good. Pick the cruisers as per film." Steps 1 and 2 of 14.6 are built (§13), by the debug key alone. Replaces §4 "Both" and PR 11 of §12. Rough pictures and film: `docs/mockups/cairn-both/`. Every figure here is a first one, to be measured.
 
 The owner's words this answers:
 

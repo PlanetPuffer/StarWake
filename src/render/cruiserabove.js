@@ -16,7 +16,7 @@ const STANDS = Object.freeze({ times: 4.4, comes: 15, low: 0.03, off: 1.7 });
 /** By design: its light, that of its fire, where its gun ends (its own units), how wide its light gathers, how far it lies off square to the base, and how it swings on to its mark; its hull's colour in the day's air. */
 const LOOKS = Object.freeze({
   bombard: { light: 0xffa040, muzzle: [0, 3.5, -183], wide: 210, lies: 1.35, swings: 1.1, flash: 150, air: 0x9db4c6, fill: 0.16 },
-  vigil: { light: 0x9fdcff, muzzle: [0, -44, -46], wide: 280, lies: 1.2, swings: 0, flash: 105, air: 0xb4c6d4, fill: 0.22 },
+  vigil: { light: 0x9fdcff, muzzle: [0, -44, -46], wide: 280, lies: 1.2, swings: 0, flash: 80, air: 0xb4c6d4, fill: 0.22 },
 });
 const NIGHT_AIR = new THREE.Color(0x2a3850), HAZE = Object.freeze([0.3, 0.18]); // …by night; and how much of it is seen in its paint, by day and by night
 const LIT = Object.freeze({ uWindow: [0.95, 2], uLamp: [1.6, 2.6], uFire: [1.3, 2] }); // its own lights, by day and by night
@@ -45,9 +45,9 @@ const DRAWN = {
   ring: [GROUND, 'vec2 v = (vUv * 2.0 - 1.0) * 2.0; float d = length(v), a = atan(v.y, v.x), near = mix(1.9, 0.98, uT); float tick = step(0.86, fract((a / 6.2832) * 12.0 + 0.07)) * step(0.80, d) * step(d, 0.98); float closes = smoothstep(0.05, 0.015, abs(d - near)) * step(0.25, fract((a / 6.2832) * 4.0 - uTime * 0.12)); return smoothstep(0.05, 0.02, abs(d - 0.98)) * 0.8 + tick * 0.7 + closes + step(d, 0.98) * (0.06 + 0.1 * uT);'],
   tail: [FLAT, 'return vUv.y * vUv.y * (0.8 + 0.2 * sin(vUv.y * 40.0 - uTime * 30.0)) * 1.1;'],
   head: [FACING, 'float d = length(vUv * 2.0 - 1.0); return (exp(-d * d * 30.0) * 6.0 + exp(-d * 5.0) * 1.1) * smoothstep(1.0, 0.7, d);'],
-  beam: [FLAT, 'return 1.1 * uT;'],
-  halo: [FLAT, 'return 0.12 * uT;'],
-  flash: [FACING, 'float d = length(vUv * 2.0 - 1.0); return (exp(-d * d * 60.0) * 3.2 + exp(-d * 6.0) * 0.55) * pow(1.0 - uT, 1.5) * smoothstep(1.0, 0.7, d);'],
+  beam: [FLAT, 'return 0.7 * uT;'],
+  halo: [FLAT, 'return 0.07 * uT;'],
+  flash: [FACING, 'float d = length(vUv * 2.0 - 1.0); return (exp(-d * d * 60.0) * 2.0 + exp(-d * 6.0) * 0.35) * pow(1.0 - uT, 1.5) * smoothstep(1.0, 0.7, d);'],
   shock: [GROUND, 'float d = length(vUv * 2.0 - 1.0), r = pow(uT, 0.55) * 0.92; return (smoothstep(0.09, 0.0, abs(d - r)) + step(d, r) * 0.03) * (1.0 - uT) * 0.7;'],
 };
 /** The smoke of a hit: puffs that rise one after another, each drawn facing the eye, with no step of its own. */
