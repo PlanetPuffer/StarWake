@@ -222,3 +222,16 @@ for a target four times a second in the foes' own list, no list made.
 - **Debug:** Tab+I in flight, Shift+I in the dock; `starwake.satellite(level, broken)` for the tools.
 - **Figures** (`gpuframe`, High, without and with level IV): Cairn's sky from the strip 6.4 and 6.4 ms, the attack on the ground seen the same way 6.5 and 6.6, the fight in space with it before you 5.6 and 5.6; `basefight` 7.3. So its 23,200 triangles stay. Made while loading, level IV in some 230 ms, no step over 28 (what the sky shows: 45, none over 7).
   The attacks on Cairn are the same to the last bit as before it (`simtrace`, 12 of 12).
+
+**PR 4, `sat-theirs`, 29 December 2026.** The Hegemony's and the Compact's, in the fight above a planet you attack (`sim/rivalsat.js`, plans in `gen/rivalsatplan.js`, drawn in `gen/shipkit/theirsatellites.js`). The Bloom's, firing down and the wreck coming down are PR 5; no word in the game says it fires down.
+
+- *(Ruling)* **It is a cruiser to the rest of the sim** (`makeCruiser`, `sim.waveCruiser`): its place on the radar, its target box, what mates and shots make of it and how it comes apart are a cruiser's. Planet sectors have no cruiser of a wave.
+- *(Ruling)* **None on a planet with an ambush,** whose wave is on you as you arrive. A ground war's planets are not looked at.
+- **It stands** 700 off beside the planet, upright and leaning to you, and you arrive facing it.
+- **Hull and dish** 700, 1,300 and 2,300, and 200, 240 and 240, not the first figures of §7: those hulls fell in 3, 6 and 10 s of an average pilot's fire, these in 7, 14 and 28 (10, 18 and 30 asked).
+- *(Ruling)* **The hull takes every hit,** on the nearest of the parts it is broken by: one at the small and middling, three at the great.
+- *(Ruling)* **Only your own fire sets the alarm off,** past 20 harm (times `difficulty.hull`) to anything but the dish. A mate's shots, a drone's or a turret's do not, and a blast at the dish may do four times as much to what is round it. Until it has called, your wing goes only for what you target or what shoots at them.
+- *(Ruling)* **The lighter wave** spares elites, aces, a rogue raid, a rival flight and a trap's fighters.
+- *(Ruling)* **A berth** takes light raiders and frigates only, each once; they fly round the hull to it. Stun or your clamp frees one that lies there.
+- **Pay** as §7. The encounters' pages: Iron star, Lens station.
+- **Looks:** scorched and burning at two thirds and one third of its hull, in three pieces at the end.
