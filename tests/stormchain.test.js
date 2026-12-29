@@ -5,6 +5,7 @@ import { Vector3 } from 'three';
 import { CHAIN, layChain, stepChain } from '../src/sim/stormchain.js';
 import { ROUNDS } from '../src/sim/stormfortfight.js';
 import { warned } from '../src/sim/bossquarry.js';
+import { SHIP_IDS } from '../src/sim/progress.js';
 import { bossSim } from './bossquarrykit.js';
 import { DT, controls, landed } from './simkit.js';
 
@@ -16,8 +17,8 @@ const NEXT = ROUNDS[1].at.findIndex(([, what]) => what === 'chain');
  * A Storm Fort in its second stage with a chain due and then nothing, you 330 off its middle, `mates` held `at` you by the places given and `rocks`
  * [place from you, radius] about you; `fly(until)`: till it has struck, or been cut off.
  */
-function met({ mates = [], rocks = [], move = () => null } = {}) {
-  const sim = bossSim({ boss: 'stormfort', number: 8, wing: mates.length, mates: mates.length, seed: 2 }), boss = landed(sim.boss), me = sim.player;
+function met({ mates = [], rocks = [], move = () => null, hull, flies = () => null } = {}) {
+  const sim = bossSim({ boss: 'stormfort', number: 8, wing: mates.length, mates: mates.length, seed: 2, hull }), boss = landed(sim.boss), me = sim.player;
   sim.invincible = false;
   sim.enemies.filter((e) => e !== boss && !boss.parts.includes(e)).forEach((e) => { e.alive = false; });
   const at = boss.flight.position.clone().add(new Vector3(0, 90, 330));
@@ -34,10 +35,11 @@ function met({ mates = [], rocks = [], move = () => null } = {}) {
   let t = 0;
   const step = () => {
     const put = (ship, off) => { ship.flight.position.copy(at).add(off); ship.flight.velocity.set(0, 0, 0); ship.dmg.hull = ship.dmg.hullMax; };
-    put(me, move(t) ?? new Vector3());
+    const own = flies(boss.ai.chains[0]); // their own flying, from where they are, in place of being held
+    if (!own) put(me, move(t) ?? new Vector3());
     sim.wing.forEach((w, k) => put(w, mates[k]));
     const had = [me, ...sim.wing].map(layers);
-    sim.step(DT, controls(sim, { throttle: -1 }));
+    sim.step(DT, controls(sim, own ?? { throttle: -1 }));
     t += DT;
     [me, ...sim.wing].forEach((s, k) => { const took = Math.max(0, had[k] - layers(s)); if (k) lost.mates[k - 1] += took; else lost.you += took; });
     events.push(...sim.drainEvents());
@@ -78,6 +80,14 @@ test('off its end by the time it comes, it takes nobody', () => {
   const { lost, events } = met({ move: (t) => (t > CHAIN.grow ? new Vector3(0, Math.min(1, (t - CHAIN.grow) / 0.8) * (CHAIN.catches + 15), 0) : null) }).fly();
   assert.equal(did(events, 'chain').length, 1);
   assert.equal(lost.you, 0);
+});
+
+test('every ship gets off its end, taking off 0.3 s after it holds still', () => {
+  const caught = SHIP_IDS.filter((hull) => ![new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, -1)].some((way) => {
+    const { fly } = met({ hull, flies: (c) => (c && c.t >= -c.hold + 0.3 ? { aimDir: way, throttle: 1, boost: true } : null) });
+    return fly().lost.you === 0; // (a Nightjar's boost cloaks it: the chain never comes)
+  }));
+  assert.deepEqual(caught, []);
 });
 
 test('a rock in its way takes it, in the game', () => {

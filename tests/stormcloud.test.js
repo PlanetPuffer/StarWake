@@ -1,7 +1,8 @@
 // The Storm Fort's Thunderhead (docs/superpowers/specs/2026-12-25-storm-fort-design.md, §8): src/sim/stormcloud.js in the game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Scene, Vector3 } from 'three';
+import { createStormCloud } from '../src/render/stormcloud.js';
 import { GREAT, STRIKE, THUNDER, clearOf, cloudWide, inCloud } from '../src/sim/stormcloud.js';
 import { BUBBLE, SPEAR, bubbleTakes } from '../src/sim/stormfortfight.js';
 import { warned } from '../src/sim/bossquarry.js';
@@ -123,7 +124,51 @@ test('its cloud weakens fire from outside, and spent, all of it lands, but from 
   assert.equal(did(events, 'spent').length, 1);
   const after = fly(OUT, THUNDER.spent + 3).events;
   assert.equal(boss.ai.thunder, null);
-  assert.ok(did(after, 'glint').length + did(after, 'gas').length + did(after, 'wall').length + did(after, 'links').length > 0);
+  assert.ok(did(after, 'glint').length + did(after, 'gas').length + did(after, 'wall').length + did(after, 'feel').length > 0);
+});
+
+test('spent with coils broken, your fire lands no worse than with its bubble up', () => {
+  const { boss } = met({ coils: 1 }), from = boss.flight.position.clone().add(new Vector3(0, 0, BUBBLE.most + 5)), up = bubbleTakes(boss, from);
+  boss.ai.spent = 1;
+  assert.ok(up > BUBBLE.far && bubbleTakes(boss, from) >= up, `${bubbleTakes(boss, from)} spent, ${up} up`);
+});
+
+test('under its cloud it does as in its last stage', () => {
+  const { boss, fly } = met();
+  boss.phase = 3; // as the hull's fall makes it in a fight
+  fly(OUT, DT);
+  assert.ok(boss.ai.thunder);
+  assert.equal(boss.ai.phase, 3);
+});
+
+test('its fort dead under it, the cloud clears where it hangs', () => {
+  const scene = new Scene(), view = createStormCloud(scene, { calm: () => false }), { boss, fly } = met();
+  fly(OUT, 8);
+  view.sync(boss, 10, 0);
+  const mesh = scene.getObjectByName('stormcloud'), thick = () => mesh.material.uniforms.uThick.value, was = thick();
+  view.sync(null, 10.1, 0);
+  view.sync(null, 11, 0);
+  assert.ok(mesh.visible && thick() > 0 && thick() < was);
+  view.sync(null, 11 + THUNDER.clears, 0);
+  assert.equal(mesh.visible, false);
+});
+
+test('close in under it, whom each dart is for is drawn anew', () => {
+  let mixed = 0; // Thunderheads with darts for you and for the wing both
+  for (let seed = 1; seed <= 12; seed++) {
+    const sim = bossSim({ boss: 'stormfort', number: 8, wing: 2, mates: 2, seed }), boss = landed(sim.boss), all = [sim.player, ...sim.wing];
+    sim.obstacleGrid.clear();
+    boss.dmg.hull = 0.33 * boss.dmg.hullMax;
+    let yours = 0, theirs = 0;
+    for (let i = 0; i < LONGEST / DT; i++) {
+      for (const e of sim.enemies) if (e !== boss && e.mount?.host !== boss) e.alive = false;
+      all.forEach((s, k) => { s.flight.position.copy(boss.flight.position).add(new Vector3(30 * k, 40, 275)); s.flight.velocity.set(0, 0, 0); s.dmg.hull = s.dmg.hullMax; });
+      sim.step(DT, controls(sim, { throttle: -1 }));
+      for (const e of did(sim.drainEvents(), 'glint')) if (e.mate) theirs++; else yours++;
+    }
+    if (yours && theirs) mixed++;
+  }
+  assert.ok(mixed >= 4, `${mixed} of 12`);
 });
 
 test('near its end it does it once more, and no third time', () => {

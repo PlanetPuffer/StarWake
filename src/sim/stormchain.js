@@ -10,7 +10,7 @@ import { Vector3 } from 'three';
  * nearest within `jump` that it has not run through, `most` in all. It does `damage` to the first ship, and `more` to each after than to the one
  * before. A rock `earths` or more across its half takes all of it; a smaller one passes it on.
  */
-export const CHAIN = Object.freeze({ grow: 1.2, hold: [1.05, 1.05, 0.95], reach: 1100, catches: 42, jump: 135, most: 6, damage: 14, more: 4, earths: 13, fades: 0.7 });
+export const CHAIN = Object.freeze({ grow: 1.2, hold: [1.35, 1.35, 1.25], reach: 1100, catches: 42, jump: 135, most: 6, damage: 14, more: 4, earths: 13, fades: 0.7 });
 
 const _hit = new Vector3(), _way = new Vector3();
 

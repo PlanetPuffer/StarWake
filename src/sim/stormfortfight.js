@@ -108,8 +108,9 @@ export function bubbleTakes(ship, from) {
     if (!p.alive) lost++;
   }
   const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, far = 1 + (BUBBLE.far - 1) * off, takes = BUBBLE.takes * far;
-  if (ship.ai.spent > 0) return far; // its bubble is down: only the distance is in the way
-  return (takes + ((1 - takes) * lost) / coils) * (storming(ship.ai.thunder) ? THUNDER.shade : 1); // its cloud is in the way
+  const up = takes + ((1 - takes) * lost) / coils;
+  if (ship.ai.spent > 0) return Math.max(far, up); // its bubble is down: only the distance is in the way, and never more than it was with it up
+  return up * (storming(ship.ai.thunder) ? THUNDER.shade : 1); // its cloud is in the way
 }
 /** Whether `at` (from its middle) is in one of its gates, with a roof over it and a wall on each side. */
 function inGate(ship, at) {
@@ -262,6 +263,7 @@ function vent(ship) {
   ai.bolts = ai.bolts.filter((b) => b.to || b.of === ARC);
   ai.chains = ai.chains.filter((c) => c.to);
   ai.spears = ai.spears.filter((s) => s.mode !== 'aim');
+  ai.phase = stageOf(ship); // what it does under the cloud is its last stage's
   ai.thunder = beginThunder(++ai.serial);
   ai.thunders++;
   ai.did.push({ what: 'vent', who: null, pos: ship.flight.position.clone() });
@@ -279,7 +281,7 @@ function keepStorm(ship, sim, dt, seen, wayOf) {
   if (!ai.thunder && hull <= THUNDER.at[ai.thunders] + 1e-6) vent(ship);
   if (!ai.thunder) return false;
   const near = (f) => f.position.distanceTo(ship.flight.position) < THUNDER.eye && !speared(ship, f) && gunFor(ship, f) !== null;
-  if (ai.thunder.t > THUNDER.vent && ai.spears.length === 0 && seen && near(sim.player.flight)) begin(ship, sim, 'spear', 1, seen, wayOf);
+  if (ai.thunder.t > THUNDER.vent && ai.spears.length === 0 && seen && near(sim.player.flight) && begin(ship, sim, 'spear', 1, seen, wayOf)) spend(ship, 'spear'); // whom the next is for is drawn anew
   const over = keepThunder(ship, dt, {
     markOf() {
       const who = markFor(ship, sim, 'thunder', { seen, may: (f) => inCloud(ship, f.position) });

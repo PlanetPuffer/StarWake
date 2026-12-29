@@ -67,6 +67,7 @@ function noiseBlock() {
 /** A Storm Fort's cloud, under `scene`; `calm()`: whether flashes are to be reduced. */
 export function createStormCloud(scene, { calm }) {
   let mesh = null; // made as the first Thunderhead comes
+  let left = null; // how thick it was, and since when, once its fort is gone from under it
   const flashes = Array.from({ length: FLASHES }, () => new THREE.Vector4());
 
   /** Strike `x` lights it so much where it is, from `boss`'s middle; the great one, that comes out of the fort, there. */
@@ -88,10 +89,18 @@ export function createStormCloud(scene, { calm }) {
     /** The cloud of `boss` (null: no Storm Fort) for this frame, at `time`, `lag` seconds before the sim's last step. */
     sync(boss, time, lag) {
       const s = boss?.ai.thunder ?? null;
-      if (!s) {
-        if (mesh) mesh.visible = false;
+      if (!s) { // the fort dead in its Thunderhead: it clears where it hangs
+        if (!mesh?.visible) return;
+        const u = mesh.material.uniforms;
+        left ??= { thick: u.uThick.value, since: time };
+        u.uThick.value = left.thick * Math.max(0, 1 - (time - left.since) / THUNDER.clears);
+        u.uTime.value = time;
+        u.uGlow.value = 0;
+        for (const f of flashes) f.w = 0;
+        mesh.visible = u.uThick.value > 0 && time >= left.since;
         return;
       }
+      left = null;
       if (!mesh) build();
       const u = mesh.material.uniforms, wide = cloudWide(s);
       mesh.visible = true;

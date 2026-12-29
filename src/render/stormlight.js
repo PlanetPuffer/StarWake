@@ -372,7 +372,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
   function strike(boss, s, time, lag) {
     const t = s.t - lag, big = s.great ? 1.7 : 1;
     if (t < 0) {
-      const come = Math.min(1, (t + s.tell) / 0.3), near = Math.max(0, 1 + t / Math.min(1, s.tell)), beat = 0.8 + 0.2 * Math.sin(time * (14 + 22 * near) + s.serial);
+      const come = Math.min(1, (t + s.tell) / 0.3), near = Math.max(0, 1 + t / Math.min(1, s.tell)), last = Math.min(1, s.tell), beat = 0.8 + (calm() ? 0 : 0.2 * Math.sin(14 * (t + s.tell) + 11 * near * near * last + s.serial)); // quickening over its last second
       for (let i = 0; i < s.n; i++) {
         const [a, b] = s.limbs[i], tip = i % 4 === 3 && !s.great ? 0.5 : 1;
         for (let k = 0; k <= PIECE; k++) {

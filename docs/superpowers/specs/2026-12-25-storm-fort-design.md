@@ -126,12 +126,13 @@ it has, be creative whilst being realistic."
 
 | Attack | At | What you see, then what lands | How to beat it |
 |---|---|---|---|
-| **Chain lightning** | the same as a bolt, from its second stage | Gas follows you ≈1.2 s and holds still ≈1 s, and from its end glowing threads feel their way on, up to six times: to whoever is within 42 of its end, then to the nearest ship or rock within 135 of that one, and so on. Then lightning runs all of it: ≈14, and 4 more to each ship after | Off its end as it holds still; spread out; a rock in its way, or one 13 or more across its half nearer than the next ship, takes it into the ground |
+| **Chain lightning** | the same as a bolt, from its second stage | Gas follows you ≈1.2 s and holds still ≈1.35 s (every ship gets off its end taking off 0.3 s after), and from its end glowing threads feel their way on, up to six times: to whoever is within 42 of its end, then to the nearest ship or rock within 135 of that one, and so on. Then lightning runs all of it: ≈14, and 4 more to each ship after | Off its end as it holds still; spread out; a rock in its way, or one 13 or more across its half nearer than the next ship, takes it into the ground |
 | **Thunderhead** (its ultimate) | everyone | Its ring stops and it lets go all its gas: in 3 s a cloud is out to 840 all round. Eleven strikes run through the cloud, from 1.15 s apart to 0.6, each laid 1.35 to 1 s before in glowing gas, with forks and a second beside it: 15. Then the great one, out of the fort in every direction, a sheaf of its ways round you: follows you 1.1 s, holds still 1.6 s: 32 | Fly between the paths; the calm eye, within 285 of its middle, under its spear guns and its pulse; out past the edge; or break coils: each one gone takes its turns with it, and with none the great one does 0.4 of its harm |
 
 - *(Ruling)* The wall, the surge and all it had come from its first stage; the second adds the chain, the third the Thunderhead and darts in pairs.
 - **Spent**: after the great strike its bubble is down and it throws nothing for 6 s: fire lands whole from within 480 of its middle, and less from farther, down to a quarter at 580.
 - While the cloud hangs, fire from outside the bubble does three tenths of what it would; from the eye, under the bubble, all of it. It is never shut to you.
+- With all six coils broken there is no bubble, so the cloud shades nothing. Spent, a hit never lands less than it did with the bubble up.
 - It comes as the hull falls to 1/3, and once more at 1/8. Nothing else of its round comes while it lasts; walls let go.
 - One in four of its strikes is meant for a wingman; any of them hits whoever is in its way.
 - *(Ruling)* The cloud hides the stars, and never a ship, a path or the fort: going dark is the Ghost's.
@@ -232,4 +233,5 @@ The table above, built: `src/sim/stormchain.js`, `src/sim/stormcloud.js`, the ro
 - *(Ruling)* The test pilots answer the attacks (`tests/stormhands.js`): between the cloud's ways, off a chain's end, over or under the surge, shooting on until its front is 1.5 s off; the one outside fires while the fort is spent.
 - Sector 12, the survey's pilot with its own hull over 3 seeds. Never dodging, 60% of hits landing: fully upgraded 43 to 57 s, half 58, stock 123. Getting out of three attacks in four: fully upgraded 55 to 70 s (the aim was 60 to 75), half 110, stock 200 and 2 wins of 3.
 - Three wingmen, sectors 5, 8 and 12, four minutes: with you hanging back or far off it never fell (81% and 85% of its hull left), and you would have died in 9 of 9 either way.
+- Far off against closer outside, fully upgraded, rail, sector 12, nine seeds: 135 s against 134 (on `main` before these attacks 128 against 117). §3's wish that far off be the slower is only just true.
 - At sector 12 the spread between loadouts in the never-dodging table rests on the arc caster alone: the other nine end within three seconds of each other.
