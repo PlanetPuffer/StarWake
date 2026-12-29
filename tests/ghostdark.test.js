@@ -294,15 +294,18 @@ test('an EMP breaks its veil at once, fading or dark', () => {
   }
 });
 
-test('at a phase\'s end it fades, at once or, on your tail, once it has let you go; with no mast left it does not', () => {
-  const next = (mode, masts = 4) => {
+test('at a phase\'s end it fades, at once or, on your tail, once it has let you go, and at its first\'s after three jumps; with no mast left it does not', () => {
+  const next = (mode, masts = 4, ends = 2) => {
     const { sim, boss } = met({}), seen = [];
     into(sim, boss, mode, { runs: 9 });
+    boss.phase = ends;
+    boss.ai.phase = ends - 1;
+    boss.ai.jump.next = ends === 1 ? boss.ai.jump.next : 99; // its clock is not what this is about
     MASTS(boss).slice(masts).forEach(down);
     if (mode === 'chase') Object.assign(boss.ai.tail, { rest: 0, near: false, lost: 0, slow: 0, work: 0 });
     sim.step(DT, controls(sim));
-    boss.phase = 2;
-    for (let t = 0; t < 12 && seen.at(-1) !== 'fade'; t += DT) {
+    boss.phase = ends + 1;
+    for (let t = 0; t < 20 && seen.at(-1) !== 'fade'; t += DT) {
       sim.step(DT, controls(sim));
       if (seen.at(-1) !== boss.ai.mode) seen.push(boss.ai.mode);
     }
@@ -311,6 +314,8 @@ test('at a phase\'s end it fades, at once or, on your tail, once it has let you 
   assert.deepEqual(next('hunt'), ['fade']);
   assert.deepEqual(next('run'), ['fade']);
   assert.deepEqual(next('chase'), ['chase', 'over', 'run', 'fade']);
+  const first = next('hunt', 4, 1);
+  assert.deepEqual([first.slice(0, 8), first.at(-1)], [['hunt', 'jump', 'landed', 'jump', 'landed', 'jump', 'landed', 'hunt'], 'fade']);
   assert.ok(!next('hunt', 0).includes('fade'));
 });
 

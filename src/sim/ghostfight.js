@@ -64,13 +64,13 @@ export const GHOST_TEARS = 0.025;
  */
 export const JUMP = { share: 0.05, steady: 3, needs: 50, tell: 0.7, breaks: 0.08, stun: 1.2, shut: 0.4, far: [200, 300], near: 90, spots: [[1.3, 0.1, 150], [0.6, 0.15, 135], [1.5, -0.1, 180], [0.9, 0.25, 140], [1.1, 0.2, 200], [0.4, 0.3, 190]], speed: 50, holds: 15, phased: 0.25, soft: 1.5, bursts: 2, tail: 1.2, leaves: 5, dry: 2, spent: 5, every: 19 };
 /**
- * Three jumps running, from its second phase on: `first` so long into that, then `every` so long after the last (as that phase
+ * Three jumps running, from its second phase on: `first` so long into that (it does not fade for `before`, to have made them by then), then `every` so long after the last (as that phase
  * begins, and with no hull left: between them by the hull it has), out of a hunt, or a run it has been on for `runs` (it may brake in that), once it is soft for no longer than `soft`.
  * It needs no boost, and has no more than a jump leaves after them. Each has its light, and is broken as one alone is: that ends
- * the rest. They land by `spots` (as JUMP's: the first beside them, the second on their other side, the last ahead of them), `far`
- * from where it was. After the first two its guns glow for `tell` and fire `shots`; after the last `bursts`, and it is soft for `ends`.
+ * the rest. They land by `spots` (as JUMP's: the first beside them, the second on their other side), the last where they look (`last`: so far `off`
+ * that, `turns` round them from where it was at least, and `far` from them: `ahead`), all of them `far` from where it was. It stands where the last left it. After the first two its guns glow for `tell` and fire `shots`; after the last `bursts`, and it is soft for `ends`.
  */
-export const TRIPLE = { first: 1, every: [12, 6], jumps: 3, soft: 1.5, breaks: 0.15, far: [110, 420], runs: 2.6, tell: 0.6, shots: 10, bursts: 2, ends: 3, spots: [[[1.8, 0.1, 170], [2, -0.1, 180], [1.6, 0.25, 160]], [[2, 0.2, 170], [2.2, -0.1, 180], [1.8, 0.1, 165]]], last: { off: [0.3, 0.1, 0.45, 0], turns: 0.75, far: [250, 270, 260, 240] } };
+export const TRIPLE = { first: 0.2, before: 6, every: [12, 6], jumps: 3, soft: 1.5, breaks: 0.15, far: [110, 420], runs: 2.6, tell: 0.6, shots: 10, bursts: 2, ends: 3, spots: [[[1.8, 0.1, 170], [2, -0.1, 180], [1.6, 0.25, 160]], [[2, 0.2, 170], [2.2, -0.1, 180], [1.8, 0.1, 165]]], last: { off: [0.3, 0.1, 0.45, 0], turns: 0.75, far: [250, 270, 260, 240] } };
 const SLOTS = { count: 6, long: 0.5 }; // the fire it has taken lately, by the half second
 const LOSES = 0.13;            // each engine gone: this share of its speed, boost and turn
 const HUNT = { close: 75, most: 8, boost: 330, keeps: 25 }; // it passes them this near, or runs after so long; it boosts from farther off than this; behind them and near, it flies this much slower than they do
@@ -694,7 +694,7 @@ const MODES = {
     if (++ai.fired < ai.walls) return c;
     ai.gun = STRIKE.guns;
     spend(ship, 'strike');
-    if (mayChase(ship)) takes(ship);
+    if (mayChase(ship) && ai.falses.out.length === 0) takes(ship); // beside its false ghosts it stays before them, and fires
     else go(ai, 'hunt');
     return c;
   },
@@ -741,12 +741,12 @@ function slips(ship, sim) {
   }
 }
 
-/** At a phase's end it fades, while a mast stands: at once, or as what it is at is over, a jump's cost with it. */
+/** At a phase's end it fades, while a mast stands: at once, or as what it is at is over, a jump's cost with it; at its first's, after three jumps. */
 function marks(ship) {
   const { ai } = ship, was = ai.phase;
   ai.phase = now.phase;
   if (now.phase <= was || left(ship, 'veilmast') === 0 || ai.mode === 'fade' || ai.mode === 'dark') return;
-  ai.veil = ai.jump.spent; // never straight out of a jump
+  ai.veil = was === 0 ? TRIPLE.before : ai.jump.spent; // into its second, its first three jumps come before the dark; and never straight out of a jump
   if (ai.veil > 0 || ai.mode === 'chase' || ai.mode === 'strike' || JUMPS.has(ai.mode)) return;
   spend(ship, 'chase');
   ai.flip = ai.brake = 0;
