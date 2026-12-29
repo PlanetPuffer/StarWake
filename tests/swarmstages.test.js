@@ -13,6 +13,7 @@ function stage({ seed = 1, sector = 8, safe = true } = {}) {
   const sim = arena({}, {}, seed);
   sim.invincible = safe;
   sim.sector = sector;
+  sim.swarmWay = 'three';
   const boss = sim.spawnBoss(new Vector3(0, 0, -450), 'droneswarm');
   const swarm = sim.swarm, events = [];
   const step = () => {
@@ -41,18 +42,21 @@ function place(s, i, from, vel, seconds = 2) {
 const one = (s) => s.state.indexOf(4);
 const others = (s, keep) => { for (let i = 0; i < s.N; i++) if (i !== keep && s.state[i] !== 0) s.state[i] = 0; };
 
-test('a command drone down, its wing comes to ram in bursts, each lit before it dives, the wing spent in about seven seconds', () => {
+test('a command drone down, a few of its wing come to ram in bursts, each lit before it dives, and the rest go over to the others', () => {
   const { swarm: s, events, run, fell } = stage();
-  const had = s.flying(1);
+  const had = s.flying(1), others = s.flying(0) + s.flying(2), few = Math.floor(had * SWARM.ram.few);
   fell(1);
-  assert.equal(ramming(s), had, 'every drone of its wing still flying');
+  assert.ok(Math.abs(ramming(s) - few) <= 1, `${ramming(s)} of ${had}`);
+  assert.equal(s.flying(0) + s.flying(2), others + had - ramming(s));
+  const comes = ramming(s);
+  onlyRammers(s); // the others may meet you as they regroup
   run(1);
   const [first] = of(events, 'burst');
   assert.ok(first?.pos, 'a burst lights up, with its place');
   assert.ok([...s.state].some((v, i) => v === 4 && s.tell[i] > 0), 'its drones show it');
   run(9);
   const bursts = of(events, 'burst'), dives = of(events, 'ram');
-  assert.ok(bursts.length >= 8 && bursts.length <= 10, `${bursts.length} bursts`);
+  assert.equal(bursts.length, Math.ceil(comes / SWARM.ram.size));
   assert.equal(dives.length, bursts.length);
   for (let k = 0; k < bursts.length; k++) assert.ok(dives[k].at - bursts[k].at > SWARM.ram.tell - 2 * DT, 'lit its whole warning');
   assert.ok(bursts[bursts.length - 1].at - bursts[0].at < 7);
@@ -168,6 +172,7 @@ test('one burst in four is a squadmate\'s, and says so', () => {
   const run = (seconds) => { for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents().filter((e) => e.type === 'swarm')); } };
   sim.invincible = true;
   sim.sector = 8;
+  sim.swarmWay = 'three';
   sim.spawnBoss(new Vector3(0, 0, -450), 'droneswarm');
   while (sim.boss.arrival > 0 || sim.wing.length === 0 || sim.swarm.launch) run(DT);
   run(3);
@@ -182,6 +187,7 @@ test('a wingman warned of a burst stays warned while it comes, whomever the next
   const sim = squadronSim({ wing: 3, seed: 1 });
   sim.invincible = true;
   sim.sector = 8;
+  sim.swarmWay = 'three';
   sim.spawnBoss(new Vector3(0, 0, -450), 'droneswarm');
   const step = () => { sim.step(DT, controls(sim)); return sim.drainEvents().filter((e) => e.type === 'swarm'); };
   while (sim.boss.arrival > 0 || sim.wing.length === 0 || sim.swarm.launch) step();

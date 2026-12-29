@@ -243,7 +243,7 @@ const music = () => [
 function swarm() {
   const hum = (at, seconds, share, from = 1, to = from) => [at, 'swarmHum', { seconds, share, from, to }], hums = (at, n, share) => Array.from({ length: n }, (_, i) => hum(at + i, 1, share));
   const place = (side, near = 0.7) => ({ near, side, level: 1, theirs: true }), round = (i, n) => place(Math.sin((i / n) * 2 * Math.PI)); // one of `n` places round you
-  const { cage, spear, wall, guns, run: dive, stage } = SWARM, shut = cage.hold - 0.8, [shots] = stage.shots, [missiles] = stage.missiles; // (as it fights with all three command drones)
+  const { ship: { cannon }, cage, spear, drill, wall, guns, run: dive, stage } = SWARM, shut = cage.hold - 0.8, [shots] = stage.shots, [missiles] = stage.missiles; // (as it fights with all three command drones)
   return [
     entry('The Swarm', 'The drones, all of them', 'They are near you: one hum for all of them, louder the nearer', 6.4, hums(0, 6, 1)),
     entry('The Swarm', 'The drones, few left', 'The same hum with one in five left: its weight is gone', 6.4, hums(0, 6, 0.2)),
@@ -253,6 +253,11 @@ function swarm() {
     entry('The Swarm', 'A stream diving on you', 'One of its streams straightens at you, then lets its missiles go', 3, [[0, 'streamDives'], ...Array.from({ length: missiles }, (_, i) => [dive.lead + i * 0.45, 'rackDrops'])]),
     entry('The Swarm', 'The spear', 'The hum falls away, half a second of nothing, and it charges', spear.tell + 5, [...hums(0, 2, 1), [2, 'spearDraws', spear.tell], ...Array.from({ length: 5 }, (_, i) => [2 + spear.tell + i * 0.5, 'spearRoars', i === 0])]),
     entry('The Swarm', 'The cage closing, and shut', 'They close round you from every side; in the last two seconds every gun is lit', cage.hold + 1, [...Array.from({ length: Math.floor((cage.hold - 0.3) / 0.5) }, (_, i) => i * 0.5).flatMap((t) => [-1, 1].map((side) => [t, 'cageCloses', Math.min(1, t / shut), t > cage.hold - cage.all, place(side * (1 - 0.6 * Math.min(1, t / shut)), 0.9)])), [cage.hold - 0.3, 'cageShuts']]),
+    entry('The Swarm', 'The drill', 'It winds up and comes after you; from the fourth second it is going through a rock', drill.tell + 5, [[0.2, 'drillWinds', drill.tell], ...Array.from({ length: 9 }, (_, i) => [0.2 + drill.tell + i * 0.5, 'drillTurns', i > 5])]),
+    entry('The Swarm', 'The drone cannon', 'Its warship draws some of its drones together into a gun, it lights, and throws four of them; two burst near you', cannon.forms + cannon.swings + cannon.gathers + 4.5, [[0.2, 'cannonDraws', cannon.forms], [0.2 + cannon.forms + cannon.swings, 'wallLights', cannon.gathers], ...[0, 1, 2, 3].map((i) => [0.2 + cannon.forms + cannon.swings + cannon.gathers + i * cannon.gap, 'cannonThrows']), ...[0, 1].flatMap((i) => [[4.9 + 0.8 * i, 'clampsBlink'], [5.45 + 0.8 * i, 'shockBursts']])]),
+    twice('The Swarm', 'Some mean to clamp on', 'A few of them blink, before they come for your hull', 'clampsBlink'),
+    twice('The Swarm', 'One takes hold', 'A drone clamps on to your hull', 'clampTakes'),
+    twice('The Swarm', 'Shaken off', 'You boost or roll, and they let go', 'clampsOff'),
     twice('The Swarm', 'Called back to defend', 'You hurt a command drone to half its hull, and the rest rush back to cover it', 'swarmRallies'),
     run('The Swarm', 'A drone hit', 'You hit a drone', 6, 0.2, 'droneSnap'),
     entry('The Swarm', 'A hole torn', 'One blow of yours takes three drones or more', 2.6, [0, 1.2].flatMap((at) => [[at, 'droneSnap'], [at, 'droneRip']])),

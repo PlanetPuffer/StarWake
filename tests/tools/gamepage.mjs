@@ -226,7 +226,8 @@ const LASTBOSS = (stage, eye, { fire = null, t = 0, look = [0, 0, 0] } = {}) => 
     ${[].concat(fire ?? []).map((kind, i) => `s.lightGate('${kind}', ${[].concat(t)[i]});`).join(' ')} ${fire ? 'sw.advance(1 / 60);' : ''} }`);
 
 /** Page code: the Swarm at its most, 270 drones, in `shape`, faced from where you stood as it began it, then `then` (`s` the sim, `w` the swarm, `hold(seconds)` with you still). */
-const SWARM = (shape, look, then) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor, from = f.position.clone();
+const SWARM = (shape, look, then, way = 'surprise') => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor, from = f.position.clone();
+    s.swarmWay = '${way}';
     s.spawnBoss(from.clone().add(new V(0, 0, -340)), 'droneswarm');
     const w = s.swarm, hold = (seconds) => { for (let t = 0; t < seconds; t += 1 / 60) { f.position.copy(from); f.velocity.set(0, 0, 0); sw.advance(1 / 60); } };
     s.invincible = true;
@@ -751,6 +752,14 @@ export const SCENES = {
   swarmcage: SWARM('cage', 'w.at.clone().addScaledVector(w.gap, -50)', `hold(5.1); // its cage about to shut on you, every gun of it lit, and some twenty just shot
     for (let i = 0, n = 0; i < w.N && n < 20; i += 5) if (w.state[i] === 1) { w.beam(new V(w.px[i], w.py[i], w.pz[i]), new V(w.px[i], w.py[i], w.pz[i] + 0.1), 1e4, s.player.id); n++; }
     hold(0.12);`),
+  swarmthree: SWARM('', 'w.at', `do hold(0.1); while (w.launch); for (const k of [0, 1]) { w.commands[k].ship.alive = false; hold(0.1); } hold(5); w.commands[2].ship.phase = 2; hold(4); w.begin('guns'); while (w.act === 'form') hold(0.05); hold(1);`, 'three'), // the last of three with all that came in to it, near 340 drones in one shape
+  swarmship: SWARM('', 'w.at', `s.stageBoss(4); hold(0.1); // the warship round its fourth command drone, all 270 of them in it, its side lit and its small guns firing, from where you fight it
+    const until = (done) => { for (let t = 0; t < 40 && !done(); t += 0.1) hold(0.1); };
+    until(() => w.fourth && w.wakes === null && w.woke < Infinity);
+    const { ship } = w.fourth; ship.dmg.staying.seal = 0; ship.dmg.hull = ship.dmg.hullMax / 2; ship.phase = 2;
+    until(() => w.ship && w.act === 'hold');
+    from.copy(w.at).addScaledVector(w.right, 170); Object.assign(w.ship, { act: null, reload: 0, waits: 9, last: null });
+    hold(1.7);`),
   prism: BOSS('prism', 420), // the three warships locked in one, all of them in view…
   prismnear: BOSS('prism', 190), // …from close by, a mirror's side of it filling the screen…
   prismapart: `${BOSS('prism', 420)} { // …and come apart, the three out of their berths and unfolded

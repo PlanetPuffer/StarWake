@@ -146,10 +146,10 @@ test("the model's boss hardens and seals, and a capital raid's parts do not", (t
     const { hull } = difficulty(s);
     assert.ok(maxed.bossTime > maxed.bossWork / MAXED.dps + SEAL_TIME, `sector ${s}`);
     for (const b of boss.pool) {
-      const cap = ((b.share + b.apart * b.ships) / ((b.knee + b.free) * b.mul) + b.seals * SEAL_TIME) / (1 - b.dark); // however much fire: its hull no faster than this, each of its ships by itself
+      const pace = (b) => ((b.share + b.apart * b.ships) / ((b.knee + b.free) * b.mul) + b.seals * SEAL_TIME) / (1 - b.dark) + (b.last ? pace(b.last) : 0), cap = pace(b); // however much fire: its hull no faster than this, each of its ships by itself
       assert.ok(bossSeconds(b, hull, 1e9) > cap && bossSeconds(b, hull, 1e9) < cap * 1.01, `${b.role}: its hull's own pace`);
       assert.ok(bossSeconds(b, hull, MAXED.dps) < bossSeconds(b, hull, STOCK.dps));
-      const soft = bossSeconds({ ...b, free: Infinity, seals: 0 }, 1, 100); // all of it landing in full
+      const soft = bossSeconds({ ...b, free: Infinity, seals: 0, ...(b.last && { last: { ...b.last, free: Infinity, seals: 0 } }) }, 1, 100); // all of it landing in full
       assert.ok(Math.abs(soft - b.work / 100 / (1 - b.dark)) < 1e-6, `${b.role}: the work it is`);
     }
   }

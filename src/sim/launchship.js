@@ -17,13 +17,15 @@ export const LAUNCH = Object.freeze({
 });
 
 const SOLIDS = Object.freeze([[0, 0, -8, 28, 31, 168], [0, 0, -183, 20, 20, 20], [0, 0, 170, 26, 28, 28], [0, 42, 150, 10, 12, 16]].map((b) => Object.freeze(b))); // its hull, as boxes: middle and half of each
+/** A fourth command drone rides between the last two of the three it has cradles for. */
+const FOURTH = Object.freeze([0, 48, (CRADLES[1][2] + CRADLES[2][2]) / 2]), cradleOf = (w) => CRADLES[w] ?? FOURTH;
 const _p = new Vector3();
 
 /** The launch ship of a swarm of `N` drones at `position`, its bow to `quaternion`'s forward. */
 export function createLaunchShip(N, position, quaternion, side) {
   const hull = hullOf({ boxes: SOLIDS }), way = new Vector3(0, 0, -1).applyQuaternion(quaternion);
   const flight = { position: position.clone(), quaternion: quaternion.clone(), velocity: way.clone().multiplyScalar(LAUNCH.crawl) };
-  const cells = Array.from({ length: N }, (_, i) => { // drone i is the command drone's whose rack it hangs in (i % 3), a rack's from its bow end
+  const cells = Array.from({ length: N }, (_, i) => { // drone i hangs in rack i % 3 (with three command drones, its own one's), a rack's from its bow end
     const wing = i % 3, of = Math.ceil((N - wing) / 3), rack = CELLS / 3;
     return cellOf(wing * rack + Math.floor((Math.floor(i / 3) * rack) / of));
   });
@@ -32,9 +34,9 @@ export function createLaunchShip(N, position, quaternion, side) {
   const turned = (out) => out.applyQuaternion(flight.quaternion).add(flight.position);
 
   return {
-    id: null, design: LAUNCH_SHIP.id, side, alive: true, arrival: 0, hull, radius: hull.reach, flight, t: 0,
+    id: null, design: LAUNCH_SHIP.id, side, alive: true, arrival: 0, hull, radius: hull.reach, flight, t: 0, // (its clock: under 0 it is still jumping in, when it comes back)
     /** Whether it is still there to run into: not once it is jumping out. */
-    get solid() { return this.t < LAUNCH.leaves; },
+    get solid() { return this.t >= 0 && this.t < LAUNCH.leaves; },
     get gone() { return this.t >= LAUNCH.gone; },
     /** Where drone `i` hangs in its cell now, into `out`, and which way it looks, into `nose`. */
     cell(i, out, nose = null) {
@@ -55,9 +57,9 @@ export function createLaunchShip(N, position, quaternion, side) {
     /** The middle of rack `k` now, into `out`. */
     rack: (k, out) => turned(out.set(0, 0, CRADLES[k][2])),
     /** Command drone `w`'s cradle, into `out`; when it lifts off, and where it rises to. */
-    cradle: (w, out) => turned(out.fromArray(CRADLES[w])),
-    lifts: (w) => at(CRADLES[w][2]),
-    aloft: (w, out) => turned(out.fromArray(CRADLES[w]).add(_p.set(0, LAUNCH.lift, 0))),
+    cradle: (w, out) => turned(out.fromArray(cradleOf(w))),
+    lifts: (w) => at(cradleOf(w)[2]),
+    aloft: (w, out) => turned(out.fromArray(cradleOf(w)).add(_p.set(0, LAUNCH.lift, 0))),
     step(dt) {
       this.t += dt;
       flight.position.addScaledVector(flight.velocity, dt);
