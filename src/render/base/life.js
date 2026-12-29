@@ -27,7 +27,7 @@ const onGround = (x, z, up = 0.3) => [x, topAt(x, z) + up, z];
 const people = (m) => COATS.forEach((coat, k) => m.shape(`hand ${k}`, hand(coat)));
 /** What the Garage's crew is at: null with none that stands, else whether something hurt is on its lift. */
 const mends = (state) => { const g = state.lots[GARAGE.id]; return !g || g.broken ? null : garaged(state).some((v) => v.on === 'lift' && v.hurt > 0); };
-/** By the strip: a crew at the second pad (with a Garage two or three of them are over there: there are no more movers than there were), behind and before the ships that stand there or, with none, round a small plane; a cart; and a tug that tows another plane round. */
+/** By the strip: a crew at the second pad (with a Garage two or three of them are over there: there are no more hands than there were), behind and before the ships that stand there or, with none, round a small plane; a cart; and a tug that tows another plane round. */
 function crew(m, state) {
   const { ships } = state, mended = mends(state), here = 7 - (mended === null ? 0 : mended ? 3 : 2);
   const [x, z] = PADS[1], y = topAt(x, z) + 1, K = 0.62;
