@@ -65,6 +65,7 @@ export function panelMap() {
 const VERTEX = `
 attribute float slot; attribute vec3 edge; attribute float lit;${MOVES}
 uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uShare[${SLOTS.length}]; // the share of its paint a ground defence or a site's building gives off, slot by slot (groundlook.js); none on a ship
+uniform float uWhole; // 1 where a marking's bands go over the hull's moving parts too, as a vehicle's fans and tracks
 uniform vec4 uArms; // what it carries: its light, and how far it is slid back into the hull (starwakearms.js); 0 on every other ship
 varying float vArms;
 varying float vShare;
@@ -75,7 +76,7 @@ varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLi
 void main() {
   int k = int(slot + 0.5);
   vPaint = uPaint[k]; vFinish = uFinish[k]; vShare = uShare[k]; vEdge = edge; vLit = lit; vAt = position;
-  vDress = k <= ${SLOTS.indexOf('patch')} && part < -0.5 ? 1.0 : 0.0;
+  vDress = k <= ${SLOTS.indexOf('patch')} && (part < -0.5 || uWhole > 0.5) ? 1.0 : 0.0;
   vFire = k == ${SLOTS.indexOf('fire')} ? 1.0 : k == ${SLOTS.indexOf('lamp')} ? 2.0 : k == ${SLOTS.indexOf('vein')} || k == ${SLOTS.indexOf('fibre')} ? 3.0 : k == ${SLOTS.indexOf('glass')} ? -1.0 : k == ${SLOTS.indexOf('heat')} ? -2.0 : 0.0;
   vec3 movedAt = position, movedNormal = normal;
   if (part > -0.5) carry(movedAt, movedNormal);
@@ -198,7 +199,7 @@ export function shipMaterial(paints, { rim = null, fill = FILL, moves, wear = nu
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uArms: { value: new THREE.Vector4(0, 0, 0, 0) }, uFill: { value: fill }, uShare: { value: new Array(SLOTS.length).fill(0) }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uMottle: { value: 0 }, uNight: { value: new THREE.Vector2() }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
+    uArms: { value: new THREE.Vector4(0, 0, 0, 0) }, uFill: { value: fill }, uShare: { value: new Array(SLOTS.length).fill(0) }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uMottle: { value: 0 }, uNight: { value: new THREE.Vector2() }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uWhole: { value: 0 }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   if (wear) {
     m.defines = { WORN: '' };
@@ -219,7 +220,7 @@ const paintOf = (geometry, u, moves) => (t, out) => {
   const { slot, part, round, position } = geometry.attributes, v = t * 3;
   if (moves.gone(part.getX(v), round.getX(v))) return false;
   const k = slot.getX(v), band = u.uBand.value, z = (position.getZ(v) + position.getZ(v + 1) + position.getZ(v + 2)) / 3;
-  const dressed = k <= SLOTS.indexOf('patch') && part.getX(v) < 0 && (Math.abs(z - band.x) < band.y || Math.abs(z - band.z) < band.w);
+  const dressed = k <= SLOTS.indexOf('patch') && (part.getX(v) < 0 || u.uWhole.value > 0) && (Math.abs(z - band.x) < band.y || Math.abs(z - band.z) < band.w);
   out.copy(dressed ? u.uMark.value : u.uPaint.value[k]);
   return true;
 };
