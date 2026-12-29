@@ -6,6 +6,7 @@ import { hullGap } from '../src/sim/boss.js';
 import { solidBounds, solidGap, solidSpread } from '../src/sim/solids.js';
 import { BEAT, WALKER_ODDS, alongBeat, drawnOn, hasWalker, planBeat } from '../src/gen/walkerpath.js';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
+import { LANDMARKS } from '../src/gen/landmarks.js';
 
 const STILL = { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0), throttle: 0, boost: false, brake: false, fire: false, secondary: false, select: null, modules: [] };
 const surface = (seed, biome, over = {}, number = 8, walker = null) => createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, ...over }, surface: { biome, walker, airfield: false } });
@@ -48,6 +49,12 @@ test('never with a convoy, nor on ground the Bloom holds; and all else on the pl
     assert.ok(own.every((e) => e.id < sim.walker.body.id || e.role === 'mimic'));
   }
   assert.ok(convoys > 0 && walkers > 4, `${convoys} with convoys, ${walkers} with walkers`);
+});
+
+test('a dead one lies only where none walks alone', () => {
+  const dead = Object.keys(LANDMARKS).filter((biome) => LANDMARKS[biome].includes('walker'));
+  assert.ok(dead.length > 0);
+  for (const biome of dead) for (let seed = 1; seed <= 200; seed++) assert.ok(!hasWalker(seed, 9, biome), `${biome}, seed ${seed}`);
 });
 
 test('its beat keeps its distances: from where you arrive, from every target, from all that stands there', () => {
