@@ -61,9 +61,9 @@ The owner's words, in order: "The space should just be littered space. I don't w
 ## 7. What it may cost
 
 - Limit: 12 ms a frame on High in every scene, `npm run gpuframe`.
-- **Measured, the mockup** (1728x1000 at 2x, frames back to back as `gpuframe` does, the machine busy, load 8 to 12, old and new taken in turns; best, median): the space from your seat 5.2, 5.4 (the round before 5.7, 5.9); in a thick place 5.2, 5.4; the shore from above 6.7, 6.8 (before 9.2, 9.4); inside the hull 6.2, 6.3. The dearest moment of the film 6.8, 7.0. The game's own scenes in the same minutes: space 6.2, a city 8.3. The 13 to 21 ms told of the round before came from a timer that let the GPU slow down between frames.
+- **Measured, the mockup** (1728x1000 at 2x, frames back to back as `gpuframe` does, the machine busy, load 8 to 12, old and new taken in turns; best, median): the space from your seat 5.2, 5.4 (the round before 5.7, 5.9); in a thick place 5.2, 5.4; the shore from above 6.7, 6.8 (before 9.2, 9.4); inside the hull 6.2, 6.3. The dearest moment of the film 6.8, 7.0. The game's own scenes in the same minutes: space 6.2, a city 8.3. The 13 to 21 ms told of the round before came, as far as can be told, from a timer that waited between frames, so the GPU slowed down: the same scenes read 5.9 and 9.4 this way.
 - Not in those figures: the HUD, a full wave, shots and blasts, the squadron. Room is left for them; PR 1 and PR 3 measure with them.
-- **How:** every kind of piece one instanced draw, near and far; far ones with a tenth of the triangles; stars as points and the sky painted once; every lamp worked out once into one small volume of light, so any number costs one read; shadows drawn once.
+- **How:** every kind of piece one instanced draw, near and far; far ones with far fewer triangles (a great hull 1,900 for 22,000); stars as points and the sky painted once; every lamp worked out once into one small volume of light, so any number costs one read; shadows drawn once.
 - Low: the volume of light and the shadows off, scrap halved. *(Not measured.)*
 - Loading: the shapes are cut once and kept. The mockup's building is not timed; the limit is 300 ms on top of a sector's own.
 
