@@ -6,7 +6,7 @@ import { createWarView } from '../src/render/groundwar.js';
 import { warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
-test('a hulk is left where each vehicle fell, each that lives stands in its navy\'s light, the ground goes up where its shells land, and nothing grows without end', () => {
+test('a hulk is left where each vehicle fell, each that lives has its shadow and its navy\'s light under it, the ground goes up where its shells land, and nothing grows without end', () => {
   const sim = warSim({ seed: 4 }), root = new THREE.Group(), uniform = () => ({ value: new THREE.Vector3(0, 1, 0) });
   sim.invincible = true;
   const view = createWarView(sim, root, new THREE.Vector3(0, 1000, 0), { sheet: null, air: { uSunDir: uniform(), uZenith: uniform(), uHorizon: uniform() } });
@@ -30,16 +30,13 @@ test('a hulk is left where each vehicle fell, each that lives stands in its navy
   for (const m of hulks) for (const v of m.instanceMatrix.array) assert.ok(Number.isFinite(v));
   const { armies, places } = sim.groundFight, alive = armies.reduce((n, a) => n + a.driven.list.filter((v) => v.ship.alive).length, 0) + places.flatMap((p) => [p.gun, p.bunker]).filter((e) => e?.alive).length;
   assert.equal(lights.geometry.instanceCount, alive);
-  // As large as what stands in it: a flak tank's the smallest, a heavy one's the largest.
-  const sizes = armies.flatMap((a) => a.driven.list.filter((v) => v.ship.alive).map((v) => ({ kind: v.kind, p: v.ship.flight.position }))).map(({ kind, p }) => {
-    const { aAt } = lights.geometry.attributes;
-    for (let i = 0; i < alive; i++) if (Math.hypot(aAt.getX(i) - p.x, aAt.getZ(i) - p.z) < 0.01) return [kind, aAt.getW(i)];
-    return assert.fail(`no light under ${kind}`);
-  }), sizeOf = (kind) => sizes.find(([k]) => k === kind)?.[1];
-  assert.ok(new Set(sizes.map(([kind]) => kind)).size >= 3);
-  for (const [kind, size] of sizes) assert.ok(kind === 'tank' ? size === 1 : kind === 'flaktank' ? size < 0.8 : size > 1.1, `${kind}: ${size}`);
-  assert.ok(!(sizeOf('shield') <= sizeOf('siegegun')) && !(sizeOf('siegegun') <= sizeOf('rack')));
+  // Whose each is, and as large as what stands in it: a flak tank's the smallest, a heavy one's the largest; a post's is a ring.
+  const { aAt, aFoot } = lights.geometry.attributes, under = (p) => { for (let i = 0; i < alive; i++) if (Math.hypot(aAt.getX(i) - p.x, aAt.getZ(i) - p.z) < 0.01) return i; return assert.fail('no light under it'); };
+  const sizes = armies.flatMap((a) => a.driven.list.filter((v) => v.ship.alive).map((v) => { const i = under(v.ship.flight.position); assert.equal(aAt.getW(i), a.side === 'compact' ? 1 : -1); return [v.kind, aFoot.getX(i) * aFoot.getY(i)]; }));
+  const sizeOf = (kind) => sizes.find(([k]) => k === kind)?.[1], ORDER = ['flaktank', 'tank', 'rack', 'siegegun', 'shield'].filter(sizeOf);
+  assert.ok(ORDER.length >= 3);
+  for (let i = 1; i < ORDER.length; i++) assert.ok(sizeOf(ORDER[i]) > sizeOf(ORDER[i - 1]), `${ORDER[i]} over ${ORDER[i - 1]}`);
+  for (const e of places.flatMap((p) => [p.gun, p.bunker]).filter((e) => e?.alive)) assert.equal(aFoot.getY(under(e.flight.position)), 0);
   // Each lies under its own, on the ground: whatever stands on the hull is over it.
-  const { aAt } = lights.geometry.attributes;
   for (let i = 0; i < alive; i++) assert.ok(Math.abs(aAt.getY(i) - sim.terrain.surfaceAt(aAt.getX(i), aAt.getZ(i))) < 0.01);
 });

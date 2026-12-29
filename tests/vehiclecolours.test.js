@@ -1,0 +1,76 @@
+// What a ground vehicle is painted (the ground war's design, section 7e): a hull that says little, a weapon in its kind's own paint whoever's it is, and
+// its side's colour in two bands across the hull; and what is drawn for it on the ground and once it is burnt out.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRng } from '../src/core/rng.js';
+import { vehiclePaint, VEHICLE_PAINTS } from '../src/gen/palettes.js';
+import { planVehicle } from '../src/gen/shipplan.js';
+import { SLOTS, createKit } from '../src/gen/shipkit/kit.js';
+import { ATTACKERS, MOUNT, onField } from '../src/gen/shipkit/vehicles.js';
+import { buildShipMesh } from '../src/render/ships.js';
+import { FEET } from '../src/render/wararound.js';
+
+const SIDES = ['compact', 'hegemony'], KINDS = ['flaktank', 'tank', 'rack', 'siegegun', 'shield', 'greatrockets', 'arcgun'];
+const FORMS = SIDES.flatMap((side) => KINDS.flatMap((kind) => [...new Set([kind, onField(side, kind)])].map((form) => ({ side, kind, form, id: `${side} ${form}` }))));
+const rgb = (hex) => [hex >> 16, (hex >> 8) & 255, hex & 255], apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+const hue = (hex) => { const [r, g, b] = rgb(hex), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); return d < 60 ? null : 60 * (hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4); }; // (null: no colour to speak of)
+const drawn = (id) => { const k = createKit(); ATTACKERS[id].draw(k); return k.finish().attributes; };
+
+test('each kind has a weapon in paint of its own, the same in both navies, and none of it could be taken for a side\'s colour', () => {
+  const tips = new Set();
+  for (const kind of KINDS) {
+    const [c, h] = SIDES.map((side) => vehiclePaint(side, kind));
+    assert.ok(apart(c.band.color, h.band.color) > 200, 'two sides, two bands');
+    assert.ok(apart(c.hull.body, h.hull.body) > 40, `${kind}: the Compact's hull is the paler`);
+    if (kind === 'tank') { for (const p of [c, h]) assert.deepEqual([p.weapon.body, p.weapon.accent], [p.hull.body, p.band.color]); continue; } // the plain one: all its navy's
+    for (const part of ['patch', 'accent', 'vein', 'shine']) assert.equal(c.weapon[part], h.weapon[part], `${kind} ${part}`);
+    if (kind === 'flaktank') assert.deepEqual([c.weapon.body, h.weapon.body], [c.band.color, h.band.color]); // hardly any hull to show it
+    else assert.equal(c.weapon.body, h.weapon.body);
+    tips.add(`${c.weapon.body} ${c.weapon.accent}`);
+    for (const part of ['patch', 'accent', 'vein', ...(kind === 'flaktank' ? [] : ['body'])]) {
+      const at = c.weapon[part] === undefined ? null : hue(c.weapon[part]);
+      assert.ok(at === null || !((at > 195 && at < 240) || (at > 10 && at < 45)), `${kind} ${part}: ${at}`);
+    }
+  }
+  assert.equal(tips.size, KINDS.length - 1);
+  for (const side of SIDES) for (const kind of ['stalker', 'crawler', 'bunker']) assert.equal(vehiclePaint(side, kind), null);
+});
+
+test('what stands on a hull is drawn in its own paint, at a base and in a battle, and the hull in none of it', () => {
+  for (const { id } of FORMS) {
+    const { slot } = drawn(id), used = new Set(slot.array);
+    for (const own of ['body', 'accent']) assert.ok(used.has(SLOTS.indexOf(MOUNT[own])), `${id}: nothing of its mount in ${own}`);
+    assert.ok(used.has(SLOTS.indexOf('body')) && used.has(SLOTS.indexOf('patch')), `${id}: no hull`);
+  }
+  for (const id of ['compact crawler', 'hegemony crawler', 'compact stalker', 'hegemony stalker']) for (const slot of Object.values(MOUNT)) assert.ok(!new Set(drawn(id).slot.array).has(SLOTS.indexOf(slot)), `${id}: ${slot}`);
+});
+
+test("its side's colour lies across it twice, over the stern and over the bow, on a tenth of its hull or more", () => {
+  for (const { side, form, id } of FORMS) {
+    const mesh = buildShipMesh(planVehicle(createRng(1), side, form), { ...VEHICLE_PAINTS[side] }, { ground: true }), hull = mesh.getObjectByProperty('isMesh', true), found = [];
+    mesh.traverse((m) => { if (m.material?.userData?.u?.uBand) found.push(m.material.userData.u); });
+    assert.ok(hull && found.length >= 1, id);
+    const [{ uBand, uMark, uWhole }] = found, [stern, wide, bow, thin] = uBand.value.toArray();
+    assert.ok(stern > 0 && bow < 0 && wide > thin && thin > 0 && uWhole.value === 1, `${id}: ${uBand.value.toArray()}`);
+    assert.ok(side === 'compact' ? uMark.value.b > 2 * uMark.value.r : uMark.value.r > 2 * uMark.value.b, `${id}: whose it is`);
+    const { position: p, slot } = drawn(id), over = [0, 0];
+    let all = 0;
+    for (let v = 0; v < slot.count; v += 3) {
+      if (slot.getX(v) > SLOTS.indexOf('patch')) continue;
+      const [a, b, c] = [0, 1, 2].map((i) => [p.getX(v + i), p.getZ(v + i)]), area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2, [lo, hi] = [Math.min(a[1], b[1], c[1]), Math.max(a[1], b[1], c[1])]; // as it is seen from above
+      all += area;
+      [[stern, wide], [bow, thin]].forEach(([at, half], i) => { const in_ = Math.min(hi, at + half) - Math.max(lo, at - half); if (in_ > 0) over[i] += area * Math.min(1, in_ / Math.max(1e-6, hi - lo)); });
+    }
+    assert.ok(over[0] / all > 0.1 && over[1] / all > 0.03, `${id}: ${over.map((x) => (x / all).toFixed(3))}`);
+    mesh.userData.dispose?.();
+  }
+});
+
+test('the shadow under a vehicle is as large as its hull', () => {
+  for (const side of SIDES) for (const kind of KINDS) {
+    const { position: p, part } = drawn(`${side} ${onField(side, kind)}`), [wide, long, back] = FEET[side][kind] ?? FEET[side].heavy;
+    let [x, low, high] = [0, 0, 0];
+    for (let v = 0; v < p.count; v++) if (part.getX(v) < 0 && p.getY(v) < 4) { x = Math.max(x, p.getX(v)); low = Math.min(low, p.getZ(v)); high = Math.max(high, p.getZ(v)); }
+    assert.ok(Math.abs(x - wide) < 1.3 && Math.abs(low - (back - long)) < 2.6 && Math.abs(high - (back + long)) < 2.2, `${side} ${kind}: ${[x, low, high].map((q) => q.toFixed(1))} for ${[wide, back - long, back + long].map((q) => q.toFixed(1))}`);
+  }
+});

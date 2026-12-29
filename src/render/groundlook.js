@@ -5,7 +5,8 @@ import { GROUND } from '../gen/shipkit/ground.js';
 import { carrierStance, rigStance } from '../gen/shipkit/groundcrew.js';
 import { popStance } from '../gen/shipkit/groundguns.js';
 import { SLOTS } from '../gen/shipkit/kit.js';
-import { BLOOM_PAINT } from '../gen/palettes.js';
+import { MOUNT } from '../gen/shipkit/vehicles.js';
+import { BLOOM_PAINT, vehiclePaint } from '../gen/palettes.js';
 import { paintsOf } from './kitship.js';
 
 // A ground target's light (see ships.js `lightGround`): its own paint given off as light on every face. Each floor is
@@ -79,15 +80,34 @@ const LIGHTS = {
   bowl: { vein: (l) => 2.4 + 3 * l },
 };
 
-/** An attacker's vehicle's look: its navy's paint as its ships wear theirs, its coils brighter as its gun charges. */
+const GIVEN = new Set(['body', 'accent', 'patch', 'dark', 'metal', MOUNT.body, MOUNT.patch, MOUNT.accent]); // the paints a vehicle gives off some of as light
+/** The paints of vehicle `def` in its navy's `palette`, by the kit's slots: its hull's, and those of what stands on it (palettes.js vehiclePaint). */
+export function vehiclePaints(palette, { side, kind }) {
+  const worn = vehiclePaint(side, kind), paints = { ...paintsOf({ ...palette, ...worn?.hull }), vein: new THREE.Color(palette.charge) };
+  for (const [own, slot] of Object.entries(MOUNT)) paints[slot] = worn?.weapon[own] === undefined ? paints[own] : new THREE.Color(worn.weapon[own]);
+  return paints;
+}
+/** Lays the side's bands over the hull whose dials are `u`: over its fans and tracks as well. */
+export function bandVehicle(u, { side, kind, bands }) {
+  const worn = vehiclePaint(side, kind);
+  if (!worn) return;
+  u.uBand.value.fromArray(bands);
+  u.uWhole.value = 1;
+  u.uMark.value = new THREE.Color(worn.band.color).multiplyScalar(worn.band.lit);
+}
+
+/** A vehicle's look: its navy's paint and its kind's, its side's colour in bands over it, its coils brighter as its gun charges. */
 function vehicleLook(palette, def) {
-  const paints = { ...paintsOf(palette), vein: new THREE.Color(palette.charge) }, given = SLOTS.map((slot) => (['body', 'accent', 'patch', 'dark', 'metal'].includes(slot) ? palette.give : 0)), hottest = def.side === 'compact' ? 2.9 : 3.6;
+  const paints = vehiclePaints(palette, def), given = SLOTS.map((slot) => (GIVEN.has(slot) ? palette.give : 0)), hottest = def.side === 'compact' ? 2.9 : 3.6;
+  given[SLOTS.indexOf(MOUNT.accent)] = vehiclePaint(def.side, def.kind)?.weapon.shine ?? palette.give;
   return {
     paints,
     dress(v) {
-      const { uFill, uShare } = v.hull.material.userData.u;
+      const { u } = v.hull.material.userData, { uFill, uShare, uFinish } = u;
       uFill.value = 0.05;
       uShare.value = given;
+      for (const [own, slot] of Object.entries(MOUNT)) uFinish.value[SLOTS.indexOf(slot)] = uFinish.value[SLOTS.indexOf(own)];
+      bandVehicle(u, def);
       v.moves.stock(0, 0);
     },
     charge: (l) => l, fire: () => 1.4, vein: (l, charge) => 0.35 + hottest * charge, lamp: () => 1.5,

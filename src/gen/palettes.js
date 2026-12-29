@@ -180,10 +180,35 @@ export const VEHICLE_PAINTS = Object.freeze({
   hegemony: Object.freeze({ body: 0x9b9da0, accent: 0xea7426, patch: 0x72777f, dark: 0x40454f, glow: 0xff7a1c, charge: 0xffa030, give: 0.42, rim: null, finish: 'clean', glare: 0.55 }),
   compact: Object.freeze({ body: 0xd3d9de, accent: 0x2468c4, patch: 0x93a3b5, dark: 0x343d4a, glow: 0x49b4ff, charge: 0x2f9dff, give: 0.2, rim: null, finish: 'clean', glare: 0.55 }),
 });
-/** What a kind of vehicle has other than those in a battle on the ground (the ground war's design, sections 7d and 7e): by navy, by kind. */
-const FIELD_PAINTS = Object.freeze({ hegemony: Object.freeze({}), compact: Object.freeze({}) });
-/** The paint of one of `side`'s of `kind` in a battle on the ground. */
-export const fieldPaint = (side, kind) => ({ ...VEHICLE_PAINTS[side], ...FIELD_PAINTS[side][kind] });
+/**
+ * Whose a vehicle is, and which kind (the ground war's design, section 7e): `BANDS` its side's colour, lit `lit` times over, on two bands across its hull
+ * (gen/shipkit/vehicles.js `bands`); `HULLS` the hull's own body, second plates and frame, calm, the Hegemony's the darker; `WEAPONS` what stands on it, by
+ * kind and the same in both navies: its body (null: its side's colour, on the one with hardly any hull to show it), second plates and tips, the
+ * light in it (`vein`, else its side's) and how much of the tips' paint is given off as light (`shine`). A tank's is all its navy's. None is near blue or orange.
+ */
+const BANDS = Object.freeze({ compact: Object.freeze({ color: 0x1f6fe0, lit: 1.5 }), hegemony: Object.freeze({ color: 0xff6a10, lit: 2.5 }) });
+const HULLS = Object.freeze({
+  compact: { all: [0xd3d9de, 0x8d9bab, 0x343d4a], flaktank: [0x9dabb9, 0x66747f, 0x2a323c], siegegun: [0xb9c0c8, 0x7f8b98, 0x2f3742], heavy: [0xc6cdd4, 0x39434f, 0x262e38] },
+  hegemony: { all: [0x85888d, 0x5f646c, 0x33373f], flaktank: [0x6b6e74, 0x4c5057, 0x26282d], siegegun: [0x777a80, 0x55595f, 0x2b2e34], heavy: [0x7b7e84, 0x2e3137, 0x202227] },
+});
+const WEAPONS = Object.freeze({
+  tank: null,
+  flaktank: { body: null, patch: 0x3c424c, accent: 0xdfe09a },
+  rack: { body: 0x39404a, patch: 0x4a525d, accent: 0xf2f1ea },
+  siegegun: { body: 0x22252b, patch: 0x30343b, accent: 0xd9dcdf },
+  shield: { body: 0x39424e, patch: 0x2b323c, accent: 0xe8f4ff },
+  greatrockets: { body: 0xdad8d0, patch: 0x30353d, accent: 0xb01c34 },
+  arcgun: { body: 0x3a3a4e, patch: 0x262635, accent: 0x7650f0, vein: 0xa06aff, shine: 0.85 },
+});
+const HEAVY = new Set(['shield', 'greatrockets', 'arcgun']);
+/** What `side`'s vehicle of `kind` is painted over its navy's own (VEHICLE_PAINTS): `{ hull, weapon, band }`; null for one that is all its navy's (a stalker, a command crawler, a bunker). */
+export function vehiclePaint(side, kind) {
+  if (!Object.hasOwn(WEAPONS, kind)) return null;
+  const of = HULLS[side], [body, patch, dark] = of[kind] ?? (HEAVY.has(kind) ? of.heavy : of.all), { color } = BANDS[side], weapon = WEAPONS[kind];
+  return { hull: { body, patch, dark, accent: dark }, weapon: weapon ? { ...weapon, body: weapon.body ?? color } : { body, patch, accent: color }, band: BANDS[side] };
+}
+/** The paint of one of `side`'s in a battle on the ground: its navy's, as at a base. What its kind wears over that is its look's (render/groundlook.js). */
+export const fieldPaint = (side) => ({ ...VEHICLE_PAINTS[side] });
 /**
  * How much light a convoy's paints give off where that is more than a defence's (render/groundlook.js GROUND_FLOOR): its
  * loads stay pale from their shaded side, on dark ground and light; over a city's streets, which are as grey and as bright

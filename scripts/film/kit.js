@@ -106,9 +106,9 @@ export function raid({ n = 9 } = {}) {
   if (!sim.capitals.length) throw new Error('no capital came');
 }
 /** Two armies over a strip of desert, `role` as src/sim/groundwar.js ROLES has them (Tab+PgUp). */
-export function groundWar(role = 'push', { n = 8, walker, ...changes } = {}) {
+export function groundWar(role = 'push', { n = 8, walker, biome, ...changes } = {}) {
   sector(n, changes);
-  if (!sw.groundWar(role, n, walker)) throw new Error('no ground war');
+  if (!sw.groundWar(role, n, walker, biome)) throw new Error('no ground war');
   taken();
 }
 /** A fleet battle against the other navy. */
