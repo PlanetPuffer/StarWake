@@ -490,7 +490,7 @@ whole. Each tool's own header says more.
   landed on it, and how often something falls that a repair mends, for a change to where a capital's parts stand (see that file; many seeds on GitHub).
 - `node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base|ground] [--seeds 7,1] [--steps n] [--top n] [--lines f,g] [--under f,g]`, `--against <checkout or
   sha>`: what a fleet battle's step (or a squadron sector's with your capital, at its boss, or the attack on your base) goes on (its dearest functions, those of `--lines` line by line and what those of `--under` call, what allocates, how much there is of each thing), or
-  the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper, or with `--whole <n> [--guns flak] [--size siege]` whole attacks on your base, in seconds a fight (see that file).
+  the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper, or with `--whole <n> [--guns flak] [--size siege] [--kind both|space] [--way above] [--sat 4] [--hands average]` whole attacks on your base, in seconds a fight (without `--against`: what they go on); `--loops`: the functions compiled and thrown out over and over, which no profile shows (see that file).
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
 - `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main
   in without the false clashes (see that file). `scripts/land.sh A B` needs none: it takes a whole stack in one run.

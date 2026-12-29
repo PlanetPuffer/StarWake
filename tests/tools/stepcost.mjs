@@ -5,13 +5,19 @@
 //   node tests/tools/stepcost.mjs --against <checkout, or origin's branch or commit> [--fight bought] [--rounds 8] [--chunks 20]
 //     the fight timed here and there in turn, each chunk of steps the least of its rounds, beside the prism's fight
 //     (the yardstick of tests/fleetperf.test.js): the ratio to it in both. A branch or a commit is fetched and checked out for it.
-//   node tests/tools/stepcost.mjs --against <...> --whole <n> [--guns flak] [--size siege]
-//     whole attacks on your base, as the longest samples of the suite fly them (nobody firing, everything built or that gun on every spot, sectors 8 and 12), `n` seeds of each
-//     here and there in turn in one process: the seconds a fight. Two jobs on GitHub cannot be compared: its machines differ by half and more.
+//   node tests/tools/stepcost.mjs --against <...> --whole <n> [--guns flak] [--size siege] [--kind both|space] [--way above] [--sat 4] [--hands average]
+//     whole attacks on your base, as the longest samples of the suite fly them (nobody firing unless `--hands`, everything built or that gun on every spot, a satellite of that level,
+//     sectors 8 and 12), `n` seeds of each here and there in turn in one process: the seconds a fight. Two jobs on GitHub cannot be compared: its machines differ by half and more.
+//   node tests/tools/stepcost.mjs --whole <n> [the same]: what such fights go on, in place of `--steps` of one;
+//   node tests/tools/stepcost.mjs --loops [--whole <n> and the same]: the functions V8 compiles and throws out again over and over, with why, in such fights. More than some 50 of one place is a
+//     loop, which costs up to half of a fight unseen (its time is the compiler's, or slow code's under other names). The usual cause: an object made as a module loads, all of whole numbers, whose
+//     fields' names a later one starts with too, with a fraction in it. V8 then has the first on an outdated layout for good, and no code compiled to read it lasts. Keep what the step
+//     reads of such an object in a constant of its own, or give each its own (baseplan.js OFF_STRIP, baseships.js `keeps`).
 // `bought` is fleetperf.test.js's battle with everything bought out; `meridian` and `bastion` capitalperf.test.js's
 // boss's fight in a squadron sector with your side's capital; `base` baseperf.test.js's attack on your base, `ground` groundwarperf.test.js's two armies. Shares and counts can be read on a loaded machine;
 // times cannot: run those on GitHub (`npm run remote -- stepcost --branch b -- --against <sha>`) or on a quiet one.
 // A comparison means nothing unless the two behave alike: run tests/tools/simtrace.mjs first.
+import { spawnSync } from 'node:child_process';
 import { Session } from 'node:inspector/promises';
 import { loadavg } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -29,9 +35,9 @@ const flag = (name, otherwise) => {
 };
 const FIGHT = flag('--fight', 'bought'), SEEDS = flag('--seeds', '7').split(',').map(Number);
 const STEPS = +flag('--steps', 1200), TOP = +flag('--top', 25), ROUNDS = +flag('--rounds', 8), CHUNKS = +flag('--chunks', 20);
-const WHOLE = +flag('--whole', 0), GUNS = flag('--guns', null), SIZE = flag('--size', 'assault'), AGAINST = flag('--against', null), [LINES, UNDER] = ['--lines', '--under'].map((f) => flag(f, '').split(',').filter(Boolean));
+const WHOLE = +flag('--whole', 0), GUNS = flag('--guns', null), SIZE = flag('--size', 'assault'), KIND = flag('--kind', 'ground'), WAY = flag('--way', 'ground'), SAT = +flag('--sat', 0), HANDS = flag('--hands', 'away'), AGAINST = flag('--against', null), [LINES, UNDER] = ['--lines', '--under'].map((f) => flag(f, '').split(',').filter(Boolean));
+const FLIES = args.includes('--fly') && args.splice(args.indexOf('--fly'), 1), LOOPS = args.includes('--loops') && args.splice(args.indexOf('--loops'), 1); // (--fly: --loops' own child, which only flies them)
 if (args.length) throw new Error(`not understood: ${args.join(' ')}`);
-if (WHOLE && !AGAINST) throw new Error('--whole needs --against');
 const here = resolve(import.meta.dirname, '../..');
 
 /** No attack on your base to time: that seed's is not among baseperf.test.js's in one of the two. */
@@ -72,6 +78,55 @@ async function load(root) {
 
 const at = (f) => `${f.functionName || '(a callback)'} ${basename(f.url)}${f.url ? `:${f.lineNumber + 1}` : ''}`;
 const add = (map, key, n) => map.set(key, (map.get(key) ?? 0) + n);
+/** The whole attacks of `--whole`, of the checkout at `root`: `fly(sector, seed)`. */
+async function whole(root) {
+  const m = (p) => import(pathToFileURL(join(root, p)).href), { flyBaseFight } = await m('tests/basepilots.js'), { BASES, allOf } = await m('tests/basefightkit.js');
+  const base = { ...(GUNS ? allOf(GUNS) : BASES.full), ...(SAT && { sat: { level: SAT } }) };
+  return (sector, seed) => flyBaseFight({ hands: HANDS, base, size: SIZE, kind: KIND, way: WAY, sector, seed });
+}
+const TOLD = `${SIZE} ${KIND === 'ground' ? '' : `${KIND} (${WAY}) `}on ${GUNS ?? 'everything'}${SAT ? ` and a satellite at ${SAT}` : ''}`;
+
+/** What `n` whole attacks at each sector go on, or a step allocates. */
+async function profileWhole() {
+  const fly = await whole(here), session = new Session(), own = new Map(), all = new Map(), made = new Map();
+  const flown = (from) => { let s = 0; for (let i = 0; i < WHOLE; i++) for (const sector of [8, 12]) s += fly(sector, from + i).seconds; return s; };
+  fly(8, 100); // compiles it
+  session.connect();
+  await session.post('Profiler.enable');
+  await session.post('Profiler.setSamplingInterval', { interval: 250 });
+  await session.post('Profiler.start');
+  const seconds = flown(101), { profile: cpu } = await session.post('Profiler.stop');
+  const nodes = new Map(cpu.nodes.map((x) => [x.id, x])), up = new Map();
+  for (const x of cpu.nodes) for (const c of x.children ?? []) up.set(c, x.id);
+  let time = 0, bytes = 0;
+  cpu.samples.forEach((id, i) => {
+    const us = cpu.timeDeltas[i], trail = new Set();
+    for (let k = id; k !== undefined; k = up.get(k)) trail.add(at(nodes.get(k).callFrame));
+    time += us;
+    add(own, at(nodes.get(id).callFrame), us);
+    for (const s of trail) add(all, s, us);
+  });
+  await session.post('HeapProfiler.enable');
+  await session.post('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  const { seconds: long } = fly(12, 101), { profile: heap } = await session.post('HeapProfiler.stopSampling');
+  const walk = (x) => { bytes += x.selfSize; if (x.selfSize) add(made, at(x.callFrame), x.selfSize); x.children.forEach(walk); };
+  walk(heap.head);
+  console.log(`${2 * WHOLE} whole attacks, ${TOLD}: ${(time / 2e6 / WHOLE).toFixed(2)} s a fight of ${(seconds / 2 / WHOLE).toFixed(0)}; load ${loadavg()[0].toFixed(1)}`);
+  print('\nits own share', own, time);
+  print('\nwith what it calls', all, time);
+  print(`\nallocated: ${(bytes / 1024 / (60 * long)).toFixed(0)} KB a step (sampled)`, made, bytes);
+}
+
+/** `--loops`: the same fights in a process of its own that tells of every function thrown out, counted by where in it and why. */
+function loops() {
+  const { stdout, status } = spawnSync(process.execPath, ['--trace-deopt-verbose', import.meta.filename, ...process.argv.slice(2).filter((a) => a !== '--loops'), ...(WHOLE ? [] : ['--whole', '2']), '--fly'], { encoding: 'utf8', maxBuffer: 2 ** 30, stdio: ['ignore', 'pipe', 'inherit'] });
+  if (status !== 0) throw new Error('its fights did not end');
+  const out = new Map();
+  for (const [, why, name, where] of stdout.matchAll(/reason: ([^)]*)\): begin.*?<JSFunction ([^ ]*) .*\n\s*;;; deoptimize at <([^>]*)>/g)) add(out, `${name === '(sfi' ? '(a callback)' : name} at ${where.split('/').pop()}: ${why}`, 1);
+  console.log(`thrown out of compiled code, in ${2 * (WHOLE || 2)} whole attacks, ${TOLD}:`);
+  for (const [k, n] of [...out].sort((a, b) => b[1] - a[1]).slice(0, TOP)) console.log(`${String(n).padStart(6)}  ${k}`);
+}
+
 const print = (title, map, total) => {
   console.log(title);
   for (const [k, v] of [...map].sort((a, b) => b[1] - a[1]).slice(0, TOP)) console.log(`${(100 * v / total).toFixed(1).padStart(6)}%  ${k}`);
@@ -168,11 +223,7 @@ async function compare() {
 async function wholes() {
   const base = checkout(AGAINST);
   try {
-    const kits = await Promise.all([base.root, here].map(async (root) => {
-      const m = (p) => import(pathToFileURL(join(root, p)).href), { flyBaseFight } = await m('tests/basepilots.js'), { BASES, allOf } = await m('tests/basefightkit.js');
-      const built = GUNS ? allOf(GUNS) : BASES.full;
-      return { took: 0, flown: 0, fly: (sector, seed) => flyBaseFight({ hands: 'away', base: built, size: SIZE, sector, seed }) };
-    }));
+    const kits = await Promise.all([base.root, here].map(async (root) => ({ took: 0, flown: 0, fly: await whole(root) })));
     for (let i = -1; i < WHOLE; i++) for (const sector of [8, 12]) { // the first two warm them up
       const ends = [], seed = 101 + Math.max(0, i);
       for (const k of i % 2 ? [0, 1] : [1, 0]) {
@@ -183,10 +234,12 @@ async function wholes() {
       if (ends[0] !== ends[1]) console.log(`sector ${sector}, seed ${seed}: not the same fight: ${ends.join(' -> ')}`);
     }
     const [was, now] = kits.map((k) => k.took / (2 * WHOLE));
-    console.log(`whole ${SIZE} on ${GUNS ?? 'everything'}, ${2 * WHOLE} fights each: ${was.toFixed(2)} -> ${now.toFixed(2)} s a fight (${((now / was - 1) * 100).toFixed(1)}%), of ${(kits[1].flown / (2 * WHOLE)).toFixed(0)} s flown; load ${loadavg()[0].toFixed(1)}`);
+    console.log(`whole ${TOLD}, ${2 * WHOLE} fights each: ${was.toFixed(2)} -> ${now.toFixed(2)} s a fight (${((now / was - 1) * 100).toFixed(1)}%), of ${(kits[1].flown / (2 * WHOLE)).toFixed(0)} s flown; load ${loadavg()[0].toFixed(1)}`);
   } finally {
     base.gone();
   }
 }
 
-await (WHOLE ? wholes() : AGAINST ? compare() : profile());
+if (LOOPS) loops();
+else if (FLIES) for (let i = 0, fly = await whole(here); i < WHOLE; i++) for (const sector of [8, 12]) fly(sector, 101 + i);
+else await (WHOLE ? (AGAINST ? wholes() : profileWhole()) : AGAINST ? compare() : profile());
