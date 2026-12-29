@@ -74,6 +74,8 @@ export const onLine = (base, duty = onDuty(base)) => duty.map((key, n) => {
 /** What the world makes one of them from; and the `i`th the Beacon brings. */
 export const ownSpec = ({ id, level, look }) => ({ ship: id, ...drawnAs(look, level), callsign: '', temper: TEMPER, gun: gunOf(level), tough: BASE_SHIP_HULL * SHIPS[id].hull * TOUGH[level - 1], ofBase: true });
 export const beaconSpec = (i, rng) => ({ ship: FLOWN[i % FLOWN.length], look: rng.int(0, 0xffffffff), callsign: '', temper: TEMPER, gun: gunOf(), ofBase: true });
+/** The shares of its hull and shield that a ship has. */
+export const sharesOf = ({ dmg }) => ({ hull: dmg.hull / dmg.hullMax, shield: dmg.shieldMax > 0 ? dmg.shield / dmg.shieldMax : 0 });
 /** Base ship `w`, made anew, with the shares of its hull and shield it was left with, and flying. */
 export function asKept(w, hull, shield) {
   w.dmg.hull = w.dmg.hullMax * hull;
@@ -199,9 +201,9 @@ export function baseThink(w, sim) {
  * The roster of the base's ships in a fight over it: those of `base` on duty, in the order of its line, and the Beacon's. `broken`: what has broken in the fight,
  * by its key in the save; one lost for good is added. `world`: `{ sim, emit, ship(spec, at, to, launched) (one of them made at `at`, its nose to
  * `to`: warping in, or `launched`, standing there) }`. `withYou`: the first two of those that fly keep by you (see createDuties), and the rest hold the ground as ever.
- * `duty`: the keys of those on duty as the attack began, and `from` how each was left (baseboth.js shipKept), for an attack you come back to.
+ * `duty`: the keys of those on duty as the attack began, `from` how each was left (baseboth.js shipKept) and `posted` how the outposts' were (`posted` here), for an attack you come back to.
  */
-export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYou = false, duty = undefined, from = null }) {
+export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYou = false, duty = undefined, from = null, posted = null }) {
   const share = withYou ? createDuties() : null, free = [];
   const ships = [], ids = new Set(), _in = new Vector3(), _at = new Vector3(), _to = new Vector3(), _q = new Quaternion(), _turn = new Quaternion(), AHEAD = new Vector3(0, 0, -1);
   // One of the base's own: `at` 'stands', 'sent' (on its way to the air), 'up', 'home' (making for the strip), 'in' (down on it, to its berth),
@@ -255,17 +257,21 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
     strip = o;
   }
  /** The outposts' ships, in the order they go up: `n`, the pad; `at` as for the base's own, 'stands', 'sent', 'up' or 'gone'. */
-  const theirs = OUTPOSTS.flatMap((o, i) => POST_SHIPS[postLeft(base, o.id)].map(([ship, level], n) => ({ i, n, o, ship, level, at: 'stands', w: null, way: null, t: 0 })));
-  for (const { o, n } of theirs) stands[padOf(o.id, n)] = true;
-  let looked = 0; // …how much had broken as their pads were last looked at
+  const theirs = (posted ?? OUTPOSTS.flatMap((o, i) => POST_SHIPS[postLeft(base, o.id)].map(([ship, level], n) => ({ i, n, ship, level, at: 'stands' })))).map((kept) => ({ ...kept, o: OUTPOSTS[kept.i], w: null, way: null, t: 0 }));
+  for (const { o, n, at } of theirs) stands[padOf(o.id, n)] = at === 'stands';
+  let looked = posted ? -1 : 0; // …how much had broken as their pads were last looked at
   let line = null; // …those that wait for their turn, once the first dropship has set out
+  /** The ship of `o`, one of theirs, at `at`, its nose to `to`: from now on it keeps by its hill. */
+  function postShip(o, at, to) {
+    const { o: { id, x, z, top }, i, n } = o, { look, loadout } = drawnAs(padLook(padOf(id, n)), o.level);
+    o.w = enrol(ship({ ship: o.ship, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.ship].hull * TOUGH[o.level - 1], ofBase: true }, at, to, true), POST_BEATS + 2 * i + n);
+    return Object.assign(o.w, { pressShy: PRESS_SHY, keeps: { x, z, r: POST_KEEPS }, home: { x, z, beat: { out: POST_BEAT.out, high: POST_BEAT.high.map((h) => top + h) } } });
+  }
   /** What sets out from its pad: straight up, then along its outpost's strip and off the hill. */
   function rise(o) {
-    const { o: { id, x, z, top }, i, n } = o, place = padPlace(o.o, n), { yaw: nose } = place, way = new Vector3(Math.sin(nose), 0, Math.cos(nose));
+    const { o: { id }, n } = o, place = padPlace(o.o, n), { yaw: nose } = place, way = new Vector3(Math.sin(nose), 0, Math.cos(nose));
     const at = new Vector3(place.x, place.y, place.z), { runs, up, high, away, out: far, over, speed } = RISES, key = (t, h, along, vy, v) => ({ t, p: way.clone().multiplyScalar(along).add(at).setY(at.y + h), v: way.clone().multiplyScalar(v).setY(vy), yaw: nose });
-    const { look, loadout } = drawnAs(padLook(padOf(id, n)), o.level);
-    o.w = enrol(ship({ ship: o.ship, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.ship].hull * TOUGH[o.level - 1], ofBase: true }, at, way.clone().add(at), true), POST_BEATS + 2 * i + n);
-    Object.assign(o.w, { pressShy: PRESS_SHY, taxi: o, keeps: { x, z, r: POST_KEEPS }, home: { x, z, beat: { out: POST_BEAT.out, high: POST_BEAT.high.map((h) => top + h) } } });
+    postShip(o, at, way.clone().add(at)).taxi = o;
     Object.assign(o, { at: 'sent', t: 0, yaw: nose, flat: 0, ...LEVELLED, way: { keys: [key(0, 0, 0, 0, 0), key(runs, 0, 0, 0, 0), key(up, high, 0, 5, 0), key(away, over, far, 8, speed)], lifts: runs, down: up } });
     stands[padOf(id, n)] = false;
     changed++;
@@ -338,6 +344,11 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
       o.w.pressShy = PRESS_SHY;
       if (side) goesWith(o.w, side);
     });
+    for (const o of theirs) if (o.at === 'up') {
+      const { x, z, top } = o.o, a = o.n * Math.PI;
+      _at.set(x + Math.cos(a) * POST_BEAT.out[0], top + POST_BEAT.high[1], z + Math.sin(a) * POST_BEAT.out[0]);
+      asKept(postShip(o, _at, _to.set(-Math.sin(a), 0, Math.cos(a)).add(_at)), o.hull, o.shield);
+    }
   }
   const flies = (o) => o.at === 'sent' || o.at === 'up' || o.at === 'home' || o.at === 'in';
 
@@ -384,6 +395,8 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
     ships,
     /** Those of the base's own, and what each is at. */
     own, count,
+    /** The outposts' ships, plain, for one who comes back to them: `at` 'stands', 'up' (with the shares of its hull and shield it has) or 'gone'. */
+    get posted() { return theirs.map(({ i, n, ship: kind, level, at, w, hull, shield }) => ({ i, n, ship: kind, level, at: !w ? at : w.alive ? 'up' : 'gone', ...(w?.alive ? sharesOf(w) : !w && at === 'up' && { hull, shield }) })); },
     /** Whether ship `id` is, or was, one of them. */
     has: (id) => ids.has(id),
     /** What stands at its berth now, by its place in the line, or on its pad (padOf); `changed` counts up whenever that does. */

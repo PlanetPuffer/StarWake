@@ -2300,3 +2300,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - Where a dead warship is torn deepest you hit it 0.29 of a radius (10 to 19 units) outside what is drawn; a shallower wound would close it, and look flatter.
 - One step of 4 to 5 ms is left when a wreck in two pieces is stripped: the first of `finishSteps` in `src/gen/shipkit/kit.js`, which copies every triangle before it yields.
+
+## Cairn above and below, in a run (base-both-runs)
+
+- A shield vehicle's wall of light is whole again as you come back to the ground, whatever you had shot off it, and so are the parts shot off a dropship that is still over the town.
+- A repair rig's charge counts for half above of what it does for the tower below (`MENDS.costs`): the other half is said to go to the guns and the wall, but nothing mends those while you are above.

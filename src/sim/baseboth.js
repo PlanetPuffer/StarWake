@@ -6,17 +6,18 @@
 import { createRng } from '../core/rng.js';
 import { WAYS } from '../gen/baseplan.js';
 import { breakAt, fall, onDuty } from './base.js';
-import { breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postFor, postLost, wavesOf } from './baseattack.js';
+import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOrder, postFor, postLost, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
-import { ABOVE, ABOVE_WORTH, FLIES } from './cruiserabove.js';
+import { ABOVE, FLIES } from './cruiserabove.js';
 import { BASE_REPAIR, REPAIR } from './groundcrew.js';
+import { BURNS, LEGS } from './stalkers.js';
 import { STOP_DOWN, recover } from './stops.js';
+import { sharesOf } from './baseships.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 
-/** Its dropships, by size, beside the cruiser (at sector 7 three, where two fewer than an attack's would leave two), and in how many waves. */
-const LEAST = 3, WAVES = Object.freeze({ assault: 3, siege: 4 });
-export const bothDrops = (s, size) => Math.max(LEAST, drops(s, size) - ABOVE_WORTH);
-/** …its dropships by wave: an assault's heaviest last, as in any attack; a siege's lightest. */
+/** In how many waves its dropships come. */
+const WAVES = Object.freeze({ assault: 3, siege: 4 });
+/** Its dropships by wave: an assault's heaviest last, as in any attack; a siege's lightest. */
 export function bothWaves(s, size, n = bothDrops(s, size)) {
   const waves = wavesOf(s, size, PACE.next[size], n, WAVES[size]);
   return size === 'siege' ? waves.reverse() : waves;
@@ -38,7 +39,7 @@ export const FOLLOWS = 6;
 export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: Object.freeze({ assault: 0.255, siege: 0.235 }), over: Object.freeze({ assault: 1 / 3, siege: 0.5 }), past: 0.005, luck: Object.freeze([0.5, 1.5]) });
 /** Of the cruiser's shots while you are above, how many a base stops by its guns alone: `most` of them where it stands guard as one with everything built (`guard`), as measured below with nobody firing; and how many a dome that stands takes of the rest. */
 export const SHOTS_STOPPED = Object.freeze({ most: 0.35, guard: 81, dome: 0.35 });
-/** The base's rigs mend the tower while you are above as they do below (groundcrew.js BASE_REPAIR): once it is `under` that a charge gives it `tower` of its hull, one each `every` s, the drive and the setting up with it. It `costs` so many: the others go to the guns and the wall. */
+/** The base's rigs mend the tower while you are above as they do below (groundcrew.js BASE_REPAIR): once it is `under` that a charge gives it `tower` of its hull, one each `every` s, the drive and the setting up with it. It `costs` so many, for below about half of them go to the guns and the wall. */
 export const MENDS = Object.freeze({ under: BASE_REPAIR.towerUnder, tower: BASE_REPAIR.tower, every: BASE_REPAIR.most + 3, costs: 2 });
 /** Groups of raiders that go for the base itself with each wave, below: the rest of them are for whoever is above. */
 export const RAIDS = 1;
@@ -54,7 +55,7 @@ export function beginBoth({ by, size, base, from = null, posts = null }, { seed,
     rigs: Object.fromEntries(Object.entries(base.spots).filter(([, { id, broken }]) => id === 'repairrig' && !broken).map(([at]) => [at, REPAIR.charges])), stood: { t: 0, hulls: {}, domes: {} }, taken: [], mends: 0,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every[size], hull: 1, parts: {}, told: 0 },
-    raiders: [], owed: null, ships: null, fell: null,
+    raiders: [], owed: null, ships: null, posted: null, fell: null,
   };
 }
 
@@ -67,6 +68,7 @@ export const unitsOf = ({ sector, size }) => bothDrops(sector, size) + ABOVE_WOR
 export const shotsLeft = ({ size, cruiser }) => ABOVE.shots[size] - cruiser.gone;
 /** How much of dropship `d`'s load is left, of a whole squad. */
 const loadLeft = (d) => (d.at === 'gone' ? 0 : d.squad ? d.squad.reduce((n, v) => n + v.counts, 0) / SQUAD : 1);
+const lying = ({ legs }) => (legs?.off.length ?? 0) >= LEGS.lies;
 /** Whether any of it stood at the tower as you left it. */
 const atTower = ({ stands, squad }) => stands !== null || Boolean(squad?.some((v) => v.stands !== null));
 /** …and so many vehicles are on the ground. */
@@ -96,6 +98,12 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }) {
     d.at = 'gone';
     emit({ type: 'squadAlone', stopped: keys.length === 0 && took < STOPPED, tower: Math.round(100 * both.tower) });
   }
+  /** A stalker of `d`'s that lies burns on, and is gone (stalkers.js). */
+  function burn(d, dt) {
+    if (!d.squad?.some(lying)) return;
+    for (const v of d.squad) if (lying(v)) v.hull -= dt / BURNS;
+    d.squad = d.squad.filter((v) => v.hull > 0);
+  }
   /** Generator `at`'s dome is up: one that was down as you left has had its time since. */
   function domeUp(at) {
     const kept = both.stood.domes[at];
@@ -120,6 +128,7 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }) {
         if (d.at === 'lands' && (d.t += dt) >= ALONE.lands) Object.assign(d, { at: 'down', shield: 0 });
         else if (d.at === 'down') {
           d.went += dt;
+          burn(d, dt);
           if ((d.alone += dt) >= ALONE.takes) settle(d);
         }
       }
@@ -172,18 +181,18 @@ export function standsKept(t, { guns, standing, domes }) {
 export function standsAgain({ t, stood, rigs }, { guns, standing, domes }) {
   for (const { at, ship } of [...guns, ...standing.map((ship) => ({ at: ship.stand.at, ship }))]) {
     if (at in stood.hulls) ship.dmg.hull = ship.dmg.hullMax * stood.hulls[at];
-    if (at in rigs) ship.ai.left = rigs[at];
+    if (at in rigs) Object.assign(ship.ai, { left: rigs[at], ...(rigs[at] === 0 && { mode: 'spent', spent: 1 }) }); // (one with none left has fallen still: made anew, it would find one more)
     if (at in stood.domes) recover(Object.assign(domes.find((d) => d.sources[0].id === ship.id), stood.domes[at]), t - stood.t, false);
   }
 }
 
 /** s that `ship` has been at the tower left alone (basefight.js towerFire), or null where it is not at it. */
 export const standsAt = ({ atTower, spottedAt = -Infinity }, now) => (atTower === undefined ? null : now - Math.max(atTower, spottedAt));
-/** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts, stands (s at the tower's foot with none of you at it, or null) }`; `now`: the sim's time. */
-export const vehicleKept = (v, now) => ({ stands: standsAt(v.ship, now), kind: v.kind, i: v.i, way: WAYS.indexOf(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts });
+/** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts, stands (s at the tower's foot with none of you at it, or null), legs (a stalker's: those `off` it, what each `took` and `by` whom, or null) }`; `now`: the sim's time. */
+export const vehicleKept = (v, now) => ({ stands: standsAt(v.ship, now), kind: v.kind, i: v.i, way: WAYS.indexOf(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts, legs: v.walker ? { off: [...v.walker.off], took: [...v.walker.took], by: v.walker.by } : null });
 
-/** A raider for the record, and `ships` as they come after you. */
-export const raiderKept = (e) => ({ role: e.role, hull: e.dmg.hull / e.dmg.hullMax, shield: e.dmg.shieldMax > 0 ? e.dmg.shield / e.dmg.shieldMax : 0 });
+/** A raider for the record (`above`: it came there, as they are over the planet, baseraiders.js asRaider; `fromBelow`: it only followed you there), and `e` made as it was. */
+export const raiderKept = (e) => ({ role: e.role, above: Boolean(e.raider) && !e.fromBelow, ...sharesOf(e) });
 export function raiderAgain(e, { hull, shield }) {
   e.dmg.hull = e.dmg.hullMax * hull;
   e.dmg.shield = e.dmg.shieldMax * shield;
@@ -197,7 +206,7 @@ export const shipKept = ({ i, at, left, again, w, kept }) => {
 };
 
 /** The Beacon's ships of a roster's `ships`, for the record. */
-export const beaconsKept = (ships) => ships.filter((w) => w.alive && w.beat >= 16 && w.beat < 40).map(({ dmg }) => ({ hull: dmg.hull / dmg.hullMax, shield: dmg.shieldMax > 0 ? dmg.shield / dmg.shieldMax : 1 }));
+export const beaconsKept = (ships) => ships.filter((w) => w.alive && w.beat >= 16 && w.beat < 40).map(sharesOf);
 
 /** s the cruiser's shot takes from its gun to the ground. */
 export const shotFlies = (both) => FLIES[CRUISER_OF[both.by]];

@@ -58,7 +58,11 @@ export function shieldsAmong(rng, size, stalkers, waves) {
 }
 /** The dropships of an attack of `size` over sector `s`. */
 export const drops = (s, size = 'assault') => SIZES[size].drops(s);
-/** …and in waves, as waves.js takes them: a dropship a lot, `next` s after the one before it; `n`, how many there are, in `waves` waves. */
+/** In an attack fought on the ground and over it (baseboth.js), as in one in space, their cruiser counts for so many of its dropships; beside it come the others, never fewer than BOTH_LEAST. */
+export const ABOVE_WORTH = 2;
+const BOTH_LEAST = 3;
+export const bothDrops = (s, size) => Math.max(BOTH_LEAST, drops(s, size) - ABOVE_WORTH);
+/** An attack's dropships in waves, as waves.js takes them: a dropship a lot, `next` s after the one before it; `n`, how many there are, in `waves` waves. */
 export function wavesOf(s, size, next = SIZES[size].next, n = drops(s, size), waves = SIZES[size].waves(n)) {
   const many = Math.min(n, waves);
   return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
@@ -128,40 +132,40 @@ export function drawSize(rng, k, { line = 0, last = null } = {}) {
 /** Whether anything you bought is whole at `base`, or a level of the port or of an outpost stands: the store and the reserve too, or an empty base with a full store would never be attacked. */
 export const worthTaking = (base) => levelStands(base.port) > 0 || keysOf(base).some((at) => { const t = thingAt(base, at); return !t.broken && !(t.free && t.level === 1); });
 
-const KINDS = Object.freeze([['ground', 9], ['both', 6], ['space', 5]]), BOTH_FROM = 7; // of 20
-/** Where an attack at sector `k` is fought, `{ kind, first }`: on the ground, in space or both, `first` (both alone) where it begins. */
-export function drawKind(rng, k) {
-  let left = rng.range(0, 20);
-  const first = rng.chance(0.5) ? 'space' : 'ground', [kind] = KINDS.find(([, share]) => (left -= share) < 0) ?? KINDS[0];
-  return kind !== 'both' ? { kind, first: null } : k < BOTH_FROM ? { kind: 'ground', first: null } : { kind, first };
+/** Of twenty attacks, how many are fought on the ground, and the rest in space; and, but for a raid, how many of either from sector BOTH_FROM on are fought in both places instead: ten of the twenty, which leaves six below and four above. */
+const GROUND_OF = 15, KINDS_OF = 20, BOTH_FROM = 7, TO_BOTH = Object.freeze({ ground: 9 / 15, space: 1 / 5 });
+/** Where an attack of `size` at sector `k` is fought: on the 'ground', in 'space' (over the base, basespace.js) or in 'both' (baseboth.js), drawn on a fork of its own: one that is not drawn so is fought where it was before there were any. */
+export function drawKind(rng, k, size) {
+  const kind = rng.fork('kind').range(0, KINDS_OF) < GROUND_OF ? 'ground' : 'space';
+  return k >= BOTH_FROM && size !== 'raid' && rng.fork('both').chance(TO_BOTH[kind]) ? 'both' : kind;
 }
-/** About how long one in space takes a middling pilot, by size. */
-const SPACE_MINUTES = Object.freeze({ raid: 2, assault: 4, siege: 6 });
-const GROUND = Object.freeze({ kind: 'ground', first: null });
-/** Till the fight in both is built (the design's PR 11) one drawn so is flown on the ground. */
-const asBuilt = (drawn) => (drawn.kind === 'both' ? GROUND : drawn);
-/** Whether `fight` is flown in space, over the base (basespace.js), and not on it. */
-export const inSpace = (fight) => fight?.kind === 'space';
+/** About how long one in space takes a middling pilot, by size, and one in both places. */
+const SPACE_MINUTES = Object.freeze({ raid: 2, assault: 4, siege: 6 }), BOTH_MINUTES = Object.freeze({ assault: 6, siege: 7 });
+const minutesOf = (kind, size, s) => (kind === 'both' ? BOTH_MINUTES[size] : kind === 'space' ? SPACE_MINUTES[size] : SIZES[size].minutes(s));
+/** Whether `fight` begins in space, over the base (basespace.js), and not on it. */
+export const inSpace = (fight) => fight?.kind === 'space' || fight?.first === 'space';
+/** `card`, of an attack fought in both places, begun at `first`: on the 'ground', where it begins if you choose nothing, or in 'space'. */
+export const begunAt = (card, first) => ({ ...card, leg: first === 'space' ? 'space' : 'surface', fight: { ...card.fight, first } });
 
 /**
  * The attack's card beside a route's, whole, for the run from `seed` at sector `k`, its place on the curve `curve`: going there is that
- * sector. `line`: how far the front is pushed; `last`: the size of the attack before (see drawSize). Its `fight`: who comes, of what size, where it is fought, how many dropships, about how many minutes it takes, on
+ * sector. `line`: how far the front is pushed; `last`: the size of the attack before (see drawSize). Its `fight`: who comes, of what size, where it is fought and (`first`, in both places alone) begun, how many dropships, about how many minutes it takes, on
  * which landing grounds each wave comes down first, in turn, which outposts it goes for (`posts`, see drawPosts), and the seed it is settled by if nobody flies it.
  */
 export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
-  const own = hashSeed(seed, 'base attack', k), rng = createRng(own), { kind, first } = asBuilt(drawKind(rng.fork('kind'), k));
-  const size = drawSize(rng.fork('size'), k, { line, last }), from = landingOrder(rng.fork('landings')).slice(0, SIZES[size].light ? 2 : undefined);
+  const own = hashSeed(seed, 'base attack', k), rng = createRng(own);
+  const size = drawSize(rng.fork('size'), k, { line, last }), kind = drawKind(rng, k, size), from = landingOrder(rng.fork('landings')).slice(0, SIZES[size].light ? 2 : undefined);
   return {
     index: 'base', sectorSeed: seedFor('belt', own), environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
-    leg: kind === 'ground' || first === 'ground' ? 'surface' : 'space', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
-    fight: { by, size, kind, first, drops: drops(curve, size), force: forceAt(curve, size), minutes: (kind === 'space' ? SPACE_MINUTES[size] : SIZES[size].minutes(curve)), from: kind === 'space' ? null : from, posts: kind === 'space' ? null : drawPosts(rng.fork('outposts')), seed: own },
+    leg: kind === 'space' ? 'space' : 'surface', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
+    fight: { by, size, kind, first: kind === 'both' ? 'ground' : null, drops: kind === 'both' ? bothDrops(curve, size) : drops(curve, size), force: forceAt(curve, size), minutes: minutesOf(kind, size, curve), from: kind === 'space' ? null : from, posts: kind === 'space' ? null : drawPosts(rng.fork('outposts')), seed: own },
   };
 }
 
-/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space, and how long; from level I how many dropships; from II the landing grounds, in turn, and the outpost it goes for, if any. */
+/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space or in both places, and how long; from level I how many dropships; from II the landing grounds, in turn, and the outpost it goes for, if any. */
 export function knownOf(base, { by, size, kind, minutes, drops: n, from, posts }) {
   const radar = levelOf(base, 'radar'), post = radar >= 2 ? postFor(base, posts) : null;
-  return { by, size, minutes, ...(kind === 'space' && { space: true }), ...(radar >= 1 && { drops: n }), ...(radar >= 2 && from && { from }), ...(post && { post }) };
+  return { by, size, minutes, ...(kind === 'space' && { space: true }), ...(kind === 'both' && { both: true }), ...(radar >= 1 && { drops: n }), ...(radar >= 2 && from && { from }), ...(post && { post }) };
 }
 /** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`run`'s `wrath` and `due`), or null. */
 export const seenSooner = (base, { wrath, due }, k) => (wrath && due === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);

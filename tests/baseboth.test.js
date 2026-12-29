@@ -2,12 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { SIZES, drops } from '../src/sim/baseattack.js';
-import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothDrops, bothWaves, createGroundAlone, setOut, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
+import { SIZES, bothDrops, breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
+import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothWaves, createGroundAlone, setOut, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { CRUISER_PLANS } from '../src/gen/cruiserplan.js';
 import { DOWN_TO, OVER } from '../src/sim/basespace.js';
+import { RAIDER_PAY } from '../src/sim/baseraiders.js';
+import { lies } from '../src/sim/stalkers.js';
 import { DISARMED, errandGun } from '../src/sim/cruiserwave.js';
 import { advanceRun, createRun, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
@@ -355,7 +357,7 @@ test('a raid that has lost a ship is a raid no more: whoever is left comes after
   const before = record(sim);
   down(mine[0]);
   const after = record(sim);
-  assert.equal(after.owed, before.owed - 1);
+  assert.equal(after.owed.due, before.owed.due - 1);
   assert.equal(after.raiders.length, before.raiders.length + mine.length - 1);
 });
 
@@ -371,7 +373,15 @@ test('the same crossings at the same steps give the same end', () => {
 test('left with it undecided, all that is left in both places counts, never more than the whole attack; under half the tower\'s hull it falls', () => {
   const both = beginBoth({ by: 'hegemony', size: 'assault', base: usualAt(8) }, { seed: 1, sector: 8 });
   assert.equal(settleBoth(both, null).fell, false);
-  assert.ok(settleBoth(both, null).broken >= settleBoth({ ...both, cruiser: { ...both.cruiser, gone: ABOVE.shots.assault }, sent: 4 }, null).broken);
+  const past = (gone, loads) => { // how much more breaks on average with `loads` squads of the four not settled, the cruiser `gone` so many shots
+    const n = 200, one = (seed) => settleBoth({ ...both, seed, sent: 4, drops: Array.from({ length: 4 }, (_, i) => ({ at: i < loads ? 'crosses' : 'gone', squad: null })), cruiser: { ...both.cruiser, gone } }, null).broken;
+    return Array.from({ length: n }, (_, seed) => one(seed)).reduce((a, b) => a + b, 0) / n;
+  };
+  const share = (units) => breaks((forceAt(8) * units) / 6, guardOf(both.base)), near = (got, units) => assert.ok(Math.abs(got - share(units)) < 0.12, `${got} of ${share(units)}`);
+  assert.equal(past(ABOVE.shots.assault, 0), 0, 'nothing left, nothing more');
+  near(past(0, 0), 2); // the cruiser as two dropships
+  near(past(ABOVE.shots.assault, 2), 2);
+  near(past(0, 2), 4);
   assert.equal(settleBoth({ ...both, tower: 0.49 }, null).fell, true);
   assert.equal(shotsLeft({ ...both, cruiser: { ...both.cruiser, gone: ABOVE.shots.assault } }), 0);
   assert.ok(SHOTS_STOPPED.most <= 0.5);
@@ -399,6 +409,18 @@ test('what stands is as you left it when you come back: a hurt gun and wall, a r
   assert.equal(sim.baseFight.posts.lit('west'), false);
 });
 
+test('a rig whose last charge is gone is spent for good: it mends nothing more each time you come down', () => {
+  const o = { base: BASES.full, seed: 1 }, rigs = (s) => s.baseFight.guns.guns.filter(({ ship }) => ship.role === 'repairrig').map(({ ship }) => ship.ai);
+  let sim = begun(o);
+  fly(sim, 1);
+  sim = crossed(crossed(sim, o, (both) => { for (const at of Object.keys(both.rigs)) both.rigs[at] = 0; both.tower = 0.45; }), o);
+  const was = sim.baseFight.towerShare();
+  fly(sim, 25);
+  assert.equal(rigs(sim).length, 2);
+  assert.ok(rigs(sim).every(({ left, mode }) => left === 0 && mode === 'spent'), JSON.stringify(rigs(sim).map(({ left, mode }) => [left, mode])));
+  assert.ok(sim.baseFight.towerShare() <= was + 1e-9, `${sim.baseFight.towerShare()}, not ${was}`);
+});
+
 test('the rigs mend the tower while you are above as they do below, a charge at a time, and never more than they have', () => {
   const o = { base: BASES.full, seed: 1 };
   const sim = begun({ ...o, above: true, quiet: true });
@@ -409,6 +431,101 @@ test('the rigs mend the tower while you are above as they do below, a charge at 
   assert.ok(both.tower > 0.3 && both.tower < 0.3 + 2.01 * MENDS.tower, `${both.tower}`);
   for (let i = 0; i < 4000; i++) { alone.step(DT * 4); both.tower = 0.3; }
   assert.deepEqual(Object.values(both.rigs), [0, 0]);
+});
+
+test('the outposts\' ships are as you left them: one shot down is gone for good, one that flew is up over its hill as hurt as it was, the rest stand', () => {
+  const o = { base: withPosts(BASES.full, undefined, 4), seed: 1 }, theirs = (s) => s.baseFight.ships.ships.filter((w) => w.beat >= 40);
+  let sim = begun(o);
+  fly(sim, 60, { until: () => theirs(sim).length === 4 && theirs(sim).every((w) => !w.taxi) });
+  assert.equal(theirs(sim).length, 4);
+  const [lost, hurt] = theirs(sim), is = hurt.beat;
+  down(lost);
+  hurt.dmg.hull = hurt.dmg.hullMax * 0.4;
+  sim = crossed(crossed(sim, o), o);
+  fly(sim, DT);
+  const back = theirs(sim), one = back.find((w) => w.beat === is);
+  assert.ok(!back.some((w) => w.beat === lost.beat), 'the one shot down');
+  assert.ok(Math.abs(one.dmg.hull / one.dmg.hullMax - 0.4) < 0.05 && !one.taxi, `${one.dmg.hull / one.dmg.hullMax}`);
+  assert.ok(Math.hypot(one.flight.position.x - one.keeps.x, one.flight.position.z - one.keeps.z) < one.keeps.r);
+  const seen = new Set([lost.beat]);
+  for (let i = 0; i < 12; i++) { // every one of them shot down as it is up, crossing between: eight in all, however often
+    for (const w of theirs(sim)) { seen.add(w.beat); down(w); }
+    fly(sim, 1);
+    if (i % 3 === 2) { sim = crossed(crossed(sim, o), o); fly(sim, 1); }
+  }
+  assert.equal(seen.size, 8);
+  assert.equal(theirs(sim).length, 0);
+  const up = [{ i: 0, n: 0, ship: 'interceptor', level: 2, at: 'up', hull: 0.4, shield: 1 }];
+  assert.deepEqual(record(crossed(crossed(begun(o), o), o, (both) => { both.posted = up; })).posted, up, 'before the first step too');
+});
+
+test('raiders who fought you above come down with the hull they had there and pay what they did', () => {
+  const o = { base: usualAt(8), seed: 1 };
+  let sim = begun({ ...o, above: true });
+  fly(sim, 20, { until: () => sim.baseFight.fliers.length > 1 });
+  const was = sim.baseFight.fliers.filter((e) => e.alive).map(({ role, dmg }) => [role, Math.round(dmg.hull), Math.round(dmg.hullMax)]).sort();
+  assert.ok(was.length > 1);
+  sim = crossed(sim, o);
+  fly(sim, FOLLOWS + 0.1);
+  const now = sim.baseFight.fliers.filter((e) => e.alive);
+  assert.deepEqual(now.map(({ role, dmg }) => [role, Math.round(dmg.hull), Math.round(dmg.hullMax)]).sort(), was);
+  assert.ok(now.every((e) => e.raider.paysShare === RAIDER_PAY));
+});
+
+test('a stalker with two legs shot off lies there still when you come back, and what its other legs took is kept', () => {
+  const o = { base: BASES.usual, seed: 1, size: 'siege', sector: 14 }, stalker = () => sim.baseFight.vehicles.find((v) => v.walker && v.ship.alive);
+  const rode = { n: 3, w: 1, i: 1, at: 'down', gone: 1, t: 0, alone: 0, went: 0, hull: 0, shield: 0, pace: 1, on: null, squad: null, stands: null }; // (the fourth load of this attack is one)
+  let sim = begun(o);
+  sim = crossed(crossed(sim, o), o, (both) => both.drops.push(rode));
+  fly(sim, DT);
+  const { walker, ship } = stalker();
+  walker.off.add(0).add(2);
+  walker.took[1] = 7;
+  walker.by = 'player';
+  assert.ok(lies(ship));
+  sim = crossed(crossed(sim, o), o);
+  fly(sim, DT);
+  assert.ok(lies(stalker().ship));
+  assert.deepEqual([[...stalker().walker.off], stalker().walker.took, stalker().walker.by], [[0, 2], [0, 7, 0, 0], 'player']);
+  const place = () => stalker().ship.flight.position.clone(), share = () => stalker().ship.dmg.hull / stalker().ship.dmg.hullMax, at = place(), had = share();
+  stalker().counts = 1.5; // (as one that bailed out)
+  sim = crossed(sim, o);
+  fly(sim, 10);
+  sim = crossed(sim, o);
+  fly(sim, DT);
+  assert.ok(place().distanceTo(at) < 7, `${place().distanceTo(at)} units on`); // (its lane goes by steps)
+  assert.ok(Math.abs(had - share() - 1 / 3) < 0.03, `it burns on: ${had} to ${share()}`);
+  assert.equal(stalker().counts, 1.5);
+  sim = crossed(sim, o);
+  fly(sim, 25);
+  assert.deepEqual(record(sim).drops.find((d) => d.n === 3).squad ?? [], [], 'burnt out');
+});
+
+test('one of theirs that came up after you from the ground goes down again as it was there', () => {
+  const o = { base: usualAt(8), seed: 1 }, hulls = () => sim.baseFight.fliers.filter((e) => e.alive && !e.raid).map(({ role, dmg }) => `${role} ${Math.round(dmg.hullMax)}`).sort();
+  let sim = begun(o);
+  fly(sim, 60, { until: () => hulls().length > 0 });
+  const was = hulls(), n = record(sim).raiders.length;
+  assert.ok(was.length > 0 && n === was.length);
+  sim = crossed(sim, o);
+  fly(sim, FOLLOWS + 0.1);
+  sim = crossed(sim, o, (both) => { both.raiders = both.raiders.filter((r) => !r.above); });
+  fly(sim, FOLLOWS + 0.1);
+  assert.deepEqual(hulls(), was);
+});
+
+test('the raids at the base go on where they were: the next goes for what it would have, and one that was here has the shells it had left', () => {
+  const o = { base: usualAt(8), seed: 1 }, raid = () => sim.baseFight.fliers.filter((e) => e.alive && e.raid && !e.raid.far);
+  let sim = begun(o);
+  fly(sim, 120, { until: () => raid().length > 1 && raid().length === raid()[0].raid.of });
+  const job = raid()[0].raid.job, n = raid().length;
+  assert.ok(n > 1);
+  for (const e of raid()) e.raid.left = 1;
+  assert.ok(job > 0, 'not the first there is');
+  sim = crossed(crossed(sim, o), o);
+  fly(sim, 60, { until: () => raid().length > 0 });
+  assert.equal(raid().reduce((sum, e) => sum + e.raid.left, 0), n);
+  assert.ok(raid().every((e) => e.raid.job === job));
 });
 
 test('a tower that falls as you cross goes on falling in the other place, and is told of once', () => {
