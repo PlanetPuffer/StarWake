@@ -291,7 +291,7 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
   }
   if (uSnow.y > 0.0 && p.y > uSnow.x - 15.0 && n.y > 0.7) {
     float line = uSnow.x + (dnoise(p * 0.03) - 0.5) * 30.0;
-    col = mix(col, vec3(0.94, 0.96, 1.0), uSnow.y * smoothstep(line, line + 8.0, p.y) * smoothstep(0.7, 0.85, n.y));
+    col = mix(col, vec3(0.94, 0.96, 1.0), (1.0 - 0.85 * torn) * uSnow.y * smoothstep(line, line + 8.0, p.y) * smoothstep(0.7, 0.85, n.y));
   }
   if (uShore.z > 0.0) col *= 1.0 - uShore.z * (1.0 - smoothstep(uShore.x, uShore.x + uShore.y, p.y));
   if (uSea.z > 0.0) {
@@ -312,6 +312,7 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     // pixel and dims to match, so far cracks blur into a soft glow instead of flickering dots.
     float width = max(uCrust.y, footprint / uCrust.x);
     float crack = (1.0 - smoothstep(0.0, width, abs(dnoise(p / uCrust.x) - 0.5))) * uCrust.y / width;
+    crack *= 1.0 - torn; // a crust shelled to ash has none, but where a pit goes through it
     if (crack > 0.0) {
       // Where the ground has gaps, the cracks thin out to nothing over the low stretches of a broad noise (five cracks'
       // scales across), so they run as lines through the ground (only there is that noise worked out: lava's do not).

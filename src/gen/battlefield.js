@@ -29,7 +29,7 @@ const LANDS = Object.freeze({ rocky: Object.freeze({ keep: 0.09, most: 10 }), an
 const DRY = 9, SHORE = 8;       // the strip stands this far over a planet's lava, so that no pit or trench in it is dug down to that; and what is lower is raised to it over so much either side
 const EVEN = [-160, -80, 0, 80, 160], KNOTS = 150, CLIMB = 0.09; // that line goes by the land's mean height at EVEN across, at places this far apart, and climbs no more than this from one to the next
 const HEADINGS = 16, LEANS = [-35, -18, 0, 18, 35]; // the ways the strip is tried: where you face as you arrive, and how far to one side it runs from there (degrees)
-const CRATERS = 104, SMALL = [7, 14], BIG = [14, 30], GREAT = 0.3; // pits, so many of them great ones
+const CRATERS = 104, SMALL = [7, 14], BIG = [14, 30], GREAT = 0.3, DEEP = 19; // pits, so many of them great ones, and the greatest wider than DEEP
 const SCRAPES = 56;             // scrapes, strewn, each turned its own way by up to ASKEW
 const ASKEW = 0.5;
 const GAPS = 5, OPEN = [54, 74], GAP = [36, 16]; // a trench is broken in so many places, so wide, and nothing lies so near to the middle of one, along and across
@@ -194,7 +194,7 @@ function byStretch(list, reach) {
 /**
  * The battlefield on the ground whose own height is `heightAt`, for `seed` (`land`: that ground's plan, terrain.js planSurface, for its kind and its liquid): `{ facing (the way you arrive, radians from -z toward +x), side (1 or -1: where it is wider), places: [{ u, mast, gun, bunker }] (each { x, z }), scrapes: [{ u, v, a, x, z }], pits, belts, hulks (planDug's),
  * ways (createWays': how one drives over it), road (`(u) =>` how far off the middle a great walker marches, or null: `walker` whether one does, `crawler` whether a command crawler stands on its way), at (its frame: x(u, v), z(u, v), u(x, z), v(x, z)), over(heightAt), torn(x, z, room), soil(x, z, out) }`: `over` gives the land with the strip in it, `torn` whether
- * (x, z) is within `room` of the strip itself, `soil` how `black`, how freshly `turned` and how `worn` the earth is there (0 to 1 each) and how much of the strip's own it is (`own`).
+ * (x, z) is within `room` of the strip itself, `soil` how `black`, how freshly `turned` and how `worn` the earth is there, how far down in one of the greatest pits (`deep`) (0 to 1 each) and how much of the strip's own it is (`own`).
  */
 export function planBattlefield(seed, heightAt, { walker = false, crawler = false, land = {} } = {}) {
   const r = createRng(seed).fork('battlefield'), { at, line, facing, heading, side } = layStrip(heightAt, r.fork('lay')), far = walker ? { u: ROAD.to + ROAD.half + STRIP.rim, v: (crawler ? ROAD.by : ROAD.far) + ROAD.half + STRIP.rim } : { u: STRIP.to + STRIP.rim, v: STRIP.half + STRIP.wide + STRIP.rim }, own = softened(at, line, heightAt, far.u, far.v, land), posts = planPosts(r.fork('posts')), dug = planDug(r.fork('dug'), side, posts), off = [0, 0];
@@ -209,7 +209,7 @@ export function planBattlefield(seed, heightAt, { walker = false, crawler = fals
   const pitsAt = byStretch(dug.pits, (p) => [p.u - p.r * PIT, p.u + p.r * PIT]), cutsAt = byStretch(dug.cuts, ({ line: [[u]] }) => [u - 34, u + 34]), scrapesAt = byStretch(dug.scrapes, ({ u }) => [u - 40, u + 40]);
   /** What is dug or heaped at (u, v), in units up; with `out`, what the earth there looks like is put in it. */
   function digs(u, v, out = null) {
-    let h = 0, black = 0, turned = 0, worn = 0;
+    let h = 0, black = 0, turned = 0, worn = 0, deep = 0;
     const pits = pitsAt(u), cuts = cutsAt(u), scrapes = scrapesAt(u); // (thousands of times as it loads, and in a fight: no iterators)
     for (let k = 0; k < pits.length; k++) {
       const { u: cu, v: cv, r: size } = pits[k], x = u - cu, y = v - cv, d2 = x * x + y * y;
@@ -221,6 +221,7 @@ export function planBattlefield(seed, heightAt, { walker = false, crawler = fals
         const a = Math.atan2(y, x), edge = t * (0.78 + 0.44 * ragged(a * 2.4 + cu, cv));
         black = Math.max(black, 1 - smooth(0.3, 1.2, edge));
         turned = Math.max(turned, 1 - smooth(1, 2.4, edge));
+        if (size > DEEP) deep = Math.max(deep, 1 - smooth(0.35, 0.8, edge));
       }
     }
     for (let k = 0; k < cuts.length; k++) {
@@ -245,7 +246,7 @@ export function planBattlefield(seed, heightAt, { walker = false, crawler = fals
         const { v: line, deep } = ruts[l], d = Math.abs(v - line[i] * (1 - f) - line[i + 1] * f) / hypot2(1, (line[i + 1] - line[i]) / WAY);
         if (d < 16) worn = Math.max(worn, deep * Math.exp(-(((d - 5.2) / 2.6) ** 2)));
       }
-      out.black = black; out.turned = turned; out.worn = worn;
+      out.black = black; out.turned = turned; out.worn = worn; out.deep = deep;
     }
     return h;
   }
