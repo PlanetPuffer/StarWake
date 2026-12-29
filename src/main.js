@@ -293,6 +293,7 @@ function saveLoadouts() {
  * compiled once. `place`: where it stands, if not in its own sector (see showBackdrop). `keep`: the last is kept, undrawn, as `spare`: you will be back where it was.
  */
 function show(next, made = null, place = null, keep = false) {
+  dropCrossing();
   const last = view;
   dropTitle();
   sim = next;
@@ -316,6 +317,12 @@ function dropSpare() {
   spare = null;
 }
 let crossing = null; // …and the steps that make the other one, under the clouds between them, or null
+/** Give up a crossing under way: the view half made is made whole, to be freed. Before your base is shown anew. */
+function dropCrossing() {
+  const steps = crossing;
+  crossing = null;
+  if (steps) workOn(steps, 0, { hurry: true }).value.view.dispose();
+}
 
 const day = createDayClock(); // the hour at your base
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
@@ -372,6 +379,7 @@ function stoodNow() {
 /** Your ship there, behind the title and the hangar. */
 function showBackdrop(state = sceneOf(progress.base)) {
   if (opening) raiseBackdrop(true);
+  dropCrossing();
   base.show(state);
   base.settle(STRIP_VIEW.eye); // drawn once and left: the land you flew away from is made again now
   show(shipAtBase(), null, base);
@@ -442,9 +450,9 @@ function buildSector(options) {
   announceSector();
 }
 
-/** The other place of an attack on your base, made a part of a frame further: whole, you are in it, out of the clouds. */
-function crossOver() {
-  const { done, value: made } = workOn(crossing, CROSS_MS);
+/** The other place of an attack on your base, made a part of a frame further, or (`hurry`) to the end: whole, you are in it, out of the clouds. */
+function crossOver(hurry = false) {
+  const { done, value: made } = workOn(crossing, CROSS_MS, { hurry });
   if (!done) return;
   crossing = null;
   run = made.run;
@@ -929,7 +937,7 @@ const townSirens = () => audio.townSiren(heard(_shell.set(0, LEVEL, 0), FULL)), 
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
-  if (crossing) crossOver();
+  if (crossing && mode === 'playing') crossOver();
   jump.update(dt);
   day.pass(dt);
   hearJump(jump.phase, sim.opening !== null);
@@ -1851,6 +1859,7 @@ function debugAirfield() {
  */
 function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = sim.baseFight && !sim.baseFight.inSpace && !sim.baseFight.above ? 'both' : 'ground') {
   if (!sim.player.alive || !base) return;
+  dropCrossing();
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   visit = null;
@@ -2531,6 +2540,7 @@ window.starwake = {
     const dt = 1 / 60, steps = Math.round(seconds / dt);
     held(() => {
       for (let i = 1; i < steps; i++) { jump.update(dt); day.pass(dt); } // the last with the frame
+      if (crossing) crossOver(true); // (nothing is drawn meanwhile for it to wait on)
       for (let i = 0; i < steps; i++) step(dt);
       frame(dt, 1);
     });
