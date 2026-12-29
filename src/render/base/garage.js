@@ -121,7 +121,7 @@ function ramp(c) {
 /** The repair bay's lift as it stands, up: a round deck on its ram (build.js draws it by itself, as it comes down for whoever drives off it). */
 export function garageLift(c, level) {
   const { s, glow } = c, { x, z, r, up } = liftAt(level);
-  s.lathe([x, 0.3, z], [[3.4, 0], [3.4, Y + up - 1.9], [4.8, Y + up - 1.5]], [P.steel, P.dark], { seg: 14 }); for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU; s.rod([x + Math.cos(a) * 8, 0.4, z + Math.sin(a) * 8], [x + Math.cos(a) * 3.6, Y + up - 1.6, z + Math.sin(a) * 3.6], 0.5, P.metal); }
+  s.lathe([x, 0.3, z], [[3.4, 0], [3.4, Y + up - 1.9], [5.2, Y + up - 1.3]], [P.steel, P.dark], { seg: 14 }); for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU; s.rod([x + Math.cos(a) * 8, 0.4, z + Math.sin(a) * 8], [x + Math.cos(a) * 3.6, Y + up - 1.6, z + Math.sin(a) * 3.6], 0.5, P.metal); }
   s.lathe([x, Y + up - 1.5, z], [[4.4, 0], [r - 1.6, 0.4], [r - 1.2, 1], [r - 1.2, 1.5], [r - 2.6, 1.5], [0.01, 1.5]], [P.dark, P.steel, P.white, P.edge, P.deck], { seg: 26 }); glow.lathe([x, Y + up - 0.75, z], [[r - 1.15, 0], [r - 1.15, 0.36]], L.rose, { seg: 26 });
   for (let k = 0; k < 8; k++) { const a = ((k + 0.5) / 8) * TAU; s.stand([x + Math.cos(a) * (r - 2.7), Y + up, z + Math.sin(a) * (r - 2.7)], -a, () => s.box([0.7, 0.08, 2.6], [0, 0, 0], P.rose)); }
 }
@@ -139,9 +139,9 @@ function repairBay(c, level, bay) {
   arm(-7, 0, 15.6); arm(7, 0, 15.6); if (bay > 2) { arm(-4, 4.5, 16); arm(4, 4.5, 16); }
   // The next one's pad, flat in the ground; and what they work with.
   s.lathe([pad.x, 0, pad.z], [[pad.r + 0.6, -4], [pad.r, 0.5], [pad.r - 0.9, 0.55], [0.01, 0.55]], [P.rock, P.rose, P.deck], { seg: 22 }); for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; glow.box([0.6, 0.3, 0.6], [pad.x + Math.cos(a) * (pad.r - 0.4), 0.3, pad.z + Math.sin(a) * (pad.r - 0.4)], L.gold); }
-  if (bay > 1) { const f = [x + r + 1.6, 0, z - 14.5]; s.box([3, 17, 3], f, P.white, { cut: 0.6, top: [0.6, 0.6] }); s.box([3.3, 1.2, 3.3], [f[0], 15.2, f[2]], P.rose, { cut: 0.6 }); s.rod([f[0], 17, f[2]], [pad.x + 1.4, 19, pad.z - 1], 0.8, P.white, 0.5, 6); s.rod([f[0], 21.4, f[2]], [pad.x - 2, 18.6, pad.z - 3], 0.22, P.metal, 0.22, 3); s.rod([f[0], 16, f[2]], [f[0], 21.6, f[2]], 0.5, P.steel, 0.3); s.rod([pad.x + 0.6, 18.8, pad.z - 1.6], [pad.x + 0.6, 16.4, pad.z - 1.6], 0.16, P.dark, 0.16, 3); s.box([1.6, 1.4, 1.6], [pad.x + 0.6, 15, pad.z - 1.6], P.steel, { cut: 0.4 }); glow.box([0.5, 0.4, 0.5], [pad.x + 1.4, 19.4, pad.z - 1], L.gold); }
-  const sx = hallEnd(level) + SIDE + 1.6; for (let i = 0; i < 3; i++) s.lathe([sx + 0.6, 0.2 + i * 1.1, -12], [[1.2, 0], [1.5, 0.5], [1.2, 1], [0.6, 1], [0.6, 0.4]], [P.dark, P.steel, P.dark, P.dark], { seg: 12 });
-  for (let k = 0; k < bay; k++) s.lathe([sx + 1.2 + k * 3.7, 0, -15.2], [[1.7, 0], [1.7, 5.4], [1.1, 6.6], [0.01, 6.9]], [P.white, P.rose, P.edge], { seg: 12 });
+  if (bay > 1) { const f = [x + r + 1.6, 0, z - 14.5]; s.box([3, 19, 3], [f[0], -2, f[2]], P.white, { cut: 0.6, top: [0.6, 0.6] }); s.box([3.3, 1.2, 3.3], [f[0], 15.2, f[2]], P.rose, { cut: 0.6 }); s.rod([f[0], 17, f[2]], [pad.x + 1.4, 19, pad.z - 1], 0.8, P.white, 0.5, 6); s.rod([f[0], 21.4, f[2]], [pad.x - 2, 18.6, pad.z - 3], 0.22, P.metal, 0.22, 3); s.rod([f[0], 16, f[2]], [f[0], 21.6, f[2]], 0.5, P.steel, 0.3); s.rod([pad.x + 0.6, 18.8, pad.z - 1.6], [pad.x + 0.6, 16.4, pad.z - 1.6], 0.16, P.dark, 0.16, 3); s.box([1.6, 1.4, 1.6], [pad.x + 0.6, 15, pad.z - 1.6], P.steel, { cut: 0.4 }); glow.box([0.5, 0.4, 0.5], [pad.x + 1.4, 19.4, pad.z - 1], L.gold); }
+  const sx = hallEnd(level) + SIDE + 1.6; for (let i = 0; i < 3; i++) s.lathe([sx + 0.6, -0.1 + i * 1.1, -12], [[1.2, 0], [1.5, 0.5], [1.2, 1], [0.6, 1], [0.6, 0.4]], [P.dark, P.steel, P.dark, P.dark], { seg: 12 });
+  for (let k = 0; k < bay; k++) s.lathe([sx + 1.2 + k * 3.7, 0, -15.2], [[1.7, -2], [1.7, 5.4], [1.1, 6.6], [0.01, 6.9]], [P.white, P.rose, P.edge], { seg: 12 });
 }
 /** The paving before its doors, with each door's lane marked to the way it takes. */
 function apron({ s, glow }, level) {
@@ -159,7 +159,7 @@ export function garage(c, level, bay = 1) {
   for (let f = 0; f < BAYS[level][1]; f++) floorOf(c, level, f);
   roof(c, level); tower(c, level); if (level > 1) ramp(c);
   repairBay(c, level, bay);
-  for (const [a, b, size] of [[HALL.x - 1.4, F + 2.8, 13], [padAt(level).x + 11.6, padAt(level).z - 11, 11]]) { s.box([0.8, 7, 0.8], [a, 0, b], P.steel, { top: [0.6, 0.6] }); lampAt(c, [a, 7, b], L.gold, size); }
+  for (const [a, b, size] of [[HALL.x - 1.4, F + 2.8, 13], [padAt(level).x + 11.6, padAt(level).z - 11, 11]]) { s.box([0.8, 9, 0.8], [a, -2, b], P.steel, { top: [0.6, 0.6] }); lampAt(c, [a, 7, b], L.gold, size); }
 }
 /** How high it stands at each level. */
 export const GARAGE_HIGH = Object.freeze([26, 42, 46]);
