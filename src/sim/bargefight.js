@@ -1,13 +1,14 @@
 // The prison barge's fight (docs/superpowers/specs/2026-12-29-prison-barge-design.md): how she flies, long legs past you and a turn in
-// to bring her scrap guns on; her holding beam, from the thin line that finds you to the ways out of it; her scrap guns; and whom her
-// rocket drums follow. What any ship flies and aims by is ai.js's, which hands it in (its HELM): that file imports this one. The world
+// to bring her scrap guns on; her holding beam, from the thin line that finds you to the ways out of it; and her scrap guns. Her rocket
+// drums: bargerockets.js. What any ship flies and aims by is ai.js's, which hands it in (its HELM): that file imports this one. The world
 // calls `stepBarge` once everything has moved, so each line is laid from where its mouth stands as it is drawn. Whether one is clear
 // of her own hull: bargebeam.js.
 import { Quaternion, Vector3 } from 'three';
 import { BANKS, BARRELS, UNIT } from '../gen/warships/bargelayout.js';
 import { bears, clearLine, mouthOf } from './bargebeam.js';
 import { stageOf } from './boss.js';
-import { beatAfter, holdMark, markFor, pickGunMark, pointsAt, restAfter, spend } from './bossquarry.js';
+import { beatAfter, holdMark, markFor, pointsAt, restAfter, spend } from './bossquarry.js';
+import { createRockets, screwOn, stepRockets } from './bargerockets.js';
 import { createCourse } from './course.js';
 import { STEER_GAIN, forwardOf, rightOf } from './flight.js';
 import { barrel, pivotPoint, turnPivot } from './pivots.js';
@@ -40,8 +41,6 @@ export const SCRAP = Object.freeze({ first: 9, every: Object.freeze([8, 7, 6.5, 
 export const TURNS_IN = Object.freeze({ first: 6, every: 20, soon: 5, round: 20, long: 7, again: 6, blasts: 1, steep: 0.4, near: 380, far: 1250, keeps: 0.7, clear: 110, spare: 80, on: 100, parked: 35, stands: 3.5 });
 /** To bring her emitter round to one her own hull is between, she leans as far as clears it: the nearest of these to how she lies, and `past` it, looked for `every` seconds, at so many radians a second. */
 export const LEANS = Object.freeze({ tries: Object.freeze([0, 6, 12, 18, 24, 30, 36, 42].flatMap((d) => (d ? [d * DEG, -d * DEG] : [0]))), past: 2 * DEG, every: 0.5, rate: 9 * DEG });
-/** Her drums' mark is one within this of her. */
-const DRUM_REACH = 1100;
 
 export const createBarge = () => ({
   course: createCourse(),
@@ -53,6 +52,7 @@ export const createBarge = () => ({
   grip: { mode: 'rest', wait: HOLD_BEAM.first, t: 0, who: null, held: null, from: new Vector3(), to: new Vector3(), aim: new Vector3(), trail: [], blocked: 0, strain: 0, hull: 0, fade: 0 },
   // …her scrap guns: `tell` seconds left of their heat, and what is in the air, each blast `{ t, who, serial, pieces: [{ at, vel, r, salt, gone }] }`.
   scrap: { wait: SCRAP.first, tell: 0, who: null, blasts: [], serial: 0 },
+  rockets: createRockets(), // …her rocket drums (bargerockets.js)
   told: new Set(), // what of it you have met before (stormfortfight.js firstTime)
   did: [], // what she did since the world last asked: { what, pos, who }
 });
@@ -228,7 +228,7 @@ function stepBeam(ship, sim, dt, io) {
     const left = lay(ship, part, beam.who?.flight.position ?? null, dt);
     if (beam.wait > 0) return;
     beam.wait = 0;
-    if (!beam.who || !io.may(beam.who)) return;
+    if (!beam.who || !io.may(beam.who) || screwOn(ship, beam.who.flight)) return; // never held in the way of her corkscrew
     const clear = left < 0.5 && clearLine(ship, mouthOf(part, mouth), beam.who.flight.position, H.pad) && !io.stop(mouth, beam.who.flight.position, _end);
     if (!clear) { // her hull is in the way, or something else: she comes round, or it waits and another attack has its turn
       if ((beam.blocked += dt) >= (ai.comes ? H.comes : H.gives)) {
@@ -367,30 +367,15 @@ function stepScrap(ship, sim, dt, io) {
   }
 }
 
-/** Her drums turn after whoever is nearest that each has a clear line to (bossquarry.js weighs them), and look ahead with nobody. */
-function stepDrums(ship, sim, dt, io) {
-  let n = -1;
-  for (const p of ship.parts) {
-    if (p.role !== 'rocketdrum') continue;
-    n++;
-    if (!works(p)) continue;
-    const own = n;
-    pickGunMark(p, ship, sim, dt, (f) => f.position.distanceTo(p.flight.position) < DRUM_REACH && bears(ship, p, f.position, HOLD_BEAM.pad, own));
-    const who = p.ai.quarry ?? sim.player, clear = who.alive && (who !== sim.player || ship.ai.seen) && who.flight.position.distanceTo(p.flight.position) < DRUM_REACH && bears(ship, p, who.flight.position, HOLD_BEAM.pad, own);
-    p.ai.on = clear;
-    lay(ship, p, clear ? who.flight.position : null, dt);
-  }
-}
-
 /**
  * What she does with her guns a step on, in the world, once all have moved. `io`: `each(fn)`, you and every wingman she may hit; `radius(ship)`;
  * `holds(ship)`, whether one can be held now; `ahead(pos, vel, turn, t, out)`, where one will be (ai.js curveAhead); `stop(from, to, out)`, whether rock, wreck or ground is there first, and where;
- * `may(ship)`, whether one can be seen and held at all; `damage`; `emit(what, pos, who, more)`.
+ * `may(ship)`, whether one can be seen and held at all; `damage`; `send` and `gone`, a rocket of hers (bargerockets.js); `emit(what, pos, who, more)`.
  */
 export function stepBarge(ship, sim, dt, io) {
   stepBeam(ship, sim, dt, io);
   stepScrap(ship, sim, dt, io);
-  stepDrums(ship, sim, dt, io);
+  stepRockets(ship, sim, dt, io, { lay, heldBy: (f) => lit(ship.ai.grip) && (ship.ai.grip.held ?? ship.ai.grip.who).flight === f, told, turnOf: (who) => ship.ai.read.get(who.id)?.turn ?? NONE });
   for (const { what, pos, who, ...more } of ship.ai.did) io.emit(what, pos, who, more);
   ship.ai.did.length = 0;
 }

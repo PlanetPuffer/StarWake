@@ -9919,6 +9919,15 @@ export function createSim({
     may: (s) => holdBar(s) === null,
     holds: (s) => !heldNow(s) && holdBar(s) === null,
     ahead: curveAhead,
+    send(ship, { damage, ...spec }) {
+      const o = sim.ordnance.spawn({ ...spec, kind: 'missile', damage: damage * damageScale(ship), owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship) });
+      if (o) emit({ type: 'missile', pos: o.pos.clone(), mouths: [], count: 1, homing: o.target !== null, owner: 'enemy', friendly: false, quiet: true }); // (heard by her own ear)
+      return o;
+    },
+    gone(o) {
+      emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone(), salvo: true });
+      sim.ordnance.kill(o);
+    },
     emit: (what, pos, who, more) => emit({ type: 'barge', what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what === 'free' ? `free: ${more.why}` : what) && // each way you come loose is said once
       { first: true } : meantFor(who)) }),
   };
@@ -13381,7 +13390,7 @@ export function createSim({
         _shot = o;
         _shotStop = td;
         _shotDone = false;
-        if (o.kind === 'missile') eachMet(foesFor(o.owner, o.side), o.prev, o.pos, MISSILE_FUSE, 1, metOrdnance);
+        if (o.kind === 'missile') eachMet(foesFor(o.owner, o.side), o.prev, o.pos, MISSILE_FUSE + o.fuse, 1, metOrdnance);
         else eachMet(foesFor(o.owner, o.side), o.prev, o.pos, o.fuse, HIT_SCALE, metOrdnance);
         if (_shotDone) return;
         const at = sim.traffic?.takeShot(o); // a city's traffic
