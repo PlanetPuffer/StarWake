@@ -1,43 +1,57 @@
-// One battle on a front line from the drop to its end (src/sim/groundwar.js, warforces.js, warend.js), flown in the game by a scripted hand (tests/warpilots.js): down to it, the lines meeting, a post's
-// guns broken, the way opening and the post falling, their next wave and its dropships, the fight for the sky, the walker, their last post, the gate. In order, from end to end: each scene goes on from the one before it.
-// Staged: the moments they begin at, that nothing kills you, the hull of the gun or bunker you go for (a fifth), and at the very end what is left of their army. All they do is the game's own.
+// One battle on a front line from the drop to its end (src/sim/groundwar.js, warforces.js, warend.js), flown in the game: down to it, the lines meeting, a post's
+// guns broken, the way opening and the post falling, their next wave and its dropships, the fight for the sky, the walker, their last post, the gate. Each scene begins the same battle again and goes on to its moment.
+// Staged: the moments they begin at, that nothing kills you, the hull of the gun or bunker you go for (a fifth), the posts broken before a scene, by a shot of yours each, and at the very end the last of their army, the same way. All they do is the game's own.
 //
 //   npm run film -- ground-front <out folder> [--stills] [--sound --mb 12.5]
-import { HANDS } from '../../../tests/basepilots.js';
-import { warrior } from '../../../tests/warpilots.js';
 import { engage, f, groundWar, nose, point, sim, steer, sw, v } from '../kit.js';
 
-let g, at, hand, one, post, from, path; // the battle, its ground, the hand, who is followed, the post gone for, what is looked at, the camera's way
+let g, at, prey, one, post, from, path; // the battle, its ground, who you fire at, who is followed, the post gone for, what is looked at, the camera's way
 const over = (u, w, up = 0) => { const x = at.x(u, w), z = at.z(u, w); return v(x, sim.terrain.surfaceAt(x, z) + up, z); };
 const front = () => (g.armies[0].fore + 1200 - g.armies[1].fore) / 2;
 const hot = () => g.exchanges[0]?.across ?? 0;
 const alive = (list) => list.filter((e) => e.alive);
 const [uOf, vOf] = [(p) => at.u(p.x, p.z), (p) => at.v(p.x, p.z)];
 
-/** A frame of the scripted hand, as a player's: where it aims, its throttle and its trigger. */
+const high = (p) => p.y - sim.terrain.surfaceAt(p.x, p.z);
+const ahead = (e) => e.flight.position.clone().sub(f.position).normalize().dot(nose());
+const tanks = () => g.armies[1].driven.list.filter((x) => x.ship.alive).map((x) => x.ship);
+/** Low over their armour: at the nearest vehicle ahead, on to the next, up from the ground, and round again once past the front. */
 function fly() {
-  const c = hand(sim);
-  steer(f.position.clone().addScaledVector(c.aimDir, 100), 1);
-  f.throttle = c.throttle; sw.input.fire = c.fire;
+  const p = f.position;
+  if (uOf(p) > front() + 200 || Math.abs(vOf(p)) > 240) { seat(over(front() - 260, hot() * 0.6, 95), over(front() + 40, hot(), 4), 60, 1); prey = null; }
+  if (!prey?.alive || ahead(prey) < 0.5 || prey.flight.position.distanceTo(p) < 85) prey = tanks().filter((e) => ahead(e) > 0.75 && e.flight.position.distanceTo(p) > 110).sort((a, b) => a.flight.position.distanceTo(p) - b.flight.position.distanceTo(p))[0] ?? null;
+  if (prey && high(p) > 28) { engage(prey); f.throttle = 0.4; return; }
+  f.throttle = 0.5; sw.input.fire = false;
+  steer(p.clone().addScaledVector(nose().setY(0).normalize(), 100).add(v(0, 25, 0)), 0.12);
 }
-/** On with it, flown, till `done()`, `most` seconds at the most. */
-function on(done, most = 120) { for (let t = 0; t < most && !done() && !g.over; t += 1 / 60) { fly(); sw.advance(1 / 60); } }
-/** …with you high over your own end and nothing shot. */
-function wait(done, most = 120) { for (let t = 0; t < most && !done() && !g.over; t += 1 / 60) { hang(); sw.advance(1 / 60); } }
+/** The battle from its start. */
+function begin() { groundWar('attack', { n: 8 }); g = sim.groundFight; ({ at } = g.field); prey = null; }
+/** On till `done()`, `most` seconds at the most, you high over your own end. */
+function wait(done, most = 120) { for (let t = 0; t < most && !done() && !g.over; t += 0.1) { hang(); sw.advance(0.1); } }
+/** …till only `n` posts are theirs: the guns of the next to fall are shot by you as your army has come on. */
+function fallen(n) {
+  const left = () => g.places.filter((p) => p.side === g.theirs).length;
+  let next = 14;
+  wait(() => {
+    if (sim.time > next && theirs()) { for (const e of guns(theirs())) shoot(e); next = sim.time + 16; }
+    return left() <= n;
+  }, 420);
+  if (left() > n) throw new Error(`${left()} posts are still theirs`);
+}
+const shoot = (e) => sim.projectiles.spawn({ pos: e.flight.position.clone().add(v(0, 10, 0)), vel: v(0, -900, 0), damage: 1e6, owner: 'player', life: 0.05, radius: 3 });
 const hang = () => { sw.input.fire = false; f.position.copy(over(front() - 420, 0, 260)); f.velocity.set(0, 0, 0); };
 /** You at (u, w, up), your nose on `to`, the seat's camera settled behind you. */
-function seat(p, to, speed = 60) {
-  for (let i = 0; i < 40; i++) { f.position.copy(p); point(to); f.velocity.copy(nose()).multiplyScalar(speed); sw.input.fire = false; sw.advance(1 / 60); }
+function seat(p, to, speed = 60, frames = 40) {
+  for (let i = 0; i < frames; i++) { f.position.copy(p); point(to); f.velocity.copy(nose()).multiplyScalar(speed); sw.input.fire = false; sw.advance(1 / 60); }
   f.position.copy(p);
 }
 const theirs = () => g.places.find((p) => p.side === g.theirs && (p.gun?.alive || p.bunker?.alive));
 const guns = (p) => [p.gun, p.bunker].filter((e) => e?.alive);
-const worn = new Set();
 /** At the post before you, one after the other of what holds it. */
 function strike() {
   const e = guns(post)[0];
-  if (!e) { sw.input.fire = false; steer(f.position.clone().add(nose().setY(0.25).multiplyScalar(100)), 0.06); return; }
-  if (!worn.has(e)) { worn.add(e); e.dmg.hull = Math.min(e.dmg.hull, e.dmg.hullMax * 0.2); }
+  if (!e) { sw.input.fire = false; f.throttle = 0.4; steer(over(post.u + 260, vOf(post.mast), 30), 0.05); return; }
+  e.dmg.hull = Math.min(e.dmg.hull, e.dmg.hullMax * 0.2);
   engage(e);
 }
 /** The camera's way over the strip from [u, w, up] to another. */
@@ -45,40 +59,40 @@ const pan = (a, b) => (u) => { const k = u * u * (3 - 2 * u); return over(a[0] +
 
 export const SCENES = {
   drop: {
-    words: 'Two armies, five posts. Down to it', seconds: 6, seat: true,
-    set: () => { groundWar('attack', { n: 8 }); g = sim.groundFight; ({ at } = g.field); hand = warrior(HANDS.good, 7); seat(over(-60, 20, 300), over(320, 0, 0), 80); },
+    words: 'Two armies, five posts. Down to it', seconds: 5.5, seat: true,
+    set: () => { begin(); seat(over(-60, 20, 300), over(320, 0, 0), 80); },
     fly: (u) => { f.throttle = 0.8; sw.input.fire = false; steer(over(front() + 260 - 120 * u, 0, 40 * u), 0.05); },
   },
   meet: {
     words: 'The lines meet', seconds: 6, fov: 58,
-    set: () => { wait(() => g.exchanges.length > 1 && sim.time > 12, 40); const w = hot(); path = pan([front() - 120, w - 70, 46], [front() - 30, w + 60, 26]); from = [front() + 40, w]; },
+    set: () => { begin(); wait(() => g.exchanges.length > 1 && sim.time > 12, 40); const w = hot(); path = pan([front() - 120, w - 70, 46], [front() - 30, w + 60, 26]); from = [front() + 40, w]; },
     fly: hang, eye: (u) => path(u), at: () => over(from[0], from[1], 6),
   },
   tanks: {
-    words: 'Your guns, and theirs fire at what you hit', seconds: 6.5, seat: true,
-    set: () => { on(() => sim.time > 24); seat(over(front() - 230, hot(), 90), over(front() + 40, hot(), 4)); },
+    words: 'Your army fires at what you hit', seconds: 6.5, seat: true,
+    set: () => { begin(); wait(() => sim.time > 24 && g.exchanges.length > 0); seat(over(front() - 230, hot(), 90), over(front() + 40, hot(), 4)); },
     fly,
   },
   guns: {
     words: 'Break the guns that hold a post', seconds: 7, seat: true,
-    set: () => { post = theirs(); const e = guns(post)[0].flight.position; seat(over(uOf(e) - 330, vOf(e) * 0.4, 95), e.clone()); },
+    set: () => { begin(); wait(() => sim.time > 18); post = theirs(); const e = guns(post)[0].flight.position; seat(over(uOf(e) - 420, vOf(e) * 0.4, 110), e.clone()); },
     fly: strike,
   },
   opens: {
-    words: 'The way is open, and the post is ours', seconds: 7.5, fov: 56,
+    words: 'The way is open, and the post is ours', seconds: 7, fov: 56,
     set: () => {
-      for (const e of guns(post)) { let t = 0; seat(over(uOf(e.flight.position) - 200, vOf(e.flight.position), 80), e.flight.position.clone()); for (; e.alive && t < 25; t += 1 / 60) { strike(); sw.advance(1 / 60); } }
+      begin(); wait(() => sim.time > 16); post = theirs(); for (const e of guns(post)) shoot(e);
       wait(() => post.by === g.yours && post.held > 0.4, 60);
       const { u } = post, w = vOf(post.mast), s = w > 0 ? -1 : 1; path = pan([u - 105, w + s * 95, 34], [u - 70, w + s * 60, 44]);
     },
     fly: hang, eye: (u) => path(u), at: () => over(post.u, vOf(post.mast), 24),
   },
   wave: {
-    words: 'Their next wave lands behind the line', seconds: 6.5, fov: 52,
+    words: 'Their next wave lands behind the line', seconds: 5, fov: 52,
     set: () => {
       const down = () => g.landings.find((k) => k.ship.alive && !k.ship.friendly && k.ship.flight.position.y - over(uOf(k.ship.flight.position), vOf(k.ship.flight.position)).y < 70)?.ship;
-      on(() => Boolean(down()), 120); one = down() ?? g.landings[0]?.ship;
-      const q = one.flight.position, u = uOf(q), w = vOf(q), s = w > 0 ? -1 : 1; path = pan([u - 150, w + s * 80, 52], [u - 95, w + s * 60, 34]);
+      begin(); wait(() => Boolean(down()), 120); one = down() ?? g.landings[0]?.ship;
+      const q = one.flight.position, u = uOf(q), w = vOf(q), s = w > 0 ? -1 : 1; path = pan([u - 240, w + s * 150, 60], [u - 190, w + s * 95, 38]);
     },
     fly: hang, eye: (u) => path(u), at: () => one.flight.position.clone().add(v(0, 4, 0)),
   },
@@ -86,7 +100,7 @@ export const SCENES = {
     words: 'Fliers go for the armour on both sides', seconds: 6, seat: true,
     set: () => {
       const near = () => alive(g.air.theirs).filter((e) => e.role !== 'gunboat' && e.role !== 'frigate' && Math.abs(uOf(e.flight.position) - front()) < 330 && Math.abs(vOf(e.flight.position)) < 230 && e.flight.position.y - over(uOf(e.flight.position), vOf(e.flight.position)).y > 50);
-      wait(() => near().length > 1, 90); one = near()[0] ?? g.air.theirs[0];
+      begin(); wait(() => sim.time > 30 && near().length > 1, 90); one = near()[0] ?? g.air.theirs[0];
       const p = one.flight.position, w = one.flight.velocity.clone().setY(0).normalize(); one.dmg.hull = Math.min(one.dmg.hull, one.dmg.hullMax * 0.5); one.dmg.shield = 0;
       seat(p.clone().addScaledVector(w, -150).add(v(0, 14, 0)), p.clone(), 70);
       const q = one.flight.position; f.position.copy(q).addScaledVector(one.flight.velocity.clone().setY(0).normalize(), -95).add(v(0, 14, 0)); point(q);
@@ -99,27 +113,25 @@ export const SCENES = {
   walker: {
     words: 'Then their walker comes', seconds: 7, fov: 60,
     set: () => {
-      wait(() => sim.walker?.army.out && uOf(sim.walker.body.flight.position) < front() + 520, 200);
+      begin(); fallen(2); wait(() => uOf(sim.walker.body.flight.position) < front() + 330, 200);
       const q = sim.walker.body.flight.position, w = vOf(q), s = w > 0 ? -1 : 1; path = pan([front() - 90, w * 0.4 + s * 60, 30], [front() - 30, w * 0.4 + s * 20, 38]);
     },
     fly: hang, eye: (u) => path(u), at: () => sim.walker.body.flight.position.clone().add(v(0, 10, 0)).lerp(over(front(), 0, 20), 0.25),
   },
   last: {
-    words: 'One post after another', seconds: 6, seat: true,
-    set: () => { on(() => g.places.filter((p) => p.side === g.theirs).length <= 1, 150); post = theirs() ?? g.places.at(-1); const e = (guns(post)[0] ?? post.bunker).flight.position; seat(over(uOf(e) - 330, vOf(e) * 0.4, 100), e.clone()); },
+    words: 'One post after another', seconds: 4, seat: true,
+    set: () => { begin(); fallen(1); post = theirs() ?? g.places.at(-1); const e = (guns(post)[0] ?? post.bunker).flight.position; seat(over(uOf(e) - 420, vOf(e) * 0.4, 120), e.clone()); },
     fly: strike,
   },
   won: {
-    words: 'Hold the line and the gate opens', seconds: 6.5, seat: true,
+    words: 'Their army is broken, and the gate opens', seconds: 5.5, seat: true,
     set: () => {
-      on(() => false, 100);
-      if (!g.over) { // (what is left of theirs, broken at once)
-        Object.defineProperty(g.armies[1].forces, 'left', { value: 0 });
-        for (const p of g.places) for (const e of guns(p)) if (p.side === g.theirs) e.alive = false;
-        for (let t = 0; t < 60 && !g.over; t += 1 / 60) { for (const x of g.armies[1].driven.list) x.ship.alive = false; hang(); sw.advance(1 / 60); }
-      }
+      begin(); fallen(1);
+      Object.defineProperty(g.armies[1].forces, 'left', { value: 0 });
+      for (const e of guns(theirs() ?? {})) shoot(e);
+      for (let t = 0; t < 90 && !g.over; t += 0.1) { for (const x of tanks()) shoot(x); hang(); sw.advance(0.1); }
       if (g.over !== 'won') throw new Error(`it ended ${g.over}`);
-      for (let t = 0; t < 30 && !sim.gate; t += 1 / 60) { hang(); sw.advance(1 / 60); }
+      for (let t = 0; t < 30 && !sim.gate; t += 0.1) { hang(); sw.advance(0.1); }
       seat(over(uOf(sim.gate.pos) + 330, 40, 110), sim.gate.pos.clone(), 60);
     },
     fly: () => { f.throttle = 0.6; sw.input.fire = false; steer(sim.gate.pos.clone(), 0.05); },
