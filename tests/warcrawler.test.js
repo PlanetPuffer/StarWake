@@ -218,15 +218,18 @@ test('yours hurt, your control calls you back at half its hull and at a quarter,
   assert.equal(said(0.2).length, 0);
 });
 
-test('their great rockets go for your crawler, from far beyond what they reach else', () => {
-  const { sim, yours: c, away } = battle(), { armies: [, a] } = sim.groundFight, falls = [];
-  c.ship.dmg.hull = c.ship.dmg.hullMax = 1e6;
-  for (let t = 0; t < 200 && !falls.length; t += 5) run(sim, 5, () => { away(); for (const v of a.driven.list) if (v.kind === 'greatrockets' && v.salvo.mode !== 'pack' && v.over.distanceTo(c.ship.flight.position) < 40) falls.push(v); });
-  assert.ok(falls.length > 0);
-  const was = c.ship.dmg.hull;
-  let most = 0, last = was; // (a hit of one is 160 times the sector's damage; no other of theirs comes near that)
-  for (let t = 0; t < 120 && most < 160; t += 5) run(sim, 5, () => { away(); most = Math.max(most, last - c.ship.dmg.hull); last = c.ship.dmg.hull; }); // (its quick guns stop some)
-  assert.ok(most > 160, `and it lands: ${most.toFixed(0)}`);
+test('their great rockets go for your crawler, from far beyond what they reach else, and in three battles of eight at least one lands in time', () => {
+  let missing = 0, landed = 0;
+  for (let seed = 5; seed <= 12 && landed < 3; seed++) {
+    const { sim, yours: c, away } = battle({ seed }), { armies: [, a] } = sim.groundFight, falls = [];
+    c.ship.dmg.hull = c.ship.dmg.hullMax = 1e6;
+    for (let t = 0; t < 200 && !falls.length; t += 5) run(sim, 5, () => { away(); for (const v of a.driven.list) if (v.kind === 'greatrockets' && v.salvo.mode !== 'pack' && v.over.distanceTo(c.ship.flight.position) < 40) falls.push(v); });
+    if (!falls.length) { missing++; continue; } // (one battle may have no such vehicle near enough so soon)
+    let most = 0, last = c.ship.dmg.hull; // (a hit of one is 160 times the sector's damage; no other of theirs comes near that)
+    for (let t = 0; t < 120 && most < 160; t += 5) run(sim, 5, () => { away(); most = Math.max(most, last - c.ship.dmg.hull); last = c.ship.dmg.hull; }); // (its quick guns and its flares stop most where few are sent at once: in a quarter of all battles every one)
+    if (most > 160) landed++;
+  }
+  assert.ok(missing <= 2 && landed === 3, `one lands in ${landed}, none is sent at it in ${missing}`); // (in half of all; with rockets that any hit brings down, in one of eight)
 });
 
 test('a quick gun fires at whoever its own flank can turn to, though another is nearer on the other', () => {

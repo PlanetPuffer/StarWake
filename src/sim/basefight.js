@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty, thingAt } from './base.js';
-import { DROPS_MOST, SIZES, breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, wavesOf } from './baseattack.js';
+import { DROPS_MOST, SIZES, breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, shieldsAmong, wavesOf } from './baseattack.js';
 import { BASE_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
 import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
 import { SPIRE_SPAN, createBaseStands } from './basestands.js';
@@ -46,9 +46,10 @@ export const RAIDS = Object.freeze({
   bomb: { reach: 300, every: 4, damage: 60, blast: 20, flies: 2.2, lob: 8 },
 });
 const COVER = 380;                     // units: your guns this near a landing ground count as in reach of it, so that a wave's later dropships come where few are
-const COMES = Object.freeze(['tank', 'siegegun', 'flaktank', 'stalker']); // the vehicles that attack your base (a rocket rack does not yet)
+const COMES = Object.freeze(['tank', 'siegegun', 'flaktank', 'shield', 'stalker']); // the vehicles that attack your base (a rocket rack does not yet)
 const LIGHT = Object.freeze(['tank', 'tank', 'flaktank']); // a raid's squads: nothing that outreaches your wall
-const FALLING = 3;                     // s: the tower breaks up in view, then the run is over
+const sheltered = (n) => ['shield', squadOf(n)[2]]; // …and one behind a wall of light: a squad's siege gun or flak tank, the shield vehicle in the room of its tanks (vehicles.js PLACES_OF)
+export const FALLING = 3;              // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
 const BEACON_AT = 0.5;                 // the share of its hull under which the Beacon calls its ships in, once
 const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling to is said at
@@ -66,6 +67,16 @@ export function towerFire(ship, now) {
 const TOLD_BEFORE = 15;
 /** Whether `ship`, a tank at the tower's foot or a dropship over it, has been left alone there so long that you are told. */
 export const leftAtTower = (ship, now) => ship.alive && ship.atTower !== undefined && now - Math.max(ship.atTower, ship.spottedAt ?? -Infinity) > ON_TOWER.after - TOLD_BEFORE;
+/** Says what has just broken of `base` (`broken`, its keys, those added since), and the tower's hull past a mark (`towerShare()`), each time it is called; `over`: the tower's no more. */
+export function createTelling({ emit, base, broken, towerShare }) {
+  let told = 0, warned = 0;
+  return (over = false) => {
+    for (; told < broken.length; told++) if (broken[told] !== 'tower') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall', level: thingAt(base, broken[told]).level });
+    if (over || warned >= WARNED.length || towerShare() > WARNED[warned]) return;
+    while (warned < WARNED.length && towerShare() <= WARNED[warned]) warned++;
+    emit({ type: 'towerWarn', share: WARNED[warned - 1] });
+  };
+}
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
 
 /**
@@ -78,12 +89,13 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
   const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), landings = [], as = SIZES[size], total = drops(sector, size), list = wavesOf(sector, size);
   const force = forceAt(sector, size), order = from ?? landingOrder(rng.fork('landings'));
-  let over = null, falling = 0, told = 0, warned = 0, called = false;
+  let over = null, falling = 0, called = false;
   let laid = false;
   const posts = createBasePosts(world, { base, broken, posts: goes, stands, landings, rng: rng.fork('outposts') });
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
-  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: baseGround(sim, guns), rng, stalkers, squad: as.light ? () => LIGHT : squadOf }), vehicles = driven.list;
+  const shields = shieldsAmong(createRng(seed).fork('shields'), sector, size, stalkers), squad = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
+  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: baseGround(sim, guns), rng, stalkers, squad }), vehicles = driven.list;
 
   /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
   function faces(k, out) {
@@ -179,6 +191,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
   /** What still drives, as so many vehicles: a stalker is a whole squad's worth. */
   const load = () => vehicles.reduce((n, v) => n + v.counts, 0);
   const towerShare = () => Math.max(0, stands.tower.dmg.hull / stands.tower.dmg.hullMax);
+  const telling = createTelling({ emit, base, broken, towerShare });
   /** How many dropships are up, down or still to come. */
   function dropsLeft() {
     let n = waves.left;
@@ -196,10 +209,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       if (left && !ship.toldLeft) emit({ type: 'towerLeft', id: ship.id, what: list === landings ? 'dropship' : ship.ai.walker ? 'stalker' : 'tank' });
       ship.toldLeft = left;
     }
-    for (; told < broken.length; told++) if (broken[told] !== 'tower') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall', level: thingAt(base, broken[told]).level });
-    if (over || warned >= WARNED.length || towerShare() > WARNED[warned]) return;
-    while (warned < WARNED.length && towerShare() <= WARNED[warned]) warned++;
-    emit({ type: 'towerWarn', share: WARNED[warned - 1] });
+    telling(over !== null);
   }
   /** The Beacon, while it stands, brings its ships as the tower falls under half, once. */
   function beacon() {
@@ -222,7 +232,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     /** The base's own ships (see baseships.js). */
     ships,
     /** All that comes, `{ role }` or `{ vehicle }`, for it to be drawn ahead. */
-    brings: [...mix.map(([role]) => ({ role })), { role: 'lander' }, ...COMES.filter((kind) => (kind === 'stalker' ? stalkers.size > 0 : !as.light || LIGHT.includes(kind))).map((vehicle) => ({ vehicle }))],
+    brings: [...mix.map(([role]) => ({ role })), { role: 'lander' }, ...COMES.filter((kind) => (kind === 'stalker' ? stalkers.size > 0 : kind === 'shield' ? shields.size > 0 : !as.light || LIGHT.includes(kind))).map((vehicle) => ({ vehicle }))],
     /** What has broken in it, by its key in the save (see base.js), in turn. */
     broken,
     /** The vehicles that still drive. */
@@ -246,6 +256,12 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
      * that outposts win no fight at the tower); a flier takes it whole.
      */
     takes: (ship, source) => (!ship.ofLanding ? 1 : ships.has(source) ? SHIP_ON_FORCE : gunFire(ship, sim.time, SPOTTED_FIRE, postGuns.has(source) ? 0 : BASE_FIRE * sim.difficulty.hull)),
+    /** What a hit on the wall of light of shield vehicle `id` is worth to it: as one on that vehicle is, whoever fires; yours marks the vehicle, too. */
+    strains(id, owner, source) {
+      const { ship } = vehicles.find((v) => v.ship.id === id);
+      if (owner === 'player') this.mark(ship);
+      return owner === 'enemy' || ships.has(source) ? this.takes(ship, source) : 1;
+    },
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship shot down loaded, its squad's with it. */
     worth(ship) {
       const all = total * (1 + SQUAD), k = landings.find((l) => l.ship === ship);

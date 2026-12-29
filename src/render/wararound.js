@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
 import { STRIP } from '../gen/battlefield.js';
-import { ATTACKERS } from '../gen/shipkit/vehicles.js';
+import { ATTACKERS, onField } from '../gen/shipkit/vehicles.js';
 import { block, pipe, stand } from '../gen/shipkit/groundparts.js';
 import { LARGER } from '../sim/groundwar.js';
 import { radialFog } from './fog.js';
@@ -24,7 +24,7 @@ const HULKS = 12;                 // of each kind of a side's vehicles, the last
 const KINDS = Object.freeze(['tank', 'siegegun', 'flaktank', 'rack', 'shield', 'greatrockets', 'arcgun']);
 const LEAVES = 24;               // a vehicle's own wreck lies this long (fallen.js, which shrinks away over its last two seconds); then its hulk does, in the same place, and burns on (groundwar.js)
 const STREWN = 300;              // pieces of what bars a tank's way, in the clumps the ground has
-const POOL = Object.freeze({ wide: 15, long: 19, far: 0.034, over: 1.1, post: 1.25 }), POOLS = 40; // the light a vehicle stands in: its half width and length, never less than this share of how far it is, how high over the ground it lies; a gun's and a bunker's so much larger
+const POOL = Object.freeze({ wide: 15, long: 19, far: 0.034, over: 1.1, post: 1.25, by: Object.freeze({ flaktank: 0.72, tank: 1, rack: 1.12, siegegun: 1.45, shield: 1.75, greatrockets: 1.75, arcgun: 1.75, crawler: 1 }) }), POOLS = 40; // the light a vehicle stands in: its half width and length, never less than this share of how far it is, how high over the ground it lies; a gun's and a bunker's so much larger, and a vehicle's `by` its kind
 const LIT = Object.freeze({ compact: [0.14, 0.5, 1.5], hegemony: [1.6, 0.42, 0.05] });
 const BURNT = Object.freeze({ body: 0x3a322d, patch: 0x4a3f37, metal: 0x2c2826, dark: 0x1a1715, lamp: 0x0c0b0a, glass: 0x0c0b0a, flesh: 0x231f1c }), IRON = Object.freeze({ metal: 0x3a3430, dark: 0x1d1a18, patch: 0x4a3f35 });
 
@@ -190,7 +190,7 @@ export function createWarAround(sim, root, { sheet, air }) {
   add(new THREE.Mesh(strewn(field, ground, r.fork('strewn')), solid), 'war litter');
 
   // Hulks: the armies' own vehicles, burnt out. Those of days before lie where nobody drives; one of this hour's is laid where a vehicle's wreck has burnt down.
-  const wrecks = armies.flatMap(({ side }) => KINDS.map((kind) => add(new THREE.InstancedMesh(plain(ATTACKERS[`${side} ${kind}`].draw, BURNT), solid, HULKS + (kind === 'tank' ? Math.ceil(field.hulks.length / 2) : 0)), 'hulks'))), laid = wrecks.map(() => 0);
+  const wrecks = armies.flatMap(({ side }) => KINDS.map((kind) => add(new THREE.InstancedMesh(plain(ATTACKERS[`${side} ${onField(side, kind)}`].draw, BURNT), solid, HULKS + (kind === 'tank' ? Math.ceil(field.hulks.length / 2) : 0)), 'hulks'))), laid = wrecks.map(() => 0);
   function hulk(k, x, z, yaw, tip, i) {
     _q.setFromEuler(_e.set(tip * 0.4, yaw, tip, 'YXZ'));
     wrecks[k].setMatrixAt(i, _m.compose(_p.set(x, ground(x, z) - 0.8, z), _q, _s.setScalar(LARGER)));
@@ -323,7 +323,7 @@ export function createWarAround(sim, root, { sheet, air }) {
         for (let i = 0; i < driven.length; i++) {
           const { ship, yaw, kind } = driven[i], p = ship.flight.position;
           if (!ship.alive) continue;
-          light(ship, a.side, 1);
+          light(ship, a.side, POOL.by[kind]);
           let was = known.get(ship);
           if (!was) known.set(ship, (was = { k: k * KINDS.length + KINDS.indexOf(kind), x: p.x, z: p.z, yaw, px: p.x, pz: p.z }));
           was.x = p.x; was.z = p.z; was.yaw = yaw;

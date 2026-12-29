@@ -202,7 +202,7 @@ export function stepThrown(ship, dt, io) {
   }
   for (let k = 0; k < ai.thrown.length; k++) {
     const o = ai.thrown[k], f = o.flight;
-    if (!o.alive) continue;
+    if (!o.alive || o.piece) continue;
     o.t += dt;
     if (o.dead === null) {
       _way.copy(o.way).multiplyScalar(THROWN.pace).sub(f.velocity);

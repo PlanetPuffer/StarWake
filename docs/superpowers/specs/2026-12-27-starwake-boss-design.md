@@ -754,7 +754,7 @@ comes, the alarm of its last stage, the tone as its hull is sealed, and the blas
 
 ### The duel, step 1, first half: in open dark
 
-Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in any run. `src/sim/starwakefight.js` its mind, `starwakeguns.js` its guns, `starwakeboost.js` its boost, `starwakeanswers.js` its answers.
+Reached only by Tab+PgDn, the film and the measuring tool (since step 3, also by Tab+Right, after the Gate); nothing of it is in any run. `src/sim/starwakefight.js` its mind, `starwakeguns.js` its guns, `starwakeboost.js` its boost, `starwakeanswers.js` its answers.
 **In:** its flight, wake, eighteen guns by turns, boost, and the cloak, blink and flares. The ghost, the dash, the last pass, the ending and the other answers are the second half, below.
 
 **Rulings.**
@@ -913,3 +913,94 @@ The constellation's third ending. `src/sim/starwakewindow.js` the window and wha
 *Ways out,* answered 0.2 s after the warning: no harm from any of the three, with one exception. The Organ's front catches the two slowest, the Mattock and the Ironclad, unless they boost: with boost every ship is out even 0.5 s after the warning. The Maelstrom's first lot misses whoever flies on as they were; after its second warning a braking swerve clears it. Flying straight on costs 25 to 27%. A blow (the front, a line as it strikes, a shell) is seen and heard as a ram is; what goes on burning is not.
 *Balance* (60 fights a cell, `starwakefight.mjs` on GitHub; before in brackets), wins of 60 for a good hand: Wayfarer 30 (30), Mattock 20 (19), rail 13 (13), Nightjar 49 (47); average 5 (5). Of the Wayfarer's lost fights round 5 had none. Run at cb9ef5f; `src/sim` has since changed only in what is told of a blow, not in the fight.
 *Sound* (`soundcheck.mjs`; nobody has listened): a warning stays the loudest, so the chaser's beat at its nearest is 6 dB under a missile's warning (-40 against -34 dB, weighted) and 12 dB under it far off (-46). It is low (its middle at 215 to 425 Hz), and every warning turns it down by half, as it does guns. It may be faint in a fight: one number in `sheet.js`, `violetNears`.
+
+### The duel, step 3: the breaking wreck
+
+The duel's first place, from all its hull to 75%. `src/sim/starwakewreck.js` the pieces, needle and thread, the wound and the way out; `starwakefight.js` its mind among them; `gatebody.js` the arcs come
+apart (`scatter`); `src/render/starwakethread.js` the thread, the knots and the torn jump. Reached by Tab+PgDn (in a dead Gate), by Tab+Right (the Gate fought first), the film and the measuring tools.
+
+**Built.** Six of the dead Gate's arcs stand about you, 100 and more apart, and drift after you. The Starwake comes out of the broken heart. Its needle sews two pieces together with you between them
+and draws them shut. Unhurt for 8 s its wound closes (seen from 2.5 s, 4% of its hull back); any hit holds it. At 75% it holds its fire, the pieces fly apart, it tears the jump open and you are both
+through, into the jump (below).
+
+**Rulings.**
+- *It begins from the Gate fought.* The Gate's death leaves it standing; the arcs that are left become the pieces. Tab+Right brings the Gate in the last boss's sector and the duel waits till it dies,
+  beginning at `open`. Tab+PgDn begins at once. The Gate's marks do not stay on its hull bar.
+- *Needle and thread:* first at 9 s, then every 6 s, taking turns with the dash (first at 6 s, then every 6). It turns on you as the thread tightens, and changes no gun then.
+- *Two ways out:* out of the gap, or shoot the two knots at one end. Caught between, your shield is crushed for 12 s (said once in the comms) and you take 40%. The crushed shield stands beside the 40%:
+  it takes no more hull. The thread itself sears 12%.
+- *It does not sew through a planet,* and a gap with no free way to it is left alone.
+- *Its main gun does 1.1 of its later harm* (first tried 1.5): it answers less here.
+- *It answers less:* the wreck's cover and its own thread stand in for what comes later.
+- *The dash does 40% here,* not the table's 35%: it comes sooner and does more.
+- *The jump is torn open clear of planets and the star,* the way you face if it can be, else the nearest way that is; and as you are drawn in nothing of the sector can hurt you.
+
+**Measured** (28 December). *Frame* (`gpuframe starwakewreck`, High, 1728x1000 at ratio 2, the Mac busy, load about 25): 6.6 and 6.7 ms, within 10.
+*As it begins* (from the Gate's death to 5 s into the duel, graphics chip waited for, warmed up): the longest frame 22 and 20 ms; the same span with the Gate dying and no duel, 24 ms. Nothing is built in the middle of the fight.
+*Balance* (60 fights a cell, `starwakefight.mjs` on GitHub), wins of 60, before (the duel begun in open dark, 98660caec) and after:
+
+| Hands | weak | average | good | straight | far |
+|---|---|---|---|---|---|
+| Before | 0 | 15 | 36 | 0 | 0 |
+| After | 0 | 5 | 31 | 0 | 0 |
+
+| Good hand, ship | Nightjar | gunship | interceptor | tendership | Wayfarer | Mattock |
+|---|---|---|---|---|---|---|
+| Before | 49 | 41 | 44 | 36 | 36 | 19 |
+| After | 52 | 48 | 35 | 34 | 31 | 20 |
+
+| Good hand, gun | acid sprayer | needlegun | beam carbine | scatter | pulse | mass driver | ricochet | rail | arc caster |
+|---|---|---|---|---|---|---|---|---|---|
+| Before | 46 | 33 | 34 | 34 | 36 | 28 | 27 | 22 | 20 |
+| After | 50 | 44 | 38 | 35 | 31 | 31 | 27 | 23 | 23 |
+
+An average hand wins much less often than before (5 of 60, from 15); it is left so, not tuned: the duel is the story's last and meant to be hard.
+
+### The duel, step 4: inside the jump
+
+The duel's second place, from 75% to 50% of its hull, and its three attacks. `src/sim/starwakejump.js` the road, the wall, the dark, where it keeps to and the way out; `starwakejumpgreat.js` its attacks;
+`src/render/starwaketunnel.js` the tunnel, `starwakeroadlights.js` the attacks. Reached from the wreck (Tab+PgDn), or begun in by `mix.jump: true`, as `mix.dark: true` begins in open dark.
+
+**Built.** You are both pulled out of the wreck into the tunnel, 300 across, and fly and fight in it. Half throttle holds your place, whatever the ship and whichever way it faces; the throttle shifts you in a stretch
+600 long; who stops is in the dark behind after some 5 s. It flies ahead, then behind, then beside, 17 s each. Its attacks come by turns, never the same twice running, with the dash between them. At half its hull it holds its fire,
+the wall goes dark lane by lane, and you are both out in the open dark, where the duel goes on as before.
+
+**Rulings.**
+- *The road runs, you do not:* the sim's place is the stretch of road you are on, at rest. The road carries you by up to 85 a second either way of 535. So shots, leads, locks, missiles, the camera and the radar work as anywhere.
+- *The throttle works along the road wherever your nose points,* so that turning round to face it costs no place. Sideways and up you fly as in open space.
+- *The wall* turns your nose along the road as you near it, and costs 5% when touched, at most once in 1.2 s. The Starwake is kept off it for nothing. Shots end at it.
+- *Its wake runs back with the road,* two burning lines behind it, not a path that stays.
+- *The way it bends is only drawn,* from 650 ahead on. What is nearer lies as it is seen.
+- *The long way round:* two volleys of six, 1.9 s apart, the first lane of each where you are bound. 16% a lane whatever gun it has on, not "the harm of the gun": its guns differ too much for one sign to mean one thing.
+- *The winding stair:* its guns are the stair, so it fires nothing else, and it can be shot as it winds. Stunned, it breaks off.
+- *The road remembers* shows the same two bosses as the fight's window, already built. Their light is orange, violet or red, never blue.
+- *One thing at a time:* while it uses the road, its second gun and its answers rest. Its main gun goes on, but for the stair.
+- *No mortar strike of its in here:* there is no sky for it to fall from, and its rings hid the road. Its spores are blown back along the road, 150 a second: a cloud that hung there was all you saw.
+- *The road is laid in the sector's middle,* everybody moved there as you are pulled in, so that its end is never past the sector's edge.
+- *New words:* one, on the status line, in the dark behind: "THE DARK BURNS · FASTER". Its attacks have no names on the screen.
+
+**Measured** (28 December). *Frame* (`gpuframe`, High, 1728x1000 at ratio 2, the Mac busy, so two runs): the tunnel 4.9 and 6.8 ms, its dearest attack (the road remembers) 5.1 and 7.1, open dark in the same runs 5.5 and 7.8. Within 10.
+*Longest frame* (the chip waited for; the same frames flown five times beside other work, the quickest of each kept): into the jump 10 ms, its attacks 8 to 18, out of it 14. No hitch of its own.
+*The place alone* (`starwakejump.mjs` on GitHub, 120 flights a row, you whole as it begins):
+
+| Hand, ship, gun | Leave it alive | Hull left, the lost at 0 | Seconds | Its time within 150 |
+|---|---|---|---|---|
+| weak | 95 | 0.61 | 76 | 61% |
+| average | 105 | 0.73 | 64 | 60% |
+| good | 109 | 0.79 | 65 | 60% |
+| good, never boosts | 110 | 0.77 | 63 | 62% |
+| good, Mattock | 112 | 0.74 | 69 | 60% |
+| good, rail | 114 | 0.82 | 67 | 60% |
+| good, arc caster | 112 | 0.78 | 72 | 60% |
+| good, scatter | 112 | 0.80 | 69 | 61% |
+
+No ship or gun is shut out, and who never boosts does as well. It is milder than it was before its strike and its hanging spores were taken out (weak 68, average 95), and longer than the 50 s it was drawn for.
+
+*The whole duel*, wins of 60, before this place and with it (a difference under about 10 is chance):
+
+| | weak | average | good | Mattock | rail | arc caster |
+|---|---|---|---|---|---|---|
+| before | 0 | 5 | 31 | 20 | 23 | 23 |
+| with the jump | 0 | 12 | 29 | 18 | 18 | 15 |
+
+Nothing is tuned to these yet: that is the duel's balance step.

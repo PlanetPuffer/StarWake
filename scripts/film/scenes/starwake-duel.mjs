@@ -13,7 +13,7 @@ function duel(t, far = 0, { away = true, left = 1, off = 0 } = {}) {
   slow(1);
   sw.input.fire = sw.input.secondary = false;
   inShip('wayfarer', KIT);
-  sector(9, { sectorSeed: SKY, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 } });
+  sector(9, { sectorSeed: SKY, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, dark: true } });
   sim.invincible = true;
   foe = sim.starwake.foe;
   for (let s = 0; s < t; s += 1 / 60) { steer(foe.flight.position, 0.05); f.throttle = 0.5; if (t - s < 8) hush(); sw.advance(1 / 60); }

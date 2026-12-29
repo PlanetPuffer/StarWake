@@ -293,24 +293,31 @@ test('stunned, its sheet stands where it does and lets nothing slip, and its tim
   assert.ok(!it.ship.alive && !sim.walls.includes(it.wall));
 });
 
-test('no tank or shield vehicle is left standing for want of a way', () => {
-  for (const seed of [12, 13, 14]) {
+test('no tank or shield vehicle is left standing for want of a way: barred, it tries three times from where it is and then waits, and does not back off there again and again', () => {
+  const stands = [];
+  for (const seed of [12, 13, 14, 15, 16]) {
     const sim = warSim({ sector: 6, seed }), { armies } = sim.groundFight, seen = new Map();
     sim.invincible = true;
-    let longest = 0;
+    let longest = 0, tries = 0;
     for (let i = 0; i < 200 / DT; i++) {
       sim.player.flight.position.set(0, 900, 0);
       sim.step(DT, controls(sim));
       sim.drainEvents();
-      if (i % 30 === 0) for (const { driven } of armies) for (const o of driven.list) if (o.kind === 'tank' || o.kind === 'shield') { // (the others stand to fire)
-        const p = o.ship.flight.position, was = seen.get(o) ?? { x: p.x, z: p.z, since: sim.time };
-        if (Math.hypot(p.x - was.x, p.z - was.z) > 5) Object.assign(was, { x: p.x, z: p.z, since: sim.time });
-        longest = Math.max(longest, sim.time - was.since);
+      for (const { driven } of armies) for (const o of driven.list) if (o.kind === 'tank' || o.kind === 'shield') { // (the others stand to fire)
+        const { x, z } = o.ship.flight.position, was = seen.get(o) ?? { x, z, since: sim.time, fromX: x, fromZ: z, tries: 0, backs: 0 };
+        if (Math.hypot(x - was.x, z - was.z) > 5) Object.assign(was, { x, z, since: sim.time });
+        if (Math.hypot(x - was.fromX, z - was.fromZ) > 40) Object.assign(was, { fromX: x, fromZ: z, tries: 0 });
+        if (o.war.backs > was.backs && !o.war.hurt) was.tries++;
+        was.backs = o.war.backs;
+        [longest, tries] = [Math.max(longest, sim.time - was.since), Math.max(tries, was.tries)];
         seen.set(o, was);
       }
     }
-    assert.ok(longest < 100, `seed ${seed}: one stood on one spot for ${longest.toFixed(0)} s`); // (126 to 200 while they backed off for want of a way)
+    stands.push(longest);
+    assert.ok(tries <= 3, `seed ${seed}: one backed off ${tries} times on one spot`); // (12 to 35 while it backed off for want of a way)
   }
+  const long = stands.filter((s) => s >= 100).length;
+  assert.ok(long <= 1 && Math.max(...stands) < 126, `one stood on one spot for ${stands.map((s) => s.toFixed(0))} s`); // (one battle in some fifty has one that waits its turn past 100; it was 126 to 200 in each)
 });
 
 test("its sheet is drawn once it is up, a hit rings on it, and it goes when it bursts or its vehicle is gone", () => {

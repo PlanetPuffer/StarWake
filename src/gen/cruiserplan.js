@@ -10,7 +10,7 @@ export const UNIT = 10;
 /** A small gun's hull, and its ring's radius: its capital's own turret (gen/shipplan.js pdturret). */
 const TWIN = { hull: 45, size: 6.6 };
 /** The sim's role for each kind of part (sim/ai.js ROLE_STATS): its small guns are its capital's own turrets. */
-export const PART_ROLES = Object.freeze({ lamp: 'lampgun', twin: 'pdturret', breech: 'breech', ram: 'recoilram' });
+export const PART_ROLES = Object.freeze({ lamp: 'lampgun', twin: 'pdturret', breech: 'breech', ram: 'recoilram', lens: 'keellens' });
 /** How long one takes to die before it comes apart (seconds). */
 export const DYING = 3;
 
@@ -68,6 +68,17 @@ export const VIGIL = freeze({
   drift: [{ at: [0, 4, -100], way: [4.2, 3.36, -9.8], spin: [0.03, 0.024, 0.045] }, { at: [0, 6, 16], way: [-1.12, -2.24, 0.56], spin: [-0.02, 0.014, -0.04] }, { at: [0, 0, 110], way: [-4.2, 3.36, 9.8], spin: [0.032, -0.036, 0.03] }],
 });
 
+/**
+ * The Vigil that fires on a base from over it (sim/basespace.js): the same ship with a long lens slung under its keel, whose light leaves it at `muzzle`.
+ * Like the Bombard's breech it is what has to be hurt to spoil a shot.
+ */
+export const VIGIL_LENSED = freeze({
+  ...VIGIL,
+  drawn: 'lensed',
+  parts: [...VIGIL.parts, { name: 'lens', kind: 'lens', mount: null, pos: [0, -44, 6], normal: [0, -1, 0], hull: 420, vital: true, wound: 18 }],
+  muzzle: [0, -44, -46],
+});
+
 const BOMBARD_GUNS = [twin('gun-1', [23.2, 17.2, -52], 1, -0.35), twin('gun-2', [-23.2, 17.2, -52], 1, 0.35), twin('gun-3', [24.4, 22.5, 71], 1, -0.7), twin('gun-4', [-24.4, 22.5, 71], 1, 0.7)];
 const BREECH = { pos: [0, 14, 17], size: 13 };
 const RAM = { pos: [14.2, 23, 34], size: 6 };
@@ -99,4 +110,8 @@ export const BOMBARD = freeze({
 
 /** Every cruiser's plan by its design, and by the side that flies it. */
 export const CRUISER_PLANS = Object.freeze({ vigil: VIGIL, bombard: BOMBARD });
+/** The plan a cruiser of `design` comes in with an errand of its own (sim/cruiserwave.js): a Vigil with its lens. */
+export const errandPlan = (design) => (design === 'vigil' ? VIGIL_LENSED : CRUISER_PLANS[design]);
+/** What a cruiser of `plan` is drawn as (render/cruiser.js): its design, but for one with more on it. */
+export const drawnAs = (plan) => plan.drawn ?? plan.design;
 export const CRUISER_OF = Object.freeze({ compact: 'vigil', hegemony: 'bombard' });

@@ -88,9 +88,10 @@ test('an old save has none, and what is wrong in one is left out', () => {
   assert.deepEqual(mergeBase(JSON.parse(JSON.stringify(base))).base, base);
 });
 
-test('one attack in two goes for one, the first whole one in an order drawn; a Radar station at II tells which', () => {
-  const cards = Array.from({ length: 4000 }, (_, seed) => attackCard({ seed, k: 8, curve: 8, by: 'compact' }).fight), going = cards.filter((f) => f.posts);
-  assert.ok(Math.abs(going.length / cards.length - 0.5) < 0.03);
+test('one attack on the ground in two goes for one, none in space, the first whole one in an order drawn; a Radar station at II tells which', () => {
+  const cards = Array.from({ length: 4000 }, (_, seed) => attackCard({ seed, k: 8, curve: 8, by: 'compact' }).fight), going = cards.filter((f) => f.posts), ground = cards.filter((f) => f.kind === 'ground');
+  assert.ok(Math.abs(going.length / ground.length - 0.5) < 0.03);
+  assert.ok(going.every((f) => f.kind === 'ground') && ground.length < cards.length);
   for (const f of going) assert.deepEqual([...f.posts].sort(), [...SIDES].sort());
   for (const side of SIDES) assert.ok(Math.abs(going.filter((f) => f.posts[0] === side).length / going.length - 0.25) < 0.04, side);
   const base = withPosts(newBase()), [first, second] = going[0].posts;

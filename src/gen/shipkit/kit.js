@@ -57,6 +57,7 @@ export function createKit({ fine = true } = {}) {
   let on = -1; // the moving part what is drawn now belongs to, -1 the hull's own (see `move`)
   let here = null; // where what is drawn now is put (see `place`)
   let even = false, grain = 1; // whether that keeps its two sides each other's mirror image, and how big its paint is laid on (see `measured`)
+  let slides = null; // how much further what slides does than its pose says, along each axis (see `sized`)
   let hides = null; // what lies in something else, as `without` was told
   let sides = 1; // the share of a drum's sides drawn now (see `coarser`)
   let mirror = false; // whether that is a mirror image, its triangles wound the other way (see `mirrored`)
@@ -361,6 +362,15 @@ export function createKit({ fine = true } = {}) {
     [here, even, grain] = [null, false, 1];
   }
 
+  /** `draw()` so many times as large, `by` ([x, y, z]) about the middle of the ground, and moved `to` ([y, z]): a mount on a hull it was not drawn for. Its two sides stay each other's mirror image, and what slides in it slides as much further. */
+  function sized(by, [y, z], draw) {
+    const was = [here, even, grain, slides], [out, , size, slid] = was;
+    here = (p) => { const q = [p[0] * by[0], p[1] * by[1] + y, p[2] * by[2] + z]; return out ? out(q) : q; };
+    [even, grain, slides] = [out ? even : true, size * Math.cbrt(by[0] * by[1] * by[2]), slid ? by.map((v, i) => v * slid[i]) : by];
+    draw();
+    [here, even, grain, slides] = was;
+  }
+
   /** `draw()` less every triangle that `hidden(a, b, c)`, its corners as they are put down, says lies out of sight in something else. */
   function without(hidden, draw) {
     const out = hides;
@@ -396,9 +406,14 @@ export function createKit({ fine = true } = {}) {
   function move(at, pose, draw, { far = false, name = null } = {}) {
     if (!fine && !far && !name) { draw(on); return; }
     const over = on;
-    on = addPart(here ? here(at) : at, pose, over, false, name);
+    on = addPart(here ? here(at) : at, slides ? further(pose, slides) : pose, over, false, name);
     draw(on);
     on = over;
+  }
+  /** `pose` with what it slides `by` times as far. */
+  function further(pose, by) {
+    const slide = [0, 0, 0], out = { slide };
+    return (s) => { const got = pose(s); out.turn = got.turn; out.size = got.size; out.flare = got.flare; for (let i = 0; i < 3; i++) slide[i] = got.slide ? got.slide[i] * by[i] : 0; return out; };
   }
   function addPart(at, pose, over, mirror, name) {
     if (parts.length >= PARTS) throw new Error('too many moving parts');
@@ -427,7 +442,7 @@ export function createKit({ fine = true } = {}) {
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
   const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, drape, other }).map(([name, draw]) => [name, piece(draw)]));
-  return { fine, ...pieces, place, turned, mirrored, measured, coarser, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
+  return { fine, ...pieces, place, turned, mirrored, measured, sized, coarser, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */

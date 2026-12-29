@@ -30,6 +30,14 @@ jobs:
       STARWAKE_TEST_FILE_MINUTES: 18 # under the job's limit, so a hung file fails by name and the results are kept
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: fetched
+        timeout-minutes: 3 # seconds as a rule; one hung for the job's whole 30 minutes
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.fetched.outcome != 'success' }}
+        timeout-minutes: 3
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -54,6 +62,14 @@ jobs:
       STARWAKE_TEST_FILE_MINUTES: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: fetched
+        timeout-minutes: 3 # seconds as a rule; one hung for the job's whole 30 minutes
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.fetched.outcome != 'success' }}
+        timeout-minutes: 3
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

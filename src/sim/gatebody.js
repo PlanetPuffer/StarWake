@@ -240,6 +240,37 @@ export function stepWreck(w, dt) {
   return w.t >= GATE.opens;
 }
 
+/**
+ * Wreck `w`, standing open, comes apart for the last duel (starwakewreck.js): each arc of its dead ring is a thing of its own in `thrown`
+ * (`piece`), solid, its middle the middle of its hull; its broken heart stays, the wreck's own. The arcs of warships it had thrown are gone.
+ */
+export function scatter(w, io) {
+  const g = w.ai, { husk } = g, f = husk.flight;
+  g.thrown = g.thrown.filter((o) => o.alive);
+  for (let i = 0; i < ARCS.length; i++) {
+    if (thrownOff(g, i) || !husk.list.some((h) => h.on === `arc${i}`)) continue;
+    const on = ARCS[i], laid = PARTS.filter((p) => p.solids && on.includes(p.on) && p.role !== 'gatehood' && !husk.bare[p.n]).flatMap((p) => p.solids.map((solid) => ({ on: p.on, solid })));
+    const list = [...husk.list.filter((h) => on.includes(h.on)), ...laid], hull = hullFor(list), stand = {}, own = g.stand[`arc${i}`].clone();
+    const standOn = () => { _frame.copy(own).invert(); for (const piece of on) stand[piece] = new Matrix4().multiplyMatrices(_frame, g.stand[piece]); lay(list, hull.solids, stand); refitHull(hull); };
+    standOn();
+    own.multiply(new Matrix4().makeTranslation(_v.copy(hull.min).add(hull.max).multiplyScalar(0.5 / UNIT)));
+    standOn();
+    own.decompose(_p, _q, _s);
+    g.thrown.push({ id: io.newId(), role: 'piece of the gate', piece: true, solid: true, thrown: true, arc: i, t: 0, dead: null, side: w.side, alive: true, friendly: false, arrival: 0, radius: w.radius, plan: { radius: w.radius }, hull, dmg: null, mount: null, bare: husk.bare, stand, ai: { through: null },
+      flight: { position: _p.clone().multiplyScalar(UNIT).applyQuaternion(f.quaternion).add(f.position), velocity: f.velocity.clone(), quaternion: f.quaternion.clone().multiply(_q) } });
+  }
+  g.husk = null;
+}
+/** A Gate that broke open at `position`, facing as `quaternion`, though none was fought there: its wreck, standing open (the last duel by itself). */
+export function deadGate(position, quaternion, radius, io) {
+  const ai = { ...createGateBody(), guns: [] };
+  Object.assign(ai.body, STAGES.at(-1));
+  standGate(ai.body, ai.stand);
+  const w = breakOpen({ ai, side: 'bloom', radius, parts: [], flight: { position: position.clone(), velocity: new Vector3(), quaternion: quaternion.clone() } }, io);
+  stepWreck(w, GATE.opens);
+  return w;
+}
+
 /** The horn or bow of gap `n`, off it, a step on: hung on it anew at once, as what is to be shot at, and in its place again once it is home. */
 function comeHome(boss, n, gap, dt, io) {
   const { stray } = gap, drifted = stray.t < STRAY.drifts;

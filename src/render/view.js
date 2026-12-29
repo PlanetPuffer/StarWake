@@ -37,6 +37,8 @@ import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
 import { createCruiserFight } from './cruiserfight.js';
+import { drawnAs, errandPlan } from '../gen/cruiserplan.js';
+import { createCairnBelow } from './cairnbelow.js';
 import { createCrescentView } from './crescentview.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
@@ -57,7 +59,10 @@ import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
 import { createStarwakeLights } from './starwakelights.js';
 import { createStarwakeMany } from './starwakemany.js';
+import { createStarwakeThread } from './starwakethread.js';
+import { createStarwakeTunnel } from './starwaketunnel.js';
 import { createStarwakeRoad } from './starwakeroad.js';
+import { createStarwakeRoadLights } from './starwakeroadlights.js';
 import { windowShapes } from './starwakewindow.js';
 import { createStarwakePlates } from './starwakeplates.js';
 import { createStarwakeSky } from './starwakesky.js';
@@ -122,9 +127,10 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   yield;
   const far = [clouds, star, ...planets];
   return {
-    /** Whether the stars are drawn: not while Communion's sky lies over all of it (starwakesky.js); and whether the bodies and clouds before them are, which its light then lies over. */
-    hide(hidden, emptied) {
+    /** Whether the stars are drawn: not while Communion's sky lies over all of it (starwakesky.js); and whether the bodies and clouds before them are, which its light then lies over. In the `tunnel` of the jump the dust, which stands still, is not. */
+    hide(hidden, emptied, tunnel) {
       backdrop.object.visible = !hidden;
+      dust.object.visible = !tunnel;
       for (const { object } of far) object.visible = !emptied;
     },
     /** What of the bodies and clouds is seen through comes before anything else that is. */
@@ -202,6 +208,9 @@ export function* buildView(sim, gfx, base = null) {
   const itsLights = sim.starwake ? createStarwakeLights(sim, root) : null; // …and what stands there besides the two of you
   if (sim.starwake) yield* windowShapes(sim.starwake.road.windows);
   const itsRoad = sim.starwake ? createStarwakeRoad(sim, root) : null; // …and what it hangs in the sky at the end of the road
+  const itsThread = sim.starwake ? createStarwakeThread(sim, root) : null; // …and what it sews in the wreck
+  const itsTunnel = sim.starwake ? createStarwakeTunnel(sim, root) : null; // …and the road inside the jump
+  const itsRoadLights = itsTunnel && createStarwakeRoadLights(sim, root, itsTunnel); // …with what it does with it
   const itsSky = sim.starwake ? createStarwakeSky(sim.starwake.road.communion, root) : null, forgetSky = []; // …and the sky that opens there: its map is drawn now, a tile a frame
   for (const tile of itsSky?.bakes ?? []) {
     forgetSky.push(gfx.bake(tile));
@@ -250,6 +259,7 @@ export function* buildView(sim, gfx, base = null) {
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
   if (deadShip) yield* deadShip.build(gfx);
   const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
+  const cairn = sim.baseFight?.inSpace ? createCairnBelow(sim, root, effects) : null; // your base, far below the fight over it
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
@@ -288,6 +298,7 @@ export function* buildView(sim, gfx, base = null) {
     capitals.handle(ev);
     capitalFight.handle(ev);
     cruiserFight.handle(ev);
+    cairn?.handle(ev);
     scramble.handle(ev);
     finisher.handle(ev);
     crewLook.handle(ev, sim.capitals);
@@ -374,18 +385,22 @@ export function* buildView(sim, gfx, base = null) {
     guards.sync(throwers, alpha);
     crewLook.sync(dt, sim.capitals, camera.position);
     cruiserFight.sync(dt, alpha, camera.position);
+    cairn?.sync(dt, time);
     cruisers.update(dt, time, gfx.quality, camera.position);
     crescent.sync(dt, alpha, camera.position, gfx.quality);
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
+    itsThread?.update(dt, poseOf(sim.starwake.foe).position, camera);
     itsRoad?.update(dt, poseOf(sim.player).position, poseOf(sim.starwake.foe).position, gfx.renderer.domElement.height, sim.starwake.road.twin?.alive ? poseOf(sim.starwake.road.twin) : null, camera);
     if (itsSky) {
       itsSky.update(dt, camera, gfx.renderer.domElement.height, gfx.lessStrange);
       itsMany.update(dt, poseOf(sim.player).position, camera);
       itsPlates.update(p, sim.starwake.road.communion, itsSky.look, camera, gfx.lessStrange);
       actors.breathe(1 + (0.75 * itsSky.look.air - 0.35) * itsSky.look.shown);
-      world.hide(itsSky.covers, sim.starwake.emptied);
+      itsTunnel.update(dt);
+      itsRoadLights.update(dt, camera, poseOf(sim.player).position);
+      world.hide(itsSky.covers || itsTunnel.covers, sim.starwake.emptied, itsTunnel.covers);
       world.dim(itsSky.look.dark);
     }
     drawWake(alpha);
@@ -408,11 +423,11 @@ export function* buildView(sim, gfx, base = null) {
     pickups.sync(sim.pickups, time);
     lostPods.sync(sim.pods, time);
     decoy.sync(sim.decoy, time);
-    if (sim.baseFight) actors.postGuns(camera.position);
+    if (base && sim.baseFight) actors.postGuns(camera.position);
     actors.draw(dt, camera, gfx.renderer.domElement.height, world.foes);
     airfield?.draw(camera, gfx.renderer.domElement.height, world.foes);
     world.bend?.(actors.bends);
-    if (sim.baseFight) {
+    if (base && sim.baseFight) {
       base.react(sim.baseFight);
       drawBroken();
       if (sim.baseFight.over === 'fell') base.topple(sim.baseFight.down);
@@ -472,6 +487,7 @@ export function* buildView(sim, gfx, base = null) {
       yield* cruiserFight.build();
       if (sim.cruiserDue === 'crescent') crescent.ready();
       else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
+      else if (sim.baseFight?.cruiserDue) yield* cruisers.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
       yield* actors.read(gfx.quality);
       beacon?.ready();
       gate.ready();
@@ -535,7 +551,7 @@ export function* buildView(sim, gfx, base = null) {
         burners?.update(time);
         casters?.sync(gfx.quality);
         world.update(time, camera, gfx.quality, hazards?.dust);
-        if (sim.baseFight) actors.postGuns(camera.position);
+        if (base && sim.baseFight) actors.postGuns(camera.position);
         casters?.lay(gfx.quality);
         world.bend?.(actors.bends);
         deadShip?.sync(camera, gfx.quality, time);
@@ -550,6 +566,7 @@ export function* buildView(sim, gfx, base = null) {
       capitals.dispose();
       capitalFight.dispose();
       cruiserFight.dispose();
+      cairn?.dispose();
       crescent.dispose();
       cruisers.dispose();
       guards.dispose();
@@ -563,6 +580,9 @@ export function* buildView(sim, gfx, base = null) {
       itsWake?.dispose();
       itsLights?.dispose();
       itsRoad?.dispose();
+      itsThread?.dispose();
+      itsRoadLights?.dispose();
+      itsTunnel?.dispose();
       for (const f of forgetSky) f();
       itsMany?.dispose();
       itsPlates?.dispose();

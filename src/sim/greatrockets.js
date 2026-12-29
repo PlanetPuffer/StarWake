@@ -10,8 +10,8 @@ const _tail = new Vector3(), _nose = new Vector3(), _way = new Vector3(), _on = 
 
 /** Where the two rockets of `ship` stand, `size` times Cairn's, with its rails `up` (0 to 1): the line between them from their tails, into `a`, to their noses, into `b`. */
 export function pairAt(ship, size, up, a, b) {
-  const { foot } = ATTACKERS[ship.plan.design], f = ship.flight;
-  [a, b].forEach((out, i) => { const [x, y, z] = railAt(i ? RAILS.nose : -RAILS.tail, up); out.set(x, y - foot, z).multiplyScalar(size).applyQuaternion(f.quaternion).add(f.position); });
+  const { foot, rails = 1 } = ATTACKERS[ship.plan.design], f = ship.flight;
+  [a, b].forEach((out, i) => { const [x, y, z] = railAt((i ? RAILS.nose : -RAILS.tail) * rails, up); out.set(x, y - foot, z).multiplyScalar(size).applyQuaternion(f.quaternion).add(f.position); });
 }
 /** How near the way from `o` along the unit vector `d` for `far` passes to the line from `a` to `b`. */
 export function passes(o, d, far, a, b) {

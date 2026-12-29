@@ -6,10 +6,10 @@
 export const WALL = Object.freeze({ wide: 60, high: 30, ahead: 16.6, breaks: 140 });
 const FOOT = 14; // it reaches this far into the ground at its middle: on a slope one end of it stands lower
 
-/** A wall `size` times Cairn's, folded away until it is placed and put up; `yours`: whether it is your side's. `id`: its vehicle's. */
-export const createWall = (id, yours, size, hull = 1) => ({
+/** A wall `size` times Cairn's, folded away until it is placed and put up; `yours`: whether it is your side's. `id`: its vehicle's; `on`: how much further before that it stands. */
+export const createWall = (id, yours, size, hull = 1, on = 0) => ({
   id, yours, up: false, strain: 0, breakAt: WALL.breaks * hull, leak: 0, down: 0, lost: false,
-  sheet: { x: 0, y: 0, z: 0, nx: 0, nz: -1, fresh: true, wasX: 0, wasZ: 0, wasNx: 0, wasNz: -1, half: (WALL.wide / 2) * size, high: WALL.high * size, foot: FOOT * size, ahead: WALL.ahead * size },
+  sheet: { x: 0, y: 0, z: 0, nx: 0, nz: -1, fresh: true, wasX: 0, wasZ: 0, wasNx: 0, wasNz: -1, half: (WALL.wide / 2) * size, high: WALL.high * size, foot: FOOT * size, ahead: (WALL.ahead + on) * size },
 });
 
 /** `sheet` stands before a vehicle on the ground at (x, y, z) that faces `yaw`. */

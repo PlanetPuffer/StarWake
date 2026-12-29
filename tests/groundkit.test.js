@@ -67,7 +67,7 @@ test('its shots leave the muzzles it is drawn with, at any turn and lift of its 
       for (const g of plan.pivots.flatMap((v) => v.guns)) {
         const muzzle = gunPoint(ship, g, new THREE.Vector3());
         const near = Math.min(...points.map((p) => p.distanceTo(muzzle)));
-        assert.ok(near < ({ smokegun: 1.35, 'hegemony siegegun': 0.8, 'compact tank': 0.8, 'hegemony arcgun': 1.2, 'compact arcgun': 1.25, 'hegemony greatrockets': 1.6, 'compact greatrockets': 1.6 }[id] ?? 0.7) * scale /* (a mouth is that wide: the mortar's, a smoke gun's, a siege gun's, between a Compact tank's two rails, an arc gun's light, between its horns, and a great rocket, from its own middle) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
+        assert.ok(near < ({ smokegun: 1.35, 'hegemony siegegun': 0.8, 'hegemony field-siegegun': 0.95, 'hegemony field-arcgun': 1.4, 'compact field-arcgun': 1.45, 'hegemony field-greatrockets': 1.6, 'compact field-greatrockets': 1.6, 'compact tank': 0.8, 'hegemony arcgun': 1.2, 'compact arcgun': 1.25, 'hegemony greatrockets': 1.6, 'compact greatrockets': 1.6 }[id] ?? 0.7) * scale /* (a mouth is that wide: the mortar's, a smoke gun's, a siege gun's, between a Compact tank's two rails, an arc gun's light, between its horns, and a great rocket, from its own middle) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
       }
     }
   }

@@ -5,6 +5,8 @@ import { shipStats, trackIds } from '../src/sim/progress.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from '../src/sim/loadout.js';
 import { THEIRS, YOURS } from '../src/sim/warair.js';
 import { PLACES_OF } from '../src/sim/vehicles.js';
+import { LARGER } from '../src/sim/groundwar.js';
+import { outlineOf } from './vehiclekit.js';
 
 /** A pilot's fittings and ship with everything on it at `level`, the gun `primary` and the launchers `secondary` (one, or several by commas): `{ loadout, fleet }`, for `warSim`. */
 export const fitted = (level, { primary = 'pulse', secondary = 'seeker' } = {}) => ({
@@ -43,14 +45,23 @@ export function circle(sim) {
   f.velocity.copy(f.position).sub(was).multiplyScalar(60).clampLength(0, 90);
 }
 
-const HULL = [10.6, 7.6]; // half a vehicle's length and width in a battle
+/** The hull of vehicle `v` on the ground as it is drawn in a battle (units): half its length and its width, and how far before its middle that of its hull lies. */
+const hulls = new Map();
+function hullBox(v) {
+  const id = v.ship.plan.design;
+  if (!hulls.has(id)) {
+    const at = outlineOf(id), xs = at.map(([x]) => x), zs = at.map(([, z]) => z), [front, back] = [Math.min(...zs), Math.max(...zs)];
+    hulls.set(id, { long: ((back - front) / 2) * LARGER, wide: Math.max(...xs) * LARGER, on: (-(back + front) / 2) * LARGER });
+  }
+  return hulls.get(id);
+}
 /** How far apart the hulls of vehicles `v` and `o` are, seen from above (units; below 0: one stands in the other). */
 export function hullGap(v, o) {
-  const p = v.ship.flight.position, q = o.ship.flight.position, dx = q.x - p.x, dz = q.z - p.z;
-  if (Math.hypot(dx, dz) > 30) return Math.hypot(dx, dz) - 27;
+  const [a, b] = [v, o].map((e) => { const h = hullBox(e), { x, z } = e.ship.flight.position; return { ...h, yaw: e.yaw, x: x - Math.sin(e.yaw) * h.on, z: z - Math.cos(e.yaw) * h.on }; }), dx = b.x - a.x, dz = b.z - a.z, round = Math.hypot(a.long, a.wide) + Math.hypot(b.long, b.wide);
+  if (Math.hypot(dx, dz) > round + 3) return Math.hypot(dx, dz) - round;
   let gap = -Infinity;
-  for (const yaw of [v.yaw, v.yaw + Math.PI / 2, o.yaw, o.yaw + Math.PI / 2]) {
-    const x = Math.sin(yaw), z = Math.cos(yaw), reach = [v, o].reduce((n, e) => n + HULL[0] * Math.abs(Math.sin(e.yaw) * x + Math.cos(e.yaw) * z) + HULL[1] * Math.abs(Math.cos(e.yaw) * x - Math.sin(e.yaw) * z), 0);
+  for (const yaw of [a.yaw, a.yaw + Math.PI / 2, b.yaw, b.yaw + Math.PI / 2]) {
+    const x = Math.sin(yaw), z = Math.cos(yaw), reach = [a, b].reduce((n, e) => n + e.long * Math.abs(Math.sin(e.yaw) * x + Math.cos(e.yaw) * z) + e.wide * Math.abs(Math.cos(e.yaw) * x - Math.sin(e.yaw) * z), 0);
     gap = Math.max(gap, Math.abs(dx * x + dz * z) - reach);
   }
   return gap;

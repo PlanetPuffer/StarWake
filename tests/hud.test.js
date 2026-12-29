@@ -250,6 +250,7 @@ test('the descent planet is marked from arrival, shut until the waves are down (
   for (const phase of ['arrive', 'wave', 'breather']) assert.deepEqual(descentMark(planetLeg(phase)), { open: false }, phase);
   assert.deepEqual(descentMark(planetLeg('descend')), { open: true });
   assert.equal(descentMark(planetLeg('wave', { stage: null })), null, 'a sector of space has no descent');
+  assert.equal(descentMark({ ...planetLeg('wave'), baseFight: {} }), null, 'nor the space over your base');
   assert.equal(descentMark(planetLeg('boss', { stage: 'orbit' })), null, 'the orbit leg has none');
   assert.equal(descentMark(planetLeg('descend', { alive: false })), null, 'nor a dead pilot');
 });

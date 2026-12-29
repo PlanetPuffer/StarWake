@@ -38,13 +38,25 @@ export function widthAt(age) {
  * see STAYS; `blown`: when it was last blown out, and `before` when what went then was laid.
  */
 export function newTrail(size = 1, settles = false, points = TRAIL.points) {
-  return { size, settles, points, stays: false, blown: -Infinity, before: -Infinity, boxes: new Float64Array(Math.ceil(points / CHUNK) * 6).fill(NaN), at: new Float64Array(points * 6), born: new Float64Array(points).fill(-Infinity), cut: new Uint8Array(points), last: -1, count: 0, wait: 0, broken: true, told: new Map() };
+  return { size, settles, points, stays: false, blown: -Infinity, before: -Infinity, boxes: new Float64Array(Math.ceil(points / CHUNK) * 6).fill(NaN), at: new Float64Array(points * 6), born: new Float64Array(points).fill(-Infinity), cut: new Uint8Array(points), last: -1, count: 0, flowed: 0, wait: 0, broken: true, told: new Map() };
 }
 
 /** `trail` stays from `now` on (STAYS): what of it had faded is gone. */
 export function keep(trail, now) {
   for (let i = 0; i < trail.points; i++) if (now - trail.born[i] > TRAIL.life) trail.born[i] = -Infinity;
   trail.stays = true;
+}
+/** All of `trail` is `by` further on: what it was laid in runs (starwakejump.js). What is `past(x, y, z)` is gone. */
+export function flow(trail, by, past) {
+  const { at, born, points } = trail;
+  for (let i = 0; i < points; i++) {
+    if (born[i] === -Infinity) continue;
+    const o = i * 6;
+    for (let k = 0; k < 6; k += 3) { at[o + k] += by.x; at[o + k + 1] += by.y; at[o + k + 2] += by.z; }
+    if (past(at[o], at[o + 1], at[o + 2])) born[i] = -Infinity;
+  }
+  for (let i = 0; i < points; i += CHUNK) bound(trail, i);
+  trail.flowed++;
 }
 /** All of `trail` but the newest goes out from `now` on. */
 export function blow(trail, now, older = STAYS.older) {
