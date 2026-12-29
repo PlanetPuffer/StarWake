@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty, thingAt } from './base.js';
-import { BY_CLOCK, bothDrops, bothWaves, baseNow, crossAlone, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsAt, standsKept, vehicleKept, wavesAt } from './baseboth.js';
+import { BY_CLOCK, beaconsKept, bothDrops, bothWaves, baseNow, crossAlone, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsAt, standsKept, vehicleKept, wavesAt } from './baseboth.js';
 import { DROPS_MOST, SIZES, breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, shieldsAmong, wavesOf } from './baseattack.js';
 import { BASE_FIRE, MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
 import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
@@ -174,7 +174,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     d.at = 'lands';
     landings.push(k);
     driven.loadsFrom(d.n);
-    carriers.send(k);
+    carriers.send(k, since > 0);
     carriers.along(k, since);
     asLeft(k.ship, d);
   }
@@ -275,7 +275,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       if (d.at === 'lands') comeThrough(d, d.t);
       else if (d.at === 'down') stillThere(d);
     }
-    if (both.beacons > 0) ships.call(both.beacons);
+    if (both.beacons.length > 0) ships.call(both.beacons.length, both.beacons);
     emit({ type: 'bothCrossed', to: 'ground', design: CRUISER_OF[by], shots: shotsLeft(both), here: both.cruiser.here });
   }
   /** The raiders that fought you above come after you. */
@@ -285,6 +285,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   }
   /** The attack's record as it stands, to go on from above (baseboth.js). */
   function handBack() {
+    ships.count();
     const { undecided } = posts, lost = undecided && !posts.waits ? postLost(base, undecided, seed) : null;
     for (const k of landings) {
       const d = k.drop, { ship } = k, squad = k.out ? (k.squad ?? []).filter((v) => v.ship.alive) : null, up = ship.alive;
@@ -295,8 +296,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     return structuredClone({
       ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken, ...(lost ? [lost] : [])], tower: towerShare(), called, waves: waves.state, posts: posts.waits ? both.posts : null,
       ...standsKept(clock, { guns: guns.guns, standing: sim.standing, domes: sim.domes }), taken: posts.taken,
-      beacons: ships.ships.filter((w) => w.alive && w.beat >= 16 && w.beat < 40).length, cruiser: { ...both.cruiser, ...above?.state },
-      raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !(e.raid && !e.raid.far)).map(raiderKept)], owed: lots.owed, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))),
+      beacons: beaconsKept(ships.ships), cruiser: { ...both.cruiser, ...above?.state },
+      raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !lots.raiding(e)).map(raiderKept)], owed: lots.owed, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))),
     });
   }
   /** The Beacon, while it stands, brings its ships as the tower falls under half, once. */

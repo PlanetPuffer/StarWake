@@ -321,6 +321,8 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
       broken.push(`ship${o.i}`);
     }
   }
+  /** Those shot down since the last step are told of. */
+  function count() { for (const o of own) if (o.w && !o.w.alive) lose(o); }
   let back = from !== null;
   /** Those that were up as you left: the two that fly with you at your side, the others round the tower. */
   function comeBack() {
@@ -381,20 +383,22 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
     /** Those that fly. */
     ships,
     /** Those of the base's own, and what each is at. */
-    own,
+    own, count,
     /** Whether ship `id` is, or was, one of them. */
     has: (id) => ids.has(id),
     /** What stands at its berth now, by its place in the line, or on its pad (padOf); `changed` counts up whenever that does. */
     stands,
     get changed() { return changed; },
-    call(n) {
+    /** `kept`: as they were left, of those that were called already. */
+    call(n, kept = null) {
       const p = sim.player.flight.position, a = Math.atan2(p.z, p.x) + (rng.chance(0.5) ? COME.off : -COME.off), way = new Vector3(-Math.sin(a), 0, Math.cos(a));
       _in.set(0, COME.high, 0);
       for (let i = 0; i < n; i++) {
         const at = new Vector3(Math.cos(a) * COME.out, COME.high, Math.sin(a) * COME.out).addScaledVector(way, (i - (n - 1) / 2) * COME.apart);
-        enrol(ship(beaconSpec(i, rng), at, _in), 16 + i);
+        const w = enrol(ship(beaconSpec(i, rng), at, _in), 16 + i);
+        if (kept) asKept(w, kept[i].hull, kept[i].shield);
       }
-      emit({ type: 'baseShips', count: n });
+      if (!kept) emit({ type: 'baseShips', count: n });
     },
     /** `w`, one on its way between its berth and the air (`w.taxi`), `dt` further along it. */
     lead(w, dt) {

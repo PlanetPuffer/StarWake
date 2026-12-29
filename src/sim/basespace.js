@@ -96,7 +96,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const ships = createShipsUp(world, { rng: rng.fork('base ships'), base, broken, out: OUT, home: CAIRN, over: at(330), way, duty: both?.duty, from: both?.legs ? both.ships : null, two: both !== null });
   let over = null, falling = 0, hits = 0, cruiser = null, called = both?.called ?? false, clock = both?.t ?? 0, back = both !== null && both.legs > 0, follow = FOLLOWS, last = 0;
   const hitsLeft = () => (both ? both.tower : Math.max(0, 1 - hits / CRUISER.shots));
-  const ground = both && createGroundAlone(both, { emit, broken, withYou: () => ships.own.filter((o) => o.w).map((o) => `ship${o.i}`) });
+  const ground = both && createGroundAlone(both, { emit, broken, withYou: () => ships.own.filter((o) => o.w).map((o) => `ship${o.i}`), lost: ships.lost });
   const telling = createTelling({ emit, base, broken, towerShare: hitsLeft });
 
   /** Cairn below as the HUD marks it, its tower's hull for its own. */
@@ -108,7 +108,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
 
   // ---------- the dropships ----------
   /** A dropship of theirs is made out on its lane, beside the one before it of its pair. */
-  function send(_lot, w, d = both && setOut(both, w)) {
+  function send(lot, w, d = both && setOut(both, w)) {
     const draw = d ? createRng(seed).fork(`both lane ${d.n}`) : rng, pair = (d ? d.i : landings.length) % 2 ? 1 : -1, low = COMES.high * draw.range(0.8, 1.2), bend = draw.range(-0.12, 0.12);
     const from = way.clone().applyAxisAngle(OUT, bend).multiplyScalar(COMES.far * Math.cos(low)).addScaledVector(OUT, COMES.far * Math.sin(low)).addScaledVector(across, pair * PAIR);
     const to = THROUGH.clone().addScaledVector(across, pair * PAIR * 0.4), facing = new Quaternion().setFromRotationMatrix(_m.lookAt(from, to, OUT));
@@ -122,7 +122,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     }
     k.ship.landing = true; // held on its lane by `cross`, not its own flight (see the world's anchored)
     landings.push(k);
-    emit({ type: 'dropship', id: k.ship.id, pos: from.clone() });
+    emit({ type: 'dropship', id: k.ship.id, pos: from.clone(), ...(lot === null && { again: true }) }); // (it was on its way as you came)
   }
   /** Dropship `k` over `dt`: on down its lane, slower with an engine shot off, held while it is stunned; through, it is gone, and one thing of the base's with it. */
   function cross(k, dt) {
@@ -208,7 +208,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   function comeBack() {
     back = false;
     for (const d of both.drops) if (d.at === 'crosses') send(null, d.w, d);
-    if (both.beacons > 0) ships.call(both.beacons);
+    if (both.beacons.length > 0) ships.call(both.beacons.length, both.beacons);
     emit({ type: 'bothCrossed', to: 'space', vehicles: vehiclesDown(both), drops: both.drops.filter((d) => d.at === 'lands').length });
   }
   /** The raiders that fought you below come after you. */
@@ -228,13 +228,14 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   }
   /** The attack's record as it stands, to go on from below (baseboth.js). */
   function handBack() {
+    ships.count();
     for (const { drop: d, ship, phase, gone, long } of landings) {
       if (d.at !== 'crosses') continue;
       if (!ship.alive || phase !== 'crosses') d.at = 'gone';
       else Object.assign(d, asIs(ship), { gone: gone / long });
     }
     return structuredClone({
-      ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken], called, waves: waves.state, beacons: ships.ships.filter((w) => w.alive && w.beat >= 16).length,
+      ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken], called, waves: waves.state, beacons: ships.beacons,
       cruiser: { ...both.cruiser, ...(comes && cruiserAsIs()) }, raiders: [...both.raiders, ...fliers.filter((e) => e.alive).map(raiderKept)], ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))),
     });
   }

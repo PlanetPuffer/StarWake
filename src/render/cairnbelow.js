@@ -142,9 +142,9 @@ export function createCairnBelow(sim, root, effects) {
     s.ring.position.set(at.x, TOP + 12, at.z);
     s.ring.scale.setScalar(wide);
   }
-  /** Where the column of what broke last stands. */
   /** How much has broken in the whole attack, on its ground too (baseboth.js). */
   const brokenIn = () => (fight.before ?? 0) + fight.broken.length;
+  /** Where the column of what broke last stands. */
   const footOfLast = () => feet[Math.max(0, brokenIn() - 1) % PLUMES];
 
   return {

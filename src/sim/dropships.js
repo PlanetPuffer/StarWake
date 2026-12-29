@@ -108,8 +108,8 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown, s
   const next = (k, phase) => { k.phase = phase; k.t = 0; };
 
   return {
-    /** Sends landing `k`'s dropship: its glide starts GLIDE off its spot on the bearing with the clearest air. */
-    send(k) {
+    /** Sends landing `k`'s dropship: its glide starts GLIDE off its spot on the bearing with the clearest air. `again`: it was on its way before you came (baseboth.js), and is not told of. */
+    send(k, again = false) {
       let best = null, most = -1;
       const start = rng.range(0, Math.PI * 2);
       for (let i = 0; i < 8; i++) {
@@ -126,7 +126,7 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown, s
       k.ship = dropship(_at, k.came);
       k.ship.landing = true; // held on its way down and up again by `land`, not its own flight (see the world's anchored)
       next(k, 'glide');
-      emit({ type: 'dropship', id: k.ship.id, pos: _at.clone() });
+      emit({ type: 'dropship', id: k.ship.id, pos: _at.clone(), ...(again && { again }) });
     },
     /** How far landing `k` is on its way down, in s from where its glide begins. */
     since: (k) => k.t + (k.phase === 'glide' ? 0 : GLIDE_TIME + (k.phase === 'settle' ? 0 : SETTLE)),

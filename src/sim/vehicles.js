@@ -200,12 +200,12 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
   /** The next load is the `n`th there is. */
   function loadsFrom(n) { squads = n; }
-  /** Squad `n` as it was left on its way (baseboth.js vehicleKept): each of `left` as far from its lane's end as it was, `on` s of driving nearer, but behind a wall that stands; `left` null: whole, set down at landing ground `id`. */
+  /** Squad `n` as it was left on its way (baseboth.js vehicleKept): each of `left` as far from its lane's end as it was, `on` s of driving nearer, but behind a wall that stands; `left` null: whole, set down at landing ground `id` so long ago. */
   function again(n, left, on, id) {
     loadsFrom(n);
-    const w = left ? null : wayFrom(id), { all } = load(), squad = (left ?? all.map(({ kind }, i) => ({ kind, i, way: w, left: Infinity, hull: 1 }))).map(({ kind, i, way, left: far, hull, stands = null }) => {
+    const w = left ? null : wayFrom(id), { all } = load(), squad = (left ?? all.map(({ kind }, i) => ({ kind, i, way: w, left: null, hull: 1 }))).map(({ kind, i, way, left: far, hull, stands = null }) => {
       const whole = laneFor(way, kind, i, i > 0 && all[0].kind === 'shield'), least = closes(whole.way) ? whole.left[Math.min(whole.hold, whole.breach - SHORT_OF)] : 0;
-      let k = whole.left.findIndex((d) => d <= Math.max(least, far - on * weapons[kind].speed));
+      let k = whole.left.findIndex((d) => d <= Math.max(least, (far ?? whole.left[JOINS]) - on * weapons[kind].speed));
       k = Math.min(Math.max(JOINS, k < 0 ? whole.points.length : k), whole.points.length - 2);
       const v = made(all[i], joined([whole.points[k]], whole, k + 1), { n, i });
       v.ship.dmg.hull = v.ship.dmg.hullMax * hull;

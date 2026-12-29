@@ -5,6 +5,7 @@
 // between the way down and whoever comes for it (createDuties there). The outposts' ships keep by their hills.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { MEDICAL, levelLeft } from './base.js';
+import { beaconsKept } from './baseboth.js';
 import { UP_MOST, WITH_YOU, asKept, beaconSpec, createDuties, goesWith, onLine, ownSpec, STRIP_HOST } from './baseships.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 
@@ -25,7 +26,7 @@ const UP = new Vector3(0, 1, 0);
  * `world`: as createBaseShips's; `out`: the way up from the base; `home`: where it lies; `over`: over the way down, where one hurt makes for; `way`: which way the attack comes from.
  * It gives what createBaseShips does, but for what stands at a berth.
  * `from`: how each of those on `duty` was left (baseboth.js shipKept), in an attack fought below as well: then two alone fly with you, those who did below at your side at once, the others hold the ground
- * ('holds'), and as one of the two is lost or goes home the next comes up. `begins`: you begin up here, and the two rise to you.
+ * ('holds'), and as one of the two is lost or goes home the next comes up. `two`: it is such an attack: two at most are up.
  */
 export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, home, over, way, duty = undefined, from = null, two = false }) {
   const ships = [], ids = new Set(), side = new Vector3().crossVectors(out, way), _at = new Vector3(), _way = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
@@ -92,6 +93,8 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
     }
   }
   const flies = (o) => o.w !== null;
+  /** Those shot down since the last step are told of. */
+  function count() { for (const o of own) if (o.w && !o.w.alive) lose(o); }
 
   return {
     ships,
@@ -99,13 +102,25 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
     /** How many of them are up and fight: those the duties are shared among, not all of `ships`. */
     up: () => flying().length,
     /** Those of the base's own, and what each is at. */
-    own,
-    call(n) {
+    own, count,
+    /** The Beacon's that are up, for the record. */
+    get beacons() { return beaconsKept(ships); },
+    /** Of `keys`, what broke on the ground without you, the ships are gone for good. */
+    lost(keys) {
+      for (const o of own) {
+        if (o.w || !keys.includes(`ship${o.i}`)) continue;
+        o.at = 'gone';
+        if (turn.includes(o)) turn.splice(turn.indexOf(o), 1);
+      }
+    },
+    /** `kept`: as they were left, of those that were called already. */
+    call(n, kept = null) {
       for (let i = 0; i < n; i++) {
         const at = over.clone().addScaledVector(way, -COME.out).addScaledVector(out, COME.high).addScaledVector(side, (i - (n - 1) / 2) * COME.apart);
-        enrol(ship(beaconSpec(i, rng), at, _at.copy(at).add(way)), BEACONS + i);
+        const w = enrol(ship(beaconSpec(i, rng), at, _at.copy(at).add(way)), BEACONS + i);
+        if (kept) asKept(w, kept[i].hull, kept[i].shield);
       }
-      emit({ type: 'baseShips', count: n });
+      if (!kept) emit({ type: 'baseShips', count: n });
     },
     /** `w`, on its way up or down (`w.taxi`), `dt` further along it. */
     lead(w, dt) {

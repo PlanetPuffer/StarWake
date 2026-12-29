@@ -6,11 +6,11 @@
 import { createRng } from '../core/rng.js';
 import { WAYS } from '../gen/baseplan.js';
 import { breakAt, fall, onDuty } from './base.js';
-import { breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, wavesOf } from './baseattack.js';
+import { breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postFor, postLost, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, ABOVE_WORTH, FLIES } from './cruiserabove.js';
 import { BASE_REPAIR, REPAIR } from './groundcrew.js';
-import { recover } from './stops.js';
+import { STOP_DOWN, recover } from './stops.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 
 /** Its dropships, by size, beside the cruiser (at sector 7 three, where two fewer than an attack's would leave two), and in how many waves. */
@@ -39,12 +39,14 @@ export const MENDS = Object.freeze({ under: BASE_REPAIR.towerUnder, tower: BASE_
 /** Groups of raiders that go for the base itself with each wave, below: the rest of them are for whoever is above. */
 export const RAIDS = 1;
 const SQUAD = 3;
+const LOOKS = 1;       // s between two looks for a rig with a charge left, once none was found
+const STOPPED = 0.1;   // a squad that took less of the tower than this, and broke nothing, was stopped
 
 /** The attack `fight` (`{ by, size, base, from, posts }`) as it begins, for the fight from `seed` at `sector`. */
 export function beginBoth({ by, size, base, from = null, posts = null }, { seed, sector }) {
   return {
     seed, sector, by, size, base, posts, order: from ?? landingOrder(createRng(seed).fork('landings')), duty: onDuty(base),
-    legs: 0, t: 0, broken: [], tower: 1, called: 0, beacons: 0,
+    legs: 0, t: 0, broken: [], tower: 1, called: 0, beacons: [],
     rigs: Object.fromEntries(Object.entries(base.spots).filter(([, { id, broken }]) => id === 'repairrig' && !broken).map(([at]) => [at, REPAIR.charges])), stood: { t: 0, hulls: {}, domes: {} }, taken: [], mends: 0,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every, down: false, hull: 1, parts: {}, told: 0 },
@@ -75,24 +77,32 @@ function brokenBy(both, base, units, draw, guard) {
 }
 
 /**
- * The ground while you are above, for the attack `both`, whose record it changes. `broken`: what has broken since you came up; `withYou()`: the keys of the ships that are up with you; `emit`: the sim's.
+ * The ground while you are above, for the attack `both`, whose record it changes. `broken`: what has broken since you came up; `withYou()`: the keys of the ships that are up with you; `lost(keys)`: told of what a squad breaks, ships among it; `emit`: the sim's.
  * `step(dt)`, `left()`: how many squads are down there or on their way down; `strike(n)`: shot `n` of the cruiser's comes down: 'stopped', 'dome', or 'lands', with one thing broken and its part of the tower gone.
  */
-export function createGroundAlone(both, { emit, broken, withYou }) {
+export function createGroundAlone(both, { emit, broken, withYou, lost }) {
+  let passed = 0;
   const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
   function settle(d) {
     const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...ALONE.luck), keys = brokenBy(both, base, loadLeft(d), draw, on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + ALONE.past * guardOf(base, on));
+    const took = ALONE.most[both.size] * through * luck * Math.max(loadLeft(d), d.hull > 0 ? 1 / SQUAD : 0) + (atTower(d) ? ALONE.tower : 0);
     broken.push(...keys);
-    both.tower = Math.max(0, both.tower - ALONE.most[both.size] * through * luck * Math.max(loadLeft(d), d.hull > 0 ? 1 / SQUAD : 0) - (atTower(d) ? ALONE.tower : 0));
+    lost(keys);
+    both.tower = Math.max(0, both.tower - took);
     d.at = 'gone';
-    emit({ type: 'squadAlone', stopped: keys.length === 0 && !atTower(d) });
+    emit({ type: 'squadAlone', stopped: keys.length === 0 && took < STOPPED, tower: Math.round(100 * both.tower) });
+  }
+  /** Generator `at`'s dome is up: one that was down as you left has had its time since. */
+  function domeUp(at) {
+    const kept = both.stood.domes[at];
+    return !kept || kept.up || both.stood.t + kept.down <= both.t + passed;
   }
   /** The rigs that stand mend the tower, a charge of the one that has the most at a time. */
   function mend(dt) {
     both.mends = Math.max(0, both.mends - dt);
     if (both.mends > 0 || both.tower >= MENDS.under) return;
     const { spots } = now(), [at, left] = Object.entries(both.rigs).filter(([at]) => !spots[at].broken).sort((a, b) => b[1] - a[1])[0] ?? [];
-    if (!left) return;
+    if (!left) return void (both.mends = LOOKS);
     both.rigs[at] = Math.max(0, left - MENDS.costs);
     both.mends = MENDS.every;
     both.tower = Math.min(1, both.tower + MENDS.tower);
@@ -100,6 +110,7 @@ export function createGroundAlone(both, { emit, broken, withYou }) {
   return {
     left: () => both.drops.filter((d) => d.at === 'lands' || d.at === 'down').length,
     step(dt) {
+      passed += dt;
       mend(dt);
       for (const d of both.drops) {
         if (d.at === 'lands' && (d.t += dt) >= ALONE.lands) Object.assign(d, { at: 'down', shield: 0 });
@@ -110,9 +121,12 @@ export function createGroundAlone(both, { emit, broken, withYou }) {
       }
     },
     strike(n) {
-      const base = now(), draw = rng(`shot ${n}`), stops = draw.chance(SHOTS_STOPPED.most * Math.min(1, guardOf(base, guard()) / SHOTS_STOPPED.guard)), covered = draw.chance(SHOTS_STOPPED.dome), dome = Object.values(base.spots).some((t) => t.id === 'generator' && !t.broken);
+      const base = now(), draw = rng(`shot ${n}`), stops = draw.chance(SHOTS_STOPPED.most * Math.min(1, guardOf(base, guard()) / SHOTS_STOPPED.guard)), covered = draw.chance(SHOTS_STOPPED.dome), dome = covered && Object.keys(base.spots).find((at) => base.spots[at].id === 'generator' && !base.spots[at].broken && domeUp(at));
       if (stops) return 'stopped';
-      if (dome && covered) return 'dome';
+      if (dome) { // it is down for it, as below
+        both.stood.domes[dome] = { up: false, strain: 0, down: both.t + passed - both.stood.t + STOP_DOWN };
+        return 'dome';
+      }
       broken.push(...drawBroken(base, 1, draw, []));
       both.tower = Math.max(0, both.tower - 1 / ABOVE.fells);
       return 'lands';
@@ -178,6 +192,9 @@ export const shipKept = ({ i, at, left, again, w, kept }) => {
   return { i, at: up ? 'up' : mends ? 'mends' : at === 'waits' || w ? 'stands' : at, left: mends ? REPAIR_TIME : left, again, hull: up ? w.dmg.hull / w.dmg.hullMax : 1, shield: up && w.dmg.shieldMax > 0 ? w.dmg.shield / w.dmg.shieldMax : 1, withYou: up ? w.withYou ?? null : null };
 };
 
+/** The Beacon's ships of a roster's `ships`, for the record. */
+export const beaconsKept = (ships) => ships.filter((w) => w.alive && w.beat >= 16 && w.beat < 40).map(({ dmg }) => ({ hull: dmg.hull / dmg.hullMax, shield: dmg.shieldMax > 0 ? dmg.shield / dmg.shieldMax : 1 }));
+
 /** s the cruiser's shot takes from its gun to the ground. */
 export const shotFlies = (both) => FLIES[CRUISER_OF[both.by]];
 
@@ -190,6 +207,6 @@ export function settleBoth(both, over, quiet = false) {
   if (over === 'won' || quiet) return { by, fell: false, broken: both.broken.length, base: now };
   const units = bothDrops(sector, size) - both.sent + both.drops.reduce((n, d) => n + loadLeft(d), 0) + (shotsLeft(both) > 0 ? ABOVE_WORTH : 0), force = forceAt(sector, size);
   const alone = Math.min(breaks((force * units) / unitsOf(both), guardOf(now, duty)), breaks(force, guardOf(base)));
-  const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, both.posts, seed));
+  const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, postFor(base, both.posts), seed));
   return { by, fell: false, broken: both.broken.length + more.length, base: more.reduce(breakAt, now) };
 }

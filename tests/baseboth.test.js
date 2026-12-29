@@ -85,7 +85,7 @@ test('two of the base\'s ships come up with you and no more; the others hold the
   assert.deepEqual(record(sim).ships.filter((s) => s.withYou).map((s) => s.i), two);
 });
 
-test('a squad left to the base is over after 40 s, whole or part, wherever you are in between, and pays nothing', () => {
+test('a squad left to the base is over after 40 s, and pays nothing', () => {
   const o = { base: BASES.start, seed: 2 };
   let sim = begun({ ...o, above: true });
   const events = fly(sim, PACE.first + PACE.crosses * (1 - PACE.begun) + ALONE.lands + ALONE.takes + 8);
@@ -169,6 +169,83 @@ test('nobody new of theirs comes up above with none of their dropships crossing 
   assert.equal(came, 0);
 });
 
+test('left undecided in an attack drawn to go for outposts it is settled, above as below, at a base with outposts and with none', () => {
+  for (const base of [withPosts(BASES.full), BASES.full]) for (const above of [true, false]) {
+    const sim = begun({ base, seed: 2, posts: ['north', 'west', 'south', 'east'], above });
+    fly(sim, 2);
+    assert.equal(sim.baseFight.settle().fell, false);
+  }
+});
+
+test('a ship of the base\'s that the ground lost while you were above flies no more, there or below', () => {
+  const o = { base: BASES.full, seed: 1, sector: 12 };
+  let sim = begun({ ...o, above: true });
+  fly(sim, 5);
+  const { ships } = sim.baseFight, held = ships.own.find((s) => !s.w);
+  ships.lost([`ship${held.i}`]);
+  sim.baseFight.broken.push(`ship${held.i}`);
+  fly(sim, 5);
+  assert.equal(record(sim).ships.find((s) => s.i === held.i).at, 'gone');
+  sim = crossed(sim, o);
+  fly(sim, 30);
+  assert.equal(sim.baseFight.ships.own.find((s) => s.i === held.i).w, null);
+  assert.equal(record(sim).broken.filter((at) => at === `ship${held.i}`).length, 1);
+});
+
+test('the Beacon\'s ships cross with the hull they have, and are not told of again; one of the base\'s shot down in the last step is not whole again', () => {
+  const o = { base: BASES.full, seed: 1 };
+  for (const above of [true, false]) {
+    let sim = begun({ ...o, above });
+    fly(sim, 12);
+    sim.baseFight.ships.call(3);
+    const theirs = (s) => s.baseFight.ships.ships.filter((w) => w.beat >= 16);
+    for (const w of theirs(sim)) w.dmg.hull = 0.6 * w.dmg.hullMax;
+    const own = sim.baseFight.ships.own.find((s) => s.w);
+    down(own.w);
+    assert.ok(['bay', 'gone'].includes(record(sim).ships.find((s) => s.i === own.i).at));
+    sim = crossed(sim, o);
+    const events = fly(sim, 2 * DT);
+    assert.deepEqual(theirs(sim).map((w) => Math.round(100 * w.dmg.hull / w.dmg.hullMax)), [60, 60, 60]);
+    assert.equal(events.filter((e) => e.type === 'baseShips').length, 0);
+  }
+});
+
+test('a squad that came down without you has driven as long as it has been down', () => {
+  const o = { base: BASES.full, seed: 2 }, togo = (s) => {
+    let sim = begun({ ...o, above: true });
+    fly(sim, PACE.first + PACE.crosses * (1 - PACE.begun) + ALONE.lands + s);
+    sim = crossed(sim, o);
+    fly(sim, 2 * DT);
+    const [v] = sim.baseFight.vehicles;
+    return v.lane.left[0];
+  };
+  assert.ok(togo(4) - togo(24) > 60);
+});
+
+test('above, a dome that took a shot is down a while; and a squad that took much of the tower is not said to be stopped', () => {
+  const both = beginBoth({ by: 'hegemony', size: 'assault', base: BASES.full }, { seed: 1, sector: 8 }), events = [];
+  const ground = createGroundAlone(both, { emit: (e) => events.push(e), broken: [], withYou: () => [], lost() {} });
+  const tried = Array.from({ length: 60 }, (_, n) => ground.strike(n)), domes = Object.values(BASES.full.spots).filter((s) => s.id === 'generator').length;
+  assert.ok(domes > 0 && tried.filter((x) => x === 'dome').length <= domes);
+  assert.equal(Object.values(both.stood.domes).filter((d) => !d.up).length, tried.filter((x) => x === 'dome').length);
+  for (let n = 0; n < 12; n++) both.drops.push({ n, at: 'down', alone: ALONE.takes, went: 0, squad: null, hull: 0, stands: null });
+  both.tower = 9;
+  for (const d of both.drops) { const had = both.tower; d.alone = ALONE.takes; const only = both.drops.filter((x) => x !== d).map((x) => [x, x.at]); for (const [x] of only) x.at = 'gone'; ground.step(DT); for (const [x, at] of only) x.at = at; const e = events.at(-1); if (e.stopped) assert.ok(had - both.tower < 0.1); }
+  assert.equal(events.length, 12);
+});
+
+test('a raid that has lost a ship is a raid no more: whoever is left comes after you, and no new one is owed for it', () => {
+  const o = { base: usualAt(8), seed: 1 }, sim = begun(o);
+  let mine = null;
+  fly(sim, 120, { until: () => (mine = sim.baseFight.fliers.filter((e) => e.alive && e.raid && !e.raid.far)).length > 1 && mine.length === mine[0].raid.of });
+  assert.ok(mine.length > 1);
+  const before = record(sim);
+  down(mine[0]);
+  const after = record(sim);
+  assert.equal(after.owed, before.owed - 1);
+  assert.equal(after.raiders.length, before.raiders.length + mine.length - 1);
+});
+
 test('the same crossings at the same steps give the same end', () => {
   const o = { base: usualAt(8), seed: 6 }, go = () => {
     let sim = begun(o);
@@ -184,7 +261,7 @@ test('left with it undecided, all that is left in both places counts, never more
   assert.ok(settleBoth(both, null).broken >= settleBoth({ ...both, cruiser: { ...both.cruiser, down: true }, sent: 4 }, null).broken);
   assert.equal(settleBoth({ ...both, tower: 0.49 }, null).fell, true);
   assert.equal(shotsLeft({ ...both, cruiser: { ...both.cruiser, down: true } }), 0);
-  assert.ok(SHOTS_STOPPED.most <= 0.5 && typeof createGroundAlone === 'function' && BASE_STATES.full);
+  assert.ok(SHOTS_STOPPED.most <= 0.5);
 });
 
 test('what stands is as you left it when you come back: a hurt gun and wall, a rig\'s charges, a broken dome, a shield fetched from an outpost', () => {
@@ -246,7 +323,7 @@ test('the comms say what goes on in the place you left, and nothing twice of a c
   assert.equal(crossedTo({ to: 'ground', here: false }), 'A BOMBARD IS ON ITS WAY');
   assert.equal(crossedTo({ to: 'ground', shots: 0 }), 'THE SKY IS CLEAR OF THEIR CRUISER');
   assert.equal(said({ type: 'squadAlone', stopped: true }), 'GROUND: A SQUAD IS STOPPED AT THE WALL');
-  assert.equal(said({ type: 'squadAlone', stopped: false }), 'GROUND: A SQUAD GOT IN');
+  assert.equal(said({ type: 'squadAlone', stopped: false, tower: 62 }), 'GROUND: A SQUAD GOT IN · TOWER AT 62%');
   assert.equal(said({ type: 'baseSpared', how: 'dome', design: 'vigil' }), 'GROUND: THE DOME TOOK THE SHOT');
   assert.equal(said({ type: 'baseSpared', how: 'stopped', design: 'vigil' }), "GROUND: CAIRN'S GUNS STOPPED THE SHOT");
   assert.equal(messageFor({ type: 'cruiserIn', design: 'vigil', errand: true, again: true }, null), null);
