@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, posix } from 'node:path';
-import { GUARDS, HEAP, QUICK_SECONDS, isPerf, lengthOf, parseEvents } from './test-queue-lib.mjs';
+import { GUARDS, HEAP, QUICK_SECONDS, isPerf, isQuick, lengthOf, parseEvents } from './test-queue-lib.mjs';
 
 export const MAX_LINES = 40;
 const WIDTH = 200;
@@ -265,7 +265,7 @@ export function bearing(sources, names, times, ran = []) {
       mine.set(key, mine.get(key) || (byKey.get(key).table && walks(text, local)));
     }
   }
-  return [...found].filter(([file]) => !ran.includes(file) && !(file in times && lengthOf(times[file]) < QUICK_SECONDS)).map(([file, mine]) => {
+  return [...found].filter(([file]) => !ran.includes(file) && !(file in times && isQuick(file, times))).map(([file, mine]) => {
     const why = [...mine].map(([key, walked]) => {
       const { name, gone } = byKey.get(key), n = readers.get(key).size;
       const score = gone ? 100 + 1 / n : walked ? 10 + 1 / n : n > COMMON ? 0 : 1 / n;

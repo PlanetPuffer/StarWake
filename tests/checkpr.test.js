@@ -147,12 +147,12 @@ test('the longer tests a change bears on: a name gone first, then a walked table
     'tests/plain.test.js': from('f'), 'tests/walk.test.js': `${from('RADIUS as R')}Object.entries(R);`,
     'tests/gone.test.js': from('GONE'), 'tests/index.test.js': `${from('RADIUS')}RADIUS.a;`,
     'tests/quick.test.js': from('GONE'), 'tests/ran.test.js': from('GONE'), 'tests/star.test.js': "import * as a from '../src/a.js';\na.f();",
-    'tests/other.test.js': "import { f } from '../src/b.js';",
+    'tests/other.test.js': "import { f } from '../src/b.js';", 'tests/shortbands.test.js': from('f'), // (a band: never in the quick step, however short)
   };
   const names = [{ file: 'src/a.js', name: 'RADIUS', table: true }, { file: 'src/a.js', name: 'GONE', gone: true }, { file: 'src/a.js', name: 'f' }];
-  const got = bearing(sources, names, { 'tests/quick.test.js': 1, 'tests/plain.test.js': 50 }, ['tests/ran.test.js']);
+  const got = bearing(sources, names, { 'tests/quick.test.js': 1, 'tests/plain.test.js': 50, 'tests/shortbands.test.js': 1 }, ['tests/ran.test.js']);
   assert.deepEqual(got.map((t) => `${t.file.slice(6, -8)}: ${t.why}`),
-    ['gone: GONE (gone)', 'walk: RADIUS (walked)', 'index: RADIUS', 'plain: f', 'star: f']);
+    ['gone: GONE (gone)', 'walk: RADIUS (walked)', 'index: RADIUS', 'plain: f', 'shortbands: f', 'star: f']);
 });
 
 test('--slow runs the named files on GitHub only for the pushed head, and says what failed', () => {

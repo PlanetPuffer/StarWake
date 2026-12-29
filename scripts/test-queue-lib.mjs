@@ -43,9 +43,11 @@ export const lengthOf = (t) => t.flown ?? (Array.isArray(t) ? t.reduce((sum, [, 
  * and those of ALWAYS whatever their time.
  */
 export function quickFiles(names, times) {
-  const quick = (f) => !notQuick(f) && (ALWAYS.includes(f) || lengthOf(times[f] ?? 0) < QUICK_SECONDS);
-  return partition(names.map((n) => `tests/${n}`)).main.filter(quick);
+  return partition(names.map((n) => `tests/${n}`)).main.filter((f) => isQuick(f, times));
 }
+
+/** Whether test file `f` is one the quick step runs: short enough or one it always runs, and no timing test or band. */
+export const isQuick = (f, times) => !notQuick(f) && (ALWAYS.includes(f) || lengthOf(times[f] ?? 0) < QUICK_SECONDS);
 
 /** `files` as package.json's `test` script runs them: all but `*?perf.test.js` together, then those one at a time. */
 export function partition(files) {
