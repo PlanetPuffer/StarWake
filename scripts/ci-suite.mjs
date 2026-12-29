@@ -16,7 +16,7 @@ import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SHARDS, SLOTS, failuresOf, gather, grownOf, lacking, limitsOf, pieceOf, pieces, repeats, runsOf, runsWhole, sampled, split, standing, timesOf, where } from './ci-lib.mjs';
+import { SHARDS, SLOTS, failuresOf, gather, grownOf, lacking, limitsOf, pieceOf, pieces, repeats, runsOf, runsWhole, sampled, secondsOf, split, standing, timesOf, where } from './ci-lib.mjs';
 import { HEAP, fileMinutes, parseEvents, said, summaryLines } from './test-queue-lib.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
@@ -95,6 +95,8 @@ async function runPiece(piece, out, limitOf, given = null) {
 /** Runs the pieces of `list`, `slots` at a time, into shard `i`'s results in `out` after `done`, with `grown`, which they were split by; `more` goes over each result. */
 async function runAll(list, { i, out, limitOf, grown, slots = SLOTS, done = [], given = () => null, more = () => null }) {
   mkdirSync(out, { recursive: true });
+  const keep = () => writeFileSync(join(out, `shard-${i}.json`), JSON.stringify({ shard: i, grown, files: done }));
+  if (!list.length) keep(); // a shard with nothing to run has results too
   let next = 0;
   await Promise.all(Array.from({ length: slots }, async () => {
     while (next < list.length) {
@@ -102,7 +104,7 @@ async function runAll(list, { i, out, limitOf, grown, slots = SLOTS, done = [], 
       const last = { ...result, ...more(piece) };
       done.push(last);
       appendFileSync(join(out, `shard-${i}.log`), text);
-      writeFileSync(join(out, `shard-${i}.json`), JSON.stringify({ shard: i, grown, files: done })); // kept if the job is cut off
+      keep(); // kept if the job is cut off
       if (last.stopped) annotate('warning', 'STOPPED', `${piece}: ${last.stopped}`);
       else for (const f of last.failures) annotate('error', 'FAIL', said(f));
     }
@@ -145,8 +147,9 @@ async function failedShards({ list, known, grown }) {
 async function finish(dir) {
   mkdirSync(dir, { recursive: true });
   const p = await plan(), expected = pieces(p.list, p.known, p.grown), last = sampled(p.list, p.known, p.grown);
-  let { stopped, lost } = repeats(expected, results(dir));
-  if (lost.length) ({ lost } = repeats(expected, results(dir), await failedShards(p)));
+  const took = secondsOf(p.list, p.known, p.grown);
+  let { stopped, lost } = repeats(expected, results(dir), [], took);
+  if (lost.length) ({ lost } = repeats(expected, results(dir), await failedShards(p), took));
   const into = { i: 0, out: join(dir, 'shard-0'), limitOf: limits(p), grown: p.grown };
   const why = new Map(standing(results(dir)).filter((r) => r.stopped).map((r) => [r.file, r.stopped]));
   // What a limit stopped goes alone, as it may have been short of the machine; what a lost machine took goes side by side.
