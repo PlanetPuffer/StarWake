@@ -674,5 +674,7 @@ and the warship with its four attacks. Tests: `tests/swarmattacks.test.js`, `tes
   against four, 6, 2 and 3 against three.
 - **Three ways** (`WAYS`): tests in `tests/swarmways.test.js`; Tab+= brings them in turn; `sim.swarmWay` forces one. The Encounters page shows the surprise, all four of its stages.
 - **The drone cannon** (state 7 in droneswarm.js): `tests/swarmcannon.test.js`. A shot is for one ship, but bursts by any of yours it goes past, so nobody is safe behind a wingman *(Ruling)*.
+- **In a squadron sector**, a wing of three, its three ways mixed by seed, nine seeds each at sectors 5, 8 and 12: sitting it out (far off, behind the wing or idle) never wins, and leaves it 99 to 100% of its hull in 4 minutes.
+  Average hands win in 116, 115 and 120 s and lose their own hull once or more in 5, 4 and 8 of the nine; good hands in 93, 96 and 112 s, in 1, 3 and 3. No mate falls with either.
 - **The three's extra drones** come only once two are down, so that nothing gives the way away before *(Ruling)*. 360 drones step within the busiest boss's fight: 0.70 of it, 270 of them 0.82.
 - **A frame on High** with the last of three and all its drones: 6.4 ms (`swarmthree`); the warship 5.7, the wall 6.6, the cage 6.4.
