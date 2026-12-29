@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { AT_A_TIME, READY, WAIT, createReadiness, unculled, warmUp, workOn } from '../src/render/warmup.js';
 import { createSim } from '../src/sim/world.js';
 import { inOneGo } from '../src/core/steps.js';
-import { seedFor } from '../src/gen/scene.js';
+import { ENVIRONMENTS, seedFor } from '../src/gen/scene.js';
 import { handsOff } from '../src/input/input.js';
 import { flying } from './battlekit.js';
 
@@ -148,15 +148,17 @@ test('every program is asked what three asks at its first draw before it draws, 
 });
 
 test('each noise a sector keeps is drawn in a frame of its own: the GPU has all of it to work out at once', () => {
-  const gfx = stubGfx(), steps = buildView(createSim({ seed: seedFor('ringed', 1) }), gfx);
-  let bakes = 0, step;
-  gfx.bake = () => { bakes++; return () => {}; };
-  while (!(step = steps.next()).done) {
-    assert.ok(bakes <= 1, `${bakes} in one`);
-    if (bakes) assert.equal(step.value, WAIT);
-    bakes = 0;
+  for (const environment of ENVIRONMENTS) {
+    const gfx = stubGfx(), steps = buildView(createSim({ seed: seedFor(environment, 1) }), gfx);
+    let bakes = 0, step;
+    gfx.bake = () => { bakes++; return () => {}; };
+    while (!(step = steps.next()).done) {
+      assert.ok(bakes <= 1, `${environment}: ${bakes} in one`);
+      if (bakes) assert.equal(step.value, WAIT, environment);
+      bakes = 0;
+    }
+    step.value.dispose();
   }
-  step.value.dispose();
 });
 
 test('a sector is made in steps while the last one is on screen, which it leaves alone until it enters', () => {
