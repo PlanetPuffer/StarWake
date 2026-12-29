@@ -224,9 +224,9 @@ test('the surge: a long wind-up with nothing else thrown, then a front that stri
   assert.equal(surged(new Vector3(0, 200, 420)).lost, 0, 'over it');
   assert.equal(surged(new Vector3(0, -200, 420)).lost, 0, 'under it');
   assert.equal(surged(new Vector3(0, 80, 120)).lost, 0, 'inside its ring');
-  const round = ROUNDS[2], from = round.at.at(-1);
-  assert.equal(from[1], 'surge');
-  assert.ok(round.long >= from[0] + SURGE.spin - 0.3, 'nothing else till its front has left');
+  for (const { long, at } of ROUNDS) at.forEach(([since, what], i) => {
+    if (what === 'surge') assert.ok((at[i + 1]?.[0] ?? long) >= since + SURGE.spin - 0.3, 'nothing else till its front has left');
+  });
 });
 
 test('its walls let go as the ring runs up', () => {
@@ -234,6 +234,13 @@ test('its walls let go as the ring runs up', () => {
   hold(sim, LIVE, () => away);
   Object.assign(boss, { phase: 3 });
   Object.assign(boss.ai, { phase: 3, next: ROUNDS[2].at.findIndex((a) => a[1] === 'surge'), wait: 0 });
-  hold(sim, 0.1, () => away);
+  hold(sim, 0.1, () => boss.flight.position.clone().add(new Vector3(0, 300, 400)));
   assert.ok(wall.t >= wall.end && rodsOf(sim).every((r) => !r.alive));
+});
+
+test('its ring does not run up for a ship past where its front comes: a bolt instead, and two at once so far off', () => {
+  const { boss, events } = surged(new Vector3(0, 0, 640));
+  assert.equal(did(events, 'spin').length, 0);
+  assert.equal(did(events, 'bolt').length, 2);
+  assert.equal(boss.ai.surge, null);
 });

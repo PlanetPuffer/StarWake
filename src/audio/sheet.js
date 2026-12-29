@@ -165,6 +165,8 @@ export const SHEET = Object.freeze({
   shellDue: 1,
   hullRings: 1,
   gasLaid: 0.8,
+  gasFeels: 0.8,
+  chainRuns: 1,
   boltStrikes: 1,
   gunGlints: 1.3,
   dartFlies: 0.9,

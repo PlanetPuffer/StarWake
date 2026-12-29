@@ -1,6 +1,6 @@
 // The Storm Fort's fight (docs/superpowers/specs/2026-12-25-storm-fort-design.md): how it holds its ground, turning; the
 // round it keeps, and whom each thing in it is for (bossquarry.js); and what it throws: a dart on a wire, gas that a bolt
-// then runs down, balls of lightning, its walls (stormwall.js) and its surge. Each is laid first and strikes after. What any ship flies and aims by is ai.js's,
+// then runs down, balls of lightning, a chain (stormchain.js), its walls (stormwall.js) and its surge. Each is laid first and strikes after. What any ship flies and aims by is ai.js's,
 // which hands it in (its HELM): that file imports this one. The world calls `stepStorm` for what is in the air already,
 // which a stun does not stop; the balls are its missiles (ordnance.js).
 import { Vector3 } from 'three';
@@ -9,6 +9,7 @@ import { phaseOf, stageOf } from './boss.js';
 import { beatAfter, fairGame, markFor, mateOf, pointsAt, spend } from './bossquarry.js';
 import { segmentSphereHit } from './collision.js';
 import { barrel, gunPoint, reaches, turnPivot } from './pivots.js';
+import { CHAIN, chainFollows, chainStands, layChain, stepChain } from './stormchain.js';
 import { THUNDER, beginThunder, inCloud, keepThunder, stepThunder, storming } from './stormcloud.js';
 import { LIVE, WALL, layWall, letGo, stepWall, wallOver } from './stormwall.js';
 
@@ -17,9 +18,9 @@ const DRIFT = 12;          // farther off than its phase's range it drifts after
 
 /** Its round in each phase, `long` seconds and then again: `[seconds in, what, how many at once]`. What goes for a wingman in your place is over and above yours (bossquarry.js beatAfter). */
 export const ROUNDS = Object.freeze([
-  { long: 16, at: [[0, 'spear'], [2.5, 'bolt'], [5.1, 'balls'], [8, 'spear'], [10.6, 'bolt'], [13.2, 'bolt']] },
-  { long: 18, at: [[0, 'spear'], [2.4, 'bolt'], [5, 'wall'], [7, 'spear'], [9.2, 'bolt'], [11.2, 'bolt'], [12.6, 'spear'], [14, 'balls'], [16, 'bolt']] },
-  { long: 20.6, at: [[0, 'spear', 2], [2.2, 'bolt'], [5.4, 'wall'], [7, 'spear', 2], [9.2, 'bolt'], [11.2, 'bolt', 2], [13.2, 'spear', 2], [14.6, 'balls'], [16.2, 'bolt'], [17.9, 'surge']] },
+  { long: 18, at: [[0, 'spear'], [2.4, 'surge'], [7.2, 'wall'], [9, 'bolt'], [10.8, 'balls'], [13, 'bolt'], [14.6, 'spear'], [16.4, 'bolt']] },
+  { long: 20, at: [[0, 'chain'], [2.6, 'wall'], [4.4, 'spear'], [6.2, 'bolt'], [8, 'balls'], [9.8, 'chain'], [12.2, 'spear'], [13.8, 'bolt'], [15.6, 'surge']] },
+  { long: 21, at: [[0, 'spear', 2], [2, 'chain'], [4.4, 'wall'], [6, 'spear', 2], [7.8, 'bolt', 2], [9.8, 'balls'], [11, 'bolt'], [12.6, 'spear', 2], [14.4, 'chain'], [16.8, 'surge']] },
 ]);
 const FIRST = 2;     // seconds before its first round…
 const CHANGES = 1.2; // …and before a new phase's
@@ -40,12 +41,13 @@ export const BALL = Object.freeze({ count: 2, speed: 78, turn: 0.9, life: 9, dam
  * by so much a second. It does `damage` to each ship once, and shoves it out by `shove`.
  */
 export const SURGE = Object.freeze({ spin: 3, rim: 222, speed: 170, life: 3.2, deep: 14, thick: 14, spreads: 20, damage: 26, shove: 60 });
+const SURGE_FAR = Math.hypot(SURGE.rim, SURGE.speed * SURGE.life); // its front gets this far from its middle: for nobody nearer, its ring stays as it is
 /**
  * Its bubble, `radius` across its half: what is fired from outside it does `takes` of its harm to the fort's hull, and evenly
  * more with every great coil lost; with the last it bursts. From inside all of it lands. The farther off, the more it turns
  * aside: past `near` from its middle that share falls, to `far` of it at `most`.
  */
-export const BUBBLE = Object.freeze({ radius: 262, takes: 0.72, near: 480, most: 640, far: 0.65 });
+export const BUBBLE = Object.freeze({ radius: 262, takes: 0.76, near: 480, most: 640, far: 0.5 });
 /** The lane between its keep and its ring, where its arcs are for whoever flies: this far out at most, and this far up or down. */
 const LANE = Object.freeze({ out: 200, up: 60, wall: 158, lip: 45 }); // …where the ring's inner wall is, and how far over or under its middle an arc may meet it
 /** An arc: a bolt from a coil round the keep, across the lane through where they will be, to the ring's wall. One every `every`, by phase. */
@@ -66,6 +68,7 @@ export const createStormfort = () => ({
   spears: [],      // { part: its gun, who, mode: 'aim', 'fly', 'in' (them) or 'reel', t, tell, speed, beat, pos, vel }
   bolts: [],       // and its arcs: { of: BOLT or ARC, part: its coil (null: the spire), head: an arc's of the keep's, who, t: 0 as it strikes, hold, from, mark, to: where it struck, serial }
   serial: 0,       // …and which it is, for how it looks (a surge too)
+  chains: [],      // see stormchain.js layChain
   walls: [],       // see stormwall.js layWall
   cradles: [0, 0, 0], // seconds till each bastion's cradles are full again
   arcT: 0,         // seconds till its next arc
@@ -161,14 +164,15 @@ function gunLost(ship, f) {
 
 /** What its round has due, `what`, two at once if `twice`, begun at whom it is for: the attack that was, or null with none: nobody it may go for, or a dart whose gun you shot away. */
 function begin(ship, sim, what, twice, seen, wayOf) {
-  const { ai } = ship, pos = new Vector3();
+  const { ai } = ship, pos = new Vector3(), off = (f) => f.position.distanceTo(ship.flight.position);
+  if (what === 'surge' && !(seen && off(sim.player.flight) < SURGE_FAR) && !sim.wing.some((w) => fairGame(w, sim) && off(w.flight) < SURGE_FAR)) what = 'bolt';
   if (what === 'surge') {
     ai.walls.forEach(letGo);
     ai.surge = { t: -SURGE.spin, met: new Set(), serial: ++ai.serial };
     ai.did.push({ what: 'spin', who: null, pos: pos.copy(ship.flight.position) });
     return what;
   }
-  const within = (reach) => (f) => !inLane(ship, f.position) && f.position.distanceTo(ship.flight.position) < reach; // in the lane there are its arcs
+  const within = (reach) => (f) => !inLane(ship, f.position) && off(f) < reach; // in the lane there are its arcs
   const catches = (f) => !speared(ship, f) && gunFor(ship, f) !== null;
   if (what === 'spear' && !(seen && catches(sim.player.flight))) {
     if (gunLost(ship, sim.player.flight)) return null;
@@ -190,23 +194,27 @@ function begin(ship, sim, what, twice, seen, wayOf) {
       if (part) ai.spears.push({ part, who, mode: 'aim', t: 0, on: 0, tell: SPEAR.tell + late, speed: SPEAR.speed[ai.phase - 1], beat: 0, pos: gunPoint(part, 0, new Vector3()), vel: new Vector3() });
     }
   } else {
-    const who = markFor(ship, sim, what, { seen, may: within(what === 'balls' ? BALL.speed * BALL.life : BOLT.reach) });
+    const who = markFor(ship, sim, what, { seen, may: within(what === 'balls' ? BALL.speed * BALL.life : what === 'chain' ? CHAIN.reach : BOLT.reach) });
     if (!who) return null;
     const at = who.flight.position, part = coilFor(ship, at);
     headOf(ship, part, pos);
+    const lay = (from, late) => {
+      const hold = BOLT.hold[ai.phase - 1], t = BOLT.grow + hold + late;
+      ai.bolts.push({ of: BOLT, part: from, who, t: -t, hold, from: headOf(ship, from, new Vector3()), mark: at.clone(), to: null, serial: ++ai.serial });
+      pointsAt(sim, from ?? ship, 'laid', who, sim.time + t);
+    };
     if (what === 'balls') {
       pointsAt(sim, part ?? ship, 'sent', who, sim.time + DRIFTS);
       ai.did.push({ what, who, pos });
     } else {
-      const lay = (from, late) => {
-        const hold = BOLT.hold[ai.phase - 1], t = BOLT.grow + hold + late;
-        ai.bolts.push({ of: BOLT, part: from, who, t: -t, hold, from: headOf(ship, from, new Vector3()), mark: at.clone(), to: null, serial: ++ai.serial });
-        pointsAt(sim, from ?? ship, 'laid', who, sim.time + t);
-      };
-      lay(part, 0);
-      const other = twice || at.distanceTo(ship.flight.position) > phaseOf(ship).range ? coilFor(ship, at, part) : null; // two at once for whoever keeps out of its wires' reach
+      if (what === 'chain') {
+        const chain = layChain(part, who, pos.clone(), ai.phase, ++ai.serial);
+        ai.chains.push(chain);
+        pointsAt(sim, part ?? ship, 'laid', who, sim.time - chain.t);
+      } else lay(part, 0);
+      const other = twice || off(who.flight) > phaseOf(ship).range ? coilFor(ship, at, part) : null; // two at once for whoever keeps out of its wires' reach
       if (other) lay(other, BOLT.second);
-      ai.did.push({ what: 'gas', who, pos });
+      ai.did.push({ what: what === 'chain' ? 'feel' : 'gas', who, pos });
     }
   }
   return what;
@@ -249,6 +257,7 @@ function vent(ship) {
   ai.walls.forEach(letGo);
   if (ai.surge?.t < 0) ai.surge = null;
   ai.bolts = ai.bolts.filter((b) => b.to || b.of === ARC);
+  ai.chains = ai.chains.filter((c) => c.to);
   ai.spears = ai.spears.filter((s) => s.mode !== 'aim');
   ai.thunder = beginThunder(++ai.serial);
   ai.thunders++;
@@ -368,6 +377,7 @@ export function stormfort(ship, sim, dt, { HOLD, ROLE_STATS, curveAhead, readTur
     curveAhead(flightOf(b.who).position, flightOf(b.who).velocity, turnOf(b.who), b.hold, b.mark);
     if (b.of === ARC) acrossLane(ship, b);
   }
+  for (const c of ai.chains) if (chainFollows(c) && c.who.alive) curveAhead(flightOf(c.who).position, flightOf(c.who).velocity, turnOf(c.who), c.hold, c.mark);
 
   _way.copy(you.position).sub(ship.flight.position);
   const off = _way.length();
@@ -464,7 +474,7 @@ function stepSurge(ship, s, dt, { damage, each, emit, radius, shove }) {
 /**
  * What it has in the air, a step on, in the world, for as long as it lives: a hit can end it (a shield's nova). `io`: `each(fn)`, you and every wingman it may hit; `radius(ship)`, how
  * near is a hit; `damage(ship, amount, at, from, by)`, `by` the fort; `stopped(from, to, out)`, whether a rock or a body is in the way, and
- * where; `emit(what, pos, who, to)`; `throwBall(by, from, way, who)`; `shove(ship, way)`; and what a wall needs (stormwall.js stepWall).
+ * where; `rocks(at, reach, fn)`, the rocks and wrecks that near; `emit(what, pos, who, to)`; `throwBall(by, from, way, who)`; `shove(ship, way)`; and what a wall needs (stormwall.js stepWall).
  */
 export function stepStorm(ship, dt, io) {
   const { ai } = ship;
@@ -479,6 +489,13 @@ export function stepStorm(ship, dt, io) {
     if (!b.to) rootOf(ship, b, b.from);
     stepBolt(ship, b, dt, io);
   }
+  ai.chains = ai.chains.filter(chainStands);
+  for (const c of ai.chains) {
+    if (!ship.alive) return;
+    if (!c.to) headOf(ship, c.part, c.from);
+    stepChain(ship, c, dt, io);
+  }
+  if (!ship.alive) return;
   if (ai.thunder) stepThunder(ship, dt, io);
   for (const w of ai.walls) {
     if (!ship.alive) return;

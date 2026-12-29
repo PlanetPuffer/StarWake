@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { createStormEar } from '../src/audio/stormear.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { ARC, BOLT } from '../src/sim/stormfortfight.js';
+import { CHAIN } from '../src/sim/stormchain.js';
 import { LIVE } from '../src/sim/stormwall.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossSim } from './bossquarrykit.js';
@@ -64,7 +65,7 @@ test('nothing of the bubble is said once it has burst', () => {
 test("a wingman's is said as theirs, and leaves yours still to be told", () => {
   const sim = bossSim({ boss: 'stormfort', number: 8, wing: 1, mates: 1, seed: 2 }), [mate] = sim.wing;
   const of = (what, more) => messageFor({ type: 'storm', what, pos: new Vector3(), ...more }, sim);
-  for (const [what, word] of [['glint', 'DART'], ['gas', 'BOLT'], ['wall', 'WALL']]) assert.equal(of(what, { mate: mate.id }).news.text, `${word} ON ${mate.callsign}`);
+  for (const [what, word] of [['glint', 'DART'], ['gas', 'BOLT'], ['feel', 'CHAIN LIGHTNING'], ['wall', 'WALL']]) assert.equal(of(what, { mate: mate.id }).news.text, `${word} ON ${mate.callsign}`);
   assert.equal(of('balls', { mate: mate.id }), null);
   assert.equal(of('gas'), null, 'yours, told already');
   assert.match(of('gas', { first: true }).news.text, /LAYING GAS/);
@@ -78,7 +79,7 @@ function eared(sim) {
 const count = (asked, name) => asked.filter(([n]) => n === name).length;
 
 test('each thing it does is heard', () => {
-  const { sim, hold } = met({ phase: 3 }), { asked, ear } = eared(sim), whats = ['gas', 'arcs', 'bolt', 'arc', 'glint', 'dart', 'speared', 'snap', 'balls', 'wall', 'lit', 'zap', 'rod', 'spin', 'surge', 'swell', 'pulse', 'coil', 'burst'];
+  const { sim, hold } = met({ phase: 3 }), { asked, ear } = eared(sim), whats = ['gas', 'arcs', 'bolt', 'arc', 'glint', 'dart', 'speared', 'snap', 'balls', 'feel', 'chain', 'wall', 'lit', 'zap', 'rod', 'spin', 'surge', 'swell', 'pulse', 'coil', 'burst'];
   for (const what of whats) {
     const had = asked.length;
     ear.told({ type: 'storm', what, pos: new Vector3(), to: new Vector3() }, 3);
@@ -91,8 +92,8 @@ test('each thing it does is heard', () => {
 test('the hiss of gas being laid lasts till the lightning runs down it, in every phase', () => {
   for (const phase of [1, 2, 3]) {
     const { sim } = met({ phase }), { asked, ear } = eared(sim);
-    for (const what of ['gas', 'arcs']) ear.told({ type: 'storm', what, pos: new Vector3() }, phase);
-    assert.deepEqual(asked.map(([, [seconds]]) => seconds), [BOLT, ARC].map((kind) => kind.grow + kind.hold[phase - 1]));
+    for (const what of ['gas', 'arcs', 'feel']) ear.told({ type: 'storm', what, pos: new Vector3() }, phase);
+    assert.deepEqual(asked.map(([, [seconds]]) => seconds), [BOLT, ARC, CHAIN].map((kind) => kind.grow + kind.hold[phase - 1]));
   }
 });
 

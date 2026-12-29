@@ -1,6 +1,7 @@
 // When a Storm Fort is heard (its sounds: storm.js): what it does by its events, and what is only near you (a dart in you, a
 // ball of lightning coming, a live wall) frame by frame.
 import { ARC, BOLT, PULSE, SPEAR, SURGE } from '../sim/stormfortfight.js';
+import { CHAIN } from '../sim/stormchain.js';
 import { GREAT, STRIKE } from '../sim/stormcloud.js';
 import { currentAt } from '../sim/stormwall.js';
 
@@ -20,6 +21,8 @@ export function createStormEar(audio, heard) {
   const HEARD = {
     gas: (ev, phase) => audio.gasLaid(still(BOLT, phase), warned(ev)),
     arcs: (ev, phase) => audio.gasLaid(still(ARC, phase), warned(ev)),
+    feel: (ev, phase) => audio.gasFeels(still(CHAIN, phase), warned(ev)),
+    chain: (ev) => audio.chainRuns(heard(ev.to)),
     bolt: (ev) => audio.boltStrikes(false, heard(ev.to)),
     arc: (ev) => audio.boltStrikes(true, heard(ev.to)),
     glint: (ev) => audio.gunGlints(warned(ev)),

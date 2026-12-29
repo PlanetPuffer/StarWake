@@ -363,6 +363,7 @@ export function catalogue() {
     twice('Blasts and kills', 'An Arsenal’s back breaking', 'An Arsenal is destroyed', 'arsenalEnds'),
     twice('Warnings', 'A Storm Fort laying gas', 'Its gas follows you, and lightning follows the gas', 'gasLaid', 1.5),
     twice('Enemy fire', 'A Storm Fort’s bolt striking', 'Lightning runs down the gas', 'boltStrikes', false),
+    entry('Warnings', 'A Storm Fort’s chain lightning', 'Its gas feels its way from you to whoever is near, then lightning runs all of it', 3.4, [[0, 'gasFeels', 2.25], [2.25, 'chainRuns']]),
     twice('Enemy fire', 'A Storm Fort’s arc striking', 'An arc crosses the lane inside its ring', 'boltStrikes', true),
     twice('Warnings', 'A Storm Fort’s spear gun glinting', 'A spear gun is on you and about to fire', 'gunGlints'),
     twice('Enemy fire', 'A Storm Fort’s dart leaving', 'A spear gun fires its dart, the wire running out after it', 'dartFlies'),

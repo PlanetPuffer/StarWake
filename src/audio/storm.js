@@ -8,6 +8,21 @@ export const STORM_SOUNDS = Object.freeze({
     k.burst(t, seconds, 0.2, 'bandpass', 1700, 4200, out, { q: 1.1, a: 0.12 });
     k.burst(t, seconds * 0.5, 0.14, 'lowpass', 900, 260, out, { deep: true, a: 0.03 });
     k.tone('triangle', 160, 420, t + seconds * 0.5, seconds * 0.5, 0.035, out, { a: seconds * 0.45 }); } },
+  /** Gas that feels its way on, `seconds` of it: the hiss, and from halfway small ticks that find one after another, each higher. */
+  gasFeels: { bus: 'warn', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {
+    k.burst(t, seconds, 0.17, 'bandpass', 1500, 3600, out, { q: 1.4, a: 0.12 });
+    k.burst(t, seconds * 0.5, 0.12, 'lowpass', 900, 260, out, { deep: true, a: 0.03 });
+    for (let i = 0; i < 6; i++) {
+      const at = t + seconds * (0.4 + 0.09 * i);
+      k.burst(at, 0.03, 0.15, 'bandpass', 2200 + 420 * i, 1600, out, { q: 2.5 });
+      k.tone('triangle', 300 + 70 * i, 340 + 80 * i, at, 0.09, 0.05, out, { a: 0.01 });
+    } } },
+  /** A chain running: a crack for each it takes, one on the next's heels, and one low knock under them all. */
+  chainRuns: { bus: 'blasts', takes: 0, dur: 0.95, play(k, t, out) {
+    for (let i = 0; i < 4; i++) k.burst(t + 0.055 * i, 0.05, 0.42 - 0.06 * i, 'bandpass', 2700 + 450 * i, 1000, out, { q: 0.8 });
+    crackle(k, t + 0.04, 0.5, 14, 0.15, out, 3300);
+    k.burst(t, 0.9, 0.18, 'lowpass', 1200, 90, out, { deep: true });
+    k.tone('thump', 94, 36, t, 0.45, 0.28, out, { slide: 0.2 }); } },
   /** Lightning down the gas: one hard crack with a low knock under it; an arc's (`small`) is the crack alone. */
   boltStrikes: { bus: 'blasts', takes: 1, dur: (small) => (small ? 0.35 : 0.9), play(k, t, out, small) {
     k.burst(t, 0.06, small ? 0.4 : 0.5, 'bandpass', 3000, 900, out, { q: 0.7 });
@@ -108,7 +123,7 @@ export const STORM_SOUNDS = Object.freeze({
     k.burst(t, seconds, 0.32, 'bandpass', 500, 4600, out, { q: 1, a: seconds * 0.9 });
     crackle(k, t + seconds * 0.45, seconds * 0.5, 14, 0.09, out, 3600); } },
   /** The great strike: the whole cloud at once, then thunder for seconds. */
-  greatStrike: { bus: 'blasts', takes: 0, dur: 4.8, duck: 'big', hold: 1.5, play(k, t, out) {
+  greatStrike: { bus: 'blasts', takes: 0, dur: 4.66, duck: 'big', hold: 1.5, play(k, t, out) {
     k.burst(t, 0.1, 0.6, 'bandpass', 4200, 700, out, { q: 0.5 });
     crackle(k, t + 0.02, 0.9, 26, 0.18, out, 3000);
     k.tone('thump', 96, 22, t, 1.3, 0.5, out, { slide: 0.4 });

@@ -1,5 +1,5 @@
 // The ways to beat a Storm Fort (not a test file itself; docs/superpowers/specs/2026-12-25-storm-fort-design.md §3), each flown to
-// the end by one pilot who gets out of the way of what is thrown at it as fightkit.js's ace does, with its own hull. Read by
+// the end by one pilot who gets out of the way of what is thrown at it as fightkit.js's ace does (stormhands.js), with its own hull. Read by
 // tests/stormways.test.js and tests/tools/stormfight.mjs.
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
@@ -11,9 +11,9 @@ import { shipStats } from '../src/sim/progress.js';
 import { difficulty } from '../src/sim/run.js';
 import { inBubble } from '../src/sim/stormfortfight.js';
 import { createSim } from '../src/sim/world.js';
-import { LIGHTER, LOADOUTS } from './bosstimekit.js';
-import { dodgeStorm } from './fightkit.js';
+import { LIGHTER, LOADOUTS, loadFights } from './bosstimekit.js';
 import { DT, controls, landed } from './simkit.js';
+import { dodgeStorm } from './stormhands.js';
 
 const NEAR = 70, CLEAR = 300;    // it breaks off its run this near the hull, and comes round again this far off…
 const LEAVES = 2.6;              // …or after this long
@@ -117,4 +117,26 @@ export function flyStorm(way, { name = 'stock', sector = 4, seed = 1, limit = 24
     had = me.dmg.hull + me.dmg.shield;
   }
   return { ...out, time: boss.alive ? Infinity : sim.time, left: boss.alive ? boss.dmg.hull / boss.dmg.hullMax : 0, for: sim.time };
+}
+
+const { fight } = await loadFights((path) => import(`../src/${path}`));
+/** What a Storm Fort does in its fight, each from what is on its mind as it strikes. */
+const STRIKES = {
+  dart: (ai) => ai.spears.some((s) => s.mode === 'fly'), bolt: (ai) => ai.bolts.some((b) => b.to), wall: (ai) => ai.walls.length > 0, surge: (ai) => ai.surge?.t > 0,
+  chain: (ai) => ai.chains.some((c) => c.to), strike: (ai) => ai.thunder?.strikes.some((s) => s.struck && !s.great), great: (ai) => ai.thunder?.strikes.some((s) => s.struck && s.great),
+};
+/**
+ * A Storm Fort fought straight at its hull by the pilot of bosstimekit.js with loadout `name`: `{ time, died, left, taken, marks (seconds till its hull is
+ * at 2/3, 1/3 and 1/8), first (seconds from the start till each of STRIKES has first come, by its name) }`. `misses`: the share of attacks it is too late for, all of them if null.
+ */
+export function strongFight(name, { sector = 12, seed = 1, misses = null, mortal = false } = {}) {
+  const marks = [], first = {}, at = [2 / 3, 1 / 3, 1 / 8];
+  let from = null;
+  const fought = fight('stormfort', name, { sector, seed, misses, mortal, watch: (sim, boss, t, { fires }) => {
+    if (fires) from ??= t;
+    const share = boss.dmg.hull / boss.dmg.hullMax;
+    while (marks.length < 3 && share <= at[marks.length] + 1e-6) marks.push(t - from);
+    for (const what in STRIKES) if (!(what in first) && STRIKES[what](boss.ai)) first[what] = t;
+  } });
+  return { ...fought, marks, first };
 }

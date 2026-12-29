@@ -194,6 +194,7 @@ const GUARDS_LOST = Object.freeze({ shieldplate: 'OUR CAPITAL LOST A SHIELD PLAT
 /** What a Storm Fort's doings mean, each said once a fight, as it first comes at you. */
 const STORM_FIRST = Object.freeze({
   gas: 'LAYING GAS · LIGHTNING FOLLOWS IT',
+  feel: 'THAT GAS IS FEELING FOR SHIPS · SPREAD OUT, OR PUT A ROCK IN ITS WAY',
   speared: 'WIRED TO IT · PULL TILL IT SNAPS, OR SHOOT THE GUN',
   wall: "RODS OUT AHEAD OF YOU · THAT'LL BE A WALL",
   spin: "ITS RING'S SPINNING UP · GO OVER IT OR UNDER IT",
@@ -203,7 +204,7 @@ const STORM_FIRST = Object.freeze({
   inside: 'UNDER ITS BUBBLE · FULL DAMAGE IN HERE',
 });
 /** …and what of its is on a wingman. */
-const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL', gather: 'THE GREAT STRIKE' });
+const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', feel: 'CHAIN LIGHTNING', wall: 'WALL', gather: 'THE GREAT STRIKE' });
 
 /** What each of the Gate's attacks asks of you, the first time it comes. */
 const GATE_FIRST = {

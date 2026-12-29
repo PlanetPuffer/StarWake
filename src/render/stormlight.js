@@ -1,11 +1,12 @@
 // What a Storm Fort throws, drawn (docs/superpowers/specs/2026-12-25-storm-fort-design.md): its darts on their wires, the
-// gas it lays and the lightning that runs down it, its balls of lightning; its walls and its surge are stormwalls.js's, its bubble stormbubble.js's. All of the light is one draw of quads whose
+// gas it lays and the lightning that runs down it, its chains, its balls of lightning; its walls and its surge are stormwalls.js's, its bubble stormbubble.js's. All of the light is one draw of quads whose
 // buffers are made once, laid anew each frame from the sim's own state (sim/stormfortfight.js) and turned to the eye by the
 // shader; a dart is a model of the ship kit's. Nothing it draws covers the screen, and a bolt flashes once.
 import * as THREE from 'three';
 import { CROWN_HEADS, SPIRE_HEAD, UNIT, dart } from '../gen/warships/stormfort.js';
 import { createKit } from '../gen/shipkit/kit.js';
 import { BALL, BUBBLE, PULSE, SPEAR, headOf } from '../sim/stormfortfight.js';
+import { CHAIN } from '../sim/stormchain.js';
 import { THUNDER } from '../sim/stormcloud.js';
 import { gunPoint } from '../sim/pivots.js';
 import { assembleKitShip } from './kitship.js';
@@ -21,7 +22,7 @@ const FORK_POINTS = (TWIG + 1) + TWIGS * (SPRIG + 1), POINTS = KINKS + 1 + FORKS
 const BOLTS = 6;       // struck and still seen at once
 const WIRE = 20;
 const WAVES = 10;
-const POOL = 15;       // the gas gathers this wide where it ends
+const POOL = 15, CATCHES = 30; // the gas gathers this wide where it ends, a chain's, that takes whoever is near it
 const KEEP_HEADS = [...CROWN_HEADS, SPIRE_HEAD];
 const BLAST = 60;      // puffs of gas in a pulse
 const BALL_LOOK = 7;   // half as wide as a ball of lightning is drawn
@@ -272,9 +273,9 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     ribbon(wire, 0, 8, 0.07, light, { most: 1.5 });
   }
 
-  /** Bolt or arc `b`: its gas on its way and where it ends, its coil's head as it charges; then its lightning, once. */
+  /** Bolt, arc or chain `b`: its gas on its way and where it ends, its coil's head as it charges; then its lightning, once. */
   function bolt(b, time) {
-    const seed = b.serial * 13 + 1, before = -b.t, laid = b.of.grow + b.hold;
+    const seed = b.serial * 13 + 1, before = -b.t, laid = b.of.grow + b.hold, pool = b.of === CHAIN ? CATCHES : POOL;
     if (before > laid) return; // the last phase's second waits its turn
     if (!b.to) {
       const grown = Math.min(1, (laid - before) / (0.6 * b.of.grow)), held = Math.max(0, 1 - before / b.hold), n = Math.max(1, Math.round(WAY * grown));
@@ -283,8 +284,8 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       ribbon(way, 0, n, 0.06, 0.12 + 0.5 * held, { most: 1.2 });
       glow(b.from, 12 + 14 * held, 0.5 + 0.8 * held);
       if (grown === 1) for (let i = 0; i < 4; i++) { // where it will strike
-        _p.set(rnd(seed, 200 + i) - 0.5, rnd(seed, 210 + i) - 0.5, rnd(seed, 220 + i) - 0.5).multiplyScalar(POOL * 0.8).add(b.mark);
-        glow(_p, POOL * (0.7 + 0.5 * held), 0.35 + 0.3 * held, i / 4);
+        _p.set(rnd(seed, 200 + i) - 0.5, rnd(seed, 210 + i) - 0.5, rnd(seed, 220 + i) - 0.5).multiplyScalar(pool * 0.8).add(b.mark);
+        glow(_p, pool * (0.7 + 0.5 * held), 0.35 + 0.3 * held, i / 4);
       }
       return;
     }
@@ -306,6 +307,39 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     glow(b.from, 26, 1.1 * light);
     glow(b.to, 30, 1.2 * light);
     glow(b.to, 11, 1.2 * light);
+  }
+
+  /** Where chain `c` runs on to from its end: threads of gas feeling their way from ship to ship and rock to rock, brighter till it strikes; then its lightning. */
+  function chain(c, time, placeOf) {
+    const lit = c.to !== null, held = Math.max(0, Math.min(1, 1 + c.t / c.hold)), soft = calm();
+    const light = lit ? Math.max(0, 1 - c.t / CHAIN.fades) ** 1.6 * (soft ? 0.6 * Math.min(1, c.t / EASE) : 1) : 0;
+    _y.copy(c.end);
+    for (let i = 0; i < c.n; i++) {
+      const { at, who } = c.links[i], seed = c.serial * 17 + i;
+      _p.copy(who && !lit ? placeOf(who).position : at);
+      if (lit) {
+        _y.toArray(piece, 0);
+        _p.toArray(piece, CRACKS * 3);
+        kink(piece, 0, CRACKS, 0.17, seed);
+        ribbon(piece, 0, CRACKS, 0.6, light * (0.9 + 0.5 * rnd(seed, 3)), { most: 3.4 });
+        fork(piece, 6 + Math.floor(rnd(seed, 7) * 18), CRACKS + 1, 8, _y.distanceTo(_p) * 0.35, seed + 5);
+        ribbon(piece, CRACKS + 1, 8, 0.25, (u) => light * 0.5 * (1 - u), { wide1: 0.05, most: 1.6 });
+        glow(_p, 24, light);
+        if (who) for (let k = 0; k < 4; k++) crawl(_p, 4, seed * 4 + k + Math.floor(time * (soft ? 3 : 9)) * 5, 0.8 * light);
+      } else {
+        const come = Math.min(1, Math.max(0, (c.t + CHAIN.grow + c.hold) / 0.4 - 0.7 * i)); // one after another
+        for (let k = 0; k <= PIECE; k++) {
+          const u = k / PIECE, sway = 5 * Math.min(1, u * 4, (1 - u) * 4);
+          _a.copy(_y).lerp(_p, u * come);
+          _a.x += sway * Math.sin(u * 9 + time * 3.1 + seed); _a.y += sway * Math.sin(u * 7 - time * 2.7 + i * 2); _a.z += sway * Math.cos(u * 8 + time * 2.3 + i * 3);
+          _a.toArray(piece, k * 3);
+        }
+        ribbon(piece, 0, PIECE, 4 + 2 * held, come * (0.6 + 1.1 * held), { kind: WAY_LAID });
+        ribbon(piece, 0, PIECE, 0.09, come * (0.15 + 0.5 * held), { most: 1.4 });
+        glow(_p, 10 + 6 * held, come * (0.3 + 0.5 * held));
+      }
+      _y.copy(_p);
+    }
   }
 
   /** Ball of lightning `o`: gas with lightning caught in it, shedding some behind it. */
@@ -398,6 +432,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       if (!mesh) build();
       for (let i = 0; i < storm.ai.spears.length; i++) spear(storm, storm.ai.spears[i], i, time, lag, placeOf);
       for (const b of storm.ai.bolts) bolt(b, time);
+      for (const c of storm.ai.chains) { bolt(c, time); chain(c, time, placeOf); }
       sim.ordnance.forEachActive((o) => { if (o.ball) ball(o, time, lag); });
       const { thunder } = storm.ai;
       if (thunder) {

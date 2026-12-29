@@ -3,7 +3,9 @@
 // tests/tools/bossfights.mjs.
 import { Vector3 } from 'three';
 import { createEye, landedOn } from './eyekit.js';
+import { createRng } from '../src/core/rng.js';
 import { offTheSound } from './organkit.js';
+import { dodgeStorm } from './stormhands.js';
 
 /** The gap the pilot closes to, off the hull it shoots (less for a gun that reaches less, see STAND)… */
 const HOLD = 380;
@@ -178,7 +180,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
    * `first`: a role of its parts, shot off it before all else.
    * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `share`: what part of every
    * hit lands, for a pilot who dodges the rest (the scripted one never does), shots off a boss's mirrors too. `misses`: it does get out of an
-   * Organ's sound, but for this share of them it never notices (organkit.js); `amos`: the old guard is called to help with the first shot (guardhelp.js); a `mortal` ship's `left` is the share of its hull it ends with. `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t, doing)` each step; `doing`: whether it was getting `out` of a sound's way, breaking `away`, or firing (`fires`).
+   * Organ's sound, and out of what a Storm Fort throws, but for this share of them it never notices (organkit.js, stormhands.js); `amos`: the old guard is called to help with the first shot (guardhelp.js); a `mortal` ship's `left` is the share of its hull it ends with. `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t, doing)` each step; `doing`: whether it was getting `out` of a sound's way, breaking `away`, or firing (`fires`).
    */
   function fight(role, name, opts) {
     // A mirrored shot carries your own damage, not the sector's, so its part of `share` is taken off the mirror.
@@ -207,6 +209,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     const hold = Math.min(HOLD, STAND * reach), near = misses === null ? Math.min(NEAR, 0.6 * hold) : ROOM * hold, clear = Math.min(CLEAR, 0.9 * hold);
     const guarded = guardsNow(boss).length > 0;
     const mind = { slot: 0, held: false, heldFor: 0, away: 0, press: 0, stale: 0, left: Infinity, on: null, side: 1, come: false };
+    const late = createRng(seed).fork('late'), storm = { slow: () => late.next() < misses }; // what they see of a Storm Fort's
     const eye = createEye('average'); // into the dark after one that hides, by what a person can make out of it
     let first = -1, taken = 0, hitAt = null;
     for (let i = 0; ; i++) {
@@ -239,8 +242,10 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       mind.come = come;
       if (come) comeRound(boss, target, f, gap, _aim);
       const out = misses !== null && boss.role === 'organ' ? offTheSound(sim, boss, mind, dt, { hears: HEARS, stays: STAYS, misses, seed }) : null;
+      const dodge = misses !== null && boss.role === 'stormfort' ? dodgeStorm(sim, boss, storm) : null;
       if (out && gap < clear) out.add(offHull(boss, f.position, _to)).normalize();
-      if (first < 0 && fire && !come && !out) first = t;
+      const shoots = fire && !come && !out && !dodge;
+      if (first < 0 && shoots) first = t;
       if (amos && first >= 0 && !sim.guardHelp.carried.lamp.came) { // he is called as the fight begins, by a hull that is low for that step alone
         const whole = d.hull;
         d.hull = 0.2 * d.hullMax;
@@ -250,11 +255,11 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       const before = d.hull + d.shield;
       sim.step(dt, {
         aimDir: out ?? (away ? round(f, _aim, mind.side) : _aim), aimUp: flight.upOf(f.quaternion, _to), throttle: out || away || come || gap > hold ? 1 : -1, boost: come,
-        fire: fire && !come && !out, modules: [first >= 0], ...second,
+        ...(dodge && { aimDir: dodge.aimDir, throttle: dodge.throttle, boost: dodge.boost }), fire: shoots, modules: [first >= 0], ...second,
       });
       taken += Math.max(0, before - d.hull - d.shield);
       hitAt = landedOn(boss, sim.drainEvents());
-      watch?.(sim, boss, t, { out: !!out, away: !out && away, fires: fire && !come && !out });
+      watch?.(sim, boss, t, { out: !!(out || dodge), away: !out && !dodge && away, fires: shoots });
       if (!me.alive) return { time: Infinity, taken, guarded, died: true };
       if (!boss.alive) return { time: t - Math.max(first, 0) + dt, taken, guarded, left: d.hull / d.hullMax };
     }
