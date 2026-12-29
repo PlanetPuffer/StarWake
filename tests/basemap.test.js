@@ -802,3 +802,15 @@ test('the trade port is bought, improved to V and fixed from its own place at th
   hit.clickOn([...hit.map.el.querySelectorAll('.bm-do')].find((b) => /^Fix(?! all)/.test(b.textContent)));
   assert.deepEqual(hit.progress.base.port, { level: 5 });
 });
+
+test('a key on a vehicle’s row does what is the vehicle’s, never what is its Garage’s', () => {
+  const v = (id, more = {}) => ({ id, make: 'compact', level: 1, ...more }), garage = (more = {}) => ({ ...newBase(), lots: { l10: { id: 'garage', level: 2, bay: 2, ...more } }, vehicles: [v('tank'), v('rack', { broken: true })] });
+  for (const [base, at, keys] of [[garage({ broken: true }), 'veh1', 'ssf'], [garage({ broken: true }), 'veh0', 'fs'], [garage(), 'veh1', 'ss']]) {
+    const s = opened(50000, { base });
+    s.clickOn(s.at('l10'));
+    s.clickOn(s.q(`[data-go="${at}"]`));
+    for (const k of keys) s.key(k);
+    assert.deepEqual(s.progress.base.lots, base.lots, `${at}: ${keys}`);
+    assert.ok(s.acts.every((act) => act.at === at), JSON.stringify(s.acts));
+  }
+});

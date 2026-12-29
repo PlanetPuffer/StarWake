@@ -4,7 +4,7 @@
 // squad on the ground is stopped by the base by itself, and may break something first; while you are below, a dropship above crosses by the clock and
 // comes down before you. Every draw here is on a fork named by the squad or the shot, never by when you crossed. What settles so is never paid.
 import { createRng } from '../core/rng.js';
-import { WAYS } from '../gen/baseplan.js';
+import { wayNumber } from '../gen/baseplan.js';
 import { breakAt, fall, onDuty } from './base.js';
 import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOrder, postFor, postLost, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
@@ -189,7 +189,7 @@ export function standsAgain({ t, stood, rigs }, { guns, standing, domes }) {
 /** s that `ship` has been at the tower left alone (basefight.js towerFire), or null where it is not at it. */
 export const standsAt = ({ atTower, spottedAt = -Infinity }, now) => (atTower === undefined ? null : now - Math.max(atTower, spottedAt));
 /** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts, stands (s at the tower's foot with none of you at it, or null), legs (a stalker's: those `off` it, what each `took` and `by` whom, or null) }`; `now`: the sim's time. */
-export const vehicleKept = (v, now) => ({ stands: standsAt(v.ship, now), kind: v.kind, i: v.i, way: WAYS.indexOf(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts, legs: v.walker ? { off: [...v.walker.off], took: [...v.walker.took], by: v.walker.by } : null });
+export const vehicleKept = (v, now) => ({ stands: standsAt(v.ship, now), kind: v.kind, i: v.i, way: wayNumber(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts, legs: v.walker ? { off: [...v.walker.off], took: [...v.walker.took], by: v.walker.by } : null });
 
 /** A raider for the record (`above`: it came there, as they are over the planet, baseraiders.js asRaider; `fromBelow`: it only followed you there), and `e` made as it was. */
 export const raiderKept = (e) => ({ role: e.role, above: Boolean(e.raider) && !e.fromBelow, ...sharesOf(e) });

@@ -6,6 +6,8 @@ import { createRng } from '../../core/rng.js';
 import { FILL, HALLS, LEVEL, LOTS, OUTPOSTS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { lift, spout } from './cliff.js';
+import { GARAGE, HALL, garageAt, hallEnd, liftAt } from '../../gen/garageplan.js';
+import { GARAGE_HIGH, garage } from './garage.js';
 import { berthsIn } from './parked.js';
 import { farGuns, outpost } from './outpost.js';
 import { cranes, port } from './port.js';
@@ -36,6 +38,7 @@ export function piecesOf(state) {
     town: { homes, reach },
     yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside') },
     fill: { owned },
+    garage: lots[GARAGE.id] ? { level: lots[GARAGE.id].level, bay: lots[GARAGE.id].bay ?? 1, broken: Boolean(lots[GARAGE.id].broken), mending: Boolean(lots[GARAGE.id].mending) } : null,
     outside: { outside: stands('outside'), strip: stands('strip'), berths },
     ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), mending: Boolean(walls[id]?.mending), on: spots[`w${id}`] ?? null }])),
     ...Object.fromEntries(OUTPOSTS.map(({ id }) => [`post${id}`, state.posts?.[id] ?? null])),
@@ -63,6 +66,7 @@ const DRAW = {
     SPOTS.filter((s) => s.zone === 'inside').forEach((s, i) => stand(c, s, inside[i], i));
    
   },
+  garage(c, has) { if (has) garageLot(c, has); },
   outside(c, { outside, strip, berths }) {
     for (const [zone, on] of Object.entries({ outside, strip })) SPOTS.filter((s) => s.zone === zone).forEach((s, i) => stand(c, s, on[i], i + 8));
     berths.forEach((b) => atBerth(c, b));
@@ -103,6 +107,27 @@ function building(c, { x, z, yaw }, thing, i) {
   c.burns.push([x, LEVEL + 5, z, 40]);
   if (thing.mending) within(c, [x, LEVEL + 3, z], yaw, () => scaffold(c, [40, Math.min(26, h * 0.8), 33]));
   else { c.smoke.push([x, LEVEL + 8, z, 1.7]); c.fires.push([x + 5, LEVEL + 6, z + 4, 5]); }
+}
+/** The Garage on its own lot by the west gate; broken, a torn shell of itself with its lift down. */
+function garageLot(c, { level, bay, broken, mending }) {
+  const { x, z, yaw } = GARAGE, from = c.s.mark(), lit = c.glow.mark(), leaves = c.vines.mark(), mid = (hallEnd(level) - 22) / 2, h = GARAGE_HIGH[level - 1], lift = liftAt(level);
+  within(c, [x, LEVEL + 0.3, z], yaw, () => garage(c, level, bay));
+  if (!broken) return;
+  const none = () => -1e6, at = (a, b) => garageAt([a, b]);
+  // Its back wall, its two ends and its watch tower stand yet, torn off at uneven heights; what those walls held up between them is down: a floor kept there would hang on nothing.
+  const x1 = hallEnd(level), torn = (p, q) => 0.5 + 0.34 * Math.sin(p * 0.31 + 1.3) * Math.cos(q * 0.27 + 0.4) + 0.12 * Math.sin(p * 0.9 + q * 0.7);
+  c.s.wreck(from, (p, q) => {
+    const dx = p - x, dz = q - z, a = dx * Math.cos(yaw) - dz * Math.sin(yaw), b = dx * Math.sin(yaw) + dz * Math.cos(yaw), t = torn(p, q);
+    if (a < HALL.x && b < -6) return LEVEL + 6 + h * 0.6 * t; // the tower
+    if (b < HALL.back + 2.4 && a < x1 + 3) return LEVEL + 4 + h * 0.72 * t;
+    if (b < HALL.front - 1 && (Math.abs(a - HALL.x + 1.5) < 2.6 || Math.abs(a - x1 - 1.5) < 2.6)) return LEVEL + 4 + h * 0.6 * t;
+    return LEVEL + 3 + (a > lift.x + 16 ? 5 : a > x1 + 5 ? 15 : 11.5) * t; // the piers, the ramp and the gantry's legs; the crane's hook is down
+  }); c.glow.wreck(lit, none); c.vines.wreck(leaves, none);
+  for (const [k, [a, b, R]] of [[mid, 6, 12], [mid - 13, -4, 9], [mid + 14, 2, 10], [lift.x, lift.z, 8]].entries()) { const [p, q] = at(a, b); rubble(c, [p, LEVEL + 2.6, q], R, 4.5 + 3 * hash(k, 5), k + 50); }
+  const [p, q] = at(mid, -4), [u, v] = at(lift.x - 8, 0);
+  c.burns.push([p, LEVEL + 5, q, 40], [u, LEVEL + 4, v, 24]);
+  if (mending) within(c, [p, LEVEL + 2.5, q], yaw, () => scaffold(c, [44, Math.min(23, h * 0.8), 30]));
+  else { const [k, m] = at(mid + 9, 3); c.smoke.push([p, LEVEL + 9, q, 1.7], [u, LEVEL + 5, v, 0.8]); c.fires.push([k, LEVEL + 6, m, 6]); }
 }
 /** Before a ship at home as many lamps as its level; where a broken one stands, soot and a thin smoke; what the yard is on, in scaffolding. */
 function atBerth(c, { berth: { at: [x, y, z], yaw }, level, broken, mending }) {

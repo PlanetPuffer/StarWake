@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { inOneGo } from '../src/core/steps.js';
-import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, OUTPOSTS, PADS, PLATES, POST_FLOOR, SPOTS, STRIP, STRIP_DECK, bare, brink, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
+import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, OUTPOSTS, PADS, PLATES, POST_FLOOR, SPOTS, STRIP, STRIP_DECK, WAYS_BY_GARAGE, bare, brink, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
+import { laneFor } from '../src/sim/basevehicles.js';
 import { levelStands } from '../src/sim/base.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
@@ -35,7 +36,7 @@ function standing(state) {
   m.finish();
   plants.terraces(shade.top, landings(state, shade.top));
   plants.round({});
-  plants.round(state.posts);
+  plants.round(state.posts, 'l10' in state.lots);
   const trees = [], [near, , wild, , town] = plants.group.children, at = new THREE.Matrix4(), size = new THREE.Vector3(), foot = new THREE.Vector3(), q = new THREE.Quaternion();
   for (const mesh of [near, wild, town]) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, at); at.decompose(foot, q, size); if (mesh !== wild || (Math.hypot(foot.x + 80, foot.z - 420) < 150)) trees.push([...foot.toArray(), size.x, size.y]); }
   return { pieces: [...pieces.filter(([name]) => name !== 'cranes'), ...ships], m, sky, // (the port's cranes stand only while nothing moves)
@@ -301,6 +302,11 @@ test('its places in the picture are the way it was given, to half a unit', () =>
 /** What of `life` is drawn, by name. */
 const seen = (life) => { const out = []; life.object.traverseVisible((o) => { if (o.name) out.push(o.name); }); return out; };
 
+test('with a Garage no tree stands in the way their vehicles take round it; without one the trees there stand', () => {
+  const lanes = [['tank', 0], ['tank', 1], ['flaktank', 2]].flatMap(([kind, i]) => { const { points, breach } = laneFor(9, kind, i, false, WAYS_BY_GARAGE); return points.slice(breach); });
+  const inLane = (state) => stood(state).trees.filter(([x, , z]) => lanes.some((p) => Math.hypot(p.x - x, p.z - z) < 7)).length;
+  assert.deepEqual([inLane(BASE_STATES.garage3), inLane(BASE_STATES.full) > 0], [0, true]);
+});
 test('the glows are drawn by night only; none in a fight, and on Low nothing is made till it is High', () => {
   const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, { top } = stood(BASE_STATES.full), fog = { color: new THREE.Color(), near: 700, far: 2150 };
   const drawn = (state, quality, lamps) => { life.show(state, [[0, 210, 0, 1, '#ffffff', 0]], top); inOneGo(life.laying(quality)); life.update(1, eye, quality, lamps, fog, 900); return seen(life); };

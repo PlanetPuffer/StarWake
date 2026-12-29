@@ -52,7 +52,7 @@ test('take-offs are counted while the comms still teach them, and no further', (
 
 test('every price: a defence at 1, 1.5 and 3 times its first; buildings, wall, armour and ships as listed', () => {
   assert.deepEqual(DEFENCES, { flak: 300, fieldgun: 400, popup: 500, pointdef: 500, smokegun: 500, mortar: 600, repairrig: 800, rocketcarrier: 900, battery: 900, flakbattery: 1000, beamtower: 1400, generator: 3000 });
-  assert.deepEqual(BUILDINGS, { homes: [800, 4000, 12000], hangar: [3000, 12000, 36000], power: [1500, 5000, 13000], workshop: [1200, 4000, 10000], radar: [800, 3000, 8000], builders: [1500, 5000, 12000], gunnery: [1500, 5000, 13000], beacon: [2000, 6000, 14000], medical: [1000, 3500, 9000] });
+  assert.deepEqual(BUILDINGS, { homes: [800, 4000, 12000], hangar: [3000, 12000, 36000], power: [1500, 5000, 13000], workshop: [1200, 4000, 10000], radar: [800, 3000, 8000], builders: [1500, 5000, 12000], gunnery: [1500, 5000, 13000], beacon: [2000, 6000, 14000], medical: [1000, 3500, 9000], garage: [2000, 7000, 18000] });
   const b = built();
   assert.deepEqual([price(b, buy('o1', 'mortar')), price(run(b, buy('o1', 'mortar')).base, up('o1')), price(run(b, buy('o1', 'mortar'), up('o1')).base, up('o1'))], [600, 900, 1800]);
   assert.deepEqual(why(run(b, buy('o1', 'mortar'), up('o1'), up('o1')).base, up('o1')), { most: true });

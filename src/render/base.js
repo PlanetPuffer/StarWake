@@ -4,7 +4,8 @@
 //
 // A state is what the save says of the base, and how it is seen:
 //   spots  { w3: { id: 'flak', level: 2, broken: true }, … }   by spot
-//   lots   { l1: { id: 'homes', level: 1, broken, mending }, … }   by lot; `mending`: in scaffolding
+//   lots   { l1: { id: 'homes', level: 1, broken, mending }, … }   by lot; `mending`: in scaffolding; the Garage's own is l10, `bay` its repair bay's level
+//   vehicles  [{ id: 'tank', make: 'compact', level: 2, ready, hull, broken }, …]   the Garage's, in their line: `ready` those that stand so, `hull` what is left of a hurt one's; none unless given
 //   walls  { 3: { level: 1, broken }, … }   by section; a missing one is a low bank
 //   tower  { hurt }   burnt and in scaffolding
 //   store  [{ id: 'flak', level: 1 }, …]   its defences that do not stand: the town grows by them too
@@ -18,6 +19,7 @@ import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { HOME } from '../gen/homesystem.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, OUTPOSTS, SPOTS, STANDS, STAND_X, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
+import { GARAGE } from '../gen/garageplan.js';
 import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { planShip } from '../gen/shipplan.js';
@@ -25,6 +27,7 @@ import { createTerrain } from '../gen/terrain.js';
 import { drawFar, drawPiece, isPost, piecesOf } from './base/build.js';
 import { createGroundPicture, groundShape } from './base/ground.js';
 import { createLife } from './base/life.js';
+import { garaged, parkedVehicle } from './base/garaged.js';
 import { createStripLamps, gunsNear } from './base/outpost.js';
 import { landings } from './base/traffic.js';
 import { createPlants } from './base/plants.js';
@@ -214,7 +217,7 @@ export function* buildBase(gfx, clock) {
     if (!kept || !state.fight) kept = landings(state, shade.top); // (none fly in a fight: where they came down is left as it was)
     yield;
     plants.terraces(shade.top, kept);
-    plants.round(state.posts);
+    plants.round(state.posts, Boolean(state.lots[GARAGE.id]));
     picture.heights.needsUpdate = true;
     yield;
     life.show(state, all('lamps'), shade.top);
@@ -238,6 +241,7 @@ export function* buildBase(gfx, clock) {
       works.add(gun);
       yield;
     }
+    for (const [i, v] of garaged(state).entries()) { works.add(parkedVehicle(v, i)); yield; }
     const berths = JSON.stringify(parkedIn(state)), here = state.fight && stood ? stood : atHome(state); // (those that fly are not drawn at their berths too)
     if (berths !== parked?.of) {
       const made = yield* createParked(state);
