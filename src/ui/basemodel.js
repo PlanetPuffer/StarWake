@@ -1,7 +1,7 @@
 // What the build map of your base says (the home-planet design's §3), apart from the page: the places on the map, the one
 // panel for what is picked, the words, and which place an arrow key goes to. Pure; ui/basemap.js draws it.
 import { LOTS, OUTPOSTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
-import { BASE_NAME, BEACON_SHIPS, BUILDINGS, DEFENCES, MEDICAL, PORT_PAYS, PORT_PRICES, POST_PRICES, SATELLITE, SAT_PRICES, SCHOOL, SHIP_PRICES, SPOT_AT, WORKSHOP_OFF, YARD_EVERY, ZONES, allowed, allowsAt, breakAt, countOf, dutyPlaces, fixAll, keysOf, levelStands, movesFor, onDuty, placeOf, postKey, portPays, sellsFor, thingAt, tryAct, yardWork } from '../sim/base.js';
+import { BASE_NAME, BEACON_SHIPS, BUILDINGS, DEFENCES, MEDICAL, PORT_PAYS, PORT_PRICES, POST_PRICES, SAT_PRICES, SCHOOL, SHIP_PRICES, SPOT_AT, WORKSHOP_OFF, YARD_EVERY, ZONES, allowed, allowsAt, breakAt, countOf, dutyPlaces, fixAll, keysOf, levelStands, movesFor, onDuty, placeOf, postKey, portPays, sellsFor, thingAt, tryAct, yardWork } from '../sim/base.js';
 import { GUNS } from '../sim/baseguns.js';
 import { UP_MOST } from '../sim/baseships.js';
 import { STAND_HULL } from '../sim/basestands.js';
@@ -38,7 +38,7 @@ export const THINGS = Object.freeze({
   wall: ['Wall', 'Stops vehicles and their shots. Never yours.'],
   port: ['Trade port', 'Pays for every sector you clear.'],
   post: ['Outpost', 'Looks after its own side.'],
-  sat: ['Satellite', 'Warns your ships and repairs them, high over Cairn.'],
+  sat: ['Satellite', 'Warns your ships and repairs them in an attack in space.'],
   tower: ['Tower armour', 'If the tower falls while you fight there, the run is over.'],
 });
 const ZONE_WORDS = Object.freeze({ inside: 'Inside the wall', wall: 'On the wall', outside: 'Outside the wall', strip: 'By the strip' });
@@ -300,7 +300,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
     return { ...panel, title: `Move the ${nameOf(base, move)}`, sub: 'Pick a lit spot. Esc keeps it where it is.', line: taken ? 'On a dashed one, the gun there goes into the store.' : '' };
   }
   if (!pick) {
-    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming${foe.both ? ', above and below' : ''}. ${foe.drops ? `${foe.drops} dropships.` : ''}${foe.post ? ` They will go for the ${foe.post} outpost.` : ''}`.trim(), note: 'Esc goes back to the choices.' };
+    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming${foe.both ? ', above and below' : ''}. ${foe.drops ? `${foe.drops} dropships.` : ''}${foe.post ? ` They will go for the ${foe.post} outpost.` : ''}${foe.sat ? ' Their cruiser goes for the satellite first.' : ''}`.trim(), note: 'Esc goes back to the choices.' };
     const broken = keysOf(base).filter((at) => placeOf(at) !== 'store' && thingAt(base, at).broken);
     const stored = inStore(base).map(({ at, t, all, next }) => ownRow(base, at, t, { all, next, go: at, btn: rowFix(progress, at, readOnly) }));
     return {
@@ -438,7 +438,7 @@ export function baseMapModel(progress, asked = {}, { readOnly = false, foe = nul
       yard: yardLine(base),
       fixAll: !readOnly && every.keys.length ? { act: { do: 'fixAll' }, label: 'Fix all', price: scoreText(every.cost), short: !some.ok, why: some.ok ? '' : whyText(some.why), ok: some.ok } : null,
     },
-    places: [...spots, ...lots, place('tower', 0, 0, 'tower', base, ui, lit), place('port', ...PORT_AT, 'port', base, ui, lit), ...POSTS_AT.map(({ at, x, z, out }) => ({ ...place(at, x, z, 'post', base, ui, lit), out })), ...(SATELLITE.forSale ? [place('sat', ...SAT_AT, 'sat', base, ui, lit)] : []), shipsPlace(base, ui)], walls, panel: panelOf(progress, ui, readOnly, foe),
+    places: [...spots, ...lots, place('tower', 0, 0, 'tower', base, ui, lit), place('port', ...PORT_AT, 'port', base, ui, lit), ...POSTS_AT.map(({ at, x, z, out }) => ({ ...place(at, x, z, 'post', base, ui, lit), out })), place('sat', ...SAT_AT, 'sat', base, ui, lit), shipsPlace(base, ui)], walls, panel: panelOf(progress, ui, readOnly, foe),
   };
 }
 

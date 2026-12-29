@@ -48,12 +48,15 @@ function timed(files, times, grown = {}) {
   return files.flatMap((f) => {
     const t = times[f] ?? median, more = grown[f] ?? 1, known = f in times;
     if (Array.isArray(t)) return t.map(([from, seconds], i) => ({ piece: `${f}#${i ? from : 0}-${t[i + 1]?.[0] ?? ''}`, seconds: seconds * more, known }));
-    const flown = t.flown ? t.flown * more : more > 1 && t <= PART_SECONDS && t * more > PART_SECONDS ? t * more : 0;
+    const flown = t.flown ? t.flown * more : (known ? t <= PART_SECONDS : f in grown) && t * more > PART_SECONDS ? t * more : 0;
     if (!flown) return [{ piece: f, seconds: t * more, known }];
     const shares = Math.ceil(flown / PART_SECONDS);
     return Array.from({ length: shares }, (_, i) => ({ piece: `${f}~${i + 1}/${shares}`, seconds: flown / shares, known }));
   });
 }
+
+/** Whether a test file or kit of this `text` makes tests that cannot be held back (scripts/test-part.mjs), so that every part or share of it would run them all. */
+export const runsWhole = (text) => /^import (test[ ,]|.*\b(it|describe|suite)\b.*'node:test')/m.test(text);
 
 /** The names of what the shards run of `files`: each file, or the parts or shares of a long one. */
 export const pieces = (files, times, grown) => timed(files, times, grown).map((p) => p.piece);

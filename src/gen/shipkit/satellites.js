@@ -197,8 +197,7 @@ function* drawn(k, level, broken) {
 }
 /** …and all of it at once. */
 export const drawSatellite = (k, level, broken = false) => inOneGo(drawn(k, level, broken));
-/** The world's units to one of level I to IV's own, and how high the lit heart of each stands (its own units). */
-export const SAT_UNIT = Object.freeze([6.5, 8, 10, 10]);
+/** How high the lit heart of each stands (its own units: gen/satplan.js SAT_UNIT). */
 export const HEART = 1.2;
 /** Cairn's stone, black and crimson, its sails' blue glass and its warm light. */
 export const SAT_PAINTS = Object.freeze({ ...DEFENCE_PAINTS.base, body: 0xefe6da, glass: 0x27466e, lamp: 0xffe0b0, heat: 0x6a4a44 });

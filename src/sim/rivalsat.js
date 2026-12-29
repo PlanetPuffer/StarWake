@@ -11,6 +11,7 @@ import { CAPITAL_GRIND } from './capital.js';
 import { armCruiser, breakUp, comeApart, isSmallGun, makeCruiser } from './cruiser.js';
 import { FIRES, GUN_CONE } from './cruiserwave.js';
 import { createDamageable } from './damage.js';
+import { past } from './berthway.js';
 import { arriving } from './hyperspace.js';
 import { spare } from './snare.js';
 import { bloomHeld } from './territory.js';
@@ -158,16 +159,6 @@ export function createRivalSat(world, plan, stand) {
   const wants = (e) => e.alive && MENDS.has(e.role) && e.side === c.side && !e.friendly && !e.mount && !e.ace && !e.satBerth && !e.satSeen && sim.player.ability?.held !== e && !arriving(e) && !e.latch && !e.hidden && !e.terms && !e.taken && !(e.stun > 0)
     && e.dmg.hull < BERTHS.below * e.dmg.hullMax && e.flight.position.distanceToSquared(c.flight.position) < BERTHS.reach ** 2;
 
-  /** Where to fly from `at` for `to`: there, or past its side where it stands in the way. Read at once: a scratch vector. */
-  function clearOf(at, to) {
-    const way = _a.copy(to).sub(at), far = way.length(), along = _to.copy(c.flight.position).sub(at).dot(way.divideScalar(far || 1));
-    if (along <= 0 || along >= far) return to;
-    const side = way.multiplyScalar(along).add(at).sub(c.flight.position), gap = side.length();
-    if (gap >= clear) return to;
-    if (gap < 1) side.set(0, 1, 0); else side.divideScalar(gap);
-    return side.multiplyScalar(clear * 1.25).add(c.flight.position);
-  }
-
   function stepBerths(dt) {
     for (const b of c.berths) {
       const e = b.ship;
@@ -226,7 +217,7 @@ export function createRivalSat(world, plan, stand) {
     /** `e`'s controls on its way to its berth, or held in it. */
     controls(e) {
       const b = e.satBerth;
-      return makeFor(e, sim, b.held || b.in ? b.pos : clearOf(e.flight.position, b.off), b.held ? 0 : 6, false);
+      return makeFor(e, sim, b.held || b.in ? b.pos : past(c.flight.position, clear, e.flight.position, b.off), b.held ? 0 : 6, false);
     },
     /** You did `harm` to its part `part`: fired on anywhere but at its dish, it calls. */
     touched(part, harm) {

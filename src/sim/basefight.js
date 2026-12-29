@@ -75,7 +75,7 @@ export const leftAtTower = (ship, now) => ship.alive && ship.atTower !== undefin
 export function createTelling({ emit, base, broken, towerShare }) {
   let told = 0, warned = WARNED.filter((share) => towerShare() <= share).length;
   return (over = false) => {
-    for (; told < broken.length; told++) if (broken[told] !== 'tower') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall', level: thingAt(base, broken[told]).level });
+    for (; told < broken.length; told++) if (broken[told] !== 'tower' && broken[told] !== 'sat') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall', level: thingAt(base, broken[told]).level });
     if (over || warned >= WARNED.length || towerShare() > WARNED[warned]) return;
     while (warned < WARNED.length && towerShare() <= WARNED[warned]) warned++;
     emit({ type: 'towerWarn', share: WARNED[warned - 1] });
