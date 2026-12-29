@@ -1,9 +1,11 @@
 // How the prison barge is drawn in a fight, by what the sim says of her (sim/bargefight.js): her lamps by her stage of an attack, her
 // holding beam's line and light out of the emitter's mouth as it is drawn, the ice about whoever it holds, and the torn plates her
-// scrap guns throw. The light is of the lines every line shot is drawn with (lines.js); the plates are one draw call.
+// scrap guns throw. The light that holds you is of the lines every line shot is drawn with (lines.js); what runs to you before it, or past
+// you, has soft edges (softlines.js), one draw call; the plates are another.
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { CATCH, mouthAt } from '../gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, emitterOf } from '../sim/bargefight.js';
+import { createSoftLines } from './softlines.js';
 
 const COLD = new Color(0.3, 0.95, 1.7), LAID = new Color(0.7, 1.5, 2.2), CORE = new Color(1.9, 2.4, 2.6);
 const RINGS = 3, SIDES = 20; // the ice's rings, of so many sides
@@ -12,6 +14,10 @@ const RINGS = 3, SIDES = 20; // the ice's rings, of so many sides
  * three lengths behind yourself: thin enough there to see by, and never gone, so that it is seen to come all the way. Within FADES of your eye it is fainter, by no more than to LEAST of itself.
  */
 const LAYERS = [[11, 1.5, COLD, 0.2], [5.5, 0.9, COLD, 0.26], [1.6, 0.3, CORE, 0.5]], FADES = 40, LEAST = 0.4;
+/** Her line before it: a hairline and the faint light about it, `hair` of half your screen's height near or far, `share` of its light: light running out along it as it looks for you, steady as it stands, and then a tail past where it is laid. */
+const HAIR = [[0.013, 0.3], [0.004, 1]], FINDS = HAIR.map(([hair, share]) => ({ hair, share, near: 9, tail: 6, runs: 0.6 })), TAIL = 8, STANDS = FINDS.map((line) => ({ ...line, tail: TAIL, runs: 0 }));
+/** The beam's light as it dies, on nobody: it runs on past you, so nearer your eye than `near` it thins away. */
+const DYING = LAYERS.map(([wide, tip, color, share]) => ({ wide, tip, color, share, near: 22 }));
 const WASH = [0.9, 0.65, 0.42, 0.24]; // how wide its light lies about whoever it holds, in their radii, one within another
 const DARK = 0.12, GLOWS = 0.3, HOT = new Color(1, 0.4, 0.1), COOLS = 0.8; // what her lamps show at rest; how hot her scrap guns' barrels come as they wind up, which they are for half a second after; a plate is hot from the barrel for so long…
 const STEELS = [[0.75, 0.8, 0.88], [0.42, 0.45, 0.5], [0.72, 0.36, 0.22], [0.95, 0.95, 0.92], [0.3, 0.3, 0.32]].map((c) => new Color(...c)); // …and then what it was torn off: pale plate, dark, rust
@@ -49,9 +55,10 @@ export function createBargeFire(group) {
   mesh.visible = false;
   mesh.setColorAt(0, HOT);
   group.add(mesh);
+  const light = createSoftLines(group, LAYERS.length, 'barge light');
   let last = null, ended = 0; // the barge drawn last, and when she was gone
   return {
-    /** Everything it shows of `sim`'s barge, once its ships stand where `poseOf` has them; the light into `lines`. */
+    /** Everything it shows of `sim`'s barge, once its ships stand where `poseOf` has them; the light that holds you into `lines`. */
     sync(sim, time, poseOf, lines) {
       const barge = sim.boss?.role === 'barge' ? sim.boss : null;
       if (barge) [last, ended] = [barge, time];
@@ -68,7 +75,9 @@ export function createBargeFire(group) {
           mesh.setColorAt(n++, _c.copy(STEELS[p.salt % STEELS.length]).lerp(HOT, heat).multiplyScalar(1 + 1.6 * heat));
         }
       }
-      if (barge) beam(barge, time, poseOf, lines);
+      light.begin();
+      if (barge) beam(barge, time, poseOf, lines, light);
+      light.end(time);
       mesh.count = n;
       mesh.visible = n > 0;
       if (n > 0) {
@@ -77,6 +86,7 @@ export function createBargeFire(group) {
       }
     },
     dispose() {
+      light.dispose();
       group.remove(mesh);
       mesh.geometry.dispose();
       mesh.material.dispose();
@@ -86,20 +96,22 @@ export function createBargeFire(group) {
 }
 
 /** Her holding beam as it is now: from where its mouth is drawn, whatever step of the sim that lies between. */
-function beam(barge, time, poseOf, lines) {
+function beam(barge, time, poseOf, lines, light) {
   const { grip: b } = barge.ai, part = emitterOf(barge);
   if ((b.mode === 'rest' && b.fade <= 0) || !part.alive) return;
   const { position, quaternion } = poseOf(barge), [{ yaw, pitch }] = part.pivots;
   mouthAt(CATCH, yaw, pitch, _from).applyQuaternion(quaternion).add(position);
   _to.copy(b.held ? poseOf(b.held).position : b.to);
-  if (b.mode === 'finds' || b.mode === 'stands') {
-    const laid = b.mode === 'stands';
-    lines.add(_from, _to, _c.copy(laid ? LAID : COLD).multiplyScalar(laid ? 0.5 + 0.15 * Math.sin(time * 40) : 0.35 + 0.5 * (b.t / HOLD_BEAM.tell)), laid ? 1 : 0.6, FADES, 1, LEAST);
-    return;
+  if (b.mode === 'finds') for (const line of FINDS) light.add(_from, _to, COLD, line.share * (0.4 + 0.3 * (b.t / HOLD_BEAM.tell)), line);
+  else if (b.mode === 'stands') {
+    const long = _to.sub(_from).length();
+    _to.multiplyScalar(Math.min(1, (_from.distanceTo(b.aim) + TAIL) / long)).add(_from);
+    for (const line of STANDS) light.add(_from, _to, LAID, 0.52 * line.share, line);
   }
-  const strong = b.mode === 'holds' ? 1 + 0.15 * Math.sin(time * 34) : b.fade;
-  for (const [wide, tip, color, share] of LAYERS) lines.add(_from, _to, _c.copy(color).multiplyScalar(strong * share), wide, FADES, tip / wide, LEAST);
+  else if (!b.held) for (const layer of DYING) light.add(_from, _to, layer.color, b.fade * layer.share, layer);
   if (!b.held) return;
+  const strong = 1 + 0.15 * Math.sin(time * 34);
+  for (const [wide, tip, color, share] of LAYERS) lines.add(_from, _to, _c.copy(color).multiplyScalar(strong * share), wide, FADES, tip / wide, LEAST);
   const r = b.held.radius ?? 4;
   _z.copy(_to).sub(_from).normalize();
   for (const wide of WASH) lines.add(_a.copy(_to).addScaledVector(_z, -1.2 * r), _b.copy(_to).addScaledVector(_z, 1.1 * r), _c.copy(COLD).multiplyScalar(0.075 * strong), wide * r, 0, 0.05); // its light washes over them

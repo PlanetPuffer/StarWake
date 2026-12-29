@@ -119,7 +119,10 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
   her way in; warned of as a wave does it, no frame is late as she comes, fires or holds you (`node tests/tools/bossframes.mjs barge`).
 - **The beam** reaches the ship it holds from every camera. It used to thin away within 420 of your eye, and your ship is 11 off it: so it seemed to end on her
   own flank. Now it is a cone, 11 to each side at her emitter and 1.5 at the ship held, no less than two fifths as bright near your eye, with its light about the
-  ship. The line that finds you, and the one that stands, are seen all the way too.
+  ship.
+- **The line before it** is a hairline with a soft edge (`src/render/softlines.js`), as wide on the screen at your ship as at her emitter: its light runs out
+  along it as it looks for you, and it is brighter and steady as it stands, to 8 past where it is laid. (As a tube of `lines.js`, seen to the end, it was a flat ribbon
+  wider toward the camera, and a wedge past your ship.) The beam as it dies, on nobody or as it lets go, has soft edges too, and thins away nearer your eye than 22.
 - **The scrap went low and wide** because she steered her middle at where you were and fired at anyone within 22 degrees, while the barrels are fast, 32
   below her middle and spread their plates over 9 across and 7 over. She now steers the guns' own line at where the plates will meet you, her turn
   while they glow counted in. Their glow could not be seen at all (the breeches faced backwards): now it can. Her aim also
