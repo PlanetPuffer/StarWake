@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBargeEar } from '../src/audio/bargeear.js';
 import { SOUNDS } from '../src/audio/sounds.js';
+import { BREAKS } from '../src/sim/bargebreak.js';
+import { STORM } from '../src/sim/bargestorm.js';
 import { BROADSIDE } from '../src/sim/bargebroadside.js';
 import { FIRE_DRUMS } from '../src/sim/bargefuel.js';
 import { RIDES } from '../src/sim/bargehatch.js';
@@ -56,4 +58,19 @@ test('each has a sound of its own; for a squadmate it is no louder than he is ne
   assert.equal(messageFor(elites, sim).news.text, 'ELITES ON WREN');
   for (const what of ['finds', 'winds', 'spins', 'laid']) for (const [name] of heard({ type: 'barge', what, pos: V() })) assert.ok(!signs.has(name), `${what} sounds as another`);
   assert.equal(signs.size, 3);
+});
+
+test('the block that tears off her and her storm are heard and said; each arm as it comes at you, before it is there; a squadmate in it by his name', () => {
+  const m = meet(V(0, STORM.over + 380, 0), { stage: 4 }), sim = { wing: [{ id: 7, callsign: 'WREN' }] };
+  on(m, 20, () => m.events.some((e) => e.what === 'sweeps'));
+  for (const [what, tell] of [['tears', BREAKS.tears], ['sweeps', STORM.warns]]) {
+    const [sound] = heard(m.events.find((e) => e.what === what));
+    assert.equal(SOUNDS[sound[0]].bus, 'warn');
+    assert.ok(lasts(sound) <= tell + 0.3 && sound[2].least >= 0.5, `${sound[0]} ${lasts(sound)}`);
+  }
+  for (const what of ['tears', 'storm']) {
+    const said = messageFor(m.events.find((e) => e.what === what), m.sim);
+    assert.ok(said.news && !said.centre && !said.turn);
+  }
+  assert.equal(messageFor({ type: 'barge', what: 'caught', pos: V(), mate: 7 }, sim).news.text, 'SCRAP STORM ON WREN');
 });
