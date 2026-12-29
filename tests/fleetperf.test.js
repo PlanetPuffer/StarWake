@@ -12,7 +12,7 @@
 // rounds; one round on a loaded machine reads up to 3.4).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, benchHeld, capitalExchange, fleetBattle, outOf, yardstick } from './benchkit.js';
+import { BUSIEST_BOSS, benchHeld, capitalExchange, fleetBattle, held, outOf, yardstick } from './benchkit.js';
 import { DT } from './simkit.js';
 import { flying } from './battlekit.js';
 import { sendOrders } from './battlepilots.js';
@@ -29,8 +29,8 @@ test(`a Meridian and a Bastion trading broadsides, and either breaking up, step 
     for (const sim of [meridian, bastion]) assert.ok(sim.capitalWrecks.length > 0, 'the timing ran through its sections');
     const ms = (x) => `${x.toFixed(3)} ms a step`;
     for (const [name, t] of [['the exchange', exchange], ['the Meridian breaking up', breakM], ['the Bastion breaking up', breakB]]) {
-      assert.ok(t <= base * EXCHANGE_SHARE, `${name}: ${ms(t)} against ${ms(base)}`);
-      assert.ok(t - without <= base * ADDED_SHARE, `${name}: the capitals add ${ms(t - without)} (${ms(without)} without them) against ${ms(base)}`);
+      held(name, t / base, EXCHANGE_SHARE, `${ms(t)} against ${ms(base)}`);
+      held(`what the capitals add, ${name}`, (t - without) / base, ADDED_SHARE, `${ms(t - without)} (${ms(without)} without them) against ${ms(base)}`);
     }
   });
 });
@@ -63,8 +63,8 @@ test(`a full fleet battle step, both fleets out to their cap of ${FLEET_OUT_MOST
     solids += work.solids;
   }
   const shots = ships / (steps * SEEDS.length), hulls = solids / (steps * SEEDS.length);
-  assert.ok(shots <= SHOT_SPHERES_MOST, `${shots.toFixed(0)} spheres a step for its shots`);
-  assert.ok(hulls <= HULL_SPHERES_MOST, `${hulls.toFixed(0)} spheres a step in its hulls`);
+  held('spheres a step a full battle tests its shots against', shots, SHOT_SPHERES_MOST);
+  held('spheres a step in a full battle\'s two hulls', hulls, HULL_SPHERES_MOST);
 });
 
 // The battle's step against the busiest boss sector's, timed. The owner's 15% holds run alone (1.02), but BATTLE_MARGIN
@@ -75,7 +75,7 @@ const BATTLE_MARGIN = 1;
 
 test(`a full fleet battle, both fleets out to their cap of ${FLEET_OUT_MOST}, steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
   benchHeld([yardstick, () => fleetBattle()], ({ ms: [b, t] }) => {
-    assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
+    held('a full fleet battle', t / b, 1 + BATTLE_MARGIN, `${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
   });
 });
 
@@ -93,6 +93,6 @@ function boughtBattle() {
 
 test(`a full fleet battle with everything bought out too steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
   benchHeld([yardstick, boughtBattle], ({ ms: [b, t] }) => {
-    assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
+    held('a full fleet battle, all bought out', t / b, 1 + BATTLE_MARGIN, `${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
   });
 });

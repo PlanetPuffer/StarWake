@@ -421,6 +421,9 @@ whole. Each tool's own header says more.
   (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
 - `npm run t -- <test file or pattern> ... [node --test options]`: those test files, each in its own process, side by side; only a summary, every
   failure in full and a log's path. A test file slow here (over a minute) is said, with the GitHub way, and run all the same.
+- A timing test holds each figure to its limit with `held(name, figure, limit, detail)` (`tests/benchkit.js`), which prints both on a pass or
+  not. `npm run t`, `test:queue` and `scripts/land.sh` (in its last lines, merged or not) name those within 5% of their limit, a line each,
+  one over in a first round and under in a later one among them: look at those before they stop a landing.
 - The pool of test slots (`scripts/test-slots.mjs`): one for every checkout on the machine, two fewer slots than cores (`STARWAKE_SLOTS`).
   `t`, `test:quick`, `test:queue` and check-pr take one a test file; a timing test has the pool to itself; a landing's (branch `land-<n>`) go
   first; a dead process's slot is taken back. A run waiting says who holds it. Plain `node --test` takes none.
