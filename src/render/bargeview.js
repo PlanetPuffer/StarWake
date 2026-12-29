@@ -3,8 +3,9 @@
 // scrap guns throw. The light that holds you is of the lines every line shot is drawn with (lines.js); what runs to you before it, or past
 // you, has soft edges (softlines.js), one draw call; the plates are another.
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
-import { CATCH, mouthAt } from '../gen/warships/bargelayout.js';
+import { CATCH, DRUM, mouthAt } from '../gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, emitterOf } from '../sim/bargefight.js';
+import { CORKSCREW, lastOf, openAt } from '../sim/bargerockets.js';
 import { createSoftLines } from './softlines.js';
 
 const COLD = new Color(0.3, 0.95, 1.7), LAID = new Color(0.7, 1.5, 2.2), CORE = new Color(1.9, 2.4, 2.6);
@@ -22,13 +23,16 @@ const WASH = [0.9, 0.65, 0.42, 0.24]; // how wide its light lies about whoever i
 const DARK = 0.12, GLOWS = 0.3, HOT = new Color(1, 0.4, 0.1), COOLS = 0.8; // what her lamps show at rest; how hot her scrap guns' barrels come as they wind up, which they are for half a second after; a plate is hot from the barrel for so long…
 const STEELS = [[0.75, 0.8, 0.88], [0.42, 0.45, 0.5], [0.72, 0.36, 0.22], [0.95, 0.95, 0.92], [0.3, 0.3, 0.32]].map((c) => new Color(...c)); // …and then what it was torn off: pale plate, dark, rust
 
-/** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone. */
+/** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone, brighter as its turn comes; how far each drum is round, and which of its tubes are empty. */
 export function poseBarge(fittings, rows, { ai }) {
-  const { grip: beam, scrap } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
+  const { grip: beam, scrap, rockets } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
   for (const { part, state } of rows) {
     if (part.role === 'catchbeam') state.heat = Math.max(DARK, charge);
     else if (part.role === 'scrapbank') state.heat = GLOWS * (scrap.tell > 0 ? 1 - scrap.tell / SCRAP.tell : Math.max(0, 1 - (scrap.blasts.at(-1)?.t ?? 1) / 0.5));
-    else if (part.role === 'rocketdrum') state.heat = part.ai.on ? 0.6 : DARK;
+    else if (part.role === 'rocketdrum') Object.assign(state, {
+      heat: part === rockets.part ? 1 : part.ai.on ? 0.35 : DARK, turned: part.ai.turned,
+      spent: (DRUM.tubes - part.ai.left - 0.5) / DRUM.tubes, // half a tube short, for each to be plainly there or gone
+    });
   }
 }
 
@@ -55,7 +59,7 @@ export function createBargeFire(group) {
   mesh.visible = false;
   mesh.setColorAt(0, HOT);
   group.add(mesh);
-  const light = createSoftLines(group, LAYERS.length, 'barge light');
+  const light = createSoftLines(group, LAYERS.length + STRANDS * STEPS, 'barge light');
   let last = null, ended = 0; // the barge drawn last, and when she was gone
   return {
     /** Everything it shows of `sim`'s barge, once its ships stand where `poseOf` has them; the light that holds you into `lines`. */
@@ -76,7 +80,10 @@ export function createBargeFire(group) {
         }
       }
       light.begin();
-      if (barge) beam(barge, time, poseOf, lines, light);
+      if (barge) {
+        beam(barge, time, poseOf, lines, light);
+        unwinds(barge.ai.rockets.screw, light);
+      }
       light.end(time);
       mesh.count = n;
       mesh.visible = n > 0;
@@ -93,6 +100,26 @@ export function createBargeFire(group) {
       mesh.dispose();
     },
   };
+}
+
+/** The way her corkscrew will wind, seen before it comes and going out behind it: STRANDS hairs round its line, in STEPS lengths. */
+const STRANDS = 4, STEPS = 28, WAY = new Color(1.7, 0.62, 0.16), PAST = 150, STRAND = { wide: 0.5, tip: 0.5, hair: 0.0022, near: 14, tail: 0, runs: 0.35 };
+function unwinds(screw, light) {
+  if (screw.mode === 'rest') return;
+  const { speed, winds, tell, stands, long } = CORKSCREW, flies = screw.mode === 'flies', far = Math.min(long, screw.far + PAST);
+  const from = flies ? lastOf(screw) - 30 : 0; // it goes out behind the last of them
+  const strong = screw.mode === 'spins' ? 0.12 + 0.28 * Math.min(1, screw.t / (tell - stands)) : flies ? 0.4 : 0.62, long1 = far / STEPS;
+  _y.set(0, 1, 0).addScaledVector(screw.dir, -screw.dir.y).normalize();
+  _z.crossVectors(screw.dir, _y);
+  for (let k = 0; k < STRANDS; k++) for (let i = 0; i < STEPS; i++) {
+    if ((i + 1) * long1 <= from) continue;
+    light.add(strand(screw, k, i * long1, speed, winds, _a), strand(screw, k, (i + 1) * long1, speed, winds, _b), WAY, strong * Math.min(1, (STEPS - i) / 6), STRAND);
+  }
+}
+/** Where strand `k` is `off` along the line. */
+function strand({ from, dir }, k, off, speed, winds, out) {
+  const t = off / speed, a = (k / STRANDS) * 2 * Math.PI + winds * t, open = openAt(t);
+  return out.copy(from).addScaledVector(dir, off).addScaledVector(_y, open * Math.cos(a)).addScaledVector(_z, open * Math.sin(a));
 }
 
 /** Her holding beam as it is now: from where its mouth is drawn, whatever step of the sim that lies between. */

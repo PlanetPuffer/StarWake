@@ -1,4 +1,4 @@
-// The trails of an Arsenal's missiles (docs/superpowers/specs/2026-12-24-arsenal-boss-design.md, §9): a ribbon each,
+// The trails of an Arsenal's missiles (docs/superpowers/specs/2026-12-24-arsenal-boss-design.md, §9) and of a prison barge's rockets: a ribbon each,
 // hot at its head and pale smoke behind, all in one draw. Puffs would take most of the game's smoke from the explosions.
 // Also what a frame of launch doors blown up leaves: its blasts running across it, and the missiles that were still in it
 // corkscrewing off, harmless, each on a ribbon of its own. Show only: nothing here touches the sim.
@@ -16,6 +16,7 @@ attribute vec3 along;
 attribute float side;
 attribute float age;
 attribute float left;
+attribute float broad;
 varying float vAge;
 varying float vSide;
 varying float vLeft;
@@ -24,7 +25,7 @@ void main() {
   vec3 d = (modelViewMatrix * vec4(along, 0.0)).xyz;
   vec3 across = cross(d, p.xyz);
   float l = length(across);
-  float wide = max(mix(0.65, 1.8, age), -p.z * 0.0016);
+  float wide = max(broad * mix(0.65, 1.8, age), -p.z * 0.0016);
   if (l > 1e-5) p.xyz += across / l * side * wide;
   vAge = age;
   vSide = side;
@@ -55,7 +56,7 @@ export function createRibbons(scene, effects) {
     geometry.setAttribute(name, a);
     return a;
   };
-  const position = attribute('position', 3), along = attribute('along', 3), age = attribute('age', 1), left = attribute('left', 1);
+  const position = attribute('position', 3), along = attribute('along', 3), age = attribute('age', 1), left = attribute('left', 1), broad = attribute('broad', 1);
   const side = attribute('side', 1);
   for (let i = 0; i < n; i++) side.array[i] = i % 2 ? 1 : -1;
   const index = [];
@@ -86,7 +87,7 @@ export function createRibbons(scene, effects) {
 
   // A trail: the points its head has passed, newest first (`count` of them), and its head; `key` the pool slot and
   // occupant it follows (-1: none), `seen` the frame it was last fed, `going` how much of it is left as it fades.
-  const trails = Array.from({ length: TRAILS }, () => ({ key: -1, seen: 0, going: 0, count: 0, points: Array.from({ length: POINTS }, () => new THREE.Vector3()) }));
+  const trails = Array.from({ length: TRAILS }, () => ({ key: -1, seen: 0, going: 0, broad: 1, count: 0, points: Array.from({ length: POINTS }, () => new THREE.Vector3()) }));
   const byKey = new Map();
   const loose = []; // { trail, pos, way, over, across, speed, age, turn }
   const blasts = []; // { at, pos, size }
@@ -95,7 +96,8 @@ export function createRibbons(scene, effects) {
   const live = (t) => t.going > 0;
   const free = () => trails.find((t) => t.going <= 0);
 
-  function begin(t, key, from) {
+  function begin(t, key, from, wide = 1) {
+    t.broad = wide;
     if (t.key >= 0) byKey.delete(t.key);
     t.key = key;
     t.going = 1;
@@ -108,7 +110,7 @@ export function createRibbons(scene, effects) {
   /** `t`'s head is at `at`: a new point once it has gone SPACING from the last kept. */
   function lead(t, at) {
     const p = t.points;
-    if (at.distanceTo(p[1]) >= SPACING) {
+    if (at.distanceTo(p[1]) >= SPACING * t.broad) {
       p.splice(1, 0, p.pop().copy(at));
       t.count = Math.min(POINTS, t.count + 1);
     }
@@ -117,7 +119,7 @@ export function createRibbons(scene, effects) {
     t.going = 1;
   }
 
-  const written = [position, along, age, left];
+  const written = [position, along, age, left, broad];
   const way = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
 
   function write() {
@@ -134,6 +136,7 @@ export function createRibbons(scene, effects) {
           along.setXYZ(v, way.x, way.y, way.z);
           age.array[v] = k / (POINTS - 1);
           left.array[v] = t.going;
+          broad.array[v] = t.broad;
         }
       }
       drawn++;
@@ -148,16 +151,16 @@ export function createRibbons(scene, effects) {
   }
 
   return {
-    /** Missile `o` of the sim's pool, where it is this frame. */
-    follow(o) {
+    /** Missile `o` of the sim's pool, where it is this frame; `at` where its fire comes out of it, `wide` times an Arsenal's missile's, and as much longer. */
+    follow(o, at = o.pos, wide = 1) {
       const key = o.index * 1e7 + o.serial;
       let t = byKey.get(key);
       if (!t) {
         t = free();
         if (!t) return;
-        begin(t, key, o.prev);
+        begin(t, key, at === o.pos ? o.prev : at, wide);
       }
-      lead(t, o.pos);
+      lead(t, at);
     },
     /**
      * A frame of launch doors at `pos`, facing `out`, blows up, `rounds` missiles still in it: its blasts across it

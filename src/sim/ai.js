@@ -36,6 +36,7 @@ import { SALVO_FIRST, SHELL_GAP, createBroadsides, createRoll, dreadnought, grea
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { barge, createBarge } from './bargefight.js';
+import { createDrum } from './bargerockets.js';
 import { createOrgan, createSat, organ } from './organfight.js';
 import { FAR as GUARDS_FAR, RINGS, createGuard } from './organwave.js';
 import { AVENGED, postOf, roundOf } from './worksguard.js';
@@ -2886,6 +2887,7 @@ function roleState(role, rng) {
   if (role === 'stormfort') return createStormfort();
   if (role === 'organ') return createOrgan();
   if (role === 'barge') return { axis: randomUnit(rng, new Vector3()), ...createBarge() };
+  if (role === 'rocketdrum') return createDrum();
   if (role === 'organsat') return createSat();
   if (role === 'fork') return { ...createAiState('strafer', rng), ...createGuard() };
   if (role === 'anvil') return { ...createAiState('gunboat', rng), ...createGuard() };

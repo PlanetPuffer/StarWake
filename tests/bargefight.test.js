@@ -25,7 +25,7 @@ function meet(at = V(560, 160, 120)) {
   boss.flight.quaternion.identity();
   sim.invincible = false;
   sim.player.flight.throttle = 0;
-  boss.ai.turnIn.wait = boss.ai.scrap.wait = boss.ai.grip.wait = 1e9;
+  boss.ai.turnIn.wait = boss.ai.scrap.wait = boss.ai.grip.wait = boss.ai.rockets.wait = 1e9;
   return { sim, boss, grip: boss.ai.grip, events: [] };
 }
 /** On for `seconds` or till `done`, with `keys` held and `each` before every step: whether it was. */
