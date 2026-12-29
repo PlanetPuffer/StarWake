@@ -5,6 +5,7 @@
 // The houses are never a target and never break (the home-planet design's §2).
 import { Quaternion, Vector3 } from 'three';
 import { postKey } from './base.js';
+import { CROWN } from './baseground.js';
 import { DECK, LEAN, PORT_YAW, onPier, padAt, padWide, portAt, portPlan, rim, standAt } from '../gen/baseport.js';
 import { BASTION, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_PADS, POST_WALL, SECTIONS, WALL, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
 
@@ -165,6 +166,9 @@ export function createTops(terrain) {
     }
   }
   let posts = [], highest = terrain.highest;
+  const crowns = new Float32Array(CROWN.across * CROWN.across); // how high the ground or what stands on it comes, by the squares of baseground.js's
+  const square = (c) => Math.floor((c + CROWN.half) / CROWN.wide), bare = () => (terrain.crowns ? crowns.set(terrain.crowns) : crowns.fill(terrain.highest));
+  bare();
   const surfaceAt = (x, z) => {
     const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL), g = terrain.surfaceAt(x, z);
     if (i >= 0 && j >= 0 && i < N && j < N) return Math.max(g, top[j * N + i]);
@@ -177,13 +181,28 @@ export function createTops(terrain) {
   return {
     surfaceAt,
     get highest() { return highest; },
+    /** What nothing from (x0, z0) to (x1, z1) is higher than: the highest of the squares it lies in; all there is, where it leaves the grid. */
+    highestIn(x0, z0, x1, z1) {
+      const i0 = square(x0), i1 = square(x1), j0 = square(z0), j1 = square(z1);
+      if (!(i0 >= 0 && j0 >= 0 && i1 < CROWN.across && j1 < CROWN.across)) return highest;
+      let most = -Infinity;
+      for (let j = j0; j <= j1; j++) for (let k = j * CROWN.across + i0; k <= j * CROWN.across + i1; k++) if (crowns[k] > most) most = crowns[k];
+      return most;
+    },
     normalAt: (x, z, out) => out.set(surfaceAt(x - EPS, z) - surfaceAt(x + EPS, z), 2 * EPS, surfaceAt(x, z - EPS) - surfaceAt(x, z + EPS)).normalize(),
     lay(stands) {
       top.fill(0);
       posts = stands.filter(({ kind }) => kind === 'post');
       for (const stand of stands) if (stand.kind !== 'post') for (const s of stand.solids) if (!(stand.kind === 'tower' && s.center[1] - s.half > 0)) mark(stand, s);
       highest = Math.max(terrain.highest, ...posts.map(({ y, level }) => y + POST_HIGH[level - 1]));
-      for (const y of top) if (y > highest) highest = y;
+      bare();
+      for (let n = 0; n < top.length; n++) {
+        const y = top[n];
+        if (y === 0) continue;
+        if (y > highest) highest = y;
+        const x = (n % N) * CELL - HALF, z = Math.floor(n / N) * CELL - HALF; // (it is told of half a cell round it: see surfaceAt)
+        for (let j = square(z - CELL / 2); j <= square(z + CELL / 2); j++) for (let i = square(x - CELL / 2); i <= square(x + CELL / 2); i++) crowns[j * CROWN.across + i] = Math.max(crowns[j * CROWN.across + i], y);
+      }
     },
   };
 }

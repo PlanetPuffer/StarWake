@@ -122,20 +122,33 @@ function layLanes() {
   }; };
 }
 
+/** How high the ground `floor` comes in each square of a grid, CROWN.wide a side, that lies CROWN.half round the tower, row by row along +x. */
+export const CROWN = Object.freeze({ half: LAID, wide: 10 * CELL, across: (2 * LAID) / (10 * CELL) });
+function crownsOf(floor) {
+  const { half, wide, across } = CROWN, crowns = new Float32Array(across * across);
+  for (let k = 0; k < crowns.length; k++) {
+    const x = (k % across) * wide - half, z = Math.floor(k / across) * wide - half;
+    let most = -Infinity;
+    for (let i = 0; i <= wide; i += CELL) for (let j = 0; j <= wide; j += CELL) most = Math.max(most, floor(x + i, z + j)); // (between those it is laid straight)
+    crowns[k] = most;
+  }
+  return crowns;
+}
+
 let _kept = null; // the ground and its ways once laid: every fight's are the same, whatever stands on it
 function layBase() {
   const land = createTerrain(BASE_PLAN), laying = layFloor(land, OUT);
   let laid = laying.next();
   while (!laid.done) laid = laying.next();
-  return { land, floor: laid.value, ways: layLanes() };
+  return { land, floor: laid.value, crowns: crownsOf(laid.value), ways: layLanes() };
 }
 
 /** The base's surface for a sim: createTerrain's, with its grass for its ground, and `open(x, z, w)`, whether something `w` across the half may drive there, and `wayTo` (see layLanes). */
 export function createBaseTerrain() {
   _kept ??= layBase();
-  const { land, floor, ways } = _kept;
+  const { land, floor, crowns, ways } = _kept;
   return { // (a new one each time: a fight's stands are put on it, see basestands.js)
-    ...land, open: drivable, wayTo: ways(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < LAID && Math.abs(z) < LAID ? null : land.liquidAt(x, z)),
+    ...land, crowns, open: drivable, wayTo: ways(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < LAID && Math.abs(z) < LAID ? null : land.liquidAt(x, z)),
     normalAt: (x, z, out) => out.set(floor(x - EPS, z) - floor(x + EPS, z), 2 * EPS, floor(x, z - EPS) - floor(x, z + EPS)).normalize(),
   };
 }

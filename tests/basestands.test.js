@@ -89,7 +89,7 @@ test('nothing over the base is higher than the highest it tells of: the land, th
   for (const left of [stands, stands.filter(({ kind }) => kind !== 'post'), []]) {
     tops.lay(left);
     for (const o of OUTPOSTS) for (let a = 0; a < 6; a += 0.4) for (const r of [0, 40, 90, 130]) assert.ok(tops.surfaceAt(o.x + r * Math.cos(a), o.z + r * Math.sin(a)) <= tops.highest);
-    for (let x = -700; x <= 700; x += 5) for (let z = -700; z <= 700; z += 5) assert.ok(tops.surfaceAt(x, z) <= tops.highest);
+    for (let x = -700; x <= 700; x += 5) for (let z = -700; z <= 700; z += 5) { const y = tops.surfaceAt(x, z); assert.ok(y <= tops.highest && y <= tops.highestIn(x, z, x, z) + 0.05, `${x}, ${z}`); }
   }
   assert.equal(tops.highest, land.highest, 'as low again as the land with all of it gone');
 });
