@@ -24,7 +24,7 @@ const stormRound = (great, at) => {
 /**
  * Its rounds, each `long` seconds: `[seconds in, what, how many at once]`. The first is its first phase's, over and over, the next its second's; the last
  * phase's are all under its cloud, one to its first great strike and then the last two by turns, all on this one clock. What goes for a wingman in your place is over and above yours
- * (bossquarry.js beatAfter), but for the cloud's own.
+ * (bossquarry.js beatAfter; under the cloud both come at once), but for the cloud's own.
  */
 export const ROUNDS = Object.freeze([
   { long: 18.4, at: [[0, 'spear'], [2.4, 'surge'], [6.8, 'spear'], [8.8, 'bolt'], [10.8, 'wall'], [12.6, 'balls'], [14, 'bolt'], [16.2, 'bolt']] },
@@ -57,7 +57,7 @@ const SURGE_FAR = Math.hypot(SURGE.rim, SURGE.speed * SURGE.life); // its front 
 const RUN = 3; // so many bolts, one after another, for whoever keeps past its phase's range, or as many less one after a chain
 /**
  * Its bubble, `radius` across its half: what is fired from outside it does `takes` of its harm to the fort's hull, and evenly
- * more with every great coil lost; with the last it bursts. From inside all of it lands. The farther off, the more it turns
+ * more with every great coil lost; with the last it bursts. From inside all of it lands, but for what its cloud takes (stormcloud.js). The farther off, the more it turns
  * aside: past `near` from its middle that share falls, to `far` of it at `most`.
  */
 export const BUBBLE = Object.freeze({ radius: 262, takes: 0.75, near: 480, most: 580, far: 0.25 });
@@ -267,14 +267,20 @@ function keepInside(ship, sim, dt, seen) {
   spend(ship, 'arc');
 }
 
+/** All it has laid, and has yet to strike with, comes to nothing. */
+function dropAll({ ai }) {
+  ai.walls.forEach(letGo);
+  if (ai.surge?.t < 0) ai.surge = null;
+  if (ai.pulse?.t < 0) ai.pulse = null;
+  ai.bolts = ai.bolts.filter((b) => b.to);
+  ai.chains = ai.chains.filter((c) => c.to);
+  ai.spears = ai.spears.filter((s) => s.mode !== 'aim');
+}
+
 /** Begins its Thunderhead: all it has laid goes up into the cloud. */
 function vent(ship) {
   const { ai } = ship;
-  ai.walls.forEach(letGo);
-  if (ai.surge?.t < 0) ai.surge = null;
-  ai.bolts = ai.bolts.filter((b) => b.to || b.of === ARC);
-  ai.chains = ai.chains.filter((c) => c.to);
-  ai.spears = ai.spears.filter((s) => s.mode !== 'aim');
+  dropAll(ship);
   ai.thunder = beginThunder(++ai.serial);
   ai.did.push({ what: 'vent', who: null, pos: ship.flight.position.clone() });
 }
@@ -283,8 +289,11 @@ function vent(ship) {
 function stormTurn(ship, sim, what, u, seen, wayOf) {
   const { ai } = ship, did = (now, who, pos = ship.flight.position) => ai.did.push({ what: now, who, pos: pos.clone() });
   if (what === 'spent' || what === 'wakes') {
-    if (what === 'spent') ai.spent = THUNDER.spent;
-    did(what, null);
+    if (what === 'spent') {
+      dropAll(ship);
+      ai.spent = THUNDER.spent;
+    }
+    if (what === 'spent' || standing(ship, 'stormcoil').length > 0) did(what, null); // no coil left, none lights again
     return true;
   }
   if (what !== 'strike' && what !== 'great') return false;
@@ -326,6 +335,18 @@ function keepRound(ship, sim, dt, seen, wayOf) {
     return;
   }
   const began = begin(ship, sim, what, many, seen, wayOf), mate = began !== null && mateOf(ship, began) !== null;
+  if (ai.thunder) { // its clock waits for nobody: with one for a wingman in your place, yours comes at once
+    const again = mate && ai.marks[began].spared;
+    if (began) spend(ship, began);
+    if (again) {
+      ai.marks[began].wing = false;
+      const yours = begin(ship, sim, what, many, seen, wayOf);
+      if (yours) spend(ship, yours);
+    }
+    ai.wait += rest;
+    goOn();
+    return;
+  }
   ai.wait += began ? beatAfter(ship, began, rest, sim.time) : rest;
   if (!mate || !ship.ai.marks[began].spared) goOn(); // one in your place: yours is still to come
   if (began) spend(ship, began);

@@ -226,9 +226,9 @@ const STORM_FIRST = Object.freeze({
   spin: "ITS RING'S SPINNING UP · GO OVER IT OR UNDER IT",
   coil: "COIL DOWN · ITS BUBBLE'S WEAKER",
   vent: 'STORM COMING OUT OF IT · FLY BETWEEN THE GLOWING PATHS, OR GET IN CLOSE',
-  spent: "IT'S SPENT · BUBBLE DOWN, HIT IT NOW",
+  spent: "IT'S SPENT AND GONE COLD · HIT IT NOW",
   wakes: 'COILS LIGHTING AGAIN · ITS BUBBLE IS COMING BACK',
-  inside: 'UNDER ITS BUBBLE · FULL DAMAGE IN HERE',
+  inside: 'UNDER ITS BUBBLE · YOU HIT HARDEST FROM IN HERE',
 });
 /** …and what of its is on a wingman. */
 const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', feel: 'CHAIN LIGHTNING', wall: 'WALL', gather: 'THE GREAT STRIKE' });

@@ -47,7 +47,7 @@ function under(ahead, from, round, next, hull) {
 
 /** Nobody else is in it, nor anything they threw. */
 function alone() {
-  sim.waveIndex = sim.waveTotal;
+  sim.phaseTimer = 99; // nobody else comes
   for (const e of sim.enemies) if (e.mount?.host !== g && e !== g) e.alive = false;
   sim.ordnance.forEachActive((o) => { if (!o.ball && o.owner === 'enemy') o.active = false; });
 }

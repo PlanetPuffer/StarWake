@@ -22,12 +22,12 @@ function met({ coils = 6 } = {}) {
   boss.dmg.hull = boss.dmg.hullMax / 3;
   boss.phase = 3; // as the hull's fall makes it in a fight
   boss.parts.filter((p) => p.role === 'stormcoil').slice(coils).forEach((p) => { p.alive = false; });
-  const fly = (at, seconds, each = () => {}) => {
+  const fly = (at, seconds, each = () => {}, way = new Vector3()) => {
     const events = [];
     let lost = 0;
     for (let i = 0; i < Math.round(seconds / DT); i++) {
       me.flight.position.copy(boss.flight.position).add(at(i * DT));
-      me.flight.velocity.set(0, 0, 0);
+      me.flight.velocity.copy(way);
       me.dmg.hull = me.dmg.hullMax;
       const had = layers(me);
       sim.step(DT, controls(sim, { throttle: -1 }));
@@ -79,20 +79,18 @@ test('its great strike comes within twelve seconds, then every fifteen to eighte
 });
 
 test('all it threw before goes on under its cloud, between the strikes, and nothing at all while it is spent', () => {
-  const { boss, me, fly } = met(), seen = {}, thrown = ['vein', 'gather', 'glint', 'gas', 'feel', 'wall', 'balls', 'spin', 'arcs', 'swell'];
+  const { boss, me, fly } = met(), seen = {}, thrown = ['vein', 'gather', 'glint', 'gas', 'feel', 'wall', 'balls', 'spin', 'arcs', 'arc', 'bolt', 'chain', 'swell', 'pulse'];
   let rested = 0;
-  for (const at of [() => new Vector3(0, 60, 340), (t) => new Vector3(-250 + 60 * (t % 8), 60, 340)]) fly(at, 35, (now) => { // still, and crossing, as a wall needs
-    if (at.length) me.flight.velocity.set(60, 0, 0);
+  for (const [at, way] of [[() => new Vector3(0, 60, 340)], [(t) => new Vector3(-250 + 60 * (t % 8), 60, 340), new Vector3(60, 0, 0)]]) fly(at, 70, (now) => { // still, and crossing, as a wall needs
     if (boss.ai.spent > 0) rested++;
     for (const what of thrown) {
       const n = did(now, what).length;
       seen[what] = (seen[what] ?? 0) + n;
       if (boss.ai.spent > 2 * DT && boss.ai.spent < THUNDER.spent) assert.equal(n, 0, `${what} while it is spent`);
     }
-  });
+  }, way);
   assert.ok(rested > 0);
-  for (const what of ['vein', 'gather', 'glint', 'gas', 'feel', 'balls', 'spin']) assert.ok(seen[what] >= 2, `${what}: ${seen[what] ?? 0}`);
-  assert.ok(ROUNDS.slice(2).some((r) => r.at.some((a) => a[1] === 'wall')));
+  for (const what of ['vein', 'gather', 'glint', 'gas', 'feel', 'wall', 'balls', 'spin']) assert.ok(seen[what] >= 2, `${what}: ${seen[what] ?? 0}`);
 });
 
 test('one clock keeps all of it: what lands, lands one at a time, and nothing out of the cloud or a coil as the surge goes by', () => {
@@ -265,4 +263,34 @@ test('one in four of its strikes is for a wingman in the cloud, who is warned; a
   }
   assert.ok(meant.mates >= 1 && meant.mates < meant.you, JSON.stringify(meant));
   assert.ok(warnedOf > 0 && lost[0] > 0 && lost[1] + lost[2] > 0, JSON.stringify({ warnedOf, lost }));
+});
+
+test('with wingmen under it its clock keeps the same time, and yours comes as well as theirs', () => {
+  const sim = bossSim({ boss: 'stormfort', number: 8, wing: 2, mates: 2, seed: 4 }), boss = landed(sim.boss), all = [sim.player, ...sim.wing], great = [], gas = { you: 0, mates: 0 };
+  sim.obstacleGrid.clear();
+  boss.phase = 3;
+  for (let t = 0; t < 120; t += DT) {
+    for (const e of sim.enemies) if (e !== boss && e.mount?.host !== boss) e.alive = false;
+    all.forEach((s, k) => { s.flight.position.copy(boss.flight.position).add(new Vector3(160 * k, 40, 440)); s.flight.velocity.set(0, 0, 0); s.dmg.hull = s.dmg.hullMax; });
+    sim.step(DT, controls(sim, { throttle: -1 }));
+    for (const e of sim.drainEvents()) if (e.type === 'storm') {
+      if (e.what === 'great') great.push(t);
+      if (e.what === 'gas') gas[e.mate ? 'mates' : 'you']++;
+    }
+  }
+  assert.ok(Math.abs(great[0] - FIRST) < 0.1, `the first at ${great[0].toFixed(1)}`);
+  great.slice(1).forEach((x, i) => assert.ok(x - great[i] >= 15 && x - great[i] <= 18, `${(x - great[i]).toFixed(1)} s after the last`));
+  assert.ok(gas.mates > 0 && gas.you >= great.length, JSON.stringify(gas));
+});
+
+test('its coils all broken, it says of none that they light again', () => {
+  assert.equal(did(met({ coils: 0 }).fly(OUT, 20).events, 'wakes').length, 0);
+  assert.equal(did(met({ coils: 1 }).fly(OUT, 20).events, 'wakes').length, 1);
+});
+
+test('a pulse swelling as it goes cold comes to nothing', () => {
+  const { boss, fly } = met(), high = () => new Vector3(0, 190, 110);
+  fly(high, FIRST - 0.4);
+  boss.ai.pulse = { t: -1, met: new Set(), serial: 99 };
+  assert.equal(did(fly(high, 2.5).events, 'pulse').length, 0);
 });
