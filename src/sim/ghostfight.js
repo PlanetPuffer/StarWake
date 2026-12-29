@@ -116,7 +116,7 @@ export const createGhost = () => ({
   torpedoes: 0,              // how many it has dropped in this fade
   blast: { sweep: 0, most: 0 }, // the last blast that hit it, and the most of that yet
   pin: { hits: new Array(SLOTS.count).fill(0), slot: 0 }, // the fire it has taken lately, and the slot it is in
-  jump: { next: TRIPLE.first, left: 0, triple: false, bursts: 0, rest: 0, done: false, spent: 0, harm: 0, count: 0, spots: [], at: new Vector3(), phased: -Infinity, landed: -Infinity, said: -Infinity }, // its phase jump: till its next three, how many jumps are yet to come, whether they are the three, and the bursts it has yet to fire where it landed; till it may make one alone, and whether it has made one since its last dark; how long nothing gives it boost; what it was hit for as it gathers; how many so far; where it may land, and where it will; till when no hit lands on it, when it last landed, and when the comms last said so
+  jump: { next: TRIPLE.first, left: 0, made: 0, triple: false, bursts: 0, rest: 0, done: false, spent: 0, harm: 0, count: 0, spots: [], at: new Vector3(), phased: -Infinity, landed: -Infinity, said: -Infinity }, // its phase jump: till its next three, how many jumps are yet to come and how many it has made since it first gathered, whether they are the three, and the bursts it has yet to fire where it landed; till it may make one alone, and whether it has made one since its last dark; how long nothing gives it boost; what it was hit for as it gathers; how many so far; where it may land, and where it will; till when no hit lands on it, when it last landed, and when the comms last said so
   dark: { side: 1, phase: 0, cold: 0, kicks: 0, turnsIn: false, harm: 0, way: new Vector3(), bends: new Vector3() }, // this dark: which side of them it is for, the phase it began in, till the next kick, how many it has made, whether it has turned in, what it has been hit for, the way of a kick, and what its way bends about
   fades: 0, strikes: 0, walls: 1, fired: 0, // how many of each so far; how many walls this strike has, and has fired
   tell: STRIKE.tell,         // how long this strike's warning is
@@ -462,15 +462,16 @@ function gathers(ship) {
   if (!triple && (ai.soft > 0 || f.boost < JUMP.needs || !wantsJump(ship))) return;
   jump.triple = triple;
   jump.left = triple ? TRIPLE.jumps : 1;
+  jump.made = 0;
   ai.brake = ai.flip = 0;
   lets(ai);
-  if (!seeks(ship)) letsBe(ai, 0.3); // too far off them, or too near: soon again
+  if (!seeks(ship)) letsBe(ship, 0.3); // too far off them, or too near: soon again
 }
 
-/** The jump it was to make is not to be, nor those after it: it may try again in `soon`. */
-function letsBe(ai, soon) {
-  const { jump } = ai;
-  jump[jump.triple ? 'next' : 'rest'] = soon;
+/** The jump it was to make is not to be, nor those after it: it may try again in `soon`; three it has begun, no sooner than after three made. */
+function letsBe(ship, soon) {
+  const { ai } = ship, { jump } = ai;
+  jump[jump.triple ? 'next' : 'rest'] = jump.triple && jump.made > 0 ? tripleRest(ship) : soon;
   jump.left = 0;
   if (ai.mode !== 'run') go(ai, 'hunt');
 }
@@ -650,7 +651,7 @@ const MODES = {
     if (ai.lay <= 0 && ai.burst <= 0) {
       if (now.mark && --jump.bursts > 0) ai.lay = GUN_TELL;
       else if (jump.left <= 0) go(ai, 'hunt');
-      else if (!now.mark || !seeks(ship)) letsBe(ai, 1);
+      else if (!now.mark || !seeks(ship)) letsBe(ship, 1);
     }
     return fly(now.aim, now.dist > JUMP.near + 60 && !(jump.triple && jump.left === 0) ? JUMP.speed : JUMP.holds);
   },
@@ -915,7 +916,7 @@ function lays(ship, did, { sim, emit, scale, kind, side, mine }) {
 function opens(ship, did, { emit, clear, near }) {
   const { ai } = ship, { jump } = ai, places = jump.spots.filter((p) => clear(ship, p));
   const at = places.find((p) => !near(p, JUMP.near, now.mark)) ?? places[0]; // off your squadron too if it may; its mark will have flown on
-  if (!at) return letsBe(ai, 1);
+  if (!at) return letsBe(ship, 1);
   jump.at.copy(at);
   emit({ type: 'ghost', what: 'opens', id: ship.id, pos: at.clone() });
 }
@@ -924,7 +925,7 @@ function opens(ship, did, { emit, clear, near }) {
 function jumps(ship, did, { sim, emit, clear, leap, near }) {
   const { ai, flight: f } = ship, { jump } = ai, { q } = now, by = near(jump.at, JUMP.near);
   if (by) jump.at.sub(by.flight.position).setLength(JUMP.near + 5).add(by.flight.position);
-  if (!clear(ship, jump.at) || near(jump.at, JUMP.near)) return letsBe(ai, 1);
+  if (!clear(ship, jump.at) || near(jump.at, JUMP.near)) return letsBe(ship, 1);
   sim.ordnance.forEachActive((o) => { if (homesOn(o, ship)) o.target = null; });
   sim.projectiles.forEachActive((b) => { if (homesOn(b, ship)) b.target = null; });
   f.quaternion.setFromRotationMatrix(_turn.lookAt(jump.at, q.position, UP));
@@ -933,6 +934,7 @@ function jumps(ship, did, { sim, emit, clear, leap, near }) {
   const { triple } = jump, more = jump.left > 0;
   if (!more) spends(ship);
   jump.count++;
+  jump.made++;
   jump.phased = sim.time + JUMP.phased;
   jump.landed = sim.time;
   jump.bursts = more ? 1 : triple ? TRIPLE.bursts : JUMP.bursts;

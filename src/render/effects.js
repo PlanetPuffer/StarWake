@@ -10,7 +10,7 @@ import { ALLY_COLOR } from '../gen/palettes.js';
 
 const MAX_PARTICLES = 3000;
 const MAX_SMOKE = 1500;
-const MAX_BOLTS = 448; // the pool's 400, and a Starfall's 48 hanging
+const MAX_BOLTS = 608; // the pool's 400, a Starfall's 48 hanging, and the 160 of a Ghost's false ghosts
 const MAX_SHIELDS = 16;
 const MAX_FLASHES = 24;
 const SHIELD_LIFE = 0.35;

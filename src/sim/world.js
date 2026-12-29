@@ -12843,6 +12843,10 @@ export function createSim({
     }
     for (const e of foesOf(owner)) {
       if (!e.alive || isShut(e) || shipGap(e, c, 0) > st.radius || fireStop(owner, null, c, e.flight.position)) continue; // nor does it reach under a dome, nor a part shut away
+      if (e.falseOf) { // torn, as by any hit
+        falseIo.gone(e, 'torn');
+        continue;
+      }
       REVEALS[e.role]?.(e, owner);
       if (e.role === 'ghost') breakVeil(e);
       e.dmg.shield = 0;

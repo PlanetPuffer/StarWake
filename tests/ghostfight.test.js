@@ -46,7 +46,7 @@ test('a chase is never over four seconds, never comes again at once, and always 
       }
       was = ai.mode;
     } });
-    assert.ok(chases >= Math.floor(time / 30), `${hand}, ${seed}: ${chases} chases in ${time.toFixed(0)} s`); // some fights are won before the 90 s are up
+    assert.ok(chases >= Math.max(2, Math.floor(time / 30)), `${hand}, ${seed}: ${chases} chases in ${time.toFixed(0)} s`); // some fights are won before the 90 s are up
   }
 });
 
@@ -98,7 +98,7 @@ test('its nose guns glow before every burst, and nothing fires as it fades, in t
     if (shots) {
       assert.ok(!['fade', 'dark', 'strike'].includes(ai.mode), `it fired in ${ai.mode}`);
       if (!lit) {
-        assert.ok(glowed >= (ai.mode === 'landed' ? TRIPLE.tell : GUN_TELL) - 2 * DT, `lit for ${glowed.toFixed(2)} s`);
+        assert.ok(glowed >= (ai.mode === 'landed' && ai.jump.left > 0 ? TRIPLE.tell : GUN_TELL) - 2 * DT, `lit for ${glowed.toFixed(2)} s`);
         bursts++;
       }
       lit = true;
@@ -219,8 +219,9 @@ test("its guns swing after you no faster than they may, and never far off its no
   assert.ok(GUNS.swing <= 0.7 && GUNS.cone <= 0.16);
 });
 
-test('while it is soft its hull hardens nearly half as much', () => {
+test('while it is soft its hull hardens a third less: heavy fire wears it 1.5 times as fast', () => {
   let soft = false, turns = 0;
+  assert.equal(SOFT.times, 1.5);
   dogfight({ seconds: 40, each: (sim, { ai, dmg }) => {
     const times = soft && ai.soft > 0 ? SOFT.times : 1;
     if ((soft && ai.soft > 0) !== (ai.soft > 0)) { // it starts to be soft within a step, and is from the next

@@ -8,8 +8,9 @@ const HUM = 1.2, ENGINES = 0.6;              // a held sound of its is begun aga
 const DIM = 0.35;                            // how near it sounds in the dark, wherever it is
 const YOURS = Object.freeze({ least: 0.3 }); // how loud, at the least, a warning of something meant for you is
 
-/** `heard` is createHearing's. `told(ev)`: a 'ghost' event; `listen(sim)`, every frame: how a Ghost stands. */
 const _at = new Vector3();
+
+/** `heard` is createHearing's. `told(ev)`: a 'ghost' event; `listen(sim)`, every frame: how a Ghost stands. */
 export function createGhostEar(audio, heard) {
   let was = null, mode = null, warned = false, kicking = false, next = 0; // the Ghost of the last frame, what it was at, whether you heard its nose guns warm, whether its cold engines kicked, and when a held sound of its is next begun
   const dim = (pos) => Object.assign(heard(pos), { near: DIM });

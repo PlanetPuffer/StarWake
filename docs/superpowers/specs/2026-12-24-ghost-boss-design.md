@@ -317,7 +317,7 @@ About 3 s, to be seen only: the sector clears at once, as today.
 |---|---|
 | It fades | Four latches, a rising electric breath, its engines cut out one after another |
 | Dark | A low, slow hum, placed where it is and quiet: enough to turn toward, not enough to aim by. A soft cough at each kick. The music thins |
-| About to strike | One hum rising over 1.2 s, from its side |
+| About to strike | One hum rising over 1.2 s, from its side; over 1.8 s from the middle of the three (§13) |
 | Behind you | Its engines, close and hard, from behind; a thin tone as the guns warm |
 | It overshoots | A roar going past from back to front, plates banging open |
 | Forced out of the dark | Glass and static, the engines coughing back |
@@ -432,7 +432,7 @@ something behind them; that being chased for an eighth of it is fun; that the ga
 - **It does not ram**: over six seeds its hull never touches a ship that flies straight, and at most once in ten minutes one that fights it.
 - **The dark**: over six seeds, never over 6, 5 and 3 s by the phase it began in, never over 40% of a fight; it can be hit in every second of it; no engine line is laid from half a second into the fade, no engine is lit but during a kick, each kick leaves one wisp, and no two are more than 2.5 s apart.
 - **Nothing gives it away**: for every step of the dark, no target, lead, warm sight, bent shot, lock, homing missile, radar mark, edge arrow, part's mark, turret, drone or squadmate is on it (§6's table, a row each).
-- No gun of its fires while it is dark, fading, or in the first 1.2 s of a strike. Every burst follows its glow.
+- No gun of its fires while it is dark, fading, or in a strike's warning (1.2 s, 1.8 as three). Every burst follows its glow.
 - Twelve shells and one gap: a ship in the gap is not touched.
 - Masts: each takes a second off, four end it. 8% in one dark forces it out from 2.5 s in, sealed or not.
 - Chased, struck at or faded from, `messages.js` puts nothing in the centre; the edge arrow blinks while it is on **your** tail, and not while it is on a squadmate's.
@@ -483,7 +483,7 @@ after stage two, more frequently when health lowers. And shoots more after the j
 | How long | 5 s at most; sooner once it overshoots, runs, jumps, fades, is stunned or goes for another |
 
 **Told apart by three small signs** *(Ruling)*; no aid and no mark says it:
-1. **A hit.** The first shot of anything tears a false one: it is pulled out thin and gone in half a second, with a sound of cloth. The real one sparks, or flares its shield, and its bar falls. One quick shot at each is the sure way, and any weapon has it.
+1. **A hit.** The first shot of anything tears a false one, and an EMP both: it is pulled out thin and gone in half a second, with a sound of cloth. The real one sparks, or flares its shield, and its bar falls. One quick shot at each is the sure way, and any weapon has it.
 2. **A light over the hull.** Half a second after they show, and every 1.3 s from then, a pale blue light runs over a false one from its middle to its ends. The real one stays grey, its guns and fires orange. *(First it was the stars, bent round the real one alone: in no picture could that be seen.)*
 3. **The shots.** Only the real one's strike a spark off rock or ship, and only its hurt.
 

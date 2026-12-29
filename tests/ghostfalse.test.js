@@ -12,7 +12,7 @@ import { messageFor } from '../src/ui/messages.js';
 import { radarBlips } from '../src/ui/radarmodel.js';
 import { bossSim } from './bossquarrykit.js';
 import { met } from './ghostkit.js';
-import { DT, controls, landed } from './simkit.js';
+import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
 /** A Ghost `off` you, about to come out of the dark; `then(events, t)` after each step, for `seconds` or until it says false. Yours to see from its first step as three. */
@@ -172,4 +172,13 @@ test('a missile of yours takes a false one as readily as the real one, and tears
   sim.ordnance.spawn({ kind: 'missile', pos: p.position.clone(), vel: f.flight.position.clone().sub(p.position).setLength(300), damage: 20, life: 4, turnRate: 3, speed: 300, target: f, targetId: f.id, owner: 'player', source: sim.player.id });
   go(1.5, () => f.alive);
   assert.equal(f.alive, false);
+});
+
+test('an EMP tears both false ones, and leaves none of the three marked as stunned', () => {
+  const sim = openSpace(arena({ secondaries: [{ id: 'emp', level: 1 }] })), { boss, falses, go, all } = out({ off: 60, sim: { sim, boss: landed(sim.spawnBoss(new Vector3(0, 0, -60), 'ghost')) }, fly: (s, b) => ({ throttle: -1, secondary: b.ai.falses.out.length > 0 }) }), two = [...falses.out];
+  go(0.3);
+  assert.equal(two.length, 2);
+  assert.equal(ofGhost(all, 'torn').length, 2);
+  for (const f of two) assert.ok(!f.alive && !(f.stun > 0));
+  assert.ok(boss.alive);
 });

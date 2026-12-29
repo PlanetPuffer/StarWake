@@ -345,6 +345,16 @@ test('never in its first phase; and hit hard as it gathers for one of the three,
   assert.deepEqual([did(events, 'broken').length, did(events, 'jumped').length], [1, 0]);
 });
 
+test('three of which the second finds no place are over: it does not begin them again at once', () => {
+  const { sim, boss } = running({ three: 0 });
+  under(sim, boss, 0, 6, (es) => !did(es, 'jumped').length);
+  boss.flight.position.copy(sim.player.flight.position).addScaledVector(forwardOf(sim.player.flight.quaternion, _v), 700); // too far off for any of them
+  const events = under(sim, boss, 0, 3);
+  assert.equal(did(events, 'opens').length, 0);
+  assert.ok(boss.ai.jump.left === 0);
+  assert.ok(boss.ai.jump.next > 5, `the next in ${boss.ai.jump.next} s`);
+});
+
 test('its three come the sooner the less of its hull is left, and no sooner than 5 s', () => {
   const rests = [0.6, 0.3, 0.02].map((share) => {
     const { sim, boss } = running({ three: 0 });
