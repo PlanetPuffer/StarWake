@@ -53,7 +53,7 @@ const SURFACE = `
   {
     float kind = floor( vKind + 0.5 ); kDark = kind == 0.0 ? 1.0 : 0.0; kBone = kind == 1.0 ? 1.0 : 0.0; kStone = kind == 2.0 ? 1.0 : 0.0; kLight = kind == 3.0 ? 1.0 : 0.0; kGlass = kind == 4.0 ? 1.0 : 0.0;
     inside = gl_FrontFacing || kLight + kGlass > 0.0 ? 0.0 : 1.0;
-    float dead = uShell.y; vec3 c = vPaint, q = vAt * vFlow.y;
+    float dead = uShell.y; vec3 c = kLight > 0.5 ? vec3( 0.014, 0.005, 0.009 ) : vPaint, q = vAt * vFlow.y;
     near = 1.0 - smoothstep( 0.06, 0.25, length( fwidth( q ) ) );
     float broad = hiveNoise( q * 0.9 ), mid = hiveNoise( q * 3.1 ), fine = near > 0.0 ? hiveNoise( q * 11.0 ) : 0.5;
     // Bone: laid down in bands, each a fine cut line, a cut run round inside its edge, its lip worn pale.

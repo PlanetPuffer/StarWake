@@ -1746,13 +1746,13 @@ const LOOK_SHADED = (pick, n, far, up) => LOOK(
  * What floats in a sector's space, from beside it with the HUD away: `pick`, an expression for `{ pos, radius }` in `sim` and `V`, seen from `off` of its
  * radii, on the lit side of it turned by `turn` (radians) toward the shade.
  */
-const BY_FLOATING = (pick, off, turn = 0.7) => `(() => {
+const BY_FLOATING = (pick, off, turn = 0.7, up = 0.25) => `(() => {
   const sw = starwake, { sim } = sw, c = sw.gfx.camera, V = c.position.constructor, it = ${pick};
   if (!it) return 'FAIL: none here';
   for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
   const at = new V().copy(it.pos.isVector3 ? it.pos : new V(...it.pos)), star = sim.plan.star ? new V(...sim.plan.star.pos) : new V(1, 0.6, 0.4).multiplyScalar(1e5);
   const lit = star.sub(at).normalize(), side = new V(0, 1, 0).cross(lit).normalize();
-  c.position.copy(at).addScaledVector(lit.multiplyScalar(Math.cos(${turn})).addScaledVector(side, Math.sin(${turn})).add(new V(0, 0.25, 0)).normalize(), it.radius * ${off});
+  c.position.copy(at).addScaledVector(lit.multiplyScalar(Math.cos(${turn})).addScaledVector(side, Math.sin(${turn})).add(new V(0, ${up}, 0)).normalize(), it.radius * ${off});
   c.up.set(0, 1, 0); c.lookAt(at); c.updateMatrixWorld(); sw.view.redraw();
   return 'radius ' + it.radius.toFixed(0);
 })()`;
@@ -1783,6 +1783,24 @@ const STILL_SPACE = `(() => {
   });
   return 'ok';
 })()`;
+
+/** Still creature `name` of STILL_ROW (all as they are) stood as `say` (a body given its handle `u` and its radius `r`) says, on the drawn frame. */
+const STANDS = (name, say) => `(() => {
+  const sw = starwake, { ship } = window.__still['${name}'];
+  let mesh = null;
+  sw.gfx.scene.traverse((o) => { if (o.userData.setStruck && o.position.distanceTo(ship.flight.position) < 1) mesh = o; });
+  if (!mesh) return 'FAIL: not drawn';
+  const u = mesh.userData, r = ship.radius, V = mesh.position.constructor;
+  u.setDead(0); u.state.charge = 0; u.fly(9, u.state); u.state.charge = 0;
+  ${say}
+  u.setEngines(0);
+  return '${name}';
+})()`;
+/** …by what the shot is called. */
+const STOOD = {
+  rest: '', open: 'u.state.charge = 1;', dead: 'u.setDead(1);',
+  struck: 'u.setStruck(new V(...{ spitter: [-0.32, 0.25, -0.2], eggsac: [-0.3, 0.35, -0.45], broadhive: [-0.5, 0.14, -0.44], tallhive: [-0.13, 0.22, -0.2] }[ship.role === "hive" ? (ship.plan.design === "spire" ? "tallhive" : "broadhive") : ship.role].map((x) => x * r))); u.fly(0.12, u.state);',
+};
 
 /** The first seed from `from` whose sector in `env` has rocks of `material` (any, when null). */
 const seedWith = (env, material, from = 1) => { for (let s = from; ; s++) { const seed = seedFor(env, s); if (!material || planSector(seed, env).material === material) return seed; } };
@@ -6960,6 +6978,20 @@ export const SCENARIOS = {
         ...launchRun(side, 9), ...invincible,
         ...(kinds.includes('ground') ? [...SURFACE('alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['spitter', 'eggsac', 'broadhive', 'tallhive', 'pod', 'spire']), { call: BY_FLOATING(`window.__still.pod`, 26) }, HUD_OFF, { shot: 'nest' }, { call: `(starwake.loop.setPaused(false), 'ok')` }] : []),
         ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { settle: 0.3 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
+      ];
+    },
+  },
+  shelled: {
+    describe: "the Bloom's rooted creatures in shell on real ground (--gpu --sheet), each at rest, with its act due, struck and dead, then from far; ROOTED=spitter,eggsac,broadhive,tallhive for some, BIOME=alien (rocky, lava, ice, desert…)",
+    sheet: { columns: 5, kb: 1400 },
+    steps: ({ side }) => {
+      const kinds = (process.env.ROOTED ?? 'spitter,eggsac,broadhive,tallhive').split(','), by = (name, off, up) => ({ call: BY_FLOATING(`window.__still.${name}`, off, 1.1, up) });
+      return [
+        ...launchRun(side, 9), ...invincible, ...SURFACE(process.env.BIOME ?? 'alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` },
+        ...kinds.flatMap((name) => [
+          ...Object.entries(STOOD).flatMap(([as, say]) => [by(name, 2.7, 0.62), { call: STANDS(name, say) }, by(name, 2.7, 0.62), HUD_OFF, { shot: `${name}-${as}` }]),
+          { call: STANDS(name, '') }, by(name, 14, 0.5), HUD_OFF, { shot: `${name}-far` },
+        ]),
       ];
     },
   },

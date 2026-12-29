@@ -65,6 +65,7 @@ import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.
 import { createDamageLook } from './damagelook.js';
 import { createTrafficFalls } from './trafficfalls.js';
 import { createWreckage } from './wreckage.js';
+import { createHusks } from './husks.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createBurstWalls } from './burstwall.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
@@ -446,6 +447,7 @@ export function* buildActors(sim, root, shade = null) {
   const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
   const cooks = []; // blasts still to come, { pos, wait }
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
+  const husks = createHusks(group, effects);
   yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
@@ -849,7 +851,10 @@ export function* buildActors(sim, root, shade = null) {
         else if (entry?.whole) warships.lost(entry.ship);
         else if (entry) { // cut from its mesh before its despawn takes it away
           if (entry.ship.lander) landerLook.spill(entry, (drawn) => wreckage.spill(entry.ship, drawn, LOAD_PUFF));
-          wreckage.break(entry, ev);
+          if (entry.ship.grounded && entry.mesh.userData.setStruck) { // what is rooted and grew in shell stands where it died
+            husks.take(entry.ship, entry.mesh);
+            ships.delete(ev.id);
+          } else wreckage.break(entry, ev);
         }
         if (dying?.violet) { effects.violetBreak(ev.pos, ev.size); break; } // your violet self (starwakeagain.js): no fireball, no smoke
         if (ev.torn) { // no fireball to hide the gun coming in (lash.js)
@@ -899,6 +904,7 @@ export function* buildActors(sim, root, shade = null) {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
         if (entry) {
           entry.own.struck = sim.time;
+          entry.mesh.userData.setStruck?.(toLocal(entry.ship.flight, ev.pos));
           entry.own.side = Math.sign(toLocal(entry.ship.flight, ev.pos).x); // which wing's plates it opens (a Starwake's)
         }
         if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
@@ -1222,6 +1228,7 @@ export function* buildActors(sim, root, shade = null) {
         effects.explosion(pos, 2.2);
         effects.debris(pos, 6);
       }
+      husks.update(dt);
       wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       heavyFire?.update(dt, time);
@@ -1311,6 +1318,7 @@ export function* buildActors(sim, root, shade = null) {
       droneSwarm.dispose();
       thrusters.dispose();
       wreckage.dispose();
+      husks.dispose();
       warships.dispose();
       gate.dispose();
       stormlight.dispose();
