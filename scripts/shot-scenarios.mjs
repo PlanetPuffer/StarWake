@@ -25,6 +25,7 @@ import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { planCity } from '../src/gen/city.js';
 import { OUTPOSTS, POST_FLOOR, onPost } from '../src/gen/baseplan.js';
+import { STRIP_VIEW } from '../src/render/base.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -5369,8 +5370,8 @@ export const SCENARIOS = {
     sheet: { columns: 3, kb: 700 },
     steps: () => [
       ...launchRun('compact', 1), { call: LAST_BOSS(5) }, { call: GATE_SHAPE },
-      ...BLOOM_SKY(SKIES.red, 0), { call: SHAPE_IN_SKY({ wide: 0.075, at: [0.68, 0.3], turn: 0.2, dark: 0.3, light: 1.6 }) }, { shot: 'a', say: 'A. Far off: small, near black' },
-      ...BLOOM_SKY(SKIES.dark, 0), { call: SHAPE_IN_SKY({ wide: 0.2, at: [0.74, 0.3], turn: -0.15, dark: 0.35, light: 2.4 }) }, { shot: 'b', say: 'B. As large as a planet, dark' },
+      ...BLOOM_SKY(SKIES.red, 0), { call: SHAPE_IN_SKY({ wide: 0.085, at: [0.66, 0.46], turn: 0.2, dark: 0.15, light: 1.7 }) }, { shot: 'a', say: 'A. Far off: small, near black' },
+      ...BLOOM_SKY(SKIES.dark, 0), { call: SHAPE_IN_SKY({ wide: 0.22, at: [0.62, 0.4], turn: -0.15, dark: 0.12, light: 2.4 }) }, { shot: 'b', say: 'B. As large as a planet, dark' },
       ...BLOOM_SKY(SKIES.bright, 0), { call: SHAPE_IN_SKY({ wide: 0.62, at: [0.72, 0.26], turn: 0.1, dark: 0.62, light: 3 }) }, { shot: 'c', say: 'C. Half the sky, faint' },
     ],
   },
@@ -5380,6 +5381,22 @@ export const SCENARIOS = {
     steps: () => [
       { wait: 600 }, KEEP_TITLE, { click: '#screen' }, { click: SIDE_CHOICE('compact') }, { wait: 900 }, { key: 'Shift+KeyW' }, { call: `starwake.showBase('full') && 'ok'` }, { wait: 800 },
       TITLE_BACK, { wait: 300 }, { shot: 'a', say: 'A. On your strip, where your ship stands today' },
+      { call: `(() => { document.getElementById('dock').style.removeProperty('display'); document.getElementById('screen').style.display = 'none'; document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); const sw = starwake; for (let i = 0; i < 1500 && sw.takeoff?.phase !== 'air'; i++) sw.advance(1 / 60); return sw.takeoff?.phase === 'air' ? 'ok' : 'FAIL: still ' + sw.takeoff?.phase; })()` },
+      { call: `(() => { const sw = starwake, f = sw.sim.player.flight, cam = sw.gfx.camera, V = cam.position.constructor, M = cam.matrix.constructor, Q = f.quaternion.constructor;
+        const eye = new V(...${JSON.stringify(STRIP_VIEW.eye)}), look = new V(...${JSON.stringify(STRIP_VIEW.look)}), way = look.clone().sub(eye).setY(0).normalize(), side = new V(-way.z, 0, way.x);
+        const at = eye.clone().addScaledVector(way, 33).addScaledVector(side, 23).add(new V(0, 0, 0)), to = at.clone().addScaledVector(way, 60).addScaledVector(side, -70).add(new V(0, 14, 0));
+        const hold = () => { f.position.copy(at); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))).multiply(new Q().setFromAxisAngle(new V(0, 0, 1), 0.55)); sw.aim.reset(f.quaternion); };
+        for (let i = 0; i < 6; i++) { hold(); sw.advance(1 / 60); } hold();
+        cam.position.copy(eye); cam.up.set(0, 1, 0); cam.fov = ${STRIP_VIEW.fov}; cam.updateProjectionMatrix(); cam.lookAt(look); cam.updateMatrixWorld(); sw.view.redraw(); sw.gfx.render();
+        const p = at.clone().project(cam); window.__ship = [(p.x + 1) / 2, (1 - p.y) / 2]; return JSON.stringify(window.__ship); })()` },
+      { call: DRAWN_OVER(`const [x, y] = window.__ship; c.lineCap = 'round'; c.filter = 'blur(5px)';
+        for (const [wide, tone] of [[60, 'rgba(130,210,255,0.5)'], [22, 'rgba(180,235,255,0.8)'], [5, 'rgba(255,255,255,1)']]) { const g = c.createLinearGradient(w * (x + 0.07), 0, w * 1.15, 0); g.addColorStop(0, tone); g.addColorStop(1, 'rgba(150,215,255,0)'); c.strokeStyle = g; c.lineWidth = wide; c.beginPath(); c.moveTo(w * (x + 0.075), h * (y + 0.012)); c.bezierCurveTo(w * (x + 0.1), h * (y + 0.04), w * 0.97, h * (y + 0.05), w * 1.02, h * (y - 0.03)); c.stroke(); }`) },
+      TITLE_BACK, { wait: 300 }, { shot: 'b', say: 'B. Over your base, its wake across the sky' },
+      { call: `document.getElementById('drawn-over')?.remove() ?? 'ok'` }, { call: `(() => { document.getElementById('screen').style.display = 'none'; starwake.settleJump(); return 'ok'; })()` },
+      { call: JUMP(4, `{ territory: { kind: 'open', sides: ['rogue'] }, sectorSeed: ${SKIES.dark}, planet: false, twist: null, capital: null, battle: null, boss: null, mix: { kind: 'solo', wing: 0 } }`, 'true') },
+      { call: `(() => { const sw = starwake, sim = sw.sim, f = sim.player.flight; sim.invincible = true; for (const a of sim.asteroids) a.pos.y -= 9000;
+        for (let i = 0; i < 420; i++) { for (const e of sim.enemies) e.alive = false; sw.aim.reset(f.quaternion.multiply(f.quaternion.clone().setFromAxisAngle(f.position.clone().set(0.2, 1, 0).normalize(), 0.0035))); sw.input.keys?.add?.('KeyW'); sw.advance(1 / 60); } return 'ok'; })()` },
+      { call: STARLIT }, FRAMES(3), { call: FROM(4.2, 1.5, 5.6) }, { call: `(() => { const sw = starwake, cam = sw.gfx.camera; cam.rotateY(0.62); cam.rotateX(0.04); cam.updateMatrixWorld(); sw.view.redraw(); sw.gfx.render(); return 'aside'; })()` }, TITLE_BACK, { wait: 300 }, { shot: 'c', say: 'C. Out in the dark, coming toward you' },
     ],
   },
   title: {

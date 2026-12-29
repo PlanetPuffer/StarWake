@@ -132,7 +132,7 @@ your hull and the third fire beside you (27 December), so those two do. The othe
 | The wreck drones | Drones at a wreck come to your ship and mend its hull | *(Owner, 27 December, in place of the graft, which moved a sector's twist: "small repair drones can be found on wrecks that come heal you".)* It is stronger, by the owner's word: about 1 more fight won in 100 in a wreck field entered hurt, 4 for a pilot who breaks off to a wreck. Built note "The gate's light and the wreck drones" has its figures |
 | The two guns | They fly at your side and fire where you aim | *(Owner, 27 December, in place of the shipwright's tag, which let you change ship on the route screen.)* Stronger too, by about a tenth more harm done: the standoff's design, `2026-12-27-standoff-design.md` |
 | The old chart | Each card shows what kinds of sector lie behind it | It shows, it does not change; the seed has already fixed them. All but duels, which hang on who is left in your wing, so it leaves those out |
-| The berth | Begin a run at sector 4 | The first three sectors pay nothing: no credits, no standing, and no part in the run's weight in the war, which today goes by the sector you reach |
+| The berth | Begin a run at sector 4. Its first three sectors pay half | What it skips pays nothing: no credits, no standing, and no part in the run's weight in the war. Half pay for sectors 4 to 6, or it would earn more in an hour than an ordinary run: "PR 8, step 2" in Built |
 
 ## Part 4. The story in ordinary runs
 
@@ -148,7 +148,7 @@ December)* Two make you a little stronger: the first chapter done, a gate mends 
 | 2 | Repair drones: up to 8 at work on one wreck, with sparks. They scatter when you come within 150 | They stay, and turn their lights to you | One instanced draw; they move by formula, not by a pilot. Shots pass through them | Wreck fields |
 | 3 | Nothing to see: it leaves ordinary sectors as they are *(Owner, 27 December 2026)* | Your squad and your rivals speak of the two ships that parted in peace | The radio's own lists | A sector cleared; a rival met |
 | 4 | A lone ship with one light, far off. It watches, answers nothing, and is gone if you come within 600 | He came in. He stands at the gate as you leave, and dips his wings | One ship that never fights and cannot be hit | One sector in eight, at most once a run |
-| 5 | A dark shape far off in the sky | One white light at its way in, true in all four endings; the Starwake is the ship behind the title | Painted into the sky's own picture, so it costs nothing each frame | Wherever the Bloom is, and a Bloom pilot's home ground (`alienWorld`) |
+| 5 | Nothing: the ship is a mystery *(ruling, 28 December 2026)* | The Gate, broken open, a dark shape far off in the sky with one white light at its way in, true in all four endings; the Starwake is the ship behind the title. Drawn for the owner, not built: "PR 8, step 2" | Painted into the sky's own picture, so it costs nothing each frame | Wherever the Bloom is, and a Bloom pilot's home ground (`alienWorld`) |
 
 **What people say of it.** Your squad and your rivals speak of what you found: three or four lines a chapter in the radio's own
 lists, each gated by the chapter, **in place of** a line they would have said, never as well. The words are written with each
@@ -683,5 +683,16 @@ The plan is `docs/superpowers/plans/2026-12-28-story-last-sector.md`; what happe
 - **In the game** (`CHAPTERS_OUT` 5). *(Ruling)* The log's fifth chapter bears the ship's name, so it reads ??? until the sector is won. Its recordings are unchanged: "The Starwake left today" is said from the first chapter on. A game closed right after the win has the chapter, the ship and the ending already; a run is kept nowhere but in the game, so there is no save at the route screen to deal the card again.
 - **Stopped, it is nobody's foe:** off the roster, unnamed, never locked onto, marked as yours.
 - **Seen:** `npm run shot -- lastsector --gpu`, `npm run film -- last-sector <out>`, and `npm run gpuframe -- --scenes lastsectorroad` (4.7 ms a frame on High).
-- **Left for the next step:** the berth (`storyrelics.js` has no fifth relic, so the log names none), the dark shape in the sky, the ship behind the title, and the sector offered again for the other sides (`storycard.js offerStory` asks `chapterDue`; `voyage.ends` says which are had).
+- **Left for the next step:** the berth, the dark shape in the sky, the ship behind the title, and the sector offered again for the other sides.
+
+### PR 8, step 2: the berth, and the last sector again (branch `story-berth`)
+
+- **The berth** begins a run at sector 4. What it skips is not flown, cleared or paid (`run.skipped`), and the war's weight counts the sectors flown. *(Ruling)* The run comes there by the cards an ordinary run would have been dealt, each taken by a draw of its own (`run.js skipTo`), so what it begins in, and every deal after, has an ordinary run's odds: over 900 seeds each, planets, twists, squadrons and bosses agree. No jump trap catches it on the way, as it comes from your base. It begins whole, with what you launched carrying.
+- **How far behind it is.** A run has no picks, perks or hull upgrades of its own to miss: those are bought and earned between runs. A pilot who skips three sectors is behind by what the three pay (about 3,900 credits with their bosses, by `curvekit.js sectorCredits`), a point of mastery and standing for each and for each boss, and what drops and the warp shop would have added to the carry.
+- **What it is worth**, by `tests/tools/berth.mjs` (runs of plain sectors with no boss, flown till the ship is lost, 20 s a jump and 60 s a run counted besides). BERTH_TABLE
+- *(Ruling)* **Its first three sectors pay half**, of everything they earn in credits; the summary has a line for it. Mastery and standing are not cut: it earns less of both in an hour. A best score reached with it is a best score, as with every relic.
+- **The last sector again** (`voyage.js endLeft`): the story over, on every fourth draw from sector 6, for a side whose ending you have not had, flying for no side being one. By the first one's rules else: never the only card, not while a boss is owed. After all four it comes no more.
+- *(Rulings)* It is the Gate grown again, and what is inside is what it remembers of the ship: the last watch says so, and it knows you. Its card says THE GATE AGAIN, an ending you have not had. The ship is named in the duel, for it is won. In the Starwake already, you stay in your own as it is, and the dark falls and lifts as before; in another ship you go aboard yours, with its own picks. It pays the Gate as a boss, and no chapter's bonus. The page is that side's, and the log keeps it.
+- **A run without the berth is the same to the bit:** 240 runs of 13 sectors, dealt and flown on beside step 1's code, agree in every field and card.
+- **Drawn for the owner, not in the game:** `npm run shot -- story-shape --gpu --sheet` (three ways to draw the broken Gate in the Bloom's sky, cut from the game's own model) and `story-title --gpu --fonts --sheet` (three ways to put the Starwake behind the title).
 
