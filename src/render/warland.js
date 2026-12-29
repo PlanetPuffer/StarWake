@@ -23,7 +23,7 @@ export const WAR_LANDS = Object.freeze({
   }),
   lava: Object.freeze({
     dust: 0x8a827e, clod: 0x1c1817, embers: 0.2, bare: true,
-    earth: Object.freeze({ low: 0x62676c, high: 0xb2b6ba, turned: 0x2d2827, worn: 0x3d3836, black: 0x171313, own: 0, molten: 0xe0480e }),
+    earth: Object.freeze({ low: 0x767c82, high: 0xc8ccd0, turned: 0x3a3534, worn: 0x4c4846, black: 0x171313, own: 0, molten: 0xe0480e }),
     plates: Object.freeze({ hues: [0x2a2424, 0x3b3332, 0x1e1a1a], round: [4, 9], tall: 0.24, stands: 0.75 }),
   }),
 });

@@ -366,7 +366,7 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
   if (uGrowth.w > 0.0) {
     // Over the region the ground greens in patches of moss on the level, and in vines streaking down the steep faces
     // (a formation's among them, drawn with the ground's material), never under the liquid.
-    float grown = growthMask(p.xz);
+    float grown = growthMask(p.xz) * (1.0 - torn); // (nothing is left of it where a battle has torn the ground)
     if (grown > 0.0) {
       float level = smoothstep(0.7, 0.9, n.y);
       float moss = level * mix(0.55, 1.0, smoothstep(0.3, 0.6, dnoise(p * 0.06)));
