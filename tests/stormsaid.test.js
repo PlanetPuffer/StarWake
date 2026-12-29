@@ -30,7 +30,7 @@ function met({ phase = 1, off = new Vector3(0, 60, 300) } = {}) {
 const said = (events, sim = { wing: [], enemies: [] }) => events.map((e) => messageFor(e, sim)).filter(Boolean);
 
 test('its doings are said once a fight each, in the comms, as they first come at you', () => {
-  const { sim, hold } = met({ phase: 3 }), events = storms(hold(46));
+  const { sim, hold } = met({ phase: 2 }), events = storms(hold(46));
   assert.ok(storms(events, 'gas').length > 2 && storms(events, 'speared').length > 1 && storms(events, 'spin').length > 1, 'it did each more than once');
   const lines = said(events, sim);
   assert.ok(lines.every((m) => m.news && !m.centre && !m.turn), 'only as news');
@@ -79,7 +79,7 @@ function eared(sim) {
 const count = (asked, name) => asked.filter(([n]) => n === name).length;
 
 test('each thing it does is heard', () => {
-  const { sim, hold } = met({ phase: 3 }), { asked, ear } = eared(sim), whats = ['gas', 'arcs', 'bolt', 'arc', 'glint', 'dart', 'speared', 'snap', 'balls', 'feel', 'chain', 'wall', 'lit', 'zap', 'rod', 'spin', 'surge', 'swell', 'pulse', 'coil', 'burst'];
+  const { sim, hold } = met({ phase: 3 }), { asked, ear } = eared(sim), whats = ['gas', 'arcs', 'bolt', 'arc', 'glint', 'dart', 'speared', 'snap', 'balls', 'feel', 'chain', 'wall', 'lit', 'zap', 'rod', 'spin', 'surge', 'swell', 'pulse', 'coil', 'burst', 'vent', 'vein', 'strike', 'gather', 'great', 'spent', 'wakes'];
   for (const what of whats) {
     const had = asked.length;
     ear.told({ type: 'storm', what, pos: new Vector3(), to: new Vector3() }, 3);

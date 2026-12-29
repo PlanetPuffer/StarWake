@@ -2,9 +2,11 @@
 // coils, furnace and rim glow, whether a dart lies in each spear gun and a rod in each cradle, from the sim's (sim/stormfortfight.js).
 import { rodGone } from '../sim/stormwall.js';
 import { CRADLES } from '../gen/warships/stormfort.js';
+import { THUNDER } from '../sim/stormcloud.js';
 import { BOLT, PULSE, PULSE_LASTS, SURGE } from '../sim/stormfortfight.js';
 
 const REST = 0.16; // its lamps glow so much at rest
+const FLARES = 0.4; // a cold coil lit again flares for so long (s)
 
 /** How far coil `part` of `host` is charged, 0 to 1: up as it lays its gas, full as its bolt goes, and down again. */
 function charge(host, part) {
@@ -14,11 +16,21 @@ function charge(host, part) {
   return most;
 }
 
+/** Spent, `host`'s coils go cold together, and light again one by one: how lit its `n`th is, a flare as it comes, then as at rest. 0: cold. */
+export function relit(host, n) {
+  const since = THUNDER.wakes * (1 - n / 7) - host.ai.spent;
+  return host.ai.spent <= 0 ? REST : since < 0 ? 0 : REST + (1 - REST) * Math.max(0, 1 - since / FLARES);
+}
+
 /** The Storm Fort `host`'s `fittings` (warship.js, by name) this frame, and those of its parts, `rows` (warshipview.js). */
 export function poseStormfort(fittings, rows, host) {
   const rest = host.ai.spent > 0 ? 0 : REST; // spent, it is dark
+  let nth = 0;
   for (const { part, state } of rows) {
-    if (part.role === 'stormcoil') state.heat = part.alive ? rest + (1 - rest) * charge(host, part) : 0;
+    if (part.role === 'stormcoil') {
+      const lit = relit(host, ++nth);
+      state.heat = part.alive ? lit + (1 - lit) * charge(host, part) : 0;
+    }
     else if (part.role === 'speargun') state.spent = part.ai.reload > 0 ? 1 : 0;
   }
   CRADLES.forEach(({ third }, i) => {
@@ -26,6 +38,6 @@ export function poseStormfort(fittings, rows, host) {
     fittings[`cradle-${i + 1}`].spent = wall ? Number(rodGone(wall, wall.cradles.indexOf(i))) : Number(host.ai.cradles[third] > 0);
   });
   const { surge, pulse } = host.ai, swell = !pulse ? 0 : pulse.t < 0 ? 1 + pulse.t / PULSE.tell : Math.max(0, 1 - pulse.t / PULSE_LASTS), run = !surge ? 0 : surge.t < 0 ? 1 + surge.t / SURGE.spin : Math.max(0, 1 - surge.t);
-  fittings.rim.heat = host.ai.thunder ? 0 : REST + (1 - REST) * run;
+  fittings.rim.heat = rest + (1 - rest) * run;
   fittings.furnace.heat = rest + (1 - rest) * Math.max(run, swell);
 }

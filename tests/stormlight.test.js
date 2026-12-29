@@ -83,20 +83,20 @@ test('its Thunderhead: a cloud while there is one, every strike and the great on
     const { boss, root, step, mesh, quads } = scene({ off: 450, calm: soft }), cloud = () => root.children.find((c) => c.name === 'stormcloud');
     step();
     assert.equal(cloud(), undefined, 'none is made before the first');
-    boss.dmg.hull = 0.33 * boss.dmg.hullMax;
+    boss.phase = 3;
     const { array } = mesh().geometry.attributes.position;
-    let top = 0, least = Infinity, was = 0, jump = 0, most = 0;
-    for (let i = 0; i < 17.5 / DT; i++) {
+    let top = 0, least = Infinity, dense = 0, was = 0, jump = 0, most = 0;
+    for (let i = 0; i < 34 / DT; i++) {
       step();
       top = Math.max(top, quads());
       const now = cloud().material.uniforms.uGlow.value;
       jump = Math.max(jump, now - was); most = Math.max(most, now); was = now;
-      if (boss.ai.spent === 0 && i > 5 / DT) least = Math.min(least, cloud().material.uniforms.uThick.value);
+      const thick = cloud().material.uniforms.uThick.value;
+      if (i > 5 / DT) [least, dense] = [Math.min(least, thick), Math.max(dense, thick)];
     }
     assert.ok(top > 1500 && top < 0.95 * array.length / 12, `${top} of ${array.length / 12}`);
-    assert.ok(least === 1 && array.slice(0, quads() * 12).every(Number.isFinite));
-    step(Math.ceil(6 / DT));
-    assert.equal(cloud().visible, false, 'gone');
+    assert.ok(least > 0.5 && least < 0.7 && dense === 1, `${least} to ${dense}: it thins and thickens, and never clears`);
+    assert.ok(array.slice(0, quads() * 12).every(Number.isFinite));
     return { jump, most };
   });
   assert.ok(lights[1].most < 0.5 * lights[0].most && lights[1].jump < 0.35 * lights[0].jump, JSON.stringify(lights));

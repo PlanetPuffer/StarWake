@@ -129,9 +129,9 @@ test('its arcs come faster in each phase, and none while its pulse swells or goe
   const laid = [1, 2, 3].map((phase) => {
     const { boss, hold } = met();
     Object.assign(boss, { phase });
-    let arcs = 0;
-    for (let i = 0; i < 40 / DT; i++) { boss.ai.brews = 0; arcs += did(hold(DT, LANE), 'arcs').length; }
-    return arcs;
+    let arcs = 0, awake = 0; // spent, it throws nothing
+    for (let i = 0; i < 40 / DT; i++) { boss.ai.brews = 0; arcs += did(hold(DT, LANE), 'arcs').length; awake += boss.ai.spent <= 0; }
+    return arcs / awake;
   });
   assert.ok(laid[0] < laid[1] && laid[1] < laid[2], laid.join());
   const { boss, hold } = met();

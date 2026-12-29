@@ -3,21 +3,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Vector3 } from 'three';
 import { createStormCloud } from '../src/render/stormcloud.js';
-import { GREAT, STRIKE, THUNDER, clearOf, cloudWide, inCloud } from '../src/sim/stormcloud.js';
-import { BUBBLE, SPEAR, bubbleTakes } from '../src/sim/stormfortfight.js';
+import { GREAT, STRIKE, THUNDER, clearOf, cloudThick, cloudWide, inCloud } from '../src/sim/stormcloud.js';
+import { CHAIN } from '../src/sim/stormchain.js';
+import { BOLT, BUBBLE, ROUNDS, SPEAR, SURGE, bubbleTakes } from '../src/sim/stormfortfight.js';
 import { warned } from '../src/sim/bossquarry.js';
 import { bossSim } from './bossquarrykit.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const did = (events, what) => events.filter((e) => e.type === 'storm' && e.what === what);
 const layers = (ship) => ship.dmg.hull + ship.dmg.shield;
-const LONGEST = 20; // its lightning is over by now, for certain
+const FIRST = 11.6; // its first great strike lands this long after its cloud begins
+const LONGEST = 47; // three great strikes, and the fort up again
 
 /** A Storm Fort whose hull has just fallen to its last stage, and `fly(at(t), seconds)`: you kept `at` from its middle, what happened and what you lost. */
-function met({ hull = 1 / 3, coils = 6 } = {}) {
+function met({ coils = 6 } = {}) {
   const sim = openSpace(arena({}, {}, 3)), boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'stormfort')), me = sim.player;
   sim.invincible = false;
-  boss.dmg.hull = hull * boss.dmg.hullMax;
+  boss.dmg.hull = boss.dmg.hullMax / 3;
+  boss.phase = 3; // as the hull's fall makes it in a fight
   boss.parts.filter((p) => p.role === 'stormcoil').slice(coils).forEach((p) => { p.alive = false; });
   const fly = (at, seconds, each = () => {}) => {
     const events = [];
@@ -39,15 +42,95 @@ function met({ hull = 1 / 3, coils = 6 } = {}) {
 }
 const OUT = () => new Vector3(0, 0, 450), FAR = () => new Vector3(0, 0, THUNDER.wide + 60);
 
-test('as its last stage begins it vents, and nothing else of its round comes till it is spent', () => {
-  const { boss, fly } = met(), { events } = fly(OUT, LONGEST);
-  assert.equal(did(events, 'vent').length, 1);
-  assert.equal(did(events, 'great').length, 1);
-  assert.equal(did(events, 'spent').length, 1);
-  assert.ok(did(events, 'strike').length >= 8, `${did(events, 'strike').length} strikes`);
-  assert.equal(boss.ai.thunders, 1);
-  const before = events.slice(0, events.findIndex((e) => e.what === 'spent'));
-  for (const what of ['gas', 'wall', 'balls', 'spin']) assert.equal(did(before, what).length, 0, what);
+/** When each of `whats` came in `seconds` of its last stage, you kept `at(t)`: seconds from the cloud's beginning, by what. */
+function times(whats, seconds = LONGEST, { at = OUT, fort = met() } = {}) {
+  const out = Object.fromEntries(whats.map((w) => [w, []]));
+  let t = 0;
+  fort.fly(at, seconds, (now) => { t += DT; for (const e of now) if (e.type === 'storm' && out[e.what]) out[e.what].push(t); });
+  return out;
+}
+
+test('its cloud comes once, and hangs there for as long as the fort does: thinner while that is spent, and thick again after', () => {
+  const { boss, fly } = met();
+  let t = 0, vents = 0, least = Infinity, thinned = 0, back = 0, was = 1;
+  fly(OUT, 90, (now) => {
+    t += DT;
+    vents += did(now, 'vent').length;
+    assert.ok(boss.ai.thunder, `none at ${t.toFixed(1)}`);
+    if (t < THUNDER.vent + DT) return;
+    const thick = cloudThick(boss.ai.thunder);
+    assert.equal(cloudWide(boss.ai.thunder), THUNDER.wide);
+    least = Math.min(least, thick);
+    if (was === 1 && thick < 1) thinned++;
+    if (was < 1 && thick === 1) back++;
+    was = thick;
+  });
+  assert.equal(vents, 1);
+  assert.ok(least > 0.5 && least < 0.7, `at its thinnest ${least.toFixed(2)}`);
+  assert.ok(thinned >= 4 && back >= thinned - 1, `thinner ${thinned} times, thick again ${back}`);
+});
+
+test('its great strike comes within twelve seconds, then every fifteen to eighteen, and the fort is spent for but a moment after each', () => {
+  const { great, spent, wakes } = times(['great', 'spent', 'wakes'], 80);
+  assert.ok(Math.abs(great[0] - FIRST) < 0.1 && great.length >= 5, great.map((x) => x.toFixed(1)).join(' '));
+  great.slice(1).forEach((x, i) => assert.ok(x - great[i] >= 15 && x - great[i] <= 18, `${(x - great[i]).toFixed(1)} s after the last`));
+  great.forEach((x, i) => assert.ok(Math.abs(spent[i] - x) < 0.1 && wakes[i] > x + 1, `${x}: spent at ${spent[i]}, lighting again at ${wakes[i]}`));
+  assert.ok(THUNDER.spent >= 2.5 && THUNDER.spent <= 3);
+});
+
+test('all it threw before goes on under its cloud, between the strikes, and nothing at all while it is spent', () => {
+  const { boss, me, fly } = met(), seen = {}, thrown = ['vein', 'gather', 'glint', 'gas', 'feel', 'wall', 'balls', 'spin', 'arcs', 'swell'];
+  let rested = 0;
+  for (const at of [() => new Vector3(0, 60, 340), (t) => new Vector3(-250 + 60 * (t % 8), 60, 340)]) fly(at, 35, (now) => { // still, and crossing, as a wall needs
+    if (at.length) me.flight.velocity.set(60, 0, 0);
+    if (boss.ai.spent > 0) rested++;
+    for (const what of thrown) {
+      const n = did(now, what).length;
+      seen[what] = (seen[what] ?? 0) + n;
+      if (boss.ai.spent > 2 * DT && boss.ai.spent < THUNDER.spent) assert.equal(n, 0, `${what} while it is spent`);
+    }
+  });
+  assert.ok(rested > 0);
+  for (const what of ['vein', 'gather', 'glint', 'gas', 'feel', 'balls', 'spin']) assert.ok(seen[what] >= 2, `${what}: ${seen[what] ?? 0}`);
+  assert.ok(ROUNDS.slice(2).some((r) => r.at.some((a) => a[1] === 'wall')));
+});
+
+test('one clock keeps all of it: what lands, lands one at a time, and nothing out of the cloud or a coil as the surge goes by', () => {
+  for (const { long, great, at } of ROUNDS.slice(2)) {
+    const lands = [], sweeps = [];
+    for (const [since, what, many = 1] of at) {
+      if (what === 'strike') lands.push([since + STRIKE.tell[0] + (STRIKE.tell[1] - STRIKE.tell[0]) * (since / great), what]);
+      if (what === 'great') lands.push([since + GREAT.grow + GREAT.hold, what]);
+      if (what === 'chain') lands.push([since + CHAIN.grow + CHAIN.hold[2], what]);
+      if (what === 'bolt') for (let k = 0; k < many; k++) lands.push([since + BOLT.grow + BOLT.hold[2] + k * BOLT.second, what]);
+      if (what === 'surge') sweeps.push([since + SURGE.spin, since + SURGE.spin + SURGE.life]);
+    }
+    lands.sort((a, b) => a[0] - b[0]);
+    const say = lands.map(([t, what]) => `${what} ${t.toFixed(2)}`).join(', ');
+    for (let i = 1; i < lands.length; i++) assert.ok(lands[i][0] - lands[i - 1][0] >= 0.5, say);
+    for (const [from, to] of sweeps) assert.ok(lands.every(([t]) => t < from || t >= to), say);
+    assert.ok(long - great < 6 && lands.at(-1)[1] === 'great', say);
+  }
+});
+
+test('whoever is under it, there is always a way out of all that is about to land, half a second before it does', () => {
+  const { boss, me, fly } = met();
+  let least = Infinity, looked = 0;
+  fly(OUT, 60, () => {
+    const { ai } = boss, r = 3, clear = [];
+    for (const s of ai.thunder.strikes) if (!s.struck && s.t > -1) clear.push((p) => clearOf(s, p) - r);
+    for (const c of ai.chains) if (!c.to && c.t > -1) clear.push((p) => p.distanceTo(c.end) - CHAIN.catches - r);
+    for (const b of ai.bolts) if (!b.to && b.t > -1) clear.push((p) => p.distanceTo(b.mark) - BOLT.width - r);
+    if (clear.length === 0) return;
+    looked++;
+    let best = -Infinity;
+    for (let k = 0; k < 26; k++) for (const far of [30, 60]) {
+      const y = 1 - (2 * k + 1) / 26, a = k * 2.4, at = me.flight.position.clone().add(new Vector3(Math.sqrt(1 - y * y) * Math.cos(a), y, Math.sqrt(1 - y * y) * Math.sin(a)).multiplyScalar(far));
+      best = Math.max(best, Math.min(...clear.map((f) => f(at))));
+    }
+    least = Math.min(least, best);
+  });
+  assert.ok(looked > 500 && least > 2, `${least.toFixed(1)} clear at the worst of ${looked}`);
 });
 
 test('every strike shows its ways at least a second before it, and they do not move, but for the great one that holds still for longer', () => {
@@ -62,19 +145,13 @@ test('every strike shows its ways at least a second before it, and they do not m
   assert.ok(seen.size >= 8);
 });
 
-test('they come faster and faster, to one great strike', () => {
-  const { fly } = met(), times = [];
-  let t = 0;
-  fly(OUT, LONGEST, (now) => { t += DT; if (did(now, 'strike').length) times.push(t); });
-  assert.ok(times.at(-1) - times.at(-2) < 0.75 * (times[1] - times[0]), times.map((x) => x.toFixed(1)).join(' '));
-});
-
 test('who stays where they are is struck; in its eye, or past its edge, its lightning reaches nobody', () => {
   assert.ok(met().fly(OUT, LONGEST).lost > 60);
-  assert.equal(met().fly(FAR, 16).lost, 0, 'past its edge');
+  const past = met();
+  past.fly(FAR, LONGEST, () => { for (const s of past.boss.ai.thunder.strikes) assert.ok(clearOf(s, past.me.flight.position) > 5, 'past its edge'); }); // (its bolts are another matter)
   const eye = met(), high = () => new Vector3(0, 272, 40); // over the bubble
   eye.boss.parts.filter((p) => p.role === 'speargun').forEach((p) => { p.alive = false; });
-  assert.equal(eye.fly(high, 16).lost, 0, 'in the eye, its guns gone');
+  eye.fly(high, LONGEST, () => { for (const s of eye.boss.ai.thunder.strikes) assert.ok(clearOf(s, eye.me.flight.position) > 0, 'in the eye'); });
 });
 
 test('it is no rest: under its guns they fire, and long under its bubble the pulse throws you out', () => {
@@ -116,29 +193,19 @@ test('a coil shot away before its strike takes the strike with it', () => {
   assert.ok(cut && !cut.struck);
 });
 
-test('its cloud weakens fire from outside, and spent, all of it lands, but from far off; then its round begins again', () => {
+test('its cloud weakens fire from outside, and spent, all of it lands, but from far off', () => {
   const { boss, fly } = met(), from = () => boss.flight.position.clone().add(OUT()), whole = bubbleTakes(boss, from());
   let least = 1, most = 0, far = 0;
-  const { events } = fly(OUT, LONGEST, () => { if (boss.ai.thunder?.ended === null) least = Math.min(least, bubbleTakes(boss, from())); if (boss.ai.spent > 0) { most = bubbleTakes(boss, from()); far = bubbleTakes(boss, boss.flight.position.clone().add(new Vector3(0, 0, BUBBLE.most + 5))); } });
+  fly(OUT, FIRST + 4, () => { least = Math.min(least, bubbleTakes(boss, from())); if (boss.ai.spent > 0) { most = bubbleTakes(boss, from()); far = bubbleTakes(boss, boss.flight.position.clone().add(new Vector3(0, 0, BUBBLE.most + 5))); } });
   assert.ok(Math.abs(least - THUNDER.shade * whole) < 1e-6 && most === 1 && Math.abs(far - BUBBLE.far) < 1e-6);
-  assert.equal(did(events, 'spent').length, 1);
-  const after = fly(OUT, THUNDER.spent + 3).events;
-  assert.equal(boss.ai.thunder, null);
-  assert.ok(did(after, 'glint').length + did(after, 'gas').length + did(after, 'wall').length + did(after, 'feel').length > 0);
+  assert.equal(boss.ai.spent, 0);
+  assert.ok(Math.abs(bubbleTakes(boss, from()) - THUNDER.shade * whole) < 1e-6, 'up again, as before');
 });
 
 test('spent with coils broken, your fire lands no worse than with its bubble up', () => {
   const { boss } = met({ coils: 1 }), from = boss.flight.position.clone().add(new Vector3(0, 0, BUBBLE.most + 5)), up = bubbleTakes(boss, from);
   boss.ai.spent = 1;
   assert.ok(up > BUBBLE.far && bubbleTakes(boss, from) >= up, `${bubbleTakes(boss, from)} spent, ${up} up`);
-});
-
-test('under its cloud it does as in its last stage', () => {
-  const { boss, fly } = met();
-  boss.phase = 3; // as the hull's fall makes it in a fight
-  fly(OUT, DT);
-  assert.ok(boss.ai.thunder);
-  assert.equal(boss.ai.phase, 3);
 });
 
 test('its fort dead under it, the cloud clears where it hangs', () => {
@@ -158,7 +225,7 @@ test('close in under it, whom each dart is for is drawn anew', () => {
   for (let seed = 1; seed <= 12; seed++) {
     const sim = bossSim({ boss: 'stormfort', number: 8, wing: 2, mates: 2, seed }), boss = landed(sim.boss), all = [sim.player, ...sim.wing];
     sim.obstacleGrid.clear();
-    boss.dmg.hull = 0.33 * boss.dmg.hullMax;
+    boss.phase = 3;
     let yours = 0, theirs = 0;
     for (let i = 0; i < LONGEST / DT; i++) {
       for (const e of sim.enemies) if (e !== boss && e.mount?.host !== boss) e.alive = false;
@@ -169,15 +236,6 @@ test('close in under it, whom each dart is for is drawn anew', () => {
     if (yours && theirs) mixed++;
   }
   assert.ok(mixed >= 4, `${mixed} of 12`);
-});
-
-test('near its end it does it once more, and no third time', () => {
-  const { boss, fly } = met();
-  fly(OUT, 2);
-  boss.dmg.hull = 0.1 * boss.dmg.hullMax;
-  const { events } = fly(OUT, 70);
-  assert.equal(did(events, 'vent').length, 1);
-  assert.equal(boss.ai.thunders, 2);
 });
 
 test('its cloud rolls out no faster than a boost outruns, and holds its edge', () => {
@@ -193,7 +251,7 @@ test('one in four of its strikes is for a wingman in the cloud, who is warned; a
   const sim = bossSim({ boss: 'stormfort', number: 8, wing: 2, mates: 2, seed: 2 }), boss = landed(sim.boss), me = sim.player, all = [me, ...sim.wing];
   sim.invincible = false;
   sim.obstacleGrid.clear();
-  boss.dmg.hull = 0.33 * boss.dmg.hullMax;
+  boss.phase = 3;
   const places = [new Vector3(0, 40, 450), new Vector3(420, 60, -120), new Vector3(-420, 60, -120)], lost = [0, 0, 0], meant = { you: 0, mates: 0 };
   let warnedOf = 0;
   for (let i = 0; i < LONGEST / DT; i++) {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { CHAIN, layChain, stepChain } from '../src/sim/stormchain.js';
-import { ROUNDS } from '../src/sim/stormfortfight.js';
+import { due } from './stormkit.js';
 import { warned } from '../src/sim/bossquarry.js';
 import { SHIP_IDS } from '../src/sim/progress.js';
 import { bossSim } from './bossquarrykit.js';
@@ -11,7 +11,6 @@ import { DT, controls, landed } from './simkit.js';
 
 const did = (events, what) => events.filter((e) => e.type === 'storm' && e.what === what);
 const layers = (ship) => ship.dmg.hull + ship.dmg.shield;
-const NEXT = ROUNDS[1].at.findIndex(([, what]) => what === 'chain');
 
 /**
  * A Storm Fort in its second stage with a chain due and then nothing, you 330 off its middle, `mates` held `at` you by the places given and `rocks`
@@ -29,8 +28,7 @@ function met({ mates = [], rocks = [], move = () => null, hull, flies = () => nu
     r.pos.copy(at).add(off);
     sim.obstacleGrid.insert(r, r.pos, radius);
   });
-  boss.phase = 2;
-  Object.assign(boss.ai, { phase: 2, next: NEXT, wait: 0 });
+  due(boss, 2, 'chain');
   const lost = { you: 0, mates: mates.map(() => 0) }, events = [];
   let t = 0;
   const step = () => {

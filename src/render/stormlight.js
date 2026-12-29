@@ -12,6 +12,7 @@ import { gunPoint } from '../sim/pivots.js';
 import { assembleKitShip } from './kitship.js';
 import { createStormBubble } from './stormbubble.js';
 import { createStormCloud } from './stormcloud.js';
+import { relit } from './stormfortview.js';
 import { createStormWalls } from './stormwalls.js';
 
 const QUADS = 8000;
@@ -53,7 +54,10 @@ void main() {
     if (shape.z < 0.5) {
       vShape.w *= min(1.0, 0.35 + wide / (dot1 * 0.5));
       wide = min(dot1 * size.y * uFine, max(wide, dot1 * 0.42)) * 9.0;
-    } else wide = max(wide, dot1 * 2.0);
+    } else { // gas you are in or right by is thin air, and never wider than a rope: near the eye its quads would be sheets
+      wide = max(min(wide, 0.07 * max(-p.z, 0.0)), dot1 * 2.0);
+      vShape.w *= smoothstep(8.0, 60.0, -p.z);
+    }
     if (l > 1e-6) p.xyz += across / l * shape.x * wide;
   }
   gl_Position = projectionMatrix * p;
@@ -67,7 +71,9 @@ void main() {
   float light = vShape.w;
   if (vShape.z > 2.5) { // a jet of gas, seen by its puffs, that run along it
     float fall = 1.0 - abs(vShape.x), c = n(vec2(vShape.y * 0.16 - uTime * 5.0, vShape.x * 1.6 + 3.0)) * 0.6 + n(vec2(vShape.y * 0.5 - uTime * 9.0, vShape.x * 3.5)) * 0.4;
-    gl_FragColor = vec4(mix(${vec(GAS)}, ${vec(LAID)}, step(3.2, vShape.z)) * fall * fall * (0.25 + 1.1 * smoothstep(0.3, 0.75, c)) * light, 1.0);
+    float rope = 0.0; // …and wound of three strands
+    for (int k = 0; k < 3; k++) { float s = vShape.x - 0.55 * sin(vShape.y * 0.055 + float(k) * 2.094 - uTime * 1.6); rope += exp(-s * s * 26.0); }
+    gl_FragColor = vec4(mix(${vec(GAS)}, ${vec(LAID)}, step(3.2, vShape.z)) * (fall * fall * (0.2 + 0.9 * smoothstep(0.3, 0.75, c)) + 0.6 * rope * min(1.0, 3.0 * fall) * (0.3 + 0.9 * c)) * light, 1.0);
     return;
   }
   float r = vShape.z < 0.5 ? abs(vShape.x) : length(vShape.xy);
@@ -152,6 +158,7 @@ function strikeShape(way, seed, out) {
 }
 
 const PIECE = 12, CRACKS = 32; // a limb's piece of the Thunderhead's: its gas, and its lightning, in so many
+const BEADS = 4;        // sparks running along each of a chain's threads
 const VENTS = 90;       // puffs of gas as it vents
 
 const lessMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -334,9 +341,15 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
           _a.x += sway * Math.sin(u * 9 + time * 3.1 + seed); _a.y += sway * Math.sin(u * 7 - time * 2.7 + i * 2); _a.z += sway * Math.cos(u * 8 + time * 2.3 + i * 3);
           _a.toArray(piece, k * 3);
         }
-        ribbon(piece, 0, PIECE, 6 + 2 * held, come * (0.9 + 1.1 * held), { kind: WAY_LAID });
-        ribbon(piece, 0, PIECE, 0.09, come * (0.1 + 0.3 * held), { most: 1.2 });
-        glow(_p, 10 + 4 * held, come * (0.2 + 0.4 * held));
+        ribbon(piece, 0, PIECE, 5 + 2 * held, come * (0.9 + 0.9 * held), { kind: WAY_LAID });
+        ribbon(piece, 0, PIECE, 0.4, come * (0.45 + 0.55 * held), { most: 2.4 });
+        for (let k = 0; k < BEADS; k++) { // sparks that run along it, the way its lightning will
+          const u = (time * (0.9 + 0.8 * held) + k / BEADS) % 1, n = Math.min(PIECE - 1, Math.floor(u * PIECE));
+          _a.fromArray(piece, n * 3).lerp(_b.fromArray(piece, n * 3 + 3), u * PIECE - n);
+          glow(_a, 5 + 3 * held, come * (0.7 + 0.5 * held) * Math.min(1, u * 8, (1 - u) * 8));
+        }
+        glow(_p, 13 + 7 * held, come * (0.35 + 0.5 * held)); // and crawl over whom it has found
+        for (let k = 0; k < 3; k++) crawl(_p, 5, seed * 4 + k + Math.floor(time * (soft ? 3 : 8)) * 5, come * (0.35 + 0.5 * held));
       }
       _y.copy(_p);
     }
@@ -402,6 +415,17 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     }
   }
 
+  /** `boss` is spent: its coils cold, and each lit again in its turn (stormfortview.js) with a flare to be seen from afar. */
+  function relights(boss) {
+    let nth = 0;
+    for (const p of boss.parts) if (p.role === 'stormcoil') {
+      const lit = relit(boss, ++nth);
+      if (!p.alive || lit <= 0) continue;
+      headOf(boss, p, _p);
+      glow(_p, 14 + 34 * lit, 0.3 + 1.1 * lit * (calm() ? 0.5 : 1));
+    }
+  }
+
   /** All its gas let go of, `t` seconds in: off its rim and its keep, out and away as the cloud takes it. */
   function venting(boss, s, t) {
     if (t >= THUNDER.vent + 1) return;
@@ -438,6 +462,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       if (thunder) {
         venting(storm, thunder, thunder.t - lag);
         for (const s of thunder.strikes) strike(storm, s, time, lag);
+        if (storm.ai.spent > 0) relights(storm);
       }
       walls.sync(storm, time, lag);
       if (storm.ai.pulse) pulse(storm, storm.ai.pulse.t - lag, storm.ai.pulse.serial);

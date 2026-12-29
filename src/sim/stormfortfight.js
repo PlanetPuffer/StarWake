@@ -10,20 +10,32 @@ import { beatAfter, fairGame, markFor, mateOf, pointsAt, spend } from './bossqua
 import { segmentSphereHit } from './collision.js';
 import { barrel, gunPoint, reaches, turnPivot } from './pivots.js';
 import { CHAIN, chainFollows, chainStands, layChain, stepChain } from './stormchain.js';
-import { THUNDER, beginThunder, inCloud, keepThunder, stepThunder, storming } from './stormcloud.js';
+import { GREAT, THUNDER, beginThunder, inCloud, keepCloud, layStrike, stepThunder } from './stormcloud.js';
 import { LIVE, WALL, layWall, letGo, stepWall, wallOver } from './stormwall.js';
 
 export const TURN = 0.05;  // it turns this fast about its upright axis (radians a second): a whole turn in two minutes
 const DRIFT = 12;          // farther off than its phase's range it drifts after you this fast (u/s)
 
-/** Its round in each phase, `long` seconds and then again: `[seconds in, what, how many at once]`. What goes for a wingman in your place is over and above yours (bossquarry.js beatAfter). */
+/** One round under its cloud: `at` as in ROUNDS, to a great strike laid `great` seconds in; that lands, and the fort is spent, to light again before the next round. */
+const stormRound = (great, at) => {
+  const spent = great + GREAT.grow + GREAT.hold, long = spent + THUNDER.spent;
+  return { long, great, at: [...at, [great, 'great'], [spent, 'spent'], [long - THUNDER.wakes, 'wakes']] };
+};
+/**
+ * Its rounds, each `long` seconds: `[seconds in, what, how many at once]`. The first is its first phase's, over and over, the next its second's; the last
+ * phase's are all under its cloud, one to its first great strike and then the last two by turns, all on this one clock. What goes for a wingman in your place is over and above yours
+ * (bossquarry.js beatAfter), but for the cloud's own.
+ */
 export const ROUNDS = Object.freeze([
   { long: 18.4, at: [[0, 'spear'], [2.4, 'surge'], [6.8, 'spear'], [8.8, 'bolt'], [10.8, 'wall'], [12.6, 'balls'], [14, 'bolt'], [16.2, 'bolt']] },
   { long: 19.4, at: [[0, 'chain'], [2.6, 'wall'], [4.4, 'spear'], [6.4, 'bolt'], [8.2, 'balls'], [9.6, 'chain'], [11.8, 'spear'], [13.6, 'bolt'], [15, 'surge']] },
-  { long: 22, at: [[0, 'spear', 2], [3.4, 'chain'], [5.6, 'wall'], [7, 'spear', 2], [9.4, 'bolt', 2], [11, 'balls'], [12.2, 'chain'], [14, 'spear', 2], [16.8, 'bolt'], [18.2, 'surge']] },
+  stormRound(5.9, [[0, 'strike'], [0.8, 'balls'], [1.6, 'strike'], [2.2, 'bolt'], [3.2, 'strike'], [4.1, 'strike']]),
+  stormRound(10.9, [[0, 'wall'], [0.9, 'strike'], [2.2, 'chain'], [4.2, 'strike'], [5.2, 'strike'], [5.9, 'bolt'], [6.9, 'strike'], [7.6, 'spear', 2], [8.9, 'strike']]),
+  stormRound(10.4, [[0, 'surge'], [1, 'strike'], [3.4, 'balls'], [5.3, 'strike'], [6.2, 'bolt', 2], [8.1, 'strike'], [8.6, 'spear', 2], [9.4, 'strike']]),
 ]);
 const FIRST = 2;     // seconds before its first round…
-const CHANGES = 1.2; // …and before a new phase's
+const CHANGES = 1.2; // …and before a new phase's, but for…
+const STORM = 3;     // …its last, all of it under its cloud
 
 /**
  * A dart: its gun swings onto them, for `patience` at most, and glints for `tell` once it is on them; then it flies at
@@ -64,7 +76,7 @@ const _way = new Vector3(), _at = new Vector3(), _was = new Vector3(), _hit = ne
 /** Its mind as it arrives. */
 export const createStormfort = () => ({
   drift: new Vector3(),
-  next: 0, wait: FIRST, phase: 1, // its round: what is next in it, and seconds till then
+  round: 0, next: 0, wait: FIRST, phase: 1, // which of its rounds, what is next in it, and seconds till then
   read: new Map(), // how you and each wingman turn, by id: as ai.js readTurn keeps it
   spears: [],      // { part: its gun, who, mode: 'aim', 'fly', 'in' (them) or 'reel', t, tell, speed, beat, pos, vel }
   bolts: [],       // and its arcs: { of: BOLT or ARC, part: its coil (null: the spire), head: an arc's of the keep's, who, t: 0 as it strikes, hold, from, mark, to: where it struck, serial }
@@ -77,9 +89,8 @@ export const createStormfort = () => ({
   pulse: null,     // { t: 0 as it goes, met: the ships it has hit, by id, serial }
   burst: null,     // when its bubble burst
   surge: null,     // { t: 0 as it is let go, met: the ships it has hit, by id, serial }
-  thunder: null,   // its cloud and the lightning in it (stormcloud.js), while there is any
-  thunders: 0,     // how many of them it has had
-  spent: 0,        // seconds more that its bubble is down and its coils cold, after one
+  thunder: null,   // its cloud and the lightning in it (stormcloud.js), from its last phase's start
+  spent: 0,        // seconds more that its bubble is down and its coils cold, after a great strike
   told: new Set(), // what it has done to you once already (the comms say what each is for, once)
   did: [],         // what it did since the world last asked: { what, pos, who: whom it is for }
 });
@@ -110,7 +121,7 @@ export function bubbleTakes(ship, from) {
   const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, far = 1 + (BUBBLE.far - 1) * off, takes = BUBBLE.takes * far;
   const up = takes + ((1 - takes) * lost) / coils;
   if (ship.ai.spent > 0) return Math.max(far, up); // its bubble is down: only the distance is in the way, and never less than with it up
-  return up * (storming(ship.ai.thunder) ? THUNDER.shade : 1); // its cloud is in the way
+  return up * (ship.ai.thunder ? THUNDER.shade : 1); // its cloud is in the way
 }
 /** Whether `at` (from its middle) is in one of its gates, with a roof over it and a wall on each side. */
 function inGate(ship, at) {
@@ -263,58 +274,59 @@ function vent(ship) {
   ai.bolts = ai.bolts.filter((b) => b.to || b.of === ARC);
   ai.chains = ai.chains.filter((c) => c.to);
   ai.spears = ai.spears.filter((s) => s.mode !== 'aim');
-  ai.phase = stageOf(ship); // what it does under the cloud is its last stage's
   ai.thunder = beginThunder(++ai.serial);
-  ai.thunders++;
   ai.did.push({ what: 'vent', who: null, pos: ship.flight.position.clone() });
 }
 
-/** Its Thunderhead a step on, and the rest it needs after; whether its round is to wait. Its spear guns go on at whoever comes in close under them. */
-function keepStorm(ship, sim, dt, seen, wayOf) {
-  const { ai } = ship, hull = ship.dmg.hull / ship.dmg.hullMax;
-  if (ai.spent > 0) {
-    ai.spent = Math.max(0, ai.spent - dt);
-    ai.thunder.t += dt;
-    if (ai.spent === 0) Object.assign(ai, { thunder: null, next: 0, wait: CHANGES });
+/** What the cloud's turn in its round is, `what`, `u` of the way to its great strike: a strike, or the great one, or what comes after it; or for you in the eye, under a spear gun, a dart. Whether it was any of these. */
+function stormTurn(ship, sim, what, u, seen, wayOf) {
+  const { ai } = ship, did = (now, who, pos = ship.flight.position) => ai.did.push({ what: now, who, pos: pos.clone() });
+  if (what === 'spent' || what === 'wakes') {
+    if (what === 'spent') ai.spent = THUNDER.spent;
+    did(what, null);
     return true;
   }
-  if (!ai.thunder && hull <= THUNDER.at[ai.thunders] + 1e-6) vent(ship);
-  if (!ai.thunder) return false;
-  const near = (f) => f.position.distanceTo(ship.flight.position) < THUNDER.eye && !speared(ship, f) && gunFor(ship, f) !== null;
-  if (ai.thunder.t > THUNDER.vent && ai.spears.length === 0 && seen && near(sim.player.flight) && begin(ship, sim, 'spear', 1, seen, wayOf)) spend(ship, 'spear'); // whom the next is for is drawn anew
-  const over = keepThunder(ship, dt, {
-    markOf() {
-      const who = markFor(ship, sim, 'thunder', { seen, may: (f) => inCloud(ship, f.position) });
-      spend(ship, 'thunder');
-      return who;
-    },
-    near: sim.player.flight.position,
-    wayTo: (who, t) => wayOf(who, t)[0],
-    coils: ship.parts.filter((p) => p.role === 'stormcoil'),
-    did(what, who, pos) {
-      if (who) pointsAt(sim, ship, 'laid', who, sim.time + 1.5);
-      ai.did.push({ what, who, pos });
-    },
-    serial: () => ++ai.serial,
-  });
-  if (over) {
-    ai.thunder.ended = ai.thunder.t;
-    ai.spent = THUNDER.spent;
-    ai.did.push({ what: 'spent', who: null, pos: ship.flight.position.clone() });
+  if (what !== 'strike' && what !== 'great') return false;
+  const { flight } = sim.player, great = what === 'great';
+  if (great) ai.walls.forEach(letGo); // nothing else is in your way out of it
+  else if (seen && !inLane(ship, flight.position) && flight.position.distanceTo(ship.flight.position) < THUNDER.eye && !speared(ship, flight) && gunFor(ship, flight)) {
+    begin(ship, sim, 'spear', 1, seen, wayOf);
+    spend(ship, 'spear'); // whom the next is for is drawn anew
+    return true;
   }
+  const who = markFor(ship, sim, 'thunder', { seen, may: (f) => inCloud(ship, f.position) });
+  spend(ship, 'thunder');
+  const laid = layStrike(ship, great, u, { who, near: flight.position, wayTo: (w, t) => wayOf(w, t)[0], coils: ship.parts.filter((p) => p.role === 'stormcoil'), serial: ++ai.serial });
+  if (!laid) return true;
+  if (who) pointsAt(sim, ship, 'laid', who, sim.time + laid.tell);
+  did(great ? 'gather' : 'vein', who, great ? ship.flight.position : laid.at);
   return true;
 }
 
 /** Its round a step on; `wayOf(who, t)`: where they will be then, and the way they will be going. */
 function keepRound(ship, sim, dt, seen, wayOf) {
   const { ai } = ship, phase = stageOf(ship);
-  if (phase !== ai.phase) Object.assign(ai, { phase, next: 0, wait: CHANGES });
+  if (phase !== ai.phase) {
+    Object.assign(ai, { phase, round: phase - 1, next: 0, wait: phase === STORM ? THUNDER.vent : CHANGES });
+    if (phase === STORM) vent(ship);
+  }
+  ai.spent = Math.max(0, ai.spent - dt);
+  if (ai.thunder) keepCloud(ship, dt, (who, t) => wayOf(who, t)[0]);
   ai.wait -= dt;
   if (ai.wait > 0) return;
-  const { long, at } = ROUNDS[phase - 1], [since, what, many = 1] = at[ai.next], rest = (at[ai.next + 1]?.[0] ?? long) - since;
+  const { long, great, at } = ROUNDS[ai.round], [since, what, many = 1] = at[ai.next], rest = (at[ai.next + 1]?.[0] ?? long) - since;
+  const goOn = () => {
+    ai.next = (ai.next + 1) % at.length;
+    if (ai.next === 0 && ai.thunder) ai.round = ai.round === ROUNDS.length - 1 ? ROUNDS.length - 2 : ai.round + 1;
+  };
+  if (stormTurn(ship, sim, what, since / great, seen, wayOf)) {
+    ai.wait += rest;
+    goOn();
+    return;
+  }
   const began = begin(ship, sim, what, many, seen, wayOf), mate = began !== null && mateOf(ship, began) !== null;
   ai.wait += began ? beatAfter(ship, began, rest, sim.time) : rest;
-  if (!mate || !ship.ai.marks[began].spared) ai.next = (ai.next + 1) % at.length; // one in your place: yours is still to come
+  if (!mate || !ship.ai.marks[began].spared) goOn(); // one in your place: yours is still to come
   if (began) spend(ship, began);
 }
 
@@ -339,7 +351,7 @@ export function stormfort(ship, sim, dt, { HOLD, ROLE_STATS, curveAhead, readTur
   };
   ai.cradles.forEach((left, k) => { ai.cradles[k] = Math.max(0, left - dt); });
   const seen = visible(sim, ship);
-  if (!keepStorm(ship, sim, dt, seen, wayOf)) keepRound(ship, sim, dt, seen, wayOf);
+  keepRound(ship, sim, dt, seen, wayOf);
   if (!(ai.spent > 0)) keepInside(ship, sim, dt, seen);
   for (const p of ship.parts) if (p.role === 'stormcoil' && !p.alive && !p.ai.gone) {
     p.ai.gone = true;
@@ -389,7 +401,7 @@ export function stormfort(ship, sim, dt, { HOLD, ROLE_STATS, curveAhead, readTur
   _way.setY(0);
   if (off > phaseOf(ship).range && _way.lengthSq() > 1) _way.setLength(DRIFT);
   else _way.set(0, 0, 0);
-  return { ...HOLD, ...slide(ship, sim, _way, params), yaw: ai.thunder ? 0 : TURN / params.yawRate };
+  return { ...HOLD, ...slide(ship, sim, _way, params), yaw: ai.spent > 0 || ai.thunder?.t < THUNDER.vent ? 0 : TURN / params.yawRate };
 }
 
 /** Whether `b`'s coil is gone before its lightning came: its gas comes to nothing. */

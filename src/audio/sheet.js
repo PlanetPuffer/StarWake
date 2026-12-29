@@ -188,6 +188,7 @@ export const SHEET = Object.freeze({
   stormGathers: 0.85,
   greatStrike: 1,
   fortSpent: 1.2,
+  fortWakes: 0.9,
   coilFalls: 1.5,
   bubbleBursts: 0.8,
   crescentCalls: 1.3,

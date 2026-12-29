@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { LIVE, RODS, WALL, currentAt, layWall, newPose, rodPose } from '../src/sim/stormwall.js';
 import { ROUNDS, SURGE } from '../src/sim/stormfortfight.js';
+import { STRIKE } from '../src/sim/stormcloud.js';
+import { due } from './stormkit.js';
 import { markFor } from '../src/sim/bossquarry.js';
 import { bossSim } from './bossquarrykit.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
@@ -179,14 +181,12 @@ test('a wall meant for a wingman is laid across their way, says so, and strikes 
     sim.step(DT, controls(sim, { throttle: -1 }));
     return { lost: had - layers(mate), events: sim.drainEvents() };
   };
-  boss.phase = 2;
   markFor(boss, sim, 'wall', { seen: true, may: () => true });
   boss.ai.marks.wall.wing = true;
-  const next = ROUNDS[1].at.findIndex((a) => a[1] === 'wall');
-  Object.assign(boss.ai, { phase: 2, next, wait: 0 });
+  due(boss, 2, 'wall');
   const { events } = step(spot, new Vector3(0, 0, -30));
   assert.equal(did(events, 'wall')[0]?.mate, mate.id);
-  assert.equal(boss.ai.next, next, 'yours is still to come');
+  assert.equal(ROUNDS[1].at[boss.ai.next][1], 'wall', 'yours is still to come');
   const [wall] = boss.ai.walls;
   assert.equal(wall.who, mate);
   boss.ai.wait = Infinity;
@@ -198,9 +198,9 @@ test('a wall meant for a wingman is laid across their way, says so, and strikes 
 });
 
 test('no wall for a ship with a dart in it: a bolt instead', () => {
-  const { sim, boss } = met(), at = sim.player.flight.position.clone(), next = ROUNDS[1].at.findIndex((a) => a[1] === 'wall');
+  const { sim, boss } = met(), at = sim.player.flight.position.clone();
   boss.ai.spears.push({ part: boss.parts.find((p) => p.role === 'speargun'), who: sim.player, mode: 'in', t: 0, on: 1, tell: 1, speed: 300, beat: 1, pos: at.clone(), vel: new Vector3() });
-  Object.assign(boss.ai, { next, wait: 0 });
+  due(boss, 2, 'wall');
   const events = hold(sim, 0.1, () => at, () => new Vector3(0, 0, -60));
   assert.deepEqual([did(events, 'wall').length, did(events, 'gas').length], [0, 1]);
   assert.equal(boss.ai.walls.length, 0);
@@ -209,7 +209,7 @@ test('no wall for a ship with a dart in it: a bolt instead', () => {
 /** A surge begun with you `at` from the fort, and what it did to you. */
 function surged(at, way = () => new Vector3()) {
   const { sim, boss } = met({ phase: 3 }), here = boss.flight.position.clone().add(at), had = layers(sim.player);
-  Object.assign(boss.ai, { next: ROUNDS[2].at.findIndex((a) => a[1] === 'surge'), wait: 0 });
+  due(boss, 3, 'surge');
   const events = hold(sim, 0.1, () => here);
   boss.ai.wait = Infinity;
   events.push(...hold(sim, SURGE.spin + SURGE.life, () => here, way));
@@ -224,16 +224,17 @@ test('the surge: a long wind-up with nothing else thrown, then a front that stri
   assert.equal(surged(new Vector3(0, 200, 420)).lost, 0, 'over it');
   assert.equal(surged(new Vector3(0, -200, 420)).lost, 0, 'under it');
   assert.equal(surged(new Vector3(0, 80, 120)).lost, 0, 'inside its ring');
-  for (const { long, at } of ROUNDS) at.forEach(([since, what], i) => {
-    if (what === 'surge') assert.ok((at[i + 1]?.[0] ?? long) >= since + SURGE.spin - 0.3, 'nothing else till its front has left');
-  });
+  for (const { long, at } of ROUNDS) for (const [since, what] of at) if (what === 'surge') {
+    const after = at.filter((a) => a[0] > since), own = after.filter((a) => a[1] !== 'strike'), struck = after.filter((a) => a[1] === 'strike' && a[0] < since + SURGE.spin);
+    assert.ok((own[0]?.[0] ?? long) >= since + SURGE.spin - 0.3, 'nothing else of its own till its front has left');
+    assert.ok(struck.every((a) => a[0] + STRIKE.tell[0] < since + SURGE.spin), '…and what comes out of its cloud has landed by then');
+  }
 });
 
 test('its walls let go as the ring runs up', () => {
   const { sim, boss, wall, away } = walled();
   hold(sim, LIVE, () => away);
-  Object.assign(boss, { phase: 3 });
-  Object.assign(boss.ai, { phase: 3, next: ROUNDS[2].at.findIndex((a) => a[1] === 'surge'), wait: 0 });
+  due(boss, 3, 'surge');
   hold(sim, 0.1, () => boss.flight.position.clone().add(new Vector3(0, 300, 400)));
   assert.ok(wall.t >= wall.end && rodsOf(sim).every((r) => !r.alive));
 });

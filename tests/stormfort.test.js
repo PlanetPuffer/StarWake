@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { FALLS, piecePose } from '../src/sim/breakup.js';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
+import { due } from './stormkit.js';
 import { BALL, BOLT, ROUNDS, SPEAR, TURN, headOf, stepStorm } from '../src/sim/stormfortfight.js';
 import { bossStats, isGuarded } from '../src/sim/stages.js';
 import { debugCommand } from '../src/input/debugkeys.js';
@@ -72,9 +73,7 @@ test('it drifts after you round a world, never into it', () => {
 /** A Storm Fort whose round is `due`, `[seconds, what]` from now, and then nothing; you `off` ahead of it. */
 function throwing(what, { off = 300, phase = 1, seed = 3, many } = {}) {
   const { sim, boss } = met({ off, seed });
-  Object.assign(boss, { phase });
-  const next = ROUNDS[phase - 1].at.findIndex((a) => a[1] === what && a[2] === many);
-  Object.assign(boss.ai, { phase, next, wait: 0 });
+  due(boss, phase, what, { many });
   sim.invincible = false;
   return { sim, boss };
 }
@@ -298,8 +297,8 @@ test('balls of lightning drift after you, and one shot breaks one; they go with 
   assert.equal(left, 0);
 });
 
-test('with no wing its round keeps its beat: what is due, when it is due, in every phase, and a dart is a bolt to a ship past its wires, a surge to one past its front', () => {
-  for (const [phase, off] of [[1, 300], [2, 300], [3, 300], [1, 700]]) {
+test('with no wing its round keeps its beat: what is due, when it is due, and a dart is a bolt to a ship past its wires, a surge to one past its front', () => {
+  for (const [phase, off] of [[1, 300], [2, 300], [1, 700]]) {
     const { sim, boss } = throwing('spear', { phase, off }), here = sim.player.flight.position.clone(), away = here.clone().sub(boss.flight.position), { long, at } = ROUNDS[phase - 1], seen = [];
     boss.ai.next = 0;
     sim.player.dmg.hull = sim.player.dmg.hullMax = 1e6;

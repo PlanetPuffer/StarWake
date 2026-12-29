@@ -2,7 +2,7 @@
 // ball of lightning coming, a live wall) frame by frame.
 import { ARC, BOLT, PULSE, SPEAR, SURGE } from '../sim/stormfortfight.js';
 import { CHAIN } from '../sim/stormchain.js';
-import { GREAT, STRIKE } from '../sim/stormcloud.js';
+import { GREAT, STRIKE, THUNDER } from '../sim/stormcloud.js';
 import { currentAt } from '../sim/stormwall.js';
 
 const NEAREST = 300, SLOW = 0.6, QUICK = 0.14; // a ball this near you is heard, a spit of it this often there and as it reaches you
@@ -45,6 +45,7 @@ export function createStormEar(audio, heard) {
     gather: (ev) => audio.stormGathers(GREAT.grow + GREAT.hold, warned(ev)),
     great: (ev) => audio.greatStrike(warned(ev)),
     spent: (ev) => audio.fortSpent(warned(ev)),
+    wakes: (ev) => audio.fortWakes(THUNDER.wakes, warned(ev)),
     burst: (ev) => audio.bubbleBursts(warned(ev)),
   };
   return {

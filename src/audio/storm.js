@@ -130,10 +130,18 @@ export const STORM_SOUNDS = Object.freeze({
     k.burst(t + 0.04, 4.6, 0.42, 'lowpass', 900, 45, out, { deep: true });
     k.burst(t + 0.9, 2.4, 0.22, 'lowpass', 300, 60, out, { deep: true, a: 0.5 }); } },
   /** It is spent: everything on it running down together, and a last few ticks of hot iron. */
-  fortSpent: { bus: 'ships', takes: 0, dur: 2.62, play(k, t, out) {
-    k.buzz('sawtooth', 260, 24, 2, 1.1, t, 2.6, 0.1, out, { a: 0.03, slide: 2.2 });
-    k.tone('sine', 520, 60, t, 2.2, 0.06, out, { slide: 2 });
-    for (let i = 0; i < 6; i++) k.clang(720 - 60 * i, t + 1.1 + i * 0.26, 0.12, 0.03, out); } },
+  fortSpent: { bus: 'ships', takes: 0, dur: 1.62, play(k, t, out) {
+    k.buzz('sawtooth', 260, 24, 2, 1.1, t, 1.6, 0.1, out, { a: 0.03, slide: 1.3 });
+    k.tone('sine', 520, 60, t, 1.4, 0.06, out, { slide: 1.2 });
+    for (let i = 0; i < 5; i++) k.clang(720 - 60 * i, t + 0.5 + i * 0.2, 0.12, 0.03, out); } },
+  /** …and coming up again, `seconds` of it: its coils lit one after another, each a note higher, and the hum of its bubble closing over them. */
+  fortWakes: { bus: 'warn', takes: 1, dur: (seconds) => seconds + 0.35, play(k, t, out, seconds) {
+    for (let i = 0; i < 6; i++) {
+      const at = t + (seconds * (i + 1)) / 7;
+      k.tone('sine', 300 + 90 * i, 330 + 100 * i, at, 0.3, 0.09, out, { a: 0.01 });
+      k.burst(at, 0.05, 0.14, 'bandpass', 3000 + 200 * i, 1400, out, { q: 1 });
+    }
+    k.buzz('sawtooth', 40, 170, 2, 1, t, seconds + 0.3, 0.08, out, { a: seconds * 0.8 }); } },
   /** A great coil gone: its hum running down to nothing under its own blast. */
   coilFalls: { bus: 'ships', takes: 0, dur: 1.5, play(k, t, out) {
     k.buzz('sawtooth', 220, 38, 2, 1.2, t + 0.1, 1.4, 0.09, out, { a: 0.03 });

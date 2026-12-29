@@ -114,9 +114,9 @@ export function createStormCloud(scene, { calm }) {
       u.uGlow.value = 0;
       let k = 0;
       for (const f of flashes) f.w = 0;
-      if (s.ended === null) { // light rolls about deep in it, softly, and lands nowhere
+      { // light rolls about deep in it, softly, and lands nowhere
         const n = Math.floor(s.t / ROLLS), u = s.t / ROLLS - n, a = n * 2.4 + s.serial;
-        flashes[FLASHES - 1].set(Math.sin(a) * 640, 260 * Math.sin(n * 1.7), Math.cos(a) * 640, 0.42 * Math.sin(Math.PI * u) ** 2);
+        flashes[FLASHES - 1].set(Math.sin(a) * 640, 260 * Math.sin(n * 1.7), Math.cos(a) * 640, 0.42 * (1 - s.thin) * Math.sin(Math.PI * u) ** 2);
       }
       for (const x of s.strikes) {
         const t = x.t - lag;
