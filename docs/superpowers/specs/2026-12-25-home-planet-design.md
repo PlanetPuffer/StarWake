@@ -1703,9 +1703,25 @@ Step 3 of 14.6, by the debug key alone (Tab+A twice). No attack in a run has it.
 - **What the review found, mended**: a ship of the base's that the ground lost while you were above flew on; the Beacon's ships came back whole and were called anew at each crossing; a squad that landed without you began its drive as you came; a raid shot down to its last ship came back whole (it is a raid
   no more once it has lost one, and who is left comes after you); an attack drawn to go for outposts could not be settled undecided. At a second look: the tower's warning came again each time you came down; a gun, a wall or a building broken in the very step you crossed was whole again; a rig could mend a tower whose last hull a shot had just
   taken; and a tower that fell in the 0.6 s of a crossing was told of twice (it now goes on falling in the other place). With `tanks-stand-off` a tank left on its way is found again no nearer than where it would stop before a wall.
-- **Everything built, an average pilot below: the 40% is of what stands on the ground.** Main's attack on the ground alone: 50 / 47% his own, 50 / 53% the base's (24 seeds, 8 / 12). Here it is 31 / 24% and 35 / 43%, and the third that is left is the cruiser's, which runs out of shots and leaves: of what was
-  destroyed 47 / 36% is his.
-- **Checked**: attacks of one place, `simtrace` the same to the last bit; `gpuframe` on High 6.7 ms below with the cruiser, 5.8 for the crossing's own view above (`overcairnboth`; the space attack's fullest, `overcairnfull`, 7.2); a step with four outposts at IV 1.83 and 1.81 of a limit of 2, main 1.83 and 1.81; `jumpframes --cairn` loses no frame, the first dive too.
+- **The table** (`basefight --kind both`, 24 seeds, sector 8 then 12, won in 100):
+
+| Hands, base | Size | Stays below | Stays above | Up once | To and fro |
+|---|---|---|---|---|---|
+| Nobody firing, everything built | assault | 92, 83 | 83, 79 | | 92, 83 |
+| Nobody firing, everything built | siege | 58, 46 | 54, 46 | | 54, 46 |
+| Average, usual | assault | 100, 100 | 100, 100 | 96, 100 | 100, 96 |
+| Average, usual | siege | 100, 96 | 100, 92 | 92, 100 | 79, 96 |
+| Average, everything built | assault | 100, 100 | 100, 96 | 100, 100 | |
+| Weak, usual | assault | 88, 92 | 96, 100 | | 92, 100 |
+| Good, stock ship, usual | assault | 83, 83 | 92, 92 | 75, 88 | |
+| Good, stock ship, usual | siege | 50, 79 | 42, 79 | 21, 38 | |
+
+  An assault takes 4 to 7 minutes, a siege with nobody firing 8 below and 6.9 to and fro at the middle, an average pilot's 6 to 6.5. The siege below with nobody firing over seeds 1 to 48: 52 and 44 in 100.
+- **What does not hold**: with everything built and nobody firing, an assault below is held 22 times of 24 at sector 8 (18 to 20 are asked), to and fro too, and above 19 at sector 12. A good pilot in the stock ship who goes up once wins 75 in 100 assaults at sector 8, not 80. Sieges in the stock ship were asked for nowhere and are hard,
+  above all for who goes up once: 21 and 38. The average pilot's siege to and fro, 79 at sector 8, was ruled no limit. The weak pilot breaks no more than one thing over skipping it in any row.
+- **Everything built, an average pilot below: the 40% is of what is destroyed.** Main's attack on the ground alone: 50 / 47% his own, 50 / 53% the base's (24 seeds, 8 / 12). Here it is 31 / 26% and 36 / 40%, and the third that is left is the cruiser's, which runs out of shots and leaves: of what was
+  destroyed 46 / 39% is his. Ruled near enough at sector 12.
+- **Checked**: attacks of one place, and every other fight tried, the same to the last bit by `simtrace` (three seeds of 73 scenarios: all of the base and Cairn, the ground, sieges, fortresses, ships, compact and squadron sectors); a step with four outposts at IV 1.79 of a limit of 2, main 1.81; `jumpframes --cairn` loses no frame, up or down. Not measured again since: `gpuframe` on High 6.7 ms below with the cruiser, 5.8 for the crossing's own view above (`overcairnboth`; the space attack's fullest, `overcairnfull`, 7.2).
 
 ### Tanks stand off the wall (tanks-stand-off)
 
