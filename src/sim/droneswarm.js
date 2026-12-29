@@ -103,7 +103,7 @@ export const SWARM = Object.freeze({
   },
   // With nobody hidden the command drones are harder to kill, so that no way of its fight is the short one: each of four from the start, and the last of three once it is
   // alone (as hard as a fourth is). So many times its hull, and what of it a second lands freely and before it hardens, and where it seals (staying.js).
-  braced: { four: { times: 1.45, knee: 0.04, free: 0.03, marks: [0.5] }, three: { times: 3.1, knee: 0.02, free: 0.02, marks: [0.5, 0.2] } },
+  braced: { four: { times: 1.45, knee: 0.04, free: 0.03, marks: [0.5] }, three: { times: 4, knee: 0.02, free: 0.02, marks: [0.5, 0.2] } },
   pairAfter: 2.5,                          // with two left and two shapes at once, the second begins so long after the first
   wallNeeds: 50,                           // the wall needs so many drones
   bump: { damage: 4, every: 0.125 },       // a drone you fly into dies, and hurts you
