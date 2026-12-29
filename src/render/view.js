@@ -72,6 +72,7 @@ import { SHELLS } from '../sim/starwakewindow.js';
 import { STAYS } from '../sim/trail.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
+import { bought } from '../sim/oldship.js';
 import { breakAt, placeOf } from '../sim/base.js';
 const ITS_WAKE = Object.freeze({ points: STAYS.points, strength: 0.55, slim: Object.freeze({ to: 0.35, eye: 160, ship: 1.2 }) }); // you fly through the wake of the Starwake you fight, close: it leads to the ship, and never hides it
 
@@ -234,6 +235,7 @@ export function* buildView(sim, gfx, base = null) {
      crewLook = createCrewLook(root, effects);
   if (sim.yours.crew.drones) readyCrew(sim.ship.side, ['drone']);
   if (sim.yours.crew.tug) readyCrew(sim.ship.side, ['tug']);
+  for (const [side, ship] of Object.entries(sim.foes?.ships ?? {})) if (bought(ship)) readyCrew(side, ['plate', 'platform', 'decoy', 'drone', 'tug']); // one you improved and left has its own out
   const capitalFight = createCapitalFight(sim, root, effects, capitals);
   const scramble = createScramble(sim, root, poseOf);
   const finisher = createFinisherView(sim, root);

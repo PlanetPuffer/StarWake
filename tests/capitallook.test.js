@@ -142,21 +142,17 @@ test("your own capital carries its look into a sector and a battle; the other si
 });
 
 /** What a ship you left shows, all of it bought (capitalstate.js meetShip). */
-const leftShip = (design) => ({ laidUp: true, own: OWN_UPGRADES[design === 'meridian' ? 'compact' : 'hegemony'] });
+const leftShip = (design) => ({ own: OWN_UPGRADES[design === 'meridian' ? 'compact' : 'hegemony'] });
 
-test('the ship you left has all you bought on it: what would be out round it, and its own upgrades, laid up on the hull; your own has none of that', () => {
+test('the ship you left shows what its own upgrades work with; what it has out round it is not on its hull', () => {
   for (const design of NAVY) {
-    const count = (levels, more) => lookOf(design, levels, more).hull.length, laidUp = true;
-    for (const id of ['defences', 'engines', 'decks']) for (let n = 1; n <= 3; n++) assert.ok(count({ [id]: n }, { laidUp }) > count({ [id]: n - 1 }, { laidUp }), `${design}: ${id} ${n}`);
-    for (const id of leftShip(design).own) {
-      assert.ok(count({}, { laidUp, own: [id] }) > 0, `${design}: ${id}`);
-      assert.equal(count({}, { own: [id] }), 0);
-    }
-    assert.equal(count({}, { laidUp }), 0);
+    const count = (levels, more) => lookOf(design, levels, more).hull.length;
+    for (const id of leftShip(design).own) assert.ok(count({}, { own: [id] }) > 0, `${design}: ${id}`);
+    assert.equal(count({ defences: 2 }, { own: [] }), 0, 'its plates and platforms are guards (render/capitalguards.js)');
   }
 });
 
-test('what is laid up lies on the hull and clear of the ways of the bays and of the parts that work', () => {
+test('what they work with lies on the hull and clear of the ways of the bays and of the parts that work', () => {
   for (const design of NAVY) {
     const plan = CAPITAL_PLANS[design], solids = hullOf(plan).solids, plain = lookOf(design, ALL), all = lookOf(design, ALL, leftShip(design));
     const laid = [...all.hull, ...all.lit].slice().filter((p) => ![...plain.hull, ...plain.lit].some((q) => q.at.every((v, i) => v === p.at[i]) && q.half.every((v, i) => v === p.half[i])));
@@ -176,7 +172,7 @@ test('what is laid up lies on the hull and clear of the ways of the bays and of 
 test('a scarred ship is burnt where its parts broke, in the same draws, and leaves the next one as it was', () => {
   const colors = (mesh) => mesh.userData.lit.geometry.attributes.color.array.reduce((a, b) => a + b, 0);
   for (const design of NAVY) {
-    const plan = CAPITAL_PLANS[design], build = (broken) => buildCapitalMesh(plan, 'high', false, { levels: {}, own: [], laidUp: true, dark: broken, scars: broken });
+    const plan = CAPITAL_PLANS[design], build = (broken) => buildCapitalMesh(plan, 'high', false, { levels: {}, own: [], dark: broken, scars: broken });
     const plain = buildCapitalMesh(plan, 'high', false), clean = build([]), burnt = build(CAPITAL_PARTS), after = build([]);
     assert.equal(draws(burnt), draws(plain));
     assert.equal(clean.userData.uniforms.uScars.value, 0);
