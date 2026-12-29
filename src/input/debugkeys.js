@@ -26,7 +26,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+M', keys: { KeyM: ['boss', 'arsenal'] }, text: 'Bring in an Arsenal, the missile ship (no gate when it dies)' },
   { tab: true, label: 'Tab+T', keys: { KeyT: ['boss', 'stormfort'] }, text: 'Bring in a Storm Fort (no gate when it dies)' },
   { tab: true, label: 'Tab+Q', keys: { KeyQ: ['boss', 'organ'] }, text: 'Bring in an Organ, the fort of horns: its sound, its guns, its satellites and the guards in its keel (no gate when it dies)' },
-  { tab: true, label: 'Tab+End', keys: { End: ['boss', 'barge'] }, text: "Bring in the prison barge, the rogues' own: its holding beam and its scrap guns (no gate when it dies)" },
+  { tab: true, label: 'Tab+End', keys: { End: ['boss', 'barge'] }, text: "Bring in the prison barge, the rogues' own: its beam, scrap guns, rockets, riot line, broadside and fire drums (no gate when it dies)" },
   { tab: true, label: 'Tab+S', keys: { KeyS: ['boss', 'ghost'] }, text: 'Bring in a Ghost, the ship that dogfights you and hides (no gate when it dies)' },
   { tab: true, label: 'Tab+Right', keys: { ArrowRight: ['gate'] }, text: 'Bring in the Gate, the last boss; again for its next stage (no gate when it dies)' },
   { tab: true, label: 'Tab+PgDn', keys: { PageDown: ['duel'] }, text: 'Rebuild this sector as the last duel: the Starwake against you alone, in the breaking wreck, inside the jump and in open dark, with your guns, its boost, its answers, its dash, its light, its last pass and its ending; again for a plain sector' },
