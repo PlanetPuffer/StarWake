@@ -14,11 +14,11 @@ const GIVES = [0.3, 0.3], LIT = [1.5, 2.6];                                     
 const GLOW = Object.freeze({ color: 0xfff0d0, sky: [56, 64, 112, 112], bright: [1, 0.8] });  // its heart's light: how wide it is in the sky, by level, and how bright, by day and by night
 const DISH = 0.16;                                                                       // rad/s its dish goes round
 
-/** The light of its heart: a soft square that faces the eye, `uWide` out to each side, with four short rays. */
+/** The light of its heart: a soft square that faces the eye, `uWide` out to each side, with four short rays; drawn a tenth of the way nearer, so that its own hull never cuts it and what stands before it does. */
 function heartGlow() {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { uColor: { value: new THREE.Color(GLOW.color) }, uWide: { value: 1 }, uK: { value: 1 } },
-    vertexShader: 'uniform float uWide; varying vec2 vAt; void main() { vAt = position.xy; vec4 at = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); at.xy += position.xy * uWide; gl_Position = projectionMatrix * at; }',
+    transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { uColor: { value: new THREE.Color(GLOW.color) }, uWide: { value: 1 }, uK: { value: 1 } },
+    vertexShader: 'uniform float uWide; varying vec2 vAt; void main() { vAt = position.xy; vec4 at = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); at.xy += position.xy * uWide; at.xyz *= 0.9; gl_Position = projectionMatrix * at; }',
     fragmentShader: 'uniform vec3 uColor; uniform float uK; varying vec2 vAt; void main() { float d = length(vAt), ray = exp(-abs(vAt.x) * 26.0) * exp(-abs(vAt.y) * 5.0) + exp(-abs(vAt.y) * 26.0) * exp(-abs(vAt.x) * 5.0); gl_FragColor = vec4(uColor * uK * (exp(-d * d * 60.0) * 2.4 + exp(-d * 6.0) * 0.5 + ray * 0.5) * smoothstep(1.0, 0.6, d), 1.0); }',
   }));
   m.frustumCulled = false;
@@ -87,10 +87,10 @@ export function createSkySatellite() {
     update(eye) {
       if (!made) return;
       group.position.copy(eye).addScaledVector(way, IN_SKY.far);
-      const n = LAMPS.value, mix = ([day, night]) => day + (night - day) * n;
+      const n = LAMPS.value;
       if (Math.abs(n - lamps) < 0.01) return;
       lamps = n;
-      const { u } = made, out = glow.visible ? 1 : 0.4; // (a wreck gives off little)
+      const mix = ([day, night]) => day + (night - day) * n, { u } = made, out = glow.visible ? 1 : 0.4; // (a wreck gives off little)
       for (let i = 0; i < paints.length; i++) u.uPaint.value[i].copy(paints[i]).lerp(AIR[0], mix(HAZE) * (1 - n)).lerp(AIR[1], mix(HAZE) * n);
       u.uFill.value = mix(GIVES) * out;
       u.uLamp.value = mix(LIT);

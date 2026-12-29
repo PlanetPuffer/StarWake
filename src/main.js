@@ -2277,7 +2277,7 @@ const dock = createDock(document.getElementById('dock'), {
     soundAct(act, progress.base);
     saveProgress();
     dock.refresh(progress, loadouts);
-    standAs(sceneOf(progress.base));
+    standAs(withSat(sceneOf(progress.base)));
   },
   onFix(part) { // a broken part of your capital, or all of them: between runs only, as the Shop
     if (liveRun()) return;

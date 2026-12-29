@@ -11,6 +11,8 @@ import { createMoves } from '../src/gen/shipkit/motion.js';
 import { SAT_UNIT, drawSatellite, satState, satelliteShape } from '../src/gen/shipkit/satellites.js';
 import { inOneGo } from '../src/core/steps.js';
 import { CAIRN, OVER, SAT_STANDS, spaceStart } from '../src/sim/basespace.js';
+import { BASES, baseSim } from './basefightkit.js';
+import { DT, controls } from './simkit.js';
 import { IN_SKY, createSatelliteOver, createSkySatellite } from '../src/render/base/satellite.js';
 import { LAMPS } from '../src/render/base/skin.js';
 import { debugCommand } from '../src/input/debugkeys.js';
@@ -79,6 +81,7 @@ test('the save keeps it, drops a level that is none, and leaves an old save as i
   for (const sat of [{ level: 0 }, { level: 5 }, { level: 1.5 }, { level: '2' }, 3, 'x', [], null]) assert.equal(mergeBase({ ...newBase(), sat }).base.sat, null);
   const { sat: _, ...old } = newBase();
   assert.deepEqual(mergeBase(old), { base: newBase(), paidBack: 0 });
+  assert.deepEqual(mergeBase({ ...newBase(), sat: { level: 4, broken: 'fell' } }).base.sat, { level: 4, broken: true }, 'nothing makes it cheaper to mend');
   assert.equal('sat' in sceneOf(newBase()), false, 'a base with none is drawn from the same state as before');
   const hit = { ...breakAt(upTo(2), 'sat'), lots: { l1: { id: 'builders', level: 1 } }, yard: { cleared: 0, next: 'sat' } };
   assert.equal(mergeBase(hit).base.yard.next, 'sat');
@@ -138,7 +141,7 @@ test('broken, no light burns on it and its top level is in pieces', () => {
   }
 });
 
-test('over Cairn in space: 300 to the right of the way down, seen before you as you come out, out of every way the fight goes', () => {
+test('over Cairn in space: 300 to the right of the way down, seen before you as you come out', () => {
   const { place, up } = SAT_STANDS, down = new THREE.Vector3(...OVER.middle).normalize();
   const off = place.clone().addScaledVector(down, -place.dot(down));
   assert.ok(Math.abs(off.length() - 300) < 1 && Math.abs(up.dot(down) + 1) < 1e-6);
@@ -146,7 +149,21 @@ test('over Cairn in space: 300 to the right of the way down, seen before you as 
   for (let seed = 1; seed <= 200; seed++) {
     const { pos, quaternion } = spaceStart(seed), to = place.clone().sub(pos), back = quaternion.clone().invert(), seen = to.clone().normalize().applyQuaternion(back);
     assert.ok(to.length() > 160 + 60 + 300, `your place at ${seed} is clear of it`);
-    assert.ok(seen.z < -0.5, `it stands before you at ${seed}`);
+    assert.ok(seen.z < -0.5 && seen.x > 0.3, `it stands before you, to the right, at ${seed}`);
+  }
+});
+
+test('over Cairn in space: their dropships and their cruiser pass clear of it', () => {
+  for (const seed of [3, 11, 24]) {
+    const sim = baseSim({ kind: 'space', base: BASES.full, sector: 12, size: 'siege', seed }), fight = sim.baseFight, near = { dropship: Infinity, cruiser: Infinity };
+    for (let t = 0; t < 100; t += DT) {
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      for (const k of fight.landings) if (k.ship.alive) near.dropship = Math.min(near.dropship, k.ship.flight.position.distanceTo(SAT_STANDS.place));
+      if (fight.cruiser) near.cruiser = Math.min(near.cruiser, fight.cruiser.flight.position.distanceTo(SAT_STANDS.place));
+    }
+    assert.ok(near.dropship > 160 + 60, `a dropship ${near.dropship.toFixed(0)} off at ${seed}`);
+    assert.ok(near.cruiser > 500 && near.cruiser < Infinity, `the cruiser ${near.cruiser.toFixed(0)} off at ${seed}`);
   }
 });
 

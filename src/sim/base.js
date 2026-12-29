@@ -498,7 +498,7 @@ export function mergeBase(saved) {
     const o = isObject(src.posts) ? src.posts[side] : null;
     if (levelIn(o?.level, 1, POST_PRICES.length)) base.posts[side] = { level: o.level, ...(damage(o.broken) && { broken: damage(o.broken) }) };
   }
-  if (levelIn(src.sat?.level, 1, SAT_PRICES.length)) base.sat = { level: src.sat.level, ...(damage(src.sat.broken) && { broken: damage(src.sat.broken) }) };
+  if (levelIn(src.sat?.level, 1, SAT_PRICES.length)) base.sat = { level: src.sat.level, ...(src.sat.broken && { broken: true }) };
   base.feast = count(src.feast, FEAST);
   base.quiet = count(src.quiet, QUIET);
   base.last = ATTACKS.includes(src.last) ? src.last : null;

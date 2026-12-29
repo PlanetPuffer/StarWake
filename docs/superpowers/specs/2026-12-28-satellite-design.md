@@ -16,7 +16,7 @@ Theirs stands over a planet you attack: break its dish early and the first wave 
 | **Price** | 5,000 | 9,000 | 16,000 | 28,000 |
 | Mending it (a quarter; the Workshop's cut counts) | 1,250 | 2,250 | 4,000 | 7,000 |
 | **Looks** (the Lantern) | a core, a dish, two sails | four gun arms in a cross | a ring round it, four berths | four keeps on the ring, the great gun under it |
-| Across, high (world units) | 116, 65 | 109, 93 | 267, 141 | 303, 307 |
+| Across, high (world units) | 114, 69 | 109, 98 | 275, 147 | 311, 224 (its gun level) |
 | **Stands so many of the cruiser's shots** | 2 | 3 | 3, its shield comes back | 4, its shield comes back |
 | Hull and shield, before `difficulty.hull` | 600, 0 | 600, 300 | 600, 300 | 900, 300 |
 | **Repair spots** | 1 | 2 | 4 | 4 |
@@ -27,8 +27,8 @@ Theirs stands over a planet you attack: break its dish early and the first wave 
 
 - **58,000 for all**: beside the Hangar's 51,000, one outpost's 51,000, the Garage's 27,000. Eight runs that clear six sectors, every credit put in. All of Cairn is then 58,000 dearer.
 - It is bought in order, I to IV, on the base's screen, in a place of its own over the map *(Ruling: it needs no Homes, no Power station and takes none of the 26 places: any order can win)*.
-- **Where it stands** *(Ruling)*: 300 to the side of the way down and 60 over the sector's middle, fixed: `at(420)` plus 300 along the level way square to `GIANT` (`basespace.js`). Attacks come within 40 degrees of the giant's side and the cruiser within 83, so it is beside the fight, not in it, and stands in your view, 19 degrees to a side, as you
-  come out. By the constants the nearest lane passes 250 from its middle, your ships' way up 320, the Beacon's come in some 300 away and the cruiser holds 600 off at the least. A test holds all of these, the rise, the dive and your place at 60 clear of level IV with its gun anywhere, over 200 seeds. The beat of the ships on guard would cross it when an attack comes from its side: a point of the beat within 220 of it is drawn again. Of the two sides square to `GIANT` it takes the one to your right as you come out.
+- **Where it stands** *(Ruling)*: 300 to the side of the way down and 60 over the sector's middle, fixed: `at(420)` plus 300 along the level way square to `GIANT` (`basespace.js`). Attacks come within 40 degrees of the giant's side and the cruiser within 83, so it is beside the fight, not in it, and stands in your view, 27 to 35 degrees to the right of where you face as you
+  come out. By the constants the nearest lane passes 250 from its middle, your ships' way up 320, the Beacon's come in some 300 away and the cruiser holds 600 off at the least. A test holds your place over 200 seeds, and their dropships and cruiser in three whole fights; PR 2, which gives it a body, holds the rise, the dive and the Beacon's too. The beat of the ships on guard would cross it when an attack comes from its side: a point of the beat within 220 of it is drawn again. Of the two sides square to `GIANT` it takes the one to your right as you come out.
 
 ## 2. What it does, in figures
 
@@ -123,7 +123,7 @@ either way is chance), with stand-ins: a shot it takes is one more the tower sta
 - **On the radar** a ring of its own, green to amber as the outposts'; its berths when you may dock. On the HUD one line under the tower's bar, in an attack that has it: `SATELLITE`, hull and shield.
 - **Comms**, nothing in the middle of the screen: `THE LOOKOUT SAW THEM · TWO OF YOURS ARE UP`; `THE BOMBARD FIRES ON THE SATELLITE · 3 MORE AND IT BREAKS`; `SATELLITE BROKEN · REPAIRS GO HOME AGAIN`; `GREAT GUN READY · IT FIRES WHERE YOU HIT`; `BERTH FREE · SLOW DOWN TO DOCK`; `THE SATELLITE HELD`.
 - **Sounds** (`soundcheck` after): the alert, two low bells and one high, once; the jaws closing; sparks as `weld`; its great gun, a long rise and a deep blow; its fall, a groan and three far booms.
-- **Saved:** `progress.base.sat = { level: 1..4, broken?: true, fell?: true }`, no entry: none. `mergeBase` drops a level that is no level. The yard's mark for it is `sat`. Old saves lose nothing.
+- **Saved:** `progress.base.sat = { level: 1..4, broken?: true }`, no entry: none. `mergeBase` drops a level that is no level. The yard's mark for it is `sat`. Old saves lose nothing.
 - **Card and Radar station:** a satellite of yours changes nothing on the card. The town's Radar at II says `Their cruiser goes for the satellite first`.
 
 ## 7. Theirs, over planets you attack
@@ -212,7 +212,7 @@ for a target four times a second in the foes' own list, no list made.
 **PR 1, `sat-look`, 28 December 2026.** It can be seen, and is not for sale: `SATELLITE.forSale` in `sim/base.js` is false till PR 2, which turns it. Till then no level can be bought or improved, and the base's screen shows nothing of it.
 
 - **Models** (`gen/shipkit/satellites.js`, `satparts.js`): the four levels at full finish, whole and broken. 5,500, 10,400, 14,000 and 23,200 triangles in one draw, over the 3,000 to 15,000 of §8 at IV; what they cost to draw is below. Plain drawings for far off are 1,700 to 7,500. What moves: the dish, two sails that fold leaf on leaf, two jaws a berth, eight guns (those under the keeps turn and do not
-  lift), the great gun's yoke and barrel. 28 of the kit's 29 moving parts are the most a level has. `satState()` is the state PR 2 poses.
+  lift), the great gun's yoke and barrel. 27 of the kit's 29 moving parts are the most a level has. `satState()` is the state PR 2 poses.
 - *(Ruling)* **Broken** is a drawing of its own a level: every light out, plates scorched, petals and sail leaves gone, an arm, a stretch of ring or a keep torn off, pieces adrift. It is the whole satellite that is dark in the fight and on a visit after, though the level under works again.
 - *(Ruling)* **In Cairn's sky** it goes with your eye, as the sky's giant does: always 34 degrees up to the north-east, never nearer. Two draws; its paint is taken toward the air's, its windows brighter by night. At I and II its glow is half as wide, or its shape is lost in it.
 - *(Ruling)* **View city has a third place, `Satellite`,** up past the tower from the strip: from over the city nobody looks 34 degrees up. It is there when there is a satellite.

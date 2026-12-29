@@ -51,7 +51,7 @@ export function pane(k, q, [u0, u1], [v0, v1], paint, rise = 0.03) {
   faces(k, [[at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]], paint);
 }
 /** A row of lit windows on face `q`, `n` of them, each in its frame. */
-export function windows(k, q, n = 3, [v0, v1] = [0.26, 0.74]) {
+function windows(k, q, n = 3, [v0, v1] = [0.26, 0.74]) {
   for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, w = 0.3 / n; pane(k, q, [u - w, u + w], [v0, v1], 'lamp'); }
   if (k.fine) for (const [a, b] of [[0.02, v0 - 0.1], [v1 + 0.1, 0.98]]) if (b - a > 0.05) plate(k, q, [0.02, 0.98], [a, b], { rise: 0.07, paint: 'metal' });
 }
@@ -108,10 +108,10 @@ const SHUT = 3.02, SAIL_THICK = 0.13; // radians a leaf folds back on the one be
 /**
  * A sail of three sun panels out along +x from `at`, `long` by `wide`, turned by `turn`: folded (`s.fold` 1) the second lies back on the first and the third on that. `leaves`: how many a wreck has left.
  */
-export function sail(r, at, turn, long, wide, { tip = 0.8, leaves = 3 } = {}) {
+export function sail(r, at, turn, long, wide, { leaves = 3 } = {}) {
   const { k } = r, L = long / 3, root = long * 0.05;
   const leaf = (i) => {
-    const x0 = i * L + (i ? 0.16 : root), x1 = (i + 1) * L - 0.16, w = (x) => (wide / 2) * (1 - (1 - tip) * (x / long)), T = SAIL_THICK;
+    const x0 = i * L + (i ? 0.16 : root), x1 = (i + 1) * L - 0.16, w = (x) => (wide / 2) * (1 - 0.2 * (x / long)), T = SAIL_THICK;
     const f = (y) => [[x0, y, -w(x0)], [x1, y, -w(x1)], [x1, y, w(x1)], [x0, y, w(x0)]];
     solid(k, [f(-T), f(T)], { paint: 'body', ends: ['body', 'body'] });
     for (const y of [T, -T]) {
