@@ -46,6 +46,7 @@ const SHAPES = {
   shell: [3.4, 3.4, 5],  // a Ghost's: big and round, so the gap among them is read
   quill: [3.4, 3.4, 13],  // a Devilfish's wings' and tail's: as wide as they hit, so the ways through them are read
   rocket: [2, 2, 7],   // an Arsenal's: short and thick, to be told from a rail's streak
+  bowslug: [4.5, 4.5, 26], // the Swarm's warship's bow gun's: as wide as it hits, seen coming from its bow to you
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
   thorn: [2.3, 2.3, 16], // the Crescent's: a long spike, a row of them seen edge on as a row
@@ -62,6 +63,7 @@ const SHAPES = {
 };
 const THORN = new THREE.Color(0xc4ff5e).multiplyScalar(2.8); // the Crescent's: its own acid, paler than an enemy's fire
 const QUILL = new THREE.Color(0xb6f258).multiplyScalar(3); // a Devilfish's: the light of its own lamps
+const BOW = new THREE.Color(0xff6a1e).multiplyScalar(4.5);
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
 // A Starfall's shots (sim/starfall.js), whatever their own colour: edged in gold, drawn a little wide for the edge to
@@ -86,6 +88,7 @@ const LOOKS = {
   quill: { player: look(SHAPES.quill, QUILL), enemy: look(SHAPES.quill, QUILL), wing: look(SHAPES.quill, QUILL) },
   rocket: { player: look(SHAPES.rocket, ENEMY_BOLT), enemy: look(SHAPES.rocket, ENEMY_BOLT), wing: look(SHAPES.rocket, ENEMY_BOLT) },
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
+  bowslug: { player: look(SHAPES.bowslug, BOW), enemy: look(SHAPES.bowslug, BOW), wing: look(SHAPES.bowslug, BOW) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
   turret: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // a mirror plate turns one back
   twinblue: { player: look(SHAPES.turret, WING_BOLT), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // the two guns' (sim/twoguns.js), each in its navy's light
@@ -913,7 +916,7 @@ export function createEffects(scene) {
           cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(weight));
           n++;
         }
-        if (b.kind !== 'slug') return;
+        if (b.kind !== 'slug' && b.kind !== 'bowslug') return;
         const i = b.index;
         if (wake.serials[i] !== b.serial) { // a slug new to this slot: its wake starts where its last step began
           wake.serials[i] = b.serial;

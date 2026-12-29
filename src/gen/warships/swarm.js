@@ -5,7 +5,7 @@
 import { armour, clutter, face, hash, windows } from './fittings.js';
 
 /** The world's units to one of each drawing's. */
-export const DRONE_UNIT = 1.9, COMMAND_UNIT = 1.4, LAUNCH_UNIT = 10;
+export const DRONE_UNIT = 1.9, COMMAND_UNIT = 1.4, FLAG_UNIT = 1.9, LAUNCH_UNIT = 10;
 /** What the light a drone gives off is (the geometry's `slot`s): its gun's, its engines', and a command drone's lantern. */
 const TELL = 'lamp', ENGINE = 'fire', LANTERN = 'vein';
 
@@ -52,7 +52,7 @@ export function drawDrone(k) {
  * A command drone: the drone's cross grown three times as big round an open middle, where its lantern hangs between two
  * plates; its four engines armoured and banded; a ring of aerial round the whole of it; and tall masts, over and under.
  */
-export function drawCommand(k) {
+function drawHeart(k) {
   // The lantern: a tall lit core in a cage of four posts, a collar at its head and its foot.
   k.drum([0, 0], [[-1.46, 0.6, 0.6, LANTERN], [-1.25, 0.9, 0.9, LANTERN], [-0.6, 1.3, 1.3, LANTERN], [0.6, 1.3, 1.3, LANTERN], [1.25, 0.9, 0.9, LANTERN], [1.46, 0.6, 0.6, LANTERN]], { seg: 8, stand: [0, 0] });
   for (const s of [1, -1]) k.drum([0, 0], [[s * 1.72 - 0.26, 0.6, 0.6, 'dark'], [s * 1.72 - 0.2, 1.15, 1.15, 'metal'], [s * 1.72 + 0.2, 1.15, 1.15, 'metal'], [s * 1.72 + 0.26, 0.6, 0.6, 'dark']], { seg: 12, stand: [0, 0] });
@@ -82,6 +82,11 @@ export function drawCommand(k) {
   for (const s of [1, -1]) k.box([0.14, 0.3, 1.5], [s * 0.56, 0, -4.4], { paint: TELL, cut: 0, both: false });
   k.drum([0, 0], [[-6.9, 0.243, 0.243, 'metal'], [-5.4, 0.28, 0.28, 'metal']], { seg: 6 });
   k.drum([0, 0], [[-7.7, 0.03, 0.03, TELL], [-7.7, 0.32, 0.32, 'metal'], [-7.6, 0.5, 0.5, 'metal'], [-7.0, 0.5, 0.5, 'metal'], [-6.9, 0.243, 0.243, 'metal']], { seg: 6 });
+}
+
+/** …and what stands round it: its aerial and its masts. */
+export function drawCommand(k) {
+  drawHeart(k);
   // The aerial: twelve straight lengths round it, a fitting at every joint, held off by four stays.
   const at = (i, s = 1) => [Math.sin((i * Math.PI) / 6) * 7.5 * s, Math.cos((i * Math.PI) / 6) * 6.5 * s, 0.3];
   for (let i = 0; i < 12; i++) {
@@ -97,6 +102,32 @@ export function drawCommand(k) {
     for (const [y, w] of [[7.7, 2.6], [8.7, 1.9], [9.6, 1.2]]) k.box([w, 0.11, 0.18], [0, s * y, 0.3], { paint: 'metal', cut: 0, both: false });
     k.box([0.3, 0.42, 0.3], [0, s * 11.2, 0.3], { paint: LANTERN, cut: 0.08, both: false });
   }
+}
+
+/**
+ * The last command drone: a command drone's works in a shell of armour. Four deep shields stand off its engines, a wedge of a prow
+ * splits round its gun, and heavy frames tie them fore and aft; between them its lantern shows on every side.
+ */
+export function drawFlag(k) {
+  drawHeart(k);
+  for (const s of [1, -1]) k.rod([-1.62, s * 1.6, 0], [1.62, s * 1.6, 0], 0.26, { seg: 6, paint: 'metal' }); // its lantern's collars, held by the posts
+  for (let i = 0; i < 4; i++) {
+    const a = (Math.PI / 4) * (2 * i + 1), cos = Math.cos(a), sin = Math.sin(a);
+    k.turned(([x, y, z]) => [x * cos - y * sin, x * sin + y * cos, z], () => {
+      // A shield: three plates, each a step further out, bevelled, a band of the side's paint round its middle.
+      const shield = k.hull([[-5.4, 1.3, 0.35, 0.3, 0, 7.1], [-4.2, 2.7, 0.55, 0.45, 0, 7.7], [-1.2, 3.3, 0.6, 0.5, 0, 8.1], [2.6, 3.3, 0.6, 0.5, 0, 8.1], [4.9, 2.5, 0.5, 0.4, 0, 7.7]], { section: 'block', paint: (z) => (z > 0.2 && z < 1.5 ? 'accent' : z > 3.4 ? 'patch' : 'body'), cuts: [0.2, 1.5, 3.4], ends: ['dark', 'dark'] });
+      k.plate(shield, [-3.9, -0.4], [0, 0.85], { rise: 0.22, paint: 'patch', both: true });
+      k.plate(shield, [1.8, 4.3], [0, 0.85], { rise: 0.2, paint: 'patch', both: true });
+      for (const t of [-1.9, 1.9]) k.box([0.32, 0.5, 2.2], [t, 8.5, 0.9], { paint: 'dark', both: false });
+      for (const z of [-2.4, 2.2]) k.rod([0, 5.4, z * 0.6], [0, 7.7, z], 0.42, { r1: 0.55, seg: 6, paint: 'metal' }); // the struts that hold it off
+    });
+  }
+  // The prow: two cheeks either side of its gun, and the ribs that carry them.
+  for (const s of [1, -1]) k.turned(([x, y, z]) => [s * x, s * y, z], () => {
+    const c = k.hull([[-8.6, 0.3, 0.35, 0.35, 1.35, 0], [-7.0, 0.5, 0.95, 0.95, 1.7, 0], [-4.4, 0.6, 1.7, 1.7, 2.4, 0], [-2.6, 0.6, 1.9, 1.9, 2.75, 0]], { section: 'block', ends: ['dark', 'dark'] });
+    k.plate(c, [-6.6, -3.2], [0.3, 0.95], { rise: 0.16, paint: 'patch', both: true });
+    k.rod([2.4, 0, -3.0], [1.6, 0, -2.2], 0.45, { seg: 6, paint: 'metal' });
+  });
 }
 
 // ---------- the launch ship ----------

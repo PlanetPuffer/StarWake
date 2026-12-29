@@ -48,7 +48,7 @@ import { DEVILFISH } from '../../src/gen/warships/devilfish.js';
 import { GATE } from '../../src/gen/warships/gate/gate.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
-import { COMMAND_UNIT, DRONE_UNIT, LAUNCH_SHIP, SWARM_PAINT, SWARM_PAINTS, drawCommand, drawDrone } from '../../src/gen/warships/swarm.js';
+import { COMMAND_UNIT, DRONE_UNIT, FLAG_UNIT, LAUNCH_SHIP, SWARM_PAINT, SWARM_PAINTS, drawCommand, drawDrone, drawFlag } from '../../src/gen/warships/swarm.js';
 import { PIECES } from '../../src/sim/pieces.js';
 import { hardware, specOf } from '../../src/render/kitbuild.js';
 
@@ -256,7 +256,7 @@ const ALL = [
   ] },
   { name: 'prism', warship: PRISM, show: { kind: 'warship', id: 'prism' }, allow: [{ kind: 'cuts', part: 'radiators', why: 'they never open while it is locked: they lie folded in the berth until the Lancer is out of it' }] },
   ...Object.entries(PRISM_SHIPS).map(([id, warship]) => ({ name: `prism ${id}`, warship, show: { kind: 'warship', id } })),
-  ...['compact', 'hegemony'].flatMap((side) => [['drone', drawDrone, DRONE_UNIT], ['command drone', drawCommand, COMMAND_UNIT]].map(([name, draw, unit]) => ({ name: `${name} ${side}`, draw, unit, paints: { ...SWARM_PAINT, ...SWARM_PAINTS[side] } }))),
+  ...['compact', 'hegemony'].flatMap((side) => [['drone', drawDrone, DRONE_UNIT], ['command drone', drawCommand, COMMAND_UNIT], ['flag drone', drawFlag, FLAG_UNIT]].map(([name, draw, unit]) => ({ name: `${name} ${side}`, draw, unit, paints: { ...SWARM_PAINT, ...SWARM_PAINTS[side] } }))),
   { name: 'launchship', warship: LAUNCH_SHIP, show: { kind: 'warship', id: 'launchship' } },
   { name: 'devilfish', warship: DEVILFISH, show: { kind: 'warship', id: 'devilfish' } },
   { ...GATE, allow: GATE_MEANT },

@@ -108,9 +108,11 @@ function stageGroup(sim, id, variant) {
 
 /** Boss `id` at its variant's look, in `phase`: its hull at the top of that phase's band, floored just above the next. */
 function stageBoss(sim, id, variant, phase) {
+  sim.swarmWay = 'surprise'; // a Swarm's stages are those of its three and the fourth that hides
   const boss = sim.spawnBoss(undefined, id, variant.look);
   const bands = BOSS_PHASES[id];
   sim.stageBoss(phase); // through the sim's own phase change, so what the phase sheds is shed
+  if (sim.swarm && !sim.enemies.some((e) => e.alive && e.role !== id)) sim.step(1 / 60, showControls({ sim, staged: { ships: [], structures: [], rocks: [] } })); // its three down: the fourth is among them a step on
   return phase < bands.length ? bands[phase].at + BAND_FLOOR : LAST_FLOOR;
 }
 
