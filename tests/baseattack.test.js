@@ -164,7 +164,7 @@ function intoBoth(first) {
 }
 const FIRSTS = [['ground', 'surface'], ['space', 'space']], simOfRun = (run) => { const sim = createSim(sectorOptions(run)); sim.invincible = true; return sim; };
 const waited = (sim, s) => { for (let t = 0; t < s && sim.baseFight.over === null; t += DT) { sim.step(DT, controls(sim)); sim.drainEvents(); } return sim; };
-const stands = (b) => JSON.stringify([b.spots, b.walls, b.lots, b.ships, b.tower, b.fell]);
+const stands = (b) => [b.spots, b.walls, b.lots, b.ships, b.tower, b.fell];
 
 test('an attack in both places begins where you chose, on the ground if you chose nothing, and begins there again', () => {
   for (const [first, leg] of FIRSTS) {
@@ -198,7 +198,7 @@ test('left in the middle, by closing the page, ending the run or shot down, befo
       assert.ok(summary.base.broken > broke, `${name}: ${summary.base.broken} of ${broke}: all that is left counts, the cruiser with it`);
       assert.ok(units.drops.length > 0 && !after.base.fell, name);
     }
-    assert.equal(stands(mergeBase(JSON.parse(JSON.stringify(after.base))).base), stands(after.base), `${name}: saved and read back`);
+    assert.deepEqual(stands(mergeBase(JSON.parse(JSON.stringify(after.base))).base), stands(after.base), `${name}: saved and read back`);
     assert.equal(endRun({ ...run, over: true }, sim, progress), null, 'once');
   }
 });
