@@ -6,10 +6,11 @@ import { hullGap } from '../src/sim/boss.js';
 import { solidBounds, solidGap, solidSpread } from '../src/sim/solids.js';
 import { BEAT, WALKER_ODDS, alongBeat, drawnOn, hasWalker, planBeat } from '../src/gen/walkerpath.js';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
+import { LANDMARKS } from '../src/gen/landmarks.js';
 
 const STILL = { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0), throttle: 0, boost: false, brake: false, fire: false, secondary: false, select: null, modules: [] };
 const surface = (seed, biome, over = {}, number = 8, walker = null) => createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, ...over }, surface: { biome, walker, airfield: false } });
-const SEEDS = { rocky: [8, 11, 16, 24], forest: [1, 2, 3, 4, 6, 7], desert: [1, 3, 7, 9, 16, 25], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
+const SEEDS = { rocky: [8, 11, 16, 24], forest: [1, 2, 3, 4, 6, 7], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
 const GENTLE = [8, 10, 12]; // rock with ground gentle enough for a gantry
 /** The first `n` of `biome`'s surfaces with a walker, `walker` if asked for. */
 function* walked(biome, n, walker = null) {
@@ -21,12 +22,12 @@ function* walked(biome, n, walker = null) {
 }
 const drained = (sim) => { sim.drainEvents(); return sim; };
 
-test('one comes from sector 5, on half of the rocky, forest, desert and icy surfaces, never on others', () => {
+test('one comes from sector 5, on half of the rocky, forest and icy surfaces, never on others: on a desert they come with an army alone', () => {
   let has = 0;
   for (let seed = 1; seed <= 600; seed++) {
-    if (hasWalker(seed, 5, 'desert')) has++;
-    assert.equal(hasWalker(seed, 5, 'forest'), hasWalker(seed, 5, 'desert'));
-    assert.ok(!hasWalker(seed, 4, 'desert') && !hasWalker(seed, 9, 'ocean') && !hasWalker(seed, 9, 'city') && !hasWalker(seed, 9, 'lava') && !hasWalker(seed, 9, 'alien'));
+    if (hasWalker(seed, 5, 'rocky')) has++;
+    assert.equal(hasWalker(seed, 5, 'forest'), hasWalker(seed, 5, 'rocky'));
+    assert.ok(!hasWalker(seed, 4, 'rocky') && !['desert', 'ocean', 'city', 'lava', 'alien'].some((biome) => hasWalker(seed, 9, biome)));
   }
   assert.ok(Math.abs(has / 600 - WALKER_ODDS) < 0.06, `${has} of 600`);
 });
@@ -34,13 +35,13 @@ test('one comes from sector 5, on half of the rocky, forest, desert and icy surf
 test('never with a convoy, nor on ground the Bloom holds; and all else on the planet stands as it would without it', () => {
   let convoys = 0, walkers = 0;
   for (let seed = 1; seed <= 60 && !(convoys && walkers > 4); seed++) {
-    if (!hasWalker(seed, 8, 'desert')) continue;
-    const sim = surface(seed, 'desert');
+    if (!hasWalker(seed, 8, 'forest')) continue;
+    const sim = surface(seed, 'forest');
     if (sim.convoy) { convoys++; assert.ok(!sim.walker, 'a walker with a convoy'); continue; }
-    assert.equal(surface(seed, 'desert', { territory: { kind: 'rival', sides: ['bloom'] } }).walker ?? null, null);
+    assert.equal(surface(seed, 'forest', { territory: { kind: 'rival', sides: ['bloom'] } }).walker ?? null, null);
     if (!sim.walker) continue;
     walkers++;
-    const less = surface(seed, 'desert', {}, 4); // (too soon for one)
+    const less = surface(seed, 'forest', {}, 4); // (too soon for one)
     assert.equal(less.walker ?? null, null);
     assert.equal(sim.walker.side, sim.walker.body.side);
     // The same planet with the lot against it: every ship placed before the walker is the same.
@@ -50,18 +51,14 @@ test('never with a convoy, nor on ground the Bloom holds; and all else on the pl
   assert.ok(convoys > 0 && walkers > 4, `${convoys} with convoys, ${walkers} with walkers`);
 });
 
-test('never on a planet where a dead one lies', () => {
-  let live = 0, dead = 0;
-  for (let seed = 1; seed <= 40; seed++) {
-    if (!hasWalker(seed, 8, 'desert')) continue;
-    const sim = surface(seed, 'desert');
-    if (sim.landmark?.kind === 'walker') { dead++; assert.equal(sim.walker, null, `seed ${seed}`); } else if (sim.walker) live++;
-  }
-  assert.ok(live > 4 && dead > 2, `${live} live, ${dead} dead`);
+test('a dead one lies only where none walks alone', () => {
+  const dead = Object.keys(LANDMARKS).filter((biome) => LANDMARKS[biome].includes('walker'));
+  assert.ok(dead.length > 0);
+  for (const biome of dead) for (let seed = 1; seed <= 200; seed++) assert.ok(!hasWalker(seed, 9, biome), `${biome}, seed ${seed}`);
 });
 
 test('its beat keeps its distances: from where you arrive, from every target, from all that stands there', () => {
-  for (const biome of ['rocky', 'forest', 'desert', 'ice']) for (const sim of walked(biome, 6)) {
+  for (const biome of ['rocky', 'forest', 'ice']) for (const sim of walked(biome, 6)) {
     const { beat } = sim.walker, at = { x: 0, z: 0 };
     assert.ok(beat.length >= BEAT.least && beat.length <= BEAT.most, `${beat.length} long`);
     let near = Infinity;
@@ -76,7 +73,7 @@ test('its beat keeps its distances: from where you arrive, from every target, fr
 });
 
 test('walking, every foot that is down is on the ground, and its body, legs and gun touch nothing', () => {
-  for (const biome of ['rocky', 'forest', 'desert', 'ice']) for (const shape of drawnOn(biome)) for (const sim of walked(biome, 3, shape)) {
+  for (const biome of ['rocky', 'forest', 'ice']) for (const shape of drawnOn(biome)) for (const sim of walked(biome, 3, shape)) {
     const { walker: w, terrain } = sim, dt = 1 / 30, p = new Vector3(), from = { ...w.beat.places[0] };
     let far = 0, worst = 0;
     for (let i = 0; i < 30 * 220; i++) {
@@ -106,7 +103,7 @@ test('walking, every foot that is down is on the ground, and its body, legs and 
 });
 
 test('to the bit the same from a seed, and its parts are where it stands them', () => {
-  const [a] = walked('desert', 1), b = surface(a.seed, 'desert');
+  const [a] = walked('forest', 1), b = surface(a.seed, 'forest');
   for (let i = 0; i < 600; i++) { drained(a).step(1 / 60, STILL); drained(b).step(1 / 60, STILL); }
   assert.deepEqual(a.walker.gait, b.walker.gait);
   assert.deepEqual(a.walker.body.hull.solids.map((s) => [s.center, s.turn]), b.walker.body.hull.solids.map((s) => [s.center, s.turn]));
@@ -115,7 +112,7 @@ test('to the bit the same from a seed, and its parts are where it stands them', 
 });
 
 test('it is no objective: the sector clears with it untouched', () => {
-  const [sim] = walked('desert', 1);
+  const [sim] = walked('forest', 1);
   assert.ok(![...sim.walker.knees, sim.walker.core].some((e) => e.objective || e.required));
   assert.equal(sim.objective.total, sim.enemies.filter((e) => e.objective).length);
 });
@@ -129,7 +126,7 @@ test('its ground has a beat for it on nearly every desert, ice and forest field'
 });
 
 test('the gate opens clear of its beat, and it walks on after', () => {
-  const sim = surface(1, 'desert');
+  const sim = surface(1, 'forest');
   sim.player.flight.position.set(sim.walker.gait.pos[0], sim.walker.gait.pos[1] + 150, sim.walker.gait.pos[2]);
   const at = { x: 0, z: 0 };
   sim.killAllEnemies();

@@ -25,6 +25,7 @@ import { ITEMS } from '../src/sim/arsenal.js';
 import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
+import { WAR_UNITS } from '../src/sim/warunits.js';
 import { planCity } from '../src/gen/city.js';
 import { OUTPOSTS, POST_FLOOR, onPost } from '../src/gen/baseplan.js';
 
@@ -7702,6 +7703,25 @@ export const SCENARIOS = {
   'forest-card': {
     describe: 'a forest on the route: its symbol on the map and its card',
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, { call: CARD_SAYING(Math.max(sector, 4), '/PLANET · FOREST/') }, { settle: 4 }, { wait: 1200 }, { shot: 'card' }],
+  },
+  'front-run': {
+    describe: 'a battle on a planet\'s ground in a run: its card and its mark on the map, the goal line on the way down, the comms as it is won and lost, the run\'s books and the guide\'s pages (add --fonts --sheet)',
+    steps: ({ side, sector }) => {
+      const war = Math.max(sector, 5), ends = (whose) => `(() => { const g = starwake.sim.groundFight; for (const p of g.places) p.side = g.${whose}; starwake.advance(0.5); return g.over ? 'ok' : 'FAIL: not over'; })()`;
+      const books = { ...RUN_OVERS.full, fronts: { won: 1, lost: 1 }, war: { ...RUN_OVERS.full.war, reasons: [{ key: 'groundWon', count: 1, move: 5 }, ...RUN_OVERS.full.war.reasons] } };
+      const open = (id) => [{ call: `(() => { document.querySelector('.enc-page-tab[data-page="ground-war"]').click(); const t = document.querySelector('.enc-tile[data-id="${id}"]'); if (!t) return 'FAIL: no tile'; t.click(); return 'ok'; })()` }, { settle: 6 }, { wait: 4000 }, { shot: id }];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+        { call: `(() => { for (const id of ${JSON.stringify(Object.keys(WAR_UNITS))}) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 }, ...Object.keys(WAR_UNITS).flatMap(open),
+        ...launchFromDock(war), ...invincible,
+        { call: `(starwake.jumpToSector(${war}, { planet: true, boss: null, spaceWaves: 2, front: { theirs: '${side === 'hegemony' ? 'compact' : 'hegemony'}', role: 'attack' } }), starwake.advance(3), 'ok')` }, { wait: 500 }, { shot: 'above' },
+        ...['yours', 'theirs'].flatMap((whose) => [{ call: `starwake.groundWar('attack', ${war}) ? 'ok' : 'FAIL: no battle'` }, { call: 'starwake.advance(6)' }, { call: ends(whose) }, { settle: 3 }, { shot: whose === 'yours' ? 'won' : 'lost' }]),
+        { call: `starwake.jumpToSector(${war}, { planet: false })` }, { call: CARD_SAYING(war, '/FRONT LINE/') }, { settle: 4 }, { wait: 1200 }, { shot: 'map' },
+        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.mode === 'route' ? 'FAIL: the map is still up' : 'ok'; })()` }, { wait: 600 }, // (the run ends: the map goes)
+        { call: `starwake.showRunOver(${JSON.stringify(books)}, { still: true }) ?? 'ok'` }, { wait: 300 }, { call: `document.querySelector('#btn-details').click() ?? 'ok'` }, { wait: 300 }, { shot: 'books' },
+      ];
+    },
   },
   forest: {
     describe: 'the forest world from three heights, along its valley towards the sun and away, and a site in its clearing; High and then Low (BIOMES=rocky for the same places of another; add --gpu)',

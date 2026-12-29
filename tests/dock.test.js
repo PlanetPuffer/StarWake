@@ -80,7 +80,7 @@ const NONE = { defeated: {}, sideDefeats: {} };
 const allTiles = (record) => ENCOUNTER_PAGES.flatMap((p) => encounterPage(p.id, record).sections.flatMap((s) => s.tiles.map((t) => ({ ...t, page: p.id }))));
 
 test('the page bar: each page by its title, with how many of its entries you have met, in words for a screen reader', () => {
-  assert.deepEqual(encounterPageTabs({}).map((p) => p.label), ['Compact', 'Compact pilots', 'Hegemony', 'Hegemony pilots', 'Rogues', 'Bloom', 'Satellites', 'Ground', 'Guards', 'Bosses', 'Capital ships', 'Cruisers']);
+  assert.deepEqual(encounterPageTabs({}).map((p) => p.label), ['Compact', 'Compact pilots', 'Hegemony', 'Hegemony pilots', 'Rogues', 'Bloom', 'Satellites', 'Ground', 'Ground war', 'Guards', 'Bosses', 'Capital ships', 'Cruisers']);
   const tabs = encounterPageTabs({ dart: 3, aegis: 1, jelly: 2 });
   assert.deepEqual(tabs.find((p) => p.id === 'hegemony-pilots'), { id: 'hegemony-pilots', label: 'Hegemony pilots', met: null, total: null, spoken: 'Hegemony pilots' }, 'the pilots are not a catalogue to complete');
   const compact = tabs.find((p) => p.id === 'compact'), on = pageOf('compact').sections.flatMap((s) => s.ids).length;

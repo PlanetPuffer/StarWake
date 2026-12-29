@@ -48,6 +48,10 @@ import { OBJECTIVE_FROM } from './objectives.js';
 import { INTERCEPT_TIME } from './intercept.js';
 import { KNEES_TO_OPEN } from '../gen/walkerplan.js';
 import { WALKER_FROM } from '../gen/walkerpath.js';
+import { FRONT_FROM } from './fronts.js';
+import { thirdsAt } from './vehicles.js';
+import { CRAWLER } from './warcrawler.js';
+import { WAR_UNITS, unitHull, unitPoints } from './warunits.js';
 import { walkerPay } from './walkerfight.js';
 
 /** A count as the prose writes it. */
@@ -269,6 +273,30 @@ const ENTRIES = {
   crawler: {
     name: 'Crawling sac', description: 'One of a migrating brood on an alien world: a slow line of crawling sacs following a root-vein trail to a burrow by a new nest. Each sac is one of the targets you are sent down for, and a spitter rides the last. A sac that reaches the burrow has escaped: it is off your targets, and pays nothing.',
     tip: 'The trail glows on the ground: follow it to the line before the burrow. Kinetic weapons tear it.',
+  },
+  frontline: {
+    name: 'Front line', description: 'Two armies fight for five places. Break what holds a place and your side takes it. Your guns fire at what you hit. Left alone, you lose.',
+    tip: 'Dive on the gun and the bunker of the next post. The five marks at the top say who holds what.',
+  },
+  postbunker: {
+    name: 'Bunker', description: 'It holds a post beside a flak gun: a low block with two quick guns that turn on whoever is near, tanks or you. It fires only the way it faces, along the strip.',
+    tip: 'Come at it from the side or from behind. Explosives crack it. With it and its flak gun gone your tanks take the post.',
+  },
+  shieldvehicle: {
+    name: 'Shield vehicle', description: 'It holds up a wall of light before the vehicles round it, which stops every shot from ahead. Shoot the wall long enough and it bursts, and comes back after a while.',
+    tip: 'The wall stands on one side alone: fly over it or round it and hit the vehicle itself.',
+  },
+  greatrockets: {
+    name: 'Great rockets', description: 'It sends up two great rockets: one for whatever stands closest together, the second for whoever has hurt it. Either can be shot down in the air.',
+    tip: 'Shoot them on their rails: the pair goes up and takes what is beside it along. After a salvo it has none for 40 seconds.',
+  },
+  arcgun: {
+    name: 'Arc gun', description: 'It fills for a moment, then strikes whoever is near, one who flies before one who drives, and the stroke jumps on to two more.',
+    tip: 'Hit it from behind, where its coils take twice the harm. It reaches no further than 160.',
+  },
+  commandcrawler: {
+    name: 'Command crawler', description: "An army's headquarters on tracks, behind its line with a guard of four. Its racks throw flares at your missiles and its guns shoot at whoever is near. With it gone two squads never come and the rest drive slower.",
+    tip: 'Shoot off its two flare racks first, then use missiles. It need not fall for you to win.',
   },
   tank: {
     name: 'Fuel tank', description: 'Stands in a row with others. It goes up when shot, and its blast sets off the next.',
@@ -501,6 +529,7 @@ function statsOf(id) {
   const sat = satelliteOf(id);
   if (sat) return { class: ROLE_STATS.rivalsat.class, hull: sat[0].hull, shield: 0, explodes: false, points: Math.round(10 * walkerPay(SATS_FROM) * SAT_PAY) }; // a small one's, where it is first met
   if (id === 'derelict') return { class: 'structure', hull: Math.round(rockHp(SATELLITE_MIDDLE)), shield: 0, explodes: false, points: 0 };
+  if (Object.hasOwn(WAR_UNITS, id)) return { class: ROLE_STATS.vehicle.class, hull: unitHull(id), shield: 0, explodes: false, points: unitPoints(id, frontFrom(WAR_UNITS[id][0])) }; // (its share of the battle's pay, where it is first met)
   if (Object.hasOwn(STRUCTURES, id)) {
     const s = STRUCTURES[id];
     return { class: s.class, hull: s.hp, shield: 0, explodes: s.blast !== null, points: s.points };
@@ -577,6 +606,8 @@ function groundPlaces(id) {
   return placesFrom(list);
 }
 
+/** The first sector whose battles have a vehicle of `kind`. */
+const frontFrom = (kind) => (kind === 'crawler' ? CRAWLER.from : sectorsWhere((s) => s >= FRONT_FROM && (kind === 'bunker' || kind === 'tank' || thirdsAt(s).includes(kind)))[0]);
 const LANDING_ROLES = ['dropship', 'burner']; // a landing force's own (see landingforce.js)
 
 /** Where an encounter in `section` is met, and from which sector. */
@@ -607,9 +638,10 @@ function foundOf(id, section) {
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
   if (id === 'fortcore') return { from: WALKER_FROM, places: ['Half of the cities, lava worlds and gas giants with no convoy, drifting high off to one side of the targets'] };
   if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
-  if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, forest, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
+  if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, forest and icy worlds with no convoy, walking its beat off to one side of the targets', 'At the head of their army in a battle on a planet\'s ground'] };
   if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
   if (section === 'Ground') return groundPlaces(id);
+  if (section === 'Ground war') return { from: frontFrom(WAR_UNITS[id][0]), places: ['A front line on a desert or forest world, for a Compact or Hegemony pilot; the map says which'] };
   if (section === 'Guards') return { from: GAS_FROM, places: ['Gas giants, on racks under the works', 'The bay of an Organ'] };
   if (id === 'grazer') return { from: GRAZERS_FROM, places: ['Every planet but the cities, the gas giants and those the Bloom holds, in place of half the strafers'] };
   if (id === 'warden') return { from: WARDENS_FROM, places: ['Beside one site on about six planets in ten, in place of the gunboats; not on a planet a great walker walks, the gas giants or the planets the Bloom holds'] };

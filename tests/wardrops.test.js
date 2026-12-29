@@ -82,7 +82,7 @@ test('shot down with its load aboard it takes its three with it, and they count 
     assert.equal(force, 8 * 3 + 6 + posts * 3);
     if (how === 'deck') {
       ship.lander.off.add('deck');
-      assert.equal(g.spill(ship, 'player'), 0);
+      assert.equal(g.spill(ship, 'player'), 3 / force); // its load's share of their force, which is what it pays
       assert.equal(g.reckoning.broken.you, 3);
       assert.equal(k.phase, 'lift');
     } else sim.groundFight.fell(ship, null);

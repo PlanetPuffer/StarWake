@@ -106,7 +106,7 @@ export function raid({ n = 9 } = {}) {
   for (let i = 0; i < 80 && !sim.capitals.length; i++) { for (const e of sim.enemies) if (!e.mount) e.alive = false; sw.advance(0.25); }
   if (!sim.capitals.length) throw new Error('no capital came');
 }
-/** Two armies over a strip of desert, `role` as src/sim/groundwar.js ROLES has them (Tab+PgUp). */
+/** Two armies over a strip of desert, `role` as src/sim/fronts.js FRONT_PLACES has them (Tab+PgUp). */
 export function groundWar(role = 'push', { n = 8, walker, biome, ...changes } = {}) {
   sector(n, changes);
   if (!sw.groundWar(role, n, walker, biome)) throw new Error('no ground war');
