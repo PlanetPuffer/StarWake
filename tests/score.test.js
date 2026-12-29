@@ -72,6 +72,7 @@ test('the scoring events are known', () => {
     engine: 300,
     fieldgun: 275,
     firenode: 400,
+    flagdrone: 1600,
     flak: 250,
     flakbattery: 350,
     forge: 0,

@@ -187,3 +187,16 @@ test('the last stage flies the same from one seed, bit for bit', () => {
   assert.deepEqual([...a.px], [...b.px]);
   assert.equal(a.shots, b.shots);
 });
+
+test('the fourth killed before its lights are all back: the dark ones break up too, and nothing is left', () => {
+  const t = third(), { sim, s } = t;
+  const c = s.fourth ?? (t.until(() => s.fourth), s.fourth);
+  for (let k = 0; k < 40 && c.ship.alive; k++) {
+    Object.assign(c.ship.dmg.staying, { seal: 0, heat: 0 });
+    c.ship.dmg.hull = Math.min(c.ship.dmg.hull, 1);
+    sim.projectiles.spawn({ pos: c.pos.clone().add(new Vector3(0, 0, 14)), vel: new Vector3(0, 0, -900), damage: 1e9, owner: 'player', life: 1, radius: 1, source: sim.player.id, pierce: 100 });
+    t.step();
+  }
+  assert.ok(!c.ship.alive);
+  t.until(() => !sim.swarm, 12);
+});

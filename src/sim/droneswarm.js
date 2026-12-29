@@ -1552,7 +1552,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     for (let i = 0; i < N; i++) {
       const its = wing[i] === c.w;
       if (its && state[i] === 3) { state[i] = 0; s.alive--; } // never launched: it leaves as it came
-      if (living ? !its || state[i] !== 1 : state[i] !== 1 && state[i] !== 4) continue;
+      if (living ? !its || state[i] !== 1 : state[i] !== 1 && state[i] !== 4 && !(state[i] === 2 && fuse[i] === Infinity)) continue; // (Infinity: dark, its lights not yet back)
       vx[i] += rng.range(-12, 12); vy[i] += rng.range(-12, 12); vz[i] += rng.range(-12, 12);
       if (c === s.fourth) { // its ship is blown apart from the heart
         const d = Math.sqrt(gap2(i, c.pos.x, c.pos.y, c.pos.z)) || 1, push = 34 / (1 + d / 60) / d;

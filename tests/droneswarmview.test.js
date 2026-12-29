@@ -61,6 +61,7 @@ test('your own shot kills its command drones, the frames after are drawn, and it
       frame(true);
     }
     assert.equal(b.alive, false, 'your gun never killed it');
+    frame(); // the third's fall brings the fourth
   }
   assert.equal(sim.boss, null);
   // Its last drone breaks up as every other did: pieces in the sky for their whole life, though the fight is over.
