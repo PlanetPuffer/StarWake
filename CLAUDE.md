@@ -12,7 +12,8 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run t -- <files or patterns> [--test-name-pattern x]`: targeted tests while working: a summary, each failure in full, a log.
   Every test file of `t`, `test:quick` and `test:queue`, and every fight process of a tool in `tests/tools`, takes a slot of
   one pool for the whole machine (timing tests get it to themselves, a landing goes first), so never plain `node --test` beside other builds (`scripts/test-slots.mjs`).
-- `npm run test:quick`: the test files that take seconds, the new ones (stopped at 30 s), shipshape, soundevents, mix and matchups (no timing tests or bands): run it
+- `npm run test:quick`: the test files of a few seconds (under 12 in `scripts/test-times.json`, GitHub's seconds), the new ones (stopped at 30 s), imports,
+  run, shipshape, soundevents, mix and matchups (no timing tests or bands): run it
   before you open a PR. `scripts/land.sh` runs it too.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
   across every worktree on this machine, first come first served: **the way to run it on this
@@ -39,9 +40,11 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (`-- --list` names the scenarios, `scripts/shot-scenarios.mjs` holds them)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
-  overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`. **Check a look with this first**, adding a scenario if yours is
+  overrides it), on its own port (the system's pick, never the owner's), with the web fonts refused unless `--fonts`. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
   (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
+  `npm run shot -- --check [scenario ...]`: every scenario played with no picture, to find the ones that throw, log an error or no longer
+  reach their state; some minutes, so run it in the background.
 - `node tests/tools/modelcheck.mjs [name ...] [--from <module.js>] [--no-tones] [--pictures <dir>]`: drawing mistakes in a
   kit model, at rest and through every moving part's travel (lumps joined to nothing, parts that come away or cut into
   each other, faces inside out, shapes with no area), and how light it reads, for every model in the game or a mockup's
