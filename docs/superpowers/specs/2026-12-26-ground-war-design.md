@@ -470,6 +470,36 @@ It drives in with the first squads and stands **behind its side's last place, of
 - **Yours** *(Ruling: "the same holds for your own side's crawler")*: the same parts and guard. From sector 8 one lot of theirs in three, and their great rockets, go for it. Alone it holds for **at least 90 seconds** and then falls; the comms say so twice, at half and at a quarter
   ("The crawler's taking hits. We could use you back there."). Lost, two of your squads never set out. In a siege's defence it stands beside the town.
 
+### 7d. Sizes by kind (B, built)
+
+*(Owner, of the vehicles from above: "I'm thinking changing up the sizes so it's more clear? Right now they all seem the same size.")* They are: tank, siege gun, flak tank and rack stand on one hull. Two choices, in `docs/mockups/ground-war/sizes/`
+(`pages.mjs` builds the game with each in it, `scenes.mjs` is the scene, `sheets.mjs` the sheets). So many times a tank's size, today's heavy hull being 1.58 (Hegemony) and 1.52 (Compact) already:
+
+| | Flak tank | Tank | Rack | Siege gun | The three heavy ones |
+|---|---|---|---|---|---|
+| **A**, today's drawings, sizes only | 0.8 | 1 | 1.2 | 1.4 | 1.8 |
+| **B**, the hull's shape too | 0.72, a hull a fifth shorter besides, its guns as large as today | 1 | 1.12, a quarter wider and a little shorter, a wider slab | 1.18, a third longer, three pairs of tracks or fans, a long barrel | today's scale, a quarter longer, four pairs |
+
+- **Read blind**, one picture of a battle each, a fresh reader each time: all seven kinds are told apart in all three, by their weapons. Today: "1, 2, 4 and 5 look about the same size", the flak tank "a guess". A: two sizes, small and large; the flak tank still "a guess", and at 0.7 its guns could not be made out at all.
+  B: the flak tank "fairly", named anti-air and "smallest"; the siege gun "medium-large, one long thick barrel". So a small vehicle needs guns that do not shrink with it. Nobody saw all five steps: they saw two or three.
+- **The light under a vehicle** is one size today and hidden beneath a heavy hull; both choices have it as large as the vehicle, so part of what they show is the light.
+
+**What it changes in play** (read in the code; A's sizes also flown in `warform`, sector 8, seeds 1 to 8, only what a shot meets made as large as drawn):
+
+- **A shot meets a ball** of 0.9 of the hull's `reach`, 1.25 times that on the strip. At 1.4 the siege gun is twice the target it is now, at 0.8 the flak tank two thirds. In the siege gun's case that is right, its hull points left alone: it stands 105 behind its squad, cannot run, and is meant to be found and hit.
+  The flak tank gets harder to hit just as it fires at you: give it a ball of 0.9 or fewer hull points if the bands move. In `warform` nothing moves beyond the noise of 8 seeds: 9.4 and 4.0 vehicles lost (9.4 and 4.5 today), with you marking two of theirs 7.4 and 12.8 (8.4 and 14.3). What a player's own guns do to each was not measured.
+  For B's long hulls a ball is mostly empty: the siege gun and the heavy ones want hit boxes, as the crawler has.
+- **At Cairn, not now.** The Hegemony's hold is full: 17 wide and 54 long, with two tanks (17 each) and a siege gun (20 long, 12.6 wide). At 1.4 the siege gun is 17.6 wide and 28 long. The Compact's deck takes two tanks and a siege gun at 1.4 with 0.3 to spare of 38.2, which is none. So the sizes go on the strip only, by one number a kind beside `LARGER` (`groundwar.js`):
+  Cairn's drop ships, its `basebands*` and `dropshipmodel` are then not touched. B's hulls would need a second drawing kept for Cairn, or smaller squads there.
+- **Driving.** Beside each other it is close (`BESIDE` leaves 25 on the strip, 28 with a heavy one): in A a Compact siege gun and a heavy one need 24.5, two heavy ones 26.6; in B 23 at the most. Behind each other there is not: one stops 25 behind the middle of the next (34 for a heavy one), and a tank behind a siege gun needs 24.5 today, 29 in A, 31 in B, behind a heavy one 31 in A and 33 in B. `AHEAD` has to go by the length of both. `ROOM` (36, setting down) for a heavy one too.
+  The command crawler stands 300 and more off the lanes, its guard 66 and more from it: nothing changes. Nothing of this kind walks or rides with the great walkers.
+- **The wall of light** is sized by the battle, not by its vehicle. In A the arms grow, so the wall must: 87 wide and 43 high instead of 75 and 37, which hides a tank 40 behind it from higher up and stops more. In B the arms are today's, and so is the wall. Still one tank behind it.
+- **Great rockets**: what is hit on the rails (`pairAt`, `meetsPair`) goes by the battle's size as well, and would go by the vehicle's; in B `RAILS` itself is longer.
+- **Wrecks** are no cover: a vehicle leaves nothing solid. The burnt hulks on the ground are drawn from the same models, so they follow by themselves.
+- **Tests**: `groundwar`, `walloflight`, `greatrockets`, `rocketrack`, `warcrawler`, `lightvehicles`, `wararound`, `wreckage`; `HULL` in `groundwarkit.js` (one size for all) by kind; for B `groundkit` and `modelcheck` too, and the 29 moving parts a model may have.
+
+**B, on the strip only.** *(Owner, 28 December: "Let's do B for the ground units.")* Built: see "Sizes by kind" under Built.
+
 ## 8. The walker yard
 
 *(Owner: "a walker yard too with some ground defenses that is anti air".)* Always in the rival's space, on any ground but the ocean and the Bloom's; a level place 560 across, made as a site's pad is.
@@ -1119,7 +1149,7 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
   It bursts at 140 (times the sector's hull), does not mend in between, and is up again 10 s later. Beams, blasts, rockets and the stolen lance follow the same rule.
 - **A fuse is not set off through it**, nor through a dome: a flak shell used to go off before the wall for the vehicle behind it, and did nothing to either. It now flies on and strains the wall. A pod's spores still drift over and round it.
 - **The vehicle** (`VEHICLES.shield`, on `HEAVY`): hull 330, speed 6, half a turn in 3 s. It turns its wall to the nearest foe it has before it; hit it and it stops and turns to you for 8 s. With nobody near for 4 s it folds its arms. Its one light gun fires at whoever flies, never along the ground.
-- **In the armies**: from sector 5 a squad's third in turn, as two: the shield ahead, one tank close behind it, who fires through it. It counts as two of the twelve places, and an army has one at a time. **On the strip only** *(the table's "and at Cairn" waits: the coordinating session's brief)*, so a dropship has no place for it yet.
+- **In the armies**: from sector 5 a squad's third in turn, as two: the shield ahead, one tank close behind it, who fires through it. It counts as two of the twelve places, and an army has one at a time. On the strip alone in this PR; at Cairn since: see the next part.
 - **Nobody is stuck for want of a way.** One whose way was barred and who found no other backed off again and again on one spot, for up to 200 s; tanks had it before, a shield vehicle most of all. It now goes on along its old way, and after three tries waits there.
 - **Measured** by `warform`, 200 s a seed, you standing back (before: the build without it):
 
@@ -1137,6 +1167,25 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **The frame** (`gpuframe`, High): `groundwar` 8.1 ms, 8.1 without it; right before a wall (`groundwall`, new) 6.3.
 - **For row 9**: the light gun stands on the hull itself (`fast`), so the ring is free for another mount.
 - **Not seen**: the wall by night. The strip has only day so far.
+
+### Row 8's other half, the shield vehicle at Cairn (base-heavy)
+
+- **When** (`shieldsAmong`, `baseattack.js`): two of a siege's dropships, one in either half of it; a raid and an assault none. Never in the first wave, never where a stalker comes. Drawn on a stream of its own: raids, assaults, fleet battles and the strip are the same to the last bit.
+  *(The ruling was one in an assault too, from sector 6, if a full base alone then won no more than 40 of 48. It won more: see the balance.)*
+- **What it displaces:** it comes with its squad's siege gun or flak tank, in the room of that squad's two tanks (it counts as two, `PLACES_OF`). *(The coordinating session's ruling: first it came with one tank, and that made an attack easier, for the gun is what hurts a base; and a wall before a gun that outreaches yours is worth breaking.)*
+- **Its place in a dropship** (`hold.places.heavy`, `placesIn`): ahead of what it covers in the Hegemony's hold, beside it on the Compact's raft, clear of the sides and of each other. It is first out; its arms swing out as soon as it is off the ramp, and its wall is up within 2 s, where it was 8 s under fire without.
+- **Its way:** 33 aside the way's middle, on whichever side has more room. It stops where every tank gets by it whichever way it turns, and where none of the spots for your defences within 110 lies round its wall (`shut`): 124 to 195 along its way from the wall, out before the guns that stand outside it. Between them, where it stopped at first, they shot what it covers from the side.
+  Behind others of theirs that wait for a place it stops as near as it comes, and goes on when that is free. It leans with the ground, as on the strip. The bare ground beside each way is 42 wide (`baseplan.js` `LANE`, 32 before), so a few trees have moved.
+- **What it covers** drives its lane, 30 behind it, and fires from there. A siege gun digs in only close behind it and straight in its lee, and the shield vehicle waits while it does (`guards`), and for it to come up behind at the start; not for one that others hold up. Neither goes in once the wall is down. Once it stands to fire it stays so till its shell is away, whichever way the wall before it turns. With its shield vehicle lost, the gun drives on to where the lane ends for it.
+  *(Ruling: they never go in: a sheet 60 wide would stand through the houses.)*
+- **Its wall** never folds its arms at Cairn, for your guns reach out to where it lands. Where it stands, it turns to where most of your guns are (`mostGuns`). Hit it, you or your wing, and it turns the wall to you for 8 s: that bares its gun to your base.
+- **Your base's guns** (`foeOf`): to one that shoots straight, whoever is behind a wall that is up counts as three times as far off. With nobody else near they shoot, and that opens it. Siege mortars drop their shells over it.
+  *(Ruling: a hit on the wall is worth to it what one on its vehicle is, for every gun and ship of the base (`strains`): else one field gun shell, 448 before what a base's gun is worth, burst any wall. Your own hit is worth all of itself, and marks the vehicle for your guns, on the sheet as on the hull.)*
+- **Field guide:** the Dropship's page says of it; neither the guide nor the build map lists a vehicle by itself.
+- **The balance**, nobody flying, a full base with four outposts at IV: with two in a siege it wins 23 and 24 of 48 at sectors 8 and 12, where it won 20 and 23 without (the limit: 20 to 28), and as much of it is broken (5.0 and 4.6 things; 4.9 and 4.8). The siege gun behind the wall lives 65 to 98 s there, and gets 8 to 14 shells away.
+  With one in an assault at sector 8 it won 84 of 96, and 77 of 96 without; the limit is 80. Three things were found and mended first: its wall came up late, it stopped between your outer guns, and its gun was seldom right behind it. It still gave less than the two tanks it takes the room of (likely because in an assault it has nearly the whole base's guns to itself; not tested). *(So it comes in sieges only, as the coordinating session's brief had it for that case. Every other figure of an assault or a raid is what it was.)*
+- **Tried and left out:** one tank behind it, not a gun (45 of 48 won by the full base alone at sector 8); a wall that holds 1.25 to 2.5 times as much (at 2.5 six field guns no longer open it in two minutes); a siege gun that holds its fire till both are at their place (it was lost after 26 s, its first shell not yet sent).
+- **Left in the backlog:** a siege gun or flak tank that waits on a bend may hold up a tank for good, with the pair or without. The mend would change raids and sectors before 6 too, which this change leaves as they were.
 
 ### Row 9, the great rockets and the arc gun (ground-rockets)
 
@@ -1286,3 +1335,19 @@ Before the ground near it left you be, a weak hand at sector 8 won far less ofte
 - **How long:** an average pilot with the usual base wins an assault in 171, 279 and 274 seconds at 5, 8 and 12 and a siege in 492 and 481; the card says about 3 minutes before sector 8 and 5 from it, 2 for a raid and 8 for a siege, by the place on the curve, as the dropships are.
 - **A siege mortar's shell** goes so high that it clears the tower where that stands on its way, not at the middle of it: from i2 and i3 to the far grounds every one had hit the tower's head. A beam tower by the strip takes who stands at the
   north-western way's breach and cannot hit him over the rise, as it could not at the western ground (`MISSES`, `tests/baseguns.test.js`): left as it is.
+
+### Sizes by kind, B (vehicle-sizes)
+
+- **A battle's own forms.** `field-<kind>` in `BREAKERS` and `LANCES` (`fields`), of every kind but the tank, drawn from the same parts on hulls of their own; `onField(side, kind)` gives the name. Cairn's drawings, numbers and fights are the same to the last bit (`simtrace`, every scenario).
+- **Hits.** A siege gun and the three heavy ones are met by boxes (`boxes`, `hullboxes.js`), the last of them lifting or turning with the gun; the flak tank, the tank and the rack by a ball as before. No hull points are changed.
+- **Driving.** Each keeps clear by its own half length and a little (`roomOf`), and a long one with no room to swing round, on its way or where it stands, does not: it is barred as by who stands in its way, and backs off. A squad is set down with as much more room.
+  Two hulls of one army a unit or more into each other: in none of 20 battles of 200 s at sector 8 (before: 3 of 14, up to 4.2 deep).
+- **The wall of light** is as large as it was and stands further on, clear of the longer hull. The Hegemony's first stood 0.4 from its plough: a tank's shell, 1.2 thick, met the hull before the wall, so half of those meant for it went past a wall that was up (12 of 24 a battle, 1 of 23 before),
+  and the walls burst a third to a half as often. The turret now stands 2.8 further forward and the wall 3.2 clear, as the Compact's does, and all shells stop at it again.
+- **What is left of that** (`warform`, against the build before). With nobody marking them their walls burst as often as before: 3.29 a battle at sector 5 (3.33), 2.25 at sector 8 (2.17). With two of theirs marked all the time, 2.13 for 2.58 over 96 battles at sector 5, 1.25 for 1.67 over 24 at sector 8:
+  a fifth less, about twice what chance alone gives. Likely reasons, not proven: a long hull keeps some three units more from who drives before it, and the wall stands further forward, so that a siege gun's shell from near by comes down behind it. The front goes 145 for 140 at sector 5. Left so.
+- **Wrecks** break by the hull's own length and width (`fitted`, `shipplan.js`), and the hulks are the battle's forms. **A great rocket** is as long in flight as on its rails. **The light** under each is as large as its kind (`POOL.by`).
+- **Paint by kind** has one place, `FIELD_PAINTS` (`palettes.js`), empty until the colours of 7e are chosen.
+- **Two tests asked of single battles what is only true of several.** *Nobody is left standing for want of a way:* one battle in some fifty has a tank wait its turn past 100 s, before this and after (mean of the longest wait 49 s in both, 48 battles). It now asks the thing itself: barred, no one backs off more than three times on one spot
+  (12 to 35 times with the old fault put back), and of five battles one at the most past 100 s, none past 126. *Their great rockets land on your crawler:* 88 hits in 24 battles, 87 before, but none at all in a quarter of the battles, before as after. It now asks for a landing in three battles of eight, and that at most two of those flown send none.
+- **How light they read** (`modelcheck`): as the ones before, a little under what is asked under the dark sky, as they were; the shield vehicle least of all. The colours of 7e are the place for it.

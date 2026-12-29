@@ -253,6 +253,8 @@ export function createTerrain(plan, pads = [], field = null) {
       return out.set(-dx, 2 * EPS, -dz).normalize();
     },
     mean,
+    /** What nothing of the surface is higher than, where the plan says. */
+    highest: plan.highest ?? Infinity,
     /** The level of a gas giant's sea of cloud, which your ship and your shots go through (see sim/gasgiant.js), or null. */
     cloud: plan.biome === GAS ? mean : null,
     ceiling: mean + SURFACE.ceiling,

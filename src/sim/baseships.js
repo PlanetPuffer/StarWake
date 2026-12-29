@@ -96,15 +96,69 @@ export const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ veloci
 
 /** In space, how many times as far off as it is each of these counts for one that goes for it first (`firstFor`, 'cruiser' or 'dropship'): a part of their cruiser, the gun it fires on the base, a dropship on its way. */
 export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3 });
+/**
+ * Who goes with you and who guards the base: the first two in the line of those that fly (fewer with under four up: withYouOf) are `withYou`, on either side of you, and go for a foe only within `reach` of you; the rest guard: they go for one only within
+ * `r` of the place they guard (`guards`: `{ at, r }`), wherever you are. One in three of those (`firstFor` 'dropship') never leaves it; the others ('cruiser') go out to a cruiser that fires on the base too. Any roster of the base's ships may ask for it with
+ * createDuties, over the ground too, where today nobody follows you: they go for the nearest foe anywhere, one in three of them keeping by the tower (`keeps`).
+ */
+export const WITH_YOU = Object.freeze({ ships: 2, reach: 480, off: 36, again: 5 });
+const STAY = 3; // one in so many of those on guard
+const SIDES = Object.freeze(['left', 'right']);
+/** How many of `n` ships that fly go with you: never more than stay on guard. */
+export const withYouOf = (n) => Math.min(WITH_YOU.ships, Math.floor(n / 2));
+/**
+ * Shares the duties out for one roster: `(ships, guards, dt)`, every `dt` s, over those of its ships that may have one, first in line first. Whoever is with you stays so, and one that is gone from the list is followed by the first that is not.
+ * With fewer up than that many may go with (withYouOf), whoever is with you beyond it goes on guard at once, the last in line first; with more up again another comes only once there have been enough for WITH_YOU.again s together, so that
+ * one that goes home to be mended as the next comes up sends nobody to and fro.
+ */
+export function createDuties() {
+  let most = null, enough = 0; // how many go with you now (null: nobody has flown yet, and the first go at once), and for how long there have been enough up for more
+  return function shareDuties(ships, guards, dt) {
+    const may = withYouOf(ships.length);
+    enough = may > most ? enough + dt : 0;
+    if (may < most || enough >= WITH_YOU.again || (most === null && ships.length > 0)) { most = may; enough = 0; }
+    let mine = 0;
+    for (const w of ships) if (w.withYou && ++mine > most) Object.assign(w, { withYou: null, post: null }).mind.foe = null;
+    for (const side of SIDES) {
+      if (mine >= most) break;
+      if (ships.some((w) => w.withYou === side)) continue;
+      const w = ships.find((o) => !o.withYou);
+      Object.assign(w, { withYou: side, guards: null, firstFor: null, post: null });
+      Object.assign(w.mind, { spot: side, range: WITH_YOU.off, foe: null, pass: 0 });
+      mine++;
+    }
+    let stay = 0, rest = 0;
+    for (const w of ships) {
+      if (w.withYou) continue;
+      rest++;
+      w.guards = guards;
+      w.firstFor ??= 'cruiser';
+      if (w.firstFor === 'dropship') stay++;
+    }
+    stay -= Math.ceil(rest / STAY); // (whoever changes first is first in line, so that the others keep to what they are at)
+    for (const w of ships) {
+      if (stay === 0) break;
+      if (w.withYou || w.firstFor !== (stay < 0 ? 'cruiser' : 'dropship')) continue;
+      w.firstFor = stay < 0 ? 'dropship' : 'cruiser';
+      stay -= Math.sign(stay);
+    }
+  };
+}
+/** Whether duty keeps base ship `w` from going for `e`. */
+function offDuty(w, e, sim) {
+  const p = e.flight.position;
+  if (w.withYou) return p.distanceTo(sim.player.flight.position) > WITH_YOU.reach;
+  return Boolean(w.guards) && p.distanceTo(w.guards.at) > w.guards.r && !(w.firstFor === 'cruiser' && e.mount?.host.errand);
+}
 const pull = (w, e) => (w.firstFor === 'cruiser' && e.mount?.host.errand ? (e === errandGun(e.mount.host) ? FIRST_FOR.gun : FIRST_FOR.cruiser) : w.firstFor === 'dropship' && e.landing ? FIRST_FOR.dropship : 1);
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it does not count as within `most`. */
 function far(w, e, sim, most = Infinity) {
   const as = e.flight.position.distanceTo(w.flight.position) * pull(w, e); // (weighed before `most` is: that is what another weighed)
-  if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || (w.guards && e.landing && e.flight.position.distanceTo(w.guards.at) > w.guards.r)) return Infinity;
+  if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || offDuty(w, e, sim)) return Infinity;
   return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? as * CROWD : as;
 }
 
-/** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by a place, `{ x, z, r }`, within `r` of that; for one that `guards` a place in space, `{ at, r }`, a dropship only within `r` of it); with none, round the town, or its outpost. */
+/** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by a place, `{ x, z, r }`, within `r` of that; or whoever its duty lets it, see shareDuties); with none, round the town, its outpost or the place it guards, or beside you. */
 export function baseThink(w, sim) {
   const m = w.mind;
   const foe = nearestFoe(m.foe, sim.enemies, w, far, sim);
@@ -112,8 +166,8 @@ export function baseThink(w, sim) {
   m.foe = foe;
   m.doing = foe ? 'hunt' : 'escort';
   w.rally = null;
-  if (foe) return;
-  const lead = w.beat % 2 ? sim.wing.find((o) => o.ofBase && o.alive && !o.taxi && !o.dock && o.beat === w.beat - 1) : null;
+  if (foe || w.withYou) return; // (with you: on its side of your ship, see wing.js spotPoint)
+  const lead = w.beat % 2 ? sim.wing.find((o) => o.ofBase && o.alive && !o.taxi && !o.dock && !o.withYou && o.beat === w.beat - 1) : null;
   w.post ??= new Vector3();
   if (lead) w.rally = w.post.set(BESIDE[0], BESIDE[1], BESIDE[2]).applyQuaternion(lead.flight.quaternion).add(lead.flight.position);
   else {

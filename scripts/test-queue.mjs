@@ -16,7 +16,8 @@
 //
 // Stdout is at most ten lines: commit, counts, each failing test, the log's path (the whole output of the run) and the
 // exit code. A failing timing test (*perf.test.js) is rerun once alone and said to be flaky if it then passes. What it
-// waits for goes to stderr. Ctrl+C or a kill gives the turn up; a turn held by a process that is gone is taken over.
+// waits for goes to stderr. After the failures, a line for each timing figure within 5% of its limit, passed or not
+// (nearLines), however many lines that makes. Ctrl+C or a kill gives the turn up; a turn held by a process that is gone is taken over.
 // It runs the suite of the checkout it is called in, which need not be the one this script is in. A test process gets an
 // 8 GB heap; a file that runs out of it, or runs past STARWAKE_TEST_FILE_MINUTES (default 30), fails by name.
 // Every test file takes a slot of the machine's pool before it runs (test-slots.mjs), and timing tests have it to
@@ -30,7 +31,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gatherSuite, where } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { HEAP, SLOW_SECONDS, UNTIMED_SECONDS, enqueue, fileMinutes, finish, fullLines, isPerf, lengthOf, parseEvents, partition, picked, pidAlive, quickFiles, said, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
+import { HEAP, SLOW_SECONDS, UNTIMED_SECONDS, enqueue, fileMinutes, finish, fullLines, isPerf, lengthOf, nearLines, parseEvents, partition, picked, pidAlive, quickFiles, said, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
 import { acquire, isLanding, poolEnv, runsAlone, sharedDir, waitLine, watchWait } from './test-slots.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
@@ -233,6 +234,7 @@ async function run(title, files, n, since) {
   result.counts.fail -= result.failures.length - kept.length;
   result.failures = kept;
   slow.push(...stopped.map((f) => relative(root, f)));
+  readings.push(...result.held.map((h) => ({ ...h, file: h.file && relative(root, h.file) })));
   result.failures = result.failures.map((f) => ({ ...f, file: f.file && relative(root, f.file) }));
   if (code !== 0 && !result.failures.length && !(stopped.length && summed)) result.failures.push({ name: `the ${title} run exited ${code} with no failing test reported` });
   return result;
@@ -242,6 +244,7 @@ const counts = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0 };
 const failures = [];
 const flaky = [];
 const slow = [];
+const readings = []; // of the timing tests' figures and limits
 let twice = [];
 /** Run a part; its failing timing tests get one more run, their file alone. True when nothing is left failing. */
 async function part(title, files, n) {
@@ -292,5 +295,5 @@ if (there) {
 closeSync(fd);
 release();
 const code = failures.length ? 1 : 0;
-console.log((one ? fullLines : summaryLines)({ commit: at, counts, failures, flaky, slow, twice, note, log, code }).join('\n'));
+console.log((one ? fullLines : summaryLines)({ commit: at, counts, failures, flaky, slow, twice, near: nearLines(readings), note, log, code }).join('\n'));
 process.exitCode = code;

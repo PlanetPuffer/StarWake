@@ -1207,9 +1207,9 @@ it), and add new deferred findings here in the PR that defers them.
 - The prism's fight, the budget's baseline, is 78% obstacle-grid gathering (its lance's traces through 5,000 cells a
   step). A faster grid query would make every sector cheaper but tighten every budget held against the prism.
 - **Minor (from the review): `foesFor`'s step cache is dropped when the enemies' or the wing's length changes**
-  (`world.js`), and its marks and chunks are by place in `sim.enemies`. Sound today: between the bolts and the
+  (`world.js`), and its lists are copies. Sound today: between the bolts and the
   ordnance ships only join (pushes), and every splice runs outside the two. A splice and a push of the same count in
-  that window would misalign them; dropping the cache where ships join or leave, not by length, would end it.
+  that window would leave the newcomer out; dropping the cache where ships join or leave, not by length, would end it.
 - `src/sim/work.js` counts two kinds of work for the tests; if a later pass cuts other work (the AI's picks, the
   parts' loops), count it there and bound it in `tests/fleetperf.test.js` the same way.
 
@@ -2283,6 +2283,12 @@ it), and add new deferred findings here in the PR that defers them.
 ## The Starwake duel: the constellation's window
 
 - Something solid between the window and its boss (a planet, a missile of yours) would cut its outline out of the boss: the other sky does not reset the depth behind the hole. The Starwake and your violet self were never there in 14 fights flown.
+
+## The shield vehicle at Cairn
+
+- A siege gun with two of your guns as far off as each other may turn from one to the other and back for good, and never fire: its pivot moves as it turns, so each look finds the other nearer (`vehicles.js` `fire`, `pick`). Mended for one behind a shield vehicle, which lays on one till its shell is away; the same for every siege gun is the proper mend, but changes attacks before sector 6 and wants the balance measured.
+- A siege gun or flak tank that waits for another's place on a bend may stand so near the lane beside it that a tank behind it waits for as long as it lives (`vehicles.js` `held`; seen with three squads set down on one way in, east to section 2 and north to section 6, before this change as after).
+  The mend is a queue that stops where the way is straight, its own change: it moves the balance, of raids and of sectors before 6 too. A shield vehicle and what it covers hold up none that would have got by without them (`baseshield.test.js`).
 
 ## The breaking wreck (duel-wreck)
 

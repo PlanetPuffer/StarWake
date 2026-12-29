@@ -25,6 +25,7 @@ import { createDeck, restart } from './deck.js';
 import { LABEL_HIGH, LABEL_RISE, clearLine, createPanels, meets, standArrow } from './panels.js';
 import { MODULE_ICONS } from './deckmodel.js';
 import { SHIPS } from '../sim/progress.js';
+import { MARKS } from './mystery.js';
 import { WOUND } from '../sim/starwakewreck.js';
 import { MAX_FLIGHT } from '../sim/sectormix.js';
 import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
@@ -721,7 +722,7 @@ const underMark = (e, sim) => (e.pilot ? [e.pilot.nemesis?.title.toUpperCase(), 
  * title, whom one is sworn to (story.js) and their terms with you (parley.js), or ''; at most PILOT_MARKS.
  */
 export function pilotMarks(sim) {
-  return sim.enemies.filter((e) => e.alive && e.pilot && !e.hidden).slice(0, PILOT_MARKS).map((e) => {
+  return sim.enemies.filter((e) => e.alive && e.pilot && !e.hidden && !e.stopped).slice(0, PILOT_MARKS).map((e) => {
     const { callsign, rival, sworn } = e.pilot, on = calledFrom(e, sim) ?? e.order?.on;
     return {
       ship: e, label: `${callsign}${rival ? ' ★' : ''}${on && on !== sworn?.name ? ` · ON ${on}` : ''}`,
@@ -847,7 +848,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       const m = sim.mission;
       return m.won ? 'THEY STAND DOWN' : m.done ? 'THE PEACE IS LOST · GET CLEAR' : `STANDOFF · ${clock(m.left)} · KEEP THE ROGUES OFF`;
     }
-    case 'starwake': return sim.starwake.waits ? 'BREAK THE GATE' : !sim.starwake.foe.alive ? 'FOLLOW THE BEACONS' : sim.mission.done ? 'IT HAS STOPPED' : sim.starwake.great.pass !== null ? 'IT COMES THREE TIMES · GET ASIDE' : sim.starwake.silenced ? 'YOUR GUNS ARE OUT' : sim.starwake.drive.spent ? 'ITS BOOST IS SPENT · GO FOR IT' : 'THE STARWAKE';
+    case 'starwake': return sim.starwake.waits ? 'BREAK THE GATE' : !sim.starwake.foe.alive ? 'FOLLOW THE BEACONS' : sim.mission.done ? 'IT HAS STOPPED' : sim.starwake.great.pass !== null ? 'IT COMES THREE TIMES · GET ASIDE' : sim.starwake.silenced ? 'YOUR GUNS ARE OUT' : sim.starwake.jump?.dark ? 'THE DARK BURNS · FASTER' : sim.starwake.drive.spent ? 'ITS BOOST IS SPENT · GO FOR IT' : 'ONE ON ONE';
     case 'lastwatch': {
       const m = sim.mission;
       return m.fired !== null ? 'THE BEACON IS LIT' : m.freed ? 'HE HAS COME IN' : m.done ? 'HE HOLDS HIS FIRE' : (sim.enemies.some((e) => e.guarding?.open > 0.5) ? 'HE HOLDS THE POST · FLY ROUND HIM' : 'BEAT THE OLD GUARD');
@@ -1087,7 +1088,7 @@ export function bossBar(sim, taken = null) {
   if (!b?.alive && sim.diver?.mode === 'fight') return { name: sim.diver.plan.name.toUpperCase(), hull: sim.diver.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [], fuse: null };
   const star = sim.starwake?.foe;
   if (!b?.alive && star?.alive && !sim.starwake.waits && !sim.mission.done) { // the last duel's, under your own ship's name while Communion has it so
-    return { name: taken?.name ? SHIPS[sim.ship.id].name.toUpperCase() : 'THE STARWAKE', ours: taken?.name === true, hull: star.dmg.hull / star.dmg.hullMax, shield: 0, armored: false, hardened: star.dmg.staying.hard, sealed: 0, veiled: false, marks: [], fuse: null, mends: sim.starwake.wreck?.closing ?? 0 };
+    return { name: taken?.name ? SHIPS[sim.ship.id].name.toUpperCase() : sim.mix.again ? SHIPS.starwake.name.toUpperCase() : MARKS, ours: taken?.name === true, hull: star.dmg.hull / star.dmg.hullMax, shield: 0, armored: false, hardened: star.dmg.staying.hard, sealed: 0, veiled: false, marks: [], fuse: null, mends: sim.starwake.wreck?.closing ?? 0 };
   }
   if (!b?.alive) return null;
   const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;

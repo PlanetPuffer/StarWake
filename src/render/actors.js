@@ -20,6 +20,7 @@ import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
 import { grazerLamps, grazerWake } from './grazerwake.js';
 import { thornLight } from './thornlight.js';
+import { createWalls } from './walls.js';
 import { wardenSigns } from './wardenwash.js';
 import { landerLook } from './landerlook.js';
 import { createLanderShields } from './landershield.js';
@@ -429,6 +430,7 @@ export function* buildActors(sim, root, shade = null) {
   const domes = sim.domes.length ? createDomes(sim, group, (ship) => ships.get(ship.id)?.mesh ?? null) : null;
   const effects = createEffects(group);
   const heavyFire = sim.groundFight?.places ? createHeavyFire(group, sim, effects) : null; // two armies' great rockets and arc guns
+  const walls = sim.baseFight ? createWalls(sim, group, () => sim.baseFight.by) : null; // the attackers' (two armies': groundwar.js)
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
@@ -610,7 +612,7 @@ export function* buildActors(sim, root, shade = null) {
     flightWant(asked, ship.flight, entry.prevQuat, stepDt, change, ship.params);
     asked.kick = mesh.userData.state.kick;
     asked.spin = mesh.userData.state.spin;
-    asked.act = OWN[ship.plan.design]?.(entry) ? 1 : 0;
+    asked.act = Number(OWN[ship.plan.design]?.(entry) ?? 0);
     asked.wings = ship.wings ? wingsSeen(ship.wings, mesh.userData.state.act, dt) : null;
     asked.hurt = ship.plan.design === 'grafter' ? Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)) : 0; // a Grafter's flesh splits and dims as it smokes
     if (ship.plan.design === 'starwake') { // its wings' plates stand open over its wounds
@@ -1029,7 +1031,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'domeBreak': domes?.broke(ev); break;
       case 'domeBack': domes?.back(ev); break;
       case 'domeDown': domes?.down(ev); break;
-      case 'wallHit': effects.sparks(ev.pos, false); break; // (the sheet itself: walls.js)
+      case 'wallHit': effects.sparks(ev.pos, false); walls?.hit(ev); break;
       case 'airfieldBurst': // a piece of an airfield going, in turn (airfieldview.js draws what is left)
         effects.explosion(ev.pos, ev.size);
         effects.debris(ev.pos, ev.size * 3);
@@ -1218,6 +1220,7 @@ export function* buildActors(sim, root, shade = null) {
       bursts.sync(sim, poseOf, time);
       debris.sync(sim.debris);
       domes?.update(dt, time);
+      walls?.update(dt, time, endOf);
       return events;
     },
     /** The guns of outposts (baseguns.js createPostGuns) seen from `eye`: from far off they are in the outpost's own mesh. */
@@ -1275,6 +1278,7 @@ export function* buildActors(sim, root, shade = null) {
       sites?.dispose();
       convoy?.dispose();
       domes?.dispose();
+      walls?.dispose();
       ordnance.dispose();
       heavyFire?.dispose();
       trails.dispose();

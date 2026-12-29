@@ -1089,7 +1089,7 @@ export const leftToYou = (e) => Boolean(e.ace) && !e.friendly;
  * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
  * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
  * One that keeps note of who hurts it (a warden: see the world's hurt) counts them as nearer (bossquarry.js stung).
- * `spare`: a ship it is kept off (a flight's two on you: see squad.js). A rival with a score to settle goes for whoever
+ * `spare`: a ship it is kept off (a flight's two on you: see squad.js); one whose `raider` says it `leavesYou` leaves you to the others of its force while there is anyone else (baseraiders.js). A rival with a score to settle goes for whoever
  * they are sworn to before all that, while they show (see swornFoe).
  */
 export function pickQuarry(ship, sim, spare = null) {
@@ -1098,7 +1098,7 @@ export function pickQuarry(ship, sim, spare = null) {
   const oath = swornFoe(ship, sim);
   if (oath && oath !== spare) return oath;
   if (ship.raids?.alive && !ship.friendly && !(ship.raids === p && p.unseen) && !(sim.time - ship.spottedAt <= RAID_TURNS)) return ship.raids; // sent at your base itself (see basefight.js), or at what a story's sector says (storystrikes.js), till you hit it
-  const habit = ship.flying?.habit, seen = p !== spare && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
+  const habit = ship.flying?.habit, seen = p !== spare && !ship.raider?.leavesYou && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
   if (habit === 'grudge' || habit === 'guardian') {
     const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);
     if (g && g !== spare && (habit === 'grudge' || watched(g))) return g; // an escort on watch guards a wingmate only within its reach
@@ -2994,10 +2994,13 @@ export function aiControls(ship, sim, dt, dodge = null) {
     if (!bay) ship.escort = null;
     else if (ship.flight.position.distanceTo(bay.flight.position) > BAY_REACH) return closeOn(ship, sim, bay.flight.position, ship.escort.flight.velocity, flightOf(ship), 1.5);
   }
-  // Your Hive-ark's skimmers circle it while there is no one near it to take (see hivehome.js).
+  // Your Hive-ark's skimmers circle it while there is no one near it to take (see hivehome.js); one that keeps so by a ship of theirs goes for `whoever` comes near it, you too (baseraiders.js).
   if (ship.keeps) {
-    const { position, velocity, about, reach } = ship.keeps, q = sideQuarry(ship, sim);
-    if (!q || q.flight.position.distanceTo(about) > reach) return closeOn(ship, sim, position, velocity, flightOf(ship), 1.5);
+    const { position, velocity, about, reach, whoever } = ship.keeps, q = whoever ? preyShip(ship, sim) : sideQuarry(ship, sim);
+    if (!q || q.flight.position.distanceTo(about) > reach) {
+      if (whoever) interrupt(ship); // (an aim it had begun is let go, not taken up again where it was)
+      return closeOn(ship, sim, position, velocity, flightOf(ship), 1.5);
+    }
   }
   // A fusion flies its role's way erratically (see fusion.js): its behaviour's clock at its pace, its headings jittered.
   const e = ship.erratic, clock = e ? dt * e.pace : dt;
@@ -3122,7 +3125,9 @@ const climbAlong = (way, climb, out) => out.copy(way).multiplyScalar(Math.cos(cl
  * The least gap over the surface on `ship`'s path, in its own flight model (`stepFlight` for one that `floats`, else
  * `stepAtmosphere`, with its flight numbers `params`), flying controls `hold` for ESCAPE_REACT (none: from now; its boost
  * as they ask), then for `dir` (a fixed world direction, its wings levelled to the sky, no boost) for ESCAPE_TIME,
- * its `throttle` held throughout, in steps of ESCAPE_STEP. It stops at the first point under `floor`, which it leaves in _escAt.
+ * its `throttle` held throughout, in steps of ESCAPE_STEP. It stops at the first point under `floor`, which it leaves in _escAt; and, after
+ * `hold`, as soon as no point to come can be under it: so high over the highest thing there is that flown straight down for all the
+ * time left, no faster than it flies or its engines or its fall take it, it would keep that gap (the least told is then of the points before).
  */
 function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = null) {
   const f = ship.flight, e = _escape, fly = floats ? stepFlight : stepAtmosphere, wait = hold ? ESCAPE_REACT : 0;
@@ -3130,7 +3135,8 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
   e.velocity.copy(f.velocity);
   e.quaternion.copy(f.quaternion);
   e.spin.copy(f.spin);
-  Object.assign(e, { throttle: f.throttle, boost: f.boost, boosting: f.boosting, boostLatch: f.boostLatch, refillTimer: f.refillTimer, knock: f.knock, knockMax: f.knockMax });
+  e.throttle = f.throttle; e.boost = f.boost; e.boosting = f.boosting; e.boostLatch = f.boostLatch; e.refillTimer = f.refillTimer; e.knock = f.knock; e.knockMax = f.knockMax;
+  const over = hold ? terrain.highest + ship.radius + floor + 1 : Infinity, top = Math.max(params.minSpeed, params.maxSpeed), falls = Math.max(0, ATMOSPHERE.gravity - params.accel);
   let low = Infinity;
   _escC.throttle = throttle;
   for (let t = ESCAPE_STEP; t <= wait + ESCAPE_TIME + 1e-9; t += ESCAPE_STEP) {
@@ -3148,6 +3154,8 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
       _escAt.copy(e.position);
       return low;
     }
+    const left = wait + ESCAPE_TIME - t;
+    if (!held && e.position.y - over > (Math.max(top, e.velocity.length()) + falls * left) * left) return low;
   }
   return low;
 }

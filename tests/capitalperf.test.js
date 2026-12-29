@@ -10,7 +10,7 @@
 // STACKED_MARGIN. `npm run bench` prints every boss sector's time and these.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, RAID_BENCH_OFF, benchHeld, bossFight, capitalRaid, capitalSector, cruiserSector, yardstick, yourSquadron } from './benchkit.js';
+import { BUSIEST_BOSS, RAID_BENCH_OFF, benchHeld, bossFight, held, capitalRaid, capitalSector, cruiserSector, yardstick, yourSquadron } from './benchkit.js';
 
 const CAPITAL_MARGIN = 0.15; // a capital sector: at most 15% over the busiest boss sector
 const ADDED_SHARE = 0.5;     // the capital's own cost in it: under half the busiest boss sector's whole step (it adds 2 to 30%)
@@ -20,26 +20,25 @@ test(`a sector with the Meridian carrier, or the Bastion, steps within ${CAPITAL
   benchHeld([yardstick, () => capitalSector(), () => capitalSector({ design: 'bastion' }), () => capitalSector({ capital: false })], ({ ms: [base, meridian, bastion, without] }) => {
     const ms = (x) => `${x.toFixed(3)} ms a step`;
     for (const [name, sector] of [['the Meridian', meridian], ['the Bastion', bastion]]) {
-      assert.ok(sector <= base * (1 + CAPITAL_MARGIN), `${name}: ${ms(sector)} against ${ms(base)}`);
-      assert.ok(sector - without <= base * ADDED_SHARE, `${name} adds ${ms(sector - without)} (${ms(without)} without it) against ${ms(base)}`);
+      held(`a sector with ${name}`, sector / base, 1 + CAPITAL_MARGIN, `${ms(sector)} against ${ms(base)}`);
+      held(`what ${name} adds to its sector`, (sector - without) / base, ADDED_SHARE, `${ms(sector - without)} (${ms(without)} without it) against ${ms(base)}`);
     }
   });
 });
 
-test(`a sector with a cruiser at work in it, any side's, steps within ${CAPITAL_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight, its own share under ${ADDED_SHARE * 100}% of it`, (t) => {
+test(`a sector with a cruiser at work in it, any side's, steps within ${CAPITAL_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight, its own share under ${ADDED_SHARE * 100}% of it`, () => {
   const designs = ['crescent', 'vigil', 'bombard'];
   benchHeld([yardstick, () => cruiserSector(null), ...designs.map((d) => () => cruiserSector(d))], ({ ms: [base, without, ...its] }) => {
     designs.forEach((name, i) => {
-      t.diagnostic(`${name}: ${its[i].toFixed(3)} ms a step, ${without.toFixed(3)} without it, against ${base.toFixed(3)}`);
-      assert.ok(its[i] <= base * (1 + CAPITAL_MARGIN), `${name}: ${its[i].toFixed(3)} ms a step against ${base.toFixed(3)}`);
-      assert.ok(its[i] - without <= base * ADDED_SHARE, `the ${name} adds ${(its[i] - without).toFixed(3)} (${without.toFixed(3)} without it) against ${base.toFixed(3)}`);
+      held(`a sector with the ${name}`, its[i] / base, 1 + CAPITAL_MARGIN, `${its[i].toFixed(3)} ms a step against ${base.toFixed(3)}`);
+      held(`what the ${name} adds to its sector`, (its[i] - without) / base, ADDED_SHARE, `${(its[i] - without).toFixed(3)} ms (${without.toFixed(3)} without it) against ${base.toFixed(3)}`);
     });
   });
 });
 
 test(`a capital raid, the Meridian's or the Bastion's, with every part and its fighters out, steps within ${CAPITAL_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
   benchHeld([yardstick, () => capitalRaid(), () => capitalRaid({ holder: 'hegemony' })], ({ ms: [base, meridian, bastion], sims: [, ...raids] }) => {
-    for (const [name, raid] of [['the Meridian', meridian], ['the Bastion', bastion]]) assert.ok(raid <= base * (1 + CAPITAL_MARGIN), `${name}: ${raid.toFixed(3)} ms a step against ${base.toFixed(3)}`);
+    for (const [name, raid] of [['the Meridian', meridian], ['the Bastion', bastion]]) held(`a raid on ${name}`, raid / base, 1 + CAPITAL_MARGIN, `${raid.toFixed(3)} ms a step against ${base.toFixed(3)}`);
     for (const sim of raids) {
       assert.ok(sim.raidStatus().out >= 6, `timed with its fighters out: ${sim.raidStatus().out}`);
       const [cap] = sim.capitals, off = sim.player.flight.position.distanceTo(cap.flight.position) - cap.hull.reach;
@@ -50,7 +49,7 @@ test(`a capital raid, the Meridian's or the Bastion's, with every part and its f
 
 test(`the Meridian, or the Bastion, added to the ${BUSIEST_BOSS}'s fight costs it under ${STACKED_MARGIN * 100}%`, () => {
   benchHeld([() => bossFight(BUSIEST_BOSS), () => bossFight(BUSIEST_BOSS, { capital: 'meridian' }), () => bossFight(BUSIEST_BOSS, { capital: 'bastion' })], ({ ms: [alone, meridian, bastion] }) => {
-    for (const [name, stacked] of [['the Meridian', meridian], ['the Bastion', bastion]]) assert.ok(stacked <= alone * (1 + STACKED_MARGIN), `${name}: ${stacked.toFixed(3)} ms a step against ${alone.toFixed(3)}`);
+    for (const [name, stacked] of [['the Meridian', meridian], ['the Bastion', bastion]]) held(`${name} added to the boss's fight`, stacked / alone, 1 + STACKED_MARGIN, `${stacked.toFixed(3)} ms a step against ${alone.toFixed(3)}`);
   });
 });
 
@@ -60,7 +59,7 @@ test(`a squadron sector with your capital, the Meridian or the Bastion, steps wi
     const cases = [['the Meridian, its waves', CAPITAL_MARGIN], ['the Bastion, its waves', CAPITAL_MARGIN], ['the Meridian, its boss', STACKED_MARGIN], ['the Bastion, its boss', STACKED_MARGIN]];
     cases.forEach(([name, margin], i) => {
       assert.ok(sims[i].home?.cap.alive && sims[i].wing.some((w) => w.alive && w.carrier === sims[i].home.cap.id), `${name}: your capital and its wing there`);
-      assert.ok(times[i] <= base * (1 + margin), `${name}: ${times[i].toFixed(3)} ms a step against ${base.toFixed(3)}`);
+      held(`a squadron with ${name}`, times[i] / base, 1 + margin, `${times[i].toFixed(3)} ms a step against ${base.toFixed(3)}`);
     });
   });
 });

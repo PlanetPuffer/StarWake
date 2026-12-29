@@ -14,7 +14,7 @@
 // `--all`: the base with that one gun at III on every spot (a field gun where it may not stand), a row for each, `none` the base as it is.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
 // shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
-// skipping it breaks on average; the dropships that landed and opened, and of those shot down before it how far down they were and by whom; the fliers that came and who shot them down; hull and shield lost a minute. Then who shot the pilots down, and
+// skipping it breaks on average; the dropships that landed and opened, and of those shot down before it how far down they were and by whom; the fliers that came and who shot them down; how many of them are up through the fight, for how much of it none and a heavy one, how many go for you, the base's ships near you; in space how often few of those are up, and more raiders with no choice but you than may go for you (baseraiders.js ON_YOU); hull and shield lost a minute. Then who shot the pilots down, and
 // what broke most. `--each`: a line a fight too. One takes 2 to 15 s, `--jobs` (6) at once, each in a process of its own.
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
@@ -60,6 +60,9 @@ function report(row, all) {
   const drops = all.flatMap((r) => r.drops), met = drops.filter((d) => d.opened || d.by), lost = met.filter((d) => !d.opened);
   console.log(`    dropships ${(drops.length / all.length).toFixed(1)}: opened ${pc(met.filter((d) => d.opened).length / met.length)}, the rest shot down ${pc(mean(lost.map((d) => d.at)))} of the way: ${most(lost.map((d) => d.by), all.length)}`);
   console.log(`    fliers ${mean(all.map((r) => r.fliers.came)).toFixed(0)}: yours ${mean(all.map((r) => r.fliers.yours)).toFixed(1)}, base ${mean(all.map((r) => r.fliers.base)).toFixed(1)}  lost a minute ${Math.round(mean(all.map((r) => r.taken)))}${all.some((r) => r.died) ? `  shot down by: ${most(all.filter((r) => r.died).map((r) => r.killer), all.length)}` : ''}`);
+  const up = (k) => all.reduce((n, r) => n + r.up[k], 0), kinds = [...new Set(all.flatMap((r) => r.up.kinds))].sort();
+  console.log(`    raiders up ${(up('all') / up('of')).toFixed(1)}: none ${pc(up('none') / up('of'))} of the time, a heavy one ${pc(up('heavy') / up('of'))}, ${pc(up('onYou') / Math.max(1, up('all')))} on you; base ships by you ${(up('near') / up('of')).toFixed(1)}; score ${Math.round(mean(all.map((r) => r.score)))}; ${kinds.join(' ')}`);
+  if (up('few') + up('manyPast') > 0) console.log(`    few of the base's ships up ${pc(up('few') / up('of'))} of the time: more raiders bound to you than may go for you ${pc(up('fewPast') / Math.max(1, up('few')))} of that, ${pc(up('manyPast') / Math.max(1, up('of') - up('few')))} of the rest`);
   const cruisers = all.map((r) => r.cruiser).filter(Boolean);
   if (cruisers.length) console.log(`    cruiser: here in ${cruisers.length}, shots landed or on their way ${mean(cruisers.map((c) => c.shots)).toFixed(1)}, spoiled ${mean(cruisers.map((c) => c.spoilt)).toFixed(1)}, left in ${cruisers.filter((c) => c.left).length}`);
   if (row.plus.startsWith('post')) { const gone = all.filter((r) => r.post.raid); console.log(`    outposts: gone for in ${gone.length}, broken in ${gone.filter((r) => r.post.hit).length}; full shields taken ${mean(all.map((r) => r.post.shields)).toFixed(1)} a fight`); }

@@ -23,7 +23,7 @@ export const ROUNDS = Object.freeze({
   ]),
 });
 /** Seconds of its guns and answers between two of its great attacks, and before the first of a round; and how long it waits for the moment for a dash. */
-export const RESTS = Object.freeze({ between: 3, first: 1, dash: 9 });
+export const RESTS = Object.freeze({ between: 2, first: 1, dash: 9 });
 const LAST = ROUNDS.each.length - 1;
 /** From round AGAIN_FROM on, one that lasts has your violet self again, if none flies. Round HELD has Communion, once in the fight: it is not over before that has been. */
 const AGAIN_FROM = 2, HELD = 2, OTHERS = ['plain', 'bursts', 'charges', 'dash', 'warm'];
@@ -47,7 +47,7 @@ export function createRounds(rng, before = false) {
     get dashes() { return s.now === 'dash' && !began; },
     /** Its sign, a breath or Communion is under way: it fires nothing, changes no gun and answers nothing. */
     get quiet() { return breath.busy || stars.signs || communion.on; },
-    /** It answers nothing: that, or the cold, or your violet self on its way. */
+    /** It answers nothing, changes no gun and its light does not fire: that, or the cold, or your violet self on its way. */
     get holds() { return s.quiet || warm.on || again.busy; },
     /** What of its great attacks is in the air, but for a dash. */
     get busy() { return breath.busy || stars.busy || warm.on || again.busy || communion.on; },

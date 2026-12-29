@@ -67,7 +67,8 @@ export const middle = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor
 
 /**
  * One mission flown to its end: `what` is sectorOf's, with `hands` (DUEL_HANDS, `idle` or `far`) and, for the tool, `level` (0: the hands' own) and `hits`
- * (told each rogue's hit on a warship). Gives `{ won, died, least, hull (left of what they guard, and of their own, at their worst), at (when it was lost), took, kills, came }`.
+ * (told each rogue's hit on a warship; in the first two chapters what each second took, `[when, the last strike in, 'it' (what they guard) or the role
+ * of who last hit the pilot, the share of its health or theirs it took]`). Gives `{ won, died, least, hull (left of what they guard, and of their own, at their worst), at (when it was lost), took, kills, came }`.
  */
 export function flyStory({ level = 0, hits = null, ...what }) {
   const hands = HANDS[what.hands], sim = sectorOf({ ...what, level: level || Math.min(5, (hands?.level ?? 3) + Math.max(0, Math.floor((what.number - 5) / 3))) }), shoots = hands && shooter(hands, what.seed, { hunts: true }), pilot = hands ? [minds, (p) => minds(rounds(p, 2)), (p) => rounds(p, 3)][what.chapter - 1](shoots) : what.hands === 'far' ? far() : idle();
@@ -77,8 +78,20 @@ export function flyStory({ level = 0, hits = null, ...what }) {
     const { struck } = c;
     c.struck = (shot) => { if (shot.side === 'rogue') hits.push([+m.elapsed.toFixed(2), i, roles.get(shot.source), +(shot.damage / sim.difficulty.damage).toFixed(2)]); struck(shot); };
   });
+  const told = what.chapter < 3 ? hits : null, was = { it: 1, you: 1 }, life = ({ hull, shield, hullMax, shieldMax }) => Math.max(0, hull + shield) / (hullMax + shieldMax);
+  const took = (whom, by, now) => {
+    const lost = was[whom] - now, last = told.at(-1);
+    was[whom] = now;
+    if (lost <= 0) return;
+    if (last?.[0] === Math.floor(t) && last[2] === by) last[3] += lost;
+    else told.push([Math.floor(t), sim.waveIndex, by, lost]);
+  };
   while (!m.done && sim.player.alive) {
     sim.step(DT, pilot(sim));
+    if (told) {
+      took('it', 'it', health(sim));
+      took('you', roles.get(sim.hurtYou.by) ?? 'other', life(sim.player.dmg));
+    }
     out.least = Math.min(out.least, health(sim));
     out.hull = Math.min(out.hull, Math.max(0, sim.player.dmg.hull / sim.player.dmg.hullMax));
     t += DT;

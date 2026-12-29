@@ -49,7 +49,9 @@ import { buyOwn, fixCapital, homeAfter, improveCapital, shipIn } from './sim/cap
 import { underHour } from './sim/basespace.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
-import { giveShip, voyageAfter, voyageFor } from './sim/voyage.js';
+import { bankVoyage, endOf, endsStory, giveShip, voyageAfter, voyageFor } from './sim/voyage.js';
+import { boards } from './sim/voyageend.js';
+import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { FIGHT_START } from './sim/basefight.js';
 import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
@@ -101,6 +103,7 @@ import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
 import { BEACON_MIX, LAST_BOSS_MIX, STANDOFF_MIX, STARWAKE_MIX, STARWAKE_SEED, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
 import { darkAt } from './sim/starwakeending.js';
 import { NEEDLE } from './sim/starwakewreck.js';
+import { REMEMBERS, STAIR } from './sim/starwakejumpgreat.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -596,6 +599,14 @@ function route(ev, cleared, arrivals) {
       else if (ev.what === 'mends') audio.armsGear(heard(ev.pos, FULL));
       else if (ev.what === 'sears') audio.hitYou(true);
       break;
+    case 'starwakeJump': // inside the jump (starwakejump.js, starwakejumpgreat.js): the way in and out, the wall, and what it does with the road
+      if (ev.what === 'in' || ev.what === 'out') audio.torpedoRun(heard(ev.pos, FULL));
+      else if (ev.what === 'wall') audio.hitYou(true);
+      else if (ev.what === 'line') audio.boostTell(REMEMBERS.warns, heard(ev.pos, FULL));
+      else if (ev.what === 'shaft' || ev.what === 'tears') audio.beam(0, heard(ev.pos, FULL));
+      else if (ev.what === 'begins' && ev.kind === 'stair') audio.boostTell(STAIR.sets, heard(ev.pos, FULL));
+      else if (ev.what === 'volley' || (ev.what === 'begins' && ev.kind === 'round')) audio.seeker(0, heard(ev.pos, FULL));
+      break;
     case 'starwakeRam': audio.hitYou(true); break;
     case 'starwakeLight': audio.uncloak(); break;
     case 'starwakeClamp': if (ev.what === 'reaches') audio.boostTell(ev.lasts, heard(ev.pos, FULL)); else if (ev.what === 'holds') audio.hitYou(true); break;
@@ -872,7 +883,10 @@ function frame(dt, alpha, interval = null) {
   if (takeoff) takeoff.shut = wash === 1;
   shook = Math.max(0, shook - dt);
   const events = view.frame(dt, alpha, aim.quaternion, Math.max(rough, LOCK_SHAKE.amount * (shook / LOCK_SHAKE.time)), jump.look, input.fire || input.secondary || lessMotion.matches);
-  if (mode === 'route') routeScreen.update(dt);
+  if (mode === 'route') {
+    routeScreen.update(dt);
+    endingPage.update(dt);
+  }
   const cleared = events.some((e) => e.type === 'waveClear'), arrivals = hearArrivals(events, sim);
   for (const ev of events) route(ev, cleared, arrivals);
   for (const { pos, size } of view.struck) audio.explosion(size * CRASHES, heard(pos)); // a wreck comes down on the ground
@@ -926,9 +940,13 @@ function frame(dt, alpha, interval = null) {
     if (dock.isOpen) dock.setClock(model.timeLeft);
   }
   hud.setEntry(wash, base?.cloud);
-  if (sim.starwake && mode !== 'jump') hud.setJumpLight(Math.max(darkAt(sim.mission.beaten), sim.starwake.dark), true); // you go aboard, and it ends, in the dark
+  if (sim.starwake && mode !== 'jump') hud.setJumpLight(Math.max(darkAt(sim.mission.beaten, sim.starwake.ending.goesOn), sim.starwake.dark), true); // you go aboard, and it ends, in the dark
   else hud.setJumpLight(jump.look.light, jump.look.calm);
-  if (events.some((e) => e.type === 'starwakeOver')) { hud.setJumpLight(0, true); debugDuel(); } // the last duel is over: its sector as it was (the story's end will stand here)
+  if (events.some((e) => e.type === 'starwakeOver')) { hud.setJumpLight(0, true); debugDuel(); } // a debug key's duel is over: its sector as it was
+  if (endsStory(sim)) {
+    if (events.some((e) => e.type === 'starwakeStops')) keepEnd();
+    if (events.some((e) => e.type === 'starwakeAboard')) flyGiven();
+  }
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
 
@@ -1165,6 +1183,22 @@ function swapInBay(id) {
   bay.update(bayModel(run, sim, progress));
 }
 
+/** The story has ended (voyageend.js): it is saved at once, with the ship, whatever comes of the run. */
+function keepEnd() {
+  progress = { ...progress, voyage: bankVoyage(progress.voyage, voyageAfter(run, sim)) };
+  saveProgress();
+}
+
+/** Aboard the Starwake: the run flies it from here as you own it, and the picks it comes with are kept as its own. */
+function flyGiven() {
+  const r = boards(run, sim, progress);
+  if (!r) return;
+  run = r.run;
+  sim.armGiven(r.ship, r.loadout, r.consumables);
+  loadouts = { ...loadouts, [run.ship]: loadouts[run.ship] ?? run.loadouts[run.ship] };
+  saveLoadouts();
+}
+
 /** Into the dock between runs, on `tab`; a save with no side yet chooses one first (see sides.js). */
 function openHangar(tab = 'shop') {
   if (!progress.side) {
@@ -1357,6 +1391,7 @@ function finishRun() {
   if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
   jump.drop((made) => made.view.dispose()); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
+  endingPage.hide(); // …and on the story's last page before it
   if (takeoff) setTimeout(scrapAhead, 0, takeoff); // …and over your base on a visit
   takeoff = visit = defence = null;
   visitScreen.hide();
@@ -1383,7 +1418,8 @@ function enterRoute(more = []) {
   run = atWarp(run, left);
   sightings = sightingsAfter(sightings, run.war.met ?? {}, left.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
   deal(left, more);
-  showRoute();
+  if (endsStory(left)) endingPage.show(endOf(run.side), showRoute);
+  else showRoute();
 }
 
 /** The next sector's cards as the run has them, `more` beside them, and what else is offered at the warp out of `left`. */
@@ -2082,6 +2118,7 @@ const bay = createBay(document.getElementById('landing-bay'), {
   onRefused: soundRefused, onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onMend: mendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
 });
 
+const endingPage = createEndingPage(document.getElementById('ending'));
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onVisit: visitBase, onDefend: readyBase, onRefused: soundRefused, onRedraw: redrawRoute });
 
 const visitScreen = createBaseVisit(document.getElementById('visit'), { onAct: actAtBase, onRefused: soundRefused, onLeave: () => (defence ? backToChoices() : leaveBase()), onGo: goDefend });

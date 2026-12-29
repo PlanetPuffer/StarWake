@@ -88,7 +88,7 @@ objective fails and you live, the run goes on.
 | 2 | Keep the scrappers off until the wound closes | The defend, with rogues, the Reaver last. The wound is its timer | The drones leave you alone, and mend your hull | 4 |
 | 3 | Keep the rogues off two warships until both stand down | The defend, with two things to guard (`2026-12-27-standoff-design.md`) | Their guns glow as they anger; both officers say the same words | 5 |
 | 4 | Beat the old guard, one on one | The one on one and the bounty's ace, in a fused ship | He stops fighting when he hears her voice | 6 |
-| 5 | Reach the ship at the heart | Below | No boss | 6 |
+| 5 | Break the Gate, then the ship inside it, one on one | `2026-12-27-starwake-boss-design.md` | The hardest fight in the game, and you fly out in what you fought | 6 |
 
 **The great moment, in 1** *(Owner's direction: make it big)*. The tender crosses the sector to a beacon 90 tall, dead beside a dead
 gate, and docks. The last attack comes while the reactor starts: lights climb the tower, ring by ring, for 30 seconds, so the tower
@@ -104,7 +104,7 @@ The scrappers, the strikers and the old guard are rogues or no side's, so every 
 same sector. Today only navy pilots are given an escort, a defend or an intercept: PRs 3 to 5 open those
 pieces to everyone, for these cards only. A line for "a pilot beside you" is said only by a mate with a name; if you fly alone, the Reaver has one.
 
-**The last sector**, 6 to 8 minutes *(Proposal)*:
+**The last sector.** *(Replaced, 28 December 2026: the four steps below were a proposal and are not built. The sector is the Gate and then the duel, `2026-12-27-starwake-boss-design.md`; its way out and its page are as step 4 has them. See "PR 8, step 1" in Built.)* The old proposal, 6 to 8 minutes:
 
 1. **Outside** (2 to 3 minutes). The great wreck: hundreds of ships grown together, in the Hive-ark's flesh and twice its length. Both navies are fighting
    round it and each other. Your side's ships help you; with no side, both shoot at you, as they do everywhere.
@@ -132,7 +132,7 @@ your hull and the third fire beside you (27 December), so those two do. The othe
 | The wreck drones | Drones at a wreck come to your ship and mend its hull | *(Owner, 27 December, in place of the graft, which moved a sector's twist: "small repair drones can be found on wrecks that come heal you".)* It is stronger, by the owner's word: about 1 more fight won in 100 in a wreck field entered hurt, 4 for a pilot who breaks off to a wreck. Built note "The gate's light and the wreck drones" has its figures |
 | The two guns | They fly at your side and fire where you aim | *(Owner, 27 December, in place of the shipwright's tag, which let you change ship on the route screen.)* Stronger too, by about a tenth more harm done: the standoff's design, `2026-12-27-standoff-design.md` |
 | The old chart | Each card shows what kinds of sector lie behind it | It shows, it does not change; the seed has already fixed them. All but duels, which hang on who is left in your wing, so it leaves those out |
-| The berth | Begin a run at sector 4 | The first three sectors pay nothing: no credits, no standing, and no part in the run's weight in the war, which today goes by the sector you reach |
+| The berth | Begin a run at sector 4. Its first three sectors pay half | What it skips pays nothing: no credits, no standing, and no part in the run's weight in the war. Half pay for sectors 4 to 6, or it would earn more in an hour than an ordinary run: "PR 8, step 2" in Built |
 
 ## Part 4. The story in ordinary runs
 
@@ -148,7 +148,7 @@ December)* Two make you a little stronger: the first chapter done, a gate mends 
 | 2 | Repair drones: up to 8 at work on one wreck, with sparks. They scatter when you come within 150 | They stay, and turn their lights to you | One instanced draw; they move by formula, not by a pilot. Shots pass through them | Wreck fields |
 | 3 | Nothing to see: it leaves ordinary sectors as they are *(Owner, 27 December 2026)* | Your squad and your rivals speak of the two ships that parted in peace | The radio's own lists | A sector cleared; a rival met |
 | 4 | A lone ship with one light, far off. It watches, answers nothing, and is gone if you come within 600 | He came in. He stands at the gate as you leave, and dips his wings | One ship that never fights and cannot be hit | One sector in eight, at most once a run |
-| 5 | A dark shape far off in the sky | One white light at its way in, true in all four endings; the Starwake is the ship behind the title | Painted into the sky's own picture, so it costs nothing each frame | Wherever the Bloom is, and a Bloom pilot's home ground (`alienWorld`) |
+| 5 | Nothing: the ship is a mystery *(ruling, 28 December 2026)* | The Gate, broken open, a dark shape far off in the sky with one white light at its way in, true in all four endings; the Starwake is the ship behind the title. Drawn for the owner, not built: "PR 8, step 2" | Painted into the sky's own picture, so it costs nothing each frame | Wherever the Bloom is, and a Bloom pilot's home ground (`alienWorld`) |
 
 **What people say of it.** Your squad and your rivals speak of what you found: three or four lines a chapter in the radio's own
 lists, each gated by the chapter, **in place of** a line they would have said, never as well. The words are written with each
@@ -633,8 +633,74 @@ Wayfarer with pulse blasters, `storyfight`. Now: 120 fights a figure (seeds 501-
 
 **Where it misses what was asked**: the average pilot wins about 1 in 20 more than asked in all three, and a weak one 1 of 20 in the standoff, not 2 to 4. There a
 weak pilot holds out hardly longer than one who does nothing (both lose at about 2:10 to 2:20), so what lets him win lets idling win: four sets of strikes and tempers from 2,100 to 2,350 showed it.
-**The first two are not harder for an average pilot by wins alone**: before, he already lost 8 or 9 of 20. What changed is why: the first beacon was won
-by doing nothing in 9 of 20, and a good pilot lost 4 of 20 whatever he did. Now flying well wins and nothing else does.
+**The first two were not harder for an average pilot by wins alone**: before, he already lost 8 or 9 of 20. What changed is why: the first beacon was won
+by doing nothing in 9 of 20, and a good pilot lost 4 of 20 whatever he did. The owner then asked for them to be harder to win: see the next section, whose
+strikes and figures for these two replace those above.
 
 **Any ship, any gun**, a good pilot, of 20: every ship wins 19 or 20 in the first beacon and 18 to 20 in the living hull, every main gun 18 to 20 in both. In the standoff the ships win 15
 to 19 (Mattock and Ironclad 15) and the guns 17 to 19. An average pilot wins least in the Mattock (8, 5 and 3 of 20) and the Ironclad (9, 6 and 5).
+
+### The first two missions harder to win (branch `story-harder`)
+The owner, 28 December, told that an average pilot still won the first two as often as before: "Yes harder to win." Nothing more comes than before, no more are up
+at once (9 and 12, as before) and no hull or shield is changed. The standoff is as it was.
+
+- **Why he won and lost** (`storyfight --why`): an average pilot lost only by being shot down, nearly always in the last strike and by its gunboats, the tender and
+  the hull hardly scratched (three quarters and more left). The Mattock and the Ironclad cannot get off a gunboat's line, so it was those that hurt them most.
+- **The first beacon.** The fourth strike comes before the tender is in its berth, and the last 17 s after it: it goes by the time in the berth, no longer by the
+  lights, so fire on the tender does not put it off. In both a pack of rammers comes in **behind you** (420 off, from one spot however you turn, and on you before
+  any other hunter), and the comms say HUNTERS COMING IN BEHIND YOU. The fourth's gunboat is after you for 18 s and then goes for the tender. The elite of the last
+  strike is its frigate, not its gunboat.
+- **The living hull.** The **Reaver comes for you** for 30 s and then goes for the hull (REAVER · COMING FOR YOU). The fourth strike's rammers come in behind you. The
+  last strike comes at 115 s, not 120, and one of its two gunboats, the elite, goes for the hull.
+- *(Ruling: with three mates was not flown: these two bring nobody's squadron.)*
+
+| Wins of 20, alone (average / good / weak) | before | now | asked |
+|---|---|---|---|
+| First beacon, sectors 3, 5, 9 | 15.2 / 19.3 / 4.8 | **12.0 / 19.7 / 3.4** | 10-11 / 16 up / 3-5 |
+| Living hull, sectors 4, 6, 10 | 11.7 / 19.4 / 3.3 | **8.3 / 20.0 / 3.0** | 9-10 / 16 up / 2-4 |
+| Average in the Mattock, beacon / hull | 7.0 / 4.8 | **7.0 / 8.4** | 5 up |
+| Average in the Ironclad, beacon / hull | 8.1 / 6.3 | **7.9 / 6.1** | 5 up |
+
+Before and now on the same 180 fights a figure (seeds 801-860), never used to set a number; such a figure is good to about 0.75. Doing nothing and flying off win 0 of 30 each. The numbers were
+set on 601 to 720. **501 to 540, the table above's, were to be the check, and a first set of numbers missed on them** (13.0 / 19.5 / 2.2 and 7.7 / 20 / 4.2), so they were
+set again and checked on the new seeds. What is built wins 11.2 / 19.0 / 4.5 and 9.0 / 19.7 / 4.0 on 501 to 540.
+
+**Where it misses what was asked**: on the new seeds the average pilot wins the first beacon about 1 of 20 too often and the living hull about 1 too seldom. The living hull is
+hardest at sector 6 (5 of 20 there, 10 at sectors 4 and 10); before, it was hardest there too. He is now mostly shot down with the Reaver on him or soon after.
+
+**Any ship, any gun**, a good pilot, of 20 (sectors 5 and 6): every ship wins 17 to 20 in the first beacon and 15 to 20 in the living hull (Mattock 15), every main gun 20 and 15 to
+20 (arc caster 15). Twenty fights each, so good to about 2.
+
+### PR 8, step 1: the last sector in a run (branch `story-gate`)
+
+The plan is `docs/superpowers/plans/2026-12-28-story-last-sector.md`; what happens in the sector is in the boss's spec, "In a run: the last sector".
+
+- **The card** comes as the other chapters' do, from sector 6 on every second draw, and is never the only one. *(Ruling)* It counts as a boss sector, and while the run is owed a boss it waits for its next draw: over 60 runs to sector 14 it came on 271 of its 300 draws, first at sector 6 in 52 of them and at 8 in the rest. It is picked on a stream of its own.
+- **Its sky** is always the one the Gate was drawn under; everything else is drawn from the seed of the card it took the place of, so no two tries are alike.
+- **What it pays** *(Ruling)*: the Gate as the hardest boss of the sector, its kill and parts as they fall and its clear's half at the end; and a chapter's own bonus. Losing it costs the run, as any death does, and nothing else.
+- **Yours from the moment it stops:** the chapter, the ship and the ending are saved then, not as the run ends, so closing the game loses nothing. The picks it came with are kept as its own.
+- **The ending's page** is over the tunnel, before the next cards: the approved endings cut to 40 words at most. The save keeps which endings you have had (`voyage.ends`: compact, hegemony, bloom, none), and the log shows them.
+- **In the game** (`CHAPTERS_OUT` 5). *(Ruling)* The log's fifth chapter bears the ship's name, so it reads ??? until the sector is won. Its recordings are unchanged: "The Starwake left today" is said from the first chapter on. A game closed right after the win has the chapter, the ship and the ending already; a run is kept nowhere but in the game, so there is no save at the route screen to deal the card again.
+- **Stopped, it is nobody's foe:** off the roster, unnamed, never locked onto, marked as yours.
+- **Seen:** `npm run shot -- lastsector --gpu`, `npm run film -- last-sector <out>`, and `npm run gpuframe -- --scenes lastsectorroad` (4.7 ms a frame on High).
+- **Left for the next step:** the berth, the dark shape in the sky, the ship behind the title, and the sector offered again for the other sides.
+
+### PR 8, step 2: the berth, and the last sector again (branch `story-berth`)
+
+- **The berth** begins a run at sector 4. What it skips is not flown, cleared or paid (`run.skipped`), and the war's weight counts the sectors flown. *(Ruling)* The run comes there by the cards an ordinary run would have been dealt, each taken by a draw of its own (`run.js skipTo`), so what it begins in, and every deal after, has an ordinary run's odds: over 900 seeds each, planets, twists, squadrons and bosses agree. No jump trap catches it on the way, as it comes from your base. It begins whole, with what you launched carrying.
+- **How far behind it is.** A run has no picks, perks or hull upgrades of its own to miss: those are bought and earned between runs. A pilot who skips three sectors is behind by what the three pay (about 3,900 credits with their bosses, by `curvekit.js sectorCredits`), a point of mastery and standing for each and for each boss, and what drops and the warp shop would have added to the carry.
+- **What it is worth**, by `tests/tools/berth.mjs` (runs of plain sectors with no boss, flown till the ship is lost, 20 s a jump and 60 s a run counted besides). Before the half pay the average hand earned less an hour with it, the good hand 12% more, and `curvekit.js`'s pay with bosses came to some 7 to 11% more at those times. As built:
+
+  | Hand | Run | Sectors won | Sector reached | Minutes | Credits a run | Credits an hour | Mastery an hour |
+  |---|---|---|---|---|---|---|---|
+  | average, 30 seeds | ordinary | 3.2 | 4.2 | 22 | 4,100 | 11,300 | 8.9 |
+  | | with the berth | 0.7 | 4.7 | 15 | 1,050 | 4,300 | 3.0 |
+  | good, 40 seeds | ordinary | 8.6 | 9.5 | 41 | 19,200 | 28,200 | 12.7 |
+  | | with the berth | 6.2 | 10.3 | 39 | 14,400 | 22,300 | 9.6 |
+
+- *(Ruling)* **Its first three sectors pay half**: of their score, clears, chips, twists, rescues and trade port. The comms say each as it is earned, whole, and the summary has a line for the half. Not cut: a campaign won, a seed pod sold, what is salvaged at your base. Mastery and standing are not cut: it earns less of both in an hour. A best score reached with it is a best score, as with every relic.
+- **The last sector again** (`voyage.js endLeft`): the story over, on every fourth draw from sector 6, for a side whose ending you have not had, flying for no side being one. By the first one's rules else: never the only card, not while a boss is owed. After all four it comes no more.
+- *(Rulings)* It is the Gate grown again, and what is inside is what it remembers of the ship: the last watch says so, and it knows you. Its card says THE GATE AGAIN, an ending you have not had. The ship is named in the duel, for it is won. (A save with the chapter done and no ship, which no play makes, is told it as the first time.) In the Starwake already, you stay in your own as it is, and the dark falls and lifts as before; in another ship you go aboard yours, with its own picks. It pays the Gate as a boss, and no chapter's bonus. The page is that side's, and the log keeps it.
+- **A run without the berth is the same to the bit:** 240 runs of 13 sectors, dealt and flown on beside step 1's code, agree in every field and card.
+- **Drawn for the owner, not in the game:** `npm run shot -- story-shape --gpu --sheet` (three ways to draw the broken Gate in the Bloom's sky, cut from the game's own model) and `story-title --gpu --fonts --sheet` (three ways to put the Starwake behind the title). `npm run shot -- berth --gpu --sheet`: what is in the game, the relic's row, sector 4 and the card.
+

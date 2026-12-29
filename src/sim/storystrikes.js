@@ -28,29 +28,44 @@ export function planStoryStrikes(rng, strikes, { s, from }) {
   }) }));
 }
 
+/** A group that comes in `behind` you does so this far off your tail, facing it, one after another from one spot, and the comms say so (`huntersBehind`): time to turn on them. */
+export const BEHIND_YOU = 420;
+/** With a world or the sector's edge there, they come from this far round (radians) instead, the least that is clear. */
+export const BEHIND_ROUND = Object.freeze([0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]);
+
 /** At most so many hunt you at once in the first two (the standoff has its own HUNTED): more go for what you guard until one of those is gone, so that a slow pilot is not simply buried. */
 export const HUNT_MOST = 3;
 
 /**
  * Whom a strike's ships go for: `sent(group, came, mark)` as those of a group are in, `mark(ship)` what each that does not hunt is sent
- * at; and `step()`. A hunter is sent at `you`, or with that null at whoever of yours is near (ai.js pickQuarry).
+ * at; and `step(dt)`. A hunter is sent at `you`, or with that null at whoever of yours is near (ai.js pickQuarry); one of a group that hunts only
+ * `huntsFor` so many seconds goes for its mark after them, and those that come in `behind` you are on you before any other hunter.
  */
 export function createHunt(you = null, most = HUNT_MOST) {
   let hunters = [];
-  const gone = ({ e }) => !e.alive || e.friendly; // shot down, or turned to your side by a rider
+  const gone = ({ e, left }) => !e.alive || e.friendly || left <= 0; // shot down, turned to your side by a rider, or its time on you is up
+  /** Those of them still on you; one that hunts only for so long and is turned goes for its mark once it is freed. */
+  const still = (h) => {
+    if (h.e.friendly && h.left < Infinity) h.e.raids = h.mark;
+    return !gone(h);
+  };
   return {
     sent(g, came, mark) {
       for (const e of came) {
         e.raids = mark(e);
         if (g.hunt > 0) {
           g.hunt--;
-          hunters.push({ e, mark: e.raids });
+          hunters[g.behind ? 'unshift' : 'push']({ e, mark: e.raids, left: g.huntsFor ?? Infinity });
         }
       }
     },
-    step() {
-      if (hunters.some(gone)) hunters = hunters.filter((h) => !gone(h));
-      for (let i = 0; i < hunters.length; i++) hunters[i].e.raids = i < most ? you : hunters[i].mark;
+    step(dt = 0) {
+      if (hunters.some(gone)) hunters = hunters.filter(still);
+      for (let i = 0; i < hunters.length; i++) {
+        const h = hunters[i], on = i < most;
+        if (on) h.left -= dt;
+        h.e.raids = on && h.left > 0 ? you : h.mark;
+      }
     },
   };
 }

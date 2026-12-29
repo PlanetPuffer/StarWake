@@ -187,7 +187,7 @@ function wordOf(s) {
 function detailsOf(s, news) {
   const sources = [
     ['Score', s.fromScore], ['Sectors cleared', s.fromSectors], ['Trade port', s.fromPort], ['Chips', s.fromChips], ['Twists and bounties', s.fromTwists],
-    ['Rescues', s.fromRescues], ['The war', s.fromWar], ['Warp shop', -s.spent], [BASE_NAME, -s.baseSpent],
+    ['Rescues', s.fromRescues], ['The war', s.fromWar], ['Berth, first three at half', -(s.unpaid ?? 0)], ['Warp shop', -s.spent], [BASE_NAME, -s.baseSpent],
   ].filter(([, n]) => n !== 0).map(([label, n]) => [label, signedText(n)]);
   const sections = [
     { title: 'The run', rows: [['Sectors cleared', String(s.sectorsCleared)], [s.given ? 'Best in the Starwake' : 'Best score', scoreText(s.best)]], note: null },
@@ -216,9 +216,9 @@ function detailsOf(s, news) {
 
 /** The run-over screen for summary `s` (see run.js endRun and mergeSummary). */
 export function summaryModel(s) {
-  const news = pilotNews(s.war);
+  const news = pilotNews(s.war), flown = s.sector - (s.skipped ?? 0);
   return {
-    wake: { passed: Math.min(s.sector, WAKE_MAX) - 1, many: s.sector > WAKE_MANY },
+    wake: { passed: Math.min(flown, WAKE_MAX) - 1, many: flown > WAKE_MANY },
     reached: !s.war?.resolved && s.score === 0 ? null : s.sector, // with no score the hero line says the sector
     hero: hero(s),
     kills: s.kills,

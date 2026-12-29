@@ -1,8 +1,8 @@
 // The war map comes up with the warp screen in one go: finding a spot for a route's choices (warmap.js choose) may take 15 ms
 // at the very most, five choices on the smallest map with the line at an end included.
 import { test } from 'node:test';
-import assert from 'node:assert/strict';
 import { choose } from '../src/ui/warmap.js';
+import { held } from './benchkit.js';
 import { card, flown, textWidth } from './warmapkit.js';
 
 const LIMIT = 15;
@@ -20,6 +20,5 @@ test(`no warp takes more than ${LIMIT} ms to place its choices, five of them on 
       if (ms > worst) [worst, where] = [ms, `${side} ${line} ${w}x${h} seed ${seed} sector ${v.sector}`];
     }
   }
-  assert.ok(worst < LIMIT, `${worst.toFixed(1)} ms: ${where}`);
-  console.log(`worst ${worst.toFixed(1)} ms: ${where}`);
+  held('placing the war map\'s choices (ms)', worst, LIMIT, where);
 });

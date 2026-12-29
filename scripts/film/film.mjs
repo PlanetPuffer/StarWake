@@ -1,16 +1,17 @@
 // A film of the built game, from a file that holds only its scenes (see kit.js for what they are made of), on the GPU,
 // your ship flown by the scenes, no port used and no save touched. Needs ffmpeg for a film.
 //
-//   npm run film -- <name or scene file> <out folder> [--stills [--at 0.1,0.2] [--zoom n]] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound [effects]]
+//   npm run film -- <name or scene file> <out folder> [--stills [--at 0.1,0.2] [--zoom n] [--pictures [ratio]]] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound [effects]]
 //
 // <name>: a file of scripts/film/scenes. Writes `<name>.mp4`
 // (1280x720, 60 fps, under 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
-// look at that before filming; `--at`: so many a scene as these shares of it, for what lasts a second; `--zoom`: the middle of each, `n` times as large. `--only`: those scenes, in that order. `--sound`: with the game's own sound (`--sound effects`: no music), each scene flown a second time to hear it. `--mb`: about how large the film is to be (18). `--quality`: `low`, not High. `--html`: another build. Any other `--key value` goes to the
+// look at that before filming; `--at`: so many a scene as these shares of it, for what lasts a second; `--zoom`: the middle of each, `n` times as large. `--pictures`: and each still by itself,
+// `<name>-<scene>-<which>.jpg`, `ratio` pixels to each of the 1280 by 720. `--only`: those scenes, in that order. `--sound`: with the game's own sound (`--sound effects`: no music), each scene flown a second time to hear it. `--mb`: about how large the film is to be (18). `--quality`: `low`, not High. `--html`: another build. Any other `--key value` goes to the
 // scene file, which says what it takes.
 //
 // A Chrome that stalls or crashes is ended and its scene filmed again in a fresh one; twice, and the run ends with the
 // scene and what it waited for (scripts/chrome.mjs).
-import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -62,7 +63,7 @@ async function main(argv) {
 
   const parts = only.map((id, i) => join(dir, `.${title}-${i}.mp4`)), pictures = only.map(() => []), failed = [], queue = only.map((_, i) => i), writers = new Set();
   const open = async (browser, more) => {
-    const tab = await openGame(browser, html, { size: [1280, 720], ratio: 1, ...more });
+    const tab = await openGame(browser, html, { size: [1280, 720], ratio: stills && Number(opts.pictures) || 1, ...more });
     await tab.evaluate((quality) => { if (starwake.gfx.quality !== quality) starwake.gfx.setQuality(quality); }, opts.quality ?? 'high');
     await tab.addScriptTag({ content: code });
     return tab;
@@ -124,6 +125,7 @@ async function main(argv) {
     const took = () => `${Math.round((Date.now() - started) / 1000)} s`;
     if (stills) {
       const sheet = join(dir, `${title}-stills.jpg`), W = 532, H = 299, GAP = 2, HEAD = 40, rows = Math.ceil(shares.length / 3), tall = HEAD + rows * (H + GAP) - GAP;
+      if (opts.pictures) only.forEach((id, row) => pictures[row].forEach((jpeg, i) => writeFileSync(join(dir, `${title}-${id}-${i + 1}.jpg`), jpeg)));
       const cells = only.flatMap((id, row) => {
         const y = row * tall + HEAD;
         return [{ x: 0, y, w: 0, h: 0, title: `${id} (${scenes[id].seconds} s)` }, ...pictures[row].map((jpeg, i) => ({ x: (i % 3) * (W + GAP), y: y + Math.floor(i / 3) * (H + GAP), w: W, h: H, zoom, url: address(jpeg) }))];

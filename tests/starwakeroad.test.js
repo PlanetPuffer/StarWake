@@ -11,6 +11,9 @@ import { FALTERS } from '../src/sim/starwakefight.js';
 import { WARM } from '../src/sim/starwakewarm.js';
 import { STAYS, TRAIL, inTrail, keep, blow, newTrail, stepTrail } from '../src/sim/trail.js';
 import { DT, controls } from './simkit.js';
+import { SHARED_SHIPS } from '../src/sim/progress.js';
+import { primaryShot } from '../src/sim/guns.js';
+import { armoury } from '../src/sim/starwakeguns.js';
 import { flown, only, road, starwakeSim } from './starwakekit.js';
 
 const turning = (sim, aside = 1) => ({ aimDir: rightOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(aside).add(forwardOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(0.3)).normalize(), throttle: 1, boost: true });
@@ -188,6 +191,65 @@ test('each end of it finds whoever flies straight on, and leaves whoever answers
   }
 });
 
+/** The harm to `ship` of `begins(at)`, over four fights: `fly(at, sim, t, signs)` its controls, `signs` when each sign of `sign` came (s). */
+const met = (ship, begins, sign, seconds, fly) => [1, 2, 3, 4].reduce((sum, seed) => {
+  const at = road({ ship, seed, share: 0.3 }), signs = [];
+  begins(at);
+  at.star.road.step = () => null; // nothing after it
+  return sum + flown(at, seconds, (sim, t) => fly(at, sim, t, signs), (events, t) => { for (const e of events) if (e.type === sign) signs.push(t); });
+}, 0) / 4;
+const straight = () => ({ throttle: 0.6 });
+/** Hard round to the one hand, the boost never touched, from 0.2 to 1.1 s after each sign. */
+const walks = (at, sim, t, signs) => { const since = t - signs[signs.length - 1]; return since > 0.2 && since < 1.1 ? { ...turning(sim), boost: false } : straight(); };
+test('nobody needs the boost for a breath, for stars that tear loose or for those that burst: whoever turns as they are announced loses under a third of what one who flies on does, and in no ship as much as half', () => {
+  /** Off the star whose ring they are bound for, from 1.6 s before it bursts. */
+  const off = (at, sim, t) => {
+    const { stars } = at.star.road, f = sim.player.flight, nose = forwardOf(f.quaternion, new Vector3());
+    for (const [k, star] of stars.stars.entries()) {
+      const till = stars.busy ? stars.works(k) - stars.t : -1;
+      if (!star.cast || till < 0 || till > 1.6) continue;
+      const out = f.position.clone().addScaledVector(f.velocity, till).sub(star.at);
+      if (out.length() > BURSTS.wide + 12) continue;
+      out.addScaledVector(nose, -out.dot(nose));
+      if (out.length() < 2) out.copy(rightOf(f.quaternion, new Vector3()));
+      return { aimDir: out.normalize().add(nose).normalize(), throttle: 1 };
+    }
+    return straight();
+  };
+  const all = [...[0, 1, 2, 3].map((form) /* (the fifth has a plain figure burning round it: that one's way is between its lines) */ => [`breath ${form}`, (at) => only(at, 'breath', form), 'starwakeTurns', 8, walks]),
+    ['charges', (at) => only(at, 'charges', 1), 'starwakeLoose', 8, walks], ['bursts', (at) => only(at, 'bursts', 1), null, 7, off]];
+  const ships = SHARED_SHIPS.filter((ship) => ship !== 'nightjar'); // (gone dark by itself, it is not found, whichever way it flies)
+  for (const [name, begins, sign, seconds, way] of all) {
+    const each = ships.map((ship) => [ship, met(ship, begins, sign, seconds, straight), met(ship, begins, sign, seconds, way)]), sum = (k) => each.reduce((n, row) => n + row[k], 0);
+    const said = `${name}: ${each.map(([ship, on, got]) => `${ship} ${got.toFixed(0)} of ${on.toFixed(0)}`).join(', ')}`;
+    assert.ok(sum(2) < sum(1) / 3, said);
+    for (const [, on, got] of each) assert.ok(on > 20 && got < on / 2, said);
+  }
+});
+
+test('its siege mortar: whoever leaves the ring as it is drawn is under none of it, without the boost, in any ship', () => {
+  for (const ship of SHARED_SHIPS) for (const leaves of [false, true]) {
+    const at = road({ ship }), { foe, you, sim } = at, [mortar] = armoury().second.siegemortar, p = new Vector3();
+    at.star.road.round = 1;
+    at.star.road.step = () => null; // nothing else of the road's
+    let marked = null, harm = 0;
+    for (let i = 0; i < 40 * 60 && (marked === null || i * DT < marked + 2.5); i++) {
+      const since = marked === null ? 0 : i * DT - marked;
+      foe.kit.primary = null;
+      foe.kit.secondaries = marked === null ? [mortar] : [];
+      at.star.trail.born.fill(-Infinity);
+      sim.invincible = false;
+      you.dmg.hull = you.dmg.hullMax;
+      you.dmg.shield = 0;
+      sim.step(DT, controls(sim, leaves && since > 0.2 ? { throttle: -1, brake: true, aimDir: p.set(1, 0, 0).applyQuaternion(you.flight.quaternion).clone() } : { throttle: 0.6 }));
+      harm += you.dmg.hullMax - you.dmg.hull;
+      if (sim.drainEvents().some((e) => e.type === 'flakMark')) marked ??= i * DT;
+    }
+    assert.ok(marked !== null, 'it fires one');
+    if (leaves) assert.ok(harm < 1e-6, `${ship}: ${harm}`); else assert.ok(harm > 5, `${ship}: ${harm}`);
+  }
+});
+
 test('a star that charges is brought down by a shot of yours, where it stands and on its way, and never flies then', () => {
   const at = road();
   only(at, 'charges');
@@ -236,6 +298,27 @@ test('stay warm: the cold closes over its time, bites whoever is outside it, and
     const harm = flown(to, WARM.closes + WARM.stands + 1, (sim) => { const d = to.foe.flight.position.clone().sub(sim.player.flight.position); return { aimDir: d.clone().normalize(), throttle: d.length() > 60 ? 1 : 0.3, boost: d.length() > 200 }; });
     assert.ok(harm < 4, `${ship}: ${harm}`);
   }
+});
+
+test('while your violet self hunts you, its main gun alone fires, at half its pace: it changes no gun, and its light holds its fire', () => {
+  let shots = 0, steps = 0, lit = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const at = road({ seed, share: 0.3 }), { foe, star, sim } = at, others = [];
+    star.road.round = 2;
+    star.road.begin('again', at.you.flight);
+    star.road.step = () => null;
+    star.great.lightUp(at.you.flight); // (as a change just before leaves it)
+    for (let i = 0; i < 25 * 60 && star.road.again.busy; i++) {
+      if (star.great.lights[0].on > 0) lit++;
+      for (const s of foe.kit.secondaries) s.charges = Math.max(1, s.charges);
+      sim.step(DT, controls(sim, { throttle: 0.8 }));
+      steps++;
+      if (foe.kit.primary && star.road.again.busy) assert.ok(Math.abs(star.shot().period / primaryShot(foe.kit.primary, sim.tuning).period - 2) < 1e-9);
+      for (const e of sim.drainEvents()) { if (e.type === 'shot' && e.id === foe.id) { shots++; assert.ok(e.pos.distanceTo(foe.flight.position) < 20, 'its own'); } if (star.road.again.busy && e.type === 'starwakeNext') others.push(e.type); if (['missile', 'flakFire', 'mortarFire', 'podFire', 'mineDrop', 'emp', 'empWind', 'beam'].includes(e.type) && e.owner !== 'player') others.push(e.type); }
+    }
+    assert.deepEqual(others, []);
+  }
+  assert.ok(steps > 20 * 60 && shots > 10 && lit > 60, `${shots} shots, its light there for ${lit} steps`);
 });
 
 test('you, again: three chases down your own way, each a hard turn throws wide, in any ship, without its boost; whoever flies on is struck by all three', () => {

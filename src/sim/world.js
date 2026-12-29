@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planAirfieldFor, planBaseFlak, planLander, planShip, planStation, planVehicle } from '../gen/shipplan.js';
-import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, violetPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
+import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, fieldPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, violetPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
@@ -81,6 +81,7 @@ import { FLAK_GROUND, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { INCURSION_PAY, alienWorld, bloomHeld, homeGround, raiderSide } from './territory.js';
 import { GROUND } from '../gen/shipkit/ground.js';
+import { ATTACKERS, onField } from '../gen/shipkit/vehicles.js';
 import { MAX_FIELD_ROOM, fieldRoom, isSquadron, wingOf } from './sectormix.js';
 import { isObjective, settleObjective } from './objectives.js';
 import { BEACON_ROUTE, TENDER_TOUGH, beaconMission, createBeacon, planBeacon, LIGHT_TIME } from './beacon.js';
@@ -204,12 +205,14 @@ import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './ra
 import { createOnAir } from './voices/onair.js';
 import { createVoyage } from './voyage.js';
 import { ROOM as STANDOFF_ROOM, clearOfShips, createStandoff, layStandoff, offLine, planStrikes, standoffMission } from './standoff.js';
-import { provoke } from './storystrikes.js';
+import { BEHIND_ROUND, BEHIND_YOU, provoke } from './storystrikes.js';
 import { ARC, STRIKE } from './starwakeanswers.js';
 import { BREATH } from './starwakebreath.js';
 import { TWIN, twinPilot } from './starwakeagain.js';
 import { BURSTS as STAR_BURSTS, CHARGES } from './starwakestars.js';
 import { AHEAD as STAR_AHEAD, FLIES as STAR_FLIES, HIT as STAR_HIT, HULL as STAR_HULL, PILOT as STAR_PILOT, SIZE as STAR_SIZE, STARWAKE, createStarwakeFight, starwakeMission } from './starwakefight.js';
+import { THE_GATE_AHEAD, createLastSector } from './voyageend.js';
+import { STARWAKE_SEED } from './storycard.js';
 import { LEVEL as WATCH_LEVEL, ROAD, STANDS, THORNS, TOUGH as WATCH_TOUGH, createLastWatch, watchMission } from './lastwatch.js';
 import { LAYS, SLUG, NAMES as GUARD, PILOT as OLD_GUARD, SHIP as GUARD_SHIP, createPost, kitAt, postTakes, postTurns, shipOf as guardShip } from './oldguard.js';
 import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
@@ -262,7 +265,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'cruiserIn', 'lampTurns', 'crescentIn', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
-  'starwakeNext', 'starwakeOver', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
+  'starwakeNext', 'starwakeOver', 'starwakeAboard', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeJump', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
@@ -283,7 +286,7 @@ export const EVENT_TYPES = [
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
   'distress', 'freighterSafe', 'freighterLost',
-  'tenderArrive', 'tenderDocked', 'beaconStall', 'beaconLit', 'woundTorn', 'droneMend', 'crewMend', 'twinBlast',
+  'tenderArrive', 'tenderDocked', 'beaconStall', 'beaconLit', 'woundTorn', 'huntersBehind', 'droneMend', 'crewMend', 'twinBlast',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
@@ -514,6 +517,7 @@ const MAX_FLARES = 32;         // a press burns out before the next (level 5: 12
 const GREAT_LIFE = 9, GREAT_SIZE = 3, GREAT_CLEARS = 45; // a great rocket at whoever flies burns so long (s); how large a mark it is; and how far it goes up its rail's way before it turns
 const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus this
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
+const _rackUp = new Vector3();
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
 const KEEL_DROP = 30;          // a carrier's keel mine falls from its hatch at this, then drags to a stop
 const OVER_DECK = Object.freeze({ high: 25, wide: 60 }); // over a carrier's flight deck: this far above its middle, this near its spine
@@ -843,7 +847,7 @@ export function createSim({
   const curve = sector ? sector.curve ?? sector.number : 0; // the sector's place on the difficulty curve (see run.js curveOf)
   // A jump trap (stage 'trap', see snare.js): the sector's own first wave, rushing you, round the Snare in a bare field.
   const trapped = sector?.stage === 'trap';
-  const planned0 = planSector(seed, environment, {
+  const planned0 = planSector(sector?.mix?.story ? STARWAKE_SEED : seed, environment, { // (the story's last sector has the one sky, and draws of its own)
     descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
     alien: alienWorld(sector?.territory ?? null, ship.side),
   });
@@ -1089,7 +1093,7 @@ export function createSim({
       callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
       leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
       holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
-      attacker: undefined, attackedAt: undefined, keeps: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, raider: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined,
     };
   }
 
@@ -1145,7 +1149,7 @@ export function createSim({
   // A boss-less ordinary sector (`sector.boss` null; the boss odds design, §2) ends on a bigger final wave led by an
   // elite (see run.js planWaves `finale`), and clears on it. A boss-less planet sector (§4) ends on its surface
   // instead: its last ground target down clears it, with no climb back to orbit (see clearSurface).
-  const ordinary = Boolean(sector) && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception;
+  const ordinary = Boolean(sector) && !starDuel && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception;
   const finale = ordinary && !sector.boss;
   const cruiserDue = finale ? leadsLast({ territory, number: sector.number, you: ship.side, twist }) : null; // which cruiser leads its last wave (see cruiserwave.js, crescent.js), its design
   const endsOnSurface = sector?.planet === true && !sector.boss;
@@ -1162,12 +1166,12 @@ export function createSim({
     reaverRng: createRng(seed).fork('reaver'), veterans: waveWorth(mates), you: ship.side,
     weight: broodShare,
   });
-  const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception && !attack ? planFor(mix) : [];
+  const planned = sector && !starDuel && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception && !attack ? planFor(mix) : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
   // After a jump trap the sector opens at its second wave (`firstWave`), the first met in the trap: no flight joins that
   // one, in either, and the fighters you left alive join the second.
   const firstWave = sector?.snared ? 1 : 0;
-  const flown = sector?.pilots && !terrain && !dueling && !trapped ? drawFlight(createRng(seed).fork('flight'), sector.number, planned.slice(firstWave), sector.pilots) : null;
+  const flown = sector?.pilots && !starDuel && !terrain && !dueling && !trapped ? drawFlight(createRng(seed).fork('flight'), sector.number, planned.slice(firstWave), sector.pilots) : null;
   const flownWaves = flown && [...planned.slice(0, firstWave), ...flown.waves];
   const whole = dueling ? [halfWave(planned[0])] : flownWaves ?? planned;
   const waves = firstWave ? lighten(whole, firstWave) : [...whole];
@@ -1197,7 +1201,7 @@ export function createSim({
   const fieldOf = (environment) => (ship.side === 'bloom' ? null : environment);
   // Nor to a pilot of the Bloom, which flies no freighters: a distress call is a navy's (or an independent's) freighter.
   const freighted = !ship.side || SIDE_IDS.includes(ship.side);
-  const callable = freighted && Boolean(sector) && !dueling && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
+  const callable = freighted && Boolean(sector) && !starDuel && !dueling && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
   const distress = callable
     ? planDistress(createRng(seed).fork('distress'), curve, plan.environment, { planet: sector.planet === true })
     : null;
@@ -1481,9 +1485,9 @@ export function createSim({
      * A boss of `role` (the carrier by default) arrives at `position` (or about BOSS_AHEAD from the player, off the nose but in view, inside the
      * arena and clear of the big bodies) with its parts pinned on, in its livery, jumping in from hyperspace (see
      * warpIn). Null if a boss already flies, if the sim is on a surface, or if there is no room. `look` builds it,
-     * hull and parts; without one, spawnEnemy draws it from the sim's stream.
+     * hull and parts; without one, spawnEnemy draws it from the sim's stream. One that `stood` there before you came does not jump in.
      */
-    spawnBoss(position, role = 'carrier', look) {
+    spawnBoss(position, role = 'carrier', look, stood = false) {
       if (sim.boss || terrain) return null; // bosses stay in space
       if (role === 'greatgate') sim.gateWreck = null; // (the debug key's second one takes the first's place)
       const pay = bossPay(role, sim.sector ?? 1); // a boss without a weight is refused here
@@ -1518,7 +1522,7 @@ export function createSim({
       sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       callout('boss', voices(), { enemy: host });
-      warpIn(host);
+      if (!stood) warpIn(host);
       if (host.plan.strip && !host.split) { // (in several bodies it has no deck)
         host.deck = createDeck(host.plan.strip);
         parkCraft(host, () => deckCraft(host));
@@ -1641,6 +1645,10 @@ export function createSim({
      */
     changeShip(next, loadout, consumables) {
       return changeShip(next, loadout, consumables);
+    },
+    /** The ship the story has just given you (the 'starwakeAboard' event) as you own it: `next` armed with `loadout` and carrying `consumables`, whole (voyageend.js boards). */
+    armGiven(next, loadout, consumables) {
+      armAboard(next, loadout, consumables, null);
     },
     /**
      * Rearm the player aboard: every secondary full of charges, every module, the side ability and a Nightjar's dark ready (one still
@@ -1813,6 +1821,7 @@ export function createSim({
     },
     /** A show opens its boss in `phase`: its hull at that phase's mark, or as many of its bodies down as that stage has lost. */
     stageBoss(phase) {
+      if (sim.boss.role === 'greatgate') return void sim.wearGate(phase, true); // its body goes through each change on the way
       const boss = sim.boss, { at, fallen } = BOSS_PHASES[boss.role][phase - 1];
       if (fallen === undefined) boss.dmg.hull = at * boss.dmg.hullMax;
       else {
@@ -2004,7 +2013,7 @@ export function createSim({
   const lamp = sector?.mix?.kind === 'lastwatch' ? null : (sector ?? bare)?.lamp;
   if (lamp) sim.guardHelp = createGuardHelp(sim, lamp, {
     rng: createRng(seed).fork(`old guard ${sector?.stage ?? ''}`), emit, send: warpOut,
-    mayCome: () => player.alive && !player.landing && !sim.opening && !sim.cleared && !duel && !aid.guard && !wreckInside?.slow && !sim.enemies.some((e) => e.alive && e.terms === 'single'),
+    mayCome: () => player.alive && !dueled() && !player.landing && !sim.opening && !sim.cleared && !duel && !aid.guard && !wreckInside?.slow && !sim.enemies.some((e) => e.alive && e.terms === 'single'),
     bring: () => {
       const { position } = player.flight, at = new Vector3(), [across, high, ahead] = GUARD_HELP.off, quaternion = player.flight.quaternion.clone();
       if (terrain) { // level, however you dive: he has the ground under him before he can steer
@@ -2294,6 +2303,7 @@ export function createSim({
   }
   const beacon = lighting ? createBeacon(sim, { emit, flee }) : null, wound = wounded ? createWound(sim, { emit, flee }) : null;
   const standoff = lay ? standStandoff() : null, lastWatch = watchRoad ? standWatch() : null, starFight = starDuel ? standStarwake() : null;
+  const lastSector = sector?.mix?.story ? standLastSector() : null;
   if (sector?.mends && derelictHulks.length > 0) sim.wreckCrews = createWreckCrews(sim, { emit, before: sector.carry?.crews });
   if (escort) arriveConvoy(); // and an escort's convoy beside you
   if (interception) arriveCourier(); // and an intercept's courier at its route's start
@@ -2607,7 +2617,7 @@ export function createSim({
       },
       /** The wall of light of shield vehicle `ship`, `size` times Cairn's: folded away as yet (see walls.js). */
       wall(ship, size, holds = 1) {
-        const wall = createWall(ship.id, !against(ship.side), size, sim.difficulty.hull * holds);
+        const wall = createWall(ship.id, !against(ship.side), size, sim.difficulty.hull * holds, ATTACKERS[ship.plan.design].ahead);
         sim.walls.push(wall);
         return wall;
       },
@@ -2678,9 +2688,9 @@ export function createSim({
     const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); };
     return {
       theirs, grown,
-      dropship(at, facing) {
+      dropship(at, facing, tough = 1) {
         const look = looks.int(0, 0xffffffff), e = addEnemy('dropship', at, facing, look, { side: by, body: planLander(createRng(look), by), paint: { ...DROPSHIP_PAINTS[by] } });
-        grown(e, e.dmg.hullMax * DROPSHIP_HULL, e.dmg.shieldMax * DROPSHIP_SHIELD);
+        grown(e, e.dmg.hullMax * DROPSHIP_HULL * tough, e.dmg.shieldMax * DROPSHIP_SHIELD * tough);
         e.dmg.regenRate = 0;
         e.ai.power = DROPSHIP_FIRE * sim.difficulty.damage;
         return theirs(Object.assign(e, { ofLanding: true }));
@@ -2729,7 +2739,7 @@ export function createSim({
     const leave = (e) => { e.alive = false; emit({ type: 'despawn', id: e.id }); };
     return createGroundWar({
       sim, emit, spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by),
-      drawn: (side, kind) => ({ plan: planVehicle(looks, side, kind, kind === 'bunker' ? 1 : LARGER), paint: { ...VEHICLE_PAINTS[side] } }),
+      drawn: (side, kind) => ({ plan: planVehicle(looks, side, onField(side, kind), kind === 'bunker' ? 1 : LARGER), paint: fieldPaint(side, kind) }),
       vehicle(side, hull, x, z, yaw, body, paint) {
         const e = sim.spawnGround('vehicle', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, body, paint });
         e.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });
@@ -3561,7 +3571,7 @@ export function createSim({
     sim.flares.forEachAlive((fl) => {
       const t = fl.target, stop = fl.owner === 'enemy' && fl.from ? fireStop('enemy', firesFor(fl.from), fl.prev, fl.flight.position) : null;
       if (stop) { // it dies on a dome of your base's
-        stopAt(stop.by, fl.prev, fl.flight.position, stop.t, _v, fl.damage, 'enemy');
+        stopAt(stop.by, fl.prev, fl.flight.position, stop.t, _v, fl.damage, 'enemy', fl.from.id);
         flareOut(fl, true);
         return;
       }
@@ -3659,6 +3669,7 @@ export function createSim({
 
   /** The phases with no fight left for a wing: the gate is open, or you are leaving a leg (on the way down to the surface, or climbing out of it). */
   const CALM = new Set(['gate', 'descend', 'leaving']);
+  const BRINGS = new Set(['launchrider', 'wakewreck', 'callshoal']); // the Bloom's abilities that bring something to fight for you
   const foe = (e) => e.alive && !e.friendly;
   /** Whether the fight is over: a calm phase, unless a jump trap's gate is open with its fighters still on you. */
   const calm = () => CALM.has(sim.phase) && !(sim.snare && sim.enemies.some(foe));
@@ -3812,10 +3823,11 @@ export function createSim({
    * Why the side ability can't start now (null when it can): a tractor clamp with nothing it can take (see
    * clampRefusal); a call with no fight left for a wing (`'phase'`) or no room in it (`'wing'`, see MAX_WING); a Rider
    * with nothing a rider could take (see riderRefusal); a Raise with no fresh wreck in reach (`'none'`, see wreckFor);
-   * a Shoal with no fight left (`'phase'`); Regrow with nothing to knit (`'whole'`, see regrowRefusal).
+   * a Shoal with no fight left (`'phase'`); any that brings something, in the story's last duel (`'alone'`); Regrow with nothing to knit (`'whole'`, see regrowRefusal).
    */
   function abilityRefusal(a, t) {
     const far = t ? t.flight.position.distanceTo(player.flight.position) : Infinity;
+    if (dueled() && (CALLS[a.id] || BRINGS.has(a.id))) return 'alone'; // nothing is brought to the duel, nor is it ridden
     if (a.id === 'tractorclamp') return clampRefusal(a, t, far, t !== null && (anchored(t) || tetherOf(t) !== null)); // a ship a Tether holds is held fast
     if (a.id === 'launchrider') return riderRefusal(a, t, far, t !== null && !rideable(t, sim, null));
     if (a.id === 'wakewreck') return wreckNear(a) ? null : 'none';
@@ -3825,9 +3837,14 @@ export function createSim({
     return calm() ? 'phase' : wingRoom() === 0 ? 'wing' : null;
   }
 
-  /** How many more wingmen the wing has room for (see MAX_WING): a beacon's or a call's, as many as come. */
+  /** Whether the story's last duel is on, which is flown alone (voyageend.js). */
+  function dueled() {
+    return sector?.mix?.story === true && sim.starwake?.waits === false;
+  }
+
+  /** How many more wingmen the wing has room for (see MAX_WING), none in the last duel: a beacon's or a call's, as many as come. */
   function wingRoom() {
-    return MAX_WING - wingHeld();
+    return dueled() ? 0 : MAX_WING - wingHeld();
   }
 
   /** The wing's places taken: its live wingmen, and your capital's allies aboard it (see stowAlly), who keep theirs. */
@@ -5551,6 +5568,24 @@ export function createSim({
     return null;
   }
 
+  /** Where group `g` comes in at your back (storystrikes.js `behind`), the same for all of it however you turn: a clear point BEHIND_YOU off, straight behind you or as near to it as there is one (BEHIND_ROUND), facing you. Null with none, and it comes as the rest do. */
+  function behindYou(g) {
+    if (g.at) return g.at;
+    const f = player.flight, back = forwardOf(f.quaternion, new Vector3()).negate(), up = upOf(f.quaternion, new Vector3());
+    for (const round of BEHIND_ROUND) {
+      const position = f.position.clone().addScaledVector(_v.copy(back).applyAxisAngle(up, round), BEHIND_YOU);
+      if (isClearSpawn(position)) return (g.at = { position, quaternion: lookRotation(position, f.position, new Quaternion()) });
+    }
+    return null;
+  }
+
+  /** Group `g` comes in at your back, `came` of it now: said once. */
+  function saidBehind(g, came) {
+    if (g.said || came.length === 0) return;
+    g.said = true;
+    emit({ type: 'huntersBehind' });
+  }
+
   /**
    * A barbshell clamped to a perch (see findPerch), sat PERCH_LIFT of its radius off the perch's surface, its mouth out
    * from it; with no perch in reach, loose at a spawn point. Unless the field is full (fieldMax).
@@ -6760,14 +6795,14 @@ export function createSim({
    * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
    * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace; a woken wreck WAKE_SCORE of
    * its POINTS, rounded. A ship of a boss-less sector's final wave pays FINALE_PAY of that, rounded, and the lead the
-   * final wave was given as a plain ship (the boss odds design, Built). A part pays once a place:
+   * final wave was given as a plain ship (the boss odds design, Built). One of many has its share of it alone (its `raider`'s, baseraiders.js). A part pays once a place:
    * one in a place already paid (a socket's rebuild) pays nothing.
    */
   function pointsOf(ship) {
     if (paidFor(ship)) return 0;
     const scale = payScaleOf(ship);
     if (scale) return Math.round(POINTS[ship.role] * scale);
-    const points = ship.woken
+    const points = ship.raider ? Math.round(POINTS[ship.role] * ship.raider.paysShare) : ship.woken
       ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
       : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
     return Math.round(finale && !cruiserDue && ship.wave === waves.length - 1 ? points * FINALE_PAY : points); // a cruiser's has none of the ships that share is for
@@ -6790,12 +6825,12 @@ export function createSim({
   /** How many times as often things drop here: SALVAGE_DROPS in a salvage field, else once. */
   const salvaged = () => (twist === 'salvage' ? SALVAGE_DROPS : 1);
 
-  /** A player kill may leave a hull patch or a credit chip where it died (more often in a salvage field), if the pool has room. */
+  /** A player kill may leave a hull patch or a credit chip where it died (more often in a salvage field, less often one of many: its `raider`'s share), if the pool has room. */
   function dropFrom(ship) {
-    const roll = dropRng.next() / salvaged();
+    const part = ship.raider?.paysShare ?? 1, roll = dropRng.next() / (salvaged() * part);
     const kind = roll < DROP_HULL ? 'hull' : roll < DROP_HULL + DROP_CHIP ? 'credits' : null;
     if (kind) addPickup(kind, ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
-    const pod = seeds?.drop();
+    const pod = part === 1 || dropRng.chance(part) ? seeds?.drop() : null;
     if (pod) addPickup('seed', ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false, pod);
   }
 
@@ -8989,7 +9024,7 @@ export function createSim({
   /** Enemy `e`'s rails alight for `left` seconds before its slug; one who lays his gun (oldguard.js LAYS) picks now where you will be by then, by how you fly now. */
   function lightRails(e, left) {
     if (e.kit.plan.lays) {
-      const t = preyShip(e, sim)?.flight;
+      const t = e.star?.guess ?? preyShip(e, sim)?.flight;
       if (!t) return; // nobody to lay it on
       e.kit.laid = t.position.clone().addScaledVector(t.velocity, left);
     }
@@ -9100,7 +9135,7 @@ export function createSim({
     traceAim(ship);
     _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
     const stop = fireStop('enemy', firesFor(ship), _from, _to);
-    if (stop) stopAt(stop.by, _from, _to, stop.t, _to, spec.damage * sim.difficulty.damage, 'enemy');
+    if (stop) stopAt(stop.by, _from, _to, stop.t, _to, spec.damage * sim.difficulty.damage, 'enemy', ship.id);
     const hits = [];
     for (const e of foesOf('enemy', firesFor(ship))) {
       const t = segmentSphereHit(_from, _to, e.flight.position, e.radius * HIT_SCALE + SNIPE_BEAM);
@@ -11030,29 +11065,27 @@ export function createSim({
   }
 
   /**
-   * The foes a shot of `owner`'s for `side` meets (see foesOf), indexed for shots (see broadphase.js): the enemies
-   * chunked once a step, and each owner's and side's foes among them marked once, for the bolts and then the
-   * ordnance, rather than listed once a shot, as a fleet battle's turrets fill the sky with bolts (nothing flies
-   * between the two). A ship a shot kills stays marked, passed over as dead; one that joins (the enemies, the wing or the
-   * freighters grow) or changes sides (see regroup) marks them afresh. The bolts start the step's marks.
+   * The foes a shot of `owner`'s for `side` meets (see foesOf), indexed for shots (see broadphase.js): each owner's and
+   * side's foes among the enemies listed and chunked once a step, for the bolts and then the
+   * ordnance, rather than once a shot, as a fleet battle's turrets fill the sky with bolts (nothing flies
+   * between the two). A ship a shot kills stays listed, passed over as dead; one that joins (the enemies, the wing or the
+   * freighters grow) or changes sides (see regroup) lists them afresh. The bolts start the step's lists.
    */
   const _foeLists = []; // { owner, side, index }
-  let _foesFrom = -1, _wingFrom = -1, _freightersFrom = -1, _chunks = null;
+  let _foesFrom = -1, _wingFrom = -1, _freightersFrom = -1;
   function foesFor(owner, side) {
     if (sim.enemies.length !== _foesFrom || sim.wing.length !== _wingFrom || sim.freighters.length !== _freightersFrom) newFoes();
     const by = owner === 'enemy' || owner === 'cover' ? side ?? null : null; // only an enemy's and the cover's foes are their side's
     for (const l of _foeLists) if (l.owner === owner && l.side === by) return l.index;
-    _chunks ??= shotChunks(sim.enemies);
-    const takes = sim.enemies.map((e) => enemyFoe(owner, by, e));
-    const index = { before: foesBefore(owner, by, []), ships: sim.enemies, chunks: _chunks, takes, after: foesAfter(owner, []) };
+    const ships = sim.enemies.filter((e) => enemyFoe(owner, by, e));
+    const index = { before: foesBefore(owner, by, []), ships, chunks: shotChunks(ships), after: foesAfter(owner, []) };
     _foeLists.push({ owner, side: by, index });
     return index;
   }
 
-  /** The step's foes, marked again from the start (see foesFor). */
+  /** The step's foes, listed again from the start (see foesFor). */
   function newFoes() {
     _foeLists.length = 0;
-    _chunks = null;
     _foesFrom = sim.enemies.length;
     _wingFrom = sim.wing.length;
     _freightersFrom = sim.freighters.length;
@@ -11186,7 +11219,7 @@ export function createSim({
       _at.copy(b.prev).lerp(b.pos, stopT);
       if (!glances) { sim.projectiles.kill(b, _at); lands(b); }
       if (dome) {
-        stopAt(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner);
+        stopAt(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner, b.source);
         return;
       }
       if (shot) {
@@ -11495,7 +11528,7 @@ export function createSim({
       raided = true;
       emit({ type: 'rogueRaid' });
     }
-    if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver });
+    if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver, ...(next.huntsFor && { hunts: true }) });
     if (lead) emit({ type: 'eliteArrive', role: next.role });
     for (const e of group) if (e.ace) emit({ type: 'aceArrive', id: e.id, name: e.ace, role: e.role });
     if (next.flight && group.length > 0) { // its rival flight arrives with it (the rival flights design, §3)
@@ -11540,8 +11573,8 @@ export function createSim({
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count)) {
       sim.spawnTimer = rng.range(...GROUP_GAP);
-      const ways = beacon ? new Set([next.from, 'left', 'right', 'ahead']) : [next.from]; // the beacon's stands still at the end, so a world on that side would be in the way for good
-      let spot = null;
+      const back = next.behind ? behindYou(next) : null, ways = beacon ? new Set([next.from ?? 'left', 'left', 'right', 'ahead']) : [next.from]; // the beacon's stands still at the end, so a world on that side would be in the way for good
+      let spot = back;
       for (const from of ways) spot ??= attackSpot(from, next.ahead);
       if (spot) {
         const came = spawnPlanned(next, spot, next.wave);
@@ -11549,6 +11582,7 @@ export function createSim({
           e.attacker = true;
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the convoy
         }
+        if (back) saidBehind(next, came);
         beacon?.sent(next, came);
         if (next.count <= 0) queue.shift();
       }
@@ -11623,13 +11657,14 @@ export function createSim({
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count)) {
       sim.spawnTimer = rng.range(...GROUP_GAP);
-      const spot = stationAttackSpot(next.bearing, next.range);
+      const back = next.behind ? behindYou(next) : null, spot = back ?? stationAttackSpot(next.bearing, next.range);
       if (spot) {
         const came = spawnPlanned(next, spot, next.wave);
         for (const e of came) {
           e.attacker = true;
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the station
         }
+        if (back) saidBehind(next, came);
         wound?.sent(next, came);
         if (next.count <= 0) queue.shift();
       }
@@ -11708,17 +11743,25 @@ export function createSim({
     const foe = seatRival(STAR_PILOT, { shipId: 'starwake', look, plan: plan('pulse', 'seeker'), palette: starwakeFoePalette() }, 1, at, lookRotation(at, player.flight.position, new Quaternion()), { waits: sector.mix.gate === true });
     Object.assign(foe.dmg, { hull: STAR_HULL, hullMax: STAR_HULL, shield: 0, shieldMax: 0, regenRate: 0 });
     scaledParams(tuning, STAR_FLIES, foe.params);
-    Object.assign(foe, { hitRadius: STAR_HIT, nature: { asks: false, calls: false }, cloaked: false, dim: false, line: null, tow: 0, lifts: 0, shuts: 0, hatch: false });
+    Object.assign(foe, { hitRadius: STAR_HIT, nature: { asks: false, calls: false }, cloaked: false, dim: false, line: null, tow: 0, lifts: 0, shuts: 0, hatch: 0 });
     foe.flying.dodge = null;
     const strike = strikePattern(STRIKE.shells, STRIKE.radius).map((off, k) => ({ range: 900, speed: 1, damage: STRIKE.harm, blast: STRIKE.blast, flies: STRIKE.flies + k * STRIKE.gap, off }));
     const near = (o) => 1.6 * o.speed, flares = statsFor('flares', STAR_PILOT.kit.level);
     let away = null; // the bodies while Communion's sky hides them, and where you were as it shut
+    /** All that flies, by `by`, and the picture with it. */
+    const moves = (by) => {
+      for (const ship of [player, foe, ...sim.wing]) ship.flight.position.add(by);
+      sim.lastSeen.add(by);
+      player.ability?.anchor?.add(by); // (where a siege lock holds you)
+      for (const pool of [sim.projectiles, sim.ordnance]) pool.forEachActive((b) => { b.pos.add(by); b.prev.add(by); });
+      emit({ type: 'starwakeHome', by });
+    };
     const clears = () => {
       sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') sim.projectiles.kill(b); });
       sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
     };
     const fight = createStarwakeFight(sim, foe, {
-      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, before: sector.communed, plan, waits: sector.mix.gate === true,
+      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, before: sector.communed, inside: sector.mix.jump === true, plan, waits: sector.mix.gate === true, goesOn: sector.mix.story === true, again: sector.mix.again === true,
       burn: (share) => drain(player, share * tuning.playerHull, foe.id),
       sears: (ship, share) => drain(ship, share * tuning.playerHull, foe.id),
       hunted: () => missileOn(foe, near),
@@ -11728,12 +11771,9 @@ export function createSim({
         for (const a of asteroids) a.alive = false;
       },
       returns() { // the bodies stay where they are and all that flies goes back to them, for the sector's edge is round them too
-        const by = away.at.sub(player.flight.position);
-        for (const ship of [player, foe, ...sim.wing]) ship.flight.position.add(by);
-        for (const pool of [sim.projectiles, sim.ordnance]) pool.forEachActive((b) => { b.pos.add(by); b.prev.add(by); });
+        moves(away.at.sub(player.flight.position));
         bodies.push(...away.bodies);
         away = null;
-        emit({ type: 'starwakeHome', by });
       },
       spend() {
         clears();
@@ -11742,7 +11782,7 @@ export function createSim({
       },
       flares: () => throwFlares(foe, flares, FLARE_COUNT) > 0,
       leap: (to) => leap(foe, to),
-      clear: (from, to) => landsClear(from, to, foe.radius),
+      clear: (from, to) => landsClear(from, to, foe.radius) && fight.jump?.holds(to) !== false,
       second: (stats, shot) => fireSecondary(foe, stats, shot),
       arc() {
         emit({ type: 'arcBurst', pos: foe.flight.position.clone(), radius: ARC.radius });
@@ -11765,7 +11805,7 @@ export function createSim({
       },
       board: () => boardStarwake(foe),
       pieces() {
-        if (sector.mix.dark) return null;
+        if (sector.mix.dark || sector.mix.jump) return null;
         const ids = { newId: () => nextId++ };
         sim.gateWreck ??= deadGate(forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(HEART_AHEAD).add(player.flight.position), player.flight.quaternion, ROLE_RADIUS.greatgate[0], ids);
         foe.flight.position.copy(sim.gateWreck.flight.position);
@@ -11788,6 +11828,8 @@ export function createSim({
         sim.gateWreck = null;
         for (const a of asteroids) a.alive = false;
         bodies.length = 0;
+        moves(player.flight.position.clone().negate()); // the road lies in the sector's middle, far from its edge
+        player.outside = foe.outside = false; // (nor is anybody still turned for home from past it)
       },
     });
     fight.road.plan = planShip(createRng(ship.seed ?? 0).fork('ship'), ship.id, null, kitLoadout(twinPilot(player.primary.id, player.secondaries[player.selected]?.id ?? null).kit)); // your violet self's
@@ -11825,23 +11867,39 @@ export function createSim({
     return e;
   }
 
-  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, and there is no other. */
+  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, the way you look, and there is no other. Flying it already, you are there in your own, as it is. */
   function boardStarwake(foe) {
-    const { position, quaternion } = foe.flight, f = player.flight;
+    const f = player.flight, sets = 0.6; // (of its speed, as you take it over)
     endModules();
-    armAboard(shipStats({ ...startingProgress(ship.seed), side: ship.side }, 'starwake'), sim.loadout, player.consumables, null);
-    f.position.copy(position);
-    f.quaternion.copy(quaternion);
-    forwardOf(quaternion, f.velocity).multiplyScalar(0.6 * playerParams.maxSpeed);
+    if (ship.id !== 'starwake') armAboard(shipStats({ ...startingProgress(ship.seed), side: ship.side }, 'starwake'), sim.loadout, player.consumables, null);
+    f.position.copy(foe.flight.position);
+    f.throttle = sets;
+    forwardOf(f.quaternion, f.velocity).multiplyScalar(sets * playerParams.maxSpeed);
     f.boost = playerParams.boostMax;
     foe.alive = false;
     emit({ type: 'despawn', id: foe.id });
+    if (lastSector) emit({ type: 'starwakeAboard', id: player.id });
   }
 
-  /** The last duel's director (see starwakefight.js): from the first step, till it says it is over ('starwakeOver'). */
+  /** The story's last sector's own part (see voyageend.js): the Gate there, not arriving, and the warp gate at the road's end. */
+  function standLastSector() {
+    return createLastSector(sim, {
+      emit, leaves: warpOut, parts() { for (const e of sim.enemies) if (e.alive && allies.has(e.id)) dismiss(e); },
+      stands: () => sim.spawnBoss(forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(THE_GATE_AHEAD).add(player.flight.position), 'greatgate', undefined, true),
+      opens(gate, pay) {
+        const { kind, saved, total, won } = sim.mission;
+        payClear(pay, kind, { kind, saved, total, won, deduction: 0, ...(sim.mix.again && { again: true }) });
+        deliver(supplyKind(), 'boss');
+        openGate(false, gate);
+      },
+    });
+  }
+
+  /** The last duel's director (see starwakefight.js): from the first step, till it says it is over ('starwakeOver'), or the run goes on (voyageend.js). */
   function directStarwake(dt) {
     if (sim.phase === 'arrive' && (sim.phaseTimer -= dt) <= 0) sim.phase = STARWAKE;
     if (!starFight.waits) starFight.step(dt);
+    lastSector?.step();
   }
 
   /** The living hull on old guard `foe` throws its thorns at where you will be, from his grown side (see lastwatch.js THORNS). */
@@ -12310,7 +12368,8 @@ export function createSim({
 
   /**
    * `per` missiles at each of `targets` (null: fly straight), from `shooter`'s nose, fanned out by `spread` degrees,
-   * dealing `kind`; a penetration missile's (`st.breachFactor`) breach what they hit.
+   * dealing `kind`; a penetration missile's (`st.breachFactor`) breach what they hit. `st.aside`: they leave so far off the
+   * nose (radians), by turns to the one side and the other, and come round (the Starwake's, see starwakeguns.js).
    */
   function launchMissiles(shooter, st, targets, per, spread, kind, weapon) {
     const each = (t) => (t?.drone === undefined ? per : 1); // one dart to a drone
@@ -12322,6 +12381,7 @@ export function createSim({
     for (const t of targets) {
       for (let k = 0; k < each(t); k++) {
         const dir = spread > 0 ? spreadDirection(_fwd, spread, rng, _w) : _w.copy(_fwd);
+        if (st.aside) dir.applyAxisAngle(upOf(f.quaternion, _rackUp), (shooter.asides = ((shooter.asides ?? 0) + 1) % 2) ? st.aside : -st.aside);
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
           turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner, damageKind: kind,
@@ -12379,7 +12439,7 @@ export function createSim({
     const foes = foesOf(owner, firesFor(shooter));
     const stop = fireStop(owner, firesFor(shooter), _from, _to);
     if (stop && stop.t < reach) {
-      stopAt(stop.by, _from, _to, stop.t, _to, damage, owner);
+      stopAt(stop.by, _from, _to, stop.t, _to, damage, owner, shooter.id);
       worn = met = null;
     } else _to.lerp(_from, 1 - reach);
     if (owner !== 'enemy' && sim.works?.includes(met)) hurtOn(met, shooter.id, sim.time);
@@ -12834,11 +12894,12 @@ export function createSim({
   }
   /**
    * The point just outside `stop` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there.
-   * What stopped there, `damage` of `owner`'s, strains it: a burst breaks it (see stops.js).
+   * What stopped there, `damage` of `owner`'s (gun or ship `source` of theirs), strains it: a burst breaks it (see stops.js).
    */
-  function stopAt(stop, a, b, t, out, damage, owner) {
+  function stopAt(stop, a, b, t, out, damage, owner, source = -1) {
     offSkin(stop, out.copy(a).lerp(b, t));
     stopSays(stop, 'hit', out, owner);
+    if (stop.sheet && !stop.yours && sim.baseFight) damage *= sim.baseFight.strains(stop.id, owner, source);
     if (strainStop(stop, damage)) stopSays(stop, 'breaks', out, owner);
     return out;
   }
@@ -13025,7 +13086,7 @@ export function createSim({
       }
       const met = hitsTerrain(o.prev, o.pos, _v, null, ofYourGuns(o.owner, o.side ?? null), o.owner === 'enemy', o.clearOf);
       if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
-        stopAt(stop.by, o.prev, o.pos, td, _v, o.damage, o.owner); // it goes off at the dome
+        stopAt(stop.by, o.prev, o.pos, td, _v, o.damage, o.owner, o.source); // it goes off at the dome
         if (!goesOff(o, _v)) {
           emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
           sim.ordnance.kill(o);
@@ -13128,6 +13189,7 @@ export function createSim({
     const opening = sim.opening !== null;
     if (opening) stepOpening(controls, dt);
     if (player.landing || opening) controls = stick(controls); // from the mouth on, the stick is the game's (and a press that skips the opening only skips it)
+    else if (starFight) controls = starFight.eased(controls);
     refreshPlayerParams(player.cloaked, player.wings);
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);
@@ -13196,9 +13258,11 @@ export function createSim({
       const aimDir = climbing ? upward(f, _home) : player.outside ? homeward(f.position, _home) : controls.aimDir;
       const aimUp = turned ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
-      const fly = terrain ? stepAtmosphere : stepFlight;
+      const fly = terrain ? stepAtmosphere : stepFlight, road = starFight?.jump; // (road: inside the jump, it carries you)
+      road?.before();
       const held = siegeHolds(controls), brake = controls.brake === true; // a siege lock holds it where it stopped
       fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: held ? 0 : controls.throttle, boost: controls.boost && (!held || brake || f.boostLatch), brake }, playerParams, dt);
+      road?.carries(_prevPos, brake, dt);
       pull(player, dt);
       keepInside(player, dt);
       if (held) pinAnchor();
@@ -13249,7 +13313,7 @@ export function createSim({
     }
     crew.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = !e.disarmed && (aiGuns(e, sim, dt) ?? c.fire);
-      if (kit?.glint > 0 && (e.stun > 0 || !visible(sim, e))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible)
+      if (kit?.glint > 0 && (e.stun > 0 || !(visible(sim, e) || e.star?.guess))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible), unless it is the Starwake, which fires on where you were bound
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, gun); // a rail slug, its glint over
       if (trigger(e, fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt * (e.ai?.haste ?? 1))) { // a rail's next glint waits for its slug
         if (kit?.primary?.id === 'rail' && !gunGone(e, e.gunIndex % e.plan.guns.length)) {

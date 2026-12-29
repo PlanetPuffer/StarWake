@@ -84,10 +84,11 @@ const SHIP_FLIGHT = Object.entries({
 /**
  * `params` (a tuning's numbers) with a ship's multipliers (`{ speed, turn, boost, boostSpeed, boostRefill }`) on its
  * flight keys, into `out`; a key two of them name (the boost's top speed: speed and boostSpeed; its refill: boost and
- * boostRefill) takes both.
+ * boostRefill) takes both. A new one is spread, not assigned to key by key: past some sixteen keys that makes a dictionary
+ * of it, and every number a flight step reads of it is then looked up.
  */
-export function scaledParams(params, ship, out = {}) {
-  Object.assign(out, params);
+export function scaledParams(params, ship, into = null) {
+  const out = into ? Object.assign(into, params) : { ...params };
   for (const [stat, keys] of SHIP_FLIGHT) for (const k of keys) out[k] *= ship[stat];
   return out;
 }

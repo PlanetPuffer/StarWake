@@ -319,6 +319,15 @@ const WRECK_SEWS = `${DUEL.replace(', dark: true', '')}
   foe.dmg.hull = foe.dmg.hullMax;
   for (let i = 0; i < 400 && !(wreck.needle.mode === 'tight' && wreck.needle.t > 1); i++) { if (wreck.needle.mode === 'none') foe.flight.position.copy(at).addScaledVector(up, 25); stay(); sw.advance(1 / 60); }
   if (wreck.needle.mode !== 'tight') throw new Error('it does not sew');`;
+/** The duel's second place (src/sim/starwakejump.js), `t` s in, your nose on the Starwake, its guns going. */
+const JUMPS = (t) => `${DUEL.replace(', dark: true', ', jump: true').replace('24 * 30', `${t} * 30`)}
+  if (!sw.sim.starwake.jump) throw new Error('not in the jump');`;
+/** …and as it does `kind` with the road (src/sim/starwakejumpgreat.js), `t` s into that, you looking on down it. */
+const JUMP_DOES = (kind, t) => `${JUMPS(4)}
+  { const { sim } = sw, { ways, jump } = sim.starwake, f = sim.player.flight, q = f.quaternion.clone().setFromUnitVectors(f.position.clone().set(0, 0, -1), jump.way);
+    for (let i = 0; i < 900 && (ways.busy || sim.starwake.great.busy); i++) sw.advance(1 / 60);
+    sim.starwake.wayBegins('${kind}');
+    for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.5; f.quaternion.copy(q); sw.aim.reset(q); sw.advance(1 / 60); } if (!ways.busy) throw new Error('over'); }`;
 /** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you; `boss` in the window it opens. */
 const ROUND = (what, k, t, boss = null) => `${DUEL_WITH(boss && `'${boss}'`)}
   if ('${boss}' !== 'null') sw.sim.starwake.road.windows.sort((a) => (a === '${boss}' ? -1 : 1));
@@ -340,6 +349,16 @@ const LAST_PASS = `${DUEL}
 const ROAD = `${DUEL}
   sw.sim.starwake.beaten(); for (let i = 0; i < 60 * 26; i++) { sw.sim.player.flight.throttle = 0.4; sw.advance(1 / 60); }
   if (!sw.sim.starwake.aboard) throw new Error('not aboard');`;
+
+/** Page code: the story's last sector (src/sim/voyageend.js), flown to the road out: the Gate broken open, the duel stopped at once, you aboard, the dead Gate about you, the beacons and the warp gate ahead. */
+const LAST_ROAD = `sw.progress.voyage = { heard: 20, done: 4 };
+  if (!sw.jumpToSector(6, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, gate: true, story: true }, sectorSeed: 4421 })) throw new Error('no last sector');
+  { const s = () => sw.sim; s().invincible = true; sw.advance(1); s().wearGate(5, true);
+    for (let i = 0; i < 4000 && s().starwake.waits; i++) { const b = s().boss; if (b) { b.dmg.hull = 0; b.dmg.staying.heat = 0; s().projectiles.spawn({ pos: (b.parts.find((p) => p.alive)?.flight.position ?? b.flight.position).clone(), vel: s().player.flight.velocity.clone(), damage: 1e6, owner: 'player', life: 0.1, radius: 2 }); } sw.advance(1 / 60); }
+    if (s().starwake.waits) throw new Error('the Gate never opened');
+    sw.advance(5); s().starwake.beaten();
+    for (let i = 0; i < 60 * 24 && s().starwake.ending.lit < 4; i++) { s().player.flight.throttle = 0.4; sw.advance(1 / 60); }
+    if (s().ship.id !== 'starwake') throw new Error('not aboard'); }`;
 
 /** Page code: your base with everything built, in a siege, at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`. */
 const ATTACKED = (eye, at, how = 'full') => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('${how}', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
@@ -440,6 +459,10 @@ export const SCENES = {
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
   starwakewreck: WRECK_SEWS, // the last duel among the dead Gate's pieces, its thread drawn tight
+  starwakejump: JUMPS(12), // …inside the jump: the tunnel over all the screen, it ahead of you, its wake running back past you
+  jumpround: JUMP_DOES('round', 2.4), // …and the long way round, twelve threads
+  jumpstair: JUMP_DOES('stair', 3), // …the winding stair
+  jumpremembers: JUMP_DOES('remembers', 3.4), // …the road remembers: both its rents, a boss in each
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
   starwakebreath: ROUND('breath', 4, 3.1), // the end of its road: the trail of a whole round, your violet self, its last breath hanging inside a constellation, its lines burning
   starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it
@@ -453,6 +476,7 @@ export const SCENES = {
   communionlight: COMMUNES(23.4, [14, 16, 18]), // …and its light at its height, from every eye through your ship
   starwakelast: LAST_PASS, // its last pass, a light on each side of it
   starwakeroad: ROAD, // you in it, the road's beacons lit
+  lastsectorroad: LAST_ROAD, // the story's last sector: you in it on the way out, past the dead Gate to its warp gate
   standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
   standofffires: STANDOFF(true),
   lastwatch: LASTWATCH, // the story's old guard close to, his star up
@@ -947,6 +971,12 @@ export const SCENES = {
       while (fight.broken.length < 9) fight.broken.push(fight.broken[0] ?? 'wall1');
       const at = new V().copy(${at}), to = fight.town.flight.position.clone(); to.lerp(fight.cruiser.flight.position, ${1 - down});
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`])),
+  // …and a siege of it as the most of them are up: raiders, two dropships, the cruiser and your base's ships, all before you.
+  overcairnfull: `if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = fight.way.clone().multiplyScalar(-420).add(new V(0, 120, 0)); sim.invincible = true;
+      const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && fight.landings.filter((k) => k.ship.alive && k.gone > 500).length >= 2;
+      for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
@@ -963,6 +993,16 @@ export const SCENES = {
       w.strain = 0; for (let i = 0; i < 60; i++) sw.advance(1 / 60); // (it opens in half a second)
       const s = w.sheet, at = new V(s.x, s.y + 14, s.z); f.position.set(s.x + 62 * s.nx, s.y + 24, s.z + 62 * s.nz); f.velocity.set(0, 0, 0);
       sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); }`,
+  // The wall of light of an attack on your base, its fight going on: from before it, so near that it fills the view, and the same with the wall taken away.
+  ...Object.fromEntries([['baseshield', ''], ['baseshieldbare', 'v.wall.up = false; v.wall.down = 1e9; sw.advance(0.5);']].map(([name, then]) => [name, `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, on = () => fight.vehicles.find((v) => v.wall?.up && v.next > 14); let v = null;
+      for (let t = 0; t < 1600 && !((v = on()) && fight.fliers.length >= 5); t++) { f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
+        for (const e of [...fight.fliers, ...fight.vehicles.filter((o) => on() || o.lead || o.wall || o.next < 40).map((o) => o.ship), ...fight.guns.guns.map((g) => g.ship), fight.stands.tower]) if (e.alive) { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; }
+        for (const o of fight.vehicles) if (o.wall) o.wall.strain = 0; else if (!o.lead && o.next > 40 && !on()) o.ship.alive = false; }
+      if (!v) throw new Error('no wall of light came: ' + fight.vehicles.map((o) => o.kind));
+      sw.advance(0.5); ${then}
+      const { sheet } = v.wall, at = new V(sheet.x, sheet.y + 14, sheet.z); f.position.set(sheet.x + 62 * sheet.nx, sheet.y + 24, sheet.z + 62 * sheet.nz); f.velocity.set(0, 0, 0);
+      sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); }`])),
   // A great rocket leaving in its steam, near by, as an arc gun strikes beyond it (render/heavyfire.js).
   groundheavy: `${SPACE('belt', 8)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(12);
     { const { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, all = () => sim.groundFight.armies.flatMap((a) => a.driven.list).filter((v) => v.ship.alive); let g = null, a = null;
@@ -1078,8 +1118,8 @@ export function builtPage() {
   return dist;
 }
 
-/** The game built again into `shots/<name>.html`, its functions with their own names unless `minify`; its path. */
-async function otherPage(name, { minify, plugins = [] }) {
+/** The game built again into `shots/<name>.html`, its functions with their own names unless `minify`, with esbuild `plugins`; its path. */
+export async function otherPage(name, { minify, plugins = [] }) {
   const { build } = await import('esbuild');
   const { outputFiles: [bundle] } = await build({
     entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify, write: false, target: 'es2022', external: ['three', 'three/addons/*'], plugins,
