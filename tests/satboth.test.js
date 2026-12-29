@@ -190,11 +190,13 @@ test('left alone it waits, then picks for itself: the heaviest vehicle that a gu
   const { sim, squad, fight } = squadAt(GREAT_SHOT.at[0] - 4), [a, b, c] = squad, id = [...fight.ships.own].find((o) => o.w)?.w.id ?? -9;
   const far = new Vector3(400, 0, 0);
   [a, b, c].forEach(({ ship }, i) => { ship.dmg.hull = ship.dmg.hullMax = 1e6 * (1 + (i === 1)); ship.flight.position.add(far.clone().setZ(i * 200)); });
+  const stood = [a, b, c].map(({ ship }) => ship.flight.position.clone());
   const all = () => { for (const { ship } of [a, b, c]) fight.takes(ship, id); };
   assert.equal(its(fly(sim, 4 + GREAT_SHOT.waits - 1, { each: all }), 'fires').length, 0, 'it waits for you first');
+  [a, b, c].forEach(({ ship }, i) => ship.flight.position.copy(stood[i])); // (apart again)
   const [shot] = its(fly(sim, 2, { each: all }), 'fires');
   assert.deepEqual([shot.own, shot.on], [true, 'vehicle']);
-  assert.ok(b.ship.dmg.hull < 1.01e6 && a.ship.dmg.hull === 1e6 && c.ship.dmg.hull === 1e6);
+  assert.ok(b.ship.dmg.hull < 1.01e6 && a.ship.dmg.hull > 0.99e6 && c.ship.dmg.hull > 0.99e6, `${[a, b, c].map(({ ship }) => ship.dmg.hull)}`); // (the base's own guns are at them meanwhile)
   assert.match(messageFor(shot, sim).news.text, /^CAIRN'S MARK · GREAT GUN HIT /);
   // hit by you, it is yours at once, whatever the base hits
   fly(sim, GREAT_SHOT.at[1] - GREAT_SHOT.at[0] - GREAT_SHOT.waits, { each: all });
