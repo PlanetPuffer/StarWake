@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun, walkerTests } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -236,8 +236,42 @@ test('a change to the ship kit runs the tests that have every kit ship drawn, ho
 });
 
 test('the import and run tests are run for any change, the kit’s with them for the kit', () => {
-  assert.deepEqual(alwaysRun(['docs/a.md']), ['tests/imports.test.js', 'tests/run.test.js']);
-  assert.deepEqual(alwaysRun(['src/render/kitship.js']), ['tests/imports.test.js', 'tests/run.test.js', 'tests/kitgame.test.js', 'tests/kitgpu.test.js']);
+  const none = () => '';
+  assert.deepEqual(alwaysRun(['docs/a.md'], none), ['tests/imports.test.js', 'tests/run.test.js']);
+  assert.deepEqual(alwaysRun(['src/render/kitship.js'], none), ['tests/imports.test.js', 'tests/run.test.js', 'tests/kitgame.test.js', 'tests/kitgpu.test.js']);
+});
+
+test('a change to what buildView calls, or to what that draws with, runs the warm-up test (#689)', () => {
+  const sources = {
+    'src/render/view.js': [
+      "import { rocks } from './rocks.js';",
+      "import { shapes } from './shapes.js';",
+      "import { plan } from '../gen/plan.js';",
+      "import { REACH } from '../sim/world.js';",
+      "import { elsewhere } from './elsewhere.js';",
+      'function* space() { yield rocks(REACH); }',
+      'export function* buildView() { yield* space(); plan(); [shapes].map((f) => f()); }',
+      'export function other() { return elsewhere(); }',
+    ].join('\n'),
+    'src/render/rocks.js': "import { grain } from './grain.js';\nimport { dice } from '../core/dice.js';",
+    'src/render/grain.js': '', 'src/render/shapes.js': '', 'src/render/elsewhere.js': '', 'src/gen/plan.js': '', 'src/sim/world.js': '',
+  };
+  const warm = (file) => alwaysRun([file], (path) => sources[path] ?? '').includes('tests/warmup.test.js');
+  for (const file of ['view', 'rocks', 'grain', 'shapes'].map((n) => `src/render/${n}.js`).concat('src/gen/plan.js')) assert.equal(warm(file), true, file);
+  for (const file of ['src/render/elsewhere.js', 'src/sim/world.js', 'src/core/dice.js', 'docs/a.md']) assert.equal(warm(file), false, file);
+});
+
+test('the quick tests that walk a changed table run before the nearer importers, past the time (#687)', () => {
+  const from = (names, more) => `import { ${names} } from '../src/sim/ai.js';\n${more}`;
+  const sources = {
+    'tests/list.test.js': from('ROLES', 'for (const r of Object.keys(ROLES)) r;'), 'tests/long.test.js': from('ROLES', 'Object.keys(ROLES);'),
+    'tests/row.test.js': from('ROLES', 'ROLES.a;'), 'tests/near.test.js': "import '../src/sim/near.js';", 'tests/call.test.js': from('f', 'f.map(1);'),
+  };
+  const names = [{ file: 'src/sim/ai.js', name: 'ROLES', table: true }, { file: 'src/sim/ai.js', name: 'f', table: false }];
+  const times = { 'tests/list.test.js': 1, 'tests/long.test.js': 30, 'tests/row.test.js': 1, 'tests/near.test.js': 1, 'tests/call.test.js': 1 };
+  const walked = walkerTests(sources, names, times);
+  assert.deepEqual(walked, ['tests/list.test.js']);
+  assert.equal(relatedTests(sources, ['src/sim/ai.js', 'src/sim/near.js'], [], times, [], walked).run[0], 'tests/list.test.js');
 });
 
 test('every test that makes a surface is run, before the others and past the time, the slow ones only named', async () => {
