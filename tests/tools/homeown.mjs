@@ -9,8 +9,7 @@
 // `average` is tests/handskit.js's, `weak` slower, on a level 2 ship, firing four tenths of the time; `--near` flies them as a pilot who comes back to the ark whenever over 600 off it.
 import { HANDS, PILOTS, shooter, squadronSim } from '../handskit.js';
 import { hullGap } from '../../src/sim/boss.js';
-import { ARK_PARTS } from '../../src/sim/capitalparts.js';
-import { LEVELS_MOST } from '../../src/sim/capitalstate.js';
+import { allLevels } from '../../src/sim/capitalstate.js';
 import { DT } from '../simkit.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
@@ -24,7 +23,7 @@ const seeds = Number(option('--seeds', 16)), from = Number(option('--from', 1)),
 const LEAVES = 600, BACK = 250; // `--near`: they turn back this far off the hull, and fight again this near it
 const LEVEL = { average: HANDS.average.level, weak: 2 };
 
-const GROWN = Object.fromEntries(ARK_PARTS.map((id) => [id, LEVELS_MOST[id]]));
+const GROWN = allLevels('bloom');
 
 /** The controls of pilot `hand` for `seed`. */
 function pilotOf(hand, seed) {

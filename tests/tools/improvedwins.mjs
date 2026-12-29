@@ -11,7 +11,7 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { LEVELS_MOST } from '../../src/sim/capitalstate.js';
+import { allLevels } from '../../src/sim/capitalstate.js';
 
 /**
  * The most battles more in 100 a fully improved ship may win, by side: a drift past what was measured fails. The owner, 2026-12-25,
@@ -31,7 +31,7 @@ export function tally(text) {
     const job = /^=== fleetwar (.*) \((.*)\) ===$/.exec(line);
     if (job) {
       const [, asked, end] = job, levels = /--levels (\{.*?\})/.exec(asked)?.[1];
-      which = levels === '{}' ? 'built' : levels === JSON.stringify(LEVELS_MOST) ? 'improved' : null;
+      which = levels === '{}' ? 'built' : levels === JSON.stringify(allLevels('compact')) ? 'improved' : null;
       const why = !end.startsWith('exit 0,') ? end : !which || /--(set|buy|sector) /.test(asked) ? 'flown otherwise' : seen.has(asked) ? 'here twice' : null;
       if (why) [which] = [null, refused.push(`${asked}: ${why}`)];
       seen.add(asked);
@@ -86,7 +86,7 @@ async function main() {
   for (let i = 0; i < args.length; i += 2) opts[args[i].slice(2)] = args[i + 1];
   if (opts.read) return judge(opts.read.split(',').map((f) => readFileSync(f, 'utf8')).join('\n'));
   const root = resolve(import.meta.dirname, '../..'), from = Number(opts.from ?? 1), seeds = Number(opts.seeds ?? 1152), sets = [];
-  for (const side of ['compact', 'hegemony']) for (const levels of [{}, LEVELS_MOST]) for (let at = from; at < from + seeds; at += LOT) {
+  for (const side of ['compact', 'hegemony']) for (const levels of [{}, allLevels(side)]) for (let at = from; at < from + seeds; at += LOT) {
     sets.push('--', '--hands', opts.hands ?? 'average', '--short', '--side', side, '--seeds', String(Math.min(LOT, from + seeds - at)), '--from', String(at), '--levels', JSON.stringify(levels));
   }
   const child = spawn(process.execPath, [join(root, 'scripts/remote.mjs'), 'fleetwar', ...(opts.branch ? ['--branch', opts.branch] : []), ...sets], { stdio: ['ignore', 'pipe', 'inherit'] });

@@ -9,13 +9,13 @@ import { buildCapitalMesh, setDark } from '../src/render/capital.js';
 import { growthOf } from '../src/render/hivegrowth.js';
 import { inOneGo } from '../src/core/steps.js';
 import { ARK_PARTS } from '../src/sim/capitalparts.js';
-import { LEVELS_MOST } from '../src/sim/capitalstate.js';
+import { LEVELS_MOST, allLevels } from '../src/sim/capitalstate.js';
 import { solidGap } from '../src/sim/solids.js';
 import { hullOf } from '../src/sim/boss.js';
 import { depthOf } from '../src/sim/landing.js';
 import { Vector3 } from 'three';
 
-const PLAN = CAPITAL_PLANS.hiveark, ALL = Object.fromEntries(ARK_PARTS.map((id) => [id, LEVELS_MOST[id]]));
+const PLAN = CAPITAL_PLANS.hiveark, ALL = allLevels('bloom');
 const grownNow = (levels, high) => inOneGo(growthOf(levels, high));
 const pieces = (levels, high = true) => { const g = grownNow(levels, high); return [...g.grown, ...g.lights]; };
 /** Each corner of `piece`. */

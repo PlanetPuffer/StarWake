@@ -13,6 +13,8 @@ export const FIX_PRICE = 800;
 export const IMPROVE_PRICES = Object.freeze([5000, 10000, 10000]);
 /** The improvements each part is sold, one after the other, for good. */
 export const LEVELS_MOST = Object.freeze({ bays: 3, defences: 3, engines: 3, decks: 3, sacs: 2, bladders: 1, gut: 2 });
+/** The levels of side `side`'s ship with all of it bought. */
+export const allLevels = (side) => Object.fromEntries(SHIP_PARTS[side].map((id) => [id, LEVELS_MOST[id]]));
 /** The ark grows a part a second time for a pilot of this rank with the Bloom, a Captain: it wins no wars. */
 export const ARK_RANK = RANK_TITLES.indexOf('Captain');
 /** The upgrades each side's ship alone is sold (capitalown.js), of no part of it, in the tab's order; a side with none has no entry. */
