@@ -70,8 +70,8 @@ test('whose fire it is decides it by where they fly; what nobody is known to hav
   assert.equal(bubbleTakes(boss, undefined), BUBBLE.takes);
   const from = (off) => bubbleTakes(boss, boss.flight.position.clone().add(new Vector3(0, 0, off)));
   assert.equal(from(BUBBLE.near), BUBBLE.takes);
-  assert.ok(from(560) < BUBBLE.takes && from(BUBBLE.most) < from(560), 'less from farther off');
-  assert.equal(from(BUBBLE.most), BUBBLE.takes * BUBBLE.far);
+  assert.ok(from(510) < BUBBLE.takes && from(BUBBLE.most) < from(510), 'less from farther off');
+  assert.ok(Math.abs(from(BUBBLE.most) - BUBBLE.takes * BUBBLE.far) < 1e-9);
   assert.equal(from(2000), from(BUBBLE.most), 'but never nothing');
   for (const c of coilsOf(boss)) c.alive = false;
   assert.equal(from(2000), 1, 'and all of it once the bubble is gone');
@@ -129,9 +129,9 @@ test('its arcs come faster in each phase, and none while its pulse swells or goe
   const laid = [1, 2, 3].map((phase) => {
     const { boss, hold } = met();
     Object.assign(boss, { phase });
-    let arcs = 0;
-    for (let i = 0; i < 40 / DT; i++) { boss.ai.brews = 0; arcs += did(hold(DT, LANE), 'arcs').length; }
-    return arcs;
+    let arcs = 0, awake = 0; // spent, it throws nothing
+    for (let i = 0; i < 40 / DT; i++) { boss.ai.brews = 0; arcs += did(hold(DT, LANE), 'arcs').length; awake += boss.ai.spent <= 0; }
+    return arcs / awake;
   });
   assert.ok(laid[0] < laid[1] && laid[1] < laid[2], laid.join());
   const { boss, hold } = met();
@@ -288,8 +288,8 @@ test('its bubble holds the ring, and its lane is inside it', () => {
   assert.ok(BUBBLE.radius > boss.radius);
 });
 
-test('two bolts at once for whoever keeps past its range, one for whoever does not', () => {
-  for (const [off, laid] of [[300, 1], [600, 2]]) {
+test('three bolts in a row for whoever keeps past its range, one for whoever does not', () => {
+  for (const [off, laid] of [[300, 1], [600, 3]]) {
     const { boss, hold } = met();
     Object.assign(boss.ai, { next: ROUNDS[0].at.findIndex((a) => a[1] === 'bolt'), wait: 0 });
     hold(DT, new Vector3(0, 40, off));

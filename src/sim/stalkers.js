@@ -38,11 +38,13 @@ const ROOM = 22;             // units: nobody of theirs may stand this near wher
 export const LEGS = Object.freeze({ holds: 0.28, limps: 0.55, hangs: 0.07, lies: 2 });
 const THICK = 1.7;           // units either side of a leg's bones a shot's way still meets it
 const FLAT = 1.35;           // of a crouch: how low it lies
-const BURNS = 30;            // s a whole hull lasts one that lies: those behind it are not held up for good, nor you to hunt it down
+export const BURNS = 30;     // s a whole hull lasts one that lies: those behind it are not held up for good, nor you to hunt it down
 
 const rigOf = (ship) => ATTACKERS[ship.plan.design].rig;
 /** What a stalker's `ai.walker` holds: its dials as the model takes them (`jet`, `tuck`, `low`), `burn` how hard its jets do, `lean` its nose up and `hang` its side down (radians), its `pace` (0 to 1), `air` whether it is off the ground, the legs `off` it and what each `took`, and `by` whom the last came off. */
 const walkerOf = () => ({ tuck: 1, low: 0, jet: 0, burn: 0, lean: 0, hang: 0, pace: 0, air: false, off: new Set(), took: [0, 0, 0, 0], by: null });
+/** What it goes at with so many legs `off`, of its pace. */
+export const paceOn = (off) => (off >= LEGS.lies ? 0 : off > 0 ? LEGS.limps : 1);
 /** Whether it lies where it is. */
 export const lies = (ship) => ship.ai.walker.off.size >= LEGS.lies;
 
@@ -229,7 +231,7 @@ export function createStalkers({ emit, ground, surface, tall, list, wallGone, on
     },
     /** How fast it goes, of its full pace, with `room` units to go before it must stand (0: at once), over `dt`; `speed`, its full pace. */
     pace(v, room, speed, dt) {
-      const { walker: w } = v, most = w.off.size > 0 ? LEGS.limps : 1, stops = Math.sqrt((2 * room) / (speed * STARTS));
+      const { walker: w } = v, most = paceOn(w.off.size), stops = Math.sqrt((2 * room) / (speed * STARTS));
       return (w.pace = toward(w.pace, Math.min(most, stops), dt / STARTS));
     },
   };

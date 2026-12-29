@@ -29,6 +29,11 @@ export function where(names) {
 export const PART_SECONDS = 240;
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
+/** What a file never timed counts as, in seconds. */
+const medianOf = (times) => {
+  const all = Object.values(times).map(lengthOf).sort((a, b) => a - b);
+  return all[Math.floor(all.length / 2)] ?? 1;
+};
 
 /**
  * What the shards run of `files`, as `[{ piece, seconds, known }]` by `times` (scripts/test-times.json: a file's seconds, or for a long
@@ -39,8 +44,7 @@ const sum = (list) => list.reduce((a, b) => a + b, 0);
  * that many times over, and a short file made long by it is flown in shares like one of samples.
  */
 function timed(files, times, grown = {}) {
-  const all = Object.values(times).map(lengthOf).sort((a, b) => a - b);
-  const median = all[Math.floor(all.length / 2)] ?? 1;
+  const median = medianOf(times);
   return files.flatMap((f) => {
     const t = times[f] ?? median, more = grown[f] ?? 1, known = f in times;
     if (Array.isArray(t)) return t.map(([from, seconds], i) => ({ piece: `${f}#${i ? from : 0}-${t[i + 1]?.[0] ?? ''}`, seconds: seconds * more, known }));
@@ -57,8 +61,15 @@ export const pieces = (files, times, grown) => timed(files, times, grown).map((p
 /** Of `files`, those whose samples the shards fly in shares: the last job runs each once more, whole, to ask its tests of all the runs. */
 export const sampled = (files, times, grown) => files.filter((f) => pieces([f], times, grown)[0].includes('~'));
 
-/** `{ file: now / then }` of the runs a file's samples ask: `now` as they were just counted, `then` scripts/test-runs.json. */
-export const grownOf = (now, then) => Object.fromEntries(Object.entries(now).filter(([f, n]) => n && then[f] && n !== then[f]).map(([f, n]) => [f, n / then[f]]));
+/**
+ * `{ file: now / then }` of the runs a file's samples ask: `now` as they were just counted, `then` scripts/test-runs.json. A file
+ * not in `times` has no `then`: each of its runs is reckoned as long as the slowest known, and it grows from the median it counts as.
+ */
+export function grownOf(now, then, times) {
+  const slowest = Math.max(0, ...Object.keys(then).filter((f) => f in times).map((f) => lengthOf(times[f]) / then[f])), median = medianOf(times);
+  const grown = ([f, n]) => (f in times ? n / then[f] : (n * slowest) / median);
+  return Object.fromEntries(Object.entries(now).filter(([f, n]) => n && (then[f] ? n !== then[f] : !(f in times) && slowest)).map((e) => [e[0], grown(e)]));
+}
 
 /** A piece's limit is this many times its usual time, and this many seconds at least. */
 export const LIMIT_TIMES = 10, LIMIT_LEAST = 180;

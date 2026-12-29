@@ -58,7 +58,7 @@ import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
 import { SATELLITE, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
-import { knownOf } from './sim/baseattack.js';
+import { begunAt, knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
@@ -482,7 +482,7 @@ function announceSector() {
 /**
  * The current sector of `r`, a run, made ready to be seen in steps while a jump is drawn (see jump.js). Its first step is
  * taken here: what opens with it (a raid's capital ship, a battle's fleets) is made ready with the rest. `known`: its
- * sim, made already, its music to come later.
+ * sim, made already, its music to come later. An attack on your base fought in two places has a view of the `other` with it, to be kept as `spare`: the first way over is then as smooth as the next.
  */
 function* makeSector(r, known = null) {
   const next = known ?? sectorSim(r);
@@ -497,7 +497,8 @@ function* makeSector(r, known = null) {
   next.step(FIXED_DT, handsOff(next.player.flight));
   yield;
   yield* warmUp(gfx, made);
-  return { run: r, sim: next, view: made };
+  const other = r.fight?.kind === 'both' && !r.both ? (yield* makeSector(crossLeg(r, next, next.baseFight.inSpace ? 'surface' : 'space'))).view : null;
+  return { run: r, sim: next, view: made, other };
 }
 
 /**
@@ -531,6 +532,7 @@ function arrive(made) {
   run = made.run;
   visit = null;
   show(made.sim, made.view, onBase(run) ? base : null);
+  spare = made.other;
   announceSector();
   const held = heldToTell(run, sim);
   if (held) hud.show(heldMessage(held));
@@ -1470,7 +1472,7 @@ function finishRun() {
   storage.set('lastRun', r.summary);
   autosave();
   if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
-  jump.drop((made) => made.view.dispose()); // pagehide can come during a jump: the sector it was off to is never reached
+  jump.drop((made) => { made.view.dispose(); made.other?.dispose(); }); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   endingPage.hide(); // …and on the story's last page before it
   if (takeoff) setTimeout(scrapAhead, 0, takeoff); // …and over your base on a visit
@@ -1535,12 +1537,12 @@ function readyBase(card, flown) {
   showVisit();
 }
 
-/** From that map to the fight, or back to the choices. */
-function goDefend() {
+/** From that map to the fight, begun at `first` where it is fought in both places, or back to the choices. */
+function goDefend(first) {
   const { card, flown } = defence;
   defence = null;
   visitScreen.hide();
-  takeRoute(card, flown);
+  takeRoute(card.fight.kind === 'both' ? begunAt(card, first) : card, flown);
 }
 function backToChoices() {
   defence = null;
@@ -1879,7 +1881,7 @@ function debugAirfield() {
 function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = sim.baseFight && !sim.baseFight.inSpace && !sim.baseFight.above ? 'both' : 'ground') {
   if (!sim.player.alive || !base) return;
   dropCrossing();
-  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), kind === 'space' ? 'space' : 'surface');
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;

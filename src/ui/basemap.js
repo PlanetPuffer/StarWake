@@ -3,7 +3,7 @@
 // (`onAct`), and the map is drawn again from the save that comes back. Mouse and keys.
 import { LANDINGS, PADS, SECTIONS, STRIP, STRIP_END, WALL, brink } from '../gen/baseplan.js';
 import { BASE_NAME, SHIP_PRICES, movesFor, placeOf, thingAt } from '../sim/base.js';
-import { VIEW, baseMapModel, nearest, shift, thingName } from './basemodel.js';
+import { BEGINS, VIEW, baseMapModel, nearest, shift, thingName } from './basemodel.js';
 import { scoreText } from './figures.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -155,7 +155,7 @@ const dots = (parent, level) => { for (let i = 0; i < level; i++) make('i', 'bm-
 
 /**
  * The map, made once and drawn into the dock on every redraw: `onAct(act)` does one act on the save (the dock is then
- * drawn again), `onRefused()` sounds for one that cannot be done, `onLeave()` leaves the tab, or takes off, and `onGo()` goes to defend it.
+ * drawn again), `onRefused()` sounds for one that cannot be done, `onLeave()` leaves the tab, or takes off, and `onGo(first)` goes to defend it, begun at `first`, 'ground' or 'space', if the attack is fought in both places.
  */
 export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {}, onGo = () => {} }) {
   const root = document.createElement('div');
@@ -164,7 +164,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
   let visit = null; // on a visit, or before you defend it, with no dock round it: `{ hull, foe }` (see show)
   let progress = null, readOnly = false, model = null, drag = null, dragged = false;
   let pointer = null, hold = null; // where the pointer last was on the screen, and the thing from the store that hangs at it
-  let kept = null, pick = null, row = null, move = null, ask = null, at = 's1'; // `at`: the map's one tab stop
+  let kept = null, pick = null, row = null, move = null, ask = null, at = 's1', first = 'ground'; // `at`: the map's one tab stop; `first`: where you begin (BEGINS)
   const ui = () => ({ pick, move, ask });
   /** What is off the ground or in hand (see basemodel.js). */
   const held = () => model.held;
@@ -228,7 +228,9 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     }
     side.querySelector('.bm-row.on')?.scrollIntoView?.({ block: 'nearest' }); // the list is longer than a short window
     if (panel.note) make('p', 'bm-note', side, panel.note);
-    if (visit) actButton(side, { act: { do: visit.foe ? 'go' : 'leave' }, label: visit.foe ? 'Go' : 'Take off', price: '', ok: true }, 'main leave');
+    const end = visit?.foe?.both ? make('div', 'bm-end', side) : side;
+    if (end !== side) begins(end);
+    if (visit) actButton(end, { act: { do: visit.foe ? 'go' : 'leave' }, label: visit.foe ? 'Go' : 'Take off', price: '', ok: true }, 'main leave');
     hold = null;
     if (model.held && placeOf(model.held) === 'store') {
       const { id } = thingAt(progress.base, model.held);
@@ -237,6 +239,19 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       make('span', null, hold, thingName(id));
       hang();
     }
+  }
+
+  /** Where you begin, a button for each place, one of them on. */
+  function begins(parent) {
+    const box = make('div', 'bm-first', parent);
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', BEGINS.title);
+    make('span', null, box, BEGINS.title);
+    for (const [place, label] of BEGINS.at) {
+      const b = actButton(box, { act: { do: 'begin', at: place }, label, price: '', ok: true }, place === first ? 'on' : '');
+      b.setAttribute('aria-pressed', String(place === first));
+    }
+    make('small', null, box, BEGINS.note);
   }
 
   /** The thing in hand put by the pointer; out of sight till there is one. */
@@ -322,7 +337,12 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       return;
     }
     if (act.do === 'go') {
-      onGo();
+      onGo(first);
+      return;
+    }
+    if (act.do === 'begin') {
+      first = act.at;
+      redraw();
       return;
     }
     if (readOnly) return;
@@ -570,8 +590,9 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       draw();
       restore();
     },
-    /** As it first opens: nothing picked. */
+    /** As it first opens: nothing picked, and you begin on the ground. */
     reset() {
+      first = 'ground';
       pick = row = move = ask = pointer = null;
       at = 's1';
     },

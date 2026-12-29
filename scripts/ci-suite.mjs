@@ -52,8 +52,8 @@ const counted = (path) => (existsSync(path) ? readFileSync(path, 'utf8').split('
 
 /** What the split and the limits are made by: the test files, their times and how much their samples have grown since. */
 async function plan() {
-  const list = files(), then = json(RUNS);
-  return { list, known: times(), grown: grownOf(await asked(list.filter((f) => then[f])), then) };
+  const list = files(), then = json(RUNS), known = times();
+  return { list, known, grown: grownOf(await asked(list.filter((f) => then[f] || !(f in known))), then, known) };
 }
 
 /** `text` as the message of a GitHub annotation: shown on the run's page and, a failure's, by `npm run test:queue -- --remote`, as the job ends. */

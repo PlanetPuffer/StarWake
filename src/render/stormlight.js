@@ -1,17 +1,21 @@
 // What a Storm Fort throws, drawn (docs/superpowers/specs/2026-12-25-storm-fort-design.md): its darts on their wires, the
-// gas it lays and the lightning that runs down it, its balls of lightning; its walls and its surge are stormwalls.js's, its bubble stormbubble.js's. All of the light is one draw of quads whose
+// gas it lays and the lightning that runs down it, its chains, its balls of lightning; its walls and its surge are stormwalls.js's, its bubble stormbubble.js's. All of the light is one draw of quads whose
 // buffers are made once, laid anew each frame from the sim's own state (sim/stormfortfight.js) and turned to the eye by the
 // shader; a dart is a model of the ship kit's. Nothing it draws covers the screen, and a bolt flashes once.
 import * as THREE from 'three';
 import { CROWN_HEADS, SPIRE_HEAD, UNIT, dart } from '../gen/warships/stormfort.js';
 import { createKit } from '../gen/shipkit/kit.js';
-import { BALL, BUBBLE, PULSE, SPEAR } from '../sim/stormfortfight.js';
+import { BALL, BUBBLE, PULSE, SPEAR, headOf } from '../sim/stormfortfight.js';
+import { CHAIN } from '../sim/stormchain.js';
+import { THUNDER } from '../sim/stormcloud.js';
 import { gunPoint } from '../sim/pivots.js';
 import { assembleKitShip } from './kitship.js';
 import { createStormBubble } from './stormbubble.js';
+import { createStormCloud } from './stormcloud.js';
+import { relit } from './stormfortview.js';
 import { createStormWalls } from './stormwalls.js';
 
-const QUADS = 4000;
+const QUADS = 8000;
 const WAY = 48;        // a jet of gas is this many straight pieces…
 const FINE = 2, KINKS = WAY * 2 ** FINE; // …each kinked into 4 by the lightning down it…
 const FORKS = 7, TWIG = 16, TWIGS = 2, SPRIG = 8; // …which forks: so many off it, of so many pieces, each with twigs of its own
@@ -19,15 +23,15 @@ const FORK_POINTS = (TWIG + 1) + TWIGS * (SPRIG + 1), POINTS = KINKS + 1 + FORKS
 const BOLTS = 6;       // struck and still seen at once
 const WIRE = 20;
 const WAVES = 10;
-const POOL = 15;       // the gas gathers this wide where it ends
+const POOL = 15, CATCHES = 24; // the gas gathers this wide where it ends, a chain's, that takes whoever is near it
 const KEEP_HEADS = [...CROWN_HEADS, SPIRE_HEAD];
 const BLAST = 60;      // puffs of gas in a pulse
 const BALL_LOOK = 7;   // half as wide as a ball of lightning is drawn
 const EASE = 0.14;     // with flashes reduced a bolt takes this long to come up
-const HAZE = [0.62, 0.76, 1], GAS = [0.55, 0.68, 0.9];
+const HAZE = [0.62, 0.76, 1], GAS = [0.55, 0.68, 0.9], LAID = [0.16, 0.42, 1.25];
 const THIN = 0.12;     // gas and glows are this faint right before the eye
 const FLIES = 0.6, STUCK = 0.3; // a dart in the air, and in a ship, which is far smaller than it, as much of the size it has in its gun
-const RIBBON = 0, GLOW = 1, PUFF = 2, JET = 3;
+const RIBBON = 0, GLOW = 1, PUFF = 2, JET = 3, WAY_LAID = 3.5; // (a jet, but bluer: a way through the cloud, that is not to be taken for the lightning)
 
 const vertexShader = /* glsl */`
 attribute vec3 along; attribute vec4 shape; attribute vec2 size; // shape: across, up (a ribbon's: how far along it), its kind, its light; size: half as wide (world units), and the most pixels a ribbon's thread takes
@@ -50,7 +54,10 @@ void main() {
     if (shape.z < 0.5) {
       vShape.w *= min(1.0, 0.35 + wide / (dot1 * 0.5));
       wide = min(dot1 * size.y * uFine, max(wide, dot1 * 0.42)) * 9.0;
-    } else wide = max(wide, dot1 * 2.0);
+    } else { // gas you are in or right by is thin air, and never wider than a rope: near the eye its quads would be sheets
+      wide = max(min(wide, 0.07 * max(-p.z, 0.0)), dot1 * 2.0);
+      vShape.w *= smoothstep(6.0, 36.0, -p.z);
+    }
     if (l > 1e-6) p.xyz += across / l * shape.x * wide;
   }
   gl_Position = projectionMatrix * p;
@@ -64,7 +71,9 @@ void main() {
   float light = vShape.w;
   if (vShape.z > 2.5) { // a jet of gas, seen by its puffs, that run along it
     float fall = 1.0 - abs(vShape.x), c = n(vec2(vShape.y * 0.16 - uTime * 5.0, vShape.x * 1.6 + 3.0)) * 0.6 + n(vec2(vShape.y * 0.5 - uTime * 9.0, vShape.x * 3.5)) * 0.4;
-    gl_FragColor = vec4(${vec(GAS)} * fall * fall * (0.25 + 1.1 * smoothstep(0.3, 0.75, c)) * light, 1.0);
+    float rope = 0.0; // …and wound of three strands
+    for (int k = 0; k < 3; k++) { float s = vShape.x - 0.55 * sin(vShape.y * 0.055 + float(k) * 2.094 - uTime * 1.6); rope += exp(-s * s * 26.0); }
+    gl_FragColor = vec4(mix(${vec(GAS)}, ${vec(LAID)}, step(3.2, vShape.z)) * (fall * fall * (0.2 + 0.9 * smoothstep(0.3, 0.75, c)) + 0.6 * rope * min(1.0, 3.0 * fall) * (0.3 + 0.9 * c)) * light, 1.0);
     return;
   }
   float r = vShape.z < 0.5 ? abs(vShape.x) : length(vShape.xy);
@@ -148,13 +157,17 @@ function strikeShape(way, seed, out) {
   }
 }
 
+const PIECE = 12, CRACKS = 32; // a limb's piece of the Thunderhead's: its gas, and its lightning, in so many
+const BEADS = 4;        // sparks running along each of a chain's threads
+const VENTS = 90;       // puffs of gas as it vents
+
 const lessMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 /** What the Storm Fort throws, under `scene`; `calm()`: whether flashes are to be reduced, for someone who asked for less motion. */
 export function createStormLight(scene, { calm = () => lessMotion?.matches === true } = {}) {
   let mesh = null, quads = 0; // made as the first Storm Fort comes
   const at = { pos: null, along: null, shape: null, size: null };
-  const way = new Float32Array((WAY + 1) * 3), wire = new Float32Array((WIRE + 1) * 3);
+  const way = new Float32Array((WAY + 1) * 3), wire = new Float32Array((WIRE + 1) * 3), piece = new Float32Array((CRACKS + 10) * 3);
   const struck = Array.from({ length: BOLTS }, () => ({ bolt: null, points: new Float32Array(POINTS * 3) }));
   let nextStruck = 0;
   const darts = [];
@@ -267,9 +280,9 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     ribbon(wire, 0, 8, 0.07, light, { most: 1.5 });
   }
 
-  /** Bolt or arc `b`: its gas on its way and where it ends, its coil's head as it charges; then its lightning, once. */
+  /** Bolt, arc or chain `b`: its gas on its way and where it ends, its coil's head as it charges; then its lightning, once. */
   function bolt(b, time) {
-    const seed = b.serial * 13 + 1, before = -b.t, laid = b.of.grow + b.hold;
+    const seed = b.serial * 13 + 1, before = -b.t, laid = b.of.grow + b.hold, chained = b.of === CHAIN, pool = chained ? CATCHES : POOL;
     if (before > laid) return; // the last phase's second waits its turn
     if (!b.to) {
       const grown = Math.min(1, (laid - before) / (0.6 * b.of.grow)), held = Math.max(0, 1 - before / b.hold), n = Math.max(1, Math.round(WAY * grown));
@@ -278,8 +291,8 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       ribbon(way, 0, n, 0.06, 0.12 + 0.5 * held, { most: 1.2 });
       glow(b.from, 12 + 14 * held, 0.5 + 0.8 * held);
       if (grown === 1) for (let i = 0; i < 4; i++) { // where it will strike
-        _p.set(rnd(seed, 200 + i) - 0.5, rnd(seed, 210 + i) - 0.5, rnd(seed, 220 + i) - 0.5).multiplyScalar(POOL * 0.8).add(b.mark);
-        glow(_p, POOL * (0.7 + 0.5 * held), 0.35 + 0.3 * held, i / 4);
+        _p.set(rnd(seed, 200 + i) - 0.5, rnd(seed, 210 + i) - 0.5, rnd(seed, 220 + i) - 0.5).multiplyScalar(pool * 0.8).add(b.mark);
+        glow(_p, pool * (0.7 + 0.5 * held), (0.35 + 0.3 * held) * (chained ? 0.4 : 1), i / 4);
       }
       return;
     }
@@ -301,6 +314,46 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     glow(b.from, 26, 1.1 * light);
     glow(b.to, 30, 1.2 * light);
     glow(b.to, 11, 1.2 * light);
+  }
+
+  /** Where chain `c` runs on to from its end: threads of gas feeling their way from ship to ship and rock to rock, brighter till it strikes; then its lightning. */
+  function chain(c, time, placeOf) {
+    const lit = c.to !== null, held = Math.max(0, Math.min(1, 1 + c.t / c.hold)), soft = calm();
+    const light = lit ? Math.max(0, 1 - c.t / CHAIN.fades) ** 1.6 * (soft ? 0.6 * Math.min(1, c.t / EASE) : 1) : 0;
+    _y.copy(c.end);
+    for (let i = 0; i < c.n; i++) {
+      const { at, who } = c.links[i], seed = c.serial * 17 + i;
+      _p.copy(who && !lit ? placeOf(who).position : at);
+      if (lit) {
+        _y.toArray(piece, 0);
+        _p.toArray(piece, CRACKS * 3);
+        kink(piece, 0, CRACKS, 0.17, seed);
+        ribbon(piece, 0, CRACKS, 0.6, light * (0.9 + 0.5 * rnd(seed, 3)), { most: 3.4 });
+        fork(piece, 6 + Math.floor(rnd(seed, 7) * 18), CRACKS + 1, 8, _y.distanceTo(_p) * 0.35, seed + 5);
+        ribbon(piece, CRACKS + 1, 8, 0.25, (u) => light * 0.5 * (1 - u), { wide1: 0.05, most: 1.6 });
+        glow(_p, 24, light);
+        if (who) for (let k = 0; k < 4; k++) crawl(_p, 4, seed * 4 + k + Math.floor(time * (soft ? 3 : 9)) * 5, 0.8 * light);
+      } else {
+        const come = Math.min(1, Math.max(0, (c.t + CHAIN.grow + c.hold) / 0.4 - 0.7 * i)); // one after another
+        const loose = Math.min(5, 0.08 * _y.distanceTo(_p)); // to you at its end there is no way to go
+        for (let k = 0; k <= PIECE; k++) {
+          const u = k / PIECE, sway = loose * Math.min(1, u * 4, (1 - u) * 4);
+          _a.copy(_y).lerp(_p, u * come);
+          _a.x += sway * Math.sin(u * 9 + time * 3.1 + seed); _a.y += sway * Math.sin(u * 7 - time * 2.7 + i * 2); _a.z += sway * Math.cos(u * 8 + time * 2.3 + i * 3);
+          _a.toArray(piece, k * 3);
+        }
+        ribbon(piece, 0, PIECE, 5 + 2 * held, come * (0.9 + 0.9 * held), { kind: WAY_LAID });
+        ribbon(piece, 0, PIECE, 0.4, come * (0.45 + 0.55 * held), { most: 2.4 });
+        for (let k = 0; k < BEADS; k++) { // sparks that run along it, the way its lightning will
+          const u = (time * (0.9 + 0.8 * held) + k / BEADS) % 1, n = Math.min(PIECE - 1, Math.floor(u * PIECE));
+          _a.fromArray(piece, n * 3).lerp(_b.fromArray(piece, n * 3 + 3), u * PIECE - n);
+          glow(_a, 5 + 3 * held, come * (0.7 + 0.5 * held) * Math.min(1, u * 8, (1 - u) * 8));
+        }
+        glow(_p, 13 + 7 * held, come * (0.35 + 0.5 * held)); // and crawl over whom it has found
+        for (let k = 0; k < 3; k++) crawl(_p, 2.6, seed * 4 + k + Math.floor(time * (soft ? 3 : 8)) * 5, come * (0.35 + 0.5 * held));
+      }
+      _y.copy(_p);
+    }
   }
 
   /** Ball of lightning `o`: gas with lightning caught in it, shedding some behind it. */
@@ -329,7 +382,63 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     }
   }
 
-  const bubble = createStormBubble(scene, { calm });
+  /** Strike `s` of the Thunderhead: the gas on each of its ways, brighter and tighter till it strikes; then its lightning, once. */
+  function strike(boss, s, time, lag) {
+    const t = s.t - lag, big = s.great ? 1.7 : 1;
+    if (t < 0) {
+      const come = Math.min(1, (t + s.tell) / 0.3), near = Math.max(0, 1 + t / Math.min(1, s.tell)), last = Math.min(1, s.tell), beat = 0.8 + (calm() ? 0 : 0.2 * Math.sin(14 * (t + s.tell) + 11 * near * near * last + s.serial)); // quickening over its last second
+      for (let i = 0; i < s.n; i++) {
+        const [a, b] = s.limbs[i], tip = i % 4 === 3 && !s.great ? 0.5 : 1;
+        for (let k = 0; k <= PIECE; k++) {
+          const u = k / PIECE, hold = Math.min(1, u * 4, (1 - u) * 4), sway = 5 * big * hold;
+          _a.copy(a).lerp(b, u);
+          _a.x += sway * Math.sin(u * 9 + time * 2.1 + s.serial + i); _a.y += sway * Math.sin(u * 7 - time * 1.7 + i * 2); _a.z += sway * Math.cos(u * 8 + time * 1.3 + i * 3);
+          _a.toArray(piece, k * 3);
+        }
+        ribbon(piece, 0, PIECE, big * (7 + 3 * near), come * tip * (0.7 + 1.2 * near), { kind: WAY_LAID });
+        ribbon(piece, 0, PIECE, 0.12 * big, come * tip * beat * (0.12 + 0.55 * near * near), { most: 1.2 + near });
+      }
+      if (s.part) { headOf(boss, s.part, _p); glow(_p, 14 + 26 * near, 0.6 + 0.9 * near); }
+      else for (const h of KEEP_HEADS) glow(_p.fromArray(h).applyQuaternion(boss.flight.quaternion).add(boss.flight.position), (s.great ? 12 : 7) + 16 * near, 0.35 + 0.6 * near);
+      return;
+    }
+    const soft = calm(), light = Math.max(0, 1 - t / s.fades) ** 1.6 * (soft ? 0.6 * Math.min(1, t / EASE) : 1);
+    if (light <= 0.004) return;
+    for (let i = 0; i < s.n; i++) {
+      const [a, b] = s.limbs[i], seed = s.serial * 31 + i;
+      a.toArray(piece, 0);
+      b.toArray(piece, CRACKS * 3);
+      kink(piece, 0, CRACKS, 0.2, seed);
+      ribbon(piece, 0, CRACKS, 0.7 * big, light * (0.9 + 0.5 * rnd(seed, 3)), { most: 3.6 * big });
+      fork(piece, 4 + Math.floor(rnd(seed, 7) * 22), CRACKS + 1, 8, a.distanceTo(b) * 0.4, seed + 5);
+      ribbon(piece, CRACKS + 1, 8, 0.3 * big, (u) => light * 0.6 * (1 - u), { wide1: 0.05, most: 1.8 * big });
+      glow(a, s.great ? 15 : 22, (s.great ? 0.3 : 0.5) * light);
+    }
+  }
+
+  /** `boss` is spent: its coils cold, and each lit again in its turn (stormfortview.js) with a flare to be seen from afar. */
+  function relights(boss) {
+    let nth = 0;
+    for (const p of boss.parts) if (p.role === 'stormcoil') {
+      const lit = relit(boss, ++nth);
+      if (!p.alive || lit <= 0) continue;
+      headOf(boss, p, _p);
+      glow(_p, 14 + 34 * lit, 0.3 + 1.1 * lit * (calm() ? 0.5 : 1));
+    }
+  }
+
+  /** All its gas let go of, `t` seconds in: off its rim and its keep, out and away as the cloud takes it. */
+  function venting(boss, s, t) {
+    if (t >= THUNDER.vent + 1) return;
+    for (let i = 0; i < VENTS; i++) {
+      const since = t - 1.9 * rnd(s.serial, i), u = since / 2.1;
+      if (u <= 0 || u >= 1) continue;
+      const a = i * 2.39996, up = rnd(s.serial, i + 200) - 0.5, out = 215 + 330 * u * (0.5 + 0.5 * rnd(s.serial, i + 100));
+      glow(_p.set(Math.cos(a) * out, up * (30 + 330 * u), Math.sin(a) * out).add(boss.flight.position), 34 + 90 * u, 0.5 * Math.min(1, u * 6) * (1 - u), rnd(s.serial, i + 300));
+    }
+  }
+
+  const bubble = createStormBubble(scene, { calm }), cloud = createStormCloud(scene, { calm });
   const walls = createStormWalls(scene, { glow, kink, ribbon, rnd, calm });
 
   return {
@@ -339,6 +448,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       for (const d of darts) if (d) d.object.visible = false;
       quads = 0;
       bubble.sync(storm, sim.time - lag, lag);
+      cloud.sync(storm, time, lag);
       if (!storm) {
         walls.sync(null);
         if (mesh) mesh.visible = false;
@@ -347,7 +457,14 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       if (!mesh) build();
       for (let i = 0; i < storm.ai.spears.length; i++) spear(storm, storm.ai.spears[i], i, time, lag, placeOf);
       for (const b of storm.ai.bolts) bolt(b, time);
+      for (const c of storm.ai.chains) { bolt(c, time); chain(c, time, placeOf); }
       sim.ordnance.forEachActive((o) => { if (o.ball) ball(o, time, lag); });
+      const { thunder } = storm.ai;
+      if (thunder) {
+        venting(storm, thunder, thunder.t - lag);
+        for (const s of thunder.strikes) strike(storm, s, time, lag);
+        if (storm.ai.spent > 0) relights(storm);
+      }
       walls.sync(storm, time, lag);
       if (storm.ai.pulse) pulse(storm, storm.ai.pulse.t - lag, storm.ai.pulse.serial);
       mesh.visible = quads > 0;
@@ -372,6 +489,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       model?.geometry.dispose();
       walls.dispose();
       bubble.dispose();
+      cloud.dispose();
       if (!mesh) return;
       scene.remove(mesh);
       mesh.geometry.dispose();

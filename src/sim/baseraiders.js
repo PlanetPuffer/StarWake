@@ -26,6 +26,12 @@ const FIRST = 4, SOON = Object.freeze([0.8, 2.2]); // s: the first of them after
 const BESIDE = Object.freeze({ dropships: 2, cruiser: 2, off: 55, ahead: 30, reach: 460, early: 0.4 }); // so many fly beside the dropships and by the cruiser, so far off to a side of theirs and ahead; they go for whoever comes within `reach` of it; and only a dropship with less than this of its way behind it is sent any
 const COMES = Object.freeze({ far: [900, 1150], high: [120, 420], aside: 350 }); // the others: this far out along the way they come, over it and to a side
 
+/** `e` has the hull of one that fights over the planet and pays as it does, below too once it has come after you: `by`, whom it flies beside. */
+export function asRaider(e, by = null) {
+  e.raider = { beside: by, leavesYou: false, paysShare: RAIDER_PAY };
+  for (const k of ['hull', 'hullMax', 'shield', 'shieldMax']) e.dmg[k] *= RAIDER_HULL;
+}
+
 /** `sim`; `mix`: the roles that navy flies; `size`; `way`, `across`, `out`: which way they come from, across that and up from the planet; `fly(role, count, { from, to })`; `dropships()`: those on their way, `[{ ship, gone, long }]`; `cruiser()`: theirs, or null; `ours()`: how many of the base's ships are up and fight, none that rises or goes home hurt (baseshipsup.js `up`). */
 export function createRaiders({ sim, rng, mix, size, way, across, out, fly, dropships, cruiser, ours }) {
   const { least, most } = RAIDERS_UP[size], fliers = [], heavies = mix.filter(([role]) => HEAVIES[role]).map(([role]) => [role, HEAVIES[role]]), all = heavies.reduce((n, [, p]) => n + p, 0), heavy = heavies.map(([role, p]) => [role, p / all]);
@@ -54,9 +60,8 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
   /** `e` is one of them, beside `by` or on its own. */
   function fit(e, by) {
     e.ai.power = RAIDER_FIRE * sim.difficulty.damage;
-    e.raider = { beside: by, leavesYou: false, paysShare: RAIDER_PAY };
     e.salvo = RAIDER_SALVOS[e.role] ?? null;
-    for (const k of ['hull', 'hullMax', 'shield', 'shieldMax']) e.dmg[k] *= RAIDER_HULL;
+    asRaider(e, by);
   }
   /** The next group, beside `by` or on its own, `room` of it at most: a heavy ship if none is up. */
   function send(by, room) {

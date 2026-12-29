@@ -18,8 +18,6 @@ export const ABOVE = Object.freeze({
 });
 /** s its shot takes from its gun to the ground, by design: the Bombard's shell, the Vigil's light. */
 export const FLIES = Object.freeze({ bombard: 1.7, vigil: 0.25 });
-/** How many dropships of the attack's force it stands for, as in space. */
-export const ABOVE_WORTH = 2;
 /** With nothing left to mark it aims at the town, here. */
 const TOWN = Object.freeze([0, 150]);
 const KINDS = Object.freeze(['gun', 'generator', 'building']); // what it marks, in turn
