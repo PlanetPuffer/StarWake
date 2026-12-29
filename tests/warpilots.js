@@ -39,8 +39,8 @@ export function warrior({ wander, lag, cone, reach }, seed, plan = 'all') {
       if (!kind || plan === 'none' || (plan === 'stands' && kind !== 'stand') || (plan === 'vehicles' && kind !== 'vehicle') || (plan === 'fliers' && kind !== 'flier' && kind !== 'dropship')) return Infinity;
       const d = dist(e);
       if (kind === 'flier') return d * (d < NEAR || plan === 'fliers' ? WANT.near : WANT.flier);
-      const u = at.u(e.flight.position.x, e.flight.position.z);
-      return d * WANT[kind] * (u > beyond && kind !== 'dropship' ? WANT.past : 1);
+      const u = at.u(e.flight.position.x, e.flight.position.z), near = high && kind !== 'dropship' ? Math.max(50, d - HIGH.floor) : d; // (from so high all that stands on the ground is far off: by the low hand's count they would leave it for whoever flies)
+      return near * WANT[kind] * (u > beyond && kind !== 'dropship' ? WANT.past : 1);
     }
     if (foe && (!foe.alive || !targetable(foe) || worth(foe) === Infinity)) [foe, away] = [null, 0];
     if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && worth(e) < (foe ? KEEP * worth(foe) : Infinity)) foe = e;
