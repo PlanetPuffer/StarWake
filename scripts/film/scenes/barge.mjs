@@ -5,7 +5,7 @@
 import { boss, f, inShip, key, point, sim, steer, sw, v } from '../kit.js';
 
 const SEED = 19; // a belt, its star far off
-let b, t, from, swerves, gone; // the barge, seconds into the scene, and what a scene keeps
+let b, t, from, swerves, found, gone; // the barge, seconds into the scene, and what a scene keeps
 const at = () => b.flight.position;
 /** Her heading, level: how a place beside her is told. */
 const turned = (p) => { const n = v(0, 0, -1).applyQuaternion(b.flight.quaternion); return p.applyAxisAngle(v(0, 1, 0), Math.atan2(-n.x, -n.z)); };
@@ -31,10 +31,14 @@ function meet(place, { scrap = false, wait = 1e9 } = {}) {
   key('Space', false);
   f.boost = 100;
   point(at());
-  t = 0; from = null; swerves = false;
+  t = 0; from = null; swerves = found = false;
 }
-/** You at `place` beside her, till her line finds you: then where you are, for it to meet. */
-const stay = (place) => { if (b.ai.grip.held) return; if (b.ai.grip.mode === 'rest') { f.position.copy(by(...place)); f.velocity.copy(b.flight.velocity); } else f.velocity.set(0, 0, 0); };
+/** You at `place` beside her, till her line finds you: then where you are, for it to meet, and still there as it lets you go. */
+const stay = (place) => {
+  found ||= b.ai.grip.mode !== 'rest';
+  if (found) f.velocity.set(0, 0, 0);
+  else { f.position.copy(by(...place)); f.velocity.copy(b.flight.velocity); }
+};
 /** Beside your ship and a little behind it, `side` of it: you near on one side of the picture, her emitter far on the other, the whole of her beam between. */
 const both = (side, back = 26, up = 8, out = 21) => {
   const e = emitter().flight.position.clone().sub(f.position).normalize(), eye = f.position.clone().addScaledVector(e, -back).addScaledVector(v(-e.z, 0, e.x).normalize(), side * out).add(v(0, up, 0));
@@ -65,7 +69,7 @@ export const SCENES = {
   bow: whole('THE PRISON BARGE: a prison ship the rogues took over', 3.5, () => by(520 - 30 * t, 200, -900 + 20 * t)),
   side: whole('Two blocks of cells, a yard between, three drums of rockets', 3, () => by(-820, 260 - 10 * t, 60 - 60 * t)),
   stern: whole('The holding beam stands on a tower, over her own decks', 3, () => by(330 - 30 * t, 380, 820 - 20 * t), () => by(40, 160, 260)),
-  ahead: caught('THE HOLDING BEAM: a cold line finds you, stops, then holds you. Off her bow...', [120, 230, -640], 4.8, 1),
+  ahead: caught('THE HOLDING BEAM: a cold line finds you, stops, then holds you. Off her bow...', [-160, 400, -640], 4.8, 1),
   beside: caught('...off her side...', [700, 120, 40], 4.4, -1),
   behind: caught('...and astern: out of its own mouth, all the way to your ship', [60, 140, 900], 4.4, 1),
   leans: caught('Her own hull in the way? It does not fire. She rolls till it can see you', [-660, 0, 100], 6.5, -1, { lean: true }),
