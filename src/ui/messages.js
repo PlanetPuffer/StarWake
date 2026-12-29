@@ -80,6 +80,7 @@ export const SWARM_SAYS = Object.freeze({
   twoLeft: ["THAT'S ONE · ITS DRONES ARE ALL GONE", 'ONE DOWN, AND NONE LEFT TO RAM · TWO TO GO', 'FIRST ONE GONE · TWO STILL GIVE THE ORDERS'],
   one4: ["THAT'S THREE · ONE LEFT, AND IT HAS THEM ALL", 'THREE DOWN · THE LAST ONE HAS THE REST', 'ONE LEFT · IT HAS ALL OF THEM, AND THROWS SOME'],
   two4: ["THAT'S TWO · TWO LEFT · SOME WILL RAM", 'TWO DOWN, TWO TO GO · WATCH FOR RAMMERS', 'HALF OF THEM GONE · THE REST REGROUP'],
+  bare4: ['ANOTHER DOWN · IT HAD NONE LEFT TO RAM', 'ONE FEWER · ITS SQUAD WAS SPENT', 'THAT ONE IS GONE, ITS DRONES WITH IT'],
   one: ["THAT'S TWO · A FEW MORE WILL RAM · ONE LEFT", 'TWO DOWN · THE LAST ONE HAS THEM ALL NOW', 'ONE LEFT · IT HAS ALL OF THEM, AND THROWS SOME'],
   three: ["THAT'S THREE · THEY'RE GOING DARK", 'THREE DOWN · THE LIGHTS ARE GOING OUT', "THAT'S THE THIRD · THEY'VE STOPPED"],
   wakes: ["WAIT · ONE MORE JUST LIT UP · IT HAS ALL THE REST", "IT'S NOT OVER · A FOURTH, A BIG ONE · IT'S CALLING THEM", 'HOLD ON · A FOURTH WAS HIDING · THEY ANSWER TO IT'],
@@ -873,7 +874,7 @@ export function messageFor(ev, sim) {
       if (ev.what === 'comes') return ev.mate ? onMate(ev, sim, 'RAM') : null;
       if (ev.what === 'wakes') return swarmSays('wakes', sim, 'bad');
       if (ev.what === 'more') return swarmSays('more', sim, 'bad');
-      if (ev.what === 'fell' && ev.of === 4) return swarmSays({ 3: 'two', 2: 'two4', 1: 'one4' }[ev.left], sim, 'good');
+      if (ev.what === 'fell' && ev.of === 4) return swarmSays(ev.rams ? { 3: 'two', 2: 'two4', 1: 'one4' }[ev.left] : 'bare4', sim, 'good');
       if (ev.what === 'fell') return swarmSays(ev.left === 0 ? 'three' : `${ev.left === 2 ? 'two' : 'one'}${ev.rams ? '' : 'Left'}`, sim, 'good');
       if (ev.what === 'change' && ev.shape === 'drill' && !ev.first) return ev.mate ? onMate(ev, sim, 'DRILL') : ev.fresh ? swarmSays('drill', sim, 'bad') : null;
       return ev.what === 'change' && ev.first ? swarmSays({ defend: 'cover', ship: 'ship' }[ev.shape] ?? (sim.swarm?.plan === 'four' ? 'orders4' : 'orders'), sim) : null;

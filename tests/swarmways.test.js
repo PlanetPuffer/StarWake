@@ -153,10 +153,40 @@ test('the three: a third more drones come in to the last, half as the second fal
   assert.ok(gathered > more, `${gathered} of them with it`);
 });
 
-test('of the four, those left are sealed a while as one falls', () => {
+test('of the four, each squad has a ring of its own, the fourth too', () => {
   const sim = swarmSim(6, 8, 'droneswarm', 'four'), s = sim.swarm;
   sim.invincible = true;
-  fell(sim, 1);
+  s.begin('guns');
+  for (let t = 0; t < SWARM.form[0] + 2; t += DT) sim.step(DT, controls(sim));
+  const spread = [0, 1, 2, 3].map((w) => {
+    const off = [];
+    for (let i = 0; i < s.N; i++) if (s.state[i] === 1 && s.wing[i] === w) off.push(s.at.distanceTo(new Vector3(s.px[i], s.py[i], s.pz[i])));
+    off.sort((a, b) => a - b);
+    return off[Math.floor(off.length * 0.9)] - off[Math.floor(off.length * 0.1)];
+  });
+  for (const v of spread) assert.ok(v < 14, spread.map((x) => x.toFixed(0)).join());
+});
+
+test('the last two down at one blow are the end: nobody comes in to one that has fallen, and nothing says one is left', () => {
+  for (const [way, first] of [['three', [0]], ['four', [0, 1]]]) {
+    const sim = swarmSim(6, 8, 'droneswarm', way), s = sim.swarm, after = [];
+    sim.invincible = true;
+    for (const w of first) fell(sim, w);
+    sim.drainEvents();
+    for (const c of s.commands) c.ship.alive = false;
+    for (let t = 0; t < 2; t += DT) { sim.step(DT, controls(sim)); after.push(...sim.drainEvents().filter((e) => e.type === 'swarm').map((e) => e.what)); }
+    assert.ok(s.done, way);
+    assert.ok(!after.includes('more') && !after.includes('fell') && after.includes('lightsOut'), `${way}: ${after}`);
+  }
+});
+
+test('of the four, those left are sealed a while as one falls, and it is shown', () => {
+  const sim = swarmSim(6, 8, 'droneswarm', 'four'), s = sim.swarm;
+  sim.invincible = true;
+  sim.drainEvents();
+  s.commands[1].ship.alive = false;
+  sim.step(DT, controls(sim));
+  assert.equal(sim.drainEvents().filter((e) => e.type === 'bossSeal').length, 3);
   for (const w of [0, 2, 3]) assert.ok(s.commands[w].ship.dmg.staying.seal > SWARM.braced.four.shuts - 0.5);
 });
 

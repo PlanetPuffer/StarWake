@@ -25,7 +25,7 @@ const _p = new Vector3();
 export function createLaunchShip(N, position, quaternion, side) {
   const hull = hullOf({ boxes: SOLIDS }), way = new Vector3(0, 0, -1).applyQuaternion(quaternion);
   const flight = { position: position.clone(), quaternion: quaternion.clone(), velocity: way.clone().multiplyScalar(LAUNCH.crawl) };
-  const cells = Array.from({ length: N }, (_, i) => { // drone i is the command drone's whose rack it hangs in (i % 3), a rack's from its bow end
+  const cells = Array.from({ length: N }, (_, i) => { // drone i hangs in rack i % 3 (with three command drones, its own one's), a rack's from its bow end
     const wing = i % 3, of = Math.ceil((N - wing) / 3), rack = CELLS / 3;
     return cellOf(wing * rack + Math.floor((Math.floor(i / 3) * rack) / of));
   });

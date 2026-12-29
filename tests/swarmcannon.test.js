@@ -178,6 +178,39 @@ test('it is for your squadmates too, and a burst takes all of yours near it', ()
   assert.ok(hurt > 0, 'a wingman is caught in one');
 });
 
+test('one meant for you bursts by a wingman in its way: neither of you is safe behind the other', () => {
+  const sim = squadronSim({ number: 8, wing: 4, mates: 4, seed: 4 }), p = sim.player;
+  sim.invincible = true;
+  sim.swarmWay = 'surprise';
+  sim.spawnBoss(p.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
+  const t = third({ sim }), { s } = t;
+  built(t);
+  t.beside(260);
+  const at = p.flight.position.clone(), [mate, ...rest] = sim.wing;
+  let lost = 0;
+  const step = () => {
+    p.flight.position.copy(at);
+    p.flight.velocity.set(0, 0, 0);
+    const line = s.ship.act === 'cannon' ? s.ship.pivot : s.at;
+    mate.flight.position.copy(line).sub(at).setLength(110).add(at).add(new Vector3(0, 25, 0)); // 25 off its line
+    mate.flight.velocity.set(0, 0, 0);
+    rest.forEach((w, m) => { w.flight.position.copy(at).add(new Vector3(0, 900 + 60 * m, 0)); w.flight.velocity.set(0, 0, 0); });
+    mate.dmg.hull = mate.dmg.hullMax;
+    const had = mate.dmg.hull + mate.dmg.shield;
+    s.ship.small = 0;
+    t.step({ throttle: 0 });
+    if (s.shells.length || s.ship.act === 'cannon') lost += Math.max(0, had - mate.dmg.hull - mate.dmg.shield);
+  };
+  for (let n = 0; n < 12 && !(s.ship.act === 'cannon' && s.ship.meant === p); n++) {
+    Object.assign(s.ship, { act: null, turns: 0, reload: 0 });
+    for (let k = 0; k < 60 && !s.ship.act; k++) step();
+  }
+  assert.equal(s.ship.meant, p);
+  lost = 0;
+  for (let k = 0; k < 12 / DT && (s.ship.act === 'cannon' || s.shells.length); k++) step();
+  assert.ok(lost > 2 * C.damage * sim.difficulty.damage, `the wingman lost ${lost.toFixed(0)}`);
+});
+
 test('DRONE CANNON under the reticle for you, in the comms for a wingman; and it is the first thing the ship does, then one in three', () => {
   const t = third(), { s, sim } = t, acts = [];
   built(t);
