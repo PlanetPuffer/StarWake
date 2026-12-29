@@ -7160,6 +7160,28 @@ export const SCENARIOS = {
       ];
     },
   },
+  'convoy-look': {
+    describe: "an escort's convoy, near, from beside it as you start, and far, over a dark, a bright and a red sky at High and (dark) Low; then two of it shot up, and one as it is lost (SKY=dark for one sky)",
+    sheet: { columns: 3, kb: 900 },
+    steps: ({ side }) => {
+      const only = process.env.SKY?.split(',') ?? Object.keys(SKIES);
+      // Beside freighter `n`, `x` to its right, `y` over it and `z` behind it, looking at `to` in the same frame, all else gone.
+      const by = (n, [x, y, z], to = [0, 0, 0]) => ({ call: `(() => { const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, ship = sim.freighters[${n}]; for (const e of sim.enemies) e.alive = false; for (const a of sim.asteroids) if (a.pos.y > -5000) a.pos.y -= 9000; sim.phaseTimer = Infinity;
+        const at = (p) => new V(...p).applyQuaternion(ship.flight.quaternion).add(ship.flight.position), M = sw.gfx.camera.matrix.constructor;
+        for (let k = 0; k < 20; k++) { f.position.copy(at([${x}, ${y}, ${z}])); f.velocity.set(0, 0, 0); f.throttle = 0; f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at([${to}]), new V(0, 1, 0))); sw.aim.reset(f.quaternion); sw.advance(1 / 60); }
+        return sim.freighters.map((s) => s.plan.design + ' ' + s.radius.toFixed(2)).join(', '); })()` });
+      const into = (seed) => [{ call: JUMP(5, `{ boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'escort', wing: 0 }, sectorSeed: ${seed} }`, 'starwake.sim.freighters.length === 3') }, FRAMES(300)];
+      const hull = (share) => ({ call: `(() => { starwake.sim.freighters.forEach((s, i) => { if (i < 2) { s.dmg.shield = 0; s.dmg.hull = s.dmg.hullMax * ${share}; } }); starwake.advance(1 / 30); return 'ok'; })()` });
+      const views = (name) => [by(0, [-26, 11, -24], [0, 0, 2]), { shot: `${name}-near` }, by(0, [-110, 16, 10], [0, 0, 34]), { shot: `${name}-beside` }, by(0, [-330, 60, 150], [0, 0, 34]), { shot: `${name}-far` }];
+      return [
+        ...launchRun(side, 5), ...invincible,
+        ...only.flatMap((sky) => [...into(SKIES[sky]), ...views(sky)]),
+        ...[55, 35, 15].flatMap((share) => [hull(share / 100), FRAMES(24), by(0, [-24, 15, 20]), { shot: `hurt-${share}-lead` }, by(1, [-24, 15, 20]), { shot: `hurt-${share}-second` }]),
+        by(0, [-30, 15, 24]), { call: `starwake.sim.wakeWreck(starwake.sim.freighters[0]) ?? 'ok'` }, FRAMES(20), { shot: 'lost' }, FRAMES(70), { shot: 'lost-later' },
+        ...into(SKIES.dark), { call: `starwake.gfx.setQuality('low') ?? 'ok'` }, ...views('low').slice(0, 4),
+      ];
+    },
+  },
   'surface-gate': {
     describe: "a boss-less sector's surface (L): the ground targets down, the sector clear, its gate open over the ground",
     steps: ({ side, sector }) => [

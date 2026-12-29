@@ -32,12 +32,12 @@ const drawn = [];
 /** buildShipMesh's, let go once the test is over: a ship that is drawn keeps its geometry from being freed. */
 const shipOf = (...args) => { drawn.push(buildShipMesh(...args)); return drawn.at(-1); };
 afterEach(() => { for (const mesh of drawn.splice(0)) mesh.userData.dispose(); });
-const PARTS = Object.values(CARRIED), UNPLANNED = ['dropship', 'tender', 'oldguard', ...PARTS]; // no side's look shapes their plans
+const PARTS = Object.values(CARRIED), UNPLANNED = ['dropship', 'tender', 'oldguard', 'freighter', ...PARTS]; // no side's look shapes their plans
 const every = function* () { for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (const alt of layoutsOf(role)) yield { role, side, alt, name: `${role} ${side}${alt ? ', its other layout' : ''}` }; };
 const planOf = (role, side, seed = 3, bounty = 1) => (role === 'lander' ? planLander(createRng(seed), side) : UNPLANNED.includes(role) ? planShip(createRng(seed), role) : planSideShip(createRng(seed), role, side, { bounty }));
 const HOST = Object.fromEntries(Object.entries(CARRIED).map(([host, part]) => [part, host]));
 /** A paint of `role`'s, a part's its host's. */
-const paletteOf = (seed, side, role) => (role === 'lander' ? DROPSHIP_PAINTS[side] : role === 'oldguard' ? oldGuardPalette() : role === 'tender' ? pickPalette(createRng(seed), 'raider', role) : pickSidePalette(createRng(seed), side, HOST[role] ?? role));
+const paletteOf = (seed, side, role) => (role === 'lander' ? DROPSHIP_PAINTS[side] : role === 'freighter' ? wornPalette(createRng(seed), 'compact', true) : role === 'oldguard' ? oldGuardPalette() : role === 'tender' ? pickPalette(createRng(seed), 'raider', role) : pickSidePalette(createRng(seed), side, HOST[role] ?? role));
 const triangles = (b) => b.geometry.attributes.position.count / 3 + (b.flames ? b.flames.index.count / 3 : 0);
 const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
@@ -50,6 +50,7 @@ const MOST = {
   courier: [4544, 2032],
   dart: [2944, 1052],
   dropship: [7962, 3540],
+  freighter: [14600, 6500],
   frigate: [4852, 2852],
   grazer: [4634, 2466],
   gunboat: [5132, 2476],
