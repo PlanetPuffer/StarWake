@@ -47,7 +47,39 @@ test('what stands on a hull is drawn in its own paint, at a base and in a battle
   for (const id of ['compact crawler', 'hegemony crawler', 'compact stalker', 'hegemony stalker']) for (const slot of Object.values(MOUNT)) assert.ok(!new Set(drawn(id).slot.array).has(SLOTS.indexOf(slot)), `${id}: ${slot}`);
 });
 
-test("it is painted as its kind is, and its side's colour lies across it twice, over the stern and over the bow, on a tenth of its hull or more", () => {
+// The forms on a small hull: at a base the siege gun stands on the tank's, in a battle on one as long as the heavy.
+const SMALL = new Set(['tank', 'flaktank', 'rack', 'siegegun', 'field-flaktank', 'field-rack']);
+/** What is seen of `id` from the `[across, up, depth, which end]` of its drawing: the shares of it that are `of(slot, z)` 1 and 2. */
+function seen(id, [u, v, d, near], of) {
+  const { position, slot } = drawn(id), pixels = new Map(), S = 0.2;
+  for (let i = 0; i < slot.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((j) => [position.getX(i + j), position.getY(i + j), position.getZ(i + j)]), det = (b[u] - a[u]) * (c[v] - a[v]) - (c[u] - a[u]) * (b[v] - a[v]);
+    if (Math.abs(det) < 1e-9) continue;
+    for (let x = Math.ceil(Math.min(a[u], b[u], c[u]) / S); x <= Math.max(a[u], b[u], c[u]) / S; x++) for (let y = Math.ceil(Math.min(a[v], b[v], c[v]) / S); y <= Math.max(a[v], b[v], c[v]) / S; y++) {
+      const l = ((x * S - a[u]) * (c[v] - a[v]) - (c[u] - a[u]) * (y * S - a[v])) / det, m = ((b[u] - a[u]) * (y * S - a[v]) - (x * S - a[u]) * (b[v] - a[v])) / det;
+      if (l < 0 || m < 0 || l + m > 1) continue;
+      const at = (n) => a[n] + l * (b[n] - a[n]) + m * (c[n] - a[n]), depth = near * at(d), key = `${x},${y}`;
+      if (!(pixels.get(key)?.[0] >= depth)) pixels.set(key, [depth, of(slot.getX(i), at(2))]);
+    }
+  }
+  return [1, 2].map((k) => [...pixels.values()].filter((p) => p[1] === k).length / pixels.size);
+}
+const FRONT = [0, 1, 2, -1], STERN = [0, 1, 2, 1], SIDE = [2, 1, 0, 1], ABOVE = [0, 2, 1, 1];
+
+test("a small hull is plainly its navy's grey or white: from the front, a side and above its side's colour in bands is a quarter of what is seen of it at the most", () => {
+  for (const { side, kind, form, id } of FORMS.filter((f) => SMALL.has(f.form))) {
+    const { weapon, band } = vehiclePaint(side, kind), theirs = new Set(Object.entries(MOUNT).filter(([own]) => weapon[own] === band.color).map(([, s]) => SLOTS.indexOf(s)));
+    const [stern, wide, bow, thin] = ATTACKERS[id].bands, of = (n, z) => (theirs.has(n) ? 2 : n <= SLOTS.indexOf('patch') && (Math.abs(z - stern) < wide || Math.abs(z - bow) < thin) ? 1 : 0);
+    for (const [name, view] of Object.entries({ FRONT, STERN, SIDE, ABOVE })) {
+      const [banded, mounted] = seen(id, view, of), shown = `${side} ${form} from ${name}: ${banded.toFixed(2)} in bands, ${mounted.toFixed(2)} on its mount`;
+      assert.ok(banded < 0.25, shown);
+      if (name !== 'STERN') assert.ok(banded + mounted < 0.35, shown); // (a flak tank's mount is in the colour too, and from behind it is the most of it)
+      if (name === 'ABOVE') assert.ok(banded > 0.05, shown);
+    }
+  }
+});
+
+test("it is painted as its kind is, and its side's colour lies across it twice, over the stern and over the bow", () => {
   let moving = 0;
   for (const { side, kind, form, id } of FORMS) {
     const mesh = buildShipMesh(planVehicle(createRng(1), side, form), { ...VEHICLE_PAINTS[side] }, { ground: true }), found = [];
@@ -57,7 +89,8 @@ test("it is painted as its kind is, and its side's colour lies across it twice, 
     assert.ok(stern > 0 && bow < 0 && wide > thin && thin > 0 && uWhole.value === 1, `${id}: ${uBand.value.toArray()}`);
     assert.ok(side === 'compact' ? uMark.value.b > 2 * uMark.value.r : uMark.value.r > 2 * uMark.value.b, `${id}: whose it is`);
     // What it is told to paint them: its own hull, its own weapon, and the light they give off.
-    const [{ uPaint, uShare }] = found, { hull: own, weapon, band: { give } } = vehiclePaint(side, kind), at = (name) => SLOTS.indexOf(name), is = (name, hex) => assert.equal(uPaint.value[at(name)].getHex(), hex, `${id} ${name}`);
+    const [{ uPaint, uShare }] = found, { hull: own, weapon, band: { color, lit, give } } = vehiclePaint(side, kind, SMALL.has(form)), at = (name) => SLOTS.indexOf(name), is = (name, hex) => assert.equal(uPaint.value[at(name)].getHex(), hex, `${id} ${name}`);
+    assert.ok(uMark.value.equals(new Color(color).multiplyScalar(lit)), `${id}: its band's light`); // narrow or broad, as its hull is
     is('body', own.body); is('patch', own.patch); is('accent', own.accent);
     for (const part of ['body', 'patch', 'accent']) is(MOUNT[part], weapon[part]);
     if (weapon.vein) is(MOUNT.vein, weapon.vein);
@@ -81,7 +114,7 @@ test("it is painted as its kind is, and its side's colour lies across it twice, 
       all += area;
       [[stern, wide], [bow, thin]].forEach(([at, half], i) => { const in_ = Math.min(hi, at + half) - Math.max(lo, at - half); if (in_ > 0) over[i] += area * Math.min(1, in_ / Math.max(1e-6, hi - lo)); });
     }
-    assert.ok(over[0] / all > 0.1 && over[1] / all > 0.03, `${id}: ${over.map((x) => (x / all).toFixed(3))}`);
+    assert.ok(over[0] / all > (SMALL.has(form) ? 0.03 : 0.1) && over[1] / all > (SMALL.has(form) ? 0.015 : 0.03), `${id}: ${over.map((x) => (x / all).toFixed(3))}`);
     mesh.userData.dispose?.();
   }
   assert.ok(moving > 50, `${moving} pieces of fans and tracks in a band`);

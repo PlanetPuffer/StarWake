@@ -239,7 +239,7 @@ const LONG_BOXES = [[0, 2.8, 0, 9.0, 2.2, 17], [0, 5.2, 11.6, 2.4, 0.8, 3.0]];
 
 /** Their hulls and the mounts on them, as breakers.js has the Hegemony's. Square at its corners, it is met a little farther out than half its length (8.6): the sphere is as full of it as theirs is. */
 export const LANCES = Object.freeze({
-  hulls: { light: { draw: body(LIGHT), foot: 3.0, reach: 9.2, swings: 2.6, bands: [5.8, 1.9, -6.4, 0.75] }, heavy: { draw: body(HEAVY), foot: 4.0, reach: 14, swings: 2.6, light: trackerAt(HEAVY.light, HEAVY.lightSize), bands: [9, 2.6, -9.6, 1.2] } },
+  hulls: { light: { draw: body(LIGHT), foot: 3.0, reach: 9.2, swings: 2.6, bands: [5.8, 0.95, -6.4, 0.55] }, heavy: { draw: body(HEAVY), foot: 4.0, reach: 14, swings: 2.6, light: trackerAt(HEAVY.light, HEAVY.lightSize), bands: [9, 2.6, -9.6, 1.2] } },
   mounts: {
     shield: { hull: 'heavy', draw: shield, gun: [0, HEAVY.D + 3, RING], muzzles: [] },
     greatrockets: { hull: 'heavy', draw: greatrockets, gun: [0, RAILS.y, RAILS.z], muzzles: railMuzzles('compact'), plates: LAMPS },
@@ -250,8 +250,8 @@ export const LANCES = Object.freeze({
     flaktank: { draw: flaktank, abreast: 2, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: FLAK.hand.flatMap(([out, up]) => [1, -1].map((s) => [s * (FLAK.arm + out), FLAK.gun[1] + up, FLAK.tip])) },
   },
   fields: {
-    flaktank: { hull: { draw: body({ ...FIELD.flaktank, ring: 1.0 }), foot: 3.0, swings: 2.6, bands: [4.8, 1.6, -5, 0.65] }, size: 0.72, by: [1, 1, 1], to: [-0.94, -0.68], reach: 7.2, long: 5.1, wide: 4.6 },
-    rack: { hull: { draw: body(FIELD.rack), foot: 3.0, swings: 2.6, bands: [5.4, 1.8, -5.4, 0.75] }, size: 1.12, by: [1.57, 1.03, 1.12], to: [0.3, 0], reach: 9.8, long: 8.8, wide: 8.5 },
+    flaktank: { hull: { draw: body({ ...FIELD.flaktank, ring: 1.0 }), foot: 3.0, swings: 2.6, bands: [4.8, 0.8, -5, 0.45] }, size: 0.72, by: [1, 1, 1], to: [-0.94, -0.68], reach: 7.2, long: 5.1, wide: 4.6 },
+    rack: { hull: { draw: body(FIELD.rack), foot: 3.0, swings: 2.6, bands: [5.4, 0.9, -5.4, 0.55] }, size: 1.12, by: [1.57, 1.03, 1.12], to: [0.3, 0], reach: 9.8, long: 8.8, wide: 8.5 },
     siegegun: { hull: { draw: body(FIELD.siegegun), foot: 3.0, swings: 2.6, bands: [8.6, 2.3, -8.6, 0.9] }, size: 1.18, by: [1.18, 1.18, 1.18], reach: 14, long: 13.9, wide: 7.6, mount: { draw: siegegun(SIEGE_LONG), gun: SIEGE_LONG.hinge, lift: SIEGE.lift, tip: SIEGE_LONG.tip, plates: SIEGE_LONG.coils },
       boxes: [[0, 2.4, 0, 7.4, 2.0, 13.9], [0, 5.4, 7.3, 2.6, 1.9, 3.4], [0, 6.85, -0.6, 1.75, 1.75, 11.8]], moves: { lifts: [SIEGE.rest, SIEGE.lift, 0.3, 1] } },
     shield: { hull: longHull(cells, RING - 3.7), by: [1, 1, 1], to: [0, -3.7], ahead: 3.7, reach: 17.5, long: 17, wide: 9.0, boxes: [...LONG_BOXES, [0, 7.4, RING - 3.7, 3.5, 3.1, 3.5]] },

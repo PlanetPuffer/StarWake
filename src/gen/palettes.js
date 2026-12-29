@@ -186,7 +186,7 @@ export const VEHICLE_PAINTS = Object.freeze({
  * kind and the same in both navies: its body (null: its side's colour, on the one with hardly any hull to show it), second plates and tips, the
  * light in it (`vein`, else its side's) and how much of the tips' paint is given off as light (`shine`). A tank's is all its navy's. None is near blue or orange.
  */
-const BANDS = Object.freeze({ compact: Object.freeze({ color: 0x1f6fe0, lit: 1.5, give: VEHICLE_PAINTS.compact.give }), hegemony: Object.freeze({ color: 0xff6a10, lit: 2.5, give: 0.46 }) });
+const BANDS = Object.freeze({ compact: Object.freeze({ color: 0x1f6fe0, lit: 1.5, give: VEHICLE_PAINTS.compact.give }), hegemony: Object.freeze({ color: 0xff6a10, lit: 2.5, give: 0.46, narrow: Object.freeze({ lit: 1.6, give: 0.74 }) }) });
 const HULLS = Object.freeze({
   compact: { all: [0xd3d9de, 0x8d9bab, 0x343d4a], flaktank: [0x9dabb9, 0x66747f, 0x2a323c], siegegun: [0xb9c0c8, 0x7f8b98, 0x2f3742], heavy: [0xc6cdd4, 0x39434f, 0x262e38] },
   hegemony: { all: [0x85888d, 0x5f646c, 0x33373f], flaktank: [0x6b6e74, 0x4c5057, 0x26282d], siegegun: [0x777a80, 0x55595f, 0x2b2e34], heavy: [0x7b7e84, 0x2e3137, 0x202227] },
@@ -201,11 +201,12 @@ const WEAPONS = Object.freeze({
   arcgun: { body: 0x3a3a4e, patch: 0x262635, accent: 0x7650f0, vein: 0xa06aff, shine: 0.85 },
 });
 const HEAVY = new Set(['shield', 'greatrockets', 'arcgun']);
-/** What `side`'s vehicle of `kind` is painted over its navy's own (VEHICLE_PAINTS): `{ hull, weapon, band }`; null for one that is all its navy's (a stalker, a command crawler, a bunker). */
-export function vehiclePaint(side, kind) {
+/** What `side`'s vehicle of `kind`, its bands `narrow` or broad, is painted over its navy's own (VEHICLE_PAINTS): `{ hull, weapon, band }`; null for one that is all its navy's (a stalker, a command crawler, a bunker). */
+export function vehiclePaint(side, kind, narrow = false) {
   if (!Object.hasOwn(WEAPONS, kind)) return null;
   const of = HULLS[side], [body, patch, dark] = of[kind] ?? (HEAVY.has(kind) ? of.heavy : of.all), { color } = BANDS[side], weapon = WEAPONS[kind];
-  return { hull: { body, patch, dark, accent: dark }, weapon: weapon ? { ...weapon, body: weapon.body ?? color } : { body, patch, accent: color }, band: BANDS[side] };
+  const band = narrow ? { ...BANDS[side], ...BANDS[side].narrow } : BANDS[side];
+  return { hull: { body, patch, dark, accent: dark }, weapon: weapon ? { ...weapon, body: weapon.body ?? color } : { body, patch, accent: color }, band };
 }
 /** The paint of one of `side`'s in a battle on the ground: its navy's, as at a base. What its kind wears over that is its look's (render/groundlook.js). */
 export const fieldPaint = (side) => ({ ...VEHICLE_PAINTS[side] });
