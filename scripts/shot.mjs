@@ -1,5 +1,6 @@
 // `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]
 //                  [--port N] [--hour H] [--gpu] [--fonts] [--sheet] [--before dir]`   (`npm run shot -- --list` names the scenarios)
+// `npm run shot -- --check [scenario ...]`
 //
 // A look at the game without a browser of your own: builds dist/ if it is stale, serves it on a free port (from 5290;
 // never 5173, 5182 or 5183, which are the owner's), drives the installed Chrome headless with a fresh profile (no saved
@@ -16,6 +17,12 @@
 //
 // `--hour H`: the hour at your base, 0 to 24, which stands still (noon unless given).
 //
+// `--check [scenario ...]` (none named: all of them) is for faults, not for looks: each scenario is played through with
+// no picture taken, on the real GPU, in up to three browsers side by side, each at one at a time, and a scenario is given
+// five minutes. It
+// ends with those that threw a page error, wrote `console.error` (a refused web font is none) or did not reach their
+// state; exit code 1 if there is any.
+//
 // Determinism: `--seed N` seeds Math.random, restarted at the moment the run launches, and the loop is paused and driven
 // in fixed steps, so the sector, its waves and its look repeat: two runs of boss and route gave byte-identical PNGs.
 // Not repeatable: the ship's paint behind the title (drawn before the seed applies), and anything wall-clock timed that
@@ -27,12 +34,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LIMIT, keeper, startChrome, within } from './chrome.mjs';
+import { LIMIT, Stalled, keeper, startChrome, within } from './chrome.mjs';
 import { SCENARIOS } from './shot-scenarios.mjs';
-import { SHEET, USAGE, findChrome, holdHour, imageStats, isStale, parseArgs, pickPort, seededRandomSource, sheetLayout, sheetTries } from './shot-lib.mjs';
+import { SHEET, USAGE, checkReport, findChrome, holdHour, imageStats, isBlockedFont, isStale, parseArgs, pickPort, seededRandomSource, sheetLayout, sheetTries } from './shot-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist', 'starwake.html');
+const CHECK_BROWSERS = 3, CHECK_SECONDS = 300; // --check: browsers side by side, and what one scenario may take
 const STEP_TIMEOUT = 20000, BOOT_TIMEOUT = 60000; // the title stands over your whole base: drawn by software on a busy machine, that takes a while
 
 const run = (cmd, args, opts = {}) => new Promise((ok, fail) => {
@@ -122,6 +130,95 @@ async function writeSheet(browser, { shots, before, size, file, says, columns, k
   writeFileSync(file, Buffer.from(jpeg, 'base64'));
 }
 
+/** The game booted in a context of its own of `browser`, at `port`: `{ context, page, problems }`, `problems` growing as the page complains. */
+async function openGame(browser, opts, seed, port, problems = []) {
+  const context = await browser.newContext({ viewport: opts.size, deviceScaleFactor: 1, serviceWorkers: 'block' });
+  // three.js comes from a CDN in the page's import map: serve it from node_modules so a shot needs no network.
+  await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', (route) => {
+    const rel = new URL(route.request().url()).pathname.replace('/npm/three@0.170.0/', '');
+    const file = join(root, 'node_modules', 'three', rel);
+    return existsSync(file) ? route.fulfill({ path: file, contentType: 'text/javascript' }) : route.abort();
+  });
+  // The page's web fonts (Google Fonts) are refused too, so a shot looks the same online or off, and never waits on the network.
+  if (!opts.fonts) await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort());
+  await context.addInitScript(seededRandomSource(seed));
+  await context.addInitScript(holdHour(opts.hour));
+  await context.addInitScript(`window.__shotSeed = ${seed};`);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !isBlockedFont(m.text(), m.location().url)) problems.push(`console: ${m.text()}`); });
+  await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.starwake?.sim, null, { timeout: BOOT_TIMEOUT });
+  const gl = await page.evaluate(() => {
+    const g = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
+    if (!g) return null;
+    const x = g.getExtension('WEBGL_debug_renderer_info');
+    return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'WebGL';
+  });
+  if (!gl) throw new Error('this Chrome has no WebGL headless; try --gpu, or set CHROME to another browser');
+  return { context, page, problems, gl };
+}
+
+/** The scenario's steps on `page`; a step that fails says which it was and what the page last said. */
+async function play(page, scenario, opts, seed, ctx, problems) {
+  for (const step of scenario.steps({ side: opts.side, seed, sector: opts.sector })) {
+    try {
+      await within(LIMIT.set, 'the step', doStep(page, step, ctx));
+    } catch (e) { // the same error, so that a browser that failed is still known for one
+      const [first, ...rest] = e.message.split('\n'); // (of a browser's failing only the first line is told)
+      const said = problems.length && !ctx.check ? `; page said: ${problems.slice(-3).join(' | ').replaceAll('\n', ' ')}` : '';
+      e.message = [`at step ${JSON.stringify(step).slice(0, 200)}: ${first}${said}`, ...rest].join('\n');
+      throw e;
+    }
+  }
+}
+
+/** `--check`: each of `names` played through, `CHECK_BROWSERS` side by side, each with its own server and saves; `{ name, problems, failed, seconds }`. */
+async function check(names, opts, seed, saveDir, servers) {
+  const queue = [...names], results = [];
+  const ports = [];
+  for (let i = 0; i < Math.min(CHECK_BROWSERS, names.length); i++) {
+    const saves = join(saveDir, String(i));
+    const port = await pickPort(portIsFree, ports.length ? ports.at(-1) + 1 : undefined);
+    servers.push(await startServer(port, saves));
+    ports.push(port);
+  }
+  await Promise.all(ports.map(async (port, i) => {
+    let chrome = null;
+    const drop = async () => { const old = chrome; chrome = null; old?.kill(); await old?.end(); };
+    for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
+      const from = Date.now();
+      let problems, failed;
+      for (let again = false; ; again = true) {
+        problems = [];
+        failed = undefined;
+        let game = null, gone = false;
+        try {
+          rmSync(join(saveDir, String(i)), { recursive: true, force: true }); // no scenario finds another's saves
+          chrome ??= await startChrome(); // on the real GPU: nothing is compared, and software takes ten times as long
+          await within(CHECK_SECONDS, 'the scenario', (async () => {
+            game = await openGame(chrome.browser, opts, seed, port, problems);
+            await play(game.page, SCENARIOS[name], opts, seed, { check: true }, problems);
+            await game.page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); // what the last step broke is said by now
+          })());
+          await within(LIMIT.close, 'the page to close', game.context.close());
+        } catch (e) {
+          gone = !chrome?.browser.isConnected() || /crashed|has been closed/.test(e.message);
+          failed = e.message.split('\n')[0];
+          if (gone || e instanceof Stalled) await drop(); // else the next scenario has the same browser
+          else await game?.context.close().catch(drop);
+        }
+        if (!gone || again) break;
+      }
+      const seconds = (Date.now() - from) / 1000;
+      results.push({ name, problems, failed, seconds });
+      console.log(`${results.length}/${names.length} ${name} ${seconds.toFixed(0)} s${failed || problems.length ? ' FAILED' : ''}`);
+    }
+    await drop();
+  }));
+  return results.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
+}
+
 async function doStep(page, step, ctx) {
   if (step.click) await page.click(step.click, { timeout: STEP_TIMEOUT });
   else if (step.key) {
@@ -142,6 +239,10 @@ async function doStep(page, step, ctx) {
     if (typeof result === 'string' && result !== 'ok') console.log(`  ${result}`);
   } else if (step.shot) {
     await page.waitForTimeout(150); // the DOM's own transitions
+    if (ctx.check) { // no picture: the part of the page it would be of has to be there
+      if (step.of) await page.locator(step.of).first().waitFor({ state: 'attached', timeout: STEP_TIMEOUT });
+      return;
+    }
     const file = join(ctx.out, step.shot === ctx.scenario ? `${ctx.scenario}.png` : `${ctx.scenario}-${step.shot}.png`);
     const box = step.of ? await page.locator(step.of).first().boundingBox() : null;
     const png = await page.screenshot({ path: file, timeout: 3 * BOOT_TIMEOUT, ...(box && { clip: { x: box.x, y: box.y, width: box.width, height: step.tall ?? box.height } }) });
@@ -167,8 +268,9 @@ async function main() {
     return 0;
   }
   const scenario = SCENARIOS[opts.scenario];
-  if (!scenario) {
-    console.error(`no scenario "${opts.scenario}"; there are: ${Object.keys(SCENARIOS).join(', ')}`);
+  const unknown = opts.check ? opts.names.find((n) => !SCENARIOS[n]) : scenario ? undefined : opts.scenario;
+  if (unknown !== undefined) {
+    console.error(`no scenario "${unknown}"; there are: ${Object.keys(SCENARIOS).join(', ')}`);
     return 1;
   }
   const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 32);
@@ -180,10 +282,10 @@ async function main() {
   }
 
   const saveDir = mkdtempSync(join(tmpdir(), 'starwake-shot-'));
-  let server = null;
+  const servers = [];
   let camera = null;
   const cleanup = () => {
-    try { server?.kill(); } catch { /* already gone */ }
+    for (const server of servers) try { server.kill(); } catch { /* already gone */ }
     try { rmSync(saveDir, { recursive: true, force: true }); } catch { /* best effort */ }
   };
   process.once('exit', cleanup);
@@ -195,55 +297,29 @@ async function main() {
     console.log('dist is stale: building');
     await run(process.execPath, [join(root, 'build.mjs')], { cwd: root });
   }
+    if (opts.check) {
+      const from = Date.now();
+      const names = opts.names.length ? [...new Set(opts.names)] : Object.keys(SCENARIOS);
+      const results = await check(names, opts, seed, saveDir, servers);
+      const { text, code } = checkReport(results, (Date.now() - from) / 1000);
+      console.log(`side ${opts.side}, seed ${seed}, sector ${opts.sector}\n${text}`);
+      return code;
+    }
     const port = opts.port ?? await pickPort(portIsFree);
-    server = await startServer(port, saveDir);
+    servers.push(await startServer(port, saveDir));
     console.log(`${opts.scenario}: side ${opts.side}, seed ${seed}, sector ${opts.sector}, ${opts.size.width}x${opts.size.height}, http://localhost:${port}`);
 
     // A Chrome that stalls or crashes is ended and the scenario run again in a fresh one (scripts/chrome.mjs).
     camera = keeper(async (browser) => {
-      const context = await browser.newContext({ viewport: opts.size, deviceScaleFactor: 1, serviceWorkers: 'block' });
-      // three.js comes from a CDN in the page's import map: serve it from node_modules so a shot needs no network.
-      await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', (route) => {
-        const rel = new URL(route.request().url()).pathname.replace('/npm/three@0.170.0/', '');
-        const file = join(root, 'node_modules', 'three', rel);
-        return existsSync(file) ? route.fulfill({ path: file, contentType: 'text/javascript' }) : route.abort();
-      });
-      // The page's web fonts (Google Fonts) are refused too, so a shot looks the same online or off, and never waits on the network.
-      if (!opts.fonts) await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort());
-      await context.addInitScript(seededRandomSource(seed));
-      await context.addInitScript(holdHour(opts.hour));
-      await context.addInitScript(`window.__shotSeed = ${seed};`);
-      const page = await context.newPage();
-      const problems = [];
-      page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
-      page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
-      await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
-      await page.waitForFunction(() => window.starwake?.sim, null, { timeout: BOOT_TIMEOUT });
-      const gl = await page.evaluate(() => {
-        const g = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
-        if (!g) return null;
-        const x = g.getExtension('WEBGL_debug_renderer_info');
-        return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'WebGL';
-      });
-      if (!gl) throw new Error('this Chrome has no WebGL headless; try --gpu, or set CHROME to another browser');
-      console.log(`  WebGL: ${gl}`);
-      return { page, problems };
+      const game = await openGame(browser, opts, seed, port);
+      console.log(`  WebGL: ${game.gl}`);
+      return game;
     }, () => startChrome({ gpu: opts.gpu }));
 
     let taken = 0;
     await camera.use(`shot ${opts.scenario}`, async ({ page, problems }, browser) => {
       const ctx = { out, scenario: opts.scenario, shots: [], says: new Map() };
-      const steps = scenario.steps({ side: opts.side, seed, sector: opts.sector });
-      for (const step of steps) {
-        try {
-          await within(LIMIT.set, 'the step', doStep(page, step, ctx));
-        } catch (e) { // the same error, so that a browser that failed is still known for one
-          const [first, ...rest] = e.message.split('\n'); // (of a browser's failing only the first line is told)
-          const said = problems.length ? `; page said: ${problems.slice(-3).join(' | ').replaceAll('\n', ' ')}` : '';
-          e.message = [`at step ${JSON.stringify(step).slice(0, 200)}: ${first}${said}`, ...rest].join('\n');
-          throw e;
-        }
-      }
+      await play(page, scenario, opts, seed, ctx, problems);
       if (problems.length) console.log(`  page messages: ${problems.slice(0, 3).join(' | ')}`);
       if (opts.sheet) {
         const file = join(out, `${opts.scenario}-sheet.jpg`);

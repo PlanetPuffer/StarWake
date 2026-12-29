@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, posix } from 'node:path';
-import { HEAP, QUICK_SECONDS, isPerf, lengthOf, parseEvents } from './test-queue-lib.mjs';
+import { GUARDS, HEAP, QUICK_SECONDS, isPerf, lengthOf, parseEvents } from './test-queue-lib.mjs';
 
 export const MAX_LINES = 40;
 const WIDTH = 200;
@@ -123,6 +123,8 @@ export const laysOutSurface = (changes) => changes.some((c) => !COMMENT.test(c.t
 
 /** The tests that draw every kit ship, for a change (of the files `changed`) to the kit or to how it is drawn: run however long they take, as a landing (#636) was lost on them. */
 export const kitTests = (changed) => (changed.some((f) => /^src\/(gen\/shipkit\/.*|render\/kitship)\.js$/.test(f)) ? ['tests/kitgame.test.js', 'tests/kitgpu.test.js'] : []);
+/** The test files check-pr runs for any change of `changed` paths, whether or not one of them is imported: GUARDS, and the kit's. */
+export const alwaysRun = (changed) => [...GUARDS, ...kitTests(changed)];
 
 /** What source that makes a planet's surface says: a sim asked for one (or a run's planet leg), or its ground built. */
 const MAKES = /\bsurface\s*:\s*(\{|\w+\s*[?&|,}])|[{,]\s*surface\s*[,}]|\bstage:\s*'surface'|\bplanet:\s*true|\bcreate\w*Terrain\(|\bplanSurface\(|\bbuildBase\(|\bstageShow\b/;

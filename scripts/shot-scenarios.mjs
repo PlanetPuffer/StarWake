@@ -221,7 +221,7 @@ const WARP_MAP = (side, sector) => [
     { wait: 200 }, // the mouse is let go
     { call: `(() => {
       for (let f = 0; f < 95; f++) starwake.advance(1 / 60); // until the cards can be chosen
-      const all = document.querySelectorAll('.route-dest');
+      const all = document.querySelectorAll('.route-dest:not([data-base])'); // your base's card flies no sector
       all[${i} % all.length].click();
       starwake.settleJump();
       return starwake.run.sector === ${i + 2} ? 'ok' : 'FAIL: in sector ' + starwake.run.sector;

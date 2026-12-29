@@ -442,6 +442,9 @@ whole. Each tool's own header says more.
   A tool that flies fights takes one too, for each process that flies them (`await holdSlot()` at its top, or `fightSlot()` in what
   spawns its `--one` children; a new such tool does the same); none on GitHub or under a test. A tool may hold for long, so once a
   timing test has waited two minutes no further tool starts, while tests go on until the tools there are have ended.
+- `npm run shot -- --check [scenario ...] [--side ...] [--sector N] [--size WxH]`: every scenario of `scripts/shot-scenarios.mjs` (or those
+  named) played through with no picture, on the real GPU, three browsers side by side; ends with those that threw, wrote `console.error` or
+  did not reach their state, exit code 1 if any. For a change that could stop the picture in a state no test draws (a material, a shader).
 - `node scripts/check-pr.mjs <n>`'s line "clashes with open PRs": the other open PRs a merge with this one would conflict in, and the
   files, leaving out those that conflict with main already.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -233,6 +233,11 @@ test('a change to the ship kit runs the tests that have every kit ship drawn, ho
   const got = relatedTests({ 'tests/near.test.js': "import '../src/render/kitship.js';", 'tests/kitgame.test.js': '', 'tests/kitgpu.test.js': '' }, ['src/render/kitship.js'], [],
     { 'tests/near.test.js': 1, 'tests/kitgame.test.js': 50, 'tests/kitgpu.test.js': 13 }, [], kit);
   assert.deepEqual(got, { run: [...kit, 'tests/near.test.js'], slow: [] });
+});
+
+test('the import and run tests are run for any change, the kit’s with them for the kit', () => {
+  assert.deepEqual(alwaysRun(['docs/a.md']), ['tests/imports.test.js', 'tests/run.test.js']);
+  assert.deepEqual(alwaysRun(['src/render/kitship.js']), ['tests/imports.test.js', 'tests/run.test.js', 'tests/kitgame.test.js', 'tests/kitgpu.test.js']);
 });
 
 test('every test that makes a surface is run, before the others and past the time, the slow ones only named', async () => {
