@@ -347,7 +347,7 @@ function rack(b) {
 }
 
 /** The longer heavy hull with `aft` behind its ring, and what shots meet of it: the hull and the engine house. */
-const longHull = (aft, ring = HEAVY.ring) => ({ draw: heavy({ ...LONG, aft, ring }), foot: 4.4, light: trackerAt(LONG.light, LONG.lightSize) });
+const longHull = (aft, ring = HEAVY.ring) => ({ draw: heavy({ ...LONG, aft, ring }), foot: 4.4, light: trackerAt(LONG.light, LONG.lightSize), bands: [11.2, 3.4, -13.4, 1.3] });
 const LONG_BOXES = [[0, 2.7, -1.4, 6.9, 2.7, 18.1], [0, 6.2, 12.7, 2.9, 1.5, 3.7]];
 
 /**
@@ -355,7 +355,7 @@ const LONG_BOXES = [[0, 2.7, -1.4, 6.9, 2.7, 18.1], [0, 6.2, 12.7, 2.9, 1.5, 3.7
  * and the mounts, what stands on a hull's ring: each kind's drawing, and where its guns hinge and fire from (vehicles.js).
  */
 export const BREAKERS = Object.freeze({
-  hulls: { light: { draw: body(LIGHT.tank), foot: 3.4, reach: 8.6 }, heavy: { draw: heavy(HEAVY), foot: 4.4, reach: 13.6, light: trackerAt(HEAVY.light, HEAVY.lightSize) } },
+  hulls: { light: { draw: body(LIGHT.tank), foot: 3.4, reach: 8.6, bands: [4.4, 1.0, -5.9, 0.65] }, heavy: { draw: heavy(HEAVY), foot: 4.4, reach: 13.6, light: trackerAt(HEAVY.light, HEAVY.lightSize), bands: [7.6, 3.2, -9.7, 1.3] } },
   mounts: {
     shield: { hull: 'heavy', draw: shield, gun: [0, HEAVY.deck + 3, HEAVY.ring], muzzles: [] },
     greatrockets: { hull: 'heavy', draw: greatrockets, gun: [0, RAILS.y, RAILS.z], muzzles: railMuzzles('hegemony'), plates: LAMPS },
@@ -366,9 +366,9 @@ export const BREAKERS = Object.freeze({
     flaktank: { draw: flaktank(), turns: FLAK.gun[2], gun: FLAK.gun, muzzles: [1, -1].map((s) => [s * FLAK.out, FLAK.gun[1] + FLAK.round, FLAK.tip]) },
   },
   fields: {
-    flaktank: { hull: { draw: body(LIGHT.flaktank), foot: 3.4 }, size: 0.72, by: [1, 1, 1], to: [-0.95, -0.7], reach: 6.8, long: 5.0, wide: 3.8, draws: flaktank(false) },
-    rack: { hull: { draw: body(LIGHT.rack), foot: 3.4 }, size: 1.12, by: [1.57, 1.03, 1.12], to: [0.3, 0.3], reach: 9.4, long: 8.6, wide: 7.4 },
-    siegegun: { hull: { draw: body(LIGHT.siegegun), foot: 3.4 }, size: 1.18, by: [1.18, 1.18, 1.18], reach: 14, long: 13.4, wide: 6.2, mount: { draw: siegegun(SIEGE_LONG), gun: SIEGE_LONG.hinge, lift: SIEGE.lift, tip: SIEGE_LONG.tip - SIEGE_LONG.out, plates: SIEGE_LONG.coils },
+    flaktank: { hull: { draw: body(LIGHT.flaktank), foot: 3.4, bands: [3.6, 0.65, -4.9, 0.45] }, size: 0.72, by: [1, 1, 1], to: [-0.95, -0.7], reach: 6.8, long: 5.0, wide: 3.8, draws: flaktank(false) },
+    rack: { hull: { draw: body(LIGHT.rack), foot: 3.4, bands: [4.2, 0.8, -5.3, 0.55] }, size: 1.12, by: [1.57, 1.03, 1.12], to: [0.3, 0.3], reach: 9.4, long: 8.6, wide: 7.4 },
+    siegegun: { hull: { draw: body(LIGHT.siegegun), foot: 3.4, bands: [7, 2.9, -8.6, 1.2] }, size: 1.18, by: [1.18, 1.18, 1.18], reach: 14, long: 13.4, wide: 6.2, mount: { draw: siegegun(SIEGE_LONG), gun: SIEGE_LONG.hinge, lift: SIEGE.lift, tip: SIEGE_LONG.tip - SIEGE_LONG.out, plates: SIEGE_LONG.coils },
       boxes: [[0, 2.1, -1.6, 6.1, 2.1, 13.4], [0, 5.5, 8.7, 2.8, 1.7, 3.3], [0, 5.9, -2.6, 1.9, 1.9, 12.6]], moves: { lifts: [0, SIEGE.lift, 0.36, 0.78] } },
     shield: { hull: longHull(cells, HEAVY.ring - 6.5), by: [1, 1, 1], to: [0, -6.5], ahead: 6.5, reach: 17.5, long: 18.1, wide: 7.0, boxes: [...LONG_BOXES, [0, 8.4, HEAVY.ring - 6.5, 3.2, 3.4, 3.2]] },
     greatrockets: { hull: longHull(deflector), by: [1, 1, 1.25], to: [0, -0.65], rails: 1.25, reach: 17.5, long: 18.1, wide: 7.0, boxes: [...LONG_BOXES, [0, 8.3, -5.4, 4.1, 2.4, 11.3]], moves: { lifts: [0, RAILS.lift, 0, 1] } },

@@ -59,7 +59,7 @@ Check `gh pr list` first: these move fast.
 | Branch / PR | What | State |
 |---|---|---|
 | `ground-front` | the ground war's front line is won and lost: waves, dropships, five places (row 5, first half) | tuning, then its PR |
-| `vehicle-colours` | the owner's pick 3, a colour for each weapon (`ground-war` 7e), Cairn's attackers and your own vehicles too | being built |
+| `vehicle-colours` | the owner's pick 3, a colour for each weapon (`ground-war` 7e), Cairn's attackers too; your own vehicles once there is a Garage | built in PR #674 |
 | `base-both` | the cruiser over Cairn seen from the ground (`home-planet` §14, steps 1 and 2 of four) | approved, being built |
 | `satellite` | spec and rough drawings of the defending satellite, yours and theirs | being designed; the drawings go to the owner before any build |
 | `sky-and-title` | the broken Gate in the sky and the Starwake behind the title, once the story is won | picked (B and C), being built |

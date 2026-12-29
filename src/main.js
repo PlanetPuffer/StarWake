@@ -1877,15 +1877,15 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
 
 const WAR_ROLES = ['push', 'attack', 'defend'];
 /**
- * Debug: two armies on a desert under you (sim/groundwar.js), yours and the other navy's, `role` as WAR_ROLES (pressed again there: the next). A pilot of no navy flies for the Compact.
+ * Debug: two armies on a desert under you (or on `biome`'s ground) (sim/groundwar.js), yours and the other navy's, `role` as WAR_ROLES (pressed again there: the next). A pilot of no navy flies for the Compact.
  * A great walker leads theirs from sector 5 (`walker`: false for none, or its shape). No battle pays yet (what you shoot down in it counts in the run as anywhere, and so does the side), and N leaves it.
  */
-function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = true) {
+function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = true, biome = 'desert') {
   if (!sim.player.alive) return;
   const was = sim.groundFight?.role, side = run.side === 'hegemony' ? 'hegemony' : 'compact', on = role ?? (was ? WAR_ROLES[(WAR_ROLES.indexOf(was) + 1) % WAR_ROLES.length] : WAR_ROLES[0]);
   run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   const options = sectorOptions(run), own = runShip(run);
-  show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome: 'desert' }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on, walker } } }), null);
+  show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on, walker } } }), null);
   hud.clear();
   hud.debug(`GROUND WAR: ${on.toUpperCase()}`);
 }
@@ -2506,7 +2506,7 @@ window.starwake = {
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES, `walker` a great walker's shape (walkerplan.js), or false for none. */
-  groundWar(role, sector, walker) { debugGroundWar(role, sector, walker); return Boolean(sim.groundFight?.places); },
+  groundWar(role, sector, walker, biome) { debugGroundWar(role, sector, walker, biome); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
   anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 }, due: run.sector + 1 }; return Boolean(run.base); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
