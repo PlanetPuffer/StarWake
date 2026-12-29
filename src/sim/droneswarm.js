@@ -99,7 +99,7 @@ export const SWARM = Object.freeze({
     // most, radians a second), lights from breech to muzzle for `gathers`, and throws `shells` of its drones, `gap` apart, at `speed`, each bending after its mark no faster than `bends` (and reckoning with a mark no faster than `leads`: a boost is past it) for `life`
     // at most. One that comes within `arms` of a ship of yours holds its line, its light quickening for `quick`, or till it is within `touch`; then it bursts: `damage` to all of yours within
     // `radius`. Then it flies home. With `breaks` of the gun's drones shot away it scatters.
-    cannon: { every: 3, forms: 1.5, swings: 1.1, gathers: 1.1, turn: 1.7, shells: [4, 5], gap: 0.42, speed: 170, leads: 50, bends: 0.6, life: 3.6, arms: 95, quick: 0.55, touch: 14, radius: 42, damage: 14, breaks: 0.25, reach: 520, top: 300, accel: 1100 },
+    cannon: { every: 3, forms: 1.5, swings: 1.1, gathers: 1.1, turn: 1.7, shells: [4, 5], gap: 0.42, speed: 170, leads: 50, bends: 0.6, life: 3.6, arms: 95, quick: 0.55, touch: 14, radius: 42, damage: 14, breaks: 0.2, reach: 520, top: 300, accel: 1100 },
   },
   // With nobody hidden the command drones last longer under heavy fire, so that no way of its fight is the short one: each of four from the start, and the last of three once it is
   // alone (as long as a fourth does). So many times its hull, and what of it a second lands freely and before it hardens, and where it seals (staying.js); and of four, those left are sealed for `shuts` as one falls.
@@ -1466,7 +1466,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io, way = 'surprise' 
       left++;
       if (stunned(W.crew[n].i)) loose++;
     }
-    if (left < (1 - C.breaks) * W.rung || loose > W.rung / 3) return endGun(true);
+    if (left <= (1 - C.breaks) * W.rung || loose > W.rung / 3) return endGun(true);
     if (W.meant !== player && s.mark !== W.meant) return endGun(false); // the wingman it was for is gone: never on at another with no sign
     bearing(_a);
     const angle = W.barrel.angleTo(_a), rate = t < C.forms ? 0 : Math.min(C.turn * Math.min(1, (t - C.forms) * 4), 4 * angle);

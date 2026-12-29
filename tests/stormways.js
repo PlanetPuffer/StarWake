@@ -4,7 +4,7 @@
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { leadTarget } from '../src/sim/ai.js';
-import { shipGap } from '../src/sim/boss.js';
+import { BOSS_PHASES, shipGap } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats } from '../src/sim/progress.js';
@@ -127,16 +127,17 @@ const STRIKES = {
 };
 /**
  * A Storm Fort fought straight at its hull by the pilot of bosstimekit.js with loadout `name`: `{ time, died, left, taken, marks (seconds till its hull is
- * at 2/3, 1/3 and 1/8), first (seconds from the start till each of STRIKES has first come, by its name) }`. `misses`: the share of attacks it is too late for, all of them if null.
+ * at its second and third stages' and at 1/8), first (seconds from the start till each of STRIKES has first come, by its name), greats (how many great strikes landed) }`. `misses`: the share of attacks it is too late for, all of them if null.
  */
 export function strongFight(name, { sector = 12, seed = 1, misses = null, mortal = false } = {}) {
-  const marks = [], first = {}, at = [2 / 3, 1 / 3, 1 / 8];
+  const marks = [], first = {}, at = [...BOSS_PHASES.stormfort.slice(1).map((phase) => phase.at), 1 / 8], greats = new Set();
   let from = null;
   const fought = fight('stormfort', name, { sector, seed, misses, mortal, watch: (sim, boss, t, { fires }) => {
     if (fires) from ??= t;
     const share = boss.dmg.hull / boss.dmg.hullMax;
     while (marks.length < 3 && share <= at[marks.length] + 1e-6) marks.push(t - from);
     for (const what in STRIKES) if (!(what in first) && STRIKES[what](boss.ai)) first[what] = t;
+    for (const s of boss.ai.thunder?.strikes ?? []) if (s.great && s.struck) greats.add(s.serial);
   } });
-  return { ...fought, marks, first };
+  return { ...fought, marks, first, greats: greats.size };
 }

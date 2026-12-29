@@ -173,6 +173,50 @@ const overYou = (back, up, side = 0) => {
   return f.position.clone().addScaledVector(to, -back).add(v(0, up, 0)).addScaledVector(to.cross(v(0, 1, 0)), side);
 };
 
+/** The warship built, whole and between two attacks, you off its beam. */
+function whole() {
+  const { wait } = comes('surprise', [0, 1]), until = (done) => { for (let k = 0; k < 400 && !done(); k++) wait(0.1); };
+  s.commands[2].ship.alive = false;
+  until(() => s.fourth?.ship.alive && s.wakes === null && !s.launch);
+  const { dmg } = s.fourth.ship;
+  dmg.staying.seal = 0;
+  dmg.hull = 0.5 * dmg.hullMax;
+  s.fourth.ship.phase = 2;
+  until(() => s.ship && s.act === 'hold');
+  s.ship.turns = 1; // not its cannon yet
+  until(() => s.ship.act);
+  until(() => !s.ship.act);
+}
+
+/** Its drone cannon alone, from your seat and then from outside (boss-touch.mjs). */
+export const CANNON = {
+  words: 'The Swarm\'s warship: a smaller gun, and the hull stays the ship', seconds: 17, hud: 'comms',
+  get seat() { return !outside; },
+  set() {
+    whole();
+    part = PARTS.findIndex(([name]) => name === 'cannon');
+    t = since0 = 0;
+    tale = {};
+    PARTS[part][1]();
+  },
+  fly() {
+    t += 1 / 60;
+    alone();
+    document.body.dataset.film = outside ? '' : 'on';
+    if (outside) { // all of the ship, and its drones on their way out and home
+      say(t - since0 < 5 ? 'From outside: a gun on a ship' : 'What it threw flies home to its place');
+      fly(s.at, { ease: 0.1, throttle: 0 });
+      return;
+    }
+    if (PARTS[part][2](t - since0)) return;
+    stand(at(230, 10, 20), s.at);
+    sets(0);
+    since0 = t;
+    outside = { eye: () => at(190 - 5 * (t - since0), 92, -200 + 14 * (t - since0)), at: () => at(35, 14, 0) };
+  },
+  eye: (u) => outside.eye(u), at: (u) => outside.at(u), rigid: true,
+};
+
 export const SCENES = {
   fourth: {
     words: '', seconds: 44, hud: 'comms',

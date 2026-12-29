@@ -1,6 +1,6 @@
 ## The Storm Fort's new attacks (storm-more)
 
-Tab+T in flight brings it in, from any sector. The chain comes under two thirds of its hull, the Thunderhead at one third, to its end.
+Tab+T in flight brings it in, from any sector. The chain comes at 0.7 of its hull, the Thunderhead at 0.4, to its end.
 
 - [ ] Walls and the surge come in the first stage, and the fight does not feel too much at once that early.
 - [ ] You see the gas feeling from ship to ship in time to get off its end, spread out or duck behind a rock; a wingman's chain is told as theirs.
