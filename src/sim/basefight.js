@@ -325,7 +325,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     above,
     /** In an attack fought in both places: how many had broken in it as you came here, what is where, for the HUD, and its record to go on from above. */
     before: both?.broken.length ?? 0,
-    places: both && (() => ({ above: { drops: waves.left + crossing(both), cruiser: Boolean(above && !above.settled) }, ground: { drops: landings.filter((k) => k.ship.alive).length, vehicles: vehicles.length } })),
+    whereabouts: both && (() => ({ above: { drops: waves.left + crossing(both), cruiser: Boolean(above && !above.settled) }, ground: { drops: landings.filter((k) => k.ship.alive).length, vehicles: vehicles.length } })),
     handBack: both && handBack,
     /** Which of its waves is on, or comes after the breath, from 0. */
     get wave() { return waves.wave; },

@@ -48,7 +48,7 @@ import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { buyOwn, fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { underHour } from './sim/basespace.js';
-import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
+import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, crossLeg, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
 import { bankVoyage, endOf, endsStory, giveShip, storyWon, voyageAfter, voyageFor } from './sim/voyage.js';
 import { boards } from './sim/voyageend.js';
@@ -471,7 +471,7 @@ function* makeSector(r, known = null) {
   if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
   if (onBase(r)) {
-    yield* base.showing({ ...sceneOf(r.both ? standsNow(r.both) : r.base), fight: true });
+    yield* base.showing({ ...(r.both && !r.fight ? standsNow(r.both) : sceneOf(r.both ? standsNow(r.both) : r.base)), fight: true }); // (the debug key's base is drawn as it is)
     yield* base.settling(FIGHT_START);
   }
   const made = yield* buildView(next, gfx, onBase(r) ? base : null);
@@ -809,7 +809,7 @@ function route(ev, cleared, arrivals) {
       audio.heatRoar();
       after(ENTRY_SWAP, () => { // on the same clock as the passage, so it is under full cover
         if (sim.baseFight) { // …over your base in an attack fought above and below at once: made a part of a frame at a time, all of it standing still
-          crossing = makeSector(foldLeg(run, sim, ev.entering ? 'surface' : 'space'));
+          crossing = makeSector(crossLeg(run, sim, ev.entering ? 'surface' : 'space'));
           return;
         }
         run = foldLeg(run, sim, ev.entering ? 'surface' : 'orbit');
@@ -929,6 +929,7 @@ const townSirens = () => audio.townSiren(heard(_shell.set(0, LEVEL, 0), FULL)), 
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
+  if (crossing) crossOver();
   jump.update(dt);
   day.pass(dt);
   hearJump(jump.phase, sim.opening !== null);
@@ -1860,7 +1861,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
   const own = runShip(run);
   const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: kind === 'space' ? null : { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size, kind, posts } } });
   show(kind === 'space' ? underHour(made, day.hour) : made, null, kind === 'space' ? null : base);
-  if (kind === 'both') spare = workOn(makeSector(foldLeg(run, made, 'space')), 0, { hurry: true }).value.view; // (the way up is as smooth the first time)
+  if (kind === 'both') spare = workOn(makeSector(crossLeg(run, made, 'space')), 0, { hurry: true }).value.view; // (the way up is as smooth the first time)
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }

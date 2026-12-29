@@ -174,7 +174,7 @@ export function skyDefender({ wander, lag, cone, reach }, seed) {
     const wave = (a, b, k) => (Math.sin(a * t + phase[k]) + Math.sin(b * t + phase[k + 1])) / 2;
     if (!away && jink <= 0) want.addScaledVector(side, Math.tan(wander * DEG * wave(1.7, 0.6, 0))).addScaledVector(over, Math.tan(wander * DEG * wave(1.3, 0.8, 2))).normalize();
     rel.copy(f.position).addScaledVector(f.velocity, 1.5).sub(middle);
-    if (rel.length() < (fight.places ? PLANET.radius + DOWN_TO.under + 40 : PLANET.radius + AIR_OVER)) want.addScaledVector(rel.normalize(), 1.2).normalize();
+    if (rel.length() < (fight.whereabouts ? PLANET.radius + DOWN_TO.under + 40 : PLANET.radius + AIR_OVER)) want.addScaledVector(rel.normalize(), 1.2).normalize();
     if (!started) forwardOf(f.quaternion, aim);
     started = true;
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
@@ -238,7 +238,7 @@ export function pilotIn({ base, hands = 'average', sector = 8, seed = 1, hull = 
  */
 export const WAYS_FLOWN = Object.freeze(['ground', 'above', 'up', 'once', 'between']), BETWEEN = 40;
 function crossesNow(way, { baseFight: fight }, { since, trips }) {
-  const { above, ground } = fight.places(), left = ground.drops + ground.vehicles > 0;
+  const { above, ground } = fight.whereabouts(), left = ground.drops + ground.vehicles > 0;
   if (way === 'between') return since >= BETWEEN;
   if (way === 'up') return fight.inSpace && !above.cruiser && above.drops === 0 && left;
   if (way !== 'once') return false;

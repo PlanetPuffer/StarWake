@@ -249,7 +249,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     get cruiser() { return cruiser; },
     /** In an attack fought in both places: see basefight.js. */
     before: both?.broken.length ?? 0,
-    places: both && (() => ({ above: { drops: waves.left + up(), cruiser: cruiserLeft() }, ground: { drops: both.drops.filter((d) => d.at === 'lands').length, vehicles: vehiclesDown(both) } })),
+    whereabouts: both && (() => ({ above: { drops: waves.left + up(), cruiser: cruiserLeft() }, ground: { drops: both.drops.filter((d) => d.at === 'lands').length, vehicles: vehiclesDown(both) } })),
     handBack: both && handBack,
     /** Which way they come from. */
     way,

@@ -1,5 +1,5 @@
 // A fight over your base for the tests (see src/sim/basefight.js).
-import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
+import { createRun, crossLeg, sectorOptions } from '../src/sim/run.js';
 import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { ZONES, allowed, newBase } from '../src/sim/base.js';
 import { LOTS, SPOTS } from '../src/gen/baseplan.js';
@@ -97,9 +97,9 @@ export function withMore(base, id, n, level = 1) {
   return { ...base, spots };
 }
 
-/** The attack of `sim`, one fought in both places (src/sim/baseboth.js), gone on with in the other, as the run takes it there (run.js foldLeg), `o` as baseSim's; `also(record)` may change its record first. */
+/** The attack of `sim`, one fought in both places (src/sim/baseboth.js), gone on with in the other, as the run takes it there (run.js crossLeg), `o` as baseSim's; `also(record)` may change its record first. */
 export function crossed(sim, o, also = () => {}) {
-  const leg = sim.baseFight.inSpace ? 'surface' : 'space', run = foldLeg(runOf(o, leg), sim, leg);
+  const leg = sim.baseFight.inSpace ? 'surface' : 'space', run = crossLeg(runOf(o, leg), sim, leg);
   also(run.both);
   return simOf(run, o, { quiet: withDefaults(o).quiet });
 }
