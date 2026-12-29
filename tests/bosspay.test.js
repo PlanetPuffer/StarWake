@@ -123,7 +123,7 @@ function killBoss(role, s) {
   blow(sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -60))));
   const killable = (p) => p.alive && ROLE_STATS[p.role].relay === undefined;
   boss.dmg.floor = 1; // the blasts on its parts leave its hull as it is (see damage.js)
-  for (let tries = 0; tries < 80 && boss.parts.some(killable); tries++) {
+  for (let tries = 0; tries < 160 && boss.parts.some(killable); tries++) {
     const next = boss.parts.find((p) => killable(p) && (!p.hidden || p.mount.free) && !isShut(p)); // a dark command drone is hurt all the same
     if (next) blow(next);
     else { // the rest are shut: on to the stage they guard

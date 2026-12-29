@@ -197,8 +197,9 @@ test('a boss stays in its staged phase for 30 s, alive, in every phase, at every
     for (const [variant, phase] of variantsOf(id).flatMap((v) => phasesOf(id).map((n) => [v, n]))) {
       const show = stage(id, variant, phase);
       const boss = show.sim.boss;
-      const band = BOSS_PHASES[id][phase - 1].at;
-      assert.ok(Math.abs(boss.dmg.hull / boss.dmg.hullMax - band) < 1e-9, `${id} ${phase}: staged at the top of its band`);
+      const { at: band, fallen } = BOSS_PHASES[id][phase - 1];
+      if (fallen !== undefined) assert.equal(boss.split.bodies.filter((b) => !b.alive).length, fallen, `${id} ${phase}: as many of its bodies down`);
+      else assert.ok(Math.abs(boss.dmg.hull / boss.dmg.hullMax - band) < 1e-9, `${id} ${phase}: staged at the top of its band`);
       let left = null, shattered = false;
       const inBodies = Boolean(ROLE_STATS[id]?.bodies); // in several bodies from the start: that is no shatter
       play(show, 30, () => {
