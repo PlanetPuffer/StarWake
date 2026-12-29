@@ -11,6 +11,7 @@ import { DROPSHIPS, UNIT } from '../../src/gen/shipkit/dropships.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
+import { PAINTS as GATE_PAINTS, drawGateRing } from '../../src/gen/shipkit/gatering.js';
 import { DRAW_MARKER, MARKER_PAINTS } from '../../src/gen/shipkit/marker.js';
 import { ADRIFT, SAT_PAINTS, SAT_UNIT, drawSatellite } from '../../src/gen/shipkit/satellites.js';
 import { FLAME, GUN_PAINT, UNIT as GUN_UNIT, drawHalf } from '../../src/gen/shipkit/twoguns.js';
@@ -219,6 +220,7 @@ const ALL = [
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   ...Object.entries(DROPSHIPS).map(([side, { draw }]) => ({ name: `lander ${side}`, draw, unit: UNIT, palette: DROPSHIP_PAINTS[side], travel: { turretPitch: [-0.2, 1.2] }, poses: { Flying: { act: 0 }, 'Its engines up, its legs out': { act: 0.5 }, Landed: { act: 1 } } })),
+  { name: 'warp gate', draw: (k) => drawGateRing(k), palette: { ...GATE_PAINTS, finish: 'worn', glare: 0.3 } },
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   ...[1, 2, 3].map((n) => ({ name: `carrier ${n}`, warship: CARRIERS[n], show: { kind: 'warship', id: `carrier ${n}` } })),
   { name: 'organ', warship: ORGAN, show: { kind: 'warship', id: 'organ' }, allow: ['other', 'box', 'rod'].map((part) => ({ kind: 'flat', part, why: 'all of it buried in the hull, and left out (organparts.js buriedIn)' })).concat({ kind: 'inside-out', part: 'the hull', why: 'open where a face nobody sees is left out, which reads as its back' }) },

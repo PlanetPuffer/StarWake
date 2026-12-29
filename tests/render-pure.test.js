@@ -65,6 +65,25 @@ test('each kind of pickup has its own colour: a hull patch, a credit chip and a 
   assert.equal(new Set(colours).size, 3, colours.join(' '));
 });
 
+test('each kind of pickup has its own shape, in the same shell: a canister taller than wide, a flat chip, a cell drawn in at its waist', async () => {
+  const { createPickups } = await import('../src/render/pickups.js');
+  const { Vector3 } = await import('three');
+  const pickups = createPickups(4), kinds = ['hull', 'credits', 'consumable', 'seed'];
+  pickups.sync(kinds.map((kind) => ({ alive: true, kind, life: 20, pos: new Vector3() })), 0);
+  const [hull, credits, consumable, seed] = pickups.object.children.map(({ userData: { core } }) => { core.geometry.computeBoundingBox(); return { g: core.geometry, size: core.geometry.boundingBox.getSize(new Vector3()) }; });
+  assert.equal(new Set([hull, credits, consumable, seed].map(({ g }) => g)).size, 4);
+  assert.ok(hull.size.y > 1.6 * hull.size.x, `${hull.size.toArray()}`);
+  assert.ok(credits.size.z < 0.3 * credits.size.y);
+  const wide = (g, y0, y1) => { const p = g.attributes.position, c = g.attributes.color; let r = 0; for (let i = 0; i < p.count; i++) if (c.getX(i) === 1 && p.getY(i) >= y0 && p.getY(i) <= y1) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r; };
+  assert.ok(wide(consumable.g, -0.1, 0.1) < 0.5 * wide(consumable.g, 0.8, 1));
+  for (const { g } of [hull, credits, consumable]) { // none larger than its glow, whose corners are 2.47 out
+    g.computeBoundingSphere();
+    assert.ok(g.boundingSphere.radius < 1.9);
+  }
+  const shells = pickups.object.children.map((m) => m.userData.shell);
+  assert.ok(shells[0].geometry === shells[1].geometry && shells[1].geometry === shells[2].geometry && shells[0].scale.x === 1.9);
+});
+
 test('pickups blink only in their last 4 seconds', async () => {
   const { pickupAlpha } = await import('../src/render/pickups.js');
   assert.equal(pickupAlpha(20), 1);
@@ -114,13 +133,13 @@ test('a gate is drawn once, too small to see, as its sector is made ready, and t
 
 test('a lit gate has a light run once round its ring and stay; any other has none', async () => {
   const { createGate } = await import('../src/render/gate.js');
-  const { Vector3 } = await import('three');
+  const { Color, Vector3 } = await import('three');
   const at = { pos: new Vector3(), normal: new Vector3(0, 0, 1), radius: 30 }, gate = createGate();
   gate.show({ ...at, lit: true }, 5);
-  const warm = () => gate.object.children[2].children.filter((m) => m.material.color.r > m.material.color.b).length;
+  const c = new Color(), warm = () => [0, 1, 2, 3, 4, 5].filter((i) => { gate.lamps.getColorAt(i, c); return c.r > c.b; }).length;
   const seen = [5, 6.1, 9, 60].map((t) => { for (let k = 0; k < 9; k++) gate.update(t - 0.01 * (8 - k)); return [gate.round, warm()]; });
   assert.ok(seen[0][1] === 0 && seen[1][0] > 0.4 && seen[1][0] < 0.6 && seen[1][1] >= 2 && seen[1][1] <= 4, `${seen}`);
-  assert.ok(seen[2][0] > 1 && seen[2][1] === 6 && seen[3][1] === 6, `every strut it went by stays warm: ${seen}`);
+  assert.ok(seen[2][0] > 1 && seen[2][1] === 6 && seen[3][1] === 6, `every coil it went by stays warm: ${seen}`);
   assert.equal(gate.object.children.length, 3, 'nothing beside it');
   for (const other of [{ ...at, lit: false }, { ...at, hole: true, lit: false }]) {
     gate.show(other, 61);
@@ -130,19 +149,19 @@ test('a lit gate has a light run once round its ring and stay; any other has non
   }
 });
 
-test("a fleet battle's warp hole is drawn apart from a gate: another colour, no struts", async () => {
+test("a fleet battle's warp hole is drawn apart from a gate: another colour, no built ring round it", async () => {
   const { createGate } = await import('../src/render/gate.js');
   const { Vector3 } = await import('three');
   const look = (hole) => {
     const gate = createGate();
     gate.show({ pos: new Vector3(), normal: new Vector3(0, 0, 1), radius: 30, hole });
     gate.update(1);
-    const [ring, , spokes] = gate.object.children;
-    return { color: ring.material.color.getHex(), struts: spokes.visible };
+    const [ring, , frame] = gate.object.children;
+    return { color: ring.material.color.getHex(), built: frame.visible };
   };
   const gate = look(false), hole = look(true);
-  assert.equal(gate.struts, true);
-  assert.equal(hole.struts, false);
+  assert.equal(gate.built, true);
+  assert.equal(hole.built, false);
   assert.notEqual(hole.color, gate.color);
 });
 
