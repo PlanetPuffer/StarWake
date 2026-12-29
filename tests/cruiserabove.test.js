@@ -40,9 +40,9 @@ const things = ({ broken }) => broken.filter((at) => !at.startsWith('ship'));
 /** The marker shot down by you. */
 const shoot = (sim) => { const m = sim.baseFight.above.marker; sim.projectiles.spawn({ pos: m.flight.position.clone().add(new Vector3(0, 0, 40)), vel: new Vector3(0, 0, -900), damage: 1e6, life: 1, radius: 2, owner: 'player' }); };
 
-test('it is there by its own clock alone: at 60 s, its first shot at 92, one every 36 s, seven in an assault and nine in a siege, and an attack without it has none of it', () => {
+test('it is there by its own clock alone: at 60 s, its first shot at 92, one every 36 s, seven in an assault and eight in a siege, and an attack without it has none of it', () => {
   assert.equal(baseSim({}).baseFight.above, null);
-  for (const [size, shots] of [['assault', 7], ['siege', 9]]) {
+  for (const [size, shots] of [['assault', 7], ['siege', 8]]) {
     const sim = over({ size, base: BASE_STATES.full }), { stands: { tower }, above } = sim.baseFight, events = fly(sim, 420, { until: () => above.settled, each: () => { tower.dmg.hull = tower.dmg.hullMax; } });
     assert.ok(Math.abs(of(events, 'comes')[0].t - 60) < 0.1);
     const lands = of(events, 'lands');
