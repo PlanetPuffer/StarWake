@@ -304,7 +304,6 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (!by || taken(v, by[1] ?? to)) return; // (one corner alone: it is on the square it goes to)
     v.lane = joined([{ x: p.x, z: p.z }, ...by.slice(1)], lane, first); // (the way's first corner is the square it stands on, and may lie behind it)
     v.next = 1;
-    v.halt = halt(v.lane, v.i, v.squad);
     v.gone = true; // once is enough
   }
 
