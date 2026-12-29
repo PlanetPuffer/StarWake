@@ -1512,7 +1512,7 @@ const SIZE_ROW = (far, plates = 0) => `(() => {
   if (!reaver) return 'FAIL: no Reaver';
   for (let n = 0; n < ${plates}; n++) {
     sim.addWreck(reaver.flight.position.clone().add(new V(0, 0, -30)), 6, n % 2 ? 'hegemony' : 'compact');
-    for (let s = 0; s < 8; s++) { hold(you, away); sw.advance(1); }
+    for (let s = 0; s < 40 && (reaver.parts ?? []).filter((p) => p.alive).length <= n; s++) { hold(you, away); sw.advance(1); }
   }
   const plated = (reaver.parts ?? []).filter((p) => p.alive).length;
   if (plated !== ${plates}) return 'FAIL: ' + plated + ' plates';
@@ -3169,7 +3169,7 @@ const UNDER = (ctx, boss, seed) => [
   { call: BOSS_IN }, { settle: 3 },
 ];
 /** Every other clock of an Ironmaw's put off, so one attack is seen alone: its rail, spit, jaws, blades and haul. */
-const IRONMAW_QUIET = `ai.haul = 99; ai.hauling = 0; ai.spew = 99; ai.slam = 99; ai.jaws = 0; ai.launch = 99; ai.charge.mode = 'idle'; ai.charge.timer = 99; for (const p of boss.parts) { if (p.role === 'saw') p.ai.blade = 99; }`;
+const IRONMAW_QUIET = `ai.haul = 99; ai.hauling = 0; ai.spew = 99; ai.slam = 99; ai.jaws = 0; ai.launch = 99; ai.charge.mode = 'idle'; ai.charge.timer = 99; for (const p of boss.parts) { if (p.role === 'launcher') Object.assign(p.ai, { mode: 'reload', clock: 99 }); }`;
 const ORDNANCE = (kind) => `(() => { let n = 0; sim.ordnance.forEachActive((o) => { if (o.kind === '${kind}') n++; }); return n; })()`;
 
 const IRONMAW_SHOTS = (seed) => (ctx) => [
@@ -3178,23 +3178,26 @@ const IRONMAW_SHOTS = (seed) => (ctx) => [
   { call: FACING({ first: IRONMAW_QUIET + '; ai.charge.timer = 0', until: `ai.charge.mode === 'charge'`, more: 4, off: 450 }) }, { shot: 'rail-charge' },
   { call: FACING({ off: 0, until: `ai.charge.mode === 'lock'`, more: 0.5 }) }, { shot: 'rail-lock' },
   { call: FACING({ off: 0, until: `ai.charge.mode !== 'lock'`, more: 0.06 }) }, { shot: 'rail-hit' },
-  { call: FACING({ first: IRONMAW_QUIET + '; ai.spew = 1.05', more: 0.8, off: 240 }) }, { shot: 'spit-warning' },
-  { call: FACING({ off: 0, until: 'ai.spew > 2', more: 0.3 }) }, { shot: 'spit' },
+  { call: FACING({ first: IRONMAW_QUIET + '; ai.pull = true; ai.spew = 1.05', more: 0.8, off: 240 }) }, { shot: 'spit-warning' },
+  { call: FACING({ off: 0, until: '!ai.pull', more: 0.3 }) }, { shot: 'spit' },
   { call: FACING({ first: IRONMAW_QUIET + '; boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; ai.slam = 0', until: 'ai.jaws > 0', more: 1, off: 170, aside: 0 }) }, { shot: 'jaws-warning' },
   { call: FACING({ off: 0, until: 'ai.jaws === 0', more: 0.08 }) }, { shot: 'jaws-slam' },
-  { call: FACING({ first: IRONMAW_QUIET + `; boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; for (const p of boss.parts) if (p.role === 'saw') p.ai.blade = 0.3`, until: ORDNANCE('blade'), more: 0.7, off: 300 }) }, { shot: 'blades' },
+  { call: FACING({ first: IRONMAW_QUIET + `; boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; for (const p of boss.parts) if (p.role === 'launcher') p.ai.clock = 0.3`, until: ORDNANCE('blade'), more: 0.7, off: 300, aside: 0.9 }) }, { shot: 'blades' },
   { call: FACING({ first: IRONMAW_QUIET + `; for (const p of boss.parts) if (p.role === 'pulser') p.ai.pulse = 0.8`, more: 0.6, off: 200 }) }, { shot: 'pulse-warning' },
   { call: FACING({ off: 0, more: 0.55 }) }, { shot: 'pulse' },
   { call: FACING({ first: IRONMAW_QUIET + '; ai.haul = 0', until: 'ai.hauling > 0', more: 2, off: 600 }) }, { shot: 'haul' },
 ];
 
+/** Your ship mended whole, before a shot that lets itself be hit: what hurt it on the way does not decide whether it lives. */
+const WHOLE = 'Object.assign(sim.player.dmg, { hull: sim.player.dmg.hullMax, shield: sim.player.dmg.shieldMax })';
+
 const PRISM_SHOTS = (seed) => (ctx) => [
   ...UNDER(ctx, 'prism', seed),
   { call: FACING({ first: 'ai.next = 99', more: 2 }) }, { shot: 'whole' },
   { call: FACING({ first: 'ai.next = 0', until: 'ai.aims > 0', more: 1.4 }) }, { shot: 'lance-warning' },
-  { call: FACING({ off: 0, until: `sim.lines.some((l) => l.phase === 'burn')`, hurts: true }) }, { shot: 'lance' }, // on you, just fired: the picture at its brightest
+  { call: FACING({ off: 0, first: WHOLE, until: `sim.lines.some((l) => l.phase === 'burn')`, hurts: true }) }, { shot: 'lance' }, // on you, just fired: the picture at its brightest
   { call: FACING({ off: 0, more: 0.3 }) }, { shot: 'lance-burning' },
-  { call: FACING({ off: 0, until: 'ai.facets > 0', more: 0.6 }) }, { shot: 'crystals' },
+  { call: FACING({ first: 'ai.next = 0', until: 'ai.facets > 0', more: 0.6 }) }, { shot: 'crystals' },
   { call: FACING({ first: 'ai.next = 99', fire: true, more: 1.1, off: 260, aside: 0.45 }) }, { shot: 'mirrors' },
 ];
 
@@ -3681,7 +3684,7 @@ const WATCH = (design, view, frames = 1) => ({ call: `(() => {
   return 'ok';
 })()` });
 /** The first capital's broadside away. */
-const FIRED = { call: `(() => { const c = starwake.sim.capitals[0]; for (let i = 0; i < 30 && !c.volley?.fired; i++) starwake.advance(1 / 60); return c.volley?.fired ? 'ok' : 'FAIL: did not fire'; })()` };
+const FIRED = { call: `(() => { const c = starwake.sim.capitals[0]; for (let i = 0; i < 240 && !c.volley?.fired; i++) starwake.advance(1 / 60); return c.volley?.fired ? 'ok' : 'FAIL: did not fire'; })()` };
 /** Its guns loaded `lead` seconds from now, and the fight watched until they fire. */
 const VOLLEY = (design, view, lead = 2.5) => [
   { call: `(() => { starwake.sim.capitals[0].guns.reload = ${lead}; return 'ok'; })()` },
@@ -3870,7 +3873,7 @@ const THROUGH_GATE = `(() => {
   for (let i = 0; i < 60 && !sim.gate; i++) { sim.skipWave(); sim.killAllEnemies(); sw.advance(1); }
   if (!sim.gate) return 'FAIL: no gate';
   const f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
-  f.position.copy(sim.gate.pos).addScaledVector(sim.gate.normal, 260);
+  f.position.copy(sim.gate.pos).addScaledVector(sim.gate.normal, 150); // near enough that no rock stands in the way
   f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, sim.gate.pos, new V(0, 1, 0)));
   f.velocity.set(0, 0, -90).applyQuaternion(f.quaternion);
   sw.aim.reset(f.quaternion);
@@ -7068,7 +7071,8 @@ export const SCENARIOS = {
       { click: '.dock-tab[data-tab="shop"]' }, { click: '.dock-tab[data-tab="loadout"]' }, { wait: 500 },
       { click: '.relics .card:nth-child(5)' }, { wait: 700 }, { shot: 'loadout' },
       ...launchFromDock(1), ...invincible, { call: `starwake.run.sector === 4 && starwake.run.skipped === 3 ? 'ok' : 'FAIL: sector ' + starwake.run.sector` }, { shot: 'begins' },
-      { call: `starwake.jumpToSector(5) || 'FAIL'` }, { settle: 1 }, { call: `starwake.warpToRoute() ? 'ok' : 'FAIL: no route'` }, { wait: 200 }, FRAMES(95), { wait: 2200 },
+      { call: `starwake.jumpToSector(5) || 'FAIL'` }, { settle: 1 }, { call: `starwake.run.bossless = 0, 'no boss owed'` }, // (a run owed a boss is not offered the story's: by the seed, this one may be)
+      { call: `starwake.warpToRoute() ? 'ok' : 'FAIL: no route'` }, { wait: 200 }, FRAMES(95), { wait: 2200 },
       { call: `/An ending you have not had/i.test(document.getElementById('route').innerText) ? 'ok' : 'FAIL: it is not offered'` }, { shot: 'again' },
     ],
   },
