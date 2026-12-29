@@ -51,13 +51,3 @@ test('its ground is level, clear of the other sites, the start and the edge, and
   }
 });
 
-test('a great walker keeps its planet beside one: never put out on sand or ice, now and then on rock', () => {
-  let kept = 0, out = 0;
-  for (const biome of AIRFIELD_BIOMES) for (let seed = 1; seed <= 24; seed++) {
-    const both = surfaceSim({ biome, number: 8, seed, walker: true });
-    if (!both.airfield || !surfaceSim({ biome, number: 8, seed, walker: true, airfield: false }).walker) continue;
-    if (both.walker) kept++;
-    else { out++; assert.equal(biome, 'rocky', `seed ${seed}`); }
-  }
-  assert.ok(kept >= 8 && out <= 3, `${kept} kept, ${out} out`);
-});

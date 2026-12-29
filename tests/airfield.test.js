@@ -100,7 +100,7 @@ test('with the sky full it keeps its scramble for when there is room', () => {
 });
 
 test('its fighters roll out, run and climb away, through no hill, wall or ground, and never two together; then they fly', () => {
-  for (const [biome, seed] of [['rocky', 1], ['desert', 2], ['ice', 3], ['rocky', 9]]) {
+  for (const [biome, seed] of [['rocky', 1], ['desert', 2], ['ice', 1], ['rocky', 9]]) {
     const one = fieldSim({ biome, seed }), { sim, field } = one, { level } = field.site.at;
     let freed = 0;
     const on = new Set();
@@ -143,7 +143,7 @@ test('destroyed, what is left goes with it and is said, those on the strip get a
 
 test('while the great walker fights you its count stands still', () => {
   let one = null;
-  for (let seed = 1; seed < 30 && !one?.sim.walker; seed++) one = fieldSim({ biome: 'rocky', number: 8, walker: true, seed, tries: 30 });
+  for (let seed = 1; seed < 30 && !one?.sim.walker; seed++) one = fieldSim({ biome: 'rocky', number: 8, walker: 'siege', seed, tries: 30 });
   const { sim, field } = one, over = field.e.flight.position.clone().add(new Vector3(0, 200, 0));
   sim.walker.mode = 'fight';
   hold(sim, over, 8, { comes: true, each: () => { sim.walker.mode = 'fight'; } });

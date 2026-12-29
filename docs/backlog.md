@@ -2305,3 +2305,4 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The slope under a siege gun that walks on its own is told wrong (`gen/walkerpath.js` `footing`, called by `beatFor`): its six feet are not even round its body, so the higher the land lies the steeper it seems, by ten degrees and more at 230 up. A walker that marches with an army is told right.
   The mend is to give `beatFor` the middle of its feet too (`middleOf`); it moves the beats of lone walkers on forests, so it wants a look at their balance and is a change of its own.
+- A fighter that leaves an airfield on ice may dip up to 0.4 under the strip's level as it begins to climb, past the strip's end, where the land falls away (6 of 14 ice worlds; never into the ground). `tests/airfield.test.js` asks for none at all, and its ice world was changed for one where there is none, as the one it had is dealt no more. Older than this change.

@@ -1,4 +1,4 @@
-// The ground two armies fight over (src/gen/battlefield.js): lanes a tank can drive on every desert, nothing dug across one, and one ground for all who ask.
+// The ground two armies fight over (src/gen/battlefield.js): ways a tank can drive on every kind of world it is fought on, nothing dug across one, and one ground for all who ask.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTerrain, planSurface, withoutShaping } from '../src/gen/terrain.js';
