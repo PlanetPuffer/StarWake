@@ -45,6 +45,12 @@ export function createSwarmEar(audio, heard) {
     salvo: (ev) => { audio.broadside(warned(ev)); audio.wallCracks(warned(ev)); },
     charges: (ev) => audio.spearDraws(SWARM.ship.bow.tell, warned(ev)), // its bow gun
     slug: (ev) => { audio.cageShuts(warned(ev)); audio.wallCracks(warned(ev)); },
+    draws: (ev) => audio.cannonDraws(ev.lasts, warned(ev)), // its drone cannon
+    gathers: (ev) => audio.wallLights(ev.lasts, warned(ev)),
+    thrown: (ev) => audio.cannonThrows(warned(ev)),
+    quickens: (ev) => audio.clampsBlink(warned(ev)),
+    shock: (ev) => audio.shockBursts(heard(ev.pos, YOURS)),
+    scatters: (ev) => audio.droneRip(heard(ev.pos, YOURS)),
     comes: (ev) => audio.drillWinds(ev.lasts, warned(ev)), // it means to drive through you
     drives: (ev) => audio.spearRoars(true, warned(ev)),
     volley: (ev) => audio.wallCracks(warned(ev)),

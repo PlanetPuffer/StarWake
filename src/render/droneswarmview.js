@@ -30,7 +30,9 @@ const UNLIT = 0.3;      // a command drone's lantern while it is dark
 const LAMP_LEAD = 0.45;  // a column of the launch ship's cells lights this long before it empties
 const WARM = 4;          // frames all of it is seen to, too small to see, before it is met: it is on the graphics card then
 const TINY = 1e-6;
-const NO_PLACE = Object.freeze({ gun: 0 });
+const NO_PLACE = Object.freeze({ gun: 0, spare: 0 });
+const GLOWS = 1 / 60;    // s between two puffs of what glows
+const GLOW = new THREE.Color(3, 1.1, 0.3), WHITE_HOT = new THREE.Color(3, 2.6, 2);
 const NOSE = new THREE.Vector3(0, 0, -1), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0);
 const clamp = (x) => Math.min(1, Math.max(0, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 
@@ -93,11 +95,11 @@ function launchView(side, group) {
 
 /**
  * The drones of `sim.swarm` and what brings them, drawn into `group`, what comes of them through `effects`; `meshOf(ship)`
- * a command drone's mesh. `want(side)` as it is said to be on its way; `update(alpha, dt, behind)` a frame, `behind` how
+ * a command drone's mesh, `ordnance` the rings of what bursts. `told(ev)` a 'swarm' event seen; `want(side)` as it is said to be on its way; `update(alpha, dt, behind)` a frame, `behind` how
  * far what is drawn is behind the sim (s); `draw(camera, height)` as it is seen.
  */
-export function createDroneSwarmView(sim, group, effects, { meshOf = () => null, ripple = () => {} } = {}) {
-  let shown = null, set = null, hull = null, launch = null, warming = null, pixel = 0.002;
+export function createDroneSwarmView(sim, group, effects, { meshOf = () => null, ordnance = null } = {}) {
+  let shown = null, set = null, hull = null, launch = null, warming = null, pixel = 0.002, glows = 0;
   const wrecks = Array.from({ length: WRECKS }, (_, i) => ({ age: Infinity, seed: (i * 0.6180339887) % 1, at: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion() }));
   let nextWreck = 0;
   const m = new THREE.Matrix4(), at = new THREE.Vector3(), dir = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Quaternion(), to = new THREE.Quaternion(), size = new THREE.Vector3(DRONE_UNIT, DRONE_UNIT, DRONE_UNIT);
@@ -194,7 +196,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
     else if (shape === 'drill' && F.act === 'hold') dir.copy(F.way);
     else if (speed > (shape === 'ship' ? HASTE : FAST)) dir.set(s.vx[i], s.vy[i], s.vz[i]);
     else if (shape === 'wall' || shape === 'spear') { dir.copy(F.way); up.copy(F.up); }
-    else if (shape === 'ship') { const { gun } = s.ship.slots[s.rank[i]] ?? NO_PLACE; dir.copy(gun ? F.right : F.way).multiplyScalar(gun || 1); up.copy(F.up); } // her guns run out her sides
+    else if (shape === 'ship') { const { gun, spare } = s.ship.slots[s.rank[i]] ?? NO_PLACE; dir.copy(spare < 0 ? s.ship.barrel : gun ? F.right : F.way).multiplyScalar(gun || 1); up.copy(F.up); } // her guns run out her sides
     else if (shape === 'cage') dir.copy(F.at).sub(at);
     else if (shape === 'defend') dir.copy(at).sub(F.at);
     else if (shape === 'loose' || shape === 'gone' || shape === 'dark' || shape === 'wake') return false; // as it is
@@ -214,7 +216,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
 
   /** The white light over drone `i` at `at`: an order on its way out, the cage's way out. */
   function signal(s, i, behind) {
-    if (s.state[i] >= 5) return s.state[i] === 5 ? s.tell[i] : 0; // it blinks: it means to clamp on
+    if (s.state[i] >= 5) return s.state[i] === 6 ? 0 : s.tell[i]; // it blinks: it means to clamp on, or to burst
     if (s.state[i] === 4 || !s.commands[s.wing[i]].ship.alive) return 0; // no order reaches a fallen command drone's: its engines' light stands
     const F = s.formOf[s.wing[i]], since = ordered(s, s.wing[i], behind);
     let level = 0;
@@ -245,10 +247,39 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
     else effects.sparks(w.at, false);
   }
 
+  /** The light its warship's cannon gathers at its muzzle, and its bow gun at the bow; and what it has thrown, each a ball of light with a tail, and its reach round it as it quickens. */
+  function cannonLight(s, alpha, dt) {
+    const W = s.ship;
+    glows += dt;
+    if (glows < GLOWS) return;
+    glows = 0;
+    if (W.glow > 0) {
+      effects.flame(s.muzzleAt(at), GLOW, 10 + 26 * W.glow, 0.09);
+      effects.flame(at, WHITE_HOT, 5 + 9 * W.glow, 0.09);
+    }
+    if (W.act === 'bow') {
+      const u = clamp(W.lay / SWARM.ship.bow.tell);
+      at.copy(s.at).addScaledVector(s.way, W.length / 2 + 10);
+      effects.flame(at, GLOW, 8 + 30 * u, 0.09);
+      effects.flame(at, WHITE_HOT, 3 + 11 * u, 0.09);
+    }
+    for (const { i } of s.shells) {
+      if (s.state[i] !== 7) continue;
+      at.set(s.ox[i] + (s.px[i] - s.ox[i]) * alpha, s.oy[i] + (s.py[i] - s.oy[i]) * alpha, s.oz[i] + (s.pz[i] - s.oz[i]) * alpha);
+      effects.flame(at, GLOW, 9 + 12 * s.tell[i], 0.09);
+      effects.flame(at, GLOW, 6, 0.45);
+    }
+  }
+
   /** Whether the swarm shown is over, but pieces of it are still in the sky. */
   const breaking = () => Boolean(shown?.spent) && (wrecks.some((w) => w.age < WRECK_LIFE) || set.was.some((state) => state !== 0 && state !== 3));
 
   return {
+    told(ev) {
+      if (ev.what === 'shock') ordnance?.droneShock(ev.pos, ev.radius);
+      else if (ev.what === 'thrown' || ev.what === 'slug') effects.greatMuzzle(ev.pos, ev.way, ev.what === 'slug' ? 13 : 9);
+      else if (ev.what === 'scatters') effects.explosion(ev.pos, 1.2);
+    },
     want(role, side) {
       if (role !== 'droneswarm') return;
       wantAll();
@@ -289,7 +320,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
         } else if (launch.sliding) {
           launch.sliding = false;
           effects.arrivalFlash(object.position, 45);
-          ripple(object.position, l.radius * 1.6);
+          ordnance?.ripple(object.position, l.radius * 1.6);
         }
       } else if (launch) {
         effects.arrivalFlash(from.copy(launch.ship.object.position), 45);
@@ -330,7 +361,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
           white = signal(s, i, behind);
           const F = s.formOf[s.wing[i]];
           if (F.shape === 'ship') fly = s.state[i] === 1 && s.ship.slots[s.rank[i]]?.burn ? 1.5 : 0.25;
-          if (s.state[i] === 5 || (s.state[i] === 4 ? s.dive[i] > 0 : F.shape === 'spear' && F.act === 'hold' && speed > SWARM.top)) fly = 1.5;
+          if (s.state[i] === 5 || s.state[i] === 7 || (F.shape === 'ship' && s.state[i] === 1 && s.placed[i] === 0 && speed > FAST) || (s.state[i] === 4 ? s.dive[i] > 0 : F.shape === 'spear' && F.act === 'hold' && speed > SWARM.top)) fly = 1.5;
         }
         set.turn[k] = q.x; set.turn[k + 1] = q.y; set.turn[k + 2] = q.z; set.turn[k + 3] = q.w;
         set.hulls.setMatrixAt(n, m.compose(at, q, size));
@@ -355,6 +386,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
       }
       for (const a of [set.hulls.instanceMatrix, set.light, set.broken]) a.needsUpdate = true;
       hull.update(s, alpha, dt);
+      if (s.ship && !s.done) cannonLight(s, alpha, dt);
       for (const c of s.commands) {
         const since = ordered(s, c.w, behind);
         meshOf(c.ship)?.userData.look(dt, c.rides ? 0.1 : clamp(c.vel.length() / SWARM.speed), s.ship && c === s.fourth ? Math.max(...s.ship.opens, since < 1 ? 1 - since : 0) : since < 1 ? 1 - since : 0, pixel);

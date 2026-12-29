@@ -561,9 +561,9 @@ export function tractorWarning(sim) {
   return '';
 }
 
-const WARSHIP_WARNS = Object.freeze({ side: 'BROADSIDE', bow: 'BOW GUN', drive: 'BREAK ASIDE' }); // (the stream off its deck is seen, as every rammer is)
+const WARSHIP_WARNS = Object.freeze({ side: 'BROADSIDE', bow: 'BOW GUN', drive: 'BREAK ASIDE', cannon: 'DRONE CANNON' }); // (the stream off its deck is seen, as every rammer is)
 const CHARGE_WARNS = 2.4; // seconds before a Crescent's charge is on you
-/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js: its lane glows round you, or its shell is on its way), or a Dreadnought's guns are laid on you (dreadnought.js), or the Swarm's warship means its broadside, its bow gun or itself for you, or a Crescent's charge is about to be on you (crescentcharge.js). '' otherwise. */
+/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js: its lane glows round you, or its shell is on its way), or a Dreadnought's guns are laid on you (dreadnought.js), or the Swarm's warship means its broadside, its bow gun, its drone cannon or itself for you, or a Crescent's charge is about to be on you (crescentcharge.js). '' otherwise. */
 export function broadsideWarning(sim) {
   const p = sim.player;
   const at = p.flight.position, laned = inLane(sim.capitals, at, p.radius) || inLane(sim.cruisers, at, p.radius);

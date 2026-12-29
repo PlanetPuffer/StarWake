@@ -97,6 +97,7 @@ const WALL_THINS = 9;                                      // …and thinning fr
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
 const SHOCK_RING = new THREE.Color(1.6, 1.2, 0.8);
+const SWARM_RING = new THREE.Color(3, 1.5, 0.5);
 const JELLY_RING = new THREE.Color(0.7, 1.5, 1.3);
 const WARP_RING = new THREE.Color(0.9, 1.3, 2.2); // a hyperspace arrival's ripple
 const Z = new THREE.Vector3(0, 0, 1);
@@ -300,6 +301,13 @@ export function createOrdnanceView(scene, effects, max) {
       ring(pos, radius, EMP_RING, 0.6);
       ring(pos, radius * 0.6, EMP_RING, 0.45);
       effects.pulse(pos, radius);
+    },
+    /** One of the Swarm's thrown drones bursting, out to `radius`: a hot flash, a bright ring at the edge of its reach and one running out to it. */
+    droneShock(pos, radius) {
+      effects.explosion(pos, 0.9);
+      effects.pulse(pos, radius);
+      ring(pos, radius, SWARM_RING, 0.7);
+      ring(pos, radius * 0.98, SWARM_RING, 0.5, 'steady');
     },
     /** A jelly's shock ring: the outline of a shell growing to `radius` at `speed`, as the sim's ring does. */
     jellyRing(pos, radius, speed) {

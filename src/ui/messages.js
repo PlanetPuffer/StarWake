@@ -865,6 +865,7 @@ export function messageFor(ev, sim) {
       if (ev.what === 'peels') return ev.mate ? onMate(ev, sim, 'CLAMPS') : ev.first ? swarmSays('peels', sim, 'bad') : null;
       if (ev.what === 'lays') return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle
       if (ev.what === 'charges') return ev.mate ? onMate(ev, sim, 'BOW GUN') : null;
+      if (ev.what === 'draws') return ev.mate ? onMate(ev, sim, 'DRONE CANNON') : null;
       if (ev.what === 'comes') return ev.mate ? onMate(ev, sim, 'RAM') : null;
       if (ev.what === 'wakes') return swarmSays('wakes', sim, 'bad');
       if (ev.what === 'fell') return swarmSays(ev.left === 0 ? 'three' : `${ev.left === 2 ? 'two' : 'one'}${ev.rams ? '' : 'Left'}`, sim, 'good');

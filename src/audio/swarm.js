@@ -96,6 +96,28 @@ export const SWARM_SOUNDS = Object.freeze({
     k.buzz('sawtooth', 52, 156, 0.6, 1.4, t, seconds, 0.12, out, { a: 0.05, slide: seconds });
     k.tone('triangle', 7 * LOW, 21 * LOW, t, seconds, 0.05, out, { a: 0.1, slide: seconds });
     for (let i = 0; i < 6; i++) k.burst(t + seconds * (1 - 0.72 ** i), 0.05, 0.14, 'bandpass', 1500 + 200 * i, 1100, out, { q: 2 }); } },
+  /** Its warship's drones coming together into a gun, for `seconds`: they lock on to each other one after another, each lower and heavier than the last, and the breech shuts. */
+  cannonDraws: { bus: 'warn', takes: 1, sure: true, dur: (seconds) => seconds + 0.5, duck: 'warn', play(k, t, out, seconds) {
+    for (let i = 0; i < 9; i++) {
+      const at = t + seconds * (1 - 0.8 ** i) * 1.1, f = 620 - 48 * i;
+      k.burst(at, 0.03, 0.24 + 0.015 * i, 'bandpass', 2100 - 120 * i, 900, out, { q: 1.4 });
+      k.tone('triangle', f, f * 0.9, at, 0.09, 0.1, out);
+    }
+    k.buzz('sawtooth', 48, 96, 0.6, 1.4, t, seconds, 0.09, out, { a: seconds * 0.6, slide: seconds });
+    k.clang(147, t + seconds, 0.5, 0.13, out);
+    k.tone('thump', 96, 44, t + seconds, 0.4, 0.34, out); } },
+  /** It throws one of them: a heavy catapult, and the drone's engines away after it. */
+  cannonThrows: { bus: 'blasts', takes: 0, sure: true, dur: 0.5, gap: 0.2, play(k, t, out) {
+    k.tone('thump', 150, 40, t, 0.34, 0.5, out);
+    k.burst(t, 0.09, 0.42, 'bandpass', 900, 260, out, { q: 0.7 });
+    k.clang(196, t, 0.26, 0.1, out);
+    k.tone('sawtooth', 190, 620, t + 0.05, 0.42, 0.05, out, { a: 0.05 }); } },
+  /** One bursts: a flat electric slap and a ring of it going out. */
+  shockBursts: { bus: 'blasts', takes: 0, sure: true, dur: 0.8, gap: 0.12, play(k, t, out) {
+    k.tone('thump', 118, 34, t, 0.5, 0.46, out);
+    k.burst(t, 0.05, 0.36, 'highpass', 3600, 1500, out);
+    k.buzz('sawtooth', 540, 60, 0.4, 1.6, t, 0.55, 0.13, out);
+    k.burst(t + 0.04, 0.7, 0.18, 'bandpass', 2600, 240, out, { q: 1.6 }); } },
   /** It turning, half a second and a bit, each run into the next: a flat whine with a beat in it; through a rock (`chews`), stone under it. */
   drillTurns: { bus: 'warn', takes: 1, sure: true, dur: 0.5 + RUN, duck: 'warn', play(k, t, out, chews) {
     held(k, 'sawtooth', chews ? 117 : 156, chews ? 117 : 156, t, 0.5, 0.07, out);

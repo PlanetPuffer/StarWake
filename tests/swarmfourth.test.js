@@ -8,43 +8,9 @@ import { SWARM, droneCount } from '../src/sim/droneswarm.js';
 import { DT, controls } from './simkit.js';
 import { bossBar, broadsideWarning } from '../src/ui/hud.js';
 import { squadronSim } from './handskit.js';
-import { swarmSim } from './swarmkit.js';
+import { built, half, said, sets, third } from './swarmkit.js';
 
 const W = SWARM.wake;
-/** A Swarm at `sector` whose third command drone has just fallen; `events` its own, `step(input)` one step. */
-function third({ seed = 3, sector = 8, sim = swarmSim(seed, sector) } = {}) {
-  const events = [];
-  sim.invincible = true;
-  const step = (input = {}) => {
-    sim.step(DT, controls(sim, input));
-    for (const e of sim.drainEvents()) events.push({ ...e, at: sim.time });
-  };
-  step();
-  events.length = 0;
-  sim.stageBoss(4);
-  step();
-  const until = (done, most = 40) => { let t = 0; for (; t < most && !done(); t += DT) step(); assert.ok(t < most, `never came: ${done}`); };
-  /** You `out` off its right side, `down` under it, going its way with it. */
-  const beside = (out, down = 0, along = 0) => {
-    const s = sim.swarm, f = sim.player.flight;
-    f.position.copy(s.at).addScaledVector(s.right, out).addScaledVector(s.up, -down).addScaledVector(s.way, along);
-    f.velocity.copy(s.drift);
-  };
-  return { sim, s: sim.swarm, events, step, until, beside };
-}
-/** …at half its hull, so that the warship is laid down, and built. */
-const half = (t) => {
-  t.until(() => t.s.fourth?.ship.alive && t.s.wakes === null && t.s.woke < Infinity);
-  const { dmg } = t.s.fourth.ship;
-  dmg.staying.seal = 0;
-  dmg.hull = dmg.hullMax / 2;
-  t.s.fourth.ship.phase = 2;
-  t.until(() => t.s.shape === 'ship');
-};
-const built = (t) => { half(t); t.until(() => t.s.act === 'hold'); };
-/** The warship set to do `act` next, at you, from where `beside` (as t.beside) puts you; it has done `last` twice running. */
-const sets = (t, act, last = null) => { Object.assign(t.s.ship, { act: null, side: 0, reload: 0, waits: 0, last, times: last ? 2 : 0 }); t.until(() => t.s.ship.act, 4); assert.equal(t.s.ship.act, act); };
-const said = (events, what) => events.filter((e) => e.type === 'swarm' && e.what === what);
 
 test('every drone has a place in the ship, for any number of them, and with fewer it is as long and thinner', () => {
   for (const n of [270, 225, 180, 140, 90, 40]) assert.equal(layShip(n, 270).slots.length, n);
@@ -146,7 +112,7 @@ function broadsides(seed, dives, seconds = 22) {
   const at = f.position.clone(), before = s.shots;
   for (let k = 0; k < seconds / DT; k++) {
     const { side, lay } = s.ship;
-    s.ship.times = 0; // its side again, for as long as it bears
+    Object.assign(s.ship, { times: 0, turns: 1 }); // its side again, for as long as it bears
     if (dives) { // down while it is lit, and back level with it after
       const to = side && lay > 0.6 ? -1 : side ? 0 : Math.sign(Math.round((s.at.y - at.y) / 20));
       at.y += to * 95 * DT;
@@ -279,12 +245,12 @@ const AHEAD = (t) => t.beside(0, 0, 320), UNDER = (t) => t.beside(0, 150), ASTER
 const aside = ({ s, sim }) => {
   const W = s.ship;
   if (W.act !== 'drive') return { aimDir: (W.act === 'bow' ? s.up : s.right).clone(), throttle: 1, boost: true };
-  if (W.lay < W.tells - SWARM.ship.drive.settles) return { throttle: 0 };
-  if (W.lay - DT < W.tells - SWARM.ship.drive.settles) { // across its way at you, on the side your nose is already
+  if (W.lay < W.tells - W.settles) return { throttle: 0 };
+  if (W.lay - DT < W.tells - W.settles) { // across its way at you, on the side your nose is already
     const { position, quaternion } = sim.player.flight, from = position.clone().sub(s.at).normalize(), nose = new Vector3(0, 0, -1).applyQuaternion(quaternion);
     sim.broke = nose.addScaledVector(from, -nose.dot(from)).addScaledVector(s.up, 0.05).normalize();
   }
-  return { aimDir: sim.broke.clone(), throttle: 1, boost: true };
+  return { aimDir: sim.broke.clone(), throttle: 1, boost: new Vector3(0, 0, -1).applyQuaternion(sim.player.flight.quaternion).dot(sim.broke) > 0.4 }; // round first: never boosting into it
 };
 
 test('ahead of it is its bow gun, under it the stream off its deck, astern of it the ship itself: each with its sign, each hits one who stays, hardly one who goes', () => {

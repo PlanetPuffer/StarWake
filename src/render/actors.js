@@ -689,7 +689,7 @@ export function* buildActors(sim, root, shade = null) {
   const trails = createSlugTrails(group);
   const carbine = createCarbineBeam(group);
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
-  const droneSwarm = createDroneSwarmView(sim, group, effects, { meshOf: (ship) => ships.get(ship.id)?.mesh ?? null, ripple: (pos, radius) => ordnance.ripple(pos, radius) });
+  const droneSwarm = createDroneSwarmView(sim, group, effects, { meshOf: (ship) => ships.get(ship.id)?.mesh ?? null, ordnance });
   group.add(fins.object);
   const raiderPlates = createRaiderPlates(group);
   const stalkers = sim.groundFight ? createStalkerLook(group, effects) : null, landerShields = sim.groundFight ? createLanderShields(group) : null;
@@ -1071,6 +1071,7 @@ export function* buildActors(sim, root, shade = null) {
         else if (ev.what === 'fired') for (let i = 0; i < 20; i++) effects.spray(ev.pos, (Math.random() - 0.5) * 12, 4 + 4.4 * i, (Math.random() - 0.5) * 12, (ev.wet ? 6 : 4) * (1.2 - 0.035 * i), 0.4 + 0.4 * Math.random());
         else if (ev.what === 'gun') effects.explosion(ev.pos, 3.4);
         break;
+      case 'swarm': droneSwarm.told(ev); break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
       default: break;
     }

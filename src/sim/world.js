@@ -950,6 +950,8 @@ export function createSim({
     goesOff: (o, at) => (o.kind === 'mine' ? (burst(o, at, 'mine'), true) : goesOff(o, at)),
     emit: (event) => emit(event),
     seal: (ship) => sealHull(ship),
+    /** How far `p` is from the nearest planet's face or the arena's edge. */
+    room: (p) => Math.min(plan.arena - p.length(), ...bodies.map((b) => b.pos.distanceTo(p) - b.radius)),
     /** Whether its drill chews through rock `a`, and that rock broken up by it. */
     breaks: (a) => a.hp !== Infinity && !a.structure && !a.hold,
     crumble: (a) => crumble(a),

@@ -110,6 +110,7 @@ export const WAYS = {
   soundNears: { far: [0], near: [5] },
   violetNears: { far: [0], near: [7] },
   spearDraws: { tell: [1.3] },
+  cannonDraws: { forms: [1.5] },
   drillWinds: { tell: [1.4] },
   drillTurns: { free: [false], rock: [true] },
   spearRoars: { opening: [true], on: [false] },
