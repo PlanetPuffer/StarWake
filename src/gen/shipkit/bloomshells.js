@@ -73,10 +73,10 @@ function hive(s) {
     const t = stops[i], z = mix(...Z, t), w = r(t) * 1.13, y = h(t) * 1.13;
     s.moving([0, 0.3, z], UP, (state) => {
       const q = 1 + 0.008 * loose(state, i) + (0.075 - 0.045 * (r(t) > 8)) * openOf(state), d = state.dead ?? 0;
-      return { size: [q, (q + 0.1 * openOf(state)) * sunk(state) * (1 - 0.12 * hash(i, 4) * d), 1], slide: [0, 0, -0.35 * openOf(state)] };
+      return { size: [q, (q + 0.1 * openOf(state)) * sunk(state) * (1 - 0.12 * hash(i, 4) * d), 1 - 0.33 * openOf(state)], slide: [0, 0, -0.35 * openOf(state)] }; // (it draws back along the body, so the light shows in bands and nothing goes out past what is hit)
     }, () => {
-      s.lame(spine, t, stops[i + 1] + (stops[i + 1] - t) * 0.2, { r, h, span: 1.5, keel: 0.15, lift: 0.1, t: 0.55, nu: 8, nv: 3, paint: FLANK });
-      for (const a of [-0.95, 0, 0.95]) s.horn([0.78, 1.08].map((q) => [Math.sin(a) * r(t + 0.05) * q, 0.3 + Math.cos(a) * h(t + 0.05) * q, z + 1.1]), [[0.45, 0.45], [0.4, 0.4]], { side: [0, 0, 1], rows: 1, n: 4, paint: PLUM, tip: null }); // the ribs that carry it
+      s.lame(spine, t, stops[i + 1] + (stops[i + 1] - t) * 0.08, { r, h, span: 1.5, keel: 0.15, lift: 0.1, t: 0.55, nu: 8, nv: 3, paint: FLANK });
+      for (const a of [-0.95, 0, 0.95]) s.horn([0.7, 1.08].map((q) => [Math.sin(a) * r(t + 0.05) * q, 0.3 + Math.cos(a) * h(t + 0.05) * q, z + 1.1]), [[0.45, 0.45], [0.4, 0.4]], { side: [0, 0, 1], rows: 1, n: 4, paint: PLUM, tip: null }); // the ribs that carry it
       for (const x of [1, -1]) { // spines at each arch's foot and on its shoulder, swept back
         s.horn([[x * w * 0.93, h(t) * 0.3, z + 0.6], [x * (w + 0.6), h(t) * 0.16 + 0.5, z + 1.7], [x * (w + 0.4), -0.3, z + 3.2]], [[0.95, 0.6], [0.7, 0.44], [0.02, 0.02]], { side: [0, 0, 1], rows: 4, n: 4 });
         s.horn([[x * w * 0.68, y * 0.7, z + 0.5], [x * w * 0.78, y * 0.84, z + 1.0], [x * w * 0.8, y * 0.98, z + 2.6]], [[0.42, 0.6], [0.3, 0.42], [0.02, 0.02]], { rows: 3, n: 4 });
@@ -91,7 +91,7 @@ function hive(s) {
     s.horn([[x * 5.0, 1.0, Z[0] + 1.4], [x * 5.9, 0.9, Z[0] - 0.2], [x * 3.4, 0.4, Z[0] - 1.4]], [[0.85, 0.6], [0.7, 0.5], [0.02, 0.02]], { side: [0, 1, 0], rows: 5, n: 4 });
   }
   // The horns its young leave by: hollow, four claws of bone at the mouth, lit within.
-  for (const [x, z, l, w] of [[0, 1.2, 5.0, 2.0], [-5.6, -2.4, 4.7, 1.55], [5.6, -2.4, 4.7, 1.55]]) {
+  for (const [x, z, l, w] of [[0, 0.8, 5.0, 2.0], [-5.6, -2.4, 4.7, 1.55], [5.6, -2.4, 4.7, 1.55]]) {
     const t = (z - Z[0]) / (Z[1] - Z[0]), y0 = h(t) * Math.sqrt(Math.max(0.1, 1 - (x / r(t)) ** 2)), P = [[x, y0 - 1.7, z], [x * 1.1, y0 + l * 0.5, z + 0.5], [x * 1.25, y0 + l, z - 1.2]];
     s.moving([x, 0.3, z], UP, (state) => ({ size: [1, (1 + 0.1 * openOf(state)) * sunk(state), 1] }), () => {
       s.horn(P, [[w * 1.8, w * 1.8], [w * 0.95, w * 0.95], [w * 0.95, w * 0.95]], { n: 8, rows: 4, tip: null, paint: PLUM });

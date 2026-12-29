@@ -40,3 +40,20 @@ test('a husk falls open once, stands, sinks and is let go of; no more than a few
   husks.dispose();
   assert.equal(group.children.length, 0);
 });
+
+test('its beacon stands clear over it with its head up', async () => {
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+  globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+  const { buildShipMesh, BEACON_COLOR } = await import('../src/render/ships.js');
+  const { planShip } = await import('../src/gen/shipplan.js');
+  const { pickPalette } = await import('../src/gen/palettes.js');
+  const { createRng } = await import('../src/core/rng.js');
+  for (const role of ['spitter', 'eggsac', 'hive']) for (let seed = 1; seed <= 4; seed++) {
+    const plan = planShip(createRng(seed), role), mesh = buildShipMesh(plan, pickPalette(createRng(2), 'creature', role), { beacon: BEACON_COLOR, ground: true });
+    const beacon = mesh.children.find((c) => c.name === 'beacon'), { top } = mesh.userData;
+    assert.ok(beacon.position.y - beacon.scale.y / 2 > top, `${role} ${plan.design}: its glow reaches into it`);
+    mesh.remove(beacon);
+    const flat = new THREE.Box3().setFromObject(mesh).max.y; // (its corners as they are stored, its head level)
+    if (role === 'spitter') assert.ok(top > flat + 0.5, `its head is up: ${top.toFixed(2)} high, ${flat.toFixed(2)} with it level`);
+  }
+});

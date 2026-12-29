@@ -10,6 +10,7 @@ import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, raiderSteps, lay
 import { DROPSHIPS, UNIT } from '../gen/shipkit/dropships.js';
 import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
+import { createMoves, restState } from '../gen/shipkit/motion.js';
 import { drawGun, fitGun } from '../gen/shipkit/guns.js';
 import { GROUND, drawGround, groundOf } from '../gen/shipkit/ground.js';
 import { arm } from '../gen/shipkit/arsenal.js';
@@ -172,6 +173,16 @@ function* buildSwarm({ swarm }) {
 const FULL_TURN = 1.75; // an attacker's vehicle's sweep, whose long gun goes all the way round
 const SWEEP = 1.5;  // its guns, lids and jaws reach past where they are drawn as they turn and lift: its sphere allows that much
 
+/** How high the shelled creature of `parts` stands, its head at `rest`: its beacon stands clear of that. */
+function standingTop(parts, { attributes: { position, part } }, rest) {
+  const moves = createMoves(parts), state = { ...restState(), charge: 0, dead: 0 }, v = new Vector3();
+  state.turrets[0].pitch = rest;
+  moves.set(state);
+  let top = -Infinity;
+  for (let i = 0; i < position.count; i++) top = Math.max(top, moves.carry(v.fromBufferAttribute(position, i), part.getX(i)).y);
+  return top;
+}
+
 /** `spec`'s defence (ground.js), as `build` gives it: no engines, its shots leaving where its plan says. */
 function* buildGround({ ground }, fine) {
   const k = createKit({ fine });
@@ -190,7 +201,7 @@ function* buildGround({ ground }, fine) {
   // What burns, burns as bright in a mouth as on a roof: it is not shaded as paint is.
   const { slot, lit } = geometry.attributes;
   for (let v = 0; v < slot.count; v++) if (slot.getX(v) === FIRE) lit.setX(v, WARNING_LIT);
-  return { users: 0, geometry, flames: null, flame: 0, halo: 1, parts: k.parts, muzzles: () => [], mounts: null, wounds, woundUnit: groundUnit(ground), top: geometry.boundingBox.max.y };
+  return { users: 0, geometry, flames: null, flame: 0, halo: 1, parts: k.parts, muzzles: () => [], mounts: null, wounds, woundUnit: groundUnit(ground), top: GROUND[ground].bloom ? standingTop(k.parts, geometry, GROUND[ground].rest) : geometry.boundingBox.max.y };
 }
 const FIRE = SLOTS.indexOf('fire'), WARNING_LIT = 0.82;
 
