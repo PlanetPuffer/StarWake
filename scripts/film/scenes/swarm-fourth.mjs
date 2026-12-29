@@ -1,13 +1,14 @@
 // The Swarm's last stage (docs/superpowers/specs/2026-12-24-swarm-design.md, "The fourth"): the third command drone falls and
-// every light goes out; the fourth wakes and calls the launch ship back; the drones build a warship round it; a broadside is
-// dodged, holes are shot in it, and the command drone in its heart is reached. The fight is the game's own; you are flown and
-// your shots are aimed by the film.
+// every light goes out; the fourth wakes and the bar climbs to half; it flies what is left in rounds of the earlier attacks (the drill
+// through a rock, the rings with some that clamp on); at half its hull they build the warship, which fires its bow gun, drives at you, sends
+// a stream off its deck and fires its side; its heart is reached. The attacks are the game's own; the film picks which, and where you stand for
+// each, flies you and aims your shots.
 //
 //   npm run film -- swarm-fourth <out> --sound
 import { boss, f, inShip, key, nose, point, say, sim, steer, sw, v } from '../kit.js';
 
 const BOLT = 420; // how fast your pulse gun's flies, past your own way
-let s, t, tale, outside, across;
+let s, t, tale, outside, part, since0;
 /** The way from the warship to you, level. */
 const out = () => f.position.clone().sub(s.at).setY(0).normalize();
 const lost = () => sim.boss === null || !sim.boss?.alive;
@@ -44,8 +45,6 @@ function meet(ahead = 170) {
   sw.advance(1 / 20);
   t = 0; tale = {}; outside = null; across = null;
 }
-/** Seconds since `what` was first so, -1 before it. */
-const since = (name, what) => { if (tale[name] === undefined && what) tale[name] = t; return tale[name] === undefined ? -1 : t - tale[name]; };
 /** Flown at `to`, firing when `fires` and on it. */
 function fly(to, { ease = 0.12, throttle = 0.35, fires = false, wide = 0.1, boost = false } = {}) {
   f.throttle = throttle;
@@ -57,60 +56,133 @@ function fly(to, { ease = 0.12, throttle = 0.35, fires = false, wide = 0.1, boos
 const led = (pos, vel) => pos.clone().addScaledVector(vel.clone().sub(f.velocity), pos.distanceTo(f.position) / BOLT);
 const heart = () => led(s.fourth.pos, s.fourth.vel);
 
+/** The film's parts, one after another: `[name, how long, set(), fly(on)]`, each begun by its `set`. */
+const at = (x, y, z) => s.at.clone().addScaledVector(s.right, x).addScaledVector(s.up, y).addScaledVector(s.way, z);
+/** You put at `place`, looking at `to`, with the way the warship has on it. */
+function stand(place, to) {
+  f.position.copy(place);
+  f.velocity.copy(s.drift);
+  point(to);
+}
+/** The warship picks its next attack now, by where you stand, whatever its last was. */
+const sets = () => Object.assign(s.ship, { act: null, side: 0, reload: 0.35, waits: 9, last: null, times: 0, open: 0 });
+/** A camera that stands `off` from `of`, and looks there. */
+const beside = (of, off, to = of) => ({ eye: () => of().clone().add(off()), at: () => to().clone() });
+const you = () => f.position;
+const hold = (seconds) => t - since0 < seconds;
+
+const PARTS = [
+  ['third', () => {}, (on) => {
+    const third = s.commands[2];
+    say('Two command drones are down. The third is the last... or so it looks');
+    if (on > 3) third.ship.dmg.hull = Math.min(third.ship.dmg.hull, 4);
+    fly(led(third.pos, third.vel), { fires: true, throttle: 0.2 });
+    return !third.fell;
+  }],
+  ['dark', () => {}, (on) => {
+    say(on > 0.6 ? 'Every light goes out, and the bar is empty' : '');
+    fly(s.fourth.pos.clone().lerp(s.commands[2].pos, 0.6), { ease: 0.04, throttle: 0.15 });
+    return s.woke === Infinity;
+  }],
+  ['wakes', () => {}, () => {
+    say('A fourth one wakes. The bar climbs back to half');
+    fly(s.fourth.pos, { ease: 0.05, throttle: 0 });
+    return hold(2.6);
+  }],
+  ['drill', () => {
+    s.begin('drill');
+    const rock = sim.asteroids.filter((r) => r.alive && r.hp !== Infinity && !r.structure).sort((a, b) => Math.abs(a.radius - 15) - Math.abs(b.radius - 15))[0];
+    tale.rock = rock;
+    tale.side = f.position.clone().sub(s.bound).setY(0).normalize().cross(v(0, 1, 0));
+    rock.pos.copy(f.position).lerp(s.at, 0.36);
+    rock.vel?.set(0, 0, 0);
+  }, (on) => {
+    const wound = s.act === 'hold' && s.t > 1.4;
+    say(on < 3.4 ? 'It flies the rest in rounds. The drill: a light runs up to its point, then it comes' : tale.rock.alive ? 'A rock only holds it for a moment' : 'Boost clear of it, or shoot its point away');
+    outside = on > 0.9 ? beside(() => f.position.clone().lerp(s.at, 0.5), () => tale.side.clone().multiplyScalar(150).add(v(0, 52, 0))) : null;
+    const away = f.position.clone().addScaledVector(tale.side, wound && !tale.rock.alive ? -100 : 0).add(v(0, wound && !tale.rock.alive ? 40 : 0, 0));
+    if (wound && !tale.rock.alive) fly(away, { boost: true, throttle: 1, ease: 0.2 });
+    else fly(s.at, { ease: 0.06, throttle: 0 });
+    return on < 9 && !(tale.rock && !tale.rock.alive && (tale.broke ??= t) < t - 1.7);
+  }],
+  ['clamps', () => { f.velocity.set(0, 0, 0); point(s.bound); s.begin('guns'); }, (on) => {
+    const { drones } = s.clamps, held = sim.swarm.dragOn(sim.player) < 1, was = tale.held ??= Infinity;
+    if (held && was === Infinity) tale.held = t;
+    say(drones.length && !held && tale.held === Infinity ? 'Beside the rings, a few blink: they mean to clamp on to your hull' : held ? 'On your hull they slow you' : tale.held < t ? 'Boost or roll, and they are off' : 'The rings again, with something new beside them');
+    outside = held || tale.held < t ? beside(you, () => nose().multiplyScalar(-24).add(v(9, 9, 0))) : null;
+    const [i] = drones;
+    fly(i === undefined || held ? f.position.clone().addScaledVector(nose(), 100) : v(s.px[i], s.py[i], s.pz[i]), { ease: 0.07, throttle: held ? 0.8 : 0.1, boost: tale.held < t - 1.6 && tale.held > t - 3 });
+    return on < 11 && !(tale.held < t - 3.2);
+  }],
+  ['build', () => {
+    for (const i of s.clamps.drones) s.state[i] = 0;
+    const { dmg } = s.fourth.ship;
+    dmg.staying.seal = 0;
+    dmg.hull = 0.5 * dmg.hullMax + 0.01;
+  }, () => {
+    const { dmg } = s.fourth.ship;
+    if (!s.ship) dmg.hull = Math.min(dmg.hull, 0.5 * dmg.hullMax);
+    s.fourth.ship.phase = Math.max(2, s.fourth.ship.phase);
+    say('At its last quarter the launch ship is back, and they build a warship round it');
+    if (s.ship) {
+      const off = tale.off ??= out();
+      f.position.copy(s.at).addScaledVector(off, 190).add(v(0, -6, 0));
+      f.velocity.copy(s.drift);
+      outside = beside(() => at(0, 8, 8), () => s.way.clone().multiplyScalar(150 - 14 * (t - (tale.wide ??= t))).addScaledVector(off, 185).add(v(0, 48, 0)));
+    }
+    fly(s.at, { ease: 0.05, throttle: 0 });
+    return !(s.ship && s.act === 'hold');
+  }],
+  ['bow', () => { stand(at(14, 10, 330), s.at); sets(); }, (on) => {
+    say('Ahead of it: its bow opens, and it fires one heavy gun');
+    fly(on > 1.5 ? f.position.clone().addScaledVector(s.right, 60).addScaledVector(nose(), 60) : s.at, { ease: on > 1.5 ? 0.05 : 0.1, throttle: on > 1.5 ? 1 : 0, boost: on > 1.6 && on < 2.6 });
+    return on < 3.6;
+  }],
+  ['drive', () => { stand(at(30, 34, -330), s.at); sets(); }, (on) => {
+    say(on < 2.2 ? 'Astern of it: it comes round on you, engines up' : 'Then it drives through where you were');
+    outside = on > 1.9 ? beside(you, () => (tale.look ??= s.right.clone().multiplyScalar(130).add(v(0, 74, 0))), () => f.position.clone().lerp(s.at, 0.45)) : null;
+    fly(on > 1.9 ? f.position.clone().addScaledVector(s.up, 80).addScaledVector(nose(), 20) : s.at, { ease: 0.12, throttle: on > 1.9 ? 1 : 0, boost: on > 1.9 });
+    return on < 5;
+  }],
+  ['stream', () => { stand(at(0, 225, -20), s.at); sets(); }, (on) => {
+    say('Over it or under it: its own drones peel off and dive in a stream');
+    fly(s.at, { ease: 0.1, throttle: 0, fires: on > 0.6, wide: 0.3 });
+    return on < 4;
+  }],
+  ['side', () => { stand(at(205, 6, 62), s.at); sets(); }, (on) => {
+    say(on < 2.4 ? 'On its beam: the broadside, lit from bow to stern' : 'That side opens as it fires: there is its heart');
+    fly(on < 1.4 ? s.at : heart(), { ease: 0.12, throttle: 0.1, fires: on > 1.9, wide: 0.3 });
+    return on < 4.2;
+  }],
+  ['heart', () => { stand(at(10, 26, -210), s.at); Object.assign(s.ship, { act: null, side: 0, reload: 9 }); s.fourth.ship.dmg.staying.seal = 0; s.fourth.ship.dmg.hull = Math.min(s.fourth.ship.dmg.hull, 40); }, (on) => {
+    say('Its stern stands open too');
+    fly(heart(), { ease: 0.3, throttle: 0.5, fires: true, wide: 0.3 });
+    if (on > 1.6) s.fourth.ship.dmg.hull = Math.min(s.fourth.ship.dmg.hull, 3);
+    return true;
+  }],
+];
+
 export const SCENES = {
   fourth: {
-    words: '', seconds: 47, hud: 'comms',
+    words: '', seconds: 54, hud: 'comms',
     get seat() { return !outside; },
-    set: () => meet(),
+    set: () => { meet(); part = 0; since0 = 0; },
     fly() {
       t += 1 / 60;
       alone();
       document.body.dataset.film = outside ? '' : 'on'; // the HUD with the seat alone
       if (lost()) { this.ends(); return; }
-      const third = s.commands[2], fell = since('fell', third.fell), wakes = since('wakes', s.shape === 'wake' || s.shape === 'ship'), back = since('back', s.launch?.back), built = since('built', s.ship && s.act === 'hold');
-      if (fell < 0) {
-        say('Two command drones are down. The third is the last... or so it looks');
-        if (t > 4.5) third.ship.dmg.hull = Math.min(third.ship.dmg.hull, 4);
-        fly(led(third.pos, third.vel), { fires: true, throttle: 0.2 });
-        return;
+      if (!PARTS[part][2](t - since0) && part < PARTS.length - 1) {
+        part++;
+        since0 = t;
+        outside = null;
+        PARTS[part][1]();
       }
-      if (wakes < 0) {
-        say(fell > 0.8 ? 'Every light goes out' : '');
-        fly(s.fourth.pos.clone().lerp(third.pos, 0.6), { ease: 0.04, throttle: 0.15 });
-        return;
-      }
-      if (built < 0) {
-        say(back < 0 ? 'Then a fourth one wakes, and lights them again' : back < 3.6 ? 'It calls the launch ship back, with fresh drones' : 'They build a warship round it');
-        outside = back > 4.6 ? this.wide : null;
-        if (outside) { tale.off ??= out(); f.position.copy(s.at).addScaledVector(tale.off, 190).add(v(0, -6, 0)); f.velocity.copy(s.drift); point(s.at); } // (you have stood off to look at it)
-        fly(back < 1.6 ? s.fourth.pos : s.at, { ease: 0.05, throttle: 0 });
-        return;
-      }
-      this.fight(built);
-    },
-    /** The whole of it, from off its bow, drawing slowly down its side. */
-    wide: { eye: () => { const on = t - (tale.wide ??= t); return s.at.clone().addScaledVector(s.way, 165 - 16 * on).addScaledVector(out(), 178).add(v(0, 52 - 7 * on, 0)); }, at: () => s.at.clone().addScaledVector(s.way, 8).add(v(0, 8, 0)) },
-    /** From where you were as it lit: you go down under it, and what it fires comes by. */
-    dodge: { eye: () => { tale.from ??= f.position.clone().addScaledVector(out(), 62).addScaledVector(s.way, -26).add(v(0, 26, 0)); return tale.from; }, at: () => s.at.clone().lerp(f.position, 0.5) },
-    fight(built) {
-      outside = built < 0.8 ? this.wide : null;
-      const { side } = s.ship, c = s.fourth, { dmg } = c.ship;
-      const first = since('first', side !== 0), under = since('under', first > 1.2), over = since('over', under > 2.6), again = since('again', over > 1 && side !== 0), late = since('late', dmg.hull < 0.5 * dmg.hullMax && !(dmg.staying.seal > 0));
-      if (under > 0.35 && under < 2.5) outside = this.dodge;
-      if (over < 0) { // under its keel as it fires over you
-        say(first < 0 ? '' : under < 1.3 ? 'Its side lights from bow to stern, then all of it fires' : 'Under it, over it or past an end: there it cannot reach you');
-        if (under < 0) fly(s.at, { ease: 0.06, throttle: 0.2 });
-        else fly(s.at.clone().addScaledVector(s.drift, 1).addScaledVector(across ??= out().negate(), 60).add(v(0, -78, 0)), { boost: under < 1.8, throttle: 1, ease: 0.16 });
-        return;
-      }
-      say(again < 0 ? 'Shoot holes in it: each drone you kill drops the armour it holds' : again < 5 ? 'As it fires, that side opens amidships: there is its heart' : late < 0 ? 'The holes close from what is left, and the hull wears thin' : 'Now for the heart');
-      fly(again < 0 ? heart().addScaledVector(s.way, 34) : heart(), { fires: true, throttle: 0.3, ease: Math.min(0.55, 0.1 + 0.15 * over), wide: 0.35 });
     },
     ends() {
-      since('gone', true);
       outside = this.last;
       say('Its heart gone, the ship comes apart');
-      f.throttle = 0; sw.input.fire = false;
+      f.throttle = 0; sw.input.fire = false; key('Space', false);
     },
     last: { eye: () => { tale.eye ??= f.position.clone().sub(s.bound).setY(0).setLength(230).add(s.bound).add(v(0, 70, 0)); return tale.eye; }, at: () => { tale.at ??= s.bound.clone(); return tale.at; } },
     eye: (u) => outside.eye(u), at: (u) => outside.at(u), rigid: true,

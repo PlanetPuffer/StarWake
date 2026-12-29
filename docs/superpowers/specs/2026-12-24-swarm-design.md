@@ -185,24 +185,34 @@ has to be shot, so waiting wins nothing. **With the last one down the fight is w
 *(The owner, 29 December 2026: "Yes to warship. Anything we can do at later stages? Or add a fourth commanding drone?", and "show me video of the
 fight of the fourth command drone". This takes the place of the end after the third's fall below, and of §6's "not its return".)*
 
-- **The third falls, and it looks won.** Every light goes out for 4.2 s. The bar still shows a quarter: it has had four shares from the start, so it never
-  says the fight is won, and it only falls. The comms say "That's three. They're going dark.", never that it is over.
-- **The fourth wakes.** It was adrift among them, dark: found and hurt there, it wakes at once. Bigger than the others, in four shields of armour, sealed for 5 s as at any
-  mark. Its order runs out and lights the drones again; 1.3 s later the launch ship is back beyond it and empties a drone for every one lost, never
-  more than the sector's number (180, 225, 270).
-- **The warship.** Bow first, as the racks empty, they build a ship about 290 long round it: frames of twelve drones, two turrets, a bridge and its mast, four engines. **Four drones
-  hold a sheet of armour between them.** A whole sheet stops a shot, which then strikes the nearest of the four; when one of the four dies the sheets it held go. So a
-  hole is torn by killing drones, with any weapon.
-- **It is always under way**: round you about 175 off, its side to you, after you when you leave it behind; it turns and rolls slowly.
+*(Then, on seeing its film: "I also like the final swarm battle, maybe when it wakes up the fourth, we see the health bar go up to half. which commands
+the remainder of drones to do a few more rounds of the prev attacks, when it reaches the final stages health we do the command ship. Add a few variety to that attack.")*
 
-| Attack | Sign | Numbers | Your answers |
-|---|---|---|---|
-| **Broadside** | One side lights from bow to stern over 1.9 s, with BROADSIDE under the reticle; a wingman's is said in the comms | Three rows of guns straight off its beam, bow to stern in 0.45 s: 17 a bolt. Again after 4.6 s, 3.4 s once it is half hurt | Under it or over it; past an end; before the gap; behind a rock; shoot the lit guns |
-| **Small guns** | Each lights 0.5 s before | 5 a bolt, one each 0.55 s, at whoever its mark is; one each 0.14 s at one who has got inside the hull | Keep turning; do not stay inside |
-| **Some of its own, ramming** | As in "Coming to ram" | Six, at one who keeps 3.5 s where no side bears, while it has 60 or more | Boost aside |
+- **The third falls, and it looks won.** The first three share the whole bar, so it is empty now *(Ruling, over the first build's quarter)*. Every light goes out for 3.6 s.
+  The comms say "That's three. They're going dark.", never that it is over.
+- **The fourth wakes, and the bar climbs to half** in 1.5 s: that half is its own hull and nothing else. It was adrift among them, dark: found and hurt there, it wakes at
+  once. Bigger than the others, sealed for 5 s as at any mark. Its order runs out and lights the drones again.
+- **Rounds, to half its hull (a quarter of the bar).** 1.7 s after it wakes it flies all that are left as one: one shape a round, held 0.7 of its time, the one met
+  least so far the likelier, and never one twice running. Beside a wall, a spear and a drill six of its own ram; beside the rings (all three its own) and the run
+  (one long stream, seven missiles) some clamp on; the cage comes alone. With fewer than six in ten of the sector's number left (180, 225, 270) the launch ship brings them up to that as the rounds
+  begin, and they join as they come. Never more at once than it came with.
+- **The warship, from there.** The launch ship is back, half as quick again as at first, and fills every rack; bow first, as they empty, they build a ship about 290 long round the fourth: frames of twelve drones, two turrets, a
+  bridge and its mast, four engines. **Four drones hold a sheet of armour between them.** A whole sheet stops a shot, which then strikes the nearest of the four; when one
+  of the four dies the sheets it held go. So a hole is torn by killing drones, with any weapon.
+- **It is always under way**: round you about 215 off, its side to you, after you when you leave it behind; it turns and rolls slowly.
+- **What it does is by where you are**, 2.6 s after its last attack, 1.8 with a quarter of its hull left; never the same three times running, so no one place about it is safe for long.
+  Each is for whoever the bosses' rule names, a wingman at times. Nothing it throws comes back to it.
+
+| Attack | Where you are | Sign | Numbers | Your answers |
+|---|---|---|---|---|
+| **Broadside** | On its beam | One side lights from bow to stern over 1.9 s, BROADSIDE under the reticle | Three rows of guns straight off its beam, bow to stern in 0.45 s: 17 a bolt | Under it or over it; past an end; before the gap; behind a rock; shoot the lit guns |
+| **Bow gun** | Ahead of it | It holds its line; lights run forward and its bow opens over 1.7 s, BOW GUN under the reticle | Two slugs 0.4 s apart, three when hurt, 26 each, at where you will be, up to 29 degrees off its bow; aimed till 0.45 s before | Break aside as it opens; get off its bow; shoot in by the open bow |
+| **Stream** | Over it, under it, or by its quarters | Those of its hull that face you light one after another, 0.9 s before | Nine drones, 14 when hurt, dive one after another as rammers do; the hull is the thinner for it. Not with fewer than 70 | Boost across it; shoot them as they come |
+| **Drive** | Astern of it, or far off; and in place of a third broadside or stream | It comes round on you, engines up, a light running to its bow, for 1.8 s, BREAK ASIDE under the reticle | Drives at 148 for 2.6 s, hardly bending: 34 once to any ship its hull meets | Over, under or aside; its stern, which is open, goes by you |
+| **Small guns** | Anywhere | Each lights 0.5 s before | 5 a bolt, one each 0.55 s, at whoever its mark is; one each 0.14 s at one who has got inside the hull | Keep turning; do not stay inside |
 
 **Ways to its heart:** a hole you tore (it closes after 2.6 s, from what is least missed: the turrets, the bridge, the engines); amidships on the side that fires, which parts
-as its guns light and for 1.5 s after; up its stern, which is open. The heart is marked through any of them. With under 72% of the drones it was laid for, the ship is laid again for what is
+as its guns light and for 1.2 s after; up its stern, which is open. The heart is marked through any of them. With under 72% of the drones it was laid for, the ship is laid again for what is
 left: as long, its frames farther apart, its sheets wider. When its heart dies the lights go out from there along the hull and it comes apart: that is the end.
 
 # 6. The launch ship
@@ -310,6 +320,17 @@ show, and if one does not, the Swarm's numbers move. It joins `BOSS_FROM` at 5.
 **Pay**: a step on the ladder in `bosspay.js` between the Ringfort and the Maelstrom, 4/8, the ladder then in eighths. About 450 credits at sector 5 and
 800 at 8. Half comes with the clear, as for all bosses; of the rest, a third with each command drone. Drones pay nothing, so nobody farms them. If
 the missile ship or the stealth ship lands first, whoever is second re-cuts the ladder.
+
+**With the fourth (29 December).** Hull: 200 for each of the three with a knee of 0.07 and 0.05 free, so that they fall quicker, and 420 for the fourth with 0.02 and
+0.02. By the boss tests' pilot, who never dodges, the middle of five seeds:
+
+| Sector | Pulse | Rail | Needle | Arc | Ricochet | Scatter | Beam | Acid | Rail + Lance | Driver + Lance | Half upgraded | Stock |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5 | 70 | 58 | 62 | 56 | 52 | 59 | 68 | 69 | 62 | 65 | 70 | 110 |
+| 12 | 74 | 65 | 66 | 66 | 61 | 57 | 70 | 76 | 64 | 71 | 75 | 140 |
+
+About 35 s of it to the third's fall, 4 dark, 11 to 18 of rounds and 14 to 18 of the warship. **This is over the 60 s of `tests/bosstime.test.js`, which stands as it is till the owner has said.** With hulls of 90
+for the three it still took 56 to 72 s: the seals, the dark and the building are most of it, not the hull.
 
 # 11. Tests and the build
 

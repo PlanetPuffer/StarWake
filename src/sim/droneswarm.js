@@ -131,6 +131,8 @@ const SHAPES = Object.freeze(['wall', 'guns', 'run', 'spear', 'cage', 'drill']),
 const ROUNDS = Object.freeze({ wall: 'rams', guns: 'clamps', run: 'clamps', spear: 'rams', drill: 'rams' });
 /** Where its warship turns when its mark would have the same again: no one place about it is safe for long. */
 const INSTEAD = Object.freeze({ side: 'drive', bow: 'stream', stream: 'drive', drive: 'stream' });
+/** Where on a hull those that clamp on hold, each its own, in shares of its size. */
+const GRIPS = [[0, -1, 0.3], [1.1, -0.5, 0.1], [-1.1, -0.5, 0.1], [0.6, -0.95, -0.9], [-0.6, -0.95, -0.9]].map((v) => new Vector3(...v));
 const NOTHING = Object.freeze([]), EARLIER = Object.freeze([2 / 3, 1 / 3]), LATER = Object.freeze([1 / 4]);
 
 /**
@@ -1444,6 +1446,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       const i = near[Math.min(near.length - 1, k * 5)];
       clamps.drones.push(i);
       state[i] = 5;
+      clamps.spots[i] = k;
       dive[i] = L.life;
       s.alive--;
       mid.add(droneAt(i, _v));
@@ -1525,14 +1528,13 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     state[i] = 6;
     if (C.on === 0) C.held = C.shake = C.roll = 0;
     C.on++;
-    C.spots[i] = droneAt(i, new Vector3()).sub(f.position).setLength(C.who.radius * 0.8 + 1).applyQuaternion(_q.copy(f.quaternion).invert());
     say('clamps', _p, { mate: C.mate, first: C.on === 1 });
   }
 
-  /** Drone `i`, clamped on, is where its ship has it. */
+  /** Drone `i`, clamped on, is where its ship has it: under the hull and beside it, out of the pilot's sight line. */
   function rideHull(i) {
     const f = clamps.who.flight;
-    _p.copy(clamps.spots[i]).applyQuaternion(f.quaternion).add(f.position);
+    _p.copy(GRIPS[clamps.spots[i]]).multiplyScalar(clamps.who.radius + 2.4).applyQuaternion(f.quaternion).add(f.position);
     px[i] = _p.x; py[i] = _p.y; pz[i] = _p.z;
     vx[i] = f.velocity.x; vy[i] = f.velocity.y; vz[i] = f.velocity.z;
     tell[i] = 0.7;
