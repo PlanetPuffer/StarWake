@@ -12,8 +12,8 @@ import { hullOf, stageOf } from './boss.js';
 export const BREAKS = Object.freeze({ from: 4, tears: 2.2, seams: 0.28, parts: 2.6, speed: 60, spin: 0.34, runs: 0.9, bursts: 7, shoves: 110, harm: 20 });
 const HALF = Object.freeze([12, 11, 60].map((v) => v * UNIT)), _q = new Quaternion(), _p = new Vector3(), _off = new Vector3(), ALONG = new Vector3(0, 0, 1);
 
-/** `side` 1 her right or -1 her left, once it is drawn; `mode` whole, tears, loose, gone; `t` seconds into it; `next`, its next blast; loose: `pos`, `turn` and `vel` of her as it went, `hit`, whom it has met. */
-export const createBlock = () => ({ side: 0, mode: 'whole', t: 0, next: 0, pos: new Vector3(), turn: new Quaternion(), vel: new Vector3(), hit: new Set() });
+/** `side` 1 her right or -1 her left, once it is drawn; `mode` whole, tears, loose, gone; `t` seconds into it; `next`, its next blast; loose: `since` when, `pos`, `turn` and `vel` of her as it went, `hit`, whom it has met. */
+export const createBlock = () => ({ side: 0, mode: 'whole', t: 0, next: 0, since: 0, pos: new Vector3(), turn: new Quaternion(), vel: new Vector3(), hit: new Set() });
 
 /** Whether the block of side `s` still works: none of what is on it fires from when its seam burns. */
 export const blockStands = ({ block }, s) => block.mode === 'whole' || block.side !== s;
@@ -44,7 +44,7 @@ export function stepBlock(ship, sim, dt, io, { told }) {
     block.pos.copy(position);
     block.turn.copy(quaternion);
     block.vel.copy(velocity);
-    Object.assign(block, { mode: 'loose', t: 0, next: 0 });
+    Object.assign(block, { mode: 'loose', t: 0, next: 0, since: sim.time });
     ship.plan = lostPlan(ship.plan, block.side);
     ship.hull = hullOf(ship.plan);
     DRUMS.forEach((d, i) => { if (blockSolid(d.at.map((v) => v * UNIT), block.side) && ship.parts[i].alive) io.lose(ship.parts[i]); });

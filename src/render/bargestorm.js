@@ -1,0 +1,72 @@
+// The prison barge's scrap storm as it is drawn (docs/superpowers/specs/2026-12-29-prison-barge-design.md, section 4): what is left of the
+// cell block that broke off her, sheets of its hull and lengths of its cells, flung from where it came apart (sim/bargebreak.js) into arms that
+// swirl round her. Every piece lies where sim/bargestorm.js has an arm, so what you see is what hurts. Three draw calls, none while there is no storm. bargeview.js steps it.
+import { Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { BARGE } from '../gen/warships/barge.js';
+import { cellWall, tornChip, tornSheet } from '../gen/warships/bargesmall.js';
+import { createKit } from '../gen/shipkit/kit.js';
+import { createMoves } from '../gen/shipkit/motion.js';
+import { BREAKS, blockPose } from '../sim/bargebreak.js';
+import { STORM, outerAt, trails } from '../sim/bargestorm.js';
+import { createRng } from '../core/rng.js';
+import { shipMaterial } from './kitship.js';
+
+/** Sheets, lengths of cells, chips: what each is drawn as, how many, the smallest and largest, half across; how fast the largest and smallest of all tumble; how near her the first fly. */
+const KINDS = [[tornSheet, 230, 15, 36], [cellWall, 230, 15, 36], [tornChip, 500, 7, 16]], TUMBLES = [0.5, 2.6], INNER = 285;
+/** It is thinned out within this of your ship, so that nothing fills your eyes; and, she gone, flies apart and is out so long after. */
+const CLEAR = [16, 60];
+export const STORM_ENDS = 5;
+const paints = Object.fromEntries(Object.entries({ flesh: 0, bar: 0, heat: 0, skin: 0, fibre: 0, ...BARGE.look.paints, lamp: 0xff5a18 }).map(([slot, hex]) => [slot, new Color(hex)]));
+const TAU = 2 * Math.PI, _m = new Matrix4(), _q = new Quaternion(), _t = new Quaternion(), _s = new Vector3(), _a = new Vector3(), _b = new Vector3(), _way = new Vector3();
+const smooth = (u) => { const t = Math.max(0, Math.min(1, u)); return t * t * (3 - 2 * t); };
+
+/** Where each piece belongs: in which arm, how far behind its front, how far along and out; and how it tumbles. */
+function stations(rng) {
+  const each = TAU / STORM.arms;
+  return KINDS.flatMap(([, many, least, most], kind) => Array.from({ length: many }, (_, i) => {
+    const z = rng.range(-1, 1) * STORM.long * 0.97, r = INNER + (outerAt(z) - INNER) * Math.sqrt(rng.next()), size = least + (most - least) * rng.next() ** 1.7, large = Math.min(1, size / 36);
+    const u = rng.next(), behind = (u < 0.4 ? u * 0.45 : 0.18 + (u - 0.4) * 1.367) * STORM.full * each; // thickest at an arm's front
+    return {
+      kind, i, z, r, size, angle: -trails(r, z) - (i % STORM.arms) * each - behind, axis: new Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).normalize(),
+      spin: (TUMBLES[1] - (TUMBLES[1] - TUMBLES[0]) * large) * (rng.next() < 0.5 ? -1 : 1), salt: rng.range(0, TAU), from: new Vector3(rng.range(-1, 1) * 80, rng.range(-1, 1) * 70, rng.range(-1, 1) * 410), late: rng.next(),
+    };
+  }));
+}
+
+export function createBargeStorm(group) {
+  const kinds = KINDS.map(([draw, many], i) => {
+    const k = createKit({ fine: false });
+    draw(k);
+    const mesh = new InstancedMesh(k.finish(), shipMaterial(paints, { moves: createMoves(k.parts), fill: 0.45 }), many);
+    Object.assign(mesh, { name: `barge storm ${i}`, frustumCulled: false, visible: false, count: many });
+    group.add(mesh);
+    return mesh;
+  });
+  const all = stations(createRng(7).fork('barge storm'));
+  return {
+    /** The storm of `barge` as it is drawn: `after` seconds since she fell, 0 while she stands; `you` where your ship is. */
+    sync(barge, after, time, poseOf, you) {
+      const storm = barge?.ai.storm, shows = storm && storm.mode !== 'rest' && after < STORM_ENDS;
+      for (const mesh of kinds) mesh.visible = Boolean(shows);
+      if (!shows) return;
+      const { block } = barge.ai, { position, quaternion } = after > 0 ? barge.flight : poseOf(barge), gathers = storm.mode === 'gathers', turn = storm.turn + STORM.turns * after, left = 1 - after / STORM_ENDS;
+      if (gathers) blockPose(block, BREAKS.parts, _b, _q);
+      for (const p of all) {
+        const a = storm.way * (turn + p.angle), r = p.r + after * (30 + 50 * p.late); // let go, it goes on outward
+        _a.set(Math.cos(a) * r, STORM.over + Math.sin(a) * r, p.z).applyQuaternion(quaternion).add(position);
+        if (gathers) { // from where the block came apart: out from there, then round into its place
+          const u = smooth((storm.t - 0.5 * p.late) / (STORM.gathers - 0.6));
+          _way.copy(p.from).applyQuaternion(_q).add(_b).addScaledVector(_s.copy(p.axis), 60 * storm.t);
+          _a.lerpVectors(_way, _a, u);
+        }
+        const near = _a.distanceTo(you), size = p.size * left * smooth((near - CLEAR[0]) / (CLEAR[1] - CLEAR[0]));
+        _t.setFromAxisAngle(p.axis, p.salt + p.spin * time);
+        kinds[p.kind].setMatrixAt(p.i, _m.compose(_a, _t, _s.setScalar(size / 6)));
+      }
+      for (const mesh of kinds) mesh.instanceMatrix.needsUpdate = true;
+    },
+    dispose() {
+      for (const mesh of kinds) { group.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }
+    },
+  };
+}

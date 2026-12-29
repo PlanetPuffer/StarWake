@@ -167,6 +167,8 @@ function* draw(k, rig) {
     rig.act(`bank-${i + 1}`, {}, () => { for (const b of barrels) barrel(k, BARRELS[b], b); });
     rig.act(`bank-${i + 1}`, { when: 'gone' }, () => { for (const b of barrels) burst(k, BARRELS[b], b); });
   });
+  for (const s of [-1, 1]) rig.act(s < 0 ? 'break-left' : 'break-right', { when: 'gone' }, () => wound(k, s));
+  yield;
   mast(k);
   rack(k);
   yield;
@@ -182,10 +184,24 @@ function* draw(k, rig) {
   swivel(k, rig, 'emitter', { ...CATCH, s: 1 }, () => foot(k, 7.4, CATCH.high, WHITE), () => catcher(k), stumps(7.4));
 }
 
+/** The side of her yard laid open where block `s` has broken off: posts torn short under her gantries' feet, beams bent out, sheets hanging, all black, embers in it. */
+function wound(k, s) {
+  const dark = [['soot', 0.5], ['dark', 0.5]];
+  for (const z of [15, 39]) beam(k, [s * 16, -8, z], [s * 17, 9.6, z], 1.5, 2.2, { w1: 1.1, h1: 1.7, up: [0, 0, 1], of: dark, salt: z, small: 0 });
+  beam(k, [s * 16.4, -7.6, -42], [s * 16.4, -7.6, 47], 1, 1.4, { of: dark, salt: 3, small: 0 });
+  for (let i = 0; i < 17; i++) {
+    const z = -42 + i * 5.4, l = 2 + 8 * hash(i, 1);
+    beam(k, [s * 16, -9 + 7 * hash(i, 2), z], [s * (17 + l), -10 + 11 * hash(i, 3), z + 4 * (hash(i, 4) - 0.5)], 0.9, 1.3, { w1: 0.5, h1: 0.6, of: dark, salt: i, small: 0 });
+    box(k, [0.6, 5 + 5 * hash(i, 5), 4.6], [s * (16.6 + 2 * hash(i, 6)), -7 + 5 * hash(i, 7), z], ['soot', 'dark', 'primer', 'patch'][i % 4], { cut: 0.3, rot: [0, 0.4 * (hash(i, 8) - 0.5), s * 0.7 * (hash(i, 9) - 0.5)] });
+    if (i % 2) box(k, [0.7, 0.4, 2.4 + hash(i, 11)], [s * 17.4, -9 + 6 * hash(i, 10), z], 'mark', { cut: 0 });
+  }
+  for (let i = 0; i < 8; i++) { const y = -8 + 2.2 * i; k.rod([s * (18 + 13 * hash(i, 12)), y, 45], [s * (18 + 13 * hash(i, 12)), y + 2 * (hash(i, 13) - 0.5), 42 - 3 * hash(i, 14)], 0.5, { r1: 0.2, seg: 5, paint: i % 2 ? 'metal' : 'soot' }); }
+}
+
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 /** Her design, as the Storm Fort's (stormfort.js). Prison grey and pale navy plate, with the gang's black, hazard yellow and rust over it. */
 export const BARGE = freeze({
-  id: 'barge', name: 'Prison barge', unit: UNIT, length: 1030, fittings: FITTINGS, scars: SCARS, pieces: 3, pieceOf, draw,
+  id: 'barge', name: 'Prison barge', unit: UNIT, length: 1030, fittings: FITTINGS, scars: SCARS, pieces: 3, sheds: [0, 1], pieceOf, draw,
   look: {
     paints: { body: 0xaab3be, patch: 0x626874, dark: 0x30343c, metal: 0x9a968c, accent: 0xe2a01c, mark: 0xb06a38, primer: 0xb04a24, iron: 0xd2dde6, keen: 0xd8dade, soot: 0x0b0b0d, glass: 0x101820, vein: 0xffcf96, lamp: 0xff7a22, fire: 0xff6a18 },
     fill: 0.55, window: 0.9, lamp: 2.4, flame: { color: 0xff8a3a, long: 260, radius: 90, burn: 0.7 },

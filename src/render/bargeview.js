@@ -5,8 +5,10 @@
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { CATCH, DRUM, FLANK, UNIT, mouthAt } from '../gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, emitterOf } from '../sim/bargefight.js';
+import { BREAKS, blockPose } from '../sim/bargebreak.js';
 import { BROADSIDE, LIGHTS } from '../sim/bargebroadside.js';
 import { CORKSCREW, lastOf, openAt } from '../sim/bargerockets.js';
+import { STORM_ENDS, createBargeStorm } from './bargestorm.js';
 import { createBargeWave } from './bargewave.js';
 import { createSoftLines } from './softlines.js';
 
@@ -39,6 +41,14 @@ export function poseBarge(fittings, rows, { ai }) {
   }
 }
 
+/** The block that has broken off her: which wound that `opens`, where it is as it goes, and till when it is drawn; it comes apart all at once, behind its last blasts. */
+export const bargeSheds = ({ ai: { block } }) => ({ opens: block.side < 0 ? 'break-left' : 'break-right', pose: (time, out, q) => blockPose(block, Math.max(0, time - block.since), out, q), till: block.since + BREAKS.parts, fades: 0.12 });
+/** She shudders as its seam goes. */
+export function rockBarge(object, { ai: { block } }, time, still) {
+  const strong = still || block.mode !== 'tears' ? 0 : 2.4 * (block.t / BREAKS.tears) ** 2;
+  object.position.set(strong * Math.sin(time * 53), strong * Math.sin(time * 41 + 1), 0);
+}
+
 const MOST = SCRAP.each * 3 * 2, AFTER = 1.2; // two blasts in the air; once she is dead they fly on so long, burning down to nothing
 const _q = new Quaternion(), _spin = new Vector3(), _s = new Vector3(), _m = new Matrix4(), _c = new Color(), _from = new Vector3(), _to = new Vector3(), _a = new Vector3(), _b = new Vector3(), _x = new Vector3(), _y = new Vector3(), _z = new Vector3();
 
@@ -62,7 +72,7 @@ export function createBargeFire(group) {
   mesh.visible = false;
   mesh.setColorAt(0, HOT);
   group.add(mesh);
-  const light = createSoftLines(group, LAYERS.length + STRANDS * STEPS + 2 * LIGHTS[1].length + RIOTERS, 'barge light'), wave = createBargeWave(group);
+  const light = createSoftLines(group, LAYERS.length + STRANDS * STEPS + 2 * LIGHTS[1].length + RIOTERS, 'barge light'), wave = createBargeWave(group), storm = createBargeStorm(group);
   light.up = new Vector3(0, 1, 0);
   let last = null, ended = 0; // the barge drawn last, and when she was gone
   return {
@@ -72,7 +82,7 @@ export function createBargeFire(group) {
       if (barge) [last, ended] = [barge, time];
       const after = time - ended, left = 1 - after / AFTER;
       let n = 0;
-      if (last && left <= 0 && !last.ai.line.ships.some((s) => s.alive)) last = null; // (her riot line goes a ship at a time)
+      if (last && after > STORM_ENDS && !last.ai.line.ships.some((s) => s.alive)) last = null; // (her riot line goes a ship at a time)
       if (last && left > 0) {
         for (const { t: flown, pieces, serial } of last.ai.scrap.blasts) for (const p of pieces) {
           if (p.gone || n >= MOST) continue;
@@ -90,6 +100,7 @@ export function createBargeFire(group) {
         windows(barge.ai.broadside, poseOf(barge), light);
       }
       wave.sync(last, barge !== null, Math.max(0, left), barge ? 0 : after, time, poseOf, light);
+      storm.sync(last, barge ? 0 : after, time, poseOf, sim.player.flight.position);
       light.end(time);
       mesh.count = n;
       mesh.visible = n > 0;
@@ -101,6 +112,7 @@ export function createBargeFire(group) {
     dispose() {
       light.dispose();
       wave.dispose();
+      storm.dispose();
       group.remove(mesh);
       mesh.geometry.dispose();
       mesh.material.dispose();

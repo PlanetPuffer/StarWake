@@ -88,14 +88,15 @@ export const FITTINGS = [
 /** Where her hull itself opens as she is worn down. */
 export const SCARS = [['prow', [-26, 3, -56], [-0.8, 0.5, -0.2], 34, 40, 0], ['flank', [36, 1, 22], [1, 0.1, 0], 38, 44, 260], ['cells', [-36, 2, -20], [-1, 0.1, 0], 38, 44, 0], ['roof', [24, 11, 34], [0, 1, 0], 34, 50, 280], ['stern', [30, 6, 58], [0.8, 0.6, 0], 40, 50, 260], ['bridge', [-18, 28, 47], [0, 0.3, -1], 34, 50, 300]].map(([name, ...w]) => ({ name, wound: burns(...w) }));
 
-/** What she falls into: her two cell blocks, and her stern with the yard; each its middle, the way it goes, and the spheres that stand for it. */
+/** What she falls into, one after another: her two cell blocks, and last her stern with the yard; each its middle, the way it goes, when, and the spheres that stand for it. */
 const PIECES = [
-  ...SIDES.map((s) => ({ at: [s * 26, 0, -8], out: [s * 4, 0.6 * s, -0.8], spheres: [[s * 26, 0, -52, 9], [s * 26, 0, -28, 10], [s * 26, 0, 0, 10], [s * 26, 0, 26, 10]] })),
+  ...SIDES.map((s) => ({ at: [s * 26, 0, -8], out: [s * 4, 0.6 * s, -0.8], from: s < 0 ? 1.5 : 2, spheres: [[s * 26, 0, -52, 9], [s * 26, 0, -28, 10], [s * 26, 0, 0, 10], [s * 26, 0, 26, 10]] })),
   { at: [0, 0, 44], out: [0, -0.8, 3.4], spheres: [[0, -8, -26, 9], [0, -9, 10, 9], [0, 0, 56, 14], [-19, 20, 56, 10]] },
 ];
 const GANTRY = ([x, y, z]) => y > 10.2 * UNIT && Math.abs(x) < 19 * UNIT && [15, 39].some((at) => Math.abs(z - at * UNIT) < 3 * UNIT);
-export const pieceOf = (p) => { const [x, , z] = p; return z > 48 * UNIT || Math.abs(x) < 16 * UNIT || GANTRY(p) ? 2 : x < 0 ? 0 : 1; };
-const RUNS = [[0.1, [30, 6, -40], 24], [0.45, [-32, 4, -10], 28], [0.8, [8, 20, 40], 24], [1.1, [-24, 10, 30], 30], [1.45, [34, 0, 12], 28], [1.8, [-12, -6, -44], 32], [2.1, [-19, 24, 56], 34]].map(([t, at, r]) => [t, world(at), r]);
+export const pieceOf = (p, torn = false) => { const [x, , z] = p; return torn || z > 48 * UNIT || Math.abs(x) < 16 * UNIT || GANTRY(p) ? 2 : x < 0 ? 0 : 1; };
+/** …and the blasts along her as she does, from her bow to her stern: when, where, how large; a large one as each block goes. */
+const RUNS = [[0.1, [30, 6, -58], 24], [0.25, [-30, 4, -54], 26], [0.5, [0, -6, -44], 32], [0.75, [32, 4, -30], 28], [0.95, [-32, 4, -14], 28], [1.2, [34, 0, 0], 26], [1.45, [-18, 2, 4], 44], [1.7, [-24, 8, 30], 30], [1.95, [18, 2, 8], 44], [2.15, [8, 20, 40], 30], [2.35, [-19, 24, 56], 36]].map(([t, at, r]) => [t, world(at), r]);
 /** The ball that holds her, about her middle. */
 export const REACHES = 566;
 /** What the sim hits of each kind of part: a ball about a drum's or the emitter's trunnions; a bank by its box. */
@@ -106,7 +107,7 @@ export const bargePlan = () => ({
   design: 'barge', reach: REACHES, warship: 1, solids: SOLIDS, guns: [], engines: [],
   mounts: FITTINGS.filter((f) => f.kind in RADII).map((f) => ({ kind: f.kind, variant: 'warship', pos: [...f.at], normal: [...f.normal], size: RADII[f.kind] / REACHES })),
   parts: SOLIDS.map(({ center, half }) => part('hull', 'box', half.map((v) => 2 * v), center)),
-  breaks: PIECES.map(({ at, out, spheres }) => ({ center: world(at), out, spheres: spheres.map(world) })), falls: { runs: RUNS, at: [world([-18, 2, 0]), world([18, 2, 0]), world([0, 4, 54])], large: 52 },
+  breaks: PIECES.map(({ at, out, from, spheres }) => ({ center: world(at), out, ...(from && { from }), spheres: spheres.map(world) })), falls: { runs: RUNS, at: [world([-18, 2, 0]), world([18, 2, 0]), world([0, 4, 54])], large: 52 },
 });
 /** …and from when the block of side `s` has broken off: its solids, its piece and the blasts along it are gone; `shed`, which piece that was. */
 export const lostPlan = (plan, s) => {

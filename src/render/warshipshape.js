@@ -173,8 +173,8 @@ function* cutThrough(geometry, cuts) {
   }
 }
 
-/** Which of the pieces `design` breaks into the point [x, y, z] of it goes to: from the bow by its `cuts`, or as its own `pieceOf` says. */
-export const pieceAt = ({ cuts = [], pieceOf }, p) => (pieceOf ? pieceOf(p) : cuts.filter((c) => c < p[2]).length);
+/** Which of the pieces `design` breaks into the point [x, y, z] of it goes to: from the bow by its `cuts`, or as its own `pieceOf` says; `torn`: of what shows only where it has broken. */
+export const pieceAt = ({ cuts = [], pieceOf }, p, torn = false) => (pieceOf ? pieceOf(p, torn) : cuts.filter((c) => c < p[2]).length);
 
 /** Triangles picked out of `geometry`, over the same corners: `add` one by its first corner, then `done()` is their geometry. */
 function pick({ attributes }) {
@@ -200,15 +200,29 @@ function* piecesOf(design, { attributes }) {
     let at = [0, 0, 0]; // its middle, or its fitting's
     if (fitting && fitting.kind !== 'break') at = fitting.at;
     else for (let i = v; i < v + 3; i++) [position.getX(i), position.getY(i), position.getZ(i) - (fitting || !design.cuts ? 0 : jag(position.getX(i), position.getY(i)))].forEach((c, k) => { at[k] += (c / 3) * design.unit; });
-    picks[pieceAt(design, at)].add(v);
+    picks[pieceAt(design, at, fitting?.kind === 'break')].add(v);
     if (v % (3 * SLICE) === 0) yield;
   }
   return picks.map((p) => p.done());
 }
 
 /**
+ * Of a design that can lose one of its pieces and fight on (`sheds`, their numbers), what stands without each, by its number, over the same corners as `broken`: all of them share one list of
+ * triangles, those it can lose first and last in it, so that nothing new goes to the graphics card but once.
+ */
+function shedOf({ sheds: [first, last] }, broken) {
+  const order = [first, ...broken.map((_, n) => n).filter((n) => n !== first && n !== last), last], lists = order.map((n) => broken[n].index.array), index = new Uint32Array(lists.reduce((n, l) => n + l.length, 0)), from = [];
+  let at = 0;
+  for (const [i, list] of lists.entries()) { index.set(list, at); from[order[i]] = at; at += list.length; }
+  const shared = new THREE.BufferAttribute(index, 1);
+  for (const [n, g] of broken.entries()) { g.setDrawRange(from[n], g.index.count); g.setIndex(shared); }
+  const without = (n, start, count) => { const g = new THREE.BufferGeometry(); for (const [key, a] of Object.entries(broken[n].attributes)) g.setAttribute(key, a); g.setIndex(shared); g.setDrawRange(start, count); return g; };
+  return { [first]: without(first, from[order[1]], at - from[order[1]]), [last]: without(last, 0, from[last]) };
+}
+
+/**
  * The shape of warship `design` (gen/warships), made a slice at a time for kitbuild.js to keep: its `geometry`, its `flames`,
- * what moves (`parts`), what its pieces do (`acts`), what it breaks into (`broken`), and what has been thrown off one
+ * what moves (`parts`), what its pieces do (`acts`), what it breaks into (`broken`), what is left of it without one it can lose (`without`, by its number), and what has been thrown off one
  * (`thrown`, by fitting); a worn one's `soot` (worn.js), else null. A `plain` design is drawn cheap, for far off.
  */
 export function* shapeSteps(design) {
@@ -234,7 +248,9 @@ export function* shapeSteps(design) {
   const broken = design.cuts || design.pieceOf ? yield* piecesOf(design, geometry) : [];
   // One whose moving parts swing wide as it dies holds its pieces' spheres round wherever they swing.
   if (design.splays) for (const piece of broken) piece.boundingSphere = boundsOf(piece, k.parts, design.rest);
-  return { users: 0, geometry, soot, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, thrown: new Map() };
+  const without = design.sheds ? shedOf(design, broken) : null;
+  for (const g of Object.values(without ?? {})) g.boundingSphere = geometry.boundingSphere;
+  return { users: 0, geometry, soot, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, without, thrown: new Map() };
 }
 /** What stands at fitting `name` of `shape`, its `i`th, to be thrown off it. */
 export function thrownOf({ geometry, thrown }, name, i) {

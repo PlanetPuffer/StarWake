@@ -40,3 +40,29 @@ export function riotPlate(k) {
   box(k, [2.4, 1.8, 0.8], [0, 0, 4], 'dark', { cut: 0.3 });
   for (const [x, y, l, a] of [[-3.4, 5.2, 3, 0.7], [1.2, 0.8, 4, -0.9], [3.6, -2.6, 2.6, 0.5], [-1, -2.8, 2.2, 1.1]]) box(k, [0.16, l, 0.2], [x, y, Math.abs(x / 2.35) ** 1.6 * 0.42 - 0.42], 'mark', { cut: 0, rot: [0, 0, a] });
 }
+
+// What of the cell block that broke off her swirls round her: hundreds of each at once, so of square slabs alone, drawn with a kit that is not `fine`.
+const SQUARE = [[0, 1], [1, 1], [1, -1], [0, -1]], slab = (k, size, at, paint, rot) => box(k, size, at, paint, { cut: 0, section: SQUARE, ...(rot && { rot }) });
+/** A sheet of its hull, some 12 across: bent plates over two ribs, its rim torn, one edge still hot. */
+export function tornSheet(k) {
+  slab(k, [6.4, 0.5, 6.4], [-1.9, 0.1, 0], 'body', [0, 0.1, 0.2]);
+  slab(k, [5.4, 0.44, 5.2], [3.1, 0.3, 0.6], 'body', [0, -0.16, -0.22]);
+  slab(k, [2.6, 0.3, 3], [-2.2, 0.5, -0.8], 'patch', [0, 0.1, 0.2]);
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; slab(k, [2.4 + 2 * hash(i, 1), 0.36, 1.4 + hash(i, 3)], [Math.cos(a) * 4.7, 0.7 * (hash(i, 2) - 0.5), Math.sin(a) * 3.3], i % 3 ? 'dark' : 'body', [0.8 * (hash(i, 4) - 0.5), -a, 0.9 * (hash(i, 5) - 0.5)]); }
+  for (const z of [-1.8, 1.7]) slab(k, [9.4 + 2 * hash(z, 1), 0.6, 0.6], [0.4 * z, -0.4, z], 'dark', [0, 0.05 * z, 0]);
+  slab(k, [3.4, 0.3, 0.34], [2.8, 0.36, 3.3], 'lamp', [0, -0.16, -0.22]);
+}
+/** A length of its cells, some 12 long: a wall between posts, its windows' bars, the floor hanging out of it, a broken end hot. */
+export function cellWall(k) {
+  for (const y of [-2.3, 2.3]) slab(k, [11.4, 1.2, 0.9], [0, y, 0], y > 0 ? 'body' : 'patch');
+  for (let i = 0; i < 4; i++) slab(k, [0.9, 5.4 - 1.5 * (i === 3), 1], [-5.2 + i * 3.4, i === 3 ? -0.8 : 0, 0], i % 2 ? 'dark' : 'body');
+  for (let i = 0; i < 3; i++) slab(k, [0.3, 3.6, 0.24], [-3.5 + i * 3.4, 0, 0.1], 'metal', [0, 0, i === 2 ? 0.4 : 0]);
+  slab(k, [8.6, 0.3, 3.4], [-0.6, -2.5, -1.9], 'dark', [0.24, 0, 0]);
+  slab(k, [0.4, 1.4, 0.9], [5.8, 2.3, 0], 'lamp', [0, 0, 0.3]);
+}
+/** A chip of either: two plates and the stub of a rib. */
+export function tornChip(k) {
+  slab(k, [8, 0.8, 5], [-1, 0, 0], 'body', [0, 0.2, 0.16]);
+  slab(k, [5.4, 0.7, 4], [2.8, 0.2, 1.2], 'dark', [0.2, -0.3, -0.3]);
+  slab(k, [9.4, 0.9, 0.9], [0, -0.7, -0.6], 'patch', [0, 0.1, 0]);
+}

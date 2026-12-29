@@ -211,7 +211,7 @@ const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's 
  * `want` (motion.js); one with a `veil` is drawn under it as `veil(aft, out, near)` says, with none once `aft` is null. `update(dt)` each frame, once `object` stands where it is drawn; `fires` is what of
  * it burns, as wreckfire.js reads it. A `piece` of it is for the caller to place in the world: its own `object`, about
  * `at`, a point of the ship. `throwOff(name)` hurts that fitting and gives what stood there; `breakUp()` takes a ship out of
- * the picture for the pieces its design falls into, in their order (warshipshape.js pieceAt), each keeping its wounds and its fires.
+ * the picture for the pieces its design falls into, in their order (warshipshape.js pieceAt), each keeping its wounds and its fires, but for one it has `shed` and fought on without.
  */
 export function createWarship(design, { paints = {} } = {}) {
   const shape = get({ warship: design }, true), { look, unit } = design, moves = createMoves(shape.parts), all = { ...look.paints, ...paints };
@@ -246,11 +246,11 @@ export function createWarship(design, { paints = {} } = {}) {
 
   const big = FIRE / Math.sqrt(look.grain ?? 1), fires = [], stand = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(big, big, big) }, wind = new THREE.Vector3();
   /** The fire of `wound`, standing up from now. */
-  let pieces = null; // once it has broken up
+  let pieces = null, shed = null; // once it has broken up; the piece it has lost and fights on without: `{ n, piece }`, `piece` null once that is gone
   function burn({ at, out, r, long, smoke }, seed) {
     const foot = new THREE.Vector3(...at).divideScalar(big), way = new THREE.Vector3(...out), across = new THREE.Vector3(...(Math.abs(out[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])).cross(way).normalize(), along = new THREE.Vector3().crossVectors(way, across);
-    fires.push({
-      mesh: pieces?.[pieceAt(design, at)].stand ?? stand, wind, age: 0, at,
+    fires.push({ // (on the last piece, where its own was shed)
+      mesh: (pieces?.find((p) => p.n === pieceAt(design, at)) ?? pieces?.at(-1))?.stand ?? stand, wind, age: 0, at,
       tongues: TONGUES.map(([a, b, share], i) => ({ at: foot.clone().addScaledVector(along, (a * r) / big).addScaledVector(across, (b * r) / big), out: way, long: (share * long) / big, seed: (seed + i * 0.37) % 1 })),
       trails: smoke ? [{ at: foot, long: smoke / big, seed: (seed * 0.61 + 0.2) % 1 }] : [],
     });
@@ -265,6 +265,17 @@ export function createWarship(design, { paints = {} } = {}) {
     mesh.position.copy(at).divideScalar(-unit);
     return { object: piece, at };
   }
+
+  /** The `n`th of the pieces it falls into. */
+  function pieceNo(n) {
+    const { center, radius } = shape.broken[n].boundingSphere;
+    return { ...pieceOn(shape.broken[n], hull.material, center.clone().multiplyScalar(unit)), n, radius: radius * unit, stand: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: stand.scale } };
+  }
+  /** What burns on piece `p` stands where that does. */
+  const rides = (p) => { // (where the whole ship would stand, for this piece to be where it is)
+    p.stand.quaternion.copy(p.object.quaternion);
+    p.stand.position.copy(p.at).applyQuaternion(p.object.quaternion).negate().add(p.object.position);
+  };
 
   return {
     design, object, hull, flame, fittings, pose, fires,
@@ -295,18 +306,27 @@ export function createWarship(design, { paints = {} } = {}) {
       const names = design.fittings.map((f) => f.name);
       for (const m of [hull, flame, ...veiled]) m.visible = false;
       u.uFire.value = 0.03;
-      pieces = shape.broken.map((geometry) => {
-        const { center, radius } = geometry.boundingSphere;
-        return { ...pieceOn(geometry, hull.material, center.clone().multiplyScalar(unit)), radius: radius * unit, stand: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: stand.scale } };
-      });
-      for (const f of fires) f.mesh = pieces[pieceAt(design, f.at)].stand;
+      pieces = shape.broken.map((_, n) => n).filter((n) => n !== shed?.n).map(pieceNo);
+      for (const f of fires) f.mesh = pieces.find((p) => p.n === pieceAt(design, f.at))?.stand ?? f.mesh;
       names.filter((_, i) => design.fittings[i].kind === 'break').forEach(this.hurt);
       return pieces;
+    },
+    /** It loses its piece `n` (its design's `sheds`) and fights on: that piece, with its fires, for the caller to place; `gone()`: it is no more. */
+    shed(n) {
+      hull.geometry = shape.without[n];
+      const piece = pieceNo(n);
+      shed = { n, piece };
+      for (const f of fires) if (pieceAt(design, f.at) === n) f.mesh = piece.stand;
+      return { ...piece, gone() {
+        piece.object.removeFromParent();
+        for (let i = fires.length - 1; i >= 0; i--) if (fires[i].mesh === piece.stand) fires.splice(i, 1);
+        shed.piece = null;
+      } };
     },
     hurt(name) {
       const i = sites.findIndex((s) => s.name === name), wound = sites[i]?.wound;
       if (!wound) throw new Error(`the ${design.name} has no ${name} to lose`);
-      if (u.uWound.value[i].w > 0) return;
+      if (u.uWound.value[i].w > 0 || (shed && sites[i].kind !== 'break' && pieceAt(design, wound.at) === shed.n)) return;
       u.uWound.value[i].set(...wound.at, wound.r);
       if (sites[i].rides) moves.hide(sites[i].rides);
       if (fittings[name]) { fittings[name].gone = true; pose(); }
@@ -322,10 +342,8 @@ export function createWarship(design, { paints = {} } = {}) {
     update(dt) {
       u.uTime.value = (u.uTime.value + dt) % 1000;
       for (const f of fires) f.age += dt;
-      for (const p of pieces ?? []) { // where the whole ship would stand, for this piece to be where it is
-        p.stand.quaternion.copy(p.object.quaternion);
-        p.stand.position.copy(p.at).applyQuaternion(p.object.quaternion).negate().add(p.object.position);
-      }
+      pieces?.forEach(rides);
+      if (shed?.piece) rides(shed.piece);
       if (pieces) return; // its fires blow on as they did
       object.getWorldPosition(stand.position);
       object.getWorldQuaternion(stand.quaternion);
@@ -338,7 +356,7 @@ export function createWarship(design, { paints = {} } = {}) {
       use(shape, -1);
       if (plain) use(plain, -1);
       object.removeFromParent();
-      for (const p of pieces ?? []) p.object.removeFromParent();
+      for (const p of [...(pieces ?? []), ...(shed?.piece ? [shed.piece] : [])]) p.object.removeFromParent();
       for (const m of [hull, flame, ...veiled]) m.material.dispose();
     },
   };
