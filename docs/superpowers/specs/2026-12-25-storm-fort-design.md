@@ -135,6 +135,7 @@ it has, be creative whilst being realistic."
 - One in four of its strikes is meant for a wingman; any of them hits whoever is in its way.
 - *(Ruling)* The cloud hides the stars, and never a ship, a path or the fort: going dark is the Ghost's.
 - *(Ruling)* Its strikes flash the cloud less than twice a second, and with Reduce flashing on they come up softly at less than half the light.
+- A frame inside it on High: 8.3 ms with its strikes at their quickest, 9.2 as the great one comes, 6.9 the fight without it (Low 2.4, 2.6, 1.9).
 
 # Pictures
 
