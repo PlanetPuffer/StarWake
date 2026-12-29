@@ -131,28 +131,29 @@ function* hulk(k, { half: H, bay: BAY, n, side, wounds, bow, stern, stripped, se
   });
   if (stripped) for (let from = 0; from < rows; from += STEP) yield within(tube, () => {
     // Under the armour cut away its bare inner hull shows, its frames standing on it, bright where they were cut.
-    const bare = { iron: [], metal: [] };
+    const bare = { iron: [], dark: [] };
     for (let i = from; i < Math.min(rows, from + STEP); i++) for (let j = 0; j < m; j++) {
       if (open(i, j)) continue;
-      const s = 0.955;
-      bare[S(i, j) > 0.55 ? 'iron' : 'metal'].push([at(Z(i), j + 1, s), at(Z(i), j, s), at(Z(i + 1), j, s), at(Z(i + 1), j + 1, s)]);
-      if (fine && cell(i, j).cut) for (const e of [0, 1]) if (!gone(i, j + (e ? 1 : -1))) pipe(k, at(Z(i), j + e, 0.985), at(Z(i + 1), j + e, 0.985), 0.07, { n: 4, paint: 'keen', ends: [false, false] });
+      const s = 0.945;
+      bare[S(i >> 1, j) > 0.3 ? 'dark' : 'iron'].push([at(Z(i), j + 1, s), at(Z(i), j, s), at(Z(i + 1), j, s), at(Z(i + 1), j + 1, s)]);
+      if (fine && cell(i, j).cut) for (const e of [0, 1]) if (e ? !gone(i, j + 1) : !gone(i, j - 1) || j % 2 === 0) pipe(k, at(Z(i), j + e, 0.985), at(Z(i + 1), j + e, 0.985), 0.07, { n: 4, paint: 'keen', ends: [false, false] });
     }
     for (const [paint, list] of Object.entries(bare)) faces(k, list, paint);
   });
   // The frames its plates were on: a hoop at every bay's ends and middle and its longitudinals, wherever the plating is off.
   for (let from = 0; from < rows; from += STEP) yield within(tube, () => {
-    const list = [], to = Math.min(rows, from + STEP);
+    const list = [], cut = [], to = Math.min(rows, from + STEP);
     for (let i = Math.max(1, from); i < to; i++) {
       if (i % (fine ? 2 : 4)) continue;
       const z = Z(i), t = (i % 4 ? 0.018 : 0.026) * R;
       for (let j = 0; j < m; j++) {
         if (!(gone(i, j) || gone(i - 1, j)) || (Math.min(cell(i, j).d, cell(i - 1, j).d) < 0.6 && S(i, j * 1.3) > 0.3)) continue;
         const o = (s, u) => [at(z, j, s), at(z, j + 1, s)].map(([x, y, w]) => [x, y, w + u]), [a, b] = o(0.985, -t), [c, d] = o(0.985, t), [e, f] = o(0.85, -t), [g, h] = o(0.85, t);
-        list.push([c, d, b, a], [f, e, a, b], [g, h, d, c], [e, f, h, g]);
+        (cell(i, j).cut || cell(i - 1, j).cut ? cut : list).push([c, d, b, a], [f, e, a, b], [g, h, d, c], [e, f, h, g]);
       }
     }
     faces(k, list, 'metal');
+    faces(k, cut, 'keen');
     if (fine) for (let i = from; i < to; i++) for (let j = 0; j < m; j++) if (gone(i, j) && gone(i, j - 1) && S(i * 2.2, j) > 0.35) pipe(k, at(Z(i), j, 0.95), at(Z(i + 1), j, 0.95), 0.1, { n: 4, paint: 'patch', ends: [false, false] });
   });
   // What lies in its wounds: decks, walls and what stood on them, round a dark core.

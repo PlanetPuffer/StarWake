@@ -6894,10 +6894,10 @@ export const SCENARIOS = {
     ],
   },
   floating: {
-    describe: 'what floats in space (--gpu --sheet): the five kinds of sector whole, a rock of each stuff near and close by, the six dead satellites, the dead warships near, close by, far and stripped, under another sky with --seed; KINDS=sectors,rocks,satellites,hulks for some',
+    describe: 'what floats in space (--gpu --sheet): the five kinds of sector whole, a rock of each stuff near and close by, the six dead satellites, the dead warships near, close by, far and stripped, under another sky with --seed; KINDS=sectors,rocks,satellites,hulks for some, SKY=nebula (or belt, ringed, corona) for the satellites there, QUALITY=low',
     sheet: { columns: 4, kb: 1400 },
     steps: ({ side, seed }) => {
-      const { KINDS = 'sectors,rocks,satellites,hulks' } = process.env, kinds = KINDS.split(',');
+      const { KINDS = 'sectors,rocks,satellites,hulks', SKY = 'wrecks', QUALITY = 'high' } = process.env, kinds = KINDS.split(',');
       const go = (env, wanted = () => true) => [
         { call: `(starwake.loop.setPaused(false), 'ok')` },
         { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(env, wanted, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) },
@@ -6906,15 +6906,15 @@ export const SCENARIOS = {
       const ROCK = (least) => `sim.asteroids.filter((a) => a.alive && a.satellite === null && a.radius > ${least}).sort((a, b) => b.radius - a.radius)[2]`;
       const look = (shot, ...how) => [{ call: BY_FLOATING(...how) }, { shot }];
       return [
-        ...launchRun(side, 1), ...invincible,
+        ...launchRun(side, 1), ...invincible, { call: `(starwake.gfx.setQuality('${QUALITY}'), 'ok')` },
         ...(kinds.includes('sectors') ? ['belt', 'ringed', 'corona', 'nebula', 'wrecks'].flatMap((env) => [...go(env), ...look(`sector-${env}`, '{ pos: [0, 0, 0], radius: 900 }', 0.9, 1.2)]) : []),
         ...(kinds.includes('rocks') ? [['belt', 'rock'], ['belt', 'metal'], ['ringed', 'ice'], ['corona', 'carbon']].flatMap(([env, stuff]) => [...go(env, (plan) => plan.material === stuff), ...look(`${stuff}-near`, ROCK(10), 3.4), ...look(`${stuff}-close`, ROCK(10), 1.5)]) : []),
-        ...(kinds.includes('satellites') || kinds.includes('hulks') ? go('wrecks', (plan) => SATELLITE_DESIGNS.every((d) => plan.satellites.some((q) => q.design === d)) && new Set(plan.wrecks.map((w) => hulkSide(w.seed))).size === 2 && plan.wrecks.some((w) => w.pieces.length > 1)) : []),
+        ...(kinds.includes('satellites') || kinds.includes('hulks') ? go(SKY, (plan) => SATELLITE_DESIGNS.every((d) => plan.satellites.some((q) => q.design === d)) && (SKY !== 'wrecks' || (new Set(plan.wrecks.map((w) => hulkSide(w.seed))).size === 2 && plan.wrecks.some((w) => w.pieces.length > 1)))) : []),
         ...(kinds.includes('satellites') ? SATELLITE_DESIGNS.flatMap((d) => look(`satellite-${d}`, `sim.asteroids.filter((a) => a.satellite === '${d}').sort((a, b) => b.radius - a.radius)[0]`, 2.2)) : []),
         ...(kinds.includes('hulks') ? [
           ...['compact', 'hegemony'].flatMap((navy) => [['near', 6], ['close', 2.1], ['far', 13]].flatMap(([shot, off]) => look(`hulk-${navy}-${shot}`, HULK(navy), off, 1))),
           ...look('hulk-broken', HULK(null, true), 8, 1), ...look('hulk-end', HULK(null, true), 4, 2.4),
-          { call: "(() => { for (const d of starwake.sim.derelictHulks) d.stripped = true; for (let i = 0; i < 60; i++) starwake.view.redraw(); return 'ok'; })()" }, ...['compact', 'hegemony'].flatMap((navy) => look(`hulk-${navy}-stripped`, HULK(navy), 6, 1)),
+          { call: "(() => { for (const d of starwake.sim.derelictHulks) d.stripped = true; for (let i = 0; i < 300; i++) starwake.view.redraw(); return 'ok'; })()" }, ...['compact', 'hegemony'].flatMap((navy) => look(`hulk-${navy}-stripped`, HULK(navy), 6, 1)),
         ] : []),
       ];
     },
