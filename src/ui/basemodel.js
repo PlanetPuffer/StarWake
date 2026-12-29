@@ -49,7 +49,7 @@ export const THINGS = Object.freeze({
   wall: ['Wall', 'Stops vehicles and their shots. Never yours.'],
   port: ['Trade port', 'Pays for every sector you clear.'],
   post: ['Outpost', 'Looks after its own side.'],
-  sat: ['Satellite', 'Warns your ships and repairs them in an attack in space.'],
+  sat: ['Satellite', 'Warns your ships of an attack and repairs them over Cairn.'],
   tower: ['Tower armour', 'If the tower falls while you fight there, the run is over.'],
 });
 const ZONE_WORDS = Object.freeze({ inside: 'Inside the wall', wall: 'On the wall', outside: 'Outside the wall', strip: 'By the strip' });

@@ -45,6 +45,7 @@
 "tests/basebandsboth.test.js":{"flown":8218.7},
 "tests/basebandsfull.test.js":{"flown":1461.5},
 "tests/basebandssat.test.js":{"flown":1354},
+"tests/basebandssatboth.test.js":{"flown":3498},
 "tests/basebandsships.test.js":{"flown":10548.8},
 "tests/basebandssizes.test.js":{"flown":1044.1},
 "tests/basebandsspace.test.js":{"flown":850},

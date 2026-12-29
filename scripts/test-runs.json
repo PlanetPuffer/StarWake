@@ -2,6 +2,7 @@
 "tests/basebandsboth.test.js":996,
 "tests/basebandsfull.test.js":216,
 "tests/basebandssat.test.js":168,
+"tests/basebandssatboth.test.js":504,
 "tests/basebandsships.test.js":780,
 "tests/basebandssizes.test.js":144,
 "tests/basebandsspace.test.js":240,

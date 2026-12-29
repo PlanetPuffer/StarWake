@@ -6,7 +6,7 @@ import { OUT, at, before } from './cairn-space.mjs';
 let foe = null;
 const begin = (how = {}) => { attackBase({ n: 8, how: 'full', by: 'hegemony', kind: 'both', seed: 4265, ...how }); };
 /** On to `done()`, you out of it all. */
-const on = (done, each) => {
+export const on = (done, each) => {
   for (let i = 0; !done(); i++) {
     if (i > 24000) throw new Error(`never came: ${done}`);
     if (fight.inSpace) { f.position.copy(OUT().multiplyScalar(500)); f.velocity.setLength(1); } else park(v(0, 900, 1900));
@@ -18,7 +18,7 @@ const on = (done, each) => {
   }
 };
 /** Through the clouds to the other place, flown there at once. */
-function cross() {
+export function cross() {
   const was = fight.inSpace;
   for (let i = 0; fight.inSpace === was; i++) {
     if (i > 900) throw new Error('never crossed');
@@ -28,10 +28,10 @@ function cross() {
   }
 }
 const middle = () => { const [x, y, z] = sim.plan.planets[0].pos; return v(x, y, z); };
-const climb = (speed) => { if (fight.inSpace) return; f.position.y = Math.max(f.position.y, sim.terrain.ceiling - 260); point(v(f.position.x, f.position.y + 400, f.position.z - 60)); f.velocity.copy(nose()).multiplyScalar(speed); f.throttle = 1; };
+export const climb = (speed) => { if (fight.inSpace) return; f.position.y = Math.max(f.position.y, sim.terrain.ceiling - 260); point(v(f.position.x, f.position.y + 400, f.position.z - 60)); f.velocity.copy(nose()).multiplyScalar(speed); f.throttle = 1; };
 const dive = (speed, from = 420) => { if (!fight.inSpace) return; const to = middle(), down = to.clone().sub(f.position), high = down.length() - sim.plan.planets[0].radius; if (high > from) f.position.addScaledVector(down.normalize(), high - from); point(to); f.velocity.copy(nose()).multiplyScalar(speed); f.throttle = 1; };
 const lens = () => fight.cruiser.parts.find((p) => p.role === 'breech' || p.role === 'keellens');
-const tanks = () => fight.vehicles.filter((x) => x.ship.alive);
+export const tanks = () => fight.vehicles.filter((x) => x.ship.alive);
 const face = (to, back, high) => { const p = to.clone(), out = v(p.x, 0, p.z).normalize(); f.position.copy(p).addScaledVector(out, -back).setY(p.y + high); point(p); f.velocity.copy(nose()).multiplyScalar(30); };
 
 /** Still over the ground outside of `ship`, looking at it with the town behind. */

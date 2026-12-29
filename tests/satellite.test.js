@@ -104,7 +104,9 @@ test('each level is known by its outline alone: every one adds a shape the one u
   const outline = (level) => { const { geometry } = shapeOf(level), p = geometry.attributes.position, u = SAT_UNIT[level - 1], out = Array(16).fill(0); let up = 0, down = 0; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * u, y = p.getY(i) * u, z = p.getZ(i) * u, a = Math.round(((Math.atan2(x, -z) / (2 * Math.PI)) * 16 + 16) % 16) % 16; out[a] = Math.max(out[a], Math.hypot(x, z)); up = Math.max(up, y); down = Math.max(down, -y); } return { out, up, down }; };
   const [one, two, three, four] = [1, 2, 3, 4].map(outline);
   assert.ok(two.out[2] > 1.6 * one.out[2], 'II: arms out between its sails and its berths');
-  assert.ok(Math.min(...three.out) > 95 && Math.min(...two.out) < 55, 'III: a ring all the way round');
+  assert.ok(Math.min(...three.out) > 1.7 * Math.min(...two.out), `III: a ring all the way round ${Math.min(...three.out)} ${Math.min(...two.out)}`);
+  const across = [one, two, three, four].map(({ out }) => 2 * Math.max(...out));
+  assert.ok(across.every((x, i) => i === 0 || x > across[i - 1]), `each wider than the last ${across}`);
   assert.ok(four.down > 1.9 * three.down, 'IV: the great gun under it');
 });
 
@@ -187,7 +189,7 @@ test('in Cairn\'s sky: 34 degrees up to the north, wherever you stand, small and
   material.onBeforeCompile(shader);
   assert.ok(shader.fragmentShader.includes('mix(gl_FragColor.rgb, uAir, uThick)') && shader.uniforms.uThick === hull().uThick, 'and it is drawn so');
   inOneGo(sky.showing({ level: 4 }));
-  const [, hullOf] = sky.group.children, across = (Math.atan(new THREE.Box3().setFromObject(hullOf).getSize(new THREE.Vector3()).length() / IN_SKY.far) * 180) / Math.PI;
+  const hullOf = sky.group.children.at(-1), across = (Math.atan(new THREE.Box3().setFromObject(hullOf).getSize(new THREE.Vector3()).length() / IN_SKY.far) * 180) / Math.PI;
   assert.ok(across > 4 && across < 12, `the greatest is ${across.toFixed(1)} degrees from corner to corner, its parts not folded: small up there, and still a shape`);
   assert.ok(IN_SKY.far < 4000);
 });

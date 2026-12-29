@@ -186,9 +186,9 @@ export function rack(r, at, turn, s = 1, cols = 3) {
 
 /** Where berth `i`'s jaws stand for the state: 0 open for a ship, 1 shut on it. */
 const JAWS = ['jaw0', 'jaw1', 'jaw2', 'jaw3'];
-const OPEN = -0.32, HELD = 0.2; // radians a jaw stands out, and in
-/** Repair berth `i` out along -z from `at`: an arm to a lit cradle, two jaws hinged on it that shut on a ship, a lamp run along each. `jaws`: which a wreck still has (-1 left, 1 right). */
-export function berth(r, i, at, turn, long = 2.2, s = 1, { jaws = [-1, 1] } = {}) {
+const OPEN = -0.32; // radians a jaw stands out
+/** Repair berth `i` out along -z from `at`: an arm to a lit cradle, two jaws hinged on it that shut on a ship, a lamp run along each. `jaws`: which a wreck still has (-1 left, 1 right); `shuts`: radians they shut in. */
+export function berth(r, i, at, turn, long = 2.2, s = 1, { jaws = [-1, 1], shuts = 0.2 } = {}) {
   const { k } = r, key = JAWS[i];
   r.stand(at, turn, () => {
     beam(k, [[0, 0, 0.5], [0, 0, -long]], [[0.75 * s, 0.6 * s], [0.6 * s, 0.45 * s]], { paint: 'patch', side: [1, 0, 0] });
@@ -202,7 +202,7 @@ export function berth(r, i, at, turn, long = 2.2, s = 1, { jaws = [-1, 1] } = {}
     }
     for (const x of jaws) {
       const pin = [x * 1.12 * s, 0, -long - 0.35 * s];
-      r.hinge(pin, [0, 1, 0], (st) => x * (OPEN + (HELD - OPEN) * st[key]), () => {
+      r.hinge(pin, [0, 1, 0], (st) => x * (OPEN + (shuts - OPEN) * st[key]), () => {
         pipe(k, [pin[0], -0.36 * s, pin[2]], [pin[0], 0.36 * s, pin[2]], 0.26 * s, { n: 8, paint: 'metal', ends: [true, true] });
         beam(k, [pin, [x * 1.42 * s, 0, pin[2] - 0.85 * s], [x * 1.02 * s, 0, pin[2] - 2.0 * s]], [[0.4 * s, 0.56 * s], [0.42 * s, 0.56 * s], [0.24 * s, 0.38 * s]], { paint: 'body', side: [1, 0, 0] });
         r.stand([x * 1.26 * s, 0.26 * s, pin[2] - 0.42 * s], [0, -x * 0.34, 0], () => block(k, [0.13 * s, 0.1 * s, 0.6 * s], [0, 0, 0], { paint: 'lamp' }));

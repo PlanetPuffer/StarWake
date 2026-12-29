@@ -490,7 +490,7 @@ function* makeSector(r, known = null) {
   if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
   if (onBase(r)) {
-    yield* base.showing({ ...(r.both && !r.fight ? standsNow(r.both) : sceneOf(r.both ? standsNow(r.both) : r.base)), fight: true }); // (the debug key's base is drawn as it is)
+    yield* base.showing({ ...(r.both && !r.fight ? standsNow(r.both) : sceneOf(r.both ? standsNow(r.both) : r.base)), sat: next.baseFight.satShown, fight: true }); // (the debug key's base is drawn as it is)
     yield* base.settling(FIGHT_START);
   }
   const made = yield* buildView(next, gfx, onBase(r) ? base : null);
@@ -704,7 +704,7 @@ function route(ev, cleared, arrivals) {
     case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
     case 'cruiserAbove': // their cruiser over your base (sim/cruiserabove.js): it comes, its marker, its gun, the shot that lands; the marker shot down is heard as its kill
       if (ev.what === 'comes') audio.arrival('capital', sim.baseFight.by, heard(ev.pos, FULL));
-      else if (ev.what === 'marks') audio.shellWarn(heard(ev.pos, TELL));
+      else if (ev.what === 'marks' && ev.at !== 'sat') audio.shellWarn(heard(ev.pos, TELL));
       else if (ev.what === 'aims') audio.tell(ev.time, heard(ev.pos, TELL));
       else if (ev.what === 'fires') audio.broadside(heard(ev.pos, TELL));
       else if (ev.what === 'lands' && !ev.dome) { audio.broadsideHit(heard(ev.pos, TELL)); audio.section(heard(ev.pos, TELL)); }
@@ -860,7 +860,10 @@ function route(ev, cleared, arrivals) {
       if (!ev.there) audio.liftOff(heard(ev.pos));
       break;
     case 'yourSat': // your satellite over the fight (sim/satellite.js)
-      if (ev.what === 'struck') audio.section(heard(ev.pos, FULL));
+      if (ev.what === 'heard') audio[ev.of === 'broken' ? 'satFalls' : 'section'](heard(ev.pos, FULL)); // (over the ground, some seconds late)
+      else if (ev.what === 'saw') audio.satAlert();
+      else if (sim.baseFight.sat?.far && ['struck', 'broken'].includes(ev.what)) break;
+      else if (ev.what === 'struck') audio.section(heard(ev.pos, FULL));
       else if (ev.what === 'broken') audio.satFalls(heard(ev.pos, FULL));
       else if (ev.what === 'mends') audio.jawsShut(heard(ev.pos));
       else if (ev.what === 'docked') audio.pickup('consumable');
@@ -1900,12 +1903,12 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;
-  if (kind !== 'space') {
-    base.show(state);
-    base.settle(FIGHT_START);
-  }
   const own = runShip(run);
   const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, sector: { ...options.sector, boss: null } });
+  if (kind !== 'space') {
+    base.show({ ...state, sat: made.baseFight.satShown });
+    base.settle(FIGHT_START);
+  }
   show(kind === 'space' ? underHour(made, day.hour) : made, null, kind === 'space' ? null : base);
   if (kind === 'both') spare = workOn(makeSector(crossLeg(run, made, 'space')), 0, { hurry: true }).value.view; // (the way up is as smooth the first time)
   hud.clear();
@@ -2167,7 +2170,7 @@ function debugBase() {
   showBackdrop(withSat(BASE_STATES[names[(at + 1) % names.length]]));
 }
 
-let debugSat = null; // the satellite the debug key puts over your base, `{ level, broken }`; it is only seen, and never saved
+let debugSat = null; // the satellite the debug key puts over your base, `{ level, broken }`; it is never saved
 /** What is drawn of a base in `state`, that satellite over it. */
 function withSat(state) { return debugSat ? { ...state, sat: debugSat } : state; }
 const SATS = [null, ...[1, 2, 3, 4].map((level) => ({ level })), ...[1, 2, 3, 4].map((level) => ({ level, broken: true }))];

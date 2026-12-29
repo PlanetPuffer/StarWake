@@ -391,11 +391,12 @@ export function createWaveCruiser(world) {
       sim.waveCruiser = null;
       emit({ type: 'cruiserOut', id: c.id, pos: c.flight.position.clone() });
     },
-    /** A great blow on one with an errand (satellite.js): the shot it gathers is lost, and `share` of all its parts that count off those of them that stand, none left under `least` of its own. Whether a shot was lost. */
-    cripple(share, least) {
-      const c = its(), up = c.vital.filter((p) => p.alive), off = (share * c.vital.reduce((n, p) => n + p.dmg.hullMax, 0)) / Math.max(1, up.length), spoilt = c.volley?.shells[0].state === 'laid';
-      if (spoilt) spoil(c, errandGun(c), c.errand.every ?? GREAT_GUN.every);
+    /** A great blow on one with an errand (satellite.js): the shot it gathers is lost if that `spoils` it, and `share` of all its parts that count off those of them that stand, none left under `least` of its own. Whether a shot was lost. */
+    cripple(share, least, spoils) {
+      const c = its(), up = c.vital.filter((p) => p.alive), off = (share * c.vital.reduce((n, p) => n + p.dmg.hullMax, 0)) / Math.max(1, up.length), gun = errandGun(c), was = gun.dmg.hull, spoilt = spoils && c.volley?.shells[0].state === 'laid';
+      if (spoilt) spoil(c, gun, c.errand.every ?? GREAT_GUN.every);
       for (const { dmg } of up) dmg.hull = Math.max(Math.min(dmg.hull, dmg.hullMax * least), dmg.hull - off);
+      if (!spoils) c.whole -= was - gun.dmg.hull; // (nor does what it took off the gun count towards that)
       return spoilt;
     },
     /** After the world's own ward: each lamp keeps the ship it covers while it may, and a free one takes the nearest bare ship. */
