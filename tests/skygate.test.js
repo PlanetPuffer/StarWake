@@ -6,6 +6,8 @@ import { createRun, sectorOptions } from '../src/sim/run.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { placeSkyGate, SKY_GATE } from '../src/gen/skygate.js';
 import { titleLayout } from '../src/render/titlelayout.js';
+import { POINTS, wakeBands } from '../src/render/titlecourse.js';
+import * as THREE from 'three';
 import { SKY_GATE_MASK } from '../src/gen/skygateshape.js';
 import { planSector } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
@@ -82,5 +84,28 @@ test('behind the title the Starwake stands clear of the list of keys, in every w
   for (const [width, height] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1080]]) {
     const words = width / 2 + 235, { x, wide } = titleLayout(width, height, words);
     assert.ok(x - wide / 2 > words && x + wide / 2 <= width, `${width}x${height}: ${x} ${wide}`);
+  }
+});
+
+test('its wake comes out of the distance, ends at the ship, and crosses no word', () => {
+  const eye = Math.tan((20 * Math.PI) / 180), way = new THREE.Vector3(-0.66, -0.12, 0.74).normalize();
+  const quaternion = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), way, new THREE.Vector3(0, 1, 0)));
+  for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1000]]) {
+    const cx = w / 2, cy = h / 2;
+    // The title, the list of keys and CLICK TO START, as the page lays them about its middle: [left, top, right, bottom].
+    const boxes = [[cx - 350, cy - 265, cx + 350, cy - 195], [cx - 235, cy - 82, cx + 235, cy + 230], [cx - 88, cy + 273, cx + 88, cy + 292]];
+    const words = { right: cx + 235, bottom: cy + 292 }, laid = titleLayout(w, h, words.right), far = (100 * 9.8) / ((laid.wide / h) * eye * 100);
+    const position = new THREE.Vector3((2 * laid.x / w - 1) * eye * (w / h) * far, (1 - 2 * laid.y / h) * eye * far, -far);
+    const bands = wakeBands({ width: w, height: h, words, eye, ship: { position, quaternion, radius: 9.8 }, way });
+    const shown = (i, o) => { const [x, y, z] = bands.subarray(i * 6 + o, i * 6 + o + 3); return [(x / -z / eye / (w / h) + 1) * cx, (1 - y / -z / eye) * cy, -z]; };
+    for (let i = 0; i < POINTS; i++) {
+      for (const o of [0, 3]) {
+        const [x, y] = shown(i, o);
+        for (const [left, top, right, bottom] of boxes) assert.ok(x < left || x > right || y < top || y > bottom, `${w}x${h}: ${x.toFixed(0)}, ${y.toFixed(0)} is on a word`);
+      }
+    }
+    assert.ok(shown(0, 0)[0] < 0 && shown(0, 0)[2] > 4 * far, 'it starts off the left edge, far off');
+    const end = new THREE.Vector3().fromArray(bands, (POINTS - 1) * 6).add(new THREE.Vector3().fromArray(bands, (POINTS - 1) * 6 + 3)).multiplyScalar(0.5);
+    assert.ok(end.distanceTo(position) < 9.8, 'and ends at the ship');
   }
 });

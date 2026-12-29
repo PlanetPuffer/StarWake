@@ -387,7 +387,8 @@ function raiseTitle() {
   drawTitle();
 }
 function drawTitle() {
-  titleScene.draw(document.querySelector('#screen .keys').getBoundingClientRect().right);
+  const box = (of) => document.querySelector(of).getBoundingClientRect();
+  titleScene.draw({ right: box('#screen .keys').right, bottom: box('#screen-action').bottom });
 }
 function dropTitle() {
   titleScene?.dispose();
