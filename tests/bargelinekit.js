@@ -36,11 +36,14 @@ function winged(wing, seed) {
 /** On for `seconds` or till `done`; you are kept at `m.at` in her frame, unless it is null: then you stay where you are. */
 export function on(m, seconds, done = () => false, { each = () => {}, keys = {} } = {}) {
   const { sim, boss } = m, f = sim.player.flight;
+  let stays = null;
   for (let t = 0; t < seconds; t += DT) {
     each(t);
     if (m.at) {
       const to = m.at.clone().applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
       f.velocity.copy(boss.flight.velocity);
+      if (stays && stays.distanceTo(to) < 5) f.velocity.copy(to).sub(stays).divideScalar(DT); // and as she turns
+      stays = to;
       f.position.copy(to);
     } else f.velocity.set(0, 0, 0);
     const was = sim.player.dmg.hull;

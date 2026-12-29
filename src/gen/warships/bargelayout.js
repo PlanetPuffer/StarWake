@@ -46,6 +46,8 @@ export const FLANK = 37;
 export const HATCH = { wide: 7.4, sill: -3.2, head: 4.6, face: 38.2, back: 43.6, way: [[0, 0.7, 41.8], [0, 0.6, 36], [0, 2.4, 29], [0, 12, 24], [0, 34, 20]] };
 /** The rack on her stern her fire drums lie across, on their sides, and roll off aft: where the first lies, from one to the next, how many, and the house they come out of. */
 export const RACK = { x: 24, y: 12.6, first: 70.4, apart: 3.1, holds: 6, end: 73.4, house: [46, 52] };
+/** Her side chutes, that let fire drums go at one hard by her: under the outer edge of each cell block, and through the floor of her yard; each one's mouth, which way it opens, and the block it hangs on. */
+export const CHUTES = [{ at: [38.2, -11.6, 14], way: [1, 0, 0], side: 1 }, { at: [-38.2, -11.6, 14], way: [-1, 0, 0], side: -1 }, { at: [0, -14.6, -24], way: [0, -1, 0], side: 0 }];
 
 // ---------- her solids ----------
 
@@ -66,6 +68,7 @@ export const SOLIDS = [
   box([-27.4, -10.4], [8, 15.8], [45.6, 68]), box([-26.8, -9.6], [15.8, 31.8], [46.4, 65.8]), box([-27, -19], [31.8, 45], [56, 62]), // her bridge, its masts
   box([0.4, 15.6], [9, 22], [50, 64]), box([-0.6, 16.6], [21.4, 24], [48.4, 65.6]), // her emitter's tower, and its ring
   ...SIDES.map((s) => box(both(s, [HATCH.wide, HATCH.wide + 2.2]), [-7.2, HATCH.head + 1.8], [HATCH.face, 43.4])), box([-HATCH.wide, HATCH.wide], [HATCH.head, HATCH.head + 1.8], [HATCH.face, 43.4]), box([-HATCH.wide, HATCH.wide], [-7.2, HATCH.sill], [HATCH.face, 43.4]), // the frame of her hatch
+  ...CHUTES.map(({ at: [x, y, z], side }) => (side ? box(both(side, [30, 37.8]), [-13.6, -9.4], [z - 3, z + 3]) : box([-3, 3], [-14.2, -12.8], [z - 3, z + 3]))), // her chutes
   box([RACK.x - 2.8, RACK.x + 2.8], [10, 14.2], [RACK.house[1], RACK.end]), box([RACK.x - 3.2, RACK.x + 3.2], [10, 15.6], RACK.house), // her fire drums' rack, and their house
 ];
 

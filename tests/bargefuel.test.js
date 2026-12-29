@@ -83,6 +83,7 @@ test('one that goes off early hurts what of hers is beside it: a rogue, and her 
 test('dead astern of her tower, off either flank and hard against it, what is meant for there begins every cycle of it', () => {
   for (const [at, what, { every }] of [[ASTERN, 'rattles', FIRE_DRUMS], [V(400, -20, 40), 'lights', BROADSIDE], [V(-400, -20, 40), 'lights', BROADSIDE], [V(264, -10, 40), 'lights', BROADSIDE], [V(-264, -10, 40), 'lights', BROADSIDE]]) for (const stage of [3, 4]) {
     const m = meet(at, { stage, wants: ['grip', 'broadside', 'fuel', 'rockets', 'scrap'] }), came = [0];
+    m.ai.block.side = at.x > 0 ? -1 : 1; // (the flank she keeps in her last stage: bargestorm.test.js has the other)
     on(m, 50, () => false, { each: (t) => { if (said(m, what).length >= came.length) came.push(t); m.boss.dmg.hull = m.boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01); m.boss.phase = stage; } });
     const gaps = [...came.slice(1), 50].map((t, i) => t - came[i]), cycle = every[stage - 1] + 6; // (its rest, its warning, and as long as it flies or rolls)
     assert.ok(came.length > 3 && gaps.every((g) => g < cycle), `${at.toArray()}, stage ${stage}: ${gaps.map((g) => g.toFixed(0))}, of ${cycle}`);

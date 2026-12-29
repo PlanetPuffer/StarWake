@@ -14,10 +14,10 @@ const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * From stage `from`, one every `every` by stage, at one from `near` to `reach` out from her flank, no farther past her windows' ends than `past` and no
  * more than `high` over or under it. Each window lights `tell` seconds before its first shot, the first at once and the last `runs` later. `stands`
  * seconds before the first shot the sheets are laid, on where its mark will be, and move no more. A window sends `rounds`, `apart` from each other, `speed` fast for `long`. The sheets open
- * out from each other by `splay`; a shot strays by up to `strays` in its own; along her, the windows draw in to `bunches` of the way from one to the next at the mark, no hole where a rib hides some, each round between the one before's ways, none turned more than `turns`.
+ * out from each other by `splay`; a shot strays by up to `strays` in its own; along her, the windows draw in to `bunches` of the way from one to the next at the mark, no hole where a rib hides some, each round between the one before's ways, none turned more than `turns`; at one within `hard` of her ribs, by as much as `bends`, up and down too, for there is no room to come round to them otherwise.
  * `damage` before the sector's scale.
  */
-export const BROADSIDE = Object.freeze({ from: 2, first: 3, every: Object.freeze([0, 13, 11, 9]), near: 0, reach: 620, past: 60, high: 34 * DEG, tell: 2, runs: 1.3, stands: 0.5, rounds: 3, apart: 0.18, speed: 330, long: 800, splay: 2.4 * DEG, strays: 0.35 * DEG, bunches: 0.5, turns: 30 * DEG, damage: 15 });
+export const BROADSIDE = Object.freeze({ from: 2, first: 3, every: Object.freeze([0, 13, 11, 9]), near: 0, reach: 620, past: 60, high: 34 * DEG, tell: 2, runs: 1.3, stands: 0.5, rounds: 3, apart: 0.18, speed: 330, long: 800, splay: 2.4 * DEG, strays: 0.35 * DEG, bunches: 0.5, turns: 30 * DEG, hard: 40, bends: 68 * DEG, damage: 15 });
 const { tell, runs, rounds, apart, speed, long } = BROADSIDE;
 const ENDS = runs + (rounds - 1) * apart, FLIES = 1; // its last shot, after its first; and how long it is hers still, its shots on their way
 const SIDES = [1, -1], bow = Math.min(...WINDOWS[1].map(({ at }) => at[2])) * UNIT, stern = Math.max(...WINDOWS[1].map(({ at }) => at[2])) * UNIT;
@@ -42,12 +42,20 @@ export function flankTo(ship, f) {
   return out >= near && out <= reach && p.z >= bow - past && p.z <= stern + past && Math.abs(p.y - middle) <= out * Math.tan(high) + CELLS.tall * UNIT && blockStands(ship.ai, Math.sign(p.x)) ? Math.sign(p.x) : 0;
 }
 
+/** How far one `out` from her ribs counts as hard against them, 0 to 1. */
+const nearness = (out) => clamp(2 - (2 * out) / BROADSIDE.hard, 0, 1);
+/** How long till her shots come to whoever flies `f`, after the first: about the middle of them; or, hard against her, when the windows beside them fire. */
+function comesIn(ship, f) {
+  const p = inHer(ship, f.position, _in), near = nearness(Math.abs(p.x) - FLANK * UNIT), beside = (runs * (clamp(p.z, bow, stern) - bow)) / (stern - bow) + apart;
+  return (runs / 2 + f.position.distanceTo(ship.flight.position) / speed / 2) * (1 - near) + beside * near;
+}
+
 /** A scatter in [-1, 1], the same for the same shot of the same broadside. */
 const stray = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return 2 * (x - Math.floor(x)) - 1; };
 /** Shot `s` of a broadside from side `side` as `b` has it laid: from where, just clear of her ribs, and which way, in the world. */
 export function windowShot(ship, b, s, from, way) {
-  const { splay, strays, bunches, turns, high } = BROADSIDE, [, y, z] = s.at, { position, quaternion } = ship.flight;
-  const mark = inHer(ship, b.at, _in), wy = (CELLS.at[1] + 3.1 + b.deck * CELLS.tall) * UNIT, out = Math.max(1, Math.abs(mark.x) - FLANK * UNIT), wz = z * UNIT, n = b.serial * 31 + s.n;
+  const { splay, strays, bunches, bends } = BROADSIDE, [, y, z] = s.at, { position, quaternion } = ship.flight;
+  const mark = inHer(ship, b.at, _in), wy = (CELLS.at[1] + 3.1 + b.deck * CELLS.tall) * UNIT, out = Math.max(1, Math.abs(mark.x) - FLANK * UNIT), wz = z * UNIT, n = b.serial * 31 + s.n, near = nearness(out), high = BROADSIDE.high + (bends - BROADSIDE.high) * near, turns = BROADSIDE.turns + (bends - BROADSIDE.turns) * near;
   const up = clamp(Math.atan2(mark.y - wy, out), -high, high) + (s.deck === b.deck ? 0 : Math.sign(s.deck - b.deck) * splay) + strays * stray(s.i, n);
   const along = clamp(Math.atan2(mark.z + (s.along + (s.n - 1) / rounds - (s.of * (clamp(mark.z, bow, stern) - bow)) / (stern - bow)) * CELLS.pitch * UNIT * bunches - wz, out), -turns, turns) + strays * stray(s.i, n + 7);
   way.set(b.side * Math.cos(up) * Math.cos(along), Math.sin(up) * Math.cos(along), Math.sin(along)).applyQuaternion(quaternion);
@@ -81,7 +89,7 @@ export function stepBroadside(ship, sim, dt, io, { told, turnOf }) {
   if (!b.laid) {
     if (!who.alive || !io.may(who) || (who === sim.player && !ai.seen)) return void over(); // they slipped out of sight: her windows go dark
     const f = io.aim(who);
-    io.ahead(f.position, f.velocity, turnOf(ai, who), Math.max(0, tell - b.t) + runs / 2 + f.position.distanceTo(ship.flight.position) / speed / 2, b.at);
+    io.ahead(f.position, f.velocity, turnOf(ai, who), Math.max(0, tell - b.t) + comesIn(ship, f), b.at);
     if (b.t < tell - B.stands) return;
     b.laid = true;
     told(ai, 'aimed', b.at, who);

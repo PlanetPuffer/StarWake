@@ -901,7 +901,7 @@ export function messageFor(ev, sim) {
       if (ev.what === 'wall') return ev.first && !ev.mate ? { news: news('plain', 'PLATES IN FRONT ONLY · SHOOT THEM FROM ABOVE OR THE SIDE') } : null;
       if (ev.what === 'breaks') return ev.first && !ev.mate ? { news: news('good', 'THE RIOT LINE HAS BROKEN UP') } : null;
       if (ev.what === 'lights') return ev.mate ? onMate(ev, sim, 'BROADSIDE') : { news: news('bad', ev.first ? 'ITS WINDOWS ARE LIGHTING · BROADSIDE · SLIP BETWEEN THE TWO ROWS OF FIRE' : 'BROADSIDE · BETWEEN THE TWO ROWS') };
-      if (ev.what === 'rattles') return ev.mate ? onMate(ev, sim, 'FIRE DRUMS') : { news: news('bad', ev.first ? 'FIRE DRUMS OFF ITS STERN · THEY GO UP IF SHOT' : 'FIRE DRUMS OFF ITS STERN') };
+      if (ev.what === 'rattles') return ev.mate ? onMate(ev, sim, 'FIRE DRUMS') : { news: news('bad', `FIRE DRUMS ${ev.close ? 'OUT OF ITS SIDE' : 'OFF ITS STERN'}${ev.first ? ' · THEY GO UP IF SHOT' : ''}`) };
       if (ev.what === 'tears') return { news: news('bad', 'A CELL BLOCK IS TEARING OFF IT · KEEP CLEAR OF ITS SIDE') };
       if (ev.what === 'storm') return { news: news('bad', 'ITS WRECKAGE IS SWIRLING ROUND IT · GO IN AND OUT BY THE GAPS') };
       if (ev.what === 'caught') return ev.mate ? onMate(ev, sim, 'SCRAP STORM') : null;
