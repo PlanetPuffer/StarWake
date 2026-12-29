@@ -14,7 +14,7 @@ import { JUMP, createJump } from './starwakejump.js';
 import { PACE, createJumpGreat } from './starwakejumpgreat.js';
 import { resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { ANSWERS, ARC, BLINKS, CLAMP, CLOAKS, DRIVES, STRIKE, SURGE, createAnswers, stepAnswers } from './starwakeanswers.js';
-import { END, besideYou, createEnding, plateShare, stepEnding } from './starwakeending.js';
+import { END, createEnding, createRest, plateShare, stepEnding } from './starwakeending.js';
 import { DASH, LAST, LIGHT, createGreat } from './starwakegreat.js';
 import { AGAIN } from './starwakeagain.js';
 import { BREATH } from './starwakebreath.js';
@@ -94,7 +94,7 @@ export function createStarwakeFight(sim, foe, io) {
   const lostIn = new Float64Array(BUCKETS), said = new Set();
   const to = new Vector3(), goal = new Vector3(), rel = new Vector3(), nose = new Vector3(), yours = new Vector3(), side = new Vector3(), up = new Vector3(), escape = new Vector3(), aim = new Vector3(), was = new Vector3(), mark = new Vector3();
   const controls = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false, aim: null, drift: null };
-  const press = { held: false, target: you, candidates: [you], slow: sim.ship.lockSlow }, great = createGreat(), ending = createEnding(io.goesOn), road = createRounds(rng.fork('the end of the road'), io.before);
+  const press = { held: false, target: you, candidates: [you], slow: sim.ship.lockSlow }, great = createGreat(), ending = createEnding(io.goesOn), rest = createRest(), eyes = new Vector3(), crown = new Vector3(), road = createRounds(rng.fork('the end of the road'), io.before);
   let changes = 0, wreck = null, jump = null, ways = null; // (the first and second of its three places, each while it lasts: starwakewreck.js, starwakejump.js; and what it does with that one's road)
   const gun = { main: null, second: null, next: null }, s = {
     outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
@@ -110,7 +110,7 @@ export function createStarwakeFight(sim, foe, io) {
   f.boost = foe.params.boostMax;
   you.dmg.hitCap = Math.min(you.dmg.hitCap, MOST);
 
-  const say = (text, name = WHO) => emit({ type: 'callout', what: STARWAKE, name, text, foe: true });
+  const say = (text, name = WHO) => emit({ type: 'callout', what: STARWAKE, name, text, foe: !m.done });
   const once = (key, text, name) => { if (!said.has(key)) { said.add(key); say(text, name); } };
   const share = () => foe.dmg.hull / foe.dmg.hullMax;
   /** At the last of its hull nothing takes more of it, whatever it is about, until the last pass has gone by. */
@@ -1004,6 +1004,13 @@ export function createStarwakeFight(sim, foe, io) {
       bare();
       emit({ type: 'starwakeStops', id: foe.id, pos: f.position.clone() });
     },
+    /** Your controls `c`: while it lies before you your ship slows by itself, and where you look is where it comes to. */
+    eased(c) {
+      if (!m.done || this.aboard) return c;
+      eyes.copy(c.aimDir);
+      crown.copy(c.aimUp);
+      return { ...c, throttle: -1, boost: false, brake: false };
+    },
     /** Whether it is yours now, and you fly it down the road. */
     get aboard() { return m.beaten >= END.aboard; },
     /** Whether the sun and planets are gone, for Communion's sky. */
@@ -1012,10 +1019,11 @@ export function createStarwakeFight(sim, foe, io) {
     get endless() { return this.aboard || jump !== null || road.communion.on; },
     /** Its controls this step. */
     controls(dt) {
-      if (m.done) { // its engines out, it slides to rest beside you
-        look();
-        Object.assign(controls, { throttle: -1, boost: false, fire: false, drift: m.beaten > END.shuts[0] ? besideYou(f.position, there.at, there.vel, yours, there.right, there.up, slide) : null });
-        steerTo(f, goal.copy(yours), there.up, 0.6, undefined, controls);
+      if (m.done) { // its engines out, it comes to lie where you look
+        rest.step(f, you.flight, eyes, crown, dt);
+        f.velocity.copy(rest.vel).add(you.flight.velocity);
+        Object.assign(controls, { throttle: -1, boost: false, fire: false, drift: f.velocity });
+        steerTo(f, rest.nose, rest.back, undefined, 0, controls);
         return controls;
       }
       forwardOf(f.quaternion, nose);
@@ -1097,7 +1105,7 @@ export function createStarwakeFight(sim, foe, io) {
         look();
         if (!ending.goesOn && was < END.done && m.beaten >= END.done) emit({ type: 'starwakeOver' });
         foe.shuts = plateShare(m.beaten, share());
-        foe.hatch = m.beaten >= END.hatch;
+        foe.hatch = Math.min(1, Math.max(0, (m.beaten - END.hatch) / END.opens));
         if (you.alive) stepEnding(ending, m.beaten, you.flight.position, yours, there.right, say);
       }
       if (jump) runs(dt);

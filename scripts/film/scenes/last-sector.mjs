@@ -45,7 +45,7 @@ function fly() {
   const { ending, foe, aboard } = star() ?? {};
   if (!ending) return;
   if (!aboard) {
-    if (foe.alive) steer(foe.flight.position, sim.mission.done ? 0.04 : 0.15);
+    if (foe.alive) steer(foe.flight.position, sim.mission.done ? 0.08 : 0.15);
     return;
   }
   if (ending.gate) { // out wide while they light, so that you see them stand in a row, then in to the gate

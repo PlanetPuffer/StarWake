@@ -8,9 +8,9 @@ import { kitScale } from './kitbuild.js';
 
 const IN = 0.3, OUT = 0.6; // seconds the old pair takes to go in, and the new to come out
 const LIGHT = 13;          // how wide the light at a mount is as they come (the hull is some 20 long)
-const NOSE = new THREE.Vector3(0, 0, -6.9), LAMP = new THREE.Color(1.5, 1.05, 0.55), LAMP_WIDE = 2.4; // (places on it: the kit's units)
+const NOSE = new THREE.Vector3(0, 0, -6.9), LAMP = new THREE.Color(1.5, 1.05, 0.55), LAMP_WIDE = 2.4, RESTS = 0.45, GIVES = 0.12, DIMS = 2.5; // (places on it: the kit's units; RESTS: its share once it has stopped, when its hull too gives off no more than GIVES of its paint, DIMS s on: so near, under a sun, it would be a white glare)
 const SIGN = new THREE.Color(2.5, 1.65, 0.7), ROW = 6, INNER = 1.4, TIP = 7.4, BACK = 2.6, SIGN_WIDE = 3.8, DAZZLES = 90; // its dash's sign: so many lights a wing, from the spine to the tip; nearer than DAZZLES they shrink, so that you see the ship that comes
-const SEAT = new THREE.Vector3(0, 0.95, -2.9), SEAT_WIDE = 5; // the light in its open canopy, at the end
+const SEAT = new THREE.Vector3(0, 0.95, -2.9), SEAT_WIDE = 1.9; // the light in its open canopy, at the end
 const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 const _at = new THREE.Vector3(), _glow = new THREE.Color();
 
@@ -40,8 +40,9 @@ export function showStar(entry, you, now, effects) {
   const { mesh, ship } = entry, scale = kitScale(ship.plan);
   if (entry.arms) showArms(entry, now, effects);
   if (ship.hidden) return;
-  if (ship.hatch) effects.mountLight(on(mesh, scale, SEAT), SIGN, SEAT_WIDE * (0.9 + 0.1 * Math.sin(now * 3)));
-  if (!ship.dim) effects.mountLight(on(mesh, scale, NOSE), LAMP, LAMP_WIDE);
+  if (ship.stopped) mesh.userData.setFill?.(ship.palette.fill + (GIVES - ship.palette.fill) * smooth((now - (entry.rests ??= now)) / DIMS));
+  if (ship.hatch) effects.mountLight(on(mesh, scale, SEAT), SIGN, SEAT_WIDE * ship.hatch);
+  if (!ship.dim || ship.stopped) effects.mountLight(on(mesh, scale, NOSE), LAMP, LAMP_WIDE * (ship.stopped ? RESTS : 1));
   const wide = SIGN_WIDE * Math.min(1, mesh.position.distanceTo(you) / DAZZLES);
   for (let k = 0; k < ROW; k++) {
     const share = Math.min(1, ship.lifts * ROW - k);

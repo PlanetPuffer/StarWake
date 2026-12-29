@@ -1,23 +1,29 @@
 // The ending of the last duel (the boss design, "The ending"): the Starwake is not killed. Its engines are out, no shot
-// leaves either of you, its plates shut one by one, and it comes to rest beside you while the last watch's voice and it
-// speak. Then its hatch opens. In a moment's dark you go aboard, and it is yours: you fly out along the road as the beacons
+// leaves either of you, it comes to lie before you where you look, a little to one side, its back and its hatch turned to you, and
+// its plates shut one by one as it speaks. Then its hatch opens. In a moment's dark you go aboard, and it is yours: you fly out along the road as the beacons
 // light one after another, your wake behind you, to the warp gate at the last (voyageend.js), or, flown by a debug key, into the dark. Seconds since it stopped.
 import { Vector3 } from 'three';
 
-/** Its plates shut from `shuts[0]` to `shuts[1]`; its hatch opens at `hatch`; you are `aboard`; the beacons light from `lights` on, one every `every`; and where the run does not go on it is over (`done`). */
-export const END = Object.freeze({ shuts: Object.freeze([1.5, 9]), hatch: 13, aboard: 16.5, lights: 18.3, every: 0.95, beacons: 9, done: 29 });
+/** Its hatch opens at `hatch`, in `opens` s; you are `aboard`; the beacons light from `lights` on, one every `every`; and where the run does not go on it is over (`done`). */
+export const END = Object.freeze({ hatch: 13, opens: 1.4, aboard: 16.5, lights: 18.3, every: 0.95, beacons: 9, done: 29 });
 /** The dark you go aboard in: so long to fall, to last and to lift; and to fall at the end (s). */
 const DARK = Object.freeze({ falls: 0.8, lasts: 0.4, lifts: 1.2, ends: 2 });
 export const WORDS = Object.freeze([
   Object.freeze({ at: 2.5, who: 'The last watch', text: 'You can come in now.' }),
-  Object.freeze({ at: 6, who: 'The Starwake', text: 'Somebody is outside.' }),
-  Object.freeze({ at: 9.5, who: 'The Starwake', text: 'Are you warm?' }),
-  Object.freeze({ at: 13, who: 'The Starwake', text: 'There you are.' }),
+  Object.freeze({ at: 5, who: 'The Starwake', text: 'Somebody is outside.' }),
+  Object.freeze({ at: 7.8, who: 'The Starwake', text: 'Are you warm?' }),
+  Object.freeze({ at: 10.6, who: 'The Starwake', text: 'There you are.' }),
 ]);
+/** With each of its own lines a third of its open plates shut, over so long (s). */
+const SPEAKS = WORDS.slice(1).map((w) => w.at), SHUTS = 2.2;
 /** The road's beacons: the first so far before you, so far apart, and all to its right; however fast you fly, one burns by the time you are so far from it. */
 const ROAD = Object.freeze({ from: 230, apart: 170, aside: 62, near: 400 });
-/** Where it comes to rest beside you: aside, over and before; how fast at the most it slides there. */
-const BESIDE = Object.freeze({ aside: 19, over: -1, before: 22, fast: 45 });
+/**
+ * Where it comes to lie, from you, along where you look (`before`, `aside`, `over`; the chase camera is 11 behind you): it is there in some
+ * two seconds (`pull`, a spring's that never swings past), round your ship by `wide` where it comes from behind. There it stays as you turn your
+ * eyes a little, and comes along once they are `turns` off (rad), so that your own ship never covers it; as you roll, it follows in some `rolls` s. `nose` and `back`: which way its nose and its back look, as [aside, over, before] of you.
+ */
+const REST = Object.freeze({ before: 14, aside: 9.5, over: 5, pull: 3, wide: 26, turns: 0.28, rolls: 0.8, nose: Object.freeze([-0.9, 0.02, -0.12]), back: Object.freeze([0, 0.72, -1.05]) });
 
 /** `{ beacons, lit, burning, goesOn, gate }`: where the road's beacons stand (none till they light), how many burn, and whether all do; whether the run `goesOn` from it, and then its warp `gate` (`{ pos, normal }`) by the last of them, there from the first. */
 export const createEnding = (goesOn = false) => ({ beacons: [], lit: 0, burning: false, said: 0, goesOn, gate: null });
@@ -37,7 +43,7 @@ export function stepEnding(e, t, at, way, right, say) {
 }
 
 /** How shut its plates are (1 whole) at `t`, from the share they stood open at. */
-export const plateShare = (t, share) => share + (1 - share) * Math.min(1, Math.max(0, (t - END.shuts[0]) / (END.shuts[1] - END.shuts[0])));
+export const plateShare = (t, share) => share + (1 - share) * SPEAKS.reduce((sum, at) => sum + Math.min(1, Math.max(0, (t - at) / SHUTS)), 0) / SPEAKS.length;
 
 const share = (x) => Math.min(1, Math.max(0, x));
 /** How dark the picture is at `t` (null: it has not stopped): 1 black; it ends in the dark unless the run `goesOn`. */
@@ -47,9 +53,37 @@ export function darkAt(t, goesOn = false) {
   return Math.max(on < 0 ? share(1 + on / DARK.falls) : share(1 - (on - DARK.lasts) / DARK.lifts), goesOn ? 0 : share(1 + (t - END.done) / DARK.ends));
 }
 
-const _to = new Vector3();
-/** The velocity that brings it from `from` beside you, at `at` flying `vel`, into `out`. */
-export function besideYou(from, at, vel, way, right, up, out) {
-  _to.copy(at).addScaledVector(right, BESIDE.aside).addScaledVector(up, BESIDE.over).addScaledVector(way, BESIDE.before).sub(from);
-  return out.copy(vel).add(_to.multiplyScalar(0.7).clampLength(0, BESIDE.fast));
+const _right = new Vector3(), _to = new Vector3();
+/** `[aside, over, before]` of whoever looks along `way`, `up` over them, into `out`. */
+const seen = (way, up, [aside, over, before], out) => out.copy(_right.crossVectors(way, up).normalize()).multiplyScalar(aside).addScaledVector(up, over).addScaledVector(way, before);
+
+/**
+ * Its way to where it lies, as it has stopped: `step(it, you, way, up, dt)` with its flight and yours, you looking along `way`; `vel` is then its velocity,
+ * `nose` and `back` the ways its nose and its back turn to. It lies on the side of you it came from.
+ */
+export function createRest() {
+  const looks = new Vector3(), over = new Vector3(), vel = new Vector3(), nose = new Vector3(), back = new Vector3();
+  let side = 0;
+  const of = ([aside, ...rest]) => [aside * side, ...rest];
+  return {
+    vel, nose, back,
+    step(it, you, way, up, dt) {
+      if (side === 0) {
+        looks.copy(way);
+        over.copy(up);
+        vel.copy(it.velocity).sub(you.velocity);
+        side = _to.copy(it.position).sub(you.position).dot(_right.crossVectors(way, up)) < 0 ? -1 : 1;
+      }
+      const off = looks.angleTo(way);
+      if (off > REST.turns) looks.lerp(way, 1 - REST.turns / off).normalize(); // your eyes have left it: it comes to where they are now
+      over.lerp(up, 1 - Math.exp(-dt / REST.rolls));
+      over.addScaledVector(looks, -over.dot(looks)).normalize();
+      _to.copy(it.position).sub(you.position);
+      const behind = Math.min(1, Math.max(0, (REST.before - _to.dot(looks)) / (2 * REST.before)));
+      vel.addScaledVector(_to, -(REST.pull ** 2) * dt).addScaledVector(seen(looks, over, of([REST.aside + REST.wide * behind, REST.over, REST.before]), _to), REST.pull ** 2 * dt);
+      vel.multiplyScalar(1 / (1 + 2 * REST.pull * dt));
+      seen(looks, over, of(REST.nose), nose).normalize();
+      seen(looks, over, of(REST.back), back).normalize();
+    },
+  };
 }

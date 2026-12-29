@@ -11742,7 +11742,7 @@ export function createSim({
     const foe = seatRival(STAR_PILOT, { shipId: 'starwake', look, plan: plan('pulse', 'seeker'), palette: starwakeFoePalette() }, 1, at, lookRotation(at, player.flight.position, new Quaternion()), { waits: sector.mix.gate === true });
     Object.assign(foe.dmg, { hull: STAR_HULL, hullMax: STAR_HULL, shield: 0, shieldMax: 0, regenRate: 0 });
     scaledParams(tuning, STAR_FLIES, foe.params);
-    Object.assign(foe, { hitRadius: STAR_HIT, nature: { asks: false, calls: false }, cloaked: false, dim: false, line: null, tow: 0, lifts: 0, shuts: 0, hatch: false });
+    Object.assign(foe, { hitRadius: STAR_HIT, nature: { asks: false, calls: false }, cloaked: false, dim: false, line: null, tow: 0, lifts: 0, shuts: 0, hatch: 0 });
     foe.flying.dodge = null;
     const strike = strikePattern(STRIKE.shells, STRIKE.radius).map((off, k) => ({ range: 900, speed: 1, damage: STRIKE.harm, blast: STRIKE.blast, flies: STRIKE.flies + k * STRIKE.gap, off }));
     const near = (o) => 1.6 * o.speed, flares = statsFor('flares', STAR_PILOT.kit.level);
@@ -11866,14 +11866,14 @@ export function createSim({
     return e;
   }
 
-  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, and there is no other. */
+  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, the way you look, and there is no other. */
   function boardStarwake(foe) {
-    const { position, quaternion } = foe.flight, f = player.flight;
+    const f = player.flight, sets = 0.6; // (of its speed, as you take it over)
     endModules();
     armAboard(shipStats({ ...startingProgress(ship.seed), side: ship.side }, 'starwake'), sim.loadout, player.consumables, null);
-    f.position.copy(position);
-    f.quaternion.copy(quaternion);
-    forwardOf(quaternion, f.velocity).multiplyScalar(0.6 * playerParams.maxSpeed);
+    f.position.copy(foe.flight.position);
+    f.throttle = sets;
+    forwardOf(f.quaternion, f.velocity).multiplyScalar(sets * playerParams.maxSpeed);
     f.boost = playerParams.boostMax;
     foe.alive = false;
     emit({ type: 'despawn', id: foe.id });
@@ -13188,6 +13188,7 @@ export function createSim({
     const opening = sim.opening !== null;
     if (opening) stepOpening(controls, dt);
     if (player.landing || opening) controls = stick(controls); // from the mouth on, the stick is the game's (and a press that skips the opening only skips it)
+    else if (starFight) controls = starFight.eased(controls);
     refreshPlayerParams(player.cloaked, player.wings);
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);

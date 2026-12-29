@@ -2,7 +2,7 @@
 // wake; a rule a test. How it goes over many fights is measured by tests/tools/starwakefight.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Quaternion, Vector3 } from 'three';
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { PRIMARY_IDS, SECONDARY_IDS } from '../src/sim/arsenal.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
@@ -19,7 +19,7 @@ import { harden, stepStaying } from '../src/sim/staying.js';
 import { DASH, LAST, LIGHT, createGreat } from '../src/sim/starwakegreat.js';
 import { END, WORDS, createEnding, darkAt, stepEnding } from '../src/sim/starwakeending.js';
 import { glowAt, showStar, stowedAt } from '../src/render/starwakearms.js';
-import { CHASE } from '../src/render/camera.js';
+import { BASE_FOV, CHASE, createChaseRig, updateChaseCamera } from '../src/render/camera.js';
 import { clampLines } from '../src/render/lines.js';
 import { starwakePalette } from '../src/gen/palettes.js';
 import { kitScale } from '../src/render/kitbuild.js';
@@ -613,6 +613,53 @@ test('the ending: it comes to rest beside you, its plates shut, the four lines a
   assert.equal(events.filter((e) => e.type === 'starwakeOver').length, 1);
   assert.ok(!events.some((e) => FIRED.includes(e.type)), 'no shot leaves either of you');
 });
+
+/** Its outline: nose, tail, wingtips fore and aft, tails (the kit's units, gen/shipkit/starwake.js). */
+const OUTLINE = [[0, 0, -7], [0, 0, 6.3], [7.74, -0.1, 1.5], [7.74, -0.1, 6], [-7.74, -0.1, 1.5], [-7.74, -0.1, 6], [4.3, 2.3, 5.5], [-4.3, 2.3, 5.5]].map((p) => new Vector3(...p));
+/** It in the picture of a pilot who looks along `aim`: how far its middle is from the picture's, and its share of the width (of the picture's), whether it is whole in it, how much its back is turned to the eye (1: all), and how near your ship it comes. */
+function inPicture(sim, aim) {
+  const camera = new PerspectiveCamera(BASE_FOV, 16 / 9, 0.1, 5000), { foe } = sim.starwake, q = foe.flight.quaternion;
+  updateChaseCamera(camera, createChaseRig(), sim.player.flight.position, aim, DT, 0, 0, sim.ship.id);
+  camera.updateMatrixWorld();
+  const at = OUTLINE.map((p) => p.clone().multiplyScalar(kitScale(foe.plan)).applyQuaternion(q).add(foe.flight.position).project(camera)), xs = at.map((p) => p.x / 2);
+  const [lo, hi] = [Math.min(...xs), Math.max(...xs)], up = upOf(q, new Vector3());
+  return { off: Math.abs(lo + hi) / 2, wide: hi - lo, whole: at.every((p) => p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1), back: up.dot(camera.position.clone().sub(foe.flight.position).normalize()), clear: Math.min(...at.map((p) => p.clone().unproject(camera).distanceTo(sim.player.flight.position))) };
+}
+const UPRIGHT = new Vector3(0, 1, 0);
+/** What each does as it stops: how their controls are, and where they look at `t`, `began` what they looked along. */
+const LOOKERS = {
+  'holds still': { stick: { throttle: -1 }, looks: (t, began) => began },
+  'flies on at full throttle': { stick: { throttle: 1, boost: true }, looks: (t, began) => began },
+  'turns away': { stick: { throttle: 0.3 }, looks: (t, began) => new Quaternion().setFromAxisAngle(UPRIGHT, Math.min(2.6, 2 * t)).multiply(began) },
+  'rolls over': { stick: { throttle: 0 }, looks: (t, began) => began.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.min(1.5, t))) },
+  'turns their eyes on it': { stick: { throttle: 0 }, onIt: true, looks: (t, began) => began },
+};
+for (const [who, { stick, looks, onIt }] of Object.entries(LOOKERS)) {
+  for (const ship of ['wayfarer', 'gunship']) test(`stopped, it comes to lie whole in the picture, a third of its width and near its middle, its back to you: a pilot of the ${ship} who ${who}`, () => {
+    const sim = safe({ ship });
+    flown(sim, 5);
+    sim.starwake.beaten();
+    const f = sim.player.flight, began = f.quaternion.clone(), aim = began.clone(), to = new Vector3(), m = new Matrix4(), none = new Vector3();
+    let came = null, last = null, least = 1;
+    for (let t = 0; t < END.aboard - 0.9; t += DT) {
+      if (onIt && t > 3) aim.rotateTowards(new Quaternion().setFromRotationMatrix(m.lookAt(none, to.copy(sim.starwake.foe.flight.position).sub(f.position), UPRIGHT)), 0.5 * DT);
+      else aim.copy(looks(t, began));
+      sim.step(DT, controls(sim, { ...stick, aimDir: forwardOf(aim, new Vector3()), aimUp: upOf(aim, new Vector3()) }));
+      const now = last = inPicture(sim, aim);
+      if (now.whole) came ??= t;
+      if (t < 3.5) continue;
+      least = Math.min(least, now.wide);
+      const says = `${t.toFixed(1)} s: ${JSON.stringify(now)}`;
+      assert.ok(now.whole && now.back > 0.45, says);
+      assert.ok(now.wide > 0.25 && now.wide < 0.42, says);
+      assert.ok(now.off < 0.25 && now.clear > 8, says);
+    }
+    assert.ok(came < 2.5, `there after ${came} s`);
+    if (onIt) assert.ok(last.off < 0.13, `it lets itself be looked at: ${last.off}`);
+    assert.ok(f.velocity.length() < 12, `your ship has slowed by itself: ${f.velocity.length()}`);
+    console.log(ship, who, came?.toFixed(1), least.toFixed(3), JSON.stringify(last));
+  });
+}
 
 test('the dark falls as you go aboard and at the end, and at no other time', () => {
   const at = [null, 0, END.hatch, END.aboard, END.lights, END.done - 3, END.done].map((t) => darkAt(t));
