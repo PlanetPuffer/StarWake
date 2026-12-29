@@ -7,7 +7,7 @@ import { Quaternion, Vector3 } from 'three';
 import { BANKS, BARRELS, UNIT } from '../gen/warships/bargelayout.js';
 import { bears, clearLine, mouthOf } from './bargebeam.js';
 import { stageOf } from './boss.js';
-import { beatAfter, holdMark, markFor, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
+import { beatAfter, holdMark, markFor, pickGunMark, pointsAt, restAfter, spend } from './bossquarry.js';
 import { createCourse } from './course.js';
 import { STEER_GAIN, forwardOf, rightOf } from './flight.js';
 import { barrel, pivotPoint, turnPivot } from './pivots.js';
@@ -87,8 +87,8 @@ export function barge(ship, sim, dt, { ROLE_STATS, curveAhead, flyCourse, readTu
   ai.seen = visible(sim, ship);
   const { turnIn } = ai, off = _to.copy(you.position).sub(ship.flight.position).length(), able = banksOf(ship).some(works) && sim.player.alive;
   if (turnIn.left > 0) {
-    turnIn.left -= dt;
-    if (!able || off < TURNS_IN.near || turnIn.blasts >= TURNS_IN.blasts || (turnIn.left <= 0 && !(ai.scrap.tell > 0))) Object.assign(turnIn, { left: 0, wait: TURNS_IN.every });
+    if (!(ai.scrap.tell > 0)) turnIn.left -= dt; // never away while they glow
+    if (!able || off < TURNS_IN.near || turnIn.blasts >= TURNS_IN.blasts || turnIn.left <= 0) Object.assign(turnIn, { left: 0, wait: TURNS_IN.every });
   } else if ((turnIn.wait -= dt) <= 0 && able && ai.scrap.wait < TURNS_IN.soon && off > TURNS_IN.near * 1.1 && off < TURNS_IN.far) Object.assign(turnIn, { left: TURNS_IN.long, blasts: 0, side: 0 });
   const c = turnIn.left > 0
     ? { ...uprightHelm(ship, sim, bowTo(ship, you, ai.read.get(sim.player.id)?.turn, flight.yawRate, curveAhead), flight, TURNS_IN.heel), throttle: throttleFor(ship.flight, flight, TURNS_IN.speed), boost: false, fire: false }
@@ -98,7 +98,7 @@ export function barge(ship, sim, dt, { ROLE_STATS, curveAhead, flyCourse, readTu
 
 const _soon = new Vector3(), _way2 = new Vector3(), UP = new Vector3(0, 1, 0), FLIES = (SCRAP.speed[0] + SCRAP.speed[1]) / 2;
 /** Where `f`, turning under `turn`, will be from the middle of her scrap guns, if they fire in `t` seconds and the plates then fly to it: into `out`, in the world. */
-function meets(ship, f, turn, t, curveAhead, out) {
+export function meets(ship, f, turn, t, curveAhead, out) {
   const { position, quaternion, velocity } = ship.flight, { swing } = ship.ai, rate = swing.length(), from = _from.copy(BATTERY).applyQuaternion(quaternion);
   if (rate > 1e-6) from.applyAxisAngle(_way2.copy(swing).divideScalar(rate), rate * t); // her bow swings them round with it
   from.add(position).addScaledVector(velocity, t);
@@ -182,7 +182,8 @@ function stepBeam(ship, sim, dt, io) {
     rest(beam, wait);
   };
   if (!works(part)) {
-    if (beam.mode !== 'rest') letGo('emitter');
+    if (beam.mode !== 'rest') letGo(part.alive ? 'hurt' : 'emitter');
+    beam.fade = 0;
     return;
   }
   const mouth = mouthOf(part, beam.from), may = (f) => { const d = f.position.distanceTo(mouth); return d >= H.near && d <= H.reach; };
@@ -190,7 +191,7 @@ function stepBeam(ship, sim, dt, io) {
     beam.wait -= dt;
     if (beam.fade > 0) { // it stays on its line while the light dies, or that is out
       const off = lay(ship, part, beam.to, dt);
-      if (off > H.off || !clearLine(ship, mouthOf(part, mouth), beam.to, H.pad)) beam.fade = 0;
+      if (off > H.off || !clearLine(ship, mouthOf(part, mouth), beam.to, H.pad) || io.stop(mouth, beam.to, _end)) beam.fade = 0;
       return;
     }
     beam.who = beam.wait <= H.tell ? markFor(ship, sim, 'hold', { seen: ai.seen, may }) : null; // it turns to whom it is for before its line lights
@@ -305,7 +306,7 @@ function stepScrap(ship, sim, dt, io) {
       const who = markFor(ship, sim, 'scrap', { seen: ai.seen, may });
       if (who && !(ai.grip.held === who && who.flight.position.distanceTo(mouth) < SCRAP.spares)) {
         Object.assign(scrap, { tell: SCRAP.tell, who, wait: beatAfter(ship, 'scrap', SCRAP.every[stageOf(ship) - 1], sim.time, SCRAP.tell) });
-        showsTill(ship, 'scrap', sim.time + SCRAP.tell + who.flight.position.distanceTo(mouth) / FLIES);
+        pointsAt(sim, ship, 'plates', who, sim.time + SCRAP.tell + who.flight.position.distanceTo(mouth) / FLIES);
         spend(ship, 'scrap');
         told(ai, 'winds', mouth, who);
       }

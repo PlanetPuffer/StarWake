@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BANKS } from '../src/gen/warships/bargelayout.js';
-import { HOLD_BEAM, SCRAP, TURNS_IN, beamOn, emitterOf } from '../src/sim/bargefight.js';
+import { HOLD_BEAM, SCRAP, TURNS_IN, beamOn, emitterOf, meets } from '../src/sim/bargefight.js';
 import { warned } from '../src/sim/bossquarry.js';
 import { DEBUG_ROWS } from '../src/input/debugkeys.js';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
@@ -13,7 +13,7 @@ import { messageFor } from '../src/ui/messages.js';
 import { DT, arena, controls } from './simkit.js';
 import { flyBoss } from './bossquarrykit.js';
 
-const V = (...p) => new Vector3(...p);
+const V = (...p) => new Vector3(...p), DEG = Math.PI / 180;
 /** She at rest in the middle, you `at`; nothing of hers comes but what a test lets. */
 function meet(at = V(560, 160, 120)) {
   const sim = arena({}, {}, 3);
@@ -120,13 +120,20 @@ test('her scrap comes after a second of heat, at one off her bow: near it hurts 
 
 test('her scrap meets one who circles her: she turns her bow round to them, and fires for where they will be; far off her bow she holds it', () => {
   for (const [ring, speed, way] of [[500, 140, 1], [700, 100, -1]]) {
-    const m = meet(V(0, 0, -ring)), { boss } = m, f = m.sim.player.flight, met = new Set();
+    const m = meet(V(0, 0, -ring)), { boss } = m, f = m.sim.player.flight, met = new Set(), fired = [], wide = [];
     m.sim.invincible = true;
     boss.ai.scrap.wait = SCRAP.first;
     boss.ai.turnIn.wait = TURNS_IN.first;
     let a = 0;
     on(m, 120, () => {
-      for (const { pieces } of boss.ai.scrap.blasts) for (const p of pieces) if (p.gone && p.at.distanceTo(f.position) < p.r + 14) met.add(p);
+      const { blasts } = boss.ai.scrap, bow = boss.flight.quaternion, middle = V(0, -32, -357).applyQuaternion(bow).add(boss.flight.position);
+      if (blasts.at(-1)?.t < DT * 1.5 && fired.at(-1)?.serial !== blasts.at(-1).serial) fired.push({ serial: blasts.at(-1).serial, middle, home: bow.clone().invert(), at: m.sim.time, met: false });
+      for (const b of fired) if (!b.met && (m.sim.time - b.at) * 445 >= b.middle.distanceTo(f.position)) { // the plates have come to them: how far off her bow, as she fired, they are
+        const off = f.position.clone().sub(b.middle).applyQuaternion(b.home);
+        b.met = true;
+        wide.push(Math.abs(Math.atan2(off.x, -off.z)) / DEG);
+      }
+      for (const { pieces } of blasts) for (const p of pieces) if (p.gone && p.at.distanceTo(f.position) < p.r + 14) met.add(p);
       return false;
     }, {}, () => {
       a += (way * speed * DT) / ring;
@@ -136,8 +143,14 @@ test('her scrap meets one who circles her: she turns her bow round to them, and 
     });
     const blasts = m.events.filter((e) => e.what === 'scrap').length;
     assert.ok(blasts >= 3, `${ring} off: ${blasts} blasts in two minutes`);
+    assert.ok(wide.toSorted((a, b) => a - b)[wide.length >> 1] < 6, `${ring} off: ${wide.map((w) => w.toFixed(1))} degrees off her bow`);
     assert.ok(met.size >= blasts, `${ring} off: ${met.size} plates met them in ${blasts} blasts`);
   }
+  const late = meet(V(300, 0, -600));
+  Object.assign(late.boss.ai.turnIn, { left: 0.2, blasts: 0 });
+  Object.assign(late.boss.ai.scrap, { tell: SCRAP.tell, who: late.sim.player });
+  on(late, SCRAP.tell - 0.1);
+  assert.ok(late.boss.ai.turnIn.left > 0, 'she does not turn away while they glow');
   const m = meet(V(180, 0, -900));
   m.boss.ai.scrap.wait = 0;
   on(m, 1, () => false, {}, still(m));
@@ -165,6 +178,14 @@ test('flown round for three minutes she holds you and your wingmen in turn, thei
   assert.ok(found.you > found.mate && found.mate > 0, JSON.stringify(found));
   assert.ok(held.you >= 3 && held.mate > 0, JSON.stringify(held));
   assert.ok(long > 0.5 && long <= HOLD_BEAM.hold + 0.1, `${long}`);
+});
+
+test('where her scrap will meet somebody counts in how her bow swings the guns round before they fire', () => {
+  const { boss, sim } = meet(V(100, 0, -800)), up = V(0, 1, 0), guns = V(0, -4.6 * 7, -51 * 7);
+  boss.flight.velocity.set(0, 0, -30);
+  boss.ai.swing.copy(up).multiplyScalar(-0.14);
+  const from = guns.applyAxisAngle(up, -0.14).add(V(0, 0, -30)).add(boss.flight.position), to = meets(boss, sim.player.flight, V(), 1, (at, vel, turn, t, out) => out.copy(at), V());
+  assert.ok(to.distanceTo(sim.player.flight.position.clone().sub(from)) < 1e-6);
 });
 
 test('a wingman sees her line and her scrap are for him; held, he boosts and strains loose; and a beam at him costs you none of yours', () => {
