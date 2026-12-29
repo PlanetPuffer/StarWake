@@ -231,7 +231,7 @@ The table above, built: `src/sim/stormchain.js`, `src/sim/stormcloud.js`, the ro
 
 - *(Ruling)* The hull, the bubble's share far off and its hardening were tuned so that the fight keeps inside the bands of §5 with these attacks in it, and whoever keeps past its range gets three bolts in a row.
 - *(Ruling)* The test pilots answer the attacks (`tests/stormhands.js`): between the cloud's ways, off a chain's end, over or under the surge, shooting on until its front is 1.5 s off; the one outside fires while the fort is spent.
-- Sector 12, the survey's pilot with its own hull over 3 seeds. Never dodging, 60% of hits landing: fully upgraded 43 to 57 s, half 58, stock 123. Getting out of three attacks in four: fully upgraded 55 to 70 s (the aim was 60 to 75), half 110, stock 200 and 2 wins of 3.
+- Sector 12, the survey's pilot with its own hull over 3 seeds. Never dodging, 60% of hits landing: fully upgraded 43 to 57 s, half 58, stock 123. Getting out of three attacks in four: fully upgraded 51 to 73 s, most near 60 (the aim was 60 to 75), half 114, stock 184 and 3 wins of 3.
 - Three wingmen, sectors 5, 8 and 12, four minutes: with you hanging back or far off it never fell (81% and 85% of its hull left), and you would have died in 9 of 9 either way.
 - Far off against closer outside, fully upgraded, rail, sector 12, nine seeds: 135 s against 134 (on `main` before these attacks 128 against 117). §3's wish that far off be the slower is only just true.
 - At sector 12 the spread between loadouts in the never-dodging table rests on the arc caster alone: the other nine end within three seconds of each other.
