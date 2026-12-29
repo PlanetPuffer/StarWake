@@ -19,8 +19,8 @@
 //
 // `--check [scenario ...]` (none named: all of them) is for faults, not for looks: each scenario is played through with
 // no picture taken, on the real GPU, in up to three browsers side by side, each at one at a time, and a scenario is given
-// five minutes. It
-// ends with those that threw a page error, wrote `console.error` (a refused web font is none) or did not reach their
+// five minutes (and a second go in a fresh browser where the browser may be at fault, as a shot has). A scenario
+// takes a slot of the machine's pool while it runs (test-slots.mjs). It ends with those that threw a page error, wrote `console.error` (a refused web font is none) or did not reach their
 // state; exit code 1 if there is any.
 //
 // Determinism: `--seed N` seeds Math.random, restarted at the moment the run launches, and the loop is paused and driven
@@ -34,8 +34,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LIMIT, Stalled, keeper, startChrome, within } from './chrome.mjs';
+import { LIMIT, keeper, lost, startChrome, within } from './chrome.mjs';
 import { SCENARIOS } from './shot-scenarios.mjs';
+import { fightSlot } from './test-slots.mjs';
 import { SHEET, USAGE, checkReport, findChrome, holdHour, imageStats, isBlockedFont, isStale, parseArgs, pickPort, seededRandomSource, sheetLayout, sheetTries } from './shot-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -185,36 +186,37 @@ async function check(names, opts, seed, saveDir, servers) {
   }
   await Promise.all(ports.map(async (port, i) => {
     let chrome = null;
-    const drop = async () => { const old = chrome; chrome = null; old?.kill(); await old?.end(); };
+    const drop = async (failed) => { const old = chrome; chrome = null; if (failed) old?.kill(); await old?.end(); };
     for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
+      const slot = await fightSlot({ root }); // one of the machine's, for each scenario: timing tests have it to themselves
       const from = Date.now();
       let problems, failed;
       for (let again = false; ; again = true) {
         problems = [];
         failed = undefined;
-        let game = null, gone = false;
+        let retry = false;
         try {
           rmSync(join(saveDir, String(i)), { recursive: true, force: true }); // no scenario finds another's saves
           chrome ??= await startChrome(); // on the real GPU: nothing is compared, and software takes ten times as long
           await within(CHECK_SECONDS, 'the scenario', (async () => {
-            game = await openGame(chrome.browser, opts, seed, port, problems);
+            const game = await openGame(chrome.browser, opts, seed, port, problems);
             await play(game.page, SCENARIOS[name], opts, seed, { check: true }, problems);
             await game.page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); // what the last step broke is said by now
+            await game.context.close();
           })());
-          await within(LIMIT.close, 'the page to close', game.context.close());
         } catch (e) {
-          gone = !chrome?.browser.isConnected() || /crashed|has been closed/.test(e.message);
+          retry = lost(e, chrome?.browser);
           failed = e.message.split('\n')[0];
-          if (gone || e instanceof Stalled) await drop(); // else the next scenario has the same browser
-          else await game?.context.close().catch(drop);
+          await drop(true); // whatever it left half done goes with its browser
         }
-        if (!gone || again) break;
+        if (!retry || again) break;
       }
       const seconds = (Date.now() - from) / 1000;
+      slot.release();
       results.push({ name, problems, failed, seconds });
       console.log(`${results.length}/${names.length} ${name} ${seconds.toFixed(0)} s${failed || problems.length ? ' FAILED' : ''}`);
     }
-    await drop();
+    await drop(false);
   }));
   return results.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
 }
