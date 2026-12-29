@@ -99,7 +99,7 @@ export const SCENES = {
       if (near) steer(near.pos, 0.3);
       if (near && t > 0.2 && t < 1.5 && Math.round(t * 60) % 7 === 0) shoot(near);
     },
-    eye: () => { base ??= f.position.clone().addScaledVector(r.screw.dir, 60).add(v(-r.screw.dir.z * 70, 40, r.screw.dir.x * 70)); return base; }, at: () => f.position.clone().addScaledVector(r.screw.dir, -120),
+    eye: () => { base ??= f.position.clone().addScaledVector(r.screw.dir, 26).add(v(-r.screw.dir.z * 9, 9, r.screw.dir.x * 9)); return base; }, at: () => f.position.clone().addScaledVector(r.screw.dir, -120),
   },
   mate: {
     words: 'They go for your squadmates too', seconds: 5.5, rigid: true, hud: 'comms',
@@ -110,9 +110,10 @@ export const SCENES = {
       r.wait = 0;
       for (let k = 0; k < 900 && hers().length < 3; k++) { hold(); sw.advance(1 / 60); }
       if (!hers().length || r.who !== mate) throw new Error('none at the wingman');
+      for (let k = 0; k < 40; k++) sw.advance(1 / 60); // out of the trail he was put there with
     },
     fly() { t += 1 / 60; alone(); mate.dmg.hull = mate.dmg.hullMax; f.velocity.copy(b.flight.velocity); },
-    eye: () => { const p = mate.flight.position, way = p.clone().sub(at()).setY(0).normalize(); return p.clone().addScaledVector(way, 6).add(v(-way.z * 17, -5, way.x * 17)); }, at: () => { const p = mate.flight.position; return p.clone().addScaledVector(p.clone().sub(at()).setY(0).normalize(), -30).add(v(0, 9, 0)); },
+    eye: () => { const p = mate.flight.position, way = p.clone().sub(at()).setY(0).normalize(); return p.clone().addScaledVector(way, 15).add(v(-way.z * 9, -5, way.x * 9)); }, at: () => { const p = mate.flight.position; return p.clone().addScaledVector(p.clone().sub(at()).setY(0).normalize(), -30).add(v(0, 9, 0)); },
   },
   broken: {
     words: 'Shoot a drum off, and it fires no more', seconds: 4.5, rigid: true,
