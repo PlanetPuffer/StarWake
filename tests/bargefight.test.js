@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BANKS } from '../src/gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, TURNS_IN, beamOn, emitterOf } from '../src/sim/bargefight.js';
+import { warned } from '../src/sim/bossquarry.js';
 import { DEBUG_ROWS } from '../src/input/debugkeys.js';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
 import { tractorWarning } from '../src/ui/hud.js';
@@ -131,6 +132,7 @@ test('her scrap meets one who circles her: she turns her bow round to them, and 
       a += (way * speed * DT) / ring;
       f.position.set(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(ring).add(boss.flight.position);
       f.velocity.set(Math.cos(a), 0, Math.sin(a)).multiplyScalar(way * speed).add(boss.flight.velocity);
+      f.quaternion.setFromUnitVectors(V(0, 0, -1), f.velocity.clone().normalize());
     });
     const blasts = m.events.filter((e) => e.what === 'scrap').length;
     assert.ok(blasts >= 3, `${ring} off: ${blasts} blasts in two minutes`);
@@ -163,6 +165,44 @@ test('flown round for three minutes she holds you and your wingmen in turn, thei
   assert.ok(found.you > found.mate && found.mate > 0, JSON.stringify(found));
   assert.ok(held.you >= 3 && held.mate > 0, JSON.stringify(held));
   assert.ok(long > 0.5 && long <= HOLD_BEAM.hold + 0.1, `${long}`);
+});
+
+test('a wingman sees her line and her scrap are for him; held, he boosts and strains loose; and a beam at him costs you none of yours', () => {
+  const ends = [], told = { hold: 0, scrap: 0 };
+  let seen = 0, lines = 0, was = null;
+  for (const seed of [1, 2, 3]) flyBoss({ boss: 'barge', number: 8, wing: 3, mates: 3, seed, seconds: 100, hands: () => (sim) => controls(sim, { throttle: 0 }), watch(sim, events) {
+    const { grip, scrap } = sim.boss.ai;
+    for (const e of events) if (e.type === 'barge' && e.mate) {
+      if (e.what === 'free') ends.push(e.why);
+      if ((e.what === 'free' || e.what === 'lost') && was !== null && was !== sim.player && e.why !== 'blocked') assert.ok(grip.wait <= HOLD_BEAM.tell, `yours is next, in ${grip.wait} s`); // (one meant for you may catch him too)
+    }
+    was = grip.who;
+    for (const [attack, who, on] of [['hold', grip.who, grip.mode === 'finds' || grip.mode === 'stands'], ['scrap', scrap.who, scrap.tell > 0]]) {
+      if (!on || who === sim.player || !who?.alive) continue;
+      lines++;
+      told[attack]++;
+      if (warned(sim.boss, who, sim.time - DT)) seen++;
+    }
+  } });
+  assert.ok(ends.length >= 3 && ends.every((why) => why !== 'time') && ends.includes('strain'), ends.join());
+  assert.ok(told.hold > 0 && told.scrap > 0 && seen === lines, `${seen} of ${lines} steps of ${JSON.stringify(told)}`);
+});
+
+test('each way you come loose is said, once; none for the dead, and no line for one it cannot hold', () => {
+  const m = held(V(260, 160, -560)), said = (why, first = true) => messageFor({ type: 'barge', what: 'free', why, first }, m.sim)?.news ?? null;
+  m.grip.t = 1e9;
+  on(m, 0.1);
+  assert.deepEqual([last(m, 'free').why, last(m, 'free').first], ['time', true]);
+  on(m, 25, () => { if (m.grip.mode === 'rest') m.grip.wait = Math.min(m.grip.wait, HOLD_BEAM.tell); return m.grip.held; }, {}, still(m));
+  emitterOf(m.boss).dmg.hull = emitterOf(m.boss).dmg.hullMax * 0.5;
+  on(m, 0.1);
+  assert.deepEqual([last(m, 'free').why, last(m, 'free').first], ['hurt', true]);
+  assert.ok(said('time') && said('hurt') && !said('gone'));
+  const n = meet(V(260, 160, -560));
+  n.grip.wait = 0;
+  n.sim.player.ability = { id: 'phaseblink', active: 1, stats: {} };
+  on(n, 6, () => false, {}, () => { still(n)(); n.sim.player.ability.active = 1e9; });
+  assert.ok(!n.events.some((e) => e.what === 'finds') && n.grip.wait === 0, 'and it stays ready');
 });
 
 test('no run deals her yet: a debug key alone brings her in', () => {

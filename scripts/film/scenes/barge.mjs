@@ -2,7 +2,7 @@
 // beside and behind, leaning to see you and holding fire where her own hull is between, the ways out of it, her scrap guns, and her end.
 //
 //   npm run film -- barge <out>
-import { boss, f, inShip, key, nose, point, sim, steer, sw, v } from '../kit.js';
+import { boss, f, inShip, key, point, sim, steer, sw, v } from '../kit.js';
 
 const SEED = 19; // a belt, its star far off
 let b, t, from, swerves, gone; // the barge, seconds into the scene, and what a scene keeps

@@ -97,6 +97,11 @@ function beam(barge, time, poseOf, lines) {
   for (const [wide, color, share] of LAYERS) lines.add(_from, _to, _c.copy(color).multiplyScalar(strong * share), wide, FADES);
   if (b.held) ice(b.held.radius ?? 4, time, lines);
 }
+/** Corner `i` of a ring `wide` across its half, `off` along the beam from whoever it holds, turned by `turn`. */
+function corner(turn, i, off, wide, out) {
+  const a = turn + (i / SIDES) * Math.PI * 2;
+  return out.copy(_to).addScaledVector(_z, off).addScaledVector(_x, Math.cos(a) * wide).addScaledVector(_y, Math.sin(a) * wide);
+}
 /** Rings of ice about whoever it holds, turning slowly, tightening as the seconds go: you see out between them. */
 function ice(radius, time, lines) {
   _z.copy(_to).sub(_from).normalize();
@@ -106,11 +111,7 @@ function ice(radius, time, lines) {
   for (let k = 0; k < RINGS; k++) {
     const off = (k - (RINGS - 1) / 2) * r * 0.75, turn = time * (k % 2 ? 0.7 : -0.7), wide = Math.sqrt(Math.max(0.2, 1 - (off / (r * 1.3)) ** 2)) * r;
     for (let i = 0; i < SIDES; i++) {
-      for (const [at, out] of [[i, _a], [i + 1, _b]]) {
-        const a = turn + (at / SIDES) * Math.PI * 2;
-        out.copy(_to).addScaledVector(_z, off).addScaledVector(_x, Math.cos(a) * wide).addScaledVector(_y, Math.sin(a) * wide);
-      }
-      lines.add(_a, _b, _c.copy(LAID).multiplyScalar(0.3), 0.09, 45);
+      lines.add(corner(turn, i, off, wide, _a), corner(turn, i + 1, off, wide, _b), _c.copy(LAID).multiplyScalar(0.3), 0.09, 45);
     }
   }
 }

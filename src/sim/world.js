@@ -9900,7 +9900,8 @@ export function createSim({
     may: (s) => holdBar(s) === null,
     holds: (s) => !heldNow(s) && holdBar(s) === null,
     ahead: curveAhead,
-    emit: (what, pos, who, more) => emit({ type: 'barge', what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what) && { first: true } : meantFor(who)) }),
+    emit: (what, pos, who, more) => emit({ type: 'barge', what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what === 'free' ? `free: ${more.why}` : what) && // each way you come loose is said once
+      { first: true } : meantFor(who)) }),
   };
   /** …the Ovarch's acid (ovarchfight.js stepAcid)… */
   const acidIo = {
@@ -13507,6 +13508,7 @@ export function createSim({
     const ridden = hostsOf(sim.enemies, 'leech'); // a ship a leech rides (see latch.js) boosts to shake it off, and one a Tether holds to break free, unless stunned (a rider's host is limp, then the Bloom's)
     const reeled = new Set();
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
+    if (sim.boss?.ai?.grip?.held) reeled.add(sim.boss.ai.grip.held); // a prison barge's beam (bargefight.js)
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
     const crew = sim.capitals.length > 0 || sim.boss?.deck || sim.waveCruiser || sim.airfield || sim.fort ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step (a list of its own over a fortress too: it launches in mid-step)

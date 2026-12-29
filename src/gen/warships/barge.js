@@ -2,7 +2,7 @@
 // took over and armed with what they had. Three drums of rockets like a revolver's, one of them under her; a navy's catch-beam on a tower at
 // her stern; a battery of scrap guns at the head of the yard. `BARGE` is her design, as render/warship.js builds it. Where everything stands,
 // and what the sim flies: bargelayout.js. What she is built of: bargeparts.js.
-import { BLACK, GREY, TAU, WHITE, armoured, bars, beam, box, cabin, cable, cutBox, flood, hash, hazard, lights, loft, louvres, mainGun, pipes, placed, rolled, smallGun, stood, tinyGun, truss } from './bargeparts.js';
+import { BLACK, GREY, TAU, WHITE, armoured, bars, beam, box, cabin, cable, cutBox, flood, hash, hazard, lights, loft, louvres, mainGun, pipes, placed, rolled, smallGun, tinyGun, truss } from './bargeparts.js';
 import { BANKS, BARRELS, BELLS, CATCH, DRUM, DRUMS, FITTINGS, FUEL, SCARS, UNIT, pieceOf } from './bargelayout.js';
 
 const CHAMBERS = 8, BORE = 4.3; // a drum's chambers, and how far out from its middle they are bored

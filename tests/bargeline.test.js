@@ -81,7 +81,7 @@ test('nor does it meet any triangle of the hull she is drawn with', () => {
   assert.ok(n > 60, `${n} of them`);
 });
 
-test('ridden beside for a minute at each of fifteen places about her, every line, beam and hold starts at the mouth, runs clear of her, and she leans till her line finds you from nearly all of them', () => {
+test('ridden beside for a minute at each of fifteen places about her, every line, beam, hold and dying light starts at the mouth, runs clear of her, and she leans till her line finds you from nearly all of them', () => {
   const places = [[0, 60, -600], [450, 40, -300], [-450, 40, -300], [600, 0, 100], [-600, 0, 100], [0, 60, 650], [0, 500, 0], [0, -500, 0], [420, -300, 200], [-420, -300, 200], [300, 330, -200], [0, -330, -420], [380, -30, 0], [0, 900, 100], [0, 30, 1000]];
   const mouth = V(), nose = V(), blind = [];
   for (const place of places) {
@@ -94,7 +94,7 @@ test('ridden beside for a minute at each of fifteen places about her, every line
       sim.player.flight.velocity.copy(boss.flight.velocity);
       sim.step(DT, controls(sim));
       for (const e of sim.drainEvents()) if (e.type === 'barge' && e.what === 'finds') found++;
-      if (beam.mode === 'rest') continue;
+      if (beam.mode === 'rest' && beam.fade <= 0) continue;
       assert.ok(beam.from.distanceTo(mouthOf(part, mouth)) < 1e-6, 'from the mouth');
       assert.ok(clearLine(boss, beam.from, beam.to, HOLD_BEAM.pad - 0.01), `${place}: ${beam.mode} through her, ${t.toFixed(1)} s in`);
       assert.ok(barrel(part, 0, V()).angleTo(beam.to.clone().sub(beam.from)) <= HOLD_BEAM.off + 0.02, 'the way the emitter points');

@@ -224,6 +224,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n] [--each]`: how long a planet takes to load in
   two builds, landing on the same planets in turn, by the landmark met (`--each`: planet by planet, best of 4), for a change to what a planet is made of (see that file). `--gas`: the ocean
   beside the gas giant; `--forest`: a rocky world beside the forest.
+- `node tests/tools/bossframes.mjs [barge,organ] [--seconds 30] [--late 25] [--quality high,low] [--keep 'code']`: the frames that come late as a boss is
+  warned of, comes and first does each of its attacks, in the built game on the real GPU, for a new boss or a new attack (see that file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
   [--ground] [--cairn] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, the way
   down to a planet's ground (`--descent`), up from Cairn and down again in an attack fought in both places (`--cairn`), or the

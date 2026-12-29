@@ -893,7 +893,7 @@ export function messageFor(ev, sim) {
     case 'barge': // held, by its warning under the reticle too (hud.js tractorWarning)
       if (ev.what === 'finds') return ev.mate ? onMate(ev, sim, 'HOLDING BEAM') : ev.first ? { news: news('plain', 'A COLD LINE ON YOU · SWERVE OFF IT AS IT STOPS') } : null;
       if (ev.what === 'winds') return ev.mate ? onMate(ev, sim, 'SCRAP GUNS') : ev.first ? { news: news('plain', 'ITS BOW IS GLOWING · SCRAP GUNS · GET OFF ITS NOSE') } : null;
-      if (ev.what === 'free') return !ev.mate && ev.first ? { news: news('good', FREED[ev.why] ?? "YOU'RE LOOSE") } : null;
+      if (ev.what === 'free') return !ev.mate && ev.first && ev.why !== 'gone' ? { news: news('good', FREED[ev.why] ?? "YOU'RE LOOSE") } : null;
       return null;
     case 'organ':
       if (ev.what === 'leave') return { news: news('plain', 'SATELLITES OUT · SOUND FROM THE SIDES') };

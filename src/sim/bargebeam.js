@@ -1,13 +1,13 @@
 // The prison barge's lines of fire (docs/superpowers/specs/2026-12-29-prison-barge-design.md): what a line from one of her swivels'
-// mouths, or of her scrap guns, meets of herself. Her holding beam's warning, the beam itself and all her guns ask it, every step,
-// so that nothing she fires leaves from anywhere but its own mouth, or passes through any of her.
+// mouths, or of her scrap guns, meets of herself. Her holding beam's warning, the beam itself and her drums ask it, every
+// step (her scrap's ways are fixed in her frame, and tested once: bargeline.test.js), so that nothing she fires leaves from anywhere but its own mouth, or passes through any of her.
 import { Quaternion, Vector3 } from 'three';
 import { DRUMS, UNIT } from '../gen/warships/bargelayout.js';
 import { shipHit } from './boss.js';
 import { gunPoint, pivotPoint } from './pivots.js';
 
 /** A drum is held clear of by this far about its trunnions, whichever way it looks and whether it stands or not. */
-export const DRUM_CLEAR = 15 * UNIT;
+const DRUM_CLEAR = 15 * UNIT;
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _q = new Quaternion();
 const PIVOTS = DRUMS.map(({ pivot }) => new Vector3(...pivot).multiplyScalar(UNIT));
 

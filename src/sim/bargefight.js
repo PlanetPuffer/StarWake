@@ -7,9 +7,9 @@ import { Quaternion, Vector3 } from 'three';
 import { BANKS, BARRELS, UNIT } from '../gen/warships/bargelayout.js';
 import { bears, clearLine, mouthOf } from './bargebeam.js';
 import { stageOf } from './boss.js';
-import { beatAfter, markFor, pickGunMark, spend } from './bossquarry.js';
+import { beatAfter, holdMark, markFor, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
 import { createCourse } from './course.js';
-import { forwardOf, rightOf } from './flight.js';
+import { STEER_GAIN, forwardOf, rightOf } from './flight.js';
 import { barrel, pivotPoint, turnPivot } from './pivots.js';
 
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -28,7 +28,7 @@ export const HOLD_BEAM = Object.freeze({ first: 6, every: Object.freeze([14, 12,
  * Her barrels are fast in her bow, so she fires only when what leaves them will meet its mark: within `far`, and where they will be as the plates come to them no more
  * than `aim` (across, over) off her bow as it will be by then, `every` so often by stage; not at one she holds nearer than `spares`.
  */
-export const SCRAP = Object.freeze({ first: 9, every: Object.freeze([8, 7, 6.5, 6]), tell: 1, each: 27, across: 14 * DEG, over: 8 * DEG, speed: Object.freeze([330, 560]), reach: 1300, far: 900, aim: Object.freeze([7 * DEG, 5 * DEG]), damage: 18, wide: Object.freeze([8, 16]), spares: 380 });
+export const SCRAP = Object.freeze({ first: 9, every: Object.freeze([8, 7, 6.5, 6]), tell: 1, each: 27, across: 14 * DEG, over: 8 * DEG, speed: Object.freeze([330, 560]), reach: 1300, far: 900, aim: Object.freeze([4 * DEG, 5 * DEG]), damage: 18, wide: Object.freeze([8, 16]), spares: 380 });
 /**
  * She turns in, her bow round to you, this often once her scrap guns are `soon` ready, for so long at the most or till she has fired `blasts`: at one between
  * `near` and `far` of her, at `speed`. She comes round whichever way meets you sooner, against you if you circle her faster than she turns; `keeps`: the other way must be this much sooner for her to change.
@@ -88,7 +88,7 @@ export function barge(ship, sim, dt, { ROLE_STATS, curveAhead, flyCourse, readTu
   const { turnIn } = ai, off = _to.copy(you.position).sub(ship.flight.position).length(), able = banksOf(ship).some(works) && sim.player.alive;
   if (turnIn.left > 0) {
     turnIn.left -= dt;
-    if (!able || off < TURNS_IN.near || turnIn.blasts >= TURNS_IN.blasts || turnIn.left <= 0) Object.assign(turnIn, { left: 0, wait: TURNS_IN.every });
+    if (!able || off < TURNS_IN.near || turnIn.blasts >= TURNS_IN.blasts || (turnIn.left <= 0 && !(ai.scrap.tell > 0))) Object.assign(turnIn, { left: 0, wait: TURNS_IN.every });
   } else if ((turnIn.wait -= dt) <= 0 && able && ai.scrap.wait < TURNS_IN.soon && off > TURNS_IN.near * 1.1 && off < TURNS_IN.far) Object.assign(turnIn, { left: TURNS_IN.long, blasts: 0, side: 0 });
   const c = turnIn.left > 0
     ? { ...uprightHelm(ship, sim, bowTo(ship, you, ai.read.get(sim.player.id)?.turn, flight.yawRate, curveAhead), flight, TURNS_IN.heel), throttle: throttleFor(ship.flight, flight, TURNS_IN.speed), boost: false, fire: false }
@@ -99,8 +99,12 @@ export function barge(ship, sim, dt, { ROLE_STATS, curveAhead, flyCourse, readTu
 const _soon = new Vector3(), _way2 = new Vector3(), UP = new Vector3(0, 1, 0), FLIES = (SCRAP.speed[0] + SCRAP.speed[1]) / 2;
 /** Where `f`, turning under `turn`, will be from the middle of her scrap guns, if they fire in `t` seconds and the plates then fly to it: into `out`, in the world. */
 function meets(ship, f, turn, t, curveAhead, out) {
-  const from = _from.copy(BATTERY).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
-  return curveAhead(f.position, f.velocity, turn ?? NONE, t + from.distanceTo(f.position) / FLIES, out).sub(from).addScaledVector(ship.flight.velocity, -t);
+  const { position, quaternion, velocity } = ship.flight, { swing } = ship.ai, rate = swing.length(), from = _from.copy(BATTERY).applyQuaternion(quaternion);
+  if (rate > 1e-6) from.applyAxisAngle(_way2.copy(swing).divideScalar(rate), rate * t); // her bow swings them round with it
+  from.add(position).addScaledVector(velocity, t);
+  out.copy(f.position);
+  for (let k = 0; k < 3; k++) curveAhead(f.position, f.velocity, turn ?? NONE, t + from.distanceTo(out) / FLIES, out); // the plates take as long as it is to where they meet
+  return out.sub(from);
 }
 /** …and whether that is within `aim` of her bow as it will be then, she turning on as she does. */
 function bowOn(ship, f, turn, curveAhead) {
@@ -111,15 +115,16 @@ function bowOn(ship, f, turn, curveAhead) {
 }
 /** The way she steers to bring her scrap guns to bear on `f`: at where the plates will meet it, or first round by the side that meets it sooner. */
 function bowTo(ship, f, turn, most, curveAhead) {
-  const { turnIn, scrap } = ship.ai, nose = forwardOf(ship.flight.quaternion, _nose), to = meets(ship, f, turn, scrap.tell || SCRAP.tell, curveAhead, _soon).normalize();
+  const { turnIn, scrap } = ship.ai, nose = forwardOf(ship.flight.quaternion, _nose), t = scrap.tell || SCRAP.tell, to = meets(ship, f, turn, t, curveAhead, _soon).normalize();
   const off = Math.atan2(to.z * nose.x - to.x * nose.z, to.x * nose.x + to.z * nose.z); // round the upright: + to her right
   _way2.copy(f.position).sub(ship.flight.position);
   const goes = _a.copy(f.velocity).sub(ship.flight.velocity), round = (_way2.x * goes.z - _way2.z * goes.x) / Math.max(1, _way2.x * _way2.x + _way2.z * _way2.z); // how fast they go round her, the same way
   const takes = (side) => { const left = side * off >= 0 ? side * off : 2 * Math.PI + side * off, gains = most - side * round; return gains > 0.01 ? left / gains : Infinity; };
   if (turnIn.side === 0 || takes(-turnIn.side) < takes(turnIn.side) * TURNS_IN.keeps) turnIn.side = takes(1) <= takes(-1) ? 1 : -1;
-  if (turnIn.side * off >= 0 || Math.abs(off) < SCRAP.across) return to;
-  const { y } = to; // the long way round: hard over to that side
-  return to.copy(nose).setY(0).normalize().cross(UP).multiplyScalar(turnIn.side * Math.sqrt(1 - y * y)).setY(y);
+  // On them in just the time she has, so that they stay before her guns; the long way round, hard over to that side.
+  const { y } = to, over = turnIn.side * off >= 0 || Math.abs(off) < SCRAP.across ? clamp(off / Math.max(t, 0.2) / most, -1, 1) / STEER_GAIN : turnIn.side * Math.PI / 2, flat = Math.sqrt(1 - y * y);
+  to.copy(nose).setY(0).normalize();
+  return to.multiplyScalar(Math.cos(over) * flat).addScaledVector(_a.copy(nose).setY(0).normalize().cross(UP), Math.sin(over) * flat).setY(y);
 }
 
 /** Her helm's controls `c` with her roll her own: over by what lets her emitter see its mark, level again without one. */
@@ -161,15 +166,18 @@ function rest(beam, wait) {
 }
 
 const _way = new Vector3(), _end = new Vector3();
+/** What lets go with the beam's light dying down along its line; cut or swung off it, it is out at once. */
+const FADES = new Set(['time', 'strain', 'hurt', 'miss', 'slipped']);
 /** Her holding beam a step on. */
 function stepBeam(ship, sim, dt, io) {
   const { ai } = ship, { grip: beam } = ai, part = emitterOf(ship), H = HOLD_BEAM;
   beam.fade = Math.max(0, beam.fade - dt / H.fades);
   /** Its line goes out, `why`; whoever it held is free. */
-  const letGo = (why, wait = H.every[stageOf(ship) - 1]) => {
+  const letGo = (why, wait = null) => {
+    wait ??= restAfter(ship, 'hold', H.every[stageOf(ship) - 1], sim.time, H.tell);
+    if (beam.held || why === 'miss') beam.fade = FADES.has(why) ? 1 : 0;
     if (beam.held) told(ai, 'free', beam.held.flight.position, beam.held, { why });
     else if (beam.mode !== 'rest') told(ai, 'lost', beam.from, beam.who, { why });
-    if (beam.held) beam.fade = 1;
     if (beam.mode !== 'rest' && why !== 'blocked') spend(ship, 'hold');
     rest(beam, wait);
   };
@@ -180,11 +188,16 @@ function stepBeam(ship, sim, dt, io) {
   const mouth = mouthOf(part, beam.from), may = (f) => { const d = f.position.distanceTo(mouth); return d >= H.near && d <= H.reach; };
   if (beam.mode === 'rest') {
     beam.wait -= dt;
+    if (beam.fade > 0) { // it stays on its line while the light dies, or that is out
+      const off = lay(ship, part, beam.to, dt);
+      if (off > H.off || !clearLine(ship, mouthOf(part, mouth), beam.to, H.pad)) beam.fade = 0;
+      return;
+    }
     beam.who = beam.wait <= H.tell ? markFor(ship, sim, 'hold', { seen: ai.seen, may }) : null; // it turns to whom it is for before its line lights
     const left = lay(ship, part, beam.who?.flight.position ?? null, dt);
     if (beam.wait > 0) return;
     beam.wait = 0;
-    if (!beam.who) return;
+    if (!beam.who || !io.may(beam.who)) return;
     const clear = left < 0.5 && clearLine(ship, mouthOf(part, mouth), beam.who.flight.position, H.pad) && !io.stop(mouth, beam.who.flight.position, _end);
     if (!clear) { // her hull is in the way, or something else: she comes round, or it waits and another attack has its turn
       if ((beam.blocked += dt) >= (ai.comes ? H.comes : H.gives)) {
@@ -195,12 +208,13 @@ function stepBeam(ship, sim, dt, io) {
     }
     Object.assign(beam, { mode: 'finds', t: 0, blocked: 0, hull: part.dmg.hull });
     beam.trail.length = 0;
+    holdMark(ship, 'hold', sim.time);
     told(ai, 'finds', mouth, beam.who);
   }
   beam.t += dt;
   const { who } = beam, target = beam.held ?? who;
   if (beam.hull - part.dmg.hull >= H.breaks * part.dmg.hullMax) { letGo('hurt'); return; }
-  if (!target.alive || !io.may(target)) { letGo('gone'); return; }
+  if (!target.alive || !io.may(target)) { letGo(target.alive ? 'slipped' : 'gone'); return; }
   if (beam.mode === 'finds') {
     if (beam.t >= H.tell - H.stands) { // it is laid where they are going, and stands
       beam.mode = 'stands';
@@ -238,7 +252,6 @@ function stepBeam(ship, sim, dt, io) {
     if (_a.addScaledVector(_way, -along).length() <= H.wide + io.radius(s) && io.holds(s)) [caught, first] = [s, along];
   });
   if (!caught) {
-    beam.fade = 1;
     letGo('miss');
     return;
   }
@@ -260,6 +273,8 @@ export const barrelMouth = (b, out) => out.fromArray(BARRELS[b]).multiplyScalar(
 /** How whoever flies `f` turns, as she reads it. */
 const turnOf = (sim, ai, f) => ai.read.get((sim.player.flight === f ? sim.player : sim.wing.find((w) => w.flight === f))?.id)?.turn;
 const _hit = new Vector3(), _p0 = new Vector3(), _mouth = new Vector3();
+/** Whom her plates may meet this step. */
+const _struck = [], struck = (s) => { _struck.push(s); };
 /** Her scrap guns a step on, and what they have in the air. */
 function stepScrap(ship, sim, dt, io) {
   const { ai } = ship, { scrap } = ai, { position, quaternion } = ship.flight, nose = forwardOf(quaternion, _nose), banks = banksOf(ship);
@@ -290,11 +305,14 @@ function stepScrap(ship, sim, dt, io) {
       const who = markFor(ship, sim, 'scrap', { seen: ai.seen, may });
       if (who && !(ai.grip.held === who && who.flight.position.distanceTo(mouth) < SCRAP.spares)) {
         Object.assign(scrap, { tell: SCRAP.tell, who, wait: beatAfter(ship, 'scrap', SCRAP.every[stageOf(ship) - 1], sim.time, SCRAP.tell) });
+        showsTill(ship, 'scrap', sim.time + SCRAP.tell + who.flight.position.distanceTo(mouth) / FLIES);
         spend(ship, 'scrap');
         told(ai, 'winds', mouth, who);
       }
     }
   }
+  _struck.length = 0;
+  if (scrap.blasts.length > 0) io.each(struck);
   for (let i = scrap.blasts.length - 1; i >= 0; i--) {
     const b = scrap.blasts[i];
     b.t += dt;
@@ -304,13 +322,13 @@ function stepScrap(ship, sim, dt, io) {
       _p0.copy(p.at);
       p.at.addScaledVector(p.vel, dt);
       if (p.vel.length() * b.t > SCRAP.reach || io.stop(_p0, p.at, _hit)) { p.gone = true; continue; }
-      io.each((s) => {
-        if (p.gone) return;
+      for (const s of _struck) {
         const l = _a.copy(p.at).sub(_p0).length(), along = clamp(_b.copy(s.flight.position).sub(_p0).dot(_a.divideScalar(l || 1)), 0, l);
-        if (_b.addScaledVector(_a, -along).length() > p.r + io.radius(s)) return;
+        if (_b.addScaledVector(_a, -along).length() > p.r + io.radius(s)) continue;
         p.gone = true;
         io.damage(s, SCRAP.damage, p.at.clone(), _a.copy(p.vel).normalize().negate().clone(), ship);
-      });
+        break;
+      }
       if (!p.gone) flying++;
     }
     if (flying === 0) scrap.blasts.splice(i, 1);
@@ -338,7 +356,6 @@ function stepDrums(ship, sim, dt, io) {
  * `may(ship)`, whether one can be seen and held at all; `damage`; `emit(what, pos, who, more)`.
  */
 export function stepBarge(ship, sim, dt, io) {
-  if (ship.stun > 0) return;
   stepBeam(ship, sim, dt, io);
   stepScrap(ship, sim, dt, io);
   stepDrums(ship, sim, dt, io);

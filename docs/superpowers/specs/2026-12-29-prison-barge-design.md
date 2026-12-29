@@ -32,7 +32,7 @@ Fuel drums stand in the yard (on the film, parked shuttles: turned down). The sm
 
 Every shot leaves its own mouth, wherever that is as the ship and the part turn, and passes through nothing of her. One test does it for
 all (`src/sim/bargebeam.js clearLine`): the line, as thick as the beam, against every solid of her hull and the room round each drum. It
-is asked for the warning line and the beam every step, for the drums and for each piece of scrap.
+is asked for the warning line, the beam and its dying light, and the drums every step; the scrap's ways, fixed in her bow, are tested against it.
 
 With her hull in the way the beam does not fire. She rolls, up to 44 degrees, as far as lets the emitter see over her side; if nothing
 does within 2.5 seconds (9 while she is coming round), it is called off and another attack comes. Right under her it cannot see: the
@@ -57,7 +57,7 @@ begins on somebody she holds.
   you cannot move; you can turn and shoot.
 - **Scrap guns**: every 8 to 6 s, up to 900 away; the barrels glow for 1 s, then 27 torn plates a bank, 18 damage each before the sector's scale.
   Murderous close in, thin far out. The barrels are fast in her bow, so she aims with her whole hull: she fires only when where you will be as the plates
-  come is within 7 degrees across and 5 over of her bow. Fly on as you are and they meet you; turn as the barrels glow and they do not. Not begun on one
+  come is within 4 degrees across and 5 over of her bow. Fly on as you are and they meet you; turn as the barrels glow and they do not. Not begun on one
   she holds nearer than 380. Every 18 s, as they come ready, she turns in for up to 26 s or two blasts, by whichever side meets you sooner (against you, if
   you circle faster than she turns), at 26 a second and no faster round than ever.
 - **Rocket drums** (PR 2): eight rockets a drum, one after another, that can be shot down; a drum refills in 9 s.
@@ -119,8 +119,11 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
   her way in; warned of as a wave does it, no frame is late as she comes, fires or holds you (`node tests/tools/bossframes.mjs barge`).
 - **The beam** is a faint glow round a thin core and thins away within 420 of your eye, so what it holds and the sky show through.
 - **The scrap went low and wide** because she steered her middle at where you were and fired at anyone within 22 degrees, while the barrels are fast, 32
-  below her middle and spread their plates over 9 across and 7 over. She now steers the guns' own line at where the plates will meet you. Flown round
-  steadily for 200 s, from 500 to 850 off at 100 to 140 a second: 4 to 10 blasts, 2.7 plates of each on you (before: none to 7 blasts, and past 500 off never a plate).
+  below her middle and spread their plates over 9 across and 7 over. She now steers the guns' own line at where the plates will meet you, her turn
+  while they glow counted in. Their glow could not be seen at all (the breeches faced backwards): now it can. Flown round
+  steadily for 200 s, from 500 to 850 off at 100 to 140 a second: 3 to 10 blasts, 3 plates of each on you (before: none to 7 blasts, and past 500 off never a plate).
+- **The dying light** of a beam stays on the emitter's line and is out at once where her own hull or a rock cuts it. A wingman sees that the line or the
+  scrap is for him, and boosts when held; a beam at him is over and above yours, as every boss's. Each way you come loose is said once.
 - **Her end**: the beam, the ice and the warning go with her at once; plates in the air fly on, harmless, and burn out in 1.2 s; she breaks in three.
 - **A first idea of the length**, `bossfights.mjs`, 2 seeds: at sector 4, 46 to 65 s with a full kit, 58 half, 84 stock; at sector 8, 60 to 91, 87 and 135. The full
   kits at 8 are over the 30 to 60 meant: PRs 2 to 5 set her hull, no band holds her yet. The scripted pilots do not know how long she is and fly into her,
