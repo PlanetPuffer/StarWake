@@ -300,8 +300,10 @@ for a target four times a second in the foes' own list, no list made.
 |---|---|---|---|---|
 | On the ground | 19.0, 19.3 | 22.2, 20.8 | 10.3, 12.0 | 14.0, 14.5 |
 | In space | 19.3, 17.0 | 21.5, 21.2 | 11.8, 11.0 | 14.2, 14.2 |
-| Above and below, from the ground | 20.8, 17.8 | BOTHA | 11.3, 10.5 | BOTHS |
+| Above and below, from the ground | 20.8, 17.8 | 22.2, 19.8 | 11.3, 10.5 | 14.0, 14.2 |
 | Above and below, from above | 20.5, 20.2 | 21.2, 20.0 | 14.0, 10.2 | 14.5, 11.2 |
 | Above and below, to and fro (never better than staying; IV at 20 s and 35) | 17.0, 14.0 | 17.5, 17.0 | 9.8, 8.2 | 12.2, 9.0 |
+
+  Over by the letter, all by less than chance: sieges with IV by 0.2 to 0.5 in five cells of eight (14.5 the most), assaults with IV by 0.2 on the ground and in both from the ground at sector 8, and 0.2 under there at 12; without one, assaults at 12 are 17.8 and 17.0, and 20.8, 20.5 and 20.2 in three cells of both.
 
   With IV above and below, 48 fights: an average pilot over a full base destroys 29 and 29% of the force from the ground (31 and 26 without one) and 84 and 80 from above; a weak one over the usual base breaks 4.3 and 3.9 things from the ground, 0.4 and 0.3 from above, where skipping breaks 3.8.
