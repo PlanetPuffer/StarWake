@@ -122,20 +122,19 @@ test('what a hit does in the air: yours little to one you have not hit, theirs t
   assert.ok(e.raids === own);
 });
 
-test('every second lot of theirs that you break brings two strafers of yours, low from behind you, onto their foremost post; nobody else\'s kills do', () => {
+test('each lot of theirs that you break brings two strafers of yours, low from behind you, onto their foremost post; nobody else\'s kills do', () => {
   const sim = war({ sector: 5, seed: 7 }), { air } = sim.groundFight, breaks = (by) => { const n = air.theirs.filter((e) => e.alive).length; for (const e of [...air.theirs]) kill(sim, e, by); fly(sim, 0.2); return n; };
   fly(sim, 3);
   const spare = air.spare;
   assert.ok(breaks({ owner: 'enemy', side: 'compact', source: air.ours[0].id }) > 0);
   assert.equal(air.broken, 0, 'your navy\'s own win you nothing');
-  for (let n = 1; n <= 2; n++) {
-    fly(sim, 60, () => { for (const e of air.ours) e.dmg.hull = e.dmg.hullMax; }, () => air.theirs.some((e) => e.alive));
-    if (n === 2) for (const e of stands(sim)) e.dmg.hull = e.dmg.hullMax;
-    breaks();
-    assert.equal(air.broken, n);
-    assert.equal(air.bombers.length, n === 2 ? RUN.ships : 0);
-  }
-  assert.equal(air.spare, spare + 2, 'and one more of yours for each');
+  assert.equal(air.bombers.length, 0);
+  fly(sim, 60, () => { for (const e of air.ours) e.dmg.hull = e.dmg.hullMax; }, () => air.theirs.some((e) => e.alive));
+  for (const e of stands(sim)) e.dmg.hull = e.dmg.hullMax;
+  breaks();
+  assert.equal(air.broken, 1);
+  assert.equal(air.bombers.length, RUN.ships);
+  assert.equal(air.spare, spare + 1, 'and one more of yours for it');
   const p = sim.player.flight.position, on = stands(sim)[0], hull = on.dmg.hull + on.dmg.shield, way = on.flight.position.clone().sub(p).setY(0).normalize();
   for (const { ship } of air.bombers) {
     assert.ok(ship.flight.position.clone().sub(p).dot(way) < -100, 'from behind you');

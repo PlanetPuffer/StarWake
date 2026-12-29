@@ -5,7 +5,7 @@ import { createRng } from '../src/core/rng.js';
 import { DRY, createReckoning } from '../src/sim/warend.js';
 import { PACE, SQUAD, createForces, forcesOf } from '../src/sim/warforces.js';
 import { thirdsAt } from '../src/sim/vehicles.js';
-import { ARMY } from '../src/sim/groundwar.js';
+import { ARMY, FIRE, OPENED } from '../src/sim/groundwar.js';
 import { SAID } from '../src/sim/warwords.js';
 import { warSim } from './groundwarkit.js';
 import { DT, controls, landed } from './simkit.js';
@@ -141,6 +141,31 @@ test('won by breaking their army, the places nobody holds turn yours one after a
   turned.slice(1).forEach((e, i) => assert.ok(e.at - turned[i].at > 0.7, 'one after another'));
   assert.ok(turned.at(-1).at - over <= 4 && said.at >= turned.at(-1).at, `the last ${turned.at(-1).at - over} s after, said at ${said.at - over}`);
   assert.ok(all.filter((e) => e.type === 'callout').every((e) => !SAID.taken.includes(e.text)), 'none of them is told by itself');
+});
+
+test('a post you broke opens its place: theirs falls back from it, yours goes on without a halt and fires harder, till no such place is before it; one your army broke by itself does nothing of it', () => {
+  for (const by of ['player', 'cover']) {
+    const sim = warSim({ seed: 3, role: 'attack' }), g = sim.groundFight, [mine, theirs] = g.armies, [, next, after] = g.places, yours = by === 'player';
+    sim.invincible = true;
+    const run = (seconds, until = () => false) => { for (let i = 0; i < seconds / DT && !until(); i++) { sim.step(DT, controls(sim)); sim.drainEvents(); } };
+    run(8);
+    const breaks = (p) => { for (const e of [p.gun, p.bunker]) { e.alive = false; g.fell(e, by); } }, shot = () => g.takes(theirs.driven.list.find((v) => v.ship.alive && !(v.ship.spottedAt > 0)).ship, mine.driven.list[0].ship.id);
+    const dug = theirs.driven.list.some((v) => v.war.dug);
+    breaks(next);
+    assert.equal(theirs.squads.every((s) => s.order === 'yield' && s.left === OPENED), yours, by);
+    run(1);
+    assert.equal(mine.presses, yours);
+    if (!dug) assert.ok([yours ? FIRE.opened : FIRE.yours, (yours ? FIRE.opened : FIRE.yours) * FIRE.dugIn].some((x) => Math.abs(shot() - x) < 1e-9), `${by}: ${shot()}`);
+    if (yours) assert.ok(mine.squads.filter((s) => s.left > 0 && s.turns === null).every((s) => s.order === 'rush' || s.order === 'drive'));
+    breaks(after); // (before its turn: it counts as the one before it falls)
+    run(1);
+    for (const s of theirs.squads) s.left = 0;
+    for (const v of theirs.driven.list) v.ship.alive = false;
+    run(90, () => next.side === mine.side);
+    assert.equal(next.side, mine.side, by);
+    run(0.1);
+    assert.equal(mine.presses, yours, 'and the next stands open too');
+  }
 });
 
 test('your wing leaves the ground alone till you hit something there, then goes for that for eight seconds, fliers first; it marks nothing for the army', () => {

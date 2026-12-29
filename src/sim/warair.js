@@ -30,10 +30,8 @@ export const OURS_HULL = 0.28;
 export const SALVOS = Object.freeze({ dart: Object.freeze({ shots: 3, rest: 1, hits: 2, lives: 1.3 }), strafer: Object.freeze({ shots: 6, rest: 0.7, hits: 1.8, lives: 1.3 }), gunboat: Object.freeze({ shots: 3, rest: 2.8, hits: 3, lives: 1.7 }) });
 /** A raid of theirs drops so many shells, each doing what those that fall on your base do, but dark, and let go of without a flash: they fall from a ship you can see. */
 export const LOAD = 8, BOMB = Object.freeze({ ...RAIDS.bomb, falls: true });
-/** A bombing run of yours: how many strafers, how many shells each and what one does (OURS_FIRE of it), how low they come (over the ground), from how far behind you, and the most and least they fly to it. */
+/** A bombing run of yours, for each lot of theirs that you broke, one run at a time (half of it at least shot down by you or your wing, or by anyone just after you hit it, and you had a hand in it): how many strafers, how many shells each and what one does (OURS_FIRE of it), how low they come (over the ground), from how far behind you, and the most and least they fly to it. */
 export const RUN = Object.freeze({ ships: 2, shells: 5, low: 46, behind: 300, way: [520, 1000], drops: 120, apart: 7, aside: 13, bomb: { damage: 80, blast: 16, flies: 1.1, lob: 4, falls: true }, leaves: 9 });
-/** Each lot of theirs that you broke brings one, one run at a time: half of it at least shot down by you or your wing, or by anyone just after you hit it, and you had a hand in it. */
-export const WINS = 1;
 /** Their dropships have so many darts with them from this sector on, that fly so far ahead. */
 export const GUARD = Object.freeze({ from: 5, ships: 2, ahead: 90 });
 /** The most ships that are up in all, beside your wing. */
@@ -287,7 +285,8 @@ export function createWarAir({ sim, emit, say, lob, open, fly, leave, flee }, { 
       lots.splice(lots.indexOf(lot), 1);
       if (!lot.yours || lot.downed * 2 < lot.ships.length) return;
       spare++;
-      if (++broken % WINS === 0) owed++;
+      broken++;
+      owed++;
     },
     /** The battle is over: no more come, nobody bombs anything, and theirs go home if they lost it. */
     ends(how) {
