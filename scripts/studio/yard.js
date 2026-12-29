@@ -117,6 +117,9 @@ const BURSTS = {
   flame: (fx, at, color, { size = 3, life = 0.2 }) => fx.flame(at, color, size, life),
   puff: (fx, at, color, { size = 0.6 }) => fx.smoke(at, size),
   explosion: (fx, at, color, { size = 1 }) => fx.explosion(at, size),
+  billow: (fx, at, color, { way = [0, 2, 0], size = 3, life = 2 }) => fx.billow(at, ...way, size, life), // pale smoke or dust on its way
+  soot: (fx, at, color, { size = 3, life = 2 }) => fx.soot(at, size, life), // dark smoke that hangs
+  debris: (fx, at, color, { size = 3 }) => fx.debris(at, size),
 };
 
 const drawn = [];
