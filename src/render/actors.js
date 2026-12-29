@@ -1356,4 +1356,4 @@ export function* buildActors(sim, root, shade = null, bake = null) {
   };
 }
 
-export const createActors = (sim, root) => inOneGo(buildActors(sim, root));
+export const createActors = (sim, root, bake = null) => inOneGo(buildActors(sim, root, null, bake));

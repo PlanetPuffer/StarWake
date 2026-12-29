@@ -50,7 +50,7 @@ export function bloomPaints() {
 }
 const RIM_SHARE = 0.35; // as a hull's own rim is taken from its palette (kitship.js)
 // The kit's vein and lamp slots give off less of their paint than a creature's drawing counts them in (kitship.js).
-export const VEIN_UNIT = 0.42, LAMP_UNIT = 0.75;
+const VEIN_UNIT = 0.42, LAMP_UNIT = 0.75;
 /** A creature's lights (bloomground.js) in the kit's units. */
 const creatureLights = ({ lights }) => ({
   charge: (l) => l,

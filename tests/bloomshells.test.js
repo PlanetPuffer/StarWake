@@ -53,6 +53,10 @@ test('its beacon stands clear over it with its head up', async () => {
     const plan = planShip(createRng(seed), role), mesh = buildShipMesh(plan, pickPalette(createRng(2), 'creature', role), { beacon: BEACON_COLOR, ground: true });
     const beacon = mesh.children.find((c) => c.name === 'beacon'), { top } = mesh.userData;
     assert.ok(beacon.position.y - beacon.scale.y / 2 > top, `${role} ${plan.design}: its glow reaches into it`);
+    const group = new THREE.Group(), husks = createHusks(group, { damageSmoke() {} });
+    group.add(mesh);
+    husks.take({ radius: plan.radius }, mesh);
+    assert.equal(beacon.visible, false, `${role}: a dead thing still marked as one to kill`);
     mesh.remove(beacon);
     const flat = new THREE.Box3().setFromObject(mesh).max.y; // (its corners as they are stored, its head level)
     if (role === 'spitter') assert.ok(top > flat + 0.5, `its head is up: ${top.toFixed(2)} high, ${flat.toFixed(2)} with it level`);

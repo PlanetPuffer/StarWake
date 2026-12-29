@@ -61,6 +61,8 @@ test("every painted part of a ground target gives off its paint up to its floor 
     if (mesh.userData.kit) {
       const given = (slot) => lum(paintOf(mesh, slot)) * uniforms(mesh).uShare.value[SLOTS.indexOf(slot)];
       if (meshes(mesh)[0].material.customProgramCacheKey() === 'bloom-shell') { // bone, plum bands left dark on purpose, and the light between them: held to the floor as a whole
+        // The bone meets its floor slot by slot; the plum and the lining are under theirs, made up for by the light, some of it deep in.
+        for (const slot of ['body', 'metal', 'patch']) assert.ok(given(slot) >= GROUND_FLOOR[FLOORED[slot]] - 1e-9, `${label}: ${slot} under its floor`);
         const { gives, asked } = byArea(mesh, given);
         assert.ok(gives >= asked, `${label}: gives off ${gives.toFixed(3)} by area, its floor ${asked.toFixed(3)}`);
       } else for (const [slot, floor] of Object.entries(FLOORED)) assert.ok(given(slot) >= GROUND_FLOOR[floor] - 1e-9, `${label}: ${slot} under its floor`);

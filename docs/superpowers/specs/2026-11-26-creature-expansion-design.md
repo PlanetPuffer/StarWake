@@ -933,6 +933,13 @@ spire - A / Mimic B / Spore A"; of the round before, "too fleshy".
   checks that were here before: the guard spitter's jaws are a little shorter and it is drawn 2% smaller, and the
   hatching sac's inner leaves are narrower and its light larger. The mimic's open petals stand on the rim of the
   stone, which the field draws, so the model check is told so.
+- **An exception to the ground targets' light, for the owner to weigh** (`tests/groundlit.test.js`). Every other
+  ground target gives off each paint up to its floor. What is rooted in shell does so for its bone only: its plum
+  bands (about a tenth of the floor) and dark lining are left dark, and are made up for by its own light over the
+  whole, counting light that lies deep between the plates. Counting only light lying open, the spitter gives about
+  three quarters of the floor and the tall hive about nine tenths.
+- **The mimic awake** is drawn no further out than the field's own stones: its petals reach 1.01 to 1.15 of its
+  radius on the six stones (under 4% of their corners past 1), where a stone has up to a tenth past it, to 1.15.
 - **Kept as they were:** the Hive-ark and its growths, the crawlers, the jelly and the other creatures that move.
 - **Cost** (`gpuframe`, High and Low, ms): a nest of four spitters, four hives and three sacs 6.5 and 1.9 (6.5 and
   1.8 before); six mimics awake 5.6 and 1.3 (5.4 and 1.0 before, 88 draws for 51). In a sector of a world, the first

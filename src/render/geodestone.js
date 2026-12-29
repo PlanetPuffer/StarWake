@@ -56,6 +56,7 @@ function cutStone(geometry) {
 
 const cuts = new WeakMap(); // a stone's geometry → its pieces, kept as long as it is
 const _axis = new THREE.Vector3(), _at = new THREE.Vector3();
+const HINGES = Array.from({ length: PETALS }, (_, i) => petalHinge(i));
 
 /**
  * The mesh of a wild mimic of `plan` in `palette` (its `rock` the field's stuff), the stone it wears by its `seed`: as any
@@ -81,7 +82,7 @@ export function buildMimic(plan, palette, { seed = 0, ...how } = {}) {
     burst.scale.setScalar(plan.radius * size);
     burst.position.z = plan.radius * back;
     for (let i = 0; i < PETALS; i++) {
-      const { at, axis } = petalHinge(i), { turn, slide } = petalStand(i, open);
+      const { at, axis } = HINGES[i], { turn, slide } = petalStand(i, open);
       petals[i].quaternion.setFromAxisAngle(_axis.set(...axis), turn);
       petals[i].position.set(...at).sub(_at.set(...at).applyQuaternion(petals[i].quaternion)).add(_at.set(...slide));
     }

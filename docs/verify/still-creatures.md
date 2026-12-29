@@ -7,5 +7,6 @@ The film `still-creatures` shows all of it (`npm run film -- still-creatures <ou
 - [ ] A nest: the acid sacs and the spire.
 - [ ] A mimic in a field of rocks: does it pass for a stone until it bursts? Is it easy enough to see once awake, at the usual distance?
 - [ ] A spore coming at you in a nebula and against a bright sky.
+- [ ] The dock's Encounters page, the mimic: a stone, then burst, as in a sector.
 - [ ] Low: the same places.
 - [ ] A mimic on a world's ground, asleep and awake.

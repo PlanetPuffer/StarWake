@@ -19,6 +19,8 @@ export function createHusks(group, effects) {
     get count() { return husks.length; },
     take(ship, mesh) {
       if (husks.length >= MOST) drop(0);
+      const beacon = mesh.getObjectByName('beacon');
+      if (beacon) beacon.visible = false; // (nothing left to kill)
       husks.push({ mesh, radius: ship.radius, floor: mesh.position.y, age: 0, puff: 0 });
     },
     update(dt) {
