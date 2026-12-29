@@ -3122,7 +3122,9 @@ const climbAlong = (way, climb, out) => out.copy(way).multiplyScalar(Math.cos(cl
  * The least gap over the surface on `ship`'s path, in its own flight model (`stepFlight` for one that `floats`, else
  * `stepAtmosphere`, with its flight numbers `params`), flying controls `hold` for ESCAPE_REACT (none: from now; its boost
  * as they ask), then for `dir` (a fixed world direction, its wings levelled to the sky, no boost) for ESCAPE_TIME,
- * its `throttle` held throughout, in steps of ESCAPE_STEP. It stops at the first point under `floor`, which it leaves in _escAt.
+ * its `throttle` held throughout, in steps of ESCAPE_STEP. It stops at the first point under `floor`, which it leaves in _escAt; and, after
+ * `hold`, as soon as no point to come can be under it: so high over the highest thing there is that flown straight down for all the
+ * time left, no faster than it flies or its engines or its fall take it, it would keep that gap (the least told is then of the points before).
  */
 function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = null) {
   const f = ship.flight, e = _escape, fly = floats ? stepFlight : stepAtmosphere, wait = hold ? ESCAPE_REACT : 0;
@@ -3130,7 +3132,8 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
   e.velocity.copy(f.velocity);
   e.quaternion.copy(f.quaternion);
   e.spin.copy(f.spin);
-  Object.assign(e, { throttle: f.throttle, boost: f.boost, boosting: f.boosting, boostLatch: f.boostLatch, refillTimer: f.refillTimer, knock: f.knock, knockMax: f.knockMax });
+  e.throttle = f.throttle; e.boost = f.boost; e.boosting = f.boosting; e.boostLatch = f.boostLatch; e.refillTimer = f.refillTimer; e.knock = f.knock; e.knockMax = f.knockMax;
+  const over = hold ? terrain.highest + ship.radius + floor + 1 : Infinity, top = Math.max(params.minSpeed, params.maxSpeed), falls = Math.max(0, ATMOSPHERE.gravity - params.accel);
   let low = Infinity;
   _escC.throttle = throttle;
   for (let t = ESCAPE_STEP; t <= wait + ESCAPE_TIME + 1e-9; t += ESCAPE_STEP) {
@@ -3148,6 +3151,8 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
       _escAt.copy(e.position);
       return low;
     }
+    const left = wait + ESCAPE_TIME - t;
+    if (!held && e.position.y - over > (Math.max(top, e.velocity.length()) + falls * left) * left) return low;
   }
   return low;
 }

@@ -31,10 +31,11 @@ See `CLAUDE.md` (the coordinating session) and `docs/build-rules.md` (a build). 
 - **Bosses:** Carrier, Dreadnought (rolls its guns at you), Arsenal, Ghost (unlocks the Nightjar), Swarm, Storm Fort,
   Organ, Ironmaw, Maelstrom, Prism, Ovarch, and the Devilfish in the Leviathan's place.
 - **Planets:** ground sites and their defences, three great walkers, grazers, wardens, airfields, the diving warship, the
-  sky fortress, gas giants, landmarks, life on every world (`planet-fights`, `planet-life`).
-- **Cairn, the home planet** (`home-planet` PRs 1 to 9, `cairn-port-outposts-life`): take-off and view of the city,
-  nine buildings, the store, defences and ships bought, attacks in raid, assault and siege sizes and in waves, breakers,
-  lances and stalkers, the Compact's new ground hull, a moving city that reacts, day and night, the trade port (five
+  sky fortress, gas giants, landmarks, life on every world, the forest planet (one wild planet in eight from sector 3; no
+  airfield on it yet) (`planet-fights`, `planet-life`).
+- **Cairn, the home planet** (`home-planet` PRs 1 to 10, `cairn-port-outposts-life`): take-off and view of the city,
+  nine buildings, the store, defences and ships bought, attacks in raid, assault and siege sizes and in waves, on the ground or in space, breakers,
+  lances, stalkers and, in sieges, the shield vehicle, the Compact's new ground hull, a moving city that reacts, day and night, the trade port (five
   levels), four outposts (four levels).
 - **Story and the Starwake** (`starwake-story`, `old-guard`, `standoff`): chapters 1 to 4, the two guns, Amos (the old
   pilot). The Starwake shows as a mystery ship with "???"; it is **not yet earnable** (chapter 5). Its ability,
@@ -47,9 +48,8 @@ No player meets these yet. Keys work in flight; `I` is invincible; `src/input/de
 | What | Key | Spec |
 |---|---|---|
 | The last boss, the Gate: five stages, its attacks, sounds and end | Tab+Right (again: next stage) | `starwake-boss` |
-| The duel with the Starwake: open dark, end of the road, Communion, the window with three bosses | Tab+PgDn | `starwake-boss` |
-| Ground war on a desert strip: two armies, the air over it, new vehicles (rocket rack, wall of light, great rockets, arc gun, command crawler) | Tab+PgUp | `ground-war` PRs 1 to 4, 7 to 10 |
-| The forest planet's look | L, after the alien world | `planet-fights` step 15 |
+| The duel with the Starwake, all three places: the breaking wreck, inside the jump, the end of the road with Communion and the window | Tab+PgDn | `starwake-boss` |
+| Ground war on a desert strip: two armies, the air over it, new vehicles (rocket rack, wall of light, great rockets, arc gun, command crawler), great walkers at the head of armies | Tab+PgUp | `ground-war` rows 1 to 4, 6 to 10 |
 | The Starwake to fly | Tab+W | `starwake-story` |
 
 ## Open or building (28 Dec)
@@ -58,23 +58,25 @@ Check `gh pr list` first: these move fast.
 
 | Branch / PR | What | State |
 |---|---|---|
-| `base-space` | Cairn's fight in space (`home-planet` PR 10) | pushed, unfinished: works for both navies; balance, Cairn's look from orbit, ships rising, frame time, film, review left; some raids never end, mend that first |
-| `ground-walkers` | great walkers lead armies (`ground-war` row 6) | being built; the walkers on deserts in runs stay till the battle itself enters a run |
-| breaking wreck (`duel-wreck`) | the duel's third place | **not pushed**; works, waits on the owner's word. Without the branch, build from the spec |
-| forest in a run (`forest-place`) | one wild planet in eight from sector 3, no airfield on it yet | **not pushed**, being built |
+| `space-busier` | the attack on Cairn in space: 4 to 6 of their ships up at a time, heavy ones among them; two of the base's ships with you, the rest guard the way down | being built |
+| `duel-balance` | the duel's last step: an average pilot at some 5 wins of 60, ships and guns evened by their causes | being built |
+| `vehicle-sizes` | ground vehicles in the sizes and shapes the owner picked (B), on the battlefield only (`ground-war` 7d) | being built |
+| `vehicle-colours` | calmer colours, so that the kinds show: 1, 2 or 3 (7e on that branch) | pictures sent, **waits for the owner's pick** |
+| `story-harder` | story missions 1 and 2 harder ("Yes harder to win") | being built |
+| `base-both` | the cruiser over Cairn seen from the ground and fought above, going up and down at will (`home-planet` §14 on that branch) | design and film sent, **waits for the owner's yes** |
 
 ## Next
 
 The owner's approved queue, in order. The first items are those above.
 
-1. **Cairn's space attack** (`home-planet` PR 10), then **both ways round**: space, then the drop (PR 11).
-2. **Ground war** (`ground-war` §14): walkers leading armies (row 6), the heavy hull at Cairn, then its
-   place in a run (row 5). The spec's other rows (lost defences, towns, sieges, the Garage, your own vehicles and walker,
-   the walker yard, hired pilots) follow; no start is named.
-3. **The last duel:** the breaking wreck, inside the jump, then balance. Once all five Gate stages are flown together,
-   even out their lengths by hull marks (stage 2 is short of 2:00).
+1. **Cairn above and below at once** (`base-both`, four PRs, in the place of PR 11), once the owner says yes.
+2. **The last duel:** balance, then films of the whole last fight in parts for the owner. Once all five Gate stages are
+   flown together, even out their lengths by hull marks (stage 2 is short of 2:00).
+3. **Ground war** (`ground-war` §14): its place in a run (row 5). The spec's other rows (lost defences, towns, sieges, the
+   Garage, your own vehicles and walker, the walker yard, hired pilots) follow; no start is named.
 4. **Chapter 5's sector:** the Gate, then the duel, and the Starwake won there.
-5. **The forest's place in a run.**
+5. **A defending satellite** over Cairn, and enemy ones over planets you attack: the owner's idea, a proposal is with
+   them; nothing is written until they answer.
 6. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4).
 7. **The Hive-ark's page** (`capital-tab`).
 
@@ -100,15 +102,15 @@ A full branching route map was never asked for.
 | 27 Dec | A full base alone against sieges, 10 to 14 of 24: "Keep that for now" (still listed as open in `ground-war` §16). |
 | 27 Dec | Chapter 5 ends in the Gate and then the duel; the chapter 5 section of `starwake-story` is older than this. |
 | 27 Dec | The Hangar in Cairn's town stays as it is; ships rolling to the strip "looks good". |
+| 28 Dec | The sky fortress launches until its core can be reached (two fans gone), smaller groups after the eighth. |
+| 28 Dec | Cairn attacked from space: the base's guns do nothing there; owner told, no objection. The base's ships guard the ground first and only a couple go with the owner. The cruiser is to be seen firing on Cairn from the ground, and how to meet it is the player's choice. |
+| 28 Dec | Ruled by the coordinating session, owner told: the shield vehicle comes to Cairn in sieges only, as it made assaults easier for the base. |
 | 28 Dec | Ruled by the coordinating session, owner told: in the duel the Organ catches the Mattock and Ironclad unless they boost. |
 
 ## Open with the owner
 
 The coordinating session's pick first where there is one. Nothing here blocks the queue.
 
-- **Cairn in space:** the base's guns do nothing there, so gun upgrades are not felt. Ask with the film.
-- **Sky fortress:** with two fans gone it launches no more, so a usual fight sees 1.3 to 2.1 of its eight launches.
-  Offered: launch until its core falls, in twos and threes (needs balancing). Widen only on their word.
 - **Ground war** (§16): do the rules against just gunning the walker yard's and the siege's objective read well?
 - **Fleet battles:** strong scripted pilots win 95 to 100% where about 70% was approved (it never held). If battles feel
   easy in play, tune the battle, not the repairs.

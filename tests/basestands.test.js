@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_STRIP, SPOTS, TOWN_FOOT, WAYS, bare, onPost } from '../src/gen/baseplan.js';
+import { BASE_PLAN, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_STRIP, SPOTS, TOWN_FOOT, WAYS, bare, onPost } from '../src/gen/baseplan.js';
+import { createTerrain } from '../src/gen/terrain.js';
 import { portAt, portPlan } from '../src/gen/baseport.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
@@ -68,7 +69,8 @@ test('no gun of yours stands inside a solid, and every way in is open but at its
 });
 
 test('the tops: the ground outside, the town and the wall as high as they stand, the spire left out, a broken section gone', () => {
-  const ground = { surfaceAt: () => LEVEL }, tops = createTops(ground), stands = standsOf(BASE_STATES.full), wall = stands.find((s) => s.at === 'wall3');
+  const ground = { surfaceAt: () => LEVEL, highest: LEVEL }, tops = createTops(ground), stands = standsOf(BASE_STATES.full), wall = stands.find((s) => s.at === 'wall3');
+  assert.equal(tops.highest, LEVEL);
   tops.lay(stands);
   assert.equal(tops.surfaceAt(420, 0), LEVEL);
   assert.equal(tops.surfaceAt(0, 0), LEVEL + 58);
@@ -77,6 +79,19 @@ test('the tops: the ground outside, the town and the wall as high as they stand,
   assert.equal(tops.surfaceAt(279, 31), LEVEL);
   const up = tops.normalAt(420, 0, new Vector3());
   assert.ok(up.y > 0.999);
+});
+
+test('nothing over the base is higher than the highest it tells of: the land, the town, the outposts, and what is left as they break', () => {
+  const land = createTerrain(BASE_PLAN), tops = createTops(land), posts = Object.fromEntries(OUTPOSTS.map(({ id }) => [id, { level: 4 }])), stands = standsOf({ ...BASE_STATES.full, posts });
+  let most = -Infinity;
+  for (let x = -2500; x <= 2500; x += 12.5) for (let z = -2500; z <= 2500; z += 12.5) most = Math.max(most, land.surfaceAt(x, z));
+  assert.ok(most <= land.highest && most > land.highest - 25, `the land comes to ${most.toFixed(1)} of ${land.highest}`);
+  for (const left of [stands, stands.filter(({ kind }) => kind !== 'post'), []]) {
+    tops.lay(left);
+    for (const o of OUTPOSTS) for (let a = 0; a < 6; a += 0.4) for (const r of [0, 40, 90, 130]) assert.ok(tops.surfaceAt(o.x + r * Math.cos(a), o.z + r * Math.sin(a)) <= tops.highest);
+    for (let x = -700; x <= 700; x += 5) for (let z = -700; z <= 700; z += 5) assert.ok(tops.surfaceAt(x, z) <= tops.highest);
+  }
+  assert.equal(tops.highest, land.highest, 'as low again as the land with all of it gone');
 });
 
 for (const level of [1, 2, 3, 4, 5]) for (const broken of [false, true]) {

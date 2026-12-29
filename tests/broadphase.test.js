@@ -25,15 +25,15 @@ test('shots meet the foes a chunked list holds exactly as testing every one does
     ships.splice(20, 0, hulled(MERIDIAN, host.clone(), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), rng.range(0, 6))));
     for (let i = 0; i < 12; i++) ships.push({ alive: true, radius: rng.range(4, 10), hull: null, flight: { position: point(rng, 1500) } });
     const loose = () => ({ alive: rng.chance(0.9), radius: rng.range(4, 10), hull: null, flight: { position: point(rng, 450).add(host) } });
-    const takes = ships.map(() => rng.chance(0.8)), before = [loose(), loose()], after = [loose(), loose()]; // round the host, as a turned wingman fights
-    const foes = { before, ships, chunks: shotChunks(ships), takes, after };
-    assert.ok(foes.chunks.every((c) => c.end - c.start <= CHUNK_MOST && ships.slice(c.start, c.end).every((s) => !s.hull)), 'chunks, no more than CHUNK_MOST');
+    const foe = ships.filter(() => rng.chance(0.8)), before = [loose(), loose()], after = [loose(), loose()]; // round the host, as a turned wingman fights
+    const foes = { before, ships: foe, chunks: shotChunks(foe), after };
+    assert.ok(foes.chunks.every((c) => c.end - c.start <= CHUNK_MOST && foe.slice(c.start, c.end).every((s) => !s.hull)), 'chunks, no more than CHUNK_MOST');
     for (let k = 0; k < 60; k++) {
       const p0 = rng.chance(0.5) ? point(rng, 500).add(host) : point(rng, 1500), p1 = p0.clone().add(point(rng, rng.chance(0.2) ? 400 : 20));
       const pad = rng.range(0.3, 3), scale = rng.pick([0.9, 1]), stopAfter = rng.int(1, 3);
       const found = [];
       eachMet(foes, p0, p1, pad, scale, (ship, t) => found.push([ship, t]) >= stopAfter);
-      const all = [...before, ...ships.filter((s, i) => takes[i]), ...after].filter((s) => s.alive)
+      const all = [...before, ...foe, ...after].filter((s) => s.alive)
         .map((s) => [s, shipHit(s, p0, p1, pad, scale)]).filter(([, t]) => t !== null).slice(0, stopAfter);
       assert.deepEqual(found, all);
     }
@@ -45,7 +45,7 @@ test('a shot aimed at a ship, or just past its edge, meets what testing every sh
   let met = 0, missed = 0;
   for (let round = 0; round < 60; round++) {
     const ships = Array.from({ length: 30 }, () => ({ alive: true, radius: rng.range(3, 18), hull: null, flight: { position: point(rng, 200) } }));
-    const foes = { before: [], ships, chunks: shotChunks(ships), takes: ships.map(() => true), after: [] };
+    const foes = { before: [], ships, chunks: shotChunks(ships), after: [] };
     for (let k = 0; k < 100; k++) {
       const pad = rng.range(0, 3), scale = rng.pick([0.9, 1, 1.6, 2.5]), aim = rng.pick(ships), reach = aim.radius * scale + pad;
       const along = point(rng, 1).normalize(), side = point(rng, 1).cross(along).normalize();

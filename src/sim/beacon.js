@@ -1,7 +1,7 @@
 // The first chapter's sector, "The first beacon" (the story design, "The five sectors"): an old machine, the beacon
 // tender, crosses open space to a dead gate beacon and docks at its foot; the reactor starts, lights climb the tower for
 // LIGHT_TIME, and it fires: the sector is won and the gate opens beside it. Rogues come for the tender all the way,
-// as it docks and as the lights climb, which stop while it is under fire. It is an escort of one (escort.js), and all of its own is here: the plan, where the beacon
+// before it docks and as the lights climb, which stop while it is under fire. It is an escort of one (escort.js), and all of its own is here: the plan, where the beacon
 // and its gate stand, and what happens once the tender is there. The world flies and hurts the tender on the convoy's
 // chassis; the frame settles it (objectives.js). Whether the chapter waits for it is voyage.js's, its card on the route storycard.js's.
 import { Matrix4, Quaternion, Vector3 } from 'three';
@@ -27,17 +27,19 @@ export const GATE_AFTER = 3;
 export const STALLS = 1.2;
 
 /**
- * What comes for the tender, and when: `at` 0 to 1 along its way (the first as an escort's, FAIR_START in), 1 as it docks and 1
- * to 2 up the tower as its lights climb. Each group comes from `ahead` or from a flank: `near`, the one drawn for that strike, or `far`,
- * the other. Of each so many `hunt` you (storystrikes.js). The second is from both sides at once; the third is the turn, a frigate
- * across the road and their best after you; and as the lights climb the last comes from behind the first.
+ * What comes for the tender, and when: `at` 0 to 1 along its way (the first as an escort's, FAIR_START in), 1 as it docks and 1 to 2 the
+ * LIGHT_TIME after it, whether or not fire holds the lights. Each group comes from `ahead` or from a flank: `near`, the one drawn for that
+ * strike, or `far`, the other; or in `behind` you. Of each so many `hunt` you (storystrikes.js). The second is from both sides at once; the
+ * third is the turn, a frigate across the road and their best after you; the fourth comes before the tender is in, a gunboat after you
+ * for a while and then at the tender, and a frigate; and the last some twenty seconds behind it, as the lights begin to climb. These two have a
+ * pack at your back each, and the last a gunboat and an elite frigate for you besides, at the tender till there is room on you (HUNT_MOST).
  */
 export const STRIKES = Object.freeze([
   { at: 0, groups: [{ from: 'ahead', role: 'dart', count: 4 }, { from: 'ahead', role: 'gunboat', count: 1 }, { from: 'ahead', role: 'strafer', count: 1, hunt: 1 }] },
   { at: 0.36, groups: [{ from: 'near', role: 'gunboat', count: 1 }, { from: 'near', role: 'dart', count: 2 }, { from: 'far', role: 'rammer', count: 2, hunt: 2 }, { from: 'far', role: 'dart', count: 2 }] },
   { at: 0.66, groups: [{ from: 'ahead', role: 'frigate', count: 1 }, { from: 'near', role: 'strafer', count: 2, hunt: 1, grows: 0.1, lead: true }, { from: 'far', role: 'rammer', count: 2, hunt: 2 }, { from: 'ahead', role: 'dart', count: 2 }] },
-  { at: 1, groups: [{ from: 'far', role: 'gunboat', count: 1, hunt: 1 }, { from: 'near', role: 'dart', count: 3 }, { from: 'far', role: 'frigate', count: 1 }, { from: 'far', role: 'rammer', count: 2, hunt: 2, grows: 0.1 }] },
-  { at: 1.4, groups: [{ from: 'near', role: 'gunboat', count: 1, hunt: 1, lead: true }, { from: 'far', role: 'frigate', count: 1 }, { from: 'near', role: 'rammer', count: 3, hunt: 3, grows: 0.1 }, { from: 'far', role: 'dart', count: 4 }] },
+  { at: 0.9, groups: [{ from: 'far', role: 'gunboat', count: 1, hunt: 1, huntsFor: 18 }, { from: 'near', role: 'dart', count: 3 }, { from: 'far', role: 'frigate', count: 1, hunt: 1 }, { behind: true, role: 'rammer', count: 2, hunt: 2, grows: 0.1 }] },
+  { at: 1.15, groups: [{ from: 'near', role: 'gunboat', count: 1, hunt: 1 }, { from: 'far', role: 'frigate', count: 1, hunt: 1, lead: true }, { behind: true, role: 'rammer', count: 3, hunt: 3, grows: 0.1 }, { from: 'far', role: 'dart', count: 4 }] },
 ]);
 /** The first sector its card is dealt in (storycard.js). */
 const FROM = 3;
@@ -101,8 +103,8 @@ export function createBeacon(sim, { emit, flee }) {
       flight.quaternion.slerp(dock.quaternion, step);
       return true;
     },
-    /** How far all of it has come, as STRIKES counts it: 0 to 1 the tender's way, 1 to 2 the tower's lights. */
-    along: () => (m.docked > 0 ? 1 + litShare(m) : Math.min(m.progress, 1 - 1e-6)),
+    /** How far all of it has come, as STRIKES counts it: 0 to 1 the tender's way, then on from 1 by the time in its berth. */
+    along: () => (m.docked > 0 ? 1 + Math.max(0, m.docked - DOCK_TIME) / LIGHT_TIME : Math.min(m.progress, 1 - 1e-6)),
     /** Those of attack group `g` just in (`came`), are sent at the tender, its hunters at you. */
     sent: (g, came) => hunt.sent(g, came, () => tender),
     /** A step of the reactor, and after it of those that run from the light. */
@@ -113,7 +115,7 @@ export function createBeacon(sim, { emit, flee }) {
         return;
       }
       tender ??= sim.freighters[0];
-      hunt.step();
+      hunt.step(dt);
       const { hull, shield } = tender.dmg, life = hull + shield;
       unhit = life < had - 1e-6 ? 0 : unhit + dt;
       had = life;
