@@ -41,14 +41,14 @@ export const BALL = Object.freeze({ count: 2, speed: 78, turn: 0.9, life: 9, dam
  * by so much a second. It does `damage` to each ship once, and shoves it out by `shove`.
  */
 export const SURGE = Object.freeze({ spin: 3, rim: 222, speed: 170, life: 3.2, deep: 14, thick: 14, spreads: 20, damage: 26, shove: 60 });
-const SURGE_FAR = Math.hypot(SURGE.rim, SURGE.speed * SURGE.life); // its front gets this far from its middle: with nobody nearer, its ring stays as it is…
-const RUN = 3; // …and a run of so many bolts comes instead, as in place of a dart for whoever is past its phase's range
+const SURGE_FAR = Math.hypot(SURGE.rim, SURGE.speed * SURGE.life); // its front gets this far from its middle: with nobody nearer, its ring stays as it is, and bolts come instead
+const RUN = 3; // so many bolts, one after another, for whoever keeps past its phase's range, or as many less one after a chain
 /**
  * Its bubble, `radius` across its half: what is fired from outside it does `takes` of its harm to the fort's hull, and evenly
  * more with every great coil lost; with the last it bursts. From inside all of it lands. The farther off, the more it turns
  * aside: past `near` from its middle that share falls, to `far` of it at `most`.
  */
-export const BUBBLE = Object.freeze({ radius: 262, takes: 0.75, near: 480, most: 580, far: 0.3 });
+export const BUBBLE = Object.freeze({ radius: 262, takes: 0.75, near: 480, most: 580, far: 0.25 });
 /** The lane between its keep and its ring, where its arcs are for whoever flies: this far out at most, and this far up or down. */
 const LANE = Object.freeze({ out: 200, up: 60, wall: 158, lip: 45 }); // …where the ring's inner wall is, and how far over or under its middle an arc may meet it
 /** An arc: a bolt from a coil round the keep, across the lane through where they will be, to the ring's wall. One every `every`, by phase. */
@@ -101,14 +101,13 @@ export const inBubble = (ship, p) => p.distanceTo(ship.flight.position) < BUBBLE
 export const inLane = (ship, p) => Math.abs(p.y - ship.flight.position.y) < LANE.up && Math.hypot(p.x - ship.flight.position.x, p.z - ship.flight.position.z) < LANE.out;
 /** The share of a hit on its hull that lands, fired from `from` (none: nobody knows where). */
 export function bubbleTakes(ship, from) {
-  if (from && inBubble(ship, from)) return 1;
+  if (ship.ai.spent > 0 || (from && inBubble(ship, from))) return 1;
   let coils = 0, lost = 0;
   for (const p of ship.parts) if (p.role === 'stormcoil') {
     coils++;
     if (!p.alive) lost++;
   }
-  const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, far = 1 + (BUBBLE.far - 1) * off, takes = BUBBLE.takes * far;
-  if (ship.ai.spent > 0) return far; // its bubble is down, but for what the clearing cloud turns aside
+  const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, takes = BUBBLE.takes * (1 + (BUBBLE.far - 1) * off);
   return (takes + ((1 - takes) * lost) / coils) * (storming(ship.ai.thunder) ? THUNDER.shade : 1); // its cloud is in the way
 }
 /** Whether `at` (from its middle) is in one of its gates, with a roof over it and a wall on each side. */
@@ -167,7 +166,7 @@ function gunLost(ship, f) {
 /** What its round has due, `what`, `many` at once, begun at whom it is for: the attack that was, or null with none: nobody it may go for, or a dart whose gun you shot away. */
 function begin(ship, sim, what, many, seen, wayOf) {
   const { ai } = ship, pos = new Vector3(), off = (f) => f.position.distanceTo(ship.flight.position);
-  if (what === 'surge' && !(seen && off(sim.player.flight) < SURGE_FAR) && !sim.wing.some((w) => fairGame(w, sim) && off(w.flight) < SURGE_FAR)) [what, many] = ['bolt', RUN];
+  if (what === 'surge' && !(seen && off(sim.player.flight) < SURGE_FAR) && !sim.wing.some((w) => fairGame(w, sim) && off(w.flight) < SURGE_FAR)) what = 'bolt';
   if (what === 'surge') {
     ai.walls.forEach(letGo);
     ai.surge = { t: -SURGE.spin, met: new Set(), serial: ++ai.serial };
@@ -178,8 +177,7 @@ function begin(ship, sim, what, many, seen, wayOf) {
   const catches = (f) => !speared(ship, f) && gunFor(ship, f) !== null;
   if (what === 'spear' && !(seen && catches(sim.player.flight))) {
     if (gunLost(ship, sim.player.flight)) return null;
-    what = 'bolt'; // with you where no wire reaches, or on one, a dart is a bolt…
-    if (off(sim.player.flight) > phaseOf(ship).range) many = RUN; // …and far off, where nothing else would trouble you, a run of them
+    what = 'bolt'; // with you where no wire reaches, or on one, a dart is a bolt
   }
   if (what === 'wall') {
     const who = markFor(ship, sim, 'wall', { seen, may: (f) => !speared(ship, f) && within(WALL.far)(f) }), wall = who && layWall(ship, ...wayOf(who, LIVE + WALL.room), who);
@@ -215,7 +213,7 @@ function begin(ship, sim, what, many, seen, wayOf) {
         ai.chains.push(chain);
         pointsAt(sim, part ?? ship, 'laid', who, sim.time - chain.t);
       } else lay(part, 0);
-      const far = off(who.flight) > phaseOf(ship).range, bolts = Math.max(many, far ? (what === 'chain' ? RUN : 2) : 1); // more for whoever keeps out of its wires' reach
+      const bolts = off(who.flight) > phaseOf(ship).range ? RUN : many;
       const other = bolts > 1 ? coilFor(ship, at, part) : null;
       if (other) for (let k = 1; k < bolts; k++) lay(k % 2 ? other : part, k * BOLT.second);
       ai.did.push({ what: what === 'chain' ? 'feel' : 'gas', who, pos });

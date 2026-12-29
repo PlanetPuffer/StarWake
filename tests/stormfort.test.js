@@ -167,11 +167,11 @@ test('a bolt: gas that follows you, then holds still, then the lightning down it
   }
 });
 
-test('a bolt leaves the nearest great coil that stands; of two at once the second follows from another; with none, the spire', () => {
+test('a bolt leaves the nearest great coil that stands; of several the next follows from another; with none, the spire', () => {
   const { sim, boss } = throwing('bolt', { phase: 3, off: 600, many: 2 }), fly = still(sim.player.flight.position.clone());
   until(sim, 'gas', fly);
   const parts = boss.ai.bolts.map((b) => b.part), near = (p) => p.flight.position.distanceTo(sim.player.flight.position);
-  assert.deepEqual(parts, kindOf(boss, 'stormcoil').sort((a, b) => near(a) - near(b)).slice(0, 2));
+  assert.deepEqual(parts, kindOf(boss, 'stormcoil').sort((a, b) => near(a) - near(b)).slice(0, 2).flatMap((p, i, two) => (i ? [p, two[0]] : [p])));
   assert.ok(Math.abs(boss.ai.bolts[0].t - boss.ai.bolts[1].t - BOLT.second) < 1e-6);
   for (const p of kindOf(boss, 'stormcoil')) p.alive = false;
   boss.ai.bolts.length = 0;

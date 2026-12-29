@@ -72,8 +72,8 @@ export const WAYS = {
     const coil = nearest(standing(boss, 'stormcoil'), sim.player.flight.position);
     return runAt(sim, boss, mind, (coil ?? boss).flight.position, (coil ?? boss).flight.velocity, true);
   },
-  /** From outside its bubble, and never at a coil. */
-  outside: (sim, boss, mind) => runAt(sim, boss, mind, boss.flight.position, boss.flight.velocity, !inBubble(boss, sim.player.flight.position)),
+  /** From outside its bubble while that is up, and never at a coil. */
+  outside: (sim, boss, mind) => runAt(sim, boss, mind, boss.flight.position, boss.flight.velocity, boss.ai.spent > 0 || !inBubble(boss, sim.player.flight.position)),
   /** Only from under its bubble, over or under the ring, hanging there with its nose on the keep. */
   over: (sim, boss) => {
     const f = sim.player.flight, at = f.position.clone().sub(boss.flight.position), up = at.y < 0 ? -1 : 1, aim = at.clone().negate(), to = at.clone().setY(0).setLength(60).setY(up * PERCH);

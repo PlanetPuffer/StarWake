@@ -288,8 +288,8 @@ test('its bubble holds the ring, and its lane is inside it', () => {
   assert.ok(BUBBLE.radius > boss.radius);
 });
 
-test('two bolts at once for whoever keeps past its range, one for whoever does not', () => {
-  for (const [off, laid] of [[300, 1], [600, 2]]) {
+test('three bolts in a row for whoever keeps past its range, one for whoever does not', () => {
+  for (const [off, laid] of [[300, 1], [600, 3]]) {
     const { boss, hold } = met();
     Object.assign(boss.ai, { next: ROUNDS[0].at.findIndex((a) => a[1] === 'bolt'), wait: 0 });
     hold(DT, new Vector3(0, 40, off));

@@ -61,7 +61,7 @@ spears are over five apart. Where no wire can reach you, or with one still in yo
 - *(Ruling)* A wall leaves a way to see it and turn: its current waits, 2.5 s at most, while a ship is within 1.4 s of crossing it at the speed it flies. Every rod stands clear of the fort's hull. Four rods of 45 hull; a
   bastion's cradles take 20 s to fill, and with all three empty there is no wall.
 - *(Ruling)* In the lane its attacks are the arcs and the pulse, in place of the bolts, walls and balls. Under the bubble but over or under the ring, it is the round and the pulse.
-- *(Ruling)* Past 480 from its middle, where it starts to drift after you, bolts come two at once in every phase, a chain comes with two bolts after it, a dart, and a surge that would not reach you (587), is a run of three bolts, and the bubble turns more aside: its share falls from 75% there to 30% of that at 580. Far off is no place to rest.
+- *(Ruling)* Past 480 from its middle, where it starts to drift after you, bolts come three in a row, 0.9 s apart, in every phase, for a dart's turn and for a surge's that would not reach you (587) too, a chain comes with two bolts after it, and the bubble turns more aside: its share falls from 75% there to a quarter of that at 580. Far off is no place to rest.
 - *(Ruling)* Its ring spinning up stops what is thrown outside; the arcs and the pulse go on, since the surge does not reach the lane.
 - *(Ruling)* The furnace swells for whoever it can see in the bubble: a cloak keeps it quiet. Out of the bubble it runs down as it ran up.
 
@@ -72,7 +72,7 @@ No order, no weapon and no place is needed; each only makes it quicker.
 - **Outside, coils never**: shots through the bubble do 75% to its hull (it was 45%, then 72%; see Built, 5 and §8), evenly more with each coil lost, and always hurt. Where the ship that fired is decides it, wingmen too.
 - **Outside, coils first**: each coil lost weakens the bubble and quiets the bolts from its bastion; the last bursts it.
 - **Inside**: shots do full from the start, and the arcs are at you.
-- **Staying far off must not pay**: the bolts outreach every gun and come in twos there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all for a stock ship, and slower than from closer outside for a fully upgraded one.
+- **Staying far off must not pay**: the bolts outreach every gun and come in threes there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all for a stock ship, and slower than from closer outside for a fully upgraded one.
 - **Hanging back while the squad fights** must not win either: one in four is all they draw.
 
 # 4. What is said and heard
@@ -130,7 +130,7 @@ it has, be creative whilst being realistic."
 | **Thunderhead** (its ultimate) | everyone | Its ring stops and it lets go all its gas: in 3 s a cloud is out to 840 all round. Eleven strikes run through the cloud, from 1.15 s apart to 0.6, each laid 1.35 to 1 s before in glowing gas, with forks and a second beside it: 15. Then the great one, out of the fort in every direction, a sheaf of its ways round you: follows you 1.1 s, holds still 1.6 s: 32 | Fly between the paths; the calm eye, within 285 of its middle, under its spear guns and its pulse; out past the edge; or break coils: each one gone takes its turns with it, and with none the great one does 0.4 of its harm |
 
 - *(Ruling)* The wall, the surge and all it had come from its first stage; the second adds the chain, the third the Thunderhead and darts in pairs.
-- **Spent**: after the great strike its bubble is down and it throws nothing for 6 s: fire lands whole from within 480 of its middle, and past that all but what the clearing cloud turns aside, down to 30% at 580.
+- **Spent**: after the great strike its bubble is down and it throws nothing for 6 s: fire from anywhere lands whole.
 - While the cloud hangs, fire from outside the bubble does three tenths of what it would; from the eye, under the bubble, all of it. It is never shut to you.
 - It comes as the hull falls to 1/3, and once more at 1/8. Nothing else of its round comes while it lasts; walls let go.
 - One in four of its strikes is meant for a wingman; any of them hits whoever is in its way.
