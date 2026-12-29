@@ -32,7 +32,6 @@ export const BASE_SHIP_HULL = 0.45;
 export const PRESS_SHY = 1.33;
 /** Every third of them never goes for a foe further than this from the tower. */
 export const KEEPS = 500;
-const BY_TOWER = Object.freeze({ x: 0, z: 0, r: KEEPS });
 /**
  * An outpost's ships: what each of its levels has, `[ship, at what level]`, each on its pad; how many of all four outposts' fly at once; and how far from its outpost
  * one still goes for a foe: the air round its own hill, never that over a landing ground or the town.
@@ -49,8 +48,6 @@ export const UP_MOST = 8;
  * second of a pair behind and beside the first.
  */
 const BEAT = Object.freeze({ out: [150, 390], high: [LEVEL + 90, LEVEL + 210], there: 70 }), BESIDE = Object.freeze([26, 5, 24]);
-/** Whom it circles: the town, unless it has a `home` of its own. */
-const HOME = Object.freeze({ x: 0, z: 0, beat: BEAT });
 /** Where the Beacon's come in: this far out from the tower and high, this far round it from you (radians) and apart. */
 const COME = Object.freeze({ out: 300, high: LEVEL + 230, off: 0.5, apart: 38 });
 /** What the Beacon brings, in turn. */
@@ -167,12 +164,13 @@ function offDuty(w, e, sim) {
 const pull = (w, e) => (w.firstFor === 'cruiser' && e.mount?.host.errand ? (e === errandGun(e.mount.host) ? FIRST_FOR.gun : FIRST_FOR.cruiser) : w.firstFor === 'dropship' && e.landing ? FIRST_FOR.dropship : 1);
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it does not count as within `most`. */
 function far(w, e, sim, most = Infinity) {
+  if (e.friendly) return Infinity; // (first, though `fair` asks it too: two in three over your base are its own guns)
   const as = e.flight.position.distanceTo(w.flight.position) * pull(w, e); // (weighed before `most` is: that is what another weighed)
-  if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && !w.withYou && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || offDuty(w, e, sim)) return Infinity;
+  if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && !w.withYou && hypot2(e.flight.position.x - w.keeps.about.x, e.flight.position.z - w.keeps.about.z) > w.keeps.within) || offDuty(w, e, sim)) return Infinity;
   return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? as * CROWD : as;
 }
 
-/** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by a place, `{ x, z, r }`, within `r` of that; or whoever its duty lets it, see shareDuties); with none, round the town, its outpost or the place it guards, or beside you. */
+/** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by a place, `{ about, within }`, no further than that from it on the map; or whoever its duty lets it, see shareDuties); with none, round the town, its outpost or the place it guards, or beside you. */
 export function baseThink(w, sim) {
   const m = w.mind;
   const foe = nearestFoe(m.foe, sim.enemies, w, far, sim);
@@ -189,7 +187,8 @@ export function baseThink(w, sim) {
       const n = w.beats = (w.beats ?? 0) + 1, some = (k) => { const v = Math.sin(w.beat * 12.99 + n * 78.23 + k * 37.7) * 43758.5453; return v - Math.floor(v); };
       if (w.home?.next) w.home.next(w, n, some, w.post);
       else {
-        const { x, z, beat } = w.home ?? HOME, p = w.flight.position, a = Math.atan2(p.z - z, p.x - x) + (w.beat % 4 < 2 ? 1 : -1) * (0.7 + 1.5 * some(1)), out = beat.out[0] + (beat.out[1] - beat.out[0]) * some(2);
+        const x = w.home ? w.home.x : 0, z = w.home ? w.home.z : 0, beat = w.home ? w.home.beat : BEAT; // (the town, unless it has a home of its own)
+        const p = w.flight.position, a = Math.atan2(p.z - z, p.x - x) + (w.beat % 4 < 2 ? 1 : -1) * (0.7 + 1.5 * some(1)), out = beat.out[0] + (beat.out[1] - beat.out[0]) * some(2);
         w.post.set(x + Math.cos(a) * out, beat.high[0] + (beat.high[1] - beat.high[0]) * some(3), z + Math.sin(a) * out);
       }
     }
@@ -227,7 +226,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
 
   /** `w` one of the base's from now on, the `n`th there has been. */
   function enrol(w, n) {
-    w.keeps = n % 3 === 2 ? BY_TOWER : null;
+    w.keeps = n % 3 === 2 ? { about: new Vector3(), within: KEEPS } : null;
     w.beat = n;
     ids.add(w.id);
     ships.push(w);
@@ -265,7 +264,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
   function postShip(o, at, to) {
     const { o: { id, x, z, top }, i, n } = o, { look, loadout } = drawnAs(padLook(padOf(id, n)), o.level);
     o.w = enrol(ship({ ship: o.ship, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.ship].hull * TOUGH[o.level - 1], ofBase: true }, at, to, true), POST_BEATS + 2 * i + n);
-    return Object.assign(o.w, { pressShy: PRESS_SHY, keeps: { x, z, r: POST_KEEPS }, home: { x, z, beat: { out: POST_BEAT.out, high: POST_BEAT.high.map((h) => top + h) } } });
+    return Object.assign(o.w, { pressShy: PRESS_SHY, keeps: { about: new Vector3(x, 0, z), within: POST_KEEPS }, home: { x, z, beat: { out: POST_BEAT.out, high: POST_BEAT.high.map((h) => top + h) } } });
   }
   /** What sets out from its pad: straight up, then along its outpost's strip and off the hill. */
   function rise(o) {

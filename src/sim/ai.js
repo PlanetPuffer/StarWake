@@ -1807,8 +1807,11 @@ export function aiGuns(ship, sim, dt) {
   return ship.stun <= 0 && !arriving(ship) && guns(ship, sim, dt);
 }
 
-/** A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. */
-const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
+/**
+ * A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. (`still` is read by nobody. It keeps this off the
+ * layout of every other ship's controls: those have fractions where this has whole numbers, which outdates it, and what reads them would be compiled anew all through a fight; see tests/tools/stepcost.mjs --loops.)
+ */
+const HOLD = Object.freeze({ still: true, pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its mounted guns: each along its own barrel
 const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
 
@@ -3048,9 +3051,17 @@ export function pullUp(ship, sim, c, { params, goal, floats = false, way = null 
   const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
   const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
   const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
-  const low = pathLow(ship, terrain, ahead, _c);
-  const found = sim.time < out.found && low > f.velocity.length() * CLEAR_FOR;
-  if (!found && (low < reach || (ahead < LOOK_AHEAD && pathLow(ship, terrain, LOOK_AHEAD, _escAt) < reach))) {
+  // Its path's least gap is only asked whether it is under these three. Where what it is surely over says so, with how high it flies now, its path is not looked at.
+  const sure = surelyOver(ship, terrain), rests = sim.time < out.found, far = f.velocity.length() * CLEAR_FOR;
+  let low = sure;
+  if (sure < clear) low = pathLow(ship, terrain, ahead, _c);
+  else if (sure < reach) {
+    const now = f.position.y - terrain.surfaceAt(f.position.x, f.position.z) - ship.radius;
+    if (now >= reach || (rests && sure <= far && now > far)) low = pathLow(ship, terrain, ahead, _c);
+    else if (rests && sure <= far) low = now;
+  }
+  const found = rests && low > far;
+  if (!found && (low < reach || (ahead < LOOK_AHEAD && sure < reach && pathLow(ship, terrain, LOOK_AHEAD, _escAt) < reach))) {
     if (mustEscape(ship, sim, c, params, floats, throttle, way)) {
       out.until = sim.time + ESCAPE_HOLD; // held a moment, so it never flickers between its course and its climb
       out.dir.copy(_escDir);
@@ -3081,6 +3092,12 @@ function pathLow(ship, terrain, ahead, out) {
     }
   }
   return low;
+}
+
+/** What `ship`'s gap over the surface on its straight path for LOOK_AHEAD is no less than: its lowest there over the highest thing in the box that path lies in. */
+function surelyOver({ flight: { position: p, velocity: v }, radius }, terrain) {
+  const x = p.x + v.x * LOOK_AHEAD, z = p.z + v.z * LOOK_AHEAD;
+  return Math.min(p.y, p.y + v.y * LOOK_AHEAD) - radius - terrain.highestIn(Math.min(p.x, x) - 0.1, Math.min(p.z, z) - 0.1, Math.max(p.x, x) + 0.1, Math.max(p.z, z) + 0.1) - 0.1; // (0.1: over any rounding)
 }
 
 const _escape = createFlightState();
@@ -3136,7 +3153,7 @@ const climbAlong = (way, climb, out) => out.copy(way).multiplyScalar(Math.cos(cl
  * `stepAtmosphere`, with its flight numbers `params`), flying controls `hold` for ESCAPE_REACT (none: from now; its boost
  * as they ask), then for `dir` (a fixed world direction, its wings levelled to the sky, no boost) for ESCAPE_TIME,
  * its `throttle` held throughout, in steps of ESCAPE_STEP. It stops at the first point under `floor`, which it leaves in _escAt; and, after
- * `hold`, as soon as no point to come can be under it: so high over the highest thing there is that flown straight down for all the
+ * `hold`, as soon as no point to come can be under it: so high over the highest thing there is, or that it can come to from there, that flown straight down for all the
  * time left, no faster than it flies or its engines or its fall take it, it would keep that gap (the least told is then of the points before).
  */
 function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = null) {
@@ -3146,8 +3163,8 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
   e.quaternion.copy(f.quaternion);
   e.spin.copy(f.spin);
   e.throttle = f.throttle; e.boost = f.boost; e.boosting = f.boosting; e.boostLatch = f.boostLatch; e.refillTimer = f.refillTimer; e.knock = f.knock; e.knockMax = f.knockMax;
-  const over = hold ? terrain.highest + ship.radius + floor + 1 : Infinity, top = Math.max(params.minSpeed, params.maxSpeed), falls = Math.max(0, ATMOSPHERE.gravity - params.accel);
-  let low = Infinity;
+  const more = ship.radius + floor + 1, top = Math.max(params.minSpeed, params.maxSpeed), falls = Math.max(0, ATMOSPHERE.gravity - params.accel);
+  let low = Infinity, over = hold ? terrain.highest + more : Infinity, looked = !hold;
   _escC.throttle = throttle;
   for (let t = ESCAPE_STEP; t <= wait + ESCAPE_TIME + 1e-9; t += ESCAPE_STEP) {
     const held = t <= wait + 1e-9;
@@ -3164,8 +3181,13 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
       _escAt.copy(e.position);
       return low;
     }
-    const left = wait + ESCAPE_TIME - t;
-    if (!held && e.position.y - over > (Math.max(top, e.velocity.length()) + falls * left) * left) return low;
+    if (held) continue;
+    const left = wait + ESCAPE_TIME - t, most = (Math.max(top, e.velocity.length()) + falls * left) * left;
+    if (!looked) { // …the highest it can come to at all, from here on
+      looked = true;
+      over = Math.min(over, terrain.highestIn(e.position.x - most, e.position.z - most, e.position.x + most, e.position.z + most) + more);
+    }
+    if (e.position.y - over > most) return low;
   }
   return low;
 }

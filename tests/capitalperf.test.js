@@ -10,7 +10,7 @@
 // STACKED_MARGIN. `npm run bench` prints every boss sector's time and these.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, RAID_BENCH_OFF, benchHeld, bossFight, held, capitalRaid, capitalSector, cruiserSector, yardstick, yourSquadron } from './benchkit.js';
+import { BUSIEST_BOSS, RAID_BENCH_OFF, benchHeld, busiestFight, held, capitalRaid, capitalSector, cruiserSector, yardstick, yourSquadron } from './benchkit.js';
 
 const CAPITAL_MARGIN = 0.15; // a capital sector: at most 15% over the busiest boss sector
 const ADDED_SHARE = 0.5;     // the capital's own cost in it: under half the busiest boss sector's whole step (it adds 2 to 30%)
@@ -48,7 +48,7 @@ test(`a capital raid, the Meridian's or the Bastion's, with every part and its f
 });
 
 test(`the Meridian, or the Bastion, added to the ${BUSIEST_BOSS}'s fight costs it under ${STACKED_MARGIN * 100}%`, () => {
-  benchHeld([() => bossFight(BUSIEST_BOSS), () => bossFight(BUSIEST_BOSS, { capital: 'meridian' }), () => bossFight(BUSIEST_BOSS, { capital: 'bastion' })], ({ ms: [alone, meridian, bastion] }) => {
+  benchHeld([() => busiestFight(), () => busiestFight({ capital: 'meridian' }), () => busiestFight({ capital: 'bastion' })], ({ ms: [alone, meridian, bastion] }) => {
     for (const [name, stacked] of [['the Meridian', meridian], ['the Bastion', bastion]]) held(`${name} added to the boss's fight`, stacked / alone, 1 + STACKED_MARGIN, `${stacked.toFixed(3)} ms a step against ${alone.toFixed(3)}`);
   });
 });
