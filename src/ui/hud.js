@@ -69,7 +69,7 @@ import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
 import { menaces } from '../sim/prismfight.js';
 import { isGuarded } from '../sim/stages.js';
-import { goneDark, justJumped, onYourTail, scannedAt } from '../sim/ghostfight.js';
+import { comesOutAt, goneDark, justJumped, onYourTail, scannedAt } from '../sim/ghostfight.js';
 import { soundFor } from '../sim/organfront.js';
 import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
@@ -2041,18 +2041,18 @@ export function createHud(root) {
         const e = enemies[i] ?? sim.boss;
         const scan = scanning ? scanMark(e) : null;
         if (e === sim.courier || e.claim?.hauled || (!scan && (riding(e) || e.grounded || e.hidden || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks; what the Crescent hauls is found by its arrow
-        const arrow = arrows[shown++];
-        const at = view.poseOf(e).position;
+        const arrow = arrows[shown++], as = e.falseOf ?? e; // a false ghost's is the Ghost's
+        const light = scan ? null : comesOutAt(e), at = light ?? view.poseOf(e).position; // one about to jump: where its light is
         const s = projectToScreen(at, camera, width, height);
         const seen = onScreen(s, width, height);
-        if (!seen && (scan || at.distanceTo(me.position) < arrowRange(e)) && p.alive) {
+        if (!seen && (scan || at.distanceTo(me.position) < arrowRange(as)) && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
           tint(arrow, markOf(e, sim));
-          arrow.classList.toggle('arrow-danger', dangerous(e));
+          arrow.classList.toggle('arrow-danger', dangerous(as));
           arrow.classList.toggle('arrow-warned', e === warned);
-          arrow.classList.toggle('arrow-boss', e === sim.boss);
-          arrow.classList.toggle('arrow-tail', onYourTail(e) || justJumped(e, sim.time) || windingUp(e));
+          arrow.classList.toggle('arrow-boss', as === sim.boss);
+          arrow.classList.toggle('arrow-tail', onYourTail(as) || light !== null || justJumped(as, sim.time) || windingUp(as));
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
           arrow.style.display = 'none';

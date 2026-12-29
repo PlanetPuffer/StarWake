@@ -179,6 +179,7 @@ import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
+import { endFalses, stepFalses } from './ghostfalse.js';
 import { GHOST_PILOT, GHOST_TEARS, breakVeil, fireGhost, noteGhostHit, outOfPhase } from './ghostfight.js';
 import { stepSound } from './organfight.js';
 import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
@@ -327,6 +328,7 @@ export const FIN_NIP = 4;
 const FIN_GAP = 1.5;           // …touching: this close to the hull
 /** The warp gate opens this far from the player, with this radius, and this far clear of rocks and hulks. */
 export const GATE_AHEAD = 400;
+const FALSE_SHOTS = 160; // a Ghost's false ghosts have no more shots in the air
 export const GATE_RADIUS = 30;
 export const GATE_CLEAR = 60;
 /**
@@ -343,7 +345,7 @@ export const POINTS = Object.freeze({
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, fieldgun: 275, repairrig: 300, smokegun: 275,
   vehicle: 300, // an attacker's on your base's ground
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, marker: 100, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 150, anvil: 300, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, falseghost: 0, marker: 100, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 150, anvil: 300, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -1314,6 +1316,7 @@ export function createSim({
     station: null, // a defend's station (see standStation), your side's: never in `enemies`, `wing` or `capitals`
     killScore: 0, // the score this sector's kills have earned, yours and the wing's (what a lost objective cuts)
     projectiles: createProjectiles(MAX_PROJECTILES),
+    falseShots: null, // what a Ghost's false ghosts have fired (ghostfalse.js), once any has: they are drawn, and nothing here ever meets them
     ordnance: createOrdnance(MAX_ORDNANCE),
     lines: [], // the line shots in the air (see lineshot.js)
     cloud: createCloud(), // an Ovarch's acid (see cloud.js)
@@ -6444,6 +6447,7 @@ export function createSim({
     if (boss.role === 'greatgate') sim.gateWreck = breakOpen(boss, gateIo);
     for (const e of sim.enemies) if (e.role === 'stormrod' || e.onStrip?.host === boss) destroy(e, null); // what stands on its deck burns with it
     if (boss.role === 'organ') guardsEnd(boss);
+    if (boss.role === 'ghost') endFalses(boss, falseIo.gone);
     sim.boss = null;
     callout('bossDown', voices(), { enemy: boss });
   }
@@ -6492,6 +6496,7 @@ export function createSim({
     if (ship.sat && !(ship = rivalSat.struck(hitPos))) return; // on its hull: what stands nearest of what it is broken by takes it
     if (ship.onStrip?.host === sim.crescent && sim.crescent) amount *= IN_THE_GATE;
     if (sim.crescent && (ship === sim.crescent || ship.mount?.host === sim.crescent) && isSpent(sim.crescent)) amount *= CHARGE.opens;
+    if (ship.falseOf) return void falseIo.gone(ship, 'torn');
     if (BY_ITSELF.has(source) && !pack.mayHit(ship)) return; // nothing that fires by itself takes a challenge, quarter or one on one from you
     if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
       sim.hurtYou.by = source;
@@ -9660,6 +9665,26 @@ export function createSim({
   const forMate = (ship, attack) => meantFor(mateOf(ship, attack));
 
   let rodPlan = null; // every rod's of a Storm Fort's walls (stormwall.js)
+  /** What a Ghost's false ghosts need of the world (ghostfalse.js). */
+  const falseIo = {
+    falseShots: () => (sim.falseShots ??= createProjectiles(FALSE_SHOTS)),
+    addFalse(ghost, pos) {
+      const { flight, class: under, hull } = ROLE_STATS.falseghost;
+      const f = makeShip('falseghost', ghost.plan, ghost.palette, flight, createDamageable({ hull }), pos, ghost.flight.quaternion.clone(), { side: ghost.side, class: under, fenced: ghost.fenced });
+      Object.assign(f, { wave: null, falseOf: ghost });
+      sim.enemies.push(f);
+      emit({ type: 'spawn', ship: f });
+      return f;
+    },
+    /** No kill, no wreck and no pay: it is only seen no more. */
+    gone(f, what) {
+      f.alive = false;
+      f.torn = what === 'torn';
+      emit({ type: 'ghost', what, id: f.id, pos: f.flight.position.clone() });
+      emit({ type: 'despawn', id: f.id });
+    },
+  };
+
   /** What a Storm Fort's attacks need of the world (stormfortfight.js stepStorm). */
   const stormIo = {
     each(fn) {
@@ -9837,7 +9862,7 @@ export function createSim({
       const prey = sideQuarry(ship, sim) ?? player;
       if (player.alive) fireArsenal(ship, sim, { emit, forMate: (attack) => forMate(ship, attack), prey: prey === player && player.unseen ? null : prey, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship) });
     },
-    ghost: (ship) => fireGhost(ship, { sim, emit, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship), voice: voiceOf(ship), mine: { ...hunting(ENEMY_MINE), blast: ENEMY_MINE.blast, fuse: ENEMY_MINE.fuse, arm: ENEMY_MINE.arm }, flares: throwFlares, clear: (s, p) => landsClear(s.flight.position, p, s.radius), near: oursNear, leap }),
+    ghost: (ship) => fireGhost(ship, { sim, emit, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship), voice: voiceOf(ship), mine: { ...hunting(ENEMY_MINE), blast: ENEMY_MINE.blast, fuse: ENEMY_MINE.fuse, arm: ENEMY_MINE.arm }, flares: throwFlares, clear: (s, p) => landsClear(s.flight.position, p, s.radius), near: oursNear, leap, ...falseIo }),
     lob: lobMine,
     siege: lobSiege,
     popShot: firePopup,
@@ -12845,6 +12870,10 @@ export function createSim({
     }
     for (const e of foesOf(owner)) {
       if (!e.alive || isShut(e) || shipGap(e, c, 0) > st.radius || fireStop(owner, null, c, e.flight.position)) continue; // nor does it reach under a dome, nor a part shut away
+      if (e.falseOf) { // torn, as by any hit
+        falseIo.gone(e, 'torn');
+        continue;
+      }
       REVEALS[e.role]?.(e, owner);
       if (e.role === 'ghost') breakVeil(e);
       e.dmg.shield = 0;
@@ -13434,6 +13463,7 @@ export function createSim({
     stepCloud(dt);
     stepSpores(dt);
     for (const e of sim.enemies) if (e.parts) turnParts(e, dt);
+    if (sim.boss?.role === 'ghost') stepFalses(sim.boss, dt, falseIo);
     if (sim.boss?.role === 'devilfish') standRay(sim.boss);
     if (sim.boss?.role === 'greatgate') layGate(sim.boss);
     for (const e of sim.enemies) if (riding(e)) pin(e);
@@ -13512,6 +13542,7 @@ export function createSim({
     }
     stepFalling(dt);
     sim.projectiles.step(dt);
+    sim.falseShots?.step(dt);
     stepBarrier(sim.projectiles); // a barrier stops what met it, before it can land
     pack.soakBolts();
     soakBolts();

@@ -104,9 +104,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
-- `node tests/tools/ghostjumps.mjs [--sector 5,8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--hands] [--both]`:
-  how often a Ghost jumps in a fight, how often that is broken or it lacks the boost, and how long the fight lasts with its jump
-  and without (`--both`), for a change to its numbers (see that file).
+- `node tests/tools/ghostjumps.mjs [--sector 5,8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--triple '{"ends":4}'] [--hands] [--both]`:
+  how often a Ghost jumps in a fight, alone and three running, how often one is broken, how often it comes out of the dark as three, and how long
+  the fight lasts with its jumps and without (`--both`), for a change to its numbers (see that file).
 - `node tests/tools/stormfight.mjs [--pilots ace,strafer,far] [--sectors 5,8,12] [--rounds 2]`: what each of a Storm Fort's attacks takes
   off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes (see that file).
 - `node tests/tools/organfight.mjs <held|ships> [--sectors 6,8] [--seeds 1-20] [--ships all|a,b] [--misses 0,0.25,never] [--root <checkout>]`: what each part of

@@ -421,6 +421,7 @@ export function catalogue() {
     run('Warnings', 'A Ghost on your tail', 'It is behind you, close', 5, 0.6, 'ghostBehind'),
     twice('Warnings', 'A Ghost’s nose guns warming', 'It is behind you and about to fire', 'ghostWarms'),
     twice('Warnings', 'A Ghost overshooting you', 'You shook it off, and it goes by you', 'ghostPasses'),
+    twice('Blasts and kills', 'A false ghost tears', 'Any shot hits one of the two that come out of the dark beside a Ghost', 'ghostTears'),
     twice('Blasts and kills', 'A Ghost forced out of the dark', 'You hit it hard enough while it cannot be seen', 'ghostForced'),
     twice('Blasts and kills', 'A Ghost’s end', 'You shoot it down', 'ghostEnds'),
     twice('Warnings', 'An airfield scrambling', 'You come within 400 of one, or hit it, on a planet', 'airfieldScramble'),
