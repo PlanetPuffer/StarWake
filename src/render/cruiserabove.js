@@ -1,5 +1,5 @@
 // Their cruiser over your base, as the ground sees it (sim/cruiserabove.js; the home-planet design's §14.1): the game's own model (cruiser.js), far off
-// over the horizon and in front of the clouds, larger than it would really look, so that it is known by its shape; its colours taken towards the sky's by day, its
+// over the horizon and in front of the clouds, larger than it would really look, so that it is known by its shape; pale through the air it is seen by (base/farair.js), its
 // windows and lamps lit by night. Its gun gathers light; its marker hangs over what it will hit, in a cone of light, over a ring that a second one closes on; then the
 // Bombard's shell burns down through the cloud, or the Vigil's light stands on its mark. All of it is made with the view and stands in it from the first, and is drawn once while that is made ready.
 import * as THREE from 'three';
@@ -8,17 +8,18 @@ import { LAMP_AT, DRAW_MARKER, MARKER_PAINTS, MARKER_UNIT } from '../gen/shipkit
 import { createKit, SLOTS } from '../gen/shipkit/kit.js';
 import { UNIT, drawnAs, errandPlan } from '../gen/cruiserplan.js';
 import { ABOVE, domeOver } from '../sim/cruiserabove.js';
+import { throughAir } from './base/farair.js';
 import { LAMPS } from './base/skin.js';
 import { createCruiser } from './cruiser.js';
 
 /** It is drawn `times` its size where it stands (ABOVE); it comes up over the horizon in `comes` s from `low` radians over level, `off` times as far, and goes so again. */
-const STANDS = Object.freeze({ times: 4.4, comes: 15, low: 0.03, off: 1.7 });
-/** By design: its light, that of its fire, where its gun ends (its own units), how wide its light gathers, how far it lies off square to the base, and how it swings on to its mark; its hull's colour in the day's air. */
+const STANDS = Object.freeze({ times: 2.6, comes: 15, low: 0.03, off: 1.7 });
+/** By design: its light, that of its fire, where its gun ends (its own units), how wide its light gathers, how far it lies off square to the base, and how it swings on to its mark. */
 const LOOKS = Object.freeze({
-  bombard: { light: 0xffa040, muzzle: [0, 3.5, -183], wide: 210, lies: 1.35, swings: 1.1, flash: 150, air: 0x9db4c6, fill: 0.16 },
-  vigil: { light: 0x9fdcff, muzzle: [0, -44, -46], wide: 280, lies: 1.2, swings: 0, flash: 80, air: 0xb4c6d4, fill: 0.22 },
+  bombard: { light: 0xffa040, muzzle: [0, 3.5, -183], wide: 150, lies: 1.35, swings: 1.1, flash: 150, fill: 0.16 },
+  vigil: { light: 0x9fdcff, muzzle: [0, -44, -46], wide: 190, lies: 1.2, swings: 0, flash: 80, fill: 0.22 },
 });
-const NIGHT_AIR = new THREE.Color(0x2a3850), HAZE = Object.freeze([0.3, 0.18]); // …by night; and how much of it is seen in its paint, by day and by night
+const NIGHT_SMOKE = new THREE.Color(0x2a3850); // what the smoke of a hit is taken toward by night
 const LIT = Object.freeze({ uWindow: [0.95, 2], uLamp: [1.6, 2.6], uFire: [1.3, 2] }); // its own lights, by day and by night
 const BURNS = 1.7;              // s the Vigil's light stands on its mark
 const BLAST = 1.5, SHOCK = 2.4; // s the flash of a hit lasts, and the ring that runs out from it with the earth it throws up
@@ -93,7 +94,7 @@ export function createCruiserAboveView(sim, root, effects, meshOf) {
   const { above, by } = sim.baseFight, look = LOOKS[above.design], group = new THREE.Group();
   group.name = 'cruiser above';
   root.add(group);
-  const cruiser = createCruiser(drawnAs(errandPlan(above.design))), { object, u } = cruiser, paints = u.uPaint.value.map((c) => c.clone()), air = new THREE.Color(look.air), haze = new THREE.Color(), fill = u.uFill.value;
+  const cruiser = createCruiser(drawnAs(errandPlan(above.design))), { object, u } = cruiser, air = throughAir(cruiser.hull.material), fill = u.uFill.value;
   let lamps = -1;
   object.scale.setScalar(1e-6);
   object.traverse((m) => { if (m.isMesh) { m.material.fog = false; m.renderOrder = -0.5; m.frustumCulled = false; } }); // (over the clouds, which lie nearer)
@@ -117,7 +118,7 @@ export function createCruiserAboveView(sim, root, effects, meshOf) {
     m.userData.wide = wide;
     return m;
   };
-  const gathers = light('gathers', quad, 1, look.wide), hole = light('hole', quad, 1, 330), head = light('head', quad, 1, 62), flash = light('flash', quad, 3, look.flash);
+  const gathers = light('gathers', quad, 1, look.wide), hole = light('hole', quad, 1, 220), head = light('head', quad, 1, 62), flash = light('flash', quad, 3, look.flash);
   const cone = light('cone', new THREE.CylinderGeometry(0.06, 1, 1, 40, 1, true).translate(0, -0.5, 0)), ring = light('ring', laid, 2), shock = light('shock', laid, 2);
   const tail = light('tail', new THREE.CylinderGeometry(1, 0.05, 1, 16, 1, true).translate(0, 0.5, 0).rotateX(Math.PI)), beam = light('beam', tube), halo = light('halo', tube);
   beam.material.uniforms.uColor.value.lerp(new THREE.Color(1, 1, 1), 0.4);
@@ -161,11 +162,10 @@ export function createCruiserAboveView(sim, root, effects, meshOf) {
     const n = LAMPS.value;
     if (Math.abs(n - lamps) < 0.01) return;
     lamps = n;
-    haze.copy(air).lerp(NIGHT_AIR, n);
-    paints.forEach((c, i) => u.uPaint.value[i].copy(c).lerp(haze, HAZE[0] + (HAZE[1] - HAZE[0]) * n));
+    air.hour(n);
     u.uFill.value = (fill + look.fill) * (1 + 0.4 * n);
     for (const [name, [day, night]] of Object.entries(LIT)) u[name].value = day + (night - day) * n;
-    smoke.material.uniforms.uColor.value.setHex(0x4a4440).lerp(NIGHT_AIR, 0.6 * n);
+    smoke.material.uniforms.uColor.value.setHex(0x4a4440).lerp(NIGHT_SMOKE, 0.6 * n);
   }
   /** Where it is, come so far (0 to 1), its gun swung so far on to `to`. */
   function stand(came, swung, to, time) {

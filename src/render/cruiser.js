@@ -231,7 +231,7 @@ export function createCruiser(design, { paints = {} } = {}) {
   }
 
   return {
-    design, plan, object, state, pose, fires, u,
+    design, plan, object, hull, state, pose, fires, u,
     get draws() { return object.children.filter((o) => o.visible).length; },
     get apart() { return pieces.length > 0; },
     hurt(name) {
