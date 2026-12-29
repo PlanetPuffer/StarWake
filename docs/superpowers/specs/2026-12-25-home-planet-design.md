@@ -1725,7 +1725,7 @@ Rulings:
 | Weak, usual, assault, 8 | 66, 78 of 96 | 39, 39% | 48, 55% | 5.1, 5.4 |
 | Weak, usual, assault, 12 | 91, 94 of 96 | 59, 60% | 79, 80% | 4.0, 4.4 |
 
-Of 24, everything built holds alone 19.8 assaults before and 19.1 now, 10.5 sieges and 10. The weak pilot at 8 and 12 over 288 fights each: 495 won of 576 before and 511 now, 4.3 and 4.5 things broken in one won (skipping breaks 3.8; one more is the most). Nothing of a tank's was tuned: neither its damage nor its rest.
+Of 24, everything built holds alone 19.8 assaults before and 19.1 now, 11.4 sieges and 11.3 (224 of them each). The weak pilot at 8 and 12 over 288 fights each: 495 won of 576 before and 511 now, 4.3 and 4.5 things broken in one won (skipping breaks 3.8; one more is the most). Nothing of a tank's was tuned: neither its damage nor its rest.
 
 ## 14. Above and below at once: the cruiser over Cairn
 
