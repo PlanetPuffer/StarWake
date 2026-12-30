@@ -111,7 +111,7 @@ function postsOf({ role, theirs }, side, h) {
 export function symbolOf(card, side) {
   const symbol = pictureOf(card, side), { front } = card;
   if (!front) return symbol;
-  const words = FRONT_WORDS[front.role], posts = postsOf(front, side, symbol.h);
+  const words = FRONT_WORDS[front.role], posts = postsOf(front, front.hired ?? side, symbol.h);
   return { ...symbol, w: Math.max(symbol.w, 2 * Math.max(...posts.map((p) => Math.abs(p.x))) + POST.apart), kind: 'Front line', what: `${words[0].toUpperCase()}${words.slice(1)} · ${WORLD_NAMES[card.biome].replace(' world', '')}`, h: symbol.h + 4 * POST.under, pieces: [...symbol.pieces, ...posts] };
 }
 /** Your wing at work, `[w, h, pieces]`: attackers break over the front line, defenders stand abreast before a world of yours; past them the world they are flown over, and its boss. */

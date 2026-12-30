@@ -888,6 +888,7 @@ export function createSim({
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
   const onBase = surface && sector?.fight ? sector.fight : null, attack = onBase ?? overhead; // over your own base (see basefight.js), whose ground is its own: `{ by, base }`, the navy that attacks and the base as the save has it
   const front = surface && !attack && sector?.front ? sector.front : null; // two armies fight over this ground (see groundwar.js): `{ theirs, role, walker, forces, first }`, the navy yours is up against, who holds what, whether a great walker leads theirs (true, or its shape), and the armies in place of the usual ones (warforces.js)
+  const flies = front?.hired ?? ship.side; // whose side you and yours are on here: a pilot of no side is hired to a battle's navy (fronts.js), the ship as it is
   const groundRng = surface && sector && !attack && !front ? createRng(seed).fork('ground') : null;
   const home = Boolean(groundRng) && surface.biome === 'alien' && homeGround(sector.territory ?? null, ship.side); // a Bloom pilot's own ground (see landingforce.js)
   const overCloud = surface?.biome === GAS; // over a gas giant: its works carry what stands on the ground elsewhere (see gasgiant.js)
@@ -1093,7 +1094,7 @@ export function createSim({
       // (a fleet battle's ships of your capital, the Bloom's free creatures for a Bloom pilot; never for an unaligned
       // pilot, who has no side; a fenced one, a boss's, fights you whoever you fly for). You never target a friendly
       // NPC, your fire and your wing's pass it by, and it never comes for you (see foesOf, ai.js comesForYou).
-      friendly: !fenced && !hostile(side, ship.side),
+      friendly: !fenced && !hostile(side, flies),
       class: under, // what it is under its shield (see matchups.js), damage to it typed by it; null: untyped
       // A boss, its parts and adds, a ground target, a hostile satellite or a caller's pack: fenced off from the other
       // sides. No quarry is one, no other side's fire hurts it and its own hurts only your side, untyped; its toughness
@@ -1153,7 +1154,7 @@ export function createSim({
   }
 
   /** Your side, which you, your wing and the freighter are built on, with your class under the shield (see makeShip). */
-  const YOURS = Object.freeze({ side: ship.side, class: classFor(ship.side) });
+  const YOURS = Object.freeze({ side: flies, class: classFor(ship.side) });
 
   const territory = sector?.territory ?? null;
   const incursionPay = bloomHeld(territory) ? INCURSION_PAY : 1; // what a Bloom incursion's clear and capital pay over again
@@ -2882,9 +2883,9 @@ export function createSim({
         const ships = sim.spawnGroup(role, at, count, lookRotation(at, to, new Quaternion()), looks.int(0, 0xffffffff), { side, radius: ROLE_RADIUS[role][1] * WIDER });
         for (const e of ships) {
           e.salvo = SALVOS[e.role] ?? null;
-          e.ai.power = (side === ship.side ? OURS_FIRE * wingGrowth(sim.difficulty.damage) : sim.difficulty.damage);
+          e.ai.power = (side === flies ? OURS_FIRE * wingGrowth(sim.difficulty.damage) : sim.difficulty.damage);
           e.falls = true;
-          if (side === ship.side) e.dmg = createDamageable({ hull: e.dmg.hullMax * OURS_HULL, shield: e.dmg.shieldMax * OURS_HULL });
+          if (side === flies) e.dmg = createDamageable({ hull: e.dmg.hullMax * OURS_HULL, shield: e.dmg.shieldMax * OURS_HULL });
         }
         return ships;
       },
@@ -2896,7 +2897,7 @@ export function createSim({
         return (sim.walker = createWalker(miniIo('walker', theirs, null), beat, theirs, army));
       },
       strikes: walkerStrikes(),
-    }, { seed, sector: curve, yours: ship.side, theirs: front.theirs, role: front.role, field, forces: front.forces, first: front.first });
+    }, { seed, sector: curve, yours: flies, theirs: front.theirs, role: front.role, field, forces: front.forces, first: front.first });
   }
 
   /** What a great walker at the head of an army does to yours (see warwalker.js), its `core` the ship each comes from: `damage` on the ground within `blast`, `air` to whoever flies there. */
@@ -11824,7 +11825,7 @@ export function createSim({
       if (queue[0] !== next && queue[0]?.clump) sim.spawnTimer = Math.min(sim.spawnTimer, CLUMP_GAP); // a clump comes on its heels
     }
     // A claim noted on the wave's last kill is of the wave too (see noteClaim): it begins next step, in it.
-    const open = sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex && hostile(e.taken?.from ?? e.side, ship.side)) || claims.some((c) => c.wave === sim.waveIndex); // a ship on your side is never yours to clear; one your rider holds is still its own side's
+    const open = sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex && hostile(e.taken?.from ?? e.side, flies)) || claims.some((c) => c.wave === sim.waveIndex); // a ship on your side is never yours to clear; one your rider holds is still its own side's
     const held = finale && sim.waveIndex + 1 === sim.waveTotal && player.landing; // a sector is never cleared with you aboard (see landing.js): its finale waits
     if (queue.length === 0 && !open && !held) clearWave();
   }

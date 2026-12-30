@@ -137,7 +137,10 @@ function bossLine(card, sector) {
     const what = card.mix.kind === 'escort' ? `${CONVOY_SIZE} FREIGHTERS` : `THE ${CHARGE[card.mix.kind]}`;
     return { kind: 'stake', text: `${what} · ${scoreText(objectiveBonus(sector))} CREDITS AT STAKE` };
   }
-  if (card.front) return { kind: 'front', text: `FRONT LINE: ${FRONT_WORDS[card.front.role].toUpperCase()} · UP TO ${scoreText(frontPay(sector))} CREDITS` };
+  if (card.front) {
+    const { role, hired } = card.front, pays = hired ? `THE ${sideName(hired)} PAYS ` : '';
+    return { kind: 'front', text: `FRONT LINE: ${FRONT_WORDS[role].toUpperCase()} · ${pays}UP TO ${scoreText(frontPay(sector))} CREDITS` };
+  }
   if (!card.boss) return card.planet ? { kind: 'surface', text: 'NO BOSS · ENDS ON THE SURFACE' } : { kind: 'finale', text: 'NO BOSS · ELITE-LED FINAL WAVE' };
   return { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]} · ${scoreText(bossPay(card.boss, sector))} CREDITS` };
 }
