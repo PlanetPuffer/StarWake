@@ -4,6 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { HOMES, START_OPEN, STANDING, THROUGH, UNIT, planShore, shoreFaults } from '../src/gen/shore.js';
+import { LITTER } from '../src/gen/shipkit/litter.js';
+import { SHORE_KINDS } from '../src/gen/shipkit/shore.js';
+import { createKit } from '../src/gen/shipkit/kit.js';
 import { offLine } from '../src/gen/roguespace.js';
 import { BIOMES, SHORE, SHORE_SUN, SURFACE, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { ROGUE_SPACE, ROGUE_WORLD, planSector, shellOf } from '../src/gen/scene.js';
@@ -156,5 +159,19 @@ test('until its own fights are built the usual targets stand on it, none in a hu
 });
 
 test('every solid thing is one the drawing has, at its size', () => {
-  assert.ok(Object.values(STANDING).flat().every((s) => s.length === 4) && UNIT === 5);
+  const kinds = { ...LITTER, ...SHORE_KINDS };
+  for (const s of shores) for (const o of [...s.hulls, ...s.things]) assert.ok(kinds[o.name], `no drawing of a ${o.name}`);
+  for (const [name, balls] of Object.entries(STANDING)) { // every ball about what is drawn, and little drawn far outside them all
+    const { draw, unit } = kinds[name], k = createKit(), at = new Vector3();
+    draw(k);
+    const { position } = k.finish({}).attributes, near = balls.map(() => Infinity);
+    let out = 0;
+    for (let i = 0; i < position.count; i++) {
+      const off = balls.map(([x, y, z, r]) => at.fromBufferAttribute(position, i).multiplyScalar(unit / UNIT).distanceTo(new Vector3(x, y, z)) - r);
+      off.forEach((v, j) => { near[j] = Math.min(near[j], v); });
+      out = Math.max(out, Math.min(...off));
+    }
+    assert.ok(Math.max(...near) < 0.35, `${name}: a ball ${Math.max(...near).toFixed(1)} off all that is drawn`);
+    assert.ok(out < 4.2, `${name}: drawn ${out.toFixed(1)} outside its solids`);
+  }
 });
