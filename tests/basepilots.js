@@ -13,7 +13,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { GLIDE_TIME } from '../src/sim/dropships.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { POD_TIME } from '../src/sim/basepods.js';
+import { POD_TIME } from '../src/sim/podtime.js';
 import { DOWN_TO, OVER as PLANET } from '../src/sim/basespace.js';
 import { HEAVIES, MANY, ON_YOU } from '../src/sim/baseraiders.js';
 import { errandGun } from '../src/sim/cruiserwave.js';
@@ -250,7 +250,7 @@ function crossesNow(way, { baseFight: fight }, { since, trips }) {
   if (way === 'ground' || way === 'above') return since > 3 && Boolean(fight.inSpace) !== (way === 'above'); // (carried over by a turn in the fight: he goes back)
   if (way === 'up') return fight.inSpace && !above.cruiser && above.drops === 0 && left;
   if (way !== 'once') return false;
-  return trips === 0 ? Boolean(fight.above?.here) : trips === 1 && !above.cruiser && (left || above.drops > 0);
+  return trips === 0 ? Boolean((fight.above ?? fight.overhead)?.here) : trips === 1 && !above.cruiser && (left || above.drops > 0);
 }
 const CEILING = new Vector3(0, 1, 0);
 /** The controls that take a pilot to the other place, whoever he is: straight up, or straight at the planet. */

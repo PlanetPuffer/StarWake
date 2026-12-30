@@ -27,9 +27,9 @@ const _from = new Vector3(), _to = new Vector3(), _dir = new Vector3(), _p = { x
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /**
- * The packs on `ground` (basevehicles.js baseGround), at most `most` soldiers at once. `soldier(x, y, z, yaw)`: one made; `arms`, `clear` as createVehicles takes them; `rng` their own stream. `sent`: how many packs came before.
+ * The packs on `ground` (basevehicles.js baseGround), at most `most` soldiers at once. `soldier(x, y, z, yaw)`: one made; `arms`, `clear` as createVehicles takes them; `rng` their own stream. `own(n)`: the stream the `n`th draws its places on, if not that.
  */
-export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
+export function createPacks({ sim, soldier, arms, clear }, { ground, rng, own = null }) {
   const packs = [], list = [], { marks, closes, lane: laneOf } = ground;
   const garage = Boolean(ground.ways[0].garage), high = (x, z) => sim.terrain.surfaceAt(x, z);
   const whole = (pack) => pack.section?.alive ? pack.section : null;
@@ -46,7 +46,7 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
   const free = (pack, x, z) => openAt(x, z, BELL.half, garage) && (offWall(x, z) > WALL_HALF + BELL.half || (!whole(pack) && hypot2(x - pack.gap.x, z - pack.gap.z) < 16));
 
   /** Places for `n` of a pack about its own, `[across, along]` each, uneven and none beside another, one of them near the middle: never a row, never a ring. */
-  function clump(n) {
+  function clump(n, rng) {
     const out = [];
     for (let tries = 0, room = CLUMP.fewest; out.length < n; tries++) {
       const a = rng.range(0, 2 * Math.PI), r = out.length === 0 ? 0.3 * rng.next() : Math.sqrt(rng.next()), at = [CLUMP.wide * r * Math.cos(a), CLUMP.long * r * Math.sin(a)];
@@ -201,23 +201,43 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
     list,
     /** A pack of `n` begins at `spot`, the `k`th of them, on the way it stands beside. */
     begin(k, w, spot, n) {
-      const lane = measured(laneOf(w, 'tank', k % 2)), { points, breach, went } = lane;
+      const draw = own?.(k) ?? rng, lane = measured(laneOf(w, 'tank', k % 2)), { points, breach, went } = lane;
       let i = 0;
       points.forEach((p, j) => { if (j < breach && hypot2(p.x - spot.x, p.z - spot.z) < hypot2(points[i].x - spot.x, points[i].z - spot.z)) i = j; });
-      const pack = { n: k, lane, gap: points[breach], section: closes(lane.way), job: ground.jobOf('tank', k), far: went[i], end: went.at(-1), halt: rng.range(...HALTS), places: clump(n), bells: [], all: false, there: false, foe: null, until: -Infinity };
+      const pack = { n: k, lane, gap: points[breach], section: closes(lane.way), job: ground.jobOf('tank', k), far: went[i], end: went.at(-1), halt: draw.range(...HALTS), places: clump(n, draw), bells: [], all: false, there: false, foe: null, until: -Infinity };
       packs.push(pack);
       return pack;
     },
-    /** The next soldier of `pack` climbs out of the shell that stands at `from`; `last`: no more will. */
-    climbs(pack, from, last = false) {
-      const i = pack.bells.length, off = pack.places[i], yaw = rng.range(-Math.PI, Math.PI), ship = soldier(from.x, from.y, from.z, yaw);
-      const b = { ship, counts: 1, pack, off, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, steady: rng.chance(STEADY) };
+    /** The next soldier of `pack`, its `i`th, climbs out of the shell that stands at `from`; `last`: no more will. */
+    climbs(pack, from, last = false, i = pack.bells.length) {
+      const off = pack.places[i], yaw = rng.range(-Math.PI, Math.PI), ship = soldier(from.x, from.y, from.z, yaw);
+      const b = { ship, counts: 1, pack, off, i0: i, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, steady: rng.chance(STEADY) };
       ship.ai.hitBy = -1;
       ship.ai.shots = 0;
       pack.bells.push(b);
       list.push(b);
       if (last) pack.all = true;
-      return ship;
+      return b;
+    },
+    /** `pack` for the record of an attack fought above as well (podsboth.js), and its soldiers, `inside` more of them still in the shell; `now`: the sim's time. */
+    kept(pack, inside, now, share) {
+      const bells = pack.bells.flatMap((b) => (b.ship.alive ? [{ i: b.i0, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, at: b.climbs > 0 ? null : b.ship.flight.position.toArray(), stands: b.ship.atTower === undefined ? null : now - Math.max(b.ship.atTower, b.ship.spottedAt ?? -Infinity), counts: share }] : []));
+      for (let i = 0; i < inside; i++) bells.push({ i: pack.bells.length + i, hull: 1, at: null, stands: null, counts: share });
+      return { pack: { far: pack.far, halt: pack.halt, places: pack.places, there: pack.there }, squad: bells };
+    },
+    /** The `n`th pack, on way `w` from `spot`, as it was left (`from`, or null: it has come out whole since, `each` of them) `went` s ago: it has gone on as far as it would have; `now`: the sim's time. */
+    again(n, w, spot, each, { pack: from, squad, went }, now) {
+      const pack = this.begin(n, w, spot, each), all = squad ?? Array.from({ length: each }, (_, i) => ({ i, hull: 1, at: null, stands: null }));
+      Object.assign(pack, from, { all: true });
+      pack.far = Math.min(upTo(pack), pack.far + BELL.speed * went);
+      pack.there = pack.far >= pack.end;
+      for (const { i, hull, at, stands } of all) {
+        const [ax, az] = pack.places[i], p = placeOf(pack, { off: [ax, az], i: 0 }), stayed = at && went === 0, x = stayed ? at[0] : p.x, z = stayed ? at[2] : p.z, y = high(x, z) + BELL.over, b = this.climbs(pack, new Vector3(x, y, z), true, i);
+        b.climbs = 0;
+        b.ship.dmg.hull = b.ship.dmg.hullMax * hull;
+        if (stands !== null) b.ship.atTower = now - stands - went;
+      }
+      return pack;
     },
     /** No more of `pack` will come out. */
     ends(pack) { pack.all = true; },

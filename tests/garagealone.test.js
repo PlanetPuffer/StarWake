@@ -3,11 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { GARAGE } from '../src/gen/garageplan.js';
-import { drops, forceAt, groundGuard, guardOf, settleAlone } from '../src/sim/baseattack.js';
-import { beginBoth, settleBoth } from '../src/sim/baseboth.js';
+import { bothDrops, drops, forceAt, groundGuard, guardOf, settleAlone } from '../src/sim/baseattack.js';
+import { beginBoth, createGroundAlone, settleBoth } from '../src/sim/baseboth.js';
+import { PODS_ALONE, podOut, podsAlone, sideOf } from '../src/sim/podsboth.js';
 import { brokenIn, garageBegins, garageLine } from '../src/sim/base.js';
+import { COLUMNS } from '../src/sim/garageways.js';
 import { afterSquads, vehiclesGuard } from '../src/sim/garagealone.js';
-import { BASES, baseSim, withLoad } from './basefightkit.js';
+import { BASES, baseSim, crossed, withLoad } from './basefightkit.js';
 import { skippedAt } from './basepacekit.js';
 import { DT, controls } from './simkit.js';
 
@@ -64,4 +66,76 @@ test('a skipped attack costs as many vehicles as one that is flown, within a qua
     const { wrecks: lost } = skippedAt(withLoad(BASES.full, load), 8, size, 2000, { kind: 'ground' });
     assert.ok(Math.abs(lost - flown) <= Math.max(0.1, flown / 4), `${load}, ${size}: ${lost.toFixed(2)} skipped, ${flown} flown`);
   }
+});
+
+/** The ground of `base` left alone in the Bloom's attack above and below, by `seed`, `n` whole packs just down on it: its record `both`, what has `broken`, and `on(s)`, so many seconds more. */
+function packsOn(base, seed, n = 4) {
+  const both = beginBoth({ by: 'bloom', size: 'assault', base }, { seed, sector: 8 }), broken = [];
+  Object.assign(both, { rigs: {}, tower: 2 }); // (nobody mends the tower, and there is enough of it)
+  for (let i = 0; i < n; i++) Object.assign(podOut(both, 0, 'waits'), { at: 'down', hull: 0 });
+  const ground = createGroundAlone(both, { emit() {}, broken, withYou: () => [], lost() {} }, podsAlone(both));
+  return { both, broken, on(s) { for (let t = 0; t < s; t += DT) ground.step(DT); } };
+}
+const seeds = Array.from({ length: 40 }, (_, i) => i + 1), hulls = ({ garage }) => garage.cars.map((c) => c.hull);
+
+test('the Bloom\'s packs left alone take less of the tower and break less with the vehicles in their way, who are the worse for it; and each pack meets them once, as it gets in', () => {
+  const run = (b) => seeds.map((seed) => { const g = packsOn(b, seed); g.on(PODS_ALONE.takes + 1); return g; }), [held, bare] = [base, BASES.tenth].map(run);
+  const took = (all) => mean(all.map(({ both }) => 2 - both.tower)), broke = (all) => mean(all.map(({ broken }) => broken.length));
+  assert.ok(took(held) < took(bare), `${took(held)} of the tower, ${took(bare)} without`);
+  for (const seed of seeds.slice(0, 10)) { // (one alone: nothing has broken before it, and none has met them)
+    const [a, b] = [base, BASES.tenth].map((of) => { const g = packsOn(of, seed, 1); g.on(PODS_ALONE.takes + 1); return 2 - g.both.tower; });
+    assert.ok(a < b, `${a}, ${b} without, by seed ${seed}`);
+  }
+  assert.ok(broke(held) < broke(bare), `${broke(held)} broken, ${broke(bare)} without`);
+  assert.ok(bare.every(({ both }) => !both.garage));
+  assert.ok(mean(held.map(({ both }) => Number(hulls(both).some((h) => h < 1)))) > 0.9);
+  for (const seed of seeds) {
+    const { both, on } = packsOn(base, seed);
+    on(PODS_ALONE.marches - 1);
+    assert.deepEqual(hulls(both), base.vehicles.map(() => 1), 'none is met on its way');
+    on(3);
+    const met = structuredClone(both.garage);
+    on(PODS_ALONE.takes);
+    assert.deepEqual(both.garage, met, 'nor again while it stays');
+  }
+});
+
+test('all of the Bloom\'s pods wear them as a navy\'s dropships of that attack would, and one that has got in is not met again when the attack is left', () => {
+  const at = (by) => ({ by, size: 'siege', base }), worn = (r) => r.base.vehicles.reduce((n, v) => n + (v.broken ? 1 : 1 - (v.hull ?? 1)), 0), left = (by) => mean(Array.from({ length: 400 }, (_, i) => worn(settleBoth(beginBoth(at(by), { seed: i + 1, sector: 8 }), null))));
+  const [pods, navy] = [left('bloom'), left('hegemony')], skipped = mean(skips(base, 'siege', { kind: 'both', by: 'bloom', drops: bothDrops(8, 'siege') }).map(worn));
+  for (const as of [navy, skipped]) assert.ok(Math.abs(pods / as - 1) < 0.1, `${pods} by pods, ${as}`);
+  const ground = mean(Array.from({ length: 60 }, (_, i) => worn(baseSim({ ...at('bloom'), seed: i + 1 }).baseFight.settle()))), whole = mean(skips(base, 'siege', { by: 'bloom' }).map(worn));
+  assert.ok(Math.abs(ground / whole - 1) < 0.2, `${ground} on the ground alone, ${whole} skipped`);
+  for (const seed of seeds) {
+    const { both, on } = packsOn(base, seed);
+    on(PODS_ALONE.marches + 2);
+    Object.assign(both, { tower: 1, sent: both.pods.total, pods: { ...both.pods, dark: both.pods.fromDark, ship: { ...both.pods.ship, at: 'broken' } } }); // (nothing else is to come)
+    const was = hulls(both);
+    assert.ok(both.drops.every((d) => d.there && d.at === 'down'));
+    settleBoth(both, null).base.vehicles.forEach((v, i) => assert.equal(v.broken ? 0 : v.hull ?? 1, was[i], `vehicle ${i} by seed ${seed}`));
+  }
+});
+
+test('in the Bloom\'s attack above and below they stand before the side its wave\'s first pod comes down on, as you begin below and as you come down', () => {
+  const o = { by: 'bloom', kind: 'both', size: 'assault', base: withLoad(BASES.full, 'light') }, posted = (sim) => sim.baseFight.garage.cars.map((c) => c.post.s);
+  const fly = (sim, s) => { for (let i = 0; i < s / DT && sim.baseFight.garage.cars.some((c) => !c.post); i++) { sim.player.flight.position.set(0, 840, 0); sim.step(DT, controls(sim)); } };
+  for (const seed of [1, 2, 3, 4]) {
+    const below = baseSim({ ...o, seed }), down = crossed(baseSim({ ...o, seed, above: true }), { ...o, seed }), side = sideOf(below.baseFight.handBack(), 0), before = COLUMNS[side].map(([at]) => at);
+    fly(below, 60);
+    for (const sim of [below, down]) assert.ok(posted(sim).every((at) => before.includes(at)), `${posted(sim)} for the ${side}`);
+  }
+});
+
+test('crossing twenty times in the Bloom\'s attack loses no vehicle and mends none', () => {
+  const o = { by: 'bloom', kind: 'both', size: 'assault', base: withLoad(BASES.full, 'light'), seed: 3 };
+  let sim = baseSim({ ...o, above: true });
+  const record = () => sim.baseFight.handBack(), fly = (s, until) => { for (let i = 0; i < s / DT && !until?.(); i++) { sim.player.flight.position.set(0, sim.baseFight.inSpace ? 700 : 840, 0); sim.step(DT, controls(sim)); } };
+  fly(200, () => sim.time % 1 < DT && record().drops.some((d) => d.there && d.at === 'down'));
+  const was = record();
+  assert.ok(was.drops.some((d) => d.there && d.at === 'down') && hulls(was).some((h) => h < 1), 'a pack has met them');
+  for (let i = 0; i < 20; i++) { sim = crossed(sim, o); fly(DT); }
+  const now = record(), what = ({ garage: { quick, cars } }) => ({ quick, cars: cars.map(({ i, had, hull }) => ({ i, had, hull })) });
+  assert.equal(now.garage.cars.length, was.garage.cars.length);
+  assert.equal(what(now).quick, what(was).quick);
+  now.garage.cars.forEach((c, i) => assert.ok(c.had === was.garage.cars[i].had && Math.abs(c.hull - was.garage.cars[i].hull) < 0.02, `${i}: ${c.hull}, was ${was.garage.cars[i].hull}`));
 });

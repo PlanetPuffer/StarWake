@@ -296,7 +296,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
-  'cruiserIn', 'lampTurns', 'crescentIn', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
+  'cruiserIn', 'lampTurns', 'crescentIn', 'crescentLeaves', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
   'starwakeNext', 'starwakeOver', 'starwakeAboard', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeJump', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
@@ -2940,7 +2940,7 @@ export function createSim({
     return createBaseSpace({
       sim, emit, ...bothSides(createRng(seed).fork('base looks')),
       cruiser: (design, errand, hull) => callCruiser(design, null, null, { errand, hull }), cruiserLeaves: () => waveCruisers.leave(),
-      crescent: (from, laden) => callCrescent(from, null, 0, laden),
+      crescent: (from, laden) => callCrescent(from, null, 0, laden), crescentKept: (c) => crescents.kept(c), crescentLeaves: () => crescents.leave(),
       satellite: { // your satellite over it (see satellite.js): its body, solid and yours, and what it fires, your side's
         cripple: (share, least, spoils) => (sim.crescent ? crescents : waveCruisers).cripple(share, least, spoils),
         body: (plan, at, turn, struck) => Object.assign(makeShip('satellite', plan, null, STATION_FLIGHT, createDamageable({ hull: 1, shield: 0 }), at.clone(), turn.clone(), { side: ship.side ?? UNALIGNED, class: 'structure' }), { friendly: true, struck }),

@@ -798,14 +798,14 @@ export function descentMark(sim) {
 export const runLabel = (sim) => (sim.sector === null ? placeLabel(sim) : `SECTOR ${sim.sector} · ${placeLabel(sim)}`); // no sector: a place only looked at
 
 /** The goal line of one fought in two places: what is left in each. */
-function leftInBoth({ above, ground }) {
-  const n = (k, word) => (k > 0 ? [`${k} ${word}${k > 1 ? 'S' : ''}`] : []), up = [...n(above.drops, 'DROPSHIP'), ...n(Number(above.cruiser), 'CRUISER')], down = [...n(ground.drops, 'DROPSHIP'), ...n(ground.vehicles, 'VEHICLE')];
+function leftInBoth({ above, ground }, [comes, drives]) {
+  const n = (k, word) => (k > 0 ? [`${k} ${word}${k > 1 ? 'S' : ''}`] : []), up = [...n(above.drops, comes), ...n(Number(above.cruiser), 'CRUISER')], down = [...n(ground.drops, comes), ...n(ground.vehicles, drives)];
   return `DEFEND CAIRN${up.length ? ` · ABOVE: ${up.join(', ')}` : ''}${down.length ? ` · GROUND: ${down.join(', ')}` : ''}`;
 }
 /** An attack on your base's goal line: what of it is left. */
 function attackLeft(fight) {
   if (fight.over === 'fell') return '';
-  if (fight.whereabouts) return leftInBoth(fight.whereabouts());
+  if (fight.whereabouts) return leftInBoth(fight.whereabouts(), fight.names);
   const d = fight.dropsLeft(), v = fight.vehicles.length, c = Number(Boolean(fight.cruiser?.alive)), n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
   const [comes, drives] = fight.names;
   return `DEFEND CAIRN${n(d, comes)}${n(v, drives)}${n(c, 'CRUISER')}`;

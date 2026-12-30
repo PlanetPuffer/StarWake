@@ -8,7 +8,7 @@ import { LANDINGS, LEVEL } from '../gen/baseplan.js';
 import { GARAGE, GARAGE_GATE } from '../gen/garageplan.js';
 import { BEACON_SHIPS, breakAt, garageBegins, garageKept, garageLine, fall, levelLeft, levelStands, onDuty, readyOf, thingAt, wreckedIn } from './base.js';
 import { BY_CLOCK, beaconsKept, bothWaves, baseNow, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, satOf, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsKept, wavesAt } from './baseboth.js';
-import { SIZES, breaks, drawBroken, forceAt, groundGuard, podsFor, postLost, wavesOf } from './baseattack.js';
+import { SIZES, breaks, drawBroken, drops, forceAt, groundGuard, podsFor, postLost, wavesOf } from './baseattack.js';
 import { MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
 import { asRaider } from './baseraiders.js';
 import { asEscort, createEscorts, createRoster, fliersOf, roomTaken } from './baseroster.js';
@@ -17,9 +17,11 @@ import { createBaseStands } from './basestands.js';
 import { SOONER, createBasePosts } from './baseposts.js';
 import { createBaseDrops } from './basedrops.js';
 import { createBasePods } from './basepods.js';
+import { podWavesAt, podsOf, seatsLeft, shipLeft, sideOfWave } from './podsboth.js';
 import { baseGround } from './basevehicles.js';
 import { afterSquads } from './garagealone.js';
 import { createGarageFight } from './garagefight.js';
+import { CHARGE } from './crescentcharge.js';
 import { createSatelliteFar, satBegins } from './satellite.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { ABOVE, createCruiserAbove } from './cruiserabove.js';
@@ -93,9 +95,9 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const base = both ? baseNow(both) : attacked, satFrom = both ? satOf(both) : levelStands(attacked.sat) > 0 ? satBegins(levelStands(attacked.sat)) : null;
   const { sim, emit } = world, rng = createRng(seed).fork('base fight');
   const broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken, withYou: both !== null, duty: both?.duty, from: both?.ships, posted: both?.posted, sat: () => sat });
-  const { mix, raids: its, escorts: beside, lots: together, every } = fliersOf(by, sector), raidAs = { ...RAIDS, ...its }, pods = by === 'bloom' ? podsFor(sector, size, rng.fork('pods apart'), true) : null, as = SIZES[size], list = pods?.waves ?? (both ? bothWaves(sector, size) : wavesOf(sector, size)), total = list.flat().length;
-  const sat = satFrom ? createSatelliteFar({ sim, emit }, { level: satFrom.level, vehicles: () => vehicles, cruisers: both !== null, every: ABOVE.every[size], from: satFrom, t: both?.t ?? 0 }) : null; // your satellite, a light in the sky: its alert, their cruiser's shots, its great gun
-  const above = both && shotsLeft(both) > 0 ? createCruiserAbove(world, { from: { ...both.cruiser, t: both.t }, rng: createRng(seed).fork('cruiser above'), by, size, base, broken, guns, sat, side: () => landings[0]?.on ?? LANDINGS[0] }) : null;
+  const { mix, raids: its, escorts: beside, lots: together, every } = fliersOf(by, sector, both !== null), raidAs = { ...RAIDS, ...its }, pods = by !== 'bloom' ? null : both ? podsOf(both) : podsFor(sector, size, rng.fork('pods apart'), true), as = SIZES[size], list = pods?.waves ?? (both ? bothWaves(sector, size) : wavesOf(sector, size)), total = list.flat().length;
+  const sat = satFrom ? createSatelliteFar({ sim, emit }, { level: satFrom.level, vehicles: () => vehicles, cruisers: both !== null, every: pods ? 2 * CHARGE.every : ABOVE.every[size], from: satFrom, t: both?.t ?? 0 }) : null; // your satellite, a light in the sky: its alert, their cruiser's shots, its great gun
+  const above = both && !pods && shotsLeft(both) > 0 ? createCruiserAbove(world, { from: { ...both.cruiser, t: both.t }, rng: createRng(seed).fork('cruiser above'), by, size, base, broken, guns, sat, side: () => landings[0]?.on ?? LANDINGS[0] }) : null;
   const raids = both ? BOTH_RAIDS : raidAs.groups(sector); // groups that go for the base with each wave
   const force = forceAt(sector, size);
   let over = both?.fell ? 'fell' : null, falling = both?.fell ?? 0, called = both?.called ?? false; // (the tower that fell as you left goes on falling, and is told of no more)
@@ -104,16 +106,17 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   /** What of theirs comes down on the ground, and fights on it. */
   const stood = (at) => { const it = sim.standing.find((s) => s.stand.at === at); return () => Boolean(it?.alive); }; // (whether that of the base's stands: the list is empty once the attack is won)
   /** The Garage's vehicles, or null; and the landing ground they stand before: the first of the wave that is on, or, once that is told, of the next. */
-  let facing = both && both.legs > 0 ? groundOfWave(both, Math.max(0, both.waves?.wave ?? 0)) : null;
+  const sideOn = (w) => (pods ? sideOfWave : groundOfWave)(both, Math.max(0, w));
+  let facing = both && both.legs > 0 ? sideOn(both.waves?.wave ?? 0) : null;
   const garage = createGarageFight(world, { base, line: garageLine(both ? both.base : base), side: () => facing, whole: stood(GARAGE.id), gated: stood(`wall${GARAGE_GATE.section}`), from: both && both.legs > 0 ? both.garage ?? garageBegins(both.base) : null, rng: rng.fork('garage') });
   const drives = baseGround(sim, guns, GARAGE.id in base.lots, garage ? () => garage.gaping : undefined);
   if (garage) for (const { ship } of garage.cars) if (ship.alive) drives.marks.push({ e: ship, kind: 'car' });
-  const landed = pods ? createBasePods({ ...world, gunOf: (id) => guns.guns.find((g) => g.ship.id === id)?.ship.role }, { ...pods, list, drives, rng }) : createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, cars: garage, clearOf: (at) => posts.clearOf(at), rng }), { landings, vehicles } = landed;
+  const landed = pods ? createBasePods({ ...world, charged: () => sat?.strike('crescent'), gunOf: (id) => guns.guns.find((g) => g.ship.id === id)?.ship.role }, { ...pods, list, drives, rng, both }) : createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, cars: garage, clearOf: (at) => posts.clearOf(at), rng }), { landings, vehicles } = landed;
   const posts = createBasePosts(world, { base, broken, posts: both ? both.posts : pods ? null : goes, taken: both?.taken, stands, landings, rng: rng.fork('outposts') });
   let back = both !== null, follow = FOLLOWS, clock = both?.t ?? 0;
-  const waves = createWaves(list, both ? { ...wavesAt(size), from: both.waves } : { first: pods?.ship.length ? 0 : pods ? PODS_FIRST : FIRST, lasts: as.lasts, breath: [as.breath, as.breath] }, rng, {
+  const waves = createWaves(list, both ? { ...(pods ? podWavesAt : wavesAt)(size), from: both.waves } : { first: pods?.ship.length ? 0 : pods ? PODS_FIRST : FIRST, lasts: as.lasts, breath: [as.breath, as.breath] }, rng, {
     send(_lot, w) {
-      if (both) return void setOut(both, w);
+      if (both && !pods) return void setOut(both, w);
       landed.send(w);
     },
     /** The comms tell of the next wave as the breath before it begins, and your Radar station, at level II, of where it will land. */
@@ -165,7 +168,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   if (both) stands.tower.dmg.hull = stands.tower.dmg.hullMax * both.tower;
   const telling = createTelling({ emit, base, broken, towerShare });
   /** How many dropships are up, down or still to come. */
-  const dropsLeft = () => waves.left + (both ? crossing(both) : 0) + landed.up();
+  const dropsLeft = () => toCome() + (both ? crossing(both) : 0) + landed.up();
+  const toCome = () => (both && pods ? both.pods.fromDark - both.pods.dark + landed.seats() : waves.left); // (its ship lets pods go before they are due, once it is hurt)
   /** What has just broken, your guns' first turning to what you hit, whoever is left alone at the tower, and its hull past a mark, said. */
   function report() {
     if (!laid && guns.guns.some(({ ship: { ai } }) => ai.quarry && spotted(ai.quarry, sim.time))) {
@@ -187,7 +191,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     standsAgain(both, { guns: guns.guns, standing: sim.standing, domes: sim.domes });
     landed.again();
     if (both.beacons.length > 0) ships.call(both.beacons.length, both.beacons);
-    emit({ type: 'bothCrossed', to: 'ground', design: CRUISER_OF[by], shots: shotsLeft(both), here: both.cruiser.here });
+    emit({ type: 'bothCrossed', to: 'ground', ...(pods ? { design: 'crescent', ship: both.pods.ship.at, pods: seatsLeft(both) } : { design: CRUISER_OF[by], shots: shotsLeft(both), here: both.cruiser.here }) });
   }
   /** The raiders that fought you above come after you. */
   function followed(dt) {
@@ -209,9 +213,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     guns.count();
     ships.count();
     const { undecided } = posts, lost = undecided && !posts.waits ? postLost(base, undecided, seed) : null;
-    landed.kept();
     return structuredClone({
-      ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken, ...(lost ? [lost] : [])], tower: towerShare(), called, fell: over === 'fell' ? falling : null, waves: waves.state, posts: posts.waits ? both.posts : null,
+      ...both, ...landed.kept(), legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken, ...(lost ? [lost] : [])], tower: towerShare(), called, fell: over === 'fell' ? falling : null, waves: waves.state, posts: posts.waits ? both.posts : null,
       ...standsKept(clock, { guns: guns.guns, standing: sim.standing, domes: sim.domes }), taken: posts.taken,
       beacons: beaconsKept(ships.ships), cruiser: { ...both.cruiser, ...above?.state }, sat: sat?.kept ?? both.sat,
       raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !lots.raiding(e)).map(raiderKept)], owed: lots.owed, ...(garage && { garage: garage.kept }), roster: roster?.kept, escorted: escorts?.wave, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), posted: ships.posted,
@@ -257,7 +260,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     sat, satShown: both?.sat ?? satFrom ?? base.sat ?? null,
     /** In an attack fought in both places: how many had broken in it as you came here, what is where, for the HUD, and its record to go on from above. */
     before: both?.broken.length ?? 0,
-    whereabouts: both && (() => ({ above: { drops: waves.left + crossing(both), cruiser: Boolean(above && !above.settled) }, ground: { drops: landed.up(), vehicles: vehicles.length } })),
+    whereabouts: both && (() => ({ above: { drops: toCome() + crossing(both), cruiser: pods ? shipLeft(both) : Boolean(above && !above.settled) }, ground: { drops: landed.up(), vehicles: vehicles.length } })),
     handBack: both && handBack,
     /** Which of its waves is on, or comes after the breath, from 0. */
     get wave() { return waves.wave; },
@@ -311,7 +314,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, ...wreckedIn(base, now), base: now };
       const alone = Math.min(breaks((force * landed.left(waves.left)) / total, groundGuard(now, duty, garage?.kept ?? null)), breaks(force, groundGuard(base)));
       const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, posts.undecided, seed));
-      const after = garageKept(more.reduce(breakAt, now), afterSquads(garage?.kept ?? null, garageLine(base), createRng(seed).fork('garage left'), landed.left(waves.left), !now.lots[GARAGE.id]?.broken));
+      // (all its pods together are to the vehicles what a navy's dropships would be, as for one skipped)
+      const after = garageKept(more.reduce(breakAt, now), afterSquads(garage?.kept ?? null, garageLine(base), createRng(seed).fork('garage left'), landed.left(waves.left) * (pods ? drops(sector, size) / total : 1), !now.lots[GARAGE.id]?.broken));
       return { by, fell: false, broken: broken.length + more.length, ...wreckedIn(base, after), base: after };
     },
     step(dt) {
@@ -334,7 +338,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       postGuns.step(dt);
       landed.drive(dt);
       if (garage) {
-        facing ??= both ? groundOfWave(both, Math.max(0, waves.wave)) : landed.nextOn() ?? landings[0]?.on.id ?? null;
+        facing ??= both ? sideOn(waves.wave) : landed.nextOn() ?? landings[0]?.on.id ?? null;
         garage.step(dt, over !== null);
         stands.gate(garage.open);
       }
@@ -352,10 +356,10 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       if (both) {
         landed.cross(dt, room);
         const d = both.drops.find((o) => o.at === 'crosses'); // (they come down in the order they set out)
-        if (d) posts.next(((1 - d.gone) * BOTH_PACE.crosses) / d.pace, landed.nextOn(d), landings.length, room(1));
+        if (d && !pods) posts.next(((1 - d.gone) * BOTH_PACE.crosses) / d.pace, landed.nextOn(d), landings.length, room(1));
       } else if (waves.next !== null && landed.nextOn()) posts.next(waves.next, landed.nextOn(), landings.length, room(1));
       waves.step(dt, both ? BY_CLOCK : standing, both ? () => true : room);
-      const done = waves.spent && landed.spent() && (!both || crossing(both) === 0) && (!above || above.settled);
+      const done = (both && pods ? toCome() === 0 : waves.spent) && landed.spent() && (!both || crossing(both) === 0) && (!above || above.settled);
       if (done) {
         over = 'won';
         posts.over();

@@ -184,6 +184,13 @@ for (const [kind, words] of [['space', 'in space, with a satellite'], ['both', '
   sim.benchPilot = (s) => (s.baseFight.inSpace ? up : below)(s);
   return sim;
 }, WHOLE);
+// The two that go on above and below at once, whose ground goes on by itself while you are over it (baseboth.js): the navies' with a Garage's vehicles on it, the Bloom's on a base with none; from above, and from below.
+for (const [by, words] of [['navy', "a navy's on a Garage"], ['bloom', "the Bloom's"]]) for (const above of [true, false]) for (const size of ['assault', 'siege']) add(`both ${size}, ${words}, from ${above ? 'above' : 'below'}`, (k, seed) => {
+  const { PILOTS, HANDS, BASES, baseSim, withLoad, defender, skyDefender } = k.attack, [side, navy] = PILOTS[seed % PILOTS.length], hands = (above ? skyDefender : defender)(HANDS.average, seed);
+  const sim = baseSim({ seed, sector: 8, side, by: by === 'navy' ? navy : by, size, kind: 'both', above, base: by === 'navy' ? withLoad(BASES.full, 'light') : BASES.full });
+  sim.benchPilot = hands;
+  return sim;
+}, WHOLE);
 add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky', mix: { kind: 'squadron', role: 'attack', wing: 3 }, mates: 3, more: { planet: true, leg: 'surface' } }));
 for (const environment of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
   add(`sector ${environment}`, (k, seed) => k.world.createSim({ seed, environment, sector: { number: 12, boss: null, hull: null, score: 0, slot: 0 } }));
