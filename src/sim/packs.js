@@ -233,7 +233,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
     },
     /** `pack`, `each` in its pod, for the record of an attack fought above as well (podsboth.js), and its soldiers, `inside` more of them still in the shell; `now`: the sim's time. */
     kept(pack, each, inside, now, share) {
-      const bells = pack.bells.flatMap((b) => (b.ship.alive ? [{ i: b.i0, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, at: b.climbs > 0 ? null : b.ship.flight.position.toArray(), stands: b.ship.atTower === undefined ? null : now - Math.max(b.ship.atTower, b.ship.spottedAt ?? -Infinity), counts: share * b.counts, ...(b.bulwark && { bulwark: { full: b.full, yaw: b.yaw } }) }] : []));
+      const bells = pack.bells.flatMap((b) => (b.ship.alive ? [{ i: b.i0, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, at: b.climbs > 0 ? null : b.ship.flight.position.toArray(), stands: b.ship.atTower === undefined ? null : now - Math.max(b.ship.atTower, b.ship.spottedAt ?? -Infinity), counts: share * b.counts, ...(b.bulwark && { bulwark: { full: b.full, yaw: b.yaw, ahead: b.far - pack.far } }) }] : []));
       if (inside > 0) for (const { counts, ...v } of outOf(each, pack.bears).slice(pack.bells.length)) bells.push({ ...v, hull: 1, at: null, stands: null, counts: share * counts });
       return { pack: { far: pack.far, halt: pack.halt, places: pack.places, there: pack.there }, squad: bells };
     },
@@ -244,7 +244,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
       pack.far = Math.min(upTo(pack), pack.far + (led ? BULWARK.speed : BELL.speed) * went);
       pack.there = pack.far >= pack.end;
       for (const { i, hull, at, stands, bulwark } of all) {
-        const [ax, az] = bulwark ? [0, Math.min(BULWARK.ahead, upTo(pack) - pack.far)] : pack.places[i], p = placeOf(pack, { off: [ax, az], i: 0 }), stayed = at && went === 0, x = stayed ? at[0] : p.x, z = stayed ? at[2] : p.z, y = high(x, z) + (bulwark ? BULWARK.over : BELL.over), b = this.climbs(pack, new Vector3(x, y, z), true, i);
+        const [ax, az] = bulwark ? [0, Math.min(bulwark.ahead ?? BULWARK.ahead, bulwarks.end(pack) - pack.far)] : pack.places[i], p = placeOf(pack, { off: [ax, az], i: 0 }), stayed = at && went === 0, x = stayed ? at[0] : p.x, z = stayed ? at[2] : p.z, y = high(x, z) + (bulwark ? BULWARK.over : BELL.over), b = this.climbs(pack, new Vector3(x, y, z), true, i);
         b.climbs = 0;
         if (bulwark) Object.assign(b, { yaw: bulwark.yaw ?? Math.atan2(pack.lane.points[p.i].x - pack.lane.points[p.i + 1].x, pack.lane.points[p.i].z - pack.lane.points[p.i + 1].z), full: Math.min(1, (bulwark.full ?? 1) + went / RACKS_OF.fills), far: pack.far + az, i: p.i });
         b.ship.dmg.hull = b.ship.dmg.hullMax * hull;

@@ -69,6 +69,8 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
     const [a, b] = [far(i - 1), far(i)];
     return went[i - 1] + (went[i] - went[i - 1]) * Math.max(0, Math.min(1, (a - off) / (a - b || 1)));
   }
+  /** …and how far along its lane it can go: to that, while it stands. */
+  const endOf = (pack) => (whole(pack) ? (pack.touch ??= touches(pack.lane)) : pack.end);
   /** Where along its lane it is, from where it stands: past a gun it left that for. */
   function backOn(pack, b) {
     const { points, went } = pack.lane, { x, z } = b.ship.flight.position, last = whole(pack) ? pack.lane.breach : points.length - 1;
@@ -111,7 +113,7 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
     let on = null;
     if (b.gun) { if (b.gun.alive && goes(b, b.gun.flight.position.x, b.gun.flight.position.z, dt, BULWARK.nose + 0.75 * b.gun.radius) < 1.2) on = b.gun; }
     else {
-      const { lane } = pack, end = wall ? (pack.touch ??= touches(lane)) : pack.end;
+      const { lane } = pack, end = endOf(pack);
       const waits = pack.bells.some((o) => o !== b && o.ship.alive) && !pack.there && !(wall && pack.far > lane.went[lane.breach] - pack.halt - 1); // (at the wall it goes on by itself)
       b.far = Math.max(b.far, Math.min(end, b.far + BULWARK.speed * dt, waits ? pack.far + BULWARK.ahead : Infinity));
       const at = along(lane, b.far, b.i), { x, z } = at;
@@ -191,6 +193,7 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
   return {
     /** What a bulwark has besides what any of its pack has (packs.js `climbs`), `far` along its lane. */
     of: (far, i, from) => ({ bulwark: true, off: false, counts: BULWARK_COMES.for, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), room: 2.9, gun: null, leans: null, lean: 0, wait: 0, lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
+    end: endOf,
     step(pack, b, dt) {
       if (b.climbs > 0) climbs(pack, b, dt); else march(pack, b, dt);
       b.way = b.yaw;

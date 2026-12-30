@@ -391,3 +391,27 @@ test('its beams do not strike your satellite as you cross: not in a moment, nor 
   fly(sim, 6, { each: (s, events) => { if (hit === null && events.some((e) => e.type === 'yourSat' && e.what === 'struck')) hit = s.time; } });
   assert.equal(hit, null);
 });
+
+// ---------- its bulwarks ----------
+
+test('a bulwark crosses with its pack: its hull, its racks and where it was; it counts as the three soldiers it came for, wherever you are', () => {
+  const sim = begun({ seed: 5 }), shieldsIn = (s) => s.baseFight.packs.flatMap((p) => p.bells).filter((b) => b.bulwark && b.ship.alive);
+  assert.ok(fly(sim, 60, { until: () => shieldsIn(sim).some((b) => b.climbs === 0 && b.pack.all) }));
+  const b = shieldsIn(sim)[0], { pack } = b, at = b.ship.flight.position.clone();
+  b.ship.dmg.hull = 0.6 * b.ship.dmg.hullMax;
+  b.full = 0.25;
+  const d = record(sim).drops.find((o) => o.squad?.some((v) => v.bulwark)), v = d.squad.find((o) => o.bulwark);
+  const units = (squad) => squad.reduce((n, o) => n + o.counts, 0);
+  assert.ok(Math.abs(units(d.squad) / v.counts - (3 + pack.bells.filter((o) => !o.bulwark && o.ship.alive).length) / 3) < 1e-9);
+  const again = over(over(sim, { seed: 5 }), { seed: 5 });
+  fly(again, 2 * DT);
+  const [c] = shieldsIn(again);
+  assert.ok(Math.abs(c.ship.dmg.hull / c.ship.dmg.hullMax - 0.6) < 0.02 && Math.abs(c.full - 0.25) < 0.01, `${c.ship.dmg.hull / c.ship.dmg.hullMax}, ${c.full}`);
+  assert.ok(Math.hypot(c.ship.flight.position.x - at.x, c.ship.flight.position.z - at.z) < 2, `${Math.hypot(c.ship.flight.position.x - at.x, c.ship.flight.position.z - at.z)} from where it was`);
+});
+
+test('a pack with a bulwark left to the base wears the tower as one without does, soldier for soldier', () => {
+  const ways = podsAlone({ ...beginBoth({ by: 'bloom', size: 'assault', base: BASES.small }, { seed: 3, sector: 8 }) });
+  const left = (bears) => { const d = { bears, squad: null }; d.squad = ways.squad(d); return [0, 1, 2, 3, 4, 5].map(() => { const n = d.squad.reduce((m, v) => m + v.counts, 0); ways.shot(d, 1); return n; }).concat(d.squad.length); };
+  left(true).forEach((n, i) => assert.ok(Math.abs(n - left(false)[i]) < 1e-9));
+});
