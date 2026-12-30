@@ -47,7 +47,7 @@ test('an assault is twelve pods and a siege eighteen, the second and third share
     assert.deepEqual([landings.length, sent.length], [all, all]);
     assert.deepEqual([...new Set(landings.filter((k) => k.seat !== undefined).map((k) => k.wave))], [1, 2]);
     assert.equal(new Set(landings.filter((k) => k.seat !== undefined).map((k) => k.seat)).size, 8, 'each from a seat of its own');
-    assert.ok(sent.slice(0, 4).every(({ t, ev, k }) => t < 0.1 && k.begun > 0 && ev.seat === undefined));
+    assert.ok(sent.slice(0, 4).every(({ t, ev, k }) => t < 0.1 && k.begun && k.far > POD_TIME.far && ev.seat === undefined));
     assert.ok(Math.abs(comes.t - ABOVE.at) < 0.1 && comes.ev.pods === 8 && comes.ev.above === true);
     const ship = sent.filter(({ ev }) => ev.seat !== undefined);
     assert.ok(ship.every(({ t }) => t >= ABOVE.at + OVERHEAD.comes));
@@ -80,7 +80,7 @@ test('a pod leaves its seat where that is and comes down in one unbroken line, s
         assert.ok(way < 480, `no leap: ${way}`);
         if (k.phase === 'falls') { assert.ok(!k.ship.hidden); assert.ok((before.y - at.y) / at.distanceTo(before) > 0.85); }
         if (k.phase === 'far') assert.ok(at.y > 480, `high over the town: ${at.y}`);
-        if (k.t > k.begun + 0.1 && k.ship.flight.velocity.distanceTo(at.clone().sub(before).divideScalar(DT)) > 12) turned++;
+        if (k.t > 0.1 && k.ship.flight.velocity.distanceTo(at.clone().sub(before).divideScalar(DT)) > 12) turned++;
       }
       was.set(k, at.clone());
     }

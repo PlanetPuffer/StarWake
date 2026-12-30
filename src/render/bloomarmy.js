@@ -195,7 +195,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
       return;
     }
     let st = pods.get(k.n);
-    if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, begun: k.seat === undefined && (k.gone > 0 || k.begun > 0), landed: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
+    if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, begun: k.seat === undefined && (k.gone > 0 || k.begun), landed: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
     if (k.phase === 'gone' || k.phase === 'past') return; // (its earth stays; through to the planet, cairnbelow.js draws its fall)
     const big = k.ship.radius / POD_REACH; // as many times as wide as over the ground
     if (k.phase === 'seated' || k.phase === 'lights') return void drawSeated(k, st, big, time);

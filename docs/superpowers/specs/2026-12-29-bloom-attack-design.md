@@ -369,7 +369,7 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 
 **How it goes** (`src/sim/crescentabove.js` `OVERHEAD`, `src/sim/basepods.js`, drawn by `src/render/crescentabove.js`)
 
-- The first four pods are on their way as you arrive, from the dark, each part of the way down. The ship comes over the horizon at 60 s, as a navy's cruiser does, and is in its place 15 s later. Its eight go in two shares, as in space; a siege has six more from the dark after them.
+- The first four pods are on their way as you arrive, from the dark, one higher up than the other: they land 15 to 21 s in. The ship comes over the horizon at 60 s, as a navy's cruiser does, and is in its place 15 s later. Its eight go in two shares, as in space; a siege has six more from the dark after them.
 - It stands 3,600 off, not a navy's 2,250, drawn larger for it so that it looks as small as was asked: from the edge of where you may fly a gun of long reach would have met it, and a pod in its seat. It bears no marker, and nothing in it can be hit.
 - **A pod in its seat is the ship's, not a thing of the world's**, till it is let go: none can be shot there from the ground, nor marked. Its seat lights green for 1.3 s, it is pushed off, and comes down in one curve of 12 s, steep at its end, then 5 s of the fall every pod has. A raid's pod has 9 and 5.
 - **Told in time**: from when it is let go a pod is marked at the edge of the screen and on the radar, where its place shows as a hollow square; its line of fire is thin and green; its place glows on the ground for its last 5 s, as a raid's. The comms name the ship once, with its pods in their seats.

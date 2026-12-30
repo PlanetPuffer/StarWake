@@ -20,8 +20,8 @@ import { meets } from './stops.js';
 export const POD_TIME = Object.freeze({ far: 9, falls: 5, drills: 3, stands: 1, out: 0.6, shell: 25 });
 /** How fast it falls (units a second), how far off straight down (radians). */
 export const POD_FALL = Object.freeze({ speed: 130, lean: [0.2, 0.5] });
-/** In an attack the great ship comes to, the first are on their way as you arrive: so many quarters of a second of POD_TIME.far behind them (whole steps, so that none starts back as it comes in reach). */
-const BEGUN = Object.freeze([2, 28]);
+/** In an attack the great ship comes to, the first are all on their way as you arrive, one higher up than the other: so many quarters of a second farther off than POD_TIME.far. */
+const FARTHER = Object.freeze([4, 28]);
 /** Where one lands: so far from the tower, so far to either side of the way it stands by, so much open ground about it, and so far off your outposts. */
 export const POD_LANDS = Object.freeze({ near: 330, far: 480, aside: [10, 26], half: 11, post: 150 });
 /** How much its landing takes of whoever is within `reach` of it. */
@@ -98,11 +98,11 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     const spot = [side, ...shuffled(rng, [...SIDES])].reduce((got, s) => got ?? placeFor(rng, s, others, domeOver), null) ?? { x: LANDINGS[0].x, z: LANDINGS[0].z, w: 0 };
     const lean = rng.range(...POD_FALL.lean), away = Math.atan2(spot.x, spot.z) + rng.range(-1.1, 1.1), from = new Vector3(Math.sin(lean) * Math.sin(away), Math.cos(lean), Math.sin(lean) * Math.cos(away));
     const at = new Vector3(spot.x, sim.terrain.surfaceAt(spot.x, spot.z), spot.z), turn = new Quaternion().setFromUnitVectors(UP, from).multiply(new Quaternion().setFromAxisAngle(UP, rng.range(0, 2 * Math.PI)));
-    const k = { n: landings.length, wave: w, i: landings.filter((o) => o.wave === w).length, on: LANDINGS.find(({ id }) => id === WAYS[spot.w].from), spot, w: spot.w, at, from, turn, ship: null, phase: 'far', t: 0, far: POD_TIME.far, begun: 0, inside: each, out: false, pack: null };
+    const k = { n: landings.length, wave: w, i: landings.filter((o) => o.wave === w).length, on: LANDINGS.find(({ id }) => id === WAYS[spot.w].from), spot, w: spot.w, at, from, turn, ship: null, phase: 'far', t: 0, far: POD_TIME.far, begun: false, inside: each, out: false, pack: null };
     landings.push(k);
     if (offShip.includes(w)) return void Object.assign(k, { seat: overhead.takes(), phase: 'seated', far: OVERHEAD.falls }); // (till it is let go of it is the ship's, and nothing of the world's: out of every reach)
-    if (overhead && w === 0) k.begun = rng.int(...BEGUN) / 4;
-    sets(k, fall(k, k.far - k.begun + POD_TIME.falls, new Vector3()), turn);
+    if (overhead && w === 0) Object.assign(k, { begun: true, far: k.far + rng.int(...FARTHER) / 4 });
+    sets(k, fall(k, k.far + POD_TIME.falls, new Vector3()), turn);
   }
   /** Pod `k` is on its way, from `at`, lying as `turn`. */
   function sets(k, at, turn) {
@@ -110,7 +110,6 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     k.ship.hidden = true; // (no gun reaches so high, and nobody is told to try)
     k.at.y += k.ship.plan.foot;
     to(k, 'far', 'sent');
-    k.t = k.begun;
   }
 
   // ---------- off the ship ----------
