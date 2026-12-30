@@ -335,7 +335,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
         if (d && !pods) posts.next(((1 - d.gone) * BOTH_PACE.crosses) / d.pace, landed.nextOn(d), landings.length, room(1));
       } else if (waves.next !== null && landed.nextOn()) posts.next(waves.next, landed.nextOn(), landings.length, room(1));
       waves.step(dt, both ? BY_CLOCK : standing, both ? () => true : room);
-      const done = waves.spent && landed.spent() && (!both || crossing(both) === 0) && (!above || above.settled);
+      const done = (both && pods ? toCome() === 0 : waves.spent) && landed.spent() && (!both || crossing(both) === 0) && (!above || above.settled);
       if (done) {
         over = 'won';
         posts.over();

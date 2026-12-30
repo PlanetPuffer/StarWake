@@ -44,6 +44,12 @@ export function createCrescentAbove({ emit }, { rng, side, from = null, clock = 
     quaternion.setFromRotationMatrix(_m.makeBasis(_x, UP, _z)).multiply(_q.setFromAxisAngle(ACROSS, -LADEN.dips * smooth(dip)));
   }
 
+  if (told) { // (it has been here since before you came)
+    here = true;
+    takePlace();
+    stand();
+  }
+
   return {
     /** Where it stands and how it lies, once it is `here`; s since it came, and since it turned away (null: it has not). */
     place, quaternion,
@@ -72,9 +78,9 @@ export function createCrescentAbove({ emit }, { rng, side, from = null, clock = 
     },
     get may() { return here && broke === null && left === null && t >= ABOVE.at + OVERHEAD.comes && wait <= 0; },
     /** Whether the next that is due may be lit now, which it then is; `rushed`: it is too hurt to wait for its waves (spacepods.js LET_GO). */
-    lights(rushed = false) {
+    lights(rushed = false, draw = rng) {
       if (!this.may) return false;
-      wait = rushed ? LET_GO.rush : rng.range(...OVERHEAD.apart);
+      wait = rushed ? LET_GO.rush : draw.range(...OVERHEAD.apart);
       return true;
     },
     /** `aboard`: how many are due and still in their seats. */
@@ -85,7 +91,7 @@ export function createCrescentAbove({ emit }, { rng, side, from = null, clock = 
         here = true;
         takePlace();
         stand();
-        if (!told) emit({ type: 'crescentIn', above: true, pods: full.length, pos: place.clone() });
+        emit({ type: 'crescentIn', above: true, pods: full.length, pos: place.clone() });
       }
       if (!here) return;
       if (broke !== null) return void stand();

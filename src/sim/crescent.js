@@ -206,7 +206,7 @@ export function createCrescents(world) {
     const { phase, next, sat, rest } = c.charge, { position: p } = c.flight;
     return {
       hull: c.dmg.hull / c.dmg.hullMax, parts: Object.fromEntries(c.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), out: c.out, packs: c.pack.packs + (c.pack.t >= 0), bears: c.pack.t >= 0 ? PACK.every : c.pack.next,
-      charge: phase === null ? { next, onSat: c.laden.onSat } : phase === 'spent' ? { next: Math.min(rest, CHARGE.every), onSat: c.laden.onSat } : { next: sat ? CHARGE.wind : CHARGE.every, onSat: true }, place: p.toArray(), normal: c.normal.toArray(),
+      charge: phase === null ? { next: Math.max(next, CHARGE.wind), onSat: c.laden.onSat } : phase === 'spent' ? { next: Math.min(rest, CHARGE.every), onSat: c.laden.onSat } : { next: sat ? CHARGE.wind : CHARGE.every, onSat: true }, place: p.toArray(), normal: c.normal.toArray(),
     };
   }
 

@@ -82,13 +82,15 @@ export function setsOut(both, room) {
 export const podsLeft = (both, loadLeft) => both.pods.fromDark - both.pods.dark + seatsLeft(both) + both.drops.reduce((n, d) => n + (d.at === 'seated' ? 0 : loadLeft(d)), 0);
 
 /**
- * While you are below its great ship goes round over the clouds, and charges by its clock, every other time at your satellite: `dt` on; whether its beams are on that now. Its brood's clock runs on, too.
+ * While you are below its great ship goes round over the clouds, and charges by its clock, every other time at your satellite: `dt` on; whether its beams are on that now. Its brood's clock runs on, too. `held`: hurt so far, it lets its last pods go first.
  */
-export function shipAlone(both, dt) {
+export function shipAlone(both, dt, held) {
   const { ship } = both.pods, { charge } = ship;
   if (ship.at !== 'here') return false;
   if (ship.bears !== null) ship.bears -= dt;
-  if ((charge.next -= dt) > 0) return false;
+  charge.next -= dt;
+  if (held) charge.next = Math.max(charge.next, CHARGE.wind);
+  if (charge.next > 0) return false;
   const { onSat } = charge;
   Object.assign(charge, { next: charge.next + CHARGE.every, onSat: !onSat });
   return onSat && hasPeak(ship);

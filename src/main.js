@@ -789,7 +789,7 @@ function route(ev, cleared, arrivals) {
       if ((ev.leads || ev.errand || ev.type === 'lampTurns') && ev.mate === undefined) audio.tell(ev.time, heard(ev.pos, FULL));
       break;
     case 'shotSpoiled': if (ev.leads) audio.explosion(4, heard(ev.pos)); break;
-    case 'crescentIn': audio.crescentCalls(heard(ev.pos, FULL)); break;
+    case 'crescentIn': if (!ev.again) audio.crescentCalls(heard(ev.pos, FULL)); break;
     case 'crescentTurns': audio.crescentTurns(heard(ev.pos, ev.mate === undefined && !ev.sat ? TELL : undefined)); break;
     case 'crescentWinds': audio.crescentWinds(heard(ev.pos, ev.mate === undefined && !ev.sat ? TELL : undefined)); break;
     case 'crescentCharges': audio.crescentCharges(heard(ev.pos, TELL)); break;

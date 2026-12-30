@@ -93,11 +93,13 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
   /** The stream pod `d` of the record draws on, or that of them all. */
   const of = (d) => (d ? createRng(both.seed).fork(`pod lane ${d.n}`) : rng);
   const isOwed = (d) => d.at === 'seated' && d.lit === null, free = () => landings.reduce((n, k) => n + Number(k.phase === 'seated' && k.ship.alive), 0);
+  /** s one let go of its seat takes over a lane so `long`, and how much of that it has behind it `t` s after. */
+  const offSeat = (long) => LET_GO.held + LET_GO.gains / 2 + long / LET_GO.pace, flown = (t) => { const on = Math.max(0, t - LET_GO.held); return LET_GO.pace * (on < LET_GO.gains ? on * on / (2 * LET_GO.gains) : on - LET_GO.gains / 2); };
   /** Those of the record that set out from the dark, those on their way as you come, and one of the ship's as it is lit. */
   function comesOn(d) {
-    const { from } = d, l = lane(d.dark ? start(of(d), 1) : from ? new Vector3(...from) : host ? host.flight.position.clone() : start(of(d), 1), of(d)), ship = made(l.start.clone().lerp(l.at, d.gone), l.turn), again = d.gone > 0 && !(d.w === 0 && both.legs === 0);
+    const { from } = d, l = lane(d.dark ? start(of(d), 1) : from ? new Vector3(...from) : host ? host.flight.position.clone() : start(of(d), 1), of(d)), t = d.dark ? 0 : d.gone * offSeat(l.long), gone = d.dark ? d.gone * l.long : Math.min(l.long, flown(t)), ship = made(l.start.clone().lerp(l.at, gone / l.long), l.turn), again = d.gone > 0 && !(d.w === 0 && both.legs === 0);
     ship.dmg.hull = ship.dmg.hullMax * d.hull;
-    landings.push({ n: landings.length, wave: d.w, phase: 'crosses', t: 0, ...l, gone: d.gone * l.long, takes: d.dark ? POD_LANE.takes : l.long / LET_GO.pace, ship, broke: undefined, drop: d });
+    landings.push({ n: landings.length, wave: d.w, phase: 'crosses', t, ...l, gone, eases: !d.dark, ship, broke: undefined, drop: d });
     if (!again) emit({ type: 'pod', what: 'sent', id: ship.id, pos: ship.flight.position.clone(), side: null });
     sent(ship);
     d.at = 'here';
@@ -122,14 +124,14 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     const off = host.flight.position.length(), due = s.left > 0 && (owed > 0 || s.rushed);
     s.goes = due || lit;
     if (!due || lit || wait > 0 || arriving(host) || host.charge.phase !== null || off < LET_GO.within[0] || (off > LET_GO.within[1] && !s.rushed) || !room()) return;
-    const k = next();
+    const d = both?.drops.find(isOwed), k = landings.find((l) => d && d.seat !== null && l.seat === d.seat && l.phase === 'seated' && l.ship.alive) ?? next(); // (the one that was next below is so here)
     Object.assign(k, { phase: 'lights', t: 0 });
     if (both) {
-      k.drop = both.drops.find(isOwed) ?? podOut(both, both.waves?.wave ?? 0, 'seated');
+      k.drop = d ?? podOut(both, both.waves?.wave ?? 0, 'seated');
       k.drop.at = 'here';
     }
     horn = POD_LIES[k.seat].horn;
-    wait = owed > 0 ? rng.range(...LET_GO.apart) : LET_GO.rush;
+    wait = owed > 0 ? (both ? createRng(both.seed).fork(`pod apart ${k.drop.n}`) : rng).range(...LET_GO.apart) : LET_GO.rush;
     owed = Math.max(0, owed - 1);
   }
   function breaks(k, how) {
@@ -193,7 +195,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
         if (!crossing(k)) continue;
         const { ship } = k, { flight: f } = ship, held = ship.stun > 0;
         if (held) k.t -= dt;
-        else k.gone = Math.min(k.long, k.gone + (k.seat === undefined ? (dt * k.long) / (k.takes ?? POD_LANE.takes) : dt * LET_GO.pace * Math.min(1, Math.max(0, k.t - LET_GO.held) / LET_GO.gains)));
+        else k.gone = Math.min(k.long, k.gone + (k.seat === undefined && !k.eases ? (dt * k.long) / POD_LANE.takes : dt * LET_GO.pace * Math.min(1, Math.max(0, k.t - LET_GO.held) / LET_GO.gains)));
         _was.copy(f.position);
         f.position.copy(k.start).lerp(k.at, k.gone / k.long);
         if (k.seat !== undefined) {
@@ -214,8 +216,8 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
       for (const k of landings) {
         if (k.drop?.at !== 'here') continue;
         const hull = k.ship.dmg.hull / k.ship.dmg.hullMax;
-        if (k.phase === 'lights') as.set(k.drop, { at: 'seated', seat: k.seat, lit: k.t, hull });
-        else as.set(k.drop, { at: 'crosses', gone: k.gone / k.long, hull, from: k.start.toArray() });
+        if (k.phase === 'lights') as.set(k.drop, host.alive ? { at: 'seated', seat: k.seat, lit: k.t, hull } : { at: 'gone' });
+        else as.set(k.drop, { at: 'crosses', gone: k.drop.dark ? k.gone / k.long : Math.min(1, k.t / offSeat(k.long)), hull, from: k.start.toArray() });
       }
       let left = seats.filter((hull) => hull > 0).length - landings.filter((k) => k.phase === 'lights' && k.ship.alive).length;
       return { drops: both.drops.map((d) => ({ ...d, ...as.get(d), ...(isOwed(d) && host && left-- <= 0 && { at: 'gone' }) })), seats, wait: Math.max(0, wait), horn };

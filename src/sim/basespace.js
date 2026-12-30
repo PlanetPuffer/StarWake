@@ -298,10 +298,13 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
       parts: Object.fromEntries(cruiser.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), told: both.cruiser.told + Math.max(0, gone - cairnFrom), // (those at your satellite show nobody a marker)
     };
   }
+  /** Its ship is broken: when, for what is seen of it from below. */
+  function noteBroken() { if (cruiser && !cruiser.alive && both.pods.ship.at === 'here') Object.assign(both.pods.ship, { at: 'broken', went: clock, hull: 0 }); }
   /** The Bloom's ship and its pods for the record (podsboth.js). */
   function podsAsAre() {
+    noteBroken();
     const { drops, seats, wait, horn } = pods.kept(), { ship } = both.pods;
-    return { drops, pods: { ...both.pods, ship: { ...ship, ...(cruiser?.alive && world.crescentKept(cruiser)), ...(cruiser && !cruiser.alive && ship.at === 'here' && { at: 'broken', went: clock - (cruiser.dying ?? 0), hull: 0 }), seats, wait, horn, seen: clock } } };
+    return { drops, pods: { ...both.pods, ship: { ...ship, ...(cruiser?.alive && world.crescentKept(cruiser)), seats, wait, horn, seen: clock } } };
   }
   /** With its last pod gone it stays a while to be fought, and jumps out. */
   function shipStays(dt) {
@@ -322,7 +325,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     }
     return structuredClone({
       ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken], called, fell: over === 'fell' ? falling : null, waves: waves.state, beacons: ships.beacons,
-      cruiser: { ...both.cruiser, ...(comes && !sent && cruiserAsIs()) }, ...(sent && podsAsAre()), raiders: [...both.raiders, ...[...fliers, ...(sent && cruiser?.alive ? [...cruiser.pack.born.map((b) => b.ship), ...cruiser.raiders] : [])].filter((e) => e.alive).map(raiderKept)], ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), sat: sat?.kept ?? both.sat,
+      cruiser: { ...both.cruiser, ...(comes && !sent && cruiserAsIs()) }, ...(sent && podsAsAre()), raiders: [...both.raiders, ...[...fliers, ...(sent && cruiser ? [...(cruiser.alive ? cruiser.pack.born.map((b) => b.ship) : []), ...cruiser.raiders] : [])].filter((e) => e.alive).map(raiderKept)], ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), sat: sat?.kept ?? both.sat,
     });
   }
 
@@ -419,7 +422,10 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
         ground.step(dt);
         if (both.tower <= 1e-9) return void fallen(); // (or the last squad of the attack, that took the last of it, would leave it won)
       }
-      if (both && sent) shipStays(dt);
+      if (both && sent) {
+        noteBroken();
+        shipStays(dt);
+      }
       waves.step(dt, both ? BY_CLOCK : pods ? up() + pods.owed : up(), () => true);
       const more = forceLeft();
       if (both && !more && up() === 0) last += dt;

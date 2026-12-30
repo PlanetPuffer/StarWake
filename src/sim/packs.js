@@ -27,9 +27,9 @@ const _from = new Vector3(), _to = new Vector3(), _dir = new Vector3(), _p = { x
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /**
- * The packs on `ground` (basevehicles.js baseGround), at most `most` soldiers at once. `soldier(x, y, z, yaw)`: one made; `arms`, `clear` as createVehicles takes them; `rng` their own stream. `sent`: how many packs came before.
+ * The packs on `ground` (basevehicles.js baseGround), at most `most` soldiers at once. `soldier(x, y, z, yaw)`: one made; `arms`, `clear` as createVehicles takes them; `rng` their own stream. `own(n)`: the stream the `n`th draws its places on, if not that.
  */
-export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
+export function createPacks({ sim, soldier, arms, clear }, { ground, rng, own = null }) {
   const packs = [], list = [], { marks, closes, lane: laneOf } = ground;
   const garage = Boolean(ground.ways[0].garage), high = (x, z) => sim.terrain.surfaceAt(x, z);
   const whole = (pack) => pack.section?.alive ? pack.section : null;
@@ -46,7 +46,7 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
   const free = (pack, x, z) => openAt(x, z, BELL.half, garage) && (offWall(x, z) > WALL_HALF + BELL.half || (!whole(pack) && hypot2(x - pack.gap.x, z - pack.gap.z) < 16));
 
   /** Places for `n` of a pack about its own, `[across, along]` each, uneven and none beside another, one of them near the middle: never a row, never a ring. */
-  function clump(n) {
+  function clump(n, rng) {
     const out = [];
     for (let tries = 0, room = CLUMP.fewest; out.length < n; tries++) {
       const a = rng.range(0, 2 * Math.PI), r = out.length === 0 ? 0.3 * rng.next() : Math.sqrt(rng.next()), at = [CLUMP.wide * r * Math.cos(a), CLUMP.long * r * Math.sin(a)];
@@ -201,10 +201,10 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
     list,
     /** A pack of `n` begins at `spot`, the `k`th of them, on the way it stands beside. */
     begin(k, w, spot, n) {
-      const lane = measured(laneOf(w, 'tank', k % 2)), { points, breach, went } = lane;
+      const draw = own?.(k) ?? rng, lane = measured(laneOf(w, 'tank', k % 2)), { points, breach, went } = lane;
       let i = 0;
       points.forEach((p, j) => { if (j < breach && hypot2(p.x - spot.x, p.z - spot.z) < hypot2(points[i].x - spot.x, points[i].z - spot.z)) i = j; });
-      const pack = { n: k, lane, gap: points[breach], section: closes(lane.way), job: ground.jobOf('tank', k), far: went[i], end: went.at(-1), halt: rng.range(...HALTS), places: clump(n), bells: [], all: false, there: false, foe: null, until: -Infinity };
+      const pack = { n: k, lane, gap: points[breach], section: closes(lane.way), job: ground.jobOf('tank', k), far: went[i], end: went.at(-1), halt: draw.range(...HALTS), places: clump(n, draw), bells: [], all: false, there: false, foe: null, until: -Infinity };
       packs.push(pack);
       return pack;
     },
