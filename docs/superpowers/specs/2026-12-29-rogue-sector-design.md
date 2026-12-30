@@ -18,7 +18,7 @@ The owner's words, in order: "The space should just be littered space. I don't w
 ## 2. The space
 
 - *(Owner)* Littered space, no town. Sky B, over the shore's own world. Fuller, not messy. Thin, with a couple of thick places. Not gloomy, not yellow.
-- **How it stays tidy** *(Owner: "Yes for fully space", to "2, clearly fuller" on the sheet)*: no piece lies alone. Every great piece is part of one ship come apart: its bow, rings, frames and engines in line, a little out of true, in that ship's one paint. Four such ships, one great wreck half stripped, six whole hulks far off and pale. Small scrap only at a fresh cut, at most five pieces to one. No pebbles, no even sprinkle.
+- **How it stays tidy** *(Owner: "Yes for fully space", to "2, clearly fuller" on the sheet)*: no piece lies alone. Every great piece is part of one ship come apart: its bow, rings, frames and engines in line, a little out of true, in that ship's one paint. Five such ships (four in the mockup), one great wreck half stripped, six whole hulks far off and pale. Small scrap only at a fresh cut, at most five pieces to one. No pebbles, no even sprinkle.
 - **Lanes:** at least 250 open between one ship's line and the next, and one lane right through from where you come in. *(Ruling)* The generator lays the lanes first, then the ships beside them, and throws away a layout whose lanes are not clear.
 - **Two thick places,** each a ship whose rings stand close enough to fly through (54 clear either side of the middle).
 - Each sector draws its own: which ships, where, their paints, where the gangs are.
