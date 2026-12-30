@@ -18,7 +18,7 @@ import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { lengthOf } from './test-queue-lib.mjs';
+import { isQuick, lengthOf } from './test-queue-lib.mjs';
 import { poolEnv, runsAlone, watchWait } from './test-slots.mjs';
 import { TELLING, alwaysRun, areas, attribution, bandsRange, bearing, changedExports, changedKeys, namingTests, passedOver, clashes, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, laysOutSurface, readChanged, relatedTests, report, runTest, runWithin, slowRun, surfaceTests, timesCarried, unpushed, walkerTests } from './check-pr-lib.mjs';
 
@@ -112,7 +112,7 @@ try {
   grounds = slow.filter((f) => surface.includes(f));
   const unwatch = watchWait(JSON.parse(process.env.STARWAKE_POOL), process.pid, (line) => console.error(`check-pr ${line}`));
   const limit = (f) => (must.includes(f) ? Math.max(LIMIT, 4 * lengthOf(times[f] ?? 0)) : LIMIT); // 40 s files, three side by side
-  const { results, left } = await runWithin(run, (f) => runTest(tree, f, limit(f)), { slots: SLOTS, must, until: Date.now() + MINUTES * 60000, over: { files: users, ms: OVER * 60000 } });
+  const { results, left } = await runWithin(run, (f) => runTest(tree, f, limit(f)), { slots: SLOTS, must, until: Date.now() + MINUTES * 60000, over: { files: users.filter((f) => isQuick(f, times)), ms: OVER * 60000 } });
   unwatch();
   const ran = results.filter((r) => !r.stopped), stopped = results.filter((r) => r.stopped).map((r) => r.file), sum = (k) => ran.reduce((all, r) => all + r.counts[k], 0);
   telling = bearing(sources, names, times, ran.map((r) => r.file))

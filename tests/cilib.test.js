@@ -314,4 +314,5 @@ test('testfiles takes a test file by its bare name, and refuses one that is not 
     ['tests/basebandsships.test.js', 'tests/run.test.js', '--times', '3', '--only', 'no such file', 'tests/run.test.js']);
   assert.throws(() => testFileArgs(['basebandsship'], has), /no test file tests\/basebandsship\.test\.js/);
   assert.throws(() => testFileArgs(['--times', '3'], has), /name a test file/);
+  for (const other of ['tests/tools', 'tests/curvekit.js']) assert.throws(() => testFileArgs([other], () => true), /no test file/, other);
 });

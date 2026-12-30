@@ -264,7 +264,7 @@ export function testFileArgs(set, has) {
     if (word === '--times' || word === '--only') out.push(...set.slice(i, i++ + 2));
     else {
       const file = word.startsWith('tests/') ? word : `tests/${word.replace(/\.test\.js$/, '')}.test.js`;
-      if (!has(file)) throw new Error(`no test file ${file}`);
+      if (!/^tests\/[\w-]+\.test\.js$/.test(file) || !has(file)) throw new Error(`no test file ${file}`);
       out.push(file);
       files += 1;
     }

@@ -314,8 +314,8 @@ test('the tests that name a boss, role or item the PR changes run first, a compa
   assert.equal(named('compares', Array.from({ length: 90 }, (_, i) => `tests/quitelongname${i}.test.js`), 6).length, 6);
 });
 
-test('the tests that import what the PR changed, its body or a function of its file that it calls, run first: the quick before the longer, then the rarer (#730)', () => {
-  const was = ['function odds(k) {', '  return k;', '}', 'export function cards(k) {', '  return odds(k);', '}', 'export function deal(n) {', '  return n;', '}', 'export function idle(o) {', '  return o.odds(1);', '}'];
+test('the tests that import what the PR changed, its body or a function of its file that it calls, run first: the rarer the name, then the quick (#730)', () => {
+  const was = ['function odds(k) {', '  return k;', '}', 'export function cards(k) {', '  return [...odds(k)];', '}', 'export function deal(n) {', '  return n;', '}', 'export function idle(o) {', '  return o.odds(1);', '}'];
   const is = was.map((l) => (l === '  return k;' ? '  return k + 1;' : l === '  return n;' ? '  return n + 1;' : l));
   const changes = parseDiff(diff('src/sim/run.js', '2', '2', '-  return k;', '+  return k + 1;'))
     .concat(parseDiff(diff('src/sim/run.js', '8', '8', '-  return n;', '+  return n + 1;')));
@@ -325,9 +325,9 @@ test('the tests that import what the PR changed, its body or a function of its f
     'tests/rare.test.js': read('cards as c'), 'tests/method.test.js': read('idle'), 'tests/far.test.js': "import '../src/sim/run.js';",
   };
   const times = { 'tests/long.test.js': 30, 'tests/called.test.js': 2, 'tests/own.test.js': 5, 'tests/also.test.js': 6, 'tests/rare.test.js': 4, 'tests/method.test.js': 1, 'tests/far.test.js': 1 };
-  // own, also: the changed body itself; rare, called: through `odds`, which only they two read; `o.odds()` is another's
+  // `cards` (two read it) calls the changed `odds`; `deal` (three) is changed itself; `o.odds()` is another's
   const got = readChanged(sources, { 'src/sim/run.js': was.join('\n') }, { 'src/sim/run.js': is.join('\n') }, changes, times);
-  assert.deepEqual(got, ['tests/own.test.js', 'tests/also.test.js', 'tests/called.test.js', 'tests/rare.test.js', 'tests/long.test.js']);
+  assert.deepEqual(got, ['tests/called.test.js', 'tests/rare.test.js', 'tests/own.test.js', 'tests/also.test.js', 'tests/long.test.js']);
   const all = relatedTests(sources, ['src/sim/run.js'], ['tests/far.test.js'], times, [], [], ['tests/method.test.js'], got);
   assert.deepEqual(all.run, ['tests/far.test.js', ...got, 'tests/method.test.js']);
 });
@@ -336,4 +336,9 @@ test('the tests that read what changed may be begun for a while past the time', 
   let clock = 0;
   const ran = await runWithin(['a', 'b', 'c', 'd', 'e'], (f) => { clock += 1; return f; }, { slots: 1, until: 2, over: { files: ['a', 'b', 'c', 'd'], ms: 1 }, now: () => clock });
   assert.deepEqual(ran, { results: ['a', 'b', 'c'], left: ['d', 'e'] });
+});
+
+test('a test that may not be begun any more does not hold back one that may', async () => {
+  const ran = await runWithin(['changed', 'user'], (f) => f, { slots: 2, until: 0, over: { files: ['user'], ms: 5 }, now: () => 1 });
+  assert.deepEqual(ran, { results: ['user'], left: ['changed'] });
 });

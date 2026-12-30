@@ -273,7 +273,7 @@ function callers(base, head, changes) {
     for (const [name, d] of is) {
       if (!d.exported) continue;
       const body = lines.slice(d.from - 1, d.to).filter((l) => !NOT_CODE.test(l)).join('\n');
-      if (moved.some((f) => f !== name && new RegExp(`(?<![\\w$.])${f.replace(/\$/g, '\\$')}\\s*\\(`).test(body))) out.push({ file, name });
+      if (moved.some((f) => f !== name && new RegExp(`(?<![\\w$])(?<!(?<!\\.\\.)\\.)${f.replace(/\$/g, '\\$')}\\s*\\(`).test(body))) out.push({ file, name });
     }
   }
   return out;
@@ -392,18 +392,15 @@ export const walkerTests = (sources, names, times) => [...readersOf(sources, nam
 
 /**
  * The tests of `sources` that import by name an export the change touched, in its own body or in a function of its file
- * that it calls (of `base`, `head` and `changes` as changedExports takes them), the ones to run first: the quick before the
- * longer, those of a changed body before those of a call, then the rarer the name, then the shorter.
+ * that it calls (of `base`, `head` and `changes` as changedExports takes them), the ones to run first: the rarer the name
+ * the sooner (a long test of a rare name before the hundreds that read `createSim`), then the quick, then the shorter.
  */
 export function readChanged(sources, base, head, changes, times) {
-  const own = changedExports(base, head, changes), direct = new Set(own.map((n) => `${n.file} ${n.name}`));
-  const found = readersOf(sources, [...own, ...callers(base, head, changes).filter((n) => !direct.has(`${n.file} ${n.name}`))]);
+  const found = readersOf(sources, [...changedExports(base, head, changes), ...callers(base, head, changes)]);
   const count = new Map();
   for (const mine of found.values()) for (const key of mine.keys()) count.set(key, (count.get(key) ?? 0) + 1);
-  return [...found].map(([file, mine]) => {
-    const keys = [...mine.keys()], bodies = keys.filter((k) => direct.has(k));
-    return { file, slow: !isQuick(file, times), call: !bodies.length, readers: Math.min(...(bodies.length ? bodies : keys).map((k) => count.get(k))), seconds: lengthOf(times[file] ?? 0) };
-  }).sort((a, b) => a.slow - b.slow || a.call - b.call || a.readers - b.readers || a.seconds - b.seconds || a.file.localeCompare(b.file)).map((t) => t.file);
+  return [...found].map(([file, mine]) => ({ file, slow: !isQuick(file, times), readers: Math.min(...[...mine.keys()].map((k) => count.get(k))), seconds: lengthOf(times[file] ?? 0) }))
+    .sort((a, b) => a.readers - b.readers || a.slow - b.slow || a.seconds - b.seconds || a.file.localeCompare(b.file)).map((t) => t.file);
 }
 
 /** A name that more tests than this read says little of any one of them. */
@@ -435,8 +432,9 @@ export function bearing(sources, names, times, ran = []) {
  */
 export async function runWithin(files, run, { slots, until, must = [], over = { files: [], ms: 0 }, now = Date.now }) {
   const left = [...files], results = [];
+  const may = (f) => now() < until || must.includes(f) || (over.files.includes(f) && now() < until + over.ms);
   await Promise.all(Array.from({ length: slots }, async () => {
-    while (left.length && (now() < until || must.includes(left[0]) || (over.files.includes(left[0]) && now() < until + over.ms))) results.push(await run(left.shift()));
+    for (let i = left.findIndex(may); i >= 0; i = left.findIndex(may)) results.push(await run(...left.splice(i, 1)));
   }));
   return { results, left };
 }
