@@ -23,7 +23,7 @@ export const mendsBy = (left, had, without) => (left > (had ? without : 0) ? 'qu
 
 /**
  * What a shot of each is worth over its own numbers (vehicles.js) before what the base's fire is worth (baseguns.js BASE_FIRE), as GUNS has it of the guns; what flies takes `air` of its own numbers' harm. How many times its hull a
- * light one and a heavy one has for the attack: so little that one or two of six are lost in a siege though the attackers go for the guns first; a heavy one has more of its own, and is hit no oftener.
+ * light one and a heavy one has for the attack: so little that one or two of six are lost in a siege though the attackers go for the guns first; a heavy one has far more of its own, though the raiders sent at them take it for two.
  */
 export const FIRE = Object.freeze({ tank: 1, flaktank: 0.4, siegegun: 0.6, rack: 0.6, shield: 0.5, arcgun: 0.6, greatrockets: 0.4 });
 export const AIR = Object.freeze({ tank: 0.5, flaktank: 1.5, siegegun: 0.5, rack: 0.5, shield: 0.5, arcgun: 0.75, greatrockets: 0.5 });
