@@ -295,15 +295,24 @@ test('closing in it stays shut and is loaded no further; kept off so long, it ru
   const flies = () => { z += 60 * DT; t += DT; sim.player.flight.position.set(0, 0, z); sim.player.flight.velocity.set(0, 0, 60); };
   go(sim, 4, { each: flies });
   assert.equal(e.ai.mode, 'closes');
+  const was = e.dmg.hull;
   shoot(sim, e, 5, [0, 0, 1]);
   go(sim, 0.1, { each: flies });
-  assert.equal(e.ai.load, 1);
+  assert.ok(Math.abs(was - e.dmg.hull - 5 * SHUTTER.lets) < 1e-6 && e.ai.load === 1, `lost ${was - e.dmg.hull}, ${e.ai.load}`);
   go(sim, 13, { until: has('shutterRuns'), each: flies });
   const began = e.flight.position.distanceTo(sim.player.flight.position);
   assert.ok(Math.abs(t - SHUTTER.closes) < 0.1 && began > SHUTTER.from, `after ${t.toFixed(1)} s, ${began} off`);
   const flown = thrownAt(500, 60);
   assert.ok(flown.ran <= SHUTTER.runs + 0.05, `${flown.ran.toFixed(1)} s`);
   assert.ok(flown.share < 0.25, `${flown.share}`);
+});
+test('against a great hull, which it throws from further off than that, its run begins once it is near enough to throw', () => {
+  const { sim, e } = meets('shutter', [0, 0, -500]);
+  sim.player.radius = 46; // as wide as a station it may be for
+  e.ai.load = 1;
+  let t = 0;
+  go(sim, SHUTTER.closes, { until: has('shutterRuns'), each: () => { still(sim)(); t += DT; } });
+  assert.ok(t < SHUTTER.closes - 1, `after ${t.toFixed(1)} s, ${e.flight.position.length()} off`);
 });
 test('a full shutter that cannot see you neither closes on you nor runs', () => {
   const { sim, e } = meets('shutter', [0, 0, -180]);

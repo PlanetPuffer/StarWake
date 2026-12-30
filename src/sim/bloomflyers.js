@@ -290,7 +290,7 @@ function closeIn(ship, sim, dt, helm, t) {
   const { ai } = ship, { c, off } = makesFor(ship, sim, dt, helm, t);
   ai.timer -= dt;
   ai.charge = 1;
-  if (off > SHUTTER.from && ai.timer > 0) return c;
+  if (off > Math.max(SHUTTER.from, throwsFrom(ship, preyRadius(ship, sim))) && ai.timer > 0) return c;
   if (ship.disarmed || !helm.visible(sim, ship)) { // nobody to run at yet
     if (ai.timer <= 0) ai.mode = 'shut';
     return c;
