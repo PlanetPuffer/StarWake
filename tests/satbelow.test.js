@@ -40,12 +40,15 @@ const high = (sim, up = 120) => { const p = sim.player.flight.position.clone(); 
 test('left whole it marks you, 10 s before each shot: 3, 4 or 5 of them by its size, one every 40 s, and then no more', () => {
   for (const [sector, n] of [[4, 3], [8, 4], [12, 5]]) {
     const sim = below({ sector }), when = [];
-    fly(sim, BELOW.first + BELOW.every * n + 20, high(sim, 200), (s) => { // …you never stay under two in one place
+    const home = high(sim, 200);
+    fly(sim, BELOW.first + BELOW.every * n + 20, home, (s, at) => {
+      at.x = home.x + (s.satBelow.left % 2 ? 0 : 2 * BELOW.apart); // …you are never where the last fell
       const m = s.satBelow.mark;
       if (m && when.at(-1)?.m !== m) when.push({ m, t: s.satBelow.time, left: s.satBelow.due });
     });
     assert.equal(sim.satBelow.left, 0);
-    assert.ok(when.length >= 1 && when.length <= n);
+    assert.equal(when.length, n);
+    for (let i = 1; i < n; i++) assert.ok(Math.abs(when[i].t - when[i - 1].t - BELOW.every) < 0.1);
     assert.ok(Math.abs(when[0].t - (BELOW.first - BELOW.marks)) < 0.1 && Math.abs(when[0].left - BELOW.marks) < 0.1);
     assert.equal(sim.enemies.filter((e) => e.role === 'marker' && e.alive).length, 0);
   }
@@ -82,11 +85,11 @@ test('its marker shot down, that shot is lost and the next still comes', () => {
   assert.equal(sim.satBelow.left, 3);
   assert.equal(told(fly(sim, BELOW.every, at.clone().setX(at.x + 200)), 'lands').length, 1);
 });
-test('it never marks a place it has just marked: whoever stays where it is, it leaves be for a turn', () => {
+test('whoever stays where its last fell it leaves be for that turn, and marks again the next', () => {
   const sim = below({}), at = high(sim), events = fly(sim, BELOW.first + 3 * BELOW.every + 1, at);
-  const marks = told(events, 'marks');
-  assert.ok(marks.length >= 1 && marks.length <= 3, `${marks.length}`);
-  for (let i = 1; i < marks.length; i++) assert.ok(marks[i].pos.distanceTo(marks[i - 1].pos) > 0);
+  assert.equal(sim.satBelow.shots, 4);
+  assert.equal(told(events, 'marks').length, 2, 'the first and the third');
+  assert.equal(told(events, 'lands').length, 2);
 });
 test('it is for a mate of yours too, when they are nearer a target than you', () => {
   const sim = below({ wing: true }), at = high(sim), goal = sim.enemies.find((e) => e.objective), [mate] = sim.wing;
@@ -106,7 +109,9 @@ test('with all you came for broken it fires no more', () => {
   fly(sim, BELOW.first - 5, at);
   for (const e of [...sim.enemies]) if (e.objective && e.alive) shoot(sim, e.flight.position.clone().add({ x: 0, y: e.radius + 20, z: 0 }), e.flight.position, { damage: 1e7 });
   const events = fly(sim, 60, at);
-  if (sim.objective.done) { assert.equal(told(events, 'lands').length, 0); assert.equal(sim.satBelow.marker, null); }
+  assert.equal(sim.objective.done, true);
+  assert.equal(told(events, 'lands').length, 0);
+  assert.equal(sim.satBelow.marker, null);
 });
 test('broken above, its wreck comes down by a stand of their guns, takes 1, 2 or 3 and stays, solid; it fires nothing', () => {
   for (const [sector, most] of [[4, 1], [8, 2], [12, 3]]) {
@@ -123,6 +128,19 @@ test('broken above, its wreck comes down by a stand of their guns, takes 1, 2 or
     sim.obstacleGrid.query(wreck.at, 1, near);
     assert.ok(near.some((s) => s.pos.distanceTo(wreck.at) < 1e-6 && s.radius === wreck.radius));
     assert.equal(told(fly(sim, 60, high(sim, 300)), 'marks').length, 0);
+  }
+});
+test('its wreck says how many guns it took, and not those you had broken by then', () => {
+  const sim = below({ sector: 12, state: 'broken' }), { wreck } = sim.satBelow, [first] = wreck.guns;
+  first.alive = false;
+  assert.equal(told(fly(sim, WRECK.lands + 1, high(sim, 300)), 'struck')[0].guns, wreck.guns.length - 1);
+});
+test('over a battle its wreck lies off the lanes the armies use, and takes no gun', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const { satBelow: { wreck }, clearings } = warSim({ sector: 12, seed, above: 'broken' });
+    assert.ok(wreck.radius > 0, `${seed}: none`);
+    assert.equal(wreck.guns.length, 0);
+    assert.ok(clearings.every((c) => Math.hypot(c.x - wreck.at.x, c.z - wreck.at.z) >= c.r + wreck.radius), `${seed}`);
   }
 });
 test('its gun broken off, a great one stands over you and fires nothing', () => {
@@ -162,7 +180,6 @@ test('over a battle on the ground every other shot is for a vehicle of your army
     sim.step(DT, controls(sim, { fire: false }));
     marks.push(...told(sim.drainEvents(), 'marks'));
   }
-  assert.ok(marks.length >= 1);
   assert.equal(marks[0].army, false);
-  if (marks[1]) assert.equal(marks[1].army, true);
+  assert.equal(marks[1].army, true);
 });

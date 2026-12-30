@@ -5117,7 +5117,7 @@ export function createSim({
       },
       guns: () => sim.enemies.filter((e) => stands(e) && !e.objective && (e.role === 'spitter' || Object.hasOwn(GROUND, e.role))),
       needs: () => sim.enemies.filter((e) => e.alive && e.objective),
-      room: (at, radius) => (_near.length = 0, obstacleGrid.query(at, radius + 8, _near), !_near.some((o) => o.alive && o.pos.distanceTo(at) < o.radius + radius + 8)) && !sim.clearings.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < Math.min(c.r, 60) + radius),
+      room: (at, radius) => (_near.length = 0, obstacleGrid.query(at, radius + 8, _near), !_near.some((o) => o.alive && o.pos.distanceTo(at) < o.radius + radius + 8)) && !sim.clearings.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < c.r + radius),
       army: () => (front ? sim.enemies.filter((e) => e.role === 'vehicle' && e.friendly) : null),
       done: () => !player.alive || Boolean(front ? sim.groundFight.over : sim.objective?.done),
     }, left, createRng(seed).fork('satellite below'));

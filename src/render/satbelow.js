@@ -49,7 +49,8 @@ export function createSatBelowView(sim, root, effects, cruisers, sun, meshOf) {
   /** Its wreck, as it lies: not there till it strikes. */
   function lay() {
     const ship = cruisers.add(plan.design, { position: wreck.at.clone().setY(wreck.at.y - LIES.sunk * wreck.radius), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(...LIES.lean)) }), small = (2 * LIES.wide * wreck.radius) / plan.length;
-    for (const p of plan.parts.filter((q, i) => q.vital || q.kind === 'dish' || i % 2)) ship.hurt(p.name);
+    const lost = plan.parts.filter((q, i) => q.vital || q.kind === 'dish' || i % 2);
+    for (const p of lost.sort((a, b) => Boolean(b.vital) - Boolean(a.vital))) ship.hurt(p.name); // (the first of what is vital smokes: cruiser.js)
     ship.object.scale.setScalar(UNIT * small);
     for (const f of ship.fires) f.mesh.scale.multiplyScalar(small * 1.6);
     for (const lit of ['uWindow', 'uLamp', 'uFire']) ship.u[lit].value = 0;
@@ -102,7 +103,11 @@ export function createSatBelowView(sim, root, effects, cruisers, sun, meshOf) {
   function fall(eye) {
     const k = (below.time - WRECK.comes) / (WRECK.lands - WRECK.comes);
     if (k < 0) return;
-    if (k < 1) return void lights.comes(from.copy(wreck.at).addScaledVector(way, SEEN.far), wreck.at, 1 - k ** 1.4);
+    if (k < 1) {
+      lights.comes(from.copy(wreck.at).addScaledVector(way, SEEN.far), wreck.at, 1 - k ** 1.4);
+      if (wreck.radius) lights.marks(end.copy(wreck.at).setY(wreck.at.y + WRECK.high), wreck.at, wreck.radius + WRECK.past, smoothstep(k, 0, 0.12), k); // where not to be
+      return;
+    }
     if (lies) lies.object.visible = true;
     if (wreck.radius && below.time - WRECK.lands < AFTER) lights.landed(from, wreck.at, wreck.at, below.time - WRECK.lands);
   }

@@ -110,7 +110,7 @@ const ABOVE_SAYS = Object.freeze({
 const BELOW_SAYS = Object.freeze({
   above: () => ['bad', 'THE SATELLITE WE LEFT IS OVERHEAD · IT WILL FIRE DOWN ON US'],
   dark: () => ['good', 'THEIR SATELLITE HAS NO GUN LEFT TO FIRE DOWN WITH'],
-  falls: () => ['good', 'THEIR SATELLITE IS COMING DOWN'],
+  falls: () => ['good', 'THEIR SATELLITE IS COMING DOWN · KEEP OUT OF ITS RING'],
   struck: (ev) => (ev.guns ? ['good', `ITS WRECK TOOK ${ev.guns === 1 ? 'A GUN' : `${ev.guns} GUNS`} OF THEIRS`] : null),
   marks: (ev) => ['bad', ev.you ? `THEIR SATELLITE MARKS YOU · SHOOT ITS ${ev.side === 'bloom' ? 'SPORE' : 'MARKER'} DOWN OR GET CLEAR` : ev.army ? 'THEIR SATELLITE MARKS OUR VEHICLES · SHOOT ITS MARKER DOWN' : `THEIR SATELLITE MARKS ${ev.name ? ev.name.toUpperCase() : 'A SQUADMATE'}`],
   lost: () => ['good', 'MARKER DOWN · ITS SHOT IS LOST'],

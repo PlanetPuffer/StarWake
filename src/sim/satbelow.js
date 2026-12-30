@@ -15,8 +15,8 @@ export const BELOW = Object.freeze({
 /** s its shot takes to the ground: a shell, a light, a seed; and how long the ring of a seed burns after it, each `every` s so much of its harm. */
 export const FLIES = Object.freeze({ hegemony: 1.7, compact: 0.25, bloom: 2.2 });
 export const BURNS = Object.freeze({ for: 5, every: 0.5, share: 0.05 });
-/** Broken above, it is seen to come `comes` s in and strikes `lands` s in; it takes so many of their guns by its size, the nearest within `takes`; it lies `off` from the first of them, `clear` of anything you need, and is `wide` round. */
-export const WRECK = Object.freeze({ comes: 4, lands: 10, guns: Object.freeze([1, 2, 3]), takes: 170, off: Object.freeze([55, 95]), clear: 70, wide: Object.freeze([14, 19, 24]) });
+/** Broken above, it is seen to come `comes` s in and strikes `lands` s in; it takes so many of their guns by its size, the nearest within `takes`; it lies `off` from the first of them, `clear` of anything you need, and is `wide` round; it hurts what is so far `past` its edge, up to so `high`. */
+export const WRECK = Object.freeze({ comes: 4, lands: 10, guns: Object.freeze([1, 2, 3]), takes: 170, off: Object.freeze([55, 95]), clear: 70, wide: Object.freeze([14, 19, 24]), past: 12, high: 60 });
 const SWAYS = 1.5;                             // units its marker rises and sinks as it hangs
 const START = Object.freeze({ near: 260, far: 520 }); // with none of their guns about it falls so far from where you come out
 const STILL = 1.5;                             // a vehicle no faster than this stands
@@ -29,7 +29,7 @@ const size = (plan) => RIVAL_SATS[plan.side].indexOf(plan);
 export const leftAbove = (c) => ({ design: c.plan.design, state: !c.alive ? 'broken' : c.parts.some((p) => p.of === c.plan.fires && !p.alive) ? 'spent' : 'whole' });
 
 /**
- * `left` (leftAbove) as the ground has it. `world`: `{ sim, emit, land (whether there is ground to fall on), marker(at, side) (theirs, made there), gone(ship), falls(at, reach, high, harm, breaks) (whoever is under it hurt, and what stands there), lies(at, radius) (its wreck, solid from now on), guns() (theirs that you need not break),
+ * `left` (leftAbove) as the ground has it. `world`: `{ sim, emit, land (whether there is ground to fall on), marker(at, side) (theirs, made there), gone(ship), spent(ship) (it is broken, unpaid), falls(at, reach, high, harm, breaks) (whoever is under it hurt, and what stands there), lies(at, radius) (its wreck, solid from now on), guns() (theirs that you need not break),
  * needs() (what you must), room(at, radius) (whether nothing stands there), army() (your vehicles in a battle on the ground, or null), done() (whether it is over down here) }`.
  */
 export function createSatBelow(world, left, rng) {
@@ -39,7 +39,7 @@ export function createSatBelow(world, left, rng) {
   const wreck = left.state === 'broken' ? fallsAt() : null;
   const due = () => BELOW.first + BELOW.every * n - t, settled = () => n >= shots;
 
-  /** Where its wreck comes down, `{ at, radius, guns, down }`: by the nearest stand of their guns that has open ground by it, or on open ground. Into a sea of cloud it only falls. */
+  /** Where its wreck comes down, `{ at, radius, guns (it will take), took, down }`: by the nearest stand of their guns that has open ground by it, or on open ground (over a battle always: off the armies' lanes, too far from any gun). Into a sea of cloud it only falls. */
   function fallsAt() {
     const draw = rng.fork('wreck'), from = sim.player.flight.position, radius = WRECK.wide[k], at = new Vector3(), guns = world.guns(), needs = world.needs();
     const fits = (x, z) => {
@@ -54,20 +54,20 @@ export function createSatBelow(world, left, rng) {
         const a = draw.range(0, 2 * Math.PI), off = draw.range(...WRECK.off), p = g.flight.position;
         if (!fits(p.x + Math.sin(a) * off, p.z + Math.cos(a) * off)) continue;
         const takes = guns.filter((e) => e.flight.position.distanceTo(at) < WRECK.takes).sort((a_, b) => a_.flight.position.distanceToSquared(at) - b.flight.position.distanceToSquared(at)).slice(0, WRECK.guns[k]);
-        return { at, radius, guns: takes, down: false };
+        return { at, radius, guns: takes, took: 0, down: false };
       }
       for (let i = 0; i < 60; i++) {
         const a = draw.range(0, 2 * Math.PI), off = draw.range(START.near, START.far);
-        if (fits(from.x + Math.sin(a) * off, from.z + Math.cos(a) * off)) return { at, radius, guns: [], down: false };
+        if (fits(from.x + Math.sin(a) * off, from.z + Math.cos(a) * off)) return { at, radius, guns: [], took: 0, down: false };
       }
     }
     const a = draw.range(0, 2 * Math.PI); // far off, behind the land or into the cloud
-    return { at: at.set(Math.sin(a) * 2600, sim.terrain.surfaceAt(0, 0) - 60, Math.cos(a) * 2600), radius: 0, guns: [], down: false };
+    return { at: at.set(Math.sin(a) * 2600, sim.terrain.surfaceAt(0, 0) - 60, Math.cos(a) * 2600), radius: 0, guns: [], took: 0, down: false };
   }
 
-  /** Whom shot `n` is for: over a battle, every other one a vehicle of your army that stands still; else you or a mate, whoever is nearest to something you need, or to one of their guns with none of that left. Nobody where its last fell. */
+  /** Whom shot `n` is for: over a battle, every other one a vehicle of your army that stands still; else you or a mate, whoever is nearest to something you need, or to one of their guns with none of that left. Nobody where the one before this fell: who stays there it leaves be for that turn, and no longer. */
   function choose() {
-    const near = (e) => last !== null && Math.hypot(e.flight.position.x - last.pos.x, e.flight.position.z - last.pos.z) < BELOW.apart, army = world.army();
+    const near = (e) => last !== null && n === last.n + 1 && Math.hypot(e.flight.position.x - last.pos.x, e.flight.position.z - last.pos.z) < BELOW.apart, army = world.army();
     if (army && n % 2) {
       const stands = army.filter((e) => e.alive && e.flight.velocity.length() < STILL && !near(e));
       if (stands.length) return { ship: rng.fork(`mark ${n}`).pick(stands), army: true };
@@ -102,7 +102,7 @@ export function createSatBelow(world, left, rng) {
   }
   function land() {
     const { pos, high } = mark;
-    last = { pos, t, high };
+    last = { pos, t, n };
     burnt = 0;
     world.falls(pos, reach, high, BELOW.harm[k], BELOW.breaks, mark.army ? mark.ship : null);
     told('lands', { pos: pos.clone() });
@@ -117,11 +117,13 @@ export function createSatBelow(world, left, rng) {
     if (wreck.down || t < WRECK.lands) return;
     wreck.down = true;
     if (wreck.radius) {
-      world.falls(wreck.at, wreck.radius + 12, wreck.at.y + 60, BELOW.harm[k], 0, null);
-      for (const g of wreck.guns) if (g.alive) world.spent(g);
+      world.falls(wreck.at, wreck.radius + WRECK.past, wreck.at.y + WRECK.high, BELOW.harm[k], 0, null);
+      const took = wreck.guns.filter((g) => g.alive);
+      for (const g of took) world.spent(g);
+      wreck.took = took.length;
       world.lies(wreck.at, wreck.radius);
     }
-    told('struck', { guns: wreck.guns.length, land: wreck.radius > 0, pos: wreck.at.clone() });
+    told('struck', { guns: wreck.took, land: wreck.radius > 0, pos: wreck.at.clone() });
   }
 
   return {

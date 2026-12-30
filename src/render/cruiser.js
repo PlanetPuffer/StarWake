@@ -326,7 +326,7 @@ export function createCruisers(root, effects, sun) {
     update(dt, time, quality, eye) {
       if (!ships.length) return;
       burning.length = 0;
-      for (const s of ships) { s.update(dt, eye, blast); burning.push(...s.fires); }
+      for (const s of ships) if (s.object.visible) { s.update(dt, eye, blast); burning.push(...s.fires); }
       fire.sync(burning, time, quality);
     },
     dispose() { clear(); fire?.dispose(); },
