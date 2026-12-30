@@ -67,16 +67,22 @@ export function wavesOf(s, size, next = SIZES[size].next, n = drops(s, size), wa
   const many = Math.min(n, waves);
   return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
 }
-/** What comes out of its pods is as many over every sector from 8 on, and a base and a pilot grow: the soldiers' hulls grow so instead, this many times the usual over the first sector that is attacked, and by so much more over each after it. */
-export const PACK_STOUT = Object.freeze({ from: ATTACK_FROM, least: 0.75, by: 0.36 });
-const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let go
 /**
- * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`.
- * Four soldiers or six in one, as strong together as a navy's attack of that size. A raid is all there is yet (the design of the Bloom's attack on Cairn, section 3).
+ * What comes out of its pods is as many over every sector from 8 on, and a base and a pilot grow: the soldiers' hulls grow so instead. By the size of the attack, this many times the usual over the first
+ * sector that is attacked, by so much more over each after it till 8, and by `then` over each past that: where the great ship comes there are two and three times a raid's by then, and a full base left alone was overrun. A siege's lose a little of it: a navy's too is at its hardest at 8, before a base has grown.
  */
-export function podsFor(s, size, rng) {
-  if (size !== 'raid') throw new Error(`the Bloom has no ${size} yet`);
-  return { each: s < 8 ? 4 : 6, stout: PACK_STOUT.least + PACK_STOUT.by * Math.max(0, s - PACK_STOUT.from), waves: [3, 3].map((n) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) })); }) };
+export const PACK_STOUT = Object.freeze({ raid: { least: 0.75, by: 0.36, then: 0.36 }, assault: { least: 0.65, by: 0.4, then: 0.15 }, siege: { least: 1.2, by: 0.56, then: -0.06 } });
+const stoutAt = (s, { least, by, then }) => least + by * Math.min(8 - ATTACK_FROM, Math.max(0, s - ATTACK_FROM)) + then * Math.max(0, s - 8);
+const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let go
+/** The Bloom's pods by the size of its attack, wave by wave, and which of those waves come off its ship, the Crescent, all of its eight seats (the design of its attack on Cairn, section 3); and how many soldiers are in one. */
+const POD_WAVES = Object.freeze({ raid: [3, 3], assault: [4, 4, 4], siege: [4, 4, 4, 3, 3] }), OFF_SHIP = Object.freeze({ raid: [], assault: [1, 2], siege: [1, 2] });
+const inOne = (s, size) => (s >= 8 ? 6 : size === 'assault' && s < 6 ? 3 : 4);
+/**
+ * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`;
+ * `ship`: which waves are the Crescent's to let go; `falling`: where that comes, the first wave is on its way as you arrive, all of it at once. As strong together as a navy's attack of that size.
+ */
+export function podsFor(s, size, rng, falling = false) {
+  return { each: inOne(s, size), ship: OFF_SHIP[size], stout: stoutAt(s, PACK_STOUT[size]), waves: POD_WAVES[size].map((n, w) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) * Number(!(falling && w === 0 && OFF_SHIP[size].length)) })); }) };
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
 export const DROPS_MOST = 5;

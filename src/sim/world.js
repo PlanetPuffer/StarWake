@@ -86,6 +86,7 @@ import { raidersOf } from './baseroster.js';
 import { DOWN_TO, createBaseSpace, overCairn, spaceStart } from './basespace.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD } from './basedrops.js';
 import { FIGHT_START, createBaseFight, towerFire } from './basefight.js';
+import { RAIDER_FIRE } from './baseraiders.js';
 import { FLAK_GROUND, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { placeSkyGate } from '../gen/skygate.js';
@@ -1193,7 +1194,7 @@ export function createSim({
     made.ofBase = undefined; made.beat = undefined; made.beats = undefined; made.taxi = undefined; made.home = undefined; made.guards = undefined;
     made.withYou = undefined; made.firstFor = undefined; made.pressShy = undefined;
     // Who comes for your base: its dropships and vehicles, and its raiders (dropships.js, basevehicles.js, baseraiders.js, baseroster.js):
-    made.ofLanding = undefined; made.landing = undefined; made.lander = undefined; made.toldLeft = undefined; made.bound = undefined;
+    made.ofLanding = undefined; made.landing = undefined; made.lander = undefined; made.toldLeft = undefined; made.bound = undefined; made.nears = undefined;
     made.presses = undefined; made.spire = undefined; made.atTower = undefined; made.owed = undefined; made.raids = undefined; made.fromBelow = undefined; made.escorting = undefined; made.escortMade = undefined;
     // Whoever fights a battle on the ground (groundwar.js, warair.js, warsquads.js):
     made.byShare = undefined; made.struckHull = undefined; made.gunBox = undefined; made.crew = undefined; made.lasting = undefined; made.mouth = undefined;
@@ -2854,8 +2855,8 @@ export function createSim({
     const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); };
     return {
       theirs, grown,
-      /** A shell pod of the Bloom's (basepods.js, spacepods.js), its foot the way it goes; and one of theirs that is no more here, nobody's kill. */
-      pod: (at, turn) => theirs(Object.assign(addEnemy('shellpod', at.clone(), turn.clone(), looks.int(0, 0xffffffff), { side: by }), { ofLanding: true })),
+      /** A shell pod of the Bloom's (basepods.js, spacepods.js), its foot the way it goes, `reach` its size if not the usual; and one of theirs that is no more here, nobody's kill. */
+      pod: (at, turn, reach = null) => theirs(Object.assign(addEnemy('shellpod', at.clone(), turn.clone(), looks.int(0, 0xffffffff), { side: by, radius: reach }), { ofLanding: true })),
       gone: (e) => { e.alive = false; emit({ type: 'despawn', id: e.id }); },
       dropship(at, facing, tough = 1) {
         const look = looks.int(0, 0xffffffff), e = addEnemy('dropship', at, facing, look, { side: by, body: planLander(createRng(look), by), paint: { ...DROPSHIP_PAINTS[by] } });
@@ -2932,8 +2933,9 @@ export function createSim({
     return createBaseSpace({
       sim, emit, ...bothSides(createRng(seed).fork('base looks')),
       cruiser: (design, errand, hull) => callCruiser(design, null, null, { errand, hull }), cruiserLeaves: () => waveCruisers.leave(),
+      crescent: (from, laden) => callCrescent(from, null, 0, laden),
       satellite: { // your satellite over it (see satellite.js): its body, solid and yours, and what it fires, your side's
-        cripple: (share, least, spoils) => waveCruisers.cripple(share, least, spoils),
+        cripple: (share, least, spoils) => (sim.crescent ? crescents : waveCruisers).cripple(share, least, spoils),
         body: (plan, at, turn, struck) => Object.assign(makeShip('satellite', plan, null, STATION_FLIGHT, createDamageable({ hull: 1, shield: 0 }), at.clone(), turn.clone(), { side: ship.side ?? UNALIGNED, class: 'structure' }), { friendly: true, struck }),
         bolt(from, vel, damage, life, body) {
           if (sim.projectiles.spawn({ pos: from, vel, damage, owner: 'wing', side: body.side, life, radius: BOLT_RADIUS, source: body.id, clearOf: body })) emit({ type: 'shot', owner: 'wing', id: body.id, kind: 'kinetic', pos: from.clone(), dir: vel.clone().normalize() });
@@ -5169,6 +5171,12 @@ export function createSim({
   /** Navy's cruiser `design` jumps in from the way of `from`, of wave `wave`: null with a cruiser or a battle here, or on a surface. */
   const callCruiser = (design, from, wave = null, more = {}) => (terrain ? null : waveCruisers.stand(design, from, { ...more, wave, palette: { ...CAPITAL_PLANS[battleDesign(CRUISER_PLANS[design].side)].partColors, ...RAIDER_FINISH } })); // its capital's paint, as in a battle
 
+  /** `e`, borne or woken by the Crescent: over your base it is one of the attack's raiders, and fires as they do (baseraiders.js). */
+  function ofLaden(e) {
+    if (sim.crescent.laden) e.ai.power = RAIDER_FIRE * sim.difficulty.damage;
+    return e;
+  }
+
   /** The Bloom's cruiser (see crescent.js), and what it needs of the world. */
   const crescents = createCrescents({
     sim, seed, emit, clearOf: inTheirWay, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by),
@@ -5186,7 +5194,7 @@ export function createSim({
       e.flight.velocity.copy(velocity);
       Object.assign(e, { woken: true, elite: false, wave, borne: true });
       if (!pays) e.place = { paid: true };
-      return e;
+      return ofLaden(e);
     },
     room: (n) => queue.length === 0 && fieldMax - freeEnemies() >= n,
     strike: (hits, source, kind) => strike(hits, null, kind, source),
@@ -5197,17 +5205,17 @@ export function createSim({
       h.alive = false;
       emit({ type: 'despawn', id: h.id });
     },
-    hatch: (w, pos, quaternion, velocity) => wokenShip({ role: w.as.role, host: w.as.host, plan: withoutBounty(w.plan), palette: w.palette, look: w.look }, pos.clone(), quaternion.clone(), velocity, w.wave),
+    hatch: (w, pos, quaternion, velocity) => ofLaden(wokenShip({ role: w.as.role, host: w.as.host, plan: withoutBounty(w.plan), palette: w.palette, look: w.look }, pos.clone(), quaternion.clone(), velocity, w.wave)),
   });
-  /** The Crescent jumps in from the way of `from`, of wave `wave` with `wakeable` ships in it that could wake, a few wrecks already on its lines (bringsFor): null with one here, or on a surface. */
-  function callCrescent(from, wave = null, wakeable = IN_ALL) {
+  /** The Crescent jumps in from the way of `from`, of wave `wave` with `wakeable` ships in it that could wake, a few wrecks already on its lines (bringsFor), or `laden` with pods for your base and with none (crescent.js): null with one here, or on a surface. */
+  function callCrescent(from, wave = null, wakeable = IN_ALL, laden = null) {
     if (terrain || sim.crescent) return null;
     const draws = createRng(seed).fork('crescent brings'), host = SIDE_IDS.find((id) => id !== sim.ship.side);
-    const brings = bringsFor(wakeable).map((role) => {
+    const brings = laden ? [] : bringsFor(wakeable).map((role) => {
       const look = draws.int(0, 0xffffffff), looks = createRng(look), body = planSideShip(looks, role, host, { bounty: 0 });
       return { as: { role, host }, plan: body, palette: pickSidePalette(looks, host, role), look, radius: body.radius };
     });
-    return crescents.stand(from, { wave, brings, palette: pickPalette(createRng(seed).fork('crescent paint'), 'creature', 'husk') });
+    return crescents.stand(from, { wave, brings, laden, palette: pickPalette(createRng(seed).fork('crescent paint'), 'creature', 'husk') });
   }
 
   const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++, bodies };
@@ -6207,7 +6215,7 @@ export function createSim({
     if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
     if (ship.role === 'rider' && ship.latch) release(ship); // what it held is freed at once
     if (sim.ship.rack) rack.died(ship);
-    const hauls = !razing && !terrain && crescents.wants() ? wakeAs(ship) : null; // left whole for the Crescent, a burnt hull adrift
+    const hauls = !razing && !terrain ? crescents.hauls(ship) : null; // left whole for the Crescent, a burnt hull adrift
     if (hauls) crescents.wreck({ of: ship.id, as: hauls, plan: ship.plan, palette: ship.wing ? null : ship.palette, look: ship.look ?? ship.id, radius: ship.radius }, ship.flight.position, ship.flight.quaternion, ship.flight.velocity);
     const wreck = !hauls && bodily(ship) && !ship.stand && ship.role !== 'airfield' ? breakUp(ship) : null; // a boss in several bodies has none of its own to break up
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: sim.gangs?.isHauler(ship) ? HAULER_BLAST : ship.radius * (ROLE_STATS[ship.role]?.blast ?? 1), id: ship.id, role: ship.role, wreck, ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
@@ -6469,9 +6477,9 @@ export function createSim({
   const claims = []; // the claims noted this step, begun at the next stepClaims: { ship, as, hulk, pos, quaternion, wave }
   let razing = false, forced = false;
 
-  /** Dead `ship` (its wreck `wreck`, see breakUp) is noted for the Bloom to claim, if it may wake here and now: whether it was. */
+  /** Dead `ship` (its wreck `wreck`, see breakUp) is noted for the Bloom to claim, if it may wake here and now: whether it was. Over your base nothing wakes but what its Crescent hauls. */
   function noteClaim(ship, wreck) {
-    if (sim.crescent?.alive || razing || terrain || (!forced && (sim.wakes >= WAKE_CAP || !wakesIn(sim.territory, sim.phase)))) return false;
+    if (sim.crescent?.alive || razing || terrain || sim.baseFight?.by === 'bloom' || (!forced && (sim.wakes >= WAKE_CAP || !wakesIn(sim.territory, sim.phase)))) return false;
     const as = wakeAs(ship);
     if (!as) return false;
     const hulks = (wreck?.cells ?? []).map((c) => c.hulk).filter(Boolean);
@@ -6773,6 +6781,8 @@ export function createSim({
   /** What burns `ship` or presses on it this step, from the way `from`: it lands nowhere, a little at a time. */
   const burn = (ship, amount, from, pastShield = false) => hurt(ship, amount, null, from, null, null, -1, 1, pastShield, null, true);
 
+  let hadHost = false; // whether the slug that hurts a pod in its seat now has hurt the ship it is seated on already
+
   /**
    * Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). `by` is the side
    * that dealt it (see destroy). `kind` is the weapon's kind of damage (see matchups.js), null for untyped damage,
@@ -6800,6 +6810,7 @@ export function createSim({
       sim.hurtYou.at = sim.time;
     }
     if ((ship === player && unhit()) || outOfPhase(ship, sim.time)) return;
+    if (ship.seatedOn && !sweep && !hadHost) hurt(ship.seatedOn, amount, hitPos, fromDir, by, kind, source, weak, pastShield, vel, burns); // a pod in its seat on the Crescent (spacepods.js): no shot at one is lost on the ship; a blast's: strike
     if ((lastWatch ?? starFight)?.foe === ship && sim.mission.done) return; // beaten: nothing hurts him any more, nor the Starwake
     if (ship.guarding) {
       const takes = postTakes(ship, vel, fromDir ?? shooterPos(by, source)?.clone().sub(ship.flight.position) ?? null);
@@ -11835,8 +11846,13 @@ export function createSim({
         const burnt = shutInto(ship), was = yours || b.clings > 0 ? layersOf(burnt) : 0, met = oneBody(ship), leapt = b.leaps ? layersOf(met) : 0;
         b.hits.push(met.id);
         if (met !== ship) b.hits.push(ship.id);
+        if (ship.seatedOn) { // (it takes the harm of the pod on it: a slug that goes on through is not to do it twice)
+          hadHost = b.hits.includes(ship.seatedOn.id);
+          b.hits.push(ship.seatedOn.id);
+        }
         const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source, 1, false, b.vel);
+        hadHost = false;
         if (b.twin >= 0) sim.twoGuns.struck(b.twin, met, _at.copy(b.prev).lerp(b.pos, _hitTs[i]));
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
         if (yours && burnt.alive && layersOf(burnt) < was) sprayBurn(burnt); // what a droplet hurt burns
@@ -13503,6 +13519,8 @@ export function createSim({
     for (const h of hits) {
       const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1) * (ROLE_STATS[h.ship.role]?.weak ?? 1), body = h.ship.sat ? rivalSat.struck(h.at) : oneBody(h.ship); // (a hit on a satellite's hull is on the part of it nearest)
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
+      const host = h.ship.seatedOn; // …and on the ship it is seated on, once however many of its pods it reaches
+      if (host && !(best.get(host)?.weight >= h.amount)) best.set(host, { ...h, ship: host, weight: h.amount });
     }
     sweep = ++sweeps;
     for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, by, typeof kind === 'function' ? kind(h.ship) : kind, source);

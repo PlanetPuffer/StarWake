@@ -92,9 +92,9 @@ Today (`src/sim/crescent.js`): it goes round the sector's middle at 700, hauls w
 - **Seats** *(Owner)*: eight, along the inside of its horns (`SEATS` in the mockup's `crescent-pods.js`), let go one by one from alternate horns. An empty seat stays empty. A pod can be shot on its seat; the harm it takes goes to the ship too, so no shot is wasted *(Ruling)*.
 - **Half as much hull again, only when it comes with pods** *(Owner)*: hull and winches both times 1.5, or the winches would be the way round it *(Ruling)*. In its own sectors it stays as it is.
 - **Its way** *(Ruling)*: over Cairn the sector's middle is the way down (`basespace.js` `OVER`), so its own round fits as it is, kept level, its bow to its way and its inner curve to the planet as it lets go. It never stands still, never turns on the spot. It comes in from 1,200 out on the side they come from.
-- **Seen from the ground** *(Owner)*: where a navy's cruiser stands (`cruiserabove.js` `ABOVE`, 2,250 off, 30 degrees up), small, pale, taken toward the sky's colour (`render/base/farair.js`), its pods thin lines of fire.
+- **Seen from the ground** *(Owner)*: the way a navy's cruiser stands (`cruiserabove.js` `ABOVE`, 30 degrees up) but farther off, 3,600, so that no gun reaches it from wherever you fly; small, pale, taken toward the sky's colour (`render/base/farair.js`), its pods thin lines of fire.
 - **What stops what.** A pod shot: that pack. A winch: its line. The stern gate: no more flyers from it. A peak: a beam of its charge. The ship broken: the pods still seated burn with it. **Those already falling fall on, the bells fight on, a siege's last waves come all the same, and the attack's flyers and what it woke stay.** Its own brood goes with it, as today (`broodDies`).
-- **Rushing it does not win** *(Owner)*: under half its hull it lets the rest go one every 4 s, breath or not, and begins no charge till its seats are empty *(Proposal)*. Held to: the ship broken as fast as a good pilot can, at least half of the attack's bells still land, and nobody else firing, the usual base still falls.
+- **Rushing it does not win** *(Owner)*: under half its hull it lets the rest go one every 4 s, breath or not, and begins no charge till its seats are empty *(Proposal)*. Held to: the ship broken as fast as a pilot can, about half of the attack's pods still land, and **it is the worse way for an average pilot, though it need not be a loss for a good one** *(Ruling, in place of "the usual base still falls")*. Flown (`shipward`, 6 fights at sector 8): 54% of the pods opened.
 - **It charges** you or a wingman as today; with your satellite standing, the satellite one time in two *(Owner: it may)*. A hit counts as one of the cruiser's shots on it (`satellite.js` `strike`; I stands two, IV four). It lets no pod go from its winding up till it is no longer spent: those are the seconds to be at its horns.
   With you below, in both places, it is at the satellite by the clock: one hit every 76 s (twice `CHARGE.every`) while it is there *(Ruling: or staying below would keep it safe)*.
 - **What it hauls** *(Owner)*: only ships you lose: wingmen and the base's ships that die within its reach. They come out of its stern against you, two at once, four in all (`AT_ONCE`, `IN_ALL`). **Nothing else wakes over Cairn** *(Ruling)*: the growth that claims wrecks in the Bloom's space (`world.js` `noteClaim`) is off there. One so woken is lost to you no further than it was: the Hangar mends it as ever *(Owner: a lost ship raised against you is yours after)*. It brings no wrecks of its own here (today `bringsFor` gives it two at least).
@@ -312,3 +312,85 @@ its fights with the Bloom. To be tuned with sector 12 in `bloom-comes`.
 | nobody, full base | 100% in 98 / 97 / 99 s | 100% in 70 / 125 / 125 s |
 
 The raid in space cannot be lost by a tower: what is at stake is what the pods break, 1.8 / 1.5 / 0.9 things under a weak pilot.
+
+## Built: the assault and the siege in space (`crescent-pods`, PR 4, first half)
+
+The Crescent with eight pods in its seats, and the attack round it in space. By `attackBase('fight', 'bloom', 'assault' or 'siege', null, 'space')`, or Tab+Insert pressed again there. No player meets it. On the ground alone: the second half, below.
+
+**Rulings, and what differs from the above**
+
+- Every pod of an attack the ship comes to is twice as wide as a raid's (`POD_BIG`), as in the approved picture: the size the raids were built at fills half a seat.
+- An assault is 4 pods from the dark, already on their way as you arrive (or nothing would come down for a minute and a half), then the ship's 8 in two waves; a siege, 6 more from the dark after those.
+- The ship goes round 90 units over the way down, level, the same way up on either side, and dips its bow 40 degrees as it lets pods go. It goes round by the side your satellite stands on.
+- A pod let go is pushed out past the bow and to the side it goes down by, and falls 2.4 s after: straight from its seat, three of the eight went through a horn. For the same reason none goes while the ship is within 250 of the way down, as after a charge; nor beyond 1000.
+- Its first charge comes 45 s after it does, so that some pods go first. The first is your satellite's, then every other one; if nobody else has been in reach for as long as from one charge to the next, the satellite's again. With both tips of its horns off it does the satellite no harm and does not go for it. A satellite's shield (III and IV) comes back later than against a navy's cruiser (125 s), as those charges are farther apart, or none would ever break: II is broken by the third that reaches it, IV by the fourth.
+- A shot at a pod in its seat is a shot at the ship, once: a blast that reaches several pods and the hull is one blow to the ship, a slug that goes through a pod is not felt twice.
+- A pod that is lit as the ship is broken burns with it.
+- Its brood takes the place of raiders, so that no more fly at once than in a navy's attack. What it bears or wakes here fires as a raider does (`RAIDER_FIRE`, half), and its spitters rest twice as long as in its own sectors (`LADEN.rests`): a navy's cruiser's guns rest longer over Cairn too, and its own did two to three times their harm.
+- The pods of one share go 2.6 to 4.4 s apart, not 1.4 to 2.6: a slow hand has the time to turn to each. Rushed, one every 4 s at the most.
+- What glows and burns in its wounds is acid green (`look.ember`, `wreckfire.js` `acid`), a torn seat's too; the Crescent of its own sectors burns as it did.
+- The satellite is its mark never twice running; where it does not lie ahead as its turn comes, the charge is another's.
+- No ship breaks the Bloom's rule in a run: its own fights are the same to the last bit (`simtrace`, `the Crescent`), and so are the navies' attacks in space.
+
+**Beside a navy's, in space** (`basefight.mjs --kind space`, seeds 1 to 24, usual base unless said; won in 100)
+
+| | Assault: the Bloom | a navy | Siege: the Bloom | a navy |
+|---|---|---|---|---|
+| nobody, usual base, sector 8 | 0 | 0 | 0 | 0 |
+| nobody (out of reach), full base, sector 8 | 67 | 71 | 58 | 50 |
+| weak, sector 8 | 83 | 92 | 75 | 83 |
+| average, sector 8 | 96 | 100 | 96 | 96 |
+| good, sector 8 | 100 | 100 | 100 | 100 |
+| average, sector 12, usual / full | 100 / 100 | 100 / 100 | 100 / 100 | 96 / 96 |
+| good, sector 12, usual / full | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 |
+| at nothing but the ship while it is there (`shipward`, average aim), sector 8 | 67 | 100 | 71 | 96 |
+| the same with satellite IV | 92 | | 92 | |
+| the same at sectors 5 / 12 | 96 / 71 | | not flown / 88 | |
+| weak, sector 7 | 92 | 96 | | |
+| average, sector 7 | 100 | 100 | | |
+| nobody, usual base, sector 5 | 0 | not flown | | |
+| **weak, sector 5** | **83** | **100** | | |
+| average, sector 5 | 100 | 96 | | |
+| good, sector 5 | 100 | 100 | | |
+
+Sieges come from sector 8 on, so none is held to a navy's below it.
+
+- **Not yet within 12 of a navy's: the weak hands at sector 5** (17 short). Of 24 four were shot down, two of them by a frigate and two told as crashes; no base ships are up at that sector, so every raider is on them, and with the ship to break the fight lasts 408 s where a navy's lasts 226. The harm a minute is about the same. *(Open)*
+- **What was wrong for the weak hands: they lost the race, not their ship.** None was shot down at sector 8; the eighth pod was down at 145 to 155 s. They had the four of the ship's first share 2 s apart and shot one of them, and its spitters did them 43 a minute, a navy's cruiser's guns 18. Hence the pods farther apart and the ship's fire turned down, above.
+- **Below sector 8 a pod is less of the tower** (`POD_ON_TOWER`): there were as many as at 8 and each an eighth, where a navy sends half the dropships, so a weak pilot won 67 in 100 at sector 5, a navy 100. Now a tenth with four soldiers in it, an eleventh with three.
+- **`shipward`** was a good hand that never shot anything but the ship, not the four pods that come before it either: average aim so flown wins 0 of 12. It is now an average hand that goes for nothing but the ship from the moment it is there till it is broken. Rushing it so loses one assault in three; it is no sure loss, and the other ways win more. A good pilot who shoots the first four pods and then breaks the ship still wins (0 of 12 fall, measured before the pods were set farther apart): that may be so *(Ruling)*, section 5.
+- With satellite IV the great gun takes a tenth of the ship and of each winch a shot (three shots), and its guns see to raiders and pods meanwhile (the base destroys 12% of the force, not 6): from the code and those shares, that is why it wins more so.
+- The hands turn off the great hull (`tests/basepilots.js` `HULL`), a weak one seeing it half as late; they still brush it. A brush costs what one with a navy's cruiser does. If they never turned: weak 5 of 12, average 9 of 12 (before the pods were set farther apart).
+- The Crescent's own fights and the navies' attacks in space are the same to the last bit (`simtrace`), the Bloom's raids but for one thing: a dead navy ship no longer wakes over Cairn.
+
+## Built: the assault and the siege on the ground alone (`crescent-pods`, PR 4, second half)
+
+The ship small in the sky, its pods coming down from it. By `attackBase('fight', 'bloom', 'assault' or 'siege', null, 'ground')`, or Tab+Delete pressed again on the ground. No player meets it. An attack in both places is still the next build's (`bloom-both`): asked for by a debug key it is one on the ground.
+
+**How it goes** (`src/sim/crescentabove.js` `OVERHEAD`, `src/sim/basepods.js`, drawn by `src/render/crescentabove.js`)
+
+- The first four pods are on their way as you arrive, from the dark, one higher up than the other: they land 15 to 21 s in. The ship comes over the horizon at 60 s, as a navy's cruiser does, and is in its place 15 s later. Its eight go in two shares, as in space; a siege has six more from the dark after them.
+- It stands 3,600 off, not a navy's 2,250, drawn larger for it so that it looks as small as was asked: from the edge of where you may fly a gun of long reach would have met it, and a pod in its seat. It bears no marker, and nothing in it can be hit.
+- **A pod in its seat is the ship's, not a thing of the world's**, till it is let go: none can be shot there from the ground, nor marked. Its seat lights green for 1.3 s, it is pushed off, and comes down in one curve of 12 s, steep at its end, then 5 s of the fall every pod has. A raid's pod has 9 and 5.
+- **Told in time**: from when it is let go a pod is marked at the edge of the screen and on the radar, where its place shows as a hollow square; its line of fire is thin and green; its place glows on the ground for its last 5 s, as a raid's. The comms name the ship once, with its pods in their seats.
+- Its last pod gone it stays 5 s, turns away and goes up out of sight; so too as the attack is over.
+- The air takes 45% of its colour by day and, at dusk, about two thirds. By deep night (the last quarter of the way there) it takes 87%, toward a blue-grey a little lighter than the sky, or its bone showed brown; its lights are then four times as bright, so its eyes and lit pods are just seen. It is drawn over the clouds, which lie nearer. The navies' cruisers and the satellites are left as they were: by night the Hegemony's is a dark blue-grey and the Compact's keeps its cream, and taken as far they all but vanished, though they are marks for guns.
+- It dwindles to nothing as it goes, and grows from nothing as it comes up, whole from half way (`overhead.size`): it stopped and started at its full size just over the horizon, where it vanished in plain view.
+- A pod keeps its ship's air as the army takes over its drawing, 9 s from its seat, and comes out of it into the ground's fog by the time it strikes (`farair.js`, `fades`): the paint does not change at the hand-over. Lost in the air, its pieces keep what it had.
+- The small orange lights along its horns were the ordinary Crescent's (its `vein` paint). They are left there; on the ship with pods they are acid green, as are its winches' eyes.
+
+**Beside a navy's, on the ground** (`basefight.mjs --by bloom`, usual base unless said; won in 100; weak hands at 5 and 8 over 48 fights, the rest over 24)
+
+| | Assault, sectors 5 / 8 / 12: the Bloom | a navy | Siege, 8 / 12: the Bloom | a navy |
+|---|---|---|---|---|
+| nobody (out of reach), usual base | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 | 0 / 0 |
+| nobody, full base | 100 / 100 / 75 | 100 / 83 / 83 | 29 / 50 | 33 / 54 |
+| weak | 81 / 75 / 96 | 94 / 73 / 100 | 48 / 92 | 42 / 100 |
+| average | 100 / 96 / 100 | 100 / 100 / 100 | 100 / 100 | 96 / 96 |
+| good | 100 / 100 / 100 | 96 / 100 / 100 | 100 / 100 | 100 / 100 |
+
+- The sieges are flown with soldiers' hulls of 2.9 times the usual at sector 8 and 2.6 at 12, for at 8 a navy's siege is the harder by far: beside it the Bloom's is now within 8 for every hand, at 8 and at 12. Weak hands at sector 5 are 13 short in an assault, as in space. Average and good at 5 and 8 were flown a step of tuning earlier, good before the first four pods were given their later landing, which only makes it easier.
+- **What settles it is the soldiers' hulls** (`baseattack.js` `PACK_STOUT`, by the size of the attack): grown as a raid's past sector 8, a full base left alone won 13 sieges in 100 at 12, a navy's 54. **And when the first four land**: all of them down at 7 to 13 s, a weak pilot won 50 assaults in 100 at sector 8; at 15 to 21 s, 65.
+- Shooting pods on their way is worth it, not the only way: a good pilot stops two in three so and loses 0.5 to 2 things of the base, an average one stops a third and wins as often. Each first gun wins at sector 8 with average aim, 8 fights each: pulse 8, rail 8, scatter 6.
+- A frame over the town on High with the ship, pods and soldiers: 6.6 ms at twice the pixels, 0.3 of it the ship's (`gpuframe --scenes undercrescent,undercrescentnone`).
+- The navies' attacks and the Crescent's own fights are the same to the last bit (`simtrace`).

@@ -1,15 +1,15 @@
 // The attack on your base (src/sim/basefight.js) flown to its end many times over, by the hands and for the bases the home-planet
 // design's §4 sets limits for; `tests/basebands.test.js` holds them. The hands and the bases: tests/basepilots.js, tests/basefightkit.js.
 //
-//   node tests/tools/basefight.mjs [--hands idle,away,weak,average,good] [--bases start,walled,small,tenth,third,usual,bare,full] [--sectors 5,8,12] [--sizes raid,assault,siege]
+//   node tests/tools/basefight.mjs [--hands idle,away,weak,average,good,shipward] [--bases start,walled,small,tenth,third,usual,bare,full] [--sectors 5,8,12] [--sizes raid,assault,siege]
 //     [--by bloom] [--kind ground|space|both] [--way ground,above,up,once,between] [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--wing] [--stays] [--raided] [--guards] [--takes] [--plus none,flak:3,beamtower:2:3] [--all none,flak,rocketcarrier] [--jobs n] [--each]
 //     [--set '{"baseguns.js":{"BASE_FIRE":0.7}}']
 //
 // `--sizes` (assault): the size of attack (src/sim/baseattack.js SIZES), a row for each.
-// `--by bloom`: the Bloom's attack in place of the other navy's (src/sim/basepods.js: a raid on the ground, as far as it is built), its pods counted as dropships are.
-// `--kind space`: the attack fought in space over the base (src/sim/basespace.js), its dropships `opened` once through to the planet, a line for its cruiser. `both`: on the ground with their cruiser over it (src/sim/cruiserabove.js), a line for its markers: how many came, whose fire stopped them.
+// `--by bloom`: the Bloom's attack in place of the other navy's (src/sim/basepods.js: a raid anywhere, an assault or a siege on the ground or in space), its pods counted as dropships are.
+// `--kind space`: the attack fought in space over the base (src/sim/basespace.js), its dropships `opened` once through to the planet, a line for its cruiser (the Crescent's shots are its charges at your satellite). `both`: on the ground with their cruiser over it (src/sim/cruiserabove.js), a line for its markers: how many came, whose fire stopped them.
 // `--way`: where he is through a `both`, a row for each (tests/basepilots.js WAYS_FLOWN): he stays on the ground, or above, or goes to and fro as the game takes him (src/sim/baseboth.js).
-// `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
+// `shipward`: in space, an average hand that shoots at nothing but their cruiser from the moment it is there till it is broken. `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
 // pilot has by that sector; `walled`: the free guns behind a wall at I (a gun on the wall needs its section: `--plus` puts none where there is none); `bare`: everything built but its ships. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
 // gun, `--level 1` them stock; `--wing` brings them a beacon's wing; with `--stays` they never go out to where the dropships land. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth; `port:5` the
 // trade port at that level, `sat:4` the satellite, `post:4:3` so many outposts, at that level, one of which is gone for in every other fight, or with `--raided` in each; `--guards`: they go for whoever goes for it first; `--takes`: they fetch the outposts' full shields.
@@ -32,7 +32,7 @@ import { fightSlot, holdSlot } from '../../scripts/test-slots.mjs';
 const root = resolve(import.meta.dirname, '../..'), GUNS = ['pulse', 'scatter', 'rail'];
 /** What each argument may be: refused, not guessed at. */
 const KNOWN = {
-  hands: /^((idle|away|weak|average|good)(,|$))+$/, bases: /^((start|walled|small|tenth|third|usual|bare|full)(,|$))+$/, sizes: /^((raid|assault|siege)(,|$))+$/, sectors: /^(([5-9]|1\d)(,|$))+$/, seeds: /^\d+-\d+$/, ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/,
+  hands: /^((idle|away|weak|average|good|shipward)(,|$))+$/, bases: /^((start|walled|small|tenth|third|usual|bare|full)(,|$))+$/, sizes: /^((raid|assault|siege)(,|$))+$/, sectors: /^(([5-9]|1\d)(,|$))+$/, seeds: /^\d+-\d+$/, ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/,
   by: /^bloom$/, kind: /^(ground|space|both)$/, way: /^((ground|above|up|once|between)(,|$))+$/, level: /^[1-5]$/, plus: /^((none|post:[1-4](:[1-4])?|[a-z]+(:[1-9](:[1-3])?)?)(,|$))+$/, all: /^([a-z]+(,|$))+$/, jobs: /^([1-9]|1[0-6])$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
 };
 const opts = {}, args = process.argv.slice(2);
