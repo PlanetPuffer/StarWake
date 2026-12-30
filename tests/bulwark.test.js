@@ -89,20 +89,22 @@ test('stunned, or back from a gun, its place waits for it: its pack never gets a
   const sim = assault({ base: BASES.small, seed: 4 });
   for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0;
   const b = first(sim), { pack } = b;
-  let past = 0, n = 0, left = null;
+  let past = 0, n = 0, left = null, went = Infinity;
   fly(sim, 60, (_, t) => {
     if (!b.ship.alive) return true;
     b.ship.dmg.hull = b.ship.dmg.hullMax;
     if (Math.floor(t / 12) !== Math.floor((t - DT) / 12)) b.ship.stun = 4;
-    if (b.off || b.leans) left = b.ship.flight.position.clone(); // (where the gun stood)
+    if (b.off || b.leans) [left, went] = [b.ship.flight.position.clone(), Infinity]; // (where the gun stood; its pack goes on without it meanwhile)
     if (b.off || b.leans || b.ship.stun > 0) return false;
     const { position: p } = b.ship.flight;
     assert.ok(left || b.short < 12, `${b.short} behind its place`); // (back from a gun it has a way to go: its place waits for it)
     if (offWall(p.x, p.z) > 12 && !(left && flat(left, p) < 14)) assert.ok(openAt(p.x, p.z, 3), `in what stands at ${p.x}, ${p.z}`);
-    for (const o of pack.bells) if (o !== b && o.ship.alive && o.climbs === 0 && !(pack.far >= pack.lane.went[pack.lane.breach])) { n++; if ((o.ship.flight.position.x - p.x) * Math.sin(b.yaw) + (o.ship.flight.position.z - p.z) * Math.cos(b.yaw) < -2) past++; }
+    if (left && pack.far > went) assert.ok(pack.far <= b.far - BULWARK.ahead + 1 + 1e-6, 'its pack went on before it was in front again');
+    went = pack.far;
+    if (!left) for (const o of pack.bells) if (o !== b && o.ship.alive && o.climbs === 0) { n++; if ((o.ship.flight.position.x - p.x) * Math.sin(b.yaw) + (o.ship.flight.position.z - p.z) * Math.cos(b.yaw) < -2) past++; }
     return false;
   });
-  assert.ok(n > 500 && past / n < 0.02, `${past} of ${n} ahead of it`);
+  assert.ok(n > 500 && past === 0, `${past} of ${n} ahead of it`);
 });
 
 test('at the wall it always comes to lean, with its pack or alone', () => {
