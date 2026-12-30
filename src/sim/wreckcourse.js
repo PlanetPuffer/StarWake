@@ -7,8 +7,8 @@
 // with all of yours out of its reach it makes haste, so that nobody waits long for it, eased again before anyone is in reach.
 // Its spec's `among`: `{ long, wide, over, under, berth, comes, haste }`, how far it reaches from its middle, half its beam, how far it stands over and hangs under its middle, how
 // far off a piece it passes, how much more room than its own length it asks to come round in; and its
-// `haste`: `most`, its speed then on the straight, `turns`, how much sooner it is through a turn as wide as ever, both wholly from `over` more than `beyond` off all of yours, counted as near as they could be `soon` seconds on. What it keeps clear of never moves: the pieces, the hauler where
-// it lies and the whole way the ring is hauled along. So its berths and the ways between them are laid out once, and nothing is drawn.
+// `haste`: `most`, its speed then on the straight, `turns`, how much sooner it is through a turn as wide as ever, both wholly from `over` more than `beyond` off all of yours, counted as near as they could be `soon` seconds on. What it keeps clear of so does not move: the pieces, the hauler where
+// it lies (once that flies off, ai.js avoidance) and the whole way the ring is hauled along. So its berths and the ways between them are laid out once, and nothing is drawn.
 import { Vector3 } from 'three';
 import { HAULER } from '../gen/roguework.js';
 import { CLIMB_MOST, forwardOf } from './flight.js';
@@ -17,6 +17,7 @@ import { BERTH, CORNER, REST, pace, passes, sideOfLeg, toward } from './course.j
 /** How far over and under the arena's middle there are berths, how far apart on the level, and how far past the arena's edge its middle may go on its way round. */
 const LEVELS = Object.freeze([0, -150, 150, -300, 300, -450, 450, -600, 600, -750, 750, -900, 900]);
 const APART = 150, STATIONS = 300, PAST = 35;
+const ROUND = Object.freeze([185, 335]), CUT = 0.01; // …or so far, where more than this share of its berths would else be cut off from the rest: there a way leads round
 const LINK = 800;   // a berth no station sees is reached by way of another no farther off than this
 const THERE = 45, SPARE = 50; // it is at its berth so near its middle, and from no farther off every way out of it is clear
 const NEAR = 1.3;   // a way that passes within so many times its spec's `reach` of the player suits; or, with no berth so near, the nearest and this much farther…
@@ -79,12 +80,18 @@ function net(sim, among) {
   return its;
 }
 function layOut(sim, among, its) {
-  const all = [], some = [], most = sim.plan.arena + PAST, wide = among.long + among.comes, first = -STATIONS * Math.ceil(most / STATIONS);
-  for (const y of LEVELS) for (let x = first; x <= most; x += APART) for (let z = first; z <= most; z += APART) {
-    if (Math.hypot(x, y, z) > most || !clearOfPieces(sim, among, wide, x, y, z, its.stands)) continue;
-    const at = new Vector3(x, y, z);
-    if (sim.bodies.every((b) => at.distanceTo(b.pos) - b.clear > wide)) (x % STATIONS || z % STATIONS ? all : some).push(at);
-  }
+  const all = [], some = [], wide = among.long + among.comes;
+  /** Calls `fn` with each place where it can come round `apart` from the next, from `least` to `most` off the arena's middle. */
+  const each = (apart, least, most, fn) => {
+    const first = -STATIONS * Math.ceil(most / STATIONS);
+    for (const y of LEVELS) for (let x = first; x <= most; x += apart) for (let z = first; z <= most; z += apart) {
+      const far = Math.hypot(x, y, z);
+      if (far <= least || far > most || !clearOfPieces(sim, among, wide, x, y, z, its.stands)) continue;
+      const at = new Vector3(x, y, z);
+      if (sim.bodies.every((b) => at.distanceTo(b.pos) - b.clear > wide)) fn(at);
+    }
+  };
+  each(APART, -1, sim.plan.arena + PAST, (at) => (at.x % STATIONS || at.z % STATIONS ? all : some).push(at));
   const joined = (a, b) => gentle(a, b, SPARE) && wayClear(sim, among, a, b, SPARE, its.stands);
   const ways = [], part = [], partOf = (i) => { while (part[i] !== i) i = part[i] = part[part[i]]; return i; };
   const station = (i) => { // the ways between `some[i]` and those before it
@@ -120,17 +127,19 @@ function layOut(sim, among, its) {
     }
   }
   const main = () => { const size = some.map(() => 0); some.forEach((_, i) => size[partOf(i)]++); return size.indexOf(Math.max(...size)); };
-  const greatest = main(), apart = by.filter(([, i]) => partOf(i) !== partOf(greatest));
-  for (const [b, i] of apart) for (const [c, k] of by) { // two that join what is still apart are stations, both
-    if (partOf(i) === partOf(k) || !joined(b, c)) continue;
-    station(some.push(b) - 1);
-    station(some.push(c) - 1);
-  }
   // Those that hang together, the most of them: one cut off from the rest is no berth.
-  const whole = main(), kept = [...some.keys()].filter((i) => partOf(i) === whole), now = new Map(kept.map((i, k) => [i, k]));
-  its.stations = kept.map((i) => some[i]);
-  its.ways = kept.map((i) => ways[i].map((w) => ({ ...w, to: now.get(w.to) })));
-  its.berths = [...its.stations, ...by.filter(([b, i]) => partOf(i) === whole && !some.includes(b)).map(([b]) => b)];
+  const kept = () => { const whole = main(); return [...some.keys()].filter((i) => partOf(i) === whole); };
+  const others = () => { const whole = main(); return by.filter(([b, i]) => partOf(i) === whole && !some.includes(b)).map(([b]) => b); };
+  let past = PAST;
+  for (const out of ROUND) {
+    if (kept().length + others().length >= (1 - CUT) * (some.length + by.length + alone.length)) break;
+    each(STATIONS, sim.plan.arena + past, sim.plan.arena + out, (at) => station(some.push(at) - 1));
+    past = out;
+  }
+  const stations = kept(), now = new Map(stations.map((i, k) => [i, k]));
+  its.stations = stations.map((i) => some[i]);
+  its.ways = stations.map((i) => ways[i].map((w) => ({ ...w, to: now.get(w.to) })));
+  its.berths = [...its.stations, ...others()];
 }
 /** Every berth of `sim`'s sector for a ship of `among`'s size: `[Vector3]`. */
 export const berthsOf = (sim, among) => net(sim, among).berths;
@@ -148,40 +157,73 @@ function comesNear(a, b, mark, near) {
   const long = _by.lengthSq(), on = _over.copy(mark).sub(a).dot(_by) / long, room = near * near - _over.addScaledVector(_by, -on).lengthSq(), first = on - Math.sqrt(Math.max(0, room) / long);
   return room < 0 || first > 1 || on + Math.sqrt(room / long) < 0 ? 2 : Math.max(0, first);
 }
-/** How long it is by the ways round till within `near` of `mark`, for one that comes from `from` to station `k` on the way `dir`, `far` long: `(from, k, dir, far) => seconds`. The turn there is told as it is, those after it as square ones. */
-function timesTo({ stations, ways }, mark, near, spec, { accel, yawRate }) {
-  const over = (a, k, far, then) => { const at = comesNear(a, stations[k], mark, near), time = straight(far, spec, accel); return at > 1 ? time + then(k) : at * time; };
-  const square = turned(0, spec, yawRate), left = stations.map(() => Infinity), after = (k) => square + left[k];
-  for (let better = true; better;) { // over again till no way is shorter for what was found of the others: a few times
-    better = false;
-    ways.forEach((from, k) => {
-      for (const { to, far } of from) {
-        const long = over(stations[k], to, far, after);
-        if (long < left[k] - 0.01) { left[k] = long; better = true; }
-      }
-    });
+/**
+ * The ways round till within `near` of `mark`: `long(from, k, dir, far)`, the seconds they take one that comes from `from` to station `k` on the way `dir`, `far` long, and `on(from, k, dir)`, the stations it goes by
+ * after that. The turn there is told as it is, those after it as square ones.
+ */
+function waysTo(its, mark, near, spec, { accel, yawRate }) {
+  const { stations, ways } = its, square = turned(0, spec, yawRate);
+  its.takes ??= ways.map((from) => from.map(({ far }) => straight(far, spec, accel)));
+  const ends = ways.map((from, k) => from.map(({ to }) => comesNear(stations[k], stations[to], mark, near))); // how far along each it is there, or past 1
+  const left = stations.map(() => Infinity), via = stations.map(() => -1), open = new Set(left.keys()); // from each station: the least time, and the station next on it
+  its.takes.forEach((times, k) => times.forEach((time, i) => { if (ends[k][i] <= 1 && ends[k][i] * time < left[k]) { left[k] = ends[k][i] * time; via[k] = ways[k][i].to; } }));
+  const last = left.slice();
+  for (;;) { // the station with least left, whose is known then, and what the others have left by way of it
+    let at = -1;
+    for (const k of open) if (left[k] < Infinity && (at < 0 || left[k] < left[at])) at = k;
+    if (at < 0) break;
+    open.delete(at);
+    ways[at].forEach(({ to }, i) => { const long = its.takes[at][i] + square + left[at]; if (long < left[to]) { left[to] = long; via[to] = at; } });
   }
-  return (from, k, dir, far) => over(from, k, far, () => ways[k].reduce((least, w) => Math.min(least, turned(dir.dot(w.dir), spec, yawRate) + over(stations[k], w.to, w.far, after)), Infinity));
+  const best = [Infinity, -1]; // of the ways out of `k` for one come to it on the way `dir`: how long, and which
+  const after = (k, dir) => {
+    best[0] = Infinity;
+    ways[k].forEach((w, i) => { const long = turned(dir.dot(w.dir), spec, yawRate) + (ends[k][i] > 1 ? its.takes[k][i] + square + left[w.to] : ends[k][i] * its.takes[k][i]); if (long < best[0]) { best[0] = long; best[1] = i; } });
+    return best;
+  };
+  return {
+    long(from, k, dir, far) { const end = comesNear(from, stations[k], mark, near), time = straight(far, spec, accel); return end > 1 ? time + after(k, dir)[0] : end * time; },
+    on(from, k, dir) {
+      if (comesNear(from, stations[k], mark, near) <= 1) return [];
+      const i = after(k, dir)[1], route = [];
+      if (i < 0) return route;
+      for (let n = ways[k][i].to, there = ends[k][i] <= 1; ; n = via[n]) {
+        route.push(stations[n]);
+        if (there) return route;
+        there = left[n] === last[n];
+      }
+    },
+  };
 }
 
 const _nose = new Vector3(), _way = new Vector3(), _back = new Vector3(), _p = new Vector3();
 /** The berth to go to next, `{ at, side }`, or null with none in reach from where it is. */
 function next(course, ship, mark, spec, params, sim) {
-  const f = ship.flight, from = f.position, { among } = spec, clear = spec.wide + BERTH, C = COSTS, its = net(sim, among);
+  const f = ship.flight, from = f.position, { among } = spec, clear = spec.wide + BERTH, C = COSTS, its = net(sim, among), wheel = spec.turn / params.yawRate;
   forwardOf(f.quaternion, _nose);
   const near = Math.max(NEAR * spec.reach, its.berths.reduce((least, b) => Math.min(least, b.distanceTo(mark)), Infinity) + MORE), ranked = [];
   its.berths.forEach((at, k) => {
-    if (!gentle(from, at)) return;
-    const flat = Math.hypot(at.x - from.x, at.z - from.z), up = at.y - mark.y, by = passes(from, at, mark), away = at.distanceTo(mark);
     _way.copy(at).sub(from).setY(0).normalize();
-    const side = sideOfLeg(_way, _back.copy(from).sub(mark)), off = _nose.angleTo(_way);
+    const off = _nose.angleTo(_way);
+    if (!gentle(from, at, (1 - Math.cos(off)) * wheel)) return; // (it gains no height towards it as it comes round)
+    const flat = Math.hypot(at.x - from.x, at.z - from.z), up = at.y - mark.y, by = passes(from, at, mark), away = at.distanceTo(mark);
+    const side = sideOfLeg(_way, _back.copy(from).sub(mark));
     ranked.push({ at, k, side, flat, away, off, way: _way.clone(), cost: (C.reach * Math.abs(away - spec.reach)) / spec.reach + ((up > 0 ? C.over : C.under) * Math.abs(up)) / 300 + (C.crowds * Math.max(0, clear - by)) / clear
       + (C.far * Math.max(0, by - BESIDE)) / BESIDE + (C.short * Math.max(0, LEAST - flat)) / LEAST + (side === course.shown ? C.side : 0) + (C.round * off) / Math.PI });
   });
   const open = ({ at }) => wayClear(sim, among, from, at), suits = ranked.filter((r) => r.away <= near).sort((a, b) => a.cost - b.cost).find(open);
   if (suits) return suits;
-  const ahead = Math.max(among.haste.beyond - 20, its.stations.reduce((least, b) => Math.min(least, b.distanceTo(mark)), Infinity) + MORE), on = timesTo(its, mark, ahead, spec, params); // none near them in reach: on the way round to one
-  return ranked.filter((r) => r.k < its.stations.length).map((r) => ({ ...r, long: turned(Math.cos(r.off), spec, params.yawRate) + on(from, r.k, r.way, r.flat) })).sort((a, b) => a.long - b.long).find(open) ?? null;
+  // None near them in reach: on the way round to one, by the way laid out for them where they still are.
+  const [then] = course.route;
+  if (then && course.sought.distanceTo(mark) < spec.moved && gentle(from, then) && open({ at: then })) {
+    course.route.shift();
+    return { at: then, side: sideOfLeg(_way.copy(then).sub(from).setY(0), _back.copy(from).sub(mark)) };
+  }
+  const { stations } = its, by = waysTo(its, mark, Math.max(among.haste.beyond - 20, stations.reduce((least, b) => Math.min(least, b.distanceTo(mark)), Infinity) + MORE), spec, params);
+  const first = ranked.filter((r) => r.k < stations.length).map((r) => ({ ...r, long: turned(Math.cos(r.off), spec, params.yawRate) + by.long(from, r.k, r.way, r.flat) })).sort((a, b) => a.long - b.long).find(open) ?? null;
+  course.route = first ? by.on(from, first.k, first.way) : [];
+  course.sought.copy(mark);
+  return first;
 }
 
 /** Into `dir` the way to steer from `at` for the straight way of its leg, back onto that from wherever its turn has swung it, for that is what is clear; returns how far on the level its berth is. */
@@ -192,38 +234,38 @@ function along({ start, to, dir }, at) {
   return Math.hypot(to.x - at.x, to.z - at.z);
 }
 const hasty = (from, to, haste) => from + (to - from) * haste;
-/** How far it makes haste, 0 to 1, where it is, `at`: wholly with all of yours `beyond` it and `over` more, not at all once one is, or soon will be, within `beyond`. */
-function hasteAt(at, { beyond, over, soon }, sim) {
-  let least = 1;
-  const of = ({ alive, flight: { position, velocity } }) => { if (alive) least = Math.min(least, (at.distanceTo(position) - soon * velocity.length() - beyond) / over); };
-  of(sim.player);
-  for (const w of sim.wing) of(w);
+/** How far `at` is past `beyond` of `one` of yours, wherever they could be `soon`, in shares of `over`. */
+const awayFrom = (at, { flight: { position, velocity } }, { beyond, over, soon }) => (at.distanceTo(position) - soon * velocity.length() - beyond) / over;
+/** How far it makes haste, 0 to 1, where it is, `at`: wholly with all of yours `beyond` it and `over` more, not at all once one is, or soon will be, within `beyond`; nor with you down, for then it is on its way to nobody. */
+function hasteAt(at, haste, sim) {
+  if (!sim.player.alive) return 0;
+  let least = Math.min(1, awayFrom(at, sim.player, haste));
+  for (const w of sim.wing) if (w.alive) least = Math.min(least, awayFrom(at, w, haste));
   return Math.max(0, least);
 }
-/** `flight`, how it flies, at `haste` into `out`: it turns no tighter than ever, only sooner through it. */
-function hurried(out, flight, haste, { most, turns }) {
-  const quick = hasty(1, turns, haste);
-  for (const k of ['pitchRate', 'yawRate', 'rollRate']) out[k] = flight[k] * quick;
-  out.accel = flight.accel * quick * quick;
-  out.maxSpeed = hasty(flight.maxSpeed, most, haste);
+/** `flight`, how it flies, at `haste` into `out`: it turns no tighter than ever, only sooner through it. `races`: it is faster than it ever is without; it sheds that with all its engines have. */
+function hurried(out, flight, haste, { most, turns }, races) {
+  const quick = hasty(1, turns, haste), pulls = races ? turns : quick;
+  Object.assign(out, flight, { pitchRate: flight.pitchRate * quick, yawRate: flight.yawRate * quick, rollRate: flight.rollRate * quick, accel: flight.accel * pulls * pulls, maxSpeed: hasty(flight.maxSpeed, most, haste) });
   return out;
 }
 
 /**
  * `ship`'s course a step on round the player at `mark`, as course.js stepCourse's: sets `dir`, the way to steer, and `speed`. A new leg begins as the last is flown out, and,
- * where it has room to come round, once the player has gone `moved` from where it found them or come into its way, as the boss's phase or its `spec` changes, and as its point is missed.
- * With all of yours out of its reach it makes haste: `flies`, how it flies then (null: as ever), by `haste`.
+ * where it has room to come round, once the player has gone `moved` from where it found them or come into its way, as the boss's phase (with someone in its reach) or its `spec` changes, and as its point is missed.
+ * With all of yours out of its reach it makes haste: `flies`, how it flies then (null: as ever), by `haste`; none while `steady`.
  */
 export function stepAmong(course, ship, mark, going, spec, flight, sim, dt) {
   const { position: at, quaternion, velocity } = ship.flight;
   course.age += dt;
-  course.haste = hasteAt(at, spec.among.haste, sim);
-  course.flies = course.haste > 0 ? hurried(course.flies ?? { ...flight }, flight, course.haste, spec.among.haste) : null;
+  course.haste = course.steady ? 0 : hasteAt(at, spec.among.haste, sim);
+  const fast = velocity.length() > flight.maxSpeed;
+  course.flies = course.haste > 0 || fast ? hurried(course.hasty, flight, course.haste, spec.among.haste, fast) : null;
   const params = course.flies ?? flight, slow = spec.turn * hasty(1, spec.among.haste.turns, course.haste);
   let left = along(course, at);
   const crossed = passes(at, _p.copy(at).addScaledVector(course.dir, left), mark) < spec.wide + BERTH && _back.copy(mark).sub(at).dot(course.dir) > 0;
   const missed = left < (2 * slow) / params.yawRate && forwardOf(quaternion, _nose).dot(course.dir) < 0;
-  const done = course.spec !== spec || left < THERE, stale = missed || crossed || course.phase !== ship.phase || course.from.distanceTo(mark) > spec.moved;
+  const done = course.spec !== spec || left < THERE, stale = missed || crossed || (course.phase !== ship.phase && course.haste === 0) || course.from.distanceTo(mark) > spec.moved;
   const due = (done || stale) && course.age > (course.legs === 0 || (done && !course.draws) ? 0 : REST), races = velocity.length() > 1.5 * slow && course.haste > 0;
   if (due && (done || !races)) {
     course.age = 0;

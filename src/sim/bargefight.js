@@ -108,7 +108,7 @@ export function barge(ship, sim, dt, { ROLE_STATS, curveAhead, flyCourse, readTu
     readTurn(ai.read.get(who.id), who === sim.player ? you : who.flight, dt);
   }
   ai.seen = visible(sim, ship);
-  ai.course.flies = null; // (flyCourse says)
+  Object.assign(ai.course, { flies: null, steady: ai.line.mode !== 'rest' }); // (flyCourse says how she flies; she makes no haste with her riot line out by her)
   const { turnIn } = ai, off = _to.copy(you.position).sub(ship.flight.position).length(), able = banksOf(ship).some(works) && sim.player.alive;
   turnIn.stood = you.velocity.length() < TURNS_IN.parked ? turnIn.stood + dt : 0;
   if (turnIn.left > 0) {

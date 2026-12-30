@@ -11059,8 +11059,8 @@ export function createSim({
   function keepInside(ship, dt) {
     const f = ship.flight;
     const outside = !starFight?.endless && outsideArena(f.position, 0, ship !== player || stage !== 'surface' || (endsOnSurface && !climbsAway())); // a surface leg is left by its ceiling, but the one that ends its sector
-    // (The Starwake's road out, once you are aboard it, has no end, nor has its open sky.) The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js).
-    if (outside && ship !== player && ship.role !== 'greatgate') f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
+    // (The Starwake's road out, once you are aboard it, has no end, nor has its open sky.) The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js), and so does one that goes round great pieces past the edge (wreckcourse.js).
+    if (outside && ship !== player && ship.role !== 'greatgate' && !(greatPieces.length > 0 && ROLE_STATS[ship.role]?.course?.among)) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
   }

@@ -45,7 +45,7 @@ const _b = new Vector3(), _a = new Vector3(), _p = new Vector3(), _v = new Vecto
 /** A course not yet begun. `run`: on the straight; `legs` counts them; `phase` is the boss's phase as the leg began. */
 export const createCourse = () => ({
   from: new Vector3(), to: new Vector3(), dir: new Vector3(), speed: 0, run: false, slow: false, legs: 0, phase: 0, spec: null, age: 0,
-  start: new Vector3(), draws: false, waited: 0, haste: 0, flies: null, // among great pieces (wreckcourse.js)
+  start: new Vector3(), route: [], sought: new Vector3(), draws: false, waited: 0, haste: 0, flies: null, hasty: {}, steady: false, // among great pieces (wreckcourse.js)
   // For a great ship that comes about (`about` in its spec): the side they were on for the last leg (1 its right, -1 its
   // left), how hard it is turning (0 to 1), and which sides it has something to show on.
   shown: 1, turning: 0, armed: { 1: true, [-1]: true },

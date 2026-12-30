@@ -956,8 +956,8 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES, round = ship.radi
   const low = Math.min(pos.y, pos.y + vel.y * LOOKAHEAD) - (ship.radius + AVOID_MARGIN) * SQRT3;
   for (const cap of sim.solidHulls) if (!(low > cap.roof)) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   if (ship.carrier !== undefined && sim.boss?.role === 'barge' && ship.carrier === sim.boss.id) hullAvoidance(ship, sim.boss, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // one of her own waves, off a hull a kilometre long
-  const hauler = ROLE_STATS[ship.role]?.course?.among ? null : sim.gangs?.inWay(ship); // the rogues' (see roguegangs.js); the ways of one that goes from berth to berth are clear of it (wreckcourse.js)
-  if (hauler) hullAvoidance(ship, hauler, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out);
+  const hauler = sim.gangs?.inWay(ship); // the rogues' (see roguegangs.js); while it lies at its work the ways of one that goes from berth to berth are clear of it (wreckcourse.js)
+  if (hauler && !(hauler.gang?.state === 'work' && ROLE_STATS[ship.role]?.course?.among)) hullAvoidance(ship, hauler, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out);
   return out;
 }
 
