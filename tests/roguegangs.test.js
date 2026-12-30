@@ -109,7 +109,7 @@ test('stirred cutters fly at you, and their beams bite whoever is before them, y
       if (g.jobs[0].beam.on && g.jobs[0].beam.to.distanceTo(victim.flight.position) < victim.radius + 12 && victim.dmg.shield + victim.dmg.hull < victim.dmg.shieldMax + victim.dmg.hullMax) bitten++;
       victim.dmg.hull = victim.dmg.hullMax;
     }
-    assert.ok(bitten > 40, `${bitten}`);
+    assert.ok(bitten > 20, `${bitten}`);
   }
 });
 

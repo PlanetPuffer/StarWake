@@ -431,7 +431,7 @@ const CREATURES = {
  * with a raid of theirs. Gunboats are what makes it hard: a dart or a strafer hits little among the wrecks. Its waves are
  * ROGUE_WEIGHT the size of others', of up to two gunboats each: about as hard as with a navy's mix, and all rogues.
  */
-const ROGUE_MIX = Object.freeze([['dart', 0.3], ['strafer', 0.3], ['gunboat', 0.4]]);
+const ROGUE_MIX = Object.freeze([['dart', 0.29], ['strafer', 0.3], ['gunboat', 0.41]]);
 const ROGUE_WEIGHT = 1.25;
 const ROGUE_CAP = Object.freeze({ gunboat: 2 });
 

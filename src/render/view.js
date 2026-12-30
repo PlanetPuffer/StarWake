@@ -21,6 +21,7 @@ import { buildActors } from './actors.js';
 import { WAIT } from './warmup.js';
 import { makeNoise } from './roguenoise.js';
 import { createRogueSky } from './roguesky.js';
+import { createGangView } from './gangview.js';
 import { buildRogueLitter } from './rogueview.js';
 import { passOver } from './outofsight.js';
 import { createCapitals } from './capital.js';
@@ -155,6 +156,8 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
       dust.object.visible = !tunnel;
       for (const { object } of far) object.visible = !emptied;
     },
+    /** What the rogues' space is littered with (rogueview.js), or null. */
+    adrift,
     /** What of the bodies and clouds is seen through comes before anything else that is. */
     sinks() { for (const { object } of far) object.traverse((o) => { o.renderOrder -= 10; }); },
     /** Its lights down by the share `k`: what stands before Communion's light is dark. */
@@ -286,7 +289,7 @@ export function* buildView(sim, gfx, base = null) {
   const beacon = lighting ? createFirstBeacon(sim, root, gate) : null;
   yield* droneShapes();
   yield* hullShapes(sim);
-  const drones = base ? null : createDrones(sim, root, (ship) => actors.meshOf(ship)), hullLight = createHullLight(sim, root);
+  const drones = base ? null : createDrones(sim, root, (ship) => actors.meshOf(ship)), gangs = createGangView(sim, root, world.adrift, (ship) => actors.meshOf(ship)), hullLight = createHullLight(sim, root);
   yield;
   const snare = sim.snare ? createSnareView(sim, root) : null;
   if (snare) yield* snare.build();
@@ -463,6 +466,7 @@ export function* buildView(sim, gfx, base = null) {
     war?.update(dt, time, gfx.quality, actors.struck, actors.endOf);
     hullLight?.update(time);
     drones?.sync(time, dt, camera);
+    gangs?.sync(time, alpha);
     gfx.renderer.toneMappingExposure = beacon?.update(time) ?? 1; // the picture brightens a moment as the beacon fires
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
     pickups.sync(sim.pickups, time);
@@ -500,6 +504,7 @@ export function* buildView(sim, gfx, base = null) {
       beacon?.update(time);
       hullLight?.update(time);
       drones?.sync(time, dt, camera);
+      gangs?.sync(time);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
     } else if (!alone) {
       alone = true;
@@ -643,6 +648,7 @@ export function* buildView(sim, gfx, base = null) {
       beacon?.dispose();
       gate.dispose();
       drones?.dispose();
+      gangs?.dispose();
       hullLight?.dispose();
       weather?.dispose();
       swatches.dispose();

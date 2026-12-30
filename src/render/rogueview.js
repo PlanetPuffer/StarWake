@@ -6,13 +6,18 @@
 import * as THREE from 'three';
 import { LITTER } from '../gen/shipkit/litter.js';
 import { LOOSE } from '../gen/roguesolids.js';
+import { RING } from '../gen/roguework.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { createSunMap } from './deadshiplight.js';
 import { panelMap } from './kitship.js';
+import { LAMPS_GLSL, lampLight } from './roguelamps.js';
 import { HELD_GLSL, VOLUME_GLSL, uNoise } from './roguenoise.js';
 
 /** The sun's depth picture, in texels: about 1.3 units each over the whole of the litter. */
 const SHADOWS = Object.freeze([2048, 2048]);
+
+/** What `put` moves that is no rock of the sim's: the magnet on the crane's hook. */
+export const HOOK = Object.freeze({});
 
 const KIND = { plain: 0, own: 1, patch: 2, hull: 4 }; // what `aPaint.w` says: its ship's paint, a patch near it, and (added) a hull's skin, another paint under its waterline
 
@@ -49,6 +54,7 @@ uniform vec3 uSunWay;
 uniform float uFine;
 ${VOLUME_GLSL}
 ${HELD_GLSL}
+${LAMPS_GLSL}
 const vec3 SUN = vec3(1.4, 1.37, 1.34), OVER = vec3(0.24, 0.24, 0.28), UNDER = vec3(0.36, 0.45, 0.57); // the sun, the sky above and the bright world below
 vec3 keel(float h) { return h < 0.6 ? vec3(0.42, 0.075, 0.06) : h < 0.8 ? vec3(0.04, 0.27, 0.23) : vec3(0.05, 0.09, 0.2); }
 void main() {
@@ -72,6 +78,7 @@ void main() {
   if (uFine > 0.5 && sunny > 0.0) sunny *= 0.25 * (texture(uSunMap, vSunAt + vec3(vec2(-0.4, -0.9) * uSunTexel, 0.0)) + texture(uSunMap, vSunAt + vec3(vec2(0.9, -0.4) * uSunTexel, 0.0))
     + texture(uSunMap, vSunAt + vec3(vec2(0.4, 0.9) * uSunTexel, 0.0)) + texture(uSunMap, vSunAt + vec3(vec2(-0.9, 0.4) * uSunTexel, 0.0)));
   vec3 lit = paint * (SUN * sunny + mix(UNDER, OVER, 0.5 + 0.5 * face.y));
+  if (uFine > 0.5) lit += paint * lamplight(vAt, face);
   lit = mix(lit, textureLod(uSky, vAt - cameraPosition, 6.0).rgb, 1.0 - exp(-away / 7000.0));
   gl_FragColor = vec4(held(lit), 1.0);
   #include <tonemapping_fragment>
@@ -132,25 +139,31 @@ export function brokenLitter(a) {
 
 /**
  * The litter of `sim`'s plan, made in steps, under `sky` (a createRogueSky) and lit along the unit way `sun`: `object` for the
- * scene, `bake(renderer)` its shadows, `update(camera, quality)` each frame, `dispose()`.
+ * scene, `bake(renderer)` its shadows, `put(what, pos)` where a plate one of the gangs carries (the sim's rock) or the `RING` under
+ * tow is drawn now, or the crane's `HOOK`, `update(camera, quality)` each frame, `dispose()`.
  */
 export function* buildRogueLitter(sim, sky, sun) {
   yield* litterShapes();
-  const { ships, far } = sim.plan.litter, stood = new Map(Object.keys(LITTER).map((name) => [name, []]));
+  const { ships, far, work } = sim.plan.litter, lamps = lampLight(work.lamps), moved = new Map(), stood = new Map(Object.keys(LITTER).map((name) => [name, []]));
   /** One of `name` stands at `matrix`; `rock`: moved with this, and gone once it is not alive; `sky`: too far off to throw a shadow here. */
-  const stand = (name, matrix, tint, { rock = null, sky: isFar = false } = {}) => {
+  const stand = (name, matrix, tint, { rock = null, sky: isFar = false, moves = rock } = {}) => {
     const ball = shapes.get(name).boundingSphere.clone().applyMatrix4(matrix), list = stood.get(name);
-    list.push({ matrix, tint: [..._c.set(tint).toArray(), (list.length * 0.381966 + 0.13) % 1], ball, rock, was: rock?.pos.clone(), isFar, off: 0 });
+    list.push({ matrix, tint: [..._c.set(tint).toArray(), (list.length * 0.381966 + 0.13) % 1], ball, rock, was: rock?.pos.clone(), isFar, moves, off: 0 });
+    if (moves) moved.set(moves, list.at(-1));
   };
   const at = ({ pos, turn, size }) => new THREE.Matrix4().compose(_p.fromArray(pos), _q.fromArray(turn), _s.setScalar(size));
   for (const { pieces, tint } of ships) for (const p of pieces) stand(p.name, at(p), tint);
+  const steel = ships.find((s) => s.kind === 'wreck').tint;
+  stand('crane', at(work.crane), steel);
+  stand('hook', at({ pos: work.crane.pos, turn: work.crane.turn, size: 1 }), steel, { moves: HOOK });
+  stand(RING.name, at({ pos: work.tow.from, turn: work.tow.turn, size: RING.size }), ships[work.cutters[0].ship].tint, { moves: RING });
   for (const f of far) stand(f.name, at(f), f.tint, { sky: true });
   for (const a of sim.asteroids) if (a.litter) stand(a.litter.kind, placeLoose(a, new THREE.Matrix4()), a.litter.tint, { rock: a });
 
   const map = createSunMap(ships.flatMap((s) => s.pieces.flatMap((p) => p.spheres.map(({ pos, radius }) => ({ center: pos, half: [radius, radius, radius] })))), sun, SHADOWS);
   const uFine = { value: 1 }, group = new THREE.Group(), kinds = [];
   group.name = 'rogue litter';
-  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, side: THREE.DoubleSide, uniforms: { ...map.uniforms, uNoise, uPanels: { value: panelMap() }, uSky: { value: sky.texture }, uSunWay: { value: sun }, uFine } });
+  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, side: THREE.DoubleSide, uniforms: { ...map.uniforms, ...lamps.uniforms, uNoise, uPanels: { value: panelMap() }, uSky: { value: sky.texture }, uSunWay: { value: sun }, uFine } });
   for (const [name, list] of stood) {
     if (!list.length) continue;
     const g = new THREE.BufferGeometry(), { grain, line } = LITTER[name], fit = new Float32Array(list.length * 2);
@@ -186,10 +199,15 @@ export function* buildRogueLitter(sim, sky, sun) {
       for (const { list, mesh } of kinds) {
         const cast = new THREE.InstancedMesh(mesh.geometry, material, list.length);
         cast.count = 0;
-        for (const o of list) if (!o.rock && !o.isFar) cast.setMatrixAt(cast.count++, o.matrix);
+        for (const o of list) if (!o.moves && !o.isFar) cast.setMatrixAt(cast.count++, o.matrix);
         if (cast.count) casts.push(cast);
       }
       map.draw(renderer, casts);
+    },
+    put(what, pos) {
+      const o = moved.get(what);
+      o.matrix.setPosition(what.litter ? _p.fromArray(LOOSE[what.litter.kind].mid).multiplyScalar(-what.litter.size).applyQuaternion(_q.fromArray(what.litter.turn)).add(pos) : pos);
+      o.ball.copy(shapes.get(what.litter?.kind ?? (what === HOOK ? 'hook' : RING.name)).boundingSphere).applyMatrix4(o.matrix);
     },
     /** What is in sight, the nearest first, so that what they hide is not painted. */
     update(camera, quality) {
@@ -197,19 +215,20 @@ export function* buildRogueLitter(sim, sky, sun) {
       cone.setFromProjectionMatrix(eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const { list, mesh } of kinds) {
         mesh.count = 0;
-        for (const o of list) if (o.rock && !o.was.equals(o.rock.pos)) { // dragged off
+        for (const o of list) if (o.rock && !o.rock.carried && !o.was.equals(o.rock.pos)) { // dragged off
           o.was.copy(o.rock.pos);
           o.ball.copy(shapes.get(o.rock.litter.kind).boundingSphere).applyMatrix4(placeLoose(o.rock, o.matrix));
         }
         for (const o of list) o.off = o.ball.center.distanceTo(camera.position) - o.ball.radius;
         list.sort(nearer);
-        for (const o of list) if (o.rock?.alive !== false && cone.intersectsSphere(o.ball)) put(mesh, o);
+        for (const o of list) if ((o.rock?.alive !== false || o.rock.carried) && cone.intersectsSphere(o.ball)) put(mesh, o);
         show(mesh);
       }
     },
     dispose() {
       map.dispose();
       material.dispose();
+      lamps.dispose();
       for (const mesh of group.children) { mesh.geometry.dispose(); mesh.dispose(); }
     },
   };

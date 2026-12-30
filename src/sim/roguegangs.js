@@ -22,7 +22,7 @@ export const TOLD = 300;
 /** Gangs come for you one at a time; the others you stir keep out of it, this long at most. */
 export const WAITS = 30;
 /** A cutter's beam in a fight: how far it reaches, how near its nose it must be (radians), its harm a second, how long it burns and rests. */
-export const CUTTER = Object.freeze({ reach: 85, cone: 0.3, harm: 15, burns: 0.8, rests: 2.6, every: 0.1 });
+export const CUTTER = Object.freeze({ reach: 85, cone: 0.3, harm: 15, burns: 0.8, rests: 2.6, every: 0.2 });
 
 const JOB = 15, SHIFT = 4;          // at one place of a cut, the last of it on the way to the next
 const BURNS = 2.9, PAUSE = 0.8;     // its beam at work
@@ -59,7 +59,7 @@ export function cutterAt({ places, off }, t, out) {
  * `say(text)` over the comms, `hidden(a, b)` whether something solid stands between, `foes()` whom a rogue's fire can hurt,
  * `drop(rock, pos, turn)` a held plate let go, `leave(ship, pos)` one gone from the sector, `moved()` the ring's solids under way, `rng`.
  */
-export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hidden, foes, drop, leave, moved, blocked, plates, ring, tint, rng }) {
+export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hidden, foes, drop, leave, moved, blocked, plates, ring, rng }) {
   const facing = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
   const crews = [], { hauler: yard, tow } = work, scratch = { pos: new Vector3(), cut: new Vector3(), burns: false };
   const start = rng.range(0, 60); // they were at it before you came
@@ -69,19 +69,24 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
   for (const { places } of work.cutters) {
     const jobs = places.map((p, i) => ({ places: p, off: start + i * (JOB / places.length) + rng.range(0, 2) }));
     gang('cutters', jobs.map((j) => { cutterAt(j, 0, scratch); return ship('strafer', scratch.pos, scratch.cut, { radius: rng.range(3.6, 4.1) }); }), {
-      jobs: jobs.map((j) => ({ ...j, beam: { on: false, from: new Vector3(), to: new Vector3(), t: rng.range(0, CUTTER.rests), bites: 0 } })),
+      jobs: jobs.map((j) => ({ ...j, beam: { ship: null, on: false, from: new Vector3(), to: new Vector3(), t: rng.range(0, CUTTER.rests), bites: 0 } })),
     });
   }
+  for (const g of crews) g.ships.forEach((s, i) => { g.jobs[i].beam.ship = s; });
   const ways = work.carriers.map((way) => { let long = 0; alongWay(way, 0, _a); for (let i = 1; i <= 20; i++) { long += alongWay(way, i / 20, _b).distanceTo(_a); _a.copy(_b); } return { way, takes: long / CARRIES, off: rng.range(0, 1) }; });
   const carriers = gang('carriers', ways.map(({ way }) => ship('frigate', _a.fromArray(way.from), _to.fromArray(way.to), { radius: 4 })), { ways });
   carriers.ships.forEach((s, i) => { plates[i].held = { by: s, down: 9 }; });
   const at = new Vector3(...yard.at), out = new Vector3(...yard.out), tip = new Vector3(...yard.tip), up = new Vector3(...yard.up);
   const big = gang('hauler', [ship('courier', at, out, { radius: 26, freighter: true })], {});
-  const hook = { pos: new Vector3(), tip, plate: plates.at(-1), empty: false };
+  const hook = { pos: new Vector3(), tip, up, plate: plates.at(-1) };
   hook.plate.held = { by: null, down: 0 };
 
   const from = new Vector3(...tow.from), to = new Vector3(...tow.to), dir = to.clone().sub(from).normalize(), long = from.distanceTo(to), beside = new Vector3().crossVectors(dir, UP).normalize();
-  const hauled = { s: rng.range(0, 0.15) * long, v: TOWS, pos: ring.pos, held: true, laid: false, turn: tow.turn, tint };
+  const hauled = { s: rng.range(0, 0.15) * long, v: TOWS, pos: ring.pos, held: true, laid: false, dir };
+  const grips = [1, -1].map((side) => {
+    const way = dir.clone().addScaledVector(beside, 0.7 * side), off = ring.spheres.map((b) => b.pos.clone().sub(ring.pos));
+    return off.reduce((best, p) => (p.dot(way) > best.dot(way) ? p : best));
+  });
   const tugSpot = (k, into) => into.copy(hauled.pos).addScaledVector(dir, RING.ahead).addScaledVector(beside, k ? -RING.beside : RING.beside).addScaledVector(UP, k ? -5 : 5);
   const layRing = (s) => { _a.copy(from).addScaledVector(dir, s).sub(ring.pos); ring.move(_a.x, _a.y, _a.z); };
   layRing(hauled.s);
@@ -258,10 +263,12 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
     crews, hook, ring: hauled,
     /** Every ship of a gang at peace. */
     get ships() { return [...atPeace()].map(([, s]) => s); },
-    /** The beams now, each `{ on, from, to }`. */
-    get beams() { return crews.flatMap((g) => g.jobs?.map((j) => j.beam) ?? []); },
+    /** The cutters' beams, each `{ ship, on, from, to }`. */
+    beams: crews.flatMap((g) => g.jobs?.map((j) => j.beam) ?? []),
     /** Whether tug `k` still has the ring on its line. */
     pulls: (k) => hauled.held && tugs.ships[k].alive,
+    /** The tugs, and where each one's line holds the ring, from its middle. */
+    tugs: tugs.ships, grips,
     step(dt) {
       near(dt);
       if (hauled.held && blocked(_a.copy(hauled.pos).addScaledVector(dir, RING.ahead + 60), tow.reach)) hauled.v = Math.max(0, hauled.v - 8 * dt); // a great hull lies across the way: they wait
