@@ -394,3 +394,16 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - Shooting pods on their way is worth it, not the only way: a good pilot stops two in three so and loses 0.5 to 2 things of the base, an average one stops a third and wins as often. Each first gun wins at sector 8 with average aim, 8 fights each: pulse 8, rail 8, scatter 6.
 - A frame over the town on High with the ship, pods and soldiers: 6.6 ms at twice the pixels, 0.3 of it the ship's (`gpuframe --scenes undercrescent,undercrescentnone`).
 - The navies' attacks and the Crescent's own fights are the same to the last bit (`simtrace`).
+
+## Built: above and below at once (`bloom-both`, PR 5)
+
+**What it is.** The assault and the siege fought over Cairn and on it, you crossing between, behind a debug key (`Tab+Delete` on the ground, pressed on past its siege; `starwake.attackBase('fight', 'bloom', 'assault', null, 'both')`). No run brings it: that is `bloom-comes`.
+
+- **One record** (`src/sim/podsboth.js`), as a navy's: every pod with where it is and its hull, every pack with its soldiers and their march, and the ship: its hull, parts, seats, charge, what it bears and has woken, and when it broke or left. Either place is made from it and handed back to it.
+- **One clock for a pod.** The share of its lane behind it in space is the share of its long fall seen from the ground, so one that is through above comes in reach below. From the dark that is 26 s, from its seat 12.
+- **The place you are not in goes on**: pods set out and land, packs march and wear the tower, the base thins them, the ship charges your satellite. A charge under way as you leave counts as run.
+- **At most 36 soldiers** are on the ground or coming to it: a pod waits in the dark, or in its seat, for room, in both places.
+- **The ship broken above** falls in pieces seen from below, small and pale, lost in the haze after half a minute. Pods let go land, those in its seats burn. It is won, in either place, with no pod and no soldier left and the ship broken or gone: its last pod gone it stays 60 s to be fought, then leaves, and pays nothing.
+- Hurt under half, it lets a pod go every 4 s below too. Its brood and what it woke follow you down.
+- The ship keeps two shares of the pay in both places, the pods the rest. A siege's waves are 5, 4, 4 and 5.
+- A wreck on the ship's lines is let go as you cross: it is not in the record.
