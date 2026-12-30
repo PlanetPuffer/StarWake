@@ -300,8 +300,8 @@ function layThings(r, { edge, land, slag }, hulls, { yards, plot }, through) {
 /** Whether (x, z) lies under or hard by a hull of `row`. */
 const hullNear = (row, x, z) => row.some((h) => { const p = new Vector3(x - h.foot[0], 0, z - h.foot[2]).applyQuaternion(new Quaternion(...h.turn).invert()); return Math.abs(p.x) < 125 * h.size && Math.abs(p.z) < 470 * h.size; });
 
-/** Along whole hull `h`, amidships first: where on its back a gun can stand clear of its towers. */
-const SEATS = [-0.055, 0.38, -0.25, -0.31];
+/** Along whole hull `h`, where on its back a gun can stand clear of its towers: amidships, then over its reactor, by the stern, and at the bow. */
+const SEATS = [-0.055, -0.25, 0.38, -0.31];
 /** From the seat at `z` along whole hull `h` over her shoulder on side `s`, on her skin, and free down her side from where that is steep. */
 const hangOf = (h, z, s) => {
   const skin = Array.from({ length: 13 }, (_, i) => (1.28 * i) / 12).map((a) => onto(h, onHull(HULLS.whole, s * a, z).map((v, k) => v * HULLS.whole.unit * (k === 2 ? 1 : 1.022))).toArray()), [x, y, w] = skin.at(-1);

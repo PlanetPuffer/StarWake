@@ -152,7 +152,7 @@ import { bountyFor } from './twists.js';
 import { createCloseCalls } from './closecall.js';
 import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } from './spaceevents.js';
 import { BOLT, BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inBolt, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
-import { DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, WARDENS_FROM, WARDEN_ODDS, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
+import { DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, ROGUE_CAP, WARDENS_FROM, WARDEN_ODDS, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { KITS, gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
 import { DUEL, duelists, halfWave } from './duel.js';
@@ -12635,6 +12635,7 @@ export function createSim({
       return;
     }
     nextFlier ??= asGrazers(pickRole(rng, fliers), grazerRng);
+    if (sim.shoreWaves && sim.enemies.filter((e) => e.alive && !e.grounded && e.role === nextFlier).length >= (ROGUE_CAP[nextFlier] ?? Infinity)) nextFlier = 'dart'; // no more of the heavy ones up than a wave of theirs in space has, or they gather over whoever fells none
     const turns = nextFlier === 'grazer' ? 2 : 1; // a pair stands for two groups of one
     const field = sim.airfield;
     if (field?.owed > 0) { // a turn a scramble has had before its time

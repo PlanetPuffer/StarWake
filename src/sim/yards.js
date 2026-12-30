@@ -20,10 +20,16 @@ const REACH = 700;     // …no farther off than this
 const YOU = 0.6;       // …counting you as this much of your distance, as a raider does (ai.js QUARRY_YOU)…
 const STUNG = 0.4, STINGS = 5; // …and whoever hurt its yard in the last so many seconds as this much of theirs
 
-/** Who stands on the mounts of `count` yards at `sector`, `[[role, …], …]` by yard, from `r`: flak on the first of each, and a battery on the second as soon as they stand guard anywhere. */
+/** The yard farthest out has a battery by its reactor for sure in these sectors only: before them any gun may stand there, after them a flak battery does. */
+const ALL_BATTERIES = Object.freeze([7, 9]);
+/**
+ * Who stands on the mounts of `count` yards at `sector`, `[[role, …], …]` by yard, from `r`: flak amidships on each, a battery on the second
+ * mount, over its reactor, where it reaches whoever comes for that (but see ALL_BATTERIES), and any of them on the rest.
+ */
 export function dealGuns(count, sector, r) {
-  const others = Object.keys(BOLTED).filter((role) => sector >= BOLTED[role]), out = Array.from({ length: count }, () => []);
-  for (let k = 0; k < gunsOf(sector, count); k++) out[k % count].push(k < count || !others.length ? 'flak' : k < 2 * count && others.includes('battery') ? 'battery' : r.pick([...others, 'flak']));
+  const kinds = [...Object.keys(BOLTED).filter((role) => sector >= BOLTED[role]), 'flak'], drawn = () => r.pick(kinds), [first, last] = ALL_BATTERIES;
+  const farthest = sector < first ? drawn() : sector > last ? 'flakbattery' : 'battery', out = Array.from({ length: count }, () => []);
+  for (let k = 0; k < gunsOf(sector, count); k++) out[k % count].push(k < count ? 'flak' : k < 2 * count - 1 ? 'battery' : k < 2 * count ? farthest : drawn());
   return out;
 }
 

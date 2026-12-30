@@ -433,7 +433,7 @@ const CREATURES = {
  */
 const ROGUE_MIX = Object.freeze([['dart', 0.3], ['strafer', 0.3], ['gunboat', 0.4]]);
 const ROGUE_WEIGHT = 1.25;
-const ROGUE_CAP = Object.freeze({ gunboat: 2 });
+export const ROGUE_CAP = Object.freeze({ gunboat: 2 });
 
 /** Past CURVE_TOP a sector's mix carries its rise: the creatures' shares grow this much of themselves a sector… */
 const CREATURE_STEP = 0.05;

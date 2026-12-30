@@ -15,7 +15,7 @@ const SPARE = 6;              // a way is clear with this much to spare beyond t
 const FAR = [260, 130, 60];   // the first of these for which any way is clear is how far ahead it is asked to be
 const GROUND = 22;            // a way ends no nearer the ground than this
 const TIGHT = 0.3;            // hard by a wall, a way with this much of that room will do
-const TURNS = [0.35, 0.7, 1.05, 1.4, 1.9], ROUND = 8; // the ways tried: so far off the straight one, in so many directions about it
+const TURNS = [0.35, 0.7, 1.05, 1.4, 1.9, 2.4, 2.8, Math.PI], ROUND = 8; // the ways tried: so far off the straight one, in so many directions about it, back out of a dead end if need be
 const COMES = 0.4;            // a way counts as this much more of a turn a radian it lies off the way the ship flies: one hard to come about to is a poor one by a wall
 const KEEPS = 0.45;           // the way it is on counts as this much less of a turn, or it would dither before a wall's middle
 const LEAVING = 0.35;         // one flying off this fast (of its best) with its mark behind it is breaking off, and left to

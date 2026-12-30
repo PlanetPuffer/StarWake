@@ -43,6 +43,9 @@ test('more guns with the sectors, four to a yard at most, only those that stand 
     assert.equal(dealt.flat().length, gunsOf(sector, yards));
     assert.ok(dealt.every((d) => d.length <= 4 && d.length >= 2 && d[0] === 'flak'));
     assert.ok(!dealt.flat().includes('flakbattery') || sector >= 7);
+    const by = dealt.map((d) => d[1]); // over each reactor
+    assert.ok(by.slice(0, -1).every((role) => role === 'battery'));
+    if (sector >= 7) assert.equal(by.at(-1), sector < 10 ? 'battery' : 'flakbattery');
   }
 });
 
@@ -57,6 +60,13 @@ test('each reactor can be shot from inland, from both sides and from over the se
       }
       assert.ok(!hidden(sim.obstacleGrid, at, at.clone().add({ x: 260, y: 330, z: 0 })), `seed ${seed}: hidden from over the sea`);
     }
+  }
+});
+
+test('what guards a yard stands where it reaches whoever comes for its reactor', () => {
+  for (let seed = 1; seed <= 12; seed++) for (const { e, guns } of shoreSim(seed, 8).yards.list) {
+    assert.equal(guns[1].role, 'battery');
+    assert.ok(guns[1].flight.position.distanceTo(e.flight.position) < 480, `seed ${seed}: ${guns[1].flight.position.distanceTo(e.flight.position).toFixed(0)} off`);
   }
 });
 
@@ -106,6 +116,15 @@ test('waves: only the rogues’ own ships, each setting out far off or out of si
       }
     });
     assert.ok(froms.size >= 2, `seed ${seed}: they come by ${[...froms]}`);
+  }
+});
+
+test('gunboats do not gather over whoever fells none: no more are up than a wave of theirs in space has', () => {
+  for (const seed of [18, 24]) {
+    const sim = shoreSim(seed, 12);
+    let most = 0, met = 0, up = [];
+    fly(sim, 150, () => { const now = sim.enemies.filter((e) => e.alive && !e.grounded && e.role === 'gunboat'); met += now.filter((e) => !up.includes(e)).length; up = now; most = Math.max(most, now.length); });
+    assert.ok(met >= 2 && most === 2, `seed ${seed}: ${met} came, ${most} at once`);
   }
 });
 
@@ -189,6 +208,14 @@ test('one hard against a plate, nose to it, is led off it: what it touches shuts
   assert.ok(balls.every((b) => way.dot(b.pos.clone().sub(p)) <= 0), 'and it leads off them all');
   assert.ok(!hidden({ queryLine: (a, b, out) => { out.push(...balls); return out; } }, p, p.clone().addScaledVector(way, 100), 6), 'nothing it leaves stands in its way');
   assert.ok(hidden({ queryLine: (a, b, out) => { out.push(...balls); return out; } }, p, p.clone().addScaledVector(to, 100), 6));
+});
+
+test('in a dead end the way is back out', () => {
+  const p = new Vector3(0, 200, 0), balls = [[-0.95, -0.13, 0.27, 67, 2.14], [0.5, 0.27, 0.82, 15, 2.18], [0.84, -0.48, -0.23, 15, 2.18], [0.7, 0.66, -0.27, 15, 4.3]] // (where another hung)
+    .map(([x, y, z, radius, gap]) => ({ pos: p.clone().addScaledVector(new Vector3(x, y, z).normalize(), radius + gap), radius, hp: Infinity }));
+  const solids = { queryLine: (a, b, out) => { out.push(...balls); return out; } }, way = new Vector3();
+  assert.ok(createGreatGuide(solids).wayRound(p, new Vector3(0.01, -0.13, 0.99).normalize(), 8.7, null, way), 'there is a way');
+  assert.ok(!hidden(solids, p, p.clone().addScaledVector(way, 60), 2));
 });
 
 test('come to rest in a dip between a hull’s plates, a ship flies off again wherever its pilot steers', () => {
