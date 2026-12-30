@@ -23,6 +23,7 @@ export const outOf = (each, bears) => Array.from({ length: bears ? each - BULWAR
 /** Which pod of wave `w`, of `n` in it, would bear one, on `draw`: one of them. */
 export const bearerOf = (draw, n = 1) => draw.int(0, n - 1);
 
+const DRIVES = new Set(['rocketcarrier', 'repairrig']); // it does not run after what can drive off
 const SETTLES = 3, TRAILS = 6.5; // units: so near the place it is for it only sidles, and that waits for it once it is so far behind
 const WALL_HALF = 5, TURNS = 0.9, EASES = 1.6; // units: half the wall's thickness; how fast it turns (radians a second) and gathers way
 const UP = new Vector3(0, 1, 0), _p = new Vector3(), _q = new Vector3(), wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
@@ -55,7 +56,7 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
   function gunNear(p) {
     let best = null, least = LEANS.sees;
     for (const { e, kind } of ground.marks) {
-      if (kind !== 'gun' || !e.alive || e.flight.velocity.lengthSq() > 1) continue; // (one that drives is not run after)
+      if (kind !== 'gun' || !e.alive || DRIVES.has(e.role)) continue;
       const { x, z } = e.flight.position, d = hypot2(x - p.x, z - p.z);
       if (d < least && offWall(x, z) >= WALL_HALF + BULWARK.half && straight(p, x, z, e.radius + BULWARK.half + 9)) [best, least] = [e, d]; // (one on the wall goes with its section)
     }
@@ -108,7 +109,7 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
     if ((b.look -= dt) <= 0) {
       b.look += 0.5;
       const was = b.gun;
-      if (!b.gun?.alive || (!b.leans && b.gun.flight.velocity.lengthSq() > 1)) b.gun = gunNear(b.ship.flight.position);
+      if (!b.gun?.alive) b.gun = gunNear(b.ship.flight.position);
       if (was && !b.gun) backOn(pack, b);
     }
     const p = b.ship.flight.position, wall = whole(pack);

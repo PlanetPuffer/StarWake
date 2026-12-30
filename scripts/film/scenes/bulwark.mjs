@@ -46,7 +46,7 @@ export const SCENES = {
     set: () => { lead(() => b.climbs === 0 && b.pack.all && b.pack.far > 175); send(); say('A missile comes: its flares go up'); },
     fly: still, eye: () => round(34, 20, 2.0), at: () => at().clone().add(v(0, 7, 0)),
   },
-  empty: { ...view('Its racks fill, over 20 seconds', 20, 13, 2.5, 36), set: () => { lead(() => b.climbs === 0 && b.pack.all && b.pack.far > 175); b.full = 0.35; say('Its racks fill, over 20 seconds'); } },
+  empty: { ...view('Its racks fill, over 20 seconds', 15, 17, 2.7, 36), set: () => { lead(() => b.climbs === 0 && b.pack.all && b.pack.far > 175); b.full = 0.55; say('Its racks fill, over 20 seconds'); } },
   lost: {
     seconds: 5, cut: true, rigid: true, fov: 42,
     set: () => { lead(() => b.climbs === 0 && b.pack.all && b.pack.far > 175); mark = at().clone(); say('Lost'); },

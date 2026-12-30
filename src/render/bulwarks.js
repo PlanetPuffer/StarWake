@@ -8,7 +8,7 @@ import { BULWARK, RACKS_OF } from '../sim/bulwark.js';
 export const BULWARK_SEEN = Object.freeze({ near: 520, keeps: 0.9 });
 const MOST = 6, SIDES = [1, -1]; // drawn at once, the dead among them
 const LIES = 14, SINKS = 6;      // s a dead one lies, and takes to sink
-const IN_POD = 0.78, AJAR = 0.16, TILTS = 0.3, TAIL = 17; // of its size, as it lies folded in its pod; how far its lids stay up over racks that fill; how far a gun is pushed over (radians); a flare's trail (units)
+const IN_POD = 0.78, AJAR = 0.38, TILTS = 0.3, TAIL = 17; // of its size, as it lies folded in its pod; how far its lids stay up over racks that fill; how far a gun is pushed over (radians); a flare's trail (units)
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, min, max, PI } = Math;
 const UP = new THREE.Vector3(0, 1, 0), GRIT = new THREE.Color(0x9a9488);
 

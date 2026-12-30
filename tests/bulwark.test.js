@@ -122,6 +122,22 @@ test('at the wall it always comes to lean, with its pack or alone', () => {
   }
 });
 
+test('it never runs after a gun that drives: once at a gun it stays at it till that falls, and its place never goes far back', () => {
+  for (const [base, seed] of [[BASES.third, 3], [BASES.full, 5]]) {
+    const sim = assault({ base, seed }), had = new Map();
+    let picks = 0;
+    fly(sim, 140, () => {
+      for (const b of shieldsOf(sim)) if (b.ship.alive && b.climbs === 0) {
+        b.ship.dmg.hull = b.ship.dmg.hullMax;
+        const was = had.get(b);
+        if (b.gun && b.gun !== was) { picks++; assert.ok(!['rocketcarrier', 'repairrig'].includes(b.gun.role)); assert.ok(!was?.alive, `left a ${was?.role} that stood`); }
+        if (b.gun) had.set(b, b.gun);
+      }
+    });
+    assert.ok(picks > 0, `seed ${seed}: at no gun`);
+  }
+});
+
 test('it leans on the nearest gun it can get at, or on the wall, gate first, and that gives in the end', () => {
   const sim = assault({ base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }), seed: 1 });
   for (const { ship } of sim.baseFight.guns.guns) { ship.ai.power = 0; ship.dmg.hull = ship.dmg.hullMax = 500; } // (they do it no harm here, and stand its soldiers' fire till it is there)
