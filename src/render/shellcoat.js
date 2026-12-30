@@ -26,6 +26,9 @@ attribute float slot; attribute float lit; attribute vec4 laid; attribute vec2 f
 uniform vec3 uPaint[${SLOTS.length}]; uniform float uShare[${SLOTS.length}];
 varying float vShare;
 varying vec3 vPaint, vAt, vNow, vEye; varying vec4 vLaid; varying vec3 vFlow; varying float vKind;
+#ifdef HERD
+attribute vec3 own; varying vec3 vOwn;
+#endif
 void main() {
   int k = int(slot + 0.5);
   vPaint = uPaint[k]; vShare = uShare[k]; vLaid = laid; vFlow = vec3(flow, clamp((lit - 0.25) / 0.75, 0.0, 1.0)); vAt = position;
@@ -33,12 +36,22 @@ void main() {
   vec3 movedAt = position, movedNormal = normal;
   if (part > -0.5) carry(movedAt, movedNormal);
   vNow = movedAt;
-  vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;`;
+  vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+#ifdef HERD
+  vOwn = own; vEye = (vEye - instanceMatrix[3].xyz) * mat3(instanceMatrix);
+#endif`;
 
 const PARS = `
 varying float vShare;
 varying vec3 vPaint, vAt, vNow, vEye; varying vec4 vLaid; varying vec3 vFlow; varying float vKind;
-uniform vec3 uInner, uRim, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}], uVein; uniform vec4 uShell, uStruck; // uShell: how far the light has run up it before it acts, how dead it is, its middling plate's width; uStruck: where it was hit, and how long ago (0 to 1: its cracks have closed)
+#ifdef HERD
+varying vec3 vOwn; uniform vec4 uSized;
+#define uShell vec4( vOwn.xy, uSized.zw )
+#define uVein vOwn.z
+#else
+uniform float uVein; uniform vec4 uShell;
+#endif
+uniform vec3 uInner, uRim, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}]; uniform vec4 uStruck; // uShell: how far the light has run up it before it acts, how dead it is, its middling plate's width; uStruck: where it was hit, and how long ago (0 to 1: its cracks have closed)
 float hiveRidge = 0.0, kBone, kStone, kLight, kGlass, kDark, cracked, inside, broken, near;
 ${SKIN_PARS}
 float line( float d, float w, float a ) { return 1.0 - smoothstep( w, w + a * 1.5 + 1e-5, abs( d ) ); }
@@ -108,7 +121,7 @@ const LIT = `
   }`;
 
 function patch(shader) {
-  Object.assign(shader.uniforms, this.userData.u);
+  Object.assign(shader.uniforms, this.userData.u, { uSized: this.userData.u.uShell });
   shader.vertexShader = shader.vertexShader.replace('void main() {', VERTEX)
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = movedNormal;')
     .replace('#include <begin_vertex>', 'vec3 transformed = movedAt;');
@@ -119,10 +132,11 @@ function patch(shader) {
     .replace('#include <emissivemap_fragment>', LIT);
 }
 
-/** `dials` (kitship.js shipMaterial's) as the dials of a creature in shell whose light is `inner`, its middling plate `size` wide: they and its own. */
-export function shellMaterial(dials, { inner, size }) {
+/** `dials` (kitship.js shipMaterial's) as the dials of a creature in shell whose light is `inner`, its middling plate `size` wide: they and its own. `herd`: for an InstancedMesh, each of whose instances has its own light, the attribute `own` (how far the light has run up it, how dead it is, how bright: uShell.x, uShell.y, uVein). */
+export function shellMaterial(dials, { inner, size, herd = false }) {
   const m = new THREE.MeshStandardMaterial({ metalness: 0, side: THREE.DoubleSide });
   m.userData.u = { ...dials, uInner: { value: new THREE.Color(inner) }, uShell: { value: new THREE.Vector4(0, 0, size, 0) }, uStruck: { value: new THREE.Vector4(0, 0, 0, 1) } };
+  if (herd) m.defines = { ...m.defines, HERD: '' };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'bloom-shell';
   return m;

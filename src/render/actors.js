@@ -90,6 +90,7 @@ import { easeFlame, flameLength } from './flames.js';
 
 const ROCK_NEAR = 3; // units off a rock's sphere a hit is still on it: a bolt stops a little short
 const CRAWLER_PARTS = new Set(['crawlerrack', 'crawlergun']);
+const LANDED = new Set(['shellpod', 'bell']); // the Bloom's on your base's ground: drawn all together (bloomarmy.js)
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const LEAN = 0.2, LEANS = 0.5; // a ship with an engine shot off lists this far to that side (radians), easing there in about this long (s)
 const ASTERN = new THREE.Vector3(0, 0, 1);
@@ -724,7 +725,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    if (ship.role === TURRET_ROLE || ship.role === 'marker' || ship.mount?.host.cruiser || CRAWLER_PARTS.has(ship.role)) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js, crescentview.js), its marker over your base too (cruiserabove.js), and a command crawler's
+    if (ship.role === TURRET_ROLE || ship.role === 'marker' || LANDED.has(ship.role) || ship.mount?.host.cruiser || CRAWLER_PARTS.has(ship.role)) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js, crescentview.js), its marker over your base too (cruiserabove.js), and a command crawler's
       const pose = turretPose();
       group.add(pose);
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
@@ -854,6 +855,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
         const dying = entry?.ship, host = dying?.mount?.host;
         if (dying && CRAWLER_PARTS.has(dying.role)) break; // its own blast is `crawlerTorn`'s, or its crawler's
         if (entry?.whole && host && !host.alive) break; // it goes with its ship, whose own blasts these are
+        if (dying && LANDED.has(dying.role)) break; // it goes out and falls where it is (bloomarmy.js)
         if (dying?.role === 'greatgate') { // it breaks open and stands: no fireball to hide that
           gate.end(dying);
           ordnance.shockwave(ev.pos, ev.size * 0.6 * SHOCK_REACH);

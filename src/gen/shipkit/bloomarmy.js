@@ -87,9 +87,9 @@ const far = inUnits(SCALE, LOW, ARMY_SHELL.soldier, (s) => {
   turned(s, [[2.4, 2.6], [2.6, 4.2], [3.6, 4.15], [3.55, 4.62], [2.6, 4.8]], { n: 8, paint: [LIGHT, IVORY, BONE, LIGHT] });
   turned(s, [[2.86, 4.95], [2.7, 5.5]], { n: 8, paint: PLUM });
   turned(s, [[2.7, 5.5], [2.2, 6.55], [1.35, 7.6], [0.05, 8.2]], { n: 8 });
-  turned(s, [[0.05, -1.3], [1.75, -0.35], [1.7, 0.9], [2.4, 2.6]], { n: 6, paint: [LIGHT, LIGHT, HORN], flow: 1 });
+  turned(s, [[0.05, -1.3], [1.75, -0.35], [1.7, 0.9], [2.4, 2.6]], { n: 5, paint: [LIGHT, LIGHT, HORN], flow: 1 });
   s.within(TIPPED, () => { for (const [a, half, h, tone] of ARCS) turned(s, [[3.75, -0.45 * h], [4.95, 0.35 * h], [4.0, 1.3 * h], [3.2, 0.4 * h], [3.75, -0.45 * h]], { n: 3, a0: a + 0.35 - half, a1: a + 0.35 + half, paint: [tone, PLUM, LIGHT, tone] }); });
-  s.within(turnAbout([0, 0, 0], [1, 0, 0], -PI / 2, [0, 3.6, -2.35]), () => turned(s, [[0.85, 0], [0.7, BORE.long], [0.02, BORE.long]], { n: 5, paint: [BONE, LIGHT] }));
+  s.within(turnAbout([0, 0, 0], [1, 0, 0], -PI / 2, [0, 3.6, -2.35]), () => turned(s, [[0.85, 0], [0.7, BORE.long], [0.02, BORE.long]], { n: 4, paint: [BONE, LIGHT] }));
 });
 
 // ---------- the pod ----------
@@ -105,7 +105,7 @@ const foot = podUnits((s) => {
   s.core([0, 0.6, 0], [6.4, 3.4, 6.4], { nu: 14, nv: 5, to: 0.55, paint: DARK });
   turned(s, [[6.0, -0.4], [6.75, 0], [6.75, 0.5], [6.1, 0.9]], { n: 15, paint: [HORN, IVORY, HORN] });
   each(N, (a) => s.horn([round(a, 6.0, 1.2), round(a, 8.5, 0.9), round(a, 9.5, -1.6), round(a, 8.8, -4.6)], [[1.1, 1.0], [1.15, 1.0], [0.8, 0.75], [0.05, 0.05]], { side: [Math.cos(a), 0, Math.sin(a)], n: 5, rows: 6, paint: (u, v) => (v < 0.2 ? PLUM : BONE) }), 0.5);
-  s.core([0, 0.9, 0], [4.8, 2.0, 4.8], { nu: 12, nv: 4, from: 0.5, flow: 1 });
+  s.core([0, 0.9, 0], [6.35, 1.6, 6.35], { nu: 12, nv: 4, from: 0.5, flow: 1 });
 });
 /** One jaw, shut, dead ahead: a great leaf, two lapped on it, a fin of horn down its back, light at its sides and all over its inner face. */
 const jaw = podUnits((s) => {
