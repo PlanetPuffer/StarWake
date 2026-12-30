@@ -1931,11 +1931,9 @@ The owner, 29 December 2026: "For the fight at cairn - make sure it comes with v
 
 - **Three jobs** (`sim/baseroster.js`): raids on the base as before (Dart, Strafer, Missile frigate, Gunboat); beside one dropship a wave an escort (a Strafer, Missile frigate, Gunboat, Aegis or Tether leads, two Darts or a Strafer on its other side),
   who turn on whoever comes within 460 of it and go free as it settles; the rest go for you and your ships. No group twice running; kinds not met come first till four have been. The comms name the first escort, once an attack.
-- **More kinds, not more ships:** an escort stands in for one of the lots that come anyway, and what a lot weighs over the mean of the navy's mix puts the next one off.
-- **Settled numbers:** an escort has 0.75 of another's hull and shield (`ESCORT_HULL`) and 0.6 of its shots' harm (`ESCORT_FIRE`); heavy kinds go for the base 0.85 as often as the mix has them (`HEAVY_RAIDS`).
-- **Measured** on 96 attacks each, the full base alone, pilot not firing, sectors 8 and 12: main won 76 and 77; with this, 81 and 79 assaults, sieges 45 and 50 (asked: 72 to 80 and 40 to 56). Weak and average pilots over the usual base win at
-  least as often as on main and lose less.
-- **Space** is as it was; so are the front lines' battles, which share `groundfliers.js` (checked by `simtrace`).
-
+- **One clock** (`sim/groundfliers.js`): raids and those who come for you keep the times they had. An escort is the next lot for you, come early with its dropship, and the one after it comes when it would have. It is one lot more where the next was
+  over 15 s off (`SOON`), or a raid is still to come in that place, so that you are never left long with nobody new. Nobody waits for an escort: with its dropship down, past half its glide or no room, a later one of the wave has it, or none.
+- **Which dropship:** the first of the first wave; after that a wave's second, for the raids come with its first. In a fight in both places always the first, which crosses long after the raids. Escorts leave the raids still to come their room.
+- **An escort is weaker** than another of its kind in hull and shield (`ESCORT_HULL`) and in what its shots do (`ESCORT_FIRE`), for it comes on top of the raids; heavy kinds go for the base less often than the mix has them (`HEAVY_RAIDS`). The values are being measured.
+- **Space** is as it was; so are the front lines' battles, which share `groundfliers.js` (their ships fly alike to the last bit).
 - **Raids below sector 7** drop 7 shells now, not 12 (`RAIDS.load`), where this spec says 12.
-- **Open, found in review:** hunter lots wait for the wave's escort and then for its weight, so on the ground few groups come for you (an assault at sector 8, 5.5 such lots on main, under one here). To be mended before this goes in; the figures above were measured with it.
