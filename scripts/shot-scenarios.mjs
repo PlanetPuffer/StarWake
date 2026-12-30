@@ -4840,7 +4840,7 @@ export const SCENARIOS = {
     },
   },
   'rogue-shore': {
-    describe: "the Breaking Shore, the rogues' planet (`--seed` lays it out): coming in over the row, against the sun, at the open hull and inside it, by the engines, into the sun, the row from the sea, and low along it; `BARE=1`: without the HUD",
+    describe: "the Breaking Shore, the rogues' planet (`--seed` lays it out): coming in over the row, against the sun, at the open hull and inside it, by the engines, into the sun, the row from the sea, and from behind; `BARE=1`: without the HUD",
     steps({ side, sector, seed }) {
       const views = [
         ['in', 'on(508, 1.7, 330)', 'on(23, 0.5, 40)', 'Coming in over the row'],
@@ -4850,7 +4850,7 @@ export const SCENARIOS = {
         ['engines', 'by(70, 100, 190)', 'by(-30, 70, -160)', 'By the engines'],
         ['away', 'new V(420, 60, 200)', 'new V(1420, 330, -410)', 'Into the sun'],
         ['row', 'on(560, 0.1, 110)', 'on(-300, -0.55, 150)', 'The row from the sea'],
-        ['low', 'on(-560, 0.75, 60)', 'on(-420, -0.5, 70)', 'Low, behind the row'],
+        ['huts', 'new V(shore.edge(0) - 1150, 150, 420)', 'new V(shore.edge(-200) - 420, 40, -260)', 'Behind the row'],
       ];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,

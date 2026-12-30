@@ -7,6 +7,7 @@ import { UNIT } from '../shore.js';
 
 const STEEL = Object.freeze({ body: 0x98a0a8, accent: 0xffffff, patch: 0xc4c8c8, dark: 0x4a5058, metal: 0xa4a9ae, glass: 0x18242e, soot: 0x1a1a1c, iron: 0x9a5a4a, primer: 0x6a8478, lamp: 0x18242e, fire: 0xff4c10 });
 const WALLED = Object.freeze({ ...STEEL, iron: 0x8c9aa0 });
+const IRONWORK = Object.freeze({ ...STEEL, dark: 0x868e98, iron: 0xc08a76 }); // of the works: plain against the sand
 const P = { both: false };
 const box = (k, size, at, paint, o = {}) => k.box(size, at, { paint, ...P, ...o });
 const up = (k, x, z, rows, seg = 12) => k.drum([x, 0], rows.map(([y, r, paint]) => [y, r, r, paint]), { ...P, seg, stand: [0, z] });
@@ -19,8 +20,8 @@ let pane = 0;
 const pane_ = (k, p, w = 0.32, h = 0.26, rot = null) => { box(k, [w + 0.12, h + 0.12, 0.06], p, 'dark', { cut: 0, rot }); k.tag((pane = (pane % 60) + 1), () => box(k, [w, h, 0.09], [p[0], p[1], p[2] + 0.015], 'lamp', { cut: 0, rot })); };
 const row = (k, x0, x1, y, z, n) => { for (let i = 0; i < n; i++) pane_(k, [x0 + ((x1 - x0) * (i + 0.5)) / n, y, z]); };
 const patches = (k, r, w, y0, y1, z, n) => { for (let i = 0; i < n; i++) box(k, [r.range(0.5, 1.1), r.range(0.4, 0.8), 0.05], [r.range(-w / 2 + 0.4, w / 2 - 0.4), r.range(y0, y1), z + r.range(0, 0.02)], r.pick(['iron', 'patch', 'accent', 'dark', 'primer']), { cut: 0.02, rot: [0, 0, r.range(-0.14, 0.14)] }); };
-const awning = (k, x, y, z, w, d) => k.tag((pane = (pane % 60) + 1), () => k.drape([0, 1, 2].map((i) => Array.from({ length: 5 }, (_, j) => [x + (j / 4 - 0.5) * w, y - (i / 2) * d * 0.42 - 0.12 * Math.sin((j / 4) * Math.PI) * (i / 2), z + (i / 2) * d])), { paint: 'fibre', way: [0, 1, 0.3] }));
-const struts = (k, w, d, drop) => { for (const x of [-w * 0.38, w * 0.38]) k.rod([x, -0.1, d * 0.9], [x, -drop, 0], 0.1, { paint: 'iron', seg: 5 }); };
+const awning = (k, x, y, z, w, d) => k.tag((pane = (pane % 60) + 1), () => k.drape([0, 1, 2].map((i) => Array.from({ length: 5 }, (_, j) => [x + (j / 4 - 0.5) * w, y - (i / 2) * d * 0.42 - 0.12 * Math.sin((j / 4) * Math.PI) * (i / 2), z - 0.2 + (i / 2) * (d + 0.2)])), { paint: 'fibre', way: [0, 1, 0.3] }));
+const struts = (k, w, d, drop, top = -0.05) => { for (const x of [-w * 0.38, w * 0.38]) k.rod([x, top, d * 0.9], [x, -drop, 0], 0.1, { paint: 'iron', seg: 5 }); };
 const mast = (k, x, y, z, h) => { k.rod([x, y, z], [x + 0.04, y + h, z], 0.05, { r1: 0.02, paint: 'dark', seg: 4 }); for (let i = 1; i < 3; i++) k.rod([x - 0.3, y + h * (0.45 + i * 0.16), z], [x + 0.3, y + h * (0.47 + i * 0.16), z], 0.02, { paint: 'metal', seg: 3 }); };
 const rail = (k, x0, x1, y, z) => { k.rod([x0, y + 0.42, z], [x1, y + 0.42, z], 0.03, { paint: 'metal', seg: 3 }); const n = Math.round((x1 - x0) / 1.1); for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; k.rod([x, y, z], [x, y + 0.42, z], 0.025, { paint: 'metal', seg: 3 }); } };
 const stackpipe = (k, x, z, y0, y1, r = 0.22) => up(k, x, z, [[y0, r, 'iron'], [y1, r * 0.85, 'soot'], [y1, r * 1.2, 'dark'], [y1 + 0.2, r * 1.2, 'dark'], [y1 + 0.2, 0.01, 'soot']], 7);
@@ -43,13 +44,13 @@ const HOUSES = {
     const R = 1.7;
     k.turned(([x, y, z]) => [z - 4, y + R + 0.2, x + 1.75], () => { round(k, [[0.2, 0.01, 'soot'], [0.2, R * 0.9, 'dark'], [0, R * 0.92, 'metal'], [0, R, 'body'], [2.6, R, 'accent'], [3.6, R, 'body'], [7.4, R * 0.96, 'patch'], [8, R * 0.86, 'iron'], [8, 0.01, 'iron']], 16); for (const z of [0.9, 3.7, 6.6]) round(k, [[z, R, 'dark'], [z, R + 0.12, 'dark'], [z + 0.16, R + 0.12, 'dark'], [z + 0.16, R, 'dark']], 16); });
     for (let i = 0; i < 7; i++) pane_(k, [-3.2 + i * 1.02, 2.35, 3.42], 0.42, 0.42); for (let i = 0; i < 4; i++) pane_(k, [-2.6 + i * 1.5, 1.25, 3.35], 0.3, 0.2);
-    box(k, [7.6, 0.12, 1.6], [0, 0.35, 3.4], 'dark'); rail(k, -3.8, 3.8, 0.42, 4.15); box(k, [2.2, 1.1, 1.5], [1.6, 4.0, 1.7], 'iron', { rot: [0, 0.12, 0.03] }); row(k, 0.8, 2.4, 4.05, 2.5, 3); awning(k, -1.6, 3.7, 2.3, 2.2, 1.2); mast(k, 2.4, 4.5, 1.5, 1.8); stackpipe(k, -3, 1.4, 3, 5.4); struts(k, 6.6, 3.8, 2.6);
+    box(k, [7.6, 0.12, 1.6], [0, 0.35, 3.4], 'dark'); rail(k, -3.8, 3.8, 0.42, 4.15); box(k, [2.2, 1.1, 1.5], [1.6, 4.0, 1.7], 'iron', { rot: [0, 0.12, 0.03] }); row(k, 0.8, 2.4, 4.05, 2.5, 3); awning(k, -1.6, 3.7, 2.3, 2.2, 1.2); mast(k, 2.4, 4.5, 1.5, 1.8); stackpipe(k, -3, 1.4, 3, 5.4); struts(k, 6.6, 3.8, 2.6, 0.33);
   },
   /** A fuel tank stood on end, galleries round it. */
   tower(k) {
     up(k, 0, 2, [[-0.6, 0.6, 'dark'], [0, 1.5, 'iron'], [0.5, 1.7, 'body'], [2.6, 1.7, 'accent'], [3.6, 1.7, 'body'], [6.4, 1.7, 'patch'], [7.4, 1.35, 'patch'], [8, 0.6, 'dark'], [8.4, 0.5, 'dark'], [8.4, 0.01, 'dark']], 16);
     for (const y of [1.9, 4.5]) up(k, 0, 2, [[y, 1.7, 'dark'], [y, 2.45, 'dark'], [y + 0.12, 2.45, 'dark'], [y + 0.12, 1.7, 'dark']], 16);
-    for (const [y, n, off] of [[1.2, 6, 0], [2.9, 7, 0.3], [5.3, 7, 0.1]]) for (let i = 0; i < n; i++) { const a = off + (i / n) * (Math.PI * 2); if (Math.sin(a) < -0.75) continue; k.turned(([x, yy, z]) => [Math.cos(a) * (1.7 + z) - Math.sin(a) * x, yy, 2 + Math.sin(a) * (1.7 + z) + Math.cos(a) * x], () => pane_(k, [0, y, 0.02])); }
+    for (const [y, n, off] of [[1.2, 6, 0], [2.9, 7, 0.3], [5.3, 7, 0.1]]) for (let i = 0; i < n; i++) { const a = off + (i / n) * (Math.PI * 2); if (Math.sin(a) < -0.75) continue; k.turned(([x, yy, z]) => [Math.cos(a) * (1.7 + z) + Math.sin(a) * x, yy, 2 + Math.sin(a) * (1.7 + z) - Math.cos(a) * x], () => pane_(k, [0, y, 0.02])); }
     box(k, [1.9, 1.3, 1.6], [1.7, 5.3, 2.4], 'iron', { rot: [0, 0.3, 0] }); awning(k, 0, 3.7, 3.7, 1.8, 1); mast(k, 0, 8.3, 2, 2.6); pipe(k, [[-1.5, -0.4, 1.2], [-1.75, 6.6, 1.2], [-0.8, 7.7, 1.6]], 0.13, 'iron', 5); struts(k, 3, 2.6, 2);
   },
   /** A long low row under one patched roof, its fronts open and lit. */
@@ -78,11 +79,16 @@ const HOUSES = {
 const hung = (k, p, w, h, rot = null) => k.tag((pane = (pane % 60) + 1), () => box(k, [w, h, 0.05], p, 'fibre', { cut: 0, rot }));
 const HUNG = {
   /** Washing on a line between two poles. */
-  washing(k) { const r = createRng(21), y = (x) => 4 - 0.55 * (1 - (x / 5) ** 2); for (const s of [-1, 1]) k.rod([s * 5, -0.6, 0], [s * 5.05, 4.3, 0], 0.08, { paint: 'dark', seg: 5 }); for (let x = -5; x < 5; x += 2) k.rod([x, y(x), 0], [x + 2, y(x + 2), 0], 0.025, { paint: 'dark', seg: 3 }); for (let x = -4.3; x < 4.3;) { const w = r.range(0.6, 1.3), h = r.range(0.8, 1.9); hung(k, [x + w / 2, y(x + w / 2) - h / 2, 0], w, h, [r.range(-0.25, 0.25), 0, 0]); x += w + r.range(0.12, 0.4); } },
+  washing(k) { const r = createRng(21), y = (x) => 4 - 0.55 * (1 - (x / 5) ** 2); for (const s of [-1, 1]) k.rod([s * 5, -0.6, 0], [s * 5.05, 4.3, 0], 0.08, { paint: 'dark', seg: 5 }); for (let x = -5; x < 5; x += 2) k.rod([x, y(x), 0], [x + 2, y(x + 2), 0], 0.025, { paint: 'dark', seg: 3 }); for (let x = -4.3; x < 4.3;) { const w = r.range(0.6, 1.3), h = r.range(0.8, 1.9); const a = r.range(-0.25, 0.25), m = h / 2 - 0.06; hung(k, [x + w / 2, y(x + w / 2) - m * Math.cos(a), -m * Math.sin(a)], w, h, [a, 0, 0]); x += w + r.range(0.12, 0.4); } },
   /** Flags on a line, slung from wall to wall: 16 across. */
   bunting(k) { const y = (x) => -1.5 * (1 - (x / 8) ** 2); for (let i = 0; i < 32; i++) { const x = -8 + i * 0.5; k.rod([x, y(x), 0], [x + 0.5, y(x + 0.5), 0], 0.02, { paint: 'dark', seg: 3 }); if (i % 3) hung(k, [x + 0.25, y(x) - 0.27, 0], 0.36, 0.5, [0.2 * Math.sin(i * 2.3), 0, 0]); } },
   /** A great sheet stretched over a market, on four poles. */
-  canopy(k) { for (const x of [-4, 4]) for (const z of [-3, 3]) k.rod([x, -0.5, z], [x, 3 + 0.4 * Math.sin(x + z), z], 0.09, { paint: 'dark', seg: 5 }); k.tag((pane = (pane % 60) + 1), () => k.drape(Array.from({ length: 6 }, (_, i) => Array.from({ length: 7 }, (_, j) => { const u = i / 2.5 - 1, v = j / 3 - 1; return [v * 4.3, 2.4 + 0.75 * Math.max(u * u, v * v) ** 1.5 + 0.35 * Math.sin(v * 4 + u) * 0.4, u * 3.3]; })), { paint: 'fibre', way: [0, 1, 0] })); for (let i = 0; i < 5; i++) hung(k, [-3 + i * 1.5, 0.5, 1.2 * Math.sin(i * 2.2)], 1.1, 0.8, [1.3, i, 0]); },
+  canopy(k) {
+    const high = (u, v) => 2.4 + 0.75 * Math.max(u * u, v * v) ** 1.5 + 0.14 * Math.sin(v * 4 + u);
+    for (const x of [-4, 4]) for (const z of [-3, 3]) k.rod([x, -0.5, z], [x, high(z / 3.3, x / 4.3) + 0.25, z], 0.09, { paint: 'dark', seg: 5 });
+    k.tag((pane = (pane % 60) + 1), () => k.drape(Array.from({ length: 6 }, (_, i) => Array.from({ length: 7 }, (_, j) => { const u = i / 2.5 - 1, v = j / 3 - 1; return [v * 4.3, high(u, v), u * 3.3]; })), { paint: 'fibre', way: [0, 1, 0] }));
+    for (let i = 0; i < 5; i++) { const at = [-3 + i * 1.5, 1.2 * Math.sin(i * 2.2)]; box(k, [1, 0.8, 0.7], [at[0], 0.2, at[1]], 'iron', { cut: 0.04, rot: [0, i, 0] }); hung(k, [at[0], 0.6, at[1]], 1.1, 0.8, [1.57, i, 0]); } // stalls, a cloth over each
+  },
   /** A small boat, its nose up, a sheet over its back. */
   boat(k) { box(k, [2, 1.1, 6.4], [0, 0.35, 0], 'accent', { nose: [0.15, 1], tail: [0.8, 0.9], cut: 0.3 }); box(k, [1.7, 0.1, 5], [0, 0.92, 0.3], 'iron', { nose: [0.4, 1] }); box(k, [1.2, 1, 1.4], [0, 1.4, 1.3], 'body', { cut: 0.1 }); box(k, [1.26, 0.35, 1.1], [0, 1.6, 1.2], 'glass', { cut: 0 }); awning(k, 0, 2.1, -1.5, 1.7, 2); k.rod([0, 1, -0.4], [0, 3.6, -0.4], 0.05, { paint: 'dark', seg: 4 }); hung(k, [0.4, 3.3, -0.4], 0.8, 0.5); },
 };
@@ -97,7 +103,7 @@ const WORKS = {
   /** Cargo blocks still lashed in their stack. */
   cargo(k) {
     const r = createRng(9);
-    [[0, 0, 0, 'accent'], [0.1, 1.55, 0.3, 'iron'], [2, 0, 0.4, 'patch'], [1.9, 1.55, -0.2, 'accent'], [1.1, 3.1, 0.1, 'body']].forEach(([x, y, z, paint]) => {
+    [[0, 0, 0, 'accent'], [0.1, 1.42, 0.3, 'iron'], [1.8, 0, 0.4, 'patch'], [1.9, 1.42, -0.2, 'accent'], [1.1, 2.83, 0.1, 'body']].forEach(([x, y, z, paint]) => {
       const rot = [0, r.range(-0.1, 0.1), r.range(-0.04, 0.04)]; box(k, [1.75, 1.45, 4.6], [x, y, z], paint, { cut: 0.05, rot });
       for (let i = 0; i < 9; i++) box(k, [1.9, 1.25, 0.16], [x, y, z - 2 + i * 0.5], paint, { cut: 0, rot: [0, 0, rot[2]] });
       for (const e of [-1, 1]) box(k, [1.5, 1.2, 0.08], [x, y, z + e * 2.33], 'dark', { cut: 0.02, rot });
@@ -115,4 +121,4 @@ const WORKS = {
 
 const of = (drawings, more) => Object.entries(drawings).map(([name, draw]) => [name, Object.freeze({ draw, unit: UNIT, paints: STEEL, skin: false, grain: 18, line: 0, ...more })]);
 /** Every kind by name, as LITTER's (litter.js); `walls`: its walls are washed, each in a colour of its own. */
-export const SHORE_KINDS = Object.freeze(Object.fromEntries([...of(HOUSES, { paints: WALLED, walls: true }), ...of(HUNG), ...of(WORKS), ...of({ boat: HUNG.boat }, { walls: true })]));
+export const SHORE_KINDS = Object.freeze(Object.fromEntries([...of(HOUSES, { paints: WALLED, walls: true }), ...of(HUNG), ...of(WORKS, { paints: IRONWORK }), ...of({ boat: HUNG.boat }, { walls: true })]));
