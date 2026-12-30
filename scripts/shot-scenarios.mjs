@@ -8174,6 +8174,30 @@ export const SCENARIOS = {
       { call: SEE_BASE([420, 330, 160], [230, 230, 60]) }, { shot: 'dome' },
     ],
   },
+  'bloom-raid-space': {
+    describe: "the Bloom's raid in space over your base (Tab+Insert): as you come out; a pod on its lane, near and from a fighter's distance; one shot apart; its ships about you; one through and burning down to Cairn, and what it strikes",
+    steps: ({ side, sector }) => {
+      const run = (code) => ({ call: `(() => { const { sim } = starwake, f = sim.player.flight, fight = sim.baseFight, go = (what, most = 90) => { for (let t = 0; t < most; t += 0.1) { if (what()) return true; starwake.advance(0.1); } return false; }; ${code} })()` });
+      // From `away` of what `on` is (a string giving its place), looking at it; you hang behind the eye.
+      const see = (on, away, fov = 60) => run(`const at = (${on}).clone(), eye = at.clone().add(f.position.clone().set(${away})), cam = starwake.gfx.camera; f.position.copy(eye).add(eye.clone().sub(at).normalize().multiplyScalar(40)); f.velocity.set(0, 0, 0); starwake.advance(1 / 60);
+        cam.position.copy(eye); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(at); cam.updateMatrixWorld(); starwake.view.redraw(); starwake.gfx.render(); return 'ok';`);
+      const flying = 'fight.landings.find((k) => k.ship.alive).ship.flight.position';
+      return [
+        ...launchRun(side, Math.max(sector, 8)), ...invincible,
+        { call: "starwake.attackBase('fight', 'bloom', 'raid', null, 'space') || 'FAIL: no attack'" },
+        { call: "(() => { for (let i = 0; i < 120; i++) starwake.advance(1 / 20); return 'ok'; })()" }, { shot: '1-out' },
+        { call: "(() => { document.getElementById('hud').style.display = 'none'; return 'ok'; })()" },
+        run("return go(() => fight.landings.length >= 2 && fight.landings[0].gone > 0.25 * fight.landings[0].long) || 'FAIL: no pod';"),
+        see(flying, '16, 8, 26'), { shot: '2-near' }, see(flying, '120, 60, 190'), { shot: '3-far' },
+        run("const k = fight.landings.find((o) => o.ship.alive); starwake.lost = k.ship.flight.position.clone(); sim.projectiles.spawn({ pos: k.ship.flight.position.clone(), vel: k.ship.flight.velocity.clone(), damage: 1e5, owner: 'player', life: 0.2, radius: 2, source: sim.player.id }); starwake.advance(0.05); starwake.advance(0.05); return k.phase === 'broken' || 'FAIL: it stands';"),
+        { call: "(() => { for (let i = 0; i < 12; i++) starwake.advance(1 / 20); return 'ok'; })()" }, see('starwake.lost', '30, 16, 50'), { shot: '4-apart' },
+        run("return go(() => fight.fliers.some((e) => e.alive && ['striker', 'gunner', 'shutter'].includes(e.role)), 60) || 'FAIL: none of its flyers';"),
+        see("fight.fliers.find((e) => e.alive && ['striker', 'gunner', 'shutter'].includes(e.role)).flight.position", '14, 8, 30'), { shot: '5-flyer' },
+        run("return go(() => fight.landings.some((k) => k.phase === 'past'), 60) || 'FAIL: none is through';"), { call: "(() => { for (let i = 0; i < 24; i++) starwake.advance(1 / 20); return 'ok'; })()" },
+        see('fight.landings.find((k) => k.phase === "past").at', '150, 110, 260'), { shot: '6-through' },
+      ];
+    },
+  },
   'bloom-pods': {
     describe: "the Bloom's raid on your base (Tab+Delete): a pod falling, from the wall and near; landed, open, its soldiers climbing out; the pack near and from a fighter's height; one lost; a pod shot apart; the same soldiers whole and in a few faces",
     steps: ({ side, sector }) => {
@@ -8207,6 +8231,8 @@ export const SCENARIOS = {
         until(`${bells}.some((b) => b.wait < 0.1 && b.on?.job)`), { call: "(() => { const { sim } = starwake; for (let i = 0; i < 90; i++) { starwake.advance(1 / 60); const b = sim.baseFight.packs[0].bells.find((o) => o.ship.alive && o.kick > 0.7); if (b) { starwake.on = () => b.ship.flight.position; return 'fired'; } } return 'FAIL: none fired'; })()" }, see([16, 5, 9], [0, 1, 0], { back: 60 }), { shot: '9-fires' },
         { call: `(() => { const { sim } = starwake, b = sim.baseFight.packs[0].bells.find((o) => o.ship.alive), at = b.ship.flight.position.clone(); starwake.on = () => at; b.ship.alive = false; starwake.advance(0.05); for (let i = 0; i < 14; i++) starwake.advance(1 / 30); return 'ok'; })()` }, see([9, 7, -17]), { shot: '10-falls' },
         { call: "(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 30); return 'ok'; })()" }, see([9, 7, -17]), { shot: '11-lies' },
+        until("fight.fliers.some((e) => e.alive && ['striker', 'gunner', 'shutter'].includes(e.role))"),
+        { call: "(() => { const { fliers } = starwake.sim.baseFight, e = fliers.find((o) => o.alive && ['striker', 'gunner', 'shutter'].includes(o.role)); e.dmg.hull = e.dmg.hullMax = 1e6; starwake.on = () => e.flight.position; return 'ok'; })()" }, see([12, 5, -26]), { shot: '14-flyer' }, see([30, 22, -80]), { shot: '15-over' },
       ];
     },
   },
