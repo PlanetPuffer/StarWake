@@ -34,7 +34,7 @@ import { PLAY_TIME } from '../sim/voyage.js';
 import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { GAS, SHORE } from '../gen/terrain.js';
-import { ROMAN, thingName as nameOfThing } from './basemodel.js';
+import { ROMAN, podSidesText, thingName as nameOfThing } from './basemodel.js';
 import { PORT_PAYS } from '../sim/base.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
@@ -1047,7 +1047,8 @@ export function messageFor(ev, sim) {
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
     case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
-    case 'waveNext': return { news: news('bad', [`${NTH[ev.n - 1]} WAVE`, ev.from && ev.from.join(', ').replace(/, (?=[^,]*$)/, ' and ').toUpperCase()].filter(Boolean).join(' · ')) };
+    case 'waveNext': if (ev.pods) return { news: news('bad', `MORE PODS${ev.from ? ` · ${podSidesText(ev.from).toUpperCase()}` : ''}`) };
+      return { news: news('bad', [`${NTH[ev.n - 1]} WAVE`, ev.from && ev.from.join(', ').replace(/, (?=[^,]*$)/, ' and ').toUpperCase()].filter(Boolean).join(' · ')) };
     case 'dropEscort': return { news: news('bad', `${[...new Set(ev.roles)].map((role) => ESCORT_SAYS[role][ev.roles.filter((r) => r === role).length > 1 ? 1 : 0]).join(' AND ')} BESIDE THE DROPSHIP`, { key: 'dropship' }) };
     case 'landingSoon': return { news: news('bad', `LANDING IN THE ${ev.from.toUpperCase()}`, { key: 'dropship' }) };
     case 'raidSoon': return { news: news('bad', `RAIDERS FOR ${RAID_FOR[ev.at]}`, { key: 'raid soon' }) };

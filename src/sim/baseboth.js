@@ -58,7 +58,7 @@ export function beginBoth({ by, size, base, from = null, posts = null }, { seed,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every[size], more: 0, armed: true, hull: 1, parts: {}, told: 0 },
     raiders: [], owed: null, roster: null, escorted: -1, ships: null, posted: null, fell: null, sat: levelStands(base.sat) > 0 ? satBegins(levelStands(base.sat)) : null,
-    ...(by === 'bloom' && { posts: null, pods: beginPods({ seed, sector, size }) }), // (what lands is pods, and their cruiser the Crescent: podsboth.js)
+    ...(by === 'bloom' && { pods: beginPods({ seed, sector, size }) }), // (what lands is pods, and their cruiser the Crescent: podsboth.js)
   };
 }
 

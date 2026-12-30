@@ -4,9 +4,8 @@
 // of its lane that it has behind it in space is the share of its long fall seen from the ground, and as it is through above it comes in reach below. `here`: it flies, or its soldiers do, where you are.
 import { createRng } from '../core/rng.js';
 import { CRESCENT_PLAN } from '../gen/crescentplan.js';
-import { WAYS } from '../gen/baseplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
-import { podsFor, shuffled } from './baseattack.js';
+import { POD_SIDES, podDraw, podsFor, shuffled } from './baseattack.js';
 import { BELLS_MOST, POD_TIME } from './podtime.js';
 import { LADEN } from './crescent.js';
 import { CHARGE } from './crescentcharge.js';
@@ -24,7 +23,6 @@ export const podWavesAt = (size) => ({ first: 0, lasts: size === 'siege' ? 68 : 
 export const PODS_ALONE = Object.freeze({ marches: 30, takes: 60, together: 4, most: Object.freeze({ assault: 0.46, siege: 0.28 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
 export const podsAlone = ({ pods }) => ({ ...PODS_ALONE, lands: POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + POD_TIME.out * pods.each });
 
-const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
 const PEAKS = CRESCENT_PLAN.parts.filter(({ kind }) => kind === 'peak').map(({ name }) => name);
 
 /** What the Bloom sends in an attack fought in both places (baseattack.js podsFor), the same above and below. */
@@ -40,9 +38,9 @@ export function beginPods(at) {
 
 /** The side of the base pod `n` comes down on: no two of a wave on one, for four in a row take four of the five. */
 export function sideOf({ seed }, n) {
-  const draw = createRng(seed).fork('both sides'), out = shuffled(draw, [...SIDES]);
+  const draw = podDraw(seed, true), out = shuffled(draw, [...POD_SIDES]);
   while (out.length <= n) {
-    const was = out.slice(-SIDES.length);
+    const was = out.slice(-POD_SIDES.length);
     out.push(...shuffled(draw, was.slice(0, 2)), ...was.slice(2));
   }
   return out[n];

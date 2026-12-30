@@ -7,7 +7,7 @@ import { createRng } from '../core/rng.js';
 import { LANDINGS, OUTPOSTS, WAYS } from '../gen/baseplan.js';
 import { POD_REACH } from '../gen/shipplan.js';
 import { ROLE_STATS } from './ai.js';
-import { ABOVE_WORTH, bothDrops, shuffled } from './baseattack.js';
+import { ABOVE_WORTH, POD_SIDES, bothDrops, shuffled } from './baseattack.js';
 import { LANDED_HULL, SQUAD } from './basedrops.js';
 import { BASE_FIRE, SPOTTED_FIRE } from './baseguns.js';
 import { SHIP_ON_FORCE } from './baseships.js';
@@ -46,7 +46,6 @@ const BELL_BY = Object.freeze(Object.fromEntries(Object.entries(ON_CROWD).map(([
 /** Whether pod `k` of the fight's landings is on its way down to the ground. */
 export const comesDown = (k) => k.phase === 'far' || k.phase === 'falls';
 
-const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
 const UP = new Vector3(0, 1, 0), _was = new Vector3(), _end = new Vector3();
 
 /**
@@ -71,7 +70,7 @@ export function placeFor(rng, side, taken = [], shut = () => false) {
 export function createBasePods(world, { list, each, ship: offShip = [], stout = 1, drives, rng: draws, both = null }) {
   const { sim, emit } = world, rng = draws.fork('pods'), landings = [], total = list.flat().length, paid = both ? 1 - ABOVE_WORTH / (bothDrops(both.sector, both.size) + ABOVE_WORTH) : 1; // (of the pay for the force: fought above too, its ship has its own part of that)
   const force = createPacks({ sim, soldier(...at) { const ship = world.soldier(...at); ship.dmg.hull = ship.dmg.hullMax *= stout; return ship; }, arms: world.arms, clear: world.open }, { ground: drives, rng: draws.fork('packs'), own: both && ((n) => createRng(both.seed).fork(`pack ${n}`)) }), { packs, list: soldiers } = force;
-  let left = both ? [] : shuffled(rng, [...SIDES]), next = null;
+  let left = both ? [] : shuffled(rng, [...POD_SIDES]), next = null;
   /** Its great ship over the fight, or null: a raid is pods alone. */
   const overhead = offShip.length ? createCrescentAbove({ emit }, { rng: draws.fork('crescent above'), side: () => (both ? LANDINGS.find(({ id }) => id === sideOf(both, 0)) : landings[0]?.spot ?? LANDINGS[0]), from: both?.pods.ship, clock: both?.t }) : null;
 
@@ -81,7 +80,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     if (both) return list[w].map((_, i) => sideOf(both, both.sent + i));
     const out = [];
     for (let i = 0; i < list[w].length; i++) {
-      if (left.length === 0) left = [...shuffled(rng, SIDES.filter((s) => !out.includes(s))), ...out];
+      if (left.length === 0) left = [...shuffled(rng, POD_SIDES.filter((s) => !out.includes(s))), ...out];
       out.push(left.shift());
     }
     return out;
@@ -98,7 +97,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   /** A pod of wave `w` for a place on `side`, in the landings, `far` off yet; `spot`: its place, if it has one; it is drawn on `rng`. */
   function comes(w, side, rng, spot = null) {
     const others = landings.filter((k) => k.phase !== 'gone').map((k) => k.spot);
-    spot ??= [side, ...shuffled(rng, [...SIDES])].reduce((got, s) => got ?? placeFor(rng, s, others, domeOver), null) ?? { x: LANDINGS[0].x, z: LANDINGS[0].z, w: 0 };
+    spot ??= [side, ...shuffled(rng, [...POD_SIDES])].reduce((got, s) => got ?? placeFor(rng, s, others, domeOver), null) ?? { x: LANDINGS[0].x, z: LANDINGS[0].z, w: 0 };
     const lean = rng.range(...POD_FALL.lean), away = Math.atan2(spot.x, spot.z) + rng.range(-1.1, 1.1), from = new Vector3(Math.sin(lean) * Math.sin(away), Math.cos(lean), Math.sin(lean) * Math.cos(away));
     const at = new Vector3(spot.x, sim.terrain.surfaceAt(spot.x, spot.z), spot.z), turn = new Quaternion().setFromUnitVectors(UP, from).multiply(new Quaternion().setFromAxisAngle(UP, rng.range(0, 2 * Math.PI)));
     const k = { n: landings.length, wave: w, i: landings.filter((o) => o.wave === w).length, on: LANDINGS.find(({ id }) => id === WAYS[spot.w].from), spot, w: spot.w, at, from, turn, ship: null, phase: 'far', t: 0, far: POD_TIME.far, begun: false, inside: each, out: false, pack: null };
@@ -107,7 +106,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   }
   function send(w) {
     if (both) return void calls(w);
-    const k = comes(w, next.shift() ?? rng.pick(SIDES), rng);
+    const k = comes(w, next.shift() ?? rng.pick(POD_SIDES), rng);
     if (offShip.includes(w)) return void Object.assign(k, { seat: overhead.takes(), phase: 'seated', far: OVERHEAD.falls }); // (till it is let go of it is the ship's, and nothing of the world's: out of every reach)
     if (overhead && w === 0) Object.assign(k, { begun: true, far: k.far + rng.int(...FARTHER) / 4 });
     sets(k, fall(k, k.far + POD_TIME.falls, new Vector3()), k.turn);
@@ -163,7 +162,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   /** Where `d` comes down, for good: off every other's place, wherever you are. */
   function placeOf(d, draw) {
     const others = both.drops.filter((o) => o !== d && o.spot && o.at !== 'gone').map((o) => o.spot), side = sideOf(both, d.n);
-    return [side, ...shuffled(draw, [...SIDES])].reduce((got, s) => got ?? placeFor(draw, s, others, domeOver), null) ?? { x: LANDINGS[0].x, z: LANDINGS[0].z, w: 0 };
+    return [side, ...shuffled(draw, [...POD_SIDES])].reduce((got, s) => got ?? placeFor(draw, s, others, domeOver), null) ?? { x: LANDINGS[0].x, z: LANDINGS[0].z, w: 0 };
   }
   function sits(d) {
     const seat = d.seat !== null && overhead.full[d.seat] ? d.seat : overhead.takes(), k = brings(d);

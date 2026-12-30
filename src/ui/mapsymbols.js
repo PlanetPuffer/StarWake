@@ -48,7 +48,7 @@ const BASE = [
   ['M-5 -5L-8 -24L0 -42L8 -24L5 -5Z', '#efe6da'], ['M0 -30A5 7 0 0 1 0 -14A5 7 0 0 1 0 -30Z', '#ffb27a'], ['M-15 6V3H15V6ZM-37 -3V-5H-27V-3ZM18 -12V-14H28V-12Z', '#e48fb0'],
 ].map(([path, fill]) => ({ path, fill, x: 0 }));
 /** What of it wears the attacker's colours while one is coming: by its own, which of TONES. */
-const WORN = Object.freeze({ '#c9bcc4': 0, '#ffb27a': 1, '#e48fb0': 1 });
+const WORN = Object.freeze({ '#c9bcc4': 0, '#ffb27a': 1, '#e48fb0': 1 }), BLOOM_WEAR = ['#8f3f80', '#86e010']; // (the Bloom's: plum and acid green, as its ships that come)
 /** The rogues' mark on a plate, as every ship of theirs bears it (sidemarks.js), at the upper corner of a picture about (x, y). */
 const rogueMark = (x, y) => [
   { path: `M${x} ${y - 17}L${x + 17} ${y}L${x} ${y + 17}L${x - 17} ${y}Z`, fill: '#14130c', x: 0 },
@@ -76,7 +76,7 @@ function boss(id, tone, x, y, w, h) {
  * The Compact's ships fly to the right and the Hegemony's to the left, whoever looks at them, as their grounds lie.
  */
 function pictureOf(card, side) {
-  if (card.known) return { kind: attackName(card.known), what: `${SIDES[card.known.by].short} attack`, w: 96, h: 82, pieces: BASE.map((p) => (p.fill in WORN ? { ...p, fill: TONES[card.known.by][WORN[p.fill]] } : p)) };
+  if (card.known) return { kind: attackName(card.known), what: `${SIDES[card.known.by].short} attack`, w: 96, h: 82, pieces: BASE.map((p) => (p.fill in WORN ? { ...p, fill: (card.known.by === 'bloom' ? BLOOM_WEAR : TONES[card.known.by])[WORN[p.fill]] } : p)) };
   if (card.yourBase || isBaseFight(card.mix)) return { kind: BASE_NAME, what: 'Your base', w: 96, h: 82, pieces: BASE };
   const { mix, territory: t, planet, biome, capital, battle, environment } = card, foe = t.sides[0], own = Object.hasOwn(CAPITALS, side ?? '') ? side : null;
   const border = t.kind === 'border' && mix.kind === 'solo' && !capital && !battle;

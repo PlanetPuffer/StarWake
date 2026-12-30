@@ -70,8 +70,8 @@ const n1 = (v) => Math.round(v * 10) / 10;
 const path = (pts, shut = true) => `M${pts.map(([x, z]) => `${n1(x)} ${n1(z)}`).join('L')}${shut ? 'Z' : ''}`;
 const ringOf = (R, n = 90) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI, r = typeof R === 'function' ? R(a) : R; return [Math.cos(a) * r, Math.sin(a) * r]; });
 
-/** The land itself, the same whatever is built on it; `from`: the landing grounds the waves of an attack are known to begin on, in turn, each with its number. */
-function land(to, from = null) {
+/** The land itself, the same whatever is built on it; `from`: the landing grounds the waves of an attack are known to begin on, in turn, each with its number; of the Bloom's pods (`by`), which fall all at once, the sides alone. */
+function land(to, { from = null, by } = {}) {
   const g = node('svg', { viewBox: VIEW.join(' '), class: 'bm-land', 'aria-hidden': 'true' }, to);
   node('path', { d: path(ringOf(brink)), fill: '#242331' }, g);
   for (const { x, z, r } of LANDINGS) {
@@ -82,7 +82,7 @@ function land(to, from = null) {
   from?.forEach((id, i) => {
     const { x, z, r } = LANDINGS.find((l) => l.id === id);
     node('circle', { cx: x, cy: z, r: r / 2, fill: '#2d2a38', stroke: RED, 'stroke-width': 4 }, g);
-    node('text', { x, y: z + 14, fill: INK, 'font-size': 40, 'font-weight': 700, 'text-anchor': 'middle' }, g).textContent = String(i + 1);
+    if (by !== 'bloom') node('text', { x, y: z + 14, fill: INK, 'font-size': 40, 'font-weight': 700, 'text-anchor': 'middle' }, g).textContent = String(i + 1);
   });
   node('path', { d: path(WALL), fill: '#2f2c3c' }, g);
   [[122, '#3a3647'], [96, '#443f52'], [69, '#4f495e'], [44, '#5b546b']].forEach(([R, ink]) => node('path', { d: path(ringOf(R, 14)), fill: ink }, g));
@@ -214,7 +214,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (visit?.hull) actButton(head, visit.hull, 'mend');
     if (top.fixAll) actButton(head, top.fixAll, 'all');
     const frame = make('div', `bm-map${model.held ? ' moving' : ''}`, root), sheet = make('div', 'bm-sheet', frame);
-    land(sheet, visit?.foe?.from);
+    land(sheet, visit?.foe ?? undefined);
     walls(sheet, sections);
     for (const p of [...places, ...sections]) spotButton(sheet, p, p.at === at);
 

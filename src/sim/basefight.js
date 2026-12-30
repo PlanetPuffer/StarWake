@@ -102,7 +102,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
   /** What of theirs comes down on the ground, and fights on it. */
   const drives = baseGround(sim, guns, GARAGE.id in base.lots), landed = pods ? createBasePods({ ...world, charged: () => sat?.strike('crescent'), gunOf: (id) => guns.guns.find((g) => g.ship.id === id)?.ship.role }, { ...pods, list, drives, rng, both }) : createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, clearOf: (at) => posts.clearOf(at), rng }), { landings, vehicles } = landed;
-  const posts = createBasePosts(world, { base, broken, posts: both ? both.posts : pods ? null : goes, taken: both?.taken, stands, landings, rng: rng.fork('outposts') });
+  const posts = createBasePosts(world, { base, broken, posts: both ? both.posts : goes, taken: both?.taken, stands, landings, rng: rng.fork('outposts') });
   let back = both !== null, follow = FOLLOWS, clock = both?.t ?? 0;
   const waves = createWaves(list, both ? { ...(pods ? podWavesAt : wavesAt)(size), from: both.waves } : { first: pods?.ship.length ? 0 : pods ? PODS_FIRST : FIRST, lasts: as.lasts, breath: [as.breath, as.breath] }, rng, {
     send(_lot, w) {
@@ -113,7 +113,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     told(w) {
       const grounds = landed.told(w);
       lots.owe(raids);
-      emit({ type: 'waveNext', n: w + 1, from: levelLeft(base, 'radar', broken) >= 2 ? grounds : null });
+      emit({ type: 'waveNext', n: w + 1, from: levelLeft(base, 'radar', broken) >= 2 ? grounds : null, ...(pods && { pods: true }) });
     },
   });
   /** Whether something of `job` is there for a raid. */
@@ -141,7 +141,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const lots = createFlierLots({
     roster, from: both?.owed, sim, rng, mix, most: FLIERS_MOST, first: both?.legs ? as.fliers[0] : FLIERS_FIRST, every: every ?? as.fliers, ...(pods && { room: roomTaken }), fly: world.fly, lob: world.arms.lob,
     came: (ships, _raid, far) => { if (far) posts.came(ships); },
-    far: () => (list.length > 1 ? waves.wave > 0 && !waves.breath : landings.length > 1) ? posts.raid() : null, // with the attack's second wave, or a raid's second dropship
+    far: () => (list.length > 1 ? waves.wave > 0 && !waves.breath : landings.length > 1) && !(pods && roster.allUp(fliers)) ? posts.raid() : null, // with the attack's second wave, or a raid's second dropship; of the Bloom's, once one of those that go is not here already
     tell: SOONER.raid,
     soon: (job, port) => { if (posts.looksOut) emit({ type: 'raidSoon', at: nextRaidAt(job, port) }); },
     raid: { ...(pods && { waits: () => roster.allUp(fliers) }), roles: raidAs.roles, load: raidAs.load(sector) / raidAs.groups(sector), bomb: raidAs.bomb, aim: aimRaid, port: () => atPort.chance(raidAs.port), hidden: (to) => to.stand?.kind !== 'tower' && inSmoke(sim.smoke, to.flight.position) },

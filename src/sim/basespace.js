@@ -268,7 +268,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     dark++;
   }
   const waves = createWaves(list, both ? { ...(sent ? podWavesAt : wavesAt)(size), from: both.waves } : { first: withShip ? 0 : FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
-    send: pods ? (_lot, w) => sendPod(w) : send, told(w) { emit({ type: 'waveNext', n: w + 1, from: null }); },
+    send: pods ? (_lot, w) => sendPod(w) : send, told(w) { emit({ type: 'waveNext', n: w + 1, from: null, ...(pods && { pods: true }) }); },
   });
   const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, together, room, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up, sat: () => (sat?.whole ? sat.body : null), borne: withShip ? () => cruiser?.pack.born ?? [] : undefined }), { fliers } = raiders;
   /** Whether any of the force is left or to come: a dropship with its load, or the cruiser. */

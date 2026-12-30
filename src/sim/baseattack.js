@@ -1,14 +1,15 @@
-// When your base is attacked (the home-planet design's §4 and §5): what you do to a navy that brings it, the sector it comes
+// When your base is attacked (the home-planet design's §4 and §5): what you do to a navy or to the Bloom that brings it, the sector it comes
 // at, its card beside the route's, and what it breaks when you are not there to fight it, or no longer: its force against
 // what guards the base. Pure, all from forks of its own. The run holds and settles it (run.js atWarp); basefight.js is the
 // fight.
 import { createRng, hashSeed } from '../core/rng.js';
-import { LANDINGS, OUTPOSTS } from '../gen/baseplan.js';
+import { LANDINGS, OUTPOSTS, WAYS } from '../gen/baseplan.js';
 import { seedFor } from '../gen/scene.js';
 import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, levelStands, onDuty, placeOf, postKey, postLeft, standingOf, thingAt } from './base.js';
 import { UP_MOST } from './baseships.js';
 import { battlePay } from './bosspay.js';
 import { CAPITALS } from './capitalraid.js';
+import { bloomHeld } from './territory.js';
 
 /** An attack comes from this sector of a run on, for what was done from sector HURT_FROM on. */
 export const ATTACK_FROM = 5, HURT_FROM = 3;
@@ -17,7 +18,7 @@ const BASE_MIX = Object.freeze({ kind: 'base' });
 export const isBaseFight = (mix) => mix?.kind === BASE_MIX.kind;
 /** Bosses that are no navy's warship: downing one angers nobody. */
 const NO_WARSHIP = new Set(['devilfish', 'ovarch', 'droneswarm']);
-const NAVIES = Object.keys(CAPITALS);
+const NAVIES = Object.keys(CAPITALS), BLOOM = 'bloom';
 
 /** The first sector with sieges, and with the largest assaults. */
 const SIEGE_FROM = 8;
@@ -85,6 +86,9 @@ export function podsFor(s, size, rng, falling = false, both = false) {
   const stout = (both && PACK_STOUT.both[size]) || PACK_STOUT[size], waves = POD_WAVES[size];
   return { each: inOne(s, size), ship: OFF_SHIP[size], stout: stoutAt(s, stout), waves: waves.map((n, w) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) * Number(!(falling && w === 0 && OFF_SHIP[size].length)) })); }) };
 }
+/** The sides of the base a way in begins on, and so the Bloom's pods fall on; and the stream their order in the attack from `seed` is drawn on, `shuffled` first of all: the first wave takes the first of them (basepods.js, and podsboth.js where it is fought above too: `both`). */
+export const POD_SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
+export const podDraw = (seed, both) => (both ? createRng(seed).fork('both sides') : createRng(seed).fork('base fight').fork('pods'));
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
 export const DROPS_MOST = 5;
 /** The force of an attack at `s`, what it breaks with nobody to meet it: it grows on where its dropships no longer do. */
@@ -110,14 +114,13 @@ export const drawPosts = (rng) => (rng.chance(FOR_POSTS) ? shuffled(rng, OUTPOST
 export const postFor = (base, posts) => posts?.find((side) => base.posts?.[side] && !base.posts[side].broken) ?? null;
 
 /**
- * The navy the sector just cleared, `done`, was taken from or hurt in so that it comes for your base, or null: the one whose warship `boss` was
- * downed where it holds or attacks, whose `capital` was crippled, that lost a fleet battle (`beaten`), or that holds the sector (`territory`). Never
- * your own (`side`); the Bloom does not come: it has nothing to land.
+ * Who comes for your base for the sector just cleared, or null: the navy whose warship `boss` was downed where it holds or attacks, whose `capital` was crippled, that lost a fleet battle (`beaten`), or that holds
+ * the sector (`territory`); or the Bloom, for one that it holds, whatever was in it. Never your own side (`side`).
  */
 export function angered({ sector, side, boss, territory, capital, beaten }) {
   if (sector < HURT_FROM) return null;
   const downed = capital ? NAVIES.find((n) => CAPITALS[n] === capital) : boss && !NO_WARSHIP.has(boss) ? territory?.sides[0] : null;
-  return [beaten, downed, territory?.kind === 'rival' ? territory.sides[0] : null].find((by) => NAVIES.includes(by) && by !== side) ?? null;
+  return [bloomHeld(territory) ? BLOOM : null, ...[beaten, downed, territory?.kind === 'rival' ? territory.sides[0] : null].filter((by) => NAVIES.includes(by))].find((by) => by && by !== side) ?? null;
 }
 
 /** The first sector the attack may come at for what was done in sector `n`: it has to gather first. */
@@ -129,6 +132,8 @@ export const PUSHED = 25;
 const ODDS = Object.freeze([
   { from: 5, comes: 45, pushed: 65, sizes: { raid: 40, assault: 60, siege: 0 } }, { from: 8, comes: 65, pushed: 90, sizes: { raid: 35, assault: 40, siege: 25 } }, { from: 11, comes: 90, pushed: 90, sizes: { raid: 20, assault: 40, siege: 40 } },
 ]);
+/** …and how far it is pushed for an attack by `by`: the line is between the navies, so for the Bloom not at all. */
+const lineFor = (by, line) => (by === BLOOM ? 0 : line);
 const rowAt = (k) => Math.max(0, ODDS.findLastIndex(({ from }) => k >= from));
 /**
  * Whether the attack owed to the run from `seed` (`wrath`: `{ by, at }`, who comes and the first sector it may come at) comes at sector `k`, `quiet` sectors of peace left when it is asked, a sector before; `line`: how
@@ -137,7 +142,7 @@ const rowAt = (k) => Math.max(0, ODDS.findLastIndex(({ from }) => k >= from));
 export function comesNext({ seed, k, wrath, quiet, line }) {
   if (!wrath || wrath.at > k || quiet > 0) return false;
   const { comes, pushed } = ODDS[rowAt(k)];
-  return createRng(hashSeed(seed, 'base attack comes', k)).chance((line >= PUSHED ? pushed : comes) / 100);
+  return createRng(hashSeed(seed, 'base attack comes', k)).chance((lineFor(wrath.by, line) >= PUSHED ? pushed : comes) / 100);
 }
 /** The size of an attack at sector `k`, by the sector and the line (`line`): the first of a save (`last`, the size of the one before, is null) is a raid, and no siege follows a siege. */
 export function drawSize(rng, k, { line = 0, last = null } = {}) {
@@ -167,25 +172,27 @@ export const begunAt = (card, first) => ({ ...card, leg: first === 'space' ? 'sp
 
 /**
  * The attack's card beside a route's, whole, for the run from `seed` at sector `k`, its place on the curve `curve`: going there is that
- * sector. `line`: how far the front is pushed; `last`: the size of the attack before (see drawSize). Its `fight`: who comes, of what size, where it is fought and (`first`, in both places alone) begun, how many dropships, about how many minutes it takes, on
- * which landing grounds each wave comes down first, in turn, which outposts it goes for (`posts`, see drawPosts), and the seed it is settled by if nobody flies it.
+ * sector. `line`: how far the front is pushed; `last`: the size of the attack before (see drawSize). Its `fight`: who comes, of what size, where it is fought and (`first`, in both places alone) begun, how many dropships (or the Bloom's pods), about how many minutes it takes, on
+ * which landing grounds each wave comes down first, in turn (or the sides of the base the first of the pods fall on), which outposts it goes for (`posts`, see drawPosts), and the seed it is settled by if nobody flies it.
  */
 export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   const own = hashSeed(seed, 'base attack', k), rng = createRng(own);
-  const size = drawSize(rng.fork('size'), k, { line, last }), kind = drawKind(rng, k, size), from = landingOrder(rng.fork('landings')).slice(0, SIZES[size].light ? 2 : undefined);
+  const size = drawSize(rng.fork('size'), k, { line: lineFor(by, line), last }), kind = drawKind(rng, k, size), sectorSeed = seedFor('belt', own);
+  const its = by === BLOOM ? { drops: POD_WAVES[size].reduce((a, b) => a + b), from: shuffled(podDraw(sectorSeed, kind === 'both'), [...POD_SIDES]).slice(0, POD_WAVES[size][0]) }
+    : { drops: kind === 'both' ? bothDrops(curve, size) : drops(curve, size), from: landingOrder(rng.fork('landings')).slice(0, SIZES[size].light ? 2 : undefined) };
   return {
-    index: 'base', sectorSeed: seedFor('belt', own), environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
+    index: 'base', sectorSeed, environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
     leg: kind === 'space' ? 'space' : 'surface', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
-    fight: { by, size, kind, first: kind === 'both' ? 'ground' : null, drops: kind === 'both' ? bothDrops(curve, size) : drops(curve, size), force: forceAt(curve, size), minutes: minutesOf(kind, size, curve), from: kind === 'space' ? null : from, posts: kind === 'space' ? null : drawPosts(rng.fork('outposts')), seed: own },
+    fight: { by, size, kind, first: kind === 'both' ? 'ground' : null, ...its, force: forceAt(curve, size), minutes: minutesOf(kind, size, curve), from: kind === 'space' ? null : its.from, posts: kind === 'space' ? null : drawPosts(rng.fork('outposts')), seed: own },
   };
 }
 
-/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space or in both places, and how long; from level I how many dropships; from II the landing grounds, in turn, and the outpost it goes for, if any, and whether its cruiser has your satellite to go for first. */
+/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space or in both places, and how long; from level I how many dropships or pods; from II the landing grounds, in turn, or the sides the first pods fall on, and the outpost it goes for, if any, and whether its cruiser has your satellite to go for first. */
 export function knownOf(base, { by, size, kind, minutes, drops: n, from, posts }) {
   const radar = levelOf(base, 'radar'), post = radar >= 2 ? postFor(base, posts) : null;
   return { by, size, minutes, ...(kind === 'space' && { space: true }), ...(kind === 'both' && { both: true }), ...(radar >= 1 && { drops: n }), ...(radar >= 2 && from && { from }), ...(post && { post }), ...(radar >= 2 && firedOn(kind, size) && levelStands(base.sat) > 0 && { sat: true }) };
 }
-/** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`run`'s `wrath` and `due`), or null. */
+/** Who `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`run`'s `wrath` and `due`), or null. */
 export const seenSooner = (base, { wrath, due }, k) => (wrath && due === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);
 
 const BIG = new Set(['battery', 'flakbattery', 'rocketcarrier', 'beamtower', 'generator']);
