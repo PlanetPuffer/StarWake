@@ -14,6 +14,7 @@ const SEES = 900;             // …this far at most
 const SPARE = 6;              // a way is clear with this much to spare beyond the ship's own size
 const FAR = [260, 130, 60];   // the first of these for which any way is clear is how far ahead it is asked to be
 const GROUND = 22;            // a way ends no nearer the ground than this
+const TIGHT = 0.3;            // hard by a wall, a way with this much of that room will do
 const TURNS = [0.35, 0.7, 1.05, 1.4, 1.9], ROUND = 8; // the ways tried: so far off the straight one, in so many directions about it
 const KEEPS = 0.45;           // the way it is on counts as this much less of a turn, or it would dither before a wall's middle
 const LEAVING = 0.35;         // one flying off this fast (of its best) with its mark behind it is breaking off, and left to
@@ -39,12 +40,12 @@ export function createGreatGuide(solids, land = null) {
     if (_a.lengthSq() < 1e-4) _a.set(1, 0, 0);
     _a.normalize();
     _b.crossVectors(to, _a);
-    for (const far of FAR) {
+    for (const room of [pad, pad * TIGHT]) for (const far of FAR) {
       let best = Infinity;
       const tries = (way, cost) => {
         if (cost >= best) return;
         _end.copy(p).addScaledVector(way, far);
-        if ((land && _end.y < land(_end.x, _end.z) + GROUND) || meets(p, _end, pad)) return;
+        if ((land && _end.y < land(_end.x, _end.z) + GROUND) || meets(p, _end, room)) return;
         best = cost;
         out.copy(way);
       };
@@ -59,6 +60,7 @@ export function createGreatGuide(solids, land = null) {
   }
 
   return {
+    wayRound,
     /** The controls `ship` flies by in place of `c`, its own. */
     lead(ship, sim, c) {
       if (ship.stun > 0 || ship.dock || ship.latch || ship.mount || ship.grounded || ship.lift || ship.satBerth || (ship.gang && ship.gang.state !== 'fight') || ROLE_STATS[ship.role]?.moored || dormant(ship)) return c;

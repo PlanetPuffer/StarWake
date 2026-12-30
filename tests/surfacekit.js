@@ -15,7 +15,7 @@ import { fillTerritory } from '../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { DUEL_HANDS } from './duelkit.js';
-import { shooter, squadronSim } from './handskit.js';
+import { roundPieces, shooter, squadronSim } from './handskit.js';
 import { DT, controls, landed } from './simkit.js';
 
 const UP = new Vector3(0, 1, 0);
@@ -115,7 +115,7 @@ export function surfacePilot(hands, seed, { straight = false, field = null, want
       way.copy(away);
       side = null;
     } else if (side) way.copy(side).sub(f.position).normalize();
-    if (sim.greatPieces.length && hidden(sim.obstacleGrid, f.position, _to.copy(f.position).addScaledVector(way, EDGE_AHEAD), EDGE)) way.copy(openWay(sim, way.clone(), EDGE_AHEAD)); // a great hull across it: round that
+    roundPieces(sim, way, EDGE_AHEAD); // a great hull across it: round that
     const low = clearOfGround(sim, way);
     return controls(sim, { ...c, aimDir: way.clone(), aimUp: UP, throttle: leaves || side ? 1 : c.throttle, fire: c.fire && !leaves && !side, boost: c.boost && low > NEAR });
   };

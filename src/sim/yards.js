@@ -8,9 +8,9 @@ import { hidden } from './greatguide.js';
 import { GUARD_FROM, STAND_INS } from '../gen/sites.js';
 
 /** The yards' reactors have this much hull between them, before the sector's own growth: more than an ordinary surface's targets (some 1300), as they stand in the open with no dome over them. */
-const REACTORS_HULL = 2200;
+const REACTORS_HULL = 3000;
 /** How many guns the yards have between them at `sector`, four to a yard at most. */
-export const gunsOf = (sector, yards) => Math.min(4 * yards, 4 + Math.floor(sector / 2));
+export const gunsOf = (sector, yards) => Math.min(4 * yards, 5 + Math.floor(sector * 0.4));
 /** What stands on a mount besides flak, each from the sector it first stands guard anywhere: those that turn on a fixed foot and see what a hull hides. */
 const BOLTED = Object.freeze({ battery: GUARD_FROM.battery, popup: STAND_INS.popup.from, flakbattery: STAND_INS.flakbattery.from });
 const DIES = Object.freeze([0.5, 0.55]); // the first gun goes dead so long after its reactor, and each other so long after the last (s)
@@ -20,10 +20,10 @@ const REACH = 700;     // …no farther off than this
 const YOU = 0.6;       // …counting you as this much of your distance, as a raider does (ai.js QUARRY_YOU)…
 const STUNG = 0.4, STINGS = 5; // …and whoever hurt its yard in the last so many seconds as this much of theirs
 
-/** Who stands on the mounts of `count` yards at `sector`, `[[role, …], …]` by yard, from `r`: flak on the first of each. */
+/** Who stands on the mounts of `count` yards at `sector`, `[[role, …], …]` by yard, from `r`: flak on the first of each, and a battery on the second as soon as they stand guard anywhere. */
 export function dealGuns(count, sector, r) {
   const others = Object.keys(BOLTED).filter((role) => sector >= BOLTED[role]), out = Array.from({ length: count }, () => []);
-  for (let k = 0; k < gunsOf(sector, count); k++) out[k % count].push(k < count || !others.length ? 'flak' : r.pick([...others, 'flak']));
+  for (let k = 0; k < gunsOf(sector, count); k++) out[k % count].push(k < count || !others.length ? 'flak' : k < 2 * count && others.includes('battery') ? 'battery' : r.pick([...others, 'flak']));
   return out;
 }
 
