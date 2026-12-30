@@ -264,3 +264,24 @@ What differs from the above:
 - In space, a pilot meets a striker in 52% of the Bloom's sectors from 5 on, a gunner in 49%, a shutter in 27% from 6 (flying for the Hegemony: 39, 37 and 16%). Over planets each is 4% of the fliers drawn (sectors averaged): at least one of a given kind in 34% of visits that draw ten, 56% that draw twenty.
 - The Hegemony's incursions (`INCURSION_WAVES.hegemony`: bodies 0.85, fusions 0.68, creatures 1.05) hold the gunned floor (0.903 of 0.9, Ricochet gun) under the ceiling on attrition (1.791 of 1.8, penetration missile).
 - They come where the Bloom's creatures do, so not in cities nor over gas giants.
+
+## Built: the raids (`bloom-raids`, PR 3)
+
+Its own flyers over the ground, the raid in space (`sim/spacepods.js`), both tuned. By `attackBase('fight', 'bloom', 'raid', null, 'ground' or 'space')`, Tab+Delete and Tab+Insert. No player meets it.
+
+**What was wrong, and is mended**
+
+- A pod dug in took eight times what a navy's vehicle takes of the base's guns, and a soldier a tenth: a full base shot nearly every pod apart in its four seconds of drilling (13% opened), and what came out of the rest hardly noticed the guns. Now a dozen soldiers are as much work for the base as all
+  that a raid's dropship lands, its squad and the ship itself (`basepods.js` `DOZEN`, from `BASE_FIRE`, `SPOTTED_FIRE`, `SHIP_ON_FORCE`), and each kind of gun is worth against them what it is against a navy, to within 0.7 to 1.4 times, those that burst or sweep brought down to it (`ON_CROWD`; without it a mortar did three times as much).
+- A hit of yours turned your guns on one soldier, a quarter of a vehicle: it marks his whole pack now. This is what makes a weak pilot count.
+- A pod falling is thin (a hit of the base's all but breaks it), dug in it is thick. It falls at 130 a second, not 170: at 170 it was out of the reach of any gun for a good part of its five seconds.
+- A dome is strained by the share of its hull a pod has left, of the same hull at every sector: no single pod breaks one. Pods are stouter no more at all; only soldiers are (`PACK_STOUT`: 0.75 times the usual at sector 5, 0.33 more a sector).
+
+**Rulings, and what differs from the above**
+
+- Over the ground: skimmers in shoals of 2 to 5, leeches, needlefins, veilwings and barbshells, the striker, the gunner, the shutter from 6 (`baseroster.js` `BLOOM_FLIES`), a lot every 12 to 16 s, all through the raid. With each wave a striker or a gunner goes for the guns and buildings, never first for the tower.
+- `BELL_FIRE` is 2.6 of harm, not 2.4.
+- In space the pods come over a broad front, high and low, 26 s each; one is half as tough as over the ground, for few guns but yours are there. Its raiders are a navy's in number, a skimmer counted as half; a third of them are your rival's ships fused.
+- No group goes for an outpost, on the ground either: half its attacks were to send one, as a navy's do. Left for `bloom-comes`.
+- The comms say `A POD GOT DOWN TO CAIRN`, not `A POD IS DOWN`: that read as the line for one you shot.
+- The usual base alone stops about one pod in ten, not one in six.

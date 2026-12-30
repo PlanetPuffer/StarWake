@@ -131,6 +131,10 @@ test('with a striker and a gunner both here the next raid waits, and others come
   const roster = createRoster({ rng: createRng(1), mix: fliersOf('bloom', 8).mix, raids: ['striker', 'gunner'], lots: fliersOf('bloom', 8).lots }), up = (role) => ({ role, alive: true });
   assert.deepEqual([[], ['striker'], ['striker', 'gunner']].map((roles) => roster.allUp(roles.map(up))), [false, false, true]);
   assert.equal(roster.next('raid', [up('striker')]).role, 'gunner');
+  for (const [last, here] of [['gunner', 'striker'], ['striker', 'gunner']]) for (let i = 0; i < 20; i++) { // (the same twice running sooner than two at once)
+    roster.came({ role: last });
+    assert.equal(roster.next('raid', [up(here)]).role, last);
+  }
   for (let i = 0; i < 40; i++) assert.ok(!['striker', 'gunner'].includes(roster.next('hunt', ['striker', 'gunner'].map(up)).role));
 });
 

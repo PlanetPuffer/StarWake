@@ -50,7 +50,8 @@ export function createRoster({ rng, mix, raids, few = false, lots = null, from =
 
   /** The next of `odds`, as many of it as come together. */
   function drawLot(odds, fliers) {
-    const lot = draw(odds, fliers, [last]), count = lots?.[lot.role]?.(rng);
+    const alone = lots && odds.every(([role]) => role === last || fliers.some((e) => e.alive && e.role === role)); // (of the Bloom's the same twice running, sooner than two of one at once)
+    const lot = draw(odds, fliers, alone ? [] : [last]), count = lots?.[lot.role]?.(rng);
     return count ? { role: lot.role, count, room: roomOf(lot.role, count) } : lot;
   }
 
