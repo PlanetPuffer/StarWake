@@ -1,9 +1,12 @@
-# The rogues' own cruiser: three rough takes
+# The rogues' own cruiser: two design rounds
 
 A design round (30 December 2026). The owner asked whether the rogues have a cruiser, and for "something like a pirate ship, but for
 space", not one that looks like a ship of the sea. Nothing here is in the game. All three are the size of the navies' cruisers.
 
-`sheet.jpg` is what the owner is shown. Each is worn dark steel with one red of the rogues' own, hazard yellow in few places, and a
+## The first round: A, B, C
+
+`sheet.jpg` is what the owner was shown; they were torn between A and C, liked how all three fight, and asked for something
+nobody has seen a million times. Each is worn dark steel with one red of the rogues' own, hazard yellow in few places, and a
 prize or two: another ship's engine, gun or plate, still in its old owner's paint.
 
 | | What it is | How it fights | Long, wide, high | Triangles |
@@ -17,4 +20,20 @@ prize or two: another ship's engine, gun or plate, still in its old owner's pain
 - `node tests/tools/modelcheck.mjs --from docs/mockups/rogue-cruiser/models.js`
 - `parts.js` has the paint, the heavy gun and the engine they share.
 
-Rough: the guns only swing and rise, nothing breaks off, there is no far model, and the triangles are not yet brought down.
+Rough, in both rounds: the guns only swing and rise, nothing breaks off, there is no far model, and the triangles are not yet brought down.
+
+## The second round: D, E, F
+
+`sheet-2.jpg`. Each starts from what the ship does: it lies shut and cold, opens to run you down with the heat climbing through it, and
+fires a mixed broadside of guns out of three navies (a Compact lance, a Hegemony siege gun, a Bloom thrower).
+
+| | What it is | How it fights | Long, wide, high | Triangles |
+|---|---|---|---|---|
+| D, the blade (`fan.js`) | A red cleaver of a bow and three engines in a row, under thick slabs of cowling that it throws open in a ring | Runs you down with the slabs white hot, then fires abeam. Shoot slabs off and it overheats | 345, 171, 103 shut; 256 by 247 open | 38,000 |
+| E, the split (`split.js`) | One long hull, half red and half steel, that parts lengthwise into two prows on one spine, guns in the raw faces | One prow goes by on each side of you. Go up, down, or brake hard | 354, 114, 68 shut; 222 wide open | 31,000 |
+| F, engines first (`tow.js`) | Three great engines out ahead on heavy arms, dragging a lean hull with a red block of guns at its tail | Shut, the engines lie back round the hull; to run they shoot out ahead. Its tail swings wide in a turn. An engine shot out sends it spinning | 283, 136, 133 shut; 358, 158, 153 open | 31,000 |
+
+- `npm run round -- docs/mockups/rogue-cruiser/sheet-2.js <out>` draws it; `ONLY=blade` (`split`, `tow`, `all`), `PLAIN=1` as above.
+- `hot.js` has what they share: the paints at four heats (each ship is drawn once for each: `blade 0`, cold, to `blade 3`, white hot),
+  the slab, the three stolen guns. `act` opens a ship, `aim` turns its guns.
+- D's cowling was first a fan of long thin vanes: to fresh eyes a peacock and a lionfish. Hence few, thick, square ended slabs.

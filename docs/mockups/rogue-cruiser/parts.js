@@ -40,16 +40,17 @@ export function heavyGun(k, at, { r = 2.4, dir = 1, yaw = 0, pitch = 0.04, barre
   }), { far: true, name });
 }
 
-/** An engine along z, its middle line at [x, y]: an open mouth raked at `z0`, plated drum, bare works amidships behind it, and a bell at `z1`. `r` its half width. */
-export function engine(k, [x, y], [z0, z1], r, { salt = 0, of = STEEL, hood = RED, trim = 'accent', bare = 0.2, pipes: n = 7 } = {}) {
+/** An engine along z, its middle line at [x, y]: an open mouth raked at `z0`, plated drum, bare works amidships behind it, and a bell at `z1`. `r` its half width. `core` and `flue` paint the bare works and their pipes, `throat` the light down an open mouth, else it is shut with a plate. */
+export function engine(k, [x, y], [z0, z1], r, { salt = 0, of = STEEL, hood = RED, trim = 'accent', bare = 0.2, pipes: n = 7, core = 'dark', flue = ['mark', 'metal', 'patch'], spokes = 8, throat = null } = {}) {
   const oct = (q) => cutBox(q, q, q * 0.56, x, y), long = z1 - z0, at = (t) => z0 + long * t;
-  const cowl = armoured(k, [[z0, oct(r * 0.8)], [at(0.05), oct(r * 1.02)], [at(0.22), oct(r * 1.05)]], { across: 2, long: 4, salt, of: hood, small: 0.1, ends: ['soot', 'dark'] });
-  k.drum([x, y], [[z0 - 0.02, 0.01, 0.01, 'soot'], [z0 - 0.02, r * 0.66, r * 0.66, 'dark'], [z0 + 0.4, r * 0.7, r * 0.7, 'dark']].toReversed(), { seg: 16, both: false });
-  k.drum([x, y], [[z0 - r * 0.42, 0.02, 0.02, 'metal'], [z0 - r * 0.1, r * 0.3, r * 0.3, 'patch'], [z0 + 0.5, r * 0.36, r * 0.36, 'dark']], { seg: 14, both: false });
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.rod([x + Math.cos(a) * r * 0.25, y + Math.sin(a) * r * 0.25, z0 - 0.15], [x + Math.cos(a) * r * 0.76, y + Math.sin(a) * r * 0.76, z0 - 0.15], r * 0.035, { seg: 4, paint: 'metal' }); }
+  const cowl = armoured(k, [[z0, oct(r * 0.8)], [at(0.05), oct(r * 1.02)], [at(0.22), oct(r * 1.05)]], { across: 2, long: 4, salt, of: hood, small: 0.1, ends: [throat ? null : 'soot', 'dark'] });
+  if (!throat) k.drum([x, y], [[z0 - 0.02, 0.01, 0.01, 'soot'], [z0 - 0.02, r * 0.66, r * 0.66, 'dark'], [z0 + 0.4, r * 0.7, r * 0.7, 'dark']].toReversed(), { seg: 16, both: false });
+  k.drum([x, y], [[z0 - r * 0.42, 0.02, 0.02, 'metal'], [z0 - r * 0.1, r * 0.3, r * 0.3, 'patch'], [z0 + (throat ? r * 0.82 : 0.5), r * 0.36, r * 0.36, 'dark']], { seg: 14, both: false });
+  if (throat) { const d = z0 + r * 0.8; k.drum([x, y], [[d, r * 0.5, r * 0.5, throat], [d - r * 0.22, r * 0.56, r * 0.56, 'dark'], [z0, r * 0.76, r * 0.76, 'dark']], { seg: 18, both: false }); k.drum([x, y], [[d, 0.01, 0.01, throat], [d, r * 0.5, r * 0.5, throat]], { seg: 18, both: false }); }
+  for (let i = 0; i < spokes; i++) { const a = ((i + 0.25) / spokes) * Math.PI * 2; k.rod([x + Math.cos(a) * r * 0.25, y + Math.sin(a) * r * 0.25, z0 - 0.15], [x + Math.cos(a) * r * (throat ? 0.82 : 0.76), y + Math.sin(a) * r * (throat ? 0.82 : 0.76), z0 - 0.15], r * (0.28 / spokes), { seg: 4, paint: 'metal' }); }
   // Bare works, where nobody put the plate back: a core in a cage of pipes.
-  k.drum([x, y], [[at(0.21), r * 0.72, r * 0.72, 'dark'], [at(0.23 + bare), r * 0.72, r * 0.72, 'dark']], { seg: 16, both: false });
-  for (let i = 0; i < n * 2; i++) { const a = ((i + 0.5) / (n * 2)) * Math.PI * 2, q = r * (0.8 + 0.06 * (i % 2)); k.rod([x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.2)], [x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.24 + bare)], r * 0.07, { seg: 5, paint: i % 5 === 2 ? 'mark' : i % 2 ? 'metal' : 'patch', ends: false }); }
+  k.drum([x, y], [[at(0.21), r * 0.72, r * 0.72, core], [at(0.23 + bare), r * 0.72, r * 0.72, core]], { seg: 16, both: false });
+  for (let i = 0; i < n * 2; i++) { const a = ((i + 0.5) / (n * 2)) * Math.PI * 2, q = r * (0.8 + 0.06 * (i % 2)); k.rod([x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.2)], [x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.24 + bare)], r * 0.07, { seg: 5, paint: i % 5 === 2 ? flue[0] : i % 2 ? flue[1] : flue[2], ends: false }); }
   const drum = armoured(k, [[at(0.23 + bare), oct(r)], [at(0.74), oct(r)], [z1 - r * 0.58, oct(r * 0.84)]], { across: 2, long: 4.4, salt: salt + 5, of, small: 0.25 });
   for (const j of [0, 2, 4, 6]) panel(k, drum, j, [at(0.6), at(0.65)], [0, 1], { rise: 0.36, paint: trim });
   for (const j of [1, 3, 5, 7]) panel(k, drum, j, [at(0.6), at(0.65)], [0, 1], { rise: 0.36, paint: trim });
