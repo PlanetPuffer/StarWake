@@ -16,7 +16,7 @@ export const BELOW = Object.freeze({
 export const FLIES = Object.freeze({ hegemony: 1.7, compact: 0.25, bloom: 2.2 });
 export const BURNS = Object.freeze({ for: 5, every: 0.5, share: 0.05 });
 /** Broken above, it is seen to come `comes` s in and strikes `lands` s in; it takes so many of their guns by its size, the nearest within `takes`; it lies `off` from the first of them, `clear` of anything you need, and is `wide` round; it hurts what is so far `past` its edge, up to so `high`. */
-export const WRECK = Object.freeze({ comes: 4, lands: 10, guns: Object.freeze([1, 2, 3]), takes: 170, off: Object.freeze([55, 95]), clear: 70, wide: Object.freeze([14, 19, 24]), past: 12, high: 60 });
+export const WRECK = Object.freeze({ comes: 4, lands: 10, guns: Object.freeze([1, 2, 2]), takes: 170, off: Object.freeze([55, 95]), clear: 70, wide: Object.freeze([14, 19, 24]), past: 12, high: 60 });
 const SWAYS = 1.5;                             // units its marker rises and sinks as it hangs
 const START = Object.freeze({ near: 260, far: 520 }); // with none of their guns about it falls so far from where you come out
 const STILL = 1.5;                             // a vehicle no faster than this stands

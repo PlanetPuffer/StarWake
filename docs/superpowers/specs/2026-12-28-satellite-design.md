@@ -144,7 +144,7 @@ way down, or where the fight above is a fleet battle or a capital raid. It is th
 - **It holds nothing up:** the way down opens when the waves are over, whether it stands or not. Never more raiders than the sector has.
 - **Leave it, and it fires down.** From 30 s after you come out of the clouds, one shot every 40 s, at where you are or at a mate of yours, whoever is nearer a target. The warning is §14.1's own marker and ring, 10 s long, that navy's: shoot the marker (2 s) and the shot is lost, or fly
   out. It breaks what is under it, theirs too. After its last shot it is silent. Over a ground war it goes for your vehicles, one at a time.
-- **Break it, and its wreck comes down.** As you come out of the clouds it burns down across the sky and strikes 60 to 120 from the nearest site of theirs that is not a target you need: 1, 2 or 3 of their guns are gone, unpaid; the wreck stays, solid, smoking. With no guns there it falls on open
+- **Break it, and its wreck comes down.** As you come out of the clouds it burns down across the sky and strikes 60 to 120 from the nearest site of theirs that is not a target you need: 1 or 2 of their guns are gone (two at most: at three, breaking it saved too much, see Built), unpaid; the wreck stays, solid, smoking. With no guns there it falls on open
   ground. In a ground war it takes one stand of guns from their line.
 - **Neither way is the right one:** breaking it takes 20 to 45 s under fire and saves you three to five shots and some guns; leaving it is faster and keeps you looking up.
 - **Pay:** a quarter of what the sector's walker pays: 56 at 5, 100 at 8, 158 at 12, for you or your wing.
@@ -287,7 +287,7 @@ for a target four times a second in the foes' own list, no list made.
 - *(Ruling)* **For you or the mate nearest a target.** Who stays where its last shot fell is left be for that one turn, and marked again the next: no place is safe for good, and none is shot at twice running.
 - *(Ruling)* **A great one with the part it fires by broken** (gun, lens or sac) stands over you and fires nothing.
 - **Over a battle** every other shot is for a vehicle of your army that stands still; the marked one does not survive it.
-- **The wreck** strikes 10 s in, by the guns nearest you, with a ring on the ground for the 6 s before. It takes 1, 2 or 3 guns at most, unpaid, and lies there solid, burning and smoking. Over a gas giant it goes into the cloud.
+- **The wreck** strikes 10 s in, by the guns nearest you, with a ring on the ground for the 6 s before. It takes 1, 2 and 2 guns at most by its size, unpaid, and lies there solid, burning and smoking. Over a gas giant it goes into the cloud.
 - *(Ruling, "Cut first")* **Over a battle the wreck takes no gun:** it lies on open ground off the armies' lanes. By a stand of guns it lay in the vehicles' way, and one stood inside it.
 - **The Bloom's** follow the navies' rules, sizes, alarm, calls and mending; they call the Bloom's own, their pods fire acid, their seed's ring burns for 5 s at a twentieth of its harm each half second, and they burn green. *(Ruling)* The small one has two small pods, which the picture does not show; the red flesh of the picture is plum shell.
 - **Seen from the ground** it is a small pale thing in the sky that you never come nearer to.

@@ -113,8 +113,8 @@ test('with all you came for broken it fires no more', () => {
   assert.equal(told(events, 'lands').length, 0);
   assert.equal(sim.satBelow.marker, null);
 });
-test('broken above, its wreck comes down by a stand of their guns, takes 1, 2 or 3 and stays, solid; it fires nothing', () => {
-  for (const [sector, most] of [[4, 1], [8, 2], [12, 3]]) {
+test('broken above, its wreck comes down by a stand of their guns, takes two at most and stays, solid; it fires nothing', () => {
+  for (const [sector, most] of [[4, 1], [8, 2], [12, 2]]) {
     const sim = below({ sector, state: 'broken' }), { wreck } = sim.satBelow, guns = sim.enemies.filter(gun), needs = sim.enemies.filter((e) => e.objective);
     assert.ok(wreck.guns.length >= 1 && wreck.guns.length <= most, `${sector}: ${wreck.guns.length}`);
     assert.ok(needs.every((e) => e.flight.position.distanceTo(wreck.at) > WRECK.clear));
