@@ -150,7 +150,7 @@ export const SCENES = ({ seed = 3 } = {}) => {
         if (b.dmg.staying) Object.assign(b.dmg.staying, { marks: [], seal: 0 });
         base = { eye: by(...open([[960, 330, -60], [-960, 330, -60], [800, 450, -500], [-800, 450, -500]])), at: by(0, 0, -70) };
       },
-      fly: () => { t += 1 / 60; if (t > 0.4 && b.alive && Math.round(t * 60) % 6 === 0) sim.projectiles.spawn({ pos: by(180, 250, 100), vel: v(0, -900, 0).applyQuaternion(b.flight.quaternion), damage: 1e5, owner: 'player', by: sim.player.id, life: 1, radius: 2 }); f.velocity.set(0, 0, 0); },
+      fly: () => { t += 1 / 60; if (t > 0.1 && b.alive && Math.round(t * 60) % 6 === 0) sim.projectiles.spawn({ pos: by(180, 900, 100), vel: v(0, -900, 0).applyQuaternion(b.flight.quaternion), damage: 1e5, owner: 'player', by: sim.player.id, life: 2, radius: 2 }); f.velocity.set(0, 0, 0); },
       eye: () => base.eye, at: () => base.at,
     },
   };
