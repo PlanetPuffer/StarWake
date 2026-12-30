@@ -338,8 +338,10 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
     blast(center, radius, damage) {
       for (const [g, s] of atPeace()) { const d = Math.max(0, shipGap(s, center, 1)); if (d < radius) struck(g, s, damage * (1 - (0.5 * d) / radius), s.flight.position.clone(), center.clone().sub(s.flight.position).normalize()); }
     },
-    /** The hauler: far too big to fly through, so ships are pushed out of its hull. */
+    /** The hauler: far too big to fly through, so ships are pushed out of its hull and no wave comes in inside it. */
     bulk: big.ships[0],
+    /** The hauler as `s` must steer round it, or null: not itself, nor a carrier going aboard. */
+    inWay: (s) => (big.ships[0].alive && s !== big.ships[0] && s.gang?.kind !== 'carriers' ? big.ships[0] : null),
     /** `s` was the hauler, and yours has stopped it. */
     isHauler: (s) => s === big.ships[0],
     /** The gang of `kind` still at work nearest to being stirred: stirred now (a test's, a picture's). */

@@ -935,6 +935,8 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES, round = ship.radi
   for (const o of also) push(ship, o, out, round);
   const low = Math.min(pos.y, pos.y + vel.y * LOOKAHEAD) - (ship.radius + AVOID_MARGIN) * SQRT3;
   for (const cap of sim.solidHulls) if (!(low > cap.roof)) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
+  const hauler = sim.gangs?.inWay(ship); // the rogues' (see roguegangs.js)
+  if (hauler) hullAvoidance(ship, hauler, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out);
   return out;
 }
 

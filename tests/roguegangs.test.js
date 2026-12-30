@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { DT, controls } from './simkit.js';
 import { PILOTS, squadronSim } from './handskit.js';
 import { ROGUE_SPACE } from '../src/gen/scene.js';
-import { ROLE_STATS } from '../src/sim/ai.js';
+import { ROLE_STATS, avoidance } from '../src/sim/ai.js';
 import { hullGap, shipHit } from '../src/sim/boss.js';
 import { rescueFor } from '../src/sim/distress.js';
 import { arriving } from '../src/sim/hyperspace.js';
@@ -323,4 +323,23 @@ test('stirred, the hauler flies the way laid clear for it', () => {
     assert.ok(off.addScaledVector(dir, -off.dot(dir)).length() < 5, `${off.length().toFixed(0)} off it`);
   }
   assert.ok(!s.alive, 'and is away');
+});
+
+test('others fly round the hauler\'s hull, though not a carrier going aboard it, and its end is no bigger than a great ship\'s', () => {
+  const sim = space(), [s] = gang(sim, 'hauler').ships, [tug] = gang(sim, 'tugs').ships, [carrier] = gang(sim, 'carriers').ships;
+  const side = new Vector3(1, 0, 0).applyQuaternion(s.flight.quaternion), out = new Vector3();
+  for (const e of [tug, carrier]) {
+    e.flight.position.copy(s.flight.position).addScaledVector(side, 110);
+    e.flight.velocity.copy(side).multiplyScalar(-40);
+  }
+  assert.ok(avoidance(tug, sim, out).length() > 1, 'turned off its way, into the hull\'s side');
+  const shy = avoidance(carrier, sim, new Vector3()).length();
+  carrier.gang = gang(sim, 'carriers');
+  assert.ok(avoidance(carrier, sim, out).length() < shy, 'a carrier going aboard does not shy from it');
+  sim.invincible = true;
+  sim.gangs.stir('hauler');
+  const events = [];
+  sim.projectiles.spawn({ pos: s.flight.position.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(0, -600, 0), damage: 1e5, owner: 'player', life: 0.3, radius: 2 });
+  for (let i = 0; i < 30 && s.alive; i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); }
+  assert.ok(events.find((e) => e.type === 'explode' && e.id === s.id).size <= 60);
 });
