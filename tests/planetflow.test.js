@@ -117,7 +117,7 @@ test('about a quarter of planet cards open straight down; the rest fly about as 
   const counts = [0, 0, 0, 0];
   for (const { run, cards } of ALL) {
     if (run.sector + 1 < 4) continue; // past sector 3's cap
-    for (const c of cards.filter((x) => x.planet && !needsSpace(x))) counts[c.spaceWaves]++;
+    for (const c of cards.filter((x) => x.planet && !x.front && !needsSpace(x))) counts[c.spaceWaves]++;
   }
   const total = counts.reduce((a, b) => a + b, 0);
   assert.ok(counts[0] / total > 0.18 && counts[0] / total < 0.32, `${counts[0]} of ${total} straight down`);
@@ -151,7 +151,7 @@ test('the flow reaches the sim: the run carries the card\'s spaceWaves, sectorOp
   assert.equal(createRun(4).spaceWaves, null);
   const plain = cards.find((c) => !c.planet);
   if (plain) assert.equal(advanceRun(run, leaving(run), plain).spaceWaves, null);
-  const bossless = ALL.flatMap(({ run: r, cards: cs }) => cs.filter((c) => c.planet && !c.boss).map((c) => ({ r, c })))[0];
+  const bossless = ALL.flatMap(({ run: r, cards: cs }) => cs.filter((c) => c.planet && !c.boss && !c.front).map((c) => ({ r, c })))[0];
   assert.equal(advanceRun({ ...bossless.r, bossless: 0 }, leaving(bossless.r), bossless.c).bossless, 1, 'a boss-less planet sector counts toward the streak');
 });
 

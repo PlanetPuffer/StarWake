@@ -2,9 +2,9 @@
 // limits of the ground war design's §10; tests/frontbands.test.js holds the main ones.
 //
 //   node tests/tools/warfight.mjs [--roles attack,push] [--sectors 3,5,8,12] [--hands weak,average,good] [--plans all,idle,stands,vehicles,fliers,high,walker,away] [--seeds 1-16]
-//     [--ships all|a,b] [--guns pulse,scatter,rail] [--with seeker] [--level 1-5] [--wing] [--calm] [--grounds desert,lava,ice,rocky] [--jobs n] [--each] [--set '{"groundwar.js":{"FIRE":{...}}}']
+//     [--ships all|a,b] [--guns pulse,scatter,rail] [--with seeker] [--level 1-5] [--wing] [--calm] [--hired] [--grounds desert,lava,ice,rocky] [--jobs n] [--each] [--set '{"groundwar.js":{"FIRE":{...}}}']
 //
-// `--plans`: what each goes for (`idle` goes round over the front and never fires, `away` is out of all reach); `--wing`: a beacon's wing is with them; `--calm`: no walker of theirs; `--level 1`: stock.
+// `--plans`: what each goes for (`idle` goes round over the front and never fires, `away` is out of all reach); `--wing`: a beacon's wing is with them; `--hired`: flown by a pilot of no side, hired; `--calm`: no walker of theirs; `--level 1`: stock.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: battles won (pilots shot down, those won or lost as both armies were spent, and any with no end after 15 minutes); the middle length of those won and lost;
 // the least shield and hull left, middle of the battles won, and lost a minute; whose the vehicles, guns and bunkers of theirs that fell were; the credits a battle won paid, its clear and all shot down in it counted, and one not won; your army's vehicles lost, places held at the end, and when the first three places fell to you. Two to ten seconds a battle.
 import { spawn } from 'node:child_process';
@@ -23,7 +23,7 @@ const KNOWN = {
 };
 const opts = {}, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
-  if (['--each', '--wing', '--calm'].includes(args[i])) { opts[args[i].slice(2)] = true; continue; }
+  if (['--each', '--wing', '--calm', '--hired'].includes(args[i])) { opts[args[i].slice(2)] = true; continue; }
   const name = args[i].slice(2), value = args[++i];
   if (!args[i - 1].startsWith('--') || !Object.hasOwn(KNOWN, name) || !KNOWN[name].test(value ?? '')) throw new Error(`not understood: ${args[i - 1]} ${value ?? ''}`);
   opts[name] = value;
@@ -61,7 +61,7 @@ if (opts.one) {
   if (hulls.some((id) => !SHIPS[id])) throw new Error(`no ship ${hulls.find((id) => !SHIPS[id])}`);
   if (to < from) throw new Error(`--seeds ${opts.seeds}`);
   const rows = list('roles', 'attack,push').flatMap((role) => list('sectors', '3,5,8,12').map(Number).flatMap((sector) => list('grounds', 'desert').flatMap((biome) => list('hands', 'average').flatMap((hands) => list('plans', 'all').flatMap((plan) => hulls.flatMap((hull) => list('guns', 'pulse').map((gun) => (
-    { role, sector, hands, plan, hull, gun, secondary: opts.with ?? 'seeker', level: opts.level ? Number(opts.level) : null, wing: Boolean(opts.wing), walker: !opts.calm, biome })))))))); // (each ground beside the others)
+    { role, sector, hands, plan, hull, gun, secondary: opts.with ?? 'seeker', level: opts.level ? Number(opts.level) : null, wing: Boolean(opts.wing), hired: Boolean(opts.hired), walker: !opts.calm, biome })))))))); // (each ground beside the others)
   const at = opts.set ? tuned(JSON.parse(opts.set)) : root, jobs = rows.flatMap((row) => { const out = []; for (let s = from; s <= to; s += EACH) out.push({ row, seeds: Array.from({ length: Math.min(EACH, to - s + 1) }, (_, i) => s + i) }); return out; });
   let next = 0;
   try {

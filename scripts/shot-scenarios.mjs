@@ -7406,6 +7406,32 @@ export const SCENARIOS = {
       { shot: 'finale-card' },
     ],
   },
+  'hired-front': {
+    describe: 'a pilot of no side hired for a front line that the navy HIRER (compact, hegemony) pays: its route card, then its battle as it opens',
+    steps: () => [
+      { click: '#screen' }, { click: SIDE_CHOICE('compact') }, { wait: 400 },
+      { call: `(() => { starwake.progress.side = null; return 'ok'; })()` },
+      ...launchFromDock(1), ...invincible,
+      ...[process.env.HIRER ?? 'compact'].flatMap((hired) => [
+        { call: `(() => { // the first run seed whose sector 5 offers one this navy pays for, its card focused
+          for (let seed = 1; seed < 100; seed++) {
+            Object.assign(starwake.run, { seed, sector: 4 });
+            starwake.jumpToSector(4);
+            Object.assign(starwake.run, { seed, sector: 4 });
+            if (!starwake.warpToRoute()) return 'FAIL: no route in mode ' + starwake.mode;
+            for (const b of document.querySelectorAll('.route-dest')) { b.focus(); if (document.querySelector('.route-detail')?.textContent.includes('THE ${hired.toUpperCase()} PAYS')) return 'ok'; }
+          }
+          return 'FAIL: none offered';
+        })()` },
+        FRAMES(100), { wait: 1500 },
+        { call: `(() => { [...document.querySelectorAll('.route-dest')].find((b) => { b.focus(); return document.querySelector('.route-detail')?.textContent.includes('THE ${hired.toUpperCase()} PAYS'); }); return 'ok'; })()` }, // (the focus may have moved while the cards came in)
+        { shot: `${hired}-card` },
+        { call: `(() => { [...document.querySelectorAll('.route-dest')].find((b) => { b.focus(); return document.querySelector('.route-detail')?.textContent.includes('THE ${hired.toUpperCase()} PAYS'); }).click(); starwake.settleJump(); return starwake.mode === 'playing' ? 'ok' : 'FAIL: still in ' + starwake.mode; })()` },
+        { call: `starwake.jumpToSector(5, { planet: true, leg: 'surface', capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: 9, front: { theirs: '${hired === 'compact' ? 'hegemony' : 'compact'}', hired: '${hired}', role: 'attack' } }) && starwake.sim.groundFight ? 'ok' : 'FAIL: no battle'` },
+        { wait: 400 }, { call: `(() => { starwake.sim.invincible = true; return 'ok'; })()` }, FRAMES(240), { wait: 800 }, { shot: `${hired}-opens` },
+      ]),
+    ],
+  },
   'route-map': {
     describe: "the warp screen's map after four sectors of a run, with three, four and five destinations (--side compact|hegemony|bloom, --size 390x844 for a phone)",
     steps: ({ side, sector }) => WARP_MAP(side, sector),

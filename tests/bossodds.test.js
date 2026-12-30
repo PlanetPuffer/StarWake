@@ -131,7 +131,7 @@ test('never three boss-less ordinary sectors in a row, choosing a boss-less card
       const cards = routeCards(run);
       const pick = cards.find((c) => isOrdinary(c) && !c.boss) ?? cards.find(isOrdinary) ?? cards[0];
       run = advanceRun(run, leaving(run), pick);
-      row = isOrdinary(pick) ? (pick.boss ? 0 : row + 1) : isObjective(pick.mix) ? row : 0;
+      row = isOrdinary(pick) ? (pick.boss ? 0 : row + 1) : isObjective(pick.mix) || pick.front ? row : 0; // (a battle on the ground leaves the row, fronts.test.js)
       assert.equal(run.bossless, row);
       if (row === BOSSLESS_MAX) streaks++;
       longest = Math.max(longest, row);
