@@ -139,25 +139,27 @@ function* cutThrough(geometry, cuts) {
   const past = (c, z) => c.position[2] - z - jag(c.position[0], c.position[1]);
   for (let v = 0; v < position.count; v += 3) {
     if (v % (12 * SLICE) === 0) yield;
-    const a = position.getZ(v), b = position.getZ(v + 1), c = position.getZ(v + 2), low = Math.min(a, b, c) - 1, high = Math.max(a, b, c) + 1;
-    if (!cuts.some((z) => low < z && z < high) || !ofHull(geometry.attributes, v)) continue;
+    const a = position.array[3 * v + 2], b = position.array[3 * v + 5], c = position.array[3 * v + 8], low = Math.min(a, b, c) - 1, high = Math.max(a, b, c) + 1;
+    let by = false;
+    for (const z of cuts) if (low < z && z < high) by = true;
+    if (!by || !ofHull(geometry.attributes, v)) continue;
+    const beyond = (i, z) => position.getZ(i) - z - jag(position.getX(i), position.getY(i)) > 0;
+    if (!cuts.some((z) => beyond(v, z) !== beyond(v + 1, z) || beyond(v, z) !== beyond(v + 2, z))) continue; // it lies to one side of each
     let list = [[v, v + 1, v + 2].map((i) => Object.fromEntries(from.map(([name, { array, itemSize }]) => [name, Array.from(array.subarray(i * itemSize, (i + 1) * itemSize))])))];
-    const whole = list;
     for (const z of cuts) list = list.flatMap((t) => {
       const far = t.map((c) => past(c, z)), lone = [0, 1, 2].find((i) => (far[i] > 0) !== (far[(i + 1) % 3] > 0) && (far[i] > 0) !== (far[(i + 2) % 3] > 0));
       if (lone === undefined) return [t];
       const [a, b, c] = [0, 1, 2].map((i) => t[(lone + i) % 3]);
       /** Where the edge from `a` to `q` crosses the break: the same from either side of it. */
       const cross = (q) => {
+        const [ax, ay, az] = a.position, [bx, by, bz] = q.position, at = (s) => az + (bz - az) * s - z - jag(ax + (bx - ax) * s, ay + (by - ay) * s);
         let [lo, hi] = [0, 1];
-        const at = (s) => Object.fromEntries(from.map(([name]) => [name, a[name].map((x, i) => x + (q[name][i] - x) * s)]));
-        for (let i = 0; i < 16; i++) { const mid = (lo + hi) / 2; if ((past(at(mid), z) > 0) === (far[lone] > 0)) lo = mid; else hi = mid; }
-        return at(lo);
+        for (let i = 0; i < 16; i++) { const mid = (lo + hi) / 2; if ((at(mid) > 0) === (far[lone] > 0)) lo = mid; else hi = mid; }
+        return Object.fromEntries(from.map(([name]) => [name, a[name].map((x, i) => x + (q[name][i] - x) * lo)]));
       };
       const p = cross(b), q = cross(c);
       return [[a, p, q], [p, b, c], [p, c, q]];
     });
-    if (list === whole || list.length === 1) continue;
     gone.push(v);
     made.push(...list);
     if (gone.length % 40 === 0) yield; // those to cut lie together
