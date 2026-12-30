@@ -6,9 +6,10 @@ import { Vector3 } from 'three';
 import { HANDS, amongPieces, shooter } from './handskit.js';
 import { clearOfWrecks, rogueEnd } from './roguebosskit.js';
 import { DT, controls } from './simkit.js';
-import { ROLE_STATS } from '../src/sim/ai.js';
+import { ROLE_STATS, avoidance } from '../src/sim/ai.js';
 import { bossPhase } from '../src/sim/boss.js';
 import { arriving } from '../src/sim/hyperspace.js';
+import { createRng } from '../src/core/rng.js';
 import { berthsOf } from '../src/sim/wreckcourse.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -180,6 +181,27 @@ test('one who boosts at her as she makes haste never sees it: she has shed it by
   assert.ok(met >= 3, `${met} met`);
 });
 
+test('nor does she brake in her haste only to open up again: she brakes for a new way where there is room to come round to it', () => {
+  for (const seed of [207, 211, 226]) { // (in each she once fell from 90 to 40 and back on one leg)
+    const sim = rogueEnd({ seed, alone: true }), rng = createRng(seed * 31), at = new Vector3(), to = new Vector3(), go = new Vector3();
+    let leg = -1, peak = 0, low = Infinity, n = 0;
+    fly(sim, (s) => controls(s, { brake: true }), 70, (s, boss) => {
+      const { position, velocity } = s.player.flight; // (you roam the place at 120)
+      if (n === 0) at.copy(position);
+      if (n++ % 900 === 0) do to.set(rng.range(-1500, 1500), rng.range(-1200, 1200), rng.range(-1500, 1500)); while (to.length() > 1540);
+      go.copy(to).sub(at).clampLength(0, 120 * DT);
+      at.add(go);
+      position.copy(at);
+      velocity.copy(go).divideScalar(DT);
+      const { legs, haste } = boss.ai.course, speed = boss.flight.velocity.length();
+      if (legs !== leg || haste < 0.99) { leg = legs; peak = speed; low = speed; return; }
+      if (speed < low) low = speed;
+      assert.ok(!(peak - low > 20 && speed - low > 20), `seed ${seed}: ${peak.toFixed(0)}, ${low.toFixed(0)} and ${speed.toFixed(0)} a second on one leg`);
+      if (speed > peak) peak = low = speed;
+    });
+  }
+});
+
 test('nor does she make any with you down', () => {
   const sim = rogueEnd({ seed: 1, alone: true });
   fly(sim, still, 6);
@@ -269,4 +291,54 @@ test('your wing fights her there, and with her down the way out opens', () => {
   assert.notEqual(sim.phase, 'boss', 'she never fell');
   for (let t = 0; t < 30 && !sim.cleared && sim.phase !== 'gate'; t += DT) { sim.step(DT, controls(sim)); sim.drainEvents(); }
   assert.ok(sim.cleared || sim.phase === 'gate', `phase ${sim.phase}`);
+});
+
+/** She come into the space there, with nothing under it. */
+function come(seed = 1) {
+  const sim = rogueEnd({ seed, alone: true });
+  fly(sim, still, 6);
+  return sim;
+}
+/** `ship` set down at `at`, level, flying on along -z at `speed`. */
+function set({ flight }, at, speed = 30) {
+  flight.position.copy(at);
+  flight.quaternion.identity();
+  flight.velocity.set(0, 0, -speed);
+}
+
+test('she leans to bring her emitter round only where she has room to lie over: not with a wreck close before her', () => {
+  const wants = (at) => {
+    const sim = come(), { boss } = sim;
+    set(boss, at(sim));
+    sim.player.flight.position.copy(boss.flight.position).add(_go.set(-250, 100, -300)); // (where her own hull is between her emitter and you)
+    Object.assign(boss.ai, { look: 0, wants: 0 });
+    Object.assign(boss.ai.grip, { wait: 1, who: sim.player }); // (its line about to light, for you)
+    sim.step(DT, controls(sim, { brake: true }));
+    return boss.ai.wants;
+  };
+  assert.notEqual(wants(() => new Vector3(0, 6000, 0)), 0, 'in clear space');
+  assert.equal(wants((sim) => {
+    const [ball] = sim.greatPieces.filter((p) => !p.move).flatMap((p) => p.spheres).sort((a, b) => b.radius - a.radius);
+    return ball.pos.clone().add(_go.set(0, 0, ball.radius + 600));
+  }), 0, 'with a wreck before her');
+});
+
+test('she does not steer round the hauler at its work, for her ways are clear of it; once it is off she does, as any other ship always does', () => {
+  const sim = come(), { boss, gangs } = sim, hauler = gangs.bulk;
+  const at = hauler.flight.position.clone().add(_go.set(0, 0, 80));
+  const round = (ship) => avoidance(ship, sim, new Vector3());
+  /** Whether `ship`, there, is steered other than it would be with no hauler. */
+  const minds = (ship) => {
+    set(ship, at);
+    const with_ = round(ship);
+    sim.gangs = null;
+    const without = round(ship);
+    sim.gangs = gangs;
+    return with_.distanceTo(without) > 1e-9;
+  };
+  assert.equal(minds(boss), false, 'she, at its work');
+  assert.equal(minds(sim.player), true, 'another, at its work');
+  gangs.stir('hauler');
+  assert.ok(hauler.gang, 'casting off');
+  assert.equal(minds(boss), true, 'she, once it is off');
 });

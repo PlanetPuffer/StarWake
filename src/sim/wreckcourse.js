@@ -266,7 +266,11 @@ export function stepAmong(course, ship, mark, going, spec, flight, sim, dt) {
   const crossed = passes(at, _p.copy(at).addScaledVector(course.dir, left), mark) < spec.wide + BERTH && _back.copy(mark).sub(at).dot(course.dir) > 0;
   const missed = left < (2 * slow) / params.yawRate && forwardOf(quaternion, _nose).dot(course.dir) < 0;
   const done = course.spec !== spec || left < THERE, stale = missed || crossed || (course.phase !== ship.phase && course.haste === 0) || course.from.distanceTo(mark) > spec.moved;
-  const due = (done || stale) && course.age > (course.legs === 0 || (done && !course.draws) ? 0 : REST), races = velocity.length() > 1.5 * slow && course.haste > 0;
+  const races = velocity.length() > 1.5 * slow && course.haste > 0;
+  // (in her haste she brakes for a new way only where, slowed, she will have room to come round to it: braking first and looking after, she slowed and opened up again for nothing)
+  const coast = races ? (velocity.lengthSq() - (1.5 * slow) ** 2) / (2 * params.accel) : 0;
+  const room = () => clearOfPieces(sim, spec.among, ship.radius, at.x + course.dir.x * coast, at.y + course.dir.y * coast, at.z + course.dir.z * coast);
+  const due = (done || (stale && (!races || room()))) && course.age > (course.legs === 0 || (done && !course.draws) ? 0 : REST);
   if (due && (done || !races)) {
     course.age = 0;
     const to = done || clearOfPieces(sim, spec.among, ship.radius, at.x, at.y, at.z) ? next(course, ship, mark, spec, flight, sim) : null;
