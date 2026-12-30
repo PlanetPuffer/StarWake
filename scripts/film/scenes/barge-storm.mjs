@@ -53,7 +53,7 @@ export const SCENES = {
     words: 'HER ELITES: two rogue aces, out of the hatch at the back of her yard', seconds: 5.5, rigid: true, fov: 55,
     set: () => { called(WIDE, () => ai.elites.mode === 'comes'); base = middle(); },
     fly: on(() => { put(WIDE); base.copy(middle()); }),
-    eye: () => base.clone().add(v(24, 12, -44).applyQuaternion(b.flight.quaternion)), at: () => base,
+    eye: () => (t < 1.5 ? by(30, 45, 165) : base.clone().add(v(24, 12, -44).applyQuaternion(b.flight.quaternion))), at: () => base,
   },
   pair: { // from behind the two of them as they come for you
     words: 'They fly as a pair, and both come for you', seconds: 6, rigid: true, fov: 52,
@@ -108,7 +108,7 @@ export const SCENES = {
     eye: () => by(440, -170, 40), at: () => by(285, -38, 185),
   },
   ends: {
-    words: 'Beaten, she breaks in three', seconds: 8, rigid: true, fov: 62,
+    words: 'Beaten, she comes apart from bow to stern', seconds: 9, rigid: true, fov: 62,
     set: () => { storming(OFF); b.dmg.hull = 1; if (b.dmg.staying) Object.assign(b.dmg.staying, { marks: [], seal: 0 }); base = by(300, 560, -380); },
     fly: () => { t += 1 / 60; if (t > 0.4 && b.alive && Math.round(t * 60) % 6 === 0) sim.projectiles.spawn({ pos: by(-180, 250, 100), vel: v(0, -900, 0).applyQuaternion(b.flight.quaternion), damage: 1e5, owner: 'player', by: sim.player.id, life: 1, radius: 2 }); f.velocity.set(0, 0, 0); },
     eye: () => base, at: () => at(),
