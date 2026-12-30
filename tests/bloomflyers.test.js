@@ -421,3 +421,12 @@ test('they come only where the Bloom holds, each from its sector, one of each to
   }
   assert.deepEqual(from, { ...FLYERS_FROM });
 });
+
+test("a gunner's muzzle flash is the Bloom's acid green, and no wider than the muzzle", async () => {
+  const { flashSize, muzzleColor } = await import('../src/render/effects.js');
+  const { color, look } = { color: muzzleColor('enemy', undefined, ROLE_STATS.gunner.boltLook), look: ROLE_STATS.gunner.boltLook };
+  assert.ok(color.g > 1.5 * color.r && color.g > 5 * color.b, `${color.r.toFixed(2)} ${color.g.toFixed(2)} ${color.b.toFixed(2)}`);
+  assert.ok(muzzleColor('enemy').r > muzzleColor('enemy').g, 'a plain one is as it was');
+  assert.ok(1.8 * 1.3 * flashSize(look) <= 2 * 0.53, 'its star at its widest, across the mouth of a barrel');
+  assert.equal(flashSize(undefined), 1);
+});

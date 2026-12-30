@@ -539,7 +539,9 @@ export const FUSION_SHARE = 0.3;
 export const FUSION_STEP = 0.01;
 export const FUSION_MAX = 0.7;
 export const fusionShare = (s) => Math.max(0, Math.min(FUSION_MAX, FUSION_SHARE + FUSION_STEP * (s - BORDER_FROM)));
-const BLOOM_CREATURES = Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4], ...Object.entries(FLYERS_FROM).map(([role, from]) => [role, 0.035, from])]);
+/** The Bloom's flyers' shares (from FLYERS_FROM): at 0.035 each, and 3 in a wave, they made its sectors a third harder. */
+const FLYER_SHARES = Object.freeze({ striker: 0.02, gunner: 0.02, shutter: 0.015 });
+const BLOOM_CREATURES = Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4], ...Object.entries(FLYERS_FROM).map(([role, from]) => [role, FLYER_SHARES[role], from])]);
 /** The hosts a fusion is drawn from: the other sides, each building its raiders its own way (see gen/sidekits.js). */
 export const FUSION_HOSTS = Object.freeze([...SIDE_IDS, 'rogue']);
 
@@ -626,9 +628,11 @@ const ESCORTS = new Set(['pulsedrone']);
 
 /**
  * What a role counts for toward a wave's size (1 unless listed). A needlefin group is a whole shoal; a Tether's
- * toughness takes the place of other ships in its wave, so the sector's work stays what it was.
+ * toughness takes the place of other ships in its wave, so the sector's work stays what it was. So do the Bloom's
+ * flyers', each by its work for a first gun over a unit's in Bloom space (14 to 17). The shutter's, its plates shut, would be
+ * 15 to 18, more than most waves have room for: it weighs 11 and comes the seldomer (FLYER_SHARES).
  */
-export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3, striker: 3, gunner: 3, shutter: 3 });
+export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3, striker: 5, gunner: 6, shutter: 11 });
 
 export function pickRole(rng, mix) {
   let x = rng.next();
@@ -739,6 +743,8 @@ export const FINALE_SCALE = 1.25;
  * spitters, its thorns and what it wakes are the rest of it, so that a boss-less incursion weighs what the bands allow.
  */
 export const CRESCENT_WAVE = 0.65;
+/** …less the room of the flyer its first pack ends in (crescentbrood.js), over the skimmer it flies in place of, in sector `s`. */
+export const crescentPays = (s) => (s >= FLYERS_FROM.striker ? WAVE_WEIGHT.striker - 1 : 0);
 /** …and the wave a navy's cruiser leads (see cruiserwave.js), by its design. */
 export const CRUISER_WAVE = Object.freeze({ crescent: CRESCENT_WAVE, vigil: 0.8, bombard: 0.9 });
 /**
@@ -804,7 +810,7 @@ export function planWaves(rng, s, environment = null, {
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
   const grow = (w) => (w < total - 1 ? 1 : cruiser ? CRUISER_WAVE[cruiser] : finale ? FINALE_SCALE : 1); // the final wave's (see `finale`, `cruiser`)
   const sizes = bloom
-    ? bloomSizes(rng.fork('bloom sizes'), s, total, sized.bodies * (s < BORDER_FROM ? INCURSION_EARLY : 1)).map((n, w) => (grow(w) === 1 ? n : Math.max(1, Math.round(grow(w) * n))))
+    ? bloomSizes(rng.fork('bloom sizes'), s, total, sized.bodies * (s < BORDER_FROM ? INCURSION_EARLY : 1)).map((n, w) => (grow(w) === 1 ? n : Math.max(1, Math.round(grow(w) * n) - (cruiser === 'crescent' ? crescentPays(s) : 0))))
     : Array.from({ length: total }, (_, w) => Math.round(grow(w) * scale * (environment === 'rogue' ? ROGUE_WEIGHT : 1) * waveSize(s, w)));
   const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');
   for (let w = 0; w < total; w++) {

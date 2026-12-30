@@ -14,7 +14,7 @@ import { RING } from '../src/sim/ring.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { createRng } from '../src/core/rng.js';
-import { CRESCENT_WAVE, FINALE_SCALE, planWaves, waveCount } from '../src/sim/run.js';
+import { CRESCENT_WAVE, FINALE_SCALE, WAVE_WEIGHT, crescentPays, planWaves, waveCount } from '../src/sim/run.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createSim } from '../src/sim/world.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
@@ -334,12 +334,12 @@ test('the comms say it has come, and only the first raider out', () => {
 });
 
 test('its wave gives up the lead and the ships an incursion with no boss ends on besides: it is CRESCENT_WAVE of the same wave of a boss sector', () => {
-  const territory = { kind: 'rival', sides: ['bloom'] }, count = (groups) => groups.reduce((n, g) => n + g.count, 0);
+  const territory = { kind: 'rival', sides: ['bloom'] }, count = (groups) => groups.reduce((n, g) => n + g.count * (WAVE_WEIGHT[g.role] ?? 1), 0); // a wave's size is its weight
   let its = 0, plain = 0;
   for (const s of [CRESCENT_FROM, 7, 12]) for (let seed = 1; seed <= 12; seed++) {
     const plan = (over) => planWaves(createRng(seed), s, null, { eliteRng: createRng(seed).fork('elites'), territory, mix: SOLO, you: 'compact', sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), ...over });
     const last = waveCount(s) - 1, led = plan({ finale: true, cruiser: 'crescent' })[last];
-    its += count(led);
+    its += count(led) + crescentPays(s); // what its own flyer weighs is part of it
     plain += count(plan({})[last]);
     assert.ok(led.every((g) => !g.lead));
     assert.ok(count(plan({ finale: true })[last]) >= count(led), `the same wave without it is up to ${FINALE_SCALE} times the size`);

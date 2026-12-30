@@ -237,6 +237,8 @@ Handed over when `basefight.mjs --by bloom --sizes raid` has an average pilot ov
 - One ring, where the striker's line passes you, not a row of them.
 - The shutter is 8.9 long, 8.4 wide and 7.1 high: round, it looks as big as the others at that.
 - Triangles near and far: striker 3,250 and 2,200, gunner 5,650 and 3,800, shutter 4,300 and 2,600 (a navy's gunboat 3,400 to 4,800 and 2,300 to 2,400).
-- Never two of a kind at once: a second becomes a skimmer shoal. Each weighs 3 in a wave (`WAVE_WEIGHT`), so it takes others' room.
-- The last of a Crescent's pack is a gunner or a striker in turn from sector 5.
+- Never two of a kind at once: a second becomes a skimmer shoal. In a wave (`WAVE_WEIGHT`) a striker weighs 5, a gunner 6 and a shutter 11, near the work each is for a first gun; their shares of the mix are 0.02, 0.02 and 0.015 (`FLYER_SHARES`). At 3 each and 0.035 a maxed pilot's sector 12 cost a third more than without them.
+- The last of a Crescent's first pack is a striker from sector 5, and its wave gives up the room for it (`crescentPays`). One in every pack, unpaid, took an average hand's hull left from 0.86 to 0.57 (sector 6, 24 fights).
+- A pilot meets a striker in about half of the Bloom's sectors from 5 on, a gunner in 45%, a shutter in 28% from 6 (flying for the Hegemony, whose waves are smaller: 42, 37 and 14%).
+- **Not held**: the gunned floor for the Hegemony's kinetic guns in an incursion (0.87 and 0.88 of 0.9; 0.906 and 0.909 without the flyers). See the pull request.
 - They come where the Bloom's creatures do, so not in cities nor over gas giants.

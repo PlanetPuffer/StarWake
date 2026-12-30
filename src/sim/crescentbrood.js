@@ -15,7 +15,7 @@ export const PACK = Object.freeze({ pack: 3, waits: 5, from: 6, every: 28, alive
 /** How long a pack takes, from the first plate to the gate shut on the last, seconds. */
 export const PACK_TIME = PACK.tell + PACK.apart * (PACK.pack - 1) + PACK.out + 0.8;
 const ROLE = 'skimmer'; // the Bloom's own small fighter, there in all its space: a leech circles a pilot who does not boost for minutes, and a fight so long is no fight
-const LAST = ['gunner', 'striker']; // …but the last of a pack is one of these in turn, from the sector they come in, unless one of it flies already (bloomflyers.js)
+const LAST = 'striker'; // …but the last of its first pack is one of these, from the sector they come in, unless one flies already (bloomflyers.js): one a pack left a pilot a third less hull
 const AWAY = 30;    // loosed at this speed out of the stern
 const FROM_Z = 7.6; // born here along the ship (the drawing's units), its nose in the gate
 
@@ -54,7 +54,7 @@ export function stepBrood(c, world, dt) {
   if (s.of >= PACK.pack || s.t < PACK.tell + PACK.apart * s.of - 1e-9) return;
   s.of++;
   const at = hullPoint(c, _a.set(0, 0, FROM_Z * UNIT), new Vector3());
-  const last = LAST[s.packs % LAST.length], role = s.of === PACK.pack && world.mayBear(last) ? last : ROLE;
+  const role = s.packs === 0 && s.of === PACK.pack && world.mayBear(LAST) ? LAST : ROLE;
   const ship = world.bear(role, at, _q.copy(c.flight.quaternion).multiply(ASTERN).clone(), c.flight.velocity, c.wave, s.packs < PACK.paid);
   Object.assign(ship, { idle: true, onStrip: { host: c } }); // the ship flies it till it is clear, as it does a raider
   s.born.push({ ship, z: FROM_Z });

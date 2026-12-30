@@ -145,8 +145,12 @@ const MUZZLE = {
   enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
 MUZZLE.cover = MUZZLE.wing; // your capital's turrets'
-/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's). */
-export function muzzleColor(owner, weapon) {
+/** The flash of a gun with a bolt of its own look (ai.js `boltLook`), and how big it is of a plain one: no wider than its muzzle. */
+const LOOK_FLASH = Object.freeze({ acidfire: { color: new THREE.Color(0x86e010), size: 0.42 } }); // a gunner's: the Bloom's own acid light
+export const flashSize = (look) => LOOK_FLASH[look]?.size ?? 1;
+/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's), or of a bolt of its own `look`. */
+export function muzzleColor(owner, weapon, look) {
+  if (LOOK_FLASH[look]) return LOOK_FLASH[look].color;
   if (owner !== 'player') return MUZZLE[owner];
   return MUZZLE[weapon] ?? MUZZLE.pulse;
 }
@@ -510,7 +514,7 @@ export function createEffects(scene) {
     mesh.name = 'muzzle';
     mesh.visible = false;
     scene.add(mesh);
-    return { mesh, target: null, local: new THREE.Vector3(), life: 0, roll: 0 };
+    return { mesh, target: null, local: new THREE.Vector3(), life: 0, roll: 0, size: 1 };
   });
   const oldest = (list) => list.reduce((a, b) => (b.life < a.life ? b : a));
 
@@ -886,12 +890,13 @@ export function createEffects(scene) {
       }
       b.mesh.visible = true;
     },
-    /** A muzzle flash at `local` in `target`'s frame (or at world point `local` when `target` is null). */
-    muzzle(target, local, color) {
+    /** A muzzle flash at `local` in `target`'s frame (or at world point `local` when `target` is null), `size` times a plain one. */
+    muzzle(target, local, color, size = 1) {
       const f = oldest(flashes);
       f.target = target;
       f.local.copy(local);
       f.life = FLASH_LIFE;
+      f.size = size;
       f.roll = Math.random() * Math.PI;
       f.mesh.material.color.copy(color).multiplyScalar(2.5);
       f.mesh.visible = true;
@@ -976,7 +981,7 @@ export function createEffects(scene) {
         if (f.target) f.mesh.position.applyQuaternion(f.target.quaternion).add(f.target.position);
         f.mesh.quaternion.copy(camera.quaternion);
         f.mesh.rotateZ(f.roll);
-        f.mesh.scale.setScalar(1.3 - 0.5 * t);
+        f.mesh.scale.setScalar(f.size * (1.3 - 0.5 * t));
         f.mesh.material.opacity = t;
       }
     },
