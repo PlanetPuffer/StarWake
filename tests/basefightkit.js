@@ -26,8 +26,6 @@ export function baseWith(guns = {}, { wall = 1, free = true } = {}) {
 export const GARAGE_LOADS = Object.freeze({ light: ['tank', 'flaktank', 'rack', 'siegegun', 'tank', 'rack'], mixed: ['shield', 'tank', 'flaktank', 'rack', 'siegegun'], heavy: ['shield', 'arcgun', 'greatrockets'], pair: ['tank', 'flaktank'] });
 /** `base` with a Garage and its bay at `level`, and the vehicles of GARAGE_LOADS[load] at `cars`, whole and ready. */
 export const withLoad = (base, load, level = 3, cars = level) => ({ ...base, lots: { ...base.lots, [GARAGE.id]: { id: 'garage', level, bay: level } }, vehicles: GARAGE_LOADS[load].map((id) => ({ id, make: 'compact', level: cars })) });
-/** Everything bought: BASES.full, and the Garage full too. (In space its vehicles have no part.) */
-export const EVERYTHING = withLoad(BASES.full, 'light');
 /** `base` with an outpost at `level` on each of `sides`. */
 export const withPosts = (base, sides = ['west', 'north', 'east', 'south'], level = 1) => ({ ...base, posts: Object.fromEntries(sides.map((side) => [side, { level }])) });
 
@@ -82,6 +80,8 @@ export const BASES = Object.freeze({
     },
   }),
 });
+/** Everything bought: BASES.full, and the Garage full too. (In space its vehicles have no part.) */
+export const EVERYTHING = withLoad(BASES.full, 'light');
 /** Everything built but its ships. */
 export const BARE = { ...BASES.full, ships: [] };
 /**
