@@ -14,8 +14,10 @@
 #
 # A PR may be stacked on one named before it, or on several: its branch holds that one's last commit, with what clashed settled
 # there. It is tried and tested as scripts/restack.sh would leave it, and once the other is squashed its branch gets a merge
-# of main whose files are those that were tested, pushed, and is squashed in its turn.
+# of main whose files are those that were tested, pushed, and is squashed in its turn. So is one that GitHub would call
+# CONFLICTING only over lists that merge here (scripts/lists.sh).
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lists.sh"
 
 refuse() { echo "land: $*" >&2; exit 1; }
 ghp() { GH_TOKEN="$token" gh "$@"; }
@@ -48,13 +50,13 @@ commit() { git -c user.name=PlanetPuffer -c user.email="$email" commit-tree "$@"
 join() {
   local out code=0 files m pair=''
   ! holds "$tip" "$2" || return 0
-  out="$(git merge-tree --write-tree --name-only --no-messages "$tip" "$2")" || code=$?
+  out="$(git --attr-source="$from" merge-tree --write-tree --name-only --no-messages "$tip" "$2")" || code=$?
   if [ "$code" = 0 ]; then tip="$(commit "$out" -p "$tip" -p "$2" -m "Merge main for PR #$1")"; return; fi
   [ "$code" = 1 ] || refuse "cannot try PR #$1 on main (git merge-tree, exit $code): was it just pushed to?"
   files="$(tail -n +2 <<<"$out")"
   for ((m = 0; m < ${#heads[@]}; m++)); do
     ! holds "$oid" "${heads[$m]}" || continue
-    git merge-tree --write-tree "$from" "$oid" >/dev/null || continue # it is main it does not fit
+    git --attr-source="$from" merge-tree --write-tree "$from" "$oid" >/dev/null || continue # it is main it does not fit
     ! git diff --name-only "$from...${heads[$m]}" | grep -qxF "$files" || pair="$pair PR #${prs[$m]}"
   done
   refuse "PR #$1 does not fit with${pair:- main}: $(tr '\n' ' ' <<<"$files")"
@@ -113,7 +115,7 @@ restack() {
   local branch="${branches[$2]}" home # (not `tree`: `tidy` removes that, and would see this one)
   home="$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0==ref{print w}')"
   [ -n "$home" ] || refuse "PR #$1 has no worktree to merge main into.$(halfway)"
-  oid="$(commit "${squashes[$2]}^{tree}" -p "${heads[$2]}" -p "$now" -m "Merge main, with$(sed 's/ #/ PR #/g' <<<"${on[$2]}") in it")"
+  oid="$(commit "${squashes[$2]}^{tree}" -p "${heads[$2]}" -p "$now" -m "Merge main${on[$2]:+, with$(sed 's/ #/ PR #/g' <<<"${on[$2]}") in it}")"
   git -C "$home" merge -q --ff-only "$oid" || refuse "$home moved on from what was tested of PR #$1: it could not be merged with main.$(halfway)"
   git push -q origin "$oid:refs/heads/$branch" || refuse "$home is merged with main, but not pushed: look whether $branch moved on, and push it.$(halfway)"
 }
@@ -206,7 +208,7 @@ main() {
   left="$(printf ' #%s' "$@")" now="$from"
   for ((i = 0; i < $#; i++)); do
     n="${prs[$i]}" oid="${heads[$i]}"
-    [ -z "${on[$i]}" ] || restack "$n" "$i"
+    if [ -n "${on[$i]}" ] || lists_only "$now" "$oid"; then restack "$n" "$i"; fi
     settled "$n" "$oid"
     merging="$n"
     why="$(bash "$here/merge-pr.sh" "$n" --head="$oid" 2>&1)" || {

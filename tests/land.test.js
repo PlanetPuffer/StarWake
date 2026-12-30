@@ -25,7 +25,7 @@ case "$1 $2" in
     if [ -e "$FAKE/merged" ] && grep -q ^OPEN "$FAKE/pr$3"; then
       echo >> "$FAKE/asked$3"
       if [ "$(wc -l < "$FAKE/asked$3")" -gt "\${FAKE_LATE:-0}" ]; then
-        fits=MERGEABLE; git -C "$FAKE/origin.git" merge-tree --write-tree main "b$3" >/dev/null || fits=CONFLICTING
+        fits=MERGEABLE; git -C "$FAKE/origin.git" --attr-source="$(git hash-object -t tree /dev/null)" merge-tree --write-tree main "b$3" >/dev/null || fits=CONFLICTING
         printf 'OPEN\t%s\tb%s\t%s\tmain\n' "$fits" "$3" "$(git -C "$FAKE/origin.git" rev-parse "b$3")" > "$FAKE/pr$3"
       fi
     fi
@@ -61,7 +61,7 @@ exit "\${FAKE_SUITE:-0}"
 `;
 
 /** `files`: a PR each, [file, its text, the PR it is stacked on (from main where none)]. */
-function setup(t, files) {
+function setup(t, files, { lists } = {}) {
   const fake = mkdtempSync(join(tmpdir(), 'starwake-land-'));
   t.after(() => rmSync(fake, { recursive: true, force: true }));
   const git = (dir, ...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
@@ -69,6 +69,10 @@ function setup(t, files) {
   git(fake, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
   git(fake, 'clone', '-q', 'origin.git', 'main');
   writeFileSync(join(main, 'a.txt'), 'main\n');
+  if (lists) {
+    writeFileSync(join(main, '.gitattributes'), 'list.md merge=union\n');
+    writeFileSync(join(main, 'list.md'), 'base\n');
+  }
   git(main, 'add', '-A');
   git(main, 'commit', '-qm', 'first');
   git(main, 'push', '-q', 'origin', 'HEAD:main');
@@ -115,6 +119,15 @@ test('land ends by naming again the figures the run found near their limits, whe
     assert.equal(out.at(-1), near, r.stdout);
     s.tidy();
   }
+});
+
+test('land takes two PRs that only add to a list merged by union, which GitHub calls a clash', { skip }, (t) => {
+  const s = setup(t, [['list.md', 'base\none\n'], ['list.md', 'base\ntwo\n']], { lists: true }), r = s.run();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(s.git(join(s.fake, 'origin.git'), 'show', 'main:list.md'), 'base\none\ntwo');
+  assert.deepEqual(s.log(), ['Title 2 (#2)', 'Title 1 (#1)', 'first']);
+  assert.match(r.stdout, /main is exactly what was tested/);
+  s.tidy();
 });
 
 test('land says what went in when GitHub fails between two merges', { skip }, (t) => {

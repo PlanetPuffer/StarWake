@@ -1,0 +1,2 @@
+# Lists that every PR only adds to: a local merge keeps both sides' lines (scripts/lists.sh). Never for code.
+docs/backlog.md merge=union

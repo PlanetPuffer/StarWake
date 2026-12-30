@@ -37,6 +37,7 @@ when the way of working changes (edit it in a PR like any other file).
   (`scripts/remote.mjs`). A landing's suite goes first, and all measurements share eight machines, four to a run: it says what it
   waits for, up to 20 minutes, so run it in the background. The figures are the same as here.
   Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
+- `npm run bands -- --branch <b>`: all difficulty bands on GitHub (in the background).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (`-- --list` names the scenarios, `scripts/shot-scenarios.mjs` holds them)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`

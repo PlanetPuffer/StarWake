@@ -15,7 +15,11 @@ const GH = `#!/usr/bin/env bash
 set -e
 case "$1 $2" in
   "auth token") echo token ;;
-  "pr view") case "$*" in *"--json title"*) cat "$FAKE/title" 2>/dev/null || echo "The PR's title" ;; *) cat "$FAKE/pr" ;; esac ;;
+  "pr view") case "$*" in *"--json title"*) cat "$FAKE/title" 2>/dev/null || echo "The PR's title" ;; *)
+    # A branch that holds main no longer clashes, as GitHub would find.
+    if [ -e "$FAKE/lists" ] && git -C "$FAKE/origin.git" merge-base --is-ancestor main feature 2>/dev/null; then
+      awk -F'\t' -v OFS='\t' -v h="$(git -C "$FAKE/origin.git" rev-parse feature)" '{$2="MERGEABLE";$4=h}1' "$FAKE/pr"
+    else cat "$FAKE/pr"; fi ;; esac ;;
   "pr merge")
     echo "$@" >> "$FAKE/merged"
     [ -z "$FAKE_MERGE_FAILS" ] || exit 1
@@ -29,7 +33,7 @@ esac
 `;
 
 /** origin, a main checkout and a worktree on `feature` one commit ahead; `pr` is what gh says of PR 7. */
-function setup(t, { state = 'OPEN', mergeable = 'MERGEABLE', head, base = 'main' } = {}) {
+function setup(t, { state = 'OPEN', mergeable = 'MERGEABLE', head, base = 'main', lists } = {}) {
   const fake = mkdtempSync(join(tmpdir(), 'starwake-merge-'));
   t.after(() => rmSync(fake, { recursive: true, force: true }));
   const git = (dir, ...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
@@ -39,6 +43,10 @@ function setup(t, { state = 'OPEN', mergeable = 'MERGEABLE', head, base = 'main'
   git(fake, 'clone', '-q', 'origin.git', 'main');
   writeFileSync(join(main, 'package.json'), '{"scripts":{"build":"node -e \\"require(\'fs\').writeFileSync(\'built\',\'\')\\""}}');
   writeFileSync(join(main, '.gitignore'), 'built\n');
+  if (lists) {
+    writeFileSync(join(main, '.gitattributes'), 'list.md merge=union\n');
+    writeFileSync(join(main, 'list.md'), 'base\n');
+  }
   git(main, 'add', '-A');
   git(main, 'commit', '-qm', 'first');
   git(main, 'push', '-q', 'origin', 'HEAD:main');
@@ -46,6 +54,14 @@ function setup(t, { state = 'OPEN', mergeable = 'MERGEABLE', head, base = 'main'
   writeFileSync(join(tree, 'new.txt'), 'x\n');
   git(tree, 'add', '-A');
   git(tree, 'commit', '-qm', 'work');
+  if (lists) {
+    writeFileSync(join(fake, 'lists'), '');
+    writeFileSync(join(tree, 'list.md'), 'base\ntheirs\n');
+    git(tree, 'commit', '-qam', 'their line');
+    writeFileSync(join(main, 'list.md'), 'base\nmain\n');
+    git(main, 'commit', '-qam', 'main line');
+    git(main, 'push', '-q', 'origin', 'main');
+  }
   git(tree, 'push', '-q', 'origin', 'feature');
   writeFileSync(join(fake, 'pr'), [state, mergeable, 'feature', head ?? git(tree, 'rev-parse', 'HEAD'), base].join('\t') + '\n');
   mkdirSync(join(fake, 'bin'));
@@ -94,6 +110,18 @@ test('merge-pr --dry says what it would do and does none of it', { skip }, (t) =
   assert.equal(r.status, 0, r.stderr);
   for (const step of [/squash/, /pull/, /build/, /remove the worktree/, /delete branch feature/]) assert.match(r.stdout, step);
   s.untouched();
+});
+
+test('merge-pr merges main into a PR that GitHub calls a clash only over a union list, then squashes it', { skip }, (t) => {
+  const s = setup(t, { mergeable: 'CONFLICTING', lists: true });
+  const dry = s.run(['7', '--dry']);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /merge main into feature/);
+  s.untouched();
+  const r = s.run(['7'], { LAND_WAIT: '0' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(s.git(s.main, 'show', 'HEAD:list.md'), 'base\nmain\ntheirs');
+  assert.ok(!existsSync(s.tree));
 });
 
 test('merge-pr squashes, pulls, builds and removes the worktree and both branches', { skip }, (t) => {
