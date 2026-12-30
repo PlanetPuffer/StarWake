@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, changedKeys, namingTests, passedOver, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun, walkerTests, exportsOf } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, changedKeys, namingTests, passedOver, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun, walkerTests, exportsOf, readChanged } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -312,4 +312,28 @@ test('the tests that name a boss, role or item the PR changes run first, a compa
   assert.deepEqual(namingTests({ ...many, 'tests/fort.test.js': "'stormfort'" }, ['carrier', 'stormfort']), ['tests/fort.test.js'], 'a name most tests use tells nothing');
   assert.deepEqual(passedOver({ ...many, 'tests/fort.test.js': "'stormfort'" }, ['carrier', 'stormfort']), ['carrier: named by 41 test files, too many to list'], 'and says so');
   assert.equal(named('compares', Array.from({ length: 90 }, (_, i) => `tests/quitelongname${i}.test.js`), 6).length, 6);
+});
+
+test('the tests that import what the PR changed, its body or a function of its file that it calls, run first: the quick before the longer, then the rarer (#730)', () => {
+  const was = ['function odds(k) {', '  return k;', '}', 'export function cards(k) {', '  return odds(k);', '}', 'export function deal(n) {', '  return n;', '}', 'export function idle(o) {', '  return o.odds(1);', '}'];
+  const is = was.map((l) => (l === '  return k;' ? '  return k + 1;' : l === '  return n;' ? '  return n + 1;' : l));
+  const changes = parseDiff(diff('src/sim/run.js', '2', '2', '-  return k;', '+  return k + 1;'))
+    .concat(parseDiff(diff('src/sim/run.js', '8', '8', '-  return n;', '+  return n + 1;')));
+  const read = (names) => `import { ${names} } from '../src/sim/run.js';`;
+  const sources = {
+    'tests/long.test.js': read('deal'), 'tests/called.test.js': read('cards'), 'tests/own.test.js': read('deal'), 'tests/also.test.js': read('deal'),
+    'tests/rare.test.js': read('cards as c'), 'tests/method.test.js': read('idle'), 'tests/far.test.js': "import '../src/sim/run.js';",
+  };
+  const times = { 'tests/long.test.js': 30, 'tests/called.test.js': 2, 'tests/own.test.js': 5, 'tests/also.test.js': 6, 'tests/rare.test.js': 4, 'tests/method.test.js': 1, 'tests/far.test.js': 1 };
+  // own, also: the changed body itself; rare, called: through `odds`, which only they two read; `o.odds()` is another's
+  const got = readChanged(sources, { 'src/sim/run.js': was.join('\n') }, { 'src/sim/run.js': is.join('\n') }, changes, times);
+  assert.deepEqual(got, ['tests/own.test.js', 'tests/also.test.js', 'tests/called.test.js', 'tests/rare.test.js', 'tests/long.test.js']);
+  const all = relatedTests(sources, ['src/sim/run.js'], ['tests/far.test.js'], times, [], [], ['tests/method.test.js'], got);
+  assert.deepEqual(all.run, ['tests/far.test.js', ...got, 'tests/method.test.js']);
+});
+
+test('the tests that read what changed may be begun for a while past the time', async () => {
+  let clock = 0;
+  const ran = await runWithin(['a', 'b', 'c', 'd', 'e'], (f) => { clock += 1; return f; }, { slots: 1, until: 2, over: { files: ['a', 'b', 'c', 'd'], ms: 1 }, now: () => clock });
+  assert.deepEqual(ran, { results: ['a', 'b', 'c'], left: ['d', 'e'] });
 });

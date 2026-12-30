@@ -511,7 +511,7 @@ whole. Each tool's own header says more.
   A PR that lays a planet's surface out anew runs every test file that makes one (`surfaceTests`, found by what they build): the
   quick ones here (some 130 to 140, eight minutes); the slow ones (some 40 to 50) are named, its timing tests too, to run here.
   Past twelve files `--slow` runs none and says so: the whole suite (`npm run test:queue -- --remote`, in the PR's checkout) is sooner done.
-- `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
+- `npm run remote -- testfiles --branch <b> -- <name or tests/<name>.test.js> [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
 - `npm run bands -- [--branch <b>]`: the curve harness's band files (`tests/curve*.test.js`, `bloomspace`,
   `territorywaves`, found by name; not the base, brood, front, ground or Switchblade bands) on GitHub for a pushed branch, in four sets of about the same time; at the end each set's passes and

@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { HEAP, MAX_LINES, enqueue, finish, isLive, isPerf, parseEvents, partition, quickFiles, setChild, summaryLines, ticketsAhead } from '../scripts/test-queue-lib.mjs';
+import { HEAP, MAX_LINES, enqueue, finish, isLive, isPerf, parseEvents, partition, quickFiles, setChild, startedOf, summaryLines, ticketsAhead } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const temp = (t) => {
@@ -186,4 +186,30 @@ test('--quick still fails for a new file that fails in time', (t) => {
   const r = quick(t, 'export const a = 1;', '.', 60000, { files: { 'bad.test.js': 'require("node:test")("broken", () => { throw new Error("no"); });' } });
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /^FAIL broken/m);
+});
+
+test('a ticket is live only if its process started when the ticket says: an id used again is another process', (t) => {
+  const env = (pid, start) => ({ pidAlive: (p) => p === pid, startedOf: () => start, bootedAt: 0 });
+  const ticket = { pid: 7, at: 1, started: 'Sun Dec 27 10:00:00 2026' };
+  assert.equal(isLive(ticket, env(7, 'Sun Dec 27 10:00:01 2026')), true); // Linux counts it from the boot: a second either way
+  assert.equal(isLive(ticket, env(7, 'Wed Dec 30 09:00:00 2026')), false);
+  assert.equal(isLive(ticket, env(7, null)), true, 'ps says nothing: as before');
+  assert.equal(isLive({ pid: 7, at: 1 }, env(7, 'Wed Dec 30 09:00:00 2026')), true, 'a ticket of an older checkout counts as before');
+  assert.equal(isLive({ ...ticket, pid: 3, child: 7, childStarted: ticket.started }, env(7, 'Wed Dec 30 09:00:00 2026')), false);
+  const dir = temp(t), n = enqueue(dir, { pid: process.pid }), path = join(dir, `${String(n).padStart(8, '0')}.json`);
+  setChild(dir, n, process.pid);
+  const kept = JSON.parse(readFileSync(path, 'utf8'));
+  assert.ok(Number.isFinite(Date.parse(kept.started)), kept.started);
+  assert.equal(kept.childStarted, kept.started);
+  assert.equal(ticketsAhead(dir, n + 1, { pidAlive: () => true, bootedAt: 0 }).length, 1, 'the real process, read by ps');
+  writeFileSync(path, JSON.stringify({ ...kept, started: 'Sun Dec 27 10:00:00 2026', child: undefined }));
+  assert.equal(ticketsAhead(dir, n + 1, { pidAlive: () => true, bootedAt: 0 }).length, 0);
+});
+
+test('a start time reads the same whatever the zone and language of who asks', (t) => {
+  const was = { TZ: process.env.TZ, LC_ALL: process.env.LC_ALL };
+  t.after(() => Object.entries(was).forEach(([k, v]) => (v === undefined ? delete process.env[k] : (process.env[k] = v))));
+  const one = startedOf(process.ppid, { fresh: true });
+  Object.assign(process.env, { TZ: 'Asia/Tokyo', LC_ALL: 'fr_FR.UTF-8' });
+  assert.equal(startedOf(process.ppid, { fresh: true }), one);
 });

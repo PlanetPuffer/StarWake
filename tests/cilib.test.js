@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ACCOUNT_JOBS, AT_ONCE, LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, runsWhole, sampled, split, stretches, suiteLine, suiteRun, timesOf, verdictOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
+import { ACCOUNT_JOBS, AT_ONCE, LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, runsWhole, sampled, split, stretches, suiteLine, suiteRun, timesOf, verdictOf, where, grownOf, limitsOf, runsOf, testFileArgs } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -306,4 +306,12 @@ test('a new file of samples is flown in shares by how many runs it asks, each re
   const then = { 'tests/slow.test.js': 20, 'tests/quick.test.js': 10 }, grown = grownOf({ ...then, 'tests/new.test.js': 90, 'tests/plain.test.js': 0 }, then, times);
   assert.deepEqual(pieces(files, times, grown), [1, 2, 3, 4].map((i) => `tests/new.test.js~${i}/4`).concat('tests/plain.test.js', 'tests/slow.test.js~1/1', 'tests/quick.test.js'), '90 runs of 10 s');
   assert.equal(limitsOf(files, times, grown, 1080)('tests/new.test.js~1/4').seconds, 1080, 'only reckoned, so held to the limit of any file');
+});
+
+test('testfiles takes a test file by its bare name, and refuses one that is not there', () => {
+  const has = (f) => ['tests/basebandsships.test.js', 'tests/run.test.js'].includes(f);
+  assert.deepEqual(testFileArgs(['basebandsships', 'tests/run.test.js', '--times', '3', '--only', 'no such file', 'run.test.js'], has),
+    ['tests/basebandsships.test.js', 'tests/run.test.js', '--times', '3', '--only', 'no such file', 'tests/run.test.js']);
+  assert.throws(() => testFileArgs(['basebandsship'], has), /no test file tests\/basebandsship\.test\.js/);
+  assert.throws(() => testFileArgs(['--times', '3'], has), /name a test file/);
 });

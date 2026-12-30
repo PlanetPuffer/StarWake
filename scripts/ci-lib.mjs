@@ -252,6 +252,27 @@ export const REMOTE_USAGE = `usage: npm run remote -- <tool> [--branch <b>] [--w
   --workflow-ref  the branch the workflow is taken from (default: main)
   each "--" starts a set of arguments, run in its own job; with none, one run with no arguments`;
 
+/**
+ * A set of arguments of tests/tools/testfiles.mjs with each test file as its path (`aim` and `aim.test.js` are
+ * `tests/aim.test.js`); throws for a file `has` does not know, or for none.
+ */
+export function testFileArgs(set, has) {
+  const out = [];
+  let files = 0;
+  for (let i = 0; i < set.length; i++) {
+    const word = set[i];
+    if (word === '--times' || word === '--only') out.push(...set.slice(i, i++ + 2));
+    else {
+      const file = word.startsWith('tests/') ? word : `tests/${word.replace(/\.test\.js$/, '')}.test.js`;
+      if (!has(file)) throw new Error(`no test file ${file}`);
+      out.push(file);
+      files += 1;
+    }
+  }
+  if (!files) throw new Error('name a test file');
+  return out;
+}
+
 /** `argv` as `{ tool, branch, workflowRef, sets }`; throws an Error for the user. */
 export function parseRemote(argv) {
   const cut = argv.indexOf('--');
