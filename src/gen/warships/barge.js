@@ -4,7 +4,7 @@
 // and what the sim flies: bargelayout.js. What she is built of: bargeparts.js.
 import { BLACK, GREY, TAU, WHITE, armoured, bars, beam, box, cabin, cable, cutBox, flood, hash, hazard, lights, loft, louvres, mainGun, pipes, placed, rolled, smallGun, tinyGun, truss } from './bargeparts.js';
 import { fuel } from './bargesmall.js';
-import { BANKS, BARRELS, BELLS, BOARDS, CATCH, CELLS, CHUTES, DRUM, DRUMS, FITTINGS, FUEL, HATCH, LIES, RACK, RIBS, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
+import { BANKS, BARRELS, BELLS, BLOCKS, BOARDS, CATCH, CELLS, CHUTES, CUTS, DRUM, DRUMS, FITTINGS, FUEL, HATCH, LIES, RACK, RIBS, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
 
 const CHAMBERS = DRUM.tubes, BORE = LIES[1]; // a drum's chambers, and how far out from its middle they are bored
 
@@ -175,15 +175,16 @@ function* draw(k, rig) {
   for (const s of [-1, 1]) { yield* block(k, s); yield; }
   yield* middle(k);
   yield;
-  for (let i = 0; i < FUEL; i++) { const [x, y, z] = fuelAt(i); k.turned(([a, b, c]) => [a + x, b + y, c + z], () => fuel(k)); }
+  for (let i = 0; i < FUEL; i++) { const [x, y, z] = fuelAt(i); k.turned(([a, b, c]) => [a + x, b + y, c + z], () => fuel(k)); if (i % 16 === 15) yield; }
   yield;
-  BANKS.forEach(({ barrels }, i) => {
+  for (const [i, { barrels }] of BANKS.entries()) {
     rig.act(`bank-${i + 1}`, {}, () => { for (const b of barrels) barrel(k, BARRELS[b], b); });
     rig.act(`bank-${i + 1}`, { when: 'gone' }, () => { for (const b of barrels) burst(k, BARRELS[b], b); });
-  });
-  for (const s of [-1, 1]) rig.act(s < 0 ? 'break-left' : 'break-right', { when: 'gone' }, () => wound(k, s));
-  yield;
+    yield;
+  }
+  for (const s of [-1, 1]) { rig.act(s < 0 ? 'break-left' : 'break-right', { when: 'gone' }, () => wound(k, s)); yield; }
   mast(k);
+  yield;
   rack(k);
   for (const { at: [x, y, z], way: [out] } of CHUTES) k.turned(([a, b, c]) => (out ? [x - out * b, y + out * a, z + c] : [x + a, y + b, z + c]), () => chute(k, out ? 9 : 4)); // (turned to look out along its `way`)
   yield;
@@ -216,7 +217,7 @@ function wound(k, s) {
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 /** Her design, as the Storm Fort's (stormfort.js). Prison grey and pale navy plate, with the gang's black, hazard yellow and rust over it. */
 export const BARGE = freeze({
-  id: 'barge', name: 'Prison barge', unit: UNIT, length: 1030, fittings: FITTINGS, scars: SCARS, pieces: 3, sheds: [0, 1], pieceOf, draw,
+  id: 'barge', name: 'Prison barge', unit: UNIT, length: 1030, fittings: FITTINGS, scars: SCARS, cuts: CUTS, pieces: 9, sheds: BLOCKS, pieceOf, draw,
   look: {
     paints: { body: 0xaab3be, patch: 0x626874, dark: 0x30343c, metal: 0x9a968c, accent: 0xe2a01c, mark: 0xb06a38, primer: 0xb04a24, iron: 0xd2dde6, keen: 0xd8dade, soot: 0x0b0b0d, glass: 0x101820, vein: 0xffcf96, lamp: 0xff7a22, fire: 0xff6a18 },
     fill: 0.55, window: 0.9, lamp: 2.4, flame: { color: 0xff8a3a, long: 260, radius: 90, burn: 0.7 },

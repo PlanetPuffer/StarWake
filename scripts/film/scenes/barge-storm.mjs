@@ -44,27 +44,33 @@ const storming = (place, side) => { meet(place, side); last(); till(place, () =>
 const called = (place, done) => { meet(place, 1, 4); b.phase = 2; b.dmg.hull = b.dmg.hullMax * 0.7; Object.assign(ai.waves, { kind: 'elites', wait: 0 }); till(place, done); };
 
 /** The second of them held on the first's wing, as they keep by each other: both in one picture. */
-const abreast = () => { const [p, q] = elites(); if (!q) return; q.flight.position.lerp(p.flight.position.clone().add(v(26, 4, 6).applyQuaternion(p.flight.quaternion)), 0.15); q.flight.quaternion.slerp(p.flight.quaternion, 0.15); q.flight.velocity.copy(p.flight.velocity); };
+const abreast = () => { const [p, q] = elites(); if (!q) return; q.flight.position.lerp(p.flight.position.clone().add(v(18, 3, 5).applyQuaternion(p.flight.quaternion)), 0.15); q.flight.quaternion.slerp(p.flight.quaternion, 0.15); q.flight.velocity.copy(p.flight.velocity); };
 
-const OFF = [820, 200, -300], ABOVE = [0, STORM.over + 520, -60], WIDE = [620, 60, -420], OVER = [-560, 420, -380];
+/** You on ahead of the first of them: they come straight at you. */
+const before = () => { const [p] = elites(); f.position.copy(p.flight.position).add(v(0, 0, -300).applyQuaternion(p.flight.quaternion)); f.velocity.copy(p.flight.velocity); point(p.flight.position); };
+const smooth = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+
+const OFF = [820, 200, -300], ABOVE = [0, STORM.over + 520, -60], WIDE = [620, 60, -420], OVER = [0, 520, -900];
 
 export const SCENES = {
-  elites: { // beside them, out of the hatch and up out of her yard
-    words: 'HER ELITES: two rogue aces, out of the hatch at the back of her yard', seconds: 5.5, rigid: true, fov: 55,
+  elites: { // before her hatch, in her yard, as the two of them ride out at you; then up with them
+    words: 'HER ELITES: two rogue aces, out of the hatch at the back of her yard', seconds: 3.7, rigid: true, fov: 50,
     set: () => { called(WIDE, () => ai.elites.mode === 'comes'); base = middle(); },
-    fly: on(() => { put(WIDE); base.copy(middle()); }),
-    eye: () => (t < 1.5 ? by(30, 45, 165) : base.clone().add(v(24, 12, -44).applyQuaternion(b.flight.quaternion))), at: () => base,
+    fly: on(() => { put(WIDE); base.lerp(middle(), 0.4); }),
+    eye: () => by(12, 30, 128).lerp(base.clone().add(v(13, -7, -30).applyQuaternion(b.flight.quaternion)), smooth((t - 1) / 0.9)), at: () => base,
   },
-  pair: { // from behind the two of them as they come for you
-    words: 'They fly as a pair, and both come for you', seconds: 6, rigid: true, fov: 52,
+  pair: { // before the two of them, against the dark over her, as they come for you and fire
+    words: 'They fly as a pair, and both come for you', seconds: 6, rigid: true, fov: 50,
     set: () => {
       called(OVER, () => ai.elites.mode === 'rest' && elites().length === 2);
-      for (let k = 0; k < 420; k++) { put(OVER); alone(); sw.advance(1 / 60); } // on their way to you
-      for (let k = 0; k < 60; k++) { put(OVER); alone(); abreast(); sw.advance(1 / 60); }
+      for (let k = 0; k < 300; k++) { put(OVER); alone(); sw.advance(1 / 60); } // on their way to you
+      const [p] = elites();
+      p.flight.quaternion.copy(b.flight.quaternion);
+      for (let k = 0; k < 90; k++) { before(); alone(); abreast(); sw.advance(1 / 60); }
       base = null;
     },
-    fly: on(() => { put(OVER); abreast(); const m = middle(), want = f.position.clone().sub(m).normalize().multiplyScalar(-46).add(v(0, 13, 0)); base ??= want.clone(); base.lerp(want, 0.08); }),
-    eye: () => middle().add(base ?? v(0, 13, 46)), at: () => middle().lerp(f.position, 0.12),
+    fly: on(() => { before(); abreast(); }),
+    eye: () => middle().add(v(3, -11, -22).applyQuaternion(b.flight.quaternion)), at: () => middle(),
   },
   round: { // the last of them down, her next stage begins and the line is out at once
     words: 'Every new stage of hers brings the next round at once', seconds: 6.5, rigid: true, fov: 60, hud: 'comms',
@@ -107,10 +113,10 @@ export const SCENES = {
     fly: on(() => put([340, 0, 290])),
     eye: () => by(440, -170, 40), at: () => by(285, -38, 185),
   },
-  ends: {
-    words: 'Beaten, she comes apart from bow to stern', seconds: 9, rigid: true, fov: 62,
-    set: () => { storming(OFF); b.dmg.hull = 1; if (b.dmg.staying) Object.assign(b.dmg.staying, { marks: [], seal: 0 }); base = by(300, 560, -380); },
-    fly: () => { t += 1 / 60; if (t > 0.4 && b.alive && Math.round(t * 60) % 6 === 0) sim.projectiles.spawn({ pos: by(-180, 250, 100), vel: v(0, -900, 0).applyQuaternion(b.flight.quaternion), damage: 1e5, owner: 'player', by: sim.player.id, life: 1, radius: 2 }); f.velocity.set(0, 0, 0); },
-    eye: () => base, at: () => at(),
+  ends: { // from her side, on the side of the block she has left, in the light
+    words: 'Beaten, she comes apart from bow to stern', seconds: 9, rigid: true, fov: 55,
+    set: () => { storming([-OFF[0], OFF[1], OFF[2]], -1); b.dmg.hull = 1; if (b.dmg.staying) Object.assign(b.dmg.staying, { marks: [], seal: 0 }); base = { eye: by(960, 330, -60), at: by(0, 0, -70) }; },
+    fly: () => { t += 1 / 60; if (t > 0.4 && b.alive && Math.round(t * 60) % 6 === 0) sim.projectiles.spawn({ pos: by(180, 250, 100), vel: v(0, -900, 0).applyQuaternion(b.flight.quaternion), damage: 1e5, owner: 'player', by: sim.player.id, life: 1, radius: 2 }); f.velocity.set(0, 0, 0); },
+    eye: () => base.eye, at: () => base.at,
   },
 };

@@ -322,7 +322,7 @@ function trim(held = null) {
     if (kept.size <= KEPT) return;
     if (key === held || built.users > 0) continue;
     kept.delete(key);
-    for (const g of [built.geometry, built.flames, ...(built.broken ?? []), ...Object.values(built.without ?? {}), ...(built.thrown?.values() ?? [])]) g?.dispose();
+    for (const g of [built.geometry, built.flames, ...(built.broken ?? []), ...(built.lots ?? []).flatMap(({ lost, rest }) => [lost, rest]), ...(built.thrown?.values() ?? [])]) g?.dispose();
   }
 }
 

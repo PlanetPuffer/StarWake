@@ -66,7 +66,7 @@ test('the beam that holds you is drawn from her emitter\'s mouth all the way to 
   }
 });
 
-test('killed by your own shot as she holds you and her scrap flies, she is drawn on to her end in three pieces, and nothing of her fight is left', () => {
+test('killed by your own shot as she holds you and her scrap flies, she is drawn on to her end in nine pieces, and nothing of her fight is left', () => {
   const { sim, scene, boss, on, events, plates, lines } = held();
   assert.ok(plates().visible && lines() > 30 && tractorWarning(sim) !== '');
   Object.assign(boss.dmg, { hull: 1 });
@@ -86,7 +86,7 @@ test('killed by your own shot as she holds you and her scrap flies, she is drawn
   const pieces = [];
   on(FALLS + 1);
   scene.traverse((o) => { if (o.name === 'barge piece') pieces.push(o.position.clone()); });
-  assert.equal(pieces.length, 3);
+  assert.equal(pieces.length, 9, 'bow, middle and stern of each block and of what is between');
   assert.ok(pieces.every((p) => p.toArray().every(Number.isFinite)));
   assert.ok(!events.some((e) => e.type === 'barge'), 'nor a word of hers after');
 });
@@ -171,7 +171,7 @@ test('left behind while she holds you, everything she had drawn goes with the se
   assert.deepEqual(left, []);
 });
 
-test('killed in her storm: she breaks up in turn, bow to stern, in the two pieces she has left; the storm lets go, hurts nobody and is out', () => {
+test('killed in her storm: she breaks up in turn, bow to stern, in the six pieces she has left; the storm lets go, hurts nobody and is out', () => {
   let actors = null;
   const scene = new THREE.Group(), m = meet(V(0, 900, 0), { stage: 4, before: (its) => { actors = createActors(its, scene); } }), { sim, boss } = m, f = sim.player.flight, quiet = controls(sim), booms = [];
   const drawn = (seconds, done) => {
@@ -205,8 +205,22 @@ test('killed in her storm: she breaks up in turn, bow to stern, in the two piece
   m.at = null;
   sim.player.flight.position.copy(inHer(0, 440, 0).add(boss.flight.position)); // where it swirled
   m.hurt = 0;
-  drawn(FALLS + 0.2);
-  assert.equal(seen('barge piece'), 2);
+  /** How far each piece has gone from where it was at the first break, bow, middle and stern. */
+  const places = () => { const its = []; scene.traverse((o) => { if (o.name === 'barge piece' && o.visible) its.push(o.position.clone()); }); return its; };
+  drawn(0.55);
+  assert.equal(seen('barge piece'), 0, 'whole as the first blasts run over her bow');
+  drawn(0.1);
+  const were = places(), still = (now, a, b) => now[a].clone().sub(were[a]).distanceTo(now[b].clone().sub(were[b])); // (she keeps some way on)
+  assert.equal(were.length, 6);
+  const sections = [0, 1, 2].map((n) => were.map((p, i) => [p.clone().sub(at).applyQuaternion(turn).z, i]).sort((a, b) => a[0] - b[0]).slice(2 * n, 2 * n + 2).map(([, i]) => i));
+  drawn(0.8);
+  let now = places();
+  assert.ok(sections[0].every((i) => still(now, i, sections[2][0]) > 8), 'her bow is away');
+  assert.ok(sections[1].every((i) => still(now, i, sections[2][0]) < 0.5), 'her middle still holds to her stern');
+  drawn(1);
+  now = places();
+  assert.ok(sections[1].every((i) => still(now, i, sections[2][0]) > 5), 'then her middle');
+  drawn(FALLS + 0.2 - 2.45);
   const along = booms.filter((e) => e.id === boss.id || e.id === -1).map(z), third = Math.floor(along.length / 3), mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   assert.ok(along.length >= 6 && mean(along.slice(0, third)) < mean(along.slice(-third)) - 250, `${along.map(Math.round)}`);
   drawn(3.5);

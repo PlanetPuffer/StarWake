@@ -266,11 +266,13 @@ export function createWarship(design, { paints = {} } = {}) {
     return { object: piece, at };
   }
 
-  /** The `n`th of the pieces it falls into. */
-  function pieceNo(n) {
-    const { center, radius } = shape.broken[n].boundingSphere;
-    return { ...pieceOn(shape.broken[n], hull.material, center.clone().multiplyScalar(unit)), n, radius: radius * unit, stand: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: stand.scale } };
+  /** Piece `n` of it (or lot `n` of those it can lose), its shape `geometry`. */
+  function pieceOfIt(geometry, n) {
+    const { center, radius } = geometry.boundingSphere;
+    return { ...pieceOn(geometry, hull.material, center.clone().multiplyScalar(unit)), n, radius: radius * unit, stand: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: stand.scale } };
   }
+  /** Whether piece `n` is among those it has lost. */
+  const gone = (n) => shed !== null && design.sheds[shed.n].includes(n);
   /** What burns on piece `p` stands where that does. */
   const rides = (p) => { // (where the whole ship would stand, for this piece to be where it is)
     p.stand.quaternion.copy(p.object.quaternion);
@@ -306,17 +308,17 @@ export function createWarship(design, { paints = {} } = {}) {
       const names = design.fittings.map((f) => f.name);
       for (const m of [hull, flame, ...veiled]) m.visible = false;
       u.uFire.value = 0.03;
-      pieces = shape.broken.map((_, n) => n).filter((n) => n !== shed?.n).map(pieceNo);
+      pieces = shape.broken.map((_, n) => n).filter((n) => !gone(n)).map((n) => pieceOfIt(shape.broken[n], n));
       for (const f of fires) f.mesh = pieces.find((p) => p.n === pieceAt(design, f.at))?.stand ?? f.mesh;
       names.filter((_, i) => design.fittings[i].kind === 'break').forEach(this.hurt);
       return pieces;
     },
-    /** It loses its piece `n` (its design's `sheds`) and fights on: that piece, with its fires, for the caller to place; `gone()`: it is no more. */
+    /** It loses lot `n` of its pieces (its design's `sheds`) and fights on: they as one, with their fires, for the caller to place; `gone()`: it is no more. */
     shed(n) {
-      hull.geometry = shape.without[n];
-      const piece = pieceNo(n);
+      hull.geometry = shape.lots[n].rest;
+      const piece = pieceOfIt(shape.lots[n].lost, n);
       shed = { n, piece };
-      for (const f of fires) if (pieceAt(design, f.at) === n) f.mesh = piece.stand;
+      for (const f of fires) if (gone(pieceAt(design, f.at))) f.mesh = piece.stand;
       return { ...piece, gone() {
         piece.object.removeFromParent();
         for (let i = fires.length - 1; i >= 0; i--) if (fires[i].mesh === piece.stand) fires.splice(i, 1);
@@ -326,7 +328,7 @@ export function createWarship(design, { paints = {} } = {}) {
     hurt(name) {
       const i = sites.findIndex((s) => s.name === name), wound = sites[i]?.wound;
       if (!wound) throw new Error(`the ${design.name} has no ${name} to lose`);
-      if (u.uWound.value[i].w > 0 || (shed && sites[i].kind !== 'break' && pieceAt(design, wound.at) === shed.n)) return;
+      if (u.uWound.value[i].w > 0 || (sites[i].kind !== 'break' && gone(pieceAt(design, wound.at)))) return;
       u.uWound.value[i].set(...wound.at, wound.r);
       if (sites[i].rides) moves.hide(sites[i].rides);
       if (fittings[name]) { fittings[name].gone = true; pose(); }
