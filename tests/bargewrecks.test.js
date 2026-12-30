@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { HANDS, amongPieces, shooter } from './handskit.js';
 import { clearOfWrecks, rogueEnd } from './roguebosskit.js';
 import { DT, controls } from './simkit.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
 import { bossPhase } from '../src/sim/boss.js';
 import { arriving } from '../src/sim/hyperspace.js';
 
@@ -32,7 +33,7 @@ const flown = (seed) => amongPieces(shooter(HANDS.average, seed, { hunts: true, 
 
 test('over the shore she comes ahead of you, off your nose and in view, all of her clear of the wrecks', () => {
   let seen = 0, aside = 0;
-  for (const seed of [...SEEDS, 9, 10, 11, 12]) {
+  for (const seed of [...SEEDS, 9, 10, 11, 12, 32, 63, 123]) {
     const sim = rogueEnd({ seed });
     fly(sim, still, 0.1, (_, boss) => {
       const { position, quaternion } = sim.player.flight, to = boss.flight.position.clone().sub(position), far = to.length(), { x, y, z } = to.applyQuaternion(quaternion.clone().invert());
@@ -43,12 +44,12 @@ test('over the shore she comes ahead of you, off your nose and in view, all of h
       assert.ok(boss.flight.position.length() + boss.radius <= sim.plan.arena, `seed ${seed}: past the edge`);
     });
   }
-  assert.ok(aside >= 11, `off the nose in ${aside} of 12`);
-  assert.ok(seen >= 10, `in view in ${seen} of 12`);
+  assert.ok(aside >= 14, `off the nose in ${aside} of 15`);
+  assert.ok(seen >= 12, `in view in ${seen} of 15`);
 });
 
 for (const alone of [false, true]) test(`no part of her goes through a wreck, and she is always on her way${alone ? ', where there is no shore' : ''}`, (t) => {
-  for (const seed of SEEDS) {
+  for (const seed of [...SEEDS, 24, 54, 56, 58, 570]) { // (the last five once held her still, or had the ring hauled into her)
     let least = Infinity, slow = 0, n = 0;
     const sim = rogueEnd({ seed, alone });
     fly(sim, flown(seed), 75, (s, boss) => {
@@ -88,36 +89,61 @@ test('one who sits among the wrecks is still fought: she comes round to where sh
   assert.ok(harmed >= 7, `${harmed} of 8 harmed`);
 });
 
+test('nobody is out of her reach for good: from the other side of the wrecks she comes round to them', (t) => {
+  for (const [seed, y] of [[1, -950], [3, 950], [5, -950]]) {
+    const sim = rogueEnd({ seed, alone: true }), way = y / 10;
+    let off = 0, near = Infinity, least = Infinity, n = 0;
+    while (!sim.boss || (sim.time < 330 && near > 1000)) {
+      const p = sim.player.flight.position;
+      p.set(p.x * (1 - DT / 8), Math.abs(y - p.y) < 2 ? y : p.y + way * DT, p.z * (1 - DT / 8));
+      Object.assign(sim.player.dmg, { hull: 1e7, hullMax: 1e7 });
+      sim.step(DT, controls(sim, { brake: true }));
+      sim.drainEvents();
+      if (!sim.boss) continue;
+      sim.boss.dmg.hull = sim.boss.dmg.hullMax;
+      if (sim.time < 30) { off = Math.max(off, sim.boss.flight.position.distanceTo(p)); continue; }
+      near = sim.boss.flight.position.distanceTo(p);
+      if (n++ % 12 === 0) least = Math.min(least, clearOfWrecks(sim, sim.boss));
+    }
+    t.diagnostic(`seed ${seed}, at ${y}: ${off.toFixed(0)} off, then ${near.toFixed(0)} after ${sim.time.toFixed(0)} s; ${least.toFixed(0)} from a wreck at the nearest`);
+    assert.ok(off > 1250, `seed ${seed}: never out of it`);
+    assert.ok(near <= 1000, `seed ${seed}: still ${near.toFixed(0)} off`);
+    assert.ok(least > 0, `seed ${seed}: into a wreck`);
+  }
+});
+
 test('the gangs at work leave you alone beside her as they did before her, and no more ships fight at once than ever', () => {
   for (const seed of [1, 2, 3, 4]) {
     const sim = rogueEnd({ seed, alone: true }), states = () => sim.gangs.crews.map((g) => g.state).join(), was = states(), up = new Vector3(0, 780, 0);
     let most = 0, waves = 0;
     fly(sim, (s) => { s.player.flight.position.copy(up); return controls(s, { brake: true }); }, 60, (s, boss) => {
-      const free = s.enemies.filter((e) => e.alive && !e.mount && !e.isBoss && !s.gangs.atWork?.(e));
-      most = Math.max(most, free.filter((e) => e.carrier === boss.id).length);
+      const free = s.enemies.filter((e) => e.alive && (!e.mount || e.riot || e.pair) && !ROLE_STATS[e.role].moored && !e.gang);
+      most = Math.max(most, free.length);
       waves += free.some((e) => e.carrier === boss.id) ? 1 : 0;
     });
     assert.ok(waves > 0, `seed ${seed}: none of hers came`);
-    assert.ok(most <= sim.fieldMax, `seed ${seed}: ${most} of hers of ${sim.fieldMax}`);
+    assert.ok(most <= sim.fieldMax, `seed ${seed}: ${most} of ${sim.fieldMax}`);
     assert.equal(states(), was, `seed ${seed}`);
   }
 });
 
 test('your wing fights her there, and with her down the way out opens', () => {
-  const sim = rogueEnd({ seed: 4 }), hulls = () => [sim.boss, ...sim.boss.parts].reduce((n, p) => n + Math.max(0, p.dmg.hull), 0);
-  let start = null, called = 0;
-  sim.invincible = true;
-  for (let t = 0; t < 60; t += DT) {
-    sim.step(DT, controls(sim));
-    sim.drainEvents();
-    if (sim.boss && start === null) { start = hulls(); sim.callWing(); }
-    called = Math.max(called, sim.wing.length);
+  let harm = 0, sim;
+  for (const seed of [2, 3, 4, 5]) {
+    sim = rogueEnd({ seed });
+    const hulls = () => [sim.boss, ...sim.boss.parts].reduce((n, p) => n + Math.max(0, p.dmg.hull), 0);
+    let start = null;
+    sim.invincible = true;
+    for (let t = 0; t < 50; t += DT) {
+      sim.step(DT, controls(sim)); // you fire at nothing yourself
+      sim.drainEvents();
+      if (sim.boss && start === null) { start = hulls(); assert.ok(sim.callWing().length > 0, 'no wing'); }
+    }
+    harm += start - hulls();
   }
-  assert.ok(called > 0, 'no wing');
-  assert.ok(hulls() < start, 'they did nothing to her');
-  sim.boss.dmg.hull = 1;
-  for (let t = 0; t < 40 && sim.phase === 'boss'; t += DT) { if (sim.boss?.alive && sim.boss.dmg.hull > 1) sim.boss.dmg.hull = 1; sim.step(DT, flown(2)(sim)); sim.drainEvents(); }
-  for (let t = 0; t < 30 && !sim.cleared && !sim.gate; t += DT) { sim.step(DT, controls(sim)); sim.drainEvents(); }
-  assert.ok(sim.phase !== 'boss', 'she never fell');
-  assert.ok(sim.gate || sim.cleared || sim.phase === 'gate', `phase ${sim.phase}`);
+  assert.ok(harm > 0, 'they did nothing to her');
+  for (let t = 0; t < 60 && sim.phase === 'boss'; t += DT) { if (sim.boss?.alive) sim.boss.dmg.hull = Math.min(1, sim.boss.dmg.hull); sim.step(DT, flown(2)(sim)); sim.drainEvents(); }
+  assert.notEqual(sim.phase, 'boss', 'she never fell');
+  for (let t = 0; t < 30 && !sim.cleared && sim.phase !== 'gate'; t += DT) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.ok(sim.cleared || sim.phase === 'gate', `phase ${sim.phase}`);
 });

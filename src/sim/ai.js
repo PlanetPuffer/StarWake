@@ -118,7 +118,7 @@ const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 1
  * past her own length off you, or her prows would come round through you. And how she flies while she turns her bow in on you.
  */
 const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 860, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 220, wide: 250, deck: Object.freeze([250, 160, 500]),
-  among: Object.freeze({ long: 566, wide: 264, over: 320, under: 190, berth: 40, comes: 80 }) }); // (her hull's own sizes: bargelayout.js; the hanging drum lowest, her masts highest)
+  among: Object.freeze({ long: 566, wide: 264, over: 320, under: 190, berth: 40, comes: 60 }) }); // (her hull's own sizes: bargelayout.js; the hanging drum lowest, her masts highest)
 const BARGE_TURN_IN = Object.freeze({ speed: 14, heel: 0.05 });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it

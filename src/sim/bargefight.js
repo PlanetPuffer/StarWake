@@ -21,7 +21,7 @@ import { createRockets, screwOn, stepRockets } from './bargerockets.js';
 import { createCourse } from './course.js';
 import { STEER_GAIN, forwardOf, rightOf } from './flight.js';
 import { barrel, pivotPoint, turnPivot } from './pivots.js';
-import { clearOfPieces } from './wreckcourse.js';
+import { clearOfPieces, wayClear } from './wreckcourse.js';
 
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -50,7 +50,7 @@ export const SCRAP = Object.freeze({ first: 9, every: Object.freeze([8, 7, 6.5, 
  */
 export const TURNS_IN = Object.freeze({ first: 6, every: 20, soon: 5, round: 20, long: 7, again: 6, blasts: 1, steep: 0.4, near: 380, far: 1250, keeps: 0.7, clear: 110, spare: 80, on: 100, parked: 35, stands: 3.5 });
 /** To bring her emitter round to one her own hull is between, she leans as far as clears it: the nearest of these to how she lies, and `past` it, looked for `every` seconds, at so many radians a second. */
-export const LEANS = Object.freeze({ tries: Object.freeze([0, 6, 12, 18, 24, 30, 36, 42].flatMap((d) => (d ? [d * DEG, -d * DEG] : [0]))), past: 2 * DEG, every: 0.5, rate: 9 * DEG });
+export const LEANS = Object.freeze({ tries: Object.freeze([0, 6, 12, 18, 24, 30, 36, 42].flatMap((d) => (d ? [d * DEG, -d * DEG] : [0]))), past: 2 * DEG, every: 0.5, rate: 9 * DEG, room: 150 });
 
 export const createBarge = () => ({
   course: createCourse(),
@@ -94,6 +94,11 @@ function leanFor(ship, at) {
   return best;
 }
 
+/** Whether she has room to lie over here: among great pieces the ways she flies are clear for her level, and over she is wider and stands higher and lower. */
+function roomToLean({ flight: { position, quaternion } }, sim, { among }) {
+  return !sim.greatPieces?.length || wayClear(sim, among, position, _b.copy(position).add(forwardOf(quaternion, _a)), LEANS.room);
+}
+
 /** Her controls this step: her legs past you, and every so often a turn in, bow on, for her scrap guns; leaning so that her emitter sees over her side. */
 export function barge(ship, sim, dt, { ROLE_STATS, curveAhead, flyCourse, readTurn, target, throttleFor, uprightHelm, visible }) {
   const { ai } = ship, { flight, turnsIn } = ROLE_STATS.barge, you = target(sim);
@@ -123,7 +128,7 @@ export function barge(ship, sim, dt, { ROLE_STATS, curveAhead, flyCourse, readTu
   const c = turnIn.left > 0
     ? { ...uprightHelm(ship, sim, bowTo(ship, you, ai.read.get(sim.player.id)?.turn, flight.yawRate, curveAhead), flight, turnsIn.heel), throttle: throttleFor(ship.flight, flight, turnsIn.speed), boost: false, fire: false }
     : flyCourse(ship, sim, dt);
-  return lie(ship, sim, dt, c, flight);
+  return lie(ship, sim, dt, c, flight, ROLE_STATS.barge.course);
 }
 
 /** Whether she has room to come round, `spare` more than she needs: see TURNS_IN. */
@@ -173,14 +178,14 @@ function bowTo(ship, f, turn, most, curveAhead) {
 }
 
 /** Her helm's controls `c` with her roll her own: over by what lets her emitter see its mark, level again without one, steady while her broadside is on. */
-function lie(ship, sim, dt, c, flight) {
+function lie(ship, sim, dt, c, flight, course) {
   const { ai } = ship, { grip: beam } = ai, who = beam.held ?? beam.who, q = ship.flight.quaternion;
   const lean = Math.asin(clamp(rightOf(q, _right).y, -1, 1));
   ai.lean = lean;
   ai.look -= dt;
   if (ai.look <= 0) {
     ai.look = LEANS.every;
-    const found = who?.alive && works(emitterOf(ship)) ? leanFor(ship, who.flight.position) : null;
+    const found = who?.alive && works(emitterOf(ship)) && roomToLean(ship, sim, course) ? leanFor(ship, who.flight.position) : null;
     ai.wants = found ?? 0;
     ai.comes = found !== null;
   }

@@ -5,7 +5,7 @@ Spec: `docs/superpowers/specs/2026-12-29-prison-barge-design.md` (8, 9.5), `docs
 1. **The deal.** `roguecard.js ROGUE_BOSS`; `run.js offerRogues` puts her on the card, always; no draw of a usual boss there. Not in `bossPool` or `BOSS_DRAW`. She counts as a boss downed.
    Her page says where she is met; the debug key's rogue space brings her. Tests: `roguecard`, `encounters`, `bosspay`; `rogueruns.mjs --base`: only that card's boss differs.
 2. **Her way among the wrecks.** 9 in 100 places at the wrecks' own level hold her whole; 50 to 70 at 350 to 700 over or under. So she goes from
-   berth to berth (`wreckcourse.js`): places, over the wrecks, under them and between, where the whole of her can come round, each reached by a straight way clear all along. She
+   berth to berth (`wreckcourse.js`): places, over the wrecks, under them and between, where the whole of her can come round, each reached by a straight way clear all along, all of them hanging together (some past the edge). She
    arrives at one, in view if one is; under their shore's sky you level off with one ahead. One who sits before her bow she waits for, then comes on slowly.
 
 3. **Her waves there.** The wall goes round a great piece, not through; the elites are led as any rogue is. The gangs left in peace work on; the most ships in a fight stays.

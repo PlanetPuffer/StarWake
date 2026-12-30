@@ -27,7 +27,8 @@ export const armedAs = (level) => mergeLoadout({ primary: { id: 'pulse', level }
 
 /** How far the hull of `boss` is from the nearest great piece or the hauler (below 0: into it), or `most` if farther. */
 export function clearOfWrecks(sim, boss, most = 200) {
-  let least = most;
+  const hauler = sim.gangs?.bulk;
+  let least = hauler?.alive ? Math.min(most, shipGap(boss, hauler.flight.position, 1, hauler.radius + most) - hauler.radius) : most;
   for (const p of sim.greatPieces) {
     if (p.pos.distanceTo(boss.flight.position) > p.reach + boss.radius + most) continue;
     for (const s of p.spheres) least = Math.min(least, shipGap(boss, s.pos, 1, s.radius + least) - s.radius);

@@ -1,7 +1,7 @@
 // One sector's simulation: player, enemies, bolts, asteroids, wreck hulks and big bodies, and in a run the
 // sector's waves, its boss and its warp gate. Pure logic — no DOM, WebGL or audio. The view reads state and
 // drains events.
-import { berthsOf, clearOfPieces } from './wreckcourse.js';
+import { berthsOf } from './wreckcourse.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, shellOf, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
@@ -2407,6 +2407,8 @@ export function createSim({
     rebuildObstacleGrid();
   }
   if (!trapped) placeHostile();
+  const lanes = greatPieces.length > 0 && !terrain && ROLE_STATS[sector?.boss]?.course?.among;
+  if (lanes) berthsOf(sim, lanes); // laid out while it loads, not as she comes
   if (stage === 'orbit') enterOrbit();
   else if (straightDown) openStraightDown();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
@@ -5693,7 +5695,7 @@ export function createSim({
         return near.some((o) => o.alive && obstacleHit(a, b, o, 0) !== null) || sim.solidHulls.some((h) => shipHit(h, a, b, 0, 1) !== null);
       },
       foes: () => foesOf('enemy', 'rogue'),
-      blocked: (at, reach) => sim.solidHulls.some((h) => hullGap(h, at) < reach) || (Boolean(sim.boss?.hull) && hullGap(sim.boss, at) < reach),
+      blocked: (at, reach) => sim.solidHulls.some((h) => hullGap(h, at) < reach),
       drop(p) { p.alive = true; p.hp = p.hpMax; gridMoved = true; },
       moved() { gridMoved = true; },
       leave(ship, jumps = true) {
@@ -6098,8 +6100,8 @@ export function createSim({
       const d = b.distanceTo(position), { x, y, z } = _v.copy(b).sub(position).applyQuaternion(back), side = Math.abs(x) / Math.max(1, -z), up = Math.abs(y) / Math.max(1, -z);
       return (z > 0 ? 4 + z / d : Math.min(4, Math.max(up, side / VIEW_WIDER))) + (Math.hypot(side, up) < least ? 1 : 0) + Math.max(0, near - d) / 25 + Math.max(0, d - far) / 300;
     };
-    const by = berthsOf(sim, among).map((b) => [cost(b), b]).sort((a, b) => a[0] - b[0]);
-    return (by.find(([, b]) => clearOfPieces(sim, among, among.long + among.comes, b.x, b.y, b.z)) ?? by[0])[1].clone(); // (the hauler and the ring on tow may lie in one)
+    const by = berthsOf(sim, among).filter((b) => b.length() <= plan.arena - among.long).map((b) => [cost(b), b]).sort((a, b) => a[0] - b[0]);
+    return by[0][1].clone();
   }
 
   /**
