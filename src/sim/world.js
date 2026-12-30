@@ -154,7 +154,7 @@ import { bountyFor } from './twists.js';
 import { createCloseCalls } from './closecall.js';
 import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } from './spaceevents.js';
 import { BOLT, BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inBolt, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
-import { SKIMMER_SHOAL, DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, ROGUE_CAP, WARDENS_FROM, WARDEN_ODDS, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
+import { SKIMMER_SHOAL, DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, ROGUE_PAY, SHORE_CAP, WARDENS_FROM, WARDEN_ODDS, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { KITS, gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
 import { DUEL, duelists, halfWave } from './duel.js';
@@ -7110,7 +7110,8 @@ export function createSim({
     const points = ship.raider ? Math.round(POINTS[ship.role] * ship.raider.paysShare) : ship.woken
       ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
       : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
-    return Math.round(finale && !cruiserDue && ship.wave === waves.length - 1 ? points * FINALE_PAY : points); // a cruiser's has none of the ships that share is for
+    const share = plan.litter && Number.isInteger(ship.wave) ? ROGUE_PAY : 1; // (the crews' ships, of no wave, pay in full)
+    return Math.round(share * points * (finale && !cruiserDue && ship.wave === waves.length - 1 ? FINALE_PAY : 1)); // a cruiser's has none of the ships that share is for
   }
 
   /**
@@ -12102,6 +12103,10 @@ export function createSim({
       raided = true;
       emit({ type: 'rogueRaid' });
     }
+    if (next.watch && group.length > 0 && !sim.said.includes('watch')) {
+      sim.said.push('watch');
+      saySpace('Gunboats, a whole watch of them, out of the wrecks together.');
+    }
     if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver, ...(next.huntsFor && { hunts: true }) });
     if (lead) emit({ type: 'eliteArrive', role: next.role });
     for (const e of group) if (e.ace) emit({ type: 'aceArrive', id: e.id, name: e.ace, role: e.role });
@@ -12751,7 +12756,7 @@ export function createSim({
       return;
     }
     nextFlier ??= asGrazers(pickRole(rng, fliers), grazerRng);
-    if (sim.shoreWaves && nextFlier in ROGUE_CAP && fliersUp(nextFlier) >= ROGUE_CAP[nextFlier]) nextFlier = 'dart'; // no more of the heavy ones up than a wave of theirs in space has (the last wave aside), or they gather over whoever fells none
+    if (sim.shoreWaves && nextFlier in SHORE_CAP && fliersUp(nextFlier) >= SHORE_CAP[nextFlier]) nextFlier = 'dart'; // no more of the heavy ones up than a wave of theirs in space has (the last wave aside), or they gather over whoever fells none
     if (!mayCome(nextFlier)) nextFlier = 'skimmer';
     const turns = nextFlier === 'grazer' ? 2 : 1; // a pair stands for two groups of one
     const field = sim.airfield;

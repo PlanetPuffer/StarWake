@@ -449,14 +449,17 @@ const CREATURES = {
 
 /**
  * The rogues' space (gen/roguespace.js): only what they fly themselves, each from the sector that first has it, and a Reaver
- * with a raid of theirs. Gunboats are what makes it hard: a dart or a strafer hits little among the wrecks. Its waves are
- * ROGUE_WEIGHT the size of others', of up to two gunboats each: about as hard as with a navy's mix, and all rogues.
+ * with a raid of theirs. Its waves are ROGUE_WEIGHT the size of others'. Gunboats are what makes it hard, a dart or a strafer
+ * hits little among the wrecks, but those of two or three at once hurt only a slower pilot: a good one has each down before the next bears.
  */
 const ROGUE_MIX = Object.freeze([['dart', 0.3], ['strafer', 0.3], ['gunboat', 0.4]]);
 const ROGUE_WEIGHT = 1.25;
-export const ROGUE_CAP = Object.freeze({ gunboat: 2 });
-const WATCH_ODDS = 0;
-const WATCH_SIZE = 4;
+/** So with these odds one of its waves (the one before a raid's) opens on a whole watch of `guns` gunboats, out of the wrecks in pairs, each on the last one's heels. */
+export const ROGUE_WATCH = Object.freeze({ odds: 0.4, guns: 7 });
+/** What each kill of its waves pays, as a share of its points: they come straight at you and fall fast, where another sector's have to be hunted. Their bounties are whole. */
+export const ROGUE_PAY = 0.45;
+/** The most of theirs that are up at once over the Breaking Shore, by role. */
+export const SHORE_CAP = Object.freeze({ gunboat: 2 });
 
 /** Past CURVE_TOP a sector's mix carries its rise: the creatures' shares grow this much of themselves a sector… */
 const CREATURE_STEP = 0.05;
@@ -845,12 +848,13 @@ export function planWaves(rng, s, environment = null, {
   const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');
   for (let w = 0; w < total; w++) {
     const elite = w === eliteWave;
-    const groups = planWave(rng, roles, elite ? Math.round(ELITE_SHARE * sizes[w]) : sizes[w], bloom ? 'skimmer' : 'dart', shoals, environment === 'rogue' ? ROGUE_CAP : WAVE_CAP);
+    const groups = planWave(rng, roles, elite ? Math.round(ELITE_SHARE * sizes[w]) : sizes[w], bloom ? 'skimmer' : 'dart', shoals);
     const clumped = bloom ? groups.map((g, i) => (i > 0 && clumps.chance(CLUMP_ODDS) ? { ...g, clump: true } : g)) : groups;
     waves.push(elite ? clumped.map((g) => ({ ...g, elite: true })) : clumped);
   }
-  if (environment === 'rogue' && total > 1 && rng.fork('watch').chance(WATCH_ODDS)) {
-    waves[total / 2 - 1].unshift({ role: 'gunboat', count: WATCH_SIZE, watch: true });
+  if (environment === 'rogue' && total > 1 && rng.fork('watch').chance(ROGUE_WATCH.odds)) {
+    const { guns } = ROGUE_WATCH;
+    waves[Math.floor(total / 2) - 1].unshift(...Array.from({ length: Math.ceil(guns / 2) }, (_, i) => ({ role: 'gunboat', count: Math.min(2, guns - 2 * i), watch: true, ...(i > 0 && { clump: true }) })));
   }
   if (twist === 'bounty' && total > 0) {
     const role = ACE_ROLES.find((r) => roles.some(([m, p]) => m === r && p > 0));
