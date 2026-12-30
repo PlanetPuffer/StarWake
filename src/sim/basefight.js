@@ -36,10 +36,10 @@ const FIRST = 20, PODS_FIRST = 1, FLIERS_FIRST = 3; // s: the first dropship aft
 /**
  * With each wave so many raids are sent at the base itself, before the fliers that come for you: how many `groups` at sector
  * `s`, of which kinds, and what each group goes for, in turn. They drop a `load` of shells on it, shared over all of them, from within the `bomb`'s
- * `reach`: a shot brings one down, as a siege gun's. With a trade port that has a level to lose, so many of them (`port`, a share) go for that first. Then they fight as the others do; one that you hit turns on you a while (see ai.js).
+ * `reach`: a shot brings one down, as a siege gun's. With a trade port that has a level to lose, so many of them (`port`, a share) go for that first; with your Garage's vehicles out so many (`cars`) of those at a building go for them. Then they fight as the others do; one that you hit turns on you a while (see ai.js).
  */
 export const RAIDS = Object.freeze({
-  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => (s < 7 ? 7 : Math.max(10, Math.round(0.8 * s))), port: 0.25,
+  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => (s < 7 ? 7 : Math.max(10, Math.round(0.8 * s))), port: 0.25, cars: 0.5,
   bomb: { reach: 300, every: 4, damage: 60, blast: 20, flies: 2.2, lob: 8 },
 });
 export const FALLING = 3;              // s: the tower breaks up in view, then the run is over
@@ -126,8 +126,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   });
   /** Whether something of `job` is there for a raid. */
   const standsFor = (job) => (job === 'gun' ? guns.guns.some((g) => g.ship.alive) : sim.standing.some((s) => s.alive && (s.stand.kind === job || (job === 'building' && s.stand.kind === 'port'))));
-  /** Whether the raid that comes after `job` others goes for the Garage's vehicles, while one is out: every second of those that would go for a building does. The first raids the town, so that they do not draw off all of its raids; none at the tower ever is. */
-  const forCars = (job) => garage !== null && raidAs.jobs[job % raidAs.jobs.length] === 'building' && Math.floor(job / raidAs.jobs.length) % 2 === 1;
+  /** Whether the raid that comes after `job` others goes for the Garage's vehicles, while one is out: so many (`cars`, a share) of those that would go for a building, so that the town is raided all the same. None at the tower is ever drawn off it. */
+  const forCars = (job) => garage !== null && raidAs.jobs[job % raidAs.jobs.length] === 'building' && createRng(seed).fork(`raid ${job} at the vehicles`).chance(raidAs.cars);
   /** What the raid that comes after `job` others will be told to go for, as aimRaid has it. */
   const nextRaidAt = (job, port) => (forCars(job) && garage.prey(stands.tower.flight.position) ? 'vehicles' : port && standsFor('port') ? 'port' : raidAs.jobs.map((_, i) => raidAs.jobs[(job + i) % raidAs.jobs.length]).find(standsFor) ?? 'tower');
   /** What raider `e` goes for: the outpost its group was sent at; the port if its group was sent at that and its top level stands; else the nearest thing of its job that stands, or of the next, the port among the buildings. */

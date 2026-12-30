@@ -409,7 +409,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/baseharm.mjs <bloom|navy> <weak|average|good> <raid|assault|siege> <sector> <seeds, 1-12> [ground|space|both]`: what hurts the pilot in that fight:
   harm a minute by who did it, that of the last 15 s of those shot down, and how each fight ended; for why a hand loses where `basefight.mjs` says how often.
 - `node tests/tools/basewhose.mjs <none,empty,light,mixed,heavy> <raid|assault|siege> <sector> <seeds, 101-116> [ground|both] [satellite's level]`: whose harm falls on what in that fight with
-  nobody flying (guns, wall, tower, the Garage's vehicles, their side) and what of it is mended, a column for each load of the Garage; for why a base holds oftener where `basefight.mjs` says how often.
+  nobody flying (your guns, wall, tower, ships, the Garage's vehicles) and what of it is mended, a column for each load of the Garage; for why a base holds oftener where `basefight.mjs` says how often.
 - `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,
   shot down or landed, crouches and leaps your wall in that fight, and how long it lives; for a change to when they come or their numbers.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and

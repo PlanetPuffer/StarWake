@@ -378,18 +378,30 @@ test('a dropship is over them for so long and no longer, though they are still o
   assert.equal(same.ship.presses, below.baseFight.stands.tower);
 });
 
-test('every second raid that would go for a building is sent at them while they are out, each raider of it at another; the one before it raids the town, and none at the tower is drawn off it', () => {
-  const at = new Map();
-  flyBaseFight({ base: EVERYTHING, size: 'siege', hands: 'away', seconds: 540, watch({ baseFight: { fliers } }) { for (const { raid, raids } of fliers) if (raid && raids?.alive) at.set(raid.job, (at.get(raid.job) ?? new Set()).add(raids)); } });
-  const cars = (job) => [...(at.get(job) ?? [])].map((e) => Boolean(e.ofGarage));
-  assert.deepEqual([0, 2, 3, 4, 7].flatMap(cars).filter(Boolean), []);
-  assert.ok(cars(6).length > 1 && cars(6).every(Boolean), JSON.stringify([...at].map(([job, s]) => [job, ...[...s].map((e) => e.role)])));
+test('of the raids that would go for a building some go for them while they are out, each raider at another, and some for the town, in an assault too; none at the tower does', () => {
+  const at = { cars: 0, town: 0 };
+  for (let seed = 101; seed <= 106; seed++) {
+    const jobs = new Map();
+    flyBaseFight({ base: EVERYTHING, size: 'assault', seed, hands: 'away', seconds: 300, watch({ baseFight: { fliers } }) { for (const { raid, raids } of fliers) if (raid && !raid.far && raids?.alive) jobs.set(raid.job, (jobs.get(raid.job) ?? new Set()).add(raids)); } });
+    const cars = (job) => [...(jobs.get(job) ?? [])].map((e) => Boolean(e.ofGarage));
+    assert.ok(jobs.has(0) && [0, 3, 4].flatMap(cars).every((car) => !car), `seed ${seed}: one at the tower is drawn off it`);
+    if (cars(2).length) at[cars(2).some(Boolean) ? 'cars' : 'town']++;
+  }
+  assert.ok(at.cars > 0 && at.town > 0, JSON.stringify(at));
+});
+
+test('nobody stands back from its post into the way of one that goes by', () => {
+  const s = { sim: baseSim({ seed: 3, base: withGarage() }), events: [] };
+  s.garage = s.sim.baseFight.garage;
+  let near = 0;
+  on(s, 190, undefined, (i) => { if (i % 15 === 0) near += entangled(s.garage).length; });
+  assert.equal(near, 0);
 });
 
 test('a raider leaves one of them alone that turns home', () => {
   let on = null, after = null;
-  flyBaseFight({ base: EVERYTHING, size: 'siege', hands: 'away', seconds: 540, watch({ baseFight: { fliers, garage } }) {
-    const e = fliers.find((o) => o.raid?.job === 6 && o.raids?.ofGarage);
+  flyBaseFight({ base: EVERYTHING, size: 'siege', hands: 'away', seconds: 520, watch({ baseFight: { fliers, garage } }) {
+    const e = fliers.find((o) => o.raid?.job % 4 === 2 && o.raids?.ofGarage);
     if (after) return;
     if (on && (!on.e.raid || !on.e.alive)) on = null;
     if (on && !garage.fights(on.car)) after = on.e.raids === on.car ? null : on.e.raids ?? 'none';

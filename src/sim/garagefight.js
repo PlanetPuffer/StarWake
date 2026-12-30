@@ -27,7 +27,7 @@ export const mendsBy = (left, had, without) => (left > (had ? without : 0) ? 'qu
  */
 export const FIRE = Object.freeze({ tank: 1, flaktank: 0.4, siegegun: 0.6, rack: 0.6, shield: 0.5, arcgun: 0.6, greatrockets: 0.4 });
 export const AIR = Object.freeze({ tank: 0.5, flaktank: 1.5, siegegun: 0.5, rack: 0.5, shield: 0.5, arcgun: 0.75, greatrockets: 0.5 });
-export const STOUT = Object.freeze({ light: 1.1, heavy: 0.85 });
+export const STOUT = Object.freeze({ light: 0.8, heavy: 0.6 });
 
 /** What of theirs each goes for, in turn: whom you have hit, who drives or walks, a dropship that is down. */
 const PREY = Object.freeze(['hit', 'foe', 'ship']), NOTHING = Object.freeze([]);
@@ -138,12 +138,18 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     Object.assign(c, { at: 'post', by: 0, to: 0, rests: SHIFTS.every, mended: false });
     c.v.yaw = c.post.yaw + Math.PI;
   }
-  /** At its post one faces as what it fires has it (vehicles.js turns `v.yaw`), and after a hit goes a little back or out again, but not while it stands to fire. */
+  /** `c` as it stands `by` units back from its post. */
+  const shifted = (c, by) => stands(backOff(level, c.post, c.id, by, { ...c.pose }), c.body);
+  /** At its post one faces as what it fires has it (vehicles.js turns `v.yaw`), and after a hit goes a little back or out again, but not while it stands to fire, nor into the way of one that goes by. */
   function hold(c, dt) {
     const { v, pose, ship } = c, leaving = Boolean(c.wish?.sent), firm = !leaving && (v.stands || (c.id === 'siegegun' && ship.ai.out > 0));
     c.rests = Math.max(0, c.rests - dt);
     if (leaving) c.to = 0;
-    else if (!firm && c.rests === 0 && c.by === c.to && sim.time - ship.hurtAt < SHIFTS.hit) { c.to = SHIFTS.by[c.step++ % SHIFTS.by.length]; c.rests = SHIFTS.every; }
+    else if (!firm && c.rests === 0 && c.by === c.to && sim.time - ship.hurtAt < SHIFTS.hit) {
+      const to = SHIFTS.by[c.step++ % SHIFTS.by.length], there = shifted(c, to);
+      if (!cars.some((o) => o !== c && onWay(o) && meets(there, t, o.run, t))) c.to = to;
+      c.rests = SHIFTS.every;
+    }
     const was = c.by, face = leaving || !['siegegun', 'greatrockets', 'shield'].includes(c.id) ? c.post.yaw : null;
     if (!firm && c.by !== c.to) c.by += Math.sign(c.to - c.by) * Math.min(Math.abs(c.to - c.by), SHIFTS.fast * dt);
     if (face !== null) { const off = Math.atan2(Math.sin(face + Math.PI - v.yaw), Math.cos(face + Math.PI - v.yaw)); v.yaw += Math.sign(off) * Math.min(Math.abs(off), TURN * dt); }
@@ -244,12 +250,13 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     }
   }
   const same = (a, b) => a.on === b.on && a.at[0] === b.at[0], occupied = [...stood].filter(([i]) => !cars.some((c) => c.i === i)).map(([, s]) => s); // (the stands of those that are not ready)
-  /** Sends `c` off if its way is laid, it has not begun a salvo, and it meets nobody on it. Whether it goes. */
+  /** Sends `c` off if its way is laid, it has not begun a salvo, and it meets nobody on it; one that is back from its post into that way goes to its post first. Whether it goes. */
   function sends(c) {
     const { wish, v } = c;
     if (!wish.way || (v.salvo && v.salvo.mode !== 'pack') || v.lit > 0) return false;
     const settles = c.at === 'post' ? SETTLES : 0, run = { way: wish.way, body: c.body };
     for (const o of cars) if (o !== c && alive(o) && meets(run, t + settles, o.run, t)) return false;
+    for (const o of cars) if (o !== c && o.at === 'post' && Math.max(o.by, o.to) > 0 && meets(run, t + settles, shifted(o, Math.max(o.by, o.to)), t)) { o.to = 0; return false; }
     c.run = { ...run, leaves: t + settles, arrives: t + settles + wish.way.lasts };
     wish.sent = true;
     return true;
