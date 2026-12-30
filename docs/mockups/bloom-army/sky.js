@@ -1,22 +1,24 @@
 // The Bloom's middle-sized flyers. Each is grown, not built: a few great parts that hang a little apart, held by the light between them, their thick plates lapping
 // to pointed lips and hooked down their edges, that light burning out from under every one; dark cords within, a little steel, an eye that follows you. None has a head, a limb, a wing or a tail, and none needs a ground under it: they fight in space as over a planet.
-// They are middling: some 30 to 37 long, twice a navy's gunboat (FIT: how large each is of what it is drawn at). So their plates are few and thick, their hooks few and stout, their guns stubby.
+// They are small: 11.3 long, 1.2 times a navy's gunboat (FIT: how large each is of what it is drawn at). A piece here less than 2 across is under a pixel at 250 off, and is not drawn.
 // Drawn about its own middle, -z ahead, in parts (rig.js); what moves on each is named at its pose. All places given out (muzzles, eyes) are at its true size.
-import { BONE, DARK, HORN, LIGHT, PLUM, STEEL, coat, hash, mix } from './shellwork.js';
+import { BONE, DARK, HORN, LIGHT, PLUM, STEEL, coat, hash, mix, stuff } from './shellwork.js';
 import * as THREE from 'three';
-import { AMBER, add, cyl } from './beast.js';
+import { ACID, HEART, add, cyl } from './beast.js';
 import { frame, rig } from './rig.js';
 import { orb, rod, tube } from './shells.js';
 
 const { sin, cos, PI, max, min } = Math, DEG = PI / 180;
+// Its shell in two tones, and the bands across it.
+const PALE = stuff(0xcdc4ad, 1), MAGENTA = stuff(0x8a3a68, 1);
 /** How large each stands, of what it is drawn at here. */
-export const FIT = { shutter: 0.5, striker: 0.48, gunner: 0.48 };
+export const FIT = { shutter: 0.201, striker: 0.1333, gunner: 0.1241 };
 /** Where the striker's shot leaves it. */
-export const MUZZLE = [0, 0, -17.6];
+export const MUZZLE = [0, 0, -36.7 * FIT.striker];
 
 // ---------- what they are made of ----------
 /** A sliver along `pts`, `w` wide at its middle and nothing at its ends: light in what is dark, or dark in what is lit. */
-const sliver = (s, pts, w, side, paint, flow = 0.5) => s.horn(pts, [[0.02, 0.02], [w, 0.28], [w * 0.8, 0.28], [0.02, 0.02]], { side, n: 4, rows: 4, paint, tip: null, flow });
+const sliver = (s, pts, w, side, paint, flow = 0.5) => s.horn(pts, [[0.02, 0.02], [w, 0.28], [w * 0.8, 0.28], [0.02, 0.02]], { side, n: 3, rows: 3, paint, tip: null, flow });
 /**
  * One great piece of shell, grown: `S(u, v, lift)` where it lies. Under it burns a light, dark sinews over it; over that lap thick plates, each lifting to a pointed lip that
  * stands over the next, a plum leaf under some of them, and here and there a hook at an edge. `runs` ([[from v, to v, how many]]): which way they lap, `hook` how long a hook
@@ -25,16 +27,15 @@ const sliver = (s, pts, w, side, paint, flow = 0.5) => s.horn(pts, [[0.02, 0.02]
  */
 function shell(s, S, { t = 1.6, nu = 6, nv = 8, runs = [[0, 1, 3]], hook = 3, lift = 1.5, plum = [0, 2], salt = 1, flow = [0, 1], ribs = 3, tips = true } = {}) {
   const way = (P, u = 0.5, v = 0.5) => add(P(u, v, 1), P(u, v, 0), -1), out = way(S), at = (v) => mix(...flow, v), h = (i, j = 0) => hash(i * 7.3 + salt, j + salt * 3.1), norm = (a) => a.map((x) => x / (Math.hypot(...a) || 1)), over = norm(add(S(0.6, 0.5, 0), S(0.4, 0.5, 0), -1));
-  s.plate((u, v) => S(mix(0.05, 0.95, u), mix(0.03, 0.97, v), -0.35), { t: 0.2, nu: nu - 1, nv: Math.round(nv * 0.55), out, flow, paint: LIGHT, rim: DARK });
-  if (ribs) s.plate((u, v) => S(mix(0.02, 0.98, u), mix(0.02, 0.98, v), -t), { t: 0.25, nu, nv, out: out.map((x) => -x), flow, paint: DARK, rim: HORN });
+  s.plate((u, v) => S(mix(0.05, 0.95, u), mix(0.03, 0.97, v), -0.7), { thin: true, nu: nu - 1, nv: Math.round(nv * 0.55), out, flow, paint: LIGHT, rim: DARK });
+  if (ribs) s.plate((u, v) => S(mix(0.02, 0.98, u), mix(0.02, 0.98, v), -t - 0.45), { thin: true, nu, nv, out: out.map((x) => -x), flow, paint: DARK, rim: HORN });
   for (let i = 0; i < ribs; i++) { const v = (i + 0.35 + 0.3 * h(i)) / ribs, w = 0.05 * (h(i, 2) - 0.5); s.horn(list(5, (k) => S(mix(0.03, 0.97, k / 4), v + w * (k - 2), -t - 0.5)), list(5, (k) => [k % 4 ? 0.8 : 0.3, 0.7]), { side: norm(add(S(0.5, 1, 0), S(0.5, 0, 0), -1)), n: 4, rows: nu, paint: HORN, tip: null }); const u = 0.15 + 0.7 * h(i, 3); sliver(s, list(4, (k) => S(u + 0.12 * sin(k * 2 + i), (i + 0.05 + k * 0.3) / ribs, -t - 0.3)), 1.1, over, LIGHT, at((i + 0.5) / ribs)); }
   let n = 0;
   for (const [v0, v1, count] of runs) for (let i = 0; i < count; i++, n++) {
     const a = mix(v0, v1, i / count), step = (v1 - v0) / count, last = i === count - 1, lean = 0.5 * (h(n, 5) - 0.5), thin = [0.05 * h(n, 6), 1 - 0.05 * h(n, 7)], tall = lift * (0.75 + 0.5 * h(n, 8));
     const P = (u, w, up = 0) => { const x = 2 * u - 1, tip = 1 - Math.min(1, Math.abs(x - lean) / (1 + Math.abs(lean))) ** 1.4; const from = i ? 0.24 : 0; return S(mix(...thin, u), a + step * (from + w * ((last ? 0.92 : 0.84) - from + (last ? 0.18 : 0.5) * tip)), tall * w ** 1.6 + 0.8 * max(0, 1 - Math.abs(x)) ** 1.5 * (0.4 + 0.6 * w) + up); }, face = way(P);
-    s.plate((u, w) => P(u, w), { t: t * 0.8, nu, nv: 3, bevel: 0.08, out: face, flow: [at(a), at(a + step)] });
-    if (plum.includes(n)) s.plate((u, w) => P(mix(0.09, 0.93, u), mix(0.62, 1.22 + 0.1 * h(n, 9), w), -t * 0.75 - 0.5 * w), { t: 0.3, nu: 4, nv: 1, bevel: 0.08, out: face, flow: at(a + step), paint: PLUM, rim: PLUM });
-    if (!last || count === 1) sliver(s, list(4, (k) => S(mix(0.12, 0.88, h(n, 21)) + 0.05 * (k - 1.5) * (h(n, 22) - 0.5), a + step * mix(0.75, 1.75, k / 3), 0.1)), 1.3, over, DARK);
+    s.plate((u, w) => P(u, w), { t: t * 0.8, nu, nv: 3, bevel: 0.08, out: face, flow: [at(a), at(a + step)], paint: (u, w) => (plum.includes(n) && w > 0.7 ? MAGENTA : (n + salt) % 2 ? BONE : PALE) });
+    if (plum.includes(n)) s.plate((u, w) => P(mix(0.09, 0.93, u), mix(0.62, 1.22 + 0.1 * h(n, 9), w), -t * 0.75 - 0.5 * w), { thin: true, nu: 4, nv: 1, out: face, flow: at(a + step), paint: PLUM, rim: PLUM });
     if (hook && (tips || !last)) for (const k of [0, 1]) if (h(n, k + 11) < 0.42) {
       const w = 0.55 + 0.4 * h(n, k + 14), q = hook * (1.15 + 0.7 * h(n, k + 17)), p = P(k, w, -0.5), far = norm(add(P(k, w, 1), P(k, w, 0), -1)), on = norm(add(P(k, 1), P(k, 0.7), -1)), side = norm(add(P(k, w), P(k ? 0.8 : 0.2, w), -1)), go = (x, y, z) => p.map((o, m) => o + q * (side[m] * x + far[m] * y + on[m] * z));
       s.horn([go(-0.7, -0.05, -0.7), go(0.08, 0.3, 0.05), go(0.4, 0.4, 0.8), go(0.26, 0.16, 1.7)], [[0.42 * q, 0.2 * q], [0.5 * q, 0.32 * q], [0.28 * q, 0.2 * q], [0.01, 0.01]], { side: far, n: 4, rows: 4, flow: at(a) });
@@ -52,10 +53,10 @@ function trunk(s, a, b, r0, r1 = r0, { lit = 4, n = 10, rows = 5, salt = r0 } = 
 function growth(s, at, way, r, n = 6, salt = r) { const side = Math.abs(way[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0], o = [way[1] * side[2] - way[2] * side[1], way[2] * side[0] - way[0] * side[2], way[0] * side[1] - way[1] * side[0]]; for (let i = 0; i < n; i++) { const g = ((i + 0.6 * hash(i, salt)) / n) * 2 * PI, k = 0.75 + 0.6 * hash(i + 3, salt), p = (q, d) => at.map((x, m) => x + (side[m] * cos(g) + o[m] * sin(g)) * q * r + way[m] * d * r * k); s.horn([p(0.72, -0.5), p(1.22, 0.25), p(0.98, 1.0)], [[0.42 * r, 0.3 * r], [0.32 * r, 0.24 * r], [0.02, 0.02]], { side: way, n: 4, rows: 3, paint: i % 3 === 1 ? PLUM : HORN }); } }
 /** An eye about its own middle, `r` wide, looking -z: a ball of light in two heavy lids and a cowl of shell behind, an uneven slit between them, a dark thread down it. */
 function eye(s, r) {
-  s.plate((u, v) => { const a = PI + (2 * u - 1) * 1.5, e = mix(-1.15, 1.25, v), g = r * (1.2 + 0.1 * (1 - Math.abs(2 * u - 1))); return [sin(a) * cos(e) * g, sin(e) * g, -cos(a) * cos(e) * g]; }, { t: r * 0.12, nu: 6, nv: 4, out: [0, 0, 1] });
-  orb(s, [0, 0, 0], [r, r, r], 0.6, 16, 10);
-  s.horn([[0.1 * r, -0.62 * r, -0.82 * r], [0, 0, -1.03 * r], [-0.08 * r, 0.6 * r, -0.84 * r]], [[0.02, 0.02], [0.17 * r, 0.05 * r], [0.02, 0.02]], { n: 6, rows: 6, paint: DARK, tip: null });
-  for (const [k, q, wide] of [[1, 1.16, 1.0], [-1, 1.12, 0.9]]) for (const [e0, e1, up] of [[0.2, 0.95, 0], [0.62, 1.5, 0.12]]) s.plate((u, v) => { const a = (2 * u - 1) * 1.75 * wide, e = k * (mix(e0, e1, v) + 0.16 * (1 - v) * Math.abs(2 * u - 1) ** 2 * (up ? 0 : -1)), g = r * (q + up * (1 - v)); return [sin(a) * cos(e) * g, sin(e) * g, -cos(a) * cos(e) * g]; }, { t: r * 0.09, nu: 7, nv: 3, out: [0, k, -1] });
+  s.plate((u, v) => { const a = PI + (2 * u - 1) * 1.5, e = mix(-1.15, 1.25, v), g = r * (1.2 + 0.1 * (1 - Math.abs(2 * u - 1))); return [sin(a) * cos(e) * g, sin(e) * g, -cos(a) * cos(e) * g]; }, { t: r * 0.12, nu: 5, nv: 3, out: [0, 0, 1] });
+  orb(s, [0, 0, 0], [r, r, r], 0.6, 12, 7);
+  s.horn([[0.1 * r, -0.62 * r, -0.82 * r], [0, 0, -1.03 * r], [-0.08 * r, 0.6 * r, -0.84 * r]], [[0.02, 0.02], [0.17 * r, 0.05 * r], [0.02, 0.02]], { n: 4, rows: 4, paint: DARK, tip: null });
+  for (const [k, q, wide] of [[1, 1.16, 1.0], [-1, 1.12, 0.9]]) for (const [e0, e1, up] of [[0.2, 0.95, 0], [0.62, 1.5, 0.12]]) s.plate((u, v) => { const a = (2 * u - 1) * 1.75 * wide, e = k * (mix(e0, e1, v) + 0.16 * (1 - v) * Math.abs(2 * u - 1) ** 2 * (up ? 0 : -1)), g = r * (q + up * (1 - v)); return [sin(a) * cos(e) * g, sin(e) * g, -cos(a) * cos(e) * g]; }, { t: r * 0.09, nu: 6, nv: 2, out: [0, k, -1] });
 }
 /** What drives it: a lit throat `r` wide shut by `n` curved blades of shell, the fire out between them, at `at` and facing astern (+z). */
 function iris(s, at, r, n) {
@@ -170,9 +171,9 @@ export const gunnerPose = ({ aim = null, kick = [0, 0, 0], lost = [0, 0, 0], bre
 /** A model of parts whose light may be told by `state`: `charge` (0 to 1) how far it has run up it, `glow` how much it has soaked up, `crack`, `dead`. */
 const flyer = (name, size, parts, drawn, of) => {
   const q = FIT[name], fit = new THREE.Matrix4().makeScale(q, q, q), pose = (state) => drawn({ ...state, ...(state.aim && { aim: state.aim.map((v) => v / q) }) }).map(([id, m]) => [id, fit.clone().multiply(m)]);
-  const look = { size: of, inner: AMBER, second: 0xffc070, fill: 0.22 }, r = rig(name, size, parts, pose, look), skins = new Map(); delete r.ground;
+  const look = { size: of, inner: ACID, second: HEART, fill: 0.22, relief: 2 * q }, r = rig(name, size, parts, pose, look), skins = new Map(); delete r.ground;
   const skin = ({ charge = 0, glow = 0, crack = 0, dead = 0 }) => { const [c, g, d] = [charge, glow, dead].map((x) => Math.round(x * 16) / 16), key = [c, g, d, crack].join(); if (!skins.has(key)) skins.set(key, coat({ ...look, charge: c, beat: (1 + 0.5 * c + 1.5 * g) * (1 - 0.85 * d), fill: 0.22 + 0.25 * g, dead: d * 0.6, crack })); return skins.get(key); };
   return { ...r, origin: true, travel: MOVES[name], pose(state, pieces) { r.pose(state, pieces); const m = skin(state); for (const mesh of pieces.body.children[0].children) mesh.material = m; } };
 };
 const MOVES = { shutter: { open: [0, 1], breathe: [-1, 1] }, striker: { draw: [0, 1], kick: [0, 1], breathe: [-1, 1] }, gunner: { breathe: [-1, 1] } };
-export const SKY = [flyer('shutter', [28, 27, 31], shutterParts, shutterPose, 8), flyer('striker', [15, 17, 36], strikerParts, strikerPose, 7.2), flyer('gunner', [29, 20, 37], gunnerParts, gunnerPose, 7.6)];
+export const SKY = [flyer('shutter', [11, 9, 11.3], shutterParts, shutterPose, 8), flyer('striker', [4.5, 4.4, 11.3], strikerParts, strikerPose, 7.2), flyer('gunner', [8.9, 5.4, 11.3], gunnerParts, gunnerPose, 7.6)];

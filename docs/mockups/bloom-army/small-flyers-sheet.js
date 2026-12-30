@@ -1,23 +1,30 @@
-// The foot of units-sheet-2: the three flyers at their last size, beside your ship, a dart and a navy's gunboat at one scale, close, and 250 off in a fight.
-// It is a sheet of its own because they are shown in space:  npm run round -- docs/mockups/bloom-army/small-flyers-sheet.js docs/mockups/bloom-army, before that of units-sheet-2.js
+// The three flyers (sky.js) at their last size, 1.2 times a navy's gunboat: beside your ship, a Dart and a gunboat at one scale, each close, and each 250 off in a fight with its shots.
+//   npm run round -- docs/mockups/bloom-army/small-flyers-sheet.js <out>      (units-sheet-3.js has the same rows at its foot)
 import { MODELS as ALL } from '../../../scripts/studio/kitmodels.js';
-import { add, facing, less, unit } from './field.js';
-import { SMALL, muzzle } from './small-flyers.js';
+import { ACID, HEART } from './beast.js';
+import { SHOT, shotThing } from './bell-crowd.js';
+import { add, facing, less, rnd, unit } from './field.js';
+import { BURNS, YOU, list, placeOn } from './flight.js';
+import { SKY, gunMouth } from './sky.js';
 
-const GUNBOAT = 'gunboat hegemony', DART = 'dart hegemony', YOU = 'your ship', AMBER = 0xff8a30, HOT = 0xffd8a0, O = [0, 0, 0], { sin, cos } = Math;
-export const MODELS = [...SMALL, ...ALL.filter((m) => m.name === GUNBOAT || m.name === DART)];
-const at = (model, p, yaw, state = {}, more = {}) => ({ model, at: p, yaw, state, ...more });
-const LINE = [[YOU, 29], [DART, 22.3], [GUNBOAT, 12.6], ['small gunner', -0.6], ['small striker', -14.6], ['small shutter', -28.3]].map(([m, x]) => at(m, [-x, 0, 0], 0.95 + Math.PI, { burn: 0 })), side = { eye: [0.6, 5, 106], look: [0.6, 0, 0], fov: 21.5, clear: true };
-const close = (kind, label, eye, state, more = {}) => ({ label, things: [at(`small ${kind}`, O, 0, state)], eye, look: [0, 0, -0.5], fov: 34, ...more });
-// In a fight: it comes at you 250 off, and fires.
-const EYE = [0, 0, 250], turn = facing(unit([0.8, 0.12, 1])), seen = ([x, y, z]) => { const { yaw, pitch } = turn, Y = y * cos(pitch) - z * sin(pitch), Z = y * sin(pitch) + z * cos(pitch); return [x * cos(yaw) + Z * sin(yaw), Y, Z * cos(yaw) - x * sin(yaw)]; };
-const fight = (kind, state, { bolts = [], lights = [], rings = [] } = {}) => ({ label: '', things: [{ model: `small ${kind}`, at: [0, 0, 0], ...turn, state }], eye: EYE, look: [2, -1, 0], fov: 56, zoom: 5, bolts, lights, rings });
-const AIM = [70, -14, 90], RUN = [0, 1, 2].flatMap((i) => Array.from({ length: 4 }, (_, k) => { const from = seen(muzzle(i)), way = unit(less(add(AIM, [6 * i - 6, 4 * (i % 2), 0]), from)); return { at: add(from, way, 7 + i * 5 + k * 17), way }; }));
-export const ROUND = { place: 'space', wide: 1500, rows: [
-  { title: 'The flyers, 1.2 times a gunboat: your ship, a dart, a gunboat, gunner, striker, shutter', height: 270, shots: [{ label: '', things: LINE, ...side }] }, { height: 210, shots: [{ label: '', things: LINE, ...side, outline: true }] },
-  { height: 430, font: 26, shots: [close('gunner', 'Gunner: three guns', [-15, 7, -16], {}), close('striker', 'Striker: one long throat', [-17, 5, -14], { draw: 0.4 }), close('shutter', 'Shutter: three plates that close', [-14, 5, -18], { open: 0.55 })] },
-  { title: 'In a fight, 250 off (a sixth of your screen across)', height: 330, font: 26, shots: [
-    fight('gunner', { kick: [0.6, 0.2, 0.9] }, { bolts: RUN.map((b) => ({ ...b, kind: 'bolt', owner: 'enemy' })), lights: [0, 1, 2].flatMap((i) => [{ at: seen(muzzle(i)), color: HOT, size: 2 }, { at: seen(muzzle(i)), color: AMBER, size: 4 }]) }),
-    fight('striker', { draw: 1, charge: 1 }, { lights: [{ at: seen([0, 0, -6.5]), color: HOT, size: 3 }, { at: seen([0, 0, -7]), color: AMBER, size: 7 }] }),
-    fight('shutter', { open: 1, charge: 0.8 }, { lights: [{ at: seen([0, 0, -3]), color: AMBER, size: 5 }] })] },
-] };
+const GUNBOAT = 'gunboat hegemony', DART = 'dart hegemony', O = [0, 0, 0], place = 'space';
+export const MODELS = [...SKY, SHOT, ...ALL.filter((m) => m.name === GUNBOAT || m.name === DART)];
+const LINE = [[YOU, 29], [DART, 22.3], [GUNBOAT, 12.6], ['gunner', -0.6], ['striker', -14.6], ['shutter', -28.3]].map(([model, x]) => ({ model, at: [-x, 0, 0], yaw: 0.95 + Math.PI, state: { burn: 0 } })), side = { label: '', place, things: LINE, eye: [0.6, 5, 106], look: [0.6, 0, 0], fov: 21.5, clear: true };
+const fires = (things) => things.flatMap(({ model, state }, i) => BURNS[model]?.(i, state) ?? []);
+const close = (model, label, eye, state = {}) => { const things = [{ model, at: O, yaw: 0, state }]; return { label, place, things, eye, look: [0, 0, 0], fov: 32, lights: fires(things) }; };
+// In a fight: it comes on 250 off, seen a seventh of your screen across, and fires past you.
+const EYE = [0, 0, 250], AIM = [75, -16, 90], TURN = facing(unit([0.85, -0.1, 0.75])), bolt = (at, way, scale = 1.5) => ({ ...shotThing(at, way), scale });
+const fight = (model, state, shots = [], lights = [], rings = []) => { const own = { model, at: O, ...TURN, state }, things = [own, ...shots.map(([at, way]) => bolt(at, way))]; return { label: '', place, things, eye: EYE, look: [9, -2, 0], fov: 56, zoom: 7, lights: [...fires([own]), ...shots.map(([at]) => ({ at, color: ACID, size: 4 })), ...lights], rings }; };
+const from = (p) => placeOn({ at: O, ...TURN }, p), run = [0, 1, 2].flatMap((i) => list(4, (k) => { const a = from(gunMouth(i, [0, 0, -60], k % 2 ? 1 : -1)), way = unit(less(add(AIM, [6 * i - 6, 5 * (i % 2), 0]), a)); return [add(a, way, 4 + i * 4 + k * 13), way]; }));
+const MUZZLES = [0, 1, 2].map((i) => from(gunMouth(i, [0, 0, -60], 1))), bore = from([0, 0, -6]), LINEWAY = unit(less(AIM, bore)), slug = add(bore, LINEWAY, 24);
+const back = list(26, (i) => { const g = i * 2.4, r = 0.5 * Math.sqrt((i + 0.5) / 26), way = unit(add(add(LINEWAY, [Math.cos(g) * r, 0, 0]), [0, Math.sin(g) * r, 0])); return [add(O, way, 11 + 17 * rnd(i)), way]; });
+export const ROWS = [
+  { title: 'The flyers as you liked them, small: your ship, Dart, gunboat, gunner, striker, shutter', height: 270, shots: [side] }, { height: 270, shots: [{ ...side, outline: true }] },
+  { height: 470, font: 28, shots: [close('gunner', 'Gunner', [-14.5, 6.5, -15.5]), close('striker', 'Striker', [-16, 5, -12.5], { draw: 0.4 })] },
+  { height: 470, font: 28, shots: [close('shutter', 'Shutter, closed', [-14.5, 6, -17]), close('shutter', 'Shutter, open', [-14.5, 6, -17], { open: 0.8 })] },
+  { title: 'The same three 250 off, firing', height: 330, font: 28, shots: [
+    { ...fight('gunner', { kick: [0.6, 0.2, 0.9] }, run, MUZZLES.flatMap((at) => [{ at, color: ACID, size: 3 }, { at, color: HEART, size: 1.4 }])), label: 'Gunner' },
+    { ...fight('striker', { draw: -0.4, kick: 0.6, charge: 1 }, [], [{ at: bore, color: ACID, size: 6 }, { at: bore, color: HEART, size: 2.6 }, ...list(12, (i) => ({ at: add(slug, LINEWAY, -i * 1.9), color: i ? ACID : HEART, size: 6 - 0.42 * i }))]), label: 'Striker' },
+    { ...fight('shutter', { open: 1, glow: 0.5 }, back, [{ at: from([0, 0, -2]), color: ACID, size: 7 }]), label: 'Shutter throws your fire back' }] },
+];
+export const ROUND = { place, wide: 1500, rows: ROWS };
