@@ -223,3 +223,22 @@ Handed over when `basefight.mjs --by bloom --sizes raid` has an average pilot ov
 2. ~~The soldier without legs, on four walls of plate?~~ It floats *(Owner)*: section 6.
 3. ~~Pods outside the wall only?~~ Yes, only outside *(Owner)*: section 3.
 4. ~~A ship lost near the Crescent flies against you, and is yours to mend after?~~ Yes *(Owner)*: section 5.
+
+## Built
+
+### 1. `bloom-pods`: a raid on the ground
+
+Pods, packs, and skimmers, by `attackBase('fight', 'bloom', 'raid')` and Tab+Delete. No player meets it.
+
+- `sim/basedrops.js` is what a navy lands, out of `sim/basefight.js` with no fight of today moved (`simtrace.mjs`, 35 scenarios the same to the last bit). `sim/basepods.js` answers the fight as it does; `sim/packs.js` drives the soldiers.
+- A pod is out of reach for 9 s, in reach for 5, drills for 3, stands for 1, and lets a soldier out every 0.6 s. The pods of a wave let go 0.7 to 2.4 s apart. An empty shell stays 25 s and sinks at the end of that.
+- Drawn by `gen/shipkit/bloomarmy.js` and `render/bloomarmy.js`, all of one body in one draw: a soldier whole is 2,932 triangles in two parts (the bell turns to its mark, the broken ring hangs level), 242 far off; the nearest 12 within 160 are whole. A pod is its foot and five jaws, 3,800.
+
+What differs from the above:
+
+- The pod's light is acid green, as the soldiers' (the owner: "typical bloom colors"), not amber.
+- An outpost is not told of a landing in its side, and is never gone for (`posts: null`).
+- Its share of the pay is split evenly over the soldiers in a pod; one still aboard is paid with the pod.
+- Skimmers come one at a time, up to the fight's eight, not in shoals: that is for the PR with its other ships.
+- A squadmate's guns do not hit soldiers, as they do not hit a navy's vehicles (`world.js` `enemyFoe`: the ground is yours). Soldiers do shoot at squadmates.
+- An assault and a siege throw until they are built.

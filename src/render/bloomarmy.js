@@ -50,7 +50,7 @@ void main() {
   fragmentShader: `varying vec2 vAt; varying float vLit; uniform vec3 uColor;
 void main() {
   float side = abs(vAt.x), back = max(0.0, vAt.y), front = max(0.0, -vAt.y), core = exp(-side * side * 14.0), glow = exp(-side * side * 4.0) * (1.0 - side);
-  float a = (core * 0.9 + glow * 0.55) * pow(1.0 - back, 1.7) * (1.0 - front * front) * vLit;
+  float a = (core * 0.9 + glow * 0.55) * pow(max(0.0, 1.0 - back), 1.7) * (1.0 - front * front) * vLit;
   gl_FragColor = vec4(mix(uColor, vec3(1.0), 0.75 * core * (1.0 - back)) * a * 1.3, min(1.0, a));
 }`,
 };
