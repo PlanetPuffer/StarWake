@@ -2341,6 +2341,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A Bloom ship other than a flyer that loads a shutter still flashes amber, not acid green.
 
+## Shore fights (shore-fights): a ship resting on what never breaks
+
+- A slow ship with its nose held down into an upward face (up to some 72 degrees steep) now rests there till steered off, where it slid on or off before (`stepAtmosphere`, `held`). Flown on real pieces, 1 or 2 of 60 slow nose-down arrivals with the throttle closed; none at full throttle; all came off by steering up. Bearing only what of the fall goes into the face was tried: a ship in one tested dip stayed there again, and on a flat face it slid little farther.
+- A dart, a strafer or a wingman set by hand in one dip (shore seed 6, sector 8, about -626, 115, -793) keeps aiming down into it and stays; it did before too.
+- Untested: that a breakable thing bears nobody, and a face leaning just under the limit (`BEARS`, 0.3).
+
 ## Small known issues, noted up to 30 December
 
 Seen while checking PRs; none looked at again since. One line each.
