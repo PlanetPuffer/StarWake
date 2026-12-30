@@ -37,7 +37,7 @@ test('by the first one\'s rules else: never the only card, not while a boss is o
 test('no other card of a draw shifts, and a draw without it is the same to the bit', () => {
   let offered = 0;
   for (let seed = 1; seed <= 60; seed++) {
-    const run = { ...createRun(seed, [], 'wayfarer', 'hegemony', {}, 0, [], []), sector: 5 + (seed % 8), route: [seed % 2, 1] };
+    const run = { ...createRun(seed, [], 'wayfarer', 'hegemony', {}, 0, [], []), sector: 5 + (seed % 8), route: [seed % 2, 1], rogueOffered: true };
     const without = routeCards(run, undefined, {}, null, { ...WON, ends: ['hegemony'] });
     routeCards(run, undefined, {}, null, WON).forEach((c, i) => {
       if (!c.mix.story) return assert.deepEqual(c, without[i]);

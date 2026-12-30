@@ -14,7 +14,7 @@ import { capitalOf } from '../sim/yourcapital.js';
 import { battleDesign } from '../sim/battle.js';
 import { battlePay, bossPay } from '../sim/bosspay.js';
 import { FRONT_WORDS, frontPay } from '../sim/fronts.js';
-import { INCURSION_PAY, bloomHeld } from '../sim/territory.js';
+import { INCURSION_PAY, bloomHeld, rogueHeld } from '../sim/territory.js';
 import { BASE_NAME } from '../sim/base.js';
 import { SIZES, attackPay, knownOf, seenSooner } from '../sim/baseattack.js';
 import { scoreText, signedText } from './figures.js';
@@ -119,6 +119,12 @@ function incursionLines(card, aligned) {
   return [{ kind: 'incursion', text: 'BLOOM INCURSION · DANGEROUS' }, { kind: 'reward', text: `REWARD · ${list}` }];
 }
 
+/** Rogue space's lines (roguecard.js) in place of who holds it and its sky: what it is and that it is harder, what is there and who leaves you be, and what it pays over. */
+const ROGUE_LINES = Object.freeze([
+  { kind: 'rogue', text: 'ROGUE SPACE · HARDER THAN MOST' }, { kind: 'environment', text: 'GREAT SHIPS CUT UP FOR SCRAP' },
+  { kind: 'environment', text: 'LET THE CREWS BE AND THEY LET YOU BE' }, { kind: 'reward', text: 'REWARD · A BOUNTY ON EVERY ROGUE' },
+]);
+
 /** What each objective puts at stake (and an escort's or a defend's wing guards), as a card says it. */
 const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER', beacon: 'TENDER', wound: 'LIVING HULL', standoff: 'PEACE', lastwatch: 'LAST BEACON' };
 
@@ -157,7 +163,7 @@ function openingText(n) {
  * in the boss's place; on a fleet battle's, the rival's capital and what winning pays; on an objective's, what is at
  * stake, its objective bonus: see objectives.js), and its twist and what the twist pays (a
  * twisted card only; a salvage field pays nothing more). A Bloom incursion's opens with its own two lines in place of who
- * holds it (see incursionLines), for a pilot with a side (`aligned`) or none. Your base's say what a visit is, or under attack what defending it is.
+ * holds it (see incursionLines), for a pilot with a side (`aligned`) or none; rogue space's with ROGUE_LINES, its sky among them. Your base's say what a visit is, or under attack what defending it is.
  */
 export function cardLines(card, sector, aligned = true) {
   if (card.known) {
@@ -171,8 +177,7 @@ export function cardLines(card, sector, aligned = true) {
   if (card.yourBase) return [{ kind: 'holder', text: 'YOUR BASE' }, { kind: 'environment', text: 'BUILD, FIX, MEND THE HULL' }, { kind: 'environment', text: 'THEN BACK TO THESE CHOICES' }];
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
   return [
-    ...(card.battle ? battleLines(card.territory, card.battle) : bloomHeld(card.territory) ? incursionLines(card, aligned) : holderLines(card.territory, card.mix)),
-    { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
+    ...(rogueHeld(card.territory) ? ROGUE_LINES : [...(card.battle ? battleLines(card.territory, card.battle) : bloomHeld(card.territory) ? incursionLines(card, aligned) : holderLines(card.territory, card.mix)), { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() }]),
     ...(card.planet ? [{ kind: 'planet', text: `${card.biome === 'alien' && isSquadron(card.mix) && card.mix.wing === 0 ? 'YOUR GROUND · DEFEND THE NESTS' : `PLANET · ${card.biome === GAS ? 'GAS GIANT' : card.biome.toUpperCase()}`}${openingText(card.spaceWaves)}` }] : []),
     bossLine(card, sector),
     ...(card.twist ? [{ kind: 'twist', text: TWISTS[card.twist].name }] : []),
