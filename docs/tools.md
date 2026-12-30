@@ -403,6 +403,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/basefight.mjs [--by bloom] [--kind ground|space|both] [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3] [--all none,flak] [--way ground,above,up,once,between]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, how many dropships land and who shoots down the rest, the base's share and what more of a
   defence is worth (see that file); for any number of that fight. `--way`, for `--kind both`: where the pilot is, all through or by turns. Many fights: `npm run remote -- basefight`.
+- `node tests/tools/baseharm.mjs <bloom|navy> <weak|average|good> <raid|assault|siege> <sector> <seeds, 1-12> [ground|space|both]`: what hurts the pilot in that fight:
+  harm a minute by who did it, that of the last 15 s of those shot down, and how each fight ended; for why a hand loses where `basefight.mjs` says how often.
 - `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,
   shot down or landed, crouches and leaps your wall in that fight, and how long it lives; for a change to when they come or their numbers.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and
