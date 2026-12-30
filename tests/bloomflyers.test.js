@@ -278,6 +278,17 @@ test('flown away from at full speed it cannot get near: it opens where it is aft
   assert.ok(share < 0.25, `${share}`);
 });
 
+test('a lance goes through its plates as a missile does', () => {
+  const { sim, e } = meets('shutter', [0, 0, -120], { secondaries: [{ id: 'lance', level: 1 }, null, null] }), was = (e.dmg.hull = e.dmg.hullMax = 1e4), took = () => was - e.dmg.hull;
+  for (let i = 0; i < 100; i++) { still(sim)(); sim.player.flight.quaternion.identity(); e.flight.position.set(0, 0, -120); sim.step(DT, controls(sim, { secondary: i < 80, aimDir: e.flight.position.clone().normalize() })); }
+  const load = e.ai.load * SHUTTER.full * e.dmg.hullMax;
+  assert.ok(took() > 0 && Math.abs(took() - load * SHUTTER.letsHeavy) < 1e-6, `${took()} of ${load}`);
+});
+test('the striker\'s ring stands where its line passes you', () => {
+  const { sim, e } = meets('striker');
+  go(sim, 8, { until: () => e.ai.locked, each: still(sim) });
+  assert.ok(Math.abs(e.ai.far - e.flight.position.length()) < 8, `${e.ai.far}`);
+});
 test('full, it goes for a wingman who filled it, and never for one turned against you', () => {
   for (const turned of [false, true]) {
     const { sim, e } = winged('shutter'), [w] = sim.wing;
