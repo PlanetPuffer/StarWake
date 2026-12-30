@@ -293,6 +293,8 @@ for a target four times a second in the foes' own list, no list made.
 - **Seen from the ground** it is a small pale thing in the sky that you never come nearer to.
 - **Left out:** lids that close over the eye; broodlings, the Beacon's earlier call and missiles (the list above).
 - **Checked:** `modelcheck` clean on all three and the marker; `gpuframe` on High, over a planet's ground 8.3 ms with one and 8.4 without, the Bloom's great one filling the view 6.4, a battle on the ground 7.7 and 7.9. The figures of the fights are in the pull request.
+- *(Ruling)* **Its wreck takes 1, 2 and 2 guns by its size,** not 3 at the great: at 3, breaking it saved an average pilot about 16% of the damage, where about a tenth is allowed.
+- **Figures on the ground** (`surfacefight --hands average --sectors 5,8,12 --seeds 6 --held rival1`, a navy's; the mean of the 24 medians by biome and sector): damage taken 419 with none, 418 left whole, 358 broken; downed 0.59, 0.61 and 0.39 times a flight. **Not met:** breaking it saves 15% of the damage, over the 12% that would have been let pass. Left so: fewer guns again is the owner's call.
 
 **PR 3, `sat-both`, 29 December 2026.** Its part in an attack above and below at once, and on the ground (§2, §3, §5, §6). `createSatelliteFar` in `sim/satellite.js` is the rule it is from the ground; `both.sat` is what goes with you at a crossing.
 
