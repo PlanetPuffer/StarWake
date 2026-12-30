@@ -39,7 +39,7 @@ import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
 import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
-import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ROGUE_SPACE, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
+import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { unveiled } from './ui/mystery.js';
 import { filling } from './sim/abilities.js';
@@ -440,8 +440,8 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
  * `walker` puts that great walker on it, and `airfield` an airfield (debug).
  */
-function sectorSim(r, { biome, walker, airfield, environment } = {}) {
-  const options = { ...sectorOptions(r, { biome, walker, airfield }), ...(environment && { environment }) };
+function sectorSim(r, { biome, walker, airfield } = {}) {
+  const options = sectorOptions(r, { biome, walker, airfield });
   const own = runShip(r), { front } = options.sector;
   const made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
@@ -1860,14 +1860,14 @@ function debugBattle() {
 function debugSurface() {
   if (!sim.player.alive) return;
   const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: run.rogue && !biome }, behind(), 'surface');
   buildSector({ biome });
 }
 
 /** Debug: this sector's surface leg over a gas giant, whatever its planet is, but where every planet is alien (no run has one there); L goes on to the next kind of ground. */
 function debugGasGiant() {
   if (!sim.player.alive || alienWorld(run.territory, run.side)) return;
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false }, behind(), 'surface');
   buildSector({ biome: GAS });
 }
 
@@ -1876,7 +1876,7 @@ function debugWalker() {
   if (!sim.player.alive) return;
   const ids = [...Object.keys(WALKERS), 'diver', 'fort'], skies = ['city', 'lava', GAS], here = behind().terrain?.plan.biome ?? 'rocky';
   const there = sim.walker?.id ?? (sim.diver ? 'diver' : sim.fort ? 'fort' : null), walker = there ? ids[(ids.indexOf(there) + 1) % ids.length] : here === 'ocean' ? 'diver' : skies.includes(here) ? 'fort' : ids[0];
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false }, behind(), 'surface');
   for (const biome of walker === 'diver' ? ['ocean'] : walker === 'fort' ? [skies.includes(here) ? here : 'city', 'lava'] : [here, 'desert', 'ice']) {
     buildSector({ biome, walker });
     if (sim.walker ?? sim.diver ?? sim.fort) return;
@@ -1887,7 +1887,7 @@ function debugWalker() {
 function debugAirfield() {
   if (!sim.player.alive) return;
   const from = AIRFIELD_BIOMES.indexOf(behind().terrain?.plan.biome) + (sim.airfield ? 1 : 0);
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false }, behind(), 'surface');
   for (let i = 0; i < AIRFIELD_BIOMES.length; i++) {
     buildSector({ biome: AIRFIELD_BIOMES[(Math.max(0, from) + i) % AIRFIELD_BIOMES.length], airfield: true });
     if (sim.airfield) return;
@@ -1901,7 +1901,7 @@ function debugAirfield() {
 function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = sim.baseFight && !sim.baseFight.inSpace && !sim.baseFight.above ? 'both' : 'ground') {
   if (!sim.player.alive || !base) return;
   dropCrossing();
-  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;
@@ -1925,7 +1925,7 @@ const WAR_ROLES = ['push', 'attack', 'defend'];
 function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = true, biome = 'desert') {
   if (!sim.player.alive) return;
   const was = sim.groundFight?.role, side = run.side === 'hegemony' ? 'hegemony' : 'compact', on = role ?? (was ? WAR_ROLES[(WAR_ROLES.indexOf(was) + 1) % WAR_ROLES.length] : WAR_ROLES[0]);
-  run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false, rogue: false }, behind(), 'surface');
   const options = sectorOptions(run), own = runShip(run);
   show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on, walker, first: !progress.fronts } } }), null);
   noteFront();
@@ -1950,11 +1950,11 @@ function debugRebuild(seed) {
   return true;
 }
 
-/** Debug: this sector again as the rogues' space (gen/roguespace.js), which no run is dealt, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
+/** Debug: this sector again as the rogues' space (gen/roguespace.js) over their shore, which no run is dealt, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
 function debugRogueSpace(seed = randomSeed(), changes = {}) {
   if (!sim.player.alive) return;
-  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: false, mix: SOLO, ...changes });
-  buildSector({ environment: ROGUE_SPACE });
+  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: true, rogue: true, mix: SOLO, ...changes });
+  buildSector();
 }
 
 /**

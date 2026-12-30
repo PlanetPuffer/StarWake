@@ -37,7 +37,7 @@ import { BOSS_PHASES, MOST_FREE_PARTS, riding, shipHit, swarming } from '../sim/
 import { STEER_DEAD_ZONE } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { createOvarchMarks } from './ovarchmarks.js';
-import { ATMOSPHERE_SHELL } from '../gen/scene.js';
+import { shellOf } from '../gen/scene.js';
 
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel };
 import { TWISTS } from '../sim/twists.js';
@@ -2162,7 +2162,7 @@ export function createHud(root) {
       planetArrow.classList.toggle('shut', mark?.open === false);
       if (planetSeen) {
         setAttr(planetMark, 'transform', `translate(${ps.x},${ps.y})`);
-        setText(planetLabel, mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL)) : descentShut(sim.waveTotal));
+        setText(planetLabel, mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - shellOf(descent))) : descentShut(sim.waveTotal));
         settle(planetLabel, planetLabel.textContent, ps.x, ps.y, PLANET_LABEL_Y);
       } else if (descent) edgeArrow(planetArrow, ps, cx, cy);
 

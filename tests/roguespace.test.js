@@ -99,7 +99,7 @@ test('what you see is what you hit: the solids lie along what is drawn, and what
 });
 
 test('and what the kit draws of each lies in its solids: the hulls, the engine block, and every loose thing in its box', () => {
-  for (const [name, most, worst] of [['slice', 14, 26], ['cage', 14, 26], ['flank', 14, 26], ['bow', 14, 26], ['engines', 6, 9], ['half', 16, 46]]) {
+  for (const [name, most, worst] of [['slice', 14, 26], ['cage', 14, 26], ['flank', 14, 26], ['bow', 14, 26], ['engines', 6, 9], ['half', 16, 46], ['whole', 16, 54], ['ribs', 14, 26], ['nave', 14, 26]]) { // (at worst a whole one's mast, too thin to meet)
     const k = createKit(), solids = pieceSpheres(name), { draw, unit } = LITTER[name];
     draw(k);
     const { array } = k.finish({ shade: false, flat: true }).attributes.position, off = [];

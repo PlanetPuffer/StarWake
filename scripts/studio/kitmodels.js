@@ -12,6 +12,7 @@ import { CREATURES } from '../../src/gen/shipkit/bloomground.js';
 import { NESTLINGS } from '../../src/gen/shipkit/bloomshells.js';
 import { DEAD_PAINTS, DEAD_SATELLITES, UNIT as DEAD_UNIT, drawDeadSatellite } from '../../src/gen/shipkit/deadsatellites.js';
 import { LITTER } from '../../src/gen/shipkit/litter.js';
+import { SHORE_KINDS } from '../../src/gen/shipkit/shore.js';
 import { PAINTS as DEAD_SHIP_PAINTS, R as HULK_R, drawDeadWarship } from '../../src/gen/shipkit/deadwarships.js';
 import { DROPSHIPS, UNIT } from '../../src/gen/shipkit/dropships.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
@@ -227,6 +228,7 @@ const ALL = [
   }))),
   ...Object.keys(DEAD_SATELLITES).map((kind) => ({ name: `dead ${kind}`, draw: (k) => drawDeadSatellite(k, kind), unit: DEAD_UNIT, paints: DEAD_PAINTS })),
   ...['compact', 'hegemony'].flatMap((side) => [['warship'], ['warship stripped', true], ['warship in two', false, 2]].map(([name, stripped = false, pieces = 1]) => ({ name: `dead ${side} ${name}`, draw: (k) => { for (const _ of drawDeadWarship(k, deadShip(pieces), side, stripped)); }, unit: HULK_R, paints: DEAD_SHIP_PAINTS[side], ...(pieces > 1 && { allow: [{ kind: 'loose', part: 'the hull', why: 'its two halves drift apart' }] }) }))),
+  ...Object.entries(SHORE_KINDS).map(([name, { draw, unit, paints }]) => ({ name: `shore ${name}`, draw, unit, paints: { ...paints, accent: 0xc3cacf, fibre: 0xc3cacf } })),
   ...Object.entries(LITTER).map(([name, { draw, unit, paints }]) => ({ name: `litter ${name}`, draw, unit, paints: { ...paints, accent: 0xc3cacf } })),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_RIVAL_SAT).map(([id, draw]) => ({ name: `rivalsat ${id}`, draw, show: { kind: 'cruiser', id }, travel: RIVAL_SAT_TRAVEL, base: Object.fromEntries(Object.keys(RIVAL_SAT_TRAVEL).map((d) => [d, 0])) })),

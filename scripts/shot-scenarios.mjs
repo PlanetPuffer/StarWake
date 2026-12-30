@@ -4812,6 +4812,14 @@ const inRogueSpace = (at, to) =>({ call: `(() => { const sim = starwake.sim, f =
       dispatchEvent(new MouseEvent('mousemove', { clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true }));
       for (let i = 0; i < 40; i++) { f.position.copy(at); f.quaternion.setFromAxisAngle(new V(0, 1, 0), yaw).multiply(up.setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); f.velocity.set(0, 0, 0); sim.gangs.crews.forEach((g) => { g.lingered = 0; }); starwake.advance(0.05); }
       return 'ok'; })()` });
+/** A step of the page: you held at `at` on the Breaking Shore, looking `to` (code), until the camera is behind you, all enemies gone. `on(x, z, y)`: off the open hull, x out to its side, z along it in its lengths; `by(x, y, z)`: off the stern of the next hull of the row. */
+const onShore = (at, to) => ({ call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, { shore } = sim.terrain.plan, [a, b] = shore.through.map((p) => new V(...p)), mid = a.clone().lerp(b, 0.5);
+      const on = (x, z, y) => new V(mid.x + x, y, mid.z + z * Math.abs(b.z - a.z)), next = shore.hulls.slice(1).filter((h) => h.name === 'whole' && !h.inland).sort((p, q) => Math.abs(p.pos[2]) - Math.abs(q.pos[2]))[0], by = (x, y, z) => new V(next.pos[0] + 440 * next.size + x, y, next.pos[2] + z);
+      const at = ${at}, dir = ${to}.sub(at).normalize(), yaw = Math.atan2(-dir.x, -dir.z), up = f.quaternion.clone();
+      for (const e of [...sim.enemies]) { e.flight.position.set(0, -4000, 0); }
+      dispatchEvent(new MouseEvent('mousemove', { clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true }));
+      for (let i = 0; i < 40; i++) { f.position.copy(at); f.quaternion.setFromAxisAngle(new V(0, 1, 0), yaw).multiply(up.setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); f.velocity.set(0, 0, 0); starwake.advance(0.05); }
+      return 'ok'; })()` });
 export const SCENARIOS = {
   'rogue-space': {
     describe: "the rogues' space (Tab+Home; `--seed` lays it out): from the seat as you come in, back along the lane, in the mouth of a thick place, inside it, beside the first ship and from afar; `BARE=1`: without the HUD",
@@ -4828,6 +4836,27 @@ export const SCENARIOS = {
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
         { call: `(() => { starwake.loop.setPaused(true); starwake.rogueSpace(${seed ?? 3}); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} return starwake.sim.plan.environment === 'rogue' ? 'ok' : 'FAIL: ' + starwake.sim.plan.environment; })()` }, { settle: 1 },
         ...views.flatMap(([name, at, to, say]) => [inRogueSpace(at, to), { shot: name, say }]),
+      ];
+    },
+  },
+  'rogue-shore': {
+    describe: "the Breaking Shore, the rogues' planet (`--seed` lays it out): coming in over the row, against the sun, at the open hull and inside it, by the engines, into the sun, the row from the sea, and from behind; `BARE=1`: without the HUD",
+    steps({ side, sector, seed }) {
+      const views = [
+        ['in', 'on(508, 1.7, 330)', 'on(23, 0.5, 40)', 'Coming in over the row'],
+        ['sun', 'on(-457, 0.53, 190)', 'on(23, -0.07, 120)', 'Against the sun'],
+        ['open', 'on(213, 0.48, 130)', 'on(33, 0.19, 120)', 'At the open hull'],
+        ['inside', 'on(0, 0.42, 92)', 'on(0, -0.5, 92)', 'Inside it'],
+        ['engines', 'by(70, 100, 190)', 'by(-30, 70, -160)', 'By the engines'],
+        ['away', 'new V(420, 60, 200)', 'new V(1420, 330, -410)', 'Into the sun'],
+        ['row', 'on(560, 0.1, 110)', 'on(-300, -0.55, 150)', 'The row from the sea'],
+        ['moon', 'on(620, 0.1, 90)', 'on(-380, 0.5, 500)', 'The moon still up'],
+        ['huts', 'new V(shore.edge(0) - 1150, 150, 420)', 'new V(shore.edge(-200) - 420, 40, -260)', 'Behind the row'],
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
+        { call: `(() => { starwake.loop.setPaused(true); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} starwake.rogueSpace(${seed ?? 3}, { leg: 'surface' }); return starwake.sim.terrain?.plan.shore ? 'ok' : 'FAIL: no shore'; })()` }, { settle: 1 },
+        ...views.flatMap(([name, at, to, say]) => [onShore(at, to), { shot: name, say }]),
       ];
     },
   },

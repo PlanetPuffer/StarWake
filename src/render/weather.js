@@ -30,6 +30,10 @@ export const WEATHER = Object.freeze({
     mote: 'embers', count: 700, box: 180, size: 0.16, color: [1, 0.55, 0.18], opacity: 1, blend: 'add',
     wind: 3, fall: -5, sway: 1.5, ceiling: 240,
   }),
+  shore: Object.freeze({ // the Breaking Shore's: a little spray off the sea, gold in the low sun
+    mote: 'spray', count: 500, box: 160, size: 0.09, color: [1, 0.86, 0.74], opacity: 0.5, blend: 'normal',
+    wind: 7, fall: 0.3, sway: 0.5, ceiling: null,
+  }),
   ocean: Object.freeze({
     mote: 'spray', count: 1200, box: 160, size: 0.1, color: [0.9, 0.95, 1], opacity: 0.7, blend: 'normal',
     wind: 16, fall: 1.5, sway: 0.6, ceiling: 90,
