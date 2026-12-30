@@ -1,10 +1,12 @@
 // The Garage's vehicles in an attack on your base (src/sim/garagefight.js): out at the alarm, at their posts, mended by the rule, home after it, and in the save as it left them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import { GARAGE, GARAGE_GATE } from '../src/gen/garageplan.js';
 import { LEVEL, gateAt, inWall, offWall } from '../src/gen/baseplan.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
+import { createHeavyFire } from '../src/render/heavyfire.js';
+import { UNALIGNED } from '../src/sim/sides.js';
 import { groundOfWave } from '../src/sim/baseboth.js';
 import { BAY, createGarageFight, mendsBy } from '../src/sim/garagefight.js';
 import { COLUMNS, LEAF, touch } from '../src/sim/garageways.js';
@@ -203,6 +205,13 @@ test('one that is on its way in as the Garage breaks drives out again as it is, 
   assert.ok(Math.abs(share(tank) - 0.3) < 1e-6 && garage.quick === garage.level + 1);
 });
 
+test('the attack over with the Garage broken, they stay at their posts', () => {
+  const s = atPosts(), { garage } = s;
+  s.sim.standing.find((o) => o.stand.at === GARAGE.id).alive = false;
+  for (let i = 0; i < 60 / DT; i++) garage.step(DT, true);
+  assert.ok(garage.settled && garage.cars.every((c) => c.at === 'post'));
+});
+
 test('the attack won with one in the bay: it is mended as it would have been', () => {
   const s = atPosts(), [, tank] = s.garage.cars;
   tank.ship.dmg.hull = tank.ship.dmg.hullMax * 0.3;
@@ -226,4 +235,19 @@ test('back from above they stand before the side the wave that is on comes down 
   assert.equal(garage.cars.find((c) => c.i === shut.i).at, 'in');
   assert.ok(garage.cars.every((c) => c.i === shut.i || c.at === 'post'));
   assert.ok(garage.cars.every((c) => c.i === shut.i || before.includes(c.post.s)));
+});
+
+test("the Garage's great rockets and arc gun are drawn as they fire, for a pilot of a navy and of none", () => {
+  for (const side of ['compact', UNALIGNED]) { // (its shots are its pilot's side's)
+    const sim = baseSim({ seed: 1, sector: 8, base: withGarage('garageheavy', BASES.full) }), called = new Set(), seen = new Set();
+    const fire = createHeavyFire(new Group(), sim, new Proxy({}, { get: (_, name) => () => called.add(name) }));
+    for (let i = 0; i < 330 / DT && seen.size < 2 && sim.phase !== 'over'; i++) {
+      sim.player.flight.position.set(0, 3000, 0);
+      sim.step(DT, controls(sim));
+      for (const e of sim.drainEvents()) if (e.type === 'greatRocket' || (e.type === 'warArc' && e.what === 'strikes')) { fire.handle({ ...e, side }); seen.add(e.type); }
+      if (i % 6 === 0) fire.update(6 * DT, i * DT);
+    }
+    assert.deepEqual([...seen].sort(), ['greatRocket', 'warArc'], `${side}`);
+    assert.ok(called.has('greatMuzzle') && called.has('arcSpark') && called.has('flame'));
+  }
 });

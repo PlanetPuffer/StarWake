@@ -190,8 +190,8 @@ const news = (tone, text, more) => ({ key: text, tone, text, ...more });
 const VEHICLE_SAYS = Object.freeze({ tank: 'TANK', flaktank: 'FLAK TANK', siegegun: 'SIEGE GUN', rack: 'ROCKET RACK', shield: 'SHIELD CARRIER', greatrockets: 'GREAT ROCKETS', arcgun: 'ARC GUN' });
 const GARAGE_SAYS = Object.freeze({
   out: (_, n) => ({ news: news('good', n > 1 ? 'YOUR VEHICLES ARE GOING OUT' : 'YOUR VEHICLE IS GOING OUT', { key: 'garage' }) }),
-  hurt: (kind) => ({ news: news('bad', `YOUR ${kind} IS HURT · GOING IN`, { key: 'garage hurt' }) }),
-  lost: (kind, n) => ({ news: news('bad', `YOUR ${kind} IS LOST · ${n > 0 ? `${n} LEFT` : 'NONE LEFT'}`, { key: 'garage lost' }) }),
+  hurt: (kind) => ({ news: news('bad', `YOUR ${kind} HURT · GOING IN`, { key: 'garage hurt' }) }),
+  lost: (kind, n) => ({ news: news('bad', `YOUR ${kind} LOST · ${n > 0 ? `${n} LEFT` : 'NONE LEFT'}`, { key: 'garage lost' }) }),
   quick: (_, n) => (n === 0 ? { news: news('bad', 'GARAGE: NO QUICK REPAIRS LEFT', { key: 'garage quick' }) } : null),
 });
 /** Who flies beside a dropship over your base, by role: one of them, and more. */

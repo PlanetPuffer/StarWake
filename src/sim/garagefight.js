@@ -338,11 +338,11 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     over = true;
     for (const c of cars) if (c.wish && !c.wish.sent) c.wish = null;
   }
-  /** …laid once nothing else is; and again, once all have come to where they go, for whoever has come to its post since. */
+  /** …laid once nothing else is; and again, once all have come to where they go, for whoever has come to its post since. With the Garage broken there is no home to go to: they stay. */
   function homeward() {
     if (roll || back || (all && t < all.over)) return;
     const at = cars.filter((c) => c.at === 'post' && !c.wish), kept = new Map(cars.filter((c) => ['bay', 'home', 'parked'].includes(c.at) && c.place).map((c) => [c.i, c.place]));
-    if (at.some((c) => c.tries < TRIES)) {
+    if (whole() && at.some((c) => c.tries < TRIES)) {
       for (const c of at) c.tries++; // (one that nobody could let by is asked for again once the rest are home)
       all = null;
       roll = rollingHome(level, state(), { runs: cars.filter((c) => c.at !== 'in' && !kept.has(c.i)).map((c) => ({ i: c.i, post: at.includes(c) ? c.post : null })) }, kept);
@@ -389,7 +389,7 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     /** …and to a foe that has come to it. */
     get gaping() { return this.open && foes; },
     /** Whether all of them are where they stay. */
-    get settled() { return over && all !== null && !roll && t >= all.over && !cars.some((c) => c.at === 'post' && c.tries < TRIES); },
+    get settled() { return over && all !== null && !roll && t >= all.over && !(whole() && cars.some((c) => c.at === 'post' && c.tries < TRIES)); },
     /** `base` with each as the attack leaves it. */
     keep(b) { return garageKept(b, this.kept); },
     /** …and for the record of one fought above and below: `{ quick, cars: [{ i, hull, had, shut (in a Garage that broke before it was out), down (where it lies, or null) }] }`. */

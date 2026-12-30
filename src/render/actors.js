@@ -439,7 +439,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
   const convoy = sim.terrain ? createConvoyView(sim, group, shade) : null;
   const domes = sim.domes.length ? createDomes(sim, group, (ship) => ships.get(ship.id)?.mesh ?? null) : null;
   const effects = createEffects(group);
-  const heavyFire = sim.groundFight?.places ? createHeavyFire(group, sim, effects) : null; // two armies' great rockets and arc guns
+  const heavyFire = sim.groundFight?.places || sim.baseFight?.garage ? createHeavyFire(group, sim, effects) : null; // two armies', or your Garage's: great rockets and arc guns
   const walls = sim.baseFight ? createWalls(sim, group, (id) => sim.baseFight.garage?.makeOf(id) ?? sim.baseFight.by) : null; // the attackers' and your Garage's (two armies': groundwar.js)
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
