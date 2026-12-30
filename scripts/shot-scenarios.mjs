@@ -4850,6 +4850,7 @@ export const SCENARIOS = {
         ['engines', 'by(70, 100, 190)', 'by(-30, 70, -160)', 'By the engines'],
         ['away', 'new V(420, 60, 200)', 'new V(1420, 330, -410)', 'Into the sun'],
         ['row', 'on(560, 0.1, 110)', 'on(-300, -0.55, 150)', 'The row from the sea'],
+        ['moon', 'on(620, 0.1, 90)', 'on(-380, 0.5, 500)', 'The moon still up'],
         ['huts', 'new V(shore.edge(0) - 1150, 150, 420)', 'new V(shore.edge(-200) - 420, 40, -260)', 'Behind the row'],
       ];
       return [

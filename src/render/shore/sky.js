@@ -54,13 +54,13 @@ ${VOLUME_GLSL}
 ${HELD_GLSL}
 void main() {
   vec3 d = normalize(vDir), c = textureLod(uSky, d, 0.0).rgb, e = (d - uMoon) / ${MOON.size.toFixed(3)};
-  float r = length(e);
+  float r = length(e), moon = 0.0;
   if (r < 1.0) {
     vec3 n = normalize(e - uMoon * sqrt(1.0 - r * r));
-    c += vec3(0.5, 0.48, 0.62) * (0.62 + 0.5 * fbmAt(n * 3.0 + 4.0, 0.0) - 0.25 * smoothstep(0.42, 0.6, fbmAt(n * 1.6 + 9.0, 0.0))) * smoothstep(-0.1, 0.7, dot(n, normalize(uSunWay + vec3(0.0, 0.25, 0.5)))) * smoothstep(1.0, 0.985, r);
+    moon = 1.25 * (0.62 + 0.5 * fbmAt(n * 3.0 + 4.0, 0.0) - 0.25 * smoothstep(0.42, 0.6, fbmAt(n * 1.6 + 9.0, 0.0))) * smoothstep(-0.1, 0.7, dot(n, normalize(uSunWay + vec3(0.0, 0.25, 0.5)))) * smoothstep(1.0, 0.985, r);
   }
   float s = max(dot(d, uSunWay), 0.0);
-  c = held(c) + vec3(1.0, 0.72, 0.46) * (12.0 * smoothstep(0.99972, 0.99982, s) + 0.5 * pow(s, 420.0));
+  c = mix(held(c), vec3(0.68, 0.67, 0.7), min(moon, 1.0)) + vec3(1.0, 0.72, 0.46) * (12.0 * smoothstep(0.99972, 0.99982, s) + 0.5 * pow(s, 420.0));
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
