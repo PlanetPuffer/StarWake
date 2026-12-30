@@ -120,7 +120,7 @@ test('waves: only the rogues’ own ships, each setting out far off or out of si
   }
 });
 
-test('gunboats do not gather over whoever fells none: no more are up than a wave of theirs in space has', () => {
+test('gunboats do not gather over whoever fells none: no more than two are up at once', () => {
   for (const seed of [18, 24]) {
     const sim = shoreSim(seed, 12);
     let most = 0, met = 0, up = [];

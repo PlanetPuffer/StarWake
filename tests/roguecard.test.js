@@ -14,7 +14,7 @@ import { ROGUE_HELD, bloomHeld, fillTerritory, raiderSide, rogueHeld } from '../
 import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { redraw } from '../src/sim/storyrelics.js';
-import { MAX_ENEMIES, POINTS, createSim } from '../src/sim/world.js';
+import { ELITE_POINTS, MAX_ENEMIES, POINTS, createSim } from '../src/sim/world.js';
 import { cardLines } from '../src/ui/routemodel.js';
 import { THREAT, soak } from './curvekit.js';
 import { DT, controls, shoot } from './simkit.js';
@@ -208,8 +208,9 @@ test('the comms say whose ground it is as you come in, once, and what feeds the 
     for (let t = 0; t < seconds; t += DT) { sim.step(DT, controls(sim)); out.push(...sim.drainEvents().filter((e) => e.type === 'callout' && e.what === 'space').map((e) => e.text)); }
     return out;
   };
-  const sim = flownBy(run);
-  assert.equal(said(sim, 5).filter((t) => /rogue ground/.test(t)).length, 1);
+  const sim = flownBy(run), first = said(sim, 5);
+  assert.equal([...first, ...said(sim, 12)].filter((t) => /rogue ground/.test(t)).length, 1);
+  assert.equal(first.filter((t) => /rogue ground|gunboat/.test(t)).length, 1, 'one line as it begins: whose ground, or the watch');
   const ground = flownBy(foldLeg(run, sim, 'surface'));
   assert.equal(said(ground, 5).filter((t) => /reactor/.test(t)).length, 1);
   const over = flownBy(foldLeg(foldLeg(run, sim, 'surface'), ground, 'orbit'));
@@ -222,7 +223,7 @@ const plannedAt = (number, seed, spaceWaves, rogue) => planWaves(createRng(seed)
 });
 const watched = (waves) => waves.flat().some((g) => g.watch);
 
-test('some of its sectors have a watch: gunboats in pairs on each other\'s heels, all of them up at once, before the wave a raid comes in; else a wave has one at most', () => {
+test('some of its sectors have a watch: plain gunboats that open one wave, never the one a raid comes in; else a wave has one at most, a raid\'s aside', () => {
   let n = 0;
   for (let seed = 1; seed <= 400; seed++) for (const spaceWaves of [ROGUE_WAVES, null]) {
     const waves = plannedAt(8, seed, spaceWaves, true);
@@ -232,8 +233,8 @@ test('some of its sectors have a watch: gunboats in pairs on each other\'s heels
       assert.equal(more.length, 0);
       assert.equal(waves.indexOf(groups), waves.length / 2 - 1);
       assert.deepEqual(groups.slice(0, guns.length), guns, 'it opens the wave');
-      assert.equal(guns.reduce((sum, g) => sum + g.count, 0), ROGUE_WATCH.guns);
-      assert.ok(guns.every((g, i) => g.role === 'gunboat' && g.count <= 2 && Boolean(g.clump) === i > 0 && !g.elite && !g.lead), 'plain gunboats');
+      assert.equal(guns.length, ROGUE_WATCH.guns);
+      assert.ok(guns.every((g) => g.role === 'gunboat' && g.count === 1 && !g.elite && !g.lead && !g.kit), 'plain gunboats');
     }
     for (const w of waves) assert.ok(w.filter((g) => g.role === 'gunboat' && !g.watch).reduce((sum, g) => sum + g.count, 0) <= WAVE_CAP.gunboat);
   }
@@ -242,8 +243,9 @@ test('some of its sectors have a watch: gunboats in pairs on each other\'s heels
   for (let seed = 1; seed <= 100; seed++) assert.ok(!watched(plannedAt(8, seed, null, false)), 'nowhere else');
 });
 
-test('a watch comes out of the wrecks with nobody stirring a crew, all of it within seconds, and the comms say so once', () => {
-  for (let from = 1, n = 0; n < 2; ) {
+test('a watch comes out of the wrecks with nobody stirring a crew, all of it up at once within seconds, and the comms say so once', () => {
+  for (let from = 1, n = 0, tries = 0; n < 2; tries++) {
+    assert.ok(tries < 40, 'none met');
     const [before, card] = met('compact', true, from), sim = flownBy(on(before, card)), said = [];
     from = before.seed + 1;
     if (!watched(sim.waves)) continue;
@@ -252,11 +254,11 @@ test('a watch comes out of the wrecks with nobody stirring a crew, all of it wit
     let first = null, up = 0;
     for (let t = 0; t < 14; t += DT) {
       sim.step(DT, controls(sim));
-      said.push(...sim.drainEvents().filter((e) => e.type === 'callout' && /watch/.test(e.text ?? '')));
+      said.push(...sim.drainEvents().filter((e) => e.type === 'callout' && /gunboat/.test(e.text ?? '')));
       const guns = sim.enemies.filter((e) => e.alive && e.role === 'gunboat').length;
       if (guns) first ??= t;
       up = Math.max(up, guns);
-      if (up >= ROGUE_WATCH.guns) { assert.ok(t - first < 6, `${(t - first).toFixed(1)} s`); break; }
+      if (up >= ROGUE_WATCH.guns) { assert.ok(t - first < 8, `${(t - first).toFixed(1)} s`); break; }
     }
     assert.equal(up, ROGUE_WATCH.guns);
     assert.equal(said.length, 1);
@@ -266,12 +268,12 @@ test('a watch comes out of the wrecks with nobody stirring a crew, all of it wit
 
 test('a kill of its waves pays ROGUE_PAY of its points and of its bounty', () => {
   const [before, card] = met('compact'), sim = flownBy(on(before, card));
-  while (!sim.enemies.some((e) => e.wave === 0)) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  for (let t = 0; t < 10 && !sim.enemies.some((e) => e.wave === 0); t += DT) { sim.step(DT, controls(sim)); sim.drainEvents(); }
   const e = sim.enemies.find((s) => s.wave === 0), was = sim.bounty;
   sim.combo = 1;
   const score = sim.score;
   shoot(sim, e.flight.position.clone().add(new Vector3(0, 12, 0)), e.flight.position, { damage: 1e6 });
-  assert.equal(sim.score - score, Math.round(POINTS[e.role] * ROGUE_PAY * (e.kit ? 1.5 : 1)));
+  assert.equal(sim.score - score, Math.round(POINTS[e.role] * ROGUE_PAY * (e.kit ? ELITE_POINTS : 1)));
   assert.equal(sim.bounty - was, Math.round((ROGUE_BOUNTY[e.role] ?? (e.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain)) * ROGUE_PAY));
 });
 

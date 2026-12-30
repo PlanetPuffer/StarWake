@@ -7720,9 +7720,9 @@ export function createSim({
     emit({ type: 'callout', what: 'space', id: mate?.id ?? -1, name: mate?.callsign ?? (control ? `${SIDES[player.side].short} control` : SHIPS[sim.ship.id].name), text });
   }
 
-  /** The next wave, `groups`, comes: a later one is said. */
+  /** The next wave, `groups`, comes: a later one is said (a watch has a line of its own: see spawnPlanned). */
   function waveSaid(groups) {
-    if (sim.waveIndex > 0) callout('wave', voices(), { groups, index: sim.waveIndex });
+    if (sim.waveIndex > 0 && !groups.some((g) => g.watch)) callout('wave', voices(), { groups, index: sim.waveIndex });
   }
 
   /**
@@ -12107,7 +12107,7 @@ export function createSim({
     }
     if (next.watch && group.length > 0 && !sim.said.includes('watch')) {
       sim.said.push('watch');
-      saySpace('Gunboats, a whole watch of them, out of the wrecks together.');
+      saySpace('Every gunboat they have is coming, from the wrecks all round.');
     }
     if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: Math.round(ROGUE_BOUNTY.reaver * onTheirGround(group[0])), ...(next.huntsFor && { hunts: true }) });
     if (lead) emit({ type: 'eliteArrive', role: next.role });
@@ -12758,7 +12758,7 @@ export function createSim({
       return;
     }
     nextFlier ??= asGrazers(pickRole(rng, fliers), grazerRng);
-    if (sim.shoreWaves && nextFlier in SHORE_CAP && fliersUp(nextFlier) >= SHORE_CAP[nextFlier]) nextFlier = 'dart'; // no more of the heavy ones up than a wave of theirs in space has (the last wave aside), or they gather over whoever fells none
+    if (sim.shoreWaves && nextFlier in SHORE_CAP && fliersUp(nextFlier) >= SHORE_CAP[nextFlier]) nextFlier = 'dart'; // no more of the heavy ones up than that (the last wave aside), or they gather over whoever fells none
     if (!mayCome(nextFlier)) nextFlier = 'skimmer';
     const turns = nextFlier === 'grazer' ? 2 : 1; // a pair stands for two groups of one
     const field = sim.airfield;

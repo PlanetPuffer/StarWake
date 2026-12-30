@@ -454,7 +454,7 @@ const CREATURES = {
  */
 const ROGUE_MIX = Object.freeze([['dart', 0.3], ['strafer', 0.3], ['gunboat', 0.4]]);
 const ROGUE_WEIGHT = 1.25;
-/** So with these odds one of its waves (the one before a raid's) opens on a whole watch of `guns` gunboats, out of the wrecks in pairs, each on the last one's heels. */
+/** So with these odds one of its waves (the one before a raid's) opens on a whole watch of `guns` gunboats, one and then two by two, each from behind a wreck of its own: all of them out in some five seconds. */
 export const ROGUE_WATCH = Object.freeze({ odds: 0.4, guns: 7 });
 /** What each ship of its waves pays, points and bounty, as a share of any other's: they come straight at you and fall fast, where another sector's have to be hunted. */
 export const ROGUE_PAY = 0.5;
@@ -729,16 +729,16 @@ export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer
 
 /**
  * One wave of `size` from `mix`: a dart pack of up to three, a skimmer shoal of SKIMMER_SHOAL (its size drawn, so
- * uneven), or one of any other role. A role past its cap (`caps`), or heavier than what is left (by WAVE_WEIGHT), becomes
+ * uneven), or one of any other role. A role past its cap (WAVE_CAP), or heavier than what is left (by WAVE_WEIGHT), becomes
  * the `filler`'s pack: a dart pack, or in Bloom space a skimmer shoal. An escort (ESCORTS) drawn first goes second.
  */
-export function planWave(rng, mix, size, filler = 'dart', shoalRng = rng, caps = WAVE_CAP) {
+export function planWave(rng, mix, size, filler = 'dart', shoalRng = rng) {
   const groups = [];
   const flown = {};
   for (let left = size; left > 0;) {
     let role = pickRole(rng, mix);
     const weight = WAVE_WEIGHT[role] ?? 1;
-    if ((flown[role] ?? 0) >= (caps[role] ?? Infinity) || weight > left) role = filler;
+    if ((flown[role] ?? 0) >= (WAVE_CAP[role] ?? Infinity) || weight > left) role = filler;
     const count = role === 'dart' ? Math.min(DART_PACK, left) : role === 'skimmer' ? Math.min(shoalRng.int(...SKIMMER_SHOAL), left) : 1;
     flown[role] = (flown[role] ?? 0) + count;
     groups.push({ role, count });
@@ -874,8 +874,7 @@ export function planWaves(rng, s, environment = null, {
     }));
   }
   if (environment === 'rogue' && total > 1 && rng.fork('watch').chance(ROGUE_WATCH.odds)) { // last, so none of it leads or carries a kit
-    const { guns } = ROGUE_WATCH;
-    waves[Math.floor(total / 2) - 1].unshift(...Array.from({ length: Math.ceil(guns / 2) }, (_, i) => ({ role: 'gunboat', count: Math.min(2, guns - 2 * i), watch: true, ...(i > 0 && { clump: true }) })));
+    waves[Math.floor(total / 2) - 1].unshift(...Array.from({ length: ROGUE_WATCH.guns }, (_, i) => ({ role: 'gunboat', count: 1, watch: true, ...(i > 0 && i % 2 === 0 && { clump: true }) })));
   }
   if (territory) {
     const [holder, other = holder] = territory.sides;
