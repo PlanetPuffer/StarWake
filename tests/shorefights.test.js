@@ -128,7 +128,7 @@ test('with one yard left all they have comes, though the sky is full when it is 
   assert.ok(hunting.size > 2, `${hunting.size} after the wingman over the sea, you being inland`);
 });
 
-test('a gun that picks its own mark for each shot is laid on that one, and never on you while you are cloaked', () => {
+test('a gun that picks its own mark for each shot is given no other, which it would be laid on in its place', () => {
   const seed = Array.from({ length: 20 }, (_, i) => i + 1).find((n) => shoreSim(n, 9).yards.list.some((y) => y.guns.some((g) => g.role === 'popup')));
   const sim = shoreSim(seed, 9, { wing: true }), g = sim.yards.list.flatMap((y) => y.guns).find((o) => o.role === 'popup'), p = g.flight.position;
   let marked = 0;
@@ -167,6 +167,28 @@ test('a ship with a great plate between it and its mark is led a clear way round
   }
   assert.ok(steps > 3 && steps < 150, `${steps} steps`);
   assert.equal(guide.lead(boat, Object.create(sim, { time: { value: 1000 } }), own), own, 'and has its own controls back');
+});
+
+test('a wingman’s missile locks on what it can see, never through a hull', () => {
+  const sim = shoreSim(3, 9, { wing: true }), hull = sim.terrain.plan.shore.hulls.find((h) => h.name === 'whole' && !h.inland), [x, , z] = hull.pos;
+  sim.armKit(sim.wing[0], { level: 3, primary: null, secondaries: ['seeker'], module: null, shield: null });
+  const shots = (side) => { // the foe behind the hull (1), or on their own side of it (-1)
+    let n = 0;
+    const [foe] = sim.spawnGroup('gunboat', new Vector3(x, 80, z + 200 * side), Infinity, undefined);
+    for (let i = 0; i < 8 / DT; i++) {
+      const w = sim.wing[0];
+      w.flight.position.set(x, 80, z - 330); w.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(0, 0, 1)); w.flight.velocity.set(0, 0, 0); w.dmg.hull = w.dmg.hullMax;
+      foe.flight.position.set(x, 80, z + 200 * side); foe.dmg.hull = foe.dmg.hullMax; foe.ai.quarry = null; w.mind.foe = foe;
+      sim.player.flight.position.set(x + 900, 500, z); sim.player.dmg.hull = sim.player.dmg.hullMax;
+      sim.step(DT, controls(sim, { throttle: 0 }));
+      sim.drainEvents();
+      if (w.kit.secondaries[0].phase !== 'idle') n++;
+    }
+    foe.alive = false;
+    return n;
+  };
+  assert.equal(shots(1), 0, 'through the hull');
+  assert.ok(shots(-1) > 0, 'in plain sight');
 });
 
 test('the world flies its ships by that guide, where there are great pieces', () => {

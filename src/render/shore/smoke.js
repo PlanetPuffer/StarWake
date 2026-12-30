@@ -6,21 +6,22 @@ import { LIGHT_GLSL } from './light.js';
 
 const PUFFS = 7, LIFE = 26, RISE = 7, WIND = 9; // of each chimney; how long one lasts, how fast it rises and how fast the wind takes it
 
-/** `smokes`: [x, y, z, size] each, and `since()`, the time it burns from, if not always; the wind along the unit way [x, z]. `object`, `update(time, camera)`. `uniforms` as buildShoreGround's. */
+/** `smokes`: [x, y, z, size] each, and `ago()`, how long it has burnt (s), if it is a wreck and not a chimney: thicker and darker; the wind along the unit way [x, z]. `object`, `update(time, camera)`. `uniforms` as buildShoreGround's. */
 export function createShoreSmoke(smokes, [wx, wz], uniforms) {
   const quad = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(), count = smokes.length * PUFFS;
   g.index = quad.index;
   g.setAttribute('position', quad.attributes.position);
-  const at = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2).setUsage(THREE.DynamicDrawUsage);
+  const at = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('aAt', at); // where, and how wide
-  g.setAttribute('aLook', look); // its seed, and how thick it is
+  g.setAttribute('aLook', look); // its seed, how thick it is, and how light
   g.instanceCount = count;
   const object = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,
     vertexShader: /* glsl */ `
 attribute vec4 aAt;
-attribute vec2 aLook;
-varying vec2 vOn, vLook;
+attribute vec3 aLook;
+varying vec2 vOn;
+varying vec3 vLook;
 varying vec3 vAt;
 void main() {
   vOn = position.xy * 2.0; vLook = aLook; vAt = aAt.xyz;
@@ -30,7 +31,8 @@ void main() {
   gl_Position = projectionMatrix * mid;
 }`,
     fragmentShader: /* glsl */ `
-varying vec2 vOn, vLook;
+varying vec2 vOn;
+varying vec3 vLook;
 varying vec3 vAt;
 uniform vec3 uSunWay;
 uniform float uTime;
@@ -40,7 +42,7 @@ ${LIGHT_GLSL}
 void main() {
   float f = fbm(vec3(vOn * 1.6 + vLook.x * 17.0, vLook.x * 9.0 + uTime * 0.05)), a = smoothstep(1.0, 0.2, length(vOn) + (0.45 - f) * 1.4) * vLook.y;
   if (a < 0.004) discard;
-  gl_FragColor = vec4(held(hazed(vec3(0.52, 0.52, 0.56) * (0.7 + 0.6 * f) * (OVER + SUN * 0.4), vAt)), a);
+  gl_FragColor = vec4(held(hazed(vec3(0.52, 0.52, 0.56) * vLook.z * (0.7 + 0.6 * f) * (OVER + SUN * 0.4), vAt)), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
@@ -65,7 +67,7 @@ void main() {
       for (let i = 0; i < count; i++) {
         const p = puffs[i];
         at.setXYZW(i, p.x, p.y, p.z, p.from[3] * (9 + 62 * p.age));
-        look.setXY(i, p.seed, (p.from[4]?.() ?? -Infinity) > time - p.age * LIFE ? 0 : 0.34 * Math.min(1, p.age * 8) * (1 - p.age));
+        look.setXYZ(i, p.seed, p.age * LIFE > (p.from[4]?.() ?? Infinity) ? 0 : (p.from[4] ? 0.85 : 0.34) * Math.min(1, p.age * 8) * (1 - p.age), p.from[4] ? 0.07 : 1);
       }
       at.needsUpdate = look.needsUpdate = true;
     },

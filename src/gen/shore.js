@@ -302,11 +302,16 @@ const hullNear = (row, x, z) => row.some((h) => { const p = new Vector3(x - h.fo
 
 /** Along whole hull `h`, amidships first: where on its back a gun can stand clear of its towers. */
 const SEATS = [-0.055, 0.38, -0.25, -0.31];
+/** From the seat at `z` along whole hull `h` over her shoulder on side `s`, on her skin, and free down her side from where that is steep. */
+const hangOf = (h, z, s) => {
+  const skin = Array.from({ length: 13 }, (_, i) => (1.28 * i) / 12).map((a) => onto(h, onHull(HULLS.whole, s * a, z).map((v, k) => v * HULLS.whole.unit * (k === 2 ? 1 : 1.022))).toArray()), [x, y, w] = skin.at(-1);
+  return [...skin, [x, y - 16, w]];
+};
 /**
  * Places on the back of whole hull `h` where a gun can stand on a mount, `{ pos, up, turn, side }`: `pos` on its skin, `turn` the hull's own
- * way, `side` (1 or -1) over which shoulder the gun hangs once it is shot off.
+ * way, `hang` how the chain lies that a gun shot off its mount hangs by: over her shoulder, on her skin, and down at the end.
  */
-const backOf = (h) => SEATS.map((z, i) => ({ pos: onto(h, onHull(HULLS.whole, 0, z).map((v) => v * HULLS.whole.unit)).toArray(), up: new Vector3(0, 1, 0).applyQuaternion(new Quaternion(...h.turn)).toArray(), turn: h.turn, side: i % 2 ? -1 : 1 }));
+const backOf = (h) => SEATS.map((z, i) => ({ pos: onto(h, onHull(HULLS.whole, 0, z).map((v) => v * HULLS.whole.unit)).toArray(), up: new Vector3(0, 1, 0).applyQuaternion(new Quaternion(...h.turn)).toArray(), turn: h.turn, hang: hangOf(h, z, i % 2 ? -1 : 1) }));
 /**
  * The yards: up to three whole hulls of the row, well apart, each with places for guns along its back (`seats`), the reactor that feeds
  * them on level sand kept bare inland of its bow (`at`, `radius`, `bow` where its cable goes up), and the `navy` the guns were taken from.

@@ -31,16 +31,26 @@ function* links([from, to, sag, size, name = 'link']) {
 
 /** What is left of each yard once it is broken (sim/yards.js), each with `shows()`, whether it is there to be seen yet: its reactor burst, and every gun it had shot off or gone dead, hanging over the hull's shoulder. */
 function brokenYards(yards) {
-  const over = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+  const across = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
   return yards.list.flatMap((yard) => [
-    { name: 'deadreactor', pos: yard.plan.at, turn: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2).toArray(), size: REACTOR_SIZE, tint: YELLOW, shows: () => yard.down < Infinity },
-    ...yard.guns.map((g, k) => { const { pos, turn, side } = yard.plan.seats[k], q = new THREE.Quaternion(...turn); return { name: 'hunggun', pos, turn: (side < 0 ? q.multiply(over) : q).toArray(), size: 1, tint: DEFENCE_PAINTS[yard.plan.navy].body, shows: () => yard.seats[k] < Infinity }; }),
+    { name: 'deadreactor', pos: yard.plan.at, turn: across.toArray(), size: REACTOR_SIZE, tint: YELLOW, shows: () => yard.down < Infinity },
+    ...yard.guns.flatMap((g, k) => {
+      const { hang, turn } = yard.plan.seats[k], shows = () => yard.seats[k] < Infinity;
+      return [
+        { name: 'hunggun', pos: hang.at(-1), turn, size: 1, tint: DEFENCE_PAINTS[yard.plan.navy].body, shows },
+        ...hang.slice(1).flatMap((to, i) => [...links([hang[i], to, 0, 0.42])].map((link) => ({ ...link, shows }))),
+      ];
+    }),
   ]);
 }
 
 const unseen = (o) => o.shows !== undefined && !o.shows();
 /** The smoke of `yard`, from when its reactor bursts: off that, and thinner off the first of its mounts. */
-const burning = (yard) => [[...yard.plan.at.map((v, i) => v + (i === 1 ? 12 : 0)), 0.9, () => yard.down], [...yard.plan.seats[0].pos.map((v, i) => v + (i === 1 ? 8 : 0)), 0.45, () => yard.down]];
+const burning = (sim, yard) => {
+  const { plan } = yard, ago = () => sim.time - yard.down;
+  const [x, y, z] = plan.at, [sx, sy, sz] = plan.seats[0].pos;
+  return [...[1.9, 1.5, 2.2].map((size, i) => [x + 5 * (i - 1), y + 8, z + 4 * (i % 2), size, ago]), ...[1.2, 0.9].map((size, i) => [sx + 4 * i, sy + 4, sz, size, ago])]; // (puffs of each at times of their own)
+};
 
 /** The shore of `sim` (whose `terrain` is one) under `root`, drawn by `gfx`, made in steps. */
 export function* buildShoreWorld(sim, root, scene, gfx) {
@@ -65,7 +75,7 @@ export function* buildShoreWorld(sim, root, scene, gfx) {
   root.add(stands.object);
   forget.push(gfx.bake((renderer) => sunMap.draw(renderer, stands.casts(near))));
   yield;
-  const ground = yield* buildShoreGround(sim.terrain, uniforms), smoke = createShoreSmoke([...shore.smokes, ...(sim.yards?.list ?? []).flatMap(burning)], [Math.cos(wind), Math.sin(wind)], uniforms);
+  const ground = yield* buildShoreGround(sim.terrain, uniforms), smoke = createShoreSmoke([...shore.smokes, ...(sim.yards?.list ?? []).flatMap((yard) => burning(sim, yard))], [Math.cos(wind), Math.sin(wind)], uniforms);
   root.add(ground.object, smoke.object);
 
   const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.72, 0.5), 3.4);

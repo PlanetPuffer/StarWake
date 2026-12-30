@@ -135,12 +135,8 @@ const YARDS = {
   },
   /** A length of the cable a yard's reactor feeds its guns by, as long as a chain's link lies apart. */
   cable(k) { round(k, [[-0.84, 0.01, 'dark'], [-0.84, 0.26, 'dark'], [-0.12, 0.26, 'dark'], [-0.1, 0.34, 'iron'], [0.1, 0.34, 'iron'], [0.12, 0.26, 'dark'], [0.84, 0.26, 'dark'], [0.84, 0.01, 'dark']], 7); },
-  /** A gun shot off its mount, hanging by its chain over the hull's shoulder (+x), from the mount at the origin. */
-  hunggun(k) {
-    const way = [[0, 2.1, 0], [6, 1.6, 0], [11.6, 0.4, 0], [15.6, -2, 0], [18.6, -5.4, 0], [20.4, -9.6, 0], [20.9, -13, 0]];
-    for (let i = 1; i < way.length; i++) k.rod(way[i - 1], way[i], 0.2, { paint: i % 2 ? 'iron' : 'dark', seg: 6 });
-    wreckedGun(k, 20.95, -13);
-  },
+  /** A gun shot off its mount as it hangs, from the end of its chain at the origin. */
+  hunggun(k) { wreckedGun(k, 0, 0); k.rod([0, 0.3, 0], [0, -0.5, 0], 0.16, { paint: 'iron', seg: 6 }); },
   /** A yard's reactor once it has burst: its two ends apart on their sledge, the middle open and still hot. */
   deadreactor(k) {
     for (const s of [-1, 1]) { box(k, [8.6, 0.5, 0.62], [0, -0.1, s * 1.55], 'dark'); box(k, [0.7, 1.3, 0.5], [2.75, 0.6, s * 1.5], 'accent'); }

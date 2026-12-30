@@ -1,7 +1,7 @@
 // How the rogues come to the fights on their Breaking Shore (gen/shore.js `comes`): along the row from either end, over the hulls' backs
 // or out over the water, and from inside the open hull out at its mouths. Each sets out where you cannot see it, or far off, flies
 // its way in at speed, and fights as any of them does once it is near one of you, or is shot at. With one yard left they send
-// all they have at once, and those go for whoever of you is over the sea.
+// all they have, as fast as the sky has room, and those go for whoever of you is over the sea.
 import { Quaternion, Vector3 } from 'three';
 
 const FAR = 1100;      // one may set out in plain sight this far from you, no nearer
@@ -101,7 +101,8 @@ export function createShoreWaves({ sim, edge, hidden, room, packOf, ship, say, r
         for (const e of sim.enemies) if (e.alive && e.side === 'rogue' && !e.grounded && !e.idle) seaward(e);
         say('One yard left. Everything they have is coming, out over the sea.');
       }
-      for (const open = ways.filter(unseen); owed.length && open.length && room() - out.length >= packOf(owed[0]);) {
+      const fits = () => owed.length > 0 && room() - out.length >= packOf(owed[0]);
+      for (const open = fits() ? ways.filter(unseen) : []; open.length && fits();) {
         const [way] = open.splice(rng.int(0, open.length - 1), 1);
         setOut(owed[0], packOf(owed.shift()), way, true);
       }
