@@ -21,16 +21,16 @@ const float WIDE = 0.925;                      // the sine of half its width
 float many(vec3 p) { return fbm(p) * 0.8 + 0.2 * fbm(p * 5.3 + 3.0); }
 vec3 world(vec3 n, vec3 d, float lit) {
   vec3 p = n * 9.0;
-  float sun = max(dot(n, uSunWay), 0.0), face = max(dot(-d, n), 0.0), high = many(p * 0.9 + 2.0), w = many(p * 1.3 + 11.0);
+  float sun = max(dot(n, uSunWay), 0.0), face = clamp(dot(-d, n), 0.0, 1.0), high = many(p * 0.9 + 2.0), w = many(p * 1.3 + 11.0);
   float land = smoothstep(0.47, 0.53, high), shelf = smoothstep(0.38, 0.5, high), white = smoothstep(0.5, 0.74, many(vec3(p.xy * 1.6, p.z * 2.6) + w * 3.2) * 0.75 + 0.3 * many(p * 7.0 + w * 5.0));
   vec3 sea = mix(vec3(0.012, 0.09, 0.26), vec3(0.05, 0.42, 0.5), shelf * 0.8), shore = mix(vec3(0.34, 0.38, 0.33), vec3(0.09, 0.24, 0.13), smoothstep(0.4, 0.6, many(p * 3.0)));
   vec3 c = mix(mix(sea, shore, land), vec3(0.93, 0.96, 1.0), white * 0.92) * (0.05 + 1.1 * sun) + 0.6 * pow(max(dot(reflect(d, n), uSunWay), 0.0), 30.0) * (1.0 - land) * (1.0 - white);
-  return mix(c, vec3(0.3, 0.6, 1.0) * lit * 1.05, 0.1 + 0.9 * pow(1.0 - face, 3.5));
+  return mix(c, vec3(0.3, 0.6, 1.0) * lit * 1.05, 0.1 + 0.9 * pow(max(1.0 - face, 0.0), 3.5));
 }
 void main() {
   vec3 d = normalize(vDir), q = d * 2.2 + 5.0;
-  float f = many(q), g = many(q * 2.1 + f * 2.6), gas = smoothstep(0.34, 0.66, f * 0.55 + g * 0.5), dark = smoothstep(0.45, 0.6, many(q * 1.5 + 21.0 + g * 1.6)), fine = many(q * 7.0 + g * 3.0), sun = max(dot(d, uSunWay), 0.0);
-  vec3 c = DEEP * (0.75 + 0.6 * f) + GAS * gas * (0.35 + 0.9 * fine) * (1.0 - 0.7 * dark) + BRIGHT * gas * gas * gas * gas * smoothstep(0.42, 0.62, fine) * (1.0 - dark) + GLOW * (0.05 * pow(sun, 4.0) + 0.35 * pow(sun, 90.0));
+  float f = many(q), g = many(q * 2.1 + f * 2.6), gas = smoothstep(0.34, 0.66, f * 0.55 + g * 0.5), dark = smoothstep(0.45, 0.6, many(q * 1.5 + 21.0 + g * 1.6)), fine = many(q * 7.0 + g * 3.0), sun = dot(d, uSunWay);
+  vec3 c = DEEP * (0.75 + 0.6 * f) + GAS * gas * (0.35 + 0.9 * fine) * (1.0 - 0.7 * dark) + BRIGHT * gas * gas * gas * gas * smoothstep(0.42, 0.62, fine) * (1.0 - dark) + GLOW * (0.05 * pow(max(sun, 0.0), 4.0) + 0.35 * pow(max(sun, 0.0), 90.0));
   vec3 o = normalize(DOWN);
   float along = dot(d, o), off = sqrt(max(0.0, 1.0 - along * along)), solid = 0.0;
   vec3 aside = normalize(d - o * along + 1e-5), rim = normalize(aside * WIDE - o * sqrt(1.0 - WIDE * WIDE));
