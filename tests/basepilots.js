@@ -289,7 +289,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     }
     for (const e of alive) {
       if (e.alive) continue;
-      if (fight.landings.some((k) => k.ship === e && k.phase === 'past')) { alive.delete(e); continue; } // (through to the planet: nobody's)
+      if (fight.landings.some((k) => k.ship === e && (k.phase === 'past' || k.phase === 'shell' || k.phase === 'gone'))) { alive.delete(e); continue; } // (through to the planet, or an empty shell: nobody's)
       const who = kills.some((k) => k.pos.distanceTo(e.flight.position) < 1e-6) ? 'yours' : 'base', share = fight.worth(e);
       if (share) {
         out[who] += share;

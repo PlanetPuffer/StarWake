@@ -6,6 +6,8 @@ import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL } from '../gen/baseplan.js';
 import { ABOVE_WORTH, DROPS_MOST, SIZES, bothDrops, drops, landingOrder, shieldsAmong } from './baseattack.js';
 import { crossAlone, groundOfWave, standsAt, vehicleKept } from './baseboth.js';
+import { BASE_FIRE, SPOTTED_FIRE } from './baseguns.js';
+import { SHIP_ON_FORCE } from './baseships.js';
 import { SPIRE_SPAN } from './basestands.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
@@ -25,6 +27,7 @@ const COVER = 380;                     // units: your guns this near a landing g
 const COMES = Object.freeze(['tank', 'siegegun', 'flaktank', 'shield', 'stalker']); // the vehicles that attack your base (a rocket rack does not yet)
 const LIGHT = Object.freeze(['tank', 'tank', 'flaktank']); // a raid's squads: nothing that outreaches your wall
 const sheltered = (n) => ['shield', squadOf(n)[2]]; // …and one behind a wall of light: a squad's siege gun or flak tank, the shield vehicle in the room of its tanks (vehicles.js PLACES_OF)
+const ARMOUR = Object.freeze({ gun: BASE_FIRE, spotted: SPOTTED_FIRE, ship: SHIP_ON_FORCE });
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
 
 /**
@@ -131,6 +134,8 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
     vehicles, driven,
     /** All that comes, for it to be drawn ahead. */
     brings: [{ role: 'lander' }, ...COMES.filter((kind) => (kind === 'stalker' ? stalkers.size > 0 : kind === 'shield' ? shields.size > 0 : !as.light || LIGHT.includes(kind))).map((vehicle) => ({ vehicle }))],
+    /** What the HUD counts it as: what comes down, and what is on the ground. */
+    names: Object.freeze(['DROPSHIP', 'VEHICLE']),
     /** The next of wave `w` sets out. */
     send(w) {
       const on = LANDINGS.find(({ id }) => id === grounds[0]), k = { ...createLanding({ x: on.x, z: on.z }), on, squad: null, wave: w, i: landings.filter((o) => o.wave === w).length };
@@ -207,6 +212,8 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
         Object.assign(d, { at: k.out ? 'down' : 'lands', t: k.out ? 0 : carriers.since(k), went: 0, hull: up ? ship.dmg.hull / ship.dmg.hullMax : 0, shield: up && ship.dmg.shieldMax > 0 ? ship.dmg.shield / ship.dmg.shieldMax : 0, pace: up ? ship.lander.pace : 1, squad: squad?.map((v) => vehicleKept(v, sim.time)) ?? null, stands: up ? standsAt(ship, sim.time) : null });
       }
     },
+    /** What a hit by the base takes of any of it: by a gun, by one on whom you have hit, by a ship of its own. */
+    armour: () => ARMOUR,
     /** What is on the ground: it drives and fires. */
     drive(dt) { driven.step(dt); },
     /** What comes down, and what of it is over the ground. */
