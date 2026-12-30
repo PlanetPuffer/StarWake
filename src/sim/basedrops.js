@@ -33,7 +33,7 @@ const sheltered = (n) => ['shield', squadOf(n)[2]]; // …and one behind a wall 
 const ARMOUR = Object.freeze({ gun: BASE_FIRE, spotted: SPOTTED_FIRE, ship: SHIP_ON_FORCE });
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
 /** …and first over one of your Garage's vehicles that is out, for so long (s), so high over it (units). */
-const HARRIES = 45;
+const HARRIES = 15;
 const OVER_CAR = 130;
 
 /**

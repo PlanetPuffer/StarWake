@@ -44,7 +44,6 @@ export const RAIDS = Object.freeze({
 });
 export const FALLING = 3;              // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
-const CARS = Object.freeze({ of: 3, at: 2 }); // which of the raids go for the Garage's vehicles, with a Garage
 const NONE = Object.freeze([]);
 const BEACON_AT = 0.5;                 // the share of its hull under which the Beacon calls its ships in, once
 const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling to is said at
@@ -127,8 +126,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   });
   /** Whether something of `job` is there for a raid. */
   const standsFor = (job) => (job === 'gun' ? guns.guns.some((g) => g.ship.alive) : sim.standing.some((s) => s.alive && (s.stand.kind === job || (job === 'building' && s.stand.kind === 'port'))));
-  /** Whether the raid that comes after `job` others goes for the Garage's vehicles, while one is out: one in CARS.of of them. */
-  const forCars = (job) => garage !== null && job % CARS.of === CARS.at;
+  /** Whether the raid that comes after `job` others goes for the Garage's vehicles, while one is out: those that would go for a building do. None at the tower is ever drawn off it. */
+  const forCars = (job) => garage !== null && raidAs.jobs[job % raidAs.jobs.length] === 'building';
   /** What the raid that comes after `job` others will be told to go for, as aimRaid has it. */
   const nextRaidAt = (job, port) => (forCars(job) && garage.prey(stands.tower.flight.position) ? 'vehicles' : port && standsFor('port') ? 'port' : raidAs.jobs.map((_, i) => raidAs.jobs[(job + i) % raidAs.jobs.length]).find(standsFor) ?? 'tower');
   /** What raider `e` goes for: the outpost its group was sent at; the port if its group was sent at that and its top level stands; else the nearest thing of its job that stands, or of the next, the port among the buildings. */

@@ -5842,9 +5842,10 @@ export const SCENARIOS = {
     sheet: { columns: 3, kb: 900 },
     steps: ({ side }) => {
       const { GARAGE = '3', BY = side === 'hegemony' ? 'compact' : 'hegemony' } = process.env;
+      const WHOLE = BY === 'bloom' ? 'if (!s.baseFight.over && !sw.fell) for (const e of s.enemies) if (e.role === "bell" && e.alive) e.dmg.hull = e.dmg.hullMax; ' : ''; // (a raid is over before all of it is seen)
       // Steps the fight till `until` (of `g`, the Garage's part, and `c`, one of its cars), you far off and nothing hurting you; then the camera `eye` from, and looking at, `at` ([x, y, z] of c, or a place).
       const till = (until, pick, shot, eye, at = '[c.pose.x, c.pose.y + 4, c.pose.z]', first = '', fov = 50) => [{ call: `(() => { const sw = starwake, s = sw.sim, g = s.baseFight.garage; let c = null, n = 0; ${first}
-        for (; n < 4000; n++) { c = ${pick}; if (c && (${until})) break; s.player.flight.position.set(900, 520, 900); s.player.flight.velocity.set(0, 0, 0); sw.advance(0.1); }
+        for (; n < 4000; n++) { c = ${pick}; if (c && (${until})) break; s.player.flight.position.set(900, 520, 900); s.player.flight.velocity.set(0, 0, 0); ${WHOLE}sw.advance(0.1); }
         if (n === 4000) return 'FAIL: never ${shot}: ' + g.cars.map((o) => o.at); const v = sw.gfx.camera, at = ${at}, e = ${eye};
         v.position.set(at[0] + e[0], at[1] + e[1], at[2] + e[2]); v.up.set(0, 1, 0); v.lookAt(...at); v.fov = ${fov}; v.updateProjectionMatrix(); v.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
       const SHOT = `g.cars.filter((o) => o.at === 'post' && o.ship.pivots[0].fired > s.time - 0.12)[0]`, view = (name) => [`[${BASE_VIEWS[name].eye.map((v, k) => v - BASE_VIEWS[name].look[k])}]`, `[${BASE_VIEWS[name].look}]`, '', BASE_VIEWS[name].fov];

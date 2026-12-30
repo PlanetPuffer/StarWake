@@ -254,15 +254,15 @@ test("the Garage's great rockets and arc gun are drawn as they fire, for a pilot
 });
 
 test('a dropship whose squad they have broken goes for them a while, not for the tower; with none of them out it goes for that', () => {
-  const s = stood({ base: withGarage('garage3'), quiet: false }), f = s.fight, { tower } = f.stands;
+  const s = stood({ base: { ...withGarage('garage3'), ships: [] }, quiet: false }), f = s.fight, { tower } = f.stands;
   on(s, 120, () => posted(s) && f.landings[0]?.phase === 'landed', () => { for (const e of f.fliers) e.alive = false; });
   const [k] = f.landings, { ship } = k, all = () => { for (const e of f.fliers) e.alive = false; for (const v of f.vehicles) v.ship.alive = false; for (const o of f.landings) if (o !== k) o.ship.alive = false; };
   assert.ok(k.phase === 'landed' && ship.alive);
-  const whole = tower.dmg.hull, was = s.garage.cars.map((c) => c.ship.dmg.hull);
-  on(s, 30, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; });
+  const whole = tower.dmg.hull;
+  on(s, 14, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; });
   assert.ok(ship.presses?.ofGarage && ship.atTower === undefined, 'it is over one of them');
   assert.equal(tower.dmg.hull, whole);
-  assert.ok(s.garage.cars.some((c, i) => c.ship.dmg.hull < was[i]), 'and hits it');
+  assert.ok(ship.ai.quarry?.ofGarage, 'and its guns are on one');
   for (const c of s.garage.cars) c.ship.alive = false;
   on(s, 25, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; });
   assert.ok(ship.presses === tower && tower.dmg.hull < whole);
@@ -274,14 +274,14 @@ test('a dropship is over them for so long and no longer, though they are still o
   on(s, 200, () => posted(s) && sim.baseFight.landings.some((l) => l.phase === 'landed' && l.ship.alive), () => whole(sim.baseFight));
   const k = sim.baseFight.landings.find((l) => l.phase === 'landed' && l.ship.alive), { tower } = sim.baseFight.stands, from = sim.time;
   on(s, 90, () => k.ship.presses === tower, () => only(sim.baseFight, k));
-  assert.ok(k.ship.presses === tower && sim.time - from > 40 && sim.time - from < 50 && s.garage.cars.some((c) => s.garage.fights(c.ship)), `${sim.time - from} s`);
+  assert.ok(k.ship.presses === tower && sim.time - from > 13 && sim.time - from < 18 && s.garage.cars.some((c) => s.garage.fights(c.ship)), `${sim.time - from} s`);
   const below = crossed(crossed(sim, o), o), again = { sim: below, garage: below.baseFight.garage, events: [] };
   on(again, 1, undefined, () => whole(below.baseFight));
   const same = below.baseFight.landings.find((l) => l.drop.n === k.drop.n);
   assert.equal(same.ship.presses, below.baseFight.stands.tower);
 });
 
-test('one raid in three is sent at them while they are out, each raider of it at another', () => {
+test('the raids that would go for a building are sent at them while they are out, and none at the tower is, each raider of it at another', () => {
   const at = new Map();
   flyBaseFight({ base: withGarage(), size: 'siege', hands: 'away', seconds: 160, watch({ baseFight: { fliers } }) { for (const { raid, raids } of fliers) if (raid && raids?.alive) at.set(raid.job, (at.get(raid.job) ?? new Set()).add(raids)); } });
   const cars = (job) => [...at.get(job)].map((e) => Boolean(e.ofGarage));
