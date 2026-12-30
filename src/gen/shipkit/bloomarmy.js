@@ -82,14 +82,15 @@ const CHIPS = 5, chip = (s, i) => {
 };
 const low = inUnits(SCALE, LOW, ARMY_SHELL.soldier, (s) => { arcs(s, { nu: 6, nv: 3, t: 1.0 }); for (let i = 0; i < CHIPS; i++) chip(s, i); });
 
+const HOOD = [[2.86, 4.95], [2.45, 6.3], [1.4, 7.55], [0.05, 8.2]];
 /** All of it in a few faces, its light and its shell where they are and as wide: what is seen of it past where one is drawn whole. */
 const far = inUnits(SCALE, LOW, ARMY_SHELL.soldier, (s) => {
   turned(s, [[2.4, 2.6], [2.6, 4.2], [3.6, 4.15], [3.55, 4.62], [2.6, 4.8]], { n: 8, paint: [LIGHT, IVORY, BONE, LIGHT] });
-  turned(s, [[2.86, 4.95], [2.7, 5.5]], { n: 8, paint: PLUM });
-  turned(s, [[2.7, 5.5], [2.2, 6.55], [1.35, 7.6], [0.05, 8.2]], { n: 8 });
+  turned(s, HOOD, { n: 8 });
+  each(3, (a) => { const P = (v, x) => { const [r, y] = along(HOOD, v); return round(a + 0.9 * v + x, 1.02 * r + 0.1, y + 0.05); }; for (const [v, w, x] of [[0.05, 0.4, 0.13], [0.4, 0.8, 0.12]]) s.faces([[P(v, -x), P(w, -x), P(w, x), P(v, x)]], LIGHT, 0.5); }); // the seams of its cap
   turned(s, [[0.05, -1.3], [1.75, -0.35], [1.7, 0.9], [2.4, 2.6]], { n: 5, paint: [LIGHT, LIGHT, HORN], flow: 1 });
-  s.within(TIPPED, () => { for (const [a, half, h, tone] of ARCS) turned(s, [[3.75, -0.45 * h], [4.95, 0.35 * h], [4.0, 1.3 * h], [3.2, 0.4 * h], [3.75, -0.45 * h]], { n: 3, a0: a + 0.35 - half, a1: a + 0.35 + half, paint: [tone, PLUM, LIGHT, tone] }); });
-  s.within(turnAbout([0, 0, 0], [1, 0, 0], -PI / 2, [0, 3.6, -2.35]), () => turned(s, [[0.85, 0], [0.7, BORE.long], [0.02, BORE.long]], { n: 4, paint: [BONE, LIGHT] }));
+  s.within(TIPPED, () => { for (const [a, half, h, tone] of ARCS) turned(s, [[3.75, -0.45 * h], [4.95, 0.75 * h], [4.0, 1.35 * h], [3.2, 0.4 * h], [3.75, -0.45 * h]], { n: 3, a0: a + 0.35 - half, a1: a + 0.35 + half, paint: [tone, PLUM, LIGHT, tone] }); });
+  s.within(turnAbout([0, 0, 0], [1, 0, 0], -PI / 2, [0, 3.6, -2.35]), () => turned(s, [[0.85, 0], [0.7, BORE.long], [0.02, BORE.long]], { n: 4, paint: [BONE, DARK] }));
 });
 
 // ---------- the pod ----------

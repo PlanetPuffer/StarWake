@@ -8125,27 +8125,30 @@ export const SCENARIOS = {
       const until = (what, most = 90) => ({ call: `(() => {
         const { sim } = starwake, f = sim.player.flight, fight = sim.baseFight;
         let k;
-        for (let t = 0; t < ${most}; t += 0.2) { k = starwake.pod ??= fight.landings[0]; if (${what}) return 'at ' + sim.time.toFixed(1); f.position.set(-60, 420, 380); f.velocity.set(0, 0, 0); starwake.advance(0.2); }
+        for (let t = 0; t < ${most}; t += 0.2) { k = starwake.pod ??= fight.landings[0]; if (k) k.ship.hidden = true; for (const b of fight.packs[0]?.bells ?? []) b.ship.hidden = true; if (${what}) return 'at ' + sim.time.toFixed(1); f.position.set(-60, 420, 380); f.velocity.set(0, 0, 0); starwake.advance(0.2); }
         return 'FAIL: never ' + ${JSON.stringify(what)};
       })()` });
-      const see = (away, at = [0, 0, 0]) => ({ call: `(() => {
-        const { gfx, view, pod, sim } = starwake, cam = gfx.camera, out = Math.atan2(pod.spot.x, pod.spot.z), turned = ([x, y, z]) => [x * Math.cos(out) + z * Math.sin(out), y, z * Math.cos(out) - x * Math.sin(out)];
-        const at = starwake.on ? starwake.on() : pod.at, [ax, ay, az] = turned(${JSON.stringify(away)}), [bx, by, bz] = turned(${JSON.stringify(at)});
-        cam.position.set(at.x + ax, at.y + ay, at.z + az); cam.lookAt(at.x + bx, at.y + by, at.z + bz); cam.updateMatrixWorld();
+      // From there to there, off the pod or what is `on`; your ship hangs `back` behind the eye, which says what is near.
+      const see = (away, at = [0, 0, 0], { back = 40, fov = 60 } = {}) => ({ call: `(() => {
+        const { gfx, view, pod, sim } = starwake, f = sim.player.flight, cam = gfx.camera, out = Math.atan2(pod.spot.x, pod.spot.z), turned = ([x, y, z]) => [x * Math.cos(out) + z * Math.sin(out), y, z * Math.cos(out) - x * Math.sin(out)];
+        const at = starwake.on ? starwake.on() : pod.ship.alive ? pod.ship.flight.position : pod.at, [ax, ay, az] = turned(${JSON.stringify(away)}), [bx, by, bz] = turned(${JSON.stringify(at)});
+        const eye = f.position.clone().set(at.x + ax, at.y + ay, at.z + az), off = eye.clone().sub(at).normalize();
+        f.position.copy(eye).addScaledVector(off, ${back}).y += ${back < 0 ? 30 : 0}; f.velocity.set(0, 0, 0); starwake.advance(1 / 60);
+        cam.position.copy(eye); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(at.x + bx, at.y + by, at.z + bz); cam.updateMatrixWorld();
         view.redraw(); gfx.render();
         return 'ok';
       })()` });
       const bells = 'fight.packs[0]?.bells.filter((b) => b.ship.alive)';
       return [
         ...launchRun(side, Math.max(sector, 8)), ...invincible,
-        { call: `(() => { starwake.pod = starwake.on = undefined; return starwake.attackBase('fight', 'bloom', 'raid') || 'FAIL: no attack'; })()` },
-        until("k && k.phase === 'far' && k.t > 4"), see([0, 60, -300], [0, 330, 0]), { shot: '1-far' },
-        until("k.phase === 'falls' && k.t > 3.6"), see([30, 34, -110], [0, 60, 0]), { shot: '2-falls' },
+        { call: `(() => { document.getElementById('hud').style.display = 'none'; starwake.pod = starwake.on = undefined; return starwake.attackBase('fight', 'bloom', 'raid') || 'FAIL: no attack'; })()` },
+        until("k && k.phase === 'far' && k.t > 4"), see([60, -1100, -900]), { shot: '1-far' },
+        until("k.phase === 'falls' && k.t > 3.9"), see([40, -70, -190]), { shot: '2-falls' },
         until("k.phase === 'drills' && k.t > 0.35"), see([14, 16, -58], [0, 2, 0]), { shot: '3-lands' },
         until("k.phase === 'stands' && k.t > 0.6"), see([10, 12, -46]), { shot: '4-stands' },
         until("k.phase === 'opens' && k.t > 1.5"), see([14, 22, -46]), { shot: '5-opens' },
         until("k.phase === 'shell' && k.t > 0.4"), see([14, 14, -62], [0, 0, -8]), { shot: '6-out' },
-        until("k.phase === 'shell' && k.t > 5"), { call: "(() => { const p = starwake.sim.baseFight.packs[0]; starwake.on = () => p.bells.find((b) => b.ship.alive).ship.flight.position; return 'ok'; })()" }, see([9, 6, -17]), { shot: '7-near' }, see([0, 60, -110]), { shot: '8-over' },
+        until("k.phase === 'shell' && k.t > 5"), { call: "(() => { const p = starwake.sim.baseFight.packs[0]; starwake.on = () => p.bells.find((b) => b.ship.alive).ship.flight.position; return 'ok'; })()" }, see([9, 6, -17]), { shot: '7-near' }, see([100, 60, -150], [0, 0, 0], { back: -60, fov: 5 }), { shot: '12-whole' }, see([100, 60, -150], [0, 0, 0], { back: 60, fov: 5 }), { shot: '13-few-faces' }, see([0, 60, -110]), { shot: '8-over' },
         until(`${bells}.some((b) => b.kick > 0.6)`), see([12, 7, -14]), { shot: '9-fires' },
         { call: `(() => { const { sim } = starwake, b = sim.baseFight.packs[0].bells.find((o) => o.ship.alive), at = b.ship.flight.position.clone(); starwake.on = () => at; b.ship.alive = false; starwake.advance(0.05); for (let i = 0; i < 14; i++) starwake.advance(1 / 30); return 'ok'; })()` }, see([9, 7, -17]), { shot: '10-falls' },
         { call: "(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 30); return 'ok'; })()" }, see([9, 7, -17]), { shot: '11-lies' },

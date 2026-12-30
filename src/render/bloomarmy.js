@@ -16,9 +16,9 @@ import { onGround } from './sites.js';
 export const SEEN = Object.freeze({ whole: 12, near: 160, keeps: 1.15 });
 const MOST = 48, PODS = 12;     // bodies drawn at once, the dead among them; pods, their shells among them
 const LIES = 14, SINKS = 5;     // s a dead soldier lies, and takes to sink
-const CLODS = 34, HEAP = 14;    // a pod's earth: lumps thrown up, and those heaped about it
+const CLODS = 34, HEAP = 14, EARTH_LIES = 3;    // a pod's earth: lumps thrown up, those heaped about it, and s after which all of it lies
 const EARTH_DUST = new THREE.Color(0x8d7d66);
-const EARTH = 0x74634d, FALLS = 30, TAIL = 130, SPARK = 7; // units a second a second; how long its line of fire is, and how large the spark at its head from far off
+const EARTH = 0x74634d, FALLS = 30, TAIL = 190, SPARK = 5; // units a second a second; how long its line of fire is, and how large the spark at its head from far off
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, PI, min, max } = Math;
 const rand = (i, n) => { const x = sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
 const UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), FLAT = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -43,15 +43,15 @@ const FIRE = {
 void main() {
   vec4 head = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0), tail = modelViewMatrix * vec4(instanceMatrix[3].xyz + way.xyz, 1.0);
   vec2 along = tail.xy / max(1.0, -tail.z) - head.xy / max(1.0, -head.z); along = length(along) > 1e-5 ? normalize(along) : vec2(0.0, 1.0);
-  float wide = max(way.w, -head.z * 0.0016), t = position.y; vAt = vec2(position.x, t); vLit = lit;
+  float wide = max(way.w, -head.z * 0.0032), t = position.y; vAt = vec2(position.x, t); vLit = lit;
   vec4 at = mix(head, tail, max(0.0, t)); at.xy += vec2(-along.y, along.x) * position.x * wide * (1.0 - 0.75 * max(0.0, t)) - along * wide * max(0.0, -t);
   gl_Position = projectionMatrix * at;
 }`,
   fragmentShader: `varying vec2 vAt; varying float vLit; uniform vec3 uColor;
 void main() {
   float side = abs(vAt.x), back = max(0.0, vAt.y), front = max(0.0, -vAt.y), core = exp(-side * side * 14.0), glow = exp(-side * side * 4.0) * (1.0 - side);
-  float a = (core * 1.6 + glow * 0.6) * pow(1.0 - back, 1.7) * (1.0 - front * front) * vLit;
-  gl_FragColor = vec4(mix(uColor, vec3(1.0), 0.6 * core * (1.0 - back)) * a, 1.0);
+  float a = (core * 0.9 + glow * 0.55) * pow(1.0 - back, 1.7) * (1.0 - front * front) * vLit;
+  gl_FragColor = vec4(mix(uColor, vec3(1.0), 0.75 * core * (1.0 - back)) * a * 1.3, min(1.0, a));
 }`,
 };
 /** The ring where one is coming down: it closes on the spot. */
@@ -61,7 +61,7 @@ const RING = {
 void main() {
   float d = length(vAt), a = atan(vAt.y, vAt.x), w = 0.02 + fwidth(d);
   float still = smoothstep(w, 0.0, abs(d - 0.5)) * step(0.3, fract(a * 1.9099)), closes = smoothstep(w, 0.0, abs(d - mix(0.98, 0.5, vNear)));
-  gl_FragColor = vec4(uColor * (still * 0.7 + closes * 0.9) * smoothstep(0.0, 0.12, vNear), 1.0);
+  float lit = max(still * 0.7, closes) * smoothstep(0.0, 0.12, vNear); gl_FragColor = vec4(uColor * lit * 1.3, lit);
 }`,
 };
 
@@ -86,7 +86,7 @@ function herdOf(name, material, count) {
     },
   };
 }
-const lightOf = ({ vertexShader, fragmentShader }) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uColor: { value: new THREE.Color(BLOOM_PAINT[ARMY_SHELL.inner]) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+const lightOf = ({ vertexShader, fragmentShader }) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uColor: { value: new THREE.Color(BLOOM_PAINT[ARMY_SHELL.inner]) } }, transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide });
 
 /** What of the Bloom's is on the ground of `sim`'s fight, in `root`; `meshOf(ship)`: where a ship is drawn this frame. */
 export function createBloomArmyView(sim, root, effects, meshOf) {
@@ -163,17 +163,19 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
 
   function drawPod(k, slot, dt, time) {
     let st = pods.get(k.n);
-    if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, down: null, earth: null, bits: null, pace: 2.6, born: time }));
+    if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, landed: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
     if (k.phase === 'gone') return; // (its earth stays)
     const aloft = k.phase === 'far' || k.phase === 'falls', seen = k.ship.alive ? meshOf(k.ship) : null;
     if (seen) st.at.copy(seen.position);
     if (!aloft && k.broke !== 'falls' && k.broke !== 'far') {
-      if (st.down === null) {
-        st.down = 0;
+      if (st.landed === null) {
+        st.landed = sim.time;
         st.earth = digs(k);
         for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI; effects.dustUp(v.set(k.spot.x + 6 * cos(a), k.at.y - 5, k.spot.z + 6 * sin(a)), cos(a), sin(a), 13, 4.5, EARTH_DUST); }
       }
-      if (st.down < 3) { st.down += dt; drawEarth(st, k, slot); }
+      const was = st.down;
+      st.down = sim.time - st.landed;
+      if (!(was > EARTH_LIES)) drawEarth(st, k, slot);
     }
     // Its stand: spinning as it falls, drilling itself upright, and then still.
     st.pace = aloft ? 2.6 : max(0, st.pace - (2.6 / POD_TIME.drills) * dt);
@@ -183,7 +185,7 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
       st.q.copy(k.turn).slerp(turn.identity(), upright).multiply(turn.setFromAxisAngle(UP, st.spun));
     }
     const ends = k.phase === 'shell' || k.phase === 'broken' ? k.t : 0, sinks = smoothstep(ends, POD_TIME.shell - 7, POD_TIME.shell) * 17, dead = k.phase === 'broken' ? min(1, k.t * 3) : smoothstep(ends, 0.5, 6);
-    const age = time - st.born, hot = aloft ? 1.5 : 1 + 0.15 * sin(time * 2 + k.n) + (k.phase === 'stands' ? 0.8 * min(1, k.t / POD_TIME.stands) : 0);
+    const age = sim.time - st.born, hot = aloft ? 1.5 : 1 + 0.15 * sin(time * 2 + k.n) + (k.phase === 'stands' ? 0.8 * min(1, k.t / POD_TIME.stands) : 0);
     if (k.phase === 'broken') {
       if (!st.bits) bursts(st, k);
       stepBits(st, dt);
@@ -205,7 +207,8 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
     // Its fire, and where it comes down.
     m.makeTranslation(st.at.x, st.at.y, st.at.z);
     fires.setMatrixAt(slot, m);
-    fires.geometry.attributes.way.setXYZW(slot, k.from.x * TAIL, k.from.y * TAIL, k.from.z * TAIL, SPARK);
+    const tail = max(TAIL, 0.4 * st.at.distanceTo(k.at)); // (the longer the farther up it is: a line of it from the ground)
+    fires.geometry.attributes.way.setXYZW(slot, k.from.x * tail, k.from.y * tail, k.from.z * tail, SPARK);
     fires.geometry.attributes.lit.setX(slot, smoothstep(age, 0, 2.5));
     if (k.phase !== 'falls') return;
     m.makeScale(2 * POD_UNDER.reach, 1, 2 * POD_UNDER.reach).setPosition(k.spot.x, high(k.spot.x, k.spot.z) + 0.8, k.spot.z);
@@ -218,16 +221,16 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
   const near = [];
   function drawBell(b, dt, time, eye) {
     let st = bells.get(b.ship.id);
-    if (!st) bells.set(b.ship.id, (st = { at: b.ship.flight.position.clone(), way: b.way, dead: 0, whole: false, lies: 0, hurt: 0, hull: b.ship.hull, sort: 0 }));
+    if (!st) bells.set(b.ship.id, (st = { at: b.ship.flight.position.clone(), way: b.way, died: null, dead: 0, whole: false, lies: 0, hurt: 0, hull: b.ship.dmg.hull, sort: 0 }));
     if (st.dead > LIES + SINKS) return;
     const { ship } = b, seen = ship.alive ? meshOf(ship) : null;
     if (seen) st.at.copy(seen.position);
     else if (!ship.alive) {
-      if (st.dead === 0) { effects.sparks(st.at, false); effects.debris(st.at, 2.2); }
-      st.dead += dt;
+      if (st.died === null) { st.died = sim.time; effects.sparks(st.at, false); effects.debris(st.at, 2.2); }
+      st.dead = sim.time - st.died + 1e-3;
     }
-    st.hurt = ship.hull < st.hull ? 1 : max(0, st.hurt - 4 * dt);
-    st.hull = ship.hull;
+    st.hurt = ship.dmg.hull < st.hull ? 1 : max(0, st.hurt - 4 * dt);
+    st.hull = ship.dmg.hull;
     st.way += Math.atan2(sin(b.way - st.way), cos(b.way - st.way)) * min(1, 2.2 * dt);
     st.b = b;
     st.sort = st.at.distanceToSquared(eye) / (st.whole ? SEEN.keeps * SEEN.keeps : 1);
@@ -237,7 +240,7 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
     const { b } = st, n = b.ship.id, dead = min(1, st.dead * 4), t = st.dead, ground = high(st.at.x, st.at.z), sinks = 6 * smoothstep(t, LIES, LIES + SINKS);
     // Alive it bobs over the ground, no two alike; dead its light is out, its ring falls flat where it hung and its bell comes down on that and rolls over.
     const bob = 0.28 * sin(time * 1.7 + n * 2.4) * (1 - dead), fall = 0.5 * 22 * t * t, side = n % 2 ? 1 : -1, over = smoothstep(t, 0.3, 0.95);
-    const topAt = max(ground + 2.1, st.at.y + bob - fall) - sinks, lowAt = max(ground + 1.0, st.at.y + 0.6 * bob - fall * 1.3) - sinks, run = b.charge, bright = 1 + 0.14 * sin(time * 2.1 + n) + 0.5 * run + 1.1 * st.hurt;
+    const topAt = max(ground + 2.1, st.at.y + bob - fall) - sinks, lowAt = max(ground + 1.75, st.at.y + 0.6 * bob - fall * 1.3) - sinks, run = b.charge, bright = 1 + 0.14 * sin(time * 2.1 + n) + 0.25 * run + 0.6 * st.hurt;
     e.set(b.nod * 0.25 + 0.05 * sin(time * 1.1 + n) * (1 - dead) + 0.09 * b.kick, b.yaw, side * (1.25 * over - 0.12 * sin(clamp((t - 0.95) / 0.35, 0, 1) * PI)) + 0.04 * sin(time * 0.9 + n * 3) * (1 - dead));
     own.compose(v.set(st.at.x + sin(b.yaw) * 0.35 * b.kick, topAt, st.at.z + cos(b.yaw) * 0.35 * b.kick), q.setFromEuler(e), ONE);
     const level = 1 - smoothstep(t, 0, 0.35);
