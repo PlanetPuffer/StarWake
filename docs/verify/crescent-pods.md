@@ -9,3 +9,12 @@
 - [ ] Its charge at your satellite: is it clear what it goes for, and that you can stop it by its horn tips?
 - [ ] Lose a ship of yours near it: do you see it hauled in and come out again?
 - [ ] Does anything appear or change as you fly near it?
+
+## The same over Cairn's ground (Tab+Delete, again for the assault, again for the siege; nothing in play)
+
+- [ ] About a minute in the ship comes over the horizon: is it small and pale enough, by day, at dusk and at night, and still plainly a ship?
+- [ ] A seat lights and a pod leaves it: can you follow its line of fire down?
+- [ ] A pod coming down: do the mark at the edge of the screen and the square on the radar tell you in time where to be?
+- [ ] Shoot one in the air, then let one land and fight its soldiers: do both feel worth doing?
+- [ ] Its last pod gone, it turns away: do you see it leave?
+- [ ] Does anything appear or change as you fly about?

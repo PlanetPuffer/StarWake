@@ -14,7 +14,7 @@ Spec: `../specs/2026-12-29-bloom-attack-design.md`, sections 3 to 5 and 7. The l
 8. **Drawn** (`crescentview.js`, `bloomarmy.js`): pods on the seats as big as in the mockup, stood by the ship as it is drawn. Debug keys, a `shot` scenario.
 9. Review (opus), then the measurements beside a navy's (`basefight.mjs --by bloom --kind space --sizes assault,siege`), `gpuframe`, the perf tests.
 
-## Second half: the ground alone, the ship in the sky
+## Second half: the ground alone, the ship in the sky (built; see the spec's last section)
 
 - `basepods.js` still refuses an assault and a siege: it takes `podsFor`'s waves, the ship's among them, from a ship that is only looked at.
 - Its place: `cruiserabove.js` `ABOVE`; pale, through `render/base/farair.js`. It comes at 60 s, lets four go, then four, and turns away with its last. No marker, no shot, nothing of the tower.
