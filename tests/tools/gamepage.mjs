@@ -18,7 +18,7 @@ const SPACE = (environment, seconds, then = '', changes = '') => `
 /** Page code: from `eye` to `to`, `ball` the middle ball of the field's first dead warship. */
 const HULKS = (eye, to) => `{ const s = sw.sim, V = s.player.flight.position.constructor, [d] = s.derelictHulks, ball = d.spheres[d.spheres.length >> 1]; ${FACE(eye, to)} }`;
 /** Page code: the rogues' space (gen/roguespace.js) from `eye` to `to` (code; `way`: through its thick place, from the open end), a full wave, your squadron and their shots about you. */
-const ROGUES = (eye, to) => `sw.rogueSpace(3, { mix: { kind: 'squadron', role: 'defence', wing: 4 }, territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
+const ROGUES = (eye, to) => `sw.rogueSpace(3, { planet: false, mix: { kind: 'squadron', role: 'defence', wing: 4 }, territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, thick = s.plan.litter.ships.find((x) => x.kind === 'thick'), way = thick.through.map((p) => new V(...p));
     if (/bow|engines/.test(thick.pieces[0].name)) way.reverse();
     const at = (x, y, z) => new V(x, y, z).applyQuaternion(f.quaternion).add(f.position);
