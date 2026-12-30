@@ -65,10 +65,10 @@ test(`and with four outposts at IV, all of their guns awake, within ${MARGIN * 1
   });
 });
 
-/** The siege of `seed` in space over a full base, its cruiser here with six raiders, two dropships on their way and eight of the base's ships up, none of theirs to be worn down; null if it never fills. */
-function overhead(seed) {
-  const sim = baseSim({ kind: 'space', size: 'siege', sector: 12, seed, base: BASES.full }), fight = sim.baseFight, theirs = () => sim.enemies.filter((e) => e.alive && !e.friendly);
-  const full = () => fight.cruiser?.alive && fight.fliers.length === RAIDERS_MOST && fight.ships.ships.length >= 8 && fight.landings.filter((k) => k.ship.alive).length >= 2;
+/** The siege of `seed` in space over a full base, a navy's or `by` the Bloom, its cruiser here with six raiders, two dropships on their way (of the Bloom's four pods, and two more in its Crescent's seats) and eight of the base's ships up, none of theirs to be worn down; null if it never fills. */
+function overhead(seed, by) {
+  const sim = baseSim({ ...(by && { by }), kind: 'space', size: 'siege', sector: 12, seed, base: BASES.full }), fight = sim.baseFight, theirs = () => sim.enemies.filter((e) => e.alive && !e.friendly);
+  const full = () => fight.cruiser?.alive && fight.fliers.length === RAIDERS_MOST && fight.ships.ships.length >= 8 && fight.landings.filter((k) => k.ship.alive).length >= (by ? 6 : 2);
   for (let t = 0; t < 200 && !full(); t += DT) {
     for (const e of theirs()) e.dmg.hull = e.dmg.hullMax;
     sim.step(DT, controls(sim));
@@ -82,6 +82,14 @@ test(`and one fought in space over it, its cruiser there, within ${MARGIN * 100}
   assert.equal(seeds.length, 4);
   benchHeld([yardstick, ...seeds.map((seed) => () => overhead(seed))], ({ ms: [b, ...all] }) => {
     held('the attack on your base in space', Math.max(...all) / b, 1 + MARGIN, `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
+  });
+});
+
+test(`and the Bloom's there, its Crescent with pods in its seats, within ${MARGIN * 100}% of it too`, () => {
+  const seeds = Array.from({ length: 12 }, (_, i) => i + 1).filter((seed) => overhead(seed, 'bloom')).slice(0, 4);
+  assert.equal(seeds.length, 4);
+  benchHeld([yardstick, ...seeds.map((seed) => () => overhead(seed, 'bloom'))], ({ ms: [b, ...all] }) => {
+    held("the Bloom's siege in space", Math.max(...all) / b, 1 + MARGIN, `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
   });
 });
 
