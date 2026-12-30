@@ -81,6 +81,37 @@ test('then she lets you have a breath, longer the longer they took to beat, and 
   assert.ok(Math.abs(rests[2] - WAVES.most) < 1.5, `never longer than ${WAVES.most}: ${rests[2]} s`);
 });
 
+const stageTo = (m, stage) => { m.boss.phase = stage; m.boss.dmg.hull = m.boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01); };
+
+test('each stage after her second brings its round at once, with no rest and no wait', () => {
+  const m = meet(AT, { wants: ['elites'], sector: 8 });
+  assert.ok(out(m));
+  for (const [stage, late] of [[3, 30], [4, 1]]) { // a long rest owed, then the set time still to run
+    on(m, late);
+    fell(m, 1);
+    on(m, 0.1);
+    const n = called(m).length;
+    stageTo(m, stage);
+    assert.ok(on(m, 3, () => called(m).length === n + 1), `stage ${stage}: ${called(m)}`);
+    assert.ok(on(m, 25, () => m.ai.waves.fought > 0), 'all of them out');
+  }
+  assert.deepEqual(called(m), ['elites', 'riot', 'elites'], 'turn about');
+});
+
+test('…but not while more than one of the last round flies, and then only one round for it', () => {
+  const m = meet(AT, { wants: ['elites'], sector: 8 });
+  assert.ok(out(m));
+  stageTo(m, 3);
+  on(m, 8);
+  assert.deepEqual(called(m), ['elites'], 'three still fly');
+  fell(m, 1);
+  assert.ok(on(m, 3, () => called(m).length === 2), 'as soon as one is left');
+  on(m, 0.1);
+  fell(m);
+  on(m, WAVES.every - 1);
+  assert.equal(called(m).length, 2, 'the one after it waits its time');
+});
+
 test('with little room a smaller wave comes, never past the most ships in a fight; with next to none it waits for room', () => {
   const crowded = (others) => {
     const m = meet(AT, { wants: ['line'] });
