@@ -130,6 +130,10 @@ test('broken above, its wreck comes down by a stand of their guns, takes two at 
     assert.equal(told(fly(sim, 60, high(sim, 300)), 'marks').length, 0);
   }
 });
+test('however its guns stand, its wreck takes no more than two', () => {
+  const taken = Array.from({ length: 8 }, (_, seed) => below({ sector: 12, seed: seed + 1, state: 'broken' }).satBelow.wreck.guns.length);
+  assert.equal(Math.max(...taken), 2, `${taken}`);
+});
 test('its wreck says how many guns it took, and not those you had broken by then', () => {
   const sim = below({ sector: 12, state: 'broken' }), { wreck } = sim.satBelow, [first] = wreck.guns;
   first.alive = false;
