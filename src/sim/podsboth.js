@@ -1,5 +1,5 @@
 // The Bloom's attack on your base fought on its ground and over it at once: what its record holds beside a navy's (baseboth.js, which it goes by: one record, plain data, that crosses with you; what of it is on the
-// ground without you is settled by the one rule there is for a squad). `both.pods` is its great ship, the Crescent: its hull, its parts, the pod in each of its seats, when it broke or went. A pod is one of `both.drops`, a dropship's squad its soldiers:
+// ground without you is baseboth.js createGroundAlone's: a pack marches, wears the tower and is shot one by one, a squad is settled in one stroke). `both.pods` is its great ship, the Crescent: its hull, its parts, the pod in each of its seats, when it broke or went. A pod is one of `both.drops`, a dropship's squad its soldiers:
 // it `waits` in the dark for room below, or is `seated`; `crosses`, on its way to the planet's air; `lands`, from there till its last soldier is out; and is `down` till the base has settled it, or `gone`. Above, below or left to itself it is on one clock: the share
 // of its lane that it has behind it in space is the share of its long fall seen from the ground, and as it is through above it comes in reach below. `here`: it flies, or its soldiers do, where you are.
 import { createRng } from '../core/rng.js';
