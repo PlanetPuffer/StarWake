@@ -105,17 +105,21 @@ test('a pod shot in its seat is lost with all in it, its seat stays empty, and t
 });
 
 test('under half its hull it lets the rest go one every 4 s, breath or not, and charges at nobody till they are gone', () => {
-  const sim = attack({ seed: 4 }), went = [];
-  go(sim, (f) => here(f) && f.cruiser.flight.position.length() < LET_GO.within[1], { most: 100 });
-  const { baseFight: f } = sim, c = f.cruiser;
-  go(sim, () => c.charge.phase === null, { most: 30 });
-  c.dmg.hull = 0.49 * c.dmg.hullMax;
-  c.charge.next = 0;
-  const n = seated(f).length;
-  assert.ok(n > 3);
-  go(sim, () => seated(f).length === 0, { most: 40, each(g) { alone(g); assert.equal(c.charge.phase, null); for (const k of g.landings) if (k.seat !== undefined && k.phase === 'crosses' && !went.includes(k)) { went.push(k); k.at0 = sim.time; } } });
-  const gaps = went.slice(-n).slice(1).map((k, i) => k.at0 - went.slice(-n)[i].at0);
-  assert.ok(gaps.every((g) => g < LET_GO.rush + 0.1), `${gaps}`);
+  let most = 0;
+  for (const seed of [2, 3, 4, 5, 6]) {
+    const sim = attack({ seed }), went = [];
+    go(sim, (f) => here(f) && f.cruiser.flight.position.length() < LET_GO.within[1], { most: 100 });
+    const { baseFight: f } = sim, c = f.cruiser;
+    go(sim, () => c.charge.phase === null, { most: 30 });
+    c.dmg.hull = 0.49 * c.dmg.hullMax;
+    c.charge.next = 0;
+    const n = seated(f).length;
+    assert.ok(n > 3);
+    go(sim, () => seated(f).length === 0, { most: 40, each(g) { alone(g); assert.equal(c.charge.phase, null); for (const k of g.landings) if (k.seat !== undefined && k.phase === 'crosses' && !went.includes(k)) { went.push(k); k.at0 = sim.time; } } });
+    const gaps = went.slice(-n).slice(1).map((k, i) => k.at0 - went.slice(-n)[i].at0);
+    most = Math.max(most, ...gaps);
+  }
+  assert.ok(most < LET_GO.rush + 0.1, `${most}`);
 });
 
 test('rushed, it lets them go from however far off it is; whole, only once it is near', () => {

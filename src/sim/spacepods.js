@@ -100,7 +100,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     for (const k of landings) if (aboard(k)) { s.left++; lit ||= k.phase === 'lights'; }
     if (s.left === 0) owed = 0;
     s.rushed ||= host.dmg.hull < LET_GO.half * host.dmg.hullMax;
-    wait -= dt;
+    wait = (s.rushed ? Math.min(wait, LET_GO.rush) : wait) - dt;
     const off = host.flight.position.length(), due = s.left > 0 && (owed > 0 || s.rushed);
     s.goes = due || lit;
     if (!due || lit || wait > 0 || arriving(host) || host.charge.phase !== null || off < LET_GO.within[0] || (off > LET_GO.within[1] && !s.rushed)) return;
@@ -108,7 +108,6 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     Object.assign(k, { phase: 'lights', t: 0 });
     horn = POD_LIES[k.seat].horn;
     wait = owed > 0 ? rng.range(...LET_GO.apart) : LET_GO.rush;
-    if (s.rushed) wait = Math.min(wait, LET_GO.rush);
     owed = Math.max(0, owed - 1);
   }
   function breaks(k, how) {
