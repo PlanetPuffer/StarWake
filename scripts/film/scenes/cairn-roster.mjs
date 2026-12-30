@@ -14,7 +14,7 @@ function named() {
   return [...new Set(roles)].map((r) => (r === 'strafer' && roles.filter((o) => o === r).length === 1 ? 'a Strafer' : r === 'dart' && roles.filter((o) => o === r).length === 1 ? 'a Dart' : NAMES[r])).join(' and ');
 }
 /** On till `done()`, a picture only each half second, your ship parked and the tower kept: a search flies many seconds. */
-function skip(done, most) {
+const skip = (done, most) => {
   for (let t = 0; t < most; t += 0.5) {
     if (done()) return true;
     park();
@@ -22,7 +22,7 @@ function skip(done, most) {
     sw.advance(0.5);
   }
   return false;
-}
+};
 /** The first attack of `size` by `by` whose first escort one of `leads` leads, its dropship still high. */
 function escorted(size, by, leads) {
   for (let seed = 4242; seed < 4272; seed++) {
@@ -58,7 +58,7 @@ const wide = (u) => v(0, 0, -1).applyQuaternion(ship.flight.quaternion).multiply
 /** Close by `e` of the escort, ahead of it and to one side, so that its shape reads. */
 const close = (e, u) => v(14, 8, -24 + 4 * u).applyQuaternion(e.flight.quaternion).add(e.flight.position);
 /** A kind of attack comes: all of them, then its lead near, then one of those with it. */
-function arrives(kind, size, by, leads, far = wide) {
+const arrives = (kind, size, by, leads, far = wide) => {
   let mate = null, now = 0;
   const shown = () => (now < 0.34 ? null : now < 0.68 || !mate?.alive ? leader : mate);
   return {
@@ -67,7 +67,7 @@ function arrives(kind, size, by, leads, far = wide) {
     eye: (u) => { now = u; return shown() ? close(shown(), u) : far(u); },
     at: () => (shown() ?? ship).flight.position.clone(),
   };
-}
+};
 /** From the ground by the town, looking up. */
 const ground = () => v(ship.flight.position.x * 0.6, 245, ship.flight.position.z * 0.6);
 
@@ -100,13 +100,13 @@ export const SCENES = {
   siege: arrives('A siege', 'siege', 'hegemony', ['tether', 'frigate']),
   gunboat: {
     seconds: 6, cut: true,
-    set: () => { wait('gunboat', (e) => e.raid && flat(e.flight.position) < 320 && e.flight.position.y < 360); say('Another Gunboat goes for your guns'); },
+    set: () => { wait('gunboat', (e) => e.raid && flat(e.flight.position) < 320 && e.flight.position.y < 360); say('A Gunboat raids the base'); },
     fly: () => park(),
     rigid: true, fov: 30, eye: (u) => past(foe.flight.position, town(), 26 - 6 * u, 9, 10 - 5 * u), at: () => foe.flight.position.clone(),
   },
   frigate: {
     seconds: 6, cut: true,
-    set: () => { wait('frigate', (e) => e.raid && flat(e.flight.position) < 380); say('A Missile frigate shells the base from off'); },
+    set: () => { wait('frigate', (e) => e.raid && flat(e.flight.position) < 380); say('A Missile frigate raids the base'); },
     fly: () => park(),
     rigid: true, fov: 30, eye: (u) => past(foe.flight.position, town(), 26 - 6 * u, 9, 12), at: () => foe.flight.position.clone(),
   },
