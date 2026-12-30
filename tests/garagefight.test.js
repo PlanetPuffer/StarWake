@@ -253,13 +253,15 @@ test("the Garage's great rockets and arc gun are drawn as they fire, for a pilot
   }
 });
 
+/** Vehicle `ship` of theirs is destroyed in `s` by one of the Garage's, or by a gun of the base's. */
+const broke = (s, ship, by = s.garage.cars[0].ship.id) => { if (!ship.alive) return; ship.ai.hitBy = by; s.sim.baseFight.fell(ship); ship.alive = false; };
 test('a dropship whose squad they have broken goes for them a while, not for the tower; with none of them out it goes for that', () => {
   const s = stood({ base: { ...withGarage('garage3'), ships: [] }, quiet: false }), f = s.fight, { tower } = f.stands;
   on(s, 120, () => posted(s) && f.landings[0]?.phase === 'landed', () => { for (const e of f.fliers) e.alive = false; });
-  const [k] = f.landings, { ship } = k, all = () => { for (const e of f.fliers) e.alive = false; for (const v of f.vehicles) v.ship.alive = false; for (const o of f.landings) if (o !== k) o.ship.alive = false; };
+  const [k] = f.landings, { ship } = k, all = () => { for (const e of f.fliers) e.alive = false; for (const v of [...f.vehicles]) broke(s, v.ship); for (const o of f.landings) if (o !== k) o.ship.alive = false; };
   assert.ok(k.phase === 'landed' && ship.alive);
   const whole = tower.dmg.hull;
-  on(s, 14, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; });
+  on(s, 25, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; });
   assert.ok(ship.presses?.ofGarage && ship.atTower === undefined, 'it is over one of them');
   assert.equal(tower.dmg.hull, whole);
   assert.ok(ship.ai.quarry?.ofGarage, 'and its guns are on one');
@@ -268,13 +270,21 @@ test('a dropship whose squad they have broken goes for them a while, not for the
   assert.ok(ship.presses === tower && tower.dmg.hull < whole);
 });
 
+test('a dropship whose squad the guns have broken goes for the tower at once', () => {
+  const s = stood({ base: { ...withGarage('garage3'), ships: [] }, quiet: false }), f = s.fight;
+  on(s, 120, () => posted(s) && f.landings[0]?.phase === 'landed', () => { for (const e of f.fliers) e.alive = false; });
+  for (const v of [...f.vehicles]) broke(s, v.ship, f.guns.guns[0].ship.id);
+  on(s, 0.1);
+  assert.equal(f.landings[0].ship.presses, f.stands.tower);
+});
+
 test('a dropship is over them for so long and no longer, though they are still out; and once at the tower it stays there, a crossing or not', () => {
   const o = { seed: 2, sector: 9, kind: 'both', base: withGarage() }, sim = baseSim(o), s = { sim, garage: sim.baseFight.garage, events: [] }, whole = (f) => { for (const e of f.fliers) e.alive = false; for (const c of f.garage.cars) c.ship.dmg.hull = c.ship.dmg.hullMax; f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax; };
-  const only = (f, k) => { whole(f); for (const l of f.landings) { for (const v of l.squad ?? []) v.ship.alive = false; if (l !== k) l.ship.alive = false; else if (l.ship.alive) l.ship.dmg.hull = l.ship.dmg.hullMax; } };
+  const only = (f, k) => { whole(f); for (const l of f.landings) { for (const v of l.squad ?? []) broke(s, v.ship); if (l !== k) l.ship.alive = false; else if (l.ship.alive) l.ship.dmg.hull = l.ship.dmg.hullMax; } };
   on(s, 200, () => posted(s) && sim.baseFight.landings.some((l) => l.phase === 'landed' && l.ship.alive), () => whole(sim.baseFight));
   const k = sim.baseFight.landings.find((l) => l.phase === 'landed' && l.ship.alive), { tower } = sim.baseFight.stands, from = sim.time;
   on(s, 90, () => k.ship.presses === tower, () => only(sim.baseFight, k));
-  assert.ok(k.ship.presses === tower && sim.time - from > 13 && sim.time - from < 18 && s.garage.cars.some((c) => s.garage.fights(c.ship)), `${sim.time - from} s`);
+  assert.ok(k.ship.presses === tower && sim.time - from > 43 && sim.time - from < 50 && s.garage.cars.some((c) => s.garage.fights(c.ship)), `${sim.time - from} s`);
   const below = crossed(crossed(sim, o), o), again = { sim: below, garage: below.baseFight.garage, events: [] };
   on(again, 1, undefined, () => whole(below.baseFight));
   const same = below.baseFight.landings.find((l) => l.drop.n === k.drop.n);

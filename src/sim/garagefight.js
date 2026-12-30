@@ -27,7 +27,7 @@ export const mendsBy = (left, had, without) => (left > (had ? without : 0) ? 'qu
  */
 export const FIRE = Object.freeze({ tank: 2, flaktank: 0.8, siegegun: 1.2, rack: 1.2, shield: 1, arcgun: 1.2, greatrockets: 0.8 });
 export const AIR = Object.freeze({ tank: 1, flaktank: 3, siegegun: 1, rack: 1, shield: 1, arcgun: 1.5, greatrockets: 1 });
-export const STOUT = 1.2;
+export const STOUT = 1.4;
 
 /** What of theirs each goes for, in turn: whom you have hit, who drives or walks, a dropship that is down. */
 const PREY = Object.freeze(['hit', 'foe', 'ship']), NOTHING = Object.freeze([]);

@@ -108,7 +108,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const garage = createGarageFight(world, { base, line: garageLine(both ? both.base : base), side: () => facing, whole: stood(GARAGE.id), gated: stood(`wall${GARAGE_GATE.section}`), from: both && both.legs > 0 ? both.garage ?? garageBegins(both.base) : null, rng: rng.fork('garage') });
   const drives = baseGround(sim, guns, GARAGE.id in base.lots, garage ? () => garage.gaping : undefined);
   if (garage) for (const { ship } of garage.cars) if (ship.alive) drives.marks.push({ e: ship, kind: 'gun' });
-  const landed = pods ? createBasePods({ ...world, gunOf: (id) => guns.guns.find((g) => g.ship.id === id)?.ship.role }, { ...pods, list, drives, rng }) : createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, ...(garage && { prey: garage.prey }), clearOf: (at) => posts.clearOf(at), rng }), { landings, vehicles } = landed;
+  const landed = pods ? createBasePods({ ...world, gunOf: (id) => guns.guns.find((g) => g.ship.id === id)?.ship.role }, { ...pods, list, drives, rng }) : createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, cars: garage, clearOf: (at) => posts.clearOf(at), rng }), { landings, vehicles } = landed;
   const posts = createBasePosts(world, { base, broken, posts: both ? both.posts : pods ? null : goes, taken: both?.taken, stands, landings, rng: rng.fork('outposts') });
   let back = both !== null, follow = FOLLOWS, clock = both?.t ?? 0;
   const waves = createWaves(list, both ? { ...wavesAt(size), from: both.waves } : { first: pods ? PODS_FIRST : FIRST, lasts: as.lasts, breath: [as.breath, as.breath] }, rng, {

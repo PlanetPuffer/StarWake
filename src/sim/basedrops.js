@@ -33,14 +33,14 @@ const sheltered = (n) => ['shield', squadOf(n)[2]]; // …and one behind a wall 
 const ARMOUR = Object.freeze({ gun: BASE_FIRE, spotted: SPOTTED_FIRE, ship: SHIP_ON_FORCE });
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
 /** …and first over one of your Garage's vehicles that is out, for so long (s), so high over it (units). */
-const HARRIES = 15;
+const HARRIES = 45;
 const OVER_CAR = 130;
 
 /**
  * The dropships of navy `by`'s attack of `size` at `sector` on a base whose ground is `drives` (basevehicles.js baseGround), in the waves of `list`; `from`: the landing grounds its waves' first come down on, in turn; `both`: its record, where it is fought over
- * the base as well (baseboth.js). `guns`, `stands`: the fight's; `prey`: whom of your Garage's vehicles one of theirs goes for (garagefight.js), none without it; `clearOf(at)`: whether the air at `at` is clear of its outposts; `rng`: the fight's own stream, which this draws from in its turn.
+ * the base as well (baseboth.js). `guns`, `stands`: the fight's; `cars`: your Garage's vehicles (garagefight.js), or null; `clearOf(at)`: whether the air at `at` is clear of its outposts; `rng`: the fight's own stream, which this draws from in its turn.
  */
-export function createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, prey = () => null, clearOf, rng }) {
+export function createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, cars = null, clearOf, rng }) {
   const { sim, emit, clear, dropship } = world, ground = (x, z) => sim.terrain.surfaceAt(x, z), landings = [], as = SIZES[size];
   const total = both ? bothDrops(sector, size) : drops(sector, size), all = (total + (both ? ABOVE_WORTH : 0)) * (1 + SQUAD), order = both?.order ?? from ?? landingOrder(rng.fork('landings'));
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
@@ -71,13 +71,13 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
   /** Whether landing `k` has nothing left standing or to come. */
   const spent = (k) => k.phase === 'down' || (k.phase === 'landed' && !k.ship.alive && alone(k));
   /**
-   * A dropship with none of its squad left goes for your Garage's vehicles for HARRIES s, if one is out, over that one: who breaks its squad the sooner does not have the tower fall the sooner for it. Then, or with none out, it comes in over the
-   * town and fires on the tower (see ai.js pickQuarry): what is left of them never just waits.
+   * A dropship with none of its squad left comes in over the town and fires on the tower (see ai.js pickQuarry): what is left of them never just waits. But if one of your Garage's vehicles broke the last of that squad, it goes for those that are
+   * out first, for HARRIES s, over one: they do not have the tower fall the sooner for what they do.
    */
   function press(k) {
     const { ship } = k;
     if (k.phase !== 'landed' || !ship.alive || ship.presses === stands.tower || !alone(k)) return;
-    const car = sim.time >= k.harries ? null : prey(ship.flight.position, ship.presses);
+    const car = !k.byCar || sim.time >= k.harries ? null : cars.prey(ship.flight.position, ship.presses);
     if (car) {
       k.harries ??= sim.time + HARRIES; // (till when)
       const { x, y, z } = car.flight.position;
@@ -136,7 +136,7 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
       asLeft(k.ship, d);
       Object.assign(k.ship.lander, { cargo: null, shielded: false });
       if (d.stands !== null) k.ship.atTower = sim.time - d.stands - d.went;
-      if (d.stands !== null || d.harries !== undefined) k.harries = sim.time + (d.stands !== null ? 0 : d.harries - d.went);
+      if (d.stands !== null || d.harries !== undefined) Object.assign(k, { byCar: cars !== null, harries: sim.time + (d.stands !== null ? 0 : d.harries - d.went) });
     }
     k.squad = driven.again(d.n, d.squad, d.went, on.id);
     landings.push(k);
@@ -199,10 +199,11 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
       if (k) return (1 + (k.out ? k.lost ?? 0 : SQUAD)) / all;
       return (vehicles.find((v) => v.ship === ship) ?? landings.flatMap((l) => l.squad ?? []).find((v) => v.ship === ship))?.counts / all || 0;
     },
-    /** `ship` of theirs is destroyed: a stalker still aboard it may get out. */
+    /** `ship` of theirs is destroyed: a stalker still aboard it may get out; of a squad's, whether one of your Garage's vehicles did it is kept, for its dropship (press). */
     fell(ship) {
-      const k = landings.find((l) => l.ship === ship);
+      const k = landings.find((l) => l.ship === ship), of = cars && !k ? landings.find((l) => l.squad?.some((v) => v.ship === ship)) : null;
       if (k && !k.out) k.lost = unload(k);
+      if (of) of.byCar = cars.has(ship.ai.hitBy);
     },
     /** Dropship `ship`'s deck is shot off it: what still rode on it goes with it, but for a stalker. Returns the share of the pay for the force that was. */
     spill(ship) {
