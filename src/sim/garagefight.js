@@ -22,12 +22,12 @@ export const BAY = Object.freeze({ quick: BAY_QUICK, takes: 3, timed: [30, 20, 1
 export const mendsBy = (left, had, without) => (left > (had ? without : 0) ? 'quick' : 'timed');
 
 /**
- * What a shot of each is worth over its own numbers (vehicles.js) before what the base's fire is worth (baseguns.js BASE_FIRE), as GUNS has it of the guns; what flies takes `air` of its own numbers' harm. How many times its hull each has
- * for the attack: they stand before the wall, where the guns do not.
+ * What a shot of each is worth over its own numbers (vehicles.js) before what the base's fire is worth (baseguns.js BASE_FIRE), as GUNS has it of the guns; what flies takes `air` of its own numbers' harm. How many times its hull a
+ * light one and a heavy one has for the attack: they stand before the wall, where the guns do not, and a heavy one, big as it is, is hit least.
  */
-export const FIRE = Object.freeze({ tank: 2, flaktank: 0.8, siegegun: 1.2, rack: 1.2, shield: 1, arcgun: 1.2, greatrockets: 0.8 });
-export const AIR = Object.freeze({ tank: 1, flaktank: 3, siegegun: 1, rack: 1, shield: 1, arcgun: 1.5, greatrockets: 1 });
-export const STOUT = 1.4;
+export const FIRE = Object.freeze({ tank: 1.5, flaktank: 0.6, siegegun: 0.9, rack: 0.9, shield: 0.7, arcgun: 0.8, greatrockets: 0.55 });
+export const AIR = Object.freeze({ tank: 0.8, flaktank: 2.2, siegegun: 0.8, rack: 0.8, shield: 0.7, arcgun: 1, greatrockets: 0.7 });
+export const STOUT = Object.freeze({ light: 1.25, heavy: 0.85 });
 
 /** What of theirs each goes for, in turn: whom you have hit, who drives or walks, a dropship that is down. */
 const PREY = Object.freeze(['hit', 'foe', 'ship']), NOTHING = Object.freeze([]);
@@ -81,7 +81,7 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
   const cars = line.flatMap((v, i) => {
     if (!v.ready || v.broken || !stood.get(i)) return [];
     const stand = stood.get(i), pose = parkedAt(level, stand, v.id), k = v.level - 1, was = from?.cars.find((c) => c.i === i) ?? null;
-    const ship = world.own(v.make, v.id, VEHICLES[v.id].hull * STOUT * LEVEL_HULL[k] * world.growth.hull, pose.x, pose.z, pose.yaw + Math.PI), { plan } = ship;
+    const ship = world.own(v.make, v.id, VEHICLES[v.id].hull * STOUT[HEAVY.includes(v.id) ? 'heavy' : 'light'] * LEVEL_HULL[k] * world.growth.hull, pose.x, pose.z, pose.yaw + Math.PI), { plan } = ship;
     Object.assign(ship.ai, { power: FIRE[v.id] * LEVEL_FIRE[k] * world.growth.damage });
     ship.dmg.hull = ship.dmg.hullMax * (was ? was.hull : v.hull ?? 1);
     const mind = minds.enlist(v.id, ship, plan), body = bodyOf(v.id), hurts = ship.struckHull;

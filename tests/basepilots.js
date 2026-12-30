@@ -336,6 +336,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     Object.assign(trip, { since: 0, trips: trip.trips + 1, going: false });
   }
   const died = !p.alive, end = fight.settle();
+  out.garage.wrecks = (end.base.vehicles ?? []).filter((v, i) => v.broken && !base.vehicles[i].broken).length; // (with what the tower's fall breaks)
   if (died) out.killer = sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash';
   return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), cruiser: fight.inSpace && fight.cruiser ? { shots: fight.cruiser.shots, spoilt: fight.cruiser.spoilt, left: fight.cruiser.alive } : null, broken: [...broke, ...fight.broken], score: sim.score, up: { ...out.up, kinds: [...new Set(out.up.kinds)] }, skipped: breaks(forceAt(sector, size), (kind === 'space' ? guardOf : groundGuard)(base)), taken: (60 * out.taken) / out.seconds };
 }
