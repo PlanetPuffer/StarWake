@@ -2,14 +2,13 @@
 // it, that what is solid of it is what is drawn, and that with its sale shut none of it can be bought or seen.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { FILL, LEVEL, LOTS, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, bare, offWall, offWay, CARTWAYS, wayNumber } from '../src/gen/baseplan.js';
 import { GARAGE, GARAGE_PLACES, garageAt, garageStands, offGarage } from '../src/gen/garageplan.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { garaged } from '../src/render/base/garaged.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
-import { BAY_PRICES, GARAGE_SALE, HEAVY, MAKES, VEHICLES, baseAct, bayOn, bayWork, brokenIn, fall, fixAll, hurtAt, mergeBase, movesFor, newBase, readyOf, sceneOf, tryAct, worth, yardOn } from '../src/sim/base.js';
+import { BAY_PRICES, HEAVY, MAKES, VEHICLES, baseAct, bayOn, bayWork, brokenIn, fall, fixAll, hurtAt, mendTimes, mergeBase, movesFor, newBase, readyOf, sceneOf, tryAct, worth, yardOn } from '../src/sim/base.js';
 import { standsOf } from '../src/sim/basestands.js';
 import { laneFor, openAt } from '../src/sim/basevehicles.js';
 import { mergeProgress } from '../src/sim/progress.js';
@@ -18,7 +17,6 @@ import { baseMapModel } from '../src/ui/basemodel.js';
 import { baseSim } from './basefightkit.js';
 import { controls } from './simkit.js';
 
-GARAGE_SALE.open = true; // (row 19 of the ground war's list turns it; the last test is of it shut)
 const run = (base, ...acts) => acts.reduce((b, act) => { const r = tryAct(b, act); assert.ok(r.ok, `${JSON.stringify(act)}: ${JSON.stringify(r.why)}`); return r.base; }, base);
 const build = { do: 'buy', at: 'l10', id: 'garage' }, up = { do: 'improve', at: 'l10' }, bay = { do: 'bay', at: 'l10' }, buy = (id, make = 'compact') => ({ do: 'buy', at: 'veh', id, make });
 const with3 = (...ids) => run(newBase(), build, up, up, ...ids.map((id) => buy(id))), cost = (base, act) => tryAct(base, act).cost;
@@ -226,10 +224,13 @@ test('the screen: ready, broken and in store, and what may be done with each', (
   assert.equal(model(base).panel.title, 'In store', 'a wreck is its bay’s, not among what is broken of the base');
 });
 
-test('its sale is shut until its vehicles fight: then nothing of it is on the screen or can be bought', () => {
-  GARAGE_SALE.open = false;
-  assert.match(readFileSync(new URL('../src/sim/base.js', import.meta.url), 'utf8'), /GARAGE_SALE = \{ open: false \}/);
-  assert.deepEqual([tryAct(newBase(), build).why, tryAct(newBase(), buy('tank')).why], [{ unknown: true }, { unknown: true }]);
-  const m = model(newBase(), { pick: 'l3' });
-  assert.ok(!m.places.some((p) => p.at === 'l10') && !rows(m).flat(2).includes('garage'));
+test('the screen says when each that is hurt is whole, and what the bay does in an attack', () => {
+  let base = run(with3('tank', 'tank', 'rack', 'siegegun'), bay);
+  assert.match(model(base, { pick: 'l10' }).panel.line, /^Repair bay II: 3 quick repairs an attack, then 20 s each\. After it, hurt ones whole in 1 sector, then a wreck\.$/);
+  base = hurtAt(hurtAt(hurtAt(base, 'veh0', 0.6), 'veh1', 0), 'veh2', 0);
+  assert.deepEqual(mendTimes(base), { veh0: 1, veh1: 2, veh2: 3 });
+  for (let n = 1, b = base; n <= 3; n++) { b = bayOn(b); assert.equal(Object.keys(mendTimes(b)).length, 3 - n); }
+  const tags = Object.fromEntries(model(base, { pick: 'l10' }).panel.parts.flatMap((p) => p.rows).filter((r) => r.tags).map((r) => [r.id + r.tags.join(), r.tags]));
+  assert.ok(Object.values(tags).some((t) => t.includes('40% hurt') && t.includes('whole in 1 sector')) && Object.values(tags).some((t) => t.includes('broken') && t.includes('whole in 3 sectors')), JSON.stringify(tags));
+  assert.deepEqual(mendTimes({ ...base, lots: { ...base.lots, l10: { ...base.lots.l10, broken: true } } }), {});
 });

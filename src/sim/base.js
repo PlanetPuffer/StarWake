@@ -38,8 +38,6 @@ export const BUILDINGS = Object.freeze({
   homes: [800, 4000, 12000], hangar: [3000, 12000, 36000], power: [1500, 5000, 13000], workshop: [1200, 4000, 10000], radar: [800, 3000, 8000],
   builders: [1500, 5000, 12000], gunnery: [1500, 5000, 13000], beacon: [2000, 6000, 14000], medical: [1000, 3500, 9000], garage: [2000, 7000, 18000],
 });
-/** Whether the Garage and its vehicles can be bought and are on the base's screen: not before they drive out and fight (the ground war's design, row 19), whose switch this is. A test and the debug key turn it on. */
-export const GARAGE_SALE = { open: false };
 /** What each vehicle costs at first (that design's §13d), those that take two places, and whose make one may be. */
 export const VEHICLES = Object.freeze({ tank: 500, flaktank: 600, siegegun: 700, rack: 900, shield: 1500, arcgun: 1600, greatrockets: 1800 });
 /** How many quick repairs the Garage's bay has in a battle, by its level (garagefight.js BAY). */
@@ -319,7 +317,6 @@ const noHangar = (base) => (Object.values(base.lots).some((t) => t.id === 'hanga
 const ACTS = {
   buy(base, { at, id, make }) {
     const kind = placeOf(at);
-    if ((kind === 'veh' || id === 'garage') && !GARAGE_SALE.open) return no({ unknown: true });
     if (kind === 'wall' || kind === 'tower' || IN_LEVELS.includes(kind)) {
       if (keptAt(base, at)) return no({ taken: true });
       const level = kind === 'tower' ? 2 : 1;
@@ -518,6 +515,13 @@ export function bayOn(base) {
   if (!work) return base;
   const { cleared = 0, ...garage } = garageOf(base), now = work.left > 1 ? base : work.at.reduce((b, at) => hurtAt(b, at, 1), base);
   return put(now, GARAGE.id, work.left > 1 ? { ...garage, cleared: cleared + 1 } : garage);
+}
+
+/** In how many sectors cleared each of the Garage's vehicles that is hurt or a wreck is whole, by its key, with nothing paid: none with no Garage that stands. */
+export function mendTimes(base) {
+  const out = {};
+  for (let b = base, n = 1, work; (work = bayWork(b)); b = bayOn(b), n++) if (work.left === 1) for (const at of work.at) out[at] = n;
+  return out;
 }
 
 // ---------- the save ----------
