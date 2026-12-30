@@ -957,7 +957,7 @@ Those marked **W** edit `world.js`: one at a time. Each is for one builder, and 
 | 19 | **W. They fight**: out by the gate, their places, the repair bay in a battle, measured by 13d's rows | 16, 18, and that full base | your own vehicles in the fight | large |
 | 20 | **W. The walker yard**, and what a wrecked one means | 6 | a new kind of target | large |
 | 21 | **W. Your own walker** | 6 | your side's great moment | middle |
-| 22 | **W. Hired pilots** of no side | 5 | the battle, for every pilot but the Bloom's | small |
+| 22 | **W. Hired pilots** of no side *(built: hired-fronts)* | 5 | the battle, for every pilot but the Bloom's | small |
 
 - **1 to 10 are a whole thing**: a war on the desert that explains the walkers.
 - **16 stands on nothing in this list and may come first of all.** If it grows too large, sizes and rate are split off as a PR right behind it. Cairn's siege stands without 17, which waits for 6.
@@ -1515,3 +1515,13 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **In a fight** what breaks takes nobody off the road; if the Garage itself breaks, those who are out of it stay out (13d), where they are, and have no way home till it stands. Called home early they go on to their posts first. A wreck stays where it fell. *Where they stand in peace* changed for this in one thing: with a heavy one on the lift the bay beside it is taken last, and none that is ready stands on the pad by a heavy wreck, since neither could pass the other; so whoever lives comes home and goes out again, whatever was hurt. When the attack is over or left, those still out are parked again at once: the second half sends them home before that.
 - **Left to the second half:** who sends them in an attack, their fighting, repairs in a battle, balance, the sale. `GARAGE_SALE` stays shut; a base without a Garage is drawn and fought as before, to the last bit.
 - **The film:** `npm run film -- garage-out <out> --sound --mb 12`, 58 s.
+
+### Row 22: a pilot of no side is hired (hired-fronts)
+
+- **Who pays** (`src/sim/fronts.js`, `frontOn`): in a navy's space the other navy, to attack it; on the two navies' border and in open space either, drawn on the card's own battle stream, both pushing. Open space is not in §11's row: it is read from "open space always a front line" and the rogues' row (a front line between the navies there).
+- **The same battle:** `FRONT_FROM`, the grounds, `FRONT_ODDS`, the two waves above, no boss, the walker, the pay. The card's `front` has `hired` besides `theirs` and `role`.
+- **Your side there** (`world.js`, `flies`): on the ground, over it, you and your wing are on the hirer's side, so its army is friendly and its control speaks. The ship is as it is: untyped shield, no side's perks, your own paint. Above the planet you are still of no side.
+- **As other hired work** (an objective flown for no side): no standing, no line of the war, no squadron. The navies do not react to whom you flew for.
+- **The card** says `THE HEGEMONY PAYS UP TO …`; the posts under the map's picture are the hirer's.
+- A pilot of a navy or the Bloom is offered the same cards as before, to the bit (1500 seeds of 14 sectors each).
+
