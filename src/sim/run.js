@@ -962,7 +962,7 @@ function skipTo(run, at) {
   let on = { ...run, skipped: at - 1 };
   while (on.sector < at) {
     const card = ways.pick(routeCards(on));
-    on = { ...on, ...sectorOf(on, card), environment: environmentOf(on.sectorSeed), rogue: false, deadShip: deadShipAt(on, card) };
+    on = { ...on, ...sectorOf(on, card), environment: environmentOf(on.sectorSeed), deadShip: deadShipAt(on, card) };
   }
   return on;
 }

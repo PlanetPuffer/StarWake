@@ -29,12 +29,13 @@ const ROGUES = (eye, to) => `sw.rogueSpace(3, { mix: { kind: 'squadron', role: '
     if (s.enemies.length < 8 || !s.wing.length) throw new Error('no fight: ' + s.enemies.length + ' of them, ' + s.wing.length + ' of yours');
   }`;
 /** Page code: the Breaking Shore (gen/shore.js) from `eye` to `to` (code; `on(x, z, y)`: off its open hull, x out to the sea, z along it in its lengths), a full wave, your squadron and their shots about you. */
-const SHORE = (eye, to) => `sw.rogueSpace(3, { leg: 'surface', mix: { kind: 'squadron', role: 'defence', wing: 4 }, territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
+const SHORE = (eye, to) => `sw.rogueSpace(3, { leg: 'surface', territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, { shore } = s.terrain.plan, [a, b] = shore.through.map((p) => new V(...p)), mid = a.clone().lerp(b, 0.5), on = (x, z, y) => new V(mid.x + x, y, mid.z + z * Math.abs(b.z - a.z));
     const at = (x, y, z) => new V(x, y, z).applyQuaternion(f.quaternion).add(f.position);
     const eye = ${eye}, to = ${to}, stand = () => { f.position.copy(eye); f.velocity.set(0, 0, 0); const d = to.clone().sub(eye).normalize(), q = f.quaternion; q.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-d.x, -d.z)).multiply(q.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(d.y))); sw.aim.reset(q); };
     stand();
     for (const [role, n, ...p] of [['gunboat', 3, -20, 30, -260], ['reaver', 1, 20, 40, -300], ['strafer', 5, 20, 10, -220], ['dart', 8, 0, 20, -160]]) s.spawnGroup(role, at(...p), n, undefined, undefined, { side: 'rogue' });
+    chord('KeyB'); // your squadron: a beacon wing
     for (let i = 0; i < 50; i++) { stand(); sw.advance(0.05); }
     if (s.enemies.length < 8 || !s.wing.length) throw new Error('no fight: ' + s.enemies.length + ' of them, ' + s.wing.length + ' of yours');
   }`;

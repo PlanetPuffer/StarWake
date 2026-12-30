@@ -14,7 +14,7 @@ const HALF = 2000;
 /** Where the water's edge runs, about, in the middle of the bay; and how the ground falls into the sea and rises inland. */
 const EDGE = -330, FALL = 0.05, RISE = 0.022;
 /** What is kept open: round the place you come in over; between two hulls of the row; and either side of the way through the open one. */
-export const START_OPEN = 190, HULLS_APART = 130, THROUGH = 32;
+export const START_OPEN = 190, HULLS_APART = 130, THROUGH = 24;
 /** The row as it goes away from the open hull, to one side and the other: kinds in turn, no two alike side by side. */
 const ROWS = [['half', 'whole', 'ribs', 'whole', 'half', 'ribs', 'whole', 'half'], ['whole', 'half', 'whole', 'ribs', 'half', 'whole', 'ribs', 'half'], ['whole', 'ribs', 'half', 'whole', 'half', 'whole', 'ribs', 'whole'], ['half', 'ribs', 'whole', 'half', 'whole', 'ribs', 'half', 'whole']];
 /** How far along the shore the row is seen to go on, past where anyone can fly. */
@@ -169,7 +169,7 @@ function layCamps(r, { edge, land }, plot) {
 function layThings(r, { edge, land, slag }, hulls, { yards, camps, plot }, through) {
   const things = [], lines = [], smokes = [];
   const bare = [...yards, ...camps], inYard = (x, z, room) => bare.some((y) => Math.hypot(x - y.at[0], z - y.at[2]) < y.radius + room);
-  const nearStart = (x, z) => Math.hypot(x, z) < START_OPEN;
+  const nearStart = (x, z, room) => Math.hypot(x, z) < START_OPEN + room, onSlag = (x, z, room) => slag.some((s) => Math.hypot(x - s[0], z - s[1]) < s[2] + room);
   /** One of `name` stands at (x, y, z), turned; solid as STANDING has it, or by `spheres`. */
   const stand = (name, [x, y, z], turn, size, tint, own = null) => {
     const solid = own ?? solidOf(name, [x, y, z], turn, size);
@@ -181,17 +181,17 @@ function layThings(r, { edge, land, slag }, hulls, { yards, camps, plot }, throu
   /** …inside a hull (`aboard`), unless it would stand in the way through the open one. */
   const aboard = (name, at, turn, size, tint) => {
     const spheres = solidOf(name, at, turn, size);
-    if (spheres.every((s) => offLine(s.pos, ...through) - s.radius >= THROUGH + 12)) stand(name, at, turn, size, tint, spheres).aboard = true;
+    if (spheres.every((s) => offLine(s.pos, ...through) - s.radius >= THROUGH + 20)) stand(name, at, turn, size, tint, spheres).aboard = true;
   };
   const facing = (yaw, pitch = 0, roll = 0) => turned(yaw, pitch, roll);
   /** On the ground at (x, z), where there is room for it on dry sand. */
   const onGround = (name, x, z, yaw, size, sunk = 1, tint = r.pick(WALLS)) => {
     const room = 7 + size * UNIT * Math.max(...STANDING[name].map(([a, , c, radius]) => Math.hypot(a, c) + radius));
-    if (Math.abs(x) > HALF + 400 || Math.abs(z) > HALF + 550 || inYard(x, z, room) || !plot.free(x, z, room) || land(x, z) < 1.5) return false;
+    if (Math.abs(x) > HALF + 400 || Math.abs(z) > HALF + 550 || inYard(x, z, room) || onSlag(x, z, room * 0.5) || !plot.free(x, z, room) || land(x, z) < 1.5) return false;
     stand(name, [x, land(x, z) - sunk, z], facing(yaw), size, tint);
     return true;
   };
-  const cloth = (x, z, k = 1) => { if (plot.free(x, z, 14) && !inYard(x, z, 0) && land(x, z) > 1.5) stand(r.pick(['washing', 'canopy', 'canopy']), [x, land(x, z), z], facing(r.range(0, 6.2)), k * r.range(0.9, 1.4), 0xffffff); };
+  const cloth = (x, z, k = 1) => { if (plot.free(x, z, 14) && !inYard(x, z, 24) && !onSlag(x, z, 10) && land(x, z) > 1.5) stand(r.pick(['washing', 'canopy', 'canopy']), [x, land(x, z), z], facing(r.range(0, 6.2)), k * r.range(0.9, 1.4), 0xffffff); };
 
   for (let i = 0; i < 26 && slag.length < 8; i++) { // slag, some of it still hot: first, for it is ground
     const z = r.range(-HALF, HALF), x = edge(z) - r.range(480, 900), w = r.range(50, 82);
@@ -208,17 +208,19 @@ function layThings(r, { edge, land, slag }, hulls, { yards, camps, plot }, throu
   const cranes = [];
   /** A crane standing at (x, z), its jib toward `yaw`, `load` on its hook. */
   const crane = (x, z, yaw, size, load, tint) => {
-    if (!plot.free(x, z, 14) || inYard(x, z, 10) || land(x, z) < 0.5) return;
+    if (!plot.free(x, z, 14) || inYard(x, z, 10) || onSlag(x, z, 10) || land(x, z) < 0.5) return;
     const turn = facing(yaw), foot = new Vector3(x, land(x, z) - 3, z), spheres = pieceSpheres('crane').map(([a, b, c, radius]) => ({ pos: new Vector3(a, b, c).multiplyScalar(size).applyQuaternion(turn).add(foot).toArray(), radius: radius * size }));
-    const by = hulls.filter((h) => Math.hypot(h.pos[0] - x, h.pos[2] - z) < h.reach + 400);
-    by.push(...things.filter((t) => t.name === 'crane'));
-    if (spheres.some(({ pos, radius }) => inYard(pos[0], pos[2], radius))) return;
-    if (spheres.some(({ pos: [a, b, c], radius }) => by.some((h) => h.spheres.some((o) => (a - o.pos[0]) ** 2 + (b - o.pos[1]) ** 2 + (c - o.pos[2]) ** 2 < (radius + o.radius + 4) ** 2)))) return;
-    stand('crane', foot.toArray(), turn, size, YELLOW, spheres);
     const tip = V(CRANE.tip).multiplyScalar(size).applyQuaternion(turn).add(foot), hang = Math.min(110, tip.y - land(tip.x, tip.z) - 70);
+    const hung = { pos: [tip.x, tip.y - hang - 26, tip.z], turn: facing(yaw, 1.5) };
+    hung.spheres = load === 'engines' ? pieceSpheres(load).map(([a, b, c, radius]) => ({ pos: new Vector3(a, b, c).multiplyScalar(1.5).applyQuaternion(hung.turn).add(V(hung.pos)).toArray(), radius: radius * 1.5 })) : solidOf(load, hung.pos, hung.turn, 1.5);
+    const all = [...spheres, ...hung.spheres], by = hulls.filter((h) => Math.hypot(h.pos[0] - x, h.pos[2] - z) < h.reach + 400);
+    by.push(...things.filter((t) => t.name === 'crane'));
+    if (all.some(({ pos, radius }) => inYard(pos[0], pos[2], radius))) return;
+    if (all.some(({ pos: [a, b, c], radius }) => by.some((h) => h.spheres.some((o) => (a - o.pos[0]) ** 2 + (b - o.pos[1]) ** 2 + (c - o.pos[2]) ** 2 < (radius + o.radius + 4) ** 2)))) return;
+    stand('crane', foot.toArray(), turn, size, YELLOW, spheres);
     lines.push([tip.toArray(), [tip.x, tip.y - hang, tip.z], 0, 1]);
     stand('hook', [tip.x, tip.y - hang - 12, tip.z], turn, 2.4, YELLOW, []);
-    if (load) stand(load, [tip.x, tip.y - hang - 26, tip.z], facing(yaw, 1.5), 1.5, r.pick(WALLS), []);
+    if (load) stand(load, hung.pos, hung.turn, 1.5, r.pick(WALLS), hung.spheres);
     cranes.push(tip.toArray());
   };
   const out = (h, side, z, off) => onto(h, [side * (105 + off), 0, z * 880]);
@@ -276,7 +278,7 @@ function layThings(r, { edge, land, slag }, hulls, { yards, camps, plot }, throu
     const cz = -1800 + 3600 * ((i + r.range(0.1, 0.9)) / 12), cx = edge(cz) - r.range(130, 640), yaw = r.range(0, 3.1);
     for (let k = 0; k < 9; k++) {
       const a = 46 * ((k % 3) - 1) + r.range(-5, 5), b = 40 * (Math.floor(k / 3) - 1) + r.range(-5, 5), x = cx + Math.cos(yaw) * a + Math.sin(yaw) * b, z = cz - Math.sin(yaw) * a + Math.cos(yaw) * b;
-      if (r.chance(0.8) && plot.free(x, z, 16) && !inYard(x, z, 0) && land(x, z) > 1.5) stand(r.pick(['canopy', 'canopy', 'canopy', 'washing']), [x, land(x, z), z], facing(yaw + r.range(-0.12, 0.12)), r.range(0.85, 1.2), 0xffffff);
+      if (r.chance(0.8) && plot.free(x, z, 16) && !inYard(x, z, 24) && !onSlag(x, z, 10) && land(x, z) > 1.5) stand(r.pick(['canopy', 'canopy', 'canopy', 'washing']), [x, land(x, z), z], facing(yaw + r.range(-0.12, 0.12)), r.range(0.85, 1.2), 0xffffff);
     }
   }
   let heap = r.int(0, HEAPS.length - 1);
@@ -292,11 +294,11 @@ function layThings(r, { edge, land, slag }, hulls, { yards, camps, plot }, throu
   // Boats drawn up on the sand and out on the water, and lamps on posts.
   for (let i = 0; i < 64; i++) {
     const z = r.range(-HALF - 300, HALF + 300), afloat = r.chance(0.62), x = edge(z) + (afloat ? r.range(90, 560) : r.range(-46, 12)), size = r.range(1, 1.9);
-    if (nearStart(x, z) || !plot.free(x, z, 34)) continue;
+    if (nearStart(x, z, 4 * UNIT * size) || !plot.free(x, z, 34)) continue;
     if (afloat && land(x, z) > -3) continue;
     stand('boat', [x, afloat ? -1 : Math.max(0.4, land(x, z) + 1), z], facing(afloat ? r.range(0, 6.2) : Math.PI / 2 + r.range(-0.4, 0.4), 0, afloat ? 0 : 0.16), size, r.pick(Object.values(PAINTS)));
   }
-  for (let z = -HALF; z < HALF; z += 128) for (const x of [edge(z) - r.range(380, 450), edge(z) - r.range(60, 130)]) if (plot.free(x, z, 12) && land(x, z) > 0.5 && !inYard(x, z, 0)) stand('lamp', [x, land(x, z), z], facing(r.range(0, 6)), 1, 0xffffff);
+  for (let z = -HALF; z < HALF; z += 128) for (const x of [edge(z) - r.range(380, 450), edge(z) - r.range(60, 130)]) if (plot.free(x, z, 12) && land(x, z) > 0.5 && !inYard(x, z, 0) && !onSlag(x, z, 0)) stand('lamp', [x, land(x, z), z], facing(r.range(0, 6)), 1, 0xffffff);
   return { things, lines, smokes };
 }
 /** Whether (x, z) lies under or hard by a hull of `row`. */
@@ -382,5 +384,6 @@ export function planShore(seed) {
 /** `terrain` as whoever lays out sites is to see it (sites.js `planSites`): nothing is built on what stands on `shore` (`open`), and it stops a shot as a hill does. */
 export function asSited(terrain, shore) {
   const top = shore.tops(), over = (at) => (x, z) => Math.max(at(x, z), top(x, z));
-  return { ...terrain, heightAt: over(terrain.heightAt), surfaceAt: over(terrain.surfaceAt), open: shore.open };
+  const soft = shore.things.filter((t) => !t.spheres.length && t.pos[1] - terrain.heightAt(t.pos[0], t.pos[2]) < 5); // a sheet, a line of washing, a lamp: nothing meets one, but none is to stand on a pad
+  return { ...terrain, heightAt: over(terrain.heightAt), surfaceAt: over(terrain.surfaceAt), open: (x, z, radius) => soft.every((t) => Math.hypot(t.pos[0] - x, t.pos[2] - z) > radius + 16) && shore.open(x, z, radius) };
 }

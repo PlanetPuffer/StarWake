@@ -44,7 +44,7 @@ test('two visits differ, and each comes again from its seed', () => {
 
 test('the open hull is clear for the widest ship you can fly, from end to end', () => {
   const widest = Math.max(...Object.keys(SHIPS).map((id) => createSim({ seed: 1, ship: shipStats(startingProgress(0), id) }).player.radius));
-  assert.ok(widest * 2 < THROUGH, `radius ${widest}`);
+  assert.ok(widest * 4 < THROUGH, `radius ${widest}`);
   for (const [seed, s] of shores.entries()) {
     const [a, b] = s.through;
     assert.ok(Math.hypot(...a.map((v, i) => v - b[i])) > 850, 'all of it, and out at both ends');
@@ -55,7 +55,7 @@ test('the open hull is clear for the widest ship you can fly, from end to end', 
 
 test('there is room to fly: where you come in, and between any two hulls', () => {
   for (const [seed, s] of shores.entries()) {
-    for (const o of [...solids(s.hulls), ...solids(s.things)]) assert.ok(Math.hypot(o.pos[0], o.pos[2]) - o.radius > Math.min(START_OPEN, 150), `seed ${seed}`);
+    for (const o of [...solids(s.hulls), ...solids(s.things)]) assert.ok(Math.hypot(o.pos[0], o.pos[2]) - o.radius > START_OPEN, `seed ${seed}`);
     assert.ok(s.land(0, 0) < 0, 'you come in over the water');
   }
   for (const s of shores.slice(0, 12)) inReach(s).forEach((a, i) => inReach(s).slice(i + 1).forEach((b) => {
@@ -156,6 +156,7 @@ test('until its own fights are built the usual targets stand on it, none in a hu
     assert.ok(sim.objective?.total > 0, `seed ${seed}: nothing to end it`);
     targets += sim.objective.total;
     assert.ok(sim.enemies.every((e) => e.side === 'rogue' || e.side === 'bloom'), 'the rogues’');
+    for (const t of shore.things) if (!t.aboard) for (const p of sim.terrain.pads) assert.ok(Math.hypot(t.pos[0] - p.x, t.pos[2] - p.z) > p.radius, `seed ${seed}: a ${t.name} on a pad`);
     const all = [...solids(shore.hulls), ...solids(shore.things)];
     for (const e of sim.enemies.filter((o) => o.grounded)) for (const o of all) assert.ok(Math.hypot(e.flight.position.x - o.pos[0], e.flight.position.y - o.pos[1], e.flight.position.z - o.pos[2]) > o.radius, `seed ${seed}: a ${e.role} in something`);
     assert.deepEqual([sim.hazards, sim.landmark ?? null, sim.walker ?? null, sim.props.length], [null, null, null, 0]);

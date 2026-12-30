@@ -66,9 +66,11 @@ export const HULLS = Object.freeze({
     if (z < -0.15) return h < 0.5 + 0.1 * Math.sin(z * 40 + side);
     return h < 0.98 - 0.42 * Math.max(0, Math.sin(z * 19 + side * 2)) || (Math.sin(z * 19) < -0.2 && Math.sin(z * 19 + 2) < 0.1);
   } }),
-  nave: hull({ ...BIG, from: -0.4, to: 0.42, skin: (a, z) => !broken(a, z) && over(a) > 0.02 && wave(a, z) < (over(a) > 0.8 ? -0.42 : over(a) > 0.5 ? 0.02 : 0.42), rib: (a, z) => !broken(a, z), deck: (z) => (Math.abs(z) > 0.4 ? [] : [0.3, 0.52]), gap: (s, z) => s > 0 && Math.abs(z + 0.13) < 0.13 }),
+  nave: hull({ ...BIG, from: -0.46, to: 0.42, skin: (a, z) => !broken(a, z) && over(a) > 0.02 && wave(a, z) < (over(a) > 0.8 ? -0.42 : over(a) > 0.5 ? 0.02 : 0.42), rib: (a, z) => !broken(a, z), deck: (z) => (Math.abs(z) > 0.4 ? [] : [0.3, 0.52]), gap: (s, z) => s > 0 && Math.abs(z + 0.13) < 0.13 }),
 });
 
+/** Where the bells of a stern's engines are, [x, y] in shares of the hull's width and height. */
+export const BELLS = Object.freeze([[-0.25, 0.288], [0.25, 0.288], [0, 0.496], [0, 0.176]]);
 /** The towers on the back of a hull that is still whole: each `[z, wide, high]`, its foot at TOWER_FOOT, in the kit's units. */
 export const TOWERS = Object.freeze({ whole: Object.freeze([[8, 9, 6], [-14, 5, 3], [24, 6, 3.4]]) }), TOWER_FOOT = 20.8;
 

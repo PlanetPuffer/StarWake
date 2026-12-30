@@ -3,7 +3,7 @@
 // a cut. A great piece is drawn about the middle its solids stand about (`middleOf`), bow at -z.
 import { createRng } from '../../core/rng.js';
 import { CRANE } from '../roguesolids.js';
-import { HULLS, TOWERS, TOWER_FOOT, framesOf, girth, ledge, middleOf, onHull } from '../roguehull.js';
+import { BELLS, HULLS, TOWERS, TOWER_FOOT, framesOf, girth, ledge, middleOf, onHull } from '../roguehull.js';
 
 /** The paints: old steel, `accent` in the ship's own paint; a capital's frames and decks in the pale primers they were built in. */
 const STEEL = Object.freeze({ body: 0x98a0a8, accent: 0xffffff, patch: 0xc4c8c8, dark: 0x6a727c, metal: 0xa4a9ae, soot: 0x1a1a1c, iron: 0xb0a7a1 });
@@ -42,8 +42,8 @@ function capital(k, h) {
     const [x, y, z] = at(j / FACETS, to, 0.05), [, middle] = at(0.25, to);
     return [x * share, middle + (y - middle) * share, z - 0.05];
   })), { paint: () => 'iron', way: [0, 0, 1] });
-  if (h.engines) for (const [x, y] of [[-0.5, 0.36], [0.5, 0.36], [0, 0.62], [0, 0.22]]) {
-    k.turned(([a, b, c]) => [a + x * h.wide * 0.5, b + y * h.high * 0.8, c + long * 0.5 - 0.4], () => round(k, [[-1.6, 1, 'dark'], [0, 1.5, 'metal'], [1.7, 2.1, 'body'], [2.6, 2.3, 'metal'], [2.6, 2.05, 'soot'], [0.6, 1.4, 'soot'], [0, 0.01, 'soot']], 16));
+  if (h.engines) for (const [x, y] of BELLS) {
+    k.turned(([a, b, c]) => [a + x * h.wide, b + y * h.high, c + long * 0.5 - 0.4], () => round(k, [[-1.6, 1, 'dark'], [0, 1.5, 'metal'], [1.7, 2.1, 'body'], [2.6, 2.3, 'metal'], [2.6, 2.05, 'soot'], [0.6, 1.4, 'soot'], [0, 0.01, 'soot']], 16));
   }
 }
 /** The frame of `h` at `z`, one beam for each run of it there is: every third a great one. */
