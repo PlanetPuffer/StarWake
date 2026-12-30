@@ -234,3 +234,17 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 - **What it costs**: her fight at its fullest there (last stage, storm, a round out) 6.6 to 7.4 ms a frame on High, 2.9 on Low (`gpuframe --scenes roguebarge`; 12 is the most). Her ways are laid out while the sector loads, 25 to 60 ms on most layouts, up to 300 on
   a loaded machine where a way must lead round. The way in from the route page then loses 2 to 5 frames, the longest 83 ms (`jumpframes --rogue`, which lays them now; limit 300 in all). Choosing a leg takes 1 to 9 ms.
 - **Pay**: a usual boss's, by her toughness (444 at sector 5, between the Storm Fort's 438 and the Swarm's 450); with the ships of her rounds a fight there scored 9,300 to 10,600 beside the Swarm's 8,500, three seeds each, as long.
+- **How hard**, her hull (2,300, and 2,450 from sector 8) and the rest between her rounds as they were; nothing dropped. `bossfights.mjs barge --waves`, open space, a pilot who never dodges:
+  full kits 56 to 74 s at sector 5 and 56 to 82 at 8, three seeds. The stock ship on its own hull with 35% of hits landing, 24 seeds: 19 won at sector 5, 15 at sector 8 in a middle time of 266 s (9 within the tool's usual 240 s: give it `--limit 400`).
+  `rogueboss.mjs` among the wrecks, 24 seeds, gun, missile and shield at level 2 (sector 5) and 3 (sector 8), fights lost of 24:
+
+  | Hands, sector | The barge | The usual bosses, mean (least to most) |
+  |---|---|---|
+  | average, 5 | 15 | 21.8 (10, the Ghost; the rest 22 to 24) |
+  | good, 5 | 15 | 21.5 (8, the Ghost; the rest 22 to 24) |
+  | average, 8 | 13 | 22.3 (6, the Ghost; the rest 23 or 24) |
+  | good, 8 | 17 | 22.1 (6, the Ghost; the rest 21 to 24) |
+
+  So average hands lose to her 0.6 to 0.7 times as often as to a usual boss (1.3 was the most). **Good ones lose to her less often than to those, where as often was wanted**: all but the Ghost beat these scripted hands nearly always, so they tell little of how hard a boss is for a person. With the stock ship and good hands at sector 5 she won 9 of 12, the
+  Dreadnought, the Maelstrom and the Swarm 12, the Storm Fort 11. A harder barge would cost the stock ship its 7 of 12 at sector 8. Not mended.
+
