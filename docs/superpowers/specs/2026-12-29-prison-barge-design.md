@@ -1,6 +1,6 @@
 # The prison barge: the rogues' boss
 
-Status: design approved on its film (29 Dec 2026); PRs 1 to 3 built (see Built). The film's design is `docs/mockups/rogue-boss/barge-sheet.js`.
+Status: design approved on its film (29 Dec 2026); PRs 1 to 5 built (see Built). The film's design is `docs/mockups/rogue-boss/barge-sheet.js`.
 
 ## 1. The owner's words
 
@@ -102,7 +102,7 @@ the block breaks off, and the order of attacks (never the same twice running).
 ## 8. Length and place
 
 30 to 60 seconds for a full kit, as every boss. She is to be the boss of the rogue-held sector (`2026-12-29-rogue-sector-design.md`, its
-PR 5), met by a route card from sector 4. Until then a debug key alone brings her: Tab+End.
+PR 5), met by its route card from sector 5 (built, PR 5). In open space a debug key alone brings her: Tab+End.
 
 ## 9. The PRs, in order
 
@@ -219,3 +219,18 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
   least four rounds, both kinds. The stock ship, on its own hull with 35% of hits landing, 12 seeds: sector 4, 156 s, 12 won; sector 8, 245 s, 7 won (15 of 24). **Short of the 8 of 12 wanted at sector 8**: it was 9 of 12 till the torn block's
   drum was made to fall silent as this section says, which alone moves it. Nothing else was changed to meet it.
 - **Known**: one who matches her roll exactly can stay unhurt by her ribs for up to about a minute, with her waves off.
+
+### PR 5, the boss of the rogues' space (branch `barge-boss`)
+
+- **The deal**: she ends that sector always and is met nowhere else (`roguecard.js ROGUE_BOSS`, `run.js offerRogues`); not in the pool other sectors draw from. Nothing else on any route moves (66,000 routes beside main's: none different but in the card itself).
+- **From berth to berth** (`src/sim/wreckcourse.js`): at the wrecks' own level 9 places in 100 hold her whole. She goes between places where all of her can come round, over the wrecks, under them and between, by straight ways that are clear for
+  the whole of it, and holds to that line after her turn. The hauler and the lane the ring is hauled along count as wrecks. In open space her course is as it was.
+- **Both sides of the wrecks are in her reach in every layout tried** (160): where one side would be cut off, a way leads round up to 335 past the arena's edge, where she alone is not turned home. Of 587 places all over the arena at most 9 lie past 1,250 of every berth.
+- *(Ruling)* **She makes haste on the long way round**: with all of yours more than 1,250 off she flies up to 90 on the straight and is through a turn as wide as ever in half the time; eased before anyone is in reach, however fast they come; none with you down or her
+  riot line out. One who flies to the far side of the wrecks and stays waits some 60 s in the middle of 24 flights; four in five are met within 80 s, **the longest took 110 to 155** (75 was the aim): she climbs 18 degrees at most, so from top to bottom is some 3,000 of way however fast she is.
+- **One who stops before her bow** is waited for 5 s, then she comes on slowly: nobody holds her where she is.
+- **The riot line** goes round her 420 off her middle line, along with her and half as fast again as it comes on, and round a great wreck in its way; it does not grow old on either way (18 s at most). Before, ships of it were lost on her own masts.
+- **She arrives** at a berth in view, off your nose, all of her clear of the wrecks.
+- **What it costs**: her fight at its fullest there (last stage, storm, a round out) 6.6 to 7.4 ms a frame on High, 2.9 on Low (`gpuframe --scenes roguebarge`; 12 is the most). Her ways are laid out while the sector loads, 25 to 60 ms on most layouts, up to 300 on
+  a loaded machine where a way must lead round. The way in from the route page then loses 2 to 5 frames, the longest 83 ms (`jumpframes --rogue`, which lays them now; limit 300 in all). Choosing a leg takes 1 to 9 ms.
+- **Pay**: a usual boss's, by her toughness (444 at sector 5, between the Storm Fort's 438 and the Swarm's 450); with the ships of her rounds a fight there scored 9,300 to 10,600 beside the Swarm's 8,500, three seeds each, as long.

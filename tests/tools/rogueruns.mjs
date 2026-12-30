@@ -4,12 +4,13 @@
 //   node tests/tools/rogueruns.mjs [--runs 1500] [--sectors 12] [--sides compact,hegemony,bloom,none] [--base <another checkout>]
 //
 // Runs of each side, a card taken at random at every warp, nothing flown. A run "meets" the card when a route deals it, taken or
-// passed. `--base`: every deal beside that checkout's (one without the card): it says how many deals differ in anything but the card
+// passed. `--base`: every deal beside that checkout's (one with the card or without): it says how many deals differ in anything but the card
 // itself, and shows the first.
 import { isDeepStrictEqual } from 'node:util';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const bare = ({ rogueOffered, ...rest }) => rest; // (what a card carries of the offer itself)
 const opts = { runs: '1500', sectors: '12', sides: 'compact,hegemony,bloom,none', base: '' }, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i += 2) {
   const name = args[i].slice(2);
@@ -34,8 +35,7 @@ for (const name of opts.sides.split(',')) for (let seed = 1; seed <= RUNS; seed+
     if (base) {
       const was = base.routeCards(run), same = cards.length === was.length && cards.every((c, j) => {
         if (rogue(c)) return true;
-        const { rogueOffered, ...rest } = c;
-        return isDeepStrictEqual(rest, was[j]);
+        return isDeepStrictEqual(bare(c), bare(was[j]));
       });
       if (!same && moved++ === 0) console.log(`moved: ${name} run ${seed} sector ${k}`, JSON.stringify(cards), JSON.stringify(was));
     }
