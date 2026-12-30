@@ -89,27 +89,72 @@ test('one who sits among the wrecks is still fought: she comes round to where sh
   assert.ok(harmed >= 7, `${harmed} of 8 harmed`);
 });
 
-test('nobody is out of her reach for good: from the other side of the wrecks she comes round to them', (t) => {
-  for (const [seed, y] of [[1, -950], [3, 950], [5, -950]]) {
-    const sim = rogueEnd({ seed, alone: true }), way = y / 10;
-    let off = 0, near = Infinity, least = Infinity, n = 0;
-    while (!sim.boss || (sim.time < 330 && near > 1000)) {
-      const p = sim.player.flight.position;
-      p.set(p.x * (1 - DT / 8), Math.abs(y - p.y) < 2 ? y : p.y + way * DT, p.z * (1 - DT / 8));
-      Object.assign(sim.player.dmg, { hull: 1e7, hullMax: 1e7 });
-      sim.step(DT, controls(sim, { brake: true }));
-      sim.drainEvents();
-      if (!sim.boss) continue;
-      sim.boss.dmg.hull = sim.boss.dmg.hullMax;
-      if (sim.time < 30) { off = Math.max(off, sim.boss.flight.position.distanceTo(p)); continue; }
-      near = sim.boss.flight.position.distanceTo(p);
-      if (n++ % 12 === 0) least = Math.min(least, clearOfWrecks(sim, sim.boss));
+/** You fly from where you are to the far side of the wrecks from her at 60, over or under them, and stay: `watch(sim, boss, how far off she is, whether you are there)` till she is in reach of you there; how long that took. */
+function farSide(seed, side, watch) {
+  const sim = rogueEnd({ seed, alone: true }), at = new Vector3(), to = new Vector3();
+  let there = false, wait = 0, set = false;
+  while (wait < 150) {
+    if (set) sim.player.flight.position.copy(at);
+    Object.assign(sim.player.dmg, { hull: 1e7, hullMax: 1e7 });
+    sim.step(DT, controls(sim, { brake: true }));
+    sim.drainEvents();
+    const { boss } = sim;
+    if (!boss || arriving(boss)) continue;
+    boss.dmg.hull = boss.dmg.hullMax;
+    const p = boss.flight.position;
+    if (!set) {
+      set = true;
+      at.copy(sim.player.flight.position);
+      to.copy(p).negate().setLength(200).setY(0).add(new Vector3(0, side * 950, 0));
+      if (side === 0) to.copy(p).setLength(-(sim.plan.arena - 60));
+      if (to.distanceTo(p) < 1400) return null;
     }
-    t.diagnostic(`seed ${seed}, at ${y}: ${off.toFixed(0)} off, then ${near.toFixed(0)} after ${sim.time.toFixed(0)} s; ${least.toFixed(0)} from a wreck at the nearest`);
-    assert.ok(off > 1250, `seed ${seed}: never out of it`);
-    assert.ok(near <= 1000, `seed ${seed}: still ${near.toFixed(0)} off`);
-    assert.ok(least > 0, `seed ${seed}: into a wreck`);
+    const left = at.distanceTo(to);
+    there ||= left < 1;
+    at.addScaledVector(_go.copy(to).sub(at).normalize(), Math.min(left, 60 * DT));
+    const off = p.distanceTo(at);
+    watch(sim, boss, off, there);
+    if (there && off <= 1250) return wait;
+    if (there) wait += DT;
   }
+  return Infinity;
+}
+const _go = new Vector3();
+test('nobody waits long for her on the far side of the wrecks: with all of yours out of her reach she makes haste, and nobody in it sees any', (t) => {
+  const waits = [];
+  let fastest = 0;
+  for (const seed of SEEDS) for (const side of [0, -1]) {
+    let least = Infinity, n = 0;
+    const wait = farSide(seed, side, (sim, boss, off) => {
+      const speed = boss.flight.velocity.length();
+      fastest = Math.max(fastest, speed);
+      if (off <= 1250) assert.ok(speed < 41, `seed ${seed}: ${speed.toFixed(0)} a second, ${off.toFixed(0)} off`);
+      if (n++ % 12 === 0) least = Math.min(least, clearOfWrecks(sim, boss));
+    });
+    assert.ok(least > 0, `seed ${seed}: into a wreck`);
+    if (wait !== null) waits.push(wait);
+  }
+  waits.sort((a, b) => a - b);
+  t.diagnostic(`waits ${waits.map((w) => w.toFixed(0)).join(' ')} s; fastest ${fastest.toFixed(0)}`);
+  assert.ok(waits.length >= 10 && waits[waits.length >> 1] <= 75, 'half of them past 75 s');
+  assert.ok(waits.at(-1) <= 120, `${waits.at(-1).toFixed(0)} s at the worst`);
+  assert.ok(fastest > 80 && fastest <= 91, `${fastest.toFixed(0)} at the fastest`);
+});
+
+test('she makes no haste while one of your wing is in her reach', () => {
+  const sim = rogueEnd({ seed: 3, alone: true });
+  for (let n = 0; n < 60 / DT; n++) {
+    Object.assign(sim.player.dmg, { hull: 1e7, hullMax: 1e7 });
+    sim.step(DT, controls(sim, { brake: true }));
+    sim.drainEvents();
+    if (!sim.boss || arriving(sim.boss)) continue;
+    const { position } = sim.boss.flight;
+    if (sim.wing.length === 0) sim.callWing();
+    sim.player.flight.position.copy(position).setLength(-1500);
+    for (const w of sim.wing) { w.dmg.hull = w.dmg.hullMax; w.flight.position.copy(position).add(_go.set(0, 700, 0)); }
+    if (sim.wing.some((w) => w.alive)) assert.equal(sim.boss.ai.course.flies, null);
+  }
+  assert.ok(sim.wing.length > 0, 'no wing');
 });
 
 test('the gangs at work leave you alone beside her as they did before her, and no more ships fight at once than ever', () => {

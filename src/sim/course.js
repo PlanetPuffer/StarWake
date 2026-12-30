@@ -45,16 +45,17 @@ const _b = new Vector3(), _a = new Vector3(), _p = new Vector3(), _v = new Vecto
 /** A course not yet begun. `run`: on the straight; `legs` counts them; `phase` is the boss's phase as the leg began. */
 export const createCourse = () => ({
   from: new Vector3(), to: new Vector3(), dir: new Vector3(), speed: 0, run: false, slow: false, legs: 0, phase: 0, spec: null, age: 0,
+  start: new Vector3(), draws: false, waited: 0, haste: 0, flies: null, // among great pieces (wreckcourse.js)
   // For a great ship that comes about (`about` in its spec): the side they were on for the last leg (1 its right, -1 its
   // left), how hard it is turning (0 to 1), and which sides it has something to show on.
   shown: 1, turning: 0, armed: { 1: true, [-1]: true },
 });
 
-/** The way from `at` to `to`, into `out` and of length 1, climbing or diving no steeper than CLIMB; returns how far on the level. */
-export function toward(at, to, out) {
+/** The way from `at` to `to`, into `out` and of length 1, climbing or diving no steeper than `climb`; returns how far on the level. */
+export function toward(at, to, out, climb = CLIMB) {
   out.copy(to).sub(at);
   const far = Math.hypot(out.x, out.z);
-  out.y = Math.min(CLIMB * far, Math.max(-CLIMB * far, out.y));
+  out.y = Math.min(climb * far, Math.max(-climb * far, out.y));
   if (out.lengthSq() > 1e-9) out.normalize();
   return far;
 }

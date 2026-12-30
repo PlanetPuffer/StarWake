@@ -118,7 +118,7 @@ const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 1
  * past her own length off you, or her prows would come round through you. And how she flies while she turns her bow in on you.
  */
 const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 860, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 220, wide: 250, deck: Object.freeze([250, 160, 500]),
-  among: Object.freeze({ long: 566, wide: 264, over: 320, under: 190, berth: 40, comes: 60 }) }); // (her hull's own sizes: bargelayout.js; the hanging drum lowest, her masts highest)
+  among: Object.freeze({ long: 566, wide: 264, over: 320, under: 190, berth: 40, comes: 60, haste: Object.freeze({ most: 90, turns: 2, beyond: 1250, over: 250, soon: 3 }) }) }); // (her hull's own sizes: bargelayout.js; the hanging drum lowest, her masts highest)
 const BARGE_TURN_IN = Object.freeze({ speed: 14, heel: 0.05 });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
@@ -637,7 +637,7 @@ const TURN_TRACK = 3;          // per second: how fast its read of the player's 
 const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed: 100 });
 /** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival) as a base attack's dropship's (see lander.js limp), a battle fleet's Aegis's, or one's with an engine shot off (pieces.js). */
 export const flightOf = (ship) => (ship.role === 'rival' || ship.lander ? ship.params : ship.role === 'ghost' ? ghostFlight(ship, ROLE_STATS.ghost.flight)
-  : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ship.pieces?.flight ?? ROLE_STATS[ship.role].flight); // (pieces: an engine shot off, pieces.js)
+  : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ship.role === 'barge' && ship.ai.course.flies ? ship.ai.course.flies : ship.pieces?.flight ?? ROLE_STATS[ship.role].flight); // (pieces: an engine shot off, pieces.js)
 const TURRET_RANGE = 500;
 const RAID_TURNS = 4; // s: one sent at your base that you hit turns on you for this long
 const TOWER_REACH = 130; // how far out the foot of your base's tower is met, for a dropship that has come for it
@@ -956,7 +956,7 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES, round = ship.radi
   const low = Math.min(pos.y, pos.y + vel.y * LOOKAHEAD) - (ship.radius + AVOID_MARGIN) * SQRT3;
   for (const cap of sim.solidHulls) if (!(low > cap.roof)) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   if (ship.carrier !== undefined && sim.boss?.role === 'barge' && ship.carrier === sim.boss.id) hullAvoidance(ship, sim.boss, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // one of her own waves, off a hull a kilometre long
-  const hauler = sim.gangs?.inWay(ship); // the rogues' (see roguegangs.js)
+  const hauler = ROLE_STATS[ship.role]?.course?.among ? null : sim.gangs?.inWay(ship); // the rogues' (see roguegangs.js); the ways of one that goes from berth to berth are clear of it (wreckcourse.js)
   if (hauler) hullAvoidance(ship, hauler, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out);
   return out;
 }
@@ -1893,8 +1893,8 @@ function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
   const { flight } = ROLE_STATS[ship.role], c = ship.ai.course, t = target(sim);
   if (spec.among && sim.greatPieces?.length > 0) stepAmong(c, ship, t.position, t.velocity, spec, flight, sim, dt);
   else stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
-  const helm = spec.about ? uprightHelm(ship, sim, c.dir, flight, spec.heel) : steer(ship, sim, c.dir, 0.5);
-  return { ...helm, throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
+  const goes = c.flies ?? flight, helm = spec.about ? uprightHelm(ship, sim, c.dir, goes, spec.heel) : steer(ship, sim, c.dir, 0.5);
+  return { ...helm, throttle: throttleFor(ship.flight, goes, Math.min(c.speed, goes.maxSpeed)), boost: false, fire: false };
 }
 
 /** Whether a carrier makes its last stand: its bridge is bare, its third stage come. */
