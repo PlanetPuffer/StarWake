@@ -355,7 +355,7 @@ export function* buildBase(gfx, clock) {
       strips.update(time, attack, LAMPS.value, gfx.renderer.domElement.height);
     },
     /** The attack on it that is flown now (sim/basefight.js), or null: the city takes it as base/mood.js says; `hear` what that sounds like. */
-    react(fight) { if (attack && fight !== attack && driving.halt()) cast = true; life.react(attack = fight); satellite.fight(fight?.sat ?? null); }, hear(siren, rocket, garage) { life.hear(siren, rocket); driving.hear(garage); },
+    react(fight) { if (attack && fight !== attack && driving.halt()) cast = true; if (fight?.garage && driving.fight(fight.garage)) cast = true; life.react(attack = fight); satellite.fight(fight?.sat ?? null); }, hear(siren, rocket, garage) { life.hear(siren, rocket); driving.hear(garage); },
     /** Your satellite in its sky (base/satellite.js). */
     satellite,
     /** The Garage's vehicles go out against the side `side` (gen/baseplan.js LANDINGS), and home as a fight has left them; and the dust they raise, by effects.js dustUp (base/driving.js). */

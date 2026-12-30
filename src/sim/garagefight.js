@@ -300,16 +300,19 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
       if (!whole() || c.mended) return;
       const how = mendsBy(quick, c.had > 0, cars.filter((o) => o !== c && alive(o) && o.had === 0).length);
       if (how === 'quick') { quick--; c.had++; }
-      c.mend = { how, t: 0, takes: how === 'quick' ? BAY.takes : BAY.timed[bay], from: dmg.hull / dmg.hullMax, to: how === 'quick' ? 1 : Math.max(BAY.to, dmg.hull / dmg.hullMax) };
+      c.mend = { how, t: 0, takes: how === 'quick' ? BAY.takes : BAY.timed[bay], adds: Math.max(0, (how === 'quick' ? 1 : BAY.to) - dmg.hull / dmg.hullMax) };
+      c.ship.ai.tended = true; // (its fires are put out: render/actors.js)
       emit({ type: 'garage', what: how, id: c.ship.id, kind: c.id, pos: c.ship.flight.position.clone(), left: quick });
       return;
     }
-    const m = c.mend, was = m.t;
-    if (!whole()) return void Object.assign(c, { mend: null, mended: true }); // (it drives out as it is)
+    const m = c.mend, was = m.t, done = () => { c.mend = null; c.mended = true; c.ship.ai.tended = false; };
+    if (!whole()) return void done(); // (it drives out as it is)
     m.t = Math.min(m.takes, m.t + dt);
-    dmg.hull = dmg.hullMax * (m.from + (m.to - m.from) * (m.t / m.takes));
+    dmg.hull = Math.min(dmg.hullMax, dmg.hull + dmg.hullMax * m.adds * ((m.t - was) / m.takes)); // (what hits it meanwhile counts)
     if (Math.floor(m.t * 3) !== Math.floor(was * 3)) emit({ type: 'garage', what: 'spark', id: c.ship.id, kind: c.id, how: m.how, pos: c.ship.flight.position.clone() });
-    if (m.t === m.takes) Object.assign(c, { mend: null, mended: true });
+    if (m.t < m.takes) return;
+    if (dmg.hull > dmg.hullMax * 0.9999) dmg.hull = dmg.hullMax; // whole is whole, for the save
+    done();
   }
   function say(what, c) {
     if (sim.time - said < SAYS) return;

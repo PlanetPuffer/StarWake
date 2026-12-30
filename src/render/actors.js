@@ -440,7 +440,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
   const domes = sim.domes.length ? createDomes(sim, group, (ship) => ships.get(ship.id)?.mesh ?? null) : null;
   const effects = createEffects(group);
   const heavyFire = sim.groundFight?.places ? createHeavyFire(group, sim, effects) : null; // two armies' great rockets and arc guns
-  const walls = sim.baseFight ? createWalls(sim, group, () => sim.baseFight.by) : null; // the attackers' (two armies': groundwar.js)
+  const walls = sim.baseFight ? createWalls(sim, group, (id) => sim.baseFight.garage?.makeOf(id) ?? sim.baseFight.by) : null; // the attackers' and your Garage's (two armies': groundwar.js)
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
@@ -863,7 +863,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
         }
         if (host?.role === 'greatgate') gate.lost(dying);
         else if (entry?.whole) warships.lost(entry.ship);
-        else if (entry) { // cut from its mesh before its despawn takes it away
+        else if (entry && !dying.ofGarage) { // cut from its mesh before its despawn takes it away (your Garage's lies there whole: base/driving.js)
           if (entry.ship.lander) landerLook.spill(entry, (drawn) => wreckage.spill(entry.ship, drawn, LOAD_PUFF));
           if (entry.ship.grounded && entry.mesh.userData.setStruck) { // what is rooted and grew in shell stands where it died
             husks.take(entry.ship, entry.mesh);
@@ -963,6 +963,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
         else effects.breachHit(ev.pos);
         break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
+      case 'garage': if (ev.what === 'spark' || ev.what === 'quick') effects.repairSparks(ev.pos); break; // the arms of its bay at one of your vehicles
       case 'weld': effects.repairSparks(ev.pos); break; // at a repair rig's torches
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
       case 'frameBlow': ordnance.frameBlow(ev.pos, ev.out, ev.full, ev.rounds); break;
@@ -1184,7 +1185,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
           mawOf(ship, _maw);
           mawRings(ship, ringOnMaw);
         }
-        if (!entry.whole) damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
+        if (!entry.whole && !entry.ship.ai?.tended) damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
       }
       thrusters.end();
       fins.update(ships.values());

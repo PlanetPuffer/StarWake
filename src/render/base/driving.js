@@ -1,5 +1,6 @@
 // The Garage's vehicles as they drive (sim/garageways.js): the very ones that stand there parked (garaged.js) go out to their posts before the wall and come home,
 // on their own treads and fans, their lamps on and dust behind them; the lift goes down and up under them, and the gate's leaves open and shut. render/base.js steps it.
+// In an attack they are ships of the sim's (sim/garagefight.js), drawn as those are: here only what lies wrecked of them, the lift, the gate and their dust.
 import * as THREE from 'three';
 import { LEVEL, gateAt, gateYaw, topAt } from '../../gen/baseplan.js';
 import { GARAGE, GARAGE_GATE, HALL, garageAt, liftAt } from '../../gen/garageplan.js';
@@ -29,6 +30,7 @@ const _pose = {}, _tint = new THREE.Color(), _at = new THREE.Vector3(), _tail = 
 export function createDriving() {
   let cars = [], pieces = [], kind = '', level = 1, vehicles = [], fought = false, ruined = false, stale = false; // cars: `{ ship, foot, aside, id, lamps, run, down, parked, … }` (down: a wreck where it fell) by their place in the line, null for one not shown; kind: whose they are, '' with none; fought: whether the base was last stood in a fight; ruined: its Garage broken; stale: whether they are drawn otherwise than the state last stood has them
   let drive = null, posts = null, next = null, homeward = false, t = 0, was = null; // drive: the way they are on, and at `t` of it; posts: the last way out, for the way home; next: that way, asked for before all had come to their posts
+  let battle = null; // the Garage's part of the attack flown now (sim/garagefight.js), if it has one
   let lift = 1, leaves = 0, lifting = false, sliding = false, lifts = false, slides = false; // where those stand (garageways.js driven), whether they moved a frame ago, and whether they have begun to since last heard
 
   function place() {
@@ -65,6 +67,15 @@ export function createDriving() {
     if (!c.woke && up > 0 && !homeward) c.woke = c.wakes = true;
     return going;
   }
+  /** The dust and the sound of one that fights, `f`, as far as it has gone since last asked: how fast it is by its ship. */
+  function drives(c, f) {
+    const { x, y, z, yaw } = f.pose, gone = f.ship.hidden || !Number.isFinite(c.x) ? 0 : Math.hypot(x - c.x, z - c.z), v = f.ship.flight.velocity;
+    c.speed = v.x * Math.sin(yaw) + v.z * Math.cos(yaw);
+    c.x = x; c.y = y; c.z = z; c.yaw = yaw;
+    c.dust = gone > 0 && y - topAt(x, z) < 1 && Math.abs(c.speed) > DUST.from ? Math.min(MOST_DUE, (c.dust ?? 0) + gone / DRIVES) : 0;
+    c.roads = (c.roads ?? 0) + gone;
+    if (c.roads > ROLLS * DRIVES) { c.roads = 0; c.rolls = true; }
+  }
   function send(way, home) {
     drive = way; homeward = home; t = 0;
     for (const run of way.runs) {
@@ -75,16 +86,17 @@ export function createDriving() {
     }
     return way.over;
   }
-  const busy = () => drive !== null || cars.some((c) => c?.down);
+  const busy = () => battle !== null || drive !== null || cars.some((c) => c?.down);
   /** Over: nobody is on the way, the lift is up and the gate half open. */
   function end() {
-    drive = posts = next = null; homeward = lifting = sliding = false; lift = 1; leaves = 0;
+    battle = drive = posts = next = null; homeward = lifting = sliding = false; lift = 1; leaves = 0;
     for (const c of cars) if (c) c.run = null;
     place();
   }
   /** …and before its time: each stands parked where the state has it, unseen if the Garage is broken. Whether any was out, a wreck where it fell among them. */
   function halt() {
     if (!busy()) return false;
+    for (const c of cars) if (c && battle) c.ship.visible = !ruined;
     for (const c of cars) if (c?.run || c?.down) {
       const { userData, position, rotation } = c.ship;
       position.copy(c.parked.at); rotation.copy(c.parked.turn);
@@ -99,11 +111,21 @@ export function createDriving() {
     return true;
   }
 
+  /** The leaves and the lift where they are now, and whether they have moved. */
+  function turn(l, g) {
+    const up = l !== lift, wide = g !== leaves;
+    if (up && !lifting) lifts = true;
+    if (wide && !sliding) slides = pieces.some(gates);
+    lifting = up; sliding = wide; lift = l; leaves = g;
+    if (up || wide) place();
+    return up || wide;
+  }
+
   return {
     /** Whether any is out or on its way, or lies where it fell. */
     get busy() { return busy(); },
     /** Whether, with none out, its vehicles are drawn otherwise than the state last stood has them, hurt or parked elsewhere since, so that they want drawing anew. */
-    get stale() { return stale && !drive; },
+    get stale() { return stale && !drive && !battle; },
     /**
      * The base has been stood as `state` (render/base.js) has it: `parked` its vehicles as drawn anew, `{ ship, foot, aside }` by their place in the line (garaged.js), or null if they are as they were, and `moving`,
      * `[{ by, mesh }]` of MOVING. While that fight goes on who is on the way stays on it, and a wreck where it fell; if the Garage breaks, those who are out of
@@ -152,6 +174,25 @@ export function createDriving() {
       next = rollHome(level, now, posts);
       return Math.max(0, drive.over - t) + next.over;
     },
+    /** Each frame of an attack with the Garage's part in it, `garage` (sim/garagefight.js): those that fight are hidden here, and lie where they fell as wrecks. Whether anything that throws a shadow has moved. */
+    fight(garage) {
+      if (battle !== garage) { halt(); battle = garage; }
+      let moved = turn(garage.lift, garage.gate);
+      for (const f of garage.cars) {
+        const c = cars[f.i], { ship } = c ?? {}, down = f.at === 'down';
+        if (!c) continue;
+        if (ship.visible !== down) { ship.visible = down; moved = true; }
+        if (!down) { drives(c, f); continue; }
+        if (!c.down) { ship.userData.setHurt(hurtOf(0), 9); wreck(ship, f.i); c.down = stale = true; c.lies = null; }
+        const { x, y, z, yaw, pitch, roll } = f.pose;
+        if (c.lies === x + z + yaw) continue;
+        c.lies = x + z + yaw; // (it may be pushed aside)
+        ship.position.set(x, y + c.foot - 0.5, z);
+        ship.rotation.set(pitch, yaw + Math.PI, -roll + (f.i % 2 ? 0.07 : -0.07), 'YXZ');
+        moved = true;
+      }
+      return moved;
+    },
     /** Each frame drawn, at `time`: whether anything that throws a shadow has moved. */
     step(time) {
       const dt = Math.max(0, time - (was ?? time));
@@ -161,29 +202,26 @@ export function createDriving() {
       t += dt;
       if (next && t >= drive.over) { const over = t - drive.over; send(next, true); next = null; t = Math.min(over, dt); }
       for (let i = 0; i < cars.length; i++) if (cars[i]?.run && !cars[i].down && move(cars[i], i, dt)) moved = true;
-      const l = drive.lift(t), g = drive.gate(t), up = l !== lift, wide = g !== leaves;
-      if (up && !lifting) lifts = true;
-      if (wide && !sliding) slides = pieces.some(gates);
-      lifting = up; sliding = wide; lift = l; leaves = g;
-      if (up || wide) { place(); moved = true; }
+      if (turn(drive.lift(t), drive.gate(t))) moved = true;
       if (homeward && t > drive.over + DRIVE.gate + 1) end();
       return moved;
     },
     /** The dust they have raised since last asked, by `puff` (effects.js dustUp), in the light `tone`. */
     raise(puff, tone) {
-      if (!drive) return;
+      if (!busy()) return;
       _tint.copy(EARTH).multiply(tone);
-      for (const c of cars) if (c?.run) for (; c.dust > DUST.every; c.dust -= DUST.every) {
+      for (const c of cars) if (c && !c.down && (battle || c.run)) for (; c.dust > DUST.every; c.dust -= DUST.every) {
         const [half, , back] = bodyOf(c.id), s = Math.sin(c.yaw), k = Math.cos(c.yaw), on = Math.sign(c.speed), b = (Math.random() < 0.5 ? -1 : 1) * half * (0.4 + 0.5 * Math.random()), d = -on * back * (0.55 + 0.35 * Math.random());
-        _tail.set(c.ship.position.x + s * d + k * b, c.ship.position.y - c.foot + 0.6, c.ship.position.z + k * d - s * b);
+        const { x, y, z } = battle ? c : _at.copy(c.ship.position).setY(c.ship.position.y - c.foot);
+        _tail.set(x + s * d + k * b, y + 0.6, z + k * d - s * b);
         puff(_tail, -s * on, -k * on, Math.abs(c.speed) * 0.22, DUST.size * (0.6 + Math.abs(c.speed) / 40), _tint);
       }
     },
     /** What was heard of them since last asked: `{ wakes(at, id), rolls(at, id), lift(at), gate(at) }`, `at` a point [x, y, z]. */
     hear(heard) {
-      for (const c of cars) if (c?.run) {
+      for (const c of cars) if (c && (battle || c.run)) {
         if (c.wakes) heard.wakes(c.ship.position, c.id);
-        if (c.rolls) heard.rolls(c.ship.position, c.id);
+        if (c.rolls) heard.rolls(battle ? _at.set(c.x, c.y, c.z) : c.ship.position, c.id);
         c.wakes = c.rolls = false;
       }
       if (lifts) { const { x, z } = liftAt(level), [a, b] = garageAt([x, z]); heard.lift(_at.set(a, LEVEL + 4, b)); }
