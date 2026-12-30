@@ -210,6 +210,15 @@ test('one hard against a plate, nose to it, is led off it: what it touches shuts
   assert.ok(hidden({ queryLine: (a, b, out) => { out.push(...balls); return out; } }, p, p.clone().addScaledVector(to, 100), 6));
 });
 
+test('of two ways round as short, the one it flies along already', () => {
+  const solids = { queryLine: (a, b, out) => { out.push({ pos: new Vector3(0, 0, -120), radius: 60, hp: Infinity }); return out; } }, ahead = new Vector3(0, 0, -1);
+  for (const side of [1, -1]) {
+    const way = new Vector3();
+    assert.ok(createGreatGuide(solids).wayRound(new Vector3(), ahead, 8, null, way, new Vector3(side, 0, -1).normalize()));
+    assert.ok(way.x * side > 0.3, `flying to ${side}, led ${way.toArray().map((v) => v.toFixed(2))}`);
+  }
+});
+
 test('in a dead end the way is back out', () => {
   const p = new Vector3(0, 200, 0), balls = [[-0.95, -0.13, 0.27, 67, 2.14], [0.5, 0.27, 0.82, 15, 2.18], [0.84, -0.48, -0.23, 15, 2.18], [0.7, 0.66, -0.27, 15, 4.3]] // (where another hung)
     .map(([x, y, z, radius, gap]) => ({ pos: p.clone().addScaledVector(new Vector3(x, y, z).normalize(), radius + gap), radius, hp: Infinity }));

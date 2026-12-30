@@ -54,7 +54,7 @@ export function createGreatGuide(solids, land = null) {
         out.copy(way);
       };
       if (on) tries(_way.copy(on), on.angleTo(to) - KEEPS, Math.min(far, FAR[1])); // (it need not be so long)
-      for (const turn of TURNS) for (let k = 0; k < ROUND; k++) {
+      for (const turn of TURNS) for (let k = 0; k < (turn === Math.PI ? 1 : ROUND); k++) {
         const a = (k / ROUND) * Math.PI * 2;
         tries(_way.copy(to).multiplyScalar(Math.cos(turn)).addScaledVector(_a, Math.sin(turn) * Math.cos(a)).addScaledVector(_b, Math.sin(turn) * Math.sin(a)), turn);
       }

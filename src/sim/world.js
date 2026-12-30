@@ -12635,7 +12635,7 @@ export function createSim({
       return;
     }
     nextFlier ??= asGrazers(pickRole(rng, fliers), grazerRng);
-    if (sim.shoreWaves && sim.enemies.filter((e) => e.alive && !e.grounded && e.role === nextFlier).length >= (ROGUE_CAP[nextFlier] ?? Infinity)) nextFlier = 'dart'; // no more of the heavy ones up than a wave of theirs in space has, or they gather over whoever fells none
+    if (sim.shoreWaves && nextFlier in ROGUE_CAP && fliersUp(nextFlier) >= ROGUE_CAP[nextFlier]) nextFlier = 'dart'; // no more of the heavy ones up than a wave of theirs in space has (the last wave aside), or they gather over whoever fells none
     const turns = nextFlier === 'grazer' ? 2 : 1; // a pair stands for two groups of one
     const field = sim.airfield;
     if (field?.owed > 0) { // a turn a scramble has had before its time
@@ -12654,6 +12654,12 @@ export function createSim({
       return;
     }
     directNext(turns);
+  }
+  /** How many `role`s are up, those on their way in too. */
+  function fliersUp(role) {
+    let n = 0;
+    for (const e of sim.enemies) if (e.alive && !e.grounded && e.role === role) n++;
+    return n;
   }
   /** The surface director's next group, once `turns` groups' time is up. */
   function directNext(turns) {
