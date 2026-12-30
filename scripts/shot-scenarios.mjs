@@ -7864,6 +7864,20 @@ export const SCENARIOS = {
     describe: 'a forest on the route: its symbol on the map and its card',
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, { call: CARD_SAYING(Math.max(sector, 4), '/PLANET · FOREST/') }, { settle: 4 }, { wait: 1200 }, { shot: 'card' }],
   },
+  'rogue-card': {
+    describe: 'rogue space on the route: its picture on the map and its card, coming in with the comms, the shore, the boss over it (WIDE=1: the page in a wide font; `--seed` another run)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      ...(process.env.WIDE ? [{ call: `(() => { const s = document.createElement('style'); s.textContent = ':root { --font-ui: Verdana, sans-serif !important; --font-mono: "Courier New", monospace !important; }'; document.head.append(s); return 'ok'; })()` }] : []),
+      { call: CARD_SAYING(Math.max(sector, 4), '/ROGUE SPACE/') }, { settle: 4 }, { wait: 1200 }, { shot: 'card' }, FRAMES(100), { wait: 300 },
+      { call: `(() => { [...document.querySelectorAll('.route-dest')].find((b) => /Rogue space/.test(b.getAttribute('aria-label'))).click(); starwake.settleJump(); return starwake.run.rogue && starwake.sim.plan.litter ? 'ok' : 'FAIL: not there'; })()` },
+      FRAMES(320), { shot: 'arrival' },
+      ...(process.env.CARD_ONLY ? [] : [
+        { call: `(() => { const { run } = starwake; if (!run.planet) return 'its space alone'; starwake.rogueSpace(run.sectorSeed, { leg: 'surface', boss: run.boss }); starwake.advance(1 / 60); return starwake.sim.yards ? 'ok' : 'FAIL: no shore'; })()` }, FRAMES(320), { shot: 'shore' },
+        { call: `(() => { const { run } = starwake; starwake.rogueSpace(run.sectorSeed, { leg: run.planet ? 'orbit' : 'space', planet: run.planet, boss: run.boss }); return 'ok'; })()` }, FRAMES(420), { shot: 'boss' },
+      ]),
+    ],
+  },
   'front-run': {
     describe: 'a battle on a planet\'s ground in a run: its card and its mark on the map, the goal line on the way down, the comms as it is won and lost, the run\'s books and the guide\'s pages (add --fonts --sheet)',
     steps: ({ side, sector }) => {

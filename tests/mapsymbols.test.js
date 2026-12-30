@@ -23,7 +23,7 @@ test('every card the route deals has a symbol: its boss, its world or its capita
     if (c.planet && !c.capital) { worlds += 1; assert.ok(what.includes(c.biome.toUpperCase()) && s.pieces.some((p) => p.world === c.biome), at); }
     for (const p of s.pieces) {
       assert.ok(p.stroke || p.path || p.post !== undefined || WORLDS[p.world] || (SHAPES[p.ship] && TONES[p.tone]), at);
-      if (!p.stroke) assert.ok(Math.abs(p.x) <= s.w / 2 && Math.abs(p.y) <= s.h / 2, `off its picture: ${at}`);
+      if (!p.stroke && !p.path) assert.ok(Math.abs(p.x) <= s.w / 2 && Math.abs(p.y) <= s.h / 2, `off its picture: ${at}`);
     }
   }
   assert.ok(bosses > 100 && worlds > 100 && capitals > 10, `${bosses} ${worlds} ${capitals}`);

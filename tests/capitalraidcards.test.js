@@ -23,7 +23,7 @@ const left = () => ({ score: 0, kills: 0, defeated: {}, elites: {}, sideDefeats:
 /** Every card of `side`'s runs over seeds 1–`seeds` at sector `k` (the cards for k + 1), with `raids` met so far. */
 function cardsAt(side, k, { seeds = 300, raids = 0 } = {}) {
   const out = [];
-  for (let seed = 1; seed <= seeds; seed++) out.push(routeCards({ ...createRun(seed, [], 'wayfarer', side), sector: k - 1, capitalRaids: raids }));
+  for (let seed = 1; seed <= seeds; seed++) out.push(routeCards({ ...createRun(seed, [], 'wayfarer', side), sector: k - 1, capitalRaids: raids, rogueOffered: true })); // (rogue space goes by what else is dealt: roguecard.test.js)
   return out;
 }
 

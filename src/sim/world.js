@@ -1064,12 +1064,14 @@ export function createSim({
 
   // Each body's `harm`: how far from its centre it hurts a ship, a planet at its surface, a star through its heat. The
   // pilots steer off it (see ai.js avoidance; `air`: how much farther off a planet an enemy keeps) and a capital keeps its hull clear of it (see capital.js).
+  // `clear`: nothing is put nearer its centre than that. The rogues' world (`painted`) lies under the whole arena, so wide that a share of its width is no
+  // measure: nothing is put in its air, and it draws nobody (gravity.js).
   const bodies = terrain || bare ? [] : [
-    ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius, harm: p.radius, air: p.air ?? 0 })),
-    { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius, harm: plan.star.radius * STAR_HEAT_RANGE },
+    ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius, harm: p.radius, clear: p.painted ? shellOf(p) : p.radius * STAR_HEAT_RANGE, draws: !p.painted, air: p.air ?? 0 })),
+    { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius, harm: plan.star.radius * STAR_HEAT_RANGE, clear: plan.star.radius * STAR_HEAT_RANGE, draws: true },
   ];
   /** What a great hull keeps clear of: the bodies, and in the rogues' space every great piece of its litter, by the ball round it. */
-  const bulks = terrain || bare || !plan.litter ? bodies : [...bodies, ...greatPieces.map((p) => ({ kind: 'wreck', pos: p.pos, radius: p.reach, harm: p.reach }))];
+  const bulks = terrain || bare || !plan.litter ? bodies : [...bodies, ...greatPieces.map((p) => ({ kind: 'wreck', pos: p.pos, radius: p.reach, harm: p.reach, clear: p.reach }))];
   const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field
 
   /**
@@ -5489,7 +5491,7 @@ export function createSim({
       let gap = Infinity;
       for (const b of bodies) {
         const t = clamp(_v.copy(b.pos).sub(r.start).dot(r.dir), 0, r.length);
-        gap = Math.min(gap, _w.copy(r.start).addScaledVector(r.dir, t).distanceTo(b.pos) - b.radius * STAR_HEAT_RANGE);
+        gap = Math.min(gap, _w.copy(r.start).addScaledVector(r.dir, t).distanceTo(b.pos) - b.clear);
       }
       if (gap >= ROUTE_CLEAR) return r;
       if (gap > bestGap) [best, bestGap] = [r, gap];
@@ -5706,7 +5708,7 @@ export function createSim({
     if (sim.works?.some((w) => hullGap(w, p) < size + 40) || sim.afloat.some((o) => o.alive && hullGap(o, p) < size + 40)) return false; // nor in a floating works, or what floats round them
     if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + height + size;
     if (p.length() > plan.arena - 100 - size) return false;
-    return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
+    return !bodies.some((b) => b.pos.distanceTo(p) < b.clear + 50 + size);
   }
 
   /** Whether a grazer has room at `p` to come in on the level way `way`: clear of rocks, and the ground level round it, and on its way falling away or rising no faster than it gets its nose up. */
@@ -5874,7 +5876,7 @@ export function createSim({
       const toward = center.clone().sub(on.pos).normalize();
       const normal = randomUnit(rng, new Vector3()).multiplyScalar(PERCH_LEAN).add(toward).normalize();
       const at = on.pos.clone().addScaledVector(normal, on.radius + PERCH_LIFT * r);
-      if (at.length() > plan.arena - 100 || bodies.some((b) => b.pos.distanceTo(at) < b.radius * STAR_HEAT_RANGE + 50)) continue;
+      if (at.length() > plan.arena - 100 || bodies.some((b) => b.pos.distanceTo(at) < b.clear + 50)) continue;
       _near.length = 0;
       obstacleGrid.query(at, r, _near);
       if (_near.some((o) => o !== on && o.alive && o.pos.distanceTo(at) < o.radius + r)) continue;
@@ -6052,7 +6054,7 @@ export function createSim({
   }
 
   /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY, or of both by `room` if that is more; and in the rogues' space of its great pieces. */
-  const bossRoom = (p, room) => p.length() < plan.arena - Math.max(BOSS_EDGE, room) && !bulks.some((b) => b.pos.distanceTo(p) < (b.kind === 'wreck' ? b.harm : b.radius * STAR_HEAT_RANGE) + Math.max(BOSS_BODY, room));
+  const bossRoom = (p, room) => p.length() < plan.arena - Math.max(BOSS_EDGE, room) && !bulks.some((b) => b.pos.distanceTo(p) < b.clear + Math.max(BOSS_BODY, room));
 
   /**
    * A boss arrives in view but off the nose: BOSS_OFF_MIN to BOSS_OFF_MAX degrees from where the player looks, toward
@@ -12702,7 +12704,7 @@ export function createSim({
     for (const e of sim.enemies) {
       if (e.alive && ROLE_STATS[e.role].moored === true) room = Math.min(room, e.flight.position.distanceTo(p) - e.radius - reach);
     }
-    for (const b of bodies) room = Math.min(room, b.pos.distanceTo(p) - (b.radius * STAR_HEAT_RANGE + GATE_BODY));
+    for (const b of bodies) room = Math.min(room, b.pos.distanceTo(p) - (b.clear + GATE_BODY));
     return room;
   }
 

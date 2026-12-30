@@ -133,6 +133,25 @@ test('its three layers, for each side\'s pilot: the wrecks with two waves, the s
   }
 });
 
+test('the world under it pulls nobody down and shuts nobody out: a ship left alone keeps its way, and the waves come and end in the way down', () => {
+  for (const side of ['compact', null]) {
+    const [before, card] = met(side), sim = createSim(sectorOptions(on(before, card))), f = sim.player.flight, way = f.velocity.clone().normalize();
+    for (let i = 0; i < 2 / DT; i++) sim.step(DT, controls(sim));
+    assert.ok(f.position.clone().addScaledVector(way, -f.position.dot(way)).length() < 1, `off its line at ${f.position.toArray().map(Math.round)}`);
+    sim.invincible = true;
+    let most = 0;
+    for (let i = 0; i < 90 / DT && sim.phase !== 'descend'; i++) {
+      sim.step(DT, controls(sim));
+      const foes = sim.enemies.filter((e) => e.alive && e.wave !== null);
+      most = Math.max(most, foes.length);
+      if (i % 120 === 0) for (const e of foes) sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: e.flight.velocity.clone(), damage: 1e5, owner: 'player', life: 1, radius: 5 });
+      sim.drainEvents();
+    }
+    assert.ok(most >= 3, `${most} came`);
+    assert.equal(sim.phase, 'descend');
+  }
+});
+
 test('just after a planet it is the space alone, with an ordinary sector\'s waves and its boss, and nobody calls for help in it', () => {
   for (let from = 1, n = 0; n < 12; n++) {
     const [before, card] = met(n % 2 ? 'compact' : null, false, from), run = on(before, card), sim = createSim(sectorOptions(run));
