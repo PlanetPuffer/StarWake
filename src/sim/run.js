@@ -852,10 +852,6 @@ export function planWaves(rng, s, environment = null, {
     const clumped = bloom ? groups.map((g, i) => (i > 0 && clumps.chance(CLUMP_ODDS) ? { ...g, clump: true } : g)) : groups;
     waves.push(elite ? clumped.map((g) => ({ ...g, elite: true })) : clumped);
   }
-  if (environment === 'rogue' && total > 1 && rng.fork('watch').chance(ROGUE_WATCH.odds)) {
-    const { guns } = ROGUE_WATCH;
-    waves[Math.floor(total / 2) - 1].unshift(...Array.from({ length: Math.ceil(guns / 2) }, (_, i) => ({ role: 'gunboat', count: Math.min(2, guns - 2 * i), watch: true, ...(i > 0 && { clump: true }) })));
-  }
   if (twist === 'bounty' && total > 0) {
     const role = ACE_ROLES.find((r) => roles.some(([m, p]) => m === r && p > 0));
     waves[Math.floor(total / 2)].push({ role, count: 1, ace: true });
@@ -876,6 +872,10 @@ export function planWaves(rng, s, environment = null, {
       const kit = g.elite || g.ace || g.lead ? planKit(kitRng.fork(`${w} ${i}`), g.role, g.ace ? aceKitAt(s) : null, gunsAtSector(s)) : null; // a lead's kit is its alone; the new guns and an ace's items by sector
       if (kit) g.kit = kit;
     }));
+  }
+  if (environment === 'rogue' && total > 1 && rng.fork('watch').chance(ROGUE_WATCH.odds)) { // last, so none of it leads or carries a kit
+    const { guns } = ROGUE_WATCH;
+    waves[Math.floor(total / 2) - 1].unshift(...Array.from({ length: Math.ceil(guns / 2) }, (_, i) => ({ role: 'gunboat', count: Math.min(2, guns - 2 * i), watch: true, ...(i > 0 && { clump: true }) })));
   }
   if (territory) {
     const [holder, other = holder] = territory.sides;

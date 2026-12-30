@@ -2,17 +2,21 @@
 // else on a route moves for it, and the sector it makes: its three layers, for each side's pilot. `tests/tools/rogueruns.mjs` holds the deals against another checkout's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { ROGUE_SPACE } from '../src/gen/scene.js';
 import { SHORE } from '../src/gen/terrain.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { ROGUE_FROM, ROGUE_ODDS, ROGUE_WAVES, givesWay, wayPast } from '../src/sim/roguecard.js';
-import { advanceRun, attackBeside, bossPool, createRun, curveAfter, deadShipAt, foldLeg, isOrdinary, restartSector, routeCards, sectorOptions, snared } from '../src/sim/run.js';
-import { bloomHeld, raiderSide, rogueHeld } from '../src/sim/territory.js';
+import { ROGUE_PAY, ROGUE_WATCH, WAVE_CAP, advanceRun, attackBeside, bossPool, createRun, curveAfter, deadShipAt, foldLeg, isOrdinary, planWaves, restartSector, routeCards, sectorOptions, snared } from '../src/sim/run.js';
+import { createRng } from '../src/core/rng.js';
+import { ITEMS } from '../src/sim/arsenal.js';
+import { ROGUE_HELD, bloomHeld, fillTerritory, raiderSide, rogueHeld } from '../src/sim/territory.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { redraw } from '../src/sim/storyrelics.js';
-import { createSim } from '../src/sim/world.js';
+import { MAX_ENEMIES, POINTS, createSim } from '../src/sim/world.js';
 import { cardLines } from '../src/ui/routemodel.js';
-import { DT, controls } from './simkit.js';
+import { THREAT, soak } from './curvekit.js';
+import { DT, controls, shoot } from './simkit.js';
 
 const PILOTS = ['compact', 'hegemony', 'bloom', null];
 const fresh = (seed, side = 'compact', voyage = null) => createRun(seed, [], 'wayfarer', side, {}, side && side !== 'bloom' ? 0 : null, [], [], '', null, null, [], undefined, voyage);
@@ -209,4 +213,82 @@ test('the comms say whose ground it is as you come in, once, and what feeds the 
   assert.equal(said(ground, 5).filter((t) => /reactor/.test(t)).length, 1);
   const over = flownBy(foldLeg(foldLeg(run, sim, 'surface'), ground, 'orbit'));
   assert.equal(said(over, 5).filter((t) => /rogue ground/.test(t)).length, 0);
+});
+
+/** The waves of sector `number` as planned from `seed`, `spaceWaves` before a way down (null: all): rogue space's, or an ordinary sector's in a navy's space. */
+const plannedAt = (number, seed, spaceWaves, rogue) => planWaves(createRng(seed).fork('waves'), number, rogue ? ROGUE_SPACE : 'belt', {
+  spaceWaves, territory: rogue ? ROGUE_HELD : fillTerritory('rival1', 'compact', 'hegemony'), sideRng: createRng(seed).fork('wave sides'), eliteRng: createRng(seed).fork('elites'), you: 'compact',
+});
+const watched = (waves) => waves.flat().some((g) => g.watch);
+
+test('some of its sectors have a watch: gunboats in pairs on each other\'s heels, all of them up at once, before the wave a raid comes in; else a wave has one at most', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 400; seed++) for (const spaceWaves of [ROGUE_WAVES, null]) {
+    const waves = plannedAt(8, seed, spaceWaves, true);
+    if (watched(waves)) {
+      n++;
+      const [groups, ...more] = waves.filter((w) => w.some((g) => g.watch)), guns = groups.filter((g) => g.watch);
+      assert.equal(more.length, 0);
+      assert.equal(waves.indexOf(groups), waves.length / 2 - 1);
+      assert.deepEqual(groups.slice(0, guns.length), guns, 'it opens the wave');
+      assert.equal(guns.reduce((sum, g) => sum + g.count, 0), ROGUE_WATCH.guns);
+      assert.ok(guns.every((g, i) => g.role === 'gunboat' && g.count <= 2 && Boolean(g.clump) === i > 0 && !g.elite && !g.lead), 'plain gunboats');
+    }
+    for (const w of waves) assert.ok(w.filter((g) => g.role === 'gunboat' && !g.watch).reduce((sum, g) => sum + g.count, 0) <= WAVE_CAP.gunboat);
+  }
+  assert.ok(Math.abs(n / 800 - ROGUE_WATCH.odds) < 0.06, `${n} of 800`);
+  assert.ok(ROGUE_WATCH.guns < MAX_ENEMIES, 'room for all of them');
+  for (let seed = 1; seed <= 100; seed++) assert.ok(!watched(plannedAt(8, seed, null, false)), 'nowhere else');
+});
+
+test('a watch comes out of the wrecks with nobody stirring a crew, all of it within seconds, and the comms say so once', () => {
+  for (let from = 1, n = 0; n < 2; ) {
+    const [before, card] = met('compact', true, from), sim = flownBy(on(before, card)), said = [];
+    from = before.seed + 1;
+    if (!watched(sim.waves)) continue;
+    n++;
+    sim.invincible = true;
+    let first = null, up = 0;
+    for (let t = 0; t < 14; t += DT) {
+      sim.step(DT, controls(sim));
+      said.push(...sim.drainEvents().filter((e) => e.type === 'callout' && /watch/.test(e.text ?? '')));
+      const guns = sim.enemies.filter((e) => e.alive && e.role === 'gunboat').length;
+      if (guns) first ??= t;
+      up = Math.max(up, guns);
+      if (up >= ROGUE_WATCH.guns) { assert.ok(t - first < 6, `${(t - first).toFixed(1)} s`); break; }
+    }
+    assert.equal(up, ROGUE_WATCH.guns);
+    assert.equal(said.length, 1);
+    assert.ok(sim.gangs && sim.enemies.every((e) => !e.gang), 'the crews are at their work');
+  }
+});
+
+test('a kill of its waves pays ROGUE_PAY of its points and its whole bounty', () => {
+  const [before, card] = met('compact'), sim = flownBy(on(before, card));
+  while (!sim.enemies.some((e) => e.wave === 0)) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  const e = sim.enemies.find((s) => s.wave === 0), was = sim.bounty;
+  sim.combo = 1;
+  const score = sim.score;
+  shoot(sim, e.flight.position.clone().add(new Vector3(0, 12, 0)), e.flight.position, { damage: 1e6 });
+  assert.equal(sim.score - score, Math.round(POINTS[e.role] * ROGUE_PAY * (e.kit ? 1.5 : 1)));
+  assert.ok(sim.bounty > was);
+});
+
+// No band flies this card (the curve's sectors are a navy's or the Bloom's, never rogue ground), so its measure is `tools/roguepay.mjs`, hundreds of flights. This
+// holds what that was tuned to loosely, from the plans alone: a wave's **heat**, what it takes to shoot each of its ships down, one after another,
+// times the threat of those up meanwhile; and what its kills would pay.
+test('beside an ordinary sector its waves are harder, by far with a watch, and its kills pay less', () => {
+  const kind = ITEMS.pulse.damageKind, mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const heat = (waves) => waves.reduce((sum, groups) => {
+    const up = groups.flatMap((g) => Array.from({ length: g.count }, () => ({ soak: soak(g.role, 1, kind, 'compact'), threat: THREAT[g.role] ?? 0 })));
+    return sum + up.reduce((n, { soak: takes }, k) => n + takes * up.slice(k, k + MAX_ENEMIES).reduce((t, e) => t + e.threat, 0), 0);
+  }, 0);
+  const pays = (waves) => waves.flat().reduce((n, g) => n + g.count * POINTS[g.role], 0);
+  for (const [number, spaceWaves] of [[5, 2], [8, 2], [12, 2], [6, null], [10, null]]) {
+    const seeds = Array.from({ length: 200 }, (_, i) => i + 1), theirs = seeds.map((seed) => plannedAt(number, seed, spaceWaves, true)), other = seeds.map((seed) => plannedAt(number, seed, spaceWaves, false));
+    const usual = mean(other.map(heat)), bare = mean(theirs.filter((w) => !watched(w)).map(heat)) / usual, full = mean(theirs.filter(watched).map(heat)) / usual, paid = (ROGUE_PAY * mean(theirs.map(pays))) / mean(other.map(pays));
+    const at = `sector ${number}: ${bare.toFixed(2)} times as hot without a watch, ${full.toFixed(2)} with one, paid ${paid.toFixed(2)}`;
+    assert.ok(bare > 1 && bare < 2 && full > 2.4 && full < 9, at);
+    assert.ok(paid > 0.4 && paid < 0.8, at);
+  }
 });
