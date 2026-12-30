@@ -55,6 +55,9 @@ const HELD = {
     skimmer: 10,
     spore: 50,
     veilwing: 80,
+    striker: 100,
+    gunner: 110,
+    shutter: 120,
   },
   Satellites: {
     derelict: 10,

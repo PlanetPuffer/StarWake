@@ -2,7 +2,7 @@
 // nothing to haul, and the charge its horns light for.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Matrix4, Vector3 } from 'three';
+import { Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { hullPoint } from '../src/sim/boss.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
@@ -18,8 +18,8 @@ import { DT, arena, controls, openSpace } from './simkit.js';
 
 const parts = (c, role) => c.parts.filter((p) => p.role === role);
 /** The Crescent alone; `wrecks`: what it brings stays on its lines; `brood`, `charge`: seconds to its first of each (never, unless given); its spitters and thorns quiet. */
-function here({ seed = 3, wrecks = false, brood = Infinity, charge = Infinity, wing = 0 } = {}) {
-  const sim = openSpace(wing ? squadronSim({ wing, seed }) : arena({}, {}, seed)), c = sim.callCrescent(new Vector3(0, 0, -1));
+function here({ seed = 3, wrecks = false, brood = Infinity, charge = Infinity, wing = 0, sector = null } = {}) {
+  const sim = openSpace(wing ? squadronSim({ wing, seed }) : arena({}, {}, seed, sector ? { sector: { number: sector, boss: 'carrier', hull: null, score: 0, slot: 0 } } : {})), c = sim.callCrescent(new Vector3(0, 0, -1));
   for (let i = 0; i < (CAPITAL_ARRIVAL + 0.1) / DT; i++) sim.step(DT, controls(sim));
   if (!wrecks) for (const l of c.lines) if (l.wreck) l.wreck.husk.alive = false;
   for (const s of parts(c, 'pdturret')) s.stun = 1e9;
@@ -82,12 +82,27 @@ test('a wreck comes first: none is borne while one hangs on its lines or lies wi
   assert.ok(two.c.lines.some((l) => l.wreck), 'it threw to it instead');
 });
 
+test('from sector 5 the last of a pack is a gunner, then a striker, or a skimmer while one of it flies already', () => {
+  for (const flies of [false, true]) {
+    const { sim, c } = here({ brood: 0, sector: 6 }), lasts = [];
+    const there = flies ? sim.spawnEnemy('gunner', new Vector3(0, 0, 3000), new Quaternion()) : null;
+    run(sim, 2 * (PACK.every + PACK_TIME + PACK.waits), (t) => {
+      hold(sim, c, ABEAM);
+      heal(sim);
+      for (const e of sim.enemies) if (!e.mount && !e.onStrip && e !== there) e.alive = false; // the sector's own gone, and what it bore
+      if (c.pack.of === PACK.pack && c.pack.t >= 0 && lasts.length <= c.pack.packs) lasts.push(c.pack.born.at(-1).ship.role);
+      return lasts.length < 2;
+    });
+    assert.deepEqual(lasts, [flies ? 'skimmer' : 'gunner', 'striker']);
+  }
+});
 test('no more of its brood live at once than PACK.alive, and there is a rest between packs', () => {
   const { sim, c } = here({ brood: 0 });
   let most = 0;
   const stirs = [];
   run(sim, 90, (t) => {
     hold(sim, c, ABEAM);
+    heal(sim);
     heal(sim);
     const live = sim.enemies.filter((e) => e.alive && e.borne);
     most = Math.max(most, live.length);
@@ -124,6 +139,7 @@ test('its first packs pay a woken wreck\'s share, those after nothing: no credit
   const { sim, c } = here({ brood: 0 }), paid = [];
   run(sim, 130, () => {
     hold(sim, c, ABEAM);
+    heal(sim);
     heal(sim);
     const e = sim.enemies.find((x) => x.alive && x.borne && !x.onStrip);
     if (!e) return;

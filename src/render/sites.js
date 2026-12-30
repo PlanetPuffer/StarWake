@@ -159,7 +159,7 @@ function nestMaterial(paints) {
 }
 
 /** `material` in the radial fog the ground under it wears, over its own shader: a program of its own. */
-function onGround(material) {
+export function onGround(material) {
   const paint = material.onBeforeCompile, fog = radialFog(new THREE.Material()).onBeforeCompile;
   material.onBeforeCompile = function (shader) {
     paint.call(this, shader);

@@ -2241,6 +2241,27 @@ const FIND_WARDEN = (biome) => ({ call: `(() => {
   return 'FAIL: no warden in 40 seeds';
 })()` });
 /** Your ship held `far` from the warden, `turn` degrees round from the line out from its site and `up` over it, facing it, till \`until\` of it (\`e\`, its mind \`a\`) holds, or 12 s; its shots do you no harm. */
+/** One of the Bloom's middle-sized flyers (`role`), alone, a gunboat beside it if `beside`; flown on, you held `far` off it at `turn` degrees round it and `up` over, until `until` of its mind `a` (at the most 20 s). */
+const BY_FLYER = (role, turn, far, up, until = 'true', { beside = false, least = 60, look = true } = {}) => ({ call: `(() => {
+  const sw = starwake, { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  sim.invincible = true;
+  let e = sim.enemies.find((o) => o.alive && o.role === '${role}'), g = sim.enemies.find((o) => o.alive && o.role === 'gunboat');
+  if (!e) { const at = f.position.clone().add(new V(0, 10, -200)); if (sim.terrain) at.y = Math.max(at.y, sim.terrain.surfaceAt(at.x, at.z) + 90); e = sim.spawnEnemy('${role}', at); window.__home = at.clone(); }
+  if (${beside} && !g) g = sim.spawnEnemy('gunboat', e.flight.position.clone(), undefined, 5, { side: 'hegemony' });
+  const a = e.ai, home = window.__home, r = ${turn} * Math.PI / 180;
+  let k = 0;
+  for (; k < 1200 && !(k >= ${least} && (${until})); k++) {
+    for (const o of sim.enemies) if (o.alive && o !== e && o !== g) o.alive = false;
+    e.dmg.hull = e.dmg.hullMax;
+    if (${beside}) { e.flight.position.copy(home); e.flight.velocity.set(0, 0, 0); g.flight.position.copy(home).add(new V(Math.cos(r) * 15, 0, -Math.sin(r) * 15)); g.flight.velocity.set(0, 0, 0); g.flight.quaternion.copy(e.flight.quaternion); }
+    const p = e.flight.position;
+    f.position.set(p.x + Math.sin(r) * ${far}, p.y + ${up}, p.z + Math.cos(r) * ${far});
+    f.velocity.set(0, 0, 0);
+    if (${look}) f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, p, new V(0, 1, 0)));
+    sw.advance(1 / 60);
+  }
+  return k < 1200 ? 'k ' + k : 'FAIL: it never did';
+})()` });
 const BY_WARDEN = (turn, far, up, until = 'true', least = 60) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, e = sim.enemies.find((o) => o.role === 'warden');
   if (!e?.alive) return 'FAIL: no warden';
@@ -7699,6 +7720,21 @@ export const SCENARIOS = {
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
     },
   },
+  'bloom-flyers': {
+    describe: 'the Bloom\'s striker, gunner and shutter: beside a gunboat, at rest, warning, firing (ROLES=striker,gunner,shutter; BIOME=desert for over a planet; add --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 6)), ...invincible, ...(process.env.BIOME ? [...SURFACE(process.env.BIOME), CALM] : []),
+      ...(process.env.ROLES?.split(',') ?? ['striker', 'gunner', 'shutter']).flatMap((role) => [
+        BY_FLYER(role, 65, 24, 7, 'true', { beside: true }), { shot: `${role}-beside` }, BY_FLYER(role, 150, 24, 7, 'true', { beside: true, least: 5 }), { shot: `${role}-behind` }, RUN_JS('for (const o of starwake.sim.enemies) o.alive = false'),
+        ...{
+          striker: [['line', 0, 90, 14, "a.mode === 'line' && a.charge > 0.6"], ['fires', 40, 40, 8, "a.mode === 'line' && a.timer < 0.02"], ['shot', 40, 40, 8, "a.mode === 'rest'", 2]],
+          gunner: [['lamps', 0, 70, 8, "a.mode === 'lamps' && a.charge > 0.6"], ['fires', 25, 60, 10, "a.mode === 'fire' && a.clock > 0.8"], ['close', 60, 26, 4, "a.mode === 'fire'"]],
+          shutter: [['shut', 20, 34, 6, 'true'], ['full', 0, 34, 6, 'a.load = 0.9', 40], ['opens', 0, 34, 6, "(a.mode === 'shut' && (a.load = 1), a.mode === 'opens' && a.open > 0.7)"], ['throws', 30, 60, 10, "a.mode === 'bare'", 2]],
+        }[role].flatMap(([name, turn, far, up, until, least = 30]) => [BY_FLYER(role, turn, far, up, until, { least }), { shot: `${role}-${name}` }]),
+        RUN_JS('for (const o of starwake.sim.enemies) o.alive = false'),
+      ]),
+    ],
+  },
   warden: {
     describe: 'a warden at its site: waiting low, up at 300 with its lamps lit, close to its plough, and from behind and above (BIOMES=desert,ice for some; add --gpu)',
     steps: ({ side, sector }) => [
@@ -8151,6 +8187,42 @@ export const SCENARIOS = {
       { call: SEE_BASE([-250, 300, 330], [40, 240, -60]) }, { shot: 'strip' },
       { call: SEE_BASE([420, 330, 160], [230, 230, 60]) }, { shot: 'dome' },
     ],
+  },
+  'bloom-pods': {
+    describe: "the Bloom's raid on your base (Tab+Delete): a pod falling, from the wall and near; landed, open, its soldiers climbing out; the pack near and from a fighter's height; one lost; a pod shot apart; the same soldiers whole and in a few faces",
+    steps: ({ side, sector }) => {
+      const until = (what, most = 90) => ({ call: `(() => {
+        const { sim } = starwake, f = sim.player.flight, fight = sim.baseFight;
+        let k;
+        for (let t = 0; t < ${most}; t += 0.2) { k = starwake.pod ??= fight.landings[0]; if (k) k.ship.hidden = true; for (const b of fight.packs[0]?.bells ?? []) b.ship.hidden = true; if (${what}) return 'at ' + sim.time.toFixed(1); f.position.set(-60, 420, 380); f.velocity.set(0, 0, 0); starwake.advance(0.2); }
+        return 'FAIL: never ' + ${JSON.stringify(what)};
+      })()` });
+      // From there to there, off the pod or what is `on`; your ship hangs `back` behind the eye, which says what is near.
+      const see = (away, at = [0, 0, 0], { back = 40, fov = 60 } = {}) => ({ call: `(() => {
+        const { gfx, view, pod, sim } = starwake, f = sim.player.flight, cam = gfx.camera, out = Math.atan2(pod.spot.x, pod.spot.z), turned = ([x, y, z]) => [x * Math.cos(out) + z * Math.sin(out), y, z * Math.cos(out) - x * Math.sin(out)];
+        const at = starwake.on ? starwake.on() : pod.ship.alive ? pod.ship.flight.position : pod.at, [ax, ay, az] = turned(${JSON.stringify(away)}), [bx, by, bz] = turned(${JSON.stringify(at)});
+        const eye = f.position.clone().set(at.x + ax, at.y + ay, at.z + az), off = eye.clone().sub(at).normalize();
+        f.position.copy(eye).addScaledVector(off, ${back}).y += ${back < 0 ? 30 : 0}; f.velocity.set(0, 0, 0); starwake.advance(1 / 60);
+        cam.position.copy(eye); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(at.x + bx, at.y + by, at.z + bz); cam.updateMatrixWorld();
+        view.redraw(); gfx.render();
+        return 'ok';
+      })()` });
+      const bells = 'fight.packs[0]?.bells.filter((b) => b.ship.alive)';
+      return [
+        ...launchRun(side, Math.max(sector, 8)), ...invincible,
+        { call: `(() => { document.getElementById('hud').style.display = 'none'; starwake.pod = starwake.on = undefined; return starwake.attackBase('fight', 'bloom', 'raid') || 'FAIL: no attack'; })()` },
+        until("k && k.phase === 'far' && k.t > 4"), see([60, -1100, -900]), { shot: '1-far' },
+        until("k.phase === 'falls' && k.t > 3.9"), see([40, -70, -190]), { shot: '2-falls' },
+        until("k.phase === 'drills' && k.t > 0.35"), see([14, 16, -58], [0, 2, 0]), { shot: '3-lands' },
+        until("k.phase === 'stands' && k.t > 0.6"), see([10, 12, -46]), { shot: '4-stands' },
+        until("k.phase === 'opens' && k.t > 1.5"), see([14, 22, -46]), { shot: '5-opens' },
+        until("k.phase === 'shell' && k.t > 0.4"), see([14, 14, -62], [0, 0, -8]), { shot: '6-out' },
+        until("k.phase === 'shell' && k.t > 5"), { call: "(() => { const p = starwake.sim.baseFight.packs[0]; starwake.on = () => p.bells.find((b) => b.ship.alive).ship.flight.position; return 'ok'; })()" }, see([9, 6, -17]), { shot: '7-near' }, see([100, 60, -150], [0, 0, 0], { back: -60, fov: 5 }), { shot: '12-whole' }, see([100, 60, -150], [0, 0, 0], { back: 60, fov: 5 }), { shot: '13-few-faces' }, see([0, 60, -110]), { shot: '8-over' },
+        until(`${bells}.some((b) => b.wait < 0.1 && b.on?.job)`), { call: "(() => { const { sim } = starwake; for (let i = 0; i < 90; i++) { starwake.advance(1 / 60); const b = sim.baseFight.packs[0].bells.find((o) => o.ship.alive && o.kick > 0.7); if (b) { starwake.on = () => b.ship.flight.position; return 'fired'; } } return 'FAIL: none fired'; })()" }, see([16, 5, 9], [0, 1, 0], { back: 60 }), { shot: '9-fires' },
+        { call: `(() => { const { sim } = starwake, b = sim.baseFight.packs[0].bells.find((o) => o.ship.alive), at = b.ship.flight.position.clone(); starwake.on = () => at; b.ship.alive = false; starwake.advance(0.05); for (let i = 0; i < 14; i++) starwake.advance(1 / 30); return 'ok'; })()` }, see([9, 7, -17]), { shot: '10-falls' },
+        { call: "(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 30); return 'ok'; })()" }, see([9, 7, -17]), { shot: '11-lies' },
+      ];
+    },
   },
   baseground: {
     describe: 'the ground your base is fought on (--gpu): all of its top from straight above in clear air, the way in from the pilot\'s seat, a squad on its way from a landing ground, and that seen from the wall',

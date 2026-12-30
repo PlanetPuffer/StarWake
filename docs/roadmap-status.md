@@ -1,6 +1,6 @@
 # Roadmap status
 
-Where the build-out stands, so a new session on any computer can go on from the repository alone. Updated 2026-12-29.
+Where the build-out stands, so a new session on any computer can go on from the repository alone. Updated 2026-12-30.
 The designs are in `docs/superpowers/specs/` (each with a Built section per merged PR; names below leave out the date and
 `-design.md`), what each release changed in `CHANGELOG.md` and `changes/`, deferred findings and older owner questions
 in `docs/backlog.md`, the owner's feature picks in `docs/feature-ideas.md`.
@@ -37,51 +37,65 @@ See `CLAUDE.md` (the coordinating session) and `docs/build-rules.md` (a build). 
   airfield on it yet) (`planet-fights`, `planet-life`).
 - **Cairn, the home planet** (`home-planet` PRs 1 to 10, `cairn-port-outposts-life`): take-off and view of the city,
   nine buildings, the store, defences and ships bought, attacks in raid, assault and siege sizes and in waves, on the ground,
-  in space or both at once from sector 7 (#694), breakers,
+  in space or both at once from sector 7 (#694), a variety of the navy's ships beside the dropships (#721), breakers,
   lances, stalkers and, in sieges, the shield vehicle, the Compact's new ground hull, a moving city that reacts, day and night, the trade port (five
   levels), four outposts (four levels).
 - **Story and the Starwake** (`starwake-story`, `old-guard`, `standoff`): chapters 1 to 5, the two guns, Amos (the old
-  pilot). The Starwake shows as a mystery ship with "???" until it is won in chapter 5's last sector (`story-gate`). Its ability,
-  Starfall, comes with it (`starwake-own-ability`). The last sector of chapter 5 is the whole last fight: the Gate, then the
+  pilot). The Starwake shows as "???" until it is won in chapter 5 (`story-gate`), and brings its ability,
+  Starfall (`starwake-own-ability`). The last sector of chapter 5 is the whole last fight: the Gate, then the
   duel in its three places, and four ending pages (#669, #671). Won, the broken Gate stands in the sky and the Starwake
   behind the title.
-- **Enemy satellites** over planets you attack, three sizes a navy, in the fight above (`satellite` PR 4).
+- **Satellites:** yours over Cairn, levels I to IV, on sale, in attacks in space, on the ground and both at once (#678, #698,
+  #710); the two navies' over planets you attack (#682) (`satellite` PRs 1 to 4).
+- **Ground war:** from sector 3, a front line on about one planet in three (desert, forest, lava, ice, rocky), you attack or
+  both push; walkers lead armies from sector 5; a pilot of no side is hired for it (`ground-war` rows 1 to 10 and 22;
+  #690, #697, #700, #717).
+- **Also since 29 December:** the Swarm's smaller cannon and a longer Storm Fort (#706).
 
-## In main behind a debug key
+## Behind a debug key
 
-Not met yet, but for the last fight, whose keys open it at once. Keys work in flight; `I` is invincible; `src/input/debugkeys.js` has them all.
+Keys work in flight unless marked; `I` is invincible; `src/input/debugkeys.js` has them all. There is no "assisted run"
+(owner, 2026-12-08): a run with debug keys pressed earns as any other. Real players have no debug keys.
 
-| What | Key | Spec |
+| What | Key | Spec, state |
 |---|---|---|
-| The last boss, the Gate: five stages, its attacks, sounds and end | Tab+Right (again: next stage) | `starwake-boss` |
-| The duel with the Starwake, all three places: the breaking wreck, inside the jump, the end of the road with Communion and the window | Tab+PgDn | `starwake-boss` |
-| Ground war on a desert or forest strip: a front line won or lost over five places, two armies, the air over it, new vehicles (rocket rack, wall of light, great rockets, arc gun, command crawler), great walkers at the head of armies | Tab+PgUp | `ground-war` rows 1 to 10 |
-| The Starwake to fly | Tab+W | `starwake-story` |
+| The prison barge, the rogues' boss, the whole fight | Tab+End | `prison-barge`; no run deals her yet (#707, #711 to #713, #715) |
+| The rogues' space: wrecks, gangs at work, who fights there | Tab+Home | `rogue-sector` PRs 1, 2 (#718, #719); no card deals it yet |
+| The Breaking Shore under it, the place only | Tab+Home, then L | `rogue-sector` PR 3, first half (#720) |
+| The Garage for sale, its vehicles (they drive out and home, do not fight) | Shift+G, in the dock | `ground-war` rows 18, 19 first half (#704, #709) |
+| Your satellite over an attack, or over Cairn in the dock | Tab+I; Shift+I in the dock | `satellite` |
+| A ground battle on a strip of desert, at once | Tab+PgUp | `ground-war` |
+| The last boss, the Gate, and the duel (both met in chapter 5's last sector) | Tab+Right; Tab+PgDn | `starwake-boss` |
+| The Starwake to fly | Tab+W; Shift+W in the dock | `starwake-story` |
 
-## Open or building (29 Dec)
+## Building now (30 Dec)
 
-Check `gh pr list` first: these move fast.
+Check `gh pr list` and the branches first: these move fast.
 
 | Branch / PR | What | State |
 |---|---|---|
-| `sat-space`, #698 | PR 2 of the defending satellite: its part in an attack in space, and its sale (`satellite` §10) | built; lands next |
-| `ground-runs`, #697 | ground battles dealt into runs (`ground-war` row 5, second half) | built; its last checks |
-| `ground-lands`, #700 | ground battles on lava, ice and rocky planets (the ground of row 11), so that one planet in three can have one | built; to be checked |
-| `bloom-ground`, `bloom-army` | mockups: the Bloom's basic soldier, four shapes; its medium flyers | waits for the owner's pick |
-| `rogue-boss` | mockup: the prison barge | the shape approved; its attacks wait |
-| `rogue-space` | mockups: a sector the rogues hold, and its planet, the Breaking Shore | waits for the owner's pick of light |
+| `shore-fights` | the Breaking Shore's fights: yards with guns on the hulls' backs, waves from both ends and the open hull, the last over the sea; as hard as other surfaces (`rogue-sector` PR 3, second half) | building |
+| `bloom-pods` | the Bloom's pods and floating soldiers: a raid on the ground behind a debug key (`bloom-attack` PR 1) | building |
+| `bloom-flyers`, #722 | the striker, the gunner and the shutter (`bloom-attack` PR 2) | built; being brought inside the difficulty bands, none of which moves |
 
 ## Next
 
-The owner's approved queue, in order. The first items are those above.
+The owner's approved queue; specs are in `docs/superpowers/specs/`.
 
-1. **The defending satellite** over Cairn (`satellite`): PR 3, in an attack above and below at once (`sat-both`), then PR 5,
-   the enemies' firing down on the ground, with the Bloom's (`sat-below`).
-2. **Ground war** (`ground-war` §14): a walker dropped into Cairn's sieges (17); the Garage and your own vehicles (18, 19);
-   defending a front line (11; needs its design first, till then your own space deals no battle); enemy towns and defending
-   yours (12 to 14); stalkers in town defence (15); the walker yard (20); your own walker (21); hired pilots (22).
-3. **The Bloom's army and its attack on Cairn**: a spec, once the soldier is picked.
-4. **The rogues:** a spec for the prison barge, and one for the sector and its planet, once picked.
+1. **The Bloom's attack on Cairn**, `2026-12-29-bloom-attack-design.md` §12 (not on main yet: branches `bloom-army`,
+   `bloom-pods`; drawings in `docs/mockups/bloom-army/` there): raids (`bloom-raids`), the Crescent with pods, above and
+   below, then the Bloom comes (film to the owner first); then the bulwark, the digger and the sky guard, one PR each; then
+   its army on a front line.
+2. **The rogues**, `2026-12-29-rogue-sector-design.md` §8: the route card (PR 4), the barge as that sector's boss (PR 5,
+   `2026-12-29-prison-barge-design.md`).
+3. **The Garage's vehicles fight**, and its sale (`ground-war` row 19, second half; list in
+   `docs/superpowers/plans/2026-12-29-garage-ways.md`).
+4. **The satellite, PR 5** (`2026-12-28-satellite-design.md`): the enemies' firing down on the ground, and the Bloom's.
+5. **Ground war** (`2026-12-26-ground-war-design.md` §14): a walker let down in Cairn's siege (17); defending a front line
+   (11; needs its design first, till then your own space deals no battle); enemy towns and defending yours (12 to 14);
+   stalkers in the defence (15); the walker yard (20); your own walker (21).
+
+The rogue cruiser joins the queue once the owner has picked a shape (no spec yet).
 
 **Parked**
 
@@ -93,42 +107,61 @@ The owner's approved queue, in order. The first items are those above.
 **Dropped, never offer again:** the War Train, the Jumpship, the Quiet, a slow-motion last kill, trophies, controller
 support, weapon combinations, phone or touch; bosses the Twins, the Wrecker, the Runner, the Shattered Moon, the Sunsail,
 the Pulsar. Offered and not taken: the Foundry, the Claw, the Siege Gun, the Ram; the Lodestone, Scythe and Longbow ships.
-A full branching route map was never asked for.
 
-## Decisions not in a spec
+## The owner's decisions of 29 and 30 December
+
+**The rogue sector**
+- A route card you may take or pass, from sector 5. The crews leave you alone if you leave them alone.
+- The prison barge is its boss: a holding beam that never shoots through her own hull, rocket drums, a riot line, elites,
+  scrap guns. Nothing named or one-off ("we want to make it seem repeatable").
+- As hard as it plays today is fine, harder than other sectors. Nothing may be seen to appear or change as you fly near (this holds everywhere).
+- Littered space, fuller but not messy, no town built of it, no gloom. The Breaking Shore is seen at sunrise.
+
+**The rogue cruiser** (designs in `docs/mockups/rogue-cruiser/` on branches `rogue-cruiser` and `rogue-cruiser-guns`)
+- Like a pirate ship of space, not of the sea, and not one more warship. It comes only when rogues join a fight as the
+  third side.
+- Two arrivals: with its gang, or waiting at the edge till both sides are worn. It chases, gets away hurt and comes back
+  later with its scars, and carries guns of three navies.
+
+**The Bloom's attack on Cairn**
+- Pods drill in instead of drop ships. In assaults and sieges the Crescent carries them inside its horns; it can be attacked
+  first, with about half as much hull again here. Raids are pods alone. Over a ground-only attack it is out of reach.
+- Pods land outside the wall only. A ship of yours that it raises against you is still yours afterwards.
+- The average pilot's 40% share is of what gets destroyed.
+- No giant, no growth on buildings, no Bloom carrier, no animal shapes, nothing fleshy or "too mechy", no taken navy
+  machines.
+- Ground units, as drawn: a floating soldier without legs, the bulwark hanging low, the digger a ring of blades, the sky
+  guard on rollers; no runner. Colours: bone shell, plum bands, acid green light; no orange.
+
+**The Bloom's flyers**
+- The striker, the gunner and the shutter, in space and over planets, only slightly larger than a navy gunboat. The gunner
+  is relentless; the striker's blast goes off by proximity.
+- The shutter is loaded by the gunner (else another Bloom ship), and by your own fire: first guns get a quarter through, big secondaries
+  most, and both charge it. Its back is always bare. It closes in, then makes a run of at most 5 s.
+
+**Cairn**
+- Attacks on Cairn bring a variety of ships with the dropships (built, #721).
+
+## Older decisions not in a spec
 
 | Date | Decision (the owner's, unless said) |
 |---|---|
-| 26 Dec | Designed but unapproved work is approved too, at the end of the list: the old capital met, the Hive-ark's page (and the side upgrades, since built). |
 | 26 Dec | More than five builds at once is fine where their files do not meet. |
 | 26 Dec | The bought repairs of your own capital stay as they are. |
-| 27 Dec | A full base alone against sieges, 10 to 14 of 24: "Keep that for now" (still listed as open in `ground-war` §16). |
-| 27 Dec | Chapter 5 ends in the Gate and then the duel; the chapter 5 section of `starwake-story` is older than this. |
-| 27 Dec | The Hangar in Cairn's town stays as it is; ships rolling to the strip "looks good". |
-| 28 Dec | The sky fortress launches until its core can be reached (two fans gone), smaller groups after the eighth. |
+| 28 Dec | With everything built and satellite level IV the base wins 20 to 22 of 24 assaults by itself (18 to 20 without one, sieges 10 to 14). |
 | 28 Dec | Cairn attacked from space: the base's guns do nothing there; owner told, no objection. The base's ships guard the ground first and only a couple go with the owner. The cruiser is to be seen firing on Cairn from the ground, and how to meet it is the player's choice. |
 | 28 Dec | Ruled by the coordinating session, owner told: the shield vehicle comes to Cairn in sieges only, as it made assaults easier for the base. |
-| 28 Dec | The whole last fight, seen in six films from the game: "the fight looks good". The four ending pages stay as written. |
-| 28 Dec | The attack above and below at once is built as its film shows: half of all assaults and sieges from sector 7, the cruiser may run out of shots and leave, you choose where to begin. |
-| 28 Dec | Ruled by the coordinating session, owner told: in the duel the Organ catches the Mattock and Ironclad unless they boost. |
-| 28 Dec | The defending satellite: the upright look (A, the Lantern); with everything built and level IV the base wins 20 to 22 of 24 assaults by itself (18 to 20 without one, sieges 10 to 14). |
 | 29 Dec | Your old capital stays as hard as it is ("keep it this hard"): an average pilot wins 39 to 48% against it, 72% against an ordinary rival. |
 | 29 Dec | The Swarm may take 80 s, that boss alone: a surprise fourth commander half the time, four from the start a quarter, three with more drones a quarter. Less latching on, no less fire. |
-| 29 Dec | The Storm Fort: no closing triangle; the Thunderhead lasts the whole last stage while its other attacks go on, strikes several times and is cold only shortly. |
-| 29 Dec | **The Bloom's army:** no giant, no growth on Cairn's buildings, no animal shapes, nothing fleshy, not "too mechy", no taken navy machines ("fully adapted for blooms feeling of otherworldly"). It starts from one basic soldier seen in crowds. It lands by pods that drill, "instead of the drop ship design for Bloom side entirely". Burrowers are safe but not from rockets and cannons. Units that hit by hand are seen doing it. |
-| 29 Dec | **The Bloom's medium flyers:** the shutter, the striker and the gunner, in space and over planets; the cradle and the splitter are out. |
-| 29 Dec | **The rogues' boss is a prison ship** they took over, the barge: a holding beam, rocket drums, a riot line, elites, scrap guns. Nothing named or one-off ("we want to make it seem repeatable"). Turned down: cages thrown, searchlights, tear gas, shackles, a ram, stealing, the Three Captains, the caged star, the mine digger, the hideout. |
-| 29 Dec | **A sector the rogues hold:** littered space, no town built of it, thin with a couple of thick pieces, rogues at work on things; no gloom. Its planet, the Breaking Shore, is liked but for its light. |
+| 29 Dec | The Storm Fort: no closing triangle; its Thunderhead lasts the whole last stage. It keeps its harm and may hit hard; no boss is softened to keep it under another without asking. |
 
 ## Open with the owner
 
 The coordinating session's pick first where there is one. Nothing here blocks the queue.
 
-- **Asked 29 December:** may the Storm Fort take 80 s like the Swarm (yes); the Bloom's soldier: hooded, bell, folded or half
-  shell (hooded, a mix is fine); its flyers a third smaller (yes); the Breaking Shore's light: a bright morning, a windy day or
-  sunrise (a windy day); the rogues' sky: teal, or over the planet (over the planet); the barge's broadside, corkscrew, fire
-  drums and scrap storm, and whether its elites fight as a pair (yes).
-
+- **The rogue cruiser:** which shape, G (parts in two, fins outside), H (armour slides back off its guns) or K (a long arm
+  of guns)? All three were shown (sheets on the two branches above); no pick yet.
+- **The Breaking Shore:** a night as well? (Sunrise always, at first.)
 - **Ground war** (§16): do the rules against just gunning the walker yard's and the siege's objective read well?
 - **Fleet battles:** strong scripted pilots win 95 to 100% where about 70% was approved (it never held). If battles feel
   easy in play, tune the battle, not the repairs.
@@ -152,8 +185,3 @@ The coordinating session's pick first where there is one. Nothing here blocks th
 
 **Not checked by anyone:** most of what merged since 23 December has not been flown or heard by hand (lists in
 `docs/verify/`); Safari and Firefox; a real 2K or 120 Hz screen.
-
-## Debug keys worth knowing
-
-`CLAUDE.md` lists the common ones. There is no "assisted run" (owner, 2026-12-08): a run with debug keys pressed earns
-score, mastery, standing and war shift as any other. Real players have no debug keys.
