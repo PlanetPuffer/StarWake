@@ -527,6 +527,7 @@ const RESTITUTION = 0.1;  // of the closing speed, bounced back: a crash, not a 
 const IMPACT_FULL = 40;   // closing speed (u/s) of the hardest knock and the most friction
 const FRICTION = 0.35;    // of the speed along the surface, lost at full severity
 const HEART_AHEAD = 1750, KNOT = 7, SLIDES = 70; // the last duel's: how far ahead the dead Gate's heart lies; the size of a knot of the thread there; how near a piece of it the Starwake begins to go along it
+const BEARS = 0.3;        // what a ship touches bears it up if its face looks up this much (the height of its normal): a steeper one is a wall
 const CRASH_SPEED = 2;    // closing speed above which a contact hurts and knocks
 const RAMMER_TRIGGER = 6;
 const RAMMER_BLAST_RADIUS = 14;
@@ -11273,7 +11274,7 @@ export function createSim({
       for (const a of _near) {
         if (!a.alive) continue;
         const impact = a.box ? pushOutOfBox(ship, a.box) : pushOut(ship, a.pos, a.radius, a.velocity);
-        if (impact >= 0 && a.hp === Infinity) ship.flight.held = true;
+        if (impact >= 0 && a.hp === Infinity && _n.y > BEARS) ship.flight.held = true;
         crash(ship, impact);
       }
       if (boss?.hull && bodily(boss)) pushOutOfHull(ship, boss);

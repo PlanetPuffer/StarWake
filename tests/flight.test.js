@@ -192,6 +192,14 @@ test('held up by something solid it falls nowhere, and the pilot can raise its n
   assert.ok(nose(true) > 0.3 && nose(false) < 0, `held ${nose(true)}, not ${nose(false)}`);
 });
 
+test('what held it up a step ago holds it no longer', () => {
+  const once = level(0), never = level(0);
+  once.held = true;
+  fly(once, {}, 4);
+  fly(never, {}, 4);
+  assert.ok(once.held === false && Math.abs(once.position.y - never.position.y) < 3, `${once.position.y}, ${never.position.y}`);
+});
+
 test('banked on its side the ship sinks faster than level', () => {
   const flat = level(0.8), banked = level(0.8);
   banked.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);

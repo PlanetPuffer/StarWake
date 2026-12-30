@@ -245,6 +245,21 @@ test('come to rest in a dip between a hull’s plates, a ship flies off again by
   }
 });
 
+test('an upright face bears nobody up: nose against one with no way on, a ship sinks as in the open', () => {
+  const sim = shoreSim(3, 8), f = sim.player.flight, radius = 60;
+  const at = new Vector3(0, 900, 0), wall = { pos: at.clone().add(new Vector3(0, 0, -(radius + sim.player.radius * 0.8))), radius, hp: Infinity, hpMax: Infinity, alive: true };
+  const query = sim.obstacleGrid.query.bind(sim.obstacleGrid);
+  sim.obstacleGrid.query = (p, r, out) => { wall.pos.y = p.y; query(p, r, out); out.push(wall); return out; }; // (a wall with no end to it)
+  for (const e of sim.enemies) if (!e.objective) e.alive = false;
+  f.position.copy(at);
+  f.velocity.set(0, 0, 0);
+  f.quaternion.identity();
+  let held = 0;
+  for (let i = 0; i < 2 / DT; i++) { sim.step(DT, controls(sim, { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0), throttle: -1 })); sim.drainEvents(); if (f.held) held++; }
+  assert.equal(held, 0);
+  assert.ok(at.y - f.position.y > 15, `it sank ${(at.y - f.position.y).toFixed(1)}`);
+});
+
 test('a wingman’s missile locks on what it can see, never through a hull', () => {
   const sim = shoreSim(3, 9, { wing: true }), hull = sim.terrain.plan.shore.hulls.find((h) => h.name === 'whole' && !h.inland), [x, , z] = hull.pos;
   sim.armKit(sim.wing[0], { level: 3, primary: null, secondaries: ['seeker'], module: null, shield: null });
