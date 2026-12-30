@@ -6,4 +6,5 @@
 - [ ] A great one (sector 10 on) with only its lower gun broken: it hangs there and does not fire.
 - [ ] The Bloom's, over a planet it holds: the bud, the flower and the crown, from the way in and close; its eye on you, its pods firing, a hurt creature in its claws. On the ground its seed burns in a ring for five seconds.
 - [ ] In a battle on the ground under one: every other shot is for your vehicles. Is it more than you can look after?
+- [ ] The broken one's wreck takes two of their guns at most. The film: `npm run film -- sat-below <out> --sound`.
 - [ ] By ear: the warning as a marker comes, the shot leaving and landing (the cruiser's over Cairn, all three sides alike).
