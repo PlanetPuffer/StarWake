@@ -1519,7 +1519,9 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 ### Row 22: a pilot of no side is hired (hired-fronts)
 
 - **Who pays** (`src/sim/fronts.js`, `frontOn`): in a navy's space the other navy, to attack it; on the two navies' border and in open space either, drawn on the card's own battle stream, both pushing. Open space is not in §11's row: it is read from "open space always a front line" and the rogues' row (a front line between the navies there).
-- **The same battle:** `FRONT_FROM`, the grounds, `FRONT_ODDS`, the two waves above, no boss, the walker, the pay. The card's `front` has `hired` besides `theirs` and `role`.
+- **The same battle:** `FRONT_FROM`, the grounds, the two waves above, no boss, the walker, the pay. The card's `front` has `hired` besides `theirs` and `role`.
+- **One planet in three, as the owner set** *(the odds are the coordinating session's ruling)*. A navy's pilot has none in their own space; a pilot of no side has no such space, so at a navy's odds half their planets had a battle. `FRONT_ODDS.hired` is 0.6 in every space. Over 400 runs of 10 and of 14 sectors, a card drawn at random at every warp:
+  31.9% and 31.6% of their planets, 0.82 and 1.16 battles a run (a navy's pilot, measured the same way: 34.7% and 32.9%, 0.90 and 1.21).
 - **Your side there** (`world.js`, `flies`): on the ground, over it, you and your wing are on the hirer's side, so its army is friendly and its control speaks. The ship is as it is: untyped shield, no side's perks, your own paint. Above the planet you are still of no side.
 - **As other hired work** (an objective flown for no side): no standing, no line of the war, no squadron. The navies do not react to whom you flew for.
 - **The card** says `THE HEGEMONY PAYS UP TO …`; the posts under the map's picture are the hirer's.

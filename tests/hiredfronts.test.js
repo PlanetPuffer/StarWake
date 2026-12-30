@@ -2,7 +2,7 @@
 // the map's mark and the battle say the same, that both navies' sides are fought to the end, and what it leaves on the save.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FRONT_FROM, FRONT_GROUNDS, FRONT_WAVES, frontOn } from '../src/sim/fronts.js';
+import { FRONT_FROM, FRONT_GROUNDS, FRONT_ODDS, FRONT_WAVES, frontOn } from '../src/sim/fronts.js';
 import { bloomIn, fillTerritory } from '../src/sim/territory.js';
 import { createRng } from '../src/core/rng.js';
 import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
@@ -49,12 +49,14 @@ test('in a navy’s space the other navy hires you to attack it; on their border
   for (const [kind, hirers] of Object.entries(seen)) assert.deepEqual([...hirers].sort(), NAVIES, `${kind}: both navies hire`);
 });
 
-test('the odds are a navy pilot’s, and none where the Bloom is', () => {
+test('the odds are their own, the same in every space, so that one planet in three has a battle as for a navy pilot; and none where the Bloom is', () => {
   const rng = () => createRng(7).fork('x'), at = { k: 5, side: null };
   const card = (slot) => ({ planet: true, biome: 'desert', territory: fillTerritory(slot, null, 'compact') });
   for (const slot of ['bloomBorder', 'incursion']) assert.equal(frontOn(rng(), card(slot), at), null);
   const share = (side, territory) => { let n = 0; const draws = createRng(3); for (let i = 0; i < 2000; i++) if (frontOn(draws, { planet: true, biome: 'desert', territory }, { k: 5, side })) n++; return n / 2000; };
-  for (const [slot, odds] of [['rival1', 0.85], ['rival2', 0.85], ['border', 0.95], ['open', 0.95]]) assert.ok(Math.abs(share(null, card(slot).territory) - odds) < 0.03, slot);
+  for (const slot of ['rival1', 'rival2', 'border', 'open']) assert.ok(Math.abs(share(null, card(slot).territory) - FRONT_ODDS.hired) < 0.03, slot);
+  const planets = offered(300).filter(({ card: c }) => c.planet), met = planets.filter(({ card: c }) => c.front).length / planets.length;
+  assert.ok(met > 0.28 && met < 0.38, `${met.toFixed(3)} of their planets`);
 });
 
 test('the card says who pays, and the card, the map’s mark and the battle are of that navy', () => {

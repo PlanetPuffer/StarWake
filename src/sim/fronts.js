@@ -14,8 +14,11 @@ export const frontGoal = (role) => (role === 'defend' ? 'HOLD YOUR POSTS' : 'TAK
 export const FRONT_FROM = 3;
 /** The ground a battle is built for. */
 export const FRONT_GROUNDS = Object.freeze(['desert', 'forest', 'lava', 'ice', 'rocky']);
-/** How often such a planet has one, by what you do there (FRONT_PLACES). A defence is not tuned: at its design's 1 every planet of your own space with the ground would have one. */
-export const FRONT_ODDS = Object.freeze({ attack: 0.85, push: 0.95, defend: 0 });
+/**
+ * How often such a planet has one, by what you do there (FRONT_PLACES). A defence is not tuned: at its design's 1 every planet of your own space with the ground would have one.
+ * `hired`: for a pilot of no side, whatever they do there. No space is theirs, to have none in, so at a navy's odds half their planets would have one; at this one in three does, as a navy's.
+ */
+export const FRONT_ODDS = Object.freeze({ attack: 0.85, push: 0.95, defend: 0, hired: 0.6 });
 /** The waves fought above it first: always a real fight, and no boss (no fleet battle is over a planet). */
 export const FRONT_WAVES = 2;
 
@@ -40,8 +43,9 @@ const otherNavy = (navy) => SIDE_IDS.find((id) => id !== navy);
 export function frontOn(rng, card, { k, side }) {
   if (k < FRONT_FROM || !card.planet || !FRONT_GROUNDS.includes(card.biome)) return null;
   const role = frontRole(card.territory, side);
-  if (!role || !rng.chance(FRONT_ODDS[role])) return null;
-  if (SIDE_IDS.includes(side)) return { theirs: otherNavy(side), role };
+  const navy = SIDE_IDS.includes(side);
+  if (!role || !rng.chance(FRONT_ODDS[navy ? role : 'hired'])) return null;
+  if (navy) return { theirs: otherNavy(side), role };
   const hired = role === 'attack' ? otherNavy(card.territory.sides[0]) : rng.pick(SIDE_IDS);
   return { theirs: otherNavy(hired), role, hired };
 }
