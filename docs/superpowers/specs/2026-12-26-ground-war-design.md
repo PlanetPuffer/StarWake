@@ -1528,7 +1528,17 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **Told:** `CAIRN TOWER · 5 VEHICLES` on the tower's row, and four lines in the comms: going out, one hurt and going in, one lost, no quick repairs left. On the radar they are your side's.
 - **A base without a Garage** is attacked as before to the last bit (18 traces of Cairn, 161 in all).
 - **A frame** on High at ratio 2, six of them out in a siege: 7.2 ms over the town, beside 7.3 on the same base without a Garage. Close over the meadow behind one at its post, on High too, 11.9 to 12.5, of which 11.8 is there with none of them in the picture; on Low that view is 3.2.
-- **What they bring** before any balancing: a full base with nobody flying wins 17 to 21 of 24 sieges with them and 8 without (the owner's limit is 10 to 14), 20 to 23 of 24 assaults and 20 without; they are hardly ever lost and the bay is hardly ever used. The table, and what is left: `docs/superpowers/plans/2026-12-30-garage-fights.md`.
+- **What was wrong before the balancing.** The enemy left them alone (its raiders took "the nearest gun", hardly ever one of them; dropships and siege guns passed them by), and a usual base fell sooner with them: they killed squads sooner, and a dropship with no squad goes for the tower. Both are mended above.
+- **The measured weight, not settled yet** (fire at a tenth of the first, `STOUT` 1.4, nobody flying, everything bought, seeds 101 to 124; wins of 24 at sectors 8 and 12, vehicles lost, quick repairs used):
+
+  | | none | six light | one heavy and four | three heavy |
+  |---|---|---|---|---|
+  | Siege | 11, 13 | 15, 17; 1.0 lost, 2.1 quick | 15, 16; 0.5, 1.7 | 15, 14; 0.1, 0.3 |
+  | Assault | 22, 20 | 23, 19; 0.5, 1.2 | 24, 23; 0.3, 1.2 | 21, 23; 0.1, 0.2 |
+
+  Sieges are over the owner's 14 and assaults over his 20 with some loads, by about what chance moves 24 fights. A weak pilot over the usual base at sector 8 wins 18 assaults and 12 sieges without them, 22 and 18, 22 and 20, 22 and 17 with them. With nobody flying the usual base is lost with them as without, no sooner than chance has it.
+- **Skipped or left** (`src/sim/garagealone.js`) they count as guards by their levels, a heavy one double, and two of them are worn by each squad: 1.7, 1.5 and 0.4 lost in a siege at sector 8. The message names wrecks apart from what the yard mends (`3 BROKEN · 1 VEHICLE LOST`).
+- **"Everything bought"** in the base's limits is `EVERYTHING` (`tests/basefightkit.js`): with six light vehicles; the numbers are as they were.
 
 ### Row 22: a pilot of no side is hired (hired-fronts)
 

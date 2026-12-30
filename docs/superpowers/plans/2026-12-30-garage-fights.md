@@ -31,15 +31,13 @@ the average pilot:
 - **On the usual base with nobody flying the tower falls sooner with them** (167 to 187 s in an assault, 212 without; 187 to 202 in a siege, 224 without), though fewer things break (2.7 to 3.6, 6.3 without) and more of the attack is destroyed (28 to
   35%, 24 without). Why is not found out. To look at first: whether the next wave comes sooner as a wave is cleared sooner (`waves.js`), and whether what no longer breaks a gun goes for the tower instead.
 
-## Left for the balance, in this order
+## Left for the balance
 
-1. **The owner's rule:** a base with everything bought wins 18 to 20 of 24 assaults and 10 to 14 of 24 sieges alone, 20 to 22 assaults with satellite IV. Everything bought now means
-   the Garage full too. Turn `FIRE`, `AIR` and `STOUT` first, then the quick repair to 70% as the timed one (§13e); take from the guns last, and only on the owner's word.
-2. **A limit of its own** in `tests/basebands*.test.js` for a full Garage: none is there yet, and no other was touched.
-3. **Skipped attacks, and one you leave undecided:** `settle` (`basefight.js`) and `settleBoth` (`baseboth.js`) count `guardOf` without the vehicles, though a squad met while you are above is weighed with
-   them (`vehiclesGuard`, `baseattack.js`). §13d has each count as the defence it is; put it in both, and in the skipped attack, in one go, or a fight left early pays differently from one skipped.
-4. **The sale:** `GARAGE_SALE`, the message that tells of it, and a film (`garage-out` shows only the driving).
-5. **Close over the meadow a frame is at the limit without any vehicle:** `gpuframe --scenes garagepost` is 11.9 to 12.5 ms on High, and 11.8 with them taken out of the picture. From over the town (`garagefight`) it is 7.2.
+1. **The weight** (the table above is from before the balancing, the newer one is in the spec): with everything bought sieges are to be 10 to 14 of 24 and assaults 18 to 20, 20 to 22 with satellite IV. `STOUT` is the first to turn (few are lost yet), then `HARRIES`; their fire is
+   already small, and much of what they bring is what they draw off the tower. `garage:empty` measures the building by itself. Measure 48 fights a cell or more: 24 move two or three by chance.
+2. **The base's limits** with `EVERYTHING` are not run yet.
+3. A stalker crippled by a vehicle burns out with no source, so its dropship goes straight for the tower.
+4. **Close over the meadow a frame is near the limit without any vehicle:** `gpuframe --scenes garagepost` is 11.9 to 12.5 ms on High, and 11.8 with them taken out of the picture; 3.2 on Low.
 
 ## Traps
 
