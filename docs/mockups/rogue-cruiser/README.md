@@ -1,7 +1,7 @@
-# The rogues' own cruiser: two design rounds
+# The rogues' own cruiser: three design rounds
 
 A design round (30 December 2026). The owner asked whether the rogues have a cruiser, and for "something like a pirate ship, but for
-space", not one that looks like a ship of the sea. Nothing here is in the game. All three are the size of the navies' cruisers.
+space", not one that looks like a ship of the sea. Nothing here is in the game. All are about the size of the navies' cruisers.
 
 ## The first round: A, B, C
 
@@ -20,7 +20,7 @@ prize or two: another ship's engine, gun or plate, still in its old owner's pain
 - `node tests/tools/modelcheck.mjs --from docs/mockups/rogue-cruiser/models.js`
 - `parts.js` has the paint, the heavy gun and the engine they share.
 
-Rough, in both rounds: the guns only swing and rise, nothing breaks off, there is no far model, and the triangles are not yet brought down.
+Rough, in the first two rounds: the guns only swing and rise, nothing breaks off, there is no far model, and the triangles are not yet brought down.
 
 ## The second round: D, E, F
 
@@ -37,3 +37,27 @@ fires a mixed broadside of guns out of three navies (a Compact lance, a Hegemony
 - `hot.js` has what they share: the paints at four heats (each ship is drawn once for each: `blade 0`, cold, to `blade 3`, white hot),
   the slab, the three stolen guns. `act` opens a ship, `aim` turns its guns.
 - D's cowling was first a fan of long thin vanes: to fresh eyes a peacock and a lionfish. Hence few, thick, square ended slabs.
+
+## The third round: G, the blade that parts
+
+`sheet-3.jpg`. The owner asked for D and E in one ship, with nobody expected to fly down the middle of it, and for the fins outside to do something.
+Shut, G (`cleaver.js`) is one long knife on its edge, its engines for a hilt. In the chase it parts lengthwise on rams, and each half throws out
+its heat fins on its outer flank, four to the right, three to the left and the stump of one.
+
+| Part | What it does | What you do |
+|---|---|---|
+| The gap | The stolen guns slide out of the inner faces and look dead ahead, at you, as it comes up behind | Get out of its front |
+| The fins | The chase's heat fills them, root to tip. A white one snaps out, throws its heat from the four ports in its end, and is dark for some seconds | Slip beside the dark one |
+| The same, as brakes | You brake, and it slams them all flat and stops with you: their heat is gone and its engines lie bare and hot | Shoot the engines |
+| A fin shot off | It tumbles away hot and hurts whoever it meets. With fewer it overheats sooner, and breaks off | Shoot them where they are hinged |
+
+It comes with the rogues' gang, lit and opening, or lies cold and dark at the edge of a fight until something is hurt.
+
+- Long, wide, high: 408, 77, 70 shut; 408, 265, 151 in the chase; 408, 303, 186 braking (the point is its last 45). 41,000 triangles, 17,000 of them the seven fins.
+- `npm run round -- docs/mockups/rogue-cruiser/sheet-3.js <out>` draws the sheet; `--film` its attack as well (`attack.js`, 29 s; the film is not kept
+  here), `--stills` three pictures of each of its scenes; `ONLY=ship` (`comes`, `all`), `PLAIN=1` as above.
+- The hull is drawn at 7 heats and each fin at 12 (`cleaver 0` to `6`, `fin dark 0` to `11`), the fins riding in it, each with a heat and a stand of its own: state
+  `{ act, heat, fins: [{ h, p, gone }] }`, `p` 0 shut, 1 the chase, 2 the brake. `WHOLE` is all of it as one drawing, for the check, the count and the outline.
+- Of three outlines (a flat blade; a blade on its edge; two halves with an engine each, one ahead of the other) the blade on its edge was the only one that was
+  a knife when shut and two prows with a fan each when open. Fresh eyes first took the engines for its nose: hence the bare steel point.
+- Rough: nothing breaks off but a whole fin, there is no far model, and at the edge it is drawn small and near, for a picture's planet stands close.
