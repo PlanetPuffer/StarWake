@@ -4806,6 +4806,18 @@ const GATE_SHAPE = `(() => {
   return 'cut ' + cut.width + ' by ' + cut.height;
 })()`;
 export const SCENARIOS = {
+  'rogue-space': {
+    describe: "the rogues' space (Tab+Home; `--seed` lays it out): from the seat as you come in, in the mouth of a thick place, inside it, and from afar",
+    steps: ({ side, sector, seed }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
+      { call: `(() => { starwake.loop.setPaused(true); starwake.rogueSpace(${seed ?? 3}); return starwake.sim.plan.environment === 'rogue' ? 'ok' : 'FAIL: ' + starwake.sim.plan.environment; })()` }, { settle: 1 }, { shot: 'seat', say: 'As you come in' },
+      ...[['mouth', 0, 1, -120, 'At a thick place'], ['through', 1, 2, 0, 'Inside it']].flatMap(([name, from, to, back, say]) => [
+        { call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, way = sim.plan.litter.ships.find((s) => s.kind === 'thick').through.map((p) => new V(...p)), dir = way[${to}].clone().sub(way[${from}]).normalize();
+          f.position.copy(way[${from}]).addScaledVector(dir, ${back}); f.quaternion.setFromUnitVectors(new V(0, 0, -1), dir); f.velocity.copy(dir).multiplyScalar(40); return 'ok'; })()` }, { settle: 0.4 }, { shot: name, say },
+      ]),
+      { call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, at = new V(0, 420, 1250), dir = new V(0, -40, -500).sub(at).normalize(); f.position.copy(at); f.quaternion.setFromUnitVectors(new V(0, 0, -1), dir); f.velocity.copy(dir).multiplyScalar(40); return 'ok'; })()` }, { settle: 0.4 }, { shot: 'afar', say: 'From afar' },
+    ],
+  },
   switchblade: {
     describe: "the Switchblade: its Shop card and Loadout with both stances' numbers, then under a dark and a bright sky, High and Low, folded, half way and open, from the chase camera and all round, firing folded and open, a boost and a brake as they swing it, and with its biggest weapons (--side compact|hegemony|bloom)",
     steps: ({ side, sector }) => [
