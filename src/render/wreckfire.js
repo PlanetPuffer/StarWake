@@ -40,6 +40,7 @@ void main() {
 }`;
 const fragmentShader = /* glsl */ `
 uniform float uTime;
+uniform vec3 uLow, uMid, uHot, uFoot;
 varying vec2 vUv, vLook;
 varying float vLong, vSun, vNear;
 float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
@@ -63,8 +64,8 @@ void main() {
     float body = 1.0 - abs( bent ) / max( wide, 1e-3 ) - ( 0.25 + 0.55 * k ) * fine;
     alpha = smoothstep( 0.0, 0.3, body );
     float heat = clamp( body * 1.25 - 0.55 * k, 0.0, 1.0 );
-    color = mix( vec3( 0.42, 0.045, 0.008 ), vec3( 0.95, 0.27, 0.035 ), smoothstep( 0.0, 0.45, heat ) );
-    color = mix( color, vec3( 1.05, 0.62, 0.2 ), smoothstep( 0.5, 0.95, heat ) );
+    color = mix( uLow, uMid, smoothstep( 0.0, 0.45, heat ) );
+    color = mix( color, uHot, smoothstep( 0.5, 0.95, heat ) );
     cover = 0.75;
   } else {
     // The trail: billows running down it, thin at its foot, torn and fading at its end.
@@ -77,7 +78,7 @@ void main() {
     alpha = smoothstep( 0.0, 0.4, body - 0.5 * ( 0.3 + k ) * ( 1.0 - n ) ) * faint * ( 1.0 - smoothstep( 0.85, 1.0, abs( x ) ) ); // none cut straight at the ribbon's edge
     float edge = smoothstep( 0.05, 0.75, x / wide * vSun + ( n - 0.5 ) * 1.1 );
     color = mix( vec3( 0.03, 0.028, 0.029 ), vec3( 0.27, 0.245, 0.225 ), edge );
-    color += vec3( 0.6, 0.15, 0.025 ) * exp( - k * vLong * 1.1 ) * ( 0.4 + n );
+    color += uFoot * exp( - k * vLong * 1.1 ) * ( 0.4 + n );
     cover = 1.0;
   }
   if ( alpha < 0.004 ) discard;
@@ -87,14 +88,19 @@ void main() {
   gl_FragColor = vec4( gl_FragColor.rgb * alpha, alpha * cover );
 }`;
 
+/** What a fire burns in: a tongue's cool rim, its body and its heart, and the light at the foot of a trail. */
+const FLAMES = Object.freeze({ uLow: [0.42, 0.045, 0.008], uMid: [0.95, 0.27, 0.035], uHot: [1.05, 0.62, 0.2], uFoot: [0.6, 0.15, 0.025] });
+/** …and the Bloom's, acid green. */
+export const ACID_FLAMES = Object.freeze({ uLow: [0.06, 0.2, 0.008], uMid: [0.3, 0.8, 0.04], uHot: [0.78, 1.05, 0.42], uFoot: [0.16, 0.46, 0.03] });
+
 const _q = new THREE.Vector3(), _way = new THREE.Vector3();
 
 /**
  * The fire of up to `most` tongues and trails under `group`, lit by the star at `sun`: `sync(wrecks, time, quality)` draws
  * every one of `wrecks`, each `{ mesh, wind (unit: the way its smoke streams), age (s), tongues, trails }`: a tongue
- * `{ at, out (unit), long, seed }` and a trail `{ at, long, seed }`, their places in the mesh's frame; `dispose()`.
+ * `{ at, out (unit), long, seed }` and a trail `{ at, long, seed }`, their places in the mesh's frame; `dispose()`. `burns`: what they burn in (FLAMES).
  */
-export function createWreckFire(group, most, sun) {
+export function createWreckFire(group, most, sun, burns = FLAMES) {
   const at = [], index = [];
   for (let k = 0; k <= PIECES; k++) at.push(-1, 0, k / PIECES, 1, 0, k / PIECES);
   for (let k = 0; k < PIECES; k++) index.push(2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 1, 2 * k + 3, 2 * k + 2);
@@ -109,7 +115,7 @@ export function createWreckFire(group, most, sun) {
   const foot = each('iAt', 3), way = each('iWay', 3), look = each('iLook', 3), all = [foot, way, look];
   geometry.instanceCount = 0;
   const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector3().copy(sun) } }, vertexShader, fragmentShader,
+    uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector3().copy(sun) }, ...Object.fromEntries(Object.entries(burns).map(([k, v]) => [k, { value: new THREE.Vector3(...v) }])) }, vertexShader, fragmentShader,
     transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
