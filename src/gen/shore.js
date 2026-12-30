@@ -21,6 +21,7 @@ const ROWS = [['half', 'whole', 'ribs', 'whole', 'half', 'ribs', 'whole', 'half'
 const SEEN = [-3900, 3300];
 const SUNK = 7; // a hull lies this deep in the sand
 const TRIES = 40;
+const CAMP = Object.freeze({ radius: 152, within: 1340, off: 600, apart: 130 }); // a bare place for a site: its room, how far off the middle at most and at least, and how far from the next
 
 const V = (a) => new Vector3(...a);
 
@@ -154,11 +155,20 @@ function createPlot() {
 /** What is solid of a `name` standing so. */
 const solidOf = (name, at, turn, size) => (STANDING[name] ?? []).map(([a, b, c, radius]) => ({ pos: new Vector3(a, b, c).multiplyScalar(UNIT * size).applyQuaternion(turn).add(V(at)).toArray(), radius: radius * UNIT * size }));
 
+/** Two places of level sand, or one where there is no room between the hulls, kept bare for what is to be shot at (sites.js PAD_RADIUS and its rim). */
+function layCamps(r, { edge, land }, plot) {
+  const camps = [];
+  for (let i = 0; i < 400 && camps.length < 2; i++) {
+    const z = r.range(-1250, 1250), x = edge(z) - r.range(260, 960), off = Math.hypot(x, z);
+    if (off < CAMP.within && off > CAMP.off && plot.free(x, z, CAMP.radius) && camps.every((c) => Math.hypot(x - c.at[0], z - c.at[2]) > 2 * CAMP.radius + CAMP.apart)) camps.push({ at: [x, land(x, z), z], radius: CAMP.radius });
+  }
+  return camps;
+}
+
 /** Everything that stands about the hulls: `things` ([{ name, pos, turn, size, tint, spheres }]), `lines` (chains, [from, to, sag, size]) and `smokes` ([x, y, z, size]), from `r`. */
-function layThings(r, { edge, land, slag }, hulls, yards, through) {
-  const things = [], lines = [], smokes = [], plot = createPlot();
-  for (const h of hulls) plot.stand(h.spheres);
-  const inYard = (x, z, room) => yards.some((y) => Math.hypot(x - y.at[0], z - y.at[2]) < y.radius + room);
+function layThings(r, { edge, land, slag }, hulls, { yards, camps, plot }, through) {
+  const things = [], lines = [], smokes = [];
+  const bare = [...yards, ...camps], inYard = (x, z, room) => bare.some((y) => Math.hypot(x - y.at[0], z - y.at[2]) < y.radius + room);
   const nearStart = (x, z) => Math.hypot(x, z) < START_OPEN;
   /** One of `name` stands at (x, y, z), turned; solid as STANDING has it, or by `spheres`. */
   const stand = (name, [x, y, z], turn, size, tint, own = null) => {
@@ -202,6 +212,7 @@ function layThings(r, { edge, land, slag }, hulls, yards, through) {
     const turn = facing(yaw), foot = new Vector3(x, land(x, z) - 3, z), spheres = pieceSpheres('crane').map(([a, b, c, radius]) => ({ pos: new Vector3(a, b, c).multiplyScalar(size).applyQuaternion(turn).add(foot).toArray(), radius: radius * size }));
     const by = hulls.filter((h) => Math.hypot(h.pos[0] - x, h.pos[2] - z) < h.reach + 400);
     by.push(...things.filter((t) => t.name === 'crane'));
+    if (spheres.some(({ pos, radius }) => inYard(pos[0], pos[2], radius))) return;
     if (spheres.some(({ pos: [a, b, c], radius }) => by.some((h) => h.spheres.some((o) => (a - o.pos[0]) ** 2 + (b - o.pos[1]) ** 2 + (c - o.pos[2]) ** 2 < (radius + o.radius + 4) ** 2)))) return;
     stand('crane', foot.toArray(), turn, size, YELLOW, spheres);
     const tip = V(CRANE.tip).multiplyScalar(size).applyQuaternion(turn).add(foot), hang = Math.min(110, tip.y - land(tip.x, tip.z) - 70);
@@ -286,7 +297,7 @@ function layThings(r, { edge, land, slag }, hulls, yards, through) {
     stand('boat', [x, afloat ? -1 : Math.max(0.4, land(x, z) + 1), z], facing(afloat ? r.range(0, 6.2) : Math.PI / 2 + r.range(-0.4, 0.4), 0, afloat ? 0 : 0.16), size, r.pick(Object.values(PAINTS)));
   }
   for (let z = -HALF; z < HALF; z += 128) for (const x of [edge(z) - r.range(380, 450), edge(z) - r.range(60, 130)]) if (plot.free(x, z, 12) && land(x, z) > 0.5 && !inYard(x, z, 0)) stand('lamp', [x, land(x, z), z], facing(r.range(0, 6)), 1, 0xffffff);
-  return { things, lines, smokes, plot };
+  return { things, lines, smokes };
 }
 /** Whether (x, z) lies under or hard by a hull of `row`. */
 const hullNear = (row, x, z) => row.some((h) => { const p = new Vector3(x - h.foot[0], 0, z - h.foot[2]).applyQuaternion(new Quaternion(...h.turn).invert()); return Math.abs(p.x) < 125 * h.size && Math.abs(p.z) < 470 * h.size; });
@@ -333,12 +344,13 @@ function gapOf(a, b) {
   return least;
 }
 /** What is wrong with a layout: nothing, if it may be flown. */
-export function shoreFaults({ hulls, yards }) {
+export function shoreFaults({ hulls, yards, camps }) {
   const out = [], row = hulls.filter((h) => !h.inland && h.spheres.length).sort((a, b) => a.foot[2] - b.foot[2]);
   for (let i = 1; i < row.length; i++) if (gapOf(row[i - 1], row[i]) < HULLS_APART) out.push(`two hulls lie too close at ${Math.round(row[i].foot[2])}`);
   for (const h of hulls) if (h.spheres.some(({ pos: [x, , z], radius }) => Math.hypot(x, z) - radius < START_OPEN)) out.push('a hull lies where you come in');
   for (const h of hulls.filter((o) => o.inland)) for (const o of row) if (h.spheres.length && gapOf(h, o) < 60) out.push('an old wreck lies in the row');
   if (yards.length < 2) out.push('fewer than two yards');
+  if (!camps.length) out.push('no bare place for a site');
   for (const h of hulls.filter((o) => o.inland)) for (const y of yards) if (h.spheres.some(({ pos: [x, , z], radius }) => Math.hypot(x - y.at[0], z - y.at[2]) - radius < y.radius)) out.push('an old wreck lies in a yard');
   return out;
 }
@@ -354,11 +366,14 @@ export function planShore(seed) {
   for (let n = 0; n < TRIES; n++) {
     const t = r.fork(`try ${n}`), ground = layLand(t), row = layRow(t.fork('row'), ground), old = layInland(t.fork('inland'), ground, row).map((h) => ({ ...h, inland: true }));
     const hulls = [...row, ...old], yards = layYards(row, ground);
-    if (shoreFaults({ hulls, yards }).length) continue;
+    const plot = createPlot();
+    for (const h of hulls) plot.stand(h.spheres);
+    const camps = layCamps(t.fork('camps'), ground, plot);
+    if (shoreFaults({ hulls, yards, camps }).length) continue;
     const nave = row[0], through = [-0.52, 0.5].map((z) => onto(nave, [0, 92, z * 880]).toArray());
-    const { plot, ...stood } = layThings(t.fork('things'), ground, hulls, yards, through);
+    const stood = layThings(t.fork('things'), ground, hulls, { yards, camps, plot }, through);
     return {
-      seed, hulls, ...stood, ...ground, yards, comes: layComes(row, ground), tops: plot.tops, open: plot.free, tries: n + 1, through,
+      seed, hulls, ...stood, ...ground, yards, camps, comes: layComes(row, ground), tops: plot.tops, open: plot.free, tries: n + 1, through,
     };
   }
   throw new Error(`no shore for seed ${seed}`);

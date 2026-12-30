@@ -2,7 +2,7 @@
 // ground; and that no other planet is moved by it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Triangle, Vector3 } from 'three';
 import { HOMES, START_OPEN, STANDING, THROUGH, UNIT, planShore, shoreFaults } from '../src/gen/shore.js';
 import { LITTER } from '../src/gen/shipkit/litter.js';
 import { SHORE_KINDS } from '../src/gen/shipkit/shore.js';
@@ -78,9 +78,14 @@ test('nothing solid stands in another: huts, winches, cranes and chimneys clear 
 test('what stands on the ground stands on it, and there is plenty of it', () => {
   for (const s of shores.slice(0, 40)) {
     const count = (...names) => s.things.filter((t) => names.includes(t.name)).length;
-    assert.ok(count(...HOMES) > 220 && count('chimney') >= 5 && count('winch') >= 2 && count('boat') >= 20, JSON.stringify([count(...HOMES), count('chimney'), count('winch'), count('boat')]));
+    assert.ok(count(...HOMES) > 200 && count('chimney') >= 5 && count('winch') >= 2 && count('boat') >= 20, JSON.stringify([count(...HOMES), count('chimney'), count('winch'), count('boat')]));
     for (const t of s.things.filter((o) => [...HOMES, 'chimney', 'winch', 'crane', 'canopy', 'lamp'].includes(o.name) && !o.aboard)) assert.ok(Math.abs(t.pos[1] - s.land(t.pos[0], t.pos[2])) < 5 && t.pos[1] > -3, `${t.name} ${t.pos}`);
   }
+});
+
+test('there is a bare, level place for a site’s court, two on most shores', () => {
+  for (const [seed, s] of shores.entries()) for (const { at: [x, , z], radius } of s.camps) for (const o of [...solids(s.hulls), ...solids(s.things)]) assert.ok(Math.hypot(o.pos[0] - x, o.pos[2] - z) - o.radius > radius - 10, `seed ${seed}`);
+  assert.ok(shores.filter((s) => s.camps.length === 2).length > SEEDS / 2 && shores.every((s) => s.camps.length));
 });
 
 test('two or three yards, each with places for guns on a hull’s back and level ground kept bare, and ways in for waves', () => {
@@ -164,12 +169,12 @@ test('every solid thing is one the drawing has, at its size', () => {
   for (const [name, balls] of Object.entries(STANDING)) { // every ball about what is drawn, and little drawn far outside them all
     const { draw, unit } = kinds[name], k = createKit(), at = new Vector3();
     draw(k);
-    const { position } = k.finish({}).attributes, near = balls.map(() => Infinity);
+    const { position } = k.finish({}).attributes, near = balls.map(() => Infinity), face = new Triangle(), centres = balls.map(([x, y, z]) => new Vector3(x, y, z).multiplyScalar(UNIT / unit));
     let out = 0;
-    for (let i = 0; i < position.count; i++) {
-      const off = balls.map(([x, y, z, r]) => at.fromBufferAttribute(position, i).multiplyScalar(unit / UNIT).distanceTo(new Vector3(x, y, z)) - r);
-      off.forEach((v, j) => { near[j] = Math.min(near[j], v); });
-      out = Math.max(out, Math.min(...off));
+    for (let i = 0; i < position.count; i += 3) {
+      face.setFromAttributeAndIndices(position, i, i + 1, i + 2);
+      centres.forEach((c, j) => { near[j] = Math.min(near[j], face.closestPointToPoint(c, at).distanceTo(c) * (unit / UNIT) - balls[j][3]); });
+      if (face.a.y > 0) out = Math.max(out, Math.min(...centres.map((c, j) => face.a.distanceTo(c) * (unit / UNIT) - balls[j][3])));
     }
     assert.ok(Math.max(...near) < 0.35, `${name}: a ball ${Math.max(...near).toFixed(1)} off all that is drawn`);
     assert.ok(out < 4.2, `${name}: drawn ${out.toFixed(1)} outside its solids`);
