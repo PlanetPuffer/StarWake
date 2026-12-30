@@ -91,8 +91,8 @@ export const FITTINGS = [
 /** Where her hull itself opens as she is worn down. */
 export const SCARS = [['prow', [-26, 3, -56], [-0.8, 0.5, -0.2], 34, 40, 0], ['flank', [36, 1, 22], [1, 0.1, 0], 38, 44, 260], ['cells', [-36, 2, -20], [-1, 0.1, 0], 38, 44, 0], ['roof', [24, 11, 34], [0, 1, 0], 34, 50, 280], ['stern', [30, 6, 58], [0.8, 0.6, 0], 40, 50, 260], ['bridge', [-18, 28, 47], [0, 0.3, -1], 34, 50, 300]].map(([name, ...w]) => ({ name, wound: burns(...w) }));
 
-/** Where she is cut across as she dies: her bow, her middle and her stern go one after another. */
-export const CUTS = [-26, 22].map((z) => z * UNIT);
+/** Where she is cut across as she dies, between two cells of her blocks: her bow, her middle and her stern go one after another. */
+export const CUTS = [-10, 7].map((cells) => (CELLS.at[2] + cells * CELLS.pitch) * UNIT);
 /** What she falls into: her left cell block with its prow, what is between, her right block, each from the bow aft (its middle, the way it goes, when, and the spheres that stand for it: twelve in all, as many hulks as there may be, sim/wreck.js). */
 const blockPieces = (s) => [
   { at: [s * 26, 0, -46], out: [s * 1.6, 0.5, -4.5], from: 0.6, spheres: [[s * 26, 0, -46, 11]] },
