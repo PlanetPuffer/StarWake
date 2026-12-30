@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BULWARK, BULWARK_COMES, LEANS, PLATES, RACKS_OF, plateShare } from '../src/sim/bulwark.js';
+import { BULWARK, BULWARK_COMES, LEANS, PLATES, RACKS_OF, offBody, plateShare } from '../src/sim/bulwark.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { openAt } from '../src/sim/basevehicles.js';
 import { ITEMS } from '../src/sim/arsenal.js';
@@ -157,6 +157,31 @@ test('it leans on the nearest gun it can get at, or on the wall, gate first, and
   assert.ok(broke.size > 1, `${leant.size} leant on, ${broke.size} broken`);
 });
 
+test('its soldiers keep a body\'s width off it, and off what is left of it, and go round that', () => {
+  const off = {}, CLEAR = 3.4 + 4, BY_WALL = 3.4; // (their own half, and what is between them)
+  for (const [seed, lost] of [[1, false], [3, false], [2, (b) => b.pack.far > b.pack.lane.went[b.pack.start] + 15], [3, (b) => b.leans?.stand]]) { // (lost on its way, and in the way in)
+    const sim = assault({ base: BASES.small, seed }), dead = new Map();
+    const past = () => dead.size > 0 && [...dead.keys()].every((b) => b.pack.there || (b.pack.far > b.far + 15 && b.pack.bells.every((o) => o.bulwark || o.short < 11)));
+    let seen = 0;
+    fly(sim, 240, () => {
+      const bells = sim.baseFight.packs.flatMap((p) => p.bells);
+      for (const { ship } of bells) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax;
+      for (const b of bells) if (lost && b.bulwark && b.ship.alive && b.climbs === 0 && lost(b)) { b.ship.alive = false; dead.set(b, sim.time); }
+      for (const b of bells.filter((o) => o.bulwark && o.climbs === 0 && (o.ship.alive || sim.time - dead.get(o) < 19))) {
+        for (const { ship, bulwark, climbs } of bells) {
+          if (bulwark || !ship.alive || climbs > 0) continue;
+          const { x, z } = ship.flight.position, { far } = offBody(b.ship.flight.position, b.yaw, x, z, off);
+          assert.ok(far > (offWall(x, z) < 45 ? BY_WALL : CLEAR), `seed ${seed}: ${far} off it, ${offWall(x, z)} off the wall`);
+          seen += far < 40 ? 1 : 0;
+        }
+      }
+      return past();
+    });
+    assert.ok(seen > 100);
+    if (lost) assert.ok(past(), `seed ${seed}: its pack goes on without it`);
+  }
+});
+
 test('it fires at nobody', () => {
   const sim = assault({ seed: 4 }), ids = new Set();
   const told = fly(sim, 80, () => { for (const b of shieldsOf(sim)) ids.add(b.ship.id); });
@@ -172,7 +197,8 @@ test('its flares draw a missile off; the next gets through; twenty seconds after
   const one = shot(ahead(b, -140, 50));
   assert.equal(one.up, 1);
   assert.equal(one.took, 0);
-  assert.ok(one.told.some((e) => e.type === 'ordnanceHit' && e.targetId === null), 'it goes off on a flare');
+  const { pos } = one.told.find((e) => e.type === 'ordnanceHit' && e.targetId === null);
+  assert.ok(pos.y - ship.flight.position.y > 12, 'it goes off on a flare, well over it');
   assert.ok(b.full < 0.2 && b.flares.length === 0);
   const two = shot(ahead(b, -140, 50));
   assert.equal(two.up, 0);

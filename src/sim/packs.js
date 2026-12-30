@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { offWall } from '../gen/baseplan.js';
 import { shipGap } from './boss.js';
 import { openAt } from './basevehicles.js';
-import { BULWARK, RACKS_OF, createBulwarks, outOf } from './bulwark.js';
+import { BULWARK, LOST, RACKS_OF, createBulwarks, offBody, outOf } from './bulwark.js';
 import { hypot2 } from './hypot.js';
 import { TURN_ON } from './vehicles.js';
 
@@ -21,11 +21,12 @@ const EASY = 0.5;                         // of its speed, with what it came for
 const LOOK = 0.5;                         // s between two looks for something to shoot
 const STEADY = 0.34, YOURS = 0.75;        // the share of a pack that stays at its work when it is shot at; and how often you are gone for before another who flies
 const EASES = 2.4, TURNS = 3.5;           // how fast one gathers way and turns (a second)
-const COVER = { wide: 0.62, back: 9 };     // …and behind a bulwark, to so much of it across, and so much farther back
+const COVER = { wide: 0.62, long: 0.8, back: 13 }; // …and behind a bulwark, to so much of it across and along, and so much farther back
+const CLEAR = { open: 11, wall: 6, from: 30 };  // units: how far off a bulwark's body, or its wreck, a soldier's middle keeps: a body's width between them; by the wall, where the way in is no wider than it is, less
 const WALL_HALF = 5;                      // units: half the wall's thickness, with what stands out of it
 const CLIMB = 1.1, LEAP = 7;              // s one takes from the open pod to its place, and how high it goes over the shell's lip on the way
 
-const _from = new Vector3(), _to = new Vector3(), _dir = new Vector3(), _p = { x: 0, z: 0, i: 0, nx: 0, nz: 0 };
+const _from = new Vector3(), _to = new Vector3(), _dir = new Vector3(), _p = { x: 0, z: 0, i: 0, nx: 0, nz: 0 }, _o = { far: 0, nx: 0, nz: 0 }, _v = { x: 0, z: 0 };
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /**
@@ -33,7 +34,7 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
  * `emit` and `press` are for the bulwark that goes ahead of some (bulwark.js).
  */
 export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground, rng, own = null }) {
-  const packs = [], list = [], { marks, closes, lane: laneOf } = ground;
+  const packs = [], list = [], wrecks = [], solid = [], { marks, closes, lane: laneOf } = ground;
   const garage = Boolean(ground.ways[0].garage), high = (x, z) => sim.terrain.surfaceAt(x, z);
   const whole = (pack) => pack.section?.alive ? pack.section : null;
 
@@ -65,7 +66,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
 
   /** The place of `b` as its pack stands, into `_p`: drawn in to the lane where something stands there. */
   function placeOf(pack, b) {
-    const far = Math.min(pack.end, Math.max(0, pack.far + b.off[1] - (pack.bears && !b.bulwark ? COVER.back : 0))), p = along(pack.lane, far, b.i), { x, z, nx, nz } = p;
+    const far = Math.min(pack.end, Math.max(0, pack.far + (pack.bears && !b.bulwark ? COVER.long * b.off[1] - COVER.back : b.off[1]))), p = along(pack.lane, far, b.i), { x, z, nx, nz } = p;
     b.i = p.i;
     const near = offWall(x, z), wide = near < FILE.from ? Math.min(1, (FILE.wide + (near / FILE.from) * CLUMP.wide) / CLUMP.wide) : pack.lead ? COVER.wide : 1;
     for (let k = wide; k > 0.05; k -= 0.25) {
@@ -93,11 +94,38 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
     if (pack.far >= pack.end) pack.there = true;
   }
 
+  /** How far a soldier at `p` keeps from a bulwark, standing or lost. */
+  const clearAt = (p) => (offWall(p.x, p.z) < CLEAR.from ? CLEAR.wall : CLEAR.open);
+  /** Where bulwark `o` stands or lies: one coming out of its pod, where it comes down. */
+  const bodyOf = (o) => (o.climbs > 0 ? o.to : o.ship.flight.position);
+  /** Soldier `b`, at `p`, for (x, z) at `v` ({ x, z }): off every bulwark's body, and round by the side it began on. */
+  function rounds(b, p, x, z, v) {
+    const clear = clearAt(p);
+    let by = null;
+    for (const o of solid) {
+      const at = bodyOf(o), { far, nx, nz } = offBody(at, o.yaw, p.x, p.z, _o);
+      if (far >= clear) continue;
+      by = o;
+      const into = -(v.x * nx + v.z * nz), k = Math.min(1, (clear - far) / 2);
+      if (b.round !== o) [b.round, b.side] = [o, (x - p.x) * (at.z - p.z) - (z - p.z) * (at.x - p.x) > 0 ? -1 : 1]; // (by whichever side of its way that lies less on)
+      if (into > 0) { v.x += k * into * (nx + b.side * nz); v.z += k * into * (nz - b.side * nx); }
+      v.x += 4 * (clear - far) * nx;
+      v.z += 4 * (clear - far) * nz;
+    }
+    if (!by) b.round = null;
+  }
+  /** Its place at `q`, off every bulwark's body. */
+  function beside(q) {
+    const clear = clearAt(q);
+    for (const o of solid) { const { far, nx, nz } = offBody(bodyOf(o), o.yaw, q.x, q.z, _o); if (far < clear) { q.x += (clear - far) * nx; q.z += (clear - far) * nz; } }
+    return q;
+  }
+
   function move(pack, b, dt) {
     const { ship } = b, { flight: f } = ship, p = f.position;
     if (b.climbs > 0) { // out over the shell's lip, up and down again
       b.climbs = Math.max(0, b.climbs - dt);
-      const k = 1 - b.climbs / CLIMB, e = k * k * (3 - 2 * k), { x, z } = placeOf(pack, b);
+      const k = 1 - b.climbs / CLIMB, e = k * k * (3 - 2 * k), { x, z } = beside(placeOf(pack, b));
       Object.assign(b.to, { x, z }); // (they make room for it)
       const was = _from.copy(p);
       p.set(b.out.x + (x - b.out.x) * e, 0, b.out.z + (z - b.out.z) * e);
@@ -106,16 +134,17 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
       b.way = Math.atan2(b.out.x - x, b.out.z - z);
       return;
     }
-    const held = ship.stun > 0, { x, z } = placeOf(pack, b);
+    const held = ship.stun > 0, { x, z } = beside(placeOf(pack, b));
     let vx = x - p.x, vz = z - p.z;
     b.short = hypot2(vx, vz);
     const most = held ? 0 : BELL.speed * (b.short > 4 ? CATCH : 1), k = b.short > 0.01 ? Math.min(most, b.short * 1.6) / b.short : 0;
     vx *= k; vz *= k;
     for (const o of list) { // none leans on another, nor stands where one is coming down
-      if (o === b || !o.ship.alive || held) continue;
+      if (o === b || o.bulwark || !o.ship.alive || held) continue;
       const q = o.climbs > 0 ? o.to : o.ship.flight.position, dx = p.x - q.x, dz = p.z - q.z, far = hypot2(dx, dz), apart = BELL.apart * 0.5 * (b.room + o.room);
       if (far < apart && far > 1e-3) { const push = (20 * (apart - far)) / apart / far; vx += dx * push; vz += dz * push; }
     }
+    if (!held) { _v.x = vx; _v.z = vz; rounds(b, p, x, z, _v); vx = _v.x; vz = _v.z; }
     const e = 1 - Math.exp(-EASES * dt);
     f.velocity.x += (vx - f.velocity.x) * e;
     f.velocity.z += (vz - f.velocity.z) * e;
@@ -255,7 +284,11 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
     /** No more of `pack` will come out. */
     ends(pack) { pack.all = true; },
     step(dt) {
-      for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) list.splice(i, 1);
+      for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) { const [b] = list.splice(i, 1); if (b.bulwark) { b.lost = sim.time; wrecks.push(b); } }
+      while (wrecks.length && sim.time - wrecks[0].lost > LOST.lies + LOST.sinks) wrecks.shift();
+      solid.length = 0; // (the bulwarks there are to go round)
+      for (const b of list) if (b.bulwark) solid.push(b);
+      for (const b of wrecks) solid.push(b);
       for (const pack of packs) {
         drive(pack, dt);
         for (const b of pack.bells) {

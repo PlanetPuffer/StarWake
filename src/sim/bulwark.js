@@ -13,10 +13,21 @@ export const BULWARK_COMES = Object.freeze({ for: 3, most: 2 });
 export const BULWARK = Object.freeze({ speed: 6, over: 5.46, nose: 4.76, half: 6.4, ahead: 19, climb: 2.4 });
 /** Its gate: so much of a shot goes through it, from no farther round than `wide` and no higher than `high` (radians) off straight ahead. */
 export const PLATES = Object.freeze({ lets: 0.3, wide: 0.95, high: 0.6 });
-/** What it leans on takes so much a second, in blows so far apart (s), once it has leant its weight on it for `takes` s; it sees a gun to go at so far off. */
-export const LEANS = Object.freeze({ harm: 8, every: 0.5, takes: 1.4, sees: 95 });
+/** What it leans on takes so much a second, in slow heaves so far apart (s), each landing at its end, once it has leant its weight on it for `takes` s; it sees a gun to go at so far off. */
+export const LEANS = Object.freeze({ harm: 8, every: 2.8, takes: 1.6, sees: 95 });
 /** Its flares: so many at once, for a missile that is `near`; its lids are up in `lifts` s; one burns for `burns` s, and what is as near within `draws` s of their going up goes for one of them, till they `meet`; s till its racks are full again. */
-export const RACKS_OF = Object.freeze({ count: 6, near: 150, lifts: 0.3, burns: 1.7, draws: 0.5, up: 25, meet: 9, fills: 20, open: 1.1 });
+export const RACKS_OF = Object.freeze({ count: 6, near: 150, lifts: 0.3, burns: 2.6, draws: 0.5, up: 34, meet: 9, fills: 20, open: 1.1 });
+
+/** One that is lost lies there for so long (s), and takes so long to sink: nobody goes through it meanwhile. */
+export const LOST = Object.freeze({ lies: 14, sinks: 6 });
+const STERN = 9.4; // units: how far behind its middle it ends
+/** How far (x, z) is from the body of one that stands, or lies, at `p` turned `yaw`, into `out`: `far` (0: in it), and the way off it, `nx`, `nz`. */
+export function offBody(p, yaw, x, z, out) {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), dx = x - p.x, dz = z - p.z, along = dx * fx + dz * fz, across = dz * fx - dx * fz;
+  const a = along - Math.max(-STERN, Math.min(BULWARK.nose, along)), c = across - Math.max(-BULWARK.half, Math.min(BULWARK.half, across)), far = hypot2(a, c);
+  const [ka, kc] = far > 1e-6 ? [a / far, c / far] : [0, across < 0 ? -1 : 1]; // (in it: out by the side)
+  return Object.assign(out, { far, nx: ka * fx - kc * fz, nz: ka * fz + kc * fx });
+}
 
 /** Who comes out of a pod of `each`, in turn: `{ i, counts, bulwark? }`; `bears`: a bulwark first, for some of them. */
 export const outOf = (each, bears) => Array.from({ length: bears ? each - BULWARK_COMES.for + 1 : each }, (_, i) => (bears && i === 0 ? { i, counts: BULWARK_COMES.for, bulwark: {} } : { i, counts: 1 }));
@@ -115,7 +126,7 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
     const p = b.ship.flight.position, wall = whole(pack);
     b.off = Boolean(b.gun);
     let on = null;
-    if (b.gun) { if (b.gun.alive && goes(b, b.gun.flight.position.x, b.gun.flight.position.z, dt, BULWARK.nose + 0.75 * b.gun.radius) < 1.2) on = b.gun; }
+    if (b.gun) { if (b.gun.alive && goes(b, b.gun.flight.position.x, b.gun.flight.position.z, dt, BULWARK.nose + 0.5 * b.gun.radius) < 1.2) on = b.gun; }
     else {
       const { lane } = pack, end = endOf(pack);
       const waits = pack.bells.some((o) => o !== b && o.ship.alive) && !pack.there && !(wall && pack.far > lane.went[lane.breach] - pack.halt - 1); // (at the wall it goes on by itself)
@@ -170,14 +181,14 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
       if ((f.left -= dt) <= 0) f.alive = false;
     }
     sim.ordnance.forEachActive((o) => {
-      if (drawn && homes(o, ship)) { // it goes for the one of them that is nobody's yet, the nearest to it
-        const free = b.flares.filter((f) => f.alive && !f.takes).sort((x, y) => x.flight.position.distanceToSquared(o.pos) - y.flight.position.distanceToSquared(o.pos))[0];
+      if (drawn && homes(o, ship)) { // it goes for the one of them that is nobody's yet, the farthest out: the rest are seen to burn on
+        const free = b.flares.filter((f) => f.alive && !f.takes).sort((x, y) => y.flight.position.distanceToSquared(ship.flight.position) - x.flight.position.distanceToSquared(ship.flight.position))[0];
         if (free) { free.takes = o; [o.target, o.targetId] = [free, free.id]; }
       }
       const f = b.flares.find((g) => g.alive && g === o.target);
       if (!f || o.pos.distanceTo(f.flight.position) > RACKS_OF.meet) return;
       f.alive = false;
-      emit({ type: 'ordnanceHit', targetId: null, pos: f.flight.position.clone() });
+      emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
       sim.ordnance.kill(o);
     });
     b.flares = b.flares.filter((f) => f.alive);
@@ -197,7 +208,7 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
 
   return {
     /** What a bulwark has besides what any of its pack has (packs.js `climbs`), `far` along its lane. */
-    of: (far, i, from) => ({ bulwark: true, off: false, counts: BULWARK_COMES.for, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), room: 2.9, gun: null, short: 0, leans: null, lean: 0, wait: 0, lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
+    of: (far, i, from) => ({ bulwark: true, off: false, counts: BULWARK_COMES.for, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, short: 0, leans: null, lean: 0, wait: 0, lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
     end: endOf,
     step(pack, b, dt) {
       if (b.climbs > 0) climbs(pack, b, dt); else march(pack, b, dt);

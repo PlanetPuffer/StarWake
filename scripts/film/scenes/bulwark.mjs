@@ -2,9 +2,10 @@
 // gun, its flares, its racks filling, and lost. Staged as bloom-pods.mjs is: the camera is placed, what is filmed is made stouter or the guns held. For a change to it.
 import { attackBase, f, fight, hour, inShip, keep, say, sim, sw, until, v } from '../kit.js';
 
-let b, mark, pod;
+let b, gun, mark, pod;
 const at = () => b.ship.flight.position, high = (x, z) => sim.terrain.surfaceAt(x, z);
-const assault = () => { inShip('wayfarer', { side: 'compact', secondaries: ['seeker'] }); attackBase({ size: 'assault', by: 'bloom', n: 8 }); hour(12); };
+const shields = () => fight.packs.flatMap((p) => p.bells).filter((o) => o.bulwark && o.ship.alive), at0 = (o) => o.ship.flight.position;
+const assault = (how) => { inShip('wayfarer', { side: 'compact', secondaries: ['seeker'] }); attackBase({ how, size: 'assault', by: 'bloom', n: 8 }); hour(12); };
 /** You, over it, out of every picture: what is near you is drawn whole. */
 const aside = () => f.position.copy(b ? at() : pod.at).add(v(0, 130, 0));
 /** All of theirs on the ground stand anything, and nothing of theirs flies. */
@@ -18,6 +19,18 @@ const lead = (when = () => b.climbs === 0 && b.pack.all) => {
 };
 const still = () => { hold(); aside(); sw.input.fire = false; mark.lerp(at(), 0.08); };
 const view = (label, far, up, turn, fov, more = {}) => ({ seconds: 3, cut: true, rigid: true, fov, set: () => { lead(() => b.climbs === 0 && b.pack.all && b.pack.far > 175); say(label); }, fly: still, eye: () => round(far, up, turn), at: () => at().clone().add(v(0, more.look ?? 0, 0)), ...more.scene });
+
+/** One at a gun's foot: that is worn down to its last by the end, and given up to the last shove. */
+const leaning = (label, fov, eye) => ({
+  seconds: 9, cut: true, rigid: true, fov,
+  set: () => {
+    assault('full'); keep();
+    until(() => { hold(); for (const { ship } of fight.guns.guns) ship.dmg.hull = ship.dmg.hullMax; b = shields().find((o) => o.gun && o.climbs === 0 && Math.hypot(at0(o).x - o.gun.flight.position.x, at0(o).z - o.gun.flight.position.z) < 22) ?? null; return b; }, 400);
+    gun = b.gun; mark = at().clone(); say(label);
+  },
+  fly: (u) => { still(); if (gun.alive) gun.dmg.hull = u < 0.8 ? gun.dmg.hullMax * (1 - 1.15 * u) : Math.min(gun.dmg.hull, 10); },
+  eye, at: () => at().clone().lerp(gun.flight.position, 0.5),
+});
 
 export const SCENES = {
   pod: {
@@ -34,19 +47,20 @@ export const SCENES = {
   above: view('From above', 6, 30, Math.PI, 38),
   pack: view('Ahead of its pack', 62, 20, 1.25, 36),
   far: view('From your ship, 300 off', 280, 90, 0.6, 40),
-  leans: {
-    seconds: 6, cut: true, rigid: true, fov: 40,
-    set: () => { lead(() => b.gun && b.lean === 1); for (const g of fight.guns.guns) g.ship.dmg.hull = g.ship.dmg.hullMax * 0.6; say('It leans on a gun'); },
-    fly: () => { still(); if (b.gun) b.gun.dmg.hull = Math.max(b.gun.dmg.hull, b.gun.dmg.hullMax * 0.25); },
-    eye: (u) => { const p = at(), q = b.leans?.flight.position ?? p, a = b.yaw + 1.35 + 0.2 * u; return v((p.x + q.x) / 2 - Math.sin(a) * 34, p.y + 7, (p.z + q.z) / 2 - Math.cos(a) * 34); },
-    at: () => at().clone().lerp(b.leans?.flight.position ?? at(), 0.5),
-  },
+  leans: leaning('It leans on a gun', 40, (u) => { const p = at(), q = b.leans?.flight.position ?? p, a = b.yaw + 1.35 + 0.2 * u; return v((p.x + q.x) / 2 - Math.sin(a) * 38, p.y + 9, (p.z + q.z) / 2 - Math.cos(a) * 38); }),
+  leansfar: leaning('…and from your ship, 200 off', 40, () => round(180, 85, 1.6)),
   flares: {
     seconds: 2.6, cut: true, rigid: true, fov: 50, sound: true,
     set: () => { lead(() => b.climbs === 0 && b.pack.all && b.pack.far > 175); send(); say('A missile comes: its flares go up'); },
     fly: still, eye: () => round(34, 20, 2.0), at: () => at().clone().add(v(0, 7, 0)),
   },
   empty: { ...view('Its racks fill, over 20 seconds', 15, 17, 2.7, 36), set: () => { lead(() => b.climbs === 0 && b.pack.all && b.pack.far > 175); b.full = 0.55; say('Its racks fill, over 20 seconds'); } },
+  round: {
+    seconds: 9, cut: true, rigid: true, fov: 44,
+    set: () => { lead(() => b.climbs === 0 && b.pack.all && b.pack.far > 215 && !b.off); mark = at().clone(); say('Its soldiers go round what is left of it'); },
+    fly: () => { b.ship.dmg.hull = 0; b.ship.alive = false; hold(); aside(); },
+    eye: () => { const a = b.yaw + 2.2; return v(mark.x - Math.sin(a) * 46, mark.y + 34, mark.z - Math.cos(a) * 46); }, at: () => mark.clone(),
+  },
   lost: {
     seconds: 5, cut: true, rigid: true, fov: 42,
     set: () => { lead(() => b.climbs === 0 && b.pack.all && b.pack.far > 175); mark = at().clone(); say('Lost'); },
