@@ -16,9 +16,9 @@ const FAR = [260, 130, 60];   // the first of these for which any way is clear i
 const GROUND = 22;            // a way ends no nearer the ground than this
 const TIGHT = 0.3;            // hard by a wall, a way with this much of that room will do
 const TURNS = [0.35, 0.7, 1.05, 1.4, 1.9], ROUND = 8; // the ways tried: so far off the straight one, in so many directions about it
+const COMES = 0.4;            // a way counts as this much more of a turn a radian it lies off the way the ship flies: one hard to come about to is a poor one by a wall
 const KEEPS = 0.45;           // the way it is on counts as this much less of a turn, or it would dither before a wall's middle
 const LEAVING = 0.35;         // one flying off this fast (of its best) with its mark behind it is breaking off, and left to
-const CORNER = 160;           // a corner this near on its way to its mark is gone round, though its mark is in sight
 const SOON = 1.1;             // led, it slows for what its course meets in so long (s) until it has come about
 const PACE = 0.7;             // led, it flies at least this fast (of its best)
 
@@ -32,24 +32,25 @@ export function hidden(solids, from, to, pad = 0, near = []) {
 export function createGreatGuide(solids, land = null) {
   /** Whether a ship `pad` big would meet anything at all from `p` to `q`: a great piece, a rock, whatever stands there. */
   const meets = (p, q, pad) => { near.length = 0; return solids.queryLine(p, q, near).some((o) => o.alive !== false && !o.box && reachesSphere(p, q, o.pos, o.radius + pad)); };
-  const _to = new Vector3(), _end = new Vector3(), _way = new Vector3(), _a = new Vector3(), _b = new Vector3(), near = [];
+  const _flies = new Vector3(), _to = new Vector3(), _end = new Vector3(), _way = new Vector3(), _a = new Vector3(), _b = new Vector3(), near = [];
 
-  /** The clear way from `p` nearest to `to` (a direction), for a ship `pad` big already flying `on` (or null): into `out`; whether there is one. */
-  function wayRound(p, to, pad, on, out) {
+  /** The clear way from `p` nearest to `to` (a direction), for a ship `pad` big led `on` one already (or null), as it `flies` now: into `out`; whether there is one. */
+  function wayRound(p, to, pad, on, out, flies = null) {
     _a.set(0, 1, 0).cross(to);
     if (_a.lengthSq() < 1e-4) _a.set(1, 0, 0);
     _a.normalize();
     _b.crossVectors(to, _a);
     for (const room of [pad, pad * TIGHT]) for (const far of FAR) {
       let best = Infinity;
-      const tries = (way, cost) => {
+      const tries = (way, turn, long = far) => {
+        const cost = turn + (flies ? COMES * way.angleTo(flies) : 0);
         if (cost >= best) return;
-        _end.copy(p).addScaledVector(way, far);
+        _end.copy(p).addScaledVector(way, long);
         if ((land && _end.y < land(_end.x, _end.z) + GROUND) || meets(p, _end, room)) return;
         best = cost;
         out.copy(way);
       };
-      if (on) tries(_way.copy(on), on.angleTo(to) - KEEPS);
+      if (on) tries(_way.copy(on), on.angleTo(to) - KEEPS, Math.min(far, FAR[1])); // (it need not be so long)
       for (const turn of TURNS) for (let k = 0; k < ROUND; k++) {
         const a = (k / ROUND) * Math.PI * 2;
         tries(_way.copy(to).multiplyScalar(Math.cos(turn)).addScaledVector(_a, Math.sin(turn) * Math.cos(a)).addScaledVector(_b, Math.sin(turn) * Math.sin(a)), turn);
@@ -74,11 +75,10 @@ export function createGreatGuide(solids, land = null) {
         _to.divideScalar(far || 1);
         led.seen = far < 1 || !hidden(solids, p, _end.copy(p).addScaledVector(_to, Math.min(far, SEES)), 0, near);
         const leaving = !led.on && f.velocity.dot(_to) < -LEAVING * f.velocity.length() && f.velocity.length() > LEAVING * (ship.params?.maxSpeed ?? 0);
-        const narrow = led.seen && hidden(solids, p, _end.copy(p).addScaledVector(_to, Math.min(far, CORNER)), ship.radius + 1, near); // it sees past a corner that it would not get past
-        led.on = (!led.seen || narrow) && !leaving && wayRound(p, _to, ship.radius + SPARE, led.on ? _way.copy(led.way).clone() : null, led.way);
+        led.on = !led.seen && !leaving && wayRound(p, _to, ship.radius + SPARE, led.on ? led.way.clone() : null, led.way, f.velocity.lengthSq() > 1 ? _flies.copy(f.velocity).normalize() : null);
       }
-      if (led.seen && !led.on) return c;
-      const out = { ...c, fire: c.fire && (led.seen || ship.mind?.foe === null) };
+      if (led.seen) return c;
+      const out = { ...c, fire: c.fire && ship.mind?.foe === null };
       if (!led.on) return out;
       Object.assign(out, steerToward(f, led.way), { brake: false });
       const best = ship.params?.maxSpeed ?? 0, straight = forwardOf(f.quaternion, _end).dot(led.way);

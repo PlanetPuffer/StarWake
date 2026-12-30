@@ -122,7 +122,6 @@ function wasteful() {
   };
 }
 
-/** The pilots by name, each `(seed) => (sim) => controls`. */
 const guides = new WeakMap(); // by sim: `{ guide, way }`, the way it last had your ship on (null: none)
 /** `dir`, where scripted hands would fly, turned off a great piece of a dead ship (the rogues' space, their shore) that is within `far` on it, the clear way that turns least; whether it was. */
 export function roundPieces(sim, dir, far = 150) {
@@ -141,6 +140,7 @@ export const amongPieces = (fly) => (sim) => {
   const c = fly(sim), aimDir = c.aimDir.clone();
   return roundPieces(sim, aimDir) ? { ...c, aimDir, fire: false } : c;
 };
+/** The pilots by name, each `(seed) => (sim) => controls`. */
 export const PILOTS = Object.freeze({
   idle: () => (sim) => controls(sim),
   nothing: wasteful,

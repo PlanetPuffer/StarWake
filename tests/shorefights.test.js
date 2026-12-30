@@ -6,6 +6,8 @@ import { Quaternion, Vector3 } from 'three';
 import { MOUNT, planShore } from '../src/gen/shore.js';
 import { createRng } from '../src/core/rng.js';
 import { dealGuns, gunsOf } from '../src/sim/yards.js';
+import { steerToward } from '../src/sim/ai.js';
+import { stepFlight } from '../src/sim/flight.js';
 import { createGreatGuide, hidden } from '../src/sim/greatguide.js';
 import { DT, controls } from './simkit.js';
 import { surfaceSim } from './surfacekit.js';
@@ -148,26 +150,35 @@ test('the same seed, the same fight', () => {
   assert.equal(run(), run());
 });
 
-test('a ship with a great plate between it and its mark is led a clear way round it, and lets nothing go till it sees it', () => {
-  const sim = shoreSim(3, 9), hull = sim.terrain.plan.shore.hulls.find((h) => h.name === 'whole' && !h.inland), [x, , z] = hull.pos;
-  const across = (s) => new Vector3(x, 80, z + s * 200), you = across(1), p = across(-1), f = { position: p, quaternion: new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(0, 0, 1)), velocity: new Vector3() };
-  sim.player.flight.position.copy(you);
-  assert.ok(hidden(sim.obstacleGrid, p, you));
-  const boat = { id: 1, role: 'gunboat', radius: 5.5, flight: f, ai: { quarry: null }, params: { maxSpeed: 60 } }, guide = createGreatGuide(sim.obstacleGrid, (a, b) => sim.terrain.surfaceAt(a, b)), own = { pitch: 0, yaw: 0, roll: 0, throttle: 0, fire: true };
-  let steps = 1;
-  guide.lead(boat, Object.create(sim, { time: { value: 0 } }), own); // (each looks first at a time of its own)
-  for (; steps < 400; steps++) { // it flies just where it is led
-    const blind = hidden(sim.obstacleGrid, p, you), c = guide.lead(boat, Object.create(sim, { time: { value: steps * 0.25 } }), own);
-    if (c === own) break; // it has its own controls back
-    assert.deepEqual([c.fire, boat.round.on], [!blind, true], `step ${steps}`);
-    const to = p.clone().addScaledVector(boat.round.way, 12);
-    assert.ok(!hidden(sim.obstacleGrid, p, to, 5.5), 'into nothing on its way');
-    p.copy(to);
-    f.velocity.copy(boat.round.way).multiplyScalar(48);
-    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), boat.round.way);
+test('a ship making straight for a mark behind a great hull is steered clear round it to that mark, and lets nothing go till it sees it', () => {
+  const sim = shoreSim(3, 9), row = sim.terrain.plan.shore.hulls.filter((h) => h.name === 'whole' && !h.inland && Math.abs(h.pos[2]) < 1500);
+  const guide = createGreatGuide(sim.obstacleGrid, (a, b) => sim.terrain.surfaceAt(a, b)), dir = new Vector3(), was = new Vector3();
+  let led = 0;
+  for (const role of ['gunboat', 'dart']) {
+    const [boat] = sim.spawnGroup(role, new Vector3(0, 900, 0), Infinity, undefined);
+    for (const { pos: [x, , z] } of row) for (const [side, along, up] of [[1, 0, 80], [-1, 0, 60], [1, -300, 60], [-1, -330, 50]]) {
+      const mark = new Vector3(x + along + 60, 80, z + 230 * side), f = boat.flight;
+      f.position.set(x + along, up, z - 230 * side);
+      f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), dir.subVectors(mark, f.position).normalize());
+      f.velocity.copy(dir).multiplyScalar(boat.params.maxSpeed);
+      sim.player.flight.position.copy(mark);
+      boat.ai.quarry = null;
+      if (hidden(sim.obstacleGrid, f.position, f.position.clone().addScaledVector(dir, 40), boat.radius) || !hidden(sim.obstacleGrid, f.position, mark)) continue; // (another hull stands there, or none between)
+      led++;
+      let t = 0;
+      for (; t < 60 && f.position.distanceTo(mark) > 70; t += DT) {
+        const own = { ...steerToward(f, dir.subVectors(mark, f.position).normalize()), throttle: 1, boost: false, brake: false, fire: true };
+        const c = guide.lead(boat, Object.create(sim, { time: { value: t } }), own);
+        if (t > 1.5 && c.fire) assert.ok(boat.round.seen, 'it fires at what it sees');
+        stepFlight(f, c, boat.params, DT);
+        assert.ok(t === 0 || !hidden(sim.obstacleGrid, was, f.position, boat.radius * 0.5), `${role} from ${along}, side ${side}, by the hull at ${Math.round(z)}: into a plate after ${t.toFixed(1)} s`);
+        was.copy(f.position);
+      }
+      assert.ok(t < 60, `${role} from ${along}, side ${side}, by the hull at ${Math.round(z)}: never there`);
+      boat.round = undefined;
+    }
   }
-  assert.ok(steps > 3 && steps < 150, `${steps} steps`);
-  assert.ok(!hidden(sim.obstacleGrid, p, you), 'back once it sees its mark');
+  assert.ok(led >= 8, `${led} led`);
 });
 
 test('a wingman’s missile locks on what it can see, never through a hull', () => {

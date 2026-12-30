@@ -308,7 +308,7 @@ const hangOf = (h, z, s) => {
   return [...skin, [x, y - 16, w]];
 };
 /**
- * Places on the back of whole hull `h` where a gun can stand on a mount, `{ pos, up, turn, side }`: `pos` on its skin, `turn` the hull's own
+ * Places on the back of whole hull `h` where a gun can stand on a mount, `{ pos, up, turn, hang }`: `pos` on its skin, `turn` the hull's own
  * way, `hang` how the chain lies that a gun shot off its mount hangs by: over her shoulder, on her skin, and down at the end.
  */
 const backOf = (h) => SEATS.map((z, i) => ({ pos: onto(h, onHull(HULLS.whole, 0, z).map((v) => v * HULLS.whole.unit)).toArray(), up: new Vector3(0, 1, 0).applyQuaternion(new Quaternion(...h.turn)).toArray(), turn: h.turn, hang: hangOf(h, z, i % 2 ? -1 : 1) }));

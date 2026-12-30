@@ -66,8 +66,9 @@ void main() {
       puffs.sort(farther);
       for (let i = 0; i < count; i++) {
         const p = puffs[i];
-        at.setXYZW(i, p.x, p.y, p.z, p.from[3] * (9 + 62 * p.age));
-        look.setXYZ(i, p.seed, p.age * LIFE > (p.from[4]?.() ?? Infinity) ? 0 : (p.from[4] ? 0.85 : 0.34) * Math.min(1, p.age * 8) * (1 - p.age), p.from[4] ? 0.07 : 1);
+        const lit = p.age * LIFE <= (p.from[4]?.() ?? Infinity); // (one of a wreck that does not burn yet has no width: nothing of it is painted)
+        at.setXYZW(i, p.x, p.y, p.z, lit ? p.from[3] * (9 + 62 * p.age) : 0);
+        look.setXYZ(i, p.seed, (p.from[4] ? 0.85 : 0.34) * Math.min(1, p.age * 8) * (1 - p.age), p.from[4] ? 0.07 : 1);
       }
       at.needsUpdate = look.needsUpdate = true;
     },
