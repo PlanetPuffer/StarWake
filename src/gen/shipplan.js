@@ -19,6 +19,7 @@ import { ATTACKERS } from './shipkit/vehicles.js';
 import { SMOKE_PITCH } from './shipkit/smokegun.js';
 import { GUN as STARWAKE_GUN } from './shipkit/starwake.js';
 import { mouthAt } from './shipkit/switchblade.js';
+import { GUNNER_GUNS, STRIKER_MOUTH } from './shipkit/bloomflyers.js';
 import { MOUTH as OLD_GUARD_GUN } from './shipkit/oldguard.js';
 import { planThrusters } from './thrusters.js';
 import { arsenalPlan } from './warships/arsenal.js';
@@ -1794,17 +1795,6 @@ function strikerDesign() {
   ];
   return { design: 'striker', parts, engines: [[0, 0, 5.2]], guns: [[...STRIKER_MOUTH]], reach: ROLE_RADIUS.striker[0] };
 }
-/** Where a striker's shot leaves it. */
-export const STRIKER_MOUTH = Object.freeze([0, 0, -4.9]);
-/**
- * A gunner's three twin guns: `at` the ball each turns on, how far out its muzzles are (`out`), how far off its middle each barrel (`apart`), and its arc:
- * one on its back that goes most of the way round, one in the bow of its longer hull, one that looks out of its right flank. So nothing covers its belly or its left side.
- */
-export const GUNNER_GUNS = Object.freeze([
-  { at: [0.31, 2.16, 0.25], out: 2.7, apart: 0.45, yaw: [-105 * DEG, 105 * DEG], pitch: [-8 * DEG, 80 * DEG] },
-  { at: [-1.55, -0.06, -3.85], out: 2.32, apart: 0.39, yaw: [-40 * DEG, 72 * DEG], pitch: [-25 * DEG, 50 * DEG] },
-  { at: [3.15, -0.25, 0.43], out: 2.32, apart: 0.39, face: [0.8, 0, -0.6], yaw: [-80 * DEG, 80 * DEG], pitch: [-25 * DEG, 50 * DEG] },
-].map(Object.freeze));
 /** A gunner: two unlike hulls side by side under one back, its guns on them. */
 function gunnerDesign() {
   const parts = [

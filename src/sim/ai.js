@@ -519,7 +519,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 58, minSpeed: 0, accel: 34, pitchRate: 0.75, yawRate: 0.75, rollRate: 1, alignRate: 1.5 },
   },
   gunner: {
-    class: 'creature', hull: 140, shield: 0, fireInterval: 1 / 15, boltDamage: 1.5, boltSpeed: 270, spread: 2.5, creature: true, hovers: true,
+    class: 'creature', hull: 140, shield: 0, fireInterval: 1 / 15, boltDamage: 1.5, boltSpeed: 270, boltLook: 'acidfire', spread: 2.5, creature: true, hovers: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 62, minSpeed: 0, accel: 34, pitchRate: 0.55, yawRate: 0.55, rollRate: 0.8, alignRate: 1.5 },
   },
   shutter: {

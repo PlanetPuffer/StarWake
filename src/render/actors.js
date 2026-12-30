@@ -985,7 +985,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       case 'beam': ordnance.beam(ev.from, ev.to, ev.stolen ? 'stolen' : ev.owner, { heavy: ev.heavy, over: ev.over }); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
-        if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
+        if (ev.kind === 'acid' || ev.kind === 'strike') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
         else if (ev.kind === 'great') ordnance.greatBurst(ev.pos, ev.radius); // a great rocket's
         else if (ev.quake) { // a great walker's salvo coming down together

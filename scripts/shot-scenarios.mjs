@@ -2241,6 +2241,27 @@ const FIND_WARDEN = (biome) => ({ call: `(() => {
   return 'FAIL: no warden in 40 seeds';
 })()` });
 /** Your ship held `far` from the warden, `turn` degrees round from the line out from its site and `up` over it, facing it, till \`until\` of it (\`e\`, its mind \`a\`) holds, or 12 s; its shots do you no harm. */
+/** One of the Bloom's middle-sized flyers (`role`), alone, a gunboat beside it if `beside`; flown on, you held `far` off it at `turn` degrees round it and `up` over, until `until` of its mind `a` (at the most 20 s). */
+const BY_FLYER = (role, turn, far, up, until = 'true', { beside = false, least = 60, look = true } = {}) => ({ call: `(() => {
+  const sw = starwake, { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  sim.invincible = true;
+  let e = sim.enemies.find((o) => o.alive && o.role === '${role}'), g = sim.enemies.find((o) => o.alive && o.role === 'gunboat');
+  if (!e) { const at = f.position.clone().add(new V(0, 10, -200)); if (sim.terrain) at.y = Math.max(at.y, sim.terrain.surfaceAt(at.x, at.z) + 90); e = sim.spawnEnemy('${role}', at); window.__home = at.clone(); }
+  if (${beside} && !g) g = sim.spawnEnemy('gunboat', e.flight.position.clone(), undefined, 5, { side: 'hegemony' });
+  const a = e.ai, home = window.__home, r = ${turn} * Math.PI / 180;
+  let k = 0;
+  for (; k < 1200 && !(k >= ${least} && (${until})); k++) {
+    for (const o of sim.enemies) if (o.alive && o !== e && o !== g) o.alive = false;
+    e.dmg.hull = e.dmg.hullMax;
+    if (${beside}) { e.flight.position.copy(home); e.flight.velocity.set(0, 0, 0); g.flight.position.copy(home).add(new V(Math.cos(r) * 15, 0, -Math.sin(r) * 15)); g.flight.velocity.set(0, 0, 0); g.flight.quaternion.copy(e.flight.quaternion); }
+    const p = e.flight.position;
+    f.position.set(p.x + Math.sin(r) * ${far}, p.y + ${up}, p.z + Math.cos(r) * ${far});
+    f.velocity.set(0, 0, 0);
+    if (${look}) f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, p, new V(0, 1, 0)));
+    sw.advance(1 / 60);
+  }
+  return k < 1200 ? 'k ' + k : 'FAIL: it never did';
+})()` });
 const BY_WARDEN = (turn, far, up, until = 'true', least = 60) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, e = sim.enemies.find((o) => o.role === 'warden');
   if (!e?.alive) return 'FAIL: no warden';
@@ -7650,6 +7671,20 @@ export const SCENARIOS = {
       const shots = (as) => views.filter(([name]) => !only || only.includes(name)).flatMap(([name, put, look]) => [{ call: put }, { call: look }, { shot: `${name}${as}` }]);
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
     },
+  },
+  'bloom-flyers': {
+    describe: 'the Bloom\'s striker and gunner: beside a gunboat, at rest, warning, firing (ROLES=striker,gunner; BIOME=desert for over a planet; add --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 6)), ...invincible, ...(process.env.BIOME ? [...SURFACE(process.env.BIOME), CALM] : []),
+      ...(process.env.ROLES?.split(',') ?? ['striker', 'gunner']).flatMap((role) => [
+        BY_FLYER(role, 90, 30, 6, 'true', { beside: true }), { shot: `${role}-beside` }, BY_FLYER(role, 0, 30, 6, 'true', { beside: true, least: 5 }), { shot: `${role}-behind` }, RUN_JS('for (const o of starwake.sim.enemies) o.alive = false'),
+        ...{
+          striker: [['line', 0, 90, 14, "a.mode === 'line' && a.charge > 0.6"], ['fires', 40, 40, 8, "a.mode === 'line' && a.timer < 0.02"], ['shot', 40, 40, 8, "a.mode === 'rest'", 2]],
+          gunner: [['lamps', 0, 70, 8, "a.mode === 'lamps' && a.charge > 0.6"], ['fires', 25, 60, 10, "a.mode === 'fire' && a.clock > 0.8"], ['close', 60, 26, 4, "a.mode === 'fire'"]],
+        }[role].flatMap(([name, turn, far, up, until, least = 30]) => [BY_FLYER(role, turn, far, up, until, { least }), { shot: `${role}-${name}` }]),
+        RUN_JS('for (const o of starwake.sim.enemies) o.alive = false'),
+      ]),
+    ],
   },
   warden: {
     describe: 'a warden at its site: waiting low, up at 300 with its lamps lit, close to its plough, and from behind and above (BIOMES=desert,ice for some; add --gpu)',

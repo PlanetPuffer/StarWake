@@ -7,6 +7,10 @@ import * as THREE from 'three';
 import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR } from '../gen/shipkit/bosses.js';
 import { RINGS } from '../gen/shipkit/raiderparts.js';
 import { paintsOf } from './kitship.js';
+import { SHELL_FILL, shellPaints } from './shellcoat.js';
+import { BLOOM_PAINT } from '../gen/palettes.js';
+import { FLYER_PLATE } from '../gen/shipkit/bloomflyers.js';
+import { SLOTS } from '../gen/shipkit/kit.js';
 
 const BARE = 0x8d9094;                  // the second paint of a builder that has none
 const OFF_BLACK = [0x59616c, 0.14];     // a rogue's black, just off it, so its shape is seen
@@ -48,8 +52,25 @@ export function gunLook(palette) {
   return { ...look, edge: () => 1, lamps: (act, lit, risen = 0) => GUN_LAMP * Math.min(1, lit) * (1 + LAMP.far * risen) }; // far off they burn brighter, as a raider's do
 }
 
+const FLYER_RIM = [0.35, 1.6]; // a Bloom flyer's edge light, close by and far off
+/** How one of the Bloom's middle-sized flyers (gen/shipkit/bloomflyers.js) is seen: grown in shell, its own light in it. */
+function flyerLook(role) {
+  const inner = BLOOM_PAINT.fire, paints = { ...shellPaints(inner), body: new THREE.Color(BLOOM_PAINT.body), patch: new THREE.Color(BLOOM_PAINT.patch), flesh: new THREE.Color(BLOOM_PAINT.flesh) };
+  return {
+    paints, shell: { inner, size: FLYER_PLATE[role] },
+    dress(v) { v.hull.material.userData.u.uShare.value = SLOTS.map(() => SHELL_FILL); },
+    risen: (away) => share(away, RISES),
+    edge: (risen) => FLYER_RIM[0] + (FLYER_RIM[1] - FLYER_RIM[0]) * risen,
+    lamps: () => 0,
+    /** How bright the light in it is, `act` its tell. */
+    vein: (act, time) => 1.05 + 0.15 * Math.sin(time * 1.7) + 0.6 * act,
+    glows: (away) => share(away, GLOWS),
+  };
+}
+
 /** How `plan`'s raider, drawn as `role` (kitbuild.js raiderOf), is seen in `palette`: what playership.js asks of it beside what it asks of any kit ship. */
 export function raiderLook(plan, palette, role) {
+  if (FLYER_PLATE[role]) return flyerLook(role);
   const { paints, tone } = raiderPaints(palette, role), hard = BOSS_WEAR[role];
   const [close, off] = hard ? HARD_EDGE : EDGE[tone];
   const rings = plan.parts.filter((p) => p.bounty).length;

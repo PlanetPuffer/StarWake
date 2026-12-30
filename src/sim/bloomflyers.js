@@ -2,8 +2,8 @@
 // sector it holds, in space and over planets. All three hover: they slide where they mean to (flight.js `drift`), whatever way
 // they face, and turn slowly; so each can be got round.
 //
-// - The striker stands off, turns its nose onto where whoever it goes for will be, and shows its line along it, ringed as wide as
-//   its blast; it holds the line for the last part, and fires. The shot goes off where it passes nearest to anybody it is a danger to.
+// - The striker stands off, turns its nose onto where whoever it goes for will be, and shows its line along it, with a ring as wide as
+//   its blast where it passes them; it holds the line for the last part, and fires. The shot goes off where it passes nearest to anybody it is a danger to.
 // - The gunner's three twin guns fire in turn, each run begun before the last is done, with one short breath in a round. Each gun has
 //   its arc (gen/shipplan.js): nothing covers its belly or its left side.
 // - The shutter lies between its own side and whoever hurts it, its plates shut. What strikes them from ahead comes through by half, and

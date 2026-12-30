@@ -48,6 +48,13 @@ const TELLS = {
     out.spin = own.spun = ((own.spun ?? 0) + (LIFT_FANS[0] + (LIFT_FANS[1] - LIFT_FANS[0]) * out.act) * dt) % (Math.PI * 2);
   },
   rammer(out, { ship }) { out.act = ship.ai?.charge ?? 0; },
+  striker(out, { ship, own }, sim, since, dt, kick) { // its collars draw apart as it fills, clap shut as it fires, and its bore is thrown back
+    const { ai } = ship;
+    if (ai && ai.shots !== own.shots) { if (own.shots !== undefined) own.loosed = sim.time; own.shots = ai.shots; }
+    out.act = ai?.mode === 'line' ? ai.charge : 0;
+    out.kick = kick(sim.time - (own.loosed ?? -Infinity));
+  },
+  gunner(out, { ship }) { out.act = ship.ai?.mode === 'lamps' ? ship.ai.charge : Number(ship.ai?.mode === 'fire'); }, // its light comes up before its guns do, and stays up
   sniper(out, { ship, own }, sim, since, dt, kick) { // its barrel runs out as it charges, and is thrown back by the shot
     const { ai } = ship, aims = ai?.mode === 'aim';
     if (own.locked && !aims && ai.timer >= RESTS) own.loosed = sim.time; // stunned or blind, it lost its aim and did not shoot

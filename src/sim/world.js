@@ -9337,7 +9337,7 @@ export function createSim({
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
       const life = ship.role === 'broadside' ? shellLife(ship, ENEMY_BOLT_LIFE) : ship.salvo?.lives ?? ENEMY_BOLT_LIFE; // a great gun's gets there from however far
       fired = sim.projectiles.spawn({
-        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? stats.boltDamage ?? tuning.enemyBoltDamage) * damageScale(ship) * (ship.salvo?.hits ?? 1), owner: 'enemy', life, radius: stats.boltRadius ?? BOLT_RADIUS,
+        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? stats.boltDamage ?? tuning.enemyBoltDamage) * damageScale(ship) * (ship.salvo?.hits ?? 1), owner: 'enemy', life, radius: stats.boltRadius ?? BOLT_RADIUS, kind: stats.boltLook,
         damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, life),
         fall: ship.ai.rise > 0 ? overWall(ship, _v, _n, stats.boltSpeed) : 0, // (a field gun's, over the ground between)
       });
@@ -9438,19 +9438,17 @@ export function createSim({
    * Where an aiming lance's line runs to (a sniper's, an Aegis's: its role's `lance`): its range along its aim, or the
    * first rock, hulk, prop or body on it.
    */
-  function traceAim(ship) {
-    const { range } = ROLE_STATS[ship.role].lance;
+  function traceAim(ship, range = ROLE_STATS[ship.role].lance.range) {
     muzzle(ship, 0, _from);
     _to.copy(ship.ai.aim).multiplyScalar(range).add(_from);
     ship.ai.reach = hitsTerrain(_from, _to, _v, null, false, !ship.friendly) ? _from.distanceTo(_v) : range;
   }
 
-  /** Where a striker's line runs to: as far as its shot flies along its nose, or the first rock, hulk, prop or body on it. */
+  /** Where a striker's line runs to, as far as its shot flies, and where that passes whoever it is for (its ring is drawn there; 0: behind it, or nobody). */
   function traceStrike(ship) {
-    const range = STRIKER.speed * STRIKER.life;
-    muzzle(ship, 0, _from);
-    _to.copy(ship.ai.aim).multiplyScalar(range).add(_from);
-    ship.ai.reach = hitsTerrain(_from, _to, _v, null, false, !ship.friendly) ? _from.distanceTo(_v) : range;
+    traceAim(ship, STRIKER.speed * STRIKER.life);
+    const { ai } = ship, at = preyShip(ship, sim)?.flight.position;
+    ai.far = at ? Math.min(ai.reach, Math.max(0, _to.copy(at).sub(_from).dot(ai.aim))) : 0;
   }
   /** Whom a Bloom flyer's attack is for: a wingman of yours, `mate` their id; nothing if it is you. */
   const atWhom = (ship) => (ship.ai.quarry?.wing ? { mate: ship.ai.quarry.id } : {});

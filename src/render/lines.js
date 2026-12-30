@@ -7,12 +7,15 @@ import * as THREE from 'three';
 import { gunLocal } from '../sim/pivots.js';
 import { RAIL, ROLE_STATS } from '../sim/ai.js';
 import { BEAMS } from '../sim/boss.js';
+import { STRIKER } from '../sim/bloomflyers.js';
+import { BLOOM_PAINT } from '../gen/palettes.js';
 
 export const AIM = new THREE.Color(1.6, 0.18, 0.12);
 const TETHER = new THREE.Color(0.25, 0.6, 1.4);
 export const BEAM_GLOW = new THREE.Color(1.8, 0.45, 0.1);
 export const BEAM_CORE = new THREE.Color(2.4, 1.7, 1.2);
 const AIM_WIDTH = 0.12;
+const STRIKE = new THREE.Color(BLOOM_PAINT.fire).multiplyScalar(1.6), RING_WIDTH = 0.07, RING_SIDES = 28; // a striker's line and its ring
 const STAR_LINE = 700; // how far the Starwake's lance shows its line
 const TETHER_WIDTH = 0.07;
 const CLAMP = new THREE.Color(1.6, 0.9, 0.25);
@@ -123,9 +126,9 @@ const _side = new THREE.Vector3(), _end = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
 /** A ring of ABILITY_RING lines about `centre`, `radius` out, in the plane of `quaternion`'s local `x` and `y` axes. */
-function ring(lines, centre, quaternion, radius, color, width) {
-  for (let k = 0; k < ABILITY_RING; k++) {
-    const a = (k / ABILITY_RING) * 2 * Math.PI, b = ((k + 1) / ABILITY_RING) * 2 * Math.PI;
+function ring(lines, centre, quaternion, radius, color, width, sides = ABILITY_RING) {
+  for (let k = 0; k < sides; k++) {
+    const a = (k / sides) * 2 * Math.PI, b = ((k + 1) / sides) * 2 * Math.PI;
     _from.set(Math.cos(a) * radius, Math.sin(a) * radius, 0).applyQuaternion(quaternion).add(centre);
     _to.set(Math.cos(b) * radius, Math.sin(b) * radius, 0).applyQuaternion(quaternion).add(centre);
     lines.add(_from, _to, color, width);
@@ -171,6 +174,15 @@ export function raiderLines(lines, sim, poseOf, time) {
       _to.copy(e.ai.aim).multiplyScalar(e.ai.reach).add(_from);
       const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
+    }
+    if (e.role === 'striker' && e.ai.mode === 'line') { // its line, and where that passes whoever it is for a ring as wide as its shot's blast: outside it, it misses
+      const pose = poseOf(e);
+      _from.fromArray(e.plan.guns[0]).applyQuaternion(pose.quaternion).add(pose.position);
+      _to.copy(e.ai.aim).multiplyScalar(e.ai.reach).add(_from);
+      _color.copy(STRIKE).multiplyScalar((0.25 + 0.75 * e.ai.charge) * (e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1));
+      lines.add(_from, _to, _color, AIM_WIDTH);
+      _q.setFromUnitVectors(_w.set(0, 0, 1), e.ai.aim);
+      if (e.ai.far > 0) ring(lines, _w.copy(e.ai.aim).multiplyScalar(e.ai.far).add(_from), _q, STRIKER.blast, _color, RING_WIDTH, RING_SIDES);
     }
     if (e.tow > 0) clampLines(lines, e, poseOf(e), poseOf(sim.player), sim.player.radius, time);
     const lit = e.star && e.kit.glint > 0;
