@@ -58,7 +58,7 @@ export const HULLS = Object.freeze({
   /** Frames with nothing on them. */
   cage: hull({ ...CUT, from: -0.16, to: 0.14, skin: () => false, rib: (a, z) => a > 0.2 - 0.1 * Math.sin(z * 30) && a < 0.92 }),
   /** The great wreck: its back and one side taken off, its decks bare. */
-  half: hull({ ...BIG, engines: true, skin: (a, z) => (over(a) < 0.42 + 0.2 * wave(a, z) + (a > 0.5 ? 0.3 * Math.sin(z * 9 + 1) : 0) || z > 0.33 + 0.05 * wave(a, z)) && wave(a, z, 2) < 0.8, rib: (a, z) => over(a) < 0.86 + 0.24 * Math.sin(z * 23), deck: (z) => (z < -0.4 || z > 0.42 ? [] : [0.2, 0.44, 0.66]) }),
+  half: hull({ ...BIG, engines: true, skin: (a, z) => (over(a) < 0.42 + 0.2 * wave(a, z) + (a > 0.5 ? 0.3 * Math.sin(z * 9 + 1) : 0) || z > Math.max(0.3, 0.33 + 0.05 * wave(a, z))) && wave(a, z, 2) < 0.8, rib: (a, z) => over(a) < 0.86 + 0.24 * Math.sin(z * 23) || z > 0.36, deck: (z) => (z < -0.4 || z > 0.42 ? [] : [0.2, 0.44, 0.66]) }),
   // Far off, over the edge of the world: one whole but for a few plates, one of ribs, one open from end to end.
   whole: hull({ ...BIG, engines: true, skin: (a, z) => !(z < -0.12 && z > -0.2 && a > 0.6 && a < 0.82) && wave(a, z) < 0.78, rib: (a, z) => Math.abs(z + 0.16) < 0.07 }),
   ribs: hull({ ...BIG, from: -0.42, to: 0.4, skin: (a, z) => over(a) < 0.16 + 0.22 * Math.max(0, wave(a, z)), rib(a, z) {
