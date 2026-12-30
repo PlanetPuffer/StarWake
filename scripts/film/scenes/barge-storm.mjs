@@ -1,4 +1,5 @@
-// The prison barge's last stage (docs/superpowers/specs/2026-12-29-prison-barge-design.md, section 4): a cell block breaking off her, what is left of it
+// The prison barge's elites and last stage (docs/superpowers/specs/2026-12-29-prison-barge-design.md, sections 4 and 5): her elites out of the hatch and
+// fighting as a pair, the next round coming as a stage begins; a cell block breaking off her, what is left of it
 // swirling round her, seen from outside, from the seat as an arm comes and goes, and in through a hole; and her end. Her other parts: barge.mjs, barge-rockets.mjs, barge-line.mjs.
 //
 //   npm run film -- barge-storm <out>
@@ -10,13 +11,15 @@ let b, ai, t, base; // the barge, what she is doing, seconds into the scene, and
 const at = () => b.flight.position;
 /** World coordinates of `x, y, z` in her own frame: right, up, astern. */
 const by = (x, y, z) => v(x, y, z).applyQuaternion(b.flight.quaternion).add(at());
-const alone = () => { for (const e of sim.enemies) if (e !== b && e.mount?.host !== b) e.alive = false; };
+const alone = () => { for (const e of sim.enemies) if (e !== b && e.mount?.host !== b && !e.riot && !e.pair) e.alive = false; };
+const elites = () => ai.elites.ships.filter((s) => s.alive);
+const middle = () => elites().reduce((sum, s) => sum.add(s.flight.position), v(0, 0, 0)).divideScalar(elites().length || 1);
 const put = (place) => { f.position.copy(by(...place)); f.velocity.copy(b.flight.velocity); point(at()); };
 
 /** She is in and under way in her last stage, you at `place` in her frame, the block on side `side` the one to go; nothing else of hers begins. */
-function meet(place, side = 1) {
+function meet(place, side = 1, n = 8) {
   inShip('wayfarer', { primary: 'pulse' });
-  boss('barge', { n: 8, ahead: 900, sectorSeed: SEED });
+  boss('barge', { n, ahead: 900, sectorSeed: SEED });
   b = sim.boss; ai = b.ai;
   sim.waveIndex = sim.waveTotal;
   for (const rock of sim.asteroids) rock.pos.y -= 6000; // nothing between you and her
@@ -37,14 +40,44 @@ const till = (place, done, most = 1200) => { for (let k = 0; k < most && !done()
 const on = (more = () => {}) => () => { t += 1 / 60; alone(); more(); };
 const storming = (place, side) => { meet(place, side); last(); till(place, () => ai.storm.mode === 'turns'); };
 
-const OFF = [820, 200, -300], ABOVE = [0, STORM.over + 520, -60];
+/** Her elites called, you at `place`: two of them, as in sector 4. */
+const called = (place, done) => { meet(place, 1, 4); b.phase = 2; b.dmg.hull = b.dmg.hullMax * 0.7; Object.assign(ai.waves, { kind: 'elites', wait: 0 }); till(place, done); };
+
+/** The second of them held on the first's wing, as they keep by each other: both in one picture. */
+const abreast = () => { const [p, q] = elites(); if (!q) return; q.flight.position.lerp(p.flight.position.clone().add(v(26, 4, 6).applyQuaternion(p.flight.quaternion)), 0.15); q.flight.quaternion.slerp(p.flight.quaternion, 0.15); q.flight.velocity.copy(p.flight.velocity); };
+
+const OFF = [820, 200, -300], ABOVE = [0, STORM.over + 520, -60], WIDE = [620, 60, -420], OVER = [-560, 420, -380];
 
 export const SCENES = {
-  chutes: { // before the storm: hard by her, off her quarter
-    words: 'No quiet place: fire drums out of her side for whoever hides close by her', seconds: 5, rigid: true, fov: 62,
-    set: () => { meet([340, 0, 290]); b.phase = 2; b.dmg.hull = b.dmg.hullMax * 0.7; ai.fuel.wait = 0; till([340, 0, 290], () => ai.fuel.mode === 'rattles'); },
-    fly: on(() => put([340, 0, 290])),
-    eye: () => by(520, -190, 40), at: () => by(270, -50, 160),
+  elites: { // beside them, out of the hatch and up out of her yard
+    words: 'HER ELITES: two rogue aces, out of the hatch at the back of her yard', seconds: 5.5, rigid: true, fov: 55,
+    set: () => { called(WIDE, () => ai.elites.mode === 'comes'); base = middle(); },
+    fly: on(() => { put(WIDE); base.copy(middle()); }),
+    eye: () => base.clone().add(v(24, 12, -44).applyQuaternion(b.flight.quaternion)), at: () => base,
+  },
+  pair: { // from behind the two of them as they come for you
+    words: 'They fly as a pair, and both come for you', seconds: 6, rigid: true, fov: 52,
+    set: () => {
+      called(OVER, () => ai.elites.mode === 'rest' && elites().length === 2);
+      for (let k = 0; k < 420; k++) { put(OVER); alone(); sw.advance(1 / 60); } // on their way to you
+      for (let k = 0; k < 60; k++) { put(OVER); alone(); abreast(); sw.advance(1 / 60); }
+      base = null;
+    },
+    fly: on(() => { put(OVER); abreast(); const m = middle(), want = f.position.clone().sub(m).normalize().multiplyScalar(-46).add(v(0, 13, 0)); base ??= want.clone(); base.lerp(want, 0.08); }),
+    eye: () => middle().add(base ?? v(0, 13, 46)), at: () => middle().lerp(f.position, 0.12),
+  },
+  round: { // the last of them down, her next stage begins and the line is out at once
+    words: 'Every new stage of hers brings the next round at once', seconds: 6.5, rigid: true, fov: 60, hud: 'comms',
+    set: () => {
+      called(WIDE, () => ai.elites.mode === 'rest' && elites().length === 2);
+      for (const e of elites()) e.alive = false;
+      till(WIDE, () => ai.waves.beaten);
+      b.phase = 3; b.dmg.hull = b.dmg.hullMax * 0.48;
+      till(WIDE, () => ai.line.mode === 'comes');
+      base = null;
+    },
+    fly: on(() => { put(WIDE); const ships = ai.line.ships.filter((s) => s.alive), m = ships.reduce((sum, s) => sum.add(s.flight.position), v(0, 0, 0)).divideScalar(ships.length); base ??= m.clone(); base.lerp(m, 0.2); }),
+    eye: () => (base ?? at()).clone().add(v(70, 45, -150).applyQuaternion(b.flight.quaternion)), at: () => base ?? at(),
   },
   tears: {
     words: 'HER LAST STAGE: a whole cell block breaks off her', seconds: 6, rigid: true, fov: 62,
@@ -68,15 +101,15 @@ export const SCENES = {
     set: () => { storming(ABOVE); till(ABOVE, () => { const s = stormAt(b, by(0, STORM.over + 400, -60)); return s.arm && stormAt(b, by(30, STORM.over + 400, -60)).arm; }); till(ABOVE, () => !stormAt(b, by(0, STORM.over + 400, -60)).arm); },
     fly: on(() => { f.position.copy(by(0, STORM.over + 520 - 130 * Math.min(t, 2.2), -60)); point(by(-120, 0, 120)); }),
   },
-  wound: {
-    words: 'Her windows and her drum on that side are gone with it', seconds: 5, rigid: true, fov: 50,
-    set: () => { storming(OFF); },
-    fly: on(() => put(OFF)),
-    eye: () => by(250, 160 - 6 * t, -420), at: () => by(60, 10, 40),
+  chutes: { // before the storm: hard by her, off her quarter
+    words: 'No quiet place: hide close by her and fire drums drop from under a block', seconds: 5, rigid: true, fov: 62,
+    set: () => { meet([340, 0, 290]); b.phase = 2; b.dmg.hull = b.dmg.hullMax * 0.7; ai.fuel.wait = 0; till([340, 0, 290], () => ai.fuel.mode === 'rattles'); },
+    fly: on(() => put([340, 0, 290])),
+    eye: () => by(440, -170, 40), at: () => by(285, -38, 185),
   },
   ends: {
-    words: 'Beaten, she comes apart from bow to stern', seconds: 7, rigid: true, fov: 62,
-    set: () => { storming(OFF); b.dmg.hull = 1; if (b.dmg.staying) Object.assign(b.dmg.staying, { marks: [], seal: 0 }); base = by(820, 380, -700); },
+    words: 'Beaten, she breaks in three', seconds: 8, rigid: true, fov: 62,
+    set: () => { storming(OFF); b.dmg.hull = 1; if (b.dmg.staying) Object.assign(b.dmg.staying, { marks: [], seal: 0 }); base = by(300, 560, -380); },
     fly: () => { t += 1 / 60; if (t > 0.4 && b.alive && Math.round(t * 60) % 6 === 0) sim.projectiles.spawn({ pos: by(-180, 250, 100), vel: v(0, -900, 0).applyQuaternion(b.flight.quaternion), damage: 1e5, owner: 'player', by: sim.player.id, life: 1, radius: 2 }); f.velocity.set(0, 0, 0); },
     eye: () => base, at: () => at(),
   },
