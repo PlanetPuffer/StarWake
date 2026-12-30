@@ -46,7 +46,8 @@ See `CLAUDE.md` (the coordinating session) and `docs/build-rules.md` (a build). 
   duel in its three places, and four ending pages (#669, #671). Won, the broken Gate stands in the sky and the Starwake
   behind the title.
 - **Satellites:** yours over Cairn, levels I to IV, on sale, in attacks in space, on the ground and both at once (#678, #698,
-  #710); the two navies' over planets you attack (#682) (`satellite` PRs 1 to 4).
+  #710); the two navies' over planets you attack (#682); theirs firing down on the ground, their wrecks, and the Bloom's
+  (`satellite` PRs 1 to 5).
 - **Ground war:** from sector 3, a front line on about one planet in three (desert, forest, lava, ice, rocky), you attack or
   both push; walkers lead armies from sector 5; a pilot of no side is hired for it (`ground-war` rows 1 to 10 and 22;
   #690, #697, #700, #717).
@@ -88,8 +89,7 @@ The owner's approved queue; specs are in `docs/superpowers/specs/`.
    `2026-12-29-prison-barge-design.md`).
 3. **The Garage's vehicles fight**, and its sale (`ground-war` row 19, second half; list in
    `docs/superpowers/plans/2026-12-29-garage-ways.md`).
-4. **The satellite, PR 5** (`2026-12-28-satellite-design.md`): the enemies' firing down on the ground, and the Bloom's.
-5. **Ground war** (`2026-12-26-ground-war-design.md` §14): a walker let down in Cairn's siege (17); defending a front line
+4. **Ground war** (`2026-12-26-ground-war-design.md` §14): a walker let down in Cairn's siege (17); defending a front line
    (11; needs its design first, till then your own space deals no battle); enemy towns and defending yours (12 to 14);
    stalkers in the defence (15); the walker yard (20); your own walker (21).
 

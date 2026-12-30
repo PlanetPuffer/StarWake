@@ -653,6 +653,13 @@ export function createEffects(scene) {
       burst(smoke, p, 6, long * 0.3, GREY_SMOKES, long * 0.18, 0.8, 2, 0, 1.2);
       burst(smoke, p, 12, long * 2, SHARDS, 0.8, 1.0, 0.4);
     },
+    /** A broken satellite's wreck striking the ground, `long` its length: its fire and smoke no wider than half again that (`sap`: the Bloom's). No flash of its own: fromabove.js draws the one. */
+    wreckStrike(p, long, sap) {
+      burst(light, p, 40, long, sap ? SAP : FIRE, long * 0.11, 0.7, 3);
+      burst(light, p, 18, long * 1.5, sap ? SAP : HOT, 0.8, 0.45, 3);
+      burst(smoke, p, 10, long * 0.35, GREY_SMOKES, long * 0.2, 1.6, 2, 0, 1.2);
+      burst(smoke, p, 16, long * 0.75, SHARDS, 1.2, 1.2, 0.6);
+    },
     /** A rock breaking: dust, of its `stuff`'s colour, and a few sparks. */
     debris(p, radius, stuff = null) {
       burst(smoke, p, Math.min(30, Math.round(6 + radius * 0.6)), radius * 2.5, STONE_DUSTS[stuff] ?? DUSTS, 1.6 + radius * 0.2, 1.6, 1.0, 0, 1.6);

@@ -12,7 +12,7 @@ export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Ships', ids: ['dart', 'strafer', 'grazer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'warden', 'aegis', 'reaver', 'tether'] },
   { title: 'Machines', ids: ['pulsedrone', 'scavenger', 'buzzsaw'] },
   { title: 'Creatures', ids: ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell', 'striker', 'gunner', 'shutter'] },
-  { title: 'Satellites', ids: ['derelict', 'relay', 'tender', 'ironstar', 'lensstation'] },
+  { title: 'Satellites', ids: ['derelict', 'relay', 'tender', 'ironstar', 'lensstation', 'seedcrown'] },
   { title: 'Ground', ids: ['generator', 'airfield', 'reactor', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'waybuoy', 'balloon', 'gasbarge', 'walkercore', 'divercore', 'fortcore'] },
   { title: 'Ground war', ids: ['frontline', 'postbunker', 'shieldvehicle', 'greatrockets', 'arcgun', 'commandcrawler'] }, // a battle on a planet's ground, and its units (see warunits.js)
   { title: 'Guards', ids: ['fork', 'anvil'] }, // an Organ's, and a gas giant's works'

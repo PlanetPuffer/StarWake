@@ -31,6 +31,7 @@ import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
 import { CRUISER_PLANS, PART_ROLES as NAVY_ROLES } from '../gen/cruiserplan.js';
 import { RIVAL_SATS } from '../gen/rivalsatplan.js';
+import { BELOW, BURNS, WRECK } from './satbelow.js';
 import { BERTHS, CALL, SATS_FROM, SAT_PAY } from './rivalsat.js';
 import { AT_ONCE, CRESCENT_FROM, IN_ALL } from './crescent.js';
 import { PACK } from './crescentbrood.js';
@@ -75,8 +76,8 @@ const WITH_RAIDERS = Object.freeze({ skimmer: BORDER_FROM, rider: RIDER_FROM });
 
 /** A navy's satellite by the name the encounters have for it, its three sizes; none for anything else. */
 const satelliteOf = (id) => Object.values(RIVAL_SATS).find((set) => set[0].known === id) ?? null;
-const SAT_DOES = `It is there before the first wave. Its dish turns on you and calls ${CALL.at} seconds after you arrive, and the first wave waits for that. While the dish stands the next wave comes sooner, and a badly hurt raider flies to one of its berths and is whole ${BERTHS.takes} seconds later. The way down to the planet opens when the waves are over, whether it stands or not.`;
-const SAT_TIP = 'Break its dish before it calls and the first wave comes later and a third smaller. Shoot at anything else of it and it calls at once. Leave it alone and you have only its waves to fight: its guns do not reach far. Until it has called your squadron leaves it to you, unless you target it or it shoots at them; only your own fire makes it call.';
+const SAT_DOES = `It is there before the first wave. Its dish turns on you and calls ${CALL.at} seconds after you arrive, and the first wave waits for that. While the dish stands the next wave comes sooner, and a badly hurt raider flies to one of its berths and is whole ${BERTHS.takes} seconds later. The way down to the planet opens when the waves are over, whether it stands or not. Left whole, it fires down once you are on the ground: a marker comes over you or a squadmate, and ${BELOW.marks} seconds later the shot lands under it, ${countWords(BELOW.shots[0])} to ${countWords(BELOW.shots[2])} of them in all. Broken, its wreck comes down by their guns and takes up to ${countWords(WRECK.guns[2])}.`;
+const SAT_TIP = 'Break its dish before it calls and the first wave comes later and a third smaller. Shoot at anything else of it and it calls at once. Leave it alone and you have only its waves to fight: its guns do not reach far. Until it has called your squadron leaves it to you, unless you target it or it shoots at them; only your own fire makes it call. On the ground, shoot its marker down and that shot is lost, or fly out from under it.';
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
 const ENTRIES = {
   dart: {
@@ -424,7 +425,7 @@ const ENTRIES = {
     name: 'Swarm', description: 'Some hundreds of drones flown as one weapon by a few command drones. It does not always fight the same way. They stand in straight ranks and change from shape to shape: a wall across your way that fires where its guns light, rings round you that fire as a light runs round them, streams that dive past and loose missiles, a spear that charges, a cage that closes round you with one way out, and a drill that chases you and goes through rocks. Now and then a few leave the ranks, blinking, to clamp on to a ship and slow it. A hit tears drones out of the ranks, and a hole stays until the next change.',
     tip: 'Break the command drones: tear the drones from round one, or catch them lit as they change. Fly where the wall has a hole. In the rings, keep turning and boosting. Outrun the drill, or shoot its point away. Boost or roll to throw off those on your hull, and shoot them off a squadmate. An EMP sets every drone in reach loose.',
   },
-  marker: { name: 'Marker', description: 'What a cruiser over your base lets down through the clouds, over the one thing its next shot is for. It hangs still. Shot down, that shot is lost.' },
+  marker: { name: 'Marker', description: 'What a cruiser over your base, or a satellite of theirs over a planet, lets down through the clouds over whatever its next shot is for. It hangs still. Shot down, that shot is lost.' },
   stormrod: { name: 'Storm rod', description: "One of the four that hold up a Storm Fort's wall. Destroying one makes the wall beyond it go dead." },
   ovarch: {
     name: 'Ovarch', description: 'A grown warship of the Bloom, plated above and ribbed below round its brood bays, that hangs off you, turning slowly to keep its forked bow to you. It spits acid in shapes, each marked with a ring where it will burst: one glob where you are heading, a row across your path, a string that follows you and, once hurt, a ring round your course and three straight jets; nearly broken, a wall with a gap in it. Its belly doors part and its bays burst into a needlefin shoal of its own that runs straight at you as it is born. Now and then the sacs in its bays stand out, acid green, and burst a ring of acid out in every direction. Hurt, it lobs clutches of eggs that soon hatch into spores; nearly broken, it sheds its plates. Its acid clings, and holds your shield from refilling.',
@@ -465,6 +466,10 @@ const ENTRIES = {
   lensstation: {
     name: 'Lens station', description: `The Compact's satellite over a planet of its own: a hull in crescents, a dish over it and a lens under it, small, middling or great by the sector. ${SAT_DOES}`,
     tip: SAT_TIP,
+  },
+  seedcrown: {
+    name: 'Seed crown', description: `The Bloom's satellite over a planet it holds, grown and shelled in bone: a bud, a flower or a crown of ribs by the sector. Its eye is its dish. ${SAT_DOES}`,
+    tip: `${SAT_TIP} The seed it drops burns where it lands for ${countWords(BURNS.for)} seconds.`,
   },
   ironmaw: {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It never stands: it trudges round you, its front on you, and every so often its engines roar and it hauls in at you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt. A blade launcher on each flank spins a blade up in its mouth, then throws three, straight, to where you will be, from a rack of nine it feeds up again between bursts. When you are before its bow, the two halves part: its intake pulls you, rocks, wreckage and drops into the furnace inside, then it spits them back molten, harder for what it has chewed; the drops it took spill out again when it dies. Nearly broken, the halves become jaws: they swing wide, glowing, then slam shut on whatever is between them.',
@@ -767,6 +772,7 @@ const PARTS_OF = Object.freeze({
   crescent: Object.freeze({ pdturret: { name: 'Spitter', description: 'One of its six small acid guns: one over its stern and one under it, and two on the flanks of each horn. It turns on whoever is near, or is hurting the ship.' } }),
   vigil: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One of its four small guns, two over its hull and two under it. It fires at whoever is near, or is hurting the ship.' } }),
   ironstar: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One on each wedge. It fires at you and your wing, whoever is near.' } }),
+  seedcrown: Object.freeze({ pdturret: { name: 'Spore pod', description: 'They stand on stalks round it. They spit acid at you and your wing, whoever is near.' } }),
   lensstation: Object.freeze({ pdturret: { name: 'Lamp gun', description: 'They stand on its first crescent. They fire at you and your wing, whoever is near.' } }),
   bombard: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One of its four small guns, all on its deck. It fires at whoever is near, or is hurting the ship.' } }),
   hiveark: Object.freeze({

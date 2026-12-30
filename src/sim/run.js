@@ -18,6 +18,7 @@ import { KITS, aceKitAt, gunsAtSector, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
 import { darkState } from './dark.js';
 import { satelliteOver } from './rivalsat.js';
+import { leftAbove } from './satbelow.js';
 import { BORDER_FROM, INCURSION_PAY, ROGUE_HELD, alienWorld, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, rogueHeld, territoryFor } from './territory.js';
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
@@ -1296,6 +1297,7 @@ export function foldLeg(run, sim, leg) {
         pilot: w.mate ? trusting(w.mate, sim.pilotLog) : null, // a squadron mate's who they are (see squadron.js)
       })),
       ...(crewsMend(run.voyage) && { crews: sim.wreckCrews?.gave() ?? run.carry?.crews }), // the ground has none, and the orbit after it remembers
+      ...(sim.rivalSat && { satellite: leftAbove(sim.rivalSat) }), // their satellite over the planet, for the ground under it (satbelow.js)
       ...(sim.snare && { survivors: sim.survivors() }), // a jump trap's fighters left alive, waiting in the sector
       // A spore call whose creatures were all shot down is over.
       beacon: sim.beacon && !(sim.beacon.spore && !sim.wing.some((w) => w.spore && w.alive)) ? { ...sim.beacon } : null,
@@ -1336,6 +1338,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
       ...(run.deadShip && run.leg !== 'trap' && { deadShip: true }),
       ...(run.afterEvent && { afterEvent: true }),
       ...(satelliteOver(run) && { satellite: satelliteOver(run) }), // …and their satellite over it
+      ...(run.leg === 'surface' && run.carry?.satellite && { below: run.carry.satellite }), // …as you left it, from the ground (satbelow.js)
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
