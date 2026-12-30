@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Matrix4, Quaternion, ShaderLib, Vector3 } from 'three';
 import { WITH_SHIP, armyShapes, createBloomArmyView } from '../src/render/bloomarmy.js';
+import { createCrescentAboveView } from '../src/render/crescentabove.js';
+import { LAMPS } from '../src/render/base/skin.js';
 import { SAT_SKY } from '../src/gen/satplan.js';
 import { inWall } from '../src/gen/baseplan.js';
 import { podsFor } from '../src/sim/baseattack.js';
@@ -231,4 +233,32 @@ test('it grows out of nothing as it comes up and dwindles to nothing as it goes:
   assert.ok(seen.some((s) => s.size === 1));
   assert.ok(seen.every((s, i) => i === 0 || Math.abs(s.size - seen[i - 1].size) < 0.01));
   assert.ok(seen.every((s) => Math.abs(s.out - s.size * seen.find((o) => o.size === 1).out) < 0.01), 'its seats with it');
+});
+
+test('by deep night a pod called to go is never dimmer in its seat than it was asleep, and lit is plainly more; on its way it comes to the army’s own light', () => {
+  for (const _ of armyShapes()); // eslint-disable-line no-unused-vars
+  const sim = attack('assault'), root = new Group(), making = createCrescentAboveView(sim, root);
+  let step = making.next();
+  while (!step.done) step = making.next();
+  LAMPS.value = 1;
+  const foot = root.getObjectByName('bloom pod foot'), seen = { full: [], seated: [], lit: [], far: [] };
+  const called = () => sim.baseFight.landings.find((k) => k.seat !== undefined && k.phase === 'seated');
+  until(sim, called, 200);
+  const k = called();
+  until(sim, () => k.phase === 'falls', 60, (s) => {
+    quiet(s);
+    step.value.sync(DT, s.time);
+    if (k.phase === 'falls') return;
+    const at = k.phase === 'far' ? k.ship.flight.position : s.baseFight.overhead.seatAt(k.seat, new Vector3()), m = new Matrix4(), v = new Vector3();
+    for (let i = 0; i < foot.count; i++) {
+      foot.getMatrixAt(i, m);
+      if (v.setFromMatrixPosition(m).distanceTo(at) > 2) continue;
+      seen[k.phase === 'lights' ? 'lit' : k.phase].push(foot.geometry.attributes.own.getZ(i));
+    }
+  });
+  LAMPS.value = 0;
+  const asleep = 0.45 * 4;
+  assert.ok(seen.seated.every((b) => b > asleep - 0.01), `called: ${seen.seated[0]}`);
+  assert.ok(Math.max(...seen.lit) > 2 * asleep, `lit: ${Math.max(...seen.lit)}`);
+  assert.ok(Math.abs(seen.far.at(-1) - 1.5) < 0.05, `handed over at ${seen.far.at(-1)}`);
 });

@@ -60,12 +60,13 @@ export function* createCrescentAboveView(sim, root) {
       object.scale.setScalar(Math.max(1e-6, LADEN.unit * OVERHEAD.times * overhead.size));
       herds.foot.begin();
       herds.jaws.begin();
+      const bright = 1 + THROUGH * deepNight(lamps); // (a pod's, in its seat and lit: by deep night through that air; on its way it comes to the army's own)
       overhead.full.forEach((is, n) => {
         fittings[`seat-${n + 1}`].heat = is ? 0.2 : 0.45;
         if (!is) return;
         overhead.seatAt(n, at);
         overhead.seatTurn(n, q);
-        pod(big * overhead.size, HELD * (1 + THROUGH * deepNight(lamps)));
+        pod(big * overhead.size, HELD * bright);
       });
       for (const k of landings) {
         if (k.seat === undefined) continue;
@@ -73,7 +74,7 @@ export function* createCrescentAboveView(sim, root) {
         f.heat = waits ? 0.2 + 0.8 * lit : 0.45 + (k.phase === 'far' ? 0.55 * Math.exp(-k.t / 2) : 0);
         if (!waits && clear >= 1) continue;
         if (waits) { overhead.seatAt(k.seat, at); overhead.seatTurn(k.seat, q); } else { at.copy(k.ship.flight.position); q.copy(k.ship.flight.quaternion); }
-        pod(waits ? big * overhead.size : lerp(big, 1, smoothstep(clear, 0, 1)), waits ? HELD + (READY + 0.2 * Math.sin(time * 11)) * lit : lerp(HELD + READY, FALLS, clear));
+        pod(waits ? big * overhead.size : lerp(big, 1, smoothstep(clear, 0, 1)), waits ? (HELD + (READY + 0.2 * Math.sin(time * 11)) * lit) * bright : lerp((HELD + READY) * bright, FALLS, clear));
       }
       herds.foot.end();
       herds.jaws.end();

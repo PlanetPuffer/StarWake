@@ -23,7 +23,6 @@ const space = () => {
   attackBase({ size: 'siege', by: 'bloom', kind: 'space' });
   until(() => { if (c()) calm(); return c() && !(c().arrival > 0) && c().laden.dip > 0.9; }, 100);
 };
-const let_go = () => fight.landings.find((k) => k.seat !== undefined && k.phase === 'crosses');
 /** Cairn on the ground at hour `h`, its ship up over the horizon `since` s ago. */
 const ground = (h, since) => {
   inShip('wayfarer', { side: 'compact', secondaries: ['seeker'] });

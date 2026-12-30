@@ -46,9 +46,9 @@ export function createCrescentAbove({ emit }, { rng, side }) {
     get here() { return here; },
     get since() { return t - ABOVE.at; },
     get leaving() { return left !== null; },
-    /** Whether it is out of sight again, for good. */
     /** How much of its size it is drawn at: nothing as it first shows and as it goes, far out on the horizon. */
     get size() { return size; },
+    /** Whether it is out of sight again, for good. */
     get gone() { return left !== null && t - left > OVERHEAD.comes; },
     /** Seat by seat, whether its pod lies in it that no wave has called for. */
     full,
