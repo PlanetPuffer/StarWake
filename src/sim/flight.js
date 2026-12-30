@@ -152,7 +152,7 @@ const BANK = 25 * Math.PI / 180; // lean into turns at full yaw
  * speed up; yaw turns at `yaw` of its space rate; below the stall speed the controls keep `authority` at least and
  * the nose turns toward the falling velocity at up to `weathervane` rad/s; the autopilot banks up to `bank`.
  */
-export const ATMOSPHERE = Object.freeze({ gravity: 30, stall: 0.4, yaw: 0.5, authority: 0.3, weathervane: 1.5, bank: 60 * Math.PI / 180 });
+export const ATMOSPHERE = Object.freeze({ gravity: 30, stall: 0.4, yaw: 0.5, authority: 0.3, weathervane: 1.5, wind: 10, bank: 60 * Math.PI / 180 });
 
 /** The share of full lift at `speed`: it grows with the square of the speed up to the stall speed. */
 export const liftOf = (speed, p) => Math.min(1, (speed / (p.maxSpeed * ATMOSPHERE.stall)) ** 2);
@@ -235,7 +235,8 @@ export function stepFlight(s, c, p, dt) {
 /**
  * One step in a planet's atmosphere: the space step with yaw at ATMOSPHERE.yaw of its rate and, below the stall
  * speed, weaker controls and a velocity that follows the nose less; then gravity, less the lift the wings carry
- * (all of it level, none on their side or inverted); then, stalling, the nose turned toward the falling velocity.
+ * (all of it level, none on their side or inverted); then, stalling, the nose turned toward the falling velocity, as
+ * hard as the air streams past (in full from ATMOSPHERE.wind on): at rest on something solid it is the pilot's alone, to fly off again.
  */
 export function stepAtmosphere(s, c, p, dt) {
   if (!(dt > 0)) return;
@@ -250,7 +251,7 @@ export function stepAtmosphere(s, c, p, dt) {
     const off = _fwd.angleTo(_dir);
     _axis.crossVectors(_fwd, _dir);
     if (off > 1e-6 && _axis.lengthSq() > 1e-12) {
-      s.quaternion.premultiply(_q.setFromAxisAngle(_axis.normalize(), Math.min(off, ATMOSPHERE.weathervane * (1 - lift) * dt))).normalize();
+      s.quaternion.premultiply(_q.setFromAxisAngle(_axis.normalize(), Math.min(off, ATMOSPHERE.weathervane * (1 - lift) * Math.min(1, speed / ATMOSPHERE.wind) * dt))).normalize();
     }
   }
 }

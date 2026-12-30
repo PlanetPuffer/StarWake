@@ -181,6 +181,30 @@ test('a ship making straight for a mark behind a great hull is steered clear rou
   assert.ok(led >= 8, `${led} led`);
 });
 
+test('one hard against a plate, nose to it, is led off it: what it touches shuts only the ways into it', () => {
+  // a corner of three great balls, 2.4 clear of the ship on each side but one, as a scripted hand once hung in for good
+  const p = new Vector3(0, 200, 0), balls = [[-1, 0, 0], [-0.6, 0, 0.8], [-0.6, 0, -0.8]].map((d) => ({ pos: p.clone().addScaledVector(new Vector3(...d), 18.4), radius: 16, hp: Infinity }));
+  const guide = createGreatGuide({ queryLine: (a, b, out) => { out.push(...balls); return out; } }), way = new Vector3(), to = new Vector3(-1, 0, 0);
+  assert.ok(guide.wayRound(p, to, 10, null, way), 'there is a way');
+  assert.ok(balls.every((b) => way.dot(b.pos.clone().sub(p)) <= 0), 'and it leads off them all');
+  assert.ok(!hidden({ queryLine: (a, b, out) => { out.push(...balls); return out; } }, p, p.clone().addScaledVector(way, 100), 6), 'nothing it leaves stands in its way');
+  assert.ok(hidden({ queryLine: (a, b, out) => { out.push(...balls); return out; } }, p, p.clone().addScaledVector(to, 100), 6));
+});
+
+test('come to rest in a dip between a hull’s plates, a ship flies off again wherever its pilot steers', () => {
+  for (const way of [[-0.42, 0.91, 0.05], [0.7, 0.7, 0], [0, 0.6, -0.8], [-1, 0.2, 0]]) {
+    const sim = shoreSim(28, 12, { hands: 'weak' }), f = sim.player.flight, dip = new Vector3(-805.87, 191.73, -131.53);
+    for (const e of [...sim.enemies]) if (!e.objective) e.alive = false; // (nobody shoots it loose)
+    f.position.copy(dip);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(-0.57, -0.82, -0.07).normalize());
+    const aimDir = new Vector3(...way).normalize();
+    let t = 0;
+    for (; t < 10 && f.position.distanceTo(dip) < 40; t += DT) { sim.step(DT, controls(sim, { aimDir, aimUp: new Vector3(0, 1, 0), throttle: 1 })); sim.drainEvents(); }
+    assert.ok(t < 10, `${way}: still there after ${t.toFixed(0)} s`);
+  }
+});
+
 test('a wingman’s missile locks on what it can see, never through a hull', () => {
   const sim = shoreSim(3, 9, { wing: true }), hull = sim.terrain.plan.shore.hulls.find((h) => h.name === 'whole' && !h.inland), [x, , z] = hull.pos;
   sim.armKit(sim.wing[0], { level: 3, primary: null, secondaries: ['seeker'], module: null, shield: null });

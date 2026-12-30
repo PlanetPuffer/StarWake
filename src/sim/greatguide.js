@@ -22,16 +22,19 @@ const LEAVING = 0.35;         // one flying off this fast (of its best) with its
 const SOON = 1.1;             // led, it slows for what its course meets in so long (s) until it has come about
 const PACE = 0.7;             // led, it flies at least this fast (of its best)
 
-/** Whether something of `solids` (a spatial grid: collision.js) that never breaks stands within `pad` of the line `from` to `to`. */
+/** Whether `o` stands within `pad` of the line `from` to `to`; one that `from` is nearer to than that already, only if the line leads nearer still, or a ship touching a wall would have no way off it. */
+const stands = (from, to, o, pad) => reachesSphere(from, to, o.pos, o.radius + pad)
+  && (pad === 0 || (o.pos.x - from.x) * (to.x - from.x) + (o.pos.y - from.y) * (to.y - from.y) + (o.pos.z - from.z) * (to.z - from.z) > 0);
+/** Whether something of `solids` (a spatial grid: collision.js) that never breaks stands within `pad` of the line `from` to `to` (see stands). */
 export function hidden(solids, from, to, pad = 0, near = []) {
   near.length = 0;
-  return solids.queryLine(from, to, near).some((o) => o.hp === Infinity && !o.box && reachesSphere(from, to, o.pos, o.radius + pad));
+  return solids.queryLine(from, to, near).some((o) => o.hp === Infinity && !o.box && stands(from, to, o, pad));
 }
 
 /** The guide among `solids`, over `land(x, z)`, the ground's height (null: there is none). */
 export function createGreatGuide(solids, land = null) {
   /** Whether a ship `pad` big would meet anything at all from `p` to `q`: a great piece, a rock, whatever stands there. */
-  const meets = (p, q, pad) => { near.length = 0; return solids.queryLine(p, q, near).some((o) => o.alive !== false && !o.box && reachesSphere(p, q, o.pos, o.radius + pad)); };
+  const meets = (p, q, pad) => { near.length = 0; return solids.queryLine(p, q, near).some((o) => o.alive !== false && !o.box && stands(p, q, o, pad)); };
   const _flies = new Vector3(), _to = new Vector3(), _end = new Vector3(), _way = new Vector3(), _a = new Vector3(), _b = new Vector3(), near = [];
 
   /** The clear way from `p` nearest to `to` (a direction), for a ship `pad` big led `on` one already (or null), as it `flies` now: into `out`; whether there is one. */
