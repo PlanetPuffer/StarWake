@@ -86,6 +86,7 @@ export const ROLE_RADIUS = {
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
+  reactor: [15, 15], // a yard's (shipkit/reactor.js)
   airfield: [AIRFIELD_REACH, AIRFIELD_REACH], // as big as it is drawn (shipkit/airfield.js)
   root: [8, 9], // the Hive-ark's (see hiveparts.js)
   spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
@@ -1143,6 +1144,7 @@ const BULK = Object.freeze({
   smokegun: [[[11.6, 1, 11.6], [0, 0.4, 0], 'dark'], [[8.4, 0.8, 8.4], [0, 1.35, 0], 'body', TURNS], [[1.9, 3.8, 4.6], [1.85, 3.2, 0.2], 'body', TURNS], [[2.6, 3.4, 2.6], [5, 6.8, 1.6], 'dark', TURNS], [[3.2, 3.2, 9.4], [-1.15, 3.85, -2.5], 'dark', LIFTS], [[0.7, 0.1, 0.1], [2.3, 1.8, -3.7], 'glow', TURNS, 'eye']],
   pointdef: [[[2.6, 0.5, 2.6], [0, 0.2, 0], 'dark'], [[1.2, 1.2, 1.2], [0, 1.7, 0.2], 'body', TURNS], [[0.3, 0.3, 1.4], [0, 1.45, -1.6], 'dark', LIFTS], beadAt(2.1, -0.4, TURNS)],
   radar: [[[2.6, 1.2, 2.4], [0, 0.6, 0], 'dark'], [[0.8, 1.6, 0.8], [0, 1.9, 0], 'dark'], [[4.6, 3.8, 1.4], [0, 4.4, 0], 'body'], beadAt(1, -1.2)],
+  reactor: [[[8.6, 0.6, 3.8], [0, 0, 0], 'dark'], [[3, 3.4, 3.4], [-2.6, 2.55, 0], 'body'], [[3, 3.4, 3.4], [2.6, 2.55, 0], 'body'], [[2, 2.3, 2.3], [0, 2.55, 0], 'glow', undefined, 'core']],
   generator: [[[4, 1, 4], [0, 0.5, 0], 'dark'], [[2.4, 4, 2.4], [0, 2.8, 0], 'body'], [[2, 1.8, 2], [0, 5.7, 0], 'glow', undefined, 'core']],
   spitter: [[[3.2, 1.1, 3.2], [0, 0.3, 0], 'accent'], [[1, 2.2, 1], [0, 1.7, 0], 'dark'], [[1.5, 1.5, 2], [0, 3, 0], 'body', TURNS], [[1.3, 1.3, 1.8], [0, 3, -1.7], 'body', LIFTS], beadAt(3, -1.9, LIFTS)],
   eggsac: [[[5.6, 0.9, 5.6], [0, 0.2, 0], 'accent'], [[3, 3.4, 3], [0, 2.2, 0], 'body'], beadAt(3.9, 0)],
@@ -1965,7 +1967,7 @@ const DESIGNS = {
   organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], organbay: [WARSHIP_PARTS.organbay], fork: [forkPlan], anvil: [anvilPlan], // the Organ's
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   devilfish: [() => devilfishPlan()], rayhorn: [WARSHIP_PARTS.rayhorn], raywing: [WARSHIP_PARTS.raywing], raytail: [WARSHIP_PARTS.raytail], // the Devilfish's
-  generator: [generatorDesign], airfield: DESIGNS_OF_AIRFIELD.map(airfieldDesign), flak: [flakDesign], hive: [hiveDesign],
+  generator: [generatorDesign], reactor: [() => defence('reactor', 'reactor')], airfield: DESIGNS_OF_AIRFIELD.map(airfieldDesign), flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],
   battery: [batteryDesign], fieldgun: [fieldGunDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], rocketcarrier: [rocketCarrierDesign], repairrig: [repairRigDesign], smokegun: [smokeGunDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],

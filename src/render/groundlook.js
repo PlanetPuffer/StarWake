@@ -15,7 +15,7 @@ import { SHELL_FILL, shellPaints } from './shellcoat.js';
 export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, flesh: 0.095 });
 /** By the kit's slot, which floor it is held to; the rest (its lights, its bores) are given none. */
 export const FLOORED = Object.freeze({ body: 'body', accent: 'accent', patch: 'patch', flesh: 'flesh', dark: 'dark', metal: 'dark', mark: 'accent', bar: 'patch' });
-const DOME_VEIN = 0x8fd4ff; // a shield generator burns its dome's pale blue, whoever holds it
+const DOME_VEIN = 0x8fd4ff; // a shield generator burns its dome's pale blue, whoever holds it, and a yard's reactor the same
 const MENDS = Object.freeze({ fire: 0xa8ffd8, vein: 0x48d2a2 }); // a repair rig's torches and charges, the same whoever's: mint, since a pale blue sinks into the Compact's own
 
 const share = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -38,7 +38,7 @@ export function groundPaints(palette, id) {
     metal: c(palette.metal ?? palette.dark),
     flesh: concrete, // the kit's flesh slot is poured concrete on a defence
     fire: c(id === 'repairrig' ? MENDS.fire : palette.fire ?? 0xff5c12),
-    vein: c(id === 'repairrig' ? MENDS.vein : id === 'smokegun' ? palette.fire ?? 0xff5c12 : id === 'generator' || id === 'bowl' ? DOME_VEIN : palette.glow),
+    vein: c(id === 'repairrig' ? MENDS.vein : id === 'smokegun' ? palette.fire ?? 0xff5c12 : id === 'generator' || id === 'bowl' || id === 'reactor' ? DOME_VEIN : palette.glow),
     lamp: c(0xffdba0),
   };
 }
@@ -79,6 +79,7 @@ const LIGHTS = {
   radar: { lamp: (l) => 0.5 + 2 * l },
   generator: { vein: (l) => 2.4 + 3 * l },
   bowl: { vein: (l) => 2.4 + 3 * l },
+  reactor: { vein: (l, charge, time) => 2.6 + 0.35 * Math.sin(time * 2.3) + 3 * l, lamp: () => 1 },
 };
 
 const GIVEN = new Set(['body', 'accent', 'patch', 'dark', 'metal', MOUNT.body, MOUNT.patch, MOUNT.accent]); // the paints a vehicle gives off some of as light

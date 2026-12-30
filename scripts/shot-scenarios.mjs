@@ -4860,6 +4860,25 @@ export const SCENARIOS = {
       ];
     },
   },
+  'shore-fights': {
+    describe: "the fights on the Breaking Shore (`--seed` lays it out): a yard from inland and from over the sea, its reactor and a gun on its hull's back close by, a wave on its way in, and the yard broken; `BARE=1`: without the HUD",
+    steps({ side, sector, seed }) {
+      const at = (x, y, z) => `sim.yards.list[0].e.flight.position.clone().add(new V(${x}, ${y}, ${z}))`, gun = (i, x, y, z) => `sim.yards.list[0].guns[${i}].flight.position.clone().add(new V(${x}, ${y}, ${z}))`, look = onShore;
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 8), ...invincible,
+        { call: `(() => { starwake.loop.setPaused(true); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} starwake.rogueSpace(${seed ?? 3}, { leg: 'surface', sector: ${sector ?? 8} }); starwake.loop.setPaused(true); return starwake.sim.yards ? 'ok' : 'FAIL: no yards'; })()` }, { settle: 1 },
+        look(at(-330, 150, 170), at(80, 40, 0)), { shot: 'yard', say: 'A yard from inland' },
+        look(at(560, 330, 150), at(60, 60, 0)), { shot: 'sea', say: 'From over the sea' },
+        look(at(-95, 34, 70), at(0, 4, 0)), { shot: 'reactor', say: 'Its reactor' },
+        look(gun(0, 60, 26, 60), gun(0, 0, 0, 0)), { shot: 'gun', say: 'A gun on her back' },
+        { call: `(() => { const sim = starwake.sim; for (let i = 0; i < 400 && !sim.shoreWaves.coming; i++) starwake.advance(0.1); return sim.shoreWaves.coming ? 'ok' : 'FAIL: none came'; })()` },
+        look('sim.enemies.find((e) => e.onStrip).flight.position.clone().addScaledVector(sim.enemies.find((e) => e.onStrip).flight.velocity.clone().normalize(), 150).add(new V(30, 26, 0))', 'sim.enemies.find((e) => e.onStrip).flight.position.clone()'), { shot: 'wave', say: 'A wave on its way in' },
+        { call: `(() => { const sim = starwake.sim, { e } = sim.yards.list[0], V = e.flight.position.constructor, f = sim.player.flight; f.position.set(0, 700, 0); sim.projectiles.spawn({ pos: e.flight.position.clone().setY(e.flight.position.y + e.radius + 5), vel: new V(0, -420, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 }); for (let i = 0; i < 90; i++) { f.position.set(0, 700, 0); starwake.advance(0.1); } return e.alive ? 'FAIL: it stands' : 'ok'; })()` },
+        look(at(-250, 130, 250), at(110, 60, 0)), { shot: 'broken', say: 'The yard broken' },
+        look(at(190, 190, 260), at(190, 110, 0)), { shot: 'hung', say: 'What hangs off her back' },
+      ];
+    },
+  },
   'rogue-gangs': {
     describe: 'the rogues at work in their space (`--seed` lays it out): cutters close by, the tugs with their ring, the crane over the hauler, a carrier with its plate, the seat, and the cutters once stirred; `BARE=1`: without the HUD',
     steps({ side, sector, seed }) {

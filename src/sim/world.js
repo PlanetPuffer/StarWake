@@ -111,7 +111,7 @@ import { createCityTraffic } from './citytraffic.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { makeSolid, obstacleHit, solidGap, solidOut } from './solids.js';
 import { LOOSE } from '../gen/roguesolids.js';
-import { asSited } from '../gen/shore.js';
+import { MOUNT } from '../gen/shore.js';
 import { createRing, heldBy } from '../gen/roguework.js';
 import { eachMet, shotChunks } from './broadphase.js';
 import { BLADES } from './ironmawfight.js';
@@ -234,6 +234,8 @@ import { LEVEL as WATCH_LEVEL, ROAD, STANDS, THORNS, TOUGH as WATCH_TOUGH, creat
 import { LAYS, SLUG, NAMES as GUARD, PILOT as OLD_GUARD, SHIP as GUARD_SHIP, createPost, kitAt, postTakes, postTurns, shipOf as guardShip } from './oldguard.js';
 import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
 import { createGangs } from './roguegangs.js';
+import { createYards, hidden } from './yards.js';
+import { createShoreWaves } from './shorewaves.js';
 import { DRAWN_RADIUS, tankerSolids } from '../gen/shipkit/freighters.js';
 import { createWreckCrews } from './wreckcrews.js';
 import { gateMends } from './litgate.js';
@@ -301,7 +303,7 @@ export const EVENT_TYPES = [
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeSpin', 'bladeThrow', 'bladeHit', 'bowOpen', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'contact', 'sawRev',
-  'closeCall', 'wreckGunWakes', 'grazerRise', 'wardenRises', 'wardenLamps', 'airfieldScramble', 'airfieldLaunch', 'airfieldRun', 'airfieldBurst', 'pieceOff',
+  'closeCall', 'wreckGunWakes', 'grazerRise', 'wardenRises', 'wardenLamps', 'airfieldScramble', 'airfieldLaunch', 'airfieldRun', 'airfieldBurst', 'yardDown', 'pieceOff',
   'traffic', // a city's: what a shot or your ship did to one of its craft (citytraffic.js)
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'boltTell', 'bolt', 'tooDeep', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'dropshipDown', 'landerShield', 'landerTorn', 'legTorn', 'crawlerTorn', 'stalkerBail', 'stalkerJets', 'stalkerCrouch', 'stalkerLeap', 'stalkerLand', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -356,7 +358,7 @@ export const POINTS = Object.freeze({
   dart: 100, strafer: 150, grazer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, warden: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
   carrier: 2000, droneswarm: 0, commanddrone: 800, flagdrone: 1600, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, devilfish: 3000, rayhorn: 200, raywing: 200, raytail: 200, greatgate: 4000, gatebow: 250, gategun: 200, gatehood: 100, gatehorn: 250, gatepetal: 50, gateeye: 0, gateheart: 0,
-  generator: 300, airfield: 300, flak: 250, hive: 350,
+  generator: 300, airfield: 300, reactor: 600, flak: 250, hive: 350, // (a yard's reactor, one of two or three, stands for two of the usual targets)
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, fieldgun: 275, repairrig: 300, smokegun: 275,
@@ -903,7 +905,8 @@ export function createSim({
   const groundRng = surface && sector && !attack && !front ? createRng(seed).fork('ground') : null;
   const home = Boolean(groundRng) && surface.biome === 'alien' && homeGround(sector.territory ?? null, ship.side); // a Bloom pilot's own ground (see landingforce.js)
   const overCloud = surface?.biome === GAS; // over a gas giant: its works carry what stands on the ground elsewhere (see gasgiant.js)
-  const ground = home ? { roles: Array(NESTS).fill('hive'), mimics: 0 } : groundRng ? groundRoles(groundRng) : null;
+  const overShore = surface?.biome === SHORE; // the Breaking Shore: its yards are its targets (see yards.js)
+  const ground = home ? { roles: Array(NESTS).fill('hive'), mimics: 0 } : groundRng ? overShore ? { roles: [], mimics: 0 } : groundRoles(groundRng) : null;
   const surfacePlan = onBase ? BASE_PLAN : surface ? front ? withoutShaping(planSurface(seed, surface.biome, surface.ground ?? null)) : planSurface(seed, surface.biome, surface.ground ?? null) : null;
   const shore = surfacePlan?.shore ?? null; // the Breaking Shore's hulls and all that stands about them (see gen/shore.js)
   const field = front && planBattlefield(seed, createTerrain(surfacePlan).heightAt, { walker: Boolean(front.walker) && curve >= WAR_WALKER.from, crawler: curve >= CRAWLER.from, land: surfacePlan });
@@ -915,8 +918,8 @@ export function createSim({
   // An airfield in place of one of its generators (see gen/airfieldplan.js); `surface.airfield`: one wherever it fits (true) or none (false), for the tests and tools.
   const fielded = !ground || home || surface.airfield === false || !AIRFIELD_BIOMES.includes(surface.biome) || bloomHeld(sector.territory ?? null) ? null
     : planFieldSites(createTerrain(surfacePlan), seed, siting, surface.airfield === true);
-  const open = fielded ?? (!ground || districts.length || overCloud ? null
-    : home ? { sites: planSites(createTerrain(surfacePlan), seed, siting), convoy: null } : planConvoySites(shore ? asSited(createTerrain(surfacePlan), shore) : createTerrain(surfacePlan), seed, siting));
+  const open = fielded ?? (!ground || districts.length || overCloud || overShore ? null
+    : home ? { sites: planSites(createTerrain(surfacePlan), seed, siting), convoy: null } : planConvoySites(createTerrain(surfacePlan), seed, siting));
   const shown = surface && bare && surface.airfield ? planAirfield(createTerrain(surfacePlan), seed, { sites: [], start: { x: 0, z: 0 } }) : null; // (the encounters show asks for one on a bare ground)
   const sites = open?.sites ?? (shown ? [shown] : []);
   const convoyPlan = (districts.length ? city.convoy : open?.convoy) ?? null;
@@ -1458,6 +1461,8 @@ export function createSim({
     dive: cloud === null ? null : createDive(), // …and how deep you are in its cloud, and how long (see stepDive)
     walker: null,       // on a surface, its great walker if it has one (see walkerfight.js)
     airfield: null,     // on a surface in a run, its airfield if it has one (see airfield.js)
+    yards: null,        // on the Breaking Shore, its yards (see yards.js)…
+    shoreWaves: null,   // …and how the rogues come to them (see shorewaves.js)
     diver: null,        // …or on an ocean its diving warship (see diverfight.js)
     fort: null,         // …or over a city, lava or a gas giant its sky fortress (see fortfight.js)
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
@@ -2590,6 +2595,7 @@ export function createSim({
     for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false, guard: true });
     targets.push(...placeDistricts(r));
     if (gasWorks) targets.push(...placeOnWorks(r));
+    if (shore) targets.push(...placeYards());
     placeStructures();
     if (convoyPlan) targets.push(...placeConvoy(convoyPlan));
     const spots = groundSpots(r, ground.mimics);
@@ -2611,6 +2617,25 @@ export function createSim({
       gasWorks.stand(e, i, seat, r.range(0, Math.PI * 2), e.plan.foot - GROUND_SINK);
       return guard ? [] : [e];
     });
+  }
+
+  /** On the Breaking Shore: its yards' reactors (returned) and the guns they feed (see yards.js), and the ways its waves come in by (see shorewaves.js). */
+  function placeYards() {
+    const draws = createRng(seed).fork('yards'), look = () => draws.int(0, 0xffffffff);
+    sim.yards = createYards({
+      sim, solids: obstacleGrid, emit, rng: draws, drop: (g) => destroy(g, null),
+      reactor({ at: [x, , z] }, hull) {
+        const e = sim.spawnGround('reactor', x, z, look(), { required: true, yaw: Math.PI / 2 });
+        e.dmg.hull = e.dmg.hullMax = hull * sim.difficulty.hull;
+        return e;
+      },
+      gun: (role, { pos: [x, y, z] }, navy) => sim.spawnGround(role, x, z, look(), { objective: false, guard: true, floor: y + MOUNT + GROUND_SINK, paint: { ...DEFENCE_PAINTS[navy] } }),
+    }, shore.yards, curve);
+    sim.shoreWaves = createShoreWaves({
+      sim, edge: shore.edge, hidden: (from, to) => hidden(obstacleGrid, from, to), room: () => fieldMax - freeEnemies(), packOf, say: saySpace, rng: draws,
+      ship: (role, at, facing, seen) => addEnemy(role, at, facing, seen, { side: 'rogue', draws }),
+    }, shore.comes, curve);
+    return sim.yards.list.map((yard) => yard.e);
   }
 
   /** The airfield of `site`, and what sends its fighters up; its target (see airfield.js). */
@@ -2678,7 +2703,7 @@ export function createSim({
     const air = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null, ship.side).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
-    grazes = curve >= GRAZERS_FROM && surface.biome !== 'city' && !overCloud && !home && !bloomHeld(sector.territory);
+    grazes = curve >= GRAZERS_FROM && surface.biome !== 'city' && !overCloud && !overShore && !home && !bloomHeld(sector.territory);
     sim.spawnTimer = ARRIVE_TIME;
   }
 
@@ -3299,7 +3324,7 @@ export function createSim({
       if (Math.hypot(x, z) > TARGET_FIELD || Math.hypot(x - startPoint.x, z - startPoint.z) < TARGET_CLEAR) continue;
       if (terrain.liquidAt(x, z) || terrain.normalAt(x, z, normal).y < TARGET_LEVEL) continue;
       if (spots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < TARGET_SPREAD)) continue;
-      if (sites.some((s) => s.clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + SITE_SPREAD)) || !levelFootprint(x, z) || (shore && !shore.open(x, z, SPOT_CLEAR))) continue;
+      if (sites.some((s) => s.clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + SITE_SPREAD)) || !levelFootprint(x, z)) continue;
       if (sim.clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + SPOT_CLEAR)) continue;
       spots.push([x, z]);
     }
@@ -6191,6 +6216,7 @@ export function createSim({
     emit({ type: 'despawn', id: ship.id });
     for (const dome of sim.domes) powerLost(dome, ship.id); // its line goes dark; its dome falls with its last (see stepDomes)
     if (ship.role === 'airfield') sim.airfield.fell();
+    if (ship.role === 'reactor') sim.yards?.fell(ship);
     if (ship.objective && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
@@ -12600,6 +12626,8 @@ export function createSim({
       sim.spawnTimer = rng.range(...SURFACE_GAP);
       return;
     }
+    const lastOnes = sim.shoreWaves?.sendLast(sim.objective.left, sim.objective.total) ?? 0;
+    if (lastOnes) return void directNext(lastOnes); // the shore's last wave, in place of as many groups
     nextFlier ??= asGrazers(pickRole(rng, fliers), grazerRng);
     const turns = nextFlier === 'grazer' ? 2 : 1; // a pair stands for two groups of one
     const field = sim.airfield;
@@ -12608,11 +12636,12 @@ export function createSim({
       return void directNext(turns);
     }
     if (nextFlier === 'gunboat' && sentried) return void directNext(1); // its turn passes empty
-    if (fieldMax - freeEnemies() - (field?.coming ?? 0) < roomFor(nextFlier, packOf(nextFlier))) return;
+    if (fieldMax - freeEnemies() - ((field ?? sim.shoreWaves)?.coming ?? 0) < roomFor(nextFlier, packOf(nextFlier))) return;
     if (field && FIELD_ROLES.includes(nextFlier)) { // from its strip or, with none left there, not at all
       field.send(nextFlier, packOf(nextFlier));
       return void directNext(turns);
     }
+    if (sim.shoreWaves) return void (sim.shoreWaves.send(nextFlier, packOf(nextFlier)) && directNext(turns));
     if (sim.spawnGroup(nextFlier).length === 0) { // no clear spot this step; no ground for a pair of grazers: a strafer, as the draw said
       if (nextFlier === 'grazer') nextFlier = 'strafer';
       return;
@@ -13710,7 +13739,7 @@ export function createSim({
     if (sim.boss?.ai?.grip?.held) reeled.add(sim.boss.ai.grip.held); // a prison barge's beam (bargefight.js)
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
-    const crew = sim.capitals.length > 0 || sim.boss?.deck || sim.waveCruiser || sim.airfield || sim.fort ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step (a list of its own over a fortress too: it launches in mid-step)
+    const crew = sim.capitals.length > 0 || sim.boss?.deck || sim.waveCruiser || sim.airfield || sim.shoreWaves || sim.fort ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step (a list of its own over a fortress too: it launches in mid-step)
     const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.satBerth && !(e.stun > 0) ? rivalSat.controls(e) : e.lift ? liftControls(e) : (e.gang && sim.gangs.controls(e)) || shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt * (e.ai?.haste ?? 1), e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
@@ -13772,6 +13801,8 @@ export function createSim({
     stepFreighters(dt);
     mini()?.step(dt);
     sim.airfield?.step(dt);
+    sim.yards?.step(dt);
+    sim.shoreWaves?.step(dt);
     if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
     for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, terrain, GROUND_SINK, dt);
     stepDecoy(dt);

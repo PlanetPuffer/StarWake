@@ -7,7 +7,7 @@ import { broodRoom } from './broodshop.js';
 import { BOUGHT, SEEDS, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, ROGUE_SPACE, environmentOf, planSector, seedFor } from '../gen/scene.js';
-import { GAS } from '../gen/terrain.js';
+import { GAS, SHORE } from '../gen/terrain.js';
 import { GIVEN_SHIP, SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { PLAYABLE_SIDES, SIDE_IDS, SIM_SIDES, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
@@ -608,9 +608,10 @@ export const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES
  * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
  * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
  * of its creatures in a city or over a gas giant, which have nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
- * they are (so there they sum to less than 1; over a gas giant, with no hills to break a heavy ship's sight, darts take their room).
+ * they are, and on the Breaking Shore only what the rogues fly (so there they sum to less than 1; over a gas giant, with no hills to break a heavy ship's sight, darts take their room).
  */
 export function surfaceMix(s, environment, biome, territory = null, you = null) {
+  if (biome === SHORE) return roleMix(s, 'rogue');
   const mix = (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
     .filter(([role]) => (biome !== 'city' && biome !== GAS && you !== 'bloom') || !CREATURE_ROLES.has(role));
   if (biome !== GAS) return mix;

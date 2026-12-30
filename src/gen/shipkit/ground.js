@@ -3,6 +3,7 @@
 // in its bowl); the pop-up gun and the flak battery are in groundguns.js, the rocket carrier and the repair rig in groundcrew.js. Each stands on a poured footing and turns,
 // lifts, opens or charges as the game has it do (docs/superpowers/specs/2026-12-25-ground-defences-design.md). A convoy's
 // vehicles stand among them (convoy.js).
+import { REACTOR } from './reactor.js';
 import { MIDDLE } from '../airfieldplan.js';
 import { FIELD_UNIT, drawFalls, drawField } from './airfield.js';
 import { CREATURES } from './bloomground.js';
@@ -469,6 +470,7 @@ export const GROUND = Object.freeze({
   radar: { foot: 1.0, reach: 5.905, rest: 0, guns: [], draw: (k) => { radarBase(k); part(k, (s) => ({ turn: [0, s.turn ?? 0, 0] }), () => radarDish(k)); } },
   generator: { foot: 2.2, reach: 4.779, rest: 0, guns: [], spins: true,
     draw: (k) => { pylonBase(k); into(k, [0, 5.55, 0], ONE, () => part(k, (s) => ({ turn: [0, s.turn ?? 0, 0] }), () => core(0.86)(k))); } },
+  reactor: REACTOR,
   bowl: { foot: 1.6, reach: 3.45, rest: 0, guns: [], spins: true,
     draw: (k) => {
       bowlBase(k);

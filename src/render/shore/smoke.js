@@ -6,7 +6,7 @@ import { LIGHT_GLSL } from './light.js';
 
 const PUFFS = 7, LIFE = 26, RISE = 7, WIND = 9; // of each chimney; how long one lasts, how fast it rises and how fast the wind takes it
 
-/** `smokes`: [x, y, z, size] each, the wind along the unit way [x, z]. `object`, `update(time, camera)`. `uniforms` as buildShoreGround's. */
+/** `smokes`: [x, y, z, size] each, and `since()`, the time it burns from, if not always; the wind along the unit way [x, z]. `object`, `update(time, camera)`. `uniforms` as buildShoreGround's. */
 export function createShoreSmoke(smokes, [wx, wz], uniforms) {
   const quad = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(), count = smokes.length * PUFFS;
   g.index = quad.index;
@@ -65,7 +65,7 @@ void main() {
       for (let i = 0; i < count; i++) {
         const p = puffs[i];
         at.setXYZW(i, p.x, p.y, p.z, p.from[3] * (9 + 62 * p.age));
-        look.setXY(i, p.seed, 0.34 * Math.min(1, p.age * 8) * (1 - p.age));
+        look.setXY(i, p.seed, (p.from[4]?.() ?? -Infinity) > time - p.age * LIFE ? 0 : 0.34 * Math.min(1, p.age * 8) * (1 - p.age));
       }
       at.needsUpdate = look.needsUpdate = true;
     },
