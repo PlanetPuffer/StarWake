@@ -14,11 +14,11 @@ export const ESCORT = Object.freeze({ leads: Object.freeze({ strafer: 4, frigate
 /** What an escort's shots do, of what another's of theirs do: whoever goes for a dropship has all of its escort on them at once. They fire in bursts, as the raiders over the planet do. */
 export const ESCORT_FIRE = 0.6;
 /** …and how much hull and shield they have, of another's. */
-export const ESCORT_HULL = 0.5;
+export const ESCORT_HULL = 0.75;
 /** They fly this far off its side, a rank's ships so far apart, and that much over it, one that is slower than it comes in (`glides`, units a second) so many s of the difference ahead; go for whoever comes within `reach` of it; and are sent only while it has this share of its glide at most behind it. */
 export const BESIDE = Object.freeze({ off: 35, apart: 18, over: 14, glides: 72, ahead: 3.5, reach: 460, early: 0.5 });
 /** The heavy ones go for the base itself this many times as often as the mix has them: never two alike running brings them more, and one of them drops its whole load where a pack of darts is shot down first. */
-export const HEAVY_RAIDS = 0.4;
+export const HEAVY_RAIDS = 0.85;
 const LEAST = 0.5; // the wait for the next lot is cut to this at the least: the rest is carried on
 
 /** What one of a role weighs here, a dart being 1: the heavy ones more than in a wave (run.js WAVE_WEIGHT), for over the town they last, and fire all the while. */
