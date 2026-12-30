@@ -23,8 +23,8 @@ export const BELLS_MOST = 36;
  * What a hit by the base takes of a pod and of a soldier, of its damage (as baseguns.js BASE_FIRE and SPOTTED_FIRE are for a navy's armour): by a gun of it, by one on whom you have
  * hit, by a ship of its own. So that a raid of them is as hard as a navy's (tests/tools/basefight.mjs --by bloom).
  */
-export const POD_ARMOUR = Object.freeze({ gun: 0.05, spotted: 0.35, ship: 0.05 });
-export const BELL_ARMOUR = Object.freeze({ gun: 0.05, spotted: 0.35, ship: 0.05 });
+export const POD_ARMOUR = Object.freeze({ gun: 0.12, spotted: 0.2, ship: 0.05 });
+export const BELL_ARMOUR = Object.freeze({ gun: 0.003, spotted: 0.1, ship: 0.003 });
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
 const UP = new Vector3(0, 1, 0), _was = new Vector3();
@@ -45,11 +45,12 @@ export function placeFor(rng, side, taken = [], shut = () => false) {
 }
 
 /**
- * The pods of the Bloom's attack, in the waves of `list`, `each` soldiers in one; `drives`: the base's ground (basevehicles.js baseGround). `world`: `{ sim, emit, pod(at, turn) (one made), soldier (packs.js), arms, open, under(at, reach, harm) (what is hit where one comes down), burst(dome, at, damage), gone(ship) }`.
+ * The pods of the Bloom's attack, in the waves of `list`, `each` soldiers in one; `stout`: how many times their usual hulls they have; `drives`: the base's ground (basevehicles.js baseGround). `world`: `{ sim, emit, pod(at, turn) (one made), soldier (packs.js), arms, open, under(at, reach, harm) (what is hit where one comes down), burst(dome, at, damage), gone(ship) }`.
  */
-export function createBasePods(world, { list, each, drives, seed, rng: draws }) {
+export function createBasePods(world, { list, each, stout = 1, drives, seed, rng: draws }) {
   const { sim, emit } = world, rng = draws.fork('pods'), landings = [], total = list.flat().length;
-  const force = createPacks({ sim, soldier: world.soldier, arms: world.arms, clear: world.open }, { ground: drives, rng: draws.fork('packs') }), { packs, list: soldiers } = force;
+  const stoutened = (ship) => { ship.dmg.hull = ship.dmg.hullMax *= stout; return ship; };
+  const force = createPacks({ sim, soldier: (...at) => stoutened(world.soldier(...at)), arms: world.arms, clear: world.open }, { ground: drives, rng: draws.fork('packs') }), { packs, list: soldiers } = force;
   let left = shuffled(rng, [...SIDES]), next = null;
 
   const domeOver = (x, z) => sim.domes.some((d) => d.yours && d.up && hypot2(x - d.center.x, z - d.center.z) < d.radius + POD_LANDS.half);
@@ -76,7 +77,7 @@ export function createBasePods(world, { list, each, drives, seed, rng: draws }) 
     const lean = rng.range(...POD_FALL.lean), away = Math.atan2(spot.x, spot.z) + rng.range(-1.1, 1.1), from = new Vector3(Math.sin(lean) * Math.sin(away), Math.cos(lean), Math.sin(lean) * Math.cos(away));
     const at = new Vector3(spot.x, sim.terrain.surfaceAt(spot.x, spot.z), spot.z), turn = new Quaternion().setFromUnitVectors(UP, from).multiply(new Quaternion().setFromAxisAngle(UP, rng.range(0, 2 * Math.PI)));
     const k = { n: landings.length, wave: w, i: landings.filter((o) => o.wave === w).length, on: LANDINGS.find(({ id }) => id === WAYS[spot.w].from), spot, w: spot.w, at, from, turn, ship: null, phase: 'far', t: 0, inside: each, out: false, pack: null };
-    k.ship = world.pod(fall(k, POD_TIME.far + POD_TIME.falls, new Vector3()), turn);
+    k.ship = stoutened(world.pod(fall(k, POD_TIME.far + POD_TIME.falls, new Vector3()), turn));
     k.ship.hidden = true; // (no gun reaches so high, and nobody is told to try)
     k.at.y += k.ship.plan.foot;
     landings.push(k);

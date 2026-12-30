@@ -569,7 +569,7 @@ export const ROLE_STATS = {
   hive: HIVE_STATS,
   eggsac: HIVE_STATS,
   shellpod: { class: 'creature', moored: true, hull: 240, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // the Bloom's, that falls on your base and opens there, held as basepods.js has it…
-  bell: { class: 'creature', moored: true, hull: 40, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // …and a soldier out of one, which packs.js moves and fires for
+  bell: { class: 'creature', moored: true, hull: 60, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // …and a soldier out of one, which packs.js moves and fires for
   marker: { class: 'structure', moored: true, blast: 0.5, hull: MARKER_HULL, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // what a cruiser over your base lets down over its mark, held as that has it (cruiserabove.js); wide but light, it goes up as one of half its size (`blast`)
   // The hostile satellites stand outside the waves, `moored`: held where they stand in space, never counted toward
   // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
