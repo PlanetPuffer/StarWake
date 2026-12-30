@@ -141,19 +141,19 @@ export const SCENES = (opts) => {
       way = { a: side.clone().multiplyScalar(105 * k).addScaledVector(ring.dir, 75).add(v(0, 30, 0)), b: side.clone().multiplyScalar(70 * k).addScaledVector(ring.dir, 25).add(v(0, 16, 0)) };
       held(c.clone().addScaledVector(side, 185 * k).addScaledVector(ring.dir, 40), c);
     }, (u) => tugsAt().add(way.a.clone().lerp(way.b, u)), () => tugsAt().addScaledVector(sim.gangs.ring.dir, -30), 50),
-    pass: scene(6, () => {
+    pass: scene(4.5, () => {
       enter();
       const ring = sim.gangs.ring, d = ring.dir.clone(), side = d.clone().cross(v(0, 1, 0)).normalize(), up = side.clone().cross(d);
       for (let k = 0; k < 24; k++) {
         const out = up.clone().multiplyScalar(Math.cos(k * Math.PI / 12)).addScaledVector(side, Math.sin(k * Math.PI / 12)).multiplyScalar(76);
         const meet = ring.pos.clone().addScaledVector(d, 75).add(out);
-        way = { a: meet.clone().addScaledVector(d, 520), b: meet.clone().addScaledVector(d, -430) };
+        way = { a: meet.clone().addScaledVector(d, 480), b: meet.clone().addScaledVector(d, -240) };
         if (open(way.a, way.b, 16, 0)) return;
       }
       throw new Error('no way among the tugs');
     }, (u) => {
-      const ease = Math.min(1, Math.max(0, (u - 0.3) / 0.35));
-      glide(6, () => tugsAt().lerp(way.b, ease * ease * (3 - 2 * ease)))(u);
+      const ease = Math.min(1, Math.max(0, (u - 0.45) / 0.4));
+      glide(4.5, () => tugsAt().lerp(way.b, ease * ease * (3 - 2 * ease)))(u);
       atPeace();
     }),
     stir: scene(9, () => {
@@ -168,7 +168,7 @@ export const SCENES = (opts) => {
         sw.input.fire = t > 2;
       } else engage(e);
     }),
-    wave: scene(12, () => {
+    wave: scene(13.5, () => {
       enter();
       const wreck = at(sim.plan.litter.ships.find((s) => s.kind === 'wreck').pieces[0].pos), spot = f.position.clone().lerp(wreck, 0.3);
       for (let i = 0; i < 40 && room(spot) < 70; i++) spot.y += 15;
