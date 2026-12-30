@@ -1529,15 +1529,17 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **A base without a Garage** is attacked as before to the last bit (18 traces of Cairn, 161 in all).
 - **A frame** on High at ratio 2, six of them out in a siege: 7.2 ms over the town, beside 7.3 on the same base without a Garage. Close over the meadow behind one at its post, on High too, 11.9 to 12.5, of which 11.8 is there with none of them in the picture; on Low that view is 3.2.
 - **What was wrong before the balancing.** The enemy left them alone (its raiders took "the nearest gun", hardly ever one of them; dropships and siege guns passed them by), and a usual base fell sooner with them: they killed squads sooner, and a dropship with no squad goes for the tower. Both are mended above.
-- **The measured weight, not settled yet** (fire at a tenth of the first, `STOUT` 1.4, nobody flying, everything bought, seeds 101 to 124; wins of 24 at sectors 8 and 12, vehicles lost, quick repairs used):
+- **Whose doing it was** that a dropship has no squad left goes with every way to lose one: a vehicle shot, a load shot off with its deck, a stalker that burns out (whoever shot its last leg off, kept in the record as "one of the Garage's", since ids do not outlast a crossing).
+- **The measured weight** (nobody flying, everything bought, seeds 101 to 148, wins as of 24 at sectors 8 and 12, vehicles lost a fight in brackets). Their fire here is three quarters of what it was, the heavy ones' hull six tenths (`FIRE`, `AIR`, `STOUT` in `garagefight.js`):
 
-  | | none | six light | one heavy and four | three heavy |
-  |---|---|---|---|---|
-  | Siege | 11, 13 | 15, 17; 1.0 lost, 2.1 quick | 15, 16; 0.5, 1.7 | 15, 14; 0.1, 0.3 |
-  | Assault | 22, 20 | 23, 19; 0.5, 1.2 | 24, 23; 0.3, 1.2 | 21, 23; 0.1, 0.2 |
+  | | none | empty Garage | six light | one heavy and four | three heavy |
+  |---|---|---|---|---|---|
+  | Siege | 11, 12 | 13, 13.5 | 16.5, 18 (1.4) | 15, 15 (0.8) | 13, 14 (0.3) |
+  | Assault | 21, 18.5 | | 21.5, 21.5 (0.8) | 21.5, 19 (0.5) | 21.5, 20.5 (0.2) |
 
-  Sieges are over the owner's 14 and assaults over his 20 with some loads, by about what chance moves 24 fights. A weak pilot over the usual base at sector 8 wins 18 assaults and 12 sieges without them, 22 and 18, 22 and 20, 22 and 17 with them. With nobody flying the usual base is lost with them as without, no sooner than chance has it.
-- **Skipped or left** (`src/sim/garagealone.js`) they count as guards by their levels, a heavy one double, and two of them are worn by each squad: 1.7, 1.5 and 0.4 lost in a siege at sector 8. The message names wrecks apart from what the yard mends (`3 BROKEN · 1 VEHICLE LOST`).
+  **Six light ones are still too strong in a siege** (the owner's 10 to 14 of 24): their hull is what is left to settle (`STOUT.light`, 1.25 here; at 1, with the full fire, 13.5 and 13.5, but 2.3 of them lost). A weak pilot over the usual base at sector 8 wins 20 assaults and 12 sieges of 24 without them, 24 and 18 with six light ones. With nobody flying the usual base is lost with them as without, no sooner: after 209, 212 and 194 s at sectors 5, 8 and 12 without, 219, 213 and 206 with six light, 218, 216 and 204, 220, 215 and 203 with the heavy loads.
+- **The tower's fall** wrecks those that stood ready as the attack began, never one that waited in the store.
+- **Skipped or left** (`src/sim/garagealone.js`) they count as guards by their levels, a heavy one double, and two of them are worn by each squad, a heavy one twice as likely as a light one. As many are lost so as in the flown fights, within a quarter (`tests/garagealone.test.js` holds it): what the tower's fall breaks is left out on both sides, as no skipped attack fells it. The message names wrecks apart from what the yard mends (`3 BROKEN · 1 VEHICLE LOST`).
 - **"Everything bought"** in the base's limits is `EVERYTHING` (`tests/basefightkit.js`): with six light vehicles; the numbers are as they were.
 
 ### Row 22: a pilot of no side is hired (hired-fronts)

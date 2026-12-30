@@ -8,6 +8,7 @@ import { beginBoth, settleBoth } from '../src/sim/baseboth.js';
 import { brokenIn, garageBegins, garageLine } from '../src/sim/base.js';
 import { afterSquads, vehiclesGuard } from '../src/sim/garagealone.js';
 import { BASES, baseSim, withLoad } from './basefightkit.js';
+import { skippedAt } from './basepacekit.js';
 import { DT, controls } from './simkit.js';
 
 const base = withLoad(BASES.tenth, 'light'), skips = (b, size, more = {}) => Array.from({ length: 300 }, (_, i) => settleAlone(b, { by: 'hegemony', kind: 'ground', size, seed: i + 1, posts: null, force: forceAt(8, size), drops: drops(8, size), ...more }));
@@ -53,9 +54,14 @@ test('the bay mends them as they come in, while the Garage stands', () => {
   assert.ok(base.lots[GARAGE.id].bay === 3);
 });
 
-test('a skipped siege costs one or two of six light ones, and now and then a heavy one; a skipped assault fewer', () => {
-  const lost = (load, size) => mean(skips(withLoad(BASES.full, load), size).map((r) => r.wrecks ?? 0));
-  assert.ok(lost('light', 'siege') > 1 && lost('light', 'siege') < 2.2);
-  assert.ok(lost('heavy', 'siege') > 0.1 && lost('heavy', 'siege') < 0.8);
-  for (const load of ['light', 'heavy']) assert.ok(lost(load, 'assault') < lost(load, 'siege'), load);
+/**
+ * How many of each load are lost in a fight flown to its end with nobody firing, what the tower's fall breaks left out (no skipped attack fells it), the mean of sectors 8 and 12:
+ * `node tests/tools/basefight.mjs --hands away --bases full --sectors 8,12 --seeds 101-148 --sizes assault,siege --plus garage:light,garage:mixed,garage:heavy`, its `lost`.
+ */
+const FLOWN = { light: { assault: 0.8, siege: 1.44 }, mixed: { assault: 0.52, siege: 0.85 }, heavy: { assault: 0.2, siege: 0.34 } };
+test('a skipped attack costs as many vehicles as one that is flown, within a quarter, or a tenth of one', () => {
+  for (const [load, by] of Object.entries(FLOWN)) for (const [size, flown] of Object.entries(by)) {
+    const { wrecks: lost } = skippedAt(withLoad(BASES.full, load), 8, size, 2000, { kind: 'ground' });
+    assert.ok(Math.abs(lost - flown) <= Math.max(0.1, flown / 4), `${load}, ${size}: ${lost.toFixed(2)} skipped, ${flown} flown`);
+  }
 });

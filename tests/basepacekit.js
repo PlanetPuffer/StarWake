@@ -126,11 +126,11 @@ export function worthOf({ side, base, length: [from, to], runs, go = false, seed
   return out;
 }
 
-/** One attack of `size` at sector `s` skipped `n` times by `base`: things broken and what fixing them costs, on average; `by` the rule; the most it could; `wrecks` of its vehicles, on average. */
-export function skippedAt(base, s, size, n = 400) {
+/** One attack of `size` at sector `s` skipped `n` times by `base`: things broken and what fixing them costs, on average; `by` the rule; the most it could; `wrecks` of its vehicles, on average. `more`: of the fight, fixed (its `kind`). */
+export function skippedAt(base, s, size, n = 400, more = {}) {
   let broken = 0, fixing = 0, most = 0, wrecks = 0;
   for (let i = 0; i < n; i++) {
-    const { fight } = attackCard({ seed: i, k: s, curve: s, by: 'compact' }), after = settleAlone(base, { ...fight, size, drops: drops(s, size), force: forceAt(s, size) }), { cost } = fixAll(after.base);
+    const { fight } = attackCard({ seed: i, k: s, curve: s, by: 'compact' }), after = settleAlone(base, { ...fight, ...more, size, drops: drops(s, size), force: forceAt(s, size) }), { cost } = fixAll(after.base);
     broken += after.broken / n;
     wrecks += (after.wrecks ?? 0) / n;
     fixing += cost / n;

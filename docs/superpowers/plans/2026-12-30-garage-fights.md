@@ -33,10 +33,9 @@ the average pilot:
 
 ## Left for the balance
 
-1. **The weight** (the table above is from before the balancing, the newer one is in the spec): with everything bought sieges are to be 10 to 14 of 24 and assaults 18 to 20, 20 to 22 with satellite IV. `STOUT` is the first to turn (few are lost yet), then `HARRIES`; their fire is
-   already small, and much of what they bring is what they draw off the tower. `garage:empty` measures the building by itself. Measure 48 fights a cell or more: 24 move two or three by chance.
-2. **The base's limits** with `EVERYTHING` are not run yet.
-3. A stalker crippled by a vehicle burns out with no source, so its dropship goes straight for the tower.
+1. **`STOUT.light`** (and the light ones' `FIRE`): six light in a siege are to be 12 to 13.5 of 24 over sectors 8 and 12, 14.5 at the most with any load, 1 to 2 of six lost; assaults 18 to 20, 21 at sector 8. Measure 96 fights a cell or more: 48 move one or two of 24 by chance. The newest table is in the spec.
+2. **`WEARS` in `garagealone.js`** goes with it: put the flown losses into `FLOWN` (`tests/garagealone.test.js`), turn `WEARS.light` till it holds.
+3. **The base's limits** with `EVERYTHING` on the final values, then the rest of the gates.
 4. **Close over the meadow a frame is near the limit without any vehicle:** `gpuframe --scenes garagepost` is 11.9 to 12.5 ms on High, and 11.8 with them taken out of the picture; 3.2 on Low.
 
 ## Traps
