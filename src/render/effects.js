@@ -166,6 +166,7 @@ const GILT = [new THREE.Color(1.9, 1.25, 0.4), new THREE.Color(1.5, 0.75, 0.2)];
 const SPORES = [new THREE.Color(1.8, 0.55, 1.1), new THREE.Color(0.5, 1.5, 1.2)]; // a spore call's burst
 const SAP = [new THREE.Color(1.2, 1.5, 0.9), ACID, new THREE.Color(0.25, 0.8, 0.08)]; // what of the Bloom's ground army bursts into
 const SAP_FLASH = new THREE.Color(1.1, 2.0, 0.6);
+const POD_FLASH = SAP_FLASH.clone().multiplyScalar(0.8);
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
 const STREAM_DROPS = 4; // an acid stream's droplets a step…
 const STREAM_SPREAD = 0.012; // …within this (radians) of its line
@@ -643,6 +644,14 @@ export function createEffects(scene) {
       burst(light, p, Math.round(16 + 6 * k), 45 * root, SAP, 0.6, 0.5, 1.0);
       burst(smoke, p, Math.round(6 + 4 * k), 4 * s, GREY_SMOKES, 2.4 * s, 1.6, 1.6, 0, 1.5);
       burst(smoke, p, Math.round(4 + 2 * k), 25 * root, SHARDS, 0.5 * root, 1.0, 0.4);
+    },
+    /** A pod of the Bloom's shot apart, `long` its length: no wider than the pod and gone at once, its pieces are what is seen. */
+    podBurst(p, long) {
+      light.spawn(p, 0, 0, 0, POD_FLASH, long * 1.15, 0.14, 0);
+      burst(light, p, 28, long * 0.9, SAP, long * 0.13, 0.5, 3);
+      burst(light, p, 16, long * 1.5, SAP, 0.6, 0.35, 3);
+      burst(smoke, p, 6, long * 0.3, GREY_SMOKES, long * 0.18, 0.8, 2, 0, 1.2);
+      burst(smoke, p, 12, long * 2, SHARDS, 0.8, 1.0, 0.4);
     },
     /** A rock breaking: dust, of its `stuff`'s colour, and a few sparks. */
     debris(p, radius, stuff = null) {

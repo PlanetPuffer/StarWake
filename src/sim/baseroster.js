@@ -2,10 +2,12 @@
 // has one of three jobs: a raid goes for the base itself (RAIDS), an escort flies beside a dropship on its way down and turns on whoever comes for it, and the rest go for you and your ships. More kinds
 // come, not more lots: an escort is the next lot for whoever flies, come early with its dropship, and the one after it comes when it would have (groundfliers.js beside).
 import { Vector3 } from 'three';
-import { ROLE_STATS } from './ai.js';
+import { ROLE_STATS, SHOAL_SIZE } from './ai.js';
 import { HEAVIES, RAIDER_SALVOS } from './baseraiders.js';
+import { FLYERS_FROM } from './bloomflyers.js';
 import { GLIDE_TIME } from './dropships.js';
-import { WAVE_CAP, extraGroup, packOf, roleMix } from './run.js';
+import { SIDE_IDS } from './sides.js';
+import { SKIMMER_SHOAL, WAVE_CAP, extraGroup, packOf, roleMix } from './run.js';
 
 /** An escort is one of the `leads` that navy has at the sector, each as likely and none again till all have led one, and with it so many of one of the `mates`: one alone where a wave has a single raid at the base (`few`), for fewer come at all. */
 export const ESCORT = Object.freeze({ leads: Object.freeze(['strafer', 'frigate', 'gunboat', 'aegis', 'tether']), mates: Object.freeze({ dart: 2, strafer: 1 }) });
@@ -19,8 +21,23 @@ export const BESIDE = Object.freeze({ off: 35, apart: 18, over: 14, glides: 72, 
 const HEAVY_RAIDS = 0.4;
 const RAID = packOf('dart'); // the most ships a raid is
 
-/** `mix`: the roles that navy flies; `raids`: those of them that go for the base; `few`: an escort is two ships; `from`: how another left off (`kept`). */
-export function createRoster({ rng, mix, raids, few = false, from = null }) {
+/** What the Bloom flies over your base: how often each comes, and from which sector. Its shoals first; no mimic, which would be a wreck over a town. */
+const BLOOM_FLIES = Object.freeze([['skimmer', 0.3], ['leech', 0.12], ['needlefin', 0.1], ['veilwing', 0.1, 5], ['barbshell', 0.06, 5], ['striker', 0.12, FLYERS_FROM.striker], ['gunner', 0.12, FLYERS_FROM.gunner], ['shutter', 0.08, FLYERS_FROM.shutter]]);
+/** Its raids at the base itself: with each wave one ship that shoots straight, for the guns and the buildings (as basefight.js RAIDS). */
+const BLOOM_RAIDS = Object.freeze({ groups: () => 1, roles: Object.freeze(['striker', 'gunner']), jobs: Object.freeze(['gun', 'building']) });
+/** …and how long from one lot of them till the next (s): most of a raid's strength flies. */
+export const BLOOM_EVERY = Object.freeze([12, 16]);
+/** How many of them come together: its skimmers by the shoal, of any size. */
+const BLOOM_LOT = Object.freeze({ skimmer: (rng) => rng.int(...SKIMMER_SHOAL), needlefin: () => SHOAL_SIZE });
+/** A needlefin is a third of a flier, as everywhere (world.js FINS_PER_SLOT), in the room there is over your base. */
+const roomOf = (role, n) => (role === 'needlefin' ? n / 3 : n);
+/** The room fliers `ships` take over the ground… */
+export const roomTaken = (ships) => ships.reduce((n, e) => n + roomOf(e.role, 1), 0);
+/** …and what one of `role` takes in space, where there is room for half as many: a skimmer half a ship's, that they come by the shoal there too. */
+const roomAbove = (role) => (role === 'skimmer' ? 0.5 : roomOf(role, 1));
+
+/** `mix`: the roles that navy flies; `raids`: those of them that go for the base; `few`: an escort is two ships; `lots`: how many of a role come together, where that is not run.js extraGroup's; `from`: how another left off (`kept`). */
+export function createRoster({ rng, mix, raids, few = false, lots = null, from = null }) {
   const raidMix = mix.filter(([role]) => raids.includes(role)), leads = ESCORT.leads.filter((role) => mix.some(([r]) => r === role)), raidOdds = raidMix.map(([role, p]) => [role, HEAVIES[role] ? p * HEAVY_RAIDS : p]);
   let last = from?.last ?? null, led = from?.led ?? []; // `led`: who led the escorts of this round, the last one last
 
@@ -31,9 +48,18 @@ export function createRoster({ rng, mix, raids, few = false, from = null }) {
     return extraGroup(rng, left.map(([role, p]) => [role, p / all]), []);
   }
 
+  /** The next of `odds`, as many of it as come together. */
+  function drawLot(odds, fliers) {
+    const alone = lots && odds.every(([role]) => role === last || fliers.some((e) => e.alive && e.role === role)); // (of the Bloom's the same twice running, sooner than two of one at once)
+    const lot = draw(odds, fliers, alone ? [] : [last]), count = lots?.[lot.role]?.(rng);
+    return count ? { role: lot.role, count, room: roomOf(lot.role, count) } : lot;
+  }
+
   return {
     /** The next lot for `job` ('raid', 'hunt') with `fliers` up. */
-    next: (job, fliers) => draw(job === 'raid' ? raidOdds : mix, fliers, [last]),
+    next: (job, fliers) => drawLot(job === 'raid' ? raidOdds : mix, fliers),
+    /** Whether all that may go for the base are here already: the next raid waits, and the others come meanwhile. */
+    allUp: (fliers) => raidMix.every(([role]) => fliers.some((e) => e.alive && e.role === role)),
     /** …which is here now. */
     came({ role }) { last = role; },
     /** The next escort: its lead and those with it, `[{ role, count }]`. */
@@ -59,8 +85,24 @@ export function asEscort(e, power) {
   for (const k of ['hull', 'hullMax', 'shield', 'shieldMax']) e.dmg[k] *= ESCORT_HULL;
 }
 
-/** Whose ships come over your base in `by`'s attack at `sector`: the `mix` they are drawn from, whether some are sent at the base itself (`raids`), and whether some fly beside what is landed (`escorts`). The Bloom's are skimmers, for now. */
-export const fliersOf = (by, sector) => (by === 'bloom' ? { mix: [['skimmer', 1]], raids: false, escorts: false } : { mix: roleMix(sector, null, 1, { [by]: 1 }), raids: true, escorts: true });
+/**
+ * Whose ships come over your base in `by`'s attack at `sector`: the `mix` they are drawn from, whether some fly beside what is landed (`escorts`), and, where they are not as a navy's (null): the raids at the base itself (`raids`), how many come together (`lots`), how often (`every`).
+ */
+export function fliersOf(by, sector) {
+  if (by !== 'bloom') return { mix: roleMix(sector, null, 1, { [by]: 1 }), escorts: true, raids: null, lots: null, every: null };
+  const come = BLOOM_FLIES.filter(([, , from = 0]) => sector >= from), all = come.reduce((n, [, p]) => n + p, 0);
+  return { mix: come.map(([role, p]) => [role, p / all]), escorts: false, raids: BLOOM_RAIDS, lots: BLOOM_LOT, every: BLOOM_EVERY };
+}
+
+/** How much of what the Bloom flies against you in space is a navy's ships it has fused with, the rest its own. */
+const FUSED = 0.35;
+/** …and in space over it (basespace.js): the Bloom's own and, `host(role)` who built one of those, your rival's ships fused (undefined of the others); `side`: yours; `lots`, `room(role)`: how many come together, and the room one takes (none of a navy's: baseraiders.js). */
+export function raidersOf(by, sector, side = null) {
+  const { mix, lots } = fliersOf(by, sector);
+  if (by !== 'bloom') return { mix, host: () => undefined };
+  const fused = roleMix(sector), built = new Set(fused.map(([role]) => role)), rival = SIDE_IDS.find((id) => id !== side);
+  return { mix: [...mix.map(([role, p]) => [role, p * (1 - FUSED)]), ...fused.map(([role, p]) => [role, p * FUSED])], lots, room: roomAbove, host: (role) => (built.has(role) ? rival : undefined) };
+}
 
 /**
  * The escorts of an attack, one a wave, that nobody waits for: beside dropship `which(wave)` of it, from 0, or any after it where that one was through or down before. `lots`: the attack's (groundfliers.js); `most` fliers up at once, room for the raids still owed left free: whom there is none for is made up for by who is up already and has no job of its own.

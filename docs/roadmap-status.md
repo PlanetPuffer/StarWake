@@ -74,10 +74,7 @@ Check `gh pr list` and the branches first: these move fast.
 
 | Branch / PR | What | State |
 |---|---|---|
-| `shore-fights` | the Breaking Shore's fights: yards with guns on the hulls' backs, waves from both ends and the open hull, the last over the sea; as hard as other surfaces (`rogue-sector` PR 3, second half) | building |
-| `rogue-card` | rogue space on the route from sector 5, once a run: its card, the sector whole, its words, pay and difficulty measured (`rogue-sector` PR 4) | built; in review |
-| `bloom-pods` | the Bloom's pods and floating soldiers: a raid on the ground behind a debug key (`bloom-attack` PR 1) | building |
-| `bloom-flyers`, #722 | the striker, the gunner and the shutter (`bloom-attack` PR 2) | built; being brought inside the difficulty bands, none of which moves |
+| `rogue-card`, #728 | rogue space on the route from sector 5, once a run: its card, the sector whole, its words, pay and difficulty measured (`rogue-sector` PR 4) | built; being tested on its way in |
 
 ## Next
 

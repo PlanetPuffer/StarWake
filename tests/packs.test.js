@@ -141,7 +141,7 @@ test("a soldier or a pod shot down bursts in the Bloom's own way, never in a shi
   pod.ship.alive = false;
   Object.assign(pod, { phase: 'broken', broke: 'drills', t: 0 });
   look();
-  assert.ok(called.has('sapBurst'), [...called].join());
+  assert.ok(called.has('sapBurst') && called.has('podBurst'), [...called].join());
   assert.deepEqual(['explosion', 'debris', 'sparks'].filter((n) => called.has(n)), []);
   view.dispose();
 });
