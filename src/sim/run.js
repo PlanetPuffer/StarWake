@@ -573,12 +573,13 @@ export const CLUMP_ODDS = 0.5;
  * (tests/curve.test.js; tune with tests/tools/incursion.mjs, hence not frozen). The Hegemony's kinetic guns cut the
  * Bloom's flesh fast enough to fall under the gunned floor and the upgrades floor, so their incursions are more fusions,
  * fewer creatures and fewer bodies: with the creatures at 1.3, no size held both the gunned floor (on the Ricochet gun)
- * and the ceiling (with the penetration missile).
+ * and the ceiling (with the penetration missile). Their bodies are 0.84 since the flyers weigh in a wave what they do: at
+ * 0.81 the gunned floor read 0.874 of 0.9 on the Ricochet gun at sector 12.
  */
 export const INCURSION_WAVES = {
   unaligned: { bodies: 1, fusions: 0.4, creatures: 1.3 },
   compact: { bodies: 1, fusions: 0.4, creatures: 1.3 },
-  hegemony: { bodies: 0.81, fusions: 0.655, creatures: 1.15 },
+  hegemony: { bodies: 0.84, fusions: 0.655, creatures: 1.15 },
 };
 export const INCURSION_EARLY = 1.02; // bodies again before BORDER_FROM, or the Hegemony's step from sector 6 to 7 is 9%
 /**
