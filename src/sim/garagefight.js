@@ -25,9 +25,9 @@ export const mendsBy = (left, had, without) => (left > (had ? without : 0) ? 'qu
  * What a shot of each is worth over its own numbers (vehicles.js) before what the base's fire is worth (baseguns.js BASE_FIRE), as GUNS has it of the guns; what flies takes `air` of its own numbers' harm. How many times its hull a
  * light one and a heavy one has for the attack: they stand before the wall, where the guns do not, and a heavy one has hull enough of its own to outlast them.
  */
-export const FIRE = Object.freeze({ tank: 1.5, flaktank: 0.6, siegegun: 0.9, rack: 0.9, shield: 0.7, arcgun: 0.8, greatrockets: 0.55 });
-export const AIR = Object.freeze({ tank: 0.8, flaktank: 2.2, siegegun: 0.8, rack: 0.8, shield: 0.7, arcgun: 1, greatrockets: 0.7 });
-export const STOUT = Object.freeze({ light: 1.25, heavy: 0.85 });
+export const FIRE = Object.freeze({ tank: 1, flaktank: 0.4, siegegun: 0.6, rack: 0.6, shield: 0.5, arcgun: 0.6, greatrockets: 0.4 });
+export const AIR = Object.freeze({ tank: 0.5, flaktank: 1.5, siegegun: 0.5, rack: 0.5, shield: 0.5, arcgun: 0.75, greatrockets: 0.5 });
+export const STOUT = Object.freeze({ light: 1.1, heavy: 0.85 });
 
 /** What of theirs each goes for, in turn: whom you have hit, who drives or walks, a dropship that is down. */
 const PREY = Object.freeze(['hit', 'foe', 'ship']), NOTHING = Object.freeze([]);
