@@ -17,6 +17,8 @@ const GROUND = 22;            // a way ends no nearer the ground than this
 const TURNS = [0.35, 0.7, 1.05, 1.4, 1.9], ROUND = 8; // the ways tried: so far off the straight one, in so many directions about it
 const KEEPS = 0.45;           // the way it is on counts as this much less of a turn, or it would dither before a wall's middle
 const LEAVING = 0.35;         // one flying off this fast (of its best) with its mark behind it is breaking off, and left to
+const CORNER = 160;           // a corner this near on its way to its mark is gone round, though its mark is in sight
+const SOON = 1.1;             // led, it slows for what its course meets in so long (s) until it has come about
 const PACE = 0.7;             // led, it flies at least this fast (of its best)
 
 /** Whether something of `solids` (a spatial grid: collision.js) that never breaks stands within `pad` of the line `from` to `to`. */
@@ -27,6 +29,8 @@ export function hidden(solids, from, to, pad = 0, near = []) {
 
 /** The guide among `solids`, over `land(x, z)`, the ground's height (null: there is none). */
 export function createGreatGuide(solids, land = null) {
+  /** Whether a ship `pad` big would meet anything at all from `p` to `q`: a great piece, a rock, whatever stands there. */
+  const meets = (p, q, pad) => { near.length = 0; return solids.queryLine(p, q, near).some((o) => o.alive !== false && !o.box && reachesSphere(p, q, o.pos, o.radius + pad)); };
   const _to = new Vector3(), _end = new Vector3(), _way = new Vector3(), _a = new Vector3(), _b = new Vector3(), near = [];
 
   /** The clear way from `p` nearest to `to` (a direction), for a ship `pad` big already flying `on` (or null): into `out`; whether there is one. */
@@ -40,7 +44,7 @@ export function createGreatGuide(solids, land = null) {
       const tries = (way, cost) => {
         if (cost >= best) return;
         _end.copy(p).addScaledVector(way, far);
-        if ((land && _end.y < land(_end.x, _end.z) + GROUND) || hidden(solids, p, _end, pad, near)) return;
+        if ((land && _end.y < land(_end.x, _end.z) + GROUND) || meets(p, _end, pad)) return;
         best = cost;
         out.copy(way);
       };
@@ -68,15 +72,17 @@ export function createGreatGuide(solids, land = null) {
         _to.divideScalar(far || 1);
         led.seen = far < 1 || !hidden(solids, p, _end.copy(p).addScaledVector(_to, Math.min(far, SEES)), 0, near);
         const leaving = !led.on && f.velocity.dot(_to) < -LEAVING * f.velocity.length() && f.velocity.length() > LEAVING * (ship.params?.maxSpeed ?? 0);
-        led.on = !led.seen && !leaving && wayRound(p, _to, ship.radius + SPARE, led.on ? _way.copy(led.way).clone() : null, led.way);
+        const narrow = led.seen && hidden(solids, p, _end.copy(p).addScaledVector(_to, Math.min(far, CORNER)), ship.radius + 1, near); // it sees past a corner that it would not get past
+        led.on = (!led.seen || narrow) && !leaving && wayRound(p, _to, ship.radius + SPARE, led.on ? _way.copy(led.way).clone() : null, led.way);
       }
-      if (led.seen) return c;
-      const out = { ...c, fire: c.fire && ship.mind?.foe === null };
+      if (led.seen && !led.on) return c;
+      const out = { ...c, fire: c.fire && (led.seen || ship.mind?.foe === null) };
       if (!led.on) return out;
       Object.assign(out, steerToward(f, led.way), { brake: false });
       const best = ship.params?.maxSpeed ?? 0, straight = forwardOf(f.quaternion, _end).dot(led.way);
       if (f.velocity.length() < PACE * best || straight < 0.5) out.throttle = straight < 0.2 ? 0 : 1;
       out.boost = c.boost && !!ship.mind && straight > 0.95;
+      if (straight < 0.95 && hidden(solids, p, _end.copy(p).addScaledVector(f.velocity, SOON), ship.radius, near)) Object.assign(out, { throttle: -1, brake: true, boost: false }); // it would be at the wall before it has come about
       return out;
     },
   };
