@@ -2325,3 +2325,11 @@ it), and add new deferred findings here in the PR that defers them.
 ## Hired pilots (hired-fronts)
 
 - A navy pilot in open space: the great walker at the head of their army is marked as the rogues' (`world.js` `miniIo.part` takes the sector's holder). Older than hired pilots, who are given its navy; a navy pilot was left as before, to the bit. The cure is for `part` to use `side` always, with the other `miniIo` callers checked.
+
+## Bloom pods (bloom-pods): for the PR `bloom-raids`
+
+- The usual base alone stops 3 to 8 pods in 100; the spec says 1 in 6.
+- A weak pilot wins 100% of the raid, against 83 to 92% of a navy's.
+- A full base alone ends it in 67, 66 and 115 s (sectors 5, 8, 12), against a navy's 168, 233 and 245.
+- Skimmers come one at a time, up to the fight's eight, not in shoals.
+- Squadmates' guns do not hit the soldiers, as they hit no navy vehicle today.
