@@ -29,4 +29,5 @@
 "tests/walkergantryplan.test.js":495,
 "tests/walkerkeepbalance.test.js":384,
 "tests/walkerkeepplan.test.js":264,
-"tests/walkerships.test.js":360}
+"tests/walkerships.test.js":360,
+"tests/wardenground.test.js":435}

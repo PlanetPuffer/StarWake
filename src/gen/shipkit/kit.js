@@ -5,8 +5,8 @@
 // whole hull is one draw call whatever its colours.
 // Axes: forward = -Z, up = +Y, right = +X. `fine` false draws the same ship cheap, for far off and for crowds.
 import * as THREE from 'three';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAX_SECONDARY_SLOTS } from '../../sim/loadout.js';
+import { createIds } from './ids.js';
 
 /** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins, a marking's paint, a kill bar's, the overdrive's fins, and the skin grown over the Starwake and the light that runs in it, and the Bastion's plates' iron, their ground edges and one's primer (boltplates.js). */
 export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein', 'mark', 'bar', 'heat', 'skin', 'fibre', 'iron', 'keen', 'primer'];
@@ -18,6 +18,7 @@ export const STOCKS = BOLTED + 6;
 const CREASE = 0.5; // faces that meet at more than this (radians) meet in an edge
 const CHUNK = 2500; // the triangles creased between two of finishSteps's yields
 const SLICE = 3 * 1500; // the corners shaded between two of finishSteps's yields, in numbers of `position`
+const LAID = 15000; // the triangles written down, or marked on the grid they are shaded by, between two
 
 /** Half sections from the top round the right side to the keel, [x, y] of the half width and of the height over or under the middle. */
 const SECTIONS = {
@@ -67,8 +68,9 @@ export function createKit({ fine = true } = {}) {
 
   const tri = (a, b, c, slot, uv, hot = null, part = on) => {
     if (mirror) [b, c, uv, hot] = [c, b, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]]];
-    if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-9) return;
-    const p = here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 1e-9) return;
+    const [A, B, C] = here ? [here(a), here(b), here(c)] : [a, b, c], p = [A[0], A[1], A[2], B[0], B[1], B[2], C[0], C[1], C[2]];
     if (hides?.(p.slice(0, 3), p.slice(3, 6), p.slice(6))) return;
     const t = { p, uv: grain === 1 ? uv : uv.map((v) => v * grain), slot: slotOf(slot), hot, part, round };
     tris.push(t);
@@ -286,7 +288,7 @@ export function createKit({ fine = true } = {}) {
   /** Any other geometry in one paint: the game's own parts (a shield's and a module's, gen/hardware.js). */
   function other(geometry, paint) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry, p = g.attributes.position.array, uv = g.attributes.uv?.array;
-    for (let t = 0; t < p.length / 9; t++) tri([...p.slice(t * 9, t * 9 + 3)], [...p.slice(t * 9 + 3, t * 9 + 6)], [...p.slice(t * 9 + 6, t * 9 + 9)], paint, uv ? [...uv.slice(t * 6, t * 6 + 6)] : [0, 0, 0, 0, 0, 0]);
+    for (let i = 0, j = 0; i < p.length; i += 9, j += 6) tri([p[i], p[i + 1], p[i + 2]], [p[i + 3], p[i + 4], p[i + 5]], [p[i + 6], p[i + 7], p[i + 8]], paint, uv ? [uv[j], uv[j + 1], uv[j + 2], uv[j + 3], uv[j + 4], uv[j + 5]] : [0, 0, 0, 0, 0, 0]);
   }
 
   /** One face of a thing grown in shell (shellparts.js), its corners wound to face out: `laid` 4 numbers a corner, where it lies on its plate, and `flow` 2, where in the run of its light it is and how fine it is marked. */
@@ -317,7 +319,14 @@ export function createKit({ fine = true } = {}) {
    */
   function* finishSteps({ shade = fine, flat = false } = {}) {
     const n = tris.length, g = new THREE.BufferGeometry(), position = new Float32Array(n * 9), uv = new Float32Array(n * 6), slot = new Float32Array(n * 3), part = new Float32Array(n * 3), rounds = new Float32Array(n * 3), hot = new Float32Array(n * 3).fill(1);
-    tris.forEach((t, i) => { position.set(t.p, i * 9); uv.set(t.uv, i * 6); slot.fill(t.slot, i * 3, i * 3 + 3); part.fill(t.part, i * 3, i * 3 + 3); rounds.fill(t.round, i * 3, i * 3 + 3); if (t.hot) hot.set(t.hot, i * 3); });
+    for (let i = 0; i < n; i++) {
+      if (i && i % LAID === 0) yield;
+      const t = tris[i];
+      for (let j = 0; j < 9; j++) position[9 * i + j] = t.p[j];
+      for (let j = 0; j < 6; j++) uv[6 * i + j] = t.uv[j];
+      for (let j = 3 * i; j < 3 * i + 3; j++) { slot[j] = t.slot; part[j] = t.part; rounds[j] = t.round; }
+      if (t.hot) hot.set(t.hot, i * 3);
+    }
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('slot', new THREE.BufferAttribute(slot, 1));
@@ -336,8 +345,8 @@ export function createKit({ fine = true } = {}) {
       let to = from;
       for (; c < cuts.length && (to === from || cuts[c] - from <= CHUNK); c++) to = Math.max(to, cuts[c]);
       if (c === cuts.length) to = n;
-      const piece = position.subarray(from * 9, to * 9), sub = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(piece, 3));
-      normals.set(toCreasedNormals(sub, CREASE).attributes.normal.array, from * 9);
+      const piece = position.subarray(from * 9, to * 9);
+      normals.set(creased(piece), from * 9);
       worn.set(edges(piece), from * 9);
       from = to;
       yield;
@@ -500,24 +509,58 @@ function facing(p, out) {
  * standing out at more than about 25 degrees (its other face's paint does not matter). Far (9) from any other.
  */
 function edges(p) {
-  const n = p.length / 9, faces = [], at = new Map(), out = new Float32Array(p.length).fill(9);
-  const key = (i) => `${Math.round(p[i] * 500)},${Math.round(p[i + 1] * 500)},${Math.round(p[i + 2] * 500)}`;
+  const n = p.length / 9, corner = createIds(3), side = createIds(2), ways = new Float64Array(3 * n), out = new Float32Array(p.length).fill(9);
+  const names = new Int32Array(3), first = new Int32Array(3 * n), second = new Int32Array(3 * n), many = new Int32Array(3 * n);
   for (let t = 0; t < n; t++) {
-    const a = [p[t * 9], p[t * 9 + 1], p[t * 9 + 2]], b = [p[t * 9 + 3], p[t * 9 + 4], p[t * 9 + 5]], c = [p[t * 9 + 6], p[t * 9 + 7], p[t * 9 + 8]];
-    faces.push({ v: [a, b, c], n: norm(cross(sub(b, a), sub(c, a))) });
-    const k = [0, 3, 6].map((d) => key(t * 9 + d));
-    for (let e = 0; e < 3; e++) { const [x, y] = [k[(e + 1) % 3], k[(e + 2) % 3]], id = x < y ? `${x}|${y}` : `${y}|${x}`; if (!at.has(id)) at.set(id, []); at.get(id).push([t, e]); }
+    const o = 9 * t, ux = p[o + 3] - p[o], uy = p[o + 4] - p[o + 1], uz = p[o + 5] - p[o + 2], vx = p[o + 6] - p[o], vy = p[o + 7] - p[o + 1], vz = p[o + 8] - p[o + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1;
+    ways[3 * t] = x / l; ways[3 * t + 1] = y / l; ways[3 * t + 2] = z / l;
+    for (let c = 0; c < 3; c++) names[c] = corner(Math.round(p[o + 3 * c] * 500), Math.round(p[o + 3 * c + 1] * 500), Math.round(p[o + 3 * c + 2] * 500));
+    for (let e = 0; e < 3; e++) {
+      const a = names[(e + 1) % 3], b = names[(e + 2) % 3], id = a < b ? side(a, b) : side(b, a);
+      if (many[id]++ === 0) first[id] = 3 * t + e; else second[id] = 3 * t + e;
+    }
   }
-  for (const list of at.values()) {
-    if (list.length !== 2) continue;
-    const [[t, e], [u, f]] = list, A = faces[t], B = faces[u], dot = A.n[0] * B.n[0] + A.n[1] * B.n[1] + A.n[2] * B.n[2];
-    if (dot > 0.9) continue;
-    const far = sub(B.v[f], A.v[(e + 1) % 3]);
-    if (far[0] * A.n[0] + far[1] * A.n[1] + far[2] * A.n[2] > 1e-4) continue; // a corner that stands in, not out
-    for (const [T, E, F] of [[t, e, A], [u, f, B]]) {
-      const q = F.v[E], r = F.v[(E + 1) % 3], s = F.v[(E + 2) % 3], h = Math.hypot(...cross(sub(s, r), sub(q, r))) / Math.hypot(...sub(s, r));
+  for (let id = 0; id < side.size(); id++) {
+    if (many[id] !== 2) continue;
+    const t = Math.floor(first[id] / 3), e = first[id] % 3, u = Math.floor(second[id] / 3), f = second[id] % 3;
+    const ax = ways[3 * t], ay = ways[3 * t + 1], az = ways[3 * t + 2];
+    if (ax * ways[3 * u] + ay * ways[3 * u + 1] + az * ways[3 * u + 2] > 0.9) continue;
+    const i = 9 * u + 3 * f, j = 9 * t + 3 * ((e + 1) % 3);
+    if ((p[i] - p[j]) * ax + (p[i + 1] - p[j + 1]) * ay + (p[i + 2] - p[j + 2]) * az > 1e-4) continue; // a corner that stands in, not out
+    for (let k = 0; k < 2; k++) {
+      const T = k ? u : t, E = k ? f : e, q = 9 * T + 3 * E, r = 9 * T + 3 * ((E + 1) % 3), s = 9 * T + 3 * ((E + 2) % 3);
+      const ux = p[s] - p[r], uy = p[s + 1] - p[r + 1], uz = p[s + 2] - p[r + 2], vx = p[q] - p[r], vy = p[q + 1] - p[r + 1], vz = p[q + 2] - p[r + 2];
+      const h = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / Math.hypot(ux, uy, uz);
       for (let v = 0; v < 3; v++) out[T * 9 + v * 3 + E] = v === E ? h : 0;
     }
+  }
+  return out;
+}
+
+/** The way each corner of `p` faces: the faces that meet at it within CREASE of its own, smoothed into one. */
+function creased(p) {
+  const n = p.length / 9, corner = createIds(3), least = Math.cos(CREASE), near = (1 + 1e-10) * 1e2; // (corners a hundredth apart are one)
+  const ways = new Float64Array(3 * n), at = new Int32Array(3 * n), head = new Int32Array(3 * n).fill(-1), tail = new Int32Array(3 * n), next = new Int32Array(3 * n).fill(-1), out = new Float32Array(p.length);
+  for (let t = 0; t < n; t++) {
+    const o = 9 * t, ux = p[o + 6] - p[o + 3], uy = p[o + 7] - p[o + 4], uz = p[o + 8] - p[o + 5], vx = p[o] - p[o + 3], vy = p[o + 1] - p[o + 4], vz = p[o + 2] - p[o + 5];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    ways[3 * t] = x * l; ways[3 * t + 1] = y * l; ways[3 * t + 2] = z * l;
+    for (let c = 0; c < 3; c++) {
+      const i = 3 * t + c, id = (at[i] = corner(~~(p[3 * i] * near), ~~(p[3 * i + 1] * near), ~~(p[3 * i + 2] * near)));
+      if (head[id] < 0) head[id] = i; else next[tail[id]] = i;
+      tail[id] = i;
+    }
+  }
+  for (let i = 0; i < 3 * n; i++) {
+    const t = 3 * Math.floor(i / 3), nx = ways[t], ny = ways[t + 1], nz = ways[t + 2];
+    let x = 0, y = 0, z = 0;
+    for (let j = head[at[i]]; j >= 0; j = next[j]) {
+      const u = 3 * Math.floor(j / 3), a = ways[u], b = ways[u + 1], c = ways[u + 2];
+      if (nx * a + ny * b + nz * c > least) { x += a; y += b; z += c; }
+    }
+    const l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    out[3 * i] = x * l; out[3 * i + 1] = y * l; out[3 * i + 2] = z * l;
   }
   return out;
 }
@@ -529,29 +572,34 @@ function* corners(p, normals) {
   const N = 72, cell = (2.1 * r) / N, half = N / 2, grid = new Uint8Array(N * N * N), id = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= N || y >= N || z >= N ? -1 : (x * N + y) * N + z);
   const mark = (x, y, z) => { const k = id(Math.floor(x / cell + half), Math.floor(y / cell + half), Math.floor(z / cell + half)); if (k >= 0) grid[k] = 1; };
   for (let t = 0; t < p.length; t += 9) {
+    if (t && t % (9 * LAID) === 0) yield;
     const u = Math.ceil(Math.hypot(p[t + 3] - p[t], p[t + 4] - p[t + 1], p[t + 5] - p[t + 2]) / cell / 0.8), v = Math.ceil(Math.hypot(p[t + 6] - p[t], p[t + 7] - p[t + 1], p[t + 8] - p[t + 2]) / cell / 0.8), m = Math.max(1, u, v);
     for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) { const a = i / m, b = j / m, c = 1 - a - b; mark(p[t] * c + p[t + 3] * a + p[t + 6] * b, p[t + 1] * c + p[t + 4] * a + p[t + 7] * b, p[t + 2] * c + p[t + 5] * a + p[t + 8] * b); }
   }
   const DIRS = Array.from({ length: 22 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 22, a = i * 2.39996, s = Math.sqrt(1 - y * y); return [Math.cos(a) * s, y, Math.sin(a) * s]; });
-  const out = new Float32Array(p.length / 3), seen = new Map();
+  // Corners that lie and face alike are shaded once: `known` of them so far, each one's shade in `seen`.
+  const out = new Float32Array(p.length / 3), nameOf = createIds(6), seen = new Float64Array(p.length / 3), dirs = new Float64Array(DIRS.flat());
+  let known = 0;
   for (let i = 0; i < p.length; i += 3) {
     if (i && i % SLICE === 0) yield;
-    const n = [normals[i], normals[i + 1], normals[i + 2]], key = `${Math.round(p[i] * 60)},${Math.round(p[i + 1] * 60)},${Math.round(p[i + 2] * 60)},${Math.round(n[0] * 3)},${Math.round(n[1] * 3)},${Math.round(n[2] * 3)}`;
-    let v = seen.get(key);
-    if (v === undefined) {
+    const nx = normals[i], ny = normals[i + 1], nz = normals[i + 2];
+    const which = nameOf(Math.round(p[i] * 60), Math.round(p[i + 1] * 60), Math.round(p[i + 2] * 60), Math.round(nx * 3), Math.round(ny * 3), Math.round(nz * 3));
+    if (which === known) {
+      known++;
       let shut = 0, sum = 0;
-      for (const d of DIRS) {
-        const k = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
+      const x = p[i] + nx * cell * 1.6, y = p[i + 1] + ny * cell * 1.6, z = p[i + 2] + nz * cell * 1.6;
+      for (let d = 0; d < dirs.length; d += 3) {
+        const dx = dirs[d], dy = dirs[d + 1], dz = dirs[d + 2], k = dx * nx + dy * ny + dz * nz;
         if (k < 0.15) continue;
         sum += k;
         for (let s = 1; s <= 7; s++) {
-          const f = cell * (1 + s * 1.15), g = grid[id(Math.floor((p[i] + n[0] * cell * 1.6 + d[0] * f) / cell + half), Math.floor((p[i + 1] + n[1] * cell * 1.6 + d[1] * f) / cell + half), Math.floor((p[i + 2] + n[2] * cell * 1.6 + d[2] * f) / cell + half))];
-          if (g) { shut += k * (1 - (s - 1) / 9); break; }
+          const f = cell * (1 + s * 1.15);
+          if (grid[id(Math.floor((x + dx * f) / cell + half), Math.floor((y + dy * f) / cell + half), Math.floor((z + dz * f) / cell + half))]) { shut += k * (1 - (s - 1) / 9); break; }
         }
       }
-      seen.set(key, (v = 1 - 0.75 * (shut / sum)));
+      seen[which] = 1 - 0.75 * (shut / sum);
     }
-    out[i / 3] = v;
+    out[i / 3] = seen[which];
   }
   return out;
 }

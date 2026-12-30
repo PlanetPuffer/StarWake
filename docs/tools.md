@@ -158,8 +158,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/storyrates.mjs [--careers 40] [--runs 30]`: how often a score to settle and a nemesis happen in the
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.
-- `node tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every triangle,
-  paint, part and pose), for a change that moves drawing code and must change nothing seen; mechanisms to share are in
+- `node --max-old-space-size=8000 tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every
+  triangle, paint, part, normal, worn edge, shade and pose), and every ship, raider, ground thing and warship built as there, to the last bit: for a change that
+  moves drawing code, or to the kit's own sums, and must change nothing seen; over two minutes. Mechanisms to share are in
   `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
 - `node tests/tools/shellreach.mjs`: how far each of the Bloom's shelled creatures (rooted ones, a nest's sac and spire, the spore) is drawn past the shape the sim hits it by, at rest, open, aiming and dead, with its triangles, parts and the milliseconds it takes to make; `npm run shot -- shelled --gpu --sheet` (ROOTED=, BIOME=) shows them in those states. `npm run round -- docs/mockups/still-creatures/built.js <out>`: each beside the sheet it was approved from, from the same place.
 - `npm run shot -- mimic --gpu --sheet` (STUFF=ice ENV=ringed): a wild mimic asleep, bursting, awake, biting, struck, from beside, behind and the usual distance. `npm run shot -- still-light --gpu` (BIOMES=, KINDS=, ROUND=): how light the Bloom's rooted creatures, spore and mimic
@@ -174,6 +175,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/mapfit.mjs [WxH ...] [--five] [--runs n]`: how a warp's choices and the last three sectors flown fit on the war map, for the
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
+- `node tests/tools/buildtime.mjs [barge,organ,...] [--root <checkout>]`: how many frames, of the some 240 a warning lasts, each great warship takes to be shaped at the
+  game's 3 ms a frame, its longest step and its triangles, for a bigger ship or a change to the kit; then `bossframes.mjs` for what the browser makes of it.
 - `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound [effects]]`: **every film of the game**, from a
   file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the

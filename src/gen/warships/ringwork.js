@@ -30,12 +30,20 @@ export function stood(k, p, n, ahead, s, draw) {
 /** An outline out of its right half ([x, y] from the top down): the left's its mirror. */
 export const mirrored = (half) => [...half, ...half.toReversed().filter(([x]) => x > 1e-6).map(([x, y]) => [-x, y])];
 
+/** The points of quads and triangles in `list`, `size` numbers each, as the corners of two triangles or one. */
+function corners(list, size) {
+  let n = 0, at = 0;
+  for (const q of list) n += q.length > 3 ? 6 : 3;
+  const out = new Float32Array(n * size), put = (p) => { for (let i = 0; i < size; i++) out[at++] = p[i]; };
+  for (const [a, b, c, d] of list) { put(a); put(b); put(c); if (d) { put(a); put(c); put(d); } }
+  return new THREE.BufferAttribute(out, size);
+}
 /** Flat quads (four points, wound to face out), each with its own corners on the panel map (`uvs`), in one paint. */
 export function quads(k, list, paint, uvs = null) {
   if (!list.length) return;
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(([a, b, c, d]) => [...a, ...b, ...c, ...(d ? [...a, ...c, ...d] : [])]), 3));
-  if (uvs) g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs.flatMap(([a, b, c, d]) => [...a, ...b, ...c, ...(d ? [...a, ...c, ...d] : [])]), 2));
+  g.setAttribute('position', corners(list, 3));
+  if (uvs) g.setAttribute('uv', corners(uvs, 2));
   k.other(g, paint);
 }
 

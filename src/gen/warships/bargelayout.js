@@ -46,6 +46,8 @@ export const FLANK = 37;
 export const HATCH = { wide: 7.4, sill: -3.2, head: 4.6, face: 38.2, back: 43.6, way: [[0, 0.7, 41.8], [0, 0.6, 36], [0, 2.4, 29], [0, 12, 24], [0, 34, 20]] };
 /** The rack on her stern her fire drums lie across, on their sides, and roll off aft: where the first lies, from one to the next, how many, and the house they come out of. */
 export const RACK = { x: 24, y: 12.6, first: 70.4, apart: 3.1, holds: 6, end: 73.4, house: [46, 52] };
+/** Her side chutes, that let fire drums go at one hard by her: under the outer edge of each cell block, and through the floor of her yard; each one's mouth, which way it opens, and the block it hangs on. */
+export const CHUTES = [{ at: [38.2, -11.6, 14], way: [1, 0, 0], side: 1 }, { at: [-38.2, -11.6, 14], way: [-1, 0, 0], side: -1 }, { at: [0, -14.6, -24], way: [0, -1, 0], side: 0 }];
 
 // ---------- her solids ----------
 
@@ -66,8 +68,14 @@ export const SOLIDS = [
   box([-27.4, -10.4], [8, 15.8], [45.6, 68]), box([-26.8, -9.6], [15.8, 31.8], [46.4, 65.8]), box([-27, -19], [31.8, 45], [56, 62]), // her bridge, its masts
   box([0.4, 15.6], [9, 22], [50, 64]), box([-0.6, 16.6], [21.4, 24], [48.4, 65.6]), // her emitter's tower, and its ring
   ...SIDES.map((s) => box(both(s, [HATCH.wide, HATCH.wide + 2.2]), [-7.2, HATCH.head + 1.8], [HATCH.face, 43.4])), box([-HATCH.wide, HATCH.wide], [HATCH.head, HATCH.head + 1.8], [HATCH.face, 43.4]), box([-HATCH.wide, HATCH.wide], [-7.2, HATCH.sill], [HATCH.face, 43.4]), // the frame of her hatch
+  ...CHUTES.map(({ at: [x, y, z], side }) => (side ? box(both(side, [30, 37.8]), [-13.6, -9.4], [z - 3, z + 3]) : box([-3, 3], [-14.2, -12.8], [z - 3, z + 3]))), // her chutes
   box([RACK.x - 2.8, RACK.x + 2.8], [10, 14.2], [RACK.house[1], RACK.end]), box([RACK.x - 3.2, RACK.x + 3.2], [10, 15.6], RACK.house), // her fire drums' rack, and their house
 ];
+
+/** Whether what stands at `at` (the world's units) goes with the cell block of side `s` when that breaks off her: her gantries' legs stay, and all of her stern. */
+export const blockSolid = ([x, , z], s) => x * s > 19 * UNIT && z < 48 * UNIT;
+/** The middle of a cell block with its prow, on her right. */
+export const LOST_AT = [26, 0, -8];
 
 // ---------- what works or can be shot off her ----------
 
@@ -83,13 +91,36 @@ export const FITTINGS = [
 /** Where her hull itself opens as she is worn down. */
 export const SCARS = [['prow', [-26, 3, -56], [-0.8, 0.5, -0.2], 34, 40, 0], ['flank', [36, 1, 22], [1, 0.1, 0], 38, 44, 260], ['cells', [-36, 2, -20], [-1, 0.1, 0], 38, 44, 0], ['roof', [24, 11, 34], [0, 1, 0], 34, 50, 280], ['stern', [30, 6, 58], [0.8, 0.6, 0], 40, 50, 260], ['bridge', [-18, 28, 47], [0, 0.3, -1], 34, 50, 300]].map(([name, ...w]) => ({ name, wound: burns(...w) }));
 
-/** What she falls into: her two cell blocks, and her stern with the yard; each its middle, the way it goes, and the spheres that stand for it. */
-const PIECES = [
-  ...SIDES.map((s) => ({ at: [s * 26, 0, -8], out: [s * 4, 0.6 * s, -0.8], spheres: [[s * 26, 0, -52, 9], [s * 26, 0, -28, 10], [s * 26, 0, 0, 10], [s * 26, 0, 26, 10]] })),
-  { at: [0, 0, 44], out: [0, -0.8, 3.4], spheres: [[0, -8, -26, 9], [0, -9, 10, 9], [0, 0, 56, 14], [-19, 20, 56, 10]] },
+/** Where she is cut across as she dies, between two cells of her blocks: her bow, her middle and her stern go one after another. */
+export const CUTS = [-10, 7].map((cells) => (CELLS.at[2] + cells * CELLS.pitch) * UNIT);
+/** What she falls into: her left cell block with its prow, what is between, her right block, each from the bow aft (its middle, the way it goes, when, and the spheres that stand for it: twelve in all, as many hulks as there may be, sim/wreck.js). */
+const blockPieces = (s) => [
+  { at: [s * 26, 0, -46], out: [s * 1.6, 0.5, -4.5], from: 0.6, spheres: [[s * 26, 0, -46, 11]] },
+  { at: [s * 26, 0, -2], out: [s * 3.4, 0.7 * s, -0.5], from: 1.5, spheres: [[s * 26, 0, -14, 10], [s * 26, 0, 10, 10]] },
+  { at: [s * 26, 0, 34], out: [s * 2.4, -0.7, 2.2], spheres: [[s * 26, 0, 34, 10]] },
 ];
-export const pieceOf = ([x, , z]) => (z > 48 * UNIT || Math.abs(x) < 16 * UNIT ? 2 : x < 0 ? 0 : 1);
-const RUNS = [[0.1, [30, 6, -40], 24], [0.45, [-32, 4, -10], 28], [0.8, [8, 20, 40], 24], [1.1, [-24, 10, 30], 30], [1.45, [34, 0, 12], 28], [1.8, [-12, -6, -44], 32], [2.1, [-19, 24, 56], 34]].map(([t, at, r]) => [t, world(at), r]);
+const PIECES = [
+  ...blockPieces(-1),
+  { at: [0, -6, -36], out: [0, -1.3, -5.2], from: 0.6, spheres: [[0, -8, -36, 9]] },
+  { at: [0, -4, 0], out: [0, -2.6, -0.4], from: 1.5, spheres: [[0, -9, 0, 9]] },
+  { at: [0, 2, 54], out: [0, 0.6, 3.4], spheres: [[0, 0, 56, 14], [-19, 20, 56, 10]] },
+  ...blockPieces(1),
+];
+/** …and which of them a cell block is, the left one's and the right one's: she can lose either and fight on. */
+export const BLOCKS = [[0, 1, 2], [6, 7, 8]];
+const inGantry = (x, y, z) => y > 10.2 * UNIT && Math.abs(x) < 19 * UNIT && (Math.abs(z - 15 * UNIT) < 3 * UNIT || Math.abs(z - 39 * UNIT) < 3 * UNIT);
+export function pieceOf([x, y, z], torn = false) {
+  let n = torn || z > 48 * UNIT || Math.abs(x) <= 16 * UNIT || inGantry(x, y, z) ? 3 : x < 0 ? 0 : 6;
+  for (const cut of CUTS) if (cut < z) n++;
+  return n;
+}
+/** …and the blasts along her as she does, from her bow to her stern: when, where, how large; the largest across her at each cut, as what is before it goes, and last at her stern (`LAST`). */
+const RUNS = [
+  [0.1, [30, 6, -60], 26], [0.25, [-30, 4, -56], 28], [0.4, [0, -4, -44], 34], [0.6, [28, 2, -26], 52], [0.6, [-28, 2, -26], 52], [0.65, [0, -6, -26], 40],
+  [0.9, [32, 4, -12], 28], [1.05, [-32, 4, -4], 28], [1.25, [0, -4, 4], 34], [1.5, [28, 2, 22], 52], [1.5, [-28, 2, 22], 52], [1.55, [0, -6, 22], 40],
+  [1.8, [-24, 10, 40], 30], [2, [8, 20, 50], 32], [2.2, [-19, 24, 56], 36], [2.35, [20, 4, 62], 36],
+].map(([t, at, r]) => [t, world(at), r]);
+const LAST = [[-20, 6, 58], [0, 2, 48], [20, 4, 58]].map(world);
 /** The ball that holds her, about her middle. */
 export const REACHES = 566;
 /** What the sim hits of each kind of part: a ball about a drum's or the emitter's trunnions; a bank by its box. */
@@ -100,8 +131,13 @@ export const bargePlan = () => ({
   design: 'barge', reach: REACHES, warship: 1, solids: SOLIDS, guns: [], engines: [],
   mounts: FITTINGS.filter((f) => f.kind in RADII).map((f) => ({ kind: f.kind, variant: 'warship', pos: [...f.at], normal: [...f.normal], size: RADII[f.kind] / REACHES })),
   parts: SOLIDS.map(({ center, half }) => part('hull', 'box', half.map((v) => 2 * v), center)),
-  breaks: PIECES.map(({ at, out, spheres }) => ({ center: world(at), out, spheres: spheres.map(world) })), falls: { runs: RUNS, at: [world([-18, 2, 0]), world([18, 2, 0]), world([0, 4, 54])], large: 52 },
+  breaks: PIECES.map(({ at, out, from, spheres }) => ({ center: world(at), out, ...(from && { from }), spheres: spheres.map(world) })), falls: { runs: RUNS, at: LAST, large: 60 },
 });
+/** …and from when the block of side `s` has broken off: its solids, its pieces and the blasts along it are gone; `shed`, which of her lots they were (barge.js `sheds`). */
+export const lostPlan = (plan, s) => {
+  const { falls } = plan, stays = ([, at]) => !blockSolid(at, s);
+  return { ...plan, solids: plan.solids.filter(({ center }) => !blockSolid(center, s)), breaks: plan.breaks.filter(({ center }) => !blockSolid(center, s)), falls: { ...falls, runs: falls.runs.filter(stays) }, shed: s < 0 ? 0 : 1 };
+};
 const swivel = (design, radius, unit, { mouth, pitch, rate }) => ({
   design, reach: radius, engines: [], parts: [part('turret', 'chamfer', [1.3 * radius, 1.3 * radius, 1.3 * radius], [0, 0, 0]), part('barrel', 'box', [0.4 * radius, 0.4 * radius, radius], [0, mouth[1] * unit, -radius])],
   guns: [mouth.map((v) => v * unit)], pivots: [{ at: [0, 0, 0], guns: [0], yaw: null, pitch, rate, kick: 0 }],

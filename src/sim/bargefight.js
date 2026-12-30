@@ -1,14 +1,19 @@
 // The prison barge's fight (docs/superpowers/specs/2026-12-29-prison-barge-design.md): how she flies, long legs past you and a turn in
 // to bring her scrap guns on; her holding beam, from the thin line that finds you to the ways out of it; and her scrap guns. Her rocket
-// drums: bargerockets.js; her broadside: bargebroadside.js; her fire drums: bargefuel.js; her riot line: bargeriot.js; whose turn it is: bargeturns.js. What any ship flies and aims by is ai.js's, which hands it in (its HELM): that file imports this one. The world
+// drums: bargerockets.js; her broadside: bargebroadside.js; her fire drums: bargefuel.js; her riot line: bargeriot.js; her elites: bargeelites.js; when each wave comes: bargewaves.js; the block that breaks off her: bargebreak.js; the storm it makes: bargestorm.js; whose turn it is: bargeturns.js. What any ship flies and aims by is ai.js's, which hands it in (its HELM): that file imports this one. The world
 // calls `stepBarge` once everything has moved, so each line is laid from where its mouth stands as it is drawn. Whether one is clear
 // of her own hull: bargebeam.js.
 import { Quaternion, Vector3 } from 'three';
 import { BANKS, BARRELS, UNIT } from '../gen/warships/bargelayout.js';
 import { bears, clearLine, mouthOf } from './bargebeam.js';
+import { createBlock, stepBlock } from './bargebreak.js';
 import { createBroadside, stepBroadside } from './bargebroadside.js';
 import { createFuel, stepFuel } from './bargefuel.js';
-import { createLine, stepRiot } from './bargeriot.js';
+import { createElites, stepElites } from './bargeelites.js';
+import { createHatch, riding, stepHatch } from './bargehatch.js';
+import { callsHatch, createLine, stepRiot } from './bargeriot.js';
+import { createStorm, stepStorm, stormAt } from './bargestorm.js';
+import { createWaves, stepWaves } from './bargewaves.js';
 import { begins, between, calledOff, createTurns, hemmed, mayBegin, over } from './bargeturns.js';
 import { stageOf } from './boss.js';
 import { beatAfter, holdMark, markFor, pointsAt, restAfter, spend } from './bossquarry.js';
@@ -57,7 +62,9 @@ export const createBarge = () => ({
   // …her scrap guns: `tell` seconds left of their heat, and what is in the air, each blast `{ t, who, serial, pieces: [{ at, vel, r, salt, gone }] }`.
   scrap: { wait: SCRAP.first, tell: 0, who: null, blasts: [], serial: 0 },
   rockets: createRockets(), // …her rocket drums (bargerockets.js)
-  broadside: createBroadside(), fuel: createFuel(), line: createLine(), // …her broadside, her fire drums and her riot line
+  broadside: createBroadside(), fuel: createFuel(), // …her broadside and her fire drums
+  waves: createWaves(), hatch: createHatch(), line: createLine(), elites: createElites(), // …what comes out of her hatch, and when
+  block: createBlock(), storm: createStorm(), // …the block that breaks off her, and what swirls round her then
   turns: createTurns(), // whose turn it is of those, her beam and her corkscrew
   told: new Set(), // what of it you have met before (stormfortfight.js firstTime)
   did: [], // what she did since the world last asked: { what, pos, who }
@@ -69,7 +76,7 @@ const _to = new Vector3(), _nose = new Vector3(), _a = new Vector3(), _b = new V
 const AFT = new Vector3(0, 0, 1);
 const partOf = (ship, role) => ship.parts.find((p) => p.role === role);
 export const emitterOf = (ship) => partOf(ship, 'catchbeam');
-const banksOf = (ship) => ship.parts.filter((p) => p.role === 'scrapbank');
+const banksOf = (ship) => (ship.ai.banks ??= ship.parts.filter((p) => p.role === 'scrapbank')); // (one shot off stays in it, dead)
 const works = (part) => part.alive && !(part.stun > 0);
 const told = (ai, what, pos, who, more) => ai.did.push({ what, pos: pos.clone(), who, ...more });
 const lit = (beam) => beam.mode === 'finds' || beam.mode === 'stands' || beam.mode === 'holds';
@@ -205,28 +212,29 @@ function rest(beam, wait) {
 const _way = new Vector3(), _end = new Vector3();
 /** What lets go with the beam's light dying down along its line; cut or swung off it, it is out at once. */
 const FADES = new Set(['time', 'strain', 'hurt', 'miss', 'slipped']);
+const inReach = (f, mouth) => { const d = f.position.distanceTo(mouth); return d >= HOLD_BEAM.near && d <= HOLD_BEAM.reach; };
+/** Her beam's line goes out, `why`; whoever it held is free. */
+function letGo(ship, sim, why, wait = restAfter(ship, 'hold', HOLD_BEAM.every[stageOf(ship) - 1], sim.time, HOLD_BEAM.tell)) {
+  const { ai } = ship, { grip: beam } = ai;
+  if (beam.held || why === 'miss') beam.fade = FADES.has(why) ? 1 : 0;
+  if (beam.held) told(ai, 'free', beam.held.flight.position, beam.held, { why });
+  else if (beam.mode !== 'rest') {
+    told(ai, 'lost', beam.from, beam.who, { why });
+    if (why !== 'miss') calledOff(ai.turns);
+  }
+  if (beam.mode !== 'rest' && why !== 'blocked') spend(ship, 'hold');
+  rest(beam, wait);
+}
 /** Her holding beam a step on. */
 function stepBeam(ship, sim, dt, io) {
   const { ai } = ship, { grip: beam } = ai, part = emitterOf(ship), H = HOLD_BEAM;
   beam.fade = Math.max(0, beam.fade - dt / H.fades);
-  /** Its line goes out, `why`; whoever it held is free. */
-  const letGo = (why, wait = null) => {
-    wait ??= restAfter(ship, 'hold', H.every[stageOf(ship) - 1], sim.time, H.tell);
-    if (beam.held || why === 'miss') beam.fade = FADES.has(why) ? 1 : 0;
-    if (beam.held) told(ai, 'free', beam.held.flight.position, beam.held, { why });
-    else if (beam.mode !== 'rest') {
-      told(ai, 'lost', beam.from, beam.who, { why });
-      if (why !== 'miss') calledOff(ai.turns);
-    }
-    if (beam.mode !== 'rest' && why !== 'blocked') spend(ship, 'hold');
-    rest(beam, wait);
-  };
   if (!works(part)) {
-    if (beam.mode !== 'rest') letGo(part.alive ? 'hurt' : 'emitter');
+    if (beam.mode !== 'rest') letGo(ship, sim, part.alive ? 'hurt' : 'emitter');
     beam.fade = 0;
     return;
   }
-  const mouth = mouthOf(part, beam.from), may = (f) => { const d = f.position.distanceTo(mouth); return d >= H.near && d <= H.reach; };
+  const mouth = mouthOf(part, beam.from);
   if (beam.mode === 'rest') {
     beam.wait -= dt;
     if (beam.fade > 0) { // it stays on its line while the light dies, or that is out
@@ -234,11 +242,11 @@ function stepBeam(ship, sim, dt, io) {
       if (off > H.off || !clearLine(ship, mouthOf(part, mouth), beam.to, H.pad) || io.stop(mouth, beam.to, _end)) beam.fade = 0;
       return;
     }
-    beam.who = beam.wait <= H.tell ? markFor(ship, sim, 'hold', { seen: ai.seen, may }) : null; // it turns to whom it is for before its line lights
+    beam.who = beam.wait <= H.tell ? markFor(ship, sim, 'hold', { seen: ai.seen, may: (f) => inReach(f, mouth) }) : null; // it turns to whom it is for before its line lights
     const left = lay(ship, part, beam.who?.flight.position ?? null, dt);
     if (beam.wait > 0) return;
     beam.wait = 0;
-    if (!beam.who || !io.may(beam.who) || screwOn(ship, beam.who.flight) || hemmed(ai, beam.who.flight) || !mayBegin(ai.turns, 'hold', beam.who, sim.time)) return; // never held in the way of her corkscrew, her riot line or a fire
+    if (!beam.who || !io.may(beam.who) || screwOn(ship, beam.who.flight) || hemmed(ai, beam.who.flight) || stormAt(ship, beam.who.flight.position).inside || !mayBegin(ai.turns, 'hold', beam.who, sim.time)) return; // never held in the way of her corkscrew, her riot line or a fire, nor where her storm passes
     const clear = left < 0.5 && clearLine(ship, mouthOf(part, mouth), beam.who.flight.position, H.pad) && !io.stop(mouth, beam.who.flight.position, _end);
     if (!clear) { // her hull is in the way, or something else: she comes round, or it waits and another attack has its turn
       if ((beam.blocked += dt) >= (ai.comes ? H.comes : H.gives)) {
@@ -255,8 +263,8 @@ function stepBeam(ship, sim, dt, io) {
   }
   beam.t += dt;
   const { who } = beam, target = beam.held ?? who;
-  if (beam.hull - part.dmg.hull >= H.breaks * part.dmg.hullMax) { letGo('hurt'); return; }
-  if (!target.alive || !io.may(target)) { letGo(target.alive ? 'slipped' : 'gone'); return; }
+  if (beam.hull - part.dmg.hull >= H.breaks * part.dmg.hullMax) { letGo(ship, sim, 'hurt'); return; }
+  if (!target.alive || !io.may(target)) { letGo(ship, sim, target.alive ? 'slipped' : 'gone'); return; }
   if (beam.mode === 'finds') {
     if (beam.t >= H.tell - H.stands) { // it is laid where they are going, and stands
       beam.mode = 'stands';
@@ -270,20 +278,20 @@ function stepBeam(ship, sim, dt, io) {
   barrel(part, 0, _way);
   if (beam.held) {
     beam.to.copy(beam.held.flight.position);
-    if (left > H.off) { letGo('swung'); return; }
-    if (!clearLine(ship, mouth, beam.to, H.pad)) { letGo('hull'); return; }
-    if (io.stop(mouth, beam.to, _end)) { letGo('between'); return; }
-    if (!may(beam.held.flight)) { letGo('far'); return; }
+    if (left > H.off) { letGo(ship, sim, 'swung'); return; }
+    if (!clearLine(ship, mouth, beam.to, H.pad)) { letGo(ship, sim, 'hull'); return; }
+    if (io.stop(mouth, beam.to, _end)) { letGo(ship, sim, 'between'); return; }
+    if (!inReach(beam.held.flight, mouth)) { letGo(ship, sim, 'far'); return; }
     if (beam.held.flight.boosting) beam.strain += dt;
-    if (beam.strain >= H.strain) { letGo('strain'); return; }
-    if (beam.t >= H.hold) { letGo('time'); return; }
+    if (beam.strain >= H.strain) { letGo(ship, sim, 'strain'); return; }
+    if (beam.t >= H.hold) { letGo(ship, sim, 'time'); return; }
     beam.held.flight.velocity.set(0, 0, 0); // it stays where it is: it can turn, and shoot
     return;
   }
   // Its line: out of the mouth, the way the emitter points, to the first thing it meets; past its mark only once it stands.
   const long = beam.mode === 'stands' ? H.reach : Math.min(H.reach, mouth.distanceTo(beam.aim));
   beam.to.copy(mouth).addScaledVector(_way, long);
-  if (!clearLine(ship, mouth, beam.to, H.pad)) { letGo('blocked', H.later / 2); return; }
+  if (!clearLine(ship, mouth, beam.to, H.pad)) { letGo(ship, sim, 'blocked', H.later / 2); return; }
   const stop = io.stop(mouth, beam.to, _end);
   if (stop) beam.to.copy(_end);
   if (beam.mode !== 'stands' || beam.t < H.tell) return;
@@ -294,7 +302,7 @@ function stepBeam(ship, sim, dt, io) {
     if (_a.addScaledVector(_way, -along).length() <= H.wide + io.radius(s) && io.holds(s)) [caught, first] = [s, along];
   });
   if (!caught) {
-    letGo('miss');
+    letGo(ship, sim, 'miss');
     return;
   }
   Object.assign(beam, { mode: 'holds', held: caught, t: 0, strain: 0, hull: part.dmg.hull });
@@ -379,6 +387,9 @@ function stepScrap(ship, sim, dt, io) {
   }
 }
 
+/** What the steps of her other files are handed besides `io`: a swivel turned, whether her beam has whoever flies `f`, what she did said, how somebody turns as she reads it. */
+const TOOLS = Object.freeze({ lay, told, heldBy: ({ grip }, f) => lit(grip) && (grip.held ?? grip.who).flight === f, turnOf: ({ read }, who) => read.get(who.id)?.turn ?? NONE });
+
 /** Whether what has the turn (bargeturns.js) is still under way: her line only till it stands. */
 const UNDER_WAY = {
   hold: ({ grip }) => grip.mode !== 'rest', corkscrew: ({ rockets }) => rockets.screw.mode !== 'rest' || rockets.winding === true, broadside: ({ broadside }) => broadside.mode !== 'rest',
@@ -391,13 +402,18 @@ const UNDER_WAY = {
  * `may(ship)`, whether one can be seen and held at all; `damage`; `send` and `gone`, a rocket of hers (bargerockets.js); what her broadside, her fire drums and her riot line need besides, in their files; `emit(what, pos, who, more)`.
  */
 export function stepBarge(ship, sim, dt, io) {
+  stepBlock(ship, sim, dt, io, TOOLS);
+  stepStorm(ship, sim, dt, io, TOOLS);
   stepBeam(ship, sim, dt, io);
   stepScrap(ship, sim, dt, io);
-  const { ai } = ship, tools = { lay, heldBy: (f) => lit(ai.grip) && (ai.grip.held ?? ai.grip.who).flight === f, told, turnOf: (who) => ai.read.get(who.id)?.turn ?? NONE };
-  stepRockets(ship, sim, dt, io, tools);
-  stepBroadside(ship, sim, dt, io, tools);
-  stepFuel(ship, sim, dt, io, tools);
-  stepRiot(ship, sim, dt, io, tools);
+  const { ai } = ship;
+  stepRockets(ship, sim, dt, io, TOOLS);
+  stepBroadside(ship, sim, dt, io, TOOLS);
+  stepFuel(ship, sim, dt, io, TOOLS);
+  stepWaves(ship, sim, dt, io, TOOLS);
+  stepRiot(ship, sim, dt, io, TOOLS);
+  stepElites(ship, sim, dt, io, TOOLS);
+  stepHatch(ai.hatch, callsHatch(ai.line) || callsHatch(ai.elites) || riding(ai.line) || riding(ai.elites), dt);
   if (ai.turns.on && !UNDER_WAY[ai.turns.on](ai)) over(ai.turns, sim.time);
   for (const { what, pos, who, ...more } of ship.ai.did) io.emit(what, pos, who, more);
   ship.ai.did.length = 0;

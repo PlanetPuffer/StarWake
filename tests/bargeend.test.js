@@ -4,7 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { UNIT } from '../src/gen/warships/bargelayout.js';
 import { mouthOf } from '../src/sim/bargebeam.js';
+import { BREAKS, blockPose } from '../src/sim/bargebreak.js';
 import { HOLD_BEAM, beamOn, emitterOf } from '../src/sim/bargefight.js';
 import { FIRE_DRUMS } from '../src/sim/bargefuel.js';
 import { FALLS } from '../src/sim/breakup.js';
@@ -66,7 +68,7 @@ test('the beam that holds you is drawn from her emitter\'s mouth all the way to 
   }
 });
 
-test('killed by your own shot as she holds you and her scrap flies, she is drawn on to her end in three pieces, and nothing of her fight is left', () => {
+test('killed by your own shot as she holds you and her scrap flies, she is drawn on to her end in nine pieces, and nothing of her fight is left', () => {
   const { sim, scene, boss, on, events, plates, lines } = held();
   assert.ok(plates().visible && lines() > 30 && tractorWarning(sim) !== '');
   Object.assign(boss.dmg, { hull: 1 });
@@ -86,7 +88,7 @@ test('killed by your own shot as she holds you and her scrap flies, she is drawn
   const pieces = [];
   on(FALLS + 1);
   scene.traverse((o) => { if (o.name === 'barge piece') pieces.push(o.position.clone()); });
-  assert.equal(pieces.length, 3);
+  assert.equal(pieces.length, 9, 'bow, middle and stern of each block and of what is between');
   assert.ok(pieces.every((p) => p.toArray().every(Number.isFinite)));
   assert.ok(!events.some((e) => e.type === 'barge'), 'nor a word of hers after');
 });
@@ -169,4 +171,100 @@ test('left behind while she holds you, everything she had drawn goes with the se
   const left = [];
   scene.traverse((o) => { if (/barge|lines/.test(o.name)) left.push(o.name); });
   assert.deepEqual(left, []);
+});
+
+test('killed in her storm: she breaks up in turn, bow to stern, in the six pieces she has left; the storm lets go, hurts nobody and is out', () => {
+  let actors = null;
+  const scene = new THREE.Group(), m = meet(V(0, 900, 0), { stage: 4, before: (its) => { actors = createActors(its, scene); } }), { sim, boss } = m, f = sim.player.flight, quiet = controls(sim), booms = [];
+  const drawn = (seconds, done) => {
+    for (let t = 0; t < seconds; t += DT) {
+      actors.beforeStep();
+      if (m.at) f.position.copy(boss.flight.position).add(m.at);
+      f.velocity.set(0, 0, 0);
+      const was = sim.player.dmg.hull;
+      sim.step(DT, quiet);
+      m.hurt += was - sim.player.dmg.hull;
+      booms.push(...actors.sync(DT, 1, sim.time).filter((e) => e.type === 'explode'));
+      actors.draw(DT, camera, 800);
+      if (done?.()) return true;
+    }
+    return false;
+  };
+  const seen = (name) => { let n = 0; scene.traverse((o) => { if (o.name === name && o.visible) n++; }); return n; };
+  assert.ok(drawn(5, () => boss.ai.block.mode === 'loose'));
+  drawn(1);
+  assert.equal(seen('barge piece'), 1, 'the block on its way');
+  assert.ok(drawn(8, () => boss.ai.storm.mode === 'turns'));
+  assert.equal(seen('barge piece'), 0);
+  assert.equal(seen('barge storm 0') + seen('barge storm 1') + seen('barge storm 2'), 3);
+  const { side } = boss.ai.block, inHer = (x, y, z) => V(x, y, z).applyQuaternion(boss.flight.quaternion);
+  boss.dmg.hull = 1;
+  if (boss.dmg.staying) Object.assign(boss.dmg.staying, { marks: [], seal: 0 });
+  sim.projectiles.spawn({ pos: inHer(-side * 180, 250, 100).add(boss.flight.position), vel: inHer(0, -700, 0), damage: 1e5, owner: 'player', life: 1, radius: 2 });
+  assert.ok(drawn(0.6, () => !boss.alive));
+  const turn = boss.flight.quaternion.clone().invert(), at = boss.flight.position.clone(), z = (e) => e.pos.clone().sub(at).applyQuaternion(turn).z;
+  booms.length = 0;
+  m.at = null;
+  sim.player.flight.position.copy(inHer(0, 440, 0).add(boss.flight.position)); // where it swirled
+  m.hurt = 0;
+  /** How far each piece has gone from where it was at the first break, bow, middle and stern. */
+  const places = () => { const its = []; scene.traverse((o) => { if (o.name === 'barge piece' && o.visible) its.push(o.position.clone()); }); return its; };
+  drawn(0.55);
+  assert.equal(seen('barge piece'), 0, 'whole as the first blasts run over her bow');
+  drawn(0.1);
+  const were = places(), still = (now, a, b) => now[a].clone().sub(were[a]).distanceTo(now[b].clone().sub(were[b])); // (she keeps some way on)
+  assert.equal(were.length, 6);
+  const sections = [0, 1, 2].map((n) => were.map((p, i) => [p.clone().sub(at).applyQuaternion(turn).z, i]).sort((a, b) => a[0] - b[0]).slice(2 * n, 2 * n + 2).map(([, i]) => i));
+  drawn(0.8);
+  let now = places();
+  assert.ok(sections[0].every((i) => still(now, i, sections[2][0]) > 8), 'her bow is away');
+  assert.ok(sections[1].every((i) => still(now, i, sections[2][0]) < 0.5), 'her middle still holds to her stern');
+  drawn(1);
+  now = places();
+  assert.ok(sections[1].every((i) => still(now, i, sections[2][0]) > 5), 'then her middle');
+  drawn(FALLS + 0.2 - 2.45);
+  const along = booms.filter((e) => e.id === boss.id || e.id === -1).map(z), third = Math.floor(along.length / 3), mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  assert.ok(along.length >= 6 && mean(along.slice(0, third)) < mean(along.slice(-third)) - 250, `${along.map(Math.round)}`);
+  drawn(3.5);
+  assert.equal(seen('barge storm 0') + seen('barge storm 1') + seen('barge storm 2'), 0);
+  assert.equal(m.hurt, 0);
+});
+
+test('killed in the very step her block goes, she still falls in the six pieces she has left', () => {
+  let actors = null;
+  const scene = new THREE.Group(), { sim, boss } = meet(V(0, 900, 0), { stage: 4, before: (its) => { actors = createActors(its, scene); } }), quiet = controls(sim);
+  const frame = () => { actors.sync(DT, 1, sim.time); actors.draw(DT, camera, 800); };
+  for (let t = 0; t < 6 && boss.plan.shed === undefined; t += DT) { actors.beforeStep(); sim.step(DT, quiet); if (boss.plan.shed === undefined) frame(); }
+  assert.ok(boss.plan.shed !== undefined);
+  boss.dmg.hull = 1;
+  if (boss.dmg.staying) Object.assign(boss.dmg.staying, { marks: [], seal: 0 });
+  for (let i = 0; i < 40 && boss.alive; i++) { // (no frame is drawn till she is down)
+    sim.projectiles.spawn({ pos: V(-boss.ai.block.side * 180, 250, 100).applyQuaternion(boss.flight.quaternion).add(boss.flight.position), vel: V(0, -900, 0).applyQuaternion(boss.flight.quaternion), damage: 1e5, owner: 'player', life: 1, radius: 2 });
+    actors.beforeStep();
+    sim.step(DT, quiet);
+  }
+  assert.ok(!boss.alive);
+  for (let t = 0; t < FALLS + 0.3; t += DT) { frame(); actors.beforeStep(); sim.step(DT, quiet); }
+  let pieces = 0;
+  scene.traverse((o) => { if (o.name === 'barge piece' && o.visible) pieces++; });
+  assert.equal(pieces, 6);
+});
+
+test('killed while her block still flies off, it comes apart behind its last blasts as it would have, and none goes off where it was', () => {
+  for (const [side, after] of [[1, 0.2], [-1, 1.2]]) {
+    const { sim, boss } = meet(V(0, 900, 0), { stage: 4, before: (its) => its }), quiet = controls(sim), { block } = boss.ai, booms = [];
+    block.side = side;
+    const run = (seconds, until = () => false) => { for (let t = 0; t < seconds && !until(); t += DT) { sim.step(DT, quiet); for (const e of sim.drainEvents()) if (e.type === 'explode' && e.role === 'barge' && !boss.alive) booms.push({ ...e, t: sim.time - block.since }); } };
+    run(6, () => block.mode === 'loose' && sim.time - block.since >= after);
+    boss.dmg.hull = 1;
+    if (boss.dmg.staying) Object.assign(boss.dmg.staying, { marks: [], seal: 0 });
+    for (let i = 0; i < 40 && boss.alive; i++) {
+      sim.projectiles.spawn({ pos: V(-side * 180, 250, 100).applyQuaternion(boss.flight.quaternion).add(boss.flight.position), vel: V(0, -900, 0).applyQuaternion(boss.flight.quaternion), damage: 1e5, owner: 'player', life: 1, radius: 2 });
+      run(DT);
+    }
+    assert.ok(!boss.alive && sim.time - block.since < BREAKS.parts - BREAKS.runs, 'she is down before its first');
+    run(FALLS + 0.3);
+    const its = booms.filter((e) => e.size === 26 && blockPose(block, e.t, V(), new THREE.Quaternion()).distanceTo(e.pos) < 60 * UNIT + 1);
+    assert.equal(its.length, BREAKS.bursts, `side ${side}`);
+  }
 });

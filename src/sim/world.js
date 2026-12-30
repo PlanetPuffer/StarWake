@@ -111,7 +111,7 @@ import { createCityTraffic } from './citytraffic.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
 import { BLADES } from './ironmawfight.js';
-import { attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, rideable, KEEL_MINES, STUNNED } from './ai.js';
+import { attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, QUARRY_ROLES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, rideable, KEEL_MINES, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -149,7 +149,7 @@ import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } fr
 import { BOLT, BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inBolt, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, WARDENS_FROM, WARDEN_ODDS, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
-import { gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
+import { KITS, gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
 import { DUEL, duelists, halfWave } from './duel.js';
 import { createDuelFight } from './duelfight.js';
 import { drawFlight } from './seating.js';
@@ -185,8 +185,10 @@ import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
 import { endFalses, stepFalses } from './ghostfalse.js';
 import { GHOST_PILOT, GHOST_TEARS, breakVeil, fireGhost, noteGhostHit, outOfPhase } from './ghostfight.js';
+import { lastBursts } from './bargebreak.js';
 import { beamOn, stepBarge } from './bargefight.js';
-import { plateTakes, yetToCome } from './bargeriot.js';
+import { yetToCome } from './bargehatch.js';
+import { plateTakes } from './bargeriot.js';
 import { stepSound } from './organfight.js';
 import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
 import { stepLines } from './lineshot.js';
@@ -1011,7 +1013,7 @@ export function createSim({
   const fittings = []; // the dead ship's guns and crates (see wreckinside.js), met as derelict satellites are
   const underWay = []; // rocks that fly: a comet's lump, while it crosses (see spaceevents.js)
   const guardRng = createRng(seed).fork('organ guards'); // an Organ's guards' draws, their flight's and their shots', the same way as
-  const riotRng = createRng(seed).fork('riot line'); // a prison barge's riot line's draws, the same way
+  const riotRng = createRng(seed).fork('riot line'); // a prison barge's waves' draws, the same way
   const maelstromRng = createRng(seed).fork('maelstrom'); // a maelstrom's volleys, the same way
   // Every host's debris (see debris.js): a held piece (orbiting or telling) is a breakable rock in the grid; a flung
   // one is not, striking what it reaches instead (see stepDebrisField).
@@ -5873,15 +5875,15 @@ export function createSim({
   }
 
   /**
-   * Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES (a works' guard still on its rail does, and all of a prison barge's riot line, from when her hatch opens).
+   * Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES (a works' guard still on its rail does, and all of a prison barge's wave, from when her hatch opens).
    * A boss in several bodies has left `sim.enemies` (they are its parts) but still counts as the one flier it is.
    */
   function freeEnemies() {
     let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
-    if (sim.boss?.role === 'barge') n += yetToCome(sim.boss.ai.line);
+    if (sim.boss?.role === 'barge') n += yetToCome(sim.boss.ai.line) + yetToCome(sim.boss.ai.elites);
     let fins = 0;
     for (const e of sim.enemies) {
-      if ((e.mount && !e.ai?.holds && !e.riot) || (e.onStrip && e.onStrip.host !== sim.fort?.body) || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet, but for what a sky fortress is sending out
+      if ((e.mount && !e.ai?.holds && !e.riot && !e.pair) || (e.onStrip && e.onStrip.host !== sim.fort?.body) || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet, but for what a sky fortress is sending out
       if (e.role === 'needlefin') fins++;
       else n++;
     }
@@ -6380,7 +6382,9 @@ export function createSim({
   function stepWrecks(dt) {
     for (let i = falling.length - 1; i >= 0; i--) {
       const { ship, fall } = falling[i];
-      if (!stepFall(ship, fall, sim.time, (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: ship.role }))) falling.splice(i, 1);
+      const blast = (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: ship.role });
+      if (ship.role === 'barge') lastBursts(ship.ai.block, sim.time, blast);
+      if (!stepFall(ship, fall, sim.time, blast)) falling.splice(i, 1);
     }
     if (!wreckHulks.length) return;
     const drag = Math.exp(-HULK_DRAG * dt);
@@ -6533,13 +6537,13 @@ export function createSim({
     if (boss.role === 'greatgate') sim.gateWreck = breakOpen(boss, gateIo);
     for (const e of sim.enemies) if (e.role === 'stormrod' || e.onStrip?.host === boss) destroy(e, null); // what stands on its deck burns with it
     if (boss.role === 'organ') guardsEnd(boss.ai.bay.guards);
-    if (boss.role === 'barge') guardsEnd(boss.ai.line.ships);
+    if (boss.role === 'barge') guardsEnd(sim.enemies.filter((e) => e.carrier === boss.id));
     if (boss.role === 'ghost') endFalses(boss, falseIo.gone);
     sim.boss = null;
     callout('bossDown', voices(), { enemy: boss });
   }
 
-  /** An Organ's guards, or a prison barge's riot line, go down with it: those on their rails at once, the rest dark where they fly, each to burst in its turn over the next GUARDS_LAST seconds (see stepOrphans). */
+  /** An Organ's guards, or a prison barge's waves, go down with it: those on their rails at once, the rest dark where they fly, each to burst in its turn over the next GUARDS_LAST seconds (see stepOrphans). */
   function guardsEnd(guards) {
     const flying = guards.filter((g) => g.alive && !g.mount);
     for (const g of guards) if (g.alive && g.mount) destroy(g, null);
@@ -6718,6 +6722,7 @@ export function createSim({
     if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by);
     const works = by === 'player' || by === 'wing' ? ship.stoodOn ?? ship.ai?.holds : null; // what stands on a gas giant's works, or guards it
     if (works) hurtOn(works, by === 'player' ? player.id : source, sim.time);
+    if (ship.pair && ourFire(by)) Object.assign(ship.pair, { by: by === 'player' ? player.id : source, at: sim.time }); // whom the rest of a prison barge's elites turn on
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
@@ -9916,6 +9921,10 @@ export function createSim({
     ahead: (p, turn, t, out) => curveAhead(p.position, p.velocity, turn, t, out),
     emit,
   };
+  const elitesAt = (depth) => {
+    const pool = roleMix(depth).filter(([role]) => Object.hasOwn(KITS, role) && QUARRY_ROLES.includes(role)), all = pool.reduce((n, [, p]) => n + p, 0);
+    return pool.map(([role, p]) => [role, p / all]);
+  };
   /** …the prison barge's beam and scrap guns (bargefight.js stepBarge)… */
   const bargeIo = {
     each: stormIo.each,
@@ -9934,6 +9943,10 @@ export function createSim({
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone(), salvo: true });
       sim.ordnance.kill(o);
     },
+    point: (ship, at) => hullPoint(ship, at, at),
+    shove: stormIo.shove,
+    blast: (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: 'barge' }),
+    lose: withdrawPart,
     aim: (who) => (who === player ? sim.decoy?.flight ?? enemyAim(sim) : who.flight),
     bolt(ship, pos, dir, { speed, reach, damage }) {
       sim.projectiles.spawn({ pos, vel: _w.copy(dir).multiplyScalar(speed).add(ship.flight.velocity), damage: damage * damageScale(ship), owner: 'enemy', life: reach / speed, radius: BOLT_RADIUS, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), clearOf: ship });
@@ -9950,6 +9963,12 @@ export function createSim({
     recruit(role, ship, pos) {
       const s = addEnemy(role, hullPoint(ship, pos, new Vector3()), ship.flight.quaternion.clone(), riotRng.int(0, 0xffffffff), { fenced: ship.fenced, side: ship.side, draws: riotRng });
       s.carrier = ship.id; // a boss's fighters are its own
+      return s;
+    },
+    elite(ship, pos) { // of the ships the rogues fly at this depth that carry a kit and pick whom they fight
+      const s = bargeIo.recruit(pickRole(riotRng, elitesAt(sim.curve ?? 1)), ship, pos);
+      makeElite(s);
+      armKit(s, planKit(riotRng, s.role, null, gunsAtSector(sim.curve ?? 1)));
       return s;
     },
     rng: riotRng,

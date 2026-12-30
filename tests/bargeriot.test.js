@@ -58,7 +58,7 @@ test('three down while the last are still in the yard: all come out, then it bre
 
 test('none is called out at one with a fire close by', () => {
   const m = meet(AT, { wants: ['line'], stage: 3 }), { fuel } = m.ai;
-  m.ai.line.wait = 0.2;
+  m.ai.waves.wait = 0.2;
   const fire = { o: { active: true, serial: 0, pos: V(), vel: V() }, serial: 0, from: V(), to: V(), pos: V(), t: 2, wide: 40, beat: 1e9, goes: Infinity };
   on(m, 3, () => false, { each: () => { const { position } = m.sim.player.flight; fire.t = 3; for (const p of [fire.from, fire.to, fire.pos]) p.copy(position); if (!fuel.out.length) fuel.out.push(fire); } });
   assert.equal(said(m, 'riot').length, 0);
@@ -86,14 +86,6 @@ test('what burns on one goes round its plate', () => {
   on(m, 0.6);
   assert.ok(s.dmg.hull + s.dmg.shield < had);
   assert.equal(s.riot.plate, plate);
-});
-
-test('in her first stage and in her last none is called out', () => {
-  for (const stage of [1, 4]) {
-    const m = meet(AT, { stage, wants: ['line'] });
-    on(m, 8, () => { m.boss.dmg.hull = m.boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01); return false; });
-    assert.equal(said(m, 'riot').length, 0, `stage ${stage}`);
-  }
 });
 
 test('they come out of the hatch and never through anything of hers', () => {

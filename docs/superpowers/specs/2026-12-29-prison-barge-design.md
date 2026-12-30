@@ -46,9 +46,9 @@ begins on somebody she holds.
 | Stage | New in it | With |
 | --- | --- | --- |
 | 1 | holding beam, scrap guns, rocket drums | |
-| 2 | the riot line (a wave), broadside from the cell windows | all of 1 |
-| 3 | the elites (a wave), corkscrew of rockets, fire drums | all of 2, faster |
-| 4 | the scrap storm, one block broken off | beam and drums faster, no more waves |
+| 2 | her waves, the riot line and the elites by turns; broadside from the cell windows; fire drums out of her chutes at one hard by her | all of 1 |
+| 3 | corkscrew of rockets, fire drums off her stern | all of 2, faster, a fresh round at once |
+| 4 | one block broken off, then the scrap storm | beam and drums faster, the waves going on, a fresh round at once |
 
 ### Starting numbers
 
@@ -69,7 +69,7 @@ begins on somebody she holds.
   1.9 s while its way is seen, and that stands still for the last 0.6; 55 round, 230 a second, 24 damage each.
 - **Fire drums** (PR 3): from stage 3, every 14 and 11 s, at one astern of her, 40 to 640 from the rack. It rattles 1.2 s, then six roll off, 0.32 s apart. Each stops 1.9 s later near where you are bound and burns 7 s, 40 round, 5 damage each
   0.4 s. Shot, one goes off early: 20 to you and yours within 75, 60 to what is hers, and another within 75 goes with it.
-- **Scrap storm** (PR 4): what broke off swirls round her for the last stage, with holes that pass over you.
+- **Scrap storm** (PR 4): what broke off swirls round her for the last stage, with holes that pass over you (figures under Built).
 
 ### Ways out of the beam, any one enough
 
@@ -80,10 +80,14 @@ And the emitter can be shot off for good.
 
 ## 5. Her waves
 
-- **The riot line** (PR 3): in stages 2 and 3, the first 1 to 3.5 s into stage 2, another 34 s after the last has none left. Six or seven small rogue ships, up to nine from sector 8 where the field has room, come out of the hatch at the back of her yard three
+- **When** (PR 4; the owner, 29 Dec, after the films: "Make it harder by having more rounds of riot ships and elites"): from stage 2 to the last, the first 0.5 to 2 s in, either of the two, then turn about, never more than one round out. Each
+  later stage brings its round at once, with no rest and no wait, as soon as at most one ship of hers flies and the field has room. Within a stage the next comes 10 s after the last began, or after a breath (half the time that one took
+  to beat, 20 s at most) once that is down to one ship, whichever is later; smaller where the field has little room (no line under four, no fewer than two elites). Every ship of hers left over counts, whichever round it came in.
+- **The riot line** (PR 3): Six or seven small rogue ships, up to nine from sector 8 where the field has room, come out of the hatch at the back of her yard three
   abreast, draw up side by side over her, 20 apart, and come on at 62 a second behind riot plates, turning slowly (0.32 a second), firing within 480. A plate stops 65% of what comes from within 65 degrees of its ship's nose, up to 26 before the sector's
   scale, and breaks. With three down, or 18 s after it drew up, the line breaks up, the plates are let go, and those left fight as any rogue does.
-- **The elites** (PR 4): two, flying as a pair, their ships drawn from the rogues' own pool each time. (The pair is our pick, for the owner to confirm.)
+- **The elites** (PR 4): two, flying as a pair, three from sector 8, their ships drawn from the rogues' own pool each time, each with an elite's hull and kit, out of the same hatch. They go for one ship together, you or a
+  squadmate, whoever hurts her most first; whoever hits one of them has the other after them for 4 s; and one left more than 320 behind closes up.
 
 ## 6. The whole squadron
 
@@ -105,12 +109,11 @@ PR 5), met by a route card from sector 4. Until then a debug key alone brings he
 1. The ship, her parts, the holding beam, the scrap guns, a debug key. Not dealt.
 2. Rocket drums, corkscrew, rockets shot down.
 3. Riot line, broadside, fire drums.
-4. The elites, the scrap storm, the broken block, her end.
+4. The elites, the scrap storm, the broken block, her end. Built (branch `barge-elites`).
 5. The rogue-held sector deals her: bands, pay, her page.
 
 ## 10. Open with the owner
 
-- The elites as a pair (section 5).
 - Her size: 1,030 long, as on the film, is longer than a capital ship.
 - The emitter stands higher than on the film, on a tower: at the film's height its level shots went through her own gantries.
 - Where she is met (section 8).
@@ -196,3 +199,23 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
   mouth are 6 across against a bore of 13. The corkscrew stays 55 round, its middle open.
 - It is seen coming by a red lamp blinking at its nose, which its body cannot hide: never narrower than 0.008 of its distance.
 - What a shot must hit to bring a rocket down stays 8 (`ROCKETS.size`): fair play, and not far past what is seen (fins 6.5 out, the lamp).
+
+**PR 4, first part** (branch `barge-elites`): the elites (`src/sim/bargeelites.js`) and more rounds of both waves (`bargewaves.js`), by one hatch (`bargehatch.js`). Rulings and figures:
+
+- **Which ships**: of the rogues' mix at that depth, those that carry an elite's kit and pick whom they fight: dart, strafer, rammer, gunboat, frigate. A sniper, a minelayer and a shielder pick nobody, and so would never go for a squadmate.
+- **Only the riot line takes a turn** among what holds or closes a way, and one that is due has the next (`bargeturns.js waitsFor`): else her other attacks could keep it waiting. The elites close nothing and take none.
+- **A line of four or five** breaks up with all but two down, not three. Each place in either wave pays once, however often it comes. The one left of a pair joins the next.
+- **More rounds** (the owner, above): with fast kits a fight saw one line and one round of elites. Each new stage now brings its round at once.
+
+**PR 4, second part**: the block, the storm, her end, and no quiet place by her.
+
+- **The block**: at a quarter of her hull one of her two cell blocks, drawn each time, burns along its seam for 2.2 s, goes off to its side rolling (up to 60 a second), shoves and hurts (20) whoever it goes into, and comes apart 2.6 s
+  later. Its walls, its rocket drum, its windows and its chute go with it, and none of them fires from when the seam burns. It waits for a broadside from that side to end and for nobody to be on the way out of the hatch.
+- **The storm**: what broke off gathers 3 s, harmless, then turns round a line 80 over her keel, three arms with holes, from 210 off that line to 490 amidships, 600 either way along her. In an arm: 4 damage (before the sector's scale) every
+  0.4 s; each is heard 1.1 s before it is on you. Her beam takes nobody where it passes. It is drawn from the same 210, and nowhere inside the hull she still has.
+- **No quiet place**: from stage 2 fire drums also come out of a chute under each block and through her yard's floor, three at a time, at one within 340 of its mouth; her broadside reaches one hard against her ribs.
+- **Her end**: the storm lets go, hurts nobody and is out in 5 s; she breaks up in turn, bow to stern. She is cut across in two places as well as along her blocks: her bow goes at 0.6 s, her middle at 1.5, her stern at 2.5, a great blast across her at each cut and three at her stern, and what is left is six pieces, nine if no block had gone. Before, one block left the rest whole.
+- **Her length and how hard**, `bossfights.mjs barge --sector 4,8 --waves --taken`, 3 seeds, a pilot who never dodges: full kits 58 to 73 s at sector 4, 56 to 78 at sector 8, with 2,300 of hull and 2,450 from sector 8; every full kit sees at
+  least four rounds, both kinds. The stock ship, on its own hull with 35% of hits landing, 12 seeds: sector 4, 156 s, 12 won; sector 8, 245 s, 7 won (15 of 24). **Short of the 8 of 12 wanted at sector 8**: it was 9 of 12 till the torn block's
+  drum was made to fall silent as this section says, which alone moves it. Nothing else was changed to meet it.
+- **Known**: one who matches her roll exactly can stay unhurt by her ribs for up to about a minute, with her waves off.

@@ -1,19 +1,23 @@
 // The prison barge met with only what a test lets her do, for the tests of her riot line, her broadside and her fire drums.
-import { Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls } from './simkit.js';
 
 export const V = (...p) => new Vector3(...p);
 const FAR = 1e9;
 /** She at rest in the middle, you at `at`, which stays by her, in `stage`; `wants` (keys of her `ai`) are the attacks that may begin; `wing` squadmates with you. */
-export function meet(at, { stage = 2, wants = [], sector = 4, seed = 3, loadout = {}, wing = 0 } = {}) {
-  const sim = wing ? winged(wing, seed) : arena(loadout, {}, seed), boss = sim.spawnBoss(V(), 'barge'), { ai } = boss;
-  sim.sector = sector;
+export function meet(at, { stage = 2, wants = [], sector = 4, seed = 3, loadout = {}, wing = 0, before = () => {} } = {}) {
+  const sim = wing ? winged(wing, seed) : arena(loadout, {}, seed);
+  before(sim); // she is not in it yet
+  const boss = sim.spawnBoss(V(), 'barge'), { ai } = boss;
+  sim.sector = sim.curve = sector;
   for (const s of [boss, ...boss.parts]) s.arrival = 0;
   boss.flight.quaternion.identity();
   sim.invincible = false;
   Object.assign(sim.player.dmg, { shield: 0, shieldMax: 0, hull: FAR, hullMax: FAR });
-  for (const k of ['turnIn', 'scrap', 'grip', 'rockets', 'broadside', 'fuel', 'line']) ai[k].wait = wants.includes(k) ? 0 : FAR;
+  for (const k of ['turnIn', 'scrap', 'grip', 'rockets', 'broadside', 'fuel']) ai[k].wait = wants.includes(k) ? 0 : FAR;
+  const wave = ['line', 'elites'].find((k) => wants.includes(k));
+  Object.assign(ai.waves, { kind: wave ?? 'line', wait: wave ? 0 : FAR });
   ai.rockets.winds = FAR;
   boss.phase = stage;
   boss.dmg.hull = boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01);
@@ -31,14 +35,18 @@ function winged(wing, seed) {
   sim.drainEvents();
   return sim;
 }
-/** On for `seconds` or till `done`; you are kept at `m.at` in her frame, unless it is null: then you stay where you are. */
+const _e = new Euler(), headingOf = (q) => { _e.setFromQuaternion(q, 'YXZ'); return new Quaternion().setFromEuler(_e.set(0, _e.y, 0)); };
+/** On for `seconds` or till `done`; you are kept at `m.at` in her frame (`m.level`: turned as she heads, not leaning as she does), unless it is null: then you stay where you are. */
 export function on(m, seconds, done = () => false, { each = () => {}, keys = {} } = {}) {
   const { sim, boss } = m, f = sim.player.flight;
+  let stays = null;
   for (let t = 0; t < seconds; t += DT) {
     each(t);
     if (m.at) {
-      const to = m.at.clone().applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+      const to = m.at.clone().applyQuaternion(m.level ? headingOf(boss.flight.quaternion) : boss.flight.quaternion).add(boss.flight.position);
       f.velocity.copy(boss.flight.velocity);
+      if (stays && stays.distanceTo(to) < 5) f.velocity.copy(to).sub(stays).divideScalar(DT); // and as she turns
+      stays = to;
       f.position.copy(to);
     } else f.velocity.set(0, 0, 0);
     const was = sim.player.dmg.hull;
