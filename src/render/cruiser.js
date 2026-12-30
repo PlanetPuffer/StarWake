@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { CRUISER_PLANS, DYING, UNIT, VIGIL_LENSED } from '../gen/cruiserplan.js';
 import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { DRAW_RIVAL_SAT } from '../gen/shipkit/theirsatellites.js';
+import { DRAW_BLOOM_SAT } from '../gen/shipkit/bloomsatellites.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { DRAW_CRUISER } from '../gen/shipkit/cruisers.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
@@ -38,11 +39,12 @@ const c = (hex) => new THREE.Color(hex);
 const LOOKS = {
   compact: { fill: 0.1, flame: 0x9fd8ff, paints: { body: 0xd9d3c2, accent: 0x2b68b0, patch: 0xaaa595, dark: 0x343a44, metal: 0x8b929b, glass: 0x0a1118, soot: 0x07080a, fire: 0x9fd8ff, lamp: 0x58c8ff, vein: 0xffd9a0, heat: 0x58c8ff } },
   hegemony: { fill: 0.34, flame: 0xffc860, paints: { body: 0x646b74, accent: 0x9a7040, patch: 0x4b5058, dark: 0x26292e, metal: 0x80868d, glass: 0x0b0d10, soot: 0x07080a, fire: 0xff7a1c, lamp: 0xffa21e, vein: 0xffc070, heat: 0xff5a10 } },
+  bloom: { fill: 0.3, flame: 0xb6f258, paints: { body: 0xe6dcc2, accent: 0x7c4577, patch: 0xcabfa5, dark: 0x3a2540, metal: 0x9a8f7c, flesh: 0x563055, glass: 0x0c0a10, soot: 0x08070a, fire: 0xb6f258, lamp: 0x5f8a26, vein: 0x6f9c30, heat: 0x7fb038 } }, // (its satellites': its cruiser is drawn by crescentview.js)
 };
 /** A navy's satellite's over those: its iron is paler, or its star is lost against the dark (the tones' rule), and the cells of its ear and the heart of its dish are the light it calls with. */
 const RIVAL_SAT_PAINTS = { hegemony: { body: 0x7b838e, accent: 0xa87a45, patch: 0x929aa4, dark: 0x363b43, metal: 0x98a0a8, lamp: 0xffb45c, heat: 0xff9a30 }, compact: { body: 0xe4decd, patch: 0xb4af9f, lamp: 0x4f98c8, heat: 0x8fd4ff } };
 /** …and it gives off this much of its own paint: it lies still before a bright planet, its near side in the dark. */
-const RIVAL_SAT_FILL = { hegemony: 0.4, compact: 0.26 };
+const RIVAL_SAT_FILL = { hegemony: 0.4, compact: 0.26, bloom: 0.46 };
 /** Where it is blackened besides behind its engines (worn.js): the mouth of the Bombard's great gun. */
 const SOOT = { bombard: [{ at: [0, 3.5, -183], r: 14, along: [0, 0, 1], long: 70, dark: 0.9 }] };
 /** Each paint's roughness and metalness, how strongly the panel lines show on it, and how easily its edges wear. */
@@ -62,7 +64,7 @@ void main() {
   if (part > -0.5) carry(movedAt, movedNormal);
   if (round > 0.5 && uStock[0] < 0.5) movedAt = vec3(0.0); // the decks inside, till it is torn open`;
 const FRAGMENT = `
-uniform float uFill, uFire, uLamp, uWindow, uGun, uTime, uDead, uHurt; uniform vec3 uRim; uniform vec4 uWound[${WOUNDS}]; uniform vec2 uKeep;
+uniform float uAcid, uFill, uFire, uLamp, uWindow, uGun, uTime, uDead, uHurt; uniform vec3 uRim; uniform vec4 uWound[${WOUNDS}]; uniform vec2 uKeep;
 varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish; varying float vLit, vGlow, vInner;
 ${WEAR_GLSL}
 ${WORN_FRAGMENT}
@@ -113,7 +115,7 @@ function patch(shader) {
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
     .replace('#include <emissivemap_fragment>', `
       float facing = saturate(dot(normal, normalize(vViewPosition)));
-      totalEmissiveRadiance += vec3(1.05, 0.27, 0.035) * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
+      totalEmissiveRadiance += mix(vec3(1.05, 0.27, 0.035), vec3(0.27, 1.05, 0.035), uAcid) * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
       if (vGlow > 0.5 && near < 0.0) {} // its lights are out where it is broken
       else if (vGlow > 3.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0, 0.9, 0.7), 0.6 * vLit * clamp(uGun - 0.8, 0.0, 1.0)) * vLit * uGun;
       else if (vGlow > 2.5) totalEmissiveRadiance += vPaint * uWindow;
@@ -140,7 +142,7 @@ function* shapeSteps(design, fine) {
   const key = `${design} ${fine}`;
   if (!shapes.has(key)) {
     const k = createKit({ fine });
-    (DRAW_CRUISER[design] ?? DRAW_RIVAL_SAT[design])(k);
+    (DRAW_CRUISER[design] ?? DRAW_RIVAL_SAT[design] ?? DRAW_BLOOM_SAT[design])(k);
     yield;
     const geometry = yield* k.finishSteps();
     geometry.computeBoundingSphere();
@@ -189,7 +191,7 @@ export function createCruiser(design, { paints = RIVAL_SAT_PAINTS[RIVAL_SAT_PLAN
   const u = {
     ...moves.uniforms, ...wearUniforms(fine.soot),
     uPaint: { value: SLOTS.map((s) => c(all[s] ?? all.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...(FINISH[s] ?? [1, 0, 0, 0]))) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
-    uFill: { value: plan.berths ? RIVAL_SAT_FILL[plan.side] : look.fill }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: 0.95 }, uGun: { value: GUN_IDLE }, uTime: { value: 0 }, uDead: { value: 0 }, uHurt: { value: 0 },
+    uAcid: { value: Number(plan.side === 'bloom') }, uFill: { value: plan.berths ? RIVAL_SAT_FILL[plan.side] : look.fill }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: 0.95 }, uGun: { value: GUN_IDLE }, uTime: { value: 0 }, uDead: { value: 0 }, uHurt: { value: 0 },
     uRim: { value: c(0x10141a) }, uWound: { value: Array.from({ length: WOUNDS }, () => new THREE.Vector4(0, 0, 0, 0)) }, // w its reach: none yet
   };
   const keep = (from, to) => ({ ...u, uKeep: { value: new THREE.Vector2(from, to) } });
@@ -312,6 +314,7 @@ export function createCruisers(root, effects, sun) {
       root.add(ship.object);
       ships.push(ship);
       fire ??= createWreckFire(root, MOST * WOUNDS * 4, sun);
+      fire.acid(ship.plan.side === 'bloom');
       return ship;
     },
     remove(ship) {

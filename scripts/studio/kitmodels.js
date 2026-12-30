@@ -22,6 +22,7 @@ import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
 import { PAINTS as GATE_PAINTS, drawGateRing } from '../../src/gen/shipkit/gatering.js';
 import { DRAW_MARKER, MARKER_PAINTS } from '../../src/gen/shipkit/marker.js';
 import { DRAW_RIVAL_SAT } from '../../src/gen/shipkit/theirsatellites.js';
+import { DRAW_BLOOM_SAT } from '../../src/gen/shipkit/bloomsatellites.js';
 import { GREAT, SAT_UNIT } from '../../src/gen/satplan.js';
 import { ADRIFT, SAT_PAINTS, drawSatellite } from '../../src/gen/shipkit/satellites.js';
 import { FLAME, GUN_PAINT, UNIT as GUN_UNIT, drawHalf } from '../../src/gen/shipkit/twoguns.js';
@@ -235,7 +236,7 @@ const ALL = [
   ...Object.entries(SHORE_KINDS).map(([name, { draw, unit, paints }]) => ({ name: `shore ${name}`, draw, unit, paints: { ...paints, accent: 0xc3cacf, fibre: 0xc3cacf } })),
   ...Object.entries(LITTER).map(([name, { draw, unit, paints }]) => ({ name: `litter ${name}`, draw, unit, paints: { ...paints, accent: 0xc3cacf } })),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
-  ...Object.entries(DRAW_RIVAL_SAT).map(([id, draw]) => ({ name: `rivalsat ${id}`, draw, show: { kind: 'cruiser', id }, travel: RIVAL_SAT_TRAVEL, base: Object.fromEntries(Object.keys(RIVAL_SAT_TRAVEL).map((d) => [d, 0])) })),
+  ...Object.entries({ ...DRAW_RIVAL_SAT, ...DRAW_BLOOM_SAT }).map(([id, draw]) => ({ name: `rivalsat ${id}`, draw, show: { kind: 'cruiser', id }, travel: RIVAL_SAT_TRAVEL, base: Object.fromEntries(Object.keys(RIVAL_SAT_TRAVEL).map((d) => [d, 0])) })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),
   { name: 'gas lighter', draw: drawLighter },

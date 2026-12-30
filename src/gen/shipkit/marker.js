@@ -1,5 +1,5 @@
 // The marker a cruiser over your base lets down through the clouds (sim/cruiserabove.js), a drawing for each navy: a small machine that hangs over what it lights, its lamp down.
-// The Hegemony's: a dark six-sided drum in a claw of three bronze plates. The Compact's: a pale lens in a broken ring. Drawn into the ship kit, up +y; the world's units are MARKER_UNIT times its own.
+// The Hegemony's: a dark six-sided drum in a claw of three bronze plates. The Compact's: a pale lens in a broken ring. The Bloom's: a spore in claws of bone (satbelow.js, as all three). Drawn into the ship kit, up +y; the world's units are MARKER_UNIT times its own.
 
 export const MARKER_UNIT = 1.5;
 /** Where its lamp is, over its middle (the kit's units): its light comes down from there. */
@@ -35,8 +35,19 @@ function compact(k) {
   });
 }
 
-export const DRAW_MARKER = Object.freeze({ hegemony, compact });
+/** The Bloom's: a spore that hangs in a cage of four bone claws, its light under it. */
+function bloom(k) {
+  k.drum([0, 0], [[-3.2, 0.02, 0.02, 'dark'], [-3.2, 1.8, 1.8, 'dark'], [-1.8, 3.3, 3.3, 'accent'], [0.2, 3.9, 3.9, 'accent'], [0.7, 3.9, 3.9, 'lamp'], [1.1, 3.9, 3.9, 'accent'], [3.0, 3.0, 3.0, 'body'], [4.6, 1.5, 1.5, 'patch'], [5.6, 0.02, 0.02, 'patch']], { seg: 10, stand: [0, 0] });
+  lamp(k, -3.4, 2.1);
+  round(4, (a) => upright(k, a, () => {
+    k.sheet([[2.6, 4.6], [5.2, 4.2], [7.2, 1.8], [7.0, -1.8], [4.6, -5.2], [4.0, -4.6], [5.3, -1.4], [5.2, 1.2], [3.8, 2.6], [2.4, 3.0]], 0, 1.3, { paint: 'body' });
+    k.sheet([[5.4, 3.8], [7.4, 1.8], [7.3, -0.6], [6.3, -0.4], [6.3, 1.4], [5, 3]], 0, 1.9, { paint: 'accent', cut: 0.25 });
+  }));
+}
+
+export const DRAW_MARKER = Object.freeze({ hegemony, compact, bloom });
 export const MARKER_PAINTS = Object.freeze({
   hegemony: { body: 0x5e6670, patch: 0x747d88, dark: 0x464d56, metal: 0x8b939c, accent: 0xae7f4a, lamp: 0xffa040 },
   compact: { body: 0xd9d3c2, patch: 0xb9b4a4, dark: 0x343a44, metal: 0x8b929b, accent: 0x2b68b0, lamp: 0x9fdcff },
+  bloom: { body: 0xddd3ba, patch: 0xbfb49b, dark: 0x3a2540, metal: 0x9a8f7c, accent: 0x7c4577, lamp: 0xa8e048 },
 });

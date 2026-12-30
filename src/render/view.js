@@ -45,6 +45,7 @@ import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
 import { armyShapes, createBloomArmyView } from './bloomarmy.js';
 import { createCruiserAboveView } from './cruiserabove.js';
+import { createSatBelowView } from './satbelow.js';
 import { createCruiserFight } from './cruiserfight.js';
 import { drawnAs, errandPlan } from '../gen/cruiserplan.js';
 import { createCairnBelow } from './cairnbelow.js';
@@ -303,6 +304,8 @@ export function* buildView(sim, gfx, base = null) {
   const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects) : null; // …and yours beside it (broken, the level under it fights)
   const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
   const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship), sky?.group.position) : null; // their cruiser, far over the fight on its ground
+  if (sim.satBelow) yield* cruisers.prepare(sim.satBelow.design);
+  const satBelow = sim.satBelow ? createSatBelowView(sim, root, effects, cruisers, sunDirection(sim.terrain.plan), (ship) => actors.meshOf(ship)) : null; // their satellite, far over the ground of a planet you attack
   if (sim.baseFight?.packs) yield* armyShapes();
   const landed = sim.baseFight?.packs ? createBloomArmyView(sim, root, effects, (ship) => actors.meshOf(ship)) : null; // the Bloom's pods and soldiers on its ground
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
@@ -347,6 +350,7 @@ export function* buildView(sim, gfx, base = null) {
     satellite?.handle(ev);
     sky?.handle(ev, effects);
     above?.handle(ev);
+    satBelow?.handle(ev);
     scramble.handle(ev);
     finisher.handle(ev);
     crewLook.handle(ev, sim.capitals);
@@ -437,6 +441,7 @@ export function* buildView(sim, gfx, base = null) {
     satellite?.sync(time);
     sky?.sync(time);
     above?.sync(dt, time);
+    satBelow?.sync(dt, time, camera.position);
     landed?.sync(dt, time, camera.position);
     cruisers.update(dt, time, gfx.quality, camera.position);
     crescent.sync(dt, alpha, camera.position, gfx.quality);
@@ -526,7 +531,7 @@ export function* buildView(sim, gfx, base = null) {
     effects,
     /** The shells that came down round two armies in the last frame, `[{ x, y, z, size }]` (wararound.js), or null. */
     shelled: war?.struck ?? null,
-    cruisers,
+    cruisers, satBelow,
     crescent,
     satellite,
     poseOf,
@@ -624,6 +629,7 @@ export function* buildView(sim, gfx, base = null) {
       capitalFight.dispose();
       cruiserFight.dispose();
       cairn?.dispose();
+      satBelow?.dispose();
       landed?.dispose();
       satellite?.dispose();
       crescent.dispose();
