@@ -29,12 +29,15 @@ const FAR = 1300;      // it runs no farther than this from the sector's middle
 const CREEP = 5;       // its way while it lies spent
 const ATTACK = 'charge';
 
+/** At your satellite, which stays where it is: it begins from `near` to `reach` off, so far out that the point its beams meet at is short of it, and turns away once that has been on it. */
+export const AT_SAT = Object.freeze({ near: 500, reach: 860 });
+
 const _a = new Vector3(), _b = new Vector3(), _nose = new Vector3(), _way = new Vector3(), _axis = new Vector3();
 const _q = new Quaternion();
 const MEET = new Vector3(0, (PEAKS[0][1] + PEAKS[1][1]) / 2, -BEAM.ahead);
 
-/** What a Crescent keeps of its charge: its `phase` (null, 'turn', 'wind', 'run', 'spent') and how long that has lasted; whom for; whether it is only waiting for its horns and gate to be done; seconds to its next and, as it lies spent, its `rest` after that; what has been `told` of it; and when each ship was last burnt or struck. */
-export const createCharge = () => ({ phase: null, t: 0, at: null, due: false, next: CHARGE.from, rest: 0, told: new Set(), hit: new Map(), back: false });
+/** What a Crescent keeps of its charge: its `phase` (null, 'turn', 'wind', 'run', 'spent') and how long that has lasted; whom for, and your satellite if it is that (`sat`); whether it is only waiting for its horns and gate to be done; seconds to its next and, as it lies spent, its `rest` after that; what has been `told` of it; and when each ship was last burnt or struck. */
+export const createCharge = () => ({ phase: null, t: 0, at: null, sat: null, due: false, next: CHARGE.from, rest: 0, told: new Set(), hit: new Map(), back: false });
 
 /** What share of its speed its engines leave it. */
 export const paceOf = (c) => c.drives.reduce((k, p) => (p.alive ? k : k * CHARGE.limp), 1);
@@ -73,13 +76,13 @@ export function inTheWay(c, pos, within = Infinity) {
   return wait + Math.max(0, -_a.z - BEAM.ahead) / (CHARGE.speed * paceOf(c)) <= within;
 }
 
-/** Whether nothing it cannot break lies between it and `CHARGE.past` past `at`: nothing it keeps clear of (`clearOf`), no other great hull. */
-function open(c, at, { sim, clearOf }) {
-  const from = c.flight.position, to = _b.copy(at).sub(from).setLength(at.distanceTo(from) + CHARGE.past + 60).add(from);
+/** Whether nothing it cannot break lies between it and `past` past `at`: nothing it keeps clear of (`clearOf`), no other great hull but `mark`. */
+function open(c, at, { sim, clearOf }, past = CHARGE.past + 60, mark = null) {
+  const from = c.flight.position, to = _b.copy(at).sub(from).setLength(at.distanceTo(from) + past).add(from);
   if (to.length() > FAR && to.length() > from.length()) return false;
   const wide = HALF[1] + CAPITAL_KEEP;
   for (const b of clearOf) if (fromLine(b.pos, from, to) < b.harm + wide) return false;
-  return sim.solidHulls.every((h) => h === c || shipHit(h, from, to, HALF[1], 1) === null);
+  return sim.solidHulls.every((h) => h === c || h === mark || shipHit(h, from, to, HALF[1], 1) === null);
 }
 
 /** How far `p` is from the length of line `from` to `to`. */
@@ -87,6 +90,14 @@ export function fromLine(p, from, to) {
   _way.copy(to).sub(from);
   const t = Math.max(0, Math.min(1, _axis.copy(p).sub(from).dot(_way) / Math.max(_way.lengthSq(), 1e-9)));
   return _axis.copy(from).addScaledVector(_way, t).distanceTo(p);
+}
+
+/** Your satellite, if one that carries pods to your base goes for it next: one charge in two, while it stands and lies ahead of it so that its beams reach it and it does not. */
+function satOf(c, world) {
+  const body = c.laden?.onSat && c.peaks.some((p) => p.alive) ? c.laden.prey.body() : null; // (its beams alone do it harm)
+  if (!body) return null;
+  const off = body.flight.position.distanceTo(c.flight.position);
+  return off >= AT_SAT.near && off <= AT_SAT.reach && open(c, body.flight.position, world, -BEAM.ahead / 2, body) ? body : null;
 }
 
 /** Its nose turned toward `at` by up to `most` radians, with no roll; how far off it still is. */
@@ -129,20 +140,26 @@ export function stepCharge(c, world, dt) {
     Object.assign(s, { phase, t: 0 });
     const yours = s.at === sim.player, first = !s.told.has(type) && (yours || type === 'crescentSpent'); // what is said of it is said as it is for you
     if (first) s.told.add(type);
-    emit({ type, id: c.id, pos: c.flight.position.clone(), first, ...(!yours && { mate: s.at.id }) });
+    emit({ type, id: c.id, pos: c.flight.position.clone(), first, ...(!yours && (s.at === s.sat ? { sat: true } : { mate: s.at.id })) });
   };
   s.t += dt;
   if (s.phase === null) {
     s.next -= dt;
+    if (c.laden?.rushed && c.laden.left > 0) { // (hurt so far, it lets its last pods go first)
+      s.due = false;
+      return;
+    }
     if (s.next > 1e-9) return;
     s.next = LOOKS;
     const off = (f) => f.position.distanceTo(c.flight.position);
-    const mark = markFor(c, sim, ATTACK, { seen: world.seen(), may: (f) => off(f) >= CHARGE.near && off(f) <= CHARGE.reach && open(c, f.position, world), squad: true });
+    if (c.laden && !c.laden.onSat && (c.laden.waits += LOOKS) > everyOf(c)) c.laden.onSat = true; // (nobody else has come in reach for so long)
+    s.sat = satOf(c, world);
+    const mark = s.sat ?? markFor(c, sim, ATTACK, { seen: world.seen(), may: (f) => off(f) >= CHARGE.near && off(f) <= CHARGE.reach && open(c, f.position, world), squad: true });
     s.due = mark !== null;
     if (!mark || !world.free(c)) return;
     s.due = false;
     s.at = mark;
-    markFor(c, sim, ATTACK, { seen: true, may: () => true, held: true, squad: true });
+    if (!s.sat) markFor(c, sim, ATTACK, { seen: true, may: () => true, held: true, squad: true });
     return void to('turn', 'crescentTurns');
   }
   const lost = !s.at?.alive || (s.at === sim.player && !world.seen());
@@ -156,21 +173,29 @@ export function stepCharge(c, world, dt) {
     to('run', 'crescentCharges');
   } else if (s.phase === 'run') {
     burn(c, world);
+    const struck = s.sat !== null && lights(c, s.sat);
+    if (struck) c.laden.prey.strike();
     _nose.set(0, 0, -1).applyQuaternion(c.flight.quaternion);
     const past = _way.copy(s.at.flight.position).sub(c.flight.position).dot(_nose) < -CHARGE.past;
     const out = c.flight.position.length() > FAR && c.flight.position.dot(_nose) > 0;
     const stopped = s.t > 1 && c.flight.velocity.length() < 0.5 * CHARGE.speed * paceOf(c); // a body in its way
-    if (!past && !out && !stopped && s.t < CHARGE.run / paceOf(c)) return;
+    if (!struck && !past && !out && !stopped && s.t < CHARGE.run / paceOf(c)) return;
     to('spent', 'crescentSpent');
-    s.rest = restAfter(c, ATTACK, everyOf(c) + CHARGE.spent, sim.time, 0, 1, CHARGE.least + CHARGE.spent) - CHARGE.spent;
+    s.rest = s.sat ? everyOf(c) : restAfter(c, ATTACK, everyOf(c) + CHARGE.spent, sim.time, 0, 1, CHARGE.least + CHARGE.spent) - CHARGE.spent;
+    if (c.laden) Object.assign(c.laden, { onSat: s.sat === null, waits: 0 });
     spend(c, ATTACK); // whom it ran at may turn on it as it lies spent
   } else if (s.t >= CHARGE.spent - 1e-9) over(c, Math.min(s.rest, everyOf(c))); // what it lost as it lay spent counts
+}
+
+/** Whether the point its beams meet at is on `body`, with a beam left to it. */
+function lights(c, body) {
+  return c.charge.t >= BEAM.grows && beamsOf(c, _beams).length > 0 && hullPoint(c, MEET, _a).distanceTo(body.flight.position) < BEAM.meet + 0.6 * body.radius;
 }
 
 /** It is over, `seconds` to its next: it comes about to go round again. */
 function over(c, seconds) {
   spend(c, ATTACK);
-  Object.assign(c.charge, { phase: null, t: 0, at: null, due: false, next: seconds, back: true });
+  Object.assign(c.charge, { phase: null, t: 0, at: null, sat: null, due: false, next: seconds, back: true });
 }
 
 /** Broken as it charged, a step on: that is over, and it slows to `pace` as it goes to pieces. */

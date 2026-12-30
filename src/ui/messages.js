@@ -977,10 +977,10 @@ export function messageFor(ev, sim) {
       const text = wakeText(ev);
       return text === null ? null : { news: news(ev.type === 'wakeStop' ? 'good' : 'bad', text) };
     }
-    case 'crescentTurns': return ev.mate ? onMate(ev, sim, 'THE CRESCENT') : ev.first ? { news: news('bad', 'THE CRESCENT IS TURNING ON YOU · GET OFF ITS LINE') } : null;
+    case 'crescentTurns': return ev.sat ? { news: news('bad', 'THE CRESCENT IS TURNING ON THE SATELLITE · BREAK ITS HORN TIPS', { key: 'cairn cruiser' }) } : ev.mate ? onMate(ev, sim, 'THE CRESCENT') : ev.first ? { news: news('bad', 'THE CRESCENT IS TURNING ON YOU · GET OFF ITS LINE') } : null;
     case 'crescentSpent': return ev.first ? { news: news('good', 'ITS CHARGE IS SPENT · ITS FLANKS ARE OPEN') } : null;
-    case 'broodStirs': return ev.first ? { news: news('bad', 'NO WRECKS LEFT TO HAUL · THE CRESCENT BREEDS ITS OWN') } : null;
-    case 'crescentIn': return { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
+    case 'broodStirs': return ev.first && !sim.baseFight ? { news: news('bad', 'NO WRECKS LEFT TO HAUL · THE CRESCENT BREEDS ITS OWN') } : null;
+    case 'crescentIn': return ev.pods ? { news: news('bad', `THE CRESCENT IS ${ev.above ? 'OVER CAIRN' : 'HERE'} · ${ev.pods} PODS IN ITS SEATS`, { key: 'cairn cruiser' }) } : { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
     case 'raiderOut': return ev.first ? { news: news('bad', "THE DEAD COME OUT AT ITS STERN · HIT THEM IN THE GATE") } : null;
     case 'satSees': return { news: news('bad', 'THEIR SATELLITE HAS SEEN US · BREAK ITS DISH BEFORE IT CALLS', { key: 'their satellite' }) };
     case 'satCalls': return { news: news('bad', ev.early ? 'WE FIRED ON THEIR SATELLITE · IT CALLS THEM NOW' : 'THEIR SATELLITE CALLS · THEIR SHIPS ARE COMING', { key: 'their satellite' }) };
@@ -1047,8 +1047,8 @@ export function messageFor(ev, sim) {
     case 'bothCrossed': return { news: crossedSays(ev) };
     case 'squadAlone': return { news: news(ev.stopped ? 'good' : 'bad', ev.stopped ? 'GROUND: A SQUAD IS STOPPED AT THE WALL' : `GROUND: A SQUAD GOT IN · TOWER AT ${ev.tower}%`, { key: 'squad alone' }) };
     case 'baseSpared': return { news: news('good', ev.how === 'dome' ? 'GROUND: THE DOME TOOK THE SHOT' : "GROUND: CAIRN'S GUNS STOPPED THE SHOT", { key: 'cairn cruiser' }) };
-    case 'pod': return ev.what === 'sent' ? { news: news('bad', 'PODS COMING DOWN', { key: 'dropship' }) } : null;
-    case 'dropshipPast': return { news: news('bad', ev.pod ? 'A POD GOT DOWN TO CAIRN' : 'A DROPSHIP GOT DOWN TO CAIRN', { key: 'dropship' }) };
+    case 'pod': return ev.what === 'sent' && ev.seat === undefined ? { news: news('bad', 'PODS COMING DOWN', { key: 'dropship' }) } : null;
+    case 'dropshipPast': return { news: news('bad', ev.pod ? `A POD GOT DOWN TO CAIRN${ev.stands === null ? '' : ` · ITS TOWER TAKES ${ev.stands || 'NO'} MORE`}` : 'A DROPSHIP GOT DOWN TO CAIRN', { key: 'dropship' }) };
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
     case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };

@@ -47,7 +47,8 @@ export const OVARCH_GROWN = 33;
 /** How far a cruiser's marker reaches (cruiserabove.js): big, so that any gun meets it. */
 export const MARKER_R = 14;
 
-const POD_REACH = 9, BELL_REACH = 3.7; // units: a shell pod's and a soldier's, as they are hit
+export const POD_REACH = 9;
+const BELL_REACH = 3.7; // units: a shell pod's and a soldier's, as they are hit
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], starwake: [9.8, 9.8], // there is one
   dart: [1.5, 2.5], strafer: [3, 4.5], grazer: [3.2, 3.8], rammer: [2, 3],

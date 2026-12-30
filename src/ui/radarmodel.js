@@ -12,6 +12,7 @@ import { friendAt } from './taken.js';
 import { DOME_COLOR } from '../render/domes.js';
 import { bodily, riding, swarming } from '../sim/boss.js';
 import { leftAtTower } from '../sim/basefight.js';
+import { comesDown } from '../sim/basepods.js';
 import { goneDark } from '../sim/ghostfight.js';
 import { arriving } from '../sim/hyperspace.js';
 import { drifting } from '../sim/rescue.js';
@@ -87,6 +88,7 @@ export function radarBlips(sim, me, incoming, out, taken = null) {
   if (courier && !add(courier.flight.position, 'diamond', courier.palette.glow, true)) return n;
   for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) return n;
   if (sim.starwake?.road.again.hunting && !add(sim.starwake.road.again.position, 'dot', AFTER_YOU, true)) return n; // your violet self, a light yet
+  if (sim.baseFight?.packs) for (const k of sim.baseFight.landings) if (comesDown(k) && !add(k.at, 'square', SIDE_MARKS[sim.baseFight.by].color, true, true)) return n; // where one of its pods will come down
   for (const e of sim.enemies) {
     if (!e.alive || e.ofPost || riding(e) || e.role === 'walkerknee' || e.role === 'walkergun' || e.role === 'divergun' || e.role === 'fortfan' || e.role === 'fortgun' || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
     if (e.falseOf) { // marked as the Ghost it is the image of

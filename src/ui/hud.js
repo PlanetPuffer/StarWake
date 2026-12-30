@@ -106,9 +106,9 @@ export function dangerous(e) {
 
 /**
  * How far off an enemy's edge arrow still shows: ARROW_RANGE, or any distance for a barbshell, which may never come to
- * you, and for a Devilfish or the Gate as it winds up at you, or the Gate's fire is on its way. An intercept's courier has its own mark at any range (see objectiveShips).
+ * you, for one of the Bloom's pods on its way down to your base (basepods.js), and for a Devilfish or the Gate as it winds up at you, or the Gate's fire is on its way. An intercept's courier has its own mark at any range (see objectiveShips).
  */
-export const arrowRange = (e) => (e.role === 'barbshell' || windingUp(e) || (e.role === 'greatgate' && gateAtYou(e.ai)) ? Infinity : ARROW_RANGE);
+export const arrowRange = (e) => (e.nears || e.role === 'barbshell' || windingUp(e) || (e.role === 'greatgate' && gateAtYou(e.ai)) ? Infinity : ARROW_RANGE);
 
 /**
  * Edge arrows in the pool: one for every flier the field can hold, MAX_FIELD of room (the biggest field's), the fins
@@ -2075,7 +2075,7 @@ export function createHud(root) {
       for (let i = 0; i < arrowed; i++) {
         const e = enemies[i] ?? sim.boss;
         const scan = scanning ? scanMark(e) : null;
-        if (e === sim.courier || e.claim?.hauled || (!scan && (riding(e) || e.grounded || e.hidden || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks; what the Crescent hauls is found by its arrow
+        if (e === sim.courier || e.claim?.hauled || (!scan && (riding(e) || e.grounded || (e.hidden && !e.nears) || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks; what the Crescent hauls is found by its arrow
         const arrow = arrows[shown++], as = e.falseOf ?? e; // a false ghost's is the Ghost's
         const light = scan ? null : comesOutAt(e), at = light ?? view.poseOf(e).position; // one about to jump: where its light is
         const s = projectToScreen(at, camera, width, height);

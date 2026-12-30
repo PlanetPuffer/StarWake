@@ -221,6 +221,12 @@ add('boss prism losing ships', (k, seed) => {
   };
   return sim;
 });
+// The Bloom's great ship in a sector of its own, alone and with mates: its hauling, its pack and its charges.
+for (const mates of [0, 3]) add(`the Crescent${mates ? ', mates beside you' : ''}`, (k, seed) => {
+  const sim = sector(k, seed, { number: 12, mates, ...(mates && { mix: { kind: 'squadron', role: 'attack', wing: mates } }), more: { territory: { kind: 'rival', sides: ['bloom'] } } });
+  sim.callCrescent(new sim.player.flight.position.constructor(0, 0, -1));
+  return sim;
+}, 150);
 add('boss with a capital', (k, seed) => k.bench.bossFight('carrier', { seed, capital: true }));
 for (const holder of ['compact', 'hegemony']) add(`raid ${holder}`, (k, seed) => k.bench.capitalRaid({ seed, holder }));
 add('capital sector', (k, seed) => k.bench.capitalSector({ seed }));
@@ -286,6 +292,7 @@ function state(sim) {
   }
   for (const s of sim.structures ?? []) out.push(`structure ${structure(s)}`);
   for (const s of sim.standing) out.push(`standing ${s.stand.at} ${s.alive} ${dmg(s.dmg)}`);
+  if (sim.crescent) out.push(`crescent ${ship(sim.crescent)} ${vec(sim.crescent.normal)} ${sim.crescent.charge?.phase} ${num(sim.crescent.charge?.next)}`);
   if (sim.station) out.push(`station ${ship(sim.station)}`);
   for (const d of sim.pack.drones) if (d.alive) out.push(`drone ${d.index} ${vec(d.pos)} ${vec(d.vel)} ${d.hits} ${d.target?.id}`);
   sim.projectiles.forEachActive((p) => out.push(`shot ${p.owner} ${vec(p.pos)} ${vec(p.vel)} ${num(p.life)}`));

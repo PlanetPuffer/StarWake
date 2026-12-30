@@ -1109,6 +1109,22 @@ export const SCENES = {
       const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && fight.landings.filter((k) => k.ship.alive && k.gone > 500).length >= 2;
       for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // …and the Bloom's siege there: its Crescent near and before you, pods in its seats and on their way, its raiders, your base's ships and a satellite at IV.
+  overcairnbloom: `sw.satellite(4); if (!sw.attackBase('full', 'bloom', 'siege', null, 'space')) throw new Error('no attack');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = new V(); sim.invincible = true;
+      const full = () => fight.cruiser?.alive && !(fight.cruiser.arrival > 0) && fight.fliers.length >= 4 && fight.landings.filter((k) => k.ship.alive).length >= 8 && fight.landings.some((k) => k.phase === 'crosses' && k.ship.alive);
+      for (let i = 0; i < 8000 && !full(); i++) { const c = fight.cruiser?.flight; f.position.copy(c ? at.set(-120, 90, -430).applyQuaternion(c.quaternion).add(c.position) : at.set(0, 900, 0)); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      if (!full()) throw new Error('it never fills');
+      f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, fight.cruiser.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // …and the Bloom's siege on Cairn's ground: its Crescent far in the sky, pods coming down from it, its soldiers and raiders over the town; and the same look with neither, but for the soldiers.
+  ...Object.fromEntries([['undercrescent', true], ['undercrescentnone', false]].map(([name, there]) => [name, `if (!sw.attackBase('full', 'bloom', 'siege', null, 'ground')) throw new Error('no attack');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, ship = fight.overhead, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = new V(), away = () => { f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); }; sim.invincible = true;
+      const full = () => ship.here && fight.vehicles.length >= 6 && fight.landings.some((k) => k.seat !== undefined && k.phase === 'far' && k.t > 3);
+      for (let i = 0; i < 9000 && !full(); i++) { away(); for (const e of sim.enemies) if (!e.friendly) e.dmg.hull = e.dmg.hullMax = 1e9; sw.advance(1 / 60); }
+      if (!full()) throw new Error('it never fills: ' + [fight.vehicles.length, ship.here, sim.time, fight.landings.map((k) => k.phase)].join(' '));
+      at.copy(ship.place).setY(0).normalize().multiplyScalar(-420).setY(230); f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, ship.place.clone().setY(ship.place.y * 0.5), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion);
+      ${there ? '' : 'sw.gfx.scene.getObjectByName("crescent above").removeFromParent();'}
+      for (let i = 0; i < 6; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`])),
   // …and that siege with your satellite at IV there: it near and before you, its guns firing, its shield just struck (sim/satellite.js).
   satfightspace: `sw.satellite(4); if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, { sat } = fight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, c = sat.body.flight, at = new V(-210, 90, -330).applyQuaternion(c.quaternion).add(c.position); sim.invincible = true;

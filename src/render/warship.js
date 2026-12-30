@@ -20,6 +20,7 @@ import { DIALS, HEARD, NEAR, SITES, SPREAD, pieceAt, thrownOf } from './warships
 const DEEP = 14;         // this far inside a wound none of the plate is left, however ragged its edge
 export const SWIFT = 1.9;       // a fitting's pieces each take 1 / SWIFT of its opening, and its lamps of its heating, those with a delay later
 const FIRE = 2;          // its fire is drawn this much bigger than a fallen gunboat's (wreckfire.js), a ship of a finer grain's less
+const EMBER = [1.5, 0.42, 0.06]; // what glows at the edge of a wound, where a design's `look.ember` says no other
 const RIM = 0x12161c;    // the light along its edge
 
 /** Each paint's roughness and metalness, how strongly the panel lines show on it, and how easily its edges wear. */
@@ -64,7 +65,7 @@ void main() {
 /** Each wound its triangle shows, by a number the compiler knows: a loop over them cost 3 to 4 ms of a close view, on a sound ship too. */
 const PAST = Array.from({ length: HEARD }, (_, i) => `if (vWound[${i}].w > 0.5) reach = min(reach, (distance(vAt, vWound[${i}].xyz) - vWound[${i}].w) * uGrain);`).join(' ');
 const FRAGMENT = `
-uniform float uFill, uFire, uWindow, uLamp, uTime, uGrain; uniform vec3 uRim, uBrace;
+uniform float uFill, uFire, uWindow, uLamp, uTime, uGrain; uniform vec3 uRim, uBrace, uEmber;
 varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vWound[${HEARD}]; varying float vLit, vGlow, vHeat;
 ${WEAR_GLSL}
 #ifdef WORN
@@ -89,7 +90,7 @@ const STEEL = `
         steel += vec3(1.0, 0.93, 0.82) * pow(max(dot(reflect(-normalize(vViewPosition), normal), sun), 0.0), 30.0) * 0.14 + 0.05 * max(dot(normal, sun), 0.0);
         #endif
         steel += vHeat * vHeat * vec3(0.3, 0.45, 0.65) * (0.08 + 0.5 * exp(-0.028 * max(0.0, length(vAt.xy) - 10.0))) * (0.55 + 0.45 * facing);
-        outgoingLight = mix(min(steel, vec3(0.62)) * (1.0 - 0.85 * burnt), outgoingLight, bare) + vec3(1.5, 0.42, 0.06) * ember;
+        outgoingLight = mix(min(steel, vec3(0.62)) * (1.0 - 0.85 * burnt), outgoingLight, bare) + uEmber * ember;
       }
       #include <opaque_fragment>`;
 
@@ -163,7 +164,7 @@ function patch(shader) {
       if (vGlow > 0.5) {
         if (bare < 0.5) totalEmissiveRadiance += vGlow > 2.5 ? vPaint * uWindow : vGlow > 1.5 ? vPaint * uLamp * vHeat + 0.012 : mix(vPaint, vec3(1.0), 0.5 * vLit * vLit) * (0.04 + 0.96 * vLit * vLit) * uFire; // its lights are out where it is broken
       } else {
-        totalEmissiveRadiance += vec3(1.5, 0.42, 0.06) * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
+        totalEmissiveRadiance += uEmber * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
         if (vGlow < -0.5) { // glass shows the sky it faces: a pale band over a dark one
           vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
           totalEmissiveRadiance += mix(vec3(0.008, 0.012, 0.018), vec3(0.05, 0.075, 0.095), smoothstep(-0.1, 0.75, back.y)) * (0.4 + 0.8 * pow(max(0.0, 1.0 - facing), 2.0));
@@ -222,7 +223,7 @@ export function createWarship(design, { paints = {} } = {}) {
   const u = {
     ...moves.uniforms, uDial: { value: fours(DIALS) }, uWound: { value: fours(SITES) }, uUnit: { value: unit }, // a wound's place and reach, 0 for none
     uPaint: { value: SLOTS.map((s) => color(all[s] ?? all.body)) }, uFinish: { value: SLOTS.map((s) => { const [rough, metal, lines = 0, edges = 0] = FINISH[s] ?? [1]; return new THREE.Vector4(rough, metal, lines * (look.lines ?? 1), edges * (look.edges ?? 1)); }) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
-    uFill: { value: look.fill }, uFire: { value: 1.1 }, uWindow: { value: look.window }, uLamp: { value: look.lamp }, uRim: { value: color(RIM) }, uBrace: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 }, uGrain: { value: look.grain ?? 1 },
+    uFill: { value: look.fill }, uFire: { value: 1.1 }, uWindow: { value: look.window }, uLamp: { value: look.lamp }, uRim: { value: color(RIM) }, uEmber: { value: new THREE.Vector3(...(look.ember ?? EMBER)) }, uBrace: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 }, uGrain: { value: look.grain ?? 1 },
     ...(shape.soot && wearUniforms(shape.soot, look.worn)),
   };
   const object = new THREE.Group(), hull = new THREE.Mesh(shape.geometry, materialOf(u, look));

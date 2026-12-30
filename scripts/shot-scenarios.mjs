@@ -15,6 +15,7 @@
 // A scenario's own `sheet`, `{ columns, kb }`: more than two shots to a row of its `--sheet`, a larger file (for a sheet the owner is shown).
 // `fail` in a `call`'s result string (a thrown error, or a returned string starting "FAIL") stops the run.
 
+import { SEATS } from '../src/gen/warships/crescent.js';
 import { hulkSide } from '../src/gen/hulks.js';
 import { SATELLITE_DESIGNS } from '../src/gen/satellites.js';
 import { CITY_FROM, planSector, seedFor } from '../src/gen/scene.js'; // the first sector with a city biome
@@ -8306,6 +8307,60 @@ export const SCENARIOS = {
         see("fight.fliers.find((e) => e.alive && ['striker', 'gunner', 'shutter'].includes(e.role)).flight.position", '14, 8, 30'), { shot: '5-flyer' },
         run("return go(() => fight.landings.some((k) => k.phase === 'past'), 60) || 'FAIL: none is through';"), { call: "(() => { for (let i = 0; i < 24; i++) starwake.advance(1 / 20); return 'ok'; })()" },
         see('fight.landings.find((k) => k.phase === "past").at', '150, 110, 260'), { shot: '6-through' },
+      ];
+    },
+  },
+  'crescent-pods': {
+    describe: "the Bloom's siege in space over your base (Tab+Insert, twice more there): its Crescent laden, whole and from the seat; a pod in its seat, one lit, one let go, its empty seat, a pod shot there and what is left; a ship of yours hauled in; its charge at your satellite; broken with pods aboard (--gpu)",
+    steps: ({ side, sector }) => {
+      const run = (code) => ({ call: `(() => { const { sim } = starwake, f = sim.player.flight, fight = sim.baseFight, c = fight.cruiser, V = f.position.constructor, away = () => f.position.set(0, 5000, 0), calm = () => { for (const e of [...fight.fliers, ...(fight.cruiser?.pack.born.map((b) => b.ship) ?? [])]) e.alive = false; for (const w of fight.ships.ships) w.stun = 1e9; }, go = (what, most = 90, by = 0.1) => { for (let t = 0; t < most; t += by) { if (what()) return true; away(); calm(); starwake.advance(by); } return false; }; ${code} })()` });
+      // The camera at `eye` off the ship (its own frame), looking at `at` there.
+      const see = (name, eye, at, fov = 50) => [run(`away(); calm(); starwake.advance(1 / 60);
+        const cam = starwake.gfx.camera, on = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position), e = on(${JSON.stringify(eye)}); cam.position.copy(e); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0).applyQuaternion(c.flight.quaternion); cam.lookAt(on(${JSON.stringify(at)})); cam.updateMatrixWorld(); starwake.view.redraw(); starwake.gfx.render(); return 'ok';`), { shot: name }];
+      // …from your own seat, `off` of the ship.
+      const seat = (name, off) => [run(`const M = starwake.gfx.camera.matrix.constructor; document.getElementById('hud').style.display = ''; for (let i = 0; i < 60; i++) { calm(); f.position.copy(new V(...${JSON.stringify(off)}).add(c.flight.position)); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); starwake.aim.reset(f.quaternion); starwake.advance(1 / 60); } return 'ok';`), { shot: name }, { call: "(() => { document.getElementById('hud').style.display = 'none'; return 'ok'; })()" }];
+      const AT = (n) => SEATS[n].at, off = (n, k, side = 0) => { const { at, out } = SEATS[n]; return at.map((v, i) => v + out[i] * k + [side, 0, 0][i]); };
+      return [
+        ...launchRun(side, Math.max(sector, 8)), ...invincible,
+        { call: "(() => { starwake.satellite(3); return starwake.attackBase('fight', 'bloom', 'siege', null, 'space') || 'FAIL: no attack'; })()" },
+        { call: "(() => { document.getElementById('hud').style.display = 'none'; return 'ok'; })()" },
+        run("return go(() => fight.cruiser && !(fight.cruiser.arrival > 0) && fight.cruiser.laden.dip > 0.9, 100, 0.5) || 'FAIL: no Crescent';"),
+        ...see('1-laden', [-330, 90, -380], [0, 0, -40]), ...see('2-ahead', [0, 30, -520], [0, 0, 0]), ...see('3-horn', off(0, 70, 60), off(0, 6), 45), ...seat('4-seat', [-300, 110, 260]),
+        run("return go(() => fight.landings.some((k) => k.phase === 'lights' && k.t > 1.1), 60) || 'FAIL: none lit';"), ...see('5-lit', off(0, 95, 70), off(0, 6), 45),
+        run("return go(() => fight.landings.some((k) => k.seat !== undefined && k.phase === 'crosses' && k.t > 2.4), 60) || 'FAIL: none let go';"), ...see('6-let-go', [-280, 60, -330], [0, 40, -110], 45), ...see('7-empty-seat', off(0, 70, 60), off(0, 4), 45),
+        run("const k = fight.landings.find((o) => o.seat === 5); sim.projectiles.spawn({ pos: k.ship.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e3, owner: 'player', life: 0.2, radius: 1, source: sim.player.id }); for (let i = 0; i < 5; i++) { away(); starwake.advance(0.05); } return k.phase === 'broken' || 'FAIL: it stands';"),
+        ...see('8-shot-there', [-230, 40, -330], [0, 0, -110], 45),
+        run("for (let i = 0; i < 60; i++) { away(); calm(); starwake.advance(0.05); } return 'ok';"),
+        ...see('9-torn-seat', off(5, 70, 60), off(5, 4), 45),
+        run("c.charge.next = 1e9; if (!sim.wing.some((o) => o.alive)) { sim.callWing(); starwake.advance(0.1); } const w = sim.wing.find((o) => o.alive); if (!w) return 'FAIL: none of yours is up'; w.arrival = 0; w.flight.position.copy(new V(-140, 60, -220).applyQuaternion(c.flight.quaternion).add(c.flight.position)); w.dmg.hull = 0.01; w.dmg.shield = 0; sim.projectiles.spawn({ pos: w.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e6, owner: 'enemy', side: 'bloom', life: 0.2, radius: 4, source: c.id }); const done = go(() => c.lines.some((l) => l.state === 'haul' && l.t > 3), 30); c.charge.next = 0; return done || 'FAIL: it hauls nothing';"),
+        ...see('10-hauling', [-60, 330, -520], [-50, 20, -110], 45),
+        run("for (const k of fight.landings) if (k.ship.alive && k.phase === 'crosses') k.gone = 0; return go(() => { for (const k of fight.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.6 * k.long); return c.charge.phase === 'run' && c.charge.sat && c.charge.t > 1; }, 130) || 'FAIL: no charge at the satellite';"), ...see('11-at-the-satellite', [-190, 150, 330], [0, 20, -400], 55),
+        run("c.dmg.hull = 1; const p = c.vital[0]; sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6, source: sim.player.id }); for (let i = 0; i < 22; i++) { away(); calm(); starwake.advance(0.05); } return !c.alive || 'FAIL: it stands';"), ...see('12-breaking', [-330, 90, -380], [0, 0, -40]),
+      ];
+    },
+  },
+  'crescent-above': {
+    describe: "the Bloom's assault on your base's ground (Tab+Delete, again there): its Crescent small in the sky over the town, coming, by day and dusk and night, and near through a glass; a pod lit and let go, its line, one shot in the air, where they land outside the wall; the ship as it leaves (--gpu)",
+    steps: ({ side, sector }) => {
+      const run = (code) => ({ call: `(() => { const { sim } = starwake, f = sim.player.flight, fight = sim.baseFight, ship = fight.overhead, V = f.position.constructor, away = () => { f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); }, calm = () => { for (const e of sim.enemies) if (e.friendly) e.stun = 1e9; else if (e.role !== 'shellpod' && !(e.role === 'bell' && sim.time < 200)) e.alive = false; const [tower] = sim.standing; if (tower) tower.dmg.hull = tower.dmg.hullMax; }, go = (what, most = 90, by = 0.1) => { for (let t = 0; t < most; t += by) { if (what()) return true; away(); calm(); starwake.advance(by); } return false; }; ${code} })()` });
+      // The eye beyond the town from the ship, so high over the ground, `over` radians above it; or `on` what (its place), from `off` it.
+      const see = (name, hour, { fov = 60, high = 330, back = 300, aside = 260, on = null, off = null, at = 'ship.place' } = {}) => [run(`starwake.day.set(${hour}); away(); starwake.advance(1 / 60);
+        const cam = starwake.gfx.camera, to = (${at}).clone(), flat = to.clone().setY(0).normalize(), side = new V(flat.z, 0, -flat.x), e = ${on ? `(${on}).clone().add(new V(${off}))` : `flat.clone().multiplyScalar(-(${back})).addScaledVector(side, ${aside}).setY(${high})`}; f.position.copy(e).add(e.clone().sub(to).normalize().multiplyScalar(60)); starwake.advance(1 / 60);
+        cam.position.copy(e); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(to.lerp(e.clone().addScaledVector(flat, 1000), ${fov > 40 && !on ? 0.35 : 0})); cam.updateMatrixWorld(); starwake.view.redraw(); starwake.gfx.render(); return 'ok';`), { shot: name }];
+      const falling = "fight.landings.filter((k) => k.seat !== undefined && k.ship?.alive)";
+      return [
+        ...launchRun(side, Math.max(sector, 8)), ...invincible,
+        { call: "(() => { document.getElementById('hud').style.display = 'none'; return starwake.attackBase('fight', 'bloom', 'assault') || 'FAIL: no attack'; })()" },
+        run("return go(() => ship.here && ship.since > 7, 90) || 'FAIL: no ship';"), ...see('1-comes', 12),
+        run("return go(() => ship.since > 15.5, 30) || 'FAIL: not there';"), ...see('2-day', 12), ...see('3-dusk', 18.9), ...see('4-night', 23), ...see('5-glass', 12, { fov: 18 }), ...see('6-from-the-strip', 12, { back: -200, aside: 60, high: 235, fov: 75 }),
+        run("return go(() => fight.landings.some((k) => k.phase === 'lights' && k.t > 1), 90, 0.05) || 'FAIL: none lit';"), ...see('7-lit', 12, { fov: 18 }),
+        run(`return go(() => ${falling}.some((k) => k.phase === 'far' && k.t > 2.2), 60, 0.05) || 'FAIL: none let go';`), ...see('8-let-go', 12, { fov: 18 }),
+        run(`return go(() => ${falling}.some((k) => k.phase === 'far' && k.t > 8), 60, 0.05) || 'FAIL: none on its way';`), ...see('9-line', 12), ...see('10-line-dusk', 18.9),
+        ...[8.85, 9.05].flatMap((t, i) => [run(`return go(() => { starwake.pod = ${falling}.find((k) => k.phase === 'far' && k.t > ${t} && k.t < 9.2); return starwake.pod; }, 60, 1 / 60) ? 'ok' : 'FAIL: none so far down';`), ...see(['10a-its-ship-draws-it', '10b-its-army-does'][i], 12, { fov: 6, at: 'starwake.pod.ship.flight.position' })]),
+        run(`return go(() => { starwake.pod = ${falling}.find((k) => k.phase === 'falls' && k.t > 2.6); return starwake.pod; }, 60, 0.05) ? 'ok' : 'FAIL: none falls';`), ...see('11-falls', 12, { on: 'starwake.pod.at', off: '-110, 70, 210', at: 'starwake.pod.ship.flight.position', fov: 70 }),
+        run("const k = starwake.pod; sim.projectiles.spawn({ pos: k.ship.flight.position.clone(), vel: k.ship.flight.velocity.clone(), damage: 1e5, owner: 'player', life: 0.2, radius: 2, source: sim.player.id }); starwake.at = k.ship.flight.position.clone(); for (let i = 0; i < 4; i++) starwake.advance(0.05); return k.phase === 'broken' || 'FAIL: it stands';"), ...see('12-shot', 12, { on: 'starwake.at', off: '30, 12, 60', at: 'starwake.at' }),
+        run(`return go(() => { starwake.pod = ${falling}.find((k) => k.phase === 'drills' && k.t > 0.3); return starwake.pod; }, 60, 0.05) ? 'ok' : 'FAIL: none lands';`), ...see('13-lands', 12, { on: 'starwake.pod.at', off: '...starwake.pod.at.clone().setY(0).normalize().multiplyScalar(150).setY(75).toArray()', at: 'starwake.pod.at' }),
+        run("return go(() => ship.leaving && ship.since > 0, 200) || 'FAIL: it stays';"), run("go(() => false, 8); return 'ok';"), ...see('14-leaves', 12), run("go(() => false, 9); return ship.gone || 'FAIL: still there';"), ...see('15-gone', 12),
       ];
     },
   },
