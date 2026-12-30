@@ -532,7 +532,7 @@ export const beaconText = ({ type }) => (type === 'tenderDocked' ? 'THE TENDER I
 const NTH = Object.freeze(['FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH']);
 
 /** How an attack on it that you skipped ended (`held`, see run.js), said in the sector after. */
-export const heldMessage = ({ by, broken }) => ({ news: news(broken ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${broken || 'NOTHING'} BROKEN`) });
+export const heldMessage = ({ by, broken, wrecks = 0 }) => ({ news: news(broken || wrecks ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${[(broken || !wrecks) && `${broken || 'NOTHING'} BROKEN`, wrecks && `${wrecks} ${wrecks === 1 ? 'VEHICLE' : 'VEHICLES'} LOST`].filter(Boolean).join(' · ')}`) });
 /** What its yard mended as the last sector was cleared, said in the one after. */
 export const yardMessage = (mended) => ({ news: news('good', `YOUR YARD MENDED ${thingName(mended)}`) });
 

@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL } from '../gen/baseplan.js';
 import { GARAGE, GARAGE_GATE } from '../gen/garageplan.js';
-import { BEACON_SHIPS, breakAt, garageBegins, garageKept, garageLine, fall, levelLeft, levelStands, onDuty, thingAt } from './base.js';
+import { BEACON_SHIPS, breakAt, garageBegins, garageKept, garageLine, fall, levelLeft, levelStands, onDuty, thingAt, wreckedIn } from './base.js';
 import { BY_CLOCK, beaconsKept, bothWaves, baseNow, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, satOf, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsKept, wavesAt } from './baseboth.js';
 import { SIZES, breaks, drawBroken, forceAt, groundGuard, podsFor, postLost, wavesOf } from './baseattack.js';
 import { MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
@@ -299,17 +299,18 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     /** What rode on dropship `ship` is shot off it (see basedrops.js). Returns the share of the pay for the force that was. */
     spill: landed.spill,
     /**
-     * The base as the fight leaves it were you gone from it now, `{ by, fell, broken (how many things), base }`: with it undecided the tower falls if
+     * The base as the fight leaves it were you gone from it now, `{ by, fell, broken (how many things), wrecks (vehicles, if any), base }`: with it undecided the tower falls if
      * under half its hull, and otherwise what is left of them breaks what it would alone (see baseattack.js), never more than the whole attack would have.
      */
     settle() {
       if (both) return settleBoth(handBack(), over, quiet);
       const gone = broken.reduce(breakAt, base), now = garage ? garage.keep(gone) : gone, duty = onDuty(base); // (the reserve steps up for the next attack, not in this one)
       if (over === 'fell' || (over === null && towerShare() < 0.5)) return { by, fell: true, broken: broken.length, base: fall(now, by, duty) };
-      if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, base: now };
+      if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, ...wreckedIn(base, now), base: now };
       const alone = Math.min(breaks((force * landed.left(waves.left)) / total, groundGuard(now, duty, garage?.kept ?? null)), breaks(force, groundGuard(base)));
       const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, posts.undecided, seed));
-      return { by, fell: false, broken: broken.length + more.length, base: garageKept(more.reduce(breakAt, now), afterSquads(garage?.kept ?? null, garageLine(base), createRng(seed).fork('garage left'), landed.left(waves.left), !now.lots[GARAGE.id]?.broken)) };
+      const after = garageKept(more.reduce(breakAt, now), afterSquads(garage?.kept ?? null, garageLine(base), createRng(seed).fork('garage left'), landed.left(waves.left), !now.lots[GARAGE.id]?.broken));
+      return { by, fell: false, broken: broken.length + more.length, ...wreckedIn(base, after), base: after };
     },
     step(dt) {
       clock += dt;

@@ -6,7 +6,7 @@
 import { createRng } from '../core/rng.js';
 import { wayNumber } from '../gen/baseplan.js';
 import { GARAGE } from '../gen/garageplan.js';
-import { breakAt, fall, garageBegins, garageKept, garageLine, levelStands, onDuty } from './base.js';
+import { breakAt, fall, garageBegins, garageKept, garageLine, levelStands, onDuty, wreckedIn } from './base.js';
 import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, groundGuard, guardOf, landingOrder, postFor, postLost, satBreaks, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, FLIES } from './cruiserabove.js';
@@ -227,9 +227,10 @@ export const shotFlies = (both) => FLIES[CRUISER_OF[both.by]];
 export function settleBoth(both, over, quiet = false) {
   const { base, by, duty, seed, sector, size } = both, now = baseNow(both);
   if (over === 'fell' || (over === null && both.tower < 0.5)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty) };
-  if (over === 'won' || quiet) return { by, fell: false, broken: both.broken.length, base: now };
+  if (over === 'won' || quiet) return { by, fell: false, broken: both.broken.length, ...wreckedIn(base, now), base: now };
   const squads = bothDrops(sector, size) - both.sent + both.drops.reduce((n, d) => n + loadLeft(d), 0), units = squads + (shotsLeft(both) > 0 ? ABOVE_WORTH : 0), force = forceAt(sector, size);
   const alone = Math.min(breaks((force * units) / unitsOf(both), groundGuard(now, duty, both.garage)), breaks(force, groundGuard(base)));
   const drawn = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, postFor(base, both.posts), seed)), more = satOf(both) && shotsLeft(both) > 0 ? satBreaks(now, drawn, { kind: 'both', size, seed }) : drawn;
-  return { by, fell: false, broken: both.broken.length + more.length, base: garageKept(more.reduce(breakAt, now), afterSquads(both.garage ?? garageBegins(base), garageLine(base), createRng(seed).fork('garage left'), squads, !now.lots[GARAGE.id]?.broken)) };
+  const after = garageKept(more.reduce(breakAt, now), afterSquads(both.garage ?? garageBegins(base), garageLine(base), createRng(seed).fork('garage left'), squads, !now.lots[GARAGE.id]?.broken));
+  return { by, fell: false, broken: both.broken.length + more.length, ...wreckedIn(base, after), base: after };
 }

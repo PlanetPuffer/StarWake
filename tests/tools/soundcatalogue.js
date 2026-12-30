@@ -436,7 +436,7 @@ export function catalogue() {
     twice('World', 'A fighter down an airfield’s strip', 'One of its reserve takes off', 'airfieldRun'),
     twice('Warnings', 'Your town’s sirens', 'An attack on your base begins', 'townSiren'),
     twice('World', 'A rocket over your town', 'It feasts for an attack you won: over it, in View city and on a visit', 'rocket'),
-    twice('World', 'A vehicle of your Garage waking', 'The alarm at your base, with a Garage (not on sale yet)', 'motorWakes'),
+    twice('World', 'A vehicle of your Garage waking', 'The alarm at your base, with a Garage', 'motorWakes'),
     run('World', 'A vehicle of your Garage driving', 'On its way to its post, or home', 4, 2.2, 'motorRolls'),
     twice('World', 'Your Garage’s lift', 'One drives off it, or is brought up on it for repair', 'garageLift'),
     twice('World', 'Your gate opening or shutting for them', 'Before the first drives out, and behind the last', 'garageGate'),

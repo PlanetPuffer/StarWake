@@ -5,7 +5,7 @@ import { createRng } from '../src/core/rng.js';
 import { GARAGE } from '../src/gen/garageplan.js';
 import { drops, forceAt, groundGuard, guardOf, settleAlone } from '../src/sim/baseattack.js';
 import { beginBoth, settleBoth } from '../src/sim/baseboth.js';
-import { garageBegins, garageLine } from '../src/sim/base.js';
+import { brokenIn, garageBegins, garageLine } from '../src/sim/base.js';
 import { afterSquads, vehiclesGuard } from '../src/sim/garagealone.js';
 import { BASES, baseSim, withLoad } from './basefightkit.js';
 import { DT, controls } from './simkit.js';
@@ -28,6 +28,7 @@ test('a skipped attack breaks less with them, and they are the worse for it, wre
   for (const size of ['raid', 'assault', 'siege']) {
     const [bare, held] = [BASES.tenth, base].map((b) => skips(b, size));
     assert.ok(mean(held.map((r) => r.broken)) < mean(bare.map((r) => r.broken)), size);
+    assert.ok(held.every((r) => r.broken === brokenIn(r.base) && (r.wrecks ?? 0) === wrecks(r)), 'wrecks are told apart');
     assert.ok(mean(held.map((r) => Number(r.base.vehicles.some((v) => v.broken || v.hull < 1)))) > 0.9, size);
   }
   assert.ok(mean(skips(base, 'siege').map(wrecks)) > mean(skips(base, 'raid').map(wrecks)));

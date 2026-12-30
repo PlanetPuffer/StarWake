@@ -1,5 +1,5 @@
 // The Garage at Cairn (the ground war's design, §13d and §13e): its rules and money, its bay's repairs, its save, where its vehicles stand, that all drive round
-// it, that what is solid of it is what is drawn, and that with its sale shut none of it can be bought or seen.
+// it, that what is solid of it is what is drawn.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FILL, LEVEL, LOTS, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, bare, offWall, offWay, CARTWAYS, wayNumber } from '../src/gen/baseplan.js';

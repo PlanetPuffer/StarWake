@@ -1750,12 +1750,12 @@ function mergeWord(saved) {
     : null;
 }
 
-/** What a summary says of an attack on your base, `{ by, fell, broken }`: how it stands, as you leave it. (Debug's, which the run knows nothing of.) */
+/** What a summary says of an attack on your base, `{ by, fell, broken, wrecks? }`: how it stands, as you leave it. (Debug's, which the run knows nothing of.) */
 function toldOf(fight) {
-  const { by, fell, broken } = fight.settle();
-  return { by, fell, broken };
+  const { base, ...told } = fight.settle();
+  return told;
 }
-const mergeBaseLine = (b) => (isRecord(b) && SIM_SIDES.includes(b.by) ? { base: { by: b.by, fell: b.fell === true, broken: cleanAmount(b.broken) } } : null);
+const mergeBaseLine = (b) => (isRecord(b) && SIM_SIDES.includes(b.by) ? { base: { by: b.by, fell: b.fell === true, broken: cleanAmount(b.broken), ...(cleanAmount(b.wrecks) && { wrecks: cleanAmount(b.wrecks) }) } } : null);
 
 /**
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net

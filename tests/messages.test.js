@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   BOSS_NAMES, BOSS_PHASE_NOTES, CAPITAL_NAMES, HEAD_MAX, UNDER_MAX, NEWS_TIME, TURN_TIME,
   arrivalGoal, arrivalMessage, createBoard, fitLog, latchWarning, launchWarning, messageFor, slotMessage, swapMessage,
+  heldMessage,
 } from '../src/ui/messages.js';
 import { NAMES } from '../src/sim/pilots.js';
 import { ENVIRONMENT_NAMES } from '../src/gen/scene.js';
@@ -606,4 +607,12 @@ test("a great walker's words: the Keep's own as it turns on you, a side of it go
   assert.match(said({ what: 'woken', walker: 'gantry' }), /BEAM GUN/);
   assert.match(said({ what: 'gun', gun: 'beam', blind: false }), /NO MORE SWEEPS/);
   assert.equal(said({ what: 'gun', gun: 'turret-1', blind: false }), undefined);
+});
+
+test('an attack skipped is told of with what broke, and the vehicles lost apart', () => {
+  const told = (o) => heldMessage({ by: 'hegemony', ...o }).news;
+  assert.deepEqual([told({ broken: 0 }).tone, told({ broken: 0, wrecks: 1 }).tone], ['good', 'bad']);
+  assert.match(told({ broken: 0, wrecks: 1 }).text, /HEGEMONY · 1 VEHICLE LOST$/);
+  assert.match(told({ broken: 3, wrecks: 2 }).text, /3 BROKEN · 2 VEHICLES LOST$/);
+  assert.match(told({ broken: 3 }).text, /3 BROKEN$/);
 });

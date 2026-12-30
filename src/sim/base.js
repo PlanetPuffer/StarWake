@@ -454,6 +454,11 @@ export function garageBegins(base) {
 }
 /** `base` with those of record `kept` as that has them: at hull 0 a wreck. */
 export const garageKept = (base, kept) => (kept ? kept.cars.reduce((b, { i, hull }) => hurtAt(b, `veh${i}`, Math.min(1, hull)), base) : base);
+/** How many of `was`'s vehicles are wrecks in `now` that were none in it, `{ wrecks }`, or nothing: told apart from what else broke, which the yard mends. */
+export function wreckedIn(was, now) {
+  const wrecks = (was.vehicles ?? []).filter((v, i) => !v.broken && now.vehicles[i].broken).length;
+  return wrecks ? { wrecks } : {};
+}
 
 /** The tower has fallen to `by`: all that still stood, every ship of `duty` (see standingOf) and every vehicle that stood ready, is broken and marked so, and quiet follows. */
 export function fall(base, by, duty) {

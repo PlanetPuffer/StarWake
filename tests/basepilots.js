@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { LEVEL, POST_FLOOR, POST_STRIP, onPost, outpostAt } from '../src/gen/baseplan.js';
 import { QUARRY_ROLES, leadTarget, sideQuarry, targetable } from '../src/sim/ai.js';
 import { ITEMS } from '../src/sim/arsenal.js';
-import { breaks, drawPosts, forceAt, guardOf } from '../src/sim/baseattack.js';
+import { breaks, drawPosts, forceAt, groundGuard, guardOf } from '../src/sim/baseattack.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { GLIDE_TIME } from '../src/sim/dropships.js';
@@ -337,7 +337,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
   }
   const died = !p.alive, end = fight.settle();
   if (died) out.killer = sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash';
-  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), cruiser: fight.inSpace && fight.cruiser ? { shots: fight.cruiser.shots, spoilt: fight.cruiser.spoilt, left: fight.cruiser.alive } : null, broken: [...broke, ...fight.broken], score: sim.score, up: { ...out.up, kinds: [...new Set(out.up.kinds)] }, skipped: breaks(forceAt(sector, size), guardOf(base)), taken: (60 * out.taken) / out.seconds };
+  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), cruiser: fight.inSpace && fight.cruiser ? { shots: fight.cruiser.shots, spoilt: fight.cruiser.spoilt, left: fight.cruiser.alive } : null, broken: [...broke, ...fight.broken], score: sim.score, up: { ...out.up, kinds: [...new Set(out.up.kinds)] }, skipped: breaks(forceAt(sector, size), (kind === 'space' ? guardOf : groundGuard)(base)), taken: (60 * out.taken) / out.seconds };
 }
 
 // ---------- many of them, held to a limit ----------

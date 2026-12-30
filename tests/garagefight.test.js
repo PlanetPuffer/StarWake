@@ -264,10 +264,25 @@ test('a dropship whose squad they have broken goes for them a while, not for the
   on(s, 25, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; });
   assert.ok(ship.presses?.ofGarage && ship.atTower === undefined, 'it is over one of them');
   assert.equal(tower.dmg.hull, whole);
-  assert.ok(ship.ai.quarry?.ofGarage, 'and its guns are on one');
+  assert.ok(s.garage.cars.some((c) => c.ship.dmg.hull < c.ship.dmg.hullMax), 'and hits it');
   for (const c of s.garage.cars) c.ship.alive = false;
   on(s, 25, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; });
   assert.ok(ship.presses === tower && tower.dmg.hull < whole);
+});
+
+const goes = (l) => l.out && l.phase !== 'landed' && l.squad?.length > 0;
+test('whose doing it was that a dropship has no squad crosses with it, before it goes for anyone', () => {
+  for (const byCar of [true, false]) {
+    const o = { seed: 2, sector: 9, kind: 'both', quiet: false, base: { ...withGarage('garage3'), ships: [] } }, s = stood(o), f = s.fight;
+    on(s, 200, () => f.landings.some(goes));
+    const k = f.landings.find(goes);
+    for (const v of [...k.squad]) broke(s, v.ship, byCar ? undefined : f.guns.guns[0].ship.id);
+    assert.equal(k.harries, undefined);
+    const below = crossed(crossed(s.sim, o), o), its = () => below.baseFight.landings.find((l) => l.drop.i === k.drop.i && l.drop.w === k.drop.w);
+    on({ sim: below, events: [] }, 20, () => its()?.ship.presses);
+    const there = its();
+    assert.equal(Boolean(there.ship.presses.ofGarage), byCar);
+  }
 });
 
 test('a dropship whose squad the guns have broken goes for the tower at once', () => {
