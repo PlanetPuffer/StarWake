@@ -213,6 +213,20 @@ test('a pod off the ship comes back below on the line it came down, not from the
   assert.equal(now.ship.nears, true, 'marked at the edge of the screen as before');
 });
 
+test('and above on the line it left its seat by, wherever it was let go', () => {
+  for (const above of [true, false]) {
+    let sim = begun({ above });
+    const seat = (s) => s.baseFight.landings.find((k) => k.drop && !k.drop.dark && k.drop.at === 'here' && k.phase === (above ? 'crosses' : 'far'));
+    fly(sim, 140, { until: (s) => seat(s)?.t > (above ? 4 : 0.2) });
+    const k = seat(sim), { n } = k.drop, was = above && k.ship.flight.position.clone();
+    sim = above ? over(over(sim)) : over(sim);
+    fly(sim, DT);
+    const now = sim.baseFight.landings.find((l) => l.drop?.n === n), hub = sim.crescent.flight.position;
+    if (above) assert.ok(now.ship.flight.position.distanceTo(was) < 25, `${now.ship.flight.position.distanceTo(was)}`);
+    else assert.ok(now.start.distanceTo(hub) > 50 && now.push.length() > 0.9, `${now.start.distanceTo(hub)}`);
+  }
+});
+
 test('a pod lit as the ship breaks burns with it, wherever you are then', () => {
   let sim = begun({ above: true });
   fly(sim, 140, { until: (s) => s.baseFight.landings.some((k) => k.phase === 'lights') });

@@ -82,10 +82,26 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     const of = (other) => landings.find((k) => k.phase === 'seated' && k.ship.alive && (!other || POD_LIES[k.seat].horn !== horn));
     return of(true) ?? of(false);
   }
+  /** How the ship stands as one is let go of `at`, for the record. */
+  const asItIs = (at) => ({ at: at.toArray(), lies: host.flight.quaternion.toArray(), goes: host.flight.velocity.toArray() });
+  /** The way of the pod off seat `seat`, let go of as `was` (asItIs) says: its lane, and what takes it clear of the ship. */
+  function off(seat, was, rng) {
+    const q = new Quaternion(...was.lies), down = lane(new Vector3(...was.at), rng), side = _a.set(1, 0, 0).applyQuaternion(q).dot(down.from) > 0 ? -1 : 1;
+    return { ...down, was, sat: q.clone().multiply(POD_LIES[seat].turn), push: POD_LIES[seat].out.clone().applyQuaternion(q), clear: new Vector3(side * LET_GO.beside, 0, -LET_GO.ahead).applyQuaternion(q), carried: new Vector3(...was.goes) };
+  }
+  /** Pod `k` on its way stands where it has come to. */
+  function stands(k) {
+    const { flight: f } = k.ship;
+    f.position.copy(k.start).lerp(k.at, k.gone / k.long);
+    if (!k.sat) return;
+    const on = 1 - k.gone / k.long;
+    f.position.addScaledVector(k.push, LET_GO.push * ease(k.t / LET_GO.pushes) * on).addScaledVector(k.clear, ease(k.t / LET_GO.clears) * (1 - (1 - on) ** 4)).addScaledVector(k.carried, CARRIED * (1 - Math.exp(-k.t / CARRIED)) * on);
+    f.quaternion.slerpQuaternions(k.sat, k.turn, ease(k.t / LET_GO.turns));
+  }
   /** Pod `k` is let go of. */
   function letGo(k) {
-    const { flight: f } = k.ship, { quaternion: q } = host.flight, down = lane(f.position.clone(), of(k.drop)), side = _a.set(1, 0, 0).applyQuaternion(q).dot(down.from) > 0 ? -1 : 1;
-    Object.assign(k, down, { phase: 'crosses', t: 0, gone: 0, sat: f.quaternion.clone(), push: POD_LIES[k.seat].out.clone().applyQuaternion(q), clear: new Vector3(side * LET_GO.beside, 0, -LET_GO.ahead).applyQuaternion(q), carried: host.flight.velocity.clone() });
+    const { flight: f } = k.ship;
+    Object.assign(k, off(k.seat, asItIs(f.position), of(k.drop)), { phase: 'crosses', t: 0, gone: 0 });
     if (k.drop) Object.assign(k.drop, { at: 'here', seat: k.seat, lit: null });
     emit({ type: 'pod', what: 'sent', id: k.ship.id, pos: f.position.clone(), side: null, seat: k.seat });
     sent(k.ship);
@@ -97,9 +113,10 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
   const offSeat = (long) => LET_GO.held + LET_GO.gains / 2 + long / LET_GO.pace, flown = (t) => { const on = Math.max(0, t - LET_GO.held); return LET_GO.pace * (on < LET_GO.gains ? on * on / (2 * LET_GO.gains) : on - LET_GO.gains / 2); };
   /** Those of the record that set out from the dark, those on their way as you come, and one of the ship's as it is lit. */
   function comesOn(d) {
-    const { from } = d, l = lane(d.dark ? start(of(d), 1) : from ? new Vector3(...from) : host ? host.flight.position.clone() : start(of(d), 1), of(d)), t = d.dark ? 0 : d.gone * offSeat(l.long), gone = d.dark ? d.gone * l.long : Math.min(l.long, flown(t)), ship = made(l.start.clone().lerp(l.at, gone / l.long), l.turn), again = d.gone > 0 && !(d.w === 0 && both.legs === 0);
+    const was = d.dark ? null : d.was ?? (host && asItIs(hullPoint(host, POD_LIES[d.seat].at, new Vector3()))), l = was ? off(d.seat, was, of(d)) : lane(start(of(d), 1), of(d)), t = d.dark ? 0 : d.gone * offSeat(l.long), gone = d.dark ? d.gone * l.long : Math.min(l.long, flown(t)), ship = made(l.start.clone(), l.turn), again = d.gone > 0 && !(d.w === 0 && both.legs === 0), k = { n: landings.length, wave: d.w, phase: 'crosses', t, ...l, gone, eases: !d.dark, ship, broke: undefined, drop: d };
+    stands(k);
     ship.dmg.hull = ship.dmg.hullMax * d.hull;
-    landings.push({ n: landings.length, wave: d.w, phase: 'crosses', t, ...l, gone, eases: !d.dark, ship, broke: undefined, drop: d });
+    landings.push(k);
     if (!again) emit({ type: 'pod', what: 'sent', id: ship.id, pos: ship.flight.position.clone(), side: null });
     sent(ship);
     d.at = 'here';
@@ -197,12 +214,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
         if (held) k.t -= dt;
         else k.gone = Math.min(k.long, k.gone + (k.seat === undefined && !k.eases ? (dt * k.long) / POD_LANE.takes : dt * LET_GO.pace * Math.min(1, Math.max(0, k.t - LET_GO.held) / LET_GO.gains)));
         _was.copy(f.position);
-        f.position.copy(k.start).lerp(k.at, k.gone / k.long);
-        if (k.seat !== undefined) {
-          const on = 1 - k.gone / k.long;
-          f.position.addScaledVector(k.push, LET_GO.push * ease(k.t / LET_GO.pushes) * on).addScaledVector(k.clear, ease(k.t / LET_GO.clears) * (1 - (1 - on) ** 4)).addScaledVector(k.carried, CARRIED * (1 - Math.exp(-k.t / CARRIED)) * on);
-          f.quaternion.slerpQuaternions(k.sat, k.turn, ease(k.t / LET_GO.turns));
-        }
+        stands(k);
         f.velocity.copy(f.position).sub(_was).divideScalar(dt);
         if (k.gone < k.long) continue;
         Object.assign(k, { phase: 'past', t: 0 });
@@ -217,7 +229,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
         if (k.drop?.at !== 'here') continue;
         const hull = k.ship.dmg.hull / k.ship.dmg.hullMax;
         if (k.phase === 'lights') as.set(k.drop, host.alive ? { at: 'seated', seat: k.seat, lit: k.t, hull } : { at: 'gone' });
-        else as.set(k.drop, { at: 'crosses', gone: k.drop.dark ? k.gone / k.long : Math.min(1, k.t / offSeat(k.long)), hull, from: k.start.toArray() });
+        else as.set(k.drop, { at: 'crosses', gone: k.drop.dark ? k.gone / k.long : Math.min(1, k.t / offSeat(k.long)), hull, was: k.was ?? null });
       }
       let left = seats.filter((hull) => hull > 0).length - landings.filter((k) => k.phase === 'lights' && k.ship.alive).length;
       return { drops: both.drops.map((d) => ({ ...d, ...as.get(d), ...(isOwed(d) && host && left-- <= 0 && { at: 'gone' }) })), seats, wait: Math.max(0, wait), horn };

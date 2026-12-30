@@ -47,7 +47,7 @@ export function sideOf({ seed }, n) {
 
 /** The next pod of `both` sets out, of wave `w`, `at` 'waits' (from the dark) or 'seated'. */
 export function podOut(both, w, at) {
-  const n = both.sent++, d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, from: null, t: 0, alone: 0, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };
+  const n = both.sent++, d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, was: null, t: 0, alone: 0, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };
   if (d.dark) both.pods.dark++;
   if (d.dark && w === 0) d.gone = createRng(both.seed).fork(`pod begun ${n}`).range(...POD_WAY.begun);
   both.drops.push(d);
