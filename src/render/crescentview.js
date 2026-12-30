@@ -169,10 +169,10 @@ export function createCrescentView(sim, root, effects, sun) {
     }
   }
 
-  /** The red light in the gate as a pack is coming. */
+  /** The light in the gate as a pack is coming: red, green on the one that comes to your base. */
   function gateGlow(eye) {
     const { c, ship } = d, open = c.alive && !d.pieces ? broodOpens(c.pack.t)?.gate ?? 0 : 0;
-    if (open > 0) { light(tipOf([0, 0, 178], ship.object, _a), 20 * open, 0.012 * open, RED, 0.32 * open, eye); light(_a, 9 * open, 0.005 * open, AMBER, 0.6 * open, eye); }
+    if (open > 0) { light(tipOf([0, 0, 178], ship.object, _a), 20 * open, 0.012 * open, c.laden ? ACID : RED, 0.32 * open, eye); light(_a, 9 * open, 0.005 * open, c.laden ? PALE : AMBER, 0.6 * open, eye); }
   }
 
   /** It comes apart at the roots of its horns. */

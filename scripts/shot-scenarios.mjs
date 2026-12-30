@@ -8254,6 +8254,30 @@ export const SCENARIOS = {
       ];
     },
   },
+  'crescent-above': {
+    describe: "the Bloom's assault on your base's ground (Tab+Delete, again there): its Crescent small in the sky over the town, coming, by day and dusk and night, and near through a glass; a pod lit and let go, its line, one shot in the air, where they land outside the wall; the ship as it leaves (--gpu)",
+    steps: ({ side, sector }) => {
+      const run = (code) => ({ call: `(() => { const { sim } = starwake, f = sim.player.flight, fight = sim.baseFight, ship = fight.overhead, V = f.position.constructor, away = () => { f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); }, calm = () => { for (const e of sim.enemies) if (e.friendly) e.stun = 1e9; else if (e.role !== 'shellpod' && e.role !== 'bell') e.alive = false; }, go = (what, most = 90, by = 0.1) => { for (let t = 0; t < most; t += by) { if (what()) return true; away(); calm(); starwake.advance(by); } return false; }; ${code} })()` });
+      // The eye beyond the town from the ship, so high over the ground, `over` radians above it; or `on` what (its place), from `off` it.
+      const see = (name, hour, { fov = 60, high = 90, back = 430, on = null, off = null, at = 'ship.place' } = {}) => [run(`starwake.day.set(${hour}); away(); starwake.advance(1 / 60);
+        const cam = starwake.gfx.camera, to = (${at}).clone(), flat = to.clone().setY(0).normalize(), e = ${on ? `(${on}).clone().add(new V(${off}))` : `flat.clone().multiplyScalar(-${back}).setY(sim.terrain.surfaceAt(-flat.x * ${back}, -flat.z * ${back}) + ${high})`}; f.position.copy(e).add(e.clone().sub(to).normalize().multiplyScalar(60)); starwake.advance(1 / 60);
+        cam.position.copy(e); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(to.lerp(e.clone().addScaledVector(flat, 1000), ${fov > 40 && !on ? 0.35 : 0})); cam.updateMatrixWorld(); starwake.view.redraw(); starwake.gfx.render(); return 'ok';`), { shot: name }];
+      const falling = "fight.landings.filter((k) => k.seat !== undefined && k.ship.alive)";
+      return [
+        ...launchRun(side, Math.max(sector, 8)), ...invincible,
+        { call: "(() => { document.getElementById('hud').style.display = 'none'; return starwake.attackBase('fight', 'bloom', 'assault') || 'FAIL: no attack'; })()" },
+        run("return go(() => ship.here && ship.since > 7, 90) || 'FAIL: no ship';"), ...see('1-comes', 12),
+        run("return go(() => ship.since > 15.5, 30) || 'FAIL: not there';"), ...see('2-day', 12), ...see('3-dusk', 18.9), ...see('4-night', 23), ...see('5-glass', 12, { fov: 18 }), ...see('6-from-the-strip', 12, { back: 60, high: 30, fov: 75 }),
+        run("return go(() => fight.landings.some((k) => k.phase === 'lights' && k.t > 1), 90, 0.05) || 'FAIL: none lit';"), ...see('7-lit', 12, { fov: 18 }),
+        run(`return go(() => ${falling}.some((k) => k.phase === 'far' && k.t > 2.2), 60, 0.05) || 'FAIL: none let go';`), ...see('8-let-go', 12, { fov: 18 }),
+        run(`return go(() => ${falling}.some((k) => k.phase === 'far' && k.t > 8), 60, 0.05) || 'FAIL: none on its way';`), ...see('9-line', 12), ...see('10-line-dusk', 18.9),
+        run(`return go(() => { starwake.pod = ${falling}.find((k) => k.phase === 'falls' && k.t > 2.6); return starwake.pod; }, 60, 0.05) ? 'ok' : 'FAIL: none falls';`), ...see('11-falls', 12, { on: 'starwake.pod.at', off: '-110, 70, 210', at: 'starwake.pod.ship.flight.position', fov: 70 }),
+        run("const k = starwake.pod; sim.projectiles.spawn({ pos: k.ship.flight.position.clone(), vel: k.ship.flight.velocity.clone(), damage: 1e5, owner: 'player', life: 0.2, radius: 2, source: sim.player.id }); starwake.at = k.ship.flight.position.clone(); for (let i = 0; i < 4; i++) starwake.advance(0.05); return k.phase === 'broken' || 'FAIL: it stands';"), ...see('12-shot', 12, { on: 'starwake.at', off: '30, 12, 60', at: 'starwake.at' }),
+        run(`return go(() => { starwake.pod = ${falling}.find((k) => k.phase === 'drills' && k.t > 0.3); return starwake.pod; }, 60, 0.05) ? 'ok' : 'FAIL: none lands';`), ...see('13-lands', 12, { on: 'starwake.pod.at', off: '...starwake.pod.at.clone().setY(0).normalize().multiplyScalar(150).setY(75).toArray()', at: 'starwake.pod.at' }),
+        run("return go(() => ship.leaving && ship.since > 0, 200) || 'FAIL: it stays';"), run("go(() => false, 8); return 'ok';"), ...see('14-leaves', 12), run("go(() => false, 9); return ship.gone || 'FAIL: still there';"), ...see('15-gone', 12),
+      ];
+    },
+  },
   'bloom-pods': {
     describe: "the Bloom's raid on your base (Tab+Delete): a pod falling, from the wall and near; landed, open, its soldiers climbing out; the pack near and from a fighter's height; one lost; a pod shot apart; the same soldiers whole and in a few faces",
     steps: ({ side, sector }) => {

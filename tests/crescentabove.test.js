@@ -1,0 +1,157 @@
+// The Bloom's assault and siege on your base's ground alone (src/sim/crescentabove.js, basepods.js): its great ship, small in the sky and out of every reach, and the pods that come down from it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { SAT_SKY } from '../src/gen/satplan.js';
+import { inWall } from '../src/gen/baseplan.js';
+import { podsFor } from '../src/sim/baseattack.js';
+import { BELLS_MOST, POD_TIME } from '../src/sim/basepods.js';
+import { OVERHEAD } from '../src/sim/crescentabove.js';
+import { ABOVE } from '../src/sim/cruiserabove.js';
+import { LET_GO, POD_LIES } from '../src/sim/spacepods.js';
+import { createRng } from '../src/core/rng.js';
+import { DT, controls } from './simkit.js';
+import { BASES, baseSim, withPosts } from './basefightkit.js';
+
+const attack = (size, o = {}) => baseSim({ by: 'bloom', size, base: BASES.start, sector: 8, ...o });
+/** Nothing fires, and no flyer is there: what comes down is all there is. */
+const quiet = (sim) => { for (const e of [...sim.enemies]) if (e.friendly) e.stun = 1e9; else if (e.role !== 'shellpod') e.alive = false; };
+/** `sim` flown till `done(fight)`, `each(sim, events)` after every step. */
+function until(sim, done, most, each = quiet) {
+  for (let i = 0; i < most / DT && !done(sim.baseFight); i++) {
+    sim.step(DT, controls(sim));
+    each(sim, sim.drainEvents());
+  }
+  assert.ok(done(sim.baseFight), 'it came to that');
+}
+/** A whole attack of `size` with every pod left to come down and every soldier shot at once: `{ sim, sent, comes, left }`, its pods as they were let go, `{ t, k }`, when the ship came and when it turned away. */
+function whole(size, o) {
+  const sim = attack(size, o), out = { sim, sent: [], comes: null, left: null, most: 0 }, on = new Map();
+  until(sim, (f) => f.over === 'won' && f.overhead.gone, 700, (s, events) => {
+    quiet(s);
+    const { landings, overhead: ship, vehicles } = s.baseFight;
+    for (const ev of events) {
+      if (ev.type === 'crescentIn') { assert.equal(out.comes, null, 'told of once'); out.comes = { t: s.time, ev }; }
+      if (ev.type === 'pod' && ev.what === 'sent') out.sent.push({ t: s.time, ev, k: landings.find((k) => k.ship.id === ev.id), eye: ship.here ? ship.seatAt(ev.seat ?? 0, new Vector3()) : null });
+    }
+    if (ship.leaving && out.left === null) out.left = s.time;
+    out.most = Math.max(out.most, vehicles.length);
+    for (const k of landings) on.set(k.n, k.ship.flight.position.clone());
+  });
+  return out;
+}
+
+test('an assault is twelve pods and a siege eighteen, the second and third share off the ship; the first four are falling as you arrive', () => {
+  for (const [size, all] of [['assault', 12], ['siege', 18]]) {
+    const { sim, sent, comes, left } = whole(size), { landings } = sim.baseFight;
+    assert.deepEqual([landings.length, sent.length], [all, all]);
+    assert.deepEqual([...new Set(landings.filter((k) => k.seat !== undefined).map((k) => k.wave))], [1, 2]);
+    assert.equal(new Set(landings.filter((k) => k.seat !== undefined).map((k) => k.seat)).size, 8, 'each from a seat of its own');
+    assert.ok(sent.slice(0, 4).every(({ t, ev }) => t < 12 && ev.seat === undefined));
+    assert.ok(Math.abs(comes.t - ABOVE.at) < 0.1 && comes.ev.pods === 8 && comes.ev.above === true);
+    const ship = sent.filter(({ ev }) => ev.seat !== undefined);
+    assert.ok(ship.every(({ t }) => t >= ABOVE.at + OVERHEAD.comes));
+    assert.ok(left > ship.at(-1).t && left < ship.at(-1).t + 15, `it turns away with its last: ${left}`);
+    assert.ok(landings.every((k) => !inWall(k.spot.x, k.spot.z)), 'outside the wall');
+  }
+});
+
+test('it lets them go one by one, from alternate horns, each lit first and no two gaps alike', () => {
+  const sent = whole('assault').sent.filter(({ ev }) => ev.seat !== undefined), horns = sent.map(({ ev }) => POD_LIES[ev.seat].horn);
+  for (let i = 1; i < 4; i++) assert.notEqual(horns[i], horns[i - 1]);
+  const gaps = [1, 2, 3, 5, 6, 7].map((i) => sent[i].t - sent[i - 1].t);
+  assert.ok(gaps.every((g) => g > LET_GO.lit && g < 7), `${gaps}`);
+  assert.ok(new Set(gaps.map((g) => g.toFixed(1))).size >= 4, `${gaps}`);
+});
+
+test('a pod leaves its seat where that is and comes down in one unbroken line, steep at the end, the way every pod does', () => {
+  const sim = attack('assault'), was = new Map(), first = new Map();
+  let turned = 0;
+  until(sim, (f) => f.landings.length === 12 && f.landings.every((k) => !['seated', 'lights', 'far', 'falls'].includes(k.phase)), 300, (s) => {
+    quiet(s);
+    for (const { ship } of s.baseFight.vehicles) ship.alive = false;
+    for (const k of s.baseFight.landings) {
+      if (k.seat === undefined || !k.ship.alive) continue;
+      const at = k.ship.flight.position, before = was.get(k);
+      if (k.phase === 'seated' || k.phase === 'lights') assert.ok(at.distanceTo(s.baseFight.overhead.seatAt(k.seat, new Vector3())) < 1e-6 && k.ship.hidden);
+      if (k.phase === 'far') { first.set(k, first.get(k) ?? at.clone()); assert.ok(k.ship.hidden, 'out of reach'); }
+      if (before && (k.phase === 'far' || k.phase === 'falls')) {
+        const way = at.distanceTo(before) / DT;
+        assert.ok(way < 420, `no leap: ${way}`);
+        if (k.phase === 'falls') { assert.ok(!k.ship.hidden); assert.ok((before.y - at.y) / at.distanceTo(before) > 0.85); }
+        if (k.phase === 'far') assert.ok(at.y > 500, `high over the town: ${at.y}`);
+        if (k.t > 0.1 && k.ship.flight.velocity.distanceTo(at.clone().sub(before).divideScalar(DT)) > 12) turned++;
+      }
+      was.set(k, at.clone());
+    }
+  });
+  assert.equal(turned, 0, 'it goes the way it is drawn to');
+  assert.equal(first.size, 8);
+  for (const [k, at] of first) assert.ok(at.length() > 1700, `${k.seat} from far off`);
+});
+
+test('the ship cannot be shot, is no mark and takes nothing off the tower; it stands clear of your satellite in the sky', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const sim = attack('assault', { seed });
+    until(sim, (f) => f.overhead.here && f.overhead.since > OVERHEAD.comes, 90);
+    const { overhead: ship, above, cruiser } = sim.baseFight, round = Math.atan2(ship.place.x, ship.place.z), off = Math.abs(round - SAT_SKY.round - 2 * Math.PI * Math.round((round - SAT_SKY.round) / (2 * Math.PI)));
+    assert.ok(!sim.crescent && !cruiser && above === null, 'nothing of the world\'s');
+    assert.ok(Math.abs(ship.place.length() - ABOVE.far) < 60 && off > 0.45, `${seed}: ${off}`);
+    assert.equal(sim.baseFight.towerShare(), 1);
+  }
+});
+
+test('no more soldiers at once than there is room for: a pod that would make it more waits on its seat', () => {
+  const sim = attack('siege'), ground = () => sim.baseFight.vehicles.length;
+  let most = 0, waited = false;
+  until(sim, () => sim.time > 260, 270, (s) => {
+    for (const e of [...s.enemies]) if (e.friendly) e.stun = 1e9; else if (e.role !== 'shellpod' && e.role !== 'bell') e.alive = false; // (none is shot)
+    const aboard = s.baseFight.landings.reduce((n, k) => n + (k.ship.alive ? k.inside : 0), 0);
+    most = Math.max(most, ground() + aboard);
+    waited ||= ground() + aboard === BELLS_MOST;
+    const tower = s.standing[0]; if (tower) tower.dmg.hull = tower.dmg.hullMax;
+  });
+  assert.ok(most <= BELLS_MOST && waited, `${most}`);
+  assert.ok(!sim.baseFight.overhead.leaving, 'with pods left it stays');
+});
+
+test('all of it destroyed is won, and its pods alone pay the whole force once over', () => {
+  for (const size of ['assault', 'siege']) {
+    const sim = attack(size), paid = new Map();
+    until(sim, (f) => f.over === 'won', 700, (s) => {
+      quiet(s);
+      for (const { ship } of s.baseFight.vehicles) ship.alive = false;
+      for (const k of s.baseFight.landings) for (const ship of [k.ship, ...(k.pack?.bells.map((b) => b.ship) ?? [])]) if (!ship.alive && !paid.has(ship)) paid.set(ship, s.baseFight.worth(ship));
+    });
+    assert.ok(Math.abs([...paid.values()].reduce((a, b) => a + b, 0) - 1) < 1e-9, size);
+  }
+});
+
+test('the tower down with pods still aboard, it turns away', () => {
+  const sim = attack('assault');
+  until(sim, (f) => f.overhead.here && f.overhead.since > 5, 90);
+  sim.standing[0].dmg.hull = 1e-6;
+  sim.standing[0].alive = false;
+  until(sim, (f) => f.over === 'fell', 5);
+  until(sim, (f) => f.overhead.leaving, 1);
+});
+
+test('a raid is its pods alone: no ship', () => {
+  const sim = attack('raid');
+  until(sim, (f) => f.landings.length === 6, 140);
+  assert.equal(sim.baseFight.overhead, null);
+  assert.ok(sim.baseFight.landings.every((k) => k.seat === undefined));
+});
+
+test('left in the middle the base meets what is not settled, the pods in their seats too', () => {
+  const sim = attack('assault', { sector: 12, base: BASES.start });
+  until(sim, (f) => f.overhead.here, 90);
+  assert.equal(sim.baseFight.dropsLeft(), podsFor(12, 'assault', createRng(1)).waves.flat().length - sim.baseFight.landings.filter((k) => !(k.inside > 0)).length);
+  assert.ok(sim.baseFight.settle().broken > 0);
+});
+
+test('its first share comes a time after it does, whatever became of the first four; and the fight is the same again from its seed', () => {
+  const once = () => { const { sent } = whole('assault', { seed: 5, base: withPosts(BASES.small, ['west']) }); return sent.map(({ t, ev }) => [t, ev.seat ?? -1, ...ev.pos.toArray()]); };
+  assert.deepEqual(once(), once());
+  assert.ok(POD_TIME.far < OVERHEAD.falls, 'from the ship it is longer on its way');
+});

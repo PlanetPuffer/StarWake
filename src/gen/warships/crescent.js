@@ -267,9 +267,9 @@ export const CRESCENT = {
     return Math.abs(x) > 2.02 * UNIT || Math.hypot(up, aft) < R - 1.55 || Math.abs(a) < BREAK ? 2 : a > 0 ? 0 : 1;
   },
 };
-/** The Crescent as it carries shell pods to your base: all of it, and `seat-1` to `-8`, its seats; what glows in its wounds is the acid it carries. */
+/** The Crescent as it carries shell pods to your base: all of it, and `seat-1` to `-8`, its seats; the lights in its seams, orange elsewhere, and what glows in its wounds are the green of the acid it carries. */
 export const LADEN = {
-  ...CRESCENT, id: 'crescent laden', look: { ...LOOK, ember: [0.5, 1.4, 0.06] },
+  ...CRESCENT, id: 'crescent laden', look: { ...LOOK, paints: { ...LOOK.paints, vein: 0x86e010 }, ember: [0.5, 1.4, 0.06] },
   *draw(k, rig) {
     yield* draw(k, rig);
     yield;

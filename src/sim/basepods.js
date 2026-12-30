@@ -1,6 +1,7 @@
 // What the Bloom lands in its attack on your base (the design of its attack on Cairn, sections 3 and 4): shell pods that fall
 // from far over it on every side at once, drill themselves in, stand a moment and open, and a pack of soldiers climbs out of
-// each (packs.js). It can be shot as it falls, as it drills, and as it opens. It answers the fight (basefight.js) as basedrops.js does.
+// each (packs.js). It can be shot as it falls, as it drills, and as it opens. In an assault and a siege eight of them come off the
+// Bloom's great ship, far up in the sky (crescentabove.js). It answers the fight (basefight.js) as basedrops.js does.
 import { Quaternion, Vector3 } from 'three';
 import { LANDINGS, OUTPOSTS, WAYS } from '../gen/baseplan.js';
 import { ROLE_STATS } from './ai.js';
@@ -9,14 +10,18 @@ import { LANDED_HULL } from './basedrops.js';
 import { BASE_FIRE, SPOTTED_FIRE } from './baseguns.js';
 import { SHIP_ON_FORCE } from './baseships.js';
 import { openAt } from './basevehicles.js';
+import { OVERHEAD, createCrescentAbove } from './crescentabove.js';
 import { hypot2 } from './hypot.js';
 import { createPacks } from './packs.js';
+import { LET_GO } from './spacepods.js';
 import { meets } from './stops.js';
 
 /** A pod's life in seconds: a spark far up and out of reach, in reach as it falls, drilling itself in, standing, and between two soldiers out of it; then its shell stands empty. */
 export const POD_TIME = Object.freeze({ far: 9, falls: 5, drills: 3, stands: 1, out: 0.6, shell: 25 });
 /** How fast it falls (units a second), how far off straight down (radians). */
 export const POD_FALL = Object.freeze({ speed: 130, lean: [0.2, 0.5] });
+/** In an attack the great ship comes to, the first are on their way as you arrive: so many s of POD_TIME.far behind them. */
+const BEGUN = Object.freeze([1.5, 4.5]);
 /** Where one lands: so far from the tower, so far to either side of the way it stands by, so much open ground about it, and so far off your outposts. */
 export const POD_LANDS = Object.freeze({ near: 330, far: 480, aside: [10, 26], half: 11, post: 150 });
 /** How much its landing takes of whoever is within `reach` of it. */
@@ -39,7 +44,7 @@ export const ON_CROWD = Object.freeze({ mortar: 0.34, flak: 0.48, beamtower: 0.4
 const BELL_BY = Object.freeze(Object.fromEntries(Object.entries(ON_CROWD).map(([role, share]) => [role, Object.freeze({ gun: BELL_ARMOUR.gun * share, spotted: BELL_ARMOUR.spotted * share, ship: BELL_ARMOUR.ship })])));
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
-const UP = new Vector3(0, 1, 0), _was = new Vector3();
+const UP = new Vector3(0, 1, 0), _was = new Vector3(), _end = new Vector3();
 
 /**
  * A place for a pod on side `side` of the base, `{ x, z, w }`, beside its way number `w`: open ground outside the wall, off the guns, the outposts and what `shut(x, z)` says; null with none found. `taken`: the places others have.
@@ -57,12 +62,14 @@ export function placeFor(rng, side, taken = [], shut = () => false) {
 }
 
 /**
- * The pods of the Bloom's attack, in the waves of `list`, `each` soldiers in one; `stout`: how many times their usual hull the soldiers have; `drives`: the base's ground (basevehicles.js baseGround). `world`: `{ sim, emit, pod(at, turn) (one made), soldier (packs.js), arms, open, under(at, reach, harm) (what is hit where one comes down), burst(dome, at, damage), gone(ship), gunOf(id) (the role of the base's gun of that id) }`.
+ * The pods of the Bloom's attack, in the waves of `list`, `each` soldiers in one; `ship`: which of those waves are its great ship's to let go (baseattack.js podsFor); `stout`: how many times their usual hull the soldiers have; `drives`: the base's ground (basevehicles.js baseGround). `world`: `{ sim, emit, pod(at, turn) (one made), soldier (packs.js), arms, open, under(at, reach, harm) (what is hit where one comes down), burst(dome, at, damage), gone(ship), gunOf(id) (the role of the base's gun of that id) }`.
  */
-export function createBasePods(world, { list, each, stout = 1, drives, seed, rng: draws }) {
+export function createBasePods(world, { list, each, ship: offShip = [], stout = 1, drives, rng: draws }) {
   const { sim, emit } = world, rng = draws.fork('pods'), landings = [], total = list.flat().length;
   const force = createPacks({ sim, soldier(...at) { const ship = world.soldier(...at); ship.dmg.hull = ship.dmg.hullMax *= stout; return ship; }, arms: world.arms, clear: world.open }, { ground: drives, rng: draws.fork('packs') }), { packs, list: soldiers } = force;
   let left = shuffled(rng, [...SIDES]), next = null;
+  /** Its great ship over the fight, or null: a raid is pods alone. */
+  const overhead = offShip.length ? createCrescentAbove({ emit }, { rng: draws.fork('crescent above'), side: () => landings[0]?.spot ?? LANDINGS[0] }) : null;
 
   const domeOver = (x, z) => sim.domes.some((d) => d.yours && d.up && hypot2(x - d.center.x, z - d.center.z) < d.radius + POD_LANDS.half);
   /** The sides wave `w` comes down on: those the last ones left first, and no two on one while another is free. */
@@ -78,21 +85,50 @@ export function createBasePods(world, { list, each, stout = 1, drives, seed, rng
 
   /** Pod `k` is `t` s from where it lands, on its way down to it. */
   const fall = (k, t, out) => out.copy(k.at).addScaledVector(k.from, t * POD_FALL.speed);
+  const aboard = (k) => k.phase === 'seated' || k.phase === 'lights';
   const loaded = (k) => k.inside > 0 && (k.phase === 'far' || k.ship.alive);
   const standing = (k) => loaded(k) || Boolean(k.pack?.bells.some((b) => b.ship.alive));
-  const to = (k, phase, what = phase) => { Object.assign(k, { phase, t: 0 }); emit({ type: 'pod', what, id: k.ship.id, pos: k.ship.flight.position.clone(), side: k.on.id }); };
+  const to = (k, phase, what = phase) => { Object.assign(k, { phase, t: 0 }); emit({ type: 'pod', what, id: k.ship.id, pos: k.ship.flight.position.clone(), side: k.on.id, ...(k.seat !== undefined && { seat: k.seat }) }); };
 
   function send(w) {
     const side = next.shift() ?? rng.pick(SIDES), others = landings.filter((k) => k.phase !== 'gone').map((k) => k.spot);
     const spot = [side, ...shuffled(rng, [...SIDES])].reduce((got, s) => got ?? placeFor(rng, s, others, domeOver), null) ?? { x: LANDINGS[0].x, z: LANDINGS[0].z, w: 0 };
     const lean = rng.range(...POD_FALL.lean), away = Math.atan2(spot.x, spot.z) + rng.range(-1.1, 1.1), from = new Vector3(Math.sin(lean) * Math.sin(away), Math.cos(lean), Math.sin(lean) * Math.cos(away));
     const at = new Vector3(spot.x, sim.terrain.surfaceAt(spot.x, spot.z), spot.z), turn = new Quaternion().setFromUnitVectors(UP, from).multiply(new Quaternion().setFromAxisAngle(UP, rng.range(0, 2 * Math.PI)));
-    const k = { n: landings.length, wave: w, i: landings.filter((o) => o.wave === w).length, on: LANDINGS.find(({ id }) => id === WAYS[spot.w].from), spot, w: spot.w, at, from, turn, ship: null, phase: 'far', t: 0, inside: each, out: false, pack: null };
-    k.ship = world.pod(fall(k, POD_TIME.far + POD_TIME.falls, new Vector3()), turn);
+    const k = { n: landings.length, wave: w, i: landings.filter((o) => o.wave === w).length, on: LANDINGS.find(({ id }) => id === WAYS[spot.w].from), spot, w: spot.w, at, from, turn, ship: null, phase: 'far', t: 0, far: POD_TIME.far, inside: each, out: false, pack: null };
+    if (offShip.includes(w)) Object.assign(k, { seat: overhead.takes(), phase: 'seated', far: OVERHEAD.falls, start: new Vector3(), pushed: new Vector3(), sat: new Quaternion() });
+    k.ship = world.pod(fall(k, k.far + POD_TIME.falls, new Vector3()), turn);
     k.ship.hidden = true; // (no gun reaches so high, and nobody is told to try)
     k.at.y += k.ship.plan.foot;
     landings.push(k);
+    if (k.seat !== undefined) return sits(k);
     to(k, 'far', 'sent');
+    if (overhead && w === 0) k.t = rng.range(...BEGUN);
+  }
+
+  // ---------- off the ship ----------
+
+  /** Pod `k` in its seat stands as the ship does, till that lets it go. */
+  function sits(k) {
+    overhead.seatAt(k.seat, k.ship.flight.position);
+    overhead.seatTurn(k.seat, k.ship.flight.quaternion);
+    k.ship.flight.velocity.set(0, 0, 0);
+  }
+  function seated(k) {
+    sits(k);
+    if (k.phase === 'seated') { if (overhead.lights()) Object.assign(k, { phase: 'lights', t: 0 }); return; }
+    if (k.t < LET_GO.lit) return;
+    k.start.copy(k.ship.flight.position);
+    k.sat.copy(k.ship.flight.quaternion);
+    k.pushed.copy(UP).applyQuaternion(k.sat).multiplyScalar(OVERHEAD.push);
+    to(k, 'far', 'sent');
+  }
+  /** …and goes over from there into the fall every pod has: one line, pushed off slowly and as fast as that at its end. */
+  function comesOver(k) {
+    const { flight: f } = k.ship, long = k.far, s = Math.min(1, k.t / long), end = fall(k, POD_TIME.falls, _end), a = 2 * s ** 3 - 3 * s ** 2 + 1, b = s ** 3 - 2 * s ** 2 + s, d = s ** 3 - s ** 2, da = 6 * s * s - 6 * s;
+    f.position.copy(k.start).multiplyScalar(a).addScaledVector(k.pushed, long * b).addScaledVector(end, 1 - a).addScaledVector(k.from, -POD_FALL.speed * long * d);
+    f.velocity.copy(k.start).sub(end).multiplyScalar(da / long).addScaledVector(k.pushed, 3 * s * s - 4 * s + 1).addScaledVector(k.from, -POD_FALL.speed * (3 * s * s - 2 * s));
+    f.quaternion.slerpQuaternions(k.sat, k.turn, Math.min(1, k.t / LET_GO.turns));
   }
 
   /** It is shot apart, or bursts on a dome: all that was in it goes with it. */
@@ -103,7 +139,8 @@ export function createBasePods(world, { list, each, stout = 1, drives, seed, rng
   }
 
   function falling(k) {
-    const { flight: f } = k.ship, before = _was.copy(f.position), ahead = k.phase === 'far' ? POD_TIME.far - k.t + POD_TIME.falls : POD_TIME.falls - k.t;
+    if (k.phase === 'far' && k.seat !== undefined) return comesOver(k);
+    const { flight: f } = k.ship, before = _was.copy(f.position), ahead = k.phase === 'far' ? k.far - k.t + POD_TIME.falls : POD_TIME.falls - k.t;
     fall(k, Math.max(0, ahead), f.position);
     f.velocity.copy(k.from).multiplyScalar(-POD_FALL.speed);
     if (k.phase === 'far') return;
@@ -128,10 +165,11 @@ export function createBasePods(world, { list, each, stout = 1, drives, seed, rng
     k.t += ship.alive && k.phase !== 'far' && k.phase !== 'falls' && ship.stun > 0 ? 0 : dt; // (stunned, it drills and opens no further)
     if (k.phase === 'broken' || k.phase === 'shell') { if (k.t > POD_TIME.shell) k.phase = 'gone'; return; }
     if (!ship.alive) return;
+    if (aboard(k)) return seated(k);
     if (k.phase === 'far' || k.phase === 'falls') {
       falling(k);
       if (!ship.alive) return;
-      if (k.phase === 'far' && k.t >= POD_TIME.far) { ship.hidden = false; to(k, 'falls'); }
+      if (k.phase === 'far' && k.t >= k.far) { ship.hidden = false; to(k, 'falls'); }
       else if (k.phase === 'falls' && k.t >= POD_TIME.falls) lands(k);
     } else if (k.phase === 'drills' && k.t >= POD_TIME.drills) to(k, 'stands');
     else if (k.phase === 'stands' && k.t >= POD_TIME.stands) {
@@ -150,7 +188,7 @@ export function createBasePods(world, { list, each, stout = 1, drives, seed, rng
   }
 
   return {
-    landings, vehicles: soldiers, packs,
+    landings, vehicles: soldiers, packs, overhead,
     brings: [{ role: 'shellpod' }, { role: 'bell' }],
     /** What the HUD counts it as: what comes down, and what is on the ground. */
     names: Object.freeze(['POD', 'SOLDIER']),
@@ -187,6 +225,10 @@ export function createBasePods(world, { list, each, stout = 1, drives, seed, rng
       return BELL_BY[world.gunOf(source)] ?? BELL_ARMOUR;
     },
     drive(dt) { force.step(dt); },
-    step(dt) { for (const k of landings) step(k, dt); },
+    /** `over`: the fight is. */
+    step(dt, over) {
+      overhead?.step(dt, landings.reduce((n, k) => n + Number(aboard(k)), 0), over);
+      for (const k of landings) step(k, dt);
+    },
   };
 }

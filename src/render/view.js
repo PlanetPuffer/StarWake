@@ -49,6 +49,7 @@ import { createCruiserFight } from './cruiserfight.js';
 import { drawnAs, errandPlan } from '../gen/cruiserplan.js';
 import { createCairnBelow } from './cairnbelow.js';
 import { createSatelliteOver } from './base/satellite.js';
+import { createCrescentAboveView } from './crescentabove.js';
 import { createCrescentView } from './crescentview.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
@@ -305,6 +306,7 @@ export function* buildView(sim, gfx, base = null) {
   const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship), sky?.group.position) : null; // their cruiser, far over the fight on its ground
   if (sim.baseFight?.packs) yield* armyShapes();
   const landed = sim.baseFight?.packs ? createBloomArmyView(sim, root, effects, (ship) => actors.meshOf(ship), () => crescent.shown?.ship.object ?? null) : null; // the Bloom's pods and soldiers on its ground
+  const overhead = sim.baseFight?.overhead ? yield* createCrescentAboveView(sim, root) : null; // …and its great ship, far over that
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
@@ -438,6 +440,7 @@ export function* buildView(sim, gfx, base = null) {
     sky?.sync(time);
     above?.sync(dt, time);
     crescent.sync(dt, alpha, camera.position, gfx.quality);
+    overhead?.sync(dt, time);
     landed?.sync(dt, time, camera.position); // (after it: what lies in its seats)
     cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
@@ -626,6 +629,7 @@ export function* buildView(sim, gfx, base = null) {
       cruiserFight.dispose();
       cairn?.dispose();
       landed?.dispose();
+      overhead?.dispose();
       satellite?.dispose();
       crescent.dispose();
       cruisers.dispose();

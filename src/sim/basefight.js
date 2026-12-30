@@ -90,7 +90,6 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const base = both ? baseNow(both) : attacked, satFrom = both ? satOf(both) : levelStands(attacked.sat) > 0 ? satBegins(levelStands(attacked.sat)) : null;
   const { sim, emit } = world, rng = createRng(seed).fork('base fight');
   const broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken, withYou: both !== null, duty: both?.duty, from: both?.ships, posted: both?.posted, sat: () => sat });
-  if (by === 'bloom' && size !== 'raid') throw new Error(`the Bloom has no ${size} on the ground yet`);
   const { mix, raids: its, escorts: beside, lots: together, every } = fliersOf(by, sector), raidAs = { ...RAIDS, ...its }, pods = by === 'bloom' ? podsFor(sector, size, rng.fork('pods apart')) : null, as = SIZES[size], list = pods?.waves ?? (both ? bothWaves(sector, size) : wavesOf(sector, size)), total = list.flat().length;
   const sat = satFrom ? createSatelliteFar({ sim, emit }, { level: satFrom.level, vehicles: () => vehicles, cruisers: both !== null, every: ABOVE.every[size], from: satFrom, t: both?.t ?? 0 }) : null; // your satellite, a light in the sky: its alert, their cruiser's shots, its great gun
   const above = both && shotsLeft(both) > 0 ? createCruiserAbove(world, { from: { ...both.cruiser, t: both.t }, rng: createRng(seed).fork('cruiser above'), by, size, base, broken, guns, sat, side: () => landings[0]?.on ?? LANDINGS[0] }) : null;
@@ -233,9 +232,11 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     /** What the HUD counts what is landed as. */
     names: landed.names,
     /** The vehicles that still drive. */
-    vehicles, driven: landed.driven, by, dropsLeft, towerShare,
+    vehicles, driven: landed.driven, by, size, dropsLeft, towerShare,
     /** Their cruiser over it (see cruiserabove.js), or null. */
     above,
+    /** The Bloom's great ship in the sky over it (crescentabove.js), or null. */
+    overhead: landed.overhead ?? null,
     /** Your satellite as the ground has it (satellite.js), or null; and how it is drawn, whole or broken: at the level it fights at. */
     sat, satShown: both?.sat ?? satFrom ?? base.sat ?? null,
     /** In an attack fought in both places: how many had broken in it as you came here, what is where, for the HUD, and its record to go on from above. */
@@ -322,7 +323,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       if (quiet) return;
       lots.step(dt);
       if (both && !over) followed(dt);
-      landed.step(dt);
+      landed.step(dt, over !== null);
       escorts?.step(landings, !over && !both?.raiders.length);
       if (over) return;
       const { standing, room } = landed.tally();
