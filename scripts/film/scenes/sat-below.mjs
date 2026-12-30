@@ -139,8 +139,8 @@ export const SCENES = {
     fly: (u) => {
       const target = sat.vital.find((p) => p.alive);
       flyTo(by(-90 + 60 * u, 20, -250), (target ?? sat).flight.position, 15);
-      sw.input.fire = sat.alive && u > 0.12;
-      if (u > 0.4 && sat.alive) for (const p of sat.vital.filter((q) => q.alive)) sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 4), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+      sw.input.fire = sat.alive && u > 0.05;
+      if (u > 0.16 && sat.alive) for (const p of sat.vital.filter((q) => q.alive)) sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 4), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
     },
     eye: (u) => by(-200, 130, -390 - 40 * u),
     at: () => by(0, 0, 0),
