@@ -22,8 +22,8 @@ export function baseWith(guns = {}, { wall = 1, free = true } = {}) {
   return base;
 }
 
-/** What a Garage at III is filled with to measure it: six light, one heavy and four, three heavy; and a tank and a flak tank, for what one of level I holds. */
-export const GARAGE_LOADS = Object.freeze({ light: ['tank', 'flaktank', 'rack', 'siegegun', 'tank', 'rack'], mixed: ['shield', 'tank', 'flaktank', 'rack', 'siegegun'], heavy: ['shield', 'arcgun', 'greatrockets'], pair: ['tank', 'flaktank'] });
+/** What a Garage at III is filled with to measure it: six light, one heavy and four, three heavy; a tank and a flak tank, for what one of level I holds; and nothing, for what the building does by itself. */
+export const GARAGE_LOADS = Object.freeze({ light: ['tank', 'flaktank', 'rack', 'siegegun', 'tank', 'rack'], mixed: ['shield', 'tank', 'flaktank', 'rack', 'siegegun'], heavy: ['shield', 'arcgun', 'greatrockets'], pair: ['tank', 'flaktank'], empty: [] });
 /** `base` with a Garage and its bay at `level`, and the vehicles of GARAGE_LOADS[load] at `cars`, whole and ready. */
 export const withLoad = (base, load, level = 3, cars = level) => ({ ...base, lots: { ...base.lots, [GARAGE.id]: { id: 'garage', level, bay: level } }, vehicles: GARAGE_LOADS[load].map((id) => ({ id, make: 'compact', level: cars })) });
 /** `base` with an outpost at `level` on each of `sides`. */

@@ -12,7 +12,7 @@
 // `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
 // pilot has by that sector; `walled`: the free guns behind a wall at I (a gun on the wall needs its section: `--plus` puts none where there is none); `bare`: everything built but its ships. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
 // gun, `--level 1` them stock; `--wing` brings them a beacon's wing; with `--stays` they never go out to where the dropships land. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth; `port:5` the
-// trade port at that level, `sat:4` the satellite, `garage:light`, `mixed`, `heavy` (basefightkit.js GARAGE_LOADS; `:2` its level, else III) the Garage with its vehicles, `post:4:3` so many outposts, at that level, one of which is gone for in every other fight, or with `--raided` in each; `--guards`: they go for whoever goes for it first; `--takes`: they fetch the outposts' full shields.
+// trade port at that level, `sat:4` the satellite, `garage:light`, `mixed`, `heavy`, `empty` (basefightkit.js GARAGE_LOADS; `:2` its level, else III) the Garage with its vehicles, `post:4:3` so many outposts, at that level, one of which is gone for in every other fight, or with `--raided` in each; `--guards`: they go for whoever goes for it first; `--takes`: they fetch the outposts' full shields.
 // `--all`: the base with that one gun at III on every spot (a field gun where it may not stand), a row for each, `none` the base as it is.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
 // shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
@@ -33,7 +33,7 @@ const root = resolve(import.meta.dirname, '../..'), GUNS = ['pulse', 'scatter', 
 /** What each argument may be: refused, not guessed at. */
 const KNOWN = {
   hands: /^((idle|away|weak|average|good)(,|$))+$/, bases: /^((start|walled|small|tenth|third|usual|bare|full)(,|$))+$/, sizes: /^((raid|assault|siege)(,|$))+$/, sectors: /^(([5-9]|1\d)(,|$))+$/, seeds: /^\d+-\d+$/, ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/,
-  by: /^bloom$/, kind: /^(ground|space|both)$/, way: /^((ground|above|up|once|between)(,|$))+$/, level: /^[1-5]$/, plus: /^((none|garage:(light|mixed|heavy|pair)(:[1-3])?|post:[1-4](:[1-4])?|[a-z]+(:[1-9](:[1-3])?)?)(,|$))+$/, all: /^([a-z]+(,|$))+$/, jobs: /^([1-9]|1[0-6])$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
+  by: /^bloom$/, kind: /^(ground|space|both)$/, way: /^((ground|above|up|once|between)(,|$))+$/, level: /^[1-5]$/, plus: /^((none|garage:(light|mixed|heavy|pair|empty)(:[1-3])?|post:[1-4](:[1-4])?|[a-z]+(:[1-9](:[1-3])?)?)(,|$))+$/, all: /^([a-z]+(,|$))+$/, jobs: /^([1-9]|1[0-6])$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
 };
 const opts = {}, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
