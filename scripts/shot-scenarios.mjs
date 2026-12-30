@@ -4861,7 +4861,7 @@ export const SCENARIOS = {
     },
   },
   'rogue-boss': {
-    describe: "the prison barge, the end of the rogues' space (`--seed` lays it out): as she comes, from the seat, not touched; then among the wrecks in each of her stages, a riot line and a round of elites on their way, and her end; `BARE=1`: without the HUD",
+    describe: "the prison barge, the end of the rogues' space (`--seed` lays it out): as she comes, from the seat and turned to her; then among the wrecks in each of her stages, a riot line and a round of elites on their way, and her end; `BARE=1`: without the HUD",
     steps({ side, sector, seed }) {
       // One step: her hull at `left` of it, till `until` (code, of `b`, her) or `most` seconds; then you held at (x, y, z) off her in her own lengths' frame, looking at her; `each`: done on the way (either wave may come first: the line is asked for).
       const at = (left, until, most, [x, y, z], each = '') => ({ call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor, b = sim.boss, turn = new Q(), eye = new V(), dir = new V(), over = new V(0, 1, 0);
@@ -4876,8 +4876,12 @@ export const SCENARIOS = {
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
         { call: `(() => { starwake.loop.setPaused(true); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} starwake.rogueSpace(${seed ?? 3}, { leg: 'orbit' }); starwake.loop.setPaused(true); return starwake.run.boss === 'barge' ? 'ok' : 'FAIL: ' + starwake.run.boss; })()` }, { settle: 1 },
         seat('sim.time > 2', 10), { shot: 'warned', say: 'As she is warned of' },
-        seat('sim.boss', 12), { shot: 'arrives', say: 'She comes in' },
-        seat('sim.time > 8', 12), { shot: 'come', say: 'She is there' },
+        seat('sim.boss', 12), seat('sim.time > 5.5', 4), { shot: 'arrives', say: 'She is in, from the seat' },
+        // you turn to her where you are, by the arrow or by eye
+        { call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
+          for (let i = 0; i < 20; i++) { const dir = sim.boss.flight.position.clone().sub(f.position).normalize();
+            f.quaternion.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-dir.x, -dir.z)).multiply(new Q().setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); starwake.advance(0.05); }
+          return 'ok'; })()` }, { shot: 'come', say: 'Turned to her' },
         at(1, 't > 12', 14, [620, 240, -420]), { shot: 'first', say: 'Her first stage' },
         at(0.7, "b.ai.line.mode === 'stands'", 60, [420, 260, 520], "b.ai.waves.kind ??= 'line';"),
         { call: `(() => { const sim = starwake.sim, f = sim.player.flight, l = sim.boss.ai.line, V = f.position.constructor, Q = f.quaternion.constructor; for (let i = 0; i < 24; i++) { const dir = l.way.clone().negate(); f.position.copy(l.at).addScaledVector(l.way, 150).add(new V(0, 12, 0)); f.velocity.set(0, 0, 0);
