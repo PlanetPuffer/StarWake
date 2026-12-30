@@ -111,7 +111,7 @@ test('a raid: tanks and flak tanks alone, on two near grounds, 10 s apart, and f
   assert.ok(new Set(sent.map((s) => s.on)).size === 2 && sent.every((s) => !LANDINGS.find((l) => l.id === s.on).far));
   assert.ok(Math.abs(sent[2].t - sent[1].t - SIZES.raid.next) < 0.5);
   assert.equal(told.length, 1);
-  assert.ok(fliers.some((t) => t > sent[1].t - SIZES.raid.breath - 0.1 && t < sent[1].t), 'in the breath too'); // (its raids at the base come as it begins)
+  assert.ok(fliers.some((t) => t > sent[1].t - SIZES.raid.breath + 1 && t < sent[1].t), 'in the breath too');
 });
 
 test('the comms: which wave comes, and where to only where a Radar station at II told of it', () => {

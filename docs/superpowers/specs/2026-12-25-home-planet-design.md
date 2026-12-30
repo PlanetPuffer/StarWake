@@ -1924,3 +1924,18 @@ either way at any time, the place you left going on, the ground held to the end 
 
 **What I doubt.** Three calls on you at once, below: tanks, raiders and markers. If the weak pilot's line is missed, the pause between shots goes to 36 s before anything else. And the full base's 18 to 20 of 24 has to come out alike from a fight and from a rule; that is a long
 measurement on GitHub, not a guess.
+
+### Built (cairn-roster): on the ground, a variety of their ships with the dropships
+
+The owner, 29 December 2026: "For the fight at cairn - make sure it comes with variety of ships to come with the dropship." What came had been more than cruisers and dropships, but not plain to see.
+
+- **Three jobs** (`sim/baseroster.js`): raids on the base as before (Dart, Strafer, Missile frigate, Gunboat); beside one dropship a wave an escort (a Strafer, Missile frigate, Gunboat, Aegis or Tether leads, two Darts or a Strafer on its other side),
+  who turn on whoever comes within 460 of it and go free as it settles; the rest go for you and your ships. No group twice running; kinds not met come first till four have been. The comms name the first escort, once an attack.
+- **More kinds, not more ships:** an escort stands in for one of the lots that come anyway, and what a lot weighs over the mean of the navy's mix puts the next one off.
+- **Settled numbers:** an escort has 0.75 of another's hull and shield (`ESCORT_HULL`) and 0.6 of its shots' harm (`ESCORT_FIRE`); heavy kinds go for the base 0.85 as often as the mix has them (`HEAVY_RAIDS`).
+- **Measured** on 96 attacks each, the full base alone, pilot not firing, sectors 8 and 12: main won 76 and 77; with this, 81 and 79 assaults, sieges 45 and 50 (asked: 72 to 80 and 40 to 56). Weak and average pilots over the usual base win at
+  least as often as on main and lose less.
+- **Space** is as it was; so are the front lines' battles, which share `groundfliers.js` (checked by `simtrace`).
+
+- **Raids below sector 7** drop 7 shells now, not 12 (`RAIDS.load`), where this spec says 12.
+- **Open, found in review:** hunter lots wait for the wave's escort and then for its weight, so on the ground few groups come for you (an assault at sector 8, 5.5 such lots on main, under one here). To be mended before this goes in; the figures above were measured with it.
