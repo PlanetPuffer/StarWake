@@ -454,10 +454,14 @@ const CREATURES = {
  */
 const ROGUE_MIX = Object.freeze([['dart', 0.3], ['strafer', 0.3], ['gunboat', 0.4]]);
 const ROGUE_WEIGHT = 1.25;
-/** So with these odds one of its waves (the one before a raid's) opens on a whole watch of `guns` gunboats, one and then two by two, each from behind a wreck of its own: all of them out in some five seconds. */
-export const ROGUE_WATCH = Object.freeze({ odds: 0.4, guns: 7 });
+/**
+ * So in some of its sectors one wave (the one before a raid's) opens on a whole watch of gunboats, one and then two by two, each from
+ * behind a wreck of its own: all of them out in some five seconds. With odds `odds` in the card's first sector, `more` in each after it, up to `most`.
+ */
+export const ROGUE_WATCH = Object.freeze({ guns: 7, odds: 0.3, more: 0.025, most: 0.45 });
+export const watchOdds = (s) => Math.min(ROGUE_WATCH.most, ROGUE_WATCH.odds + ROGUE_WATCH.more * Math.max(0, s - ROGUE_FROM));
 /** What each ship of its waves pays, points and bounty, as a share of any other's: they come straight at you and fall fast, where another sector's have to be hunted. */
-export const ROGUE_PAY = 0.5;
+export const ROGUE_PAY = 0.45;
 /** The most of theirs that are up at once over the Breaking Shore, by role. */
 export const SHORE_CAP = Object.freeze({ gunboat: 2 });
 
@@ -873,7 +877,7 @@ export function planWaves(rng, s, environment = null, {
       if (kit) g.kit = kit;
     }));
   }
-  if (environment === 'rogue' && total > 1 && rng.fork('watch').chance(ROGUE_WATCH.odds)) { // last, so none of it leads or carries a kit
+  if (environment === 'rogue' && total > 1 && rng.fork('watch').chance(watchOdds(s))) { // last, so none of it leads or carries a kit
     waves[Math.floor(total / 2) - 1].unshift(...Array.from({ length: ROGUE_WATCH.guns }, (_, i) => ({ role: 'gunboat', count: 1, watch: true, ...(i > 0 && i % 2 === 0 && { clump: true }) })));
   }
   if (territory) {

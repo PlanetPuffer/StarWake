@@ -7,7 +7,7 @@ import { ROGUE_SPACE } from '../src/gen/scene.js';
 import { SHORE } from '../src/gen/terrain.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { ROGUE_FROM, ROGUE_ODDS, ROGUE_WAVES, givesWay, wayPast } from '../src/sim/roguecard.js';
-import { ROGUE_PAY, ROGUE_WATCH, WAVE_CAP, advanceRun, attackBeside, bossPool, createRun, curveAfter, deadShipAt, foldLeg, isOrdinary, planWaves, restartSector, routeCards, sectorOptions, snared } from '../src/sim/run.js';
+import { ROGUE_PAY, ROGUE_WATCH, WAVE_CAP, watchOdds, advanceRun, attackBeside, bossPool, createRun, curveAfter, deadShipAt, foldLeg, isOrdinary, planWaves, restartSector, routeCards, sectorOptions, snared } from '../src/sim/run.js';
 import { createRng } from '../src/core/rng.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { ROGUE_HELD, bloomHeld, fillTerritory, raiderSide, rogueHeld } from '../src/sim/territory.js';
@@ -238,7 +238,8 @@ test('some of its sectors have a watch: plain gunboats that open one wave, never
     }
     for (const w of waves) assert.ok(w.filter((g) => g.role === 'gunboat' && !g.watch).reduce((sum, g) => sum + g.count, 0) <= WAVE_CAP.gunboat);
   }
-  assert.ok(Math.abs(n / 800 - ROGUE_WATCH.odds) < 0.06, `${n} of 800`);
+  assert.ok(Math.abs(n / 800 - watchOdds(8)) < 0.06, `${n} of 800`);
+  assert.ok(watchOdds(ROGUE_FROM) === ROGUE_WATCH.odds && watchOdds(9) > watchOdds(6) && watchOdds(30) === ROGUE_WATCH.most);
   assert.ok(ROGUE_WATCH.guns < MAX_ENEMIES, 'room for all of them');
   for (let seed = 1; seed <= 100; seed++) assert.ok(!watched(plannedAt(8, seed, null, false)), 'nowhere else');
 });

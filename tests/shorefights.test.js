@@ -81,7 +81,7 @@ test('a reactor broken ends its yard: its guns go dead one after another and pay
   const times = yard.seats.filter(Number.isFinite);
   assert.equal(new Set(times).size, yard.guns.length, 'not all at once');
   assert.equal(sim.objective.left, sim.objective.total - 1);
-  assert.ok(sim.score - score <= 600 * 4, 'only the reactor pays');
+  assert.ok(sim.score - score <= 1800 * 4, 'only the reactor pays');
   for (const { e } of rest) fell(sim, e);
   fly(sim, 0.1);
   assert.ok(sim.objective.done && sim.objective.bonus > 0, 'any order, and it ends as other surfaces do');
