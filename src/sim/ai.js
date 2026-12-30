@@ -49,6 +49,7 @@ import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ir
 import { veiled } from './smoke.js';
 import { createGrazer, grazer, grazerGuns, grazerWay, spoilBurst } from './grazer.js';
 import { createWarden, spoilGuns, warden, wardenGuns } from './warden.js';
+import { FLYER_ROLES, createGunner, createShutter, createStriker, gunner, gunnerGuns, SHUTTER, STRIKER, shutter, spoilFire, spoilLine, spoilThrow, striker } from './bloomflyers.js';
 import { FIELD_GUN, fieldgun, flakLow, screen, siege } from './baseguns.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, smokeGunState, smokegun, spoilSmoke, spoilWall } from './groundguns.js';
 
@@ -510,6 +511,20 @@ export const ROLE_STATS = {
   barbshell: {
     class: 'creature', hull: 75, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 8, minSpeed: 0, accel: 4, boostSpeed: 8, boostMax: 1000, boostMinStart: 1, pitchRate: 0.6, yawRate: 0.6, rollRate: 0.8, alignRate: 1 },
+  },
+  // The Bloom's flyers (see bloomflyers.js): each 1.2 times a gunboat's length, tougher than a frigate and less so than a gunboat. They
+  // hover (`hovers`: they slide, and fly the space step over a planet), and turn slowly.
+  striker: {
+    class: 'creature', hull: 110, shield: 0, fireInterval: Infinity, creature: true, hovers: true, boltSpeed: STRIKER.speed,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 58, minSpeed: 0, accel: 34, pitchRate: 0.75, yawRate: 0.75, rollRate: 1, alignRate: 1.5 },
+  },
+  gunner: {
+    class: 'creature', hull: 140, shield: 0, fireInterval: 1 / 15, boltDamage: 1.5, boltSpeed: 270, spread: 2.5, creature: true, hovers: true,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 62, minSpeed: 0, accel: 34, pitchRate: 0.55, yawRate: 0.55, rollRate: 0.8, alignRate: 1.5 },
+  },
+  shutter: {
+    class: 'creature', hull: 100, shield: 0, fireInterval: Infinity, creature: true, hovers: true, boltSpeed: SHUTTER.speed,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 72, minSpeed: 0, accel: 45, pitchRate: 0.9, yawRate: 0.9, rollRate: 1.2, alignRate: 1.5 },
   },
   // A skimmer: the Bloom's own fighter, a manta of flesh that arrives in shoals (see run.js SKIMMER_SHOAL), fast and
   // soft, spitting acid (the Bloom's fire, see sides.js fireKind). It flies as a dart does, from its own numbers.
@@ -1059,7 +1074,7 @@ export const QUARRY_STATION = QUARRY_YOU;
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil']);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil', ...FLYER_ROLES]);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -1821,7 +1836,7 @@ function dropshipGuns(ship, sim, dt) {
 }
 
 /** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's and a dropship's domes, a Reaver's turret, a grazer's cradle, a warden's turret. */
-const GUNS = { warden: (ship, sim, dt) => wardenGuns(ship, sim, dt, HELM, quarry(ship, sim)), grazer: (ship, sim, dt) => grazerGuns(ship, sim, dt, HELM, quarry(ship, sim)), gunboat: gunboatGuns, anvil: anvilGuns, dropship: dropshipGuns, reaver: reaverGuns };
+const GUNS = { gunner: (ship, sim, dt) => gunnerGuns(ship, sim, dt, HELM, quarry(ship, sim)), warden: (ship, sim, dt) => wardenGuns(ship, sim, dt, HELM, quarry(ship, sim)), grazer: (ship, sim, dt) => grazerGuns(ship, sim, dt, HELM, quarry(ship, sim)), gunboat: gunboatGuns, anvil: anvilGuns, dropship: dropshipGuns, reaver: reaverGuns };
 
 /**
  * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks
@@ -2870,6 +2885,9 @@ function roleState(role, rng) {
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(...STRAFER_ORBIT), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   if (role === 'grazer') return createGrazer(rng);
   if (role === 'warden') return createWarden(rng);
+  if (role === 'striker') return createStriker(rng);
+  if (role === 'gunner') return createGunner(rng);
+  if (role === 'shutter') return createShutter(rng);
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'aegis') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), warding: false };
   if (role === 'tether') return { mode: 'move', timer: TETHER_FIRST, charge: 0, mark: null, held: null, hold: 0, strain: 0 }; // what it aims at, holds, and for how long; how long it has been boosted against
@@ -2951,6 +2969,7 @@ const BEHAVIOURS = {
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
+  striker: (ship, sim, dt) => striker(ship, sim, dt, HELM, quarry(ship, sim)), gunner: (ship, sim, dt) => gunner(ship, sim, dt, HELM, quarry(ship, sim)), shutter: (ship, sim, dt) => shutter(ship, sim, dt, HELM, quarry(ship, sim)),
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, airfield: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD, fortfan: () => HOLD, fortgun: () => HOLD, fortcore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
@@ -2990,6 +3009,9 @@ const INTERRUPTS = {
   smokegun: spoilSmoke,
   grazer: spoilBurst,
   warden: spoilGuns,
+  striker: spoilLine,
+  gunner: spoilFire,
+  shutter: spoilThrow,
   launcher: breakOff,
 };
 

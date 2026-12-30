@@ -245,21 +245,25 @@ function filler(ship, sim) {
   return best;
 }
 
-/** Whether a hit flying at `vel`, or with none come from `from` (from its middle), strikes shutter `ship` from ahead; one from nowhere does not. */
-function fromAhead(ship, vel, from) {
+/** Which sides a shutter's plates cover: whether a hit flying at `vel`, or with none come from `from` (from its middle), strikes them on `ship`; one from nowhere does not. */
+function covered(ship, vel, from) {
   if (vel) _rel.copy(vel).negate();
   else if (from) _rel.copy(from);
   else return false;
   return _rel.lengthSq() > 1e-12 && _rel.angleTo(forwardOf(ship.flight.quaternion, _nose)) < SHUTTER.covers;
 }
+/** Where a shutter's charge comes from: `amount` of harm its plates kept from it, at `time`. */
+function gather(ship, amount, time) {
+  ship.ai.load = Math.min(1, ship.ai.load + amount / (SHUTTER.full * ship.dmg.hullMax));
+  ship.ai.struckAt = time;
+}
 /** The share of a hit of `amount` that shutter `ship` takes; shut, what its plates keep of it goes to fill it. */
 export function shutterTakes(ship, amount, vel, from, time) {
   const { ai } = ship;
-  if (!fromAhead(ship, vel, from)) return 1;
+  if (!covered(ship, vel, from)) return 1;
   if (ai.mode === 'opens' || ai.mode === 'bare') return SHUTTER.eye;
   if (ai.mode !== 'shut') return 1;
-  ai.load = Math.min(1, ai.load + (amount * (1 - SHUTTER.lets)) / (SHUTTER.full * ship.dmg.hullMax));
-  ai.struckAt = time;
+  gather(ship, amount * (1 - SHUTTER.lets), time);
   return SHUTTER.lets;
 }
 /** A stunned shutter that was opening loses what it held, and gapes. */

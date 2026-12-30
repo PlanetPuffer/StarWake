@@ -45,6 +45,7 @@ import { GRAZER, pairUp } from './grazer.js';
 import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, planFieldSites, spotAt } from '../gen/airfieldplan.js';
 import { FIELD_ROLES, createAirfield, fieldHull } from './airfield.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
+import { FLYER_ROLES, SHUTTER, STRIKER, shutterTakes, thrownWay } from './bloomflyers.js';
 import { hasWalker, planBeat, planMarch, shapesFor } from '../gen/walkerpath.js';
 import { createDiver } from './diverfight.js';
 import { hasDiver, planLoop } from '../gen/diverloop.js';
@@ -361,7 +362,7 @@ export const POINTS = Object.freeze({
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, fieldgun: 275, repairrig: 300, smokegun: 275,
   vehicle: 300, // an attacker's on your base's ground
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, falseghost: 0, marker: 100, barge: 3000, rocketdrum: 150, catchbeam: 200, scrapbank: 120, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 150, anvil: 300, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, striker: 260, gunner: 300, shutter: 260, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, falseghost: 0, marker: 100, barge: 3000, rocketdrum: 150, catchbeam: 200, scrapbank: 120, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 150, anvil: 300, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -618,6 +619,7 @@ const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const STANDING = Object.freeze({ flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) }); // what one that sets out from the ground leaves
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
 const NO_BODIES = Object.freeze([]);
+const FLYERS = new Set(FLYER_ROLES);
 const isCreature = (role) => ROLE_STATS[role].creature === true; // a creature palette, not a raider's; floats on a surface
 const LATCH_GAP = 1;           // a leech or a rider this close to the hull latches on
 export const LEECH_DRAIN = 10; // per second, a latched leech's drain on the shield…
@@ -6764,6 +6766,7 @@ export function createSim({
       return;
     }
     if (raid && ship.mount?.host === raid.cap && (by === 'player' || by === 'wing')) raiseAlarm(sectionOf(ship)); // an engine has none
+    if (FLYERS.has(ship.role) && ourFire(by)) noteHarm(ship, by === 'player' ? player.id : source, amount, sim.time); // each goes for who hurts it
     if (ship.role === 'warden') {
       if (ourFire(by)) noteHarm(ship, by === 'player' ? player.id : source, amount, sim.time); // stopped or not, it turns to who shoots it
       if (ploughStops(ship, vel, fromDir)) {
@@ -6775,7 +6778,7 @@ export function createSim({
     const typed = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), flesh: multiplier(kind, 'creature'), hull: multiplier(kind, ship.class) };
     const edge = by === 'player' ? sim.ship.shieldEdge : 1; // the Bloom's acid edge on a shield (see sides.js BLOOM_EDGE)
     const mult = edge === 1 ? typed : { ...typed, shield: typed.shield * edge };
-    const shelled = shut(ship) ? SHELL_TAKES : 1;
+    const shelled = shut(ship) ? SHELL_TAKES : ship.role === 'shutter' ? shutterTakes(ship, amount, vel, fromDir, sim.time) : 1;
     const first = ship.dmg.shield > 0 ? typed.shield : ship.dmg.flesh > 0 ? typed.flesh : typed.hull; // the layer the hit lands on first, read by its matchup (the edge is no matchup)
     const sealed = ship.dmg.shield <= 0 && ship.dmg.staying?.seal > 0; // a boss's hull that nothing gets through
     const effect = sealed ? 'sealed' : effectOf(first * shelled);
@@ -9442,6 +9445,35 @@ export function createSim({
     ship.ai.reach = hitsTerrain(_from, _to, _v, null, false, !ship.friendly) ? _from.distanceTo(_v) : range;
   }
 
+  /** Where a striker's line runs to: as far as its shot flies along its nose, or the first rock, hulk, prop or body on it. */
+  function traceStrike(ship) {
+    const range = STRIKER.speed * STRIKER.life;
+    muzzle(ship, 0, _from);
+    _to.copy(ship.ai.aim).multiplyScalar(range).add(_from);
+    ship.ai.reach = hitsTerrain(_from, _to, _v, null, false, !ship.friendly) ? _from.distanceTo(_v) : range;
+  }
+  /** Whom a Bloom flyer's attack is for: a wingman of yours, `mate` their id; nothing if it is you. */
+  const atWhom = (ship) => (ship.ai.quarry?.wing ? { mate: ship.ai.quarry.id } : {});
+  /** One enemy bolt of `ship`'s from `from` along `dir`, its side's, with `more` of its own. */
+  const flyerShot = (ship, from, dir, { speed, damage, ...more }) => sim.projectiles.spawn({
+    pos: from, vel: _bounce.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: ownerOf(ship), radius: BOLT_RADIUS, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...more,
+  });
+  /** A striker's shot, along the line it showed (see bloomflyers.js). */
+  function fireStrike(ship) {
+    muzzle(ship, 0, _from);
+    if (!flyerShot(ship, _from, ship.ai.aim, { speed: STRIKER.speed, damage: STRIKER.damage, life: STRIKER.life, near: STRIKER.blast, kind: 'strike' })) return;
+    emit({ type: 'strike', id: ship.id, friendly: ship.friendly, pos: _from.clone(), dir: ship.ai.aim.clone() });
+  }
+  /** A shutter open throws back what it gathered, from its eye, at where whoever filled it will be. */
+  function throwBack(ship) {
+    const at = preyShip(ship, sim)?.flight;
+    _from.copy(ship.flight.position);
+    if (!at || !leadTarget(_from, at.position, at.velocity, SHUTTER.speed, _to)) _to.copy(at?.position ?? forwardOf(ship.flight.quaternion, _to).add(_from));
+    const way = _to.sub(_from).normalize();
+    for (let i = 0; i < SHUTTER.bolts; i++) flyerShot(ship, _from, thrownWay(i, way, _n), { speed: SHUTTER.speed, damage: SHUTTER.damage, life: SHUTTER.life });
+    emit({ type: 'throwBack', id: ship.id, friendly: ship.friendly, pos: _from.clone(), dir: way.clone() });
+  }
+
   /**
    * A lance's beam (a sniper's, an Aegis's) along its locked aim, stopped by rocks, hulks, props and bodies (which it
    * does not cut), hurting every foe on it (see foesOf) its lance's damage, of its side's kind; with a charge in its
@@ -10095,6 +10127,10 @@ export function createSim({
 
   /** The one-off actions an enemy's controls can ask for (`act`), each given the ship and the step's `dt`. */
   const ACTS = {
+    strikeCue: (ship) => emit({ type: 'strikeCue', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone(), delay: STRIKER.line, ...atWhom(ship) }),
+    strike: fireStrike,
+    shutterOpens: (ship) => emit({ type: 'shutterOpens', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone(), delay: SHUTTER.opens, ...atWhom(ship) }),
+    throwBack,
     cue: (ship) => emit({ type: 'snipe', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone(), ...forMate(ship, 'shot') }),
     tractorCue: (ship) => emit({ type: 'tractorCue', id: ship.id, target: ship.ai.mark.id, you: ship.ai.mark === player, pos: ship.flight.position.clone() }),
     tractor: grabTractor,
@@ -10176,7 +10212,7 @@ export function createSim({
   };
 
   /** Of those, a ship's gun's own: a lancer's shot, a frigate's missiles. */
-  const GUN_ACTS = new Set(['cue', 'snipe', 'launch']);
+  const GUN_ACTS = new Set(['cue', 'snipe', 'launch', 'strikeCue', 'strike', 'shutterOpens', 'throwBack']);
 
   /** Whether host `e` has a part of `role` standing; true when no role is named. */
   const stands = (e, role) => !role || (e.parts ?? []).some((p) => p.alive && p.role === role);
@@ -11516,6 +11552,29 @@ export function createSim({
     return false;
   };
 
+  /** A striker's shot `b` goes off at `at`: a blast of its damage as wide as its rings showed. */
+  function goesOffAt(b, at) {
+    const centre = at.clone(), { near, damage, owner, damageKind, source, side } = b;
+    emit({ type: 'burst', kind: 'strike', pos: centre.clone(), radius: near, by: source });
+    blast(centre, near, damage, owner, damageKind, source, side);
+  }
+  /** Whether a striker's shot `b` went off this step: it did if it passed its nearest to a foe of its within its reach of them. */
+  function passesNear(b) {
+    const along = _w.copy(b.pos).sub(b.prev), len = along.lengthSq();
+    let first = 1;
+    if (len > 0) for (const e of foesOf(b.owner, b.side)) {
+      if (!e.alive || arriving(e)) continue;
+      const t = Math.max(0, _v.copy(e.flight.position).sub(b.prev).dot(along) / len);
+      if (t < first && _v.copy(b.prev).addScaledVector(along, t).distanceTo(e.flight.position) - e.radius * HIT_SCALE < b.near) first = t;
+    }
+    if (first >= 1) return false;
+    _at.copy(b.prev).addScaledVector(along, first);
+    if (hitsTerrain(b.prev, _at, _v, null, false, b.owner === 'enemy')) return false; // what is in its way stops it first
+    sim.projectiles.kill(b, _at);
+    goesOffAt(b, _at);
+    return true;
+  }
+
   function collideBolts() {
     newFoes();
     _hostile.length = 0;
@@ -11523,6 +11582,7 @@ export function createSim({
     _flung.length = 0;
     for (const p of debris.pieces) if (p.alive && p.mode === 'flung') _flung.push(p);
     sim.projectiles.forEachActive((b) => {
+      if (b.near > 0 && passesNear(b)) return;
       // What stops the bolt this step, if anything: the nearest rock, hulk, prop, structure or body its segment
       // reaches, or for a player bolt an enemy missile or mine it shoots, or a flung piece of debris (hurt as a rock).
       let stopT = Infinity, rock = null, shot = null, ground = false, dome = null;
@@ -11564,7 +11624,7 @@ export function createSim({
       _bolt = b;
       _boltStop = stopT;
       _hitN = 0;
-      eachMet(foesFor(b.owner, b.side), b.prev, b.pos, b.burst || b.radius, HIT_SCALE, metBolt); // a shell bursts short of a ship
+      if (!(b.near > 0)) eachMet(foesFor(b.owner, b.side), b.prev, b.pos, b.burst || b.radius, HIT_SCALE, metBolt); // a shell bursts short of a ship; a striker's goes on to where it is nearest
       if (worn && worn.alive && hullT === stopT && !hasMet(b, worn)) [_hitTs[_hitN], _hitShips[_hitN++]] = [hullT, worn];
       const n = _hitN;
       // the drones in front of all that (see droneswarm.js)
@@ -13241,6 +13301,7 @@ export function createSim({
   const arcLeap = createArc(sim, { foesFor, hurt, oneBody, passes, credit, emit });
   /** Bolt `b` has come down at `_at`: a tank's shell between two armies is seen to (render/groundwar.js). */
   function lands(b) {
+    if (b.near > 0) goesOffAt(b, _at);
     if (b.kind === 'cannon compact' || b.kind === 'cannon hegemony') emit({ type: 'shellLands', pos: _at.clone() });
   }
   const ricochet = createRicochet(sim, { foesFor, passes, emit });
@@ -13806,6 +13867,7 @@ export function createSim({
       }
       if (c.act && e.alive && !(e.disarmed && GUN_ACTS.has(c.act))) ACTS[c.act](e, dt);
       if (e.stats.lance && e.ai.mode === 'aim') traceAim(e);
+      if (e.role === 'striker' && e.ai.mode === 'line') traceStrike(e);
       if (e.ai?.beam && e.ai.beam.mode !== 'idle' && e.alive) traceBeam(e);
       if (e.role === 'ovarch' && e.alive) {
         if (!(e.stun > 0)) stepAcid(e, dt, acidIo);
