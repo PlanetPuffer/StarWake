@@ -102,7 +102,7 @@ import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLeve
 import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
-import { alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
+import { ROGUE_HELD, alienWorld, bloomHeld, fillTerritory, rogueHeld } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
@@ -1551,7 +1551,7 @@ function deal(left, more) {
 /** The gate key's one use: other cards in place of these. */
 function redrawRoute() {
   if (!canRedraw(run)) return;
-  run = redraw(run);
+  run = redraw(run, dealt.cards);
   deal(behind(), dealt.more);
   audio.fit();
   showRoute(true);
@@ -1951,6 +1951,9 @@ function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = 
   hud.debug(`GROUND WAR: ${on.toUpperCase()}`);
 }
 
+/** Debug: what makes the run's sector an ordinary one again where it is rogue space: nobody's. */
+const anyGround = () => (rogueHeld(run.territory) ? { territory: fillTerritory('open', run.side) } : {});
+
 /**
  * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to
  * this one again from `seed`, as the run entered it (see restartSector). Once the ship is
@@ -1962,16 +1965,16 @@ function debugRebuild(seed) {
     run = advanceRun(run, behind(), routeCards(run, sim.ship.perks).find((c) => !bloomHeld(c.territory))); // an incursion is only ever picked
     buildSector();
   } else {
-    run = restartSector(run, { sectorSeed: seed });
+    run = restartSector(run, { sectorSeed: seed, ...anyGround() });
     buildSector();
   }
   return true;
 }
 
-/** Debug: this sector again as the rogues' space (gen/roguespace.js) over their shore, which no run is dealt, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
+/** Debug: this sector again as the rogues' space (gen/roguespace.js) over their shore, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
 function debugRogueSpace(seed = randomSeed(), changes = {}) {
   if (!sim.player.alive) return;
-  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: true, rogue: true, mix: SOLO, ...changes });
+  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: true, territory: ROGUE_HELD, mix: SOLO, ...changes });
   buildSector();
 }
 
@@ -1995,7 +1998,7 @@ function debugTwist() {
  */
 function debugDeadShip() {
   if (!sim.player.alive) return;
-  run = restartSector(run, run.deadShip ? {} : { deadShip: true, boss: null, capital: null, battle: null, arena: ARENA_RADIUS, twist: null, planet: false, mix: SOLO });
+  run = restartSector(run, run.deadShip ? {} : { ...anyGround(), deadShip: true, boss: null, capital: null, battle: null, arena: ARENA_RADIUS, twist: null, planet: false, mix: SOLO });
   buildSector();
   hud.debug(run.deadShip ? 'DEAD SHIP' : 'NO DEAD SHIP');
 }
@@ -2624,7 +2627,7 @@ window.starwake = {
     this.settleJump();
     if (!liveRun() || !sim.player.alive || !Number.isInteger(n) || n < 1) return false;
     const pool = bossPool(n).filter((id) => BOSS_DRAW[id] > 0);
-    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, front: null, ...changes });
+    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, front: null, ...anyGround(), ...changes });
     buildSector();
     return true;
   },

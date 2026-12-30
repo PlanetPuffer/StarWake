@@ -109,7 +109,8 @@ test('the tender lost, the sector is lost, costs nothing of what you earned and 
 });
 
 const HEARD = { heard: 4, done: 0, rank: 2 };
-const runAt = (seed, side, sector, voyage = HEARD) => ({ ...createRun(seed, [], 'wayfarer', side), sector, voyage: launchVoyage(voyage) });
+/** (`rogueOffered`: what rogue space makes of a route with a story's card on it is tests/roguecard.test.js's.) */
+const runAt = (seed, side, sector, voyage = HEARD) => ({ ...createRun(seed, [], 'wayfarer', side), sector, rogueOffered: true, voyage: launchVoyage(voyage) });
 
 test('the chapter waits for its sector once its four recordings are heard, and no longer once it is won', () => {
   assert.equal(chapterDue({ ...HEARD, heard: 3 }), null);

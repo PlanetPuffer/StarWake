@@ -3,6 +3,7 @@
 // its way in at speed, and fights as any of them does once it is near one of you, or is shot at. With one yard left they send
 // all they have, as fast as the sky has room, and those go for whoever of you is over the sea.
 import { Quaternion, Vector3 } from 'three';
+import { ARRIVED } from './roguegangs.js';
 
 const FAR = 1100;      // one may set out in plain sight this far from you, no nearer
 const NEAR = 480;      // it breaks off its way this near to one of you
@@ -23,7 +24,7 @@ export function createShoreWaves({ sim, edge, hidden, room, packOf, ship, say, r
     return { from, points, at, long: at.at(-1) };
   });
   const out = [], _p = new Vector3(), _dir = new Vector3(), _side = new Vector3(), _q = new Quaternion(), AHEAD = new Vector3(0, 0, -1), UP = new Vector3(0, 1, 0);
-  let last = null, owed = null;
+  let last = null, owed = null, told = false;
 
   /** Where `d` along `way` is, into `p`, and which way it goes there, into `dir`. */
   function on({ points, at }, d, p, dir) {
@@ -109,6 +110,7 @@ export function createShoreWaves({ sim, edge, hidden, room, packOf, ship, say, r
       return owed.length === 0;
     },
     step(dt) {
+      if (!told && sim.time >= ARRIVED) { told = true; say('Their guns run off the reactors on the sand. Break a reactor and its guns die.'); }
       for (let i = out.length - 1; i >= 0; i--) if (!lead(out[i], dt)) out.splice(i, 1);
     },
   };

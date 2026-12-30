@@ -120,6 +120,7 @@ export function createRouteScreen(root, { onChoose, onBuy, onVisit, onDefend, on
       root.replaceChildren();
       root.hidden = false; // before the map is drawn, which takes its size from the page
       root.style.setProperty('--bloom', SIDE_MARKS.bloom.css);
+      root.style.setProperty('--rogue', SIDE_MARKS.rogue.css);
       root.style.setProperty('--route-fade', `${FADE}s`);
       root.style.setProperty('--route-delay', `${delay - FADE}s`);
       const box = el('div', 'route-box', root);

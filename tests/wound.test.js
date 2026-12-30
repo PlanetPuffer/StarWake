@@ -148,7 +148,8 @@ test('they let go of you as the gate opens', () => {
 });
 
 const HEARD = { heard: 8, done: 1, rank: 4 };
-const runAt = (seed, side, sector, voyage = HEARD) => ({ ...createRun(seed, [], 'wayfarer', side), sector, voyage: launchVoyage(voyage) });
+/** (`rogueOffered`: what rogue space makes of a route with a story's card on it is tests/roguecard.test.js's.) */
+const runAt = (seed, side, sector, voyage = HEARD) => ({ ...createRun(seed, [], 'wayfarer', side), sector, rogueOffered: true, voyage: launchVoyage(voyage) });
 
 test('the chapter waits for rank 4, the first chapter and its own four recordings', () => {
   assert.equal(chapterDue(HEARD), 2);

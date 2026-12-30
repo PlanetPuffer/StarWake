@@ -97,7 +97,7 @@ test('one is due once BATTLE_DUE sectors from BATTLE_FROM on have offered none: 
   let forced = 0;
   for (let seed = 0; seed < 300; seed++) {
     const k = BATTLE_FROM + BATTLE_DUE; // sectors BATTLE_FROM .. k − 1 offered none
-    const run = at(seed, 'compact', k - 1, { lastBattle: 0 });
+    const run = at(seed, 'compact', k - 1, { lastBattle: 0, rogueOffered: true }); // (rogue space takes a card's place after it: roguecard.test.js)
     const cards = routeCards(run);
     const plain = routeCards({ ...run, lastBattle: k - 1 });
     const eligible = plain.some((c) => !c.planet && c.mix.kind === 'solo');

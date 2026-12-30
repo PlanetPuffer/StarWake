@@ -8,6 +8,7 @@ import { BASE_NAME } from '../sim/base.js';
 import { isBaseFight } from '../sim/baseattack.js';
 import { SIDES } from '../sim/sides.js';
 import { FRONT_PLACES, FRONT_WORDS } from '../sim/fronts.js';
+import { rogueHeld } from '../sim/territory.js';
 import { attackName } from './routemodel.js';
 import { SHAPES } from './mapshapes.js';
 
@@ -22,6 +23,8 @@ export const WORLDS = {
   shore: ['#4f9fc8', '#4a5fa8', 'sea', '#e6c4b4'],
 };
 const WORLD_NAMES = { rocky: 'Rocky world', forest: 'Forest world', ice: 'Ice world', desert: 'Desert world', lava: 'Lava world', ocean: 'Ocean world', city: 'City world', alien: 'Alien world', gas: 'Gas giant', shore: 'The Breaking Shore' };
+/** The same beside a boss's name, where there is room for a word. */
+const besideBoss = (biome) => (biome === 'shore' ? 'Shore' : WORLD_NAMES[biome].replace(' world', ''));
 const LIVING = new Set(['devilfish', 'ovarch', 'hiveark']); // the Bloom's own, whoever holds the sector
 /** A name as the HUD has it (`STORM FORT`), as the map writes it: `Storm Fort`. */
 const plain = (name) => name.toLowerCase().replace(/(^| )[a-z]/g, (c) => c.toUpperCase());
@@ -46,6 +49,11 @@ const BASE = [
 ].map(([path, fill]) => ({ path, fill, x: 0 }));
 /** What of it wears the attacker's colours while one is coming: by its own, which of TONES. */
 const WORN = Object.freeze({ '#c9bcc4': 0, '#ffb27a': 1, '#e48fb0': 1 });
+/** The rogues' mark on a plate, as every ship of theirs bears it (sidemarks.js), at the upper corner of a picture about (x, y). */
+const rogueMark = (x, y) => [
+  { path: `M${x} ${y - 17}L${x + 17} ${y}L${x} ${y + 17}L${x - 17} ${y}Z`, fill: '#14130c', x: 0 },
+  { path: `M${x - 8} ${y - 5}L${x - 5} ${y - 8}L${x} ${y - 3}L${x + 5} ${y - 8}L${x + 8} ${y - 5}L${x + 3} ${y}L${x + 8} ${y + 5}L${x + 5} ${y + 8}L${x} ${y + 3}L${x - 5} ${y + 8}L${x - 8} ${y + 5}L${x - 3} ${y}Z`, fill: '#fff020', x: 0 },
+];
 /** `n` fighters flying as a wing about (x, y). */
 const VEE = [[14, 0], [-10, -20], [-10, 20], [-34, 0]], FIVE = [...VEE.slice(0, 3), [-34, -20], [-34, 20]];
 const wing = (name, tone, n, x, y, size, back = false) => (n > 4 ? FIVE : VEE).slice(0, n).map(([dx, dy]) => ship(name, tone, x + (back ? -dx : dx) * (size / 30), y + dy * (size / 30), size, size, back));
@@ -76,7 +84,7 @@ function pictureOf(card, side) {
   const has = bossSector(card) ? card.boss : null;
   const incursion = t.kind === 'rival' && foe === 'bloom', wingmen = mix.kind === 'squadron' ? mix.wing : 0;
   const raiders = (who) => (who === 'bloom' ? 'creature' : `raider-${who}`), what = [planet && WORLD_NAMES[biome], has && plain(BOSS_NAMES[has])].filter(Boolean);
-  const say = (kind, w, h, pieces, words = what.length > 1 ? `${WORLD_NAMES[biome].replace(' world', '')} · ${plain(BOSS_NAMES[has])}` : what[0] ?? ENVIRONMENT_NAMES[environment]) => ({ kind, what: words, w, h, pieces: turned ? pieces.map((p) => ({ ...p, x: -p.x, back: !p.back })) : pieces });
+  const say = (kind, w, h, pieces, words = what.length > 1 ? `${besideBoss(biome)} · ${plain(BOSS_NAMES[has])}` : what[0] ?? ENVIRONMENT_NAMES[environment]) => ({ kind, what: words, w, h, pieces: turned ? pieces.map((p) => ({ ...p, x: -p.x, back: !p.back })) : pieces });
   if (battle) return say('Fleet battle', 246, 58, [ship(CAPITALS[side], own, -65, 0, 116, 58), ship(CAPITALS[battle.rival], foe, 65, 0, 116, 58, true)], plain(CAPITAL_NAMES[CAPITALS[battle.rival]]));
   if (capital) return say(incursion ? 'Incursion' : 'Raid', 160, 66, [ship(capital, foe, 0, 0, 160, 66, true)], plain(CAPITAL_NAMES[capital]));
   if (mix.duel) {
@@ -92,12 +100,13 @@ function pictureOf(card, side) {
   if (mix.kind === 'defend') return say('Defend', 96, 78, [ship(`station-${own}`, own, 0, 0, 96, 78)], 'Your station');
   if (mix.kind === 'intercept') return say('Intercept', 104, 48, [ship(`courier-${foe}`, foe, 0, 0, 104, 48, true)], 'Courier');
   // What is left is flown as a sector is: its world behind, its boss before it.
-  const kind = mix.kind === 'squadron' ? (mix.role === 'attack' ? 'Attack' : 'Defence') : incursion ? 'Incursion' : planet ? 'Landing' : has ? 'Boss' : t.kind === 'border' ? 'Border' : 'Raiders';
+  const kind = rogueHeld(t) ? 'Rogue space' : mix.kind === 'squadron' ? (mix.role === 'attack' ? 'Attack' : 'Defence') : incursion ? 'Incursion' : planet ? 'Landing' : has ? 'Boss' : t.kind === 'border' ? 'Border' : 'Raiders';
   if (mix.kind === 'squadron') return say(kind, ...squadron({ attack: mix.role === 'attack', world: planet && biome, has, tone: LIVING.has(has) ? 'bloom' : foe, ours: own ?? 'alien', wing: own ? [`raider-${own}`, own, wingmen] : ['creature', 'bloom', 3] }));
   const pieces = [];
   if (planet) pieces.push({ world: biome, x: 0, y: 0, r: 40 });
   if (has) pieces.push(...boss(has, LIVING.has(has) ? 'bloom' : foe, planet ? 14 : 0, planet ? 14 : 0, planet ? 104 : 146, planet ? 46 : 72));
   if (!planet && !has) pieces.push(...(t.kind === 'border' ? [...wing(raiders(foe), foe, 3, -34, 0, 28), ...wing(raiders(t.sides[1]), t.sides[1], 3, 36, 0, 28, true)] : wing(raiders(foe), foe, 3, 0, 0, 36, true)));
+  if (rogueHeld(t)) return say(kind, planet ? 136 : 146, 84, [...pieces, ...rogueMark(-50, -24)]);
   return say(kind, has ? (planet ? 132 : 146) : planet ? 80 : t.kind === 'border' ? 140 : 92, planet ? 80 : has ? 2 * Math.max(...pieces.map((p) => Math.abs(p.y) + p.h / 2)) : 78, pieces);
 }
 /** The five places of a battle on the ground under a picture `h` high, from your end, in their holders' tones (null: nobody's), with a gap where the line runs, as the bar over that battle has them: `{ post, x, y }` each. */

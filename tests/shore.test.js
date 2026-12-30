@@ -12,6 +12,7 @@ import { BIOMES, SHORE, SHORE_SUN, SURFACE, WILDS, createTerrain, planSurface } 
 import { ROGUE_SPACE, ROGUE_WORLD, planSector, shellOf } from '../src/gen/scene.js';
 import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { createRun, foldLeg, restartSector, sectorOptions } from '../src/sim/run.js';
+import { ROGUE_HELD } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
 
 const SEEDS = 200;
@@ -128,7 +129,7 @@ test('it is a ground of its own, under the rogues’ space alone', () => {
 });
 
 /** A run with the rogues' space over their shore as its sector, as Tab+Home makes it. */
-const rogueRun = (seed, more = {}) => restartSector(createRun(seed), { sectorSeed: seed, planet: true, rogue: true, boss: null, ...more });
+const rogueRun = (seed, more = {}) => restartSector(createRun(seed), { sectorSeed: seed, planet: true, territory: ROGUE_HELD, boss: null, ...more });
 
 test('the game’s own descent goes from the space down to the shore, and with a boss back up', () => {
   const run = rogueRun(11, { boss: 'dreadnought' }), space = createSim(sectorOptions(run));
