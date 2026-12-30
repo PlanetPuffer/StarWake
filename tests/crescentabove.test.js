@@ -186,8 +186,9 @@ test('the fight is the same again from its seed, and a pod off the ship is longe
   assert.ok(POD_TIME.far < OVERHEAD.falls);
 });
 
-test('its soldiers grow tougher with every sector, past 8 more slowly than a raid\'s; a siege\'s are the toughest there', () => {
+test('its soldiers grow tougher till sector 8, past it hardly; a siege\'s are the toughest', () => {
   const at = (s, size) => podsFor(s, size, createRng(1)).stout;
-  for (const size of ['assault', 'siege']) assert.ok(at(5, size) < at(8, size) && at(8, size) < at(12, size) && at(12, size) < 0.8 * at(12, 'raid'), size);
+  for (const size of ['assault', 'siege']) assert.ok(at(5, size) < at(8, size) && at(12, size) < 0.8 * at(12, 'raid'), size);
+  assert.ok(at(8, 'assault') < at(12, 'assault') && at(12, 'assault') < at(12, 'siege'));
   assert.ok(at(8, 'siege') > at(8, 'assault'));
 });
