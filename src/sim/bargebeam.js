@@ -6,7 +6,7 @@ import { DRUMS, UNIT } from '../gen/warships/bargelayout.js';
 import { shipHit } from './boss.js';
 import { gunPoint, pivotPoint } from './pivots.js';
 
-/** A drum is held clear of by this far about its trunnions, whichever way it looks and whether it stands or not. */
+/** A drum is held clear of by this far about its trunnions, whichever way it looks and whether it stands or not: well over its own size, and not tied to it, as it settles how often her beam finds a way out. */
 const DRUM_CLEAR = 15 * UNIT;
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _q = new Quaternion();
 const PIVOTS = DRUMS.map(({ pivot }) => new Vector3(...pivot).multiplyScalar(UNIT));
