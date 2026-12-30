@@ -12,7 +12,7 @@ import { SHIP_ON_FORCE } from './baseships.js';
 import { SPIRE_SPAN } from './basestands.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
-import { stalkersAmong } from './stalkers.js';
+import { lies, stalkersAmong } from './stalkers.js';
 import { VEHICLES, createVehicles, squadOf } from './vehicles.js';
 
 /** The most vehicles that drive at once, a stalker counted as the three it comes for: a dropship with no room for its three waits. */
@@ -201,11 +201,11 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
       if (k) return (1 + (k.out ? k.lost ?? 0 : SQUAD)) / all;
       return (vehicles.find((v) => v.ship === ship) ?? landings.flatMap((l) => l.squad ?? []).find((v) => v.ship === ship))?.counts / all || 0;
     },
-    /** `ship` of theirs is destroyed: a stalker still aboard it may get out; of a squad's, whether one of your Garage's vehicles did it is kept, for its dropship (press); one that burnt out (hit by nobody) was had by whoever took its last leg. */
+    /** `ship` of theirs is destroyed: a stalker still aboard it may get out; of a squad's, whether one of your Garage's vehicles did it is kept, for its dropship (press); one that lay and burnt out, hit by nobody, was had by whoever took its last leg. */
     fell(ship) {
       const k = landings.find((l) => l.ship === ship), of = cars && !k ? landings.find((l) => l.squad?.some((v) => v.ship === ship)) : null;
       if (k && !k.out) k.lost = unload(k);
-      if (of) of.byCar = cars.has(ship.ai.hitBy < 0 && ship.ai.walker ? ship.ai.walker.source : ship.ai.hitBy);
+      if (of) of.byCar = cars.has(ship.ai.hitBy < 0 && ship.ai.walker && lies(ship) ? ship.ai.walker.source : ship.ai.hitBy);
     },
     /** Dropship `ship`'s deck is shot off it by ship `source`: what still rode on it goes with it, but for a stalker. Returns the share of the pay for the force that was. */
     spill(ship, _by, source) {

@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
-import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { GARAGE, GARAGE_GATE } from '../src/gen/garageplan.js';
+import { DROPSHIPS } from '../src/gen/shipkit/dropships.js';
 import { LEVEL, gateAt, inWall, offWall } from '../src/gen/baseplan.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { createHeavyFire } from '../src/render/heavyfire.js';
@@ -11,7 +11,6 @@ import { UNALIGNED } from '../src/sim/sides.js';
 import { groundOfWave } from '../src/sim/baseboth.js';
 import { BAY, createGarageFight, mendsBy } from '../src/sim/garagefight.js';
 import { COLUMNS, LEAF, touch } from '../src/sim/garageways.js';
-import { tearLeg } from '../src/sim/stalkers.js';
 import { BASES, baseSim, crossed } from './basefightkit.js';
 import { flyBaseFight } from './basepilots.js';
 import { DT, controls } from './simkit.js';
@@ -297,15 +296,25 @@ function withStalker() {
   return s;
 }
 const its = ({ sim }) => sim.baseFight.landings.find((l) => l.drop?.n === 3), walkerIn = (s) => its(s).squad.find((v) => v.walker);
-/** Shot by `source` through legs `n` of stalker `v`, enough to have each off. */
-function cripple({ ship }, n, source) {
-  const { rig } = ATTACKERS[ship.plan.design], { quaternion: q, position: p } = ship.flight;
-  for (const i of n) tearLeg(ship, new Vector3(...rig.legs[i].foot).multiplyScalar(rig.size).setY(0.4 - ship.plan.foot).applyQuaternion(q).add(p), new Vector3(0, -1, 0), ship.dmg.hullMax, null, source);
+/** A shot of `by`, one of yours, flies along `vel` from `from` at `ship`, for `share` of its hull. */
+function shoots(s, by, ship, from, vel, share) {
+  s.sim.projectiles.spawn({ pos: from, vel, damage: (share * ship.dmg.hullMax) / s.sim.baseFight.takes(ship, by.id), life: 0.2, radius: 0.5, owner: 'enemy', source: by.id, side: by.side });
+  on(s, 0.1);
+}
+/** Legs 0 and 2 of stalker `v` are shot off, the first by `one`, the last by `by`. */
+function cripple(s, { ship, rig }, one, by) {
+  const out = new Vector3();
+  for (const n of [0, 2]) for (let i = 0; i < 40 && !ship.ai.walker.off.has(n); i++) {
+    const { foot } = rig.legs[n], turn = (v) => v.applyQuaternion(ship.flight.quaternion), dir = turn(out.set(-Math.sign(foot[0]), 0, 0)).clone();
+    ship.dmg.hull = ship.dmg.hullMax;
+    shoots(s, n ? by : one, ship, turn(new Vector3(foot[0] * 0.8 * rig.size, 0.5, foot[2] * 0.8 * rig.size)).add(ship.flight.position).addScaledVector(dir, -4), dir.multiplyScalar(400), 0.05);
+  }
 }
 test('a stalker that burns out is lost by whose shot had its last leg off, below, after a crossing and while you are above', () => {
   for (const byCar of [true, false]) for (const where of ['below', 'crossed', 'above']) {
-    const s = withStalker(), v = walkerIn(s), car = s.sim.baseFight.garage.cars[1].ship.id, gun = s.sim.baseFight.guns.guns[0].ship.id;
-    cripple(v, [0, 2], byCar ? car : gun);
+    const s = withStalker(), v = walkerIn(s), car = s.sim.baseFight.garage.cars[1].ship, gun = s.sim.baseFight.guns.guns[0].ship;
+    on(s, 5);
+    cripple(s, v, byCar ? gun : car, byCar ? car : gun);
     assert.equal(v.walker.off.size, 2);
     v.ship.dmg.hull = v.ship.dmg.hullMax * 0.05;
     if (where !== 'below') {
@@ -320,13 +329,28 @@ test('a stalker that burns out is lost by whose shot had its last leg off, below
   }
 });
 
+test('one that still walks and is killed by nobody of yours, and one the guns kill, are not lost by whoever had a leg off it', () => {
+  for (const by of [-1, 'gun']) {
+    const s = withStalker(), { ship } = walkerIn(s), f = s.sim.baseFight;
+    ship.ai.walker.off.add(0);
+    ship.ai.walker.source = f.garage.cars[0].ship.id;
+    broke(s, ship, by === 'gun' ? f.guns.guns[0].ship.id : by);
+    assert.equal(its(s).byCar, false);
+  }
+});
+
 test("a load shot off with its dropship's deck is lost by whose shot it was", () => {
   for (const byCar of [true, false]) {
-    const s = stood({ base: { ...withGarage('garage3'), ships: [] }, quiet: false }), f = s.fight, loaded = () => f.landings.find((l) => l.ship.alive && l.ship.lander.cargo);
-    on(s, 200, () => posted(s) && loaded());
-    const k = loaded();
-    f.spill(k.ship, null, (byCar ? s.garage.cars[0] : f.guns.guns[0]).ship.id);
-    assert.deepEqual([k.squad, Boolean(k.byCar)], [[], byCar]);
+    const s = stood({ base: { ...withGarage('garage3'), ships: [] }, quiet: false, by: 'compact', side: 'hegemony' }), f = s.fight, k = f.landings, down = new Vector3(0, -1, 0), { at } = DROPSHIPS.compact.targets.deck;
+    on(s, 200, () => k[0]?.phase === 'glide' && k[0].t > 8);
+    const { ship } = k[0], turn = (v) => v.applyQuaternion(ship.flight.quaternion);
+    Object.assign(ship.dmg, { shield: 0, regenRate: 0, hull: 1000, hullMax: 1000 });
+    for (let i = 0; i < 20 && ship.lander.cargo; i++) {
+      ship.dmg.hull = 1000;
+      const vel = turn(down.clone()).multiplyScalar(-900);
+      shoots(s, (byCar ? s.garage.cars[0] : f.guns.guns[0]).ship, ship, turn(new Vector3(...at).addScaledVector(down, 25)).add(ship.flight.position).addScaledVector(vel, -DT), vel, 0.1);
+    }
+    assert.deepEqual([ship.alive, k[0].squad, Boolean(k[0].byCar)], [true, [], byCar]);
   }
 });
 
