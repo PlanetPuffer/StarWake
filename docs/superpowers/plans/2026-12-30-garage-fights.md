@@ -1,6 +1,6 @@
 # The Garage's vehicles in a fight (row 19, second half): what is done, and what the balance needs
 
-Design: `docs/superpowers/specs/2026-12-26-ground-war-design.md` §13d, §13e, and its Built part "Row 19, its second half". Not on sale: `GARAGE_SALE` stays shut.
+Design: `docs/superpowers/specs/2026-12-26-ground-war-design.md` §13d, §13e, and its Built part "Row 19, its second half". On sale with this branch.
 
 ## How it goes
 

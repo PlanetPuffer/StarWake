@@ -105,6 +105,9 @@ test('what the bay was on paid for or given up, it begins anew with the next', (
 test('as the tower falls the Garage and those that stood ready are broken, and those in its store are not', () => {
   const base = run(newBase(), build, buy('tank'), buy('tank'), buy('rack')), fell = fall(base, 'hegemony');
   assert.deepEqual([fell.lots.l10.broken, ...fell.vehicles.map((v) => v.broken)], ['fell', 'fell', 'fell', undefined]);
+  // One lost in the attack frees its place, and nobody of the store has stood in it.
+  const worn = fall(hurtAt(base, 'veh0', 0), 'hegemony', undefined, readyOf(base));
+  assert.deepEqual(worn.vehicles.map((v) => v.broken), [true, 'fell', undefined]);
 });
 
 test('the save keeps all of it, and drops what is none; an old one comes through as it was', () => {

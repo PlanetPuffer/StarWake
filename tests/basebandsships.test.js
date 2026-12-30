@@ -2,11 +2,11 @@
 // Its fights are samples, which machines share: many of them, as chance is wide in a few (24 fights of one base came out two or three wins apart by their seeds alone).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BARE, BASES, EVERYTHING, allOf, withMore } from './basefightkit.js';
+import { BARE, BASES, EVERYTHING, allOf, withLoad, withMore } from './basefightkit.js';
 import { atLeast, atMost, flownSample, share } from './basepilots.js';
 
 const won = (r) => r.won, LATE = [8, 12];
-const alone = flownSample('alone', 'away', EVERYTHING, LATE, 24), guns = flownSample('alone without a Garage', 'away', BASES.full, LATE, 24), without = flownSample('alone without ships', 'away', BARE, LATE, 24), weak = flownSample('weak', 'weak', EVERYTHING, LATE, 6), batteries = flownSample('batteries', 'away', allOf('battery'), LATE, 24);
+const alone = flownSample('alone', 'away', EVERYTHING, LATE, 24), guns = flownSample('alone without a Garage', 'away', BASES.full, LATE, 24), without = flownSample('alone without ships', 'away', withLoad(BARE, 'light'), LATE, 24), weak = flownSample('weak', 'weak', EVERYTHING, LATE, 6), batteries = flownSample('batteries', 'away', allOf('battery'), LATE, 24);
 const none = flownSample('no more guns', 'average', BASES.walled, [12], 48), more = [['fieldgun', 3], ['beamtower', 2]].map(([id, n]) => [id, flownSample(id, 'average', withMore(BASES.walled, id, n), [12], 48)]);
 
 // The owner, 26 December 2026, of everything built: "if all is bought, then we need to make it win 18-20 fights without me. There is a reason for the

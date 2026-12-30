@@ -140,6 +140,7 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
       if (d.stands !== null || d.harries !== undefined) k.harries = sim.time + (d.stands !== null ? 0 : d.harries - d.went);
     }
     k.squad = driven.again(d.n, d.squad, d.went, on.id);
+    if (cars) k.squad.forEach((v, i) => { if (d.squad?.[i].legs?.byCar) v.walker.source = cars.cars[0].ship.id; }); // (one of them: which is not kept)
     landings.push(k);
   }
   let grounds = both ? [] : groundsOf(0);
@@ -200,17 +201,18 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
       if (k) return (1 + (k.out ? k.lost ?? 0 : SQUAD)) / all;
       return (vehicles.find((v) => v.ship === ship) ?? landings.flatMap((l) => l.squad ?? []).find((v) => v.ship === ship))?.counts / all || 0;
     },
-    /** `ship` of theirs is destroyed: a stalker still aboard it may get out; of a squad's, whether one of your Garage's vehicles did it is kept, for its dropship (press). */
+    /** `ship` of theirs is destroyed: a stalker still aboard it may get out; of a squad's, whether one of your Garage's vehicles did it is kept, for its dropship (press); one that burnt out (hit by nobody) was had by whoever took its last leg. */
     fell(ship) {
       const k = landings.find((l) => l.ship === ship), of = cars && !k ? landings.find((l) => l.squad?.some((v) => v.ship === ship)) : null;
       if (k && !k.out) k.lost = unload(k);
-      if (of) of.byCar = cars.has(ship.ai.hitBy);
+      if (of) of.byCar = cars.has(ship.ai.hitBy < 0 && ship.ai.walker ? ship.ai.walker.source : ship.ai.hitBy);
     },
-    /** Dropship `ship`'s deck is shot off it: what still rode on it goes with it, but for a stalker. Returns the share of the pay for the force that was. */
-    spill(ship) {
+    /** Dropship `ship`'s deck is shot off it by ship `source`: what still rode on it goes with it, but for a stalker. Returns the share of the pay for the force that was. */
+    spill(ship, _by, source) {
       const k = landings.find((l) => l.ship === ship);
       if (k.out) return 0;
       const lost = unload(k);
+      if (cars) k.byCar = cars.has(source);
       carriers.leave(k);
       return lost / all;
     },
@@ -229,7 +231,7 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
         const d = k.drop, { ship } = k, squad = k.out ? (k.squad ?? []).filter((v) => v.ship.alive) : null, up = ship.alive;
         if (d.at === 'gone') continue;
         if (spent(k) || (!up && !k.out)) { d.at = 'gone'; continue; }
-        Object.assign(d, { at: k.out ? 'down' : 'lands', t: k.out ? 0 : carriers.since(k), went: 0, hull: up ? ship.dmg.hull / ship.dmg.hullMax : 0, shield: up && ship.dmg.shieldMax > 0 ? ship.dmg.shield / ship.dmg.shieldMax : 0, pace: up ? ship.lander.pace : 1, squad: squad?.map((v) => vehicleKept(v, sim.time)) ?? null, stands: up ? standsAt(ship, sim.time) : null, ...(k.byCar && { byCar: true }), ...(k.harries !== undefined && { harries: k.harries - sim.time }) });
+        Object.assign(d, { at: k.out ? 'down' : 'lands', t: k.out ? 0 : carriers.since(k), went: 0, hull: up ? ship.dmg.hull / ship.dmg.hullMax : 0, shield: up && ship.dmg.shieldMax > 0 ? ship.dmg.shield / ship.dmg.shieldMax : 0, pace: up ? ship.lander.pace : 1, squad: squad?.map((v) => vehicleKept(v, sim.time, cars)) ?? null, stands: up ? standsAt(ship, sim.time) : null, ...(cars && { byCar: Boolean(k.byCar) }), ...(k.harries !== undefined && { harries: k.harries - sim.time }) });
       }
     },
     /** What a hit by the base takes of any of it: by a gun, by one on whom you have hit, by a ship of its own. */

@@ -6,7 +6,7 @@
 import { createRng } from '../core/rng.js';
 import { wayNumber } from '../gen/baseplan.js';
 import { GARAGE } from '../gen/garageplan.js';
-import { breakAt, fall, garageBegins, garageKept, garageLine, levelStands, onDuty, wreckedIn } from './base.js';
+import { breakAt, fall, garageBegins, garageKept, garageLine, levelStands, onDuty, readyOf, wreckedIn } from './base.js';
 import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, groundGuard, guardOf, landingOrder, postFor, postLost, satBreaks, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, FLIES } from './cruiserabove.js';
@@ -108,7 +108,10 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }) {
   function burn(d, dt) {
     if (!d.squad?.some(lying)) return;
     for (const v of d.squad) if (lying(v)) v.hull -= dt / BURNS;
+    const out = d.squad.filter((v) => v.hull <= 0);
+    if (out.length === 0) return;
     d.squad = d.squad.filter((v) => v.hull > 0);
+    if (both.garage) d.byCar = out.at(-1).legs.byCar === true; // (see basedrops.js fell)
   }
   /** Generator `at`'s dome is up: one that was down as you left has had its time since. */
   function domeUp(at) {
@@ -194,8 +197,8 @@ export function standsAgain({ t, stood, rigs }, { guns, standing, domes }) {
 
 /** s that `ship` has been at the tower left alone (basefight.js towerFire), or null where it is not at it. */
 export const standsAt = ({ atTower, spottedAt = -Infinity }, now) => (atTower === undefined ? null : now - Math.max(atTower, spottedAt));
-/** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts, stands (s at the tower's foot with none of you at it, or null), legs (a stalker's: those `off` it, what each `took` and `by` whom, or null) }`; `now`: the sim's time. */
-export const vehicleKept = (v, now) => ({ stands: standsAt(v.ship, now), kind: v.kind, i: v.i, way: wayNumber(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts, legs: v.walker ? { off: [...v.walker.off], took: [...v.walker.took], by: v.walker.by } : null });
+/** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts, stands (s at the tower's foot with none of you at it, or null), legs (a stalker's: those `off` it, what each `took`, `by` whom the last came off, and `byCar` if that was one of your Garage's vehicles, or null) }`; `now`: the sim's time; `cars`: those (garagefight.js), or null. */
+export const vehicleKept = (v, now, cars = null) => ({ stands: standsAt(v.ship, now), kind: v.kind, i: v.i, way: wayNumber(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts, legs: v.walker ? { off: [...v.walker.off], took: [...v.walker.took], by: v.walker.by, ...(cars?.has(v.walker.source) && { byCar: true }) } : null });
 
 /** A raider for the record (`above`: it came there, as they are over the planet, baseraiders.js asRaider; `fromBelow`: it only followed you there; `escort`: it flew beside a dropship below, baseroster.js asEscort), and `e` made as it was. */
 export const raiderKept = (e) => ({ role: e.role, above: Boolean(e.raider) && !e.fromBelow, escort: Boolean(e.escortMade), ...sharesOf(e) });
@@ -226,7 +229,7 @@ export const shotFlies = (both) => FLIES[CRUISER_OF[both.by]];
  */
 export function settleBoth(both, over, quiet = false) {
   const { base, by, duty, seed, sector, size } = both, now = baseNow(both);
-  if (over === 'fell' || (over === null && both.tower < 0.5)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty) };
+  if (over === 'fell' || (over === null && both.tower < 0.5)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty, readyOf(base)) };
   if (over === 'won' || quiet) return { by, fell: false, broken: both.broken.length, ...wreckedIn(base, now), base: now };
   const squads = bothDrops(sector, size) - both.sent + both.drops.reduce((n, d) => n + loadLeft(d), 0), units = squads + (shotsLeft(both) > 0 ? ABOVE_WORTH : 0), force = forceAt(sector, size);
   const alone = Math.min(breaks((force * units) / unitsOf(both), groundGuard(now, duty, both.garage)), breaks(force, groundGuard(base)));

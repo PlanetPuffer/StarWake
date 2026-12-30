@@ -460,12 +460,12 @@ export function wreckedIn(was, now) {
   return wrecks ? { wrecks } : {};
 }
 
-/** The tower has fallen to `by`: all that still stood, every ship of `duty` (see standingOf) and every vehicle that stood ready, is broken and marked so, and quiet follows. */
-export function fall(base, by, duty) {
+/** The tower has fallen to `by`: all that still stood, every ship of `duty` (see standingOf) and every vehicle of `ready` (the keys of those that stood ready as the attack began: one lost in it leaves its place to nobody), is broken and marked so, and quiet follows. */
+export function fall(base, by, duty, ready = readyOf(base)) {
   const now = standingOf(base, duty).reduce((b, at) => {
     const t = thingAt(b, at);
     return t.broken ? b : put(b, at, record(at, t, { broken: 'fell' }));
-  }, readyOf(base).reduce((b, at) => put(b, at, { ...hurtAt(b, at, 0).vehicles[at.slice(3)], broken: 'fell' }), base));
+  }, ready.reduce((b, at) => (keptAt(b, at).broken ? b : put(b, at, { ...hurtAt(b, at, 0).vehicles[at.slice(3)], broken: 'fell' })), base));
   return { ...now, fell: by, quiet: QUIET, feast: 0 };
 }
 

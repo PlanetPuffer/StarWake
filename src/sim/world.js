@@ -6903,9 +6903,9 @@ export function createSim({
     if (ship.star) ship.star.struck(r.hullDamage, hitPos !== null);
     else if (ship === player && kind === 'acid' && source === starFight?.foe.id) starFight.seared();
     if (ship.lander && r.destroyed) ship.lander.blow = passed / ship.dmg.hullMax; // (how hard: see stalkers.js BAIL)
-    if (ship.lander && hitPos && r.hullDamage > 0 && !r.destroyed) tearLander(ship, hitPos, r.hullDamage, by);
+    if (ship.lander && hitPos && r.hullDamage > 0 && !r.destroyed) tearLander(ship, hitPos, r.hullDamage, by, source);
     if (ship.ai?.walker && hitPos && r.hullDamage > 0 && !r.destroyed) {
-      const torn = tearLeg(ship, hitPos, vel ?? _pieceFrom.copy(hitPos).sub(shooterPos(by, source) ?? ship.flight.position), r.hullDamage, by);
+      const torn = tearLeg(ship, hitPos, vel ?? _pieceFrom.copy(hitPos).sub(shooterPos(by, source) ?? ship.flight.position), r.hullDamage, by, source);
       if (torn) emit({ type: 'legTorn', id: ship.id, ...torn });
     }
     if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by);
@@ -12769,11 +12769,11 @@ export function createSim({
   }
 
   /** A hit on a dropship over your base may bring something off it; its deck takes its load down with it. */
-  function tearLander(ship, pos, amount, by) {
+  function tearLander(ship, pos, amount, by, source) {
     const part = tear(ship, pos, amount);
     if (!part) return;
     emit({ type: 'landerTorn', id: ship.id, part, ...tornFrom(ship, part) });
-    const share = part === 'deck' ? sim.groundFight.spill(ship, by) : 0;
+    const share = part === 'deck' ? sim.groundFight.spill(ship, by, source) : 0;
     if (front || by === 'player' || by === 'wing') payShare(share);
   }
 
