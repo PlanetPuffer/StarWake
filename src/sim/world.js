@@ -1,6 +1,7 @@
 // One sector's simulation: player, enemies, bolts, asteroids, wreck hulks and big bodies, and in a run the
 // sector's waves, its boss and its warp gate. Pure logic — no DOM, WebGL or audio. The view reads state and
 // drains events.
+import { berthsOf } from './wreckcourse.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, shellOf, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
@@ -624,6 +625,9 @@ const BOSS_OFF_MIN = 20;       // …20 to 28 degrees off the nose (the view's h
 const BOSS_OFF_MAX = 28;
 const BOSS_NEAR = 500;         // …500 to 750 away, around BOSS_AHEAD
 const BOSS_FAR = 750;
+const ON_THE_WAY = 200;       // …you fly about so far toward it as it is warned of…
+const ANY_OF = 1.5;           // …toward any of the berths that cost no more than this over the best…
+const VIEW_WIDER = 1.6;       // …and see this much wider than high
 const BOSS_TRIES = 24;         // spots tried in the cone, then random directions, when one has no room
 const _bossUp = new Vector3();
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
@@ -1610,7 +1614,8 @@ export function createSim({
       if (sim.boss || terrain) return null; // bosses stay in space
       if (role === 'greatgate') sim.gateWreck = null; // (the debug key's second one takes the first's place)
       const pay = bossPay(role, sim.sector ?? 1); // a boss without a weight is refused here
-      const pos = position ?? findBossSpot(ROLE_STATS[role].arrives);
+      const { arrives, course } = ROLE_STATS[role];
+      const pos = position ?? (greatPieces.length > 0 && course?.among ? findBerth(arrives, course.among) : findBossSpot(arrives));
       // One that keeps upright (its course comes about) arrives heading your way, on no steeper a slope than it climbs.
       let slope;
       if (pos && ROLE_STATS[role].course?.about) {
@@ -2406,6 +2411,8 @@ export function createSim({
     rebuildObstacleGrid();
   }
   if (!trapped) placeHostile();
+  const lanes = greatPieces.length > 0 && !terrain && ROLE_STATS[sector?.boss]?.course?.among;
+  if (lanes) berthsOf(sim, lanes); // laid out while it loads, not as she comes
   if (stage === 'orbit') enterOrbit();
   else if (straightDown) openStraightDown();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
@@ -2502,11 +2509,11 @@ export function createSim({
 
   /**
    * The orbit leg: the player just outside the planet's atmosphere on the arena's side (see orbitSpot), climbing away;
-   * the boss warned.
+   * the boss warned. Under the rogues' space they level off with a place ahead where theirs will have room to come (see towardBerth).
    */
   function enterOrbit() {
-    const { p, dir } = orbitSpot();
-    setFlying(p, dir);
+    const { p, dir } = orbitSpot(), stats = ROLE_STATS[sector.boss];
+    setFlying(p, greatPieces.length > 0 && stats.course?.among ? towardBerth(p, stats) : dir);
     emit({ type: 'bossWarning', role: sector.boss, side: sideOfRole(sector.boss) });
   }
 
@@ -6116,8 +6123,27 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && e.role === 'relay') e.ai.flash = RELAY_FLASH;
   }
 
+  /** The way to fly from `p`, under the great pieces, for a berth of a great ship's (see wreckcourse.js) to be ahead and a little off the nose: any of those least far over or under, about as far off as it `arrives`. */
+  function towardBerth(p, { arrives, course: { among } }) {
+    const far = (arrives.near + arrives.far) / 2 + ON_THE_WAY, cost = (b) => Math.abs(b.distanceTo(p) - far) / 100 + Math.abs(b.y - p.y) / 100;
+    const by = berthsOf(sim, among).map((b) => [cost(b), b]).sort((a, b) => a[0] - b[0]), draws = createRng(seed).fork('her berth');
+    const to = draws.pick(by.filter(([c]) => c < by[0][0] + ANY_OF)).at(1).clone().sub(p), up = Math.asin(to.y / to.length()) / 2;
+    return new Vector3(to.x, 0, to.z).normalize().applyAxisAngle(UP, (draws.next() < 0.5 ? 1 : -1) * BOSS_OFF_MIN * (Math.PI / 180)).multiplyScalar(Math.cos(up)).setY(Math.sin(up));
+  }
+
   /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY, or of both by `room` if that is more; and in the rogues' space of its great pieces. */
   const bossRoom = (p, room) => p.length() < plan.arena - Math.max(BOSS_EDGE, room) && !bulks.some((b) => b.pos.distanceTo(p) < b.clear + Math.max(BOSS_BODY, room));
+
+  /** Where one that flies `among` great pieces jumps in: at the berth about as far off as it `arrives` that is nearest to the middle of what the player sees, yet off their nose. */
+  function findBerth({ near, far }, among) {
+    const { position, quaternion } = player.flight, back = _q.copy(quaternion).invert(), least = Math.tan(BOSS_OFF_MIN * (Math.PI / 180));
+    const cost = (b) => {
+      const d = b.distanceTo(position), { x, y, z } = _v.copy(b).sub(position).applyQuaternion(back), side = Math.abs(x) / Math.max(1, -z), up = Math.abs(y) / Math.max(1, -z);
+      return (z > 0 ? 4 + z / d : Math.min(4, Math.max(up, side / VIEW_WIDER))) + (Math.hypot(side, up) < least ? 1 : 0) + Math.max(0, near - d) / 25 + Math.max(0, d - far) / 300;
+    };
+    const by = berthsOf(sim, among).filter((b) => b.length() <= plan.arena - among.long).map((b) => [cost(b), b]).sort((a, b) => a[0] - b[0]);
+    return by[0][1].clone();
+  }
 
   /**
    * A boss arrives in view but off the nose: BOSS_OFF_MIN to BOSS_OFF_MAX degrees from where the player looks, toward
@@ -10182,6 +10208,12 @@ export function createSim({
       for (const e of sim.enemies) if (e.alive && e.fenced && !e.mount && e !== sim.boss) fn(e);
     },
     room: () => fieldMax - freeEnemies(),
+    /** The clear way from `from` nearest to `way` for what is `pad` to every side, led `on` one already, where a great piece of the rogues' space stands within `far` on it; else null. */
+    round(from, way, far, pad, on) {
+      if (!round || !hidden(obstacleGrid, from, _w.copy(from).addScaledVector(way, far), pad)) return null;
+      const out = new Vector3();
+      return round.wayRound(from, way, pad, on, out) ? out : null;
+    },
     recruit(role, ship, pos) {
       const s = addEnemy(role, hullPoint(ship, pos, new Vector3()), ship.flight.quaternion.clone(), riotRng.int(0, 0xffffffff), { fenced: ship.fenced, side: ship.side, draws: riotRng });
       s.carrier = ship.id; // a boss's fighters are its own
@@ -11066,8 +11098,8 @@ export function createSim({
   function keepInside(ship, dt) {
     const f = ship.flight;
     const outside = !starFight?.endless && outsideArena(f.position, 0, ship !== player || stage !== 'surface' || (endsOnSurface && !climbsAway())); // a surface leg is left by its ceiling, but the one that ends its sector
-    // (The Starwake's road out, once you are aboard it, has no end, nor has its open sky.) The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js).
-    if (outside && ship !== player && ship.role !== 'greatgate') f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
+    // (The Starwake's road out, once you are aboard it, has no end, nor has its open sky.) The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js), and so does one that goes round great pieces past the edge (wreckcourse.js).
+    if (outside && ship !== player && ship.role !== 'greatgate' && !(greatPieces.length > 0 && ROLE_STATS[ship.role]?.course?.among)) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
   }
