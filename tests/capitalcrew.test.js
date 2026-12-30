@@ -544,7 +544,7 @@ test('a bay broken as it comes in sends it to another', () => {
 
 /** A tug by itself with `side`'s ship, nothing else there: `drop(over)` a fighter falls beside, `over` its ship's and wreck's; `run(s, each)`. */
 function tugAlone(side) {
-  const cap = squadron({ side, levels: {} }).home.cap, events = [], sim = { score: 0, chips: 0, solidHulls: [cap], asteroids: [], wreckHulks: [], derelictHulks: [], player: { landing: null } };
+  const cap = squadron({ side, levels: {} }).home.cap, events = [], sim = { score: 0, chips: 0, solidHulls: [cap], asteroids: [], wreckHulks: [], derelictHulks: [], greatPieces: [], player: { landing: null } };
   const tug = createTug(cap, { sim, emit: (e) => events.push(e), newId: () => 1 });
   const drop = ({ ship = {}, reach = 3, stays = false, at = [420, 60, 100] } = {}) => {
     const cell = { center: new Vector3(), reach };
