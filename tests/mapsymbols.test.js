@@ -22,8 +22,8 @@ test('every card the route deals has a symbol: its boss, its world or its capita
     if (c.capital) { capitals += 1; assert.equal(what, CAPITAL_NAMES[c.capital], at); }
     if (c.planet && !c.capital) { worlds += 1; assert.ok(what.includes(c.biome.toUpperCase()) && s.pieces.some((p) => p.world === c.biome), at); }
     for (const p of s.pieces) {
-      assert.ok(p.stroke || p.post !== undefined || WORLDS[p.world] || (SHAPES[p.ship] && TONES[p.tone]), at);
-      if (!p.stroke) assert.ok(Math.abs(p.x) <= s.w / 2 && Math.abs(p.y) <= s.h / 2, `off its picture: ${at}`);
+      assert.ok(p.stroke || p.path || p.post !== undefined || WORLDS[p.world] || (SHAPES[p.ship] && TONES[p.tone]), at);
+      if (!p.stroke && !p.path) assert.ok(Math.abs(p.x) <= s.w / 2 && Math.abs(p.y) <= s.h / 2, `off its picture: ${at}`);
     }
   }
   assert.ok(bosses > 100 && worlds > 100 && capitals > 10, `${bosses} ${worlds} ${capitals}`);
@@ -44,6 +44,9 @@ test('each kind of choice says what it is, a boss and a world both named', () =>
   assert.equal(says(card({ boss: 'stormfort' })), 'Boss, Storm Fort');
   assert.equal(says(card({ territory: OPEN, environment: 'ringed' })), 'Raiders, Ringed giant');
   assert.equal(says(card({ territory: { kind: 'border', sides: ['hegemony', 'bloom'] }, environment: 'wrecks' })), 'Border, Wreck field');
+  const ROGUE = { kind: 'rogue', sides: ['rogue'] };
+  assert.equal(says(card({ planet: true, biome: 'shore', territory: ROGUE, environment: 'rogue', boss: 'stormfort' })), 'Rogue space, Shore · Storm Fort');
+  assert.equal(says(card({ territory: ROGUE, environment: 'rogue', boss: 'arsenal' }), 'hegemony'), 'Rogue space, Arsenal');
   assert.equal(new Set(Object.values(ENVIRONMENT_NAMES)).size, Object.keys(ENVIRONMENT_NAMES).length, 'each sky by its own name');
 });
 

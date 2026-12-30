@@ -19,6 +19,8 @@ export const NEAR = 120, LINGERS = 1.2, TOUCH = 25;
 export const NOTICED = 0.35, FORGETS = 3;
 /** You are told of them once in a run, this near one. */
 export const TOLD = 300;
+/** Whose space it is is said so long (s) after you come in, once the way in is over; and whose shore (shorewaves.js). */
+export const ARRIVED = 3;
 /** Tugs you have stirred come back with the next wave, or after so long where none comes. */
 const REJOINS = 60;
 /** A cutter's beam in a fight: how far it reaches, how near its nose it must be (radians), its harm a second, how long it burns and rests. */
@@ -67,6 +69,7 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
   const facing = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
   const crews = [], { hauler: yard, tow } = work, scratch = { pos: new Vector3(), cut: new Vector3(), burns: false };
   const start = rng.range(0, 60); // they were at it before you came
+  const tells = sim.waves?.[0]?.some((g) => g.watch) ? ARRIVED + 12 : ARRIVED; // whose ground it is waits, where a watch comes at once and is told of
   const gang = (kind, ships, more) => { const g = { kind, ships, state: 'work', lingered: 0, hits: new Map(), since: 0, ...more }; crews.push(g); return g; };
   const ship = (role, at, to, more) => make(role, at, facing(at, to, new Quaternion()), rng.int(0, 0xffffffff), more);
 
@@ -289,6 +292,7 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
     /** The tugs, and where each one's line holds the ring, from its middle. */
     tugs: tugs.ships, grips,
     step(dt) {
+      if (sim.stage !== 'orbit' && !sim.opening && sim.time >= tells && !sim.said.includes('rogues')) { sim.said.push('rogues'); say('Great ships, cut up for scrap. This is rogue ground.'); }
       near(dt);
       if (hauled.held && blocked(_a.copy(hauled.pos).addScaledVector(dir, RING.ahead + 60), tow.reach)) hauled.v = Math.max(0, hauled.v - 8 * dt); // a great hull lies across the way: they wait
       else if (hauled.held) hauled.v = Math.min(TOWS, (long - hauled.s) / 5 + 0.4, hauled.v + 3 * dt);
