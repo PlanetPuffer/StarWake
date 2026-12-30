@@ -6,7 +6,7 @@ Dock, launch, then Tab+Home in flight: a new rogues' space each time, now with i
 - [ ] Watch a gang from about 150 off: cutters with beams and sparks on a cut, carriers with a plate to the hauler, the crane's hook going down and up, two tugs with a ring on their lines. Is each clearly doing something, without being messy?
 - [ ] Pass one quickly, and hit one once by mistake: it should go on working.
 - [ ] Stay by one, or shoot at it: it turns on you. Is the cutter's beam plain to see, and fair?
-- [ ] Stir a second gang while the first fights: it keeps out of it, then comes.
+- [ ] Stir a second gang while the first fights: it keeps out of it, and comes once the first is down.
 - [ ] Shoot at the tugs: the ring drifts on, solid. Shoot at the carriers: the plates fall and they run for the hauler.
 - [ ] Stop the hauler before it is gone: the comms say what it pays.
 - [ ] Fight two waves. They come out from behind the wrecks: a good surprise, or too sudden? Harder than elsewhere, but fair?

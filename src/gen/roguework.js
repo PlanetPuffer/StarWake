@@ -124,6 +124,8 @@ function haul(r, wreck, hauler, arena, ground) {
     if (way.copy(from).addScaledVector(dir, Math.min(long, Math.max(0, -from.dot(dir)))).length() < SEAT + reach) continue;
     const past = to.clone().addScaledVector(dir, RING.ahead + 20);
     if (past.length() > arena - EDGE || !ground.open(from, past, room)) continue;
+    const b = past.dot(dir), edge = past.clone().addScaledVector(dir, Math.sqrt(b * b + arena * arena - past.lengthSq()) - b);
+    if (!ground.open(past, edge, RING.beside + 12)) continue; // the ring laid, they fly on this way, out of the sector
     const turn = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), dir).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), r.range(0.15, 0.4))).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), r.range(-0.3, 0.3)));
     return { from: from.toArray(), to: to.toArray(), turn: turn.toArray(), reach };
   }

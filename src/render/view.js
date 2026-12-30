@@ -456,6 +456,7 @@ export function* buildView(sim, gfx, base = null) {
     diver?.sync(dt, time, gfx.quality, camera.position);
     fort?.sync(dt, time, gfx.quality, camera.position);
     casters?.sync(gfx.quality);
+    gangs?.sync(time, alpha); // before the litter they move is drawn
     world.update(time, camera, gfx.quality, hazards?.dust, alpha);
     base?.raise(effects.dustUp);
     casters?.lay(gfx.quality);
@@ -466,7 +467,6 @@ export function* buildView(sim, gfx, base = null) {
     war?.update(dt, time, gfx.quality, actors.struck, actors.endOf);
     hullLight?.update(time);
     drones?.sync(time, dt, camera);
-    gangs?.sync(time, alpha);
     gfx.renderer.toneMappingExposure = beacon?.update(time) ?? 1; // the picture brightens a moment as the beacon fires
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
     pickups.sync(sim.pickups, time);
@@ -498,13 +498,13 @@ export function* buildView(sim, gfx, base = null) {
     if (base && gone < LEAVE_TIME) stillCamera((gone += dt) / LEAVE_TIME);
     streaks.update(dt, boostT, playerParams.boostSpeed);
     if (jump.cover < 1) {
+      gangs?.sync(time);
       world.update(time, camera, gfx.quality, hazards?.dust);
       spaceEvents.update(time, gfx.quality);
       gate.update(time);
       beacon?.update(time);
       hullLight?.update(time);
       drones?.sync(time, dt, camera);
-      gangs?.sync(time);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
     } else if (!alone) {
       alone = true;

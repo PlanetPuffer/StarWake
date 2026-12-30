@@ -19,15 +19,15 @@ export const NEAR = 120, LINGERS = 1.2, TOUCH = 25;
 export const NOTICED = 0.35, FORGETS = 3;
 /** You are told of them once in a run, this near one. */
 export const TOLD = 300;
-/** Gangs come for you one at a time; the others you stir keep out of it, this long at most. */
-export const WAITS = 30;
+/** Tugs you have stirred come back with the next wave, or after so long where none comes. */
+const REJOINS = 60;
 /** A cutter's beam in a fight: how far it reaches, how near its nose it must be (radians), its harm a second, how long it burns and rests. */
 export const CUTTER = Object.freeze({ reach: 85, cone: 0.3, harm: 15, burns: 0.8, rests: 2.6, every: 0.2 });
 
 const JOB = 15, SHIFT = 4;          // at one place of a cut, the last of it on the way to the next
 const BURNS = 2.9, PAUSE = 0.8;     // its beam at work
 const TOWS = 11;                    // the tugs' pace with the ring
-const DRIFTS = 45;                  // let go, the ring loses its way over so long
+const DRIFTS = 45, STILL = 0.3;     // let go, the ring loses its way over so long, and slower than this it stands
 const CARRIES = 34, LOADS = 3.5;    // a carrier's pace, and its wait at either end
 const HOOK = Object.freeze({ least: 34, most: 72, every: 17 }); // how far down the crane's hook hangs
 const HOME = 46;                    // the pace of tugs whose ring is laid
@@ -57,7 +57,9 @@ export function cutterAt({ places, off }, t, out) {
  * The gangs of `sim` at `work` (gen/roguework.js planWork). `io`: `make(role, pos, facing, look, more)` a rogue ship that is
  * in no list yet, `join(ship)` it among the enemies, `hurt`, `harms(ship)` how much harder what flies here hits, `emit`,
  * `say(text)` over the comms, `hidden(a, b)` whether something solid stands between, `foes()` whom a rogue's fire can hurt,
- * `drop(rock, pos, turn)` a held plate let go, `leave(ship, pos)` one gone from the sector, `moved()` the ring's solids under way, `rng`.
+ * `drop(rock)` a held plate let go, `leave(ship, jumps)` one gone from the sector, `moved()` something solid of theirs under
+ * way, `blocked(at, reach)` whether a great hull is there, `plates` what they carry (gen/roguework.js heldBy), `ring` the
+ * great piece their tugs haul, and `rng`.
  */
 export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hidden, foes, drop, leave, moved, blocked, plates, ring, rng }) {
   const facing = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
@@ -82,7 +84,7 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
   hook.plate.held = { by: null, down: 0 };
 
   const from = new Vector3(...tow.from), to = new Vector3(...tow.to), dir = to.clone().sub(from).normalize(), long = from.distanceTo(to), beside = new Vector3().crossVectors(dir, UP).normalize();
-  const hauled = { s: rng.range(0, 0.15) * long, v: TOWS, pos: ring.pos, held: true, laid: false, dir };
+  const hauled = { s: rng.range(0, 0.15) * long, v: TOWS, pos: ring.pos, held: true, dir };
   const grips = [1, -1].map((side) => {
     const way = dir.clone().addScaledVector(beside, 0.7 * side), off = ring.spheres.map((b) => b.pos.clone().sub(ring.pos));
     return off.reduce((best, p) => (p.dot(way) > best.dot(way) ? p : best));
@@ -114,8 +116,16 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
     },
     carriers(g, dt) {
       g.ships.forEach((s, i) => {
-        const { way, takes, off } = g.ways[i], round = 2 * (takes + LOADS), t = (sim.time + off * round) % round, there = t < takes + LOADS;
+        const { way, takes, off } = g.ways[i];
+        if (big.state !== 'work') { // nobody to load: it goes back to its cut and waits there
+          g.ways[i].k = Math.max(0, g.ways[i].k - dt / takes);
+          put(s, alongWay(way, g.ways[i].k, _a), g.ways[i].k > 0 ? alongWay(way, Math.max(0, g.ways[i].k - 0.02), _b).sub(_a) : _to.set(0, 0, 0), dt);
+          carry(plates[i], s);
+          return;
+        }
+        const round = 2 * (takes + LOADS), t = (sim.time + off * round) % round, there = t < takes + LOADS;
         const u = ease(Math.min(1, (there ? t : t - takes - LOADS) / takes)), k = there ? u : 1 - u, wait = u === 1;
+        g.ways[i].k = k;
         alongWay(way, k, _a);
         _a.y += 0.8 * Math.sin(sim.time * 0.8 + i * 2);
         alongWay(way, Math.min(1, Math.max(0, k + (there ? 0.02 : -0.02))), _b);
@@ -144,7 +154,9 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
     p.pos.copy(s.flight.position).addScaledVector(_b.set(0, -1, 0).applyQuaternion(s.flight.quaternion), p.held.down);
   }
   const nose = (s, into) => into.set(0, 0, -s.radius * 0.95).applyQuaternion(s.flight.quaternion).add(s.flight.position);
-  const alive = (g) => g.ships.some((s) => s.alive);
+  /** Whether `s` is still of gang `g`: alive, and not taken over (one a rider has turned flies and fires as its new side does). */
+  const of = (g, s) => s.alive && (g.state === 'work' || s.gang === g);
+  const alive = (g) => g.ships.some((s) => of(g, s));
   const fights = (g) => g.state === 'fight' && alive(g);
   const falling = []; // plates let go, still under way
   const letGo = (p, s) => {
@@ -152,7 +164,12 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
     p.carried = false;
   };
 
-  const SAYS = { cutters: "The cutters have dropped their work. They're coming for you.", tugs: "The tugs have let the ring go. It's adrift.", carriers: 'The carriers have dropped their load. They run for the hauler.', hauler: 'The hauler is casting off. Stop it and its load is yours.' };
+  const SAYS = {
+    cutters: (g) => (g.state === 'fight' ? "The cutters have dropped their work. They're coming for you." : "More of them have dropped their work. They're holding back, for now."),
+    tugs: (g, held) => (held ? "The tugs have let the ring go. It's adrift." : 'The tugs have seen you off their work. They will be back.'),
+    carriers: () => (big.ships[0].alive ? 'The carriers have dropped their load. They run for the hauler.' : 'The carriers have dropped their work. They run for it.'),
+    hauler: () => 'The hauler is casting off. Stop it, and its load is yours.',
+  };
   /** Gang `g` has had enough of you: its ships are the enemies' own from now on. */
   function stir(g) {
     if (g.state !== 'work') return;
@@ -166,16 +183,17 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
       join(s);
     }
     if (g.jobs) for (const { beam } of g.jobs) beam.on = false;
-    if (g.kind === 'tugs' && hauled.held) hauled.held = false;
+    const held = hauled.held;
+    if (g.kind === 'tugs') hauled.held = false;
     if (g.kind === 'carriers') g.ships.forEach((s, i) => letGo(plates[i], s));
     if (g.kind === 'hauler') letGo(hook.plate, null);
     emit({ type: 'gangStir', kind: g.kind, pos: g.ships.find((s) => s.alive).flight.position.clone() });
-    say(SAYS[g.kind]);
+    say(SAYS[g.kind](g, held));
   }
 
   /** Your fire has done `amount` to ship `s` of gang `g` at `pos`. It is nothing yet, or it is an attack: then all of it counts. */
   function struck(g, s, amount, pos, dir) {
-    if (g.state !== 'work') return;
+    if (g.state !== 'work') { hurt(s, amount, pos, dir); return; } // one shot has caught two of them, and the first has stirred the gang
     const h = g.hits.get(s) ?? { done: 0, at: -Infinity };
     if (sim.time - h.at > FORGETS) h.done = 0;
     h.done += amount;
@@ -186,12 +204,12 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
     hurt(s, h.done, pos.clone(), dir);
   }
   /** Each ship at peace, with its gang. */
-  function* atPeace() { for (const g of crews) if (g.state === 'work') for (const s of g.ships) if (s.alive) yield [g, s]; }
+  const atPeace = () => crews.flatMap((g) => (g.state === 'work' ? g.ships.filter((s) => s.alive).map((s) => [g, s]) : []));
   /** The first of them the line from `a` to `b` meets, `pad` wide: `{ g, s, t }`, or null. */
   function met(a, b, pad) {
     let first = null;
-    for (const [g, s] of atPeace()) {
-      const t = segmentSphereHit(a, b, s.flight.position, s.radius + pad);
+    for (const g of crews) if (g.state === 'work') for (const s of g.ships) { // (asked of every bolt of yours)
+      const t = s.alive ? segmentSphereHit(a, b, s.flight.position, s.radius + pad) : null;
       if (t !== null && (!first || t < first.t)) first = { g, s, t };
     }
     return first;
@@ -210,12 +228,12 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
   const behind = () => lee.copy(wreck).sub(sim.player.flight.position).setLength(330).add(wreck).clampLength(0, sim.plan.arena - 120);
 
   const RUNS = {
-    /** They keep clear of you until no other gang is at you, and, the tugs, until the next wave comes; not for good. */
-    cutters(g) { if (!crews.some(fights) || g.since > WAITS) g.state = 'fight'; },
-    tugs(g) { if ((sim.waveIndex !== g.wave && !crews.some(fights)) || g.since > WAITS) g.state = 'fight'; },
+    /** They keep clear of you until no other gang is at you, and, the tugs, until the next wave comes, or REJOINS where none does. */
+    cutters(g) { if (!crews.some(fights)) g.state = 'fight'; },
+    tugs(g) { if ((sim.waveIndex !== g.wave || g.since > REJOINS) && !crews.some(fights)) g.state = 'fight'; },
     /** Aboard the hauler, or, with it gone, away by themselves. */
-    carriers(g) { for (const s of g.ships) if (s.alive && s.flight.position.distanceTo(goalOf(s)) < (big.ships[0].alive ? 34 : GONE)) { s.alive = false; leave(s, !big.ships[0].alive); } },
-    hauler(g) { const [s] = g.ships; if (s.alive && s.flight.position.distanceTo(out) < GONE) { s.alive = false; leave(s); say('The hauler is away with its load.'); } },
+    carriers(g) { for (const s of g.ships) if (of(g, s) && s.flight.position.distanceTo(goalOf(s)) < (big.ships[0].alive ? 34 : GONE)) { s.alive = false; leave(s, !big.ships[0].alive); } },
+    hauler(g) { const [s] = g.ships; if (of(g, s) && s.flight.position.distanceTo(out) < GONE) { s.alive = false; leave(s); say('The hauler is away with its load.'); } },
   };
   const goalOf = (s) => (s.gang.kind === 'hauler' ? out : s.gang.kind === 'carriers' ? (big.ships[0].alive ? big.ships[0].flight.position : out) : behind());
 
@@ -223,7 +241,7 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
   function burn(s, beam, dt) {
     beam.t -= dt;
     beam.on = false;
-    if (!s.alive || s.stun > 0 || arriving(s) || (beam.burning && beam.t <= 0)) {
+    if (!s.alive || !s.gang || s.stun > 0 || arriving(s) || (beam.burning && beam.t <= 0)) {
       if (beam.burning) { beam.burning = false; beam.t = CUTTER.rests; }
       return;
     }
@@ -261,8 +279,6 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
 
   const gangs = {
     crews, hook, ring: hauled,
-    /** Every ship of a gang at peace. */
-    get ships() { return [...atPeace()].map(([, s]) => s); },
     /** The cutters' beams, each `{ ship, on, from, to }`. */
     beams: crews.flatMap((g) => g.jobs?.map((j) => j.beam) ?? []),
     /** Whether tug `k` still has the ring on its line. */
@@ -274,8 +290,8 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
       if (hauled.held && blocked(_a.copy(hauled.pos).addScaledVector(dir, RING.ahead + 60), tow.reach)) hauled.v = Math.max(0, hauled.v - 8 * dt); // a great hull lies across the way: they wait
       else if (hauled.held) hauled.v = Math.min(TOWS, (long - hauled.s) / 5 + 0.4, hauled.v + 3 * dt);
       else hauled.v = Math.min(hauled.v * Math.exp(-dt / DRIFTS), Math.max(0, (long - hauled.s) / 5));
-      if (hauled.v > 0.01) { hauled.s += hauled.v * dt; layRing(hauled.s); moved(); }
-      if (hauled.held && hauled.s >= long - 1) { hauled.held = false; hauled.laid = true; }
+      if (hauled.v > STILL) { hauled.s += hauled.v * dt; layRing(hauled.s); moved(); }
+      if (hauled.held && hauled.s >= long - 1) hauled.held = false;
       const down = HOOK.least + (HOOK.most - HOOK.least) * (0.5 - 0.5 * Math.cos((sim.time * 2 * Math.PI) / HOOK.every));
       hook.pos.copy(tip).addScaledVector(up, -down);
       if (big.state === 'work') { hook.plate.carried = true; hook.plate.pos.copy(hook.pos).addScaledVector(up, -6); }
@@ -289,12 +305,13 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
       for (const g of crews) {
         if (g.state === 'work') { WORK[g.kind](g, dt); continue; }
         g.since += dt;
+        for (const s of g.ships) if (s.gang && (s.side !== 'rogue' || s.friendly)) s.gang = undefined;
         if (g.state === 'runs') RUNS[g.kind](g);
         if (g.jobs) g.ships.forEach((s, i) => { if (g.state === 'fight') burn(s, g.jobs[i].beam, dt); });
       }
     },
     /** What `s`, one of a gang you have stirred, flies by, or null: as any rogue does. */
-    controls: (s) => (s.gang.state === 'runs' && s.alive ? flyFor(s, goalOf(s)) : null),
+    controls: (s) => (s.gang?.state === 'runs' && s.alive ? flyFor(s, goalOf(s)) : null),
     /** Whether one of them stops your own bolt `b` before `stop` of its step; a bolt of anybody else's passes them by. */
     takeBolt(b, stop) {
       const m = met(b.prev, b.pos, b.radius);
@@ -302,7 +319,7 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
       struck(m.g, m.s, b.damage, _a.copy(b.prev).lerp(b.pos, m.t).clone(), _b.copy(b.prev).sub(b.pos).normalize().clone());
       return true;
     },
-    /** Where your missile or mine `o` meets one, or null: not one that was sent after somebody else, though it has lost them. One that `bursts` does its harm by its blast. */
+    /** Where your missile `o` meets one (a mine lies in wait for who is at you, and lets them be), or null: not one that was sent after somebody else, though it has lost them. One that `bursts` does its harm by its blast. */
     takeShot(o, bursts) {
       if (o.targetId !== -1) return null;
       const m = met(o.prev, o.pos, o.fuse ?? 0);
@@ -312,10 +329,10 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
       return pos;
     },
     beam(a, b, pad, damage) {
-      for (const [g, s] of [...atPeace()]) { const t = segmentSphereHit(a, b, s.flight.position, s.radius + pad); if (t !== null) struck(g, s, damage, a.clone().lerp(b, t), a.clone().sub(b).normalize()); }
+      for (const [g, s] of atPeace()) { const t = segmentSphereHit(a, b, s.flight.position, s.radius + pad); if (t !== null) struck(g, s, damage, a.clone().lerp(b, t), a.clone().sub(b).normalize()); }
     },
     blast(center, radius, damage) {
-      for (const [g, s] of [...atPeace()]) { const d = Math.max(0, s.flight.position.distanceTo(center) - s.radius); if (d < radius) struck(g, s, damage * (1 - (0.5 * d) / radius), s.flight.position.clone(), center.clone().sub(s.flight.position).normalize()); }
+      for (const [g, s] of atPeace()) { const d = Math.max(0, s.flight.position.distanceTo(center) - s.radius); if (d < radius) struck(g, s, damage * (1 - (0.5 * d) / radius), s.flight.position.clone(), center.clone().sub(s.flight.position).normalize()); }
     },
     /** `s` was the hauler, and yours has stopped it. */
     isHauler: (s) => s === big.ships[0],

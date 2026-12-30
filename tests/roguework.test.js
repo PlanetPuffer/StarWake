@@ -46,6 +46,8 @@ test('the ring the tugs haul has its way clear from end to end, their own ahead 
     for (let d = 0; d <= long; d += 15) assert.ok(gapAt(at.copy(from).lerp(to, d / long), solids) > tow.reach, 'the ring');
     assert.ok(gapAt(at.copy(to).addScaledVector(to.clone().sub(from).normalize(), RING.ahead), solids) > 30, 'and its tugs');
     assert.ok(Math.max(from.length(), to.length()) + tow.reach < ARENA_RADIUS);
+    const dir = to.clone().sub(from).normalize();
+    for (at.copy(to).addScaledVector(dir, RING.ahead); at.length() < ARENA_RADIUS; at.addScaledVector(dir, 12)) assert.ok(gapAt(at, solids) > RING.beside + 5, 'and their way on, once it is laid');
   }
   const ring = createRing(layouts[0].work.tow), was = ring.spheres.map((s) => s.pos.clone());
   ring.move(3, 4, 5);

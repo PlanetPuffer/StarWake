@@ -10,7 +10,7 @@ import { ROLE_STATS } from '../src/sim/ai.js';
 import { hullGap } from '../src/sim/boss.js';
 import { rescueFor } from '../src/sim/distress.js';
 import { arriving } from '../src/sim/hyperspace.js';
-import { CUTTER, LINGERS, NEAR, NOTICED, WAITS } from '../src/sim/roguegangs.js';
+import { CUTTER, LINGERS, NEAR, NOTICED } from '../src/sim/roguegangs.js';
 import { roleMix } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
 
@@ -128,9 +128,14 @@ test('one gang at a time comes for you, three ships at most, and on no wave\'s a
     assert.ok(fighting().length <= 1 && fighting().reduce((n, g) => n + g.ships.filter((s) => s.alive).length, 0) <= 3);
   }
   for (const g of sim.gangs.crews) for (const s of g.ships) assert.equal(s.wave ?? null, null);
-  for (const s of fighting()[0].ships) s.dmg.hull = s.dmg.shield = 0.01;
-  fly(sim, WAITS + 1);
-  assert.ok(crews.every((g) => g.state === 'fight'), 'but none keeps out of it for good');
+  const fought = [];
+  for (let left = 3; left > 0; left--) { // the first shot down, the next comes
+    fought.push(fighting()[0]);
+    for (const s of fought.at(-1).ships) sim.projectiles.spawn({ pos: s.flight.position.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -600, 0), damage: 1e5, owner: 'player', life: 0.2, radius: 3 });
+    fly(sim, 0.5);
+    if (left === 2) fly(sim, 60);
+  }
+  assert.equal(new Set(fought).size, 3, 'none keeps out of it for good');
 });
 
 test('a sector is cleared with every gang still at work, and with one still after you', () => {
@@ -236,4 +241,53 @@ test('the tugs wait for a great hull across their way, and it for the ring', () 
     sim.drainEvents();
     if (i % 30 === 0) for (const cap of sim.solidHulls) for (const s of ring.spheres) assert.ok(hullGap(cap, s.pos) > s.radius - 1, 'the ring is in a hull');
   }
+});
+
+test('a blast that stirs a gang hurts its ships once, and a tank you set off by one stirs it', () => {
+  const lost = (stirred) => {
+    const sim = space(), g = gang(sim, 'cutters'), [s] = g.ships;
+    if (stirred) sim.gangs.stir('cutters');
+    s.dmg.hull = s.dmg.hullMax = 1000;
+    const was = s.dmg.hull + s.dmg.shield;
+    sim.ordnance.spawn({ kind: 'flak', pos: s.flight.position.clone().add(new Vector3(0, 14, 0)), vel: new Vector3(0, -60, 0), owner: 'player', damage: 600, blast: 30, fuse: 12, life: 0.05 });
+    fly(sim, 0.2, away);
+    assert.equal(g.state, 'fight');
+    return was - s.dmg.hull - s.dmg.shield;
+  };
+  const once = lost(true), first = lost(false);
+  assert.ok(once > 100 && Math.abs(first - once) < 0.35 * once, `${first} at peace, ${once} once stirred`);
+  let sim, tank;
+  for (let seed = 1; !tank; seed++) { sim = space(seed); tank = sim.asteroids.find((a) => a.alive && a.litter?.kind === 'tank'); }
+  const g = gang(sim, 'cutters');
+  g.ships[0].dmg.hullMax = g.ships[0].dmg.hull = 5;
+  tank.pos.copy(g.ships[0].flight.position).add(new Vector3(0, 25, 0));
+  sim.projectiles.spawn({ pos: tank.pos.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(0, -600, 0), damage: 1e4, owner: 'player', life: 0.1, radius: 4 });
+  fly(sim, 0.2, away);
+  assert.ok(!tank.alive);
+  assert.equal(g.state, 'fight');
+});
+
+test('one taken over is of the gang no more: it burns nobody of yours, flees no more and holds up no other gang', () => {
+  const sim = space(), g = gang(sim, 'cutters'), [s] = g.ships;
+  sim.invincible = true;
+  sim.gangs.stir('cutters');
+  sim.gangs.stir('cutters');
+  const next = sim.gangs.crews.find((c) => c.kind === 'cutters' && c.state === 'runs');
+  for (const x of g.ships) { x.side = 'compact'; x.friendly = true; }
+  fly(sim, 0.1, away);
+  assert.ok(g.ships.every((x) => x.alive && !x.gang) && next.state === 'fight');
+  for (let i = 0; i < 60; i++) {
+    s.flight.position.set(0, 0, 50);
+    s.flight.quaternion.set(0, 0, 0, 1);
+    fly(sim, DT, away);
+    assert.ok(!g.jobs[0].beam.on);
+  }
+});
+
+test('with the hauler gone the carriers take their plates back to the cut and wait there', () => {
+  const sim = space(), g = gang(sim, 'carriers');
+  sim.gangs.stir('hauler');
+  fly(sim, 70, away);
+  assert.equal(g.state, 'work');
+  g.ships.forEach((s, i) => assert.ok(s.flight.position.distanceTo(new Vector3(...sim.plan.litter.work.carriers[i].from)) < 5, 'at its cut'));
 });

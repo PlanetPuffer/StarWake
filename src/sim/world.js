@@ -12886,7 +12886,6 @@ export function createSim({
     if (owner !== 'enemy') old?.ship.meets(_from, _to, st.beamRadius, { owner, damage });
     if (owner !== 'enemy') sim.swarm?.beam(_from, _to, damage, shooter.id);
     sim.traffic?.beam(_from, _to, st.beamRadius, damage);
-    if (mine) sim.gangs?.beam(_from, _to, st.beamRadius, damage);
     const hits = [];
     for (const e of foes) {
       if (!e.alive) continue;
@@ -12895,6 +12894,7 @@ export function createSim({
     }
     strike(hits, credit(owner), kind, shooter.id);
     const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner, over }; // before a tank going up reuses the scratch vectors
+    if (mine) sim.gangs?.beam(beam.from, beam.to, st.beamRadius, damage); // after the enemies: whom it stirs is one of them, and hurt already
     if (mine) {
       const rocks = [...asteroids, ...debris.pieces, ...fittings].filter((a) => a.alive && !inBall(a) && obstacleHit(_from, _to, a, st.beamRadius) !== null);
       for (const a of rocks) hurtRock(a, damage, true, kind);
@@ -13179,7 +13179,6 @@ export function createSim({
   function blast(center, radius, damage, owner, kind = null, source = -1, side = null) {
     if (owner !== 'enemy') sim.swarm?.blast(center, radius, damage, source);
     sim.traffic?.blast(center, radius, damage);
-    if (owner === 'player' && !BY_ITSELF.has(source)) sim.gangs?.blast(center, radius, damage);
     const foes = foesOf(owner, side);
     blastShips(owner === 'enemy' && (sim.domes.length || sim.walls.length) ? foes.filter((e) => !fireStop(owner, side, center, e.flight.position)) : foes, center, radius, damage, credit(owner), kind, source); // (nor does an enemy's reach under yours)
     if (owner === 'enemy' && sim.standing.length && against(side)) blastShips(sim.standing.filter((s) => !fireStop(owner, side, center, s.flight.position)), center, radius, damage, null, kind, source);
@@ -13189,6 +13188,7 @@ export function createSim({
     sim.ordnance.forEachActive((o) => {
       if (o.kind === 'glob' && o.pos.distanceTo(center) < radius + GLOB_RADIUS) splashAcid(o, o.pos);
     });
+    if (!BY_ITSELF.has(source)) sim.gangs?.blast(center, radius, damage); // last: whom it stirs is one of the enemies, and it has hurt them already
   }
 
   /**
@@ -13213,6 +13213,7 @@ export function createSim({
     const at = center.clone();
     emit({ type: 'burst', kind: 'fuel', pos: at.clone(), radius });
     blastShips([player, ...sim.wing, ...sim.freighters, ...sim.enemies], at, radius, damage, byPlayer ? 'player' : null, 'explosive');
+    if (byPlayer) sim.gangs?.blast(at, radius, damage);
     for (const a of asteroids) {
       if (!a.alive || !a.litter) continue;
       const d = Math.max(0, solidGap(a.box, at));
@@ -13702,7 +13703,7 @@ export function createSim({
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
     const crew = sim.capitals.length > 0 || sim.boss?.deck || sim.waveCruiser || sim.airfield || sim.fort ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step (a list of its own over a fortress too: it launches in mid-step)
-    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.satBerth && !(e.stun > 0) ? rivalSat.controls(e) : e.lift ? liftControls(e) : e.gang && sim.gangs.controls(e) ? sim.gangs.controls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt * (e.ai?.haste ?? 1), e.flying?.dodge ? dodgeControls : null))));
+    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.satBerth && !(e.stun > 0) ? rivalSat.controls(e) : e.lift ? liftControls(e) : (e.gang && sim.gangs.controls(e)) || shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt * (e.ai?.haste ?? 1), e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w) || w.taxi) return holdCourse(w); // (taxi: one of the base's ships, on its way to its strip or from it)
