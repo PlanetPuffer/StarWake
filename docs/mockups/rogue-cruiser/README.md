@@ -37,3 +37,25 @@ fires a mixed broadside of guns out of three navies (a Compact lance, a Hegemony
 - `hot.js` has what they share: the paints at four heats (each ship is drawn once for each: `blade 0`, cold, to `blade 3`, white hot),
   the slab, the three stolen guns. `act` opens a ship, `aim` turns its guns.
 - D's cowling was first a fan of long thin vanes: to fresh eyes a peacock and a lionfish. Hence few, thick, square ended slabs.
+
+## The fourth round: H and K, the guns hidden somewhere else
+
+`sheet-4.jpg`. The owner asked for a ship whose guns come out from somewhere other than a split down the middle. Six ways were tried as plain
+blocks, each shut and open, and looked at in black beside the navies' cruisers, the Crescent, the prison barge and D, E and F:
+
+- **The skin slides back** off a neck of guns: the clearest at a glance. Taken (H).
+- **An arm swings out** from the flank: like nothing else here, and its two sides differ. Taken (K).
+- A gun rack swings down under the belly: reads well, but as a loose second bar below the ship, a crane's load; the arm does the same and shows from every side.
+- The fore part rolls over, guns on its underside: open, it is a deck with turrets, the warship seen a million times.
+- The nose sinks in and pushes a ring of guns out: too much moves at once, and it ends as a box.
+- The bow drops on a hinge like a gun being loaded: bold, but the bow hangs in the way, and it is a hull parting after all.
+
+| | What it is | What opening costs it, how you beat it | Long, wide, high | Triangles |
+|---|---|---|---|---|
+| H, the sheath (`guns-sheath.js`) | A red blade with a steel point. The skin slides back in one move until it slams against three engines, and its rear edge folds out as three fins; six guns stand round the neck it leaves | The neck has no armour: shoot that. A fin that has thrown its slug is dark: come in by that side | 360, 114, 103 shut; 262 by 205 open | 26,000 |
+| K, the long arm (`guns-arm.js`) | A steel hull with a red blade, half its length, along its right flank. It swings out from its heel till it stands abeam, and three great guns rise from its inner face; three fins open on the other side | The flank it lay on is bare, and all its guns are on one side: shoot the bare works, or go by on the left when those fins are dark | 348, 125, 87 shut; 343 by 157 open | 26,000 |
+
+- `npm run round -- docs/mockups/rogue-cruiser/sheet-4.js <out>` draws it; `ONLY=sheath` (`arm`, `all`), `PLAIN=1` as above.
+- `node tests/tools/modelcheck.mjs --from docs/mockups/rogue-cruiser/guns.js`: K is clean; H is told that skin and hull cut into each other, for the
+  skin is a solid block here and the neck runs through its front. A finished one has a hollow skin.
+- `guns-fins.js` has the fin both share: hottest at its root, dark once `spent`.
