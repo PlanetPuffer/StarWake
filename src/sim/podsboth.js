@@ -18,10 +18,10 @@ export const STAYS = 60;
 /** The attack's waves by the clock, in place of a navy's (baseboth.js wavesAt): a siege's five, as on the ground alone, in the time a navy's four take. */
 export const podWavesAt = (size) => ({ first: 0, lasts: size === 'siege' ? 68 : 84, breath: [12, 12] });
 /**
- * A pack left to the base (baseboth.js createGroundAlone): it `marches` from where its pod stands to the tower, about as long as it does below, and is at it from then on till it is `takes` s that it has been left: the tower sinks a little each second, and the base shoots
- * its soldiers one by one, so that who comes back in time finds what is left of both. `most`: what a whole pack would take in all, were none of it shot, with a whole wave of them (`together`) down; the less, the fewer they are. Nothing of theirs stays over the tower.
+ * A pack left to the base (baseboth.js createGroundAlone): it `marches` from where its pod stands, about as long as it does below, breaks what it breaks as it gets in, and goes in one by one from then on: the tower sinks a little each second, and the base shoots a whole pack in what is left of
+ * `takes` s, a hurt one sooner. So who comes back in time finds what is left of both, its soldiers outside a wall that stands. `most`: what a whole pack would take in all, were none of it shot, with a whole wave of them (`together`) down; the less, the fewer they are.
  */
-export const PODS_ALONE = Object.freeze({ marches: 30, takes: 60, together: 4, most: Object.freeze({ assault: 0.38, siege: 0.28 }), past: 0.0001, luck: Object.freeze([0.5, 1.5]) });
+export const PODS_ALONE = Object.freeze({ marches: 30, takes: 60, together: 4, most: Object.freeze({ assault: 0.42, siege: 0.28 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
 export const podsAlone = ({ pods }) => ({ ...PODS_ALONE, lands: POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + POD_TIME.out * pods.each });
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
@@ -50,7 +50,7 @@ export function sideOf({ seed }, n) {
 
 /** The next pod of `both` sets out, of wave `w`, `at` 'waits' (from the dark) or 'seated'. */
 export function podOut(both, w, at) {
-  const n = both.sent++, d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, was: null, t: 0, alone: 0, there: false, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };
+  const n = both.sent++, d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, was: null, t: 0, alone: 0, there: false, share: 0, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };
   if (d.dark) both.pods.dark++;
   if (d.dark && w === 0) d.gone = createRng(both.seed).fork(`pod begun ${n}`).range(...POD_WAY.begun);
   both.drops.push(d);

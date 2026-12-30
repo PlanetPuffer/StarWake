@@ -1040,7 +1040,7 @@ export function messageFor(ev, sim) {
     case 'baseStruck': return { news: news('bad', `CAIRN IS HIT · ITS TOWER TAKES ${ev.left > 0 ? `${ev.left} MORE` : 'NO MORE'}`, { key: 'cairn cruiser' }) };
     case 'cruiserAbove': return aboveSays(ev);
     case 'bothCrossed': return { news: crossedSays(ev) };
-    case 'squadAlone': return { news: news(ev.stopped ? 'good' : 'bad', `GROUND: A ${ev.pack ? (ev.stopped ? `PACK IS BEATEN · TOWER AT ${ev.tower}%` : 'PACK IS AT THE TOWER') : ev.stopped ? 'SQUAD IS STOPPED AT THE WALL' : `SQUAD GOT IN · TOWER AT ${ev.tower}%`}`, { key: 'squad alone' }) };
+    case 'squadAlone': return { news: news(ev.stopped ? 'good' : 'bad', `GROUND: A ${ev.pack ? (ev.stopped ? `PACK IS BEATEN · TOWER AT ${ev.tower}%` : 'PACK GOT IN') : ev.stopped ? 'SQUAD IS STOPPED AT THE WALL' : `SQUAD GOT IN · TOWER AT ${ev.tower}%`}`, { key: 'squad alone' }) };
     case 'baseSpared': return { news: news('good', ev.how === 'dome' ? 'GROUND: THE DOME TOOK THE SHOT' : "GROUND: CAIRN'S GUNS STOPPED THE SHOT", { key: 'cairn cruiser' }) };
     case 'pod': return ev.what === 'sent' && ev.seat === undefined ? { news: news('bad', 'PODS COMING DOWN', { key: 'dropship' }) } : null;
     case 'dropshipPast': return { news: news('bad', ev.pod ? `A POD GOT DOWN TO CAIRN${ev.stands === null ? '' : ` · ITS TOWER TAKES ${ev.stands || 'NO'} MORE`}` : 'A DROPSHIP GOT DOWN TO CAIRN', { key: 'dropship' }) };

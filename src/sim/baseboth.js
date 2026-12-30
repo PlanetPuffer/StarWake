@@ -87,7 +87,7 @@ function brokenBy(both, base, units, draw, guard) {
 
 /**
  * The ground while you are above, for the attack `both`, whose record it changes. `broken`: what has broken since you came up; `withYou()`: the keys of the ships that are up with you; `lost(keys)`: told of what a squad breaks, ships among it; `emit`: the sim's.
- * `as`: what a squad left alone does, ALONE's, or a pack, podsboth.js PODS_ALONE's, which takes its share bit by bit while it is at the tower. `step(dt)`, `left()`: how many squads are down there or on their way down; `strike(n)`: shot `n` of the cruiser's comes down: 'stopped', 'dome', or 'lands', with one thing broken and its part of the tower gone.
+ * `as`: what a squad left alone does, ALONE's, or a pack, podsboth.js PODS_ALONE's, which takes its share bit by bit. `step(dt)`, `left()`: how many squads are down there or on their way down; `strike(n)`: shot `n` of the cruiser's comes down: 'stopped', 'dome', or 'lands', with one thing broken and its part of the tower gone.
  */
 export function createGroundAlone(both, { emit, broken, withYou, lost }, as = ALONE) {
   let passed = 0;
@@ -97,22 +97,35 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }, as = AL
     const unit = forceAt(both.sector, both.size) / unitsOf(both);
     return (as.most[both.size] * luck * unit) / (unit + as.past * guardOf(base, on));
   }
-  function settle(d) {
+  /** What squad `d` breaks as it gets in, and its share of the tower, were it whole. */
+  function getsIn(d) {
     const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...as.luck), keys = brokenBy(both, base, loadLeft(d), draw, on);
     broken.push(...keys);
     lost(keys);
-    const took = as.marches ? 0 : takesOf(luck, base, on) * Math.max(loadLeft(d), d.hull > 0 ? as.over[both.size] : 0) + (atTower(d) ? as.tower : 0); // (a pack has taken its share by now)
-    both.tower = Math.max(0, both.tower - took);
-    d.at = 'gone';
-    emit({ type: 'squadAlone', stopped: both.pods ? true : keys.length === 0 && took < STOPPED, tower: Math.round(100 * both.tower), ...(both.pods && { pack: true }) });
+    return { keys, takes: takesOf(luck, base, on) };
   }
-  /** Pack `d` is at the tower for a second more, `down` whole ones on the ground: it takes of it, and the base shoots its soldiers one by one. */
+  /** The base has done with `d`, `stopped` or not. */
+  function gone(d, stopped) {
+    d.at = 'gone';
+    emit({ type: 'squadAlone', stopped, tower: Math.round(100 * both.tower), ...(both.pods && { pack: true }) });
+  }
+  function settle(d) {
+    const { keys, takes } = getsIn(d), took = takes * Math.max(loadLeft(d), d.hull > 0 ? as.over[both.size] : 0) + (atTower(d) ? as.tower : 0);
+    both.tower = Math.max(0, both.tower - took);
+    gone(d, keys.length === 0 && took < STOPPED);
+  }
+  /** Pack `d`, which has got in, goes on for a second more, `down` whole ones on the ground: it takes of it, and the base shoots its soldiers one by one, a whole pack in the time it stays. */
   function wears(d, down) {
-    if (!d.there) emit({ type: 'squadAlone', pack: true, stopped: false });
-    d.there = true;
-    const { each } = both.pods, stays = as.takes - as.marches;
-    both.tower = Math.max(0, both.tower - (takesOf(rng(`squad ${d.n}`).range(...as.luck), now(), guard()) * loadLeft(d) * Math.min(1, down / as.together)) / stays);
-    d.squad = (d.squad ?? Array.from({ length: each }, (_, i) => ({ i, hull: 1, at: null, stands: null, counts: SQUAD / each }))).slice(0, Math.ceil((each * Math.max(0, as.takes - d.alone)) / stays));
+    const { each } = both.pods, stays = as.takes - as.marches, shot = (s) => Math.floor(((s - as.marches) * each) / stays);
+    if (!d.there) {
+      d.there = true;
+      emit({ type: 'squadAlone', pack: true, stopped: false });
+      d.share = getsIn(d).takes;
+    }
+    both.tower = Math.max(0, both.tower - (d.share * loadLeft(d) * Math.min(1, down / as.together)) / stays);
+    d.squad ??= Array.from({ length: each }, (_, i) => ({ i, hull: 1, at: null, stands: null, counts: SQUAD / each }));
+    d.squad = d.squad.slice(0, Math.max(0, d.squad.length - shot(Math.floor(d.alone)) + shot(Math.floor(d.alone) - 1)));
+    if (d.squad.length === 0) gone(d, true);
   }
   /** A stalker of `d`'s that lies burns on, and is gone (stalkers.js). */
   function burn(d, dt) {
@@ -146,10 +159,9 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }, as = AL
         else if (d.at === 'down') {
           d.went += dt;
           burn(d, dt);
-          const was = Math.floor(d.alone);
-          d.alone += dt;
-          if (as.marches && Math.floor(d.alone) > was && (was >= as.marches || atTower(d))) wears(d, down);
-          if (d.alone >= as.takes) settle(d);
+          const was = d.alone;
+          d.alone = (as.marches && atTower(d) ? Math.max(d.alone, as.marches) : d.alone) + dt; // (a pack that is there as you leave has no way to go)
+          if (!as.marches) { if (d.alone >= as.takes) settle(d); } else if (d.alone >= as.marches + 1 && Math.floor(d.alone) > Math.floor(was)) wears(d, down);
         }
       }
     },
