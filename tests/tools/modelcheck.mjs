@@ -27,7 +27,7 @@ while (args.length) {
   else names.push(a);
 }
 const { MODELS } = await import(pathToFileURL(from).href);
-const models = MODELS.filter((m) => m.draw || m.pieces || m.warship || m.walker || m.soup).filter((m) => !names.length || names.some((n) => m.name.startsWith(n)));
+const models = MODELS.filter((m) => m.draw || m.pieces || m.warship || m.walker || m.soup || m.stood).filter((m) => !names.length || names.some((n) => m.name.startsWith(n)));
 if (!models.length) throw new Error(`no model is named so: ${names.join(', ')}`);
 
 const results = models.map((model) => { const result = checkModel(model); console.log(report(result)); return result; });

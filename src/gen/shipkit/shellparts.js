@@ -54,19 +54,20 @@ export function shellwork(k, { size = 1, unit: own = 1 } = {}) {
     },
     /** Faces of a drawing's own: `[[a, b, c, d], ...]`, each wound to face out. */
     faces: piece((list, paint, flow = 0) => { for (const q of list) quad(q, paint, [flow, flow, flow, flow], [FLAT, FLAT, FLAT, FLAT]); }),
-    /** A plate: its outside at `P(u, v)`, `t` thick, its edges cut back; seen from inside it is dark shell. `flow` its place in the run of light; `paint` may be told by (u, v). `out` the way it faces. */
-    plate: piece((P, { t = 0.3, nu = 4, nv = 5, paint = BONE, rim = IVORY, bevel = 0.09, flow = 0, out = null } = {}) => {
-      const list = (n, b) => [0, ...Array.from({ length: n + 1 }, (_, i) => b + ((1 - 2 * b) * i) / n), 1], U = list(less(nu, 2), bevel), V = list(less(nv, 2), bevel * 0.8), e = 0.004, last = [V.length - 1, U.length - 1];
+    /** A plate: its outside at `P(u, v)`, `t` thick, its edges cut back; seen from inside it is dark shell. `flow` its place in the run of light; `paint` may be told by (u, v). `out` the way it faces. `thin`: one sheet, no edges to it, for what is hardly seen. */
+    plate: piece((P, { t = 0.3, nu = 4, nv = 5, paint = BONE, rim = IVORY, bevel = 0.09, flow = 0, out = null, thin = false } = {}) => {
+      const list = (n, b) => thin ? Array.from({ length: n + 1 }, (_, i) => i / n) : [0, ...Array.from({ length: n + 1 }, (_, i) => b + ((1 - 2 * b) * i) / n), 1], U = list(less(nu, 2), bevel), V = list(less(nv, 2), bevel * 0.8), e = 0.004, last = [V.length - 1, U.length - 1];
       const grid = V.map((v) => U.map((u) => P(u, v))), wide = Math.hypot(...sub(P(1, 0.45), P(0, 0.45))) * fine, long = [0, 1, 2, 3].reduce((s, i) => s + Math.hypot(...sub(P(0.5, (i + 1) / 4), P(0.5, i / 4))), 0) * fine;
       const mid = mix(P(0, 0.5), P(1, 0.5), 0.5), n0 = cross(sub(P(0.5 + e, 0.5), P(0.5 - e, 0.5)), sub(P(0.5, 0.5 + e), P(0.5, 0.5 - e))), sign = Math.sign(dot(n0, out ?? sub(P(0.5, 0.5), mid))) || 1;
       const normal = (u, v) => unit(cross(sub(P(Math.min(1, u + e), v), P(Math.max(0, u - e), v)), sub(P(u, Math.min(1, v + e)), P(u, Math.max(0, v - e)))).map((x) => x * sign)), inside = (x) => Math.min(0.97, Math.max(0.03, x));
       const sunk = (i, j, h) => { const n = normal(inside(U[j]), inside(V[i])); return grid[i][j].map((x, c) => x - n[c] * h); };
-      const edge = (i, j) => i === 0 || j === 0 || i === last[0] || j === last[1], top = grid.map((r, i) => r.map((p, j) => (edge(i, j) ? sunk(i, j, t * 0.45) : p))), f = runs(flow);
+      const edge = (i, j) => !thin && (i === 0 || j === 0 || i === last[0] || j === last[1]), top = grid.map((r, i) => r.map((p, j) => (edge(i, j) ? sunk(i, j, t * 0.45) : p))), f = runs(flow);
       const face = (q, name, run, laid) => (sign > 0 ? quad(q, name, run, laid) : quad(BACK.map((i) => q[i]), name, BACK.map((i) => run[i]), BACK.map((i) => laid[i])));
       for (let i = 0; i < last[0]; i++) for (let j = 0; j < last[1]; j++) {
         const cell = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]];
         face(cell.map(([r, c]) => top[r][c]), edge(i, j) || edge(i + 1, j + 1) ? rim : typeof paint === 'function' ? paint((U[j] + U[j + 1]) / 2, (V[i] + V[i + 1]) / 2) : paint, cell.map(([r]) => f(V[r])), cell.map(([r, c]) => [U[c], V[r], wide, long]));
       }
+      if (thin) return;
       const ring = [...U.map((_, j) => [0, j]), ...V.map((_, i) => [i, last[1]]).slice(1), ...U.map((_, j) => [last[0], last[1] - j]).slice(1), ...V.map((_, i) => [last[0] - i, 0]).slice(1)];
       for (let q = 0; q < ring.length - 1; q++) { const [a, b] = [ring[q], ring[q + 1]]; face([sunk(...a, t), sunk(...b, t), top[b[0]][b[1]], top[a[0]][a[1]]], HORN, [f(V[a[0]]), f(V[b[0]]), f(V[b[0]]), f(V[a[0]])], [FLAT, FLAT, FLAT, FLAT]); }
     }),

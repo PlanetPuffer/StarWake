@@ -149,6 +149,7 @@ test('the scoring events are known', () => {
     scrap: 50,
     shielder: 200,
     skimmer: 60,
+    striker: 260, gunner: 300, shutter: 260,
     slab: 250,
     smokegun: 275,
     sniper: 175,

@@ -49,6 +49,8 @@ const SHAPES = {
   bowslug: [4.5, 4.5, 26], // the Swarm's warship's bow gun's: as wide as it hits, seen coming from its bow to you
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
+  strike: [1.1, 1.1, 9], // a striker's: no wider than the bore it leaves
+  acidfire: [0.4, 0.4, 5], // a gunner's: small and quick, a stream of them
   thorn: [2.3, 2.3, 16], // the Crescent's: a long spike, a row of them seen edge on as a row
   beamlet: [1.3, 1.3, 70],  // a carbine tick a mirror plate turned back: a thin line, as long as a step of its flight
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
@@ -62,6 +64,7 @@ const SHAPES = {
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
 };
 const THORN = new THREE.Color(0xc4ff5e).multiplyScalar(2.8); // the Crescent's: its own acid, paler than an enemy's fire
+const STRIKE = new THREE.Color(0x86e010).multiplyScalar(2.4); // a striker's shot: its own acid light
 const QUILL = new THREE.Color(0xb6f258).multiplyScalar(3); // a Devilfish's: the light of its own lamps
 const BOW = new THREE.Color(0xff6a1e).multiplyScalar(4.5);
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
@@ -95,6 +98,8 @@ const LOOKS = {
   ...Object.fromEntries(Object.entries(SHOTS).flatMap(([arm, { round, bright }]) => Object.entries(NAVY).map(([side, hue]) => { const one = look(round, hue.clone().multiplyScalar(bright)); return [`${arm} ${side}`, { player: one, enemy: one, wing: one }]; }))), // two armies', by weapon and navy
   twinamber: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) },
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
+  strike: { player: look(SHAPES.strike, STRIKE), enemy: look(SHAPES.strike, STRIKE), wing: look(SHAPES.strike, STRIKE) },
+  acidfire: { player: look(SHAPES.acidfire, STRIKE), enemy: look(SHAPES.acidfire, STRIKE), wing: look(SHAPES.acidfire, WING_BOLT) },
   thorn: { player: look(SHAPES.thorn, THORN), enemy: look(SHAPES.thorn, THORN), wing: look(SHAPES.thorn, THORN) },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
@@ -140,8 +145,12 @@ const MUZZLE = {
   enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
 MUZZLE.cover = MUZZLE.wing; // your capital's turrets'
-/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's). */
-export function muzzleColor(owner, weapon) {
+/** The flash of a gun with a bolt of its own look (ai.js `boltLook`), and how big it is of a plain one: no wider than its muzzle. */
+const LOOK_FLASH = Object.freeze({ acidfire: { color: new THREE.Color(0x86e010), size: 0.33 } }); // a gunner's: the Bloom's own acid light
+export const flashSize = (look) => LOOK_FLASH[look]?.size ?? 1;
+/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's), or of a bolt of its own `look`. */
+export function muzzleColor(owner, weapon, look) {
+  if (LOOK_FLASH[look]) return LOOK_FLASH[look].color;
   if (owner !== 'player') return MUZZLE[owner];
   return MUZZLE[weapon] ?? MUZZLE.pulse;
 }
@@ -505,7 +514,7 @@ export function createEffects(scene) {
     mesh.name = 'muzzle';
     mesh.visible = false;
     scene.add(mesh);
-    return { mesh, target: null, local: new THREE.Vector3(), life: 0, roll: 0 };
+    return { mesh, target: null, local: new THREE.Vector3(), life: 0, roll: 0, size: 1 };
   });
   const oldest = (list) => list.reduce((a, b) => (b.life < a.life ? b : a));
 
@@ -881,12 +890,13 @@ export function createEffects(scene) {
       }
       b.mesh.visible = true;
     },
-    /** A muzzle flash at `local` in `target`'s frame (or at world point `local` when `target` is null). */
-    muzzle(target, local, color) {
+    /** A muzzle flash at `local` in `target`'s frame (or at world point `local` when `target` is null), `size` times a plain one. */
+    muzzle(target, local, color, size = 1) {
       const f = oldest(flashes);
       f.target = target;
       f.local.copy(local);
       f.life = FLASH_LIFE;
+      f.size = size;
       f.roll = Math.random() * Math.PI;
       f.mesh.material.color.copy(color).multiplyScalar(2.5);
       f.mesh.visible = true;
@@ -971,7 +981,7 @@ export function createEffects(scene) {
         if (f.target) f.mesh.position.applyQuaternion(f.target.quaternion).add(f.target.position);
         f.mesh.quaternion.copy(camera.quaternion);
         f.mesh.rotateZ(f.roll);
-        f.mesh.scale.setScalar(1.3 - 0.5 * t);
+        f.mesh.scale.setScalar(f.size * (1.3 - 0.5 * t));
         f.mesh.material.opacity = t;
       }
     },

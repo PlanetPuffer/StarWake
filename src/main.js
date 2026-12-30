@@ -599,6 +599,13 @@ function route(ev, cleared, arrivals) {
     case 'airfieldScramble': audio.airfieldScramble(heard(ev.pos)); break; // a planet's airfield sends up two groups at once
     case 'airfieldRun': audio.airfieldRun(heard(ev.pos)); break; // one of its fighters down the strip
     case 'airfieldBurst': audio.explosion(3 * ev.size, heard(ev.pos)); break; // a piece of it going
+    case 'strikeCue': if (!ev.friendly && ev.mate === undefined) audio.strikeLine(ev.delay, heard(ev.pos, FULL)); break; // a striker's line, on you
+    case 'strike': audio.strikeShot(heard(ev.pos)); break;
+    case 'gunnerLamps': if (!ev.friendly && ev.mate === undefined) audio.gunnerLamps(ev.delay, heard(ev.pos)); break; // a gunner is about to open up on you
+    case 'shutterFills': audio.shutterFills(ev.load, heard(ev.pos)); break; // a shutter is fuller, whoever filled it
+    case 'shutterRuns': if (!ev.friendly) audio.shutterRuns(heard(ev.pos, ev.mate === undefined ? FULL : undefined)); break; // full, it comes at one of you
+    case 'shutterOpens': if (!ev.friendly) audio.shutterOpens(ev.delay, heard(ev.pos, ev.mate === undefined ? FULL : undefined)); break;
+    case 'throwBack': audio.shutterThrows(heard(ev.pos)); break;
     case 'wardenRises': audio.wardenRises(heard(ev.pos)); break; // a warden comes up off the ground
     case 'wardenLamps': audio.wardenLamps(ev.delay, heard(ev.pos)); break; // its lamps lit, its burst due
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark

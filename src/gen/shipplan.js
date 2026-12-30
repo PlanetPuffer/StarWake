@@ -19,6 +19,7 @@ import { ATTACKERS } from './shipkit/vehicles.js';
 import { SMOKE_PITCH } from './shipkit/smokegun.js';
 import { GUN as STARWAKE_GUN } from './shipkit/starwake.js';
 import { mouthAt } from './shipkit/switchblade.js';
+import { GUNNER_GUNS, STRIKER_MOUTH } from './shipkit/bloomflyers.js';
 import { MOUTH as OLD_GUARD_GUN } from './shipkit/oldguard.js';
 import { planThrusters } from './thrusters.js';
 import { arsenalPlan } from './warships/arsenal.js';
@@ -77,6 +78,7 @@ export const ROLE_RADIUS = {
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4],
+  striker: [6, 6], gunner: [6, 6], shutter: [5, 5], // the Bloom's flyers, one size each, as they are drawn (shipkit/bloomflyers.js)
   // The ovarch and its parts by the one dial; its plates and glands a little under it, so a bared gland stays clear of
   // the other plates.
   ovarch: [REACH, REACH], plate: [PLATE_R, PLATE_R], gland: [GLAND_R, GLAND_R], // as its hull is drawn (gen/warships/ovarch.js)
@@ -1783,6 +1785,43 @@ function veilwingDesign(r) {
 }
 
 /**
+ * The Bloom's flyers (sim/bloomflyers.js), told in a few solids at their true size (`reach`: nothing scales them); they are drawn in
+ * shipkit/bloomflyers.js. A striker: collars of shell in line round one bore, whose mouth is its muzzle.
+ */
+function strikerDesign() {
+  const parts = [
+    part('stern', 'cylinder', [3.4, 3.4, 3.4], [0, 0, 3.2]), part('collar', 'cylinder', [3.4, 3.4, 2.4], [0, 0, 0]), part('mouth', 'cylinder', [3.4, 3.4, 3], [0, 0, -3.2]),
+    part('fin', 'chamfer', [1.2, 0.4, 9.6], [-1.1, -1.7, 0.4], { material: 'accent' }), eye(0.5, [-0.85, 1.2, -2.6]),
+  ];
+  return { design: 'striker', parts, engines: [[0, 0, 5.2]], guns: [[...STRIKER_MOUTH]], reach: ROLE_RADIUS.striker[0] };
+}
+/** A gunner: two unlike hulls side by side under one back, its guns on them. */
+function gunnerDesign() {
+  const parts = [
+    part('hull', 'chamfer', [2.8, 2.6, 7.6], [-1.55, 0, -0.3]), part('hull', 'chamfer', [3, 2.8, 7], [1.55, -0.3, 0.8]), part('back', 'chamfer', [6.4, 0.8, 4.4], [0, 1.4, 0.4], { material: 'accent' }),
+  ], guns = [], pivots = [];
+  GUNNER_GUNS.forEach(({ at, out, apart, ...arc }, k) => {
+    parts.push(part('gun', 'sphere', [1.2, 1.1, 1.2], at, { pivot: k }));
+    const face = arc.face ?? [0, 0, -1], right = [-face[2], 0, face[0]];
+    for (const s of [-1, 1]) {
+      const off = (d) => at.map((v, i) => v + face[i] * d + right[i] * s * apart);
+      parts.push(part('gun', 'cylinder', [0.3, 0.3, out * 0.8], off(out * 0.6), { pivot: k, elevates: true, material: 'dark', rot: [0, Math.atan2(-face[0], -face[2]), 0] }));
+      guns.push(off(out));
+    }
+    pivots.push({ at, ...arc, rate: [1.7, 1.5], kick: 0.22, guns: [k * 2, k * 2 + 1] });
+  });
+  return { design: 'gunner', parts, engines: [[-1.55, 0, 3.4], [1.55, -0.3, 4.3]], guns, pivots, reach: ROLE_RADIUS.gunner[0] };
+}
+/** A shutter: great curved plates about an eye, which looks out ahead once they part. */
+function shutterDesign() {
+  const parts = [
+    part('body', 'cylinder', [2.2, 2.2, 3], [0, 0, 2.6]), part('eye', 'sphere', [2.6, 2.6, 2.6], [0, 0, 0], { material: 'glow' }),
+    part('plate', 'chamfer', [6.4, 4.4, 1], [0, 0.4, -2.8]), part('plate', 'chamfer', [1, 4.6, 5], [3.1, 0.2, -0.6], { mirror: true }), part('plate', 'chamfer', [5, 0.9, 5], [0, 2.6, -0.4], { material: 'accent' }),
+  ];
+  return { design: 'shutter', parts, engines: [[0, 0, 4.2]], guns: [[0, 0, -2]], reach: ROLE_RADIUS.shutter[0] };
+}
+
+/**
  * A skimmer: a manta of flesh, a flat body under broad wings swept to their tips, two horn-like fins at its mouth, a
  * whip of a tail, eyes either side of the mouth (where its acid leaves) and glowing aqua veins (`vein`) branching out
  * along each wing: the Bloom's own look, whatever its type colour (its eyes').
@@ -1963,7 +2002,7 @@ const DESIGNS = {
   stormfort: [() => stormfortPlan()], stormcoil: [WARSHIP_PARTS.stormcoil], speargun: [WARSHIP_PARTS.speargun], stormrod: [WARSHIP_PARTS.stormrod], // the Storm Fort's
   barge: [bargePlan], rocketdrum: [WARSHIP_PARTS.rocketdrum], catchbeam: [WARSHIP_PARTS.catchbeam], scrapbank: [WARSHIP_PARTS.scrapbank], // the prison barge's
   organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], organbay: [WARSHIP_PARTS.organbay], fork: [forkPlan], anvil: [anvilPlan], // the Organ's
-  leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
+  leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign], striker: [strikerDesign], gunner: [gunnerDesign], shutter: [shutterDesign],
   devilfish: [() => devilfishPlan()], rayhorn: [WARSHIP_PARTS.rayhorn], raywing: [WARSHIP_PARTS.raywing], raytail: [WARSHIP_PARTS.raytail], // the Devilfish's
   generator: [generatorDesign], airfield: DESIGNS_OF_AIRFIELD.map(airfieldDesign), flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],

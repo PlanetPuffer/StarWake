@@ -12,7 +12,7 @@ import { ROLE_RADIUS, planLander, planShip } from '../src/gen/shipplan.js';
 import { RAIDER_SIDES, planSideShip } from '../src/gen/sidekits.js';
 import { pickSidePalette } from '../src/gen/sidepaints.js';
 import { overgrow } from '../src/gen/fusion.js';
-import { oldGuardPalette, DROPSHIP_PAINTS, pickPalette, wornPalette } from '../src/gen/palettes.js';
+import { BLOOM_PAINT, DROPSHIP_PAINTS, oldGuardPalette, pickPalette, wornPalette } from '../src/gen/palettes.js';
 import { CARRIED, RAIDER_ROLES, buildersFor, layoutsOf } from '../src/gen/shipkit/raiders.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { barrel, createPivots } from '../src/sim/pivots.js';
@@ -32,12 +32,12 @@ const drawn = [];
 /** buildShipMesh's, let go once the test is over: a ship that is drawn keeps its geometry from being freed. */
 const shipOf = (...args) => { drawn.push(buildShipMesh(...args)); return drawn.at(-1); };
 afterEach(() => { for (const mesh of drawn.splice(0)) mesh.userData.dispose(); });
-const PARTS = Object.values(CARRIED), UNPLANNED = ['dropship', 'tender', 'oldguard', 'freighter', ...PARTS]; // no side's look shapes their plans
+const PARTS = Object.values(CARRIED), GROWN = ['striker', 'gunner', 'shutter'], UNPLANNED = ['dropship', 'tender', 'oldguard', 'freighter', ...GROWN, ...PARTS]; // no side's look shapes their plans
 const every = function* () { for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (const alt of layoutsOf(role)) yield { role, side, alt, name: `${role} ${side}${alt ? ', its other layout' : ''}` }; };
 const planOf = (role, side, seed = 3, bounty = 1) => (role === 'lander' ? planLander(createRng(seed), side) : UNPLANNED.includes(role) ? planShip(createRng(seed), role) : planSideShip(createRng(seed), role, side, { bounty }));
 const HOST = Object.fromEntries(Object.entries(CARRIED).map(([host, part]) => [part, host]));
 /** A paint of `role`'s, a part's its host's. */
-const paletteOf = (seed, side, role) => (role === 'lander' ? DROPSHIP_PAINTS[side] : role === 'freighter' ? wornPalette(createRng(seed), 'compact', true) : role === 'oldguard' ? oldGuardPalette() : role === 'tender' ? pickPalette(createRng(seed), 'raider', role) : pickSidePalette(createRng(seed), side, HOST[role] ?? role));
+const paletteOf = (seed, side, role) => (side === 'bloom' ? pickPalette(createRng(seed), 'creature', role) : role === 'lander' ? DROPSHIP_PAINTS[side] : role === 'freighter' ? wornPalette(createRng(seed), 'compact', true) : role === 'oldguard' ? oldGuardPalette() : role === 'tender' ? pickPalette(createRng(seed), 'raider', role) : pickSidePalette(createRng(seed), side, HOST[role] ?? role));
 const triangles = (b) => b.geometry.attributes.position.count / 3 + (b.flames ? b.flames.index.count / 3 : 0);
 const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
@@ -69,6 +69,9 @@ const MOST = {
   tether: [2316, 1292],
   tetherarm: [600, 320],
   warden: [11552, 5208],
+  striker: [3500, 2400],
+  gunner: [6000, 4000],
+  shutter: [4550, 2750],
 };
 
 test('each is two draws, or one with no engines, inside its triangles, near and far', (t) => {
@@ -149,7 +152,7 @@ test('a rogue wears as many rings as its bounty: one, an elite two, an ace three
 });
 
 test('its paint is its builder’s, its lamps its type’s; a dark one is lifted off the black of space', () => {
-  for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (let seed = 0; seed < 6; seed++) {
+  for (const role of RAIDER_ROLES) if (!GROWN.includes(role)) for (const side of buildersFor(role)) for (let seed = 0; seed < 6; seed++) {
     const palette = paletteOf(seed, side, role), { paints, tone } = raiderPaints(palette, role), dark = tone !== 'light';
     assert.equal(paints.lamp.getHex(), new THREE.Color(palette.glow).getHex());
     assert.equal(tone, role === 'tender' ? 'moored' : side === 'compact' || role === 'lander' || role === 'oldguard' || role === 'freighter' ? 'light' : 'dark', `${side} ${role}`);
@@ -172,6 +175,15 @@ test('an elite flashes its wingtip strobes in turn and its edge pulses, or flick
   const pulse = over(false), flicker = over(true), rest = Math.min(...pulse);
   assert.ok(Math.max(...pulse) > rest * 1.5, 'its edge never brightens');
   assert.ok(Math.min(...flicker) < rest * 0.5, 'a flicker never drops out');
+});
+
+test('the Bloom\'s middle-sized flyers wear its bone, plum and acid green, whatever their seed', () => {
+  for (const role of GROWN) {
+    const { paints, shell } = raiderLook(planOf(role, 'bloom'), paletteOf(3, 'bloom', role), role);
+    assert.equal(paints.body.getHex(), BLOOM_PAINT.body);
+    assert.equal(paints.vein.getHex(), BLOOM_PAINT.fire);
+    assert.equal(shell.inner, BLOOM_PAINT.fire);
+  }
 });
 
 test('no marking is painted over it: every triangle its own paint', () => {

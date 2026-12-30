@@ -2326,6 +2326,10 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A navy pilot in open space: the great walker at the head of their army is marked as the rogues' (`world.js` `miniIo.part` takes the sector's holder). Older than hired pilots, who are given its navy; a navy pilot was left as before, to the bit. The cure is for `part` to use `side` always, with the other `miniIo` callers checked.
 
+## Bloom flyers (#722)
+
+- A Bloom ship other than a flyer that loads a shutter still flashes amber, not acid green.
+
 ## Small known issues, noted up to 30 December
 
 Seen while checking PRs; none looked at again since. One line each.
