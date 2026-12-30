@@ -43,6 +43,9 @@ export const BELL_ARMOUR = Object.freeze({ gun: BASE_FIRE * DOZEN, spotted: SPOT
 export const ON_CROWD = Object.freeze({ mortar: 0.34, flak: 0.48, beamtower: 0.42 });
 const BELL_BY = Object.freeze(Object.fromEntries(Object.entries(ON_CROWD).map(([role, share]) => [role, Object.freeze({ gun: BELL_ARMOUR.gun * share, spotted: BELL_ARMOUR.spotted * share, ship: BELL_ARMOUR.ship })])));
 
+/** Whether pod `k` of the fight's landings is on its way down to the ground. */
+export const comesDown = (k) => k.phase === 'far' || k.phase === 'falls';
+
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
 const UP = new Vector3(0, 1, 0), _was = new Vector3(), _end = new Vector3();
 
@@ -88,7 +91,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   const aboard = (k) => k.phase === 'seated' || k.phase === 'lights';
   const loaded = (k) => k.inside > 0 && (k.phase === 'far' || k.ship.alive);
   const standing = (k) => loaded(k) || Boolean(k.pack?.bells.some((b) => b.ship.alive));
-  const to = (k, phase, what = phase) => { Object.assign(k, { phase, t: 0 }); emit({ type: 'pod', what, id: k.ship.id, pos: k.ship.flight.position.clone(), side: k.on.id, ...(k.seat !== undefined && { seat: k.seat }) }); };
+  const to = (k, phase, what = phase) => { Object.assign(k, { phase, t: 0 }); k.ship.nears = comesDown(k); emit({ type: 'pod', what, id: k.ship.id, pos: k.ship.flight.position.clone(), side: k.on.id, ...(k.seat !== undefined && { seat: k.seat }) }); };
 
   function send(w) {
     const side = next.shift() ?? rng.pick(SIDES), others = landings.filter((k) => k.phase !== 'gone').map((k) => k.spot);
@@ -166,7 +169,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     if (k.phase === 'broken' || k.phase === 'shell') { if (k.t > POD_TIME.shell) k.phase = 'gone'; return; }
     if (!ship.alive) return;
     if (aboard(k)) return seated(k);
-    if (k.phase === 'far' || k.phase === 'falls') {
+    if (comesDown(k)) {
       falling(k);
       if (!ship.alive) return;
       if (k.phase === 'far' && k.t >= k.far) { ship.hidden = false; to(k, 'falls'); }

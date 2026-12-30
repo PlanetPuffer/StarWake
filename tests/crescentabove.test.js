@@ -1,7 +1,7 @@
 // The Bloom's assault and siege on your base's ground alone (src/sim/crescentabove.js, basepods.js): its great ship, small in the sky and out of every reach, and the pods that come down from it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { SAT_SKY } from '../src/gen/satplan.js';
 import { inWall } from '../src/gen/baseplan.js';
 import { podsFor } from '../src/sim/baseattack.js';
@@ -10,6 +10,8 @@ import { OVERHEAD } from '../src/sim/crescentabove.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { LET_GO, POD_LIES } from '../src/sim/spacepods.js';
 import { createRng } from '../src/core/rng.js';
+import { arrowRange } from '../src/ui/hud.js';
+import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, withPosts } from './basefightkit.js';
 
@@ -134,6 +136,20 @@ test('the tower down with pods still aboard, it turns away', () => {
   sim.standing[0].alive = false;
   until(sim, (f) => f.over === 'fell', 5);
   until(sim, (f) => f.overhead.leaving, 1);
+});
+
+test('a pod is marked from the moment it is let go of: an arrow to it from however far, and on the radar the place it comes down on', () => {
+  for (const [size, seat] of [['raid', false], ['assault', true]]) {
+    const sim = attack(size, { sector: 8 }), blips = createBlips(), its = (f) => f.landings.find((o) => (o.seat !== undefined) === seat && o.phase === 'far');
+    const shown = (at) => blips.slice(0, radarBlips(sim, { position: at.clone().add({ x: 40, y: 60, z: 0 }), quaternion: new Quaternion() }, [], blips)).filter((b) => b.hollow && b.shape === 'square').length;
+    until(sim, its, 120);
+    const k = its(sim.baseFight);
+    assert.ok(k.ship.nears && arrowRange(k.ship) === Infinity && shown(k.at) >= 1, size);
+    until(sim, () => k.phase === 'drills', 20);
+    assert.ok(!k.ship.nears && arrowRange(k.ship) < Infinity);
+    until(sim, (f) => f.landings.every((o) => o.phase !== 'far' && o.phase !== 'falls'), 30);
+    assert.equal(shown(k.at), 0, 'down, it is marked as what stands there is');
+  }
 });
 
 test('a raid is its pods alone: no ship', () => {

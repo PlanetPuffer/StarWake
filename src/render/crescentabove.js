@@ -12,7 +12,7 @@ import { WITH_SHIP, podHerds } from './bloomarmy.js';
 import { buildSlices, peek, want } from './kitbuild.js';
 import { createWarship } from './warship.js';
 
-const LIT = Object.freeze({ uWindow: [0.95, 2], uLamp: [0.95, 2.2] }), FILL = [0.75, 1]; // its own lights by day and by night; what its paint gives off beside the ground's light
+const LIT = Object.freeze({ uWindow: [0.95, 2], uLamp: [0.95, 2.2] }), FILL = [0.75, 0.6]; // its own lights by day and by night; what its paint gives off beside the ground's light
 const HELD = 0.45, READY = 1.6, BURNS = 0.8; // how bright a pod is in its seat, and the more as it is lit; its engines' fire
 const { smoothstep, lerp } = THREE.MathUtils;
 

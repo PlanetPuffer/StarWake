@@ -182,12 +182,23 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
     }
   }
 
+  /** A pod's line of fire: its spark at `at`, `tail` long the way it came, `back`, lit so far. */
+  function fire(slot, at, back, tail, big, lit) {
+    fires.setMatrixAt(slot, m.makeTranslation(at.x, at.y, at.z));
+    fires.geometry.attributes.way.setXYZW(slot, back.x * tail, back.y * tail, back.z * tail, SPARK * min(big, 1.5));
+    fires.geometry.attributes.lit.setX(slot, lit);
+  }
+
   function drawPod(k, slot, dt, time) {
     let st = pods.get(k.n);
     if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, begun: k.seat === undefined && k.gone > 0, landed: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
     if (k.phase === 'gone' || k.phase === 'past') return; // (its earth stays; through to the planet, cairnbelow.js draws its fall)
     const big = k.ship.radius / POD_REACH; // as many times as wide as over the ground
-    if (k.phase === 'seated' || k.phase === 'lights') return space ? void drawSeated(k, st, big, time) : undefined; // (over the ground with its ship: crescentabove.js)
+    if (k.phase === 'seated' || k.phase === 'lights') {
+      if (space) return void drawSeated(k, st, big, time);
+      if (k.phase === 'lights') fire(slot, st.at.copy(k.ship.flight.position), k.from, 1, big, smoothstep(k.t, 0, 0.7 * LET_GO.lit)); // (the rest of it with its ship: crescentabove.js)
+      return;
+    }
     const aloft = k.phase === 'far' || k.phase === 'falls' || k.phase === 'crosses', seen = k.ship.alive ? meshOf(k.ship) : null;
     if (seen) st.at.copy(seen.position);
     if (!aloft && !space && k.broke !== 'falls' && k.broke !== 'far') {
@@ -231,12 +242,9 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
     }
     if (!aloft) return;
     // Its fire, and where it comes down.
-    m.makeTranslation(st.at.x, st.at.y, st.at.z);
-    fires.setMatrixAt(slot, m);
     const curves = !space && k.seat !== undefined && k.phase === 'far', back = curves ? _out.copy(k.ship.flight.velocity).negate().normalize() : k.from;
     const tail = space ? TAIL : min(max(TAIL, 0.4 * st.at.distanceTo(k.at)), curves ? st.at.distanceTo(k.start) : Infinity); // (the longer the farther up it is: a line of it from the ground; and none past the seat it comes from)
-    fires.geometry.attributes.way.setXYZW(slot, back.x * tail, back.y * tail, back.z * tail, SPARK * min(big, 1.5));
-    fires.geometry.attributes.lit.setX(slot, st.begun ? 1 : k.seat === undefined ? smoothstep(age, 0, 2.5) : smoothstep(flown, 0.9, 3));
+    fire(slot, st.at, back, tail, big, st.begun || (k.seat !== undefined && !space) ? 1 : k.seat === undefined ? smoothstep(age, 0, 2.5) : smoothstep(flown, 0.9, 3));
     if (k.phase !== 'falls') return;
     m.makeScale(2 * POD_UNDER.reach, 1, 2 * POD_UNDER.reach).setPosition(k.spot.x, high(k.spot.x, k.spot.z) + 0.8, k.spot.z);
     rings.setMatrixAt(slot, m);

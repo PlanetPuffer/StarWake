@@ -11,7 +11,7 @@ import { LET_GO, POD_LIES } from './spacepods.js';
  * It is `times` its size there; it comes up over the horizon in `comes` s, from `low` radians over level, `off` times as far and `behind` radians back on its way round, and goes on so again, `past` as far round, in as long; it goes round `drifts` radians a second and its bow is turned `lies` in to the base. It stands `clear` (radians) of your satellite.
  * Its pods go so many s `apart` (as LET_GO's), and are `falls` s on their way to where they come in reach, where one from the dark is POD_TIME.far; pushed off at `push` u/s. It stays `stays` s after its last.
  */
-export const OVERHEAD = Object.freeze({ times: 1.5, comes: 15, low: 0.03, off: 1.7, behind: 0.42, past: 0.5, drifts: 0.0022, lies: 0.32, clear: 0.7, apart: LET_GO.apart, falls: 12, push: 26, stays: 5 });
+export const OVERHEAD = Object.freeze({ times: 1.2, comes: 15, low: 0.03, off: 1.7, behind: 0.42, past: 0.5, drifts: 0.0022, lies: 0.32, clear: 0.7, apart: LET_GO.apart, falls: 12, push: 26, stays: 5 });
 
 const UP = new Vector3(0, 1, 0), _x = new Vector3(), _z = new Vector3(), _m = new Matrix4(), _q = new Quaternion(), ACROSS = new Vector3(1, 0, 0);
 const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
