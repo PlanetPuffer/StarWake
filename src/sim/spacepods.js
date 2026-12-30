@@ -7,6 +7,8 @@ import { Quaternion, Vector3 } from 'three';
 export const POD_LANE = Object.freeze({ takes: 26, far: 1580, spread: 0.42, high: Object.freeze([0.1, 0.42]), apart: 90 });
 /** Of those that get down, every so many-th breaks one thing. */
 export const POD_BREAKS = 2;
+/** Its hull up here, of one's over the ground: it is met alone, with nobody's guns but the base's few ships' beside yours (as basespace.js DROPSHIP_UP). */
+export const POD_UP = 0.5;
 const TELLS = 60; // units: no two of a wave set out nearer to each other
 
 const UP = new Vector3(0, 1, 0), _was = new Vector3();
@@ -33,7 +35,8 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     send(w) {
       const from = start(), to = through.clone().addScaledVector(across, rng.range(-POD_LANE.apart, POD_LANE.apart)), long = from.distanceTo(to), back = from.clone().sub(to).normalize();
       const turn = new Quaternion().setFromUnitVectors(UP, back).multiply(new Quaternion().setFromAxisAngle(UP, rng.range(0, 2 * Math.PI)));
-      const ship = Object.assign(pod(from.clone(), turn), { landing: true }); // (held on its lane by `step`, not its own flight: see the world's anchored)
+      const ship = Object.assign(pod(from.clone(), turn), { landing: true }), { dmg } = ship; // (held on its lane by `step`, not its own flight: see the world's anchored)
+      dmg.hull = dmg.hullMax *= POD_UP;
       landings.push({ n: landings.length, wave: w, phase: 'crosses', t: 0, start: from, at: to, from: back, turn, long, gone: 0, ship, broke: undefined });
       emit({ type: 'pod', what: 'sent', id: ship.id, pos: from.clone(), side: null });
     },
