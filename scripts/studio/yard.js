@@ -22,6 +22,8 @@ const underfoot = (spot, yaw) => (x, z) => {
   const c = Math.cos(yaw), s = Math.sin(yaw), u = spot.x + c * x + s * z, w = spot.z - s * x + c * z;
   return (cairn ? topAt(u, w) : starwake.sim.terrain?.surfaceAt(u, w) ?? spot.y) - spot.y;
 };
+/** The height of the ground under `p`, on Cairn or the planet the stage is on. */
+const groundAt = ({ x, y, z }) => (cairn ? topAt(x, z) : starwake.sim.terrain?.surfaceAt(x, z) ?? y);
 /** A model's size at rest, and whether it has a ground of its own to stand on. */
 const size = (name) => { const m = window.studio.made(name); return { x: m.size.x, y: m.size.y, z: m.size.z, grounded: m.model.ground !== undefined }; };
 
@@ -37,11 +39,11 @@ function shape({ scene, renderer, camera }) {
 /**
  * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, roll, scale (one, or one an axis), state, on: the index of the one it rides in, `at` then
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
- * `words` ([title, line]) at its foot. `clear`: with no haze. `near` ([x, z], half): the sun's shadows drawn fine about there. `blasts` ([{ at, size }])
+ * `stands` (a thing): `at`'s height is over the ground there. `words` ([title, line]) at its foot. `clear`: with no haze. `near` ([x, z], half): the sun's shadows drawn fine about there. `blasts` ([{ at, size }])
  * go off now, and all that have burn on by `step` seconds. `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in
  * that one's drawing. `up` is the way up in the picture. `bolts` ([{ at, way, kind, owner }]) are the game's own shots (effects.js boltShape), `rings` ([{ at, radius, color, light, from, sweep, thick, turn }])
- * its thin rings, or the `sweep` of one from the angle `from`, facing the camera, or turned by `turn` (three angles). `effects` ([{ do, at, color, light, size, life, ago }])
- * are its own bursts by name (BURSTS), going off now or `ago` seconds since; `fresh`: with nothing left over from the picture before.
+ * its thin rings, or the `sweep` of one from the angle `from`, facing the camera, or turned by `turn` (three angles). `effects` ([{ do, at, color, light, size, life, ago, way }])
+ * are its own bursts by name (BURSTS), going off now or `ago` seconds since, a billow drifting by `way` a second; `fresh`: with nothing left over from the picture before.
  */
 function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, outline = false, lights = [], up = [0, 1, 0], bolts = [], rings = [], effects = [], fresh = false }, [w, h]) {
   const { gfx } = starwake, place = stage(), stood = [], used = new Map();
@@ -53,7 +55,7 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
     const m = window.studio.made(t.name, n ? `${t.name} ${n}` : t.name), own = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.pitch ?? 0, t.yaw ?? 0, t.roll ?? 0, 'YXZ'));
     m.set(m.model.walker && t.at[1] === 0 ? { ...t.state, ground: underfoot(place.at(t.at), t.yaw ?? 0) } : t.state);
     m.holder.scale.set(...(Array.isArray(t.scale) ? t.scale : Array(3).fill(t.scale ?? 1)));
-    if (t.on === undefined) { m.holder.position.copy(place.at(t.at)); m.holder.quaternion.copy(place.turn).multiply(own); }
+    if (t.on === undefined) { m.holder.position.copy(place.at(t.at)); if (t.stands) m.holder.position.y = t.at[1] + groundAt(m.holder.position); m.holder.quaternion.copy(place.turn).multiply(own); }
     else { const host = stood[t.on], unit = host.model.unit ?? host.model.warship?.unit ?? 1; m.holder.position.set(...t.at).multiplyScalar(unit).sub(host.middle).applyQuaternion(host.holder.quaternion).add(host.holder.position); m.holder.quaternion.copy(host.holder.quaternion).multiply(own); }
     gfx.scene.add(m.holder);
     shown.add(m);
@@ -82,7 +84,7 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   const fx = starwake.view.effects, on = (dt) => { for (let left = dt; left > 1e-6; left -= 1 / 30) fx.update(Math.min(left, 1 / 30), gfx.renderer.domElement.height, cam); };
   if (fresh) on(4);
   [...effects].sort((a, b) => (b.ago ?? 0) - (a.ago ?? 0)).forEach((e, i, all) => {
-    BURSTS[e.do](fx, place.at(e.at), new THREE.Color(e.color ?? 0xffffff).multiplyScalar(e.light ?? 2), e);
+    BURSTS[e.do](fx, place.at(e.at), new THREE.Color(e.color ?? 0xffffff).multiplyScalar(e.light ?? 2), { ...e, way: new THREE.Vector3(...(e.way ?? [0, 2, 0])).applyQuaternion(place.turn).toArray() });
     on((e.ago ?? 0) - (all[i + 1]?.ago ?? 0));
   });
   for (const b of blasts) fx.explosion(place.at(b.at), b.size);
@@ -117,6 +119,9 @@ const BURSTS = {
   flame: (fx, at, color, { size = 3, life = 0.2 }) => fx.flame(at, color, size, life),
   puff: (fx, at, color, { size = 0.6 }) => fx.smoke(at, size),
   explosion: (fx, at, color, { size = 1 }) => fx.explosion(at, size),
+  billow: (fx, at, color, { way, size = 3, life = 2 }) => fx.billow(at, ...way, size, life), // pale smoke or dust on its way
+  soot: (fx, at, color, { size = 3, life = 2 }) => fx.soot(at, size, life), // dark smoke that hangs
+  debris: (fx, at, color, { size = 3 }) => fx.debris(at, size),
 };
 
 const drawn = [];
