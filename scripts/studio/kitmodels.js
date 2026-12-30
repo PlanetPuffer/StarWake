@@ -46,7 +46,7 @@ import { PLATE_UNIT, cellWall, fireDrum, riotPlate, tornChip, tornSheet } from '
 import { ORGAN } from '../../src/gen/warships/organ.js';
 import { ORGAN_RACKS, ROWS } from '../../src/gen/warships/organracks.js';
 import { ORGAN_SATS } from '../../src/gen/warships/organsats.js';
-import { CRESCENT } from '../../src/gen/warships/crescent.js';
+import { CRESCENT, LADEN } from '../../src/gen/warships/crescent.js';
 import { OVARCH } from '../../src/gen/warships/ovarch.js';
 import { MAELSTROM } from '../../src/gen/warships/maelstrom.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
@@ -264,6 +264,7 @@ const ALL = [
   { name: 'organ racks', warship: ORGAN_RACKS, allow: [...ROWS, 'ladders'].map((part) => ({ kind: 'loose', part, why: 'guards that hang apart, their diamonds free between their prongs, on ladders the fort\'s own roof holds' })) },
   { name: 'ovarch', warship: OVARCH, show: { kind: 'warship', id: 'ovarch' }, allow: [{ kind: 'cuts', part: 'bays', why: 'its sacs swell out through the dark wall they lie in' }] },
   { name: 'crescent', warship: CRESCENT },
+  { name: 'crescent laden', warship: LADEN },
   { name: 'maelstrom', warship: MAELSTROM, show: { kind: 'warship', id: 'maelstrom' }, allow: [
     ...[1, 2, 3].map((n) => ({ kind: 'loose', part: `clamp-${n} (wrecked)`, why: 'torn plate flung out of its wound' })),
     ...[1, 2, 3, 4, 5, 6].map((n) => ({ kind: 'loose', part: `turret-${n} (wrecked)`, why: 'torn plate flung out of its well' })),

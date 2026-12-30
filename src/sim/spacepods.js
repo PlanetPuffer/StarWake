@@ -1,22 +1,47 @@
-// The Bloom's shell pods in the attack on your base fought in space (basespace.js; the design of its attack on Cairn, sections 3 and 4):
-// the same as fall on its ground (basepods.js), each on a lane of its own from far out to the way down. One shot on its way is lost
-// with all in it; every second one that gets down breaks one thing of the base's. The fight asks of it what it asks of a navy's dropships.
+// The Bloom's shell pods in the attack on your base fought in space (basespace.js; the design of its attack on Cairn, sections 3 to 5):
+// the same as fall on its ground (basepods.js), each on a lane of its own to the way down: from far out, or from its seat on the
+// Crescent, which lets its eight go one by one. One shot in its seat or on its way is lost with all in it. The fight asks of it what
+// it asks of a navy's dropships.
 import { Quaternion, Vector3 } from 'three';
+import { POD_REACH } from '../gen/shipplan.js';
+import { SEATS } from '../gen/warships/crescent.js';
+import { hullPoint } from './boss.js';
+import { arriving } from './hyperspace.js';
 
 /** A pod's lane: so many s from end to end, from `far` out, within `spread` radians to a side of the way they come and so steep a way down (`high`, radians), to within `apart` of the way down's middle. */
 export const POD_LANE = Object.freeze({ takes: 26, far: 1580, spread: 0.42, high: Object.freeze([0.1, 0.42]), apart: 90 });
 /** Of those that get down, every so many-th breaks one thing. */
 export const POD_BREAKS = 2;
+/** …and each takes this share of the tower. */
+export const POD_ON_TOWER = Object.freeze({ raid: 0, assault: 1 / 8, siege: 1 / 12 });
 /** Its hull up here, of one's over the ground: it is met alone, with nobody's guns but the base's few ships' beside yours (as basespace.js DROPSHIP_UP). */
 export const POD_UP = 0.5;
-const TELLS = 60; // units: no two of a wave set out nearer to each other
+/** In an attack the Crescent comes to, every pod is so many times as big as one of a raid: as wide as the seat it lies in. */
+export const POD_BIG = 2;
+/** The first of such an attack are on their way as you arrive: so much of their lane behind them. */
+export const POD_BEGUN = Object.freeze([0.2, 0.42]);
+/**
+ * One let go of its seat: lit for `lit` s before; pushed off along its own length by `push` units in `pushes` s, and turned over with its foot the way it goes in `turns`; then it falls, at `pace` u/s, gained in `gains` s. The ship lets
+ * them go so many s `apart`, from alternate horns, from `within` units of the way down on and not as it charges; with less than `half` its hull left one every `rush` s, whether they are due or not.
+ */
+export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, turns: 1.9, pace: 64, gains: 3, within: 1000, apart: Object.freeze([1.4, 2.6]), half: 0.5, rush: 4 });
+const TELLS = 60;   // units: no two of a wave set out nearer to each other
+const STANDS = 13;  // units: a pod's middle over the seat it stands in (gen/shipkit/bloomarmy.js: 6.5 over its foot, and twice as big)
+const BURNS = 0.28; // s between two that burn in their seats, the ship broken
+const CARRIED = 3;  // s: what a pod has of its ship's own way dies away in about so long
 
-const UP = new Vector3(0, 1, 0), _was = new Vector3();
+const UP = new Vector3(0, 1, 0), _was = new Vector3(), _a = new Vector3(), _q = new Quaternion();
+const ease = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
+/** Seat by seat: where its pod's middle is and how it lies, tip out, in the ship's own frame. */
+const LIES = SEATS.map(({ at, out, horn }) => ({ at: new Vector3(...at).addScaledVector(new Vector3(...out), STANDS), out: new Vector3(...out), turn: new Quaternion().setFromUnitVectors(UP, new Vector3(...out)), horn }));
 
-/** Pods over `sim`'s base, `out` the way up from it, `way` the level way they come, `across` that, `through` where one is down; `pod(at, turn)`: one made; `gone(ship)`: one let go of; `breaks()`: one thing of the base's breaks. */
-export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way, across, through, breaks }) {
-  const rng = draws.fork('pods'), landings = [], crossing = (k) => k.phase === 'crosses' && k.ship.alive;
-  let down = 0;
+/**
+ * Pods over `sim`'s base, `out` the way up from it, `way` the level way they come, `across` that, `through` where one is down; `pod(at, turn, reach)`: one made; `gone(ship)`: one let go of. `big`: the Crescent comes with them.
+ * `lands(n)`: the `n`th is down on Cairn; it gives how many more its tower stands, or null.
+ */
+export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way, across, through, big = false, lands }) {
+  const rng = draws.fork('pods'), landings = [], crossing = (k) => k.phase === 'crosses' && k.ship.alive, aboard = (k) => (k.phase === 'seated' || k.phase === 'lights') && k.ship.alive;
+  let down = 0, host = null, owed = 0, wait = 0, horn = 0, burning = 0;
 
   /** Where one sets out: anywhere of a broad front, high or low, off the others that are there. */
   function start() {
@@ -28,37 +53,123 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     }
     return at;
   }
+  /** Where one comes down, and how it lies as it goes there from `from`: its foot ahead. */
+  function lane(from) {
+    const to = through.clone().addScaledVector(across, rng.range(-POD_LANE.apart, POD_LANE.apart)), long = from.distanceTo(to), back = from.clone().sub(to).normalize();
+    return { start: from, at: to, from: back, long, turn: new Quaternion().setFromUnitVectors(UP, back).multiply(new Quaternion().setFromAxisAngle(UP, rng.range(0, 2 * Math.PI))) };
+  }
+  /** One made at `at`, held where `step` has it, not on its own flight (see the world's anchored). */
+  function made(at, turn) {
+    const ship = Object.assign(pod(at, turn, big ? POD_REACH * POD_BIG : null), { landing: true }), { dmg } = ship;
+    dmg.hull = dmg.hullMax *= POD_UP;
+    return ship;
+  }
+
+  /** Pod `k` in its seat stands as the ship does. */
+  function sits(k) {
+    const { flight: f } = k.ship, { at, turn } = LIES[k.seat];
+    hullPoint(host, at, f.position);
+    f.quaternion.copy(host.flight.quaternion).multiply(turn);
+    f.velocity.copy(host.flight.velocity);
+    f.spin.set(0, 0, 0);
+    k.ship.arrival = host.arrival;
+  }
+  /** The next to go: from the other horn than the last, while that has one. */
+  function next() {
+    const of = (other) => landings.find((k) => k.phase === 'seated' && k.ship.alive && (!other || LIES[k.seat].horn !== horn));
+    return of(true) ?? of(false);
+  }
+  /** Pod `k` is let go of. */
+  function letGo(k) {
+    const { flight: f } = k.ship;
+    Object.assign(k, lane(f.position.clone()), { phase: 'crosses', t: 0, gone: 0, sat: f.quaternion.clone(), push: LIES[k.seat].out.clone().applyQuaternion(host.flight.quaternion), carried: host.flight.velocity.clone() });
+    emit({ type: 'pod', what: 'sent', id: k.ship.id, pos: f.position.clone(), side: null, seat: k.seat });
+  }
+  function stepShip(dt) {
+    const s = host.laden;
+    if (!host.alive) { // it burns, and they with it
+      if ((burning -= dt) > 0) return;
+      burning = BURNS;
+      const k = landings.find(aboard);
+      if (k) { breaks(k, 'seat'); gone(k.ship); }
+      return;
+    }
+    s.left = 0;
+    let lit = false;
+    for (const k of landings) if (aboard(k)) { s.left++; lit ||= k.phase === 'lights'; }
+    if (s.left === 0) owed = 0;
+    s.rushed ||= host.dmg.hull < LET_GO.half * host.dmg.hullMax;
+    wait -= dt;
+    const due = s.left > 0 && (owed > 0 || s.rushed);
+    s.goes = due || lit;
+    if (!due || lit || wait > 0 || arriving(host) || host.charge.phase !== null || host.flight.position.length() > LET_GO.within) return;
+    const k = next();
+    Object.assign(k, { phase: 'lights', t: 0 });
+    horn = LIES[k.seat].horn;
+    wait = LET_GO.lit + (owed > 0 ? rng.range(...LET_GO.apart) - LET_GO.lit : LET_GO.rush - LET_GO.lit);
+    owed = Math.max(0, owed - 1);
+  }
+  function breaks(k, how) {
+    Object.assign(k, { phase: 'broken', broke: how, t: 0 });
+    emit({ type: 'pod', what: 'breaks', id: k.ship.id, pos: k.ship.flight.position.clone(), side: null, ...(k.seat !== undefined && { seat: k.seat }) });
+  }
 
   return {
     landings,
-    send(w) {
-      const from = start(), to = through.clone().addScaledVector(across, rng.range(-POD_LANE.apart, POD_LANE.apart)), long = from.distanceTo(to), back = from.clone().sub(to).normalize();
-      const turn = new Quaternion().setFromUnitVectors(UP, back).multiply(new Quaternion().setFromAxisAngle(UP, rng.range(0, 2 * Math.PI)));
-      const ship = Object.assign(pod(from.clone(), turn), { landing: true }), { dmg } = ship; // (held on its lane by `step`, not its own flight: see the world's anchored)
-      dmg.hull = dmg.hullMax *= POD_UP;
-      landings.push({ n: landings.length, wave: w, phase: 'crosses', t: 0, start: from, at: to, from: back, turn, long, gone: 0, ship, broke: undefined });
-      emit({ type: 'pod', what: 'sent', id: ship.id, pos: from.clone(), side: null });
+    /** One of wave `w` sets out from the dark, or, `begun`, is on its way already. */
+    send(w, begun = false) {
+      const l = lane(start()), had = begun ? rng.range(...POD_BEGUN) : 0, ship = made(l.start.clone().lerp(l.at, had), l.turn);
+      landings.push({ n: landings.length, wave: w, phase: 'crosses', t: 0, ...l, gone: had * l.long, ship, broke: undefined });
+      emit({ type: 'pod', what: 'sent', id: ship.id, pos: ship.flight.position.clone(), side: null });
     },
+    /** The Crescent `c` is here with a pod in each of its seats. */
+    aboard(c) {
+      host = c;
+      LIES.forEach(({ at, turn }, seat) => {
+        const q = c.flight.quaternion.clone().multiply(turn), k = { n: landings.length, wave: null, phase: 'seated', t: 0, seat, start: null, at: null, from: null, turn: q, long: 1, gone: 0, ship: made(hullPoint(c, at, new Vector3()), q), broke: undefined };
+        k.ship.seatedOn = c;
+        landings.push(k);
+        sits(k);
+      });
+      c.laden.left = LIES.length;
+    },
+    /** One more of its is due to go. */
+    owes() { owed++; },
+    /** How many lie in its seats, and how many it still owes a wave. */
+    get left() { return host?.alive ? landings.reduce((n, k) => n + Number(aboard(k)), 0) : 0; },
+    get owed() { return host ? Math.min(owed, this.left) : owed; },
+    /** How many are on their way. */
+    get up() { return landings.reduce((n, k) => n + Number(crossing(k)), 0); },
     step(dt) {
+      if (host) stepShip(dt);
       for (const k of landings) {
         k.t += dt;
+        if (aboard(k)) {
+          if (k.phase === 'lights' && k.t >= LET_GO.lit) { letGo(k); k.ship.seatedOn = null; } else sits(k);
+          continue;
+        }
         if (!crossing(k)) continue;
-        const { ship } = k, { flight: f } = ship;
-        if (!(ship.stun > 0)) k.gone = Math.min(k.long, k.gone + (dt * k.long) / POD_LANE.takes);
+        const { ship } = k, { flight: f } = ship, held = ship.stun > 0;
+        if (held) k.t -= dt;
+        else k.gone = Math.min(k.long, k.gone + (k.seat === undefined ? (dt * k.long) / POD_LANE.takes : dt * LET_GO.pace * Math.min(1, k.t / LET_GO.gains)));
         _was.copy(f.position);
         f.position.copy(k.start).lerp(k.at, k.gone / k.long);
+        if (k.seat !== undefined) {
+          const on = 1 - k.gone / k.long;
+          f.position.addScaledVector(k.push, LET_GO.push * ease(k.t / LET_GO.pushes) * on).addScaledVector(k.carried, CARRIED * (1 - Math.exp(-k.t / CARRIED)) * on);
+          f.quaternion.slerpQuaternions(k.sat, k.turn, ease(k.t / LET_GO.turns));
+        }
         f.velocity.copy(f.position).sub(_was).divideScalar(dt);
         if (k.gone < k.long) continue;
         Object.assign(k, { phase: 'past', t: 0 });
-        emit({ type: 'dropshipPast', id: ship.id, pos: f.position.clone(), pod: true });
+        emit({ type: 'dropshipPast', id: ship.id, pos: f.position.clone(), pod: true, stands: lands(++down) });
         gone(ship);
-        if (++down % POD_BREAKS === 0) breaks();
       }
     },
     /** `ship` is shot down: with all that was in it. */
     fell(ship) {
       const k = landings.find((l) => l.ship === ship);
-      if (k?.phase === 'crosses') { Object.assign(k, { phase: 'broken', broke: 'crosses', t: 0 }); emit({ type: 'pod', what: 'breaks', id: ship.id, pos: ship.flight.position.clone(), side: null }); }
+      if (k && (k.phase === 'crosses' || k.phase === 'seated' || k.phase === 'lights')) breaks(k, k.phase === 'crosses' ? 'crosses' : 'seat');
     },
   };
 }

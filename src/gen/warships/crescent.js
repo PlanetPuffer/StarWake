@@ -3,7 +3,7 @@
 // the hull's lids and scales lift one after another over red light as a wreck goes aft; and a gate of four petals between
 // the engines opens on a raider awake. It is a warship's design, as gen/warships' are (render/warship.js draws it).
 // Drawn in the ship kit's units, UNIT of the world's to one; forward -z, up +y.
-import { AHEAD, LOOK, block, brick, burns, faces, hash, horn, house, lames, lerp, peak, solid, SPITTER, spitter, thorn, tile, winch } from './crescentkit.js';
+import { AHEAD, LOOK, block, brick, burns, faces, hash, horn, house, lames, lerp, peak, seat, solid, SPITTER, spitter, thorn, tile, winch } from './crescentkit.js';
 import { face, torn } from './fittings.js';
 
 export const UNIT = 21;
@@ -233,6 +233,16 @@ function* draw(k, rig) {
 
 // ---------- what the game would read ----------
 
+/**
+ * The eight seats of one that carries shell pods, in the order they let go, from alternate horns (docs/mockups/bloom-army/crescent-pods.js): on the inner shoulders of its horns, two
+ * abreast, either side of its thorns and winches and clear of its lines. Where each stands and the way its pod sits, out of it (the drawing's units).
+ */
+const SEATED = [[74, 1], [-68, -1], [74, -1], [-68, 1], [45, 1], [-44, -1], [45, -1], [-44, 1]].map(([a, s]) => {
+  const [w, r] = [curve(a)[2][0], inner(a) * 0.62 - 0.26], c = Math.cos(a * DEG), y = Math.sin(a * DEG), lean = Math.sign(a) * 0.95, out = [s * 0.6, -y + c * lean, -c - y * lean], l = Math.hypot(...out);
+  return [[s * (w * 0.8 + 0.12), y * (R + r), ZC + c * (R + r)], out.map((v) => v / l)];
+});
+const SEAT = 0.59;
+
 const part = (kind, r, wound) => ([at, n], i) => ({ name: `${kind}-${i + 1}`, kind, at: world(at), normal: n, size: world([r, r]), wound: burns(UNIT, at, n, ...wound) });
 const gear = (name, at, n, size, wound = null) => ({ name, kind: 'gear', at: world(at), normal: n, size: world(size), wound });
 const ASTERN = [0, 0, 1];
@@ -257,6 +267,18 @@ export const CRESCENT = {
     return Math.abs(x) > 2.02 * UNIT || Math.hypot(up, aft) < R - 1.55 || Math.abs(a) < BREAK ? 2 : a > 0 ? 0 : 1;
   },
 };
+/** The Crescent as it carries shell pods to your base: all of it, and `seat-1` to `-8`, its seats. */
+export const LADEN = {
+  ...CRESCENT, id: 'crescent laden',
+  *draw(k, rig) {
+    yield* draw(k, rig);
+    yield;
+    SEATED.forEach(([at, n], i) => seat(k, rig, `seat-${i + 1}`, at, n, SEAT));
+  },
+  fittings: [...CRESCENT.fittings, ...SEATED.map(part('seat', SEAT, [9, 16, 0]))],
+};
+/** Its seats, as LADEN has them, for the sim: where each stands (the world's units), the way its pod sits, and which horn it is on (1 the upper). */
+export const SEATS = Object.freeze(SEATED.map(([at, n]) => Object.freeze({ at: Object.freeze(world(at)), out: Object.freeze(n), horn: Math.sign(at[1]) })));
 /** How its pieces drift apart, as gen/cruiserplan.js has it: units a second, radians a second. */
 export const DRIFT = [{ way: [1.5, 9.5, -5], spin: [-0.05, 0.02, 0.03] }, { way: [-1.5, -9.5, -5], spin: [0.055, -0.02, 0.03] }, { way: [0, 1, 5], spin: [0.012, 0.02, -0.03] }];
 /** A spitter as it is aimed, in the world's units: how high over its foot its barrel turns, and how far out its mouth is. */

@@ -70,13 +70,15 @@ export function wavesOf(s, size, next = SIZES[size].next, n = drops(s, size), wa
 /** What comes out of its pods is as many over every sector from 8 on, and a base and a pilot grow: the soldiers' hulls grow so instead, this many times the usual over the first sector that is attacked, and by so much more over each after it. */
 export const PACK_STOUT = Object.freeze({ from: ATTACK_FROM, least: 0.75, by: 0.36 });
 const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let go
+/** The Bloom's pods by the size of its attack, wave by wave, and which of those waves come off its ship, the Crescent, all of its eight seats (the design of its attack on Cairn, section 3); and how many soldiers are in one. */
+const POD_WAVES = Object.freeze({ raid: [3, 3], assault: [4, 4, 4], siege: [4, 4, 4, 3, 3] }), OFF_SHIP = Object.freeze({ raid: [], assault: [1, 2], siege: [1, 2] });
+const inOne = (s, size) => (s >= 8 ? 6 : size === 'assault' && s < 6 ? 3 : 4);
 /**
- * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`.
- * Four soldiers or six in one, as strong together as a navy's attack of that size. A raid is all there is yet (the design of the Bloom's attack on Cairn, section 3).
+ * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`;
+ * `ship`: which waves are the Crescent's to let go. As strong together as a navy's attack of that size.
  */
 export function podsFor(s, size, rng) {
-  if (size !== 'raid') throw new Error(`the Bloom has no ${size} yet`);
-  return { each: s < 8 ? 4 : 6, stout: PACK_STOUT.least + PACK_STOUT.by * Math.max(0, s - PACK_STOUT.from), waves: [3, 3].map((n) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) })); }) };
+  return { each: inOne(s, size), ship: OFF_SHIP[size], stout: PACK_STOUT.least + PACK_STOUT.by * Math.max(0, s - PACK_STOUT.from), waves: POD_WAVES[size].map((n) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) })); }) };
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
 export const DROPS_MOST = 5;

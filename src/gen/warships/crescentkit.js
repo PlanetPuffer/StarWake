@@ -172,6 +172,29 @@ export function peak(k, rig, name, at, n, r) {
   rig.act(name, { when: 'gone' }, () => stood(k, at, n, over, r, () => torn(k, face([0, -0.25, 0], [1, 0, 0], [0, 0, -1]), { L: 1.7, H: 1.7, D: 0.5, salt: at[1] })));
 }
 
+/**
+ * Seat `name`, the cup a shell pod sits in, grown out of the horn at `at`, its pod out along `n`, `r` its size: five short plates its horns hold on by, a dark
+ * well, and a ring of light about that, seen once it is empty. Shot open, one side of it is burst and its light is out.
+ */
+export function seat(k, rig, name, at, n, r) {
+  const over = Math.abs(n[2]) > 0.9 ? [0, 1, 0] : AHEAD, stand = (draw) => stood(k, at, n, over, r, draw);
+  const plate = (i, long = 1) => {
+    const a = (i / 5) * TAU + 0.3, p = (rr, y, d) => [Math.cos(a + d) * rr, y, Math.sin(a + d) * rr];
+    block(k, [p(1.24, -0.7, -0.44), p(1.24, -0.7, 0.44), p(0.98, -0.7, 0.44), p(0.98, -0.7, -0.44)], [p(1.32, 0.05, -0.42), p(1.32, 0.05, 0.42), p(1.04, 0.05, 0.42), p(1.04, 0.05, -0.42)], 'body');
+    if (long > 0.5) block(k, [p(1.32, 0.05, -0.36), p(1.32, 0.05, 0.36), p(1.04, 0.05, 0.36), p(1.04, 0.05, -0.36)], [p(1.2, 0.62, -0.12), p(1.2, 0.62, 0.12), p(1.02, 0.62, 0.12), p(1.02, 0.62, -0.12)], 'patch');
+  };
+  stand(() => {
+    ringed(k, [[-2.1, 1.32, 'accent'], [-0.6, 1.16, 'accent'], [0.02, 1.02, 'metal'], [0.02, 0.92, 'dark'], [-0.3, 0.74, 'dark'], [-0.3, 0.01, 'soot']], 15);
+    for (const i of [0, 2, 3]) plate(i);
+  });
+  rig.act(name, {}, () => stand(() => {
+    ringed(k, [[0.02, 0.92, 'lamp'], [-0.09, 0.85, 'lamp']], 15);
+    ringed(k, [[-0.3, 0.42, 'metal'], [-0.16, 0.36, 'metal'], [-0.16, 0.01, 'lamp']], 9);
+    for (const i of [1, 4]) plate(i);
+  }));
+  rig.act(name, { when: 'gone' }, () => stand(() => { for (const i of [1, 4]) plate(i, 0); torn(k, face([0, -0.3, 0], [1, 0, 0], [0, 0, -1]), { L: 1.4, H: 1.4, D: 0.3, salt: at[1] + at[0] }); }));
+}
+
 /** A living engine at [x, y], its mouth at `z`, `r` its size: a ribbed horn, blades grown round its lip. */
 export function horn(k, [x, y, z], r, long = 2.2) {
   const t = (f) => z - long * f * r;
