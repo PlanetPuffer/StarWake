@@ -7909,8 +7909,20 @@ export const SCENARIOS = {
       { call: `(() => { [...document.querySelectorAll('.route-dest')].find((b) => /Rogue space/.test(b.getAttribute('aria-label'))).click(); starwake.settleJump(); return starwake.run.rogue && starwake.sim.plan.litter ? 'ok' : 'FAIL: not there'; })()` },
       FRAMES(320), { shot: 'arrival' },
       ...(process.env.CARD_ONLY ? [] : [
-        { call: `(() => { const { run } = starwake; if (!run.planet) return 'its space alone'; starwake.rogueSpace(run.sectorSeed, { leg: 'surface', boss: run.boss }); starwake.advance(1 / 60); return starwake.sim.yards ? 'ok' : 'FAIL: no shore'; })()` }, FRAMES(320), { shot: 'shore' },
-        { call: `(() => { const { run } = starwake; starwake.rogueSpace(run.sectorSeed, { leg: run.planet ? 'orbit' : 'space', planet: run.planet, boss: run.boss }); return 'ok'; })()` }, FRAMES(420), { shot: 'boss' },
+        // The rest as it is flown: down through its air with its waves done, up again with its yards broken, its boss killed, out by the gate, to a sector that is none.
+        { call: `(() => { const sw = starwake, { sim } = sw; if (!sw.run.planet) return 'its space alone';
+          for (let i = 0; i < 40 && sim.phase !== 'descend'; i++) { sim.skipWave(); sim.killAllEnemies(); sw.advance(1); }
+          if (sim.phase !== 'descend') return 'FAIL: no way down, ' + sim.phase;
+          const f = sim.player.flight, V = f.position.constructor, w = sim.plan.planets[sim.plan.descent], to = new V(...w.pos).sub(f.position).normalize();
+          for (let i = 0; i < 40 && sw.run.leg === 'space'; i++) { f.position.addScaledVector(to, 60); f.velocity.copy(to).multiplyScalar(90); sw.advance(0.2); }
+          return sw.run.leg === 'surface' && sw.sim.yards ? 'ok' : 'FAIL: no shore, ' + sw.run.leg; })()` }, FRAMES(320), { shot: 'shore' },
+        { call: `(() => { const sw = starwake, { sim } = sw; if (!sw.run.planet) return 'its space alone'; sim.invincible = true;
+          for (let i = 0; i < 60 && !sim.objective.done; i++) { for (const e of sim.enemies) if (e.alive && e.objective) sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: e.flight.velocity.clone(), damage: 1e6, owner: 'player', life: 1, radius: 5 }); sw.advance(1); }
+          if (!sim.objective.done) return 'FAIL: the yards stand';
+          for (let i = 0; i < 60 && sw.run.leg === 'surface'; i++) { sim.player.flight.position.y += 80; sw.advance(0.2); }
+          return sw.run.leg === 'orbit' ? 'ok' : 'FAIL: not up, ' + sw.run.leg; })()` }, FRAMES(420), { shot: 'boss' },
+        { call: THROUGH_GATE }, FRAMES(100), { wait: 300 }, { shot: 'after' },
+        { call: `(() => { document.querySelector('.route-dest').click(); starwake.settleJump(); starwake.advance(3); return !starwake.run.rogue && !starwake.sim.plan.litter ? 'sector ' + starwake.run.sector : 'FAIL: still rogue space'; })()` },
       ]),
     ],
   },

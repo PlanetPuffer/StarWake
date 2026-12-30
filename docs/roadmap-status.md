@@ -60,7 +60,7 @@ Keys work in flight unless marked; `I` is invincible; `src/input/debugkeys.js` h
 | What | Key | Spec, state |
 |---|---|---|
 | The prison barge, the rogues' boss, the whole fight | Tab+End | `prison-barge`; no run deals her yet (#707, #711 to #713, #715) |
-| The rogues' space: wrecks, gangs at work, who fights there | Tab+Home | `rogue-sector` PRs 1, 2 (#718, #719); no card deals it yet |
+| The rogues' space: wrecks, gangs at work, who fights there | Tab+Home | `rogue-sector` PRs 1, 2 (#718, #719); its route card is `rogue-card`, below |
 | The Breaking Shore under it, the place only | Tab+Home, then L | `rogue-sector` PR 3, first half (#720) |
 | The Garage for sale, its vehicles (they drive out and home, do not fight) | Shift+G, in the dock | `ground-war` rows 18, 19 first half (#704, #709) |
 | Your satellite over an attack, or over Cairn in the dock | Tab+I; Shift+I in the dock | `satellite` |
@@ -75,6 +75,7 @@ Check `gh pr list` and the branches first: these move fast.
 | Branch / PR | What | State |
 |---|---|---|
 | `shore-fights` | the Breaking Shore's fights: yards with guns on the hulls' backs, waves from both ends and the open hull, the last over the sea; as hard as other surfaces (`rogue-sector` PR 3, second half) | building |
+| `rogue-card` | rogue space on the route from sector 5, once a run: its card, the sector whole, its words, pay and difficulty measured (`rogue-sector` PR 4) | built; its film and PR to come |
 | `bloom-pods` | the Bloom's pods and floating soldiers: a raid on the ground behind a debug key (`bloom-attack` PR 1) | building |
 | `bloom-flyers`, #722 | the striker, the gunner and the shutter (`bloom-attack` PR 2) | built; being brought inside the difficulty bands, none of which moves |
 
@@ -86,7 +87,7 @@ The owner's approved queue; specs are in `docs/superpowers/specs/`.
    `bloom-pods`; drawings in `docs/mockups/bloom-army/` there): raids (`bloom-raids`), the Crescent with pods, above and
    below, then the Bloom comes (film to the owner first); then the bulwark, the digger and the sky guard, one PR each; then
    its army on a front line.
-2. **The rogues**, `2026-12-29-rogue-sector-design.md` §8: the route card (PR 4), the barge as that sector's boss (PR 5,
+2. **The rogues**, `2026-12-29-rogue-sector-design.md` §8: the route card (PR 4, `rogue-card`, built), the barge as that sector's boss (PR 5,
    `2026-12-29-prison-barge-design.md`).
 3. **The Garage's vehicles fight**, and its sale (`ground-war` row 19, second half; list in
    `docs/superpowers/plans/2026-12-29-garage-ways.md`).

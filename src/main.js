@@ -102,7 +102,7 @@ import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLeve
 import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
-import { ROGUE_HELD, alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
+import { ROGUE_HELD, alienWorld, bloomHeld, fillTerritory, rogueHeld } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
@@ -1946,7 +1946,7 @@ function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = 
 }
 
 /** Debug: what makes the run's sector an ordinary one again where it is rogue space: nobody's. */
-const anyGround = () => (run.rogue ? { territory: fillTerritory('open', run.side) } : {});
+const anyGround = () => (rogueHeld(run.territory) ? { territory: fillTerritory('open', run.side) } : {});
 
 /**
  * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to

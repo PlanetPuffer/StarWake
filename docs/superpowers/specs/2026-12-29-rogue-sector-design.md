@@ -149,3 +149,26 @@ Its fights (guns on the hulls, waves along the row) are the second half, below.
   | good 5 / 8 / 12 | 58, 73 / 73, 214 / 90, 188 | 57, 88 / 83, 297 / 93, 194 | 0.82 / 0.72 / 0.97 |
 
   All 432 end. It was the easy surface before, a good pilot losing 0.3 to 0.5 of a desert's: each yard's battery, which does most of the harm there as in a desert, stood by the stern, 870 from the reactor, and fires 600 far, so it never reached who came for that. Medians of 48 swing by a tenth and more with any change: the good pilot's at sector 8 read 0.67 to 0.72 over the last few, and 0.75 over 144 flights just before the last. At sector 8 every first gun tried wins all of 24 flights (pulse, scatter, rail, needle), and so does the Mattock, the slowest ship. The reactors have 3000 hull between them before the sector's growth, where an ordinary surface's targets have some 1300, because they stand in the open and no dome covers them.
+
+### PR 4, the card (branch `rogue-card`)
+
+- **The deal** (`src/sim/run.js offerRogues`, its numbers in `src/sim/roguecard.js`): last of all on a stream of its own, it takes the place of one of the route's ordinary solo cards; nothing else on any route moves (`tests/tools/rogueruns.mjs --base`: 66,000 routes of 6,000 runs beside the base's, none different but in the card itself).
+- *(Ruling)* **Only beside an ordinary way on:** a sector flown alone or with a squadron that is no raid, incursion, fleet battle, duel, battle on the ground or objective. A route without one holds no rogue space, and a story's sector is never taken for it. So one route in four that *can* hold it does, some 17 in the hundred of all from sector 5.
+- *(Ruling)* **Once a run is once offered:** passed by, or redrawn with the gate key, it does not come again. Offered by sector 5, 8 and 12 to 20, 55 and 75 runs in the hundred (a navy's pilot 17, 45, 64; the Bloom's 24, 66, 87; no side's 23, 62, 84).
+- *(Ruling)* **Two waves in space,** the shore, the boss, always one, from the usual ones till PR 5. Just after a planet it is the space alone with an ordinary sector's waves. A run that begins at sector 4 or later is dealt none among the sectors it skips.
+- **Its territory** is of a kind of its own, `rogue` (`ROGUE_HELD`), and says by itself what the sector is. No twist, jump trap, dead ship, distress call or space event comes there.
+- **The world below pulls nobody and shuts no wave out.** *(Mended at the cause)* Since PR 3 made it a body, over the shore every ship was dragged into it at some 590 a second squared and no wave ever came: both went by a share of its width, which is 29,600. Now a body says how near anything may be put (`clear`: for this one its air) and whether it draws (`draws`: this one does not). For every other body both are what they were.
+- **On the map** a world with its boss and the rogues' yellow cross, on no one's side. Its card's lines fit the narrowest page in one line each.
+- **Words:** a line as you come in, one as you come over the shore on what feeds the guns; the crews' two are PR 2's. The run's summary names no sector's kind, so it has none of this one; the reactor's page in the encyclopaedia says from which sector.
+- **Bosses among the wrecks:** each of the usual ones flown at for 100 s twice, there and in open space: none hangs or stops there that does not elsewhere.
+- **Pay and difficulty, measured, and not yet right.** `roguepay.mjs --each`, Compact, 36, 36 and 30 routes at sectors 5, 8 and 12 and 24 each at 6 and 10 for the space alone; the same route's card with and without the rogues; no boss flown. *Would have died* is the share of flights in which the hull ran out at least once. Credits a minute are of the flights that finished in 900 s a leg; among average hands up to 14 of 24 did not, so theirs are not given.
+
+  | Sector | Beside | Good hands would have died, rogue / ordinary | Average hands | Good hands' credits a minute |
+  |---|---|---|---|---|
+  | 5 | ordinary planets (10) | 0% / 10% | 36% / 20% | 917 / 877 |
+  | 8 | ordinary planets (27) | 3% / 15% | 86% / 48% | 971 / 800 |
+  | 12 | ordinary planets (25) | 7% / 24% | 77% / 48% | 1,070 / 872 |
+  | 6, space alone | ordinary space (24) | 4% / 29% | 58% / 62% | 1,386 / 495 |
+  | 10, space alone | ordinary space (24) | 8% / 25% | 75% / 62% | 1,408 / 634 |
+
+  So with its shore it is harder than an ordinary planet for average hands and easier for good ones, and pays them 5 to 23 in the hundred more a minute; it always has a boss besides, where 30 to 54 in the hundred of the ordinary ones do. **Its space alone is too easy for good hands and pays over twice as much a minute:** its waves come at once and die fast. PR 2's figures (above) set it beside a navy's mix in the same sky, never beside an ordinary sector. Open: what to change (the waves of the space alone, `ROGUE_WEIGHT`, or its bounties), and whether the card may say "harder than most" till then.
