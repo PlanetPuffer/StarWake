@@ -193,7 +193,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
         errand.mark = onCairn;
         cairnFrom = (both?.cruiser.gone ?? 0) + c.shots + c.spoilt;
         if (armed) { // it makes up for them (cruiserabove.js ABOVE.again)
-          more = makesUp(sat.kept.struck, armed);
+          more = makesUp(size, sat.kept.struck, armed);
           errand.shots += more;
           errand.every -= ABOVE.sooner[size];
           c.wait -= ABOVE.sooner[size];

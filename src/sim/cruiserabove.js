@@ -12,15 +12,15 @@ import { likely } from './baseattack.js';
 /**
  * It stands `far` units from the tower, `high` radians over level, `round` radians round from the side they land on. It comes at `at` s of the attack. Its shots land at `first` s and `every` s from then on, so many of them, both by the attack's size: a siege, with more dropships beside it, has fewer, over the same time; its light gathers from `gathers` s before one lands till `full` s before it.
  * Its marker comes `marks` s before, from `from` over where it hangs, in `down` s, and hangs `hangs` over what it marks, `over` at least over a dome. The last `aims` s before a shot leaves are heard. A shot takes one of `fells` parts of the tower, and whoever is within `reach` of it takes `harm`.
- * Your satellite broken, it makes up for those that struck that: at most `again` more, `sooner` s sooner each from then on, so that no attack left alone takes longer: an assault's last lands as soon as ever, a siege's before its last squad is done. Shots at it that you spoiled first put that off, by a minute at the most.
+ * Your satellite broken, it makes up for those that struck that: at most `again` more, so that in an assault as many are for Cairn as without one, only later; `sooner` s sooner each from then on, so that no attack left alone takes longer: the last lands before the last squad is done. Shots at it that you spoiled first put that off, by a minute at the most.
  */
 export const ABOVE = Object.freeze({
-  far: 2250, high: 0.52, round: 0.5, at: 60, first: 92, every: Object.freeze({ assault: 36, siege: 54 }), shots: Object.freeze({ assault: 8, siege: 5 }), again: 3, sooner: Object.freeze({ assault: 16, siege: 27 }), gathers: 12, full: 2, marks: 14, down: 3, from: 320, hangs: 95, over: 26, fells: 8, reach: 30, harm: 60, aims: 4,
+  far: 2250, high: 0.52, round: 0.5, at: 60, first: 92, every: Object.freeze({ assault: 36, siege: 54 }), shots: Object.freeze({ assault: 8, siege: 5 }), again: Object.freeze({ assault: 4, siege: 3 }), sooner: Object.freeze({ assault: 16, siege: 27 }), gathers: 12, full: 2, marks: 14, down: 3, from: 320, hangs: 95, over: 26, fells: 8, reach: 30, harm: 60, aims: 4,
 });
 /** s its shot takes from its gun to the ground, by design: the Bombard's shell, the Vigil's light. */
 export const FLIES = Object.freeze({ bombard: 1.7, vigil: 0.25 });
-/** How many more shots it has with your satellite broken, `struck` by so many of them: none with its gun gone, not `armed`. */
-export const makesUp = (struck, armed) => (armed ? Math.min(ABOVE.again, struck) : 0);
+/** How many more shots it has in an attack of `size` with your satellite broken, `struck` by so many of them: none with its gun gone, not `armed`. */
+export const makesUp = (size, struck, armed) => (armed ? Math.min(ABOVE.again[size], struck) : 0);
 /** With nothing left to mark it aims at the town, here. */
 const TOWN = Object.freeze([0, 150]);
 const KINDS = Object.freeze(['gun', 'generator', 'building']); // what it marks, in turn
@@ -108,7 +108,7 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns, s
       if (sat.whole || !armed) return;
       [firstDue, began] = [firstDue + every * (n - began), n];
       every -= ABOVE.sooner[size];
-      more = makesUp(sat.kept.struck, armed);
+      more = makesUp(size, sat.kept.struck, armed);
       return;
     }
     const dome = domeOver(sim, pos);
