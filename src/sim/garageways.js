@@ -14,7 +14,7 @@ const LIGHT = [6.45, 10.45, 9.85, 10.45, 10.45, 0], BODY = Object.freeze({ light
 const HEAVY = new Set(['shield', 'arcgun', 'greatrockets']);
 export const bodyOf = (id) => BODY[HEAVY.has(id) ? 'heavy' : id === 'tank' ? 'tank' : 'light'];
 const BORE = 0.4; // half a barrel's thickness
-const DT = 0.1, STEP = 0.5, PIECE = 80; // s between two poses kept, units between two points a way is laid by, and how many poses are laid at a time
+const DT = 0.1, STEP = 0.5, PIECE = 40; // s between two poses kept, units between two points a way is laid by, and how many poses are laid at a time
 
 // ---------- the ground they drive on ----------
 
