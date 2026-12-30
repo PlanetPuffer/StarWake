@@ -113,8 +113,7 @@ test('the sector settles: the ground battles and the sector count, and no side, 
   }
 });
 
-
-test('your army’s ships, the dropships among them, are as strong as a navy pilot’s own', () => {
+test('your army’s dropships are as strong as a navy pilot’s own', () => {
   for (const hired of NAVIES) {
     const first = (how) => {
       const sim = warSim({ sector: 8, forces: null, ...how }), g = sim.groundFight, seen = new Map();

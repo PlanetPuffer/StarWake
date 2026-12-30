@@ -2321,3 +2321,7 @@ it), and add new deferred findings here in the PR that defers them.
 - The round a last stage brings can ride out of the hatch beside the tearing block (the tear waits for nobody already on the way, not for one about to be called). Seen only.
 - Storm pieces are hidden by a plain box round her hull: some blink in and out at its edge, and a few still pass through her stern and prow, which reach past it (`src/render/bargestorm.js`).
 - `pair` (as `riot`) is added to a ship after `makeShip`, against its note on late fields; `tests/shipshape.test.js` flies no barge fight.
+
+## Hired pilots (hired-fronts)
+
+- A navy pilot in open space: the great walker at the head of their army is marked as the rogues' (`world.js` `miniIo.part` takes the sector's holder). Older than hired pilots, who are given its navy; a navy pilot was left as before, to the bit. The cure is for `part` to use `side` always, with the other `miniIo` callers checked.
