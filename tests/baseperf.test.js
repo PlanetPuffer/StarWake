@@ -1,6 +1,6 @@
 // The attack on your base on the ground must step no dearer than a full fleet battle may (tests/fleetperf.test.js): within
 // MARGIN of the busiest boss sector's fight, with every defence a base can hold bought, the Gunnery school and the Beacon at III and its three
-// ships come, eight fliers over it, dropships coming down and vehicles on the ground, all of it firing.
+// ships come, eight fliers over it, dropships coming down and vehicles on the ground, all of it firing; and so must the Bloom's raid, all its soldiers out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUSIEST_BOSS, benchHeld, held, yardstick } from './benchkit.js';
@@ -82,5 +82,23 @@ test(`and one fought in space over it, its cruiser there, within ${MARGIN * 100}
   assert.equal(seeds.length, 4);
   benchHeld([yardstick, ...seeds.map((seed) => () => overhead(seed))], ({ ms: [b, ...all] }) => {
     held('the attack on your base in space', Math.max(...all) / b, 1 + MARGIN, `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
+  });
+});
+
+/** The Bloom's raid of `seed` over a full base, all six pods' soldiers on the ground at once and none of them to be worn down. */
+function swarmed(seed) {
+  const sim = baseSim({ by: 'bloom', size: 'raid', sector: 12, seed, base: BASES.full }), fight = sim.baseFight, full = () => fight.vehicles.length === 36;
+  for (let t = 0; t < 200 && !full(); t += DT) {
+    for (const e of sim.enemies) if (!e.friendly) e.dmg.hull = e.dmg.hullMax = 1e9;
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+  }
+  assert.ok(full(), `${fight.vehicles.length} on the ground`);
+  return sim;
+}
+
+test(`and the Bloom's raid, its thirty-six soldiers on the ground, within ${MARGIN * 100}% of it too`, () => {
+  benchHeld([yardstick, ...[1, 2, 3, 4].map((seed) => () => swarmed(seed))], ({ ms: [b, ...all] }) => {
+    held("the Bloom's raid on your base", Math.max(...all) / b, 1 + MARGIN, `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
   });
 });

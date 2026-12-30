@@ -57,11 +57,13 @@ const SHAPES = {
   turret: [2, 2, 6],         // the Ironclad's turrets': one fat charge at a time
   acidbolt: [0.9, 0.9, 6],   // a stolen Repeater's: small and quick
   acidslug: [2.4, 2.4, 6],   // a stolen Cannon's: one fat slug
+  spit: [0.75, 0.75, 1.1],   // a Bloom soldier's: no wider than its bore
   arc: [1.5, 1.5, 34],       // the Arc caster's: a short, fat spark, gone in a few frames
   mote: [1.7, 1.7, 3.2],     // a Starfall's, of a gun that throws nothing that could hang (sim/starfall.js)
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
 };
 const THORN = new THREE.Color(0xc4ff5e).multiplyScalar(2.8); // the Crescent's: its own acid, paler than an enemy's fire
+const SPIT = new THREE.Color(0x86e010).multiplyScalar(3.4); // a soldier's of the Bloom's (sim/packs.js)
 const QUILL = new THREE.Color(0xb6f258).multiplyScalar(3); // a Devilfish's: the light of its own lamps
 const BOW = new THREE.Color(0xff6a1e).multiplyScalar(4.5);
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
@@ -86,6 +88,7 @@ const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
   quill: { player: look(SHAPES.quill, QUILL), enemy: look(SHAPES.quill, QUILL), wing: look(SHAPES.quill, QUILL) },
+  spit: { player: look(SHAPES.spit, SPIT), enemy: look(SHAPES.spit, SPIT), wing: look(SHAPES.spit, SPIT) },
   rocket: { player: look(SHAPES.rocket, ENEMY_BOLT), enemy: look(SHAPES.rocket, ENEMY_BOLT), wing: look(SHAPES.rocket, ENEMY_BOLT) },
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
   bowslug: { player: look(SHAPES.bowslug, BOW), enemy: look(SHAPES.bowslug, BOW), wing: look(SHAPES.bowslug, BOW) },
@@ -137,12 +140,12 @@ const MUZZLE = {
   arccaster: new THREE.Color(0xc8a0ff),
   stolen: new THREE.Color(0xb8ff80).multiplyScalar(0.35), // a Grafter's stolen guns': dim, under your own gun's
   ricochet: new THREE.Color(0xffb080),
-  enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
+  enemy: new THREE.Color(0xff8a5a), spit: new THREE.Color(0x9cf030), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
 MUZZLE.cover = MUZZLE.wing; // your capital's turrets'
 /** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's). */
 export function muzzleColor(owner, weapon) {
-  if (owner !== 'player') return MUZZLE[owner];
+  if (owner !== 'player') return weapon === 'spit' ? MUZZLE.spit : MUZZLE[owner];
   return MUZZLE[weapon] ?? MUZZLE.pulse;
 }
 

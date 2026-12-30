@@ -187,7 +187,7 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
     _from.set(p.x - Math.sin(b.yaw) * MUZZLE.ahead, p.y + MUZZLE.up, p.z - Math.cos(b.yaw) * MUZZLE.ahead);
     if (on.stand || on.grounded) aimAt(on, p, _to).sub(_from).normalize();
     else arms.lead(_from, on, BELL_FIRE, _to);
-    arms.light(ship, _from, _dir.copy(_to), BELL_FIRE);
+    arms.light(ship, _from, _dir.copy(_to), BELL_FIRE, 'spit');
     b.wait = rng.range(...BELL_FIRE.every);
     b.kick = 1;
     ship.ai.shots++;
@@ -237,7 +237,7 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
 }
 
 /** Where its shot leaves it: so far ahead of its middle, and so high over that. */
-export const MUZZLE = Object.freeze({ ahead: 2.5, up: 0.9 });
+export const MUZZLE = Object.freeze({ ahead: 3.47, up: 1.02 });
 
 const lanes = new WeakMap();
 /** `lane` (basevehicles.js laneFor) with how far each of its points lies along it. */

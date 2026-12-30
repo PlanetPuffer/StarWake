@@ -11,8 +11,8 @@ import { meets } from './stops.js';
 
 /** A pod's life in seconds: a spark far up and out of reach, in reach as it falls, drilling itself in, standing, and between two soldiers out of it; then its shell stands empty. */
 export const POD_TIME = Object.freeze({ far: 9, falls: 5, drills: 3, stands: 1, out: 0.6, shell: 25 });
-/** How fast it falls (units a second), how far off straight down (radians), and how far apart the pods of a wave let go (s, at the most). */
-export const POD_FALL = Object.freeze({ speed: 170, lean: [0.2, 0.5], apart: [0.6, 2.2] });
+/** How fast it falls (units a second), how far off straight down (radians). */
+export const POD_FALL = Object.freeze({ speed: 170, lean: [0.2, 0.5] });
 /** Where one lands: so far from the tower, so far to either side of the way it stands by, so much open ground about it, and so far off your outposts. */
 export const POD_LANDS = Object.freeze({ near: 330, far: 480, aside: [10, 26], half: 11, post: 150 });
 /** How much its landing takes of whoever is within `reach` of it. */
@@ -113,7 +113,7 @@ export function createBasePods(world, { list, each, drives, seed, rng: draws }) 
   function step(k, dt) {
     const { ship } = k;
     if (k.phase === 'gone') return;
-    k.t += k.phase !== 'far' && k.phase !== 'falls' && ship.stun > 0 ? 0 : dt;
+    k.t += ship.alive && k.phase !== 'far' && k.phase !== 'falls' && ship.stun > 0 ? 0 : dt; // (stunned, it drills and opens no further)
     if (k.phase === 'broken' || k.phase === 'shell') { if (k.t > POD_TIME.shell) k.phase = 'gone'; return; }
     if (!ship.alive) return;
     if (k.phase === 'far' || k.phase === 'falls') {
@@ -145,7 +145,8 @@ export function createBasePods(world, { list, each, drives, seed, rng: draws }) 
     send,
     told: (w) => (next = sidesOf(w)),
     nextOn: () => null, // (no landing ground of a navy's: your outposts are not asked)
-    each(say) { for (const { bells } of packs) { const b = bells.find((o) => o.ship.alive && o.ship.atTower !== undefined); if (b) say(b.ship, 'pack'); } },
+    /** Each pack's soldiers that are at the tower: they are told of as one. */
+    each(say) { for (const pack of packs) if (pack.there) say(pack.bells.filter((b) => b.ship.alive && b.ship.atTower !== undefined).map((b) => b.ship), 'pack', pack); },
     up: () => landings.reduce((n, k) => n + (loaded(k) ? 1 : 0), 0),
     left: (waiting) => waiting + landings.reduce((n, k) => n + (loaded(k) ? k.inside : 0), soldiers.length) / each,
     spent: () => !landings.some(standing),

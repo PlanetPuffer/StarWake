@@ -147,10 +147,10 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
     told: (w) => (grounds = both ? [groundOfWave(both, w)] : groundsOf(w)),
     /** The landing ground the next comes down on; `d`: the one of the record that does. */
     nextOn: (d) => (d ? groundFor(d) : grounds[0]),
-    /** Who of it may be left alone at the tower, each said: `say(ship, what)`. */
+    /** Who of it may be left alone at the tower, each said: `say(ships, what, told)`, `told` what it is kept on that it is said once. */
     each(say) {
-      for (const { ship } of vehicles) say(ship, ship.ai.walker ? 'stalker' : 'tank');
-      for (const { ship } of landings) say(ship, 'dropship');
+      for (const { ship } of vehicles) say([ship], ship.ai.walker ? 'stalker' : 'tank', ship);
+      for (const { ship } of landings) say([ship], 'dropship', ship);
     },
     /** How many dropships are up or down. */
     up() {

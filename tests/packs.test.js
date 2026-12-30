@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SPOTS, inWall, offWall } from '../src/gen/baseplan.js';
 import { openAt } from '../src/sim/basevehicles.js';
-import { BELL, BELL_FIRE } from '../src/sim/packs.js';
+import { BELL, BELL_FIRE, MUZZLE } from '../src/sim/packs.js';
+import { BELL_MOUTH } from '../src/gen/shipkit/bloomarmy.js';
+import { boltShape } from '../src/render/effects.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, baseWith } from './basefightkit.js';
 
@@ -75,7 +77,7 @@ function atWall(o) {
 const near = (pack) => { const p = pack.bells.find((b) => b.ship.alive).ship.flight.position; return p.clone().add({ x: 0, y: 50, z: 0 }); };
 const targets = (pack) => pack.bells.filter((b) => b.ship.alive).map((b) => b.on?.e);
 
-test('at the wall they shoot the wall, and most turn on you once you hit them from within their reach, not from outside it', () => {
+test('at the wall they shoot the wall, and all but the steady ones turn on you once you hit them from within their reach, not from outside it', () => {
   for (const [up, turns] of [[50, true], [BELL_FIRE.reach + 90, false]]) {
     const { sim, pack } = atWall(), { player } = sim, hold = near(pack).add({ x: 0, y: up - 50, z: 0 });
     fly(sim, 1.2, () => { player.flight.position.copy(hold); });
@@ -83,19 +85,20 @@ test('at the wall they shoot the wall, and most turn on you once you hit them fr
     pack.bells[0].ship.ai.hitBy = player.id;
     fly(sim, 1.2, () => { player.flight.position.copy(hold); });
     const on = targets(pack).filter((e) => e === player).length;
-    assert.ok(turns ? on >= 1 : on === 0, `${on} of ${pack.bells.length} at ${up}`);
+    assert.ok(turns ? on >= 1 && on === pack.bells.filter((b) => b.ship.alive && !b.steady).length : on === 0, `${on} of ${pack.bells.length} at ${up}`);
   }
 });
 
-test('they turn on a wingman who hits them, and on a gun of the base', () => {
-  const { sim, pack } = atWall({ base: BASES.small }), mate = sim.spawnWingman?.() ?? null, gun = sim.baseFight.guns.guns.map((g) => g.ship).sort((a, b) => a.flight.position.distanceTo(near(pack)) - b.flight.position.distanceTo(near(pack)))[0];
-  if (mate) {
-    const hold = near(pack);
-    pack.bells[0].ship.ai.hitBy = mate.id;
-    fly(sim, 1.2, () => { mate.flight.position.copy(hold); });
-    assert.ok(targets(pack).includes(mate));
-  }
-  pack.bells[0].ship.ai.hitBy = gun.id;
+test('they turn on a squadmate who hits them, and on a gun of the base', () => {
+  const { sim, pack } = atWall({ base: BASES.small }), hold = near(pack), gun = sim.baseFight.guns.guns.map((g) => g.ship).sort((a, b) => a.flight.position.distanceTo(hold) - b.flight.position.distanceTo(hold))[0];
+  const [mate] = sim.callWing({ elite: false });
+  fly(sim, 3, () => { mate.flight.position.copy(hold); });
+  const by = pack.bells.find((b) => b.ship.alive);
+  by.ship.ai.hitBy = mate.id; // (a squadmate's guns are not for the ground: world.js enemyFoe. A blast of its may still catch one)
+  fly(sim, 1.2, () => { mate.flight.position.copy(hold); });
+  assert.equal(pack.foe, mate);
+  assert.ok(targets(pack).includes(mate));
+  by.ship.ai.hitBy = gun.id;
   fly(sim, 0.6);
   assert.equal(pack.foe, gun);
 });
@@ -110,6 +113,12 @@ test('on open ground they shoot whoever flies within their reach', () => {
     return shot;
   });
   assert.ok(shot);
+});
+
+test('a shot of theirs leaves the mouth that is drawn, no wider than it', () => {
+  assert.ok(Math.abs(BELL_MOUTH.ahead - MUZZLE.ahead) < 0.05 && Math.abs(BELL_MOUTH.up - MUZZLE.up) < 0.05, `${BELL_MOUTH.ahead} ${BELL_MOUTH.up}`);
+  assert.ok(0.72 * boltShape('spit', 'enemy').scale[0] <= BELL_MOUTH.wide); // (effects.js: the glow of a bolt of scale 1)
+  assert.equal(boltShape('spit', 'enemy').color.g > boltShape('spit', 'enemy').color.r, true, 'green');
 });
 
 test('every gun of the base stands where a pack can be held off it: none is inside a spot', () => {

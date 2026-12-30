@@ -226,7 +226,7 @@ function countUp(up, sim) {
 
 /** The attack flyBaseFight flies (by the other navy, or `comes`), before its first step: `sim`, who comes (`by`), and `fly(sim)`, the controls of its `hands`. */
 export function pilotIn({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, size = 'assault', kind = 'ground', stays = false, raided = false, guards = false, takes = false, invincible = false, above = false, comes = null }) {
-  const [side, navy] = PILOTS[seed % PILOTS.length], by = comes ?? navy, item = (id) => ({ id, level }), start = startingProgress(seed), h = HANDS[hands];
+  const pilots = PILOTS.filter(([s]) => s === null || s !== comes), [side, navy] = pilots[seed % pilots.length], by = comes ?? navy, item = (id) => ({ id, level }), start = startingProgress(seed), h = HANDS[hands];
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((t) => [t, level])) } } }, hull);
   const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] });
   const o = { seed, sector, side, by, base, size, kind, posts: drawnFor(base, seed, raided), ship, loadout, invincible }, sim = baseSim({ ...o, above }), hand = h && { ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, below = h ? defender(hand, seed, stays, { guards, takes }) : controls, up = h ? skyDefender(hand, seed) : controls;

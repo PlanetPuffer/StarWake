@@ -7,7 +7,7 @@ import { podsFor } from '../src/sim/baseattack.js';
 import { BELLS_MOST, POD_LANDS, POD_TIME, placeFor } from '../src/sim/basepods.js';
 import { openAt } from '../src/sim/basevehicles.js';
 import { DT, controls } from './simkit.js';
-import { BASES, baseSim } from './basefightkit.js';
+import { BASES, baseSim, withPosts } from './basefightkit.js';
 
 const raid = (o = {}) => baseSim({ by: 'bloom', size: 'raid', base: BASES.start, sector: 8, ...o });
 /** `sim` flown till `done(fight)`, or `most` s; what was told of its pods. */
@@ -38,7 +38,8 @@ test('a pod comes down beside a way, on open ground outside the wall, off every 
 });
 
 test('a raid is six pods in two waves, each wave on as many sides as it has pods, both on all five; four soldiers in one, six from sector 8', () => {
-  assert.deepEqual([5, 8].map((s) => [podsFor(s, 'raid').each, podsFor(s, 'raid').waves.map((w) => w.length)]), [[4, [3, 3]], [6, [3, 3]]]);
+  const of = (s) => podsFor(s, 'raid', createRng(1));
+  assert.deepEqual([5, 8].map((s) => [of(s).each, of(s).waves.map((w) => w.length)]), [[4, [3, 3]], [6, [3, 3]]]);
   for (let seed = 1; seed <= 6; seed++) {
     const sim = raid({ seed });
     until(sim, (f) => f.landings.length === 6, 140, quiet);
@@ -93,8 +94,51 @@ test('a pod that comes down on you hurts you, and nobody a little way off', () =
   }
 });
 
-test('never more soldiers on the ground than there is room for', () => {
-  assert.ok(podsFor(12, 'raid').waves.flat().length * podsFor(12, 'raid').each <= BELLS_MOST);
+test('the pods of a wave let go one after another, unevenly, and no two waves alike', () => {
+  const sim = raid({ seed: 4 }), sent = [];
+  until(sim, (f) => { while (sent.length < f.landings.length) sent.push(sim.time); return sent.length === 6; }, 140, quiet);
+  const gaps = [1, 2, 4, 5].map((i) => sent[i] - sent[i - 1]);
+  assert.ok(gaps.every((g) => g > 0.6 && g < 2.6), `${gaps}`);
+  assert.equal(new Set(gaps.map((g) => g.toFixed(1))).size > 2, true, `${gaps}`);
+});
+
+test('no pod is sent whose soldiers would be more than there is room for', () => {
+  const landed = (crowd) => {
+    const sim = raid({ seed: 1 });
+    until(sim, (f) => f.vehicles.length === 18, 90, quiet);
+    const force = sim.baseFight.vehicles, more = crowd ? Array(BELLS_MOST - 6 - force.length + 1).fill(force[0]) : [];
+    force.push(...more);
+    for (let i = 0; i < 80 / DT; i++) { quiet(sim); sim.step(DT, controls(sim)); sim.drainEvents(); }
+    return sim.baseFight.landings.length;
+  };
+  assert.deepEqual([landed(false), landed(true)], [6, 3]);
+});
+
+test('one that comes down on a dome of the base bursts on it with all in it, and hurts it: it does not break it', () => {
+  const sim = raid({ base: BASES.full, seed: 2 }), [dome] = sim.domes;
+  until(sim, (f) => f.landings[0]?.phase === 'falls', 60, quiet);
+  const [k] = sim.baseFight.landings, had = dome.strain;
+  dome.center.set(k.spot.x, dome.center.y, k.spot.z);
+  until(sim, () => k.phase !== 'falls', 6, quiet);
+  assert.deepEqual([k.phase, k.inside, k.lost, k.pack, k.ship.alive, dome.up], ['broken', 0, 6, null, false, true]);
+  assert.ok(dome.strain > had);
+});
+
+test('stunned it drills no further; shot apart so, what is left of it goes in its time', () => {
+  const sim = raid({ seed: 1 });
+  until(sim, (f) => f.landings[0]?.phase === 'drills', 60, quiet);
+  const [k] = sim.baseFight.landings, hold = (s) => { quiet(s); if (k.ship.alive) k.ship.stun = 5; };
+  for (let i = 0; i < (POD_TIME.drills + 1) / DT; i++) { hold(sim); sim.step(DT, controls(sim)); }
+  assert.equal(k.phase, 'drills');
+  kill(sim, k.ship);
+  until(sim, () => k.phase === 'broken', 2);
+  until(sim, () => k.phase === 'gone', POD_TIME.shell + 2, quiet);
+});
+
+test('outposts are not gone for: a base that has them has the same raid', () => {
+  const sim = raid({ base: withPosts(BASES.small, ['west', 'north']), posts: ['west', 'north'], seed: 1 });
+  until(sim, (f) => f.landings.length === 6, 140);
+  assert.ok(sim.enemies.every((e) => !e.raid?.far));
 });
 
 test('the raid is flown the same again from its seed', () => {
