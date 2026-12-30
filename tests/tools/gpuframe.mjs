@@ -133,7 +133,7 @@ const compare = (tab, a, b) => tab.evaluate(async ([a, b]) => {
   return { mean: sum / n / 3, max, over2: over2 / n * 100, over8: over8 / n * 100, url: canvas.toDataURL('image/png') };
 }, [a, b]);
 
-const NEARING = 1, SEEN = 0.01; // the step; and the % of the pixels a change of drawing may be of, past what every step has (the far sky goes with the eye)
+const NEARING = 1, SEEN = 0.01; // the step; and the % of the pixels a change of drawing may be of, past what the steps about it have (the far sky goes with the eye)
 /** The eye taken on `n` steps of `step` units, from `from` past where the scene stands: how much of the picture each changes by how things are drawn alone, in % of its pixels; `kept`: the last step's two pictures instead. */
 const nearing = (tab, quality, from, n, step, kept = false) => tab.evaluate(([quality, from, n, step, kept]) => {
   const { gfx, view } = starwake, { position, quaternion } = gfx.camera, { domElement } = gfx.renderer; // the eye alone: a redraw leaves it where it is put
@@ -207,7 +207,7 @@ try {
       if (o.nearing) for (const { name, tab } of tabs) {
         const changed = [], part = 25;
         for (let at = 0; at < o.nearing; at += part * NEARING) changed.push(...await on('nearing', nearing(tab, o.quality[0], at, part, NEARING)));
-        const every = [...changed].sort((a, b) => a - b)[changed.length >> 1], seen = changed.map((share, i) => ({ at: i * NEARING, share: share - every })).filter(({ share }) => share > SEEN).sort((a, b) => b.share - a.share);
+        const about = (i) => changed.slice(Math.max(0, i - 6), i + 7).sort((a, b) => a - b), seen = changed.map((share, i) => ({ at: i * NEARING, share: share - about(i)[about(i).length >> 1] })).filter(({ share }) => share > SEEN).sort((a, b) => b.share - a.share);
         console.log(`${scene.padEnd(10)} ${name}, ${o.nearing} units on: ${seen.length} steps change how a thing is drawn${seen.slice(0, 6).map(({ at, share }) => `; at ${at}, ${share.toFixed(3)}% of the picture`).join('')}`);
         if (o.shots) for (const { at } of seen.slice(0, 2)) (await on('nearing', nearing(tab, o.quality[0], at, 1, NEARING, true))).forEach((url, k) => save(`${scene}-${name}-${at}-${k ? 'after' : 'before'}.png`, url));
       }

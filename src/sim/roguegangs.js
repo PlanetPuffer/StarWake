@@ -154,9 +154,9 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
     p.pos.copy(s.flight.position).addScaledVector(_b.set(0, -1, 0).applyQuaternion(s.flight.quaternion), p.held.down);
   }
   const nose = (s, into) => into.set(0, 0, -s.radius * 0.95).applyQuaternion(s.flight.quaternion).add(s.flight.position);
-  /** Whether `s` is still of gang `g`: alive, and not taken over (one a rider has turned flies and fires as its new side does). */
-  const of = (g, s) => s.alive && (g.state === 'work' || s.gang === g);
-  const alive = (g) => g.ships.some((s) => of(g, s));
+  /** Whether `s` works for its gang now: alive, and not taken over. One a rider has turned flies and fires as its new side does until it is let go. */
+  const of = (s) => s.alive && s.side === 'rogue' && !s.friendly;
+  const alive = (g) => g.ships.some(of);
   const fights = (g) => g.state === 'fight' && alive(g);
   const falling = []; // plates let go, still under way
   const letGo = (p, s) => {
@@ -232,8 +232,8 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
     cutters(g) { if (!crews.some(fights)) g.state = 'fight'; },
     tugs(g) { if ((sim.waveIndex !== g.wave || g.since > REJOINS) && !crews.some(fights)) g.state = 'fight'; },
     /** Aboard the hauler, or, with it gone, away by themselves. */
-    carriers(g) { for (const s of g.ships) if (of(g, s) && s.flight.position.distanceTo(goalOf(s)) < (big.ships[0].alive ? 34 : GONE)) { s.alive = false; leave(s, !big.ships[0].alive); } },
-    hauler(g) { const [s] = g.ships; if (of(g, s) && s.flight.position.distanceTo(out) < GONE) { s.alive = false; leave(s); say('The hauler is away with its load.'); } },
+    carriers(g) { for (const s of g.ships) if (of(s) && s.flight.position.distanceTo(goalOf(s)) < (big.ships[0].alive ? 34 : GONE)) { s.alive = false; leave(s, !big.ships[0].alive); } },
+    hauler(g) { const [s] = g.ships; if (of(s) && s.flight.position.distanceTo(out) < GONE) { s.alive = false; leave(s); say('The hauler is away with its load.'); } },
   };
   const goalOf = (s) => (s.gang.kind === 'hauler' ? out : s.gang.kind === 'carriers' ? (big.ships[0].alive ? big.ships[0].flight.position : out) : behind());
 
@@ -241,7 +241,7 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
   function burn(s, beam, dt) {
     beam.t -= dt;
     beam.on = false;
-    if (!s.alive || !s.gang || s.stun > 0 || arriving(s) || (beam.burning && beam.t <= 0)) {
+    if (!of(s) || s.stun > 0 || arriving(s) || (beam.burning && beam.t <= 0)) {
       if (beam.burning) { beam.burning = false; beam.t = CUTTER.rests; }
       return;
     }
@@ -305,13 +305,14 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
       for (const g of crews) {
         if (g.state === 'work') { WORK[g.kind](g, dt); continue; }
         g.since += dt;
-        for (const s of g.ships) if (s.gang && (s.side !== 'rogue' || s.friendly)) s.gang = undefined;
         if (g.state === 'runs') RUNS[g.kind](g);
         if (g.jobs) g.ships.forEach((s, i) => { if (g.state === 'fight') burn(s, g.jobs[i].beam, dt); });
       }
     },
+    /** Whether `s` keeps out of the fight, and holds its fire. */
+    shuns: (s) => s.gang?.state === 'runs' && of(s),
     /** What `s`, one of a gang you have stirred, flies by, or null: as any rogue does. */
-    controls: (s) => (s.gang?.state === 'runs' && s.alive ? flyFor(s, goalOf(s)) : null),
+    controls: (s) => (gangs.shuns(s) ? flyFor(s, goalOf(s)) : null),
     /** Whether one of them stops your own bolt `b` before `stop` of its step; a bolt of anybody else's passes them by. */
     takeBolt(b, stop) {
       const m = met(b.prev, b.pos, b.radius);

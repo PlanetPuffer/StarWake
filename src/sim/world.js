@@ -13789,7 +13789,7 @@ export function createSim({
       else firePrimary(shot);
     }
     crew.forEach((e, i) => {
-      const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = !e.disarmed && e.gang?.state !== 'runs' && (aiGuns(e, sim, dt) ?? c.fire);
+      const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = !e.disarmed && !(e.gang && sim.gangs.shuns(e)) && (aiGuns(e, sim, dt) ?? c.fire);
       if (kit?.glint > 0 && (e.stun > 0 || !(visible(sim, e) || e.star?.guess))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible), unless it is the Starwake, which fires on where you were bound
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, gun); // a rail slug, its glint over
       if (trigger(e, fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt * (e.ai?.haste ?? 1))) { // a rail's next glint waits for its slug

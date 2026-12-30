@@ -267,7 +267,7 @@ test('a blast that stirs a gang hurts its ships once, and a tank you set off by 
   assert.equal(g.state, 'fight');
 });
 
-test('one taken over is of the gang no more: it burns nobody of yours, flees no more and holds up no other gang', () => {
+test('one taken over works for its gang no more until it is let go: it burns nobody of yours and holds up no other gang', () => {
   const sim = space(), g = gang(sim, 'cutters'), [s] = g.ships;
   sim.invincible = true;
   sim.gangs.stir('cutters');
@@ -275,13 +275,21 @@ test('one taken over is of the gang no more: it burns nobody of yours, flees no 
   const next = sim.gangs.crews.find((c) => c.kind === 'cutters' && c.state === 'runs');
   for (const x of g.ships) { x.side = 'compact'; x.friendly = true; }
   fly(sim, 0.1, away);
-  assert.ok(g.ships.every((x) => x.alive && !x.gang) && next.state === 'fight');
+  assert.ok(g.ships.every((x) => x.alive) && next.state === 'fight');
   for (let i = 0; i < 60; i++) {
     s.flight.position.set(0, 0, 50);
     s.flight.quaternion.set(0, 0, 0, 1);
     fly(sim, DT, away);
     assert.ok(!g.jobs[0].beam.on);
   }
+  const [hauler] = gang(sim, 'hauler').ships;
+  sim.gangs.stir('hauler');
+  hauler.side = 'compact';
+  fly(sim, 5, away);
+  assert.ok(!sim.gangs.shuns(hauler));
+  hauler.side = 'rogue';
+  fly(sim, 60, away);
+  assert.ok(!hauler.alive, 'let go, it goes on its way out');
 });
 
 test('with the hauler gone the carriers take their plates back to the cut and wait there', () => {
