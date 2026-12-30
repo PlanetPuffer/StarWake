@@ -50,6 +50,7 @@ import { BURN, COVER, FIRES, PAYS, SIEGE, TOUGH, leadsLast } from '../src/sim/cr
 import { PACK as BORNE_PACK } from '../src/sim/crescentbrood.js';
 import { CHARGE } from '../src/sim/crescentcharge.js';
 import { THORN, THORN_TELL } from '../src/sim/crescentthorns.js';
+import { GUNNER, SHUTTER, STRIKER } from '../src/sim/bloomflyers.js';
 import { THORNS } from '../src/gen/warships/crescent.js';
 import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
 import { REGROW_TOUGH, ROOT } from '../src/sim/hiveark.js';
@@ -437,6 +438,12 @@ const CRESCENT_PARTS = (kind) => CRESCENT_PLAN.parts.filter((p) => p.kind === ki
 export const TWINS_BEAR = Object.freeze({ vigil: 2, bombard: 3.6 });
 /** Of the harm an average pilot does the ships of a Vigil's wave, the share done to one under a lamp (tools/crescentfight.mjs --taken), and so how much more work they are. */
 const UNDER_LAMPS = 0.55, COVERED = 1 + UNDER_LAMPS * (1 / COVER.takes - 1);
+/** The share of its time a gunner's guns fire: all but one breath a round. */
+const GUNNER_FIRES = 1 - GUNNER.breath / (GUNNER.turn * GUNNER.runs + GUNNER.breath);
+/** Seconds a shutter takes to fill, by your fire or its friends' (12 s by theirs alone: tests/bloomflyers.test.js). */
+const SHUTTER_FILLS = 10;
+/** How many times its hull a shutter costs a first gun, for what its plates keep: the mean of the nine in tests/bloomflyers.test.js, by a gunner's times. */
+const SHUTTER_PLATES = 3.7;
 const VIGIL_LAMPS = VIGIL.parts.filter((p) => p.vital).length;
 /** A dart's break-off and a strafer's attack run, as the model takes them: each ends early most times (see ai.js). */
 const DART_BREAK = 4;  // up to BREAK_TIME 8, most end once it is out past its range
@@ -467,6 +474,9 @@ export const THREAT = Object.freeze({
   needlefin: at(FIN_NIP, SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN, 'contact'),      // one fin's nip on each of its shoal's runs
   veilwing: at(RAKE_DAMAGE, VEIL_EVERY + VEIL_TELL + RAKE_TIME, 'contact'),     // a rake a pass
   barbshell: at(BARB_COUNT * BARB_DAMAGE, SHELL_EVERY + SHELL_TELL + SHELL_OPEN, 'barb'), // a volley each time it opens
+  striker: at(STRIKER.damage, STRIKER.line + mid(STRIKER.rest), 'blast'),       // a shot that goes off beside you, a line and a rest
+  gunner: at(ROLE_STATS.gunner.boltDamage * GUNNER_FIRES, ROLE_STATS.gunner.fireInterval, 'bolt'), // its guns in turn, but for its breath
+  shutter: at(SHUTTER.bolts * SHUTTER.damage, SHUTTER_FILLS + SHUTTER.runs / 2 + SHUTTER.opens + SHUTTER.bare + SHUTTER.shuts, 'blast'), // all it threw, once it is filled and has come near
   mimic: at(BITE_DAMAGE, MIMIC_GAP + LUNGE_TIME, 'contact'),                    // a bite a lunge
   // Aims its spine's lance, then rests. Its ward adds no work: the model's pilot kills the Aegis (or its ring) first,
   // so the ships it shelters take what they always did.
@@ -569,7 +579,7 @@ const SECOND_KINDS = Object.freeze({ sporepod: SPORES });
 /** `kind`'s multiplier on `layer` (see matchups.js multiplier), SPORES as the spore cloud deals it. */
 const layerMul = (kind, layer) => (kind === SPORES ? multiplier(sporeKind(layer === 'shield'), layer) : multiplier(kind, layer));
 /** The roles whose attacks are projectiles, which a refractor turns back: bolts (a Reaver's and a Tether's too), a scavenger's spew and barbs. */
-const BOLT_ROLES = new Set(['linewinch', 'lampgun', 'breech', 'dropship', 'flak', 'dart', 'skimmer', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver', 'tether']);
+const BOLT_ROLES = new Set(['linewinch', 'lampgun', 'breech', 'dropship', 'flak', 'dart', 'skimmer', 'gunner', 'shutter', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver', 'tether']);
 /** The roles whose attacks are missiles and mines, which Needles shoot down and a barrier stops. */
 const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
 
@@ -1064,7 +1074,7 @@ const buildOf = (role, side = null, host = null) => (host ? fusionStats(role, ho
  */
 const soak = (role, tough, kind, side = null, host = null, env = null, edge = 1, own = null) => {
   const { shield, flesh, class: cls, ...build } = buildOf(role, side, host), hull = own ?? build.hull;
-  const plated = 1 - (ROLE_STATS[role].plating?.cover ?? 0) * platesIn(env); // a Reaver's plates (see REAVER_PLATES)
+  const plated = role === 'shutter' ? 1 / SHUTTER_PLATES : 1 - (ROLE_STATS[role].plating?.cover ?? 0) * platesIn(env); // a Reaver's plates (see REAVER_PLATES)
   return (tough * (shield / (layerMul(kind, 'shield') * edge) + flesh / layerMul(kind, 'creature') + hull / layerMul(kind, cls))) / plated; // edge: your hits on a shield (the Bloom's, see sides.js)
 };
 
@@ -1100,7 +1110,7 @@ const AREA = new Set(['jelly']);
  */
 function shipsOf(g) {
   if (g.wake) return [[g.role, g.count, false]]; // a woken wreck rises alone, plain
-  if (g.role === 'crescent') return [['linewinch', CRESCENT_PARTS('winch'), false], ['skimmer', BORNE_PACK.alive, false]]; // what breaks it soonest, and a pack of its own beside it (the rest of what it bears: see groupCost)
+  if (g.role === 'crescent') return [['linewinch', CRESCENT_PARTS('winch'), false], ['skimmer', BORNE_PACK.alive - 1, false], ['gunner', 1, false]]; // what breaks it soonest, and a pack of its own beside it, a gunner or a striker its last (the rest of what it bears: see groupCost)
   if (g.role === 'vigil') return [['lampgun', VIGIL_LAMPS, false]];
   if (g.role === 'bombard') return [['breech', 1, false], ['recoilram', 2, false]];
   const ships = g.role === 'needlefin' ? [['needlefin', SHOAL_SIZE, false]] : [[g.role, g.count, g.elite === true]];
@@ -1141,7 +1151,7 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     if (ORDNANCE_ROLES.has(role)) ordnance += dps;
     if (QUARRY_ROLES.includes(role)) quarry += dps;
   }
-  if (g.role === 'crescent') work += (BORNE - 1) * BORNE_PACK.pack * soak('skimmer', hullOf(false), kind, 'bloom', null, env, edge);
+  if (g.role === 'crescent') work += ((BORNE - 1) * BORNE_PACK.pack - 1) * soak('skimmer', hullOf(false), kind, 'bloom', null, env, edge) + soak('striker', hullOf(false), kind, 'bloom', null, env, edge); // (one flyer at a time: the gunner stands in shipsOf)
   return { soak: work, threat, byKind, bolts, ordnance, quarry, ridden, slots: g.wake ? g.count : slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
 }
 
