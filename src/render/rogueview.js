@@ -51,7 +51,7 @@ uniform vec3 uSunWay;
 uniform float uFine;
 ${VOLUME_GLSL}
 ${HELD_GLSL}
-const vec3 SUN = vec3(1.4, 1.37, 1.34), OVER = vec3(0.18, 0.2, 0.28), UNDER = vec3(0.34, 0.46, 0.62); // the sun, the sky above and the bright world below
+const vec3 SUN = vec3(1.4, 1.37, 1.34), OVER = vec3(0.24, 0.24, 0.28), UNDER = vec3(0.36, 0.45, 0.57); // the sun, the sky above and the bright world below
 vec3 keel(float h) { return h < 0.6 ? vec3(0.42, 0.075, 0.06) : h < 0.8 ? vec3(0.04, 0.27, 0.23) : vec3(0.05, 0.09, 0.2); }
 void main() {
   vec3 own = vOwn + vSeed * 370.0, face = normalize(vFace) * (gl_FrontFacing ? 1.0 : -1.0), w = abs(vWay), g = own / vFin.z, dx = dFdx(g), dy = dFdy(g);

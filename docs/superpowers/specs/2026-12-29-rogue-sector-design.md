@@ -83,14 +83,22 @@ The owner's words, in order: "The space should just be littered space. I don't w
 
 ## Built
 
-### PR 1, the space (branch `rogue-sector`; the layout, the solids and the fights are in, its look is not yet)
+### PR 1, the space (branch `rogue-sector`)
 
 - **Tab+Home** makes this sector the rogues' space, laid out anew each time. No seed deals it: `ROGUE_SPACE` is none of `ENVIRONMENTS`.
 - `src/gen/roguespace.js` lays it out: the lane first, then the ships beside it, a layout with a fault thrown away (about one in six; 5 ms a layout). `src/gen/roguehull.js` says where each hull has plating, frames and decks; `src/gen/roguesolids.js` reads the solids off it, and the drawing is to read the same.
 - **250 open** is measured from plate to plate, not from line to line, and the same across the lane.
-- **Hidden from two sides at most:** a ring's back and keel have had their plates taken, only the frames left, so inside one you can be shot from above and below and from both ends. What is shut (a bow, an engine block) stands 120 to 150 off the ring beside it, for the same reason and for room to turn out; the mockup had them nearer.
-- **The mockup's three lone wrecks are left out:** section 2 says no great piece lies alone.
+- **Fuller than first laid out:** five ships come apart, not four (the fifth on the side you came from), 27 or 28 great pieces to the picture's 21, a line's rings and frames 30 to 42 apart. Of the view from your seat the pieces cover some 22 in the hundred, as the approved picture's do from the same place (23).
+- **Hidden from two sides at most:** a ring's back and keel have had their plates taken, only the frames left, so inside one you can be shot from above and below and from both ends. What is shut (a bow, an engine block) stands 120 to 150 off a plated ring, for the same reason and for room to turn out; beside bare frames, which hide nobody, 44 to 56, so most ships have frames there.
+- **The mockup's three lone wrecks are left out:** section 2 says no great piece lies alone. More frames, plates and a fifth ship fill their places.
 - **Within the arena:** the mockup's two far ships lay past its edge (1600), so both lie nearer in. The thick one ahead lies over or under your lane, not across it.
 - A loose thing is a box (`box` on its rock), as tough as a rock half as big; shot apart it leaves nothing. A tank's blast (75 across, 70 at its middle) hurts everyone near, your wing too, and sets off the next. A missile of either side breaks one.
 - The great pieces' spheres, some 2,500, are laid in the obstacle grid once for good (`fix`), not with every rock that breaks.
 - `litter.work` holds the places for the gangs (PR 2): a cut on each ship and a berth beside the great wreck.
+- **Great hulls keep clear:** a capital, a cruiser and a boss are placed clear of every great piece (the ball round each counts as a planet does), and a capital and a cruiser stay clear. A boss flies as among a wreck field's hulks and may graze one, 12 deep at most in the runs watched.
+- **The drawing** is `src/gen/shipkit/litter.js`, off the same hulls as the solids; `src/render/rogueview.js` draws it, `src/render/roguesky.js` the sky. One paint for all of it, lit by the sun and the world below and by no light of the scene's; the sun's shadows a depth picture drawn once (2048 square), the great pieces' only: a loose thing may be gone the next moment.
+- **One world under every rogue space**, the approved picture's: it is the shore's own.
+- **What is bright is held under what glows:** a wall in the sun and a cloud reach 0.7, the bloom begins at 0.72, so only shots and engines glow.
+- **No volume of light yet:** it held the gangs' lamps, which are PR 2's, and how open a place is to the sky. *(Ruling)* **Low does not halve the scrap:** every piece of it is solid here, so one left undrawn would be hit unseen. On Low the shadows and the fine rust are off.
+- **Measured** (M2 Pro, `gpuframe`, a full wave, your squadron and their shots; best of three, load 5 to 7): from your seat 4.8 ms, in a thick place 4.9, from afar 4.9; Low 1.2 to 1.3. A wreck field in the same minutes 4.6 and 0.9.
+- **Loading:** the shapes and the litter 180 ms the first time in a page and 1 after, in steps, the longest 26 ms; the layout 6 ms (30 at most over 150 seeds). Five jumps, four of them into it: no frame late on arrival, one lost of all of them, as its card is picked.
