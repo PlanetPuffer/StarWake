@@ -71,7 +71,6 @@ export const SCENES = {
       for (const k of crossing().slice(1)) k.ship.dmg.hull = k.ship.dmg.hullMax = 1e6;
       tough(pod.ship, 1.5);
       last = pod.ship.flight.position.clone();
-      way = null;
       say('Shoot a pod and its shell comes apart');
       mark = null;
     },
@@ -132,8 +131,10 @@ export const SCENES = {
     seconds: 9, cut: true, rigid: true, fov: 46,
     set: () => {
       raid('ground'); keep();
-      until(() => fight.fliers.some((e) => e.alive && e.raid && e.role === 'striker'), 200);
-      mark = fight.fliers.find((e) => e.alive && e.raid && e.role === 'striker');
+      // One sent at the guns: of a raid's jobs, the Bloom's even ones.
+      const after = (e) => e.alive && e.raid && !e.raid.far && e.raid.job % 2 === 0 && e.role === 'striker';
+      until(() => fight.fliers.some(after), 300);
+      mark = fight.fliers.find(after);
       tough(mark, 30);
       const guns = fight.guns.guns.map((g) => g.ship).filter((s) => s.alive);
       gun = guns.reduce((a, b) => (a.flight.position.distanceTo(mark.flight.position) < b.flight.position.distanceTo(mark.flight.position) ? a : b));
