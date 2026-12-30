@@ -1,0 +1,83 @@
+// How a ship that flies itself finds its way round the great pieces of a dead ship that lie about the rogues' space (gen/roguespace.js) and
+// the hulls on their shore (gen/shore.js). Its own mind (ai.js, wing.js) makes straight for what it is after and is pushed off a wall
+// only as it is about to hit it: with a plate square between the two, the one undoes the other, and it hangs there shooting into the
+// plate. So its controls pass through here: while something that never breaks stands between it and its mark it is led the
+// clear way that turns least from there, holds its fire, and has its own controls back as soon as it can see its mark again.
+import { Vector3 } from 'three';
+import { ROLE_STATS, dormant, steerToward } from './ai.js';
+import { reachesSphere } from './collision.js';
+import { forwardOf } from './flight.js';
+import { after } from './wreckguide.js';
+
+const LOOK = 0.25;            // one looks again this often (s)
+const SEES = 900;             // …this far at most
+const SPARE = 6;              // a way is clear with this much to spare beyond the ship's own size
+const FAR = [260, 130, 60];   // the first of these for which any way is clear is how far ahead it is asked to be
+const GROUND = 22;            // a way ends no nearer the ground than this
+const TURNS = [0.35, 0.7, 1.05, 1.4, 1.9], ROUND = 8; // the ways tried: so far off the straight one, in so many directions about it
+const KEEPS = 0.45;           // the way it is on counts as this much less of a turn, or it would dither before a wall's middle
+const LEAVING = 0.35;         // one flying off this fast (of its best) with its mark behind it is breaking off, and left to
+const PACE = 0.7;             // led, it flies at least this fast (of its best)
+
+/** Whether something of `solids` (a spatial grid: collision.js) that never breaks stands within `pad` of the line `from` to `to`. */
+export function hidden(solids, from, to, pad = 0, near = []) {
+  near.length = 0;
+  return solids.queryLine(from, to, near).some((o) => o.hp === Infinity && !o.box && reachesSphere(from, to, o.pos, o.radius + pad));
+}
+
+/** The guide among `solids`, over `land(x, z)`, the ground's height (null: there is none). */
+export function createGreatGuide(solids, land = null) {
+  const _to = new Vector3(), _end = new Vector3(), _way = new Vector3(), _a = new Vector3(), _b = new Vector3(), near = [];
+
+  /** The clear way from `p` nearest to `to` (a direction), for a ship `pad` big already flying `on` (or null): into `out`; whether there is one. */
+  function wayRound(p, to, pad, on, out) {
+    _a.set(0, 1, 0).cross(to);
+    if (_a.lengthSq() < 1e-4) _a.set(1, 0, 0);
+    _a.normalize();
+    _b.crossVectors(to, _a);
+    for (const far of FAR) {
+      let best = Infinity;
+      const tries = (way, cost) => {
+        if (cost >= best) return;
+        _end.copy(p).addScaledVector(way, far);
+        if ((land && _end.y < land(_end.x, _end.z) + GROUND) || hidden(solids, p, _end, pad, near)) return;
+        best = cost;
+        out.copy(way);
+      };
+      if (on) tries(_way.copy(on), on.angleTo(to) - KEEPS);
+      for (const turn of TURNS) for (let k = 0; k < ROUND; k++) {
+        const a = (k / ROUND) * Math.PI * 2;
+        tries(_way.copy(to).multiplyScalar(Math.cos(turn)).addScaledVector(_a, Math.sin(turn) * Math.cos(a)).addScaledVector(_b, Math.sin(turn) * Math.sin(a)), turn);
+      }
+      if (best < Infinity) return true;
+    }
+    return false;
+  }
+
+  return {
+    /** The controls `ship` flies by in place of `c`, its own. */
+    lead(ship, sim, c) {
+      if (ship.stun > 0 || ship.dock || ship.latch || ship.mount || ship.grounded || ship.lift || ship.satBerth || ship.gang || ROLE_STATS[ship.role]?.moored || dormant(ship)) return c;
+      const goal = after(ship, sim);
+      if (!goal) return c;
+      const f = ship.flight, p = f.position, led = (ship.round ??= { at: sim.time + ((ship.id ?? 0) % 5) * 0.05 - LOOK, seen: true, on: false, way: new Vector3() });
+      if (sim.time - led.at >= LOOK) {
+        led.at = sim.time;
+        _to.copy(goal).sub(p);
+        const far = _to.length();
+        _to.divideScalar(far || 1);
+        led.seen = far < 1 || !hidden(solids, p, _end.copy(p).addScaledVector(_to, Math.min(far, SEES)), 0, near);
+        const leaving = !led.on && f.velocity.dot(_to) < -LEAVING * f.velocity.length() && f.velocity.length() > LEAVING * (ship.params?.maxSpeed ?? 0);
+        led.on = !led.seen && !leaving && wayRound(p, _to, ship.radius + SPARE, led.on ? _way.copy(led.way).clone() : null, led.way);
+      }
+      if (led.seen) return c;
+      const out = { ...c, fire: c.fire && ship.mind?.foe === null, secondary: false };
+      if (!led.on) return out;
+      Object.assign(out, steerToward(f, led.way), { brake: false });
+      const best = ship.params?.maxSpeed ?? 0, straight = forwardOf(f.quaternion, _end).dot(led.way);
+      if (f.velocity.length() < PACE * best || straight < 0.5) out.throttle = straight < 0.2 ? 0 : 1;
+      out.boost = c.boost && !!ship.mind && straight > 0.95;
+      return out;
+    },
+  };
+}

@@ -4,7 +4,7 @@
 // guns go dead one after another. They may be shot off first, or left. Like any ground gun they are for you or one of your wing,
 // and none fires at whom a hull hides from it.
 import { arriving } from './hyperspace.js';
-import { reachesSphere } from './collision.js';
+import { hidden } from './greatguide.js';
 import { GUARD_FROM, STAND_INS } from '../gen/sites.js';
 
 /** The yards' reactors have this much hull between them, before the sector's own growth: about what an ordinary surface's targets have (see the world's targetKinds). */
@@ -26,12 +26,6 @@ export function dealGuns(count, sector, r) {
   return out;
 }
 
-/** Whether something of `solids` (a spatial grid: collision.js) that never breaks stands between `from` and `to`. */
-export function hidden(solids, from, to, near = []) {
-  near.length = 0;
-  return solids.queryLine(from, to, near).some((o) => o.hp === Infinity && reachesSphere(from, to, o.pos, o.radius));
-}
-
 /**
  * The yards of `plans` (gen/shore.js) at `sector`. `world`: `{ sim, solids, reactor(yard, hull), gun(role, seat, navy) (each stood there),
  * drop(ship) (one gone dead), emit, rng }`. `list`: `{ plan, e, guns, seats, hurt, down }` each: `e` its reactor, `seats` when
@@ -43,7 +37,7 @@ export function createYards({ sim, solids, reactor, gun, drop, emit, rng }, plan
     const yard = { plan, e: reactor(plan, REACTORS_HULL / plans.length), guns: dealt[i].map((role, k) => gun(role, plan.seats[k], plan.navy)), seats: plan.seats.map(() => Infinity), hurt: { by: -1, at: -Infinity }, down: Infinity };
     for (const g of [yard.e, ...yard.guns]) g.stoodOn = yard; // whoever hurts one of it has hurt the yard (worksguard.js hurtOn)
     yard.guns.forEach((g, k) => {
-      const mine = { yard, blind: true, look: k * (LOOKS / 4), hides: (from, to) => hidden(solids, from, to, near) };
+      const mine = { yard, blind: true, look: k * (LOOKS / 4), hides: (from, to) => hidden(solids, from, to, 0, near) };
       mine.inWay = mine.hides;
       g.field = mine;
     });

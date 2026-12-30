@@ -23,6 +23,7 @@ import { CLAW_HULL, clearField, createSnare, lighten, snapClaw, survivorsOf, tea
 import { SNARE_MOUNTS } from '../gen/snareplan.js';
 import { FIELD_ROOM, ballsOf, clearRound, layDeadShip } from './deadship.js';
 import { after, createWreckGuide } from './wreckguide.js';
+import { createGreatGuide, hidden } from './greatguide.js';
 import { INSIDE_REGEN, createWreckInside } from './wreckinside.js';
 import { ATTACK_WIN, BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf, CLIMB_MOST } from './flight.js';
@@ -234,7 +235,7 @@ import { LEVEL as WATCH_LEVEL, ROAD, STANDS, THORNS, TOUGH as WATCH_TOUGH, creat
 import { LAYS, SLUG, NAMES as GUARD, PILOT as OLD_GUARD, SHIP as GUARD_SHIP, createPost, kitAt, postTakes, postTurns, shipOf as guardShip } from './oldguard.js';
 import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
 import { createGangs } from './roguegangs.js';
-import { createYards, hidden } from './yards.js';
+import { createYards } from './yards.js';
 import { createShoreWaves } from './shorewaves.js';
 import { DRAWN_RADIUS, tankerSolids } from '../gen/shipkit/freighters.js';
 import { createWreckCrews } from './wreckcrews.js';
@@ -892,7 +893,8 @@ export function createSim({
   const starDuel = sector?.mix?.kind === STARWAKE && !sector.stage; // the last duel, in open dark (starwakefight.js)
   const lay = sector?.mix?.kind === 'standoff' && !sector.stage ? layStandoff(planned0) : null; // how the story's two warships lie, nose to nose (standoff.js)
   const deadShip = sector?.deadShip ? layDeadShip(seed, planned0) : null; // a dead ship adrift in it (see deadship.js)
-  const guide = deadShip && createWreckGuide(deadShip); // how ships find their way through it
+  const guide = deadShip && createWreckGuide(deadShip); // how ships find their way through it…
+  let round = null; // …and round the great pieces of one (see greatguide.js)
   const overhead = !surface && sector?.fight ? sector.fight : null; // an attack on your base fought in space, over it (see basespace.js)
   const plan = overhead ? overCairn(planned0) : trapped ? clearField(planned0) : deadShip ? clearRound(planned0, deadShip) : wounded ? clearOfHull(planned0) : lay ? clearOfShips(planned0, lay) : planned0;
   const raiders = plan.litter || surface?.biome === SHORE ? 'rogue' : given; // the rogues' space is theirs and so is the shore under it, whoever's the sector is
@@ -1029,6 +1031,7 @@ export function createSim({
     spheres: piece.spheres.map(({ pos, radius }) => ({ pos: new Vector3(...pos), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: piece })),
   }));
   for (const { spheres } of greatPieces) for (const s of spheres) obstacleGrid.fix(s, s.pos, s.radius);
+  if (greatPieces.length) round = createGreatGuide(obstacleGrid, terrain && ((x, z) => terrain.surfaceAt(x, z)));
   // …and the huts, cranes, boats and heaps about the shore's hulls, which nothing hurts.
   for (const whole of shore?.things ?? []) for (const { pos, radius } of whole.spheres) { const s = { pos: new Vector3(...pos), radius, hp: Infinity, hpMax: Infinity, alive: true, whole }; obstacleGrid.fix(s, s.pos, radius); }
   const towed = plan.litter && !terrain && greatPieces.length ? createRing(plan.litter.work.tow) : null; // …and the ring two of their tugs haul, under way
@@ -13754,6 +13757,7 @@ export function createSim({
       return w.erratic ? erraticControls(w.erratic, c, dt) : c; // a fused one flies as a fusion
     });
     if (guide) for (const [ships, theirs] of [[crew, enemyControls], [sim.wing, wingmenControls]]) ships.forEach((s, i) => { if (!arriving(s)) theirs[i] = guide.lead(s, after(s, sim), sim, theirs[i]); });
+    if (round) for (const [ships, theirs] of [[crew, enemyControls], [sim.wing, wingmenControls]]) ships.forEach((s, i) => { if (!arriving(s) && !s.taxi) theirs[i] = round.lead(s, sim, theirs[i]); });
     ward();
     waveCruisers.cover();
 

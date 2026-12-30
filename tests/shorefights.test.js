@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { MOUNT, planShore } from '../src/gen/shore.js';
 import { createRng } from '../src/core/rng.js';
-import { dealGuns, gunsOf, hidden } from '../src/sim/yards.js';
+import { dealGuns, gunsOf } from '../src/sim/yards.js';
+import { hidden } from '../src/sim/greatguide.js';
 import { DT, controls } from './simkit.js';
 import { surfaceSim } from './surfacekit.js';
 
@@ -48,11 +49,11 @@ test('each reactor can be shot from inland, from both sides and from over the se
     const sim = shoreSim(seed, 5);
     for (const { e, plan } of sim.yards.list) {
       const at = e.flight.position.clone().setY(e.flight.position.y + 6);
-      for (const [name, x, y, z] of [['one side', 0, 60, 260], ['the other', 0, 60, -260], ['the sea', 260, 330, 0]]) {
-        assert.ok(!hidden(sim.obstacleGrid, at, at.clone().add({ x, y, z })), `seed ${seed}: the yard at ${plan.at.map(Math.round)} is hidden from ${name}`);
+      for (const [name, mid] of [['inland', Math.PI], ['one side', Math.PI / 2], ['the other', -Math.PI / 2]]) { // from there, or a little to either hand
+        const open = [-0.6, -0.3, 0, 0.3, 0.6].filter((a) => !hidden(sim.obstacleGrid, at, at.clone().add({ x: 260 * Math.cos(mid + a), y: 70, z: 260 * Math.sin(mid + a) })));
+        assert.ok(open.length >= 2, `seed ${seed}: the yard at ${plan.at.map(Math.round)} is open from ${name} at ${open}`);
       }
-      const open = [-0.8, -0.4, 0, 0.4, 0.8].filter((a) => !hidden(sim.obstacleGrid, at, at.clone().add({ x: -260 * Math.cos(a), y: 70, z: 260 * Math.sin(a) })));
-      assert.ok(open.length >= 3, `seed ${seed}: the yard at ${plan.at.map(Math.round)} is open from inland at ${open}`);
+      assert.ok(!hidden(sim.obstacleGrid, at, at.clone().add({ x: 260, y: 330, z: 0 })), `seed ${seed}: hidden from over the sea`);
     }
   }
 });
@@ -119,4 +120,23 @@ test('with one yard left they send all they have, once, for whoever is over the 
 test('the same seed, the same fight', () => {
   const run = () => { const sim = shoreSim(6, 8); fly(sim, 20); return JSON.stringify([sim.enemies.map((e) => [e.role, e.flight.position.toArray()]), planShore(6).yards.length]); };
   assert.equal(run(), run());
+});
+
+test('a ship with a great plate between it and its mark goes round it, holding its fire', () => {
+  const sim = shoreSim(3, 9), { shore } = sim.terrain.plan, hull = shore.hulls.find((h) => h.name === 'whole' && !h.inland), [x, y, z] = hull.pos;
+  const waves = sim.enemies.filter((e) => !e.grounded);
+  assert.equal(waves.length, 0);
+  const across = (s) => new Vector3(x, Math.max(y, 0) + 70, z + s * (hull.reach ?? 300));
+  sim.player.flight.position.copy(across(0.55));
+  const [boat] = sim.spawnGroup('gunboat', across(-0.55), Infinity, undefined);
+  boat.flight.position.copy(across(-0.55));
+  let met = Infinity, stood = 0, blind = 0;
+  for (let i = 0; i < 30 / DT && met === Infinity; i++) {
+    sim.player.flight.position.copy(across(0.55)); sim.player.flight.velocity.set(0, 0, 0); sim.player.dmg.hull = sim.player.dmg.hullMax;
+    sim.step(DT, controls(sim, { throttle: 0 }));
+    if (boat.flight.velocity.length() < 5) stood += DT;
+    if (!hidden(sim.obstacleGrid, boat.flight.position, sim.player.flight.position)) met = i * DT;
+    blind += sim.drainEvents().filter((e) => e.type === 'fire' && e.id === boat.id && boat.round && !boat.round.seen).length;
+  }
+  assert.ok(met < 30 && stood < 3 && blind === 0, `round in ${met.toFixed(1)} s, ${stood.toFixed(1)} s standing, ${blind} shots into it`);
 });

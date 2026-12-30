@@ -35,7 +35,10 @@ export function createShoreWaves({ sim, edge, hidden, room, packOf, ship, say, r
   /** Whether nobody sees one set out on `way`. */
   function unseen(way) {
     const you = sim.player.flight.position;
-    return way.points[0].distanceTo(you) > FAR || hidden(you, way.points[0]);
+    return way.points[0].distanceTo(you) > FAR || [[0, 0], [0, 1.5], [0, -1.5], [2, 0]].every(([d, side]) => { // the whole group, and as it first moves
+      on(way, d * APART, _p, _dir);
+      return hidden(you, _p.addScaledVector(_side.crossVectors(_dir, UP).normalize(), side * APART));
+    });
   }
   /** Who of you is over the sea: you first, else the nearest to `p` of your wing, or null. */
   function overSea(p) {
