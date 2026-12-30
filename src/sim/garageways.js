@@ -1,9 +1,9 @@
 // How the Garage's vehicles drive from where they are parked to their posts before the wall, and home again (the ground war's design, §13d): out of
 // its doors, off its lift or down its ramp, over the yard, out by the west gate and round outside the wall by the north. All of it is laid when it is
 // asked for, as poses a tenth of a second apart, so that a frame only looks one up. Pure: nothing here knows a fight; who asks says who goes and
-// against which side. render/base/driving.js drives the drawn ones by it, and tests/garageways.test.js holds it to what is drawn.
+// against which side. render/base/driving.js drives the drawn ones by it at peace, garagefight.js the ones that fight, and tests/garageways.test.js holds it to what is drawn.
 import { LANDINGS, LEVEL, WALL, gateAt, gateYaw, topAt } from '../gen/baseplan.js';
-import { FLOORS, GARAGE, GARAGE_GATE, HALL, LANDING, PAVED, RAMP, UPPER_LANE, garageAt, garageStands, hallEnd, liftAt, padAt, rampAt } from '../gen/garageplan.js';
+import { FLOORS, GARAGE, GARAGE_GATE, HALL, LANDING, PAVED, RAMP, UPPER_LANE, garageAt, garagePlaces, garageStands, hallEnd, liftAt, padAt, rampAt } from '../gen/garageplan.js';
 
 /** Units a second in the building, on its ramp, over the yard and outside the wall; radians a second where one turns on the spot; how fast they gather way and stop, and how hard they are thrown outward in a bend at most (units a second squared); and s the lift, and the gate's doors, take to move. */
 export const DRIVE = Object.freeze({ inside: 7, ramp: 9, yard: 14, road: 28, turn: 1.4, gathers: 6, stops: 7, bends: 20, lift: 3, gate: 2.5 });
@@ -14,7 +14,7 @@ const LIGHT = [6.45, 10.45, 9.85, 10.45, 10.45, 0], BODY = Object.freeze({ light
 const HEAVY = new Set(['shield', 'arcgun', 'greatrockets']);
 export const bodyOf = (id) => BODY[HEAVY.has(id) ? 'heavy' : id === 'tank' ? 'tank' : 'light'];
 const BORE = 0.4; // half a barrel's thickness
-const DT = 0.1, STEP = 0.5; // s between two poses kept; units between two points a way is laid by
+const DT = 0.1, STEP = 0.5, PIECE = 120; // s between two poses kept, units between two points a way is laid by, and how many poses are laid at a time
 
 // ---------- the ground they drive on ----------
 
@@ -70,9 +70,9 @@ function lined(points, back) {
 const NAMES = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'far', 'lift'], FIELDS = NAMES.length; // of a pose kept: its place, its yaw, pitch and roll, how far it has gone (its treads and fans), what it backed taken off, and the lift's height (1 up)
 /**
  * A way laid from `legs`, each `{ turn: yaw }`, `{ drive: points, back, high }` or `{ lift: to }` (the lift under it goes there), from pose `{ x, z, yaw, lift }`, for `body`: `{ lasts (s), at(t, out), gate: [from, to] (s it wants
- * the gate open for it), poses }`. `at` writes `{ x, y, z, yaw, pitch, roll, far, lift, going }`.
+ * the gate open for it), poses }`. `at` writes `{ x, y, z, yaw, pitch, roll, far, lift, going }`. It stops now and then on the way, as all of the longer work here does, for a fight to go on with a step later (see `atOnce`).
  */
-function lay(level, from, legs, body, shut = null) {
+function* lay(level, from, legs, body, shut = null) {
   const at = [], rest = {}; // the way as `{ t, x, z, yaw, far, lift, high, rides }`
   let t = 0, far = 0, { x, z, yaw, lift = 1 } = from, high = Boolean(legs.find((l) => l.drive)?.high);
   const put = (more = {}) => at.push({ t, x, z, yaw, far, lift, high, ...more });
@@ -101,7 +101,9 @@ function lay(level, from, legs, body, shut = null) {
   if (shut) for (const p of at) if (p.far > shut) p.lift = Math.min(1, (p.t - at.find((q) => q.far > shut).t) / DRIVE.lift); // (up again behind who has driven off it)
   const lasts = t, n = Math.ceil(lasts / DT) + 1, poses = new Float32Array((n + 1) * FIELDS), gate = [Infinity, -Infinity];
   let k = 0, last = at[0].yaw;
+  yield;
   for (let i = 0; i <= n; i++) {
+    if (i % PIECE === PIECE - 1) yield;
     const now = Math.min(lasts, i * DT);
     while (k < at.length - 2 && at[k + 1].t <= now) k++;
     const a = at[k], b = at[Math.min(k + 1, at.length - 1)], u = b.t > a.t ? Math.min(1, Math.max(0, (now - a.t) / (b.t - a.t))) : 1, px = mix(a.x, b.x, u), pz = mix(a.z, b.z, u);
@@ -208,18 +210,28 @@ export const offRoads = (x, z) => [YARD, OUT].reduce((least, way) => way.reduce(
 /** The corners of the road round from the gate up to `s`, there and on by `more`. */
 const roadTo = (s) => { const { i } = roundAt(s); return ROUND.slice(1, i + 1).map(([x, z]) => [x, z, 26, road]); };
 
-/** The way out of stand `stand` (garagePlaces) of the Garage at `level` to `post`, for vehicle `id`; and home from there. */
-export function wayOut(level, stand, post, id) {
+/** What `steps`, one of the generators here, comes to, all of it now. */
+export function atOnce(steps) { for (;;) { const { done, value } = steps.next(); if (done) return value; } }
+/** The way out of stand `stand` (garagePlaces) of the Garage at `level` to `post`, for vehicle `id`; and home from there. Each is laid piece by piece. */
+export function* wayOut(level, stand, post, id) {
   const { out } = byDoor(stand, HEAVY.has(id)), legs = out.map((l) => ({ ...l })), last = legs.at(-1), [x, , z] = stand.at, [px, pz] = garageAt([x, z]), foot = roundAt(post.s);
   last.drive = [...last.drive, gateBy(-6, 0, yard), gateBy(22, 0, yard), [...ROUND[0], 15, road], ...roadTo(post.s), [foot.x, foot.z, 14, road], [post.x, post.z, 0, road]];
   legs.push({ turn: post.yaw });
-  return lay(level, { x: px, z: pz, yaw: GARAGE.yaw + stand.turn, rides: stand.on === 'lift' }, legs, bodyOf(id), stand.on === 'lift' ? 34 : null);
+  return yield* lay(level, { x: px, z: pz, yaw: GARAGE.yaw + stand.turn, rides: stand.on === 'lift' }, legs, bodyOf(id), stand.on === 'lift' ? 34 : null);
 }
 /** It backs off its post onto the road round the wall, its nose the way home, and goes in by the gate. */
-export function wayHome(level, stand, post, id) {
+export function* wayHome(level, stand, post, id) {
   const { home } = byDoor(stand, HEAVY.has(id)), legs = home.map((l) => ({ ...l })), first = legs[0], foot = roundAt(post.s), past = roundAt(post.s + 24);
   first.drive = [...roadTo(post.s).toReversed(), [...ROUND[0], 15, road], gateBy(22, 0, yard), gateBy(-6, 0, yard), ...first.drive];
-  return lay(level, { x: post.x, z: post.z, yaw: post.yaw, lift: stand.on === 'lift' ? 0 : 1 }, [{ turn: post.out }, { drive: [[foot.x, foot.z, 14, yard], [past.x, past.z, 0, inside]], back: true }, ...legs], bodyOf(id));
+  return yield* lay(level, { x: post.x, z: post.z, yaw: post.yaw, lift: stand.on === 'lift' ? 0 : 1 }, [{ turn: post.out }, { drive: [[foot.x, foot.z, 14, yard], [past.x, past.z, 0, inside]], back: true }, ...legs], bodyOf(id));
+}
+
+/** From post `from` to post `to`, for another side of the base: back onto the road round the wall, along it, and out again. */
+export function* wayAlong(level, from, to, id) {
+  const on = to.s >= from.s, foot = roundAt(from.s), past = roundAt(from.s + (on ? -24 : 24)), end = roundAt(to.s), corners = ROUND.slice(1 + (on ? foot.i : end.i), 1 + (on ? end.i : foot.i)).map(([x, z]) => [x, z, 26, road]);
+  return yield* lay(level, from, [
+    { turn: from.out }, { drive: [[foot.x, foot.z, 14, yard], [past.x, past.z, 0, inside]], back: true }, { drive: [...(on ? corners : corners.toReversed()), [end.x, end.z, 14, road], [to.x, to.z, 0, road]] }, { turn: to.yaw },
+  ], bodyOf(id));
 }
 
 // ---------- who goes when ----------
@@ -231,7 +243,7 @@ function reach([half, front, back, nose, tail, barrel], yaw, nx, nz) {
   return along > 0 ? Math.max(Math.min(nose, wide + front * along), barrel * along + BORE) : Math.min(tail, wide - back * along);
 }
 /** Whether two bodies at poses `a` and `b` come within `gap` of each other, seen from above; two on different floors never do. */
-function touch(a, bodyA, b, bodyB, gap) {
+export function touch(a, bodyA, b, bodyB, gap) {
   const dx = b.x - a.x, dz = b.z - a.z, far = Math.max(bodyA[3], bodyA[5]) + Math.max(bodyB[3], bodyB[5]) + 1 + gap;
   if (dx * dx + dz * dz > far * far || Math.abs(a.y - b.y) > 8) return false;
   for (const yaw of [a.yaw, b.yaw]) for (let k = 0; k < 4; k++) {
@@ -241,10 +253,10 @@ function touch(a, bodyA, b, bodyB, gap) {
   return true;
 }
 const LOOK = 0.25, WAIT = 0.5, PATIENCE = 40, NEAR = 0.15, APART = 2.5; // s between two looks at whether two meet, and between two starts tried, and how long one waits before another is asked first; units one keeps off who stands, and off who drives
-/** Whether `run`, leaving at `t`, meets `other`, who has its start already, at any time. */
-function meets(run, t, other) {
+/** Whether `run`, leaving at `t`, meets `other`, who has its start already, at any time from `from` on. */
+export function meets(run, t, other, from = 0) {
   const end = Math.max(t + run.way.lasts, other.leaves + other.way.lasts);
-  for (let now = 0; now <= end; now += LOOK) {
+  for (let now = from; now <= end; now += LOOK) {
     run.way.at(now - t, _a); other.way.at(now - other.leaves, _b);
     if (touch(_a, run.body, _b, other.body, _a.going && _b.going ? APART : NEAR)) return true;
   }
@@ -254,17 +266,19 @@ function meets(run, t, other) {
 const blocked = (run, others) => { for (let now = 0; now < run.way.lasts; now += LOOK) { run.way.at(now, _a); if (others.some((o) => touch(_a, run.body, o.way.at(0, _b), o.body, NEAR))) return true; } return false; };
 /**
  * Gives each of `runs` (`{ way, body }`, those who may go first ahead) when it `leaves`, one after another as soon as it can without coming near any before it, the next always one whose way out nobody still standing is in; `stay`: those that stand
- * there all along; `sent(run, k)`, if given, sets a run's way for its being the `k`th to leave. Returns them in the order they leave. One nobody can let by does not go: `leaves` Infinity.
+ * there all along; `sent(run, k)`, a generator, if given, sets a run's way for its being the `k`th to leave. Returns them in the order they leave. One nobody can let by does not go: `leaves` Infinity.
+ * It stops after each piece of the work, as all that is laid here does, for a fight to go on with a step later (see `atOnce`).
  */
-function inTurn(runs, stay, sent = null) {
+function* inTurn(runs, stay, sent = null) {
   const left = [...runs], gone = [];
   let from = 0;
   while (left.length) {
     let run = null, t = from;
     for (const r of left) {
+      yield;
       if (blocked(r, [...left.filter((o) => o !== r), ...stay])) continue;
-      sent?.(r, gone.length);
-      for (t = from; t < from + PATIENCE && gone.some((g) => meets(r, t, g));) t += WAIT;
+      if (sent) yield* sent(r, gone.length);
+      for (t = from; t < from + PATIENCE && gone.some((g) => meets(r, t, g));) { t += WAIT; yield; }
       if (t < from + PATIENCE) { run = r; break; }
     }
     if (!run) { for (const r of left) r.leaves = Infinity; break; }
@@ -276,9 +290,13 @@ function inTurn(runs, stay, sent = null) {
   return [...gone, ...left];
 }
 /** `runs` home in an order that leaves each its way in: the last is one that comes by all the others where they stand by then, and so back from there. */
-function homeOrder(runs, stay) {
+function* homeOrder(runs, stay) {
   const left = [...runs], out = [], parked = (r) => ({ body: r.body, way: { at: (_, o) => r.way.at(r.way.lasts, o) } });
-  while (left.length) { const last = left.findLast((r) => !blocked(r, [...left.filter((o) => o !== r).map(parked), ...stay])) ?? left.at(-1); left.splice(left.indexOf(last), 1); out.unshift(last); }
+  while (left.length) {
+    let last = left.length - 1;
+    for (let k = last; k >= 0; k--) { yield; if (!blocked(left[k], [...left.filter((o) => o !== left[k]).map(parked), ...stay])) { last = k; break; } }
+    out.unshift(...left.splice(last, 1));
+  }
   return out;
 }
 /** The whole of a drive of `runs`: `{ runs, over (s, when the last is where it goes), at(i, t, out), lift(t) (1 up, as it stands before and after; for who comes home to it, it goes down as they set out), gate(t) (how far its leaves stand out: LEAF) }`, the gate `before` and `after`. */
@@ -307,19 +325,42 @@ export function parkedAt(level, stand, id) {
 const still = (level, { v, stand }) => { const pose = parkedAt(level, stand, v.id); return { body: bodyOf(v.id), way: { at: (_, out) => Object.assign(out, pose) } }; };
 /**
  * The alarm: all of `vehicles` (a base's as the scene has them, sim/base.js: `{ id, ready, hull, broken }`) that stand ready in the Garage at `level` drive out against the side `side` (baseplan.js LANDINGS), one after
- * another, the first out to the post nearest where the enemy drives. See `driven`; each of `runs` is `{ i, id, on, post, way, leaves, arrives }`, in the order they leave.
+ * another, the first out to the post nearest where the enemy drives. See `driven`; each of `runs` is `{ i, id, on, post, way, leaves, arrives }`, in the order they leave. `rollingOut`: the same laid piece by piece.
  */
-export function rollOut(level, vehicles, side) {
+export const rollOut = (level, vehicles, side) => atOnce(rollingOut(level, vehicles, side));
+export function* rollingOut(level, vehicles, side) {
   const all = standing(level, vehicles), go = all.filter((a) => a.goes).sort((a, b) => RANK[a.stand.on] - RANK[b.stand.on] || a.stand.at[0] - b.stand.at[0]);
-  const sent = (run, k) => { run.post = postFor(side, k, run.id); run.way = wayOut(level, run.stand, run.post, run.id); return run; };
-  const runs = go.map(({ v, i, stand }, k) => sent({ i, id: v.id, on: stand.on, stand, body: bodyOf(v.id) }, k));
-  return driven(inTurn(runs, all.filter((a) => !a.goes).map((a) => still(level, a)), sent), [0, LEAF.shut]);
+  const runs = [];
+  function* sent(run, k) { run.post = postFor(side, k, run.id); run.way = yield* wayOut(level, run.stand, run.post, run.id); return run; }
+  for (const [k, { v, i, stand }] of go.entries()) runs.push(yield* sent({ i, id: v.id, on: stand.on, stand, body: bodyOf(v.id) }, k));
+  return driven(yield* inTurn(runs, all.filter((a) => !a.goes).map((a) => still(level, a)), sent), [0, LEAF.shut]);
 }
-/** After it: those of `vehicles` (as it has left them) that live and drove `out` (rollOut's) come home and park where they stand in peace, the hurt by the lift. */
-export function rollHome(level, vehicles, out) {
-  const all = standing(level, vehicles), posts = new Map(out.runs.map((r) => [r.i, r.post])), goes = all.filter((a) => a.goes && posts.has(a.i));
-  const go = goes.sort((a, b) => RANK[b.stand.on] - RANK[a.stand.on] || b.stand.at[0] - a.stand.at[0]);
-  const runs = go.map(({ v, i, stand }) => ({ i, id: v.id, on: stand.on, post: posts.get(i), body: bodyOf(v.id), way: wayHome(level, stand, posts.get(i), v.id) }));
+/**
+ * After it: those of `vehicles` (as it has left them) that live and drove `out` (rollOut's) come home and park where they stand in peace, the hurt by the lift. `kept`: a Map of those that stand in the Garage already, by their
+ * place in the line, each on the stand it has now; whoever would park there takes that one's own, if it may, and else stays out.
+ */
+export const rollHome = (level, vehicles, out, kept) => atOnce(rollingHome(level, vehicles, out, kept));
+export function* rollingHome(level, vehicles, out, kept = new Map()) {
+  const all = standing(level, vehicles), posts = new Map(out.runs.map((r) => [r.i, r.post])), same = (a, b) => a.on === b.on && a.at[0] === b.at[0];
+  for (const [i, stand] of kept) {
+    const own = all.find((a) => a.i === i), there = all.find((a) => a !== own && !kept.has(a.i) && same(a.stand, stand));
+    if (there) { if (own && HEAVY.has(own.v.id) === HEAVY.has(there.v.id)) there.stand = own.stand; else posts.delete(there.i), all.splice(all.indexOf(there), 1); }
+    if (own) own.stand = stand;
+  }
+  const goes = all.filter((a) => a.goes && posts.has(a.i)), go = goes.sort((a, b) => RANK[b.stand.on] - RANK[a.stand.on] || b.stand.at[0] - a.stand.at[0]), runs = [];
+  for (const { v, i, stand } of go) { runs.push({ i, id: v.id, on: stand.on, stand, post: posts.get(i), body: bodyOf(v.id), way: yield* wayHome(level, stand, posts.get(i), v.id) }); }
   const stay = all.filter((a) => !posts.has(a.i)).map((a) => still(level, a));
-  return driven(inTurn(homeOrder(runs, stay), stay), [LEAF.shut, 0]);
+  return driven(yield* inTurn(yield* homeOrder(runs, stay), stay), [LEAF.shut, 0]);
 }
+/** Where one that comes home in a fight is mended, and drives out from again: the lift, then the pad beside it for a light one, then the stand `own` that it left. */
+export function mendingStands(level, id, own) {
+  const { heavy, light } = garagePlaces(level);
+  return HEAVY.has(id) ? [heavy.at(-1), own] : [light.at(-2), light.at(-1), own];
+}
+/** How vehicle `id` stands at post `post`: as parkedAt. */
+export function postedAt(level, post, id) {
+  const { x, z, yaw } = post;
+  return rests(level, x, z, yaw, bodyOf(id), false, { x, z, yaw });
+}
+/** …and `by` units nearer the wall than that, on the same line. */
+export const backOff = (level, post, id, by, out) => rests(level, out.x = post.x - Math.sin(post.out) * by, out.z = post.z - Math.cos(post.out) * by, out.yaw, bodyOf(id), false, out);
