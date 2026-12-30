@@ -1,27 +1,29 @@
-// Who comes with the dropships in the attack on your base (src/sim/baseroster.js): a variety of that navy's ships, each with something to do, and no more of them than there were.
+// Who comes with the dropships in the attack on your base (src/sim/baseroster.js): a variety of that navy's ships, each with something to do, by the clock they came by before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { QUARRY_ROLES } from '../src/sim/ai.js';
-import { drops, wavesOf } from '../src/sim/baseattack.js';
+import { SIZES, drops, wavesOf } from '../src/sim/baseattack.js';
 import { FLIERS_MOST, RAIDS } from '../src/sim/basefight.js';
-import { BESIDE, ESCORT, KINDS, createRoster, weightOf } from '../src/sim/baseroster.js';
-import { extraGroup, roleMix } from '../src/sim/run.js';
+import { BESIDE, ESCORT, KINDS, createRoster } from '../src/sim/baseroster.js';
+import { GLIDE_TIME } from '../src/sim/dropships.js';
+import { SOON, createFlierLots } from '../src/sim/groundfliers.js';
+import { roleMix } from '../src/sim/run.js';
 import { messageFor } from '../src/ui/messages.js';
 import { BASES, baseSim, crossed } from './basefightkit.js';
 import { DT, controls } from './simkit.js';
 
 const NAVIES = ['compact', 'hegemony'], SECTORS = Array.from({ length: 12 }, (_, i) => i + 1), mixOf = (by, s) => roleMix(s, null, 1, { [by]: 1 });
 const rosterOf = (by, s, seed = 1) => createRoster({ rng: createRng(seed), mix: mixOf(by, s), raids: RAIDS.roles });
-/** `n` lots as an attack has them: a raid or two and an escort to every three of the rest; each `{ job, roles, weight }`. */
+/** `n` lots as an attack has them: a raid or two and an escort to every three of the rest; each `{ job, roles }`. */
 function dealt(by, s, seed, n = 40) {
   const roster = rosterOf(by, s, seed), out = [];
   for (let i = 0; i < n; i++) {
     const job = i % 6 < 2 ? 'raid' : i % 6 === 2 ? 'escort' : 'hunt', lots = job === 'escort' ? roster.escort([]) : [roster.next(job, [])];
     if (job === 'escort') roster.escorted(lots.flatMap(({ role, count }) => Array.from({ length: count }, () => ({ role }))));
-    else roster.came(job, lots[0]);
-    out.push({ job, roles: lots.map((l) => l.role), weight: lots.reduce((w, l) => w + weightOf(l), 0) });
+    else roster.came(lots[0]);
+    out.push({ job, roles: lots.map((l) => l.role) });
   }
   return out;
 }
@@ -48,23 +50,56 @@ test("every role of the navy's mix comes, never another, and none without a job:
   for (const role of [...RAIDS.roles, ...Object.keys(ESCORT.leads).filter((r) => r !== 'aegis'), ...Object.keys(ESCORT.mates)]) assert.ok(QUARRY_ROLES.includes(role), role);
 });
 
-test('as much comes as did: over a long while the ships of a lot, and the time till the next, weigh what the mix alone sent', () => {
-  for (const by of NAVIES) for (const s of [5, 8, 12]) {
-    const mix = mixOf(by, s), rng = createRng(4), was = Array.from({ length: 20000 }, () => weightOf(extraGroup(rng, mix, []))).reduce((a, b) => a + b, 0) / 20000;
-    const roster = rosterOf(by, s, 9);
-    let time = 0, weight = 0;
-    for (let i = 0; i < 6000; i++) {
-      const ships = i % 4 === 0 ? roster.escort([]) : [];
-      if (ships.length) {
-        roster.escorted(ships.flatMap(({ role, count }) => Array.from({ length: count }, () => ({ role }))));
-        time += Math.max(0, roster.gap(1) - 1);
-      }
-      const lot = roster.next('hunt', []);
-      roster.came('hunt', lot);
-      time += roster.gap(1);
-      weight += weightOf(lot) + ships.reduce((n, l) => n + weightOf(l), 0);
+const EVERY = SIZES.assault.fliers, JOBS = { reach: 0, every: 4, flies: 2 };
+/** The lots alone over three waves of 60 s with a breath of 36 after each, two raids with every wave; ships come beside a dropship at each of `beside` (s), and with `post` a group is sent at an outpost: each lot's `{ t, job }`, and when that group was told of. */
+function clocked(seed, { beside = [], post = false } = {}) {
+  const rng = createRng(seed), mix = mixOf('hegemony', 8), out = [], up = [];
+  let t = 0, told = null;
+  const ships = (n) => { const all = Array.from({ length: n }, () => ({ role: 'dart', alive: true, ai: {}, since: t })); up.push(...all); return all; };
+  const lots = createFlierLots({
+    sim: {}, rng, mix, most: FLIERS_MOST, first: 3, every: EVERY, tell: 10, lob() {}, roster: createRoster({ rng: rng.fork('roster'), mix, raids: RAIDS.roles }),
+    far: () => { if (!post || told !== null || t < 100) return null; told = t; return { shells: 3 }; },
+    raid: { roles: RAIDS.roles, load: 6, bomb: JOBS, aim: () => null }, fly: (_role, n) => ships(n), came: (_ships, raid, far) => out.push({ t, job: far ? 'post' : raid ? 'raid' : 'hunt' }),
+  });
+  lots.owe(2);
+  for (; t < 288; t += DT) {
+    for (const e of up) if (t - e.since > 15) e.alive = false;
+    if (beside.some((at) => at >= t && at < t + DT)) { lots.beside(ships(3)); out.push({ t, job: 'escort' }); }
+    lots.step(DT);
+    if (t % 96 < 60) lots.next(DT);
+    else {
+      if (t % 96 < 60 + DT) lots.owe(2);
+      lots.hold(96 - (t % 96));
     }
-    assert.ok(Math.abs(weight / time / was - 1) < 0.04, `${by} ${s}: ${(weight / time).toFixed(2)} a turn, ${was.toFixed(2)} before`);
+  }
+  return { lots: out, told };
+}
+const at = ({ lots }, ...jobs) => lots.filter((l) => jobs.includes(l.job)).map((l) => l.t);
+
+test('one clock: a raid comes when it would with no escorts at all, no wave has fewer lots for them, and none waits long for the next', () => {
+  let instead = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const lone = clocked(seed), one = createRng(seed).fork('when').range(8, 45), beside = [one, 96 + one, 192 + one], all = clocked(seed, { beside });
+    const raids = at(all, 'raid'), would = at(lone, 'raid');
+    assert.ok(raids.length === 6 && raids.every((t, i) => Math.abs(t - would[i]) < 0.1), `seed ${seed}: ${raids}, without ${would}`);
+    for (const w of [0, 1, 2]) {
+      const inWave = (l) => l.t >= 96 * w && l.t < 96 * w + 60, [was, now] = [lone, all].map(({ lots }) => lots.filter(inWave)), ts = now.map((l) => l.t);
+      assert.ok(now.length >= was.length && now.length <= was.length + 1, `seed ${seed}, wave ${w}: ${now.length} lots, ${was.length} without`);
+      instead += now.length === was.length;
+      ts.slice(1).forEach((t, i) => assert.ok(t - ts[i] <= EVERY[1] + SOON + 2 * DT, `seed ${seed}, wave ${w}: ${t - ts[i]} s with nobody`));
+    }
+  }
+  assert.ok(instead > 40, `in the next one's place ${instead} times of 120`);
+});
+
+test('a raid told of, at an outpost, comes when it was said to, whoever comes beside a dropship meanwhile', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const { told } = clocked(seed, { post: true });
+    for (const beside of [[], [told + 1], [told + 9]]) {
+      const all = clocked(seed, { post: true, beside }), [came] = at(all, 'post');
+      assert.equal(all.told, told);
+      assert.ok(Math.abs(came - told - 10) < 2 * DT, `seed ${seed}, ${beside}: ${came - told} s after`);
+    }
   }
 });
 
@@ -110,6 +145,64 @@ test('every wave has a dropship with escorts beside it: they keep up with it on 
     const told = events.filter((e) => e.type === 'dropEscort');
     assert.equal(told.length, 1, 'said once');
     assert.match(messageFor(told[0], sim).news.text, /BESIDE THE DROPSHIP$/);
+  }
+});
+
+/** The attack from `seed` with its tower held up and each of theirs gone 25 s after it came, all of its dropships as `they` have it: by wave, the lots `{ t, job, n }` from its beginning, and how long it was on. */
+function lotsOf({ they = () => {}, ...o }) {
+  const sim = baseSim({ base: BASES.start, sector: 8, ...o }), f = sim.baseFight, since = new Map(), waves = [], high = o.kind === 'both' ? 840 : 1000;
+  for (let t = 0; t < 600 && !f.over; t += DT) {
+    for (const k of f.landings) they(k, sim);
+    sim.player.flight.position.set(0, high, 0);
+    sim.step(DT, controls(sim));
+    f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax;
+    if (!f.breath) waves[f.wave] ??= { from: t, lots: [], lasts: 0 };
+    const w = waves[f.wave] ?? waves.at(-1), fresh = f.fliers.filter((e) => !since.has(e));
+    if (!f.breath) w.lasts = t - w.from;
+    for (const [job, is] of [['escort', (e) => e.escorting], ['raid', (e) => e.raid], ['hunt', (e) => !e.escorting && !e.raid]]) if (fresh.some(is)) w.lots.push({ t: t - w.from, job, n: fresh.filter(is).length });
+    for (const ship of [...f.fliers, ...f.vehicles.map((v) => v.ship), ...f.landings.filter((k) => k.phase === 'landed').map((k) => k.ship)]) {
+      if (!since.has(ship)) since.set(ship, t);
+      if (ship.alive && t - since.get(ship) > 25) kill(sim, ship);
+    }
+  }
+  assert.equal(f.over, 'won');
+  return waves;
+}
+const FIGHTS = [{ size: 'assault' }, { size: 'siege' }, { size: 'assault', kind: 'both' }, { size: 'siege', kind: 'both' }], countOf = (lots, job) => lots.filter((l) => l.job === job).length;
+/** In each of `waves` those that come for whoever flies, the escort among them, come as often as the clock has them, and its raids with it. */
+function byTheClock(waves, size, name) {
+  const [, most] = SIZES[size].fliers;
+  waves.forEach(({ lots, lasts }, w) => {
+    const says = `${name}, wave ${w + 1} of ${Math.round(lasts)} s: ${lots.map((l) => `${l.job} ${Math.round(l.t)}`).join(', ')}`, raid = lots.findLast((l) => l.job === 'raid').t, on = lots.filter((l) => l.t < lasts), ts = [...on.map((l) => l.t), lasts];
+    assert.ok(raid <= most + 1, `its raids late: ${says}`);
+    assert.ok(on.filter((l) => l.job !== 'raid').length >= Math.floor((lasts - raid) / (most + 1)), `too few: ${says}`);
+    ts.slice(1).forEach((t, i) => assert.ok(t - ts[i] <= most + SOON + 1, `nobody for ${t - ts[i]} s: ${says}`));
+  });
+}
+
+test('on the ground and in both places each wave has its raids, one lot of escorts, and others for you by the clock', () => {
+  for (const o of FIGHTS) {
+    let hunts = 0, lots = 0, n = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      const waves = lotsOf({ ...o, seed }), name = `${o.kind ?? 'ground'} ${o.size} ${seed}`;
+      byTheClock(waves, o.size, name);
+      for (const w of waves) {
+        assert.equal(countOf(w.lots, 'escort'), 1, name);
+        [hunts, lots, n] = [hunts + countOf(w.lots, 'hunt'), lots + w.lots.length, n + 1];
+      }
+    }
+    assert.ok(hunts / n >= 1, `${o.kind ?? 'ground'} ${o.size}: ${hunts} lots for you in ${n} waves`);
+  }
+});
+
+test('nobody waits for an escort: whoever comes for you comes by the clock where its dropship is shot down as it sets out, or has gone too far down for one', () => {
+  for (const o of FIGHTS.filter(({ size }) => size === 'assault')) for (const [what, they, escorts] of [
+    ['shot down', (k, sim) => { if (k.phase === 'glide' && k.ship.alive && k.t > 0.5) kill(sim, k.ship); }, null],
+    ['too far down', (k) => { if (k.phase === 'glide') k.t = Math.max(k.t, GLIDE_TIME * BESIDE.early); }, 0],
+  ]) for (let seed = 1; seed <= 3; seed++) {
+    const waves = lotsOf({ ...o, seed, they }), name = `${what}, ${o.kind ?? 'ground'} ${seed}`;
+    byTheClock(waves, o.size, name);
+    if (escorts !== null) assert.equal(waves.reduce((n, w) => n + countOf(w.lots, 'escort'), 0), escorts, name);
   }
 });
 

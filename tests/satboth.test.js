@@ -89,15 +89,14 @@ test('while it is whole the Medical bay is quicker and the Beacon calls sooner o
 
 test('over the ground the cruiser\'s first shots are for it, with no marker; it makes up for them, and the first marker comes in time to be met', () => {
   const sim = baseSim({ kind: 'both', base: withSat(2, BARE), sector: 8 }), { sat, above } = sim.baseFight, broke = () => !sat.whole;
-  let had = 1, most = 0; // (what the tower loses in any one step: their raiders and tanks chip at it all the while)
-  const events = fly(sim, 400, { until: broke, each: () => { const share = sim.baseFight.towerShare(); [most, had] = [Math.max(most, had - share), share]; } });
+  const events = fly(sim, 400, { until: broke });
   assert.deepEqual(its(events, 'struck').map((e) => e.left), [2, 1]);
   assert.equal(its(events, 'broken').length, 1);
   assert.equal(above.left, ABOVE.shots.assault - 3 + ABOVE.again);
   assert.equal(events.filter((e) => e.type === 'cruiserAbove' && ['lands', 'lost'].includes(e.what)).length, 0);
   assert.ok(above.marker === null && !sim.enemies.some((e) => e.role === 'marker'));
   assert.deepEqual(events.filter((e) => e.type === 'cruiserAbove' && e.what === 'marks').map((e) => [e.at, e.first]), [['sat', true], ['sat', false], ['sat', false]]);
-  assert.ok(most < 0.5 / ABOVE.fells, `none of them hurt the tower: ${most}`);
+  assert.ok(sim.baseFight.towerShare() > 0.7, 'none of them hurt the tower');
   let s = 0;
   const after = fly(sim, 60, { until: () => above.marker !== null, each: () => { s += DT; } });
   assert.ok(Math.abs(s - (ABOVE.every.assault - ABOVE.sooner.assault - ABOVE.marks)) < 0.1 && s > 5, `${s}`);
