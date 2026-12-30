@@ -139,8 +139,10 @@ function* cutThrough(geometry, cuts) {
   const past = (c, z) => c.position[2] - z - jag(c.position[0], c.position[1]);
   for (let v = 0; v < position.count; v += 3) {
     if (v % (12 * SLICE) === 0) yield;
-    const a = position.getZ(v), b = position.getZ(v + 1), c = position.getZ(v + 2), low = Math.min(a, b, c) - 1, high = Math.max(a, b, c) + 1;
-    if (!cuts.some((z) => low < z && z < high) || !ofHull(geometry.attributes, v)) continue;
+    const a = position.array[3 * v + 2], b = position.array[3 * v + 5], c = position.array[3 * v + 8], low = Math.min(a, b, c) - 1, high = Math.max(a, b, c) + 1;
+    let by = false;
+    for (const z of cuts) if (low < z && z < high) by = true;
+    if (!by || !ofHull(geometry.attributes, v)) continue;
     const beyond = (i, z) => position.getZ(i) - z - jag(position.getX(i), position.getY(i)) > 0;
     if (!cuts.some((z) => beyond(v, z) !== beyond(v + 1, z) || beyond(v, z) !== beyond(v + 2, z))) continue; // it lies to one side of each
     let list = [[v, v + 1, v + 2].map((i) => Object.fromEntries(from.map(([name, { array, itemSize }]) => [name, Array.from(array.subarray(i * itemSize, (i + 1) * itemSize))])))];

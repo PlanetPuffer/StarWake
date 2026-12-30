@@ -68,8 +68,9 @@ export function createKit({ fine = true } = {}) {
 
   const tri = (a, b, c, slot, uv, hot = null, part = on) => {
     if (mirror) [b, c, uv, hot] = [c, b, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]]];
-    if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-9) return;
-    const p = here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 1e-9) return;
+    const [A, B, C] = here ? [here(a), here(b), here(c)] : [a, b, c], p = [A[0], A[1], A[2], B[0], B[1], B[2], C[0], C[1], C[2]];
     if (hides?.(p.slice(0, 3), p.slice(3, 6), p.slice(6))) return;
     const t = { p, uv: grain === 1 ? uv : uv.map((v) => v * grain), slot: slotOf(slot), hot, part, round };
     tris.push(t);
@@ -287,7 +288,7 @@ export function createKit({ fine = true } = {}) {
   /** Any other geometry in one paint: the game's own parts (a shield's and a module's, gen/hardware.js). */
   function other(geometry, paint) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry, p = g.attributes.position.array, uv = g.attributes.uv?.array;
-    for (let t = 0; t < p.length / 9; t++) tri([...p.slice(t * 9, t * 9 + 3)], [...p.slice(t * 9 + 3, t * 9 + 6)], [...p.slice(t * 9 + 6, t * 9 + 9)], paint, uv ? [...uv.slice(t * 6, t * 6 + 6)] : [0, 0, 0, 0, 0, 0]);
+    for (let i = 0, j = 0; i < p.length; i += 9, j += 6) tri([p[i], p[i + 1], p[i + 2]], [p[i + 3], p[i + 4], p[i + 5]], [p[i + 6], p[i + 7], p[i + 8]], paint, uv ? [uv[j], uv[j + 1], uv[j + 2], uv[j + 3], uv[j + 4], uv[j + 5]] : [0, 0, 0, 0, 0, 0]);
   }
 
   /** One face of a thing grown in shell (shellparts.js), its corners wound to face out: `laid` 4 numbers a corner, where it lies on its plate, and `flow` 2, where in the run of its light it is and how fine it is marked. */
