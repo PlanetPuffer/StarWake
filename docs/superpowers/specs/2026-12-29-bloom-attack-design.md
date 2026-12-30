@@ -377,3 +377,18 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - The air takes 54% of its colour by day and 72% by night, when its bone stood out brown. It is drawn over the clouds, which lie nearer.
 - The small orange lights along its horns were the ordinary Crescent's (its `vein` paint). They are left there; on the ship with pods they are acid green, as are its winches' eyes.
 
+**Beside a navy's, on the ground** (`basefight.mjs --by bloom`, usual base unless said; won in 100; weak hands at 5 and 8 over 48 fights, the rest over 24)
+
+| | Assault, sectors 5 / 8 / 12: the Bloom | a navy | Siege, 8 / 12: the Bloom | a navy |
+|---|---|---|---|---|
+| nobody (out of reach), usual base | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 | 0 / 0 |
+| nobody, full base | 100 / 100 / 75 | 100 / 83 / 83 | 63 / 63 | 33 / 54 |
+| weak | 81 / 75 / 96 | 94 / 73 / 100 | 73 / 96 | 42 / 100 |
+| average | 100 / 96 / 100 | 100 / 100 / 100 | 96 / 100 | 96 / 100 |
+| good | 100 / 100 / 100 | 96 / 100 / 100 | 100 / 96 | 100 / 100 |
+
+- The sieges were flown with soldiers' hulls of 2.3 and 2.4 times the usual; they are now 2.9 at sector 8 and 2.6 at 12, for at 8 a navy's siege is the harder by far (weak 42, nobody 33), and that is not flown yet *(Open)*. Weak hands at sector 5 are 13 short in an assault, as in space. Average and good at 5 and 8 were flown a step of tuning earlier, good before the first four pods were given their later landing, which only makes it easier.
+- **What settles it is the soldiers' hulls** (`baseattack.js` `PACK_STOUT`, by the size of the attack): grown as a raid's past sector 8, a full base left alone won 13 sieges in 100 at 12, a navy's 54. **And when the first four land**: all of them down at 7 to 13 s, a weak pilot won 50 assaults in 100 at sector 8; at 15 to 21 s, 65.
+- Shooting pods on their way is worth it, not the only way: a good pilot stops two in three so and loses 0.5 to 2 things of the base, an average one stops a third and wins as often. Each first gun wins at sector 8 with average aim, 8 fights each: pulse 8, rail 8, scatter 6.
+- A frame over the town on High with the ship, pods and soldiers: 6.6 ms at twice the pixels, 0.3 of it the ship's (`gpuframe --scenes undercrescent,undercrescentnone`).
+- The navies' attacks and the Crescent's own fights are the same to the last bit (`simtrace`).
