@@ -2,7 +2,7 @@
 // engines. y is up from the ground, -z ahead, one unit the world's.
 import { BONE, DARK, FIRE, HORN, IRON, IVORY, LIGHT, PLUM, STEEL, TAU, along, cross, mix, model, round, stuff, turnAbout, unit, work } from './shellwork.js';
 
-export const AMBER = 0xff7428, ACID = 0x86e010, HEART = 0xdcffa0, VIOLET = 0xb04cff;
+export const AMBER = 0xff7428, ACID = 0x86e010, HEART = 0xc8ff78, VIOLET = 0xb04cff;
 // The second army's hide: near black, its edges plum; its horns are bone.
 export const HIDE = stuff(0x4a3658, 1), EDGE = stuff(0x86649a, 1), DEEP = stuff(0x1c1424, 0);
 /** The two styles' paints for the same pieces. */

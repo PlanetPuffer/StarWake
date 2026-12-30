@@ -3,16 +3,17 @@
 Mockups only: nothing here is in the game. The Bloom's creatures are an old ship's repair drones gone wild, so each is shell and
 bone grown over a machine, whose joints, pistons and engines show at the seams.
 
-- `FLYERS.md`: an earlier round, the flyers at half the size, and the basic soldier, the bell, in three ways of standing.
-- **The ground units and the flyers after the owner's notes of 30 December** (`units-sheet-2.jpg`; `units.js`, `small-flyers.js`), stills only, nothing chosen yet. The runner is gone: the soldier does its job. Beside a navy's tank,
-  9 high with its mast and 18 long:
-  - The soldier: the bell without its skirt, hung on its own light. 1, on one deep keel; 2, a bare heart in a broken ring (our pick). Some 7 high with the air under it.
-  - The sky guard: 'A sky guard' of `otherworld.js` (`ground-sheet-a.jpg`), unchanged, at 0.7 of the size it had there.
-  - The bulwark: two great slabs ahead either side of a lit cleft, a low back behind, open, six flares in it under two lids. 1, on four thick limbs; 2, hung low (our pick).
-  - The digger. 1, a ring of five lapped blades that turns round a hot heart (our pick); 2, three slabs on one hinge: shut, a boulder; open, a hand laid on the wall.
-  - The flyers: 11.4 to 11.7 long, 1.2 times a navy's gunboat, which is 9.4 long as the game draws it (`FLYERS.md` first said 16, which was wrong, so those there are over three times a gunboat).
-  - To draw it: `npm run round -- docs/mockups/bloom-army/small-flyers-sheet.js docs/mockups/bloom-army` (its foot, in space), then `units-sheet-2.js` the same way. `units-try.js`: each from three sides, and what `modelcheck --from` reads.
-  - Watch for in any redraw: rounded plates or a pointed middle one on the bulwark read as a tortoise or a finned beast, narrow ones as fingers; loose pieces close in under a floating thing read as its feet; three plates folded under the bell as a robot's legs; one round hole in the front of the shut digger as a helmet.
+- `FLYERS.md`: the flyers, how they fire, and the basic soldier, the bell, in three ways of standing.
+- **The units chosen by the owner, 30 December: `units-sheet-3.jpg`**, in the Bloom's own colours (bone in two tones, magenta and plum bands, acid green light 0x86e010; no orange or amber). There is no runner: the soldier does its job.
+  - The soldier (`units.js`, 'soldier'): a bare heart in a broken ring, afloat; some 7 high with the air under it, at `SOLDIER` (0.66). 2,992 triangles.
+  - The bulwark (`units.js`, 'bulwark'): a gate of great slabs ahead, two shields to a side behind it, each of its own height and apart, six flares in the trench between them under two lids; hung low. 12.8 wide, 15 long at `SCALE` (0.78). 3,866 triangles.
+  - The digger (`units.js`, 'digger'): a ring of five lapped blades that turns round a hot heart. 10 high. 1,950 triangles.
+  - The sky guard ('A sky guard' of `otherworld.js`), at 0.7 of its size there: 15 long. 20,430 triangles, too many for the game as it is.
+  - The flyers (`sky.js`, see `FLYERS.md`): the drawings the owner liked, 11.3 long where a navy's gunboat is 9.4. 7,734 (shutter), 8,016 (striker), 9,040 (gunner).
+  - To draw it: `npm run round -- docs/mockups/bloom-army/small-flyers-sheet.js docs/mockups/bloom-army` (its foot, what is not on Cairn), then `units-sheet-3.js` the same way. `units-try.js`: each from three sides, and what `modelcheck --from` reads.
+  - Watch for in any redraw: one dome of plates on the bulwark reads as a tortoise, narrow ones as ribs or fingers; loose pieces close in under a floating thing read as its feet.
+  - The soldier's bell, its shots and the flyers are green in the code now; the older sheets and films show them in amber. The shell pods (`crescent-pods.js`, `pod.js`) are still amber.
+- `units-sheet-2.jpg`: the round before, two takes of each and simpler flyers, in amber: what the owner chose from. Its source is in commit eca8aa7ff.
 - `units-sheet.jpg`: the round before (the bulwark, digger and sky guard on the bell's skirt), turned down. Its source is in commit fbce20170.
 - **How the pods arrive, a rough round:** the Bloom's cruiser, the Crescent, carries eight on the inner shoulders of its horns (`crescent-sheet.js`, `crescent-sheet.jpg`: seated, or hung in its open middle, which stands in
   the way of its beams and of what it hauls). The film is in three parts, for a round has one place: `crescent-space.js`, `crescent-ground.js`, `crescent-front.js`, each with `npm run round -- <it> <out> --film`, joined
