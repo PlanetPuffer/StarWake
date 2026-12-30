@@ -157,6 +157,37 @@ test('she makes no haste while one of your wing is in her reach', () => {
   assert.ok(sim.wing.length > 0, 'no wing');
 });
 
+test('her riot line goes round what stands between it and you: most of it is on you, not lost on the wrecks', (t) => {
+  let out = 0, lost = 0, near = 0, lines = 0;
+  for (const seed of SEEDS) {
+    const sim = rogueEnd({ seed, alone: true }), hide = new Vector3();
+    let hid = false, was = null, best = Infinity;
+    fly(sim, (s) => {
+      const { boss } = s, line = boss?.ai.line;
+      if (line?.mode === 'stands' && !hid) { // behind the great piece nearest to it but not beside it, from the line
+        const p = s.greatPieces.filter((g) => !g.move && g.pos.distanceTo(line.at) > g.reach + 120).reduce((a, b) => (b.pos.distanceTo(line.at) - b.reach < a.pos.distanceTo(line.at) - a.reach ? b : a));
+        hide.copy(p.pos).sub(line.at).setLength(p.reach + 60).add(p.pos);
+        hid = true;
+      }
+      if (hid) { s.player.flight.position.copy(hide); s.player.flight.velocity.set(0, 0, 0); }
+      return controls(s, { brake: true });
+    }, 60, (s, boss) => {
+      const { line } = boss.ai;
+      if (hid && line.mode === 'stands') { was ??= [...line.ships]; for (const e of was) if (e.alive) best = Math.min(best, e.flight.position.distanceTo(hide)); }
+      else if (was && !was.lost) was.lost = was.filter((e) => !e.alive).length;
+    });
+    if (!was) continue;
+    lines++;
+    out += was.length;
+    lost += was.lost ?? was.filter((e) => !e.alive).length;
+    if (best < 400) near++;
+    t.diagnostic(`seed ${seed}: ${was.length} of them, ${was.lost ?? 0} lost on their way, to ${best.toFixed(0)} of you`);
+  }
+  assert.ok(lines >= 5, `${lines} lines in ${SEEDS.length}`);
+  assert.ok(near >= lines - 1, `${near} of ${lines} lines on you`);
+  assert.ok(lost <= out * 0.2, `${lost} of ${out} lost`);
+});
+
 test('the gangs at work leave you alone beside her as they did before her, and no more ships fight at once than ever', () => {
   for (const seed of [1, 2, 3, 4]) {
     const sim = rogueEnd({ seed, alone: true }), states = () => sim.gangs.crews.map((g) => g.state).join(), was = states(), up = new Vector3(0, 780, 0);

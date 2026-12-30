@@ -15,7 +15,7 @@ const DEG = Math.PI / 180;
  * then come on at `speed`, the whole wall turning after its mark at `turns` (radians a second), each firing within `fires` of them; none nearer to them than `stops`. It breaks up with `breaks` down (sooner where few came: with no more than two standing), or `holds` seconds after it drew up.
  */
 export const RIOT = Object.freeze({ least: 6, most: Object.freeze([[1, 7], [8, 9]]), heavy: 0.4, later: 6, gap: 20, forms: 3.5, speed: 62, turns: 0.32, fires: 480, stops: 45, breaks: 3, holds: 18 });
-const ROUND = 340; // how far off her middle line it goes round her
+const ROUND = 420; // how far off her middle line it goes round her, going along with her meanwhile: past her masts by half its own width
 const LOOKS = 0.3, SEES = 320; // how often it looks for a great piece in its way, and how far on
 /** What rides in it, small ones of the rogues' own: most often darts, now and then strafers. */
 const KINDS = ['dart', 'strafer'];
@@ -126,6 +126,7 @@ export function stepRiot(ship, sim, dt, io, { told }) {
       _b.addScaledVector(_a, -_b.dot(_a));
       if (_b.lengthSq() < 0.01) _b.crossVectors(_side, _a); // they are straight behind her
       _b.normalize().addScaledVector(_a, Math.max(-0.3, Math.min(1.5, (ROUND - out) / 80)));
+      if (line.mode === 'stands') line.at.addScaledVector(f.velocity, dt);
       if (line.mode === 'stands' && line.rounding < R.holds) { line.rounding += dt; line.t -= dt; }
     }
     if ((line.look -= dt) <= 0) { // …and round a great piece of the rogues' space, not through it
