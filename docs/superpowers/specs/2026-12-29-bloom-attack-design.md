@@ -275,7 +275,7 @@ Its own flyers over the ground, the raid in space (`sim/spacepods.js`), both tun
   that a raid's dropship lands, its squad and the ship itself (`basepods.js` `DOZEN`, from `BASE_FIRE`, `SPOTTED_FIRE`, `SHIP_ON_FORCE`), and each kind of gun is worth against them what it is against a navy, to within 0.7 to 1.4 times, those that burst or sweep brought down to it (`ON_CROWD`; without it a mortar did three times as much).
 - A hit of yours turned your guns on one soldier, a quarter of a vehicle: it marks his whole pack now. This is what makes a weak pilot count.
 - A pod falling is thin (a hit of the base's all but breaks it), dug in it is thick. It falls at 130 a second, not 170: at 170 it was out of the reach of any gun for a good part of its five seconds.
-- A dome is strained by the share of its hull a pod has left, of the same hull at every sector: no single pod breaks one. Pods are stouter no more at all; only soldiers are (`PACK_STOUT`: 0.75 times the usual at sector 5, 0.33 more a sector).
+- A dome is strained by the share of its hull a pod has left, of the same hull at every sector: no single pod breaks one. Pods are stouter no more at all; only soldiers are (`PACK_STOUT`: 0.75 times the usual at sector 5, 0.36 more a sector).
 
 **Rulings, and what differs from the above**
 

@@ -27,7 +27,7 @@ export const BELLS_MOST = 36;
  * What a hit by the base takes of a pod, of its damage (as baseguns.js BASE_FIRE and SPOTTED_FIRE are for a navy's armour): by a gun of it, by one on whom you have hit, by a ship of its own. It falls thin
  * and burning, so that what flies up at it counts, and few guns reach it in time however many there are; dug in, its shell is thick, so that a great base has to deal with what comes out of it.
  */
-export const POD_ARMOUR = Object.freeze({ falls: Object.freeze({ gun: 5, spotted: 15, ship: 0.05 }), down: Object.freeze({ gun: 0.03, spotted: 0.1, ship: 0.05 }) });
+export const POD_ARMOUR = Object.freeze({ falls: Object.freeze({ gun: 4, spotted: 11, ship: 0.05 }), down: Object.freeze({ gun: 0.03, spotted: 0.1, ship: 0.05 }) });
 /**
  * A soldier's is a navy's, by weight: a dozen of them are as much for the base to shoot down as what a dropship of a raid lands, its squad and itself (the design, section 3: its pods are gone once they are open, and nothing
  * else of theirs presses the tower), whatever gun of the base's does it.

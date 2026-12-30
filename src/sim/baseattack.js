@@ -68,7 +68,7 @@ export function wavesOf(s, size, next = SIZES[size].next, n = drops(s, size), wa
   return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
 }
 /** What comes out of its pods is as many over every sector from 8 on, and a base and a pilot grow: the soldiers' hulls grow so instead, this many times the usual over the first sector that is attacked, and by so much more over each after it. */
-export const PACK_STOUT = Object.freeze({ from: ATTACK_FROM, least: 0.75, by: 0.33 });
+export const PACK_STOUT = Object.freeze({ from: ATTACK_FROM, least: 0.75, by: 0.36 });
 const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let go
 /**
  * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`.
