@@ -2314,3 +2314,10 @@ it), and add new deferred findings here in the PR that defers them.
 ## Lines that read alike (found by ground-runs)
 
 - The war books' `Front line lost`, a squadron's defence lost, reads like the comms' `FRONT LINE LOST` of a battle on the ground.
+
+## The prison barge's elites and storm (barge-elites)
+
+- Elites let go over her yard can fly into her own hull: in 30 quiet fights at sector 8 a frigate or rammer lost about a fifth of its hull to it on average, 2 of 90 died. They want to clear her before their own flying takes over.
+- The round a last stage brings can ride out of the hatch beside the tearing block (the tear waits for nobody already on the way, not for one about to be called). Seen only.
+- Storm pieces are hidden by a plain box round her hull: some blink in and out at its edge, and a few still pass through her stern and prow, which reach past it (`src/render/bargestorm.js`).
+- `pair` (as `riot`) is added to a ship after `makeShip`, against its note on late fields; `tests/shipshape.test.js` flies no barge fight.
