@@ -10,7 +10,10 @@
 # Refuses unless PR <n> is open, mergeable and into main, a worktree has its branch at the PR's head with nothing
 # uncommitted, and the main checkout is on main. Then: squash, confirm MERGED, pull main in the main checkout, rebuild
 # it, remove the worktree, delete the local and the remote branch. A step that fails stops the script there.
+# One GitHub calls CONFLICTING only over lists that merge here (scripts/lists.sh) is taken: main is merged into its
+# branch and pushed first.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lists.sh"
 
 refuse() { echo "merge-pr: $*" >&2; exit 1; }
 ghp() { GH_TOKEN="$token" gh "$@"; }
@@ -52,7 +55,9 @@ main() {
   IFS=$'\t' read -r state mergeable branch oid base < <(pr_fields) || refuse "cannot read PR #$n"
   [ "$state" = OPEN ] || refuse "PR #$n is $state, not OPEN"
   [ -z "$want" ] || [ "$oid" = "$want" ] || refuse "PR #$n is at ${oid:0:7}, not ${want:0:7}: it has moved on"
-  [ "$mergeable" = MERGEABLE ] || refuse "PR #$n is $mergeable, not MERGEABLE (UNKNOWN: GitHub is still working it out; try again)"
+  local clash=''
+  if [ "$mergeable" = CONFLICTING ] && [ "$base" = main ] && git fetch -q origin main "$branch" && lists_only origin/main "$oid"; then clash=1; fi
+  [ "$mergeable" = MERGEABLE ] || [ -n "$clash" ] || refuse "PR #$n is $mergeable, not MERGEABLE (UNKNOWN: GitHub is still working it out; try again)"
   [ "$base" = main ] || refuse "PR #$n is into $base, not main"
   on="$(git rev-parse --abbrev-ref HEAD)"
   [ "$on" = main ] || refuse "the main checkout is on $on, not main"
@@ -70,6 +75,7 @@ main() {
 
   if [ -n "$dry" ]; then
     echo "PR #$n passes: $branch at ${oid:0:7}. Would, in order:"
+    [ -z "$clash" ] || echo "  merge main into $branch and push it (GitHub sees a clash in lists that merge here)"
     echo "  squash it as \"$title\" and confirm it is MERGED"
     echo "  pull main in $root and build it (npm run build)"
     echo "  remove the worktree $tree"
@@ -79,6 +85,20 @@ main() {
 
   step=''
   trap 'code=$?; [ $code -eq 0 ] || echo "merge-pr: failed at: $step. The steps after it were not run." >&2' EXIT
+  if [ -n "$clash" ]; then
+    step='merge main into the branch'
+    local kept
+    kept="$(git --attr-source=origin/main merge-tree --write-tree origin/main "$oid")"
+    oid="$(git -c user.name=PlanetPuffer -c user.email="$(git log -1 --format=%ae origin/main)" commit-tree "$kept" -p "$oid" -p origin/main -m 'Merge main')"
+    git -C "$tree" merge -q --ff-only "$oid"
+    git push -q origin "$oid:refs/heads/$branch"
+    step='wait for GitHub to see the merge'
+    local k
+    for ((k = 0; k < 60; k++)); do
+      [[ "$(pr_fields)" != *MERGEABLE*"$oid"* ]] || break
+      sleep "${LAND_WAIT:-5}"
+    done
+  fi
   step='squash'
   ghp pr merge "$n" --squash --match-head-commit "$oid" --subject "$title"
   step='confirm MERGED'

@@ -502,6 +502,11 @@ whole. Each tool's own header says more.
   Past twelve files `--slow` runs none and says so: the whole suite (`npm run test:queue -- --remote`, in the PR's checkout) is sooner done.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
+- `npm run bands -- [--branch <b>]`: the curve harness's band files (`tests/curve*.test.js`, `bloomspace`,
+  `territorywaves`, found by name; not the base, brood, front, ground or Switchblade bands) on GitHub for a pushed branch, in four sets of about the same time; at the end each set's passes and
+  failures and each failing test's assertion line (see `scripts/bands.mjs`). Many minutes: in the background.
+- `tests/waveweight.test.js`: what each role weighs in a wave (`WAVE_WEIGHT`) against its hull, shield and fire by
+  `curvekit.js`; it names a role twofold off. **For a new ship, before any band is balanced.**
 - `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's jobs (64 shards, 16 at a time, the longest
   first and the last the shortest; by `scripts/test-times.json`, and
   `scripts/test-runs.json`, the runs each sample asked then, by which a sample made larger since gets more shares), afresh from the results of
@@ -518,3 +523,5 @@ whole. Each tool's own header says more.
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
 - `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main
   in without the false clashes (see that file). `scripts/land.sh A B` needs none: it takes a whole stack in one run.
+- `scripts/lists.sh` (part of `land.sh` and `merge-pr.sh`): a list in `.gitattributes` with `merge=union`
+  (`docs/backlog.md`) merges with both sides' lines; a PR GitHub calls CONFLICTING over such a list alone still lands.
