@@ -61,7 +61,7 @@ exit "\${FAKE_SUITE:-0}"
 `;
 
 /** `files`: a PR each, [file, its text, the PR it is stacked on (from main where none)]. */
-function setup(t, files, { lists } = {}) {
+function setup(t, files, { lists, was = 'base\n' } = {}) {
   const fake = mkdtempSync(join(tmpdir(), 'starwake-land-'));
   t.after(() => rmSync(fake, { recursive: true, force: true }));
   const git = (dir, ...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
@@ -71,7 +71,7 @@ function setup(t, files, { lists } = {}) {
   writeFileSync(join(main, 'a.txt'), 'main\n');
   if (lists) {
     writeFileSync(join(main, '.gitattributes'), 'list.md merge=union\n');
-    writeFileSync(join(main, 'list.md'), 'base\n');
+    writeFileSync(join(main, 'list.md'), was);
   }
   git(main, 'add', '-A');
   git(main, 'commit', '-qm', 'first');
@@ -128,6 +128,13 @@ test('land takes two PRs that only add to a list merged by union, which GitHub c
   assert.deepEqual(s.log(), ['Title 2 (#2)', 'Title 1 (#1)', 'first']);
   assert.match(r.stdout, /main is exactly what was tested/);
   s.tidy();
+});
+
+test('land refuses two PRs of which one deletes a line of a list the other changes beside, which union would bring back', { skip }, (t) => {
+  const s = setup(t, [['list.md', 'two\n'], ['list.md', 'one\ntwo, mended\n']], { lists: true, was: 'one\ntwo\n' }), r = s.run();
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /PR #2 does not fit with PR #1: list\.md/);
+  assert.deepEqual(s.log(), ['first']);
 });
 
 test('land says what went in when GitHub fails between two merges', { skip }, (t) => {

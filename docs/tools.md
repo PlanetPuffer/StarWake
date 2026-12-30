@@ -502,8 +502,8 @@ whole. Each tool's own header says more.
   Past twelve files `--slow` runs none and says so: the whole suite (`npm run test:queue -- --remote`, in the PR's checkout) is sooner done.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
-- `npm run bands -- [--branch <b>]`: every difficulty band file (`tests/curve*.test.js`, `bloomspace`, `territorywaves`,
-  found by name) on GitHub for a pushed branch, in four sets of about the same time; at the end each set's passes and
+- `npm run bands -- [--branch <b>]`: the curve harness's band files (`tests/curve*.test.js`, `bloomspace`,
+  `territorywaves`, found by name; not the base, brood, front, ground or Switchblade bands) on GitHub for a pushed branch, in four sets of about the same time; at the end each set's passes and
   failures and each failing test's assertion line (see `scripts/bands.mjs`). Many minutes: in the background.
 - `tests/waveweight.test.js`: what each role weighs in a wave (`WAVE_WEIGHT`) against its hull, shield and fire by
   `curvekit.js`; it names a role twofold off. **For a new ship, before any band is balanced.**

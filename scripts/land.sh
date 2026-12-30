@@ -51,9 +51,13 @@ join() {
   local out code=0 files m pair=''
   ! holds "$tip" "$2" || return 0
   out="$(git --attr-source="$from" merge-tree --write-tree --name-only --no-messages "$tip" "$2")" || code=$?
+  if [ "$code" = 0 ] && clashes_plain "$tip" "$2" && ! adds_only "$from" "$tip" "$2"; then
+    code=1 files="$(git diff --name-only "$(git merge-base "$tip" "$2")" "$2" -- | while read -r m; do [[ "$(git --attr-source="$from" check-attr merge -- "$m")" != *': union' ]] || echo "$m"; done)"
+  elif [ "$code" = 1 ]; then
+    files="$(tail -n +2 <<<"$out")"
+  fi
   if [ "$code" = 0 ]; then tip="$(commit "$out" -p "$tip" -p "$2" -m "Merge main for PR #$1")"; return; fi
   [ "$code" = 1 ] || refuse "cannot try PR #$1 on main (git merge-tree, exit $code): was it just pushed to?"
-  files="$(tail -n +2 <<<"$out")"
   for ((m = 0; m < ${#heads[@]}; m++)); do
     ! holds "$oid" "${heads[$m]}" || continue
     git --attr-source="$from" merge-tree --write-tree "$from" "$oid" >/dev/null || continue # it is main it does not fit

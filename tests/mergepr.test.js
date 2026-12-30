@@ -33,7 +33,7 @@ esac
 `;
 
 /** origin, a main checkout and a worktree on `feature` one commit ahead; `pr` is what gh says of PR 7. */
-function setup(t, { state = 'OPEN', mergeable = 'MERGEABLE', head, base = 'main', lists } = {}) {
+function setup(t, { state = 'OPEN', mergeable = 'MERGEABLE', head, base = 'main', lists, was = 'base\n', theirs = 'base\ntheirs\n', ours = 'base\nmain\n', clash } = {}) {
   const fake = mkdtempSync(join(tmpdir(), 'starwake-merge-'));
   t.after(() => rmSync(fake, { recursive: true, force: true }));
   const git = (dir, ...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
@@ -45,7 +45,7 @@ function setup(t, { state = 'OPEN', mergeable = 'MERGEABLE', head, base = 'main'
   writeFileSync(join(main, '.gitignore'), 'built\n');
   if (lists) {
     writeFileSync(join(main, '.gitattributes'), 'list.md merge=union\n');
-    writeFileSync(join(main, 'list.md'), 'base\n');
+    writeFileSync(join(main, 'list.md'), was);
   }
   git(main, 'add', '-A');
   git(main, 'commit', '-qm', 'first');
@@ -56,9 +56,11 @@ function setup(t, { state = 'OPEN', mergeable = 'MERGEABLE', head, base = 'main'
   git(tree, 'commit', '-qm', 'work');
   if (lists) {
     writeFileSync(join(fake, 'lists'), '');
-    writeFileSync(join(tree, 'list.md'), 'base\ntheirs\n');
+    writeFileSync(join(tree, 'list.md'), theirs);
+    if (clash) writeFileSync(join(tree, 'package.json'), '{}');
     git(tree, 'commit', '-qam', 'their line');
-    writeFileSync(join(main, 'list.md'), 'base\nmain\n');
+    writeFileSync(join(main, 'list.md'), ours);
+    if (clash) writeFileSync(join(main, 'package.json'), '[]');
     git(main, 'commit', '-qam', 'main line');
     git(main, 'push', '-q', 'origin', 'main');
   }
@@ -111,6 +113,17 @@ test('merge-pr --dry says what it would do and does none of it', { skip }, (t) =
   for (const step of [/squash/, /pull/, /build/, /remove the worktree/, /delete branch feature/]) assert.match(r.stdout, step);
   s.untouched();
 });
+
+for (const [what, pr] of [
+  ['code too', { clash: true }],
+  ['a list where a line was deleted or changed, which union would bring back', { was: 'one\ntwo\n', theirs: 'two\n', ours: 'one\ntwo, mended\n' }],
+]) {
+  test(`merge-pr refuses a clash over ${what}`, { skip }, (t) => {
+    const s = setup(t, { mergeable: 'CONFLICTING', lists: true, ...pr });
+    assert.match(s.run(['7']).stderr, /CONFLICTING, not MERGEABLE/);
+    s.untouched();
+  });
+}
 
 test('merge-pr merges main into a PR that GitHub calls a clash only over a union list, then squashes it', { skip }, (t) => {
   const s = setup(t, { mergeable: 'CONFLICTING', lists: true });

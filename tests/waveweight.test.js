@@ -42,8 +42,8 @@ test('a ship weighs in a wave about what it is worth', () => {
     const weight = WAVE_WEIGHT[role] ?? 1, is = worth(role, sides), ratio = is / weight, listed = OUTLIERS[role];
     const figure = `${role}: weighs ${weight}, worth ${is.toFixed(1)}, ${ratio.toFixed(2)} times its weight`;
     if (listed !== undefined) {
-      if (Math.abs(ratio / listed - 1) > 0.1) wrong.push(`${figure}; listed in OUTLIERS at ${listed}: look at its weight, then set or drop its line`);
-    } else if (ratio > FAR || ratio < 1 / FAR) wrong.push(figure);
+      if (!(Math.abs(ratio / listed - 1) <= 0.1)) wrong.push(`${figure}; listed in OUTLIERS at ${listed}: look at its weight, then set or drop its line`);
+    } else if (!(ratio <= FAR && ratio >= 1 / FAR)) wrong.push(figure); // NaN too: a role with no THREAT of its own yet
   }
   assert.deepEqual(wrong, [], 'give each the weight it is worth in WAVE_WEIGHT (src/sim/run.js) before balancing a band, or, where a fight shows the weight right, list it in OUTLIERS with its figure and why');
 });

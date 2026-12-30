@@ -1,2 +1,3 @@
-# Lists that every PR only adds to: a local merge keeps both sides' lines (scripts/lists.sh). Never for code.
+# Lists that PRs add to: a local merge keeps both sides' lines, and scripts/land.sh and merge-pr.sh refuse a clash
+# where a line was deleted or changed (scripts/lists.sh). Never for code.
 docs/backlog.md merge=union
