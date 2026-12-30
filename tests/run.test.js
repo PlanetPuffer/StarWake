@@ -79,7 +79,7 @@ test("the cards: 2, or 3 from sector 3, each its own environment, never the sect
         assert.equal(c.index, i);
         assert.notEqual(c.environment, here, `seed ${seed} sector ${k}: the environment just flown`);
         if (!rogueHeld(c.territory)) assert.equal(environmentOf(c.sectorSeed), c.environment); // rogue space is dealt by no seed
-        assert.ok(c.boss === null || (bossPool(k).includes(c.boss) && c.boss !== run.boss), `seed ${seed} sector ${k}: ${c.boss} after ${run.boss}`); // null: boss-less (see bossodds.test.js)
+        assert.ok(c.boss === null || rogueHeld(c.territory) || (bossPool(k).includes(c.boss) && c.boss !== run.boss), `seed ${seed} sector ${k}: ${c.boss} after ${run.boss}`); // null: boss-less (see bossodds.test.js)
         if (k < 3 || run.planet) assert.equal(c.planet, false, `seed ${seed} sector ${k}: a planet card`);
         assert.equal(c.biome === null, !c.planet);
       });

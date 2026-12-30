@@ -49,7 +49,7 @@ import { INTERCEPT_TIME } from './intercept.js';
 import { KNEES_TO_OPEN } from '../gen/walkerplan.js';
 import { WALKER_FROM } from '../gen/walkerpath.js';
 import { FRONT_FROM } from './fronts.js';
-import { ROGUE_FROM } from './roguecard.js';
+import { ROGUE_BOSS, ROGUE_FROM } from './roguecard.js';
 import { thirdsAt } from './vehicles.js';
 import { CRAWLER } from './warcrawler.js';
 import { WAR_UNITS, unitHull, unitPoints } from './warunits.js';
@@ -654,6 +654,7 @@ function foundOf(id, section) {
   if (section === 'Cruisers') return { from: CRESCENT_FROM, places: ['The last wave of a Bloom incursion with no boss'] };
   if (section === 'Bosses') {
     if (id === 'greatgate') return { from: ENDS_FROM, places: ["The last sector of the story in the log; the route card says so"] };
+    if (id === ROGUE_BOSS) return { from: ROGUE_FROM, places: ['The boss of rogue space, always; met nowhere else'] };
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
     // Half the ordinary sectors have a boss, shared out by their weights (run.js BOSS_ODDS, BOSS_DRAW).
     if (!BOSS_DRAW[id]) return { from, places: ['No route card names it yet'] };
@@ -792,16 +793,19 @@ function partsOf(id) {
   return roles.map((role) => ({ role, ...ENTRIES[role], ...PARTS_OF[id]?.[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
+/** The shares `marks` of a hull in words: "60% and again at 30%", "75%, 50% and again at 25%". */
+const marksOf = (marks) => marks.map((m) => `${Math.round(m * 100)}%`).join(', ').replace(/, (?=[^,]*$)/, ' and again at ');
+
 /** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, and where it seals. */
 function stayingOf(id) {
   const bodies = ROLE_STATS[id].bodies, past = ` Past sector ${CURVE_TOP} its own attacks hit harder the further you go.`;
   if (bodies) { // the hull is its bodies': each hardens and seals by itself
     const { marks } = ROLE_STATS[bodies.into], body = ENTRIES[bodies.into].name.toLowerCase();
     return `Under heavy fire a ${body}'s hull hardens: its seams glow, and the harder you hit it the less of each hit gets through. `
-      + `At ${marks.map((m) => `${Math.round(m * 100)}%`).join(' and again at ')} of its hull it seals for ${SEAL_TIME} s, and nothing gets through.` + past;
+      + `At ${marksOf(marks)} of its hull it seals for ${SEAL_TIME} s, and nothing gets through.` + past;
   }
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
-  const at = phases.filter((p) => !p.shatters && !p.opens).map((p) => `${Math.round(p.at * 100)}%`).join(' and again at ');
+  const at = marksOf(phases.filter((p) => !p.shatters && !p.opens).map((p) => p.at));
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
     + (at ? `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. ` : '') + `The parts of it that break never harden: spend that fire on them.`
     + past;
