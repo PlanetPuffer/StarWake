@@ -80,3 +80,17 @@ The owner's words, in order: "The space should just be littered space. I don't w
 ## 9. Open with the owner
 
 1. Does the shore have a night as well? *(My pick: sunrise always, at first.)*
+
+## Built
+
+### PR 1, the space (branch `rogue-sector`; the layout, the solids and the fights are in, its look is not yet)
+
+- **Tab+Home** makes this sector the rogues' space, laid out anew each time. No seed deals it: `ROGUE_SPACE` is none of `ENVIRONMENTS`.
+- `src/gen/roguespace.js` lays it out: the lane first, then the ships beside it, a layout with a fault thrown away (about one in six; 5 ms a layout). `src/gen/roguehull.js` says where each hull has plating, frames and decks; `src/gen/roguesolids.js` reads the solids off it, and the drawing is to read the same.
+- **250 open** is measured from plate to plate, not from line to line, and the same across the lane.
+- **Hidden from two sides at most:** a ring's back and keel have had their plates taken, only the frames left, so inside one you can be shot from above and below and from both ends. What is shut (a bow, an engine block) stands 120 to 150 off the ring beside it, for the same reason and for room to turn out; the mockup had them nearer.
+- **The mockup's three lone wrecks are left out:** section 2 says no great piece lies alone.
+- **Within the arena:** the mockup's two far ships lay past its edge (1600), so both lie nearer in. The thick one ahead lies over or under your lane, not across it.
+- A loose thing is a box (`box` on its rock), as tough as a rock half as big; shot apart it leaves nothing. A tank's blast (75 across, 70 at its middle) hurts everyone near, your wing too, and sets off the next. A missile of either side breaks one.
+- The great pieces' spheres, some 2,500, are laid in the obstacle grid once for good (`fix`), not with every rock that breaks.
+- `litter.work` holds the places for the gangs (PR 2): a cut on each ship and a berth beside the great wreck.
