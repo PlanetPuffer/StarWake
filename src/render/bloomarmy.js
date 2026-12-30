@@ -15,8 +15,8 @@ import { shipMaterial } from './kitship.js';
 import { shellMaterial, shellPaints } from './shellcoat.js';
 import { onGround } from './sites.js';
 
-/** s from its seat that a pod is drawn with its ship, seen from the ground (crescentabove.js), growing as small as it is on its way. */
-export const WITH_SHIP = 3;
+/** s from its seat that a pod is drawn with its ship, seen from the ground (crescentabove.js), growing as small as it is on its way: till the ground's haze takes about as much of it as the air does there. */
+export const WITH_SHIP = 9;
 /** The nearest `whole` soldiers within `near` of the eye are drawn whole, the rest in a few faces; one that is stays so till it is `keeps` as far. */
 export const SEEN = Object.freeze({ whole: 12, near: 160, keeps: 1.15 });
 const MOST = 72, PODS = 18;     // bodies drawn at once, the dead among them; pods, their shells among them, as many as any attack has
