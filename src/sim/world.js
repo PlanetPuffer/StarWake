@@ -956,6 +956,7 @@ export function createSim({
       ...plan.asteroids.filter(kept).map((a) => ({ pos: a.pos, radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant, satellite: null, ...(a.litter ? looseThing(a) : null) })),
       ...plan.satellites.filter(kept).map((s) => ({ pos: s.pos, radius: s.radius, axis: s.axis, spin: s.spin, variant: null, satellite: s.design })),
     ]).map((a, index) => ({ ...a, index, pos: new Vector3(...a.pos), hp: rockHp(a.tough ?? a.radius), hpMax: rockHp(a.tough ?? a.radius), alive: true }));
+  for (const a of asteroids) if (a.box) a.box.center = a.pos; // one place: what drags the thing drags what is solid of it
   const derelictRng = createRng(seed).fork('derelict drops'); // its own stream, so a derelict's drop shifts no kill's
   const grazerRng = createRng(seed).fork('grazers'); // whether a surface's strafer is a pair of grazers, and where they come from, so they shift no other draw
   const wardenRng = createRng(seed).fork('warden'); // whether a surface has a warden, which site it keeps and where it waits, so they shift no other draw
@@ -965,7 +966,7 @@ export function createSim({
   /** What the Swarm's formation needs of the world (see droneswarm.js). */
   const swarmIo = {
     rocks: asteroids,
-    get hulks() { return hulks; },
+    get hulks() { return greatPieces.length ? greatPieces : hulks; }, // (the rogues' space has no derelicts)
     get wrecks() { return wreckHulks; },
     damageScale: (boss) => damageScale(boss),
     harm: (id, amount) => { if (sim.wing.length > 0 && sim.boss === sim.swarm.boss) noteHarm(sim.boss, id, amount, sim.time); },
@@ -1009,10 +1010,11 @@ export function createSim({
   const propSpheres = [landmark, ...(ruins?.pieces ?? [])].filter(Boolean)
     .flatMap((whole) => whole.spheres.map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true, whole })));
   // The rogues' litter (see gen/roguespace.js): its great pieces' spheres stand as a prop's do, for good.
-  for (const piece of terrain || bare ? [] : plan.litter?.ships.flatMap((s) => s.pieces) ?? []) for (const { pos, radius } of piece.spheres) {
-    const s = { pos: new Vector3(...pos), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: piece };
-    obstacleGrid.fix(s, s.pos, radius);
-  }
+  const greatPieces = (terrain || bare ? [] : plan.litter?.ships.flatMap((s) => s.pieces) ?? []).map((piece) => ({
+    pos: new Vector3(...piece.pos), radius: piece.reach, reach: piece.reach,
+    spheres: piece.spheres.map(({ pos, radius }) => ({ pos: new Vector3(...pos), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: piece })),
+  }));
+  for (const { spheres } of greatPieces) for (const s of spheres) obstacleGrid.fix(s, s.pos, s.radius);
   // A structure's spheres carry it (`structure`) and its hp; only the player's weapons wear it (see hitObstacle).
   const siteSpheres = [];
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
@@ -1338,6 +1340,7 @@ export function createSim({
     bossDraws: createRng(seed).fork('boss quarry'), // whom a boss's attacks go for (see bossquarry.js): its own stream
     wreckHulks, // a big wreck's hulks while they last (see breakUp); read only
     wakes: 0, // the wrecks the Bloom has claimed this sector, at most WAKE_CAP (see noteClaim)
+    greatPieces, // the rogues' space's (gen/roguespace.js): each its middle, how far it reaches from there and its spheres; read only
     derelictHulks, // the field's derelict hulks, one record each, their spheres `hulks` (see above); read only
     lastSeen: youStart.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
     kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
@@ -2279,7 +2282,7 @@ export function createSim({
       const d = ship.dmg;
       hurt(ship, (d.shieldMax + d.fleshMax + d.hullMax) * share, null, null, null);
     },
-    hulks,
+    hulks: [...hulks, ...greatPieces],
     rocks: underWay,
     plough(rock) {
       gridMoved = true;
@@ -10725,7 +10728,7 @@ export function createSim({
       if (!drift || !w.carrier.alive) continue; // sim.wells is gathered as the step starts: one killed since takes nothing
       const ai = w.carrier.ai;
       for (const o of [...asteroids.filter((a) => a.alive), ...wreckHulks]) {
-        if (o.radius > most || !dragIn(w, o.pos, dt)) continue;
+        if (o.alive === false || o.radius > most || !dragIn(w, o.pos, dt)) continue; // (not alive: a tank it chewed had it)
         gridMoved = true;
         if (o.pos.distanceTo(w.center) > bite) continue;
         if (wreckHulks.includes(o)) crushHulk(o);
@@ -11280,6 +11283,7 @@ export function createSim({
    * sphere never breaks. Returns the hit's matchup effect, or null.
    */
   function hurtRock(a, amount, byPlayer, kind) {
+    if (!a.alive) return null; // a tank gone up beside it had it first
     if (a.yours && !byPlayer) return null; // a crate in the dead ship
     const typed = a.satellite && byPlayer && kind;
     const m = typed ? multiplier(kind, 'structure') : 1;

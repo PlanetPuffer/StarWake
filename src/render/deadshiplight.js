@@ -233,9 +233,10 @@ export function createSunMap(solids, sun, size = MAP) {
     },
     draw(renderer, things) {
       const scene = new THREE.Scene(), was = renderer.getRenderTarget();
+      const instanced = [];
       for (const thing of things) {
         const mesh = thing.isInstancedMesh ? new THREE.InstancedMesh(thing.geometry, SHADE, 0) : new THREE.Mesh(thing, SHADE);
-        if (thing.isInstancedMesh) Object.assign(mesh, { instanceMatrix: thing.instanceMatrix, count: thing.count });
+        if (thing.isInstancedMesh) instanced.push(Object.assign(mesh, { instanceMatrix: thing.instanceMatrix, count: thing.count }));
         mesh.frustumCulled = false;
         scene.add(mesh);
       }
@@ -243,6 +244,7 @@ export function createSunMap(solids, sun, size = MAP) {
       renderer.clear();
       renderer.render(scene, camera);
       renderer.setRenderTarget(was);
+      for (const mesh of instanced) mesh.dispose();
     },
     dispose() { target.dispose(); },
   };

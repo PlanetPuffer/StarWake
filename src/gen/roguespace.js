@@ -103,7 +103,7 @@ export const layoutFaults = ({ arena, lane, ships }) => ships.flatMap((s, i) => 
 
 // Where each ship lies, before the sector is turned over (its left and right, and which is over and which under, are drawn):
 // `at` the middle's ranges, `yaw` and `pitch` its line's. Yours to pass beside, the great wreck, the thick one across and
-// ahead, the other thick one far out on the first one's side, and one high on the other, going away.
+// ahead, the other thick one far out on the first one's side, one high on the other, going away, and one behind you.
 const PLACES = [
   { kind: 'thin', at: [[-440, -330], [-60, 70], [-300, -120]], yaw: [-0.2, 0.2], pitch: [-0.08, 0.08] },
   { kind: 'wreck', at: [[350, 480], [-190, -60], [-620, -440]], yaw: [-0.9, 0.9], pitch: [-0.1, 0.1] },

@@ -7,6 +7,8 @@ import { ARENA_RADIUS, ENVIRONMENTS, ROGUE_SPACE, environmentOf, planSector } fr
 import { ENTRY_OPEN, LANE_OPEN, SCRAP_MOST, THROUGH, layoutFaults, offLine, planRogueSpace } from '../src/gen/roguespace.js';
 import { HULLS, framesOf, ledge, middleOf, onHull } from '../src/gen/roguehull.js';
 import { LOOSE, pieceSpheres } from '../src/gen/roguesolids.js';
+import { createKit } from '../src/gen/shipkit/kit.js';
+import { LITTER } from '../src/gen/shipkit/litter.js';
 import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { createSim } from '../src/sim/world.js';
 
@@ -93,6 +95,24 @@ test('what you see is what you hit: the solids lie along what is drawn, and what
     // None of it reaches past what is drawn: each solid's own surface, away from the piece, stays by the skin.
     const reach = [0, 1, 2].map((k) => Math.max(...points.map((p) => Math.abs(p[k]))));
     for (const s of solids) for (const k of [0, 1, 2]) assert.ok((Math.abs(s[k]) + s[3] - reach[k]) * size < most, `${name}: ${((Math.abs(s[k]) + s[3] - reach[k]) * size).toFixed(1)} past it along ${'xyz'[k]}`);
+  }
+});
+
+test('and what the kit draws of each lies in its solids: the hulls, the engine block, and every loose thing in its box', () => {
+  for (const [name, most, worst] of [['slice', 14, 26], ['cage', 14, 26], ['flank', 14, 26], ['bow', 14, 26], ['engines', 6, 9], ['half', 16, 46]]) {
+    const k = createKit(), solids = pieceSpheres(name), { draw, unit } = LITTER[name];
+    draw(k);
+    const { array } = k.finish({ shade: false, flat: true }).attributes.position, off = [];
+    for (let i = 0; i < array.length; i += 27) off.push(Math.min(...solids.map((s) => Math.hypot(array[i] * unit - s[0], array[i + 1] * unit - s[1], array[i + 2] * unit - s[2]) - s[3])));
+    off.sort((a, b) => a - b);
+    assert.ok(off[Math.floor(off.length * 0.97)] < most && off.at(-1) < worst, `${name}: ${off[Math.floor(off.length * 0.97)].toFixed(1)}, ${off.at(-1).toFixed(1)} at the worst`);
+  }
+  for (const [name, { mid, half }] of Object.entries(LOOSE)) {
+    const k = createKit(), { draw, unit } = LITTER[name], reach = [0, 0, 0];
+    draw(k);
+    const { array } = k.finish({ shade: false, flat: true }).attributes.position;
+    for (let i = 0; i < array.length; i++) reach[i % 3] = Math.max(reach[i % 3], Math.abs(array[i] * unit - mid[i % 3]));
+    for (const c of [0, 1, 2]) assert.ok(Math.abs(reach[c] - half[c]) < 3.5, `${name} reaches ${reach[c].toFixed(1)} along ${'xyz'[c]}, its box ${half[c]}`);
   }
 });
 

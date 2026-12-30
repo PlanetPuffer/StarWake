@@ -62,6 +62,35 @@ for (const owner of ['player', 'enemy']) test(`a tank set off by ${owner === 'pl
   near.forEach((s, i) => assert.ok(whole(s) < was[i] - 10, `${['you', 'the raider', 'the wingmate'][i]}: ${was[i]} to ${whole(s)}`));
 });
 
+test('two tanks on one lance each go up once, though the first sets off the second', () => {
+  let sim, a, b;
+  for (let seed = 1; !b; seed++) { sim = squadronSim({ side: 'compact', number: 6, seed, sky: ROGUE_SPACE, wing: 0, secondary: 'lance' }); [a, b] = loose(sim, 'tank'); }
+  sim.invincible = true;
+  for (let i = 0; i < 400 && arriving(sim.player); i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  const f = sim.player.flight, broken = [], line = () => { for (const [t, away] of [[a, 120], [b, 160]]) t.pos.set(0, 0, -away).applyQuaternion(f.quaternion).add(f.position); };
+  for (let i = 0; i < 3 / DT && a.alive; i++) {
+    line();
+    sim.step(DT, controls(sim, { secondary: i < 1.3 / DT }));
+    broken.push(...sim.drainEvents().filter((e) => e.type === 'asteroidBreak').map((e) => e.index));
+  }
+  assert.deepEqual(broken.filter((k) => k === a.index || k === b.index).sort((x, y) => x - y), [a.index, b.index].sort((x, y) => x - y));
+});
+
+test('what an intake drags is solid where it is dragged to', (t) => {
+  ROLE_STATS.gunboat.well = { strength: 20, core: 50, reach: 300, swirl: 0, bend: 0, at: [0, 0, -5], pulse: null, cone: Math.PI / 4, drift: 30, bite: 15 };
+  t.after(() => { delete ROLE_STATS.gunboat.well; });
+  const sim = space(), plate = loose(sim, 'plate')[0], was = plate.pos.clone(), p = sim.player.flight.position;
+  sim.invincible = true;
+  const e = sim.spawnEnemy('gunboat', p.clone().add(new Vector3(0, 0, -200)));
+  e.stun = 1e6;
+  for (let i = 0; i < 400 && arriving(e); i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  plate.pos.copy(p).sub(e.flight.position).normalize().multiplyScalar(120).add(e.flight.position);
+  const from = plate.pos.clone();
+  for (let i = 0; i < 1 / DT; i++) { e.flight.velocity.set(0, 0, 0); sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.ok(plate.alive && plate.pos.distanceTo(from) > 5 && plate.pos.distanceTo(was) > 1, 'dragged');
+  assert.ok(plate.box.center.distanceTo(plate.pos) < 1e-9);
+});
+
 test('raiders and wingmates fight among the pieces: none hangs, none is inside one, no wave is put into one', () => {
   let flown = 0;
   for (const [seed, number] of [[1, 4], [2, 9], [5, 7]]) {

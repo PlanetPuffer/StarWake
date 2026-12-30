@@ -140,15 +140,15 @@ export function brokenLitter(a) {
 export function* buildRogueLitter(sim, sky, sun) {
   yield* litterShapes();
   const { ships, far } = sim.plan.litter, stood = new Map(Object.keys(LITTER).map((name) => [name, []]));
-  /** One of `name` stands at `matrix`; `rock`: gone once this is not alive. */
-  const stand = (name, matrix, tint, rock = null) => {
+  /** One of `name` stands at `matrix`; `rock`: moved with this, and gone once it is not alive; `sky`: too far off to throw a shadow here. */
+  const stand = (name, matrix, tint, { rock = null, sky: isFar = false } = {}) => {
     const ball = shapes.get(name).near.boundingSphere.clone().applyMatrix4(matrix), list = stood.get(name);
-    list.push({ matrix, tint: [..._c.set(tint).toArray(), (list.length * 0.381966 + 0.13) % 1], ball, rock, off: 0 });
+    list.push({ matrix, tint: [..._c.set(tint).toArray(), (list.length * 0.381966 + 0.13) % 1], ball, rock, was: rock?.pos.clone(), isFar, off: 0 });
   };
   const at = ({ pos, turn, size }) => new THREE.Matrix4().compose(_p.fromArray(pos), _q.fromArray(turn), _s.setScalar(size));
   for (const { pieces, tint } of ships) for (const p of pieces) stand(p.name, at(p), tint);
-  for (const f of far) stand(f.name, at(f), f.tint);
-  for (const a of sim.asteroids) if (a.litter) stand(a.litter.kind, placeLoose(a, new THREE.Matrix4()), a.litter.tint, a);
+  for (const f of far) stand(f.name, at(f), f.tint, { sky: true });
+  for (const a of sim.asteroids) if (a.litter) stand(a.litter.kind, placeLoose(a, new THREE.Matrix4()), a.litter.tint, { rock: a });
 
   const map = createSunMap(ships.flatMap((s) => s.pieces.flatMap((p) => p.spheres.map(({ pos, radius }) => ({ center: pos, half: [radius, radius, radius] })))), sun, SHADOWS);
   const uFine = { value: 1 }, group = new THREE.Group(), kinds = [];
@@ -193,11 +193,10 @@ export function* buildRogueLitter(sim, sky, sun) {
       for (const { list, near } of kinds) {
         const mesh = new THREE.InstancedMesh(near.geometry, material, list.length);
         mesh.count = 0;
-        for (const o of list) if (!o.rock) mesh.setMatrixAt(mesh.count++, o.matrix);
+        for (const o of list) if (!o.rock && !o.isFar) mesh.setMatrixAt(mesh.count++, o.matrix);
         if (mesh.count) casts.push(mesh);
       }
       map.draw(renderer, casts);
-      for (const mesh of casts) mesh.dispose();
     },
     /** What is in sight, the nearest first, so that what they hide is not painted. */
     update(camera, quality) {
@@ -205,6 +204,10 @@ export function* buildRogueLitter(sim, sky, sun) {
       cone.setFromProjectionMatrix(eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const { list, near, plain } of kinds) {
         near.count = plain.count = 0;
+        for (const o of list) if (o.rock && !o.was.equals(o.rock.pos)) { // dragged off
+          o.was.copy(o.rock.pos);
+          o.ball.copy(shapes.get(o.rock.litter.kind).near.boundingSphere).applyMatrix4(placeLoose(o.rock, o.matrix));
+        }
         for (const o of list) o.off = o.ball.center.distanceTo(camera.position) - o.ball.radius;
         list.sort(nearer);
         for (const o of list) if (o.rock?.alive !== false && cone.intersectsSphere(o.ball)) put(o.off > o.ball.radius * NEAR + NEAR_LEAST ? plain : near, o);

@@ -109,12 +109,13 @@ void main() {
  * besides `texture`: the sky by direction, blurred by its levels of detail, for what stands before it. Needs `makeNoise` done.
  */
 export function createRogueSky(sun, gate = null) {
-  const geometry = new THREE.SphereGeometry(1, 48, 24), painted = gate && createSkyGate(gate), bend = new THREE.Vector4(0, 0, 0, 0);
-  const map = createCubeBake(new THREE.SphereGeometry(1000, 48, 24), { vertexShader: 'varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: PAINT, uniforms: { uNoise, uSunWay: { value: sun } } }, painted, { face: FACE, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const geometry = new THREE.SphereGeometry(1000, 48, 24), painted = gate && createSkyGate(gate), bend = new THREE.Vector4(0, 0, 0, 0);
+  const map = createCubeBake(geometry, { vertexShader: 'varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: PAINT, uniforms: { uNoise, uSunWay: { value: sun } } }, painted, { face: FACE, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const object = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader: SKY, side: THREE.BackSide, depthWrite: false, uniforms: { uSky: { value: map.texture }, uBend: { value: bend } } }));
   object.frustumCulled = false;
   object.renderOrder = LAST;
-  object.scale.setScalar(1000);
-  object.add(createStars(map.texture));
+  const stars = createStars(map.texture);
+  stars.scale.setScalar(1000);
+  object.add(stars);
   return { object, bend, texture: map.texture, bake: map.bake, dispose: map.dispose };
 }
