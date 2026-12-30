@@ -5,3 +5,4 @@
 ### Fixed
 
 - Among the great wrecks of the rogues' space, a gunboat or a wingman with a plate between it and its target no longer hangs there shooting into the plate: ships find a way round it, and hold their fire until they can see what they are after.
+- Over a planet, a ship that comes to rest in a dip on something solid, a great hull or a sky fortress, can fly off again. It lay there for good, nose down, whatever the pilot did.
