@@ -332,14 +332,33 @@ The Crescent with eight pods in its seats, and the attack round it in space. By 
 - The satellite is its mark never twice running; where it does not lie ahead as its turn comes, the charge is another's.
 - No ship breaks the Bloom's rule in a run: its own fights are the same to the last bit (`simtrace`, `the Crescent`), and so are the navies' attacks in space.
 
-**Beside a navy's, in space** (usual base unless said, `basefight.mjs --kind space`, seeds 1 to 24; won)
+**Beside a navy's, in space** (`basefight.mjs --kind space`, seeds 1 to 24, usual base unless said; won in 100)
 
 | | Assault: the Bloom | a navy | Siege: the Bloom | a navy |
 |---|---|---|---|---|
-| nobody, usual base, sector 8 | 0% | 0% | 0% | 0% |
-| nobody (out of reach), full base, sector 8 | 63% | 71% | 38% | 50% |
-| good pilot, sectors 5 / 8 / 12 | 96 / 100 / 100% | 100% | 92 / 100 / 100% | 100% |
+| nobody, usual base, sector 8 | 0 | 0 | 0 | 0 |
+| nobody (out of reach), full base, sector 8 | 67 | 71 | 58 | 50 |
+| weak, sector 8 | 83 | 92 | 75 | 83 |
+| average, sector 8 | 96 | 100 | 96 | 96 |
+| good, sector 8 | 100 | 100 | 100 | 100 |
+| average, sector 12, usual / full | 100 / 100 | 100 / 100 | 100 / 100 | 96 / 96 |
+| good, sector 12, usual / full | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 |
+| at nothing but the ship while it is there (`shipward`, average aim), sector 8 | 67 | 100 | 71 | 96 |
+| the same with satellite IV | 92 | | 92 | |
+| the same at sectors 5 / 12 | 96 / 71 | | not flown / 88 | |
+| weak, sector 7 | 92 | 96 | | |
+| average, sector 7 | 100 | 100 | | |
+| nobody, usual base, sector 5 | 0 | not flown | | |
+| **weak, sector 5** | **83** | **100** | | |
+| average, sector 5 | 100 | 96 | | |
+| good, sector 5 | 100 | 100 | | |
 
-- The weak and average hands are still to be measured: they flew into the great hull, which no navy's cruiser puts in their way, and died of it (average 50 to 70% won, a navy 92 to 100%). They turn off it now (`tests/basepilots.js` `HULL`, as in its own fights). Twelve seeds since, at sector 8: average 11 of 12 assaults and 12 of 12 sieges; weak 7 and 4 of 12, a navy's 11 and 11. **The weak pilot is not yet at a navy's.**
-- Shooting at nothing but the ship (`--hands shipward`), usual base, sector 8: 0 of 12 assaults won, seven or eight of the twelve pods down in each. Rushed, it lets its pods go from however far off it still is.
+Sieges come from sector 8 on, so none is held to a navy's below it.
 
+- **Not yet within 12 of a navy's: the weak hands at sector 5** (17 short). Of 24 four were shot down, two of them by a frigate and two told as crashes; no base ships are up at that sector, so every raider is on them, and with the ship to break the fight lasts 408 s where a navy's lasts 226. The harm a minute is about the same. *(Open)*
+- **What was wrong for the weak hands: they lost the race, not their ship.** None was shot down at sector 8; the eighth pod was down at 145 to 155 s. They had the four of the ship's first share 2 s apart and shot one of them, and its spitters did them 43 a minute, a navy's cruiser's guns 18. Hence the pods farther apart and the ship's fire turned down, above.
+- **Below sector 8 a pod is less of the tower** (`POD_ON_TOWER`): there were as many as at 8 and each an eighth, where a navy sends half the dropships, so a weak pilot won 67 in 100 at sector 5, a navy 100. Now a tenth with four soldiers in it, an eleventh with three.
+- **`shipward`** was a good hand that never shot anything but the ship, not the four pods that come before it either: average aim so flown wins 0 of 12. It is now an average hand that goes for nothing but the ship from the moment it is there till it is broken. Rushing it so loses one assault in three; it is no sure loss, and the other ways win more. Section 5's "nobody else firing, the usual base still falls" does not hold against a good pilot who shoots the first four pods and then breaks the ship (0 of 12 fall, measured before the pods were set farther apart): *(Open)*, for the owner.
+- With satellite IV the great gun takes a tenth of the ship and of each winch a shot (three shots), and its guns see to raiders and pods meanwhile (the base destroys 12% of the force, not 6): from the code and those shares, that is why it wins more so.
+- The hands turn off the great hull (`tests/basepilots.js` `HULL`), a weak one seeing it half as late; they still brush it. A brush costs what one with a navy's cruiser does. If they never turned: weak 5 of 12, average 9 of 12 (before the pods were set farther apart).
+- The Crescent's own fights and the navies' attacks in space are the same to the last bit (`simtrace`), the Bloom's raids but for one thing: a dead navy ship no longer wakes over Cairn.
