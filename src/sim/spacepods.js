@@ -24,7 +24,7 @@ export const POD_BEGUN = Object.freeze([0.2, 0.42]);
  * One let go of its seat: lit for `lit` s before; pushed off along its own length by `push` units in `pushes` s and out past the ship's bow by `ahead`, and `beside` it on the side it goes down by, in `clears`, or it would fall through a horn; turned over with its foot the way it goes in `turns`; `held` s after it falls, at `pace` u/s, gained in `gains` s. The ship lets
  * them go so many s `apart`, from alternate horns, between so many units of the way down (`within`: right over it they would fall back through it) and not as it charges; with less than `half` its hull left one every `rush` s, whether they are due or not and however far off it still is.
  */
-export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: 2.4, turns: 1.9, pace: 72, gains: 3, within: Object.freeze([250, 1000]), apart: Object.freeze([1.4, 2.6]), half: 0.5, rush: 4 });
+export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: 2.4, turns: 1.9, pace: 72, gains: 3, within: Object.freeze([250, 1000]), apart: Object.freeze([2.6, 4.4]), half: 0.5, rush: 4 });
 const TELLS = 60;   // units: no two of a wave set out nearer to each other
 const STANDS = 13;  // units: a pod's middle over the seat it stands in (gen/shipkit/bloomarmy.js: 6.5 over its foot, and twice as big)
 const BURNS = 0.28; // s between two that burn in their seats, the ship broken
@@ -107,7 +107,8 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     const k = next();
     Object.assign(k, { phase: 'lights', t: 0 });
     horn = POD_LIES[k.seat].horn;
-    wait = LET_GO.lit + (owed > 0 ? rng.range(...LET_GO.apart) - LET_GO.lit : LET_GO.rush - LET_GO.lit);
+    wait = owed > 0 ? rng.range(...LET_GO.apart) : LET_GO.rush;
+    if (s.rushed) wait = Math.min(wait, LET_GO.rush);
     owed = Math.max(0, owed - 1);
   }
   function breaks(k, how) {

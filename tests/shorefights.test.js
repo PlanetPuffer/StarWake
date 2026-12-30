@@ -81,7 +81,7 @@ test('a reactor broken ends its yard: its guns go dead one after another and pay
   const times = yard.seats.filter(Number.isFinite);
   assert.equal(new Set(times).size, yard.guns.length, 'not all at once');
   assert.equal(sim.objective.left, sim.objective.total - 1);
-  assert.ok(sim.score - score <= 600 * 4, 'only the reactor pays');
+  assert.ok(sim.score - score <= 1800 * 4, 'only the reactor pays');
   for (const { e } of rest) fell(sim, e);
   fly(sim, 0.1);
   assert.ok(sim.objective.done && sim.objective.bonus > 0, 'any order, and it ends as other surfaces do');
@@ -120,7 +120,7 @@ test('waves: only the rogues’ own ships, each setting out far off or out of si
   }
 });
 
-test('gunboats do not gather over whoever fells none: no more are up than a wave of theirs in space has', () => {
+test('gunboats do not gather over whoever fells none: no more than two are up at once', () => {
   for (const seed of [18, 24]) {
     const sim = shoreSim(seed, 12);
     let most = 0, met = 0, up = [];

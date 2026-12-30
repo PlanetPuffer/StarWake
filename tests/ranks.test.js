@@ -247,7 +247,7 @@ const runIn = (seed, s, kind) => ({
 test("a Brigadier in their own territory gets one more route card; every other card is drawn as it was", () => {
   const brigadier = rankPerks(7), colonel = rankPerks(6);
   for (let seed = 0; seed < 40; seed++) {
-    const run = runIn(seed, 2 + (seed % 8), 'yours');
+    const run = { ...runIn(seed, 2 + (seed % 8), 'yours'), rogueOffered: true };
     const plain = routeCards(run, colonel), more = routeCards(run, brigadier);
     assert.equal(more.length, plain.length + 1, `seed ${seed}`);
     assert.deepEqual(more.slice(0, plain.length), plain, `seed ${seed}: the others are unchanged`);

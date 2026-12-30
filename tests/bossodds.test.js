@@ -27,7 +27,7 @@ function draws(last = 12, seeds = 30) {
   const out = [];
   for (const side of [null, 'compact', 'hegemony']) {
     for (let seed = 1; seed <= seeds; seed++) {
-      let run = createRun(seed, [], 'wayfarer', side, {}, side ? 0 : null);
+      let run = { ...createRun(seed, [], 'wayfarer', side, {}, side ? 0 : null), rogueOffered: true }; // rogue space has a boss whatever was drawn (roguecard.test.js)
       for (let k = 2; k <= last; k++) {
         const cards = routeCards(run);
         out.push({ run, cards });

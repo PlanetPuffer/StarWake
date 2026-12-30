@@ -191,7 +191,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
   function ownVoice(s, facts) {
     facts.add('own');
     if (s.pilot.tier === 'rookie') facts.add('isRookie');
-    if (sim.territory?.kind === 'border' || sim.territory?.kind === 'open') facts.add('abroad');
+    if (['border', 'open', 'rogue'].includes(sim.territory?.kind)) facts.add('abroad');
     return facts;
   }
 

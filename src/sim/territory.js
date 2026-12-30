@@ -6,7 +6,8 @@
 // - a rival's: that side's waves (alone, or a squadron's attack);
 // - a border: waves from both rivals, who fight each other as well as you;
 // - a Bloom incursion: the Bloom's own space, a card you may take and never one you must (see run.js keepAWayOn);
-// - open space: no one's, rogues (and, as everywhere, the field's creatures, the Bloom's).
+// - open space: no one's, rogues (and, as everywhere, the field's creatures, the Bloom's);
+// - rogue space: the rogues' own ground (ROGUE_HELD), on no map: a card of its own, dealt apart (see roguecard.js).
 // Flying for a side, rival 1 is the other playable side and rival 2 the Bloom (the creature expansion, §4): its space is
 // an infestation, not a navy (see run.js planWaves), and a border is your rival and the Bloom. The Bloom holds space
 // only from BLOOM_FROM; before it rival 2's place is the rogues' (a sector of rival 2's is open space). Its own space
@@ -40,6 +41,11 @@ export const INCURSION_PAY = 1.5;
 export const BORDER_FIELD = 3;
 /** Bloom space is crowded: its field holds this many more of its smaller, softer bodies at once (see fieldRoom). */
 export const BLOOM_FIELD = 3;
+
+/** The rogues' own ground (gen/roguespace.js), whoever flies there. */
+export const ROGUE_HELD = Object.freeze({ kind: 'rogue', sides: Object.freeze(['rogue']) });
+/** Whether `territory` (null: none) is that. */
+export const rogueHeld = (territory) => territory?.kind === ROGUE_HELD.kind;
 
 /** Whether `territory` (null: none) is the Bloom's own space (a border with it is not). */
 export const bloomHeld = (territory) => territory?.kind === 'rival' && territory.sides[0] === 'bloom';

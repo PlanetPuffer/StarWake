@@ -47,7 +47,7 @@ const DRAG = 0.5;              // a loose wreck loses this share of its way a se
 const AWAY = 26;               // a raider goes out of the gate at this speed more than its passage's
 /**
  * One that carries shell pods to your base (the design of the Bloom's attack on Cairn, section 5): so many times as `tough`, its hull and its winches, or the winches would be the way round it; it goes round level, `over` the way
- * down, and as it lets pods go its bow is `dips` (radians) down to the planet, in some `eases` s; its first charge is `charges` s after it has come, some of its pods away. Its spitters rest `rests` times as long, as a navy's cruiser's guns do here (basespace.js CRUISER): in an attack there are its pods and the raiders to see to besides. What lies in its seats and when it goes: spacepods.js.
+ * down, and as it lets pods go its bow is `dips` (radians) down to the planet, in some `eases` s; its first charge is `charges` s after it has come, some of its pods away. Its spitters rest `rests` times as long: here there are its pods and the raiders to see to besides, and a navy's cruiser's guns rest longer over your base too (basespace.js CRUISER). What lies in its seats and when it goes: spacepods.js.
  */
 export const LADEN = Object.freeze({ tough: 1.5, over: 90, dips: 0.7, eases: 6, charges: 45, rests: 2 });
 const COMES_ABOUT = 0.16;     // radians a second it turns back onto its way round after a charge

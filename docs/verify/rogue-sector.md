@@ -1,6 +1,6 @@
 ## The rogues' space (rogue-sector)
 
-Dock, launch, then Tab+Home in flight: this sector becomes the rogues' space, a new one each time. No card deals it yet. Who is at work in it: `rogue-gangs.md`.
+Dock, launch, then Tab+Home in flight: this sector becomes the rogues' space, a new one each time. Who is at work in it: `rogue-gangs.md`.
 
 - [ ] As you come in: ships come apart in line over a blue world, an open lane ahead. Full enough, and not messy?
 - [ ] Turn right round: the fifth ship lies behind you. Is any side too empty or too full?

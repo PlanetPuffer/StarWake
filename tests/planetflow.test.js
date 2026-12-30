@@ -28,7 +28,7 @@ const ALL = (() => {
   const out = [];
   for (const side of [null, 'compact', 'hegemony']) {
     for (let seed = 1; seed <= 60; seed++) {
-      let run = createRun(seed, [], 'wayfarer', side, {}, side ? 0 : null);
+      let run = { ...createRun(seed, [], 'wayfarer', side, {}, side ? 0 : null), rogueOffered: true }; // rogue space has a flow of its own (roguecard.test.js)
       for (let k = 2; k <= 14; k++) {
         const cards = routeCards(run);
         out.push({ run, cards });

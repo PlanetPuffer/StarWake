@@ -115,7 +115,35 @@ test('under half its hull it lets the rest go one every 4 s, breath or not, and 
   assert.ok(n > 3);
   go(sim, () => seated(f).length === 0, { most: 40, each(g) { alone(g); assert.equal(c.charge.phase, null); for (const k of g.landings) if (k.seat !== undefined && k.phase === 'crosses' && !went.includes(k)) { went.push(k); k.at0 = sim.time; } } });
   const gaps = went.slice(-n).slice(1).map((k, i) => k.at0 - went.slice(-n)[i].at0);
-  assert.ok(gaps.every((g) => g < LET_GO.rush + LET_GO.lit + 0.1), `${gaps}`);
+  assert.ok(gaps.every((g) => g < LET_GO.rush + 0.1), `${gaps}`);
+});
+
+test('rushed, it lets them go from however far off it is; whole, only once it is near', () => {
+  const first = (hull) => {
+    const sim = attack({ seed: 4 });
+    go(sim, here, { most: 70, each: offShip(sim) });
+    const { cruiser: c } = sim.baseFight;
+    c.dmg.hull = hull * c.dmg.hullMax;
+    go(sim, (f) => f.landings.some((k) => k.phase === 'lights'), { most: 60, each: offShip(sim) });
+    return c.flight.position.length();
+  };
+  assert.ok(first(0.49) > LET_GO.within[1] + 50);
+  assert.ok(first(1) <= LET_GO.within[1]);
+});
+
+test('a slug through two pods in their seats hurts the ship once, and a blast that reaches a pod alone hurts it as much as the pod', () => {
+  const sim = attack({ seed: 4 });
+  go(sim, here, { most: 70, each: offShip(sim) });
+  const { cruiser: c } = sim.baseFight, at = (n) => seated(sim.baseFight).find((k) => k.seat === n).ship, [a, b] = [at(0), at(2)], hurtOf = (e) => e.dmg.hullMax - e.dmg.hull;
+  const way = b.flight.position.clone().sub(a.flight.position).normalize();
+  sim.projectiles.spawn({ pos: a.flight.position.clone().addScaledVector(way, -a.radius - 4), vel: way.multiplyScalar(600), damage: 10, owner: 'player', life: 1, radius: 0.5, pierce: 4, source: sim.player.id });
+  go(sim, () => hurtOf(b) > 0, { most: 0.5, each: () => {} });
+  assert.ok(hurtOf(a) > 0 && hurtOf(b) > 0);
+  assert.ok(Math.abs(hurtOf(c) - 10) < 1e-6, `${hurtOf(c)}`);
+  const pod = at(5), was = hurtOf(c), out = new Vector3(...SEATS[5].out).applyQuaternion(c.flight.quaternion);
+  sim.ordnance.spawn({ kind: 'mine', owner: 'player', pos: pod.flight.position.clone().addScaledVector(out, pod.radius + 6), vel: new Vector3(), fuse: 30, arm: 0, life: 5, blast: 8, damage: 20, source: sim.player.id });
+  go(sim, () => hurtOf(pod) > 0, { most: 0.5, each: () => {} });
+  assert.ok(hurtOf(pod) > 0 && Math.abs(hurtOf(c) - was - hurtOf(pod)) < 1e-6, `${hurtOf(pod)} ${hurtOf(c) - was}`);
 });
 
 test('broken, what lies in its seats burns with it; what falls falls on, and a siege goes on without it', () => {
@@ -180,9 +208,9 @@ test('it charges your satellite, and again whoever keeps away: a charge that rea
   }
 });
 
-test('with you before it the satellite is its mark one time in two; with both its tips off never', () => {
+test('with you before it the satellite is never its mark twice running, and is again when it is in reach as it turns; with both its tips off never', () => {
   const { at } = sieged(4, { bait: true, most: 330 });
-  assert.ok(at.length > 2 && at.every((o, i) => i === 0 || o !== at[i - 1]), `${at}`);
+  assert.ok(at.length > 2 && at.every((o, i) => i === 0 || o !== 'sat' || at[i - 1] !== 'sat') && at.filter((o) => o === 'sat').length > 1, `${at}`);
   assert.equal(sieged(4, { peaks: false, most: 200 }).at.filter((o) => o === 'sat').length, 0);
 });
 

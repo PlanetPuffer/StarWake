@@ -107,7 +107,7 @@ test('its card is whole, and going is the next sector: a step on the curve, the 
     met.add(kind);
     assert.deepEqual({ ...attack, sectorSeed: 0, fight: 0 }, {
       index: 'base', sectorSeed: 0, environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null, leg,
-      battleOffered: cards[0].battleOffered, mix: { kind: 'base' }, territory: { kind: 'open', sides: [NAVY[side]] }, fight: 0,
+      battleOffered: cards[0].battleOffered, ...(cards[0].rogueOffered && { rogueOffered: true }), mix: { kind: 'base' }, territory: { kind: 'open', sides: [NAVY[side]] }, fight: 0,
     });
     assert.equal(environmentOf(attack.sectorSeed), 'belt');
     assert.deepEqual([by, first, n], [NAVY[side], kind === 'both' ? 'ground' : null, kind === 'both' ? bothDrops(8, size) : drops(8, size)]);

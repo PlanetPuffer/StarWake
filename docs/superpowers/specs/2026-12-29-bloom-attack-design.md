@@ -326,7 +326,10 @@ The Crescent with eight pods in its seats, and the attack round it in space. By 
 - Its first charge comes 45 s after it does, so that some pods go first. The first is your satellite's, then every other one; if nobody else has been in reach for as long as from one charge to the next, the satellite's again. With both tips of its horns off it does the satellite no harm and does not go for it. A satellite's shield (III and IV) comes back later than against a navy's cruiser (125 s), as those charges are farther apart, or none would ever break: II is broken by the third that reaches it, IV by the fourth.
 - A shot at a pod in its seat is a shot at the ship, once: a blast that reaches several pods and the hull is one blow to the ship, a slug that goes through a pod is not felt twice.
 - A pod that is lit as the ship is broken burns with it.
-- Its brood takes the place of raiders, so that no more fly at once than in a navy's attack.
+- Its brood takes the place of raiders, so that no more fly at once than in a navy's attack. What it bears or wakes here fires as a raider does (`RAIDER_FIRE`, half), and its spitters rest twice as long as in its own sectors (`LADEN.rests`): a navy's cruiser's guns rest longer over Cairn too, and its own did two to three times their harm.
+- The pods of one share go 2.6 to 4.4 s apart, not 1.4 to 2.6: a slow hand has the time to turn to each. Rushed, one every 4 s at the most.
+- What glows and burns in its wounds is acid green (`look.ember`, `ACID_FLAMES`), a torn seat's too; the Crescent of its own sectors burns as it did.
+- The satellite is its mark never twice running; where it does not lie ahead as its turn comes, the charge is another's.
 - No ship breaks the Bloom's rule in a run: its own fights are the same to the last bit (`simtrace`, `the Crescent`), and so are the navies' attacks in space.
 
 **Beside a navy's, in space** (usual base unless said, `basefight.mjs --kind space`, seeds 1 to 24; won)

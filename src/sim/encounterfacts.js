@@ -49,6 +49,7 @@ import { INTERCEPT_TIME } from './intercept.js';
 import { KNEES_TO_OPEN } from '../gen/walkerplan.js';
 import { WALKER_FROM } from '../gen/walkerpath.js';
 import { FRONT_FROM } from './fronts.js';
+import { ROGUE_FROM } from './roguecard.js';
 import { thirdsAt } from './vehicles.js';
 import { CRAWLER } from './warcrawler.js';
 import { WAR_UNITS, unitHull, unitPoints } from './warunits.js';
@@ -662,7 +663,7 @@ function foundOf(id, section) {
   if (id === 'fortcore') return { from: WALKER_FROM, places: ['Half of the cities, lava worlds and gas giants with no convoy, drifting high off to one side of the targets'] };
   if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some forest worlds with no convoy, walking its beat off to one side of the targets', 'At the head of their army in a battle on a planet\'s ground'] };
-  if (id === 'reactor') return { from: PLANET_FROM, places: ["The Breaking Shore, the rogues' planet: one before the bow of each yard"] };
+  if (id === 'reactor') return { from: ROGUE_FROM, places: ['The Breaking Shore, under rogue space: one before the bow of each yard'] };
   if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
   if (section === 'Ground') return groundPlaces(id);
   if (section === 'Ground war') return { from: frontFrom(WAR_UNITS[id][0]), places: ['A front line on a desert, forest, lava, icy or rocky world, for a Compact or Hegemony pilot, or one of no side who is hired; the map says which'] };
