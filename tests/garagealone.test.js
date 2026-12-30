@@ -138,4 +138,17 @@ test('crossing twenty times in the Bloom\'s attack loses no vehicle and mends no
   assert.equal(now.garage.cars.length, was.garage.cars.length);
   assert.equal(what(now).quick, what(was).quick);
   now.garage.cars.forEach((c, i) => assert.ok(c.had === was.garage.cars[i].had && Math.abs(c.hull - was.garage.cars[i].hull) < 0.02, `${i}: ${c.hull}, was ${was.garage.cars[i].hull}`));
+  // …and over it again for a while each time: none is met by a pack that has met them, only by another that gets in
+  const met = (rec) => rec.drops.filter((d) => d.there).length;
+  let stayed = 0;
+  for (let i = 0; i < 6; i++) {
+    if (!sim.baseFight.inSpace) sim = crossed(sim, o);
+    const before = record();
+    fly(2.5);
+    const after = record();
+    if (met(after) === met(before)) { stayed += before.drops.some((d) => d.there && d.at === 'down'); assert.deepEqual(what(after), what(before)); }
+    sim = crossed(sim, o);
+    fly(DT);
+  }
+  assert.ok(stayed > 0, 'one that had met them was still there');
 });
