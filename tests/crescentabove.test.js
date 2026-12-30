@@ -185,3 +185,9 @@ test('the fight is the same again from its seed, and a pod off the ship is longe
   assert.deepEqual(once(), once());
   assert.ok(POD_TIME.far < OVERHEAD.falls);
 });
+
+test('its soldiers grow as a raid\'s do till sector 8, and more slowly after', () => {
+  const at = (s, size) => podsFor(s, size, createRng(1)).stout;
+  for (const s of [5, 6, 8]) for (const size of ['assault', 'siege']) assert.equal(at(s, size), at(s, 'raid'));
+  for (const size of ['assault', 'siege']) assert.ok(at(12, size) > at(8, size) && at(12, size) < 0.8 * at(12, 'raid'));
+});
