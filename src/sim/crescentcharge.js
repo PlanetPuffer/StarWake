@@ -94,7 +94,7 @@ export function fromLine(p, from, to) {
 
 /** Your satellite, if one that carries pods to your base goes for it next: one charge in two, while it stands and lies ahead of it so that its beams reach it and it does not. */
 function satOf(c, world) {
-  const body = c.laden?.onSat ? c.laden.prey.body() : null;
+  const body = c.laden?.onSat && c.peaks.some((p) => p.alive) ? c.laden.prey.body() : null; // (its beams alone do it harm)
   if (!body) return null;
   const off = body.flight.position.distanceTo(c.flight.position);
   return off >= AT_SAT.near && off <= AT_SAT.reach && open(c, body.flight.position, world, -BEAM.ahead / 2, body) ? body : null;
@@ -145,9 +145,14 @@ export function stepCharge(c, world, dt) {
   s.t += dt;
   if (s.phase === null) {
     s.next -= dt;
-    if (s.next > 1e-9 || (c.laden?.rushed && c.laden.left > 0)) return; // (hurt so far, it lets its last pods go first)
+    if (c.laden?.rushed && c.laden.left > 0) { // (hurt so far, it lets its last pods go first)
+      s.due = false;
+      return;
+    }
+    if (s.next > 1e-9) return;
     s.next = LOOKS;
     const off = (f) => f.position.distanceTo(c.flight.position);
+    if (c.laden && !c.laden.onSat && (c.laden.waits += LOOKS) > everyOf(c)) c.laden.onSat = true; // (nobody else has come in reach for so long)
     s.sat = satOf(c, world);
     const mark = s.sat ?? markFor(c, sim, ATTACK, { seen: world.seen(), may: (f) => off(f) >= CHARGE.near && off(f) <= CHARGE.reach && open(c, f.position, world), squad: true });
     s.due = mark !== null;
@@ -177,7 +182,7 @@ export function stepCharge(c, world, dt) {
     if (!struck && !past && !out && !stopped && s.t < CHARGE.run / paceOf(c)) return;
     to('spent', 'crescentSpent');
     s.rest = s.sat ? everyOf(c) : restAfter(c, ATTACK, everyOf(c) + CHARGE.spent, sim.time, 0, 1, CHARGE.least + CHARGE.spent) - CHARGE.spent;
-    if (c.laden) c.laden.onSat = s.sat === null;
+    if (c.laden) Object.assign(c.laden, { onSat: s.sat === null, waits: 0 });
     spend(c, ATTACK); // whom it ran at may turn on it as it lies spent
   } else if (s.t >= CHARGE.spent - 1e-9) over(c, Math.min(s.rest, everyOf(c))); // what it lost as it lay spent counts
 }

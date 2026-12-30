@@ -132,7 +132,7 @@ export function createCrescents(world) {
       wrecks: [], lines: [], again: LINE.gap, // what drifts or hangs; its four lines; seconds to its next throw
       cradle: 0, load: null, gateOpen: false, out: 0, raiders: [], // how far its cradle stands open; the wreck inside (`{ wreck, t, z, raider }`); whether its gate can be hit; those it has woken, and those alive
       dying: null, apart: false,
-      laden: laden && { ...laden, left: 0, bodies: [...clearOf, ...laden.clear], goes: false, rushed: false, pods: [], dip: 0, onSat: true }, // …and how many pods lie in its seats, whether it lets them go now, what lies or lay in each, whether it is too hurt to do it wave by wave (spacepods.js); how far its bow is down; whether its next charge is your satellite's
+      laden: laden && { ...laden, left: 0, bodies: [...clearOf, ...laden.clear], goes: false, rushed: false, pods: [], dip: 0, onSat: true, waits: 0 }, // …and how many pods lie in its seats, whether it lets them go now, what lies or lay in each, whether it is too hurt to do it wave by wave (spacepods.js); how far its bow is down; whether its next charge is your satellite's, and how long it has looked for another mark (s)
       thorns: createThorns(), ai: {}, // what its horns throw (crescentthorns.js), and whom for (bossquarry.js)
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: 'crescent', class: ROLE_STATS.crescent.class, fenced: false, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,

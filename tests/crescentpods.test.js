@@ -7,7 +7,7 @@ import { SEATS } from '../src/gen/warships/crescent.js';
 import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
 import { drops, podsFor } from '../src/sim/baseattack.js';
 import { CRUISER } from '../src/sim/basespace.js';
-import { hullPoint } from '../src/sim/boss.js';
+import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { LADEN } from '../src/sim/crescent.js';
 import { LET_GO } from '../src/sim/spacepods.js';
 import { createRng } from '../src/core/rng.js';
@@ -104,7 +104,7 @@ test('a pod shot in its seat is lost with all in it, its seat stays empty, and t
 
 test('under half its hull it lets the rest go one every 4 s, breath or not, and charges at nobody till they are gone', () => {
   const sim = attack({ seed: 4 }), went = [];
-  go(sim, (f) => here(f) && f.cruiser.flight.position.length() < LET_GO.within, { most: 100 });
+  go(sim, (f) => here(f) && f.cruiser.flight.position.length() < LET_GO.within[1], { most: 100 });
   const { baseFight: f } = sim, c = f.cruiser;
   go(sim, () => c.charge.phase === null, { most: 30 });
   c.dmg.hull = 0.49 * c.dmg.hullMax;
@@ -150,28 +150,72 @@ test('left in the middle the base meets what is not settled, and the tower goes 
   assert.equal(sim.baseFight.settle().fell, true);
 });
 
-test('it charges your satellite, one time in two: a charge that reaches it is one shot of a cruiser\'s, and none with both its peaks off', () => {
-  const base = { ...usualAt(8), sat: { level: 4 } };
-  const flown = (peaks) => {
-    const sim = attack({ seed: 4, base }), at = [];
-    let left = null;
-    go(sim, (f) => f.over || (at.length === 1 && f.cruiser.charge.phase === null), { most: 260, each(f) {
-      alone(f);
-      if (!here(f)) return;
-      const c = f.cruiser;
-      f.landings.forEach((k) => { if (k.seat === undefined || k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); }); // nothing falls: the tower stands
-      if (!peaks) for (const p of c.peaks) if (p.alive) { p.dmg.hull = 0.01; sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6, source: sim.player.id }); }
-      c.dmg.hull = c.dmg.hullMax;
-      left ??= f.sat.left;
-      if (c.charge.phase === 'run' && c.charge.sat && !at.includes(c)) at.push(c);
+/** A tip of its horns shot off. */
+const untip = (sim, p) => { p.dmg.hull = 0.01; sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6, source: sim.player.id }); };
+/** The satellite of `level` left to the ship for `most` s, nothing coming down: when it was struck, whether it broke, and the charges at it and at others. */
+function sieged(level, { most = 620, peaks = true, bait = false } = {}) {
+  const sim = attack({ seed: 4, base: { ...usualAt(8), sat: { level } } }), at = [];
+  let run = false;
+  go(sim, (f) => f.over || (here(f) && !f.sat.whole), { most, away: !bait, each(f) {
+    alone(f);
+    f.landings.forEach((k) => { if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); });
+    if (!here(f)) return;
+    const c = f.cruiser, { charge: s } = c;
+    if (!peaks) for (const p of c.peaks) if (p.alive) untip(sim, p);
+    c.dmg.hull = c.dmg.hullMax;
+    if (bait) sim.player.flight.position.copy(c.flight.position).addScaledVector(new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion), 500);
+    if (s.phase === 'run' && !run) at.push(s.sat ? 'sat' : 'you');
+    run = s.phase === 'run';
+    if (f.sat.whole) assert.ok(c.flight.position.distanceTo(f.sat.body.flight.position) > 200, 'it does not fly into it');
+  } });
+  return { at, broken: !sim.baseFight.sat.whole };
+}
+
+test('it charges your satellite, and again whoever keeps away: a charge that reaches it is one shot of a cruiser\'s, so I and II are broken by the second and third that do and IV by the fourth', () => {
+  for (const [level, shots] of [[1, 2], [2, 3], [4, 4]]) {
+    const { at, broken } = sieged(level);
+    assert.ok(broken && at.length >= shots && at.length <= shots + 1 && at.every((o) => o === 'sat'), `${level}: ${at} ${broken}`);
+  }
+});
+
+test('with you before it the satellite is its mark one time in two; with both its tips off never', () => {
+  const { at } = sieged(4, { bait: true, most: 330 });
+  assert.ok(at.length > 2 && at.every((o, i) => i === 0 || o !== at[i - 1]), `${at}`);
+  assert.equal(sieged(4, { peaks: false, most: 200 }).at.filter((o) => o === 'sat').length, 0);
+});
+
+test('none it lets go of falls through its horns', () => {
+  let least = Infinity, n = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const sim = attack({ seed }), seen = new Set();
+    go(sim, (f) => f.over || (here(f) && f.dropsLeft() === 0), { most: 190, each(f) {
+      offShip(sim)(f);
+      for (const k of f.landings) if (k.seat !== undefined && k.phase === 'crosses' && f.cruiser.alive && k.t > 1) { seen.add(k); least = Math.min(least, hullGap(f.cruiser, k.ship.flight.position, 200)); }
     } });
-    const { sat, cruiser } = sim.baseFight;
-    assert.equal(at.length, 1);
-    assert.ok(cruiser.flight.position.distanceTo(sat.body.flight.position) > 200, 'it does not fly into it');
-    return left - sat.left;
-  };
-  assert.equal(flown(true), 1);
-  assert.equal(flown(false), 0);
+    n += seen.size;
+  }
+  assert.ok(n >= 24 && least > 8, `${n}: ${least}`); // (one is 11 through the middle)
+});
+
+test('a pod that is lit as the ship is broken burns with it', () => {
+  const sim = attack({ seed: 4 });
+  go(sim, (f) => f.landings.some((k) => k.phase === 'lights' && k.t > 0.8), { most: 130, each: offShip(sim) });
+  const { baseFight: f } = sim, c = f.cruiser, sent = f.landings.filter((k) => k.seat !== undefined && k.phase === 'crosses').length;
+  c.dmg.hull = 1;
+  shot(sim, c.gate, 1e6);
+  shot(sim, c.vital[0], 1e6);
+  go(sim, () => false, { most: 4 });
+  assert.deepEqual([c.alive, seated(f).length, f.landings.filter((k) => k.seat !== undefined && k.phase !== 'broken').length], [false, 0, sent]);
+});
+
+test('a blast among its pods is one blow to the ship', () => {
+  const sim = attack({ seed: 4 });
+  go(sim, here, { most: 70, each: offShip(sim) });
+  const { cruiser: c } = sim.baseFight, near = seated(sim.baseFight).filter((k) => k.seat % 2 === 0), was = c.dmg.hull;
+  sim.ordnance.spawn({ kind: 'mine', owner: 'player', pos: near[0].ship.flight.position.clone(), vel: new Vector3(), fuse: 30, arm: 0, life: 5, blast: 60, damage: 20, source: sim.player.id });
+  go(sim, () => near[0].ship.dmg.hull < near[0].ship.dmg.hullMax, { most: 0.5 });
+  assert.ok(near.filter((k) => k.ship.dmg.hull < k.ship.dmg.hullMax).length > 1);
+  assert.ok(was - c.dmg.hull > 1 && was - c.dmg.hull <= 20 + 1e-6, `${was - c.dmg.hull}`);
 });
 
 test('it hauls the ships you lose and nothing else, and nothing else wakes over Cairn', () => {
@@ -194,6 +238,29 @@ test('it hauls the ships you lose and nothing else, and nothing else wakes over 
   assert.ok(c.wrecks.some((w) => w.of === mine.id));
   go(sim, () => c.raiders.length > 0, { most: 60, each: (g) => { alone(g); c.charge.next = 1e9; } });
   assert.ok(c.raiders.length > 0);
+});
+
+test('nothing wakes over Cairn before the ship is there', () => {
+  const sim = attack({ seed: 4, base: BASES.tenth });
+  let lost = 0;
+  go(sim, () => false, { most: 55, each(f) { for (const s of f.ships.ships) s.stun = 1e9; for (const o of f.fliers) if (o.alive && !(o.arrival > 0) && !o.shotAt) { o.shotAt = true; lost++; shot(sim, o, 1e6); } } });
+  assert.ok(lost > 2 && !sim.crescent);
+  assert.equal(sim.wakes, 0);
+});
+
+test('it goes round level, the same way up from either side, and dips its bow to let its pods go', () => {
+  for (const seed of [4, 7]) {
+    const sim = attack({ seed }), up = new Vector3(0, 1, 0), was = new Vector3();
+    let dips = 0, least = 1;
+    go(sim, (f) => here(f) && f.dropsLeft() === 0, { most: 160, each(f) {
+      offShip(sim)(f);
+      if (!here(f)) return;
+      f.cruiser.charge.next = 1e9;
+      least = Math.min(least, was.copy(up).applyQuaternion(f.cruiser.flight.quaternion).dot(f.cruiser.laden.up));
+      dips = Math.max(dips, -new Vector3(0, 0, -1).applyQuaternion(f.cruiser.flight.quaternion).dot(f.cruiser.laden.up));
+    } });
+    assert.ok(least > 0.7 && dips > 0.5, `${seed}: ${least} ${dips}`);
+  }
 });
 
 test('the fight is flown the same again from its seed', () => {

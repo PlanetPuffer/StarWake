@@ -6733,7 +6733,7 @@ export function createSim({
       sim.hurtYou.at = sim.time;
     }
     if ((ship === player && unhit()) || outOfPhase(ship, sim.time)) return;
-    if (ship.seatedOn) hurt(ship.seatedOn, amount, hitPos, fromDir, by, kind, source, weak, pastShield, vel, burns); // a pod in its seat on the Crescent (spacepods.js): no shot at one is lost on the ship
+    if (ship.seatedOn && !sweep) hurt(ship.seatedOn, amount, hitPos, fromDir, by, kind, source, weak, pastShield, vel, burns); // a pod in its seat on the Crescent (spacepods.js): no shot at one is lost on the ship; a blast's: strike
     if ((lastWatch ?? starFight)?.foe === ship && sim.mission.done) return; // beaten: nothing hurts him any more, nor the Starwake
     if (ship.guarding) {
       const takes = postTakes(ship, vel, fromDir ?? shooterPos(by, source)?.clone().sub(ship.flight.position) ?? null);
@@ -11760,6 +11760,7 @@ export function createSim({
         const burnt = shutInto(ship), was = yours || b.clings > 0 ? layersOf(burnt) : 0, met = oneBody(ship), leapt = b.leaps ? layersOf(met) : 0;
         b.hits.push(met.id);
         if (met !== ship) b.hits.push(ship.id);
+        if (ship.seatedOn) b.hits.push(ship.seatedOn.id); // (it takes the harm of the pod on it: a slug that goes on through is not to do it twice)
         const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source, 1, false, b.vel);
         if (b.twin >= 0) sim.twoGuns.struck(b.twin, met, _at.copy(b.prev).lerp(b.pos, _hitTs[i]));
@@ -13424,6 +13425,8 @@ export function createSim({
     for (const h of hits) {
       const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1) * (ROLE_STATS[h.ship.role]?.weak ?? 1), body = h.ship.sat ? rivalSat.struck(h.at) : oneBody(h.ship); // (a hit on a satellite's hull is on the part of it nearest)
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
+      const host = h.ship.seatedOn; // …and on the ship it is seated on, once however many of its pods it reaches
+      if (host && !(best.get(host)?.weight >= h.amount)) best.set(host, { ...h, ship: host, weight: h.amount });
     }
     sweep = ++sweeps;
     for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, by, typeof kind === 'function' ? kind(h.ship) : kind, source);

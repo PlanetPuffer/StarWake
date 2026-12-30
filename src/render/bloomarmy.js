@@ -179,10 +179,9 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
   function drawPod(k, slot, dt, time) {
     let st = pods.get(k.n);
     if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, begun: k.seat === undefined && k.gone > 0, landed: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
-    if (k.phase === 'gone' || k.phase === 'past') return;
+    if (k.phase === 'gone' || k.phase === 'past') return; // (its earth stays; through to the planet, cairnbelow.js draws its fall)
     const big = k.ship.radius / POD_REACH; // as many times as wide as over the ground
     if (k.phase === 'seated' || k.phase === 'lights') return void drawSeated(k, st, big, time);
-    // (its earth stays; through to the planet, cairnbelow.js draws its fall)
     const aloft = k.phase === 'far' || k.phase === 'falls' || k.phase === 'crosses', seen = k.ship.alive ? meshOf(k.ship) : null;
     if (seen) st.at.copy(seen.position);
     if (!aloft && !space && k.broke !== 'falls' && k.broke !== 'far') {
@@ -198,13 +197,13 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
     // Its stand: spinning as it falls, drilling itself upright, and then still.
     st.pace = aloft ? 2.6 : max(0, st.pace - (2.6 / POD_TIME.drills) * dt);
     st.spun += st.pace * dt * (k.seat === undefined ? 1 : smoothstep(k.t, 0, LET_GO.turns)); // (one let go of its seat takes up its spin as it turns over)
-    if (k.seat !== undefined && !st.bits) st.q.copy(k.ship.flight.quaternion).multiply(turn.setFromAxisAngle(UP, st.spun));
+    if (k.seat !== undefined && !st.bits) st.q.copy((seen ?? k.ship.flight).quaternion).multiply(turn.setFromAxisAngle(UP, st.spun));
     else if (!st.bits) {
       const upright = st.down === null ? 0 : 0.8 * smoothstep(st.down, 0, POD_TIME.drills);
       st.q.copy(k.turn).slerp(turn.identity(), upright).multiply(turn.setFromAxisAngle(UP, st.spun));
     }
     const ends = k.phase === 'shell' || k.phase === 'broken' ? k.t : 0, sinks = space ? 0 : smoothstep(ends, POD_TIME.shell - 7, POD_TIME.shell) * 17, dead = k.phase === 'broken' ? min(1, k.t * 3) : smoothstep(ends, 0.5, 6);
-    const age = sim.time - st.born, hot = aloft ? 1.5 : 1 + 0.15 * sin(time * 2 + k.n) + (k.phase === 'stands' ? 0.8 * min(1, k.t / POD_TIME.stands) : 0);
+    const age = sim.time - st.born, hot = aloft ? 1.5 + (k.seat === undefined ? 0 : (0.55 + 0.2 * sin(time * 11)) * (1 - smoothstep(k.t, 0, 1.5))) : 1 + 0.15 * sin(time * 2 + k.n) + (k.phase === 'stands' ? 0.8 * min(1, k.t / POD_TIME.stands) : 0);
     if (k.phase === 'broken') {
       if (!st.bits) bursts(st, k);
       stepBits(st, dt);
