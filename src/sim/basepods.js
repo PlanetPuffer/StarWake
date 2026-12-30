@@ -23,8 +23,8 @@ export const BELLS_MOST = 36;
  * What a hit by the base takes of a pod and of a soldier, of its damage (as baseguns.js BASE_FIRE and SPOTTED_FIRE are for a navy's armour): by a gun of it, by one on whom you have
  * hit, by a ship of its own. So that a raid of them is as hard as a navy's (tests/tools/basefight.mjs --by bloom).
  */
-export const POD_ARMOUR = Object.freeze({ gun: 0.12, spotted: 0.2, ship: 0.05 });
-export const BELL_ARMOUR = Object.freeze({ gun: 0.003, spotted: 0.1, ship: 0.003 });
+export const POD_ARMOUR = Object.freeze({ gun: 0.16, spotted: 0.12, ship: 0.05 });
+export const BELL_ARMOUR = Object.freeze({ gun: 0.002, spotted: 0.05, ship: 0.002 });
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
 const UP = new Vector3(0, 1, 0), _was = new Vector3();
