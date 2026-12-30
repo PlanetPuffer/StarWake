@@ -374,7 +374,9 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - **A pod in its seat is the ship's, not a thing of the world's**, till it is let go: none can be shot there from the ground, nor marked. Its seat lights green for 1.3 s, it is pushed off, and comes down in one curve of 12 s, steep at its end, then 5 s of the fall every pod has. A raid's pod has 9 and 5.
 - **Told in time**: from when it is let go a pod is marked at the edge of the screen and on the radar, where its place shows as a hollow square; its line of fire is thin and green; its place glows on the ground for its last 5 s, as a raid's. The comms name the ship once, with its pods in their seats.
 - Its last pod gone it stays 5 s, turns away and goes up out of sight; so too as the attack is over.
-- The air takes 54% of its colour by day and 72% by night, when its bone stood out brown. It is drawn over the clouds, which lie nearer.
+- The air takes 45% of its colour by day and, at dusk, about two thirds. By deep night (the last quarter of the way there) it takes 87%, toward a blue-grey a little lighter than the sky, or its bone showed brown; its lights are then four times as bright, so its eyes and lit pods are just seen. It is drawn over the clouds, which lie nearer. The navies' cruisers and the satellites are left as they were: by night the Hegemony's is a dark blue-grey and the Compact's keeps its cream, and taken as far they all but vanished, though they are marks for guns.
+- It dwindles to nothing as it goes, and grows from nothing as it comes up, whole from half way (`overhead.size`): it stopped and started at its full size just over the horizon, where it vanished in plain view.
+- A pod keeps its ship's air as the army takes over its drawing, 9 s from its seat, and comes out of it into the ground's fog by the time it strikes (`farair.js`, `fades`): the paint does not change at the hand-over. Lost in the air, its pieces keep what it had.
 - The small orange lights along its horns were the ordinary Crescent's (its `vein` paint). They are left there; on the ship with pods they are acid green, as are its winches' eyes.
 
 **Beside a navy's, on the ground** (`basefight.mjs --by bloom`, usual base unless said; won in 100; weak hands at 5 and 8 over 48 fights, the rest over 24)
@@ -382,12 +384,12 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 | | Assault, sectors 5 / 8 / 12: the Bloom | a navy | Siege, 8 / 12: the Bloom | a navy |
 |---|---|---|---|---|
 | nobody (out of reach), usual base | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 | 0 / 0 |
-| nobody, full base | 100 / 100 / 75 | 100 / 83 / 83 | 63 / 63 | 33 / 54 |
-| weak | 81 / 75 / 96 | 94 / 73 / 100 | 73 / 96 | 42 / 100 |
-| average | 100 / 96 / 100 | 100 / 100 / 100 | 96 / 100 | 96 / 100 |
-| good | 100 / 100 / 100 | 96 / 100 / 100 | 100 / 96 | 100 / 100 |
+| nobody, full base | 100 / 100 / 75 | 100 / 83 / 83 | 29 / 50 | 33 / 54 |
+| weak | 81 / 75 / 96 | 94 / 73 / 100 | 48 / 92 | 42 / 100 |
+| average | 100 / 96 / 100 | 100 / 100 / 100 | 100 / 100 | 96 / 96 |
+| good | 100 / 100 / 100 | 96 / 100 / 100 | 100 / 100 | 100 / 100 |
 
-- The sieges were flown with soldiers' hulls of 2.3 and 2.4 times the usual; they are now 2.9 at sector 8 and 2.6 at 12, for at 8 a navy's siege is the harder by far (weak 42, nobody 33), and that is not flown yet *(Open)*. Weak hands at sector 5 are 13 short in an assault, as in space. Average and good at 5 and 8 were flown a step of tuning earlier, good before the first four pods were given their later landing, which only makes it easier.
+- The sieges are flown with soldiers' hulls of 2.9 times the usual at sector 8 and 2.6 at 12, for at 8 a navy's siege is the harder by far: beside it the Bloom's is now within 8 for every hand, at 8 and at 12. Weak hands at sector 5 are 13 short in an assault, as in space. Average and good at 5 and 8 were flown a step of tuning earlier, good before the first four pods were given their later landing, which only makes it easier.
 - **What settles it is the soldiers' hulls** (`baseattack.js` `PACK_STOUT`, by the size of the attack): grown as a raid's past sector 8, a full base left alone won 13 sieges in 100 at 12, a navy's 54. **And when the first four land**: all of them down at 7 to 13 s, a weak pilot won 50 assaults in 100 at sector 8; at 15 to 21 s, 65.
 - Shooting pods on their way is worth it, not the only way: a good pilot stops two in three so and loses 0.5 to 2 things of the base, an average one stops a third and wins as often. Each first gun wins at sector 8 with average aim, 8 fights each: pulse 8, rail 8, scatter 6.
 - A frame over the town on High with the ship, pods and soldiers: 6.6 ms at twice the pixels, 0.3 of it the ship's (`gpuframe --scenes undercrescent,undercrescentnone`).

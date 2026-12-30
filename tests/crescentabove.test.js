@@ -1,7 +1,8 @@
 // The Bloom's assault and siege on your base's ground alone (src/sim/crescentabove.js, basepods.js): its great ship, small in the sky and out of every reach, and the pods that come down from it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Quaternion, Vector3 } from 'three';
+import { Group, Matrix4, Quaternion, ShaderLib, Vector3 } from 'three';
+import { WITH_SHIP, armyShapes, createBloomArmyView } from '../src/render/bloomarmy.js';
 import { SAT_SKY } from '../src/gen/satplan.js';
 import { inWall } from '../src/gen/baseplan.js';
 import { podsFor } from '../src/sim/baseattack.js';
@@ -191,4 +192,43 @@ test('its soldiers grow tougher till sector 8, past it hardly; a siege\'s are th
   for (const size of ['assault', 'siege']) assert.ok(at(5, size) < at(8, size) && at(12, size) < at(12, 'raid'), size);
   assert.ok(at(8, 'assault') < at(12, 'assault') && at(12, 'assault') < at(12, 'siege'));
   assert.ok(at(8, 'siege') > at(8, 'assault'));
+});
+
+test('a pod takes the air its ship was seen through with it, and comes out of it as it falls: no change of paint as the army takes over its drawing', () => {
+  for (const _ of armyShapes()); // eslint-disable-line no-unused-vars
+  const sim = attack('assault'), root = new Group(), view = createBloomArmyView(sim, root, { dustUp() {}, sapBurst() {} }, (ship) => ship.flight);
+  const seatedOff = () => sim.baseFight.landings.find((k) => k.seat !== undefined && k.phase === 'far');
+  until(sim, seatedOff, 200);
+  const k = seatedOff(), foot = root.getObjectByName('bloom pod foot'), seen = [];
+  const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+  foot.material.onBeforeCompile(shader);
+  assert.ok(shader.vertexShader.includes('vAir = air;'), 'and its shader reads each one’s share, past what its own patch writes over');
+  assert.ok(shader.fragmentShader.includes('uThick * vAir') && shader.fragmentShader.includes('1.0 - vAir'));
+  until(sim, () => k.phase !== 'far' && k.phase !== 'falls', 60, (s) => {
+    quiet(s);
+    view.sync(DT, s.time, new Vector3());
+    if (k.phase !== 'far' && k.phase !== 'falls') return;
+    const at = k.ship.flight.position, m = new Matrix4(), v = new Vector3();
+    for (let i = 0; i < foot.count; i++) {
+      foot.getMatrixAt(i, m);
+      if (v.setFromMatrixPosition(m).distanceTo(at) < 2) seen.push({ t: k.phase === 'far' ? k.t : k.far + k.t, air: foot.geometry.attributes.air.getX(i) });
+    }
+  });
+  assert.equal(seen[0].air, 1, 'as its ship draws it, at the hand-over');
+  assert.ok(seen[0].t >= WITH_SHIP && seen[0].t < WITH_SHIP + 0.1);
+  assert.ok(seen.every((s, i) => i === 0 || s.air <= seen[i - 1].air));
+  assert.ok(seen.at(-1).air < 0.01, 'none of it left as it strikes');
+});
+
+test('it grows out of nothing as it comes up and dwindles to nothing as it goes: it is never there or gone at a stroke, its seats drawn in with it', () => {
+  const sim = attack('assault'), seen = [];
+  until(sim, (f) => f.overhead.gone, 200, (s) => {
+    quiet(s);
+    const o = s.baseFight.overhead;
+    if (o.here) seen.push({ size: o.size, out: o.seatAt(0, new Vector3()).distanceTo(o.place) });
+  });
+  assert.ok(seen[0].size < 0.01 && seen.at(-1).size < 0.01, `${seen[0].size} coming, ${seen.at(-1).size} going`);
+  assert.ok(seen.some((s) => s.size === 1));
+  assert.ok(seen.every((s, i) => i === 0 || Math.abs(s.size - seen[i - 1].size) < 0.01));
+  assert.ok(seen.every((s) => Math.abs(s.out - s.size * seen.find((o) => o.size === 1).out) < 0.01), 'its seats with it');
 });

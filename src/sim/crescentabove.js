@@ -11,6 +11,7 @@ import { LET_GO, POD_LIES } from './spacepods.js';
  * It stands `far` units from the tower and is drawn `times` its size there; it comes up over the horizon in `comes` s, from `low` radians over level, `off` times as far and `behind` radians back on its way round, and goes on so again, `past` as far round, in as long; it goes round `drifts` radians a second and its bow is turned `lies` in to the base. It stands `clear` (radians) of your satellite.
  * Its pods go so many s `apart` (as LET_GO's), and are `falls` s on their way to where they come in reach, where one from the dark is POD_TIME.far; pushed off at `push` u/s. It stays `stays` s after its last.
  */
+const FULL = 0.5; // the share of its way up from which it is drawn whole
 export const OVERHEAD = Object.freeze({ far: 3600, times: 1.9, comes: 15, low: 0.03, off: 1.4, behind: 0.42, past: 0.5, drifts: 0.0022, lies: 0.32, clear: 0.7, apart: LET_GO.apart, falls: 12, push: 26, stays: 5 });
 
 const UP = new Vector3(0, 1, 0), _x = new Vector3(), _z = new Vector3(), _m = new Matrix4(), _q = new Quaternion(), ACROSS = new Vector3(1, 0, 0);
@@ -28,8 +29,10 @@ export function createCrescentAbove({ emit }, { rng, side }) {
     way = at < 0 ? -1 : 1;
     round = SAT_SKY.round + way * Math.max(OVERHEAD.clear, Math.abs(at));
   }
+  let size = 0;
   function stand() {
     const came = smooth((t - ABOVE.at) / OVERHEAD.comes), went = left === null ? 0 : smooth((t - left) / OVERHEAD.comes), there = came * (1 - went);
+    size = smooth(Math.min(1, there / FULL));
     const a = round + way * (OVERHEAD.drifts * (t - ABOVE.at) - OVERHEAD.behind * (1 - came) + OVERHEAD.past * went), high = OVERHEAD.low + (ABOVE.high - OVERHEAD.low) * there, far = OVERHEAD.far * (OVERHEAD.off + (1 - OVERHEAD.off) * there);
     place.set(Math.sin(a) * Math.cos(high) * far, Math.sin(high) * far, Math.cos(a) * Math.cos(high) * far);
     _z.set(-Math.cos(a) * way, 0, Math.sin(a) * way).applyAxisAngle(UP, way * OVERHEAD.lies); // (its bow the way it goes, and a little in to the base)
@@ -44,11 +47,13 @@ export function createCrescentAbove({ emit }, { rng, side }) {
     get since() { return t - ABOVE.at; },
     get leaving() { return left !== null; },
     /** Whether it is out of sight again, for good. */
+    /** How much of its size it is drawn at: nothing as it first shows and as it goes, far out on the horizon. */
+    get size() { return size; },
     get gone() { return left !== null && t - left > OVERHEAD.comes; },
     /** Seat by seat, whether its pod lies in it that no wave has called for. */
     full,
     /** The middle of the pod in seat `n`, into `out`; and how that lies. */
-    seatAt: (n, out) => out.copy(POD_LIES[n].at).multiplyScalar(OVERHEAD.times).applyQuaternion(quaternion).add(place),
+    seatAt: (n, out) => out.copy(POD_LIES[n].at).multiplyScalar(OVERHEAD.times * size).applyQuaternion(quaternion).add(place),
     seatTurn: (n, out) => out.copy(quaternion).multiply(POD_LIES[n].turn),
     /** A pod of a wave is due: the seat it lies in, on the other horn than the last while that has one. */
     takes() {

@@ -13,7 +13,8 @@
 ## The same over Cairn's ground (Tab+Delete, again for the assault, again for the siege; nothing in play)
 
 - [ ] About a minute in the ship comes over the horizon: is it small and pale enough, by day, at dusk and at night, and still plainly a ship?
-- [ ] A seat lights and a pod leaves it: can you follow its line of fire down?
+- [ ] A seat lights and a pod leaves it: can you follow its line of fire down, with no change of its colour on the way?
+- [ ] Shoot one in the air: does any dark piece of it left in the sky look like a fault?
 - [ ] A pod coming down: do the mark at the edge of the screen and the square on the radar tell you in time where to be?
 - [ ] Shoot one in the air, then let one land and fight its soldiers: do both feel worth doing?
 - [ ] Its last pod gone, it turns away: do you see it leave?

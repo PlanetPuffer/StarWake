@@ -14,6 +14,8 @@ import { shellShares } from './groundlook.js';
 import { shipMaterial } from './kitship.js';
 import { shellMaterial, shellPaints } from './shellcoat.js';
 import { onGround } from './sites.js';
+import { throughAir } from './base/farair.js';
+import { LAMPS } from './base/skin.js';
 
 /** s from its seat that a pod is drawn with its ship, seen from the ground (crescentabove.js), growing as small as it is on its way: till the ground's haze takes about as much of it as the air does there. */
 export const WITH_SHIP = 9;
@@ -24,6 +26,8 @@ const LIES = 14, SINKS = 5;     // s a dead soldier lies, and takes to sink
 const CLODS = 34, HEAP = 14, EARTH_LIES = 3;    // a pod's earth: lumps thrown up, those heaped about it, and s after which all of it lies
 const EARTH_DUST = new THREE.Color(0x8d7d66);
 const EARTH = 0x74634d, FALLS = 30, TAIL = 190, SPARK = 5; // units a second a second; how long its line of fire is, and how large the spark at its head from far off
+// The air its ship is seen through: the share it takes by day and as the lamps come on; and by deep night, when its bone would show brown under that dull light, a blue-grey a little lighter than the sky round it, and more of it.
+const THICK = Object.freeze([0.45, 0.72]), DEEP_AIR = new THREE.Color(0x2e4066), DEEP_THICK = 0.87, DEEP_FROM = 0.75; // (deep from this far into the night, so dusk is left as it is)
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, PI, min, max } = Math;
 const rand = (i, n) => { const x = sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
 const _out = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), FLAT = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -73,7 +77,9 @@ void main() {
 /** `count` of `name`, each with its light of its own. */
 function herdOf(name, material, count) {
   const geometry = shapes[name].clone(), own = new THREE.InstancedBufferAttribute(new Float32Array(3 * count), 3).setUsage(THREE.DynamicDrawUsage);
+  const air = new THREE.InstancedBufferAttribute(new Float32Array(count), 1).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('own', own);
+  geometry.setAttribute('air', air);
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.name = `bloom ${name}`;
@@ -82,12 +88,12 @@ function herdOf(name, material, count) {
   return {
     mesh,
     begin() { n = 0; },
-    /** One more of them, at `matrix`, its light run up it by `run`, dead by `dead`, `bright`. */
-    put(matrix, run, dead, bright) { if (n < count) { mesh.setMatrixAt(n, matrix); own.setXYZ(n++, run, dead, bright); } },
+    /** One more of them, at `matrix`, its light run up it by `run`, dead by `dead`, `bright`, still in `aloft` of the far air (farair.js). */
+    put(matrix, run, dead, bright, aloft = 0) { if (n < count) { mesh.setMatrixAt(n, matrix); air.setX(n, aloft); own.setXYZ(n++, run, dead, bright); } },
     end() {
       if (n === 0) mesh.setMatrixAt(0, FLAT); // (one of no size is drawn, so nothing is made ready in the middle of a fight)
       mesh.count = max(1, n);
-      mesh.instanceMatrix.needsUpdate = own.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = own.needsUpdate = air.needsUpdate = true;
     },
   };
 }
@@ -101,6 +107,13 @@ function coat(size) {
 export function podHerds(count) {
   const material = coat(ARMY_SHELL.pod), foot = herdOf('pod foot', material, count), jaws = herdOf('pod jaw', material, count * POD_JAWS);
   return { material, foot, jaws, dispose() { for (const { mesh } of [foot, jaws]) { mesh.geometry.dispose(); mesh.dispose(); } material.dispose(); } };
+}
+/** How far `n`, from day (0) to night (1), is into deep night. */
+export const deepNight = (n) => THREE.MathUtils.smoothstep(n, DEEP_FROM, 1);
+/** The paint of the Bloom's great ship, and of its pods till they are down, through the air over your base (farair.js; `fades` as there): `hour(n)` sets it for the hour. */
+export function crescentAir(material, fades) {
+  const air = throughAir(material, undefined, THICK, fades), { uAir, uThick } = material.userData.u;
+  return { hour(n) { air.hour(n); uAir.value.lerp(DEEP_AIR, deepNight(n)); uThick.value = THREE.MathUtils.lerp(uThick.value, DEEP_THICK, deepNight(n)); } };
 }
 const lightOf = ({ vertexShader, fragmentShader }) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uColor: { value: new THREE.Color(BLOOM_PAINT[ARMY_SHELL.inner]) } }, transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide });
 
@@ -124,6 +137,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
   const earth = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), onGround(new THREE.MeshStandardMaterial({ color: EARTH, roughness: 1, flatShading: true })), PODS * CLODS);
   for (const mesh of [fires, rings, earth]) { mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, FLAT); }
   group.add(...herds.map((h) => h.mesh), fires, rings, earth);
+  const air = space ? null : crescentAir(shell, true); // (its pods come to the army out of the air their ship is seen through)
   if (space) for (const mesh of [top.mesh, low.mesh, far.mesh, rings, earth]) mesh.visible = false;
 
   const pods = new Map(), bells = new Map(); // by a pod's number, by a soldier's ship's id: what the eye has seen of it
@@ -214,6 +228,9 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
     const flown = k.seat === undefined || space ? k.t : k.phase === 'far' ? k.t : POD_TIME.falls + k.far; // s since its seat let it go
     // Its stand: spinning as it falls, drilling itself upright, and then still.
     st.pace = aloft ? 2.6 : max(0, st.pace - (2.6 / POD_TIME.drills) * dt);
+    // How much of its ship's air it still wears: all as it takes it over, none as it strikes; lost in the air, what it had.
+    if (k.seat !== undefined && !space && aloft) st.air = 1 - smoothstep(k.phase === 'far' ? k.t : k.far + k.t, WITH_SHIP, k.far + POD_TIME.falls);
+    else if (k.phase !== 'broken') st.air = 0;
     st.spun += st.pace * dt * (k.seat === undefined ? 1 : smoothstep(flown - (space ? 0 : WITH_SHIP), 0, LET_GO.turns)); // (one let go of its seat takes up its spin as it turns over)
     if (k.seat !== undefined && aloft && !st.bits) st.q.copy((seen ?? k.ship.flight).quaternion).multiply(turn.setFromAxisAngle(UP, st.spun));
     else if (!st.bits) {
@@ -227,18 +244,18 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
       stepBits(st, dt);
       st.bits.forEach((b, i) => {
         own.compose(v.copy(b.p).setY(b.p.y - sinks), b.q, s3.setScalar(big));
-        if (i === POD_JAWS) foot.put(own, 0, dead, 1);
-        else jaws.put(own.multiply(jawAt(i, 0, part)), 0, dead, 1);
+        if (i === POD_JAWS) foot.put(own, 0, dead, 1, st.air);
+        else jaws.put(own.multiply(jawAt(i, 0, part)), 0, dead, 1, st.air);
       });
       return;
     }
     const t = k.phase === 'opens' ? k.t : 9, open = k.phase === 'opens' || k.phase === 'shell';
     own.compose(v.copy(st.at).setY(st.at.y - sinks - (st.down === null ? 0 : 1.1 * smoothstep(st.down, 0, POD_TIME.drills))), st.q, s3.setScalar(big));
     const whole = space || k.seat === undefined || k.phase !== 'far' || k.t >= WITH_SHIP; // (else its ship draws it)
-    if (whole) foot.put(own, 0, dead, hot);
+    if (whole) foot.put(own, 0, dead, hot, st.air);
     for (let i = 0; i < POD_JAWS && whole; i++) {
       const w = clamp((t - 0.09 * ((i * 2) % POD_JAWS)) / 0.75, 0, 1), fell = open ? w * w - 0.06 * sin(clamp((t - 0.75 - 0.09 * ((i * 2) % POD_JAWS)) / 0.3, 0, 1) * PI) : 0;
-      jaws.put(m.multiplyMatrices(own, jawAt(i, fell, part)), 0, dead, hot);
+      jaws.put(m.multiplyMatrices(own, jawAt(i, fell, part)), 0, dead, hot, st.air);
     }
     if (!aloft) return;
     // Its fire, and where it comes down.
@@ -287,6 +304,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
   return {
     /** Everything where the fight has it, `dt` s on, seen from `eye`. */
     sync(dt, time, eye) {
+      air?.hour(LAMPS.value);
       for (const h of herds) h.begin();
       for (const mesh of [fires, rings]) for (let i = 0; i < PODS; i++) mesh.setMatrixAt(i, FLAT);
       for (const k of fight.landings) drawPod(k, k.n % PODS, dt, time);
