@@ -4,6 +4,7 @@
 import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
 import { SHAPING, overlaid, planOverlay } from './overlays.js';
+import { planShore } from './shore.js';
 
 /** Every ground there is to build on. The debug key that cycles planets goes round them all. */
 export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien', 'forest'];
@@ -19,6 +20,9 @@ export const WILDS = BIOMES.filter((b) => b !== 'city' && b !== 'alien' && b !==
  * level of its sea of cloud is what the rest of the game takes for one, flat, though your ship and your shots go through it.
  */
 export const GAS = 'gas';
+
+/** The Breaking Shore, the rogues' planet (see shore.js and render/shore/): none of BIOMES either, met only under the rogues' space (gen/scene.js ROGUE_SPACE). Its land is laid out by seed. */
+export const SHORE = 'shore';
 
 /** The arena: a square `half` from the centre each way, a ceiling this far above the mean ground, the fog's range. */
 export const SURFACE = Object.freeze({ half: 2000, ceiling: 900, fog: [450, 1600] });
@@ -79,6 +83,13 @@ const BIOME = {
     skies: [[0x3a70b8, 0xc4d6de], [0x4a78ae, 0xd8d6c6], [0x3f74a8, 0xcadcd8]],
     liquid: null,
   },
+  // The Breaking Shore (SHORE): sand, what grows inland, rock; its sky and its light are render/shore/'s.
+  shore: {
+    mean: 0,
+    ground: [[0xb8a596, 0x5c7a4c, 0x7d7f8c]],
+    skies: [[0x4458c8, 0xe0a8b4]],
+    liquid: { kind: 'water', level: 0 },
+  },
   // A gas giant (GAS): no ground at all but the sea of cloud, whose level its mean is. Tones: umber, the belts between, cream.
   gas: {
     mean: 0,
@@ -87,6 +98,9 @@ const BIOME = {
     liquid: null,
   },
 };
+
+/** Always just after sunrise on the Breaking Shore: the way to its sun, low over the sea. */
+export const SHORE_SUN = Object.freeze([0.8219, 0.2706, -0.5012]);
 
 const DEG = Math.PI / 180;
 const EPS = 2; // the normal's finite difference
@@ -119,6 +133,10 @@ export function planSurface(seed, biome, ground = null) {
     sunElevation: r.range(...(kind.sun ?? [25, 60])) * DEG, sunAzimuth: r.range(0, 360) * DEG, wind: r.range(0, 360) * DEG,
     overlay: null,
   };
+  if (biome === SHORE) {
+    const shore = planShore(seed), [x, y, z] = SHORE_SUN;
+    return Object.assign(plan, { shore, land: shore.land, sunElevation: Math.asin(y), sunAzimuth: Math.atan2(x, z) });
+  }
   let own = null; // the biome's own ground, built only if the overlay asks its height
   const heightAt = (x, z) => (own ??= createTerrain(plan)).heightAt(x, z);
   plan.overlay = planOverlay(seed, biome, { ground: { low: kind.low, high: kind.high }, liquid: kind.liquid, heightAt });
@@ -160,8 +178,8 @@ function padGrid(pads) {
 
 /**
  * The heightfield for a plan (see planSurface): heights, the surface over them, normals, the liquid, the ceiling.
- * The height is the biome's noise, the plan's overlay laid over it (or a fixed plan's own `land(x, z)`, of its own `mean`: see
- * gen/baseplan.js; no biome is ever drawn as one), then the pads: each of `pads` ({ x, z, radius,
+ * The height is the biome's noise, the plan's overlay laid over it (or a plan's own `land(x, z)`: your base's, see
+ * gen/baseplan.js, and the Breaking Shore's, see shore.js), then the pads: each of `pads` ({ x, z, radius,
  * rim, level }, kept as `pads`) levels the ground: flat at `level` out to `radius`, blending back to the ground over
  * the `rim` past it. `field`: a battlefield laid over all of that (see battlefield.js), or null.
  */

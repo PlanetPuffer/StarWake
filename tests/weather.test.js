@@ -9,7 +9,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { BIOMES, GAS, createTerrain, planSurface } = await import('../src/gen/terrain.js');
+const { BIOMES, GAS, SHORE, createTerrain, planSurface } = await import('../src/gen/terrain.js');
 const { WEATHER, LOW_SHARE, STREAK_CAP, createWeather } = await import('../src/render/weather.js');
 const { createView } = await import('../src/render/view.js');
 const { createSim } = await import('../src/sim/world.js');
@@ -17,7 +17,7 @@ const { createSim } = await import('../src/sim/world.js');
 const terrainOf = (biome, seed = 5) => createTerrain(planSurface(seed, biome));
 
 test('every biome has its own mote, with every value in range', () => {
-  assert.deepEqual(Object.keys(WEATHER).sort(), [...BIOMES, GAS].sort());
+  assert.deepEqual(Object.keys(WEATHER).sort(), [...BIOMES, GAS, SHORE].sort());
   assert.deepEqual(Object.fromEntries(BIOMES.map((b) => [b, WEATHER[b].mote])),
     { rocky: 'dust', ice: 'snow', desert: 'sand', lava: 'embers', ocean: 'spray', city: 'drizzle', alien: 'spores', forest: 'dust' });
   for (const b of [...BIOMES, GAS]) {

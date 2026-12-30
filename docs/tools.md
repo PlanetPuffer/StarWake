@@ -31,6 +31,8 @@ whole. Each tool's own header says more.
   (`BARE=1`: without the HUD); `-- rogue-gangs`: its gangs at work, and one stirred. `npm run gpuframe -- --scenes rogueseat,roguethick,rogueafar`: its frame with a full wave, your squadron and their shots;
   `--nearing 800` on any scene: whether a thing is drawn another way, or comes in, as you near it. `node tests/tools/modelcheck.mjs litter`: its
   pieces (`src/gen/shipkit/litter.js`). `node tests/tools/jumpframes.mjs --rogue`: the jump into it, beside the same jumps without. In the console `starwake.rogueSpace(seed, changes)`.
+- `npm run shot -- rogue-shore --gpu --sheet [--seed N]`: the Breaking Shore (`src/gen/shore.js`) from over the row, against the sun, at and in the open hull, by the engines, from the sea and behind the row. `npm run gpuframe -- --scenes shoreabove,shorelow,shorehull`: its
+  frame with a full wave and your squadron. `modelcheck.mjs shore`: what stands on it. `planetload.mjs ... --shore`: how long it loads. In the console `starwake.rogueSpace(seed, { leg: 'surface' })`.
 - `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--sky rogue] [--tail]`: how sectors go for a scripted pilot (won, died,
   clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).
 - `node tests/tools/incursion.mjs ['<json>'] [unaligned compact hegemony] [--gear] [--brief]`: Bloom incursions against

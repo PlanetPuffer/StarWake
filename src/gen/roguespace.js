@@ -36,10 +36,10 @@ const gapAt = (r, a, b, thick) => (!SHUT.test(a) && !SHUT.test(b) ? r.range(30, 
 
 const V = (a) => new Vector3(...a), UP = new Vector3(0, 1, 0), AHEAD = new Vector3(0, 0, -1);
 /** Turned by `yaw`, then `pitch`, then `roll`. */
-const turned = (yaw, pitch, roll) => new Quaternion().setFromAxisAngle(UP, yaw).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll));
+export const turned = (yaw, pitch, roll) => new Quaternion().setFromAxisAngle(UP, yaw).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll));
 
 /** A piece as data: its spheres where it lies, all within `reach` of its middle. */
-function piece(name, at, turn, size) {
+export function piece(name, at, turn, size) {
   const reach = Math.max(...pieceSpheres(name).map(([x, y, z, r]) => Math.hypot(x, y, z) + r)) * size;
   return { name, reach, pos: at.toArray(), turn: turn.toArray(), size, spheres: pieceSpheres(name).map(([x, y, z, r]) => ({ pos: new Vector3(x, y, z).multiplyScalar(size).applyQuaternion(turn).add(at).toArray(), radius: r * size })) };
 }
