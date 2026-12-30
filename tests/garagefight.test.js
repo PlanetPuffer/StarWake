@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
 import { GARAGE, GARAGE_GATE } from '../src/gen/garageplan.js';
 import { DROPSHIPS } from '../src/gen/shipkit/dropships.js';
+import { shipGap } from '../src/sim/boss.js';
+import { pivotPoint } from '../src/sim/pivots.js';
 import { LEVEL, gateAt, inWall, offWall } from '../src/gen/baseplan.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { createHeavyFire } from '../src/render/heavyfire.js';
@@ -11,7 +13,7 @@ import { UNALIGNED } from '../src/sim/sides.js';
 import { groundOfWave } from '../src/sim/baseboth.js';
 import { BAY, createGarageFight, mendsBy } from '../src/sim/garagefight.js';
 import { COLUMNS, LEAF, touch } from '../src/sim/garageways.js';
-import { BASES, baseSim, crossed } from './basefightkit.js';
+import { BASES, EVERYTHING, baseSim, crossed } from './basefightkit.js';
 import { flyBaseFight } from './basepilots.js';
 import { DT, controls } from './simkit.js';
 
@@ -393,4 +395,22 @@ test('a raider leaves one of them alone that turns home', () => {
     if (e && !on) { on = { e, car: e.raids }; const c = garage.cars.find((o) => o.ship === e.raids); c.at = 'home'; c.run = { ...c.run, arrives: Infinity }; }
   } });
   assert.ok(after, 'it is sent at another');
+});
+
+test("their siege guns shell your guns and the town while any is in reach, not the Garage's vehicles nor the Garage; a tank or a stalker that one of the vehicles hits turns on it", () => {
+  const laid = { town: 0, wrong: 0 }, from = new Vector3(), looked = new Map();
+  let turned = 0;
+  flyBaseFight({ hands: 'away', base: EVERYTHING, sector: 8, seed: 101, size: 'siege', seconds: 480, watch(sim) {
+    for (const v of sim.baseFight.vehicles) {
+      if (v.turned?.ofGarage) turned++;
+      if (v.kind !== 'siegegun' || !v.aim || looked.get(v) === v.aim.e) continue;
+      looked.set(v, v.aim.e);
+      pivotPoint(v.ship, 0, from);
+      const { guns: { guns } } = sim.baseFight, near = (e) => e.alive && !e.hidden && shipGap(e, from, 1) <= v.st.reach, spared = v.aim.e.ofGarage || v.aim.e.stand?.at === GARAGE.id;
+      if (!spared) laid.town++;
+      else if (guns.some(({ ship }) => near(ship)) || sim.standing.some((s) => s.stand.kind === 'building' && s.stand.at !== GARAGE.id && near(s))) laid.wrong++;
+    }
+  } });
+  assert.ok(laid.town > 5 && laid.wrong === 0, JSON.stringify(laid));
+  assert.ok(turned > 0, 'none turned on them');
 });
