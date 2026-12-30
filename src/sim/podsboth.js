@@ -21,7 +21,7 @@ export const podWavesAt = (size) => ({ first: 0, lasts: size === 'siege' ? 68 : 
  * A pack left to the base (baseboth.js createGroundAlone): it `marches` from where its pod stands, about as long as it does below, breaks what it breaks as it gets in, and goes in one by one from then on: the tower sinks a little each second, and the base shoots a whole pack in what is left of
  * `takes` s, a hurt one sooner. So who comes back in time finds what is left of both, its soldiers outside a wall that stands. `most`: what a whole pack would take in all, were none of it shot, with a whole wave of them (`together`) down; the less, the fewer they are.
  */
-export const PODS_ALONE = Object.freeze({ marches: 30, takes: 60, together: 4, most: Object.freeze({ assault: 0.42, siege: 0.28 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
+export const PODS_ALONE = Object.freeze({ marches: 30, takes: 60, together: 4, most: Object.freeze({ assault: 0.46, siege: 0.28 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
 export const podsAlone = ({ pods }) => ({ ...PODS_ALONE, lands: POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + POD_TIME.out * pods.each });
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);

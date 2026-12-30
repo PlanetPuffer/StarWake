@@ -217,7 +217,7 @@ test('packs count by how many are down now, not by how many were', () => {
   assert.ok(Math.abs(now / alone.on(PODS_ALONE.takes + 1) - 1) < 0.05, `${now}`);
 });
 
-test('packs that get in break things of the base, as many wherever the tower stands', () => {
+test('packs that get in break things of the base', () => {
   let broke = 0;
   for (let seed = 1; seed <= 10; seed++) {
     const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.tenth }, { seed, sector: 8 }), broken = [];
@@ -234,6 +234,11 @@ test('a pack that is at the tower as you leave has no way to go, and takes no mo
   const soldiers = (n, stands) => Array.from({ length: n }, (_, i) => ({ i, hull: 1, at: null, stands, counts: 0.5 }));
   const marched = taken(() => {}).all, stood = taken((d, each) => { d.squad = soldiers(each, 5); d.stands = 5; }).all;
   assert.ok(Math.abs(stood / marched - 1) < 0.05, `${stood} beside ${marched}`);
+  const there = packsAlone(1);
+  Object.assign(there.both.drops[0], { squad: soldiers(there.both.pods.each, 5), stands: 5 });
+  assert.ok(there.on(3) > 0, 'it goes on at once');
+  there.on(PODS_ALONE.takes - PODS_ALONE.marches);
+  assert.equal(there.both.drops[0].at, 'gone');
   const { both, on } = packsAlone(1);
   both.drops[0].squad = soldiers(2, null);
   on(PODS_ALONE.marches + ((PODS_ALONE.takes - PODS_ALONE.marches) * 2) / both.pods.each + 1);
@@ -251,7 +256,7 @@ test('a pack that got in while you were above is met below by the soldiers it ha
   const left = sim.baseFight.packs.find((p) => p.n === d.n).bells.filter((b) => b.ship.alive);
   assert.equal(left.length, d.squad.length);
   assert.ok(left.every((b) => b.ship.dmg.hull === b.ship.dmg.hullMax));
-  assert.equal(new Set(left.map((b) => `${b.ship.flight.position.x} ${b.ship.flight.position.z}`)).size, left.length);
+  assert.ok(left.every((b, i) => left.every((o, j) => i === j || b.ship.flight.position.distanceTo(o.ship.flight.position) > 3)));
 });
 
 test('below, its flyers come no oftener a wave than on the ground alone: the pilot has time for the soldiers', () => {

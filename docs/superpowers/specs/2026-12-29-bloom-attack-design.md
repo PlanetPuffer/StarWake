@@ -410,17 +410,21 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - **How hard it is, and why** (first measured: 14 sieges in 24 won by an average pilot over the usual base at 8, a navy's 23; 11 by one who stayed below; a full base left alone lost no assault):
   - *Its flyers kept you off the soldiers.* They came at a raid's pace (one lot every 12 to 16 s), made for attacks with a minute's breath between two waves in which none fly. Here the next wave comes by the clock, so 56 came in a siege, a navy's 35, and he shot 40 of those and a quarter of the soldiers. At under half that pace he won 12 of 12; softer soldiers alone did not help. Now one lot every 26 to 36 s below (`baseroster.js` `BOTH_EVERY`).
   - *A siege's first and last waves were five pods*, which only a full base clears before the next thing comes. Whoever began above met the first five alone, whoever was below the last. A third of the tower went with each.
-  - *A pack left to the base took the same however many were down.* So the base alone was safe, and a pilot who had shot most of a wave paid for the rest in full. Now a few are held at the wall and a whole wave is not (`podsboth.js` `PODS_ALONE.together`): 26.5% of the tower, by luck half that to half as much again, for each of four whole packs left alone together; a quarter of that each for two, a sixteenth for one; a little less for the base's guard. Reckoned over all the time they are left, never more than as one of four.
+  - *A pack left to the base was settled in one stroke, 40 s after you left.* A crossing takes 3 to 5 s besides the 40 he stays, so whoever crossed every 40 s came down a few seconds after every pack he had left was settled. A wave of four that nobody met took the whole tower at once, a navy's wave a quarter of it (two dropships a half): each loss of an assault to and fro was one such wave. Now (`podsboth.js` `PODS_ALONE`) a pack marches 30 s, breaks what it breaks as it gets in, and then takes of the tower a little each second, while the base shoots its soldiers one by one, a whole pack in 30 s more. So who comes back in time finds what is left of the tower and of the pack, outside a wall that stands. How much it takes goes by how many are down with it at the time.
   - The soldiers' hulls in a siege are 2.64 times the usual from sector 8 on (they were 2.9 at 8).
-- Tried and dropped: packs left alone for 60 s in place of 40 before they are settled (they stood at the tower when you came back: a full base left alone won 3 sieges in 24 at 8); a wave every 88 s (who crosses every 40 s was away for each landing: 11 of 24); a siege's first pods later on their way (no better).
-- **Beside a navy's**, won of 24 (not the whole table: sector 5, the usual base at 12, good hands and the orders in an assault are still to be measured with these figures):
+- Tried and dropped: packs left alone for 60 s in place of 40 before they are settled (they stood at the tower when you came back: a full base left alone won 3 sieges in 24 at 8); a wave every 88 s (who crosses every 40 s was away for each landing: 11 of 24); a siege's first pods later on their way (no better); a pack that got in met inside the wall as you come down (to and fro in a siege he won 10 of 24); a smaller share in one stroke (mends an assault, not a siege).
+- **Beside a navy's**, won of 24 (`basefight.mjs --kind both`, seeds 1 to 24):
 
-| | the Bloom | a navy |
+| won of 24 | the Bloom | a navy |
 |---|---|---|
-| nobody, full base: assault at 8 / 12 | 21 / 16 | 19 / 18 |
-| nobody, full base: siege at 8 / 12 | 15 / 11 | 13 / 13 |
-| weak, usual base at 8: assault / siege | 17 / 16 | 23 / 13 |
-| average, usual base at 8: siege | 21 | 23 |
-| average, siege at 8: stays below / above / crosses every 40 s | 23 / 19 / 15 | 24 / 23 / 22 |
+| nobody, full base: assault at 5 / 8 / 12 | 15 / 20 / 16 | 22 / 19 / 18 |
+| nobody, full base: siege at 8 / 12 | 14 / 13 | 13 / 13 |
+| weak, one crossing: assault at 5 / 8 / 12 | 16 / 18 / 24 | 21 / 23 / 22 |
+| weak, one crossing: siege at 8 / 12 | 19 / 21 | 13 / 22 |
+| average, one crossing: assault at 5 / 8 / 12 | 22 / 24 / 24 | 23 / 24 / 23 |
+| average, one crossing: siege at 8 / 12 | 24 / 24 | 23 / 23 |
+| average at 8, assault: stays below / above / comes down once / every 40 s | 24 / 21 / 21 / 20 | 24 / 24 / 24 / 24 |
+| average at 8, siege: the same | 23 / 24 / 23 / 18 | 24 / 23 / 23 / 22 |
 
-- **Still outside**: weak hands in an assault at 8 (with its first pods 4 s later on their way they won 21, but those who began above in a siege 16), and in a siege who begins above, or crosses every 40 s.
+- Good hands win every one of theirs, flown with an assault's `most` at 0.42. It is 0.46 for the full base alone: at 0.42 that won 23 and 19 of these fights and 47 of 48 by seeds 25 to 48, over the owner's 20 in 24; at 0.46 it won 80 of 96 by both sets, just 20 in 24. All assaults but good hands' were flown again at 0.46.
+- **Still outside**: who crosses every 40 s, 25 in 100 below the best in a siege and 17 in an assault (the aim: 15); weak hands in an assault at 5 and 8, 21 behind a navy's each (the aim: 12). At 0.42 the assaults' orders are all within 8, and weak hands win 23 at 8 and 18 at 5: what mends them is the same number that holds the full base down, so it is one or the other till the base's own guns count for more against a pack left alone (the guard takes some 8 in 100 off it, 18 off a navy's squad). In a siege the waves come every 80 s and he crosses every 90 or so: he is above as most of them land.
