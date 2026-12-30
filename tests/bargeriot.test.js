@@ -102,6 +102,29 @@ test('they come out of the hatch and never through anything of hers', () => {
   assert.ok(first.z > 38 * 7 && first.z < 44 * 7 && Math.abs(first.x) < 80, 'the first is seen in the hatch');
 });
 
+for (const [where, at] of [['her other flank', V(-620, -40, 60)], ['close under her', V(-60, -420, 40)], ['past her bow, low on the other side', V(-430, -260, -520)], ['her stern, low', V(-120, -240, 820)]]) {
+  test(`with her between you and it (at ${where}), the line goes round her, through nothing of hers, and is on you before it breaks up`, (t) => {
+    for (const seed of [1, 2]) {
+      const m = meet(V(620, 120, 60), { wants: ['line'], seed }), was = new Map();
+      assert.ok(stands(m));
+      m.sim.player.flight.position.copy(at).applyQuaternion(m.boss.flight.quaternion).add(m.boss.flight.position); // and there you stay, while she goes on
+      m.at = null;
+      m.ai.waves.wait = 1e9;
+      const from = m.sim.time, size = m.ai.line.ships.length;
+      assert.ok(on(m, 40, () => m.ai.line.at.distanceTo(m.sim.player.flight.position) < RIOT.fires * 0.7 && clearLine(m.boss, m.ai.line.at, m.sim.player.flight.position, 0) || m.ai.line.mode !== 'stands', { each: () => {
+        for (const s of line(m)) {
+          const p = s.flight.position.clone().sub(m.boss.flight.position), last = was.get(s.id);
+          if (last) assert.ok(clearLine(m.boss, last.clone().add(m.boss.flight.position), p.clone().add(m.boss.flight.position), 0), `${p.toArray().map(Math.round)}`);
+          was.set(s.id, p);
+        }
+      } }));
+      t.diagnostic(`seed ${seed}: ${(m.sim.time - from).toFixed(0)} s, ${line(m).length} of ${size}, ${m.ai.line.at.distanceTo(m.sim.player.flight.position).toFixed(0)} off`);
+      assert.equal(m.ai.line.mode, 'stands', 'it broke up on its way');
+      assert.equal(line(m).length, size, 'some were lost on her');
+    }
+  });
+}
+
 test('they stand side by side, nose to you, and come on', () => {
   const m = meet(AT, { wants: ['line'] });
   assert.ok(stands(m));

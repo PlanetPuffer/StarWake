@@ -28,6 +28,15 @@ const ROGUES = (eye, to) => `sw.rogueSpace(3, { planet: false, mix: { kind: 'squ
     for (let i = 0; i < 50; i++) { stand(); sw.advance(0.05); }
     if (s.enemies.length < 8 || !s.wing.length) throw new Error('no fight: ' + s.enemies.length + ' of them, ' + s.wing.length + ' of yours');
   }`;
+/** Page code: the prison barge in the rogues' space at her fullest: her last stage, the storm turning, a round of hers out and her rockets in the air, you off her at (x, y, z) in her own frame. */
+const ROGUEBARGE = (x, y, z) => `sw.rogueSpace(3, { leg: 'orbit' }); sw.sim.invincible = true; {
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    for (let i = 0; i < 300 && !(s.boss && s.time > 8); i++) sw.advance(0.05);
+    const b = s.boss, stand = () => { f.position.set(${x}, ${y}, ${z}).applyQuaternion(b.flight.quaternion).add(b.flight.position); f.velocity.set(0, 0, 0); const d = b.flight.position.clone().sub(f.position).normalize(), q = f.quaternion; q.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-d.x, -d.z)).multiply(q.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(d.y))); sw.aim.reset(q); };
+    const out = () => s.enemies.filter((e) => e.alive && e.carrier === b.id && !e.mount).length;
+    for (let i = 0; i < 1800; i++) { b.dmg.hull = 0.2 * b.dmg.hullMax; b.phase = 4; stand(); sw.advance(0.05); if (b.ai.storm.mode === 'turns' && out() >= 2 && b.ai.rockets.out?.length !== 0) break; }
+    if (b.ai.storm.mode !== 'turns' || out() < 2) throw new Error('no fight: ' + b.ai.storm.mode + ', ' + out() + ' of hers');
+  }`;
 /** Page code: the Breaking Shore (gen/shore.js) from `eye` to `to` (code; `on(x, z, y)`: off its open hull, x out to the sea, z along it in its lengths), a full wave, your squadron and their shots about you. */
 const SHORE = (eye, to) => `sw.rogueSpace(3, { leg: 'surface', territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, { shore } = s.terrain.plan, [a, b] = shore.through.map((p) => new V(...p)), mid = a.clone().lerp(b, 0.5), on = (x, z, y) => new V(mid.x + x, y, mid.z + z * Math.abs(b.z - a.z));
@@ -579,6 +588,7 @@ export const SCENES = {
   shoreabove: SHORE('on(508, 1.7, 330)', 'on(23, 0.5, 40)'), // the rogues' shore the same: coming in over the row, low along the hulls, and inside the open one
   shorelow: SHORE('on(320, 0.7, 60)', 'on(60, -1.2, 60)'),
   shorehull: SHORE('on(0, 0.42, 92)', 'on(0, -0.5, 92)'),
+  roguebarge: ROGUEBARGE(520, 240, -420), // the prison barge there, all of her fight on
   rogueafar: ROGUES('new V(760, 430, 1050)', 'new V(0, -40, -560)'),
   hulks: SPACE('wrecks', 1, HULKS('ball.pos.clone().multiplyScalar(-1).setLength(760).add(ball.pos)', 'ball.pos')), // the field's dead warships, most of them in view
   hulknear: SPACE('wrecks', 1, HULKS('ball.pos.clone().add(new V(0.4, 0.5, 1).setLength(2.3 * ball.radius))', 'ball.pos')), // one across the whole view
@@ -1340,7 +1350,7 @@ export const roguePage = () => otherPage('rogues', {
   minify: true,
   plugins: [{ name: 'rogues', setup(b) {
     b.onLoad({ filter: /src.sim.world\.js$/ }, ({ path }) => {
-      const was = readFileSync(path, 'utf8'), contents = was.replace('STARWAKE_SEED : seed, environment, {', "STARWAKE_SEED : seed, environment ?? (sector?.number > 1 && !sector.planet && !sector.battle && !sector.mix?.story && !sector.mix?.duel ? 'rogue' : null), {");
+      const was = readFileSync(path, 'utf8'), contents = was.replace('STARWAKE_SEED : seed, environment, {', "STARWAKE_SEED : seed, environment ?? (sector?.number > 1 && !sector.planet && !sector.battle && !sector.mix?.story && !sector.mix?.duel ? 'rogue' : null), {").replace('ROLE_STATS[sector?.boss]?.course?.among', 'ROLE_STATS.barge.course.among');
       if (contents === was) throw new Error('no planSector in world.js');
       return { contents };
     });

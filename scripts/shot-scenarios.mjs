@@ -4861,6 +4861,39 @@ export const SCENARIOS = {
       ];
     },
   },
+  'rogue-boss': {
+    describe: "the prison barge, the end of the rogues' space (`--seed` lays it out): as she comes, from the seat and turned to her; then among the wrecks in each of her stages, a riot line and a round of elites on their way, and her end; `BARE=1`: without the HUD",
+    steps({ side, sector, seed }) {
+      // One step: her hull at `left` of it, till `until` (code, of `b`, her) or `most` seconds; then you held at (x, y, z) off her in her own lengths' frame, looking at her; `each`: done on the way (either wave may come first: the line is asked for).
+      const at = (left, until, most, [x, y, z], each = '') => ({ call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor, b = sim.boss, turn = new Q(), eye = new V(), dir = new V(), over = new V(0, 1, 0);
+        const hold = () => { eye.set(${x}, ${y}, ${z}).applyQuaternion(b.flight.quaternion).add(b.flight.position); dir.copy(b.flight.position).sub(eye).normalize(); f.position.copy(eye); f.velocity.set(0, 0, 0);
+          f.quaternion.setFromAxisAngle(over, Math.atan2(-dir.x, -dir.z)).multiply(turn.setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); };
+        dispatchEvent(new MouseEvent('mousemove', { clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true }));
+        let t = 0; for (; t < ${most} && !(t > 2 && (${until})); t += 0.25) { b.dmg.hull = b.dmg.hullMax * ${left}; b.phase = ${Math.min(4, 5 - Math.ceil(left * 4))}; ${each} hold(); starwake.advance(0.25); }
+        for (let i = 0; i < 12; i++) { hold(); starwake.advance(0.05); }
+        return (${until}) ? 'ok' : 'FAIL: not in ${most} s'; })()` });
+      const seat = (until, most) => ({ call: `(() => { const sim = starwake.sim; for (let t = 0; t < ${most} && !(${until}); t += 0.2) starwake.advance(0.2); return (${until}) ? 'ok' : 'FAIL: not in ${most} s'; })()` });
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
+        { call: `(() => { starwake.loop.setPaused(true); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} starwake.rogueSpace(${seed ?? 3}, { leg: 'orbit' }); starwake.loop.setPaused(true); return starwake.run.boss === 'barge' ? 'ok' : 'FAIL: ' + starwake.run.boss; })()` }, { settle: 1 },
+        seat('sim.time > 2', 10), { shot: 'warned', say: 'As she is warned of' },
+        seat('sim.boss', 12), seat('sim.time > 5.5', 4), { shot: 'arrives', say: 'She is in, from the seat' },
+        // you turn to her where you are, by the arrow or by eye
+        { call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
+          for (let i = 0; i < 20; i++) { const dir = sim.boss.flight.position.clone().sub(f.position).normalize();
+            f.quaternion.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-dir.x, -dir.z)).multiply(new Q().setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); starwake.advance(0.05); }
+          return 'ok'; })()` }, { shot: 'come', say: 'Turned to her' },
+        at(1, 't > 12', 14, [620, 240, -420]), { shot: 'first', say: 'Her first stage' },
+        at(0.7, "b.ai.line.mode === 'stands'", 60, [420, 260, 520], "b.ai.waves.kind ??= 'line';"),
+        { call: `(() => { const sim = starwake.sim, f = sim.player.flight, l = sim.boss.ai.line, V = f.position.constructor, Q = f.quaternion.constructor; for (let i = 0; i < 24; i++) { const dir = l.way.clone().negate(); f.position.copy(l.at).addScaledVector(l.way, 150).add(new V(0, 12, 0)); f.velocity.set(0, 0, 0);
+          f.quaternion.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-dir.x, -dir.z)).multiply(new Q().setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); starwake.advance(0.05); } return l.mode === 'stands' ? 'ok' : 'FAIL: ' + l.mode; })()` }, { shot: 'riot', say: 'A riot line' },
+        at(0.45, 't > 10', 12, [-560, 120, 380]), { shot: 'third', say: 'Her third stage' },
+        at(0.2, 't > 12', 14, [640, 330, 260]), { shot: 'last', say: 'Her last' },
+        at(0.001, 't > 2.5', 3, [700, 260, -500]),
+        { call: `(() => { const sim = starwake.sim, b = sim.boss; for (const x of [-170, 170]) sim.projectiles.spawn({ pos: b.flight.position.clone().add(new b.flight.position.constructor(x, 120, 0).applyQuaternion(b.flight.quaternion)), vel: new b.flight.position.constructor(0, -400, 0).applyQuaternion(b.flight.quaternion), damage: 1e6, owner: 'player', life: 1, radius: 40 }); for (let i = 0; i < 70; i++) starwake.advance(0.05); return 'ok'; })()` }, { shot: 'end', say: 'Her end' },
+      ];
+    },
+  },
   'rogue-shore': {
     describe: "the Breaking Shore, the rogues' planet (`--seed` lays it out): coming in over the row, against the sun, at the open hull and inside it, by the engines, into the sun, the row from the sea, and from behind; `BARE=1`: without the HUD",
     steps({ side, sector, seed }) {

@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_DRAW, bossMean, bossPool, drawBoss, routeCards, createRun, difficulty } from '../src/sim/run.js';
+import { ROGUE_BOSS } from '../src/sim/roguecard.js';
+import { rogueHeld } from '../src/sim/territory.js';
 import { createRng } from '../src/core/rng.js';
 import { NO_PERKS } from '../src/sim/ranks.js';
 import { bossPay } from '../src/sim/bosspay.js';
@@ -51,17 +53,20 @@ test('a weight of 0 is known but never drawn', () => {
   assert.equal(bossMean(['carrier', 'dreadnought'], (b) => (b === 'carrier' ? 5 : 100), weights), 5, 'and it is no part of an average');
 });
 
-test("the route's cards draw by the weights, never the boss just flown", () => {
+test("the route's cards draw by the weights, never the boss just flown; rogue space's has its own, met nowhere else", () => {
   const count = {};
-  let n = 0;
+  let n = 0, rogue = 0;
   for (let seed = 1; seed <= 6000; seed++) {
     const run = { ...createRun(seed), sector: 7, bossless: 2, boss: 'prism' }; // every ordinary card's boss kept
     for (const c of routeCards(run)) {
-      if (!c.boss) continue;
+      assert.equal(c.boss === ROGUE_BOSS, rogueHeld(c.territory), `seed ${seed}: ${c.boss}`);
+      if (rogueHeld(c.territory)) rogue++;
+      if (!c.boss || rogueHeld(c.territory)) continue;
       count[c.boss] = (count[c.boss] ?? 0) + 1;
       n++;
     }
   }
+  assert.ok(rogue > 100, `${rogue} rogue cards`);
   assert.equal(count.prism, undefined);
   const pool = bossPool(8).filter((b) => b !== 'prism'), total = pool.reduce((s, b) => s + BOSS_DRAW[b], 0);
   for (const b of pool) assert.ok(Math.abs((count[b] ?? 0) / n - BOSS_DRAW[b] / total) < 0.015, `${b}: ${count[b] / n}`);

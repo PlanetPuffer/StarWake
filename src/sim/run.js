@@ -36,7 +36,7 @@ import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { FRONT_WAVES, frontOn } from './fronts.js';
-import { ROGUE_FROM, ROGUE_ODDS, ROGUE_WAVES, givesWay, wayPast } from './roguecard.js';
+import { ROGUE_BOSS, ROGUE_FROM, ROGUE_ODDS, ROGUE_WAVES, givesWay, wayPast } from './roguecard.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
 import { BETWEEN, FEAST, bayOn, portPays, quieter, thingAt, yardOn, yardWork } from './base.js';
 import { angered, attackCard, comesFrom, comesNext, inSpace, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
@@ -218,24 +218,24 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, 
   const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
   const owed = (run.bossless ?? 0) >= BOSSLESS_MAX;
   const drawn = offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length, owed });
-  return offerRogues(run, k, route, offerFronts(run, k, route, drawn, owed), { allowed, bosses });
+  return offerRogues(run, k, route, offerFronts(run, k, route, drawn, owed), allowed);
 }
 
 /**
  * `cards` (sector `k`'s, drawn for `run` along `route`, as they would be without it) with one of them rogue space, or as they are: from
  * ROGUE_FROM with ROGUE_ODDS, once a run, taken or passed (`rogueOffered` on each card says it, for the run to note: see sectorOf), in place of a
  * card that givesWay and only beside one that is a wayPast it. Drawn on a stream of its own, so nothing else on any card moves. It goes down to the
- * shore where a planet is `allowed`, and ends on one of `bosses` always. A run that begins late is dealt none on the way there: nobody chose it.
+ * shore where a planet is `allowed`, and ends on its own boss (ROGUE_BOSS) always. A run that begins late is dealt none on the way there: nobody chose it.
  */
-function offerRogues(run, k, route, cards, { allowed, bosses }) {
+function offerRogues(run, k, route, cards, allowed) {
   if (k < ROGUE_FROM || run.rogueOffered || k <= (run.skipped ?? 0) + 1) return cards;
   const rng = createRng(hashSeed(run.seed, 'rogue space', k, route));
   const places = cards.filter((c) => givesWay(c) && cards.some((other) => other !== c && wayPast(other)));
   if (!rng.chance(ROGUE_ODDS) || places.length === 0) return cards;
-  const taken = rng.pick(places), boss = drawBoss(rng, bosses);
+  const taken = rng.pick(places);
   return cards.map((c) => ({
     ...c, rogueOffered: true,
-    ...(c === taken && { environment: ROGUE_SPACE, territory: ROGUE_HELD, planet: allowed, biome: allowed ? SHORE : null, spaceWaves: allowed ? ROGUE_WAVES : null, boss, twist: null }),
+    ...(c === taken && { environment: ROGUE_SPACE, territory: ROGUE_HELD, planet: allowed, biome: allowed ? SHORE : null, spaceWaves: allowed ? ROGUE_WAVES : null, boss: ROGUE_BOSS, twist: null }),
   }));
 }
 
@@ -1462,7 +1462,7 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
  */
 export function masteryGained(run, sim) {
   const defeated = addCounts(run.defeated, sim.defeated);
-  const bosses = [...Object.keys(BOSS_FROM), ...Object.values(RAIDED)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
+  const bosses = [...Object.keys(BOSS_FROM), ROGUE_BOSS, ...Object.values(RAIDED)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses + attacksHeld(run, sim) + frontsFought(run, sim).won;
 }
 

@@ -193,6 +193,9 @@ test('every entry of every page, at every variant, acts within 20 s, and nothing
   }
 });
 
+/** The stage a boss throws pieces of itself off in, whole of parts till then: the Gate its ring's, the prison barge a cell block with the drum on it. */
+const LOSES_IN = Object.freeze({ greatgate: 4, barge: 4 });
+
 test('a boss stays in its staged phase for 30 s, alive, in every phase, at every variant', () => {
   for (const id of BOSSES) {
     for (const [variant, phase] of variantsOf(id).flatMap((v) => phasesOf(id).map((n) => [v, n]))) {
@@ -209,7 +212,7 @@ test('a boss stays in its staged phase for 30 s, alive, in every phase, at every
       });
       assert.equal(left, null, `${id} ${variant.key} phase ${phase}: left it at ${left?.toFixed(1)} s`);
       assert.equal(shattered, phase > 1 && id === 'prism', `${id} ${variant.key} phase ${phase}: shattered only in a phase that shatters`);
-      if (!shattered && (id !== 'greatgate' || phase !== 4)) assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`); // a shatter breaks its parts off; the Gate throws pieces of its own ring in its fourth stage
+      if (!shattered && phase !== (Object.hasOwn(LOSES_IN, id) && LOSES_IN[id])) assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`); // a shatter breaks its parts off; the Gate throws pieces of its own ring in its fourth stage
     }
   }
 });

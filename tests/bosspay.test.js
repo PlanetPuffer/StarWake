@@ -7,18 +7,19 @@ import { BOSS_PHASES, isShut } from '../src/sim/boss.js';
 import { BOSS_CLEAR_SHARE, BOSS_WEIGHT, bossPay } from '../src/sim/bosspay.js';
 import { ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { PRICES, SHIP_IDS } from '../src/sim/progress.js';
+import { ROGUE_FROM } from '../src/sim/roguecard.js';
 import { bossPool } from '../src/sim/run.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, POINTS, createSim } from '../src/sim/world.js';
 import { DT, controls, landed, openDoors, run } from './simkit.js';
 import { SPEC_COMBO, runCredits, sectorCredits, shipMaxCost } from './economykit.js';
 
 /** The first sector whose pool holds `role`. */
-const joins = (role) => Array.from({ length: 20 }, (_, i) => i + 1).find((s) => bossPool(s).includes(role)) ?? ({ greatgate: 8, barge: 4 })[role]; // (the story's last, and one no run deals yet: in no pool)
+const joins = (role) => Array.from({ length: 20 }, (_, i) => i + 1).find((s) => bossPool(s).includes(role)) ?? ({ greatgate: 8, barge: ROGUE_FROM })[role]; // (the story's last and the rogues' own: in no pool)
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const hold = (sim) => () => controls(sim);
 
 /** Every role that can fly as a stage boss: every boss a sector draws, every boss the Encounters tab lists, spawnBoss's default, and the story's last, which is in neither. */
-const BOSS_ROLES = [...new Set([...bossPool(Infinity), ...ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids, 'carrier', 'greatgate', 'barge'])];
+const BOSS_ROLES = [...new Set([...bossPool(Infinity), ...ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids, 'carrier', 'greatgate'])];
 
 /** The owner's bands (credits at ×1 for a boss's whole take), by the sectors each holds for. */
 const BANDS = [[[1, 2], 150, 250], [[4, 5], 400, 500], [[8], 700, 900]];

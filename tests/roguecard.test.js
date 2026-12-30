@@ -6,8 +6,8 @@ import { Vector3 } from 'three';
 import { ROGUE_SPACE } from '../src/gen/scene.js';
 import { SHORE } from '../src/gen/terrain.js';
 import { bossPay } from '../src/sim/bosspay.js';
-import { ROGUE_FROM, ROGUE_ODDS, ROGUE_WAVES, givesWay, wayPast } from '../src/sim/roguecard.js';
-import { ROGUE_PAY, ROGUE_WATCH, WAVE_CAP, watchOdds, advanceRun, attackBeside, bossPool, createRun, curveAfter, deadShipAt, foldLeg, isOrdinary, planWaves, restartSector, routeCards, sectorOptions, snared } from '../src/sim/run.js';
+import { ROGUE_BOSS, ROGUE_FROM, ROGUE_ODDS, ROGUE_WAVES, givesWay, wayPast } from '../src/sim/roguecard.js';
+import { ROGUE_PAY, ROGUE_WATCH, WAVE_CAP, watchOdds, advanceRun, attackBeside, bossPool, createRun, curveAfter, deadShipAt, foldLeg, isOrdinary, masteryGained, planWaves, restartSector, routeCards, sectorOptions, snared } from '../src/sim/run.js';
 import { createRng } from '../src/core/rng.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { ROGUE_HELD, bloomHeld, fillTerritory, raiderSide, rogueHeld } from '../src/sim/territory.js';
@@ -85,14 +85,15 @@ test('nothing else on a route moves for it: every other card is the same to the 
   assert.ok(held > 150 && without > 1000, `${held} ${without}`);
 });
 
-test('what it is: rogue ground, over the shore wherever a planet may come, with a boss of its place on the curve, and no twist, trap or dead ship', () => {
+test('what it is: rogue ground, over the shore wherever a planet may come, with its own boss, and no twist, trap or dead ship', () => {
   let down = 0, alone = 0;
   for (const side of PILOTS) for (const [cards, run] of deals(side, 150)) {
     const c = rogueOf(cards);
     if (!c) continue;
     assert.equal(c.environment, ROGUE_SPACE);
     assert.equal(raiderSide(c.territory), 'rogue');
-    assert.ok(c.boss !== run.boss && bossPool(curveAfter(run)).includes(c.boss));
+    assert.equal(c.boss, ROGUE_BOSS, 'its own boss, always');
+    assert.ok(cards.every((o) => o === c || o.boss !== ROGUE_BOSS) && !bossPool(99).includes(ROGUE_BOSS), 'and on no other card');
     assert.deepEqual([c.twist, c.front, c.capital, c.battle], [null, null, null, null]);
     assert.deepEqual([c.biome, c.spaceWaves], c.planet ? [SHORE, ROGUE_WAVES] : [null, null]);
     assert.equal(c.planet, !run.planet, 'never two planets running');
@@ -103,6 +104,11 @@ test('what it is: rogue ground, over the shore wherever a planet may come, with 
     if (c.planet) down += 1; else alone += 1;
   }
   assert.ok(down > 50 && alone > 15, `${down} ${alone}`);
+});
+
+test('her fall counts as a boss downed', () => {
+  const [before, card] = met('compact'), run = on(before, card), sim = { ...NOTHING, cleared: false };
+  assert.equal(masteryGained(run, { ...sim, defeated: { [ROGUE_BOSS]: 1 } }) - masteryGained(run, sim), 1);
 });
 
 test('no story sector is taken for it, and with only that beside a card none is dealt', () => {
