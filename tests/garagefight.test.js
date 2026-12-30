@@ -378,18 +378,18 @@ test('a dropship is over them for so long and no longer, though they are still o
   assert.equal(same.ship.presses, below.baseFight.stands.tower);
 });
 
-test('the raids that would go for a building are sent at them while they are out, and none at the tower is, each raider of it at another', () => {
+test('every second raid that would go for a building is sent at them while they are out, each raider of it at another; the one before it raids the town, and none at the tower is drawn off it', () => {
   const at = new Map();
-  flyBaseFight({ base: withGarage(), size: 'siege', hands: 'away', seconds: 160, watch({ baseFight: { fliers } }) { for (const { raid, raids } of fliers) if (raid && raids?.alive) at.set(raid.job, (at.get(raid.job) ?? new Set()).add(raids)); } });
-  const cars = (job) => [...at.get(job)].map((e) => Boolean(e.ofGarage));
-  assert.deepEqual([0, 1, 3].flatMap(cars).filter(Boolean), []);
-  assert.ok(cars(2).length > 1 && cars(2).every(Boolean), JSON.stringify([...at].map(([job, s]) => [job, ...[...s].map((e) => e.role)])));
+  flyBaseFight({ base: EVERYTHING, size: 'siege', hands: 'away', seconds: 540, watch({ baseFight: { fliers } }) { for (const { raid, raids } of fliers) if (raid && raids?.alive) at.set(raid.job, (at.get(raid.job) ?? new Set()).add(raids)); } });
+  const cars = (job) => [...(at.get(job) ?? [])].map((e) => Boolean(e.ofGarage));
+  assert.deepEqual([0, 2, 3, 4, 7].flatMap(cars).filter(Boolean), []);
+  assert.ok(cars(6).length > 1 && cars(6).every(Boolean), JSON.stringify([...at].map(([job, s]) => [job, ...[...s].map((e) => e.role)])));
 });
 
 test('a raider leaves one of them alone that turns home', () => {
   let on = null, after = null;
-  flyBaseFight({ base: withGarage(), size: 'siege', hands: 'away', seconds: 160, watch({ baseFight: { fliers, garage } }) {
-    const e = fliers.find((o) => o.raid?.job === 2 && o.raids?.ofGarage);
+  flyBaseFight({ base: EVERYTHING, size: 'siege', hands: 'away', seconds: 540, watch({ baseFight: { fliers, garage } }) {
+    const e = fliers.find((o) => o.raid?.job === 6 && o.raids?.ofGarage);
     if (after) return;
     if (on && (!on.e.raid || !on.e.alive)) on = null;
     if (on && !garage.fights(on.car)) after = on.e.raids === on.car ? null : on.e.raids ?? 'none';

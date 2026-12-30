@@ -126,8 +126,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   });
   /** Whether something of `job` is there for a raid. */
   const standsFor = (job) => (job === 'gun' ? guns.guns.some((g) => g.ship.alive) : sim.standing.some((s) => s.alive && (s.stand.kind === job || (job === 'building' && s.stand.kind === 'port'))));
-  /** Whether the raid that comes after `job` others goes for the Garage's vehicles, while one is out: those that would go for a building do. None at the tower is ever drawn off it. */
-  const forCars = (job) => garage !== null && raidAs.jobs[job % raidAs.jobs.length] === 'building';
+  /** Whether the raid that comes after `job` others goes for the Garage's vehicles, while one is out: every second of those that would go for a building does. The first raids the town, so that they do not draw off all of its raids; none at the tower ever is. */
+  const forCars = (job) => garage !== null && raidAs.jobs[job % raidAs.jobs.length] === 'building' && Math.floor(job / raidAs.jobs.length) % 2 === 1;
   /** What the raid that comes after `job` others will be told to go for, as aimRaid has it. */
   const nextRaidAt = (job, port) => (forCars(job) && garage.prey(stands.tower.flight.position) ? 'vehicles' : port && standsFor('port') ? 'port' : raidAs.jobs.map((_, i) => raidAs.jobs[(job + i) % raidAs.jobs.length]).find(standsFor) ?? 'tower');
   /** What raider `e` goes for: the outpost its group was sent at; the port if its group was sent at that and its top level stands; else the nearest thing of its job that stands, or of the next, the port among the buildings. */
