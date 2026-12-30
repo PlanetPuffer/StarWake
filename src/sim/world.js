@@ -109,6 +109,8 @@ import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint,
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
 import { createCityTraffic } from './citytraffic.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
+import { makeSolid, obstacleHit, solidGap, solidOut } from './solids.js';
+import { LOOSE } from '../gen/roguesolids.js';
 import { eachMet, shotChunks } from './broadphase.js';
 import { BLADES } from './ironmawfight.js';
 import { attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, QUARRY_ROLES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, rideable, KEEL_MINES, STUNNED } from './ai.js';
@@ -476,6 +478,8 @@ const ACT_ITEMS = Object.freeze({ sniper: ['lance'], frigate: ['seeker', 'swarm'
 /** The aces a bounty is put on. */
 export const ACE_NAMES = Object.freeze(['VEX', 'SABLE', 'KORRIN', 'MARROW', 'ASHKA', 'TALON', 'NYX', 'CRANE', 'HOLLOW', 'JUNO']);
 
+/** One of the rogues' loose things of a plan as it stands in the world: a rock whose shape is a box, and as tough as a rock its thickness, not its length. */
+const looseThing = ({ pos, radius, litter }) => ({ litter, tough: radius * 0.5, box: makeSolid({ type: 'box', center: pos, half: litter.half, turn: new Quaternion(...litter.turn) }) });
 export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 
 const MAX_PROJECTILES = 400;
@@ -950,9 +954,10 @@ export function createSim({
   const asteroids = terrain ? [] : (bare
     ? (bare.rocks ?? []).map(({ pos, radius, satellite = null }) => ({ pos, radius, axis: [0, 1, 0], spin: BARE_SPIN, variant: satellite ? null : 0, satellite }))
     : [
-      ...plan.asteroids.filter(kept).map((a) => ({ pos: a.pos, radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant, satellite: null })),
+      ...plan.asteroids.filter(kept).map((a) => ({ pos: a.pos, radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant, satellite: null, ...(a.litter ? looseThing(a) : null) })),
       ...plan.satellites.filter(kept).map((s) => ({ pos: s.pos, radius: s.radius, axis: s.axis, spin: s.spin, variant: null, satellite: s.design })),
-    ]).map((a, index) => ({ ...a, index, pos: new Vector3(...a.pos), hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true }));
+    ]).map((a, index) => ({ ...a, index, pos: new Vector3(...a.pos), hp: rockHp(a.tough ?? a.radius), hpMax: rockHp(a.tough ?? a.radius), alive: true }));
+  for (const a of asteroids) if (a.box) a.box.center = a.pos; // one place: what drags the thing drags what is solid of it
   const derelictRng = createRng(seed).fork('derelict drops'); // its own stream, so a derelict's drop shifts no kill's
   const grazerRng = createRng(seed).fork('grazers'); // whether a surface's strafer is a pair of grazers, and where they come from, so they shift no other draw
   const wardenRng = createRng(seed).fork('warden'); // whether a surface has a warden, which site it keeps and where it waits, so they shift no other draw
@@ -962,7 +967,7 @@ export function createSim({
   /** What the Swarm's formation needs of the world (see droneswarm.js). */
   const swarmIo = {
     rocks: asteroids,
-    get hulks() { return hulks; },
+    get hulks() { return greatPieces.length ? greatPieces : hulks; }, // (the rogues' space has no derelicts)
     get wrecks() { return wreckHulks; },
     damageScale: (boss) => damageScale(boss),
     harm: (id, amount) => { if (sim.wing.length > 0 && sim.boss === sim.swarm.boss) noteHarm(sim.boss, id, amount, sim.time); },
@@ -1001,9 +1006,16 @@ export function createSim({
   }));
   const hulks = derelictHulks.flatMap((d) => d.spheres);
   for (const d of derelictHulks) for (const s of d.spheres) s.whole = d; // one thing to a close call (see closecall.js)
+  const obstacleGrid = createSpatialGrid(90);
   // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps), and so are the landmark's and the ruins'.
   const propSpheres = [landmark, ...(ruins?.pieces ?? [])].filter(Boolean)
     .flatMap((whole) => whole.spheres.map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true, whole })));
+  // The rogues' litter (see gen/roguespace.js): its great pieces' spheres stand as a prop's do, for good.
+  const greatPieces = (terrain || bare ? [] : plan.litter?.ships.flatMap((s) => s.pieces) ?? []).map((piece) => ({
+    pos: new Vector3(...piece.pos), radius: piece.reach, reach: piece.reach,
+    spheres: piece.spheres.map(({ pos, radius }) => ({ pos: new Vector3(...pos), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: piece })),
+  }));
+  for (const { spheres } of greatPieces) for (const s of spheres) obstacleGrid.fix(s, s.pos, s.radius);
   // A structure's spheres carry it (`structure`) and its hp; only the player's weapons wear it (see hitObstacle).
   const siteSpheres = [];
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
@@ -1020,7 +1032,6 @@ export function createSim({
   // one is not, striking what it reaches instead (see stepDebrisField).
   const debris = createDebris(MAX_DEBRIS);
   const debrisRng = createRng(seed).fork('debris'); // its pieces' sizes and orbits, so they shift no other draw
-  const obstacleGrid = createSpatialGrid(90);
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
@@ -1036,6 +1047,8 @@ export function createSim({
     ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius, harm: p.radius, air: p.air ?? 0 })),
     { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius, harm: plan.star.radius * STAR_HEAT_RANGE },
   ];
+  /** What a great hull keeps clear of: the bodies, and in the rogues' space every great piece of its litter, by the ball round it. */
+  const bulks = terrain || bare || !plan.litter ? bodies : [...bodies, ...plan.litter.ships.flatMap((s) => s.pieces).map((p) => ({ kind: 'wreck', pos: new Vector3(...p.pos), radius: p.reach, harm: p.reach }))];
   const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field
 
   /**
@@ -1328,6 +1341,7 @@ export function createSim({
     bossDraws: createRng(seed).fork('boss quarry'), // whom a boss's attacks go for (see bossquarry.js): its own stream
     wreckHulks, // a big wreck's hulks while they last (see breakUp); read only
     wakes: 0, // the wrecks the Bloom has claimed this sector, at most WAKE_CAP (see noteClaim)
+    greatPieces, // the rogues' space's (gen/roguespace.js): each its middle, how far it reaches from there and its spheres; read only
     derelictHulks, // the field's derelict hulks, one record each, their spheres `hulks` (see above); read only
     lastSeen: youStart.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
     kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
@@ -1631,7 +1645,7 @@ export function createSim({
      * clearBroadside): `{ position, quaternion }`, for warpCapital.
      */
     capitalSpot(distance, design = 'meridian') {
-      return clearBroadside(player.flight, [{ distance, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies)[0];
+      return clearBroadside(player.flight, [{ distance, hull: capitalHull(CAPITAL_PLANS[design]) }], bulks)[0];
     },
     warpCapital(position, quaternion, design = 'meridian', { side, hull, parts = false, arrived = false } = {}) {
       if (terrain || sim.capitals.length >= MAX_CAPITALS) return null;
@@ -2269,7 +2283,7 @@ export function createSim({
       const d = ship.dmg;
       hurt(ship, (d.shieldMax + d.fleshMax + d.hullMax) * share, null, null, null);
     },
-    hulks,
+    hulks: [...hulks, ...greatPieces],
     rocks: underWay,
     plough(rock) {
       gridMoved = true;
@@ -5024,7 +5038,7 @@ export function createSim({
   }
 
   /** What the cruisers that lead a wave keep clear of and go round (see ring.js): every body, and a dead ship. */
-  const inTheirWay = deadShip ? [...bodies, ...ballsOf(deadShip)] : bodies;
+  const inTheirWay = deadShip ? [...bulks, ...ballsOf(deadShip)] : bulks;
 
   /** A navy's cruiser at the head of a wave (see cruiserwave.js), and what it needs of the world. */
   const waveCruisers = createWaveCruiser({
@@ -5099,8 +5113,8 @@ export function createSim({
         }
       }
       const course = standoff?.course(cap) ?? null; // the standoff's, going home: over the edge if that is its way
-      if (course) stepCapital(cap, dt, Infinity, course.way, course.pace, bodies);
-      else stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals), bodies);
+      if (course) stepCapital(cap, dt, Infinity, course.way, course.pace, bulks);
+      else stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals), bulks);
       stepDoors(cap, dt);
       if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
       cap.grind = CAPITAL_GRIND;
@@ -5943,8 +5957,8 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && e.role === 'relay') e.ai.flash = RELAY_FLASH;
   }
 
-  /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY, or of both by `room` if that is more. */
-  const bossRoom = (p, room) => p.length() < plan.arena - Math.max(BOSS_EDGE, room) && !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + Math.max(BOSS_BODY, room));
+  /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY, or of both by `room` if that is more; and in the rogues' space of its great pieces. */
+  const bossRoom = (p, room) => p.length() < plan.arena - Math.max(BOSS_EDGE, room) && !bulks.some((b) => b.pos.distanceTo(p) < (b.kind === 'wreck' ? b.harm : b.radius * STAR_HEAT_RANGE) + Math.max(BOSS_BODY, room));
 
   /**
    * A boss arrives in view but off the nose: BOSS_OFF_MIN to BOSS_OFF_MAX degrees from where the player looks, toward
@@ -7683,7 +7697,7 @@ export function createSim({
    */
   function openRaid(design, side) {
     if (raid) return null;
-    const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies);
+    const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bulks);
     const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
     if (!cap) return null;
     const has = meetShip(sim.foeShip = cap, sector?.foes);
@@ -7881,7 +7895,7 @@ export function createSim({
     const [a, b] = clearBroadside(f, [ // one frame for both, clear of the bodies
       { distance: -BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(side)]) },
       { distance: BATTLE_APART - BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(rival)]) },
-    ], bodies);
+    ], bulks);
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     readyShip(ours, sim.yours);
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
@@ -10715,7 +10729,7 @@ export function createSim({
       if (!drift || !w.carrier.alive) continue; // sim.wells is gathered as the step starts: one killed since takes nothing
       const ai = w.carrier.ai;
       for (const o of [...asteroids.filter((a) => a.alive), ...wreckHulks]) {
-        if (o.radius > most || !dragIn(w, o.pos, dt)) continue;
+        if (o.alive === false || o.radius > most || !dragIn(w, o.pos, dt)) continue; // (not alive: a tank it chewed had it)
         gridMoved = true;
         if (o.pos.distanceTo(w.center) > bite) continue;
         if (wreckHulks.includes(o)) crushHulk(o);
@@ -10881,6 +10895,11 @@ export function createSim({
     const impact = shove(ship, minD - d);
     f.velocity.add(velocity);
     return impact;
+  }
+  /** pushOut of a loose thing's `box`, by the face it met. */
+  function pushOutOfBox(ship, box) {
+    const minD = ship.radius * COLLIDE_SCALE, gap = solidOut(box, ship.flight.position, _n);
+    return gap >= minD ? -1 : shove(ship, minD - gap);
   }
 
   /**
@@ -11151,7 +11170,7 @@ export function createSim({
       const boss = sim.boss && !arriving(sim.boss) ? sim.boss : null; // a boss still jumping in touches nothing
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
-      for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius, a.velocity));
+      for (const a of _near) if (a.alive) crash(ship, a.box ? pushOutOfBox(ship, a.box) : pushOut(ship, a.pos, a.radius, a.velocity));
       if (boss?.hull && bodily(boss)) pushOutOfHull(ship, boss);
       if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a prism's three
       for (const b of boss?.split?.bodies ?? NO_BODIES) if (b !== ship && b.alive && !b.hull && pushOut(ship, b.flight.position, b.radius) >= 0 && ship === player) closeCalls.touched(b);
@@ -11265,6 +11284,7 @@ export function createSim({
    * sphere never breaks. Returns the hit's matchup effect, or null.
    */
   function hurtRock(a, amount, byPlayer, kind) {
+    if (!a.alive) return null; // a tank gone up beside it had it first
     if (a.yours && !byPlayer) return null; // a crate in the dead ship
     const typed = a.satellite && byPlayer && kind;
     const m = typed ? multiplier(kind, 'structure') : 1;
@@ -11353,9 +11373,14 @@ export function createSim({
    * broke it: a hull patch one time in DERELICT_HULL, else a credit chip, which DERELICT_SUPPLY of the time (more often
    * in a salvage field) is a consumable instead.
    */
-  function shatter(a, byPlayer = false, split = true) {
+  function shatter(a, byPlayer = false, split = true) { // the rogues' litter: see looseThing
     a.alive = false;
-    emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius, satellite: Boolean(a.satellite) });
+    emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius, satellite: Boolean(a.satellite), ...(a.litter && { litter: a.litter }) });
+    if (a.litter) { // it flies apart: no stones of it, and its slot is never another's
+      rebuildObstacleGrid();
+      if (LOOSE[a.litter.kind].blast) tankBlast(a.pos, LOOSE[a.litter.kind].blast, byPlayer);
+      return;
+    }
     if (a.satellite) {
       if (byPlayer) {
         defeat('derelict');
@@ -11439,7 +11464,7 @@ export function createSim({
       obstacleGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
       for (const a of _near) {
         if (!a.alive) continue;
-        const t = segmentSphereHit(b.prev, b.pos, a.pos, a.radius + b.radius);
+        const t = obstacleHit(b.prev, b.pos, a, b.radius);
         if (t !== null && t < stopT) { stopT = t; rock = a; }
       }
       for (const body of bodies) {
@@ -12770,7 +12795,7 @@ export function createSim({
     obstacleGrid.query(_mid, st.range * 0.5, _near);
     for (const s of _near) {
       if (mine && s.hp !== Infinity) continue; // the player's burns through rocks and structures (below), and stops at what never breaks: hulks, props and cover
-      const h = segmentSphereHit(_from, _to, s.pos, s.radius);
+      const h = obstacleHit(_from, _to, s, 0);
       if (h !== null) reach = Math.min(reach, h);
     }
     if (terrain) {
@@ -12803,7 +12828,7 @@ export function createSim({
     strike(hits, credit(owner), kind, shooter.id);
     const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner, over }; // before a tank going up reuses the scratch vectors
     if (mine) {
-      const rocks = [...asteroids, ...debris.pieces, ...fittings].filter((a) => a.alive && !inBall(a) && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
+      const rocks = [...asteroids, ...debris.pieces, ...fittings].filter((a) => a.alive && !inBall(a) && obstacleHit(_from, _to, a, st.beamRadius) !== null);
       for (const a of rocks) hurtRock(a, damage, true, kind);
       const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && (s === met?.structure || s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null)));
       for (const s of burnt) markStructure(s, hurtStructure(s, damage, kind));
@@ -13114,6 +13139,18 @@ export function createSim({
     strike(hits, by, kind, source);
   }
 
+  /** A tank adrift goes up at `center`: whoever is near is hurt, on your side and theirs alike, and so is what else drifts loose there. What it destroys is yours if you set it off. */
+  function tankBlast(center, { radius, damage }, byPlayer) {
+    const at = center.clone();
+    emit({ type: 'burst', kind: 'fuel', pos: at.clone(), radius });
+    blastShips([player, ...sim.wing, ...sim.freighters, ...sim.enemies], at, radius, damage, byPlayer ? 'player' : null, 'explosive');
+    for (const a of asteroids) {
+      if (!a.alive || !a.litter) continue;
+      const d = Math.max(0, solidGap(a.box, at));
+      if (d < radius) hurtRock(a, damage * (1 - (0.5 * d) / radius), byPlayer, null);
+    }
+  }
+
   /** What keeps `e` closed and takes the hits on it, a battle capital's closed part (see hurt); null for any other. */
   const keeperIn = (e) => (e.mount?.host.battle ? keeperOf(e) : null);
   /** The ship a hit on `e` lands on: a Carrier's bridge is its hull, a shut part its boss's, a covered gland its plate, and a battle capital's closed part what keeps it so. */
@@ -13317,7 +13354,7 @@ export function createSim({
     let first = Infinity, met = null;
     for (const a of _near) {
       if (!a.alive || passes?.(a)) continue;
-      const t = segmentSphereHit(p0, p1, a.pos, a.radius);
+      const t = obstacleHit(p0, p1, a, 0);
       if (t !== null && t < first) { first = t; met = a; }
     }
     for (const b of bodies) {
@@ -13464,7 +13501,7 @@ export function createSim({
         const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
         markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
         breachTarget(s, o.breachFactor, o.breachTime, at);
-      } else if (met.satellite && o.owner === 'player') hurtRock(met, o.damage, true, o.damageKind);
+      } else if ((met.satellite && o.owner === 'player') || met.litter) hurtRock(met, o.damage, o.owner === 'player', o.damageKind);
     });
   }
 

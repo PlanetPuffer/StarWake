@@ -1,0 +1,104 @@
+# The rogues' sector: their littered space, and the Breaking Shore under it
+
+**29 December 2026; the owner answered its three questions that evening.** *(Owner)* marks the owner's word, *(Proposal)* what they have not spoken to, *(Open)* a question for them. Every figure is a first one, to be measured in its PR.
+Pictures and their models: `docs/mockups/rogue-space/` (`rogue-space.jpg`, `breaking-shore.jpg`; `run.mjs` draws, films and times them).
+
+The owner's words, in order: "The space should just be littered space. I don't want you to construct a town out of it?" "I like the planet. I don't like how it's all so gloomy. / Same for the sector, too yellowy gloomy. I like thin and your idea of rogues working on things as well as a couple thick pieces." "Breaking shore - option C. / Rogue space B - fill it up more without being messy." Of space in general: "Can we reduce the rock pebble effect a bit? It now looks too messy in space."
+
+**In short.** A sector the rogues hold: big ships come apart, adrift over a blue world, with the gangs at work on them; below, a shore where ships are run aground and cut up, at sunrise. You may take it or pass it on the route. The prison barge is its boss.
+
+## 1. How it comes into a run
+
+- **A route card, "Rogue space", from sector 5** *(Owner: "Yes to sector 5 onward")*. You may take it or pass it *(Owner)*: another way on is always dealt beside it. At most once a run; first odds one route in four.
+- Of its three layers one is the space, one the shore, one the boss; space only when the run has had its planet.
+- It pays as open space does: every rogue carries its bounty (`ROGUE_BOUNTY`), the gangs' ships too, and what they were hauling.
+- **The prison barge is its boss.** It gets a spec of its own; here it is only named.
+- Built as an environment of its own beside `ENVIRONMENTS` (`src/gen/scene.js`) with a territory kind `rogue` (`src/sim/territory.js`), its card drawn from a stream of its own, so no run dealt today changes. `raiderSide` already gives the rogues.
+
+## 2. The space
+
+- *(Owner)* Littered space, no town. Sky B, over the shore's own world. Fuller, not messy. Thin, with a couple of thick places. Not gloomy, not yellow.
+- **How it stays tidy** *(Owner: "Yes for fully space", to "2, clearly fuller" on the sheet)*: no piece lies alone. Every great piece is part of one ship come apart: its bow, rings, frames and engines in line, a little out of true, in that ship's one paint. Five such ships (four in the mockup), one great wreck half stripped, six whole hulks far off and pale. Small scrap only at a fresh cut, at most five pieces to one. No pebbles, no even sprinkle.
+- **Lanes:** at least 250 open between one ship's line and the next, and one lane right through from where you come in. *(Ruling)* The generator lays the lanes first, then the ships beside them, and throws away a layout whose lanes are not clear.
+- **Two thick places,** each a ship whose rings stand close enough to fly through (54 clear either side of the middle).
+- Each sector draws its own: which ships, where, their paints, where the gangs are.
+
+## 3. What is solid, and what can be shot
+
+- **What you see is what you hit.** A ring is a hoop of spheres with its middle open, a bow and a hull a chain of them, as the wreck field's hulks are (`src/gen/hulks.js`); a loose plate one flat box of three.
+- Great pieces stop shots and ships, and never break. **Loose things break** *(Proposal)*: plates, tanks and girders as asteroids do; a tank goes up and hurts what is near, yours and theirs alike. A plate on a crane's hook or under a carrier drops if its line or its carrier is shot.
+- Cover slows a fight and never blocks it: no place in the sector is out of reach from more than two sides, and no fight needs you to hide.
+- Far hulks are sky: never reached.
+
+## 4. Who fights there
+
+- The rogues' own: darts, strafers, gunboats, and from sector 8 Reavers, by the waves' usual weights. No creatures of the field *(Proposal)*.
+- They come **out of the wrecks**: a wave starts behind the great pieces and through the rings, not from empty space.
+- They fight the whole squadron: small guns at whoever is near or hurting them, the player first; what is big says whom it is meant for.
+- **Any order, any weapon, any ship can win.** Going round the thick places is always open.
+
+## 5. The gangs, and what they do when shot at
+
+*(Owner: "Sure work crew leave alone.")* Left in peace they leave you in peace. What each does once stirred is a proposal.
+
+| Who | At work | When you shoot at one, or come within 120 |
+|---|---|---|
+| Cutters, two or three to a cut | a beam from the nose, sparks, a lamp | they drop the work: the cutter is a short, strong beam now, and they fly at you as plain raiders |
+| Tugs, two on lines | haul a ring of hull across the lanes | they let go: the ring drifts on along its way, solid, slowly; the tugs run, then join the next wave |
+| Carriers | a plate from a wreck to the hauler, and back | they let the plate fall and run for the hauler |
+| The hauler, under the crane | takes plates on | it casts off and leaves. Stopped before it is gone, it pays as a freighter does |
+
+- Left alone they go on working and count for nothing: the sector is cleared without them. Those you stir are not taken off the waves: one gang at a time, at most three ships.
+- Every one of them is going somewhere: no rings, rows or strings of lights.
+
+## 6. The Breaking Shore
+
+- *(Owner)* Light C, just after sunrise. Finished as: the sun low over the sea, gold on the hulls, long shadows inland, rose round it and lilac to clear blue behind, the wet sand a mirror, the moon still up. The night is drawn too and is used only if a run comes there at night *(Open)*.
+- Ships aground in a row along a bay, their engines to the sea; one open from end to end, to fly through; behind them the huts, winches and cranes of those who cut them up.
+- **The fights** *(Proposal)*: rogues come along the row from both ends and out of the open hulls; two or three yards with guns on the hulls' backs are the ground targets, each where you can come at it from the sea or from inland; the last wave goes for whoever is over the sea.
+- **Who lives there is left alone:** huts and boats are scenery that cannot be hurt and pay nothing.
+- Solid: ground, hulls, cranes' masts, chimneys. Not solid: cloth, flags, chains, smoke.
+- A biome of its own, `shore`, met only in this sector.
+
+## 7. What it may cost
+
+- Limit: 12 ms a frame on High in every scene, `npm run gpuframe`.
+- **Measured, the mockup** (1728x1000 at 2x, frames back to back as `gpuframe` does, the machine busy, load 8 to 12, old and new taken in turns; best, median): the space from your seat 5.2, 5.4 (the round before 5.7, 5.9); in a thick place 5.2, 5.4; the shore from above 6.7, 6.8 (before 9.2, 9.4); inside the hull 6.2, 6.3. The dearest moment of the film 6.8, 7.0. The game's own scenes in the same minutes: space 6.2, a city 8.3. The 13 to 21 ms told of the round before came, as far as can be told, from a timer that waited between frames, so the GPU slowed down: the same scenes read 5.9 and 9.4 this way.
+- Not in those figures: the HUD, a full wave, shots and blasts, the squadron. Room is left for them; PR 1 and PR 3 measure with them.
+- **How:** every kind of piece one instanced draw, near and far; far ones with far fewer triangles (a great hull 1,900 for 22,000); stars as points and the sky painted once; every lamp worked out once into one small volume of light, so any number costs one read; shadows drawn once.
+- Low: the volume of light and the shadows off, scrap halved. *(Not measured.)*
+- Loading: the shapes are cut once and kept. The mockup's building is not timed; the limit is 300 ms on top of a sector's own.
+
+## 8. The PRs, in order
+
+1. **The space:** the pieces, the lanes, spheres and drawing, as an environment met by a debug key only. `shot`, `gpuframe`, `modelcheck`.
+2. **The gangs:** at work and stirred, their ships on the raiders' own AI. The bands held.
+3. **The shore:** its ground, hulls, light, yards; the way down.
+4. **The card:** the territory, its odds, waves out of the wrecks, bounties, words for the squad. The curve and economy measured over many runs.
+5. **The prison barge:** by its own spec. Until it is in, the sector draws its boss from the usual ones.
+
+## 9. Open with the owner
+
+1. Does the shore have a night as well? *(My pick: sunrise always, at first.)*
+
+## Built
+
+### PR 1, the space (branch `rogue-sector`)
+
+- **Tab+Home** makes this sector the rogues' space, laid out anew each time. No seed deals it: `ROGUE_SPACE` is none of `ENVIRONMENTS`.
+- `src/gen/roguespace.js` lays it out: the lane first, then the ships beside it, a layout with a fault thrown away (about one in six; 5 ms a layout). `src/gen/roguehull.js` says where each hull has plating, frames and decks; `src/gen/roguesolids.js` reads the solids off it, and the drawing is to read the same.
+- **250 open** is measured from plate to plate, not from line to line, and the same across the lane.
+- **Fuller than first laid out:** five ships come apart, not four (the fifth on the side you came from), 27 or 28 great pieces to the picture's 21, a line's rings and frames 30 to 42 apart. Of the view from your seat the pieces cover some 22 in the hundred, as the approved picture's do from the same place (23).
+- **Hidden from two sides at most:** a ring's back and keel have had their plates taken, only the frames left, so inside one you can be shot from above and below and from both ends. What is shut (a bow, an engine block) stands 120 to 150 off a plated ring, for the same reason and for room to turn out; beside bare frames, which hide nobody, 44 to 56, so most ships have frames there.
+- **The mockup's three lone wrecks are left out:** section 2 says no great piece lies alone. More frames, plates and a fifth ship fill their places.
+- **Within the arena:** the mockup's two far ships lay past its edge (1600), so both lie nearer in. The thick one ahead lies over or under your lane, not across it.
+- A loose thing is a box (`box` on its rock), as tough as a rock half as big; shot apart it leaves nothing. A tank's blast (75 across, 70 at its middle) hurts everyone near, your wing too, and sets off the next. A missile of either side breaks one.
+- The great pieces' spheres, some 2,500, are laid in the obstacle grid once for good (`fix`), not with every rock that breaks.
+- `litter.work` holds the places for the gangs (PR 2): a cut on each ship and a berth beside the great wreck.
+- **Great hulls keep clear:** a capital, a cruiser and a boss are placed clear of every great piece (the ball round each counts as a planet does), and a capital and a cruiser stay clear. A boss flies as among a wreck field's hulks and may graze one, 12 deep at most in the runs watched. A boss's drones, a capital's tug and a comet meet them as they do hulks (`sim.greatPieces`).
+- **The drawing** is `src/gen/shipkit/litter.js`, off the same hulls as the solids; `src/render/rogueview.js` draws it, `src/render/roguesky.js` the sky. One paint for all of it, lit by the sun and the world below and by no light of the scene's; the sun's shadows a depth picture drawn once (2048 square), the great pieces' only: a loose thing may be gone the next moment.
+- **One world under every rogue space**, the approved picture's: it is the shore's own.
+- **What is bright is held under what glows:** a wall in the sun and a cloud reach 0.7, the bloom begins at 0.72, so only shots and engines glow.
+- **No volume of light yet:** it held the gangs' lamps, which are PR 2's, and how open a place is to the sky. *(Ruling)* **Low does not halve the scrap:** every piece of it is solid here, so one left undrawn would be hit unseen. On Low the shadows and the fine rust are off.
+- **Measured** (M2 Pro, `gpuframe`, a full wave, your squadron and their shots; best of two, load 4 to 5): from your seat 4.9 ms, in a thick place 4.9, from afar 5.0; Low 1.3. A wreck field in the same minutes 4.6 and 1.0.
+- **Loading:** the shapes and the litter 180 ms the first time in a page and 1 after, in steps, the longest 26 ms; the layout 6 ms (30 at most over 150 seeds). Five jumps, four of them into it: no frame late on arrival, one lost of all of them, as its card is picked.

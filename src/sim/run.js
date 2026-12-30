@@ -424,6 +424,7 @@ const CREATURES = {
   wrecks: [['leech', 0.2], ['mimic', 0.1], ['barbshell', 0.12, 3]],
   ringed: [['leech', 0.08], ['needlefin', 0.12]],
   corona: [['jelly', 0.08], ['needlefin', 0.08], ['veilwing', 0.06, 4]],
+  rogue: [], // the rogues' space has none
 };
 
 /** Past CURVE_TOP a sector's mix carries its rise: the creatures' shares grow this much of themselves a sector… */

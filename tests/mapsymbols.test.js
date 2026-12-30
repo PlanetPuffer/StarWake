@@ -44,7 +44,7 @@ test('each kind of choice says what it is, a boss and a world both named', () =>
   assert.equal(says(card({ boss: 'stormfort' })), 'Boss, Storm Fort');
   assert.equal(says(card({ territory: OPEN, environment: 'ringed' })), 'Raiders, Ringed giant');
   assert.equal(says(card({ territory: { kind: 'border', sides: ['hegemony', 'bloom'] }, environment: 'wrecks' })), 'Border, Wreck field');
-  assert.equal(new Set(Object.values(ENVIRONMENT_NAMES)).size, 5);
+  assert.equal(new Set(Object.values(ENVIRONMENT_NAMES)).size, Object.keys(ENVIRONMENT_NAMES).length, 'each sky by its own name');
 });
 
 test('a battle on a planet\'s ground says so and what it is for you, with its five places under the picture from your end, a gap where the line runs', () => {

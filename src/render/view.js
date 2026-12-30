@@ -19,6 +19,9 @@ import { turretSwatch } from './turrets.js';
 import { FLAME } from './flames.js';
 import { buildActors } from './actors.js';
 import { WAIT } from './warmup.js';
+import { makeNoise } from './roguenoise.js';
+import { createRogueSky } from './roguesky.js';
+import { buildRogueLitter } from './rogueview.js';
 import { passOver } from './outofsight.js';
 import { createCapitals } from './capital.js';
 import { createCapitalGuards, readyCrew } from './capitalguards.js';
@@ -90,7 +93,9 @@ const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no ju
  * frees them.
  */
 function* buildSpaceWorld(sim, root, scene, gfx) {
-  const backdrop = createBackdrop(sim.plan.nebula, sim.seed, sim.skyGate);
+  const { litter } = sim.plan, sunWay = new THREE.Vector3(...sim.plan.star.pos).normalize(); // the rogues' space has a sky and a paint of its own
+  if (litter) yield* makeNoise();
+  const backdrop = litter ? createRogueSky(sunWay, sim.skyGate) : createBackdrop(sim.plan.nebula, sim.seed, sim.skyGate);
   root.add(backdrop.object);
   yield;
   const { color, density } = sim.plan.fog ?? { color: 0, density: 0 };
@@ -133,6 +138,12 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   yield;
   const wrecks = yield* buildWrecks(sim.plan.wrecks, sim.derelictHulks);
   root.add(wrecks.object);
+  const adrift = litter ? yield* buildRogueLitter(sim, backdrop, sunWay) : null;
+  if (adrift) {
+    root.add(adrift.object);
+    forget.push(gfx.bake(adrift.bake));
+    yield WAIT;
+  }
   const dust = createSpaceDust();
   root.add(dust.object);
   yield;
@@ -158,6 +169,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
       asteroids.update(time, camera);
       satellites.update(time, camera);
       wrecks.update(camera);
+      adrift?.update(camera, gfx.quality);
       clouds.update(time);
       dust.update(camera);
     },
@@ -168,6 +180,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
       asteroids.dispose();
       satellites.dispose();
       wrecks.dispose();
+      adrift?.dispose();
       clouds.dispose();
       dust.dispose();
     },
@@ -185,6 +198,7 @@ export function* warmSpace(gfx) {
   gfx.bake(createGasSky(1).bake)();
   yield;
   yield* warmStones(gfx.bake);
+  yield* makeNoise();
 }
 
 /** Your `base` (see base.js) as a view's world: lent to its scene, and only taken out of it when the view goes. */

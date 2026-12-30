@@ -4806,6 +4806,31 @@ const GATE_SHAPE = `(() => {
   return 'cut ' + cut.width + ' by ' + cut.height;
 })()`;
 export const SCENARIOS = {
+  'rogue-space': {
+    describe: "the rogues' space (Tab+Home; `--seed` lays it out): from the seat as you come in, back along the lane, in the mouth of a thick place, inside it, beside the first ship and from afar; `BARE=1`: without the HUD",
+    steps({ side, sector, seed }) {
+      // Held there, looking that way, until the camera is behind it.
+      const look = (at, to) => ({ call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, thick = sim.plan.litter.ships.find((s) => s.kind === 'thick'), first = sim.plan.litter.ships[0].pieces, way = thick.through.map((p) => new V(...p));
+          if (/bow|engines/.test(thick.pieces[0].name)) way.reverse(); // from its open end
+          const at = ${at}, dir = ${to}.sub(at).normalize(), yaw = Math.atan2(-dir.x, -dir.z), up = f.quaternion.clone();
+          dispatchEvent(new MouseEvent('mousemove', { clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true }));
+          for (let i = 0; i < 40; i++) { f.position.copy(at); f.quaternion.setFromAxisAngle(new V(0, 1, 0), yaw).multiply(up.setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); f.velocity.set(0, 0, 0); starwake.advance(0.05); }
+          return 'ok'; })()` });
+      const views = [
+        ['seat', 'new V(0, 0, 0)', 'new V(0, 0, -100)', 'As you come in'],
+        ['lane', 'new V(0, 20, 690)', 'new V(0, 10, 0)', 'Back along the lane'],
+        ['mouth', 'way[0].clone().lerp(way[1], 0.25)', 'way.at(-1).clone()', 'At a thick place'],
+        ['through', 'way[1].clone()', 'way.at(-1).clone()', 'Inside it'],
+        ['beside', 'new V(...first[1].pos).multiplyScalar(0.55)', 'new V(...first[1].pos)', 'Beside the first ship'],
+        ['afar', 'new V(760, 430, 1050)', 'new V(0, -40, -560)', 'From afar'],
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
+        { call: `(() => { starwake.loop.setPaused(true); starwake.rogueSpace(${seed ?? 3}); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} return starwake.sim.plan.environment === 'rogue' ? 'ok' : 'FAIL: ' + starwake.sim.plan.environment; })()` }, { settle: 1 },
+        ...views.flatMap(([name, at, to, say]) => [look(at, to), { shot: name, say }]),
+      ];
+    },
+  },
   switchblade: {
     describe: "the Switchblade: its Shop card and Loadout with both stances' numbers, then under a dark and a bright sky, High and Low, folded, half way and open, from the chase camera and all round, firing folded and open, a boost and a brake as they swing it, and with its biggest weapons (--side compact|hegemony|bloom)",
     steps: ({ side, sector }) => [

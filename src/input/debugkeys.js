@@ -44,6 +44,7 @@ export const DEBUG_ROWS = Object.freeze([
   { label: 'T', keys: { KeyT: ['twist'] }, text: 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)' },
   { label: 'Y', keys: { KeyY: ['territory'] }, text: "Rebuild this sector as the next kind (squadron defence and attack with your side's capital launching your wing, the two without it, rival space, Bloom space, border, open space)" },
   { label: 'O', keys: { KeyO: ['arena'] }, text: "Rebuild this sector in a fleet battle's larger arena; again: back to the normal one" },
+  { tab: true, label: 'Tab+Home', keys: { Home: ['rogueSpace'] }, text: "Rebuild this sector as the rogues' space: big ships come apart, adrift (again: laid out anew)" },
   { label: 'L', keys: { KeyL: ['surface'] }, text: "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss (a sector with none, a raid's, a battle's or an objective's included, ends on the surface, its gate over the ground once the targets are down), or N or Tab+N for space" },
   { tab: true, label: 'Tab+Enter', keys: { Enter: ['gasGiant'] }, text: "This sector's surface over a gas giant, whatever its planet is, but where every planet is alien (L: on to the next kind of ground)" },
   { tab: true, label: 'Tab+`', keys: { Backquote: ['walker'] }, text: "This sector's planet surface with a great walker on it, on an ocean the diving warship, or over a city, lava or a gas giant the sky fortress (again: the next)" },

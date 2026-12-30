@@ -4,6 +4,7 @@
 // perhaps turned by `turn`; every point and segment here is in the host's frame. A cylinder is a ring with no hole.
 // Pure: no state but scratch vectors.
 import { Matrix4, Vector3 } from 'three';
+import { segmentSphereHit } from './collision.js';
 import { hypot2, hypot3 } from './hypot.js';
 
 const AXES = ['x', 'y', 'z'];
@@ -152,6 +153,9 @@ export function solidOut(s, p, normal, most = Infinity) {
   normal.normalize();
   return gap;
 }
+
+/** Where (0–1) the segment p0 → p1 first meets obstacle `o` (`{ pos, radius }`, with a `box` where that is its true shape: a loose plate) grown by `pad`, or null. */
+export const obstacleHit = (p0, p1, o, pad) => (o.box ? solidEntry(o.box, p0, p1, pad) : segmentSphereHit(p0, p1, o.pos, o.radius + pad));
 
 /** Where (0–1) the host segment a → b first enters the solid grown by `pad`, or null. */
 export function solidEntry(s, a, b, pad) {
