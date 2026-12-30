@@ -658,7 +658,7 @@ export function createEffects(scene) {
       burst(light, p, 40, long, sap ? SAP : FIRE, long * 0.11, 0.7, 3);
       burst(light, p, 18, long * 1.5, sap ? SAP : HOT, 0.8, 0.45, 3);
       burst(smoke, p, 10, long * 0.35, GREY_SMOKES, long * 0.2, 1.6, 2, 0, 1.2);
-      burst(smoke, p, 16, long * 1.6, SHARDS, 1.2, 1.2, 0.6);
+      burst(smoke, p, 16, long * 0.75, SHARDS, 1.2, 1.2, 0.6);
     },
     /** A rock breaking: dust, of its `stuff`'s colour, and a few sparks. */
     debris(p, radius, stuff = null) {

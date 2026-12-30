@@ -783,11 +783,11 @@ export function* buildActors(sim, root, shade = null, bake = null) {
   const read = []; // the events `read` has handled, for the next sync to return
 
   let now = 0; // the view's time, as of this frame
-  /** A satellite's wreck takes its guns in one step of the sim: each is drawn going in its turn, its blast and all. True: `ev` waits for that. */
+  /** A satellite's wreck takes its guns in one step of the sim: each is drawn going in its turn, its blast and all. True: `ev` waits for that, and is not told till then (to be seen and heard together). */
   function holds(ev) {
     const gun = held.get(ev.id);
     if (gun) { gun.events.push(ev); return true; }
-    const wreck = ev.type === 'explode' && sim.satBelow?.wreck, turn = wreck ? wreck.guns.findIndex((g) => g.id === ev.id) : -1;
+    const wreck = ev.type === 'explode' && sim.satBelow?.wreck, turn = wreck?.down ? wreck.guns.findIndex((g) => g.id === ev.id) : -1;
     if (turn < 0) return false;
     held.set(ev.id, { wait: FELLED.first + turn * FELLED.apart, events: [ev] });
     return true;
@@ -1122,6 +1122,8 @@ export function* buildActors(sim, root, shade = null, bake = null) {
     ships,
     poseOf,
     meshOf: (ship) => ships.get(ship.id)?.mesh ?? null,
+    /** Whether `ship` is still drawn standing: alive, or a gun that waits its turn to go. */
+    stands: (ship) => ship.alive || held.has(ship.id),
     /** What was built on the ground, a mesh each: made anew when some of it falls. */
     standing: [...(sites?.standing ?? []), ...(convoy ? [convoy.standing] : [])],
     /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. Asked to hurry (`next(true)`, jump.js), it leaves the near ones, and the raiders still on their way, to be built in play. */
@@ -1155,8 +1157,8 @@ export function* buildActors(sim, root, shade = null, bake = null) {
     },
     sync(dt, alpha, time, quality = 'high') {
       now = time;
-      const events = sim.drainEvents();
-      for (const ev of events) if (!holds(ev)) handle(ev, quality);
+      const events = sim.drainEvents().filter((ev) => !holds(ev));
+      for (const ev of events) handle(ev, quality);
       events.unshift(...read.splice(0));
       sites?.sync(time);
 
@@ -1164,7 +1166,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       thrusters.begin(); // the player's ship is the first: its jets always find room
       for (const entry of ships.values()) {
         const { ship, mesh } = entry;
-        mesh.visible = ship.alive || held.has(ship.id);
+        mesh.visible = ship.alive || held.has(ship.id); // (one that waits its turn to go stays as it was)
         if (!ship.alive) continue;
         mesh.position.lerpVectors(entry.prevPos, ship.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
@@ -1274,7 +1276,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       }
       for (const [id, gun] of held) if ((gun.wait -= dt) <= 0) {
         held.delete(id);
-        for (const ev of gun.events) handle(ev, quality);
+        for (const ev of gun.events) { handle(ev, quality); events.push(ev); }
       }
       husks.update(dt);
       wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground

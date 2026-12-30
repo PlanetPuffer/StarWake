@@ -285,7 +285,7 @@ export function* buildView(sim, gfx, base = null) {
   const diver = sim.diver ? createDiverView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
   if (sim.fort) yield* fortShapes(sim.fort.navy);
   const fort = sim.fort ? createFortView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
-  const casters = world.shade ? createShadowCasters(sim, world.shade, actors.meshOf, actors.standing) : null;
+  const casters = world.shade ? createShadowCasters(sim, world.shade, actors.meshOf, actors.standing, actors.stands) : null;
   if (landmark) world.shade?.cast(landmark.object);
   let roadEnds = null; // the warp gate at the end of the story's road, once it is there (sim/voyageend.js)
   const lighting = Boolean(sim.mission?.place); // the first beacon's sector, or the last's

@@ -239,8 +239,15 @@ test('the guns its wreck takes are drawn going one after another over about a se
       if (wreck.guns.some((g) => g.flight.position.distanceTo(p) < 1)) went.push(sim.time);
       blast(p, size);
     };
-    let at = null;
-    for (let i = 0; i < (WRECK.lands + 3) / DT; i++) if (step().some((e) => e.type === 'satBelow' && e.what === 'struck')) at = sim.time;
+    let at = null, told = 0;
+    for (let i = 0; i < (WRECK.lands + 3) / DT; i++) {
+      const events = step();
+      if (events.some((e) => e.type === 'satBelow' && e.what === 'struck')) at = sim.time;
+      for (const e of events) if (e.type === 'explode' && wreck.guns.some((g) => g.id === e.id)) { told++; assert.equal(sim.time, went.at(-1), `${side}: heard as it is seen`); }
+      // Till its turn each still stands, drawn.
+      if (at !== null) wreck.guns.forEach((g, n) => { if (went.length <= n) assert.ok(actors.meshOf(g)?.visible && actors.stands(g), `${side}: gun ${n} gone before its turn`); });
+    }
+    assert.equal(told, wreck.guns.length, side);
     assert.equal(went.length, wreck.guns.length, side);
     const said = `${side}: ${went.map((t) => (t - at).toFixed(2))}`;
     assert.ok(went[0] - at > 0.2 && went.at(-1) - at < 1.4, said);
@@ -259,7 +266,7 @@ test("a wreck's fire and smoke as it strikes are no wider than half again its le
     for (let t = 0; t < 1.5; t += 0.05) {
       fx.update(0.05, 900, camera);
       scene.traverse((o) => {
-        if (!o.isPoints || o.name !== 'light') return;
+        if (!o.isPoints || !['light', 'smoke'].includes(o.name)) return;
         const { position, aSize, aColor } = o.geometry.attributes;
         for (let i = 0; i < aSize.count; i++) {
           if (aColor.getX(i) + aColor.getY(i) + aColor.getZ(i) === 0 || aSize.getX(i) === 0) continue;
@@ -269,4 +276,16 @@ test("a wreck's fire and smoke as it strikes are no wider than half again its le
       });
     }
   }
+});
+
+test('a gun of those its wreck would take, shot down before it strikes, goes at once', async () => {
+  const { sim, actors, step } = await seen('hegemony'), [gun] = sim.satBelow.wreck.guns;
+  step();
+  gun.dmg.hull = 1;
+  gun.dmg.shield = 0;
+  sim.projectiles.spawn({ pos: gun.flight.position.clone().addScaledVector(new THREE.Vector3(0, 1, 0), gun.radius + 2), vel: new THREE.Vector3(0, -400, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  let told = false;
+  for (let i = 0; i < 30 && !told; i++) told = step().some((e) => e.type === 'explode' && e.id === gun.id);
+  assert.ok(told && !gun.alive);
+  assert.equal(actors.stands(gun), false);
 });
