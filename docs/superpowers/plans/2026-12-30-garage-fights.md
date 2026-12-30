@@ -16,8 +16,8 @@ The weight is settled; its figures are in the spec's Built part. To measure it a
 machines; `light`: six light ones, `mixed`: a shield carrier and four, `heavy`: three; Garage, bay and vehicles at III; tests/basefightkit.js `GARAGE_LOADS`; `garage:empty`: the building by itself). 48 fights a figure move by one or two of 24 by chance: take 96 or more.
 Turn `STOUT` first; a new weight changes what is lost, so `WEARS` (`garagealone.js`) and `FLOWN` (`tests/garagealone.test.js`) go with it.
 
-**Not settled: with a satellite at IV on the ground** (two cells of sieges, one of assaults in both places, `tests/basebandssatboth.test.js`; figures in the spec). `--plus sat:4,sat:4+garage:light` measures it. Fire and hull do not get there; what is left to turn is how much of the enemy's fire they draw off the guns.
-(Tried without gain: `HARRIES` 1, and the enemy's vehicles seeing them at 2.5 times their distance, which left sieges without a satellite as they were.)
+**Whom the enemy chooses weighs more than their strength.** With a satellite at IV on the ground the vehicles won too much at any fire and hull, because the enemy shot at the Garage and at them in the place of the guns, the wall and the town (the spec's Built part has the figures). The order is in `JOBS`, `SHELLS` and `HUNTS` (`basevehicles.js`: kinds `car` and `garage`) and `forCars` (`basefight.js`, the raids). `node tests/tools/basewhose.mjs none,empty,light siege 8 101-116 ground 4` shows whose harm falls on what.
+(Tried without gain: `HARRIES` 0 or 1, and the enemy's vehicles seeing them at 2.5 times their distance.) The base with a satellite and no Garage is near the limit itself: 58% and 61% of 72 sieges at sectors 8 and 12, where 67% pass, and 36 fights a cell move by 8 in 100 by chance.
 
 **Close over the meadow a frame is near the limit without any vehicle:** `gpuframe --scenes garagepost` is 11.9 to 12.5 ms on High, and 11.8 with them taken out of the picture; 3.2 on Low.
 
