@@ -5,7 +5,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { inWall } from '../gen/baseplan.js';
 import { GARAGE, HALL, hallEnd } from '../gen/garageplan.js';
-import { BAY_QUICK, garageKept, garageOf } from './base.js';
+import { BAY_QUICK, HEAVY, garageKept, garageOf } from './base.js';
 import { LEVEL_FIRE, LEVEL_HULL } from './baseguns.js';
 import { COLUMNS, DRIVE, LEAF, backOff, bodyOf, meets, mendingStands, parkedAt, postFor, postedAt, rollingHome, rollingOut, standing, throughGate, touch, wayAlong, wayHome, wayOut } from './garageways.js';
 import { hypot2 } from './hypot.js';
@@ -43,6 +43,7 @@ const GOES_ON = 8;                                 // …before they go on in sp
 const EASES = 0.5;                                 // s they take to stop, all of them, or go on
 const TRIES = 3;                                   // times the way home is laid for one that found none
 const SAYS = 9;                                    // s between two lines about them
+const FAR = 1e4;                                   // units: one that another raider is at counts as so much further off
 const PUSH = 0.6, FURTHEST = 60;                   // units a wreck in the way is pushed on at a time, and at the most
 const UP = new Vector3(0, 1, 0), _turn = new Quaternion(), _lies = new Quaternion(), _ahead = new Vector3(), _x = new Vector3(1, 0, 0), _z = new Vector3(0, 0, 1), _on = {}, _then = {};
 
@@ -90,7 +91,7 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     mind.car = c;
     return [c];
   });
-  const alive = (c) => c.at !== 'down', living = () => cars.reduce((n, c) => n + alive(c), 0), away = (c) => ['home', 'bay'].includes(c.at) || (c.at === 'out' && c.mended);
+  const alive = (c) => c.at !== 'down', fighting = (c) => alive(c) && c.at !== 'home' && !c.ship.hidden && !inWall(c.pose.x, c.pose.z), living = () => cars.reduce((n, c) => n + alive(c), 0), away = (c) => ['home', 'bay'].includes(c.at) || (c.at === 'out' && c.mended);
   /** Whether `c` fires: from its post, and one with a turret from the road where they are held up on it. */
   const fights = (c) => (c.at === 'post' ? !c.wish?.sent : !over && rate === 0 && c.run.way.lasts > 0 && TURRETS.has(c.id) && !narrow(c.pose));
 
@@ -378,6 +379,20 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     makeOf: (id) => cars.find((c) => c.ship.id === id)?.make ?? null,
     /** The share of its own harm that a shot of theirs by ship `id` does to what flies: FIRE is for what is on the ground. */
     air(id) { const c = cars.find((o) => o.ship.id === id); return AIR[c.id] / FIRE[c.id]; },
+    /**
+     * Whom of them one of theirs at `from` goes for (a dropship whose squad is broken, a raider sent at them), of those outside the wall that are not on their way in to be mended: `was` while that is one, else the nearest,
+     * a heavy one as if at half the way, being worth two, and one that is in `taken` only if all are; null with none out.
+     */
+    prey(from, was = null, taken = NOTHING) {
+      let best = null, least = Infinity;
+      for (const c of cars) {
+        if (!fighting(c)) continue;
+        if (c.ship === was) return was;
+        const d = c.ship.flight.position.distanceTo(from) / (HEAVY.includes(c.id) ? 2 : 1) + (taken.includes(c.ship) ? FAR : 0);
+        if (d < least) [best, least] = [c.ship, d];
+      }
+      return best;
+    },
     /** How many of them live, of how many. */
     get left() { return living(); }, get of() { return cars.length; },
     /** Quick repairs left. */

@@ -43,6 +43,7 @@ export const RAIDS = Object.freeze({
 });
 export const FALLING = 3;              // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
+const CARS = Object.freeze({ of: 3, at: 2 }); // which of the raids go for the Garage's vehicles, with a Garage
 const NONE = Object.freeze([]);
 const BEACON_AT = 0.5;                 // the share of its hull under which the Beacon calls its ships in, once
 const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling to is said at
@@ -107,7 +108,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const garage = createGarageFight(world, { base, line: garageLine(both ? both.base : base), side: () => facing, whole: stood(GARAGE.id), gated: stood(`wall${GARAGE_GATE.section}`), from: both && both.legs > 0 ? both.garage ?? garageBegins(both.base) : null, rng: rng.fork('garage') });
   const drives = baseGround(sim, guns, GARAGE.id in base.lots, garage ? () => garage.gaping : undefined);
   if (garage) for (const { ship } of garage.cars) if (ship.alive) drives.marks.push({ e: ship, kind: 'gun' });
-  const landed = pods ? createBasePods({ ...world, gunOf: (id) => guns.guns.find((g) => g.ship.id === id)?.ship.role }, { ...pods, list, drives, rng }) : createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, clearOf: (at) => posts.clearOf(at), rng }), { landings, vehicles } = landed;
+  const landed = pods ? createBasePods({ ...world, gunOf: (id) => guns.guns.find((g) => g.ship.id === id)?.ship.role }, { ...pods, list, drives, rng }) : createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, ...(garage && { prey: garage.prey }), clearOf: (at) => posts.clearOf(at), rng }), { landings, vehicles } = landed;
   const posts = createBasePosts(world, { base, broken, posts: both ? both.posts : pods ? null : goes, taken: both?.taken, stands, landings, rng: rng.fork('outposts') });
   let back = both !== null, follow = FOLLOWS, clock = both?.t ?? 0;
   const waves = createWaves(list, both ? { ...wavesAt(size), from: both.waves } : { first: pods ? PODS_FIRST : FIRST, lasts: as.lasts, breath: [as.breath, as.breath] }, rng, {
@@ -125,11 +126,15 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   });
   /** Whether something of `job` is there for a raid. */
   const standsFor = (job) => (job === 'gun' ? guns.guns.some((g) => g.ship.alive) : sim.standing.some((s) => s.alive && (s.stand.kind === job || (job === 'building' && s.stand.kind === 'port'))));
+  /** Whether the raid that comes after `job` others goes for the Garage's vehicles, while one is out: one in CARS.of of them. */
+  const forCars = (job) => garage !== null && job % CARS.of === CARS.at;
   /** What the raid that comes after `job` others will be told to go for, as aimRaid has it. */
-  const nextRaidAt = (job, port) => (port && standsFor('port') ? 'port' : raidAs.jobs.map((_, i) => raidAs.jobs[(job + i) % raidAs.jobs.length]).find(standsFor) ?? 'tower');
+  const nextRaidAt = (job, port) => (forCars(job) && garage.prey(stands.tower.flight.position) ? 'vehicles' : port && standsFor('port') ? 'port' : raidAs.jobs.map((_, i) => raidAs.jobs[(job + i) % raidAs.jobs.length]).find(standsFor) ?? 'tower');
   /** What raider `e` goes for: the outpost its group was sent at; the port if its group was sent at that and its top level stands; else the nearest thing of its job that stands, or of the next, the port among the buildings. */
   function aimRaid(e) {
     if (e.raid.far) return posts.aim();
+    const car = forCars(e.raid.job) ? garage.prey(e.flight.position, null, fliers.flatMap((o) => (o !== e && o.raids?.ofGarage ? [o.raids] : NONE))) : null;
+    if (car) return car;
     const port = e.raid.port && sim.standing.find((s) => s.alive && s.stand.kind === 'port');
     if (port) return port;
     for (let i = 0; i < raidAs.jobs.length; i++) {

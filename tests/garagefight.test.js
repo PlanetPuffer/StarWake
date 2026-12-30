@@ -11,6 +11,7 @@ import { groundOfWave } from '../src/sim/baseboth.js';
 import { BAY, createGarageFight, mendsBy } from '../src/sim/garagefight.js';
 import { COLUMNS, LEAF, touch } from '../src/sim/garageways.js';
 import { BASES, baseSim, crossed } from './basefightkit.js';
+import { flyBaseFight } from './basepilots.js';
 import { DT, controls } from './simkit.js';
 
 const ALL = ['garage3', 'garageheavy', 'garage2'];
@@ -250,4 +251,27 @@ test("the Garage's great rockets and arc gun are drawn as they fire, for a pilot
     assert.deepEqual([...seen].sort(), ['greatRocket', 'warArc'], `${side}`);
     assert.ok(called.has('greatMuzzle') && called.has('arcSpark') && called.has('flame'));
   }
+});
+
+test('a dropship whose squad they have broken goes for them a while, not for the tower; with none of them out it goes for that', () => {
+  const s = stood({ base: withGarage('garage3'), quiet: false }), f = s.fight, { tower } = f.stands;
+  on(s, 120, () => posted(s) && f.landings[0]?.phase === 'landed', () => { for (const e of f.fliers) e.alive = false; });
+  const [k] = f.landings, { ship } = k, all = () => { for (const e of f.fliers) e.alive = false; for (const v of f.vehicles) v.ship.alive = false; for (const o of f.landings) if (o !== k) o.ship.alive = false; };
+  assert.ok(k.phase === 'landed' && ship.alive);
+  const whole = tower.dmg.hull, was = s.garage.cars.map((c) => c.ship.dmg.hull);
+  on(s, 30, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; });
+  assert.ok(ship.presses?.ofGarage && ship.atTower === undefined, 'it is over one of them');
+  assert.equal(tower.dmg.hull, whole);
+  assert.ok(s.garage.cars.some((c, i) => c.ship.dmg.hull < was[i]), 'and hits it');
+  for (const c of s.garage.cars) c.ship.alive = false;
+  on(s, 25, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; });
+  assert.ok(ship.presses === tower && tower.dmg.hull < whole);
+});
+
+test('one raid in three is sent at them while they are out, each raider of it at another', () => {
+  const at = new Map();
+  flyBaseFight({ base: withGarage(), size: 'siege', hands: 'away', seconds: 160, watch({ baseFight: { fliers } }) { for (const { raid, raids } of fliers) if (raid && raids?.alive) at.set(raid.job, (at.get(raid.job) ?? new Set()).add(raids)); } });
+  const cars = (job) => [...at.get(job)].map((e) => Boolean(e.ofGarage));
+  assert.deepEqual([0, 1, 3].flatMap(cars).filter(Boolean), []);
+  assert.ok(cars(2).length > 1 && cars(2).every(Boolean), JSON.stringify([...at].map(([job, s]) => [job, ...[...s].map((e) => e.role)])));
 });

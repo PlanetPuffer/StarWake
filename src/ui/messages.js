@@ -197,7 +197,7 @@ const GARAGE_SAYS = Object.freeze({
 /** Who flies beside a dropship over your base, by role: one of them, and more. */
 const ESCORT_SAYS = Object.freeze({ gunboat: ['A GUNBOAT', 'GUNBOATS'], frigate: ['A MISSILE FRIGATE', 'MISSILE FRIGATES'], aegis: ['AN AEGIS', 'AEGISES'], tether: ['A TETHER', 'TETHERS'], strafer: ['A STRAFER', 'STRAFERS'], dart: ['A DART', 'DARTS'] });
 /** What a raid on your base is told as going for. */
-const RAID_FOR = Object.freeze({ tower: 'THE TOWER', gun: 'A GUN', building: 'A BUILDING', port: 'THE PORT' });
+const RAID_FOR = Object.freeze({ tower: 'THE TOWER', gun: 'A GUN', building: 'A BUILDING', port: 'THE PORT', vehicles: 'YOUR VEHICLES' });
 /** What a great walker's attack on a wingman is told as, and what of it is news to you. */
 const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', flak: 'FLAK', salvo: 'MISSILES', wheel: 'ALL ITS GUNS', sweep: 'ITS BEAM', curtain: 'ITS FIRE', rockets: 'ROCKETS', missiles: 'MISSILES', vents: 'ITS CORE' });
 const WALKER_SAYS = Object.freeze({

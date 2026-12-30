@@ -1172,7 +1172,7 @@ export function pickQuarry(ship, sim, spare = null) {
   for (const w of sim.wing) if (!w.brood?.shut && !w.hidden) nearer(w, w.brood?.shy ?? (guarding ? QUARRY_GUARD : ship.presses ? w.pressShy ?? 1 : 1)); // a brood is small fry, a shut mimic a rock; `pressShy`: see baseships.js
   for (const f of sim.freighters) nearer(f);
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
-  if (ship.presses) nearer(ship.presses, 1, TOWER_REACH); // a dropship over your base, its squad gone (see basefight.js)
+  if (ship.presses) nearer(ship.presses, 1, TOWER_REACH); // a dropship over your base, its squad gone (see basedrops.js press)
   // A ship of your side leaves a rival you have terms with (parley.js).
   if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.ofPost && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e, e.grounded ? QUARRY_ROOTED : 1);
   return best;
@@ -1833,7 +1833,7 @@ const _spire = { position: new Vector3(), velocity: new Vector3() };
 /** A dropship's guns. One that has come for the tower of your base flies round it high over its foot, so it fires on the part of the spire level with it: its guns lay down only a little. */
 function dropshipGuns(ship, sim, dt) {
   const t = quarry(ship, sim), foot = ship.presses?.flight.position;
-  if (!foot || t.position !== foot) return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, t);
+  if (!foot || !ship.spire || t.position !== foot) return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, t);
   _spire.position.copy(foot).setY(foot.y + MathUtils.clamp(ship.flight.position.y - foot.y, ...ship.spire));
   return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, _spire);
 }
