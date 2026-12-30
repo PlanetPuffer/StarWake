@@ -160,7 +160,7 @@ test('it charges your satellite, one time in two: a charge that reaches it is on
       if (!here(f)) return;
       const c = f.cruiser;
       f.landings.forEach((k) => { if (k.seat === undefined || k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); }); // nothing falls: the tower stands
-      if (!peaks) for (const p of c.peaks) if (p.alive) { p.dmg.hull = 0.01; shot(sim, p, 1); }
+      if (!peaks) for (const p of c.peaks) if (p.alive) { p.dmg.hull = 0.01; sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6, source: sim.player.id }); }
       c.dmg.hull = c.dmg.hullMax;
       left ??= f.sat.left;
       if (c.charge.phase === 'run' && c.charge.sat && !at.includes(c)) at.push(c);

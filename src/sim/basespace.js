@@ -316,7 +316,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   }
 
   return {
-    base, landings: comeDown, fliers, ships, broken, by, inSpace: true, names: pods ? POD_NAMES : Object.freeze(['DROPSHIP', 'VEHICLE']),
+    base, size, landings: comeDown, fliers, ships, broken, by, inSpace: true, names: pods ? POD_NAMES : Object.freeze(['DROPSHIP', 'VEHICLE']),
     /** The Bloom's soldiers on the ground, by the pack (basefight.js): none up here, but its pods are drawn as there. */
     packs: pods ? [] : undefined, town, vehicles: [], solid: sat ? [sat.body] : [],
     /** The outposts' marks (see baseposts.js): none is gone for up here. */

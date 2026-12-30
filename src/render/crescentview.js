@@ -5,11 +5,12 @@
 // its end, never smaller than you can see. A raider just out of the gate leaves a short red trail. Every line, cage and
 // trail is one instanced draw, every light another.
 import * as THREE from 'three';
-import { CRESCENT, DRIFT, PEAKS, RUNS, THORNS, passing } from '../gen/warships/crescent.js';
+import { CRESCENT, DRIFT, LADEN, PEAKS, RUNS, THORNS, passing } from '../gen/warships/crescent.js';
 import { hullPoint } from '../sim/boss.js';
 import { LINE, WRECK_FADE } from '../sim/crescent.js';
 import { broodOpens } from '../sim/crescentbrood.js';
 import { BEAM, CHARGE, beamsOf } from '../sim/crescentcharge.js';
+import { LET_GO } from '../sim/spacepods.js';
 import { driftLeft } from '../sim/wreck.js';
 import { THORN, THORN_TELL } from '../sim/crescentthorns.js';
 import { createCrescentBeams } from './crescentbeams.js';
@@ -74,10 +75,17 @@ export function createCrescentView(sim, root, effects, sun) {
   }
 
   function add(c) {
-    const ship = createWarship(CRESCENT);
+    const ship = createWarship(c.laden ? LADEN : CRESCENT);
     root.add(ship.object);
     fire ??= createWreckFire(root, 160, sun);
     d = { c, ship, prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: c.arrival, streak: null, carry: 0, pieces: null, age: 0, blasts: 0, burns: 1, out: Infinity };
+  }
+
+  /** Seat `name` of pod `k`: its light is up as that is about to go and dies down after; torn if it was shot there. */
+  function seat(k, name, c) {
+    const f = d.ship.fittings[name];
+    if (k.broke === 'seat' && !f.gone) d.ship.hurt(name);
+    f.heat = !c.alive ? 0 : k.phase === 'seated' ? 0.2 : k.phase === 'lights' ? 0.2 + 0.8 * Math.min(1, k.t / LET_GO.lit) : 0.45 + 0.55 * Math.exp(-(k.phase === 'crosses' ? k.t : 9) / 2);
   }
 
   /** The ship as the sim has it. */
@@ -94,6 +102,7 @@ export function createCrescentView(sim, root, effects, sun) {
     const burns = phase === 'wind' ? BREATH : phase === 'run' ? ROAR : phase === 'spent' ? BREATH : phase === 'turn' ? 1.5 : 1;
     d.burns += (burns - d.burns) * (1 - Math.exp(-dt * (phase === 'run' ? 9 : 2.5)));
     ship.flame.userData.set(ship.design.look.flame.burn * d.burns);
+    c.laden?.pods.forEach((k, i) => seat(k, `seat-${i + 1}`, c));
     fittings.cradle.open = c.cradle;
     c.lines.forEach((l, i) => { fittings[`winch-${i + 1}`].heat = !c.alive ? 0 : l.wreck ? 0.75 + 0.25 * Math.sin(time * 6 + i) : 0.35; });
     for (const p of c.parts) {
@@ -275,8 +284,8 @@ export function createCrescentView(sim, root, effects, sun) {
   return {
     /** The one that is here, its `ship` as warship.js stands it, or null. */
     get shown() { return d; },
-    /** Its shape is made ahead, a slice at a time, for a sector it comes to. */
-    ready() { want({ warship: CRESCENT }, true); },
+    /** Its shape is made ahead, a slice at a time, for a sector it comes to; `laden`, with its seats, for your base. */
+    ready(laden = false) { want({ warship: laden ? LADEN : CRESCENT }, true); },
     beforeStep() {
       if (!d) return;
       d.prevPos.copy(d.c.flight.position);

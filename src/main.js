@@ -1914,7 +1914,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
   dropCrossing();
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
-  if (by === 'bloom') { size = 'raid'; if (kind === 'both') kind = 'ground'; } // all of its attack there is yet (sim/basepods.js, sim/spacepods.js)
+  if (by === 'bloom' && kind !== 'space') [size, kind] = ['raid', 'ground']; // all of its attack there is yet but in space (sim/basepods.js)
   const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;
   const own = runShip(run);
@@ -2203,6 +2203,12 @@ function debugSatellite(sat = SATS[(SATS.findIndex((s) => s?.level === debugSat?
   hud.debug(sat ? `SATELLITE ${ROMAN[sat.level]}${sat.broken ? ' BROKEN' : ''}` : 'NO SATELLITE');
 }
 
+/** The Bloom's attack on your base: a raid on its ground, or in the `kind` 'space' over it; pressed again there, the next size of it. */
+function debugBloomAttack(kind = 'ground') {
+  const now = sim.baseFight?.by === 'bloom' && sim.baseFight.inSpace ? sim.baseFight.size : null, sizes = ['raid', 'assault', 'siege'];
+  debugBaseFight('fight', 'bloom', kind === 'space' && now ? sizes[(sizes.indexOf(now) + 1) % 3] : 'raid', null, kind);
+}
+
 function debugInvincible() {
   sim.invincible = !sim.invincible;
   hud.debug(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF');
@@ -2241,7 +2247,7 @@ const DEBUG_COMMANDS = {
   walker: debugWalker,
   airfield: debugAirfield,
   baseFight: debugBaseFight,
-  bloomRaid: (kind = 'ground') => debugBaseFight('fight', 'bloom', 'raid', null, kind),
+  bloomAttack: debugBloomAttack,
   groundWar: () => debugGroundWar(),
   look: () => view.nextLook(),
   credits: debugCredits,

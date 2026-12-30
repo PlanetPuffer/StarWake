@@ -8,7 +8,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
 import { DYING } from '../gen/cruiserplan.js';
-import { CLEAR_Z, HELD, MOUTHS, SPIT_GUN, UNIT, passing } from '../gen/warships/crescent.js';
+import { CLEAR_Z, HELD, MOUTHS, SEATS, SPIT_GUN, UNIT, passing } from '../gen/warships/crescent.js';
 import { planShip } from '../gen/shipplan.js';
 import { createRng } from '../core/rng.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.js';
@@ -116,7 +116,7 @@ export function createCrescents(world) {
 
   /**
    * It jumps in `COMES_IN` out along `from` (a direction from the middle; see wayIn), of wave `wave` (null: of none), with `brings` wrecks (what `wreck` takes) on its lines. Null with one here.
-   * `laden`: it carries pods to your base (LADEN): `{ up, prey }`, the way up from the planet, and what it may charge beside you: `{ body() (your satellite's, or null), strike() }`; `clear`: what else it goes round, as the sector's bodies.
+   * `laden`: it carries pods to your base (LADEN): `{ up, prey, clear }`, the way up from the planet, and what it may charge beside you: `{ body() (your satellite's, or null), strike() }`; `clear`: what else it goes round, as the sector's bodies.
    */
   function stand(from, { wave = null, brings = [], palette, laden = null }) {
     if (sim.crescent) return null;
@@ -132,7 +132,7 @@ export function createCrescents(world) {
       wrecks: [], lines: [], again: LINE.gap, // what drifts or hangs; its four lines; seconds to its next throw
       cradle: 0, load: null, gateOpen: false, out: 0, raiders: [], // how far its cradle stands open; the wreck inside (`{ wreck, t, z, raider }`); whether its gate can be hit; those it has woken, and those alive
       dying: null, apart: false,
-      laden: laden && { ...laden, left: 0, bodies: [...clearOf, ...laden.clear], goes: false, rushed: false, dip: 0, onSat: true }, // …and how many pods lie in its seats, whether it lets them go now, whether it is too hurt to do it wave by wave (spacepods.js); how far its bow is down; whether its next charge is your satellite's
+      laden: laden && { ...laden, left: 0, bodies: [...clearOf, ...laden.clear], goes: false, rushed: false, pods: [], dip: 0, onSat: true }, // …and how many pods lie in its seats, whether it lets them go now, what lies or lay in each, whether it is too hurt to do it wave by wave (spacepods.js); how far its bow is down; whether its next charge is your satellite's
       thorns: createThorns(), ai: {}, // what its horns throw (crescentthorns.js), and whom for (bossquarry.js)
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: 'crescent', class: ROLE_STATS.crescent.class, fenced: false, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
@@ -169,7 +169,7 @@ export function createCrescents(world) {
       line.state = 'wait';
       w.husk.arrival = c.arrival;
     });
-    emit({ type: 'crescentIn', id: c.id, pos: c.flight.position.clone(), brings: brings.length });
+    emit({ type: 'crescentIn', id: c.id, pos: c.flight.position.clone(), brings: brings.length, ...(laden && { pods: SEATS.length }) });
     return c;
   }
 

@@ -304,7 +304,7 @@ export function* buildView(sim, gfx, base = null) {
   const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
   const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship), sky?.group.position) : null; // their cruiser, far over the fight on its ground
   if (sim.baseFight?.packs) yield* armyShapes();
-  const landed = sim.baseFight?.packs ? createBloomArmyView(sim, root, effects, (ship) => actors.meshOf(ship)) : null; // the Bloom's pods and soldiers on its ground
+  const landed = sim.baseFight?.packs ? createBloomArmyView(sim, root, effects, (ship) => actors.meshOf(ship), () => crescent.shown?.ship.object ?? null) : null; // the Bloom's pods and soldiers on its ground
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
@@ -437,9 +437,9 @@ export function* buildView(sim, gfx, base = null) {
     satellite?.sync(time);
     sky?.sync(time);
     above?.sync(dt, time);
-    landed?.sync(dt, time, camera.position);
-    cruisers.update(dt, time, gfx.quality, camera.position);
     crescent.sync(dt, alpha, camera.position, gfx.quality);
+    landed?.sync(dt, time, camera.position); // (after it: what lies in its seats)
+    cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
@@ -543,6 +543,7 @@ export function* buildView(sim, gfx, base = null) {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
       if (sim.cruiserDue === 'crescent') crescent.ready();
+      else if (sim.baseFight?.cruiserDue === 'crescent') crescent.ready(true);
       else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
       else if (sim.baseFight?.cruiserDue) yield* cruisers.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
       yield* actors.read(gfx.quality);

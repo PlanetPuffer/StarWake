@@ -6,7 +6,10 @@ import { ARMY, ARMY_SHELL, POD_JAWS, POD_LONG, jawAt } from '../gen/shipkit/bloo
 import { createKit } from '../gen/shipkit/kit.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { BLOOM_PAINT } from '../gen/palettes.js';
+import { SEATS } from '../gen/warships/crescent.js';
 import { POD_FALL, POD_TIME, POD_UNDER } from '../sim/basepods.js';
+import { LET_GO, POD_LIES } from '../sim/spacepods.js';
+import { POD_REACH } from '../gen/shipplan.js';
 import { shellShares } from './groundlook.js';
 import { shipMaterial } from './kitship.js';
 import { shellMaterial, shellPaints } from './shellcoat.js';
@@ -14,14 +17,14 @@ import { onGround } from './sites.js';
 
 /** The nearest `whole` soldiers within `near` of the eye are drawn whole, the rest in a few faces; one that is stays so till it is `keeps` as far. */
 export const SEEN = Object.freeze({ whole: 12, near: 160, keeps: 1.15 });
-const MOST = 48, PODS = 12;     // bodies drawn at once, the dead among them; pods, their shells among them
+const MOST = 48, PODS = 18;     // bodies drawn at once, the dead among them; pods, their shells among them, as many as any attack has
 const LIES = 14, SINKS = 5;     // s a dead soldier lies, and takes to sink
 const CLODS = 34, HEAP = 14, EARTH_LIES = 3;    // a pod's earth: lumps thrown up, those heaped about it, and s after which all of it lies
 const EARTH_DUST = new THREE.Color(0x8d7d66);
 const EARTH = 0x74634d, FALLS = 30, TAIL = 190, SPARK = 5; // units a second a second; how long its line of fire is, and how large the spark at its head from far off
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, PI, min, max } = Math;
 const rand = (i, n) => { const x = sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
-const UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), FLAT = new THREE.Matrix4().makeScale(0, 0, 0);
+const _out = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), FLAT = new THREE.Matrix4().makeScale(0, 0, 0);
 
 let shapes = null; // each body of them, once made
 /** They are made once a visit to the page: a generator, in steps as buildView. */
@@ -88,8 +91,8 @@ function herdOf(name, material, count) {
 }
 const lightOf = ({ vertexShader, fragmentShader }) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uColor: { value: new THREE.Color(BLOOM_PAINT[ARMY_SHELL.inner]) } }, transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide });
 
-/** What of the Bloom's is on the ground of `sim`'s fight, in `root`; `meshOf(ship)`: where a ship is drawn this frame. */
-export function createBloomArmyView(sim, root, effects, meshOf) {
+/** What of the Bloom's is on the ground of `sim`'s fight, in `root`; `meshOf(ship)`: where a ship is drawn this frame; `crescentAt()`: where its great ship is, or null (in space, with pods in its seats). */
+export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () => null) {
   const group = new THREE.Group(), fight = sim.baseFight, space = Boolean(fight.inSpace), high = space ? () => -Infinity : (x, z) => sim.terrain.surfaceAt(x, z); // (in space its pods alone, on their way: sim/spacepods.js)
   group.name = 'bloom army';
   root.add(group);
@@ -144,11 +147,22 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
     const at = st.at, on = k.broke === 'falls' ? 0.45 * POD_FALL.speed : k.broke === 'crosses' ? 24 : 0;
     st.bits = Array.from({ length: POD_JAWS + 1 }, (_, i) => {
       const a = (i / POD_JAWS) * 2 * PI + 0.6 * rand(i, k.n), out = i === POD_JAWS ? 2 : 13 + 12 * rand(i, 3), up = 9 + 12 * rand(i, 4);
-      return { p: at.clone(), v: new THREE.Vector3(sin(a) * out, up, -cos(a) * out).addScaledVector(k.from, -on), q: st.q.clone(), spin: new THREE.Vector3(rand(i, 6) - 0.5, rand(i, 7) - 0.5, rand(i, 8) - 0.5).multiplyScalar(5), lies: false };
+      return { p: at.clone(), v: new THREE.Vector3(sin(a) * out, up, -cos(a) * out).add(k.broke === 'seat' ? _out.set(0, 18, 0).applyQuaternion(st.q) : _out.copy(k.from).multiplyScalar(-on)), q: st.q.clone(), spin: new THREE.Vector3(rand(i, 6) - 0.5, rand(i, 7) - 0.5, rand(i, 8) - 0.5).multiplyScalar(5), lies: false };
     });
-    effects.podBurst(at, POD_LONG);
+    effects.podBurst(at, POD_LONG * (k.ship.radius / POD_REACH));
   }
   const Q = new THREE.Quaternion();
+  /** Pod `k` in its seat stands by the great ship as that is drawn, asleep, its seams dim; lit as it is about to go. */
+  function drawSeated(k, st, big, time) {
+    const ship = crescentAt(), lies = POD_LIES[k.seat], lit = k.phase === 'lights' ? smoothstep(k.t, 0, 0.7 * LET_GO.lit) : 0;
+    if (!ship) return;
+    st.at.copy(lies.at).applyQuaternion(ship.quaternion).add(ship.position);
+    st.q.copy(ship.quaternion).multiply(lies.turn);
+    own.compose(st.at, st.q, s3.setScalar(big));
+    const hot = 0.45 + (1.6 + 0.2 * sin(time * 11)) * lit;
+    foot.put(own, 0, 0, hot);
+    for (let i = 0; i < POD_JAWS; i++) jaws.put(m.multiplyMatrices(own, jawAt(i, 0, part)), 0, 0, hot);
+  }
   function stepBits(st, dt) {
     for (const b of st.bits) {
       if (b.lies) continue;
@@ -164,8 +178,11 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
 
   function drawPod(k, slot, dt, time) {
     let st = pods.get(k.n);
-    if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, landed: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
-    if (k.phase === 'gone' || k.phase === 'past') return; // (its earth stays; through to the planet, cairnbelow.js draws its fall)
+    if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, begun: k.seat === undefined && k.gone > 0, landed: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
+    if (k.phase === 'gone' || k.phase === 'past') return;
+    const big = k.ship.radius / POD_REACH; // as many times as wide as over the ground
+    if (k.phase === 'seated' || k.phase === 'lights') return void drawSeated(k, st, big, time);
+    // (its earth stays; through to the planet, cairnbelow.js draws its fall)
     const aloft = k.phase === 'far' || k.phase === 'falls' || k.phase === 'crosses', seen = k.ship.alive ? meshOf(k.ship) : null;
     if (seen) st.at.copy(seen.position);
     if (!aloft && !space && k.broke !== 'falls' && k.broke !== 'far') {
@@ -180,8 +197,9 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
     }
     // Its stand: spinning as it falls, drilling itself upright, and then still.
     st.pace = aloft ? 2.6 : max(0, st.pace - (2.6 / POD_TIME.drills) * dt);
-    st.spun += st.pace * dt;
-    if (!st.bits) {
+    st.spun += st.pace * dt * (k.seat === undefined ? 1 : smoothstep(k.t, 0, LET_GO.turns)); // (one let go of its seat takes up its spin as it turns over)
+    if (k.seat !== undefined && !st.bits) st.q.copy(k.ship.flight.quaternion).multiply(turn.setFromAxisAngle(UP, st.spun));
+    else if (!st.bits) {
       const upright = st.down === null ? 0 : 0.8 * smoothstep(st.down, 0, POD_TIME.drills);
       st.q.copy(k.turn).slerp(turn.identity(), upright).multiply(turn.setFromAxisAngle(UP, st.spun));
     }
@@ -191,14 +209,14 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
       if (!st.bits) bursts(st, k);
       stepBits(st, dt);
       st.bits.forEach((b, i) => {
-        own.compose(v.copy(b.p).setY(b.p.y - sinks), b.q, ONE);
+        own.compose(v.copy(b.p).setY(b.p.y - sinks), b.q, s3.setScalar(big));
         if (i === POD_JAWS) foot.put(own, 0, dead, 1);
         else jaws.put(own.multiply(jawAt(i, 0, part)), 0, dead, 1);
       });
       return;
     }
     const t = k.phase === 'opens' ? k.t : 9, open = k.phase === 'opens' || k.phase === 'shell';
-    own.compose(v.copy(st.at).setY(st.at.y - sinks - (st.down === null ? 0 : 1.1 * smoothstep(st.down, 0, POD_TIME.drills))), st.q, ONE);
+    own.compose(v.copy(st.at).setY(st.at.y - sinks - (st.down === null ? 0 : 1.1 * smoothstep(st.down, 0, POD_TIME.drills))), st.q, s3.setScalar(big));
     foot.put(own, 0, dead, hot);
     for (let i = 0; i < POD_JAWS; i++) {
       const w = clamp((t - 0.09 * ((i * 2) % POD_JAWS)) / 0.75, 0, 1), fell = open ? w * w - 0.06 * sin(clamp((t - 0.75 - 0.09 * ((i * 2) % POD_JAWS)) / 0.3, 0, 1) * PI) : 0;
@@ -209,8 +227,8 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
     m.makeTranslation(st.at.x, st.at.y, st.at.z);
     fires.setMatrixAt(slot, m);
     const tail = space ? TAIL : max(TAIL, 0.4 * st.at.distanceTo(k.at)); // (the longer the farther up it is: a line of it from the ground)
-    fires.geometry.attributes.way.setXYZW(slot, k.from.x * tail, k.from.y * tail, k.from.z * tail, SPARK);
-    fires.geometry.attributes.lit.setX(slot, smoothstep(age, 0, 2.5));
+    fires.geometry.attributes.way.setXYZW(slot, k.from.x * tail, k.from.y * tail, k.from.z * tail, SPARK * min(big, 1.5));
+    fires.geometry.attributes.lit.setX(slot, st.begun ? 1 : k.seat === undefined ? smoothstep(age, 0, 2.5) : smoothstep(k.t, 0.9, 3));
     if (k.phase !== 'falls') return;
     m.makeScale(2 * POD_UNDER.reach, 1, 2 * POD_UNDER.reach).setPosition(k.spot.x, high(k.spot.x, k.spot.z) + 0.8, k.spot.z);
     rings.setMatrixAt(slot, m);

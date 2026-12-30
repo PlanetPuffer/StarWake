@@ -33,7 +33,7 @@ const CARRIED = 3;  // s: what a pod has of its ship's own way dies away in abou
 const UP = new Vector3(0, 1, 0), _was = new Vector3(), _a = new Vector3(), _q = new Quaternion();
 const ease = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 /** Seat by seat: where its pod's middle is and how it lies, tip out, in the ship's own frame. */
-const LIES = SEATS.map(({ at, out, horn }) => ({ at: new Vector3(...at).addScaledVector(new Vector3(...out), STANDS), out: new Vector3(...out), turn: new Quaternion().setFromUnitVectors(UP, new Vector3(...out)), horn }));
+export const POD_LIES = SEATS.map(({ at, out, horn }) => ({ at: new Vector3(...at).addScaledVector(new Vector3(...out), STANDS), out: new Vector3(...out), turn: new Quaternion().setFromUnitVectors(UP, new Vector3(...out)), horn }));
 
 /**
  * Pods over `sim`'s base, `out` the way up from it, `way` the level way they come, `across` that, `through` where one is down; `pod(at, turn, reach)`: one made; `gone(ship)`: one let go of. `big`: the Crescent comes with them.
@@ -67,22 +67,22 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
 
   /** Pod `k` in its seat stands as the ship does. */
   function sits(k) {
-    const { flight: f } = k.ship, { at, turn } = LIES[k.seat];
+    const { flight: f } = k.ship, { at, turn } = POD_LIES[k.seat];
     hullPoint(host, at, f.position);
     f.quaternion.copy(host.flight.quaternion).multiply(turn);
     f.velocity.copy(host.flight.velocity);
     f.spin.set(0, 0, 0);
-    k.ship.arrival = host.arrival;
+    k.ship.arrival = host.arrival > 0 ? host.arrival + 1 : 0; // (it comes as its ship does, and is not told of as a ship of its own)
   }
   /** The next to go: from the other horn than the last, while that has one. */
   function next() {
-    const of = (other) => landings.find((k) => k.phase === 'seated' && k.ship.alive && (!other || LIES[k.seat].horn !== horn));
+    const of = (other) => landings.find((k) => k.phase === 'seated' && k.ship.alive && (!other || POD_LIES[k.seat].horn !== horn));
     return of(true) ?? of(false);
   }
   /** Pod `k` is let go of. */
   function letGo(k) {
     const { flight: f } = k.ship;
-    Object.assign(k, lane(f.position.clone()), { phase: 'crosses', t: 0, gone: 0, sat: f.quaternion.clone(), push: LIES[k.seat].out.clone().applyQuaternion(host.flight.quaternion), carried: host.flight.velocity.clone() });
+    Object.assign(k, lane(f.position.clone()), { phase: 'crosses', t: 0, gone: 0, sat: f.quaternion.clone(), push: POD_LIES[k.seat].out.clone().applyQuaternion(host.flight.quaternion), carried: host.flight.velocity.clone() });
     emit({ type: 'pod', what: 'sent', id: k.ship.id, pos: f.position.clone(), side: null, seat: k.seat });
   }
   function stepShip(dt) {
@@ -105,7 +105,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     if (!due || lit || wait > 0 || arriving(host) || host.charge.phase !== null || host.flight.position.length() > LET_GO.within) return;
     const k = next();
     Object.assign(k, { phase: 'lights', t: 0 });
-    horn = LIES[k.seat].horn;
+    horn = POD_LIES[k.seat].horn;
     wait = LET_GO.lit + (owed > 0 ? rng.range(...LET_GO.apart) - LET_GO.lit : LET_GO.rush - LET_GO.lit);
     owed = Math.max(0, owed - 1);
   }
@@ -125,13 +125,13 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     /** The Crescent `c` is here with a pod in each of its seats. */
     aboard(c) {
       host = c;
-      LIES.forEach(({ at, turn }, seat) => {
+      POD_LIES.forEach(({ at, turn }, seat) => {
         const q = c.flight.quaternion.clone().multiply(turn), k = { n: landings.length, wave: null, phase: 'seated', t: 0, seat, start: null, at: null, from: null, turn: q, long: 1, gone: 0, ship: made(hullPoint(c, at, new Vector3()), q), broke: undefined };
-        k.ship.seatedOn = c;
+        k.ship.seatedOn = k.ship.brought = c;
         landings.push(k);
         sits(k);
       });
-      c.laden.left = LIES.length;
+      Object.assign(c.laden, { left: POD_LIES.length, pods: landings.slice(-POD_LIES.length) });
     },
     /** One more of its is due to go. */
     owes() { owed++; },
