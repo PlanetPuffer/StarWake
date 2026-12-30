@@ -39,7 +39,7 @@ const FIRST = 20, PODS_FIRST = 1, FLIERS_FIRST = 3; // s: the first dropship aft
  * `reach`: a shot brings one down, as a siege gun's. With a trade port that has a level to lose, so many of them (`port`, a share) go for that first; with your Garage's vehicles out so many (`cars`) of those at a building go for them. Then they fight as the others do; one that you hit turns on you a while (see ai.js).
  */
 export const RAIDS = Object.freeze({
-  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => (s < 7 ? 7 : Math.max(10, Math.round(0.8 * s))), port: 0.25, cars: 0.5,
+  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => (s < 7 ? 7 : Math.max(10, Math.round(0.8 * s))), port: 0.25, cars: 0.25,
   bomb: { reach: 300, every: 4, damage: 60, blast: 20, flies: 2.2, lob: 8 },
 });
 export const FALLING = 3;              // s: the tower breaks up in view, then the run is over

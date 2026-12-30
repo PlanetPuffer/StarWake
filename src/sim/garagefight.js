@@ -23,7 +23,7 @@ export const mendsBy = (left, had, without) => (left > (had ? without : 0) ? 'qu
 
 /**
  * What a shot of each is worth over its own numbers (vehicles.js) before what the base's fire is worth (baseguns.js BASE_FIRE), as GUNS has it of the guns; what flies takes `air` of its own numbers' harm. How many times its hull a
- * light one and a heavy one has for the attack: they stand before the wall, where the guns do not, and a heavy one has hull enough of its own to outlast them.
+ * light one and a heavy one has for the attack: so little that one or two of six are lost in a siege though the attackers go for the guns first; a heavy one has more of its own, and is hit no oftener.
  */
 export const FIRE = Object.freeze({ tank: 1, flaktank: 0.4, siegegun: 0.6, rack: 0.6, shield: 0.5, arcgun: 0.6, greatrockets: 0.4 });
 export const AIR = Object.freeze({ tank: 0.5, flaktank: 1.5, siegegun: 0.5, rack: 0.5, shield: 0.5, arcgun: 0.75, greatrockets: 0.5 });
@@ -85,15 +85,19 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     Object.assign(ship.ai, { power: FIRE[v.id] * LEVEL_FIRE[k] * world.growth.damage });
     ship.dmg.hull = ship.dmg.hullMax * (was ? was.hull : v.hull ?? 1);
     const mind = minds.enlist(v.id, ship, plan), body = bodyOf(v.id), hurts = ship.struckHull;
-    // `at`: 'in' (parked, it has not left), 'out', 'post', 'home', 'bay', 'along' (to another side), 'parked' (home for good), 'down'; `run`: the way it is on or was on last; `by`, `to`: how far back from its post it stands, and goes; `place`: its stand in the bay; `had`: quick repairs it has had; `mended`: it was in the bay since it last stood at its post; `lifts`: it is on its way off the lift or onto it
-    const c = { i, id: v.id, make: v.make, v: mind, ship, body, foot: plan.foot, stand, post: null, pose: { ...pose, far: 0 }, run: stands(pose, body), at: 'in', by: 0, to: 0, step: 0, rests: 0, place: null, had: was?.had ?? 0, mend: null, mended: false, lifts: false, tries: 0, wish: null, speed: 0, moved: null };
+    // `at`: 'in' (parked, it has not left), 'out', 'post', 'home', 'bay', 'along' (to another side), 'parked' (home for good), 'down'; `run`: the way it is on or was on last; `by`, `to`: how far back from its post it stands, and goes; `place`: its stand in the bay; `had`: quick repairs it has had; `mended`: it was in the bay since it last stood at its post; `lifts`: it is on its way off the lift or onto it; `asked`: till when it is asked back to its post, out of another's way
+    const c = { i, id: v.id, make: v.make, v: mind, ship, body, foot: plan.foot, stand, post: null, pose: { ...pose, far: 0 }, run: stands(pose, body), at: 'in', by: 0, to: 0, step: 0, rests: 0, place: null, had: was?.had ?? 0, mend: null, mended: false, lifts: false, tries: 0, wish: null, asked: -Infinity, speed: 0, moved: null };
     ship.struckHull = (...hit) => (ship.hidden ? 0 : hurts ? hurts(...hit) : hit[0]); // (nothing gets at one under the Garage's roof)
     mind.car = c;
     return [c];
   });
   const alive = (c) => c.at !== 'down', fighting = (c) => alive(c) && c.at !== 'home' && !c.ship.hidden && !inWall(c.pose.x, c.pose.z), living = () => cars.reduce((n, c) => n + alive(c), 0), away = (c) => ['home', 'bay'].includes(c.at) || (c.at === 'out' && c.mended);
+  /** Whether `c` is to stand at its post, folded: it is about to leave it, or is in the way of another that is. */
+  const called = (c) => Boolean(c.wish?.sent) || sim.time < c.asked;
+  /** Whether `c` is in the middle of a shot or a salvo. */
+  const busy = ({ v }) => Boolean(v.salvo && v.salvo.mode !== 'pack') || v.lit > 0;
   /** Whether `c` fires: from its post, and one with a turret from the road where they are held up on it. */
-  const fights = (c) => (c.at === 'post' ? !c.wish?.sent : !over && rate === 0 && c.run.way.lasts > 0 && TURRETS.has(c.id) && !narrow(c.pose));
+  const fights = (c) => (c.at === 'post' ? !called(c) : !over && rate === 0 && c.run.way.lasts > 0 && TURRETS.has(c.id) && !narrow(c.pose));
 
   /** `arms` for who stands: what they lob is laid where whoever drives will be as it comes down. */
   function led(arms) {
@@ -142,7 +146,7 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
   const shifted = (c, by) => stands(backOff(level, c.post, c.id, by, { ...c.pose }), c.body);
   /** At its post one faces as what it fires has it (vehicles.js turns `v.yaw`), and after a hit goes a little back or out again, but not while it stands to fire, nor into the way of one that goes by. */
   function hold(c, dt) {
-    const { v, pose, ship } = c, leaving = Boolean(c.wish?.sent), firm = !leaving && (v.stands || (c.id === 'siegegun' && ship.ai.out > 0));
+    const { v, pose, ship } = c, leaving = called(c), firm = !leaving && (v.stands || (c.id === 'siegegun' && ship.ai.out > 0));
     c.rests = Math.max(0, c.rests - dt);
     if (leaving) c.to = 0;
     else if (!firm && c.rests === 0 && c.by === c.to && sim.time - ship.hurtAt < SHIFTS.hit) {
@@ -252,11 +256,11 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
   const same = (a, b) => a.on === b.on && a.at[0] === b.at[0], occupied = [...stood].filter(([i]) => !cars.some((c) => c.i === i)).map(([, s]) => s); // (the stands of those that are not ready)
   /** Sends `c` off if its way is laid, it has not begun a salvo, and it meets nobody on it; one that is back from its post into that way goes to its post first. Whether it goes. */
   function sends(c) {
-    const { wish, v } = c;
-    if (!wish.way || (v.salvo && v.salvo.mode !== 'pack') || v.lit > 0) return false;
+    const { wish } = c;
+    if (!wish.way || busy(c)) return false;
     const settles = c.at === 'post' ? SETTLES : 0, run = { way: wish.way, body: c.body };
     for (const o of cars) if (o !== c && alive(o) && meets(run, t + settles, o.run, t)) return false;
-    for (const o of cars) if (o !== c && o.at === 'post' && Math.max(o.by, o.to) > 0 && meets(run, t + settles, shifted(o, Math.max(o.by, o.to)), t)) { o.to = 0; return false; }
+    for (const o of cars) if (o !== c && o.at === 'post' && Math.max(o.by, o.to) > 0 && meets(run, t + settles, shifted(o, Math.max(o.by, o.to)), t)) { if (!busy(o)) o.asked = sim.time + 2 * LOOK; return false; }
     c.run = { ...run, leaves: t + settles, arrives: t + settles + wish.way.lasts };
     wish.sent = true;
     return true;
