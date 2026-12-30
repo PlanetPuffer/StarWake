@@ -138,7 +138,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     const port = e.raid.port && sim.standing.find((s) => s.alive && s.stand.kind === 'port');
     if (port) return port;
     for (let i = 0; i < raidAs.jobs.length; i++) {
-      const job = raidAs.jobs[(e.raid.job + i) % raidAs.jobs.length], all = job === 'gun' ? [...guns.guns, ...(garage?.cars ?? NONE)].flatMap((g) => (g.ship.hidden ? NONE : [g.ship])) : sim.standing.filter((s) => s.stand.kind === job || (job === 'building' && s.stand.kind === 'port'));
+      const job = raidAs.jobs[(e.raid.job + i) % raidAs.jobs.length], all = job === 'gun' ? [...guns.guns, ...(garage?.cars ?? NONE).filter((c) => garage.fights(c.ship))].map((g) => g.ship) : sim.standing.filter((s) => s.stand.kind === job || (job === 'building' && s.stand.kind === 'port'));
       let best = null, least = Infinity;
       for (const t of all) {
         const d = t.flight.position.distanceTo(e.flight.position);
@@ -156,7 +156,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     far: () => (list.length > 1 ? waves.wave > 0 && !waves.breath : landings.length > 1) ? posts.raid() : null, // with the attack's second wave, or a raid's second dropship
     tell: SOONER.raid,
     soon: (job, port) => { if (posts.looksOut) emit({ type: 'raidSoon', at: nextRaidAt(job, port) }); },
-    raid: { ...(pods && { waits: () => roster.allUp(fliers) }), roles: raidAs.roles, load: raidAs.load(sector) / raidAs.groups(sector), bomb: raidAs.bomb, aim: aimRaid, port: () => atPort.chance(raidAs.port), hidden: (to) => to.stand?.kind !== 'tower' && inSmoke(sim.smoke, to.flight.position) },
+    raid: { ...(pods && { waits: () => roster.allUp(fliers) }), roles: raidAs.roles, load: raidAs.load(sector) / raidAs.groups(sector), bomb: raidAs.bomb, aim: aimRaid, ...(garage && { gone: (to) => Boolean(to.ofGarage) && !garage.fights(to) }), port: () => atPort.chance(raidAs.port), hidden: (to) => to.stand?.kind !== 'tower' && inSmoke(sim.smoke, to.flight.position) },
   }), { fliers } = lots;
   if (!both?.owed) lots.owe(raids);
   // …and one lot a wave beside a dropship: its first, or, where the raids come with that, its second if it has one.

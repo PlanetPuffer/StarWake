@@ -268,10 +268,35 @@ test('a dropship whose squad they have broken goes for them a while, not for the
   assert.ok(ship.presses === tower && tower.dmg.hull < whole);
 });
 
+test('a dropship is over them for so long and no longer, though they are still out; and once at the tower it stays there, a crossing or not', () => {
+  const o = { seed: 2, sector: 9, kind: 'both', base: withGarage() }, sim = baseSim(o), s = { sim, garage: sim.baseFight.garage, events: [] }, whole = (f) => { for (const e of f.fliers) e.alive = false; for (const c of f.garage.cars) c.ship.dmg.hull = c.ship.dmg.hullMax; f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax; };
+  const only = (f, k) => { whole(f); for (const l of f.landings) { for (const v of l.squad ?? []) v.ship.alive = false; if (l !== k) l.ship.alive = false; else if (l.ship.alive) l.ship.dmg.hull = l.ship.dmg.hullMax; } };
+  on(s, 200, () => posted(s) && sim.baseFight.landings.some((l) => l.phase === 'landed' && l.ship.alive), () => whole(sim.baseFight));
+  const k = sim.baseFight.landings.find((l) => l.phase === 'landed' && l.ship.alive), { tower } = sim.baseFight.stands, from = sim.time;
+  on(s, 90, () => k.ship.presses === tower, () => only(sim.baseFight, k));
+  assert.ok(k.ship.presses === tower && sim.time - from > 40 && sim.time - from < 50 && s.garage.cars.some((c) => s.garage.fights(c.ship)), `${sim.time - from} s`);
+  const below = crossed(crossed(sim, o), o), again = { sim: below, garage: below.baseFight.garage, events: [] };
+  on(again, 1, undefined, () => whole(below.baseFight));
+  const same = below.baseFight.landings.find((l) => l.drop.n === k.drop.n);
+  assert.equal(same.ship.presses, below.baseFight.stands.tower);
+});
+
 test('one raid in three is sent at them while they are out, each raider of it at another', () => {
   const at = new Map();
   flyBaseFight({ base: withGarage(), size: 'siege', hands: 'away', seconds: 160, watch({ baseFight: { fliers } }) { for (const { raid, raids } of fliers) if (raid && raids?.alive) at.set(raid.job, (at.get(raid.job) ?? new Set()).add(raids)); } });
   const cars = (job) => [...at.get(job)].map((e) => Boolean(e.ofGarage));
   assert.deepEqual([0, 1, 3].flatMap(cars).filter(Boolean), []);
   assert.ok(cars(2).length > 1 && cars(2).every(Boolean), JSON.stringify([...at].map(([job, s]) => [job, ...[...s].map((e) => e.role)])));
+});
+
+test('a raider leaves one of them alone that turns home', () => {
+  let on = null, after = null;
+  flyBaseFight({ base: withGarage(), size: 'siege', hands: 'away', seconds: 160, watch({ baseFight: { fliers, garage } }) {
+    const e = fliers.find((o) => o.raid?.job === 2 && o.raids?.ofGarage);
+    if (after) return;
+    if (on && (!on.e.raid || !on.e.alive)) on = null;
+    if (on && !garage.fights(on.car)) after = on.e.raids === on.car ? null : on.e.raids ?? 'none';
+    if (e && !on) { on = { e, car: e.raids }; const c = garage.cars.find((o) => o.ship === e.raids); c.at = 'home'; c.run = { ...c.run, arrives: Infinity }; }
+  } });
+  assert.ok(after, 'it is sent at another');
 });

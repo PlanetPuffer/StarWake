@@ -380,9 +380,10 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     /** The share of its own harm that a shot of theirs by ship `id` does to what flies: FIRE is for what is on the ground. */
     air(id) { const c = cars.find((o) => o.ship.id === id); return AIR[c.id] / FIRE[c.id]; },
     /**
-     * Whom of them one of theirs at `from` goes for (a dropship whose squad is broken, a raider sent at them), of those outside the wall that are not on their way in to be mended: `was` while that is one, else the nearest,
+     * `fights(ship)`: whether that of them is outside the wall and not on its way in to be mended. `prey`: whom of those one of theirs at `from` goes for (a dropship whose squad is broken, a raider sent at them): `was` while that is one, else the nearest,
      * a heavy one as if at half the way, being worth two, and one that is in `taken` only if all are; null with none out.
      */
+    fights: (ship) => cars.some((c) => c.ship === ship && fighting(c)),
     prey(from, was = null, taken = NOTHING) {
       let best = null, least = Infinity;
       for (const c of cars) {

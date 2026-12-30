@@ -1,5 +1,5 @@
 // What a navy lands in the attack on your base fought on its ground (basefight.js): dropships that come down on its landing grounds in
-// waves, each with a squad that drives for the wall, and that press the tower once theirs is gone. The fight asks it what it asks of
+// waves, each with a squad that drives for the wall, and that once theirs is gone go for your Garage's vehicles a while, then for the tower. The fight asks it what it asks of
 // whatever else is landed (the Bloom's pods: basepods.js): who comes, how much of it is left, what a kill of it is worth.
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
@@ -77,9 +77,9 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
   function press(k) {
     const { ship } = k;
     if (k.phase !== 'landed' || !ship.alive || ship.presses === stands.tower || !alone(k)) return;
-    k.harries ??= sim.time + HARRIES;
-    const car = sim.time < k.harries ? prey(ship.flight.position, ship.presses) : null;
+    const car = sim.time >= k.harries ? null : prey(ship.flight.position, ship.presses);
     if (car) {
+      k.harries ??= sim.time + HARRIES; // (till when)
       const { x, y, z } = car.flight.position;
       ship.presses = car;
       ship.bound.set(x, y + OVER_CAR, z);
@@ -136,6 +136,7 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
       asLeft(k.ship, d);
       Object.assign(k.ship.lander, { cargo: null, shielded: false });
       if (d.stands !== null) k.ship.atTower = sim.time - d.stands - d.went;
+      if (d.stands !== null || d.harries !== undefined) k.harries = sim.time + (d.stands !== null ? 0 : d.harries - d.went);
     }
     k.squad = driven.again(d.n, d.squad, d.went, on.id);
     landings.push(k);
@@ -226,7 +227,7 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
         const d = k.drop, { ship } = k, squad = k.out ? (k.squad ?? []).filter((v) => v.ship.alive) : null, up = ship.alive;
         if (d.at === 'gone') continue;
         if (spent(k) || (!up && !k.out)) { d.at = 'gone'; continue; }
-        Object.assign(d, { at: k.out ? 'down' : 'lands', t: k.out ? 0 : carriers.since(k), went: 0, hull: up ? ship.dmg.hull / ship.dmg.hullMax : 0, shield: up && ship.dmg.shieldMax > 0 ? ship.dmg.shield / ship.dmg.shieldMax : 0, pace: up ? ship.lander.pace : 1, squad: squad?.map((v) => vehicleKept(v, sim.time)) ?? null, stands: up ? standsAt(ship, sim.time) : null });
+        Object.assign(d, { at: k.out ? 'down' : 'lands', t: k.out ? 0 : carriers.since(k), went: 0, hull: up ? ship.dmg.hull / ship.dmg.hullMax : 0, shield: up && ship.dmg.shieldMax > 0 ? ship.dmg.shield / ship.dmg.shieldMax : 0, pace: up ? ship.lander.pace : 1, squad: squad?.map((v) => vehicleKept(v, sim.time)) ?? null, stands: up ? standsAt(ship, sim.time) : null, ...(k.harries !== undefined && { harries: k.harries - sim.time }) });
       }
     },
     /** What a hit by the base takes of any of it: by a gun, by one on whom you have hit, by a ship of its own. */
