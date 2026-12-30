@@ -7,9 +7,6 @@ import { HEAVIES, RAIDER_SALVOS } from './baseraiders.js';
 import { GLIDE_TIME } from './dropships.js';
 import { WAVE_CAP, extraGroup, packOf } from './run.js';
 
-/** So many kinds are met before one that has been flies beside a dropship again, or comes for whoever flies, where the navy has as many; from then on one that has been comes AGAIN times as often as it would among those that come for whoever flies. */
-export const KINDS = 4;
-export const AGAIN = 0.5;
 /** An escort is one of the `leads` that navy has at the sector, by how often each comes, and with it so many of one of the `mates`: one alone where a wave has a single raid at the base (`few`), for fewer come at all. */
 export const ESCORT = Object.freeze({ leads: Object.freeze({ strafer: 4, frigate: 2, gunboat: 1, aegis: 1, tether: 1 }), mates: Object.freeze({ dart: 2, strafer: 1 }) });
 /** What an escort's shots do, of what another's of theirs do: whoever goes for a dropship has all of its escort on them at once. They fire in bursts, as the raiders over the planet do. */
@@ -25,27 +22,20 @@ const RAID = packOf('dart'); // the most ships a raid is
 /** `mix`: the roles that navy flies; `raids`: those of them that go for the base; `few`: an escort is two ships; `from`: how another left off (`kept`). */
 export function createRoster({ rng, mix, raids, few = false, from = null }) {
   const raidMix = mix.filter(([role]) => raids.includes(role)), leads = mix.filter(([role]) => ESCORT.leads[role]).map(([role]) => [role, ESCORT.leads[role]]), raidOdds = raidMix.map(([role, p]) => [role, HEAVIES[role] ? p * HEAVY_RAIDS : p]);
-  const met = [...(from?.met ?? [])];
   let last = from?.last ?? null, led = from?.led ?? null;
 
-  /** One of `odds`: none of `not`, none that is at the most of its kind already, and with `news` one not met yet; one that has been, `again` times as often. */
-  function draw(odds, fliers, not, { again = 1, news = met.length < KINDS } = {}) {
+  /** One of `odds`: none of `not`, and none that is at the most of its kind already. */
+  function draw(odds, fliers, not) {
     const up = (role) => fliers.reduce((n, e) => n + (e.alive && e.role === role ? 1 : 0), 0), open = odds.filter(([role, p]) => p > 0 && !not.includes(role) && up(role) < (WAVE_CAP[role] ?? Infinity));
-    const fresh = news ? open.filter(([role]) => !met.includes(role)) : [], left = (fresh.length ? fresh : open.length ? open : odds).map(([role, p]) => [role, met.includes(role) ? p * again : p]), all = left.reduce((n, [, p]) => n + p, 0);
+    const left = open.length ? open : odds, all = left.reduce((n, [, p]) => n + p, 0);
     return extraGroup(rng, left.map(([role, p]) => [role, p / all]), []);
-  }
-  function meet(role) {
-    if (!met.includes(role)) met.push(role);
   }
 
   return {
     /** The next lot for `job` ('raid', 'hunt') with `fliers` up. */
-    next: (job, fliers) => (job === 'raid' ? draw(raidOdds, fliers, [last], { news: false }) : draw(mix, fliers, [last], { again: AGAIN })),
+    next: (job, fliers) => draw(job === 'raid' ? raidOdds : mix, fliers, [last]),
     /** …which is here now. */
-    came({ role }) {
-      last = role;
-      meet(role);
-    },
+    came({ role }) { last = role; },
     /** The next escort: its lead and those with it, `[{ role, count }]`. */
     escort(fliers) {
       const lead = draw(leads, fliers, [led]), light = Object.keys(ESCORT.mates).filter((role) => role !== lead.role), mate = rng.pick(light);
@@ -55,9 +45,8 @@ export function createRoster({ rng, mix, raids, few = false, from = null }) {
     escorted(ships) {
       led = ships[0].role;
       last = null; // (no lot is like it)
-      for (const { role } of ships) meet(role);
     },
-    get kept() { return { met: [...met], last, led }; },
+    get kept() { return { last, led }; },
   };
 }
 
