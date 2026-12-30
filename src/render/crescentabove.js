@@ -12,6 +12,7 @@ import { WITH_SHIP, podHerds } from './bloomarmy.js';
 import { buildSlices, peek, want } from './kitbuild.js';
 import { createWarship } from './warship.js';
 
+const THICK = Object.freeze([0.54, 0.72]); // the share of it the air takes, by day and by night, when its bone would stand out brown
 const LIT = Object.freeze({ uWindow: [0.95, 2], uLamp: [0.95, 2.2] }), FILL = [0.75, 0.6]; // its own lights by day and by night; what its paint gives off beside the ground's light
 const HELD = 0.45, READY = 1.6, FALLS = 1.5, BURNS = 0.8; // how bright a pod is in its seat, the more as it is lit, and on its way, as bloomarmy.js has it; its engines' fire
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -21,7 +22,7 @@ export function* createCrescentAboveView(sim, root) {
   const { overhead, landings } = sim.baseFight, group = new THREE.Group();
   group.name = 'crescent above';
   for (want({ warship: LADEN }, true); !peek({ warship: LADEN }, true); yield) buildSlices(6);
-  const ship = createWarship(LADEN), { object, hull, flame, fittings } = ship, u = hull.material.userData.u, herds = podHerds(POD_LIES.length), airs = [throughAir(hull.material), throughAir(herds.material)], big = POD_BIG * OVERHEAD.times;
+  const ship = createWarship(LADEN), { object, hull, flame, fittings } = ship, u = hull.material.userData.u, herds = podHerds(POD_LIES.length), airs = [hull.material, herds.material].map((of) => throughAir(of, undefined, THICK)), big = POD_BIG * OVERHEAD.times;
   let lamps = -1, awake = false;
   for (const m of [hull, flame, herds.foot.mesh, herds.jaws.mesh]) Object.assign(m, { renderOrder: -0.5, frustumCulled: false }); // (over the clouds, which lie nearer)
   object.scale.setScalar(1e-6);

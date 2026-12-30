@@ -309,6 +309,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
       alive.delete(e);
     }
     for (const k of fight.landings) {
+      if (!k.ship) continue; // (a pod still in its ship's seat)
       const key = k.drop?.n ?? k;
       if (!down.has(key)) { down.set(key, { side: by, opened: false, at: 0, by: null }); out.drops.push(down.get(key)); }
       const d = down.get(key);
