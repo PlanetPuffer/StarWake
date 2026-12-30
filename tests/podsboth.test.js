@@ -178,6 +178,7 @@ test('left alone in either place the attack goes on in the other, and neither wi
 test('packs left to the base take the more of the tower the more of them are down together', () => {
   const taken = (n) => {
     const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.full }, { seed: 1, sector: 8 }), before = both.tower;
+    both.rigs = {}; // (nobody mends it)
     for (let i = 0; i < n; i++) Object.assign(podOut(both, 0, 'waits'), { at: 'down', n: 0, hull: 0 }); // (all of one number: the same luck for each)
     const ground = createGroundAlone(both, { emit() {}, broken: [], withYou: () => [], lost() {} }, podsAlone(both));
     for (let t = 0; t < PODS_ALONE.takes + 1; t += DT) ground.step(DT);
