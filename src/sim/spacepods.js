@@ -113,7 +113,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
   const offSeat = (long) => LET_GO.held + LET_GO.gains / 2 + long / LET_GO.pace, flown = (t) => { const on = Math.max(0, t - LET_GO.held); return LET_GO.pace * (on < LET_GO.gains ? on * on / (2 * LET_GO.gains) : on - LET_GO.gains / 2); };
   /** Those of the record that set out from the dark, those on their way as you come, and one of the ship's as it is lit. */
   function comesOn(d) {
-    const was = d.dark ? null : d.was ?? (host && asItIs(hullPoint(host, POD_LIES[d.seat].at, new Vector3()))), l = was ? off(d.seat, was, of(d)) : lane(start(of(d), 1), of(d)), t = d.dark ? 0 : d.gone * offSeat(l.long), gone = d.dark ? d.gone * l.long : Math.min(l.long, flown(t)), ship = made(l.start.clone(), l.turn), again = d.gone > 0 && !(d.w === 0 && both.legs === 0), k = { n: landings.length, wave: d.w, phase: 'crosses', t, ...l, gone, eases: !d.dark, ship, broke: undefined, drop: d };
+    const was = d.dark ? null : d.was ?? (host && asItIs(hullPoint(host, POD_LIES[d.seat].at, new Vector3()))), l = was ? off(d.seat, was, of(d)) : lane(start(of(d), 1), of(d)), t = d.dark ? 0 : d.gone * offSeat(l.long), gone = d.dark ? d.gone * l.long : Math.min(l.long, flown(t)), ship = made(l.start.clone(), l.turn), again = d.gone > 0 && !(d.w === 0 && both.legs === 0), k = { n: landings.length, wave: d.w, phase: 'crosses', t, ...l, gone, eases: !d.dark, ship, broke: undefined, drop: d, ...(was && { seat: d.seat }) };
     stands(k);
     ship.dmg.hull = ship.dmg.hullMax * d.hull;
     landings.push(k);

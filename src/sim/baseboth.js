@@ -94,7 +94,7 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }, as = AL
   const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
   function settle(d) {
     const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...as.luck), keys = brokenBy(both, base, loadLeft(d), draw, on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + as.past * guardOf(base, on));
-    const took = as.most[both.size] * through * luck * (as.together ? d.beside / as.together : 1) * Math.max(loadLeft(d), d.hull > 0 ? as.over[both.size] : 0) + (atTower(d) ? as.tower : 0);
+    const took = as.most[both.size] * through * luck * (as.together ? Math.min(1, d.beside / d.alone / as.together) : 1) * Math.max(loadLeft(d), d.hull > 0 ? as.over[both.size] : 0) + (atTower(d) ? as.tower : 0);
     broken.push(...keys);
     lost(keys);
     both.tower = Math.max(0, both.tower - took);
@@ -132,7 +132,7 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }, as = AL
         if (d.at === 'lands' && (d.t += dt) >= as.lands) Object.assign(d, { at: 'down', shield: 0 });
         else if (d.at === 'down') {
           d.went += dt;
-          if (as.together) d.beside = Math.max(d.beside, down);
+          if (as.together) d.beside += down * dt;
           burn(d, dt);
           if ((d.alone += dt) >= as.takes) settle(d);
         }

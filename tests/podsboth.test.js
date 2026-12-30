@@ -191,6 +191,21 @@ test('packs left to the base take the more of the tower the more of them are dow
   assert.ok(two >= 4 && two < 4.2, `two together, each twice what one takes: ${two}`);
 });
 
+test('a pack that is left alone when most of its wave is dead is settled for that, though you looked in while all were down', () => {
+  const taken = (looked) => {
+    const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.full }, { seed: 1, sector: 8 }), before = both.tower;
+    both.rigs = {};
+    for (let i = 0; i < 4; i++) Object.assign(podOut(both, 0, 'waits'), { at: 'down', hull: 0 });
+    const left = () => createGroundAlone(both, { emit() {}, broken: [], withYou: () => [], lost() {} }, podsAlone(both));
+    if (looked) for (let t = 0; t < 1; t += DT) left().step(DT);
+    for (const d of both.drops.slice(1)) d.at = 'gone';
+    const ground = left();
+    for (let t = 0; t < PODS_ALONE.takes + 1; t += DT) ground.step(DT);
+    return before - both.tower;
+  };
+  assert.ok(taken(true) < 1.1 * taken(false), `${taken(true)} beside ${taken(false)}`);
+});
+
 test('below, its flyers come no oftener a wave than on the ground alone: the pilot has time for the soldiers', () => {
   assert.equal(fliersOf('bloom', 8).every, BLOOM_EVERY);
   assert.equal(fliersOf('bloom', 8, true).every, BOTH_EVERY);
@@ -200,7 +215,7 @@ test('below, its flyers come no oftener a wave than on the ground alone: the pil
     fly(sim, 180, { each: (s) => { for (const e of s.baseFight.fliers) seen.add(e.id); } });
     return seen.size;
   };
-  assert.ok(came('both') <= came('ground') + 6, `${came('both')} beside ${came('ground')}`);
+  assert.ok(came('both') <= came('ground'), `${came('both')} beside ${came('ground')}`);
 });
 
 test('no more soldiers are on the ground, or on their way there, than there is room for, however you cross', () => {
@@ -251,6 +266,7 @@ test('and above on the line it left its seat by, wherever it was let go', () => 
     sim = above ? over(over(sim)) : over(sim);
     fly(sim, DT);
     const now = sim.baseFight.landings.find((l) => l.drop?.n === n), hub = sim.crescent.flight.position;
+    assert.equal(now.seat, k.seat, 'still one off a seat, and drawn as it turns over from there');
     if (above) assert.ok(now.ship.flight.position.distanceTo(was) < 25, `${now.ship.flight.position.distanceTo(was)}`);
     else assert.ok(now.start.distanceTo(hub) > 50 && now.push.length() > 0.9, `${now.start.distanceTo(hub)}`);
   }

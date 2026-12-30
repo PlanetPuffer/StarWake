@@ -18,10 +18,10 @@ export const STAYS = 60;
 /** The attack's waves by the clock, in place of a navy's (baseboth.js wavesAt): a siege's five, as on the ground alone, in the time a navy's four take. */
 export const podWavesAt = (size) => ({ first: 0, lasts: size === 'siege' ? 68 : 84, breath: [12, 12] });
 /**
- * A pod left to the base (baseboth.js ALONE, whose rule it is): as many of them come as a navy's dropships and more, and each is so much less. Nothing of theirs stays over the tower. `together`: `most` is what a pack takes with so many whole ones down at once, itself one of them, and the
- * less the fewer there are: the base's guns are shared out among them. So a wave that nobody meets is what breaks a base, and each pod shot, or soldier, is worth more than its own share.
+ * A pod left to the base (baseboth.js ALONE, whose rule it is): as many of them come as a navy's dropships and more, and each is so much less. Nothing of theirs stays over the tower. `together`: `most` is what a pack takes with so many whole ones down, itself one of them, and the
+ * less the fewer there are, taken over all the time that you have left it alone (`beside`, of the record: whole packs times seconds): the base's guns are shared out among them. So a wave that nobody meets is what breaks a base, and each pod shot, or soldier, is worth more than its own share.
  */
-export const PODS_ALONE = Object.freeze({ takes: 40, tower: 1 / 16, together: 4, most: Object.freeze({ assault: 0.18, siege: 0.175 }), over: Object.freeze({ assault: 0, siege: 0 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
+export const PODS_ALONE = Object.freeze({ takes: 40, tower: 1 / 16, together: 4, most: Object.freeze({ assault: 0.22, siege: 0.22 }), over: Object.freeze({ assault: 0, siege: 0 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
 export const podsAlone = ({ pods }) => ({ ...PODS_ALONE, lands: POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + POD_TIME.out * pods.each });
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
