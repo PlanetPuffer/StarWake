@@ -7,6 +7,8 @@ import { THEIRS, YOURS } from '../src/sim/warair.js';
 import { PLACES_OF } from '../src/sim/vehicles.js';
 import { LARGER } from '../src/sim/groundwar.js';
 import { outlineOf } from './vehiclekit.js';
+import { RIVAL_SATS } from '../src/gen/rivalsatplan.js';
+import { satSize } from '../src/sim/rivalsat.js';
 
 /** A pilot's fittings and ship with everything on it at `level`, the gun `primary` and the launchers `secondary` (one, or several by commas): `{ loadout, fleet }`, for `warSim`. */
 export const fitted = (level, { primary = 'pulse', secondary = 'seeker' } = {}) => ({
@@ -15,10 +17,10 @@ export const fitted = (level, { primary = 'pulse', secondary = 'seeker' } = {}) 
 });
 /** Armies that never run out, a squad every nine seconds as there is room, any kind from the first: for what a test asks of a battle under way, whoever wins it. The game's own come in waves (warforces.js). */
 export const ENDLESS = Object.freeze({ yours: [4, 1, 90], theirs: [4, 1, 90], pace: Object.freeze({ lasts: 50, breath: [0, 0], share: 0, apart: 9 }), comesIn: {} });
-/** The battle of `seed` at `sector`, `side` against the other navy, `role` as fronts.js FRONT_PLACES has them; `walker`: a great walker leads theirs (true, or its shape); `forces`: null for the squads and waves the game sends; `ship`: another than a plain Wayfarer (progress.js shipStats). */
-export const warSim = ({ seed = 5, sector = 5, side = 'compact', role = 'push', biome = 'desert', walker = false, forces = ENDLESS, loadout, fleet = {}, ship = null, first = false, hired = null } = {}) => createSim({
+/** (`above`: a satellite of theirs over it, left 'whole', 'spent' or 'broken' (satbelow.js).) The battle of `seed` at `sector`, `side` against the other navy, `role` as fronts.js FRONT_PLACES has them; `walker`: a great walker leads theirs (true, or its shape); `forces`: null for the squads and waves the game sends; `ship`: another than a plain Wayfarer (progress.js shipStats). */
+export const warSim = ({ seed = 5, sector = 5, side = 'compact', role = 'push', biome = 'desert', walker = false, forces = ENDLESS, loadout, fleet = {}, ship = null, first = false, hired = null, above = null } = {}) => createSim({
   seed, ...(loadout && { loadout: { ...DEFAULT_LOADOUT, ...loadout } }), ship: ship ?? shipStats({ ship: 'wayfarer', shipSeed: 0, fleet, mastery: {}, side: hired ? null : side, standing: {} }), surface: { biome },
-  sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0, front: { theirs: (hired ?? side) === 'compact' ? 'hegemony' : 'compact', ...(hired && { hired }), role, walker, forces, first } },
+  sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0, front: { theirs: (hired ?? side) === 'compact' ? 'hegemony' : 'compact', ...(hired && { hired }), role, walker, forces, first }, ...(above && { below: { design: RIVAL_SATS[(hired ?? side) === 'compact' ? 'hegemony' : 'compact'][satSize(sector)].design, state: above } }) },
 });
 
 /** The places the vehicles of army `a` take of its twelve: a heavy one two. */

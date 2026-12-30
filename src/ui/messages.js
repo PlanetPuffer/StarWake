@@ -106,6 +106,17 @@ const ABOVE_SAYS = Object.freeze({
   disarmed: (ev, name) => ['good', `THE ${name}'S ${ev.design === 'vigil' ? 'LENS' : 'BREECH'} IS BROKEN · IT TURNS AWAY`],
   leaves: (ev, name) => (ev.armed === false ? null : ['good', `THE ${name} IS OUT OF SHOTS · IT TURNS AWAY`]), // (its gun broken, that was said)
 });
+/** Their satellite over the ground you are on (satbelow.js), by `what` it does; its shot, as it leaves and lands, is seen and not said. */
+const BELOW_SAYS = Object.freeze({
+  above: () => ['bad', 'THE SATELLITE WE LEFT IS OVERHEAD · IT WILL FIRE DOWN ON US'],
+  dark: () => ['good', 'THEIR SATELLITE HAS NO GUN LEFT TO FIRE DOWN WITH'],
+  falls: () => ['good', 'THEIR SATELLITE IS COMING DOWN · KEEP OUT OF ITS RING'],
+  struck: (ev) => (ev.guns ? ['good', `ITS WRECK TOOK ${ev.guns === 1 ? 'A GUN' : `${ev.guns} GUNS`} OF THEIRS`] : null),
+  marks: (ev) => ['bad', ev.you ? `THEIR SATELLITE MARKS YOU · SHOOT ITS ${ev.side === 'bloom' ? 'SPORE' : 'MARKER'} DOWN OR GET CLEAR` : ev.army ? 'THEIR SATELLITE MARKS OUR VEHICLES · SHOOT ITS MARKER DOWN' : `THEIR SATELLITE MARKS ${ev.name ? ev.name.toUpperCase() : 'A SQUADMATE'}`],
+  lost: () => ['good', 'MARKER DOWN · ITS SHOT IS LOST'],
+  spent: () => ['good', 'THEIR SATELLITE IS OUT OF SHOTS'],
+});
+const belowSays = (ev) => { const said = BELOW_SAYS[ev.what]?.(ev); return said ? { news: news(...said, { key: 'their satellite' }) } : null; };
 /** What goes on in the place of the attack you have just left (baseboth.js), as you come to the other. */
 function crossedSays({ to, vehicles, drops, design, shots, here }) {
   const n = (k, word) => `${k} ${word}${k === 1 ? '' : 'S'}`;
@@ -976,6 +987,7 @@ export function messageFor(ev, sim) {
     case 'satSilenced': return { news: news('good', ev.inTime ? 'ITS DISH IS DOWN · IT NEVER CALLED' : 'ITS DISH IS DOWN · IT CALLS NO MORE', { key: 'their satellite' }) };
     case 'satMends': return { news: news('bad', 'THEIR SATELLITE MENDS THEIR HURT SHIPS') };
     case 'satPart': return { news: news('good', `PART OF THEIR SATELLITE IS GONE · ${ev.left} LEFT`, { key: 'their satellite' }) };
+    case 'satBelow': return belowSays(ev);
     case 'cruiserIn': if (ev.again) return null; // (it was there before you came: baseboth.js)
       if (ev.errand) return { news: news('bad', `A ${ev.design.toUpperCase()} IS HERE · IT WILL FIRE ON CAIRN`, { key: 'cairn cruiser' }) };
       return { news: news('bad', ev.design === 'vigil' ? 'A VIGIL LEADS THEM · ITS LAMPS COVER THEIR SHIPS' : 'A BOMBARD LEADS THEM · KEEP OUT OF ITS LANE') };

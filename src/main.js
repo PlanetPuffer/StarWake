@@ -719,6 +719,12 @@ function route(ev, cleared, arrivals) {
       else if (ev.what === 'fires') audio.broadside(heard(ev.pos, TELL));
       else if (ev.what === 'lands' && !ev.dome) { audio.broadsideHit(heard(ev.pos, TELL)); audio.section(heard(ev.pos, TELL)); }
       break;
+    case 'satBelow': // their satellite over the ground you are on (sim/satbelow.js), as that cruiser's
+      if (ev.what === 'marks') audio.shellWarn(heard(ev.pos, TELL));
+      else if (ev.what === 'fires') audio.broadside(heard(ev.pos, TELL));
+      else if (ev.what === 'lands') { audio.broadsideHit(heard(ev.pos, TELL)); audio.section(heard(ev.pos, TELL)); }
+      else if (ev.what === 'struck') audio.section(heard(ev.pos, FULL));
+      break;
     case 'towerDown': audio.section(heard(ev.pos, FULL)); audio.lost(); break;
     case 'baseBlast': case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
     case 'capitalBreak': audio.capitalBreaks(heard(ev.sections[0].position, FULL)); break; // she comes apart
