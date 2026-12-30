@@ -15,6 +15,8 @@ const DEG = Math.PI / 180;
  * then come on at `speed`, the whole wall turning after its mark at `turns` (radians a second), each firing within `fires` of them; none nearer to them than `stops`. It breaks up with `breaks` down (sooner where few came: with no more than two standing), or `holds` seconds after it drew up.
  */
 export const RIOT = Object.freeze({ least: 6, most: Object.freeze([[1, 7], [8, 9]]), heavy: 0.4, later: 6, gap: 20, forms: 3.5, speed: 62, turns: 0.32, fires: 480, stops: 45, breaks: 3, holds: 18 });
+const ROUND = 340; // how far off her middle line it goes round her
+const LOOKS = 0.3, SEES = 320; // how often it looks for a great piece in its way, and how far on
 /** What rides in it, small ones of the rogues' own: most often darts, now and then strafers. */
 const KINDS = ['dart', 'strafer'];
 /** A riot plate, `wide` and `tall` to each side: hits from within `arc` of its ship's nose lose `takes` of what they do to it, till it has had `hull` (before the sector's scale) and breaks. */
@@ -23,10 +25,10 @@ export const PLATE = Object.freeze({ hull: 26, takes: 0.65, arc: 65 * DEG, wide:
 export const DROPS = 1.4;
 
 /** `mode` rest, opens, comes (out of the hatch and drawing up), stands; `t` seconds into it; `role` what they fly; `who` it is for; `at` its middle and `way` its front;
- * `dropped`, plates off their ships: `{ pos, vel, turn, t, broke }`; the rest: bargehatch.js createWave. */
-export const createLine = () => ({ ...createWave(), mode: 'rest', t: 0, role: KINDS[0], who: null, at: new Vector3(), way: new Vector3(0, 0, -1), dropped: [] });
+ * `led`, the way it is going round something great in its way (looked for again in `look` seconds), or null; `rounding`, how long it has been on its way round her; `dropped`, plates off their ships: `{ pos, vel, turn, t, broke }`; the rest: bargehatch.js createWave. */
+export const createLine = () => ({ ...createWave(), mode: 'rest', t: 0, role: KINDS[0], who: null, at: new Vector3(), way: new Vector3(0, 0, -1), dropped: [], look: 0, led: null, rounding: 0 });
 /** A line is called out for `mark`, `size` of them, in sector `sector`. */
-export const callLine = (line, mark, size, sector, rng) => Object.assign(callOut(line, size), { mode: 'opens', t: 0, who: mark, role: sector >= RIOT.later && rng.next() < RIOT.heavy ? KINDS[1] : KINDS[0] });
+export const callLine = (line, mark, size, sector, rng) => Object.assign(callOut(line, size), { mode: 'opens', t: 0, rounding: 0, led: null, who: mark, role: sector >= RIOT.later && rng.next() < RIOT.heavy ? KINDS[1] : KINDS[0] });
 
 const _q = new Quaternion(), _m = new Matrix4(), ORIGIN = new Vector3(), _a = new Vector3(), _b = new Vector3(), _side = new Vector3(), _face = new Vector3(), UP = new Vector3(0, 1, 0);
 export const plateStands = (ship) => (ship.riot?.plate ?? 0) > 0;
@@ -115,13 +117,23 @@ export function stepRiot(ship, sim, dt, io, { told }) {
   if (flight) {
     _b.copy(flight.position).sub(line.at);
     const far = _b.length(), clear = clearLine(ship, line.at, _side.copy(line.at).addScaledVector(_b, Math.min(1, 260 / Math.max(1, far))), line.size * R.gap / 2);
-    if (!clear) { // out from her, along what is between
+    if (!clear) { // round her, across her beam and no nearer than ROUND, by the side they are on; it does not grow old meanwhile
       _a.copy(line.at).sub(f.position);
       _side.set(0, 0, 1).applyQuaternion(f.quaternion);
-      _a.addScaledVector(_side, -_a.dot(_side)).normalize();
-      _b.normalize().multiplyScalar(0.35).add(_a);
+      const out = _a.addScaledVector(_side, -_a.dot(_side)).length();
+      _a.normalize();
+      _b.normalize().addScaledVector(_side, -_b.dot(_side));
+      _b.addScaledVector(_a, -_b.dot(_a));
+      if (_b.lengthSq() < 0.01) _b.crossVectors(_side, _a); // they are straight behind her
+      _b.normalize().addScaledVector(_a, Math.max(-0.3, Math.min(1.5, (ROUND - out) / 80)));
+      if (line.mode === 'stands' && line.rounding < R.holds) { line.rounding += dt; line.t -= dt; }
     }
-    turnWay(line.way, _b.normalize(), R.turns * dt * (line.mode === 'comes' ? 3 : 1));
+    if ((line.look -= dt) <= 0) { // …and round a great piece of the rogues' space, not through it
+      line.look = LOOKS;
+      line.led = io.round(line.at, _a.copy(_b).normalize(), Math.min(far, SEES), (line.size * R.gap) / 2, line.led);
+    }
+    if (line.led) _b.copy(line.led);
+    turnWay(line.way, _b.normalize(), R.turns * dt * (line.mode === 'comes' || line.led || !clear ? 3 : 1));
     if (line.mode === 'stands' && far > R.stops) line.at.addScaledVector(line.way, R.speed * dt);
   } else if (line.mode === 'stands') line.at.addScaledVector(line.way, R.speed * dt);
   const seen = flight !== null && (who !== sim.player || ai.seen);

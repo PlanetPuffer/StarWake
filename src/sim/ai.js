@@ -32,6 +32,7 @@ import { erraticControls } from './erratic.js';
 import { createDevilfish, devilfish } from './devilfishfight.js';
 import { createGate, gate } from './gatefight.js';
 import { createCourse, roomAlong, stepCourse } from './course.js';
+import { stepAmong } from './wreckcourse.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, createRoll, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
@@ -116,7 +117,8 @@ const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 1
  * The prison barge's: the longest of all, and the widest, round you and past you (see course.js and bargefight.js). Her legs end well
  * past her own length off you, or her prows would come round through you. And how she flies while she turns her bow in on you.
  */
-const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 860, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 220, wide: 250, deck: Object.freeze([250, 160, 500]) });
+const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 860, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 220, wide: 250, deck: Object.freeze([250, 160, 500]),
+  among: Object.freeze({ long: 566, wide: 264, over: 320, under: 190, berth: 40, comes: 80 }) }); // (her hull's own sizes: bargelayout.js; the hanging drum lowest, her masts highest)
 const BARGE_TURN_IN = Object.freeze({ speed: 14, heel: 0.05 });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
@@ -953,6 +955,7 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES, round = ship.radi
   for (const o of also) push(ship, o, out, round);
   const low = Math.min(pos.y, pos.y + vel.y * LOOKAHEAD) - (ship.radius + AVOID_MARGIN) * SQRT3;
   for (const cap of sim.solidHulls) if (!(low > cap.roof)) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
+  if (ship.carrier !== undefined && sim.boss?.role === 'barge' && ship.carrier === sim.boss.id) hullAvoidance(ship, sim.boss, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // one of her own waves, off a hull a kilometre long
   const hauler = sim.gangs?.inWay(ship); // the rogues' (see roguegangs.js)
   if (hauler) hullAvoidance(ship, hauler, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out);
   return out;
@@ -1888,7 +1891,8 @@ function uprightHelm(ship, sim, dir, params, heel) {
 /** A great ship flies a course (see course.js): its role's, or `spec`'s. */
 function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
   const { flight } = ROLE_STATS[ship.role], c = ship.ai.course, t = target(sim);
-  stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
+  if (spec.among && sim.greatPieces?.length > 0) stepAmong(c, ship, t.position, t.velocity, spec, flight, sim, dt);
+  else stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
   const helm = spec.about ? uprightHelm(ship, sim, c.dir, flight, spec.heel) : steer(ship, sim, c.dir, 0.5);
   return { ...helm, throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
 }

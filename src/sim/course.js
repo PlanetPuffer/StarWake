@@ -7,7 +7,7 @@
 // in the turn between (its top speed is kept for catching up); `swing`, the room its turn asks of a body, for a great
 // ship that turns wider than most; `wide`, half its beam, for a ship far longer than it is wide, whose room is then
 // asked at its bow, middle and stern (and between, see HULL) instead of of a ball round it all; `slow`, the speed it turns at where no way has room at `turn`; `deck`, how wide, high and long the room over its deck is, for one so big that a
-// player flies low over it (see aboard). Pure but for the ship's own `ai.course`: ai.js steers by
+// player flies low over it (see aboard). Among the great pieces of a dead fleet one flies by wreckcourse.js instead. Pure but for the ship's own `ai.course`: ai.js steers by
 // its `dir` and `speed`. With `about`, a leg flown out it comes about (see begin), turning about the upright and
 // heeling `heel` radians into the turn (flight.js uprightTo).
 import { Quaternion, Vector3 } from 'three';
@@ -15,17 +15,17 @@ import { createFlightState, forwardOf, stepFlight, throttleFor, uprightTo } from
 
 const ONTO = (20 * Math.PI) / 180;   // its nose this near the leg, its engines open: it is on the straight…
 const OFF = (30 * Math.PI) / 180;    // …until it is this far off it
-const CORNER = 90;     // a leg ends this short of its point, so the turn swings through it…
+export const CORNER = 90;     // a leg ends this short of its point, so the turn swings through it…
 const EASE = 90;       // …and the engines ease this long before that
 export const BEHIND = 200;    // the player this much farther off than a leg ends: it makes its top speed after them
 const CLIMB = Math.tan((15 * Math.PI) / 180); // it climbs or dives no steeper than this to the player's level: a great ship does not dive
-const BERTH = 90;      // it passes no nearer the player than this past its own side…
+export const BERTH = 90;      // it passes no nearer the player than this past its own side…
 const YIELD = 5;       // …and with no way that has room, being short of that counts this many times being short of any other: it crowds them last
 const SWING = 100;     // …nor a body's harm than this: the turn's room, unless its spec's `swing` asks more
 const EDGE = 120;      // a leg ends this far inside the arena
 const OVERRUN = 250;   // …and leaves all that room this far straight on past its end too: the turn off it swings as wide
 const HULL = 200;      // a ship far longer than it is wide is asked at its bow, middle and stern, and at no more than this between them: it hides nobody beside it
-const REST = 3;        // s it keeps a leg the player has come into the way of before it looks for another
+export const REST = 3;        // s it keeps a leg the player has come into the way of before it looks for another
 const WAYS = [1, 0.7, 1.35, 0.4, 1.7]; // shares of `round` tried, the first with room each way taken…
 const REACHES = [1];                   // …at these shares of `reach` from the player:
 const REACHES_ABOUT = [1, 1.3];        // a ship that comes about, with no way that has room there, looks farther out before it crowds anyone
@@ -51,7 +51,7 @@ export const createCourse = () => ({
 });
 
 /** The way from `at` to `to`, into `out` and of length 1, climbing or diving no steeper than CLIMB; returns how far on the level. */
-function toward(at, to, out) {
+export function toward(at, to, out) {
   out.copy(to).sub(at);
   const far = Math.hypot(out.x, out.z);
   out.y = Math.min(CLIMB * far, Math.max(-CLIMB * far, out.y));
@@ -60,7 +60,7 @@ function toward(at, to, out) {
 }
 
 /** How near the segment from `a` to `b` passes `p`. */
-function passes(a, b, p) {
+export function passes(a, b, p) {
   _v.copy(b).sub(a);
   const t = Math.min(1, Math.max(0, _w.copy(p).sub(a).dot(_v) / Math.max(1e-9, _v.lengthSq())));
   return _v.multiplyScalar(t).add(a).distanceTo(p);
@@ -70,7 +70,7 @@ function passes(a, b, p) {
  * `course`'s straight and speed for a ship at `at`, its nose along `nose`, `far` on the level short of its leg's end,
  * the player at `mark` (null: none to make after).
  */
-function pace(course, spec, at, nose, mark, far) {
+export function pace(course, spec, at, nose, mark, far) {
   const off = nose.angleTo(course.dir);
   course.run = off < (course.run ? OFF : ONTO);
   course.turning = spec.about ? Math.min(1, off / OFF) : 0;
@@ -185,7 +185,7 @@ function level(v, ship) {
 }
 
 /** The side of a leg flown `way` (level) that the player is on, `back` being the way from them to where it starts: 1 its right, -1 its left. */
-const sideOfLeg = (way, back) => (back.x * way.z - back.z * way.x >= 0 ? 1 : -1);
+export const sideOfLeg = (way, back) => (back.x * way.z - back.z * way.x >= 0 ? 1 : -1);
 
 /**
  * Begin a leg round the player at `mark`, flying at `going`: on the way it heads, or the way that passes them, `round`
