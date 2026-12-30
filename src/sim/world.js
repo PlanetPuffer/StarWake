@@ -1143,7 +1143,7 @@ export function createSim({
     made.withYou = undefined; made.firstFor = undefined; made.pressShy = undefined;
     // Who comes for your base: its dropships and vehicles, and its raiders (dropships.js, basevehicles.js, baseraiders.js, baseroster.js):
     made.ofLanding = undefined; made.landing = undefined; made.lander = undefined; made.toldLeft = undefined; made.bound = undefined;
-    made.presses = undefined; made.spire = undefined; made.atTower = undefined; made.owed = undefined; made.raids = undefined; made.fromBelow = undefined; made.escorting = undefined;
+    made.presses = undefined; made.spire = undefined; made.atTower = undefined; made.owed = undefined; made.raids = undefined; made.fromBelow = undefined; made.escorting = undefined; made.escortMade = undefined;
     // Whoever fights a battle on the ground (groundwar.js, warair.js, warsquads.js):
     made.byShare = undefined; made.struckHull = undefined; made.gunBox = undefined; made.crew = undefined; made.lasting = undefined; made.mouth = undefined;
     made.flank = undefined; made.lot = undefined; made.loose = undefined; made.stungBy = undefined; made.stungAt = undefined;

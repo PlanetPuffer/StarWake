@@ -98,14 +98,14 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
     },
     /** Whether a group that is to go for a place far off has been told of and is still to come. */
     get pending() { return away !== null; },
-    /** …and the next lot is so much nearer. */
-    next(dt) {
+    /** …and the next lot is so much nearer; none for whoever flies while `waits`, for an escort comes first. */
+    next(dt, waits = false) {
       gap -= dt;
       if (!next && !away && due === 0 && gap <= tell) away = far();
       tellOf(gap);
       if (gap > 0) return;
-      if (rest > 0 && due === 0 && !away) rest -= dt;
-      else send();
+      if (due > 0 || away || (rest <= 0 && !waits)) send();
+      else rest -= dt;
     },
     /** None comes for `wait` s yet, and what was left of the time till the next runs on after. */
     hold(wait) { tellOf(wait + Math.max(0, gap)); },

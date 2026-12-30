@@ -11,7 +11,7 @@ import { BY_CLOCK, beaconsKept, bothWaves, baseNow, crossAlone, crossing, ground
 import { ABOVE_WORTH, DROPS_MOST, SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, shieldsAmong, wavesOf } from './baseattack.js';
 import { BASE_FIRE, MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
 import { asRaider } from './baseraiders.js';
-import { createEscorts, createRoster } from './baseroster.js';
+import { asEscort, createEscorts, createRoster } from './baseroster.js';
 import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
 import { SPIRE_SPAN, createBaseStands } from './basestands.js';
 import { SOONER, createBasePosts } from './baseposts.js';
@@ -49,7 +49,7 @@ const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; t
  * `reach`: a shot brings one down, as a siege gun's. With a trade port that has a level to lose, so many of them (`port`, a share) go for that first. Then they fight as the others do; one that you hit turns on you a while (see ai.js).
  */
 export const RAIDS = Object.freeze({
-  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => Math.max(12, s), port: 0.25,
+  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => (s < 7 ? 7 : Math.max(12, s)), port: 0.25,
   bomb: { reach: 300, every: 4, damage: 60, blast: 20, flies: 2.2, lob: 8 },
 });
 const COVER = 380;                     // units: your guns this near a landing ground count as in reach of it, so that a wave's later dropships come where few are
@@ -84,14 +84,14 @@ export function createTelling({ emit, base, broken, towerShare }) {
     emit({ type: 'towerWarn', share: WARNED[warned - 1] });
   };
 }
-/** `raiders` (baseboth.js raiderKept) come after you out of the clouds: from behind you and over you, one by one; `fit(e)` makes one from above as they are there. */
+/** `raiders` (baseboth.js raiderKept) come after you out of the clouds: from behind you and over you, one by one; `fit(e, r)` makes one of those as it was. */
 export function comeAfter(sim, fly, raiders, fit = null) {
   const { position: p, quaternion: q } = sim.player.flight, up = new Vector3(0, 1, 0).applyQuaternion(q), out = [];
   raiders.forEach((r, i) => {
     const from = new Vector3((i % 2 ? 1 : -1) * (30 + 24 * i), 0, 420).applyQuaternion(q).addScaledVector(up, 60).add(p), [e] = fly(r.role, 1, { from, to: p.clone() });
     if (!e) return;
-    e.fromBelow = !r.above;
-    if (r.above) fit?.(e);
+    Object.assign(e, { fromBelow: !r.above, escortMade: r.escort });
+    fit?.(e, r);
     raiderAgain(e, r);
     out.push(e);
   });
@@ -240,7 +240,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     return null;
   }
   // Its ships, by the lot (see groundfliers.js): the raids at the base itself, each its share of the shells, and the rest, who come for you.
-  const roster = createRoster({ rng: rng.fork('roster'), mix, raids: RAIDS.roles, from: both?.roster });
+  const roster = createRoster({ rng: rng.fork('roster'), mix, raids: RAIDS.roles, few: raids < 2, from: both?.roster });
   const lots = createFlierLots({
     roster, from: both?.owed, sim, rng, mix, most: FLIERS_MOST, first: both?.legs ? as.fliers[0] : FLIERS_FIRST, every: as.fliers, fly: world.fly, lob: world.arms.lob,
     came: (ships, _raid, far) => { if (far) posts.came(ships); },
@@ -250,7 +250,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     raid: { roles: RAIDS.roles, load: RAIDS.load(sector) / RAIDS.groups(sector), bomb: RAIDS.bomb, aim: aimRaid, port: () => atPort.chance(RAIDS.port), hidden: (to) => to.stand?.kind !== 'tower' && inSmoke(sim.smoke, to.flight.position) },
   }), { fliers } = lots;
   if (!both?.owed) lots.owe(raids);
-  const escorts = createEscorts({ roster, lots, fly: world.fly, most: FLIERS_MOST, size: (w) => list[w].length, from: both?.escorted, told: (roles) => emit({ type: 'dropEscort', roles }) });
+  const escorts = createEscorts({ roster, lots, fly: world.fly, most: FLIERS_MOST, size: (w) => list[w].length, power: () => sim.difficulty.damage, from: both?.escorted, told: (roles) => emit({ type: 'dropEscort', roles }) });
   /** The dropships on their glide, for their escorts. */
   const gliding = () => landings.filter((k) => k.phase === 'glide' && k.ship.alive).map((k) => ({ ship: k.ship, gone: k.t / GLIDE_TIME, wave: k.drop?.w ?? k.wave, i: k.drop?.i ?? k.i }));
   /** What still drives, as so many vehicles: a stalker is a whole squad's worth. */
@@ -293,7 +293,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   /** The raiders that fought you above come after you. */
   function followed(dt) {
     if (both.raiders.length === 0 || (follow -= dt) > 0) return;
-    lots.join(comeAfter(sim, world.fly, both.raiders.splice(0), asRaider));
+    lots.join(comeAfter(sim, world.fly, both.raiders.splice(0), (e, { above, escort }) => { if (above) asRaider(e); else if (escort) asEscort(e, sim.difficulty.damage); }));
   }
   /** What has broken of what stands is let go of, a section of wall with the gun on it; `felled` once the tower is among it. */
   function lettingGo() {
@@ -481,7 +481,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       }
       if (both?.raiders.length) return; // (nobody new before those that come after you)
       if (waves.breath && !as.always && !lots.pending) lots.hold(waves.next);
-      else lots.next(dt);
+      else lots.next(dt, !waves.breath && escorts.due(waves.wave));
     },
   };
 }
