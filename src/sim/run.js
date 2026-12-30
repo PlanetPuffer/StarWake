@@ -455,6 +455,8 @@ const CREATURES = {
 const ROGUE_MIX = Object.freeze([['dart', 0.3], ['strafer', 0.3], ['gunboat', 0.4]]);
 const ROGUE_WEIGHT = 1.25;
 export const ROGUE_CAP = Object.freeze({ gunboat: 2 });
+const WATCH_ODDS = 0;
+const WATCH_SIZE = 4;
 
 /** Past CURVE_TOP a sector's mix carries its rise: the creatures' shares grow this much of themselves a sector… */
 const CREATURE_STEP = 0.05;
@@ -846,6 +848,9 @@ export function planWaves(rng, s, environment = null, {
     const groups = planWave(rng, roles, elite ? Math.round(ELITE_SHARE * sizes[w]) : sizes[w], bloom ? 'skimmer' : 'dart', shoals, environment === 'rogue' ? ROGUE_CAP : WAVE_CAP);
     const clumped = bloom ? groups.map((g, i) => (i > 0 && clumps.chance(CLUMP_ODDS) ? { ...g, clump: true } : g)) : groups;
     waves.push(elite ? clumped.map((g) => ({ ...g, elite: true })) : clumped);
+  }
+  if (environment === 'rogue' && total > 1 && rng.fork('watch').chance(WATCH_ODDS)) {
+    waves[total / 2 - 1].unshift({ role: 'gunboat', count: WATCH_SIZE, watch: true });
   }
   if (twist === 'bounty' && total > 0) {
     const role = ACE_ROLES.find((r) => roles.some(([m, p]) => m === r && p > 0));
