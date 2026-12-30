@@ -14,9 +14,9 @@ const middle = () => {
   if (all.length) last.copy(all.reduce((sum, b) => sum.add(b.ship.flight.position), v(0, 0, 0)).divideScalar(all.length));
   return last;
 };
-const raid = (kind) => {
+const raid = (kind, seed = 4242) => {
   inShip('wayfarer', { side: 'compact', secondaries: ['seeker'] });
-  attackBase({ size: 'raid', by: 'bloom', kind, n: 8 });
+  attackBase({ size: 'raid', by: 'bloom', kind, n: 8, seed });
   if (kind === 'ground') hour(12);
   sw.input.fire = false; sw.input.secondary = false;
 };
@@ -45,7 +45,7 @@ function hang() {
 
 export const SCENES = {
   lanes: {
-    seconds: 9, cut: true, rigid: true, fov: 55,
+    seconds: 8, cut: true, rigid: true, fov: 55,
     set: () => {
       raid('space');
       until(() => crossing().length >= 2 && crossing()[0].gone > 0.3 * crossing()[0].long, 120);
@@ -86,7 +86,7 @@ export const SCENES = {
     at: () => last.clone(),
   },
   through: {
-    seconds: 11, cut: true, rigid: true, fov: 50,
+    seconds: 10, cut: true, rigid: true, fov: 50,
     set: () => {
       raid('space');
       until(() => fight.landings.filter((k) => k.phase === 'past').length >= 1 && crossing().length && crossing()[0].gone > 0.8 * crossing()[0].long, 200);
@@ -105,7 +105,7 @@ export const SCENES = {
     at: () => last.clone(),
   },
   flyers: {
-    seconds: 9, cut: true, rigid: true, fov: 46,
+    seconds: 8, cut: true, rigid: true, fov: 46,
     set: () => {
       raid('ground'); keep();
       until(() => { pack = fight.packs[0]; for (const b of living()) if (b.ship.dmg.hull < b.ship.dmg.hullMax) b.ship.dmg.hull = b.ship.dmg.hullMax; return pack && pack.all && living().some((b) => b.on?.job); }, 200);
@@ -130,15 +130,20 @@ export const SCENES = {
   striker: {
     seconds: 9, cut: true, rigid: true, fov: 46,
     set: () => {
-      raid('ground'); keep();
-      // One sent at the guns: of a raid's jobs, the Bloom's even ones.
-      const after = (e) => e.alive && e.raid && !e.raid.far && e.raid.job % 2 === 0 && e.role === 'striker';
-      until(() => fight.fliers.some(after), 300);
-      mark = fight.fliers.find(after);
+      // One sent at the guns (of a raid's jobs, the Bloom's even ones) that is a striker: which comes first is the seed's.
+      const after = (e) => e.alive && e.raid && !e.raid.far && e.raid.job % 2 === 0;
+      for (let seed = 4242; ; seed++) {
+        raid('ground', seed); keep();
+        until(() => fight.fliers.some(after), 200);
+        mark = fight.fliers.find((e) => after(e) && e.role === 'striker');
+        if (mark) break;
+        if (seed > 4260) throw new Error('no striker sent at the guns');
+      }
       tough(mark, 30);
-      const guns = fight.guns.guns.map((g) => g.ship).filter((s) => s.alive);
-      gun = guns.reduce((a, b) => (a.flight.position.distanceTo(mark.flight.position) < b.flight.position.distanceTo(mark.flight.position) ? a : b));
-      until(() => mark.flight.position.distanceTo(gun.flight.position) < 150, 40);
+      // As it comes into its shot's reach of the gun nearest it.
+      const near = () => fight.guns.guns.map((g) => g.ship).filter((g) => g.alive).reduce((a, b) => (a.flight.position.distanceTo(mark.flight.position) < b.flight.position.distanceTo(mark.flight.position) ? a : b));
+      until(() => near().flight.position.distanceTo(mark.flight.position) < 230, 60);
+      gun = near();
       say('A striker goes for your guns');
     },
     fly: () => { f.position.set(-500, 700, 900); sw.input.fire = false; },
