@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { FLYER_ROLES, GUNNER, SHUTTER, STRIKER, gunnerTurn, thrownWay } from '../src/sim/bloomflyers.js';
+import { PRIMARY_IDS } from '../src/sim/arsenal.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
 /** A quiet arena, you in the middle of it with a deep hull and no shield; at `at` (-z ahead of you) one of `role`, facing you. */
-function meets(role, at = [0, 0, -220], options = {}) {
-  const sim = arena({}, {}, 5, options);
+function meets(role, at = [0, 0, -220], loadout = {}) {
+  const sim = arena(loadout);
   sim.invincible = false;
   Object.assign(sim.player.dmg, { hull: 1e4, hullMax: 1e4, shield: 0, shieldMax: 0 });
   sim.player.flight.position.set(0, 0, 0);
@@ -32,6 +33,7 @@ function go(sim, seconds, { until = () => false, each = () => {} } = {}) {
 }
 const has = (type) => (evs) => evs.some((ev) => ev.type === type);
 const still = (sim) => () => { sim.player.flight.velocity.set(0, 0, 0); sim.player.flight.position.set(0, 0, 0); };
+const times = []; // what each took, for a run by hand (console.log(times))
 const lost = (sim) => 1e4 - sim.player.dmg.hull;
 
 test('each is tougher than a frigate and less so than a gunboat, and the Bloom\'s', () => {
@@ -126,7 +128,7 @@ const shoot = (sim, e, amount, way) => {
   sim.projectiles.spawn({ pos: e.flight.position.clone().addScaledVector(v, -0.03), vel: v, damage: amount, owner: 'player', life: 0.2, radius: 0.5, source: sim.player.id });
 };
 
-test('shut, a shutter takes half of what strikes it from ahead and all of what comes from behind', () => {
+test('shut, a shutter takes little of a first gun\'s shot from ahead and all of what comes from behind', () => {
   for (const [way, share] of [[[0, 0, 1], SHUTTER.lets], [[0, 0, -1], 1]]) {
     const { sim, e } = meets('shutter', [0, 0, -200]), was = e.dmg.hull;
     shoot(sim, e, 10, way);
@@ -138,7 +140,7 @@ test('shut, a shutter takes half of what strikes it from ahead and all of what c
 
 test('full, it opens with a warning, throws it back at whoever filled it, and its bare eye takes double', () => {
   const { sim, e } = meets('shutter', [0, 0, -130]), cues = [];
-  for (let i = 0; i < 12 && e.ai.mode === 'shut'; i++) { shoot(sim, e, 10, [0, 0, 1]); cues.push(...go(sim, 0.08, { each: still(sim) })); }
+  for (let i = 0; i < 16 && e.ai.mode === 'shut'; i++) { shoot(sim, e, 10, [0, 0, 1]); cues.push(...go(sim, 0.08, { each: still(sim) })); }
   assert.equal(e.ai.mode, 'opens');
   assert.ok(has('shutterOpens')(cues));
   const was = e.dmg.hull;
@@ -159,7 +161,7 @@ test('held fire, what a shutter gathered fades and it throws nothing', () => {
   shoot(sim, e, 20, [0, 0, 1]);
   go(sim, 0.1, { each: still(sim) });
   assert.ok(e.ai.load > 0.2);
-  assert.ok(!has('shutterOpens')(go(sim, SHUTTER.calm + SHUTTER.fades, { each: still(sim) })));
+  assert.ok(!has('shutterOpens')(go(sim, SHUTTER.calm + SHUTTER.fades, { each: still(sim) })), 'nobody of its side is near to load it');
   assert.equal(e.ai.load, 0);
 });
 
@@ -198,4 +200,63 @@ test('each turns on a wingman that hurts it, though you are nearer', () => {
     go(sim, 5, { each: () => { still(sim)(); w.flight.position.set(80, 0, -120); w.flight.velocity.set(0, 0, 0); other.flight.position.set(0, 0, 400); e.harm = new Map([[w.id, { amount: 50, at: sim.time }]]); if (e.ai.mode === 'rest' && role === 'striker') e.ai.timer = 3; } });
     assert.equal(e.ai.quarry?.id, w.id, `${role}: you ${sim.player.id}, them ${w.id} ${e.flight.position.toArray().map(Math.round)}`);
   }
+});
+
+test('a missile hurts a shut shutter well, and still fills it by its full weight', () => {
+  const { sim, e } = meets('shutter', [0, 0, -150]), was = e.dmg.hull;
+  sim.ordnance.spawn({ kind: 'missile', pos: e.flight.position.clone().add(new Vector3(0, 0, 12)), vel: new Vector3(0, 0, -200), damage: 20, owner: 'player', life: 1, turnRate: 0, speed: 200, targetId: e.id, source: sim.player.id });
+  go(sim, 0.2, { each: still(sim) });
+  assert.ok(Math.abs(was - e.dmg.hull - 20 * SHUTTER.letsHeavy) < 1e-6, `${was - e.dmg.hull}`);
+  assert.ok(Math.abs(e.ai.load - 20 / (SHUTTER.full * e.dmg.hullMax)) < 1e-6, `${e.ai.load}`);
+});
+
+test('hold your fire and a gunner loads its shutter: it breaks off for a run at a time, hurts it not at all, and you are shot at', () => {
+  const { sim, e } = meets('shutter', [0, 0, -140]), g = sim.spawnEnemy('gunner', new Vector3(20, 0, -200)), was = e.dmg.hull, loads = [];
+  let runs = 0, feeding = false, at = 0;
+  const evs = go(sim, 30, { until: has('throwBack'), each: () => { still(sim)(); at += DT; const now = Boolean(g.ai.feeds); if (now && !feeding) runs++; feeding = now; loads.push(e.ai.load); } });
+  assert.ok(has('throwBack')(evs), `it holds ${e.ai.load}`);
+  assert.ok(at > 9 && at < 13.5, `${at.toFixed(1)} s`);
+  assert.ok(runs >= 2, `${runs} runs`);
+  assert.equal(e.dmg.hull, was);
+  assert.ok(evs.filter((ev) => ev.type === 'shutterFed').length > 20);
+  assert.ok(evs.filter((ev) => ev.type === 'shutterFills').length >= 2, 'it is told in steps');
+  assert.equal(e.ai.quarry ?? sim.player, sim.player);
+});
+
+// Any first gun, and any ship, beats each of them: no way of playing is forced. A plain pilot: it flies to where the thing is bare, and shoots.
+for (const role of FLYER_ROLES) test(`each first gun alone brings down a ${role} in good time`, () => {
+  for (const id of PRIMARY_IDS) {
+    const { sim, e } = meets(role, [0, 0, -160], { primary: { id, level: 1 } });
+    let t = 0;
+    const p = sim.player.flight, nose = new Vector3(), m = new Matrix4(), up = new Vector3(0, 1, 0);
+    for (; t < 60 && e.alive; t += DT) { // round its side, 90 off, always moving, the trigger held
+      const a = 0.5 * t;
+      p.position.copy(e.flight.position).add(new Vector3(Math.sin(a) * 90, 20, Math.cos(a) * 90));
+      p.velocity.set(0, 0, 0);
+      p.quaternion.setFromRotationMatrix(m.lookAt(p.position, e.flight.position, up));
+      sim.step(DT, controls(sim, { fire: true }));
+      sim.drainEvents();
+    }
+    times.push(`${role} ${id} ${t.toFixed(1)}`);
+    assert.ok(!e.alive, `${id}: still ${Math.round(e.dmg.hull)} of its hull after ${t.toFixed(0)} s`);
+    assert.ok(t < 30, `${id}: ${t.toFixed(0)} s`);
+  }
+});
+
+test('with no gunner, another of its side with a gun loads it; with the feeder dead, nobody does', () => {
+  const { sim, e } = meets('shutter', [0, 0, -140]), s = sim.spawnEnemy('skimmer', new Vector3(0, 0, -220));
+  const hold = () => { still(sim)(); s.flight.position.set(0, 0, -220); s.flight.velocity.set(0, 0, 0); s.flight.quaternion.set(0, 1, 0, 0); };
+  go(sim, 9, { each: hold });
+  assert.ok(e.ai.load > 0.2, `${e.ai.load}`);
+  s.alive = false;
+  go(sim, SHUTTER.calm + SHUTTER.fades + 1, { each: still(sim) });
+  assert.equal(e.ai.load, 0);
+});
+
+test('a throw does you no more than so many of its bolts, however close and whatever filled it', () => {
+  const { sim, e } = meets('shutter', [0, 0, -25]);
+  e.ai.load = 1;
+  assert.ok(has('throwBack')(go(sim, 3, { until: has('throwBack'), each: still(sim) })));
+  go(sim, 1, { each: still(sim) });
+  assert.ok(lost(sim) > 0 && lost(sim) <= SHUTTER.most * SHUTTER.damage * 1.01 * sim.difficulty.damage, `${lost(sim)}`);
 });

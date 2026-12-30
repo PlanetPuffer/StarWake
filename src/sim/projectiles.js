@@ -16,6 +16,8 @@ export function createProjectiles(max = 400) {
     clearOf: null, // the capital hull its whole flight is known to miss (its own, fired clear of it): not tested again
     burst: 0,     // a shell bursts this far short of a ship it would pass (0: it must strike); walls still stop its `radius`
     near: 0,      // a striker's shot (bloomflyers.js) goes off within this of whoever it passes, where it passes them nearest (0: it must strike)
+    feeds: -1,    // the shutter (its id) this shot of its own side's is fired into, to load it…
+    fill: 0,      // …by this share (bloomflyers.js)
     kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun), arc (Arc caster), ricochet (Ricochet gun), barb (a barbshell's), thorn (the Crescent's), acidbolt or acidslug (a Grafter's stolen guns')
     pierce: 1,    // ships it may still hit before it stops
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
@@ -81,7 +83,7 @@ export function createProjectiles(max = 400) {
     max,
     activeCount: 0,
     strikes,
-    spawn({ pos, vel, damage, owner, life, radius, clings = 0, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, near = 0, clearOf = null, taper = null, muzzle = 0, twin = -1, fall = 0, falls = false, star = false, bundle = null, violet = false }) {
+    spawn({ pos, vel, damage, owner, life, radius, clings = 0, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, near = 0, feeds = -1, fill = 0, clearOf = null, taper = null, muzzle = 0, twin = -1, fall = 0, falls = false, star = false, bundle = null, violet = false }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -104,6 +106,8 @@ export function createProjectiles(max = 400) {
       s.radius = radius;
       s.burst = burst;
       s.near = near;
+      s.feeds = feeds;
+      s.fill = fill;
       s.clearOf = clearOf;
       s.kind = kind;
       s.pierce = pierce;
