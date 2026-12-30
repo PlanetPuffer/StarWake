@@ -66,9 +66,9 @@ void main() {
   // The wet sand and the pools have the sky in them.
   vec3 back = reflect(eye, normalize(face + vec3(0.02 * (fine - 0.45), 0.0, 0.02 * (mid - 0.45))));
   back.y = abs(back.y);
-  lit += max(pool, wet * 0.72) * (0.03 + 0.97 * pow(1.0 - max(dot(-eye, face), 0.0), 4.0)) * textureLod(uSky, back, 3.0 * (1.0 - pool)).rgb * openAt(vAt + face * 9.0);
+  lit += max(pool, wet * 0.72) * (0.03 + 0.97 * pow(1.0 - clamp(dot(-eye, face), 0.0, 1.0), 4.0)) * textureLod(uSky, back, 3.0 * (1.0 - pool)).rgb * openAt(vAt + face * 9.0);
   lit = held(hazed(lit, vAt));
-  if (hot > 0.0) lit += hot * vec3(1.0, 0.2, 0.03) * (0.1 + 1.5 * pow(1.0 - abs(2.0 * fbmAt(vec3(vAt.xz * 0.075, uTime * 0.02), 0.0) - 1.0), 5.0));
+  if (hot > 0.0) lit += hot * vec3(1.0, 0.2, 0.03) * (0.1 + 1.5 * pow(max(1.0 - abs(2.0 * fbmAt(vec3(vAt.xz * 0.075, uTime * 0.02), 0.0) - 1.0), 0.0), 5.0));
   gl_FragColor = vec4(lit, 1.0);
 ${OUT}
 }`;
@@ -90,7 +90,7 @@ void main() {
   back.y = abs(back.y) + 0.02;
   back = normalize(back);
   vec3 lit = lightOn(paint, sunny * uSunWay.y, vAt, vec3(0.0, 1.0, 0.0));
-  lit += (0.02 + 0.98 * pow(1.0 - max(dot(-eye, n), 0.0), 5.0)) * 0.75 * textureLod(uSky, back, 1.5).rgb;
+  lit += (0.02 + 0.98 * pow(1.0 - clamp(dot(-eye, n), 0.0, 1.0), 5.0)) * 0.75 * textureLod(uSky, back, 1.5).rgb;
   gl_FragColor = vec4(held(hazed(lit, vAt)) + vec3(1.0, 0.64, 0.4) * 1.3 * sunny * pow(max(dot(back, uSunWay), 0.0), 420.0), 1.0);
 ${OUT}
 }`;

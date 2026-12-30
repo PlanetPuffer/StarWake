@@ -18,7 +18,7 @@ const vec3 SUN = ${glsl(SUN_TONE)}, OVER = vec3(0.46, 0.53, 0.8), UNDER = vec3(0
 vec3 hazed(vec3 lit, vec3 at) {
   vec3 d = at - cameraPosition;
   float l = length(d);
-  return mix(lit, mix(${glsl(AIR)}, vec3(1.15, 0.66, 0.56), pow(0.5 + 0.5 * dot(d / max(l, 1e-3), uSunWay), 3.0)), 1.0 - exp(-l / 15000.0));
+  return mix(lit, mix(${glsl(AIR)}, vec3(1.15, 0.66, 0.56), pow(max(0.5 + 0.5 * dot(d / max(l, 1e-3), uSunWay), 0.0), 3.0)), 1.0 - exp(-l / 15000.0));
 }
 float openAt(vec3 at) { return 1.0 - textureLod(uShut, (at - uShutLow) / uShutSize, 0.0).r; }
 vec3 lightOn(vec3 paint, float sunny, vec3 at, vec3 face) { return paint * (SUN * sunny + mix(UNDER, OVER, 0.5 + 0.5 * face.y) * openAt(at + face * 9.0)); }`;

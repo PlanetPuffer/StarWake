@@ -23,9 +23,10 @@ float cloudAt(vec3 p) {
 }
 void main() {
   vec3 d = normalize(vDir);
-  float up = max(d.y, 0.0), sun = max(dot(d, uSunWay), 0.0);
+  float up = max(d.y, 0.0);
+  float toSun = max(dot(d, uSunWay), 0.0);
   vec3 edge = mix(EDGE * vec3(0.68, 0.76, 1.3), EDGE, smoothstep(-0.7, 0.8, dot(normalize(d.xz + 1e-5), normalize(uSunWay.xz))));
-  vec3 c = mix(mix(edge, MID, 1.0 - exp(-up * 4.8)), HIGH, 1.0 - exp(-up * 1.9)) + GLOW * (0.3 * pow(sun, 5.0) + 0.45 * pow(sun, 50.0));
+  vec3 c = mix(mix(edge, MID, 1.0 - exp(-up * 4.8)), HIGH, 1.0 - exp(-up * 1.9)) + GLOW * (0.3 * pow(toSun, 5.0) + 0.45 * pow(toSun, 50.0));
   if (d.y > 0.012) {
     float bend = d.y + 0.03, a = FOOT / bend, b = min((FOOT + TALL) / bend, a + 14000.0), s = (b - a) / float(STEPS), left = 1.0, jog = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
     vec3 got = vec3(0.0);
@@ -59,8 +60,8 @@ void main() {
     vec3 n = normalize(e - uMoon * sqrt(1.0 - r * r));
     moon = 1.25 * (0.62 + 0.5 * fbmAt(n * 3.0 + 4.0, 0.0) - 0.25 * smoothstep(0.42, 0.6, fbmAt(n * 1.6 + 9.0, 0.0))) * smoothstep(-0.1, 0.7, dot(n, normalize(uSunWay + vec3(0.0, 0.25, 0.5)))) * smoothstep(1.0, 0.985, r);
   }
-  float s = max(dot(d, uSunWay), 0.0);
-  c = mix(held(c), vec3(0.68, 0.67, 0.7), min(moon, 1.0)) + vec3(1.0, 0.72, 0.46) * (12.0 * smoothstep(0.99972, 0.99982, s) + 0.5 * pow(s, 420.0));
+  float facing = max(dot(d, uSunWay), 0.0);
+  c = mix(held(c), vec3(0.68, 0.67, 0.7), min(moon, 1.0)) + vec3(1.0, 0.72, 0.46) * (12.0 * smoothstep(0.99972, 0.99982, facing) + 0.5 * pow(facing, 420.0));
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
