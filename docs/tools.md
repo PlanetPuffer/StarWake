@@ -116,6 +116,7 @@ whole. Each tool's own header says more.
   lasts, for a change to its numbers (see that file).
 - `npm run film -- boss-touch <out folder> --sound --mb 12`: the Swarm's warship and its smaller drone cannon, from your seat and from outside, then the Storm Fort's last stage, its great strike twice, and its end, 59 s.
 - `npm run film -- cairn-roster <out folder> --sound --mb 11`: who comes with the dropships over Cairn: a raid, an assault and a siege with their escorts, one fought off, a Gunboat and a Missile frigate at their work, and the sky above, 55 s.
+- `npm run film -- bloom-pods <out folder> --sound --mb 11`: the Bloom's raid on Cairn: its lines of fire, a pod shot apart, one landing and opening, its pack at work, you strafing it, a missile, the last soldier, 56 s.
 - `npm run film -- swarm-fourth <out folder> --sound --mb 11`: the Swarm's last stage: the third command drone's fall, the fourth waking and the bar climbing, its drill, the launch ship back and the warship filling, its drone cannon from your seat and from outside, its end; then a Swarm of four from the start and one of three as more come in, 58 s. `npm run gpuframe -- --scenes swarmship,swarmthree,swarmwall,swarmcage`; `sim.swarmWay` (`surprise`, `four`, `three`) forces which way it goes, and `--way` of `node tests/tools/swarmfight.mjs`.
 - `node tests/tools/ghostjumps.mjs [--sector 5,8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--triple '{"ends":4}'] [--hands] [--both]`:
   how often a Ghost jumps in a fight, alone and three running, how often one is broken, how often it comes out of the dark as three, and how long
@@ -391,7 +392,7 @@ whole. Each tool's own header says more.
 - `npm run film -- ground-crawlers <out folder> --mb 11.5`: both armies' command crawlers: whole, flares, the wall coming round, parts shot off, smoke, the end; then yours in trouble, 50 s. `npm run shot -- groundcrawlers --sector 8 --gpu --sheet`: the same in ten stills.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
-- `node tests/tools/basefight.mjs [--kind ground|space|both] [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3] [--all none,flak] [--way ground,above,up,once,between]`: the attack on your base flown to its
+- `node tests/tools/basefight.mjs [--by bloom] [--kind ground|space|both] [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3] [--all none,flak] [--way ground,above,up,once,between]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, how many dropships land and who shoots down the rest, the base's share and what more of a
   defence is worth (see that file); for any number of that fight. `--way`, for `--kind both`: where the pilot is, all through or by turns. Many fights: `npm run remote -- basefight`.
 - `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,

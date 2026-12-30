@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { ROLE_STATS } from './ai.js';
 import { HEAVIES, RAIDER_SALVOS } from './baseraiders.js';
 import { GLIDE_TIME } from './dropships.js';
-import { WAVE_CAP, extraGroup, packOf } from './run.js';
+import { WAVE_CAP, extraGroup, packOf, roleMix } from './run.js';
 
 /** An escort is one of the `leads` that navy has at the sector, each as likely and none again till all have led one, and with it so many of one of the `mates`: one alone where a wave has a single raid at the base (`few`), for fewer come at all. */
 export const ESCORT = Object.freeze({ leads: Object.freeze(['strafer', 'frigate', 'gunboat', 'aegis', 'tether']), mates: Object.freeze({ dart: 2, strafer: 1 }) });
@@ -58,6 +58,9 @@ export function asEscort(e, power) {
   e.salvo = RAIDER_SALVOS[e.role] ?? null;
   for (const k of ['hull', 'hullMax', 'shield', 'shieldMax']) e.dmg[k] *= ESCORT_HULL;
 }
+
+/** Whose ships come over your base in `by`'s attack at `sector`: the `mix` they are drawn from, whether some are sent at the base itself (`raids`), and whether some fly beside what is landed (`escorts`). The Bloom's are skimmers, for now. */
+export const fliersOf = (by, sector) => (by === 'bloom' ? { mix: [['skimmer', 1]], raids: false, escorts: false } : { mix: roleMix(sector, null, 1, { [by]: 1 }), raids: true, escorts: true });
 
 /**
  * The escorts of an attack, one a wave, that nobody waits for: beside dropship `which(wave)` of it, from 0, or any after it where that one was through or down before. `lots`: the attack's (groundfliers.js); `most` fliers up at once, room for the raids still owed left free: whom there is none for is made up for by who is up already and has no job of its own.

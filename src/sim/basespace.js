@@ -274,7 +274,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   }
 
   return {
-    base, landings, fliers, ships, broken, by, inSpace: true, town, vehicles: [], solid: sat ? [sat.body] : [],
+    base, landings, fliers, ships, broken, by, inSpace: true, names: Object.freeze(['DROPSHIP', 'VEHICLE']), town, vehicles: [], solid: sat ? [sat.body] : [],
     /** The outposts' marks (see baseposts.js): none is gone for up here. */
     posts: { marks: [], burst() {} },
     brings: [...mix.map(([role]) => ({ role })), { role: 'lander' }],

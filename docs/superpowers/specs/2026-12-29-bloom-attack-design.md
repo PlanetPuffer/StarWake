@@ -224,6 +224,30 @@ Handed over when `basefight.mjs --by bloom --sizes raid` has an average pilot ov
 3. ~~Pods outside the wall only?~~ Yes, only outside *(Owner)*: section 3.
 4. ~~A ship lost near the Crescent flies against you, and is yours to mend after?~~ Yes *(Owner)*: section 5.
 
+## Built
+
+### 1. `bloom-pods`: a raid on the ground
+
+Pods, packs, and skimmers, by `attackBase('fight', 'bloom', 'raid')` and Tab+Delete. No player meets it.
+
+- `sim/basedrops.js` is what a navy lands, out of `sim/basefight.js` with no fight of today moved (`simtrace.mjs`, 35 scenarios the same to the last bit). `sim/basepods.js` answers the fight as it does; `sim/packs.js` drives the soldiers.
+- A pod is out of reach for 9 s, in reach for 5, drills for 3, stands for 1, and lets a soldier out every 0.6 s. The pods of a wave let go 0.7 to 2.4 s apart. An empty shell stays 25 s and sinks at the end of that.
+- Drawn by `gen/shipkit/bloomarmy.js` and `render/bloomarmy.js`, all of one body in one draw: a soldier whole is 2,932 triangles in two parts (the bell turns to its mark, the broken ring hangs level), 242 far off; the nearest 12 within 160 are whole. A pod is its foot and five jaws, 3,800.
+- How hard it is (`basefight.mjs --by bloom --sizes raid`, 16 to 24 fights a row at sectors 5, 8 and 12, a navy's raid from 12 in brackets). The usual base alone falls every time, after 214, 225 and 263 s (210, 223, 210). A weak pilot over it wins 100% in 118, 121 and 158 s (92, 83 and 92% in 119, 178 and 172 s): a little easier than a navy's. An average one wins 100%, at sectors 8 and 12 in 115 and 132 s (145 and 138). The full base alone wins every time, in 67, 66 and 115 s (168, 233 and 245): its guns break most pods in the air.
+- The usual base alone stops 3 to 8 pods in 100, not one in six; with a pilot up they stop more.
+
+What differs from the above:
+
+- The pod's light is acid green, as the soldiers' (the owner: "typical bloom colors"), not amber.
+- An outpost is not told of a landing in its side, and is never gone for (`posts: null`).
+- Its share of the pay is split evenly over the soldiers in a pod; one still aboard is paid with the pod.
+- Skimmers come one at a time, up to the fight's eight, not in shoals: that is for the PR with its other ships.
+- A squadmate's guns do not hit soldiers, as they do not hit a navy's vehicles (`world.js` `enemyFoe`: the ground is yours). Soldiers do shoot at squadmates.
+- Pods and soldiers have stouter hulls past sector 8 (`baseattack.js` `POD_STOUT`), as their number grows no more there and a base's guns do.
+- An assault and a siege throw until they are built.
+- A pod or a soldier shot down bursts in the Bloom's acid green and grey smoke, not in a ship's fire.
+- A dome strains by the hull a pod has left, so with the stouter pods one can break a dome from about sector 11; and the base's guns hardly hurt a soldier. Both are in the backlog for `bloom-raids`.
+
 ## Built: the flyers (PR 2)
 
 `src/sim/bloomflyers.js` (rules), `src/gen/shipkit/bloomflyers.js` (the drawing of `sky.js`, by the game's kit), in `BLOOM_PAINT`, all light acid green. Being 11.3 long and not 30, they were weighed again:

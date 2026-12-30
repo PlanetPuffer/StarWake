@@ -57,6 +57,7 @@ import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
+import { POD_TIME } from './sim/basepods.js';
 import { GARAGE_SALE, HEAVY, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { begunAt, knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
@@ -140,6 +141,7 @@ const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any 
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
 const OPEN_GUNS = 0.3; // how much further levelled your guns sound with a Switchblade's wings open
+const POD_HEARD = Object.freeze({ falls: 'podFalls', lands: 'podLands', opens: 'podOpens', out: 'podOut' });
 const LANDS = 5, CRASHES = 0.7; // how big a blast is heard as a dropship sets down over your base, and, of a wreck's size, as one falls to the ground
 const LOCK_SHAKE = { time: 0.16, amount: 0.5 }; // s, and of a full shake: the view as those wings lock
 const CREAK_EVERY = 0.13; // seconds between the creaks of a Grafter's tendril while it pulls
@@ -823,6 +825,7 @@ function route(ev, cleared, arrivals) {
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': if (!ev.again) audio.dropship(); break;
+    case 'pod': if (POD_HEARD[ev.what]) audio[POD_HEARD[ev.what]](...(ev.what === 'falls' ? [POD_TIME.falls] : []), heard(ev.pos)); break; // the Bloom's, on your base
     case 'dropshipDown': case 'stalkerLand': audio.explosion(LANDS, heard(ev.pos, { level: 0.6 })); break;
     case 'landerShield': audio.shieldTears(heard(ev.pos)); break;
     case 'stalkerCrouch': audio.jetsTell(ev.seconds, heard(ev.pos, { ...TELL, of: ev.id })); break; // (shot down in it, it is heard no more: see 'explode')
@@ -1910,6 +1913,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
   dropCrossing();
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
+  if (by === 'bloom') { size = 'raid'; kind = 'ground'; } // all of its attack there is yet (sim/basepods.js)
   const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;
   const own = runShip(run);
@@ -2236,6 +2240,7 @@ const DEBUG_COMMANDS = {
   walker: debugWalker,
   airfield: debugAirfield,
   baseFight: debugBaseFight,
+  bloomRaid: () => debugBaseFight('fight', 'bloom', 'raid', null, 'ground'),
   groundWar: () => debugGroundWar(),
   look: () => view.nextLook(),
   credits: debugCredits,

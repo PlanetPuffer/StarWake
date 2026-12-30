@@ -2326,6 +2326,17 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A navy pilot in open space: the great walker at the head of their army is marked as the rogues' (`world.js` `miniIo.part` takes the sector's holder). Older than hired pilots, who are given its navy; a navy pilot was left as before, to the bit. The cure is for `part` to use `side` always, with the other `miniIo` callers checked.
 
+## Bloom pods (bloom-pods): for the PR `bloom-raids`
+
+- The usual base alone stops 3 to 8 pods in 100; the spec says 1 in 6.
+- A weak pilot wins 100% of the raid, against 83 to 92% of a navy's.
+- A full base alone ends it in 67, 66 and 115 s (sectors 5, 8, 12), against a navy's 168, 233 and 245.
+- Skimmers come one at a time, up to the fight's eight, not in shoals.
+- Squadmates' guns do not hit the soldiers, as they hit no navy vehicle today.
+- A pod bursting on a dome strains it by the hull it has left (the spec), and pods are now stouter: by the figures from sector 11 one pod breaks the full base's dome (hull 753 at sector 12, against a break at about 666). Decide whether the strain should follow the hull.
+- The base's guns hardly hurt a soldier (`BELL_ARMOUR.gun` 0.002): they fire at them, and the kills are yours. Confirm that is wanted.
+- No test holds the stouter hulls (`POD_STOUT`) or a pack's uneven room; and the outpost test no longer checks, through its whole run, that no group goes for one.
+
 ## Bloom flyers (#722)
 
 - A Bloom ship other than a flyer that loads a shutter still flashes amber, not acid green.

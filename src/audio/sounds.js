@@ -32,6 +32,7 @@ import { TOWN_SOUNDS } from './town.js';
 import { DIVER_SOUNDS } from './diver.js';
 import { GATE_SOUNDS } from './gate.js';
 import { GROUNDWAR_SOUNDS } from './groundwar.js';
+import { BLOOM_ARMY_SOUNDS } from './bloomarmy.js';
 import { WARDEN_SOUNDS } from './warden.js';
 import { BLOOM_FLYER_SOUNDS } from './bloomflyers.js';
 import { POWER_SOUNDS, WEAPON_SOUNDS } from './weapons.js';
@@ -314,6 +315,7 @@ export const SOUNDS = Object.freeze({
   ...DIVER_SOUNDS,
   ...GATE_SOUNDS,
   ...WARDEN_SOUNDS,
+  ...BLOOM_ARMY_SOUNDS,
   ...BLOOM_FLYER_SOUNDS,
   ...GROUNDWAR_SOUNDS,
   ...DOCK_SOUNDS,

@@ -43,6 +43,7 @@ import { createWalkerView } from './walkerview.js';
 import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
+import { armyShapes, createBloomArmyView } from './bloomarmy.js';
 import { createCruiserAboveView } from './cruiserabove.js';
 import { createCruiserFight } from './cruiserfight.js';
 import { drawnAs, errandPlan } from '../gen/cruiserplan.js';
@@ -302,6 +303,8 @@ export function* buildView(sim, gfx, base = null) {
   const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects) : null; // …and yours beside it (broken, the level under it fights)
   const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
   const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship), sky?.group.position) : null; // their cruiser, far over the fight on its ground
+  if (sim.baseFight?.packs) yield* armyShapes();
+  const landed = sim.baseFight?.packs ? createBloomArmyView(sim, root, effects, (ship) => actors.meshOf(ship)) : null; // the Bloom's pods and soldiers on its ground
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
@@ -434,6 +437,7 @@ export function* buildView(sim, gfx, base = null) {
     satellite?.sync(time);
     sky?.sync(time);
     above?.sync(dt, time);
+    landed?.sync(dt, time, camera.position);
     cruisers.update(dt, time, gfx.quality, camera.position);
     crescent.sync(dt, alpha, camera.position, gfx.quality);
     hazards?.update(dt, time, camera, gfx.quality);
@@ -620,6 +624,7 @@ export function* buildView(sim, gfx, base = null) {
       capitalFight.dispose();
       cruiserFight.dispose();
       cairn?.dispose();
+      landed?.dispose();
       satellite?.dispose();
       crescent.dispose();
       cruisers.dispose();
