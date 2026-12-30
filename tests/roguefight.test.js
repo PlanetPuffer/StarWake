@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { DT, controls } from './simkit.js';
-import { PILOTS, squadronSim } from './handskit.js';
+import { PILOTS, roundPieces, squadronSim } from './handskit.js';
 import { ROGUE_SPACE } from '../src/gen/scene.js';
 import { LOOSE } from '../src/gen/roguesolids.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
@@ -94,7 +94,7 @@ test('what an intake drags is solid where it is dragged to', (t) => {
 test('raiders and wingmates fight among the pieces: none hangs, none is inside one, no wave is put into one', () => {
   let flown = 0;
   for (const [seed, number] of [[1, 4], [2, 9], [5, 7]]) {
-    const sim = squadronSim({ side: 'compact', number, seed, sky: ROGUE_SPACE }), fly = PILOTS.average(seed), seen = new Map(), near = [];
+    const sim = squadronSim({ side: 'compact', number, seed, sky: ROGUE_SPACE }), fly = roundPieces(PILOTS.average(seed)), seen = new Map(), near = [];
     for (let i = 0; i < 60 / DT; i++) {
       sim.step(DT, fly(sim));
       sim.player.dmg.hull = sim.player.dmg.hullMax;

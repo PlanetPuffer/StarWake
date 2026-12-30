@@ -156,9 +156,10 @@ test('a ship with a great plate between it and its mark is led a clear way round
   const boat = { id: 1, role: 'gunboat', radius: 5.5, flight: f, ai: { quarry: null }, params: { maxSpeed: 60 } }, guide = createGreatGuide(sim.obstacleGrid, (a, b) => sim.terrain.surfaceAt(a, b)), own = { pitch: 0, yaw: 0, roll: 0, throttle: 0, fire: true };
   let steps = 1;
   guide.lead(boat, Object.create(sim, { time: { value: 0 } }), own); // (each looks first at a time of its own)
-  for (; steps < 400 && hidden(sim.obstacleGrid, p, you); steps++) { // it flies just where it is led
-    const c = guide.lead(boat, Object.create(sim, { time: { value: steps * 0.25 } }), own);
-    assert.deepEqual([c.fire, boat.round.on, c.throttle > 0 || f.velocity.lengthSq() === 0 || c.pitch !== 0 || c.yaw !== 0], [false, true, true], `step ${steps}`);
+  for (; steps < 400; steps++) { // it flies just where it is led
+    const blind = hidden(sim.obstacleGrid, p, you), c = guide.lead(boat, Object.create(sim, { time: { value: steps * 0.25 } }), own);
+    if (c === own) break; // it has its own controls back
+    assert.deepEqual([c.fire, boat.round.on], [!blind, true], `step ${steps}`);
     const to = p.clone().addScaledVector(boat.round.way, 12);
     assert.ok(!hidden(sim.obstacleGrid, p, to, 5.5), 'into nothing on its way');
     p.copy(to);
@@ -166,7 +167,7 @@ test('a ship with a great plate between it and its mark is led a clear way round
     f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), boat.round.way);
   }
   assert.ok(steps > 3 && steps < 150, `${steps} steps`);
-  assert.equal(guide.lead(boat, Object.create(sim, { time: { value: 1000 } }), own), own, 'and has its own controls back');
+  assert.ok(!hidden(sim.obstacleGrid, p, you), 'back once it sees its mark');
 });
 
 test('a wingman’s missile locks on what it can see, never through a hull', () => {

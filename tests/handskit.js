@@ -18,6 +18,7 @@ import { rankPerks } from '../src/sim/ranks.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { fillTerritory } from '../src/sim/territory.js';
+import { hidden } from '../src/sim/greatguide.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
@@ -122,6 +123,15 @@ function wasteful() {
 }
 
 /** The pilots by name, each `(seed) => (sim) => controls`. */
+const AHEAD = 150, TURNS = [0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2], UP = new Vector3(0, 1, 0);
+/** The hands `fly`, who see a great piece of a dead ship before them (the rogues' space, their shore) and turn off it to the side that is open, holding their fire. */
+export const roundPieces = (fly) => (sim) => {
+  const c = fly(sim), p = sim.player.flight.position, end = new Vector3(), way = new Vector3();
+  const shut = (dir) => hidden(sim.obstacleGrid, p, end.copy(p).addScaledVector(dir, AHEAD), sim.player.radius + 4);
+  if (!sim.greatPieces.length || !shut(c.aimDir)) return c;
+  const open = TURNS.find((a) => !shut(way.copy(c.aimDir).applyAxisAngle(UP, a)));
+  return open === undefined ? c : { ...c, aimDir: way.clone(), fire: false };
+};
 export const PILOTS = Object.freeze({
   idle: () => (sim) => controls(sim),
   nothing: wasteful,
