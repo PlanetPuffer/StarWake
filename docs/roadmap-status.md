@@ -114,7 +114,7 @@ the Pulsar. Offered and not taken: the Foundry, the Claw, the Siege Gun, the Ram
 - A route card you may take or pass, from sector 5. The crews leave you alone if you leave them alone.
 - The prison barge is its boss: a holding beam that never shoots through her own hull, rocket drums, a riot line, elites,
   scrap guns. Nothing named or one-off ("we want to make it seem repeatable").
-- Harder than other sectors is fine. Nothing may be seen to appear or change as you fly near (this holds everywhere).
+- As hard as it plays today is fine, harder than other sectors. Nothing may be seen to appear or change as you fly near (this holds everywhere).
 - Littered space, fuller but not messy, no town built of it, no gloom. The Breaking Shore is seen at sunrise.
 
 **The rogue cruiser** (designs in `docs/mockups/rogue-cruiser/` on branches `rogue-cruiser` and `rogue-cruiser-guns`)
