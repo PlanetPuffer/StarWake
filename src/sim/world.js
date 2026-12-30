@@ -1292,14 +1292,14 @@ export function createSim({
   const fieldOf = (environment) => (ship.side === 'bloom' && !plan.litter ? null : environment);
   // Nor to a pilot of the Bloom, which flies no freighters: a distress call is a navy's (or an independent's) freighter.
   const freighted = !ship.side || SIDE_IDS.includes(ship.side);
-  const callable = freighted && Boolean(sector) && !starDuel && !dueling && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
+  const callable = freighted && !plan.litter && Boolean(sector) && !starDuel && !dueling && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's, nor among the rogues' wrecks
   const distress = callable
     ? planDistress(createRng(seed).fork('distress'), curve, plan.environment, { planet: sector.planet === true })
     : null;
   if (distress && distress.wave < firstWave) distress.wave = firstWave;
   // A space event (see spaceevents.js) comes only to a sector with nothing else going on in its middle waves, from its
   // own stream, and never to two sectors running.
-  const eventful = ordinary && !sector.afterEvent && !trapped && !deadShip && !firstWave && !TWISTS_APART.includes(twist) && !flown?.flight && !distress && !bloomHeld(territory);
+  const eventful = ordinary && !plan.litter && !sector.afterEvent && !trapped && !deadShip && !firstWave && !TWISTS_APART.includes(twist) && !flown?.flight && !distress && !bloomHeld(territory);
   const spaceDrawn = eventful ? drawSpaceEvent(createRng(seed).fork('space event'), { number: sector.number, environment: plan.environment, waves: waves.length, side: ship.side }) : null;
   let salvageTimer = SALVAGE_EVERY;
   let rivalSat = null; // a navy's satellite over the planet you attack (see rivalsat.js)

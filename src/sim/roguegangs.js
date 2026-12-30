@@ -19,6 +19,8 @@ export const NEAR = 120, LINGERS = 1.2, TOUCH = 25;
 export const NOTICED = 0.35, FORGETS = 3;
 /** You are told of them once in a run, this near one. */
 export const TOLD = 300;
+/** Whose space it is is said so long (s) after you come in, once the way in is over; and whose shore (shorewaves.js). */
+export const ARRIVED = 3;
 /** Tugs you have stirred come back with the next wave, or after so long where none comes. */
 const REJOINS = 60;
 /** A cutter's beam in a fight: how far it reaches, how near its nose it must be (radians), its harm a second, how long it burns and rests. */
@@ -289,6 +291,7 @@ export function createGangs(sim, work, { make, join, hurt, harms, emit, say, hid
     /** The tugs, and where each one's line holds the ring, from its middle. */
     tugs: tugs.ships, grips,
     step(dt) {
+      if (sim.stage !== 'orbit' && !sim.opening && sim.time >= ARRIVED && !sim.said.includes('rogues')) { sim.said.push('rogues'); say('Great ships, cut up for scrap. This is rogue ground.'); }
       near(dt);
       if (hauled.held && blocked(_a.copy(hauled.pos).addScaledVector(dir, RING.ahead + 60), tow.reach)) hauled.v = Math.max(0, hauled.v - 8 * dt); // a great hull lies across the way: they wait
       else if (hauled.held) hauled.v = Math.min(TOWS, (long - hauled.s) / 5 + 0.4, hauled.v + 3 * dt);

@@ -17,7 +17,7 @@ import { KITS, aceKitAt, gunsAtSector, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
 import { darkState } from './dark.js';
 import { satelliteOver } from './rivalsat.js';
-import { BORDER_FROM, INCURSION_PAY, alienWorld, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, territoryFor } from './territory.js';
+import { BORDER_FROM, INCURSION_PAY, ROGUE_HELD, alienWorld, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, rogueHeld, territoryFor } from './territory.js';
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
@@ -34,6 +34,7 @@ import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { FRONT_WAVES, frontOn } from './fronts.js';
+import { ROGUE_FROM, ROGUE_ODDS, ROGUE_WAVES, givesWay, wayPast } from './roguecard.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
 import { BETWEEN, FEAST, bayOn, portPays, quieter, thingAt, yardOn, yardWork } from './base.js';
 import { angered, attackCard, comesFrom, comesNext, inSpace, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
@@ -166,7 +167,7 @@ const routePlanet = (run) => run.planet && !isBaseFight(run.mix);
  * (see offerDuels), which `log`, the pilot log of the sector just flown (the sim's `pilotLog`), is asked about: a mate
  * downed in it is fit no longer. `homeNow` is your capital after that sector (homeAfter): how often it comes, and lost, never,
  * nor a battle to fly it in. `voyage` is the story after that sector (voyageAfter): its chapter's sector may stand in for a card (storycard.js offerStory).
- * Last of all a planet's card may be a battle on its ground (offerFronts): `front`, null for none.
+ * Then a planet's card may be a battle on its ground (offerFronts): `front`, null for none. Last of all one card may be rogue space (offerRogues).
  * Redrawn with the gate key (storyrelics.js redraw), every card is drawn anew from the same odds, but for the ones that are owed.
  */
 export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, voyage = run.voyage) {
@@ -214,7 +215,26 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, 
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
   const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
   const owed = (run.bossless ?? 0) >= BOSSLESS_MAX;
-  return offerFronts(run, k, route, offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length, owed }), owed);
+  const drawn = offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length, owed });
+  return offerRogues(run, k, route, offerFronts(run, k, route, drawn, owed), { allowed, bosses });
+}
+
+/**
+ * `cards` (sector `k`'s, drawn for `run` along `route`, as they would be without it) with one of them rogue space, or as they are: from
+ * ROGUE_FROM with ROGUE_ODDS, once a run, taken or passed (`rogueOffered` on each card says it, for the run to note: see sectorOf), in place of a
+ * card that givesWay and only beside one that is a wayPast it. Drawn on a stream of its own, so nothing else on any card moves. It goes down to the
+ * shore where a planet is `allowed`, and ends on one of `bosses` always. A run that begins late is dealt none on the way there: nobody chose it.
+ */
+function offerRogues(run, k, route, cards, { allowed, bosses }) {
+  if (k < ROGUE_FROM || run.rogueOffered || k <= (run.skipped ?? 0) + 1) return cards;
+  const rng = createRng(hashSeed(run.seed, 'rogue space', k, route));
+  const places = cards.filter((c) => givesWay(c) && cards.some((other) => other !== c && wayPast(other)));
+  if (!rng.chance(ROGUE_ODDS) || places.length === 0) return cards;
+  const taken = rng.pick(places), boss = drawBoss(rng, bosses);
+  return cards.map((c) => ({
+    ...c, rogueOffered: true,
+    ...(c === taken && { environment: ROGUE_SPACE, territory: ROGUE_HELD, planet: allowed, biome: allowed ? SHORE : null, spaceWaves: allowed ? ROGUE_WAVES : null, boss, twist: null }),
+  }));
 }
 
 /**
@@ -911,7 +931,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     battle: null,  // this sector's fleet battle (see battle.js): `{ rival }`, the side whose capital yours fights, or null
     lastBattle: 0, // the last sector whose route offered a fleet battle (0: none), which the next is due by (see battleroute.js)
     snared: false, // this sector was reached through a jump trap (see snared), which pays as an ambush does
-    rogue: false,    // this sector is the rogues' space, over their shore where it goes down to a planet (no card deals it yet)
+    rogue: false,    // this sector is the rogues' space, over their shore where it goes down to a planet
+    rogueOffered: false, // a route has offered it, which none does twice in a run (see offerRogues)
     deadShip: false, // a dead ship is adrift in this sector (see deadShipAt)
     afterEvent: false, // the sector before drew a space event, so this one has none (see spaceevents.js)
     lastTrap: 0,   // the last sector with a jump trap (0: none), which the next waits on
@@ -977,6 +998,8 @@ const sectorOf = (run, card) => ({
   twist: card.twist,
   mix: card.mix,
   territory: card.territory,
+  rogue: rogueHeld(card.territory),
+  rogueOffered: Boolean(run.rogueOffered || card.rogueOffered),
   capital: card.capital,
   capitalRaids: run.capitalRaids + (card.capital && card.capital !== RAIDED.bloom ? 1 : 0),
   battle: card.battle ?? null,
@@ -1026,14 +1049,14 @@ export const TRAP_GAP = 4;
 
 /**
  * Whether the jump to `card` (one of routeCards(run)) is pulled out of hyperspace by a Snare (see snare.js): from
- * TRAP_FROM, TRAP_GAP sectors or more after the last, into a solo sector with a space leg that no Bloom holds and that
+ * TRAP_FROM, TRAP_GAP sectors or more after the last, into a solo sector with a space leg that neither the Bloom nor the rogues hold and that
  * is no ambush already, and never just after or into a raid, fleet battle or duel; then TRAP_ODDS by the run's own seed.
  */
 export function snared(run, card) {
   const k = run.sector + 1;
   if (k < TRAP_FROM || (run.lastTrap && k - run.lastTrap < TRAP_GAP)) return false;
   if (run.capital || run.battle || run.mix?.duel) return false;
-  if (card.mix?.kind !== SOLO.kind || card.capital || card.battle || card.planet || card.twist === 'ambush' || bloomHeld(card.territory)) return false;
+  if (card.mix?.kind !== SOLO.kind || card.capital || card.battle || card.planet || card.twist === 'ambush' || bloomHeld(card.territory) || rogueHeld(card.territory)) return false;
   return createRng(hashSeed(run.seed, 'trap', k)).chance(TRAP_ODDS);
 }
 
@@ -1075,8 +1098,8 @@ export function atWarp(run, sim) {
 /** How the skipped attack ended, to tell as `run` arrives in `sim`, or null: a jump trap on the way has its own words, and it is told out of it. */
 export const heldToTell = (run, sim) => (sim.snare ? null : run.held);
 
-/** The attack offered beside `cards`, the route's, for `run` at its warp, or null: choosing it leaves the count of battles offered as they do. */
-export const attackBeside = (run, cards) => run.attack && { ...run.attack, battleOffered: cards[0].battleOffered };
+/** The attack offered beside `cards`, the route's, for `run` at its warp, or null: choosing it leaves what counts as offered (a battle, rogue space) as they do. */
+export const attackBeside = (run, cards) => run.attack && { ...run.attack, battleOffered: cards[0].battleOffered, ...(cards[0].rogueOffered && { rogueOffered: true }) };
 
 /** The run with the fight over your base settled as it stands in `sim`. */
 function baseSettled(run, sim) {
@@ -1153,7 +1176,6 @@ export function advanceRun(flown, sim, card) {
     leg: trap ? 'trap' : card.leg ?? 'space',
     carry: null,
     snared: trap,
-    rogue: false,
     deadShip: deadShipAt(run, card),
     afterEvent: Boolean(sim.space),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,

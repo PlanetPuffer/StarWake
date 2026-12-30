@@ -101,7 +101,7 @@ import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLeve
 import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
-import { alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
+import { ROGUE_HELD, alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
@@ -1951,10 +1951,10 @@ function debugRebuild(seed) {
   return true;
 }
 
-/** Debug: this sector again as the rogues' space (gen/roguespace.js) over their shore, which no run is dealt, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
+/** Debug: this sector again as the rogues' space (gen/roguespace.js) over their shore, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
 function debugRogueSpace(seed = randomSeed(), changes = {}) {
   if (!sim.player.alive) return;
-  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: true, rogue: true, mix: SOLO, ...changes });
+  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: true, rogue: true, territory: ROGUE_HELD, mix: SOLO, ...changes });
   buildSector();
 }
 

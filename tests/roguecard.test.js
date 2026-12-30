@@ -1,0 +1,166 @@
+// Rogue space on the route (src/sim/roguecard.js, run.js offerRogues; the rogue sector design, §1): when it is dealt and in place of what, that nothing
+// else on a route moves for it, and the sector it makes: its three layers, for each side's pilot. `tests/tools/rogueruns.mjs` holds the deals against another checkout's.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ROGUE_SPACE } from '../src/gen/scene.js';
+import { SHORE } from '../src/gen/terrain.js';
+import { bossPay } from '../src/sim/bosspay.js';
+import { ROGUE_FROM, ROGUE_ODDS, ROGUE_WAVES, givesWay, wayPast } from '../src/sim/roguecard.js';
+import { advanceRun, attackBeside, bossPool, createRun, curveAfter, deadShipAt, foldLeg, isOrdinary, routeCards, sectorOptions, snared } from '../src/sim/run.js';
+import { bloomHeld, raiderSide, rogueHeld } from '../src/sim/territory.js';
+import { createSim } from '../src/sim/world.js';
+import { cardLines } from '../src/ui/routemodel.js';
+import { DT, controls } from './simkit.js';
+
+const PILOTS = ['compact', 'hegemony', 'bloom', null];
+const fresh = (seed, side = 'compact', voyage = null) => createRun(seed, [], 'wayfarer', side, {}, side && side !== 'bloom' ? 0 : null, [], [], '', null, null, [], undefined, voyage);
+/** `run` on by `card`, nothing flown: what a sim that did nothing hands on. */
+const NOTHING = { cleared: true, score: 0, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, bounty: 0, rescue: 0, chips: 0, stowed: {}, ship: { warpRepair: 0 }, plan: { environment: 'belt' }, player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 } };
+const on = (run, card) => advanceRun(run, NOTHING, card);
+/** Every deal of `seeds` runs of `side` to sector `sectors`, a card taken by turns, or as `take` says: `[cards, run]`. */
+function* deals(side, seeds, { sectors = 12, take = (cards, run, seed) => cards[(seed + run.sector) % cards.length], voyage = null } = {}) {
+  for (let seed = 1; seed <= seeds; seed++) for (let run = fresh(seed, side, voyage); run.sector < sectors;) {
+    const cards = routeCards(run);
+    yield [cards, run];
+    run = on(run, take(cards, run, seed));
+  }
+}
+const rogueOf = (cards) => cards.find((c) => rogueHeld(c.territory));
+/** The first run of `side` whose route has it, `[run, card]`; `down`: over the shore, or its space alone. */
+function met(side, down = true, from = 1) {
+  for (let seed = from; seed < from + 400; seed++) for (let run = fresh(seed, side); run.sector < 12;) {
+    const cards = routeCards(run), card = rogueOf(cards);
+    if (card && card.planet === down) return [run, card];
+    run = on(run, cards[0]);
+  }
+  throw new Error('none dealt');
+}
+
+test('from sector 5, about one route in four that may have one, once a run, taken or passed, and always beside another way on', () => {
+  let could = 0, dealt = 0;
+  for (const side of PILOTS) {
+    let last = null, had = 0;
+    for (const [cards, run] of deals(side, 220)) {
+      const k = run.sector + 1, all = cards.filter((c) => rogueHeld(c.territory)), at = `${side} ${run.seed} sector ${k}`;
+      if (last !== run.seed) { last = run.seed; had = 0; }
+      assert.ok(all.length <= 1, at);
+      assert.equal(run.rogueOffered, had > 0, at);
+      if (all.length) {
+        had += 1;
+        assert.ok(k >= ROGUE_FROM && had === 1, at);
+        assert.ok(cards.some((c) => c !== all[0] && wayPast(c)), at);
+      }
+      if (k < ROGUE_FROM || (had && !all.length)) continue;
+      const before = routeCards({ ...run, rogueOffered: true });
+      if (!before.some((c) => givesWay(c) && before.some((o) => o !== c && wayPast(o)))) { assert.equal(all.length, 0, at); continue; }
+      could += 1;
+      dealt += all.length;
+    }
+  }
+  assert.ok(could > 1000 && Math.abs(dealt / could - ROGUE_ODDS) < 0.035, `${dealt} of ${could}`);
+});
+
+test('nothing else on a route moves for it: every other card is the same to the last field, and where none is dealt the whole route is', () => {
+  let held = 0, without = 0;
+  for (const side of PILOTS) for (const [cards, run] of deals(side, 150)) {
+    const before = routeCards({ ...run, rogueOffered: true }), card = rogueOf(cards);
+    if (!card) { without += 1; assert.deepEqual(cards, before); continue; }
+    held += 1;
+    cards.forEach((c, i) => { if (c !== card) assert.deepEqual(c, { ...before[i], rogueOffered: true }); });
+    const { environment, territory, planet, biome, spaceWaves, boss, twist, rogueOffered, ...same } = card, was = before[card.index];
+    assert.deepEqual({ ...was, ...same }, was, 'its seed, its place and the rest are the card\'s it stands for');
+    assert.ok(givesWay(was) && isOrdinary(was));
+  }
+  assert.ok(held > 150 && without > 1000, `${held} ${without}`);
+});
+
+test('what it is: rogue ground, over the shore wherever a planet may come, with a boss of its place on the curve, and no twist, trap or dead ship', () => {
+  let down = 0, alone = 0;
+  for (const side of PILOTS) for (const [cards, run] of deals(side, 150)) {
+    const c = rogueOf(cards);
+    if (!c) continue;
+    assert.equal(c.environment, ROGUE_SPACE);
+    assert.equal(raiderSide(c.territory), 'rogue');
+    assert.ok(c.boss !== run.boss && bossPool(curveAfter(run)).includes(c.boss));
+    assert.deepEqual([c.twist, c.front, c.capital, c.battle], [null, null, null, null]);
+    assert.deepEqual([c.biome, c.spaceWaves], c.planet ? [SHORE, ROGUE_WAVES] : [null, null]);
+    assert.equal(c.planet, !run.planet, 'never two planets running');
+    assert.ok(!snared(run, c) && !deadShipAt(run, c));
+    const next = on(run, c);
+    assert.deepEqual([next.rogue, next.rogueOffered, next.bossless], [true, true, 0]);
+    assert.equal(on(next, routeCards(next)[0]).rogue, false, 'and the sector after it is none');
+    if (c.planet) down += 1; else alone += 1;
+  }
+  assert.ok(down > 50 && alone > 15, `${down} ${alone}`);
+});
+
+test('no story sector is taken for it, and with only that beside a card none is dealt', () => {
+  const voyage = { heard: 4, done: 0, rank: 2 }; // the first beacon's chapter is due
+  let story = 0, both = 0;
+  for (const [cards, run] of deals('compact', 200, { voyage, take: (cards) => cards.find((c) => c.mix.kind !== 'beacon') })) {
+    const before = routeCards({ ...run, rogueOffered: true });
+    const at = before.findIndex((c) => c.mix.kind === 'beacon');
+    if (at < 0) continue;
+    story += 1;
+    assert.equal(cards[at].mix.kind, 'beacon');
+    if (rogueOf(cards)) { both += 1; assert.ok(cards.length > 2); }
+  }
+  assert.ok(story > 100 && both > 0, `${story} ${both}`);
+});
+
+test('a run that begins at sector 4 or later has come by none, and an attack on the base taken beside one counts it as offered', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const run = fresh(seed);
+    assert.equal(rogueOf(routeCards({ ...run, sector: 6, skipped: 7 })), undefined);
+  }
+  const [run] = met('compact'), cards = routeCards(run), attack = { fight: {}, battleOffered: false };
+  assert.equal(attackBeside({ ...run, attack }, cards).rogueOffered, true);
+  assert.equal('rogueOffered' in attackBeside({ ...run, attack }, cards.map(({ rogueOffered, ...c }) => c)), false);
+});
+
+test('its three layers, for each side\'s pilot: the wrecks with two waves, the shore with its yards, and the boss over it all', () => {
+  for (const side of PILOTS) {
+    const [before, card] = met(side), space = on(before, card), sim = createSim(sectorOptions(space)), at = `${side}`;
+    assert.deepEqual([sim.plan.environment, sim.waves.length, sim.stage, sim.raiders, Boolean(sim.gangs)], [ROGUE_SPACE, ROGUE_WAVES, 'space', 'rogue', true], at);
+    assert.ok(sim.waves.flat().every((g) => (g.side ?? 'rogue') === 'rogue'), at);
+    assert.equal(sim.plan.planets[sim.plan.descent].type, SHORE);
+    const down = foldLeg(space, sim, 'surface'), ground = createSim(sectorOptions(down));
+    assert.deepEqual([ground.terrain.plan.biome, ground.yards !== null, ground.front, ground.raiders], [SHORE, true, null, 'rogue'], at);
+    const up = foldLeg(down, ground, 'orbit'), over = createSim(sectorOptions(up));
+    assert.deepEqual([over.plan.environment, over.phase, over.plan.seed], [ROGUE_SPACE, 'boss', sim.plan.seed], at);
+    for (const s of [sim, ground, over]) for (let i = 0; i < 30; i++) s.step(DT, controls(s));
+    assert.deepEqual(over.plan.litter.ships.map((s) => s.pieces.length), sim.plan.litter.ships.map((s) => s.pieces.length), 'the space it left');
+  }
+});
+
+test('just after a planet it is the space alone, with an ordinary sector\'s waves and its boss, and nobody calls for help in it', () => {
+  for (let from = 1, n = 0; n < 12; n++) {
+    const [before, card] = met(n % 2 ? 'compact' : null, false, from), run = on(before, card), sim = createSim(sectorOptions(run));
+    from = before.seed + 1;
+    assert.deepEqual([sim.plan.environment, sim.stage, sim.waves.length, sim.finale], [ROGUE_SPACE, null, 4, false]);
+    assert.ok(!sim.distress && !sim.space);
+  }
+});
+
+test('its card says what it is in few words: harder, who leaves you alone, the bounties, the way down and the boss', () => {
+  const [run, card] = met('compact'), lines = cardLines(card, run.sector + 1);
+  assert.deepEqual(lines.map((l) => l.kind), ['rogue', 'environment', 'environment', 'reward', 'planet', 'boss']);
+  assert.match(lines[0].text, /^ROGUE SPACE .*HARDER/);
+  assert.equal(lines[4].text, 'PLANET · THE BREAKING SHORE · 2 WAVES, THEN DOWN');
+  assert.ok(lines[5].text.includes(String(bossPay(card.boss, run.sector + 1)).slice(-3)));
+  assert.ok(!bloomHeld(card.territory));
+});
+
+test('the comms say whose ground it is as you come in, once, and what feeds the guns as you come over the shore', () => {
+  const [before, card] = met('compact'), run = on(before, card), said = (sim, seconds) => {
+    const out = [];
+    for (let t = 0; t < seconds; t += DT) { sim.step(DT, controls(sim)); out.push(...sim.drainEvents().filter((e) => e.type === 'callout' && e.what === 'space').map((e) => e.text)); }
+    return out;
+  };
+  const sim = createSim(sectorOptions(run));
+  assert.equal(said(sim, 5).filter((t) => /rogue ground/.test(t)).length, 1);
+  const ground = createSim(sectorOptions(foldLeg(run, sim, 'surface')));
+  assert.equal(said(ground, 5).filter((t) => /reactor/.test(t)).length, 1);
+  const over = createSim(sectorOptions(foldLeg(foldLeg(run, sim, 'surface'), ground, 'orbit')));
+  assert.equal(said(over, 5).filter((t) => /rogue ground/.test(t)).length, 0);
+});
