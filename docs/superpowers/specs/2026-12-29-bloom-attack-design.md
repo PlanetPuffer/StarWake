@@ -412,5 +412,15 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
   - *A siege's first and last waves were five pods*, which only a full base clears before the next thing comes. Whoever began above met the first five alone, whoever was below the last. A third of the tower went with each.
   - *A pack left to the base took the same however many were down.* So the base alone was safe, and a pilot who had shot most of a wave paid for the rest in full. Now a few are held at the wall and a whole wave is not (`podsboth.js` `PODS_ALONE.together`): 26.5% of the tower, by luck half that to half as much again, for each of four whole packs left alone together; a quarter of that each for two, a sixteenth for one; a little less for the base's guard. Reckoned over all the time they are left, never more than as one of four.
   - The soldiers' hulls in a siege are 2.64 times the usual from sector 8 on (they were 2.9 at 8).
-- Tried and dropped: packs left alone for 60 s in place of 40 before they are settled (they stood at the tower when you came back: a full base left alone won 3 sieges in 24 at 8); a wave every 88 s (who crosses every 40 s was away for each landing: 11 of 24); the first pods later on their way (no better).
-- **Beside a navy's**: the whole table is still to be measured with these figures.
+- Tried and dropped: packs left alone for 60 s in place of 40 before they are settled (they stood at the tower when you came back: a full base left alone won 3 sieges in 24 at 8); a wave every 88 s (who crosses every 40 s was away for each landing: 11 of 24); a siege's first pods later on their way (no better).
+- **Beside a navy's**, won of 24 (not the whole table: sector 5, the usual base at 12, good hands and the orders in an assault are still to be measured with these figures):
+
+| | the Bloom | a navy |
+|---|---|---|
+| nobody, full base: assault at 8 / 12 | 21 / 16 | 19 / 18 |
+| nobody, full base: siege at 8 / 12 | 15 / 11 | 13 / 13 |
+| weak, usual base at 8: assault / siege | 17 / 16 | 23 / 13 |
+| average, usual base at 8: siege | 21 | 23 |
+| average, siege at 8: stays below / above / crosses every 40 s | 23 / 19 / 15 | 24 / 23 / 22 |
+
+- **Still outside**: weak hands in an assault at 8 (with its first pods 4 s later on their way they won 21, but those who began above in a siege 16), and in a siege who begins above, or crosses every 40 s.
