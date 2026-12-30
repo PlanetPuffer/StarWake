@@ -318,7 +318,7 @@ test('a stun stops each at what it does, and a stunned feeder feeds nothing', ()
   const s = meets('striker');
   go(s.sim, 6, { until: has('strikeCue'), each: still(s.sim) });
   s.e.stun = 0.5;
-  assert.ok(!has('strike')(go(s.sim, STRIKER.line + 0.2, { each: still(s.sim) })));
+  assert.ok(!has('strike')(go(s.sim, STRIKER.line + 1, { each: still(s.sim) })));
   const g = meets('gunner', [0, 0, -160]);
   go(g.sim, 6, { until: () => g.e.ai.mode === 'fire', each: still(g.sim) });
   g.e.stun = 0.2;

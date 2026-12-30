@@ -9463,7 +9463,7 @@ export function createSim({
     ai.far = at ? Math.min(ai.reach, Math.max(0, _to.copy(at).sub(_from).dot(ai.aim))) : 0;
   }
   /** Whom a Bloom flyer's attack is for, if it is not you: `mate`, their id. */
-  const atWhom = ({ ai: { quarry } }) => (quarry && quarry !== player ? { mate: quarry.id } : {});
+  const atWhom = (ship) => { const prey = preyShip(ship, sim); return prey && prey !== player ? { mate: prey.id } : {}; };
   /** One enemy bolt of `ship`'s from `from` along `dir`, its side's, with `more` of its own. */
   const flyerShot = (ship, from, dir, { speed, damage, ...more }) => sim.projectiles.spawn({
     pos: from, vel: _bounce.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: ownerOf(ship), radius: BOLT_RADIUS, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...more,

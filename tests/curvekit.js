@@ -50,7 +50,7 @@ import { BURN, COVER, FIRES, PAYS, SIEGE, TOUGH, leadsLast } from '../src/sim/cr
 import { PACK as BORNE_PACK } from '../src/sim/crescentbrood.js';
 import { CHARGE } from '../src/sim/crescentcharge.js';
 import { THORN, THORN_TELL } from '../src/sim/crescentthorns.js';
-import { GUNNER, SHUTTER, STRIKER } from '../src/sim/bloomflyers.js';
+import { FLYERS_FROM, GUNNER, SHUTTER, STRIKER } from '../src/sim/bloomflyers.js';
 import { THORNS } from '../src/gen/warships/crescent.js';
 import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
 import { REGROW_TOUGH, ROOT } from '../src/sim/hiveark.js';
@@ -1110,7 +1110,10 @@ const AREA = new Set(['jelly']);
  */
 function shipsOf(g) {
   if (g.wake) return [[g.role, g.count, false]]; // a woken wreck rises alone, plain
-  if (g.role === 'crescent') return [['linewinch', CRESCENT_PARTS('winch'), false], ['skimmer', BORNE_PACK.alive - 1, false], ['gunner', 1, false]]; // what breaks it soonest, and a pack of its own beside it, a gunner or a striker its last (the rest of what it bears: see groupCost)
+  if (g.role === 'crescent') { // what breaks it soonest, and a pack of its own beside it, the last of it a gunner where they come (the rest of what it bears: see groupCost)
+    const flyer = g.flyers ? 1 : 0;
+    return [['linewinch', CRESCENT_PARTS('winch'), false], ['skimmer', BORNE_PACK.alive - flyer, false], ['gunner', flyer, false]];
+  }
   if (g.role === 'vigil') return [['lampgun', VIGIL_LAMPS, false]];
   if (g.role === 'bombard') return [['breech', 1, false], ['recoilram', 2, false]];
   const ships = g.role === 'needlefin' ? [['needlefin', SHOAL_SIZE, false]] : [[g.role, g.count, g.elite === true]];
@@ -1151,7 +1154,10 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     if (ORDNANCE_ROLES.has(role)) ordnance += dps;
     if (QUARRY_ROLES.includes(role)) quarry += dps;
   }
-  if (g.role === 'crescent') work += ((BORNE - 1) * BORNE_PACK.pack - 1) * soak('skimmer', hullOf(false), kind, 'bloom', null, env, edge) + soak('striker', hullOf(false), kind, 'bloom', null, env, edge); // (one flyer at a time: the gunner stands in shipsOf)
+  if (g.role === 'crescent') { // its other packs, the last of each a striker or a gunner in turn where they come
+    const of = (role, n) => n * soak(role, hullOf(false), kind, 'bloom', null, env, edge), rest = BORNE - 1, strikers = g.flyers ? Math.ceil(rest / 2) : 0, gunners = g.flyers ? rest - strikers : 0;
+    work += of('skimmer', rest * BORNE_PACK.pack - strikers - gunners) + of('striker', strikers) + of('gunner', gunners);
+  }
   return { soak: work, threat, byKind, bolts, ordnance, quarry, ridden, slots: g.wake ? g.count : slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
 }
 
@@ -1223,7 +1229,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   };
   // `keep` false plans afresh and keeps nothing (a check over many one-off shapes, as the planet space check's: kept,
   // they ran the heap out).
-  const whole = led ? () => withCruiser(plan(), led, you) : plan;
+  const whole = led ? () => withCruiser(plan(), led, you, s) : plan;
   const planned = keep ? remember(`plans ${s} ${grows ? JSON.stringify([territory, grows]) : `${JSON.stringify(held?.sized ? { territory, mix } : held)} ${veterans}`} ${JSON.stringify(shift)} ${bloomIn(territory) ? you : you === 'bloom'} ${finale} ${broodWave(sized)}`, whole) : whole();
   return measureWaves(s, planned, { kind, territory, mix, room: held?.room, wingmen: isSquadron(mix) ? mix.wing : 0, bought, lift, regulars, mates: flying, brood, size: held?.sized?.length, presence: held?.presence, woken, you, edge });
 }
@@ -1283,10 +1289,10 @@ export const WAKE_STOPPED = 0.5;
 // the growth's are (WAKE_STOPPED of them shot on the line or in the gate). Where it is, the growth claims none.
 // A navy's (see cruiserwave.js) is likewise one more ship of its wave: its parts that count, and its fire; the Vigil's lamps
 // make the rest of its wave COVERED times the work.
-/** `plans` with the cruiser `design` in each one's last wave, for a pilot of `you`. */
-function withCruiser(plans, design, you) {
+/** `plans` of sector `s` with the cruiser `design` in each one's last wave, for a pilot of `you`. */
+function withCruiser(plans, design, you, s) {
   const host = SIDE_IDS.find((id) => id !== you), it = design === 'crescent'
-    ? { role: design, count: 1, side: 'bloom', leads: true, hauls: BRINGS.map((role) => ({ role, count: 1, host })) }
+    ? { role: design, count: 1, side: 'bloom', leads: true, flyers: s >= FLYERS_FROM.gunner, hauls: BRINGS.map((role) => ({ role, count: 1, host })) }
     : { role: design, count: 1, side: CRUISER_PLANS[design].side, leads: true };
   return plans.map(({ waves, ...plan }) => ({ ...plan, waves: waves.map((groups, w) => (w < waves.length - 1 ? groups : [...groups, it])) }));
 }
@@ -1746,7 +1752,7 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
     for (let seed = 0; seed < SEEDS; seed++) {
       const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
       const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale, cruiser: led, you, weight: 1 + broodWave(brood) });
-      const met = led ? withCruiser([{ waves: planned }], led, you)[0].waves : planned;
+      const met = led ? withCruiser([{ waves: planned }], led, you, s)[0].waves : planned;
       for (const [w, groups] of met.entries()) {
         let pay = 0, ships = 0, work = 0;
         for (const g of groups) {
