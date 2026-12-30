@@ -603,6 +603,7 @@ function route(ev, cleared, arrivals) {
     case 'strike': audio.strikeShot(heard(ev.pos)); break;
     case 'gunnerLamps': if (!ev.friendly && ev.mate === undefined) audio.gunnerLamps(ev.delay, heard(ev.pos)); break; // a gunner is about to open up on you
     case 'shutterFills': audio.shutterFills(ev.load, heard(ev.pos)); break; // a shutter is fuller, whoever filled it
+    case 'shutterRuns': if (!ev.friendly) audio.shutterRuns(heard(ev.pos, FULL)); break; // full, it comes at one of you
     case 'shutterOpens': if (!ev.friendly) audio.shutterOpens(ev.delay, heard(ev.pos, FULL)); break;
     case 'throwBack': audio.shutterThrows(heard(ev.pos)); break;
     case 'wardenRises': audio.wardenRises(heard(ev.pos)); break; // a warden comes up off the ground

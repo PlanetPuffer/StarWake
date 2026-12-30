@@ -455,7 +455,7 @@ export function catalogue() {
     twice('Warnings', 'A warden coming up', 'You come within 500 of one, or shoot it, on a planet', 'wardenRises'),
     entry('Warnings', 'A striker’s line and its shot', 'A Bloom striker shows you the line it will fire along, then fires', 2.2, [[0, 'strikeLine', 1.5], [1.5, 'strikeShot']]),
     entry('Warnings', 'A gunner’s lamps', 'Before a Bloom gunner opens fire on you', 1.2, [[0, 'gunnerLamps', 0.7]]),
-    entry('Warnings', 'A shutter filling, opening and throwing back', 'A Bloom shutter is fuller by a step, a note higher each time; then it opens, and throws', 4.6, [[0, 'shutterFills', 0.25], [0.7, 'shutterFills', 0.5], [1.4, 'shutterFills', 0.75], [2.1, 'shutterFills', 1], [2.8, 'shutterOpens', 0.7], [3.5, 'shutterThrows']]),
+    entry('Warnings', 'A shutter filling, opening and throwing back', 'A Bloom shutter is fuller by a step, a note higher each time; full, it comes at you, then opens and throws', 7, [[0, 'shutterFills', 0.25], [0.7, 'shutterFills', 0.5], [1.4, 'shutterFills', 0.75], [2.1, 'shutterFills', 1], [2.8, 'shutterRuns'], [4, 'shutterRuns'], [5.2, 'shutterOpens', 0.7], [5.9, 'shutterThrows']]),
     entry('Warnings', 'A warden’s lamps', 'Half a second before each of its bursts', 2.2, [[0, 'wardenLamps', 0.5], [1.4, 'wardenLamps', 0.5]]),
     entry('Warnings', 'Great rockets on their rails', 'Their rails rise in a ground battle; then both go', 8.4, [[0, 'railsRise', 4], [4, 'greatRocket'], [5.6, 'greatRocket']]),
     entry('Warnings', 'An arc gun', 'Its horns fill in a ground battle, and it strikes', 2.5, [[0, 'arcFills', 1.5], [1.5, 'arcStrikes']]),

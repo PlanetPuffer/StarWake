@@ -7,8 +7,8 @@
 // - The gunner's three twin guns fire in turn, each run begun before the last is done, with one short breath in a round. Each gun has
 //   its arc (gen/shipplan.js): nothing covers its belly or its left side.
 // - The shutter lies between its own side and whoever hurts it, its plates shut. What strikes them from ahead fills it: of a first gun's shot
-//   little comes through, of a heavy weapon's most. Full, it opens and throws it back at whoever filled it, and for as long as it is open its
-//   eye is bare. From behind it is always bare. Left alone, its own side loads it: a gunner breaks off to fire into it, a run at a time (else
+//   little comes through, of a heavy weapon's most. Full, it goes for whoever filled it, still shut, until it is so near that the whole of its
+//   throw lands on one who does not move, or its time is up; then it opens and throws it all back, and for as long as it is open its eye is bare. From behind it is always bare. Left alone, its own side loads it: a gunner breaks off to fire into it, a run at a time (else
 //   another of theirs with a gun, a few shots), which never hurts it; with nobody of its side near, what it holds fades.
 //
 // Pure: each draws from the stream it is made with, and nothing here imports ai.js, which hands it a helm (see warden.js).
@@ -34,14 +34,15 @@ export const STRIKER = Object.freeze({ stand: 250, sees: 420, near: 0.2, line: 1
 export const GUNNER = Object.freeze({ stand: 165, reach: 340, lamps: 0.7, turn: 0.6, run: 0.85, runs: 6, breath: 0.2 });
 /**
  * The shutter. Shut, `lets` of a first gun's shot comes through its plates, and `letsHeavy` of a heavy weapon's; they cover what comes from within `covers` radians
- * of ahead. `full` of its hull in harm fills it, seen in `steps`; unfed for `calm` s, that fades over `fades`. It `opens`, throws `bolts` within `wide` radians, stays
- * `bare` and `shuts`; its eye takes `eye` times a hit meanwhile. No more than `most` bolts of a throw strike you, whatever filled it. It lies `ahead` of one of its side within
+ * of ahead. `full` of its hull in harm fills it, seen in `steps`; unfed for `calm` s, that fades over `fades`. Then it `runs` for so long at the most at whoever it is for,
+ * at `pace`, told every `tells` s, `clears` off their hull at the nearest. It `opens`, throws `bolts` within `wide` radians, always as many and as heavy whatever filled it, stays
+ * `bare` and `shuts`; its eye takes `eye` times a hit meanwhile. It lies `ahead` of one of its side within
  * `guards`, else stands `stand` off. Not shot at for `hungry` s, it is loaded by its own side within `feeds`: a gunner's `run` (s), `between` two of them, `fill` a bolt; or `sips`
  * shots of another's, `sip` s apart, `sipFill` each, if it lies within `sipCone` radians of their nose.
  */
 export const SHUTTER = Object.freeze({
   lets: 0.25, letsHeavy: 0.8, covers: 1.25, full: 0.6, fades: 8, calm: 4, steps: 4, opens: 0.7, bare: 0.5, shuts: 0.5, eye: 2,
-  bolts: 24, most: 5, wide: 0.34, damage: 8, speed: 230, life: 2.6, ahead: 26, stand: 130, guards: 450,
+  runs: 7, pace: 56, clears: 12, tells: 1.2, bolts: 24, wide: 0.1, damage: 2, speed: 230, life: 2.6, ahead: 26, stand: 130, guards: 450,
   hungry: 3, feeds: 280, run: 0.85, between: 1.6, fill: 0.025, sips: 4, sip: 0.25, sipFill: 0.08, sipDamage: 4, sipCone: 1.2,
 });
 
@@ -51,6 +52,8 @@ const SWAYS = 0.28;     // this far either side (radians)
 const KEEPS = 16;       // over a planet it keeps this much off the ground, over its own radius,
 const LOOKS = [0, 0.6, 1.4]; // where it is and will be so many seconds on
 const CLIMB = 30;       // and goes up no faster than this for it
+const HITS = 0.9;       // a ship is hit within this share of its radius (the world's HIT_SCALE)
+const NEARS = 0.85;     // a full shutter makes for this share of the distance it throws from, so it is not for ever arriving
 const LEAN = 0.25, TIPS = 1.3; // it leans into a turn; it looks up or down no steeper (radians)
 
 const _to = new Vector3(), _way = new Vector3(), _want = new Vector3(), _push = new Vector3(), _rel = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _nose = new Vector3(), _side = new Vector3();
@@ -266,21 +269,43 @@ function guardOf(ship, sim, t, dt) {
   return (ai.guards = best);
 }
 
+const preyRadius = (ship, sim) => (ship.ai.quarry ?? sim.player).radius;
+/** How near a throw must be begun for all of it to land on a ship of `radius` that stays where it is: as wide there as the ship is hit (HITS of its radius), and never into its hull. */
+export const throwsFrom = (ship, radius) => Math.max((HITS * radius) / Math.tan(SHUTTER.wide), radius + ship.radius + SHUTTER.clears);
+/** A full shutter's run at whom its throw is for: shut, straight at them, till it is near enough or its time is up. */
+function runIn(ship, sim, dt, helm, t) {
+  const { ai } = ship, near = throwsFrom(ship, preyRadius(ship, sim));
+  _to.copy(ship.flight.position).sub(t.position);
+  const off = _to.length();
+  _to.setLength(NEARS * near).add(t.position);
+  toward(ship, t.position);
+  const c = slide(ship, sim, helm, t.velocity, { ...helm.ROLE_STATS.shutter.flight, maxSpeed: SHUTTER.pace }), was = ai.timer;
+  ai.timer -= dt;
+  ai.charge = 1;
+  if (ship.disarmed) return c;
+  if (ai.timer <= 0 || (off <= near && forwardOf(ship.flight.quaternion, _nose).angleTo(_way) < SHUTTER.wide)) {
+    Object.assign(ai, { mode: 'opens', timer: SHUTTER.opens, quarryT: SHUTTER.opens + 0.1 });
+    return { ...c, act: 'shutterOpens' };
+  }
+  return Math.floor(was / SHUTTER.tells) > Math.floor(ai.timer / SHUTTER.tells) ? { ...c, act: 'shutterRuns' } : c;
+}
+
 export function shutter(ship, sim, dt, helm, t) {
   ship.ai.struckAt = Math.max(ship.ai.struckAt, ship.ai.born ??= sim.time); // it is not hungry as it comes
+  if (ship.ai.mode === 'runs') return runIn(ship, sim, dt, helm, t);
   const { ai } = ship, guarded = guardOf(ship, sim, t, dt), shields = guarded && ai.mode === 'shut';
   if (shields) {
     const g = guarded.flight.position, far = t.position.distanceTo(g);
     _to.copy(t.position).sub(g).setLength(Math.min(SHUTTER.ahead, 0.4 * far)).add(g);
-  } else standOff(ship, t, SHUTTER.stand, dt);
+  } else standOff(ship, t, ai.mode === 'shut' ? SHUTTER.stand : NEARS * throwsFrom(ship, preyRadius(ship, sim)), dt);
   toward(ship, t.position);
   const c = slide(ship, sim, helm, shields ? guarded.flight.velocity : t.velocity, helm.ROLE_STATS.shutter.flight);
   if (ai.mode === 'shut') {
     ai.open = 0;
     ai.charge = 0;
     if (ai.load >= 1 && !ship.disarmed) {
-      Object.assign(ai, { mode: 'opens', timer: SHUTTER.opens, step: 0, sips: 0, quarry: filler(ship, sim) ?? ai.quarry, quarryT: SHUTTER.opens + 0.1 });
-      return { ...c, act: 'shutterOpens' };
+      Object.assign(ai, { mode: 'runs', timer: SHUTTER.runs, step: 0, sips: 0, quarry: filler(ship, sim) ?? ai.quarry, quarryT: SHUTTER.runs + 0.1 });
+      return { ...c, act: 'shutterRuns' };
     }
     if (sim.time - Math.max(ai.struckAt, ai.fedAt) > SHUTTER.calm) ai.load = Math.max(0, ai.load - dt / SHUTTER.fades);
     if (fed(ship, sim, dt, helm)) return { ...c, act: 'feeds' };
@@ -331,7 +356,7 @@ export function shutterTakes(ship, amount, vel, from, time, heavy = false) {
   const { ai } = ship;
   if (!covered(ship, vel, from)) return 1;
   if (ai.mode === 'opens' || ai.mode === 'bare') return SHUTTER.eye;
-  if (ai.mode !== 'shut') return 1;
+  if (ai.mode === 'shuts') return 1;
   gather(ship, heavy ? amount : amount * (1 - SHUTTER.lets), time);
   return heavy ? SHUTTER.letsHeavy : SHUTTER.lets;
 }

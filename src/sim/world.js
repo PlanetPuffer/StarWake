@@ -291,7 +291,7 @@ export const EVENT_TYPES = [
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
-  'strikeCue', 'strike', 'gunnerLamps', 'shutterOpens', 'throwBack', 'shutterFills', 'shutterFed', // the Bloom's middle-sized flyers' (bloomflyers.js)
+  'strikeCue', 'strike', 'gunnerLamps', 'shutterRuns', 'shutterOpens', 'throwBack', 'shutterFills', 'shutterFed', // the Bloom's middle-sized flyers' (bloomflyers.js)
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'oldShipUses', 'raiderPlateOff',
   'pulledBack', 'sheltered', 'foundryIdle', 'plateOff', 'veiled', 'falseOrder', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
@@ -9485,8 +9485,7 @@ export function createSim({
     _from.copy(ship.flight.position);
     if (!at || !leadTarget(_from, at.position, at.velocity, SHUTTER.speed, _to)) _to.copy(at?.position ?? forwardOf(ship.flight.quaternion, _to).add(_from));
     const way = _to.sub(_from).normalize();
-    const bundle = { left: SHUTTER.most };
-    for (let i = 0; i < SHUTTER.bolts; i++) flyerShot(ship, _from, thrownWay(i, way, _n), { speed: SHUTTER.speed, damage: SHUTTER.damage, life: SHUTTER.life, kind: 'acidfire', bundle });
+    for (let i = 0; i < SHUTTER.bolts; i++) flyerShot(ship, _from, thrownWay(i, way, _n), { speed: SHUTTER.speed, damage: SHUTTER.damage, life: SHUTTER.life, kind: 'acidfire' });
     emit({ type: 'throwBack', id: ship.id, friendly: ship.friendly, pos: _from.clone(), dir: way.clone() });
   }
 
@@ -10145,6 +10144,7 @@ export function createSim({
   const ACTS = {
     strikeCue: (ship) => emit({ type: 'strikeCue', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone(), delay: STRIKER.line, ...atWhom(ship) }),
     strike: fireStrike,
+    shutterRuns: (ship) => emit({ type: 'shutterRuns', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone(), ...atWhom(ship) }),
     shutterOpens: (ship) => emit({ type: 'shutterOpens', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone(), delay: SHUTTER.opens, ...atWhom(ship) }),
     throwBack,
     shutterFills: (ship) => emit({ type: 'shutterFills', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone(), load: ship.ai.load }),

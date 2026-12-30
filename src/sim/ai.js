@@ -524,7 +524,7 @@ export const ROLE_STATS = {
   },
   shutter: {
     class: 'creature', hull: 100, shield: 0, fireInterval: Infinity, creature: true, hovers: true, boltSpeed: SHUTTER.speed,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 72, minSpeed: 0, accel: 45, pitchRate: 0.9, yawRate: 0.9, rollRate: 1.2, alignRate: 1.5 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 48, minSpeed: 0, accel: 45, pitchRate: 0.9, yawRate: 0.9, rollRate: 1.2, alignRate: 1.5 },
   },
   // A skimmer: the Bloom's own fighter, a manta of flesh that arrives in shoals (see run.js SKIMMER_SHOAL), fast and
   // soft, spitting acid (the Bloom's fire, see sides.js fireKind). It flies as a dart does, from its own numbers.

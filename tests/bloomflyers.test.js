@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { FLYERS_FROM, FLYER_ROLES, GUNNER, SHUTTER, STRIKER, gunnerTurn, thrownWay } from '../src/sim/bloomflyers.js';
+import { FLYERS_FROM, FLYER_ROLES, GUNNER, SHUTTER, STRIKER, gunnerTurn, throwsFrom, thrownWay } from '../src/sim/bloomflyers.js';
 import { createRng } from '../src/core/rng.js';
 import { planWaves } from '../src/sim/run.js';
 import { PRIMARY_IDS } from '../src/sim/arsenal.js';
@@ -143,8 +143,9 @@ test('shut, a shutter takes little of a first gun\'s shot from ahead and all of 
 test('full, it opens with a warning, throws it back at whoever filled it, and its bare eye takes double', () => {
   const { sim, e } = meets('shutter', [0, 0, -130]), cues = [];
   for (let i = 0; i < 16 && e.ai.mode === 'shut'; i++) { shoot(sim, e, 10, [0, 0, 1]); cues.push(...go(sim, 0.08, { each: still(sim) })); }
-  assert.equal(e.ai.mode, 'opens');
-  assert.ok(has('shutterOpens')(cues));
+  assert.equal(e.ai.mode, 'runs');
+  cues.push(...go(sim, SHUTTER.runs + 0.1, { until: has('shutterOpens'), each: still(sim) }));
+  assert.ok(has('shutterRuns')(cues) && has('shutterOpens')(cues));
   const was = e.dmg.hull;
   shoot(sim, e, 5, [0, 0, 1]);
   go(sim, 0.1, { each: still(sim) });
@@ -217,7 +218,7 @@ test('hold your fire and a gunner loads its shutter: it breaks off for a run at 
   let runs = 0, feeding = false, at = 0;
   const evs = go(sim, 30, { until: has('throwBack'), each: () => { still(sim)(); at += DT; const now = Boolean(g.ai.feeds); if (now && !feeding) runs++; feeding = now; loads.push(e.ai.load); } });
   assert.ok(has('throwBack')(evs), `it holds ${e.ai.load}`);
-  assert.ok(at > 9 && at < 13.5, `${at.toFixed(1)} s`);
+  assert.ok(at > 10 && at < 17, `${at.toFixed(1)} s`);
   assert.ok(runs >= 2, `${runs} runs`);
   assert.equal(e.dmg.hull, was);
   assert.ok(evs.filter((ev) => ev.type === 'shutterFed').length > 20);
@@ -255,12 +256,28 @@ test('with no gunner, another of its side with a gun loads it; with the feeder d
   assert.equal(e.ai.load, 0);
 });
 
-test('a throw does you no more than so many of its bolts, however close and whatever filled it', () => {
-  const { sim, e } = meets('shutter', [0, 0, -25]);
+/** A full shutter sent at you from `far` ahead, you flying away at `speed`: what it threw that landed, a share of the whole, and how long it ran. */
+function thrownAt(far, speed) {
+  const { sim, e } = meets('shutter', [0, 0, -far]);
+  let z = 0, ran = 0;
+  const flies = () => { z += speed * DT; sim.player.flight.position.set(0, 0, z); sim.player.flight.velocity.set(0, 0, speed); if (e.ai.mode === 'runs') ran += DT; };
   e.ai.load = 1;
-  assert.ok(has('throwBack')(go(sim, 3, { until: has('throwBack'), each: still(sim) })));
-  go(sim, 1, { each: still(sim) });
-  assert.ok(lost(sim) > 0 && lost(sim) <= SHUTTER.most * SHUTTER.damage * 1.01 * sim.difficulty.damage, `${lost(sim)}`);
+  const evs = go(sim, 14, { until: has('throwBack'), each: flies }), near = e.flight.position.distanceTo(sim.player.flight.position);
+  assert.ok(has('shutterRuns')(evs) && has('throwBack')(evs));
+  assert.equal(e.ai.load, 0);
+  go(sim, 2.7, { each: flies });
+  return { share: lost(sim) / (SHUTTER.bolts * SHUTTER.damage * sim.difficulty.damage), ran, near, sim, e };
+}
+test('full, a shutter comes at you before it opens, and all it throws lands on one who holds still; it does not fly into you', () => {
+  const { share, ran, near, sim, e } = thrownAt(180, 0);
+  assert.ok(ran > 1 && ran < SHUTTER.runs, `${ran.toFixed(1)} s`);
+  assert.ok(near <= throwsFrom(e, sim.player.radius) * 1.05 && near > e.radius + sim.player.radius + 4, `${near}`);
+  assert.ok(share > 0.9 && share < 1.05, `${share}`);
+});
+test('flown away from at full speed it cannot get near: it opens where it is after so long, and little of it lands', () => {
+  const { share, ran } = thrownAt(130, 60);
+  assert.ok(Math.abs(ran - SHUTTER.runs) < 0.1, `${ran.toFixed(1)} s`);
+  assert.ok(share < 0.25, `${share}`);
 });
 
 test('they come only where the Bloom holds, each from its sector, one of each to a wave, and never two at once', () => {

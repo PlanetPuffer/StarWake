@@ -187,8 +187,8 @@ const ENTRIES = {
     tip: 'Its belly and its left side are bare: no gun of its reaches there. It cannot follow a fast turn. When it breaks off to fire into a shutter, that is your moment.',
   },
   shutter: {
-    name: 'Shutter', description: 'A Bloom flyer shut in three great plates that puts itself between you and its friends. What hits the plates charges it, and its eye glows brighter. Full, it opens and throws it all back. Leave it alone and its friends charge it: a gunner breaks off to fire into it.',
-    tip: 'Shoot its eye while it is open, for double damage, or come round behind it, where it is always bare. Guns do little to its plates; missiles and other heavy weapons get through, but charge it faster. Kill whoever is charging it.',
+    name: 'Shutter', description: 'A Bloom flyer shut in three great plates that puts itself between you and its friends. What hits the plates charges it, and its eye glows brighter. Full, it comes at you, then opens and throws it all back. Leave it alone and its friends charge it: a gunner breaks off to fire into it.',
+    tip: 'Outfly it as it comes, or turn as it opens, and most of the throw misses. Shoot its eye while it is open, for double damage, or come round behind it, where it is always bare. Guns do little to its plates; missiles and other heavy weapons get through, but charge it faster. Kill whoever is charging it.',
   },
   needlefin: {
     name: 'Needlefin', description: `Small, quick, silver-finned creatures that fly as one shoal of ${countWords(SHOAL_SIZE)}. The shoal circles you, bunches into a ball, then streams through you in a line: each fin that touches you nips and flies on.`,

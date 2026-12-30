@@ -87,8 +87,8 @@ const yours = (doing) => Boolean(doing) && !doing.who.wing;
 const rayAtYou = ({ act, over, noose, caught }) => (act?.mode !== 'set' && yours(act)) || yours(over) || yours(noose) || yours(caught);
 /** Whether `e` is a Devilfish or the Gate winding up at you: its edge arrow blinks through the whole of the sign, for what you have turned from. */
 export const windingUp = (e) => (e.role === 'devilfish' || e.role === 'greatgate') && e.ai.act?.mode === 'tell' && yours(e.ai.act);
-/** Whether one of the Bloom's middle-sized flyers warns: a striker's line shows, a gunner's lamps are lit, a shutter opens. */
-const flyerWarns = ({ role, ai: { mode } }) => (role === 'striker' && mode === 'line') || (role === 'gunner' && mode === 'lamps') || (role === 'shutter' && mode === 'opens');
+/** Whether one of the Bloom's middle-sized flyers warns: a striker's line shows, a gunner's lamps are lit, a full shutter comes, or opens. */
+const flyerWarns = ({ role, ai: { mode } }) => (role === 'striker' && mode === 'line') || (role === 'gunner' && mode === 'lamps') || (role === 'shutter' && (mode === 'runs' || mode === 'opens'));
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
  * tractor, lunging, its lamps lit for a burst at you, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a

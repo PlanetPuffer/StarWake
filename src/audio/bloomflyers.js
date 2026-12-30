@@ -19,6 +19,10 @@ export const BLOOM_FLYER_SOUNDS = Object.freeze({
     const f = 220 * 2 ** load;
     k.tone('sine', f, f * 1.03, t, 0.38, 0.09, out, { a: 0.03 });
     k.tone('triangle', f * 2, f * 2, t, 0.22, 0.035, out, { a: 0.02 }); } },
+  /** Full, it comes at you: the top of those notes held high, begun again before it has died away for as long as it comes. */
+  shutterRuns: { bus: 'warn', takes: 1, dur: 1.4, gap: 0.5, play(k, t, out) {
+    for (const f of [440, 446]) k.tone('triangle', f, f, t, 1.36, 0.06, out, { a: 0.12 });
+    k.tone('sine', 880, 880, t, 1.2, 0.025, out, { a: 0.2 }); } },
   /** A shutter opens, its throw due in `seconds`: the last of those notes held and swelling, its plates grinding back. */
   shutterOpens: { bus: 'warn', takes: 1, dur: (seconds) => seconds + 0.04, play(k, t, out, seconds) {
     for (const f of [440, 660]) k.tone('sawtooth', f, f * 1.12, t, seconds, 0.05, out, { a: seconds * 0.6 });

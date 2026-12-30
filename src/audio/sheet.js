@@ -321,6 +321,7 @@ export const SHEET = Object.freeze({
   strikeShot: 1,
   gunnerLamps: 1.4,
   shutterFills: 0.8,
+  shutterRuns: 1.2,
   shutterOpens: 1.6,
   shutterThrows: 1,
   railsRise: 1,
