@@ -12,29 +12,29 @@
 //   play    `(kit, t, out, ...arguments)` on the makers of kit.js
 // How loud each one is stands in sheet.js.
 import { TORN } from '../render/jumpbeats.js';
+import { AIRFIELD_SOUNDS } from './airfield.js';
 import { ARRIVAL_SOUNDS } from './arrivals.js';
+import { BLOOM_ARMY_SOUNDS } from './bloomarmy.js';
+import { BLOOM_FLYER_SOUNDS } from './bloomflyers.js';
 import { COMMUNION_SOUNDS } from './communion.js';
 import { CRESCENT_SOUNDS } from './crescent.js';
-import { SATELLITE_SOUNDS } from './satellitesounds.js';
-import { TAKEOFF_SOUNDS } from './takeoff.js';
+import { DEVILFISH_SOUNDS } from './devilfish.js';
+import { DIVER_SOUNDS } from './diver.js';
 import { DOCK_SOUNDS } from './dock.js';
 import { FIGHT_SOUNDS } from './fight.js';
-import { playHail } from './hail.js';
-import { SILENT_SOUNDS } from './silent.js';
-import { DEVILFISH_SOUNDS } from './devilfish.js';
-import { ORGAN_SOUNDS } from './organ.js';
-import { STORM_SOUNDS } from './storm.js';
-import { GHOST_SOUNDS } from './ghost.js';
-import { SWARM_SOUNDS } from './swarm.js';
-import { WALKER_SOUNDS } from './walker.js';
-import { AIRFIELD_SOUNDS } from './airfield.js';
-import { TOWN_SOUNDS } from './town.js';
-import { DIVER_SOUNDS } from './diver.js';
 import { GATE_SOUNDS } from './gate.js';
+import { GHOST_SOUNDS } from './ghost.js';
 import { GROUNDWAR_SOUNDS } from './groundwar.js';
-import { BLOOM_ARMY_SOUNDS } from './bloomarmy.js';
+import { playHail } from './hail.js';
+import { ORGAN_SOUNDS } from './organ.js';
+import { SATELLITE_SOUNDS } from './satellitesounds.js';
+import { SILENT_SOUNDS } from './silent.js';
+import { STORM_SOUNDS } from './storm.js';
+import { SWARM_SOUNDS } from './swarm.js';
+import { TAKEOFF_SOUNDS } from './takeoff.js';
+import { TOWN_SOUNDS } from './town.js';
+import { WALKER_SOUNDS } from './walker.js';
 import { WARDEN_SOUNDS } from './warden.js';
-import { BLOOM_FLYER_SOUNDS } from './bloomflyers.js';
 import { POWER_SOUNDS, WEAPON_SOUNDS } from './weapons.js';
 
 const STEP = 1 / 60; // s; what comes of one shot in one step of the game is one sound, however many there were
@@ -299,29 +299,31 @@ export const SOUNDS = Object.freeze({
     const f = kind === 'credits' ? 1320 : 880;
     k.tone('triangle', f, f * 1.5, t, 0.08, 0.07, out);
     k.tone('triangle', f * 1.5, f * 2, t + 0.07, 0.08, 0.05, out); } },
-  ...WEAPON_SOUNDS,
-  ...POWER_SOUNDS,
-  ...FIGHT_SOUNDS,
-  ...SILENT_SOUNDS,
-  ...STORM_SOUNDS,
-  ...DEVILFISH_SOUNDS,
-  ...ORGAN_SOUNDS,
-  ...COMMUNION_SOUNDS,
-  ...GHOST_SOUNDS,
-  ...SWARM_SOUNDS,
-  ...CRESCENT_SOUNDS,
-  ...WALKER_SOUNDS,
-  ...AIRFIELD_SOUNDS, ...TOWN_SOUNDS,
-  ...DIVER_SOUNDS,
-  ...GATE_SOUNDS,
-  ...WARDEN_SOUNDS,
+  // The other files' lists, in alphabetical order, as the imports are (tests/soundlists.test.js): two branches that each add one seldom meet.
+  ...AIRFIELD_SOUNDS,
+  ...ARRIVAL_SOUNDS,
   ...BLOOM_ARMY_SOUNDS,
   ...BLOOM_FLYER_SOUNDS,
-  ...GROUNDWAR_SOUNDS,
+  ...COMMUNION_SOUNDS,
+  ...CRESCENT_SOUNDS,
+  ...DEVILFISH_SOUNDS,
+  ...DIVER_SOUNDS,
   ...DOCK_SOUNDS,
-  ...ARRIVAL_SOUNDS,
+  ...FIGHT_SOUNDS,
+  ...GATE_SOUNDS,
+  ...GHOST_SOUNDS,
+  ...GROUNDWAR_SOUNDS,
+  ...ORGAN_SOUNDS,
+  ...POWER_SOUNDS,
   ...SATELLITE_SOUNDS,
+  ...SILENT_SOUNDS,
+  ...STORM_SOUNDS,
+  ...SWARM_SOUNDS,
   ...TAKEOFF_SOUNDS,
+  ...TOWN_SOUNDS,
+  ...WALKER_SOUNDS,
+  ...WARDEN_SOUNDS,
+  ...WEAPON_SOUNDS,
 });
 
 function lockTone(k, t, out) {

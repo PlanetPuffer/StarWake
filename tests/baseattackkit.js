@@ -31,6 +31,15 @@ export function fullAttack({ baseSim, baseWith, DT, controls, SPOTS }, seed, pos
   return sim;
 }
 
+/** The first attack after seed `after` that `fill(seed)` gets full, `{ seed, sim }`: which do changes with the land, so they are never listed by hand. */
+export function nextFilling(fill, after = 0) {
+  for (let seed = after + 1; seed <= after + 20; seed++) {
+    const sim = fill(seed);
+    if (sim) return { seed, sim };
+  }
+  throw new Error(`no attack of seeds ${after + 1} to ${after + 20} fills`);
+}
+
 /**
  * The six attacks simtrace.mjs flies from their start: both navies' at each sector an attack's size changes at. Their pilot fights from `fights` (s) on:
  * the first squads come ashore and through the wall, then the base's guns turn to whom he hits.

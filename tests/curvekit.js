@@ -1072,7 +1072,7 @@ const buildOf = (role, side = null, host = null) => (host ? fusionStats(role, ho
  * How much of the player's damage (of `kind`) a `role` at hull multiplier `tough` soaks, built so (see buildOf), layer
  * by layer, in environment `env` (see platesIn). `own`: the hull a boss's form gives its part (see boss.js BOSS_FORMS).
  */
-const soak = (role, tough, kind, side = null, host = null, env = null, edge = 1, own = null) => {
+export const soak = (role, tough, kind, side = null, host = null, env = null, edge = 1, own = null) => {
   const { shield, flesh, class: cls, ...build } = buildOf(role, side, host), hull = own ?? build.hull;
   const plated = role === 'shutter' ? 1 / SHUTTER_PLATES : 1 - (ROLE_STATS[role].plating?.cover ?? 0) * platesIn(env); // a Reaver's plates (see REAVER_PLATES)
   return (tough * (shield / (layerMul(kind, 'shield') * edge) + flesh / layerMul(kind, 'creature') + hull / layerMul(kind, cls))) / plated; // edge: your hits on a shield (the Bloom's, see sides.js)
