@@ -7,7 +7,7 @@ export const BLOOM_FLYER_SOUNDS = Object.freeze({
     k.burst(t, seconds, 0.05, 'bandpass', 500, 2200, out, { q: 2, a: seconds * 0.7 });
     k.tone('square', 990, 990, t + seconds - 0.4, 0.07, 0.03, out); } },
   /** …and fires: a cough, and the shell clapping shut behind it. */
-  strikeShot: { bus: 'enemy', takes: 0, dur: 0.42, gap: 0.05, play(k, t, out) {
+  strikeShot: { bus: 'guns', takes: 0, dur: 0.42, gap: 0.05, play(k, t, out) {
     k.tone('thump', 150, 46, t, 0.28, 0.26, out, { slide: 0.16 });
     k.burst(t, 0.22, 0.12, 'bandpass', 1500, 380, out, { q: 1.2 });
     k.clang(410, t + 0.05, 0.3, 0.04, out); } },
@@ -20,7 +20,7 @@ export const BLOOM_FLYER_SOUNDS = Object.freeze({
     k.tone('sine', f, f * 1.03, t, 0.38, 0.09, out, { a: 0.03 });
     k.tone('triangle', f * 2, f * 2, t, 0.22, 0.035, out, { a: 0.02 }); } },
   /** Full, it comes at you: the top of those notes held high, begun again before it has died away for as long as it comes. */
-  shutterRuns: { bus: 'warn', takes: 1, dur: 1.4, gap: 0.5, play(k, t, out) {
+  shutterRuns: { bus: 'warn', takes: 0, dur: 1.4, gap: 0.5, play(k, t, out) {
     for (const f of [440, 446]) k.tone('triangle', f, f, t, 1.36, 0.06, out, { a: 0.12 });
     k.tone('sine', 880, 880, t, 1.2, 0.025, out, { a: 0.2 }); } },
   /** A shutter opens, its throw due in `seconds`: the last of those notes held and swelling, its plates grinding back. */
@@ -28,7 +28,7 @@ export const BLOOM_FLYER_SOUNDS = Object.freeze({
     for (const f of [440, 660]) k.tone('sawtooth', f, f * 1.12, t, seconds, 0.05, out, { a: seconds * 0.6 });
     k.burst(t, seconds, 0.08, 'bandpass', 300, 900, out, { q: 1.4, a: 0.05 }); } },
   /** …and throws it all back. */
-  shutterThrows: { bus: 'enemy', takes: 0, dur: 0.62, gap: 0.1, play(k, t, out) {
+  shutterThrows: { bus: 'blasts', takes: 0, dur: 0.62, gap: 0.1, play(k, t, out) {
     k.tone('thump', 120, 38, t, 0.4, 0.3, out, { slide: 0.25 });
     for (let i = 0; i < 6; i++) k.burst(t + i * 0.035, 0.12, 0.08, 'bandpass', 2100 - i * 190, 600, out, { q: 1.5 });
     k.clang(300, t + 0.06, 0.5, 0.05, out); } },

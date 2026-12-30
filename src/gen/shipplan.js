@@ -1790,18 +1790,18 @@ function veilwingDesign(r) {
  */
 function strikerDesign() {
   const parts = [
-    part('stern', 'cylinder', [1.8, 1.8, 3.4], [0, 0, 3.2]), part('collar', 'cylinder', [1.4, 1.4, 2.4], [0, 0, 0]), part('mouth', 'cylinder', [1.7, 1.7, 3], [0, 0, -3.2]),
-    part('blade', 'chamfer', [1.2, 0.4, 9.6], [-1.1, -1.7, 0.4], { material: 'accent' }), eye(0.5, [-0.85, 1.2, -2.6]),
+    part('stern', 'cylinder', [3.4, 3.4, 3.4], [0, 0, 3.2]), part('collar', 'cylinder', [3.4, 3.4, 2.4], [0, 0, 0]), part('mouth', 'cylinder', [3.4, 3.4, 3], [0, 0, -3.2]),
+    part('fin', 'chamfer', [1.2, 0.4, 9.6], [-1.1, -1.7, 0.4], { material: 'accent' }), eye(0.5, [-0.85, 1.2, -2.6]),
   ];
   return { design: 'striker', parts, engines: [[0, 0, 5.2]], guns: [[...STRIKER_MOUTH]], reach: ROLE_RADIUS.striker[0] };
 }
 /** A gunner: two unlike hulls side by side under one back, its guns on them. */
 function gunnerDesign() {
   const parts = [
-    part('hull', 'chamfer', [2.8, 2.6, 7.6], [-1.55, 0, -0.3]), part('hull', 'chamfer', [3, 2.8, 7], [1.55, -0.3, 0.8]), part('back', 'chamfer', [6, 0.8, 4.4], [0.2, 1.4, 0.4], { material: 'accent' }),
+    part('hull', 'chamfer', [2.8, 2.6, 7.6], [-1.55, 0, -0.3]), part('hull', 'chamfer', [3, 2.8, 7], [1.55, -0.3, 0.8]), part('back', 'chamfer', [6.4, 0.8, 4.4], [0, 1.4, 0.4], { material: 'accent' }),
   ], guns = [], pivots = [];
   GUNNER_GUNS.forEach(({ at, out, apart, ...arc }, k) => {
-    parts.push(part('turret', 'sphere', [1.2, 1.1, 1.2], at, { pivot: k }));
+    parts.push(part('gun', 'sphere', [1.2, 1.1, 1.2], at, { pivot: k }));
     const face = arc.face ?? [0, 0, -1], right = [-face[2], 0, face[0]];
     for (const s of [-1, 1]) {
       const off = (d) => at.map((v, i) => v + face[i] * d + right[i] * s * apart);

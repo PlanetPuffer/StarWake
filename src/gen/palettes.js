@@ -236,8 +236,8 @@ export const BLOOM_PAINT = Object.freeze({ body: 0xada28a, patch: 0xc4bba4, meta
 /** The light colour `role` wears (one of TYPE_COLORS), or null for a role with none. */
 export const typeColor = (role) => (Object.hasOwn(TYPE_GROUP, role) ? TYPE_COLORS[TYPE_GROUP[role]] : null);
 
-/** A role whose paint is its own, whatever its look draws: the Ironmaw's gunmetal and rust. */
 const FLYER_PAINT = Object.freeze({ ...BLOOM_PAINT, vein: BLOOM_PAINT.fire, engine: BLOOM_PAINT.fire }); // the Bloom's middle-sized flyers': all their light is acid
+/** A role whose paint is its own, whatever its look draws: the Ironmaw's gunmetal and rust. */
 const ROLE_PAINTS = Object.freeze({
   striker: FLYER_PAINT, gunner: FLYER_PAINT, shutter: FLYER_PAINT,
   ironmaw: Object.freeze({ body: 0x748cad, patch: 0x637999, accent: 0x73251a, dark: 0x43536d, metal: 0x879cba, soot: 0x11151c, rim: 0x39475a }),

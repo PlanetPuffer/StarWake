@@ -13,7 +13,7 @@
 //
 // Pure: each draws from the stream it is made with, and nothing here imports ai.js, which hands it a helm (see warden.js).
 import { Vector3 } from 'three';
-import { fairGame, harmShare } from './bossquarry.js';
+import { fairGame, harmer } from './bossquarry.js';
 import { forwardOf, throttleFor, uprightTo } from './flight.js';
 import { ON_AIM, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 
@@ -42,11 +42,12 @@ export const GUNNER = Object.freeze({ stand: 165, reach: 340, lamps: 0.7, turn: 
  */
 export const SHUTTER = Object.freeze({
   lets: 0.25, letsHeavy: 0.8, covers: 1.25, full: 0.6, fades: 8, calm: 4, steps: 4, opens: 0.7, bare: 0.5, shuts: 0.5, eye: 2,
-  runs: 7, pace: 56, clears: 12, tells: 1.2, bolts: 24, wide: 0.1, damage: 2, speed: 230, life: 2.6, ahead: 26, stand: 130, guards: 450,
+  runs: 5, pace: 56, clears: 12, tells: 1.2, bolts: 24, wide: 0.1, damage: 2, speed: 230, life: 2.6, ahead: 26, stand: 130, guards: 450,
   hungry: 3, feeds: 280, run: 0.85, between: 1.6, fill: 0.025, sips: 4, sip: 0.25, sipFill: 0.08, sipDamage: 4, sipCone: 1.2,
 });
 
 const EASE = 0.8;       // each closes on where it would be at this share of what is left, a second
+const RUSH = 1.3;       // …and a full shutter at this, on its run
 const SWING = 11;       // none stands still: it goes this many seconds round the line to its quarry, there and back,
 const SWAYS = 0.28;     // this far either side (radians)
 const KEEPS = 16;       // over a planet it keeps this much off the ground, over its own radius,
@@ -54,7 +55,7 @@ const LOOKS = [0, 0.6, 1.4]; // where it is and will be so many seconds on
 const CLIMB = 30;       // and goes up no faster than this for it
 const HITS = 0.9;       // a ship is hit within this share of its radius (the world's HIT_SCALE)
 const NEARS = 0.85;     // a full shutter makes for this share of the distance it throws from, so it is not for ever arriving
-const LEAN = 0.25, TIPS = 1.3; // it leans into a turn; it looks up or down no steeper (radians)
+const LEAN = 0.25;      // it leans into a turn
 
 const _to = new Vector3(), _way = new Vector3(), _want = new Vector3(), _push = new Vector3(), _rel = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _nose = new Vector3(), _side = new Vector3();
 const UP = new Vector3(0, 1, 0);
@@ -65,11 +66,11 @@ export const createGunner = (rng) => mind(rng, { clock: 0, on: -1, feeds: null, 
 export const createShutter = (rng) => mind(rng, { mode: 'shut', load: 0, open: 0, born: null, struckAt: -Infinity, fedAt: -Infinity, step: 0, feeder: null, sips: 0, feedT: 0, guards: null, guardT: 0 });
 
 /** `ship`'s controls sliding to `_to`, which moves at `velocity`, its nose turned to `_way` (of length 1): round what is in its way, and over the ground. */
-function slide(ship, sim, helm, velocity, params) {
+function slide(ship, sim, helm, velocity, params, most = params.maxSpeed, ease = EASE) {
   const f = ship.flight, p = f.position, { ai } = ship;
-  _want.copy(_to).sub(p).multiplyScalar(EASE).add(velocity).clampLength(0, params.maxSpeed);
+  _want.copy(_to).sub(p).multiplyScalar(ease).add(velocity).clampLength(0, most);
   const speed = _want.length();
-  if (speed > 1) _want.addScaledVector(helm.avoidance(ship, sim, _push), 1.5 * speed).clampLength(0, params.maxSpeed);
+  if (speed > 1) _want.addScaledVector(helm.avoidance(ship, sim, _push), 1.5 * speed).clampLength(0, most);
   if (sim.terrain) {
     let under = -Infinity;
     for (const s of LOOKS) under = Math.max(under, sim.terrain.surfaceAt(p.x + f.velocity.x * s, p.z + f.velocity.z * s));
@@ -78,7 +79,7 @@ function slide(ship, sim, helm, velocity, params) {
     _want.y = Math.min(_want.y, sim.terrain.ceiling - ship.radius - p.y);
   }
   ai.drift.copy(_want);
-  return { ...uprightTo(f.quaternion, _way, { ...params, climbMost: TIPS }, LEAN), drift: ai.drift, boost: false, fire: false, throttle: throttleFor(f, params, Math.max(params.maxSpeed * 0.35, f.velocity.length())) };
+  return { ...uprightTo(f.quaternion, _way, params, LEAN), drift: ai.drift, boost: false, fire: false, throttle: throttleFor(f, params, Math.max(params.maxSpeed * 0.35, f.velocity.length())) };
 }
 
 /** Into `_to`: `far` off `t`, on the side of it that `ship` is already on, swung slowly to and fro. */
@@ -217,15 +218,21 @@ function feedingRun(ship, sim, dt, helm, t) {
 /** A stun, or nobody to fire at, stops a gunner's fire: it must light its lamps again. */
 export function spoilFire(ai) { Object.assign(ai, { mode: 'rest', timer: 0, charge: 0, on: -1 }); }
 
-/** Who of its side is to load shutter `ship`: the nearest gunner within reach, else the nearest other with a gun that it faces; null: nobody. */
+/** Whether `e` can load shutter `ship` now: of its side, able to fire, within reach, and a gunner loading no other, or one with a gun that faces it. */
+function canFeed(e, ship, helm) {
+  if (e === ship || !e.alive || e.hidden || e.side !== ship.side || e.friendly !== ship.friendly || e.mount || e.grounded || e.disarmed || e.stun > 0) return false;
+  if (_rel.copy(ship.flight.position).sub(e.flight.position).length() > SHUTTER.feeds) return false;
+  if (e.role === 'gunner') return !e.ai.feeds;
+  return helm.ROLE_STATS[e.role].fireInterval < Infinity && e.plan.guns.length > 0 && _rel.angleTo(forwardOf(e.flight.quaternion, _nose)) < SHUTTER.sipCone;
+}
+/** Who of its side is to load shutter `ship`: the nearest gunner that can, else the nearest other; null: nobody. */
 function feederOf(ship, sim, helm) {
-  let best = null, near = Infinity, first = false;
+  let best = null, near = Infinity;
   for (const e of sim.enemies) {
-    if (e === ship || !e.alive || e.hidden || e.side !== ship.side || e.friendly !== ship.friendly || e.mount || e.grounded || e.disarmed || e.stun > 0) continue;
-    const gunner = e.role === 'gunner', d = _rel.copy(ship.flight.position).sub(e.flight.position).length();
-    if (d > SHUTTER.feeds || (first && !gunner)) continue;
-    if (gunner ? e.ai.feeds : !(helm.ROLE_STATS[e.role].fireInterval < Infinity && e.plan.guns.length && _rel.angleTo(forwardOf(e.flight.quaternion, _nose)) < SHUTTER.sipCone)) continue;
-    if (d < near || (gunner && !first)) [best, near, first] = [e, d, gunner];
+    if (!canFeed(e, ship, helm)) continue;
+    const gunner = e.role === 'gunner', d = e.flight.position.distanceTo(ship.flight.position);
+    if (best && (gunner === (best.role === 'gunner') ? d >= near : !gunner)) continue;
+    [best, near] = [e, d];
   }
   return best;
 }
@@ -234,7 +241,7 @@ function fed(ship, sim, dt, helm) {
   const { ai } = ship;
   if (sim.time - ai.struckAt <= SHUTTER.hungry || ai.load >= 1) { ai.sips = 0; return false; }
   if ((ai.feedT -= dt) > 0) return false;
-  if (ai.sips > 0 && ai.feeder?.alive) {
+  if (ai.sips > 0 && canFeed(ai.feeder, ship, helm)) {
     ai.sips--;
     ai.feedT = ai.sips > 0 ? SHUTTER.sip : SHUTTER.between;
     return true;
@@ -262,7 +269,7 @@ function guardOf(ship, sim, t, dt) {
   ai.guardT = 0.5;
   let best = null, near = Infinity;
   for (const e of sim.enemies) {
-    if (e === ship || !e.alive || e.hidden || e.side !== ship.side || e.role === 'shutter' || e.mount || e.grounded || e.flight.position.distanceTo(ship.flight.position) > SHUTTER.guards) continue;
+    if (e === ship || !e.alive || e.hidden || e.side !== ship.side || e.role === 'shutter' || e.mount || e.grounded || e.latch || e.flight.position.distanceTo(ship.flight.position) > SHUTTER.guards) continue;
     const d = e.flight.position.distanceTo(t.position);
     if (d < near) [best, near] = [e, d];
   }
@@ -279,15 +286,28 @@ function runIn(ship, sim, dt, helm, t) {
   const off = _to.length();
   _to.setLength(NEARS * near).add(t.position);
   toward(ship, t.position);
-  const c = slide(ship, sim, helm, t.velocity, { ...helm.ROLE_STATS.shutter.flight, maxSpeed: SHUTTER.pace }), was = ai.timer;
+  const c = slide(ship, sim, helm, t.velocity, helm.ROLE_STATS.shutter.flight, SHUTTER.pace, RUSH), was = ai.timer;
   ai.timer -= dt;
   ai.charge = 1;
-  if (ship.disarmed) return c;
+  if (ship.disarmed || !helm.visible(sim, ship)) { // it holds what it has, for when it can throw it at somebody
+    if (ai.timer <= 0) ai.mode = 'shut';
+    return c;
+  }
   if (ai.timer <= 0 || (off <= near && forwardOf(ship.flight.quaternion, _nose).angleTo(_way) < SHUTTER.wide)) {
     Object.assign(ai, { mode: 'opens', timer: SHUTTER.opens, quarryT: SHUTTER.opens + 0.1 });
     return { ...c, act: 'shutterOpens' };
   }
   return Math.floor(was / SHUTTER.tells) > Math.floor(ai.timer / SHUTTER.tells) ? { ...c, act: 'shutterRuns' } : c;
+}
+
+/** `_to` moved out to `least` off `t` if it, or `ship` itself, is nearer than that: it never lies in the hull of whom it goes for. Whether it was. */
+function keepOff(ship, t, least) {
+  const p = ship.flight.position;
+  if (p.distanceTo(t.position) >= least && _to.distanceTo(t.position) >= least) return false;
+  _to.copy(p).sub(t.position);
+  if (_to.lengthSq() < 1e-6) _to.copy(UP);
+  _to.setLength(least * 1.1).add(t.position);
+  return true;
 }
 
 export function shutter(ship, sim, dt, helm, t) {
@@ -298,13 +318,14 @@ export function shutter(ship, sim, dt, helm, t) {
     const g = guarded.flight.position, far = t.position.distanceTo(g);
     _to.copy(t.position).sub(g).setLength(Math.min(SHUTTER.ahead, 0.4 * far)).add(g);
   } else standOff(ship, t, ai.mode === 'shut' ? SHUTTER.stand : NEARS * throwsFrom(ship, preyRadius(ship, sim)), dt);
+  const near = keepOff(ship, t, preyRadius(ship, sim) + ship.radius + SHUTTER.clears);
   toward(ship, t.position);
-  const c = slide(ship, sim, helm, shields ? guarded.flight.velocity : t.velocity, helm.ROLE_STATS.shutter.flight);
+  const c = slide(ship, sim, helm, shields && !near ? guarded.flight.velocity : t.velocity, helm.ROLE_STATS.shutter.flight);
   if (ai.mode === 'shut') {
     ai.open = 0;
     ai.charge = 0;
-    if (ai.load >= 1 && !ship.disarmed) {
-      Object.assign(ai, { mode: 'runs', timer: SHUTTER.runs, step: 0, sips: 0, quarry: filler(ship, sim) ?? ai.quarry, quarryT: SHUTTER.runs + 0.1 });
+    if (ai.load >= 1 && !ship.disarmed && helm.visible(sim, ship)) {
+      Object.assign(ai, { mode: 'runs', timer: SHUTTER.runs, step: 0, sips: 0, quarry: harmer(ship, sim) ?? ai.quarry, quarryT: SHUTTER.runs + 0.1 });
       return { ...c, act: 'shutterRuns' };
     }
     if (sim.time - Math.max(ai.struckAt, ai.fedAt) > SHUTTER.calm) ai.load = Math.max(0, ai.load - dt / SHUTTER.fades);
@@ -327,16 +348,6 @@ export function shutter(ship, sim, dt, helm, t) {
   ai.open = Math.max(0, ai.timer) / SHUTTER.shuts;
   if (ai.timer <= 0) ai.mode = 'shut';
   return c;
-}
-
-/** Who filled shutter `ship`: of you and your wing, whoever has done it the most harm lately; null if neither has. */
-function filler(ship, sim) {
-  let best = null, most = 0;
-  for (const s of [sim.player, ...sim.wing]) {
-    const share = s.alive && !(s === sim.player && s.unseen) ? harmShare(ship, s.id, sim.time) : 0;
-    if (share > most) [best, most] = [s, share];
-  }
-  return best;
 }
 
 /** Which sides a shutter's plates cover: whether a hit flying at `vel`, or with none come from `from` (from its middle), strikes them on `ship`; one from nowhere does not. */

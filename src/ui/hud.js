@@ -101,7 +101,7 @@ export function dangerous(e) {
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'devilfish' && rayAtYou(e.ai)) || (e.role === 'greatgate' && gateAtYou(e.ai)) || ((e.role === 'grazer' || e.role === 'warden') && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
-    || (e.role === 'barbshell' && mode === 'tell') || (flyerWarns(e) && !e.ai.quarry?.wing) || (e.role === 'husk' && !e.claim.hauled);
+    || (e.role === 'barbshell' && mode === 'tell') || (flyerWarns(e) && (e.ai.quarry?.role ?? 'player') === 'player') || (e.role === 'husk' && !e.claim.hauled);
 }
 
 /**

@@ -539,7 +539,7 @@ export const FUSION_SHARE = 0.3;
 export const FUSION_STEP = 0.01;
 export const FUSION_MAX = 0.7;
 export const fusionShare = (s) => Math.max(0, Math.min(FUSION_MAX, FUSION_SHARE + FUSION_STEP * (s - BORDER_FROM)));
-const BLOOM_CREATURES = Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4], ...Object.entries(FLYERS_FROM).map(([role, from]) => [role, 0.05, from])]);
+const BLOOM_CREATURES = Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4], ...Object.entries(FLYERS_FROM).map(([role, from]) => [role, 0.035, from])]);
 /** The hosts a fusion is drawn from: the other sides, each building its raiders its own way (see gen/sidekits.js). */
 export const FUSION_HOSTS = Object.freeze([...SIDE_IDS, 'rogue']);
 

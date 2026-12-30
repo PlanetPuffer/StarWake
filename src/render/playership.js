@@ -216,13 +216,13 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
         state.charge = Math.max(ground.charge(level), state.charge - COOLS * dt);
         if (!calm()) state.time += dt; // what grows breathes
         if (vehicle) roll(dt);
-        if (ground.shell) for (const v of Object.values(variants)) settle(v.hull.material.userData.u, dt);
+        if (ground.shell) for (const name in variants) settle(variants[name].hull.material.userData.u, dt);
         if (ground.spins) state.turn = (state.turn + CORE_SPIN * dt) % (Math.PI * 20);
         return;
       }
       const turrets = state.turrets;
       easeState(state, asked, dt, calm(), Boolean(raider?.shell));
-      if (raider?.shell) for (const v of Object.values(variants)) settle(v.hull.material.userData.u, dt);
+      if (raider?.shell) for (const name in variants) settle(variants[name].hull.material.userData.u, dt);
       state.act = asked.wings ?? state.act;
       state.turrets = turrets; // stood by setPivot and setPivotGlow
     },

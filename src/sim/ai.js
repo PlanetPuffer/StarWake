@@ -516,15 +516,15 @@ export const ROLE_STATS = {
   // hover (`hovers`: they slide, and fly the space step over a planet), and turn slowly.
   striker: {
     class: 'creature', hull: 110, shield: 0, fireInterval: Infinity, creature: true, hovers: true, boltSpeed: STRIKER.speed,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 58, minSpeed: 0, accel: 34, pitchRate: 0.75, yawRate: 0.75, rollRate: 1, alignRate: 1.5 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 58, minSpeed: 0, accel: 34, pitchRate: 0.75, yawRate: 0.75, rollRate: 1, alignRate: 1.5, climbMost: 1.3 },
   },
   gunner: {
     class: 'creature', hull: 140, shield: 0, fireInterval: 1 / 15, boltDamage: 1.5, boltSpeed: 270, boltLook: 'acidfire', spread: 2.5, creature: true, hovers: true,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 62, minSpeed: 0, accel: 34, pitchRate: 0.55, yawRate: 0.55, rollRate: 0.8, alignRate: 1.5 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 62, minSpeed: 0, accel: 34, pitchRate: 0.55, yawRate: 0.55, rollRate: 0.8, alignRate: 1.5, climbMost: 1.3 },
   },
   shutter: {
     class: 'creature', hull: 100, shield: 0, fireInterval: Infinity, creature: true, hovers: true, boltSpeed: SHUTTER.speed,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 48, minSpeed: 0, accel: 45, pitchRate: 0.9, yawRate: 0.9, rollRate: 1.2, alignRate: 1.5 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 48, minSpeed: 0, accel: 45, pitchRate: 0.9, yawRate: 0.9, rollRate: 1.2, alignRate: 1.5, climbMost: 1.3 },
   },
   // A skimmer: the Bloom's own fighter, a manta of flesh that arrives in shoals (see run.js SKIMMER_SHOAL), fast and
   // soft, spitting acid (the Bloom's fire, see sides.js fireKind). It flies as a dart does, from its own numbers.

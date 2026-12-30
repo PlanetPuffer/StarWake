@@ -5085,8 +5085,9 @@ export function createSim({
       h.claim.hauled = true;
       return h;
     },
-    /** A creature of its own, born in its gate: worth a woken wreck's share, or, where it no longer `pays`, nothing at all, as a place already paid. */
+    /** Whether a flyer `role` may be born here now (see bloomflyers.js). */
     mayBear: (role) => (sector?.number ?? 1) >= FLYERS_FROM[role] && mayCome(role),
+    /** A creature of its own, born in its gate: worth a woken wreck's share, or, where it no longer `pays`, nothing at all, as a place already paid. */
     bear(role, pos, quaternion, velocity, wave, pays) {
       const e = addEnemy(role, pos, quaternion, rng.int(0, 0xffffffff));
       e.flight.velocity.copy(velocity);
@@ -9453,14 +9454,16 @@ export function createSim({
     ship.ai.reach = hitsTerrain(_from, _to, _v, null, false, !ship.friendly) ? _from.distanceTo(_v) : range;
   }
 
+  /** Where whoever `ship` goes for is, or, of you unseen, was last seen; null: nobody. */
+  const seenAt = (ship) => { const prey = preyShip(ship, sim); return prey === player && player.unseen ? sim.lastSeen : prey?.flight.position ?? null; };
   /** Where a striker's line runs to, as far as its shot flies, and where that passes whoever it is for (its ring is drawn there; 0: behind it, or nobody). */
   function traceStrike(ship) {
     traceAim(ship, STRIKER.speed * STRIKER.life);
-    const { ai } = ship, at = preyShip(ship, sim)?.flight.position;
+    const { ai } = ship, at = seenAt(ship);
     ai.far = at ? Math.min(ai.reach, Math.max(0, _to.copy(at).sub(_from).dot(ai.aim))) : 0;
   }
-  /** Whom a Bloom flyer's attack is for: a wingman of yours, `mate` their id; nothing if it is you. */
-  const atWhom = (ship) => (ship.ai.quarry?.wing ? { mate: ship.ai.quarry.id } : {});
+  /** Whom a Bloom flyer's attack is for, if it is not you: `mate`, their id. */
+  const atWhom = ({ ai: { quarry } }) => (quarry && quarry !== player ? { mate: quarry.id } : {});
   /** One enemy bolt of `ship`'s from `from` along `dir`, its side's, with `more` of its own. */
   const flyerShot = (ship, from, dir, { speed, damage, ...more }) => sim.projectiles.spawn({
     pos: from, vel: _bounce.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: ownerOf(ship), radius: BOLT_RADIUS, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...more,
@@ -9481,7 +9484,7 @@ export function createSim({
   }
   /** A shutter open throws back what it gathered, from its eye, at where whoever filled it will be. */
   function throwBack(ship) {
-    const at = preyShip(ship, sim)?.flight;
+    const prey = preyShip(ship, sim), at = prey === player && player.unseen ? null : prey?.flight; // (you gone from sight: along its nose, where it last saw you)
     _from.copy(ship.flight.position);
     if (!at || !leadTarget(_from, at.position, at.velocity, SHUTTER.speed, _to)) _to.copy(at?.position ?? forwardOf(ship.flight.quaternion, _to).add(_from));
     const way = _to.sub(_from).normalize();
@@ -11578,7 +11581,8 @@ export function createSim({
   }
   /** Whether shot `b`, meant for a shutter of its own side's, went into it this step (its plates or its back: its own never hurts it). */
   function goesIn(b) {
-    const e = sim.enemies.find((s) => s.id === b.feeds && s.alive);
+    let e = null;
+    for (const s of sim.enemies) if (s.id === b.feeds && s.alive) e = s;
     if (!e) return false;
     const along = _w.copy(b.pos).sub(b.prev), len = along.lengthSq(), t = len > 0 ? clamp(_v.copy(e.flight.position).sub(b.prev).dot(along) / len, 0, 1) : 0;
     if (_v.copy(b.prev).addScaledVector(along, t).distanceTo(e.flight.position) > e.radius) return false;
@@ -12016,14 +12020,15 @@ export function createSim({
     if (queue.length === 0 && !open && !held) clearWave();
   }
 
+  /** Whether flyer `role` of the Bloom's may come now: there is never more than one of each at once (any other role may). */
+  const mayCome = (role) => !FLYERS.has(role) || !sim.enemies.some((e) => e.alive && e.role === role);
+
   /**
    * A planned group `next` (one of a wave's, see planWaves) spawns at `ahead` (`{ position, quaternion }`, or round
    * the player when null), its ships marked as of wave `wave`: its elite or lone elite, its ace, its kit and its rogue
    * raid made so. As much of it as finds room is spawned, the rest left in `next.count` to wait for the next try.
    * Returns the ships spawned.
    */
-  /** Whether flyer `role` of the Bloom's may come now: there is never more than one of each at once (any other role may). */
-  const mayCome = (role) => !FLYERS.has(role) || !sim.enemies.some((e) => e.alive && e.role === role);
   function spawnPlanned(next, ahead, wave) {
     if (!mayCome(next.role)) Object.assign(next, { role: 'skimmer', count: SKIMMER_SHOAL[0] }); // a shoal in its place
     const rank = (elite) => (next.ace ? ROGUE_RINGS.ace : elite ? ROGUE_RINGS.elite : ROGUE_RINGS.plain); // a rogue's rings
@@ -13347,7 +13352,7 @@ export function createSim({
    */
   let weighty = false; // whether what is hurting them now came of a second slot's weapon: ordnance, or a lance
   /** `lands()`, the hits of a heavy weapon. */
-  const heavily = (lands) => { weighty = true; lands(); weighty = false; };
+  const heavily = (lands) => { const was = weighty; weighty = true; lands(); weighty = was; };
   let sweeps = 0, sweep = 0; // how many there have been, and which one is hurting them now (0: none)
   function strike(hits, by, kind = null, source = -1) {
     const best = new Map();

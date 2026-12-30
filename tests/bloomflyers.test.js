@@ -7,7 +7,7 @@ import { FLYERS_FROM, FLYER_ROLES, GUNNER, SHUTTER, STRIKER, gunnerTurn, throwsF
 import { createRng } from '../src/core/rng.js';
 import { planWaves } from '../src/sim/run.js';
 import { PRIMARY_IDS } from '../src/sim/arsenal.js';
-import { DT, arena, controls, landed } from './simkit.js';
+import { DT, arena, controls, inRun, landed } from './simkit.js';
 
 /** A quiet arena, you in the middle of it with a deep hull and no shield; at `at` (-z ahead of you) one of `role`, facing you. */
 function meets(role, at = [0, 0, -220], loadout = {}) {
@@ -35,7 +35,6 @@ function go(sim, seconds, { until = () => false, each = () => {} } = {}) {
 }
 const has = (type) => (evs) => evs.some((ev) => ev.type === type);
 const still = (sim) => () => { sim.player.flight.velocity.set(0, 0, 0); sim.player.flight.position.set(0, 0, 0); };
-const times = []; // what each took, for a run by hand (console.log(times))
 const lost = (sim) => 1e4 - sim.player.dmg.hull;
 
 test('each is tougher than a frigate and less so than a gunboat, and the Bloom\'s', () => {
@@ -240,7 +239,6 @@ for (const role of FLYER_ROLES) test(`each first gun alone brings down a ${role}
       sim.step(DT, controls(sim, { fire: true }));
       sim.drainEvents();
     }
-    times.push(`${role} ${id} ${t.toFixed(1)}`);
     assert.ok(!e.alive, `${id}: still ${Math.round(e.dmg.hull)} of its hull after ${t.toFixed(0)} s`);
     assert.ok(t < 30, `${id}: ${t.toFixed(0)} s`);
   }
@@ -278,6 +276,63 @@ test('flown away from at full speed it cannot get near: it opens where it is aft
   const { share, ran } = thrownAt(130, 60);
   assert.ok(Math.abs(ran - SHUTTER.runs) < 0.1, `${ran.toFixed(1)} s`);
   assert.ok(share < 0.25, `${share}`);
+});
+
+test('full, it goes for a wingman who filled it, and never for one turned against you', () => {
+  for (const turned of [false, true]) {
+    const { sim, e } = winged('shutter'), [w] = sim.wing;
+    sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 0, 14)), vel: new Vector3(0, 0, -300), damage: 4, owner: 'wing', life: 0.3, radius: 0.6, source: w.id });
+    go(sim, 0.2, { each: still(sim) });
+    assert.ok(e.harm?.has(w.id), 'who hurt it is noted');
+    if (turned) w.side = 'bloom';
+    e.ai.load = 1;
+    const runs = go(sim, 1, { until: has('shutterRuns'), each: still(sim) }).find((ev) => ev.type === 'shutterRuns');
+    assert.equal(runs.mate === w.id, !turned);
+  }
+});
+test('gone from its sight, a full shutter does not open on you, and is not spent', () => {
+  const { sim, e } = meets('shutter', [0, 0, -180]);
+  e.ai.load = 1;
+  go(sim, 1, { until: has('shutterRuns'), each: still(sim) });
+  assert.ok(!has('shutterOpens')(go(sim, SHUTTER.runs + 1, { each: () => { still(sim)(); sim.player.smoked = true; } })));
+  assert.ok(e.ai.load > 0.5, 'it fades, as ever, but is not spent');
+});
+test('a shutter guarding what clings to your hull keeps out of it', () => {
+  const { sim, e } = meets('shutter', [0, 0, -140]), leech = sim.spawnEnemy('leech', new Vector3(0, 0, -20), new Quaternion());
+  let near = Infinity;
+  go(sim, 12, { each: () => { still(sim)(); near = Math.min(near, e.flight.position.length()); } });
+  assert.ok(leech && near > e.radius + sim.player.radius + 4, `${near}`);
+});
+test('a stun stops each at what it does, and a stunned feeder feeds nothing', () => {
+  const s = meets('striker');
+  go(s.sim, 6, { until: has('strikeCue'), each: still(s.sim) });
+  s.e.stun = 0.5;
+  assert.ok(!has('strike')(go(s.sim, STRIKER.line + 0.2, { each: still(s.sim) })));
+  const g = meets('gunner', [0, 0, -160]);
+  go(g.sim, 6, { until: () => g.e.ai.mode === 'fire', each: still(g.sim) });
+  g.e.stun = 0.2;
+  go(g.sim, 0.1, { each: still(g.sim) });
+  assert.equal(g.e.ai.mode, 'rest');
+  const h = meets('shutter', [0, 0, -100]);
+  h.e.ai.load = 1;
+  go(h.sim, 8, { until: has('shutterOpens'), each: still(h.sim) });
+  h.e.stun = 0.2;
+  assert.ok(!has('throwBack')(go(h.sim, SHUTTER.opens + 0.3, { each: still(h.sim) })));
+  assert.ok(h.e.ai.load < 0.1);
+  const f = meets('shutter', [0, 0, -150]), dart = f.sim.spawnEnemy('skimmer', new Vector3(0, 0, -230), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI));
+  const hold = () => { still(f.sim)(); dart.stun = 9; };
+  Object.assign(f.e.ai, { feeder: dart, sips: 4, feedT: 0, born: -10 });
+  assert.ok(!go(f.sim, 1, { each: hold }).some((ev) => ev.type === 'shot' && ev.id === dart.id));
+});
+test('over the ground, each stays clear of it', () => {
+  for (const role of FLYER_ROLES) {
+    const sim = inRun('desert', 8, 3), p = sim.startPoint, at = p.clone().add(new Vector3(0, 0, -160));
+    at.y = sim.terrain.surfaceAt(at.x, at.z) + 12;
+    const e = sim.spawnEnemy(role, at, new Quaternion());
+    let low = Infinity;
+    go(sim, 12, { each: () => { sim.player.flight.position.set(p.x, sim.terrain.surfaceAt(p.x, p.z) + 8, p.z); sim.player.dmg.hull = sim.player.dmg.hullMax; const q = e.flight.position; if (e.alive) low = Math.min(low, q.y - sim.terrain.surfaceAt(q.x, q.z)); } });
+    assert.ok(low > e.radius * 0.8, `${role}: ${low.toFixed(1)} up`);
+  }
 });
 
 test('they come only where the Bloom holds, each from its sector, one of each to a wave, and never two at once', () => {
