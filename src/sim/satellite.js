@@ -270,7 +270,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     g.aim = toward(g.aim, Math.max(-GREAT.up, aim), by);
     g.at.copy(g.rest).addScaledVector(stands.up, -greatDrop(g.aim) * SAT_UNIT[level - 1]);
     if (!g.ready || Math.abs(wrap(to - g.turn)) > GREAT_SHOT.aims || Math.abs(aim - g.aim) > GREAT_SHOT.aims) return;
-    const mouth = new Vector3().copy(g.at).addScaledVector(_a, g.long), on = foe === cruiser() ? 'cruiser' : 'dropship';
+    const mouth = new Vector3().copy(g.at).addScaledVector(_a, g.long), on = foe === cruiser() ? 'cruiser' : foe.role === 'shellpod' ? 'pod' : 'dropship';
     let spoilt = false;
     if (on === 'cruiser') spoilt = cripple(GREAT_SHOT.cruiser, GREAT_SHOT.least, !great.own);
     else cripples(foe.dmg, GREAT_SHOT.dropship, GREAT_SHOT.least);

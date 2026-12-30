@@ -81,6 +81,7 @@ import { tear, tornFrom } from './lander.js';
 import { tearLeg } from './stalkers.js';
 import { baseThink } from './baseships.js';
 import { beginBoth } from './baseboth.js';
+import { raidersOf } from './baseroster.js';
 import { DOWN_TO, createBaseSpace, overCairn, spaceStart } from './basespace.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD } from './basedrops.js';
 import { FIGHT_START, createBaseFight, towerFire } from './basefight.js';
@@ -2839,10 +2840,13 @@ export function createSim({
 
   /** What an attack on your base asks of the world, on the ground or over it: the attacker's ships made, by `looks`, and the base's own. */
   function bothSides(looks) {
-    const { by } = attack, theirs = (e) => { attackers.set(e.id, e); return e; };
+    const { by } = attack, { host } = raidersOf(by, curve, ship.side), theirs = (e) => { attackers.set(e.id, e); return e; };
     const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); };
     return {
       theirs, grown,
+      /** A shell pod of the Bloom's (basepods.js, spacepods.js), its foot the way it goes; and one of theirs that is no more here, nobody's kill. */
+      pod: (at, turn) => theirs(Object.assign(addEnemy('shellpod', at.clone(), turn.clone(), looks.int(0, 0xffffffff), { side: by }), { ofLanding: true })),
+      gone: (e) => { e.alive = false; emit({ type: 'despawn', id: e.id }); },
       dropship(at, facing, tough = 1) {
         const look = looks.int(0, 0xffffffff), e = addEnemy('dropship', at, facing, look, { side: by, body: planLander(createRng(look), by), paint: { ...DROPSHIP_PAINTS[by] } });
         grown(e, e.dmg.hullMax * DROPSHIP_HULL * tough, e.dmg.shieldMax * DROPSHIP_SHIELD * tough);
@@ -2856,7 +2860,7 @@ export function createSim({
         forwardOf(f.quaternion, f.velocity).multiplyScalar(stands ? 0 : w.params.maxSpeed);
         return Object.assign(w, { ofBase: true, class: 'light' });
       },
-      fly: (role, count, far) => sim.spawnGroup(role, far?.from, count, far ? lookRotation(far.from, far.to, new Quaternion()) : undefined, undefined, { side: by }).map(theirs),
+      fly: (role, count, far) => sim.spawnGroup(role, far?.from, count, far ? lookRotation(far.from, far.to, new Quaternion()) : undefined, undefined, { side: by, host: host(role) }).map(theirs),
     };
   }
 
@@ -2875,8 +2879,7 @@ export function createSim({
         return theirs(Object.assign(e, { ofLanding: true }));
       },
       arms: vehicleArms(createRng(seed).fork('base arms')),
-      /** A shell pod of the Bloom's on its way down (basepods.js), its foot toward the ground; and a soldier out of one (packs.js). */
-      pod: (at, turn) => theirs(Object.assign(addEnemy('shellpod', at.clone(), turn.clone(), looks.int(0, 0xffffffff), { side: by }), { ofLanding: true })),
+      /** A soldier out of one of the Bloom's pods (packs.js). */
       soldier: (x, y, z, yaw) => theirs(Object.assign(addEnemy('bell', new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, yaw), looks.int(0, 0xffffffff), { side: by }), { ofLanding: true, grounded: true, objective: false })),
       /** What comes down at `at` takes `harm` of whoever of yours is within `reach` of it, the base's own things on the ground aside. */
       under(at, reach, harm) {
@@ -2884,7 +2887,6 @@ export function createSim({
       },
       open: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
       marker: (at) => theirs(addEnemy('marker', at, new Quaternion(), looks.int(0, 0xffffffff), { side: by })),
-      gone: (e) => { e.alive = false; emit({ type: 'despawn', id: e.id }); },
       /** Their cruiser's shot goes through the rock: the tower loses `share` of its hull, whoever fights them. */
       quake(share) {
         const [tower] = sim.standing, { dmg } = tower;

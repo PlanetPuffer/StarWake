@@ -4,6 +4,7 @@
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL } from '../gen/baseplan.js';
+import { ROLE_STATS } from './ai.js';
 import { ABOVE_WORTH, DROPS_MOST, SIZES, bothDrops, drops, landingOrder, shieldsAmong } from './baseattack.js';
 import { crossAlone, groundOfWave, standsAt, vehicleKept } from './baseboth.js';
 import { BASE_FIRE, SPOTTED_FIRE } from './baseguns.js';
@@ -12,7 +13,7 @@ import { SPIRE_SPAN } from './basestands.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
 import { stalkersAmong } from './stalkers.js';
-import { createVehicles, squadOf } from './vehicles.js';
+import { VEHICLES, createVehicles, squadOf } from './vehicles.js';
 
 /** The most vehicles that drive at once, a stalker counted as the three it comes for: a dropship with no room for its three waits. */
 export const VEHICLES_MOST = 12;
@@ -26,6 +27,8 @@ export const DROPSHIP_SHIELD = 12;
 const COVER = 380;                     // units: your guns this near a landing ground count as in reach of it, so that a wave's later dropships come where few are
 const COMES = Object.freeze(['tank', 'siegegun', 'flaktank', 'shield', 'stalker']); // the vehicles that attack your base (a rocket rack does not yet)
 const LIGHT = Object.freeze(['tank', 'tank', 'flaktank']); // a raid's squads: nothing that outreaches your wall
+/** What a raid's dropship lands has of hull, its squad and itself with its shield gone: what a dozen of the Bloom's soldiers stand for (basepods.js). */
+export const LANDED_HULL = LIGHT.reduce((n, kind) => n + VEHICLES[kind].hull, ROLE_STATS.dropship.hull * DROPSHIP_HULL);
 const sheltered = (n) => ['shield', squadOf(n)[2]]; // …and one behind a wall of light: a squad's siege gun or flak tank, the shield vehicle in the room of its tanks (vehicles.js PLACES_OF)
 const ARMOUR = Object.freeze({ gun: BASE_FIRE, spotted: SPOTTED_FIRE, ship: SHIP_ON_FORCE });
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
