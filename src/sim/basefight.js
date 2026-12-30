@@ -99,7 +99,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   let laid = false, felled = false;
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
   /** What of theirs comes down on the ground, and fights on it. */
-  const drives = baseGround(sim, guns, GARAGE.id in base.lots), landed = pods ? createBasePods(world, { ...pods, list, drives, rng }) : createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, clearOf: (at) => posts.clearOf(at), rng }), { landings, vehicles } = landed;
+  const drives = baseGround(sim, guns, GARAGE.id in base.lots), landed = pods ? createBasePods({ ...world, gunOf: (id) => guns.guns.find((g) => g.ship.id === id)?.ship.role }, { ...pods, list, drives, rng }) : createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, clearOf: (at) => posts.clearOf(at), rng }), { landings, vehicles } = landed;
   const posts = createBasePosts(world, { base, broken, posts: both ? both.posts : pods ? null : goes, taken: both?.taken, stands, landings, rng: rng.fork('outposts') });
   let back = both !== null, follow = FOLLOWS, clock = both?.t ?? 0;
   const waves = createWaves(list, both ? { ...wavesAt(size), from: both.waves } : { first: pods ? PODS_FIRST : FIRST, lasts: as.lasts, breath: [as.breath, as.breath] }, rng, {
@@ -142,7 +142,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     far: () => (list.length > 1 ? waves.wave > 0 && !waves.breath : landings.length > 1) ? posts.raid() : null, // with the attack's second wave, or a raid's second dropship
     tell: SOONER.raid,
     soon: (job, port) => { if (posts.looksOut) emit({ type: 'raidSoon', at: nextRaidAt(job, port) }); },
-    raid: { roles: raidAs.roles, load: raidAs.load(sector) / raidAs.groups(sector), bomb: raidAs.bomb, aim: aimRaid, port: () => atPort.chance(raidAs.port), hidden: (to) => to.stand?.kind !== 'tower' && inSmoke(sim.smoke, to.flight.position) },
+    raid: { ...(pods && { waits: () => roster.allUp(fliers) }), roles: raidAs.roles, load: raidAs.load(sector) / raidAs.groups(sector), bomb: raidAs.bomb, aim: aimRaid, port: () => atPort.chance(raidAs.port), hidden: (to) => to.stand?.kind !== 'tower' && inSmoke(sim.smoke, to.flight.position) },
   }), { fliers } = lots;
   if (!both?.owed) lots.owe(raids);
   // …and one lot a wave beside a dropship: its first, or, where the raids come with that, its second if it has one.
@@ -255,7 +255,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     solid: stands.solid,
     /** A hit of yours on `ship`: your guns lay on it (spotted.js), and a tank or a dropship at the tower is no longer left alone (see towerFire). */
     mark(ship) {
-      for (const e of landed.marked?.(ship) ?? [ship]) e.spottedAt = sim.time;
+      ship.spottedAt = sim.time;
+      landed.mark?.(ship, sim.time);
       sat?.hit(ship);
     },
     /**
@@ -265,7 +266,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     takes(ship, source) {
       if (ship.role === 'marker') return gunFire(ship, sim.time, SPOTTED_FIRE, MARKER_FIRE * sim.difficulty.hull);
       if (!ship.ofLanding) return 1;
-      const { gun, spotted: on, ship: fromShip } = landed.armour(ship, guns.guns.find((g) => g.ship.id === source)?.ship.role), worth = ships.has(source) ? fromShip : gunFire(ship, sim.time, on, postGuns.has(source) ? 0 : gun * sim.difficulty.hull);
+      const { gun, spotted: on, ship: fromShip } = landed.armour(ship, source), worth = ships.has(source) ? fromShip : gunFire(ship, sim.time, on, postGuns.has(source) ? 0 : gun * sim.difficulty.hull);
       if (worth > 0) sat?.helped(ship);
       return worth;
     },

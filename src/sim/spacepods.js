@@ -31,7 +31,6 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
 
   return {
     landings,
-    up: () => landings.reduce((n, k) => n + (crossing(k) ? 1 : 0), 0),
     send(w) {
       const from = start(), to = through.clone().addScaledVector(across, rng.range(-POD_LANE.apart, POD_LANE.apart)), long = from.distanceTo(to), back = from.clone().sub(to).normalize();
       const turn = new Quaternion().setFromUnitVectors(UP, back).multiply(new Quaternion().setFromAxisAngle(UP, rng.range(0, 2 * Math.PI)));

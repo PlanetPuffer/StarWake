@@ -2807,7 +2807,7 @@ export function createSim({
 
   /** What an attack on your base asks of the world, on the ground or over it: the attacker's ships made, by `looks`, and the base's own. */
   function bothSides(looks) {
-    const { by } = attack, theirs = (e) => { attackers.set(e.id, e); return e; };
+    const { by } = attack, { host } = raidersOf(by, curve, ship.side), theirs = (e) => { attackers.set(e.id, e); return e; };
     const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); };
     return {
       theirs, grown,
@@ -2827,7 +2827,7 @@ export function createSim({
         forwardOf(f.quaternion, f.velocity).multiplyScalar(stands ? 0 : w.params.maxSpeed);
         return Object.assign(w, { ofBase: true, class: 'light' });
       },
-      fly: (role, count, far) => sim.spawnGroup(role, far?.from, count, far ? lookRotation(far.from, far.to, new Quaternion()) : undefined, undefined, { side: by, host: raidersOf(by, curve, ship.side).host?.(role) }).map(theirs),
+      fly: (role, count, far) => sim.spawnGroup(role, far?.from, count, far ? lookRotation(far.from, far.to, new Quaternion()) : undefined, undefined, { side: by, host: host(role) }).map(theirs),
     };
   }
 

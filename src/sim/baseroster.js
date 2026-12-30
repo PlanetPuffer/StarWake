@@ -31,8 +31,10 @@ export const BLOOM_EVERY = Object.freeze([12, 16]);
 const BLOOM_LOT = Object.freeze({ skimmer: (rng) => rng.int(...SKIMMER_SHOAL), needlefin: () => SHOAL_SIZE });
 /** A needlefin is a third of a flier, as everywhere (world.js FINS_PER_SLOT), in the room there is over your base. */
 const roomOf = (role, n) => (role === 'needlefin' ? n / 3 : n);
-/** The room fliers `ships` take. */
+/** The room fliers `ships` take over the ground… */
 export const roomTaken = (ships) => ships.reduce((n, e) => n + roomOf(e.role, 1), 0);
+/** …and what one of `role` takes in space, where there is room for half as many: a skimmer half a ship's, that they come by the shoal there too. */
+const roomAbove = (role) => (role === 'skimmer' ? 0.5 : roomOf(role, 1));
 
 /** `mix`: the roles that navy flies; `raids`: those of them that go for the base; `few`: an escort is two ships; `lots`: how many of a role come together, where that is not run.js extraGroup's; `from`: how another left off (`kept`). */
 export function createRoster({ rng, mix, raids, few = false, lots = null, from = null }) {
@@ -46,17 +48,17 @@ export function createRoster({ rng, mix, raids, few = false, lots = null, from =
     return extraGroup(rng, left.map(([role, p]) => [role, p / all]), []);
   }
 
-  /** The Bloom's next: null while all that may come are here already (never two of one of its flyers: a raid of them waits). */
+  /** The next of `odds`, as many of it as come together. */
   function drawLot(odds, fliers) {
-    const got = draw(odds, fliers, [last]);
-    if (fliers.some((e) => e.alive && e.role === got.role) && FLYERS_FROM[got.role]) return null;
-    const count = lots[got.role]?.(rng) ?? 1;
-    return { role: got.role, count, room: roomOf(got.role, count) };
+    const lot = draw(odds, fliers, [last]), count = lots?.[lot.role]?.(rng);
+    return count ? { role: lot.role, count, room: roomOf(lot.role, count) } : lot;
   }
 
   return {
     /** The next lot for `job` ('raid', 'hunt') with `fliers` up. */
-    next: (job, fliers) => (lots ? drawLot(job === 'raid' ? raidOdds : mix, fliers) : draw(job === 'raid' ? raidOdds : mix, fliers, [last])),
+    next: (job, fliers) => drawLot(job === 'raid' ? raidOdds : mix, fliers),
+    /** Whether all that may go for the base are here already: the next raid waits, and the others come meanwhile. */
+    allUp: (fliers) => raidMix.every(([role]) => fliers.some((e) => e.alive && e.role === role)),
     /** …which is here now. */
     came({ role }) { last = role; },
     /** The next escort: its lead and those with it, `[{ role, count }]`. */
@@ -93,12 +95,12 @@ export function fliersOf(by, sector) {
 
 /** How much of what the Bloom flies against you in space is a navy's ships it has fused with, the rest its own. */
 const FUSED = 0.35;
-/** …and in space over it (basespace.js): the Bloom's own and, `host(role)` who built one of those, your rival's ships fused (undefined of the others); `side`: yours. */
+/** …and in space over it (basespace.js): the Bloom's own and, `host(role)` who built one of those, your rival's ships fused (undefined of the others); `side`: yours; `lots`, `room(role)`: how many come together, and the room one takes (none of a navy's: baseraiders.js). */
 export function raidersOf(by, sector, side = null) {
   const { mix, lots } = fliersOf(by, sector);
-  if (by !== 'bloom') return { mix, lots, host: null };
+  if (by !== 'bloom') return { mix, host: () => undefined };
   const fused = roleMix(sector), built = new Set(fused.map(([role]) => role)), rival = SIDE_IDS.find((id) => id !== side);
-  return { mix: [...mix.map(([role, p]) => [role, p * (1 - FUSED)]), ...fused.map(([role, p]) => [role, p * FUSED])], lots, host: (role) => (built.has(role) ? rival : undefined) };
+  return { mix: [...mix.map(([role, p]) => [role, p * (1 - FUSED)]), ...fused.map(([role, p]) => [role, p * FUSED])], lots, room: roomAbove, host: (role) => (built.has(role) ? rival : undefined) };
 }
 
 /**

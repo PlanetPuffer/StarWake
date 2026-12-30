@@ -11,7 +11,7 @@ export const SOON = 15; // s: ships that come beside a dropship are the next lot
  * `raid`: `{ roles, load (shells of a lot, shared over its ships), bomb ({ reach, every, flies, … }: see world.js lob), aim(e) (what raider `e` goes for: `e.raid.job`, how many raids came before it, `e.raid.port`), port() (whether a lot is sent at the trade port, asked once a lot; none without it), hidden(to), waits() (whether the next lot is no raid, though one is due; none without it) }`.
  * `soon(job)`, for one who is told of raids: the next is `tell` s off, and goes for `job` (none said of one at another's heels). `far()`, asked from `tell` s before a lot for whoever flies comes: null, or `{ from, to, shells }`,
  * for that lot to be raiders sent at the place `to` in its stead, for whom `aim` is asked with `e.raid.far`. `came(ships, raid, far)`: a lot is here. `from`: how another left off (`owed`), to go on from there.
- * `roster`: who the next lot is (baseroster.js; null: nobody yet); none: as `mix` has them. `room(ships)`: the room they take of `most`, a ship each unless given.
+ * `roster`: who the next lot is (baseroster.js); none: as `mix` has them. `room(ships)`: the room they take of `most`, a ship each unless given.
  */
 export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, lob, came = () => {}, far = () => null, soon = null, tell = 0, from = null, roster = null, room = (ships) => ships.length }) {
   const fliers = [], some = mix.filter(([role]) => raid.roles.includes(role)), all = some.reduce((n, [, p]) => n + p, 0), raidMix = some.map(([role, p]) => [role, p / all]);
@@ -33,7 +33,7 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
     if (waits !== held) [held, next] = [waits, null]; // (what was drawn for the other kind of lot is not sent as this one)
     const job = raids || away ? 'raid' : 'hunt';
     next ??= roster ? roster.next(job, fliers) : extraGroup(rng, raids || away ? raidMix : mix, fliers.map(({ role }) => ({ role, count: 1 })));
-    if (!next || room(fliers) + (next.room ?? next.count) > most) return;
+    if (room(fliers) + (next.room ?? next.count) > most) return;
     const ships = fly(next.role, next.count, away, raids);
     if (ships.length === 0) return;
     fliers.push(...ships);

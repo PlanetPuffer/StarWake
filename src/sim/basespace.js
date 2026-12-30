@@ -17,7 +17,7 @@ import { waitOf } from './cruiser.js';
 import { errandGun } from './cruiserwave.js';
 import { ABOVE, makesUp } from './cruiserabove.js';
 import { createRaiders } from './baseraiders.js';
-import { raidersOf, roomTaken } from './baseroster.js';
+import { raidersOf } from './baseroster.js';
 import { createShipsUp } from './baseshipsup.js';
 import { createSatellite, satBegins } from './satellite.js';
 import { fitOut, shieldFails } from './lander.js';
@@ -98,7 +98,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const base = both ? baseNow(both) : attacked;
   const { sim, emit } = world, rng = createRng(seed).fork('base space'), broken = [], landings = [], as = SIZES[size], pace = SPACE_PACE[size];
   const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), list = by === 'bloom' ? podsFor(sector, size, rng.fork('pods apart')).waves : both ? bothWaves(sector, size) : wavesOf(sector, size, pace.next), total = by === 'bloom' ? list.flat().length : both ? bothDrops(sector, size) : drops(sector, size), force = forceAt(sector, size);
-  const { mix, lots: together, host } = raidersOf(by, sector, sim.ship.side), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks');
+  const { mix, lots: together, room, host } = raidersOf(by, sector, sim.ship.side), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks');
   const lots = [], satFrom = both ? satOf(both) : levelStands(attacked.sat) > 0 ? satBegins(levelStands(attacked.sat)) : null; // (as it was left, in an attack fought on the ground too)
   const sat = satFrom ? createSatellite({ sim, emit, ...world.satellite }, { level: satFrom.level, every: both ? ABOVE.every[size] : undefined, from: satFrom, t: both?.t ?? 0, stands: SAT_STANDS, raiders: () => fliers, force: () => lots, cruiser: () => (cruiser?.alive ? cruiser : null) }) : null;
   const ships = createShipsUp(world, { rng: rng.fork('base ships'), base, broken, out: OUT, home: CAIRN, over: at(330), way, duty: both?.duty, from: both?.legs ? both.ships : null, two: both !== null, sat });
@@ -229,7 +229,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const waves = createWaves(list, both ? { ...wavesAt(size), from: both.waves } : { first: FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
     send: pods ? (_lot, w) => { pods.send(w); lots.push(pods.landings.at(-1).ship); } : send, told(w) { emit({ type: 'waveNext', n: w + 1, from: null }); },
   });
-  const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, ...(together && { together, room: roomTaken }), dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up, sat: () => (sat?.whole ? sat.body : null) }), { fliers } = raiders;
+  const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, together, room, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up, sat: () => (sat?.whole ? sat.body : null) }), { fliers } = raiders;
   /** Whether any of the force is left or to come: a dropship with its load, or the cruiser. */
   const forceLeft = () => !waves.spent || comeDown.some((k) => k.phase === 'crosses' && k.ship.alive) || cruiserLeft() || (both !== null && ground.left() > 0);
   const up = () => comeDown.reduce((n, k) => n + k.ship.alive, 0);
@@ -285,7 +285,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     packs: pods ? [] : undefined, town, vehicles: [], solid: sat ? [sat.body] : [],
     /** The outposts' marks (see baseposts.js): none is gone for up here. */
     posts: { marks: [], burst() {} },
-    brings: [...mix.map(([role]) => ({ role, ...(host?.(role) && { host: host(role) }) })), { role: pods ? 'shellpod' : 'lander' }],
+    brings: [...mix.map(([role]) => ({ role, host: host(role) })), { role: pods ? 'shellpod' : 'lander' }],
     /** Which cruiser is still to come, its design, for it to be made ready ahead; and the one that is here. */
     get cruiserDue() { return cruiserDue() ? CRUISER_OF[by] : null; },
     get cruiser() { return cruiser; },

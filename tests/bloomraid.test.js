@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
 import { LANDED_HULL } from '../src/sim/basedrops.js';
+import { createRoster, fliersOf } from '../src/sim/baseroster.js';
 import { podsFor } from '../src/sim/baseattack.js';
 import { FLYER_ROLES } from '../src/sim/bloomflyers.js';
 import { BELL } from '../src/sim/packs.js';
@@ -106,6 +108,30 @@ test('a hit of yours on one soldier marks its pack for your guns, and no other',
   sim.baseFight.mark(first.bells.find((b) => b.ship.alive).ship);
   assert.ok(first.bells.length > 1 && first.bells.every((b) => b.ship.spottedAt === sim.time));
   assert.ok(other.bells.every((b) => b.ship.spottedAt !== sim.time));
+});
+
+test('what you have hit your guns hurt the more: a pod as it falls, one that is down, a soldier, over every sector', () => {
+  for (const sector of [5, 8, 12, 20]) {
+    const sim = raid({ sector, seed: 1, base: BASES.start }), f = sim.baseFight, gun = f.guns.guns[0].ship.id;
+    let falls = false, down = false;
+    lots(sim, 45, () => { for (const { ship, phase } of f.landings) if (ship.alive && (phase === 'falls' || phase === 'drills')) {
+      ship.spottedAt = -Infinity;
+      const off = f.takes(ship, gun);
+      ship.spottedAt = sim.time;
+      assert.ok(f.takes(ship, gun) > off, `${phase}, sector ${sector}: ${off}`);
+      if (phase === 'falls') falls = true; else down = true;
+    } });
+    const { ship } = f.vehicles[0], off = f.takes(ship, gun);
+    f.mark(ship);
+    assert.ok(falls && down && f.takes(ship, gun) > off);
+  }
+});
+
+test('with a striker and a gunner both here the next raid waits, and others come meanwhile', () => {
+  const roster = createRoster({ rng: createRng(1), mix: fliersOf('bloom', 8).mix, raids: ['striker', 'gunner'], lots: fliersOf('bloom', 8).lots }), up = (role) => ({ role, alive: true });
+  assert.deepEqual([[], ['striker'], ['striker', 'gunner']].map((roles) => roster.allUp(roles.map(up))), [false, false, true]);
+  assert.equal(roster.next('raid', [up('striker')]).role, 'gunner');
+  for (let i = 0; i < 40; i++) assert.ok(!['striker', 'gunner'].includes(roster.next('hunt', ['striker', 'gunner'].map(up)).role));
 });
 
 test('a whole pod strains a dome by what it is, not by what its sector makes of it: none breaks one at any sector', () => {

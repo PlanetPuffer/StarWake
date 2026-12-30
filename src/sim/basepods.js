@@ -27,15 +27,16 @@ export const BELLS_MOST = 36;
  * What a hit by the base takes of a pod, of its damage (as baseguns.js BASE_FIRE and SPOTTED_FIRE are for a navy's armour): by a gun of it, by one on whom you have hit, by a ship of its own. It falls thin
  * and burning, so that what flies up at it counts, and few guns reach it in time however many there are; dug in, its shell is thick, so that a great base has to deal with what comes out of it.
  */
-export const POD_ARMOUR = Object.freeze({ falls: Object.freeze({ gun: 5, spotted: 5, ship: 0.05 }), down: Object.freeze({ gun: 0.03, spotted: 0.1, ship: 0.05 }) });
+export const POD_ARMOUR = Object.freeze({ falls: Object.freeze({ gun: 5, spotted: 15, ship: 0.05 }), down: Object.freeze({ gun: 0.03, spotted: 0.1, ship: 0.05 }) });
 /**
  * A soldier's is a navy's, by weight: a dozen of them are as much for the base to shoot down as what a dropship of a raid lands, its squad and itself (the design, section 3: its pods are gone once they are open, and nothing
  * else of theirs presses the tower), whatever gun of the base's does it.
  */
 const DOZEN = (12 * ROLE_STATS.bell.hull) / LANDED_HULL;
 export const BELL_ARMOUR = Object.freeze({ gun: BASE_FIRE * DOZEN, spotted: SPOTTED_FIRE * DOZEN, ship: SHIP_ON_FORCE * DOZEN });
-/** …and what a gun whose one shot hurts a whole clump of them, where it hurts one or two vehicles, takes of each, of that: the base's are worth against a pack what they are against a squad (tests/basepods.test.js). */
+/** …and what a gun whose one shot hurts a whole clump of them, where it hurts one or two vehicles, takes of each, of that: the base's are worth against a pack what they are against a squad (tests/bloomraid.test.js). */
 export const ON_CROWD = Object.freeze({ mortar: 0.34, flak: 0.48, beamtower: 0.42 });
+const BELL_BY = Object.freeze(Object.fromEntries(Object.entries(ON_CROWD).map(([role, share]) => [role, Object.freeze({ gun: BELL_ARMOUR.gun * share, spotted: BELL_ARMOUR.spotted * share, ship: BELL_ARMOUR.ship })])));
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
 const UP = new Vector3(0, 1, 0), _was = new Vector3();
@@ -56,7 +57,7 @@ export function placeFor(rng, side, taken = [], shut = () => false) {
 }
 
 /**
- * The pods of the Bloom's attack, in the waves of `list`, `each` soldiers in one; `stout`: how many times their usual hull the soldiers have; `drives`: the base's ground (basevehicles.js baseGround). `world`: `{ sim, emit, pod(at, turn) (one made), soldier (packs.js), arms, open, under(at, reach, harm) (what is hit where one comes down), burst(dome, at, damage), gone(ship) }`.
+ * The pods of the Bloom's attack, in the waves of `list`, `each` soldiers in one; `stout`: how many times their usual hull the soldiers have; `drives`: the base's ground (basevehicles.js baseGround). `world`: `{ sim, emit, pod(at, turn) (one made), soldier (packs.js), arms, open, under(at, reach, harm) (what is hit where one comes down), burst(dome, at, damage), gone(ship), gunOf(id) (the role of the base's gun of that id) }`.
  */
 export function createBasePods(world, { list, each, stout = 1, drives, seed, rng: draws }) {
   const { sim, emit } = world, rng = draws.fork('pods'), landings = [], total = list.flat().length;
@@ -176,13 +177,14 @@ export function createBasePods(world, { list, each, stout = 1, drives, seed, rng
       if (k && k.phase !== 'broken') breaks(k);
     },
     spill: () => 0,
-    /** Whom a hit of yours on `ship` marks for your guns: of a soldier, all of its pack, as a pack is what one or two vehicles are. */
-    marked: (ship) => packs.find((p) => p.bells.some((b) => b.ship === ship))?.bells.map((b) => b.ship) ?? [ship],
-    /** What a hit by the base takes of `ship`, whose armour is its own (see POD_ARMOUR); by its gun of `role`. */
-    armour(ship, role) {
+    /** A hit of yours on soldier `ship` marks all of its pack for your guns at `now`, as a pack is what one or two vehicles are. */
+    mark(ship, now) {
+      for (const { bells } of packs) if (bells.some((b) => b.ship === ship)) for (const b of bells) b.ship.spottedAt = now;
+    },
+    /** What a hit by the base takes of `ship`, whose armour is its own (see POD_ARMOUR); `source`: the id of who fired. */
+    armour(ship, source) {
       if (ship.role === 'shellpod') return ship.grounded ? POD_ARMOUR.down : POD_ARMOUR.falls;
-      const share = ON_CROWD[role] ?? 1;
-      return { gun: BELL_ARMOUR.gun * share, spotted: BELL_ARMOUR.spotted * share, ship: BELL_ARMOUR.ship };
+      return BELL_BY[world.gunOf(source)] ?? BELL_ARMOUR;
     },
     drive(dt) { force.step(dt); },
     step(dt) { for (const k of landings) step(k, dt); },
