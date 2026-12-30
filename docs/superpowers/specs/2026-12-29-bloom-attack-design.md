@@ -125,7 +125,7 @@ Each fights the whole squadron: "goes for" says whom. On the ground at the base 
 |---|---|---|---|
 | **The striker** | Stops, a line of light from it to you for 1.5 s with rings along it as wide as the blast; the shot goes off where it passes nearest to you, within 18 | you; one time in four a wingman or a base ship | move off the line by more than the rings; it is slow to turn and has 5 s between shots |
 | **The gunner** *(relentless)* | Three twin guns in turn, a run of 0.85 s each, the next begun before the last is done; one breath of 0.2 s in 3.6. It turns to keep all three on you | whoever is nearest or hurts it | its belly and its left side are bare; it cannot follow a fast turn |
-| **The shutter** | It lies between your fire and what it guards, three plates shut. What hits the plates it gathers, its eye glowing brighter; then it opens and throws it all back in one wide burst of heavy bolts. It shelters nobody for free: it is a gun you load | whoever loaded it | hold fire, or hit it as it opens: its eye is bare for 1.2 s and takes double. Behind it is bare always. Shut, half of a shot still gets through: slower, never shut to you |
+| **The shutter** *(Owner)* | It lies between your fire and what it guards, three plates shut. Shut, a first gun's shot is mostly soaked and charges it, a quarter goes through; a missile, a shell or a lance goes four fifths through and charges it by its full weight. When nobody has shot at it for 3 s its friends load it: a gunner breaks off its fire at you, a run of 0.85 s at a time (else another Bloom ship with a gun, a few shots), about 12 s from nothing to full; their shots never hurt it. Its eye is brighter in steps, a note higher each time; full, it opens and throws the lot | whoever loaded it, else whom it was after: you or a wingman | its eye, bare for 1.2 s as it opens, takes double; its back, bare always; kill or drive off whoever loads it; load it yourself to choose the moment. One throw does you no more than 5 of its bolts, whatever filled it. It shelters nobody |
 
 **The Bloom's ships over Cairn** *(Owner: a variety)*: skimmer shoals, leeches, needlefins, from sector 5 also barbshells and veilwings, the striker and the gunner; the shutter from 6. In space its fused navy ships too. No mimic *(Ruling: it plays a wreck, and here it would be one over a town)*.
 One of each new flyer at once (`WAVE_CAP`); 8 flyers over the ground and 4 to 6 above, as today. Raids at the base itself: strikers and gunners, one with each wave, on guns and buildings; your satellite's two come from the same (`ON_SAT`). No escorts beside pods: nothing keeps pace with one *(Ruling)*. **Outposts**: half its ground attacks send a raid at one, as today (`FOR_POSTS`), with the same ships; no pod is sent at one.
@@ -223,3 +223,20 @@ Handed over when `basefight.mjs --by bloom --sizes raid` has an average pilot ov
 2. ~~The soldier without legs, on four walls of plate?~~ It floats *(Owner)*: section 6.
 3. ~~Pods outside the wall only?~~ Yes, only outside *(Owner)*: section 3.
 4. ~~A ship lost near the Crescent flies against you, and is yours to mend after?~~ Yes *(Owner)*: section 5.
+
+## Built: the flyers (PR 2)
+
+`src/sim/bloomflyers.js` (rules), `src/gen/shipkit/bloomflyers.js` (the drawing of `sky.js`, by the game's kit), in `BLOOM_PAINT`, all light acid green. Being 11.3 long and not 30, they were weighed again:
+
+| | Hull | Stands off | Its fire | From sector |
+|---|---|---|---|---|
+| Striker | 110 | 250 | line 1.5 s, held for the last 0.4; bursts within 12 (spec 18), 26 at its middle; 4.5 to 5.5 s between; one in four at a wingman | 5 |
+| Gunner | 140 | 165, reach 340 | lamps 0.7 s; 15 bolts a second of 1.5; runs of 0.85 s begun every 0.6, one breath of 0.2 s in 3.8 | 5 |
+| Shutter | 100 | 26 before what it guards, else 130 | 24 bolts of 8 at 230, within 0.34 radians, at most 5 on you | 6 |
+
+- One ring, where the striker's line passes you, not a row of them.
+- The shutter is 8.9 long, 8.4 wide and 7.1 high: round, it looks as big as the others at that.
+- Triangles near and far: striker 3,250 and 2,200, gunner 5,650 and 3,800, shutter 4,300 and 2,600 (a navy's gunboat 3,400 to 4,800 and 2,300 to 2,400).
+- Never two of a kind at once: a second becomes a skimmer shoal. Each weighs 3 in a wave (`WAVE_WEIGHT`), so it takes others' room.
+- The last of a Crescent's pack is a gunner or a striker in turn from sector 5.
+- They come where the Bloom's creatures do, so not in cities nor over gas giants.

@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { FLYER_ROLES, GUNNER, SHUTTER, STRIKER, gunnerTurn, thrownWay } from '../src/sim/bloomflyers.js';
+import { FLYERS_FROM, FLYER_ROLES, GUNNER, SHUTTER, STRIKER, gunnerTurn, thrownWay } from '../src/sim/bloomflyers.js';
+import { createRng } from '../src/core/rng.js';
+import { planWaves } from '../src/sim/run.js';
 import { PRIMARY_IDS } from '../src/sim/arsenal.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
@@ -259,4 +261,20 @@ test('a throw does you no more than so many of its bolts, however close and what
   assert.ok(has('throwBack')(go(sim, 3, { until: has('throwBack'), each: still(sim) })));
   go(sim, 1, { each: still(sim) });
   assert.ok(lost(sim) > 0 && lost(sim) <= SHUTTER.most * SHUTTER.damage * 1.01 * sim.difficulty.damage, `${lost(sim)}`);
+});
+
+test('they come only where the Bloom holds, each from its sector, one of each to a wave, and never two at once', () => {
+  const from = {};
+  for (let s = 1; s <= 12; s++) for (let seed = 1; seed <= 60; seed++) {
+    const waves = planWaves(createRng(seed), s, 'belt', { territory: { kind: 'rival', sides: ['bloom'] }, sideRng: createRng(seed).fork('wave sides'), eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits') });
+    for (const w of waves) {
+      for (const role of FLYER_ROLES) {
+        const n = w.filter((g) => g.role === role).reduce((k, g) => k + g.count, 0);
+        assert.ok(n <= 1);
+        if (n) from[role] = Math.min(from[role] ?? 99, s);
+      }
+    }
+    assert.ok(!planWaves(createRng(seed), s, 'belt', { territory: { kind: 'rival', sides: ['hegemony'] }, sideRng: createRng(seed).fork('wave sides'), eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits') }).flat().some((g) => FLYER_ROLES.includes(g.role)));
+  }
+  assert.deepEqual(from, { ...FLYERS_FROM });
 });

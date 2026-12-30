@@ -3,6 +3,7 @@
 // carries what crosses a warp (score, kills, defeats, hull, the selected secondary, what twists have paid, the
 // consumables carried and the one selected, what the warp shop was paid, the ship it was launched in) and banks the
 // run into saved progress once, when it ends.
+import { FLYERS_FROM } from './bloomflyers.js';
 import { broodRoom } from './broodshop.js';
 import { BOUGHT, SEEDS, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
@@ -538,7 +539,7 @@ export const FUSION_SHARE = 0.3;
 export const FUSION_STEP = 0.01;
 export const FUSION_MAX = 0.7;
 export const fusionShare = (s) => Math.max(0, Math.min(FUSION_MAX, FUSION_SHARE + FUSION_STEP * (s - BORDER_FROM)));
-const BLOOM_CREATURES = Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4]]);
+const BLOOM_CREATURES = Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4], ...Object.entries(FLYERS_FROM).map(([role, from]) => [role, 0.05, from])]);
 /** The hosts a fusion is drawn from: the other sides, each building its raiders its own way (see gen/sidekits.js). */
 export const FUSION_HOSTS = Object.freeze([...SIDE_IDS, 'rogue']);
 
@@ -619,7 +620,7 @@ export function surfaceMix(s, environment, biome, territory = null, you = null) 
 }
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
-export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
+export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2, striker: 1, gunner: 1, shutter: 1 };
 /** The escorts: one drawn as a wave's first group goes behind the next, so it spawns with a ship to screen. */
 const ESCORTS = new Set(['pulsedrone']);
 
@@ -627,7 +628,7 @@ const ESCORTS = new Set(['pulsedrone']);
  * What a role counts for toward a wave's size (1 unless listed). A needlefin group is a whole shoal; a Tether's
  * toughness takes the place of other ships in its wave, so the sector's work stays what it was.
  */
-export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3 });
+export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3, striker: 3, gunner: 3, shutter: 3 });
 
 export function pickRole(rng, mix) {
   let x = rng.next();

@@ -64,18 +64,18 @@ function shell(s, S, { t = 1.6, nu = 4, rows = 2, runs = [[0, 1, 3]], hook = 3, 
 function trunk(s, a, b, r0, r1 = r0, { lit = 4, n = 8, salt = r0 } = {}) {
   const w = add(b, a, -1), L = Math.hypot(...w), k = w.map((x) => x / L), side = Math.abs(k[1]) > 0.9 ? [1, 0, 0] : unit([k[2], 0, -k[0]]), up = [k[1] * side[2] - k[2] * side[1], k[2] * side[0] - k[0] * side[2], k[0] * side[1] - k[1] * side[0]];
   s.horn([a, b], [[r0, r0], [r1, r1]], { side, n, rows: 1, tip: null, paint: DARK });
-  for (let i = 0; i < lit; i++) {
+  if (s.fine) for (let i = 0; i < lit; i++) { // (far off they are finer than a pixel, as every other spur of a growth is)
     const g = ((i + 0.6 * hash(i, salt)) / lit) * TAU, v0 = 0.45 * hash(i + 2, salt), v1 = min(0.98, v0 + 0.4 + 0.3 * hash(i + 5, salt));
-    const P = (q) => { const v = mix(v0, v1, q), c = g + 1.1 * q, r = mix(r0, r1, v) * 1.04; return a.map((x, m) => x + k[m] * L * v + (side[m] * cos(c) + up[m] * sin(c)) * r); };
+    const P = (q) => { const v = mix(v0, v1, q), c = g + 1.1 * q, r = mix(r0, r1, v) * 0.94; return a.map((x, m) => x + k[m] * L * v + (side[m] * cos(c) + up[m] * sin(c)) * r); };
     sliver(s, [P(0), P(0.33), P(0.66), P(1)], min(r0, r1) * 0.42, side.map((x, m) => -x * sin(g + 0.5) + up[m] * cos(g + 0.5)), 0.4 + 0.1 * i);
   }
 }
 /** Growth where two parts meet: short stout spurs of horn about `at`, `r` wide, leaning out along `way`. */
 function growth(s, at, way, r, n = 6, salt = r) {
   const side = Math.abs(way[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0], o = [way[1] * side[2] - way[2] * side[1], way[2] * side[0] - way[0] * side[2], way[0] * side[1] - way[1] * side[0]];
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n; i += s.fine ? 1 : 2) {
     const g = ((i + 0.6 * hash(i, salt)) / n) * TAU, k = 0.75 + 0.6 * hash(i + 3, salt), p = (q, d) => at.map((x, m) => x + (side[m] * cos(g) + o[m] * sin(g)) * q * r + way[m] * d * r * k);
-    s.horn([p(0.72, -0.5), p(1.22, 0.25), p(0.98, 1.0)], [[0.42 * r, 0.3 * r], [0.32 * r, 0.24 * r], [0.02, 0.02]], { side: way, n: 4, rows: 2, paint: i % 3 === 1 ? PLUM : HORN, tip: null });
+    s.horn([p(0.25, -0.6), p(1.22, 0.25), p(0.98, 1.0)], [[0.42 * r, 0.3 * r], [0.32 * r, 0.24 * r], [0.02, 0.02]], { side: way, n: 4, rows: 2, paint: i % 3 === 1 ? PLUM : HORN, tip: null });
   }
 }
 /** An eye at `at`, `r` wide, looking -z: a ball of light in two heavy lids and a cowl of shell behind, a dark thread down it. */
@@ -148,7 +148,7 @@ function gunnerParts(s) {
   // Within, and what its guns turn in: dark cords, the light between the two hulls, the fires it flies by.
   trunk(s, [...LEFT, 22], [...LEFT, -28], 7.8, 6.2, { lit: 4 }); iris(s, [...LEFT, 25], 7.0, 4); growth(s, [...LEFT, -25.5], [0, 0, -1], 5.8, 6, 3);
   trunk(s, [...RIGHT, 28], [...RIGHT, -21], 8.8, 5.4, { lit: 4 }); iris(s, [...RIGHT, 31], 8.8, 5);
-  for (const [z, r] of [[-9, 1.2], [-1, 0.8], [12, 1.3], [20, 0.9]]) s.horn([[-5, -1, z], [5, -2.4, z + 1.6]], [[r, r], [r, r]], { side: [0, 0, 1], n: 6, rows: 1, paint: LIGHT, tip: null, flow: 0.5 });
+  for (const [z, r] of [[-9, 1.2], [-1, 0.8], [12, 1.3], [20, 0.9]]) s.horn([[-7, -0.8, z], [6, -2.5, z + 1.6]], [[r, r], [r, r]], { side: [0, 0, 1], n: 6, rows: 1, paint: LIGHT, tip: null, flow: 0.5 });
   trunk(s, [2.5, 9.5, 2], [2.5, 14.6, 2], 7.0, 4.9, { lit: 3 }); growth(s, [2.5, 12.8, 2], [0, 1, 0], 6.0, 7, 5); trunk(s, [17, -2.3, 2.6], [23.4, -2.1, 3.2], 6.0, 4.0, { lit: 3 }); growth(s, [21.6, -2.2, 3], [1, 0, 0], 4.6, 5, 7);
   s.slides((t) => [-0.3 * breath(t), 0, 0.3 * breath(t)], () => { // the longer hull's shell: three collars, the first a socket for its gun
     hull(s, LEFT, (v) => 11.8 + 0.9 * sin(PI * v) - 2.6 * v * v, [[-30, 166, 0], [178, 322, -2]], [-14, -33], { runs: [[0, 1, 2]], hook: 3.2, salt: 41, flow: [0.6, 1] });

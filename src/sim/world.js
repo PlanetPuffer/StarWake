@@ -45,7 +45,7 @@ import { GRAZER, pairUp } from './grazer.js';
 import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, planFieldSites, spotAt } from '../gen/airfieldplan.js';
 import { FIELD_ROLES, createAirfield, fieldHull } from './airfield.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
-import { FLYER_ROLES, SHUTTER, STRIKER, fillShutter, shutterTakes, thrownWay } from './bloomflyers.js';
+import { FLYERS_FROM, FLYER_ROLES, GUNNER, SHUTTER, STRIKER, fillShutter, shutterTakes, thrownWay } from './bloomflyers.js';
 import { hasWalker, planBeat, planMarch, shapesFor } from '../gen/walkerpath.js';
 import { createDiver } from './diverfight.js';
 import { hasDiver, planLoop } from '../gen/diverloop.js';
@@ -151,7 +151,7 @@ import { bountyFor } from './twists.js';
 import { createCloseCalls } from './closecall.js';
 import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } from './spaceevents.js';
 import { BOLT, BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inBolt, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
-import { DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, WARDENS_FROM, WARDEN_ODDS, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
+import { SKIMMER_SHOAL, DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, WARDENS_FROM, WARDEN_ODDS, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { KITS, gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
 import { DUEL, duelists, halfWave } from './duel.js';
@@ -291,7 +291,7 @@ export const EVENT_TYPES = [
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
-  'strikeCue', 'strike', 'shutterOpens', 'throwBack', 'shutterFills', 'shutterFed', // the Bloom's middle-sized flyers' (bloomflyers.js)
+  'strikeCue', 'strike', 'gunnerLamps', 'shutterOpens', 'throwBack', 'shutterFills', 'shutterFed', // the Bloom's middle-sized flyers' (bloomflyers.js)
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'oldShipUses', 'raiderPlateOff',
   'pulledBack', 'sheltered', 'foundryIdle', 'plateOff', 'veiled', 'falseOrder', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
@@ -2655,6 +2655,13 @@ export function createSim({
     e.ai.told = now;
     if (told === 'wait') emit({ type: 'wardenRises', id: e.id, pos: e.flight.position.clone() });
     if (now === 'lamps') emit({ type: 'wardenLamps', id: e.id, pos: e.flight.position.clone(), delay: WARDEN.lamps });
+  }
+
+  /** A gunner lights its lamps: told once, as it does. */
+  function tellOfGunner(e) {
+    const lit = e.ai.mode === 'lamps';
+    if (lit && !e.ai.told) emit({ type: 'gunnerLamps', id: e.id, friendly: e.friendly, pos: e.flight.position.clone(), delay: GUNNER.lamps, ...atWhom(e) });
+    e.ai.told = lit;
   }
 
   /** Whether a warden keeps a site here (see warden.js), and it, low beside one with its plough toward where you come from; either way no gunboat comes, but where a great walker goes, or a diving warship, they come as they did. */
@@ -5079,6 +5086,7 @@ export function createSim({
       return h;
     },
     /** A creature of its own, born in its gate: worth a woken wreck's share, or, where it no longer `pays`, nothing at all, as a place already paid. */
+    mayBear: (role) => (sector?.number ?? 1) >= FLYERS_FROM[role] && mayCome(role),
     bear(role, pos, quaternion, velocity, wave, pays) {
       const e = addEnemy(role, pos, quaternion, rng.int(0, 0xffffffff));
       e.flight.velocity.copy(velocity);
@@ -12014,7 +12022,10 @@ export function createSim({
    * raid made so. As much of it as finds room is spawned, the rest left in `next.count` to wait for the next try.
    * Returns the ships spawned.
    */
+  /** Whether flyer `role` of the Bloom's may come now: there is never more than one of each at once (any other role may). */
+  const mayCome = (role) => !FLYERS.has(role) || !sim.enemies.some((e) => e.alive && e.role === role);
   function spawnPlanned(next, ahead, wave) {
+    if (!mayCome(next.role)) Object.assign(next, { role: 'skimmer', count: SKIMMER_SHOAL[0] }); // a shoal in its place
     const rank = (elite) => (next.ace ? ROGUE_RINGS.ace : elite ? ROGUE_RINGS.elite : ROGUE_RINGS.plain); // a rogue's rings
     const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion, undefined, {
       side: next.side, rings: rank(next.elite === true || next.lead === true), mates: rank(next.elite === true), host: next.host,
@@ -12679,6 +12690,7 @@ export function createSim({
       return;
     }
     nextFlier ??= asGrazers(pickRole(rng, fliers), grazerRng);
+    if (!mayCome(nextFlier)) nextFlier = 'skimmer';
     const turns = nextFlier === 'grazer' ? 2 : 1; // a pair stands for two groups of one
     const field = sim.airfield;
     if (field?.owed > 0) { // a turn a scramble has had before its time
@@ -13901,6 +13913,7 @@ export function createSim({
       if (e.alive && ofPrism(e)) stepPrism(e, dt, prismIo);
       if (e.role === 'maelstrom' && e.alive && !arriving(e) && !(e.stun > 0)) stepMaelstrom(e, dt, maelstromIo);
       if (e.role === 'warden' && e.alive) tellOfWarden(e);
+      if (e.role === 'gunner' && e.alive) tellOfGunner(e);
       if (e.role === 'grazer' && e.alive && e.ai.told !== (e.ai.mode === 'rise') && (e.ai.told = e.ai.mode === 'rise')) emit({ type: 'grazerRise', id: e.id, pos: e.flight.position.clone(), delay: GRAZER.lamps });
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });

@@ -91,7 +91,7 @@ export function createCrescents(world) {
   /** Whether nothing is at its gate or in its cradle, nor a horn lit: it may begin what needs them. */
   const free = (c) => !c.load && c.pack.t < 0 && !inGate(c) && c.thorns.horn < 0 && c.lines.every((l) => l.state !== 'in');
   const charge = { sim, emit, clearOf, seen, free, strike: world.strike, cut: world.cut };
-  const brood = { emit, bear: world.bear, room: world.room, free: (c) => free(c) && !charges(c), hauling };
+  const brood = { emit, bear: world.bear, mayBear: world.mayBear, room: world.room, free: (c) => free(c) && !charges(c), hauling };
 
   /** A wreck of what `as` says, with the hull, paint and look it had, adrift at `pos`. */
   function wreck({ of = null, as, plan, palette, look, radius }, pos, quaternion, vel) {

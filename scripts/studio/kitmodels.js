@@ -166,6 +166,8 @@ const RECOIL = 'the gun runs back into its housing as it fires';
 /** The shoulders of the Compact's light hull (lances.js), by their parts' numbers: each side's front one and its blades, then the rear's; and of its heavy one. */
 const SHOULDERS = [4.14, [1.57, 3.15], [-4.42, 6.12]], HEAVY_SHOULDERS = [5.77, [2.07, 4.14], [-6.97, 9.65]];
 const slidIn = (parts, [x, y, z] = SHOULDERS) => parts.map((n) => ({ kind: 'cuts', part: `moving part ${n} (hinge ${n % 2 ? '-' : ''}${x}, ${y[n % 4 < 2 ? 0 : 1]}, ${z[n < 4 ? 0 : 1]})`, into: 'the hull', why: 'its shoulders slide in for the ride in a dropship' }));
+/** A striker's great parts hang apart on purpose, held by the light between them: its three collars, and its bore, which runs back as it fires. */
+const HANGS = { striker: [0, 1, 4].map((n) => ({ part: `moving part ${n} (hinge 0, 0, 0)`, why: 'it hangs in the light between the others, as it was drawn' })) };
 const RUNS_IN = {
   'hegemony tank': [into('11 (hinge 0, 4.9, -4)', '9 (hinge 0, 3.62, 0.5)', RECOIL), into('11 (hinge 0, 4.9, -4)', '10 (hinge 0, 4.9, -2.4)', RECOIL)],
   'compact tank': slidIn([0, 1]),
@@ -204,6 +206,7 @@ const ALL = [
     name: `${role} ${side}${alt ? ' other layout' : ''}`,
     draw: (k) => { drawRaider(k, { role, side, alt }); },
     travel: LAID[role],
+    allow: HANGS[role],
     show: raiderShow(role, side, alt),
   })))),
   // The two that pieces are shot off (sim/pieces.js), with all of them gone: what is left must stand by itself.
