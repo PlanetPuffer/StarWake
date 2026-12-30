@@ -14,7 +14,7 @@ const glsl = (rgb) => `vec3(${rgb.map((v) => v.toFixed(3)).join(', ')})`;
 export const LIGHT_GLSL = /* glsl */ `
 uniform sampler3D uShut;
 uniform vec3 uShutLow, uShutSize;
-const vec3 SUN = ${glsl(SUN_TONE)}, OVER = vec3(0.34, 0.41, 0.66), UNDER = vec3(0.4, 0.32, 0.3);
+const vec3 SUN = ${glsl(SUN_TONE)}, OVER = vec3(0.46, 0.53, 0.8), UNDER = vec3(0.56, 0.46, 0.44);
 vec3 hazed(vec3 lit, vec3 at) {
   vec3 d = at - cameraPosition;
   float l = length(d);

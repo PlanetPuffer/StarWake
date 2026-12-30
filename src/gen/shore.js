@@ -74,7 +74,7 @@ function layLand(r) {
     if (inland > 0) {
       const up = Math.min(1, inland / 520), high = Math.min(1, Math.max(0, inland - 520) / 4200) ** 1.4;
       h += up * (62 * (1 + one(x, z, 290, 9.7)) + 12 * one(x, z, 85, 2.9));
-      if (high > 0) h += high * (760 * (1 + one(x, z, 1150, 3.3)) + 210 * (1 + one(x, z, 330, 7.9)));
+      if (high > 0) h += high * (640 * (1 + one(x, z, 2300, 3.3)) + 170 * (1 + one(x, z, 800, 7.9)));
     }
     for (const [a, b, w, hot] of slag) {
       const d2 = ((x - a) ** 2 + (z - b) ** 2) / (w * w);
@@ -183,8 +183,8 @@ function layThings(r, { edge, land, slag }, hulls, yards, through) {
   };
   const cloth = (x, z, k = 1) => { if (plot.free(x, z, 14) && !inYard(x, z, 0) && land(x, z) > 1.5) stand(r.pick(['washing', 'canopy', 'canopy']), [x, land(x, z), z], facing(r.range(0, 6.2)), k * r.range(0.9, 1.4), 0xffffff); };
 
-  for (let i = 0; i < 9; i++) { // slag, some of it still hot: first, for it is ground
-    const z = r.range(-HALF, HALF), x = edge(z) - r.range(600, 900), w = r.range(56, 82);
+  for (let i = 0; i < 26 && slag.length < 8; i++) { // slag, some of it still hot: first, for it is ground
+    const z = r.range(-HALF, HALF), x = edge(z) - r.range(480, 900), w = r.range(50, 82);
     if (plot.free(x, z, w) && !inYard(x, z, w) && !slag.some((s) => Math.hypot(s[0] - x, s[1] - z) < s[2] + w)) slag.push([x, z, w, r.range(0.8, 1)]);
   }
   // Winches inland of the bows, a chain to each; cranes over what is being cut; chimneys behind; slipways between the hulls.
@@ -213,7 +213,7 @@ function layThings(r, { edge, land, slag }, hulls, yards, through) {
   const out = (h, side, z, off) => onto(h, [side * (105 + off), 0, z * 880]);
   for (const h of row.filter((o) => (o.name === 'half' || o.name === 'nave') && Math.abs(o.foot[2]) < HALF)) {
     for (const side of [1, -1]) for (const z of h === nave ? [r.range(-0.36, -0.2), r.range(0.24, 0.38)] : [r.range(-0.42, -0.2)]) {
-      if (cranes.length > 7 || !r.chance(h === nave ? 0.75 : 0.6)) continue;
+      if (cranes.length > 8 || !r.chance(h === nave ? 0.9 : 0.85)) continue;
       const p = out(h, side, z, r.range(70, 100)), mid = onto(h, [0, 0, (z + r.range(-0.1, 0.1)) * 880]);
       crane(p.x, p.z, Math.atan2(-(mid.x - p.x), -(mid.z - p.z)) + r.range(-0.3, 0.3), r.range(1.75, 2), r.chance(0.75) ? r.pick(['plate', 'girder', 'engines']) : null);
     }
@@ -225,7 +225,7 @@ function layThings(r, { edge, land, slag }, hulls, yards, through) {
   for (let i = 1; i < row.length; i++) {
     const h = row[i], z = h.foot[2] + (h.foot[2] > nave.foot[2] ? 1 : -1) * r.range(195, 225) * h.size, x = edge(z) + 25;
     if (Math.abs(z) > HALF || !r.chance(0.55) || !plot.free(x, z, 40)) continue;
-    stand('slipway', [x, land(x, z) + 6, z], facing(Math.PI / 2 + r.range(-0.06, 0.06), 0.045), 1.5, 0xffffff);
+    stand('slipway', [x, (land(x - 75, z) + land(x + 75, z)) / 2 + 1, z], facing(Math.PI / 2 + r.range(-0.06, 0.06), Math.atan2(land(x - 75, z) - land(x + 75, z), 150)), 1.5, 0xffffff);
   }
 
   // On the ledges of the hulls that lie open, their backs to its walls, and along the foot of every one.
@@ -259,6 +259,14 @@ function layThings(r, { edge, land, slag }, hulls, yards, through) {
     const a = i * 2.4 + r.range(-0.3, 0.3), d = 30 * Math.sqrt(i + 0.6), x = cx + Math.cos(a) * d * 1.25, z = cz + Math.sin(a) * d * 0.8;
     onGround(r.pick(HOMES), x, z, r.pick([0, 1.57, 3.14, 4.71]) + r.range(-0.3, 0.3), r.range(0.85, 1.35));
     for (const s of [1, -1]) cloth(x + s * r.range(24, 40), z + r.range(-26, 26));
+  }
+  // Markets on the open sand: sheets stretched side by side, with washing between.
+  for (let i = 0; i < 12; i++) {
+    const cz = -1800 + 3600 * ((i + r.range(0.1, 0.9)) / 12), cx = edge(cz) - r.range(130, 640), yaw = r.range(0, 3.1);
+    for (let k = 0; k < 9; k++) {
+      const a = 46 * ((k % 3) - 1) + r.range(-5, 5), b = 40 * (Math.floor(k / 3) - 1) + r.range(-5, 5), x = cx + Math.cos(yaw) * a + Math.sin(yaw) * b, z = cz - Math.sin(yaw) * a + Math.cos(yaw) * b;
+      if (r.chance(0.8) && plot.free(x, z, 16) && !inYard(x, z, 0) && land(x, z) > 1.5) stand(r.pick(['canopy', 'canopy', 'canopy', 'washing']), [x, land(x, z), z], facing(yaw + r.range(-0.12, 0.12)), r.range(0.85, 1.2), 0xffffff);
+    }
   }
   let heap = r.int(0, HEAPS.length - 1);
   for (let i = 1; i < row.length; i++) {
