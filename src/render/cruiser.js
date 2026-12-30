@@ -39,7 +39,7 @@ const c = (hex) => new THREE.Color(hex);
 const LOOKS = {
   compact: { fill: 0.1, flame: 0x9fd8ff, paints: { body: 0xd9d3c2, accent: 0x2b68b0, patch: 0xaaa595, dark: 0x343a44, metal: 0x8b929b, glass: 0x0a1118, soot: 0x07080a, fire: 0x9fd8ff, lamp: 0x58c8ff, vein: 0xffd9a0, heat: 0x58c8ff } },
   hegemony: { fill: 0.34, flame: 0xffc860, paints: { body: 0x646b74, accent: 0x9a7040, patch: 0x4b5058, dark: 0x26292e, metal: 0x80868d, glass: 0x0b0d10, soot: 0x07080a, fire: 0xff7a1c, lamp: 0xffa21e, vein: 0xffc070, heat: 0xff5a10 } },
-  bloom: { fill: 0.3, flame: 0xb6f258, paints: { body: 0xe6dcc2, accent: 0x7c4577, patch: 0xcabfa5, dark: 0x3a2540, metal: 0x9a8f7c, flesh: 0x563055, glass: 0x0c0a10, soot: 0x08070a, fire: 0xb6f258, lamp: 0x5f8a26, vein: 0x6f9c30, heat: 0x7fb038 } }, // (its satellites': its cruiser is drawn by crescentview.js)
+  bloom: { fill: 0.3, flame: 0xb6f258, paints: { body: 0xe6dcc2, accent: 0x7c4577, patch: 0xcabfa5, dark: 0x3a2540, metal: 0x9a8f7c, flesh: 0x563055, glass: 0x0c0a10, soot: 0x08070a, fire: 0xb6f258, lamp: 0x5f8a26, vein: 0x6f9c30, heat: 0x6fa030 } }, // (its satellites': its cruiser is drawn by crescentview.js)
 };
 /** A navy's satellite's over those: its iron is paler, or its star is lost against the dark (the tones' rule), and the cells of its ear and the heart of its dish are the light it calls with. */
 const RIVAL_SAT_PAINTS = { hegemony: { body: 0x7b838e, accent: 0xa87a45, patch: 0x929aa4, dark: 0x363b43, metal: 0x98a0a8, lamp: 0xffb45c, heat: 0xff9a30 }, compact: { body: 0xe4decd, patch: 0xb4af9f, lamp: 0x4f98c8, heat: 0x8fd4ff } };
@@ -117,7 +117,7 @@ function patch(shader) {
       float facing = saturate(dot(normal, normalize(vViewPosition)));
       totalEmissiveRadiance += mix(vec3(1.05, 0.27, 0.035), vec3(0.27, 1.05, 0.035), uAcid) * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
       if (vGlow > 0.5 && near < 0.0) {} // its lights are out where it is broken
-      else if (vGlow > 3.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0, 0.9, 0.7), 0.6 * vLit * clamp(uGun - 0.8, 0.0, 1.0)) * vLit * uGun;
+      else if (vGlow > 3.5) totalEmissiveRadiance += mix(vPaint, mix(vec3(1.0, 0.9, 0.7), vec3(0.8, 1.0, 0.35), uAcid), 0.6 * vLit * clamp(uGun - 0.8, 0.0, 1.0)) * vLit * uGun;
       else if (vGlow > 2.5) totalEmissiveRadiance += vPaint * uWindow;
       else if (vGlow > 1.5) totalEmissiveRadiance += vPaint * uLamp;
       else if (vGlow > 0.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0), 0.5 * vLit * vLit) * (0.04 + 0.96 * vLit * vLit) * uFire;

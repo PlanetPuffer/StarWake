@@ -47,9 +47,9 @@ function pod(r, i, a, m, from) {
     ring([[0.7, 1.14], [1.05, 1.0], [1.5, 0.55], [1.7, 0.2]], { paint: (b) => (b === 1 ? 'patch' : 'body'), ends: ['dark', 'accent'] });
     r.hinge(lift, [1, 0, 0], (st) => mine(st).pitch, () => {
       const horn = (rows, o) => solid(k, rows.map(([d, w]) => ngon(n, w * s).map(([x, z]) => [lift[0] + x, lift[1] + z, lift[2] - d * s])), { turned: true, ...o });
-      horn([[0.5, 0.56], [1.2, 0.55], [1.7, 0.4], [2.05, 0.5]], { paint: (b) => (b === 1 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
+      horn([[0.62, 0.42], [1.2, 0.5], [1.7, 0.4], [2.05, 0.5]], { paint: (b) => (b === 1 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
       horn([[2.0, 0.34], [2.1, 0.3]], { paint: 'lamp', ends: ['dark', 'lamp'] });
-    }, { along: [0, 0, 1], back: (st) => 0.35 * s * mine(st).kick });
+    }, { along: [0, 0, 1], back: (st) => 0.2 * s * mine(st).kick });
   }, { name: `gun-${i + 1}` });
 }
 /** Berth `i`: a limb out from `at` and two claws of bone that close on the ship it mends. */
