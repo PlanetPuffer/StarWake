@@ -10,7 +10,7 @@ import { hypot2 } from './hypot.js';
 import { TURN_ON } from './vehicles.js';
 
 /** A soldier's shot, and how often one leaves it (s, drawn anew each time so that no two keep time); it reaches as far at the ground as at a ship. */
-export const BELL_FIRE = Object.freeze({ damage: 2.4, every: [1.3, 1.9], reach: 110, shot: 170, spread: 1.1 });
+export const BELL_FIRE = Object.freeze({ damage: 2.6, every: [1.3, 1.9], reach: 110, shot: 170, spread: 1.1 });
 export const BELL = Object.freeze({ speed: 9, over: 3.2, half: 3.4, apart: 6.4 }); // units a second; how high its middle hangs over the ground; half as wide as it is; how near two of them come
 const CLUMP = { wide: 11, long: 14, fewest: 7.2 }; // units: how far off the pack's place one keeps, across the way and along it, and how far apart those places lie
 const FILE = { from: 34, wide: 3 };       // …drawn in so far off the wall's line to so little across it, to go in by the gap

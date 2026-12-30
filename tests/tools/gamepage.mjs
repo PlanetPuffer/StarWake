@@ -434,7 +434,7 @@ const SWARMED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: n
         for (const e of s.enemies) if (e.alive && !e.friendly) { e.dmg.hull = e.dmg.hullMax = 1e6; }
       }
       if (fight.vehicles.length < 25) throw new Error('only ' + fight.vehicles.length + ' soldiers');
-      for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('skimmer', f.position.clone(), undefined, 5, { side: 'bloom' });
+      for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy(['striker', 'gunner', 'shutter', 'veilwing', 'leech', 'striker', 'gunner', 'skimmer'][n], f.position.clone(), undefined, 5, { side: 'bloom' }); // (never so many of its heavy ones at once in play)
       const p = fight.packs[0].bells[0].ship.flight.position.clone();
       ${FACE(eye, at)} }`;
 /** Page code: the first dropship of an attack on a full base from near by, just before it sets down. */

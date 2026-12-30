@@ -179,3 +179,7 @@ Its fights (guns on the hulls, waves along the row) are the second half, below.
   | 10, space alone | 31% / 21%, 1.48 | 60% / 54%, 1.11 | 842 / 694, 1.21 | 413 / 287, 1.44 | 0 / 28 |
 
   Aimed at: with its shore, average hands dying 1.0 to 1.35 times as often as on an ordinary planet card and good ones 1.0 to 1.4; the space alone, both 0.9 to 1.4; pay 1.1 to 1.35 times. Outside it: at sector 5 average hands a little over and good ones a little under, at 10 good ones a little over, each within what 120 flights can tell; good hands' pay at 12 a little under; and **the space alone pays average hands well over a third more a minute**, since they take twice as long over an ordinary sector's runners, which the scripted ones are poor at catching: a share that brought theirs down would pay good hands less than elsewhere. Flown before the last mend, which only keeps two from coming out at one spot. The ordinary planets were flown by hands that came round again but did not yet brake or shake off leeches (hence most of the 42 never over at 5, 8 and 12).
+
+- *(Ruling, the coordinating session's)* **The card's line "A bounty on every rogue" stays:** every rogue does carry one, though its waves' rogues pay less each than elsewhere.
+- *(Ruling, the coordinating session's)* **Average hands earning 1.75 and 1.44 times an ordinary sector's a minute in the space alone is accepted:** they die more there.
+- *(Ruling, the coordinating session's)* **Once offered, it does not come back in that run,** taken or passed.

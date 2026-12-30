@@ -118,6 +118,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts|seen] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
+- `npm run film -- rogue-card <out folder> --sound --mb 11`: rogue space as a run meets it: its card on the route, the wrecks and the crews, a pack of gunboats out of them, the way down, the shore and a yard, the boss, 60 s. Its place scenes are `rogue-gangs`' and `shore-fights`'.
 - `npm run film -- shore-fights <out folder> --sound --mb 11.3`: the fights on the Breaking Shore: in over the sea with a beacon wing, the guns on a hull's back, cover along her side, a reactor broken, her guns dying and hanging, rogues out of the open hull and you through it, the last wave and the last yard, 60 s.
 - `npm run film -- boss-touch <out folder> --sound --mb 12`: the Swarm's warship and its smaller drone cannon, from your seat and from outside, then the Storm Fort's last stage, its great strike twice, and its end, 59 s.
 - `npm run film -- cairn-roster <out folder> --sound --mb 11`: who comes with the dropships over Cairn: a raid, an assault and a siege with their escorts, one fought off, a Gunboat and a Missile frigate at their work, and the sky above, 55 s.
