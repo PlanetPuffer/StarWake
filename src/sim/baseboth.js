@@ -5,12 +5,14 @@
 // comes down before you. Every draw here is on a fork named by the squad or the shot, never by when you crossed. What settles so is never paid.
 import { createRng } from '../core/rng.js';
 import { wayNumber } from '../gen/baseplan.js';
-import { breakAt, fall, levelStands, onDuty } from './base.js';
-import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOrder, postFor, postLost, satBreaks, wavesOf } from './baseattack.js';
+import { GARAGE } from '../gen/garageplan.js';
+import { breakAt, fall, garageBegins, garageKept, garageLine, levelStands, onDuty } from './base.js';
+import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOrder, postFor, postLost, satBreaks, vehiclesGuard, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, FLIES } from './cruiserabove.js';
 import { BASE_REPAIR, REPAIR } from './groundcrew.js';
 import { BURNS, LEGS } from './stalkers.js';
+import { BAY, mendsBy } from './garagefight.js';
 import { STOP_DOWN, recover } from './stops.js';
 import { sharesOf } from './baseships.js';
 import { satBegins } from './satellite.js';
@@ -37,7 +39,7 @@ export const FOLLOWS = 6;
  * A squad left to the base: s from its dropship's coming through till it drives, and then till the base has settled it. Till then it takes so much of the tower: `most` of it with nothing in its way, and the less the more stands guard (`past`: where a guard of `unit / past` halves
  * it, `unit` what each dropship is of the attack's force), and one that stood at it as you left, `tower` more. Below, too, one nobody fights drives on to the tower, and its dropship over it, which does most of the harm: one still up takes `over` of a whole squad's share at the least, whatever has become of its squad: the most in a siege, where several are over it at once. No two go alike: each takes so many times its share as is drawn within `luck`.
  */
-export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: Object.freeze({ assault: 0.255, siege: 0.214 }), over: Object.freeze({ assault: 1 / 3, siege: 0.5 }), past: 0.005, luck: Object.freeze([0.5, 1.5]) });
+export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: Object.freeze({ assault: 0.255, siege: 0.214 }), over: Object.freeze({ assault: 1 / 3, siege: 0.5 }), past: 0.005, luck: Object.freeze([0.5, 1.5]), wears: Object.freeze([0.1, 0.7]) });
 /** Of the cruiser's shots while you are above, how many a base stops by its guns alone: `most` of them where it stands guard as one with everything built (`guard`), as measured below with nobody firing; and how many a dome that stands takes of the rest. */
 export const SHOTS_STOPPED = Object.freeze({ most: 0.35, guard: 81, dome: 0.35 });
 /** The base's rigs mend the tower while you are above as they do below (groundcrew.js BASE_REPAIR): once it is `under` that a charge gives it `tower` of its hull, one each `every` s, the drive and the setting up with it. It `costs` so many, for below about half of them go to the guns and the wall. */
@@ -61,7 +63,7 @@ export function beginBoth({ by, size, base, from = null, posts = null }, { seed,
 }
 
 /** What the attack `both` stands up to now: `base` with all that has broken in it. */
-export const baseNow = (both) => both.broken.reduce(breakAt, both.base);
+export const baseNow = (both) => garageKept(both.broken.reduce(breakAt, both.base), both.garage);
 /** …as it is drawn: each ship at the berth it had as the attack began. */
 export const standsNow = (both) => ({ ...baseNow(both), ships: both.base.ships });
 /** What `both` counts as, in dropships: those of the force and the cruiser. */
@@ -89,15 +91,30 @@ function brokenBy(both, base, units, draw, guard) {
  */
 export function createGroundAlone(both, { emit, broken, withYou, lost }) {
   let passed = 0;
+  const line = garageLine(both.base), garage = (both.garage ??= garageBegins(both.base) ?? undefined);
   const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
   function settle(d) {
-    const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...ALONE.luck), keys = brokenBy(both, base, loadLeft(d), draw, on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + ALONE.past * guardOf(base, on));
+    const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...ALONE.luck), keys = brokenBy(both, base, loadLeft(d), draw, on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + ALONE.past * (guardOf(base, on) + (garage ? vehiclesGuard(line, garage) : 0)));
     const took = ALONE.most[both.size] * through * luck * Math.max(loadLeft(d), d.hull > 0 ? ALONE.over[both.size] : 0) + (atTower(d) ? ALONE.tower : 0);
     broken.push(...keys);
     lost(keys);
     both.tower = Math.max(0, both.tower - took);
+    if (garage) fought(rng(`garage ${d.n}`), loadLeft(d));
     d.at = 'gone';
     emit({ type: 'squadAlone', stopped: keys.length === 0 && took < STOPPED, tower: Math.round(100 * both.tower) });
+  }
+  /** The Garage's vehicles have met a squad, `load` of a whole one: two of those that live are the worse for it, and one that is down to where it would go in is mended as the bay does it, if the Garage stands. */
+  function fought(draw, load) {
+    for (let k = 0; k < 2; k++) {
+      const up = garage.cars.filter((c) => c.hull > 0);
+      if (up.length === 0) return;
+      const c = draw.pick(up);
+      c.hull = Math.max(0, c.hull - load * draw.range(...ALONE.wears));
+      if (c.hull === 0 || c.hull > BAY.home || now().lots[GARAGE.id].broken) continue;
+      const how = mendsBy(garage.quick, c.had > 0, up.filter((o) => o !== c && o.had === 0).length);
+      c.hull = how === 'quick' ? 1 : BAY.to;
+      if (how === 'quick') { garage.quick--; c.had++; }
+    }
   }
   /** A stalker of `d`'s that lies burns on, and is gone (stalkers.js). */
   function burn(d, dt) {

@@ -1,0 +1,185 @@
+// The Garage's vehicles in an attack on your base (src/sim/garagefight.js): out at the alarm, at their posts, mended by the rule, home after it, and in the save as it left them.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { GARAGE, GARAGE_GATE } from '../src/gen/garageplan.js';
+import { LEVEL, gateAt, inWall, offWall } from '../src/gen/baseplan.js';
+import { BASE_STATES } from '../src/render/base/showing.js';
+import { BAY, createGarageFight, mendsBy } from '../src/sim/garagefight.js';
+import { LEAF, touch } from '../src/sim/garageways.js';
+import { BASES, baseSim, crossed } from './basefightkit.js';
+import { DT, controls } from './simkit.js';
+
+const ALL = ['garage3', 'garageheavy', 'garage2'];
+/** The usual base of sector 8 with the Garage and vehicles of BASE_STATES[name]. */
+const withGarage = (name = 'garage3', base = BASES.tenth) => ({ ...structuredClone(base), lots: { ...base.lots, [GARAGE.id]: { ...BASE_STATES[name].lots[GARAGE.id] } }, vehicles: BASE_STATES[name].vehicles.map(({ ready, ...v }) => v) });
+const share = ({ ship: { dmg } }) => dmg.hull / dmg.hullMax;
+function stood(o = {}) { const { name, ...of } = o, sim = baseSim({ base: withGarage(name), quiet: true, ...of }); return { sim, fight: sim.baseFight, garage: sim.baseFight.garage, events: [] }; }
+/** Steps `s` on for `seconds`, you far over it all, till `until()`. */
+function on(s, seconds, until = () => false, each = () => {}) {
+  for (let i = 0; i < seconds / DT && !until(); i++) {
+    s.sim.player.flight.position.set(0, 3000, 0);
+    s.sim.step(DT, controls(s.sim));
+    s.events.push(...s.sim.drainEvents().filter((e) => e.type === 'garage'));
+    each(i);
+  }
+  return s;
+}
+const posted = ({ garage: { cars } }) => cars.every((c) => c.at === 'post' || c.at === 'down');
+/** Whether any two that live, or one that drives and a wreck, are in each other. */
+const entangled = ({ cars }) => cars.flatMap((a, i) => cars.slice(i + 1).filter((b) => (a.at !== 'down' || b.at !== 'down') && touch(a.pose, a.body, b.pose, b.body, 0)).map((b) => `${a.id} ${a.at} and ${b.id} ${b.at} at ${a.pose.x.toFixed(0)}, ${a.pose.z.toFixed(0)}`));
+
+test('one quick repair is kept for each before anyone has a second', () => {
+  let left = 4;
+  const had = [0, 0, 0, 0, 0, 0], comes = (i) => { const how = mendsBy(left, had[i] > 0, had.filter((n, k) => k !== i && n === 0).length); if (how === 'quick') { left--; had[i]++; } return how; };
+  assert.deepEqual([0, 0, 0, 1, 2, 0, 3, 4].map(comes), ['quick', 'timed', 'timed', 'quick', 'quick', 'timed', 'quick', 'timed'], "the design's example: six at bay III, one of them always in the thick of it");
+  assert.equal(mendsBy(3, true, 2), 'quick', 'more are left than others wait for');
+  assert.equal(mendsBy(2, true, 2), 'timed');
+  assert.equal(mendsBy(1, false, 5), 'quick', 'the first to come has one');
+  assert.equal(mendsBy(0, false, 0), 'timed');
+});
+
+test('at the alarm they leave their places and drive to their posts, none through another, the gate open for them and shut behind the last', () => {
+  for (const name of ALL) {
+    const s = stood({ name }), { cars } = s.garage, from = cars.map(({ pose: { x, z } }) => [x, z]), wrong = new Set();
+    let opened = false;
+    on(s, 110, () => posted(s) && s.garage.gate === LEAF.shut, (i) => { opened ||= s.garage.open; if (i % 6 === 0) for (const w of entangled(s.garage)) wrong.add(w); });
+    assert.deepEqual([...wrong], [], name);
+    assert.ok(posted(s) && opened && !s.garage.open, name);
+    cars.forEach((c, i) => {
+      assert.ok(Math.hypot(c.pose.x - from[i][0], c.pose.z - from[i][1]) > 80 && offWall(c.pose.x, c.pose.z) > 40 && !inWall(c.pose.x, c.pose.z), `${name}: ${c.id} is out`);
+      assert.ok(c.ship.flight.position.distanceTo(new Vector3(c.pose.x, c.pose.y + c.foot, c.pose.z)) < 1e-6 && !c.ship.hidden);
+    });
+    assert.equal(s.events.filter((e) => e.what === 'out').length, 1);
+  }
+});
+
+test('a base with no Garage, a broken one or an empty one has none of it', () => {
+  for (const base of [BASES.tenth, withGarage('garagebroken'), withGarage('garageempty')]) assert.equal(baseSim({ base }).baseFight.garage, null);
+  assert.equal(createGarageFight({}, { base: BASES.full, line: [] }), null);
+});
+
+/** All of them at their posts, nobody of theirs about. */
+function atPosts(o) { const s = stood(o); on(s, 110, () => posted(s)); assert.ok(posted(s)); s.events.length = 0; return s; }
+
+test('one that is down to a third drives in, is mended at once and stands at its post again; with no quick repair left it takes the time, for seven tenths of its hull', () => {
+  const s = atPosts(), { garage } = s, [, tank] = garage.cars, { post } = tank, wrong = new Set(), look = (i) => { if (i % 6 === 0) for (const w of entangled(garage)) wrong.add(w); };
+  let inIt = 0;
+  for (const [how, left, takes] of [['quick', 1, BAY.takes], ['timed', BAY.to, BAY.timed[2]]]) {
+    tank.ship.dmg.hull = tank.ship.dmg.hullMax * 0.3;
+    inIt = 0;
+    on(s, 5, () => tank.wish !== null);
+    on(s, 260, () => tank.at === 'post' && !tank.wish, (i) => { inIt += tank.at === 'bay' && tank.mend ? DT : 0; look(i); });
+    assert.equal(tank.at, 'post');
+    assert.deepEqual(tank.post, post);
+    assert.ok(Math.abs(share(tank) - left) < 1e-6, `${how}: ${share(tank)}`);
+    assert.ok(Math.abs(inIt - takes) < 0.1, `${how}: ${inIt} s`);
+  }
+  assert.deepEqual([...wrong], []);
+  assert.deepEqual(s.events.filter((e) => ['quick', 'timed'].includes(e.what)).map((e) => [e.what, e.left]), [['quick', 3], ['timed', 3]], 'three are kept for the other four');
+});
+
+test('never more than half of them are away, and no more in the bay than it holds', () => {
+  const s = atPosts(), { cars } = s.garage;
+  for (const c of cars) c.ship.dmg.hull = c.ship.dmg.hullMax * 0.3;
+  let most = 0, most2 = 0;
+  on(s, 400, () => cars.every((c) => c.had > 0 || share(c) >= BAY.to) && posted(s), () => {
+    most = Math.max(most, cars.filter((c) => c.at !== 'post').length);
+    most2 = Math.max(most2, cars.filter((c) => c.at === 'bay').length);
+  });
+  assert.ok(most <= Math.ceil(cars.length / 2) && most2 <= BAY.at[2], `${most} away, ${most2} in it`);
+  assert.ok(cars.every((c) => share(c) >= BAY.to), 'each had its turn');
+});
+
+test('the Garage broken: whoever is out stays out and goes to no bay; whoever had not left is shut in, whole', () => {
+  const s = atPosts(), { garage } = s, broken = s.sim.standing.find((o) => o.stand.at === GARAGE.id);
+  broken.alive = false;
+  for (const c of garage.cars) c.ship.dmg.hull = c.ship.dmg.hullMax * 0.2;
+  on(s, 20);
+  assert.ok(posted(s) && garage.cars.every((c) => !c.wish));
+  const t = stood();
+  on(t, 4);
+  t.sim.standing.find((o) => o.stand.at === GARAGE.id).alive = false;
+  on(t, 100);
+  const shut = t.garage.cars.filter((c) => c.at === 'in');
+  assert.ok(shut.length > 0 && shut.every((c) => share(c) === 1));
+});
+
+test('one that falls on the road lies there; the others push it out of their way and never drive through it', () => {
+  const s = stood(), { garage } = s, wrong = new Set();
+  const gone = (c) => c.at === 'out' && c.pose.z < -120 && !inWall(c.pose.x, c.pose.z); // (on the road round, to the north)
+  on(s, 60, () => garage.cars.some(gone));
+  const first = garage.cars.find(gone), at = { ...first.pose };
+  first.ship.alive = false;
+  on(s, 110, () => posted(s), (i) => { if (i % 3 === 0) for (const w of entangled(garage)) wrong.add(w); });
+  assert.deepEqual([...wrong], []);
+  assert.equal(first.at, 'down');
+  const far = Math.hypot(first.pose.x - at.x, first.pose.z - at.z);
+  assert.ok(far > 1 && far < 40, `pushed ${far.toFixed(0)}`);
+  assert.equal(garage.left, garage.of - 1);
+  assert.deepEqual(s.events.filter((e) => e.what === 'lost').map((e) => e.left), [garage.of - 1]);
+  assert.equal(garage.keep(withGarage()).vehicles[first.i].broken, true);
+});
+
+test('when it is over they drive home and park, and the save has each as it was left', () => {
+  for (const name of ALL) {
+    const s = atPosts({ name }), { garage } = s, [a, b] = garage.cars, wrong = new Set();
+    a.ship.dmg.hull = a.ship.dmg.hullMax * 0.6;
+    b.ship.alive = false;
+    for (let i = 0; i < 260 / DT && !garage.settled; i++) { garage.step(DT, true); if (i % 6 === 0) for (const w of entangled(garage)) wrong.add(w); }
+    assert.deepEqual([...wrong], [], name);
+    assert.ok(garage.cars.every((c) => c === b || c.at === 'parked'), garage.cars.map((c) => c.at).join());
+    const { vehicles } = garage.keep(withGarage(name));
+    assert.ok(Math.abs(vehicles[a.i].hull - 0.6) < 1e-6 && vehicles[b.i].broken === true);
+    assert.ok(vehicles.every((v, i) => i === a.i || i === b.i || (v.hull === BASE_STATES[name].vehicles[i].hull && !v.broken)));
+  }
+});
+
+test('the gate: what is fired goes through it open and stops in it shut', () => {
+  const s = stood(), [x, z] = gateAt(GARAGE_GATE.side), way = new Vector3(x, 0, z).normalize(), from = new Vector3(x, LEVEL + 6, z).addScaledVector(way, 40), to = new Vector3(x, LEVEL + 6, z).addScaledVector(way, -40);
+  const wall = s.sim.standing.find((o) => o.stand.open), meets = () => wall.hull;
+  s.garage.step(DT, false);
+  const shut = meets();
+  on(s, 30, () => s.garage.open);
+  assert.notEqual(meets(), shut, 'another hull while it stands open');
+  assert.ok(from.distanceTo(to) > 70);
+  on(s, 110, () => posted(s) && !s.garage.open);
+  assert.equal(meets(), shut);
+});
+
+test('in a whole attack they fight: they hit and are hit, and never leave the plateau before the wall; the same each time', () => {
+  const run = () => {
+    const s = { sim: baseSim({ seed: 3, base: withGarage() }), events: [] };
+    s.garage = s.sim.baseFight.garage;
+    const ids = new Set(s.garage.cars.map((c) => c.ship.id));
+    let fired = 0, hurt = 0, near = 0;
+    for (let i = 0; i < 190 / DT; i++) {
+      s.sim.player.flight.position.set(0, 3000, 0);
+      s.sim.step(DT, controls(s.sim));
+      for (const e of s.sim.drainEvents()) if (ids.has(e.id) && ['shot', 'missile', 'mortarFire'].includes(e.type)) fired++;
+      hurt = Math.max(hurt, ...s.garage.cars.map((c) => 1 - share(c)));
+      if (i % 30 === 0) near += entangled(s.garage).length;
+    }
+    return { fired, hurt, near, at: s.garage.cars.map((c) => [c.at, c.pose.x, c.pose.z, share(c)]) };
+  };
+  const a = run();
+  assert.ok(a.fired > 20 && a.hurt > 0.05, `${a.fired} shots, ${a.hurt.toFixed(2)} of a hull`);
+  assert.equal(a.near, 0);
+  assert.deepEqual(run(), a);
+});
+
+test('fought above and below: what is left of them crosses with you, and they fight on by it', () => {
+  const o = { seed: 2, sector: 9, kind: 'both', base: withGarage() }, sim = baseSim(o), s = { sim, garage: sim.baseFight.garage, events: [] };
+  on(s, 90);
+  const [a, b] = s.garage.cars;
+  a.ship.dmg.hull = a.ship.dmg.hullMax * 0.5;
+  b.ship.alive = false;
+  on(s, 0.5);
+  const above = crossed(sim, o), at = { ...b.pose }, was = above.baseFight.handBack().garage;
+  assert.ok(Math.abs(was.cars[0].hull - 0.5) < 0.2 && was.cars[1].hull === 0);
+  const below = crossed(above, o), { garage } = below.baseFight;
+  assert.equal(garage.cars[1].at, 'down');
+  assert.ok(Math.hypot(garage.cars[1].pose.x - at.x, garage.cars[1].pose.z - at.z) < 1);
+  assert.ok(garage.cars.every((c, i) => i === 1 || c.at === 'post'));
+  assert.equal(below.baseFight.settle().base.vehicles[1].broken, true);
+});

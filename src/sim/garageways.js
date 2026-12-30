@@ -14,7 +14,7 @@ const LIGHT = [6.45, 10.45, 9.85, 10.45, 10.45, 0], BODY = Object.freeze({ light
 const HEAVY = new Set(['shield', 'arcgun', 'greatrockets']);
 export const bodyOf = (id) => BODY[HEAVY.has(id) ? 'heavy' : id === 'tank' ? 'tank' : 'light'];
 const BORE = 0.4; // half a barrel's thickness
-const DT = 0.1, STEP = 0.5, PIECE = 120; // s between two poses kept, units between two points a way is laid by, and how many poses are laid at a time
+const DT = 0.1, STEP = 0.5, PIECE = 80; // s between two poses kept, units between two points a way is laid by, and how many poses are laid at a time
 
 // ---------- the ground they drive on ----------
 
@@ -313,7 +313,7 @@ function driven(runs, [before, after]) {
 }
 const RANK = Object.freeze({ apron: 0, bay: 1, lift: 2, pad: 3, upper: 4 });
 /** Those of `vehicles` that go: with their stands. */
-function standing(level, vehicles) {
+export function standing(level, vehicles) {
   const hurt = (v) => Boolean(v.broken) || (v.hull ?? 1) < 1, stands = garageStands(level, vehicles.map((v) => ({ heavy: HEAVY.has(v.id), hurt: hurt(v), ready: Boolean(v.ready) })));
   return vehicles.map((v, i) => ({ v, i, stand: stands[i], goes: Boolean(v.ready) && !v.broken })).filter(({ stand }) => stand);
 }
@@ -337,7 +337,7 @@ export function* rollingOut(level, vehicles, side) {
 }
 /**
  * After it: those of `vehicles` (as it has left them) that live and drove `out` (rollOut's) come home and park where they stand in peace, the hurt by the lift. `kept`: a Map of those that stand in the Garage already, by their
- * place in the line, each on the stand it has now; whoever would park there takes that one's own, if it may, and else stays out.
+ * place in the line, each on the stand it has now; whoever would park there takes that one's own, if it may, and else stays out. One of `out` with no `post` is on its way there yet, or lost.
  */
 export const rollHome = (level, vehicles, out, kept) => atOnce(rollingHome(level, vehicles, out, kept));
 export function* rollingHome(level, vehicles, out, kept = new Map()) {
@@ -347,7 +347,7 @@ export function* rollingHome(level, vehicles, out, kept = new Map()) {
     if (there) { if (own && HEAVY.has(own.v.id) === HEAVY.has(there.v.id)) there.stand = own.stand; else posts.delete(there.i), all.splice(all.indexOf(there), 1); }
     if (own) own.stand = stand;
   }
-  const goes = all.filter((a) => a.goes && posts.has(a.i)), go = goes.sort((a, b) => RANK[b.stand.on] - RANK[a.stand.on] || b.stand.at[0] - a.stand.at[0]), runs = [];
+  const goes = all.filter((a) => a.goes && posts.get(a.i)), go = goes.sort((a, b) => RANK[b.stand.on] - RANK[a.stand.on] || b.stand.at[0] - a.stand.at[0]), runs = [];
   for (const { v, i, stand } of go) { runs.push({ i, id: v.id, on: stand.on, stand, post: posts.get(i), body: bodyOf(v.id), way: yield* wayHome(level, stand, posts.get(i), v.id) }); }
   const stay = all.filter((a) => !posts.has(a.i)).map((a) => still(level, a));
   return driven(yield* inTurn(yield* homeOrder(runs, stay), stay), [LEAF.shut, 0]);

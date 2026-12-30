@@ -5,7 +5,7 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { LANDINGS, OUTPOSTS } from '../gen/baseplan.js';
 import { seedFor } from '../gen/scene.js';
-import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, levelStands, onDuty, placeOf, postKey, postLeft, standingOf, thingAt } from './base.js';
+import { DEFENCES, HEAVY, SCHOOL, breakAt, keysOf, levelOf, levelStands, onDuty, placeOf, postKey, postLeft, standingOf, thingAt } from './base.js';
 import { UP_MOST } from './baseships.js';
 import { battlePay } from './bosspay.js';
 import { CAPITALS } from './capitalraid.js';
@@ -206,6 +206,9 @@ export function guardOf(base, duty = onDuty(base)) {
   for (const { id } of OUTPOSTS) rest += POST * Math.max(0, postLeft(base, id) - 1);
   return guns * SCHOOL[levelOf(base, 'gunnery')] + rest;
 }
+
+/** What the Garage's vehicles of `line` (base.js garageLine) stand for as guards, as its guns do in guardOf, those that `kept` (its record) has living. */
+export const vehiclesGuard = (line, kept) => kept.cars.reduce((n, { i, hull }) => n + (hull > 0 ? (HEAVY.includes(line[i].id) ? 2 : 1) * BY_LEVEL[line[i].level] : 0), 0);
 
 /** How many things an attack of `force` breaks of what `guard` stands against, its fraction the chance of one more. */
 export const breaks = (force, guard) => (force > 0 ? (force * force) / (force + 1.5 * guard) : 0);
