@@ -45,11 +45,11 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
   /** Whether a soldier may hang at (x, z): off every building and gun, and off the wall but in the gap `pack` has made in it. */
   const free = (pack, x, z) => openAt(x, z, BELL.half, garage) && (offWall(x, z) > WALL_HALF + BELL.half || (!whole(pack) && hypot2(x - pack.gap.x, z - pack.gap.z) < 16));
 
-  /** Places for `n` of a pack about its own, `[across, along]` each, uneven and none beside another: never a row, never a ring. */
+  /** Places for `n` of a pack about its own, `[across, along]` each, uneven and none beside another, one of them near the middle: never a row, never a ring. */
   function clump(n) {
     const out = [];
     for (let tries = 0, room = CLUMP.fewest; out.length < n; tries++) {
-      const a = rng.range(0, 2 * Math.PI), r = Math.sqrt(rng.next()), at = [CLUMP.wide * r * Math.cos(a), CLUMP.long * r * Math.sin(a)];
+      const a = rng.range(0, 2 * Math.PI), r = out.length === 0 ? 0.3 * rng.next() : Math.sqrt(rng.next()), at = [CLUMP.wide * r * Math.cos(a), CLUMP.long * r * Math.sin(a)];
       if (tries % 40 === 39) room *= 0.9;
       if (out.every((o) => hypot2(o[0] - at[0], o[1] - at[1]) > room)) out.push(at);
     }
@@ -104,8 +104,8 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
     vx *= k; vz *= k;
     for (const o of list) { // none leans on another, nor stands where one is coming down
       if (o === b || !o.ship.alive || held) continue;
-      const q = o.climbs > 0 ? o.to : o.ship.flight.position, dx = p.x - q.x, dz = p.z - q.z, far = hypot2(dx, dz);
-      if (far < BELL.apart && far > 1e-3) { const push = (20 * (BELL.apart - far)) / BELL.apart / far; vx += dx * push; vz += dz * push; }
+      const q = o.climbs > 0 ? o.to : o.ship.flight.position, dx = p.x - q.x, dz = p.z - q.z, far = hypot2(dx, dz), apart = BELL.apart * 0.5 * (b.room + o.room);
+      if (far < apart && far > 1e-3) { const push = (20 * (apart - far)) / apart / far; vx += dx * push; vz += dz * push; }
     }
     const e = 1 - Math.exp(-EASES * dt);
     f.velocity.x += (vx - f.velocity.x) * e;
@@ -211,7 +211,7 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
     /** The next soldier of `pack` climbs out of the shell that stands at `from`; `last`: no more will. */
     climbs(pack, from, last = false) {
       const i = pack.bells.length, off = pack.places[i], yaw = rng.range(-Math.PI, Math.PI), ship = soldier(from.x, from.y, from.z, yaw);
-      const b = { ship, counts: 1, pack, off, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, steady: rng.chance(STEADY) };
+      const b = { ship, counts: 1, pack, off, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, steady: rng.chance(STEADY) };
       ship.ai.hitBy = -1;
       ship.ai.shots = 0;
       pack.bells.push(b);

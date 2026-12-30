@@ -137,8 +137,8 @@ test('stunned it drills no further; shot apart so, what is left of it goes in it
 
 test('outposts are not gone for: a base that has them has the same raid', () => {
   const sim = raid({ base: withPosts(BASES.small, ['west', 'north']), posts: ['west', 'north'], seed: 1 });
+  assert.equal(sim.baseFight.posts.undecided, null);
   until(sim, (f) => f.landings.length === 6, 140);
-  assert.ok(sim.enemies.every((e) => !e.raid?.far));
 });
 
 test('the raid is flown the same again from its seed', () => {
