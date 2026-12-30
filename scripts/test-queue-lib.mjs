@@ -4,7 +4,9 @@
 // The queue: a ticket is `<number>.json` in the queue folder, numbered one past the highest there, and the live ticket
 // with the lowest number has the turn. A ticket is created whole and in one step (a hard link of a finished file, which
 // fails if the number is taken), so whoever holds a number sees every lower one. A finished ticket stays, marked done,
-// so numbers are never handed out again; old ones are pruned.
+// so numbers are never handed out again; old ones are pruned. A process id is used again in time, so a ticket holds when
+// its process started too (`ps`); one without it, written by an older checkout or where there is no `ps`, goes by the id.
+import { execFileSync } from 'node:child_process';
 import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
@@ -70,7 +72,7 @@ const read = (dir, n) => {
 export function enqueue(dir, info) {
   mkdirSync(dir, { recursive: true });
   const draft = join(dir, `draft-${info.pid}-${process.hrtime.bigint()}`);
-  writeFileSync(draft, JSON.stringify({ at: Date.now(), ...info }));
+  writeFileSync(draft, JSON.stringify({ at: Date.now(), ...info, started: startedOf(info.pid) ?? undefined }));
   try {
     for (;;) {
       const all = numbers(dir);
@@ -99,12 +101,38 @@ export function pidAlive(pid) {
   }
 }
 
+const starts = new Map(), START_KEPT_MS = 5000;
+/**
+ * When process `pid` started, as `ps` says it (in one zone and language, whoever asks), or null where it says nothing. One
+ * read lately is not read again (the slot pool asks many times a second), this process's own never; `fresh` reads it.
+ */
+export function startedOf(pid, { fresh = false } = {}) {
+  const had = starts.get(pid);
+  if (had && !fresh && (pid === process.pid || performance.now() - had.at < START_KEPT_MS)) return had.start;
+  let start = null;
+  try {
+    start = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, env: { ...process.env, LC_ALL: 'C', TZ: 'UTC0' } }).trim() || null;
+  } catch {
+    // gone, or no such `ps` here
+  }
+  if (start) starts.set(pid, { start, at: performance.now() });
+  return start;
+}
+
+/** Whether process `pid` is the one that started at `started` (two seconds either way: Linux counts from the boot); true where that cannot be told. */
+function sameStart(pid, started, read) {
+  if (!started) return true;
+  const near = (now) => !now || !(Math.abs(Date.parse(`${now} UTC`) - Date.parse(`${started} UTC`)) > 2000);
+  return near(read(pid)) || near(read(pid, { fresh: true })); // (what was kept may be of the process that had the id before)
+}
+
 /**
  * Whether a ticket still counts: not done, taken since the machine started, and its process is still there, or the test
  * run it started (which outlives a runner killed outright, and still loads the machine).
  */
-export function isLive(ticket, { pidAlive, bootedAt }) {
-  return !!ticket && !ticket.done && ticket.at >= bootedAt && (pidAlive(ticket.pid) || (!!ticket.child && pidAlive(ticket.child)));
+export function isLive(ticket, { pidAlive, bootedAt, startedOf: read = startedOf }) {
+  const there = (pid, started) => pidAlive(pid) && sameStart(pid, started, read);
+  return !!ticket && !ticket.done && ticket.at >= bootedAt && (there(ticket.pid, ticket.started) || (!!ticket.child && there(ticket.child, ticket.childStarted)));
 }
 
 /** The live tickets before ticket `n`, the one running first. Empty means it is `n`'s turn. */
@@ -122,7 +150,7 @@ function amend(dir, n, changes) {
 }
 
 /** Note the process id of the test run ticket `n` has started. */
-export const setChild = (dir, n, child) => amend(dir, n, { child });
+export const setChild = (dir, n, child) => amend(dir, n, { child, childStarted: startedOf(child, { fresh: true }) ?? undefined });
 
 /** Give up ticket `n` (finished, stopped or interrupted). */
 export const finish = (dir, n) => amend(dir, n, { done: true });

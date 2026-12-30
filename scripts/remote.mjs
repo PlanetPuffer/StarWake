@@ -8,11 +8,11 @@
 // asks GitHub every half minute, and after TURN_MINUTES starts all the same, on one machine.
 //
 // A tool's `--src` must be a folder of the branch; a file a tool writes (a picture, a track) stays on the runner.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir, uptime } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { REMOTE_USAGE, RUN_JOBS, TURN_MINUTES, checkTool, myTurn, parseRemote } from './ci-lib.mjs';
+import { REMOTE_USAGE, RUN_JOBS, TURN_MINUTES, checkTool, myTurn, parseRemote, testFileArgs } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { enqueue, finish, pidAlive, ticketsAhead } from './test-queue-lib.mjs';
 
@@ -31,6 +31,16 @@ const say = (line) => console.error(`remote: ${line}`);
 const hub = github(root);
 const sha = hub.pushed(o.branch);
 if (o.branch === git('rev-parse', '--abbrev-ref', 'HEAD') && git('rev-parse', 'HEAD') !== sha) say(`origin/${o.branch} is not your HEAD: measuring what is pushed, ${sha.slice(0, 7)}`);
+if (o.tool === 'testfiles') { // a file that is not there fails on the runner, minutes later: ask the pushed commit first
+  const there = (object) => spawnSync('git', ['-C', root, 'cat-file', '-e', object]).status === 0;
+  if (!there(`${sha}^{commit}`)) git('fetch', '-q', 'origin', o.branch);
+  try {
+    o.sets = o.sets.map((set) => testFileArgs(set, (file) => there(`${sha}:${file}`)));
+  } catch (e) {
+    say(`${e.message} on ${o.branch} at ${sha.slice(0, 7)}: nothing was started`);
+    process.exit(2);
+  }
+}
 
 const queue = join(process.env.STARWAKE_QUEUE_DIR || join(resolve(root, git('rev-parse', '--git-common-dir')), 'starwake-test-queue'), 'measure');
 const ticket = enqueue(queue, { pid: process.pid, branch: o.branch, worktree: root }), env = { pidAlive, bootedAt: Date.now() - uptime() * 1000 - 60000 };

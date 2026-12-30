@@ -506,15 +506,17 @@ whole. Each tool's own header says more.
   files, leaving out those that conflict with main already.
 - `node scripts/check-pr.mjs <n>`'s related tests: first, past its two minutes, the quick files that walk a table the PR changes
   (`Object.keys(ROLE_STATS)` and the like) and, where it changes `view.js`, what `buildView` calls or what those draw with under
-  `src/render`, `tests/warmup.test.js`; then those that name a role, boss or item whose row or own file of `src/sim` it
+  `src/render`, `tests/warmup.test.js`; then the changed test files; then those that import by name an export whose body, or a
+  function of its file that it calls, the PR changes, the rarer the name the sooner (the quick ones of them are begun for a
+  minute past the time; those not run are listed: "read what changed, NOT run"); then those that name a role, boss or item whose row or own file of `src/sim` it
   changes (quoted or as a property or key; a name over 40 test files use is passed over, and said so; those not run are listed: "compares
-  what this PR changes"), the changed test files ahead of them; then the nearest importers.
+  what this PR changes"); then the nearest importers.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that
   a test walks), the eight most telling, run on GitHub and waited for: before a landing. Without `--slow` they are only named.
   A PR that lays a planet's surface out anew runs every test file that makes one (`surfaceTests`, found by what they build): the
   quick ones here (some 130 to 140, eight minutes); the slow ones (some 40 to 50) are named, its timing tests too, to run here.
   Past twelve files `--slow` runs none and says so: the whole suite (`npm run test:queue -- --remote`, in the PR's checkout) is sooner done.
-- `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
+- `npm run remote -- testfiles --branch <b> -- <name or tests/<name>.test.js> [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
 - `npm run bands -- [--branch <b>]`: the curve harness's band files (`tests/curve*.test.js`, `bloomspace`,
   `territorywaves`, found by name; not the base, brood, front, ground or Switchblade bands) on GitHub for a pushed branch, in four sets of about the same time; at the end each set's passes and
