@@ -1516,6 +1516,20 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **Left to the second half:** who sends them in an attack, their fighting, repairs in a battle, balance, the sale. `GARAGE_SALE` stays shut; a base without a Garage is drawn and fought as before, to the last bit.
 - **The film:** `npm run film -- garage-out <out> --sound --mb 12`, 58 s.
 
+### Row 19, its second half: they fight (garage-fights; not on sale, not balanced)
+
+- **At the alarm** (`src/sim/garagefight.js`) all that stand ready leave by the ways of the first half, laid a piece a step (1.2 ms at most), and fight as ships of yours with their own kind's weapon, at 60 to 120 before the wall. They never chase: hit or crowded, one backs off or shifts a little at its post. Between waves, with nobody near, they go round the wall to the next side.
+- **They are fought:** the attackers' vehicles and walkers, the Bloom's soldiers and pods weigh them as guns of the base, and one lot of fliers in three that go for guns may take them.
+- **Repairs** as 13e has them: at a third of its hull one asks to go in, never more than half of them away; a quick repair is kept for each that has had none; then 30, 20 or 12 s for seven tenths. A Garage that breaks shuts in who is still parked, and sends out again, as it is, whoever was driving in.
+- **A wreck lies where it fell and is pushed aside** *(ruling: the cheap true way of the two)*: whoever comes shoves it off its road at a crawl, and never drives through it.
+- **The gate** opens for them and shuts with an enemy near unless one of yours is in it. Open, shots and fliers go through it, and an enemy vehicle that has reached it may drive in; shut it is as solid as before.
+- **After it** they drive home, a hurt one onto the lift, and the save has each hull as the fight left it. With the Garage broken they stay at their posts.
+- **Above and below:** `both.garage` holds quick repairs, hulls and wrecks. While you are above they count as guards for a squad that is met there, and are worn by it; back below they stand before the side of the wave that is on.
+- **Told:** `CAIRN TOWER · 5 VEHICLES` on the tower's row, and four lines in the comms: going out, one hurt and going in, one lost, no quick repairs left. On the radar they are your side's.
+- **A base without a Garage** is attacked as before to the last bit (18 traces of Cairn, 161 in all).
+- **A frame** on High at ratio 2, six of them out in a siege: 7.2 ms over the town, beside 7.3 on the same base without a Garage. Low over the meadow behind one at its post 11.9 to 12.5, of which 11.8 is there with none of them in the picture.
+- **What they bring** before any balancing, and what is left: `docs/superpowers/plans/2026-12-30-garage-fights.md`.
+
 ### Row 22: a pilot of no side is hired (hired-fronts)
 
 - **Who pays** (`src/sim/fronts.js`, `frontOn`): in a navy's space the other navy, to attack it; on the two navies' border and in open space either, drawn on the card's own battle stream, both pushing. Open space is not in §11's row: it is read from "open space always a front line" and the rogues' row (a front line between the navies there).

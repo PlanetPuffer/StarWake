@@ -2,7 +2,7 @@
 // design's §4 sets limits for; `tests/basebands.test.js` holds them. The hands and the bases: tests/basepilots.js, tests/basefightkit.js.
 //
 //   node tests/tools/basefight.mjs [--hands idle,away,weak,average,good] [--bases start,walled,small,tenth,third,usual,bare,full] [--sectors 5,8,12] [--sizes raid,assault,siege]
-//     [--by bloom] [--kind ground|space|both] [--way ground,above,up,once,between] [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--wing] [--stays] [--raided] [--guards] [--takes] [--plus none,flak:3,beamtower:2:3] [--all none,flak,rocketcarrier] [--jobs n] [--each]
+//     [--by bloom] [--kind ground|space|both] [--way ground,above,up,once,between] [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--wing] [--stays] [--raided] [--guards] [--takes] [--plus none,flak:3,beamtower:2:3,garage:light] [--all none,flak,rocketcarrier] [--jobs n] [--each]
 //     [--set '{"baseguns.js":{"BASE_FIRE":0.7}}']
 //
 // `--sizes` (assault): the size of attack (src/sim/baseattack.js SIZES), a row for each.
