@@ -10,33 +10,13 @@ Design: `docs/superpowers/specs/2026-12-26-ground-war-design.md` §13d, §13e, a
   `FIRE` (its harm to what is on the ground, times its kind's), `AIR` (to what flies), `STOUT` (its hull, times its kind's). **These are the numbers to turn.**
 - Drawn: `render/actors.js` draws the ship; `render/base/driving.js` `fight()` hides the parked mesh and shows it again as the wreck.
 
-## Measured, before any balancing
+## The balance
 
-`npm run -s remote -- basefight --branch <b> -- --hands away --bases full --sizes assault,siege --sectors 8 --seeds 1-24 --plus none,garage:light,garage:mixed,garage:heavy`
-(`light`: six light ones, `mixed`: a shield carrier and four, `heavy`: three; Garage, bay and vehicles at III; tests/basefightkit.js `GARAGE_LOADS`). Wins of 24 at sector 8, with nobody flying (`away`) and
-the average pilot:
+The weight is settled; its figures are in the spec's Built part. To measure it again: `npm run -s remote -- basefight --branch <b> -- --hands away --bases full --sizes siege --sectors 8,12 --seeds 101-172 --plus none,garage:light,garage:mixed,garage:heavy` (a set each for more
+machines; `light`: six light ones, `mixed`: a shield carrier and four, `heavy`: three; Garage, bay and vehicles at III; tests/basefightkit.js `GARAGE_LOADS`; `garage:empty`: the building by itself). 48 fights a figure move by one or two of 24 by chance: take 96 or more.
+Turn `STOUT` first; a new weight changes what is lost, so `WEARS` (`garagealone.js`) and `FLOWN` (`tests/garagealone.test.js`) go with it.
 
-| Base, attack | No Garage | Six light | Shield carrier and four | Three heavy |
-|---|---|---|---|---|
-| Full, assault, away | 20 | 23 | 21 | 20 |
-| Full, siege, away | 8 | **21** | **18** | **17** |
-| Usual, assault, away | 0 | 0 | 0 | 0 |
-| Usual, siege, away | 0 | 0 | 0 | 0 |
-| Usual, assault, average pilot | 24 | 24 | 23 | 24 |
-| Usual, siege, average pilot | 23 | 23 | 24 | 24 |
-| Full, both, average pilot | 24, 24 | 24, 24 | 24, 24 | 24, 24 |
-
-- **Too strong for the siege:** 17 to 21 where the owner's rule is 10 to 14. (The full base without a Garage has 8 here, at one sector over these seeds; the limits' own tests are over other fights.)
-- **Too seldom hurt:** 0 to 0.4 of them lost a fight, 0 to 0.6 quick repairs used, no timed one at all. The bay decides nothing as it is: `STOUT` down, or more of theirs going for them, before `FIRE`.
-- **On the usual base with nobody flying the tower falls sooner with them** (167 to 187 s in an assault, 212 without; 187 to 202 in a siege, 224 without), though fewer things break (2.7 to 3.6, 6.3 without) and more of the attack is destroyed (28 to
-  35%, 24 without). Why is not found out. To look at first: whether the next wave comes sooner as a wave is cleared sooner (`waves.js`), and whether what no longer breaks a gun goes for the tower instead.
-
-## Left for the balance
-
-1. **`STOUT.light`** (and the light ones' `FIRE`): six light in a siege are to be 12 to 13.5 of 24 over sectors 8 and 12, 14.5 at the most with any load, 1 to 2 of six lost; assaults 18 to 20, 21 at sector 8. Measure 96 fights a cell or more: 48 move one or two of 24 by chance. The newest table is in the spec.
-2. **`WEARS` in `garagealone.js`** goes with it: put the flown losses into `FLOWN` (`tests/garagealone.test.js`), turn `WEARS.light` till it holds.
-3. **The base's limits** with `EVERYTHING` on the final values, then the rest of the gates.
-4. **Close over the meadow a frame is near the limit without any vehicle:** `gpuframe --scenes garagepost` is 11.9 to 12.5 ms on High, and 11.8 with them taken out of the picture; 3.2 on Low.
+**Close over the meadow a frame is near the limit without any vehicle:** `gpuframe --scenes garagepost` is 11.9 to 12.5 ms on High, and 11.8 with them taken out of the picture; 3.2 on Low.
 
 ## Traps
 

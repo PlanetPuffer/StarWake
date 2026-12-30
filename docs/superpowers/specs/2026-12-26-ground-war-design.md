@@ -1541,7 +1541,7 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 
   So everything bought holds as many as the owner asked, 18 to 20 assaults and 10 to 14 sieges. *What moved it:* fire hardly at all, hull above 1.1 a lot (at 1.25 and 1.4 six light ones won 16 to 17 sieges), below it not, but more were lost; how long a dropship hangs over them, nothing. *Ruling:* half the fire and this hull, which loses two of six in a siege; at three quarters or all of the fire as many were won.
 - **Where you fly they are felt:** a weak pilot over the usual base at sector 8 (48 fights each) wins 19.5 assaults and 10 sieges of 24 without them, 21.5 and 18.5 with six light ones.
-- **With nobody flying the usual base is lost** with them as without, and USUAL-TIMES
+- **With nobody flying the usual base is lost** with them as without, and no sooner: at sectors 5, 8 and 12 its tower falls after 209, 212 and 194 s without any, 214, 217 and 203 with six light ones, 223, 215 and 203 with a heavy one and four, 214, 212 and 201 with three heavy.
 - **The tower's fall** wrecks those that stood ready as the attack began, never one that waited in the store.
 - **Skipped or left** (`src/sim/garagealone.js`) they count as guards by their levels, a heavy one double, and two of them are worn by each squad, a heavy one twice as likely as a light one. As many are lost so as in the flown fights, within a quarter (`tests/garagealone.test.js` holds it): what the tower's fall breaks is left out on both sides, as no skipped attack fells it. The message names wrecks apart from what the yard mends (`3 BROKEN · 1 VEHICLE LOST`).
 - **"Everything bought"** in the base's limits is `EVERYTHING` (`tests/basefightkit.js`): with six light vehicles; the numbers are as they were.
