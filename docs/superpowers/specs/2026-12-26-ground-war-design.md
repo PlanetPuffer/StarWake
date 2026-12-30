@@ -1490,9 +1490,9 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **A frame** (`gpuframe`, full air, ratio 2): on High 7.8 ms on lava, 8.5 on ice, 7.9 on rock from 150 up, beside the desert's 8.5, and no more from 60 up; on Low 3.1 to 3.4 (limit 12).
 - **The film:** `npm run film -- ground-lands <out>`, 48 s.
 
-### Row 18, the Garage at Cairn: its building, its vehicles and its repairs between battles (not on sale)
+### Row 18, the Garage at Cairn: its building, its vehicles and its repairs between battles
 
-- **One switch.** `GARAGE_SALE.open` (`src/sim/base.js`) is false until row 19 turns it: then the Garage is a tenth place on the base's screen, and it and its vehicles can be bought. While it is false nothing of it is on the screen, no save has a new field, and seven base fights and the attacks on Cairn are the same to the last bit (`simtrace`). In the dock Shift+G (or `starwake.garage()`) opens the sale until the page is loaded again; what is bought then stays in the save.
+- **On sale** since row 19's second half: a tenth place on the base's screen. A save from before has no field of it and loads as it was.
 - **The building** (`src/gen/garageplan.js`, `src/render/base/garage.js`): two bays, four, six on two floors at (-254, -58); the lit bays with the vehicles in them, a ramp, a watch tower, vaults of lit glass, a round lift under a curved gantry and a pad for the next. Its lot is `l10`, apart from the nine of `LOTS`, takes nothing else and cannot be moved from. Solids in `basestands.js` for each level, held to what is drawn.
 - **A change from 13d: one way in went through it.** `WAYS[9]`, from the north-west, was laid after the ground was measured. With a Garage (and only then) that way breaks the same section of wall 60 further north and goes round it, and the repair rigs' lanes are laid round it too (`WAYS_BY_GARAGE`, `createBaseTerrain(true)`: 0.34 s, once).
 - **Rules and save** as 13d: `vehicles: [{ id, make, level, hull, broken }]` in the order of a line; each that the places left have room for stands ready, a heavy one taking two, and the rest wait in store. **Any number may be bought**, since the store holds what has no place. The bay's level is on the building (`bay`).
@@ -1502,7 +1502,7 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **Left to row 19:** driving out by the gate and fighting, the instant repairs in a battle and their words on the screen, what they count for in a skipped attack, attackers that go for them, `hurtAt` called by a fight, and the balance of "everything bought".
 - **The film:** `npm run film -- garage <out>`, 58 s.
 
-### Row 19, its first half: the Garage's vehicles drive out and home (not on sale)
+### Row 19, its first half: the Garage's vehicles drive out and home
 
 *(Owner, 29 December: "ensure the ground vehicles can actually move from parked straight onto the battle field.")*
 
@@ -1513,13 +1513,13 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **The low wall:** with a Garage the bridge over that gate is raised 3 at wall level I and 1 at II, so that they pass under it, and is as solid as it is drawn: a shot that crossed less than 3 (or 1) over it there now stops. Nothing else of an attack changes, and at level III or without a Garage nothing at all.
 - **A frame** (`gpuframe --passes`, ratio 2): all six driving out, 8.0 ms on High and 3.6 on Low over the whole city, 8.3 and 3.1 from over the gate; the same city with them parked 7.8 and 3.2.
 - **In a fight** what breaks takes nobody off the road; if the Garage itself breaks, those who are out of it stay out (13d), where they are, and have no way home till it stands. Called home early they go on to their posts first. A wreck stays where it fell. *Where they stand in peace* changed for this in one thing: with a heavy one on the lift the bay beside it is taken last, and none that is ready stands on the pad by a heavy wreck, since neither could pass the other; so whoever lives comes home and goes out again, whatever was hurt. When the attack is over or left, those still out are parked again at once: the second half sends them home before that.
-- **Left to the second half:** who sends them in an attack, their fighting, repairs in a battle, balance, the sale. `GARAGE_SALE` stays shut; a base without a Garage is drawn and fought as before, to the last bit.
+- **Left to the second half:** who sends them in an attack, their fighting, repairs in a battle, balance, the sale. A base without a Garage is drawn and fought as before, to the last bit.
 - **The film:** `npm run film -- garage-out <out> --sound --mb 12`, 58 s.
 
-### Row 19, its second half: they fight (garage-fights; not on sale, not balanced)
+### Row 19, its second half: they fight, and are on sale (garage-fights)
 
 - **At the alarm** (`src/sim/garagefight.js`) all that stand ready leave by the ways of the first half, laid a piece a step (1.2 ms at most), and fight as ships of yours with their own kind's weapon, at 60 to 120 before the wall. They never chase: hit or crowded, one backs off or shifts a little at its post. Between waves, with nobody near, they go round the wall to the next side.
-- **They are fought:** the attackers' vehicles and walkers, the Bloom's soldiers and pods weigh them as guns of the base, and one lot of fliers in three that go for guns may take them.
+- **They are fought:** the attackers' vehicles and walkers, the Bloom's soldiers and pods weigh them as guns of the base; the raiders sent for buildings go for them, each for another one, while any is outside the wall. A dropship with no squad left goes for the tower, but where one of them broke the last of that squad it hangs over them first, for `HARRIES` (45) s: they neither hasten the tower's fall nor hold it off.
 - **Repairs** as 13e has them: at a third of its hull one asks to go in, never more than half of them away; a quick repair is kept for each that has had none; then 30, 20 or 12 s for seven tenths. A Garage that breaks shuts in who is still parked, and sends out again, as it is, whoever was driving in.
 - **A wreck lies where it fell and is pushed aside** *(ruling: the cheap true way of the two)*: whoever comes shoves it off its road at a crawl, and never drives through it.
 - **The gate** opens for them and shuts with an enemy near unless one of yours is in it. Open, shots and fliers go through it, and an enemy vehicle that has reached it may drive in; shut it is as solid as before.
@@ -1527,7 +1527,7 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **Above and below:** `both.garage` holds quick repairs, hulls and wrecks. While you are above they count as guards for a squad that is met there, and are worn by it; back below they stand before the side of the wave that is on.
 - **Told:** `CAIRN TOWER · 5 VEHICLES` on the tower's row, and four lines in the comms: going out, one hurt and going in, one lost, no quick repairs left. On the radar they are your side's.
 - **A base without a Garage** is attacked as before to the last bit (18 traces of Cairn, 161 in all).
-- **A frame** on High at ratio 2, six of them out in a siege: 7.2 ms over the town, beside 7.3 on the same base without a Garage. Low over the meadow behind one at its post 11.9 to 12.5, of which 11.8 is there with none of them in the picture.
+- **A frame** on High at ratio 2, six of them out in a siege: 7.2 ms over the town, beside 7.3 on the same base without a Garage. Close over the meadow behind one at its post, on High too, 11.9 to 12.5, of which 11.8 is there with none of them in the picture; on Low that view is 3.2.
 - **What they bring** before any balancing: a full base with nobody flying wins 17 to 21 of 24 sieges with them and 8 without (the owner's limit is 10 to 14), 20 to 23 of 24 assaults and 20 without; they are hardly ever lost and the bay is hardly ever used. The table, and what is left: `docs/superpowers/plans/2026-12-30-garage-fights.md`.
 
 ### Row 22: a pilot of no side is hired (hired-fronts)

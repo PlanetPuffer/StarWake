@@ -1,4 +1,4 @@
-## The Garage's vehicles fight in an attack on Cairn, not on sale yet (garage-fights)
+## The Garage's vehicles fight in an attack on Cairn (garage-fights)
 
 In the console: `starwake.attackBase('garage3')` for a base with five of them, `'garageheavy'` for three heavy ones, `'fullgarage'` for six beside everything else. Key I keeps you alive.
 
@@ -10,3 +10,5 @@ In the console: `starwake.attackBase('garage3')` for a base with five of them, `
 - [ ] The attack over, they drive home and park; a wreck stays where it fell.
 - [ ] The west gate opens for them and shuts behind them; you can fly out through it while it is open.
 - [ ] Is their weight right by feel: do they help without winning it for you?
+- [ ] The enemy fights them: raiders go for them, and a dropship whose squad they have destroyed hangs over them a while before it goes for the tower.
+- [ ] Skip an attack: the comms name the vehicles lost, and the Garage's page says who is hurt and when each is whole.

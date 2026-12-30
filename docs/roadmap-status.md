@@ -63,7 +63,6 @@ Keys work in flight unless marked; `I` is invincible; `src/input/debugkeys.js` h
 | The prison barge, the rogues' boss, the whole fight | Tab+End | `prison-barge`; no run deals her yet (#707, #711 to #713, #715) |
 | The rogues' space: wrecks, gangs at work, who fights there | Tab+Home | `rogue-sector` PRs 1, 2 (#718, #719); its route card is `rogue-card`, below |
 | The Breaking Shore under it, the place only | Tab+Home, then L | `rogue-sector` PR 3, first half (#720) |
-| The Garage for sale, its vehicles (they drive out and home, do not fight) | Shift+G, in the dock | `ground-war` rows 18, 19 first half (#704, #709) |
 | Your satellite over an attack, or over Cairn in the dock | Tab+I; Shift+I in the dock | `satellite` |
 | A ground battle on a strip of desert, at once | Tab+PgUp | `ground-war` |
 | The last boss, the Gate, and the duel (both met in chapter 5's last sector) | Tab+Right; Tab+PgDn | `starwake-boss` |
@@ -87,8 +86,7 @@ The owner's approved queue; specs are in `docs/superpowers/specs/`.
    its army on a front line.
 2. **The rogues**, `2026-12-29-rogue-sector-design.md` §8: the route card (PR 4, `rogue-card`, built), the barge as that sector's boss (PR 5,
    `2026-12-29-prison-barge-design.md`).
-3. **The Garage's vehicles fight**, and its sale (`ground-war` row 19, second half; list in
-   `docs/superpowers/plans/2026-12-29-garage-ways.md`).
+3. **The Garage's vehicles fight**, on sale (`ground-war` row 19, built: `garage-fights`); left: its film.
 4. **Ground war** (`2026-12-26-ground-war-design.md` §14): a walker let down in Cairn's siege (17); defending a front line
    (11; needs its design first, till then your own space deals no battle); enemy towns and defending yours (12 to 14);
    stalkers in the defence (15); the walker yard (20); your own walker (21).
