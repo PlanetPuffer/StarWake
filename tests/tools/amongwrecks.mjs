@@ -1,9 +1,10 @@
 // How ships get about among the great pieces of the rogues' space (gen/roguespace.js), beside a wreck field: a squadron
 // sector flown there by a scripted pilot, and of every ship in it how long it sat still, how long it was inside something
-// solid, its crashes a minute, and how often one flew through a ring. For a change to the pieces' solids or to how ships steer.
-//   node tests/tools/amongwrecks.mjs [--skies rogue,wrecks] [--seeds 6] [--sectors 4,9] [--seconds 60] [--side compact]
+// solid, its crashes a minute, and how often one flew through a ring. `shore`: over the rogues' planet (gen/shore.js). For a change to the pieces' solids or to how ships steer.
+//   node tests/tools/amongwrecks.mjs [--skies rogue,wrecks,shore] [--seeds 6] [--sectors 4,9] [--seconds 60] [--side compact]
 import { DT } from '../simkit.js';
 import { PILOTS, squadronSim } from '../handskit.js';
+import { surfacePilot, surfaceSim } from '../surfacekit.js';
 import { arriving } from '../../src/sim/hyperspace.js';
 import { ROLE_STATS } from '../../src/sim/ai.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
@@ -14,7 +15,7 @@ const STILL = 4, STUCK_IN = 12; // seconds, and how far a ship moves in them at 
 
 /** One sector flown `seconds`: `{ ships, minutes (flown by all of them), stuck, inside, crashes, stuckWho }`; "still" are also what sits still by nature: a barbshell, a feeding scavenger. */
 function amongWrecks({ sky = 'rogue', seed = 1, number = 8, side = 'compact', seconds = 60, hands = 'average', wing = 4 }) {
-  const sim = squadronSim({ side, number, seed, sky, wing }), fly = PILOTS[hands](seed), was = new Map(), near = [];
+  const shore = sky === 'shore', sim = shore ? surfaceSim({ biome: 'shore', side, number, seed, wing: true }) : squadronSim({ side, number, seed, sky, wing }), fly = (shore ? surfacePilot : (h, s) => PILOTS[h](s))(hands, seed), was = new Map(), near = [];
   const out = { ships: 0, minutes: 0, stuck: 0, inside: 0, deepest: 0, crashes: 0, stuckWho: [], rings: 0 };
   const rings = (sim.plan.litter?.ships ?? []).flatMap((s) => s.pieces.filter((p) => /slice|cage/.test(p.name)));
   const inRing = new Set();

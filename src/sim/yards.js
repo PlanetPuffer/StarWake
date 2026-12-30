@@ -8,7 +8,7 @@ import { hidden } from './greatguide.js';
 import { GUARD_FROM, STAND_INS } from '../gen/sites.js';
 
 /** The yards' reactors have this much hull between them, before the sector's own growth: about what an ordinary surface's targets have (see the world's targetKinds). */
-const REACTORS_HULL = 1320;
+const REACTORS_HULL = 2200;
 /** How many guns the yards have between them at `sector`, four to a yard at most. */
 export const gunsOf = (sector, yards) => Math.min(4 * yards, 4 + Math.floor(sector / 2));
 /** What stands on a mount besides flak, each from the sector it first stands guard anywhere: those that turn on a fixed foot and see what a hull hides. */

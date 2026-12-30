@@ -4875,7 +4875,7 @@ export const SCENARIOS = {
         onShore(`${wave}.position.clone().addScaledVector(${wave}.velocity, 2.6).add(new V(24, 22, 0))`, `${wave}.position.clone()`, 'true'), { shot: 'wave', say: 'A wave on its way in' },
         { call: `(() => { const sim = starwake.sim, { e } = sim.yards.list[0], V = e.flight.position.constructor, f = sim.player.flight; f.position.set(0, 700, 0); sim.projectiles.spawn({ pos: e.flight.position.clone().setY(e.flight.position.y + e.radius + 5), vel: new V(0, -420, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 }); for (let i = 0; i < 90; i++) { f.position.set(0, 700, 0); starwake.advance(0.1); } return e.alive ? 'FAIL: it stands' : 'ok'; })()` },
         look(at(-250, 130, 250), at(110, 60, 0)), { shot: 'broken', say: 'The yard broken' },
-        look(at(190, 190, 260), at(190, 110, 0)), { shot: 'hung', say: 'What hangs off her back' },
+        look(`new V(...sim.yards.list[0].plan.seats[0].pos).add(new V(40, 45, sim.yards.list[0].plan.seats[0].side * 130))`, `new V(...sim.yards.list[0].plan.seats[0].pos).add(new V(0, -8, 0))`), { shot: 'hung', say: 'What hangs off her back' },
       ];
     },
   },

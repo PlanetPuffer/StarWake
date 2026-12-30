@@ -1,6 +1,6 @@
 ## The Breaking Shore (rogue-shore)
 
-Dock, launch, Tab+Home in flight for the rogues' space, then clear it and go down to its world (or L at once): a new shore each time. No card deals it yet. Until its own fights are built the usual outposts and guards stand on it, so that it can be won.
+Dock, launch, Tab+Home in flight for the rogues' space, then clear it and go down to its world (or L at once): a new shore each time. No card deals it yet.
 
 - [ ] The light: is it bright and clear, sunrise and not gloom, wherever you look? Look into the sun, away from it (the moon is up) and at the shaded side of a hull.
 - [ ] Fly in from far out over the sea to the row: nothing may pop in or change as you near it.

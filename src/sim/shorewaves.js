@@ -73,7 +73,6 @@ export function createShoreWaves({ sim, edge, hidden, room, packOf, ship, say, r
     const inside = way.from === 'hull' && o.d < way.long - 40; // (it turns nowhere till it is out at the mouth)
     const met = [sim.player, ...sim.wing].some((t) => t.alive && t.flight.position.distanceTo(f.position) < NEAR);
     if (o.d < way.long && (inside || !(met || s.dmg.hull + s.dmg.shield < o.hull))) return true;
-    f.velocity.copy(_dir).multiplyScalar(s.params.maxSpeed);
     Object.assign(s, { idle: false, onStrip: undefined });
     const prey = o.seaward ? overSea(f.position) : null;
     if (prey) Object.assign(s.ai, { quarry: prey, quarryT: HOLDS });

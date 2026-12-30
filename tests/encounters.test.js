@@ -65,6 +65,7 @@ const HELD = {
   },
   Ground: {
     airfield: 15,
+    reactor: 17,
     balloon: 243,
     battery: 30,
     beamtower: 40,

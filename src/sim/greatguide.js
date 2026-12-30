@@ -57,7 +57,7 @@ export function createGreatGuide(solids, land = null) {
   return {
     /** The controls `ship` flies by in place of `c`, its own. */
     lead(ship, sim, c) {
-      if (ship.stun > 0 || ship.dock || ship.latch || ship.mount || ship.grounded || ship.lift || ship.satBerth || ship.gang || ROLE_STATS[ship.role]?.moored || dormant(ship)) return c;
+      if (ship.stun > 0 || ship.dock || ship.latch || ship.mount || ship.grounded || ship.lift || ship.satBerth || (ship.gang && ship.gang.state !== 'fight') || ROLE_STATS[ship.role]?.moored || dormant(ship)) return c;
       const goal = after(ship, sim);
       if (!goal) return c;
       const f = ship.flight, p = f.position, led = (ship.round ??= { at: sim.time + ((ship.id ?? 0) % 5) * 0.05 - LOOK, seen: true, on: false, way: new Vector3() });
