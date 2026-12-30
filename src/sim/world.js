@@ -1092,7 +1092,7 @@ export function createSim({
       side, // the side it is on (see sides.js): yours (YOURS) for you, your wing and the freighter; null unaligned
       // On your side (see sides.js hostile): you, your wing, the freighter, and an NPC built on your side and not fenced
       // (a fleet battle's ships of your capital, the Bloom's free creatures for a Bloom pilot; never for an unaligned
-      // pilot, who has no side; a fenced one, a boss's, fights you whoever you fly for). You never target a friendly
+      // pilot, who has no side, but on the ground of a battle they are hired for; a fenced one, a boss's, fights you whoever you fly for). You never target a friendly
       // NPC, your fire and your wing's pass it by, and it never comes for you (see foesOf, ai.js comesForYou).
       friendly: !fenced && !hostile(side, flies),
       class: under, // what it is under its shield (see matchups.js), damage to it typed by it; null: untyped
@@ -2866,7 +2866,7 @@ export function createSim({
         return Object.assign(e, { ofLanding: !e.friendly });
       },
       dropship(side, at, facing) { // one of either army's (see bothSides), as much larger as their vehicles are
-        const mine = side === ship.side, look = looks.int(0, 0xffffffff), e = addEnemy('dropship', at, facing, look, { side, body: planLander(createRng(look), side, LARGER), paint: { ...DROPSHIP_PAINTS[side] }, draws: looks });
+        const mine = side === flies, look = looks.int(0, 0xffffffff), e = addEnemy('dropship', at, facing, look, { side, body: planLander(createRng(look), side, LARGER), paint: { ...DROPSHIP_PAINTS[side] }, draws: looks });
         e.dmg = createDamageable({ hull: e.dmg.hullMax * DROPSHIP_HULL, shield: e.dmg.shieldMax * DROPSHIP_SHIELD });
         e.dmg.regenRate = 0;
         e.ai.power = DROPSHIP_FIRE * (mine ? OURS_FIRE * wingGrowth(sim.difficulty.damage) : sim.difficulty.damage);
@@ -2894,7 +2894,7 @@ export function createSim({
         const { theirs, walker: shape } = front, beat = planMarch(terrain, shape === true ? shapesFor(seed, theirs, surface.biome) : [shape], road, least);
         if (!beat) return null;
         for (const p of beat.places) sim.clearings.push({ x: p.x, z: p.z, r: WALKER_CLEAR, tall: true });
-        return (sim.walker = createWalker(miniIo('walker', theirs, null), beat, theirs, army));
+        return (sim.walker = createWalker(miniIo('walker', theirs, null, front.hired && theirs), beat, theirs, army)); // (hired: its parts wear their navy's mark, never your employer's, which may hold the space)
       },
       strikes: walkerStrikes(),
     }, { seed, sector: curve, yours: flies, theirs: front.theirs, role: front.role, field, forces: front.forces, first: front.first });
@@ -3181,14 +3181,14 @@ export function createSim({
   function miniSide() { return raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue'; }
 
   /** What mini-boss `kind` (`sim[kind]`, its events' type too) of `side` needs of the world: its parts, how it hurts, tells and pays; `here` is said once you have arrived. */
-  function miniIo(kind, side, here) {
+  function miniIo(kind, side, here, partSide = null) {
     const still = new Vector3();
     const id = nextId++, walkerRng = createRng(seed).fork(`${kind} fight`), core = () => sim[kind].core;
     const shot = (st) => ({ owner: 'enemy', source: core().id, damage: st.damage * damageScale(core()) });
     return {
       sim, terrain, id, rng: walkerRng,
       part(role, radius) {
-        const e = addEnemy(role, still, new Quaternion(), 0, { fenced: true, body: { radius, foot: 0, parts: [], guns: [], engines: [], thrusters: [], mounts: [] }, paint: { ...DEFENCE_PAINTS[side] } });
+        const e = addEnemy(role, still, new Quaternion(), 0, { fenced: true, ...(partSide && { side: partSide }), body: { radius, foot: 0, parts: [], guns: [], engines: [], thrusters: [], mounts: [] }, paint: { ...DEFENCE_PAINTS[side] } });
         e.flight.velocity.set(0, 0, 0);
         return Object.assign(e, { grounded: true, up: UP.clone() });
       },

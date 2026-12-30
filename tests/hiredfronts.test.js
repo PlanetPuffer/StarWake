@@ -112,3 +112,27 @@ test('the sector settles: the ground battles and the sector count, and no side, 
     if (won) assert.deepEqual([advanceRun(run, sim, routeCards(run)[0]).fronts, sim.cleared], [{ won: 1, lost: 0 }, true]);
   }
 });
+
+
+test('your army’s ships, the dropships among them, are as strong as a navy pilot’s own', () => {
+  for (const hired of NAVIES) {
+    const first = (how) => {
+      const sim = warSim({ sector: 8, forces: null, ...how }), g = sim.groundFight, seen = new Map();
+      for (let i = 0; i < 200 / DT && !seen.has('dropship'); i++) {
+        sim.step(DT, controls(sim));
+        for (const e of sim.enemies) if (g.sideOf(e.id) === hired && !e.grounded && !seen.has(e.role)) seen.set(e.role, [e.ai.power, e.dmg.hullMax]);
+      }
+      return seen;
+    };
+    const navy = first({ side: hired }), mine = first({ hired });
+    assert.ok(navy.has('dropship'), 'one came');
+    assert.deepEqual(mine.get('dropship'), navy.get('dropship'));
+  }
+});
+
+test('their great walker is marked as theirs, whoever’s the space is', () => {
+  for (const hired of NAVIES) {
+    const sim = warSim({ sector: 8, walker: true, hired });
+    assert.equal(sim.walker.core.side, other(hired));
+  }
+});
