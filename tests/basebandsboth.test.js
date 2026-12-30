@@ -59,8 +59,10 @@ test('a weak pilot over the usual base loses at most one thing more than skippin
 });
 
 const GUNS = ['pulse', 'scatter', 'rail'], HULLS = Object.keys(SHIPS);
-const stock = STAYS.map((way) => sample(`stock ${way}`, HULLS.flatMap((hull, i) => GUNS.map((gun, k) => ({ hull, gun, seed: 101 + 3 * i + k }))), (key) => flyBaseFight({ kind: 'both', way, hands: 'good', sector: 8, level: 1, base: usualAt(8), ...key })));
-// (At sector 8 they are asked for 70 in 100, as in tests/basebandsstock.test.js. All four ways together are held over that; the 33 fights of one way alone move 8 in 100 by chance.)
+// (Three seeds for each ship and gun, 99 fights a way.)
+const stock = STAYS.map((way) => sample(`stock ${way}`, [101, 201, 301].flatMap((from) => HULLS.flatMap((hull, i) => GUNS.map((gun, k) => ({ hull, gun, seed: from + 3 * i + k })))), (key) => flyBaseFight({ kind: 'both', way, hands: 'good', sector: 8, level: 1, base: usualAt(8), ...key })));
+// (At sector 8 they are asked for 70 in 100, as in tests/basebandsstock.test.js. 33 fights of one way move 8 in 100 by chance, and one way came out 0.58 of its 0.66 by that alone: on 198 other fights a way it won 0.80 on the ground,
+// 0.74 crossing once, 0.81 above and 0.86 going up.)
 test('a good pilot in the stock ships, each with each first gun, wins 70 in 100 assaults over the usual base at sector 8, whichever way', () => {
   for (const all of stock) atLeast(all(), won, 0.66);
   atLeast(stock.flatMap((all) => all()), won, 0.73);
