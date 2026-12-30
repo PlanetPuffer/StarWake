@@ -2,12 +2,14 @@
 // is all here: what each thing costs, how many may be had, what a broken one costs to fix or gives when salvaged. An act
 // is `{ do, at, id, to }`, `at` a key of the thing: a spot ('i1', 'w3', 'o2', 's1'), a building lot ('l1' to 'l9'), a
 // section of wall ('wall1' to 'wall8'), a ship by its place in the line ('ship0'; bought at 'ship'), a defence in the store by
-// its place there ('store0'; bought at 'store'), the trade port on the cliff ('port'), an outpost by its side ('postwest', 'postnorth', 'posteast', 'postsouth'), the satellite over it ('sat') or the tower ('tower': its armour). `do`: 'buy', 'improve', 'move' (to `to`, a
-// place or 'store'), 'line' (a ship to place `to` of the line), 'fix', 'salvage', 'mark' (for the yard to mend next), 'fixAll'.
+// its place there ('store0'; bought at 'store'), the trade port on the cliff ('port'), an outpost by its side ('postwest', 'postnorth', 'posteast', 'postsouth'), the satellite over it ('sat'), a vehicle of the Garage's by its place in
+// their line ('veh0'; bought at 'veh', `make` whose it is) or the tower ('tower': its armour). `do`: 'buy', 'improve', 'bay' (the Garage's repair bay a level up), 'move' (to `to`, a
+// place or 'store'), 'line' (a ship or a vehicle to place `to` of its line), 'fix', 'salvage', 'mark' (for the yard to mend next), 'fixAll'.
 //
 // What you own is not what stands (§12a): any number of defences and ships may be had, the buildings limit how many stand and
 // how many ships are on duty, and an attack reaches only those (standingOf).
 import { LOTS, OUTPOSTS, SECTIONS, SPOTS } from '../gen/baseplan.js';
+import { GARAGE, GARAGE_PLACES } from '../gen/garageplan.js';
 import { SIDES } from './sides.js';
 
 /** What the player reads the base as. */
@@ -31,11 +33,20 @@ export const ZONES = Object.freeze({
   outside: ANYWHERE,
   strip: ANYWHERE,
 });
-/** What each of the nine buildings costs at levels I, II and III. */
+/** What each building costs at levels I, II and III. */
 export const BUILDINGS = Object.freeze({
   homes: [800, 4000, 12000], hangar: [3000, 12000, 36000], power: [1500, 5000, 13000], workshop: [1200, 4000, 10000], radar: [800, 3000, 8000],
-  builders: [1500, 5000, 12000], gunnery: [1500, 5000, 13000], beacon: [2000, 6000, 14000], medical: [1000, 3500, 9000],
+  builders: [1500, 5000, 12000], gunnery: [1500, 5000, 13000], beacon: [2000, 6000, 14000], medical: [1000, 3500, 9000], garage: [2000, 7000, 18000],
 });
+/** Whether the Garage and its vehicles can be bought and are on the base's screen: not before they drive out and fight (the ground war's design, row 19), whose switch this is. A test and the debug key turn it on. */
+export const GARAGE_SALE = { open: false };
+/** What each vehicle costs at first (that design's §13d), those that take two places, and whose make one may be. */
+export const VEHICLES = Object.freeze({ tank: 500, flaktank: 600, siegegun: 700, rack: 900, shield: 1500, arcgun: 1600, greatrockets: 1800 });
+export const HEAVY = Object.freeze(['shield', 'arcgun', 'greatrockets']);
+export const MAKES = Object.freeze(['compact', 'hegemony']);
+/** Its repair bay (§13e) at levels I, II and III: what each costs past the first, which comes with it; in how many sectors cleared all that are hurt are whole, and after them so many wrecks. */
+export const BAY_PRICES = Object.freeze([0, 3000, 8000]);
+export const BAY_EVERY = Object.freeze([2, 1, 1]), BAY_WRECKS = Object.freeze([1, 1, 2]);
 export const WALL_PRICES = Object.freeze([300, 900, 2400]);
 /** The trade port (the port's design's §3): what each of its five levels costs, and what it pays by its level (none, I to V) for a sector cleared. */
 export const PORT_PRICES = Object.freeze([800, 1800, 4000, 6000, 9000]);
@@ -44,8 +55,6 @@ export const PORT_PAYS = Object.freeze([0, 10, 25, 50, 75, 100]);
 export const POST_PRICES = Object.freeze([5000, 8000, 14000, 24000]);
 /** The satellite over it (docs/superpowers/specs/2026-12-28-satellite-design.md §1): what each of its four levels costs. */
 export const SAT_PRICES = Object.freeze([5000, 9000, 16000, 28000]);
-/** Whether it can be bought and is on the base's screen: not before it does something (the same design's PR 2). A test turns it on. */
-export const SATELLITE = { forSale: false };
 /** The tower as it stands is level I, free; II and III are its armour. */
 export const TOWER_PRICES = Object.freeze([0, 4000, 12000]);
 /** What each defending ship costs at first. */
@@ -70,24 +79,25 @@ export const MEDICAL = Object.freeze([0, 60, 45, 30]);
 const FIRST = Object.freeze(['workshop', 'homes', 'power', 'hangar', 'builders']);
 
 export const SPOT_AT = Object.freeze(Object.fromEntries(SPOTS.map((s) => [s.id, s])));
-const LOT_IDS = LOTS.map(({ id }) => id), SECTION_IDS = SECTIONS.map(({ id }) => id), POST_IDS = OUTPOSTS.map(({ id }) => id);
+const LOT_IDS = [...LOTS.map(({ id }) => id), GARAGE.id], SECTION_IDS = SECTIONS.map(({ id }) => id), POST_IDS = OUTPOSTS.map(({ id }) => id);
 /** The key of the outpost on `side`. */
 export const postKey = (side) => `post${side}`;
 
 /** The two flak guns by the strip that everyone is given. */
 const given = () => ({ s1: { id: 'flak', level: 1, free: true }, s3: { id: 'flak', level: 1, free: true } });
 
-/** The base every pilot starts with. */
+/** The base every pilot starts with. (Its Garage's `vehicles` are there from the first one bought.) */
 export const newBase = () => ({ spots: given(), lots: {}, walls: {}, store: [], ships: [], tower: {}, port: null, posts: {}, sat: null, feast: 0, quiet: 0, last: null, yard: { cleared: 0, next: null }, fell: null, starts: 0 });
 
 // ---------- what is there ----------
 
-/** The kind of place key `at` is: 'spot', 'lot', 'wall', 'ship', 'store', 'port', 'post', 'sat', 'tower', or null. */
+/** The kind of place key `at` is: 'spot', 'lot', 'wall', 'ship', 'veh', 'store', 'port', 'post', 'sat', 'tower', or null. */
 export function placeOf(at) {
   if (Object.hasOwn(SPOT_AT, at)) return 'spot';
   if (LOT_IDS.includes(at)) return 'lot';
   if (typeof at === 'string' && at.startsWith('wall') && SECTION_IDS.includes(Number(at.slice(4)))) return 'wall';
   if (/^ship(\d+)?$/.test(at)) return 'ship';
+  if (/^veh(\d+)?$/.test(at)) return 'veh';
   if (/^store(\d+)?$/.test(at)) return 'store';
   if (typeof at === 'string' && at.startsWith('post') && POST_IDS.includes(at.slice(4))) return 'post';
   return ['tower', 'port', 'sat'].includes(at) ? at : null;
@@ -99,7 +109,8 @@ function keptAt(base, at) {
     case 'spot': return base.spots[at] ?? null;
     case 'lot': return base.lots[at] ?? null;
     case 'wall': return base.walls[at.slice(4)] ?? null;
-    case 'ship': return base.ships[at.slice(4)] ?? null; // (bare 'ship' and 'store' are where one is bought: nothing is there)
+    case 'ship': return base.ships[at.slice(4)] ?? null; // (bare 'ship', 'veh' and 'store' are where one is bought: nothing is there)
+    case 'veh': return base.vehicles?.[at.slice(3)] ?? null;
     case 'store': return base.store[at.slice(5)] ?? null;
     case 'tower': return base.tower.level ? base.tower : null;
     case 'port': return base.port ?? null;
@@ -115,23 +126,25 @@ export function thingAt(base, at) {
   return t && { ...t, id: t.id ?? t.ship ?? placeOf(at) };
 }
 
-const shipKeys = (base) => base.ships.map((_, i) => `ship${i}`), storeKeys = (base) => base.store.map((_, i) => `store${i}`);
+const shipKeys = (base) => base.ships.map((_, i) => `ship${i}`), vehKeys = (base) => (base.vehicles ?? []).map((_, i) => `veh${i}`), storeKeys = (base) => base.store.map((_, i) => `store${i}`);
 /** Every key a building, a wall, a gun on its spot, the port, an outpost or the armour is at. */
 const placed = (base) => [...Object.keys(base.spots), ...Object.keys(base.lots), ...Object.keys(base.walls).map((n) => `wall${n}`), ...(base.port ? ['port'] : []), ...Object.keys(base.posts ?? {}).map(postKey), ...(base.tower.level ? ['tower'] : [])];
-/** Every key of all that is owned but the store. The satellite is no part of what stands at the base (`placed`): neither a hit on that nor its fall takes it. */
+/** Every key of all that is owned but the store and the Garage's vehicles, which its own bay mends. The satellite is no part of what stands at the base (`placed`): neither a hit on that nor its fall takes it. */
 const outOfStore = (base) => [...placed(base), ...(base.sat ? ['sat'] : []), ...shipKeys(base)];
-/** Every key of all that is owned: what stands, every ship and the store. */
-export const keysOf = (base) => [...outOfStore(base), ...storeKeys(base)];
+/** Every key of all that is owned: what stands, every ship, every vehicle and the store. */
+export const keysOf = (base) => [...outOfStore(base), ...vehKeys(base), ...storeKeys(base)];
 
 /** The prices of the levels of `id`, each what that level alone costs. */
 function pricesOf(id) {
   if (Object.hasOwn(DEFENCES, id)) return LEVELS.map((k) => DEFENCES[id] * k);
   if (Object.hasOwn(SHIP_PRICES, id)) return LEVELS.map((k) => SHIP_PRICES[id] * k);
+  if (Object.hasOwn(VEHICLES, id)) return LEVELS.map((k) => VEHICLES[id] * k);
   return id === 'wall' ? WALL_PRICES : id === 'tower' ? TOWER_PRICES : id === 'port' ? PORT_PRICES : id === 'post' ? POST_PRICES : id === 'sat' ? SAT_PRICES : BUILDINGS[id];
 }
 
-/** All a thing costs as it stands: every level of it. */
-export const worth = ({ id, level }) => pricesOf(id).slice(0, level).reduce((sum, p) => sum + p, 0);
+const sum = (prices) => prices.reduce((all, p) => all + p, 0);
+/** All a thing costs as it stands: every level of it, and of the Garage's `bay`. */
+export const worth = ({ id, level, bay = 1 }) => sum(pricesOf(id).slice(0, level)) + sum(BAY_PRICES.slice(0, bay));
 
 /** What stands in levels of which a hit breaks only the top one: the port, the outposts and the satellite. */
 const IN_LEVELS = Object.freeze(['port', 'post', 'sat']);
@@ -164,6 +177,23 @@ export const standingOf = (base, duty = onDuty(base)) => [...placed(base), ...du
 export function berthsOf(base) {
   const broken = shipKeys(base).filter((at) => keptAt(base, at).broken);
   return [...onDuty(base), ...broken].slice(0, BERTHS).map((at, berth) => ({ i: Number(at.slice(4)), berth }));
+}
+
+/** The Garage of `base` as the save has it, or null; how many places it has, those of a broken one too; and how many a vehicle `id` takes. */
+export const garageOf = (base) => base.lots[GARAGE.id] ?? null;
+export const placesOf = (base) => GARAGE_PLACES[garageOf(base)?.level ?? 0];
+export const takesPlaces = (id) => (HEAVY.includes(id) ? 2 : 1);
+/** How many of its places are taken. */
+export const placesTaken = (base) => readyOf(base).reduce((n, at) => n + takesPlaces(keptAt(base, at).id), 0);
+/** The keys of the vehicles that stand ready, in turn: of those that drive, each that the places left have room for. The rest wait in the store. */
+export function readyOf(base) {
+  let left = placesOf(base);
+  return vehKeys(base).filter((at) => {
+    const { id, broken } = keptAt(base, at), takes = takesPlaces(id);
+    if (broken || takes > left) return false;
+    left -= takes;
+    return true;
+  });
 }
 
 /** What `what` (a key of LIMITS) allows as the base stands. */
@@ -204,7 +234,7 @@ function noSection(base, at) {
 function takes(at, id) {
   const kind = placeOf(at);
   if (kind === 'spot') return ZONES[SPOT_AT[at].zone].includes(id);
-  return kind === 'lot' && Object.hasOwn(BUILDINGS, id);
+  return kind === 'lot' && Object.hasOwn(BUILDINGS, id) && (id === 'garage') === (at === GARAGE.id);
 }
 
 /** What of the broken thing `t` is to mend: all of it, but of the port, an outpost or the satellite its top level alone. */
@@ -231,6 +261,7 @@ function put(base, at, thing) {
     case 'lot': return { ...base, lots: without(base.lots, at) };
     case 'wall': return { ...base, walls: without(base.walls, at.slice(4)) };
     case 'ship': return { ...base, ships: listed(base.ships, at.slice(4), thing) };
+    case 'veh': return { ...base, vehicles: listed(base.vehicles ?? [], at.slice(3), thing) };
     case 'store': return { ...base, store: listed(base.store, at.slice(5), thing) };
     case 'port': return { ...base, port: thing };
     case 'sat': return { ...base, sat: thing };
@@ -277,13 +308,16 @@ function moved(base, at, to) {
 /** Where the thing at `at` may be set down: the free places, and spots with a gun on them, which then goes into the store. */
 export const movesFor = (base, at) => (placeOf(at) === 'lot' ? LOT_IDS : Object.keys(SPOT_AT)).filter((to) => moved(base, at, to).ok);
 
+/** Why the Garage can do nothing: `{ need }`, there is none, or `{ broken }`. */
+const noGarage = (base) => (levelOf(base, 'garage') ? null : garageOf(base) ? { broken: 'garage' } : { need: 'garage', level: 1 });
+
 /** Why no broken ship can be mended: the Hangar is broken, and as many are whole as may be had on duty without one. */
 const noHangar = (base) => (Object.values(base.lots).some((t) => t.id === 'hangar' && t.broken) && base.ships.filter(whole).length >= allowed(base, 'ships') ? { broken: 'hangar' } : null);
 
 const ACTS = {
-  buy(base, { at, id }) {
+  buy(base, { at, id, make }) {
     const kind = placeOf(at);
-    if (kind === 'sat' && !SATELLITE.forSale) return no({ unknown: true });
+    if ((kind === 'veh' || id === 'garage') && !GARAGE_SALE.open) return no({ unknown: true });
     if (kind === 'wall' || kind === 'tower' || IN_LEVELS.includes(kind)) {
       if (keptAt(base, at)) return no({ taken: true });
       const level = kind === 'tower' ? 2 : 1;
@@ -293,6 +327,11 @@ const ACTS = {
       if (at !== 'ship' || !Object.hasOwn(SHIP_PRICES, id)) return no({ unknown: true });
       return done(base, put(base, at, { ship: id, level: 1, look: 1 + Math.max(-1, ...base.ships.map((s) => s.look)) }), SHIP_PRICES[id]);
     }
+    if (kind === 'veh') {
+      if (at !== 'veh' || !Object.hasOwn(VEHICLES, id) || !MAKES.includes(make)) return no({ unknown: true });
+      const why = noGarage(base);
+      return why ? no(why) : done(base, put(base, at, { id, make, level: 1 }), VEHICLES[id]);
+    }
     if (kind === 'store') return at === 'store' && Object.hasOwn(DEFENCES, id) ? done(base, put(base, at, { id, level: 1 }), DEFENCES[id]) : no({ unknown: true });
     if (!kind || !takes(at, id)) return no({ zone: true });
     if (kind === 'spot') return setDown(base, base, at, { id, level: 1 }, DEFENCES[id]);
@@ -301,24 +340,32 @@ const ACTS = {
   },
   improve(base, { at }) {
     const t = thingAt(base, at);
-    if (!t || (at === 'sat' && !SATELLITE.forSale)) return no({ unknown: true });
+    if (!t) return no({ unknown: true });
     if (t.broken) return no({ fixFirst: true });
     const price = pricesOf(t.id)[t.level];
     return price === undefined ? no({ most: true }) : done(base, put(base, at, record(at, t, { level: t.level + 1 })), price);
   },
+  /** The Garage's repair bay a level up. */
+  bay(base, { at }) {
+    const t = placeOf(at) === 'lot' ? thingAt(base, at) : null;
+    if (t?.id !== 'garage') return no({ unknown: true });
+    if (t.broken) return no({ fixFirst: true });
+    const { bay = 1 } = t;
+    return bay >= BAY_PRICES.length ? no({ most: true }) : done(base, put(base, at, { ...t, bay: bay + 1 }), BAY_PRICES[bay]);
+  },
   move: (base, { at, to }) => moved(base, at, to),
-  /** The ship at `at` takes place `to` in the line. */
+  /** The ship or the vehicle at `at` takes place `to` in its line. */
   line(base, { at, to }) {
-    const s = placeOf(at) === 'ship' ? keptAt(base, at) : null;
-    if (!s || !Number.isInteger(to) || to < 0 || to >= base.ships.length || at === `ship${to}`) return no({ unknown: true });
-    return done(base, { ...base, ships: listed(base.ships, at.slice(4), null).toSpliced(to, 0, s) }, 0);
+    const kind = placeOf(at), list = { ship: 'ships', veh: 'vehicles' }[kind], s = list ? keptAt(base, at) : null;
+    if (!s || !Number.isInteger(to) || to < 0 || to >= base[list].length || at === `${kind}${to}`) return no({ unknown: true });
+    return done(base, { ...base, [list]: listed(base[list], at.slice(kind.length), null).toSpliced(to, 0, s) }, 0);
   },
   fix(base, { at }) {
     const t = thingAt(base, at), kind = placeOf(at);
     if (!t?.broken) return no({ unknown: true });
     const after = put(base, at, record(at, t, { broken: false }));
-    const why = kind === 'spot' ? noSection(base, at) ?? over(base, after) : kind === 'ship' ? noHangar(base) : null;
-    return why ? no(why) : done(base, after, fixPrice(base, t));
+    const why = kind === 'spot' ? noSection(base, at) ?? over(base, after) : kind === 'ship' ? noHangar(base) : kind === 'veh' ? noGarage(base) : null;
+    return why ? no(why) : done(base, rested(after), fixPrice(base, t));
   },
   /** What is broken given up where it is (never the port, an outpost or the satellite: what is under its top level still stands), or a defence sold out of the store. */
   salvage(base, { at }) {
@@ -326,11 +373,11 @@ const ACTS = {
     if (!t || (!t.broken && !stored) || IN_LEVELS.includes(placeOf(at))) return no({ unknown: true });
     if (stored && sellsFor(base, at) === null) return no({ given: true });
     if (placeOf(at) === 'wall' && base.spots[`w${at.slice(4)}`]) return no({ gunOn: true });
-    return done(base, put(base, at, null), -salvageOf(t));
+    return done(base, rested(put(base, at, null)), -salvageOf(t));
   },
   /** The yard's next, or (marked already) the cheapest again. */
   mark(base, { at }) {
-    if (!thingAt(base, at)?.broken) return no({ unknown: true });
+    if (!thingAt(base, at)?.broken || placeOf(at) === 'veh') return no({ unknown: true });
     if (!levelOf(base, 'builders')) return no(Object.values(base.lots).some((t) => t.id === 'builders') ? { broken: 'builders' } : { need: 'builders', level: 1 });
     const r = ACTS.fix(base, { at });
     return r.ok ? { ok: true, base: { ...base, yard: { ...base.yard, next: base.yard.next === at ? null : at } }, cost: 0 } : r;
@@ -395,12 +442,18 @@ export function breakAt(base, at) {
   return placeOf(at) === 'wall' ? breakAt(next, `w${at.slice(4)}`) : next;
 }
 
-/** The tower has fallen to `by`: all that still stood, and every ship of `duty` (see standingOf), is broken and marked so, and quiet follows. */
+/** `base` with the vehicle at `at` left with share `hull` of its hull: at 0 a wreck. */
+export function hurtAt(base, at, hull) {
+  const { hull: _, broken: __, ...t } = keptAt(base, at);
+  return put(base, at, hull > 0 ? { ...t, ...(hull < 1 && { hull }) } : { ...t, broken: true });
+}
+
+/** The tower has fallen to `by`: all that still stood, every ship of `duty` (see standingOf) and every vehicle that stood ready, is broken and marked so, and quiet follows. */
 export function fall(base, by, duty) {
   const now = standingOf(base, duty).reduce((b, at) => {
     const t = thingAt(b, at);
     return t.broken ? b : put(b, at, record(at, t, { broken: 'fell' }));
-  }, base);
+  }, readyOf(base).reduce((b, at) => put(b, at, { ...hurtAt(b, at, 0).vehicles[at.slice(3)], broken: 'fell' }), base));
   return { ...now, fell: by, quiet: QUIET, feast: 0 };
 }
 
@@ -431,6 +484,32 @@ export function yardOn(base) {
   return { ...now, yard: { ...now.yard, cleared: work.left > 1 ? base.yard.cleared + 1 : 0 } };
 }
 
+// ---------- the Garage's bay ----------
+
+/** What the Garage's bay is on and in how many sectors cleared it is whole, `{ at: [keys], left }`: all that are hurt, then its wrecks in the order of the line. Null with none, a broken one, or nothing for it. */
+export function bayWork(base) {
+  if (!levelOf(base, 'garage')) return null;
+  const { bay = 1, cleared = 0 } = garageOf(base), all = vehKeys(base), hurt = all.filter((at) => keptAt(base, at).hull !== undefined);
+  const at = hurt.length ? hurt : all.filter((k) => keptAt(base, k).broken).slice(0, BAY_WRECKS[bay - 1]);
+  return at.length ? { at, left: Math.max(1, BAY_EVERY[bay - 1] - cleared) } : null;
+}
+
+/** `base` with the bay's count begun anew where nothing is left for it: what it was on was paid for, or given up. */
+function rested(base) {
+  const garage = garageOf(base);
+  if (!garage?.cleared || garage.broken || bayWork(base)) return base;
+  const { cleared, ...kept } = garage;
+  return put(base, GARAGE.id, kept);
+}
+
+/** `base` with one more sector cleared: what the bay is on nearer to whole, or whole, for nothing. */
+export function bayOn(base) {
+  const work = bayWork(base);
+  if (!work) return base;
+  const { cleared = 0, ...garage } = garageOf(base), now = work.left > 1 ? base : work.at.reduce((b, at) => hurtAt(b, at, 1), base);
+  return put(now, GARAGE.id, work.left > 1 ? { ...garage, cleared: cleared + 1 } : garage);
+}
+
 // ---------- the save ----------
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -456,6 +535,10 @@ export function mergeBase(saved) {
     const next = { id: t.id, level: t.level };
     if (damage(t.broken)) next.broken = damage(t.broken);
     if (t.free && t.id === 'flak' && free < 2) { next.free = true; free++; }
+    if (t.id === 'garage') {
+      if (levelIn(t.bay, 2)) next.bay = t.bay;
+      if (count(t.cleared, 1)) next.cleared = 1;
+    }
     return next;
   };
 
@@ -492,6 +575,12 @@ export function mergeBase(saved) {
     const look = Number.isSafeInteger(s.look) && s.look >= 0 ? s.look : base.ships.length; // (an old save's: its place in the line, which it was drawn by)
     base.ships.push({ ship: s.ship, level: s.level, ...(damage(s.broken) && { broken: damage(s.broken) }), look });
   }
+  const vehicles = (Array.isArray(src.vehicles) ? src.vehicles : []).flatMap((v) => {
+    if (!Object.hasOwn(VEHICLES, v?.id) || !MAKES.includes(v.make) || !levelIn(v.level)) return [];
+    const t = { id: v.id, make: v.make, level: v.level };
+    return [damage(v.broken) ? { ...t, broken: damage(v.broken) } : v.hull > 0 && v.hull < 1 ? { ...t, hull: v.hull } : t];
+  });
+  if (vehicles.length > 0) base.vehicles = vehicles;
   if (levelIn(src.tower?.level, 2)) base.tower = src.tower.broken ? { level: src.tower.level, broken: 'fell' } : { level: src.tower.level };
   if (levelIn(src.port?.level, 1, PORT_PRICES.length)) base.port = { level: src.port.level, ...(damage(src.port.broken) && { broken: damage(src.port.broken) }) };
   for (const side of POST_IDS) {
@@ -511,12 +600,14 @@ export function mergeBase(saved) {
 /** `base` with another take-off flown. */
 export const tookOff = (base) => ({ ...base, starts: Math.min(TAUGHT, base.starts + 1) });
 
+/** The Garage's vehicles as the scene draws them, in the order of their line, `ready` those that stand so; the others are drawn only where they are hurt. */
+const vehiclesOf = (base) => { const ready = readyOf(base); return garageOf(base) && base.vehicles?.length ? { vehicles: base.vehicles.map((v, i) => ({ ...v, ready: ready.includes(`veh${i}`) })) } : {}; };
 /** `base` as the scene draws it (render/base.js): of its ships those that have a berth, `i` their place in the line, broken or whole; the tower in its armour, or in scaffolding while quiet follows its fall, and what the yard is on in scaffolding too (`mending`). */
 export function sceneOf(base) {
   const { fell } = base, { at } = yardWork(base) ?? {}, on = at ? thingAt(base, at) : null;
   const { spots, lots, walls, store, ships, port, posts, sat } = on && at !== 'tower' ? put(base, at, record(at, on, { mending: true })) : base;
   const tower = fell ? { hurt: true } : { ...(base.tower.level && !base.tower.broken && { level: base.tower.level }), ...(at === 'tower' && { mending: true }) };
-  return { spots, lots, walls, store, ships: berthsOf(base).map(({ i, berth }) => ({ ...ships[i], i, berth })), tower, port: port ?? null, posts: posts ?? {}, ...(sat && { sat }), feast: base.feast };
+  return { spots, lots, walls, store, ships: berthsOf(base).map(({ i, berth }) => ({ ...ships[i], i, berth })), tower, port: port ?? null, posts: posts ?? {}, ...(sat && { sat }), ...vehiclesOf(base), feast: base.feast };
 }
 
 /** How many things of `base` are broken, but for the store's: what the build map offers to fix. */

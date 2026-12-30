@@ -8,6 +8,7 @@ import { loadoutRows } from './loadout.js';
 import { MARKS, UNKNOWN, linesOf, mysterySheet, veiled } from './mystery.js';
 import { ABILITY_SEATS } from '../sim/loadout.js';
 import { ENCOUNTER_IDS } from '../sim/encounters.js';
+import { FRONT_PAGE } from '../sim/warunits.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { ENCOUNTER_PAGES, entrySide, pageOf } from '../sim/encounterpages.js';
 import { ITEMS, MAX_LEVEL, ownAbility } from '../sim/arsenal.js';
@@ -397,7 +398,7 @@ export function encounterPage(pageId, { defeated, sideDefeats, battlesWon = {} }
 /** The card's count of type `id` (from the record `{ defeated, sideDefeats }`), and `side`'s beside it once you have fought that side's. */
 export function destroyedLine({ defeated, sideDefeats }, id, side) {
   const n = sideTimes(sideDefeats, side, id);
-  return `Destroyed ×${timesDefeated(defeated, id)}${n ? ` · ${sideCopy(side).short} ×${n}` : ''}`;
+  return `${id === FRONT_PAGE ? 'Fought' : 'Destroyed'} ×${timesDefeated(defeated, id)}${n ? ` · ${sideCopy(side).short} ×${n}` : ''}`;
 }
 
 /**

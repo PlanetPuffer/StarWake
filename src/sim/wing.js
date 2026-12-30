@@ -287,7 +287,10 @@ export function nearestFoe(was, foes, w, far, sim) {
   let foe = still < Infinity ? was : null, near = SWITCH * still; // another only when it is this much nearer
   for (const e of foes) {
     const d = far(w, e, sim, near);
-    if (d < near) [foe, near] = [e, d];
+    if (d < near) {
+      foe = e;
+      near = d;
+    }
   }
   return foe;
 }
@@ -985,11 +988,13 @@ function matePull(w, sim, out) {
 /**
  * `w`'s controls making for its capital's bay (`w.dock`, see the world's dockAlly): for its `point` (out in front of
  * the mouth, then in), closing on it at the capital's speed and a little more, holding its fire, flying round what is
- * ahead on the way out front but not once it turns in, where the slot's walls would turn it off its line.
+ * ahead on the way out front but not once it turns in, where the slot's walls would turn it off its line. `dock.boosts`: till it is so near its point it boosts (to your satellite's berths: baseshipsup.js).
  */
 export function dockControls(w, sim) {
   const d = w.dock;
-  return makeFor(w, sim, d.point, d.cap.flight.velocity.length(), d.phase === 'approach');
+  const by = makeFor(w, sim, d.point, d.cap.flight.velocity.length(), d.phase === 'approach');
+  if (d.boosts) by.boost = w.flight.position.distanceTo(d.point) > d.boosts;
+  return by;
 }
 
 /** `w`'s controls making for `point`, closing on it at `pace` and a little more, its fire held; `round` what is ahead, or straight at it. */

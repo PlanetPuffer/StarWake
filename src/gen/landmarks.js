@@ -12,7 +12,7 @@ import { SURFACE } from './terrain.js';
 
 /**
  * Each biome's landmarks, a surface drawing one of them evenly. A dead walker (`walker`) never stands on a planet with a
- * live one: whatever plans a live one looks at `sim.landmark.kind` first.
+ * live one: it lies only where none walks alone (walkerpath.js), and a battle's ground, where one leads an army, has no landmark.
  */
 export const LANDMARKS = Object.freeze({
   rocky: ['wreck', 'dish', 'digger'], forest: ['elder', 'wreck'], ice: ['ribcage', 'icebound', 'drill'], desert: ['obelisks', 'ring', 'walker'], lava: ['rig', 'foundry', 'dam'], ocean: ['platform', 'warship', 'needles'], city: ['arcology', 'bowl', 'split'], alien: ['swallowed', 'shell', 'stalk'],

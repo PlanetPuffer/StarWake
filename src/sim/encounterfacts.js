@@ -48,6 +48,10 @@ import { OBJECTIVE_FROM } from './objectives.js';
 import { INTERCEPT_TIME } from './intercept.js';
 import { KNEES_TO_OPEN } from '../gen/walkerplan.js';
 import { WALKER_FROM } from '../gen/walkerpath.js';
+import { FRONT_FROM } from './fronts.js';
+import { thirdsAt } from './vehicles.js';
+import { CRAWLER } from './warcrawler.js';
+import { WAR_UNITS, unitHull, unitPoints } from './warunits.js';
 import { walkerPay } from './walkerfight.js';
 
 /** A count as the prose writes it. */
@@ -270,6 +274,30 @@ const ENTRIES = {
     name: 'Crawling sac', description: 'One of a migrating brood on an alien world: a slow line of crawling sacs following a root-vein trail to a burrow by a new nest. Each sac is one of the targets you are sent down for, and a spitter rides the last. A sac that reaches the burrow has escaped: it is off your targets, and pays nothing.',
     tip: 'The trail glows on the ground: follow it to the line before the burrow. Kinetic weapons tear it.',
   },
+  frontline: {
+    name: 'Front line', description: 'Two armies fight for five places. Break what holds a place and your side takes it. Your guns fire at what you hit. Left alone, you lose.',
+    tip: 'Dive on the gun and the bunker of the next post. The five marks at the top say who holds what.',
+  },
+  postbunker: {
+    name: 'Bunker', description: 'It holds a post beside a flak gun: a low block with two quick guns that turn on whoever is near, tanks or you. It fires only the way it faces, along the strip.',
+    tip: 'Come at it from the side or from behind. Explosives crack it. With it and its flak gun gone your tanks take the post.',
+  },
+  shieldvehicle: {
+    name: 'Shield vehicle', description: 'It holds up a wall of light before the vehicles round it, which stops every shot from ahead. Shoot the wall long enough and it bursts, and comes back after a while.',
+    tip: 'The wall stands on one side alone: fly over it or round it and hit the vehicle itself.',
+  },
+  greatrockets: {
+    name: 'Great rockets', description: 'It sends up two great rockets: one for whatever stands closest together, the second for whoever has hurt it. Either can be shot down in the air.',
+    tip: 'Shoot them on their rails: the pair goes up and takes what is beside it along. After a salvo it has none for 40 seconds.',
+  },
+  arcgun: {
+    name: 'Arc gun', description: 'It fills for a moment, then strikes whoever is near, one who flies before one who drives, and the stroke jumps on to two more.',
+    tip: 'Hit it from behind, where its coils take twice the harm. It reaches no further than 160.',
+  },
+  commandcrawler: {
+    name: 'Command crawler', description: "An army's headquarters on tracks, behind its line with a guard of four. Its racks throw flares at your missiles and its guns shoot at whoever is near. With it gone two squads never come and the rest drive slower.",
+    tip: 'Shoot off its two flare racks first, then use missiles. It need not fall for you to win.',
+  },
   tank: {
     name: 'Fuel tank', description: 'Stands in a row with others. It goes up when shot, and its blast sets off the next.',
     tip: 'Hit one end of a row and let the chain do the rest, from a distance: the blast hurts you too.',
@@ -333,13 +361,20 @@ const ENTRIES = {
   raywing: { name: 'Outer wing', description: "One of a Devilfish's two, four guns along the front of it. Without it, it turns wide that way." },
   raytail: { name: 'Tail', description: "A Devilfish's, with an eye at the end of it." },
   stormfort: {
-    name: 'Storm Fort', description: "A station that holds its ground: a ring that is a dynamo, three bridges, and a keep in its middle. Its spear guns fire darts on wires that shock you while one is in you. Its coils lay gas after you and send lightning down it, and let go slow balls of lightning. Hurt, it sends out rods that stand a live wall across your way. Nearly broken, its ring spins up and flings a surge out level with it. A bubble round it weakens what is fired from outside.",
-    tip: "Its hull can be hurt from anywhere, through the bubble too, and each great coil lost weakens the bubble; the sixth bursts it. Move off the gas once it holds still. Pull a wire till it snaps, or shoot its gun. Go round a wall, or shoot a rod: all beyond it goes dead. Go over or under the surge. Under the bubble your fire does its full damage. The lane between ring and keep can be flown too, but arcs cross it, and if you stay under the bubble long a pulse throws you out: boost clear as the keep's coils light up, or let it.",
+    name: 'Storm Fort', description: "A station that holds its ground: a ring that is a dynamo, three bridges, and a keep in its middle. Its spear guns fire darts on wires that shock you while one is in you. Its coils lay gas after you and send lightning down it, and let go slow balls of lightning. It sends out rods that stand a live wall across your way, and spins its ring up to fling a surge out level with it. Hurt, its gas feels on from ship to ship and lightning runs the whole chain. Badly hurt, it lets go all its gas as its Thunderhead: a storm cloud that hangs there till it falls, with lightning running down glowing paths between its other attacks, and every sixteen seconds or so a great strike out of the fort. A bubble round it weakens what is fired from outside.",
+    tip: "Its hull can be hurt from anywhere, through the bubble too, and each great coil lost weakens the bubble; the sixth bursts it. Move off the gas once it holds still. When it feels for ships, get off its end, spread out, or put a rock in its way: a big one takes it into the ground. Pull a wire till it snaps, or shoot its gun. Go round a wall, or shoot a rod: all beyond it goes dead. Go over or under the surge. In the Thunderhead, fly between the glowing paths, get in close where it is calm, or get out past its edge; every coil you have broken is one it cannot strike through. After each great strike it goes cold for a moment, its bubble down: rush in and hit it, and be off as its coils light again. Your fire does the most from under the bubble. The lane between ring and keep can be flown too, but arcs cross it, and if you stay under the bubble long a pulse throws you out: boost clear as the keep's coils light up, or let it.",
   },
   organ: {
     name: 'Organ', description: "A Hegemony fort that fights with sound. It stands off from you with a bank of great horns to you, and the sound they throw goes past shields and bites the hull; the satellites in its berths sound with them. Its turrets fire one after another. Hurt, it lets its satellites go, and they sound at you from the sides. At half its hull, its keel opens and sends out guards five at a time, and a sound that passes over a guard sets it firing twice as fast.",
     tip: 'Its horns shake for a second before each sound: climb, dive or turn away, out of the line they point down. Sound comes at whoever they face, your squadron too. Shoot the satellites, in their berths or loose: each one gone leaves fewer sounds. Once its keel is open, fire in there does more. Shoot its guards down as they come: no more come while two of them fly.',
   },
+  barge: {
+    name: 'Prison barge', description: "A prison ship the rogues took over: two cell blocks with a yard between, three drums of rockets on its decks, a beam on a tower that holds a ship where it is, and at its bow a heap of scrap to fire. It runs past you on long slow legs and turns its bow in for its scrap guns. The beam comes only from its own mouth: with its hull in the way it holds its fire and rolls to see you.",
+    tip: 'A thin cold line finds you before the beam. It stops moving for half a second, then fires: be off it by then, or have a rock or the ship itself between. Held, you can still turn and shoot. Boost to strain loose, or hit the emitter on its tower; it lets go by itself soon after. It takes your squadron too. Stay off its bow when that glows. Each bank of its scrap guns, and the emitter, can be shot off for good.',
+  },
+  rocketdrum: { name: 'Rocket drum', description: "One of a prison barge's three, a ring of rockets in a cradle that turns after whoever it can see past its own hull." },
+  catchbeam: { name: 'Holding beam', description: "A prison barge's, on a tower at its stern. It holds whoever its beam meets where they are. Hit hard, it lets go; destroyed, there are no more beams." },
+  scrapbank: { name: 'Scrap guns', description: "One of a prison barge's three banks of three barrels at its bow. Each bank destroyed takes a third out of every blast." },
   greatgate: {
     name: 'The Gate', description: 'A ring of the Bloom\'s that has swallowed three warships and fires their guns as its own. It turns its face to you, and its great fires come from its rim, its hole and its ships.',
     tip: 'Its great fires go past your shield: a fifth of every hit burns the hull, however full the shield is. Each shows before it burns, and each has a way out of it.',
@@ -366,10 +401,11 @@ const ENTRIES = {
   tailgun: { name: 'Tail gun', description: "A Ghost's, behind a panel over its middle engine." },
   stormcoil: { name: 'Storm coil', description: "One of a Storm Fort's six great coils, over and under each of its three bastions. Its lightning leaves by them. Destroying one weakens the bubble, and the bolt it was laying never strikes." },
   speargun: { name: 'Spear gun', description: "One of a Storm Fort's six, two to a bastion. Destroying one frees whoever is on its wire, and no more darts come from there." },
-  commanddrone: { name: 'Command drone', description: "One of the three that fly a Swarm's drones. It can be marked only while it is lit: as its drones change shape, when few are round it, and for good once most of its own are gone. A shot that meets it dark still hurts it. At half its hull it calls the drones round itself, once. Its death takes its drones with it." },
+  commanddrone: { name: 'Command drone', description: "One of the few that fly a Swarm's drones, each with its own squad. It can be marked only while it is lit: as its drones change shape, when few are round it, and for good once most of its own are gone. A shot that meets it dark still hurts it. At half its hull it calls the drones round itself, once. As it dies a few of its drones come to ram you, and the others take over the rest." },
+  flagdrone: { name: 'Flag drone', description: "The biggest of a Swarm's command drones, and not in every Swarm. The drones build a warship round it, with a broadside, a bow gun and a cannon that throws drones: break aside as its lights reach the muzzle, or shoot the gun apart as it forms. Their armour stops shots: go in by a hole you tear, by the side that parts as it fires, or up the open stern." },
   droneswarm: {
-    name: 'Swarm', description: 'Some hundreds of drones flown as one weapon by three command drones. They stand in straight ranks and change from shape to shape: a wall across your way that fires where its guns light, rings round you that fire as a light runs round them, streams that dive past and loose missiles, a spear that charges, and a cage that closes round you with one way out. A hit tears drones out of the ranks, and a hole stays until the next change.',
-    tip: 'Break the three command drones: tear the drones from round one, or catch them lit as they change. Fly where the wall has a hole. In the rings, keep turning and boosting. An EMP sets every drone in reach loose.',
+    name: 'Swarm', description: 'Some hundreds of drones flown as one weapon by a few command drones. It does not always fight the same way. They stand in straight ranks and change from shape to shape: a wall across your way that fires where its guns light, rings round you that fire as a light runs round them, streams that dive past and loose missiles, a spear that charges, a cage that closes round you with one way out, and a drill that chases you and goes through rocks. Now and then a few leave the ranks, blinking, to clamp on to a ship and slow it. A hit tears drones out of the ranks, and a hole stays until the next change.',
+    tip: 'Break the command drones: tear the drones from round one, or catch them lit as they change. Fly where the wall has a hole. In the rings, keep turning and boosting. Outrun the drill, or shoot its point away. Boost or roll to throw off those on your hull, and shoot them off a squadmate. An EMP sets every drone in reach loose.',
   },
   marker: { name: 'Marker', description: 'What a cruiser over your base lets down through the clouds, over the one thing its next shot is for. It hangs still. Shot down, that shot is lost.' },
   stormrod: { name: 'Storm rod', description: "One of the four that hold up a Storm Fort's wall. Destroying one makes the wall beyond it go dead." },
@@ -500,6 +536,7 @@ function statsOf(id) {
   const sat = satelliteOf(id);
   if (sat) return { class: ROLE_STATS.rivalsat.class, hull: sat[0].hull, shield: 0, explodes: false, points: Math.round(10 * walkerPay(SATS_FROM) * SAT_PAY) }; // a small one's, where it is first met
   if (id === 'derelict') return { class: 'structure', hull: Math.round(rockHp(SATELLITE_MIDDLE)), shield: 0, explodes: false, points: 0 };
+  if (Object.hasOwn(WAR_UNITS, id)) return { class: ROLE_STATS.vehicle.class, hull: unitHull(id), shield: 0, explodes: false, points: unitPoints(id, frontFrom(WAR_UNITS[id][0])) }; // (its share of the battle's pay, where it is first met)
   if (Object.hasOwn(STRUCTURES, id)) {
     const s = STRUCTURES[id];
     return { class: s.class, hull: s.hp, shield: 0, explodes: s.blast !== null, points: s.points };
@@ -576,6 +613,8 @@ function groundPlaces(id) {
   return placesFrom(list);
 }
 
+/** The first sector whose battles have a vehicle of `kind`. */
+const frontFrom = (kind) => (kind === 'crawler' ? CRAWLER.from : sectorsWhere((s) => s >= FRONT_FROM && (kind === 'bunker' || kind === 'tank' || thirdsAt(s).includes(kind)))[0]);
 const LANDING_ROLES = ['dropship', 'burner']; // a landing force's own (see landingforce.js)
 
 /** Where an encounter in `section` is met, and from which sector. */
@@ -606,9 +645,10 @@ function foundOf(id, section) {
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
   if (id === 'fortcore') return { from: WALKER_FROM, places: ['Half of the cities, lava worlds and gas giants with no convoy, drifting high off to one side of the targets'] };
   if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
-  if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, forest, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
+  if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some forest worlds with no convoy, walking its beat off to one side of the targets', 'At the head of their army in a battle on a planet\'s ground'] };
   if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
   if (section === 'Ground') return groundPlaces(id);
+  if (section === 'Ground war') return { from: frontFrom(WAR_UNITS[id][0]), places: ['A front line on a desert, forest, lava, icy or rocky world, for a Compact or Hegemony pilot; the map says which'] };
   if (section === 'Guards') return { from: GAS_FROM, places: ['Gas giants, on racks under the works', 'The bay of an Organ'] };
   if (id === 'grazer') return { from: GRAZERS_FROM, places: ['Every planet but the cities, the gas giants and those the Bloom holds, in place of half the strafers'] };
   if (id === 'warden') return { from: WARDENS_FROM, places: ['Beside one site on about six planets in ten, in place of the gunboats; not on a planet a great walker walks, the gas giants or the planets the Bloom holds'] };

@@ -1,6 +1,6 @@
 // What the base is put together from: its paints, the cliffs, the fortress wall in its eight sections, the marked spots, the
 // tower's heart, and what is left of a thing that was broken.
-import { BASTION, GATES, LEVEL, LOWER, STRIP, STRIP_DECK, WALL, WALL_TALL, baseNoise as f, brink, lowerBrink, spotHigh, topAt, wallHigh } from '../../gen/baseplan.js';
+import { BASTION, GATES, GATE_WAY, LEVEL, LOWER, STRIP, STRIP_DECK, WALL, WALL_TALL, baseNoise as f, bridgeOver, brink, gateAt, gateYaw, lowerBrink, spotHigh, topAt, wallHigh } from '../../gen/baseplan.js';
 import { DEFENCE_PAINTS } from '../../gen/palettes.js';
 import { KIND, SECTION, TAU, createSoup, paint } from './soup.js';
 
@@ -106,26 +106,26 @@ export function spot(c, [x, y, z], R, id = null, yaw = 0, { base = P.white } = {
 }
 
 // ---------- the wall ----------
-/** A section of the wall (baseplan.js SECTIONS) at `level`, 0 a low bank that stops nothing; `id`: the defence on it; `down`: broken, lying open. */
-export function wall(c, { sides, gun }, level, id, down) {
+/** A section of the wall (baseplan.js SECTIONS) at `level`, 0 a low bank that stops nothing; `id`: the defence on it; `down`: broken, lying open; `drives`: what stands in the Garage goes out by its gate, whose doors are drawn apart (gateDoor), and nothing lies in its way. */
+export function wall(c, { sides, gun }, level, id, down, drives = false) {
   const { s } = c, from = s.mark();
-  for (const i of sides) side(c, i, level, i === gun, id, down);
+  for (const i of sides) side(c, i, level, i === gun, id, down, drives && GATES.includes(i));
   if (!level || !down) return;
   // What fire has left of it: low torn stumps with ways through, its own rubble at its foot.
   s.wreck(from, (x, z) => LEVEL + 3.5 + 21 * Math.max(0, f(x, z, 34, 2) + 0.2) + 2 * f(x, z, 7, 1));
-  for (const i of sides) { const a = WALL[i], b = WALL[(i + 1) % WALL.length], long = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.round(long / 26); for (let q = 0; q < k; q++) { const t = (q + 0.3 + 0.4 * hash(i, q)) / k, x = mix(a[0], b[0], t), z = mix(a[1], b[1], t), o = 1 + 0.03 * (hash(q, i) - 0.3); rubble(c, [x * o, LEVEL - 0.5, z * o], 9 + 5 * hash(q, i + 3), 3 + 3 * hash(q, i + 5), i * 9 + q); if (q % 2 === 0) c.burns.push([x, LEVEL + 3, z, 26]); if (q === 2) { c.smoke.push([x, LEVEL + 4, z, 1.1]); c.fires.push([x, LEVEL + 5, z, 4]); } } }
+  for (const i of sides) { const a = WALL[i], b = WALL[(i + 1) % WALL.length], long = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.round(long / 26); for (let q = 0; q < k; q++) { const t = (q + 0.3 + 0.4 * hash(i, q)) / k, x = mix(a[0], b[0], t), z = mix(a[1], b[1], t), o = 1 + 0.03 * (hash(q, i) - 0.3); if (drives && GATES.includes(i) && Math.abs(t - 0.5) * long < GATE_WAY + 12) continue; rubble(c, [x * o, LEVEL - 0.5, z * o], 9 + 5 * hash(q, i + 3), 3 + 3 * hash(q, i + 5), i * 9 + q); if (q % 2 === 0) c.burns.push([x, LEVEL + 3, z, 26]); if (q === 2) { c.smoke.push([x, LEVEL + 4, z, 1.1]); c.fires.push([x, LEVEL + 5, z, 4]); } } }
 }
-function side(c, i, level, armed, gun, down) {
+function side(c, i, level, armed, gun, down, drives) {
   const { s, glow } = c, a = WALL[i], b = WALL[(i + 1) % WALL.length], long = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / long, dz = (b[1] - a[1]) / long;
   const out = Math.sign(dz * a[0] - dx * a[1]) || 1, at = (t) => ({ x: a[0] + dx * t, y: LEVEL, z: a[1] + dz * t, nx: dz * out, nz: -dx * out }), yaw = Math.atan2(dz * out, -dx * out); // +z looks out
   if (!level) { // only its line: a low bank of rock and turf, a marker where each corner will be
-    s.sweep((t) => at(long * t), [[10, -8], [6.4, 1.6], [3, 3.1], [-2.6, 3.1], [-6, 1.4], [-10, -8]], [P.rock, P.rock, P.green, P.rock, P.rock], { steps: Math.round(long / 9) });
+    for (const [t0, t1] of drives ? [[0, long / 2 - GATE_WAY], [long / 2 + GATE_WAY, long]] : [[0, long]]) s.sweep((t) => at(t0 + (t1 - t0) * t), [[10, -8], [6.4, 1.6], [3, 3.1], [-2.6, 3.1], [-6, 1.4], [-10, -8]], [P.rock, P.rock, P.green, P.rock, P.rock], { steps: Math.round((t1 - t0) / 9), ...(drives && { ends: P.rock }) });
     s.lathe([a[0], LEVEL, a[1]], [[15, -8], [12, 3.2], [10.6, 3.8], [0.01, 3.8]], [P.rock, P.edge, P.stone], { seg: 8, turn: yaw });
     s.box([1.6, 9, 1.6], [a[0], LEVEL + 3, a[1]], P.white, { top: [0.5, 0.5] }); s.box([2.2, 1, 2.2], [a[0], LEVEL + 9, a[1]], P.rose);
     return;
   }
   // Every level stands on the same foot; the first is lower and bare, the second has its shields and lit gallery, the third armour hung on its face.
-  const T = WALL_TALL[level], up = (v) => wallHigh(level, v), walk = up(14.4), gate = GATES.includes(i), way = 17;
+  const T = WALL_TALL[level], up = (v) => wallHigh(level, v), walk = up(14.4), gate = GATES.includes(i), way = GATE_WAY;
   const line = [[11, -12], [9.6, 3.2], [7.4, 4.4], [6.4, 9.2], [6.4, 11.4], [7.8, 12.4], [7.8, 14.8], [6.8, 16], [4.6, 16], [4.4, 14.4], [-2.6, 14.4], [-2.9, 9], [-8, 8.6], [-8.6, -12]].map(([u, v]) => [u, up(v)]);
   const skins = [P.rock, P.edge, P.rock, level > 1 ? P.dusk : P.patch, P.edge, P.white, level > 1 ? P.rose : P.edge, P.edge, P.fine, P.floor, P.fine, P.floor, P.rock];
   for (const [t0, t1] of gate ? [[0, long / 2 - way], [long / 2 + way, long]] : [[0, long]]) {
@@ -158,12 +158,23 @@ function side(c, i, level, armed, gun, down) {
     for (const k of [-1, 1]) {
       s.box([15, up(22) + 12, 34], [k * (way + 4), -12, 0], P.rock, { top: [0.72, 0.5], cut: 4, cap: P.floor }); if (level > 1) s.box([15.6, 1.4, 25], [k * (way + 4), 8, 0], P.rose, { cut: 4 });
       s.box([8.6, 5, 12], [k * (way + 4), up(21.6), 0], P.windows, { top: [0.86, 0.7], cut: 2.4, cap: P.shell });
-      s.box([1.8, up(15), 9.8], [k * (way - 3), 0, 2], P.dark); s.box([8.5, up(15.5), 2.6], [k * (way - 8.2), 0, 1], P.roseplate, { cut: 0.4 }); s.box([6.4, 1, 0.4], [k * (way - 8.4), 7, 2.5], P.edge);
+      s.box([1.8, up(15), 9.8], [k * (way - 3), 0, 2], P.dark); if (!drives) door(c, k, level);
       glow.box([0.5, 8 * T, 0.5], [k * (way - 3.8), 3, 7.4], L.gold); s.rod([k * (way + 4), up(26), 0], [k * (way + 4), up(41), 0], 0.4, P.metal, 0.1);
     }
-    s.box([2 * way + 2, 6.4 * T, 13], [0, up(16.4), 0], P.white, { cut: 1.2, top: [1, 0.7], cap: P.floor }); s.box([2 * way - 5, 2.2, 0.8], [0, up(18.4), 6], P.dusk); s.box([13, 7.5 * T, 3], [0, up(15.2), 6], P.shell, { cut: 1.2 }); s.box([7, 3.6 * T, 0.5], [0, up(17), 7.5], P.rose, { cut: 0.8 });
+    const over = drives ? bridgeOver(level) : 0;
+    s.box([2 * way + 2, 6.4 * T, 13], [0, up(16.4) + over, 0], P.white, { cut: 1.2, top: [1, 0.7], cap: P.floor }); s.box([2 * way - 5, 2.2, 0.8], [0, up(18.4) + over, 6], P.dusk); s.box([13, 7.5 * T, 3], [0, up(15.2) + over, 6], P.shell, { cut: 1.2 }); s.box([7, 3.6 * T, 0.5], [0, up(17) + over, 7.5], P.rose, { cut: 0.8 });
     s.quad([-way, 0.7, -16], [way, 0.7, -16], [way, 0.7, 20], [-way, 0.7, 20], P.floor);
   });
+}
+
+/** Leaf `k` (-1 or 1) of a gate's doors, half drawn, in the gate's own frame. */
+function door({ s }, k, level) {
+  s.box([8.5, wallHigh(level, 15.5), 2.6], [k * (GATE_WAY - 8.2), 0, 1], P.roseplate, { cut: 0.4 }); s.box([6.4, 1, 0.4], [k * (GATE_WAY - 8.4), 7, 2.5], P.edge);
+}
+/** The same leaf of the gate in side `i` by itself, where it opens and shuts (build.js). */
+export function gateDoor(c, i, k, level) {
+  const [x, z] = gateAt(i);
+  within(c, [x, LEVEL, z], gateYaw(i), () => door(c, k, level));
 }
 
 // ---------- broken things, and their mending ----------

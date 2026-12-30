@@ -34,6 +34,8 @@ export function createOrdnance(max = 160) {
     index, serial: 0, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     via: new Vector3(), climb: 0, // a missile's: the point it makes for before its mark, and seconds left to reach it
     ribbon: false, // drawn with a ribbon behind it (an Arsenal's missile)
+    fuel: false, // a mine that is one of a prison barge's fire drums (bargefuel.js), drawn by her own view
+    drum: false, // a rocket out of a prison barge's drum, drawn as it lay there (render/ordnance.js)
     salvo: false,  // one of many that land at once: it lands in sparks, not in a blast that would wash the screen white
     grown: false,  // a Devilfish's: in the Bloom's colours
     torpedo: false, // an Arsenal's: shot down beside it, it hurts it
@@ -115,6 +117,8 @@ export function createOrdnance(max = 160) {
       s.climb = spec.via ? VIA_MOST : 0;
       if (spec.via) s.via.copy(spec.via);
       s.ribbon = spec.ribbon ?? false;
+      s.drum = spec.drum ?? false;
+      s.fuel = spec.fuel ?? false;
       s.salvo = spec.salvo ?? false;
       s.great = spec.great ?? false;
       s.quake = spec.quake ?? false;

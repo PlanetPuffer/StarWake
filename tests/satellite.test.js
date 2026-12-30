@@ -3,12 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SATELLITE, SAT_PRICES, breakAt, brokenIn, fall, fixAll, mergeBase, newBase, onDuty, placeOf, sceneOf, standingOf, tryAct, yardOn, yardWork } from '../src/sim/base.js';
+import { SAT_PRICES, breakAt, brokenIn, fall, fixAll, mergeBase, newBase, onDuty, placeOf, sceneOf, standingOf, tryAct, yardOn, yardWork } from '../src/sim/base.js';
 import { baseMapModel } from '../src/ui/basemodel.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { createMoves } from '../src/gen/shipkit/motion.js';
-import { SAT_UNIT, drawSatellite, satState, satelliteShape } from '../src/gen/shipkit/satellites.js';
+import { GREAT, SAT_PLANS, SAT_UNIT, greatDrop } from '../src/gen/satplan.js';
+import { drawSatellite, satState, satelliteShape } from '../src/gen/shipkit/satellites.js';
 import { inOneGo } from '../src/core/steps.js';
 import { CAIRN, OVER, SAT_STANDS, spaceStart } from '../src/sim/basespace.js';
 import { BASES, baseSim } from './basefightkit.js';
@@ -17,22 +18,12 @@ import { IN_SKY, createSatelliteOver, createSkySatellite } from '../src/render/b
 import { LAMPS } from '../src/render/base/skin.js';
 import { debugCommand } from '../src/input/debugkeys.js';
 
-/** `run()` with the satellite for sale, as it will be. */
-function onSale(run) { const was = SATELLITE.forSale; SATELLITE.forSale = true; try { return run(); } finally { SATELLITE.forSale = was; } }
 const buy = (base, wallet) => tryAct(base, { do: base.sat ? 'improve' : 'buy', at: 'sat' }, wallet);
-const upTo = (level) => onSale(() => { let base = newBase(); for (let i = 0; i < level; i++) base = buy(base).base; return base; });
+const upTo = (level) => { let base = newBase(); for (let i = 0; i < level; i++) base = buy(base).base; return base; };
 const shapes = new Map();
 const shapeOf = (level, broken = false, fine = true) => { const key = `${level}${broken}${fine}`; if (!shapes.has(key)) { const k = createKit({ fine }); drawSatellite(k, level, broken); shapes.set(key, { k, geometry: k.finish({ shade: false }) }); } return shapes.get(key); };
 
-test('not for sale yet: it cannot be bought or improved, and the base\'s screen says nothing of it', () => {
-  assert.equal(SATELLITE.forSale, false);
-  assert.deepEqual(tryAct(newBase(), { do: 'buy', at: 'sat' }).why, { unknown: true });
-  assert.deepEqual(tryAct({ ...newBase(), sat: { level: 1 } }, { do: 'improve', at: 'sat' }).why, { unknown: true });
-  const { places } = baseMapModel({ ...startingProgress(), base: newBase(), credits: 1e6 });
-  assert.equal(places.some((p) => p.at === 'sat'), false);
-});
-
-test('bought in order, I to IV, for 5,000, 9,000, 16,000 and 28,000, with nothing else needed', () => onSale(() => {
+test('bought in order, I to IV, for 5,000, 9,000, 16,000 and 28,000, with nothing else needed', () => {
   let base = newBase();
   for (const [i, price] of [5000, 9000, 16000, 28000].entries()) {
     assert.deepEqual(buy(base, price - 1).why, { short: 1 });
@@ -43,7 +34,7 @@ test('bought in order, I to IV, for 5,000, 9,000, 16,000 and 28,000, with nothin
   assert.deepEqual(buy(base).why, { most: true });
   assert.deepEqual(tryAct(base, { do: 'buy', at: 'sat' }).why, { taken: true });
   assert.equal(placeOf('sat'), 'sat');
-}));
+});
 
 test('broken, its top level is mended for a quarter of that level\'s price, less the Workshop\'s share, and never salvaged', () => {
   for (const [i, price] of SAT_PRICES.entries()) {
@@ -51,7 +42,7 @@ test('broken, its top level is mended for a quarter of that level\'s price, less
     assert.deepEqual(hit.sat, { level: i + 1, broken: true });
     assert.deepEqual([r.cost, r.base.sat], [price / 4, { level: i + 1 }]);
     assert.deepEqual(tryAct(hit, { do: 'salvage', at: 'sat' }).why, { unknown: true });
-    onSale(() => assert.deepEqual(buy(hit).why, { fixFirst: true }));
+    assert.deepEqual(buy(hit).why, { fixFirst: true });
     assert.equal(tryAct({ ...hit, lots: { l1: { id: 'workshop', level: 3 } } }, { do: 'fix', at: 'sat' }).cost, Math.ceil((price * 0.7) / 4));
     assert.equal(brokenIn(hit), 1);
     assert.deepEqual(fixAll(hit).keys, ['sat']);
@@ -88,7 +79,7 @@ test('the save keeps it, drops a level that is none, and leaves an old save as i
   assert.deepEqual(sceneOf(hit).sat, { level: 2, broken: true, mending: true });
 });
 
-test('its place on the base\'s screen: over the map, its name, its level, what the next brings, its price and one button', () => onSale(() => {
+test('its place on the base\'s screen: over the map, its name, its level, what the next brings, its price and one button', () => {
   const model = (base, credits = 1e6) => baseMapModel({ ...startingProgress(), base, credits }, { pick: 'sat' }), spare = ['', ...'I II III IV'.split(' ')];
   const { places } = model(newBase()), at = places.find((p) => p.at === 'sat');
   assert.equal(places.length - 1, baseMapModel({ ...startingProgress(), base: newBase() }).places.filter((p) => p.at !== 'sat').length);
@@ -106,14 +97,16 @@ test('its place on the base\'s screen: over the map, its name, its level, what t
   assert.match(panel.line, /Level III broken\. Works as level II\./);
   assert.deepEqual(panel.buttons.map((b) => b.label)[0], 'Fix');
   assert.equal(panel.buttons.some((b) => b.act.do === 'salvage'), false);
-}));
+});
 
 test('each level is known by its outline alone: every one adds a shape the one under it has not', () => {
   /** How far out it reaches level, at each of 16 ways round, and up and down, in the world's units. */
   const outline = (level) => { const { geometry } = shapeOf(level), p = geometry.attributes.position, u = SAT_UNIT[level - 1], out = Array(16).fill(0); let up = 0, down = 0; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * u, y = p.getY(i) * u, z = p.getZ(i) * u, a = Math.round(((Math.atan2(x, -z) / (2 * Math.PI)) * 16 + 16) % 16) % 16; out[a] = Math.max(out[a], Math.hypot(x, z)); up = Math.max(up, y); down = Math.max(down, -y); } return { out, up, down }; };
   const [one, two, three, four] = [1, 2, 3, 4].map(outline);
   assert.ok(two.out[2] > 1.6 * one.out[2], 'II: arms out between its sails and its berths');
-  assert.ok(Math.min(...three.out) > 95 && Math.min(...two.out) < 55, 'III: a ring all the way round');
+  assert.ok(Math.min(...three.out) > 1.7 * Math.min(...two.out), `III: a ring all the way round ${Math.min(...three.out)} ${Math.min(...two.out)}`);
+  const across = [one, two, three, four].map(({ out }) => 2 * Math.max(...out));
+  assert.ok(across.every((x, i) => i === 0 || x > across[i - 1]), `each wider than the last ${across}`);
   assert.ok(four.down > 1.9 * three.down, 'IV: the great gun under it');
 });
 
@@ -126,6 +119,10 @@ test('its jaws shut, its sails fold, its guns turn, and the great gun swings fro
   assert.equal(great.length, 1);
   const level = box({ greatAim: 0, greatTurn: 0 }, (n) => n === great[0]), down = box({ greatAim: Math.PI / 2, greatTurn: 0 }, (n) => n === great[0]);
   assert.ok(level.min.z < -14 && level.max.y - level.min.y < 6 && down.min.y < -23 && down.max.z - down.min.z < 6);
+  // Raised as far as it goes, wherever it points, its barrel is clear of the ring and of the guns under the keeps.
+  const at = (state) => { moves.set({ ...satState(), greatAim: -GREAT.up, ...state }); return Array.from({ length: p.count }, (_, i) => moves.carry(v.fromBufferAttribute(p, i), part.getX(i)).clone()); };
+  const under = at({ greatTurn: 0 }).filter((q, i) => part.getX(i) !== great[0] && Math.hypot(q.x, q.z) > 9 && q.y < 0), rise = Math.tan(GREAT.up), mid = GREAT.pivot[1] - greatDrop(-GREAT.up);
+  for (const q of under) { const r = Math.hypot(q.x, q.z); assert.ok(r > GREAT.long * Math.cos(GREAT.up) + 1 || q.y > mid + r * rise + 1.3 / Math.cos(GREAT.up), `${q.y.toFixed(1)} at ${r.toFixed(1)}`); }
   assert.equal(moved({ jaw2: 1 }).size, 2);
   assert.equal(moved({ fold: 1 }).size, 4);
   const guns = satState().guns; guns[0] = { yaw: 1, pitch: 0, kick: 0 };
@@ -192,7 +189,7 @@ test('in Cairn\'s sky: 34 degrees up to the north, wherever you stand, small and
   material.onBeforeCompile(shader);
   assert.ok(shader.fragmentShader.includes('mix(gl_FragColor.rgb, uAir, uThick)') && shader.uniforms.uThick === hull().uThick, 'and it is drawn so');
   inOneGo(sky.showing({ level: 4 }));
-  const [, hullOf] = sky.group.children, across = (Math.atan(new THREE.Box3().setFromObject(hullOf).getSize(new THREE.Vector3()).length() / IN_SKY.far) * 180) / Math.PI;
+  const hullOf = sky.group.children.at(-1), across = (Math.atan(new THREE.Box3().setFromObject(hullOf).getSize(new THREE.Vector3()).length() / IN_SKY.far) * 180) / Math.PI;
   assert.ok(across > 4 && across < 12, `the greatest is ${across.toFixed(1)} degrees from corner to corner, its parts not folded: small up there, and still a shape`);
   assert.ok(IN_SKY.far < 4000);
 });

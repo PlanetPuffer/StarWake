@@ -5,11 +5,12 @@
 import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
-import { drawCommand, drawDrone } from '../gen/warships/swarm.js';
+import { drawCommand, drawDrone, drawFlag } from '../gen/warships/swarm.js';
 import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
 import { DROPSHIPS, UNIT } from '../gen/shipkit/dropships.js';
 import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
+import { createMoves, restState } from '../gen/shipkit/motion.js';
 import { drawGun, fitGun } from '../gen/shipkit/guns.js';
 import { GROUND, drawGround, groundOf } from '../gen/shipkit/ground.js';
 import { arm } from '../gen/shipkit/arsenal.js';
@@ -58,7 +59,7 @@ const middleOf = (role) => DRAWN[role] ?? (radiiOf(role)[0] + radiiOf(role)[1]) 
 export function kitScale(plan, host) {
   if (gunOf(plan)) return 1; // a gun is drawn to its plan's own measures
   const defence = groundOf(plan);
-  if (defence) return plan.foot / GROUND[defence].foot; // it stands on the ground its plan stands it on
+  if (defence) return GROUND[defence].afloat ? plan.radius / GROUND[defence].reach : plan.foot / GROUND[defence].foot; // it stands on the ground its plan stands it on
   const role = raiderOf(plan, null, host)?.role ?? plan.design;
   return BOSS_DRAW[role] ? unitOf(role, plan) : plan.radius / middleOf(role);
 }
@@ -158,8 +159,8 @@ function build(spec, fine) {
   return spec.raider ? buildRaider(spec, fine) : buildFitted(spec, fine);
 }
 
-const SWARM = { drone: drawDrone, command: drawCommand };
-/** One of the Swarm's machines (`{ swarm: 'drone' }`, or 'command'), which render/swarmlook.js paints and lights: its geometry alone. */
+const SWARM = { drone: drawDrone, command: drawCommand, flag: drawFlag };
+/** One of the Swarm's machines (`{ swarm: 'drone' }`, or 'command', or 'flag'), which render/swarmlook.js paints and lights: its geometry alone. */
 function* buildSwarm({ swarm }) {
   const k = createKit();
   SWARM[swarm](k);
@@ -171,6 +172,16 @@ function* buildSwarm({ swarm }) {
 
 const FULL_TURN = 1.75; // an attacker's vehicle's sweep, whose long gun goes all the way round
 const SWEEP = 1.5;  // its guns, lids and jaws reach past where they are drawn as they turn and lift: its sphere allows that much
+
+/** How high the shelled creature of `parts` stands, its head at `rest`: its beacon stands clear of that. */
+function standingTop(parts, { attributes: { position, part } }, rest) {
+  const moves = createMoves(parts), state = { ...restState(), charge: 0, dead: 0 }, v = new Vector3();
+  state.turrets[0].pitch = rest;
+  moves.set(state);
+  let top = -Infinity;
+  for (let i = 0; i < position.count; i++) top = Math.max(top, moves.carry(v.fromBufferAttribute(position, i), part.getX(i)).y);
+  return top;
+}
 
 /** `spec`'s defence (ground.js), as `build` gives it: no engines, its shots leaving where its plan says. */
 function* buildGround({ ground }, fine) {
@@ -190,7 +201,7 @@ function* buildGround({ ground }, fine) {
   // What burns, burns as bright in a mouth as on a roof: it is not shaded as paint is.
   const { slot, lit } = geometry.attributes;
   for (let v = 0; v < slot.count; v++) if (slot.getX(v) === FIRE) lit.setX(v, WARNING_LIT);
-  return { users: 0, geometry, flames: null, flame: 0, halo: 1, parts: k.parts, muzzles: () => [], mounts: null, wounds, woundUnit: groundUnit(ground), top: geometry.boundingBox.max.y };
+  return { users: 0, geometry, flames: null, flame: 0, halo: 1, parts: k.parts, muzzles: () => [], mounts: null, wounds, woundUnit: groundUnit(ground), top: GROUND[ground].bloom ? standingTop(k.parts, geometry, GROUND[ground].rest) : geometry.boundingBox.max.y };
 }
 const FIRE = SLOTS.indexOf('fire'), WARNING_LIT = 0.82;
 
@@ -311,7 +322,7 @@ function trim(held = null) {
     if (kept.size <= KEPT) return;
     if (key === held || built.users > 0) continue;
     kept.delete(key);
-    for (const g of [built.geometry, built.flames, ...(built.broken ?? []), ...(built.thrown?.values() ?? [])]) g?.dispose();
+    for (const g of [built.geometry, built.flames, ...(built.broken ?? []), ...(built.lots ?? []).flatMap(({ lost, rest }) => [lost, rest]), ...(built.thrown?.values() ?? [])]) g?.dispose();
   }
 }
 
@@ -363,6 +374,7 @@ export const wantPlated = (plan) => want(specOf({ ...plan, plated: true }), true
 /** Ask for the raiders that `groups` (`{ role, side, host }`, or `{ vehicle, side }`, a kind that drives on your base, as sim/run.js planWaves gives them: `host` who built what the Bloom now flies) bring, built by `holder` where a group does not say, and the parts they carry; each in every layout its plan may have. */
 export function wantRaiders(groups, holder) {
   for (const { vehicle, side } of groups) if (vehicle) for (const fine of [false, true]) want({ ground: `${side} ${vehicle}` }, fine);
+  for (const { role } of groups) if (GROUND[role]?.afloat) for (const fine of [false, true]) want({ ground: role }, fine);
   for (const { role: named, side, host } of groups) for (const role of [named, CARRIED[named]]) {
     if (!RAIDER_ROLES.includes(role)) continue;
     const sides = buildersFor(role), builder = sides.length === 1 ? sides[0] : host ?? side ?? holder, growth = Boolean(host) && role === named; // (no growth is planned over a part)
@@ -370,6 +382,9 @@ export function wantRaiders(groups, holder) {
     for (const alt of layoutsOf(role)) for (const fine of [false, true]) want(raiderSpec(role, builder, { alt, growth }), fine);
   }
 }
+
+/** Ask for the spore, which a jelly or a hive sends out at you with no warning. */
+export const wantSpore = () => { for (const fine of [false, true]) want({ ground: 'spore' }, fine); };
 
 /** Ask for boss `role`'s hull and all it carries, those that are drawn with the kit, ahead of its arrival. */
 export function wantBoss(role) {

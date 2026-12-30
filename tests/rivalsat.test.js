@@ -38,11 +38,11 @@ const hit = (sim, p, damage = 1e5) => {
 const seen = (events, type) => events.find((e) => e.type === type);
 const flying = (sim) => sim.enemies.filter((e) => e.alive && !e.mount);
 
-test('a navy\'s own planet has one from sector 3 with a fight above it, and nothing else has', () => {
+test('a navy\'s own planet has one from sector 3 with a fight above it, and nothing else has, your own base least of all', () => {
   assert.equal(satelliteOver(over()), 'ironstar2');
   assert.deepEqual([3, 5, 6, 9, 10, 15].map((sector) => satelliteOver(over({ sector, territory: THEIRS('compact') }))), ['lensstation1', 'lensstation1', 'lensstation2', 'lensstation2', 'lensstation3', 'lensstation3']);
   assert.deepEqual([3, 5, 6, 9, 10].map(satSize), [0, 0, 1, 1, 2]);
-  for (const none of [{ sector: 2 }, { planet: false }, { leg: 'surface' }, { leg: 'orbit' }, { leg: 'trap' }, { spaceWaves: 0 }, { twist: 'ambush' }, { territory: null }, { territory: { kind: 'yours', sides: ['hegemony'] } }, { territory: { kind: 'border', sides: ['hegemony', 'compact'] } }, { territory: THEIRS('bloom') }]) assert.equal(satelliteOver(over(none)), null, JSON.stringify(none));
+  for (const none of [{ sector: 2 }, { planet: false }, { leg: 'surface' }, { leg: 'orbit' }, { leg: 'trap' }, { spaceWaves: 0 }, { twist: 'ambush' }, { territory: null }, { territory: { kind: 'yours', sides: ['hegemony'] } }, { territory: { kind: 'border', sides: ['hegemony', 'compact'] } }, { territory: THEIRS('bloom') }, { fight: { by: 'hegemony', kind: 'space' } }, { both: {} }]) assert.equal(satelliteOver(over(none)), null, JSON.stringify(none));
   assert.equal(above({ without: true }).rivalSat, null);
 });
 

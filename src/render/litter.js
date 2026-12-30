@@ -6,6 +6,7 @@ import { createRng, hashSeed } from '../core/rng.js';
 import { createNoise3D } from '../core/noise.js';
 import { radialFog } from './fog.js';
 import { FILL_GLSL, RELIEF } from './relief.js';
+import { WAR_LANDS } from './warland.js';
 
 const CELL = 48;    // a cell's side, in units
 const A_FRAME = 8;  // the cells of a kind strewn in a frame at most: a ship at full Boost crosses fewer…
@@ -98,9 +99,10 @@ function litterMaterial({ plant, reach }, fill) {
   return material;
 }
 
+const _soil = {};
 /** The litter of `terrain` by `seed`: none in a city. Kept off its pads, the `clear` places ([{ x, z, r }]) and a road's cutting (`cut`, see convoy.js, or null); `glade(x, z)`: how thick a wood's flowers stand there. */
 export function createLitter(terrain, seed, clear = [], cut = null, glade = () => 0) {
-  const { plan, pads } = terrain, group = new THREE.Group(), floor = (plan.liquid?.level ?? -Infinity) + 0.6;
+  const { plan, pads, field } = terrain, torn = field && WAR_LANDS[plan.biome]?.bare ? (x, z) => field.soil(x, z, _soil).own > 0.4 : () => false, group = new THREE.Group(), floor = (plan.liquid?.level ?? -Infinity) + 0.6;
   const n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Quaternion(), spin = new THREE.Quaternion(), m = new THREE.Matrix4(), c = new THREE.Color();
   const bare = (x, z, y) => pads.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 2) || clear.some((p) => Math.hypot(x - p.x, z - p.z) < p.r) || (cut !== null && cut(x, z, y) < y - 0.02);
   group.name = 'litter';
@@ -125,7 +127,7 @@ export function createLitter(terrain, seed, clear = [], cut = null, glade = () =
       const deep = (drifts(x / 85, k.id * 9.7, z / 85) * 0.5 + drifts(x / 23, k.id * 5.1 + 3, z / 23) * 0.22 - 0.5 + k.drift) * 3 * (k.glade ? glade(x, z) : 1); // how deep in a drift it lies
       if (deep <= luck) continue;
       const y = terrain.heightAt(x, z);
-      if (y < floor || bare(x, z, y) || (k.glade && homes.some((h) => Math.hypot(x - h.x, z - h.z) < TRODDEN * h.r))) continue;
+      if (y < floor || bare(x, z, y) || (k.plant && torn(x, z)) || (k.glade && homes.some((h) => Math.hypot(x - h.x, z - h.z) < TRODDEN * h.r))) continue;
       terrain.normalAt(x, z, n);
       if (n.y < k.up) continue;
       const s = k.size[0] + (k.size[1] - k.size[0]) * big * Math.min(1, deep * 0.7 + 0.2);

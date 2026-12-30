@@ -243,7 +243,7 @@ const music = () => [
 function swarm() {
   const hum = (at, seconds, share, from = 1, to = from) => [at, 'swarmHum', { seconds, share, from, to }], hums = (at, n, share) => Array.from({ length: n }, (_, i) => hum(at + i, 1, share));
   const place = (side, near = 0.7) => ({ near, side, level: 1, theirs: true }), round = (i, n) => place(Math.sin((i / n) * 2 * Math.PI)); // one of `n` places round you
-  const { cage, spear, wall, guns, run: dive, stage } = SWARM, shut = cage.hold - 0.8, [shots] = stage.shots, [missiles] = stage.missiles; // (as it fights with all three command drones)
+  const { ship: { cannon }, cage, spear, drill, wall, guns, run: dive, stage } = SWARM, shut = cage.hold - 0.8, [shots] = stage.shots, [missiles] = stage.missiles; // (as it fights with all three command drones)
   return [
     entry('The Swarm', 'The drones, all of them', 'They are near you: one hum for all of them, louder the nearer', 6.4, hums(0, 6, 1)),
     entry('The Swarm', 'The drones, few left', 'The same hum with one in five left: its weight is gone', 6.4, hums(0, 6, 0.2)),
@@ -253,6 +253,11 @@ function swarm() {
     entry('The Swarm', 'A stream diving on you', 'One of its streams straightens at you, then lets its missiles go', 3, [[0, 'streamDives'], ...Array.from({ length: missiles }, (_, i) => [dive.lead + i * 0.45, 'rackDrops'])]),
     entry('The Swarm', 'The spear', 'The hum falls away, half a second of nothing, and it charges', spear.tell + 5, [...hums(0, 2, 1), [2, 'spearDraws', spear.tell], ...Array.from({ length: 5 }, (_, i) => [2 + spear.tell + i * 0.5, 'spearRoars', i === 0])]),
     entry('The Swarm', 'The cage closing, and shut', 'They close round you from every side; in the last two seconds every gun is lit', cage.hold + 1, [...Array.from({ length: Math.floor((cage.hold - 0.3) / 0.5) }, (_, i) => i * 0.5).flatMap((t) => [-1, 1].map((side) => [t, 'cageCloses', Math.min(1, t / shut), t > cage.hold - cage.all, place(side * (1 - 0.6 * Math.min(1, t / shut)), 0.9)])), [cage.hold - 0.3, 'cageShuts']]),
+    entry('The Swarm', 'The drill', 'It winds up and comes after you; from the fourth second it is going through a rock', drill.tell + 5, [[0.2, 'drillWinds', drill.tell], ...Array.from({ length: 9 }, (_, i) => [0.2 + drill.tell + i * 0.5, 'drillTurns', i > 5])]),
+    entry('The Swarm', 'The drone cannon', 'Its warship draws some of its drones together into a gun, it lights, and throws four of them; two burst near you', cannon.forms + cannon.swings + cannon.gathers + 4.5, [[0.2, 'cannonDraws', cannon.forms], [0.2 + cannon.forms + cannon.swings, 'wallLights', cannon.gathers], ...[0, 1, 2, 3].map((i) => [0.2 + cannon.forms + cannon.swings + cannon.gathers + i * cannon.gap, 'cannonThrows']), ...[0, 1].flatMap((i) => [[4.9 + 0.8 * i, 'clampsBlink'], [5.45 + 0.8 * i, 'shockBursts']])]),
+    twice('The Swarm', 'Some mean to clamp on', 'A few of them blink, before they come for your hull', 'clampsBlink'),
+    twice('The Swarm', 'One takes hold', 'A drone clamps on to your hull', 'clampTakes'),
+    twice('The Swarm', 'Shaken off', 'You boost or roll, and they let go', 'clampsOff'),
     twice('The Swarm', 'Called back to defend', 'You hurt a command drone to half its hull, and the rest rush back to cover it', 'swarmRallies'),
     run('The Swarm', 'A drone hit', 'You hit a drone', 6, 0.2, 'droneSnap'),
     entry('The Swarm', 'A hole torn', 'One blow of yours takes three drones or more', 2.6, [0, 1.2].flatMap((at) => [[at, 'droneSnap'], [at, 'droneRip']])),
@@ -364,6 +369,7 @@ export function catalogue() {
     twice('Blasts and kills', 'An Arsenal’s back breaking', 'An Arsenal is destroyed', 'arsenalEnds'),
     twice('Warnings', 'A Storm Fort laying gas', 'Its gas follows you, and lightning follows the gas', 'gasLaid', 1.5),
     twice('Enemy fire', 'A Storm Fort’s bolt striking', 'Lightning runs down the gas', 'boltStrikes', false),
+    entry('Warnings', 'A Storm Fort’s chain lightning', 'Its gas feels its way from you to whoever is near, then lightning runs all of it', 3.7, [[0, 'gasFeels', 2.55], [2.55, 'chainRuns']]),
     twice('Enemy fire', 'A Storm Fort’s arc striking', 'An arc crosses the lane inside its ring', 'boltStrikes', true),
     twice('Warnings', 'A Storm Fort’s spear gun glinting', 'A spear gun is on you and about to fire', 'gunGlints'),
     twice('Enemy fire', 'A Storm Fort’s dart leaving', 'A spear gun fires its dart, the wire running out after it', 'dartFlies'),
@@ -376,8 +382,9 @@ export function catalogue() {
     twice('Warnings', 'A Storm Fort’s wall going live', 'Current runs out along the wall', 'wallLive'),
     run('Warnings', 'A live wall near you', 'You are near a wall while it is live', 4, 1, 'wallBuzz'),
     twice('Blasts and kills', 'A Storm Fort’s rod breaking', 'You shoot a rod out of a wall, and all beyond it goes dead', 'rodBreaks'),
-    entry('Warnings', 'A Storm Fort’s ring spinning up, and its surge', 'Nearly broken, its ring runs up and flings a surge off its rim', 5.6, [[0, 'ringSpins', 3], [3, 'surgeGoes']]),
+    entry('Warnings', 'A Storm Fort’s ring spinning up, and its surge', 'Its ring runs up and flings a surge off its rim', 5.6, [[0, 'ringSpins', 3], [3, 'surgeGoes']]),
     entry('Warnings', 'A Storm Fort’s furnace swelling, and its pulse', 'You stay long under its bubble: its furnace swells and throws you out', 3.2, [[0, 'furnaceSwells', 1.6], [1.6, 'pulseGoes']]),
+    entry('Warnings', 'A Storm Fort’s Thunderhead', 'Its last stage: it lets go all its gas, lightning strikes in the cloud, and it is spent, and comes up again', 13, [[0, 'gasVents'], [3, 'gasLaid', 1.2], [4.2, 'thunderClaps'], [5.5, 'thunderClaps'], [6.5, 'stormGathers', 2.7], [9.2, 'greatStrike'], [9.8, 'fortSpent'], [11.4, 'fortWakes', 1.2]]),
     twice('Blasts and kills', 'A Storm Fort’s coil lost', 'You destroy one of its great coils', 'coilFalls'),
     twice('Blasts and kills', 'A Storm Fort’s bubble bursting', 'The last of its great coils is gone', 'bubbleBursts'),
     twice('Warnings', 'The Crescent coming', 'The Bloom’s cruiser jumps in', 'crescentCalls'),
@@ -429,6 +436,10 @@ export function catalogue() {
     twice('World', 'A fighter down an airfield’s strip', 'One of its reserve takes off', 'airfieldRun'),
     twice('Warnings', 'Your town’s sirens', 'An attack on your base begins', 'townSiren'),
     twice('World', 'A rocket over your town', 'It feasts for an attack you won: over it, in View city and on a visit', 'rocket'),
+    twice('World', 'A vehicle of your Garage waking', 'The alarm at your base, with a Garage (not on sale yet)', 'motorWakes'),
+    run('World', 'A vehicle of your Garage driving', 'On its way to its post, or home', 4, 2.2, 'motorRolls'),
+    twice('World', 'Your Garage’s lift', 'One drives off it, or is brought up on it for repair', 'garageLift'),
+    twice('World', 'Your gate opening or shutting for them', 'Before the first drives out, and behind the last', 'garageGate'),
     run('World', 'The diving warship hunting you', 'It is under the sea, on an ocean planet, and after you', 3, 2.7, 'diverPings'),
     twice('Warnings', 'The diving warship turning on you', 'You hit it, or came near it', 'diverWakes'),
     twice('World', 'The diving warship going down', 'The sea closes over it', 'diverDives'),
@@ -500,6 +511,10 @@ export function catalogue() {
     ...[2, 3, 4, 5].map((level) => twice('The dock', `Upgraded to level ${level}`, `You buy level ${level} for your ship, a weapon or a squadmate${level > 2 ? `; also mastery rank ${level - 2} with a ship, as a run ends` : ''}${level > 3 ? `; also improvement ${level - 3} of a part of your capital` : ''}`, 'levelUp', level)),
     twice('The dock', 'A new ship', 'You buy a ship, or change ship in the bay', 'shipBought'),
     ...PLAYABLE_SIDES.map((side) => twice('The dock', `A new rank, ${named(SIDE_NAMES, side, 'side')}`, 'You reach a new rank with your side, as a run ends', 'rankUp', side)),
+    twice('Your base', 'The satellite sees them', 'An attack in space begins and your satellite calls your ships', 'satAlert'),
+    twice('Your base', 'Jaws closing on a ship', 'A hurt ship is taken into a berth of your satellite', 'jawsShut'),
+    twice('Your base', 'The satellite’s great gun', 'Your level IV satellite fires on what you hit', 'greatGun'),
+    twice('Your base', 'The satellite breaking', 'Your satellite is broken', 'satFalls'),
     twice('Radio', 'A hail from the Compact', 'A Compact rival hails you', 'hail', 'compact'),
     twice('Radio', 'A hail from the Hegemony', 'A Hegemony rival hails you', 'hail', 'hegemony'),
     twice('Radio', 'A recording', 'A recording from a satellite you shot open begins', 'recording'),

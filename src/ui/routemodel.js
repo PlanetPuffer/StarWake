@@ -13,6 +13,7 @@ import { CONVOY_SIZE } from '../sim/escort.js';
 import { capitalOf } from '../sim/yourcapital.js';
 import { battleDesign } from '../sim/battle.js';
 import { battlePay, bossPay } from '../sim/bosspay.js';
+import { FRONT_WORDS, frontPay } from '../sim/fronts.js';
 import { INCURSION_PAY, bloomHeld } from '../sim/territory.js';
 import { BASE_NAME } from '../sim/base.js';
 import { SIZES, attackPay, knownOf, seenSooner } from '../sim/baseattack.js';
@@ -31,14 +32,14 @@ export const defendCard = (attack, base) => ({ ...BASE_CARD, attack, known: know
 /** What an attack known as `known` (baseattack.js) is called. */
 export const attackName = ({ size, space }) => `${SIZES[size][space ? 'over' : 'name']} ${BASE_NAME}`;
 
-/** `known` of an attack (baseattack.js knownOf), after who: how many come and where the first of each wave lands, in turn, and the outpost some go for; '' for neither. */
-export function attackText({ size, drops, from, post }) {
-  return [drops && `${drops} dropships`, from && `${SIZES[size].light ? 'landing' : 'the first of each wave landing'} ${from.join(', then ')}`, post && `raiders for the ${post} outpost`].filter(Boolean).join(', ');
+/** `known` of an attack (baseattack.js knownOf), after who: how many come and where the first of each wave lands, in turn, the outpost some go for and whether their cruiser fires on your satellite first; '' for none. */
+export function attackText({ size, drops, from, post, sat }) {
+  return [drops && `${drops} dropships`, from && `${SIZES[size].light ? 'landing' : 'the first of each wave landing'} ${from.join(', then ')}`, post && `raiders for the ${post} outpost`, sat && 'their cruiser for the satellite first'].filter(Boolean).join(', ');
 }
 
 /** What the warp to sector `sector` says of an attack on your base: one offered now (`card`, a defendCard), one your Radar station sees coming after it, or null. */
 export function warningOf({ card, base, run, sector }) {
-  if (card.known) return { by: card.known.by, text: [`The ${SIDES[card.known.by].short} is coming for ${BASE_NAME}${card.known.space ? ', in space' : ''}`, attackText(card.known)].filter(Boolean).join(' · ') };
+  if (card.known) return { by: card.known.by, text: [`The ${SIDES[card.known.by].short} is coming for ${BASE_NAME}${card.known.space ? ', in space' : card.known.both ? ', above and below' : ''}`, attackText(card.known)].filter(Boolean).join(' · ') };
   const by = base && seenSooner(base, run, sector);
   return by ? { by, text: `The ${SIDES[by].short} is coming for ${BASE_NAME} after the next sector` } : null;
 }
@@ -123,7 +124,7 @@ const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER', beac
 
 /**
  * What a card's sector ends in: its boss and what it pays (see bosspay.js bossPay), or with none (the boss odds design,
- * §5) its elite-led final wave, or a planet's its surface; a capital raid's ship, a fleet battle's rival capital and what winning pays (see
+ * §5) its elite-led final wave, or a planet's its surface or the battle on it (fronts.js) and the most it pays; a capital raid's ship, a fleet battle's rival capital and what winning pays (see
  * bosspay.js battlePay), or an objective's stake (an escort's convoy, a defend's station or an intercept's courier, and
  * its bonus).
  */
@@ -136,6 +137,7 @@ function bossLine(card, sector) {
     const what = card.mix.kind === 'escort' ? `${CONVOY_SIZE} FREIGHTERS` : `THE ${CHARGE[card.mix.kind]}`;
     return { kind: 'stake', text: `${what} · ${scoreText(objectiveBonus(sector))} CREDITS AT STAKE` };
   }
+  if (card.front) return { kind: 'front', text: `FRONT LINE: ${FRONT_WORDS[card.front.role].toUpperCase()} · UP TO ${scoreText(frontPay(sector))} CREDITS` };
   if (!card.boss) return card.planet ? { kind: 'surface', text: 'NO BOSS · ENDS ON THE SURFACE' } : { kind: 'finale', text: 'NO BOSS · ELITE-LED FINAL WAVE' };
   return { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]} · ${scoreText(bossPay(card.boss, sector))} CREDITS` };
 }
@@ -158,7 +160,7 @@ export function cardLines(card, sector, aligned = true) {
   if (card.known) {
     const { known } = card;
     return [
-      { kind: 'attacker', text: `${attackName(known).toUpperCase()} · ${sideName(known.by)}` }, { kind: 'environment', text: `${known.space ? 'IN SPACE' : 'ON THE GROUND'} · ABOUT ${known.minutes} MINUTES` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
+      { kind: 'attacker', text: `${attackName(known).toUpperCase()} · ${sideName(known.by)}` }, { kind: 'environment', text: `${known.space ? 'IN SPACE' : known.both ? 'ABOVE AND BELOW' : 'ON THE GROUND'} · ABOUT ${known.minutes} MINUTES` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
       { kind: 'reward', text: `${scoreText(attackPay(sector, known.size))} CREDITS TO HOLD IT` }, { kind: 'attacker', text: 'ITS TOWER FALLS, THE RUN IS OVER' },
       { kind: 'environment', text: 'GO ELSEWHERE AND IT FIGHTS ALONE' },
     ];

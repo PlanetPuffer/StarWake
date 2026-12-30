@@ -9,11 +9,12 @@ const ABOVE = 20; // units: what is sent at a place on a hill drops from so high
  * `mix`: the roles they are drawn from; `most` of them at once; `first`, `every`: s till the first lot, and between two. `fly(role, count, far, raids)`: a lot made, at `far.from` if it is sent at a place far off (`raids`: it is a raid), the ships that came (none: no clear spot this step).
  * `raid`: `{ roles, load (shells of a lot, shared over its ships), bomb ({ reach, every, flies, … }: see world.js lob), aim(e) (what raider `e` goes for: `e.raid.job`, how many raids came before it, `e.raid.port`), port() (whether a lot is sent at the trade port, asked once a lot; none without it), hidden(to), waits() (whether the next lot is no raid, though one is due; none without it) }`.
  * `soon(job)`, for one who is told of raids: the next is `tell` s off, and goes for `job` (none said of one at another's heels). `far()`, asked from `tell` s before a lot for whoever flies comes: null, or `{ from, to, shells }`,
- * for that lot to be raiders sent at the place `to` in its stead, for whom `aim` is asked with `e.raid.far`. `came(ships, raid, far)`: a lot is here.
+ * for that lot to be raiders sent at the place `to` in its stead, for whom `aim` is asked with `e.raid.far`. `came(ships, raid, far)`: a lot is here. `from`: how another left off (`owed`), to go on from there.
  */
-export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, lob, came = () => {}, far = () => null, soon = null, tell = 0 }) {
+export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, lob, came = () => {}, far = () => null, soon = null, tell = 0, from = null }) {
   const fliers = [], some = mix.filter(([role]) => raid.roles.includes(role)), all = some.reduce((n, [, p]) => n + p, 0), raidMix = some.map(([role, p]) => [role, p / all]);
-  let held = false, gap = first, next = null, away = null, sent = 0, due = 0, port = null, said = false;
+  let held = false, gap = first, next = null, away = null, sent = from?.sent ?? 0, due = from?.due ?? 0, port = null, said = false;
+  const loads = [...(from?.loads ?? [])]; // shells, of those that were here as another left off
   /** Whether the next raid goes for the trade port: drawn once a raid, as it is told of or sets out. */
   const atPort = () => (port ??= raid.port?.() ?? false);
 
@@ -35,8 +36,8 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
     fliers.push(...ships);
     next = null;
     if (raids) {
-      const toPort = atPort();
-      ships.forEach((e, i) => { e.raid = { job: sent, port: toPort, wait: 0, left: Math.floor((raid.load + i) / ships.length) }; }); // each its part, whole shells
+      const toPort = atPort(), load = loads.shift() ?? raid.load, of = Math.min(ships.length, Math.floor(load));
+      ships.forEach((e, i) => { if (i < of) e.raid = { job: sent, port: toPort, of, wait: 0, left: Math.floor((load + i) / of) }; }); // each its part, whole shells
       port = null;
       sent++;
       due--;
@@ -57,9 +58,20 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
     lob(e, e.flight.position.clone(), to.flight.position.clone(), flies, raid.bomb);
   }
 
+  const raiding = (e) => Boolean(e.alive && e.raid && !e.raid.far) && fliers.reduce((n, o) => n + (o.alive && o.raid?.job === e.raid.job ? 1 : 0), 0) === e.raid.of;
+
   return {
     /** Those that fly. */
     fliers,
+    /** The raids still owed, plain: how many are `due`, those here among them, how many were `sent` before them, and the `loads` of shells that those here have left; and whether `e` is of one. Once it has lost a ship, or one has no shells left, it is a raid no more: whoever is left of it is a raider as any (baseboth.js). */
+    get owed() {
+      const here = new Map();
+      for (const e of fliers.filter(raiding)) here.set(e.raid.job, (here.get(e.raid.job) ?? 0) + e.raid.left);
+      return { due: due + here.size, sent: sent - here.size, loads: [...here.values(), ...loads] };
+    },
+    raiding,
+    /** `ships` fly with the rest. */
+    join(ships) { fliers.push(...ships); },
     /** The next `n` lots are raids. */
     owe(n) { due += n; said = false; },
     /** They fight for `dt` more. */

@@ -69,6 +69,8 @@ whole. Each tool's own header says more.
   against the reference pilot (`--level 1`: one with nothing upgraded) by sector, its time to kill and what it lands,
   in seconds, for tuning its numbers; `--sector` sets it beside its sector's waves (see that file);
   `tests/aces.test.js` stays the authority.
+- `node tests/tools/bargerun.mjs [--stage 2] [--sector 8] [--seconds 60] [--at x,y,z] [--wing 2]`: what the prison barge does second by second against one who
+  circles her or stays at a place in her frame, how often each attack came, and what it did to you: for a place by her where nothing comes.
 - `node tests/tools/bossfights.mjs [<boss> …] [--sector N[,N]] [--seeds N] [--loadout a,b] [--src <folder>] [--set '<json>']`:
   seconds each boss lasts against a scripted pilot with eight fully upgraded loadouts, a half-upgraded one and the stock
   ship, for tuning its `knee`, `free` share or hull (see that file); name a boss to run only it (`--taken`: what the
@@ -101,14 +103,17 @@ whole. Each tool's own header says more.
 - `node tests/tools/devilfishseen.mjs [--hands average,good] [--dodge] [--sector 10] [--seeds n] [--stage 3]`: what you see from the seat of each of the
   Devilfish's attacks, over many fights: whether its sign and its fire read, how far off it is and how much of the screen, its horns as they come again apart, for a change to
   where, when or how it begins one (see that file).
-- `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
+- `node tests/tools/swarmfight.mjs [landed|minute|lasts|seen] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
+- `npm run film -- boss-touch <out folder> --sound --mb 12`: the Swarm's warship and its smaller drone cannon, from your seat and from outside, then the Storm Fort's last stage, its great strike twice, and its end, 59 s.
+- `npm run film -- swarm-fourth <out folder> --sound --mb 11`: the Swarm's last stage: the third command drone's fall, the fourth waking and the bar climbing, its drill, the launch ship back and the warship filling, its drone cannon from your seat and from outside, its end; then a Swarm of four from the start and one of three as more come in, 58 s. `npm run gpuframe -- --scenes swarmship,swarmthree,swarmwall,swarmcage`; `sim.swarmWay` (`surprise`, `four`, `three`) forces which way it goes, and `--way` of `node tests/tools/swarmfight.mjs`.
 - `node tests/tools/ghostjumps.mjs [--sector 5,8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--triple '{"ends":4}'] [--hands] [--both]`:
   how often a Ghost jumps in a fight, alone and three running, how often one is broken, how often it comes out of the dark as three, and how long
   the fight lasts with its jumps and without (`--both`), for a change to its numbers (see that file).
 - `node tests/tools/stormfight.mjs [--pilots ace,strafer,far] [--sectors 5,8,12] [--rounds 2]`: what each of a Storm Fort's attacks takes
-  off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes (see that file).
+  off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes; `--seen all`: each loadout at its hull, how long,
+  when its hull falls to each of its stages and when each attack first comes (see that file).
 - `node tests/tools/organfight.mjs <held|ships> [--sectors 6,8] [--seeds 1-20] [--ships all|a,b] [--misses 0,0.25,never] [--root <checkout>]`: what each part of
   the Organ takes off a pilot a minute by stage, and whole fights by every stock ship (won, seconds, hull left), for a change to its numbers (see that file).
 - `node tests/tools/organways.mjs [--ships a,b] [--only chord,lone,both,shell]`: whether each of the Organ's warned blows, alone and several at a time,
@@ -153,9 +158,13 @@ whole. Each tool's own header says more.
 - `node tests/tools/storyrates.mjs [--careers 40] [--runs 30]`: how often a score to settle and a nemesis happen in the
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.
-- `node tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every triangle,
-  paint, part and pose), for a change that moves drawing code and must change nothing seen; mechanisms to share are in
+- `node --max-old-space-size=8000 tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every
+  triangle, paint, part, normal, worn edge, shade and pose), and every ship, raider, ground thing and warship built as there, to the last bit: for a change that
+  moves drawing code, or to the kit's own sums, and must change nothing seen; over two minutes. Mechanisms to share are in
   `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
+- `node tests/tools/shellreach.mjs`: how far each of the Bloom's shelled creatures (rooted ones, a nest's sac and spire, the spore) is drawn past the shape the sim hits it by, at rest, open, aiming and dead, with its triangles, parts and the milliseconds it takes to make; `npm run shot -- shelled --gpu --sheet` (ROOTED=, BIOME=) shows them in those states. `npm run round -- docs/mockups/still-creatures/built.js <out>`: each beside the sheet it was approved from, from the same place.
+- `npm run shot -- mimic --gpu --sheet` (STUFF=ice ENV=ringed): a wild mimic asleep, bursting, awake, biting, struck, from beside, behind and the usual distance. `npm run shot -- still-light --gpu` (BIOMES=, KINDS=, ROUND=): how light the Bloom's rooted creatures, spore and mimic
+  stand against what is behind them, in figures, from where they are fought; the same with that file of scenarios copied into a checkout of the base gives the figures before.
 - `node tests/tools/modelcheck.mjs --from scripts/studio/cairnlife.js --no-tones`: the check on what moves over Cairn and stands on its brink (`src/render/base/craft.js`,
   `cliff.js`). A model with `soup` instead of `draw` is drawn from the base's own shapes. `npm run shot -- baselife --gpu` shows it all from where you fly, two shots a second apart; `npm run film -- cairn-life <out>` films it.
 - `node tests/tools/hiddenfaces.mjs <src/gen/warships/x.js> <EXPORT> [--top 25] [--ways 160] [--clear 8]`: what of a warship's drawing nobody
@@ -166,6 +175,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/mapfit.mjs [WxH ...] [--five] [--runs n]`: how a warp's choices and the last three sectors flown fit on the war map, for the
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
+- `node tests/tools/buildtime.mjs [barge,organ,...] [--root <checkout>]`: how many frames, of the some 240 a warning lasts, each great warship takes to be shaped at the
+  game's 3 ms a frame, its longest step and its triangles, for a bigger ship or a change to the kit; then `bossframes.mjs` for what the browser makes of it.
 - `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound [effects]]`: **every film of the game**, from a
   file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
@@ -219,9 +230,11 @@ whole. Each tool's own header says more.
 - `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n] [--each]`: how long a planet takes to load in
   two builds, landing on the same planets in turn, by the landmark met (`--each`: planet by planet, best of 4), for a change to what a planet is made of (see that file). `--gas`: the ocean
   beside the gas giant; `--forest`: a rocky world beside the forest.
+- `node tests/tools/bossframes.mjs [barge,organ] [--seconds 30] [--late 25] [--quality high,low] [--keep 'code']`: the frames that come late as a boss is
+  warned of, comes and first does each of its attacks, in the built game on the real GPU, for a new boss or a new attack (see that file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, the way
-  down to a planet's ground (`--descent`), or the
+  [--ground] [--cairn] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, the way
+  down to a planet's ground (`--descent`), up from Cairn and down again in an attack fought in both places (`--cairn`), or the
   take-off (hands off, low over the city, Boost held; `--way Boost` that alone; two builds flown in turn), or in a visit to your base (`--visit`, each with an ordinary jump after it), `--why` with what our code was at, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
 - `node tests/tools/pageready.mjs before=x.html after=y.html [--rounds n]`: how long the page takes to answer, and to show the
@@ -349,7 +362,10 @@ whole. Each tool's own header says more.
 - `node tests/tools/warshells.mjs [--seeds 1-16] [--sector 5] [--side compact] [--marks 2]`: where the tanks' shells meant for a shield vehicle end: at its wall of light, in a hull past it or in the earth.
 - `npm run film -- docs/mockups/ground-war/sizes/scenes.mjs <out folder> --stills --at 0.5 --pictures 1`: every kind of ground war vehicle of each navy in a line on the strip, from above and from low down, and both armies as a group; `--only mixed-ice,mixedfar-ice` (`desert`, `rocky`, `forest`): both navies' among each other on that ground, near by and 460 off, for a change to their paint. `npm run round -- docs/mockups/ground-war/sizes/models.js <out folder>`: each kind near by, on one sheet.
 - `npm run film -- vehicle-colours <out folder> --sound`: the vehicles' colours, 42 s: the front from low and from high, two weapons near by, from the seat, then an attack on Cairn by day and at midnight.
-- `node tests/tools/warfight.mjs [--roles attack,push] [--sectors 3,5,8,12] [--hands weak,average,good] [--plans all,idle,stands,...] [--seeds 1-16] [--set '{...}'] [--each]`: the battle on the ground flown to its end by scripted pilots (`tests/warpilots.js`), a row each: wins, length, lowest shield and hull, who broke what, when places fell. For the ground war's limits (its design, section 10); long ones by `npm run remote`.
+- `node tests/tools/warfight.mjs [--roles attack,push] [--sectors 3,5,8,12] [--hands weak,average,good] [--plans all,idle,stands,...] [--grounds desert,forest,lava,ice,rocky] [--seeds 1-16] [--set '{...}'] [--each]`: the battle on the ground flown to its end by scripted pilots (`tests/warpilots.js`), a row each: wins, length, lowest shield and hull, who broke what, when places fell. For the ground war's limits (its design, section 10); long ones by `npm run remote`.
+- `npm run film -- ground-lands <out folder> --sound --mb 12.5`: the battle on a lava, an icy and a rocky world, 48 s. `BIOMES=lava,ice,rocky npm run shot -- groundlook --gpu --sheet`: each from near the ground, from 200 and from 400 up (`PITS=1`: and a great pit); `npm run gpuframe -- --scenes groundlava,groundice,groundrocky` (and each with `low` behind it): a frame of them.
+- `npm run film -- front-run <out folder> --sound --mb 12.5`: a battle met in a run, 52 s: its mark on the map, the fight above, the way down, the battle, the win and its pay. `npm run shot -- front-run --fonts --sheet`: the same map, comms, books and the guide's Ground war pages.
+- `node tests/tools/groundruns.mjs [--runs 1500] [--sectors 10] [--sides compact,hegemony] [--root <another checkout>]`: how often a run meets a battle on a planet's ground and a great walker, by sector and by whose space it is, and the credits its sectors are worth: runs of cards drawn at random, nothing flown. `--root` deals them by another checkout's cards, for before and after.
 - `node tests/tools/warform.mjs [--seeds 1-6] [--seconds 200] [--waves] [--role push] [--side compact] [--sector 5] [--calm] [--over] [--marks n]`: how the two armies on the ground stand, fire and fall, a line a seed: how lined up they are, rounds in the air (the ground's, at whoever flies, the ships'), who flies, great shells at once, salvos of rockets, losses, hulls in each other, how long one stood barred, slopes, how far the front went, posts that changed hands, how many more posts were yours at the end (`won`), for each army's wall of light how long it stood, how often it burst and what it stopped, the pairs of great rockets sent and blown up on their rails, and an arc gun's strokes, those that leapt and the leaps.
 - `node tests/tools/warwalkerhands.mjs [--who weak,average,good] [--walkers siege,keep,gantry] [--seeds 1-8] [--sectors 5,8] [--from 150] [--alone]`: the great walker that leads their army fought by scripted hands with the
   battle going on round them: won, lost, how low it brought them, how long it took, and what part of the harm was the walker's, their ground's and their fliers'; `--alone`: the same hands on the walker's own ground. `warform.mjs --walker siege|keep|gantry|any`: what one does to the battle
@@ -366,15 +382,17 @@ whole. Each tool's own header says more.
 - `npm run film -- ground-crawlers <out folder> --mb 11.5`: both armies' command crawlers: whole, flares, the wall coming round, parts shot off, smoke, the end; then yours in trouble, 50 s. `npm run shot -- groundcrawlers --sector 8 --gpu --sheet`: the same in ten stills.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
-- `node tests/tools/basefight.mjs [--kind ground|space|both] [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3] [--all none,flak]`: the attack on your base flown to its
+- `node tests/tools/basefight.mjs [--kind ground|space|both] [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3] [--all none,flak] [--way ground,above,up,once,between]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, how many dropships land and who shoots down the rest, the base's share and what more of a
-  defence is worth (see that file); for any number of that fight. Many fights: `npm run remote -- basefight`.
+  defence is worth (see that file); for any number of that fight. `--way`, for `--kind both`: where the pilot is, all through or by turns. Many fights: `npm run remote -- basefight`.
 - `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,
   shot down or landed, crouches and leaps your wall in that fight, and how long it lives; for a change to when they come or their numbers.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and
   what fixing it costs against the pay of defending, and what ten runs of skipping cost; for a change to what brings one or to any price of
   the base. The model is `tests/basepacekit.js`. Its last table: how often an attack breaks the trade port
   and what mending that costs beside what it pays, by the yard.
+- `npm run film -- space-nature <out folder>`: rocks of three stuffs from the seat and shot till they break, a giant's rings down to their rocks, a comet, a nebula and a fight in one, 58 s;
+  `KINDS=sectors,rocks npm run shot -- floating --gpu --sheet`: what floats in space, still, sector by sector. Rocks are `src/render/stones.js` (a field's own by `takeStones`, one apart by `createStone`), checked against the sim's sphere by `tests/stonesgpu.test.js`.
 - `npm run film -- refill-and-sirens <out folder>`: both navies' great rockets and rocket racks firing and filling up again, and Cairn's sirens as an attack begins, by day and night, 35 s.
 - `npm run film -- cairn-reacts <out folder>`: the city as an attack begins, in it, won, in feast and hurt, 52 s. `npm run shot -- cairnalarm --gpu`: the first 30 s of an attack and after it is won, by day and night, from two places; `cairnreacts`: calm,
   feast, hurt, fallen. `npm run gpuframe -- --scenes basefight,basealarm,portfight,portalarm,portcity,portfeast`: what the sirens' beams and a feast cost a frame.
@@ -383,10 +401,16 @@ whole. Each tool's own header says more.
   sky, View city and its place on the base's screen (`SATVIEW=near,far`: in space). `npm run gpuframe -- --scenes basesky,basesat,skyfight,satfight,nosatspace,satspace`: what it costs, each pair without and with it.
 - `npm run film -- cairn-outposts <out folder>`: the outposts, 48 s: the four hills, one bought, its plane to Cairn and back, the shield, a raid, burnt, mended. `npm run shot -- cairnoutposts --gpu --sheet`: one
   whole, burnt and mended by day and night; `cairnmap`: on the build map. `npm run gpuframe -- --scenes postcity,postfight,postnear,postbare`: four of them, one burnt; `postbare` is `postnear` without.
+- `npm run shot -- cairngarage --gpu --sheet`: the Garage at Cairn, its levels, hurt, broken and mended, by day and night, from five places (`GARAGE`, `GARAGEVIEW`, `GARAGEHOURS` for some); `npm run shot -- cairngaragescreen --gpu --sheet` (`--size 900x620`): its panel on the base's
+  screen. `npm run film -- garage <out folder>`: 58 s of it. `npm run gpuframe -- --scenes garage,garagelift,garagecity,garagebare`: its frame, six vehicles in, beside the same view without. `garagedrive,garagedrivenear` with `--passes`: all six driving out. `npm run film -- garage-out <out folder> --sound --mb 12`: they drive out and home, 58 s; in the console `starwake.garageOut('west')` and `starwake.garageHome([1, 0.4])` send them. In the dock Shift+G puts it on sale.
 - `npm run film -- cairn-port <out folder>`: the trade port, 56 s: its five levels, the piers, the bulker, night, a raid. `npm run gpuframe -- --scenes basecity,portcity,basedrop,portdrop,portbare,portview,basefight,portfight`:
   the frame of the base with a port at V beside the same without; `npm run shot -- cairnport --gpu --sheet`: its stills, whole and broken, by day and night.
 - `npm run film -- cairn-cruiser <out folder> --only comes,marks,shoot,gathers,lands,night,light --sound --mb 12`: their cruiser over Cairn seen from the ground, both navies, by day and by night: it comes, its marker, one shot down, one that lands. `npm run gpuframe -- --scenes basefight,basefightabove`: its frame. `tests/tools/basefight.mjs --kind both`: how many of its shots a base stops, and you.
+- `npm run film -- cairn-both <out folder> --sound --mb 12`: that attack fought in both places: the ground, the climb, the cruiser's gun, the dive back. `cairn-both-run`: as a run comes to it: its card, where you begin, the fight begun above, the dive; `npm run shot -- basebothrun --gpu --sheet`: the same in stills. `node tests/tools/jumpframes.mjs --begin ground|space|alone`: the frames of the jump into it.
 - `npm run film -- cairn-space <out folder>`: the attack on Cairn fought in space, 49 s: the way in, its ships rising, a dropship shot down, the cruiser's shot spoiled and landing, one that gets past, the end. `npm run shot -- basespace --gpu --sector 8 --sheet`: its moments from your seat and beside it (`BY=compact`: the Vigil). `npm run gpuframe -- --scenes overcairn,overcairnlow`: its frame, from where you fly and low over the island. `tests/tools/basefight.mjs --kind space`: how hard it is.
+- `npm run film -- satellite-both <out folder>`: your satellite in an attack on the ground and above at once, 55 s: ships up as you arrive, it struck and falling seen from the strip, the climb to it, the great gun's line down on a tank.
+- `npm run film -- cairn-satellite <out folder>`: your satellite over Cairn, 59 s: bought, your ships there as you arrive, its guns, ships mending in its jaws, the great gun, its shield hit, broken. `npm run shot -- satfight --gpu --sheet` (`PARTS=claws`: a ship held in its jaws at each): each level in that fight, still;
+  `npm run gpuframe -- --scenes satfightspace,satfalls`: what it costs in that fight, and falling, seen from Cairn; `node tests/tools/basefight.mjs --kind space --plus none,sat:1,sat:4`: what it is worth (`src/sim/satellite.js`).
 - `npm run film -- cairn-forces <out folder>`: who fights in that attack, 60 s: two of your base's ships with you, the rest on guard, their fighters and each heavy ship near, those beside the dropships, the cruiser firing on Cairn. `npm run gpuframe -- --scenes overcairnfull`: its frame as the most of them are up.
 - `node tests/tools/yardpaper.mjs [--sectors 6,8] [--off]`: the walker yard on paper (the ground war's design, section 8): how long each way of taking
   it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
@@ -456,6 +480,11 @@ whole. Each tool's own header says more.
   did not reach their state, exit code 1 if any. For a change that could stop the picture in a state no test draws (a material, a shader).
 - `node scripts/check-pr.mjs <n>`'s line "clashes with open PRs": the other open PRs a merge with this one would conflict in, and the
   files, leaving out those that conflict with main already.
+- `node scripts/check-pr.mjs <n>`'s related tests: first, past its two minutes, the quick files that walk a table the PR changes
+  (`Object.keys(ROLE_STATS)` and the like) and, where it changes `view.js`, what `buildView` calls or what those draw with under
+  `src/render`, `tests/warmup.test.js`; then those that name a role, boss or item whose row or own file of `src/sim` it
+  changes (quoted or as a property or key; a name over 40 test files use is passed over, and said so; those not run are listed: "compares
+  what this PR changes"), the changed test files ahead of them; then the nearest importers.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that
   a test walks), the eight most telling, run on GitHub and waited for: before a landing. Without `--slow` they are only named.
   A PR that lays a planet's surface out anew runs every test file that makes one (`surfaceTests`, found by what they build): the
@@ -463,7 +492,8 @@ whole. Each tool's own header says more.
   Past twelve files `--slow` runs none and says so: the whole suite (`npm run test:queue -- --remote`, in the PR's checkout) is sooner done.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
-- `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's machines (`scripts/test-times.json`, and
+- `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's jobs (64 shards, 16 at a time, the longest
+  first and the last the shortest; by `scripts/test-times.json`, and
   `scripts/test-runs.json`, the runs each sample asked then, by which a sample made larger since gets more shares), afresh from the results of
   landing runs, five or so as machines differ by twice (`gh run download <run> -D <dir>`, kept three days), in a PR of its own: no other changes it. A file over four minutes is run in
   parts, cut between its tests; one whose time goes on samples (`tests/sample.js`: battles by seed, asked of as a whole) has
@@ -474,7 +504,7 @@ whole. Each tool's own header says more.
   landed on it, and how often something falls that a repair mends, for a change to where a capital's parts stand (see that file; many seeds on GitHub).
 - `node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base|ground] [--seeds 7,1] [--steps n] [--top n] [--lines f,g] [--under f,g]`, `--against <checkout or
   sha>`: what a fleet battle's step (or a squadron sector's with your capital, at its boss, or the attack on your base) goes on (its dearest functions, those of `--lines` line by line and what those of `--under` call, what allocates, how much there is of each thing), or
-  the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper, or with `--whole <n> [--guns flak] [--size siege]` whole attacks on your base, in seconds a fight (see that file).
+  the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper, or with `--whole <n> [--guns flak] [--size siege] [--kind both|space] [--way above] [--sat 4] [--hands average]` whole attacks on your base, in seconds a fight (without `--against`: what they go on); `--loops`: the functions compiled and thrown out over and over, which no profile shows (see that file).
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
 - `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main
   in without the false clashes (see that file). `scripts/land.sh A B` needs none: it takes a whole stack in one run.

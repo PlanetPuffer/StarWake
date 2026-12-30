@@ -93,8 +93,9 @@ export function moverBy(at, s) {
   return () => place(best);
 }
 /** Boss `role` (maelstrom, stormfort, ghost, ...) ahead of you in space. */
-export function boss(role, { n = 12, ahead = 400, ...changes } = {}) {
+export function boss(role, { n = 12, ahead = 400, way = null, ...changes } = {}) {
   sector(n, { boss: role, ...changes });
+  sim.swarmWay = way;
   if (!sim.spawnBoss(nose().multiplyScalar(ahead).add(f.position), role)) throw new Error(`no ${role}`);
 }
 const navies = () => { const side = sw.run.side === 'hegemony' ? 'hegemony' : 'compact'; return [side, side === 'compact' ? 'hegemony' : 'compact']; };
@@ -105,7 +106,7 @@ export function raid({ n = 9 } = {}) {
   for (let i = 0; i < 80 && !sim.capitals.length; i++) { for (const e of sim.enemies) if (!e.mount) e.alive = false; sw.advance(0.25); }
   if (!sim.capitals.length) throw new Error('no capital came');
 }
-/** Two armies over a strip of desert, `role` as src/sim/groundwar.js ROLES has them (Tab+PgUp). */
+/** Two armies over a strip of desert, `role` as src/sim/fronts.js FRONT_PLACES has them (Tab+PgUp). */
 export function groundWar(role = 'push', { n = 8, walker, biome, ...changes } = {}) {
   sector(n, changes);
   if (!sw.groundWar(role, n, walker, biome)) throw new Error('no ground war');
@@ -268,7 +269,7 @@ export function roll(scenes, rate) {
       const hud = c.seat && c.hud !== false;
       document.body.dataset.film = hud ? 'on' : c.hud || '';
       c.set();
-      Object.assign(words.style, hud ? { top: `${c.top ?? (sw.sim.boss ? 92 : 84)}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD, a boss's bar on it; a battle's bars are taller: its scene says `top`)
+      Object.assign(words.style, { left: '0', right: '0' }, hud ? { top: `${c.top ?? (sw.sim.boss ? 92 : 84)}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' }, c.place); // (clear of the HUD, a boss's bar on it; a battle's bars are taller: its scene says `top`; one on a screen of its own may say `place`, any of the four sides)
       sw.loop.setPaused(true);
       look(c, 0, true);
     },

@@ -30,6 +30,7 @@ import { gatePart, gatePlan } from './warships/gate/body.js';
 import { ghostPlan } from './warships/ghost.js';
 import { ironmawPlan, launcherPlan } from './warships/ironmaw.js';
 import { stormfortPlan } from './warships/stormfort.js';
+import { RADII as BARGE_RADII, REACHES as BARGE_REACHES, bargePlan } from './warships/bargelayout.js';
 import { GUN as ORGAN_GUN, REACHES as ORGAN_REACHES, BAY_RADIUS, SAT_RADIUS, organPlan } from './warships/organ.js';
 import { GUARD_RADIUS, anvilPlan, forkPlan } from './warships/organguards.js';
 import { GLAND_R, PLATE_R, REACH, ovarchPlan } from './warships/ovarch.js';
@@ -57,8 +58,9 @@ export const ROLE_RADIUS = {
   turret: [3.4, 3.9], hangar: [8, 9.6], carrier: [222, 222], deckgun: [12, 12], vent: [6.4, 7.4],
   dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], bridge: [12, 12], // one size, as they are drawn (gen/warships)…
   arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], // …the Arsenal's…
-  droneswarm: [8, 8], commanddrone: [9, 9], marker: [MARKER_R, MARKER_R], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js); what a cruiser lets down over your base (render/cruiserabove.js)
+  droneswarm: [8, 8], commanddrone: [9, 9], flagdrone: [14, 14], marker: [MARKER_R, MARKER_R], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js); what a cruiser lets down over your base (render/cruiserabove.js)
   stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], // …the Storm Fort's…
+  barge: [BARGE_REACHES, BARGE_REACHES], ...Object.fromEntries(Object.entries(BARGE_RADII).map(([part, r]) => [part, [r, r]])), // …the prison barge's…
   organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], organbay: [BAY_RADIUS, BAY_RADIUS], fork: [GUARD_RADIUS.fork, GUARD_RADIUS.fork], anvil: [GUARD_RADIUS.anvil, GUARD_RADIUS.anvil], // …the Organ's…
   devilfish: [125, 125], rayhorn: [60, 60], raywing: [60, 60], raytail: [60, 60], // …the Devilfish's, its parts sized by the rig that bends them…
   greatgate: [820, 820], gatebow: [120, 120], gategun: [120, 120], gatehood: [120, 120], gatehorn: [120, 120], gatepetal: [120, 120], gateeye: [60, 60], gateheart: [120, 120], // …the Gate's, asleep, and what can be shot off it (gen/warships/gate/body.js)…
@@ -1049,11 +1051,12 @@ function sporeDesign(r) {
 
 /**
  * A mimic rock: a boulder (rock shards packed round a glowing core, an eye in the gap at the front) or a split
- * rock (two halves closed on a glowing seam, two eyes). Its shards are `rock` material, drawn as the field's rocks.
+ * rock (two halves closed on a glowing seam, two eyes): its bulk, by which it comes apart. A wild one is drawn as one of the
+ * field's own stones with a geode in it (render/geodestone.js), yours as an animal.
  */
 function mimicDesign(r) {
   const parts = [];
-  const shard = (size, pos, opts = {}) => part('shard', 'rock', size, pos, { material: 'rock', seed: r.int(0, 0x7fffffff), ...opts });
+  const shard = (size, pos, opts = {}) => { r.int(0, 0x7fffffff); return part('shard', 'sphere', size, pos, { material: 'dark', ...opts }); };
   const boulder = r.chance(0.5);
   if (boulder) {
     parts.push(spot(1.4, [0, 0, 0]));
@@ -1942,7 +1945,7 @@ function gearDesign(r) {
 }
 
 const DESIGNS = {
-  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], marker: [markerDesign],
+  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], flagdrone: [commandDroneDesign], marker: [markerDesign],
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign], starwake: [starwakeDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
@@ -1958,6 +1961,7 @@ const DESIGNS = {
   greatgate: [() => gatePlan()], gatebow: [gatePart(0)], gategun: [gatePart(3)], gatehood: [gatePart(6)], gatehorn: [gatePart(9)], gatepetal: [gatePart(12)], gateeye: [gatePart(18)], gateheart: [gatePart(19)], // the Gate's
   ghost: [() => ghostPlan()], falseghost: [() => ghostPlan()], nose: [WARSHIP_PARTS.nose], drive: [WARSHIP_PARTS.drive], veilmast: [WARSHIP_PARTS.veilmast], tailgun: [WARSHIP_PARTS.tailgun], // the Ghost's
   stormfort: [() => stormfortPlan()], stormcoil: [WARSHIP_PARTS.stormcoil], speargun: [WARSHIP_PARTS.speargun], stormrod: [WARSHIP_PARTS.stormrod], // the Storm Fort's
+  barge: [bargePlan], rocketdrum: [WARSHIP_PARTS.rocketdrum], catchbeam: [WARSHIP_PARTS.catchbeam], scrapbank: [WARSHIP_PARTS.scrapbank], // the prison barge's
   organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], organbay: [WARSHIP_PARTS.organbay], fork: [forkPlan], anvil: [anvilPlan], // the Organ's
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   devilfish: [() => devilfishPlan()], rayhorn: [WARSHIP_PARTS.rayhorn], raywing: [WARSHIP_PARTS.raywing], raytail: [WARSHIP_PARTS.raytail], // the Devilfish's

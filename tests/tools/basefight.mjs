@@ -2,15 +2,16 @@
 // design's §4 sets limits for; `tests/basebands.test.js` holds them. The hands and the bases: tests/basepilots.js, tests/basefightkit.js.
 //
 //   node tests/tools/basefight.mjs [--hands idle,away,weak,average,good] [--bases start,walled,small,tenth,third,usual,bare,full] [--sectors 5,8,12] [--sizes raid,assault,siege]
-//     [--kind ground|space|both] [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--wing] [--stays] [--raided] [--guards] [--takes] [--plus none,flak:3,beamtower:2:3] [--all none,flak,rocketcarrier] [--jobs n] [--each]
+//     [--kind ground|space|both] [--way ground,above,up,once,between] [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--wing] [--stays] [--raided] [--guards] [--takes] [--plus none,flak:3,beamtower:2:3] [--all none,flak,rocketcarrier] [--jobs n] [--each]
 //     [--set '{"baseguns.js":{"BASE_FIRE":0.7}}']
 //
 // `--sizes` (assault): the size of attack (src/sim/baseattack.js SIZES), a row for each.
 // `--kind space`: the attack fought in space over the base (src/sim/basespace.js), its dropships `opened` once through to the planet, a line for its cruiser. `both`: on the ground with their cruiser over it (src/sim/cruiserabove.js), a line for its markers: how many came, whose fire stopped them.
+// `--way`: where he is through a `both`, a row for each (tests/basepilots.js WAYS_FLOWN): he stays on the ground, or above, or goes to and fro as the game takes him (src/sim/baseboth.js).
 // `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
 // pilot has by that sector; `walled`: the free guns behind a wall at I (a gun on the wall needs its section: `--plus` puts none where there is none); `bare`: everything built but its ships. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
 // gun, `--level 1` them stock; `--wing` brings them a beacon's wing; with `--stays` they never go out to where the dropships land. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth; `port:5` the
-// trade port at that level, `post:4:3` so many outposts, at that level, one of which is gone for in every other fight, or with `--raided` in each; `--guards`: they go for whoever goes for it first; `--takes`: they fetch the outposts' full shields.
+// trade port at that level, `sat:4` the satellite, `post:4:3` so many outposts, at that level, one of which is gone for in every other fight, or with `--raided` in each; `--guards`: they go for whoever goes for it first; `--takes`: they fetch the outposts' full shields.
 // `--all`: the base with that one gun at III on every spot (a field gun where it may not stand), a row for each, `none` the base as it is.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
 // shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
@@ -31,7 +32,7 @@ const root = resolve(import.meta.dirname, '../..'), GUNS = ['pulse', 'scatter', 
 /** What each argument may be: refused, not guessed at. */
 const KNOWN = {
   hands: /^((idle|away|weak|average|good)(,|$))+$/, bases: /^((start|walled|small|tenth|third|usual|bare|full)(,|$))+$/, sizes: /^((raid|assault|siege)(,|$))+$/, sectors: /^(([5-9]|1\d)(,|$))+$/, seeds: /^\d+-\d+$/, ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/,
-  kind: /^(ground|space|both)$/, level: /^[1-5]$/, plus: /^((none|post:[1-4](:[1-4])?|[a-z]+(:[1-9](:[1-3])?)?)(,|$))+$/, all: /^([a-z]+(,|$))+$/, jobs: /^([1-9]|1[0-6])$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
+  kind: /^(ground|space|both)$/, way: /^((ground|above|up|once|between)(,|$))+$/, level: /^[1-5]$/, plus: /^((none|post:[1-4](:[1-4])?|[a-z]+(:[1-9](:[1-3])?)?)(,|$))+$/, all: /^([a-z]+(,|$))+$/, jobs: /^([1-9]|1[0-6])$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
 };
 const opts = {}, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
@@ -43,6 +44,7 @@ for (let i = 0; i < args.length; i++) {
 const baseOf = ({ base, sector, plus, all }) => {
   const [id, n = '1', level = '1'] = plus.split(':'), as = base === 'usual' ? usualAt(sector) : base === 'bare' ? BARE : BASES[base], b = all === 'none' ? as : allOf(all, as);
   if (id === 'post') return withPosts(b, ['west', 'north', 'east', 'south'].slice(0, Number(n)), Number(level));
+  if (id === 'sat') return { ...b, sat: { level: Number(n) } };
   if (id === 'port') return { ...b, port: { level: Number(n) } };
   return plus === 'none' ? b : withMore(b, id, Number(n), Number(level));
 };
@@ -53,8 +55,8 @@ const middle = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const most = (keys, fights) => Object.entries(keys.reduce((n, k) => ({ ...n, [k]: (n[k] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${(n / fights).toFixed(1)}`).join(', ');
 
 function report(row, all) {
-  const won = all.filter((r) => r.won), base = baseOf(row), things = all.flatMap((r) => r.broken.map((at) => (at === 'tower' ? 'tower' : at.startsWith('wall') ? 'wall' : thingAt(base, at).id)));
-  const name = [row.hands.padEnd(7), `sector ${row.sector}`.padEnd(9), row.size.padEnd(7), row.base.padEnd(5), ...(row.plus === 'none' ? [] : [`+${row.plus}`]), ...(row.all === 'none' ? [] : [`all ${row.all}`]), ...(row.hull === 'wayfarer' && row.gun === 'pulse' && !row.level ? [] : [row.hull, row.gun, row.level ? `L${row.level}` : ''])].join(' ');
+  const won = all.filter((r) => r.won), base = baseOf(row), things = all.flatMap((r) => r.broken.map((at) => (at === 'tower' ? 'tower' : at.startsWith('wall') ? 'wall' : at === 'sat' ? 'satellite' : thingAt(base, at).id)));
+  const name = [row.hands.padEnd(7), ...(row.way === 'ground' ? [] : [row.way.padEnd(7)]), `sector ${row.sector}`.padEnd(9), row.size.padEnd(7), row.base.padEnd(5), ...(row.plus === 'none' ? [] : [`+${row.plus}`]), ...(row.all === 'none' ? [] : [`all ${row.all}`]), ...(row.hull === 'wayfarer' && row.gun === 'pulse' && !row.level ? [] : [row.hull, row.gun, row.level ? `L${row.level}` : ''])].join(' ');
   console.log(`${name}  won ${String(won.length).padStart(2)} of ${all.length} (${pc(won.length / all.length)})  died ${pc(all.filter((r) => r.died).length / all.length)}  tower fell ${pc(all.filter((r) => r.fell).length / all.length)}  lost either ${pc(all.filter((r) => r.fell || r.died).length / all.length)}  won in ${won.length ? `${Math.round(middle(won.map((r) => r.seconds)))} s (most ${Math.round(Math.max(...won.map((r) => r.seconds)))})` : '-'}, others ${won.length < all.length ? `${Math.round(middle(all.filter((r) => !r.won).map((r) => r.seconds)))} s` : '-'}`);
   console.log(`    force: yours ${pc(mean(all.map((r) => r.yours)))}, base ${pc(mean(all.map((r) => r.base)))}, in 5 min ${pc(mean(all.map((r) => r.early)))} (won: ${pc(mean(won.map((r) => r.yours)))}, ${pc(mean(won.map((r) => r.base)))})  tower left ${pc(mean(all.map((r) => r.tower)))}  broken ${mean(all.map((r) => r.broken.length)).toFixed(1)} (won: ${mean(won.map((r) => r.broken.length)).toFixed(1)}), skipped ${all[0].skipped.toFixed(1)}: ${most(things, all.length)}`);
   const drops = all.flatMap((r) => r.drops), met = drops.filter((d) => d.opened || d.by), lost = met.filter((d) => !d.opened);
@@ -98,7 +100,7 @@ if (opts.one) {
   if (hulls.some((id) => !SHIPS[id])) throw new Error(`no ship ${hulls.find((id) => !SHIPS[id])}`);
   if (to < from) throw new Error(`--seeds ${opts.seeds}`);
   const rows = list('hands', 'idle,away,weak,average,good').flatMap((hands) => list('bases', 'usual,full').flatMap((base) => list('sectors', '5,8,12').map(Number).flatMap((sector) => list('sizes', 'assault').flatMap((size) =>
-    list('plus', 'none').flatMap((plus) => list('all', 'none').flatMap((all) => hulls.flatMap((hull) => list('guns', GUNS[0]).map((gun) => ({ hands, base, sector, size, plus, all, hull, gun, level, wing: Boolean(opts.wing), kind: opts.kind ?? 'ground', stays: Boolean(opts.stays), raided: Boolean(opts.raided), guards: Boolean(opts.guards), takes: Boolean(opts.takes) })))))))));
+    list('plus', 'none').flatMap((plus) => list('all', 'none').flatMap((all) => hulls.flatMap((hull) => list('way', 'ground').flatMap((way) => list('guns', GUNS[0]).map((gun) => ({ way, hands, base, sector, size, plus, all, hull, gun, level, wing: Boolean(opts.wing), kind: opts.kind ?? 'ground', stays: Boolean(opts.stays), raided: Boolean(opts.raided), guards: Boolean(opts.guards), takes: Boolean(opts.takes) }))))))))));
   for (const row of rows) baseOf(row); // one with no room for it fails here, before any is flown
   const at = opts.set ? tuned(JSON.parse(opts.set)) : root, fights = rows.flatMap((row) => Array.from({ length: to - from + 1 }, (_, i) => ({ row, seed: from + i })));
   let next = 0;

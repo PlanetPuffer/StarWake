@@ -13,7 +13,7 @@ installDom();
 installPen();
 
 const { createRouteScreen } = await import('../src/ui/route.js');
-const { AGAIN_DELAY, BASE_CARD, ROUTE_DELAY, defendCard, warningOf } = await import('../src/ui/routemodel.js');
+const { AGAIN_DELAY, BASE_CARD, ROUTE_DELAY, cardLines, defendCard, warningOf } = await import('../src/ui/routemodel.js');
 
 const OPEN = { kind: 'open', sides: ['rogue'] };
 const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: null, territory: OPEN, mix: { kind: 'solo' }, ...over });
@@ -107,6 +107,9 @@ test('under attack your base wears the attacker\'s colours and reads what comes,
   assert.equal(all(root, 'route-line').length, 6);
   screen.choose(2);
   assert.deepEqual([visits, chosen], [[['hegemony', 2]], []]);
+  const both = defendCard({ ...attack, fight: { ...attack.fight, size: 'assault', kind: 'both', first: 'ground', minutes: 6 } }, radar(0));
+  assert.equal(warningOf({ card: both, base: radar(0), run: { wrath: null, due: null }, sector: 8 }).text, 'The Hegemony is coming for Cairn, above and below');
+  assert.deepEqual(cardLines(both, 8).slice(0, 2).map((l) => l.text), ['ASSAULT ON CAIRN · HEGEMONY', 'ABOVE AND BELOW · ABOUT 6 MINUTES']);
   const plain = shown([card(0), card(1)], {});
   assert.deepEqual(all(plain.root, 'route-attack'), []);
   assert.deepEqual(warningOf({ card: BASE_CARD, base: radar(3), run: { wrath: { by: 'compact', at: 7 }, due: 9 }, sector: 8 }), { by: 'compact', text: 'The Compact is coming for Cairn after the next sector' });
@@ -188,7 +191,7 @@ test("the page styles a squadron's lines: its own in the ally colour, a defence'
   assert.equal(rule('wing'), 'ally');
   assert.equal(rule('boss'), 'danger');
   assert.equal(rule('finale'), 'boost');
-  assert.ok(!html.includes('data-kind="front"'), 'no rule left for the old front line kind');
+  assert.equal(rule('front'), 'boost', 'a battle on its planet\'s ground');
 });
 
 test("an offer that can't be bought is marked aria-disabled, not disabled, so a keyboard buyer keeps its focus", () => {

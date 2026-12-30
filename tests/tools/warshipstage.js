@@ -10,13 +10,14 @@ import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { STORMFORT } from '../../src/gen/warships/stormfort.js';
+import { BARGE } from '../../src/gen/warships/barge.js';
 import { ORGAN, ORGAN_PAINTS } from '../../src/gen/warships/organ.js';
 import { capitalPerks } from '../../src/sim/capitalstate.js';
 import { createWarship } from '../../src/render/warship.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createWreckFire } from '../../src/render/wreckfire.js';
 
-const DESIGNS = { maelstrom: MAELSTROM, prism: PRISM, ...PRISM_SHIPS, carrier: CARRIERS[3], 'carrier-1': CARRIERS[1], 'carrier-2': CARRIERS[2], ovarch: OVARCH, arsenal: ARSENAL, stormfort: STORMFORT, organ: ORGAN, ghost: GHOST, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
+const DESIGNS = { maelstrom: MAELSTROM, prism: PRISM, ...PRISM_SHIPS, carrier: CARRIERS[3], 'carrier-1': CARRIERS[1], 'carrier-2': CARRIERS[2], ovarch: OVARCH, arsenal: ARSENAL, stormfort: STORMFORT, organ: ORGAN, barge: BARGE, ghost: GHOST, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
 const S = { ship: null, fire: null, time: 0, turn: new THREE.Quaternion() };
 const scene = () => starwake.gfx.scene;
 /** A point of the stage in the world: its middle is the world's, the star `bearing` round from its -z (stand). */
@@ -96,7 +97,7 @@ function set(names, to) { for (const n of [names].flat()) Object.assign(S.ship.f
 function hold(me, look, n = 3, dt = 1 / 60) {
   const { sim, aim } = starwake, f = sim.player.flight, p = at(me);
   for (let i = 0; i < n; i++) {
-    for (const e of sim.enemies) if (e !== sim.boss && e.mount?.host !== sim.boss && !(e.ai.fort && e.ai.fort === sim.boss)) e.alive = false;
+    for (const e of sim.enemies) if (e !== sim.boss && e.mount?.host !== sim.boss && !e.riot && !(e.ai.fort && e.ai.fort === sim.boss)) e.alive = false;
     f.position.copy(p);
     f.velocity.set(0, 0, 0);
     f.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(p, at(look), new THREE.Vector3(0, 1, 0)));

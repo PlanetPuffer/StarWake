@@ -6,6 +6,7 @@ import { DEFENCE_PAINTS } from '../palettes.js';
 import { TAU, beam, block, pipe, plate, run, solid } from './groundparts.js';
 import { createKit } from './kit.js';
 import { restState } from './motion.js';
+import { BERTH_SIZE } from '../satplan.js';
 import { band, berth, createRig, dish, drum, emitter, greatGun, pane, polar, rack, sail, tiles, turret } from './satparts.js';
 
 const quarter = (i, off = 0.5) => ((i + off) / 4) * TAU;
@@ -73,8 +74,9 @@ function ring(r, q, y, { w = 1.7, h = 2.1, from = 0, to = 32 } = {}) {
     else if (k.fine) plate(k, s.face(i, 7), [0.1, 0.9], [0.1, 0.9], { rise: 0.06, paint: 'metal' });
   }
 }
+const SHUTS = 0.3; // radians its jaws shut in, on the small ships they hold
 /** The four berths a ring holds, let into its rim; `held`: those a wreck still has. */
-const rimBerths = (r, q, y, held = [0, 1, 2, 3]) => { for (const i of held) { const a = quarter(i, 0); berth(r, i, polar(a, q + 0.4, y), [0, -a, 0], 1.6, 1.15); } };
+const rimBerths = (r, level, q, y, held = [0, 1, 2, 3]) => { for (const i of held) { const a = quarter(i, 0); berth(r, i, polar(a, q + 0.4, y), [0, -a, 0], 1.6, BERTH_SIZE[level - 1], { shuts: SHUTS }); } };
 /** Racks of missiles either side of each berth. */
 const racks = (r, q, y, s, off, held = [0, 1, 2, 3]) => { for (const i of held) for (const d of [-off, off]) { const a = quarter(i, 0) + d; rack(r, polar(a, q, y), [0, -a, 0], s, 3); } };
 
@@ -111,7 +113,7 @@ function* one(r) {
   sails(r, 0, 2.7, 6.2, 3.5, 0, broken ? [1, 2] : undefined);
   yield;
   aerials(r, 2.0, 0.95, 2.2);
-  berth(r, 0, [0, -2.1, -0.6], [0, 0, 0], 2.2, 1.2, { jaws: broken ? [1] : undefined });
+  berth(r, 0, [0, -2.1, -0.6], [0, 0, 0], 2.2, BERTH_SIZE[0], { jaws: broken ? [1] : undefined, shuts: SHUTS });
   yield;
   if (broken) adrift(r, ADRIFT[0]);
 }
@@ -128,7 +130,7 @@ function* two(r) {
   sails(r, 3.4, 0.9, 6.6, 3.2, 0.42, broken ? [3, 1] : undefined);
   yield;
   aerials(r, 2.2, 1.2, 2.6);
-  for (const [i, z, yaw] of [[0, -1, 0], [1, 1, Math.PI]]) berth(r, i, [0, -2.7, z * 0.8], [0, yaw, 0], 2.6, 1.1, { jaws: broken && i ? [-1] : undefined });
+  for (const [i, z, yaw] of [[0, -1, 0], [1, 1, Math.PI]]) berth(r, i, [0, -2.7, z * 0.8], [0, yaw, 0], 2.6, BERTH_SIZE[1], { jaws: broken && i ? [-1] : undefined, shuts: SHUTS });
   for (const a of [0, Math.PI]) { emitter(r, polar(a, 2.3, 0), [-Math.PI / 2, -a, 0], 0.8); yield; }
   if (broken) adrift(r, ADRIFT[1]);
 }
@@ -147,7 +149,7 @@ function* three(r) {
   for (let i = 0; i < 4; i++) { if (!broken || i !== 1) turret(r, i, polar(quarter(i), 9, 0.85), [0, -quarter(i), 0], 1.15); yield; }
   racks(r, 9, 0.8, 0.95, 0.36, broken ? [0, 3] : undefined);
   yield;
-  rimBerths(r, 9, -0.2, broken ? [0, 2, 3] : undefined);
+  rimBerths(r, 3, 9, -0.2, broken ? [0, 2, 3] : undefined);
   yield;
   sails(r, 4.2, 1.0, 7.6, 3.4, 0.4, broken ? [1, 3] : undefined);
   yield;
@@ -171,7 +173,7 @@ function* four(r) {
   for (const i of left) { keep(r, i, 10.6, 0); yield; }
   racks(r, 10.6, 1.1, 1.05, 0.33, broken ? [0, 3] : undefined);
   yield;
-  rimBerths(r, 10.8, -0.2, broken ? [0, 2, 3] : undefined);
+  rimBerths(r, 4, 10.8, -0.2, broken ? [0, 2, 3] : undefined);
   yield;
   sails(r, 6.2, 1.2, 8.6, 3.8, 0.24, broken ? [1, 3] : undefined);
   yield;
@@ -197,8 +199,7 @@ function* drawn(k, level, broken) {
 }
 /** …and all of it at once. */
 export const drawSatellite = (k, level, broken = false) => inOneGo(drawn(k, level, broken));
-/** The world's units to one of level I to IV's own, and how high the lit heart of each stands (its own units). */
-export const SAT_UNIT = Object.freeze([6.5, 8, 10, 10]);
+/** How high the lit heart of each stands (its own units: gen/satplan.js SAT_UNIT). */
 export const HEART = 1.2;
 /** Cairn's stone, black and crimson, its sails' blue glass and its warm light. */
 export const SAT_PAINTS = Object.freeze({ ...DEFENCE_PAINTS.base, body: 0xefe6da, glass: 0x27466e, lamp: 0xffe0b0, heat: 0x6a4a44 });

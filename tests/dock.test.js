@@ -80,7 +80,7 @@ const NONE = { defeated: {}, sideDefeats: {} };
 const allTiles = (record) => ENCOUNTER_PAGES.flatMap((p) => encounterPage(p.id, record).sections.flatMap((s) => s.tiles.map((t) => ({ ...t, page: p.id }))));
 
 test('the page bar: each page by its title, with how many of its entries you have met, in words for a screen reader', () => {
-  assert.deepEqual(encounterPageTabs({}).map((p) => p.label), ['Compact', 'Compact pilots', 'Hegemony', 'Hegemony pilots', 'Rogues', 'Bloom', 'Satellites', 'Ground', 'Guards', 'Bosses', 'Capital ships', 'Cruisers']);
+  assert.deepEqual(encounterPageTabs({}).map((p) => p.label), ['Compact', 'Compact pilots', 'Hegemony', 'Hegemony pilots', 'Rogues', 'Bloom', 'Satellites', 'Ground', 'Ground war', 'Guards', 'Bosses', 'Capital ships', 'Cruisers']);
   const tabs = encounterPageTabs({ dart: 3, aegis: 1, jelly: 2 });
   assert.deepEqual(tabs.find((p) => p.id === 'hegemony-pilots'), { id: 'hegemony-pilots', label: 'Hegemony pilots', met: null, total: null, spoken: 'Hegemony pilots' }, 'the pilots are not a catalogue to complete');
   const compact = tabs.find((p) => p.id === 'compact'), on = pageOf('compact').sections.flatMap((s) => s.ids).length;
@@ -205,10 +205,10 @@ test('the arrows wrap round the variants', () => {
   assert.equal(stepVariant(0, 1, 1), 0);
 });
 
-test('a boss has a phase stepper of its three phases, the Gate of its five stages; nothing else has one', () => {
+test('a boss has a phase stepper of its three phases, the Swarm of its four stages, the Gate of its five; nothing else has one', () => {
   const bosses = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
   assert.ok(bosses.length >= 5);
-  for (const id of ENCOUNTER_IDS) assert.deepEqual(bossPhases(id), !bosses.includes(id) ? [] : id === 'greatgate' ? STAGES.map((_, i) => i + 1) : [1, 2, 3], id);
+  for (const id of ENCOUNTER_IDS) assert.deepEqual(bossPhases(id), !bosses.includes(id) ? [] : id === 'greatgate' ? STAGES.map((_, i) => i + 1) : id === 'droneswarm' ? [1, 2, 3, 4] : [1, 2, 3], id);
   assert.equal(STAGES.length, 5);
 });
 

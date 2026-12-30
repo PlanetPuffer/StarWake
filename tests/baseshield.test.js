@@ -39,7 +39,7 @@ const placed = (v) => (v.lead ? placed(v.lead) && v.ship.flight.position.distanc
 const whole = (sim) => { for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax; };
 
 test('two of a siege\'s loads come behind a wall of light, none of a raid\'s or an assault\'s, never in the first wave nor where a stalker comes', () => {
-  const many = (size, s, seed) => { const stalkers = stalkersAmong(createRng(seed).fork('stalkers'), s, drops(s, size)), out = shieldsAmong(createRng(seed), s, size, stalkers); for (const n of out) assert.ok(!stalkers.has(n) && n >= wavesOf(s, size)[0].length && n < drops(s, size)); return out.size; };
+  const many = (size, s, seed) => { const stalkers = stalkersAmong(createRng(seed).fork('stalkers'), s, drops(s, size)), out = shieldsAmong(createRng(seed), size, stalkers, wavesOf(s, size)); for (const n of out) assert.ok(!stalkers.has(n) && n >= wavesOf(s, size)[0].length && n < drops(s, size)); return out.size; };
   for (let seed = 1; seed < 60; seed++) {
     for (const s of [5, 8, 10, 12, 20]) assert.deepEqual([many('raid', s, seed), many('assault', s, seed), many('siege', s, seed)], [0, 0, 2], `sector ${s}, seed ${seed}`);
   }

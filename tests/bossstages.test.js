@@ -13,7 +13,7 @@ import { bossSoak } from './curvekit.js';
 import { DT, arena, controls, landed, openDoors, openSpace, run } from './simkit.js';
 
 const STAGED = { carrier: ['deckgun', 'hangar'], dreadnought: ['slab', 'rack'] };
-const ONE_HULL = ['organ']; // a boss with a form for how deep it is met, though none of its parts is a guard
+const ONE_HULL = ['organ', 'barge']; // a boss with a form for how deep it is met, though none of its parts is a guard
 const FORWARD = new Vector3(0, 0, -1);
 const ofType = (events, type) => events.filter((e) => e.type === type);
 

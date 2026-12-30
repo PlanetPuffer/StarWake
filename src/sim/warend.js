@@ -1,20 +1,22 @@
 // How a battle on the ground ends (the ground war design, §3): what each thing of theirs is worth of their whole force, who broke it,
-// and whether it is won, lost or run dry. It pays nothing and moves nobody: groundwar.js asks it once a step, and what the
-// sums are for is the run's.
+// and whether it is won, lost or run dry. It pays nothing and moves nobody: groundwar.js asks it once a step, and the
+// world pays by its sums.
 import { SQUAD } from './warforces.js';
 import { PLACES_OF } from './vehicles.js';
 
 /** What breaking one is worth, a light vehicle one, a heavy one as the places it takes; a command crawler and a dropship without what rides in it. */
 export const WORTH = Object.freeze({ gun: 1, bunker: 2, crawler: 4, dropship: 1 });
 export const worthOf = (kind) => WORTH[kind] ?? PLACES_OF[kind] ?? 1;
+/** An army's whole worth: `squads` of vehicles, `ships` (dropships), `stands` (what its posts are worth) and `others`. */
+export const forceOf = ({ squads, ships = 0, stands, others = 0 }) => squads * SQUAD + ships * WORTH.dropship + stands + others;
 /** With both armies spent it is over once nothing of theirs has been broken for so long (s), and yours if you hold more places than they do and you and your wing broke this share of their force. The same where neither has a squad to come and, `still` s long, nothing of either was broken and no place fell: the last of them cannot get at one another, over wrecks and trenches. */
 export const DRY = Object.freeze({ after: 60, share: 0.2, still: 120 });
 
 /**
  * The reckoning of a battle between `yours` and `theirs`: `squads` they have in all, `ships` of theirs that come loaded, `stands` and `others` the worth of their guns and bunkers, and of a crawler and its guard.
  */
-export function createReckoning({ yours, theirs, squads, ships = 0, stands, others = 0 }) {
-  const force = squads * SQUAD + ships * WORTH.dropship + stands + others, broken = { you: 0, wing: 0, army: 0 };
+export function createReckoning({ yours, theirs, ...parts }) {
+  const force = forceOf(parts), broken = { you: 0, wing: 0, army: 0 };
   let last = 0, stirred = 0, over = null, dry = false;
   return {
     /** The worth of all they have. */

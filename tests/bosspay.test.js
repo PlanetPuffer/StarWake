@@ -13,12 +13,12 @@ import { DT, controls, landed, openDoors, run } from './simkit.js';
 import { SPEC_COMBO, runCredits, sectorCredits, shipMaxCost } from './economykit.js';
 
 /** The first sector whose pool holds `role`. */
-const joins = (role) => Array.from({ length: 20 }, (_, i) => i + 1).find((s) => bossPool(s).includes(role)) ?? (role === 'greatgate' ? 8 : undefined); // (the story's last, in no pool)
+const joins = (role) => Array.from({ length: 20 }, (_, i) => i + 1).find((s) => bossPool(s).includes(role)) ?? ({ greatgate: 8, barge: 4 })[role]; // (the story's last, and one no run deals yet: in no pool)
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const hold = (sim) => () => controls(sim);
 
 /** Every role that can fly as a stage boss: every boss a sector draws, every boss the Encounters tab lists, spawnBoss's default, and the story's last, which is in neither. */
-const BOSS_ROLES = [...new Set([...bossPool(Infinity), ...ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids, 'carrier', 'greatgate'])];
+const BOSS_ROLES = [...new Set([...bossPool(Infinity), ...ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids, 'carrier', 'greatgate', 'barge'])];
 
 /** The owner's bands (credits at ×1 for a boss's whole take), by the sectors each holds for. */
 const BANDS = [[[1, 2], 150, 250], [[4, 5], 400, 500], [[8], 700, 900]];
@@ -33,7 +33,7 @@ test('every boss role has a weight, and nothing else does: a new boss must opt i
 });
 
 test('the weights follow the bosses\' toughness: the order each joins the pool, the dreadnought above the carrier, the Arsenal between the Devilfish and the Storm Fort', () => {
-  const ladder = ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'organ', 'prism', 'ironmaw', 'greatgate'];
+  const ladder = ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'barge', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'organ', 'prism', 'ironmaw', 'greatgate'];
   assert.deepEqual([...BOSS_ROLES].sort((a, b) => BOSS_WEIGHT[a] - BOSS_WEIGHT[b]), ladder);
   assert.deepEqual([BOSS_WEIGHT.carrier, BOSS_WEIGHT.ironmaw], [0, 1], 'the weakest at the bottom of each band, the toughest at the top');
   const hp = (role) => bossStats(role, 1).hull + bossStats(role, 1).shield;
@@ -123,7 +123,7 @@ function killBoss(role, s) {
   blow(sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -60))));
   const killable = (p) => p.alive && ROLE_STATS[p.role].relay === undefined;
   boss.dmg.floor = 1; // the blasts on its parts leave its hull as it is (see damage.js)
-  for (let tries = 0; tries < 60 && boss.parts.some(killable); tries++) {
+  for (let tries = 0; tries < 160 && boss.parts.some(killable); tries++) {
     const next = boss.parts.find((p) => killable(p) && (!p.hidden || p.mount.free) && !isShut(p)); // a dark command drone is hurt all the same
     if (next) blow(next);
     else { // the rest are shut: on to the stage they guard

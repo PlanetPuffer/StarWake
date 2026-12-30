@@ -49,15 +49,16 @@ import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { buyOwn, fixCapital, foesOf, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { underHour } from './sim/basespace.js';
-import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
+import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, crossLeg, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
 import { bankVoyage, endOf, endsStory, giveShip, storyWon, voyageAfter, voyageFor } from './sim/voyage.js';
 import { boards } from './sim/voyageend.js';
 import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
+import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
-import { SATELLITE, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
-import { knownOf } from './sim/baseattack.js';
+import { GARAGE_SALE, HEAVY, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
+import { begunAt, knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
@@ -87,6 +88,7 @@ import { createFortEar } from './audio/fortear.js';
 import { createDevilfishEar } from './audio/devilfishear.js';
 import { createGateEar } from './audio/gateear.js';
 import { createCommunionEar } from './audio/communionear.js';
+import { createBargeEar } from './audio/bargeear.js';
 import { createOrganEar } from './audio/organear.js';
 import { createRoadEar } from './audio/roadear.js';
 import { createStormEar } from './audio/stormear.js';
@@ -170,7 +172,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearBarge = createBargeEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -290,9 +292,10 @@ function saveLoadouts() {
 /**
  * Put `next` on screen in place of the current sim, in the view made for it (`made`), or one made now. The tuning object
  * is shared, so panel changes carry over. The last view goes only once the next is there: what both draw with is then
- * compiled once. `place`: where it stands, if not in its own sector (see showBackdrop).
+ * compiled once. `place`: where it stands, if not in its own sector (see showBackdrop). `keep`: the last is kept, undrawn, as `spare`: you will be back where it was.
  */
-function show(next, made = null, place = null) {
+function show(next, made = null, place = null, keep = false) {
+  dropCrossing();
   const last = view;
   dropTitle();
   sim = next;
@@ -302,15 +305,31 @@ function show(next, made = null, place = null) {
   if (made) made.enter();
   else jump.stop(); // shown at once, whatever was under way
   view = made ?? createView(sim, gfx, place);
-  last?.dispose();
+  dropSpare();
+  if (keep) spare = last;
+  else last?.dispose();
   if (!place) { wanted = null; base?.rest(); }
   wasBoosting = false;
   if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
 }
 
+let spare = null; // in an attack on your base fought in two places, a view of the one you are not in, for the GPU to keep what that is drawn with
+function dropSpare() {
+  spare?.dispose();
+  spare = null;
+}
+let crossing = null; // …and the steps that make the other one, under the clouds between them, or null
+/** Give up a crossing under way: the view half made is made whole, to be freed. Before your base is shown anew. */
+function dropCrossing() {
+  const steps = crossing;
+  crossing = null;
+  if (steps) workOn(steps, 0, { hurry: true }).value.view.dispose();
+}
+
 const day = createDayClock(); // the hour at your base
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
+const CROSS_MS = 6; // ms of a frame that crossing between your base's ground and the space over it takes, nothing else being drawn but cloud
 const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
 let opening = null; // the steps that make the backdrop behind the title, until it is there
 
@@ -362,6 +381,7 @@ function stoodNow() {
 /** Your ship there, behind the title and the hangar. */
 function showBackdrop(state = withSat(sceneOf(progress.base))) {
   if (opening) raiseBackdrop(true);
+  dropCrossing();
   base.show(state);
   base.settle(STRIP_VIEW.eye); // drawn once and left: the land you flew away from is made again now
   show(shipAtBase(), null, base);
@@ -421,7 +441,8 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  */
 function sectorSim(r, { biome, walker, airfield } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
-  const made = createSim({ tuning, ...runShip(r), ...options, sector: { ...options.sector, communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
+  const own = runShip(r), { front } = options.sector;
+  const made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
 }
 
@@ -429,7 +450,27 @@ function sectorSim(r, { biome, walker, airfield } = {}) {
 function buildSector(options) {
   visit = null;
   show(sectorSim(run, options), null, onBase(run) ? base : null); // a fight restarted (debug) is over your base still
+  noteFront();
   announceSector();
+}
+
+/** The first battle on the ground of a save says how one is won: once over one, it has been said. */
+function noteFront() {
+  if (progress.fronts || !sim.front || !sim.terrain) return;
+  progress = { ...progress, fronts: true };
+  saveProgress();
+}
+
+/** The other place of an attack on your base, made a part of a frame further, or (`hurry`) to the end: whole, you are in it, out of the clouds. */
+function crossOver(hurry = false) {
+  const { done, value: made } = workOn(crossing, CROSS_MS, { hurry });
+  if (!done) return;
+  crossing = null;
+  run = made.run;
+  show(made.sim, made.view, onBase(run) ? base : null, true);
+  hud.blinkTarget(null, 0, 0);
+  hud.clear();
+  passage = ENTRY_SWAP;
 }
 
 /** The HUD made ready for the sector just shown. The orbit leg arrives unannounced: its boss warning speaks for it. */
@@ -442,14 +483,14 @@ function announceSector() {
 /**
  * The current sector of `r`, a run, made ready to be seen in steps while a jump is drawn (see jump.js). Its first step is
  * taken here: what opens with it (a raid's capital ship, a battle's fleets) is made ready with the rest. `known`: its
- * sim, made already, its music to come later.
+ * sim, made already, its music to come later. An attack on your base fought in two places has a view of the `other` with it, to be kept as `spare`: the first way over is then as smooth as the next.
  */
 function* makeSector(r, known = null) {
   const next = known ?? sectorSim(r);
-  if (!known) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
+  if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
   if (onBase(r)) {
-    yield* base.showing({ ...sceneOf(r.base), fight: true });
+    yield* base.showing({ ...(r.both && !r.fight ? standsNow(r.both) : sceneOf(r.both ? standsNow(r.both) : r.base)), sat: next.baseFight.satShown, fight: true }); // (the debug key's base is drawn as it is)
     yield* base.settling(FIGHT_START);
   }
   const made = yield* buildView(next, gfx, onBase(r) ? base : null);
@@ -457,7 +498,8 @@ function* makeSector(r, known = null) {
   next.step(FIXED_DT, handsOff(next.player.flight));
   yield;
   yield* warmUp(gfx, made);
-  return { run: r, sim: next, view: made };
+  const other = r.fight?.kind === 'both' && !r.both ? (yield* makeSector(crossLeg(r, next, next.baseFight.inSpace ? 'surface' : 'space'))).view : null;
+  return { run: r, sim: next, view: made, other };
 }
 
 /**
@@ -491,6 +533,7 @@ function arrive(made) {
   run = made.run;
   visit = null;
   show(made.sim, made.view, onBase(run) ? base : null);
+  spare = made.other;
   announceSector();
   const held = heldToTell(run, sim);
   if (held) hud.show(heldMessage(held));
@@ -582,7 +625,7 @@ function route(ev, cleared, arrivals) {
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break; // a wreck torn apart
     case 'spawn': case 'warpIn': case 'capitalIn': case 'cruiserIn': case 'bossFuse': { // ships coming in: all at once are heard as one
       const came = arrivals.get(ev);
-      if (came) audio.arrival(came.kind, came.side, heard(came.pos, came));
+      if (came && !ev.again) audio.arrival(came.kind, came.side, heard(came.pos, came));
       break;
     }
     case 'wingOut': case 'freighterSafe': case 'convoySafe': case 'courierJump': case 'pilotOut': audio.departure('ship', heard(ev.pos, AFAR)); break;
@@ -661,7 +704,7 @@ function route(ev, cleared, arrivals) {
     case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
     case 'cruiserAbove': // their cruiser over your base (sim/cruiserabove.js): it comes, its marker, its gun, the shot that lands; the marker shot down is heard as its kill
       if (ev.what === 'comes') audio.arrival('capital', sim.baseFight.by, heard(ev.pos, FULL));
-      else if (ev.what === 'marks') audio.shellWarn(heard(ev.pos, TELL));
+      else if (ev.what === 'marks' && ev.at !== 'sat') audio.shellWarn(heard(ev.pos, TELL));
       else if (ev.what === 'aims') audio.tell(ev.time, heard(ev.pos, TELL));
       else if (ev.what === 'fires') audio.broadside(heard(ev.pos, TELL));
       else if (ev.what === 'lands' && !ev.dome) { audio.broadsideHit(heard(ev.pos, TELL)); audio.section(heard(ev.pos, TELL)); }
@@ -771,7 +814,7 @@ function route(ev, cleared, arrivals) {
     case 'domeBack': audio.hit('shield', null, heard(ev.center)); break;
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
-    case 'dropship': audio.dropship(); break;
+    case 'dropship': if (!ev.again) audio.dropship(); break;
     case 'dropshipDown': case 'stalkerLand': audio.explosion(LANDS, heard(ev.pos, { level: 0.6 })); break;
     case 'landerShield': audio.shieldTears(heard(ev.pos)); break;
     case 'stalkerCrouch': audio.jetsTell(ev.seconds, heard(ev.pos, { ...TELL, of: ev.id })); break; // (shot down in it, it is heard no more: see 'explode')
@@ -790,6 +833,10 @@ function route(ev, cleared, arrivals) {
       passage = 0;
       audio.heatRoar();
       after(ENTRY_SWAP, () => { // on the same clock as the passage, so it is under full cover
+        if (sim.baseFight) { // …over your base in an attack fought above and below at once: made a part of a frame at a time, all of it standing still
+          crossing = makeSector(crossLeg(run, sim, ev.entering ? 'surface' : 'space'));
+          return;
+        }
         run = foldLeg(run, sim, ev.entering ? 'surface' : 'orbit');
         buildSector();
         passage = ENTRY_SWAP; // the clouds clear over the new leg
@@ -808,10 +855,25 @@ function route(ev, cleared, arrivals) {
     case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
     case 'supply': case 'postShield': audio.pickup('consumable'); break;
-    case 'baseRise': case 'postLift': audio.liftOff(heard(ev.pos)); break; // one of an outpost's ships, far off
+    case 'baseRise': case 'postLift': // one of an outpost's ships, far off
+      if (ev.seen) audio.satAlert();
+      if (!ev.there) audio.liftOff(heard(ev.pos));
+      break;
+    case 'yourSat': // your satellite over the fight (sim/satellite.js)
+      if (ev.what === 'heard') audio[ev.of === 'broken' ? 'satFalls' : 'section'](heard(ev.pos, FULL)); // (over the ground, some seconds late)
+      else if (ev.what === 'saw') audio.satAlert();
+      else if (sim.baseFight.sat?.far && ['struck', 'broken'].includes(ev.what)) break;
+      else if (ev.what === 'struck') audio.section(heard(ev.pos, FULL));
+      else if (ev.what === 'broken') audio.satFalls(heard(ev.pos, FULL));
+      else if (ev.what === 'mends') audio.jawsShut(heard(ev.pos));
+      else if (ev.what === 'docked') audio.pickup('consumable');
+      else if (ev.what === 'ready') audio.tell(1, heard(ev.pos, FULL));
+      else if (ev.what === 'fires') audio.greatGun(heard(ev.from, FULL));
+      break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
+    case 'barge': hearBarge.told(ev); break; // a prison barge's: audio/bargeear.js
     case 'organ': // an Organ's: audio/organear.js
     case 'worksGuard': hearOrgan.told(ev, sim); break; // and the same guards' over a gas giant
     case 'greatgate': hearGate.told(ev, sim); break; // the Gate's: audio/gateear.js
@@ -903,10 +965,13 @@ function route(ev, cleared, arrivals) {
 
 /** What your town is heard to do: its sirens as an attack begins, loud wherever you are, and the rockets of its feast. */
 const townSirens = () => audio.townSiren(heard(_shell.set(0, LEVEL, 0), FULL)), townRocket = ([x, y, z]) => audio.rocket(heard(_shell.set(x, y, z)));
+/** …and the Garage's vehicles: one waking, and driving, its lift and the gate. */
+const garageHeard = { wakes: (at, id) => audio.motorWakes(HEAVY.includes(id), heard(at)), rolls: (at, id) => audio.motorRolls(HEAVY.includes(id), heard(at)), lift: (at) => audio.garageLift(heard(at)), gate: (at) => audio.garageGate(heard(at)) };
 /** `interval` is the uncapped seconds since the last frame drawn; frames drawn outside the loop have none. */
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
+  if (crossing && mode === 'playing') crossOver();
   jump.update(dt);
   day.pass(dt);
   hearJump(jump.phase, sim.opening !== null);
@@ -923,7 +988,7 @@ function frame(dt, alpha, interval = null) {
   for (const ev of events) route(ev, cleared, arrivals);
   for (const { pos, size } of view.struck) audio.explosion(size * CRASHES, heard(pos)); // a wreck comes down on the ground
   view.struck.length = 0; // each heard once, though a frame draws no wreck
-  base?.hear(townSirens, townRocket);
+  base?.hear(townSirens, townRocket, garageHeard);
   if (view.shelled) {
     for (const { x, y, z, size } of view.shelled) audio.explosion(size * SHELLED, heard(_shell.set(x, y, z)));
     view.shelled.length = 0;
@@ -1012,6 +1077,7 @@ function recordFrame(interval, frameMs, events) {
 
 function step(dt) {
   if (mode === 'route' || mode === 'jump' || mode === 'docked') return; // the sim waits in the warp while the route is chosen and the next sector made, and on your strip
+  if (crossing) return;
   const t0 = probe ? performance.now() : 0;
   view.beforeStep();
   if (mode === 'takeoff') {
@@ -1424,7 +1490,7 @@ function finishRun() {
   storage.set('lastRun', r.summary);
   autosave();
   if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
-  jump.drop((made) => made.view.dispose()); // pagehide can come during a jump: the sector it was off to is never reached
+  jump.drop((made) => { made.view.dispose(); made.other?.dispose(); }); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   endingPage.hide(); // …and on the story's last page before it
   if (takeoff) setTimeout(scrapAhead, 0, takeoff); // …and over your base on a visit
@@ -1489,12 +1555,12 @@ function readyBase(card, flown) {
   showVisit();
 }
 
-/** From that map to the fight, or back to the choices. */
-function goDefend() {
+/** From that map to the fight, begun at `first` where it is fought in both places, or back to the choices. */
+function goDefend(first) {
   const { card, flown } = defence;
   defence = null;
   visitScreen.hide();
-  takeRoute(card, flown);
+  takeRoute(card.fight.kind === 'both' ? begunAt(card, first) : card, flown);
 }
 function backToChoices() {
   defence = null;
@@ -1723,7 +1789,9 @@ function callCruiserAhead() {
 }
 
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
+let swarmsBrought = 0;
 function spawnBossAhead(role) {
+  if (role === 'droneswarm' && !sim.boss) sim.swarmWay = ['surprise', 'four', 'three'][swarmsBrought++ % 3];
   const p = sim.player;
   if (!p.alive) return;
   const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(role === 'greatgate' ? GATE_AHEAD_DEBUG : BOSS_AHEAD_DEBUG).add(p.flight.position);
@@ -1830,16 +1898,19 @@ function debugAirfield() {
  */
 function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = sim.baseFight && !sim.baseFight.inSpace && !sim.baseFight.above ? 'both' : 'ground') {
   if (!sim.player.alive || !base) return;
-  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), kind === 'space' ? 'space' : 'surface');
-  const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
+  dropCrossing();
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
+  const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
+  const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;
+  const own = runShip(run);
+  const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, sector: { ...options.sector, boss: null } });
   if (kind !== 'space') {
-    base.show(state);
+    base.show({ ...state, sat: made.baseFight.satShown });
     base.settle(FIGHT_START);
   }
-  const own = runShip(run);
-  const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: kind === 'space' ? null : { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size, kind, posts } } });
   show(kind === 'space' ? underHour(made, day.hour) : made, null, kind === 'space' ? null : base);
+  if (kind === 'both') spare = workOn(makeSector(crossLeg(run, made, 'space')), 0, { hurry: true }).value.view; // (the way up is as smooth the first time)
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }
@@ -1847,7 +1918,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
 const WAR_ROLES = ['push', 'attack', 'defend'];
 /**
  * Debug: two armies on a desert under you (or on `biome`'s ground) (sim/groundwar.js), yours and the other navy's, `role` as WAR_ROLES (pressed again there: the next). A pilot of no navy flies for the Compact.
- * A great walker leads theirs from sector 5 (`walker`: false for none, or its shape). No battle pays yet (what you shoot down in it counts in the run as anywhere, and so does the side), and N leaves it.
+ * A great walker leads theirs from sector 5 (`walker`: false for none, or its shape). It pays and counts in the run as one a run deals, and N leaves it.
  */
 function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = true, biome = 'desert') {
   if (!sim.player.alive) return;
@@ -1855,7 +1926,7 @@ function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = 
   run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   const options = sectorOptions(run), own = runShip(run);
   show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on, walker, first: !progress.fronts } } }), null);
-  if (!progress.fronts) { progress = { ...progress, fronts: true }; saveProgress(); }
+  noteFront();
   hud.clear();
   hud.debug(`GROUND WAR: ${on.toUpperCase()}`);
 }
@@ -2099,7 +2170,7 @@ function debugBase() {
   showBackdrop(withSat(BASE_STATES[names[(at + 1) % names.length]]));
 }
 
-let debugSat = null; // the satellite the debug key puts over your base, `{ level, broken }`; it is only seen, and never saved
+let debugSat = null; // the satellite the debug key puts over your base, `{ level, broken }`; it is never saved
 /** What is drawn of a base in `state`, that satellite over it. */
 function withSat(state) { return debugSat ? { ...state, sat: debugSat } : state; }
 const SATS = [null, ...[1, 2, 3, 4].map((level) => ({ level })), ...[1, 2, 3, 4].map((level) => ({ level, broken: true }))];
@@ -2154,6 +2225,7 @@ const DEBUG_COMMANDS = {
   given: debugGiven,
   base: debugBase,
   satellite: () => debugSatellite(),
+  garage: () => { GARAGE_SALE.open = true; },
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
@@ -2488,9 +2560,14 @@ window.starwake = {
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
-  /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none); `sold`: as if it were for sale. */
-  satellite(level, broken = false, sold = false) { SATELLITE.forSale ||= sold; debugSat = level ? { level, ...(broken && { broken }) } : null; },
-  /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES, `walker` a great walker's shape (walkerplan.js), or false for none. */
+  /** Debug: the Garage and its vehicles for sale on the base's screen, or not (`showBase('garage3')` and the like show one: render/base/showing.js). */
+  garage(open = true) { GARAGE_SALE.open = open; },
+  /** Debug (the same): the Garage's vehicles drive out to their posts against the side `side` (gen/baseplan.js LANDINGS); and home, `hulls` by their place in the line the share of its hull each has left (none: whole). Both give the seconds it takes. */
+  garageOut: (side = 'west') => base.rollOut(side),
+  garageHome: (hulls = []) => base.rollHome(base.state.vehicles?.map((v, i) => (hulls[i] === undefined ? v : { ...v, hull: hulls[i] }))),
+  /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none). */
+  satellite(level, broken = false) { debugSat = level ? { level, ...(broken && { broken }) } : null; },
+  /** Debug (the same): the two armies (Tab+PgUp), `role` as fronts.js FRONT_PLACES, `walker` a great walker's shape (walkerplan.js), or false for none. */
   groundWar(role, sector, walker, biome) { debugGroundWar(role, sector, walker, biome); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
   anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 }, due: run.sector + 1 }; return Boolean(run.base); },
@@ -2516,7 +2593,7 @@ window.starwake = {
     this.settleJump();
     if (!liveRun() || !sim.player.alive || !Number.isInteger(n) || n < 1) return false;
     const pool = bossPool(n).filter((id) => BOSS_DRAW[id] > 0);
-    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, ...changes });
+    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, front: null, ...changes });
     buildSector();
     return true;
   },
@@ -2525,6 +2602,7 @@ window.starwake = {
     const dt = 1 / 60, steps = Math.round(seconds / dt);
     held(() => {
       for (let i = 1; i < steps; i++) { jump.update(dt); day.pass(dt); } // the last with the frame
+      if (crossing) crossOver(true); // (nothing is drawn meanwhile for it to wait on)
       for (let i = 0; i < steps; i++) step(dt);
       frame(dt, 1);
     });

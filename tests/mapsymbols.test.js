@@ -22,7 +22,7 @@ test('every card the route deals has a symbol: its boss, its world or its capita
     if (c.capital) { capitals += 1; assert.equal(what, CAPITAL_NAMES[c.capital], at); }
     if (c.planet && !c.capital) { worlds += 1; assert.ok(what.includes(c.biome.toUpperCase()) && s.pieces.some((p) => p.world === c.biome), at); }
     for (const p of s.pieces) {
-      assert.ok(p.stroke || WORLDS[p.world] || (SHAPES[p.ship] && TONES[p.tone]), at);
+      assert.ok(p.stroke || p.post !== undefined || WORLDS[p.world] || (SHAPES[p.ship] && TONES[p.tone]), at);
       if (!p.stroke) assert.ok(Math.abs(p.x) <= s.w / 2 && Math.abs(p.y) <= s.h / 2, `off its picture: ${at}`);
     }
   }
@@ -45,6 +45,20 @@ test('each kind of choice says what it is, a boss and a world both named', () =>
   assert.equal(says(card({ territory: OPEN, environment: 'ringed' })), 'Raiders, Ringed giant');
   assert.equal(says(card({ territory: { kind: 'border', sides: ['hegemony', 'bloom'] }, environment: 'wrecks' })), 'Border, Wreck field');
   assert.equal(new Set(Object.values(ENVIRONMENT_NAMES)).size, 5);
+});
+
+test('a battle on a planet\'s ground says so and what it is for you, with its five places under the picture from your end, a gap where the line runs', () => {
+  const at = (role, side = 'compact', more = {}) => symbolOf(card({ planet: true, biome: 'desert', boss: null, territory: { kind: role === 'push' ? 'open' : 'rival', sides: [role === 'push' ? 'rogue' : side === 'compact' ? 'hegemony' : 'compact'] }, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role }, ...more }), side);
+  const posts = (s) => s.pieces.filter((p) => p.post !== undefined);
+  assert.deepEqual([at('attack').kind, at('attack').what, at('push').what], ['Front line', 'Attack · Desert', 'Both attack · Desert']);
+  assert.equal(at('attack', 'compact', { mix: { kind: 'squadron', role: 'attack', wing: 3 } }).kind, 'Front line');
+  assert.deepEqual(posts(at('attack')).map((p) => p.post), ['compact', 'hegemony', 'hegemony', 'hegemony', 'hegemony']);
+  assert.deepEqual(posts(at('push')).map((p) => p.post), ['compact', 'compact', null, 'hegemony', 'hegemony']);
+  const [a, b, c] = posts(at('attack')).map((p) => p.x);
+  assert.ok(a < b && b - a > c - b, 'the line runs after your own');
+  const theirs = posts(at('attack', 'hegemony'));
+  assert.ok(theirs[0].post === 'hegemony' && theirs[0].x > theirs[4].x, 'the Hegemony\'s end is on the right, as on the map');
+  for (const role of ['attack', 'push']) { const s = at(role), low = Math.max(...s.pieces.filter((p) => p.post === undefined).map((p) => p.y + (p.r ?? p.h / 2))); for (const p of posts(s)) assert.ok(p.y - 5 > low && p.y + 5 <= s.h / 2 && Math.abs(p.x) + 5 <= s.w / 2); }
 });
 
 test('as many ships are drawn as fly, and all of every picture is inside its box', () => {

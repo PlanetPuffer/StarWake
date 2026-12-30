@@ -26,11 +26,13 @@ const still = (sim) => {
   sim.player.flight.velocity.set(0, 0, 0);
   return controls(sim, { throttle: -1 });
 };
-/** Round the boss at cruise, 400 off, one way or the other. */
+/** How far off its middle a pilot circles: 200 clear of its bow; the barge's prows are 470 before hers. */
+const RING = { barge: 700 };
+/** Round the boss at cruise, one way or the other. */
 const circle = (way) => (sim, boss) => {
   const out = sim.player.flight.position.clone().sub(boss.flight.position), d = out.length();
   out.divideScalar(d);
-  return controls(sim, { aimDir: new Vector3(0.3, 1, 0.2).multiplyScalar(way).normalize().cross(out).normalize().addScaledVector(out, (400 - d) / 100).normalize(), throttle: 1 });
+  return controls(sim, { aimDir: new Vector3(0.3, 1, 0.2).multiplyScalar(way).normalize().cross(out).normalize().addScaledVector(out, ((RING[boss.role] ?? 400) - d) / 100).normalize(), throttle: 1 });
 };
 const circling = circle(1);
 
@@ -85,18 +87,22 @@ function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt',
   out.round *= 60 / seconds;
   return out;
 }
-/** How far ahead of its middle a pilot is parked on its bow: 100 to 350 clear of it. */
-const AHEAD = { carrier: [320, 420, 570], arsenal: [230, 330, 480], dreadnought: [320, 420, 570] };
-/** Degrees round a still pilot a minute, at least: the bigger ship is the statelier, and the Carrier is the longest of them. */
-const ROUND = { carrier: 155, arsenal: 170, dreadnought: 175 };
+/** How far ahead of its middle a pilot is parked on its bow: 100 to 350 clear of it; the barge, whose prows are 470 before her
+ * middle and come round 240 to each side of it, from 150: with less, at the speed of her legs, neither stopping nor turning keeps them off you. */
+const AHEAD = { barge: [620, 720, 820], carrier: [320, 420, 570], arsenal: [230, 330, 480], dreadnought: [320, 420, 570] };
+/** Degrees round a still pilot a minute, at least: the bigger ship is the statelier, and the barge is by far the longest of them: her legs run
+ * nearly twice as far off you as the Carrier's, more slowly, and she stops them to turn her bow in. */
+const ROUND = { barge: 75, carrier: 155, arsenal: 170, dreadnought: 175 };
+/** How long its legs are watched: one of the barge's takes twice as long as the others'. */
+const WATCHED = { barge: 180 };
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-test('the warships fly courses: the carrier, the arsenal and the dreadnought', () => assert.deepEqual(COURSED, ['carrier', 'arsenal', 'dreadnought']));
+test('the warships fly courses: the carrier, the arsenal, the barge and the dreadnought', () => assert.deepEqual(COURSED.toSorted(), ['arsenal', 'barge', 'carrier', 'dreadnought']));
 
 for (const role of COURSED) {
   test(`the ${role} surges onto each leg and eases for its turn, its speed rising and falling by a third`, (t) => {
     for (const seed of SEEDS) {
-      const { legs, speeds } = fly(role, still, { seed });
+      const { legs, speeds } = fly(role, still, { seed, seconds: WATCHED[role] ?? 90 });
       const whole = legs.slice(1, -1).filter((l) => l.high > ROLE_STATS[role].course.turn + 1); // the first is its arrival, the last cut short, and one it never got onto it left to lie side-on
       t.diagnostic(`seed ${seed}: ${legs.length} legs, ${mean(speeds).toFixed(0)} on average, ${whole.map((l) => `${l.low.toFixed(0)}–${l.high.toFixed(0)}`).join(', ')}`);
       assert.ok(whole.length >= 2, `seed ${seed}: ${legs.length} legs`);
@@ -177,7 +183,8 @@ for (const role of COURSED) {
       let leg = 0, path, held = 0, most = 0;
       fly(role, (sim, boss) => {
         const c = boss.ai.course, at = boss.flight.position;
-        if (c.legs !== leg) {
+        if (boss.ai.turnIn?.left > 0) path = []; // the barge leaves her leg to turn her bow in, and begins another after
+        else if (c.legs !== leg) {
           leg = c.legs;
           held = 0;
           path = [];

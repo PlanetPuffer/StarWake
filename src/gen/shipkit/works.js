@@ -1,8 +1,8 @@
 // A planet site's structures, drawn into the kit in the world's units, inside the spheres they are hit by
 // (gen/sites.js structureSpheres), each its length along x and its foot at the ground: the fuel drums, the silo, the signal
 // mast, the blast wall and the bunker (docs/superpowers/specs/2026-12-25-ground-defences-design.md), and a nest's spore
-// pod and bone spire (bloomground.js).
-import { NESTLINGS } from './bloomground.js';
+// pod and bone spire (bloomshells.js).
+import { NESTLINGS } from './bloomshells.js';
 import { TAU, block, door, faces, hatch, lamp, loft, ngon, pipe, plate, rect, round, run, rungs, solid, stack, stand } from './groundparts.js';
 
 /** Fuel: three squat armoured drums in one cradle, under a common deck with a hatch over each. */

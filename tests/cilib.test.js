@@ -1,12 +1,12 @@
 // The GitHub runs' pure parts (scripts/ci-lib.mjs) and the workflows' safety rules.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, verdictOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
+import { ACCOUNT_JOBS, AT_ONCE, LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, runsWhole, sampled, split, stretches, suiteLine, suiteRun, timesOf, verdictOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -17,21 +17,29 @@ test('timing tests stay local, every other test file runs remotely', () => {
     { remote: ['tests/a.test.js', 'tests/b.test.js'], local: ['tests/fleetperf.test.js', 'tests/perf.test.js'] });
 });
 
-test('every file is in exactly one shard, a long one in parts, and the shards take as long as each other', () => {
-  const files = Array.from({ length: 40 }, (_, i) => `f${i}`);
+test('every piece is in one shard, the longest start first, and the shards shrink so that machines of any speed end together', () => {
+  const files = Array.from({ length: 300 }, (_, i) => `f${i}`);
   const times = { f0: [[0, 170], [4, 160], [9, 170]], f1: [[0, 300], [2, 100]], f2: 230 };
-  for (let i = 3; i < 40; i++) times[i < 30 ? `f${i}` : 'gone'] = 10;
-  const all = pieces(files, times), got = split(files, times, 4, 2);
+  for (let i = 3; i < 300; i++) times[`f${i}`] = 5 + (i % 50);
+  const all = pieces(files, times), got = split(files, times, 40, 2);
   assert.deepEqual(all.slice(0, 6), ['f0#0-4', 'f0#4-9', 'f0#9-', 'f1#0-2', 'f1#2-', 'f2']);
+  assert.equal(got.length, 40);
+  assert.ok(got.every((s) => s.length), 'no shard with nothing to run');
   assert.deepEqual(got.flat().sort(), [...all].sort());
-  assert.equal(new Set(['f1#0-2', 'f2', 'f0#0-4', 'f0#9-'].map((p) => got.findIndex((s) => s.includes(p)))).size, 4, 'the longest are apart');
-  const took = { 'f0#0-4': 170, 'f0#4-9': 160, 'f0#9-': 170, 'f1#0-2': 300, 'f1#2-': 100, f2: 230 };
+  const took = (p) => ({ 'f0#0-4': 170, 'f0#4-9': 160, 'f0#9-': 170, 'f1#0-2': 300, 'f1#2-': 100, f2: 230 })[p] ?? times[p];
   const wall = got.map((s) => { // as the shard runs them: two at once, in this order
     const busy = [0, 0];
-    for (const p of s) busy[busy[0] <= busy[1] ? 0 : 1] += took[p] ?? 10;
+    for (const p of s) busy[busy[0] <= busy[1] ? 0 : 1] += took(p);
     return Math.max(...busy);
   });
-  assert.equal(Math.max(...wall), 300, `${wall}: no longer than the longest part`);
+  assert.ok(got[0].includes('f1#0-2'), 'the longest is in the first shard');
+  assert.ok(wall.at(-1) < wall[0] / 3, `the last to start are short: ${wall}`);
+  // as GitHub runs them: four machines at once, each next shard to the first that is free
+  const free = [0, 0, 0, 0], ends = (speed) => { free.fill(0); wall.forEach((w, i) => { free[free.indexOf(Math.min(...free))] += w * speed(i); }); return Math.max(...free); };
+  const work = wall.reduce((a, b) => a + b, 0) / 4;
+  assert.ok(ends(() => 1) < work * 1.15, `${ends(() => 1)} of ${work}`);
+  assert.ok(ends((i) => (i % 5 ? 1 : 2)) < work * 1.2 * 1.25, `a slow machine costs its own share, not a long wait: ${ends((i) => (i % 5 ? 1 : 2))} of ${work}`);
+  assert.deepEqual(split(['f2', 'f3'], times, 3, 2), [['f2', 'f3'], [], []], 'fewer pieces than places: the rest of the shards have none');
 });
 
 test('by the times there are, the shards run every test file from its first test to its last', () => {
@@ -54,6 +62,13 @@ test('by the times there are, the shards run every test file from its first test
     assert.deepEqual(parts.map(([from]) => from), ['0', ...parts.slice(0, -1).map(([, to]) => to)], file);
     assert.equal(parts.at(-1)[1], '', file);
   }
+});
+
+test('a machine or three is lost by what they had to run, not by how many short pieces that was', () => {
+  const expected = ['long', ...Array.from({ length: 9 }, (_, i) => `short${i}`)], secondsOf = (p) => (p === 'long' ? 1000 : 10);
+  const got = (ran) => [{ files: ran.map((file) => ({ file })) }];
+  assert.equal(repeats(expected, got(['long']), [], secondsOf).lost.length, 9, '90 of 1090 seconds: run again');
+  assert.deepEqual(repeats(expected, got(expected.slice(1)), [], secondsOf).lost, [], 'most of the work: not one machine');
 });
 
 test('a long file is cut between its tests, into stretches as even as they allow', () => {
@@ -133,17 +148,16 @@ test("a long file's parts between them run each of its tests once, and any added
   assert.deepEqual(ran, [[0, 1, 2], [3], [4, 5, 6]]);
 });
 
-test('every file long enough to be run in parts can be: it and the kits it imports take `{ test }`', () => {
-  const times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8')), long = where(readdirSync(join(root, 'tests'))).remote.filter((f) => pieces([f], times).length > 1);
-  assert.ok(long.length > 0);
-  const read = new Set(), todo = long.map((f) => join(root, f));
-  while (todo.length) {
-    const file = todo.pop(), text = readFileSync(file, 'utf8');
-    if (read.has(file)) continue;
-    read.add(file);
-    assert.doesNotMatch(text, /^import (test[ ,]|.*\b(it|describe|suite)\b.*'node:test')/m, file);
-    for (const [, kit] of text.matchAll(/from '(\.\/[^']+)'/g)) todo.push(join(root, 'tests', kit));
-  }
+test('every file run in parts, or of samples and so in shares once it is long, can be: it and the kits it imports take `{ test }`', () => {
+  const times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8')), files = where(readdirSync(join(root, 'tests'))).remote;
+  const read = (path) => readFileSync(join(root, path), 'utf8');
+  const kitsOf = (path, all = new Set()) => { // the file itself among them
+    if (!all.has(path)) { all.add(path); for (const [, kit] of read(path).matchAll(/^(?:import|export|\}).* from '\.\/([^'/]+)'/gm)) kitsOf(join('tests', kit), all); }
+    return all;
+  };
+  const cut = files.map((f) => [f, kitsOf(f)]).filter(([f, kits]) => kits.has('tests/sample.js') || pieces([f], times).length > 1);
+  assert.ok(cut.length > 0);
+  for (const [f, kits] of cut) assert.deepEqual([...kits].filter((k) => runsWhole(read(k))), [], f);
 });
 
 test('a file no shard ran fails the whole, by name', () => {
@@ -189,7 +203,7 @@ test('a measurement waits while a suite has shards not started, and for room amo
   const sets = (...status) => () => [{ name: 'plan', status: 'completed' }, ...status.map((s, i) => ({ name: `set ${i}`, status: s }))];
   const never = () => assert.fail('asked GitHub for the jobs of no suite');
   assert.equal(heldBack([], never, RUN_JOBS), null);
-  assert.match(heldBack([suite()], jobs('completed', 'in_progress', 'queued'), 1), /land-1-2 has 2 of 3 machines/);
+  assert.match(heldBack([suite()], jobs('completed', 'in_progress', 'queued'), 1), /land-1-2 has 1 of 2 machines/);
   assert.match(heldBack([suite('queued')], jobs(), 1), /land-1-2 has none of its machines/);
   assert.equal(heldBack([suite()], jobs('completed', 'in_progress'), RUN_JOBS), null, 'all of it has started');
   assert.equal(heldBack([suite('completed')], never, 1), null);
@@ -200,7 +214,15 @@ test('a measurement waits while a suite has shards not started, and for room amo
   assert.match(heldBack(two, sets('queued', 'queued', 'queued', 'queued', 'queued'), 2), /have 7 of/);
   assert.equal(heldBack([two[0], measure('measure old [b]', 'completed')], sets(), 4), null);
   assert.match(heldBack([measure('measure of an older branch [a]')], sets(), 4), /has 5 of/, 'one that does not say how many');
-  assert.ok(RUN_JOBS <= MEASURE_JOBS && SHARDS + 4 <= 20, 'one alone always has room');
+  // a suite of more shards than run at once holds its places until the last of them has begun
+  const many = (running, waiting) => jobs(...Array(running).fill('in_progress'), ...Array(waiting).fill('queued'));
+  assert.match(heldBack([suite()], many(AT_ONCE - 1, 40), 1), /has 15 of 16 machines/);
+  assert.equal(heldBack([suite()], many(AT_ONCE, 40), RUN_JOBS), null, 'the rest of the account is free');
+  const one = [suite(), measure('measure picks [a] x4')], by = (run) => (run.path.endsWith('tests.yml') ? many(AT_ONCE, 40)() : sets()());
+  assert.match(heldBack(one, by, 1), /a measurement has 4 of the 4 machines/, 'a second run would take what the suite\'s next shard needs');
+  const begun = (run) => (run.path.endsWith('tests.yml') ? many(AT_ONCE, 0)() : sets()());
+  assert.equal(heldBack(one, begun, RUN_JOBS), null);
+  assert.ok(RUN_JOBS <= MEASURE_JOBS && AT_ONCE + RUN_JOBS <= ACCOUNT_JOBS, 'one alone always has room');
 });
 
 test('a measurement waits its turn here before it asks GitHub, says why once, and never waits without end', async () => {
@@ -241,6 +263,8 @@ test('the workflows: read-only, no secrets, first-party actions pinned to a comm
   assert.ok(file >= 15 && file <= job - 10, 'a hung file must fail by name before its job is cut off');
   const shards = /shard: \[([\d, ]+)\]/.exec(readFileSync(join(dir, 'tests.yml'), 'utf8'))[1].split(',').length;
   assert.equal(shards, SHARDS);
+  assert.equal(Number(/max-parallel: (\d+)/.exec(readFileSync(join(dir, 'tests.yml'), 'utf8'))[1]), AT_ONCE);
+  assert.ok(SHARDS < 100, 'a run\'s jobs and artifacts come 100 to a page');
   const measure = readFileSync(join(dir, 'measure.yml'), 'utf8');
   assert.match(measure, /^run-name: .* x\$\{\{ inputs\.machines \}\}$/m, 'heldBack reads there how many machines a run takes');
   assert.match(measure, /max-parallel: \$\{\{ fromJSON\(inputs\.machines\) \}\}/);
@@ -265,7 +289,7 @@ test('a piece has ten times its usual time, at least 3 minutes, at most the run\
 
 test('a sample that asks more runs than when timed is timed that many times over, and shared out by it', () => {
   const times = { 'tests/flown.test.js': { flown: 200 }, 'tests/short.test.js': 100, 'tests/same.test.js': 100 };
-  const grown = grownOf({ 'tests/flown.test.js': 96, 'tests/short.test.js': 96, 'tests/same.test.js': 20 }, { 'tests/flown.test.js': 20, 'tests/short.test.js': 20, 'tests/same.test.js': 20 });
+  const grown = grownOf({ 'tests/flown.test.js': 96, 'tests/short.test.js': 96, 'tests/same.test.js': 20 }, { 'tests/flown.test.js': 20, 'tests/short.test.js': 20, 'tests/same.test.js': 20 }, times);
   assert.deepEqual(Object.keys(grown), ['tests/flown.test.js', 'tests/short.test.js']);
   const files = Object.keys(times);
   assert.deepEqual(pieces(files, times, grown), [1, 2, 3, 4].map((i) => `tests/flown.test.js~${i}/4`).concat('tests/short.test.js~1/2', 'tests/short.test.js~2/2', 'tests/same.test.js'));
@@ -275,4 +299,11 @@ test('a sample that asks more runs than when timed is timed that many times over
   assert.deepEqual(gatherSuite(files, times, [{ grown, files: ran.slice(1) }, { grown, files: [ran[0]] }]).failures, [], 'counted by the split the shards made, not by one of our own');
   assert.deepEqual(gatherSuite(files, times, [{ grown, files: ran.slice(1) }]).failures, [{ name: '1 test file run by no shard: tests/flown.test.js~1/4' }]);
   assert.deepEqual(runsOf([[{ files: [{ file: 'tests/flown.test.js~1/2', declared: 96 }, { file: 'tests/flown.test.js~2/2', declared: 96 }, { file: 'tests/same.test.js' }] }]]), { 'tests/flown.test.js': 96 });
+});
+
+test('a new file of samples is flown in shares by how many runs it asks, each reckoned as long as the slowest known; a new one of none counts as the median', () => {
+  const files = ['tests/new.test.js', 'tests/plain.test.js', 'tests/slow.test.js', 'tests/quick.test.js'], times = { 'tests/slow.test.js': { flown: 200 }, 'tests/quick.test.js': 10 };
+  const then = { 'tests/slow.test.js': 20, 'tests/quick.test.js': 10 }, grown = grownOf({ ...then, 'tests/new.test.js': 90, 'tests/plain.test.js': 0 }, then, times);
+  assert.deepEqual(pieces(files, times, grown), [1, 2, 3, 4].map((i) => `tests/new.test.js~${i}/4`).concat('tests/plain.test.js', 'tests/slow.test.js~1/1', 'tests/quick.test.js'), '90 runs of 10 s');
+  assert.equal(limitsOf(files, times, grown, 1080)('tests/new.test.js~1/4').seconds, 1080, 'only reckoned, so held to the limit of any file');
 });

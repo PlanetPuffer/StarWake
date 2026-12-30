@@ -417,6 +417,7 @@ test('an edge arrow points at the middle of a Swarm behind you, though its comma
     return root.querySelectorAll('.arrow').filter((e) => e.getAttribute('class').split(' ').includes('arrow-boss') && e.style.display !== 'none').length;
   };
   assert.equal(pointing(), 0);
+  sim.swarmWay = 'surprise';
   sim.spawnBoss(new Vector3(0, 0, 450), 'droneswarm');
   sim.boss.arrival = 0;
   assert.ok(sim.boss.split.bodies.every((b) => b.hidden));

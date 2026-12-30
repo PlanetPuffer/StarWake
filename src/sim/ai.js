@@ -35,6 +35,10 @@ import { createCourse, roomAlong, stepCourse } from './course.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, createRoll, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
+import { barge, createBarge } from './bargefight.js';
+import { pairMark, straysFrom } from './bargeelites.js';
+import { lineControls } from './bargeriot.js';
+import { createDrum } from './bargerockets.js';
 import { createOrgan, createSat, organ } from './organfight.js';
 import { FAR as GUARDS_FAR, RINGS, createGuard } from './organwave.js';
 import { AVENGED, postOf, roundOf } from './worksguard.js';
@@ -107,6 +111,12 @@ const CARRIER_COURSE = Object.freeze({ about: true, reach: 480, round: (65 * Mat
 export const MARKER_HULL = 100;
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
+/**
+ * The prison barge's: the longest of all, and the widest, round you and past you (see course.js and bargefight.js). Her legs end well
+ * past her own length off you, or her prows would come round through you. And how she flies while she turns her bow in on you.
+ */
+const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 860, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 220, wide: 250, deck: Object.freeze([250, 160, 500]) });
+const BARGE_TURN_IN = Object.freeze({ speed: 14, heel: 0.05 });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed`, `spread` (degrees) and `boltRadius`: a role whose bolts fly faster,
@@ -364,7 +374,7 @@ export const ROLE_STATS = {
   // The Storm Fort: a ring round a keep that holds its ground, turning (see stormfortfight.js); its great coils (its
   // guards) and its spear guns stand on the ring.
   stormfort: {
-    class: 'structure', big: true, hull: 1800, shield: 0, fireInterval: Infinity, knee: 0.043, free: 0.004,
+    class: 'structure', big: true, hull: 1400, shield: 0, fireInterval: Infinity, knee: 0.018, free: 0.004,
     holds: true, // its engines hold it against the bodies' pull
     arrives: Object.freeze({ near: 800, far: 950, room: 270 }), // the whole of it in view
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 6, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
@@ -384,6 +394,21 @@ export const ROLE_STATS = {
   organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: 0.2, boltSpeed: 340, spread: 0.6, flight: FLIGHT_DEFAULTS }, // one bolt on its turn, whatever this says, and well aimed
   organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: 6, boltDamage: 4, spread: 0.6, flight: FLIGHT_DEFAULTS },
   organbay: { class: 'structure', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS }, // the bay in its keel, open: a hit in it is a hit on the fort, and more
+  // The prison barge, the rogues' own: a hull as long as a capital that runs past you on slow legs and turns its bow in for its
+  // scrap guns (bargefight.js); its hull and knee are its form's (boss.js BOSS_FORMS). Its rocket drums, the emitter of its holding
+  // beam and its three banks of scrap guns guard nothing, and each lost is lost for good.
+  barge: {
+    class: 'armoured', big: true, shield: 0, fireInterval: Infinity,
+    holds: true, // its engines hold it against the bodies' pull
+    arrives: Object.freeze({ near: 900, far: 1050, room: 560 }), // the whole of it in view
+    course: BARGE_COURSE,
+    turnsIn: BARGE_TURN_IN,
+    girth: 150, // the room she steers round rocks by: by her length she would shy at every one half a kilometre off, all the time, and never fly the leg she chose
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 9, pitchRate: 0.1, yawRate: 0.14, rollRate: 0.2, alignRate: 0.8 },
+  },
+  rocketdrum: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  catchbeam: { class: 'structure', big: true, hull: 170, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  scrapbank: { class: 'structure', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // Its guards (organwave.js): the Fork, light and quick, flies as a strafer, both its guns together; the Anvil, heavy and
   // slow, as a gunboat, its belly turret throwing one great shell at a time, slow enough to turn out of the way of.
   fork: {
@@ -443,16 +468,18 @@ export const ROLE_STATS = {
     class: 'structure', big: true, shield: 0, fireInterval: Infinity, // it is where it must be, fast
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 160, minSpeed: 0, accel: 120, boostSpeed: 160, pitchRate: 1.4, yawRate: 1.4, rollRate: 1.4, alignRate: 1.6 },
   },
-  // The Swarm (see droneswarm.js): hundreds of drones, which are no ships, flown by three command drones, which are its
+  // The Swarm (see droneswarm.js): hundreds of drones, which are no ships, flown by three command drones and a fourth that hides till they are down, which are its
   // bodies; it flies and fires them all. `swarm`: a formation is made for it as it spawns (see the world's spawnBoss).
   droneswarm: {
-    class: 'structure', big: true, hull: 1050, shield: 0, fireInterval: Infinity, knee: 0.033, free: 0.03, swarm: true,
-    bodies: Object.freeze({ into: 'commanddrone', at: Object.freeze([[-90, 0, 0], [0, 40, 0], [90, 0, 0]].map(Object.freeze)) }),
+    class: 'structure', big: true, hull: 600, shield: 0, fireInterval: Infinity, knee: 0.033, free: 0.03, swarm: true,
+    bodies: Object.freeze({ into: 'commanddrone', last: 'flagdrone', at: Object.freeze([[-90, 0, 0], [0, 40, 0], [90, 0, 0]].map(Object.freeze)) }),
     arrives: Object.freeze({ near: 350, far: 400, room: 230 }), // near, for its launch ship (400 long) to fill the view
     flight: FLIGHT_DEFAULTS,
   },
   // A command drone: it hardens and seals as a boss does (a seal at half), and flies as its formation has it.
-  commanddrone: { class: 'armoured', big: true, moored: true, hull: 350, shield: 0, fireInterval: Infinity, knee: 0.033, free: 0.03, marks: Object.freeze([0.5]), flight: FLIGHT_DEFAULTS },
+  commanddrone: { class: 'armoured', big: true, moored: true, hull: 200, shield: 0, fireInterval: Infinity, knee: 0.07, free: 0.05, marks: Object.freeze([0.5]), flight: FLIGHT_DEFAULTS },
+  // The fourth: bigger, armoured, and it flies the warship the drones make round it.
+  flagdrone: { class: 'armoured', big: true, moored: true, hull: 385, shield: 0, fireInterval: Infinity, knee: 0.025, free: 0.02, marks: Object.freeze([0.5]), flight: FLIGHT_DEFAULTS },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
   reflector: { class: 'armoured', big: true, hull: 48, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
@@ -889,29 +916,30 @@ function lineUp(flight, q) {
 /**
  * Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds, and
  * from any obstacles `also` names, each of the same shape (`{ pos, radius }`); and off a capital ship's hull, or a
- * broken one's sections, by their solids (see capital.js hullAvoidance).
+ * broken one's sections, by their solids (see capital.js hullAvoidance). `round`: the room it asks of
+ * rocks, hulks and props to every side: not all its length, for one that is far longer than it is wide and ploughs through rocks.
  */
-export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
+export function avoidance(ship, sim, out, also = NO_OBSTACLES, round = ship.radius) {
   out.set(0, 0, 0);
   const pos = ship.flight.position, vel = ship.flight.velocity;
   const travel = vel.length() * LOOKAHEAD;
   if (travel < 1e-6) return out;
   _a.copy(vel).multiplyScalar(LOOKAHEAD * 0.5).add(pos);
   _near.length = 0;
-  sim.obstacleGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
+  sim.obstacleGrid.query(_a, travel * 0.5 + round + AVOID_MARGIN, _near);
   const lump = sim.space?.rock; // a comet's, among the rocks but under way: weighed wherever it is, for it may be coming at one who hardly moves
-  for (const o of _near) if (o !== lump) push(ship, o, out);
-  if (lump) push(ship, lump, out);
+  for (const o of _near) if (o !== lump) push(ship, o, out, round);
+  if (lump) push(ship, lump, out, round);
   for (const o of sim.bodies) bodyPush(ship, o, out);
   if (sim.space?.kind === 'flare' && shows(sim.space)) flarePush(ship, sim, out);
-  for (const o of also) push(ship, o, out);
+  for (const o of also) push(ship, o, out, round);
   const low = Math.min(pos.y, pos.y + vel.y * LOOKAHEAD) - (ship.radius + AVOID_MARGIN) * SQRT3;
   for (const cap of sim.solidHulls) if (!(low > cap.roof)) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   return out;
 }
 
 /** The push off obstacle `o` (`{ pos, radius }`, `velocity` for one under way) on `ship`'s path by it, added to `out` (see avoidance). */
-function push(ship, o, out) {
+function push(ship, o, out, round) {
   if (o.alive === false) return;
   // In plain numbers, a vector only for a push: every ship weighs every obstacle near it every step, nearly all of
   // them clear of its path.
@@ -920,7 +948,7 @@ function push(ship, o, out) {
   const t = Math.max(0, Math.min(1, ((at.x - pos.x) * vx + (at.y - pos.y) * vy + (at.z - pos.z) * vz) / ((vx * vx + vy * vy + vz * vz) * LOOKAHEAD || 1)));
   const ahead = t * LOOKAHEAD;
   const x = vx * ahead + pos.x - at.x, y = vy * ahead + pos.y - at.y, z = vz * ahead + pos.z - at.z; // off it, from the closest point on the path
-  const clearance = o.radius + ship.radius + AVOID_MARGIN;
+  const clearance = o.radius + round + AVOID_MARGIN;
   const d = Math.sqrt(x * x + y * y + z * z);
   if (d >= clearance) return;
   _b.set(x, y, z);
@@ -1805,8 +1833,11 @@ export function aiGuns(ship, sim, dt) {
   return ship.stun <= 0 && !arriving(ship) && guns(ship, sim, dt);
 }
 
-/** A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. */
-const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
+/**
+ * A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. (`still` is read by nobody. It keeps this off the
+ * layout of every other ship's controls: those have fractions where this has whole numbers, which outdates it, and what reads them would be compiled anew all through a fight; see tests/tools/stepcost.mjs --loops.)
+ */
+const HOLD = Object.freeze({ still: true, pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its mounted guns: each along its own barrel
 const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
 
@@ -1826,10 +1857,10 @@ function onCircle(ship, t, range, sway = 0) {
 
 /**
  * The helm of a great ship that comes about (see flight.js uprightTo), toward `dir`: what is in its way it goes round,
- * or over on the same shallow climb.
+ * or over on the same shallow climb, by its role's `girth` if it has one (see avoidance).
  */
 function uprightHelm(ship, sim, dir, params, heel) {
-  const way = _steer.copy(dir).addScaledVector(avoidance(ship, sim, _avoid), 0.5);
+  const way = _steer.copy(dir).addScaledVector(avoidance(ship, sim, _avoid, NO_OBSTACLES, ROLE_STATS[ship.role].girth), 0.5);
   if (way.lengthSq() < 1e-12) way.copy(dir);
   return uprightTo(ship.flight.quaternion, way.normalize(), params, heel);
 }
@@ -2857,6 +2888,8 @@ function roleState(role, rng) {
   if (role === 'ghost') return createGhost();
   if (role === 'stormfort') return createStormfort();
   if (role === 'organ') return createOrgan();
+  if (role === 'barge') return { axis: randomUnit(rng, new Vector3()), ...createBarge() };
+  if (role === 'rocketdrum') return createDrum();
   if (role === 'organsat') return createSat();
   if (role === 'fork') return { ...createAiState('strafer', rng), ...createGuard() };
   if (role === 'anvil') return { ...createAiState('gunboat', rng), ...createGuard() };
@@ -2910,7 +2943,8 @@ const BEHAVIOURS = {
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD, falseghost: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat, organbay: () => HOLD, fork, anvil,
-  droneswarm: () => HOLD, commanddrone: () => HOLD, marker: () => HOLD,
+  barge: (ship, sim, dt) => barge(ship, sim, dt, HELM), rocketdrum: () => HOLD, catchbeam: () => HOLD, scrapbank: () => HOLD,
+  droneswarm: () => HOLD, commanddrone: () => HOLD, flagdrone: () => HOLD, marker: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
@@ -2995,12 +3029,18 @@ export function aiControls(ship, sim, dt, dodge = null) {
   }
   if (isShut(ship) || ship.ai?.ride < Infinity) return HOLD; // or on its way down its rail
   if (ship.dock) return docking(ship, sim);
+  if (ship.riot) return lineControls(ship); // in a prison barge's riot line
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
   if (ship.escort) { // a carrier's: on whoever is hurting it, and back to a standing bay of its when it strays
     ship.ai.quarry = harmer(ship.escort, sim) ?? ship.ai.quarry;
     const bay = ship.escort.parts.find((p) => p.alive && p.role === 'hangar');
     if (!bay) ship.escort = null;
     else if (ship.flight.position.distanceTo(bay.flight.position) > BAY_REACH) return closeOn(ship, sim, bay.flight.position, ship.escort.flight.velocity, flightOf(ship), 1.5);
+  }
+  if (ship.pair) { // one of a prison barge's elites: on whom they go for together, and beside the first of them
+    ship.ai.quarry = pairMark(ship, sim);
+    const first = straysFrom(ship, sim);
+    if (first) return closeOn(ship, sim, _way.copy(first.flight.position).addScaledVector(rightOf(first.flight.quaternion, _right), ESCORT_GAP), first.flight.velocity, flightOf(ship), 1.5);
   }
   // Your Hive-ark's skimmers circle it while there is no one near it to take (see hivehome.js); one that keeps so by a ship of theirs goes for `whoever` comes near it, you too (baseraiders.js).
   if (ship.keeps) {
@@ -3046,9 +3086,17 @@ export function pullUp(ship, sim, c, { params, goal, floats = false, way = null 
   const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
   const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
   const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
-  const low = pathLow(ship, terrain, ahead, _c);
-  const found = sim.time < out.found && low > f.velocity.length() * CLEAR_FOR;
-  if (!found && (low < reach || (ahead < LOOK_AHEAD && pathLow(ship, terrain, LOOK_AHEAD, _escAt) < reach))) {
+  // Its path's least gap is only asked whether it is under these three. Where what it is surely over says so, with how high it flies now, its path is not looked at.
+  const sure = surelyOver(ship, terrain), rests = sim.time < out.found, far = f.velocity.length() * CLEAR_FOR;
+  let low = sure;
+  if (sure < clear) low = pathLow(ship, terrain, ahead, _c);
+  else if (sure < reach) {
+    const now = f.position.y - terrain.surfaceAt(f.position.x, f.position.z) - ship.radius;
+    if (now >= reach || (rests && sure <= far && now > far)) low = pathLow(ship, terrain, ahead, _c);
+    else if (rests && sure <= far) low = now;
+  }
+  const found = rests && low > far;
+  if (!found && (low < reach || (ahead < LOOK_AHEAD && sure < reach && pathLow(ship, terrain, LOOK_AHEAD, _escAt) < reach))) {
     if (mustEscape(ship, sim, c, params, floats, throttle, way)) {
       out.until = sim.time + ESCAPE_HOLD; // held a moment, so it never flickers between its course and its climb
       out.dir.copy(_escDir);
@@ -3079,6 +3127,12 @@ function pathLow(ship, terrain, ahead, out) {
     }
   }
   return low;
+}
+
+/** What `ship`'s gap over the surface on its straight path for LOOK_AHEAD is no less than: its lowest there over the highest thing in the box that path lies in. */
+function surelyOver({ flight: { position: p, velocity: v }, radius }, terrain) {
+  const x = p.x + v.x * LOOK_AHEAD, z = p.z + v.z * LOOK_AHEAD;
+  return Math.min(p.y, p.y + v.y * LOOK_AHEAD) - radius - terrain.highestIn(Math.min(p.x, x) - 0.1, Math.min(p.z, z) - 0.1, Math.max(p.x, x) + 0.1, Math.max(p.z, z) + 0.1) - 0.1; // (0.1: over any rounding)
 }
 
 const _escape = createFlightState();
@@ -3134,7 +3188,7 @@ const climbAlong = (way, climb, out) => out.copy(way).multiplyScalar(Math.cos(cl
  * `stepAtmosphere`, with its flight numbers `params`), flying controls `hold` for ESCAPE_REACT (none: from now; its boost
  * as they ask), then for `dir` (a fixed world direction, its wings levelled to the sky, no boost) for ESCAPE_TIME,
  * its `throttle` held throughout, in steps of ESCAPE_STEP. It stops at the first point under `floor`, which it leaves in _escAt; and, after
- * `hold`, as soon as no point to come can be under it: so high over the highest thing there is that flown straight down for all the
+ * `hold`, as soon as no point to come can be under it: so high over the highest thing there is, or that it can come to from there, that flown straight down for all the
  * time left, no faster than it flies or its engines or its fall take it, it would keep that gap (the least told is then of the points before).
  */
 function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = null) {
@@ -3144,8 +3198,8 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
   e.quaternion.copy(f.quaternion);
   e.spin.copy(f.spin);
   e.throttle = f.throttle; e.boost = f.boost; e.boosting = f.boosting; e.boostLatch = f.boostLatch; e.refillTimer = f.refillTimer; e.knock = f.knock; e.knockMax = f.knockMax;
-  const over = hold ? terrain.highest + ship.radius + floor + 1 : Infinity, top = Math.max(params.minSpeed, params.maxSpeed), falls = Math.max(0, ATMOSPHERE.gravity - params.accel);
-  let low = Infinity;
+  const more = ship.radius + floor + 1, top = Math.max(params.minSpeed, params.maxSpeed), falls = Math.max(0, ATMOSPHERE.gravity - params.accel);
+  let low = Infinity, over = hold ? terrain.highest + more : Infinity, looked = !hold;
   _escC.throttle = throttle;
   for (let t = ESCAPE_STEP; t <= wait + ESCAPE_TIME + 1e-9; t += ESCAPE_STEP) {
     const held = t <= wait + 1e-9;
@@ -3162,8 +3216,13 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
       _escAt.copy(e.position);
       return low;
     }
-    const left = wait + ESCAPE_TIME - t;
-    if (!held && e.position.y - over > (Math.max(top, e.velocity.length()) + falls * left) * left) return low;
+    if (held) continue;
+    const left = wait + ESCAPE_TIME - t, most = (Math.max(top, e.velocity.length()) + falls * left) * left;
+    if (!looked) { // …the highest it can come to at all, from here on
+      looked = true;
+      over = Math.min(over, terrain.highestIn(e.position.x - most, e.position.z - most, e.position.x + most, e.position.z + most) + more);
+    }
+    if (e.position.y - over > most) return low;
   }
   return low;
 }

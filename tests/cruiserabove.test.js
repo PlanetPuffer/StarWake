@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { Box3, Group, Matrix4, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planVehicle } from '../src/gen/shipplan.js';
-import { ABOVE, ABOVE_WORTH } from '../src/sim/cruiserabove.js';
+import { ABOVE } from '../src/sim/cruiserabove.js';
 import { MARKER_FIRE } from '../src/sim/baseguns.js';
-import { SIZES, breaks, drops, forceAt, guardOf, shieldsAmong } from '../src/sim/baseattack.js';
+import { ABOVE_WORTH, SIZES, breaks, drops, forceAt, guardOf, shieldsAmong } from '../src/sim/baseattack.js';
 import { thingAt } from '../src/sim/base.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { createCruiserAboveView } from '../src/render/cruiserabove.js';
@@ -14,6 +14,7 @@ import { messageFor } from '../src/ui/messages.js';
 import { phaseLabel } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { DT, controls } from './simkit.js';
+import { bothWaves } from '../src/sim/baseboth.js';
 import { BASES, baseSim, baseWith } from './basefightkit.js';
 import { pilotIn } from './basepilots.js';
 
@@ -40,13 +41,13 @@ const things = ({ broken }) => broken.filter((at) => !at.startsWith('ship'));
 /** The marker shot down by you. */
 const shoot = (sim) => { const m = sim.baseFight.above.marker; sim.projectiles.spawn({ pos: m.flight.position.clone().add(new Vector3(0, 0, 40)), vel: new Vector3(0, 0, -900), damage: 1e6, life: 1, radius: 2, owner: 'player' }); };
 
-test('it is there by its own clock alone: at 60 s, its first shot at 92, one every 30 s, ten in an assault and eleven in a siege, and an attack without it has none of it', () => {
+test('it is there by its own clock alone: at 60 s, its first shot at 92, eight in an assault, one every 36 s, and five in a siege, one every 54, and an attack without it has none of it', () => {
   assert.equal(baseSim({}).baseFight.above, null);
-  for (const [size, shots] of [['assault', 10], ['siege', 11]]) {
+  for (const [size, shots, every] of [['assault', 8, 36], ['siege', 5, 54]]) {
     const sim = over({ size, base: BASE_STATES.full }), { stands: { tower }, above } = sim.baseFight, events = fly(sim, 420, { until: () => above.settled, each: () => { tower.dmg.hull = tower.dmg.hullMax; } });
     assert.ok(Math.abs(of(events, 'comes')[0].t - 60) < 0.1);
     const lands = of(events, 'lands');
-    assert.deepEqual(lands.map((e) => Math.round(e.t)), Array.from({ length: shots }, (_, i) => 92 + 30 * i));
+    assert.deepEqual(lands.map((e) => Math.round(e.t)), Array.from({ length: shots }, (_, i) => 92 + every * i));
     assert.equal(of(events, 'leaves').length, 1);
     assert.equal(sim.baseFight.above.left, 0);
   }
@@ -65,7 +66,7 @@ test('every mark stands as its marker comes down, and is a gun, a generator or a
       assert.ok(!kinds.some((k) => k.at === mark.at), `${mark.at} twice`);
       kinds.push(mark);
     } });
-    assert.equal(kinds.length, 10);
+    assert.equal(kinds.length, ABOVE.shots.assault);
     const kindOf = ({ thing, ship }) => (ship.stand ? ship.stand.kind : thing === 'generator' ? 'generator' : 'gun');
     assert.deepEqual(kinds.slice(0, 4).map(kindOf), ['gun', 'generator', 'building', 'gun']);
     for (const k of kinds) { seen.add(kindOf(k)); assert.equal(thingAt(sim.baseFight.base, k.at).id, k.thing); }
@@ -82,8 +83,8 @@ test('what falls between the naming and the marker is not marked: another is; an
   const left = guns.guns.filter((g) => g.ship.alive);
   assert.equal(above.mark.at, left[0].at);
   fly(sim, 16);
-  assert.equal(above.left, 9);
-  fly(sim, 14);
+  assert.equal(above.left, ABOVE.shots.assault - 1);
+  fly(sim, 20);
   assert.equal(above.mark.at, null);
   assert.ok(above.marker.alive);
 });
@@ -118,8 +119,8 @@ test('its marker shot down, that shot is lost: nothing breaks, the tower keeps i
     assert.deepEqual(things(sim.baseFight), []);
     assert.equal(tower.dmg.hull, tower.dmg.hullMax);
     assert.ok(mark.ship.alive);
-    assert.equal(above.left, 9);
-    assert.equal(of(fly(sim, 30), 'marks').length, 1);
+    assert.equal(above.left, ABOVE.shots.assault - 1);
+    assert.equal(of(fly(sim, 36), 'marks').length, 1);
   }
 });
 
@@ -140,7 +141,7 @@ test('one that lands breaks what is marked, takes an eighth of the tower, and hu
 
 test('eight that land fell the tower, whatever its level', () => {
   for (const base of [baseWith({ o1: 'flak' }), { ...BASE_STATES.full }]) {
-    const sim = over({ base, seed: 5 }), fight = sim.baseFight;
+    const sim = over({ base, seed: 5, size: 'assault' }), fight = sim.baseFight;
     const events = fly(sim, 400, { until: () => fight.over !== null, each: () => { noDomes(sim); } });
     assert.equal(fight.over, 'fell');
     assert.equal(of(events, 'lands').length, ABOVE.fells);
@@ -149,7 +150,7 @@ test('eight that land fell the tower, whatever its level', () => {
 
 test('a dome that is up takes it all for what is under it, and is down till it has recharged', () => {
   const sim = over({ base: BASE_STATES.full }), { above, stands: { tower } } = sim.baseFight, n = () => things(sim.baseFight).length;
-  fly(sim, 121); // the second is for the generator, under its own dome
+  fly(sim, 127); // the second is for the generator, under its own dome
   assert.equal(above.mark.thing, 'generator');
   const hull = tower.dmg.hull, had = n(), dome = sim.domes.find((d) => above.mark.pos.distanceTo(d.center) < d.radius);
   assert.ok(dome.up);
@@ -171,7 +172,7 @@ test('it is out of reach: nothing of it can be hit, and nobody fires at it; the 
   } });
   assert.equal(fight.over, 'won');
   assert.equal(fight.landings.length, all);
-  assert.ok(sim.time > 361 && above.settled);
+  assert.ok(sim.time > 307 && above.settled);
   assert.ok(events.every((e) => e.type !== 'kill' || e.role !== 'cruiser'));
 });
 
@@ -238,8 +239,12 @@ test('it is all drawn as the view is made ready, before it comes, and hidden fro
 });
 
 test('a siege with it brings its two shield vehicles still', () => {
-  for (let seed = 1; seed <= 40; seed++) assert.equal(shieldsAmong(createRng(seed), 12, 'siege', new Set(), drops(12, 'siege') - ABOVE_WORTH).size, SIZES.siege.shields);
-  for (let seed = 1; seed <= 40; seed++) assert.ok([...shieldsAmong(createRng(seed), 12, 'siege', new Set(), drops(12, 'siege') - ABOVE_WORTH)].every((n) => n < drops(12, 'siege') - ABOVE_WORTH));
+  const waves = bothWaves(12, 'siege');
+  for (let seed = 1; seed <= 40; seed++) {
+    const at = [...shieldsAmong(createRng(seed), 'siege', new Set(), waves)];
+    assert.equal(at.length, SIZES.siege.shields);
+    assert.ok(at.every((n) => n < drops(12, 'siege') - ABOVE_WORTH));
+  }
 });
 
 test('a gun of the base\'s does little to a marker, and more to one you have hit', () => {

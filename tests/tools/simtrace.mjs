@@ -3,7 +3,7 @@
 // and shot in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
 //   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]
 // --ignore: event fields, or all events of a type, left out of the comparison, for a change that tells the sim's events more.
-// The six attacks on Cairn, each without a trade port and with one, and the two on a base with its outposts fly 200 s each whatever --seconds says, or no vehicle of theirs drives, and the six whole ones 500.
+// The six attacks on Cairn, each without a trade port and with one, the two on a base with its outposts, and the six fought in space or above and below fly 200 s each whatever --seconds says, or no vehicle of theirs drives, and the ten whole ones 500.
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
 // prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at
 // once. Three seeds of every scenario, 40 s each, take some twenty-five minutes in one process, a third of it the whole attacks.
@@ -32,10 +32,10 @@ async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
   const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground, basekit, basepilots, { OUTPOSTS, SPOTS, LEVEL }, forts] = await Promise.all([
     'tests/battlekit.js', 'tests/battlepilots.js', 'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'tests/baykit.js', 'src/sim/run.js',
-    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'tests/basepilots.js', 'src/gen/baseplan.js', 'tests/fortkit.js'].map(m));
+    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'tests/basepilots.js', 'src/gen/baseplan.js', 'tests/fortkit.js'].map(m)), war = await m('tests/groundwarkit.js');
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { battlekit, pilots, forts, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, OUTPOSTS, SPOTS, LEVEL } };
+  return { battlekit, pilots, war, forts, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, OUTPOSTS, SPOTS, LEVEL } };
 }
 
 /**
@@ -131,11 +131,13 @@ add('reaver and its escorts', (k, seed) => {
   return sim;
 });
 add('squadron bloom space', (k, seed) => sector(k, seed, { number: 12, slot: 'rival2', mix: { kind: 'squadron', role: 'attack', wing: 3 } }));
-for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien']) {
+for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien', 'forest']) {
   add(`surface ${biome}`, (k, seed) => sector(k, seed, { number: 10, biome, more: { planet: true, leg: 'surface' } }));
 }
 // A Bloom pilot's own ground: the first dropship is down 36 s in, the last not before 90 (give it --seconds 120).
 for (const holder of ['compact', 'hegemony']) for (const number of [5, 8]) add(`home ground ${holder} ${number}`, (k, seed) => k.ground.groundSim({ seed, sector: number, territory: { kind: 'yours', sides: [holder] } }));
+// Two armies on the ground, in the waves the game sends and with their great walker (give it --seconds 200 for that and the dropships).
+for (const biome of ['desert', 'forest', 'lava', 'ice', 'rocky']) for (const sector of [4, 8]) add(`ground battle ${biome} ${sector}`, (k, seed) => k.war.warSim({ seed, sector, biome, role: sector === 4 ? 'attack' : 'push', side: seed % 2 ? 'compact' : 'hegemony', walker: true, forces: null }));
 // Your base attacked, from its start (give it --seconds 200 for both dropships' and vehicles' part of it) and at its fullest.
 for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact'], ['bloom', 'compact']]) add(`your base ${side}`, (k, seed) => k.attack.baseSim({ seed, sector: 12, side, by, base: k.attack.BASES.full }));
 add('your base at its fullest', (k, seed) => fullAttack(k.attack, FULL[seed - 1]));
@@ -149,12 +151,23 @@ add('your base at its fullest, its outposts awake', (k, seed) => {
 });
 for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact']]) add(`your base and its outposts ${side}`, (k, seed) => k.attack.baseSim({ seed, sector: 12, side, by, size: 'siege', base: { ...k.attack.BASES.full, posts: POSTS } }), TRACED.seconds);
 // And from its start as it goes: squads ashore, a wall down, the base's guns on whom you hit (tests/simtrace.test.js counts them).
+// The attack fought in space, and one above and below from where you come out over it: every ship of the base's up, the raiders, the dropships and the cruiser that fires on it.
+for (const [kind, words] of [['space', 'in space'], ['both', 'above and below']]) for (const [side, by, sector, size] of [['compact', 'hegemony', 8, 'assault'], ['hegemony', 'compact', 12, 'siege'], ['compact', 'hegemony', 12, 'raid']]) {
+  add(`attack on Cairn ${words} ${by} ${sector}`, (k, seed) => k.attack.baseSim({ seed, sector, side, by, size, kind, above: kind === 'both', base: k.attack.BASES.full }), TRACED.seconds);
+}
 for (const [port, words] of [[0, ''], [4, ' and its port']]) for (const a of TRACED.attacks) add(`attack on Cairn${words} ${a.by} ${a.sector}`, (k, seed) => tracedAttack(k.attack, { ...a, port }, seed), TRACED.seconds);
 // Whole attacks in all three sizes, nobody firing for the base, as the longest samples of tests/basebandsships.test.js fly them: on everything built (all twelve kinds of gun, sixteen ships, the trade port) and on a flak gun on every spot.
 for (const size of ['raid', 'assault', 'siege']) for (const built of ['everything', 'flak']) add(`whole ${size} on ${built}`, (k, seed) => {
   const { PILOTS, BASES, allOf, baseSim, LEVEL } = k.attack, [side, by] = PILOTS[seed % PILOTS.length];
   const sim = baseSim({ seed, sector: 12, side, by, size, base: built === 'flak' ? allOf('flak') : { ...BASES.full, port: { level: 5 } } });
   sim.benchPilot = (s) => { s.player.flight.position.set(0, LEVEL + 640, 0); return k.simkit.controls(s); };
+  return sim;
+}, WHOLE);
+// …and in space over it with a satellite at IV, and above it with the ground fought over too, from above to its end, an average hand firing: everything built, its outposts too.
+for (const [kind, words] of [['space', 'in space, with a satellite'], ['both', 'above and below at once']]) for (const size of ['assault', 'siege']) add(`whole ${size} ${words}`, (k, seed) => {
+  const { PILOTS, HANDS, BASES, baseSim, defender, skyDefender } = k.attack, [side, by] = PILOTS[seed % PILOTS.length], base = { ...BASES.full, posts: POSTS, ...(kind === 'space' && { sat: { level: 4 } }) };
+  const sim = baseSim({ seed, sector: 12, side, by, size, kind, base, above: kind === 'both' }), up = skyDefender(HANDS.average, seed), below = defender(HANDS.average, seed);
+  sim.benchPilot = (s) => (s.baseFight.inSpace ? up : below)(s);
   return sim;
 }, WHOLE);
 add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky', mix: { kind: 'squadron', role: 'attack', wing: 3 }, mates: 3, more: { planet: true, leg: 'surface' } }));
