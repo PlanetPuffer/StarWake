@@ -14,7 +14,7 @@ import { RING } from '../src/sim/ring.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { createRng } from '../src/core/rng.js';
-import { CRESCENT_WAVE, FINALE_SCALE, WAVE_WEIGHT, crescentPays, planWaves, waveCount } from '../src/sim/run.js';
+import { CRESCENT_WAVE, FINALE_SCALE, WAVE_WEIGHT, planWaves, waveCount } from '../src/sim/run.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createSim } from '../src/sim/world.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
@@ -333,18 +333,19 @@ test('the comms say it has come, and only the first raider out', () => {
   assert.deepEqual(said('raiderOut'), ['news']);
 });
 
-test('its wave gives up the lead and the ships an incursion with no boss ends on besides: it is CRESCENT_WAVE of the same wave of a boss sector', () => {
+test('its wave gives up the lead and the ships an incursion with no boss ends on besides: it is CRESCENT_WAVE of the same wave of a boss sector, less what its own flyers weigh', () => {
+  // A gunner (6) and a striker (5) in place of two skimmers, from sector 5, where its packs first end in one.
+  const PAID = 9, FLYERS = 5;
   const territory = { kind: 'rival', sides: ['bloom'] }, count = (groups) => groups.reduce((n, g) => n + g.count * (WAVE_WEIGHT[g.role] ?? 1), 0); // a wave's size is its weight
-  let its = 0, plain = 0;
-  for (const s of [CRESCENT_FROM, 7, 12]) for (let seed = 1; seed <= 12; seed++) {
-    const plan = (over) => planWaves(createRng(seed), s, null, { eliteRng: createRng(seed).fork('elites'), territory, mix: SOLO, you: 'compact', sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), ...over });
-    const last = waveCount(s) - 1, led = plan({ finale: true, cruiser: 'crescent' })[last];
-    its += count(led) + crescentPays(s); // what its own flyers weigh is part of it
-    plain += count(plan({})[last]);
+  for (const you of ['compact', 'hegemony']) for (const s of [CRESCENT_FROM, FLYERS, 7, 12]) for (let seed = 1; seed <= 12; seed++) {
+    const plan = (over) => planWaves(createRng(seed), s, null, { eliteRng: createRng(seed).fork('elites'), territory, mix: SOLO, you, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), ...over });
+    const last = waveCount(s) - 1, led = plan({ finale: true, cruiser: 'crescent' })[last], unled = plan({})[last];
+    const ships = (groups) => groups.filter((g) => g.role !== 'rider'); // a rider comes on top of a wave's size
+    const unpaid = Math.round(CRESCENT_WAVE * count(ships(unled)));
+    assert.equal(count(ships(led)), Math.max(1, unpaid - (s >= FLYERS ? PAID : 0)), `${you}, sector ${s}, seed ${seed}`);
     assert.ok(led.every((g) => !g.lead));
-    assert.ok(count(plan({ finale: true })[last]) >= count(led), `the same wave without it is up to ${FINALE_SCALE} times the size`);
+    assert.ok(count(ships(plan({ finale: true })[last])) >= unpaid, `the same wave without it is up to ${FINALE_SCALE} times the size`);
   }
-  assert.ok(Math.abs(its / plain - CRESCENT_WAVE) < 0.03, `${its} of ${plain}`);
 });
 
 test('it comes in clear of every body, though it is called from behind one', () => {

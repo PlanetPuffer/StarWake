@@ -539,9 +539,16 @@ export const FUSION_SHARE = 0.3;
 export const FUSION_STEP = 0.01;
 export const FUSION_MAX = 0.7;
 export const fusionShare = (s) => Math.max(0, Math.min(FUSION_MAX, FUSION_SHARE + FUSION_STEP * (s - BORDER_FROM)));
-/** The Bloom's flyers' shares (from FLYERS_FROM): at 0.035 each, and 3 in a wave, they made its sectors a third harder. */
-const FLYER_SHARES = Object.freeze({ striker: 0.02, gunner: 0.02, shutter: 0.015 });
-const BLOOM_CREATURES = Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4], ...Object.entries(FLYERS_FROM).map(([role, from]) => [role, FLYER_SHARES[role], from])]);
+/**
+ * The Bloom's flyers' shares (from FLYERS_FROM), in space and over planets. In space they weigh their work in a wave
+ * (WAVE_WEIGHT), and at 0.035 each, 3 apiece, they made its sectors a third harder; a planet sends its fliers one at a
+ * time, where no weight applies.
+ */
+const SPACE_FLYERS = Object.freeze({ striker: 0.02, gunner: 0.02, shutter: 0.015 });
+const PLANET_FLYERS = Object.freeze({ striker: 0.035, gunner: 0.035, shutter: 0.035 });
+const bloomCreatures = (flyers) => Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4], ...Object.entries(FLYERS_FROM).map(([role, from]) => [role, flyers[role], from])]);
+const BLOOM_CREATURES = bloomCreatures(SPACE_FLYERS);
+const PLANET_CREATURES = bloomCreatures(PLANET_FLYERS);
 /** The hosts a fusion is drawn from: the other sides, each building its raiders its own way (see gen/sidekits.js). */
 export const FUSION_HOSTS = Object.freeze([...SIDE_IDS, 'rogue']);
 
@@ -572,14 +579,13 @@ export const CLUMP_ODDS = 0.5;
  * 12), so 1.3, the fields' shift at sector 12, holds from the first incursion on. These are where every band holds under the incursion's ceiling
  * (tests/curve.test.js; tune with tests/tools/incursion.mjs, hence not frozen). The Hegemony's kinetic guns cut the
  * Bloom's flesh fast enough to fall under the gunned floor and the upgrades floor, so their incursions are more fusions,
- * fewer creatures and fewer bodies: with the creatures at 1.3, no size held both the gunned floor (on the Ricochet gun)
- * and the ceiling (with the penetration missile). Their bodies are 0.84 since the flyers weigh in a wave what they do: at
- * 0.81 the gunned floor read 0.874 of 0.9 on the Ricochet gun at sector 12.
+ * fewer creatures and fewer bodies. Theirs sit between two limits: the gunned floor (0.903 of 0.9, on the Ricochet gun)
+ * and the ceiling on attrition (1.791 of 1.8, with the penetration missile).
  */
 export const INCURSION_WAVES = {
   unaligned: { bodies: 1, fusions: 0.4, creatures: 1.3 },
   compact: { bodies: 1, fusions: 0.4, creatures: 1.3 },
-  hegemony: { bodies: 0.84, fusions: 0.655, creatures: 1.15 },
+  hegemony: { bodies: 0.85, fusions: 0.68, creatures: 1.05 },
 };
 export const INCURSION_EARLY = 1.02; // bodies again before BORDER_FROM, or the Hegemony's step from sector 6 to 7 is 9%
 /**
@@ -604,7 +610,7 @@ function bloomSizes(rng, s, total, scale) {
  * Bloom space's fliers on a surface, with no mix shift (see surfaceMix): its skimmers and creatures. Its fusions stay in
  * space for now: a surface's fliers spawn one role at a time with no host to draw (see world.js directSurface).
  */
-const BLOOM_SURFACE = (s) => grownMix([['skimmer', 1]], arrived(BLOOM_CREATURES, s), 1);
+const BLOOM_SURFACE = (s) => grownMix([['skimmer', 1]], arrived(PLANET_CREATURES, s), 1);
 
 /** Every creature role a mix may hold: the fields', and Bloom space's skimmers and creatures. */
 export const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES), BLOOM_CREATURES].flatMap((list) => list.map(([role]) => role))]);
