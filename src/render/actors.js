@@ -135,6 +135,7 @@ const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall an
 const FALLS_BLAST = 2; // the blast of a ship shot down over a battle, which burns on as it falls: its light is some 20 wide
 const FLAK_HEART = Object.freeze({ yours: new THREE.Color(0.5, 0.95, 2.4), theirs: new THREE.Color(2.6, 1.1, 0.3) }); // what a flak burst's middle glows in over a battle
 const COOKS = 7, COOK = 0.45; // the blasts of a command crawler's end after the first, and s between two
+const FELLED = Object.freeze({ first: 0.35, apart: 0.7 }); // s after a wreck strikes that the first gun it takes is seen to go, and each one after
 const WAR_BLAST = 3; // the most of a vehicle's between two armies: four or five go up a minute, and the earth with each (render/groundwar.js)
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
@@ -455,6 +456,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
   const stormlight = createStormLight(group); // what a Storm Fort throws
   const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
   const cooks = []; // blasts still to come, { pos, wait }
+  const held = new Map(); // by id: a gun a satellite's wreck took, drawn standing till its turn, { wait, events }
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   const husks = createHusks(group, effects);
   const freighters = createFreighterLook(effects, wreckage);
@@ -781,6 +783,16 @@ export function* buildActors(sim, root, shade = null, bake = null) {
   const read = []; // the events `read` has handled, for the next sync to return
 
   let now = 0; // the view's time, as of this frame
+  /** A satellite's wreck takes its guns in one step of the sim: each is drawn going in its turn, its blast and all. True: `ev` waits for that. */
+  function holds(ev) {
+    const gun = held.get(ev.id);
+    if (gun) { gun.events.push(ev); return true; }
+    const wreck = ev.type === 'explode' && sim.satBelow?.wreck, turn = wreck ? wreck.guns.findIndex((g) => g.id === ev.id) : -1;
+    if (turn < 0) return false;
+    held.set(ev.id, { wait: FELLED.first + turn * FELLED.apart, events: [ev] });
+    return true;
+  }
+
   function handle(ev, quality) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
@@ -1144,7 +1156,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
     sync(dt, alpha, time, quality = 'high') {
       now = time;
       const events = sim.drainEvents();
-      for (const ev of events) handle(ev, quality);
+      for (const ev of events) if (!holds(ev)) handle(ev, quality);
       events.unshift(...read.splice(0));
       sites?.sync(time);
 
@@ -1152,7 +1164,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       thrusters.begin(); // the player's ship is the first: its jets always find room
       for (const entry of ships.values()) {
         const { ship, mesh } = entry;
-        mesh.visible = ship.alive;
+        mesh.visible = ship.alive || held.has(ship.id);
         if (!ship.alive) continue;
         mesh.position.lerpVectors(entry.prevPos, ship.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
@@ -1259,6 +1271,10 @@ export function* buildActors(sim, root, shade = null, bake = null) {
         const [{ pos }] = cooks.splice(i, 1);
         effects.explosion(pos, 2.2);
         effects.debris(pos, 6);
+      }
+      for (const [id, gun] of held) if ((gun.wait -= dt) <= 0) {
+        held.delete(id);
+        for (const ev of gun.events) handle(ev, quality);
       }
       husks.update(dt);
       wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground

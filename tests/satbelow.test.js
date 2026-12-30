@@ -2,6 +2,7 @@
 // nothing is there where the sector had none.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { BELOW, FLIES, WRECK } from '../src/sim/satbelow.js';
 import { RIVAL_SATS } from '../src/gen/rivalsatplan.js';
 import { FLIGHT_DEFAULTS as PLAYER_FLIGHT } from '../src/sim/flight.js';
@@ -186,4 +187,86 @@ test('over a battle on the ground every other shot is for a vehicle of your army
   }
   assert.equal(marks[0].army, false);
   assert.equal(marks[1].army, true);
+});
+
+/** The view of a broken satellite's ground over `side`'s: its actors and its own lights, a frame at a time. */
+async function seen(side) {
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+  const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+  globalThis.document ??= { createElement: canvas, createElementNS: canvas };
+  const { createActors } = await import('../src/render/actors.js');
+  const { createSatBelowView, LIES } = await import('../src/render/satbelow.js');
+  const { createCruisers } = await import('../src/render/cruiser.js');
+  const { createEffects } = await import('../src/render/effects.js');
+  const sim = below({ state: 'broken', side }), actors = createActors(sim, new THREE.Group()), own = createEffects(new THREE.Group()), root = new THREE.Group(), eye = new THREE.Vector3();
+  const view = createSatBelowView(sim, root, own, createCruisers(new THREE.Group(), own, new THREE.Vector3(1, 0, 0)), new THREE.Vector3(0, 1, 0), (ship) => actors.meshOf(ship));
+  const long = 2 * LIES.wide * sim.satBelow.wreck.radius, step = () => {
+    actors.beforeStep();
+    sim.step(DT, controls(sim, { fire: false }));
+    const events = actors.sync(DT, 1, sim.time);
+    for (const ev of events) view.handle(ev);
+    view.sync(DT, sim.time, eye);
+    return events;
+  };
+  return { sim, actors, root, long, step };
+}
+/** The wreck's glow and flash as drawn this frame, each the full width of its square. */
+const widths = (root) => {
+  const out = {};
+  root.traverse((o) => { const u = o.material?.uniforms; if (o.visible && u?.uWide?.value > 1) out[o.name] = 2 * u.uWide.value; });
+  return out;
+};
+
+test('its falling glow is no wider than 1.3 times its wreck, and its strike flashes at most 1.5 times that, briefly', async () => {
+  for (const side of ['hegemony', 'bloom']) {
+    const { sim, root, long, step } = await seen(side);
+    let glowed = 0, flashed = 0;
+    for (let i = 0; i < (WRECK.lands + 2) / DT; i++) {
+      step();
+      const w = widths(root), t = sim.satBelow.time - WRECK.lands;
+      if (w.head) { glowed++; assert.ok(w.head <= 1.3 * long, `${side}: a glow of ${w.head.toFixed(0)} on a wreck ${long.toFixed(0)} long`); }
+      if (w.flash) { flashed++; assert.ok(w.flash <= 1.5 * long && t < 0.6, `${side}: a flash of ${w.flash.toFixed(0)} at ${t.toFixed(2)} s`); }
+    }
+    assert.ok(glowed && flashed, side);
+  }
+});
+
+test('the guns its wreck takes are drawn going one after another over about a second, though the sim has them go at once', async () => {
+  let pairs = 0;
+  for (const side of ['hegemony', 'bloom']) {
+    const { sim, actors, step } = await seen(side), { wreck } = sim.satBelow, went = [], blast = actors.effects.explosion;
+    actors.effects.explosion = (p, size) => {
+      if (wreck.guns.some((g) => g.flight.position.distanceTo(p) < 1)) went.push(sim.time);
+      blast(p, size);
+    };
+    let at = null;
+    for (let i = 0; i < (WRECK.lands + 3) / DT; i++) if (step().some((e) => e.type === 'satBelow' && e.what === 'struck')) at = sim.time;
+    assert.equal(went.length, wreck.guns.length, side);
+    const said = `${side}: ${went.map((t) => (t - at).toFixed(2))}`;
+    assert.ok(went[0] - at > 0.2 && went.at(-1) - at < 1.4, said);
+    if (went.length > 1) { pairs++; assert.ok(went[1] - went[0] > 0.4, said); }
+  }
+  assert.ok(pairs);
+});
+
+test("a wreck's fire and smoke as it strikes are no wider than half again its length", async () => {
+  await seen('hegemony'); // (for the canvas)
+  const { createEffects } = await import('../src/render/effects.js');
+  for (const sap of [false, true]) {
+    const scene = new THREE.Group(), fx = createEffects(scene), camera = new THREE.PerspectiveCamera(70, 1.6, 0.1, 1000), at = new THREE.Vector3(), long = 60;
+    fx.wreckStrike(at, long, sap);
+    assert.ok(fx.liveParticles > 0 && fx.liveSmoke > 0);
+    for (let t = 0; t < 1.5; t += 0.05) {
+      fx.update(0.05, 900, camera);
+      scene.traverse((o) => {
+        if (!o.isPoints || o.name !== 'light') return;
+        const { position, aSize, aColor } = o.geometry.attributes;
+        for (let i = 0; i < aSize.count; i++) {
+          if (aColor.getX(i) + aColor.getY(i) + aColor.getZ(i) === 0 || aSize.getX(i) === 0) continue;
+          const wide = 2 * at.distanceTo(new THREE.Vector3().fromBufferAttribute(position, i)) + aSize.getX(i) * 1.26;
+          assert.ok(wide <= 1.5 * long, `${wide.toFixed(0)} wide at ${t.toFixed(2)} s`);
+        }
+      });
+    }
+  }
 });

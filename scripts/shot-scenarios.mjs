@@ -5881,7 +5881,7 @@ export const SCENARIOS = {
     })],
   },
   satbelow: {
-    describe: "a satellite of theirs over a planet, from the ground (--gpu --sheet, --side for whose, `bloom` the Bloom's; SATBELOW=rocky,lava the grounds (the Bloom's is always `alien`), --sector its size, SATPARTS=sky,shot,wreck): in the sky as you come out of the clouds, its marker over you, its shot landing and after; broken, its wreck coming down, and where it lies",
+    describe: "a satellite of theirs over a planet, from the ground (--gpu --sheet, --side for whose, `bloom` the Bloom's; SATBELOW=rocky,lava the grounds (the Bloom's is always `alien`), --sector its size, SATPARTS=sky,shot,wreck, or `strike`: the wreck falling, striking and just after, from the cockpit's distance and near): in the sky as you come out of the clouds, its marker over you, its shot landing and after; broken, its wreck coming down, and where it lies",
     sheet: { columns: 4, kb: 1400 },
     steps: ({ side, sector }) => {
       const whose = side === 'bloom' ? 'bloom' : side === 'compact' ? 'hegemony' : 'compact', n = sector ?? 8, k = n < 6 ? 1 : n < 10 ? 2 : 3, parts = (process.env.SATPARTS ?? 'sky,shot,wreck').split(',');
@@ -5900,6 +5900,7 @@ export const SCENARIOS = {
       return [...launchRun(side === 'bloom' ? 'compact' : side, 1), ...(process.env.SATBELOW ?? (whose === 'bloom' ? 'alien' : 'rocky,lava')).split(',').flatMap((biome) => [
         ...(parts.includes('sky') || parts.includes('shot') ? [down(biome, 'whole'), { call: "(() => { window.__at = null; return 'ok'; })()" }, till(8), ...(parts.includes('sky') ? [{ shot: `${biome}-1-cockpit` }, look(...SKY), { shot: `${biome}-2-sky` }, look(SKY[0], SKY[1], 12), { shot: `${biome}-3-glass` }] : [])] : []),
         ...(parts.includes('shot') ? [till(37), look(...MARK), { shot: `${biome}-4-marker` }, till(38.6), look(...MARK), { shot: `${biome}-5-falls` }, till(40.4), look(...MARK), { shot: `${biome}-6-lands` }, till(43), look(...MARK), { shot: `${biome}-7-after` }] : []),
+        ...(parts.includes('strike') ? [down(biome, 'broken'), { call: "(() => { window.__at = null; return 'ok'; })()" }, ...[9.4, 10.1, 10.8].flatMap((t, i) => [till(t), look('from(190, 60, 30)', 'g.clone().setY(g.y + 15)'), { shot: `${biome}-strike-${i + 1}-far` }, look('from(80, 28, 30)', 'g.clone().setY(g.y + 12)'), { shot: `${biome}-strike-${i + 1}-near` }])] : []),
         ...(parts.includes('wreck') ? [down(biome, 'broken'), { call: "(() => { window.__at = null; return 'ok'; })()" }, till(8), look('from(420, 60, 60)', 'g.clone().setY(g.y + 190)', 70), { shot: `${biome}-8-comes` }, till(16), look(...WRECK), { shot: `${biome}-9-lies` }] : []),
       ])];
     },

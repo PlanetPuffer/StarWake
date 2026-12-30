@@ -28,12 +28,13 @@ const under = (whose, design, state, fits, changes = {}) => {
 const bloomGround = (state, fits = () => true) => under('bloom', 'seedcrown3', state, () => sim.terrain.plan.biome === 'alien' && fits());
 /** On till its clock says `t`, your ship held at `at`. */
 const till = (t, at) => { for (let i = 0; i < 9000 && sim.satBelow.time < t; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); } };
+/** Whether `p` is seen over the land from `eye`. */
+const sees = (eye, p) => { for (let k = 0.03; k < 0.97; k += 0.02) { const q = eye.clone().lerp(p, k); if (q.y < sim.terrain.surfaceAt(q.x, q.z) + 2) return false; } return true; };
 /** From `middle`, the way to the lowest and nearest place that sees each of `things` over the land. */
-const sightOf = (middle, things) => {
-  const hidden = (eye, p) => { for (let k = 0.03; k < 0.97; k += 0.02) { const q = eye.clone().lerp(p, k); if (q.y < sim.terrain.surfaceAt(q.x, q.z) + 2) return true; } return false; };
+const sightOf = (middle, things, clearOf = () => true) => {
   for (const high of [80, 110, 140, 180, 230]) for (let i = 0; i < 16; i++) {
     const way = v(Math.sin((i * Math.PI) / 8) * 160, high, Math.cos((i * Math.PI) / 8) * 160);
-    if ([0.6, 0.75, 0.9].every((k) => things.every((p) => !hidden(middle.clone().addScaledVector(way, k), p.clone().add(v(0, 6, 0)))))) return way;
+    if (clearOf(way) && [0.5, 0.65, 0.75, 0.9].every((k) => things.every((p) => sees(middle.clone().addScaledVector(way, k), p.clone().add(v(0, 6, 0)))))) return way;
   }
   return null;
 };
@@ -45,9 +46,12 @@ const wreckSeen = () => {
   const gun = wreck.guns[0].flight.position;
   ahead = v(gun.x - spot.x, 0, gun.z - spot.z);
   mark = spot.clone().addScaledVector(ahead, 0.5);
-  way = sightOf(mark, [spot, spot.clone().add(ahead)]);
+  // (and not from under where it comes down)
+  const fall = sw.view.satBelow.way.clone().setY(0).normalize();
+  way = sightOf(mark, [spot, spot.clone().add(ahead)], (w) => w.clone().setY(0).normalize().dot(fall) < 0.2);
   return Boolean(way);
 };
+const eased = (u, a, b) => { const k = Math.min(1, Math.max(0, (u - a) / (b - a))); return k * k * (3 - 2 * k); };
 /** `x, y, z` of the satellite over you in space, in its own frame. */
 const by = (x, y, z) => v(x, y, z).applyQuaternion(sat.flight.quaternion).add(sat.flight.position);
 /** `p` lifted `high` over the ground there if it is under that. */
@@ -155,7 +159,8 @@ export const SCENES = {
       say('Its wreck comes down inside the ring, on their guns');
     },
     fly: () => { f.position.copy(base); f.velocity.set(0, 0, 0); },
-    eye: (u) => mark.clone().addScaledVector(way, 0.85 - 0.22 * u),
+    // In on the two of them, the wreck and the gun it takes, as it strikes.
+    eye: (u) => mark.clone().addScaledVector(way, 0.85 - 0.1 * u - 0.25 * eased(u, 0.5, 0.7)),
     at: (u) => mark.clone().add(v(0, 45 - 40 * Math.min(1, u * 1.8), 0)),
   },
 };

@@ -15,7 +15,7 @@ const { clamp } = THREE.MathUtils, UP = new THREE.Vector3(0, 1, 0);
 
 // ---------- what its light is drawn by ----------
 
-const VARYINGS = 'varying vec2 vUv; uniform float uT; uniform float uTime; uniform vec3 uColor;\n';
+const VARYINGS = 'varying vec2 vUv; uniform float uT; uniform float uTime; uniform vec3 uColor; uniform float uThick, uCore;\n';
 const FLAT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 /** What lies on the ground, drawn as if some units nearer to the eye, on the same spot of the picture: what stands in it does not cover it, and your ship does. */
 const GROUND = 'varying vec2 vUv; void main() { vUv = uv; vec3 at = (modelViewMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * vec4(at * max(0.6, 1.0 - 34.0 / length(at)), 1.0); }';
@@ -33,16 +33,17 @@ const DRAWN = {
   head: [FACING, 'float d = length(vUv * 2.0 - 1.0); return (exp(-d * d * 30.0) * 6.0 + exp(-d * 5.0) * 1.1) * smoothstep(1.0, 0.7, d);'],
   beam: [FLAT, 'return 0.7 * uT;'],
   halo: [FLAT, 'return 0.07 * uT;'],
-  flash: [FACING, 'float d = length(vUv * 2.0 - 1.0); return (exp(-d * d * 60.0) * 2.0 + exp(-d * 6.0) * 0.35) * pow(max(1.0 - uT, 0.0), 1.5) * smoothstep(1.0, 0.7, d);'],
-  shock: [GROUND, 'float d = length(vUv * 2.0 - 1.0), r = pow(max(uT, 0.0), 0.55) * 0.92; return (smoothstep(0.09, 0.0, abs(d - r)) + step(d, r) * 0.03) * (1.0 - uT) * 0.7;'],
+  flash: [FACING, 'float d = length(vUv * 2.0 - 1.0); return (exp(-d * d * uCore) * 2.0 + exp(-d * 6.0) * 0.35) * pow(max(1.0 - uT, 0.0), 1.5) * smoothstep(1.0, 0.7, d);'],
+  shock: [GROUND, 'float d = length(vUv * 2.0 - 1.0), r = pow(max(uT, 0.0), 0.55) * 0.92; return (smoothstep(0.09 * uThick, 0.0, abs(d - r)) + step(d, r) * 0.03 * uThick) * (1.0 - uT) * 0.7;'],
 };
 /** The smoke of a hit: puffs that rise one after another, each drawn facing the eye, with no step of its own. */
-const PUFF = `attribute float puff; uniform float uT; varying vec2 vUv; varying float vAge, vN;
+const PUFF = `attribute float puff; uniform float uT, uPuff; varying vec2 vUv; varying float vAge, vN;
 void main() {
   float turn = uT * 0.16 + puff / ${PUFFS}.0; vAge = fract(turn); vN = puff; vUv = uv;
   float up = step(1.0, turn) * step(vAge, uT * 0.16), on = up * (1.0 - smoothstep(${SMOKES - 5}.0, ${SMOKES}.0, uT + vAge * 3.0)); // (none before the hit: each begins as its turn comes)
   vec4 at = modelViewMatrix * vec4(34.0 * vAge * vAge + 3.0 * sin(puff * 2.4), 4.0 + 105.0 * pow(max(vAge, 0.0), 0.8), 3.0 * cos(puff * 2.4), 1.0);
-  at.xy += position.xy * (6.0 + 24.0 * pow(max(vAge, 0.0), 0.7)) * on; gl_Position = projectionMatrix * at;
+  vec4 foot = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); at.xyz = mix(foot.xyz, at.xyz, uPuff);
+  at.xy += position.xy * (6.0 + 24.0 * pow(max(vAge, 0.0), 0.7)) * uPuff * on; gl_Position = projectionMatrix * at;
 }`;
 const PUFF_PAINT = `uniform vec3 uColor, uHot; varying vec2 vUv; varying float vAge, vN;
 void main() { vec2 v = vUv * 2.0 - 1.0; float d = length(v) + 0.16 * sin(v.x * 6.0 + vN) * sin(v.y * 5.0 - vN) + 0.07 * sin(v.x * 13.0); float hot = smoothstep(0.16, 0.0, vAge); gl_FragColor = vec4(mix(uColor * (1.0 + 0.5 * v.y), vec3(2.6, 0.9, 0.2) * uHot, hot), smoothstep(1.0, 0.25, d) * 0.8 * smoothstep(1.0, 0.5, vAge)); }`;
@@ -72,9 +73,9 @@ export function createMarkerMesh(side) {
 }
 
 /**
- * All that under `group`, in the light `color`, its flash `flash` wide and its gun's light `wide`: `sort` 'shell' (a head and its tail, `head` wide) or 'light' (a line, `line` wide). `earth`: how large it lands, `top` how wide the light under the marker begins (1: as wide as the ring) and `veil` how strong that is, `hot` what the fire in its smoke is tinted. `hide()` before each frame's calls; `none` is all of it.
+ * All that under `group`, in the light `color`, its flash `flash` wide and its gun's light `wide`: `sort` 'shell' (a head and its tail, `head` wide) or 'light' (a line, `line` wide). `earth`: how large it lands, `top` how wide the light under the marker begins (1: as wide as the ring) and `veil` how strong that is, `hot` what the fire in its smoke is tinted. `blast` s its flash lasts, `bright` how strong the shot is and `flare` the flash, `core` how tight its heart (less: broader) and `rise` how far over the ground, `thick` how thick the wave over the ground, `puff` how large its smoke. `hide()` before each frame's calls; `none` is all of it.
  */
-export function createFromAbove(group, { color, flash: flashWide, wide, sort, head: headWide = 62, line = 4.5, earth = 1, top = 0.06, veil = 1, hot = 0xffffff }) {
+export function createFromAbove(group, { color, flash: flashWide, wide, sort, head: headWide = 62, line = 4.5, earth = 1, top = 0.06, veil = 1, hot = 0xffffff, blast = BLAST, bright = 1, flare = bright, core = 60, rise = 12 * earth, thick = 1, puff = 1 }) {
   const made = [], quad = new THREE.PlaneGeometry(2, 2), laid = quad.clone().rotateX(-Math.PI / 2), tube = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true).translate(0, 0.5, 0);
   const add = (geometry, material, order) => {
     const m = new THREE.Mesh(geometry, material);
@@ -87,7 +88,7 @@ export function createFromAbove(group, { color, flash: flashWide, wide, sort, he
   };
   const light = (what, geometry, order = 1, across = 1) => {
     const [vertexShader, body] = DRAWN[what], m = add(geometry, new THREE.ShaderMaterial({
-      uniforms: { uT: { value: 0 }, uTime: { value: 0 }, uColor: { value: new THREE.Color(color) }, uWide: { value: 1e-6 } }, vertexShader, fragmentShader: `${VARYINGS}float lit() { ${body} }\nvoid main() { gl_FragColor = vec4(uColor * lit(), 1.0); }`,
+      uniforms: { uT: { value: 0 }, uTime: { value: 0 }, uColor: { value: new THREE.Color(color) }, uWide: { value: 1e-6 }, uThick: { value: thick }, uCore: { value: core } }, vertexShader, fragmentShader: `${VARYINGS}float lit() { ${body} }\nvoid main() { gl_FragColor = vec4(uColor * lit(), 1.0); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     }), order);
     m.userData.wide = across;
@@ -97,6 +98,8 @@ export function createFromAbove(group, { color, flash: flashWide, wide, sort, he
   const cone = light('cone', new THREE.CylinderGeometry(top, 1, 1, 40, 1, true).translate(0, -0.5, 0)), ring = light('ring', laid, 2), shock = light('shock', laid, 2);
   const tail = light('tail', new THREE.CylinderGeometry(1, 0.05, 1, 16, 1, true).translate(0, 0.5, 0).rotateX(Math.PI)), beam = light('beam', tube), halo = light('halo', tube);
   cone.material.uniforms.uColor.value.multiplyScalar(veil);
+  head.name = 'head'; flash.name = 'flash';
+  for (const m of [head, tail, flash]) m.material.uniforms.uColor.value.multiplyScalar(m === flash ? flare : bright);
   beam.material.uniforms.uColor.value.lerp(new THREE.Color(1, 1, 1), 0.4);
   tail.material.uniforms.uColor.value.lerp(new THREE.Color(1, 0.9, 0.7), 0.3);
 
@@ -111,7 +114,7 @@ export function createFromAbove(group, { color, flash: flashWide, wide, sort, he
   for (const name of ['position', 'uv']) puffs.setAttribute(name, quad.getAttribute(name));
   puffs.setAttribute('puff', new THREE.InstancedBufferAttribute(Float32Array.from({ length: PUFFS }, (_, i) => i), 1));
   puffs.instanceCount = PUFFS;
-  const smoke = add(puffs, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uTime: { value: 0 }, uColor: { value: new THREE.Color(0x4a4440) }, uHot: { value: new THREE.Color(hot) } }, vertexShader: PUFF, fragmentShader: PUFF_PAINT, transparent: true, depthWrite: false }), 1);
+  const smoke = add(puffs, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uTime: { value: 0 }, uColor: { value: new THREE.Color(0x4a4440) }, uHot: { value: new THREE.Color(hot) }, uPuff: { value: puff } }, vertexShader: PUFF, fragmentShader: PUFF_PAINT, transparent: true, depthWrite: false }), 1);
 
   const all = [gathers, hole, head, flash, cone, ring, shock, tail, beam, halo, smoke, dirt];
   const way = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3();
@@ -151,7 +154,7 @@ export function createFromAbove(group, { color, flash: flashWide, wide, sort, he
       if (cloud !== null) opened(cloud, end, from);
       if (sort === 'light' && after < BURNS) beams(clamp((BURNS - after) / 0.4, 0, 1), end, from);
       if (hit === null) return;
-      if (after < BLAST) set(flash, after / BLAST).position.copy(end).y += hit === 'dome' ? 0 : 12 * earth;
+      if (after < blast) set(flash, after / blast).position.copy(end).y += hit === 'dome' ? 0 : rise;
       if (hit === 'dome') return;
       if (after < SHOCK) {
         set(shock, after / SHOCK).position.copy(pos).y += 3;

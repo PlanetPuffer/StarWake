@@ -19,18 +19,20 @@ const LOOKS = Object.freeze({
 });
 const SKY_LIGHT = 0.6;            // the sky is drawn at this share of its colours (surface.js)
 const BURNING = 0xffa040;         // …what a navy's burns as it comes down (the Bloom's in its own light)
-const FALLS = Object.freeze({ head: 60, flash: 170, earth: 0.9 }); // its wreck on its way down, burning, and as it strikes
-const LIES = Object.freeze({ wide: 1.55, sunk: 0.12, lean: [0.5, 0.7, 0.42] });  // it lies so many times as wide as it is solid, so much of that under the ground
+/** Its wreck on its way down, burning, and as it strikes, each held to its length `long` (`head` and `flash` out to each side): its flash short and dim, so that it is seen to hit and stay, the wave over the ground thinner. */
+const falls = (long) => ({ head: 0.6 * long, flash: 0.7 * long, earth: 0.9, blast: 0.45, bright: 0.45, flare: 1.2, core: 22, rise: 0.32 * long, thick: 0.45, puff: long / 80 });
+export const LIES = Object.freeze({ wide: 1.55, sunk: 0.12, lean: [0.5, 0.7, 0.42] });  // it lies so many times as wide as it is solid, so much of that under the ground
 const { smoothstep, clamp } = THREE.MathUtils, UP = new THREE.Vector3(0, 1, 0);
 
 /** All of it under `root` for `sim`'s ground; `cruisers` the view's own (cruiser.js), which draw its wreck and the fire of that; `sun` the way to it; `meshOf(ship)` where the actors have a ship. `handle(ev)` its events, `sync(dt, time, eye)` each frame. */
 export function createSatBelowView(sim, root, effects, cruisers, sun, meshOf) {
   const below = sim.satBelow, { plan, wreck } = below, look = LOOKS[below.side], group = new THREE.Group(), way = new THREE.Vector3(), from = new THREE.Vector3(), end = new THREE.Vector3(), ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(sim.player.flight.quaternion);
+  const long = wreck && 2 * LIES.wide * (wreck.radius || WRECK.wide[1]); // as it lies (one that only falls into cloud: as a middling one)
   group.name = 'satellite below';
   root.add(group);
   const round = Math.atan2(ahead.x, ahead.z);
   for (const aside of SEEN.asides) if (way.setFromSphericalCoords(1, Math.PI / 2 - SEEN.high, round + aside).angleTo(sun) > SEEN.clear) break;
-  const lights = createFromAbove(group, { ...look, ...(wreck && { sort: 'shell', ...(below.side !== 'bloom' && { color: BURNING }), ...FALLS }), top: 0.5, veil: 0.6 }), hung = wreck ? null : hang(), marker = wreck ? null : createMarkerMesh(below.side), lies = wreck?.radius ? lay() : null;
+  const lights = createFromAbove(group, { ...look, ...(wreck && { sort: 'shell', ...(below.side !== 'bloom' && { color: BURNING }), ...falls(long) }), top: 0.5, veil: 0.6 }), hung = wreck ? null : hang(), marker = wreck ? null : createMarkerMesh(below.side), lies = wreck?.radius ? lay() : null;
   if (marker) group.add(marker.object);
   let struck = false;
 
@@ -48,7 +50,7 @@ export function createSatBelowView(sim, root, effects, cruisers, sun, meshOf) {
   }
   /** Its wreck, as it lies: not there till it strikes. */
   function lay() {
-    const ship = cruisers.add(plan.design, { position: wreck.at.clone().setY(wreck.at.y - LIES.sunk * wreck.radius), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(...LIES.lean)) }), small = (2 * LIES.wide * wreck.radius) / plan.length;
+    const ship = cruisers.add(plan.design, { position: wreck.at.clone().setY(wreck.at.y - LIES.sunk * wreck.radius), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(...LIES.lean)) }), small = long / plan.length;
     const lost = plan.parts.filter((q, i) => q.vital || q.kind === 'dish' || i % 2);
     for (const p of lost.sort((a, b) => Boolean(b.vital) - Boolean(a.vital))) ship.hurt(p.name); // (the first of what is vital smokes: cruiser.js)
     ship.object.scale.setScalar(UNIT * small);
@@ -63,7 +65,7 @@ export function createSatBelowView(sim, root, effects, cruisers, sun, meshOf) {
     group, hung, lies, way, marker,
     handle(ev) {
       if (ev.type !== 'satBelow') return;
-      if (ev.what === 'struck' && ev.land) effects.explosion(ev.pos, 16);
+      if (ev.what === 'struck' && ev.land) effects.wreckStrike(ev.pos, long, below.side === 'bloom');
       if (ev.what === 'lost' && ev.flying && look.sort === 'shell') effects.explosion(lights.head.position, 5);
     },
     sync(dt, time, eye) {
