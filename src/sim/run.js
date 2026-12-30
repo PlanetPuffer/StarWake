@@ -456,7 +456,7 @@ const ROGUE_MIX = Object.freeze([['dart', 0.3], ['strafer', 0.3], ['gunboat', 0.
 const ROGUE_WEIGHT = 1.25;
 /**
  * So in some of its sectors one wave (the one before a raid's) opens on a whole watch of gunboats, one and then two by two, each from
- * behind a wreck of its own: all of them out in some five seconds. With odds `odds` in the card's first sector, `more` in each after it, up to `most`.
+ * behind a wreck with none of them at it still: all of them out in some six seconds. With odds `odds` in the card's first sector, `more` in each after it, up to `most`.
  */
 export const ROGUE_WATCH = Object.freeze({ guns: 7, odds: 0.3, more: 0.025, most: 0.45 });
 export const watchOdds = (s) => Math.min(ROGUE_WATCH.most, ROGUE_WATCH.odds + ROGUE_WATCH.more * Math.max(0, s - ROGUE_FROM));

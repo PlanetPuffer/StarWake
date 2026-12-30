@@ -333,7 +333,7 @@ export const ROCK_TOUGHNESS = 1.6;
 /** A sector: seconds of quiet on arrival, and between waves. */
 export const ARRIVE_TIME = 3;
 export const BREATHER = 4;
-const BEHIND_LEAST = 300, BEHIND_MOST = 900, BEHIND_OF = 5; // in the rogues' space a group comes from behind a great piece so far from you, one of the nearest few (see findBehind)
+const BEHIND_LEAST = 300, BEHIND_MOST = 900, BEHIND_OF = 5, BEHIND_APART = 40; // in the rogues' space a group comes from behind a great piece so far from you, one of the nearest few with no ship still so near the spot (see findBehind)
 const GROUP_GAP = [1, 2];          // a wave's groups come this far apart (seconds)…
 /** …and while a relay (any role that `calls`) stands: the breather passes in this long, groups come this far apart… */
 export const RELAY_BREATHER = 1.5;
@@ -362,7 +362,7 @@ export const POINTS = Object.freeze({
   dart: 100, strafer: 150, grazer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, warden: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
   carrier: 2000, droneswarm: 0, commanddrone: 800, flagdrone: 1600, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, devilfish: 3000, rayhorn: 200, raywing: 200, raytail: 200, greatgate: 4000, gatebow: 250, gategun: 200, gatehood: 100, gatehorn: 250, gatepetal: 50, gateeye: 0, gateheart: 0,
-  generator: 300, airfield: 300, reactor: 1800, flak: 250, hive: 350, // (a yard's reactor, one of two or three, pays for its guns too, which die with it unpaid, so that the shore pays what another ground does)
+  generator: 300, airfield: 300, reactor: 1800, flak: 250, hive: 350, // (a yard's reactor, one of two or three, pays for its guns too, most of which die with it unpaid, so that the shore pays what another ground does)
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, fieldgun: 275, repairrig: 300, smokegun: 275,
@@ -5809,7 +5809,7 @@ export function createSim({
       const mid = new Vector3(...p.pos), open = /slice|cage/.test(p.name), way = open ? new Vector3(0, 0, 1).applyQuaternion(_q.fromArray(p.turn)) : mid.clone().sub(you).normalize();
       if (open && way.dot(_v.copy(mid).sub(you)) < 0) way.negate();
       const position = mid.clone().addScaledVector(way, p.name === 'half' ? 190 : p.reach + 25), far = position.distanceTo(you);
-      if (far < BEHIND_LEAST || far > BEHIND_MOST || !isClearSpawn(position)) continue;
+      if (far < BEHIND_LEAST || far > BEHIND_MOST || !isClearSpawn(position) || sim.enemies.some((e) => e.alive && e.flight.position.distanceTo(position) < BEHIND_APART)) continue;
       found.push({ position, far, quaternion: lookRotation(position, open ? mid : you, new Quaternion()) });
     }
     return found.length ? rng.pick(found.sort((a, b) => a.far - b.far).slice(0, BEHIND_OF)) : null;
@@ -12107,7 +12107,7 @@ export function createSim({
     }
     if (next.watch && group.length > 0 && !sim.said.includes('watch')) {
       sim.said.push('watch');
-      saySpace('Every gunboat they have is coming, from the wrecks all round.');
+      saySpace('A pack of gunboats is coming, from the wrecks all round.');
     }
     if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: Math.round(ROGUE_BOUNTY.reaver * onTheirGround(group[0])), ...(next.huntsFor && { hunts: true }) });
     if (lead) emit({ type: 'eliteArrive', role: next.role });

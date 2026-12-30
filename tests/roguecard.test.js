@@ -256,7 +256,8 @@ test('a watch comes out of the wrecks with nobody stirring a crew, all of it up 
     for (let t = 0; t < 14; t += DT) {
       sim.step(DT, controls(sim));
       said.push(...sim.drainEvents().filter((e) => e.type === 'callout' && /gunboat/.test(e.text ?? '')));
-      const guns = sim.enemies.filter((e) => e.alive && e.role === 'gunboat').length;
+      const near = sim.enemies.filter((e) => e.alive && e.role === 'gunboat'), guns = near.length;
+      if (guns > up) assert.ok(near.every((a) => near.every((b) => a === b || a.flight.position.distanceTo(b.flight.position) > a.radius + b.radius)), 'none put into another');
       if (guns) first ??= t;
       up = Math.max(up, guns);
       if (up >= ROGUE_WATCH.guns) { assert.ok(t - first < 8, `${(t - first).toFixed(1)} s`); break; }

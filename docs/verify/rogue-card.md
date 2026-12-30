@@ -9,6 +9,6 @@ In the dock, launch, and play to sector 5 or later, or press N in flight a few t
 - [ ] The comms: a line as you come in, one as you near a gang, one when you stir it, one as you come over the shore. None of them in the middle of the screen.
 - [ ] Taken just after a planet it is the space alone: four waves, then the boss.
 - [ ] A boss among the wrecks: does each fly there without hanging on one? Any of the usual ones may come till the prison barge does.
-- [ ] In some of them the comms say "Every gunboat they have is coming, from the wrecks all round.": seven come out within five seconds, over the shore in the first wave, in the space alone in the second. Is it a fight you can win by drawing off while your shield fills, and does the warning come in time? (Three in ten have it at sector 5, nearly half from 11: `starwake.warpToRoute()` again for another.)
+- [ ] In some of them the comms say "A pack of gunboats is coming, from the wrecks all round.": seven come out within some six seconds, over the shore in the first wave, in the space alone in the second. Is it a fight you can win by drawing off while your shield fills, and does the warning come in time? (Three in ten have it at sector 5, nearly half from 11: `starwake.warpToRoute()` again for another.)
 - [ ] A rogue of its waves pays a bounty of 4, a Reaver 72, where elsewhere it is 8 and 160: is "A bounty on every rogue" still the right line on the card?
 - [ ] Does it feel a little harder than an ordinary sector, and worth it?
