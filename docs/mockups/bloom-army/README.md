@@ -3,11 +3,17 @@
 Mockups only: nothing here is in the game. The Bloom's creatures are an old ship's repair drones gone wild, so each is shell and
 bone grown over a machine, whose joints, pistons and engines show at the seams.
 
-- **The latest round is in `FLYERS.md`: the flyers at half the size, and the basic soldier, the bell, in three ways of standing.**
-- **The bulwark, the digger and the sky guard drawn again as the bell's family** (`units.js`, `units-sheet.js`, `units-sheet.jpg`), stills only, two takes of each, rough; nothing chosen by the owner yet. All stand on
-  the bell's skirt of plates, without its barbs, which read as arms. Bulwark: 1, great plates on a curve carried ahead (our pick); 2, a bell turned mouth up; six flares under three plates that lift. Digger: the drill
-  is the body, stands up like a spire and tips over to drill; 1, one shell wound to a point (our pick); 2, three blades wound shut. Sky guard: 1, a bell on its side that fires from its mouth (our pick); 2, a bell split open,
-  its gun in the gap. The bell is 6 high, they 7 to 9, a navy's tank 9 without its mast. Watch for in any redraw: flat tops on the bulwark's plates read as a tank, a ragged mouth on the guard as a shaggy beast, a short wide one as a helmet.
+- `FLYERS.md`: an earlier round, the flyers at half the size, and the basic soldier, the bell, in three ways of standing.
+- **The ground units and the flyers after the owner's notes of 30 December** (`units-sheet-2.jpg`; `units.js`, `small-flyers.js`), stills only, nothing chosen yet. The runner is gone: the soldier does its job. Beside a navy's tank,
+  9 high with its mast and 18 long:
+  - The soldier: the bell without its skirt, hung on its own light. 1, on one deep keel; 2, a bare heart in a broken ring (our pick). Some 7 high with the air under it.
+  - The sky guard: 'A sky guard' of `otherworld.js` (`ground-sheet-a.jpg`), unchanged, at 0.7 of the size it had there.
+  - The bulwark: two great slabs ahead either side of a lit cleft, a low back behind, open, six flares in it under two lids. 1, on four thick limbs; 2, hung low (our pick).
+  - The digger. 1, a ring of five lapped blades that turns round a hot heart (our pick); 2, three slabs on one hinge: shut, a boulder; open, a hand laid on the wall.
+  - The flyers: 11.4 to 11.7 long, 1.2 times a navy's gunboat, which is 9.4 long as the game draws it (`FLYERS.md` first said 16, which was wrong, so those there are over three times a gunboat).
+  - To draw it: `npm run round -- docs/mockups/bloom-army/small-flyers-sheet.js docs/mockups/bloom-army` (its foot, in space), then `units-sheet-2.js` the same way. `units-try.js`: each from three sides, and what `modelcheck --from` reads.
+  - Watch for in any redraw: rounded plates or a pointed middle one on the bulwark read as a tortoise or a finned beast, narrow ones as fingers; loose pieces close in under a floating thing read as its feet; three plates folded under the bell as a robot's legs; one round hole in the front of the shut digger as a helmet.
+- `units-sheet.jpg`: the round before (the bulwark, digger and sky guard on the bell's skirt), turned down. Its source is in commit fbce20170.
 - **How the pods arrive, a rough round:** the Bloom's cruiser, the Crescent, carries eight on the inner shoulders of its horns (`crescent-sheet.js`, `crescent-sheet.jpg`: seated, or hung in its open middle, which stands in
   the way of its beams and of what it hauls). The film is in three parts, for a round has one place: `crescent-space.js`, `crescent-ground.js`, `crescent-front.js`, each with `npm run round -- <it> <out> --film`, joined
   with ffmpeg's concat, then `crescent-sound.mjs <joined.mp4> <out.mp4>`. `crescent-pods.js` holds the seats, the letting go, the planet and the ship as the ground sees it.

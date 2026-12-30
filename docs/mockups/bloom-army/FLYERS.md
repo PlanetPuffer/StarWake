@@ -1,9 +1,9 @@
 # The Bloom's flyers and its basic soldier, third round (December 2026)
 
-Mockups only. The owner, 29 December: "The three bloom airship look way too big. Tone them down a bit." "Make the gunner shoot more relentless. Striker blast is
+Mockups only. **The flyers were redrawn smaller after this: see `units-sheet-2.jpg` in `README.md`.** The owner, 29 December: "The three bloom airship look way too big. Tone them down a bit." "Make the gunner shoot more relentless. Striker blast is
 proximity too." "I like the bell but I don't like the sac look on it. I don't want this unit to be a biped."
 
-**The flyers** (`sky.js`, `flyers-sheet.js`): half as large, 30 to 37 long where a navy gunboat is 16 (`FIT`). Redrawn for it: fewer and thicker plates, fewer and stouter
+**The flyers** (`sky.js`, `flyers-sheet.js`): half as large, 30 to 37 long (`FIT`) where a navy gunboat is 9.4, not the 16 first written here. Redrawn for it: fewer and thicker plates, fewer and stouter
 hooks, stubbier guns, a cowl behind each eye. 10,700 to 12,400 triangles each. `flyers-before.jpg` is the second round's three at the same scale (`sky.js` in commit 12967598e).
 
 - The gunner's fire (`battery` in `flight.js`): three twin guns in turn, each a run of 0.85 s at fifteen shots a second, the next begun before the last is done, a breath of 0.2 s

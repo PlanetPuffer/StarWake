@@ -122,7 +122,7 @@ function fourPose(st) {
 
 // ---------- 3. on its own skirt: four great walls of plate, front with back and side with side; the bore looks out of the lit slit round it ----------
 const C = { rim: [2.8, 5.0], line: [[2.8, 5.15], [2.55, 5.6], [2.3, 6.0], [1.95, 6.6]], n: 5, stride: 4.0, duty: 0.6, lift: 0.7, top: 3.2 };
-const skirt = {
+export const skirt = {
   body(s) { rim(s, 3.62, 4.2, { barbs: [1.2, 2.5, -2.5, -1.2], band: 0.8 }); },
   post(s) { turned(s, [[1.9, 1.6], [2.35, 2.2], [2.2, 2.9], [2.66, 3.0], [2.5, 4.45]], { n: 12, paint: [PLUM, LIGHT, DARK, LIGHT] }); turned(s, [[0.05, 1.7], [1.9, 1.6]], { paint: LIGHT, n: 10 }); }, // what the walls hang on, lit in the slit between them and the bell
   core: (s) => turned(s, [[2.3, 4.9], [1.6, 6.5]], { n: 10, paint: LIGHT }),
