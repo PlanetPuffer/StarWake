@@ -69,7 +69,7 @@ function isAct(ev, own) {
   return ev.owner === 'enemy' && Boolean(at) && own.some((e) => e.flight.position.distanceTo(at) < e.radius + SOURCE_NEAR);
 }
 /** The encounters with no weapon: their act is to be hit (a 'hit' on them, or hp lost). */
-const UNARMED = new Set(['generator', 'radar', 'relay', 'mast', 'silo', 'truck', 'railcar', 'crawler', 'burner', 'waybuoy', 'balloon', ...Object.keys(WAR_UNITS)]); // a convoy's vehicles: their gun rides apart; an army's stand there with no army to fire for
+const UNARMED = new Set(['generator', 'reactor', 'radar', 'relay', 'mast', 'silo', 'truck', 'railcar', 'crawler', 'burner', 'waybuoy', 'balloon', ...Object.keys(WAR_UNITS)]); // a convoy's vehicles: their gun rides apart; an army's stand there with no army to fire for
 /**
  * The encounters whose act is to die: a rammer's blast, spores popping or withering, a row going up, a derelict
  * cracking, a rider consumed as the ship it holds becomes the Bloom's.
