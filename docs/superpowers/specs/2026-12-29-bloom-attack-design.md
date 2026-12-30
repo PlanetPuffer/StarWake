@@ -279,12 +279,26 @@ Its own flyers over the ground, the raid in space (`sim/spacepods.js`), both tun
 
 **Rulings, and what differs from the above**
 
+- A pod shot apart has its own small burst (`effects.podBurst`), never wider than half again its length: the soldiers' burst made large hid the pod breaking.
 - Over the ground: skimmers in shoals of 2 to 5, leeches, needlefins, veilwings and barbshells, the striker, the gunner, the shutter from 6 (`baseroster.js` `BLOOM_FLIES`), a lot every 12 to 16 s, all through the raid. With each wave a striker or a gunner goes for the guns and buildings, never first for the tower.
 - `BELL_FIRE` is 2.6 of harm, not 2.4.
 - In space the pods come over a broad front, high and low, 26 s each; one is half as tough as over the ground, for few guns but yours are there. Its raiders are a navy's in number, a skimmer counted as half; a third of them are your rival's ships fused.
 - No group goes for an outpost, on the ground either: half its attacks were to send one, as a navy's do. Left for `bloom-comes`.
 - The comms say `A POD GOT DOWN TO CAIRN`, not `A POD IS DOWN`: that read as the line for one you shot.
 - The usual base alone stops about one pod in ten, not one in six.
+
+**Over the ground, beside a navy's** (usual base unless said, sectors 5 / 8 / 12; `basefight.mjs --by bloom --sizes raid`, 48 fights a cell for a pilot, 24 for nobody; won, and in how long)
+
+| | The Bloom | A navy |
+|---|---|---|
+| weak pilot | 85 / 88 / 100% in 142 / 154 / 123 s | 90 / 88 / 92% in 114 / 191 / 168 s |
+| average pilot | 100 / 98 / 98% in 100 / 109 / 91 s | 100 / 100 / 98% in 83 / 146 / 144 s |
+| nobody, usual base: the base falls | 96 / 100 / 67% | 100% |
+| nobody, full base: wins | 100 / 100 / 96% in 103 / 134 / 182 s | 100% in 166 / 234 / 245 s |
+
+Sector 12 is still a little easy: it is tuned when the attack goes into runs (`bloom-comes`).
+
+**The first guns, by ship** (good hands, sector 5, all eleven ships, 8 fights each): 80% against the Bloom, 84% against a navy. Pulse does worst of the three against it, 73% against a navy's 86; scatter 81 against 82, rail 86 against 83.
 
 **In space, beside a navy's** (usual base, sectors 5 / 8 / 12, 24 fights each; `basefight.mjs --kind space`; won, and in how long)
 

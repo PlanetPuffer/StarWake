@@ -2,7 +2,7 @@
 // they throw up and their jaws falling open; the soldiers that hang over the ground, top and ring apart; and how each is
 // lost. All of one body are one draw (gen/shipkit/bloomarmy.js), each with its own light (shellcoat.js `herd`). It all stands in the view from the first.
 import * as THREE from 'three';
-import { ARMY, ARMY_SHELL, POD_JAWS, jawAt } from '../gen/shipkit/bloomarmy.js';
+import { ARMY, ARMY_SHELL, POD_JAWS, POD_LONG, jawAt } from '../gen/shipkit/bloomarmy.js';
 import { createKit } from '../gen/shipkit/kit.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { BLOOM_PAINT } from '../gen/palettes.js';
@@ -146,7 +146,7 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
       const a = (i / POD_JAWS) * 2 * PI + 0.6 * rand(i, k.n), out = i === POD_JAWS ? 2 : 13 + 12 * rand(i, 3), up = 9 + 12 * rand(i, 4);
       return { p: at.clone(), v: new THREE.Vector3(sin(a) * out, up, -cos(a) * out).addScaledVector(k.from, -on), q: st.q.clone(), spin: new THREE.Vector3(rand(i, 6) - 0.5, rand(i, 7) - 0.5, rand(i, 8) - 0.5).multiplyScalar(5), lies: false };
     });
-    effects.sapBurst(at, 5);
+    effects.podBurst(at, POD_LONG);
   }
   const Q = new THREE.Quaternion();
   function stepBits(st, dt) {

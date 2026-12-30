@@ -2332,6 +2332,7 @@ it), and add new deferred findings here in the PR that defers them.
 - The usual base alone stops about 1 pod in 10; the spec says 1 in 6. Few of its guns can hit a thing that falls for five seconds.
 - Your satellite's great gun over the ground says `A VEHICLE` of a soldier too: words for the PR `bloom-comes`.
 - `POD DOWN` (you shot one) and `A POD GOT DOWN TO CAIRN` (one is through) are near each other in the comms: look at them with the rest of the words.
+- Sector 12 is still a little easy against the Bloom's raid: tune it when the attack goes into runs (`bloom-comes`).
 
 ## Bloom flyers (#722)
 

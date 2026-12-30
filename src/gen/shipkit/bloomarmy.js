@@ -99,6 +99,7 @@ const N = 5, POD = 0.72;             // its jaws; the drawing's units to the wor
 const LINE = [[6.2, 0], [8.0, 4.6], [8.2, 10], [6.4, 16.4], [3.2, 22], [0.35, 26]], HALF = [0.52, 0.56, 0.57, 0.56, 0.48, 0.12], out = (v, q = 0) => { const [r, y] = along(LINE, v); return [r + q, y]; };
 /** How far (radians) a jaw falls to lie on the ground, about `POD_HINGE`: so far out and so far over the pod's middle. */
 export const POD_OPEN = 1.4;
+export const POD_LONG = 26 * POD;   // nose to hinge, shut: its burst is measured by it
 export const POD_JAWS = N, POD_HINGE = Object.freeze({ out: 6.2 * POD, up: 0.4 * POD - 6.5 });
 const podUnits = (draw) => inUnits(POD, 6.5 / POD, ARMY_SHELL.pod, draw);
 /** Its blunt end and the horns it holds the ground by, and the light it stands about. */
