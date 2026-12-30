@@ -1,15 +1,15 @@
 # The rogues' sector: their littered space, and the Breaking Shore under it
 
-**First draft, 29 December 2026.** *(Owner)* marks the owner's word, *(Proposal)* what they have not answered yet, *(Open)* a question for them. Every figure is a first one, to be measured in its PR.
+**29 December 2026; the owner answered its three questions that evening.** *(Owner)* marks the owner's word, *(Proposal)* what they have not spoken to, *(Open)* a question for them. Every figure is a first one, to be measured in its PR.
 Pictures and their models: `docs/mockups/rogue-space/` (`rogue-space.jpg`, `breaking-shore.jpg`; `run.mjs` draws, films and times them).
 
 The owner's words, in order: "The space should just be littered space. I don't want you to construct a town out of it?" "I like the planet. I don't like how it's all so gloomy. / Same for the sector, too yellowy gloomy. I like thin and your idea of rogues working on things as well as a couple thick pieces." "Breaking shore - option C. / Rogue space B - fill it up more without being messy." Of space in general: "Can we reduce the rock pebble effect a bit? It now looks too messy in space."
 
 **In short.** A sector the rogues hold: big ships come apart, adrift over a blue world, with the gangs at work on them; below, a shore where ships are run aground and cut up, at sunrise. You may take it or pass it on the route. The prison barge is its boss.
 
-## 1. How it comes into a run *(Proposal, told to the owner, not answered)*
+## 1. How it comes into a run
 
-- **A route card, "Rogue space", from sector 4.** You may take it or pass it: another way on is always dealt beside it. At most once a run; first odds one route in four.
+- **A route card, "Rogue space", from sector 5** *(Owner: "Yes to sector 5 onward")*. You may take it or pass it *(Owner)*: another way on is always dealt beside it. At most once a run; first odds one route in four.
 - Of its three layers one is the space, one the shore, one the boss; space only when the run has had its planet.
 - It pays as open space does: every rogue carries its bounty (`ROGUE_BOUNTY`), the gangs' ships too, and what they were hauling.
 - **The prison barge is its boss.** It gets a spec of its own; here it is only named.
@@ -18,7 +18,7 @@ The owner's words, in order: "The space should just be littered space. I don't w
 ## 2. The space
 
 - *(Owner)* Littered space, no town. Sky B, over the shore's own world. Fuller, not messy. Thin, with a couple of thick places. Not gloomy, not yellow.
-- **How it stays tidy** *(Proposal: "2, clearly fuller" on the sheet)*: no piece lies alone. Every great piece is part of one ship come apart: its bow, rings, frames and engines in line, a little out of true, in that ship's one paint. Four such ships, one great wreck half stripped, six whole hulks far off and pale. Small scrap only at a fresh cut, at most five pieces to one. No pebbles, no even sprinkle.
+- **How it stays tidy** *(Owner: "Yes for fully space", to "2, clearly fuller" on the sheet)*: no piece lies alone. Every great piece is part of one ship come apart: its bow, rings, frames and engines in line, a little out of true, in that ship's one paint. Four such ships, one great wreck half stripped, six whole hulks far off and pale. Small scrap only at a fresh cut, at most five pieces to one. No pebbles, no even sprinkle.
 - **Lanes:** at least 250 open between one ship's line and the next, and one lane right through from where you come in. *(Ruling)* The generator lays the lanes first, then the ships beside them, and throws away a layout whose lanes are not clear.
 - **Two thick places,** each a ship whose rings stand close enough to fly through (54 clear either side of the middle).
 - Each sector draws its own: which ships, where, their paints, where the gangs are.
@@ -37,7 +37,9 @@ The owner's words, in order: "The space should just be littered space. I don't w
 - They fight the whole squadron: small guns at whoever is near or hurting them, the player first; what is big says whom it is meant for.
 - **Any order, any weapon, any ship can win.** Going round the thick places is always open.
 
-## 5. The gangs, and what they do when shot at *(Proposal)*
+## 5. The gangs, and what they do when shot at
+
+*(Owner: "Sure work crew leave alone.")* Left in peace they leave you in peace. What each does once stirred is a proposal.
 
 | Who | At work | When you shoot at one, or come within 120 |
 |---|---|---|
@@ -77,7 +79,4 @@ The owner's words, in order: "The space should just be littered space. I don't w
 
 ## 9. Open with the owner
 
-1. Is a card you may take or pass, from about sector 4, right? *(My pick: yes.)*
-2. The space at 2, clearly fuller, or 1? *(My pick: 2.)*
-3. May gangs be left in peace, as here, or should they count toward clearing the sector? *(My pick: left in peace.)*
-4. Does the shore have a night as well? *(My pick: sunrise always, at first.)*
+1. Does the shore have a night as well? *(My pick: sunrise always, at first.)*
