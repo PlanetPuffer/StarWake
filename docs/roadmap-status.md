@@ -76,6 +76,7 @@ Check `gh pr list` and the branches first: these move fast.
 | Branch / PR | What | State |
 |---|---|---|
 | `crescent-pods` | the Crescent with eight pods in its seats, the Bloom's assault and siege in space, behind a debug key (`bloom-attack` PR 4); then the same on the ground alone, the ship in the sky | built in PR #731 |
+| `bloom-both` | the Bloom's assault and siege above and below at once, behind a debug key (`bloom-attack` PR 5) | built in PR #733 |
 | `rogue-card`, #728 | rogue space on the route from sector 5, once a run: its card, the sector whole, its words, pay and difficulty measured (`rogue-sector` PR 4) | built; being tested on its way in |
 
 ## Next

@@ -57,7 +57,7 @@ import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
-import { POD_TIME } from './sim/basepods.js';
+import { POD_TIME } from './sim/podtime.js';
 import { GARAGE_SALE, HEAVY, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { begunAt, knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
@@ -687,7 +687,7 @@ function route(ev, cleared, arrivals) {
     case 'starwakeClamp': if (ev.what === 'reaches') audio.boostTell(ev.lasts, heard(ev.pos, FULL)); else if (ev.what === 'holds') audio.hitYou(true); break;
     case 'starwakeCloak': if (ev.on) audio.cloak(); else audio.uncloak(); break;
     case 'holdPost': audio.bowDraw(heard(ev.pos, FULL)); break; // his blades open to a star
-    case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
+    case 'capitalJumpOut': case 'crescentLeaves': audio.departure('capital', heard(ev.pos, FULL)); break;
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
     case 'orderRefunded': run = pay(run, -ev.amount); break; // ships that never left the bay (see bayorders.js)
@@ -789,7 +789,7 @@ function route(ev, cleared, arrivals) {
       if ((ev.leads || ev.errand || ev.type === 'lampTurns') && ev.mate === undefined) audio.tell(ev.time, heard(ev.pos, FULL));
       break;
     case 'shotSpoiled': if (ev.leads) audio.explosion(4, heard(ev.pos)); break;
-    case 'crescentIn': audio.crescentCalls(heard(ev.pos, FULL)); break;
+    case 'crescentIn': if (!ev.again) audio.crescentCalls(heard(ev.pos, FULL)); break;
     case 'crescentTurns': audio.crescentTurns(heard(ev.pos, ev.mate === undefined && !ev.sat ? TELL : undefined)); break;
     case 'crescentWinds': audio.crescentWinds(heard(ev.pos, ev.mate === undefined && !ev.sat ? TELL : undefined)); break;
     case 'crescentCharges': audio.crescentCharges(heard(ev.pos, TELL)); break;
@@ -1921,7 +1921,6 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
   dropCrossing();
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
-  if (by === 'bloom' && kind === 'both') kind = 'ground'; // (its attack in both places at once is not built)
   const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;
   const own = runShip(run);
@@ -2213,10 +2212,11 @@ function debugSatellite(sat = SATS[(SATS.findIndex((s) => s?.level === debugSat?
   hud.debug(sat ? `SATELLITE ${ROMAN[sat.level]}${sat.broken ? ' BROKEN' : ''}` : 'NO SATELLITE');
 }
 
-/** The Bloom's attack on your base: a raid on its ground, or in the `kind` 'space' over it; pressed again there, the next size of it. */
+/** The Bloom's attack on your base: a raid on its ground, or in the `kind` 'space' over it; pressed again there, the next size of it, and after those on the ground alone the two fought above as well. */
 function debugBloomAttack(kind = 'ground') {
-  const fight = sim.baseFight, now = fight?.by === 'bloom' && Boolean(fight.inSpace) === (kind === 'space') ? fight.size : null, sizes = ['raid', 'assault', 'siege'];
-  debugBaseFight('fight', 'bloom', now ? sizes[(sizes.indexOf(now) + 1) % 3] : 'raid', null, kind);
+  const fight = sim.baseFight, all = [['raid', kind], ['assault', kind], ['siege', kind], ...(kind === 'ground' ? [['assault', 'both'], ['siege', 'both']] : [])], is = fight?.handBack ? 'both' : fight?.inSpace ? 'space' : 'ground';
+  const at = fight?.by === 'bloom' ? all.findIndex(([size, where]) => size === fight.size && where === is) : -1, [size, where] = all[(at + 1) % all.length];
+  debugBaseFight('fight', 'bloom', size, null, where);
 }
 
 function debugInvincible() {

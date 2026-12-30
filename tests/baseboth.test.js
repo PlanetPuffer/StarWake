@@ -607,6 +607,8 @@ test('the comms say what goes on in the place you left, and nothing twice of a c
   assert.equal(crossedTo({ to: 'ground', shots: 0 }), 'THE SKY IS CLEAR OF THEIR CRUISER');
   assert.equal(said({ type: 'squadAlone', stopped: true }), 'GROUND: A SQUAD IS STOPPED AT THE WALL');
   assert.equal(said({ type: 'squadAlone', stopped: false, tower: 62 }), 'GROUND: A SQUAD GOT IN · TOWER AT 62%');
+  assert.equal(said({ type: 'squadAlone', pack: true, stopped: false }), 'GROUND: A PACK IS HITTING THE TOWER');
+  assert.equal(said({ type: 'squadAlone', pack: true, stopped: true, tower: 62 }), 'GROUND: A PACK IS BEATEN · TOWER AT 62%');
   assert.equal(said({ type: 'baseSpared', how: 'dome', design: 'vigil' }), 'GROUND: THE DOME TOOK THE SHOT');
   assert.equal(said({ type: 'baseSpared', how: 'stopped', design: 'vigil' }), "GROUND: CAIRN'S GUNS STOPPED THE SHOT");
   assert.equal(messageFor({ type: 'cruiserIn', design: 'vigil', errand: true, again: true }, null), null);

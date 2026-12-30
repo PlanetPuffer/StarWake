@@ -27,6 +27,8 @@ const BLOOM_FLIES = Object.freeze([['skimmer', 0.3], ['leech', 0.12], ['needlefi
 const BLOOM_RAIDS = Object.freeze({ groups: () => 1, roles: Object.freeze(['striker', 'gunner']), jobs: Object.freeze(['gun', 'building']) });
 /** …and how long from one lot of them till the next (s): most of a raid's strength flies. */
 export const BLOOM_EVERY = Object.freeze([12, 16]);
+/** …in an attack fought above too: there the next wave comes by the clock, with no long breath between two in which none fly, so that at a raid's pace you had them on you all through, and never got to the soldiers. */
+export const BOTH_EVERY = Object.freeze([26, 36]);
 /** How many of them come together: its skimmers by the shoal, of any size. */
 const BLOOM_LOT = Object.freeze({ skimmer: (rng) => rng.int(...SKIMMER_SHOAL), needlefin: () => SHOAL_SIZE });
 /** A needlefin is a third of a flier, as everywhere (world.js FINS_PER_SLOT), in the room there is over your base. */
@@ -88,10 +90,10 @@ export function asEscort(e, power) {
 /**
  * Whose ships come over your base in `by`'s attack at `sector`: the `mix` they are drawn from, whether some fly beside what is landed (`escorts`), and, where they are not as a navy's (null): the raids at the base itself (`raids`), how many come together (`lots`), how often (`every`).
  */
-export function fliersOf(by, sector) {
+export function fliersOf(by, sector, both = false) {
   if (by !== 'bloom') return { mix: roleMix(sector, null, 1, { [by]: 1 }), escorts: true, raids: null, lots: null, every: null };
   const come = BLOOM_FLIES.filter(([, , from = 0]) => sector >= from), all = come.reduce((n, [, p]) => n + p, 0);
-  return { mix: come.map(([role, p]) => [role, p / all]), escorts: false, raids: BLOOM_RAIDS, lots: BLOOM_LOT, every: BLOOM_EVERY };
+  return { mix: come.map(([role, p]) => [role, p / all]), escorts: false, raids: BLOOM_RAIDS, lots: BLOOM_LOT, every: both ? BOTH_EVERY : BLOOM_EVERY };
 }
 
 /** How much of what the Bloom flies against you in space is a navy's ships it has fused with, the rest its own. */
