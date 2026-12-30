@@ -5,10 +5,11 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { LANDINGS, OUTPOSTS } from '../gen/baseplan.js';
 import { seedFor } from '../gen/scene.js';
-import { DEFENCES, HEAVY, SCHOOL, breakAt, keysOf, levelOf, levelStands, onDuty, placeOf, postKey, postLeft, standingOf, thingAt } from './base.js';
+import { DEFENCES, SCHOOL, breakAt, garageBegins, garageKept, garageLine, keysOf, levelOf, levelStands, onDuty, placeOf, postKey, postLeft, standingOf, thingAt } from './base.js';
 import { UP_MOST } from './baseships.js';
 import { battlePay } from './bosspay.js';
 import { CAPITALS } from './capitalraid.js';
+import { afterSquads, vehiclesGuard } from './garagealone.js';
 
 /** An attack comes from this sector of a run on, for what was done from sector HURT_FROM on. */
 export const ATTACK_FROM = 5, HURT_FROM = 3;
@@ -207,8 +208,8 @@ export function guardOf(base, duty = onDuty(base)) {
   return guns * SCHOOL[levelOf(base, 'gunnery')] + rest;
 }
 
-/** What the Garage's vehicles of `line` (base.js garageLine) stand for as guards, as its guns do in guardOf, those that `kept` (its record) has living. */
-export const vehiclesGuard = (line, kept) => kept.cars.reduce((n, { i, hull, shut }) => n + (hull > 0 && !shut ? (HEAVY.includes(line[i].id) ? 2 : 1) * BY_LEVEL[line[i].level] : 0), 0);
+/** …and what guards its ground, where the Garage's vehicles fight too: those that stand ready, or in an attack that has begun those its record `kept` has living, wherever they are when the Garage breaks. In space they have no part. */
+export const groundGuard = (base, duty = onDuty(base), kept = garageBegins(base)) => guardOf(base, duty) + vehiclesGuard(garageLine(base), kept);
 
 /** How many things an attack of `force` breaks of what `guard` stands against, its fraction the chance of one more. */
 export const breaks = (force, guard) => (force > 0 ? (force * force) / (force + 1.5 * guard) : 0);
@@ -251,8 +252,9 @@ export function satBreaks(base, keys, { kind, size, seed }) {
   return last < 0 ? keys : keys.with(last, 'sat');
 }
 
-/** `fight` skipped: `base` holds it off alone, its tower never falling: `{ by, fell, broken (how many things), base }`, the same every time. */
-export function settleAlone(base, { by, force, seed, posts, kind, size }) {
-  const keys = satBreaks(base, drawBroken(base, breaks(force, guardOf(base)), createRng(seed).fork('alone'), undefined, postLost(base, postFor(base, posts), seed)), { kind, size, seed });
-  return { by, fell: false, broken: keys.length, base: keys.reduce(breakAt, base) };
+/** `fight` skipped: `base` holds it off alone, its tower never falling: `{ by, fell, broken (how many things), base }`, the same every time. Its Garage's vehicles meet every squad of it. */
+export function settleAlone(base, { by, force, seed, posts, kind, size, drops: squads = 0 }) {
+  const guard = kind === 'space' ? guardOf(base) : groundGuard(base), cars = kind === 'space' ? null : afterSquads(garageBegins(base), garageLine(base), createRng(seed).fork('garage alone'), squads, true);
+  const keys = satBreaks(base, drawBroken(base, breaks(force, guard), createRng(seed).fork('alone'), undefined, postLost(base, postFor(base, posts), seed)), { kind, size, seed });
+  return { by, fell: false, broken: keys.length, base: garageKept(keys.reduce(breakAt, base), cars) };
 }

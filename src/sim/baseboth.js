@@ -7,12 +7,12 @@ import { createRng } from '../core/rng.js';
 import { wayNumber } from '../gen/baseplan.js';
 import { GARAGE } from '../gen/garageplan.js';
 import { breakAt, fall, garageBegins, garageKept, garageLine, levelStands, onDuty } from './base.js';
-import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOrder, postFor, postLost, satBreaks, vehiclesGuard, wavesOf } from './baseattack.js';
+import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, groundGuard, guardOf, landingOrder, postFor, postLost, satBreaks, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, FLIES } from './cruiserabove.js';
 import { BASE_REPAIR, REPAIR } from './groundcrew.js';
 import { BURNS, LEGS } from './stalkers.js';
-import { BAY, mendsBy } from './garagefight.js';
+import { afterSquads, meetSquad } from './garagealone.js';
 import { STOP_DOWN, recover } from './stops.js';
 import { sharesOf } from './baseships.js';
 import { satBegins } from './satellite.js';
@@ -39,7 +39,7 @@ export const FOLLOWS = 6;
  * A squad left to the base: s from its dropship's coming through till it drives, and then till the base has settled it. Till then it takes so much of the tower: `most` of it with nothing in its way, and the less the more stands guard (`past`: where a guard of `unit / past` halves
  * it, `unit` what each dropship is of the attack's force), and one that stood at it as you left, `tower` more. Below, too, one nobody fights drives on to the tower, and its dropship over it, which does most of the harm: one still up takes `over` of a whole squad's share at the least, whatever has become of its squad: the most in a siege, where several are over it at once. No two go alike: each takes so many times its share as is drawn within `luck`.
  */
-export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: Object.freeze({ assault: 0.255, siege: 0.214 }), over: Object.freeze({ assault: 1 / 3, siege: 0.5 }), past: 0.005, luck: Object.freeze([0.5, 1.5]), wears: Object.freeze([0.1, 0.7]) });
+export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: Object.freeze({ assault: 0.255, siege: 0.214 }), over: Object.freeze({ assault: 1 / 3, siege: 0.5 }), past: 0.005, luck: Object.freeze([0.5, 1.5]) });
 /** Of the cruiser's shots while you are above, how many a base stops by its guns alone: `most` of them where it stands guard as one with everything built (`guard`), as measured below with nobody firing; and how many a dome that stands takes of the rest. */
 export const SHOTS_STOPPED = Object.freeze({ most: 0.35, guard: 81, dome: 0.35 });
 /** The base's rigs mend the tower while you are above as they do below (groundcrew.js BASE_REPAIR): once it is `under` that a charge gives it `tower` of its hull, one each `every` s, the drive and the setting up with it. It `costs` so many, for below about half of them go to the guns and the wall. */
@@ -81,7 +81,7 @@ export const groundOfWave = ({ order }, w) => order[w % order.length];
 
 /** What breaks of `base` by so many `units` of the attack's force, drawn on `draw`: its share of what the whole of it breaks alone, `guard` (keys) the ships that hold the ground. */
 function brokenBy(both, base, units, draw, guard) {
-  const force = forceAt(both.sector, both.size), all = breaks(force, guardOf(base, guard));
+  const force = forceAt(both.sector, both.size), all = breaks(force, groundGuard(base, guard, both.garage));
   return units > 0 ? drawBroken(base, (all * units) / unitsOf(both), draw, guard) : [];
 }
 
@@ -95,27 +95,14 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }) {
   if (garage) both.garage = garage;
   const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
   function settle(d) {
-    const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...ALONE.luck), keys = brokenBy(both, base, loadLeft(d), draw, on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + ALONE.past * (guardOf(base, on) + (garage ? vehiclesGuard(line, garage) : 0)));
+    const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...ALONE.luck), keys = brokenBy(both, base, loadLeft(d), draw, on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + ALONE.past * groundGuard(base, on, garage));
     const took = ALONE.most[both.size] * through * luck * Math.max(loadLeft(d), d.hull > 0 ? ALONE.over[both.size] : 0) + (atTower(d) ? ALONE.tower : 0);
     broken.push(...keys);
     lost(keys);
     both.tower = Math.max(0, both.tower - took);
-    if (garage) fought(rng(`garage ${d.n}`), loadLeft(d));
+    if (garage) meetSquad(garage, line, rng(`garage ${d.n}`), loadLeft(d), !now().lots[GARAGE.id].broken); // (they have met it too)
     d.at = 'gone';
     emit({ type: 'squadAlone', stopped: keys.length === 0 && took < STOPPED, tower: Math.round(100 * both.tower) });
-  }
-  /** The Garage's vehicles have met a squad, `load` of a whole one: two of those that live are the worse for it, and one that is down to where it would go in is mended as the bay does it, if the Garage stands. */
-  function fought(draw, load) {
-    for (let k = 0; k < 2; k++) {
-      const up = garage.cars.filter((c) => c.hull > 0 && !c.shut);
-      if (up.length === 0) return;
-      const c = draw.pick(up);
-      c.hull = Math.max(0, c.hull - load * draw.range(...ALONE.wears));
-      if (c.hull === 0 || c.hull > BAY.home || now().lots[GARAGE.id].broken) continue;
-      const how = mendsBy(garage.quick, c.had > 0, up.filter((o) => o !== c && o.had === 0).length);
-      c.hull = how === 'quick' ? 1 : BAY.to;
-      if (how === 'quick') { garage.quick--; c.had++; }
-    }
   }
   /** A stalker of `d`'s that lies burns on, and is gone (stalkers.js). */
   function burn(d, dt) {
@@ -241,8 +228,8 @@ export function settleBoth(both, over, quiet = false) {
   const { base, by, duty, seed, sector, size } = both, now = baseNow(both);
   if (over === 'fell' || (over === null && both.tower < 0.5)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty) };
   if (over === 'won' || quiet) return { by, fell: false, broken: both.broken.length, base: now };
-  const units = bothDrops(sector, size) - both.sent + both.drops.reduce((n, d) => n + loadLeft(d), 0) + (shotsLeft(both) > 0 ? ABOVE_WORTH : 0), force = forceAt(sector, size);
-  const alone = Math.min(breaks((force * units) / unitsOf(both), guardOf(now, duty)), breaks(force, guardOf(base)));
+  const squads = bothDrops(sector, size) - both.sent + both.drops.reduce((n, d) => n + loadLeft(d), 0), units = squads + (shotsLeft(both) > 0 ? ABOVE_WORTH : 0), force = forceAt(sector, size);
+  const alone = Math.min(breaks((force * units) / unitsOf(both), groundGuard(now, duty, both.garage)), breaks(force, groundGuard(base)));
   const drawn = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, postFor(base, both.posts), seed)), more = satOf(both) && shotsLeft(both) > 0 ? satBreaks(now, drawn, { kind: 'both', size, seed }) : drawn;
-  return { by, fell: false, broken: both.broken.length + more.length, base: more.reduce(breakAt, now) };
+  return { by, fell: false, broken: both.broken.length + more.length, base: garageKept(more.reduce(breakAt, now), afterSquads(both.garage ?? garageBegins(base), garageLine(base), createRng(seed).fork('garage left'), squads, !now.lots[GARAGE.id]?.broken)) };
 }
