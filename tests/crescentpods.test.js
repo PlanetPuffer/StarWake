@@ -87,6 +87,9 @@ test('each that gets down takes an eighth of the tower and every second one brea
   const siege = attack({ seed: 2, size: 'siege' });
   go(siege, (g) => g.landings.some((k) => k.phase === 'past'), { most: 60 });
   assert.ok(Math.abs(siege.baseFight.towerShare() - 11 / 12) < 1e-9);
+  const early = attack({ seed: 2, sector: 5 }); // half as many in each: it stands eleven
+  go(early, (g) => g.over, { most: 230 });
+  assert.deepEqual([early.baseFight.over, early.baseFight.landings.filter((k) => k.phase === 'past').length], ['fell', 11]);
 });
 
 test('a pod shot in its seat is lost with all in it, its seat stays empty, and the ship takes the same harm', () => {

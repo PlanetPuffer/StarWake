@@ -4,6 +4,7 @@
 - [ ] It dips its bow and a pod lights: do you see which one goes next, in time to shoot it there?
 - [ ] One let go: does it look pushed off and falling, or does it slide?
 - [ ] Shoot a pod in its seat: is it clear that it is gone for good, and that the ship was hurt by it?
+- [ ] What is left of a torn seat glows green, and the ship as it breaks burns green: right for the Bloom?
 - [ ] Go for the ship first: does it feel worth it, though the last pods come faster?
 - [ ] Its charge at your satellite: is it clear what it goes for, and that you can stop it by its horn tips?
 - [ ] Lose a ship of yours near it: do you see it hauled in and come out again?

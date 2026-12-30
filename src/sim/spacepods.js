@@ -12,8 +12,8 @@ import { arriving } from './hyperspace.js';
 export const POD_LANE = Object.freeze({ takes: 26, far: 1580, spread: 0.42, high: Object.freeze([0.1, 0.42]), apart: 90 });
 /** Of those that get down, every so many-th breaks one thing. */
 export const POD_BREAKS = 2;
-/** …and each takes this share of the tower. */
-export const POD_ON_TOWER = Object.freeze({ raid: 0, assault: 1 / 8, siege: 1 / 12 });
+/** …and each takes this share of the tower, by how many soldiers are in it (baseattack.js podsFor): there are as many pods at every sector, and as much in them as a navy sends there. */
+export const POD_ON_TOWER = Object.freeze({ raid: Object.freeze({ 4: 0, 6: 0 }), assault: Object.freeze({ 3: 1 / 11, 4: 1 / 10, 6: 1 / 8 }), siege: Object.freeze({ 4: 1 / 14, 6: 1 / 12 }) });
 /** Its hull up here, of one's over the ground: it is met alone, with nobody's guns but the base's few ships' beside yours (as basespace.js DROPSHIP_UP). */
 export const POD_UP = 0.5;
 /** In an attack the Crescent comes to, every pod is so many times as big as one of a raid: as wide as the seat it lies in. */
