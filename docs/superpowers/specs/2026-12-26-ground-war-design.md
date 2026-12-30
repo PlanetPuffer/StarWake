@@ -1530,14 +1530,18 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **A frame** on High at ratio 2, six of them out in a siege: 7.2 ms over the town, beside 7.3 on the same base without a Garage. Close over the meadow behind one at its post, on High too, 11.9 to 12.5, of which 11.8 is there with none of them in the picture; on Low that view is 3.2.
 - **What was wrong before the balancing.** The enemy left them alone (its raiders took "the nearest gun", hardly ever one of them; dropships and siege guns passed them by), and a usual base fell sooner with them: they killed squads sooner, and a dropship with no squad goes for the tower. Both are mended above.
 - **Whose doing it was** that a dropship has no squad left goes with every way to lose one: a vehicle shot, a load shot off with its deck, a stalker that burns out (whoever shot its last leg off, kept in the record as "one of the Garage's", since ids do not outlast a crossing).
-- **The measured weight** (nobody flying, everything bought, seeds 101 to 148, wins as of 24 at sectors 8 and 12, vehicles lost a fight in brackets). Their fire here is three quarters of what it was, the heavy ones' hull six tenths (`FIRE`, `AIR`, `STOUT` in `garagefight.js`):
+- **The weight** (`FIRE`, `AIR`, `STOUT` in `garagefight.js`: half the fire they first had here, hull 1.1 times a light one's own and 0.85 of a heavy one's). Nobody flying, everything bought, wins as of 24 at sectors 8 and 12 (96 fights a figure without any, else 72, 48 for the empty Garage and for assaults without or with a heavy one), and what a fight costs of them:
 
   | | none | empty Garage | six light | one heavy and four | three heavy |
   |---|---|---|---|---|---|
-  | Siege | 11, 12 | 13, 13.5 | 16.5, 18 (1.4) | 15, 15 (0.8) | 13, 14 (0.3) |
-  | Assault | 21, 18.5 | | 21.5, 21.5 (0.8) | 21.5, 19 (0.5) | 21.5, 20.5 (0.2) |
+  | Siege | 11, 11.5 | 13, 13.5 | 13.5, 13.5 | 12.5, 15.5 | 14.5, 13.5 |
+  | lost, quick and timed repairs | | | 1.9, 2.5, 0.3 | 1.3, 1.9, 0.1 | 0.4, 1.1, 0 |
+  | Assault | 21, 18.5 | | 20, 19 | 21, 20.5 | 19, 18.5 |
+  | lost, quick and timed repairs | | | 1.1, 1.8, 0.1 | 0.7, 1.5, 0 | 0.3, 0.6, 0 |
 
-  **Six light ones are still too strong in a siege** (the owner's 10 to 14 of 24): their hull is what is left to settle (`STOUT.light`, 1.25 here; at 1, with the full fire, 13.5 and 13.5, but 2.3 of them lost). A weak pilot over the usual base at sector 8 wins 20 assaults and 12 sieges of 24 without them, 24 and 18 with six light ones. With nobody flying the usual base is lost with them as without, no sooner: after 209, 212 and 194 s at sectors 5, 8 and 12 without, 219, 213 and 206 with six light, 218, 216 and 204, 220, 215 and 203 with the heavy loads.
+  So everything bought holds as many as the owner asked, 18 to 20 assaults and 10 to 14 sieges. *What moved it:* fire hardly at all, hull above 1.1 a lot (at 1.25 and 1.4 six light ones won 16 to 17 sieges), below it not, but more were lost; how long a dropship hangs over them, nothing. *Ruling:* half the fire and this hull, which loses two of six in a siege; at three quarters or all of the fire as many were won.
+- **Where you fly they are felt:** a weak pilot over the usual base at sector 8 (48 fights each) wins 19.5 assaults and 10 sieges of 24 without them, 21.5 and 18.5 with six light ones.
+- **With nobody flying the usual base is lost** with them as without, and USUAL-TIMES
 - **The tower's fall** wrecks those that stood ready as the attack began, never one that waited in the store.
 - **Skipped or left** (`src/sim/garagealone.js`) they count as guards by their levels, a heavy one double, and two of them are worn by each squad, a heavy one twice as likely as a light one. As many are lost so as in the flown fights, within a quarter (`tests/garagealone.test.js` holds it): what the tower's fall breaks is left out on both sides, as no skipped attack fells it. The message names wrecks apart from what the yard mends (`3 BROKEN · 1 VEHICLE LOST`).
 - **"Everything bought"** in the base's limits is `EVERYTHING` (`tests/basefightkit.js`): with six light vehicles; the numbers are as they were.

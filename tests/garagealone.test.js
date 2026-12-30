@@ -56,9 +56,9 @@ test('the bay mends them as they come in, while the Garage stands', () => {
 
 /**
  * How many of each load are lost in a fight flown to its end with nobody firing, what the tower's fall breaks left out (no skipped attack fells it), the mean of sectors 8 and 12:
- * `node tests/tools/basefight.mjs --hands away --bases full --sectors 8,12 --seeds 101-148 --sizes assault,siege --plus garage:light,garage:mixed,garage:heavy`, its `lost`.
+ * `node tests/tools/basefight.mjs --hands away --bases full --sectors 8,12 --seeds 101-172 --sizes assault,siege --plus garage:light,garage:mixed,garage:heavy`, its `lost`.
  */
-const FLOWN = { light: { assault: 0.8, siege: 1.44 }, mixed: { assault: 0.52, siege: 0.85 }, heavy: { assault: 0.2, siege: 0.34 } };
+const FLOWN = { light: { assault: 1.06, siege: 1.92 }, mixed: { assault: 0.68, siege: 1.3 }, heavy: { assault: 0.27, siege: 0.4 } };
 test('a skipped attack costs as many vehicles as one that is flown, within a quarter, or a tenth of one', () => {
   for (const [load, by] of Object.entries(FLOWN)) for (const [size, flown] of Object.entries(by)) {
     const { wrecks: lost } = skippedAt(withLoad(BASES.full, load), 8, size, 2000, { kind: 'ground' });
