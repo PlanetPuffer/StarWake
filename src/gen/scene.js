@@ -7,7 +7,7 @@ import { planHulks, hulkSpheres } from './hulks.js';
 import { planRogueSpace } from './roguespace.js';
 import { planSatellites } from './satellites.js';
 import { len, dot, dist, add, scale, normalize, unitVector, basis } from './geom.js';
-import { BIOMES, GAS, WILDS, groundPalettes } from './terrain.js';
+import { BIOMES, GAS, SHORE, WILDS, groundPalettes } from './terrain.js';
 
 export { FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R } from './field.js';
 
@@ -48,6 +48,8 @@ export const ARENA_RADIUS = 1600;
 export const BATTLE_ARENA_RADIUS = 2600;
 /** A planet's atmosphere reaches this many of its radii from its centre; diving into it descends to the surface. */
 export const ATMOSPHERE_SHELL = 1.15;
+/** How far from planet `p`'s centre its atmosphere starts. */
+export const shellOf = (p) => p.shell ?? p.radius * ATMOSPHERE_SHELL;
 const DESCENT_EDGE = 200; // a descent planet's atmosphere starts at least this far inside the arena
 const TRIES = 20;
 /** The sector a planet sector's descent planet may first be a city from, and how often it is one. */
@@ -344,15 +346,26 @@ function dealtSector(seed, environment, { descent = false, sector = 0, salvage =
 const ROGUE_SUN = { radius: 300, pos: [5200, 3400, 2600], color: 0xfff1d6 };
 
 /**
- * The rogues' space of `seed`: no rock and no derelict, but `litter` (see roguespace.js), whose loose pieces are its
- * `asteroids`, each with what it is as `litter` (`{ kind, turn, size, half, tint }`). The world under it is part of its sky, so it has no planet.
+ * The world under it, the Breaking Shore's: `wide` the sine of half its width as its sky shows it from the middle (render/roguesky.js, which
+ * paints it: `painted`, nothing draws the body), `under` how far below that its ground lies, and its atmosphere `into` below: in reach from
+ * anywhere in the arena, and none of the litter in it.
  */
-function rogueSector(seed, { arena = ARENA_RADIUS }) {
+export const ROGUE_WORLD = Object.freeze({ way: Object.freeze(normalize([-0.156, -0.934, -0.322])), wide: 0.925, under: 2400, into: 1350 });
+function rogueWorld() {
+  const { way, wide, under, into } = ROGUE_WORLD, far = under / (1 - wide), [colors] = groundPalettes(SHORE);
+  return { type: SHORE, radius: far * wide, shell: far - into, pos: scale(way, far), colors: colors.slice(), ground: 0, rings: false, axis: [0, 1, 0], moon: false, painted: true };
+}
+
+/**
+ * The rogues' space of `seed`: no rock and no derelict, but `litter` (see roguespace.js), whose loose pieces are its
+ * `asteroids`, each with what it is as `litter` (`{ kind, turn, size, half, tint }`). The world under it is a planet of it where the sector goes down to one (`descent`).
+ */
+function rogueSector(seed, { arena = ARENA_RADIUS, descent = false }) {
   const root = createRng(seed), litter = planRogueSpace(root.fork('rogue space'), arena);
   const asteroids = litter.ships.flatMap((ship) => ship.scrap.map(({ pos, radius, ...thing }) => ({ pos, radius, axis: [0, 1, 0], spin: 0, variant: null, litter: { ...thing, tint: ship.tint } })));
   return {
-    seed, environment: ROGUE_SPACE, arena, shape: 'litter', material: 'metal', asteroids, wrecks: [], litter, planets: [], star: { ...ROGUE_SUN, pos: ROGUE_SUN.pos.slice() },
-    nebula: { colors: [0x14265c, 0x4a63b8], density: 0.6 }, fog: null, clouds: [], satellites: [], descent: null,
+    seed, environment: ROGUE_SPACE, arena, shape: 'litter', material: 'metal', asteroids, wrecks: [], litter, planets: descent ? [rogueWorld()] : [], star: { ...ROGUE_SUN, pos: ROGUE_SUN.pos.slice() },
+    nebula: { colors: [0x14265c, 0x4a63b8], density: 0.6 }, fog: null, clouds: [], satellites: [], descent: descent ? 0 : null,
   };
 }
 

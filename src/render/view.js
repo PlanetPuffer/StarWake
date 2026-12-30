@@ -106,6 +106,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   yield;
   const planets = [], rings = [];
   for (const p of sim.plan.planets) {
+    if (p.painted) continue; // its sky shows it
     const planet = createPlanet(p, sim.plan.star.pos);
     planets.push(planet);
     root.add(planet.object);

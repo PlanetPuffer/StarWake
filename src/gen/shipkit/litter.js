@@ -3,7 +3,7 @@
 // a cut. A great piece is drawn about the middle its solids stand about (`middleOf`), bow at -z.
 import { createRng } from '../../core/rng.js';
 import { CRANE } from '../roguesolids.js';
-import { HULLS, framesOf, girth, ledge, middleOf, onHull } from '../roguehull.js';
+import { HULLS, TOWERS, TOWER_FOOT, framesOf, girth, ledge, middleOf, onHull } from '../roguehull.js';
 
 /** The paints: old steel, `accent` in the ship's own paint; a capital's frames and decks in the pale primers they were built in. */
 const STEEL = Object.freeze({ body: 0x98a0a8, accent: 0xffffff, patch: 0xc4c8c8, dark: 0x6a727c, metal: 0xa4a9ae, soot: 0x1a1a1c, iron: 0xb0a7a1 });
@@ -151,7 +151,6 @@ function hook(k) {
   for (const s of [-1, 1]) k.rod([s * 0.7, 0.3, 0], [0, 1.5, 0], 0.1, { paint: 'iron', seg: 5 });
 }
 
-const TOWERS = { whole: [[8, 9, 6], [-14, 5, 3], [24, 6, 3.4]] };
 const SMALL = { engines, plate, girder, tank, crane, hook };
 /**
  * What there is to draw, by the name the layout gives it: `draw(kit)`, `unit` world units to one of the kit's, `paints` by
@@ -162,7 +161,7 @@ export const LITTER = Object.freeze({
   ...Object.fromEntries(Object.entries(HULLS).map(([name, h]) => [name, Object.freeze({
     draw(k) {
       const [, my, mz] = middleOf(h);
-      k.turned(([x, y, z]) => [x, y - my, z - mz], () => { capital(k, h); if (TOWERS[name]) topside(k, 20.8, TOWERS[name]); });
+      k.turned(([x, y, z]) => [x, y - my, z - mz], () => { capital(k, h); if (TOWERS[name]) topside(k, TOWER_FOOT, TOWERS[name]); });
     },
     unit: h.unit, paints: PRIMED, skin: true, grain: h.unit * 8, line: -0.235 * h.high * h.unit,
   })])),

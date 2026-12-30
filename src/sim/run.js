@@ -6,7 +6,7 @@
 import { broodRoom } from './broodshop.js';
 import { BOUGHT, SEEDS, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
-import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
+import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, ROGUE_SPACE, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { GAS } from '../gen/terrain.js';
 import { GIVEN_SHIP, SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { PLAYABLE_SIDES, SIDE_IDS, SIM_SIDES, ownSide, standingRank } from './sides.js';
@@ -910,6 +910,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     battle: null,  // this sector's fleet battle (see battle.js): `{ rival }`, the side whose capital yours fights, or null
     lastBattle: 0, // the last sector whose route offered a fleet battle (0: none), which the next is due by (see battleroute.js)
     snared: false, // this sector was reached through a jump trap (see snared), which pays as an ambush does
+    rogue: false,    // this sector is the rogues' space, over their shore where it goes down to a planet (no card deals it yet)
     deadShip: false, // a dead ship is adrift in this sector (see deadShipAt)
     afterEvent: false, // the sector before drew a space event, so this one has none (see spaceevents.js)
     lastTrap: 0,   // the last sector with a jump trap (0: none), which the next waits on
@@ -961,7 +962,7 @@ function skipTo(run, at) {
   let on = { ...run, skipped: at - 1 };
   while (on.sector < at) {
     const card = ways.pick(routeCards(on));
-    on = { ...on, ...sectorOf(on, card), environment: environmentOf(on.sectorSeed), deadShip: deadShipAt(on, card) };
+    on = { ...on, ...sectorOf(on, card), environment: environmentOf(on.sectorSeed), rogue: false, deadShip: deadShipAt(on, card) };
   }
   return on;
 }
@@ -1013,7 +1014,7 @@ export const onBase = (run) => (run.both ? run.leg === 'surface' : Boolean(run.f
  * The run back at the start of its sector, on its space leg, with `changes` (a twist, a seed: debug): what its legs
  * since banked (see foldLeg) is dropped, so a sector flown again counts once.
  */
-export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase({ ...run, both: null }) ? 'surface' : 'space', both: null, carry: null, snared: false, deadShip: false, ...changes });
+export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase({ ...run, both: null }) ? 'surface' : 'space', both: null, carry: null, rogue: false, snared: false, deadShip: false, ...changes });
 
 /** A jump trap (the jump trap design) comes only from this sector… */
 export const TRAP_FROM = 4;
@@ -1151,6 +1152,7 @@ export function advanceRun(flown, sim, card) {
     leg: trap ? 'trap' : card.leg ?? 'space',
     carry: null,
     snared: trap,
+    rogue: false,
     deadShip: deadShipAt(run, card),
     afterEvent: Boolean(sim.space),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
@@ -1269,14 +1271,14 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
   const seed = run.sectorSeed, voyage = voyageHere(run);
   let surface = onBase(run) ? { biome: 'base' } : null;
   if (!run.fight && !run.both && run.planet && run.leg === 'surface') {
-    const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
+    const plan = planSector(seed, run.rogue ? ROGUE_SPACE : null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
     if (walker) surface.walker = walker;
     if (airfield !== undefined) surface.airfield = airfield; // one wherever it fits, or none (debug, and the tests' tools)
   }
   return {
-    seed,
+    seed, ...(run.rogue && !biome && { environment: ROGUE_SPACE }),
     sector: {
       number: run.sector, curve: curveOf(run), boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
       capital: run.capital, battle: run.battle, ...(run.front && run.planet && !biome && { front: { ...run.front, walker: true } }), yours: run.home ? capitalPerks(run.home) : null, foes: run.foes ?? null,

@@ -1,6 +1,6 @@
 // What is solid of the rogues' litter (see roguespace.js), read off the same hulls it is drawn from (roguehull.js): a
 // ring is a hoop of spheres with its middle open, a bow and a keel a chain of them, and each loose thing one box.
-import { HULLS, framesOf, girth, ledge, middleOf, onHull } from './roguehull.js';
+import { HULLS, TOWERS, TOWER_FOOT, framesOf, girth, ledge, middleOf, onHull } from './roguehull.js';
 
 // A wall's spheres: how big, how far in from the skin, how far apart; and those of bare frames, and of a deck's ledge.
 const RING = { wall: { radius: 19, inset: 11, apart: 25 }, frame: { radius: 8, inset: 7, apart: 14 }, ledge: { radius: 10, in: 22, apart: 20 } };
@@ -64,11 +64,18 @@ export const CRANE = Object.freeze({ mast: 104, tip: Object.freeze([0, 112, -190
 /** A line of spheres of radius `r` from `a` to `b`. */
 const line = (a, b, r) => { const n = Math.ceil(Math.hypot(...a.map((v, i) => b[i] - v)) / (r * 1.6)); return Array.from({ length: n + 1 }, (_, i) => [...a.map((v, k) => v + ((b[k] - v) * i) / n), r]); };
 
+/** The towers on a whole hull's back. */
+function towers(name) {
+  const h = HULLS[name], [, my, mz] = middleOf(h);
+  return TOWERS[name].flatMap(([z, wide, high]) => [-0.5, 0, 0.45].map((t) => [0, (TOWER_FOOT + high * 0.62 - my) * h.unit, (z + t * wide - mz) * h.unit, wide * 0.42 * h.unit]));
+}
+
 const MAKES = {
   crane: () => [...line([0, 4, 0], [0, CRANE.mast, 0], 5), ...line(CRANE.back, CRANE.tip, 5), [CRANE.back[0], CRANE.back[1] - 3, CRANE.back[2], 9]],
   slice: () => walls(HULLS.slice, RING), cage: () => walls(HULLS.cage, RING), flank: () => walls(HULLS.flank, RING),
   bow: () => [...chain(HULLS.bow, { fill: 0.85, to: -0.28 }), ...walls(HULLS.bow, RING)], // full, but for its sawn end
   half: () => [...chain(HULLS.half, { share: 0.27 }), ...walls(HULLS.half, GREAT)],
+  whole: () => [...chain(HULLS.whole, { fill: 0.85 }), ...walls(HULLS.whole, RING), ...towers('whole')] /* shut at both ends */, ribs: () => walls(HULLS.ribs, RING), nave: () => walls(HULLS.nave, RING),
   engines: () => block.map((s) => s.map((v) => v * ENGINES)),
 };
 const made = new Map();
