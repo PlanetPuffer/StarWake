@@ -25,8 +25,10 @@ import { ITEMS } from '../src/sim/arsenal.js';
 import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
+import { WAR_UNITS } from '../src/sim/warunits.js';
 import { planCity } from '../src/gen/city.js';
 import { OUTPOSTS, POST_FLOOR, onPost } from '../src/gen/baseplan.js';
+import { BASE_VIEWS } from '../src/render/base/showing.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -1762,16 +1764,107 @@ const LOOK_SHADED = (pick, n, far, up) => LOOK(
  * What floats in a sector's space, from beside it with the HUD away: `pick`, an expression for `{ pos, radius }` in `sim` and `V`, seen from `off` of its
  * radii, on the lit side of it turned by `turn` (radians) toward the shade.
  */
-const BY_FLOATING = (pick, off, turn = 0.7) => `(() => {
+const BY_FLOATING = (pick, off, turn = 0.7, up = 0.25) => `(() => {
   const sw = starwake, { sim } = sw, c = sw.gfx.camera, V = c.position.constructor, it = ${pick};
   if (!it) return 'FAIL: none here';
   for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
   const at = new V().copy(it.pos.isVector3 ? it.pos : new V(...it.pos)), star = sim.plan.star ? new V(...sim.plan.star.pos) : new V(1, 0.6, 0.4).multiplyScalar(1e5);
   const lit = star.sub(at).normalize(), side = new V(0, 1, 0).cross(lit).normalize();
-  c.position.copy(at).addScaledVector(lit.multiplyScalar(Math.cos(${turn})).addScaledVector(side, Math.sin(${turn})).add(new V(0, 0.25, 0)).normalize(), it.radius * ${off});
+  c.position.copy(at).addScaledVector(lit.multiplyScalar(Math.cos(${turn})).addScaledVector(side, Math.sin(${turn})).add(new V(0, ${up}, 0)).normalize(), it.radius * ${off});
   c.up.set(0, 1, 0); c.lookAt(at); c.updateMatrixWorld(); sw.view.redraw();
   return 'radius ' + it.radius.toFixed(0);
 })()`;
+/** What the Bloom has that stays put, stood in a row on open ground (window.__still, by name), with a pod and a spire of a nest and the nearest growths. */
+const STILL_ROW = `(() => {
+  const sw = starwake, { sim } = sw, V = sim.player.flight.position.constructor, still = (window.__still = {});
+  sim.invincible = true;
+  for (const e of sim.enemies) if (e.alive) e.alive = false;
+  const put = (name, e) => { still[name] = { pos: e.flight.position, radius: e.radius, ship: e }; };
+  put('spitter', sim.spawnGround('spitter', 0, 0, 5, { objective: false }));
+  put('eggsac', sim.spawnGround('eggsac', 70, 0, 5, { objective: false }));
+  for (let look = 1; look < 60 && !(still.broadhive && still.tallhive); look++) {
+    const e = sim.spawnGround('hive', still.broadhive || still.tallhive ? 140 : 210, 0, look * 977, { objective: false }), name = /tall|spire|chimney/.test(e.plan.design) ? 'tallhive' : 'broadhive';
+    if (still[name]) e.alive = false; else put(name, e);
+  }
+  for (const site of sim.sites ?? []) for (const p of site.pieces ?? []) if (['pod', 'spire'].includes(p.kind) && !still[p.kind]) still[p.kind] = { pos: new V(p.x, sim.terrain.surfaceAt(p.x, p.z) + (p.kind === 'pod' ? 4 : 11), p.z), radius: p.kind === 'pod' ? 6 : 13 };
+  return Object.entries(still).map(([k, v]) => k + ' ' + (v.ship?.plan.design ?? '') + ' ' + v.radius.toFixed(1)).join(', ');
+})()`;
+/** …and those of space: a mimic lying still and one awake, a jelly, a spore. */
+const STILL_SPACE = `(() => {
+  const sw = starwake, { sim } = sw, V = sim.player.flight.position.constructor, still = (window.__still = {}), from = sim.player.flight.position;
+  for (const e of sim.enemies) if (e.alive) e.alive = false;
+  for (const a of sim.asteroids) if (a.pos.distanceTo(from) < 420 && a.pos.distanceTo(from) > 1) a.alive = false;
+  ['mimic', 'jelly', 'spore', 'awake'].forEach((name, i) => {
+    const e = sim.spawnEnemy(name === 'awake' ? 'mimic' : name, new V(from.x + (i - 1.5) * 90, from.y + 60, from.z - 200));
+    if (name === 'awake') { e.hidden = false; e.ai.mode = 'circle'; e.ai.timer = 1; }
+    still[name] = { pos: e.flight.position, radius: e.radius, ship: e };
+  });
+  return 'ok';
+})()`;
+
+/** A mimic lying on the ground, as a sector of an alien world has them. */
+const GROUND_MIMIC = `(() => {
+  const sw = starwake, { sim } = sw;
+  sim.invincible = true;
+  for (const e of sim.enemies) if (e.alive) e.alive = false;
+  const V = sim.player.flight.position.constructor, e = sim.spawnEnemy('mimic', new V(260, sim.terrain.surfaceAt(260, 260), 260)); // (spawnGround is for what stands on a foot)
+  e.flight.position.y += e.radius * 0.4;
+  e.flight.velocity.set(0, 0, 0);
+  (window.__still = {}).mimic = { pos: e.flight.position, radius: e.radius, ship: e };
+  return 'ok';
+})()`;
+
+/** Still creature `name` of STILL_ROW (all as they are) stood as `say` (a body given its handle `u` and its radius `r`) says, on the drawn frame. */
+const STANDS = (name, say) => `(() => {
+  const sw = starwake, { ship } = window.__still['${name}'];
+  let mesh = null;
+  sw.gfx.scene.traverse((o) => { if (o.userData.setStruck && o.position.distanceTo(ship.flight.position) < 1) mesh = o; });
+  if (!mesh) return 'FAIL: not drawn';
+  const u = mesh.userData, r = ship.radius, V = mesh.position.constructor;
+  u.setDead(0); u.state.charge = 0; u.fly(9, u.state); u.state.charge = 0;
+  ${say}
+  u.setEngines(0);
+  return '${name}';
+})()`;
+/** Eighty frames drawn, for what is built a little a frame (kitbuild.js buildSlices). */
+const MANY_FRAMES = `(() => { starwake.loop.setPaused(true); for (let i = 0; i < 80; i++) starwake.advance(0.02); return 'ok'; })()`;
+/** How light still creature `name` stands on the picture as it now is, by CIE lightness (0 to 100): what it covers and the ground behind it are told apart by drawing the frame without it. */
+const LIGHTNESS = (name) => `(() => {
+  const sw = starwake, it = window.__still['${name}'], from = sw.gfx.renderer.domElement, hide = [];
+  sw.gfx.scene.traverse((o) => { if (it.ship ? o.userData.setEngines && o.position.distanceTo(it.ship.flight.position) < 1 : o.name === 'siteStructures') hide.push(o); });
+  if (!hide.length) return 'FAIL: not drawn';
+  const w = Math.min(from.width, 640), h = Math.min(from.height, 480), page = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  const read = () => { sw.view.redraw(); page.drawImage(from, (from.width - w) / 2, (from.height - h) / 2, w, h, 0, 0, w, h); return page.getImageData(0, 0, w, h).data; };
+  const straight = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), light = (d, i) => { const y = 0.2126 * straight(d[i]) + 0.7152 * straight(d[i + 1]) + 0.0722 * straight(d[i + 2]); return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
+  const as = read(); for (const o of hide) o.visible = false;
+  const bare = read(); for (const o of hide) o.visible = true;
+  sw.view.redraw();
+  const own = [], ground = [], off = [];
+  for (let i = 0; i < as.length; i += 4) if (Math.abs(as[i] - bare[i]) + Math.abs(as[i + 1] - bare[i + 1]) + Math.abs(as[i + 2] - bare[i + 2]) > 18) { own.push(light(as, i)); ground.push(light(bare, i)); off.push(own.at(-1) - ground.at(-1)); }
+  const mean = (l) => (l.reduce((a, b) => a + b, 0) / l.length).toFixed(1), top = [...own].sort((a, b) => b - a).slice(0, Math.ceil(own.length / 10));
+  return '${name}: ' + own.length + ' pixels, lightness ' + mean(own) + ' on ' + mean(ground) + ', brightest tenth ' + mean(top) + ', stands off by ' + mean(off.map(Math.abs)) + ', its light in all ' + off.reduce((a, b) => a + Math.max(0, b), 0).toFixed(0);
+})()`;
+/** The mimic of STILL_SPACE, `open` of the way burst (0: asleep) with `say` done to its handle `u`, its middle `V`, radius `r`; seen from `off` radii, `turn` (radians) round from straight ahead of it. */
+const MIMIC = (open, off, turn, say = '') => `(() => {
+  const sw = starwake, { ship } = window.__still.mimic, c = sw.gfx.camera, V = c.position.constructor, r = ship.radius;
+  for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
+  let mesh = null;
+  sw.gfx.scene.traverse((o) => { if (o.userData.wake && o.position.distanceTo(ship.flight.position) < 1) mesh = o; });
+  if (!mesh) return 'FAIL: not drawn';
+  const u = mesh.userData;
+  u.state.charge = 0; u.fly(9, u.state); u.wake(${open}, 99); u.setGlow(${open} === 1 ? 1 : 0);
+  ${say}
+  u.setEngines(0);
+  c.position.copy(new V(Math.sin(${turn}), 0.35, -Math.cos(${turn})).normalize().multiplyScalar(r * ${off}).applyQuaternion(mesh.quaternion).add(mesh.position));
+  c.up.set(0, 1, 0); c.lookAt(mesh.position); c.updateMatrixWorld(); sw.view.redraw();
+  return u.version ? 'open ' + u.state.act : 'FAIL: its inside is not built yet';
+})()`;
+/** …by what the shot is called. */
+const STOOD = {
+  rest: '', open: 'u.state.charge = 1;', dead: 'u.setDead(1);',
+  struck: 'u.setStruck(new V(...{ spitter: [-0.32, 0.25, -0.2], eggsac: [-0.3, 0.35, -0.45], broadhive: [-0.5, 0.14, -0.44], tallhive: [-0.13, 0.22, -0.2] }[ship.role === "hive" ? (ship.plan.design === "spire" ? "tallhive" : "broadhive") : ship.role].map((x) => x * r))); u.fly(0.12, u.state);',
+};
+
 /** The first seed from `from` whose sector in `env` is as `wanted(plan)` says. */
 const seedWith = (env, wanted, from = 1) => { for (let s = from; ; s++) { const seed = seedFor(env, s); if (wanted(planSector(seed, env))) return seed; } };
 /** The middle of the first dead warship of `navy` (null: either), in two if `broken`. */
@@ -3248,6 +3341,7 @@ const SWARM_MET = (ctx, seed) => [
         sw.advance(1 / 60);
       }
     };
+    sim.swarmWay = 'surprise';
     if (!sim.spawnBoss(home.clone().add(new V(0, 0, -340)), 'droneswarm')) return 'FAIL: no Swarm';
     const s = sim.swarm, to = (p) => () => p.clone().sub(home), beside = (turn) => () => s.gap.clone().applyAxisAngle(new V(0, 1, 0), turn);
     window.swarm = { s, V, hold, to, beside, shape(name, seconds, way) { s.begin(name); while (s.act === 'form') hold(0.05, way); hold(seconds, way); } };
@@ -5617,6 +5711,31 @@ export const SCENARIOS = {
       ];
     },
   },
+  cairngarage: {
+    describe: 'the Garage by the west gate of your base (--gpu --sheet): its three levels, some of it hurt, broken and being mended, by day and at night; GARAGE=1,2,3,hurt,heavy,empty,broken,mended for some, GARAGEVIEW=garage,garagegate,garagestreet,garagelift,garageover (your seat over the gate), GARAGEHOURS=day',
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side }) => {
+      const { air, from } = OVER_CAIRN, { GARAGE = '1,2,3,hurt,broken', GARAGEVIEW = 'garage,garagegate', GARAGEHOURS = 'day,night' } = process.env, hours = Object.entries({ day: 12, dusk: 18.6, night: 23 }).filter(([name]) => GARAGEHOURS.split(',').includes(name));
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('full'), ...GARAGE.split(',').flatMap((state) => [{ call: `starwake.showBase('garage${state}', 'strip') && 'ok'` },
+        ...hours.flatMap(([h, hour]) => GARAGEVIEW.split(',').flatMap((view, i) => { const { eye, look, fov } = BASE_VIEWS[view]; return from(`${state}-${h}-${view.replace('garage', '') || 'front'}`, hour, eye.join(), look.join(), fov, i ? 0 : 14); }))])];
+    },
+  },
+  cairngaragescreen: {
+    describe: "the Garage on the base's screen among everything else (--gpu --sheet, --size 900x620 for a small window): not built, built, with vehicles of all kinds ready, hurt, broken and in store, one opened, one on sale told of, the Garage broken, and with no vehicle's place free",
+    sheet: { columns: 3, kb: 1400 },
+    steps: ({ side }) => {
+      const tap = (at) => ({ call: `(() => { const b = document.querySelector('${at}'); b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const has = (garage, vehicles = []) => [{ call: `(() => { const { base } = starwake.progress; base.lots.l10 = ${garage}; base.vehicles = ${JSON.stringify(vehicles)}; return 'ok'; })()` }, tap('.bm-at[data-at="l1"]'), tap('.bm-at[data-at="l10"]'), { wait: 100 }];
+      const own = side === 'hegemony' ? 'hegemony' : 'compact', v = (id, level = 1, more = {}) => ({ id, make: own, level, ...more }), all = [v('tank', 2), v('shield', 1, { hull: 0.55 }), v('flaktank'), v('rack', 1, { broken: true }), v('arcgun', 3), v('siegegun')];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { call: `starwake.showBase('full') && 'ok'` },
+        { call: `(() => { starwake.garage(); starwake.progress.credits = 9000; const { base } = starwake.progress; ['hangar', 'power', 'workshop', 'radar', 'builders', 'gunnery', 'beacon', 'medical'].forEach((id, i) => { base.lots['l' + (i + 2)] = { id, level: 1 + (i % 3) }; }); return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, tap('.bm-at[data-at="l10"]'), { wait: 100 }, { shot: 'none' },
+        ...has("{ id: 'garage', level: 1 }"), { shot: 'built' }, ...has("{ id: 'garage', level: 2, bay: 2 }", all), { shot: 'all' }, tap('.bm-pick[data-go="veh0"]'), { wait: 100 }, { shot: 'opened' }, tap('.bm-pick[data-row="rack"]'), { wait: 100 }, { shot: 'sale' },
+        ...has("{ id: 'garage', level: 3, bay: 3, broken: true }", all), { shot: 'broken' },
+      ];
+    },
+  },
   cairnoutposts: {
     describe: 'the west outpost of your base (--gpu --sheet): from Cairn, 300 up, from its near side and low along its strip, whole, burnt and being mended, by day and at night; the four of them; POST=whole,burnt,mended,2,2burnt,3,3burnt,4,4burnt for some (else the first three), POSTVIEW=near,strip, POSTHOURS=day, POSTAT=north',
     sheet: { columns: 4, kb: 1400 },
@@ -5662,7 +5781,7 @@ export const SCENARIOS = {
       if (['near', 'far'].some((v) => views.includes(v))) return [...launchRun(side, 10), ...invincible, ...space];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
-        ...(views.includes('map') ? [{ call: `(() => { starwake.satellite(0, false, true); starwake.progress.credits = 20000; return 'ok'; })()` }, { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, tap('.bm-at[data-at="sat"]'), { wait: 100 }, { shot: 'map-none' }, tap('.bm-panel .bm-do'), tap('.bm-panel .bm-do'), { wait: 100 }, { shot: 'map-two' },
+        ...(views.includes('map') ? [{ call: `(() => { starwake.satellite(0); starwake.progress.credits = 20000; return 'ok'; })()` }, { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, tap('.bm-at[data-at="sat"]'), { wait: 100 }, { shot: 'map-none' }, tap('.bm-panel .bm-do'), tap('.bm-panel .bm-do'), { wait: 100 }, { shot: 'map-two' },
           { call: `(() => { starwake.progress.base.sat.broken = true; return 'ok'; })()` }, tap('.bm-at[data-at="l1"]'), tap('.bm-at[data-at="sat"]'), { wait: 100 }, { shot: 'map-broken' }, { call: `(() => { starwake.progress.base.sat = null; return 'ok'; })()` }] : []),
         ...(views.includes('city') ? hours.flatMap(([h, hour]) => [{ call: `(() => { starwake.day.set(${hour}); starwake.satellite(4); starwake.showBase('full'); return 'ok'; })()` }, { click: '.dock-view' }, { wait: 300 }, { call: `(() => { [...document.querySelectorAll('.cityview-names button')].find((b) => b.textContent === 'Satellite').click(); return 'ok'; })()` }, { wait: 4000 }, { shot: `city-${h}` }, { click: '.cityview-back' }, { wait: 200 }]) : []),
         ...(views.includes('strip') ? [air('full'), ...sats.flatMap(([name, sat], i) => [{ call: `(() => { starwake.satellite(${sat}); return starwake.showBase('full', 'strip') && 'ok'; })()` }, ...hours.flatMap(([h, hour]) => from(`${name}-strip-${h}`, hour, '-120, 226, 372', '110, 430, -300', 62, i ? 0 : 14))])] : []),
@@ -5718,6 +5837,34 @@ export const SCENARIOS = {
         ...till('(sw.fireAt ??= s.time) < s.time - 14', '12-burns', 'Nine things broken, from your seat'),
         ...till('sw.fireAt < s.time - 15', '13-burns-near', 'and from over it', `${CAIRN}.multiplyScalar(0.25).add(new V(90, 40, -90))`, CAIRN),
       ].map((st) => (st.call ? { call: st.call.replaceAll('f_(s)', 's.baseFight') } : st));
+    },
+  },
+  satfight: {
+    describe: 'your satellite in the attack on your base in space (--gpu --sheet): each level with its guns firing and a ship in a berth (no berth to see from there at I), then at IV its shield hit, the great gun on the cruiser, it broken, and your own seat (its words on the base\'s screen: `satellite`, SATVIEW=map); `BY=compact` for the Vigil, `SATS=4` for some, `PARTS=levels,gun,seat` for a few, `claws` for a ship held in its jaws, 60 off at every level',
+    sheet: { columns: 3, kb: 900 },
+    steps: ({ side, sector }) => {
+      const { BY: by = 'hegemony', SATS = '1,2,3,4', PARTS = 'levels,gun,seat' } = process.env, parts = PARTS.split(','), D = [135, 180, 330, 430];
+      const start = (level, state = 'full') => [{ call: `(() => { starwake.loop.setPaused(true); starwake.satellite(${level}); starwake.held = null; return starwake.attackBase('${state}', '${by}', 'assault', null, 'space') ? 'ok' : 'FAIL'; })()` }, { wait: 200 }];
+      // Steps the fight, you unhurt and out of the way, till `until`; then the camera at `way` (right, up, toward them; of the satellite's frame) looking at it, or your own seat (null).
+      const till = (until, shot, say, way = null, to = [0, 0, 0], fov = 46) => [{ call: `(() => { const sw = starwake, s = sw.sim, f = s.baseFight, sat = f.sat, p = s.player.flight; let n = 0; s.invincible = true;
+        for (; n < 16000 && !(${until}); n++) { sw.held ??= p.position.clone(); p.position.copy(sw.held); p.velocity.setLength(1); sw.advance(1 / 60); s.combo = 0; }
+        if (n === 16000) return 'FAIL: never ${shot}';
+        ${way ? `const c = sw.gfx.camera, o = sw.gfx.scene.getObjectByName('satellite'), V = c.position.constructor, at = (q) => new V(...q).applyQuaternion(o.quaternion).add(o.position); for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('visibility', 'hidden');
+        c.position.copy(at([${way}])); c.up.copy(new V(0, 1, 0).applyQuaternion(o.quaternion)); c.lookAt(at([${to}])); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw();` : "document.getElementById('hud')?.style.setProperty('visibility', 'visible');"} return 'ok'; })()` }, { shot, say }];
+      const hurtOne = { call: `(() => { const o = starwake.sim.baseFight.ships.own.filter((x) => x.at === 'up' && !x.w.withYou); for (const x of o.slice(0, 3)) x.w.dmg.hull = 0.3 * x.w.dmg.hullMax; return 'ok'; })()` };
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector > 1 ? sector : 8),
+        ...(parts.includes('levels') ? SATS.split(',').map(Number).flatMap((l) => [...start(l), ...till('s.time > 12', `${l}-0`, ''), hurtOne, ...till(l > 1 ? 'sat.berths.some((b) => b.held) && sat.guns.some((g) => g.kick > 0.95)' : 'sat.berths.some((b) => b.held)', `level-${l}`, ['Level I: a berth', 'Level II: four guns', 'Level III: four berths, missiles, your dock', 'Level IV: eight guns, the great gun'][l - 1], [-0.55 * D[l - 1], 0.3 * D[l - 1], -D[l - 1]])]).filter((st) => !st.shot?.endsWith('-0')) : []),
+        ...(parts.includes('claws') ? SATS.split(',').map(Number).flatMap((l) => [...start(l), ...till('s.time > 12', 'up', '').slice(0, 1), hurtOne, ...till("(sw.lies = sat.berths.find((b) => b.held && b.jaw === 1 && b.ship.taxi?.at === 'lies'))", 'held', '').slice(0, 1),
+          { call: `(() => { const sw = starwake, c = sw.gfx.camera, b = sw.lies, o = sw.gfx.scene.getObjectByName('satellite'), up = b.pos.clone().set(0, 1, 0).applyQuaternion(o.quaternion), side = up.clone().cross(b.out);
+            for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('visibility', 'hidden'); c.position.copy(b.pos).addScaledVector(b.out, 34).addScaledVector(up, 40).addScaledVector(side, 28); c.up.copy(up); c.lookAt(b.pos); c.fov = 40; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot: `claws-${l}`, say: `Level ${['I', 'II', 'III', 'IV'][l - 1]}: a ship in its claws` }]) : []),
+        ...(parts.includes('gun') ? [...start(4),
+          ...till("(s.drainedStruck ??= f.cruiser?.volley?.shells[0].state === 'away' ? s.time : null) && sat.dmg.shield === 0", 'shield', 'Its shield takes the first shot', [-260, 120, -420], [0, -20, 0]),
+          ...till("(sat.great.fired > 0 ? (sw.fired ??= s.time) < s.time - 0.12 : (f.cruiser && s.time > 101 && f.cruiser.volley && f.mark(f.cruiser.vital.find((x) => x.alive)), false))", 'gun', 'The great gun, on their cruiser', [430, 60, 260], [-60, 70, -300], 66),
+          ...till('!sat.whole && (sw.fell ??= s.time) < s.time - 0.9', 'broken', 'Broken by the fourth', [-300, 90, -430], [0, -30, 0]),
+        ] : []),
+        ...(parts.includes('seat') ? [...start(4), ...till('s.time > 1.2', 'seat', 'From your seat, as you come out'), ...till("f.cruiser?.volley && s.time > 80", 'seat-aims', 'Their cruiser takes aim at it')] : []),
+      ];
     },
   },
   baselife: {
@@ -5794,7 +5941,7 @@ export const SCENARIOS = {
     },
   },
   groundlook: {
-    describe: "How a battle on the ground looks (--gpu --sheet; --side, BIOME=desert|forest, SUN=low|high, QUALITY=low): from the pilot's seat and from above as the lines meet, a post fought over with its smoke, the dust before their next wave, and later on",
+    describe: "How a battle on the ground looks (--gpu --sheet; --side, BIOME=desert|forest|lava|ice|rocky, SUN=low|high, QUALITY=low): from the pilot's seat and from above as the lines meet, a post fought over with its smoke, the dust before their next wave, and later on; BIOMES=lava,ice,...: each of those from low down, from 200 and from 400 up instead (PITS=1: and at a great pit)",
     sheet: { columns: 3, kb: 1300 },
     steps: ({ side, sector }) => {
       const biome = process.env.BIOME ?? 'desert', seeds = { desert: { low: 9, high: 5 }, forest: { low: 9, high: 5 } }, seed = seeds[biome]?.[process.env.SUN ?? 'high'] ?? 5; // (the ground's own seeds with the sun as low and as high as it gets there)
@@ -5805,6 +5952,15 @@ export const SCENARIOS = {
         shots = () => { let n = 0; sim.projectiles.forEachActive(() => n++); return n; }, atIt = () => shots() > 9 && g.exchanges.length > 1;
         ${body}; return 'ok'; })()` });
       const hud = (on) => ({ call: `(() => { document.getElementById('hud').style.display = '${on ? '' : 'none'}'; return 'ok'; })()` });
+      const navy = side === 'hegemony' ? 'Hegemony' : 'Compact';
+      const heights = (biome) => [
+        { call: `(() => { starwake.run.sectorSeed = ${Number(process.env.SEED ?? 5)}; return starwake.groundWar('push', ${Math.max(8, sector ?? 8)}, true, '${biome}') ? 'ok' : 'FAIL'; })()` }, { wait: 400 }, ...invincible, hud(false),
+        run('till(() => sim.time > 24 && atIt(), 60); look(on(front() - 130, across() * 0.6, 26), on(front() + 60, across(), 10))'), { shot: `${biome}-low`, say: `${biome}, you fly for the ${navy}: near the ground` },
+        run('till(atIt, 30); look(on(front() - 250, across() * 0.5, 200), on(front() + 60, across() * 0.5, 0))'), { shot: `${biome}-200`, say: `${biome}, you fly for the ${navy}: from 200 up` },
+        run('till(atIt, 30); look(on(front() - 420, 0, 400), on(front() + 60, 0, 0))'), { shot: `${biome}-400`, say: `${biome}, you fly for the ${navy}: from 400 up` },
+        ...(process.env.PITS ? [run('const p = g.field.pits.filter((o) => Math.abs(o.v) < 240).reduce((a, b) => (Math.abs(b.u - front()) - 12 * b.r < Math.abs(a.u - front()) - 12 * a.r ? b : a)); look(on(p.u - 95, p.v + 20, 42), on(p.u, p.v, 0))'), { shot: `${biome}-pit`, say: `${biome}: a great pit` }] : []),
+      ];
+      if (process.env.BIOMES) return [...launchRun(side, sector), ...process.env.BIOMES.split(',').flatMap(heights)];
       return [
         ...launchRun(side, sector), ...(process.env.QUALITY === 'low' ? [{ call: `(() => { starwake.gfx.setQuality('low'); return 'ok'; })()` }] : []),
         { call: `(() => { starwake.run.sectorSeed = ${seed}; return starwake.groundWar('push', ${Math.max(8, sector ?? 8)}, true, '${biome}') ? 'ok' : 'FAIL'; })()` }, { wait: 400 }, ...invincible,
@@ -6155,6 +6311,34 @@ export const SCENARIOS = {
         FRAMES(45), { shot: '5-out-of-the-clouds' }, FRAMES(150), { shot: '6-over-it' },
         { call: `(() => { starwake.sim.baseFight.stands.tower.dmg.hull *= 0.4; for (let i = 0; i < 40; i++) starwake.advance(1 / 60); window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { wait: 200 }, { shot: '7-pause' },
         { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.progress.base.fell ? 'ok' : 'FAIL: it stands'; })()` }, { wait: 2600 }, { shot: '8-run-over' },
+      ];
+    },
+  },
+  basebothrun: {
+    describe: 'an attack fought above and below at once met in a run (--gpu --sheet): the warning, its card, the build map as it opens, `Above` chosen by the keys alone, the fight begun above and its way in, and begun on the ground',
+    steps: ({ side, sector }) => {
+      const card = `document.querySelector('.route-dest[data-base]')`, button = (label) => `[...document.querySelectorAll('.bm-panel .bm-do')].find((b) => b.textContent === '${label}')`;
+      const says = (what, or) => ({ call: `(() => (${what} ? 'ok' : 'FAIL: ' + (${or ?? 'starwake.mode'})))()` }), press = (key) => `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', code: '${key}', bubbles: true }));`;
+      const met = { call: `(() => {
+        const by = starwake.run.side === 'compact' ? 'hegemony' : 'compact';
+        for (let n = ${sector > 1 ? sector : 8}; n < 40; n++) {
+          starwake.jumpToSector(n, { planet: false, battle: null, capital: null, warped: false }); starwake.advance(1 / 60);
+          if (!starwake.anger(by) || !starwake.warpToRoute()) return 'FAIL: no attack';
+          ${card}.focus();
+          if (/ABOVE AND BELOW/.test(${card}.getAttribute('aria-label'))) return 'from sector ' + n;
+        }
+        return 'FAIL: none in both places';
+      })()` };
+      const begun = (above) => [
+        { call: `(() => { starwake.settleJump(); starwake.loop.setPaused(true); starwake.sim.invincible = true; const f = starwake.sim.baseFight; return f?.handBack && Boolean(f.inSpace) === ${above} ? 'ok' : 'FAIL: not there'; })()` },
+        FRAMES(60), { shot: above ? '5-begun-above' : '7-begun-below' }, ...(above ? [FRAMES(420), { shot: '6-above' }] : []),
+      ];
+      return [
+        ...ATTACKED(side, sector), met, FRAMES(130), { wait: 1700 }, { shot: '1-warning' },
+        { call: `(() => { ${card}.focus(); return 'ok'; })()` }, { wait: 100 }, { shot: '2-card' }, { call: `(() => { ${card}.click(); return 'ok'; })()` }, { wait: 200 }, { shot: '3-build-map' },
+        { call: `(() => { ${button('On the ground')}.focus(); ${press('ArrowRight')} return 'ok'; })()` }, { key: 'Enter' }, says(`${button('Above')}.getAttribute('aria-pressed') === 'true' && document.activeElement === ${button('Above')}`), { shot: '4-above-chosen' },
+        { call: `(() => { ${press('ArrowDown')} return document.activeElement === ${button('Go')} ? 'ok' : 'FAIL: not on Go'; })()` }, { key: 'Enter' }, { wait: 100 }, ...begun(true),
+        met, FRAMES(130), { wait: 1700 }, { call: `(() => { ${card}.click(); ${button('Go')}.click(); return 'ok'; })()` }, { wait: 100 }, ...begun(false),
       ];
     },
   },
@@ -7028,6 +7212,63 @@ export const SCENARIOS = {
       ];
     },
   },
+  'still-creatures': {
+    describe: "the Bloom's living things that stay put (--gpu --sheet): on alien ground the spitter, the hatching sac, both hives, a nest's pod and spire and a whole nest, in space the mimic, the jelly and a spore, each close by and from the usual distance; KINDS=ground,space for some",
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side, seed }) => {
+      const kinds = (process.env.KINDS ?? 'ground,space').split(','), near = (name, off, shot) => [{ call: BY_FLOATING(`window.__still['${name}']`, off) }, HUD_OFF, { shot: `${name}-${shot}` }];
+      const both = (names) => names.flatMap((name) => [...near(name, 3, 'near'), ...near(name, name === 'spore' ? 40 : 14, 'usual')]);
+      return [
+        ...launchRun(side, 9), ...invincible, { call: `(starwake.gfx.setQuality('${process.env.QUALITY ?? 'high'}'), 'ok')` },
+        ...(kinds.includes('ground') ? [...SURFACE('alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['spitter', 'eggsac', 'broadhive', 'tallhive', 'pod', 'spire']), { call: BY_FLOATING(`window.__still.pod`, 26) }, HUD_OFF, { shot: 'nest' }, { call: `(starwake.loop.setPaused(false), 'ok')` }] : []),
+        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(process.env.SKY ?? 'belt', (plan) => plan.material === 'rock', seed ?? 5) }), `starwake.sim.plan.environment === '${process.env.SKY ?? 'belt'}'`) }, { settle: 3 }, { call: STILL_SPACE }, { call: MANY_FRAMES }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
+      ];
+    },
+  },
+  shelled: {
+    describe: "the Bloom's rooted creatures in shell on real ground (--gpu --sheet), each at rest, with its act due, struck and dead, then from far; ROOTED=spitter,eggsac,broadhive,tallhive for some, BIOME=alien (rocky, lava, ice, desert…)",
+    sheet: { columns: 5, kb: 1400 },
+    steps: ({ side }) => {
+      const kinds = (process.env.ROOTED ?? 'spitter,eggsac,broadhive,tallhive').split(','), by = (name, off, up) => ({ call: BY_FLOATING(`window.__still.${name}`, off, 1.1, up) });
+      return [
+        ...launchRun(side, 9), ...invincible, { call: `(starwake.gfx.setQuality('${process.env.QUALITY ?? 'high'}'), 'ok')` }, ...SURFACE(process.env.BIOME ?? 'alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` },
+        ...kinds.flatMap((name) => process.env.PLAIN ? [by(name, 2.7, 0.62), HUD_OFF, { shot: `${name}-rest` }] : [ // (PLAIN=1: as each stands, which a build from before the shells can too)
+          ...Object.entries(STOOD).flatMap(([as, say]) => [by(name, 2.7, 0.62), { call: STANDS(name, say) }, by(name, 2.7, 0.62), HUD_OFF, { shot: `${name}-${as}` }]),
+          { call: STANDS(name, '') }, by(name, 14, 0.5), HUD_OFF, { shot: `${name}-far` },
+        ]),
+      ];
+    },
+  },
+  'still-light': {
+    describe: "how light the Bloom's rooted creatures, its spore and a mimic awake stand against what is behind them, from where they are fought, in figures (each line's answer): BIOMES=alien,lava, KINDS=ground,space, ROUND=4 sides of each. For a change to their paint or light, here and in a checkout of the base",
+    steps: ({ side, seed }) => {
+      const kinds = (process.env.KINDS ?? 'ground,space').split(','), sides = Number(process.env.ROUND ?? 4), off = { spitter: 13, eggsac: 12, broadhive: 12, tallhive: 12, pod: 25, spire: 12, spore: 60, mimic: 16 };
+      const seen = (name) => Array.from({ length: sides }, (_, k) => [{ call: BY_FLOATING(`window.__still['${name}']`, off[name], 0.4 + (k * 2 * Math.PI) / sides, name === 'spore' || name === 'mimic' ? 0.25 : 0.6) }, HUD_OFF, { call: LIGHTNESS(name) }]).flat();
+      return [
+        ...launchRun(side, 9), ...invincible,
+        ...(kinds.includes('ground') ? (process.env.BIOMES ?? 'alien,lava').split(',').flatMap((biome) => [...SURFACE(biome), CALM, { call: STILL_ROW }, { call: MANY_FRAMES }, ...['spitter', 'eggsac', 'broadhive', 'tallhive', ...(biome === 'alien' ? ['pod', 'spire'] : [])].flatMap(seen), { shot: biome }]) : []),
+        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', (plan) => plan.material === 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { call: `(window.__still.mimic = window.__still.awake, 'ok')` }, { call: MANY_FRAMES }, ...['spore', 'mimic'].flatMap(seen), { shot: 'space' }] : []),
+      ];
+    },
+  },
+  mimic: {
+    describe: 'a wild mimic among its field, or with GROUND=alien one lying on a world (--gpu --sheet; QUALITY=low): asleep, bursting, awake, about to bite, struck, from beside and behind and from the usual distance asleep and awake; STUFF=rock (ice, metal, carbon), ENV=belt (ringed, nebula, corona)',
+    sheet: { columns: 5, kb: 900 },
+    steps: ({ side, seed }) => {
+      const stuff = process.env.STUFF ?? 'rock', env = process.env.ENV ?? 'belt', shots = {
+        asleep: [0, 3.2, 0.6], bursting: [0.35, 3.2, 0.6], awake: [0.8, 3.2, 0.6], biting: [1, 3.2, 0.3], struck: [0.8, 3.2, 0.6, 'u.setStruck(new V(-0.45, 0.3, -0.5).multiplyScalar(r)); u.fly(0.1, u.state);'],
+        beside: [0.8, 3.2, 1.6], behind: [0.8, 3.2, 2.7], 'asleep-usual': [0, 16, 0.6], 'awake-usual': [0.8, 16, 0.6], 'biting-usual': [1, 16, 0.3],
+      };
+      return [
+        ...launchRun(side, 9), ...invincible, { call: `(starwake.gfx.setQuality('${process.env.QUALITY ?? 'high'}'), 'ok')` },
+        ...(process.env.GROUND ? [...SURFACE(process.env.GROUND), CALM, { call: GROUND_MIMIC }, { call: MANY_FRAMES }, ...['asleep', 'awake', 'asleep-usual', 'awake-usual'].flatMap((shot) => [{ call: MIMIC(...shots[shot]) }, HUD_OFF, { shot: `ground-${shot}` }])] : [
+        { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(env, (plan) => plan.material === stuff, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) },
+        { settle: 3 }, { call: STILL_SPACE }, { call: MANY_FRAMES }, { call: `(starwake.loop.setPaused(true), 'ok')` },
+        ...Object.entries(shots).flatMap(([shot, how]) => [{ call: MIMIC(...how) }, HUD_OFF, { shot }]),
+        ]),
+      ];
+    },
+  },
   comet: {
     describe: 'a comet: coming from afar, passing close by, its trail from beside it and from inside it, its lump from its trail, High then Low (--seed: another belt)',
     steps: ({ side, sector, seed }) => [
@@ -7500,6 +7741,25 @@ export const SCENARIOS = {
   'forest-card': {
     describe: 'a forest on the route: its symbol on the map and its card',
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, { call: CARD_SAYING(Math.max(sector, 4), '/PLANET · FOREST/') }, { settle: 4 }, { wait: 1200 }, { shot: 'card' }],
+  },
+  'front-run': {
+    describe: 'a battle on a planet\'s ground in a run: its card and its mark on the map, the goal line on the way down, the comms as it is won and lost, the run\'s books and the guide\'s pages (add --fonts --sheet)',
+    steps: ({ side, sector }) => {
+      const war = Math.max(sector, 5), ends = (whose) => `(() => { const g = starwake.sim.groundFight; for (const p of g.places) p.side = g.${whose}; starwake.advance(0.5); return g.over ? 'ok' : 'FAIL: not over'; })()`;
+      const books = { ...RUN_OVERS.full, fronts: { won: 1, lost: 1 }, war: { ...RUN_OVERS.full.war, reasons: [{ key: 'groundWon', count: 1, move: 5 }, ...RUN_OVERS.full.war.reasons] } };
+      const open = (id) => [{ call: `(() => { document.querySelector('.enc-page-tab[data-page="ground-war"]').click(); const t = document.querySelector('.enc-tile[data-id="${id}"]'); if (!t) return 'FAIL: no tile'; t.click(); return 'ok'; })()` }, { settle: 6 }, { wait: 4000 }, { shot: id }];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+        { call: `(() => { for (const id of ${JSON.stringify(Object.keys(WAR_UNITS))}) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 }, ...Object.keys(WAR_UNITS).flatMap(open),
+        ...launchFromDock(war), ...invincible,
+        { call: `(starwake.jumpToSector(${war}, { planet: true, boss: null, spaceWaves: 2, front: { theirs: '${side === 'hegemony' ? 'compact' : 'hegemony'}', role: 'attack' } }), starwake.advance(3), 'ok')` }, { wait: 500 }, { shot: 'above' },
+        ...['yours', 'theirs'].flatMap((whose) => [{ call: `starwake.groundWar('attack', ${war}) ? 'ok' : 'FAIL: no battle'` }, { call: 'starwake.advance(6)' }, { call: ends(whose) }, { settle: 3 }, { shot: whose === 'yours' ? 'won' : 'lost' }]),
+        { call: `starwake.jumpToSector(${war}, { planet: false })` }, { call: CARD_SAYING(war, '/FRONT LINE/') }, { settle: 4 }, { wait: 1200 }, { shot: 'map' },
+        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.mode === 'route' ? 'FAIL: the map is still up' : 'ok'; })()` }, { wait: 600 }, // (the run ends: the map goes)
+        { call: `starwake.showRunOver(${JSON.stringify(books)}, { still: true }) ?? 'ok'` }, { wait: 300 }, { call: `document.querySelector('#btn-details').click() ?? 'ok'` }, { wait: 300 }, { shot: 'books' },
+      ];
+    },
   },
   forest: {
     describe: 'the forest world from three heights, along its valley towards the sun and away, and a site in its clearing; High and then Low (BIOMES=rocky for the same places of another; add --gpu)',

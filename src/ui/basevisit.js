@@ -6,7 +6,7 @@ import { createBaseMap } from './basemap.js';
 /**
  * The screen in `root`: `show(progress, quote, foe)` opens it or draws it again, `progress` the save as the run has it (its base, and in
  * `credits` what can be spent), `quote` what the hull asks (visit.js hullQuote), `foe` what is known of who attacks it (baseattack.js knownOf), or null on a visit; `hide()`. `onAct(act)` does one act, `{ do: 'mend' }` too;
- * `onLeave()`: Take off, or Esc with nothing left to go back from; `onGo()`: off to defend it.
+ * `onLeave()`: Take off, or Esc with nothing left to go back from; `onGo(first)`: off to defend it, begun at `first`, 'ground' or 'space', where it is fought in both places.
  */
 export function createBaseVisit(root, { onAct, onRefused, onLeave, onGo }) {
   const map = createBaseMap({ onAct, onRefused, onLeave, onGo });

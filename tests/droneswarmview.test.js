@@ -13,6 +13,7 @@ function stage(side) {
   stubCanvas();
   const sim = arena({}, {}, 5, side ? { raiders: side } : {}), group = new THREE.Group(), actors = createActors(sim, group), camera = new THREE.PerspectiveCamera(), at = sim.player.flight;
   sim.invincible = true;
+  sim.swarmWay = 'surprise';
   const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -450), 'droneswarm');
   let t = 0;
   const frame = (fire = false) => {
@@ -36,6 +37,7 @@ test('your own shot kills its command drones, the frames after are drawn, and it
   stubCanvas();
   const sim = arena(), group = new THREE.Group(), actors = createActors(sim, group);
   sim.invincible = true;
+  sim.swarmWay = 'surprise';
   const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -450), 'droneswarm'), bodies = boss.split.bodies;
   const camera = new THREE.PerspectiveCamera(), at = sim.player.flight;
   let t = 0;
@@ -61,6 +63,7 @@ test('your own shot kills its command drones, the frames after are drawn, and it
       frame(true);
     }
     assert.equal(b.alive, false, 'your gun never killed it');
+    frame(); // the third's fall brings the fourth
   }
   assert.equal(sim.boss, null);
   // Its last drone breaks up as every other did: pieces in the sky for their whole life, though the fight is over.

@@ -3,6 +3,7 @@
 // the last goes or the fort falls; and the wave of its pulse, the same shell small and white, thrown out from the keep.
 // The shell itself: shieldshell.js.
 import * as THREE from 'three';
+import { THUNDER } from '../sim/stormcloud.js';
 import { segmentSphereHit } from '../sim/collision.js';
 import { BUBBLE, PULSE, inBubble } from '../sim/stormfortfight.js';
 import { RIPPLES, shieldShell } from './shieldshell.js';
@@ -12,6 +13,7 @@ const APART = 0.12;      // …and begun this long after the one before: a fast 
 const TEARS = 1.4;       // it tears away in this long…
 const FALLING = 1.1;     // …this long after its fort begins to fall
 const COMES = 1.5;       // it comes up in this long once its fort is here
+const GUTS = 0.6, SHUTS = 0.9; // its fort spent, it tears open in the one, and closes again over the last of its rest in the other
 const GUTTERS = 120;     // it gutters this far round where the last coil lost stood
 const BLUE = 0x5fd0ff, WHITE = 0xcfe4ff;
 const SHARE = 0.8, WAVE = 1.6; // how strong each is
@@ -58,10 +60,11 @@ export function createStormBubble(scene, { calm }) {
     const from = fort.ai.burst ?? (fell === null ? Infinity : fell + FALLING), torn = Math.max(0, (time - from) / TEARS);
     bubble.visible = torn < 1 && time > came;
     u.uTime.value = time;
-    u.uBurst.value = torn;
+    const { spent, thunder } = fort.ai, open = spent > 0 ? Math.min(1, (THUNDER.spent - spent) / GUTS, spent / SHUTS) : 0;
+    u.uBurst.value = Math.max(torn, open);
     u.uThin.value = lost.size / coils.length;
     u.uPatch.value.copy(patch);
-    u.uShare.value = SHARE * Math.min(1, Math.max(0, (time - came) / COMES));
+    u.uShare.value = SHARE * Math.min(1, Math.max(0, (time - came) / COMES)) * (thunder ? 0.45 : 1);
     ripples.forEach((r, i) => {
       const age = (time - r.since) / RIPPLE;
       u.uRipple.value[i].set(r.at.x, r.at.y, r.at.z, age < 1 ? Math.max(0, age) : -1);

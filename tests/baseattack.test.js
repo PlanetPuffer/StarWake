@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { ATTACK_FROM, PUSHED, SIZES, attackCard, comesNext, drawBroken, drawSize, drops, drawKind, forceAt, guardOf, knownOf, seenSooner, settleAlone, worthTaking } from '../src/sim/baseattack.js';
+import { ATTACK_FROM, PUSHED, SIZES, attackCard, begunAt, bothDrops, comesNext, drawBroken, drawSize, drops, drawKind, forceAt, guardOf, knownOf, seenSooner, settleAlone, worthTaking } from '../src/sim/baseattack.js';
 import { ATTACKS, BETWEEN, DEFENCES, FEAST, QUIET, breakAt, brokenIn, fall, fixAll, keysOf, mergeBase, newBase, onDuty, placeOf, thingAt, tryAct } from '../src/sim/base.js';
 import { STAND_HULL, standsOf } from '../src/sim/basestands.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
-import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, endRun, heldToTell, isOrdinary, leavingLoses, mergeSummary, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
+import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, crossLeg, endRun, heldToTell, isOrdinary, leavingLoses, mergeSummary, onBase, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
@@ -110,7 +110,7 @@ test('its card is whole, and going is the next sector: a step on the curve, the 
       battleOffered: cards[0].battleOffered, mix: { kind: 'base' }, territory: { kind: 'open', sides: [NAVY[side]] }, fight: 0,
     });
     assert.equal(environmentOf(attack.sectorSeed), 'belt');
-    assert.deepEqual([by, first, n], [NAVY[side], null, drops(8, size)]);
+    assert.deepEqual([by, first, n], [NAVY[side], kind === 'both' ? 'ground' : null, kind === 'both' ? bothDrops(8, size) : drops(8, size)]);
     if (kind === 'space') assert.deepEqual([from, posts], [null, null], 'no landing ground, no outpost in it');
     else assert.ok(new Set(from).size === (size === 'raid' ? 2 : 3) && from.every((id) => ['east', 'north', 'west'].includes(id)));
     assert.deepEqual(attackBeside(atWarp(run, over()), cards), attack, 'the same whenever it is asked');
@@ -127,7 +127,7 @@ test('its card is whole, and going is the next sector: a step on the curve, the 
     for (const k of ['rivalCleared', 'borderCleared', 'frontLost']) assert.equal(after.war[k], next.war[k]);
     assert.ok(routeCards({ ...next, fight: null }).some((c) => c.planet), 'its planet is not the route\'s: one is due, and may come');
   }
-  assert.deepEqual([...met].sort(), ['ground', 'space'], 'both were asked');
+  assert.deepEqual([...met].sort(), ['both', 'ground', 'space'], 'each was asked');
 });
 
 test('the sector is made of your base as the run has it, the attacker\'s ships over it', () => {
@@ -157,6 +157,66 @@ test('an attack in space is flown on the sector\'s space leg, begins whole again
   assert.notEqual(kept_(end.progress.base), kept_(next.base), 'what is broken is kept');
 });
 
+/** The run on its way into an attack in both places, begun at `first`, with a base of outposts and everything a usual one has. */
+function intoBoth(first) {
+  const next = Array.from({ length: 60 }, (_, seed) => on(coming(on(at(6, { seed }))), over(), { pick: (_, card) => (card.fight.kind === 'both' ? begunAt(card, first) : card) })).find((run) => run.fight?.kind === 'both');
+  return { ...next, base: { ...next.base, spots: { ...BASES.full.spots }, lots: BASES.full.lots, walls: BASES.full.walls } };
+}
+const FIRSTS = [['ground', 'surface'], ['space', 'space']], simOfRun = (run) => { const sim = createSim(sectorOptions(run)); sim.invincible = true; return sim; };
+const waited = (sim, s) => { for (let t = 0; t < s && sim.baseFight.over === null; t += DT) { sim.step(DT, controls(sim)); sim.drainEvents(); } return sim; };
+const stands = (b) => [b.spots, b.walls, b.lots, b.ships, b.tower, b.fell];
+
+test('an attack in both places begins where you chose, on the ground if you chose nothing, and begins there again', () => {
+  for (const [first, leg] of FIRSTS) {
+    const run = intoBoth(first), sim = simOfRun(run), again = restartSector(run);
+    assert.deepEqual([run.leg, onBase(run), Boolean(sim.baseFight.inSpace), sim.baseFight.handBack().base], [leg, first === 'ground', first === 'space', run.base]);
+    const there = crossLeg(run, waited(sim, 5), first === 'space' ? 'surface' : 'space');
+    assert.deepEqual([onBase(there), Boolean(simOfRun(there).baseFight.inSpace)], [first === 'space', first === 'ground']);
+    assert.deepEqual([again.leg, again.both, restartSector(there).leg, restartSector(there).both], [leg, null, leg, null]);
+  }
+  assert.equal(intoBoth().leg, 'surface');
+});
+
+test('left in the middle, by closing the page, ending the run or shot down, before you crossed and after, above and below: under half its hull the tower falls, at half or more it stands and what is left breaks by its force in both places', () => {
+  for (const [first] of FIRSTS) for (const crossed of [false, true]) for (const [how, share] of [['left', 0.8], ['shot down', 0.8], ['left', 0.4], ['shot down', 0.4]]) {
+    let run = intoBoth(first), sim = waited(simOfRun(run), 60);
+    if (crossed) {
+      run = crossLeg(run, sim, onBase(run) ? 'space' : 'surface');
+      sim = waited(simOfRun(run), 3);
+    }
+    if (sim.baseFight.stands) sim.baseFight.stands.tower.dmg.hull = sim.baseFight.stands.tower.dmg.hullMax * share;
+    else { run = { ...run, both: { ...sim.baseFight.handBack(), tower: share } }; sim = simOfRun(run); }
+    if (how === 'shot down') sim.player.alive = false;
+    const name = `${first} ${crossed ? 'crossed' : ''} ${how} ${share}`, broke = new Set(sim.baseFight.handBack().broken).size, falls = share < 0.5;
+    assert.equal(sim.baseFight.over, null, name);
+    assert.equal(leavingLoses(run, sim), falls, name);
+    const progress = { ...startingProgress(1), base: run.base }, { progress: after, summary } = endRun(run, sim, progress);
+    assert.deepEqual([summary.base.by, summary.base.fell], [run.fight.by, falls], name);
+    if (falls) assert.ok(after.base.fell === run.fight.by && Object.values(after.base.spots).every((t) => t.broken), name);
+    else {
+      const units = sim.baseFight.handBack();
+      assert.ok(summary.base.broken > broke, `${name}: ${summary.base.broken} of ${broke}: all that is left counts, the cruiser with it`);
+      assert.ok(units.drops.length > 0 && !after.base.fell, name);
+    }
+    assert.deepEqual(stands(mergeBase(JSON.parse(JSON.stringify(after.base))).base), stands(after.base), `${name}: saved and read back`);
+    assert.equal(endRun({ ...run, over: true }, sim, progress), null, 'once');
+  }
+});
+
+test('closed as you cross, the clouds before you, it settles once, and as it stood', () => {
+  const run = intoBoth('ground'), sim = waited(simOfRun(run), 60), before = sim.baseFight.settle(), there = crossLeg(run, sim, 'space'), progress = { ...startingProgress(1), base: run.base };
+  assert.deepEqual(sim.baseFight.settle(), before, 'asked again, the same');
+  assert.deepEqual(stands(endRun(run, sim, progress).progress.base), stands(before.base));
+  assert.deepEqual(stands(endRun(there, simOfRun(there), progress).progress.base), stands(before.base), 'and the same from the other side of them');
+});
+
+test('a run ended with an attack in both places offered has skipped it, as any: the whole of its force, the cruiser with it', () => {
+  const run = coming(on(at(6, { seed: Array.from({ length: 60 }, (_, seed) => seed).find((seed) => atWarp(coming(on(at(6, { seed }))), over()).attack.fight.kind === 'both') }))), { fight } = atWarp(run, over()).attack, progress = { ...startingProgress(1), base: run.base };
+  assert.deepEqual([fight.kind, fight.force], ['both', forceAt(8, fight.size)]);
+  const alone = settleAlone(atWarp(run, over()).base, fight), { summary } = endRun(atWarp(run, over()), over(), progress);
+  assert.deepEqual(summary.base, { by: fight.by, fell: false, broken: alone.broken });
+});
+
 test('no draw of any other card moves: a run whose attacks are all skipped flies the same cards as one with no base', () => {
   let skipped = 0;
   for (const side of SIDES) for (let seed = 0; seed < 12; seed++) {
@@ -175,27 +235,29 @@ test('no draw of any other card moves: a run whose attacks are all skipped flies
   assert.ok(skipped > 40, `${skipped} skipped`);
 });
 
-test('ground, both or space, both from sector 7: drawn on its own fork; till the others are built all are on the ground', () => {
-  const kinds = {}, firsts = {}, N = 6000;
-  for (let i = 0; i < N; i++) {
-    const { kind, first } = drawKind(createRng(i), 9);
-    kinds[kind] = (kinds[kind] ?? 0) + 1;
-    assert.equal(first !== null, kind === 'both');
-    if (first) firsts[first] = (firsts[first] ?? 0) + 1;
-    assert.notEqual(drawKind(createRng(i), 6).kind, 'both');
+test('half of all assaults and sieges from sector 7 are fought in both places, six in twenty on the ground and four in space; a raid never; and one that is not is where it was before there were any', () => {
+  const N = 6000, was = (seed) => (createRng(seed).fork('kind').range(0, 20) < 15 ? 'ground' : 'space'); // (as main drew it until 29 December 2026)
+  for (const size of ['assault', 'siege']) {
+    const kinds = {};
+    for (let i = 0; i < N; i++) {
+      const kind = drawKind(createRng(i), 7, size);
+      kinds[kind] = (kinds[kind] ?? 0) + 1;
+      if (kind !== 'both') assert.equal(kind, was(i));
+    }
+    for (const [kind, of20] of [['both', 10], ['ground', 6], ['space', 4]]) assert.ok(Math.abs(kinds[kind] / N - of20 / 20) < 0.02, `${size} ${kind} ${kinds[kind]}`);
   }
-  for (const [kind, share] of [['ground', 9 / 20], ['both', 6 / 20], ['space', 5 / 20]]) assert.ok(Math.abs(kinds[kind] / N - share) < 0.02, `${kind} ${kinds[kind]}`);
-  assert.ok(Math.abs(firsts.space / (firsts.space + firsts.ground) - 0.5) < 0.04);
+  for (let i = 0; i < 400; i++) assert.deepEqual([drawKind(createRng(i), 6, 'assault'), drawKind(createRng(i), 12, 'raid')], [was(i), was(i)]);
 });
 
-test("an attack's card says about how long it takes, by its place on the curve as its dropships are and by where it is fought: on the ground an assault longer from 8 on, where it brings six", () => {
-  const told = { ground: {}, space: {} };
-  for (const curve of [7, 8]) for (let seed = 0; seed < 40; seed++) {
+test("an attack's card says about how long it takes, by its place on the curve as its dropships are and by where it is fought: on the ground an assault longer from 8 on, where it brings six; in both places two fewer come, beside a cruiser", () => {
+  const told = { ground: {}, space: {}, both: {} };
+  for (const curve of [7, 8]) for (let seed = 0; seed < 80; seed++) {
     const { size, kind, minutes, drops: n } = attackCard({ seed, k: 8, curve, by: 'compact', last: 'raid' }).fight;
     told[kind][`${size} ${curve}`] = [minutes, n];
   }
   assert.deepEqual(told.space, { 'raid 7': [2, 2], 'assault 7': [4, 4], 'siege 7': [6, 9], 'raid 8': [2, 3], 'assault 8': [4, 6], 'siege 8': [6, 9] }, 'as many dropships as on the ground');
   assert.deepEqual(told.ground, { 'raid 7': [2, 2], 'assault 7': [3, 4], 'siege 7': [8, 9], 'raid 8': [2, 3], 'assault 8': [5, 6], 'siege 8': [8, 9] });
+  assert.deepEqual(told.both, { 'assault 7': [6, 3], 'siege 7': [7, 7], 'assault 8': [6, 4], 'siege 8': [7, 7] });
 });
 
 test('what the radar station knows', () => {
@@ -204,6 +266,7 @@ test('what the radar station knows', () => {
   assert.deepEqual(knownOf(radar(1), fight), { by: 'compact', size: 'assault', minutes: 5, drops: 5 });
   assert.deepEqual(knownOf(radar(2), fight), { by: 'compact', size: 'assault', minutes: 5, drops: 5, from: fight.from });
   assert.deepEqual(knownOf(radar(3, true), fight), { by: 'compact', size: 'assault', minutes: 5 }, 'broken, nothing');
+  assert.deepEqual([knownOf(radar(0), { ...fight, kind: 'both' }).both, knownOf(radar(0), { ...fight, kind: 'space' }).both], [true, undefined]);
   const wrath = { wrath: { by: 'compact', at: 7 }, due: 8 };
   assert.deepEqual([6, 7, 8].map((k) => seenSooner(radar(3), wrath, k)), [null, 'compact', null], 'the warp before the one it is offered at');
   assert.deepEqual([seenSooner(radar(2), wrath, 7), seenSooner(radar(3), { wrath: wrath.wrath, due: null }, 7), seenSooner(radar(3, true), wrath, 7)], [null, null, null]);
@@ -370,6 +433,13 @@ test('what the take-off calls broken is what the build map lists: the armour, no
   assert.equal(brokenIn(fall(newBase(), 'hegemony')), keysOf(newBase()).length);
   const armoured = { ...newBase(), tower: { level: 2 } };
   assert.equal(brokenIn(fall(armoured, 'hegemony')), keysOf(armoured).length);
+});
+
+test('a sector cleared is one for the Garage’s bay too, once', () => {
+  const base = { ...newBase(), lots: { l10: { id: 'garage', level: 1 } }, vehicles: [{ id: 'tank', make: 'compact', level: 1, hull: 0.5 }] }, run = { ...at(1, { base }), ...PLAIN };
+  assert.equal(atWarp(atWarp(run, over()), over()).base.lots.l10.cleared, 1);
+  const next = atWarp(on(run), over()).base;
+  assert.deepEqual([next.vehicles, next.lots.l10], [[{ id: 'tank', make: 'compact', level: 1 }], { id: 'garage', level: 1 }]);
 });
 
 test('the yard counts sectors cleared, over runs, once each, and a visit counts none', () => {

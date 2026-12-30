@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { createCubeBake } from './cubebake.js';
 import { NOISE_GLSL } from './glsl.js';
 import { glowTexture } from './textures.js';
-import { RING_INNER, RING_OUTER } from '../gen/scene.js';
 
 export const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2, desert: 3, lava: 4, ocean: 5, city: 6, alien: 7, forest: 8 };
 const STAR_REFERENCE = 0xffa552; // every star is drawn as bright as an orange one
@@ -180,32 +179,6 @@ void main() {
   gl_FragColor = vec4(uAtmo * rim * lit * 2.2, 1.0);
 }`;
 
-const ringVertex = /* glsl */ `
-varying vec3 vLocal;
-void main() {
-  vLocal = position;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`;
-
-const ringFragment = /* glsl */ `
-uniform float uInner;
-uniform float uOuter;
-uniform vec3 uC0;
-uniform vec3 uC1;
-uniform float uLight;
-varying vec3 vLocal;
-float hash1(float n) { return fract(sin(n) * 43758.5453); }
-void main() {
-  float t = (length(vLocal.xy) - uInner) / (uOuter - uInner);
-  float i = floor(t * 90.0);
-  float f = fract(t * 90.0);
-  float band = mix(hash1(i), hash1(i + 1.0), smoothstep(0.0, 1.0, f));
-  float gaps = smoothstep(0.08, 0.14, abs(t - 0.62)) * smoothstep(0.02, 0.05, abs(t - 0.31));
-  float alpha = band * gaps * smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.9, t) * 0.75;
-  vec3 col = mix(uC0, uC1, hash1(i * 1.7)) * (0.2 + uLight);
-  gl_FragColor = vec4(col, alpha);
-}`;
-
 /**
  * `planet` (a sector plan's) lit from `starPos`: `object` goes in the scene; `bake(renderer)` draws its broad noise,
  * before the first frame and again if the GPU loses it; `dispose()` frees that.
@@ -244,19 +217,7 @@ export function createPlanet(planet, starPos) {
   );
   group.add(halo);
 
-  if (planet.rings) {
-    const inner = planet.radius * RING_INNER, outer = planet.radius * RING_OUTER;
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(inner, outer, 192, 1),
-      new THREE.ShaderMaterial({
-        vertexShader: ringVertex, fragmentShader: ringFragment, side: THREE.DoubleSide, transparent: true, depthWrite: false,
-        uniforms: { uInner: { value: inner }, uOuter: { value: outer }, uC0: { value: c2 }, uC1: { value: c0 }, uLight: { value: 0.9 } },
-      }),
-    );
-    ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis); // a RingGeometry faces +z
-    group.add(ring);
-  }
-  return { object: group, bake: broad.bake, dispose: broad.dispose };
+  return { object: group, colors: [c0, c1, c2], bake: broad.bake, dispose: broad.dispose };
 }
 
 const starFragment = /* glsl */ `

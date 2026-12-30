@@ -118,8 +118,8 @@ missile, mine, squad, ace, event, story, radio, model, picture, frame, load, jum
 - **One step, then hand over.** Most usage is a long history read again, and paid for in full after a pause of five
   minutes. After a step and some 60 to 80 commands, a build commits, pushes and reports a handover of at most 20 lines
   (done, left, files, traps). A fresh build goes on; it does not start the next PR itself.
-- **No command waits more than four minutes.** Split a long check into parts side by side, or leave it to the landing
-  run or `npm run remote`. Do the last long check just before reporting.
+- **A run over four minutes ends a helper's part:** it commits, pushes and hands back the command and what to do with each
+  outcome (`docs/build-brief.md`); you run it and start a fresh helper. No command waits longer.
 - **Print little:** long output to a file, then read the lines needed; files by range; one small sheet, not many
   pictures.
 - **One fresh review a PR.** A second look checks only the fixes. The reviewer gets the diff by area, not the whole
@@ -128,7 +128,7 @@ missile, mine, squad, ace, event, story, radio, model, picture, frame, load, jum
 - **Pick the model:** Sonnet for small builds, specs reviews and code reviewers on small builds, for screens and words built to a
   finished spec, and for finishing what is built (its last tests, films, the PR). Opus for full builds and their reviewers, and for
   anything touching balance (`src/sim/`, the curve harness) or the look of a ship.
-- **Never sit out a review or a long run:** a pause past five minutes pays for the whole history again. Do the pictures, the changelog
+- **Never sit out a review:** a pause past five minutes pays for the whole history again. Do the pictures, the changelog
   and the PR text meanwhile, or hand over.
 - **Brief narrowly:** name the spec file and the section(s) the build needs, the files likely touched, and what
   done looks like. Do not paste specs or code into briefs; the agent reads them.
@@ -142,7 +142,7 @@ missile, mine, squad, ace, event, story, radio, model, picture, frame, load, jum
 - **Changelog fragments:** builds write `changes/<branch>.md`, not `CHANGELOG.md` directly, so parallel PRs do not
   conflict. Fold them when cutting a release.
 - **Checklist fragments:** likewise, builds write `docs/verify/<slug>.md`, not `docs/verify-checklist.md`.
-- **Do not poll.** Background agents and `npm run test:queue` notify when done.
+- **Do not poll.** Background agents and `test:queue` tell you.
 - No check, test or review is dropped to save tokens.
 
 ## Build tools into the codebase
@@ -196,6 +196,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+Backspace (the Crescent), Tab+Enter (this sector's surface over a gas giant), Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
+Tab+Z, Tab+H, Tab+Backspace (the Crescent), Tab+Enter (this sector's surface over a gas giant), Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ), = (the Swarm) and End (the prison barge). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits and Shift+B shows your base in the middle, full, broken, then as it starts. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

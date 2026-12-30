@@ -16,7 +16,7 @@ Theirs stands over a planet you attack: break its dish early and the first wave 
 | **Price** | 5,000 | 9,000 | 16,000 | 28,000 |
 | Mending it (a quarter; the Workshop's cut counts) | 1,250 | 2,250 | 4,000 | 7,000 |
 | **Looks** (the Lantern) | a core, a dish, two sails | four gun arms in a cross | a ring round it, four berths | four keeps on the ring, the great gun under it |
-| Across, high (world units) | 114, 69 | 109, 98 | 275, 147 | 311, 224 (its gun level) |
+| Across, high (world units) | 87, 53 | 85, 76 | 212, 113 | 239, 172 (its gun level) |
 | **Stands so many of the cruiser's shots** | 2 | 3 | 3, its shield comes back | 4, its shield comes back |
 | Hull and shield, before `difficulty.hull` | 600, 0 | 600, 300 | 600, 300 | 900, 300 |
 | **Repair spots** | 1 | 2 | 4 | 4 |
@@ -53,9 +53,10 @@ some fall (base §13, "A fight of two forces"), so guns make it safer near the s
 
 **The great gun** (IV): three shots a fight *(Proposal)*, 10 s of gathering light before each, ready at 100, 150 and 200 s after you arrive, wherever you are.
 
-- **It fires where you hit** *(Ruling)*: at the last thing you or your wing hit within 10 s, a raider not counted; with nobody firing it waits, and its shot is kept. So it adds nothing to what the base does alone.
+- **It fires where you hit** *(Ruling)*: at the last thing you or your wing hit within 10 s, a raider not counted.
+- **Left alone it picks for itself** *(Ruling, 29 December 2026; it replaces "with nobody firing it waits, so it adds nothing to what the base does alone", by which IV added nothing on the ground)*: with a shot ready for 40 s and none of what it goes for hit by you in them (a raider, or from the ground a dropship, does not count: busy with those, you get its help), it fires at the heaviest of what Cairn's own guns or ships hit within 10 s, one it can still hurt. The same three shots, times and light, in space, on the ground and in both. It spoils no shot of the cruiser's: only your mark does. The comms say whose mark it was: `YOUR MARK · GREAT GUN HIT 2 VEHICLES`, `CAIRN'S MARK · ...`.
 - **You are above:** on the cruiser, the shot that was gathering is lost, and a tenth of its hull, shared over those of its `vital` parts that stand; on a dropship, a quarter of its hull.
-- **You are on the ground:** on a vehicle, and all within 35 of it: half their hull, and they stand still for 6 s. Never within 60 of a ship of yours or 45 of the wall.
+- **You are on the ground:** on a vehicle, and all within 20 of it: half their hull, and they stand still for 6 s. Never within 60 of a ship of yours or 45 of the wall.
 - **It cripples, it does not kill** *(Ruling)*: nothing it hits falls under a quarter of its hull. Who finishes a thing is paid for it, and the pilot's share holds.
 
 **Your ships keep their duties:** two go with you, the rest guard, never more with you than on guard; all of them stay on the ground in a fight there. None is told off to stand by the satellite: that was measured (§4), and it loses sieges.
@@ -64,7 +65,7 @@ some fall (base §13, "A fight of two forces"), so guns make it safer near the s
 
 - **The cruiser first.** Its `errand.mark` is the satellite till that is broken; then Cairn, as today. A shot that lands takes 300, times `difficulty.hull` as its hull and shield are, so the count is the same in every sector: the shield first, then the hull. Its shots come at the pace they have (every 20 s in space, every 30 in both). It can be spoiled at its gun as ever.
 - **Raiders:** two at a time at most, of those that are up and not on you *(Ruling: none are added: how strong an attack is never goes by what you built)*. Left alone two take 75 a minute off it (one number, `SAT_RAIDER`, on what their shots do to it; it grows as its hull does): over a whole assault one shot's worth.
-- **III and IV mend their shield** when no shot of the cruiser has hit for 35 s. Its shots come every 20 or 30 s, so left alone it never does: each one you spoil gives it back a shot's worth.
+- **III and IV mend their shield** when no shot of the cruiser has hit for 1.65 times as long as it takes from one to the next: 33 s in space, where they come every 20 *(corrected with PR 3: above and below they come every 36 or 54, not 30, so there it is 59 or 89; at the 35 first written it never broke there, and in space a shot spoiled early gave no shield)*. So left alone it never does: each one you spoil gives it back a shot's worth.
 - **A raid** has no cruiser and cannot break it. **An attack on the ground alone:** nobody fights for the sky, it cannot be hurt; its alert and its great gun work.
 - **Broken, it is out for the rest of that fight:** dark, no guns, no berths, no alert; those in its berths fly out as they are. Its top level lies in pieces, some burn down through the air. **After the fight the level under it works again**, and the broken one is
   fixed for a quarter of its price or by the Builders' yard, as an outpost is. One level at the most is broken in an attack.
@@ -101,7 +102,7 @@ either way is chance), with stand-ins: a shot it takes is one more the tower sta
 - **Quicker repairs add nothing to a base with everything built:** those fights came out the same to the last figure. Sixteen are on duty and eight fly, so a mended ship only joins the end of a line. Over the usual base, whose four all fly, they change the fights but not how they end (sieges at 12, 12 fights: the base's part 16% before,
   15 after). So a ship in a berth keeps its place among those up, no reserve takes it, the duties are shared among those not in a berth, and it is back in the fight as it leaves *(Ruling; not measured)*. Repairs are there to be seen and to keep ships by you, not for their strength; nobody should be sold a level on them.
 - **The numbers to turn, in this order:** that share; then the shots it stands. Never the 20 to 22, nor the 18 to 20 without one, nor the sieges.
-- **On the ground** the base alone wins 20.3 and 19.3 of 24 today, the top of what is asked. The great gun waits for you, so only the ships already flying can add to that. If they do, fewer fly already.
+- **On the ground** the base alone wins 20.3 and 19.3 of 24 today, the top of what is asked. *(Corrected with PR 3: with the great gun waiting for you, the ships already flying added nothing; it picks for itself now, §2.)*
 - **Average pilot, everything built:** 63 and 54% of the force his own at 8 and 12 today; 63 and 59% with IV's stand-ins: over the 40 asked. *Open:* with ships that weaker 1.0 and 1.7 things break in his fights (0.8 and 1.0 today), where skipping breaks 0.8 and 1.4: over the limit that going breaks no more, unless the shots the satellite takes make it good, which the stand-in cannot show. The guns and the great gun, which kill none of the force, leave that alone.
 - **Usual base:** its part in space is 12 and 13% today, 11 and 14% with II's shots and repairs: far under 35.
 - **What it is worth there.** An average pilot has won before the third shot: 1.2 of them land, 15% of the tower. At I those 1.2 fall on the satellite and not on Cairn. By reckoning, not measured, that is some 1.2 of the 2.5 to 3.2 things now broken, at 295 each to mend, against 1,250 in the third or so of fights where the second lands (reckoned from 1.2 a fight): about even in
@@ -110,7 +111,7 @@ either way is chance), with stand-ins: a shot it takes is one more the tower sta
 ## 5. With §14's one clock and two places
 
 - **The cruiser's shots at the satellite are among its ten** (eleven in a siege). So no fight is longer, and its first two to four markers do not come: over the ground you see its light, a flash on the shield, and hear it 3 s late. The first marker comes 16 s after the shot that breaks it, that marker's shot 30 s after.
-  An assault's ten shots leave eight, seven, seven and six for Cairn, and eight fell the tower: from II on the cruiser alone cannot any more. The ground has to go wrong too. (A siege's eleven: from IV on.)
+  An assault's ten shots leave eight, seven, seven and six for Cairn, and eight fell the tower: from II on the cruiser alone cannot any more. The ground has to go wrong too. (A siege's eleven: from IV on.) *(Not so as built: eight and five shots, and those that struck it made up for; the first marker 6 s after, in a siege 13, its shot 20 and 27 s after. See PR 3 below.)*
 - **You are on the ground:** the satellite is a rule, not a fight: each shot takes its 300 unless spoiled, the raiders nothing. **You are above:** it is fought for real.
 - **Carried from one crossing to the next** (`run.both.sat`): hull, shield, the wait till that comes back, the great gun's shots and wait, your dock used, who lies in which berth and for how long. A ship in a berth is not one of the two that cross with you.
 - **The pause it makes** is the player's: go up and save it at the cruiser's gun, or use it to clear the ground.
@@ -167,7 +168,7 @@ up, and its body comes down in rags near a nest and takes that.
 |---|---|---|
 | Base alone, everything built and IV, in space, on the ground and in both, 8 and 12 | 20 to 22 of 24 assaults (18 to 20 without a satellite), 10 to 14 sieges | `basefight.mjs --sat 0,1,2,3,4` *(new option)*, 96 fights a cell by `npm run remote` |
 | The same with everything but the satellite | today's, to the last bit | `simtrace` |
-| Average pilot, everything built and IV | at least 40% of the force his own | the same |
+| Average pilot, everything built and IV | at least 40% of the force his own; above and below, from the ground, 40% of what is destroyed (the owner, 29 December 2026) | the same |
 | Usual base with I or II | its part 35% at most; never more broken than without it | the same |
 | Worth its price, usual base, average and weak pilot, over space and both | at least one thing fewer broken than without it, at every level; III and up: a weak pilot shot down half as often | the same |
 | It breaks, average pilot, usual base | in at most 4, 2, 2 and 1 of ten attacks with a cruiser, I to IV | the same |
@@ -225,6 +226,31 @@ for a target four times a second in the foes' own list, no list made.
 - **Figures** (`gpuframe`, High, without and with level IV): Cairn's sky from the strip 6.4 and 6.4 ms, the attack on the ground seen the same way 6.5 and 6.6, the fight in space with it before you 5.6 and 5.6; `basefight` 7.3. So its 23,200 triangles stay. Made while loading, level IV in some 230 ms, no step over 28 (what the sky shows: 45, none over 7).
   The attacks on Cairn are the same to the last bit as before it (`simtrace`, 12 of 12).
 
+**PR 2, `sat-space`, 29 December 2026.** Its part in an attack fought in space (§2, §3), and its sale: `sim/satellite.js`, its measures `gen/satplan.js`, which the drawing shares.
+
+- *(Ruling)* **The ships' own shot is not touched.** §4 left open by how much it gives way: by nothing. Everything built, nobody firing, 96 fights a cell (`basefight --kind space --hands away --bases full --plus none,sat:4`), as won of 24:
+
+| | none, sector 8 | IV, 8 | none, 12 | IV, 12 |
+|---|---|---|---|---|
+| Assaults | 19.3 | 20.8 | 17.0 | 20.3 |
+| Sieges | 11.8 | 12.8 | 11.0 | 12.8 |
+
+  Without a satellite sector 12 is a little under its 18, as it was before this PR, whose fights without one are the same to the last bit; its band holds. I to III, 48 fights a cell on an earlier step of this PR: 21, 22, 21 at 8 and 19.5, 23.5, 22.5 at 12, too near each other to rank.
+
+- **What it is worth** (48 fights at sector 8, the usual base, before the review's fixes; things broken without it, then at I to IV): an average pilot 2.5, 1.6, 1.3, 1.3, 0.7; a weak one 4.9, 4.1, 3.1, 2.5, 1.9. The base's share stays 7 to 13%. Level I falls just short of §8's "one thing fewer" (0.9 and 0.8). An average pilot over everything
+  built with IV does 58% himself. It broke in 2, 1, 1 and none in ten of an average pilot's fights. §8's "a weak pilot shot down half as often" shows nothing: he is shot down in 1 to 3 of 48 with it or without.
+- **Skipped:** `SAT_BREAKS` as designed. Over the attacks a run really brings, mending costs half of what defending pays or less at every level, with an outpost or none; over sieges alone at sector 8 it was over the pay already and is 6% more at IV.
+- *(Ruling)* **Raiders never break it:** they wear its hull to its last point. Only the cruiser's shot does, so a raid cannot. What they wear off counts: `N MORE AND IT BREAKS` is always so. Rammers are not sent at it.
+- *(Ruling)* **The great gun lets itself down as it is raised** (`satplan.js` `greatDrop`): their cruiser holds a place up to 0.65 above it, and from where it hangs its barrel would go through the ring and the guns under the keeps. Its yoke slides down a column out of the hull, 8 at the most; level or under, it hangs as it was
+  approved. It bears on the cruiser wherever that holds. Its light gathers in the 10 s before it is ready.
+- *(Ruling)* **A broken top level** is drawn, and fights, as the level under it in the next attack. A broken level I has no part and hangs there dark.
+- *(Ruling)* **Berths:** a ship boosts to within 150 of the way in and is drawn in from 110. A hurt one is back 8 s sooner than by the planet at the least, at every level.
+- **Nothing runs through it:** the rise, the dive home, the Beacon's way in and the round of those on guard are held clear of its hull (`tests/satspace.test.js`).
+- **One event,** `yourSat`, by `what`. All its words are in the comms; under your squadron's list it has a line, a ring on the radar, and `BERTH` on the berth you may use.
+- **Not as designed:** the lamps of a berth you may dock at do not run in a chain; the mark `BERTH` says it.
+- **Till PR 3,** in an attack above and below and in one on the ground it is only seen: no alert, no guns, no berths, nothing hits it or breaks it, skipped or fought. Both are the same to the last bit with one and without.
+- **Figures** (`gpuframe`, High): IV near and before you in a siege, its guns firing and its shield struck, 5.1 ms *(corrected with PR 3: the 6.8 first written here was the ground's scene of the same name, which hid this one; it is `satfightspace` now)*. `simtrace` flies the attack in space and above and below now: the same without a satellite, to the last bit. The wreck is made while the sector is loaded, in the same steps as the whole one.
+
 **PR 4, `sat-theirs`, 29 December 2026.** The Hegemony's and the Compact's, in the fight above a planet you attack (`sim/rivalsat.js`, plans in `gen/rivalsatplan.js`, drawn in `gen/shipkit/theirsatellites.js`). The Bloom's, firing down and the wreck coming down are PR 5; no word in the game says it fires down.
 
 - *(Ruling)* **It is a cruiser to the rest of the sim** (`makeCruiser`, `sim.waveCruiser`): its place on the radar, its target box, what mates and shots make of it and how it comes apart are a cruiser's. Planet sectors have no cruiser of a wave.
@@ -254,3 +280,30 @@ for a target four times a second in the foes' own list, no list made.
 
   Averaged over the nine, usual gear: 56% won without one, 52 left alone, 57 with the dish broken first, 56 with all of it broken; stock gear 27, 21, 27 and 24. The middle win keeps its whole hull in nearly every line. The most it moves a line: a good pilot in stock gear at 4, 68% without one and 48 left alone, which is over §8's tenth (60 fights a line, so some 9 either way).
 - **Not met:** §8's row on the alarm. In stock gear the scripted hands break the dish in time 9 to 10 in 10 (average, good) and 7 to 8 (weak), where 9, 5 and 2 were asked. They fire from the first second, as no person does, and all three shoot a thing that big and still alike; a dish tough enough for 5 in 10 at sector 4 is out of reach of stock gear at 12.
+
+**PR 3, `sat-both`, 29 December 2026.** Its part in an attack above and below at once, and on the ground (§2, §3, §5, §6). `createSatelliteFar` in `sim/satellite.js` is the rule it is from the ground; `both.sat` is what goes with you at a crossing.
+
+- *(Ruling)* **Their cruiser's shots are 8 in an assault and 5 in a siege,** as `baseboth.js` has them, not the ten and eleven §5 reckoned with. Were those at the satellite simply among them, IV would leave 4 and 1 for Cairn, and a base left alone won 24 of 24, sieges too. So **once it breaks they make up for those that struck it** (`ABOVE.again`, `sooner`): up to 3 shots more, one every 20 and 27 s, not 36 and 54. IV leaves 7 for Cairn in an assault, the levels under it 8; in a siege IV leaves 4 and the others 5. Those you spoiled are not made up for, nor is any with its gun shot off. No attack left alone takes longer: an assault's last lands at 340 s (344 without one), a siege's at 362, its last squad being there till 415. Each shot you spoil before it breaks puts that off by 16 s in an assault, 27 in a siege: at the most to 404 and 389 *(as far as flown: four and one spoiled)*. While it stands nothing changes: save it, and Cairn is not fired at. `SATELLITE BROKEN · THEY FIRE FASTER ON CAIRN`. *Tried without that second rule: the satellite standing fewer shots there. Nobody firing, all built, you above, 96 fights a cell, sectors 8 and 12, won of 24: with IV standing two, 23.2 and 22.5 assaults and 19.5 and 16.0 sieges; standing one, broken by the first shot, 22.0 and 21.5, and 17.0 and 13.2, where sieges without a satellite are 14.0 and 10.2. (From the ground two held: 22.5 and 20.2, 14.0 and 13.5.) One shot kept from Cairn is worth three sieges of 24, so no whole number of them holds the 10 to 14 "with it or without", and a satellite that goes at the first shot is not worth its price. So they are made up for.*
+- *(Ruling)* **Up already on the ground:** 2, 4, 6 and 8 ships, by level (`SAT_LEVELS.fly`). The alert is given once an attack, and counts them; begun above, it is given there.
+- *(Ruling)* **The great gun on the ground** goes for the vehicle you hit and those within 20 of it: half the hull, never the last of it, and 6 s still. It holds its fire with a ship of yours within 60 or the wall within 45. Three shots an attack, above and below together.
+- **Smaller** (the owner, 29 December: "Satellite looks good - size reduce a bit? Ships look tiny in the claws."): every level 23% smaller in space (`SAT_UNIT`), and the berths 4.5 of the world's units a size at each level (`BERTH_SIZE`; they were 7.8 to 11.5), shut a little further: a ship fills its claws, their pads at its sides. Pictures: `PARTS=claws npm run shot -- satfight --gpu --sheet`. From Cairn it is as large in the sky as before. The navies' satellites over planets you attack have plans of their own (`rivalsatplan.js`) and stay as they are.
+- *(Ruling)* **An attack on the ground alone** has no cruiser, so nothing can hurt it there: no line on the HUD. From the ground it has no ring on the radar, being no place you could fly to. A shot at it has no marker on Cairn, and is told once: `AIMS AT THE SATELLITE`.
+- **Crossing renews nothing:** its hull and shield as they were, to the last figure, the great gun's shots and wait, your dock. A ship in a berth keeps its place among the eight, and comes down when it is mended, or as it is if the satellite breaks.
+- *(Ruling)* **A top level broken** hangs dark over Cairn till it is fixed, as PR 1 has it; in the next attack the level under it is what stands and is drawn. A skipped attack above and below can break it too (`satBreaks`).
+- **Mended on the way:** a cruiser's shot that landed in the very step you crossed landed again in the other place (`basespace.js`).
+- **Seen** (`createSkySatellite`): its shield as it is struck, heard 3 s after; the light in its great gun and the line down; the flash and the five pieces, below the horizon in 6 s.
+- **Figures.** `gpuframe`, High and Low: the attack on the ground with the satellite in view 6.7 and 2.7 ms (6.7 and 2.8 without), its fall 6.7 and 2.6, above in both 5.4 and 2.0. Without a satellite, attacks and bases are the same to the last bit (`simtrace`) but for the two things below: what a squad left to the base takes in a siege, and the last squad's blow.
+- **On the way: the last squad's blow.** With you above, a squad that settled as the attack's last and took the last of the tower left it won: that was looked at a step too late (`basespace.js`). From above, 16.5 of 24 sieges were won at sector 8 for it. With that mended a squad left to the base takes 0.214 of the tower in a siege, not 0.235 (`ALONE.most`).
+- **The limits** (`basefight --hands away --bases full --seeds 1-96`, won of 24, sectors 8 and 12; chance is about one either way). The great gun waits 40 s for you and reaches 20 round its mark: at 20 s and 35 it won 22.8 and 22.5 assaults and 14.5 and 15.8 sieges on the ground; at 60 s no fewer than at 40.
+
+| | Assaults, none | Assaults, IV | Sieges, none | Sieges, IV |
+|---|---|---|---|---|
+| On the ground | 19.0, 19.3 | 22.2, 20.8 | 10.3, 12.0 | 14.0, 14.5 |
+| In space | 19.3, 17.0 | 21.5, 21.2 | 11.8, 11.0 | 14.2, 14.2 |
+| Above and below, from the ground | 20.8, 17.8 | 22.2, 19.8 | 11.3, 10.5 | 14.0, 14.2 |
+| Above and below, from above | 20.5, 20.2 | 21.2, 20.0 | 14.0, 10.2 | 14.5, 11.2 |
+| Above and below, to and fro (never better than staying; IV at 20 s and 35) | 17.0, 14.0 | 17.5, 17.0 | 9.8, 8.2 | 12.2, 9.0 |
+
+  Over by the letter, all by less than chance: sieges with IV by 0.2 to 0.5 in five cells of eight (14.5 the most), assaults with IV by 0.2 on the ground and in both from the ground at sector 8, and 0.2 under there at 12; without one, assaults at 12 are 17.8 and 17.0, and 20.8, 20.5 and 20.2 in three cells of both.
+
+  With IV above and below, 48 fights: an average pilot over a full base destroys 29 and 29% of the force from the ground (31 and 26 without one) and 84 and 80 from above; a weak one over the usual base breaks 4.3 and 3.9 things from the ground, 0.4 and 0.3 from above, where skipping breaks 3.8.

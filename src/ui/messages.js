@@ -41,7 +41,9 @@ import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
 
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', devilfish: 'DEVILFISH', greatgate: 'GATE', stormfort: 'STORM FORT', organ: 'ORGAN', droneswarm: 'SWARM', ghost: 'GHOST', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
+/** What let go of you, of a prison barge's holding beam. */
+const FREED = Object.freeze({ strain: 'LOOSE · YOUR BOOST BROKE IT', hurt: 'LOOSE · ITS EMITTER WAS HIT', emitter: 'ITS EMITTER IS GONE · NO MORE BEAMS', hull: 'LOOSE · ITS OWN HULL CUT THE BEAM', between: 'LOOSE · THE BEAM IS CUT' });
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', devilfish: 'DEVILFISH', greatgate: 'GATE', stormfort: 'STORM FORT', organ: 'ORGAN', barge: 'PRISON BARGE', droneswarm: 'SWARM', ghost: 'GHOST', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION', hiveark: 'HIVE-ARK' };
 /** The counts a capital raid's cards say in words. */
@@ -51,8 +53,9 @@ export const BOSS_PHASE_NOTES = {
   carrier: { 1: 'TAKE ITS GUNS', 2: 'ITS BAYS ARE OPEN', 3: 'ITS BRIDGE IS BARE' },
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
   devilfish: { 1: 'GUNS, HORNS AND TAIL', 2: 'IT COMES FROM BELOW', 3: 'ITS HORNS BURN' },
+  barge: { 1: 'HOLDING BEAM', 2: 'NO TRUCE', 3: 'CORNERED', 4: 'LAST STAND' },
   organ: { 1: 'HORNS', 2: 'SATELLITES OUT', 3: 'KEEL OPEN' },
-  stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
+  stormfort: { 2: 'CHAIN LIGHTNING', 3: 'THUNDERHEAD' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'SPLIT' },
@@ -74,10 +77,20 @@ function stageNote(role, phase) {
 export const SWARM_SAYS = Object.freeze({
   arrive: ["LAUNCH SHIP ON SCOPE · DROPPING DRONES · HUNDREDS", 'A SHIP IS SHEDDING DRONES · HUNDREDS OF THEM', 'DRONES OFF A LAUNCH SHIP · HUNDREDS'],
   orders: ['THREE OF THEM GIVE THE ORDERS · WATCH THE LIGHTS', 'THREE BIG ONES CALL IT · THEY LIGHT AS THEY DO', "THREE DRONES FLY THE REST · HIT THEM WHEN LIT"],
+  orders4: ['FOUR OF THEM GIVE THE ORDERS · WATCH THE LIGHTS', 'FOUR BIG ONES, TWO SQUADS EACH WAY · THEY LIGHT AS THEY CALL', 'FOUR DRONES FLY THE REST · HIT THEM WHEN LIT'],
   cover: ["THEY'RE COVERING IT · BREAK THROUGH, OR BREATHE", "IT'S CALLED THEM IN · PUNCH THROUGH, OR BREATHE", "THEY'RE CLOSING ROUND IT · CUT IN, OR WAIT"],
-  two: ["THAT'S ONE · ITS DRONES ARE COMING TO RAM", 'ONE DOWN · ITS WHOLE WING IS DIVING IN', 'FIRST ONE GONE · DODGE, ITS DRONES WILL RAM'],
+  two: ["THAT'S ONE · SOME WILL RAM, THE REST JOIN THE OTHERS", 'ONE DOWN · A FEW DIVE IN, THE REST CHANGE HANDS', 'FIRST ONE GONE · WATCH FOR RAMMERS · THE REST REGROUP'],
   twoLeft: ["THAT'S ONE · ITS DRONES ARE ALL GONE", 'ONE DOWN, AND NONE LEFT TO RAM · TWO TO GO', 'FIRST ONE GONE · TWO STILL GIVE THE ORDERS'],
-  one: ["THAT'S TWO · MORE COMING TO RAM · ONE LEFT", 'TWO DOWN · DODGE THEM, THEN FINISH THE LAST', 'ONE LEFT · NOW IT THROWS ITS OWN DRONES'],
+  one4: ["THAT'S THREE · ONE LEFT, AND IT HAS THEM ALL", 'THREE DOWN · THE LAST ONE HAS THE REST', 'ONE LEFT · IT HAS ALL OF THEM, AND THROWS SOME'],
+  two4: ["THAT'S TWO · TWO LEFT · SOME WILL RAM", 'TWO DOWN, TWO TO GO · WATCH FOR RAMMERS', 'HALF OF THEM GONE · THE REST REGROUP'],
+  bare4: ['THAT ONE IS DOWN · IT HAD NONE LEFT TO RAM', 'ONE FEWER · ITS SQUAD WAS SPENT', 'THAT ONE IS GONE, ITS DRONES WITH IT'],
+  one: ["THAT'S TWO · A FEW MORE WILL RAM · ONE LEFT", 'TWO DOWN · THE LAST ONE HAS THEM ALL NOW', 'ONE LEFT · IT HAS ALL OF THEM, AND THROWS SOME'],
+  three: ["THAT'S THREE · THEY'RE GOING DARK", 'THREE DOWN · THE LIGHTS ARE GOING OUT', "THAT'S THE THIRD · THEY'VE STOPPED"],
+  wakes: ["WAIT · ONE MORE JUST LIT UP · IT HAS ALL THE REST", "IT'S NOT OVER · A FOURTH, A BIG ONE · IT'S CALLING THEM", 'HOLD ON · A FOURTH WAS HIDING · THEY ANSWER TO IT'],
+  more: ['MORE OF THEM, LEFT AND RIGHT · THEY GO TO THE LAST ONE', 'IT CALLED FOR MORE · BOTH SIDES · THIN THEM COMING IN', 'NEW DRONES FROM BOTH SIDES · THE LAST ONE CALLED THEM'],
+  drill: ["IT'S A DRILL · BOOST CLEAR · ROCKS WON'T STOP IT", 'DRILL FORMING · OUTRUN IT OR SHOOT ITS POINT', "THEY'RE SPINNING UP A DRILL · BREAK ITS POINT, OR BOOST"],
+  peels: ['SOME ARE BLINKING · THEY WANT YOUR HULL · BOOST CLEAR', 'A FEW ARE COMING TO CLAMP ON · SHOOT THEM OR BOOST', 'BLINKING ONES CLAMP ON · DO NOT LET THEM NEAR'],
+  ship: ['LAUNCH SHIP IS BACK · THEY ARE BUILDING A WARSHIP', "MORE DRONES · THEY'RE MAKING A WARSHIP OF THEMSELVES", 'THEY ARE LINING UP INTO A WARSHIP'],
   oneLeft: ["THAT'S TWO · ONE STILL GIVES THE ORDERS", 'TWO DOWN · ONE BIG ONE TO GO', 'ONE LEFT · FINISH IT'],
 });
 
@@ -85,15 +98,39 @@ export const SWARM_SAYS = Object.freeze({
 const markedName = ({ thing, nth }) => (thing === 'town' ? 'TOWN' : `${nameOfThing(thing).toUpperCase()}${nth ? ` ${nth}` : ''}`);
 /** That cruiser's lines (cruiserabove.js), by `what` it does; its shot, as it leaves and as it lands, is seen and not said. */
 const ABOVE_SAYS = Object.freeze({
-  comes: (ev, name) => ['bad', `THE ${name} IS OVER CAIRN · IT FIRES DOWN`],
-  marks: (ev, name) => ['bad', ev.first ? `THE ${name} MARKS ${ev.nth ? '' : 'THE '}${markedName(ev)} · SHOOT ITS MARKER DOWN` : `MARKED: ${markedName(ev)}`],
+  comes: (ev, name) => ['bad', `THE ${name} IS OVER CAIRN · CLIMB TO FIGHT IT`],
+  marks: (ev, name) => (ev.at === 'sat' ? ev.first && ['bad', `THE ${name} AIMS AT THE SATELLITE · CLIMB TO STOP IT`] : ['bad', ev.first ? `THE ${name} MARKS ${ev.nth ? '' : 'THE '}${markedName(ev)} · SHOOT ITS MARKER DOWN` : `MARKED: ${markedName(ev)}`]),
   next: (ev) => ['bad', `NEXT MARK: ${markedName(ev)}`],
   lost: () => ['good', 'MARKER DOWN · ITS SHOT IS LOST'],
   lands: (ev) => (ev.dome ? ['good', 'THE DOME TOOK THE SHOT · IT IS DOWN'] : null),
-  leaves: (ev, name) => ['good', `THE ${name} IS OUT OF SHOTS · IT TURNS AWAY`],
+  disarmed: (ev, name) => ['good', `THE ${name}'S ${ev.design === 'vigil' ? 'LENS' : 'BREECH'} IS BROKEN · IT TURNS AWAY`],
+  leaves: (ev, name) => (ev.armed === false ? null : ['good', `THE ${name} IS OUT OF SHOTS · IT TURNS AWAY`]), // (its gun broken, that was said)
 });
+/** What goes on in the place of the attack you have just left (baseboth.js), as you come to the other. */
+function crossedSays({ to, vehicles, drops, design, shots, here }) {
+  const n = (k, word) => `${k} ${word}${k === 1 ? '' : 'S'}`;
+  if (to === 'space') return news(vehicles + drops > 0 ? 'bad' : 'plain', `THE GROUND HOLDS ITSELF${vehicles > 0 ? ` · ${n(vehicles, 'VEHICLE')} THERE` : drops > 0 ? ` · ${n(drops, 'DROPSHIP')} LANDING` : ''}`);
+  const name = CRUISER_PLANS[design].name.toUpperCase();
+  return shots === 0 ? news('good', 'THE SKY IS CLEAR OF THEIR CRUISER') : news('bad', here ? `THE ${name} IS STILL UP THERE · ${n(shots, 'SHOT')} LEFT` : `A ${name} IS ON ITS WAY`);
+}
 /** …each in the place of the one before it of its kind, and of no other said in the same step. */
-const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser above', next: 'its mark', marks: 'its mark', lost: 'its shot', lands: 'its shot' });
+const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser above', disarmed: 'cruiser above', next: 'its mark', marks: 'its mark', lost: 'its shot', lands: 'its shot' });
+function satelliteSays(ev) {
+  const its = { key: 'cairn cruiser' };
+  switch (ev.what) {
+    case 'struck': return { news: news('bad', `THE SATELLITE IS HIT · ${ev.left} MORE AND IT BREAKS`, its) };
+    case 'broken': return { news: news('bad', `SATELLITE BROKEN · ${ev.faster ? 'THEY FIRE FASTER ON CAIRN' : 'REPAIRS GO HOME AGAIN'}`, its) };
+    case 'shield': return { news: news('good', "THE SATELLITE'S SHIELD IS BACK", { key: 'satellite' }) };
+    case 'mends': return ev.first ? { news: news('good', 'A SHIP OF OURS MENDS AT THE SATELLITE', { key: 'satellite' }) } : null;
+    case 'free': return { news: news('plain', 'BERTH FREE · SLOW DOWN TO DOCK', { key: 'satellite' }) };
+    case 'docked': return { news: news('good', 'SHIELD FULL · HALF YOUR HULL BACK', { key: 'satellite' }) };
+    case 'ready': return { news: news('good', ev.first ? 'GREAT GUN READY · IT FIRES WHERE YOU HIT' : 'GREAT GUN READY', { key: 'great gun' }) };
+    case 'fires': return { news: news('good', `${ev.own ? "CAIRN'S" : 'YOUR'} MARK · GREAT GUN HIT ${ev.on === 'cruiser' ? `THE ${ev.design.toUpperCase()}` : ev.on === 'dropship' ? 'A DROPSHIP' : ev.count > 1 ? `${ev.count} VEHICLES` : 'A VEHICLE'}`, { key: 'great gun' }) };
+    case 'saw': return { news: news('good', `THE SATELLITE SAW THEM · ${ev.count === 1 ? 'A SHIP OF OURS IS' : `${ev.count} SHIPS OF OURS ARE`} UP`, { key: 'satellite' }) };
+    case 'held': return { news: news('good', 'THE SATELLITE HELD', { key: 'satellite' }) };
+    default: return null;
+  }
+}
 function aboveSays(ev) {
   const said = ABOVE_SAYS[ev.what]?.(ev, CRUISER_PLANS[ev.design].name.toUpperCase());
   return said ? { news: news(...said, { key: ABOVE_KEYS[ev.what] }) } : null;
@@ -220,14 +257,18 @@ function oldShipNews(ev) {
 /** What a Storm Fort's doings mean, each said once a fight, as it first comes at you. */
 const STORM_FIRST = Object.freeze({
   gas: 'LAYING GAS · LIGHTNING FOLLOWS IT',
+  feel: 'THAT GAS IS FEELING FOR SHIPS · SPREAD OUT, OR PUT A ROCK IN ITS WAY',
   speared: 'WIRED TO IT · PULL TILL IT SNAPS, OR SHOOT THE GUN',
   wall: "RODS OUT AHEAD OF YOU · THAT'LL BE A WALL",
   spin: "ITS RING'S SPINNING UP · GO OVER IT OR UNDER IT",
   coil: "COIL DOWN · ITS BUBBLE'S WEAKER",
-  inside: 'UNDER ITS BUBBLE · FULL DAMAGE IN HERE',
+  vent: 'STORM COMING OUT OF IT · FLY BETWEEN THE GLOWING PATHS, OR GET IN CLOSE',
+  spent: "IT'S SPENT AND GONE COLD · HIT IT NOW",
+  wakes: 'COILS LIGHTING AGAIN · ITS BUBBLE IS COMING BACK',
+  inside: 'UNDER ITS BUBBLE · YOU HIT HARDEST FROM IN HERE',
 });
 /** …and what of its is on a wingman. */
-const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
+const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', feel: 'CHAIN LIGHTNING', wall: 'WALL', gather: 'THE GREAT STRIKE' });
 
 /** What each of the Gate's attacks asks of you, the first time it comes. */
 const GATE_FIRST = {
@@ -444,7 +485,7 @@ export function arrivalMessage(sim, opens = false) {
   if (sim.snare) return { news: news('bad', 'SNARED · BREAK ITS THREE CLAWS') };
   const where = whereText(sim);
   const role = isSquadron(sim.mix) && !sim.duel ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
-  const kind = sim.stage === 'space' && !sim.baseFight ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound', 'standoff', 'lastwatch', 'starwake'].includes(sim.mission?.kind) ? (sim.mission.kind === 'lastwatch' ? 'THE LAST WATCH' : sim.mission.kind === 'starwake' ? (sim.starwake.waits ? 'THE GATE' : MARKS) : sim.mission.kind.toUpperCase()) : null;
+  const kind = sim.front ? (sim.terrain ? 'FRONT LINE' : 'FRONT LINE BELOW') : sim.stage === 'space' && !sim.baseFight ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound', 'standoff', 'lastwatch', 'starwake'].includes(sim.mission?.kind) ? (sim.mission.kind === 'lastwatch' ? 'THE LAST WATCH' : sim.mission.kind === 'starwake' ? (sim.starwake.waits ? 'THE GATE' : MARKS) : sim.mission.kind.toUpperCase()) : null;
   // `opens`: a fleet battle or a capital raid, whose own opening line says where it is (one line, not two).
   const head = opens ? undefined : sim.duel ? turn(SMALL, 'plain', 'SQUADRON DUEL', 'Break them before they break you') : kind ? turn(SMALL, 'plain', kind, where) : turn(SMALL, 'plain', `SECTOR ${sim.sector}`, placeLabel(sim));
   const lines = [];
@@ -453,6 +494,7 @@ export function arrivalMessage(sim, opens = false) {
     lines.push(news('plain', role === 'DEFENCE' ? `THE ${holder} ATTACKS` : `ATTACK INTO ${holder} SPACE`));
   }
   if (twistNote(sim.twist)) lines.push(news(TWIST_TONES[sim.twist], twistNote(sim.twist)));
+  if (sim.baseFight?.handBack) lines.push(news('plain', sim.baseFight.inSpace ? 'DIVE AT CAIRN TO GO DOWN' : 'CLIMB TO GO ABOVE')); // (an attack fought in both places)
   return lines.length > 0 ? { turn: head, news: lines } : { turn: head };
 }
 
@@ -536,6 +578,7 @@ function clearedBy(ev) {
   if (Object.hasOwn(CAPITAL_NAMES, ev.role)) return `${CAPITAL_NAMES[ev.role]} CRIPPLED`;
   if (ev.role) return `${BOSS_NAMES[ev.role]} DOWN`;
   if (ev.duel) return 'DUEL WON';
+  if (ev.front) return 'FRONT LINE WON';
   if (ev.held !== undefined) return `CAIRN HELD · ${ev.held > 0 ? ev.held : 'NOTHING'} BROKEN`;
   if (ev.groundHeld !== undefined) return ev.groundHeld ? 'LANDING FORCE DOWN' : 'NESTS LOST';
   return ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave or surface
@@ -810,6 +853,7 @@ export function messageFor(ev, sim) {
     case 'reservesOut': return reserveLine(ev, sim);
     case 'groupAway': return launchNews(ev, sim);
     case 'battleOpen': return { turn: turn(SMALL, 'plain', 'THE FLEETS CLOSE', `${shortName(sim.ship.side)} against ${shortName(ev.rival)}`) };
+    case 'warOver': return ev.how === 'lost' ? { turn: turn(BIG, 'bad', 'FRONT LINE LOST', 'No clear bonus') } : null; // (won, the clear says so)
     case 'battleOver':
       return ev.won ? null : { turn: turn(BIG, 'bad', 'BATTLE LOST', 'Your capital is down'), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
     case 'rocketLane': return ev.mate ? onMate(ev, sim, 'ROCKETS') : null;
@@ -834,7 +878,7 @@ export function messageFor(ev, sim) {
       return DIVER_SAYS[ev.what] && ev.first !== false ? { news: news(...DIVER_SAYS[ev.what]) } : null;
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
-      return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
+      return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' || ev.what === 'spent' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
     case 'ray': // a Devilfish's: its great move, and its hold on you, are all that is said in the centre
       if (ev.mate) return RAY_ON[ev.what] ? onMate(ev, sim, RAY_ON[ev.what]) : null;
       if (ev.what === 'wrap') return { centre: windUp(sim, ev.id, 'CLOSING ON YOU', { over: BOSS_NAMES.devilfish, under: 'Out over its back' }) };
@@ -847,6 +891,23 @@ export function messageFor(ev, sim) {
       if (ev.mate) return onMate(ev, sim, 'FIRE');
       if (ev.of === 'door') return { centre: windUp(sim, ev.id, 'COMING OVER YOU', { over: BOSS_NAMES.greatgate, under: 'Through its door' }) };
       return ev.first ? { news: news('plain', GATE_FIRST[ev.of === 'barrel' ? ev.kind : ev.of]) } : null;
+    case 'barge': // held, by its warning under the reticle too (hud.js tractorWarning)
+      if (ev.what === 'finds') return ev.mate ? onMate(ev, sim, 'HOLDING BEAM') : ev.first ? { news: news('plain', 'A COLD LINE ON YOU · SWERVE OFF IT AS IT STOPS') } : null;
+      if (ev.what === 'winds') return ev.mate ? onMate(ev, sim, 'SCRAP GUNS') : ev.first ? { news: news('plain', 'ITS BOW IS GLOWING · SCRAP GUNS · GET OFF ITS NOSE') } : null;
+      if (ev.what === 'opens') return ev.mate ? onMate(ev, sim, 'ROCKETS') : ev.first ? { news: news('plain', 'ITS ROCKET DRUMS ARE TURNING · SHOOT THE ROCKETS DOWN') } : null;
+      if (ev.what === 'empty') return ev.first && !ev.mate ? { news: news('good', 'THAT DRUM IS EMPTY · NINE SECONDS TO FILL') } : null;
+      if (ev.what === 'spins') return ev.mate ? onMate(ev, sim, 'CORKSCREW') : { news: news('bad', ev.first ? 'A DRUM IS SPINNING · CORKSCREW · THROUGH ITS MIDDLE, OR WELL WIDE' : 'CORKSCREW · THROUGH ITS MIDDLE, OR WELL WIDE') };
+      if (ev.what === 'riot') return ev.mate ? onMate(ev, sim, 'RIOT LINE') : { news: news('bad', ev.first ? 'ITS HATCH IS OPENING · A RIOT LINE IS COMING OUT' : 'ANOTHER RIOT LINE IS COMING OUT') };
+      if (ev.what === 'elites') return ev.mate ? onMate(ev, sim, 'ELITES') : { news: news('bad', ev.first ? `ITS HATCH IS OPENING · ${ev.many > 2 ? 'THREE' : 'TWO'} ELITES ARE COMING OUT` : 'MORE ELITES ARE COMING OUT') };
+      if (ev.what === 'wall') return ev.first && !ev.mate ? { news: news('plain', 'PLATES IN FRONT ONLY · SHOOT THEM FROM ABOVE OR THE SIDE') } : null;
+      if (ev.what === 'breaks') return ev.first && !ev.mate ? { news: news('good', 'THE RIOT LINE HAS BROKEN UP') } : null;
+      if (ev.what === 'lights') return ev.mate ? onMate(ev, sim, 'BROADSIDE') : { news: news('bad', ev.first ? 'ITS WINDOWS ARE LIGHTING · BROADSIDE · SLIP BETWEEN THE TWO ROWS OF FIRE' : 'BROADSIDE · BETWEEN THE TWO ROWS') };
+      if (ev.what === 'rattles') return ev.mate ? onMate(ev, sim, 'FIRE DRUMS') : { news: news('bad', `FIRE DRUMS ${ev.close ? 'OUT OF ITS SIDE' : 'OFF ITS STERN'}${ev.first ? ' · THEY GO UP IF SHOT' : ''}`) };
+      if (ev.what === 'tears') return { news: news('bad', 'A CELL BLOCK IS TEARING OFF IT · KEEP CLEAR OF ITS SIDE') };
+      if (ev.what === 'storm') return { news: news('bad', 'ITS WRECKAGE IS SWIRLING ROUND IT · GO IN AND OUT BY THE GAPS') };
+      if (ev.what === 'caught') return ev.mate ? onMate(ev, sim, 'SCRAP STORM') : null;
+      if (ev.what === 'free') return !ev.mate && ev.first && ev.why !== 'gone' ? { news: news('good', FREED[ev.why] ?? "YOU'RE LOOSE") } : null;
+      return null;
     case 'organ':
       if (ev.what === 'leave') return { news: news('plain', 'SATELLITES OUT · SOUND FROM THE SIDES') };
       if (ev.what === 'keel') return { news: news('plain', "ITS UNDERSIDE'S OPEN · GUARDS · SHOOT IN THERE FOR MORE") };
@@ -860,8 +921,17 @@ export function messageFor(ev, sim) {
     case 'bossArrive': return ev.role === 'droneswarm' ? swarmSays('arrive', sim) : stageNote(ev.role, 1);
     case 'swarm':
       if (ev.what === 'burst') return ev.mate ? onMate(ev, sim, 'DRONES') : null;
-      if (ev.what === 'fell') return swarmSays(`${ev.left === 2 ? 'two' : 'one'}${ev.rams ? '' : 'Left'}`, sim, 'good');
-      return ev.what === 'change' && ev.first ? swarmSays(ev.shape === 'defend' ? 'cover' : 'orders', sim) : null;
+      if (ev.what === 'peels') return ev.mate ? onMate(ev, sim, 'CLAMPS') : ev.first ? swarmSays('peels', sim, 'bad') : null;
+      if (ev.what === 'lays') return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle
+      if (ev.what === 'charges') return ev.mate ? onMate(ev, sim, 'BOW GUN') : null;
+      if (ev.what === 'draws') return ev.mate ? onMate(ev, sim, 'DRONE CANNON') : null;
+      if (ev.what === 'comes') return ev.mate ? onMate(ev, sim, 'RAM') : null;
+      if (ev.what === 'wakes') return swarmSays('wakes', sim, 'bad');
+      if (ev.what === 'more') return swarmSays('more', sim, 'bad');
+      if (ev.what === 'fell' && ev.of === 4) return swarmSays(ev.rams ? { 3: 'two', 2: 'two4', 1: 'one4' }[ev.left] : 'bare4', sim, 'good');
+      if (ev.what === 'fell') return swarmSays(ev.left === 0 ? 'three' : `${ev.left === 2 ? 'two' : 'one'}${ev.rams ? '' : 'Left'}`, sim, 'good');
+      if (ev.what === 'change' && ev.shape === 'drill' && !ev.first) return ev.mate ? onMate(ev, sim, 'DRILL') : ev.fresh ? swarmSays('drill', sim, 'bad') : null;
+      return ev.what === 'change' && ev.first ? swarmSays({ defend: 'cover', ship: 'ship' }[ev.shape] ?? (sim.swarm?.plan === 'four' ? 'orders4' : 'orders'), sim) : null;
     case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
     case 'beamCharge': return ev.mate ? onMate(ev, sim, 'BEAM') : { centre: windUp(sim, ev.id, 'BEAM CHARGING', { over: ev.role.toUpperCase() }) };
@@ -895,9 +965,10 @@ export function messageFor(ev, sim) {
     case 'satSilenced': return { news: news('good', ev.inTime ? 'ITS DISH IS DOWN · IT NEVER CALLED' : 'ITS DISH IS DOWN · IT CALLS NO MORE', { key: 'their satellite' }) };
     case 'satMends': return { news: news('bad', 'THEIR SATELLITE MENDS THEIR HURT SHIPS') };
     case 'satPart': return { news: news('good', `PART OF THEIR SATELLITE IS GONE · ${ev.left} LEFT`, { key: 'their satellite' }) };
-    case 'cruiserIn': if (ev.errand) return { news: news('bad', `A ${ev.design.toUpperCase()} IS HERE · IT WILL FIRE ON CAIRN`, { key: 'cairn cruiser' }) };
+    case 'cruiserIn': if (ev.again) return null; // (it was there before you came: baseboth.js)
+      if (ev.errand) return { news: news('bad', `A ${ev.design.toUpperCase()} IS HERE · IT WILL FIRE ON CAIRN`, { key: 'cairn cruiser' }) };
       return { news: news('bad', ev.design === 'vigil' ? 'A VIGIL LEADS THEM · ITS LAMPS COVER THEIR SHIPS' : 'A BOMBARD LEADS THEM · KEEP OUT OF ITS LANE') };
-    case 'cruiserCharge': if (ev.errand) return { news: news('bad', `THE ${ev.design.toUpperCase()} TAKES AIM AT CAIRN · HIT ITS ${ev.design === 'vigil' ? 'LENS' : 'BREECH'}`, { key: 'cairn cruiser' }) };
+    case 'cruiserCharge': if (ev.errand) return { news: news('bad', `THE ${ev.design.toUpperCase()} TAKES AIM AT ${ev.at === 'sat' ? 'THE SATELLITE' : 'CAIRN'} · HIT ITS ${ev.design === 'vigil' ? 'LENS' : 'BREECH'}`, { key: 'cairn cruiser' }) };
       if (!ev.leads) return null; // a fleet battle's is said by nobody
       return ev.mate !== undefined ? onMate(ev, sim, 'THE BOMBARD') : ev.first ? { news: news('bad', 'THE BOMBARD IS CHARGING · HIT ITS BREECH TO SPOIL THE SHOT') } : null;
     case 'shotSpoiled': return ev.errand ? { news: news('good', 'ITS SHOT IS SPOILED', { key: 'cairn cruiser' }) } : ev.leads && ev.first ? { news: news('good', 'ITS SHOT IS SPOILED') } : null;
@@ -906,7 +977,7 @@ export function messageFor(ev, sim) {
       return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
-    case 'dropship': return ev.by ? null : { // (two armies' are told of in the comms: sim/warwords.js)
+    case 'dropship': return ev.again || ev.by ? null : { // (two armies' are told of in the comms: sim/warwords.js)
       news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
     case 'beachhead': return { news: news('bad', 'BEACHHEAD SET DOWN · KILL ITS BURNER', { key: 'beachhead' }) };
     case 'nestBurning': return { news: news('bad', 'A NEST IS BURNING', { key: 'nest' }) };
@@ -925,7 +996,7 @@ export function messageFor(ev, sim) {
     case 'domeDown': return ev.guarding && !ev.yours ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;
     case 'objectiveDone':
       return { turn: turn(SMALL, 'good', sim.landing ? 'GROUND HELD' : 'TARGETS DOWN', `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}`) };
-    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : biomeBelow(sim) === GAS ? 'Destroy the targets on the works' : 'Destroy the ground targets') };
+    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : sim.front ? 'Two armies fight below' : biomeBelow(sim) === GAS ? 'Destroy the targets on the works' : 'Destroy the ground targets') };
     case 'gateOpen': // a warp hole opens on a lost battle, which has said so; a duel's way out says which it is
       if (ev.snare) return { news: news('good', 'WARP GATE OPEN') };
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };
@@ -946,9 +1017,13 @@ export function messageFor(ev, sim) {
     case 'convoyThrough': return { news: news('good', escortText(ev), { ends: true }) };
     case 'convoyLost': return { news: news('bad', escortText(ev), { ends: true }) };
     case 'baseBroken': return { news: news('bad', brokenAt([ev]), { key: 'base broken', value: ev, join: brokenAt }) };
-    case 'baseRise': return { news: news('good', "CAIRN'S SHIPS ARE COMING UP TO YOU") };
+    case 'baseRise': return { news: news('good', ev.there ? "THE SATELLITE SAW THEM · CAIRN'S SHIPS ARE WITH YOU" : ev.seen ? "THE SATELLITE SAW THEM · CAIRN'S SHIPS ARE COMING" : "CAIRN'S SHIPS ARE COMING UP TO YOU") };
+    case 'yourSat': return satelliteSays(ev);
     case 'baseStruck': return { news: news('bad', `CAIRN IS HIT · ITS TOWER TAKES ${ev.left > 0 ? `${ev.left} MORE` : 'NO MORE'}`, { key: 'cairn cruiser' }) };
     case 'cruiserAbove': return aboveSays(ev);
+    case 'bothCrossed': return { news: crossedSays(ev) };
+    case 'squadAlone': return { news: news(ev.stopped ? 'good' : 'bad', ev.stopped ? 'GROUND: A SQUAD IS STOPPED AT THE WALL' : `GROUND: A SQUAD GOT IN · TOWER AT ${ev.tower}%`, { key: 'squad alone' }) };
+    case 'baseSpared': return { news: news('good', ev.how === 'dome' ? 'GROUND: THE DOME TOOK THE SHOT' : "GROUND: CAIRN'S GUNS STOPPED THE SHOT", { key: 'cairn cruiser' }) };
     case 'dropshipPast': return { news: news('bad', 'A DROPSHIP GOT DOWN TO CAIRN', { key: 'dropship' }) };
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
@@ -986,8 +1061,9 @@ export function messageFor(ev, sim) {
   }
 }
 
-/** The warning while a leech or a rider rides you, or ''. */
+/** The warning while a leech, a rider or the Swarm's drones hold on to you, or ''. */
 export function latchWarning(sim) {
+  if (sim.swarm?.dragOn(sim.player) < 1) return 'DRONES ON YOUR HULL · BOOST OR ROLL THEM OFF';
   let rider = false;
   for (const e of sim.enemies) {
     if (!e.alive || e.latch?.host !== sim.player) continue;

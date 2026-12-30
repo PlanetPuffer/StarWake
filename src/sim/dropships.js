@@ -111,8 +111,8 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown, s
   const next = (k, phase) => { k.phase = phase; k.t = 0; };
 
   return {
-    /** Sends landing `k`'s dropship: its glide starts GLIDE off its spot on the bearing with the clearest air. */
-    send(k) {
+    /** Sends landing `k`'s dropship: its glide starts GLIDE off its spot on the bearing with the clearest air. `again`: it was on its way before you came (baseboth.js), and is not told of. */
+    send(k, again = false) {
       let best = null, most = -1;
       for (const a of bearings?.() ?? anywhere(rng.range(0, Math.PI * 2))) {
         const from = new Vector3(k.spot.x + Math.cos(a) * GLIDE, 0, k.spot.z + Math.sin(a) * GLIDE);
@@ -128,8 +128,27 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown, s
       k.ship = dropship(_at, k.came);
       k.ship.landing = true; // held on its way down and up again by `land`, not its own flight (see the world's anchored)
       next(k, 'glide');
-      emit({ type: 'dropship', id: k.ship.id, pos: _at.clone() });
+      emit({ type: 'dropship', id: k.ship.id, pos: _at.clone(), ...(again && { again }) });
     },
+    /** How far landing `k` is on its way down, in s from where its glide begins. */
+    since: (k) => k.t + (k.phase === 'glide' ? 0 : GLIDE_TIME + (k.phase === 'settle' ? 0 : SETTLE)),
+    /** Landing `k`, sent already, is so far on it (as `since` has it, and still loaded). */
+    along(k, since) {
+      if (since < GLIDE_TIME) k.t = since;
+      else {
+        next(k, 'settle');
+        k.t = Math.min(SETTLE, since - GLIDE_TIME);
+      }
+    },
+    /** Landing `k` is long done, its dropship made anew at `at`, over its spot: it flies as one that has landed does. */
+    landed(k, at) {
+      k.ship = dropship(at, k.facing);
+      k.ship.bound = at.clone();
+      k.ship.flight.throttle = 1;
+      Object.assign(k, { phase: 'landed', out: true });
+    },
+    /** Where one that is done circles, over `spot`. */
+    over: (spot) => new Vector3(spot.x, ground(spot.x, spot.z) + PATROL, spot.z),
     /** Landing `k` has nothing left to land: its dropship flies on as it was going, or lifts off. */
     leave(k) {
       k.high = aloft(k);

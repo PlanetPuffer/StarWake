@@ -7,6 +7,7 @@ import { BOSS_NAMES, CAPITAL_NAMES } from './messages.js';
 import { BASE_NAME } from '../sim/base.js';
 import { isBaseFight } from '../sim/baseattack.js';
 import { SIDES } from '../sim/sides.js';
+import { FRONT_PLACES, FRONT_WORDS } from '../sim/fronts.js';
 import { attackName } from './routemodel.js';
 import { SHAPES } from './mapshapes.js';
 
@@ -65,7 +66,7 @@ function boss(id, tone, x, y, w, h) {
  * middle. One thing decides the kind, the first that holds; its boss, its world and its wing are drawn whatever it is.
  * The Compact's ships fly to the right and the Hegemony's to the left, whoever looks at them, as their grounds lie.
  */
-export function symbolOf(card, side) {
+function pictureOf(card, side) {
   if (card.known) return { kind: attackName(card.known), what: `${SIDES[card.known.by].short} attack`, w: 96, h: 82, pieces: BASE.map((p) => (p.fill in WORN ? { ...p, fill: TONES[card.known.by][WORN[p.fill]] } : p)) };
   if (card.yourBase || isBaseFight(card.mix)) return { kind: BASE_NAME, what: 'Your base', w: 96, h: 82, pieces: BASE };
   const { mix, territory: t, planet, biome, capital, battle, environment } = card, foe = t.sides[0], own = Object.hasOwn(CAPITALS, side ?? '') ? side : null;
@@ -97,6 +98,21 @@ export function symbolOf(card, side) {
   if (has) pieces.push(...boss(has, LIVING.has(has) ? 'bloom' : foe, planet ? 14 : 0, planet ? 14 : 0, planet ? 104 : 146, planet ? 46 : 72));
   if (!planet && !has) pieces.push(...(t.kind === 'border' ? [...wing(raiders(foe), foe, 3, -34, 0, 28), ...wing(raiders(t.sides[1]), t.sides[1], 3, 36, 0, 28, true)] : wing(raiders(foe), foe, 3, 0, 0, 36, true)));
   return say(kind, has ? (planet ? 132 : 146) : planet ? 80 : t.kind === 'border' ? 140 : 92, planet ? 80 : has ? 2 * Math.max(...pieces.map((p) => Math.abs(p.y) + p.h / 2)) : 78, pieces);
+}
+/** The five places of a battle on the ground under a picture `h` high, from your end, in their holders' tones (null: nobody's), with a gap where the line runs, as the bar over that battle has them: `{ post, x, y }` each. */
+const POST = Object.freeze({ apart: 15, gap: 11, under: 13 });
+function postsOf({ role, theirs }, side, h) {
+  const held = FRONT_PLACES[role].flatMap((n, i) => Array(n).fill([side, null, theirs][i])), posts = [];
+  let x = 0;
+  held.forEach((post, i) => { if (i) x += POST.apart + (post !== held[i - 1] ? POST.gap : 0); posts.push({ post, x, y: h / 2 + POST.under }); });
+  return posts.map((p) => ({ ...p, x: (side === 'hegemony' ? -1 : 1) * (p.x - x / 2) }));
+}
+/** Choice `card` for a pilot of `side`: where its planet has a battle on its ground, that is what it is, with the battle's mark under its picture (fronts.js). */
+export function symbolOf(card, side) {
+  const symbol = pictureOf(card, side), { front } = card;
+  if (!front) return symbol;
+  const words = FRONT_WORDS[front.role], posts = postsOf(front, side, symbol.h);
+  return { ...symbol, w: Math.max(symbol.w, 2 * Math.max(...posts.map((p) => Math.abs(p.x))) + POST.apart), kind: 'Front line', what: `${words[0].toUpperCase()}${words.slice(1)} · ${WORLD_NAMES[card.biome].replace(' world', '')}`, h: symbol.h + 4 * POST.under, pieces: [...symbol.pieces, ...posts] };
 }
 /** Your wing at work, `[w, h, pieces]`: attackers break over the front line, defenders stand abreast before a world of yours; past them the world they are flown over, and its boss. */
 function squadron({ attack, world, has, tone, ours, wing: [name, colour, n] }) {

@@ -711,6 +711,18 @@ body[data-mode="docked"] #btn-sound { top: 8px; }
 .bm-top b.bm-credits { color: #ffd49a; }
 .bm-panel .bm-do.leave { flex: none; margin-top: auto; padding: 12px; position: sticky; bottom: 0; } /* (the list goes under it) */
 .bm-panel .bm-note + .bm-do.leave { margin-top: 10px; }
+.bm-end { display: flex; flex-direction: column; flex: none; margin-top: auto; padding: 12px 0 18px; position: sticky; bottom: -18px; background: #151b29; } /* (over the list, to the panel's foot) where you begin, and Go under it */
+.bm-panel .bm-note + .bm-end { margin-top: 0; }
+.bm-panel .bm-end .bm-do.leave { margin-top: 10px; position: static; }
+.bm-first { display: grid; grid-template-columns: 1fr 1fr; }
+.bm-first span, .bm-first small { grid-column: 1 / -1; color: #a79fb0; }
+.bm-first .bm-do span { color: inherit; }
+.bm-first span:first-child { margin-bottom: 6px; }
+.bm-first small { margin-top: 6px; font: inherit; font-size: 13px; }
+.bm-makes { gap: 4px; margin-bottom: 6px; }
+.bm-panel .bm-first.bm-makes .bm-do { padding: 5px 8px; }
+.bm-panel .bm-first .bm-do { padding: 10px 8px; color: #a79fb0; background: none; border: 1px solid var(--accent-dim); }
+.bm-panel .bm-first .bm-do.on { color: var(--ink); background: #232b3e; border-color: var(--accent); }
 .bm-open { padding: 6px 12px; font: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; color: inherit; background: none; border: 1px solid var(--accent-dim); cursor: pointer; }
 .bm-open.on { background: #232b3e; border-color: var(--accent); }
 .bm-open:hover b { color: var(--accent); }
@@ -1057,7 +1069,7 @@ body[data-mode="docked"] #btn-sound { top: 8px; }
 .route-line[data-kind="finale"] { color: var(--boost); }
 .route-line[data-kind="objective"] { color: var(--ally); }
 .route-line[data-kind="stake"] { color: var(--gate); }
-.route-line[data-kind="battle"] { color: var(--boost); }
+.route-line[data-kind="battle"], .route-line[data-kind="front"] { color: var(--boost); }
 .route-line[data-kind="yourcapital"] { color: var(--ally); }
 .route-hint { margin: 0; padding: 6px 12px; font: 500 11px var(--font-mono); letter-spacing: 0.14em; color: var(--hud); background: var(--panel); }
 /* The warp shop's strip, beside the map (below it on a narrow screen). */

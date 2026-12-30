@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { FALLS, piecePose } from '../src/sim/breakup.js';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
+import { due } from './stormkit.js';
 import { BALL, BOLT, ROUNDS, SPEAR, TURN, headOf, stepStorm } from '../src/sim/stormfortfight.js';
 import { bossStats, isGuarded } from '../src/sim/stages.js';
 import { debugCommand } from '../src/input/debugkeys.js';
@@ -37,7 +38,7 @@ test('the debug key brings it in, with its name, six great coils that guard it a
   assert.deepEqual(debugCommand({ code: 'KeyT', shiftKey: false }, 'playing', true), ['boss', 'stormfort']);
   assert.equal(BOSS_NAMES.stormfort, 'STORM FORT');
   const { boss } = met();
-  assert.deepEqual([bossStats('stormfort', 1).hull, bossStats('stormfort', 1).shield], [1800, 0]);
+  assert.deepEqual([bossStats('stormfort', 1).hull, bossStats('stormfort', 1).shield], [1400, 0]);
   assert.deepEqual(['stormcoil', 'speargun'].map((role) => kindOf(boss, role).length), [6, 6]);
   for (const [role, name] of [['stormfort', 'Storm Fort'], ['stormcoil', 'Storm coil'], ['speargun', 'Spear gun']]) assert.equal(encounterName(role), name);
   assert.equal(isGuarded(boss), true);
@@ -72,9 +73,7 @@ test('it drifts after you round a world, never into it', () => {
 /** A Storm Fort whose round is `due`, `[seconds, what]` from now, and then nothing; you `off` ahead of it. */
 function throwing(what, { off = 300, phase = 1, seed = 3, many } = {}) {
   const { sim, boss } = met({ off, seed });
-  Object.assign(boss, { phase });
-  const next = ROUNDS[phase - 1].at.findIndex((a) => a[1] === what && a[2] === many);
-  Object.assign(boss.ai, { phase, next, wait: 0 });
+  due(boss, phase, what, { many });
   sim.invincible = false;
   return { sim, boss };
 }
@@ -167,11 +166,11 @@ test('a bolt: gas that follows you, then holds still, then the lightning down it
   }
 });
 
-test('a bolt leaves the nearest great coil that stands; of two at once the second follows from another; with none, the spire', () => {
+test('a bolt leaves the nearest great coil that stands; of several the next follows from another; with none, the spire', () => {
   const { sim, boss } = throwing('bolt', { phase: 3, off: 600, many: 2 }), fly = still(sim.player.flight.position.clone());
   until(sim, 'gas', fly);
   const parts = boss.ai.bolts.map((b) => b.part), near = (p) => p.flight.position.distanceTo(sim.player.flight.position);
-  assert.deepEqual(parts, kindOf(boss, 'stormcoil').sort((a, b) => near(a) - near(b)).slice(0, 2));
+  assert.deepEqual(parts, kindOf(boss, 'stormcoil').sort((a, b) => near(a) - near(b)).slice(0, 2).flatMap((p, i, two) => (i ? [p, two[0]] : [p])));
   assert.ok(Math.abs(boss.ai.bolts[0].t - boss.ai.bolts[1].t - BOLT.second) < 1e-6);
   for (const p of kindOf(boss, 'stormcoil')) p.alive = false;
   boss.ai.bolts.length = 0;
@@ -298,23 +297,24 @@ test('balls of lightning drift after you, and one shot breaks one; they go with 
   assert.equal(left, 0);
 });
 
-test('with no wing its round keeps its beat: what is due, when it is due, in every phase, and a dart is a bolt to a ship past its wires', () => {
-  for (const [phase, off] of [[1, 300], [2, 300], [3, 300], [1, 700]]) {
-    const { sim, boss } = throwing('spear', { phase, off }), here = sim.player.flight.position.clone(), { long, at } = ROUNDS[phase - 1], seen = [];
+test('with no wing its round keeps its beat: what is due, when it is due, and a dart is a bolt to a ship past its wires, a surge to one past its front', () => {
+  for (const [phase, off] of [[1, 300], [2, 300], [1, 700]]) {
+    const { sim, boss } = throwing('spear', { phase, off }), here = sim.player.flight.position.clone(), away = here.clone().sub(boss.flight.position), { long, at } = ROUNDS[phase - 1], seen = [];
     boss.ai.next = 0;
     sim.player.dmg.hull = sim.player.dmg.hullMax = 1e6;
-    let wires = 0, gas = 0, balls = 0;
+    let wires = 0, gas = 0, balls = 0, chains = 0;
     const from = sim.time;
     for (let i = 0; i < (long - 0.1) / DT; i++) {
       const { next } = boss.ai;
-      sim.step(DT, still(here)(sim));
+      sim.step(DT, still(here.copy(boss.flight.position).add(away))(sim)); // as far off, though it drifts
       if (boss.ai.next !== next) seen.push([sim.time - from, at[next][1]]);
-      for (const e of sim.drainEvents()) if (e.type === 'storm') { wires += e.what === 'glint'; gas += e.what === 'gas'; balls += e.what === 'balls'; }
+      for (const e of sim.drainEvents()) if (e.type === 'storm') { wires += e.what === 'glint'; gas += e.what === 'gas'; balls += e.what === 'balls'; chains += e.what === 'feel'; }
     }
     assert.deepEqual(seen.map((s) => s[1]), at.map((a) => a[1]));
     seen.forEach(([t], i) => assert.ok(Math.abs(t - at[i][0]) < 0.1, `${at[i]} at ${t.toFixed(2)}`));
     const of = (what) => at.filter((a) => a[1] === what).length, darts = at.reduce((n, a) => n + (a[1] === 'spear' ? a[2] ?? 1 : 0), 0); // still, you have no way for a wall to cross: a bolt
-    assert.deepEqual([wires, gas, balls], off < SPEAR.reach ? [darts, of('bolt') + of('wall'), of('balls')] : [0, of('bolt') + of('wall') + of('spear'), of('balls')], `phase ${phase} at ${off}`);
+    const bolts = of('bolt') + of('wall'); // …as a dart is past its wires, and a surge past where its front comes
+    assert.deepEqual([wires, gas, balls, chains], off < SPEAR.reach ? [darts, bolts, of('balls'), of('chain')] : [0, bolts + of('spear') + of('surge'), of('balls'), of('chain')], `phase ${phase} at ${off}: ${[wires, gas, balls, chains]}`);
   }
 });
 

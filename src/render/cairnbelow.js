@@ -142,8 +142,10 @@ export function createCairnBelow(sim, root, effects) {
     s.ring.position.set(at.x, TOP + 12, at.z);
     s.ring.scale.setScalar(wide);
   }
+  /** How much has broken in the whole attack, on its ground too (baseboth.js). */
+  const brokenIn = () => (fight.before ?? 0) + fight.broken.length;
   /** Where the column of what broke last stands. */
-  const footOfLast = () => feet[Math.max(0, fight.broken.length - 1) % PLUMES];
+  const footOfLast = () => feet[Math.max(0, brokenIn() - 1) % PLUMES];
 
   return {
     group,
@@ -184,7 +186,7 @@ export function createCairnBelow(sim, root, effects) {
         f.m.quaternion.setFromUnitVectors(UP, _way);
         f.m.scale.set(2.2, Math.min(58, 6 + 90 * s), 2.2);
       }
-      const stand = Math.min(PLUMES, fight.broken.length - falling);
+      const stand = Math.min(PLUMES, brokenIn() - falling);
       for (; plumes < stand; plumes++) {
         for (let k = 0; k < PUFFS; k++) iBorn.setX(plumes * PUFFS + k, now);
         iBorn.needsUpdate = true;

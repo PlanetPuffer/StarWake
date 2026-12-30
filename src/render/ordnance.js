@@ -9,6 +9,7 @@ import { ACID, CHARGE, emitAlong } from './effects.js';
 import { MINE_LOOKS, enemyMineGeometry, enemyMineLook, enemyMineMaterial, mineFlash, mineGeometry } from './mine.js';
 import { createJagArcs, hashNoise } from './jagarcs.js';
 import { createRibbons } from './ribbons.js';
+import { DRUM_TRAIL, FAR, FLAME, ROCKET_NOSE, ROCKET_TAIL, rocketGeometry } from './bargerocket.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { MAX_FIELD } from '../sim/world.js';
 import { TURRET_SOURCE } from '../sim/batteries.js';
@@ -53,6 +54,8 @@ const SPORE_RING = new THREE.Color(0.8, 0.35, 0.95); // …and the ring its clou
 const BLADE_SPIN = 24;   // rad/s an Ironmaw's blade spins, end over end as it flies…
 const BLADE_TUMBLE = 5;  // …and tumbles past its reach, shrinking away as it fades
 const BLADE_STEEL = new THREE.Color(0x6d7582), BLADE_HOT = new THREE.Color(1.0, 0.5, 0.2); // dark steel, its edges hot
+const DRUM_FIRE = new THREE.Color(1.0, 0.55, 0.22).multiplyScalar(2.4); // the fire at the tail of a prison barge's rocket…
+const DRUM_LAMP = new THREE.Color(1.0, 0.36, 0.14).multiplyScalar(7); // …and the lamp blinking at its nose
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 
@@ -97,6 +100,7 @@ const WALL_THINS = 9;                                      // …and thinning fr
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
 const SHOCK_RING = new THREE.Color(1.6, 1.2, 0.8);
+const SWARM_RING = new THREE.Color(3, 1.5, 0.5);
 const JELLY_RING = new THREE.Color(0.7, 1.5, 1.3);
 const WARP_RING = new THREE.Color(0.9, 1.3, 2.2); // a hyperspace arrival's ripple
 const Z = new THREE.Vector3(0, 0, 1);
@@ -144,13 +148,14 @@ export function createOrdnanceView(scene, effects, max) {
   const globs = instanced(new THREE.IcosahedronGeometry(3.6, 1), new THREE.MeshBasicMaterial({ color: GLOB, toneMapped: false }), scene, max, 'glob');
   const pods = instanced(new THREE.IcosahedronGeometry(1.3, 1).scale(1, 1, 1.4), new THREE.MeshBasicMaterial({ color: POD, toneMapped: false }), scene, max, 'pod');
   const blades = instanced(bladeGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.7, emissive: 0x3a2a20 }), scene, max, 'blade');
+  const rockets = instanced(rocketGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2, emissive: 0x241a14 }), scene, max, 'drumRocket'); // no draw while there are none
   const spin = new THREE.Quaternion();
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
   const d = new THREE.Vector3();
   const mid = new THREE.Vector3();
-  const tail = new THREE.Vector3();
+  const tail = new THREE.Vector3(), nose = new THREE.Vector3(), eye = new THREE.Vector3(); // `eye`: where you looked from a frame ago
   const axis = new THREE.Vector3();
   const tint = new THREE.Color();
   // Per pool slot: where its trail was laid to, how far since its last puff, and which occupant that was.
@@ -301,6 +306,13 @@ export function createOrdnanceView(scene, effects, max) {
       ring(pos, radius * 0.6, EMP_RING, 0.45);
       effects.pulse(pos, radius);
     },
+    /** One of the Swarm's thrown drones bursting, out to `radius`: a hot flash, a bright ring at the edge of its reach and one running out to it. */
+    droneShock(pos, radius) {
+      effects.explosion(pos, 0.45);
+      effects.pulse(pos, radius);
+      ring(pos, radius, SWARM_RING, 0.7);
+      ring(pos, radius * 0.98, SWARM_RING, 0.5, 'steady');
+    },
     /** A jelly's shock ring: the outline of a shell growing to `radius` at `speed`, as the sim's ring does. */
     jellyRing(pos, radius, speed) {
       ring(pos, radius, JELLY_RING, radius / speed, 'steady');
@@ -349,7 +361,7 @@ export function createOrdnanceView(scene, effects, max) {
     laneOff: ribbons.laneOff,
     /** Place every live missile, shell, mine, egg, glob, blade and spore pod; missiles and shells lay their trails along where they flew. */
     sync(ordnance, time) {
-      let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0;
+      let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0, nr = 0;
       ordnance.forEachActive((o) => {
         if (o.kind === 'smoke' || o.kind === 'star') return; // smoke.js's, starwakeroad.js's
         if (o.kind === 'blade') { // end over end along its way, straight; spent, it tumbles and shrinks away
@@ -375,6 +387,7 @@ export function createOrdnanceView(scene, effects, max) {
           eggs.setMatrixAt(ne++, m);
           return;
         }
+        if (o.fuel) return; // a prison barge's fire drum: bargewave.js
         if (o.kind === 'mine') {
           const look = MINE_LOOKS[o.owner];
           const hunting = o.target !== null;
@@ -397,6 +410,14 @@ export function createOrdnanceView(scene, effects, max) {
         }
         d.copy(o.vel).normalize();
         q.setFromUnitVectors(Z, d);
+        if (o.drum) { // a prison barge's, turning slowly as it flies, its fire and smoke out of its tail
+          m.compose(o.pos, q.multiply(spin.setFromAxisAngle(Z, time * 2.5 + o.index)), s.setScalar(1));
+          rockets.setMatrixAt(nr++, m);
+          effects.flame(tail.copy(o.pos).addScaledVector(d, -ROCKET_TAIL), DRUM_FIRE, FLAME, 0.05);
+          effects.flame(nose.copy(o.pos).addScaledVector(d, ROCKET_NOSE), DRUM_LAMP, Math.max(FLAME, o.pos.distanceTo(eye) * FAR) * (0.8 + 0.2 * Math.sin(time * 22 + o.index)), 0.05);
+          ribbons.follow(o, tail, DRUM_TRAIL);
+          return;
+        }
         m.compose(o.pos, q, s.setScalar(o.bomb ? BOMB : o.kind === 'shell' ? MORTAR_SHELL : o.size)); // a mortar's shell: a flak shell, bigger
         const i = o.index;
         follow(o);
@@ -426,7 +447,7 @@ export function createOrdnanceView(scene, effects, max) {
       });
       ribbons.update(Math.max(0, time - laid));
       laid = time;
-      for (const [mesh, n] of [[missiles, nm], [tails, nm], [shells, ns], [mines, nn], [enemyMines, nf], [eggs, ne], [globs, ng], [blades, nb], [pods, np]]) {
+      for (const [mesh, n] of [[missiles, nm], [tails, nm], [shells, ns], [mines, nn], [enemyMines, nf], [eggs, ne], [globs, ng], [blades, nb], [pods, np], [rockets, nr]]) {
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -435,6 +456,7 @@ export function createOrdnanceView(scene, effects, max) {
     },
     /** Flicker and fade beams, grow rings (rings turn to face the camera). */
     update(dt, camera, muzzle = null) {
+      eye.copy(camera.position);
       clock += dt;
       for (const b of beams) {
         if (b.life <= 0) continue;
@@ -471,7 +493,7 @@ export function createOrdnanceView(scene, effects, max) {
       leaps.dispose();
       strikes.dispose();
       ribbons.dispose();
-      for (const mesh of [missiles, tails, shells, mines, enemyMines, eggs, globs, blades, pods]) {
+      for (const mesh of [missiles, tails, shells, mines, enemyMines, eggs, globs, blades, pods, rockets]) {
         scene.remove(mesh);
         mesh.geometry.dispose();
         mesh.material.dispose();

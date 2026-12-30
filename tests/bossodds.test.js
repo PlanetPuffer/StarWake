@@ -60,6 +60,7 @@ test("each card draws its boss on its own stream: boss-less exactly when that dr
   for (const { run, cards } of ALL) {
     const due = run.bossless >= BOSSLESS_MAX;
     for (const c of cards) {
+      if (c.front) { assert.equal(c.boss, null); continue; } // a battle on the ground has none (tests/fronts.test.js)
       const kept = drawn(run, c.index) || (isOrdinary(c) && due); // a planet card's too (PR 2 lifted PR 1's overrule)
       assert.equal(c.boss !== null, kept, `seed ${run.seed} sector ${run.sector + 1} card ${c.index}`);
       if (c.boss !== null) assert.ok(bossPool(run.sector + 1).includes(c.boss) && c.boss !== run.boss, `${c.boss} after ${run.boss}`);
@@ -74,10 +75,11 @@ test('the boss draw shifts nothing else on any card: the same cards with every b
     const kept = routeCards({ ...run, bossless: BOSSLESS_MAX }); // the streak due: no ordinary card loses its boss
     assert.equal(kept.length, cards.length);
     cards.forEach((c, i) => {
-      const { boss, spaceWaves, ...rest } = c, { boss: was, spaceWaves: wasWaves, ...same } = kept[i];
+      const { boss, spaceWaves, front, ...rest } = c, { boss: was, spaceWaves: wasWaves, front: none, ...same } = kept[i];
+      assert.equal(none, null, 'no battle on the ground where a boss is owed');
       assert.deepEqual(rest, same, `seed ${run.seed} sector ${run.sector + 1} card ${i}`);
       // A planet card's flow follows its boss only for an ion storm (with no boss it never goes straight down: PR 2).
-      if (boss === was || c.twist !== 'ion') assert.equal(spaceWaves, wasWaves, `seed ${run.seed} sector ${run.sector + 1} card ${i}: its flow`);
+      if (!front && (boss === was || c.twist !== 'ion')) assert.equal(spaceWaves, wasWaves, `seed ${run.seed} sector ${run.sector + 1} card ${i}: its flow`);
       if (boss !== null) assert.equal(boss, was);
       if (isOrdinary(c)) assert.ok(was !== null, 'every ordinary card has its boss when the streak is due');
     });

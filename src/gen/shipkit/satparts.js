@@ -1,5 +1,6 @@
 // What a satellite is built of (satellites.js), drawn into the ship kit: plated drums with lit rooms, a ribbed dish, sails that fold leaf on leaf, berths with two
 // jaws, guns that turn, the great gun in its yoke. -z ahead, +y up, away from the planet. Each is drawn on a rig: where things stand, and hinges that turn with it.
+import { GREAT, greatDrop } from '../satplan.js';
 import { Euler, Matrix4, Vector3 } from 'three';
 import { TAU, beam, block, cross, faces, ngon, pipe, plate, solid, stack, stand, sub, unit } from './groundparts.js';
 import { hash } from './growparts.js';
@@ -185,9 +186,9 @@ export function rack(r, at, turn, s = 1, cols = 3) {
 
 /** Where berth `i`'s jaws stand for the state: 0 open for a ship, 1 shut on it. */
 const JAWS = ['jaw0', 'jaw1', 'jaw2', 'jaw3'];
-const OPEN = -0.32, HELD = 0.2; // radians a jaw stands out, and in
-/** Repair berth `i` out along -z from `at`: an arm to a lit cradle, two jaws hinged on it that shut on a ship, a lamp run along each. `jaws`: which a wreck still has (-1 left, 1 right). */
-export function berth(r, i, at, turn, long = 2.2, s = 1, { jaws = [-1, 1] } = {}) {
+const OPEN = -0.32; // radians a jaw stands out
+/** Repair berth `i` out along -z from `at`: an arm to a lit cradle, two jaws hinged on it that shut on a ship, a lamp run along each. `jaws`: which a wreck still has (-1 left, 1 right); `shuts`: radians they shut in. */
+export function berth(r, i, at, turn, long = 2.2, s = 1, { jaws = [-1, 1], shuts = 0.2 } = {}) {
   const { k } = r, key = JAWS[i];
   r.stand(at, turn, () => {
     beam(k, [[0, 0, 0.5], [0, 0, -long]], [[0.75 * s, 0.6 * s], [0.6 * s, 0.45 * s]], { paint: 'patch', side: [1, 0, 0] });
@@ -201,7 +202,7 @@ export function berth(r, i, at, turn, long = 2.2, s = 1, { jaws = [-1, 1] } = {}
     }
     for (const x of jaws) {
       const pin = [x * 1.12 * s, 0, -long - 0.35 * s];
-      r.hinge(pin, [0, 1, 0], (st) => x * (OPEN + (HELD - OPEN) * st[key]), () => {
+      r.hinge(pin, [0, 1, 0], (st) => x * (OPEN + (shuts - OPEN) * st[key]), () => {
         pipe(k, [pin[0], -0.36 * s, pin[2]], [pin[0], 0.36 * s, pin[2]], 0.26 * s, { n: 8, paint: 'metal', ends: [true, true] });
         beam(k, [pin, [x * 1.42 * s, 0, pin[2] - 0.85 * s], [x * 1.02 * s, 0, pin[2] - 2.0 * s]], [[0.4 * s, 0.56 * s], [0.42 * s, 0.56 * s], [0.24 * s, 0.38 * s]], { paint: 'body', side: [1, 0, 0] });
         r.stand([x * 1.26 * s, 0.26 * s, pin[2] - 0.42 * s], [0, -x * 0.34, 0], () => block(k, [0.13 * s, 0.1 * s, 0.6 * s], [0, 0, 0], { paint: 'lamp' }));
@@ -242,11 +243,12 @@ function greatBarrel(r, long, s, snapped) {
   if (fine) for (let i = 0; i < N; i += 2) plate(k, thin.face(0, i), [0.2, 0.8], [0.12, 0.88], { rise: 0.1, paint: 'dark' }); // fins down its length
   solid(k, [[-long + 1.4, 0.7], [-long + 1.2, 1.12], [-long - 0.4, 1.2], [-long - 0.4, 0.8], [-long + 0.6, 0.62]].map(([z, q]) => ring(z, q)), { bore: [3], paint: (b) => (b === 1 ? 'accent' : b === 3 ? 'soot' : 'dark'), ends: ['dark', 'fire'] });
 }
-/** The great gun in its yoke, hung under `at`: the yoke turns all round (`s.greatTurn`), and the gun in it goes from level to straight down (`s.greatAim`). */
+/** The great gun in its yoke, hung under `at`: the yoke turns all round (`s.greatTurn`), and the gun in it goes from level to straight down (`s.greatAim`); raised over level, the yoke is let down on a column out of the hull (satplan.js greatDrop). */
 export function greatGun(r, at, long = 15, s = 1.05, { snapped = false } = {}) {
   const { k } = r, DROP = 4.3;
   stack(k, [[at[1] + 0.7, ngon(12, 1.7)], [at[1] + 0.1, ngon(12, 2.2)], [at[1] - 0.1, ngon(12, 2.2)]], { paint: 'dark', ends: ['dark', 'metal'] });
   r.hinge(at, [0, 1, 0], (st) => st.greatTurn, () => r.stand(at, [0, 0, 0], () => {
+    pipe(k, [0, -0.2, 0], [0, greatDrop(-GREAT.up) + 0.4, 0], 1.1, { n: 10, paint: 'metal', ends: [true, true] }); // the column
     stack(k, [[-0.05, ngon(12, 2.0)], [-0.3, ngon(12, 2.5)], [-0.95, ngon(12, 2.3)]], { paint: 'body', ends: ['dark', 'dark'] });
     if (k.fine) for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * TAU; r.stand(polar(a, 2.36, -0.62), [0, -a, 0], () => block(k, [0.7, 0.26, 0.16], [0, -0.13, 0], { paint: i % 2 ? 'lamp' : 'metal' })); }
     for (const e of [1, -1]) {
@@ -259,5 +261,5 @@ export function greatGun(r, at, long = 15, s = 1.05, { snapped = false } = {}) {
       pipe(k, [-2.45, 0, 0], [2.45, 0, 0], 0.7, { n: 10, paint: 'dark', ends: [true, true] }); // its trunnions
       greatBarrel(r, long, s, snapped);
     }), { along: [0, 0, 1], back: (st) => 0.5 * st.greatKick });
-  }));
+  }), { along: [0, -1, 0], back: (st) => greatDrop(st.greatAim) });
 }

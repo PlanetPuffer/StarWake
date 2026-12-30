@@ -123,8 +123,34 @@ export const laysOutSurface = (changes) => changes.some((c) => !COMMENT.test(c.t
 
 /** The tests that draw every kit ship, for a change (of the files `changed`) to the kit or to how it is drawn: run however long they take, as a landing (#636) was lost on them. */
 export const kitTests = (changed) => (changed.some((f) => /^src\/(gen\/shipkit\/.*|render\/kitship)\.js$/.test(f)) ? ['tests/kitgame.test.js', 'tests/kitgpu.test.js'] : []);
-/** The test files check-pr runs for any change of `changed` paths, whether or not one of them is imported: GUARDS, and the kit's. */
-export const alwaysRun = (changed) => [...GUARDS, ...kitTests(changed)];
+const VIEW = 'src/render/view.js';
+/**
+ * The source files that make a view: view.js, what buildView (and what it uses of view.js) calls or hands on of its imports,
+ * constants aside, and what those are drawn with under src/render. `read(path)` gives a file of the PR's head.
+ */
+function viewMakers(read) {
+  const source = bare(read(VIEW)), own = new Map(declarations(source)), used = new Set(['buildView']);
+  const text = () => [...used].map((name) => own.get(name) ?? '').join('\n');
+  for (let size = 0; size < used.size;) {
+    size = used.size;
+    const so = text();
+    for (const name of own.keys()) if (says(so, name)) used.add(name);
+  }
+  const all = text(), called = reads(source, posix.dirname(VIEW)).filter(([, name, local]) => !/^[A-Z0-9_]+$/.test(name) && says(all, local));
+  const found = new Set([VIEW, ...called.map(([from]) => from)]);
+  for (const file of found) { // (a Set is walked to its end, the ones added on the way too)
+    if (file !== VIEW) for (const next of imports(read(file), posix.dirname(file))) if (next.startsWith('src/render/')) found.add(next);
+  }
+  return found;
+}
+/** The test that has everything a view makes compiled before it is seen: a landing (#689) was lost on it, a little over the quick limit. */
+const warmTests = (changed, read) => {
+  const makers = viewMakers(read);
+  return changed.some((f) => makers.has(f)) ? ['tests/warmup.test.js'] : [];
+};
+
+/** The test files check-pr runs for any change of `changed` paths, whether or not one of them is imported: GUARDS, the kit's and the view's warm-up. */
+export const alwaysRun = (changed, read) => [...GUARDS, ...kitTests(changed), ...warmTests(changed, read)];
 
 /** What source that makes a planet's surface says: a sim asked for one (or a run's planet leg), or its ground built. */
 const MAKES = /\bsurface\s*:\s*(\{|\w+\s*[?&|,}])|[{,]\s*surface\s*[,}]|\bstage:\s*'surface'|\bplanet:\s*true|\bcreate\w*Terrain\(|\bplanSurface\(|\bbuildBase\(|\bstageShow\b/;
@@ -173,16 +199,18 @@ export function surfaceTests(sources) {
  * The tests to run for a change, in order: of the changed test files (`changedTests`) and those of `sources` (`{path: text}`)
  * that import a changed file, first the short ones (as in the quick step), then the changed, then the nearest: a changed file
  * counts for less the more tests import it. Those that `times` puts over RELATED_SECONDS, the curves and the timing tests
- * are only named (`slow`), but not those of `always`, which run before the others.
+ * are only named (`slow`), but not those of `always`, which run before the others (check-pr puts walkerTests among them).
+ * Those of `naming` (see namingTests), imported or not, come after `always` and the changed tests, in their own order.
  */
-export function relatedTests(sources, changed, changedTests, times, surface = [], always = []) {
+export function relatedTests(sources, changed, changedTests, times, surface = [], always = [], naming = []) {
   const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f))
     .map(([f, text]) => ({ f, hits: new Set(imports(text, posix.dirname(f)).filter((i) => changed.includes(i))) })).filter((t) => t.hits.size);
   const near = ({ hits }) => [...hits].reduce((sum, i) => sum + 1 / importers.filter((t) => t.hits.has(i)).length, 0);
   const short = (f) => f in times && lengthOf(times[f]) < QUICK_SECONDS;
-  const nearness = new Map([...[...surface, ...always].map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
+  const nearness = new Map([...[...surface, ...always, ...naming].map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
   const must = (f) => surface.includes(f) || always.includes(f); // all of them run, however long that takes: so before the others
-  const found = [...nearness].sort(([a, x], [b, y]) => must(b) - must(a) || short(b) - short(a) || (x === y ? a.localeCompare(b) : y - x)).map(([f]) => f);
+  const rank = (f) => (!naming.length ? 0 : changedTests.includes(f) ? -1 : naming.includes(f) ? naming.indexOf(f) : naming.length);
+  const found = [...nearness].sort(([a, x], [b, y]) => must(b) - must(a) || rank(a) - rank(b) || short(b) - short(a) || (x === y ? a.localeCompare(b) : y - x)).map(([f]) => f);
   const slow = found.filter((f) => !always.includes(f) && (isSlow(f) || (f in times && lengthOf(times[f]) > RELATED_SECONDS)));
   return { run: found.filter((f) => !slow.includes(f)), slow };
 }
@@ -190,7 +218,7 @@ export function relatedTests(sources, changed, changedTests, times, surface = []
 const DECLARED = /^(export\s+)?(?:default\s+)?(?:async\s+)?(?:const|let|var|class|function)\b\s*\*?\s*([A-Za-z_$][\w$]*)/;
 const TOP = /^(?:export|import|const|let|var|class|function|async|\/\/|\/\*)\b|^\/[/*]/;
 
-/** The exported declarations of a module, by name: the lines each takes, and whether it is a table (an object or array written out). */
+/** The exported declarations of a module, by name: the lines each takes, and whether it is a table (an object or array written out, frozen or not). */
 export function exportsOf(source) {
   const lines = source.split('\n'), found = new Map();
   const listed = new Set([...source.matchAll(/^export\s*\{([^}]*)\}(?!\s*from)/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim().split(/\s+as\s+/)[0])));
@@ -199,7 +227,7 @@ export function exportsOf(source) {
     if (!m || (!m[1] && !listed.has(m[2]))) continue;
     let to = i + 1;
     while (to < lines.length && !TOP.test(lines[to])) to += 1;
-    found.set(m[2], { from: i + 1, to, table: /=\s*(?:Object\.freeze\(\s*)?[[{]/.test(line) });
+    found.set(m[2], { from: i + 1, to, table: /=\s*(?:(?:Object\.)?\w*[fF]reeze\w*\(\s*)?[[{]/.test(line) });
   }
   return found;
 }
@@ -244,6 +272,97 @@ const walks = (source, local) => {
   return new RegExp(`Object\\.(?:keys|values|entries)\\(\\s*${n}(?![\\w$.[])|\\bof\\s+${n}(?![\\w$.[(])|(?<![\\w$.])${n}\\.(?:map|filter|every|some|forEach|reduce|flatMap|entries)\\(`).test(source);
 };
 
+/** Who of `sources` (`{path: text}`) reads which of `names` (see changedExports): for each file, `file name` to whether it walks that table. */
+function readersOf(sources, names) {
+  const byKey = new Map(names.map((n) => [`${n.file} ${n.name}`, n])), found = new Map();
+  for (const [file, text] of Object.entries(sources)) {
+    for (const [from, name, local] of reads(text, posix.dirname(file))) {
+      const key = `${from} ${name}`;
+      if (!byKey.has(key)) continue;
+      const mine = found.get(file) ?? found.set(file, new Map()).get(file);
+      mine.set(key, mine.get(key) || (byKey.get(key).table && walks(text, local)));
+    }
+  }
+  return found;
+}
+
+/** The tables of the game's roles, bosses and items, by the export that holds each: a row's key is the thing's name. */
+export const NAMED_TABLES = Object.freeze({ ROLE_STATS: 'src/sim/ai.js', BOSS_PHASES: 'src/sim/boss.js', ITEMS: 'src/sim/arsenal.js', STRUCTURES: 'src/gen/sites.js' });
+
+/** The rows of the table `name` of the module `source`, as `{ key, from, to }` (lines from 1). */
+function rows(source, name) {
+  const table = exportsOf(source).get(name);
+  if (!table) return [];
+  const lines = source.split('\n'), out = [];
+  for (let at = table.from; at < table.to; at++) {
+    const key = /^ {2}'?([\w-]+)'?\s*:/.exec(lines[at])?.[1];
+    if (key) out.push({ key, from: at + 1, to: table.to });
+    if (key && out.length > 1) out.at(-2).to = at;
+  }
+  return out;
+}
+
+/** A name that more test files than this use (`carrier`, `rival`) makes no list anyone would run. */
+const NAMED_MOST = 40;
+
+/** The test files of `sources` that name `key` as a thing of the game. */
+function namers(sources, key) {
+  const names = new RegExp(`(['"\`])${key}\\1|\\.${key}(?![\\w$])|(?<![\\w$.])${key}:`);
+  return Object.keys(sources).filter((f) => names.test(sources[f]));
+}
+
+/** A line for each of `keys` that namingTests passes over, so that no list of it is not taken for nothing to compare. */
+export const passedOver = (sources, keys) => keys.map((key) => [key, namers(sources, key).length])
+  .filter(([, n]) => n > NAMED_MOST).map(([key, n]) => `${key}: named by ${n} test files, too many to list`);
+
+/**
+ * The roles, bosses and items whose numbers or fight a PR changes: those of NAMED_TABLES with a line of `changes` (see
+ * parseDiff) in their row, comments aside, and those a changed file of src/sim is named after: exactly, or, a boss,
+ * whose fight takes several files, by the start of its name (stormfortfight.js: stormfort; droneship.js is no drone's).
+ * `base(path)` and `head(path)` give a file's text.
+ */
+export function changedKeys(base, head, changes) {
+  const out = new Set(), all = new Set(), split = new Set();
+  const code = changes.filter((c) => !COMMENT.test(c.text));
+  for (const [name, path] of Object.entries(NAMED_TABLES)) {
+    const was = rows(base(path), name), is = rows(head(path), name);
+    for (const { key } of is) {
+      all.add(key);
+      if (name === 'BOSS_PHASES') split.add(key);
+    }
+    for (const c of code.filter((c) => c.file === path)) {
+      const row = (c.sign === '-' ? was : is).find((r) => c.line >= r.from && c.line <= r.to);
+      if (row) out.add(row.key);
+    }
+  }
+  for (const c of code) {
+    const file = /^src\/sim\/(\w+)\.js$/.exec(c.file)?.[1];
+    const own = file && (all.has(file) ? file : [...split].filter((key) => file.startsWith(key)).sort((a, b) => b.length - a.length)[0]);
+    if (own) out.add(own);
+  }
+  return [...out].sort();
+}
+
+/**
+ * The tests of `sources` (`{path: text}`) that name one of `keys` in their text (quoted, or as a property or a row's key:
+ * not as a plain word), as such a test may set it against another. A key that more than NAMED_MOST tests name is passed over (see passedOver):
+ * those not named after one of them first (a comparison is rarely in a thing's own tests), then by how few name the key.
+ */
+export function namingTests(sources, keys) {
+  const readers = keys.map((key) => namers(sources, key)).filter((files) => files.length <= NAMED_MOST);
+  const score = new Map();
+  for (const files of readers) for (const f of files) score.set(f, (score.get(f) ?? 0) + 1 / files.length);
+  const own = (f) => keys.some((key) => basename(f).startsWith(key));
+  return [...score.keys()].sort((a, b) => own(a) - own(b) || score.get(b) - score.get(a) || a.localeCompare(b));
+}
+
+/**
+ * The quick tests of `sources` that walk a table among `names` that changed: a list of its rows (every role, every item) is
+ * out of date as soon as one is added or gone, however many other tests import its module (#687 landed on that).
+ */
+export const walkerTests = (sources, names, times) => [...readersOf(sources, names)]
+  .filter(([file, mine]) => [...mine.values()].some(Boolean) && isQuick(file, times)).map(([file]) => file);
+
 /** A name that more tests than this read says little of any one of them. */
 const COMMON = 30;
 /** How many of the files the change bears on are named (and run by `--slow`). */
@@ -255,19 +374,11 @@ export const TELLING = 8;
  * table that moved and is walked, then the rarer the name the more.
  */
 export function bearing(sources, names, times, ran = []) {
-  const byKey = new Map(names.map((n) => [`${n.file} ${n.name}`, n])), readers = new Map(), found = new Map();
-  for (const [file, text] of Object.entries(sources)) {
-    for (const [from, name, local] of reads(text, posix.dirname(file))) {
-      const key = `${from} ${name}`;
-      if (!byKey.has(key)) continue;
-      readers.set(key, (readers.get(key) ?? new Set()).add(file));
-      const mine = found.get(file) ?? found.set(file, new Map()).get(file);
-      mine.set(key, mine.get(key) || (byKey.get(key).table && walks(text, local)));
-    }
-  }
+  const byKey = new Map(names.map((n) => [`${n.file} ${n.name}`, n])), found = readersOf(sources, names), readers = new Map();
+  for (const mine of found.values()) for (const key of mine.keys()) readers.set(key, (readers.get(key) ?? 0) + 1);
   return [...found].filter(([file]) => !ran.includes(file) && !(file in times && isQuick(file, times))).map(([file, mine]) => {
     const why = [...mine].map(([key, walked]) => {
-      const { name, gone } = byKey.get(key), n = readers.get(key).size;
+      const { name, gone } = byKey.get(key), n = readers.get(key);
       const score = gone ? 100 + 1 / n : walked ? 10 + 1 / n : n > COMMON ? 0 : 1 / n;
       return { score, says: `${name}${gone ? ' (gone)' : walked ? ' (walked)' : ''}` };
     }).filter((w) => w.score).sort((a, b) => b.score - a.score);
@@ -322,13 +433,13 @@ export function slowRun(root, branch, head, files, run = spawnSync) {
   return [`on GitHub: ${got.status === 0 ? `all ${files.length} passed` : `FAILED (exit ${got.status})`}; output ${log}`, ...failed];
 }
 
-/** The test `files` by their short names after `why`, in at most three lines of the report, how many more there are at the end; none for none. */
-export function named(why, files) {
+/** The test `files` by their short names after `why`, in at most `most` lines of the report, how many more there are at the end; none for none. */
+export function named(why, files, most = 3) {
   const lines = files.length ? [`${why}: ${files.length}:`] : [];
   for (const [i, f] of files.entries()) {
     const name = basename(f, '.test.js'), more = ` and ${files.length - i} more`;
     if (lines.at(-1).length + name.length + more.length + 4 > WIDTH) {
-      if (lines.length === 3) return [...lines.slice(0, 2), lines[2] + more];
+      if (lines.length === most) return [...lines.slice(0, -1), lines.at(-1) + more];
       lines.push('  ');
     }
     lines[lines.length - 1] += ` ${name}`;

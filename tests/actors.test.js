@@ -769,7 +769,9 @@ test('your fire into a Storm Fort from outside makes its bubble ripple; nobody e
 test('your hit that kills a boss, whichever it is, is drawn though the boss is gone by then, and so are the frames after it', async () => {
   const { BOSS_NAMES, messageFor } = await import('../src/ui/messages.js'), { bossBar } = await import('../src/ui/hud.js');
   for (const role of Object.keys(BOSS_NAMES)) {
-    const sim = arena({}, {}, 3), actors = createActors(sim, new THREE.Group()), boss = sim.spawnBoss(new THREE.Vector3(0, 0, -500), role);
+    const sim = arena({}, {}, 3), actors = createActors(sim, new THREE.Group());
+    sim.swarmWay = 'three';
+    const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -500), role);
     boss.arrival = 0;
     sim.invincible = true;
     if (role === 'greatgate') boss.ai.whole = 'done'; // (at its last quarter it takes no more till it has been whole again: its killing blow comes after)
@@ -795,6 +797,7 @@ test('your hit that kills a boss, whichever it is, is drawn though the boss is g
     for (const body of bodies) for (const way of [[0, 0, 1], [0, 1, 0], [1, 0, 0], [0, -1, 0], [0, 0, -1], [-1, 0, 0]]) { // from close by, whichever side of it is open
       if (!body.alive) break;
       const out = new THREE.Vector3(...way);
+      body.dmg.staying.seal = 0; // (a Swarm's last one is sealed as more come in to it)
       sim.projectiles.spawn({ pos: body.flight.position.clone().addScaledVector(out, body.radius + 10), vel: out.multiplyScalar(-900), damage: 1e6, owner: 'player', life: 0.5, radius: 2 });
       frames(30);
     }

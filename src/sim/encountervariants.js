@@ -18,7 +18,8 @@ import { WALKERS } from '../gen/walkerplan.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS } from './encounters.js';
 import { KITS } from './kits.js';
-import { sideCopy } from './sides.js';
+import { SIDE_IDS, sideCopy } from './sides.js';
+import { WAR_UNITS } from './warunits.js';
 
 const SCAN = 32;       // looks tried for a role's designs; every role's come up well within it
 const HOST_SCAN = 512; // looks tried at most for a host's combinations; every host's come up well within it
@@ -148,6 +149,7 @@ function buildVariants(id, side, met) {
   if (sats.length) return sats.map((p) => ({ key: p.design, look: null, elite: false, design: p.design, label: p.size[0].toUpperCase() + p.size.slice(1) }));
   if (Object.hasOwn(CRUISER_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CRUISER_PLANS[id].name }];
   if (id === 'airfield') return DESIGNS_OF_AIRFIELD.map((holder) => ({ key: holder, look: null, elite: false, design: holder, label: sideCopy(holder).short, holder })); // by whose it is
+  if (Object.hasOwn(WAR_UNITS, id)) return SIDE_IDS.map((holder) => ({ key: holder, look: null, elite: false, design: holder, label: sideCopy(holder).short, holder }));
   if (id === 'walkercore') return Object.keys(WALKERS).map((design) => ({ key: design, look: null, elite: false, design, label: WALKERS[design].name }));
   if (hosts(id, side)) {
     const { kinds, combos } = hostCombos(id, side);

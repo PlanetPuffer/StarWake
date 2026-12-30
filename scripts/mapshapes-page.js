@@ -16,6 +16,7 @@ import { createWarship } from '../src/render/warship.js';
 import { ARSENAL } from '../src/gen/warships/arsenal.js';
 import { DREADNOUGHTS } from '../src/gen/warships/dreadnought.js';
 import { BALL, FIRES_AT, MAELSTROM, UNIT } from '../src/gen/warships/maelstrom.js';
+import { BARGE } from '../src/gen/warships/barge.js';
 import { ORGAN } from '../src/gen/warships/organ.js';
 import { HORNS, UNIT as ORGAN_UNIT } from '../src/gen/warships/organlayout.js';
 import { buildSlices, get, pending } from '../src/render/kitbuild.js';
@@ -92,6 +93,7 @@ const BEST = {
   ironmaw: { view: ABOVE, make: () => boss('ironmaw', 0, (ship) => { ship.ai.open = 1.8; }), tells: 'at.y > 20.0 || at.z < -40.0' }, // its open jaw, its railgun
   prism: { view: ABOVE, tells: 'abs(at.x) > 52.0 || (at.z < -60.0 && abs(at.x) < 14.0)' }, // its lance and its mirrors
   hiveark: { view: ABOVE, tells: '(abs(at.x) > 92.0 && at.y < -20.0) || (abs(at.x) < 50.0 && at.y > 100.0)' }, // its three old hulls about the growth
+  barge: { view: ABOVE, make: posed(BARGE), tells: fitted(BARGE, /^(drum|emitter)/) }, // its two cell blocks and the yard between, its drums and its beam
   organ: { view: { from: [0, 0, -1], up: [0, 1, 0], sun: [0, 1, -0.5] }, make: posed(ORGAN), tells: [fitted(ORGAN, /^sat/), ...HORNS.map((h) => `distance(at, vec3(${h.at.map((v) => (v * ORGAN_UNIT).toFixed(1))})) < ${(0.5 * Math.min(h.w, h.h) * ORGAN_UNIT).toFixed(1)}`)].join(' || ') }, // its bank of horns and its satellites, from in front
   stormfort: { view: ABOVE }, ghost: { view: ABOVE }, devilfish: { view: ABOVE },
 };
@@ -101,7 +103,7 @@ const gateBeacon = () => { const k = createKit(); drawBeacon(k); return settle(b
 const STATIONS = { compact: QUARTER, hegemony: SIDE };
 /** Every shape: what builds it and its best view, its side where none is said. */
 export const SHAPES = {
-  ...Object.fromEntries(Object.keys(BOSS_DRAW).filter((id) => id !== 'droneswarm').map((id) => [id, { make: () => boss(id, BEST[id]?.flown), ...BEST[id] }])),
+  ...Object.fromEntries([...Object.keys(BOSS_DRAW).filter((id) => id !== 'droneswarm'), 'barge'].map((id) => [id, { make: () => boss(id, BEST[id]?.flown), ...BEST[id] }])),
   ...Object.fromEntries(Object.values(RAIDED).map((id) => [id, { make: () => capital(id), ...BEST[id] }])),
   ...Object.fromEntries(FLOWN_IDS.map((id) => [id, { make: () => mesh(planShip(createRng(3), id)), view: ABOVE }])),
   ...Object.fromEntries(['compact', 'hegemony', 'rogue'].flatMap((side) => [

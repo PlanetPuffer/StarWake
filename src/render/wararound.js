@@ -13,13 +13,14 @@ import { radialFog } from './fog.js';
 import { plain } from './plainkit.js';
 import { TILE_GLSL } from './skybake.js';
 import { SKY_GLSL } from './skyclouds.js';
+import { WAR_LANDS, platesOn } from './warland.js';
 import { COLUMNS, QUICK, RISE, SHELLS, createWarLine } from './warline.js';
 
 const PUFFS = 26;                // puffs in a column
 const CLODS = 130, DUSTS = 5;    // of a shell: what it throws, and the puffs that hang after it
 /** What a column is, as the shader has it: one that rises, a bank along the ground, a bank of a wave's dust; a mark's smoke, one more for each of its colours. */
 const FORMS = Object.freeze({ front: 0, beyond: 0, posts: 0, banks: 1, dust: 2, marks: 3 });
-const EARTH = Object.freeze({ desert: 0x8f6a4c, forest: 0x6a6052, any: 0x776c60 }); // the dust of each ground
+const SOOT = 0x1a1513;
 const SMOKES = Object.freeze([[null, 0xb8b2a4], ['compact', 0x3f78b8], ['hegemony', 0xb8502a]]); // the smoke at a place fought over: nobody's, and each navy's (dull: no light is in it)
 const BURSTS = 4;                 // s after which nothing of a shell is left
 const SCARS = 40, SCAR = 7, WIDE = 11; // black places shells leave, so many corners a side, their half width (units)
@@ -83,7 +84,7 @@ const NOISE = 'float hash(float x) { return fract(sin(x * 127.1 + 31.7) * 43758.
 const VERTEX = /* glsl */ `
 attribute vec4 aHow; // whose (a column's or a shell's number), what (0 a column's puff, 1 a clod, 2 a shell's dust, 3 its flash, 4 dust behind a vehicle), its place in that, its seed
 attribute vec4 aAt; // where a vehicle's dust rose, and when
-uniform float uTime;
+uniform float uTime, uEmbers;
 uniform vec2 uWind;
 uniform vec3 uSunDir;
 uniform vec4 uFoot[${COLUMNS}]; // where a column stands, and when it began
@@ -152,7 +153,7 @@ void main() {
       size = vec2(s, s * (1.0 + 4.5 * exp(-t * 1.6)));
       vUv = vec2(r1, r3);
       share = step(0.0, age) * step(shell.y - 1.0, at.y) * (1.0 - smoothstep(2.6, 3.6, t));
-      tone = 0.35 * r3;
+      tone = r1 < uEmbers ? 1.0 + 0.9 * exp(-t * 1.1) : 0.35 * r3;
     } else if (aHow.y < 2.5) {
       float t = clamp(age / ${BURSTS.toFixed(1)}, 0.0, 1.0), grown = 1.0 - exp(-age * 2.4), s = big * (9.0 + 20.0 * grown + 9.0 * t) * (0.7 + 0.6 * r1);
       at += vec3(cos(a) * r2 * 11.0 * grown, (4.0 + 34.0 * r3 * r3) * grown, sin(a) * r2 * 11.0 * grown) * big + vec3(uWind.x, 0.0, uWind.y) * age * 3.0;
@@ -178,7 +179,7 @@ void main() {
 // Smoke and earth cover what is behind them, a flash goes over it: both in one draw, as farwar.js has it.
 const FRAGMENT = /* glsl */ `
 uniform sampler2D uSheet;
-uniform vec3 uSoot, uDust, uMarks[3];
+uniform vec3 uSoot, uDust, uClod, uMarks[3];
 varying vec2 vUv, vP;
 varying vec4 vDo;
 varying vec3 vWorld;
@@ -192,7 +193,7 @@ void main() {
     cover = 0.0;
   } else if (vDo.x > 0.5 && vDo.x < 1.5) {
     weight = cover = (1.0 - smoothstep(0.75, 0.95, max(abs(vP.x + 0.4 * (vUv.x - 0.5) * vP.y) * 1.25 + abs(vP.y) * (0.2 + 0.5 * vUv.y), abs(vP.y)))) * vDo.y; // a lump with corners
-    color = mix(uSoot, uDust, vDo.z) * 0.55;
+    color = vDo.z > 1.0 ? vec3(1.1, 0.2, 0.03) * (vDo.z - 1.0) : mix(uClod, uDust, vDo.z) * 0.55; // (molten, cooling as it falls)
   } else {
     vec4 t = texture2D(uSheet, vUv);
     color = (vDo.x > 4.5 ? uMarks[int(vDo.x - 4.5)] : mix(uSoot, uDust, clamp(vDo.z, 0.0, 1.0))) * (0.45 + 1.2 * mix(t.r, t.g, vDo.w));
@@ -239,12 +240,21 @@ function strewn(field, ground, r) {
   return g;
 }
 
+/** `strewn`, and with it what the kind of ground has round its pits, as one drawing. */
+function litterOf(field, biome, ground, r) {
+  const traps = strewn(field, ground, r.fork('strewn')), plates = platesOn(field, biome, ground, r.fork('plates'));
+  if (!plates) return traps;
+  const loose = traps.index ? traps.toNonIndexed() : traps, g = mergeGeometries([loose, plates]);
+  for (const one of new Set([traps, loose, plates])) one.dispose();
+  return g;
+}
+
 /** All of it in `root`, for the battle in `sim`: `sheet` the sky's sheet of clouds, `air` its sky's uniforms (surface.js). `update(dt)`; `struck`: the shells that came down in it, `left`: the hulks it laid. */
 export function createWarAround(sim, root, { sheet, air }) {
-  const { field, armies, places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), r = createRng(sim.terrain.plan.seed).fork('war around'), line = createWarLine(sim);
+  const { field, armies, places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), r = createRng(sim.terrain.plan.seed).fork('war around'), line = createWarLine(sim), { biome } = sim.terrain.plan, land = WAR_LANDS[biome];
   const solid = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const add = (mesh, name, order = 0) => { mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order; root.add(mesh); return mesh; };
-  add(new THREE.Mesh(strewn(field, ground, r.fork('strewn')), solid), 'war litter');
+  add(new THREE.Mesh(litterOf(field, biome, ground, r), solid), 'war litter');
 
   // Hulks: the armies' own vehicles, burnt out. Those of days before lie where nobody drives; one of this hour's is laid where a vehicle's wreck has burnt down.
   const wrecks = armies.flatMap(({ side }) => KINDS.map((kind) => add(new THREE.InstancedMesh(plain(ATTACKERS[`${side} ${onField(side, kind)}`].draw, BURNT), solid, HULKS + (kind === 'tank' ? Math.ceil(field.hulks.length / 2) : 0)), 'hulks'))), laid = wrecks.map(() => 0);
@@ -275,7 +285,7 @@ export function createWarAround(sim, root, { sheet, air }) {
     uTime: { value: 0 }, uSheet: { value: sheet }, uWind: { value: new THREE.Vector2(Math.cos(sim.terrain.plan.wind), Math.sin(sim.terrain.plan.wind)) },
     uFoot: { value: line.columns.map(() => new THREE.Vector4()) }, uStands: { value: line.columns.map(() => new THREE.Vector4()) },
     uShell: { value: Array.from({ length: SHELLS }, () => new THREE.Vector4(0, -1e4, 0, -1e3)) }, uSize: { value: new Array(SHELLS).fill(1) },
-    uSoot: { value: new THREE.Color(0x1a1513) }, uDust: { value: new THREE.Color(EARTH[sim.terrain.plan.biome] ?? EARTH.any) }, uMarks: { value: SMOKES.map(([, hex]) => new THREE.Color(hex)) },
+    uSoot: { value: new THREE.Color(SOOT) }, uDust: { value: new THREE.Color(land.dust) }, uClod: { value: new THREE.Color(land.clod ?? SOOT) }, uEmbers: { value: land.embers ?? 0 }, uMarks: { value: SMOKES.map(([, hex]) => new THREE.Color(hex)) },
     uSunDir: air.uSunDir, uZenith: air.uZenith, uHorizon: air.uHorizon,
   };
   const smoke = quads(list), risen = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4).fill(-1e3), 4).setUsage(THREE.DynamicDrawUsage);

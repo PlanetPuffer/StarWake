@@ -1,5 +1,5 @@
 // A fight over your base for the tests (see src/sim/basefight.js).
-import { createRun, sectorOptions } from '../src/sim/run.js';
+import { createRun, crossLeg, sectorOptions } from '../src/sim/run.js';
 import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { ZONES, allowed, newBase } from '../src/sim/base.js';
 import { LOTS, SPOTS } from '../src/gen/baseplan.js';
@@ -24,11 +24,19 @@ export function baseWith(guns = {}, { wall = 1, free = true } = {}) {
 /** `base` with an outpost at `level` on each of `sides`. */
 export const withPosts = (base, sides = ['west', 'north', 'east', 'south'], level = 1) => ({ ...base, posts: Object.fromEntries(sides.map((side) => [side, { level }])) });
 
-/** The attack of `size` by `by` on `base` met by a pilot of `side`, invincible, at `sector`. `posts`: the outposts it goes for, in turn (baseattack.js drawPosts). `quiet`: nothing comes: the test brings it. `kind`: 'ground', 'space', or 'both': on the ground, their cruiser over it. */
-export function baseSim({ seed = 1, sector = 8, side = 'compact', by = 'hegemony', base = BASE_STATES.fight, size = 'assault', posts = null, kind = 'ground', invincible = true, quiet = false, ship = {}, loadout = null } = {}) {
-  const run = { ...createRun(seed, [], Object.keys(SHIPS)[0], side), sector, planet: true, leg: kind === 'space' ? 'space' : 'surface', twist: null, boss: null, territory: { kind: 'open', sides: [by] }, mix: { kind: 'solo' } };
-  const options = sectorOptions(run);
-  const sim = createSim({ ...options, surface: kind === 'space' ? null : { biome: 'base' }, sector: { ...options.sector, fight: { by, base, size, posts, quiet, kind } }, ...(loadout && { loadout }), ship: { ...shipStats({ ...startingProgress(seed), side }), ...ship } });
+/** The attack of `size` by `by` on `base` met by a pilot of `side`, invincible, at `sector`. `posts`: the outposts it goes for, in turn (baseattack.js drawPosts). `quiet`: nothing comes: the test brings it. `kind`: 'ground', 'space', or 'both': on the ground, or with `above` over it, their cruiser over it. `land`: whose space the base is in (the run's territory: 'open', or 'rival', the attacker's own). */
+export function baseSim({ above = false, ...o } = {}) {
+  const leg = above || o.kind === 'space' ? 'space' : 'surface', { by, base, size, posts, quiet, kind } = withDefaults(o);
+  return simOf(runOf(o, leg), o, { by, base, size, posts, quiet, kind });
+}
+const withDefaults = (o) => ({ seed: 1, sector: 8, side: 'compact', by: 'hegemony', base: BASE_STATES.fight, size: 'assault', posts: null, kind: 'ground', land: 'open', invincible: true, quiet: false, ship: {}, loadout: null, ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) });
+function runOf(o, leg) {
+  const { seed, sector, side, by, base, size, kind, posts, land } = withDefaults(o);
+  return { ...createRun(seed, [], Object.keys(SHIPS)[0], side), sector, planet: true, leg, twist: null, boss: null, territory: { kind: land, sides: [by] }, mix: { kind: 'solo' }, fight: { by, size, kind, posts }, base };
+}
+function simOf(run, o, fight) {
+  const { seed, side, invincible, ship, loadout } = withDefaults(o), options = sectorOptions(run);
+  const sim = createSim({ ...options, surface: run.leg === 'space' ? null : { biome: 'base' }, sector: { ...options.sector, fight: { ...options.sector.fight, ...fight } }, ...(loadout && { loadout }), ship: { ...shipStats({ ...startingProgress(seed), side }), ...ship } });
   sim.invincible = invincible;
   return sim;
 }
@@ -87,4 +95,11 @@ export function withMore(base, id, n, level = 1) {
   if (free.length < n) throw new Error(`no room for ${n} of ${id}`);
   for (let i = 0; i < n; i++) spots[free[Math.floor((i * free.length) / n)].id] = { id, level };
   return { ...base, spots };
+}
+
+/** The attack of `sim`, one fought in both places (src/sim/baseboth.js), gone on with in the other, as the run takes it there (run.js crossLeg), `o` as baseSim's; `also(record)` may change its record first. */
+export function crossed(sim, o, also = () => {}) {
+  const leg = sim.baseFight.inSpace ? 'surface' : 'space', run = crossLeg({ ...runOf(o, leg), fight: null }, sim, leg); // (only the record says what is fought, as by the debug key)
+  also(run.both);
+  return simOf(run, o, { quiet: withDefaults(o).quiet });
 }

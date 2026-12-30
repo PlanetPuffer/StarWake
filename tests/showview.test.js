@@ -285,3 +285,11 @@ test("a named pilot's show draws their ship, where it flies", () => {
     view.dispose();
   }
 });
+
+test("a mimic's show has its stone drawn: the field does not do it there", () => {
+  let asked = 0;
+  const view = createShowView({ ...options('mimic'), bake: () => { asked++; return () => {}; } });
+  play(view, 1);
+  assert.ok(asked > 0, 'its stone is left a ball');
+  view.dispose();
+});

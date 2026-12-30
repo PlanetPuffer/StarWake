@@ -1648,12 +1648,15 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
 
 /**
  * bossSoak's row for a boss that is only its bodies (a Swarm): their hulls, `share` of one of them taken whole, each
- * hardening and sealing by itself; its drones are soft work that never hardens (your fire tears them by their raw hull).
+ * hardening and sealing by itself; its drones are soft work that never hardens (your fire tears them by their raw hull). One
+ * that shows itself only after them (`last`) is a row of its own, by its own numbers.
  */
 function soakOfBodies(role, s, kind) {
-  const { into, at } = ROLE_STATS[role].bodies, { class: cls, hull, knee, free = FREE, marks } = ROLE_STATS[into];
+  const { into, at, last } = ROLE_STATS[role].bodies, { class: cls, hull, knee, free = FREE, marks } = ROLE_STATS[into];
   const mul = layerMul(kind, cls), soft = ROLE_STATS[role].swarm ? droneCount(s) * SWARM.hull : 0;
-  return { role, work: soft + (at.length * hull) / mul, soft, hull, share: at.length, mul, knee, free, dark: 0, seals: at.length * marks.length, apart: 0, ships: 1 };
+  const bodies = (hull, share, knee, free, marks) => ({ role, work: (share * hull) / mul, soft: 0, hull, share, mul, knee, free, dark: 0, seals: share * marks.length, apart: 0, ships: 1 });
+  const first = bodies(hull, at.length, knee, free, marks), own = last && ROLE_STATS[last], late = own && bodies(own.hull, 1, own.knee, own.free ?? FREE, own.marks);
+  return { ...first, soft, work: first.work + soft + (late?.work ?? 0), last: late ?? null };
 }
 
 /**
@@ -1668,7 +1671,7 @@ export function bossSeconds(b, tough, dps) {
     return (Math.min(fire, b.free) + (past * b.knee) / (b.knee + past)) * b.mul;
   };
   const fire = dps / (b.hull * tough), apart = b.apart > 0 ? (b.apart * b.ships) / taken(fire * b.ships) : 0; // one ship at a time, each an even share of the hull
-  return ((b.soft * tough) / dps + b.share / taken(fire) + apart + b.seals * SEAL_TIME) / (1 - b.dark);
+  return ((b.soft * tough) / dps + b.share / taken(fire) + apart + b.seals * SEAL_TIME) / (1 - b.dark) + (b.last ? bossSeconds(b.last, tough, dps) : 0);
 }
 
 /**

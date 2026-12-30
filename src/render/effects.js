@@ -46,6 +46,7 @@ const SHAPES = {
   shell: [3.4, 3.4, 5],  // a Ghost's: big and round, so the gap among them is read
   quill: [3.4, 3.4, 13],  // a Devilfish's wings' and tail's: as wide as they hit, so the ways through them are read
   rocket: [2, 2, 7],   // an Arsenal's: short and thick, to be told from a rail's streak
+  bowslug: [4.5, 4.5, 26], // the Swarm's warship's bow gun's: as wide as it hits, seen coming from its bow to you
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
   thorn: [2.3, 2.3, 16], // the Crescent's: a long spike, a row of them seen edge on as a row
@@ -62,6 +63,7 @@ const SHAPES = {
 };
 const THORN = new THREE.Color(0xc4ff5e).multiplyScalar(2.8); // the Crescent's: its own acid, paler than an enemy's fire
 const QUILL = new THREE.Color(0xb6f258).multiplyScalar(3); // a Devilfish's: the light of its own lamps
+const BOW = new THREE.Color(0xff6a1e).multiplyScalar(4.5);
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
 // A Starfall's shots (sim/starfall.js), whatever their own colour: edged in gold, drawn a little wide for the edge to
@@ -86,6 +88,7 @@ const LOOKS = {
   quill: { player: look(SHAPES.quill, QUILL), enemy: look(SHAPES.quill, QUILL), wing: look(SHAPES.quill, QUILL) },
   rocket: { player: look(SHAPES.rocket, ENEMY_BOLT), enemy: look(SHAPES.rocket, ENEMY_BOLT), wing: look(SHAPES.rocket, ENEMY_BOLT) },
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
+  bowslug: { player: look(SHAPES.bowslug, BOW), enemy: look(SHAPES.bowslug, BOW), wing: look(SHAPES.bowslug, BOW) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
   turret: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // a mirror plate turns one back
   twinblue: { player: look(SHAPES.turret, WING_BOLT), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // the two guns' (sim/twoguns.js), each in its navy's light
@@ -178,7 +181,9 @@ const SMOKES = [SMOKE];
 const WHITE_WATER = new THREE.Color(0.47, 0.54, 0.6); // white water
 const STEAMS = Array.from({ length: 8 }, (_, i) => WHITE_WATER.clone().multiplyScalar(0.5 + 0.09 * i)); // …and steam, from its shaded foot to its top
 const SHARDS = [SHARD];
-const DUSTS = [DUST], BLOWN = new THREE.Color(0.62, 0.56, 0.46), _puff = new THREE.Vector3();
+const DUSTS = [DUST];
+const STONE_DUSTS = { ice: [new THREE.Color(0.52, 0.62, 0.70)], metal: [new THREE.Color(0.36, 0.33, 0.32)], carbon: [new THREE.Color(0.22, 0.20, 0.19)] }; // off a rock of another stuff
+const BLOWN = new THREE.Color(0.62, 0.56, 0.46), _puff = new THREE.Vector3();
 const arcColors = [null]; // arcSpark's and bounceSpark's: a burst picks from a list
 const STRONG = [new THREE.Color(2.2, 2.1, 1.6), new THREE.Color(1.8, 1.3, 0.5)]; // a strong hit's white-hot sparks
 const DULL = [new THREE.Color(0.45, 0.45, 0.47)];                             // a weak hit's grey ones…
@@ -615,9 +620,9 @@ export function createEffects(scene) {
       burst(smoke, p, Math.round(6 + 4 * k), 4 * s, SMOKES, 3 * s, 2.0, 1.6, 0, 1.5);
       burst(smoke, p, Math.round(4 + 2 * k), 25 * root, SHARDS, 0.5 * root, 1.0, 0.4);
     },
-    /** A rock breaking: dust and a few sparks. */
-    debris(p, radius) {
-      burst(smoke, p, Math.min(30, Math.round(6 + radius * 0.6)), radius * 2.5, DUSTS, 1.6 + radius * 0.2, 1.6, 1.0, 0, 1.6);
+    /** A rock breaking: dust, of its `stuff`'s colour, and a few sparks. */
+    debris(p, radius, stuff = null) {
+      burst(smoke, p, Math.min(30, Math.round(6 + radius * 0.6)), radius * 2.5, STONE_DUSTS[stuff] ?? DUSTS, 1.6 + radius * 0.2, 1.6, 1.0, 0, 1.6);
       burst(light, p, Math.min(40, Math.round(10 + radius * 2)), radius * 3, EMBERS, 0.8, 0.6, 1.5);
     },
     /**
@@ -698,14 +703,14 @@ export function createEffects(scene) {
       light.spawn(p, 0, 0, 0, FLASH, 5, 0.12, 0);
       burst(light, p, 14, 44, STRONG, 0.9, 0.3, 3);
     },
-    /** A shot stopped by a rock or a structure: a puff of dust and a few sparks (a structure's strong or weak as `sparks`). */
-    rockHit(p, effect = null) {
+    /** A shot stopped by a rock or a structure: a puff of dust, of the rock's `stuff`, and a few sparks (a structure's strong or weak as `sparks`). */
+    rockHit(p, effect = null, stuff = null) {
       if (effect === 'weak') return dud(p);
       if (effect === 'strong') {
         light.spawn(p, 0, 0, 0, FLASH, 5, 0.1, 0);
         burst(light, p, 18, 40, STRONG, 1.0, 0.4, 2.5);
       } else burst(light, p, 6, 25, HOT, 0.6, 0.3, 2.5);
-      burst(smoke, p, 3, 4, DUSTS, 1.4, 0.9, 1.5, 0, 1.5);
+      burst(smoke, p, 3, 4, STONE_DUSTS[stuff] ?? DUSTS, 1.4, 0.9, 1.5, 0, 1.5);
     },
     /** Dust blown out low over the ground from under a ship `radius` across that comes down on it or lifts off, `near` 0 to 1. */
     downwash(p, radius, near) {
@@ -911,7 +916,7 @@ export function createEffects(scene) {
           cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(weight));
           n++;
         }
-        if (b.kind !== 'slug') return;
+        if (b.kind !== 'slug' && b.kind !== 'bowslug') return;
         const i = b.index;
         if (wake.serials[i] !== b.serial) { // a slug new to this slot: its wake starts where its last step began
           wake.serials[i] = b.serial;

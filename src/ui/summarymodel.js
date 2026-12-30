@@ -20,6 +20,8 @@ const MOVERS = {
   rivalCleared: ['rival sector cleared', 'rival sectors cleared'],
   borderCleared: ['border cleared', 'borders cleared'],
   frontLost: ['front line lost', 'front lines lost'],
+  groundWon: ['ground battle won', 'ground battles won'],
+  groundPushed: ['ground battle won in open space', 'ground battles won in open space'],
   capitalRaid: ['capital raided', 'capitals raided'],
   fleetWon: ['fleet battle won', 'fleet battles won'],
   fleetLost: ['fleet battle lost', 'fleet battles lost'],
@@ -190,7 +192,7 @@ function detailsOf(s, news) {
     ['Rescues', s.fromRescues], ['The war', s.fromWar], ['Berth, first three at half', -(s.unpaid ?? 0)], ['Warp shop', -s.spent], [BASE_NAME, -s.baseSpent],
   ].filter(([, n]) => n !== 0).map(([label, n]) => [label, signedText(n)]);
   const sections = [
-    { title: 'The run', rows: [['Sectors cleared', String(s.sectorsCleared)], [s.given ? 'Best in the Starwake' : 'Best score', scoreText(s.best)]], note: null },
+    { title: 'The run', rows: [['Sectors cleared', String(s.sectorsCleared)], ...(s.fronts ? [['Ground battles', `${s.fronts.won} won, ${s.fronts.lost} lost`]] : []), [s.given ? 'Best in the Starwake' : 'Best score', scoreText(s.best)]], note: null },
     sources.length > 0
       ? { title: `Credits ${signedText(s.credits)}`, rows: sources, note: null }
       : { title: 'Credits', rows: [], note: 'Nothing earned this time.' },

@@ -6,6 +6,7 @@ import { HOME } from './homesystem.js';
 import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
 import { smooth } from './terrain.js';
+import { hypot2 } from '../sim/hypot.js';
 
 const DEG = Math.PI / 180;
 const noise = createNoise3D(createRng(41)), broad = createNoise3D(createRng(97));
@@ -32,7 +33,8 @@ export const STANDS = STRIP_DECK + 1.7;
 /** How far along the strip it stands, near its end: the drop is in sight past it. */
 export const STAND_X = 285;
 /** How far (x, z) is from the strip's middle line. */
-export const offStrip = (x, z) => Math.hypot(Math.max(0, STRIP.from - x), z - STRIP.z);
+export const offStrip = (x, z) => hypot2(Math.max(0, STRIP_FROM - x), z - STRIP_Z);
+const { z: STRIP_Z, from: STRIP_FROM } = STRIP; // (asked thousands of times a look for a way: code that reads STRIP itself does not stay compiled, see tests/tools/stepcost.mjs --loops)
 
 /**
  * The paving by the strip, where the base's own ships stand and roll. South of it two aprons, `from` to `to` along it: pads as far as `pads`, open down
@@ -43,7 +45,7 @@ export const PAVED = STRIP_DECK + 1.9, TAXI_HALF = 4.5, TAXI_BACK = 322, TAXI_SO
 export const APRONS = Object.freeze([[-130, -87.5, -77, []], [-26, 16.5, 27, [[2, 338, 9], [34, 342, 13.5]]]].map(([from, pads, lane, by]) => Object.freeze({ from, pads, lane, to: lane + TAXI_HALF, by })));
 export const apronAt = (x) => APRONS.find(({ from, to }) => x > from && x < to);
 /** Whether (x, z) is within `by` of an apron's paving, or between it and the strip. */
-export const onApron = (x, z, by = 0) => z > STRIP.z && APRONS.some(({ from, to }) => Math.hypot(Math.max(0, from - x, x - to), Math.max(0, z - TAXI_SOUTH)) <= by);
+export const onApron = (x, z, by = 0) => z > STRIP_Z && APRONS.some(({ from, to }) => hypot2(Math.max(0, from - x, x - to), Math.max(0, z - TAXI_SOUTH)) <= by);
 const SLOPE = Object.freeze([STRIP.z + STRIP.half + 4, STRIP.z + STRIP.half + 20]); // from the strip's edge up to the pads
 /** How high the paving lies at z, on an apron, on the strip or before the halls. */
 export const pavedAt = (z) => mix(STRIP_DECK, PAVED, Math.min(1, Math.max(0, (z - SLOPE[0]) / (SLOPE[1] - SLOPE[0]))));
@@ -176,6 +178,8 @@ export const SPOTS = Object.freeze([
 /** How tall a section of wall stands over its foot at each level, of its drawing; how high `v` of that drawing then is. */
 export const WALL_TALL = Object.freeze([0, 0.74, 0.9, 1]);
 export const wallHigh = (level, v) => (v > 3 ? 3 + (v - 3) * WALL_TALL[level] : v);
+/** Half a gate's opening between its towers; and how much higher than a gate's own its bridge is on a wall of `level` where vehicles of yours drive out by it (it clears 15). */
+export const GATE_WAY = 17, bridgeOver = (level) => Math.max(0, 15 - wallHigh(level, 15.2));
 /** A bastion's head, in the wall's drawing. */
 export const BASTION = 21.4;
 const PLATE = 0.95; // a marked spot's plate over its own height
@@ -223,6 +227,8 @@ export const plateSize = (id) => (/^(fill|hands)/.test(id) ? PLATE_HALF.small : 
 export const grownBy = ({ lots, walls, spots, store = [], port = null }) => [lots, walls, spots, store, port ? [port] : []].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
 /** The middle of the gate in side `i`. */
 export const gateAt = (i) => { const [a, b] = sideOf(i); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+/** Which way the gate in side `i` looks: +z of its own frame is out of the base. */
+export const gateYaw = (i) => { const [a, b] = sideOf(i), x = b[1] - a[1], z = a[0] - b[0], out = Math.sign(x * a[0] + z * a[1]); return Math.atan2(x * out, z * out); };
 /** How far out the town's lowest terrace reaches: a vehicle that comes this near is at the tower's foot. */
 export const TOWN_FOOT = 142;
 /**
@@ -242,6 +248,10 @@ export const WAYS = Object.freeze([
   ['north-east', 4, 2, [[324, -463], [290, -132], [258, -115], [242, -107], [220, -45], [189, -33], [141, -33]]],
   ['north-west', 7, 2, [[-212, -524], [-305, -119], [-274, -99], [-259, -89], [-225, -5], [-141, -3]]],
 ].map(([from, section, breach, points]) => Object.freeze({ from, section, breach, points })));
+/** The same ways with the Garage on its lot (garageplan.js), which is where the last of them came in: that one breaks the same section further north and goes round it. Each keeps its number. `garage`: it stands there. */
+export const WAYS_BY_GARAGE = Object.freeze(WAYS.map((way) => Object.freeze({ ...way, garage: true, ...(way.from === 'north-west' && { points: [[-212, -524], [-270, -172], [-243.8, -146.5], [-227, -135], [-201, -101], [-186, -89], [-128, -62]] }) })));
+/** Which of either it is. */
+export const wayNumber = (way) => (way.garage ? WAYS_BY_GARAGE : WAYS).indexOf(way);
 const LANE = 42; // units either side of a way outside the wall that are kept bare: the lane furthest off its middle (sim/basevehicles.js), and half of who drives it
 /** Whether (x, z) is within `by` of a way outside the wall. */
 const onWay = (x, z, by) => WAYS.some(({ breach, points }) => points.some(([ax, az], i) => {
@@ -257,18 +267,22 @@ export const offWay = (way, x, z) => way.reduce((least, [ax, az], i) => {
 const TAKEN = Object.freeze([...LANDINGS.map(({ x, z, r }) => [x, z, r + 14]), ...SPOTS.map(({ x, z, r }) => [x, z, r + 5]), ...WALL.map(([x, z]) => [x, z, 22]), ...GATES.map((i) => [...gateAt(i), 36]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 19]), ...PADS.map(([x, z]) => [x, z, 14])]);
 /** Whether a thing `w` across the half may grow or lie at (x, z) on the plateau's top: nothing stands there, bought or yet to be, or drives by. */
 export function bare(x, z, w) {
-  if (x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) return false;
+  if (x < STRIP_END && offStrip(x, z) < OFF_STRIP + w) return false;
   if (onApron(x, z, 2 + w)) return false;
   if (x * x + z * z < (TOWN_FOOT + 4 + w) ** 2) return false;
   for (const [p, q, r] of TAKEN) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
   return offWall(x, z) > 13 + w && !onWay(x, z, LANE + w);
 }
 
+const OFF_STRIP = STRIP.half + 25; // units from the strip's middle line that its cutting takes
 const SHUT = Object.freeze([...WALL.map(([x, z]) => [x, z, 22]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 20])]);
 /** Whether something `w` across the half that drives may be at (x, z): on the plateau, and not in the strip's cutting, the town, the wall or its banks, a lot, what fills the town or the aprons its ships stand and roll on: by the strip it goes round behind them. */
 export function drivable(x, z, w) {
-  if ((x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) || x * x + z * z < (TOWN_FOOT + w) ** 2) return false;
+  if ((x < STRIP_END && offStrip(x, z) < OFF_STRIP + w) || x * x + z * z < (TOWN_FOOT + w) ** 2) return false;
   if (onApron(x, z, w)) return false;
-  for (const [p, q, r] of SHUT) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
-  return offWall(x, z) > 11 + w && Math.hypot(x, z) < brink(Math.atan2(z, x)) - 20 - w; // (the brink last: its noise costs the most)
+  for (let i = 0; i < SHUT.length; i++) {
+    const [p, q, r] = SHUT[i];
+    if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
+  }
+  return offWall(x, z) > 11 + w && hypot2(x, z) < brink(Math.atan2(z, x)) - 20 - w; // (the brink last: its noise costs the most)
 }

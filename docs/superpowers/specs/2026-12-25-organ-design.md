@@ -291,7 +291,7 @@ Prism today 431, 646, 763; Maelstrom today 313, 408, 478. A pilot who heeds: the
 and Maelstrom about 40, mostly off the shield.
 
 *(Owner: "this is supposed to be a harder boss")* **What gets through here is hull, which does not come back, and more of it than
-from any of those.** The bites stay small; the pressure is in how often. These are its tests (*Ruling*; sector 8,
+from any of those** (as designed. Since 29 December 2026 the Storm Fort's last stage may take more, by the owner's word: "Storm fort can hit too hard."). The bites stay small; the pressure is in how often. These are its tests (*Ruling*; sector 8,
 `tests/organfight.test.js`):
 
 - never dodges: at least 400 damage a minute, of it hull at least 220, and no stage less than the one before;
@@ -644,7 +644,9 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   never dodging cost little more hull than a Storm Fort in the first stage and two thirds as much in the others. With ringing to four times on those bites the
   Shepherd won 49 fights of 60 at sector 8 and the Interceptor 50, so the single bites came down. You are told of it the first time it catches you, your hull
   rings harder the deeper it bites, and your ship's sides shimmer while it lasts.
-- **Damage a minute, sector 8, the fort held at each stage** (six seeds; hull in brackets; the Storm Fort never dodged: 500 (294), 747 (577), 776 (578)):
+- **Damage a minute, sector 8, the fort held at each stage** (six seeds; hull in brackets; the Storm Fort never dodged: 500 (294), 747 (577), 776 (578) then;
+  515 (298), 591 (271), 925 (701) since its changes of 29 December, its last stage taking more hull than the Organ's. The owner lets it: "Storm fort can hit too
+  hard." So the test holds the Organ over the Storm Fort in its first two stages only):
 
   | Pilot | Before | After |
   |---|---|---|

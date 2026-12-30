@@ -11,6 +11,7 @@ import { CARRIERS, CARRIER_PAINTS } from '../gen/warships/carrier.js';
 import { DEVILFISH } from '../gen/warships/devilfish.js';
 import { GHOST } from '../gen/warships/ghost.js';
 import { STORMFORT } from '../gen/warships/stormfort.js';
+import { BARGE } from '../gen/warships/barge.js';
 import { ORGAN, ORGAN_PAINTS } from '../gen/warships/organ.js';
 import { ORGAN_RACKS } from '../gen/warships/organracks.js';
 import { ORGAN_SATS } from '../gen/warships/organsats.js';
@@ -30,6 +31,7 @@ import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
 import { poseCarrier } from './carrierview.js';
 import { createMaelstromView, maelstromDies, poseMaelstrom } from './maelstromview.js';
+import { bargeSheds, poseBarge, rockBarge } from './bargeview.js';
 import { createOrganMore, organDies, poseOrgan, rockOrgan } from './organview.js';
 import { poseOvarch } from './ovarchview.js';
 import { posePrism } from './prismview.js';
@@ -49,6 +51,7 @@ const WARSHIPS = {
   ovarch: { designs: { 1: OVARCH }, paints: {}, worn: [['flank', 0.7], ['flank-left', 0.55], ['bow', 0.4], ['bow-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseOvarch }, // the Bloom's: one paint
   maelstrom: { designs: { 1: MAELSTROM }, paints: {}, worn: [['belt', 0.75], ['belt-left', 0.6], ['shoulder', 0.45], ['shoulder-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseMaelstrom, more: createMaelstromView, dies: maelstromDies }, // nobody's
   stormfort: { designs: { 1: STORMFORT }, paints: {}, worn: [['wall-1', 0.8], ['bastion-2', 0.66], ['wall-3', 0.52], ['keep', 0.4], ['bastion-1', 0.3], ['wall-2', 0.2], ['bastion-3', 0.1]], pose: poseStormfort },
+  barge: { designs: { 1: BARGE }, paints: {}, worn: [['prow', 0.85], ['flank', 0.7], ['cells', 0.55], ['roof', 0.4], ['stern', 0.27], ['bridge', 0.14]], pose: poseBarge, rock: rockBarge, sheds: bargeSheds }, // the rogues': one paint
   organ: { designs: { 1: ORGAN }, paints: ORGAN_PAINTS, worn: [['blade', 0.88], ['stern', 0.7], ['cheek', 0.56], ['flank', 0.42], ['tower', 0.26], ['fang', 0.12]], pose: poseOrgan, rock: rockOrgan, more: createOrganMore, with: [ORGAN_SATS, ORGAN_RACKS], dies: organDies },
   prism: { designs: { 1: PRISM }, paints: {}, worn: PRISM_WORN, pose: posePrism, apart: Object.keys(PRISM_SHIPS) }, // nobody's
   ...Object.fromEntries(Object.entries(PRISM_SHIPS).map(([role, design]) => [role, { designs: { 1: design }, paints: {}, worn: PRISM_WORN, pose: posePrism }])),
@@ -112,7 +115,8 @@ const SHUDDER = { time: 0.45, reach: 1.6 }; // s, and units either way
 
 /** The warships under `group`. What of them burns (`fires`, at most `most` tongues and trails) is drawn with the fallen wrecks' fire (fallen.js). See the top of this file. */
 export function createWarshipViews(group) {
-  const views = new Map(), wrecks = [], loose = [], fires = [], ending = []; // (ending: false ghosts torn or going out, whose hulls stand ready again after)
+  const views = new Map(), wrecks = [], loose = [], adrift = [], // (adrift: pieces broken off one that fights on, each flown by its role's `sheds`)
+     fires = [], ending = []; // (ending: false ghosts torn or going out, whose hulls stand ready again after)
   const spares = []; // those that are coming, made ahead, and a hull put by while its own ship (`of`) is apart: `{ role, design, side, ship, more, shown, of }`
 
   const build = (role, design, side) => createWarship(design, { paints: WARSHIPS[role].paints[side] ?? {} });
@@ -156,6 +160,17 @@ export function createWarshipViews(group) {
     const vel = _way.set(...out).setLength(range(AWAY)).applyQuaternion(quaternion).add(v.host.flight.velocity).clone();
     const axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() + 0.5).normalize().applyQuaternion(quaternion);
     loose.push({ object, dispose, vel, axis, spin: range(TUMBLE) * (Math.random() < 0.5 ? -1 : 1), left: FALLEN, scale: object.scale.x });
+  }
+
+  /** What `v`'s ship has lost of its hull and fights on without (`plan.shed`) goes from what is drawn of it, once. */
+  function lose(v) {
+    const { host, ship } = v;
+    if (host.plan.shed === undefined || v.shed) return;
+    v.shed = ship.shed(host.plan.shed);
+    group.add(v.shed.object);
+    const goes = WARSHIPS[host.role].sheds(host);
+    ship.hurt(goes.opens);
+    adrift.push({ ...v.shed, ...goes, unit: ship.design.unit });
   }
 
   /** The state of `row`'s fitting this frame. */
@@ -253,6 +268,7 @@ export function createWarshipViews(group) {
       const v = views.get(id);
       views.delete(id);
       if (!v) return;
+      lose(v); // (it may go down in the step it lost it in)
       v.ship.veil(null);
       v.ship.flame.visible = false;
       v.ship.brace.setScalar(0);
@@ -290,6 +306,7 @@ export function createWarshipViews(group) {
         for (; v.worn < v.scars.length && share <= v.scars[v.worn][1]; v.worn++) ship.hurt(v.scars[v.worn][0]);
         WARSHIPS[host.role].pose?.(ship.fittings, v.rows, host, time);
         WARSHIPS[host.role].rock?.(ship.object, host, time, calm());
+        lose(v);
         v.more?.update(v, time, you, poseOf);
         ship.pose();
         ship.update(dt);
@@ -302,6 +319,16 @@ export function createWarshipViews(group) {
         v.ship.object.visible = false;
         if (v.host.falseOf.alive) spares.push({ role: v.host.role, design: v.design, side: v.host.side, ship: v.ship, more: v.more, shown: SHOWN });
         else drop(v);
+      }
+      for (let i = adrift.length - 1; i >= 0; i--) {
+        const a = adrift[i], { object } = a, left = a.till - time;
+        if (left > 0) {
+          a.pose(time, object.position, object.quaternion);
+          object.scale.setScalar(a.unit * Math.min(1, left / a.fades));
+          continue;
+        }
+        a.gone();
+        adrift.splice(i, 1);
       }
       for (let i = loose.length - 1; i >= 0; i--) {
         const l = loose[i];

@@ -9,6 +9,7 @@ import { assembleKitShip, hurtHull, paintsOf, shipMaterial } from './kitship.js'
 import { bandsOf, get, gunOf, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
 import { gunLook, raiderLook } from './raiderlook.js';
 import { groundLook } from './groundlook.js';
+import { settle, strike } from './shellcoat.js';
 import { groundOf } from '../gen/shipkit/ground.js';
 import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
@@ -73,7 +74,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
   let paints = raider?.paints ?? ground?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built
   const state = restState(); // (its own motion set as its hull rests, once one is built)
-  if (ground) Object.assign(state, { charge: 0, turn: 0, walk: 0, act: 0, time: plan.radius * 31 }), // each breathes out of step with its neighbours
+  if (ground) Object.assign(state, { charge: 0, turn: 0, walk: 0, act: 0, dead: 0, time: plan.radius * 31 }), // each breathes out of step with its neighbours
     (state.turrets[0].pitch = ground.rest);
   const vehicle = ground?.vehicle ?? null; // an attacker's (gen/shipkit/vehicles.js)
   if (vehicle) Object.assign(state, DRIVEN());
@@ -97,7 +98,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       state.act = built.act;
     }
     wounds ??= woundsFrom(built.wounds, createRng(seed).fork('wounds'), built.woundUnit);
-    const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame, wounds });
+    const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame, wounds, shell: ground?.shell });
     v.built = built;
     v.hull.frustumCulled = true; // by its geometry's sphere (see kitbuild.js); its flames by theirs
     const u = v.hull.material.userData.u;
@@ -136,6 +137,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       u.uLamp.value = ground.lamp(level, state.charge, state.time, state.act);
       u.uFire.value = ground.fire(level, state.charge, state.time, state.act);
       v.moves.stock(0, ground.plates(state.charge));
+      if (ground.shell) { u.uShell.value.x = state.charge; u.uShell.value.y = state.dead; }
     }
     u.uHeat.value = heat;
     hurtHull(u, hurt ?? 0);
@@ -212,6 +214,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
         state.charge = Math.max(ground.charge(level), state.charge - COOLS * dt);
         if (!calm()) state.time += dt; // what grows breathes
         if (vehicle) roll(dt);
+        if (ground.shell) for (const v of Object.values(variants)) settle(v.hull.material.userData.u, dt);
         if (ground.spins) state.turn = (state.turn + CORE_SPIN * dt) % (Math.PI * 20);
         return;
       }
@@ -264,6 +267,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       if (shots > 0) state.jab[Math.floor(((shots - 1) % vehicle.main) / vehicle.abreast)] = kick;
       firing = at;
     },
+    /** What grew in shell is struck at `at`, in the world's units about its middle: it cracks there, and light runs out from it. */
+    setStruck: ground?.shell ? (at) => { for (const v of Object.values(variants)) strike(v.hull.material.userData.u, _at.copy(at).divideScalar(scale)); } : null,
+    /** …and killed, it falls open and goes dark: `to` of the way (0 to 1). */
+    setDead(to) { state.dead = to; },
     setPivot(k, yaw, pitch, kick) {
       const t = state.turrets[k], full = plan.pivots[k].kick;
       t.yaw = yaw;

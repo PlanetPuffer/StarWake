@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, changedKeys, namingTests, passedOver, clashes, slowRun, laysOutSurface, surfaceTests, kitTests, alwaysRun, walkerTests, exportsOf } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -141,6 +141,11 @@ test('the exported names a change touches: a table that grew, a name that is gon
     ['RADIUS false true', 'GONE true false', 'f false false']);
 });
 
+test('a table frozen through a helper is a table too, and a call of another kind is not', () => {
+  const found = exportsOf(['export const A = deepFreeze({', '});', 'export const B = freezeRows({', '});', 'export const C = Object.freeze([', ']);', 'export const D = make({', '});'].join('\n'));
+  assert.deepEqual([...found].map(([name, d]) => `${name} ${d.table}`), ['A true', 'B true', 'C true', 'D false']);
+});
+
 test('the longer tests a change bears on: a name gone first, then a walked table, then the rarer name; quick and run ones left out', () => {
   const from = (names) => `import { ${names} } from '../src/a.js';\n`;
   const sources = {
@@ -236,8 +241,42 @@ test('a change to the ship kit runs the tests that have every kit ship drawn, ho
 });
 
 test('the import and run tests are run for any change, the kit’s with them for the kit', () => {
-  assert.deepEqual(alwaysRun(['docs/a.md']), ['tests/imports.test.js', 'tests/run.test.js']);
-  assert.deepEqual(alwaysRun(['src/render/kitship.js']), ['tests/imports.test.js', 'tests/run.test.js', 'tests/kitgame.test.js', 'tests/kitgpu.test.js']);
+  const none = () => '';
+  assert.deepEqual(alwaysRun(['docs/a.md'], none), ['tests/imports.test.js', 'tests/run.test.js']);
+  assert.deepEqual(alwaysRun(['src/render/kitship.js'], none), ['tests/imports.test.js', 'tests/run.test.js', 'tests/kitgame.test.js', 'tests/kitgpu.test.js']);
+});
+
+test('a change to what buildView calls, or to what that draws with, runs the warm-up test (#689)', () => {
+  const sources = {
+    'src/render/view.js': [
+      "import { rocks } from './rocks.js';",
+      "import { shapes } from './shapes.js';",
+      "import { plan } from '../gen/plan.js';",
+      "import { REACH } from '../sim/world.js';",
+      "import { elsewhere } from './elsewhere.js';",
+      'function* space() { yield rocks(REACH); }',
+      'export function* buildView() { yield* space(); plan(); [shapes].map((f) => f()); }',
+      'export function other() { return elsewhere(); }',
+    ].join('\n'),
+    'src/render/rocks.js': "import { grain } from './grain.js';\nimport { dice } from '../core/dice.js';",
+    'src/render/grain.js': '', 'src/render/shapes.js': '', 'src/render/elsewhere.js': '', 'src/gen/plan.js': '', 'src/sim/world.js': '',
+  };
+  const warm = (file) => alwaysRun([file], (path) => sources[path] ?? '').includes('tests/warmup.test.js');
+  for (const file of ['view', 'rocks', 'grain', 'shapes'].map((n) => `src/render/${n}.js`).concat('src/gen/plan.js')) assert.equal(warm(file), true, file);
+  for (const file of ['src/render/elsewhere.js', 'src/sim/world.js', 'src/core/dice.js', 'docs/a.md']) assert.equal(warm(file), false, file);
+});
+
+test('the quick tests that walk a changed table run before the nearer importers, past the time (#687)', () => {
+  const from = (names, more) => `import { ${names} } from '../src/sim/ai.js';\n${more}`;
+  const sources = {
+    'tests/list.test.js': from('ROLES', 'for (const r of Object.keys(ROLES)) r;'), 'tests/long.test.js': from('ROLES', 'Object.keys(ROLES);'),
+    'tests/row.test.js': from('ROLES', 'ROLES.a;'), 'tests/near.test.js': "import '../src/sim/near.js';", 'tests/call.test.js': from('f', 'f.map(1);'),
+  };
+  const names = [{ file: 'src/sim/ai.js', name: 'ROLES', table: true }, { file: 'src/sim/ai.js', name: 'f', table: false }];
+  const times = { 'tests/list.test.js': 1, 'tests/long.test.js': 30, 'tests/row.test.js': 1, 'tests/near.test.js': 1, 'tests/call.test.js': 1 };
+  const walked = walkerTests(sources, names, times);
+  assert.deepEqual(walked, ['tests/list.test.js']);
+  assert.equal(relatedTests(sources, ['src/sim/ai.js', 'src/sim/near.js'], [], times, [], walked).run[0], 'tests/list.test.js');
 });
 
 test('every test that makes a surface is run, before the others and past the time, the slow ones only named', async () => {
@@ -248,4 +287,29 @@ test('every test that makes a surface is run, before the others and past the tim
   let clock = 0;
   const ran = await runWithin(['a', 'b', 'c', 'd'], (f) => { clock += 1; return f; }, { slots: 1, until: 1, must: ['a', 'b', 'c'], now: () => clock });
   assert.deepEqual(ran, { results: ['a', 'b', 'c'], left: ['d'] });
+});
+
+test('the tests that name a boss, role or item the PR changes run first, a comparison before its own tests', () => {
+  const boss = (organ, fort) => `export const BOSS_PHASES = Object.freeze({\n  organ: Object.freeze([${organ}]),\n  stormfort: Object.freeze([\n    ${fort},\n  ]),\n  maelstrom: 1,\n});\n`;
+  const items = "export const ITEMS = {\n  'rail-gun': { damage: 2 },\n  pulse: { damage: 1 },\n};\n";
+  const roles = "export const ROLE_STATS = {\n  drone: { hull: 1 },\n};\n";
+  const at = (fort, rail) => (p) => ({ 'src/sim/boss.js': boss(1, fort), 'src/sim/arsenal.js': items.replace('2', rail), 'src/sim/ai.js': roles }[p] ?? '');
+  const line = (file, sign, n, text) => ({ file, sign, line: n, text });
+  assert.deepEqual(changedKeys(at(1, 2), at(2, 2), [line('src/sim/boss.js', '-', 4, '    1,'), line('src/sim/boss.js', '+', 4, '    2,')]), ['stormfort']);
+  assert.deepEqual(changedKeys(at(1, 2), at(1, 3), [line('src/sim/arsenal.js', '+', 2, "  'rail-gun': { damage: 3 },")]), ['rail-gun']);
+  assert.deepEqual(changedKeys(at(1, 2), at(1, 2), [line('src/sim/boss.js', '+', 3, '  // the organ'), line('src/sim/organfight.js', '+', 9, 'const x = 1;'),
+    line('src/sim/stormcloud.js', '+', 1, 'calm: 1'), line('src/render/organview.js', '+', 1, 'x'), line('src/sim/droneship.js', '+', 1, 'x')]), ['organ'], 'by its own file of the sim, comments aside; a role only by its whole name');
+  const sources = { 'tests/stormfort.test.js': "spawn('stormfort')", 'tests/stormfortfight.test.js': 'BOSS_PHASES.stormfort', 'tests/organfight.test.js': "['organ', 'stormfort']", 'tests/other.test.js': 'stormforts' };
+  const naming = namingTests(sources, ['stormfort']);
+  assert.deepEqual(naming, ['tests/organfight.test.js', 'tests/stormfort.test.js', 'tests/stormfortfight.test.js']);
+  const near = { ...sources, 'tests/near.test.js': "import '../src/sim/boss.js';" }, times = { 'tests/near.test.js': 2, 'tests/organfight.test.js': 32, 'tests/stormfort.test.js': 90 };
+  assert.deepEqual(relatedTests(near, ['src/sim/boss.js'], [], times, [], [], naming), {
+    run: ['tests/organfight.test.js', 'tests/stormfortfight.test.js', 'tests/near.test.js'], slow: ['tests/stormfort.test.js'] });
+  assert.deepEqual(relatedTests(near, ['src/sim/boss.js'], ['tests/near.test.js'], times, [], [], naming).run.slice(0, 2), ['tests/near.test.js', 'tests/organfight.test.js'], "the PR's own tests before them");
+  assert.deepEqual(namingTests({ 'tests/word.test.js': 'the rival comes', 'tests/quoted.test.js': "spawn('rival')", 'tests/dot.test.js': 'ROLE_STATS.rival.hull', 'tests/row.test.js': '{ rival: 1 }' }, ['rival']),
+    ['tests/dot.test.js', 'tests/quoted.test.js', 'tests/row.test.js'], 'named as a thing of the game, not as a word');
+  const many = Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`tests/m${i}.test.js`, "'carrier'"]));
+  assert.deepEqual(namingTests({ ...many, 'tests/fort.test.js': "'stormfort'" }, ['carrier', 'stormfort']), ['tests/fort.test.js'], 'a name most tests use tells nothing');
+  assert.deepEqual(passedOver({ ...many, 'tests/fort.test.js': "'stormfort'" }, ['carrier', 'stormfort']), ['carrier: named by 41 test files, too many to list'], 'and says so');
+  assert.equal(named('compares', Array.from({ length: 90 }, (_, i) => `tests/quitelongname${i}.test.js`), 6).length, 6);
 });

@@ -10,6 +10,7 @@ import { OVERGROWN, propsGeometry } from './props.js';
 import { buildingsGeometry, setLook, withWindows } from './buildings.js';
 import { LOOKS, cityLook } from './palettes.js';
 import { BUILDING_SHAPES } from '../gen/formations.js';
+import { warEarth } from './warland.js';
 import { createWater } from './water.js';
 import { createCityLife } from './citylife.js';
 import { FIXED_DT } from '../platform/loop.js';
@@ -92,10 +93,19 @@ function meetCoarser(terrain, i, j, h, g, cells) {
 }
 /** What a battle has made of the ground's colour: turned earth, ruts, and black where shells fell, each a share of its steep ground's tone. `tear` lays it on `c` and says how much of the ground there is torn, 0 to 1. */
 const EARTH = Object.freeze({ churned: [0.62, 0.5], turned: 0.72, worn: 0.34, black: 0.09 });
-const _soil = { own: 0, black: 0, turned: 0, worn: 0, grime: 0 }, _earth = new THREE.Color();
-function tear(c, steep, x, z, field) {
+/** …and on the kinds of planet whose torn ground has colours of its own (warland.js `warEarth`): those laid on `c`. A pit gone through lava's crust is not `torn` at its bottom: there it glows (grounddetail.js). */
+function tearInto(c, earth, soil) {
+  _earth.copy(earth.low).lerp(earth.high, soil.grime).lerp(earth.turned, soil.turned * 0.7).lerp(earth.worn, soil.worn * 0.6).lerp(earth.black, soil.black * 0.92);
+  const through = earth.molten ? soil.deep : 0;
+  if (through > 0) _earth.lerp(earth.molten, 0.7 * through);
+  c.lerp(_earth, soil.own);
+  return soil.own * (1 - through);
+}
+const _soil = { own: 0, black: 0, turned: 0, worn: 0, deep: 0, grime: 0 }, _earth = new THREE.Color();
+function tear(c, { steep, war }, x, z, field) {
   const earth = field.soil(x, z, _soil);
   if (earth.own <= 0) return 0;
+  if (war) return tearInto(c, war, earth);
   _earth.copy(steep).multiplyScalar(EARTH.churned[0] - EARTH.churned[1] * earth.grime).lerp(c, 0.25 * (1 - earth.grime));
   const to = (share, k) => { _earth.r += (steep.r * share - _earth.r) * k; _earth.g += (steep.g * share - _earth.g) * k; _earth.b += (steep.b * share - _earth.b) * k; };
   to(EARTH.turned, earth.turned * 0.55);
@@ -133,7 +143,7 @@ function buildChunk(terrain, i, j, colors, cut = null, woods = null) {
       c.copy(colors.low).lerp(colors.high, smooth(lo, hi, y - terrain.mean));
       c.lerp(colors.steep, smooth(0.2, 0.5, 1 - ny));
       const m = (b * n + a) * tones;
-      if (terrain.field) col[m + 3] = 1 - tear(c, colors.steep, pos[k], pos[k + 2], terrain.field);
+      if (terrain.field) col[m + 3] = 1 - tear(c, colors, pos[k], pos[k + 2], terrain.field);
       if (lava !== null) c.lerp(colors.glow, smooth(lava + 8, lava, y)); // the ground glows where the lava meets it
       if (woods) { // needles and moss under the trees, and its glades in flower
         const level = smooth(0.34, 0.2, 1 - ny) * smooth(WOODED[1], WOODED[0], y - terrain.mean);
@@ -164,7 +174,7 @@ function buildChunk(terrain, i, j, colors, cut = null, woods = null) {
 function groundColors(plan) {
   return {
     low: new THREE.Color(plan.ground[0]), high: new THREE.Color(plan.ground[1]), steep: new THREE.Color(plan.ground[2]),
-    glow: new THREE.Color(0xff6a20), floor: new THREE.Color(0x2c3a1c), glade: new THREE.Color(0xb09a4c),
+    glow: new THREE.Color(0xff6a20), floor: new THREE.Color(0x2c3a1c), glade: new THREE.Color(0xb09a4c), war: warEarth(plan),
   };
 }
 

@@ -42,6 +42,7 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel };
 import { TWISTS } from '../sim/twists.js';
 import { homeGround } from '../sim/territory.js';
+import { frontGoal } from '../sim/fronts.js';
 import { TARGET_RANGE } from '../sim/targeting.js';
 import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, biomeBelow, clock, createBoard, fitLog, groundGoal, latchWarning, launchWarning, placeLabel, waveName } from './messages.js';
 import { SIDES } from '../sim/sides.js';
@@ -71,8 +72,9 @@ import { drifting } from '../sim/rescue.js';
 import { menaces } from '../sim/prismfight.js';
 import { isGuarded } from '../sim/stages.js';
 import { comesOutAt, goneDark, justJumped, onYourTail, scannedAt } from '../sim/ghostfight.js';
+import { beamOn } from '../sim/bargefight.js';
 import { soundFor } from '../sim/organfront.js';
-import { inBubble } from '../sim/stormfortfight.js';
+import { bubbleTakes } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { arriving } from '../sim/hyperspace.js';
 import { stationHealth } from '../sim/defend.js';
@@ -307,6 +309,7 @@ export function objectiveShips(sim, out) {
   for (const f of sim.freighters) if (f.alive) out.push(f);
   if (sim.station?.alive) out.push(sim.station);
   if (sim.baseFight?.inSpace && sim.baseFight.over !== 'won') out.push(sim.baseFight.town);
+  if (sim.baseFight?.sat?.offers) out.push(sim.baseFight.sat.offers);
   return out.length;
 }
 
@@ -314,6 +317,7 @@ export function objectiveShips(sim, out) {
 export function objectiveName(sim, s) {
   if (s === sim.courier) return COURIER_NAME;
   if (s === sim.baseFight?.town) return 'CAIRN';
+  if (sim.baseFight?.sat && s === sim.baseFight.sat.offers) return 'BERTH';
   if (s === sim.station) return sim.mission.kind === 'wound' ? HULL_NAME : STATION_NAME;
   if (s.shuttle) return SHUTTLE_NAME;
   if (sim.mission?.kind === 'beacon') return TENDER_NAME;
@@ -352,6 +356,7 @@ export function rosterRows(sim) {
     else if (sim.mission.kind === 'beacon') rows.push(row(f, TENDER_NAME, sim.mission.done ? null : `${Math.round(100 * tenderShare(sim.mission))}%`));
     else rows.push(row(f, objectiveName(sim, f), `${Math.round(100 * Math.min(1, Math.max(0, progressOf(sim.mission.route, f.convoy, f.flight.position))))}%`));
   }
+  if (sim.baseFight?.sat?.whole && sim.baseFight.sat.cruisers !== false && sim.baseFight.over !== 'won') rows.push(row(sim.baseFight.sat.body, 'SATELLITE', null));
   if (sim.station?.alive) rows.push(row(sim.station, objectiveName(sim, sim.station), sim.mission.done ? null : `${Math.ceil(sim.mission.left)} S`));
   return rows;
 }
@@ -556,18 +561,21 @@ export function lockWarning(sim) {
   return sim.lockingPlayer.length > 0 ? 'LOCK' : '';
 }
 
-/** The warning under the reticle while a Tether's tractor holds you (see the world's stepTethers), or ''. */
+/** The warning under the reticle while a Tether's tractor holds you (see the world's stepTethers), or a prison barge's beam (bargefight.js), or ''. */
 export function tractorWarning(sim) {
   for (const e of sim.enemies) if (e.alive && e.ai?.held === sim.player) return 'TRACTOR LOCK · BOOST TO BREAK FREE';
-  return '';
+  return beamOn(sim.boss, sim.player)?.held ? 'HELD · BOOST OR HIT ITS EMITTER' : '';
 }
 
+const WARSHIP_WARNS = Object.freeze({ side: 'BROADSIDE', bow: 'BOW GUN', drive: 'BREAK ASIDE', cannon: 'DRONE CANNON' }); // (the stream off its deck is seen, as every rammer is)
 const CHARGE_WARNS = 2.4; // seconds before a Crescent's charge is on you
-/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js: its lane glows round you, or its shell is on its way), or a Dreadnought's guns are laid on you (dreadnought.js), or a Crescent's charge is about to be on you (crescentcharge.js). '' otherwise. */
+/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js: its lane glows round you, or its shell is on its way), or a Dreadnought's guns are laid on you (dreadnought.js), or the Swarm's warship means its broadside, its bow gun, its drone cannon or itself for you, or a Crescent's charge is about to be on you (crescentcharge.js). '' otherwise. */
 export function broadsideWarning(sim) {
   const p = sim.player;
   const at = p.flight.position, laned = inLane(sim.capitals, at, p.radius) || inLane(sim.cruisers, at, p.radius);
   if (p.alive && !p.landing && sim.crescent && inTheWay(sim.crescent, at, CHARGE_WARNS)) return 'BREAK ASIDE';
+  const ship = sim.swarm?.done ? null : sim.swarm?.ship; // the Swarm's warship
+  if (p.alive && !p.landing && ship?.act && ship.meant === p && WARSHIP_WARNS[ship.act]) return WARSHIP_WARNS[ship.act];
   return p.alive && !p.landing && (laned || (sim.boss?.role === 'dreadnought' && broadsideWarns(sim.boss, sim.time))) ? 'BROADSIDE' : '';
 }
 
@@ -787,10 +795,16 @@ export function descentMark(sim) {
 /** The top-left status line: the sector's number and its place (its seed is the pause screen's). */
 export const runLabel = (sim) => (sim.sector === null ? placeLabel(sim) : `SECTOR ${sim.sector} · ${placeLabel(sim)}`); // no sector: a place only looked at
 
+/** The goal line of one fought in two places: what is left in each. */
+function leftInBoth({ above, ground }) {
+  const n = (k, word) => (k > 0 ? [`${k} ${word}${k > 1 ? 'S' : ''}`] : []), up = [...n(above.drops, 'DROPSHIP'), ...n(Number(above.cruiser), 'CRUISER')], down = [...n(ground.drops, 'DROPSHIP'), ...n(ground.vehicles, 'VEHICLE')];
+  return `DEFEND CAIRN${up.length ? ` · ABOVE: ${up.join(', ')}` : ''}${down.length ? ` · GROUND: ${down.join(', ')}` : ''}`;
+}
 /** An attack on your base's goal line: what of it is left. */
 function attackLeft(fight) {
   if (fight.over === 'fell') return '';
-  const d = fight.dropsLeft(), v = fight.vehicles.length, c = fight.cruiser?.alive || (fight.above && !fight.above.settled) ? 1 : 0, n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
+  if (fight.whereabouts) return leftInBoth(fight.whereabouts());
+  const d = fight.dropsLeft(), v = fight.vehicles.length, c = Number(Boolean(fight.cruiser?.alive)), n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
   return `DEFEND CAIRN${n(d, 'DROPSHIP')}${n(v, 'VEHICLE')}${n(c, 'CRUISER')}`;
 }
 
@@ -855,7 +869,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       return m.fired !== null ? 'THE BEACON IS LIT' : m.freed ? 'HE HAS COME IN' : m.done ? 'HE HOLDS HIS FIRE' : (sim.enemies.some((e) => e.guarding?.open > 0.5) ? 'HE HOLDS THE POST · FLY ROUND HIM' : 'BEAT THE OLD GUARD');
     }
     case 'gate': return sim.gate?.breakOff ? 'LEAVE BY THE BREAK OFF HOLE' : sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
-    case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : groundGoal(biomeBelow(sim))}`;
+    case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : sim.front ? frontGoal(sim.front.role) : groundGoal(biomeBelow(sim))}`;
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
@@ -1098,13 +1112,13 @@ export function bossBar(sim, taken = null) {
   const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;
   return {
     name: BOSS_NAMES[b.role],
-    hull: swarm ? swarm.bar() : d.hull / d.hullMax, // the Swarm's: a third to each command drone, its hull and its drones
+    hull: swarm ? swarm.bar() : d.hull / d.hullMax, // the Swarm's: its command drones', the hidden one's once it wakes
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
-    armored: isGuarded(b) && !(b.role === 'stormfort' && inBubble(b, sim.player.flight.position)), // under its bubble all your fire lands
+    armored: isGuarded(b) && !(b.role === 'stormfort' && bubbleTakes(b, sim.player.flight.position) >= 1), // under its bubble, or near with that down, all your fire lands
     hardened: bodies ? bodies.every((x) => x.dmg.staying?.hard) : d.staying.hard, // in bodies, they are all there is to hit
     sealed: bodies ? Math.min(...bodies.map((x) => x.dmg.staying?.seal ?? 0)) : d.staying.seal,
     veiled: goneDark(b),
-    marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
+    marks: swarm ? swarm.marks() : BOSS_PHASES[b.role].slice(1).map((p) => p.at),
     fuse: Number.isFinite(b.split?.timer) ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
   };
 }

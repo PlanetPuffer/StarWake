@@ -29,6 +29,8 @@ test('what the time limit stopped or a lost machine took is run once more and na
   file('pair1', "import { rmSync } from 'node:fs';\ntest('flies beside the other', async () => beside('a', 'b'));\nasync function beside(mine, other) { if (!existsSync('lost')) return; writeFileSync(mine, ''); for (let i = 0; i < 200 && !existsSync(other); i++) await new Promise((ok) => setTimeout(ok, 20)); if (!existsSync(other)) throw new Error('flown alone'); }");
   file('pair2', "test('flies beside the other', async () => beside('b', 'a'));\nasync function beside(mine, other) { if (!existsSync('lost')) return; writeFileSync(mine, ''); for (let i = 0; i < 200 && !existsSync(other); i++) await new Promise((ok) => setTimeout(ok, 20)); if (!existsSync(other)) throw new Error('flown alone'); }");
   file('grew', "const runs = sample('more', Array.from({ length: 6 }, (_, i) => i), (n) => n);\ntest('all six', () => { if (runs().length !== 6) throw new Error('lost one'); });");
+  file('fresh', "const runs = sample('new', Array.from({ length: 6 }, (_, i) => i), (n) => n);\ntest('all six', () => { if (runs().length !== 6) throw new Error('lost one'); });");
+  writeFileSync(join(dir, 'tests/whole.test.js'), "import test from 'node:test';\nimport { appendFileSync } from 'node:fs';\nappendFileSync('loaded', 'x');\ntest('fine', () => {});\n");
   writeFileSync(join(dir, 'scripts/test-runs.json'), JSON.stringify({ 'tests/grew.test.js': 2 }));
   file('within', "import { appendFileSync } from 'node:fs';\ntest('a run within it is stopped', () => appendFileSync(process.env.STARWAKE_LIMIT_NOTE, '{\"file\":\"/another.test.js\",\"killed\":true}\\n'));");
   file('parts', "for (let i = 0; i < 5; i++) test(`t${i}`, () => {});");
@@ -47,7 +49,9 @@ test('what the time limit stopped or a lost machine took is run once more and na
   assert.deepEqual([piece('tests/parts.test.js#0-2').counts.pass, piece('tests/parts.test.js#2-').counts.pass], [2, 3], 'each test in one part alone');
   assert.deepEqual([1, 2].map((i) => piece(`tests/long.test.js~${i}/2`).runs.map((r) => r.run)), [[1, 9], [4, 16]], 'each run in one share alone, and no test asked');
   assert.deepEqual([1, 2].map((i) => piece(`tests/grew.test.js~${i}/2`).runs.length), [3, 3], 'timed at 100 s for 2 runs, it asks 6 now: 300 s, in two shares');
-  assert.deepEqual(grown, { 'tests/grew.test.js': 3 }, 'said with the results, for who counts them elsewhere');
+  assert.deepEqual([1, 2].map((i) => piece(`tests/fresh.test.js~${i}/2`)?.runs.length), [3, 3], 'never timed, it asks 6, each reckoned at the 50 s of the slowest known: 300 s, in two shares');
+  assert.equal(readFileSync(join(dir, 'loaded'), 'utf8'), 'x', 'a new file whose tests cannot be held back is not loaded to be counted');
+  assert.deepEqual(grown, { 'tests/fresh.test.js': 1, 'tests/grew.test.js': 3 }, 'said with the results, for who counts them elsewhere');
   const lose = (...names) => writeFileSync(kept, JSON.stringify({ shard: 1, files: all.filter((f) => !names.includes(f.file)) }));
   const failsOf = (r) => r.stdout.match(/^FAIL .*/gm);
   lose('tests/long.test.js~2/2', 'tests/pair1.test.js', 'tests/pair2.test.js');
@@ -70,10 +74,14 @@ test('times are read from whole runs only: a folder that lacks a shard is refuse
   for (const f of readdirSync(join(root, 'scripts')).filter((f) => /^(ci|test)-.*mjs$/.test(f))) cpSync(join(root, 'scripts', f), join(dir, 'scripts', f));
   writeFileSync(join(dir, 'tests/a.test.js'), '');
   for (let i = 1; i <= SHARDS; i++) for (const run of i === 3 ? ['whole'] : ['whole', 'part']) writeFileSync(join(dir, run, `shard-${i}.json`), JSON.stringify({ shard: i, files: i === 1 ? [{ file: 'tests/a.test.js', seconds: 7, took: [6], flown: 0 }] : [] }));
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  assert.equal(spawnSync(process.execPath, [join(dir, 'scripts/ci-suite.mjs'), 'shard', '3', '3'], { env }).status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'ci-results/shard-3.json'), 'utf8')).files, [], 'a shard with nothing to run has results too');
   const times = (...dirs) => spawnSync(process.execPath, [join(dir, 'scripts/ci-suite.mjs'), 'times', ...dirs.map((d) => join(dir, d))], { encoding: 'utf8' }), written = join(dir, 'scripts/test-times.json');
   const r = times('whole', 'part');
   assert.equal(r.status, 1, r.stdout);
-  assert.match(r.stderr, /part lacks shard 3 of 16/);
+  assert.match(r.stderr, new RegExp(`part lacks shard 3 of ${SHARDS}`));
   assert.ok(!existsSync(written));
   assert.equal(times('whole').status, 0);
   assert.deepEqual(JSON.parse(readFileSync(written, 'utf8')), { 'tests/a.test.js': 7 });
