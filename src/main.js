@@ -1913,7 +1913,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
   dropCrossing();
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
-  if (by === 'bloom') { size = 'raid'; kind = 'ground'; } // all of its attack there is yet (sim/basepods.js)
+  if (by === 'bloom') { size = 'raid'; if (kind === 'both') kind = 'ground'; } // all of its attack there is yet (sim/basepods.js, sim/spacepods.js)
   const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;
   const own = runShip(run);
@@ -2240,7 +2240,7 @@ const DEBUG_COMMANDS = {
   walker: debugWalker,
   airfield: debugAirfield,
   baseFight: debugBaseFight,
-  bloomRaid: () => debugBaseFight('fight', 'bloom', 'raid', null, 'ground'),
+  bloomRaid: (kind = 'ground') => debugBaseFight('fight', 'bloom', 'raid', null, kind),
   groundWar: () => debugGroundWar(),
   look: () => view.nextLook(),
   credits: debugCredits,

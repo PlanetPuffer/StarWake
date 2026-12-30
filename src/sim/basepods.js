@@ -3,7 +3,11 @@
 // each (packs.js). It can be shot as it falls, as it drills, and as it opens. It answers the fight (basefight.js) as basedrops.js does.
 import { Quaternion, Vector3 } from 'three';
 import { LANDINGS, OUTPOSTS, WAYS } from '../gen/baseplan.js';
+import { ROLE_STATS } from './ai.js';
 import { shuffled } from './baseattack.js';
+import { LANDED_HULL } from './basedrops.js';
+import { BASE_FIRE, SPOTTED_FIRE } from './baseguns.js';
+import { SHIP_ON_FORCE } from './baseships.js';
 import { openAt } from './basevehicles.js';
 import { hypot2 } from './hypot.js';
 import { createPacks } from './packs.js';
@@ -12,7 +16,7 @@ import { meets } from './stops.js';
 /** A pod's life in seconds: a spark far up and out of reach, in reach as it falls, drilling itself in, standing, and between two soldiers out of it; then its shell stands empty. */
 export const POD_TIME = Object.freeze({ far: 9, falls: 5, drills: 3, stands: 1, out: 0.6, shell: 25 });
 /** How fast it falls (units a second), how far off straight down (radians). */
-export const POD_FALL = Object.freeze({ speed: 170, lean: [0.2, 0.5] });
+export const POD_FALL = Object.freeze({ speed: 130, lean: [0.2, 0.5] });
 /** Where one lands: so far from the tower, so far to either side of the way it stands by, so much open ground about it, and so far off your outposts. */
 export const POD_LANDS = Object.freeze({ near: 330, far: 480, aside: [10, 26], half: 11, post: 150 });
 /** How much its landing takes of whoever is within `reach` of it. */
@@ -20,11 +24,18 @@ export const POD_UNDER = Object.freeze({ harm: 25, reach: 9 });
 /** The most soldiers on the ground at once: a pod whose own would be more waits. */
 export const BELLS_MOST = 36;
 /**
- * What a hit by the base takes of a pod and of a soldier, of its damage (as baseguns.js BASE_FIRE and SPOTTED_FIRE are for a navy's armour): by a gun of it, by one on whom you have
- * hit, by a ship of its own. So that a raid of them is as hard as a navy's (tests/tools/basefight.mjs --by bloom).
+ * What a hit by the base takes of a pod, of its damage (as baseguns.js BASE_FIRE and SPOTTED_FIRE are for a navy's armour): by a gun of it, by one on whom you have hit, by a ship of its own. It falls thin
+ * and burning, so that what flies up at it counts, and few guns reach it in time however many there are; dug in, its shell is thick, so that a great base has to deal with what comes out of it.
  */
-export const POD_ARMOUR = Object.freeze({ gun: 0.16, spotted: 0.12, ship: 0.05 });
-export const BELL_ARMOUR = Object.freeze({ gun: 0.002, spotted: 0.05, ship: 0.002 });
+export const POD_ARMOUR = Object.freeze({ falls: Object.freeze({ gun: 5, spotted: 5, ship: 0.05 }), down: Object.freeze({ gun: 0.03, spotted: 0.1, ship: 0.05 }) });
+/**
+ * A soldier's is a navy's, by weight: a dozen of them are as much for the base to shoot down as what a dropship of a raid lands, its squad and itself (the design, section 3: its pods are gone once they are open, and nothing
+ * else of theirs presses the tower), whatever gun of the base's does it.
+ */
+const DOZEN = (12 * ROLE_STATS.bell.hull) / LANDED_HULL;
+export const BELL_ARMOUR = Object.freeze({ gun: BASE_FIRE * DOZEN, spotted: SPOTTED_FIRE * DOZEN, ship: SHIP_ON_FORCE * DOZEN });
+/** …and what a gun whose one shot hurts a whole clump of them, where it hurts one or two vehicles, takes of each, of that: the base's are worth against a pack what they are against a squad (tests/basepods.test.js). */
+export const ON_CROWD = Object.freeze({ mortar: 0.34, flak: 0.48, beamtower: 0.42 });
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
 const UP = new Vector3(0, 1, 0), _was = new Vector3();
@@ -45,12 +56,11 @@ export function placeFor(rng, side, taken = [], shut = () => false) {
 }
 
 /**
- * The pods of the Bloom's attack, in the waves of `list`, `each` soldiers in one; `stout`: how many times their usual hulls they have; `drives`: the base's ground (basevehicles.js baseGround). `world`: `{ sim, emit, pod(at, turn) (one made), soldier (packs.js), arms, open, under(at, reach, harm) (what is hit where one comes down), burst(dome, at, damage), gone(ship) }`.
+ * The pods of the Bloom's attack, in the waves of `list`, `each` soldiers in one; `stout`: how many times their usual hull the soldiers have; `drives`: the base's ground (basevehicles.js baseGround). `world`: `{ sim, emit, pod(at, turn) (one made), soldier (packs.js), arms, open, under(at, reach, harm) (what is hit where one comes down), burst(dome, at, damage), gone(ship) }`.
  */
 export function createBasePods(world, { list, each, stout = 1, drives, seed, rng: draws }) {
   const { sim, emit } = world, rng = draws.fork('pods'), landings = [], total = list.flat().length;
-  const stoutened = (ship) => { ship.dmg.hull = ship.dmg.hullMax *= stout; return ship; };
-  const force = createPacks({ sim, soldier: (...at) => stoutened(world.soldier(...at)), arms: world.arms, clear: world.open }, { ground: drives, rng: draws.fork('packs') }), { packs, list: soldiers } = force;
+  const force = createPacks({ sim, soldier(...at) { const ship = world.soldier(...at); ship.dmg.hull = ship.dmg.hullMax *= stout; return ship; }, arms: world.arms, clear: world.open }, { ground: drives, rng: draws.fork('packs') }), { packs, list: soldiers } = force;
   let left = shuffled(rng, [...SIDES]), next = null;
 
   const domeOver = (x, z) => sim.domes.some((d) => d.yours && d.up && hypot2(x - d.center.x, z - d.center.z) < d.radius + POD_LANDS.half);
@@ -77,7 +87,7 @@ export function createBasePods(world, { list, each, stout = 1, drives, seed, rng
     const lean = rng.range(...POD_FALL.lean), away = Math.atan2(spot.x, spot.z) + rng.range(-1.1, 1.1), from = new Vector3(Math.sin(lean) * Math.sin(away), Math.cos(lean), Math.sin(lean) * Math.cos(away));
     const at = new Vector3(spot.x, sim.terrain.surfaceAt(spot.x, spot.z), spot.z), turn = new Quaternion().setFromUnitVectors(UP, from).multiply(new Quaternion().setFromAxisAngle(UP, rng.range(0, 2 * Math.PI)));
     const k = { n: landings.length, wave: w, i: landings.filter((o) => o.wave === w).length, on: LANDINGS.find(({ id }) => id === WAYS[spot.w].from), spot, w: spot.w, at, from, turn, ship: null, phase: 'far', t: 0, inside: each, out: false, pack: null };
-    k.ship = stoutened(world.pod(fall(k, POD_TIME.far + POD_TIME.falls, new Vector3()), turn));
+    k.ship = world.pod(fall(k, POD_TIME.far + POD_TIME.falls, new Vector3()), turn);
     k.ship.hidden = true; // (no gun reaches so high, and nobody is told to try)
     k.at.y += k.ship.plan.foot;
     landings.push(k);
@@ -97,7 +107,7 @@ export function createBasePods(world, { list, each, stout = 1, drives, seed, rng
     f.velocity.copy(k.from).multiplyScalar(-POD_FALL.speed);
     if (k.phase === 'far') return;
     for (const d of sim.domes) if (d.yours && d.up && meets(d, before, f.position) !== null) {
-      world.burst(d, f.position.clone(), k.ship.dmg.hull);
+      world.burst(d, f.position.clone(), (ROLE_STATS.shellpod.hull * sim.difficulty.damage * k.ship.dmg.hull) / k.ship.dmg.hullMax);
       return void world.spent(k.ship, null);
     }
   }
@@ -166,8 +176,14 @@ export function createBasePods(world, { list, each, stout = 1, drives, seed, rng
       if (k && k.phase !== 'broken') breaks(k);
     },
     spill: () => 0,
-    /** What a hit by the base takes of `ship`, whose armour is its own (see POD_ARMOUR). */
-    armour: (ship) => (ship.role === 'shellpod' ? POD_ARMOUR : BELL_ARMOUR),
+    /** Whom a hit of yours on `ship` marks for your guns: of a soldier, all of its pack, as a pack is what one or two vehicles are. */
+    marked: (ship) => packs.find((p) => p.bells.some((b) => b.ship === ship))?.bells.map((b) => b.ship) ?? [ship],
+    /** What a hit by the base takes of `ship`, whose armour is its own (see POD_ARMOUR); by its gun of `role`. */
+    armour(ship, role) {
+      if (ship.role === 'shellpod') return ship.grounded ? POD_ARMOUR.down : POD_ARMOUR.falls;
+      const share = ON_CROWD[role] ?? 1;
+      return { gun: BELL_ARMOUR.gun * share, spotted: BELL_ARMOUR.spotted * share, ship: BELL_ARMOUR.ship };
+    },
     drive(dt) { force.step(dt); },
     step(dt) { for (const k of landings) step(k, dt); },
   };

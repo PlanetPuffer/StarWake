@@ -67,8 +67,8 @@ export function wavesOf(s, size, next = SIZES[size].next, n = drops(s, size), wa
   const many = Math.min(n, waves);
   return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
 }
-/** What they bring grows no more past sector `from`, and a base does: their hulls grow so instead, by this a sector up to so many times (`stout`). */
-export const POD_STOUT = Object.freeze({ from: 8, by: 0.15, most: 2 });
+/** What comes out of its pods is as many over every sector from 8 on, and a base and a pilot grow: the soldiers' hulls grow so instead, this many times the usual over the first sector that is attacked, and by so much more over each after it. */
+export const PACK_STOUT = Object.freeze({ from: ATTACK_FROM, least: 0.75, by: 0.33 });
 const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let go
 /**
  * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`.
@@ -76,7 +76,7 @@ const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let
  */
 export function podsFor(s, size, rng) {
   if (size !== 'raid') throw new Error(`the Bloom has no ${size} yet`);
-  return { each: s < 8 ? 4 : 6, stout: Math.min(POD_STOUT.most, 1 + POD_STOUT.by * Math.max(0, s - POD_STOUT.from)), waves: [3, 3].map((n) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) })); }) };
+  return { each: s < 8 ? 4 : 6, stout: PACK_STOUT.least + PACK_STOUT.by * Math.max(0, s - PACK_STOUT.from), waves: [3, 3].map((n) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) })); }) };
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
 export const DROPS_MOST = 5;
