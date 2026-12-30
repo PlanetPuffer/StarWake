@@ -14,7 +14,7 @@ Design: `docs/superpowers/specs/2026-12-26-ground-war-design.md` §13d, §13e, a
 
 The weight is settled; its figures are in the spec's Built part. To measure it again: `npm run -s remote -- basefight --branch <b> -- --hands away --bases full --sizes siege --sectors 8,12 --seeds 101-172 --plus none,garage:light,garage:mixed,garage:heavy` (a set each for more
 machines; `light`: six light ones, `mixed`: a shield carrier and four, `heavy`: three; Garage, bay and vehicles at III; tests/basefightkit.js `GARAGE_LOADS`; `garage:empty`: the building by itself). 48 fights a figure move by one or two of 24 by chance: take 96 or more.
-Turn `STOUT` first; a new weight changes what is lost, so `WEARS` (`garagealone.js`) and `FLOWN` (`tests/garagealone.test.js`) go with it.
+`STOUT` sets how many are lost, below 1.1 not how often it is won; a new weight changes what is lost, so `WEARS` (`garagealone.js`) and `FLOWN` (`tests/garagealone.test.js`) go with it.
 
 **Whom the enemy chooses weighs more than their strength.** With a satellite at IV on the ground the vehicles won too much at any fire and hull, because the enemy shot at the Garage and at them in the place of the guns, the wall and the town (the spec's Built part has the figures). The order is in `JOBS`, `SHELLS` and `HUNTS` (`basevehicles.js`: kinds `car` and `garage`) and `forCars` (`basefight.js`, the raids). `node tests/tools/basewhose.mjs none,empty,light siege 8 101-116 ground 4` shows whose harm falls on what.
 (Tried without gain: `HARRIES` 0 or 1, and the enemy's vehicles seeing them at 2.5 times their distance.) The base with a satellite and no Garage is near the limit itself: 58% and 61% of 72 sieges at sectors 8 and 12, where 67% pass, and 36 fights a cell move by 8 in 100 by chance.
