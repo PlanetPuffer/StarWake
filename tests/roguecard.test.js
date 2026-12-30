@@ -18,6 +18,8 @@ import { ELITE_POINTS, MAX_ENEMIES, POINTS, createSim } from '../src/sim/world.j
 import { cardLines } from '../src/ui/routemodel.js';
 import { THREAT, soak } from './curvekit.js';
 import { DT, controls, shoot } from './simkit.js';
+import { squadronSim } from './handskit.js';
+import { newsSaid } from './messagekit.js';
 
 const PILOTS = ['compact', 'hegemony', 'bloom', null];
 const fresh = (seed, side = 'compact', voyage = null) => createRun(seed, [], 'wayfarer', side, {}, side && side !== 'bloom' ? 0 : null, [], [], '', null, null, [], undefined, voyage);
@@ -277,6 +279,48 @@ test('a kill of its waves pays ROGUE_PAY of its points and of its bounty', () =>
   shoot(sim, e.flight.position.clone().add(new Vector3(0, 12, 0)), e.flight.position, { damage: 1e6 });
   assert.equal(sim.score - score, Math.round(POINTS[e.role] * ROGUE_PAY * (e.kit ? ELITE_POINTS : 1)));
   assert.equal(sim.bounty - was, Math.round((ROGUE_BOUNTY[e.role] ?? (e.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain)) * ROGUE_PAY));
+});
+
+/** A sector of rogue space, the squadron's own left out. */
+const theirs = (number, seed) => squadronSim({ side: 'compact', number, seed, sky: ROGUE_SPACE, wing: 0 });
+/** A shot that kills, from just over `ship`: what it added to the score and to the bounties. */
+function down(sim, ship) {
+  const at = ship.flight.position;
+  sim.combo = 1;
+  const { score, bounty } = sim;
+  shoot(sim, at.clone().add(new Vector3(0, ship.radius + 12, 0)), at, { damage: 1e6 });
+  assert.ok(!ship.alive, `${ship.role} still up`);
+  return [sim.score - score, sim.bounty - bounty];
+}
+
+test('the crews\' ships and the hauler, of no wave, pay their points and bounty in full', () => {
+  for (const kind of ['cutters', 'hauler']) {
+    const sim = theirs(6, 3); // (each in its own, so that no run of kills is on)
+    sim.invincible = true;
+    const [ship] = sim.gangs.crews.find((g) => g.kind === kind).ships;
+    assert.ok(!Number.isInteger(ship.wave) && !ship.kit);
+    assert.deepEqual(down(sim, ship), [POINTS[ship.role], ROGUE_BOUNTY[ship.role] ?? ROGUE_BOUNTY.plain], kind);
+  }
+});
+
+test('the news of a Reaver there says the bounty it pays there, and it pays that', () => {
+  let sim = null;
+  for (let seed = 1; !sim; seed++) {
+    assert.ok(seed < 100, 'no Reaver planned');
+    const s = theirs(9, seed);
+    if (s.waves.flat().some((g) => g.role === 'reaver')) sim = s;
+  }
+  sim.invincible = true;
+  let news = null;
+  for (let t = 0; t < 240 && !news; t += DT) {
+    sim.step(DT, controls(sim));
+    const events = sim.drainEvents();
+    for (const e of sim.enemies) if (e.alive && Number.isInteger(e.wave) && e.role !== 'reaver') events.push(...shoot(sim, e.flight.position.clone().add(new Vector3(0, 12, 0)), e.flight.position, { damage: 1e6 }));
+    news = events.find((e) => e.type === 'reaverArrive');
+  }
+  const reaver = sim.enemies.find((e) => e.role === 'reaver'), pays = Math.round(ROGUE_BOUNTY.reaver * ROGUE_PAY);
+  assert.ok(newsSaid(news).endsWith(`BOUNTY ${pays}`), newsSaid(news));
+  assert.equal(down(sim, reaver)[1], pays);
 });
 
 // No band flies this card (the curve's sectors are a navy's or the Bloom's, never rogue ground), so its measure is `tools/roguepay.mjs`, hundreds of flights. This
