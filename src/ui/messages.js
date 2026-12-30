@@ -151,7 +151,7 @@ export const clock = (seconds) => {
 };
 
 /** What there is to do on a planet of `biome`, as the goal line has it. */
-export const groundGoal = (biome) => (biome === GAS ? 'DESTROY THE TARGETS ON THE WORKS' : 'DESTROY THE GROUND TARGETS');
+export const groundGoal = (biome) => (biome === GAS ? 'DESTROY THE TARGETS ON THE WORKS' : biome === SHORE ? 'BREAK THE REACTOR OF EACH YARD' : 'DESTROY THE GROUND TARGETS');
 /** The biome of the planet below, for a planet sector still in space. */
 export const biomeBelow = (sim) => sim.plan?.planets?.[sim.plan.descent]?.type;
 
@@ -559,8 +559,8 @@ function waveStarted(ev) {
   return ev.ambush ? { news: news('bad', 'AMBUSH'), say: `AMBUSH · ${name}` } : { say: name };
 }
 
-/** What a landing force's ship is called as it goes down (a beachhead with its burner or its gun, whichever was last). */
-const LANDING_DOWN = Object.freeze({ dropship: 'DROPSHIP DOWN', burner: 'BEACHHEAD DOWN', shellpod: 'POD DOWN' });
+/** What a target other than an ordinary one is called as it goes down: a landing force's ship (a beachhead with its burner or its gun, whichever was last), a yard with its reactor. */
+const TARGET_DOWN = Object.freeze({ dropship: 'DROPSHIP DOWN', burner: 'BEACHHEAD DOWN', shellpod: 'POD DOWN', reactor: 'YARD BROKEN' });
 
 /** The warship of navy `side` in the standoff (sim/standoff.js). */
 const shipOf = (side) => CAPITAL_NAMES[SHIPS_MET.find((s) => s.side === side).design];
@@ -979,7 +979,7 @@ export function messageFor(ev, sim) {
     case 'cruiserDown': if (RIVAL_SAT_PLANS[ev.design]) return { news: news('good', 'THEIR SATELLITE IS BREAKING UP', { key: 'their satellite', ends: true }) };
       return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
-    case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
+    case 'targetDown': return ev.left > 0 ? { news: news('good', `${TARGET_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
     case 'dropship': return ev.again || ev.by ? null : { // (two armies' are told of in the comms: sim/warwords.js)
       news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
     case 'beachhead': return { news: news('bad', 'BEACHHEAD SET DOWN · KILL ITS BURNER', { key: 'beachhead' }) };
@@ -998,8 +998,8 @@ export function messageFor(ev, sim) {
     case 'domeBack': return ev.yours ? { news: news('good', 'YOUR SHIELD DOME IS BACK') } : ev.guarding ? { news: news('bad', 'SHIELD DOME BACK UP') } : null; // over a target already destroyed, nothing worth saying
     case 'domeDown': return ev.guarding && !ev.yours ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;
     case 'objectiveDone':
-      return { turn: turn(SMALL, 'good', sim.landing ? 'GROUND HELD' : 'TARGETS DOWN', `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}`) };
-    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : sim.front ? 'Two armies fight below' : biomeBelow(sim) === GAS ? 'Destroy the targets on the works' : 'Destroy the ground targets') };
+      return { turn: turn(SMALL, 'good', sim.landing ? 'GROUND HELD' : sim.yards ? 'YARDS BROKEN' : 'TARGETS DOWN', `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}`) };
+    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : sim.front ? 'Two armies fight below' : biomeBelow(sim) === GAS ? 'Destroy the targets on the works' : biomeBelow(sim) === SHORE ? 'Break the reactor of each yard' : 'Destroy the ground targets') };
     case 'gateOpen': // a warp hole opens on a lost battle, which has said so; a duel's way out says which it is
       if (ev.snare) return { news: news('good', 'WARP GATE OPEN') };
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };

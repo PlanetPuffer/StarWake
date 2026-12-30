@@ -18,6 +18,7 @@ import { rankPerks } from '../src/sim/ranks.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { fillTerritory } from '../src/sim/territory.js';
+import { createGreatGuide, hidden } from '../src/sim/greatguide.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
@@ -121,6 +122,24 @@ function wasteful() {
   };
 }
 
+const guides = new WeakMap(); // by sim: `{ guide, way }`, the way it last had your ship on (null: none)
+/** `dir`, where scripted hands would fly, turned off a great piece of a dead ship (the rogues' space, their shore) that is within `far` on it, the clear way that turns least; whether it was. */
+export function roundPieces(sim, dir, far = 150) {
+  if (!sim.greatPieces.length) return false;
+  if (!guides.has(sim)) guides.set(sim, { guide: createGreatGuide(sim.obstacleGrid, sim.terrain && ((x, z) => sim.terrain.surfaceAt(x, z))), way: null });
+  const g = guides.get(sim), { radius, flight: { position: p } } = sim.player;
+  if (!hidden(sim.obstacleGrid, p, p.clone().addScaledVector(dir, far), radius + 4)) { g.way = null; return false; }
+  const way = new Vector3();
+  if (!g.guide.wayRound(p, dir.clone(), radius + 6, g.way, way)) return false;
+  g.way = way;
+  dir.copy(way);
+  return true;
+}
+/** The hands `fly`, who hold their fire while they turn off such a piece. */
+export const amongPieces = (fly) => (sim) => {
+  const c = fly(sim), aimDir = c.aimDir.clone();
+  return roundPieces(sim, aimDir) ? { ...c, aimDir, fire: false } : c;
+};
 /** The pilots by name, each `(seed) => (sim) => controls`. */
 export const PILOTS = Object.freeze({
   idle: () => (sim) => controls(sim),

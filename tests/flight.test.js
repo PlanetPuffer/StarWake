@@ -182,6 +182,24 @@ test('too slow, the ship stalls: it sinks and its nose drops', () => {
   assert.ok(forwardOf(s.quaternion, new Vector3()).y < -0.2, 'nose still up');
 });
 
+test('held up by something solid it falls nowhere, and the pilot can raise its nose and fly off', () => {
+  const nose = (held) => {
+    const s = level(0);
+    s.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -1);
+    for (let i = 0; i < 240; i++) { s.held = held; stepAtmosphere(s, { pitch: 1, yaw: 0, roll: 0, throttle: 1, boost: false }, P, 1 / 60); s.velocity.set(0, 0, 0); }
+    return forwardOf(s.quaternion, new Vector3()).y;
+  };
+  assert.ok(nose(true) > 0.3 && nose(false) < 0, `held ${nose(true)}, not ${nose(false)}`);
+});
+
+test('what held it up a step ago holds it no longer', () => {
+  const once = level(0), never = level(0);
+  once.held = true;
+  fly(once, {}, 4);
+  fly(never, {}, 4);
+  assert.ok(once.held === false && Math.abs(once.position.y - never.position.y) < 3, `${once.position.y}, ${never.position.y}`);
+});
+
 test('banked on its side the ship sinks faster than level', () => {
   const flat = level(0.8), banked = level(0.8);
   banked.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);

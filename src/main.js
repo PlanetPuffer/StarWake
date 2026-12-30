@@ -822,6 +822,7 @@ function route(ev, cleared, arrivals) {
     case 'wallUp': audio.hit('shield', null, heard(ev.pos, { level: 0.6 })); break;
     case 'domeBreak': audio.explosion(1, heard(ev.pos)); break;
     case 'domeBack': audio.hit('shield', null, heard(ev.center)); break;
+    case 'yardDown': audio.explosion(1.4, heard(ev.pos)); break; // its reactor, and its guns' power with it
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': if (!ev.again) audio.dropship(); break;

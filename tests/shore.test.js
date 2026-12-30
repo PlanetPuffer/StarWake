@@ -83,11 +83,6 @@ test('what stands on the ground stands on it, and there is plenty of it', () => 
   }
 });
 
-test('there is a bare, level place for a site’s court, two on most shores', () => {
-  for (const [seed, s] of shores.entries()) for (const { at: [x, , z], radius } of s.camps) for (const o of [...solids(s.hulls), ...solids(s.things)]) assert.ok(Math.hypot(o.pos[0] - x, o.pos[2] - z) - o.radius > radius - 10, `seed ${seed}`);
-  assert.ok(shores.filter((s) => s.camps.length === 2).length > SEEDS / 2 && shores.every((s) => s.camps.length));
-});
-
 test('two or three yards, each with places for guns on a hull’s back and level ground kept bare, and ways in for waves', () => {
   for (const [seed, s] of shores.entries()) {
     assert.ok(s.yards.length === 2 || s.yards.length === 3, `seed ${seed}`);
@@ -103,12 +98,13 @@ test('two or three yards, each with places for guns on a hull’s back and level
       const heights = Array.from({ length: 24 }, (_, i) => s.land(x + Math.cos(i) * radius * 0.7, z + Math.sin(i) * radius * 0.7));
       assert.ok(Math.max(...heights) - Math.min(...heights) < 26, `seed ${seed}: ${(Math.max(...heights) - Math.min(...heights)).toFixed(0)} from side to side`);
     }
-    assert.deepEqual([...new Set(s.comes.map((c) => c.from))].sort(), ['hull', 'north', 'south']);
-    for (const { pos, way } of s.comes) {
-      assert.ok(Math.max(Math.abs(pos[0]), Math.abs(pos[2])) < SURFACE.half - 50 && Math.abs(Math.hypot(...way) - 1) < 1e-6);
-      for (const o of solids(s.hulls)) assert.ok(Math.hypot(...pos.map((v, i) => v - o.pos[i])) - o.radius > 40, `seed ${seed}: no room to come from`);
-      assert.ok(pos[1] - s.land(pos[0], pos[2]) > 40);
-    }
+    assert.deepEqual(s.comes.map((c) => c.from).sort(), ['hull', 'hull', 'north', 'north', 'south', 'south']);
+    const all = [...solids(s.hulls), ...solids(s.things)];
+    for (const { from, way } of s.comes) way.slice(1).forEach((b, i) => { // two abreast clear all the way in
+      const a = way[i], near = all.filter((o) => Math.abs(o.pos[2] - (a[2] + b[2]) / 2) < 200 + o.radius);
+      for (const o of near) assert.ok(offLine(o.pos, a, b) - o.radius > (from === 'hull' ? THROUGH - 1 : 20), `seed ${seed}: the way from the ${from} meets something, ${(offLine(o.pos, a, b) - o.radius).toFixed(0)}`);
+      assert.ok(Math.max(...a.map(Math.abs)) < SURFACE.half && b[1] - s.land(b[0], b[2]) > 20);
+    });
   }
 });
 
@@ -147,21 +143,6 @@ test('the game’s own descent goes from the space down to the shore, and with a
   assert.equal(up.stage, 'orbit');
   const world = up.plan.planets[up.plan.descent], off = up.player.flight.position.distanceTo(new Vector3(...world.pos)) - shellOf(world);
   assert.ok(off > 0 && off < 100, `${off.toFixed(0)} over its air`);
-});
-
-test('until its own fights are built the usual targets stand on it, none in a hull or a hut', () => {
-  let targets = 0;
-  for (let seed = 0; seed < 12; seed++) {
-    const run = rogueRun(seed, { sector: 8, leg: 'surface' }), sim = createSim(sectorOptions({ ...run, leg: 'surface' })), { shore } = sim.terrain.plan;
-    assert.ok(sim.objective?.total > 0, `seed ${seed}: nothing to end it`);
-    targets += sim.objective.total;
-    assert.ok(sim.enemies.every((e) => e.side === 'rogue' || e.side === 'bloom'), 'the rogues’');
-    for (const t of shore.things) if (!t.aboard) for (const p of sim.terrain.pads) assert.ok(Math.hypot(t.pos[0] - p.x, t.pos[2] - p.z) > p.radius, `seed ${seed}: a ${t.name} on a pad`);
-    const all = [...solids(shore.hulls), ...solids(shore.things)];
-    for (const e of sim.enemies.filter((o) => o.grounded)) for (const o of all) assert.ok(Math.hypot(e.flight.position.x - o.pos[0], e.flight.position.y - o.pos[1], e.flight.position.z - o.pos[2]) > o.radius, `seed ${seed}: a ${e.role} in something`);
-    assert.deepEqual([sim.hazards, sim.landmark ?? null, sim.walker ?? null, sim.props.length], [null, null, null, 0]);
-  }
-  assert.ok(targets >= 12 * 4, `${targets}`);
 });
 
 test('every solid thing is one the drawing has, at its size', () => {

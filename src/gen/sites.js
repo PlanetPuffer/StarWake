@@ -150,10 +150,10 @@ export const ROW_GAP = 12; // a row's tanks (or a cluster's pods) stand this far
  * sites (gen/districts.js), one of them sometimes a shield network across its rooftops.
  */
 export const LAYOUTS = Object.freeze({
-  base: { name: 'Fortified bases', biomes: ['rocky', 'forest', 'ice', 'desert', 'lava', 'shore'], walls: true, groups: [['bunker', 1], ['bunker', 1], ['tank', 3], ['mast', 1], ['mast', 1], ['silo', 1]] },
+  base: { name: 'Fortified bases', biomes: ['rocky', 'forest', 'ice', 'desert', 'lava'], walls: true, groups: [['bunker', 1], ['bunker', 1], ['tank', 3], ['mast', 1], ['mast', 1], ['silo', 1]] },
   ridge: { name: 'Ridge batteries', biomes: ['rocky', 'forest', 'ice', 'desert', 'alien'], groups: [['mast', 1], ['bunker', 1], ['tank', 2], ['mast', 1]] },
   canyon: { name: 'Canyon runs', biomes: ['rocky', 'desert', 'lava', 'alien'], groups: [['tank', 3], ['mast', 1], ['tank', 2], ['bunker', 1]] },
-  spread: { name: 'Spread outposts', biomes: ['rocky', 'forest', 'ice', 'desert', 'lava', 'ocean', 'alien', 'shore'], groups: [['tank', 3], ['silo', 1], ['mast', 1]] },
+  spread: { name: 'Spread outposts', biomes: ['rocky', 'forest', 'ice', 'desert', 'lava', 'ocean', 'alien'], groups: [['tank', 3], ['silo', 1], ['mast', 1]] },
   network: { name: 'Shield networks', biomes: ['rocky', 'forest', 'ice', 'desert'], groups: [['tank', 3], ['mast', 1], ['bunker', 1], ['silo', 1]] },
   islands: { name: 'Island and shelf outposts', biomes: ['ocean', 'lava'], groups: [['mast', 1], ['tank', 2], ['mast', 1]] },
   // Only where none of a surface's layouts fits: an open circle, as every site was before them.
@@ -251,7 +251,6 @@ function circlesOf(frame) {
  */
 function free(ctx, p, radius, rim = 0, gap = SITE_GAP) {
   if (Math.hypot(p.x, p.z) + radius > FIELD || Math.hypot(p.x - ctx.start.x, p.z - ctx.start.z) - radius < START_CLEAR) return false;
-  if (ctx.terrain.open && !ctx.terrain.open(p.x, p.z, radius + rim)) return false; // (something else stands there: shore.js asSited)
   // A camp's relaxed gap lets it near another courtyard, never onto a small pad's rim.
   return ctx.taken.every((c) => Math.hypot(p.x - c.x, p.z - c.z) >= c.r + radius + rim + (c.r >= PAD_RADIUS ? gap : Math.max(0, gap)));
 }
