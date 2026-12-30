@@ -6,7 +6,7 @@ import { LEVEL, gateAt, gateYaw, topAt } from '../../gen/baseplan.js';
 import { GARAGE, GARAGE_GATE, HALL, garageAt, liftAt } from '../../gen/garageplan.js';
 import { DRIVE, bodyOf, rollHome, rollOut } from '../../sim/garageways.js';
 import { hurtOf } from '../damagelook.js';
-import { wreck } from './garaged.js';
+import { parkedVehicle, wreck } from './garaged.js';
 
 const COLD = 1.5, LIT = 2.6, COILS = 0.15; // its lamps as it stands parked (groundlook.js), and as it drives; and how far its coils wake
 const IDLES = 1.2, DRIVES = 14; // its engines' flame at rest; and the speed they are full at
@@ -26,8 +26,8 @@ const gates = ({ by }) => by !== 0;
 const held = (v, most) => Math.min(most, Math.max(-most, v));
 const _pose = {}, _tint = new THREE.Color(), _at = new THREE.Vector3(), _tail = new THREE.Vector3();
 
-/** `stand` tells it who is parked, `out` and `home` send them, `step` drives them, `halt` has them all parked again at once. */
-export function createDriving() {
+/** In `group`, where those parked are: `stand` tells it who they are, `out` and `home` send them, `step` drives them, `halt` has them all parked again at once. */
+export function createDriving(group) {
   let cars = [], pieces = [], kind = '', level = 1, vehicles = [], fought = false, ruined = false, stale = false; // cars: `{ ship, foot, aside, id, lamps, run, down, parked, … }` (down: a wreck where it fell) by their place in the line, null for one not shown; kind: whose they are, '' with none; fought: whether the base was last stood in a fight; ruined: its Garage broken; stale: whether they are drawn otherwise than the state last stood has them
   let drive = null, posts = null, next = null, homeward = false, t = 0, was = null; // drive: the way they are on, and at `t` of it; posts: the last way out, for the way home; next: that way, asked for before all had come to their posts
   let battle = null; // the Garage's part of the attack flown now (sim/garagefight.js), if it has one
@@ -179,7 +179,14 @@ export function createDriving() {
       if (battle !== garage) { halt(); battle = garage; }
       let moved = turn(garage.lift, garage.gate);
       for (const f of garage.cars) {
-        const c = cars[f.i], { ship } = c ?? {}, down = f.at === 'down';
+        const down = f.at === 'down';
+        if (!cars[f.i] && down) { // a wreck that has no stand in the Garage (it lay there before you crossed)
+          const { x, y, z, yaw, pitch, roll } = f.pose, made = parkedVehicle({ i: f.i, id: f.id, make: f.make, hurt: 1, at: [x, y, z], yaw, pitch, roll });
+          group.add(made.ship);
+          cars[f.i] = { ...made, id: f.id, run: null, lamps: [], down: true, lies: null, parked: { at: made.ship.position.clone(), turn: made.ship.rotation.clone() } };
+          stale = true;
+        }
+        const c = cars[f.i], { ship } = c ?? {};
         if (!c) continue;
         if (ship.visible !== down) { ship.visible = down; moved = true; }
         if (!down) { drives(c, f); continue; }

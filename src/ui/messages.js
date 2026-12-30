@@ -186,7 +186,6 @@ const turn = (rank, tone, head, under, more) => ({ key: head, rank, tone, head, 
  * `quiet`: never read out.
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
-/** Who flies beside a dropship over your base, by role: one of them, and more. */
 /** Your Garage's vehicles in an attack, and what is said of them: `(which one, how many stand or how many quick repairs are left)`. */
 const VEHICLE_SAYS = Object.freeze({ tank: 'TANK', flaktank: 'FLAK TANK', siegegun: 'SIEGE GUN', rack: 'ROCKET RACK', shield: 'SHIELD CARRIER', greatrockets: 'GREAT ROCKETS', arcgun: 'ARC GUN' });
 const GARAGE_SAYS = Object.freeze({
@@ -195,6 +194,7 @@ const GARAGE_SAYS = Object.freeze({
   lost: (kind, n) => ({ news: news('bad', `YOUR ${kind} IS LOST · ${n > 0 ? `${n} LEFT` : 'NONE LEFT'}`, { key: 'garage lost' }) }),
   quick: (_, n) => (n === 0 ? { news: news('bad', 'GARAGE: NO QUICK REPAIRS LEFT', { key: 'garage quick' }) } : null),
 });
+/** Who flies beside a dropship over your base, by role: one of them, and more. */
 const ESCORT_SAYS = Object.freeze({ gunboat: ['A GUNBOAT', 'GUNBOATS'], frigate: ['A MISSILE FRIGATE', 'MISSILE FRIGATES'], aegis: ['AN AEGIS', 'AEGISES'], tether: ['A TETHER', 'TETHERS'], strafer: ['A STRAFER', 'STRAFERS'], dart: ['A DART', 'DARTS'] });
 /** What a raid on your base is told as going for. */
 const RAID_FOR = Object.freeze({ tower: 'THE TOWER', gun: 'A GUN', building: 'A BUILDING', port: 'THE PORT' });

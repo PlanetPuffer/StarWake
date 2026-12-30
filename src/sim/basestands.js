@@ -71,7 +71,7 @@ function wallSolids(s, level, mx, mz, drives, open = false) {
       ...sides.flatMap(([cx, cz, half]) => [box(cx, cz, half, WALL_HALF, wallHigh(level, WALL_BANK), yaw, mx, mz), box(cx, cz, half, WALL_THIN, wallHigh(level, WALL_TOP), yaw, mx, mz)]),
       ...(open && i === GARAGE_GATE.side ? [overGate(x, z, level, yaw, mx, mz)] : []),
       drum(ax, az, HEAD, FOOT, wallHigh(level, BASTION), mx, mz),
-      ...(drives && i === GARAGE_GATE.side && bridgeOver(level) ? [box(x, z, GATE_WAY + 1, 6.5, wallHigh(level, 22.8) + bridgeOver(level), yaw, mx, mz)] : []),
+      ...(drives && !open && i === GARAGE_GATE.side && bridgeOver(level) ? [box(x, z, GATE_WAY + 1, 6.5, wallHigh(level, 22.8) + bridgeOver(level), yaw, mx, mz)] : []),
     ];
   });
 }

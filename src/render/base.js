@@ -131,7 +131,7 @@ export function* buildBase(gfx, clock) {
   object.add(sky.mesh, mist.group, plants.group);
   yield;
   const life = createLife(noise.map.texture);
-  const strips = createStripLamps(), driving = createDriving(), satellite = createSkySatellite();
+  const garageCars = new THREE.Group(), strips = createStripLamps(), driving = createDriving(garageCars), satellite = createSkySatellite();
   let attack = null; // the one flown over it now (see react)
   object.add(life.object, strips.points, satellite.group);
   yield;
@@ -157,7 +157,7 @@ export function* buildBase(gfx, clock) {
   }
 
   const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
-  const works = new THREE.Group(), own = new THREE.Group(), garageCars = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture));
+  const works = new THREE.Group(), own = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture));
   top.receiveShadow = true;
   object.add(works, own, garageCars, top);
   const skin = skinMaterial(noise.map.texture);

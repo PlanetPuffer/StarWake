@@ -91,7 +91,8 @@ function brokenBy(both, base, units, draw, guard) {
  */
 export function createGroundAlone(both, { emit, broken, withYou, lost }) {
   let passed = 0;
-  const line = garageLine(both.base), garage = (both.garage ??= garageBegins(both.base) ?? undefined);
+  const line = garageLine(both.base), garage = both.garage ?? garageBegins(both.base);
+  if (garage) both.garage = garage;
   const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
   function settle(d) {
     const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...ALONE.luck), keys = brokenBy(both, base, loadLeft(d), draw, on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + ALONE.past * (guardOf(base, on) + (garage ? vehiclesGuard(line, garage) : 0)));
@@ -106,7 +107,7 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }) {
   /** The Garage's vehicles have met a squad, `load` of a whole one: two of those that live are the worse for it, and one that is down to where it would go in is mended as the bay does it, if the Garage stands. */
   function fought(draw, load) {
     for (let k = 0; k < 2; k++) {
-      const up = garage.cars.filter((c) => c.hull > 0);
+      const up = garage.cars.filter((c) => c.hull > 0 && !c.shut);
       if (up.length === 0) return;
       const c = draw.pick(up);
       c.hull = Math.max(0, c.hull - load * draw.range(...ALONE.wears));

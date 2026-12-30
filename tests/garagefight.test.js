@@ -5,8 +5,9 @@ import { Vector3 } from 'three';
 import { GARAGE, GARAGE_GATE } from '../src/gen/garageplan.js';
 import { LEVEL, gateAt, inWall, offWall } from '../src/gen/baseplan.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
+import { groundOfWave } from '../src/sim/baseboth.js';
 import { BAY, createGarageFight, mendsBy } from '../src/sim/garagefight.js';
-import { LEAF, touch } from '../src/sim/garageways.js';
+import { COLUMNS, LEAF, touch } from '../src/sim/garageways.js';
 import { BASES, baseSim, crossed } from './basefightkit.js';
 import { DT, controls } from './simkit.js';
 
@@ -135,16 +136,22 @@ test('when it is over they drive home and park, and the save has each as it was 
   }
 });
 
-test('the gate: what is fired goes through it open and stops in it shut', () => {
-  const s = stood(), [x, z] = gateAt(GARAGE_GATE.side), way = new Vector3(x, 0, z).normalize(), from = new Vector3(x, LEVEL + 6, z).addScaledVector(way, 40), to = new Vector3(x, LEVEL + 6, z).addScaledVector(way, -40);
-  const wall = s.sim.standing.find((o) => o.stand.open), meets = () => wall.hull;
-  s.garage.step(DT, false);
-  const shut = meets();
-  on(s, 30, () => s.garage.open);
-  assert.notEqual(meets(), shut, 'another hull while it stands open');
-  assert.ok(from.distanceTo(to) > 70);
-  on(s, 110, () => posted(s) && !s.garage.open);
-  assert.equal(meets(), shut);
+test('the gate: what is fired or flown goes through it open and stops in it shut, whatever the level of the wall', () => {
+  for (const level of [1, 2, 3]) {
+    const base = withGarage(), s = stood({ base: { ...base, walls: Object.fromEntries(Object.entries(base.walls).map(([k, w]) => [k, { ...w, level }])) } });
+    const [x, z] = gateAt(GARAGE_GATE.side), out = new Vector3(x, 0, z).normalize(), wall = s.sim.standing.find((o) => o.stand.open);
+    const free = () => { // an enemy's shot from 30 outside to 30 inside, 6 over the ground
+      const was = wall.dmg.hull;
+      s.sim.projectiles.spawn({ pos: new Vector3(x, LEVEL + 6, z).addScaledVector(out, 30), vel: out.clone().multiplyScalar(-400), damage: 5, owner: 'enemy', side: 'hegemony', life: 0.15, radius: 0.5 });
+      on(s, 0.2);
+      return wall.dmg.hull === was;
+    };
+    assert.equal(free(), false, `shut, wall ${level}`);
+    on(s, 30, () => s.garage.open);
+    assert.equal(free(), true, `open, wall ${level}`);
+    on(s, 110, () => posted(s) && !s.garage.open);
+    assert.equal(free(), false, `shut again, wall ${level}`);
+  }
 });
 
 test('in a whole attack they fight: they hit and are hit, and never leave the plateau before the wall; the same each time', () => {
@@ -182,4 +189,41 @@ test('fought above and below: what is left of them crosses with you, and they fi
   assert.ok(Math.hypot(garage.cars[1].pose.x - at.x, garage.cars[1].pose.z - at.z) < 1);
   assert.ok(garage.cars.every((c, i) => i === 1 || c.at === 'post'));
   assert.equal(below.baseFight.settle().base.vehicles[1].broken, true);
+});
+
+test('one that is on its way in as the Garage breaks drives out again as it is, and fights on', () => {
+  const s = atPosts(), { garage } = s, [, tank] = garage.cars;
+  tank.ship.dmg.hull = tank.ship.dmg.hullMax * 0.3;
+  on(s, 60, () => tank.at === 'home');
+  on(s, 3);
+  s.sim.standing.find((o) => o.stand.at === GARAGE.id).alive = false;
+  on(s, 5, () => tank.at !== 'home');
+  on(s, 240, () => tank.at === 'post');
+  assert.equal(tank.at, 'post');
+  assert.ok(Math.abs(share(tank) - 0.3) < 1e-6 && garage.quick === garage.level + 1);
+});
+
+test('the attack won with one in the bay: it is mended as it would have been', () => {
+  const s = atPosts(), [, tank] = s.garage.cars;
+  tank.ship.dmg.hull = tank.ship.dmg.hullMax * 0.3;
+  on(s, 200, () => tank.mend);
+  s.sim.standing.length = 0; // (as basefight.js does)
+  for (let i = 0; i < 10 / DT; i++) s.garage.step(DT, true);
+  assert.equal(share(tank), 1);
+});
+
+test('back from above they stand before the side the wave that is on comes down on, and fight on though the Garage has broken; whoever it shut in stays in', () => {
+  const o = { seed: 2, sector: 9, kind: 'both', base: withGarage() }, sim = baseSim(o), s = { sim, garage: sim.baseFight.garage, events: [] };
+  on(s, 4);
+  const [shut] = s.garage.cars.filter((c) => c.at === 'out' && c.stand.on !== 'yard').slice(-1);
+  sim.baseFight.garage.cars.forEach((c) => { if (c === shut) c.at = 'in'; });
+  on(s, 100, () => s.garage.cars.every((c) => c === shut || c.at === 'post'));
+  Object.assign(sim.standing.find((e) => e.stand.at === GARAGE.id), { alive: false });
+  on(s, 0.5);
+  const above = crossed(sim, o), { order, waves, broken } = above.baseFight.handBack(), { garage } = crossed(above, o).baseFight, before = COLUMNS[groundOfWave({ order }, Math.max(0, waves.wave))].map(([at]) => at);
+  assert.ok(broken.includes(GARAGE.id));
+  assert.ok(garage, 'the Garage broke, they did not');
+  assert.equal(garage.cars.find((c) => c.i === shut.i).at, 'in');
+  assert.ok(garage.cars.every((c) => c.i === shut.i || c.at === 'post'));
+  assert.ok(garage.cars.every((c) => c.i === shut.i || before.includes(c.post.s)));
 });

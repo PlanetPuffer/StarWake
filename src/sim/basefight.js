@@ -101,10 +101,10 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   let laid = false, felled = false;
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
   /** What of theirs comes down on the ground, and fights on it. */
-  const stood = (at) => sim.standing.some((s) => s.alive && s.stand.at === at);
+  const stood = (at) => { const it = sim.standing.find((s) => s.stand.at === at); return () => Boolean(it?.alive); }; // (whether that of the base's stands: the list is empty once the attack is won)
   /** The Garage's vehicles, or null; and the landing ground they stand before: the first of the wave that is on, or, once that is told, of the next. */
-  let facing = null;
-  const garage = createGarageFight(world, { base, line: garageLine(both ? both.base : base), side: () => facing, whole: () => stood(GARAGE.id), gated: () => stood(`wall${GARAGE_GATE.section}`), from: both && both.legs > 0 ? both.garage ?? garageBegins(both.base) : null, rng: rng.fork('garage') });
+  let facing = both && both.legs > 0 ? groundOfWave(both, Math.max(0, both.waves?.wave ?? 0)) : null;
+  const garage = createGarageFight(world, { base, line: garageLine(both ? both.base : base), side: () => facing, whole: stood(GARAGE.id), gated: stood(`wall${GARAGE_GATE.section}`), from: both && both.legs > 0 ? both.garage ?? garageBegins(both.base) : null, rng: rng.fork('garage') });
   const drives = baseGround(sim, guns, GARAGE.id in base.lots, garage ? () => garage.gaping : undefined);
   if (garage) for (const { ship } of garage.cars) if (ship.alive) drives.marks.push({ e: ship, kind: 'gun' });
   const landed = pods ? createBasePods({ ...world, gunOf: (id) => guns.guns.find((g) => g.ship.id === id)?.ship.role }, { ...pods, list, drives, rng }) : createBaseDrops(world, { seed, sector, by, size, from, both, list, drives, guns, stands, clearOf: (at) => posts.clearOf(at), rng }), { landings, vehicles } = landed;

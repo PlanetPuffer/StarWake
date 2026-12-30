@@ -61,13 +61,13 @@ function narrow({ x, z }) {
 const stands = (pose, body) => ({ body, leaves: 0, arrives: 0, way: { lasts: 0, gate: [Infinity, -Infinity], at: (_, out) => Object.assign(out, pose, { going: false }) } });
 
 /**
- * The vehicles of `base`, its Garage's `line` (base.js garageLine), that stand ready as an attack on it begins; null with none, or no Garage that stands. `world`: `{ sim, emit, own(make, kind, times, x, z, yaw) (one made of yours, with `times` its hull), arms, open(from, to, except), growth }` (world.js
+ * The vehicles of `base`, its Garage's `line` (base.js garageLine), that stand ready as an attack on it begins; null with none, or no Garage that stood as it began. `world`: `{ sim, emit, own(make, kind, times, x, z, yaw) (one made of yours, with `times` its hull), arms, open(from, to, except), growth }` (world.js
  * placeBaseFight); `side()`: the landing ground the wave that is on comes down on, or null while none is known; `whole()`: whether the Garage stands; `gated()`: whether the section of wall with their gate does; `from`: the
  * attack's record of them, where it is fought above and below (see `kept`).
  */
 export function createGarageFight(world, { base, line, side, whole, gated, from = null, rng }) {
   const garage = garageOf(base);
-  if (!garage || garage.broken || !line.some((v) => v.ready && !v.broken)) return null;
+  if (!garage || (garage.broken && !from) || !line.some((v) => v.ready && !v.broken)) return null;
   const { sim, emit } = world, { level } = garage, bay = (garage.bay ?? 1) - 1, stood = new Map(standing(level, line).map(({ i, stand }) => [i, stand])), marks = [], prey = [];
   const minds = createVehicles({ sim, emit, spent() {}, drawn: null, vehicle: null, arms: led(world.arms), clear: world.open }, {
     ground: {
@@ -297,7 +297,8 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
   function mends(c, dt) {
     const { dmg } = c.ship;
     if (!c.mend) {
-      if (!whole() || c.mended) return;
+      if (c.mended) return;
+      if (!whole()) return void (c.mended = true); // (it broke as this one drove in: it goes out again as it is)
       const how = mendsBy(quick, c.had > 0, cars.filter((o) => o !== c && alive(o) && o.had === 0).length);
       if (how === 'quick') { quick--; c.had++; }
       c.mend = { how, t: 0, takes: how === 'quick' ? BAY.takes : BAY.timed[bay], adds: Math.max(0, (how === 'quick' ? 1 : BAY.to) - dmg.hull / dmg.hullMax) };
@@ -351,9 +352,10 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
   const state = () => line.map((v, i) => { const c = cars.find((o) => o.i === i); return !c ? v : alive(c) ? { ...v, hull: c.ship.dmg.hull / c.ship.dmg.hullMax } : { ...v, broken: true }; });
 
   if (from) { // they have been out while you were above: each stands where it would be by now
-    const to = side() ?? 'west';
+    const to = side();
     for (const c of cars) {
       const was = from.cars.find((o) => o.i === c.i);
+      if (was?.shut) continue;
       if (was?.hull === 0) { const at = was.down ?? postAt(c, to); Object.assign(c.pose, was.down ?? (at && postedAt(level, at, c.id))); stand(c, c.pose); c.at = 'down'; c.run = stands({ ...c.pose }, c.body); c.ship.alive = false; continue; }
       c.post = postAt(c, to);
       if (!c.post) continue;
@@ -378,7 +380,7 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     air(id) { const c = cars.find((o) => o.ship.id === id); return AIR[c.id] / FIRE[c.id]; },
     /** How many of them live, of how many. */
     get left() { return living(); }, get of() { return cars.length; },
-    /** Quick repairs left, and which wave's side they stand before. */
+    /** Quick repairs left. */
     get quick() { return quick; },
     /** How far the leaves of their gate stand out (garageways.js LEAF), and how high the lift is (1: up). */
     get gate() { return leaves; }, get lift() { return lift; },
@@ -390,8 +392,8 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     get settled() { return over && all !== null && !roll && t >= all.over && !cars.some((c) => c.at === 'post' && c.tries < TRIES); },
     /** `base` with each as the attack leaves it. */
     keep(b) { return garageKept(b, this.kept); },
-    /** …and for the record of one fought above and below: `{ quick, cars: [{ i, hull, had, down (where it lies, or null) }] }`. */
-    get kept() { return { quick, cars: cars.map((c) => ({ i: c.i, hull: alive(c) ? c.ship.dmg.hull / c.ship.dmg.hullMax : 0, had: c.had, down: alive(c) ? null : (({ x, y, z, yaw, pitch, roll }) => ({ x, y, z, yaw, pitch, roll }))(c.pose) })) }; },
+    /** …and for the record of one fought above and below: `{ quick, cars: [{ i, hull, had, shut (in a Garage that broke before it was out), down (where it lies, or null) }] }`. */
+    get kept() { return { quick, cars: cars.map((c) => ({ i: c.i, hull: alive(c) ? c.ship.dmg.hull / c.ship.dmg.hullMax : 0, had: c.had, shut: c.at === 'in' && !whole(), down: alive(c) ? null : (({ x, y, z, yaw, pitch, roll }) => ({ x, y, z, yaw, pitch, roll }))(c.pose) })) }; },
     /** `ended`: the attack is over. */
     step(dt, ended) {
       if (ended && !over) ends();
