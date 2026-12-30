@@ -255,12 +255,12 @@ test('with no gunner, another of its side with a gun loads it; with the feeder d
 });
 
 /** A full shutter sent at you from `far` ahead, you flying away at `speed`: what it threw that landed, a share of the whole, and how long it ran. */
-function thrownAt(far, speed) {
+function thrownAt(far, speed, seconds = 24) {
   const { sim, e } = meets('shutter', [0, 0, -far]);
   let z = 0, ran = 0;
   const flies = () => { z += speed * DT; sim.player.flight.position.set(0, 0, z); sim.player.flight.velocity.set(0, 0, speed); if (e.ai.mode === 'runs') ran += DT; };
   e.ai.load = 1;
-  const evs = go(sim, 14, { until: has('throwBack'), each: flies }), near = e.flight.position.distanceTo(sim.player.flight.position);
+  const evs = go(sim, seconds, { until: has('throwBack'), each: flies }), near = e.flight.position.distanceTo(sim.player.flight.position);
   assert.ok(has('shutterRuns')(evs) && has('throwBack')(evs));
   assert.equal(e.ai.load, 0);
   go(sim, 2.7, { each: flies });
@@ -278,6 +278,57 @@ test('flown away from at full speed it cannot get near: it opens where it is aft
   assert.ok(share < 0.25, `${share}`);
 });
 
+test('full and far off, it closes in still shut before its run, and lands its throw as from near', () => {
+  const { sim, e } = meets('shutter', [0, 0, -500]);
+  e.ai.load = 1;
+  go(sim, 13, { until: has('shutterRuns'), each: still(sim) });
+  const began = e.flight.position.length();
+  assert.ok(began <= SHUTTER.from + 2 && began > SHUTTER.from - 20, `its run began ${began} off`);
+  const { share, ran } = thrownAt(500, 0);
+  assert.ok(ran < SHUTTER.runs, `${ran.toFixed(1)} s`);
+  assert.ok(share > 0.9 && share < 1.05, `${share}`);
+});
+test('closing in it stays shut and is loaded no further; kept off so long, it runs from where it is, and little lands', () => {
+  const { sim, e } = meets('shutter', [0, 0, -500]);
+  e.ai.load = 1;
+  let z = 0, t = 0;
+  const flies = () => { z += 60 * DT; t += DT; sim.player.flight.position.set(0, 0, z); sim.player.flight.velocity.set(0, 0, 60); };
+  go(sim, 4, { each: flies });
+  assert.equal(e.ai.mode, 'closes');
+  shoot(sim, e, 5, [0, 0, 1]);
+  go(sim, 0.1, { each: flies });
+  assert.equal(e.ai.load, 1);
+  go(sim, 13, { until: has('shutterRuns'), each: flies });
+  const began = e.flight.position.distanceTo(sim.player.flight.position);
+  assert.ok(Math.abs(t - SHUTTER.closes) < 0.1 && began > SHUTTER.from, `after ${t.toFixed(1)} s, ${began} off`);
+  const flown = thrownAt(500, 60);
+  assert.ok(flown.ran <= SHUTTER.runs + 0.05, `${flown.ran.toFixed(1)} s`);
+  assert.ok(flown.share < 0.25, `${flown.share}`);
+});
+test('a full shutter that cannot see you neither closes on you nor runs', () => {
+  const { sim, e } = meets('shutter', [0, 0, -180]);
+  e.ai.load = 1;
+  const evs = go(sim, 1, { each: () => { still(sim)(); sim.player.smoked = true; } });
+  assert.equal(e.ai.mode, 'shut');
+  assert.ok(!has('shutterRuns')(evs));
+});
+test('gone from its sight as it opens, it throws along its nose, not after you', () => {
+  const { sim, e } = meets('shutter', [0, 0, -130]);
+  e.ai.load = 1;
+  go(sim, SHUTTER.runs, { until: has('shutterOpens'), each: still(sim) });
+  const hidden = () => { sim.player.smoked = true; sim.player.flight.position.set(90, 0, 0); sim.player.flight.velocity.set(0, 0, 0); };
+  const thrown = go(sim, 1.5, { until: has('throwBack'), each: hidden }).find((ev) => ev.type === 'throwBack');
+  const after = sim.player.flight.position.clone().sub(thrown.pos).normalize();
+  assert.ok(thrown.dir.angleTo(after) > 0.3, `${thrown.dir.angleTo(after)}`);
+});
+test('a striker\'s shot aimed dead at you does not strike your hull short of its burst', () => {
+  for (let back = 0; back < 7; back++) { // wherever its step falls against your hull
+    const { sim } = meets('striker', [0, 0, -2000]);
+    sim.projectiles.spawn({ pos: new Vector3(0, 0, -100 - back), vel: new Vector3(0, 0, 420), damage: 10, owner: 'enemy', life: 2, radius: 0.5, near: STRIKER.blast, kind: 'strike', side: 'bloom' });
+    const burst = go(sim, 1, { until: has('burst'), each: still(sim) }).find((ev) => ev.type === 'burst');
+    assert.ok(burst && Math.abs(burst.pos.z) < 0.5, `from ${-100 - back}: ${burst?.pos.toArray().join()}`);
+  }
+});
 test('a lance goes through its plates as a missile does', () => {
   const { sim, e } = meets('shutter', [0, 0, -120], { secondaries: [{ id: 'lance', level: 1 }, null, null] }), was = (e.dmg.hull = e.dmg.hullMax = 1e4), took = () => was - e.dmg.hull;
   for (let i = 0; i < 100; i++) { still(sim)(); sim.player.flight.quaternion.identity(); e.flight.position.set(0, 0, -120); sim.step(DT, controls(sim, { secondary: i < 80, aimDir: e.flight.position.clone().normalize() })); }
@@ -297,7 +348,7 @@ test('full, it goes for a wingman who filled it, and never for one turned agains
     assert.ok(e.harm?.has(w.id), 'who hurt it is noted');
     if (turned) w.side = 'bloom';
     e.ai.load = 1;
-    const runs = go(sim, 1, { until: has('shutterRuns'), each: still(sim) }).find((ev) => ev.type === 'shutterRuns');
+    const runs = go(sim, SHUTTER.closes, { until: has('shutterRuns'), each: still(sim) }).find((ev) => ev.type === 'shutterRuns');
     assert.equal(runs.mate === w.id, !turned);
   }
 });

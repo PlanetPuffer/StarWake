@@ -55,7 +55,7 @@ const TELLS = {
     out.kick = kick(sim.time - (own.loosed ?? -Infinity));
   },
   shutter(out, { ship }) { // the fuller it is the brighter its eye, brightest as it comes at you; it swings open to throw it back
-    out.act = ship.ai?.mode === 'shut' ? ship.ai.load : ship.ai?.mode === 'runs' || ship.ai?.mode === 'opens' ? 1 : 0;
+    out.act = ship.ai?.mode === 'shut' ? ship.ai.load : ship.ai?.mode === 'closes' || ship.ai?.mode === 'runs' || ship.ai?.mode === 'opens' ? 1 : 0;
     out.kick = ship.ai?.open ?? 0;
   },
   gunner(out, { ship }) { out.act = ship.ai?.mode === 'lamps' ? ship.ai.charge : ship.ai?.mode === 'fire' ? 0.25 : 0; }, // its light runs up it before its guns begin
