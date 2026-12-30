@@ -73,6 +73,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   const brace = new THREE.Color(0, 0, 0); // a boss's bracing, in its seams
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
   let paints = raider?.paints ?? ground?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built
+  const grownShell = (ground ?? raider)?.shell; // what it is painted by, if it grew in shell (shellcoat.js)
   const state = restState(); // (its own motion set as its hull rests, once one is built)
   if (ground) Object.assign(state, { charge: 0, turn: 0, walk: 0, act: 0, dead: 0, time: plan.radius * 31 }), // each breathes out of step with its neighbours
     (state.turrets[0].pitch = ground.rest);
@@ -98,7 +99,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       state.act = built.act;
     }
     wounds ??= woundsFrom(built.wounds, createRng(seed).fork('wounds'), built.woundUnit);
-    const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame, wounds, shell: ground?.shell });
+    const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame, wounds, shell: grownShell });
     v.built = built;
     v.hull.frustumCulled = true; // by its geometry's sphere (see kitbuild.js); its flames by theirs
     const u = v.hull.material.userData.u;
@@ -139,10 +140,11 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       v.moves.stock(0, ground.plates(state.charge));
       if (ground.shell) { u.uShell.value.x = state.charge; u.uShell.value.y = state.dead; }
     }
+    if (raider?.shell) u.uShell.value.x = state.act; // the light runs up it to its muzzle
     u.uHeat.value = heat;
     hurtHull(u, hurt ?? 0);
     u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
-    u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : 1 - 0.85 * state.hurt + (raider?.furnace || raider?.grown ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
+    u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : raider?.shell ? raider.vein(state.act, state.time) : 1 - 0.85 * state.hurt + (raider?.furnace || raider?.grown ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
     if (clung > 0) u.uRim.value.add(_glow.copy(CLUNG).multiplyScalar(Math.min(1, clung) * (calm() ? 1 : 0.85 + 0.15 * Math.sin(clung * 9)))); // it wavers, and dies away over its last second
     if (hunted > 0) u.uRim.value.add(_glow.copy(HUNTED).multiplyScalar(hunted));
@@ -214,12 +216,13 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
         state.charge = Math.max(ground.charge(level), state.charge - COOLS * dt);
         if (!calm()) state.time += dt; // what grows breathes
         if (vehicle) roll(dt);
-        if (ground.shell) for (const v of Object.values(variants)) settle(v.hull.material.userData.u, dt);
+        if (ground.shell) for (const name in variants) settle(variants[name].hull.material.userData.u, dt);
         if (ground.spins) state.turn = (state.turn + CORE_SPIN * dt) % (Math.PI * 20);
         return;
       }
       const turrets = state.turrets;
-      easeState(state, asked, dt, calm());
+      easeState(state, asked, dt, calm(), Boolean(raider?.shell));
+      if (raider?.shell) for (const name in variants) settle(variants[name].hull.material.userData.u, dt);
       state.act = asked.wings ?? state.act;
       state.turrets = turrets; // stood by setPivot and setPivotGlow
     },
@@ -268,7 +271,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       firing = at;
     },
     /** What grew in shell is struck at `at`, in the world's units about its middle: it cracks there, and light runs out from it. */
-    setStruck: ground?.shell ? (at) => { for (const v of Object.values(variants)) strike(v.hull.material.userData.u, _at.copy(at).divideScalar(scale)); } : null,
+    setStruck: grownShell ? (at) => { for (const v of Object.values(variants)) strike(v.hull.material.userData.u, _at.copy(at).divideScalar(scale)); } : null,
     /** …and killed, it falls open and goes dark: `to` of the way (0 to 1). */
     setDead(to) { state.dead = to; },
     setPivot(k, yaw, pitch, kick) {

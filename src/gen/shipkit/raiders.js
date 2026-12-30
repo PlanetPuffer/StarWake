@@ -10,6 +10,7 @@ import { FREIGHTERS, FREIGHTER_LOOKS } from './freighters.js';
 import { MOUTH, drawOldGuard } from './oldguard.js';
 import { CRADLE, grazer } from './grazer.js';
 import { DECK, warden } from './warden.js';
+import { FLYERS, GUNNER_GUNS, STRIKER_MOUTH } from './bloomflyers.js';
 import { DROPSHIPS, UNIT } from './dropships.js';
 import { ODD, ODD_PARTS } from './oddraiders.js';
 import { accentBand, ball, bounty, engine, hoop, mine, spar, truss, turret, wanted } from './raiderparts.js';
@@ -499,6 +500,7 @@ const MOUNTS = {
   },
   grazer: { compact: [CRADLE.at], hegemony: [CRADLE.at], rogue: [CRADLE.at] },
   warden: { compact: [DECK.at], hegemony: [DECK.at], rogue: [DECK.at] },
+  gunner: { bloom: GUNNER_GUNS.map(({ at }) => [...at]) },
   reaver: { rogue: [[0, 1.49, -0.23]] },
   dropship: { compact: [[0, 3.0, -3.6], [0, -2.9, -10.6]], hegemony: [[0, 3.0, -3.6], [0, -2.9, -10.6]], rogue: [[0, 3.0, -3.6], [0, -3.2, -10.6]] },
 };
@@ -512,18 +514,20 @@ const GUNS = {
   aegis: { compact: [[0, -0.34, -4.9]] },
   tether: { hegemony: [[0.36, -0.26, -4.85]] },
   oldguard: { rogue: [MOUTH] },
+  striker: { bloom: [STRIKER_MOUTH] },
+  shutter: { bloom: [[0, 0, -1.3]] }, // its eye
 };
 /** How strong its engines' glow stands far off, a share of the rest's: less for a narrow ship, or one that burns several small fires. */
-const LIGHT = { strafer: 0.6, grazer: 0.28, warden: 0.5, sniper: 0.5, minelayer: 0.7, aegis: 0.52, courier: 0.7, reaver: 0.6, tether: 0.9, ironmaw: 0.6, oldguard: 0.7 };
-const FLAME = { dropship: 5, ironmaw: 20, oldguard: 1.15, freighter: 4.5 }; // its engines' drawn size, where a share of its radius does not suit
+const LIGHT = { strafer: 0.6, grazer: 0.28, warden: 0.5, sniper: 0.5, minelayer: 0.7, aegis: 0.52, courier: 0.7, reaver: 0.6, tether: 0.9, ironmaw: 0.6, oldguard: 0.7, striker: 0.12, gunner: 0.12, shutter: 0.12 };
+const FLAME = { striker: 0.9, gunner: 0.9, shutter: 0.9, dropship: 5, ironmaw: 20, oldguard: 1.15, freighter: 4.5 }; // its engines' drawn size, where a share of its radius does not suit
 
-const DRAW = { dart, strafer, grazer, rammer, sniper, minelayer, frigate, gunboat, warden, dropship, lander: (k, side) => DROPSHIPS[side].draw(k), ...ODD, ...ODD_PARTS, oldguard: (k, side, { alt }) => drawOldGuard(k, { grown: alt }), freighter: (k, side, { alt }) => FREIGHTERS[FREIGHTER_LOOKS[Number(alt)]](k) };
+const DRAW = { dart, strafer, grazer, rammer, sniper, minelayer, frigate, gunboat, warden, ...FLYERS, dropship, lander: (k, side) => DROPSHIPS[side].draw(k), ...ODD, ...ODD_PARTS, oldguard: (k, side, { alt }) => drawOldGuard(k, { grown: alt }), freighter: (k, side, { alt }) => FREIGHTERS[FREIGHTER_LOOKS[Number(alt)]](k) };
 /** The roles drawn here, those that are parts of another among them. */
 export const RAIDER_ROLES = Object.freeze(Object.keys(DRAW));
 /** The parts each host carries on mounts, drawn as ships of their own (oddraiders.js). */
 export const CARRIED = Object.freeze({ buzzsaw: 'buzzblade', aegis: 'aegisring', tether: 'tetherarm', reaver: 'scrap' });
 /** Who builds a role that only one does (the sim's own-side ships: sim/sides.js OWN_SIDE), and its parts; the tender, which any sector's raiders moor, is a rogue's work; a freighter is your side's, whichever it is. */
-const BUILDER = { aegis: 'compact', aegisring: 'compact', tether: 'hegemony', tetherarm: 'hegemony', reaver: 'rogue', scrap: 'rogue', tender: 'rogue', oldguard: 'rogue', freighter: 'ally' };
+const BUILDER = { aegis: 'compact', aegisring: 'compact', tether: 'hegemony', tetherarm: 'hegemony', reaver: 'rogue', scrap: 'rogue', tender: 'rogue', oldguard: 'rogue', striker: 'bloom', gunner: 'bloom', shutter: 'bloom', freighter: 'ally' };
 /** Who builds `role`: a boss and its parts (bosses.js) are one of a kind. */
 export const buildersFor = (role) => (BOSS_DRAW[role] ? ['alone'] : role === 'lander' ? Object.keys(DROPSHIPS) : BUILDER[role] ? [BUILDER[role]] : ['compact', 'hegemony', 'rogue']);
 /** Whether a plan has its role's other layout, for the roles whose plans have two: a gunboat's deck turrets abreast, a buzzsaw's saw on edge, a Reaver's plate cut square, the old guard's ship half grown over, a freighter's train. */

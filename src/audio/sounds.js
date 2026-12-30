@@ -34,6 +34,7 @@ import { GATE_SOUNDS } from './gate.js';
 import { GROUNDWAR_SOUNDS } from './groundwar.js';
 import { BLOOM_ARMY_SOUNDS } from './bloomarmy.js';
 import { WARDEN_SOUNDS } from './warden.js';
+import { BLOOM_FLYER_SOUNDS } from './bloomflyers.js';
 import { POWER_SOUNDS, WEAPON_SOUNDS } from './weapons.js';
 
 const STEP = 1 / 60; // s; what comes of one shot in one step of the game is one sound, however many there were
@@ -315,6 +316,7 @@ export const SOUNDS = Object.freeze({
   ...GATE_SOUNDS,
   ...WARDEN_SOUNDS,
   ...BLOOM_ARMY_SOUNDS,
+  ...BLOOM_FLYER_SOUNDS,
   ...GROUNDWAR_SOUNDS,
   ...DOCK_SOUNDS,
   ...ARRIVAL_SOUNDS,

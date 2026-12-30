@@ -2336,3 +2336,23 @@ it), and add new deferred findings here in the PR that defers them.
 - A pod bursting on a dome strains it by the hull it has left (the spec), and pods are now stouter: by the figures from sector 11 one pod breaks the full base's dome (hull 753 at sector 12, against a break at about 666). Decide whether the strain should follow the hull.
 - The base's guns hardly hurt a soldier (`BELL_ARMOUR.gun` 0.002): they fire at them, and the kills are yours. Confirm that is wanted.
 - No test holds the stouter hulls (`POD_STOUT`) or a pack's uneven room; and the outpost test no longer checks, through its whole run, that no group goes for one.
+
+## Bloom flyers (#722)
+
+- A Bloom ship other than a flyer that loads a shutter still flashes amber, not acid green.
+
+## Small known issues, noted up to 30 December
+
+Seen while checking PRs; none looked at again since. One line each.
+
+- Rogues' space (#719): a gunboat and a pilot can stand still on two sides of one hull plate, both shooting into it.
+- Breaking Shore (#720): two solid balls in the open hull have nothing drawn there.
+- Rogues' space (#718): a few solid balls where no frame is drawn, and none on the `half` ship's engine bells; mending it moves #719's fights.
+- HUD (seen at #682): in Verdana the boss bar overlaps the low-flight badge at 1200x1600 (`hudtop`).
+- Freighters (#686): `modelcheck` calls both Hegemony freighters too dark; the `route-map` shot fails at a card click.
+- Frame budget (seen at #682): two whole armies in `groundwarperf` stood at 1.92 of 2, four outposts at IV in `baseperf` at 1.91 of 2.
+- Vehicle colours (#674): `fieldPaint` (`gen/palettes.js`) only copies `VEHICLE_PAINTS`; `world.js` can read it directly.
+- The Crescent (#558): broken first, its wave reads 1.45 to 1.49 against 1.23 in the model.
+- Bolt-on armour (#596): its plates may just touch the two guns on a Shepherd in the hardest turn (`gunberth.js` measures without them).
+- Shot scenes `radar` and `batteries` failed on main on 26 December.
+- Cairn: rock still shows at one spot behind the strip's back end (x -252, z 316).

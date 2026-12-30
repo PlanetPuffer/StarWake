@@ -28,10 +28,10 @@ export function breathAfter(breath, boosting, dt) {
 /** What moves an attacker's vehicle (vehicles.js) besides: how far it has driven and how hard it does now (`drives`, 0 to 1), its coils, its belts, each barrel's kick, how far it is drawn in for the ride in a dropship (`tuck`), and a walker's legs and jets. */
 export const DRIVEN = () => ({ charge: 0, walk: 0, drives: 0, feed: 0, jab: [0, 0, 0, 0, 0], stride: 0, low: 0, tuck: 0, jet: 0, feet: null });
 
-/** `state` eased toward `want` over `dt` seconds, the same whatever the frame rate. */
-export function easeState(state, want, dt, calm = false) {
+/** `state` eased toward `want` over `dt` seconds, the same whatever the frame rate. `breathes`: it is alive, and moves at rest too. */
+export function easeState(state, want, dt, calm = false, breathes = false) {
   for (const [k, time] of EASE) state[k] += ((want[k] ?? 0) * (calm && STICK.has(k) ? CALM : 1) - state[k]) * (1 - Math.exp(-dt / time));
-  if (want.act > 0 && !calm) state.time += dt;
+  if ((want.act > 0 || breathes) && !calm) state.time += dt;
   state.breath = breathAfter(state.breath, !calm && want.boost > 0.3, dt); // (one under way when less motion is asked for settles)
   state.kick = want.kick ?? 0;
   state.spin = want.spin ?? 0;
