@@ -6,6 +6,7 @@
 // space never fly one in the game, so theirs is a what-if, with a squadron's field room; the hand never shoots a mate
 // the Bloom has taken. --bare: the calibrated hand, which runs nothing down. For a change to what makes a sector drag.
 //   node tests/tools/clears.mjs [--kinds incursion,rival1,open] [--sides compact,hegemony] [--sectors 6,8,12]
+//     [--sky rogue]  (one of gen/scene.js's environments, or the rogues' space; by default the seed's own)
 //     [--hands good,average] [--wing 0] [--seeds 10] [--tail] [--bare]
 import { DT } from '../simkit.js';
 import { HANDS, matesAt, shooter, squadronSim } from '../handskit.js';
@@ -37,7 +38,7 @@ function fly(kind, side, number, hands, seed, tail) {
   };
   const item = (id) => ({ id, level });
   const sim = createSim({
-    ...sectorOptions(run), ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
+    ...sectorOptions(run), environment: opt('sky', null), ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
     loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }),
   });
   const pilot = shooter(HANDS[hands], seed, { hunts: !BARE }), p = sim.player, born = new Map();
