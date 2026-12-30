@@ -10,13 +10,13 @@ import { hypot2 } from './hypot.js';
 /** So many of a pod's soldiers have to stay behind for one (baseattack.js podsFor: which attacks bring any); and no more of them are out at once. */
 export const BULWARK_COMES = Object.freeze({ for: 3, most: 2 });
 /** Units a second; how high its middle hangs over the ground, how far ahead of that its gate's face is, and half as wide as it is; so far ahead of its pack's place it goes; s it takes out of its pod. */
-export const BULWARK = Object.freeze({ speed: 6, over: 5.46, nose: 5.77, half: 6.4, ahead: 19, climb: 2.4 });
+export const BULWARK = Object.freeze({ speed: 6, over: 5.46, nose: 4.76, half: 6.4, ahead: 19, climb: 2.4 });
 /** Its gate: so much of a shot goes through it, from no farther round than `wide` and no higher than `high` (radians) off straight ahead. */
 export const PLATES = Object.freeze({ lets: 0.3, wide: 0.95, high: 0.6 });
 /** What it leans on takes so much a second, in blows so far apart (s), once it has leant its weight on it for `takes` s; it sees a gun to go at so far off. */
 export const LEANS = Object.freeze({ harm: 8, every: 0.5, takes: 1.4, sees: 95 });
 /** Its flares: so many at once, for a missile that is `near`; its lids are up in `lifts` s; one burns for `burns` s, and what comes meanwhile goes for one of them, till they `meet`; s till its racks are full again. */
-export const RACKS_OF = Object.freeze({ count: 6, near: 150, lifts: 0.3, burns: 1.7, up: 34, meet: 9, fills: 20, open: 1.1 });
+export const RACKS_OF = Object.freeze({ count: 6, near: 150, lifts: 0.3, burns: 1.7, up: 25, meet: 9, fills: 20, open: 1.1 });
 
 /** Who comes out of a pod of `each`, in turn: `{ i, counts, bulwark? }`; `bears`: a bulwark first, for some of them. */
 export const outOf = (each, bears) => Array.from({ length: bears ? each - BULWARK_COMES.for + 1 : each }, (_, i) => (bears && i === 0 ? { i, counts: BULWARK_COMES.for, bulwark: {} } : { i, counts: 1 }));
@@ -61,6 +61,14 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
     }
     return best;
   }
+  /** How far along `lane` its gate meets the wall: a way may come at that aslant. */
+  function touches({ points, went, breach }) {
+    const off = WALL_HALF + BULWARK.nose - 0.4, far = (i) => offWall(points[i].x, points[i].z);
+    let i = breach;
+    while (i > 1 && far(i - 1) < off) i--;
+    const [a, b] = [far(i - 1), far(i)];
+    return went[i - 1] + (went[i] - went[i - 1]) * Math.max(0, Math.min(1, (a - off) / (a - b || 1)));
+  }
   /** Where along its lane it is, from where it stands: past a gun it left that for. */
   function backOn(pack, b) {
     const { points, went } = pack.lane, { x, z } = b.ship.flight.position, last = whole(pack) ? pack.lane.breach : points.length - 1;
@@ -103,7 +111,7 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
     let on = null;
     if (b.gun) { if (b.gun.alive && goes(b, b.gun.flight.position.x, b.gun.flight.position.z, dt, BULWARK.nose + 0.75 * b.gun.radius) < 1.2) on = b.gun; }
     else {
-      const { lane } = pack, end = wall ? lane.went[lane.breach] - WALL_HALF - BULWARK.nose + 0.6 : pack.end;
+      const { lane } = pack, end = wall ? (pack.touch ??= touches(lane)) : pack.end;
       const waits = pack.bells.some((o) => o !== b && o.ship.alive) && !pack.there && !(wall && pack.far > lane.went[lane.breach] - pack.halt - 1); // (at the wall it goes on by itself)
       b.far = Math.max(b.far, Math.min(end, b.far + BULWARK.speed * dt, waits ? pack.far + BULWARK.ahead : Infinity));
       const at = along(lane, b.far, b.i), { x, z } = at;
@@ -182,7 +190,7 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
 
   return {
     /** What a bulwark has besides what any of its pack has (packs.js `climbs`), `far` along its lane. */
-    of: (far, i, from) => ({ bulwark: true, off: false, counts: BULWARK_COMES.for, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), room: 2, gun: null, leans: null, lean: 0, wait: 0, lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
+    of: (far, i, from) => ({ bulwark: true, off: false, counts: BULWARK_COMES.for, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), room: 2.9, gun: null, leans: null, lean: 0, wait: 0, lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
     step(pack, b, dt) {
       if (b.climbs > 0) climbs(pack, b, dt); else march(pack, b, dt);
       b.way = b.yaw;

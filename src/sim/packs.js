@@ -21,7 +21,7 @@ const EASY = 0.5;                         // of its speed, with what it came for
 const LOOK = 0.5;                         // s between two looks for something to shoot
 const STEADY = 0.34, YOURS = 0.75;        // the share of a pack that stays at its work when it is shot at; and how often you are gone for before another who flies
 const EASES = 2.4, TURNS = 3.5;           // how fast one gathers way and turns (a second)
-const COVER = 0.62;                       // …and behind a bulwark, to so much of it across
+const COVER = { wide: 0.62, back: 9 };     // …and behind a bulwark, to so much of it across, and so much farther back
 const WALL_HALF = 5;                      // units: half the wall's thickness, with what stands out of it
 const CLIMB = 1.1, LEAP = 7;              // s one takes from the open pod to its place, and how high it goes over the shell's lip on the way
 
@@ -65,9 +65,9 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
 
   /** The place of `b` as its pack stands, into `_p`: drawn in to the lane where something stands there. */
   function placeOf(pack, b) {
-    const far = Math.min(pack.end, Math.max(0, pack.far + b.off[1])), p = along(pack.lane, far, b.i), { x, z, nx, nz } = p;
+    const far = Math.min(pack.end, Math.max(0, pack.far + b.off[1] - (pack.bears && !b.bulwark ? COVER.back : 0))), p = along(pack.lane, far, b.i), { x, z, nx, nz } = p;
     b.i = p.i;
-    const near = offWall(x, z), wide = near < FILE.from ? Math.min(1, (FILE.wide + (near / FILE.from) * CLUMP.wide) / CLUMP.wide) : pack.lead ? COVER : 1;
+    const near = offWall(x, z), wide = near < FILE.from ? Math.min(1, (FILE.wide + (near / FILE.from) * CLUMP.wide) / CLUMP.wide) : pack.lead ? COVER.wide : 1;
     for (let k = wide; k > 0.05; k -= 0.25) {
       const px = x + nx * b.off[0] * k, pz = z + nz * b.off[0] * k;
       if (free(pack, px, pz)) return Object.assign(p, { x: px, z: pz });
@@ -216,6 +216,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
       let i = 0;
       points.forEach((p, j) => { if (j < breach && hypot2(p.x - spot.x, p.z - spot.z) < hypot2(points[i].x - spot.x, points[i].z - spot.z)) i = j; });
       const pack = { n: k, lane, gap: points[breach], section: closes(lane.way), job: ground.jobOf('tank', k), far: went[i], start: i, lead: null, end: went.at(-1), halt: draw.range(...HALTS), places: clump(n, draw), bells: [], bears, all: false, there: false, foe: null, until: -Infinity };
+      if (bears) { const { x, z } = along(lane, pack.far + BULWARK.ahead, i); pack.leads = { x, z }; } // (where it comes down, out of the pod)
       packs.push(pack);
       return pack;
     },

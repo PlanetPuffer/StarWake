@@ -10,7 +10,7 @@ import { BONE, DARK, HORN, IVORY, LIGHT, PLUM, along, hash, mix, round, shellwor
 const { PI, abs, cos, max, sin } = Math;
 const SCALE = 0.78, LOW = 5.1, HANG = 1.9; // the drawing's units to the world's; how high in the drawing its middle lies, and how far all of it is lifted from where it is drawn
 /** How wide a middling plate of it is, by which its marks are measured (shellcoat.js); how high its middle hangs over the ground, and how far ahead of that its gate's face is. */
-export const BULWARK_SHELL = 2.6, BULWARK_OVER = (LOW + HANG) * SCALE, BULWARK_NOSE = 7.4 * SCALE;
+export const BULWARK_SHELL = 4.7, BULWARK_OVER = (LOW + HANG) * SCALE, BULWARK_NOSE = 6.1 * SCALE;
 const inUnits = (draw) => (k) => { const s = shellwork(k, { size: BULWARK_SHELL }); s.within(new Matrix4().makeScale(SCALE, SCALE, SCALE).multiply(new Matrix4().makeTranslation(0, -LOW, 0)), () => draw(s)); };
 const world = ([x, y, z]) => Object.freeze([x * SCALE, (y - LOW) * SCALE, z * SCALE]);
 
@@ -23,10 +23,15 @@ function turned(s, rows, { n = 9, paint = BONE, flow = 0.5 } = {}) {
 const HIGH = (v) => mix(5.0, 4.3, max(0, v)), DEEP = (v) => mix(-0.8, 8.6, v); // its trench: how high at `v` (0: behind the gate, 1: its stern), and how far back it is there
 const GATE = 5.6; // how far behind its middle the gate is drawn about
 
+/** A plate at `P(u, v, how deep in it)` that is shell on its back too, for that is seen here. */
+function backed(s, P, o) {
+  s.plate((u, v) => P(u, v), o);
+  if (!o.thin) s.plate((u, v) => P(mix(0.05, 0.95, u), mix(0.05, 0.95, v), 0.85 * o.t), { nu: 2, nv: 3, thin: true, out: o.out.map((x) => -x), paint: HORN });
+}
 /** One slab of the gate, about angle `a`: `w` half its width (radians), `r` out, a ridge `ridge` high down it; its top falls from `h` by `fall` on the side `skew` (-1 or 1), and leans back; its foot rises to a point the same way. */
-const slab = (s, a, w, r, h, { fall, ridge, skew, t = 1.5, foot = 2.0, back = 2.4, ...o }) => s.plate((u, v) => {
+const slab = (s, a, w, r, h, { fall, ridge, skew, t = 1.5, foot = 2.0, back = 2.4, ...o }) => backed(s, (u, v, deep = 0) => {
   const x = 2 * u - 1, off = (x * skew + 1) / 2;
-  return round(a + x * w * (1 - 0.12 * v), r + ridge * (1 - abs(x)) - back * v * v - 0.9 * (1 - v) ** 3, mix(foot + 1.6 * off, h - fall * off ** 1.4, v));
+  return round(a + x * w * (1 - 0.12 * v), r + ridge * (1 - abs(x)) - back * v * v - 0.9 * (1 - v) ** 3 - deep, mix(foot + 1.6 * off, h - fall * off ** 1.4, v));
 }, { t, nu: 2, nv: 4, bevel: 0.06, out: round(a, 1, 0.1), ...o });
 /** The leaf of the gate on side `k`: a great slab and another lapped behind it; the left one stands taller. */
 const LEAF = Object.freeze({ 1: 8.8, [-1]: 10.6 }), HEM = (v, tone) => (v < 0.22 ? PLUM : tone);
@@ -42,9 +47,9 @@ const cleft = (s, { nu = 10, nv = 3, egg = { nu: 9, nv: 7 } } = {}) => s.within(
 
 /** Its shields: [which side, from, to (along it), how high, how far out, its tone]: no two of one height, each side's gaps against the other's plates. */
 const SHIELDS = [[1, 0.6, 5.0, 7.4, 7.2, IVORY], [1, 6.8, 11.6, 8.9, 6.6, BONE], [-1, 0.6, 6.0, 9.3, 7.2, BONE], [-1, 7.8, 11.8, 6.9, 6.4, IVORY]];
-const shield = (s, [k, z0, z1, h, x, tone], o = {}) => s.plate((u, v) => {
+const shield = (s, [k, z0, z1, h, x, tone], o = {}) => backed(s, (u, v, deep = 0) => {
   const [r, y] = along([[x - 0.7, 1.6], [x, 3.2], [x - 0.7, 0.72 * h], [x - 3.6, h]], v);
-  return [k * (r + 1 - abs(2 * u - 1) + 0.9 * (0.5 - u)), y - (v > 0.5 ? 1.3 * (1 - u) * (2 * v - 1) : -0.9 * u * (1 - 2 * v)), mix(z0, z1, u) + 1.7 * v * v];
+  return [k * (r - deep + 1 - abs(2 * u - 1) + 0.9 * (0.5 - u)), y - (v > 0.5 ? 1.3 * (1 - u) * (2 * v - 1) : -0.9 * u * (1 - 2 * v)), mix(z0, z1, u) + 1.7 * v * v];
 }, { t: 1.2, nu: 2, nv: 4, bevel: 0.07, out: [k, 0.4, 0], paint: (u, v) => (v < 0.24 ? PLUM : tone), ...o });
 /** Loose pieces round it, thick and uneven, low: with the shields of their side. */
 const CHIPS = 7;
@@ -80,11 +85,11 @@ export const BULWARK = Object.freeze({
   'gate 1': inUnits(gate(1)), 'gate -1': inUnits(gate(-1)), 'side 1': inUnits(side(1)), 'side -1': inUnits(side(-1)), 'lid 1': inUnits(lid(1)), 'lid -1': inUnits(lid(-1)),
   flare: (k) => { const s = shellwork(k, { size: BULWARK_SHELL }); s.within(new Matrix4().makeScale(SCALE, SCALE, SCALE), () => flare(s)); },
   far: inUnits((s) => {
-    const few = { nu: 2, nv: 2 };
+    const sheet = { thin: true }; // (as wide and as marked as the whole one's, without their edges)
     cleft(s, { nu: 4, nv: 2, egg: { nu: 5, nv: 4 } });
-    trunk(s, { nu: 3, nv: 2 });
-    for (const k of [1, -1]) { gate(k, few)(s); lid(k, { nu: 2, nv: 2, thin: true })(s); }
-    for (const a of SHIELDS) shield(s, a, few);
+    trunk(s, { nu: 3, nv: 3 });
+    for (const k of [1, -1]) { gate(k, sheet)(s); lid(k, { nv: 2, thin: true })(s); }
+    for (const a of SHIELDS) shield(s, a, sheet);
   }),
 });
 

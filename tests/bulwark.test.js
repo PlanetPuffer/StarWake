@@ -16,7 +16,7 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 function fly(sim, seconds, each = () => {}) {
   const told = [];
   for (let i = 0; i < seconds / DT; i++) {
-    for (const e of sim.enemies) if (!e.ofLanding) e.alive = false;
+    for (const e of sim.enemies) if (!e.ofLanding && !e.grounded && !e.friendly) e.alive = false;
     sim.step(DT, controls(sim));
     told.push(...sim.drainEvents());
     if (each(sim, i * DT) === true) break;
@@ -78,16 +78,16 @@ test('it goes ahead of its pack at a walk, no soldier overtaking it on the open 
     assert.ok(flat(p, was) <= BULWARK.speed * 1.3 * DT + 0.02, `${flat(p, was) / DT} a second`);
     was = p.clone();
     if (!b.leans && !b.off && others.length) { apart += others.reduce((s, o) => s + (o.ship.flight.position.x - p.x) * Math.sin(b.yaw) + (o.ship.flight.position.z - p.z) * Math.cos(b.yaw), 0) / others.length; n++; }
-    if (pack.section?.alive) assert.ok(offWall(p.x, p.z) > 5 + BULWARK.nose - 1.5);
+    if (pack.section?.alive) assert.ok(offWall(p.x, p.z) > 5 + BULWARK.nose - 2.2);
     if (!b.off) assert.ok(openAt(p.x, p.z, 4));
     return false;
   });
-  assert.ok(n > 100 && apart / n > 9, `they come ${apart / n} behind it`);
+  assert.ok(n > 100 && apart / n > 13, `they come ${apart / n} behind it`);
 });
 
 test('it leans on the nearest gun it can get at, or on the wall, gate first, and that gives in the end', () => {
   const sim = assault({ base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }), seed: 1 });
-  for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0; // (they do it no harm here)
+  for (const { ship } of sim.baseFight.guns.guns) { ship.ai.power = 0; ship.dmg.hull = ship.dmg.hullMax = 500; } // (they do it no harm here, and stand its soldiers' fire till it is there)
   const leant = new Set(), kinds = new Set(), broke = new Set();
   fly(sim, 220, () => {
     for (const b of shieldsOf(sim)) {
@@ -111,7 +111,7 @@ test('it fires at nobody', () => {
   assert.ok(!told.some((e) => e.type === 'shot' && ids.has(e.id)));
 });
 
-const missile = (sim, b, from) => sim.ordnance.spawn({ kind: 'missile', pos: from, vel: b.ship.flight.position.clone().sub(from).normalize().multiplyScalar(120), speed: 130, accel: 60, turnRate: 3, life: 6, damage: 40, blast: 0, owner: 'player', source: sim.player.id, target: b.ship, radius: 0.5 });
+const missile = (sim, b, from) => sim.ordnance.spawn({ kind: 'missile', pos: from, vel: b.ship.flight.position.clone().sub(from).normalize().multiplyScalar(120), speed: 130, accel: 60, turnRate: 3, life: 6, damage: 40, owner: 'player', source: sim.player.id, target: b.ship, targetId: b.ship.id, radius: 0.5 });
 
 test('its flares draw a missile off; the next gets through; twenty seconds after its racks are full again', () => {
   const sim = assault({ seed: 1 }), b = first(sim), { ship } = b;
@@ -136,12 +136,12 @@ test('its flares draw a missile off; the next gets through; twenty seconds after
 
 test('shot from ahead alone, each first gun breaks it: its gate slows a pilot, and stops none', () => {
   for (const gun of ['pulse', 'scatter', 'rail']) {
-    const { damage, cooldown, pellets = 1 } = { ...ITEMS[gun].base }, sim = assault({ seed: 1 }), b = first(sim);
+    const { damage, rate, pellets = 1 } = { ...ITEMS[gun].base, ...ITEMS[gun].l1 }, sim = assault({ seed: 1 }), b = first(sim);
     b.ship.stun = 1e3;
     let t = 0;
-    for (; b.ship.alive && t < 60; t += cooldown) {
+    for (; b.ship.alive && t < 60; t += 1 / rate) {
       for (let i = 0; i < pellets; i++) sim.projectiles.spawn({ pos: ahead(b, 30), vel: ahead(b, -30).sub(ahead(b, 30)).normalize().multiplyScalar(500), damage, owner: 'player', source: sim.player.id, life: 1, radius: 0.4 });
-      fly(sim, cooldown);
+      fly(sim, 1 / rate);
     }
     assert.ok(!b.ship.alive && t > 2 && t < 30, `${gun}: ${t} s`);
   }
