@@ -123,8 +123,8 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }, as = AL
       d.share = getsIn(d).takes;
     }
     both.tower = Math.max(0, both.tower - (d.share * loadLeft(d) * Math.min(1, down / as.together)) / stays);
-    d.squad ??= Array.from({ length: each }, (_, i) => ({ i, hull: 1, at: null, stands: null, counts: SQUAD / each }));
-    d.squad = d.squad.slice(0, Math.max(0, d.squad.length - shot(Math.floor(d.alone)) + shot(Math.floor(d.alone) - 1)));
+    d.squad ??= as.squad(d);
+    as.shot(d, shot(Math.floor(d.alone)) - shot(Math.floor(d.alone) - 1));
     if (d.squad.length === 0) gone(d, true);
   }
   /** A stalker of `d`'s that lies burns on, and is gone (stalkers.js). */
@@ -155,7 +155,7 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }, as = AL
       mend(dt);
       const down = both.drops.reduce((n, d) => n + (d.at === 'down' ? loadLeft(d) : 0), 0);
       for (const d of both.drops) {
-        if (d.at === 'lands' && (d.t += dt) >= as.lands) Object.assign(d, { at: 'down', shield: 0 });
+        if (d.at === 'lands' && (d.t += dt) >= as.lands) { Object.assign(d, { at: 'down', shield: 0 }); as.opened?.(d); }
         else if (d.at === 'down') {
           d.went += dt;
           burn(d, dt);

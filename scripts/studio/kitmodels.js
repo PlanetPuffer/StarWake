@@ -10,6 +10,7 @@ import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
 import { ATTACKERS } from '../../src/gen/shipkit/vehicles.js';
 import { CREATURES } from '../../src/gen/shipkit/bloomground.js';
 import { ARMY, wholeBell, wholePod } from '../../src/gen/shipkit/bloomarmy.js';
+import { BULWARK, RACKS, gateAt, lidAt, sideAt } from '../../src/gen/shipkit/bulwark.js';
 import { NESTLINGS } from '../../src/gen/shipkit/bloomshells.js';
 import { DEAD_PAINTS, DEAD_SATELLITES, UNIT as DEAD_UNIT, drawDeadSatellite } from '../../src/gen/shipkit/deadsatellites.js';
 import { LITTER } from '../../src/gen/shipkit/litter.js';
@@ -252,6 +253,15 @@ const ALL = [
   ].map(([name, dials, base]) => ({ name: `attacker ${side} stalker ${name}`, draw: ATTACKERS[`${side} stalker`].draw, ground: 0, base, travel: { ...STILL, ...(base && { turretPitch: [base.turretPitch, base.turretPitch] }), ...dials } }))),
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ...(name !== 'spore' && { ground: 0 }) })),
   ...Object.entries({ ...ARMY, soldier: wholeBell, pod: wholePod(0), 'pod open': wholePod(1) }).map(([name, draw]) => ({ name: `army ${name}`, draw, ...(!name.startsWith('pod') && { allow: [{ kind: 'loose', part: 'the hull', why: 'it floats: its heart hangs bare under its bell, and the broken ring and the loose pieces about that touch nothing' }] }) })),
+  { name: 'army bulwark', travel: { lids: [0, 1], folded: [0, 0.4] }, // (folded further it lies in its pod, the shields pressed on each other)
+    pieces: { body: { draw: BULWARK.body }, ...Object.fromEntries(['gate', 'side', 'lid'].flatMap((what) => [1, -1].map((k) => [`${what} ${k}`, { draw: BULWARK[`${what} ${k}`], on: 'body' }]))), ...Object.fromEntries(RACKS.map((_, i) => [`flare ${i}`, { draw: BULWARK.flare, on: 'body' }])) },
+    pose({ lids = 0, folded = 0 }, parts) {
+      const put = (name, m) => m.decompose(parts[name].position, parts[name].quaternion, parts[name].scale);
+      for (const k of [1, -1]) { put(`gate ${k}`, gateAt(k, folded)); put(`side ${k}`, sideAt(k, folded)); put(`lid ${k}`, lidAt(k, lids)); }
+      RACKS.forEach((m, i) => put(`flare ${i}`, m));
+    },
+    allow: [...[1, -1].map((k) => ({ kind: 'loose', part: `side ${k}`, why: 'its shields and the loose pieces hang on the light, touching nothing, as all the Bloom\'s do' })), { kind: 'loose', part: 'body', why: 'its cups hang in the light of its trench' }] },
+  { name: 'army bulwark far', draw: BULWARK.far, allow: [{ kind: 'loose', part: 'the hull', why: 'its shields hang on the light, touching nothing' }] },
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   ...Object.entries(DROPSHIPS).map(([side, { draw }]) => ({ name: `lander ${side}`, draw, unit: UNIT, palette: DROPSHIP_PAINTS[side], travel: { turretPitch: [-0.2, 1.2] }, poses: { Flying: { act: 0 }, 'Its engines up, its legs out': { act: 0.5 }, Landed: { act: 1 } } })),
   { name: 'warp gate', draw: (k) => drawGateRing(k), palette: { ...GATE_PAINTS, finish: 'worn', glare: 0.3 } },

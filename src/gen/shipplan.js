@@ -48,6 +48,7 @@ export const OVARCH_GROWN = 33;
 export const MARKER_R = 14;
 
 export const POD_REACH = 9;
+const BULWARK_REACH = 6.8; // units: the Bloom's shield walker's, as it is hit
 const BELL_REACH = 3.7; // units: a shell pod's and a soldier's, as they are hit
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], starwake: [9.8, 9.8], // there is one
@@ -97,7 +98,7 @@ export const ROLE_RADIUS = {
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
   fieldgun: [6, 7],
   popup: [7.5, 8.5], flakbattery: [9, 9.5], rocketcarrier: [9, 9.5], repairrig: [8.5, 9.2], smokegun: [9, 9.5], // a guard's most: under the smallest of the targets it stands among
-  shellpod: [POD_REACH, POD_REACH], bell: [BELL_REACH, BELL_REACH], // what the Bloom lands on your base (sim/basepods.js, sim/packs.js), as big as it is drawn
+  shellpod: [POD_REACH, POD_REACH], bell: [BELL_REACH, BELL_REACH], bulwark: [BULWARK_REACH, BULWARK_REACH], // what the Bloom lands on your base (sim/basepods.js, sim/packs.js), as big as it is drawn
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
   vehicle: [8.6, 8.6], // an attacker's on your base's ground, as big as it is drawn (shipkit/vehicles.js)
   truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
@@ -1722,6 +1723,10 @@ function shellpodDesign() {
 function bellDesign() {
   return { design: 'bell', reach: BELL_REACH, foot: 3.2, parts: [part('bell', 'box', [3.6, 3.4, 3.6], [0, 1.4, 0]), part('ring', 'box', [6, 1, 6], [0, -1, 0], { material: 'accent' })], engines: [], guns: [] };
 }
+/** What goes ahead of some of them (sim/bulwark.js): its gate before, the rest of it behind, hung low (drawn in gen/shipkit/bulwark.js). */
+function bulwarkDesign() {
+  return { design: 'bulwark', reach: BULWARK_REACH, foot: 5.46, parts: [part('gate', 'box', [11.6, 6.2, 2.4], [0, 0.9, -4.4]), part('body', 'box', [10.6, 5.2, 10], [0, 0, 2.4], { material: 'accent' })], engines: [], guns: [] };
+}
 
 /** A command drone: a lantern between two plates, a big pod at each corner and a mast above and below. */
 function commandDroneDesign() {
@@ -1998,7 +2003,7 @@ function gearDesign(r) {
 }
 
 const DESIGNS = {
-  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], flagdrone: [commandDroneDesign], marker: [markerDesign], shellpod: [shellpodDesign], bell: [bellDesign],
+  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], flagdrone: [commandDroneDesign], marker: [markerDesign], shellpod: [shellpodDesign], bell: [bellDesign], bulwark: [bulwarkDesign],
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign], starwake: [starwakeDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
