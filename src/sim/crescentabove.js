@@ -13,7 +13,7 @@ import { POD_WAY, STAYS } from './podsboth.js';
  * Its pods go so many s `apart` (as LET_GO's), and are `falls` s on their way to where they come in reach, where one from the dark is POD_TIME.far; pushed off at `push` u/s. It stays `stays` s after its last. Broken over the base, what is left of it is seen for `wreck` s.
  */
 const FULL = 0.5; // the share of its way up from which it is drawn whole
-export const OVERHEAD = Object.freeze({ far: 3600, times: 1.9, comes: 15, low: 0.03, off: 1.4, behind: 0.42, past: 0.5, drifts: 0.0022, lies: 0.32, clear: 0.7, apart: LET_GO.apart, falls: POD_WAY.seat, push: 26, stays: 5, wreck: 45 });
+export const OVERHEAD = Object.freeze({ far: 3600, times: 1.9, comes: 15, low: 0.03, off: 1.4, behind: 0.42, past: 0.5, drifts: 0.0022, lies: 0.32, clear: 0.7, apart: LET_GO.apart, falls: POD_WAY.seat, push: 26, stays: 5, wreck: 30 });
 
 const UP = new Vector3(0, 1, 0), _x = new Vector3(), _z = new Vector3(), _m = new Matrix4(), _q = new Quaternion(), ACROSS = new Vector3(1, 0, 0);
 const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };

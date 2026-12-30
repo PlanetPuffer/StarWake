@@ -14,8 +14,10 @@ import { createWarship } from './warship.js';
 const LIT = Object.freeze({ uWindow: [0.95, 2], uLamp: [0.95, 2.2] }), FILL = [0.75, 0.6], THROUGH = 3; // its own lights by day and by night; by deep night so many times as bright again, for what that air takes; what its paint gives off beside the ground's light
 const HELD = 0.45, READY = 1.6, FALLS = 1.5, BURNS = 0.8; // how bright a pod is in its seat, the more as it is lit, and on its way, as bloomarmy.js has it; its engines' fire
 const { smoothstep, lerp } = THREE.MathUtils;
-/** Broken over the base, what is left of it: its pieces drift apart so far a second (units, in the ship's own lie; slower as they go), turn, and come down faster and faster, to be gone behind the edge of the land; its lights go out over so many s. */
-const WRECK = Object.freeze({ apart: 7, drag: 0.03, falls: 2.4, turns: 0.05, dims: 6 });
+/** Broken over the base, what is left of it: its pieces drift apart so far a second (units, in the ship's own lie; slower as they go), turn, and come down faster and faster, to be gone behind the edge of the land; its lights go out over so many s; the haze low over the land takes it (`hazes`, s from first to last), and it is less and less (`thins`). */
+const WRECK = Object.freeze({ apart: 7, drag: 0.03, falls: 2.4, turns: 0.05, dims: 6, hazes: Object.freeze([8, 24]), thins: Object.freeze([14, 29]) });
+
+const scene = (o) => { while (o && !o.isScene) o = o.parent; return o; };
 
 /** All of it under `root` for `sim`'s fight, in steps: `sync(dt, time)` each frame. The pods' shapes are made (bloomarmy.js armyShapes). */
 export function* createCrescentAboveView(sim, root) {
@@ -61,8 +63,11 @@ export function* createCrescentAboveView(sim, root) {
       p.object.position.copy(p.at).addScaledVector(p.way, out).multiplyScalar(times).applyQuaternion(overhead.quaternion).add(overhead.place);
       p.object.position.y -= 0.5 * WRECK.falls * p.falls * age * age;
       p.object.quaternion.copy(overhead.quaternion).multiply(q.setFromAxisAngle(p.axis, WRECK.turns * p.falls * age));
-      p.object.scale.setScalar(LADEN.unit * times);
+      p.object.scale.setScalar(Math.max(1e-6, LADEN.unit * times * (1 - smoothstep(age, ...WRECK.thins))));
     }
+    const haze = smoothstep(age, ...WRECK.hazes), low = scene(root)?.fog?.color;
+    if (low) u.uAir.value.lerp(low, haze);
+    u.uThick.value = lerp(u.uThick.value, 0.88, haze);
     for (const name of Object.keys(LIT)) u[name].value *= Math.max(0, 1 - age / WRECK.dims);
   }
   /** Its paint in the air of the hour, and its own lights. */
