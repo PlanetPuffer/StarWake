@@ -7,8 +7,8 @@ import { createRng } from '../core/rng.js';
 import { LANDINGS, OUTPOSTS, WAYS } from '../gen/baseplan.js';
 import { POD_REACH } from '../gen/shipplan.js';
 import { ROLE_STATS } from './ai.js';
-import { ABOVE_WORTH, bothDrops, shuffled } from './baseattack.js';
-import { LANDED_HULL, SQUAD } from './basedrops.js';
+import { ABOVE_WORTH, SQUAD, bothDrops, shuffled } from './baseattack.js';
+import { LANDED_HULL } from './basedrops.js';
 import { BASE_FIRE, SPOTTED_FIRE } from './baseguns.js';
 import { SHIP_ON_FORCE } from './baseships.js';
 import { openAt } from './basevehicles.js';
@@ -92,7 +92,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   /** Pod `k` is `t` s from where it lands, on its way down to it. */
   const fall = (k, t, out) => out.copy(k.at).addScaledVector(k.from, t * POD_FALL.speed);
   /** Whether pod `k`, about to open, bears a bulwark: one of each wave does, but for the most there may be at once. */
-  const bears = (k) => bulwarks && k.i === (bearers[k.wave] ??= bearerOf(both ? bearerDraw(both, k.wave) : draws.fork(`bulwark ${k.wave}`), list[k.wave]?.length)) && packs.reduce((n, p) => n + Number(p.bells.some((b) => b.bulwark && b.ship.alive)), 0) < BULWARK_COMES.most, bearers = [];
+  const bears = (k) => bulwarks && k.i === (bearers[k.wave] ??= bearerOf(both ? bearerDraw(both, k.wave) : draws.fork(`bulwark ${k.wave}`), list[k.wave]?.length)) && packs.reduce((n, p) => n + Number(p.bears && (p.bells.length ? p.bells[0].bulwark && p.bells[0].ship.alive : !p.all)), 0) < BULWARK_COMES.most, bearers = [];
   const aboard = (k) => k.phase === 'seated' || k.phase === 'lights';
   const loaded = (k) => k.inside > 0 && (k.phase === 'far' || aboard(k) || k.ship.alive);
   const standing = (k) => loaded(k) || Boolean(k.pack?.bells.some((b) => b.ship.alive));
@@ -199,7 +199,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   function stillThere(d) {
     const k = brings(d), q = new Quaternion();
     k.ship = { alive: false, id: -1, radius: POD_REACH, flight: { position: k.at.clone(), quaternion: q, velocity: new Vector3() } };
-    Object.assign(k, { phase: 'shell', t: d.went, inside: 0, out: true, lain: d.went + POD_TIME.drills, pack: force.again(d.n, k.w, k.spot, each, d, sim.time) });
+    Object.assign(k, { phase: 'shell', t: d.went, inside: 0, out: true, lain: d.went + POD_TIME.drills, pack: force.again(d.n, k.w, k.spot, each, d, sim.time, SQUAD / each) });
   }
   /** What the record had here as you left it. */
   function again() {

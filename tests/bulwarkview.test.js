@@ -46,7 +46,7 @@ test('it is seen in its pod as that opens, out of it, among its pack, leaning on
   until(() => shields().some((b) => b.gun && b.lean === 1));
   const b = shields().find((s) => s.lean === 1), stood = meshOf(b.gun);
   eye.copy(b.ship.flight.position).add(new Vector3(0, 60, 0));
-  look(); look();
+  for (let i = 0; i < 60; i++) look();
   assert.equal(drawn('body') >= 1 && drawn('flare'), 6 * drawn('body'));
   assert.ok(stood.quaternion.angleTo(b.gun.flight.quaternion) > 0.08, 'the gun is pushed over');
   assert.ok(new Vector3(0, 1, 0).applyQuaternion(b.gun.flight.quaternion.clone().invert()).applyQuaternion(stood.quaternion).dot(new Vector3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw))) > 0.05, 'away from it');
@@ -56,6 +56,10 @@ test('it is seen in its pod as that opens, out of it, among its pack, leaning on
   eye.y -= 900;
   b.ship.alive = false;
   look();
+  const left = stood.quaternion.angleTo(b.gun.flight.quaternion);
+  assert.ok(left > 0.05, `the gun does not snap upright: ${left}`);
+  for (let i = 0; i < 90; i++) look();
+  assert.ok(stood.quaternion.angleTo(b.gun.flight.quaternion) < 1e-3, 'it stands up again');
   assert.ok(called.has('sapBurst') && !called.has('explosion'));
   view.dispose();
 });

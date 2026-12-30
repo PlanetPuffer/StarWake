@@ -40,16 +40,19 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, effect
 
   /** What it leans on is pushed over from its foot, away from it: a gun; and dust and chips come off where they meet, a wall's too. */
   function gives(b, st, dt) {
-    const on = b.leans, k = b.lean * b.lean, mesh = on?.alive ? meshOf(on) : null;
-    if (!on?.alive || k <= 0) return;
-    const p = st.at, a = axis.set(-sin(b.yaw), 0, -Math.cos(b.yaw)), push = k * (0.75 + 0.25 * sin(sim.time * 2.1));
+    const leans = b.ship.alive && b.leans?.alive ? b.leans : null;
+    if (leans && (!st.on || st.push < 0.05)) st.on = leans;
+    st.push += clamp((leans && leans === st.on ? b.lean * b.lean : 0) - st.push, -1.6 * dt, 1.6 * dt); // (let go of, it stands up again)
+    const { on } = st, mesh = on?.alive ? meshOf(on) : null;
+    if (!on?.alive || st.push <= 0) return void (st.on = null);
+    const p = st.at, a = axis.set(-sin(b.yaw), 0, -Math.cos(b.yaw)), push = st.push * (0.75 + 0.25 * sin(sim.time * 2.1));
     if (mesh && !on.stand) {
       foot.copy(mesh.position).setY(high(mesh.position.x, mesh.position.z));
       q.setFromAxisAngle(v.set(a.z, 0, -a.x), TILTS * push * (0.55 + 0.45 * (1 - on.dmg.hull / on.dmg.hullMax)));
       mesh.position.sub(foot).applyQuaternion(q).add(foot);
       mesh.quaternion.premultiply(q);
     }
-    if (b.lean < 1 || (st.dust -= dt) > 0) return;
+    if (!leans || b.lean < 1 || (st.dust -= dt) > 0) return;
     st.dust = 0.22;
     const side = 4.4 * (2 * Math.random() - 1), at = v.copy(p).addScaledVector(a, BULWARK.nose - 0.4);
     at.x += a.z * side; at.z -= a.x * side; at.y += 3.2 * Math.random() - 2;
@@ -59,7 +62,7 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, effect
   function draw(b, dt, time, eye) {
     const { ship } = b;
     let st = seen.get(ship.id);
-    if (!st) seen.set(ship.id, (st = { at: ship.flight.position.clone(), died: null, whole: true, dust: 0, hull: ship.dmg.hull, hurt: 0, full: b.full, yaw: b.yaw }));
+    if (!st) seen.set(ship.id, (st = { at: ship.flight.position.clone(), died: null, whole: true, dust: 0, on: null, push: 0, hull: ship.dmg.hull, hurt: 0 }));
     const mesh = ship.alive ? meshOf(ship) : null;
     if (mesh) st.at.copy(mesh.position);
     else if (!ship.alive && st.died === null) { st.died = sim.time; effects.sapBurst(st.at, 1.5); }
@@ -77,7 +80,7 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, effect
     own.compose(v.set(st.at.x - sin(b.yaw) * 0.5 * b.lean, y, st.at.z - Math.cos(b.yaw) * 0.5 * b.lean), q.setFromEuler(e), s3.setScalar(size));
     const ajar = AJAR * smoothstep(b.full, 0, 0.03) * (1 - smoothstep(b.full, 0.85, 1));
     put(st, st.whole, { folded: 1 - smoothstep(out, 0.35, 0.95), up: max(b.lids * b.lids * (3 - 2 * b.lids), b.full < 1 ? ajar : 0), full: b.full, dead, t, bright: 1 + 0.12 * sin(time * 1.6 + n) + 0.5 * st.hurt + 0.4 * b.lids });
-    if (ship.alive) gives(b, st, dt);
+    gives(b, st, dt);
   }
   function burns(b, time) {
     for (const f of b.flares) {

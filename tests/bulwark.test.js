@@ -85,6 +85,41 @@ test('it goes ahead of its pack at a walk, no soldier overtaking it on the open 
   assert.ok(n > 100 && apart / n > 13, `they come ${apart / n} behind it`);
 });
 
+test('stunned, or back from a gun, its place waits for it: its pack never gets ahead of it, and it goes round what stands there', () => {
+  const sim = assault({ base: BASES.small, seed: 4 });
+  for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0;
+  const b = first(sim), { pack } = b;
+  let past = 0, n = 0, left = null;
+  fly(sim, 60, (_, t) => {
+    if (!b.ship.alive) return true;
+    b.ship.dmg.hull = b.ship.dmg.hullMax;
+    if (Math.floor(t / 12) !== Math.floor((t - DT) / 12)) b.ship.stun = 4;
+    if (b.off || b.leans) left = b.ship.flight.position.clone(); // (where the gun stood)
+    if (b.off || b.leans || b.ship.stun > 0) return false;
+    const { position: p } = b.ship.flight;
+    assert.ok(left || b.short < 12, `${b.short} behind its place`); // (back from a gun it has a way to go: its place waits for it)
+    if (offWall(p.x, p.z) > 12 && !(left && flat(left, p) < 14)) assert.ok(openAt(p.x, p.z, 3), `in what stands at ${p.x}, ${p.z}`);
+    for (const o of pack.bells) if (o !== b && o.ship.alive && o.climbs === 0 && !(pack.far >= pack.lane.went[pack.lane.breach])) { n++; if ((o.ship.flight.position.x - p.x) * Math.sin(b.yaw) + (o.ship.flight.position.z - p.z) * Math.cos(b.yaw) < -2) past++; }
+    return false;
+  });
+  assert.ok(n > 500 && past / n < 0.02, `${past} of ${n} ahead of it`);
+});
+
+test('at the wall it always comes to lean, with its pack or alone', () => {
+  for (const seed of [3, 5, 6]) for (const alone of [false, true]) {
+    const sim = assault({ base: BASES.small, seed }), waited = new Map();
+    for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0;
+    fly(sim, 120, () => {
+      for (const { section, bells } of sim.baseFight.packs) {
+        if (section) section.dmg.hull = section.dmg.hullMax;
+        for (const o of bells) { if (o.bulwark) o.ship.dmg.hull = o.ship.dmg.hullMax; else if (alone && o.climbs === 0) o.ship.alive = false; else o.wait = 9; }
+      }
+      for (const b of shieldsOf(sim)) if (b.ship.alive && b.climbs === 0 && !b.off && !b.leans && offWall(b.ship.flight.position.x, b.ship.flight.position.z) < 14) { waited.set(b, (waited.get(b) ?? 0) + DT); assert.ok(waited.get(b) < 12, `seed ${seed}: stands at the wall and does not lean`); }
+    });
+    assert.ok(waited.size > 0);
+  }
+});
+
 test('it leans on the nearest gun it can get at, or on the wall, gate first, and that gives in the end', () => {
   const sim = assault({ base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }), seed: 1 });
   for (const { ship } of sim.baseFight.guns.guns) { ship.ai.power = 0; ship.dmg.hull = ship.dmg.hullMax = 500; } // (they do it no harm here, and stand its soldiers' fire till it is there)
@@ -132,6 +167,17 @@ test('its flares draw a missile off; the next gets through; twenty seconds after
   const three = shot(ahead(b, -140, 50));
   assert.equal(three.up, 1);
   assert.equal(three.took, 0);
+});
+
+test('missiles that come together are drawn off together, six at most; one a second behind them is not', () => {
+  const sim = assault({ seed: 1 }), b = first(sim), { ship } = b, was = ship.dmg.hull;
+  missile(sim, b, ahead(b, -140, 50));
+  missile(sim, b, ahead(b, -138, 54));
+  fly(sim, 1.1);
+  assert.equal(ship.dmg.hull, was);
+  missile(sim, b, ahead(b, -140, 50));
+  fly(sim, 3);
+  assert.ok(ship.dmg.hull < was);
 });
 
 test('shot from ahead alone, each first gun breaks it: its gate slows a pilot, and stops none', () => {

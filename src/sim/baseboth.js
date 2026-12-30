@@ -6,7 +6,7 @@
 import { createRng } from '../core/rng.js';
 import { wayNumber } from '../gen/baseplan.js';
 import { breakAt, fall, levelStands, onDuty } from './base.js';
-import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOrder, postFor, postLost, satBreaks, wavesOf } from './baseattack.js';
+import { ABOVE_WORTH, SQUAD, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOrder, postFor, postLost, satBreaks, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, FLIES } from './cruiserabove.js';
 import { BASE_REPAIR, REPAIR } from './groundcrew.js';
@@ -45,7 +45,6 @@ export const SHOTS_STOPPED = Object.freeze({ most: 0.35, guard: 81, dome: 0.35 }
 export const MENDS = Object.freeze({ under: BASE_REPAIR.towerUnder, tower: BASE_REPAIR.tower, every: BASE_REPAIR.most + 3, costs: 2 });
 /** Groups of raiders that go for the base itself with each wave, below: the rest of them are for whoever is above. */
 export const RAIDS = 1;
-const SQUAD = 3;
 const LOOKS = 1;       // s between two looks for a rig with a charge left, once none was found
 const STOPPED = 0.1;   // a squad that took less of the tower than this, and broke nothing, was stopped
 

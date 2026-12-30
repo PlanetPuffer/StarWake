@@ -55,7 +55,7 @@ test('the scoring events are known', () => {
     capacitor: 200,
     carrier: 2000,
     clamp: 250,
-    commanddrone: 800, marker: 100, shellpod: 150, bell: 75,
+    commanddrone: 800, marker: 100, shellpod: 150, bell: 75, bulwark: 225,
     coolant: 200,
     coupling: 0,
     courier: 400,

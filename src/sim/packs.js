@@ -237,16 +237,16 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
       if (inside > 0) for (const { counts, ...v } of outOf(each, pack.bears).slice(pack.bells.length)) bells.push({ ...v, hull: 1, at: null, stands: null, counts: share * counts });
       return { pack: { far: pack.far, halt: pack.halt, places: pack.places, there: pack.there }, squad: bells };
     },
-    /** The `n`th pack, on way `w` from `spot`, as it was left (`from`, or null: it has come out whole since, `each` of them) `went` s ago: it has gone on as far as it would have; `now`: the sim's time. */
-    again(n, w, spot, each, { pack: from, squad, went, bears }, now) {
+    /** The `n`th pack, on way `w` from `spot`, as it was left (`from`, or null: it has come out whole since, `each` of them) `went` s ago (`share`: as in `kept`): it has gone on as far as it would have; `now`: the sim's time. */
+    again(n, w, spot, each, { pack: from, squad, went, bears }, now, share) {
       const pack = this.begin(n, w, spot, each, bears), all = squad ?? outOf(each, bears).map((v) => ({ ...v, hull: 1, at: null, stands: null })), led = all.some((v) => v.bulwark);
       Object.assign(pack, from, { all: true });
       pack.far = Math.min(upTo(pack), pack.far + (led ? BULWARK.speed : BELL.speed) * went);
       pack.there = pack.far >= pack.end;
-      for (const { i, hull, at, stands, bulwark } of all) {
+      for (const { i, hull, at, stands, bulwark, counts } of all) {
         const [ax, az] = bulwark ? [0, Math.min(bulwark.ahead ?? BULWARK.ahead, bulwarks.end(pack) - pack.far)] : pack.places[i], p = placeOf(pack, { off: [ax, az], i: 0 }), stayed = at && went === 0, x = stayed ? at[0] : p.x, z = stayed ? at[2] : p.z, y = high(x, z) + (bulwark ? BULWARK.over : BELL.over), b = this.climbs(pack, new Vector3(x, y, z), true, i);
         b.climbs = 0;
-        if (bulwark) Object.assign(b, { yaw: bulwark.yaw ?? Math.atan2(pack.lane.points[p.i].x - pack.lane.points[p.i + 1].x, pack.lane.points[p.i].z - pack.lane.points[p.i + 1].z), full: Math.min(1, (bulwark.full ?? 1) + went / RACKS_OF.fills), far: pack.far + az, i: p.i });
+        if (bulwark) Object.assign(b, { counts: squad ? Math.round(counts / share) : counts, yaw: bulwark.yaw ?? Math.atan2(pack.lane.points[p.i].x - pack.lane.points[p.i + 1].x, pack.lane.points[p.i].z - pack.lane.points[p.i + 1].z), full: Math.min(1, (bulwark.full ?? 1) + went / RACKS_OF.fills), far: pack.far + az, i: p.i });
         b.ship.dmg.hull = b.ship.dmg.hullMax * hull;
         if (stands !== null) b.ship.atTower = now - stands - went;
       }

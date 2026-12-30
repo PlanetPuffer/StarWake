@@ -415,3 +415,14 @@ test('a pack with a bulwark left to the base wears the tower as one without does
   const left = (bears) => { const d = { bears, squad: null }; d.squad = ways.squad(d); return [0, 1, 2, 3, 4, 5].map(() => { const n = d.squad.reduce((m, v) => m + v.counts, 0); ways.shot(d, 1); return n; }).concat(d.squad.length); };
   left(true).forEach((n, i) => assert.ok(Math.abs(n - left(false)[i]) < 1e-9));
 });
+
+test('worn down by the base while you were above, a bulwark comes back worth no more, however often you cross', () => {
+  const sim = begun({ seed: 5 }), of = (s) => s.baseFight.packs.flatMap((p) => p.bells).find((b) => b.bulwark && b.ship.alive);
+  assert.ok(fly(sim, 60, { until: () => of(sim)?.climbs === 0 }));
+  const b = of(sim);
+  b.counts = 1;
+  b.ship.dmg.hull = b.ship.dmg.hullMax / 3;
+  const down = over(over(sim, { seed: 5 }), { seed: 5 });
+  fly(down, DT);
+  assert.equal(of(down).counts, 1);
+});
