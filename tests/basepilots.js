@@ -13,7 +13,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { GLIDE_TIME } from '../src/sim/dropships.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { POD_TIME } from '../src/sim/basepods.js';
+import { POD_TIME } from '../src/sim/podtime.js';
 import { DOWN_TO, OVER as PLANET } from '../src/sim/basespace.js';
 import { HEAVIES, MANY, ON_YOU } from '../src/sim/baseraiders.js';
 import { errandGun } from '../src/sim/cruiserwave.js';

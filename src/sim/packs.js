@@ -208,16 +208,36 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
       packs.push(pack);
       return pack;
     },
-    /** The next soldier of `pack` climbs out of the shell that stands at `from`; `last`: no more will. */
-    climbs(pack, from, last = false) {
-      const i = pack.bells.length, off = pack.places[i], yaw = rng.range(-Math.PI, Math.PI), ship = soldier(from.x, from.y, from.z, yaw);
-      const b = { ship, counts: 1, pack, off, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, steady: rng.chance(STEADY) };
+    /** The next soldier of `pack`, its `i`th, climbs out of the shell that stands at `from`; `last`: no more will. */
+    climbs(pack, from, last = false, i = pack.bells.length) {
+      const off = pack.places[i], yaw = rng.range(-Math.PI, Math.PI), ship = soldier(from.x, from.y, from.z, yaw);
+      const b = { ship, counts: 1, pack, off, i0: i, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, steady: rng.chance(STEADY) };
       ship.ai.hitBy = -1;
       ship.ai.shots = 0;
       pack.bells.push(b);
       list.push(b);
       if (last) pack.all = true;
-      return ship;
+      return b;
+    },
+    /** `pack` for the record of an attack fought above as well (podsboth.js), and its soldiers, `inside` more of them still in the shell; `now`: the sim's time. */
+    kept(pack, inside, now, share) {
+      const bells = pack.bells.flatMap((b) => (b.ship.alive ? [{ i: b.i0, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, at: b.climbs > 0 ? null : b.ship.flight.position.toArray(), stands: b.ship.atTower === undefined ? null : now - Math.max(b.ship.atTower, b.ship.spottedAt ?? -Infinity), counts: share }] : []));
+      for (let i = 0; i < inside; i++) bells.push({ i: pack.bells.length + i, hull: 1, at: null, stands: null, counts: share });
+      return { pack: { far: pack.far, halt: pack.halt, places: pack.places, there: pack.there }, squad: bells };
+    },
+    /** The `n`th pack, on way `w` from `spot`, as it was left (`from`, or null: it has come out whole since, `each` of them) `went` s ago: it has gone on as far as it would have; `now`: the sim's time. */
+    again(n, w, spot, each, { pack: from, squad, went }, now) {
+      const pack = this.begin(n, w, spot, each), all = squad ?? Array.from({ length: each }, (_, i) => ({ i, hull: 1, at: null, stands: null }));
+      Object.assign(pack, from, { all: true });
+      pack.far = Math.min(upTo(pack), pack.far + BELL.speed * went);
+      pack.there = pack.far >= pack.end;
+      for (const { i, hull, at, stands } of all) {
+        const [ax, az] = pack.places[i], p = placeOf(pack, { off: [ax, az], i: 0 }), stayed = at && went === 0, x = stayed ? at[0] : p.x, z = stayed ? at[2] : p.z, y = high(x, z) + BELL.over, b = this.climbs(pack, new Vector3(x, y, z), true, i);
+        b.climbs = 0;
+        b.ship.dmg.hull = b.ship.dmg.hullMax * hull;
+        if (stands !== null) b.ship.atTower = now - stands - went;
+      }
+      return pack;
     },
     /** No more of `pack` will come out. */
     ends(pack) { pack.all = true; },

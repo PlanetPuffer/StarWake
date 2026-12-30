@@ -17,7 +17,7 @@ import { VEHICLES, createVehicles, squadOf } from './vehicles.js';
 
 /** The most vehicles that drive at once, a stalker counted as the three it comes for: a dropship with no room for its three waits. */
 export const VEHICLES_MOST = 12;
-const SQUAD = 3;
+export const SQUAD = 3;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: those that have landed stay to fight here. */
 export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack, the more as they are easier to hit: this many times the hull of one of those. */

@@ -8,7 +8,7 @@ import { LAMPS } from '../src/render/base/skin.js';
 import { SAT_SKY } from '../src/gen/satplan.js';
 import { inWall } from '../src/gen/baseplan.js';
 import { podsFor } from '../src/sim/baseattack.js';
-import { BELLS_MOST, POD_TIME } from '../src/sim/basepods.js';
+import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
 import { OVERHEAD } from '../src/sim/crescentabove.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { LET_GO, POD_LIES } from '../src/sim/spacepods.js';

@@ -14,6 +14,8 @@ import { createWarship } from './warship.js';
 const LIT = Object.freeze({ uWindow: [0.95, 2], uLamp: [0.95, 2.2] }), FILL = [0.75, 0.6], THROUGH = 3; // its own lights by day and by night; by deep night so many times as bright again, for what that air takes; what its paint gives off beside the ground's light
 const HELD = 0.45, READY = 1.6, FALLS = 1.5, BURNS = 0.8; // how bright a pod is in its seat, the more as it is lit, and on its way, as bloomarmy.js has it; its engines' fire
 const { smoothstep, lerp } = THREE.MathUtils;
+/** Broken over the base, what is left of it: its pieces drift apart so far a second (units, in the ship's own lie; slower as they go), turn, and come down faster and faster, to be gone behind the edge of the land; its lights go out over so many s. */
+const WRECK = Object.freeze({ apart: 7, drag: 0.03, falls: 2.4, turns: 0.05, dims: 6 });
 
 /** All of it under `root` for `sim`'s fight, in steps: `sync(dt, time)` each frame. The pods' shapes are made (bloomarmy.js armyShapes). */
 export function* createCrescentAboveView(sim, root) {
@@ -37,6 +39,32 @@ export function* createCrescentAboveView(sim, root) {
     herds.foot.put(own, 0, 0, hot);
     for (let i = 0; i < POD_JAWS; i++) herds.jaws.put(m.multiplyMatrices(own, jawAt(i, 0, part)), 0, 0, hot);
   };
+  let pieces = null;
+  /** What is left of it, `age` s after it broke: still in one another's place at first, then each on its own way down. */
+  function wreck(age) {
+    if (!pieces) {
+      pieces = ship.breakUp();
+      const mid = pieces.reduce((sum, p) => sum.add(p.at), new THREE.Vector3()).divideScalar(pieces.length);
+      pieces.forEach((p, i) => {
+        p.object.children[0].renderOrder = -0.5;
+        p.object.children[0].frustumCulled = false;
+        p.way = p.at.clone().sub(mid).normalize().multiplyScalar(0.7 + 0.15 * (i % 3));
+        p.axis = new THREE.Vector3(1, (i % 3) - 1, 0.6 * (i % 2 ? 1 : -1)).normalize();
+        p.falls = 0.85 + 0.12 * ((i * 2) % 5);
+        group.add(p.object);
+      });
+      herds.foot.begin(); herds.foot.end();
+      herds.jaws.begin(); herds.jaws.end();
+    }
+    const times = OVERHEAD.times, out = (WRECK.apart * (1 - Math.exp(-WRECK.drag * age))) / WRECK.drag;
+    for (const p of pieces) {
+      p.object.position.copy(p.at).addScaledVector(p.way, out).multiplyScalar(times).applyQuaternion(overhead.quaternion).add(overhead.place);
+      p.object.position.y -= 0.5 * WRECK.falls * p.falls * age * age;
+      p.object.quaternion.copy(overhead.quaternion).multiply(q.setFromAxisAngle(p.axis, WRECK.turns * p.falls * age));
+      p.object.scale.setScalar(LADEN.unit * times);
+    }
+    for (const name of Object.keys(LIT)) u[name].value *= Math.max(0, 1 - age / WRECK.dims);
+  }
   /** Its paint in the air of the hour, and its own lights. */
   function relight() {
     const n = LAMPS.value;
@@ -54,6 +82,11 @@ export function* createCrescentAboveView(sim, root) {
       if (dt === 0 && !awake) return; // set out by the view as it is made ready (view.js settle): it is all drawn once, too small to be seen
       group.visible = overhead.here && !overhead.gone;
       if (!group.visible) return;
+      if (overhead.broken !== null) {
+        lamps = -1;
+        relight();
+        return void wreck(overhead.broken);
+      }
       relight();
       object.position.copy(overhead.place);
       object.quaternion.copy(overhead.quaternion);

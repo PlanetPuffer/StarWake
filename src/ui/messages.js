@@ -118,9 +118,10 @@ const BELOW_SAYS = Object.freeze({
 });
 const belowSays = (ev) => { const said = BELOW_SAYS[ev.what]?.(ev); return said ? { news: news(...said, { key: 'their satellite' }) } : null; };
 /** What goes on in the place of the attack you have just left (baseboth.js), as you come to the other. */
-function crossedSays({ to, vehicles, drops, design, shots, here }) {
+function crossedSays({ to, vehicles, drops, design, shots, here, ship, pods, names: [comes = 'DROPSHIP', drives = 'VEHICLE'] = [] }) {
   const n = (k, word) => `${k} ${word}${k === 1 ? '' : 'S'}`;
-  if (to === 'space') return news(vehicles + drops > 0 ? 'bad' : 'plain', `THE GROUND HOLDS ITSELF${vehicles > 0 ? ` · ${n(vehicles, 'VEHICLE')} THERE` : drops > 0 ? ` · ${n(drops, 'DROPSHIP')} LANDING` : ''}`);
+  if (to === 'space') return news(vehicles + drops > 0 ? 'bad' : 'plain', `THE GROUND HOLDS ITSELF${vehicles > 0 ? ` · ${n(vehicles, drives)} THERE` : drops > 0 ? ` · ${n(drops, comes)} LANDING` : ''}`);
+  if (design === 'crescent') return ship === 'broken' ? news('good', 'THE CRESCENT IS BROKEN') : ship === 'gone' ? news('plain', 'THE CRESCENT IS GONE') : news('bad', ship === 'due' ? 'THE CRESCENT IS ON ITS WAY' : `THE CRESCENT IS STILL UP THERE · ${pods > 0 ? `${n(pods, 'POD')} IN ITS SEATS` : 'ITS SEATS ARE EMPTY'}`);
   const name = CRUISER_PLANS[design].name.toUpperCase();
   return shots === 0 ? news('good', 'THE SKY IS CLEAR OF THEIR CRUISER') : news('bad', here ? `THE ${name} IS STILL UP THERE · ${n(shots, 'SHOT')} LEFT` : `A ${name} IS ON ITS WAY`);
 }
@@ -972,7 +973,9 @@ export function messageFor(ev, sim) {
     case 'crescentTurns': return ev.sat ? { news: news('bad', 'THE CRESCENT IS TURNING ON THE SATELLITE · BREAK ITS HORN TIPS', { key: 'cairn cruiser' }) } : ev.mate ? onMate(ev, sim, 'THE CRESCENT') : ev.first ? { news: news('bad', 'THE CRESCENT IS TURNING ON YOU · GET OFF ITS LINE') } : null;
     case 'crescentSpent': return ev.first ? { news: news('good', 'ITS CHARGE IS SPENT · ITS FLANKS ARE OPEN') } : null;
     case 'broodStirs': return ev.first && !sim.baseFight ? { news: news('bad', 'NO WRECKS LEFT TO HAUL · THE CRESCENT BREEDS ITS OWN') } : null;
-    case 'crescentIn': return ev.pods ? { news: news('bad', `THE CRESCENT IS ${ev.above ? 'OVER CAIRN' : 'HERE'} · ${ev.pods} PODS IN ITS SEATS`, { key: 'cairn cruiser' }) } : { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
+    case 'crescentLeaves': return { news: news('plain', 'THE CRESCENT IS OUT OF PODS · IT LEAVES', { key: 'cairn cruiser' }) };
+    case 'crescentIn': if (ev.again) return null; // (it was there before you came: podsboth.js)
+      return ev.pods ? { news: news('bad', `THE CRESCENT IS ${ev.above ? 'OVER CAIRN' : 'HERE'} · ${ev.pods} PODS IN ITS SEATS`, { key: 'cairn cruiser' }) } : { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
     case 'raiderOut': return ev.first ? { news: news('bad', "THE DEAD COME OUT AT ITS STERN · HIT THEM IN THE GATE") } : null;
     case 'satSees': return { news: news('bad', 'THEIR SATELLITE HAS SEEN US · BREAK ITS DISH BEFORE IT CALLS', { key: 'their satellite' }) };
     case 'satCalls': return { news: news('bad', ev.early ? 'WE FIRED ON THEIR SATELLITE · IT CALLS THEM NOW' : 'THEIR SATELLITE CALLS · THEIR SHIPS ARE COMING', { key: 'their satellite' }) };
@@ -1037,7 +1040,7 @@ export function messageFor(ev, sim) {
     case 'baseStruck': return { news: news('bad', `CAIRN IS HIT · ITS TOWER TAKES ${ev.left > 0 ? `${ev.left} MORE` : 'NO MORE'}`, { key: 'cairn cruiser' }) };
     case 'cruiserAbove': return aboveSays(ev);
     case 'bothCrossed': return { news: crossedSays(ev) };
-    case 'squadAlone': return { news: news(ev.stopped ? 'good' : 'bad', ev.stopped ? 'GROUND: A SQUAD IS STOPPED AT THE WALL' : `GROUND: A SQUAD GOT IN · TOWER AT ${ev.tower}%`, { key: 'squad alone' }) };
+    case 'squadAlone': return { news: news(ev.stopped ? 'good' : 'bad', `GROUND: A ${ev.pack ? 'PACK' : 'SQUAD'} ${ev.stopped ? 'IS STOPPED AT THE WALL' : `GOT IN · TOWER AT ${ev.tower}%`}`, { key: 'squad alone' }) };
     case 'baseSpared': return { news: news('good', ev.how === 'dome' ? 'GROUND: THE DOME TOOK THE SHOT' : "GROUND: CAIRN'S GUNS STOPPED THE SHOT", { key: 'cairn cruiser' }) };
     case 'pod': return ev.what === 'sent' && ev.seat === undefined ? { news: news('bad', 'PODS COMING DOWN', { key: 'dropship' }) } : null;
     case 'dropshipPast': return { news: news('bad', ev.pod ? `A POD GOT DOWN TO CAIRN${ev.stands === null ? '' : ` · ITS TOWER TAKES ${ev.stands || 'NO'} MORE`}` : 'A DROPSHIP GOT DOWN TO CAIRN', { key: 'dropship' }) };
