@@ -403,7 +403,8 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - **One clock for a pod.** The share of its lane behind it in space is the share of its long fall seen from the ground, so one that is through above comes in reach below. From the dark that is 26 s, from its seat 12.
 - **The place you are not in goes on**: pods set out and land, packs march and wear the tower, the base thins them, the ship charges your satellite. A charge under way as you leave counts as run.
 - **At most 36 soldiers** are on the ground or coming to it: a pod waits in the dark, or in its seat, for room, in both places.
-- **The ship broken above** falls in pieces seen from below, small and pale, lost in the haze after half a minute. Pods let go land, those in its seats burn. It is won, in either place, with no pod and no soldier left and the ship broken or gone: its last pod gone it stays 60 s to be fought, then leaves, and pays nothing.
+- **The ship broken above** falls in pieces seen from below, small and pale, lost in the haze within half a minute. Pods let go land, those in its seats burn. It is won, in either place, with no pod and no soldier left and the ship broken or gone: its last pod gone it stays 60 s to be fought, then leaves, and pays nothing.
 - Hurt under half, it lets a pod go every 4 s below too. Its brood and what it woke follow you down.
 - The ship keeps two shares of the pay in both places, the pods the rest. A siege's waves are 5, 4, 4 and 5.
 - A wreck on the ship's lines is let go as you cross: it is not in the record.
+- **Beside a navy's so far** (won of 24, crossing as `--way once`; nobody flying): a full base in a siege at sector 8, 14 to a navy's 13; the usual base in an assault at 12, 6 to a navy's 3. The rest of the table, and the orders beside each other, are still to be measured.
