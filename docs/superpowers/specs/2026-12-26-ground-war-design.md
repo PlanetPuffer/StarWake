@@ -1528,7 +1528,7 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 - **Told:** `CAIRN TOWER · 5 VEHICLES` on the tower's row, and four lines in the comms: going out, one hurt and going in, one lost, no quick repairs left. On the radar they are your side's.
 - **A base without a Garage** is attacked as before to the last bit (18 traces of Cairn, 161 in all).
 - **A frame** on High at ratio 2, six of them out in a siege: 7.2 ms over the town, beside 7.3 on the same base without a Garage. Low over the meadow behind one at its post 11.9 to 12.5, of which 11.8 is there with none of them in the picture.
-- **What they bring** before any balancing, and what is left: `docs/superpowers/plans/2026-12-30-garage-fights.md`.
+- **What they bring** before any balancing: a full base with nobody flying wins 17 to 21 of 24 sieges with them and 8 without (the owner's limit is 10 to 14), 20 to 23 of 24 assaults and 20 without; they are hardly ever lost and the bay is hardly ever used. The table, and what is left: `docs/superpowers/plans/2026-12-30-garage-fights.md`.
 
 ### Row 22: a pilot of no side is hired (hired-fronts)
 

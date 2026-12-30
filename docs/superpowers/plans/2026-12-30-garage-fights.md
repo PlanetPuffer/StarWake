@@ -13,9 +13,23 @@ Design: `docs/superpowers/specs/2026-12-26-ground-war-design.md` §13d, §13e, a
 ## Measured, before any balancing
 
 `npm run -s remote -- basefight --branch <b> -- --hands away --bases full --sizes assault,siege --sectors 8 --seeds 1-24 --plus none,garage:light,garage:mixed,garage:heavy`
-(`light`: six light ones, `mixed`: a shield carrier and four, `heavy`: three; Garage, bay and vehicles at III; tests/basefightkit.js `GARAGE_LOADS`). Wins of 24, away:
+(`light`: six light ones, `mixed`: a shield carrier and four, `heavy`: three; Garage, bay and vehicles at III; tests/basefightkit.js `GARAGE_LOADS`). Wins of 24 at sector 8, with nobody flying (`away`) and
+the average pilot:
 
-FIGURES
+| Base, attack | No Garage | Six light | Shield carrier and four | Three heavy |
+|---|---|---|---|---|
+| Full, assault, away | 20 | 23 | 21 | 20 |
+| Full, siege, away | 8 | **21** | **18** | **17** |
+| Usual, assault, away | 0 | 0 | 0 | 0 |
+| Usual, siege, away | 0 | 0 | 0 | 0 |
+| Usual, assault, average pilot | 24 | 24 | 23 | 24 |
+| Usual, siege, average pilot | 23 | 23 | 24 | 24 |
+| Full, both, average pilot | 24, 24 | 24, 24 | 24, 24 | 24, 24 |
+
+- **Too strong for the siege:** 17 to 21 where the owner's rule is 10 to 14. (The full base without a Garage has 8 here, at one sector over these seeds; the limits' own tests are over other fights.)
+- **Too seldom hurt:** 0 to 0.4 of them lost a fight, 0 to 0.6 quick repairs used, no timed one at all. The bay decides nothing as it is: `STOUT` down, or more of theirs going for them, before `FIRE`.
+- **On the usual base with nobody flying the tower falls sooner with them** (167 to 187 s in an assault, 212 without; 187 to 202 in a siege, 224 without), though fewer things break (2.7 to 3.6, 6.3 without) and more of the attack is destroyed (28 to
+  35%, 24 without). Why is not found out. To look at first: whether the next wave comes sooner as a wave is cleared sooner (`waves.js`), and whether what no longer breaks a gun goes for the tower instead.
 
 ## Left for the balance, in this order
 
@@ -31,4 +45,5 @@ FIGURES
 
 - Nothing of a base without a Garage may change: `node tests/tools/simtrace.mjs <checkout of main> Cairn --seeds 1`.
 - One traffic clock for all: when one must wait they all wait, so ways laid clear of each other stay clear. Do not give one a pace of its own.
+- Below again after a crossing, with the Garage broken, those that live raise no dust and are not heard driving: `driving.js` has no parked mesh of theirs to keep it by.
 - The sim's `standing` list is emptied when an attack is won: ask the stand itself whether it stands.
