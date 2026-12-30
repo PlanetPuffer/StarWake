@@ -10,10 +10,10 @@ import { MAX_WRECK_HULKS } from '../src/sim/wreck.js';
 import { createRig } from '../src/gen/warships/fittings.js';
 import { buildSlices, peek, pending, want } from '../src/render/kitbuild.js';
 
-const MOST = 185000; // triangles: at this she takes some 140 of the warning's 240 frames
+const MOST = 185000; // triangles: at this she takes 180 to 200 of the warning's 240 frames in Node, and stands ready some 3 s into it in the browser
 const STEP = 13500;  // …and what one step of her drawing puts down, at most
 
-test('she is no more to shape than her warning has time for, in small steps', () => {
+test('she is no more to shape than her warning has time for, and is drawn in small steps', () => {
   const k = createKit(), rig = createRig(k, BARGE.fittings.map((f) => f.name));
   let was = 0, most = 0;
   const steps = BARGE.draw(k, rig);
@@ -48,6 +48,8 @@ test('she is cut across in two places, and each of her nine pieces lies in its o
     const plan = lostPlan(whole, side);
     agree(broken.filter((_, n) => !BARGE.sheds[plan.shed].includes(n)), plan);
     assert.ok(middle(lots[plan.shed].lost).x * side > 120, 'the block that goes is the one on that side');
+    const far = (at, { center }) => new Vector3(...at).distanceTo(new Vector3(...center)), gone = whole.breaks.filter((b) => !plan.breaks.some((o) => o.center === b.center));
+    for (const [, at] of plan.falls.runs) assert.ok(Math.min(...plan.breaks.map((b) => far(at, b))) < Math.min(...gone.map((b) => far(at, b))), `a blast at ${at.map(Math.round)}, where the block was`);
   }
   for (const { lost, rest } of lots) assert.equal(lost.drawRange.count + rest.drawRange.count, all, 'what goes and what stands are all of her');
 });

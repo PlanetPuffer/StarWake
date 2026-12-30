@@ -4,7 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { UNIT } from '../src/gen/warships/bargelayout.js';
 import { mouthOf } from '../src/sim/bargebeam.js';
+import { BREAKS, blockPose } from '../src/sim/bargebreak.js';
 import { HOLD_BEAM, beamOn, emitterOf } from '../src/sim/bargefight.js';
 import { FIRE_DRUMS } from '../src/sim/bargefuel.js';
 import { FALLS } from '../src/sim/breakup.js';
@@ -245,5 +247,24 @@ test('killed in the very step her block goes, she still falls in the six pieces 
   for (let t = 0; t < FALLS + 0.3; t += DT) { frame(); actors.beforeStep(); sim.step(DT, quiet); }
   let pieces = 0;
   scene.traverse((o) => { if (o.name === 'barge piece' && o.visible) pieces++; });
-  assert.ok(pieces >= 6, `${pieces}`);
+  assert.equal(pieces, 6);
+});
+
+test('killed while her block still flies off, it comes apart behind its last blasts as it would have, and none goes off where it was', () => {
+  for (const [side, after] of [[1, 0.2], [-1, 1.2]]) {
+    const { sim, boss } = meet(V(0, 900, 0), { stage: 4, before: (its) => its }), quiet = controls(sim), { block } = boss.ai, booms = [];
+    block.side = side;
+    const run = (seconds, until = () => false) => { for (let t = 0; t < seconds && !until(); t += DT) { sim.step(DT, quiet); for (const e of sim.drainEvents()) if (e.type === 'explode' && e.role === 'barge' && !boss.alive) booms.push({ ...e, t: sim.time - block.since }); } };
+    run(6, () => block.mode === 'loose' && sim.time - block.since >= after);
+    boss.dmg.hull = 1;
+    if (boss.dmg.staying) Object.assign(boss.dmg.staying, { marks: [], seal: 0 });
+    for (let i = 0; i < 40 && boss.alive; i++) {
+      sim.projectiles.spawn({ pos: V(-side * 180, 250, 100).applyQuaternion(boss.flight.quaternion).add(boss.flight.position), vel: V(0, -900, 0).applyQuaternion(boss.flight.quaternion), damage: 1e5, owner: 'player', life: 1, radius: 2 });
+      run(DT);
+    }
+    assert.ok(!boss.alive && sim.time - block.since < BREAKS.parts - BREAKS.runs, 'she is down before its first');
+    run(FALLS + 0.3);
+    const its = booms.filter((e) => e.size === 26 && blockPose(block, e.t, V(), new THREE.Quaternion()).distanceTo(e.pos) < 60 * UNIT + 1);
+    assert.equal(its.length, BREAKS.bursts, `side ${side}`);
+  }
 });

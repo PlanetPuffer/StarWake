@@ -53,12 +53,18 @@ export function stepBlock(ship, sim, dt, io, { told }) {
   }
   blockPose(block, block.t, _p, _turn);
   meets(ship, block, io);
-  const from = B.parts - B.runs;
-  while (block.next < B.bursts && block.t >= from + (block.next * B.runs) / B.bursts) io.blast(_off.set(0, 0, HALF[2] * (2 * (block.next++ / (B.bursts - 1)) - 1)).applyQuaternion(_turn).add(_p).clone(), 26);
+  lastBursts(block, sim.time, io.blast);
   if (block.t < B.parts) return;
   Object.assign(block, { mode: 'gone', t: 0 });
 }
 const _turn = new Quaternion();
+/** The loose block's last blasts due by `time`, bow to stern along it, each given to `blast(pos, size)`: also once she is dead, for it flies on without her (world.js stepWrecks). */
+export function lastBursts(block, time, blast) {
+  const { parts, runs, bursts } = BREAKS, t = time - block.since;
+  if (block.mode !== 'loose') return;
+  blockPose(block, t, _p, _turn);
+  while (block.next < bursts && t >= parts - runs + (block.next * runs) / bursts) blast(_off.set(0, 0, HALF[2] * (2 * (block.next++ / (bursts - 1)) - 1)).applyQuaternion(_turn).add(_p).clone(), 26);
+}
 /** A point `u` of the way along its seam, bow to stern, in her own frame. */
 const seam = ({ side }, u) => new Vector3(side * 16.5, 2, -40 + 84 * u).multiplyScalar(UNIT);
 

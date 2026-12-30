@@ -73,7 +73,7 @@ export const SOLIDS = [
 ];
 
 /** Whether what stands at `at` (the world's units) goes with the cell block of side `s` when that breaks off her: her gantries' legs stay, and all of her stern. */
-export const blockSolid = ([x, , z], s) => x * s > 19 * UNIT && z < 40 * UNIT;
+export const blockSolid = ([x, , z], s) => x * s > 19 * UNIT && z < 48 * UNIT;
 /** The middle of a cell block with its prow, on her right. */
 export const LOST_AT = [26, 0, -8];
 
@@ -133,7 +133,7 @@ export const bargePlan = () => ({
   parts: SOLIDS.map(({ center, half }) => part('hull', 'box', half.map((v) => 2 * v), center)),
   breaks: PIECES.map(({ at, out, from, spheres }) => ({ center: world(at), out, ...(from && { from }), spheres: spheres.map(world) })), falls: { runs: RUNS, at: LAST, large: 60 },
 });
-/** …and from when the block of side `s` has broken off: its solids, its piece and the blasts along it are gone; `shed`, which piece that was. */
+/** …and from when the block of side `s` has broken off: its solids, its pieces and the blasts along it are gone; `shed`, which of her lots they were (barge.js `sheds`). */
 export const lostPlan = (plan, s) => {
   const { falls } = plan, stays = ([, at]) => !blockSolid(at, s);
   return { ...plan, solids: plan.solids.filter(({ center }) => !blockSolid(center, s)), breaks: plan.breaks.filter(({ center }) => !blockSolid(center, s)), falls: { ...falls, runs: falls.runs.filter(stays) }, shed: s < 0 ? 0 : 1 };

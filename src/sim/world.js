@@ -185,6 +185,7 @@ import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
 import { endFalses, stepFalses } from './ghostfalse.js';
 import { GHOST_PILOT, GHOST_TEARS, breakVeil, fireGhost, noteGhostHit, outOfPhase } from './ghostfight.js';
+import { lastBursts } from './bargebreak.js';
 import { beamOn, stepBarge } from './bargefight.js';
 import { yetToCome } from './bargehatch.js';
 import { plateTakes } from './bargeriot.js';
@@ -6381,7 +6382,9 @@ export function createSim({
   function stepWrecks(dt) {
     for (let i = falling.length - 1; i >= 0; i--) {
       const { ship, fall } = falling[i];
-      if (!stepFall(ship, fall, sim.time, (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: ship.role }))) falling.splice(i, 1);
+      const blast = (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: ship.role });
+      if (ship.role === 'barge') lastBursts(ship.ai.block, sim.time, blast);
+      if (!stepFall(ship, fall, sim.time, blast)) falling.splice(i, 1);
     }
     if (!wreckHulks.length) return;
     const drag = Math.exp(-HULK_DRAG * dt);
