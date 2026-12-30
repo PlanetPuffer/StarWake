@@ -424,8 +424,16 @@ const CREATURES = {
   wrecks: [['leech', 0.2], ['mimic', 0.1], ['barbshell', 0.12, 3]],
   ringed: [['leech', 0.08], ['needlefin', 0.12]],
   corona: [['jelly', 0.08], ['needlefin', 0.08], ['veilwing', 0.06, 4]],
-  rogue: [], // the rogues' space has none
 };
+
+/**
+ * The rogues' space (gen/roguespace.js): only what they fly themselves, each from the sector that first has it, and a Reaver
+ * with a raid of theirs. Gunboats are what makes it hard: a dart or a strafer hits little among the wrecks. Its waves are
+ * ROGUE_WEIGHT the size of others', of up to two gunboats each: about as hard as with a navy's mix, and all rogues.
+ */
+const ROGUE_MIX = Object.freeze([['dart', 0.3], ['strafer', 0.3], ['gunboat', 0.4]]);
+const ROGUE_WEIGHT = 1.25;
+const ROGUE_CAP = Object.freeze({ gunboat: 2 });
 
 /** Past CURVE_TOP a sector's mix carries its rise: the creatures' shares grow this much of themselves a sector… */
 const CREATURE_STEP = 0.05;
@@ -486,7 +494,12 @@ export function waveSides(territory) {
  * room goes: a growth past it gives them all of it.
  */
 export function roleMix(s, environment = null, growth = mixShift(s).creatures, sides = null) {
-  return grownMix(ownRoles(MIXES[Math.min(s, MIXES.length) - 1], s, sides), environment ? arrived(CREATURES[environment], s) : NONE, growth);
+  const mix = MIXES[Math.min(s, MIXES.length) - 1];
+  if (environment === 'rogue') {
+    const own = ROGUE_MIX.filter(([role]) => mix.some(([r, p]) => r === role && p > 0)), all = own.reduce((n, [, p]) => n + p, 0);
+    return own.map(([role, p]) => [role, p / all]);
+  }
+  return grownMix(ownRoles(mix, s, sides), environment ? arrived(CREATURES[environment], s) : NONE, growth);
 }
 
 /** Of a list of creatures ([role, share, from]), those come by sector `s` (each from its `from`, else CREATURES_FROM). */
@@ -678,16 +691,16 @@ export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer
 
 /**
  * One wave of `size` from `mix`: a dart pack of up to three, a skimmer shoal of SKIMMER_SHOAL (its size drawn, so
- * uneven), or one of any other role. A role past its WAVE_CAP, or heavier than what is left (by WAVE_WEIGHT), becomes
+ * uneven), or one of any other role. A role past its cap (`caps`), or heavier than what is left (by WAVE_WEIGHT), becomes
  * the `filler`'s pack: a dart pack, or in Bloom space a skimmer shoal. An escort (ESCORTS) drawn first goes second.
  */
-export function planWave(rng, mix, size, filler = 'dart', shoalRng = rng) {
+export function planWave(rng, mix, size, filler = 'dart', shoalRng = rng, caps = WAVE_CAP) {
   const groups = [];
   const flown = {};
   for (let left = size; left > 0;) {
     let role = pickRole(rng, mix);
     const weight = WAVE_WEIGHT[role] ?? 1;
-    if ((flown[role] ?? 0) >= (WAVE_CAP[role] ?? Infinity) || weight > left) role = filler;
+    if ((flown[role] ?? 0) >= (caps[role] ?? Infinity) || weight > left) role = filler;
     const count = role === 'dart' ? Math.min(DART_PACK, left) : role === 'skimmer' ? Math.min(shoalRng.int(...SKIMMER_SHOAL), left) : 1;
     flown[role] = (flown[role] ?? 0) + count;
     groups.push({ role, count });
@@ -791,11 +804,11 @@ export function planWaves(rng, s, environment = null, {
   const grow = (w) => (w < total - 1 ? 1 : cruiser ? CRUISER_WAVE[cruiser] : finale ? FINALE_SCALE : 1); // the final wave's (see `finale`, `cruiser`)
   const sizes = bloom
     ? bloomSizes(rng.fork('bloom sizes'), s, total, sized.bodies * (s < BORDER_FROM ? INCURSION_EARLY : 1)).map((n, w) => (grow(w) === 1 ? n : Math.max(1, Math.round(grow(w) * n))))
-    : Array.from({ length: total }, (_, w) => Math.round(grow(w) * scale * waveSize(s, w)));
+    : Array.from({ length: total }, (_, w) => Math.round(grow(w) * scale * (environment === 'rogue' ? ROGUE_WEIGHT : 1) * waveSize(s, w)));
   const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');
   for (let w = 0; w < total; w++) {
     const elite = w === eliteWave;
-    const groups = planWave(rng, roles, elite ? Math.round(ELITE_SHARE * sizes[w]) : sizes[w], bloom ? 'skimmer' : 'dart', shoals);
+    const groups = planWave(rng, roles, elite ? Math.round(ELITE_SHARE * sizes[w]) : sizes[w], bloom ? 'skimmer' : 'dart', shoals, environment === 'rogue' ? ROGUE_CAP : WAVE_CAP);
     const clumped = bloom ? groups.map((g, i) => (i > 0 && clumps.chance(CLUMP_ODDS) ? { ...g, clump: true } : g)) : groups;
     waves.push(elite ? clumped.map((g) => ({ ...g, elite: true })) : clumped);
   }
@@ -842,7 +855,7 @@ export function planWaves(rng, s, environment = null, {
   const open = territory?.kind === 'open';
   if (raidRng && total > 0 && s >= RAID_FROM && raidRng.chance(open ? OPEN_RAID_ODDS : RAID_ODDS)) {
     const reaver = reaverRng && s >= REAVER_FROM && reaverRng.chance(open ? REAVER_OPEN_ODDS : REAVER_ODDS);
-    const raid = reaver ? [{ role: 'reaver', count: 1 }] : planWave(raidRng, roleMix(s), RAID_SIZE);
+    const raid = reaver ? [{ role: 'reaver', count: 1 }] : planWave(raidRng, roleMix(s, environment === 'rogue' ? environment : null), RAID_SIZE);
     waves[Math.floor(total / 2)].push(...raid.map((g) => ({ ...g, side: 'rogue', raid: true })));
   }
   return waves;

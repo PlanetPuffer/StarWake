@@ -143,6 +143,7 @@ export const QUIET = Object.freeze({
   podFetched: SPOKEN, pilotDown: 'its explosion is heard; the radio says who', pilotPulls: SPOKEN, flightBreaks: SPOKEN, oath: SPOKEN,
   helped: SPOKEN, helpCall: SPOKEN, rescue: SPOKEN, tailWarned: SPOKEN, distress: SPOKEN,
   quarterAsked: SPOKEN, quarterGiven: SPOKEN, quarterRefused: SPOKEN, calledOut: SPOKEN, challengeTaken: SPOKEN, challengePassed: SPOKEN, challengeOff: SPOKEN, challengeWon: SPOKEN, rivalHolds: SPOKEN,
+  gangStir: SPOKEN, haulerStopped: 'its explosion is heard; the comms say what it pays',
   weld: "a repair rig's torches, seen: its patient's bar rises",
   convoyThrough: "its freighters' jumps are heard (convoySafe)", courierCharge: SHOWN, courierDown: 'its explosion is heard',
   shellFlash: SHOWN, relight: SHOWN, shellAway: "its broadside is heard as it opens (broadside)", sectionShield: SHOWN, sectionDark: SHOWN, alarm: SHOWN,
