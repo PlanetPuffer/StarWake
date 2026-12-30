@@ -31,10 +31,10 @@ function* dealt(side, seeds, sectors = 8) {
   }
 }
 
-test('what a pilot does there goes by whose space it is: the Bloom has no part in it, nor has a pilot of no navy', () => {
+test('what a pilot does there goes by whose space it is: the Bloom has no part in it, and a pilot of no side is hired (tests/hiredfronts.test.js)', () => {
   const by = (slot, side = 'compact') => frontRole(fillTerritory(slot, side, 'hegemony'), side);
   assert.deepEqual(['rival1', 'open', 'yours', 'rival2', 'border', 'bloomBorder'].map((s) => by(s)), ['attack', 'push', 'defend', null, null, null]);
-  assert.equal(by('rival1', null), null);
+  assert.deepEqual(['rival1', 'rival2', 'open', 'border', 'bloomBorder', 'incursion'].map((s) => by(s, null)), ['attack', 'attack', 'push', 'push', null, null]);
   assert.equal(by('rival1', 'bloom'), null);
 });
 

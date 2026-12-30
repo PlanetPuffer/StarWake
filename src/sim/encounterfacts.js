@@ -648,7 +648,7 @@ function foundOf(id, section) {
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some forest worlds with no convoy, walking its beat off to one side of the targets', 'At the head of their army in a battle on a planet\'s ground'] };
   if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
   if (section === 'Ground') return groundPlaces(id);
-  if (section === 'Ground war') return { from: frontFrom(WAR_UNITS[id][0]), places: ['A front line on a desert, forest, lava, icy or rocky world, for a Compact or Hegemony pilot; the map says which'] };
+  if (section === 'Ground war') return { from: frontFrom(WAR_UNITS[id][0]), places: ['A front line on a desert, forest, lava, icy or rocky world, for a Compact or Hegemony pilot, or one of no side who is hired; the map says which'] };
   if (section === 'Guards') return { from: GAS_FROM, places: ['Gas giants, on racks under the works', 'The bay of an Organ'] };
   if (id === 'grazer') return { from: GRAZERS_FROM, places: ['Every planet but the cities, the gas giants and those the Bloom holds, in place of half the strafers'] };
   if (id === 'warden') return { from: WARDENS_FROM, places: ['Beside one site on about six planets in ten, in place of the gunboats; not on a planet a great walker walks, the gas giants or the planets the Bloom holds'] };
