@@ -195,7 +195,7 @@ test('each turns on a wingman that hurts it, though you are nearer', () => {
   for (const role of FLYER_ROLES) {
     const { sim, e } = winged(role), [w, other] = sim.wing;
     e.dmg.hull = e.dmg.hullMax = 1e6;
-    go(sim, 5, { each: () => { still(sim)(); w.flight.position.set(110, 0, -80); w.flight.velocity.set(0, 0, 0); other.flight.position.set(0, 0, 400); e.harm = new Map([[w.id, { amount: 50, at: sim.time }]]); if (e.ai.mode === 'rest' && role === 'striker') e.ai.timer = 3; } });
-    assert.equal(e.ai.quarry, w, role);
+    go(sim, 5, { each: () => { still(sim)(); w.flight.position.set(80, 0, -120); w.flight.velocity.set(0, 0, 0); other.flight.position.set(0, 0, 400); e.harm = new Map([[w.id, { amount: 50, at: sim.time }]]); if (e.ai.mode === 'rest' && role === 'striker') e.ai.timer = 3; } });
+    assert.equal(e.ai.quarry?.id, w.id, `${role}: you ${sim.player.id}, them ${w.id} ${e.flight.position.toArray().map(Math.round)}`);
   }
 });
