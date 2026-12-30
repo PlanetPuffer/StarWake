@@ -11,6 +11,7 @@ import { ROGUE_PAY, ROGUE_WATCH, WAVE_CAP, advanceRun, attackBeside, bossPool, c
 import { createRng } from '../src/core/rng.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { ROGUE_HELD, bloomHeld, fillTerritory, raiderSide, rogueHeld } from '../src/sim/territory.js';
+import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { redraw } from '../src/sim/storyrelics.js';
 import { MAX_ENEMIES, POINTS, createSim } from '../src/sim/world.js';
@@ -263,7 +264,7 @@ test('a watch comes out of the wrecks with nobody stirring a crew, all of it wit
   }
 });
 
-test('a kill of its waves pays ROGUE_PAY of its points and its whole bounty', () => {
+test('a kill of its waves pays ROGUE_PAY of its points and of its bounty', () => {
   const [before, card] = met('compact'), sim = flownBy(on(before, card));
   while (!sim.enemies.some((e) => e.wave === 0)) { sim.step(DT, controls(sim)); sim.drainEvents(); }
   const e = sim.enemies.find((s) => s.wave === 0), was = sim.bounty;
@@ -271,7 +272,7 @@ test('a kill of its waves pays ROGUE_PAY of its points and its whole bounty', ()
   const score = sim.score;
   shoot(sim, e.flight.position.clone().add(new Vector3(0, 12, 0)), e.flight.position, { damage: 1e6 });
   assert.equal(sim.score - score, Math.round(POINTS[e.role] * ROGUE_PAY * (e.kit ? 1.5 : 1)));
-  assert.ok(sim.bounty > was);
+  assert.equal(sim.bounty - was, Math.round((ROGUE_BOUNTY[e.role] ?? (e.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain)) * ROGUE_PAY));
 });
 
 // No band flies this card (the curve's sectors are a navy's or the Bloom's, never rogue ground), so its measure is `tools/roguepay.mjs`, hundreds of flights. This

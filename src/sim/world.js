@@ -6229,7 +6229,7 @@ export function createSim({
         sim.acePaid += credits;
         emit({ type: 'bounty', name: ship.ace, credits, by });
       } else if ((ship.taken?.from ?? ship.side) === 'rogue' && !ship.fenced && !ship.mount && !wasPaid) { // a part (a Reaver's plate) is its host's: none of its own, nor what is paid for already; a rogue a rider took is still a rogue
-        const credits = ROGUE_BOUNTY[ship.role] ?? (ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain); // a rogue's bounty, whoever of yours downed it: a Reaver's its own
+        const credits = Math.round(onTheirGround(ship) * (ROGUE_BOUNTY[ship.role] ?? (ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain))); // a rogue's bounty, whoever of yours downed it: a Reaver's its own
         sim.bounty += credits;
         emit({ type: 'bounty', name: null, credits, by });
         if (sim.gangs?.isHauler(ship)) { // stopped with its load aboard: what a freighter saved pays
@@ -7093,6 +7093,9 @@ export function createSim({
   /** The pay scale of the boss `ship` is or rides (see spawnBoss), or undefined for any other ship. */
   const payScaleOf = (ship) => (ship.role === TURRET && ship.mount?.host.capital ? 1 : (ship.mount?.host ?? ship).payScale);
 
+  /** The share of its points and its bounty that a ship of the rogues' own space's waves pays (run.js ROGUE_PAY); the crews', of no wave, and anybody's elsewhere, 1. */
+  const onTheirGround = (ship) => (plan.litter && Number.isInteger(ship.wave) ? ROGUE_PAY : 1);
+
   /**
    * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
    * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace; a woken wreck WAKE_SCORE of
@@ -7110,8 +7113,7 @@ export function createSim({
     const points = ship.raider ? Math.round(POINTS[ship.role] * ship.raider.paysShare) : ship.woken
       ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
       : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
-    const share = plan.litter && Number.isInteger(ship.wave) ? ROGUE_PAY : 1; // (the crews' ships, of no wave, pay in full)
-    return Math.round(share * points * (finale && !cruiserDue && ship.wave === waves.length - 1 ? FINALE_PAY : 1)); // a cruiser's has none of the ships that share is for
+    return Math.round(onTheirGround(ship) * points * (finale && !cruiserDue && ship.wave === waves.length - 1 ? FINALE_PAY : 1)); // a cruiser's has none of the ships that share is for
   }
 
   /**
@@ -12107,7 +12109,7 @@ export function createSim({
       sim.said.push('watch');
       saySpace('Gunboats, a whole watch of them, out of the wrecks together.');
     }
-    if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver, ...(next.huntsFor && { hunts: true }) });
+    if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: Math.round(ROGUE_BOUNTY.reaver * onTheirGround(group[0])), ...(next.huntsFor && { hunts: true }) });
     if (lead) emit({ type: 'eliteArrive', role: next.role });
     for (const e of group) if (e.ace) emit({ type: 'aceArrive', id: e.id, name: e.ace, role: e.role });
     if (next.flight && group.length > 0) { // its rival flight arrives with it (the rival flights design, §3)

@@ -456,8 +456,8 @@ const ROGUE_MIX = Object.freeze([['dart', 0.3], ['strafer', 0.3], ['gunboat', 0.
 const ROGUE_WEIGHT = 1.25;
 /** So with these odds one of its waves (the one before a raid's) opens on a whole watch of `guns` gunboats, out of the wrecks in pairs, each on the last one's heels. */
 export const ROGUE_WATCH = Object.freeze({ odds: 0.4, guns: 7 });
-/** What each kill of its waves pays, as a share of its points: they come straight at you and fall fast, where another sector's have to be hunted. Their bounties are whole. */
-export const ROGUE_PAY = 0.45;
+/** What each ship of its waves pays, points and bounty, as a share of any other's: they come straight at you and fall fast, where another sector's have to be hunted. */
+export const ROGUE_PAY = 0.5;
 /** The most of theirs that are up at once over the Breaking Shore, by role. */
 export const SHORE_CAP = Object.freeze({ gunboat: 2 });
 
