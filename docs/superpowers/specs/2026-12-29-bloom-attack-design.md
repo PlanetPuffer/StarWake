@@ -329,3 +329,14 @@ The Crescent with eight pods in its seats, and the attack round it in space. By 
 - Its brood takes the place of raiders, so that no more fly at once than in a navy's attack.
 - No ship breaks the Bloom's rule in a run: its own fights are the same to the last bit (`simtrace`, `the Crescent`), and so are the navies' attacks in space.
 
+**Beside a navy's, in space** (usual base unless said, `basefight.mjs --kind space`, seeds 1 to 24; won)
+
+| | Assault: the Bloom | a navy | Siege: the Bloom | a navy |
+|---|---|---|---|---|
+| nobody, usual base, sector 8 | 0% | 0% | 0% | 0% |
+| nobody (out of reach), full base, sector 8 | 63% | 71% | 38% | 50% |
+| good pilot, sectors 5 / 8 / 12 | 96 / 100 / 100% | 100% | 92 / 100 / 100% | 100% |
+
+- The weak and average hands are still to be measured: they flew into the great hull, which no navy's cruiser puts in their way, and died of it (average 50 to 70% won, a navy 92 to 100%). They turn off it now (`tests/basepilots.js` `HULL`, as in its own fights). Twelve seeds since, at sector 8: average 11 of 12 assaults and 12 of 12 sieges; weak 7 and 4 of 12, a navy's 11 and 11. **The weak pilot is not yet at a navy's.**
+- Shooting at nothing but the ship (`--hands shipward`), usual base, sector 8: 0 of 12 assaults won, seven or eight of the twelve pods down in each. Rushed, it lets its pods go from however far off it still is.
+
