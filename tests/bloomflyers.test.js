@@ -427,6 +427,6 @@ test("a gunner's muzzle flash is the Bloom's acid green, and no wider than the m
   const { color, look } = { color: muzzleColor('enemy', undefined, ROLE_STATS.gunner.boltLook), look: ROLE_STATS.gunner.boltLook };
   assert.ok(color.g > 1.5 * color.r && color.g > 5 * color.b, `${color.r.toFixed(2)} ${color.g.toFixed(2)} ${color.b.toFixed(2)}`);
   assert.ok(muzzleColor('enemy').r > muzzleColor('enemy').g, 'a plain one is as it was');
-  assert.ok(1.8 * 1.3 * flashSize(look) <= 2 * 0.53, 'its star at its widest, across the mouth of a barrel');
+  assert.ok(1.8 * 1.3 * flashSize(look) <= 2 * 0.39, 'its star at its widest, across the mouth of its smaller guns as drawn');
   assert.equal(flashSize(undefined), 1);
 });

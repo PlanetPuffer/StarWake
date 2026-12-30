@@ -146,7 +146,7 @@ const MUZZLE = {
 };
 MUZZLE.cover = MUZZLE.wing; // your capital's turrets'
 /** The flash of a gun with a bolt of its own look (ai.js `boltLook`), and how big it is of a plain one: no wider than its muzzle. */
-const LOOK_FLASH = Object.freeze({ acidfire: { color: new THREE.Color(0x86e010), size: 0.42 } }); // a gunner's: the Bloom's own acid light
+const LOOK_FLASH = Object.freeze({ acidfire: { color: new THREE.Color(0x86e010), size: 0.33 } }); // a gunner's: the Bloom's own acid light
 export const flashSize = (look) => LOOK_FLASH[look]?.size ?? 1;
 /** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's), or of a bolt of its own `look`. */
 export function muzzleColor(owner, weapon, look) {

@@ -339,7 +339,7 @@ test('its wave gives up the lead and the ships an incursion with no boss ends on
   for (const s of [CRESCENT_FROM, 7, 12]) for (let seed = 1; seed <= 12; seed++) {
     const plan = (over) => planWaves(createRng(seed), s, null, { eliteRng: createRng(seed).fork('elites'), territory, mix: SOLO, you: 'compact', sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), ...over });
     const last = waveCount(s) - 1, led = plan({ finale: true, cruiser: 'crescent' })[last];
-    its += count(led) + crescentPays(s); // what its own flyer weighs is part of it
+    its += count(led) + crescentPays(s); // what its own flyers weigh is part of it
     plain += count(plan({})[last]);
     assert.ok(led.every((g) => !g.lead));
     assert.ok(count(plan({ finale: true })[last]) >= count(led), `the same wave without it is up to ${FINALE_SCALE} times the size`);

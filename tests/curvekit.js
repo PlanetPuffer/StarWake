@@ -1110,9 +1110,9 @@ const AREA = new Set(['jelly']);
  */
 function shipsOf(g) {
   if (g.wake) return [[g.role, g.count, false]]; // a woken wreck rises alone, plain
-  if (g.role === 'crescent') { // what breaks it soonest, and a pack of its own beside it, the last of it a striker where they come (the rest of what it bears: see groupCost)
+  if (g.role === 'crescent') { // what breaks it soonest, and a pack of its own beside it, the last of it a gunner where they come (the rest of what it bears: see groupCost)
     const flyer = g.flyers ? 1 : 0;
-    return [['linewinch', CRESCENT_PARTS('winch'), false], ['skimmer', BORNE_PACK.alive - flyer, false], ['striker', flyer, false]];
+    return [['linewinch', CRESCENT_PARTS('winch'), false], ['skimmer', BORNE_PACK.alive - flyer, false], ['gunner', flyer, false]];
   }
   if (g.role === 'vigil') return [['lampgun', VIGIL_LAMPS, false]];
   if (g.role === 'bombard') return [['breech', 1, false], ['recoilram', 2, false]];
@@ -1154,7 +1154,10 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     if (ORDNANCE_ROLES.has(role)) ordnance += dps;
     if (QUARRY_ROLES.includes(role)) quarry += dps;
   }
-  if (g.role === 'crescent') work += (BORNE - 1) * BORNE_PACK.pack * soak('skimmer', hullOf(false), kind, 'bloom', null, env, edge);
+  if (g.role === 'crescent') { // its other packs, the last of each a striker or a gunner in turn where they come
+    const of = (role, n) => n * soak(role, hullOf(false), kind, 'bloom', null, env, edge), rest = BORNE - 1, strikers = g.flyers ? Math.ceil(rest / 2) : 0, gunners = g.flyers ? rest - strikers : 0;
+    work += of('skimmer', rest * BORNE_PACK.pack - strikers - gunners) + of('striker', strikers) + of('gunner', gunners);
+  }
   return { soak: work, threat, byKind, bolts, ordnance, quarry, ridden, slots: g.wake ? g.count : slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
 }
 
@@ -1289,7 +1292,7 @@ export const WAKE_STOPPED = 0.5;
 /** `plans` of sector `s` with the cruiser `design` in each one's last wave, for a pilot of `you`. */
 function withCruiser(plans, design, you, s) {
   const host = SIDE_IDS.find((id) => id !== you), it = design === 'crescent'
-    ? { role: design, count: 1, side: 'bloom', leads: true, flyers: s >= FLYERS_FROM.striker, hauls: BRINGS.map((role) => ({ role, count: 1, host })) }
+    ? { role: design, count: 1, side: 'bloom', leads: true, flyers: s >= FLYERS_FROM.gunner, hauls: BRINGS.map((role) => ({ role, count: 1, host })) }
     : { role: design, count: 1, side: CRUISER_PLANS[design].side, leads: true };
   return plans.map(({ waves, ...plan }) => ({ ...plan, waves: waves.map((groups, w) => (w < waves.length - 1 ? groups : [...groups, it])) }));
 }

@@ -629,8 +629,8 @@ const ESCORTS = new Set(['pulsedrone']);
 /**
  * What a role counts for toward a wave's size (1 unless listed). A needlefin group is a whole shoal; a Tether's
  * toughness takes the place of other ships in its wave, so the sector's work stays what it was. So do the Bloom's
- * flyers', each by its work for a first gun over a unit's in Bloom space (14 to 17). The shutter's, its plates shut, would be
- * 15 to 18, more than most waves have room for: it weighs 11 and comes the seldomer (FLYER_SHARES).
+ * flyers'. By its work for a first gun over a unit's in Bloom space a striker is 3 to 4, a gunner 4 to 5 and a shutter, its plates
+ * shut, 10 to 12; the first two weigh a little more, or an unaligned pilot's kill time goes over its band.
  */
 export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3, striker: 5, gunner: 6, shutter: 11 });
 
@@ -743,8 +743,8 @@ export const FINALE_SCALE = 1.25;
  * spitters, its thorns and what it wakes are the rest of it, so that a boss-less incursion weighs what the bands allow.
  */
 export const CRESCENT_WAVE = 0.65;
-/** …less the room of the flyer its first pack ends in (crescentbrood.js), over the skimmer it flies in place of, in sector `s`. */
-export const crescentPays = (s) => (s >= FLYERS_FROM.striker ? WAVE_WEIGHT.striker - 1 : 0);
+/** …less the room of a gunner and a striker, over the skimmers they fly in place of, from the sector its packs end in one or the other (crescentbrood.js). */
+export const crescentPays = (s) => (s >= FLYERS_FROM.gunner ? WAVE_WEIGHT.gunner + WAVE_WEIGHT.striker - 2 : 0);
 /** …and the wave a navy's cruiser leads (see cruiserwave.js), by its design. */
 export const CRUISER_WAVE = Object.freeze({ crescent: CRESCENT_WAVE, vigil: 0.8, bombard: 0.9 });
 /**

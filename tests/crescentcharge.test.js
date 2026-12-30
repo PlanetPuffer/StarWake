@@ -82,19 +82,18 @@ test('a wreck comes first: none is borne while one hangs on its lines or lies wi
   assert.ok(two.c.lines.some((l) => l.wreck), 'it threw to it instead');
 });
 
-test('from sector 5 the last of its first pack is a striker, or a skimmer while one flies already; every other is a skimmer', () => {
-  for (const [sector, flies, first] of [[4, false, 'skimmer'], [6, false, 'striker'], [6, true, 'skimmer']]) {
-    const { sim, c } = here({ brood: 0, sector }), born = [];
-    const there = flies ? sim.spawnEnemy('striker', new Vector3(0, 0, 3000), new Quaternion()) : null;
+test('from sector 5 the last of a pack is a gunner, then a striker, or a skimmer while one of it flies already', () => {
+  for (const flies of [false, true]) {
+    const { sim, c } = here({ brood: 0, sector: 6 }), lasts = [];
+    const there = flies ? sim.spawnEnemy('gunner', new Vector3(0, 0, 3000), new Quaternion()) : null;
     run(sim, 2 * (PACK.every + PACK_TIME + PACK.waits), (t) => {
       hold(sim, c, ABEAM);
       heal(sim);
       for (const e of sim.enemies) if (!e.mount && !e.onStrip && e !== there) e.alive = false; // the sector's own gone, and what it bore
-      const last = c.pack.born.at(-1)?.ship;
-      if (last && !born.includes(last)) born.push(last);
-      return born.length < 2 * PACK.pack;
+      if (c.pack.of === PACK.pack && c.pack.t >= 0 && lasts.length <= c.pack.packs) lasts.push(c.pack.born.at(-1).ship.role);
+      return lasts.length < 2;
     });
-    assert.deepEqual(born.map((e) => e.role), ['skimmer', 'skimmer', first, 'skimmer', 'skimmer', 'skimmer'], `sector ${sector}`);
+    assert.deepEqual(lasts, [flies ? 'skimmer' : 'gunner', 'striker']);
   }
 });
 test('no more of its brood live at once than PACK.alive, and there is a rest between packs', () => {
