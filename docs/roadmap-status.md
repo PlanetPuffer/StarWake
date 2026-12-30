@@ -75,6 +75,7 @@ Check `gh pr list` and the branches first: these move fast.
 | Branch / PR | What | State |
 |---|---|---|
 | `shore-fights` | the Breaking Shore's fights: yards with guns on the hulls' backs, waves from both ends and the open hull, the last over the sea; as hard as other surfaces (`rogue-sector` PR 3, second half) | building |
+| `crescent-pods` | the Crescent with eight pods in its seats, the Bloom's assault and siege in space, behind a debug key (`bloom-attack` PR 4); then the same on the ground alone, the ship in the sky | first half built, second to come |
 | `bloom-raids` | the Bloom's own flyers over Cairn, its raid in space, both raids tuned, behind debug keys (`bloom-attack` PR 3) | built, in PR #727 |
 | `bloom-flyers`, #722 | the striker, the gunner and the shutter (`bloom-attack` PR 2) | built; being brought inside the difficulty bands, none of which moves |
 

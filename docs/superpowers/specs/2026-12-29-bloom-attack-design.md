@@ -312,3 +312,20 @@ its fights with the Bloom. To be tuned with sector 12 in `bloom-comes`.
 | nobody, full base | 100% in 98 / 97 / 99 s | 100% in 70 / 125 / 125 s |
 
 The raid in space cannot be lost by a tower: what is at stake is what the pods break, 1.8 / 1.5 / 0.9 things under a weak pilot.
+
+## Built: the assault and the siege in space (`crescent-pods`, PR 4, first half)
+
+The Crescent with eight pods in its seats, and the attack round it in space. By `attackBase('fight', 'bloom', 'assault' or 'siege', null, 'space')`, or Tab+Insert pressed again there. No player meets it. On the ground alone, with the ship in the sky, is the second half; the Bloom has no assault there yet.
+
+**Rulings, and what differs from the above**
+
+- Every pod of an attack the ship comes to is twice as wide as a raid's (`POD_BIG`), as in the approved picture: the size the raids were built at fills half a seat.
+- An assault is 4 pods from the dark, already on their way as you arrive (or nothing would come down for a minute and a half), then the ship's 8 in two waves; a siege, 6 more from the dark after those.
+- The ship goes round 90 units over the way down, level, the same way up on either side, and dips its bow 40 degrees as it lets pods go. It goes round by the side your satellite stands on.
+- A pod let go is pushed out past the bow and to the side it goes down by, and falls 2.4 s after: straight from its seat, three of the eight went through a horn. For the same reason none goes while the ship is within 250 of the way down, as after a charge; nor beyond 1000.
+- Its first charge comes 45 s after it does, so that some pods go first. The first is your satellite's, then every other one; if nobody else has been in reach for as long as from one charge to the next, the satellite's again. With both tips of its horns off it does the satellite no harm and does not go for it. A satellite's shield (III and IV) comes back later than against a navy's cruiser (125 s), as those charges are farther apart, or none would ever break: II is broken by the third that reaches it, IV by the fourth.
+- A shot at a pod in its seat is a shot at the ship, once: a blast that reaches several pods and the hull is one blow to the ship, a slug that goes through a pod is not felt twice.
+- A pod that is lit as the ship is broken burns with it.
+- Its brood takes the place of raiders, so that no more fly at once than in a navy's attack.
+- No ship breaks the Bloom's rule in a run: its own fights are the same to the last bit (`simtrace`, `the Crescent`), and so are the navies' attacks in space.
+

@@ -8207,7 +8207,7 @@ export const SCENARIOS = {
       const see = (name, eye, at, fov = 50) => [run(`away(); calm(); starwake.advance(1 / 60);
         const cam = starwake.gfx.camera, on = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position), e = on(${JSON.stringify(eye)}); cam.position.copy(e); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0).applyQuaternion(c.flight.quaternion); cam.lookAt(on(${JSON.stringify(at)})); cam.updateMatrixWorld(); starwake.view.redraw(); starwake.gfx.render(); return 'ok';`), { shot: name }];
       // …from your own seat, `off` of the ship.
-      const seat = (name, off) => [run(`const M = starwake.gfx.camera.matrix.constructor; document.getElementById('hud').style.display = ''; for (let i = 0; i < 60; i++) { calm(); f.position.copy(new V(...${JSON.stringify(off)}).add(c.flight.position)); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); starwake.advance(1 / 60); } return 'ok';`), { shot: name }, { call: "(() => { document.getElementById('hud').style.display = 'none'; return 'ok'; })()" }];
+      const seat = (name, off) => [run(`const M = starwake.gfx.camera.matrix.constructor; document.getElementById('hud').style.display = ''; for (let i = 0; i < 60; i++) { calm(); f.position.copy(new V(...${JSON.stringify(off)}).add(c.flight.position)); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); starwake.aim.quaternion.copy(f.quaternion); starwake.advance(1 / 60); } return 'ok';`), { shot: name }, { call: "(() => { document.getElementById('hud').style.display = 'none'; return 'ok'; })()" }];
       const AT = (n) => SEATS[n].at, off = (n, k, side = 0) => { const { at, out } = SEATS[n]; return at.map((v, i) => v + out[i] * k + [side, 0, 0][i]); };
       return [
         ...launchRun(side, Math.max(sector, 8)), ...invincible,
@@ -8216,7 +8216,7 @@ export const SCENARIOS = {
         run("return go(() => fight.cruiser && !(fight.cruiser.arrival > 0) && fight.cruiser.laden.dip > 0.9, 100, 0.5) || 'FAIL: no Crescent';"),
         ...see('1-laden', [-330, 90, -380], [0, 0, -40]), ...see('2-ahead', [0, 30, -520], [0, 0, 0]), ...see('3-horn', off(0, 70, 60), off(0, 6), 45), ...seat('4-seat', [-300, 110, 260]),
         run("return go(() => fight.landings.some((k) => k.phase === 'lights' && k.t > 1.1), 60) || 'FAIL: none lit';"), ...see('5-lit', off(0, 95, 70), off(0, 6), 45),
-        run("return go(() => fight.landings.some((k) => k.seat !== undefined && k.phase === 'crosses' && k.t > 1.5), 60) || 'FAIL: none let go';"), ...see('6-let-go', [-280, 60, -330], [0, 40, -110], 45), ...see('7-empty-seat', off(0, 70, 60), off(0, 4), 45),
+        run("return go(() => fight.landings.some((k) => k.seat !== undefined && k.phase === 'crosses' && k.t > 2.4), 60) || 'FAIL: none let go';"), ...see('6-let-go', [-280, 60, -330], [0, 40, -110], 45), ...see('7-empty-seat', off(0, 70, 60), off(0, 4), 45),
         run("const k = fight.landings.find((o) => o.seat === 5); sim.projectiles.spawn({ pos: k.ship.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e3, owner: 'player', life: 0.2, radius: 1, source: sim.player.id }); for (let i = 0; i < 5; i++) { away(); starwake.advance(0.05); } return k.phase === 'broken' || 'FAIL: it stands';"),
         ...see('8-shot-there', [-230, 40, -330], [0, 0, -110], 45),
         run("for (let i = 0; i < 60; i++) { away(); calm(); starwake.advance(0.05); } return 'ok';"),
