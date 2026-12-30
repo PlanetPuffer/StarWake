@@ -8,3 +8,5 @@
 - [ ] Stay below for the whole of it, then above for the whole of it: does either feel like the wrong way?
 - [ ] With a satellite over Cairn: below, is it clear what hits it?
 - [ ] Does anything appear, vanish or change as you come out of the clouds?
+- [ ] A siege, staying below: is there time for the soldiers between the flyers, and is the sky still busy enough?
+- [ ] Stay above while a whole wave lands, then again with half of it shot: does what the comms say of the tower seem fair both times?

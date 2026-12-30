@@ -47,7 +47,7 @@ Each is weak; there are always more. Its cruiser, the Crescent, brings most of t
 | Bells a pod, in all | 4, 24 | 6, 36 | 3, 36 | 4, 48 | 6, 72 | 6, 108 |
 | Waves (*italic*: off the ship) | 3, 3 | 3, 3 | 4, *4, 4* | 4, *4, 4* | 4, *4, 4* | 4, *4, 4*, 3, 3 |
 
-So **the Crescent always comes with all eight seats full** *(Owner: eight)*, and the first wave is already falling as you arrive *(Owner)*. A siege has pods after the ship's: with it gone, two waves are still to come. In both places at once a siege has four waves (`baseboth.js` `WAVES`): 5, *4, 4*, 5.
+So **the Crescent always comes with all eight seats full** *(Owner: eight)*, and the first wave is already falling as you arrive *(Owner)*. A siege has pods after the ship's: with it gone, two waves are still to come. In both places at once the same five, by the clock: 80 s from one to the next.
 It is the same number of pods wherever it is fought; the ship's own two shares (`ABOVE_WORTH`) are for its pay alone *(Ruling: it has no gun to do harm with)*.
 
 **One pod's life**
@@ -76,7 +76,7 @@ Today's draw of the place stays (`drawKind`): a raid is ground or space, never b
 |---|---|---|---|
 | **Raid**, 2 min | 6 pods in two waves, alone; most of its strength is flyers, all the time | the same 6 cross to the way down; no ship | never |
 | **Assault**, 3 to 6 min | 4 pods falling as you come out of the clouds; at 60 s the Crescent stands in the sky, pale and far, and lets four go, then four; it leaves with its last | 4 on their way as you arrive; at 60 s the Crescent jumps in, goes round over the way down, and lets its eight go | the same attack, one clock: fight it where you like |
-| **Siege**, 7 to 8 min | 18 pods, five waves, two of them after the ship's | the same; the ship must be broken | four waves; later units (section 6) come with the ship |
+| **Siege**, 7 to 8 min | 18 pods, five waves, two of them after the ship's | the same; the ship must be broken | the same 18 in the same five; later units (section 6) come with the ship |
 
 - **On the ground alone** the ship is out of reach, as every cruiser over Cairn is today, and no way up opens *(Owner)*. It has no marker, no shot and takes nothing off the tower: only pods come from it.
 - **Won**: every pod settled, no bell left, and the ship broken (space alone), broken or gone (both), gone (ground). The flyers leave off or are fought out as a navy's are.
@@ -405,6 +405,12 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - **At most 36 soldiers** are on the ground or coming to it: a pod waits in the dark, or in its seat, for room, in both places.
 - **The ship broken above** falls in pieces seen from below, small and pale, lost in the haze within half a minute. Pods let go land, those in its seats burn. It is won, in either place, with no pod and no soldier left and the ship broken or gone: its last pod gone it stays 60 s to be fought, then leaves, and pays nothing.
 - Hurt under half, it lets a pod go every 4 s below too. Its brood and what it woke follow you down.
-- The ship keeps two shares of the pay in both places, the pods the rest. A siege's waves are 5, 4, 4 and 5.
+- The ship keeps two shares of the pay in both places, the pods the rest. A siege's waves are the ground's: 4, 4, 4, 3 and 3, one every 80 s, in the time a navy's four take.
 - A wreck on the ship's lines is let go as you cross: it is not in the record.
-- **Beside a navy's so far** (won of 24, crossing as `--way once`; nobody flying): a full base in a siege at sector 8, 14 to a navy's 13; the usual base in an assault at 12, 6 to a navy's 3. The rest of the table, and the orders beside each other, are still to be measured.
+- **How hard it is, and why** (first measured: 14 sieges in 24 won by an average pilot over the usual base at 8, a navy's 23; 11 by one who stayed below; a full base left alone lost no assault):
+  - *Its flyers kept you off the soldiers.* They came at a raid's pace (one lot every 12 to 16 s), made for attacks with a minute's breath between two waves in which none fly. Here the next wave comes by the clock, so 56 came in a siege, a navy's 35, and he shot 40 of those and a quarter of the soldiers. At under half that pace he won 12 of 12; softer soldiers alone did not help. Now one lot every 26 to 36 s below (`baseroster.js` `BOTH_EVERY`).
+  - *A siege's first and last waves were five pods*, which only a full base clears before the next thing comes. Whoever began above met the first five alone, whoever was below the last. A third of the tower went with each.
+  - *A pack left to the base took the same however many were down.* So the base alone was safe, and a pilot who had shot most of a wave paid for the rest in full. Now a few are held at the wall and a whole wave is not (`podsboth.js` `PODS_ALONE.together`): 26.5% of the tower, by luck half that to half as much again, for each of four whole packs left alone together; a quarter of that each for two, a sixteenth for one; a little less for the base's guard. Reckoned over all the time they are left, never more than as one of four.
+  - The soldiers' hulls in a siege are 2.64 times the usual from sector 8 on (they were 2.9 at 8).
+- Tried and dropped: packs left alone for 60 s in place of 40 before they are settled (they stood at the tower when you came back: a full base left alone won 3 sieges in 24 at 8); a wave every 88 s (who crosses every 40 s was away for each landing: 11 of 24); the first pods later on their way (no better).
+- **Beside a navy's**: the whole table is still to be measured with these figures.

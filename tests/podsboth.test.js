@@ -10,7 +10,7 @@ import { SEATS } from '../src/gen/warships/crescent.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, crossed, usualAt } from './basefightkit.js';
 
-const O = { by: 'bloom', kind: 'both', base: BASES.start, seed: 44 }; // (packs left alone take less of the tower by this seed than by most: it stands long enough for what is looked at)
+const O = { by: 'bloom', kind: 'both', base: BASES.start, seed: 3 }; // (packs left alone take less of the tower by this seed than by most: it stands long enough for what is looked at)
 const begun = (o = {}) => baseSim({ ...O, ...o });
 const record = (sim) => sim.baseFight.handBack();
 /** Flies `sim` on, its pilot out of reach. */
@@ -54,7 +54,7 @@ test('any four pods in a row come down on four sides, and the first five and the
 
 test('the record is plain, and crossing twenty times, whenever that is, leaves every pod and the ship as they would have been without', () => {
   const bare = { ...BASES.start, spots: {} };
-  for (const [after, above] of [[1, false], [8, true], [15, false], [22, true], [25, false], [32, false], [72, true], [99, false], [101, true], [104, true], [107, false], [130, true]]) {
+  for (const [after, above] of [[1, false], [8, true], [15, false], [22, true], [25, false], [32, false], [70, true], [99, false], [101, true], [104, true], [107, false], [130, true]]) {
     let sim = begun({ above, base: bare });
     const alone = begun({ above, base: bare });
     fly(sim, after);
@@ -189,8 +189,8 @@ test('packs left to the base take the more of the tower the more of them are dow
   };
   const one = taken(1);
   assert.ok(one > 0);
-  const two = taken(2) / one; // (a little over four: the first breaks something of the guard)
-  assert.ok(two > 3.99 && two < 4.2, `two together, each twice what one takes: ${two}`);
+  const two = taken(2) / one; // (a little over eight: the first breaks something of the guard)
+  assert.ok(two > 7.99 && two < 8.4, `two together, each four times what one takes: ${two}`);
 });
 
 test('a pack that is left alone when most of its wave is dead is settled for that, though you looked in while all were down', () => {
@@ -205,7 +205,7 @@ test('a pack that is left alone when most of its wave is dead is settled for tha
     for (let t = 0; t < PODS_ALONE.takes + 1; t += DT) ground.step(DT);
     return before - both.tower;
   };
-  assert.ok(taken(true) < 1.1 * taken(false), `${taken(true)} beside ${taken(false)}`);
+  assert.ok(taken(true) < 1.25 * taken(false), `${taken(true)} beside ${taken(false)}`); // (settled as one of four it would be sixteen times)
 });
 
 test('below, its flyers come no oftener a wave than on the ground alone: the pilot has time for the soldiers', () => {
