@@ -192,7 +192,7 @@ test('its card says what it is in few words: harder, who leaves you alone, the b
   const [run, card] = met('compact'), lines = cardLines(card, run.sector + 1);
   assert.deepEqual(lines.map((l) => l.kind), ['rogue', 'environment', 'environment', 'reward', 'planet', 'boss']);
   assert.match(lines[0].text, /^ROGUE SPACE .*HARDER/);
-  assert.equal(lines[4].text, 'PLANET · THE BREAKING SHORE · 2 WAVES, THEN DOWN');
+  assert.equal(lines[4].text, 'PLANET · SHORE · 2 WAVES, THEN DOWN');
   assert.ok(lines[5].text.includes(String(bossPay(card.boss, run.sector + 1)).slice(-3)));
   assert.ok(!bloomHeld(card.territory));
 });

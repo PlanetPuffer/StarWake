@@ -2,7 +2,7 @@
 // no card can be chosen and nothing bought until the cards have faded in (so a click or key held over from the gate
 // does nothing).
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
-import { GAS, SHORE } from '../gen/terrain.js';
+import { GAS } from '../gen/terrain.js';
 import { BOSS_NAMES, CAPITAL_NAMES } from './hud.js';
 import { TWISTS, bountyFor } from '../sim/twists.js';
 import { SIDES } from '../sim/sides.js';
@@ -122,7 +122,7 @@ function incursionLines(card, aligned) {
 /** Rogue space's lines (roguecard.js) in place of who holds it and its sky: what it is and that it is harder, what is there and who leaves you be, and what it pays over. */
 const ROGUE_LINES = Object.freeze([
   { kind: 'rogue', text: 'ROGUE SPACE · HARDER THAN MOST' }, { kind: 'environment', text: 'GREAT SHIPS CUT UP FOR SCRAP' },
-  { kind: 'environment', text: 'LEAVE THE CREWS ALONE AND THEY LEAVE YOU ALONE' }, { kind: 'reward', text: 'REWARD · A BOUNTY ON EVERY ROGUE' },
+  { kind: 'environment', text: 'LET THE CREWS BE AND THEY LET YOU BE' }, { kind: 'reward', text: 'REWARD · A BOUNTY ON EVERY ROGUE' },
 ]);
 
 /** What each objective puts at stake (and an escort's or a defend's wing guards), as a card says it. */
@@ -178,7 +178,7 @@ export function cardLines(card, sector, aligned = true) {
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
   return [
     ...(rogueHeld(card.territory) ? ROGUE_LINES : [...(card.battle ? battleLines(card.territory, card.battle) : bloomHeld(card.territory) ? incursionLines(card, aligned) : holderLines(card.territory, card.mix)), { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() }]),
-    ...(card.planet ? [{ kind: 'planet', text: `${card.biome === 'alien' && isSquadron(card.mix) && card.mix.wing === 0 ? 'YOUR GROUND · DEFEND THE NESTS' : `PLANET · ${card.biome === GAS ? 'GAS GIANT' : card.biome === SHORE ? 'THE BREAKING SHORE' : card.biome.toUpperCase()}`}${openingText(card.spaceWaves)}` }] : []),
+    ...(card.planet ? [{ kind: 'planet', text: `${card.biome === 'alien' && isSquadron(card.mix) && card.mix.wing === 0 ? 'YOUR GROUND · DEFEND THE NESTS' : `PLANET · ${card.biome === GAS ? 'GAS GIANT' : card.biome.toUpperCase()}`}${openingText(card.spaceWaves)}` }] : []),
     bossLine(card, sector),
     ...(card.twist ? [{ kind: 'twist', text: TWISTS[card.twist].name }] : []),
     ...(reward ? [reward] : []),

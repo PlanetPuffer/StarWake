@@ -7904,7 +7904,7 @@ export const SCENARIOS = {
     describe: 'rogue space on the route: its picture on the map and its card, coming in with the comms, the shore, the boss over it (WIDE=1: the page in a wide font; `--seed` another run)',
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
-      ...(process.env.WIDE ? [{ call: `(() => { const s = document.createElement('style'); s.textContent = ':root { --font-ui: Verdana, sans-serif !important; --font-mono: "Courier New", monospace !important; }'; document.head.append(s); return 'ok'; })()` }] : []),
+      ...(process.env.WIDE ? [{ call: `(() => { const s = document.createElement('style'); s.textContent = '* { font-family: Verdana, sans-serif !important; }'; document.head.append(s); return 'ok'; })()` }] : []),
       { call: CARD_SAYING(Math.max(sector, 4), '/ROGUE SPACE/') }, { settle: 4 }, { wait: 1200 }, { shot: 'card' }, FRAMES(100), { wait: 300 },
       { call: `(() => { [...document.querySelectorAll('.route-dest')].find((b) => /Rogue space/.test(b.getAttribute('aria-label'))).click(); starwake.settleJump(); return starwake.run.rogue && starwake.sim.plan.litter ? 'ok' : 'FAIL: not there'; })()` },
       FRAMES(320), { shot: 'arrival' },
