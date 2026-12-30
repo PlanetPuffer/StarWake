@@ -13,7 +13,8 @@ adds_only() {
     done < <(git diff --numstat --no-renames "$base" "$side")
   done
 }
-# True where $1 (main) and $2 (a PR's head) clash only over lines added to union lists.
+# True where $1 (main) and $2 (a PR's head) clash, merge by union, and neither has removed any line of such a list
+# since they parted (even one far from the clash: on the safe side).
 lists_only() {
   clashes_plain "$1" "$2" && git --attr-source="$1" merge-tree --write-tree "$1" "$2" >/dev/null && adds_only "$1" "$1" "$2"
 }
