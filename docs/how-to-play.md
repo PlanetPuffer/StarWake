@@ -492,11 +492,16 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
   the strip's lamps run blue. Raiders may go for one of them; a hit breaks its top level alone, loses nothing else, and is fixed like any other.
   From level II it has **flak guns of its own**, from III a ship of its own, at IV two: they keep by their own outpost and never fly over the town.
 - **Broken buildings give nothing till they are mended.** With Homes broken every defence stays up, and can be changed one for one, but no more go up.
-- **Hurt a navy badly and it comes for Cairn**: down one of its warship bosses, cripple its capital or win a fleet battle against
-  it, from sector 3 on. It needs a sector to gather, never comes before sector 5, and leaves you 6 sectors' quiet after. The Bloom
-  does not come, nor does anyone while you own nothing whole that you bought.
+- **Hurt a navy badly and it comes for Cairn**: clear a sector it holds, down one of its warship bosses, cripple its capital or win a
+  fleet battle against it, from sector 3 on. **Clear a sector the Bloom holds and the Bloom comes.** Whoever it is needs a sector to gather, never comes
+  before sector 5, and leaves you quiet for a while after. Nobody comes while you own nothing whole that you bought.
+- **The Bloom lands nothing by dropship.** Its shell pods fall burning on every side of the wall at once, drill themselves in, stand a moment and burst open, and a pack of
+  small soldiers climbs out of each. A pod shot on its way down or as it drills is a pack you never meet. You cannot be at all of them: choose
+  a side, and leave the rest to your guns. In an assault or a siege its great ship, the Crescent, brings most of them along the inside of its horns. In space
+  you can shoot them in their seats, or break the ship: what is still seated burns with it, what is falling still lands. On the ground alone it stands
+  far off in the sky, out of reach. A ship of yours lost near it may fly against you; it is yours to mend after.
 - **The warp map warns you.** Choose `Defend Cairn` and its build map opens first, to build, mend and move things; `Go` flies you
-  there, as your next sector. Shoot down the dropships before they land, then what they set down. Beat them all and you are paid
+  there, as your next sector. Shoot down the dropships or the pods before they land, then what they set down. Beat them all and you are paid
   as for a fleet battle.
 - **From sector 7 half of the assaults and sieges are fought above and below at once.** Beside `Go` you choose where you begin: `On the ground`, or
   `Above`, in space over Cairn. Climb through the clouds to go up, dive at Cairn to come down, as often as you like. Above, shoot down the dropships on
