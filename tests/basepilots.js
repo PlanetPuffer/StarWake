@@ -43,7 +43,7 @@ const ROUND = 330; // with nobody to fight they circle the town this far out
 
 /** The two who do not fight: one hangs where they came in and is shot at; `away`, out of all reach and hurt by nothing: what the base does alone. */
 export const SITTERS = Object.freeze(['idle', 'away']);
-export const HANDS = Object.freeze({ ...DUEL_HANDS, shipward: Object.freeze({ ...DUEL_HANDS.good, only: true }) }); // (shipward: in space, a good hand that shoots at nothing but their cruiser)
+export const HANDS = Object.freeze({ ...DUEL_HANDS, shipward: Object.freeze({ ...DUEL_HANDS.average, only: true }) }); // (shipward: in space, an average hand that shoots at nothing but their cruiser from the moment it is there till it is broken)
 
 /** Whether `e` is a vehicle at the end of its way, by the tower. */
 const atTower = (sim, e) => sim.baseFight.vehicles.some((v) => v.ship === e && (v.pack ? v.pack.there : !v.lane.points[v.next]));
@@ -124,12 +124,12 @@ export function defender({ wander, lag, cone, reach }, seed, stays = false, { gu
 }
 
 /** In space: what they go for first, as WANT; the cruiser's gun once its lane is lit, whose six seconds they are told of; and how they pass its hull. */
-const WANT_UP = Object.freeze({ charging: 0.25, dropship: 0.5, gun: 0.8, cruiser: 1.1, near: 1.2, flier: 4 }), SHIP = { from: 480, off: 230, most: 2.5 }, HULL = { clear: 45, look: 1.6, off: 2 };
+const WANT_UP = Object.freeze({ charging: 0.25, dropship: 0.5, gun: 0.8, cruiser: 1.1, near: 1.2, flier: 4 }), SHIP = { from: 480, off: 230, most: 2.5 }, HULL = { clear: 45, look: 1.6, late: 0.1, off: 2 };
 const HIGH_UP = 700; // units over the way down: where one who is out of it all is kept
 const AIR_OVER = 90; // units over the planet's surface they turn up at, and higher where a dive lets them through to the ground
 const DOWN = 260;    // …and with a foe lower than this over it they dive at it from above and climb out again, as at what is on the ground
 const CIRCLE = Object.freeze({ within: 260, off: 4, most: 4, out: 5, far: 480 }); // a near foe whose lead keeps so many degrees off their nose for `most` s they leave be, boosting straight on for `out` s or till it is `far` off, and come at anew
-/** The controls of a shooting hand in the fight over your base: it goes for the dropships, the cruiser's gun as it charges, the cruiser and whoever flies near, breaks off and comes round, and jinks as `defender` does. `only`: at nothing but the cruiser. */
+/** The controls of a shooting hand in the fight over your base: it goes for the dropships, the cruiser's gun as it charges, the cruiser and whoever flies near, breaks off and comes round, and jinks as `defender` does. `only`: at nothing but the cruiser, from the moment it is there till it is broken. */
 export function skyDefender({ wander, lag, cone, reach, only = false }, seed) {
   const rng = createRng(seed).fork('base hands'), phase = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI)), middle = new Vector3(...PLANET.middle);
   const want = new Vector3(), aim = new Vector3(), rel = new Vector3(), side = new Vector3(), over = new Vector3(), nose = new Vector3(), out = new Vector3(), clean = new Vector3(), square = new Vector3();
@@ -138,7 +138,7 @@ export function skyDefender({ wander, lag, cone, reach, only = false }, seed) {
     const p = sim.player, f = p.flight, t = sim.time, fight = sim.baseFight, c = fight.cruiser, gun = c?.alive ? errandGun(c) : null, dist = (e) => e.flight.position.distanceTo(f.position);
     const worth = (e) => dist(e) * (e === gun ? (c.volley ? WANT_UP.charging : WANT_UP.gun) : e.ofLanding ? WANT_UP.dropship : e.mount ? WANT_UP.cruiser : dist(e) < NEAR ? WANT_UP.near : WANT_UP.flier);
     if (foe && (!foe.alive || !targetable(foe))) [foe, away] = [null, 0];
-    if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && (!only || e.mount?.host === c) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
+    if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && (!only || !c?.alive || e.mount?.host === c) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
     let d = Infinity;
     if (foe) {
       const low = foe.flight.position.distanceTo(middle) < PLANET.radius + DOWN, onShip = foe.mount || foe.seatedOn, pass = onShip ? SHIP : low ? GROUND : AIR;
@@ -160,7 +160,7 @@ export function skyDefender({ wander, lag, cone, reach, only = false }, seed) {
       circled = !away && d < CIRCLE.within && forwardOf(f.quaternion, nose).angleTo(want) > CIRCLE.off * DEG ? circled + DT : 0;
     } else want.copy(fight.way).multiplyScalar(300).sub(f.position).normalize();
     // The Crescent stands across their way as no navy's cruiser does, and what they go for is on it: they turn off it in time, as in its own fights (tools/crescentfight.mjs clearOf).
-    if (c?.laden && c.alive && shipHit(c, f.position, rel.copy(f.position).addScaledVector(f.velocity, HULL.look), HULL.clear, 1) !== null) {
+    if (c?.laden && c.alive && shipHit(c, f.position, rel.copy(f.position).addScaledVector(f.velocity, HULL.look * Math.min(1, HULL.late / lag)), HULL.clear, 1) !== null) {
       away = HULL.off;
       out.copy(f.position).sub(c.flight.position).normalize().addScaledVector(rightOf(f.quaternion, square), 0.8).normalize();
     }

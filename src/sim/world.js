@@ -85,6 +85,7 @@ import { raidersOf } from './baseroster.js';
 import { DOWN_TO, createBaseSpace, overCairn, spaceStart } from './basespace.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD } from './basedrops.js';
 import { FIGHT_START, createBaseFight, towerFire } from './basefight.js';
+import { RAIDER_FIRE } from './baseraiders.js';
 import { FLAK_GROUND, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { placeSkyGate } from '../gen/skygate.js';
@@ -5121,6 +5122,12 @@ export function createSim({
   /** Navy's cruiser `design` jumps in from the way of `from`, of wave `wave`: null with a cruiser or a battle here, or on a surface. */
   const callCruiser = (design, from, wave = null, more = {}) => (terrain ? null : waveCruisers.stand(design, from, { ...more, wave, palette: { ...CAPITAL_PLANS[battleDesign(CRUISER_PLANS[design].side)].partColors, ...RAIDER_FINISH } })); // its capital's paint, as in a battle
 
+  /** `e`, borne or woken by the Crescent: over your base it is one of the attack's raiders, and fires as they do (baseraiders.js). */
+  function ofLaden(e) {
+    if (sim.crescent.laden) e.ai.power = RAIDER_FIRE * sim.difficulty.damage;
+    return e;
+  }
+
   /** The Bloom's cruiser (see crescent.js), and what it needs of the world. */
   const crescents = createCrescents({
     sim, seed, emit, clearOf: inTheirWay, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by),
@@ -5138,7 +5145,7 @@ export function createSim({
       e.flight.velocity.copy(velocity);
       Object.assign(e, { woken: true, elite: false, wave, borne: true });
       if (!pays) e.place = { paid: true };
-      return e;
+      return ofLaden(e);
     },
     room: (n) => queue.length === 0 && fieldMax - freeEnemies() >= n,
     strike: (hits, source, kind) => strike(hits, null, kind, source),
@@ -5149,7 +5156,7 @@ export function createSim({
       h.alive = false;
       emit({ type: 'despawn', id: h.id });
     },
-    hatch: (w, pos, quaternion, velocity) => wokenShip({ role: w.as.role, host: w.as.host, plan: withoutBounty(w.plan), palette: w.palette, look: w.look }, pos.clone(), quaternion.clone(), velocity, w.wave),
+    hatch: (w, pos, quaternion, velocity) => ofLaden(wokenShip({ role: w.as.role, host: w.as.host, plan: withoutBounty(w.plan), palette: w.palette, look: w.look }, pos.clone(), quaternion.clone(), velocity, w.wave)),
   });
   /** The Crescent jumps in from the way of `from`, of wave `wave` with `wakeable` ships in it that could wake, a few wrecks already on its lines (bringsFor), or `laden` with pods for your base and with none (crescent.js): null with one here, or on a surface. */
   function callCrescent(from, wave = null, wakeable = IN_ALL, laden = null) {

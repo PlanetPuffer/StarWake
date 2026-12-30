@@ -8,7 +8,9 @@ import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
 import { drops, podsFor } from '../src/sim/baseattack.js';
 import { CRUISER } from '../src/sim/basespace.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
+import { RAIDER_FIRE } from '../src/sim/baseraiders.js';
 import { LADEN } from '../src/sim/crescent.js';
+import { GREAT_SHOT } from '../src/sim/satellite.js';
 import { LET_GO } from '../src/sim/spacepods.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, controls } from './simkit.js';
@@ -238,6 +240,74 @@ test('it hauls the ships you lose and nothing else, and nothing else wakes over 
   assert.ok(c.wrecks.some((w) => w.of === mine.id));
   go(sim, () => c.raiders.length > 0, { most: 60, each: (g) => { alone(g); c.charge.next = 1e9; } });
   assert.ok(c.raiders.length > 0);
+});
+
+/** An attack whose ship has just hauled in and woken a wingman of `side`'s pilot: `{ sim, f, c, woken }`. */
+function wakesOne(side) {
+  const sim = attack({ seed: 4, base: BASES.tenth, side }), still = (g) => { alone(g); for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); if (g.cruiser) g.cruiser.charge.next = 1e9; };
+  go(sim, (f) => here(f) && f.cruiser.flight.position.length() < 800, { most: 110, each: still });
+  const { baseFight: f } = sim, c = f.cruiser, mine = sim.wing.find((w) => w.alive);
+  mine.arrival = 0;
+  mine.flight.position.copy(c.flight.position).addScaledVector(c.flight.position.clone().normalize(), -250);
+  mine.dmg.hull = 0.01;
+  mine.dmg.shield = 0;
+  sim.projectiles.spawn({ pos: mine.flight.position.clone(), vel: new Vector3(0, 0, 1), damage: 1e6, owner: 'enemy', side: 'bloom', life: 0.2, radius: 4, source: c.id });
+  go(sim, () => c.raiders.length > 0 && !c.raiders[0].onStrip, { most: 60, each: still });
+  return { sim, f, c, woken: c.raiders[0] };
+}
+
+test('a pilot of no side has the ships they lose hauled in and woken too, as a rogue\'s', () => {
+  const { sim, woken } = wakesOne(null);
+  assert.ok(woken?.alive);
+  assert.equal(woken.fusion ?? woken.host, 'rogue');
+  assert.equal(woken.ai.power, RAIDER_FIRE * sim.difficulty.damage);
+});
+
+test('the ship broken and every pod settled, it is not won while one it has woken flies', () => {
+  const flown = (kill) => {
+    const { sim, f, c, woken } = wakesOne('compact');
+    for (const k of f.landings) if (k.ship.alive) shot(sim, k.ship, 1e6);
+    c.dmg.hull = 1;
+    shot(sim, c.gate, 1e6);
+    shot(sim, c.vital[0], 1e6);
+    go(sim, () => !c.alive && f.dropsLeft() === 0, { most: 10 });
+    const from = sim.time;
+    go(sim, () => false, { most: 3 });
+    assert.deepEqual([woken.alive, f.over], [true, null]);
+    if (kill) shot(sim, woken, 1e6);
+    go(sim, () => f.over, { most: 40 });
+    return [f.over, sim.time - from];
+  };
+  const [won, soon] = flown(true), [left] = flown(false);
+  assert.deepEqual([won, left], ['won', null]);
+  assert.ok(soon < 5, `${soon}`);
+});
+
+test('the great gun of a satellite at IV takes its share of the ship\'s hull and of each winch, and leaves them their least', () => {
+  const sim = attack({ seed: 4, base: { ...usualAt(8), sat: { level: 4 } } }), blows = [];
+  go(sim, here, { most: 70 });
+  const { baseFight: f } = sim, c = f.cruiser, all = [c, ...c.vital];
+  let was = null;
+  go(sim, () => blows.length === 3, { most: 220, each(g) {
+    alone(g);
+    c.charge.next = 1e9;
+    for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long);
+    if (g.sat.great.fired > blows.length) blows.push(all.map((p, i) => was[i] - p.dmg.hull / p.dmg.hullMax));
+    if (blows.length === 2 && c.dmg.hull > 0.3 * c.dmg.hullMax) c.dmg.hull = 0.3 * c.dmg.hullMax;
+    was = all.map((p) => p.dmg.hull / p.dmg.hullMax);
+    g.mark(c); // you hit it
+  } });
+  assert.equal(blows.length, 3);
+  for (const blow of blows.slice(0, 2)) for (const took of blow) assert.ok(Math.abs(took - GREAT_SHOT.cruiser) < 0.02, `${blow}`);
+  assert.ok(Math.abs(c.dmg.hull / c.dmg.hullMax - GREAT_SHOT.least) < 1e-6 && c.alive, `${c.dmg.hull / c.dmg.hullMax}`);
+});
+
+test('its spitters rest longer than in its own sectors, and what it bears fires as a raider does', () => {
+  const sim = attack({ seed: 4 });
+  go(sim, (f) => here(f) && f.cruiser.pack.born.length > 0, { most: 140, each: (f) => { alone(f); if (f.cruiser) f.cruiser.charge.next = 1e9; } });
+  const { cruiser: c } = sim.baseFight;
+  assert.equal(c.fireEvery.pdturret, CRESCENT_PLAN.fireEvery.pdturret * LADEN.rests);
+  assert.ok(c.pack.born.length > 0 && c.pack.born.every(({ ship }) => ship.ai.power === RAIDER_FIRE * sim.difficulty.damage));
 });
 
 test('nothing wakes over Cairn before the ship is there', () => {
