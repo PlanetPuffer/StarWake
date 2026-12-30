@@ -4,6 +4,7 @@
 // little turned and out of true, in that ship's one paint, and small scrap is only at a fresh cut.
 import { Quaternion, Vector3 } from 'three';
 import { LOOSE, PIECES, pieceSpheres } from './roguesolids.js';
+import { planWork } from './roguework.js';
 
 /** Open space at least between one ship's pieces and the next's, and across the lane you come in by. */
 export const LANE_OPEN = 250;
@@ -149,20 +150,10 @@ function scrapOf(r, ship, solids, placed) {
   return out;
 }
 
-/** Where the gangs will be at work (PR 2 of the spec; nothing stands there yet): cutters at a fresh cut of each ship, a tug's way along the lane's side, and a hauler's berth beside the great wreck. */
-function workOf(ships, side) {
-  const cuts = ships.filter((s) => s.kind !== 'wreck').map((s) => {
-    const p = s.pieces.find((q) => /slice|bow/.test(q.name)), turn = new Quaternion(...p.turn), { long, wide } = PIECES[p.name];
-    return { ship: ships.indexOf(s), at: new Vector3(-side * wide, 0, long / 2).multiplyScalar(p.size).applyQuaternion(turn).add(V(p.pos)).toArray() };
-  });
-  const wreck = ships.find((s) => s.kind === 'wreck').pieces[0], beside = V(wreck.pos);
-  return { cuts, berth: beside.clone().add(new Vector3(-side * 150, -60, 0)).toArray() };
-}
-
 /**
  * The rogues' space of rng `r` in an arena `arena` in radius: `lane` ([from, to], through where you come in), `ships`
  * (`{ kind, tint, pieces: [{ name, pos, turn, size, spheres }], through, scrap }`, `through` the way through a thick one's
- * rings), `far` (`[{ name, pos, turn, size, tint }]`) and `work` (see workOf). A layout with a fault is thrown away.
+ * rings), `far` (`[{ name, pos, turn, size, tint }]`) and `work`, where the gangs are (roguework.js). A layout with a fault, or with no room to work in, is thrown away.
  */
 export function planRogueSpace(r, arena) {
   for (let n = 0; n < LAYOUTS; n++) {
@@ -184,7 +175,8 @@ export function planRogueSpace(r, arena) {
       name, pos: AHEAD.clone().applyQuaternion(turned((yaw + r.range(-0.1, 0.1)) * side, pitch + r.range(-0.03, 0.03), 0)).multiplyScalar(away).toArray(),
       turn: turned(r.range(0, Math.PI * 2), r.range(-0.2, 0.2), r.range(-0.25, 0.25)).toArray(), size: r.range(1.1, 1.25), tint: paints[(i + 3) % paints.length],
     }));
-    return { arena, lane, ships, far, work: workOf(ships, side), tries: n + 1 };
+    const work = planWork(r.fork(`work ${n}`), ships, arena);
+    if (work) return { arena, lane, ships, far, work, tries: n + 1 };
   }
   throw new Error('no layout of the rogues\' space has its lanes clear');
 }

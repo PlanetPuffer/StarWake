@@ -4805,17 +4805,17 @@ const GATE_SHAPE = `(() => {
   window.__shape = cut;
   return 'cut ' + cut.width + ' by ' + cut.height;
 })()`;
+/** A step of the page: you held at `at` in the rogues' space, looking `to` (code), until the camera is behind you; the gangs do not mind you there. */
+const inRogueSpace = (at, to) =>({ call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, thick = sim.plan.litter.ships.find((s) => s.kind === 'thick'), first = sim.plan.litter.ships[0].pieces, way = thick.through.map((p) => new V(...p));
+      if (/bow|engines/.test(thick.pieces[0].name)) way.reverse(); // from its open end
+      const at = ${at}, dir = ${to}.sub(at).normalize(), yaw = Math.atan2(-dir.x, -dir.z), up = f.quaternion.clone();
+      dispatchEvent(new MouseEvent('mousemove', { clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true }));
+      for (let i = 0; i < 40; i++) { f.position.copy(at); f.quaternion.setFromAxisAngle(new V(0, 1, 0), yaw).multiply(up.setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); f.velocity.set(0, 0, 0); sim.gangs.crews.forEach((g) => { g.lingered = 0; }); starwake.advance(0.05); }
+      return 'ok'; })()` });
 export const SCENARIOS = {
   'rogue-space': {
     describe: "the rogues' space (Tab+Home; `--seed` lays it out): from the seat as you come in, back along the lane, in the mouth of a thick place, inside it, beside the first ship and from afar; `BARE=1`: without the HUD",
     steps({ side, sector, seed }) {
-      // Held there, looking that way, until the camera is behind it.
-      const look = (at, to) => ({ call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, thick = sim.plan.litter.ships.find((s) => s.kind === 'thick'), first = sim.plan.litter.ships[0].pieces, way = thick.through.map((p) => new V(...p));
-          if (/bow|engines/.test(thick.pieces[0].name)) way.reverse(); // from its open end
-          const at = ${at}, dir = ${to}.sub(at).normalize(), yaw = Math.atan2(-dir.x, -dir.z), up = f.quaternion.clone();
-          dispatchEvent(new MouseEvent('mousemove', { clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true }));
-          for (let i = 0; i < 40; i++) { f.position.copy(at); f.quaternion.setFromAxisAngle(new V(0, 1, 0), yaw).multiply(up.setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); f.velocity.set(0, 0, 0); starwake.advance(0.05); }
-          return 'ok'; })()` });
       const views = [
         ['seat', 'new V(0, 0, 0)', 'new V(0, 0, -100)', 'As you come in'],
         ['lane', 'new V(0, 20, 690)', 'new V(0, 10, 0)', 'Back along the lane'],
@@ -4827,7 +4827,30 @@ export const SCENARIOS = {
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
         { call: `(() => { starwake.loop.setPaused(true); starwake.rogueSpace(${seed ?? 3}); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} return starwake.sim.plan.environment === 'rogue' ? 'ok' : 'FAIL: ' + starwake.sim.plan.environment; })()` }, { settle: 1 },
-        ...views.flatMap(([name, at, to, say]) => [look(at, to), { shot: name, say }]),
+        ...views.flatMap(([name, at, to, say]) => [inRogueSpace(at, to), { shot: name, say }]),
+      ];
+    },
+  },
+  'rogue-gangs': {
+    describe: 'the rogues at work in their space (`--seed` lays it out): cutters close by, the tugs with their ring, the crane over the hauler, a carrier with its plate, the seat, and the cutters once stirred; `BARE=1`: without the HUD',
+    steps({ side, sector, seed }) {
+      const crew = (kind) => `sim.gangs.crews.find((g) => g.kind === '${kind}').ships`, spot = (kind, i = 0) => `${crew(kind)}[${i}].flight.position.clone()`;
+      // Beside the first cutter whose beam is on, square to the beam.
+      const bite = '(sim.gangs.beams.find((b) => b.on) ?? sim.gangs.beams[0])', mid = `${bite}.from.clone().lerp(${bite}.to, 0.5)`;
+      const views = [
+        ['cutters', `(() => { const b = ${bite}, along = b.to.clone().sub(b.from).normalize(); return b.from.clone().addScaledVector(along, -45).addScaledVector(along.clone().cross(new V(0, 1, 0)).normalize(), 45).add(new V(0, 14, 0)); })()`, mid, 'Cutters at work, close by'],
+        ['tugs', "sim.gangs.ring.pos.clone().addScaledVector(sim.gangs.ring.dir, 190).add(new V(0, 20, 0)).addScaledVector(sim.gangs.ring.dir.clone().cross(new V(0, 1, 0)).normalize(), 60)", 'sim.gangs.ring.pos.clone().addScaledVector(sim.gangs.ring.dir, 60)', 'Two tugs and their ring'],
+        ['hauler', "(() => { const w = sim.plan.litter.work, at = new V(...w.hauler.at), along = new V(...w.hauler.out).sub(at).normalize(), side = at.clone().sub(new V(...w.crane.pos)); side.y = 0; side.addScaledVector(along, -side.dot(along)).normalize(); return at.clone().addScaledVector(side, 400).addScaledVector(along, 220).add(new V(0, 90, 0)); })()", 'new V(...sim.plan.litter.work.hauler.at).add(new V(0, 60, 0))', 'The crane and the hauler'],
+        ['carrier', `${spot('carriers')}.add(new V(45, 18, 45))`, spot('carriers'), 'A carrier'],
+        ['seat', 'new V(0, 0, 0)', 'new V(0, 0, -100)', 'As you come in'],
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
+        { call: `(() => { starwake.loop.setPaused(true); starwake.rogueSpace(${seed ?? 3}); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} starwake.loop.setPaused(true); return starwake.sim.gangs ? 'ok' : 'FAIL: no gangs'; })()` },
+        ...views.flatMap(([name, at, to, say]) => [inRogueSpace(at, to), ...(name === 'cutters' ? [{ call: `(() => { const b = starwake.sim.gangs.beams, near = b.reduce((x, y) => (x.from.distanceTo(starwake.sim.player.flight.position) < y.from.distanceTo(starwake.sim.player.flight.position) ? x : y)); const f = starwake.sim.player.flight, at = f.position.clone(); for (let i = 0; i < 400 && !near.on; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); starwake.sim.gangs.crews.forEach((g) => { g.lingered = 0; }); starwake.advance(1 / 60); } return near.on ? 'ok' : 'FAIL: no beam at work'; })()` }] : []), { shot: name, say }]),
+        { call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor; sim.gangs.stir('cutters'); const g = sim.gangs.crews.find((c) => c.state === 'fight'), dir = new V(0, 0, -1).applyQuaternion(f.quaternion);
+          for (let i = 0; i < 400; i++) { f.velocity.set(0, 0, 0); g.ships[0].flight.velocity.setLength(20); if (i % 40 === 0 || !g.jobs[0].beam.on) { g.ships[0].flight.position.copy(f.position).addScaledVector(dir, 62).add(new V(8, 5, 0)); g.ships[0].flight.quaternion.copy(f.quaternion).multiply(f.quaternion.clone().set(0, 1, 0, 0)); } starwake.advance(1 / 60); if (g.jobs[0].beam.on && g.jobs[0].beam.t < 0.6 && i > 60) return 'ok'; }
+          return 'FAIL: no beam'; })()` }, { shot: 'stirred', say: 'A gang you have stirred' },
       ];
     },
   },
