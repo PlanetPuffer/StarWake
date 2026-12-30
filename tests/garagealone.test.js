@@ -52,3 +52,10 @@ test('the bay mends them as they come in, while the Garage stands', () => {
   assert.ok(after(true).some((k) => k.quick < 4) && after(false).every((k) => k.quick === 4));
   assert.ok(base.lots[GARAGE.id].bay === 3);
 });
+
+test('a skipped siege costs one or two of six light ones, and now and then a heavy one; a skipped assault fewer', () => {
+  const lost = (load, size) => mean(skips(withLoad(BASES.full, load), size).map((r) => r.wrecks ?? 0));
+  assert.ok(lost('light', 'siege') > 1 && lost('light', 'siege') < 2.2);
+  assert.ok(lost('heavy', 'siege') > 0.1 && lost('heavy', 'siege') < 0.8);
+  for (const load of ['light', 'heavy']) assert.ok(lost(load, 'assault') < lost(load, 'siege'), load);
+});
