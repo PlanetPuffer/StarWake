@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ARENA_RADIUS, ROGUE_SPACE, planSector } from '../src/gen/scene.js';
-import { CUTTERS, HAULER, RING, SPOTS, alongWay, createRing, heldBy } from '../src/gen/roguework.js';
+import { DRAWN_RADIUS, tankerSolids } from '../src/gen/shipkit/freighters.js';
+import { CUTTERS, HAULER, RING, SPOTS, alongWay, createRing, haulerRoom, heldBy } from '../src/gen/roguework.js';
 import { NEAR, cutterAt } from '../src/sim/roguegangs.js';
 
 const layouts = Array.from({ length: 100 }, (_, seed) => planSector(seed, ROGUE_SPACE).litter);
@@ -34,7 +35,8 @@ test('nobody at work is ever in a wreck, nor on the way of another', () => {
     }
     for (const way of work.carriers) for (let i = 0; i <= 60; i++) assert.ok(gapAt(alongWay(way, i / 60, at), solids) > 5, 'a carrier');
     const from = new Vector3(...work.hauler.at), to = new Vector3(...work.hauler.out);
-    for (let i = 0; i <= 80; i++) assert.ok(gapAt(at.copy(from).lerp(to, i / 80), solids) > HAULER.radius, 'the hauler, all its way out');
+    const room = haulerRoom(from, to.clone().sub(from)), run = to.clone().sub(from);
+    for (let i = 0; i <= 80; i++) for (const s of room) assert.ok(gapAt(at.copy(s.pos).addScaledVector(run, i / 80), solids) > s.radius, 'the hauler, all its way out');
     assert.ok(to.length() < ARENA_RADIUS);
   }
 });
@@ -63,5 +65,13 @@ test('nobody works where you come in: you have to fly to a gang before it minds 
     for (const way of work.carriers) for (let i = 0; i <= 40; i++) least = Math.min(least, off(alongWay(way, i / 40, at)));
     for (let i = 0; i <= 40; i++) least = Math.min(least, off(at.fromArray(work.tow.from).lerp(new Vector3(...work.tow.to), i / 40)) - work.tow.reach);
     assert.ok(least > 1.3 * NEAR, `${least.toFixed(0)}`);
+  }
+});
+
+test('the hauler\'s hull, as it is hit, lies within the room left for it', () => {
+  const at = new Vector3(), room = haulerRoom(new Vector3(), new Vector3(0, 0, -1));
+  for (const { center, half } of tankerSolids(HAULER.radius / DRAWN_RADIUS)) for (let n = 0; n < 8; n++) {
+    at.set(...center.map((v, i) => v + (n & (1 << i) ? half[i] : -half[i])));
+    assert.ok(gapAt(at, room) <= 0, at.toArray().map((v) => v.toFixed(0)).join());
   }
 });

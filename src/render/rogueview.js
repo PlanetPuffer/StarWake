@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { LITTER } from '../gen/shipkit/litter.js';
 import { LOOSE } from '../gen/roguesolids.js';
 import { RING } from '../gen/roguework.js';
+import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { createSunMap } from './deadshiplight.js';
 import { panelMap } from './kitship.js';
@@ -154,7 +155,7 @@ export function* buildRogueLitter(sim, sky, sun) {
   const at = ({ pos, turn, size }) => new THREE.Matrix4().compose(_p.fromArray(pos), _q.fromArray(turn), _s.setScalar(size));
   for (const { pieces, tint } of ships) for (const p of pieces) stand(p.name, at(p), tint);
   const steel = ships.find((s) => s.kind === 'wreck').tint;
-  stand('crane', at(work.crane), steel);
+  stand('crane', at(work.crane), DEFENCE_PAINTS.rogue.accent);
   stand('hook', at({ pos: work.crane.pos, turn: work.crane.turn, size: 1 }), steel, { moves: HOOK });
   stand(RING.name, at({ pos: work.tow.from, turn: work.tow.turn, size: RING.size }), ships[work.cutters[0].ship].tint, { moves: RING });
   for (const f of far) stand(f.name, at(f), f.tint, { sky: true });

@@ -164,6 +164,19 @@ function train(k) {
   k.box([1.5, 0.3, 0.1], [0, 0, 9.22], { paint: 'lamp', both: false, cut: 0 });
 }
 
+/**
+ * What of the tanker a shot or a ship meets, `unit` world units to one of its drawing's, for one drawn so big that a sphere will not do (the
+ * rogues' hauler, sim/roguegangs.js): the three globes, the two rails, the bow, the stern and the frames between the globes.
+ */
+export const tankerSolids = (unit) => [
+  // A globe is three boxes crossed round a core.
+  ...TANKS.flatMap((z) => [[1.7, 1.7, 1.7], [2.35, 1, 1], [1, 2.35, 1], [1, 1, 2.35]].map((half) => ({ center: [0, 0, z], half }))),
+  ...[-1, 1].map((s) => ({ center: [s * 3.45, 0, -0.2], half: [0.7, 0.8, 7.8] })),
+  { center: [0, -0.05, -7.7], half: [2, 1.1, 1.4] },
+  { center: [0, 0, 8.1], half: [2.4, 1, 1.35] },
+  ...[-2.525, 2.525].map((z) => ({ center: [0, 0, z], half: [3, 1.55, 0.3] })),
+].map(({ center, half }) => ({ type: 'box', center: center.map((v) => v * unit), half: half.map((v) => v * unit) }));
+
 /** The two looks by name (a plan's `design`), the plain one first (raiders.js altOf). */
 export const FREIGHTERS = Object.freeze({ tanker, train });
 export const FREIGHTER_LOOKS = Object.freeze(Object.keys(FREIGHTERS));

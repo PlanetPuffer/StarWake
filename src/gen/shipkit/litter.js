@@ -125,22 +125,22 @@ function tank(k) {
   pipe(k, [[1.1, 1.2, -3], [1.2, 1.3, 3], [0.4, 1.45, 3.3]], 0.14);
   for (const s of [-1, 1]) box(k, [0.4, 0.5, 6.4], [s * 1.1, -1.2, 0], 'dark');
 }
-/** The crane on the great wreck's back, about its foot: a lattice mast, a jib thinning out to the tip its hook hangs from, stayed over the mast's head, its winch house and the weight behind. */
+/** The crane on the great wreck's back, about its foot: a lattice mast, a jib thinning out to the tip its hook hangs from, stayed over the mast's head, its winch house and the weight behind dark, the rest `accent`. */
 function crane(k) {
   const { mast, tip, back, thick } = CRANE, u = 1 / 5, head = mast * u, w = thick * u, put = (p) => p.map((v) => v * u);
   const lattice = (a, b, wa, wb, bays, across, over) => {
     const at = (t, i) => { const h = wa + (wb - wa) * t, sx = i === 1 || i === 2 ? 1 : -1, sy = i > 1 ? 1 : -1; return a.map((v, n) => v + (b[n] - v) * t + h * (sx * across[n] + sy * over[n])); };
-    for (let i = 0; i < 4; i++) k.rod(at(0, i), at(1, i), 0.16, { paint: i % 2 ? 'accent' : 'patch', seg: 5 });
-    for (let n = 0; n < bays; n++) for (let i = 0; i < 4; i++) k.rod(at((n + (i % 2)) / bays, i), at((n + ((i + 1) % 2)) / bays, (i + 1) % 4), 0.08, { paint: 'iron', seg: 4 });
+    for (let i = 0; i < 4; i++) k.rod(at(0, i), at(1, i), 0.16, { paint: 'accent', seg: 5 });
+    for (let n = 0; n < bays; n++) for (let i = 0; i < 4; i++) k.rod(at((n + (i % 2)) / bays, i), at((n + ((i + 1) % 2)) / bays, (i + 1) % 4), 0.08, { paint: 'accent', seg: 4 });
   };
   const nose = put(tip), tail = put(back), over = [0, head + 3.4, 0];
-  box(k, [4.6, 1, 4.6], [0, 0.4, 0], 'iron', { cut: 0.3 });
+  box(k, [4.6, 1, 4.6], [0, 0.4, 0], 'dark', { cut: 0.3 });
   lattice([0, 0.8, 0], [0, head, 0], w, w, 9, [1, 0, 0], [0, 0, 1]);
   lattice([0, head + 0.3, -0.6], nose, w * 0.9, 0.22, 13, [1, 0, 0], [0, 1, 0]);
   lattice([0, head + 0.3, 0.6], tail, w * 0.9, w * 0.7, 4, [1, 0, 0], [0, 1, 0]);
-  box(k, [2.6, 2.2, 3], [0, head + 0.4, 0.2], 'accent', { cut: 0.4 });
-  box(k, [2.8, 2.6, 2.4], [0, tail[1] - 0.9, tail[2]], 'iron', { cut: 0.4 });
-  for (const s of [-1, 1]) k.rod([s * 0.5, head + 1.2, 0.2], over, 0.14, { paint: 'iron', seg: 5 });
+  box(k, [2.6, 2.2, 3], [0, head + 0.4, 0.2], 'dark', { cut: 0.4 });
+  box(k, [2.8, 2.6, 2.4], [0, tail[1] - 0.9, tail[2]], 'dark', { cut: 0.4 });
+  for (const s of [-1, 1]) k.rod([s * 0.5, head + 1.2, 0.2], over, 0.14, { paint: 'accent', seg: 5 });
   for (const t of [0.5, 0.93]) k.rod(over, [0, head + (nose[1] - head) * t + 0.4, nose[2] * t], 0.07, { paint: 'dark', seg: 4 });
   k.rod(over, [0, tail[1] + 0.4, tail[2]], 0.07, { paint: 'dark', seg: 4 });
   k.rod([-0.3, nose[1] - 0.25, nose[2]], [0.3, nose[1] - 0.25, nose[2]], 0.45, { paint: 'metal', seg: 12 });

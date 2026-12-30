@@ -4840,7 +4840,7 @@ export const SCENARIOS = {
       const views = [
         ['cutters', `(() => { const b = ${bite}, along = b.to.clone().sub(b.from).normalize(); return b.from.clone().addScaledVector(along, -45).addScaledVector(along.clone().cross(new V(0, 1, 0)).normalize(), 45).add(new V(0, 14, 0)); })()`, mid, 'Cutters at work, close by'],
         ['tugs', "sim.gangs.ring.pos.clone().addScaledVector(sim.gangs.ring.dir, 190).add(new V(0, 20, 0)).addScaledVector(sim.gangs.ring.dir.clone().cross(new V(0, 1, 0)).normalize(), 60)", 'sim.gangs.ring.pos.clone().addScaledVector(sim.gangs.ring.dir, 60)', 'Two tugs and their ring'],
-        ['hauler', "new V(...sim.plan.litter.work.hauler.at).lerp(new V(0, 0, 0), 0).addScaledVector(new V(...sim.plan.litter.work.hauler.out).sub(new V(...sim.plan.litter.work.hauler.at)).normalize(), 300).add(new V(0, 70, 0))", 'new V(...sim.plan.litter.work.hauler.at).add(new V(0, 30, 0))', 'The crane and the hauler'],
+        ['hauler', "(() => { const w = sim.plan.litter.work, at = new V(...w.hauler.at), along = new V(...w.hauler.out).sub(at).normalize(), side = at.clone().sub(new V(...w.crane.pos)); side.y = 0; side.addScaledVector(along, -side.dot(along)).normalize(); return at.clone().addScaledVector(side, 400).addScaledVector(along, 220).add(new V(0, 90, 0)); })()", 'new V(...sim.plan.litter.work.hauler.at).add(new V(0, 60, 0))', 'The crane and the hauler'],
         ['carrier', `${spot('carriers')}.add(new V(45, 18, 45))`, spot('carriers'), 'A carrier'],
         ['seat', 'new V(0, 0, 0)', 'new V(0, 0, -100)', 'As you come in'],
       ];

@@ -7,7 +7,7 @@ import { DT, controls } from './simkit.js';
 import { PILOTS, squadronSim } from './handskit.js';
 import { ROGUE_SPACE } from '../src/gen/scene.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { hullGap } from '../src/sim/boss.js';
+import { hullGap, shipHit } from '../src/sim/boss.js';
 import { rescueFor } from '../src/sim/distress.js';
 import { arriving } from '../src/sim/hyperspace.js';
 import { CUTTER, LINGERS, NEAR, NOTICED } from '../src/sim/roguegangs.js';
@@ -298,4 +298,29 @@ test('with the hauler gone the carriers take their plates back to the cut and wa
   fly(sim, 70, away);
   assert.equal(g.state, 'work');
   g.ships.forEach((s, i) => assert.ok(s.flight.position.distanceTo(new Vector3(...sim.plan.litter.work.carriers[i].from)) < 5, 'at its cut'));
+});
+
+test('the hauler is hit where it is drawn, not as one great ball, and is too big to fly through', () => {
+  const sim = space(), [s] = gang(sim, 'hauler').ships, f = s.flight;
+  const at = (x, y, z) => new Vector3(x, y, z).multiplyScalar(s.radius / 10).applyQuaternion(f.quaternion).add(f.position);
+  assert.equal(shipHit(s, at(6, 20, 0), at(6, -20, 0), 0, 1), null, 'past its side, well inside its radius');
+  assert.ok(shipHit(s, at(3.45, 20, -7), at(3.45, -20, -7), 0, 1) !== null, 'a rail, near its bow');
+  assert.ok(shipHit(s, at(0, 20, 0), at(0, -20, 0), 0, 1) !== null, 'a globe');
+  sim.invincible = true;
+  fly(sim, 1, at(0, 2.5, 0));
+  assert.ok(hullGap(s, sim.player.flight.position) > 0, 'pushed out of it');
+});
+
+test('stirred, the hauler flies the way laid clear for it', () => {
+  const sim = space(), [s] = gang(sim, 'hauler').ships, way = sim.plan.litter.work.hauler;
+  const from = new Vector3(...way.at), dir = new Vector3(...way.out).sub(from).normalize(), off = new Vector3();
+  sim.invincible = true;
+  sim.gangs.stir('hauler');
+  for (let i = 0; i < 60 / DT && s.alive; i++) {
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    off.copy(s.flight.position).sub(from);
+    assert.ok(off.addScaledVector(dir, -off.dot(dir)).length() < 5, `${off.length().toFixed(0)} off it`);
+  }
+  assert.ok(!s.alive, 'and is away');
 });

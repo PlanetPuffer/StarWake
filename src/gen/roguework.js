@@ -12,8 +12,16 @@ export const CUTTERS = Object.freeze([3, 2, 2, 2]);
 export const SPOTS = 3;
 /** The ring the tugs haul, and how far ahead of it and to each side they fly. */
 export const RING = Object.freeze({ name: 'slice', size: 0.62, ahead: 84, beside: 26 });
-/** The hauler's half length, and how far it hangs under the crane's tip. */
-export const HAULER = Object.freeze({ radius: 26, under: 96 });
+/** The hauler's radius (its drawing, the freighters' tanker, is this long to each end and a little less), and how far it hangs under the crane's tip. */
+export const HAULER = Object.freeze({ radius: 170, under: 205 });
+/**
+ * The room the hauler takes at `at`, nose along `course`: spheres in two rows that hold the tanker's cradle and globes
+ * (gen/shipkit/freighters.js, in its drawing's units, a tenth of its radius).
+ */
+export function haulerRoom(at, course) {
+  const unit = HAULER.radius / 10, nose = course.clone().normalize(), side = new Vector3().crossVectors(nose, new Vector3(0, 1, 0)).normalize();
+  return [-7, -3.5, 0, 3.5, 7].flatMap((z) => [-1.6, 1.6].map((x) => ({ pos: at.clone().addScaledVector(nose, z * unit).addScaledVector(side, x * unit), radius: 2.9 * unit })));
+}
 const EDGE = 60;      // from the arena's edge, where a way out ends
 const CARRIERS = 3;
 const SEAT = 220; // nobody works or passes so near where you come in, but beyond this
@@ -77,15 +85,15 @@ function yard(r, wreck, arena, ground) {
     const foot = new Vector3(side * 0.12 * PIECES.half.wide, 58, z * PIECES.half.long).multiplyScalar(wreck.size).applyQuaternion(turn).add(V(wreck.pos));
     const lies = turn.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), side > 0 ? -Math.PI / 2 : Math.PI / 2)); // its jib is along its -z
     const tip = V(CRANE.tip).applyQuaternion(lies).add(foot), at = tip.clone().addScaledVector(up, -HAULER.under);
-    if (!ground.free(at, HAULER.radius + 10)) continue;
     for (const way of [1, -1]) for (const [lift, veer] of [[0, 0], [0, 0.25], [0.25, 0], [-0.25, 0], [0, 0.5], [0.4, 0.3], [-0.4, 0.3]]) {
       const course = along.clone().multiplyScalar(way).addScaledVector(up, lift).addScaledVector(new Vector3(side, 0, 0).applyQuaternion(turn), veer).normalize(), b = at.dot(course);
       const out = at.clone().addScaledVector(course, Math.sqrt(b * b + (arena - EDGE) ** 2 - at.lengthSq()) - b);
-      if (!ground.open(at, out, HAULER.radius + 8)) continue;
+      const room = haulerRoom(at, course), run = out.clone().sub(at);
+      if (room.some((s) => s.pos.length() - s.radius < SEAT || !ground.free(s.pos, s.radius + 8) || !ground.open(s.pos, s.pos.clone().add(run), s.radius + 6))) continue;
       const crane = { name: 'crane', pos: foot.toArray(), turn: lies.toArray(), size: 1 };
       crane.spheres = pieceSpheres('crane').map(([x, y, w, radius]) => ({ pos: new Vector3(x, y, w).applyQuaternion(lies).add(foot).toArray(), radius }));
       crane.reach = Math.max(...pieceSpheres('crane').map(([x, y, w, radius]) => Math.hypot(x, y, w) + radius));
-      return { crane, hauler: { at: at.toArray(), up: up.toArray(), out: out.toArray(), tip: tip.toArray(), hold: at.clone().addScaledVector(up, 17).toArray() } };
+      return { crane, hauler: { at: at.toArray(), up: up.toArray(), out: out.toArray(), tip: tip.toArray(), hold: at.clone().addScaledVector(up, 0.245 * HAULER.radius + 20).toArray() } };
     }
   }
   return null;
@@ -119,7 +127,7 @@ function haul(r, wreck, hauler, arena, ground) {
   for (let i = 0; i < 400; i++) {
     const to = by.clone().add(way.set(r.range(-1, 1), r.range(-0.6, 0.6), r.range(-1, 1)).normalize().multiplyScalar(r.range(330, 480)));
     const from = way.set(r.range(-1, 1), r.range(-0.5, 0.5), r.range(-1, 1)).normalize().multiplyScalar(r.range(600, 1300)).clone(), dir = to.clone().sub(from), long = dir.length();
-    if (long < 700 || long > 1500 || to.distanceTo(berth) < 220 || Math.max(to.length(), from.length()) > arena - reach - EDGE) continue;
+    if (long < 700 || long > 1500 || to.distanceTo(berth) < HAULER.radius + 100 || Math.max(to.length(), from.length()) > arena - reach - EDGE) continue;
     dir.divideScalar(long);
     if (way.copy(from).addScaledVector(dir, Math.min(long, Math.max(0, -from.dot(dir)))).length() < SEAT + reach) continue;
     const past = to.clone().addScaledVector(dir, RING.ahead + 20);
@@ -142,7 +150,8 @@ export function planWork(r, ships, arena) {
   const loose = ships.flatMap((s) => s.scrap), pieces = ships.flatMap((s) => s.pieces), ground = field(pieces, loose);
   const wreck = ships.find((s) => s.kind === 'wreck').pieces[0], place = yard(r, wreck, arena, ground);
   if (!place) return null;
-  const all = field([...pieces, place.crane], loose), cutters = [], rims = [], lamps = [];
+  const berth = haulerRoom(V(place.hauler.at), V(place.hauler.out).sub(V(place.hauler.at)));
+  const all = field([...pieces, place.crane], [...loose, ...berth.map((s) => ({ pos: s.pos.toArray(), radius: s.radius }))]), cutters = [], rims = [], lamps = [];
   const cuts = ships.map((s, ship) => ({ ship, s })).filter(({ s }) => s.kind !== 'wreck');
   for (const { ship, s } of cuts) {
     if (cutters.length === CUTTERS.length) break;

@@ -233,6 +233,7 @@ import { LEVEL as WATCH_LEVEL, ROAD, STANDS, THORNS, TOUGH as WATCH_TOUGH, creat
 import { LAYS, SLUG, NAMES as GUARD, PILOT as OLD_GUARD, SHIP as GUARD_SHIP, createPost, kitAt, postTakes, postTurns, shipOf as guardShip } from './oldguard.js';
 import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
 import { createGangs } from './roguegangs.js';
+import { DRAWN_RADIUS, tankerSolids } from '../gen/shipkit/freighters.js';
 import { createWreckCrews } from './wreckcrews.js';
 import { gateMends } from './litgate.js';
 import { NO_AID, createAid } from './aid.js';
@@ -5617,7 +5618,7 @@ export function createSim({
     return createGangs(sim, plan.litter.work, {
       rng: draws, plates: heldPlates, ring: towed, emit, hurt: (ship, amount, at, from, source = player.id) => hurt(ship, amount, at, from, source === player.id ? 'player' : null, 'energy', source),
       make(role, pos, facing, look, { freighter = false, ...more }) {
-        const e = addEnemy(role, pos.clone(), facing, look, { side: 'rogue', draws, aside: true, ...more, ...(freighter && { body: planShip(createRng(look), 'freighter', more.radius) }) });
+        const e = addEnemy(role, pos.clone(), facing, look, { side: 'rogue', draws, aside: true, ...more, ...(freighter && { body: { ...planShip(createRng(look), 'freighter', more.radius, null, 1, 'tanker'), solids: tankerSolids(more.radius / DRAWN_RADIUS) } }) });
         e.elite = false;
         return e;
       },
@@ -11238,6 +11239,7 @@ export function createSim({
       if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a prism's three
       for (const b of boss?.split?.bodies ?? NO_BODIES) if (b !== ship && b.alive && !b.hull && pushOut(ship, b.flight.position, b.radius) >= 0 && ship === player) closeCalls.touched(b);
       for (const cap of sim.solidHulls) pushOutOfHull(ship, cap); // a crash as into rock
+      if (sim.gangs?.bulk.alive) pushOutOfHull(ship, sim.gangs.bulk); // the rogues' hauler, likewise
       if (sim.station?.alive) pushOutOfHull(ship, sim.station); // a defend's station, likewise
       for (const dome of sim.domes) if (dome.up && !(dome.yours && !hostile(ship.side, player.side))) pushOut(ship, dome.center, dome.radius); // pushed back, as at the edge: no crash
     }
@@ -13868,7 +13870,7 @@ export function createSim({
     stepContact();
     stepRam();
     if (terrain && cloud === null) stepLowFlight(dt); // (no ground to fly low over)
-    for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
+    for (const e of sim.enemies) if (e.alive && !anchored(e) && e !== sim.gangs?.bulk) collideTerrain(e, dt); // (the hauler flies a way laid clear)
     for (const w of sim.wing) if (w.alive && !w.taxi) collideTerrain(w, dt); // (one of the base's on its strip is let be: its way is laid clear of what stands)
     for (const f of sim.freighters) if (f.alive) collideTerrain(f, dt);
     if (sim.hazards) weather(dt);

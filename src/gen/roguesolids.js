@@ -60,7 +60,7 @@ const ENGINES = 5; // an engine block's unit
 const block = [[-1.3, 0, -3.2, 3.6], [1.3, 0, -3.2, 3.6], [0, 0, -1.6, 3.4]].concat([[-2.4, 1.8], [2.4, 1.8], [-2.4, -1.8], [2.4, -1.8]].flatMap(([x, y]) => [[x, y, 0.6, 1.5], [x, y, 2.4, 1.9], [x, y, 3.4, 2]]));
 
 /** The crane on the great wreck, in world units about its foot: its mast, its jib along -z to the tip the hook hangs from, and the weight behind. Its drawing (shipkit/litter.js) reads these. */
-export const CRANE = Object.freeze({ mast: 104, tip: Object.freeze([0, 112, -128]), back: Object.freeze([0, 101, 34]), thick: 3.2 });
+export const CRANE = Object.freeze({ mast: 104, tip: Object.freeze([0, 112, -190]), back: Object.freeze([0, 101, 34]), thick: 3.2 });
 /** A line of spheres of radius `r` from `a` to `b`. */
 const line = (a, b, r) => { const n = Math.ceil(Math.hypot(...a.map((v, i) => b[i] - v)) / (r * 1.6)); return Array.from({ length: n + 1 }, (_, i) => [...a.map((v, k) => v + ((b[k] - v) * i) / n), r]); };
 
