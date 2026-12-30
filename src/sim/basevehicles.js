@@ -8,10 +8,13 @@ import { hypot2 } from './hypot.js';
 import { HELD, JOINS, PASSED, leftOf } from './vehicles.js';
 import { WALL } from './walls.js';
 
-/** What squads make for, a third each, and what each turns to when there is none of it left or in reach. A tank at the end of its way, by the tower, does as the first. */
-export const JOBS = Object.freeze([['tower', 'gun', 'building'], ['gun', 'building', 'tower'], ['building', 'gun', 'tower']]);
-const SHELLS = JOBS[2]; // a siege gun's, whatever its squad's
-const HUNTS = Object.freeze(['gun', 'tower', 'building']); // a stalker's: the guns, whatever the wall was to keep off them, then the tower
+/**
+ * What squads make for, a third each, and what each turns to when there is none of it left or in reach. A tank at the end of its way, by the tower, does as the first. `car`: one of your Garage's vehicles that is out: what of your base's guns
+ * is in reach goes first, and one that has hit them does before all (vehicles.js pick), so that yours do not stand there in the guns' place. `garage`: the Garage, which lies apart from the town, by the wall.
+ */
+export const JOBS = Object.freeze([['tower', 'gun', 'car', 'building', 'garage'], ['gun', 'car', 'building', 'garage', 'tower'], ['building', 'garage', 'gun', 'car', 'tower']]);
+const SHELLS = Object.freeze(['building', 'gun', 'car', 'garage', 'tower']); // a siege gun's, whatever its squad's: the Garage, the first it would reach and mostly under a dome, only with nothing else to shell
+const HUNTS = Object.freeze(['gun', 'car', 'tower', 'building', 'garage']); // a stalker's: the guns, whatever the wall was to keep off them, then the tower
 
 // ---------- the lanes, laid out once ----------
 
@@ -128,7 +131,7 @@ export function baseGround(sim, guns, garage = false, gapes = () => false) {
   const ways = garage ? WAYS_BY_GARAGE : WAYS;
   return {
     ways, lane: (w, kind, i, follows) => laneFor(w, kind, i, follows, ways), atGoal: JOBS[0], halt,
-    marks: [...guns.guns.map(({ ship }) => ({ e: ship, kind: 'gun' })), ...sim.standing.map((s) => ({ e: s, kind: s.stand.kind }))],
+    marks: [...guns.guns.map(({ ship }) => ({ e: ship, kind: 'gun' })), ...sim.standing.map((s) => ({ e: s, kind: s.stand.id === 'garage' ? 'garage' : s.stand.kind }))],
     closes: (way) => (way.section === GARAGE_GATE.section && BY_GATE.has(way.points[way.breach]) && gapes() ? null : sim.standing.find((s) => s.stand.at === `wall${way.section}`) ?? null),
     route: sim.terrain.wayTo, tall: (x, z) => Math.hypot(x, z) < SPIRE,
     jobOf: (kind, n) => (kind === 'siegegun' ? SHELLS : kind === 'stalker' ? HUNTS : JOBS[n % 3]),

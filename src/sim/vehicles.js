@@ -57,6 +57,7 @@ export const squadOf = (n, thirds = THIRDS) => { const third = thirds[n % thirds
 export const roomOf = (design, size) => { const { long } = ATTACKERS[design]; return size * (long ? long + ROOM : AHEAD / 2); };
 /** Half the length and the width of the hull of one of `design`, drawn `size` times Cairn's, and how far behind its own middle (`on`) that of its hull lies. */
 const liesOf = (design, size) => { const { long = LIGHT_HULL.long, wide = LIGHT_HULL.wide, boxes } = ATTACKERS[design]; return { long: long * size, wide: wide * size, on: long && boxes ? boxes[0][2] * size : 0 }; };
+const ARMED = new Set(['gun', 'car']); // the kinds of mark that may hit back
 /** One hit by a gun of yours it can reach turns on it for this long (s; fleetjobs.js TURN_TIME). */
 export const TURN_ON = 8;
 const LOOK = 0.5;          // s: how often one looks for something to shoot
@@ -132,7 +133,7 @@ export function wayOut({ side, size }, { position, quaternion }, i, n) {
  * or the ground is between) }`, `rng` the fight's stream; `stalkers`: which loads, by their number, are one of those alone; `squad(n)`: the three of any other.
  * `ground`, what they fight on: `ways`, `[{ from (the landing ground's id), points: [[x, z]], breach }]`; `lane(w, kind, i)`, the lane a `kind` drives of way number `w`, `i` of its squad: `{ way, points: [{ x, z }], breach (the
  * place on it where something may close it), hold (…where one that stays outside stops), left (leftOf's), rank (the same along the way's middle: of two on lanes beside each other, who is ahead) }`; `closes(way)`, what stands
- * across the way now, or null; `route(ax, az, bx, bz)`, the corners of the open ground's way from a to b, or null; `tall(x, z)`, whether what stands there is too high for a stalker to fall past; `marks`, `[{ e, kind }]`, all there is to shoot at, `kind` 'gun' for what may hit back; `jobOf(kind, n)`, the kinds of mark one of squad `n` makes for, in turn; `atGoal`, the same for one at the end of
+ * across the way now, or null; `route(ax, az, bx, bz)`, the corners of the open ground's way from a to b, or null; `tall(x, z)`, whether what stands there is too high for a stalker to fall past; `marks`, `[{ e, kind }]`, all there is to shoot at, `kind` 'gun' or 'car' for what may hit back; `jobOf(kind, n)`, the kinds of mark one of squad `n` makes for, in turn; `atGoal`, the same for one at the end of
  * its lane, the first what stands there, seen through any smoke; `reached(ship)`: one fires from there; `halt(lane, i, n)`, how far short of the wall along `lane` the `i`th of squad `n`, a tank, stops while something closes its way (where the ground does not say NEAREST, the second behind the first: two abreast have no room to go through).
  * A battle's `ground` (groundwar.js) has these besides, all of one army's: `prey`, whom its light and flak guns are for in the air (else you and your wing), and `also`, whom its flak guns fire at with none of those in reach; their light guns, with nobody there, laid with the big one; `pace(v)`, how many times its speed `v` drives at now (0: it stands, its hull `skew` radians aside,
  * below 0: it backs off the way it came, its front where it was); `slow()`, how many times as long its flak tanks and racks rest; `mute(v)`, whether `v` holds its fire; `spares(ship)`, whether its guns leave you to somebody else; `foeBy(id)`, whose the id is that a shield there may turn to, whoever hit it; `wants()`, what its great rockets go for before any crowd, or null; `weapons`, what each kind is and fires in place of VEHICLES (a light gun's `rakes` is how it fires along the ground); `bears(v, e)`, whether it may shoot at `e` from where it stands; `fires(v)` whether it does so now, and `begins(v, takes)` whether a siege gun or a rack may now start what will be over in `takes` seconds; an idle turret looks `glance` radians aside; `aimUp`, how far over a vehicle's middle a shot at it is laid; `leans`, whether they stand as the land slopes; `wide`, how much more a heavy one wants (WIDE); `size`, how many times Cairn's size they are; `beside`, the room one leaves to either side of it, at Cairn's size.
@@ -510,7 +511,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
   /** What `v` shoots at now: who has just hit it, the wall it stands before, then by its job, nearest first. */
   function pick(v) {
-    const { ai } = v.ship, by = hunter(v) && ai.hitBy >= 0 ? marks.find((m) => m.kind === 'gun' && m.e.id === ai.hitBy)?.e : null;
+    const { ai } = v.ship, by = hunter(v) && ai.hitBy >= 0 ? marks.find((m) => ARMED.has(m.kind) && m.e.id === ai.hitBy)?.e : null;
     if (by && by !== v.turned && may(v, by, 'gun')) Object.assign(v, { turned: by, until: sim.time + TURN_ON });
     ai.hitBy = -1;
     if (v.turned && (sim.time > v.until || !v.turned.alive)) v.turned = sim.time > v.until + TURN_ON ? null : v.turned;
@@ -610,7 +611,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** The way (a yaw) from shield vehicle `v` that its wall would keep the most of the other army's guns off whoever is behind it; with none in reach, to where its way goes through your wall. */
   function mostGuns(v) {
     const p = v.ship.flight.position, { x, z } = v.lane.points[v.lane.breach], ways = [];
-    for (const { e, kind } of marks) if (kind === 'gun' && e.alive && e.flight.position.distanceTo(p) < v.st.turnsTo) ways.push(Math.atan2(p.x - e.flight.position.x, p.z - e.flight.position.z));
+    for (const { e, kind } of marks) if (ARMED.has(kind) && e.alive && e.flight.position.distanceTo(p) < v.st.turnsTo) ways.push(Math.atan2(p.x - e.flight.position.x, p.z - e.flight.position.z));
     let best = Math.atan2(p.x - x, p.z - z), most = 0;
     for (const way of ways) {
       const n = ways.filter((o) => Math.abs(wrap(o - way)) < COVERS).length;
