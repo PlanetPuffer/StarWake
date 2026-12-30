@@ -43,13 +43,15 @@ export const DROPSHIP_SHIELD = 12;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
+/** What a raid drops from sector 7 on, of a shell a sector and twelve at least: less than all, for it has an escort's ships over the base beside it. */
+export const RAID_LOAD = 1;
 /**
  * With each wave so many raids are sent at the base itself, before the fliers that come for you: how many `groups` at sector
  * `s`, of which kinds, and what each group goes for, in turn. They drop a `load` of shells on it, shared over all of them, from within the `bomb`'s
  * `reach`: a shot brings one down, as a siege gun's. With a trade port that has a level to lose, so many of them (`port`, a share) go for that first. Then they fight as the others do; one that you hit turns on you a while (see ai.js).
  */
 export const RAIDS = Object.freeze({
-  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => (s < 7 ? 7 : Math.max(12, s)), port: 0.25,
+  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => (s < 7 ? 7 : Math.round(RAID_LOAD * Math.max(12, s))), port: 0.25,
   bomb: { reach: 300, every: 4, damage: 60, blast: 20, flies: 2.2, lob: 8 },
 });
 const COVER = 380;                     // units: your guns this near a landing ground count as in reach of it, so that a wave's later dropships come where few are
