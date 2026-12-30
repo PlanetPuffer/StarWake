@@ -1,8 +1,8 @@
 // The rogues' space drawn (its layout: gen/roguespace.js; its shapes: gen/shipkit/litter.js): the ships come apart, the
-// whole hulks far off, and what drifts loose at the cuts, gone as it breaks. Every kind of piece is one instanced draw near
-// by and one of a plainer drawing far off. One paint for them all, lit here and by nothing of the scene's: by the sun, whose
-// shadows are a depth picture drawn once, for the great pieces hold still, and by the world below. A light of the scene's
-// that casts would have every ship's program compiled again.
+// whole hulks far off, and what drifts loose at the cuts, gone as it breaks. Every kind of piece is one instanced draw, the
+// same from any distance, so that nothing comes in as you near it (`gpuframe --nearing` looks for that). One paint for them
+// all, lit here and by nothing of the scene's: by the sun, whose shadows are a depth picture drawn once, for the great
+// pieces hold still, and by the world below. A light of the scene's that casts would have every ship's program compiled again.
 import * as THREE from 'three';
 import { LITTER } from '../gen/shipkit/litter.js';
 import { LOOSE } from '../gen/roguesolids.js';
@@ -11,8 +11,6 @@ import { createSunMap } from './deadshiplight.js';
 import { panelMap } from './kitship.js';
 import { HELD_GLSL, VOLUME_GLSL, uNoise } from './roguenoise.js';
 
-/** A piece is drawn whole within so many of its radii of its edge, and this much more. */
-const NEAR = 3.4, NEAR_LEAST = 90;
 /** The sun's depth picture, in texels: about 1.3 units each over the whole of the litter. */
 const SHADOWS = Object.freeze([2048, 2048]);
 
@@ -80,10 +78,10 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-const shapes = new Map(); // by kind: { near, far, ball }, cut once a page: every sector's are the same
+const shapes = new Map(); // by kind, cut once a page: every sector's are the same
 /** What the kit drew of LITTER's `name`, in world units, as the paint above reads it. */
-function* shapeOf({ draw, unit, paints, skin }, fine) {
-  const k = createKit({ fine }), color = new THREE.Color();
+function* shapeOf({ draw, unit, paints, skin }) {
+  const k = createKit(), color = new THREE.Color();
   draw(k);
   yield;
   const drawn = yield* k.finishSteps({ shade: false }), { slot, position, normal } = drawn.attributes, paint = new Float32Array(slot.count * 4);
@@ -104,8 +102,7 @@ function* shapeOf({ draw, unit, paints, skin }, fine) {
 export function* litterShapes() {
   for (const [name, spec] of Object.entries(LITTER)) {
     if (shapes.has(name)) continue;
-    const near = yield* shapeOf(spec, true), far = yield* shapeOf(spec, false);
-    shapes.set(name, { near, far });
+    shapes.set(name, yield* shapeOf(spec));
     yield;
   }
 }
@@ -120,7 +117,7 @@ function placeLoose(a, out) {
 
 /** Loose thing `a` by itself as it broke, and the `cells` it comes apart in, along its length: for wreckage.js `burst`. */
 export function brokenLitter(a) {
-  const { near } = shapes.get(a.litter.kind), { aPaint } = near.attributes, root = new THREE.Group(), hull = new THREE.Mesh(near);
+  const shape = shapes.get(a.litter.kind), { aPaint } = shape.attributes, root = new THREE.Group(), hull = new THREE.Mesh(shape);
   const own = new THREE.Color(a.litter.tint), long = a.litter.half.indexOf(Math.max(...a.litter.half));
   hull.userData.paintOf = (t, out) => (aPaint.getW(t * 3) % KIND.hull === KIND.own ? out.copy(own) : out.fromBufferAttribute(aPaint, t * 3));
   placeLoose(a, root.matrix);
@@ -142,7 +139,7 @@ export function* buildRogueLitter(sim, sky, sun) {
   const { ships, far } = sim.plan.litter, stood = new Map(Object.keys(LITTER).map((name) => [name, []]));
   /** One of `name` stands at `matrix`; `rock`: moved with this, and gone once it is not alive; `sky`: too far off to throw a shadow here. */
   const stand = (name, matrix, tint, { rock = null, sky: isFar = false } = {}) => {
-    const ball = shapes.get(name).near.boundingSphere.clone().applyMatrix4(matrix), list = stood.get(name);
+    const ball = shapes.get(name).boundingSphere.clone().applyMatrix4(matrix), list = stood.get(name);
     list.push({ matrix, tint: [..._c.set(tint).toArray(), (list.length * 0.381966 + 0.13) % 1], ball, rock, was: rock?.pos.clone(), isFar, off: 0 });
   };
   const at = ({ pos, turn, size }) => new THREE.Matrix4().compose(_p.fromArray(pos), _q.fromArray(turn), _s.setScalar(size));
@@ -156,21 +153,17 @@ export function* buildRogueLitter(sim, sky, sun) {
   const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, side: THREE.DoubleSide, uniforms: { ...map.uniforms, uNoise, uPanels: { value: panelMap() }, uSky: { value: sky.texture }, uSunWay: { value: sun }, uFine } });
   for (const [name, list] of stood) {
     if (!list.length) continue;
-    const [near, plain] = [shapes.get(name).near, shapes.get(name).far].map((shape) => {
-      const g = new THREE.BufferGeometry();
-      for (const [key, attribute] of Object.entries(shape.attributes)) g.setAttribute(key, attribute);
-      const { grain, line } = LITTER[name], fit = new Float32Array(list.length * 2);
-      for (let i = 0; i < list.length; i++) fit.set([grain, line], i * 2);
-      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4).setUsage(THREE.DynamicDrawUsage));
-      g.setAttribute('aFit', new THREE.InstancedBufferAttribute(fit, 2));
-      const mesh = new THREE.InstancedMesh(g, material, list.length);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.name = `litter ${name}`;
-      mesh.frustumCulled = mesh.matrixAutoUpdate = false;
-      group.add(mesh);
-      return mesh;
-    });
-    kinds.push({ list, near, plain });
+    const g = new THREE.BufferGeometry(), { grain, line } = LITTER[name], fit = new Float32Array(list.length * 2);
+    for (const [key, attribute] of Object.entries(shapes.get(name).attributes)) g.setAttribute(key, attribute);
+    for (let i = 0; i < list.length; i++) fit.set([grain, line], i * 2);
+    g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aFit', new THREE.InstancedBufferAttribute(fit, 2));
+    const mesh = new THREE.InstancedMesh(g, material, list.length);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.name = `litter ${name}`;
+    mesh.frustumCulled = mesh.matrixAutoUpdate = false;
+    group.add(mesh);
+    kinds.push({ list, mesh });
     yield;
   }
   const put = (mesh, o) => {
@@ -187,14 +180,14 @@ export function* buildRogueLitter(sim, sky, sun) {
   const cone = new THREE.Frustum(), eye = new THREE.Matrix4(), nearer = (a, b) => a.off - b.off;
   return {
     object: group,
-    /** The great pieces' shadows, by their whole drawing: what is loose may be gone the next moment, and throws none. */
+    /** The great pieces' shadows, what is loose may be gone the next moment, and throws none. */
     bake(renderer) {
       const casts = [];
-      for (const { list, near } of kinds) {
-        const mesh = new THREE.InstancedMesh(near.geometry, material, list.length);
-        mesh.count = 0;
-        for (const o of list) if (!o.rock && !o.isFar) mesh.setMatrixAt(mesh.count++, o.matrix);
-        if (mesh.count) casts.push(mesh);
+      for (const { list, mesh } of kinds) {
+        const cast = new THREE.InstancedMesh(mesh.geometry, material, list.length);
+        cast.count = 0;
+        for (const o of list) if (!o.rock && !o.isFar) cast.setMatrixAt(cast.count++, o.matrix);
+        if (cast.count) casts.push(cast);
       }
       map.draw(renderer, casts);
     },
@@ -202,17 +195,16 @@ export function* buildRogueLitter(sim, sky, sun) {
     update(camera, quality) {
       uFine.value = quality === 'low' ? 0 : 1;
       cone.setFromProjectionMatrix(eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      for (const { list, near, plain } of kinds) {
-        near.count = plain.count = 0;
+      for (const { list, mesh } of kinds) {
+        mesh.count = 0;
         for (const o of list) if (o.rock && !o.was.equals(o.rock.pos)) { // dragged off
           o.was.copy(o.rock.pos);
-          o.ball.copy(shapes.get(o.rock.litter.kind).near.boundingSphere).applyMatrix4(placeLoose(o.rock, o.matrix));
+          o.ball.copy(shapes.get(o.rock.litter.kind).boundingSphere).applyMatrix4(placeLoose(o.rock, o.matrix));
         }
         for (const o of list) o.off = o.ball.center.distanceTo(camera.position) - o.ball.radius;
         list.sort(nearer);
-        for (const o of list) if (o.rock?.alive !== false && cone.intersectsSphere(o.ball)) put(o.off > o.ball.radius * NEAR + NEAR_LEAST ? plain : near, o);
-        show(near);
-        show(plain);
+        for (const o of list) if (o.rock?.alive !== false && cone.intersectsSphere(o.ball)) put(mesh, o);
+        show(mesh);
       }
     },
     dispose() {

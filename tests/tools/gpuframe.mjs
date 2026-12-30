@@ -17,6 +17,9 @@
 //   --turns N           (two builds) and N frames more, the fight going on and the ship thrown a new way round before
 //                       each, compared pixel for pixel at the first quality given, after any timing: for a change to what is left
 //                       undrawn out of sight
+//   --nearing N         the eye taken N units straight on from where each scene stands, NEARING at a time: every step's picture with all
+//                       drawn as it was from the step before, and as it is from here. What differs is a thing drawn another way, or come
+//                       in, as you near it, the eye's own movement left out: none may. At the first quality given; saved with --shots
 //
 // The budget: at most 12 ms on High in every scene on an M2 Pro with nothing else running, never past 16.6. The `best` of
 // the rounds is the reading to trust; the `median` shows how busy the machine was. It is wall time with the GPU waited
@@ -29,7 +32,7 @@ import { IDS_APART, SCENES, STAGED, builtPage, openGame, setScene, stagePage } f
 
 function options(argv) {
   const stage = argv.includes('--stage'), scenes = stage ? STAGED : SCENES;
-  const o = { stage, code: scenes, scenes: Object.keys(scenes), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, turns: 0, draws: false, hour: 12, passes: false, scripts: [IDS_APART] };
+  const o = { stage, code: scenes, scenes: Object.keys(scenes), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, turns: 0, nearing: 0, draws: false, hour: 12, passes: false, scripts: [IDS_APART] };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--list') { console.log(Object.keys(scenes).join('\n')); process.exit(0); }
@@ -45,6 +48,7 @@ function options(argv) {
     else if (flag === '--size') o.size = value().split('x').map(Number);
     else if (flag === '--html') o.html = value().split(',').map((s) => s.split('='));
     else if (flag === '--turns') o.turns = Number(value());
+    else if (flag === '--nearing') o.nearing = Number(value());
     else if (flag === '--shots') o.shots = resolve(value());
     else throw new Error(`unknown option ${flag}`);
   }
@@ -129,6 +133,30 @@ const compare = (tab, a, b) => tab.evaluate(async ([a, b]) => {
   return { mean: sum / n / 3, max, over2: over2 / n * 100, over8: over8 / n * 100, url: canvas.toDataURL('image/png') };
 }, [a, b]);
 
+const NEARING = 1, SEEN = 0.01; // the step; and the % of the pixels a change of drawing may be of, past what every step has (the far sky goes with the eye)
+/** The eye taken on `n` steps of `step` units, from `from` past where the scene stands: how much of the picture each changes by how things are drawn alone, in % of its pixels; `kept`: the last step's two pictures instead. */
+const nearing = (tab, quality, from, n, step, kept = false) => tab.evaluate(([quality, from, n, step, kept]) => {
+  const { gfx, view } = starwake, { position, quaternion } = gfx.camera, { domElement } = gfx.renderer; // the eye alone: a redraw leaves it where it is put
+  if (gfx.quality !== quality) gfx.setQuality(quality);
+  const start = (starwake.nearingFrom ??= position.clone()), ahead = position.clone().set(0, 0, -1).applyQuaternion(quaternion), out = [];
+  const canvas = new OffscreenCanvas(domElement.width, domElement.height), g = canvas.getContext('2d', { willReadFrequently: true });
+  const picture = () => { gfx.camera.updateMatrixWorld(); gfx.render(); g.drawImage(domElement, 0, 0); return g.getImageData(0, 0, canvas.width, canvas.height).data; };
+  const stand = (i) => position.copy(start).addScaledVector(ahead, from + i * step);
+  stand(0);
+  view.redraw();
+  for (let i = 1; i <= n; i++) {
+    stand(i);
+    const was = picture(), url = kept && domElement.toDataURL('image/png');
+    view.redraw();
+    const now = picture();
+    if (kept) return [url, domElement.toDataURL('image/png')];
+    let off = 0;
+    for (let k = 0; k < now.length; k += 4) if (Math.abs(now[k] - was[k]) + Math.abs(now[k + 1] - was[k + 1]) + Math.abs(now[k + 2] - was[k + 2]) > 24) off++;
+    out.push(off / now.length * 400);
+  }
+  return out;
+}, [quality, from, n, step, kept]);
+
 const o = options(process.argv.slice(2));
 if (!o.html) o.html = [['now', o.stage ? await stagePage() : builtPage()]];
 const save = (name, url) => writeFileSync(join(o.shots, name), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
@@ -176,6 +204,13 @@ try {
       }
       const cell = (list) => { list.sort((a, b) => a - b); return `${list[0].toFixed(1)} (${list[list.length >> 1].toFixed(1)})`; };
       if (o.rounds > 0) console.log([scene.padEnd(10), ...columns.map((c) => cell(times.get(c)).padStart(16))].join(''));
+      if (o.nearing) for (const { name, tab } of tabs) {
+        const changed = [], part = 25;
+        for (let at = 0; at < o.nearing; at += part * NEARING) changed.push(...await on('nearing', nearing(tab, o.quality[0], at, part, NEARING)));
+        const every = [...changed].sort((a, b) => a - b)[changed.length >> 1], seen = changed.map((share, i) => ({ at: i * NEARING, share: share - every })).filter(({ share }) => share > SEEN).sort((a, b) => b.share - a.share);
+        console.log(`${scene.padEnd(10)} ${name}, ${o.nearing} units on: ${seen.length} steps change how a thing is drawn${seen.slice(0, 6).map(({ at, share }) => `; at ${at}, ${share.toFixed(3)}% of the picture`).join('')}`);
+        if (o.shots) for (const { at } of seen.slice(0, 2)) (await on('nearing', nearing(tab, o.quality[0], at, 1, NEARING, true))).forEach((url, k) => save(`${scene}-${name}-${at}-${k ? 'after' : 'before'}.png`, url));
+      }
       if (o.turns && tabs.length === 2) {
         let same = 0;
         for (let i = 0; i < o.turns; i++) {
