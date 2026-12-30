@@ -45,7 +45,8 @@ test('more guns with the sectors, four to a yard at most, only those that stand 
     assert.ok(!dealt.flat().includes('flakbattery') || sector >= 7);
     const by = dealt.map((d) => d[1]); // over each reactor
     assert.ok(by.slice(0, -1).every((role) => role === 'battery'));
-    if (sector >= 7) assert.equal(by.at(-1), sector < 10 ? 'battery' : 'flakbattery');
+    if (sector < 7) assert.notEqual(by.at(-1), 'battery');
+    else assert.equal(by.at(-1), sector < 10 ? 'battery' : 'flakbattery');
   }
 });
 
@@ -227,17 +228,20 @@ test('in a dead end the way is back out', () => {
   assert.ok(!hidden(solids, p, p.clone().addScaledVector(way, 60), 2));
 });
 
-test('come to rest in a dip between a hull’s plates, a ship flies off again wherever its pilot steers', () => {
-  for (const way of [[-0.42, 0.91, 0.05], [0.7, 0.7, 0], [0, 0.6, -0.8], [-1, 0.2, 0]]) {
-    const sim = shoreSim(28, 12, { hands: 'weak' }), f = sim.player.flight, dip = new Vector3(-805.87, 191.73, -131.53);
-    for (const e of [...sim.enemies]) if (!e.objective) e.alive = false; // (nobody shoots it loose)
+test('come to rest in a dip between a hull’s plates, a ship flies off again by any way that is open', () => {
+  const dips = [ // two that scripted hands hung in for good: the seed, the sector, where, their nose, and ways out
+    [28, 12, [-805.87, 191.73, -131.53], [-0.57, -0.82, -0.07], [[-0.42, 0.91, 0.05], [0.7, 0.7, 0], [0, 0.6, -0.8]]],
+    [12, 5, [-619.66, 69.93, -810.83], [0.86, 0.5, 0.04], [[0.85, 0.53, 0.05], [0.7, 0.7, 0], [0.4, 0.9, 0]]],
+  ];
+  for (const [seed, number, at, nose, ways] of dips) for (const way of ways) {
+    const sim = shoreSim(seed, number, { hands: 'weak' }), f = sim.player.flight, dip = new Vector3(...at), aimDir = new Vector3(...way).normalize();
+    for (const e of sim.enemies) if (!e.objective) e.alive = false; // (nobody shoots it loose)
     f.position.copy(dip);
-    f.velocity.set(0, 0, 0);
-    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(-0.57, -0.82, -0.07).normalize());
-    const aimDir = new Vector3(...way).normalize();
+    f.velocity.set(-0.3, -0.2, -0.1); // (what is left of its fall: an engine gives nothing against that)
+    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(...nose).normalize());
     let t = 0;
     for (; t < 10 && f.position.distanceTo(dip) < 40; t += DT) { sim.step(DT, controls(sim, { aimDir, aimUp: new Vector3(0, 1, 0), throttle: 1 })); sim.drainEvents(); }
-    assert.ok(t < 10, `${way}: still there after ${t.toFixed(0)} s`);
+    assert.ok(t < 10, `seed ${seed}, ${way}: still there after ${t.toFixed(0)} s`);
   }
 });
 
