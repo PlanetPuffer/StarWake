@@ -25,11 +25,13 @@ const THIN = [
   ['bow', 'cage', 'slice', 'flank', 'slice', 'cage', 'engines'], ['bow', 'cage', 'slice', 'slice', 'cage', 'engines'], ['bow', 'cage', 'slice', 'cage', 'flank', 'engines'],
   ['engines', 'cage', 'slice', 'slice', 'cage', 'bow'], ['engines', 'cage', 'flank', 'slice', 'cage', 'bow'],
 ];
+/** For where there is less room. */
+const SHORT = [['bow', 'cage', 'slice', 'cage', 'engines'], ['engines', 'cage', 'flank', 'cage', 'bow'], ['bow', 'cage', 'slice', 'flank', 'engines'], ['engines', 'flank', 'slice', 'cage', 'bow']];
 const THICK = [['bow', 'slice', 'cage', 'slice', 'cage'], ['bow', 'cage', 'slice', 'cage', 'slice'], ['slice', 'cage', 'slice', 'cage', 'engines'], ['cage', 'slice', 'cage', 'slice', 'engines']];
 
-/** What is shut stands farther off the open ring beside it: nobody in the ring is then hidden from that side too, and a ship flying through has room to turn out. */
+/** What is shut stands far off a plated ring, so that nobody in the ring is hidden from that side too, and one flying through has room to turn out; nearer to frames, which hide nobody. */
 const SHUT = /bow|engines/, OPEN = /cage|flank/;
-const gapAt = (r, a, b, thick) => (!SHUT.test(a) && !SHUT.test(b) ? r.range(24, 40) : !thick && (OPEN.test(a) || OPEN.test(b)) ? r.range(26, 40) : r.range(120, 150));
+const gapAt = (r, a, b, thick) => (!SHUT.test(a) && !SHUT.test(b) ? r.range(30, 42) : !thick && (OPEN.test(a) || OPEN.test(b)) ? r.range(44, 56) : r.range(120, 150));
 
 const V = (a) => new Vector3(...a), UP = new Vector3(0, 1, 0), AHEAD = new Vector3(0, 0, -1);
 /** Turned by `yaw`, then `pitch`, then `roll`. */
@@ -46,7 +48,7 @@ function shipOf(r, names, middle, lie, thick, clear) {
   const parts = [], sizes = names.map((n) => (n === 'engines' ? r.range(2.9, 3.2) : thick ? r.range(1.27, 1.32) : r.range(1.1, 1.2)));
   let along = 0;
   names.forEach((name, i) => {
-    const half = (PIECES[name].long * sizes[i]) / 2, ring = thick && /slice|cage/.test(name), off = ring ? 5 : thick ? 60 : 20, tilt = ring ? 0.05 : 0.15;
+    const half = (PIECES[name].long * sizes[i]) / 2, ring = thick && /slice|cage/.test(name), off = ring ? 5 : thick ? 60 : 20, tilt = ring ? 0.05 : 0.1;
     along += half;
     parts.push({ name, along, size: sizes[i], x: r.range(-off, off), y: r.range(-off, off), turn: [r.range(-tilt, tilt), r.range(-tilt, tilt), r.range(-0.3, 0.3)] });
     along += half + (names[i + 1] ? gapAt(r, name, names[i + 1], thick) : 0);
@@ -103,12 +105,12 @@ export const layoutFaults = ({ arena, lane, ships }) => ships.flatMap((s, i) => 
 // `at` the middle's ranges, `yaw` and `pitch` its line's. Yours to pass beside, the great wreck, the thick one across and
 // ahead, the other thick one far out on the first one's side, and one high on the other, going away.
 const PLACES = [
-  { kind: 'thin', at: [[-440, -330], [-60, 70], [-420, -240]], yaw: [-0.2, 0.2], pitch: [-0.08, 0.08] },
+  { kind: 'thin', at: [[-440, -330], [-60, 70], [-300, -120]], yaw: [-0.2, 0.2], pitch: [-0.08, 0.08] },
   { kind: 'wreck', at: [[350, 480], [-190, -60], [-620, -440]], yaw: [-0.9, 0.9], pitch: [-0.1, 0.1] },
-  { kind: 'thick', at: [[60, 380], [250, 400], [-1180, -980]], yaw: [1, 1.9], pitch: [-0.2, 0.2] },
+  { kind: 'thick', at: [[-100, 250], [290, 420], [-1200, -1020]], yaw: [1.1, 1.9], pitch: [-0.1, 0.1] },
   { kind: 'thick', at: [[-1050, -850], [-330, 200], [-800, -200]], yaw: [-0.7, 0.7], pitch: [-0.25, 0.25] },
-  { kind: 'thin', at: [[720, 980], [180, 420], [-620, -100]], yaw: [-0.6, 0.6], pitch: [-0.15, 0.15] },
-  { kind: 'thin', at: [[-650, -350], [-300, 300], [520, 900]], yaw: [0.6, 2.5], pitch: [-0.2, 0.2] },
+  { kind: 'thin', short: true, at: [[720, 980], [180, 420], [-520, 0]], yaw: [-0.6, 0.6], pitch: [-0.15, 0.15] },
+  { kind: 'thin', short: true, at: [[-650, -350], [-300, 300], [600, 950]], yaw: [0.6, 2.5], pitch: [-0.2, 0.2] },
 ];
 /** The six far off, over the edge of the world: which, where (a way out and how far), before each is drawn a little aside. Sky: never reached. */
 const FAR = [['whole', -0.4, 0.09, 3800], ['ribs', 0.46, 0.13, 3700], ['half', 0.17, -0.09, 3950], ['nave', -0.81, -0.02, 3600], ['whole', 0.9, 0.01, 3700], ['half', -0.07, 0.16, 4750]];
@@ -119,7 +121,7 @@ function layShip(r, place, arena, lane, others) {
     const middle = V(place.at.map(([a, b]) => r.range(a, b))), lie = turned(r.range(...place.yaw) + (r.chance(0.5) ? Math.PI : 0), r.range(...place.pitch), 0);
     let ship;
     if (place.kind === 'wreck') ship = { pieces: [piece('half', middle, lie.multiply(turned(0, 0, r.range(-0.15, 0.15))), r.range(0.6, 0.66))], through: null };
-    else ship = shipOf(r, r.pick(place.kind === 'thick' ? THICK : THIN), middle, lie, place.kind === 'thick', clear);
+    else ship = shipOf(r, r.pick(place.kind === 'thick' ? THICK : place.short ? SHORT : THIN), middle, lie, place.kind === 'thick', clear);
     if (ship && !amiss(ship, arena, lane, others)) return { kind: place.kind, ...ship };
   }
   return null;

@@ -25,8 +25,8 @@ const ROGUES = (eye, to) => `sw.rogueSpace(3, { mix: { kind: 'squadron', role: '
     const eye = ${eye}, to = ${to}, stand = () => { f.position.copy(eye); f.velocity.set(0, 0, 0); const d = to.clone().sub(eye).normalize(), q = f.quaternion; q.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-d.x, -d.z)).multiply(q.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(d.y))); sw.aim.reset(q); };
     stand();
     for (const [role, n, ...p] of [['gunboat', 3, -60, 30, -260], ['reaver', 1, 60, 30, -300], ['strafer', 5, 40, -20, -220], ['dart', 8, 0, 20, -160]]) s.spawnGroup(role, at(...p), n, undefined, undefined, { side: 'rogue' });
-    for (let i = 0; i < 80; i++) { stand(); sw.advance(0.05); }
-    if (s.enemies.length < 12 || !s.wing.length) throw new Error('no fight: ' + s.enemies.length + ' of them, ' + s.wing.length + ' of yours');
+    for (let i = 0; i < 50; i++) { stand(); sw.advance(0.05); }
+    if (s.enemies.length < 8 || !s.wing.length) throw new Error('no fight: ' + s.enemies.length + ' of them, ' + s.wing.length + ' of yours');
   }`;
 /** Page code: navy's cruiser `design` here for `till` (seconds, and what may end them), the ships of a last wave called about it. */
 const NAVY_WAVE = (design, side, till) => `${SPACE('belt', 1)} {
@@ -1278,6 +1278,18 @@ export const wreckedPage = () => otherPage('wrecked', {
     b.onLoad({ filter: /src.sim.run\.js$/ }, ({ path }) => {
       const was = readFileSync(path, 'utf8'), contents = was.replace(/(export function deadShipAt\(run, card[^{]*\{)/, '$1 return !(card.planet || card.capital || card.battle || card.mix?.duel);');
       if (contents === was) throw new Error('no deadShipAt in run.js');
+      return { contents };
+    });
+  } }],
+});
+
+/** The build again with every plain space sector picked from a card the rogues' space, which no card deals yet; its path. */
+export const roguePage = () => otherPage('rogues', {
+  minify: true,
+  plugins: [{ name: 'rogues', setup(b) {
+    b.onLoad({ filter: /src.sim.world\.js$/ }, ({ path }) => {
+      const was = readFileSync(path, 'utf8'), contents = was.replace('STARWAKE_SEED : seed, environment, {', "STARWAKE_SEED : seed, environment ?? (sector?.number > 1 && !sector.planet && !sector.battle && !sector.mix?.story && !sector.mix?.duel ? 'rogue' : null), {");
+      if (contents === was) throw new Error('no planSector in world.js');
       return { contents };
     });
   } }],

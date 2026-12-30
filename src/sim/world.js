@@ -1044,6 +1044,8 @@ export function createSim({
     ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius, harm: p.radius, air: p.air ?? 0 })),
     { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius, harm: plan.star.radius * STAR_HEAT_RANGE },
   ];
+  /** What a great hull keeps clear of: the bodies, and in the rogues' space every great piece of its litter, by the ball round it. */
+  const bulks = terrain || bare || !plan.litter ? bodies : [...bodies, ...plan.litter.ships.flatMap((s) => s.pieces).map((p) => ({ kind: 'wreck', pos: new Vector3(...p.pos), radius: p.reach, harm: p.reach }))];
   const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field
 
   /**
@@ -1639,7 +1641,7 @@ export function createSim({
      * clearBroadside): `{ position, quaternion }`, for warpCapital.
      */
     capitalSpot(distance, design = 'meridian') {
-      return clearBroadside(player.flight, [{ distance, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies)[0];
+      return clearBroadside(player.flight, [{ distance, hull: capitalHull(CAPITAL_PLANS[design]) }], bulks)[0];
     },
     warpCapital(position, quaternion, design = 'meridian', { side, hull, parts = false, arrived = false } = {}) {
       if (terrain || sim.capitals.length >= MAX_CAPITALS) return null;
@@ -5032,7 +5034,7 @@ export function createSim({
   }
 
   /** What the cruisers that lead a wave keep clear of and go round (see ring.js): every body, and a dead ship. */
-  const inTheirWay = deadShip ? [...bodies, ...ballsOf(deadShip)] : bodies;
+  const inTheirWay = deadShip ? [...bulks, ...ballsOf(deadShip)] : bulks;
 
   /** A navy's cruiser at the head of a wave (see cruiserwave.js), and what it needs of the world. */
   const waveCruisers = createWaveCruiser({
@@ -5107,8 +5109,8 @@ export function createSim({
         }
       }
       const course = standoff?.course(cap) ?? null; // the standoff's, going home: over the edge if that is its way
-      if (course) stepCapital(cap, dt, Infinity, course.way, course.pace, bodies);
-      else stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals), bodies);
+      if (course) stepCapital(cap, dt, Infinity, course.way, course.pace, bulks);
+      else stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals), bulks);
       stepDoors(cap, dt);
       if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
       cap.grind = CAPITAL_GRIND;
@@ -5951,8 +5953,8 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && e.role === 'relay') e.ai.flash = RELAY_FLASH;
   }
 
-  /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY, or of both by `room` if that is more. */
-  const bossRoom = (p, room) => p.length() < plan.arena - Math.max(BOSS_EDGE, room) && !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + Math.max(BOSS_BODY, room));
+  /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY, or of both by `room` if that is more; and in the rogues' space of its great pieces. */
+  const bossRoom = (p, room) => p.length() < plan.arena - Math.max(BOSS_EDGE, room) && !bulks.some((b) => b.pos.distanceTo(p) < (b.kind === 'wreck' ? b.harm : b.radius * STAR_HEAT_RANGE) + Math.max(BOSS_BODY, room));
 
   /**
    * A boss arrives in view but off the nose: BOSS_OFF_MIN to BOSS_OFF_MAX degrees from where the player looks, toward
@@ -7691,7 +7693,7 @@ export function createSim({
    */
   function openRaid(design, side) {
     if (raid) return null;
-    const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies);
+    const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bulks);
     const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
     if (!cap) return null;
     const has = meetShip(sim.foeShip = cap, sector?.foes);
@@ -7889,7 +7891,7 @@ export function createSim({
     const [a, b] = clearBroadside(f, [ // one frame for both, clear of the bodies
       { distance: -BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(side)]) },
       { distance: BATTLE_APART - BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(rival)]) },
-    ], bodies);
+    ], bulks);
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     readyShip(ours, sim.yours);
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });

@@ -8,6 +8,7 @@ import { PILOTS, squadronSim } from './handskit.js';
 import { ROGUE_SPACE } from '../src/gen/scene.js';
 import { LOOSE } from '../src/gen/roguesolids.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
+import { hullGap } from '../src/sim/boss.js';
 import { arriving } from '../src/sim/hyperspace.js';
 import { createSim } from '../src/sim/world.js';
 
@@ -86,4 +87,28 @@ test('raiders and wingmates fight among the pieces: none hangs, none is inside o
     flown += seen.size;
   }
   assert.ok(flown > 40, `${flown} ships`);
+});
+
+test('a capital, a cruiser and a boss come in clear of the great pieces and keep clear of them: a boss at speed may graze one', () => {
+  for (const [kind, seed] of [['capital', 3], ['capital', 5], ['cruiser', 3], ['cruiser', 8], ['carrier', 3], ['dreadnought', 5]]) {
+    const sim = squadronSim({ side: 'compact', number: 9, seed, sky: ROGUE_SPACE, wing: 3, capital: kind === 'capital' ? 'bastion' : null }), fly = PILOTS.average(seed);
+    const balls = sim.plan.litter.ships.flatMap((s) => s.pieces.flatMap((p) => p.spheres.map((b) => ({ pos: new Vector3(...b.pos), radius: b.radius }))));
+    let ship = kind === 'capital' ? sim.capitals[0] : null, seen = 0, inside = 0, first = null, deepest = 0;
+    sim.invincible = true;
+    for (let i = 0; i < 40 / DT; i++) {
+      if (i === 60 && !ship) ship = kind === 'cruiser' ? sim.callCruiser('vigil', new Vector3(0, 0, -1)) : sim.spawnBoss(undefined, kind);
+      sim.step(DT, fly(sim, DT));
+      sim.drainEvents();
+      if (i % 10 || !ship || arriving(ship)) continue;
+      const at = ship.flight.position, reach = ship.hull?.reach ?? ship.radius;
+      let gap = Infinity;
+      for (const b of balls) if (b.pos.distanceTo(at) < reach + b.radius) gap = Math.min(gap, (ship.hull ? hullGap(ship, b.pos) : b.pos.distanceTo(at) - ship.radius) - b.radius);
+      first ??= gap;
+      seen++;
+      if (gap < 0) { inside++; deepest = Math.min(deepest, gap); }
+    }
+    assert.ok(seen > 100 && first > 0, `${kind} ${seed}: seen ${seen}, came in ${first}`);
+    if (kind === 'capital' || kind === 'cruiser') assert.equal(inside, 0, `${kind} ${seed}: ${deepest.toFixed(0)} deep in a wreck`);
+    else assert.ok(inside < seen * 0.12 && deepest > -25, `${kind} ${seed}: in a wreck ${inside} of ${seen}, ${deepest.toFixed(0)} deep`);
+  }
 });
