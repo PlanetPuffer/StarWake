@@ -14,6 +14,8 @@ import { createRun, sectorOptions } from '../src/sim/run.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
+import { RIVAL_SATS } from '../src/gen/rivalsatplan.js';
+import { satSize } from '../src/sim/rivalsat.js';
 import { DUEL_HANDS } from './duelkit.js';
 import { roundPieces, shooter, squadronSim } from './handskit.js';
 import { DT, controls, landed } from './simkit.js';
@@ -26,8 +28,8 @@ const SEEN = 600, GLANCE = 0.3;         // from this near they see whether somet
 const SIDE = 260, EDGE = 15, EDGE_AHEAD = 150;            // and then make for the nearest place so far from it with a clear line, EDGE clear of what is solid
 const POOL = 1e6;                       // held over their own hull, so that no hit ends the flight
 
-/** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1', the other navy's; 'rival2', the Bloom's); `wing`: with a beacon's wing beside you, the only one there is over a planet; `airfield`: one with an airfield wherever it fits (true) or with none (false), else as it comes; `walker`: one that a great walker walks, else never. */
-export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, walker = false, airfield, ...over }) {
+/** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1', the other navy's; 'rival2', the Bloom's); `wing`: with a beacon's wing beside you, the only one there is over a planet; `above`: a satellite of the holder's over it, left 'whole', 'spent' or 'broken' (satbelow.js); `airfield`: one with an airfield wherever it fits (true) or with none (false), else as it comes; `walker`: one that a great walker walks, else never. */
+export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, walker = false, airfield, above = null, ...over }) {
   const natural = walker === true; // (a shape by its name is asked of the surface itself, as a debug key does)
   const level = DUEL_HANDS[hands]?.level ?? 3, item = (id) => ({ id, level });
   let sectorSeed = seed * 7919 + number;
@@ -37,8 +39,10 @@ export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', sid
     twist: null, capital: null, battle: null, territory: held ? fillTerritory(held, side, side === 'hegemony' ? 'compact' : 'hegemony') : null,
     mix: { kind: 'solo' },
   };
+  const options = sectorOptions(run, { biome, airfield, ...(typeof walker === 'string' && { walker }) });
+  if (above) options.sector.below = { design: RIVAL_SATS[options.sector.territory.sides[0]][satSize(number)].design, state: above };
   const sim = createSim({
-    ...sectorOptions(run, { biome, airfield, ...(typeof walker === 'string' && { walker }) }), ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
+    ...options, ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
     loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }), ...over,
   });
   if (wing) landed(sim.callWing({ elite: false }));

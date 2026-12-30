@@ -82,7 +82,7 @@ function starPlan(m, i) {
   const size = SIZES[i], { hull, dish } = SAT_SIZES[size], mid = m.r0 + (m.r1 - m.r0) * 0.5, reach = m.r1 * UNIT;
   const mounts = around(m.n, m.off, (a, j) => gunAt(`gun-${j + 1}`, polar(a, mid, m.up + GUN_FOOT), -a, m.gun));
   return freeze({
-    design: `ironstar${i + 1}`, known: 'ironstar', side: 'hegemony', size, name: 'Iron star', length: 2 * reach, hull, fireEvery: { pdturret: 1 },
+    design: `ironstar${i + 1}`, known: 'ironstar', side: 'hegemony', size, name: 'Iron star', fires: m.shaft ? 'gun' : 'keep', length: 2 * reach, hull, fireEvery: { pdturret: 1 },
     solids: [
       ...m.core.map(([y0, y1, r]) => post('core', y0, y1, r)),
       ...around(m.n, m.off, (a) => spar('wedge', polar(a, m.r0 * 0.7, (m.up - m.down) / 2), polar(a, m.r1 * 0.96, (m.up - m.down) / 2), m.w * 1.6, m.up + m.down)),
@@ -102,7 +102,7 @@ function lensPlan(m, i) {
   const mounts = m.guns.map((a, j) => gunAt(`gun-${j + 1}`, polar(a, r, y), -a, s));
   const waist = (h) => crescentAt(h.r, h.open, h.turn, Math.PI * 0.62).toArray(), out = (h) => new Vector3(...waist(h)).normalize().toArray();
   return freeze({
-    design: `lensstation${i + 1}`, known: 'lensstation', side: 'compact', size, name: 'Lens station', length: 2 * reach, hull, fireEvery: { pdturret: 1 },
+    design: `lensstation${i + 1}`, known: 'lensstation', side: 'compact', size, name: 'Lens station', fires: m.lens ? 'lens' : 'hull', length: 2 * reach, hull, fireEvery: { pdturret: 1 },
     solids: [
       post('vessel', -m.down * m.s, 0.9 * m.s, 1.5 * m.s), post('vessel', 0.9 * m.s, m.up * m.s, 0.95 * m.s),
       ...m.horns.flatMap((h) => crescentSolids(h.name ?? 'crescent', h)),
