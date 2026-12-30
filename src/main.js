@@ -39,7 +39,7 @@ import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
 import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
-import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
+import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ROGUE_SPACE, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { unveiled } from './ui/mystery.js';
 import { filling } from './sim/abilities.js';
@@ -439,8 +439,8 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
  * `walker` puts that great walker on it, and `airfield` an airfield (debug).
  */
-function sectorSim(r, { biome, walker, airfield } = {}) {
-  const options = sectorOptions(r, { biome, walker, airfield });
+function sectorSim(r, { biome, walker, airfield, environment } = {}) {
+  const options = { ...sectorOptions(r, { biome, walker, airfield }), ...(environment && { environment }) };
   const own = runShip(r), { front } = options.sector;
   const made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
@@ -1948,6 +1948,13 @@ function debugRebuild(seed) {
   return true;
 }
 
+/** Debug: this sector again as the rogues' space (gen/roguespace.js), which no run is dealt, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
+function debugRogueSpace(seed = randomSeed(), changes = {}) {
+  if (!sim.player.alive) return;
+  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: false, mix: SOLO, ...changes });
+  buildSector({ environment: ROGUE_SPACE });
+}
+
 /**
  * Debug: this sector again from its space leg, as the run entered it, with the next twist in TWIST_IDS order, then
  * none, then the first; says which. Once the ship is destroyed it does nothing (see
@@ -2210,6 +2217,7 @@ const DEBUG_COMMANDS = {
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),
   nextSector: () => debugRebuild(),
+  rogueSpace: () => debugRogueSpace(),
   environment: () => debugRebuild(seedFor(nextEnvironment(sim.plan.environment), randomSeed())),
   twist: debugTwist,
   territory: debugTerritory,
@@ -2584,6 +2592,8 @@ window.starwake = {
     enterRoute(more);
     return true;
   },
+  /** Debug (the screenshot tool): Tab+Home's rogues' space, laid out from `seed`, with `changes` over it as jumpToSector takes them. */
+  rogueSpace: (seed, changes) => debugRogueSpace(seed, changes),
   /**
    * Debug (the screenshot tool): this sector again as sector `n` of the run (its boss one a run draws there, no twist),
    * with `changes` over that (`{ planet: true, spaceWaves: 0 }` a straight-down planet sector, `{ boss: null }` a

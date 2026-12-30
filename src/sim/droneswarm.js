@@ -1853,7 +1853,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io, way = 'surprise' 
   /** Whether drone `i`'s last step met one of `solids`: rocks, planets, hulks. */
   function stopped(i, solids) {
     for (const solid of solids) {
-      if (solid.alive === false) continue;
+      if (solid.alive === false || (solid.reach && !passed(i, solid.pos, solid.reach))) continue;
       if (!solid.spheres) { if (passed(i, solid.pos, solid.radius)) return true; } else for (const r of solid.spheres) if (passed(i, r.pos, r.radius)) return true;
     }
     return false;

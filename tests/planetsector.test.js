@@ -5,15 +5,15 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3, Matrix4 } from 'three';
 import { createSim, BOSS_DELAY, SURFACE_BONUS } from '../src/sim/world.js';
 import { ATMOSPHERE_SHELL } from '../src/gen/scene.js';
-import { advanceRun, createRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, foldLeg, routeCards, sectorOptions, snared } from '../src/sim/run.js';
 import { DT, controls } from './simkit.js';
 
 const SECTOR = 3;
-/** The first run seed whose route can go to a planet sector 3 with (or without) a boss, and that sector's card. */
+/** The first run seed whose route can go to a planet sector 3 with (or without) a boss and is not trapped on the warp after it, and that sector's card. */
 const planetCard = (boss) => {
   for (let seed = 1; seed < 1000; seed++) {
-    const card = routeCards({ ...createRun(seed), sector: SECTOR - 1 }).find((c) => c.planet && Boolean(c.boss) === boss);
-    if (card) return { SEED: seed, CARD: card };
+    const card = routeCards({ ...createRun(seed), sector: SECTOR - 1 }).find((c) => c.planet && !c.front && Boolean(c.boss) === boss);
+    if (card && !snared({ ...createRun(seed), sector: SECTOR }, { mix: { kind: 'solo' } })) return { SEED: seed, CARD: card };
   }
   throw new Error('no such planet card for sector 3 in 1000 seeds');
 };

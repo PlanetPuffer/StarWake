@@ -200,10 +200,10 @@ const SHADE = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: 
 
 /**
  * What the sun, along the unit way `sun`, sees of what `solids` (all in one frame) are drawn as: a depth map drawn once.
- * `uniforms`: `uSunMatrix`, from that frame to the map; `uSunMap`; `uSunTexel`. `draw(renderer, geometries)` draws
- * what is in that frame into it; `dispose()` frees it.
+ * `uniforms`: `uSunMatrix`, from that frame to the map; `uSunMap`; `uSunTexel`. `draw(renderer, things)` draws
+ * what is in that frame into it, geometries or instanced meshes of them; `dispose()` frees it. `size`: its texels.
  */
-export function createSunMap(solids, sun) {
+export function createSunMap(solids, sun, size = MAP) {
   const camera = new THREE.OrthographicCamera(), p = new THREE.Vector3(), box = new THREE.Box3();
   camera.up.set(0, 0, 1).cross(sun).normalize(); // the ship's length across it
   camera.lookAt(p.copy(sun).negate());
@@ -220,24 +220,31 @@ export function createSunMap(solids, sun) {
   Object.assign(camera, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: -box.max.z, far: -box.min.z });
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
-  const depth = new THREE.DepthTexture(...MAP);
+  const depth = new THREE.DepthTexture(...size);
   depth.compareFunction = THREE.LessEqualCompare;
   depth.minFilter = depth.magFilter = THREE.LinearFilter;
-  const target = new THREE.WebGLRenderTarget(...MAP, { depthTexture: depth, format: THREE.RedFormat });
+  const target = new THREE.WebGLRenderTarget(...size, { depthTexture: depth, format: THREE.RedFormat });
   const half = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   return {
     uniforms: {
       uSunMap: { value: depth },
-      uSunTexel: { value: new THREE.Vector2(1 / MAP[0], 1 / MAP[1]) },
+      uSunTexel: { value: new THREE.Vector2(1 / size[0], 1 / size[1]) },
       uSunMatrix: { value: half.multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse) },
     },
-    draw(renderer, geometries) {
+    draw(renderer, things) {
       const scene = new THREE.Scene(), was = renderer.getRenderTarget();
-      for (const g of geometries) scene.add(new THREE.Mesh(g, SHADE));
+      const instanced = [];
+      for (const thing of things) {
+        const mesh = thing.isInstancedMesh ? new THREE.InstancedMesh(thing.geometry, SHADE, 0) : new THREE.Mesh(thing, SHADE);
+        if (thing.isInstancedMesh) instanced.push(Object.assign(mesh, { instanceMatrix: thing.instanceMatrix, count: thing.count }));
+        mesh.frustumCulled = false;
+        scene.add(mesh);
+      }
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(scene, camera);
       renderer.setRenderTarget(was);
+      for (const mesh of instanced) mesh.dispose();
     },
     dispose() { target.dispose(); },
   };

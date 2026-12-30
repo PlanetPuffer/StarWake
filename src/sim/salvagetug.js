@@ -59,7 +59,8 @@ export function createTug(cap, { sim, emit, newId, home = null }) {
   const rocks = [sim.asteroids, sim.wreckHulks, sim.derelictHulks.flatMap((d) => d.spheres)];
   const hullIn = (from, to, pad = PAD) => sim.solidHulls.some((h) => shipHit(h, from, to, pad, 1) !== null);
   /** Whether it may fly straight from `from` to `to`: no hull (within `pad`) and no rock in its way. */
-  const clear = (from, to, pad) => !hullIn(from, to, pad) && rocks.every((list) => list.every((r) => !r.alive || segmentSphereHit(from, to, r.pos, r.radius + PAD) === null));
+  const clear = (from, to, pad) => !hullIn(from, to, pad) && rocks.every((list) => list.every((r) => !r.alive || segmentSphereHit(from, to, r.pos, r.radius + PAD) === null))
+    && sim.greatPieces.every((p) => segmentSphereHit(from, to, p.pos, p.reach + PAD) === null || p.spheres.every((s) => segmentSphereHit(from, to, s.pos, s.radius + PAD) === null));
   /** The standing bay nearest `pos` whose mouth it can fly to straight from there, `pad` clear of a hull, or -1. */
   function bayFor(pos, pad) {
     let best = -1, near = Infinity;

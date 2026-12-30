@@ -67,6 +67,7 @@ import { createDamageLook } from './damagelook.js';
 import { createFreighterLook } from './freighterlook.js';
 import { createTrafficFalls } from './trafficfalls.js';
 import { brokenSatellite, scorchedIn } from './satellites.js';
+import { brokenLitter } from './rogueview.js';
 import { createWreckage } from './wreckage.js';
 import { createHusks } from './husks.js';
 import { createOrdnanceView } from './ordnance.js';
@@ -940,7 +941,12 @@ export function* buildActors(sim, root, shade = null, bake = null) {
           }
           if (rock?.satellite === 'depot') effects.explosion(ev.pos, ev.radius * 0.3); // what was left in its tanks
         }
-        effects.debris(ev.pos, ev.satellite ? ev.radius * 0.5 : ev.radius, ev.satellite ? null : sim.plan.material);
+        if (ev.litter) { // so does what the rogues left adrift
+          const { root: broken, cells } = brokenLitter(sim.asteroids[ev.index]);
+          effects.sparks(ev.pos, false, 'strong');
+          wreckage.burst(broken, cells, ev.radius);
+        }
+        effects.debris(ev.pos, ev.satellite || ev.litter ? ev.radius * 0.5 : ev.radius, ev.satellite || ev.litter ? null : sim.plan.material);
         break;
       case 'debrisBreak': effects.debris(ev.pos, ev.radius); break; // a piece of a host's debris breaks to dust
       case 'hulkCrush': effects.debris(ev.pos, ev.radius); effects.explosion(ev.pos, ev.radius * 0.3); break; // crushed in a collapse

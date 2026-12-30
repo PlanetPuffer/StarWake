@@ -14,6 +14,7 @@
 //   --cairn              the way up from your base's ground and down to it again in an attack fought in both places (src/sim/baseboth.js), --jumps of them in turn
 //   --begin ground|space  that attack come to in a run, by its card and the build map, begun there: the jump into it, then the ways over; `alone`: the jump into one on the ground alone, to set beside it
 //   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
+//   --rogue              every plain space sector jumped to is the rogues' space (gen/roguespace.js), then the same jumps without
 //   --why                under each late frame, what the page's code was at: each function that held it for 3 ms or more, its callers first, and
 //                        the garbage collector; from a build with its functions' names in it (or --html's), so not for the figures themselves
 //   --visit              visits to your base between two sectors, --jumps of them, every other with Boost held: from the click to down on the strip,
@@ -26,12 +27,12 @@
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
-import { SEED, builtPage, launch, namedPage, openPage, toDock, wreckedPage } from './gamepage.mjs';
+import { SEED, builtPage, launch, namedPage, openPage, roguePage, toDock, wreckedPage } from './gamepage.mjs';
 import { snareAhead, throughGate } from './snarepage.mjs';
 import { planSector } from '../../src/gen/scene.js';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, visit: false, card: '', ground: false, trap: false, wreck: false, way: '', why: false, cairn: false, begin: '', descent: [] };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, visit: false, card: '', ground: false, trap: false, wreck: false, rogue: false, way: '', why: false, cairn: false, begin: '', descent: [] };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -48,6 +49,7 @@ function options(argv) {
     else if (flag === '--ground') o.ground = true;
     else if (flag === '--trap') o.trap = true;
     else if (flag === '--wreck') o.wreck = true;
+    else if (flag === '--rogue') o.rogue = true;
     else if (flag === '--why') o.why = true;
     else if (flag === '--card') o.card = value().toLowerCase();
     else if (flag === '--way') o.way = value();
@@ -121,6 +123,7 @@ async function profile(tab) {
 const o = options(process.argv.slice(2));
 if (!o.html) o.html = [['now', o.why ? await namedPage() : builtPage()]];
 if (o.wreck) o.html.unshift(['with dead ships', await wreckedPage()]);
+if (o.rogue) o.html.unshift(['rogue space', await roguePage()]);
 const start = () => chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
 const page = { ...o, scripts: [RECORD] };
 let browser = await start();

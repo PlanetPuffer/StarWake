@@ -25,7 +25,12 @@ whole. Each tool's own header says more.
   beside you from the first shot, against the same fights without him, for a change to his guns (10% at the most).
 - `node tests/tools/berth.mjs [--runs first,berth] [--hands average] [--most 14] [--seeds 1-12] [--warp 20] [--dock 60] [--each]`: what the story's fifth relic, the berth,
   which begins a run at sector 4, is worth against an ordinary run: sectors won, credits and mastery a run and an hour. For a change to it or to what a sector pays.
-- `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--tail]`: how sectors go for a scripted pilot (won, died,
+- `node tests/tools/amongwrecks.mjs [--skies rogue,wrecks] [--seeds 6] [--sectors 4,9] [--seconds 60]`: how ships of both sides get about among the
+  great pieces of the rogues' space, beside a wreck field: any that hangs or is inside one, crashes a minute, flights through a ring (see that file).
+- `npm run shot -- rogue-space --gpu --sheet [--seed N]`: the rogues' space (Tab+Home, `src/gen/roguespace.js`) from the seat, back along the lane, in a thick place, beside a wreck and from afar
+  (`BARE=1`: without the HUD). `npm run gpuframe -- --scenes rogueseat,roguethick,rogueafar`: its frame with a full wave, your squadron and their shots. `node tests/tools/modelcheck.mjs litter`: its
+  pieces (`src/gen/shipkit/litter.js`). `node tests/tools/jumpframes.mjs --rogue`: the jump into it, beside the same jumps without. In the console `starwake.rogueSpace(seed, changes)`.
+- `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--sky rogue] [--tail]`: how sectors go for a scripted pilot (won, died,
   clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).
 - `node tests/tools/incursion.mjs ['<json>'] [unaligned compact hegemony] [--gear] [--brief]`: Bloom incursions against
   their bands in a few minutes, for tuning `INCURSION_WAVES` in `src/sim/run.js` (see that file); `tests/curve.test.js`
@@ -233,7 +238,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/bossframes.mjs [barge,organ] [--seconds 30] [--late 25] [--quality high,low] [--keep 'code']`: the frames that come late as a boss is
   warned of, comes and first does each of its attacks, in the built game on the real GPU, for a new boss or a new attack (see that file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--cairn] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, the way
+  [--ground] [--cairn] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--rogue] [--why]`: the frames that come late in the jump between sectors, the way
   down to a planet's ground (`--descent`), up from Cairn and down again in an attack fought in both places (`--cairn`), or the
   take-off (hands off, low over the city, Boost held; `--way Boost` that alone; two builds flown in turn), or in a visit to your base (`--visit`, each with an ordinary jump after it), `--why` with what our code was at, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).

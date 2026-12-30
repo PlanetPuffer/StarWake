@@ -16,10 +16,10 @@ const NEAR = 14;      // a rock is drawn fine within so many of its radii
  * each frame. `bake` is gfx's (see createBakes).
  */
 export function* buildAsteroids(sim, bake) {
-  if (sim.asteroids.every((a) => a.satellite !== null)) return { object: new THREE.Group(), update() {}, dispose() {} }; // (a rock comes only of another)
+  if (sim.asteroids.every((a) => a.variant === null)) return { object: new THREE.Group(), update() {}, dispose() {} }; // (a rock comes only of another)
   const group = new THREE.Group(), field = takeStones(sim.plan.material), forget = [];
   const counts = new Array(field.stones.length).fill(HEADROOM);
-  for (const a of sim.asteroids) if (a.satellite === null) counts[a.variant]++;
+  for (const a of sim.asteroids) if (a.variant !== null) counts[a.variant]++;
   const meshes = [];
   for (const [v, stone] of field.stones.entries()) {
     forget.push(bake(stone.bake));
@@ -45,7 +45,7 @@ export function* buildAsteroids(sim, bake) {
       for (const mesh of drawn) mesh.count = 0;
       for (let i = 0; i < sim.asteroids.length; i++) {
         const a = sim.asteroids[i];
-        if (a.satellite !== null) continue;
+        if (a.variant === null) continue; // a derelict, or the rogues' litter (rogueview.js)
         const last = whole[i];
         if (last && !last.alive) rubble.burst(last); // its slot may hold a piece of it by now
         whole[i] = a.alive ? a : null;

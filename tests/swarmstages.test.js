@@ -78,18 +78,18 @@ test('a diving drone bursts once on a ship it meets; one that misses burns out; 
   assert.ok(p.dmg.hull < hull, 'on you');
   assert.ok(hull - p.dmg.hull < 2 * SWARM.ram.damage * sim.difficulty.damage, 'once: as one drone hurts');
 
-  for (const list of ['asteroids', 'hulks', 'bodies']) { // a rock, a hulk, a planet
+  for (const list of ['asteroids', 'hulks', 'greatPieces', 'bodies']) { // a rock, a hulk, a piece of the rogues' space, a planet
     const t = stage({ safe: false });
     t.fell(0);
     const j = one(t.swarm);
     others(t.swarm, j);
     const mid = t.sim.player.flight.position.clone().add(new Vector3(0, 0, -160));
-    t.sim[list].push({ alive: true, pos: mid.clone(), vel: new Vector3(), spin: new Vector3(), quaternion: t.sim.player.flight.quaternion.clone(), radius: 20, hp: 1e9, id: 999, type: 'rocky' });
+    t.sim[list].push({ alive: true, pos: mid.clone(), vel: new Vector3(), spin: new Vector3(), quaternion: t.sim.player.flight.quaternion.clone(), radius: 20, hp: 1e9, id: 999, type: 'rocky', ...(list === 'greatPieces' && { reach: 20, spheres: [{ pos: mid.clone(), radius: 20 }] }) });
     place(t.swarm, j, mid.clone().add(new Vector3(0, 0, -300)), new Vector3());
     t.run(0.5); // it has stood there a while: the drones know it, and slide round it
     place(t.swarm, j, mid.clone().add(new Vector3(0, 0, -60)), new Vector3(0, 0, 210), 3);
     const before = t.sim.player.dmg.hull;
-    for (let k = 0; k < 60; k++) t.step();
+    for (let k = 0; k < 30; k++) t.step(); // it would burn out by itself after 48
     assert.equal(t.swarm.state[j], 0, `${list} stops it`);
     assert.equal(t.sim.player.dmg.hull, before);
   }
