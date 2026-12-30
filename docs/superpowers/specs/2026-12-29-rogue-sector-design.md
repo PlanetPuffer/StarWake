@@ -168,4 +168,14 @@ Its fights (guns on the hulls, waves along the row) are the second half, below.
 - **Flights that never ended** were the test pilot's, in rogue space and more often in ordinary sectors: he trailed a ship that turned with him and never hit it, never braked for one that all but stands, and held the boost empty with leeches on his hull. `roguepay`'s hands now come round again, brake and let it fill (`handskit.js`, `tires`; no other tool's or band's hands changed). No flight on the card is endless since; what is left in ordinary sectors is an average pilot after an ace or a minelayer that outflies him.
 - **No band flies this card:** the curve's sectors are a navy's or the Bloom's, never rogue ground. `tests/roguecard.test.js` holds the above loosely by a cheap measure from the plans alone (how long each wave's ships take to shoot down, by the threat of those up meanwhile, beside an ordinary sector's), and what its kills pay.
 - **Loading:** `jumpframes.mjs --rogue`, three runs: the way in from the route page loses at worst one frame of 67 ms, and its late frames come to 0 to 66 ms a jump more than another sector's (limit 300).
-- **Pay and difficulty, measured.** TABLE
+- **Pay and difficulty, measured.** `roguepay.mjs`, Compact, 120 flights a figure, over the shore only beside ordinary planet cards; no boss flown. *Would have died* is the share of flights in which the hull ran out at least once; credits a minute are of the flights that ended within 900 s a leg. Each as rogue / ordinary, then the one over the other. A share of 20 in 120 flights is good to some 4 either way.
+
+  | Sector | Good hands would have died | Average hands | Good hands' credits a minute | Average hands' | Flights never over, of 240 |
+  |---|---|---|---|---|---|
+  | 5 | 8% / 9%, 0.91 | 44% / 32%, 1.39 | 791 / 699, 1.13 | 480 / 379, 1.27 | 0 / 2 |
+  | 8 | 20% / 18%, 1.14 | 56% / 51%, 1.10 | 842 / 721, 1.17 | 445 / 382, 1.17 | 0 / 21 |
+  | 12 | 33% / 26%, 1.29 | 64% / 48%, 1.35 | 903 / 839, 1.08 | 468 / 403, 1.16 | 0 / 19 |
+  | 6, space alone | 20% / 15%, 1.33 | 50% / 44%, 1.13 | 794 / 627, 1.27 | 445 / 254, 1.75 | 0 / 5 |
+  | 10, space alone | 31% / 21%, 1.48 | 60% / 54%, 1.11 | 842 / 694, 1.21 | 413 / 287, 1.44 | 0 / 28 |
+
+  Aimed at: with its shore, average hands dying 1.0 to 1.35 times as often as on an ordinary planet card and good ones 1.0 to 1.4; the space alone, both 0.9 to 1.4; pay 1.1 to 1.35 times. Outside it: at sector 5 average hands a little over and good ones a little under, at 10 good ones a little over, each within what 120 flights can tell; good hands' pay at 12 a little under; and **the space alone pays average hands well over a third more a minute**, since they take twice as long over an ordinary sector's runners, which the scripted ones are poor at catching: a share that brought theirs down would pay good hands less than elsewhere. Flown before the last mend, which only keeps two from coming out at one spot. The ordinary planets were flown by hands that came round again but did not yet brake or shake off leeches (hence most of the 42 never over at 5, 8 and 12).
