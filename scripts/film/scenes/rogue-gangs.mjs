@@ -47,13 +47,13 @@ function open(a, b, wide, off) {
   return true;
 }
 /** The first of the ways `make` gives, over directions all round (level ones first), that is open. */
-function around(make, wide, off) {
+const around = (make, wide, off) => {
   for (const high of [0.25, 0, 0.5, -0.3, 0.8, -0.7]) for (let k = 0; k < 36; k++) {
     const dir = v(Math.cos(k * Math.PI / 18), high, Math.sin(k * Math.PI / 18)).normalize(), [a, b] = make(dir);
     if (open(a, b, wide, off)) return { a, b };
   }
   throw new Error('no open way');
-}
+};
 /** Your ship at `p`, its nose on `to`, going `speed`. */
 function put(p, to, speed) {
   f.position.copy(p);
