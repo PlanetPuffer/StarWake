@@ -67,7 +67,7 @@ test('the record is plain, and crossing twenty times, whenever that is, leaves e
     const now = record(sim), then = record(alone);
     assert.equal(undecided(now), undecided(then), `after ${after}: ${states(now)} | ${states(then)}`);
     for (const rec of [now, then]) for (const d of rec.drops) if (d.at === 'down' || (d.at === 'lands' && d.t >= POD_TIME.falls + POD_TIME.drills)) { d.at = 'down'; d.hull = 0; d.t = 0; if (d.pack) d.pack.far /= 120; } // (one that is opening is open, once you have crossed: its soldiers are named; and a pack waits for its last one as he climbs out)
-    now.drops.forEach((d, i) => { const o = then.drops[i]; if (!d.spot || !o.spot) d.spot = o.spot = null; if (!d.squad || !o.squad) d.squad = o.squad = d.pack = o.pack = null; }); // (its place is drawn, and its soldiers named, as you are first there)
+    now.drops.forEach((d, i) => { const o = then.drops[i]; if (!d.spot || !o.spot) d.spot = o.spot = null; if (!d.squad || !o.squad) d.squad = o.squad = null; if (!d.pack || !o.pack || !d.squad) d.pack = o.pack = null; }); // (its place is drawn, and its soldiers named, as you are first there, or as the first of them is shot)
     near(plain(now), plain(then), 0.35, `after ${after}`);
   }
 });
@@ -177,35 +177,44 @@ test('left alone in either place the attack goes on in the other, and neither wi
   }
 });
 
+/** The ground left alone with `n` whole packs just down on it, their record `both`; `on(s)`: so many seconds more, `told` what is said meanwhile. */
+function packsAlone(n) {
+  const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.full }, { seed: 1, sector: 8 }), told = [];
+  Object.assign(both, { rigs: {}, tower: 2 }); // (nobody mends the tower, and there is enough of it)
+  for (let i = 0; i < n; i++) Object.assign(podOut(both, 0, 'waits'), { at: 'down', n: 0, hull: 0 }); // (all of one number: the same luck for each)
+  const ground = createGroundAlone(both, { emit: (e) => told.push(e), broken: [], withYou: () => [], lost() {} }, podsAlone(both));
+  return { both, told, on(s) { for (let t = 0; t < s; t += DT) ground.step(DT); return 2 - both.tower; } };
+}
+
 test('packs left to the base take the more of the tower the more of them are down together', () => {
   const taken = (n) => {
-    const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.full }, { seed: 1, sector: 8 }), before = both.tower;
-    both.rigs = {}; // (nobody mends it)
-    for (let i = 0; i < n; i++) Object.assign(podOut(both, 0, 'waits'), { at: 'down', n: 0, hull: 0 }); // (all of one number: the same luck for each)
-    const ground = createGroundAlone(both, { emit() {}, broken: [], withYou: () => [], lost() {} }, podsAlone(both));
-    for (let t = 0; t < PODS_ALONE.takes + 1; t += DT) ground.step(DT);
+    const { both, on } = packsAlone(n), took = on(PODS_ALONE.takes + 1);
     assert.ok(both.drops.every((d) => d.at === 'gone'));
-    return before - both.tower;
+    return took;
   };
-  const one = taken(1);
+  const one = taken(1), two = taken(2) / one;
   assert.ok(one > 0);
-  const two = taken(2) / one; // (a little over eight: the first breaks something of the guard)
-  assert.ok(two > 7.99 && two < 8.4, `two together, each four times what one takes: ${two}`);
+  assert.ok(Math.abs(two - 4) < 0.05, `two together, each twice what one takes: ${two}`);
 });
 
-test('a pack that is left alone when most of its wave is dead is settled for that, though you looked in while all were down', () => {
-  const taken = (looked) => {
-    const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.full }, { seed: 1, sector: 8 }), before = both.tower;
-    both.rigs = {};
-    for (let i = 0; i < 4; i++) Object.assign(podOut(both, 0, 'waits'), { at: 'down', hull: 0 });
-    const left = () => createGroundAlone(both, { emit() {}, broken: [], withYou: () => [], lost() {} }, podsAlone(both));
-    if (looked) for (let t = 0; t < 1; t += DT) left().step(DT);
-    for (const d of both.drops.slice(1)) d.at = 'gone';
-    const ground = left();
-    for (let t = 0; t < PODS_ALONE.takes + 1; t += DT) ground.step(DT);
-    return before - both.tower;
-  };
-  assert.ok(taken(true) < 1.25 * taken(false), `${taken(true)} beside ${taken(false)}`); // (settled as one of four it would be sixteen times)
+test('a pack left to the base marches first, then takes its share bit by bit: whoever comes back in time finds the rest of the tower', () => {
+  const { both, told, on } = packsAlone(4), { marches, takes } = PODS_ALONE;
+  assert.equal(on(marches - 1), 0);
+  assert.deepEqual(told, []);
+  const half = on((takes - marches) / 2 + 1);
+  assert.deepEqual(told.map(({ stopped }) => stopped), [false, false, false, false]);
+  assert.ok(both.drops.every((d) => d.at === 'down' && d.squad.length === both.pods.each / 2), 'half of each pack is shot by then');
+  const all = on(takes);
+  assert.ok(half > 0.6 * all && half < 0.95 * all, `the more of it while there are more of them: ${half} of ${all}`);
+  assert.ok(both.drops.every((d) => d.at === 'gone'));
+});
+
+test('packs count by how many are down now, not by how many were', () => {
+  const alone = packsAlone(1), looked = packsAlone(4);
+  looked.on(PODS_ALONE.marches - 1);
+  for (const d of looked.both.drops.slice(1)) d.at = 'gone';
+  const now = looked.on(PODS_ALONE.takes);
+  assert.ok(Math.abs(now / alone.on(PODS_ALONE.takes + 1) - 1) < 0.05, `${now}`);
 });
 
 test('below, its flyers come no oftener a wave than on the ground alone: the pilot has time for the soldiers', () => {

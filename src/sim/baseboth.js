@@ -87,19 +87,32 @@ function brokenBy(both, base, units, draw, guard) {
 
 /**
  * The ground while you are above, for the attack `both`, whose record it changes. `broken`: what has broken since you came up; `withYou()`: the keys of the ships that are up with you; `lost(keys)`: told of what a squad breaks, ships among it; `emit`: the sim's.
- * `as`: what a squad left alone does, ALONE's. `step(dt)`, `left()`: how many squads are down there or on their way down; `strike(n)`: shot `n` of the cruiser's comes down: 'stopped', 'dome', or 'lands', with one thing broken and its part of the tower gone.
+ * `as`: what a squad left alone does, ALONE's, or a pack, podsboth.js PODS_ALONE's, which takes its share bit by bit while it is at the tower. `step(dt)`, `left()`: how many squads are down there or on their way down; `strike(n)`: shot `n` of the cruiser's comes down: 'stopped', 'dome', or 'lands', with one thing broken and its part of the tower gone.
  */
 export function createGroundAlone(both, { emit, broken, withYou, lost }, as = ALONE) {
   let passed = 0;
   const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
+  /** What a whole squad takes of the tower in all, by its `luck`, the guard `on` that holds `base` in its way. */
+  function takesOf(luck, base, on) {
+    const unit = forceAt(both.sector, both.size) / unitsOf(both);
+    return (as.most[both.size] * luck * unit) / (unit + as.past * guardOf(base, on));
+  }
   function settle(d) {
-    const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...as.luck), keys = brokenBy(both, base, loadLeft(d), draw, on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + as.past * guardOf(base, on));
-    const took = as.most[both.size] * through * luck * (as.together ? Math.min(1, d.beside / d.alone / as.together) ** 2 : 1) * Math.max(loadLeft(d), d.hull > 0 ? as.over[both.size] : 0) + (atTower(d) ? as.tower : 0);
+    const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...as.luck), keys = brokenBy(both, base, loadLeft(d), draw, on);
     broken.push(...keys);
     lost(keys);
+    const took = as.marches ? 0 : takesOf(luck, base, on) * Math.max(loadLeft(d), d.hull > 0 ? as.over[both.size] : 0) + (atTower(d) ? as.tower : 0); // (a pack has taken its share by now)
     both.tower = Math.max(0, both.tower - took);
     d.at = 'gone';
-    emit({ type: 'squadAlone', stopped: keys.length === 0 && took < STOPPED, tower: Math.round(100 * both.tower), ...(both.pods && { pack: true }) });
+    emit({ type: 'squadAlone', stopped: both.pods ? true : keys.length === 0 && took < STOPPED, tower: Math.round(100 * both.tower), ...(both.pods && { pack: true }) });
+  }
+  /** Pack `d` is at the tower for a second more, `down` whole ones on the ground: it takes of it, and the base shoots its soldiers one by one. */
+  function wears(d, down) {
+    if (!d.there) emit({ type: 'squadAlone', pack: true, stopped: false });
+    d.there = true;
+    const { each } = both.pods, stays = as.takes - as.marches;
+    both.tower = Math.max(0, both.tower - (takesOf(rng(`squad ${d.n}`).range(...as.luck), now(), guard()) * loadLeft(d) * Math.min(1, down / as.together)) / stays);
+    d.squad = (d.squad ?? Array.from({ length: each }, (_, i) => ({ i, hull: 1, at: null, stands: null, counts: SQUAD / each }))).slice(0, Math.ceil((each * Math.max(0, as.takes - d.alone)) / stays));
   }
   /** A stalker of `d`'s that lies burns on, and is gone (stalkers.js). */
   function burn(d, dt) {
@@ -132,9 +145,11 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }, as = AL
         if (d.at === 'lands' && (d.t += dt) >= as.lands) Object.assign(d, { at: 'down', shield: 0 });
         else if (d.at === 'down') {
           d.went += dt;
-          if (as.together) d.beside += down * dt;
           burn(d, dt);
-          if ((d.alone += dt) >= as.takes) settle(d);
+          const was = Math.floor(d.alone);
+          d.alone += dt;
+          if (as.marches && Math.floor(d.alone) > was && (was >= as.marches || atTower(d))) wears(d, down);
+          if (d.alone >= as.takes) settle(d);
         }
       }
     },
