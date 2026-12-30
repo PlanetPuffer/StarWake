@@ -60,7 +60,7 @@ Keys work in flight unless marked; `I` is invincible; `src/input/debugkeys.js` h
 
 | What | Key | Spec, state |
 |---|---|---|
-| The prison barge, the rogues' boss, the whole fight | Tab+End | `prison-barge`; no run deals her yet (#707, #711 to #713, #715) |
+| The prison barge, the rogues' boss, the whole fight | Tab+End | `prison-barge`; the boss of rogue space, always (`barge-boss`, built in PR #730, in review; before it #707, #711 to #713, #715) |
 | The rogues' space: wrecks, gangs at work, who fights there | Tab+Home | `rogue-sector` PRs 1, 2 (#718, #719); its route card is `rogue-card`, below |
 | The Breaking Shore under it, the place only | Tab+Home, then L | `rogue-sector` PR 3, first half (#720) |
 | Your satellite over an attack, or over Cairn in the dock | Tab+I; Shift+I in the dock | `satellite` |
@@ -84,7 +84,7 @@ The owner's approved queue; specs are in `docs/superpowers/specs/`.
    `bloom-pods`; drawings in `docs/mockups/bloom-army/` there): raids (`bloom-raids`), the Crescent with pods, above and
    below, then the Bloom comes (film to the owner first); then the bulwark, the digger and the sky guard, one PR each; then
    its army on a front line.
-2. **The rogues**, `2026-12-29-rogue-sector-design.md` §8: the route card (PR 4, `rogue-card`, built), the barge as that sector's boss (PR 5,
+2. **The rogues**, `2026-12-29-rogue-sector-design.md` §8: the route card (PR 4, `rogue-card`, built), the barge as that sector's boss (PR 5, `barge-boss`, built in PR #730,
    `2026-12-29-prison-barge-design.md`).
 3. **The Garage's vehicles fight**, on sale (`ground-war` row 19, built: `garage-fights`); left: its film.
 4. **Ground war** (`2026-12-26-ground-war-design.md` §14): a walker let down in Cairn's siege (17); defending a front line

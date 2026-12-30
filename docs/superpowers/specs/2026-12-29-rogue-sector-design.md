@@ -183,3 +183,7 @@ Its fights (guns on the hulls, waves along the row) are the second half, below.
 - *(Ruling, the coordinating session's)* **The card's line "A bounty on every rogue" stays:** every rogue does carry one, though its waves' rogues pay less each than elsewhere.
 - *(Ruling, the coordinating session's)* **Average hands earning 1.75 and 1.44 times an ordinary sector's a minute in the space alone is accepted:** they die more there.
 - *(Ruling, the coordinating session's)* **Once offered, it does not come back in that run,** taken or passed.
+
+### PR 5, its boss (branch `barge-boss`)
+
+- The prison barge ends it, always; what she does among the wrecks, what it costs and how hard she is: `2026-12-29-prison-barge-design.md`, Built, PR 5. The crews at work leave you alone beside her as before, and no more ships fight at once than ever.

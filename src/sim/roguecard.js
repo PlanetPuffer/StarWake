@@ -11,6 +11,9 @@ export const ROGUE_ODDS = 1 / 4;
 /** The waves fought in its space before the way down: its three layers are the space, the shore and the boss. */
 export const ROGUE_WAVES = 2;
 
+/** Its boss, always, and met nowhere else: the prison barge (bargefight.js). */
+export const ROGUE_BOSS = 'barge';
+
 /** Whether `card` is one it may take the place of: a sector flown alone with nothing in it but what is drawn for any. */
 export const givesWay = (card) => card.mix.kind === SOLO.kind && !card.capital && !card.battle && !card.front;
 

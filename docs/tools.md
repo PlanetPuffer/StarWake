@@ -79,6 +79,8 @@ whole. Each tool's own header says more.
   against the reference pilot (`--level 1`: one with nothing upgraded) by sector, its time to kill and what it lands,
   in seconds, for tuning its numbers; `--sector` sets it beside its sector's waves (see that file);
   `tests/aces.test.js` stays the authority.
+- `node tests/tools/rogueboss.mjs [<boss> ...] [--hands average,good] [--sectors 5,8] [--level 1] [--seeds 12] [--alone] [--wing] [--each] [--set '{"hull":2300}']`: the end of the
+  rogues' space flown by scripted hands, the prison barge among the wrecks, beside the usual bosses of that sector number: fights won, how long, what they cost, how near she came to a wreck.
 - `node tests/tools/bargerun.mjs [--stage 2] [--sector 8] [--seconds 60] [--at x,y,z] [--wing 2]`: what the prison barge does second by second against one who
   circles her or stays at a place in her frame, how often each attack came, and what it did to you: for a place by her where nothing comes.
 - `node tests/tools/bossfights.mjs [<boss> …] [--sector N[,N]] [--seeds N] [--loadout a,b] [--src <folder>] [--set '<json>']`:
