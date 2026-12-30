@@ -9,23 +9,23 @@ import { frame, hinged, limb, point, rig } from './rig.js';
 import { step } from './movers.js';
 
 const { sin, cos, PI, max, min, hypot, asin, atan2 } = Math, clamp = (v) => min(1, max(0, v)), ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); }, plus = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
-const HEM = (u, v) => (v < 0.25 ? PLUM : BONE);
+export const HEM = (u, v) => (v < 0.25 ? PLUM : BONE);
 
 // ---------- how it is drawn ----------
 /** A leaf of shell about the upright: at angle `a`, `half` wide each way (radians, by v), its outside `[r, y]` along `line`; `keel` how far its middle stands out; `foot` how much further its lower end reaches at its middle, `twist` how far it winds on its way up. */
-function leaf(s, a, line, half, { keel = 0, foot = 0, twist = 0, ...o } = {}) {
+export function leaf(s, a, line, half, { keel = 0, foot = 0, twist = 0, ...o } = {}) {
   return s.plate((u, v) => { const [r, y] = along(line, v), w = Array.isArray(half) ? along(half, v) : half, x = 2 * u - 1; return round(a + x * w + twist * (v - 0.4), max(0.02, r + keel * (1 - Math.abs(x)) * (1 - 0.5 * v)), y - foot * (1 - Math.abs(x + 0.15)) * (1 - v) ** 3); }, { out: round(a, 1, 0.2), ...o });
 }
-const hook = (s, pts, w, o = {}) => s.horn(pts, pts.map((_, i) => (i === pts.length - 1 ? [0.03, 0.03] : [w * (1 - 0.28 * i), w * (1.1 - 0.28 * i)])), { n: 4, rows: 3, ...o });
+export const hook = (s, pts, w, o = {}) => s.horn(pts, pts.map((_, i) => (i === pts.length - 1 ? [0.03, 0.03] : [w * (1 - 0.28 * i), w * (1.1 - 0.28 * i)])), { n: 4, rows: 3, ...o });
 /** A hard ring or wall turned about the upright: `rows` ([[r, y], ...]) from its foot up, all round or from `a0` to `a1`. */
-function turned(s, rows, { n = 14, a0 = 0, a1 = 2 * PI, paint = BONE, flow = 0.5 } = {}) {
+export function turned(s, rows, { n = 14, a0 = 0, a1 = 2 * PI, paint = BONE, flow = 0.5 } = {}) {
   const P = ([r, y], j) => round(mix(a0, a1, j / n), r, y), L = rows.reduce((d, p, i) => d + (i ? hypot(p[0] - rows[i - 1][0], p[1] - rows[i - 1][1]) : 0), 0);
   let at = 0; for (let i = 0; i < rows.length - 1; i++) { const to = at + hypot(rows[i + 1][0] - rows[i][0], rows[i + 1][1] - rows[i][1]) / L; for (let j = 0; j < n; j++) s.quad(P(rows[i], j), P(rows[i + 1], j), P(rows[i + 1], j + 1), P(rows[i], j + 1), Array.isArray(paint) ? paint[i] : paint, flow, [[0, at, -1, L], [0, to, -1, L], [1, to, -1, L], [1, at, -1, L]]); at = to; }
 }
 /** Its eye at the middle of a dark socket the body draws: the lit slit, and the hot middle of it apart. */
 const eyeParts = (w, h, d = 0.24) => ({ slit: (s) => s.core([0, 0, 0], [w, h, d], { nu: 8, nv: 4, flow: 1 }), pupil: (s) => s.core([0, 0, 0], [min(w, h) * 0.95, min(w, h) * 1.15, d * 1.2], { nu: 7, nv: 4, paint: FIRE, flow: 1 }) });
 /** A bore grown of shell from the ball it turns on (0) along -z, its mouth `l` ahead: `n` thick leaves lapped round a lit throat, a hard lip about its mouth. */
-const bore = (l, w, n = 3) => (s) => s.within(turnAbout([0, 0, 0], [1, 0, 0], -PI / 2), () => {
+export const bore = (l, w, n = 3) => (s) => s.within(turnAbout([0, 0, 0], [1, 0, 0], -PI / 2), () => {
   s.core([0, -0.1, 0], [w * 1.15, w * 1.15, w * 1.15], { nu: 8, nv: 4, paint: PLUM });
   turned(s, [[w * 0.74, 0], [w * 0.7, l * 0.84]], { n: 8, paint: LIGHT }); turned(s, [[w * 0.66, l * 0.76], [w * 1.12, l * 0.86], [w * 1.2, l * 0.98], [w * 0.78, l], [w * 0.7, l * 0.9]], { n: 8, paint: [HORN, HORN, IVORY, DARK] });
   s.core([0, l * 0.9, 0], [w * 0.76, w * 0.1, w * 0.76], { nu: 8, nv: 2, flow: 1 });
@@ -37,7 +37,7 @@ const stave = (line, n, { over = false, foot = 0.55, twist = 0.24 } = {}) => (s)
   if (over) leaf(s, 0.04, [1, 2, 3].map((i) => plus(line[i], [[0.4, -0.1], [0.32, 0], [0.12, 0.15]][i - 1])), [w * 0.62, w * 0.72, w * 0.7], { t: 0.32, nu: 2, nv: 1, keel: 0.34, foot, twist: twist * 0.7 });
 };
 /** Its rim, `r` out at `y`: one hard flared ring, open by `gap` (radians either way) at its front, `barbs` ([angle, ...]) of thick horn on it; light on its underside, and a lit trough between it and the staves, seen from the air. */
-function rim(s, r, y, { gap = 0, barbs = [], n = 15, band = 0.95, deep = 1.05 } = {}) {
+export function rim(s, r, y, { gap = 0, barbs = [], n = 15, band = 0.95, deep = 1.05 } = {}) {
   const [a0, a1] = [gap, 2 * PI - gap]; turned(s, [[r - 0.85, y + 0.2], [r - 0.14, y - 0.14], [r + 0.08, y + 0.1], [r - 0.06, y + 0.42], [r - 0.36, y + 0.42], [r - deep, y + 0.5]], { a0, a1, n, paint: [LIGHT, IVORY, BONE, BONE, LIGHT] });
   turned(s, [[r - deep, y + 0.45], [r - deep - 0.1, y + band + 0.3]], { n: 12, paint: LIGHT, flow: 1 });
   for (const a of barbs) hook(s, [round(a, r - 0.3, y + 0.24), round(a, r + 0.4, y + 0.3), round(a, r + 0.62, y - 0.35)], 0.46);
@@ -56,7 +56,7 @@ const foot = (up, w) => (s) => { turned(s, [[w * 1.32, 0], [w * 1.42, up * 0.22]
 // ---------- how it stands and falls ----------
 const LOOK = { inner: 0xff7428, second: 0xffd890, beat: 1.25, fill: 0.24 };
 /** How its bell goes on `n` single steps a round: driven on over the planted feet with each, down as it lands, still between; and the jolt of a hit, the kick of a shot. */
-function carried({ walk = null, kick = 0, jolt = 0, from = [0, -1] }, { beats, surge = 0.35, sink = 0.14, roll = 0.03, pivot = 2 }) {
+export function carried({ walk = null, kick = 0, jolt = 0, from = [0, -1] }, { beats, surge = 0.35, sink = 0.14, roll = 0.03, pivot = 2 }) {
   const w = walk === null ? 0 : walk * beats * 2 * PI, on = walk === null ? 0 : 1;
   return hinged(frame([on * roll * 3 * cos((w / beats)), -on * sink * (0.5 + 0.5 * cos(w)), on * -surge * 0.5 * sin(w) + 0.28 * kick]), [0, pivot, 0], [0.07 * kick + 0.03 * on * sin(w + 0.6) + 0.3 * jolt * from[1] * -1, 0.05 * jolt, on * roll * sin(w / beats) + 0.3 * jolt * from[0]]);
 }
@@ -134,7 +134,7 @@ const skirt = {
   ...eyeParts(0.8, 0.24, 0.24), socket: (s) => { s.core([0, -0.12, 0], [0.95, 0.85, 0.75], { nu: 8, nv: 4, paint: DARK }); s.within(turnAbout([0, 0, 2.35], [0, 1, 0], 0.62), () => s.horn([[-0.95, 0.2, -0.3], [0, 0.44, -0.62], [0.95, 0.2, -0.3]], [[0.06, 0.06], [0.3, 0.16], [0.06, 0.06]], { side: [0, 0, 1], n: 4, rows: 4 })); }, bore: bore(2.9, 0.66),
 };
 /** A wall of the skirt that turns on its top (`[y, z]`) about the way across, its foot (at rest `z0` ahead) `dz` along and `y` up. */
-const walls = ([y1, z1], z0, dz, y) => { const L = hypot(z0 - z1, y1), rest = asin((z0 - z1) / L), to = asin(max(-0.95, min(0.95, (z0 + dz - z1) / L))), low = y1 - L * cos(to); return hinged(frame([0, y - low, 0]), [0, y1, z1], [rest - to, 0, 0]); };
+export const walls = ([y1, z1], z0, dz, y) => { const L = hypot(z0 - z1, y1), rest = asin((z0 - z1) / L), to = asin(max(-0.95, min(0.95, (z0 + dz - z1) / L))), low = y1 - L * cos(to); return hinged(frame([0, y - low, 0]), [0, y1, z1], [rest - to, 0, 0]); };
 function skirtPose(st) {
   const { walk = null, under = [0, 0, 0, 0], aim = [0, 0], fall = null } = st, own = downed(carried(st, { beats: 2, surge: 0.3 }), fall, 3.75), slot = [2.35 * sin(aim[0] * 0.8), 3.6, -2.35 * cos(aim[0] * 0.8)], on = own.clone().multiply(frame(slot, [0, -aim[0], 0])), eyed = hinged(on, [0, 0, 2.35], [0, 0.62, 0]).multiply(frame([0, 0.02, -0.34]));
   const stands = [[0, -1, 0], [PI, 1, 0], [0, 0, 0.5], [PI, 0, 0.5]].map(([turn, k, beat], i) => {
