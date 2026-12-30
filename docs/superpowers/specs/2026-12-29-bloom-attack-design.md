@@ -328,7 +328,7 @@ The Crescent with eight pods in its seats, and the attack round it in space. By 
 - A pod that is lit as the ship is broken burns with it.
 - Its brood takes the place of raiders, so that no more fly at once than in a navy's attack. What it bears or wakes here fires as a raider does (`RAIDER_FIRE`, half), and its spitters rest twice as long as in its own sectors (`LADEN.rests`): a navy's cruiser's guns rest longer over Cairn too, and its own did two to three times their harm.
 - The pods of one share go 2.6 to 4.4 s apart, not 1.4 to 2.6: a slow hand has the time to turn to each. Rushed, one every 4 s at the most.
-- What glows and burns in its wounds is acid green (`look.ember`, `ACID_FLAMES`), a torn seat's too; the Crescent of its own sectors burns as it did.
+- What glows and burns in its wounds is acid green (`look.ember`, `wreckfire.js` `acid`), a torn seat's too; the Crescent of its own sectors burns as it did.
 - The satellite is its mark never twice running; where it does not lie ahead as its turn comes, the charge is another's.
 - No ship breaks the Bloom's rule in a run: its own fights are the same to the last bit (`simtrace`, `the Crescent`), and so are the navies' attacks in space.
 

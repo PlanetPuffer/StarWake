@@ -18,7 +18,7 @@ import { slideIn } from './cruiserfight.js';
 import { want } from './kitbuild.js';
 import { buildShipMesh } from './ships.js';
 import { createWarship } from './warship.js';
-import { ACID_FLAMES, createWreckFire } from './wreckfire.js';
+import { createWreckFire } from './wreckfire.js';
 
 const TUBES = 300, LIGHTS = 120;       // drawn at once
 const LINE_WIDE = 0.9, LINE_FAR = 0.0022; // a line's width (units), and the least share of its distance off it is drawn at…
@@ -77,7 +77,8 @@ export function createCrescentView(sim, root, effects, sun) {
   function add(c) {
     const ship = createWarship(c.laden ? LADEN : CRESCENT);
     root.add(ship.object);
-    fire ??= createWreckFire(root, 160, sun, c.laden ? ACID_FLAMES : undefined);
+    fire ??= createWreckFire(root, 160, sun);
+    fire.acid(Boolean(c.laden));
     d = { c, ship, prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: c.arrival, streak: null, carry: 0, pieces: null, age: 0, blasts: 0, burns: 1, out: Infinity };
   }
 
