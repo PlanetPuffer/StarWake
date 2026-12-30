@@ -426,6 +426,17 @@ const ATTACKED = (eye, at, how = 'full', kind = 'ground') => `if (!sw.jumpToSect
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: fight.by });
       for (const x of [-60, 60]) s.spawnEnemy('dropship', p.clone().add({ x, y: 20, z: 0 }), undefined, 5, { side: fight.by });
       ${FACE(eye, at)} }`;
+/** Page code: the Bloom's raid on a full base, 25 of its soldiers or more on the ground and at work, eight flyers over it, seen from `eye` to `at`, code on `p`, where the first pack stands. */
+const SWARMED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', 'bloom', 'raid')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight;
+      for (let t = 0; t < 600 && !(fight.vehicles.length >= 25 && fight.packs[0].bells.some((b) => b.on?.job)); t++) {
+        f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
+        for (const e of s.enemies) if (e.alive && !e.friendly) { e.dmg.hull = e.dmg.hullMax = 1e6; }
+      }
+      if (fight.vehicles.length < 25) throw new Error('only ' + fight.vehicles.length + ' soldiers');
+      for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('skimmer', f.position.clone(), undefined, 5, { side: 'bloom' });
+      const p = fight.packs[0].bells[0].ship.flight.position.clone();
+      ${FACE(eye, at)} }`;
 /** Page code: the first dropship of an attack on a full base from near by, just before it sets down. */
 const COMES_DOWN = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, [k] = [0].map(() => { for (let t = 0; t < 300 && !(s.baseFight.landings[0]?.phase === 'glide' && s.baseFight.landings[0].t > 18); t++) { f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); sw.advance(0.25); } return s.baseFight.landings[0]; });
@@ -599,6 +610,7 @@ export const SCENES = {
       if (p.ability.shell.count < 40) throw new Error('hanging: ' + p.ability.shell.count); }`),
   armour: ARMOUR(SPACE('belt', 6)), // you in the Bastion's Bolt-on armour
   beasts: RAIDERS(1, ['leech', 'jelly', 'barbshell', 'rider']), // the wild animals
+  flyers: RAIDERS(1, ['striker', 'gunner', 'shutter']), // the Bloom's middle-sized flyers
   odd: RAIDERS(1, ODD), // the odd ones, the parts they carry on them
   oddfar: RAIDERS(4, ODD),
   pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
@@ -1059,6 +1071,7 @@ export const SCENES = {
     for (let i = 0; i < 240 && sw.takeoff?.phase !== 'space'; i++) sw.advance(0.5);
     if (sw.takeoff?.phase !== 'space') throw new Error('never came to space');
     sw.advance(4);`,
+  basebloom: SWARMED('{ x: 1.25 * p.x, y: p.y + 30, z: 1.25 * p.z }', '{ x: 0.9 * p.x, y: p.y, z: 0.9 * p.z }'), // the Bloom's raid, a pack close before you
   // The attack fought over your base (sim/basespace.js), its cruiser about to fire and nine things broken: from where a pilot is, all of them before you; and low over the island, its land, cloud and smoke filling the view.
   ...Object.fromEntries([['overcairn', '{ x: 0, y: 60, z: 0 }', 0.55], ['overcairnlow', '{ x: -62, y: -110, z: -68 }', 1]].map(([name, at, down]) => [name, `if (!sw.attackBase('full', 'compact', 'assault', null, 'space')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; sim.invincible = true;

@@ -560,7 +560,7 @@ function waveStarted(ev) {
 }
 
 /** What a target other than an ordinary one is called as it goes down: a landing force's ship (a beachhead with its burner or its gun, whichever was last), a yard with its reactor. */
-const TARGET_DOWN = Object.freeze({ dropship: 'DROPSHIP DOWN', burner: 'BEACHHEAD DOWN', reactor: 'YARD BROKEN' });
+const TARGET_DOWN = Object.freeze({ dropship: 'DROPSHIP DOWN', burner: 'BEACHHEAD DOWN', shellpod: 'POD DOWN', reactor: 'YARD BROKEN' });
 
 /** The warship of navy `side` in the standoff (sim/standoff.js). */
 const shipOf = (side) => CAPITAL_NAMES[SHIPS_MET.find((s) => s.side === side).design];
@@ -1027,6 +1027,7 @@ export function messageFor(ev, sim) {
     case 'bothCrossed': return { news: crossedSays(ev) };
     case 'squadAlone': return { news: news(ev.stopped ? 'good' : 'bad', ev.stopped ? 'GROUND: A SQUAD IS STOPPED AT THE WALL' : `GROUND: A SQUAD GOT IN · TOWER AT ${ev.tower}%`, { key: 'squad alone' }) };
     case 'baseSpared': return { news: news('good', ev.how === 'dome' ? 'GROUND: THE DOME TOOK THE SHOT' : "GROUND: CAIRN'S GUNS STOPPED THE SHOT", { key: 'cairn cruiser' }) };
+    case 'pod': return ev.what === 'sent' ? { news: news('bad', 'PODS COMING DOWN', { key: 'dropship' }) } : null;
     case 'dropshipPast': return { news: news('bad', 'A DROPSHIP GOT DOWN TO CAIRN', { key: 'dropship' }) };
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };

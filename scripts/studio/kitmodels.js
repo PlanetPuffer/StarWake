@@ -9,6 +9,7 @@ import { LOSES } from '../../src/render/freighterlook.js';
 import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
 import { ATTACKERS } from '../../src/gen/shipkit/vehicles.js';
 import { CREATURES } from '../../src/gen/shipkit/bloomground.js';
+import { ARMY, wholeBell, wholePod } from '../../src/gen/shipkit/bloomarmy.js';
 import { NESTLINGS } from '../../src/gen/shipkit/bloomshells.js';
 import { DEAD_PAINTS, DEAD_SATELLITES, UNIT as DEAD_UNIT, drawDeadSatellite } from '../../src/gen/shipkit/deadsatellites.js';
 import { LITTER } from '../../src/gen/shipkit/litter.js';
@@ -167,6 +168,8 @@ const RECOIL = 'the gun runs back into its housing as it fires';
 /** The shoulders of the Compact's light hull (lances.js), by their parts' numbers: each side's front one and its blades, then the rear's; and of its heavy one. */
 const SHOULDERS = [4.14, [1.57, 3.15], [-4.42, 6.12]], HEAVY_SHOULDERS = [5.77, [2.07, 4.14], [-6.97, 9.65]];
 const slidIn = (parts, [x, y, z] = SHOULDERS) => parts.map((n) => ({ kind: 'cuts', part: `moving part ${n} (hinge ${n % 2 ? '-' : ''}${x}, ${y[n % 4 < 2 ? 0 : 1]}, ${z[n < 4 ? 0 : 1]})`, into: 'the hull', why: 'its shoulders slide in for the ride in a dropship' }));
+/** A striker's great parts hang apart on purpose, held by the light between them: its three collars, and its bore, which runs back as it fires. */
+const HANGS = { striker: [0, 1, 4].map((n) => ({ part: `moving part ${n} (hinge 0, 0, 0)`, why: 'it hangs in the light between the others, as it was drawn' })) };
 const RUNS_IN = {
   'hegemony tank': [into('11 (hinge 0, 4.9, -4)', '9 (hinge 0, 3.62, 0.5)', RECOIL), into('11 (hinge 0, 4.9, -4)', '10 (hinge 0, 4.9, -2.4)', RECOIL)],
   'compact tank': slidIn([0, 1]),
@@ -205,6 +208,7 @@ const ALL = [
     name: `${role} ${side}${alt ? ' other layout' : ''}`,
     draw: (k) => { drawRaider(k, { role, side, alt }); },
     travel: LAID[role],
+    allow: HANGS[role],
     show: raiderShow(role, side, alt),
   })))),
   // The two that pieces are shot off (sim/pieces.js), with all of them gone: what is left must stand by itself.
@@ -246,6 +250,7 @@ const ALL = [
     ...['down', 'up'].map((way, i) => [`walking, its guns ${way}`, { walk: [0, 6], turretYaw: [-3.1, 3.1] }, { stride: 1, turretPitch: ATTACKERS[`${side} stalker`].laid[i] }]),
   ].map(([name, dials, base]) => ({ name: `attacker ${side} stalker ${name}`, draw: ATTACKERS[`${side} stalker`].draw, ground: 0, base, travel: { ...STILL, ...(base && { turretPitch: [base.turretPitch, base.turretPitch] }), ...dials } }))),
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ...(name !== 'spore' && { ground: 0 }) })),
+  ...Object.entries({ ...ARMY, soldier: wholeBell, pod: wholePod(0), 'pod open': wholePod(1) }).map(([name, draw]) => ({ name: `army ${name}`, draw, ...(!name.startsWith('pod') && { allow: [{ kind: 'loose', part: 'the hull', why: 'it floats: its heart hangs bare under its bell, and the broken ring and the loose pieces about that touch nothing' }] }) })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   ...Object.entries(DROPSHIPS).map(([side, { draw }]) => ({ name: `lander ${side}`, draw, unit: UNIT, palette: DROPSHIP_PAINTS[side], travel: { turretPitch: [-0.2, 1.2] }, poses: { Flying: { act: 0 }, 'Its engines up, its legs out': { act: 0.5 }, Landed: { act: 1 } } })),
   { name: 'warp gate', draw: (k) => drawGateRing(k), palette: { ...GATE_PAINTS, finish: 'worn', glare: 0.3 } },

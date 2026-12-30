@@ -153,6 +153,9 @@ const TYPE_GROUP = {
   pulsedrone: 'pink', // a pulse drone pulses a shockwave, as a jelly does
   scavenger: 'red', // a scavenger's spit is bolts
   skimmer: 'red', // a skimmer spits bolts of acid
+  gunner: 'red', // a gunner's three guns fire bolts
+  shutter: 'green', // a shutter lies before the others and takes your fire
+  striker: 'violet', // a striker shows the line it will fire along
   buzzsaw: 'amber', // a buzzsaw hurts on contact, as a rammer does
   aegis: 'green', // an Aegis wards the ships about it, as a shield drone does: kill it first
   reaver: 'red', // a Reaver's stolen turret fires bolts
@@ -233,8 +236,10 @@ export const BLOOM_PAINT = Object.freeze({ body: 0xada28a, patch: 0xc4bba4, meta
 /** The light colour `role` wears (one of TYPE_COLORS), or null for a role with none. */
 export const typeColor = (role) => (Object.hasOwn(TYPE_GROUP, role) ? TYPE_COLORS[TYPE_GROUP[role]] : null);
 
+const FLYER_PAINT = Object.freeze({ ...BLOOM_PAINT, vein: BLOOM_PAINT.fire, engine: BLOOM_PAINT.fire }); // the Bloom's middle-sized flyers': all their light is acid
 /** A role whose paint is its own, whatever its look draws: the Ironmaw's gunmetal and rust. */
 const ROLE_PAINTS = Object.freeze({
+  striker: FLYER_PAINT, gunner: FLYER_PAINT, shutter: FLYER_PAINT,
   ironmaw: Object.freeze({ body: 0x748cad, patch: 0x637999, accent: 0x73251a, dark: 0x43536d, metal: 0x879cba, soot: 0x11151c, rim: 0x39475a }),
   // What flies off the ovarch as it is hurt (its hull is drawn in gen/warships/ovarch.js): plum flesh and wine.
   ovarch: Object.freeze({ body: 0x70405c, accent: 0x8a4a52, dark: 0x22141c }),

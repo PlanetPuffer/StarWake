@@ -57,7 +57,7 @@ import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { outpostAt } from '../gen/baseplan.js';
 import { gunsNear } from './base/outpost.js';
 import { STRUCTURES } from '../gen/sites.js';
-import { createEffects, muzzleColor } from './effects.js';
+import { createEffects, flashSize, muzzleColor } from './effects.js';
 import { createHeavyFire } from './heavyfire.js';
 import { armsChange, showStar } from './starwakearms.js';
 import { flashes, rippleLands } from './warshots.js';
@@ -90,6 +90,7 @@ import { easeFlame, flameLength } from './flames.js';
 
 const ROCK_NEAR = 3; // units off a rock's sphere a hit is still on it: a bolt stops a little short
 const CRAWLER_PARTS = new Set(['crawlerrack', 'crawlergun']);
+const LANDED = new Set(['shellpod', 'bell']); // the Bloom's on your base's ground: drawn all together (bloomarmy.js)
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const LEAN = 0.2, LEANS = 0.5; // a ship with an engine shot off lists this far to that side (radians), easing there in about this long (s)
 const ASTERN = new THREE.Vector3(0, 0, 1);
@@ -724,7 +725,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    if (ship.role === TURRET_ROLE || ship.role === 'marker' || ship.mount?.host.cruiser || CRAWLER_PARTS.has(ship.role)) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js, crescentview.js), its marker over your base too (cruiserabove.js), and a command crawler's
+    if (ship.role === TURRET_ROLE || ship.role === 'marker' || LANDED.has(ship.role) || ship.mount?.host.cruiser || CRAWLER_PARTS.has(ship.role)) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js, crescentview.js), its marker over your base too (cruiserabove.js), and a command crawler's
       const pose = turretPose();
       group.add(pose);
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
@@ -826,13 +827,13 @@ export function* buildActors(sim, root, shade = null, bake = null) {
           carbine.shot(seenFrom(ships.get(sim.player.id), ev.pos), ev.dir, gun.speed * gun.life, sim.player.flight);
           break;
         }
-        const color = muzzleColor(ev.owner, ev.weapon), local = entry ? toLocal(entry.ship.flight, ev.pos) : null;
+        const look = entry && ROLE_STATS[entry.ship.role]?.boltLook, color = muzzleColor(ev.owner, ev.weapon, look), local = entry ? toLocal(entry.ship.flight, ev.pos) : null;
         if (entry && !ev.turret && !ev.drone) entry.fired = sim.time; // its own guns': what drives their recoil and spin
         const kit = entry?.mesh.userData.kit === true && !ev.turret && !ev.drone; // its gun is seen where its hull carries it, not where the sim has it
         if (kit) entry.mesh.userData.muzzle(local, _drawn).sub(local);
         if (ev.turret && quality !== 'high') break; // a turret's flash is High's
         if (kit) local.add(_drawn);
-        if (entry) effects.muzzle(entry.mesh, local, color);
+        if (entry) effects.muzzle(entry.mesh, local, color, flashSize(look));
         else effects.muzzle(null, ev.pos, color);
         if (entry && ev.weapon === 'arccaster') (muzzles.get(ev.id) ?? muzzles.set(ev.id, local.clone()).get(ev.id)).copy(local);
         break;
@@ -854,6 +855,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
         const dying = entry?.ship, host = dying?.mount?.host;
         if (dying && CRAWLER_PARTS.has(dying.role)) break; // its own blast is `crawlerTorn`'s, or its crawler's
         if (entry?.whole && host && !host.alive) break; // it goes with its ship, whose own blasts these are
+        if (dying && LANDED.has(dying.role)) break; // it goes out and falls where it is (bloomarmy.js)
         if (dying?.role === 'greatgate') { // it breaks open and stands: no fireball to hide that
           gate.end(dying);
           ordnance.shockwave(ev.pos, ev.size * 0.6 * SHOCK_REACH);
@@ -985,7 +987,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       case 'beam': ordnance.beam(ev.from, ev.to, ev.stolen ? 'stolen' : ev.owner, { heavy: ev.heavy, over: ev.over }); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
-        if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
+        if (ev.kind === 'acid' || ev.kind === 'strike') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
         else if (ev.kind === 'great') ordnance.greatBurst(ev.pos, ev.radius); // a great rocket's
         else if (ev.quake) { // a great walker's salvo coming down together

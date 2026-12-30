@@ -49,6 +49,8 @@ const SHAPES = {
   bowslug: [4.5, 4.5, 26], // the Swarm's warship's bow gun's: as wide as it hits, seen coming from its bow to you
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
+  strike: [1.1, 1.1, 9], // a striker's: no wider than the bore it leaves
+  acidfire: [0.4, 0.4, 5], // a gunner's: small and quick, a stream of them
   thorn: [2.3, 2.3, 16], // the Crescent's: a long spike, a row of them seen edge on as a row
   beamlet: [1.3, 1.3, 70],  // a carbine tick a mirror plate turned back: a thin line, as long as a step of its flight
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
@@ -57,11 +59,14 @@ const SHAPES = {
   turret: [2, 2, 6],         // the Ironclad's turrets': one fat charge at a time
   acidbolt: [0.9, 0.9, 6],   // a stolen Repeater's: small and quick
   acidslug: [2.4, 2.4, 6],   // a stolen Cannon's: one fat slug
+  spit: [0.75, 0.75, 1.1],   // a Bloom soldier's: no wider than its bore
   arc: [1.5, 1.5, 34],       // the Arc caster's: a short, fat spark, gone in a few frames
   mote: [1.7, 1.7, 3.2],     // a Starfall's, of a gun that throws nothing that could hang (sim/starfall.js)
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
 };
 const THORN = new THREE.Color(0xc4ff5e).multiplyScalar(2.8); // the Crescent's: its own acid, paler than an enemy's fire
+const SPIT = new THREE.Color(0x86e010).multiplyScalar(3.4); // a soldier's of the Bloom's (sim/packs.js)
+const STRIKE = new THREE.Color(0x86e010).multiplyScalar(2.4); // a striker's shot: its own acid light
 const QUILL = new THREE.Color(0xb6f258).multiplyScalar(3); // a Devilfish's: the light of its own lamps
 const BOW = new THREE.Color(0xff6a1e).multiplyScalar(4.5);
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
@@ -86,6 +91,7 @@ const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
   quill: { player: look(SHAPES.quill, QUILL), enemy: look(SHAPES.quill, QUILL), wing: look(SHAPES.quill, QUILL) },
+  spit: { player: look(SHAPES.spit, SPIT), enemy: look(SHAPES.spit, SPIT), wing: look(SHAPES.spit, SPIT) },
   rocket: { player: look(SHAPES.rocket, ENEMY_BOLT), enemy: look(SHAPES.rocket, ENEMY_BOLT), wing: look(SHAPES.rocket, ENEMY_BOLT) },
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
   bowslug: { player: look(SHAPES.bowslug, BOW), enemy: look(SHAPES.bowslug, BOW), wing: look(SHAPES.bowslug, BOW) },
@@ -95,6 +101,8 @@ const LOOKS = {
   ...Object.fromEntries(Object.entries(SHOTS).flatMap(([arm, { round, bright }]) => Object.entries(NAVY).map(([side, hue]) => { const one = look(round, hue.clone().multiplyScalar(bright)); return [`${arm} ${side}`, { player: one, enemy: one, wing: one }]; }))), // two armies', by weapon and navy
   twinamber: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) },
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
+  strike: { player: look(SHAPES.strike, STRIKE), enemy: look(SHAPES.strike, STRIKE), wing: look(SHAPES.strike, STRIKE) },
+  acidfire: { player: look(SHAPES.acidfire, STRIKE), enemy: look(SHAPES.acidfire, STRIKE), wing: look(SHAPES.acidfire, WING_BOLT) },
   thorn: { player: look(SHAPES.thorn, THORN), enemy: look(SHAPES.thorn, THORN), wing: look(SHAPES.thorn, THORN) },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
@@ -137,12 +145,16 @@ const MUZZLE = {
   arccaster: new THREE.Color(0xc8a0ff),
   stolen: new THREE.Color(0xb8ff80).multiplyScalar(0.35), // a Grafter's stolen guns': dim, under your own gun's
   ricochet: new THREE.Color(0xffb080),
-  enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
+  enemy: new THREE.Color(0xff8a5a), spit: new THREE.Color(0x9cf030), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
 MUZZLE.cover = MUZZLE.wing; // your capital's turrets'
-/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's). */
-export function muzzleColor(owner, weapon) {
-  if (owner !== 'player') return MUZZLE[owner];
+/** The flash of a gun with a bolt of its own look (ai.js `boltLook`), and how big it is of a plain one: no wider than its muzzle. */
+const LOOK_FLASH = Object.freeze({ acidfire: { color: new THREE.Color(0x86e010), size: 0.33 } }); // a gunner's: the Bloom's own acid light
+export const flashSize = (look) => LOOK_FLASH[look]?.size ?? 1;
+/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's), or of a bolt of its own `look`. */
+export function muzzleColor(owner, weapon, look) {
+  if (LOOK_FLASH[look]) return LOOK_FLASH[look].color;
+  if (owner !== 'player') return weapon === 'spit' ? MUZZLE.spit : MUZZLE[owner];
   return MUZZLE[weapon] ?? MUZZLE.pulse;
 }
 
@@ -152,6 +164,8 @@ const PULSE = new THREE.Color(0.4, 0.85, 1.8);
 export const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's lobs, stream and cloud
 const GILT = [new THREE.Color(1.9, 1.25, 0.4), new THREE.Color(1.5, 0.75, 0.2)]; // a Starfall's gold
 const SPORES = [new THREE.Color(1.8, 0.55, 1.1), new THREE.Color(0.5, 1.5, 1.2)]; // a spore call's burst
+const SAP = [new THREE.Color(1.2, 1.5, 0.9), ACID, new THREE.Color(0.25, 0.8, 0.08)]; // what of the Bloom's ground army bursts into
+const SAP_FLASH = new THREE.Color(1.1, 2.0, 0.6);
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
 const STREAM_DROPS = 4; // an acid stream's droplets a step…
 const STREAM_SPREAD = 0.012; // …within this (radians) of its line
@@ -181,6 +195,7 @@ const SMOKES = [SMOKE];
 const WHITE_WATER = new THREE.Color(0.47, 0.54, 0.6); // white water
 const STEAMS = Array.from({ length: 8 }, (_, i) => WHITE_WATER.clone().multiplyScalar(0.5 + 0.09 * i)); // …and steam, from its shaded foot to its top
 const SHARDS = [SHARD];
+const GREY_SMOKES = [TRAIL_SMOKE];
 const DUSTS = [DUST];
 const STONE_DUSTS = { ice: [new THREE.Color(0.52, 0.62, 0.70)], metal: [new THREE.Color(0.36, 0.33, 0.32)], carbon: [new THREE.Color(0.22, 0.20, 0.19)] }; // off a rock of another stuff
 const BLOWN = new THREE.Color(0.62, 0.56, 0.46), _puff = new THREE.Vector3();
@@ -505,7 +520,7 @@ export function createEffects(scene) {
     mesh.name = 'muzzle';
     mesh.visible = false;
     scene.add(mesh);
-    return { mesh, target: null, local: new THREE.Vector3(), life: 0, roll: 0 };
+    return { mesh, target: null, local: new THREE.Vector3(), life: 0, roll: 0, size: 1 };
   });
   const oldest = (list) => list.reduce((a, b) => (b.life < a.life ? b : a));
 
@@ -618,6 +633,15 @@ export function createEffects(scene) {
       burst(light, p, Math.round(30 + 14 * k), 9 * s, FIRE, 2.6 * s, 1.1, 2.2, 1);
       burst(light, p, Math.round(16 + 6 * k), 45 * root, HOT, 0.6, 0.5, 1.0);
       burst(smoke, p, Math.round(6 + 4 * k), 4 * s, SMOKES, 3 * s, 2.0, 1.6, 0, 1.5);
+      burst(smoke, p, Math.round(4 + 2 * k), 25 * root, SHARDS, 0.5 * root, 1.0, 0.4);
+    },
+    /** One of the Bloom's ground army shot apart: its sap for fire, grey for smoke, no orange in it. */
+    sapBurst(p, sizeScale) {
+      const s = sizeScale, k = Math.min(s, BLAST_CAP), root = Math.sqrt(s);
+      light.spawn(p, 0, 0, 0, SAP_FLASH, 10 * s, 0.18, 0);
+      burst(light, p, Math.round(30 + 14 * k), 9 * s, SAP, 2.2 * s, 0.9, 2.2);
+      burst(light, p, Math.round(16 + 6 * k), 45 * root, SAP, 0.6, 0.5, 1.0);
+      burst(smoke, p, Math.round(6 + 4 * k), 4 * s, GREY_SMOKES, 2.4 * s, 1.6, 1.6, 0, 1.5);
       burst(smoke, p, Math.round(4 + 2 * k), 25 * root, SHARDS, 0.5 * root, 1.0, 0.4);
     },
     /** A rock breaking: dust, of its `stuff`'s colour, and a few sparks. */
@@ -881,12 +905,13 @@ export function createEffects(scene) {
       }
       b.mesh.visible = true;
     },
-    /** A muzzle flash at `local` in `target`'s frame (or at world point `local` when `target` is null). */
-    muzzle(target, local, color) {
+    /** A muzzle flash at `local` in `target`'s frame (or at world point `local` when `target` is null), `size` times a plain one. */
+    muzzle(target, local, color, size = 1) {
       const f = oldest(flashes);
       f.target = target;
       f.local.copy(local);
       f.life = FLASH_LIFE;
+      f.size = size;
       f.roll = Math.random() * Math.PI;
       f.mesh.material.color.copy(color).multiplyScalar(2.5);
       f.mesh.visible = true;
@@ -971,7 +996,7 @@ export function createEffects(scene) {
         if (f.target) f.mesh.position.applyQuaternion(f.target.quaternion).add(f.target.position);
         f.mesh.quaternion.copy(camera.quaternion);
         f.mesh.rotateZ(f.roll);
-        f.mesh.scale.setScalar(1.3 - 0.5 * t);
+        f.mesh.scale.setScalar(f.size * (1.3 - 0.5 * t));
         f.mesh.material.opacity = t;
       }
     },

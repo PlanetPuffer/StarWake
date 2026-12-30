@@ -10,6 +10,8 @@
 //   { name, draw: (k) => {…}, travel?: { dial: [from, to] }, allow? }
 // or jointed, pieces hung on each other and posed by the drawing (the way the mockups draw machines):
 //   { name, pieces: { key: { draw, at?, on?, stood? } }, pose(state, parts), travel: { dial: [from, to] }, base?: state, allow? }
+// or stood by a drawing of its own (a mockup's rig): { name, stood: (state) => [{ name, p, at }], travel?, base? }, `p` a part's corners,
+// `at` its THREE.Matrix4 in that state; the first is the body, the same parts in the same order in every state.
 // The first piece with no `on` is the body everything else hangs from. A piece may have `paints` of its own over the model's, or
 // be no drawing of the kit's but what `object()` gives, a THREE.Object3D (a shot, a glow: not checked, not counted).
 // or drawn from the base's own shapes (src/render/base/soup.js), a stiff body: { name, soup: (c) => {…}, allow? }, `c` as movers.js hands it.
@@ -238,7 +240,16 @@ function readSoup(model) {
   const p = Float64Array.from([...c.s.pos, ...c.glow.pos]);
   return { bodies: [{ name: 'the hull', carrier: null, p, slot: Array(p.length / 9).fill('hull') }], poses: [{ label: 'at rest', place: (body, out) => { out.set(body.p); return out; }, key: () => '' }], empty: [] };
 }
-const read = (model) => (model.soup ? readSoup(model) : model.warship ? readWarship(model) : model.pieces ? readJointed(model) : readKit(model));
+/** Parts a drawing of its own stands (`stood`): none is told to hang from another, only that none is joined to nothing. */
+function readStood(model) {
+  const bodies = model.stood({ ...model.base }).map(({ name, p }, i) => ({ name: i ? `${name} (${i})` : name, i, carrier: null, p: Float64Array.from(p), slot: Array(p.length / 9).fill('hull') })), v = new THREE.Vector3();
+  const poses = sweep(model.travel ?? {}, { ...model.base }).map(({ label, values }) => {
+    let at = null; const stand = () => (at ??= model.stood(values).map((s) => s.at));
+    return { label, place(body, out) { const m = stand()[body.i]; for (let i = 0; i < body.p.length; i += 3) v.set(body.p[i], body.p[i + 1], body.p[i + 2]).applyMatrix4(m).toArray(out, i); return out; }, key: () => JSON.stringify(stand().map((m) => m.elements.map((e) => +e.toFixed(4)))) };
+  });
+  return { bodies, poses, empty: [] };
+}
+const read = (model) => (model.stood ? readStood(model) : model.soup ? readSoup(model) : model.warship ? readWarship(model) : model.pieces ? readJointed(model) : readKit(model));
 
 // ---------- triangles ----------
 

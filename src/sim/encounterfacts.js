@@ -178,6 +178,18 @@ const ENTRIES = {
     name: 'Barbshell', description: 'A shell creature clamped to a hulk or a big rock. Shut, its shell turns most of every hit. Come before it and it opens, glowing within, looses a fan of slow barbs and stays open a moment. If its rock breaks it drifts loose, still fighting.',
     tip: 'Hit it while it is open, kinetic best. A penetration missile\'s breach lets your fire through the closed shell, and flares set its barbs off.',
   },
+  striker: {
+    name: 'Striker', description: 'A Bloom flyer grown round one long gun. It stops well off, and a line of light runs from it to where you will be, with a ring where its shot will reach you. A second and a half later it fires, and the shot bursts as it passes you.',
+    tip: 'Get outside the ring: the line holds still just before it fires. Then it has some five seconds to wait, and it turns slowly. One shot in four is for your wing.',
+  },
+  gunner: {
+    name: 'Gunner', description: 'A Bloom flyer with three twin guns that fire in turn, so there is hardly a gap in it. Its lamps come up before it opens fire.',
+    tip: 'Its belly and its left side are bare: no gun of its reaches there. It cannot follow a fast turn. When it breaks off to fire into a shutter, that is your moment.',
+  },
+  shutter: {
+    name: 'Shutter', description: 'A Bloom flyer shut in three great plates that puts itself between you and its friends. What hits the plates charges it, and its eye glows brighter. Full, it comes at you, then opens and throws it all back. Leave it alone and its friends charge it: a gunner breaks off to fire into it.',
+    tip: 'Outfly it as it comes, or turn as it opens, and most of the throw misses. Shoot its eye while it is open, for double damage, or come round behind it, where it is always bare. Guns do little to its plates; missiles and other heavy weapons get through, but charge it faster. Kill whoever is charging it.',
+  },
   needlefin: {
     name: 'Needlefin', description: `Small, quick, silver-finned creatures that fly as one shoal of ${countWords(SHOAL_SIZE)}. The shoal circles you, bunches into a ball, then streams through you in a line: each fin that touches you nips and flies on.`,
     tip: 'The ball tightens and its fins glint together just before the run. Scatter or flak into the ball, or throw flares as they run: each flare meets and burns a fin.',

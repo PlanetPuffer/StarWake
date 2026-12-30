@@ -9,7 +9,8 @@ import { DT, controls } from './simkit.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { LANDINGS, wallAt } from '../src/gen/baseplan.js';
 import { drops, forceAt } from '../src/sim/baseattack.js';
-import { FLIERS_MOST, VEHICLES_MOST } from '../src/sim/basefight.js';
+import { VEHICLES_MOST } from '../src/sim/basedrops.js';
+import { FLIERS_MOST } from '../src/sim/basefight.js';
 import { LANDER_RADIUS } from '../src/gen/shipplan.js';
 import { landingWaves } from '../src/sim/dropships.js';
 
