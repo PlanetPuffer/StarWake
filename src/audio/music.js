@@ -16,6 +16,7 @@ export const KEYS = Object.freeze({
   corona: { root: 45, scale: PHRYGIAN },   // A phrygian: tense, near the star
   nebula: { root: 52, scale: DORIAN },     // E dorian: hazy
   wrecks: { root: 48, scale: MINOR },      // C minor
+  rogue: { root: 55, scale: DORIAN },      // G dorian: wide, a little sly
 });
 
 // Four-bar progressions as scale degrees (0 = the key's root chord).

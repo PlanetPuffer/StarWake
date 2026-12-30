@@ -1,9 +1,10 @@
-// A sector as plain data. The seed picks one of five environments; the
+// A sector as plain data. The seed picks one of five environments (a sixth, the rogues' space, is only ever asked for); the
 // environment's recipe decides the rock field, any wreck hulks, the planets and
 // star around it, the sky, and a nebula's fog and clouds.
 import { createRng } from '../core/rng.js';
 import { planField, FIELD_RADIUS } from './field.js';
 import { planHulks, hulkSpheres } from './hulks.js';
+import { planRogueSpace } from './roguespace.js';
 import { planSatellites } from './satellites.js';
 import { len, dot, dist, add, scale, normalize, unitVector, basis } from './geom.js';
 import { BIOMES, GAS, WILDS, groundPalettes } from './terrain.js';
@@ -12,8 +13,10 @@ export { FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R } from './field.js';
 
 /** In Tab+N order. */
 export const ENVIRONMENTS = ['belt', 'ringed', 'corona', 'nebula', 'wrecks'];
+/** The rogues' space (see roguespace.js): dealt by no seed, so it is none of ENVIRONMENTS. */
+export const ROGUE_SPACE = 'rogue';
 export const ENVIRONMENT_NAMES = {
-  belt: 'Asteroid belt', ringed: 'Ringed giant', corona: 'Star corona', nebula: 'Nebula', wrecks: 'Wreck field',
+  belt: 'Asteroid belt', ringed: 'Ringed giant', corona: 'Star corona', nebula: 'Nebula', wrecks: 'Wreck field', [ROGUE_SPACE]: 'Rogue space',
 };
 const WEIGHTS = { belt: 0.3, ringed: 0.175, corona: 0.175, nebula: 0.175, wrecks: 0.175 };
 
@@ -75,7 +78,7 @@ export const NEBULA_COLORS = [
 ];
 
 function checkEnvironment(env) {
-  if (!ENVIRONMENTS.includes(env)) throw new Error(`unknown environment '${env}'`);
+  if (env !== ROGUE_SPACE && !ENVIRONMENTS.includes(env)) throw new Error(`unknown environment '${env}'`);
 }
 
 /** The environment `seed` picks for its own sector. */
@@ -288,7 +291,12 @@ function descentPlanet(r, planets, star, field, arena) {
  * they are over a default one; their counts do not grow, so a larger sector's field is thinner and costs what a
  * default one does. The draws are the same, so a default sector is unchanged.
  */
-export function planSector(seed, environment = null, { descent = false, sector = 0, salvage = false, arena = ARENA_RADIUS, alien = false } = {}) {
+export function planSector(seed, environment = null, options = {}) {
+  if (environment === ROGUE_SPACE) return rogueSector(seed, options);
+  return dealtSector(seed, environment, options);
+}
+
+function dealtSector(seed, environment, { descent = false, sector = 0, salvage = false, arena = ARENA_RADIUS, alien = false }) {
   if (environment !== null) checkEnvironment(environment);
   const root = createRng(seed);
   const env = environment ?? environmentOf(seed);
@@ -330,6 +338,22 @@ export function planSector(seed, environment = null, { descent = false, sector =
   });
 
   return { seed, environment: env, arena, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds, satellites, descent: descentIndex };
+}
+
+/** Its sun, far off on the side the mockup's light comes from: it lights the wrecks and warms nobody. */
+const ROGUE_SUN = { radius: 300, pos: [5200, 3400, 2600], color: 0xfff1d6 };
+
+/**
+ * The rogues' space of `seed`: no rock and no derelict, but `litter` (see roguespace.js), whose loose pieces are its
+ * `asteroids`, each with what it is as `litter` (`{ kind, turn, size, half, tint }`). The world under it is part of its sky, so it has no planet.
+ */
+function rogueSector(seed, { arena = ARENA_RADIUS }) {
+  const root = createRng(seed), litter = planRogueSpace(root.fork('rogue space'), arena);
+  const asteroids = litter.ships.flatMap((ship) => ship.scrap.map(({ pos, radius, ...thing }) => ({ pos, radius, axis: [0, 1, 0], spin: 0, variant: null, litter: { ...thing, tint: ship.tint } })));
+  return {
+    seed, environment: ROGUE_SPACE, arena, shape: 'litter', material: 'metal', asteroids, wrecks: [], litter, planets: [], star: { ...ROGUE_SUN, pos: ROGUE_SUN.pos.slice() },
+    nebula: { colors: [0x14265c, 0x4a63b8], density: 0.6 }, fog: null, clouds: [], satellites: [], descent: null,
+  };
 }
 
 /** A sector's `plan` with only the rocks, derelicts and hulks `kept({ pos, radius })` keeps: a hulk goes whole. */

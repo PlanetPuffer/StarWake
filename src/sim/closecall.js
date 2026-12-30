@@ -9,6 +9,7 @@ import { Vector3 } from 'three';
 import { bodily, nearHull, riding, shipGap, shotRadius, solidContact } from './boss.js';
 import { rightOf } from './flight.js';
 import { arriving } from './hyperspace.js';
+import { solidGap } from './solids.js';
 
 /** What `s` is part of: a part on its mount is its host's. */
 const thingOf = (s) => (riding(s) ? s.mount.host : s);
@@ -104,7 +105,7 @@ export function createCloseCalls({ sim, player, obstacleGrid, params, ride, emit
     obstacleGrid.query(at, reach, near);
     for (const o of near) {
       if (!o.alive || (o.hp !== Infinity && !o.structure && o.radius < CLOSE.rock)) continue;
-      const gap = at.distanceTo(o.pos) - o.radius - own;
+      const gap = (o.box ? solidGap(o.box, at) : at.distanceTo(o.pos) - o.radius) - own;
       if (gap <= REACH) note(o.structure ?? o.whole ?? o, 'rock', gap, o, null);
     }
     for (const e of sim.enemies) if (e.alive && !e.hidden && !e.grounded && !arriving(e) && bodily(e)) watchShip(e, reach, sim.solidHulls.includes(thingOf(e)) ? 'hull' : 'ship');

@@ -4,6 +4,8 @@
 export function createSpatialGrid(cellSize) {
   const cells = new Map();
   const used = [];
+  const still = new Map(); // what never moves nor breaks (see fix): `[item, the last query that found it]` by cell
+  let asked = 0;
   const inv = 1 / cellSize;
   const key = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) | 0;
   /**
@@ -11,7 +13,7 @@ export function createSpatialGrid(cellSize) {
    * is looked for in `out` itself: a query finds a few things, and a set made for each costs more than the look.
    */
   function gather(ax, ay, az, bx, by, bz, out) {
-    if (used.length === 0) return out; // nothing is in it: over your base there is no rock, and a beam's box is a thousand cells
+    if (used.length === 0 && still.size === 0) return out; // nothing is in it: over your base there is no rock, and a beam's box is a thousand cells
     const from = out.length;
     const x0 = Math.floor(ax * inv), x1 = Math.floor(bx * inv);
     const y0 = Math.floor(ay * inv), y1 = Math.floor(by * inv);
@@ -21,6 +23,12 @@ export function createSpatialGrid(cellSize) {
       if (!arr) continue;
       for (let i = 0; i < arr.length; i++) if (out.indexOf(arr[i], from) < 0) out.push(arr[i]);
     }
+    if (still.size === 0) return out;
+    asked++;
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+      const arr = still.get(key(x, y, z));
+      if (arr) for (const held of arr) if (held.found !== asked) { held.found = asked; out.push(held.item); }
+    }
     return out;
   }
 
@@ -28,6 +36,16 @@ export function createSpatialGrid(cellSize) {
     clear() {
       for (const arr of used) arr.length = 0;
       used.length = 0;
+    },
+    /** `item` in it for good, whatever is cleared: for what neither moves nor breaks, some thousands of them. */
+    fix(item, pos, radius) {
+      const held = { item, found: 0 };
+      for (let x = Math.floor((pos.x - radius) * inv); x <= Math.floor((pos.x + radius) * inv); x++) for (let y = Math.floor((pos.y - radius) * inv); y <= Math.floor((pos.y + radius) * inv); y++) for (let z = Math.floor((pos.z - radius) * inv); z <= Math.floor((pos.z + radius) * inv); z++) {
+        const k = key(x, y, z);
+        if (!still.has(k)) still.set(k, []);
+        const arr = still.get(k);
+        if (!arr.includes(held)) arr.push(held);
+      }
     },
     insert(item, pos, radius) {
       const x0 = Math.floor((pos.x - radius) * inv), x1 = Math.floor((pos.x + radius) * inv);
