@@ -23,7 +23,7 @@ function falling(land, hits, from, speed = 210) {
   };
 }
 /** What the ground does as a pod lands at `p`: the flash, earth thrown up and out, a wall of dust. */
-const impact = (t, p, big = 1) => [[t, { do: 'explosion', at: add(p, [0, 4, 0]), size: 6 * big }], [t + 0.05, { do: 'debris', at: add(p, [0, 5, 0]), size: 16 * big }], [t + 0.1, { do: 'explosion', at: add(p, [6, 7, -4]), size: 4 * big }],
+export const impact = (t, p, big = 1) => [[t, { do: 'explosion', at: add(p, [0, 4, 0]), size: 6 * big }], [t + 0.05, { do: 'debris', at: add(p, [0, 5, 0]), size: 16 * big }], [t + 0.1, { do: 'explosion', at: add(p, [6, 7, -4]), size: 4 * big }],
   ...Array.from({ length: 26 }, (_, i) => { const a = i * 0.2417 * 2 * Math.PI, r = 9 + 6 * rnd(i); return [t + 0.02 + 0.012 * i, { do: 'billow', at: add(p, [Math.cos(a) * r, 3 + 3 * rnd(i + 3), Math.sin(a) * r]), way: [Math.cos(a) * 22, 5 + 8 * rnd(i + 7), Math.sin(a) * 22], size: 11 * big, life: 2.6 }]; })];
 /** A walker on the ground, `far` along the straight line from `a` to `b`, its feet going by how far it has come. */
 const walking = (model, a, b, far, stride, more = {}) => { const way = less(b, a), L = len(way), p = mix(a, b, far / L), e = 5, tilt = Math.atan2(G(p[0] + (way[0] / L) * e, p[2] + (way[2] / L) * e) - G(p[0] - (way[0] / L) * e, p[2] - (way[2] / L) * e), 2 * e); return { model, at: on(p[0], p[2], more.up ?? 0), yaw: Math.atan2(-way[0], -way[2]), pitch: tilt + (more.pitch ?? 0), roll: more.roll ?? 0, state: { step: Math.floor((far / stride) * STEPS + 1e6 * STEPS) % STEPS } }; };

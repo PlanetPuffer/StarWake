@@ -4,6 +4,10 @@ Mockups only: nothing here is in the game. The Bloom's creatures are an old ship
 bone grown over a machine, whose joints, pistons and engines show at the seams.
 
 - **The latest round is in `FLYERS.md`: the flyers at half the size, and the basic soldier, the bell, in three ways of standing.**
+- **How the pods arrive, a rough round:** the Bloom's cruiser, the Crescent, carries eight on the inner shoulders of its horns (`crescent-sheet.js`, `crescent-sheet.jpg`: seated, or hung in its open middle, which stands in
+  the way of its beams and of what it hauls). The film is in three parts, for a round has one place: `crescent-space.js`, `crescent-ground.js`, `crescent-front.js`, each with `npm run round -- <it> <out> --film`, joined
+  with ffmpeg's concat, then `crescent-sound.mjs <joined.mp4> <out.mp4>`. `crescent-pods.js` holds the seats, the letting go, the planet and the ship as the ground sees it.
+  The ship is the game's own model with nothing changed: the seats are stood on it. A pod is 38 long and 28 wide, the ship 361 long, its gate 42 across.
 - `trooper-sheet.jpg`, `-1-2`, `-3-4`: the round before, the common soldier in four takes; the owner took the second, the bell, with changes. Their sources are in commit e71d748b4 (`troopers.js`).
   Watch for in any redraw: a hook curled up ahead reads as a rhino from the air, two blades over the hood as ears, a mouth with lips as a snout, a round dome on four corner legs as a tortoise.
 - `shell-pods.js`, `sound.mjs`: the first film, the pods at Cairn, which the owner took ("Yes pods is good").
