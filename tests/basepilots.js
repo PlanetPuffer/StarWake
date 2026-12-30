@@ -7,7 +7,8 @@ import { LEVEL, POST_FLOOR, POST_STRIP, onPost, outpostAt } from '../src/gen/bas
 import { QUARRY_ROLES, leadTarget, sideQuarry, targetable } from '../src/sim/ai.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { breaks, drawPosts, forceAt, guardOf } from '../src/sim/baseattack.js';
-import { forwardOf } from '../src/sim/flight.js';
+import { shipHit } from '../src/sim/boss.js';
+import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { GLIDE_TIME } from '../src/sim/dropships.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
@@ -123,7 +124,7 @@ export function defender({ wander, lag, cone, reach }, seed, stays = false, { gu
 }
 
 /** In space: what they go for first, as WANT; the cruiser's gun once its lane is lit, whose six seconds they are told of; and how they pass its hull. */
-const WANT_UP = Object.freeze({ charging: 0.25, dropship: 0.5, gun: 0.8, cruiser: 1.1, near: 1.2, flier: 4 }), SHIP = { from: 480, off: 230, most: 2.5 };
+const WANT_UP = Object.freeze({ charging: 0.25, dropship: 0.5, gun: 0.8, cruiser: 1.1, near: 1.2, flier: 4 }), SHIP = { from: 480, off: 230, most: 2.5 }, HULL = { clear: 45, look: 1.6, off: 2 };
 const HIGH_UP = 700; // units over the way down: where one who is out of it all is kept
 const AIR_OVER = 90; // units over the planet's surface they turn up at, and higher where a dive lets them through to the ground
 const DOWN = 260;    // …and with a foe lower than this over it they dive at it from above and climb out again, as at what is on the ground
@@ -140,10 +141,10 @@ export function skyDefender({ wander, lag, cone, reach, only = false }, seed) {
     if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && (!only || e.mount?.host === c) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
     let d = Infinity;
     if (foe) {
-      const low = foe.flight.position.distanceTo(middle) < PLANET.radius + DOWN, pass = foe.mount ? SHIP : low ? GROUND : AIR;
+      const low = foe.flight.position.distanceTo(middle) < PLANET.radius + DOWN, onShip = foe.mount || foe.seatedOn, pass = onShip ? SHIP : low ? GROUND : AIR;
       d = dist(foe);
       if (d < pass.off * (reach < 450 ? SHORT : 1) && rel.copy(foe.flight.position).sub(f.position).normalize().dot(f.velocity) - rel.dot(foe.flight.velocity) > CLOSING) {
-        if (!away) out.copy(f.velocity).normalize().addScaledVector(square.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)), foe.mount ? 1.3 : 0.7).normalize();
+        if (!away) out.copy(f.velocity).normalize().addScaledVector(square.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)), onShip ? 1.3 : 0.7).normalize();
         away ||= pass.most;
         if (low) out.copy(f.position).sub(middle).normalize().addScaledVector(square.copy(f.velocity).normalize(), 0.6).normalize();
       }
@@ -158,6 +159,11 @@ export function skyDefender({ wander, lag, cone, reach, only = false }, seed) {
       want.sub(f.position).normalize();
       circled = !away && d < CIRCLE.within && forwardOf(f.quaternion, nose).angleTo(want) > CIRCLE.off * DEG ? circled + DT : 0;
     } else want.copy(fight.way).multiplyScalar(300).sub(f.position).normalize();
+    // The Crescent stands across their way as no navy's cruiser does, and what they go for is on it: they turn off it in time, as in its own fights (tools/crescentfight.mjs clearOf).
+    if (c?.laden && c.alive && shipHit(c, f.position, rel.copy(f.position).addScaledVector(f.velocity, HULL.look), HULL.clear, 1) !== null) {
+      away = HULL.off;
+      out.copy(f.position).sub(c.flight.position).normalize().addScaledVector(rightOf(f.quaternion, square), 0.8).normalize();
+    }
     if (away) want.copy(out);
     if (jink <= -HOLDS && p.dmg.shield <= 0 && t - sim.hurtYou.at < STRUCK) {
       const by = sim.enemies.find((e) => e.id === sim.hurtYou.by);

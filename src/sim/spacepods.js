@@ -22,7 +22,7 @@ export const POD_BIG = 2;
 export const POD_BEGUN = Object.freeze([0.2, 0.42]);
 /**
  * One let go of its seat: lit for `lit` s before; pushed off along its own length by `push` units in `pushes` s and out past the ship's bow by `ahead`, and `beside` it on the side it goes down by, in `clears`, or it would fall through a horn; turned over with its foot the way it goes in `turns`; `held` s after it falls, at `pace` u/s, gained in `gains` s. The ship lets
- * them go so many s `apart`, from alternate horns, between so many units of the way down (`within`: right over it they would fall back through it) and not as it charges; with less than `half` its hull left one every `rush` s, whether they are due or not.
+ * them go so many s `apart`, from alternate horns, between so many units of the way down (`within`: right over it they would fall back through it) and not as it charges; with less than `half` its hull left one every `rush` s, whether they are due or not and however far off it still is.
  */
 export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: 2.4, turns: 1.9, pace: 72, gains: 3, within: Object.freeze([250, 1000]), apart: Object.freeze([1.4, 2.6]), half: 0.5, rush: 4 });
 const TELLS = 60;   // units: no two of a wave set out nearer to each other
@@ -103,7 +103,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     wait -= dt;
     const off = host.flight.position.length(), due = s.left > 0 && (owed > 0 || s.rushed);
     s.goes = due || lit;
-    if (!due || lit || wait > 0 || arriving(host) || host.charge.phase !== null || off < LET_GO.within[0] || off > LET_GO.within[1]) return;
+    if (!due || lit || wait > 0 || arriving(host) || host.charge.phase !== null || off < LET_GO.within[0] || (off > LET_GO.within[1] && !s.rushed)) return;
     const k = next();
     Object.assign(k, { phase: 'lights', t: 0 });
     horn = POD_LIES[k.seat].horn;
