@@ -2333,6 +2333,7 @@ it), and add new deferred findings here in the PR that defers them.
 - Your satellite's great gun over the ground says `A VEHICLE` of a soldier too: words for the PR `bloom-comes`.
 - `POD DOWN` (you shot one) and `A POD GOT DOWN TO CAIRN` (one is through) are near each other in the comms: look at them with the rest of the words.
 - Sector 12 is still a little easy against the Bloom's raid: tune it when the attack goes into runs (`bloom-comes`).
+- The first pulse gun at sector 5 wins 76% of the Bloom's raid against 85% of a navy's (all eleven ships, 264 fights): mostly the Mattock, 11 of 24 against 20, which dies in about half. Tune with sector 12 (`bloom-comes`).
 
 ## Bloom flyers (#722)
 

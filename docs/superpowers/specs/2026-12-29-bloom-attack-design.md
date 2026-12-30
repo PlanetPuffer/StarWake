@@ -298,7 +298,9 @@ Its own flyers over the ground, the raid in space (`sim/spacepods.js`), both tun
 
 Sector 12 is still a little easy: it is tuned when the attack goes into runs (`bloom-comes`).
 
-**The first guns, by ship** (good hands, sector 5, all eleven ships, 8 fights each): 80% against the Bloom, 84% against a navy. Pulse does worst of the three against it, 73% against a navy's 86; scatter 81 against 82, rail 86 against 83.
+**The first guns, by ship** (good hands, sector 5, all eleven ships, 8 fights each): 80% against the Bloom, 84% against a navy. Pulse does worst of the three against it; scatter 81 against 82, rail 86 against 83.
+The pulse gun measured longer (level 1, all eleven ships, seeds 1 to 24): 201 of 264 won (76%) against the Bloom, 225 of 264 (85%) against a navy. Most of the difference is the Mattock (11 of 24 against 20), which dies in about half
+its fights with the Bloom. To be tuned with sector 12 in `bloom-comes`.
 
 **In space, beside a navy's** (usual base, sectors 5 / 8 / 12, 24 fights each; `basefight.mjs --kind space`; won, and in how long)
 
