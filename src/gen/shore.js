@@ -21,7 +21,12 @@ const ROWS = [['half', 'whole', 'ribs', 'whole', 'half', 'ribs', 'whole', 'half'
 const SEEN = [-3900, 3300];
 const SUNK = 7; // a hull lies this deep in the sand
 const TRIES = 40;
-const CAMP = Object.freeze({ radius: 152, within: 1340, off: 600, apart: 130 }); // a bare place for a site: its room, how far off the middle at most and at least, and how far from the next
+const BEFORE_YARD = 330; // an old wreck inland lies so far to a side of a yard
+const YARD = Object.freeze({ radius: 100, before: 150, apart: 620, within: HALF - 420 }); // a yard's bare sand: its room, how far inland of the bow its middle is, how far from the next yard's, and how far along the bay at most
+/** A yard's mounts stand so high over the hull's back, clear of what is solid of it. */
+export const MOUNT = 10;
+/** How waves come in along the row: so far inland of the water's edge over the hulls' backs, and so far out over the water; how high; and from how far along. */
+const LANES = Object.freeze({ backs: -540, water: 290, over: 45, sea: 120, from: 1850, every: 150 });
 
 const V = (a) => new Vector3(...a);
 
@@ -122,16 +127,17 @@ function layRow(r, { edge, land }) {
   return out;
 }
 
-/** Three older wrecks inland, behind the huts. */
-function layInland(r, { edge, land }, row) {
+/** Three older wrecks inland, behind the huts, none before a yard. */
+function layInland(r, { edge, land }, row, yards) {
   const lies = row[0].foot[2], paints = Object.values(PAINTS);
   return [['whole', 540], ['ribs', -430], ['half', -1430]].map(([name, off]) => {
-    const z = lies + off + r.range(-90, 90);
+    let z = 0, tries = 0;
+    do z = lies + off + r.range(-90, 90) * (1 + tries / 4); while (yards.some((y) => Math.abs(y.at[2] - z) < BEFORE_YARD) && ++tries < 20);
     return aground(land, name, edge(z) - r.range(1130, 1230), z, r.range(0.6, 1.2), r.range(0.78, 0.86), r.range(-0.04, 0.04), r.pick(paints));
   });
 }
 
-/** Where the solids of what is given stand, in cells CELL wide (see planShore's `tops` and `open`). */
+/** Where the solids of what is given stand, in cells CELL wide. */
 const CELL = 25, CELLS = Math.ceil((2 * (HALF + 600)) / CELL);
 function createPlot() {
   const tops = new Float32Array(CELLS * CELLS).fill(-Infinity), cell = (v) => Math.floor(v / CELL + CELLS / 2);
@@ -155,20 +161,10 @@ function createPlot() {
 /** What is solid of a `name` standing so. */
 const solidOf = (name, at, turn, size) => (STANDING[name] ?? []).map(([a, b, c, radius]) => ({ pos: new Vector3(a, b, c).multiplyScalar(UNIT * size).applyQuaternion(turn).add(V(at)).toArray(), radius: radius * UNIT * size }));
 
-/** Two places of level sand, or one where there is no room between the hulls, kept bare for what is to be shot at (sites.js PAD_RADIUS and its rim). */
-function layCamps(r, { edge, land }, plot) {
-  const camps = [];
-  for (let i = 0; i < 400 && camps.length < 2; i++) {
-    const z = r.range(-1250, 1250), x = edge(z) - r.range(260, 960), off = Math.hypot(x, z);
-    if (off < CAMP.within && off > CAMP.off && plot.free(x, z, CAMP.radius) && camps.every((c) => Math.hypot(x - c.at[0], z - c.at[2]) > 2 * CAMP.radius + CAMP.apart)) camps.push({ at: [x, land(x, z), z], radius: CAMP.radius });
-  }
-  return camps;
-}
-
 /** Everything that stands about the hulls: `things` ([{ name, pos, turn, size, tint, spheres }]), `lines` (chains, [from, to, sag, size]) and `smokes` ([x, y, z, size]), from `r`. */
-function layThings(r, { edge, land, slag }, hulls, { yards, camps, plot }, through) {
+function layThings(r, { edge, land, slag }, hulls, { yards, plot }, through) {
   const things = [], lines = [], smokes = [];
-  const bare = [...yards, ...camps], inYard = (x, z, room) => bare.some((y) => Math.hypot(x - y.at[0], z - y.at[2]) < y.radius + room);
+  const inYard = (x, z, room) => yards.some((y) => Math.hypot(x - y.at[0], z - y.at[2]) < y.radius + room);
   const nearStart = (x, z, room) => Math.hypot(x, z) < START_OPEN + room, onSlag = (x, z, room) => slag.some((s) => Math.hypot(x - s[0], z - s[1]) < s[2] + room);
   /** One of `name` stands at (x, y, z), turned; solid as STANDING has it, or by `spheres`. */
   const stand = (name, [x, y, z], turn, size, tint, own = null) => {
@@ -304,25 +300,50 @@ function layThings(r, { edge, land, slag }, hulls, { yards, camps, plot }, throu
 /** Whether (x, z) lies under or hard by a hull of `row`. */
 const hullNear = (row, x, z) => row.some((h) => { const p = new Vector3(x - h.foot[0], 0, z - h.foot[2]).applyQuaternion(new Quaternion(...h.turn).invert()); return Math.abs(p.x) < 125 * h.size && Math.abs(p.z) < 470 * h.size; });
 
-/** Places on the back of whole hull `h` where a gun can stand: `{ pos, up }`, clear of its towers. */
-const backOf = (h) => [-0.31, -0.25, -0.055, 0.38].map((z) => ({ pos: onto(h, onHull(HULLS.whole, 0, z).map((v) => v * HULLS.whole.unit)).toArray(), up: new Vector3(0, 1, 0).applyQuaternion(new Quaternion(...h.turn)).toArray() }));
-/** The yards: up to three whole hulls of the row, well apart, each with places for guns along its back (`seats`) and level ground kept bare inland of its bow (`at`, `radius`). */
-function layYards(row, { edge, land }) {
-  const out = [];
-  for (const h of row.filter((o) => o.name === 'whole' && Math.abs(o.foot[2]) < HALF - 420).sort((a, b) => Math.abs(a.foot[2]) - Math.abs(b.foot[2]))) {
-    if (out.length === 3 || out.some((y) => Math.abs(y.at[2] - h.foot[2]) < 620)) continue;
-    const z = h.foot[2], x = edge(z) - 965;
-    out.push({ hull: row.indexOf(h), at: [x, land(x, z), z], radius: 105, seats: backOf(h) });
+/** Along whole hull `h`, where on its back a gun can stand clear of its towers: amidships, then over its reactor, by the stern, and at the bow. */
+const SEATS = [-0.055, -0.25, 0.38, -0.31];
+/** From the seat at `z` along whole hull `h` over her shoulder on side `s`, on her skin, and free down her side from where that is steep. */
+const hangOf = (h, z, s) => {
+  const skin = Array.from({ length: 13 }, (_, i) => (1.28 * i) / 12).map((a) => onto(h, onHull(HULLS.whole, s * a, z).map((v, k) => v * HULLS.whole.unit * (k === 2 ? 1 : 1.022))).toArray()), [x, y, w] = skin.at(-1);
+  return [...skin, [x, y - 16, w]];
+};
+/**
+ * Places on the back of whole hull `h` where a gun can stand on a mount, `{ pos, up, turn, hang }`: `pos` on its skin, `turn` the hull's own
+ * way, `hang` how the chain lies that a gun shot off its mount hangs by: over her shoulder, on her skin, and down at the end.
+ */
+const backOf = (h) => SEATS.map((z, i) => ({ pos: onto(h, onHull(HULLS.whole, 0, z).map((v) => v * HULLS.whole.unit)).toArray(), up: new Vector3(0, 1, 0).applyQuaternion(new Quaternion(...h.turn)).toArray(), turn: h.turn, hang: hangOf(h, z, i % 2 ? -1 : 1) }));
+/**
+ * The yards: up to three whole hulls of the row, well apart, each with places for guns along its back (`seats`), the reactor that feeds
+ * them on level sand kept bare inland of its bow (`at`, `radius`, `bow` where its cable goes up), and the `navy` the guns were taken from.
+ */
+function layYards(r, row, { land }) {
+  const out = [], first = r.int(0, 1);
+  for (const h of row.filter((o) => o.name === 'whole' && Math.abs(o.foot[2]) < YARD.within).sort((a, b) => Math.abs(a.foot[2]) - Math.abs(b.foot[2]))) {
+    if (out.length === 3 || out.some((y) => Math.abs(y.at[2] - h.foot[2]) < YARD.apart)) continue;
+    const bow = onto(h, [0, 88, -438]), x = bow.x - YARD.before, z = bow.z;
+    out.push({ hull: row.indexOf(h), at: [x, land(x, z), z], radius: YARD.radius, seats: backOf(h), bow: bow.toArray(), navy: ['compact', 'hegemony'][(first + out.length) % 2] });
   }
   return out;
 }
-/** Where a wave comes from: both ends of the row, over the sand and over the water, and the mouths of the hulls that lie open; `{ from, pos, way }`, the way unit and level. */
-function layComes(row, { edge, land }) {
-  const out = [], nave = row[0], way = new Vector3(0, 0, 1).applyQuaternion(new Quaternion(...nave.turn)).setY(0).normalize();
+/** What the rogues built at the `yards`, among `things` and `lines`: a mount under each gun, and the cable from the reactor to the nearest of them and on to the others. */
+function layMounts(yards, { things, lines }) {
+  for (const { seats, at, bow } of yards) {
+    for (const { pos, turn } of seats) things.push({ name: 'gunmount', pos, turn, size: 1, tint: YELLOW, spheres: [] });
+    const along = [...seats].sort((a, b) => a.pos[0] - b.pos[0]).map(({ pos: [x, y, z] }) => [x, y + 5, z]);
+    [[at[0], at[1] + 16, at[2]], bow, ...along].forEach((to, i, all) => { if (i) lines.push([all[i - 1], to, i === 1 ? 18 : 2, 1, 'cable']); });
+  }
+}
+/**
+ * The ways waves come in by, `{ from, way }`, `way` points one after another: along the row from its two ends, over the hulls' backs (as high as
+ * what stands there, by `top(x, z)`, asks) and over the water, and from inside the open hull out at either mouth.
+ */
+function layComes(row, { edge, land }, top) {
+  const out = [], nave = row[0], n = Math.ceil((2 * LANES.from) / LANES.every);
   for (const s of [1, -1]) {
-    for (const [off, up] of [[-560, 310], [300, 120]]) { const z = s * 1800, x = edge(z) + off; out.push({ from: s > 0 ? 'north' : 'south', pos: [x, Math.max(0, land(x, z)) + up, z], way: [0, 0, -s] }); }
-    const p = onto(nave, [0, 92, s * 0.52 * 880]);
-    out.push({ from: 'hull', pos: p.toArray(), way: way.clone().multiplyScalar(s).toArray() });
+    const from = s > 0 ? 'north' : 'south', line = (off, up) => Array.from({ length: n + 1 }, (_, i) => { const z = s * (LANES.from - (2 * LANES.from * i) / n), x = edge(z) + off; return [x, up(x, z), z]; });
+    const high = (x, z) => { let most = land(x, z); for (let d = -LANES.every; d <= LANES.every; d += CELL) for (const e of [-CELL, 0, CELL]) most = Math.max(most, top(x + e, z + d)); return most + LANES.over; };
+    out.push({ from, way: line(LANES.backs, high) }, { from, way: line(LANES.water, () => LANES.sea) });
+    out.push({ from: 'hull', way: [0, 0.3, 0.49].map((z) => onto(nave, [0, 92, s * z * 880]).toArray()) });
   }
   return out;
 }
@@ -346,13 +367,12 @@ function gapOf(a, b) {
   return least;
 }
 /** What is wrong with a layout: nothing, if it may be flown. */
-export function shoreFaults({ hulls, yards, camps }) {
+export function shoreFaults({ hulls, yards }) {
   const out = [], row = hulls.filter((h) => !h.inland && h.spheres.length).sort((a, b) => a.foot[2] - b.foot[2]);
   for (let i = 1; i < row.length; i++) if (gapOf(row[i - 1], row[i]) < HULLS_APART) out.push(`two hulls lie too close at ${Math.round(row[i].foot[2])}`);
   for (const h of hulls) if (h.spheres.some(({ pos: [x, , z], radius }) => Math.hypot(x, z) - radius < START_OPEN)) out.push('a hull lies where you come in');
   for (const h of hulls.filter((o) => o.inland)) for (const o of row) if (h.spheres.length && gapOf(h, o) < 60) out.push('an old wreck lies in the row');
   if (yards.length < 2) out.push('fewer than two yards');
-  if (!camps.length) out.push('no bare place for a site');
   for (const h of hulls.filter((o) => o.inland)) for (const y of yards) if (h.spheres.some(({ pos: [x, , z], radius }) => Math.hypot(x - y.at[0], z - y.at[2]) - radius < y.radius)) out.push('an old wreck lies in a yard');
   return out;
 }
@@ -361,29 +381,22 @@ export function shoreFaults({ hulls, yards, camps }) {
  * The shore of `seed`: `land(x, z)` its ground's height and `edge(z)` where the water begins; `hulls`, the row (the first the open
  * one, `through` the way through it, its two ends) and the old wrecks behind (`inland`), each a piece as the space's are (roguespace.js
  * `piece`) with its `tint`; `things`, `lines`, `smokes` and `slag` what else stands there (see layThings); `yards` and `comes`, for the
- * fights: where guns are to stand and where waves are to come from; `tops()` gives how high what is solid stands at a place, and `open(x, z, radius)` whether nothing does so near.
+ * fights (sim/yards.js, sim/shorewaves.js): where the reactors and the guns stand, and by what ways waves come.
  */
 export function planShore(seed) {
   const r = createRng(seed).fork('shore');
   for (let n = 0; n < TRIES; n++) {
-    const t = r.fork(`try ${n}`), ground = layLand(t), row = layRow(t.fork('row'), ground), old = layInland(t.fork('inland'), ground, row).map((h) => ({ ...h, inland: true }));
-    const hulls = [...row, ...old], yards = layYards(row, ground);
+    const t = r.fork(`try ${n}`), ground = layLand(t), row = layRow(t.fork('row'), ground), yards = layYards(t.fork('yards'), row, ground), old = layInland(t.fork('inland'), ground, row, yards).map((h) => ({ ...h, inland: true }));
+    const hulls = [...row, ...old];
     const plot = createPlot();
     for (const h of hulls) plot.stand(h.spheres);
-    const camps = layCamps(t.fork('camps'), ground, plot);
-    if (shoreFaults({ hulls, yards, camps }).length) continue;
+    if (shoreFaults({ hulls, yards }).length) continue;
     const nave = row[0], through = [-0.52, 0.5].map((z) => onto(nave, [0, 92, z * 880]).toArray());
-    const stood = layThings(t.fork('things'), ground, hulls, { yards, camps, plot }, through);
+    const stood = layThings(t.fork('things'), ground, hulls, { yards, plot }, through);
+    layMounts(yards, stood);
     return {
-      seed, hulls, ...stood, ...ground, yards, camps, comes: layComes(row, ground), tops: plot.tops, open: plot.free, tries: n + 1, through,
+      seed, hulls, ...stood, ...ground, yards, comes: layComes(row, ground, plot.tops()), tries: n + 1, through,
     };
   }
   throw new Error(`no shore for seed ${seed}`);
-}
-
-/** `terrain` as whoever lays out sites is to see it (sites.js `planSites`): nothing is built on what stands on `shore` (`open`), and it stops a shot as a hill does. */
-export function asSited(terrain, shore) {
-  const top = shore.tops(), over = (at) => (x, z) => Math.max(at(x, z), top(x, z));
-  const soft = shore.things.filter((t) => !t.spheres.length && t.pos[1] - terrain.heightAt(t.pos[0], t.pos[2]) < 5); // a sheet, a line of washing, a lamp: nothing meets one, but none is to stand on a pad
-  return { ...terrain, heightAt: over(terrain.heightAt), surfaceAt: over(terrain.surfaceAt), open: (x, z, radius) => soft.every((t) => Math.hypot(t.pos[0] - x, t.pos[2] - z) > radius + 16) && shore.open(x, z, radius) };
 }

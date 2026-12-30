@@ -119,6 +119,34 @@ const WORKS = {
   },
 };
 
+// ---- the yards ---- (sim/yards.js: what the rogues built there, and what is left of it)
+/** A gun as it hangs, muzzles down, from (x, y): a house torn open, two barrels, one of them bent. */
+const wreckedGun = (k, x, y) => k.turned(([a, b, c]) => { const t = 0.35; return [x + a * Math.cos(t) - b * Math.sin(t), y + a * Math.sin(t) + b * Math.cos(t), c]; }, () => {
+  box(k, [1.5, 1.7, 2.1], [0, -0.9, 0], 'accent', { cut: 0.2 }); box(k, [1.1, 0.5, 2.3], [0.1, -0.35, 0], 'dark', { cut: 0.1 }); box(k, [0.4, 1.1, 1.2], [0.72, -1, 0.1], 'soot', { cut: 0.08, rot: [0, 0, 0.2] });
+  up(k, 0, 0, [[-0.1, 0.9, 'dark'], [0.12, 0.9, 'dark'], [0.12, 0.3, 'dark'], [0.4, 0.2, 'metal'], [0.4, 0.01, 'metal']], 10);
+  pipe(k, [[0.1, -1.6, -0.5], [0.2, -4, -0.55]], 0.19, 'dark'); pipe(k, [[0.1, -1.6, 0.5], [0.15, -3, 0.5], [0.75, -4, 0.7]], 0.19, 'dark');
+});
+const YARDS = {
+  /** What a gun stands on, on a hull's back: a ring of plate on six legs of girder, welded down. Its top is 2 high (gen/shore.js MOUNT). */
+  gunmount(k) {
+    up(k, 0, 0, [[1.55, 0.6, 'dark'], [1.55, 2.5, 'dark'], [1.95, 2.55, 'accent'], [2, 2.45, 'metal'], [2, 0.01, 'metal']], 12);
+    up(k, 0, 0, [[-1, 1.2, 'dark'], [1.7, 0.95, 'iron']], 10);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.26, c = Math.cos(a), s = Math.sin(a); k.rod([c * 1.9, 1.7, s * 1.9], [c * 3.1, -1.1, s * 3.1], 0.2, { paint: 'iron', seg: 6 }); }
+  },
+  /** A length of the cable a yard's reactor feeds its guns by, as long as a chain's link lies apart. */
+  cable(k) { round(k, [[-0.84, 0.01, 'dark'], [-0.84, 0.26, 'dark'], [-0.12, 0.26, 'dark'], [-0.1, 0.34, 'iron'], [0.1, 0.34, 'iron'], [0.12, 0.26, 'dark'], [0.84, 0.26, 'dark'], [0.84, 0.01, 'dark']], 7); },
+  /** A gun shot off its mount as it hangs, from the end of its chain at the origin. */
+  hunggun(k) { wreckedGun(k, 0, 0); k.rod([0, 0.3, 0], [0, -0.5, 0], 0.16, { paint: 'iron', seg: 6 }); },
+  /** A yard's reactor once it has burst: its two ends apart on their sledge, the middle open and still hot. */
+  deadreactor(k) {
+    for (const s of [-1, 1]) { box(k, [8.6, 0.5, 0.62], [0, -0.1, s * 1.55], 'dark'); box(k, [0.7, 1.3, 0.5], [2.75, 0.6, s * 1.5], 'accent'); }
+    k.turned(([x, y, z]) => [z, y + 1.95, x], () => round(k, [[1.5, 0.01, 'fire'], [1.3, 1.1, 'soot'], [1.1, 1.72, 'soot'], [1.6, 1.78, 'body'], [2.9, 1.75, 'accent'], [3.45, 1.5, 'body'], [3.95, 0.95, 'body'], [4.1, 0.01, 'dark']], 12));
+    k.turned(([x, y, z]) => [-z * 0.92 - y * 0.35 - 0.6, y * 0.92 - z * 0.3 + 1.9, x], () => round(k, [[1.6, 0.01, 'fire'], [1.5, 1.2, 'soot'], [1.3, 1.7, 'soot'], [1.9, 1.76, 'body'], [2.9, 1.75, 'body'], [3.45, 1.5, 'accent'], [3.95, 0.95, 'body'], [4.1, 0.01, 'dark']], 12));
+    for (let i = 0; i < 5; i++) { const a = i * 1.25 + 0.4; k.rod([1.2, 1.95 + Math.cos(a) * 1.7, Math.sin(a) * 1.7], [-0.5 - 0.3 * i, 2.1 + Math.cos(a) * 2.5, Math.sin(a) * 2.6], 0.16, { paint: 'iron', seg: 6 }); }
+    box(k, [2.6, 0.4, 1.7], [-0.2, 0.15, 0.2], 'soot', { rot: [0, 0.4, 0.1] });
+  },
+};
+
 const of = (drawings, more) => Object.entries(drawings).map(([name, draw]) => [name, Object.freeze({ draw, unit: UNIT, paints: STEEL, skin: false, grain: 18, line: 0, ...more })]);
 /** Every kind by name, as LITTER's (litter.js); `walls`: its walls are washed, each in a colour of its own. */
-export const SHORE_KINDS = Object.freeze(Object.fromEntries([...of(HOUSES, { paints: WALLED, walls: true }), ...of(HUNG), ...of(WORKS, { paints: IRONWORK }), ...of({ boat: HUNG.boat }, { walls: true })]));
+export const SHORE_KINDS = Object.freeze(Object.fromEntries([...of(HOUSES, { paints: WALLED, walls: true }), ...of(HUNG), ...of({ ...WORKS, ...YARDS }, { paints: IRONWORK }), ...of({ boat: HUNG.boat }, { walls: true })]));

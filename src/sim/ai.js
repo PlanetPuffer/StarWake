@@ -551,6 +551,7 @@ export const ROLE_STATS = {
   // Ground targets never fly (the world sets them on the ground).
   airfield: { class: 'structure', big: true, hull: 320, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // (its fighters and the guns beside it are its attack: see airfield.js)
   generator: { class: 'structure', big: true, hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  reactor: { class: 'structure', big: true, hull: 440, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a yard's, which feeds the guns on a hull's back (its hull there: see yards.js)
   flak: FLAK_STATS,
   spitter: { ...FLAK_STATS, class: 'creature', creature: true },
   burner: { class: 'structure', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // its fire is landingforce.js's
@@ -1046,8 +1047,8 @@ export function target(sim) {
 
 /** What `attack` of a boss's (`ship`, or a part of one) is aimed at: the wingman it is for (see bossquarry.js), where they were last if they are gone, else the target as ever. */
 export const attackAim = (ship, sim, attack) => mateOf(ship, attack)?.flight ?? groundMark(ship, sim);
-/** What a ground gun is on: on your side the foe it is given (see baseguns.js), else the target as ever. */
-const groundMark = (ship, sim) => (ship.friendly && ship.grounded ? sideQuarry(ship, sim)?.flight : null) ?? target(sim);
+/** What a ground gun is on: on your side the foe it is given (see baseguns.js), a yard's the wingman it is given (yards.js), else the target as ever. */
+const groundMark = (ship, sim) => (ship.grounded && (ship.friendly || ship.field) ? sideQuarry(ship, sim)?.flight : null) ?? target(sim);
 /** The turn it reads its mark flying (see readTurn): yours; a wingman's it does not read. */
 export const attackTurn = (ship, sim, attack) => (mateOf(ship, attack) ? sim.zero : ship.ai.turn ?? sim.zero);
 
@@ -1284,7 +1285,7 @@ export const comesForYou = (ship, sim) => !ship.friendly && (!hunts(ship) || hos
  */
 export const visible = (sim, ship) => {
   const p = ship.flight.position;
-  if (veiled(sim, p, ship.friendly)) return false;
+  if (ship.field?.blind || veiled(sim, p, ship.friendly)) return false; // (blind: a yard's gun, a hull between it and everybody: yards.js)
   const w = sideQuarry(ship, sim);
   if (!w) return !waits(ship, sim) && comesForYou(ship, sim) && sim.player.alive && !sim.player.unseen;
   if (arriving(w)) return false;
@@ -2973,7 +2974,7 @@ const BEHAVIOURS = {
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   striker: (ship, sim, dt) => striker(ship, sim, dt, HELM, quarry(ship, sim)), gunner: (ship, sim, dt) => gunner(ship, sim, dt, HELM, quarry(ship, sim)), shutter: (ship, sim, dt) => shutter(ship, sim, dt, HELM, quarry(ship, sim)),
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
-  generator: () => HOLD, airfield: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD, fortfan: () => HOLD, fortgun: () => HOLD, fortcore: () => HOLD,
+  generator: () => HOLD, airfield: () => HOLD, reactor: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD, fortfan: () => HOLD, fortgun: () => HOLD, fortcore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
   rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),

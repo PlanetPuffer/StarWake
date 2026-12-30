@@ -25,12 +25,14 @@ whole. Each tool's own header says more.
   beside you from the first shot, against the same fights without him, for a change to his guns (10% at the most).
 - `node tests/tools/berth.mjs [--runs first,berth] [--hands average] [--most 14] [--seeds 1-12] [--warp 20] [--dock 60] [--each]`: what the story's fifth relic, the berth,
   which begins a run at sector 4, is worth against an ordinary run: sectors won, credits and mastery a run and an hour. For a change to it or to what a sector pays.
-- `node tests/tools/amongwrecks.mjs [--skies rogue,wrecks] [--seeds 6] [--sectors 4,9] [--seconds 60]`: how ships of both sides get about among the
+- `node tests/tools/amongwrecks.mjs [--skies rogue,wrecks,shore] [--seeds 6] [--sectors 4,9] [--seconds 60]`: how ships of both sides get about among the
   great pieces of the rogues' space, beside a wreck field: any that hangs or is inside one, crashes a minute, flights through a ring (see that file).
 - `npm run shot -- rogue-space --gpu --sheet [--seed N]`: the rogues' space (Tab+Home, `src/gen/roguespace.js`) from the seat, back along the lane, in a thick place, beside a wreck and from afar
   (`BARE=1`: without the HUD); `-- rogue-gangs`: its gangs at work, and one stirred. `npm run gpuframe -- --scenes rogueseat,roguethick,rogueafar`: its frame with a full wave, your squadron and their shots;
   `--nearing 800` on any scene: whether a thing is drawn another way, or comes in, as you near it. `node tests/tools/modelcheck.mjs litter`: its
   pieces (`src/gen/shipkit/litter.js`). `node tests/tools/jumpframes.mjs --rogue`: the jump into it, beside the same jumps without. In the console `starwake.rogueSpace(seed, changes)`.
+- `npm run shot -- shore-fights --gpu --sheet [--seed N] [--sector N]`: the fights on the Breaking Shore (`src/sim/yards.js`, `src/sim/shorewaves.js`): a yard from inland and from the sea, its reactor, a gun on her back, a wave on its way in, and the yard broken.
+  How hard they are: `surfacefight.mjs --biomes shore,desert`. How ships get about there: `amongwrecks.mjs --skies shore`.
 - `npm run shot -- rogue-shore --gpu --sheet [--seed N]`: the Breaking Shore (`src/gen/shore.js`) from over the row, against the sun, at and in the open hull, by the engines, from the sea and behind the row. `npm run gpuframe -- --scenes shoreabove,shorelow,shorehull`: its
   frame with a full wave and your squadron. `modelcheck.mjs shore`: what stands on it. `planetload.mjs ... --shore`: how long it loads. In the console `starwake.rogueSpace(seed, { leg: 'surface' })`.
 - `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--sky rogue] [--tail]`: how sectors go for a scripted pilot (won, died,
@@ -114,6 +116,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts|seen] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
+- `npm run film -- shore-fights <out folder> --sound --mb 11.3`: the fights on the Breaking Shore: in over the sea with a beacon wing, the guns on a hull's back, cover along her side, a reactor broken, her guns dying and hanging, rogues out of the open hull and you through it, the last wave and the last yard, 60 s.
 - `npm run film -- boss-touch <out folder> --sound --mb 12`: the Swarm's warship and its smaller drone cannon, from your seat and from outside, then the Storm Fort's last stage, its great strike twice, and its end, 59 s.
 - `npm run film -- cairn-roster <out folder> --sound --mb 11`: who comes with the dropships over Cairn: a raid, an assault and a siege with their escorts, one fought off, a Gunboat and a Missile frigate at their work, and the sky above, 55 s.
 - `npm run film -- bloom-pods <out folder> --sound --mb 11`: the Bloom's raid on Cairn: its lines of fire, a pod shot apart, one landing and opening, its pack at work, you strafing it, a missile, the last soldier, 56 s.
@@ -502,6 +505,11 @@ whole. Each tool's own header says more.
   Past twelve files `--slow` runs none and says so: the whole suite (`npm run test:queue -- --remote`, in the PR's checkout) is sooner done.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
+- `npm run bands -- [--branch <b>]`: the curve harness's band files (`tests/curve*.test.js`, `bloomspace`,
+  `territorywaves`, found by name; not the base, brood, front, ground or Switchblade bands) on GitHub for a pushed branch, in four sets of about the same time; at the end each set's passes and
+  failures and each failing test's assertion line (see `scripts/bands.mjs`). Many minutes: in the background.
+- `tests/waveweight.test.js`: what each role weighs in a wave (`WAVE_WEIGHT`) against its hull, shield and fire by
+  `curvekit.js`; it names a role twofold off. **For a new ship, before any band is balanced.**
 - `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's jobs (64 shards, 16 at a time, the longest
   first and the last the shortest; by `scripts/test-times.json`, and
   `scripts/test-runs.json`, the runs each sample asked then, by which a sample made larger since gets more shares), afresh from the results of
@@ -518,3 +526,5 @@ whole. Each tool's own header says more.
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
 - `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main
   in without the false clashes (see that file). `scripts/land.sh A B` needs none: it takes a whole stack in one run.
+- `scripts/lists.sh` (part of `land.sh` and `merge-pr.sh`): a list in `.gitattributes` with `merge=union`
+  (`docs/backlog.md`) merges with both sides' lines; a PR GitHub calls CONFLICTING over such a list alone still lands.

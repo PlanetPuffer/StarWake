@@ -210,6 +210,10 @@ const ENTRIES = {
     name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. In a city each one powers a shield dome nearby, which your fire cannot pass while it stands; out on the ground two or three stand round a shield network\'s dome as its relays, not required but marked while they power it, and a city may have relays on its roofs too.',
     tip: 'Energy for the shield, then explosives for the structure. A dome falls with the last of what powers it, or breaks for a while under heavy fire.',
   },
+  reactor: {
+    name: 'Yard reactor', description: 'The heart of a yard on the Breaking Shore: the reactor of the great ship behind it, dragged out over the sand before her bow and set running again. It feeds the guns the rogues have bolted along her back, stolen from either navy. It does not fight.',
+    tip: 'Shoot the drum with the light in it. Once it bursts, every gun on that hull goes dead. Come in from inland, along the sand or over her back from the sea; what a hull hides from a gun, the gun cannot shoot.',
+  },
   airfield: {
     name: 'Airfield', description: `A raised strip with three sheds and a control tower, one of the targets on some planets. Every dart, strafer and grazer you meet there comes off its strip, one after another, from a reserve of ${RESERVE.least} in sector ${AIRFIELDS_FROM} and one more each sector after, up to ${RESERVE.most}. The lamps over its sheds are the ships it has left. Hit it, or come within ${AIRFIELD.near}, and it sends up two groups at once. Its own guns stand along the strip, two at first and up to four later: flak batteries and pop-up guns, on you or one of your wing.`,
     tip: 'Hit it early and the ships still in its sheds go with it. Leave it and it runs dry, and then nothing else comes up but it is still a target. Those rolling down the strip are easy shots. Its guns cannot fire through its own sheds: come in low behind them, or shoot the guns off first.',
@@ -658,6 +662,7 @@ function foundOf(id, section) {
   if (id === 'fortcore') return { from: WALKER_FROM, places: ['Half of the cities, lava worlds and gas giants with no convoy, drifting high off to one side of the targets'] };
   if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some forest worlds with no convoy, walking its beat off to one side of the targets', 'At the head of their army in a battle on a planet\'s ground'] };
+  if (id === 'reactor') return { from: PLANET_FROM, places: ["The Breaking Shore, the rogues' planet: one before the bow of each yard"] };
   if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
   if (section === 'Ground') return groundPlaces(id);
   if (section === 'Ground war') return { from: frontFrom(WAR_UNITS[id][0]), places: ['A front line on a desert, forest, lava, icy or rocky world, for a Compact or Hegemony pilot, or one of no side who is hired; the map says which'] };

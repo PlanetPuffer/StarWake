@@ -112,6 +112,7 @@ test('the scoring events are known', () => {
     needlefin: 30,
     nose: 200,
     barge: 3000,
+    reactor: 600,
     rocketdrum: 150,
     catchbeam: 200,
     scrapbank: 120,

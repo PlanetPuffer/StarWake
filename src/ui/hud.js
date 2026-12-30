@@ -885,7 +885,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'OBJECTIVE UNFINISHED · CLIMB TO LEAVE ANYWAY';
       }
       if (sim.landing && !o.done) return LANDING_GOAL;
-      return o ? `TARGETS ${o.total - o.left}/${o.total} · ${alt}` : alt;
+      return o ? `${sim.yards ? 'YARDS' : 'TARGETS'} ${o.total - o.left}/${o.total} · ${alt}` : alt;
     }
     default: return '';
   }
