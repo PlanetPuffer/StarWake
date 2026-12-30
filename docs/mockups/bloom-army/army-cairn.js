@@ -4,7 +4,8 @@ import { MODELS as ALL } from '../../../scripts/studio/kitmodels.js';
 import { FLAK, G, GUN, GUNS, POSTS, SHELL, TOP, add, barrage, clamp, dust, ease, facing, lands, less, mix, muzzle, on, rnd, round, shaken, unit } from './field.js';
 import { MATE, battery, boom, breath, chase, fly, list, lit, placeIn, shotsAt, span, volley } from './flight.js';
 import { BELLS, SCALE, STRIDE } from './bells.js';
-import { AMBER, CROWD, HOT, PACE, SHOT, WEST, at, firesAt, mouth, shotLights, shotThing, trooper } from './bell-crowd.js';
+import { ACID } from './beast.js';
+import { CROWD, HOT, PACE, SHOT, WEST, at, firesAt, mouth, shotLights, shotThing, trooper } from './bell-crowd.js';
 import { SKY } from './sky.js';
 
 export const PICK = 'skirt';
@@ -30,7 +31,7 @@ function advance(id, { t0, long, who = CROWD, fires = 0, hits = {}, fallen = {},
   const treads = steps.flatMap((i) => { const c = who[i], beats = id === 'three' ? 3 : 2, per = (STRIDE[id] * SCALE[id] * c.big) / (PACE * c.pace * beats), out = []; for (let k = 0; k < 60; k++) { const s = (k + 1 - ((c.beat * beats) % 1)) * per - t0; if (s > 0 && s < Math.min(long, fallen[i] ?? 99)) { const [x, z] = at(c, s + t0); out.push([s, on(x - 1.5, z + (k % 2 ? 1.6 : -1.6))]); } } return out; });
   return {
     bolts, falls, treads,
-    events: [...bolts.flatMap(({ t, a, b, end }) => [[t, { do: 'flame', at: a, color: AMBER, size: 1.3, life: 0.13, light: 1.6 }], [end, { do: 'flame', at: b, color: AMBER, size: 2.6, life: 0.18 }]]), ...falls.flatMap(({ t, p }) => [[t, { do: 'explosion', at: p, size: 0.4 }], [t + 0.33, { do: 'billow', at: add(p, [0, -2.4, 1]), way: [0, 0.8, 0], size: 2.4, life: 0.8 }], [t + 0.75, { do: 'flame', at: p, color: 0xffb060, size: 5, life: 0.35, light: 2.2 }], [t + 0.75, { do: 'debris', at: p, size: 3 }]]), ...treads.map(([t, p]) => [t, { do: 'billow', at: add(p, [0, 0.2, 0]), way: [0.6, 1.0, 0], size: 1.2, life: 0.8 }])],
+    events: [...bolts.flatMap(({ t, a, b, end }) => [[t, { do: 'flame', at: a, color: ACID, size: 1.3, life: 0.13, light: 1.6 }], [end, { do: 'flame', at: b, color: ACID, size: 2.6, life: 0.18 }]]), ...falls.flatMap(({ t, p }) => [[t, { do: 'explosion', at: p, size: 0.4 }], [t + 0.33, { do: 'billow', at: add(p, [0, -2.4, 1]), way: [0, 0.8, 0], size: 2.4, life: 0.8 }], [t + 0.75, { do: 'flame', at: p, color: 0xffb060, size: 5, life: 0.35, light: 2.2 }], [t + 0.75, { do: 'debris', at: p, size: 3 }]]), ...treads.map(([t, p]) => [t, { do: 'billow', at: add(p, [0, 0.2, 0]), way: [0.6, 1.0, 0], size: 1.2, life: 0.8 }])],
     things: (t) => [...all.map(({ c, i, end, shots }) => trooper(id, c, t0 + t, { shots, hits: (hits[i] ?? []).map((h) => h + t0), end: end + t0, watch: watch(t, i), up })), ...bolts.flatMap(({ t: s, a, b }) => round(t, s, a, b, FAST, {}).map(({ at: p, way }) => shotThing(p, way)))],
     lights: (t) => [...bolts.flatMap(({ t: s, a, b }) => [...round(t, s, a, b, FAST, {}).flatMap(({ at: p, way }) => shotLights(p, way)), ...(t >= s && t < s + 0.1 ? [{ at: a, color: HOT, size: 5 }] : [])]), ...falls.flatMap(({ t: s, p }) => { const d = (t - s - 0.7) / 0.6; return d > 0 && d < 1 ? [{ at: p, color: HOT, size: 14 * (1 - d) }] : []; })],
   };

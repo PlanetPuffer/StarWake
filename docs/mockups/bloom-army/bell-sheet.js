@@ -2,7 +2,8 @@
 import { MODELS as ALL } from '../../../scripts/studio/kitmodels.js';
 import { FLAK, GUN, GUNS, add, less, on, rnd, unit } from './field.js';
 import { BELLS, IDS, SCALE } from './bells.js';
-import { AMBER, CROWD, HOT, SHOT, WEST, firesAt, mouth, shotLights, shotThing, trooper } from './bell-crowd.js';
+import { ACID } from './beast.js';
+import { CROWD, HOT, SHOT, WEST, firesAt, mouth, shotLights, shotThing, trooper } from './bell-crowd.js';
 
 const TANK = 'attacker hegemony tank', HIGH = 115, NAMES = { three: '1. On three legs', four: '2. On four legs', skirt: '3. On its own skirt (our pick)' };
 export const MODELS = [...BELLS, SHOT, ...ALL.filter((m) => [TANK, GUN, FLAK].includes(m.name))];
@@ -10,7 +11,7 @@ const SPOT = [150, 40], here = ([x, y, z]) => on(SPOT[0] + x, SPOT[1] + z, y), s
 const seen = (label, things, eye, look, more = {}) => ({ label, things, eye: here(eye), look: here(look), fov: 34, near: [SPOT, 26], ...more });
 const front = (id) => seen('', [trooper(id, stood(0, 0), 0, { stands: true })], [-13.2, 5.0, 6.6], [0, 2.9, 0], { fov: 32 });
 const behind = (id) => seen('Behind, from above', [trooper(id, stood(0, 0), 0)], [11.5, 10, 8.5], [0, 2.7, 0], { fov: 32 });
-const fires = (id) => { const c = stood(0, 0), a = mouth(id, c, 0), way = [-1, 0.03, 0]; return seen('Fires', [trooper(id, c, 0.02, { shots: [0] }), shotThing(add(a, way, 5), way)], [-9.5, 5, 12], [-2.6, 3, 0], { fov: 38, lights: [{ at: add(a, way, 0.2), color: HOT, size: 3 }, { at: add(a, way, 0.5), color: AMBER, size: 6 }, ...shotLights(add(a, way, 5), way)] }); };
+const fires = (id) => { const c = stood(0, 0), a = mouth(id, c, 0), way = [-1, 0.03, 0]; return seen('Fires', [trooper(id, c, 0.02, { shots: [0] }), shotThing(add(a, way, 5), way)], [-9.5, 5, 12], [-2.6, 3, 0], { fov: 38, lights: [{ at: add(a, way, 0.2), color: HOT, size: 3 }, { at: add(a, way, 0.5), color: ACID, size: 6 }, ...shotLights(add(a, way, 5), way)] }); };
 const falls = (id, t, label) => seen(label, [trooper(id, stood(0, 0), 1 + t, { end: 1 })], [-10, 6, 11.5], [-2, 2.2, 0], { fov: 38 });
 // Ten in a loose line over the unevenest of the plain, a tank among them.
 const TEN = Array.from({ length: 10 }, (_, i) => ({ x: 52 + 5 * (rnd(i * 3) - 0.5), z: -98 + 9.4 * i + 2 * (rnd(i + 5) - 0.5), turn: 0.2 * (rnd(i + 9) - 0.5), beat: rnd(i + 2), pace: 1, breath: 6 * rnd(i), first: 9, gap: 9, big: 0.96 + 0.08 * rnd(i + 4) }));

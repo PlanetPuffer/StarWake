@@ -1,10 +1,11 @@
 // A crowd of one take of the bell (bells.js) on Cairn's plain, heading west for the wall: loose groups, no rows, no two in step. For the sheet and the film.
+import { ACID, HEART } from './beast.js';
 import { frame, rig } from './rig.js';
 import { MOUTH, SCALE, STRIDE, feet } from './bells.js';
 import { G, add, clamp, ease, on, rnd } from './field.js';
 
-export const WEST = Math.PI / 2, AMBER = 0xff8a30, HOT = 0xffc88a, PACE = 2.7; // how fast they come, a second
-export const SHOT = rig('bloom shot', [1, 1, 4], { bolt: (s) => s.core([0, 0, 0], [0.26, 0.26, 1.7], { nu: 8, nv: 6, flow: 1 }) }, () => [['bolt', frame()]], { inner: 0xff9238, second: 0xffe0a0, size: 1, beat: 1.9 });
+export const WEST = Math.PI / 2, HOT = HEART, PACE = 2.7; // how fast they come, a second
+export const SHOT = rig('bloom shot', [1, 1, 4], { bolt: (s) => s.core([0, 0, 0], [0.26, 0.26, 1.7], { nu: 8, nv: 6, flow: 1 }) }, () => [['bolt', frame()]], { inner: ACID, second: HEART, size: 1, beat: 1.9 });
 // Six knots of them, the middle of each and how many: near enough to be one attack, far enough apart to walk between.
 const KNOTS = [[-6, -34, 5], [6, -8, 7], [-12, 16, 4], [14, 34, 6], [34, -26, 4], [38, 8, 6]];
 /** Where each one starts, how it goes and when it fires: `[x, z]`, `turn` off due west, `beat` (where in its step), `pace`. */
@@ -25,6 +26,6 @@ export function trooper(id, c, t, { shots = [], watch = null, stop = Infinity, u
     jolt: Math.max(0, ...hits.map((h) => (now < h ? 0 : Math.exp(-(now - h) * 7) * Math.cos((now - h) * 14)))), ...(t > end && { fall: t - end, crack: 5, dead: Math.round(8 * clamp((t - end - 0.9) / 0.9)) / 10 }) } };
 }
 export const mouth = (id, c, t) => from(id, at(c, t), WEST + c.turn, MOUTH[id], c.big);
-/** A shot in the air at `p` going `way`: the short amber bolt, and its soft light. */
+/** A shot in the air at `p` going `way`: the short green bolt, and its soft light. */
 export const shotThing = (p, way) => ({ model: SHOT.name, at: p, yaw: Math.atan2(-way[0], -way[2]), pitch: Math.atan2(way[1], Math.hypot(way[0], way[2])) });
-export const shotLights = (p, way) => [{ at: p, color: AMBER, size: 4.2 }, { at: add(p, way, -1.6), color: AMBER, size: 2.8 }];
+export const shotLights = (p, way) => [{ at: p, color: ACID, size: 4.2 }, { at: add(p, way, -1.6), color: ACID, size: 2.8 }];

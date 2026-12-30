@@ -40,17 +40,17 @@ export function work() {
   const self = {
     tri, quad,
     within(m, draw) { stack.push(stack.at(-1).clone().multiply(m)); draw(); stack.pop(); return self; },
-    /** A plate: its outside at `P(u, v)`, `t` thick, its edges cut back; seen from inside it is dark shell. `flow` its place in the run of light; `paint` may be told by (u, v). */
-    plate(P, { t = 0.3, nu = 4, nv = 5, paint = BONE, rim = IVORY, bevel = 0.09, flow = 0, out = null } = {}) {
-      const list = (n, b) => [0, ...Array.from({ length: n + 1 }, (_, i) => b + ((1 - 2 * b) * i) / n), 1], U = list(nu, bevel), V = list(nv, bevel * 0.8), e = 0.004;
+    /** A plate: its outside at `P(u, v)`, `t` thick, its edges cut back; seen from inside it is dark shell. `flow` its place in the run of light; `paint` may be told by (u, v). `thin`: one sheet, no edges to it. */
+    plate(P, { t = 0.3, nu = 4, nv = 5, paint = BONE, rim = IVORY, bevel = 0.09, flow = 0, out = null, thin = false } = {}) {
+      const list = (n, b) => thin ? Array.from({ length: n + 1 }, (_, i) => i / n) : [0, ...Array.from({ length: n + 1 }, (_, i) => b + ((1 - 2 * b) * i) / n), 1], U = list(nu, bevel), V = list(nv, bevel * 0.8), e = 0.004;
       const grid = V.map((v) => U.map((u) => P(u, v))), W = Math.hypot(...sub(P(1, 0.45), P(0, 0.45))), L = [0, 1, 2, 3].reduce((s, i) => s + Math.hypot(...sub(P(0.5, (i + 1) / 4), P(0.5, i / 4))), 0);
       const mid = [0, 1, 2].map((k) => (P(0, 0.5)[k] + P(1, 0.5)[k]) / 2), n0 = cross(sub(P(0.5 + e, 0.5), P(0.5 - e, 0.5)), sub(P(0.5, 0.5 + e), P(0.5, 0.5 - e))), s = Math.sign(dot(n0, out ?? sub(P(0.5, 0.5), mid))) || 1;
       const N = (u, v) => unit(cross(sub(P(Math.min(1, u + e), v), P(Math.max(0, u - e), v)), sub(P(u, Math.min(1, v + e)), P(u, Math.max(0, v - e)))).map((x) => x * s));
       const sink = (i, j, h) => { const n = N(Math.min(0.97, Math.max(0.03, U[j])), Math.min(0.97, Math.max(0.03, V[i]))); return grid[i][j].map((x, k) => x - n[k] * h); };
-      const edge = (i, j) => i === 0 || j === 0 || i === V.length - 1 || j === U.length - 1, top = grid.map((r, i) => r.map((p, j) => (edge(i, j) ? sink(i, j, t * 0.45) : p)));
+      const edge = (i, j) => !thin && (i === 0 || j === 0 || i === V.length - 1 || j === U.length - 1), top = grid.map((r, i) => r.map((p, j) => (edge(i, j) ? sink(i, j, t * 0.45) : p)));
       const f = (v) => (Array.isArray(flow) ? mix(flow[0], flow[1], v) : flow), put = (a, b, c, d, ...o) => (s > 0 ? quad(a, b, c, d, ...o) : quad(a, d, c, b, o[0], o[1] && [o[1][0], o[1][3], o[1][2], o[1][1]], o[2] && [o[2][0], o[2][3], o[2][2], o[2][1]]));
       for (let i = 0; i < V.length - 1; i++) for (let j = 0; j < U.length - 1; j++) put(top[i][j], top[i][j + 1], top[i + 1][j + 1], top[i + 1][j], edge(i, j) || edge(i + 1, j + 1) ? rim : typeof paint === 'function' ? paint((U[j] + U[j + 1]) / 2, (V[i] + V[i + 1]) / 2) : paint, [f(V[i]), f(V[i]), f(V[i + 1]), f(V[i + 1])], [[U[j], V[i], W, L], [U[j + 1], V[i], W, L], [U[j + 1], V[i + 1], W, L], [U[j], V[i + 1], W, L]]);
-      const ring = [...U.map((_, j) => [0, j]), ...V.map((_, i) => [i, U.length - 1]).slice(1), ...U.map((_, j) => [V.length - 1, U.length - 1 - j]).slice(1), ...V.map((_, i) => [V.length - 1 - i, 0]).slice(1)];
+      const ring = thin ? [] : [...U.map((_, j) => [0, j]), ...V.map((_, i) => [i, U.length - 1]).slice(1), ...U.map((_, j) => [V.length - 1, U.length - 1 - j]).slice(1), ...V.map((_, i) => [V.length - 1 - i, 0]).slice(1)];
       for (let q = 0; q < ring.length - 1; q++) { const [a, b] = [ring[q], ring[q + 1]]; put(sink(...a, t), sink(...b, t), top[b[0]][b[1]], top[a[0]][a[1]], HORN, [f(V[a[0]]), f(V[b[0]]), f(V[b[0]]), f(V[a[0]])]); }
       return self;
     },
@@ -115,15 +115,15 @@ function shade(g) {
  * What it wears, in the game's own light: `inner` its light, `size` a middling plate's width (what its lines are measured by). `beat` how full its light is,
  * `charge` how far that has run up it before it acts, `dead` (0 or 1), and where it was struck: `hit` ([x, y, z]), the ripple of light `ripple` off it, the plates cracked within `crack` of it.
  */
-export function coat({ size = 1, inner = 0xff7428, second = 0xffb060, charge = 0, beat = 1, dead = 0, hit = [0, 0, 0], ripple = 0, crack = 0, seed = 0, fill = 0.2 } = {}) {
+export function coat({ size = 1, inner = 0xff7428, second = 0xffb060, charge = 0, beat = 1, dead = 0, hit = [0, 0, 0], ripple = 0, crack = 0, seed = 0, fill = 0.2, relief = 1 } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, emissive: 0xffffff });
-  const u = { uSize: { value: size }, uInner: { value: new THREE.Color(inner) }, uSecond: { value: new THREE.Color(second) }, uState: { value: new THREE.Vector4(charge, beat, fill, dead) }, uHit: { value: new THREE.Vector4(...hit, ripple) }, uCrack: { value: crack }, uSeed: { value: seed } };
+  const u = { uSize: { value: size }, uInner: { value: new THREE.Color(inner) }, uSecond: { value: new THREE.Color(second) }, uState: { value: new THREE.Vector4(charge, beat, fill, dead) }, uHit: { value: new THREE.Vector4(...hit, ripple) }, uCrack: { value: crack }, uSeed: { value: seed }, uRelief: { value: relief } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aBody; attribute vec4 aPlate; attribute float aShade; varying vec2 vBody; varying vec4 vPlate; varying float vShade; varying vec3 vAt, vEye;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBody = aBody; vPlate = aPlate; vShade = aShade; vAt = position; vEye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vBody; varying vec4 vPlate; varying float vShade; varying vec3 vAt, vEye; uniform float uSize, uCrack, uSeed; uniform vec3 uInner, uSecond; uniform vec4 uState, uHit;
+      varying vec2 vBody; varying vec4 vPlate; varying float vShade; varying vec3 vAt, vEye; uniform float uSize, uCrack, uSeed, uRelief; uniform vec3 uInner, uSecond; uniform vec4 uState, uHit;
       float hiveRidge = 0.0, kBone, kStone, kLight, kGlass, kDark, kSteel, kSecond, cracked, inside, within;
       ${SKIN_PARS}
       float line( float d, float w, float a ) { return 1.0 - smoothstep( w, w + a * 1.5 + 1e-5, abs( d ) ); }
@@ -143,7 +143,7 @@ export function coat({ size = 1, inner = 0xff7428, second = 0xffb060, charge = 0
         { float turns = vPlate.y * abs( vPlate.w ) / uSize * 2.6; c *= mix( 1.0, ( 0.72 + 0.4 * mid ) * ( 1.0 - 0.55 * line( fract( turns ) - 0.5, 0.05, min( fwidth( turns ), 0.4 ) ) ), kSteel ); }
         c = mix( c, vec3( 0.085, 0.062, 0.05 ) * ( 0.85 + 0.3 * mid ), inside );
         c *= mix( 1.0, 0.42 + 0.58 * smoothstep( 0.05, 0.75, vShade ), 1.0 - kLight );
-        hiveRidge = uSize * near * ( 1.0 - inside ) * ( kBone * ( -0.022 * band - 0.03 * groove + 0.004 * fine ) + kStone * ( 0.12 * mid + 0.045 * fine ) );
+        hiveRidge = uSize * uRelief * near * ( 1.0 - inside ) * ( kBone * ( -0.022 * band - 0.03 * groove + 0.004 * fine ) + kStone * ( 0.12 * mid + 0.045 * fine ) );
         within = distance( vAt, uHit.xyz ); cracked = 0.0;
         if ( uCrack > 0.0 && kLight < 0.5 ) { float b = breaks( vAt / uSize * 1.7 + 3.1 ), far = within / uCrack; cracked = ( 1.0 - smoothstep( 0.0, 0.075 * ( 1.0 - far ) + 0.002, b ) ) * step( far, 1.0 ); c *= 1.0 - 0.45 * ( 1.0 - smoothstep( 0.0, 0.55, far ) ); c *= 1.0 - 0.8 * cracked; }
         float grey = dot( c, vec3( 0.3, 0.5, 0.2 ) );
