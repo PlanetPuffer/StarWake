@@ -792,7 +792,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       case 'starwakeBare': case 'starwakeArm': { const entry = ships.get(ev.id); if (entry) armsChange(entry, ev, sim.time); break; } // its old guns go in; the new come out
       case 'starwakeCloak': case 'starwakeSpent': case 'starwakeStops': case 'starwakeLight': case 'starwakeRam': effects.sparks(ev.pos, true, 'strong'); break;
       case 'starwakeSears': case 'starwakeLoose': effects.sparks(ev.pos, false); break;
-      case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
+      case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'gangAway': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
         effects.arrivalFlash(ev.pos, ev.radius);
         ordnance.ripple(ev.pos, ev.radius * RIPPLE_RADII);

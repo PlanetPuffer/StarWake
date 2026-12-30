@@ -628,7 +628,7 @@ function route(ev, cleared, arrivals) {
       if (came && !ev.again) audio.arrival(came.kind, came.side, heard(came.pos, came));
       break;
     }
-    case 'wingOut': case 'freighterSafe': case 'convoySafe': case 'courierJump': case 'pilotOut': audio.departure('ship', heard(ev.pos, AFAR)); break;
+    case 'wingOut': case 'freighterSafe': case 'convoySafe': case 'courierJump': case 'pilotOut': case 'gangAway': audio.departure('ship', heard(ev.pos, AFAR)); break;
     case 'fleetOut': audio.departure('ship', heard(ev.pos)); break; // a beaten fleet goes ship by ship: those near you are enough
     case 'beaconLit': audio.departure('capital', heard(ev.pos, FULL)); break; // as deep as a capital's leaving, until it has a sound of its own
     case 'standoffWarn': if (ev.share >= 0.75) audio.stand(ev.side); break; // close to firing: its navy's alarm
