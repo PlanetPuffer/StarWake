@@ -227,3 +227,23 @@ test('killed in her storm: she breaks up in turn, bow to stern, in the six piece
   assert.equal(seen('barge storm 0') + seen('barge storm 1') + seen('barge storm 2'), 0);
   assert.equal(m.hurt, 0);
 });
+
+test('killed in the very step her block goes, she still falls in the six pieces she has left', () => {
+  let actors = null;
+  const scene = new THREE.Group(), { sim, boss } = meet(V(0, 900, 0), { stage: 4, before: (its) => { actors = createActors(its, scene); } }), quiet = controls(sim);
+  const frame = () => { actors.sync(DT, 1, sim.time); actors.draw(DT, camera, 800); };
+  for (let t = 0; t < 6 && boss.plan.shed === undefined; t += DT) { actors.beforeStep(); sim.step(DT, quiet); if (boss.plan.shed === undefined) frame(); }
+  assert.ok(boss.plan.shed !== undefined);
+  boss.dmg.hull = 1;
+  if (boss.dmg.staying) Object.assign(boss.dmg.staying, { marks: [], seal: 0 });
+  for (let i = 0; i < 40 && boss.alive; i++) { // (no frame is drawn till she is down)
+    sim.projectiles.spawn({ pos: V(-boss.ai.block.side * 180, 250, 100).applyQuaternion(boss.flight.quaternion).add(boss.flight.position), vel: V(0, -900, 0).applyQuaternion(boss.flight.quaternion), damage: 1e5, owner: 'player', life: 1, radius: 2 });
+    actors.beforeStep();
+    sim.step(DT, quiet);
+  }
+  assert.ok(!boss.alive);
+  for (let t = 0; t < FALLS + 0.3; t += DT) { frame(); actors.beforeStep(); sim.step(DT, quiet); }
+  let pieces = 0;
+  scene.traverse((o) => { if (o.name === 'barge piece' && o.visible) pieces++; });
+  assert.ok(pieces >= 6, `${pieces}`);
+});

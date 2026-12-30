@@ -162,6 +162,17 @@ export function createWarshipViews(group) {
     loose.push({ object, dispose, vel, axis, spin: range(TUMBLE) * (Math.random() < 0.5 ? -1 : 1), left: FALLEN, scale: object.scale.x });
   }
 
+  /** What `v`'s ship has lost of its hull and fights on without (`plan.shed`) goes from what is drawn of it, once. */
+  function lose(v) {
+    const { host, ship } = v;
+    if (host.plan.shed === undefined || v.shed) return;
+    v.shed = ship.shed(host.plan.shed);
+    group.add(v.shed.object);
+    const goes = WARSHIPS[host.role].sheds(host);
+    ship.hurt(goes.opens);
+    adrift.push({ ...v.shed, ...goes, unit: ship.design.unit });
+  }
+
   /** The state of `row`'s fitting this frame. */
   function work({ part, fitting, state }, v, time, dt, recoil) {
     const { host } = v;
@@ -257,6 +268,7 @@ export function createWarshipViews(group) {
       const v = views.get(id);
       views.delete(id);
       if (!v) return;
+      lose(v); // (it may go down in the step it lost it in)
       v.ship.veil(null);
       v.ship.flame.visible = false;
       v.ship.brace.setScalar(0);
@@ -294,13 +306,7 @@ export function createWarshipViews(group) {
         for (; v.worn < v.scars.length && share <= v.scars[v.worn][1]; v.worn++) ship.hurt(v.scars[v.worn][0]);
         WARSHIPS[host.role].pose?.(ship.fittings, v.rows, host, time);
         WARSHIPS[host.role].rock?.(ship.object, host, time, calm());
-        if (host.plan.shed !== undefined && !v.shed) {
-          v.shed = ship.shed(host.plan.shed);
-          group.add(v.shed.object);
-          const goes = WARSHIPS[host.role].sheds(host);
-          ship.hurt(goes.opens);
-          adrift.push({ ...v.shed, ...goes, unit: ship.design.unit });
-        }
+        lose(v);
         v.more?.update(v, time, you, poseOf);
         ship.pose();
         ship.update(dt);

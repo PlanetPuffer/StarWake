@@ -93,16 +93,16 @@ export const SCARS = [['prow', [-26, 3, -56], [-0.8, 0.5, -0.2], 34, 40, 0], ['f
 
 /** Where she is cut across as she dies: her bow, her middle and her stern go one after another. */
 export const CUTS = [-26, 22].map((z) => z * UNIT);
-/** What she falls into: her left cell block with its prow, what is between, her right block, each from the bow aft (its middle, the way it goes, when, and the spheres that stand for it). */
+/** What she falls into: her left cell block with its prow, what is between, her right block, each from the bow aft (its middle, the way it goes, when, and the spheres that stand for it: twelve in all, as many hulks as there may be, sim/wreck.js). */
 const blockPieces = (s) => [
-  { at: [s * 26, 0, -46], out: [s * 1.6, 0.5, -4.5], from: 0.6, spheres: [[s * 26, 0, -54, 9], [s * 26, 0, -36, 10]] },
+  { at: [s * 26, 0, -46], out: [s * 1.6, 0.5, -4.5], from: 0.6, spheres: [[s * 26, 0, -46, 11]] },
   { at: [s * 26, 0, -2], out: [s * 3.4, 0.7 * s, -0.5], from: 1.5, spheres: [[s * 26, 0, -14, 10], [s * 26, 0, 10, 10]] },
   { at: [s * 26, 0, 34], out: [s * 2.4, -0.7, 2.2], spheres: [[s * 26, 0, 34, 10]] },
 ];
 const PIECES = [
   ...blockPieces(-1),
   { at: [0, -6, -36], out: [0, -1.3, -5.2], from: 0.6, spheres: [[0, -8, -36, 9]] },
-  { at: [0, -4, 0], out: [0, -2.6, -0.4], from: 1.5, spheres: [[0, -9, -8, 9], [0, -9, 12, 9]] },
+  { at: [0, -4, 0], out: [0, -2.6, -0.4], from: 1.5, spheres: [[0, -9, 0, 9]] },
   { at: [0, 2, 54], out: [0, 0.6, 3.4], spheres: [[0, 0, 56, 14], [-19, 20, 56, 10]] },
   ...blockPieces(1),
 ];

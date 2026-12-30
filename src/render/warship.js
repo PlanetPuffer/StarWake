@@ -246,11 +246,11 @@ export function createWarship(design, { paints = {} } = {}) {
 
   const big = FIRE / Math.sqrt(look.grain ?? 1), fires = [], stand = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(big, big, big) }, wind = new THREE.Vector3();
   /** The fire of `wound`, standing up from now. */
-  let pieces = null, shed = null; // once it has broken up; the piece it has lost and fights on without: `{ n, piece }`, `piece` null once that is gone
+  let pieces = null, shed = null; // once it has broken up; the lot of its pieces it has lost and fights on without: `{ n, piece }`, `piece` null once that is gone
   function burn({ at, out, r, long, smoke }, seed) {
     const foot = new THREE.Vector3(...at).divideScalar(big), way = new THREE.Vector3(...out), across = new THREE.Vector3(...(Math.abs(out[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])).cross(way).normalize(), along = new THREE.Vector3().crossVectors(way, across);
-    fires.push({ // (on the last piece, where its own was shed)
-      mesh: (pieces?.find((p) => p.n === pieceAt(design, at)) ?? pieces?.at(-1))?.stand ?? stand, wind, age: 0, at,
+    fires.push({
+      mesh: pieces?.find((p) => p.n === pieceAt(design, at))?.stand ?? stand, wind, age: 0, at,
       tongues: TONGUES.map(([a, b, share], i) => ({ at: foot.clone().addScaledVector(along, (a * r) / big).addScaledVector(across, (b * r) / big), out: way, long: (share * long) / big, seed: (seed + i * 0.37) % 1 })),
       trails: smoke ? [{ at: foot, long: smoke / big, seed: (seed * 0.61 + 0.2) % 1 }] : [],
     });
