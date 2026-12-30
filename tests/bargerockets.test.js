@@ -24,7 +24,7 @@ function meet(at = V(560, 160, 120), { wait = 0.1, stage = 1, loadout = {}, stil
   sim.invincible = false;
   sim.player.flight.throttle = 0;
   Object.assign(sim.player.dmg, { shield: 0, shieldMax: 0 });
-  boss.ai.turnIn.wait = boss.ai.scrap.wait = boss.ai.grip.wait = 1e9;
+  boss.ai.turnIn.wait = boss.ai.scrap.wait = boss.ai.grip.wait = boss.ai.waves.wait = 1e9;
   boss.ai.rockets.wait = wait;
   boss.ai.rockets.winds = stage >= CORKSCREW.from ? 0 : 1e9;
   boss.phase = stage;
@@ -49,7 +49,7 @@ function on(m, seconds, done = () => false, { keys = {}, each = () => {} } = {})
   }
   return false;
 }
-const hers = (m) => { const list = []; m.sim.ordnance.forEachActive((o) => { if (o.source === m.boss.id) list.push(o); }); return list; };
+const hers = (m) => { const list = []; m.sim.ordnance.forEachActive((o) => { if (o.source === m.boss.id && o.kind === 'missile') list.push(o); }); return list; };
 const drumOf = (m) => m.drums.indexOf(m.r.part);
 
 test('a drum sends its eight one after another, each from the tube it lay in and out of the mouth, and is seen empty', () => {

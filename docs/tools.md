@@ -175,6 +175,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/mapfit.mjs [WxH ...] [--five] [--runs n]`: how a warp's choices and the last three sectors flown fit on the war map, for the
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
+- `node tests/tools/buildtime.mjs [barge,organ,...] [--root <checkout>]`: how many frames, of the some 240 a warning lasts, each great warship takes to be shaped at the
+  game's 3 ms a frame, its longest step and its triangles, for a bigger ship or a change to the kit; then `bossframes.mjs` for what the browser makes of it.
 - `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound [effects]]`: **every film of the game**, from a
   file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the

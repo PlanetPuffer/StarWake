@@ -28,6 +28,7 @@ const NOSE = 3 * (Math.PI / 180); // it fires its gun with its nose this near it
 const BODY = 0.7;     // …or inside this share of its mark's radius
 const MISSILES = 700; // it holds a secondary's trigger inside this
 const HOLD_MOST = 4;  // it lets a secondary go after holding it this long, ready or not
+const WAVE_NEAR = 550; // one who answers a boss's waves (`waves`) shoots the ships of one this near before the boss
 const DEEP = 1e7;     // its hull, so it never falls
 const HEARS = 0.35;   // one who gets out of an Organ's sound turns this long after it is heard…
 const STAYS = 0.3;    // …for this long at a time, and off its hull with them, whose turns out of the way would else carry them into it…
@@ -98,6 +99,16 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       if (d < near) { near = d; _best.copy(_to); }
     }
     return out.copy(_best);
+  }
+
+  /** Of a boss's wave, the nearest ship to `from` within WAVE_NEAR, clear of its boss; null with none. */
+  function comesAt(sim, from) {
+    let best = null, least = WAVE_NEAR;
+    for (const e of sim.enemies) {
+      const far = e.alive && !e.mount && e !== sim.boss && e.carrier === sim.boss.id ? e.flight.position.distanceTo(from) : Infinity;
+      if (far < least) [best, least] = [e, far];
+    }
+    return best;
   }
 
   /** What to shoot: while a boss is split its nearest ship, or the first of roles `order` that lives; else its nearest open part of role `first` if there is one asked for, its nearest guard in reach of a shot if `guards`, or with none left its weak point once that is bare and before it, else its hull. */
@@ -181,6 +192,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
    * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `share`: what part of every
    * hit lands, for a pilot who dodges the rest (the scripted one never does), shots off a boss's mirrors too. `misses`: it does get out of an
    * Organ's sound, and out of what a Storm Fort throws, but for this share of them it never notices (organkit.js, stormhands.js); `amos`: the old guard is called to help with the first shot (guardhelp.js); a `mortal` ship's `left` is the share of its hull it ends with. `way`: how a Swarm's fight goes (droneswarm.js WAYS; its seed's own if not told). `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t, doing)` each step; `doing`: whether it was getting `out` of a sound's way, breaking `away`, or firing (`fires`).
+   * `waves`: the pilot shoots the ships of its waves that come near before the boss; `came`: how many of a prison barge's waves did.
    */
   function fight(role, name, opts) {
     // A mirrored shot carries your own damage, not the sector's, so its part of `share` is taken off the mirror.
@@ -193,7 +205,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     }
   }
 
-  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, order = null, watch = null, misses = null, amos = false, way = null }) {
+  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, order = null, watch = null, misses = null, amos = false, way = null, waves = false }) {
     const { level, side, loadout, ship } = typeof name === 'object' ? name : LOADOUTS[name] ?? LIGHTER[name];
     const sim = world.createSim({ seed, environment: 'belt', bare: amos ? { lamp: { came: false, armed: true, said: [], sure: true } } : {}, ship: shipAt(level, side, ship), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
     const scale = run.difficulty(sector);
@@ -213,11 +225,12 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     const late = createRng(seed).fork('late'), storm = { slow: () => late.next() < misses }; // what they see of a Storm Fort's
     const eye = createEye('average'); // into the dark after one that hides, by what a person can make out of it
     let first = -1, taken = 0, hitAt = null;
+    const came = { riot: 0, elites: 0 }; // how many of a prison barge's waves came
     for (let i = 0; ; i++) {
       const t = i * dt;
-      if (first >= 0 && t - first >= limit) return { time: Infinity, taken, guarded };
-      if (first < 0 && t > 30) return { time: Infinity, taken, guarded };
-      const target = boss.ai.falses?.out.length > 0 ? takenFor(sim, boss) : targetOf(sim, boss, guards, kind, order), body = target.mount && !target.mount.free ? boss : target;
+      if (first >= 0 && t - first >= limit) return { time: Infinity, taken, guarded, came };
+      if (first < 0 && t > 30) return { time: Infinity, taken, guarded, came };
+      const target = boss.ai.falses?.out.length > 0 ? takenFor(sim, boss) : (waves && comesAt(sim, f.position)) || targetOf(sim, boss, guards, kind, order), body = target.mount && !target.mount.free ? boss : target;
       eye.see(sim, boss, dt, hitAt);
       if (boss.hidden) eye.aim(sim, _aim);
       else markOn(target, f.position, _aim);
@@ -259,10 +272,12 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
         ...(dodge && { aimDir: dodge.aimDir, throttle: dodge.throttle, boost: dodge.boost }), fire: shoots, modules: [first >= 0], ...second,
       });
       taken += Math.max(0, before - d.hull - d.shield);
-      hitAt = landedOn(boss, sim.drainEvents());
+      const events = sim.drainEvents();
+      hitAt = landedOn(boss, events);
+      for (const e of events) if (e.type === 'barge' && Object.hasOwn(came, e.what)) came[e.what]++;
       watch?.(sim, boss, t, { out: !!(out || dodge), away: !out && !dodge && away, fires: shoots });
-      if (!me.alive) return { time: Infinity, taken, guarded, died: true };
-      if (!boss.alive) return { time: t - Math.max(first, 0) + dt, taken, guarded, left: d.hull / d.hullMax };
+      if (!me.alive) return { time: Infinity, taken, guarded, came, died: true, at: t - Math.max(first, 0) };
+      if (!boss.alive) return { time: t - Math.max(first, 0) + dt, taken, guarded, came, left: d.hull / d.hullMax };
     }
   }
 

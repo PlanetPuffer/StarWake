@@ -175,8 +175,8 @@ function* cutThrough(geometry, cuts) {
   }
 }
 
-/** Which of the pieces `design` breaks into the point [x, y, z] of it goes to: from the bow by its `cuts`, or as its own `pieceOf` says. */
-export const pieceAt = ({ cuts = [], pieceOf }, p) => (pieceOf ? pieceOf(p) : cuts.filter((c) => c < p[2]).length);
+/** Which of the pieces `design` breaks into the point [x, y, z] of it goes to: from the bow by its `cuts`, or as its own `pieceOf` says; `torn`: of what shows only where it has broken. */
+export const pieceAt = ({ cuts = [], pieceOf }, p, torn = false) => (pieceOf ? pieceOf(p, torn) : cuts.filter((c) => c < p[2]).length);
 
 /** Triangles picked out of `geometry`, over the same corners: `add` one by its first corner, then `done()` is their geometry. */
 function pick({ attributes }) {
@@ -202,15 +202,34 @@ function* piecesOf(design, { attributes }) {
     let at = [0, 0, 0]; // its middle, or its fitting's
     if (fitting && fitting.kind !== 'break') at = fitting.at;
     else for (let i = v; i < v + 3; i++) [position.getX(i), position.getY(i), position.getZ(i) - (fitting || !design.cuts ? 0 : jag(position.getX(i), position.getY(i)))].forEach((c, k) => { at[k] += (c / 3) * design.unit; });
-    picks[pieceAt(design, at)].add(v);
+    picks[pieceAt(design, at, fitting?.kind === 'break')].add(v);
     if (v % (3 * SLICE) === 0) yield;
   }
   return picks.map((p) => p.done());
 }
 
 /**
+ * Of a design that can lose some of its pieces and fight on (`sheds`: the numbers of those that go together, two such lots), what goes (`lost`) and what stands (`rest`) of each lot, over the
+ * same corners as `broken`: all of them share one list of triangles, the first lot first in it and the other last, so that nothing new goes to the graphics card but once.
+ */
+function shedOf({ sheds: [first, last] }, broken) {
+  const order = [...first, ...broken.keys()].filter((n, i) => !last.includes(n) && (i < first.length || !first.includes(n))).concat(last), index = new Uint32Array(order.reduce((n, i) => n + broken[i].index.count, 0)), from = [];
+  let at = 0;
+  for (const n of order) { index.set(broken[n].index.array, at); from[n] = at; at += broken[n].index.count; }
+  const shared = new THREE.BufferAttribute(index, 1);
+  for (const [n, g] of broken.entries()) { g.setDrawRange(from[n], g.index.count); g.setIndex(shared); }
+  const part = (start, end) => { const g = new THREE.BufferGeometry(); for (const [key, a] of Object.entries(broken[0].attributes)) g.setAttribute(key, a); g.setIndex(shared); g.setDrawRange(start, end - start); return g; };
+  const [a, b] = [from[order[first.length]], from[last[0]]], lots = [{ lost: part(0, a), rest: part(a, at) }, { lost: part(b, at), rest: part(0, b) }];
+  for (const [i, { lost }] of lots.entries()) {
+    lost.boundingBox = [first, last][i].reduce((box, n) => box.union(broken[n].boundingBox), new THREE.Box3());
+    lost.boundingSphere = lost.boundingBox.getBoundingSphere(new THREE.Sphere());
+  }
+  return lots;
+}
+
+/**
  * The shape of warship `design` (gen/warships), made a slice at a time for kitbuild.js to keep: its `geometry`, its `flames`,
- * what moves (`parts`), what its pieces do (`acts`), what it breaks into (`broken`), and what has been thrown off one
+ * what moves (`parts`), what its pieces do (`acts`), what it breaks into (`broken`), what goes and what is left as it loses some of them (`lots`), and what has been thrown off one
  * (`thrown`, by fitting); a worn one's `soot` (worn.js), else null. A `plain` design is drawn cheap, for far off.
  */
 export function* shapeSteps(design) {
@@ -236,7 +255,9 @@ export function* shapeSteps(design) {
   const broken = design.cuts || design.pieceOf ? yield* piecesOf(design, geometry) : [];
   // One whose moving parts swing wide as it dies holds its pieces' spheres round wherever they swing.
   if (design.splays) for (const piece of broken) piece.boundingSphere = boundsOf(piece, k.parts, design.rest);
-  return { users: 0, geometry, soot, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, thrown: new Map() };
+  const lots = design.sheds ? shedOf(design, broken) : null;
+  for (const { rest } of lots ?? []) rest.boundingSphere = geometry.boundingSphere;
+  return { users: 0, geometry, soot, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, lots, thrown: new Map() };
 }
 /** What stands at fitting `name` of `shape`, its `i`th, to be thrown off it. */
 export function thrownOf({ geometry, thrown }, name, i) {

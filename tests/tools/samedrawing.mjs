@@ -65,7 +65,7 @@ async function built(dir) {
   const all = [...yours, ...raiders, ...Object.keys(GROUND).map((ground) => [`ground ${ground}`, { ground }]), ...['drone', 'command', 'flag'].map((swarm) => [`swarm ${swarm}`, { swarm }])];
   const print = (shape) => {
     const h = createHash('sha256');
-    for (const g of [shape.geometry, shape.flames, ...(shape.broken ?? [])]) if (g) for (const [name, a] of [...Object.entries(g.attributes), ...(g.index ? [['index', g.index]] : [])]) h.update(name).update(new Uint8Array(a.array.buffer, a.array.byteOffset, a.array.byteLength));
+    for (const g of [shape.geometry, shape.flames, ...(shape.broken ?? []), ...(shape.lots ?? []).flatMap(({ lost, rest }) => [lost, rest])]) if (g) for (const [name, a] of [...Object.entries(g.attributes), ...(g.index ? [['index', g.index]] : [])]) h.update(name).update(new Uint8Array(a.array.buffer, a.array.byteOffset, a.array.byteLength));
     return h.update(JSON.stringify([shape.geometry.boundingSphere, shape.ranges, shape.anchors, shape.wounds, shape.halo, shape.soot, shape.worn, shape.acts, shape.parts.map(({ at, on, mirror, name }) => [at, on, mirror, name])])).digest('hex');
   };
   return new Map([...all.map(([name, spec]) => [`built ${name}`, () => [true, false].map((fine) => print(get(spec, fine))).join()]), ...MODELS.filter((m) => m.warship).map((m) => [`built ${m.name}`, () => print(get({ warship: m.warship }, true))])]);
