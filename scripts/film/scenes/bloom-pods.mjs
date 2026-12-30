@@ -10,7 +10,7 @@ const raid = () => {
   inShip('wayfarer', { side: 'compact', secondaries: ['seeker'] });
   attackBase({ size: 'raid', by: 'bloom' });
   hour(12);
-  stout = new WeakSet();
+  stout = new Set();
 };
 const living = () => pack?.bells.filter((b) => b.ship.alive) ?? [];
 /** The middle of the pack's living soldiers, or where it last was. */
@@ -46,7 +46,6 @@ export const SCENES = {
   sky: {
     seconds: 6, cut: true, rigid: true,
     // All of them wide, then the first one near.
-    get fov() { return near ? 20 : 30; },
     set: () => {
       raid();
       until(() => fight.landings.length >= 3 && fight.landings[0].t > 6.5, 120);
@@ -55,7 +54,7 @@ export const SCENES = {
       near = false;
       say('The Bloom comes down on Cairn');
     },
-    eye: (u) => { near = u > 0.55; return spot; },
+    eye: (u) => { near = u > 0.55; SCENES.sky.fov = near ? 20 : 30; return spot; },
     at: () => (near ? pod.ship.flight.position.clone().lerp(pod.at, 0.1) : fight.landings.slice(0, 3).reduce((sum, k) => sum.add(k.ship.flight.position.clone().lerp(k.at, 0.35)), v(0, 0, 0)).divideScalar(3)),
   },
   apart: {
