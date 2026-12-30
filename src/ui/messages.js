@@ -557,7 +557,7 @@ function waveStarted(ev) {
   return ev.ambush ? { news: news('bad', 'AMBUSH'), say: `AMBUSH · ${name}` } : { say: name };
 }
 
-/** What a landing force's ship is called as it goes down (a beachhead with its burner or its gun, whichever was last). */
+/** What a target other than an ordinary one is called as it goes down: a landing force's ship (a beachhead with its burner or its gun, whichever was last), a yard with its reactor. */
 const TARGET_DOWN = Object.freeze({ dropship: 'DROPSHIP DOWN', burner: 'BEACHHEAD DOWN', reactor: 'YARD BROKEN' });
 
 /** The warship of navy `side` in the standoff (sim/standoff.js). */

@@ -23,7 +23,7 @@ export function createShoreWaves({ sim, edge, hidden, room, packOf, ship, say, r
     return { from, points, at, long: at.at(-1) };
   });
   const out = [], _p = new Vector3(), _dir = new Vector3(), _side = new Vector3(), _q = new Quaternion(), AHEAD = new Vector3(0, 0, -1), UP = new Vector3(0, 1, 0);
-  let last = null, sent = false;
+  let last = null, owed = null;
 
   /** Where `d` along `way` is, into `p`, and which way it goes there, into `dir`. */
   function on({ points, at }, d, p, dir) {
@@ -46,8 +46,13 @@ export function createShoreWaves({ sim, edge, hidden, room, packOf, ship, say, r
     if (over(sim.player) && !sim.player.unseen) return sim.player;
     return sim.wing.filter((w) => over(w) && !w.hidden).sort((a, b) => a.flight.position.distanceTo(p) - b.flight.position.distanceTo(p))[0] ?? null;
   }
+  /** `s` goes for whoever is over the sea, if anybody is, and stays on them a while. */
+  function seaward(s) {
+    const prey = overSea(s.flight.position);
+    if (prey) Object.assign(s.ai, { quarry: prey, quarryT: HOLDS });
+  }
   /** A group of `count` `role`s sets out by `way`, side by side along the row and one behind another out of the hull; how many. */
-  function setOut(role, count, way, seaward = false) {
+  function setOut(role, count, way, toSea = false) {
     const look = rng.int(0, 0xffffffff), n = Math.min(count, Math.floor(room() - out.length));
     let made = 0;
     for (let k = 0; k < n; k++) {
@@ -56,7 +61,7 @@ export function createShoreWaves({ sim, edge, hidden, room, packOf, ship, say, r
       const s = ship(role, _p.clone().addScaledVector(_side.crossVectors(_dir, UP).normalize(), side), _q.setFromUnitVectors(AHEAD, _dir).clone(), look);
       if (!s) break;
       Object.assign(s, { idle: true, onStrip: { host: null } });
-      out.push({ ship: s, way, d, side, seaward, hull: s.dmg.hull + s.dmg.shield, speed: s.params.maxSpeed * RUSH });
+      out.push({ ship: s, way, d, side, toSea, hull: s.dmg.hull + s.dmg.shield, speed: s.params.maxSpeed * RUSH });
       made++;
     }
     return made;
@@ -74,15 +79,14 @@ export function createShoreWaves({ sim, edge, hidden, room, packOf, ship, say, r
     const met = [sim.player, ...sim.wing].some((t) => t.alive && t.flight.position.distanceTo(f.position) < NEAR);
     if (o.d < way.long && (inside || !(met || s.dmg.hull + s.dmg.shield < o.hull))) return true;
     Object.assign(s, { idle: false, onStrip: undefined });
-    const prey = o.seaward ? overSea(f.position) : null;
-    if (prey) Object.assign(s.ai, { quarry: prey, quarryT: HOLDS });
+    if (o.toSea) seaward(s);
     return false;
   }
 
   return {
     get coming() { return out.length; },
-    /** Whether the last wave has set out. */
-    get last() { return sent; },
+    /** How many groups of the last wave are still to set out (null: it is not called yet). */
+    get owed() { return owed?.length ?? null; },
     /** A group of `count` `role`s sent by one of the ways nobody would see them set out on, never the last again; how many. */
     send(role, count) {
       const open = ways.filter((w) => w !== last && unseen(w));
@@ -90,19 +94,18 @@ export function createShoreWaves({ sim, edge, hidden, room, packOf, ship, say, r
       last = rng.pick(open);
       return setOut(role, count, last);
     },
-    /** With one yard left, once: a group by each of three ways; how many groups (0: not now). */
-    sendLast(left, of) {
-      if (sent || left !== 1 || of < 2 || room() - out.length < packOf('dart') + 1) return 0;
-      const open = ways.filter(unseen), roles = LAST.filter(([, from]) => sector >= from);
-      let groups = 0;
-      for (const [role] of roles) {
-        if (!open.length) break;
-        const [way] = open.splice(rng.int(0, open.length - 1), 1);
-        if (setOut(role, packOf(role), way, true)) groups++;
+    /** The last wave, called while one yard is left until it answers true, all of it sent: its groups set out each as the sky has room for all of it, and whoever of theirs is up already turns seaward too. */
+    sendLast() {
+      if (!owed) {
+        owed = LAST.filter(([, from]) => sector >= from).map(([role]) => role);
+        for (const e of sim.enemies) if (e.alive && e.side === 'rogue' && !e.grounded && !e.idle) seaward(e);
+        say('One yard left. Everything they have is coming, out over the sea.');
       }
-      sent = groups > 0;
-      if (sent) say('One yard left. Everything they have is coming, out over the sea.');
-      return groups;
+      for (const open = ways.filter(unseen); owed.length && open.length && room() - out.length >= packOf(owed[0]);) {
+        const [way] = open.splice(rng.int(0, open.length - 1), 1);
+        setOut(owed[0], packOf(owed.shift()), way, true);
+      }
+      return owed.length === 0;
     },
     step(dt) {
       for (let i = out.length - 1; i >= 0; i--) if (!lead(out[i], dt)) out.splice(i, 1);

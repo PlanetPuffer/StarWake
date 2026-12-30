@@ -71,7 +71,7 @@ export function createGreatGuide(solids, land = null) {
         led.on = !led.seen && !leaving && wayRound(p, _to, ship.radius + SPARE, led.on ? _way.copy(led.way).clone() : null, led.way);
       }
       if (led.seen) return c;
-      const out = { ...c, fire: c.fire && ship.mind?.foe === null, secondary: false };
+      const out = { ...c, fire: c.fire && ship.mind?.foe === null };
       if (!led.on) return out;
       Object.assign(out, steerToward(f, led.way), { brake: false });
       const best = ship.params?.maxSpeed ?? 0, straight = forwardOf(f.quaternion, _end).dot(led.way);

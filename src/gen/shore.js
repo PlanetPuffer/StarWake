@@ -137,7 +137,7 @@ function layInland(r, { edge, land }, row, yards) {
   });
 }
 
-/** Where the solids of what is given stand, in cells CELL wide (see planShore's `tops` and `open`). */
+/** Where the solids of what is given stand, in cells CELL wide. */
 const CELL = 25, CELLS = Math.ceil((2 * (HALF + 600)) / CELL);
 function createPlot() {
   const tops = new Float32Array(CELLS * CELLS).fill(-Infinity), cell = (v) => Math.floor(v / CELL + CELLS / 2);

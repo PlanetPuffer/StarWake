@@ -2,11 +2,11 @@
 // the rogues come: seen coming, the last of them for whoever is over the sea.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { MOUNT, planShore } from '../src/gen/shore.js';
 import { createRng } from '../src/core/rng.js';
 import { dealGuns, gunsOf } from '../src/sim/yards.js';
-import { hidden } from '../src/sim/greatguide.js';
+import { createGreatGuide, hidden } from '../src/sim/greatguide.js';
 import { DT, controls } from './simkit.js';
 import { surfaceSim } from './surfacekit.js';
 
@@ -107,14 +107,40 @@ test('waves: only the rogues’ own ships, each setting out far off or out of si
   }
 });
 
-test('with one yard left they send all they have, once, for whoever is over the sea', () => {
+test('with one yard left all they have comes, though the sky is full when it is down to one, for whoever is over the sea', () => {
   const sim = shoreSim(4, 9, { wing: true }), { list } = sim.yards, { shore } = sim.terrain.plan;
-  const inland = () => { sim.player.flight.position.set(shore.edge(0) - 1000, 500, 0); sim.wing.forEach((w) => { w.flight.position.set(300, 200, 0); w.dmg.hull = w.dmg.hullMax; }); };
+  const inland = () => { sim.player.flight.position.set(shore.edge(0) - 1000, 500, 0); sim.wing.forEach((w, i) => { w.flight.position.set(800, 260, 60 * i); w.flight.velocity.set(0, 0, 0); w.dmg.hull = w.dmg.hullMax; }); };
+  fly(sim, 60, inland);
+  const up = sim.enemies.filter((e) => e.alive && !e.grounded);
+  assert.ok(up.length >= 4, `${up.length} up`);
+  sim.callWing({ elite: false }); // (the first has gone home by now)
   for (const { e } of list.slice(1)) fell(sim, e);
-  const hunting = new Set();
-  let sent = 0;
-  fly(sim, 25, () => { inland(); if (sim.shoreWaves.last) sent++; for (const e of sim.enemies) if (e.alive && sim.wing.includes(e.ai?.quarry) && e.ai.quarryT > 5) hunting.add(e.id); });
-  assert.ok(sent > 0 && hunting.size > 0, `${hunting.size} after the wingman over the sea, you being inland`);
+  const hunting = new Set(), came = new Set();
+  let least = 9, step = 0;
+  fly(sim, 60, () => {
+    inland();
+    if (step++ % 240 === 0) { const e = sim.enemies.find((o) => up.includes(o) && o.alive); if (e) fell(sim, e); } // you bring one down every few seconds
+    least = Math.min(least, sim.shoreWaves.owed ?? 9);
+    for (const e of sim.enemies) { if (e.alive && e.onStrip) came.add(e.role); if (e.alive && sim.wing.includes(e.ai?.quarry) && e.ai.quarryT > 5) hunting.add(e.id); }
+  });
+  assert.equal(least, 0, 'all of it has set out');
+  assert.deepEqual([...came].sort(), ['dart', 'gunboat', 'strafer']);
+  assert.ok(hunting.size > 2, `${hunting.size} after the wingman over the sea, you being inland`);
+});
+
+test('a gun that picks its own mark for each shot is laid on that one, and never on you while you are cloaked', () => {
+  const seed = Array.from({ length: 20 }, (_, i) => i + 1).find((n) => shoreSim(n, 9).yards.list.some((y) => y.guns.some((g) => g.role === 'popup')));
+  const sim = shoreSim(seed, 9, { wing: true }), g = sim.yards.list.flatMap((y) => y.guns).find((o) => o.role === 'popup'), p = g.flight.position;
+  let marked = 0;
+  for (let i = 0; i < 20 / DT; i++) {
+    sim.player.flight.position.set(p.x, p.y + 230, p.z + 60); sim.player.flight.velocity.set(0, 0, 0);
+    sim.wing.forEach((w) => { w.flight.position.set(p.x, p.y + 120, p.z - 60); w.dmg.hull = w.dmg.hullMax; });
+    sim.player.dmg.hull = sim.player.dmg.hullMax;
+    sim.step(DT, controls(sim, { throttle: 0 })); sim.drainEvents();
+    assert.equal(g.ai.quarry ?? null, null, 'its mark is markFor’s to pick');
+    if (g.ai.mode !== 'shut') marked++;
+  }
+  assert.ok(marked > 0, 'it came up');
 });
 
 test('the same seed, the same fight', () => {
@@ -122,21 +148,34 @@ test('the same seed, the same fight', () => {
   assert.equal(run(), run());
 });
 
-test('a ship with a great plate between it and its mark goes round it, holding its fire', () => {
-  const sim = shoreSim(3, 9), { shore } = sim.terrain.plan, hull = shore.hulls.find((h) => h.name === 'whole' && !h.inland), [x, y, z] = hull.pos;
-  const waves = sim.enemies.filter((e) => !e.grounded);
-  assert.equal(waves.length, 0);
-  const across = (s) => new Vector3(x, Math.max(y, 0) + 70, z + s * (hull.reach ?? 300));
-  sim.player.flight.position.copy(across(0.55));
-  const [boat] = sim.spawnGroup('gunboat', across(-0.55), Infinity, undefined);
-  boat.flight.position.copy(across(-0.55));
-  let met = Infinity, stood = 0, blind = 0;
-  for (let i = 0; i < 30 / DT && met === Infinity; i++) {
-    sim.player.flight.position.copy(across(0.55)); sim.player.flight.velocity.set(0, 0, 0); sim.player.dmg.hull = sim.player.dmg.hullMax;
-    sim.step(DT, controls(sim, { throttle: 0 }));
-    if (boat.flight.velocity.length() < 5) stood += DT;
-    if (!hidden(sim.obstacleGrid, boat.flight.position, sim.player.flight.position)) met = i * DT;
-    blind += sim.drainEvents().filter((e) => e.type === 'fire' && e.id === boat.id && boat.round && !boat.round.seen).length;
+test('a ship with a great plate between it and its mark is led a clear way round it, and lets nothing go till it sees it', () => {
+  const sim = shoreSim(3, 9), hull = sim.terrain.plan.shore.hulls.find((h) => h.name === 'whole' && !h.inland), [x, , z] = hull.pos;
+  const across = (s) => new Vector3(x, 80, z + s * 200), you = across(1), p = across(-1), f = { position: p, quaternion: new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(0, 0, 1)), velocity: new Vector3() };
+  sim.player.flight.position.copy(you);
+  assert.ok(hidden(sim.obstacleGrid, p, you));
+  const boat = { id: 1, role: 'gunboat', radius: 5.5, flight: f, ai: { quarry: null }, params: { maxSpeed: 60 } }, guide = createGreatGuide(sim.obstacleGrid, (a, b) => sim.terrain.surfaceAt(a, b)), own = { pitch: 0, yaw: 0, roll: 0, throttle: 0, fire: true };
+  let steps = 1;
+  guide.lead(boat, Object.create(sim, { time: { value: 0 } }), own); // (each looks first at a time of its own)
+  for (; steps < 400 && hidden(sim.obstacleGrid, p, you); steps++) { // it flies just where it is led
+    const c = guide.lead(boat, Object.create(sim, { time: { value: steps * 0.25 } }), own);
+    assert.deepEqual([c.fire, boat.round.on, c.throttle > 0 || f.velocity.lengthSq() === 0 || c.pitch !== 0 || c.yaw !== 0], [false, true, true], `step ${steps}`);
+    const to = p.clone().addScaledVector(boat.round.way, 12);
+    assert.ok(!hidden(sim.obstacleGrid, p, to, 5.5), 'into nothing on its way');
+    p.copy(to);
+    f.velocity.copy(boat.round.way).multiplyScalar(48);
+    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), boat.round.way);
   }
-  assert.ok(met < 30 && stood < 3 && blind === 0, `round in ${met.toFixed(1)} s, ${stood.toFixed(1)} s standing, ${blind} shots into it`);
+  assert.ok(steps > 3 && steps < 150, `${steps} steps`);
+  assert.equal(guide.lead(boat, Object.create(sim, { time: { value: 1000 } }), own), own, 'and has its own controls back');
+});
+
+test('the world flies its ships by that guide, where there are great pieces', () => {
+  const sim = shoreSim(3, 9), hull = sim.terrain.plan.shore.hulls.find((h) => h.name === 'whole' && !h.inland), [x, , z] = hull.pos;
+  sim.player.flight.position.set(x, 80, z + 200);
+  const [boat] = sim.spawnGroup('gunboat', new Vector3(x, 80, z - 200), Infinity, undefined);
+  boat.flight.position.set(x, 80, z - 200);
+  sim.step(DT, controls(sim, { throttle: 0 }));
+  fly(sim, 0.5, () => sim.player.flight.position.set(x, 80, z + 200));
+  assert.equal(boat.round?.on, true);
+  assert.equal(shoreSim(3, 9, { biome: 'desert' }).greatPieces.length, 0);
 });

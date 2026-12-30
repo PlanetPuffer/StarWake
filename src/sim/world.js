@@ -7504,15 +7504,16 @@ export function createSim({
   /** `e`'s kit item for its act (ACT_ITEMS) with a charge, when it may fire one now (kitFree), or null. */
   const actItem = (e) => (e.kit && kitFree(e) ? e.kit.secondaries.find((s) => ACT_ITEMS[e.role]?.includes(s.id) && s.charges > 0) ?? null : null);
 
-  /** `prey` (the player, or a wingman's enemy) is within `range` of `e` and inside `cone` degrees of its nose (of its tail, `back`). */
+  /** `prey` (the player, or a wingman's enemy) is within `range` of `e` and inside `cone` degrees of its nose (of its tail, `back`), and no great piece of a dead ship is between. */
   function inSight(e, prey, range, cone, back = false) {
     const f = e.flight;
     _v.copy(prey.flight.position).sub(f.position);
     const d = _v.length();
     forwardOf(f.quaternion, _fwd);
     if (back) _fwd.negate();
-    return d > 0 && d <= range && _fwd.dot(_v) >= d * Math.cos(cone * DEG);
+    return d > 0 && d <= range && _fwd.dot(_v) >= d * Math.cos(cone * DEG) && !(round && hidden(obstacleGrid, f.position, prey.flight.position, 0, _between));
   }
+  const _between = [];
 
   const kitTarget = [player]; // what a kit swarm may paint, or a frigate's swarm fire at
   const _kitPrey = [null]; // a rival's swarm's: what they fight (see kitPreyOf)
@@ -12629,8 +12630,10 @@ export function createSim({
       sim.spawnTimer = rng.range(...SURFACE_GAP);
       return;
     }
-    const lastOnes = sim.shoreWaves?.sendLast(sim.objective.left, sim.objective.total) ?? 0;
-    if (lastOnes) return void directNext(lastOnes); // the shore's last wave, in place of as many groups
+    if (sim.shoreWaves && sim.shoreWaves.owed !== 0 && sim.objective.left === 1 && sim.objective.total > 1) { // the shore's last wave: nothing else comes till all of it has
+      if (sim.shoreWaves.sendLast()) directNext(1);
+      return;
+    }
     nextFlier ??= asGrazers(pickRole(rng, fliers), grazerRng);
     const turns = nextFlier === 'grazer' ? 2 : 1; // a pair stands for two groups of one
     const field = sim.airfield;

@@ -7,13 +7,14 @@ import { arriving } from './hyperspace.js';
 import { hidden } from './greatguide.js';
 import { GUARD_FROM, STAND_INS } from '../gen/sites.js';
 
-/** The yards' reactors have this much hull between them, before the sector's own growth: about what an ordinary surface's targets have (see the world's targetKinds). */
+/** The yards' reactors have this much hull between them, before the sector's own growth: more than an ordinary surface's targets (some 1300), as they stand in the open with no dome over them. */
 const REACTORS_HULL = 2200;
 /** How many guns the yards have between them at `sector`, four to a yard at most. */
 export const gunsOf = (sector, yards) => Math.min(4 * yards, 4 + Math.floor(sector / 2));
 /** What stands on a mount besides flak, each from the sector it first stands guard anywhere: those that turn on a fixed foot and see what a hull hides. */
 const BOLTED = Object.freeze({ battery: GUARD_FROM.battery, popup: STAND_INS.popup.from, flakbattery: STAND_INS.flakbattery.from });
 const DIES = Object.freeze([0.5, 0.55]); // the first gun goes dead so long after its reactor, and each other so long after the last (s)
+const PICKS = new Set(['popup', 'flakbattery']);
 const LOOKS = 0.25;    // a gun looks for whom it can see this often (s)
 const REACH = 700;     // …no farther off than this
 const YOU = 0.6;       // …counting you as this much of your distance, as a raider does (ai.js QUARRY_YOU)…
@@ -44,8 +45,9 @@ export function createYards({ sim, solids, reactor, gun, drop, emit, rng }, plan
     return yard;
   });
 
-  /** Gun `g` looks about: whom it may fire at, and whether there is anybody. */
+  /** Gun `g` looks about: whom it may fire at, and whether there is anybody. One that picks its own mark for each attack (groundguns.js preyOf) needs only what `hides`. */
   function look(g) {
+    if (PICKS.has(g.role)) return void (g.field.blind = false);
     const { yard } = g.field, p = g.flight.position;
     let best = null, least = Infinity;
     for (const s of [sim.player, ...sim.wing]) {

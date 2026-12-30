@@ -70,7 +70,7 @@ const unit = (a, b) => { const d = flat(a, b) || 1; return { x: (b.x - a.x) / d,
  * the alien world's brood.
  */
 export function convoyKind(seed, sector, biome) {
-  if (sector < CONVOY_FROM || biome === 'ocean') return null; // an ocean's sites stand on islands: no road joins them; nor any on the Breaking Shore, among its huts
+  if (sector < CONVOY_FROM || biome === 'ocean') return null; // an ocean's sites stand on islands: no road joins them
   const r = createRng(seed).fork('ground convoy'); // (an escort's convoy draws from 'convoy')
   if (!r.chance(CONVOY_ODDS)) return null;
   if (biome === 'city') return 'train';

@@ -29,7 +29,7 @@ test('radius stays inside the role range', () => {
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
     devilfish: [125, 125], rayhorn: [60, 60], raywing: [60, 60], raytail: [60, 60],
     greatgate: [820, 820], gatebow: [120, 120], gategun: [120, 120], gatehood: [120, 120], gatehorn: [120, 120], gatepetal: [120, 120], gateeye: [60, 60], gateheart: [120, 120],
-    generator: [11, 14], airfield: [112, 112], flak: [7, 8.5], hive: [13, 16], spitter: [7, 8.5], eggsac: [13, 16],
+    generator: [11, 14], reactor: [15, 15], airfield: [112, 112], flak: [7, 8.5], hive: [13, 16], spitter: [7, 8.5], eggsac: [13, 16],
     battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], fieldgun: [6, 7], pointdef: [5.5, 6.5], radar: [8, 9.5], popup: [7.5, 8.5], flakbattery: [9, 9.5], rocketcarrier: [9, 9.5], repairrig: [8.5, 9.2], smokegun: [9, 9.5], truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5], vehicle: [8.6, 8.6],
     relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2], husk: [1.5, 3], barbshell: [3.2, 4],
     ovarch: [73, 73], plate: [12, 12], gland: [7, 7], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], launcher: [38, 42], gear: [5, 6], freighter: [9.5, 10.5], beacontender: [17, 17], livinghull: [108, 108], oldguard: [3.4, 3.4],
