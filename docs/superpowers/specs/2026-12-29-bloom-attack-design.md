@@ -243,10 +243,8 @@ What differs from the above:
 - Its share of the pay is split evenly over the soldiers in a pod; one still aboard is paid with the pod.
 - Skimmers come one at a time, up to the fight's eight, not in shoals: that is for the PR with its other ships.
 - A squadmate's guns do not hit soldiers, as they do not hit a navy's vehicles (`world.js` `enemyFoe`: the ground is yours). Soldiers do shoot at squadmates.
-- Pods and soldiers have stouter hulls past sector 8 (`baseattack.js` `POD_STOUT`), as their number grows no more there and a base's guns do.
 - An assault and a siege throw until they are built.
 - A pod or a soldier shot down bursts in the Bloom's acid green and grey smoke, not in a ship's fire.
-- A dome strains by the hull a pod has left, so with the stouter pods one can break a dome from about sector 11; and the base's guns hardly hurt a soldier. Both are in the backlog for `bloom-raids`.
 
 ## Built: the flyers (PR 2)
 

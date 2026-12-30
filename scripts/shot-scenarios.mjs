@@ -8212,8 +8212,8 @@ export const SCENARIOS = {
         until(`${bells}.some((b) => b.wait < 0.1 && b.on?.job)`), { call: "(() => { const { sim } = starwake; for (let i = 0; i < 90; i++) { starwake.advance(1 / 60); const b = sim.baseFight.packs[0].bells.find((o) => o.ship.alive && o.kick > 0.7); if (b) { starwake.on = () => b.ship.flight.position; return 'fired'; } } return 'FAIL: none fired'; })()" }, see([16, 5, 9], [0, 1, 0], { back: 60 }), { shot: '9-fires' },
         { call: `(() => { const { sim } = starwake, b = sim.baseFight.packs[0].bells.find((o) => o.ship.alive), at = b.ship.flight.position.clone(); starwake.on = () => at; b.ship.alive = false; starwake.advance(0.05); for (let i = 0; i < 14; i++) starwake.advance(1 / 30); return 'ok'; })()` }, see([9, 7, -17]), { shot: '10-falls' },
         { call: "(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 30); return 'ok'; })()" }, see([9, 7, -17]), { shot: '11-lies' },
-        until("fight.fliers.filter((e) => e.alive).length >= 5 && fight.fliers.some((e) => e.alive && ['striker', 'gunner', 'shutter'].includes(e.role))"),
-        { call: "(() => { const { fliers } = starwake.sim.baseFight, e = fliers.find((o) => o.alive && ['striker', 'gunner', 'shutter'].includes(o.role)); starwake.on = () => e.flight.position; return 'ok'; })()" }, see([20, 12, -46]), { shot: '12-flyer' }, see([70, 50, -190]), { shot: '13-over' },
+        until("fight.fliers.some((e) => e.alive && ['striker', 'gunner', 'shutter'].includes(e.role))"),
+        { call: "(() => { const { fliers } = starwake.sim.baseFight, e = fliers.find((o) => o.alive && ['striker', 'gunner', 'shutter'].includes(o.role)); e.dmg.hull = e.dmg.hullMax = 1e6; starwake.on = () => e.flight.position; return 'ok'; })()" }, see([12, 5, -26]), { shot: '14-flyer' }, see([30, 22, -80]), { shot: '15-over' },
       ];
     },
   },
