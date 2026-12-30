@@ -144,8 +144,7 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
       const a = (i / POD_JAWS) * 2 * PI + 0.6 * rand(i, k.n), out = i === POD_JAWS ? 2 : 13 + 12 * rand(i, 3), up = 9 + 12 * rand(i, 4);
       return { p: at.clone(), v: new THREE.Vector3(sin(a) * out, up, -cos(a) * out).addScaledVector(k.from, -on), q: st.q.clone(), spin: new THREE.Vector3(rand(i, 6) - 0.5, rand(i, 7) - 0.5, rand(i, 8) - 0.5).multiplyScalar(5), lies: false };
     });
-    effects.debris(at, 7);
-    effects.explosion(at, 5);
+    effects.sapBurst(at, 5);
   }
   const Q = new THREE.Quaternion();
   function stepBits(st, dt) {
@@ -226,7 +225,7 @@ export function createBloomArmyView(sim, root, effects, meshOf) {
     const { ship } = b, seen = ship.alive ? meshOf(ship) : null;
     if (seen) st.at.copy(seen.position);
     else if (!ship.alive) {
-      if (st.died === null) { st.died = sim.time; effects.sparks(st.at, false); effects.debris(st.at, 2.2); }
+      if (st.died === null) { st.died = sim.time; effects.sapBurst(st.at, 0.7); }
       st.dead = sim.time - st.died + 1e-3;
     }
     st.hurt = ship.dmg.hull < st.hull ? 1 : max(0, st.hurt - 4 * dt);

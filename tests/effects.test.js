@@ -477,3 +477,21 @@ test('an arc strikes a ship with hit boxes on its hull, not at its middle, where
   leap({ serial: 1, leaps: 1, leap: 1000, falloff: 0.5, damage: 10, hits: [], owner: 'player' }, near);
   assert.ok(struck[0].distanceTo(new Vector3(0, 0, -200)) < 0.01, `struck at ${struck[0].toArray()}`);
 });
+
+test("what the Bloom's ground army bursts into has no orange in it: its own acid green, and grey", () => {
+  const scene = new Group(), fx = createEffects(scene);
+  fx.sapBurst(new Vector3(), 5);
+  assert.ok(fx.liveParticles > 0 && fx.liveParticles <= 160 && fx.liveSmoke > 0 && fx.liveSmoke <= 40, `${fx.liveParticles} ${fx.liveSmoke}`);
+  let seen = 0;
+  scene.traverse((o) => {
+    if (!o.isPoints) return;
+    const colors = o.geometry.attributes.aColor.array;
+    for (let i = 0; i < colors.length; i += 3) {
+      const [r, g, b] = colors.slice(i, i + 3);
+      if (r + g + b === 0) continue;
+      seen++;
+      assert.ok(r <= g * 1.15, `orange: ${r} ${g} ${b}`);
+    }
+  });
+  assert.ok(seen > 40);
+});

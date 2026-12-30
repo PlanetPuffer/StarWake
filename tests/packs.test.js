@@ -5,6 +5,8 @@ import { SPOTS, inWall, offWall } from '../src/gen/baseplan.js';
 import { openAt } from '../src/sim/basevehicles.js';
 import { BELL, BELL_FIRE, MUZZLE } from '../src/sim/packs.js';
 import { BELL_MOUTH } from '../src/gen/shipkit/bloomarmy.js';
+import { Group, Vector3 } from 'three';
+import { armyShapes, createBloomArmyView } from '../src/render/bloomarmy.js';
 import { boltShape } from '../src/render/effects.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, baseWith } from './basefightkit.js';
@@ -124,4 +126,22 @@ test('a shot of theirs leaves the mouth that is drawn, no wider than it', () => 
 
 test('every gun of the base stands where a pack can be held off it: none is inside a spot', () => {
   assert.ok(SPOTS.every((s) => !openAt(s.x, s.z, BELL.half)));
+});
+
+test("a soldier or a pod shot down bursts in the Bloom's own way, never in a ship's fire", () => {
+  const sim = raid(), called = new Set();
+  fly(sim, 40, () => sim.baseFight.packs[0]?.bells.length >= 2);
+  const effects = new Proxy({}, { get: (_, name) => () => called.add(name) });
+  for (const _ of armyShapes());
+  const view = createBloomArmyView(sim, new Group(), effects, (ship) => ({ position: ship.flight.position, quaternion: ship.flight.quaternion }));
+  const look = () => view.sync(1 / 60, sim.time, new Vector3());
+  look();
+  const pod = sim.baseFight.landings.find((k) => k.ship.alive);
+  sim.baseFight.packs[0].bells[0].ship.alive = false;
+  pod.ship.alive = false;
+  Object.assign(pod, { phase: 'broken', broke: 'drills', t: 0 });
+  look();
+  assert.ok(called.has('sapBurst'), [...called].join());
+  assert.deepEqual(['explosion', 'debris', 'sparks'].filter((n) => called.has(n)), []);
+  view.dispose();
 });

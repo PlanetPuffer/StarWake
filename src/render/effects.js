@@ -155,6 +155,8 @@ const PULSE = new THREE.Color(0.4, 0.85, 1.8);
 export const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's lobs, stream and cloud
 const GILT = [new THREE.Color(1.9, 1.25, 0.4), new THREE.Color(1.5, 0.75, 0.2)]; // a Starfall's gold
 const SPORES = [new THREE.Color(1.8, 0.55, 1.1), new THREE.Color(0.5, 1.5, 1.2)]; // a spore call's burst
+const SAP = [new THREE.Color(1.2, 1.5, 0.9), ACID, new THREE.Color(0.25, 0.8, 0.08)]; // what of the Bloom's ground army bursts into
+const SAP_FLASH = new THREE.Color(1.1, 2.0, 0.6);
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
 const STREAM_DROPS = 4; // an acid stream's droplets a step…
 const STREAM_SPREAD = 0.012; // …within this (radians) of its line
@@ -184,6 +186,7 @@ const SMOKES = [SMOKE];
 const WHITE_WATER = new THREE.Color(0.47, 0.54, 0.6); // white water
 const STEAMS = Array.from({ length: 8 }, (_, i) => WHITE_WATER.clone().multiplyScalar(0.5 + 0.09 * i)); // …and steam, from its shaded foot to its top
 const SHARDS = [SHARD];
+const GREY_SMOKES = [TRAIL_SMOKE];
 const DUSTS = [DUST];
 const STONE_DUSTS = { ice: [new THREE.Color(0.52, 0.62, 0.70)], metal: [new THREE.Color(0.36, 0.33, 0.32)], carbon: [new THREE.Color(0.22, 0.20, 0.19)] }; // off a rock of another stuff
 const BLOWN = new THREE.Color(0.62, 0.56, 0.46), _puff = new THREE.Vector3();
@@ -621,6 +624,15 @@ export function createEffects(scene) {
       burst(light, p, Math.round(30 + 14 * k), 9 * s, FIRE, 2.6 * s, 1.1, 2.2, 1);
       burst(light, p, Math.round(16 + 6 * k), 45 * root, HOT, 0.6, 0.5, 1.0);
       burst(smoke, p, Math.round(6 + 4 * k), 4 * s, SMOKES, 3 * s, 2.0, 1.6, 0, 1.5);
+      burst(smoke, p, Math.round(4 + 2 * k), 25 * root, SHARDS, 0.5 * root, 1.0, 0.4);
+    },
+    /** One of the Bloom's ground army shot apart: its sap for fire, grey for smoke, no orange in it. */
+    sapBurst(p, sizeScale) {
+      const s = sizeScale, k = Math.min(s, BLAST_CAP), root = Math.sqrt(s);
+      light.spawn(p, 0, 0, 0, SAP_FLASH, 10 * s, 0.18, 0);
+      burst(light, p, Math.round(30 + 14 * k), 9 * s, SAP, 2.2 * s, 0.9, 2.2);
+      burst(light, p, Math.round(16 + 6 * k), 45 * root, SAP, 0.6, 0.5, 1.0);
+      burst(smoke, p, Math.round(6 + 4 * k), 4 * s, GREY_SMOKES, 2.4 * s, 1.6, 1.6, 0, 1.5);
       burst(smoke, p, Math.round(4 + 2 * k), 25 * root, SHARDS, 0.5 * root, 1.0, 0.4);
     },
     /** A rock breaking: dust, of its `stuff`'s colour, and a few sparks. */
