@@ -585,6 +585,7 @@ export const SCENES = {
       if (p.ability.shell.count < 40) throw new Error('hanging: ' + p.ability.shell.count); }`),
   armour: ARMOUR(SPACE('belt', 6)), // you in the Bastion's Bolt-on armour
   beasts: RAIDERS(1, ['leech', 'jelly', 'barbshell', 'rider']), // the wild animals
+  flyers: RAIDERS(1, ['striker', 'gunner', 'shutter']), // the Bloom's middle-sized flyers
   odd: RAIDERS(1, ODD), // the odd ones, the parts they carry on them
   oddfar: RAIDERS(4, ODD),
   pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
