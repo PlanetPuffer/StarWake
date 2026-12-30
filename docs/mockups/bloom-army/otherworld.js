@@ -1,7 +1,7 @@
 // The Bloom's army drawn again, otherworldly, in three directions; the same three roles in each: the runner, the bulwark, the sky guard. -z ahead, y up from the ground.
 // `open` (0 to 1): how far a runner's arms are open; `lift`: how far a gun is swung up; `lids`, `full`: a bulwark's flares (movers.js).
 import { BONE, DARK, FIRE, HORN, IRON, IVORY, LIGHT, PLUM, STEEL, TAU, mix, stuff } from './shellwork.js';
-import { AMBER, add, both, cyl } from './beast.js';
+import { ACID, AMBER, HEART, add, both, cyl } from './beast.js';
 import { ARMOUR, BAND, HULL, box, orb, rod, rolled, shell, standing, tube } from './shells.js';
 import { flareParts } from './movers.js';
 import { BLOCK, KEEL, NAVY, SLAB, bow, deep, heart, piece, relicRing, set, sizes, strung } from './pieces.js';
@@ -162,6 +162,6 @@ const gunPose = (y, z) => ({ lift = 0 }) => [['body', frame()], ['gun', frame([0
 const SAND = stuff(0xc58a58, 2), PRESSED = stuff(0x9a6238, 2);
 const rut = (w) => (s) => { s.plate((u, v) => [mix(-w, w, u), 0.05, mix(-1, 34, v)], { t: 0.3, nu: 2, nv: 8, out: [0, 1, 0], paint: PRESSED, rim: PRESSED, bevel: 0.01 }); both((k) => { for (let i = 0; i < 12; i++) piece(s, (t) => [k * (w + 0.35 + 0.25 * Math.sin(i * 2.3)), 0.0, i * 2.9 - 0.6 + 3.3 * t], sizes([[0.3, 0.15], [0.8, 0.42 + 0.12 * Math.sin(i * 1.7)], [0.3, 0.15]]), [0, 1], { side: [1, 0, 0], section: KEEL, rows: 3, paint: SAND, rim: SAND, cap: SAND, lit: [false, false] }); }); };
 export const RUTS = [['rut', 2.6], ['wide rut', 6.0], ['rut of a guard', 4.3], ['thin rut', 0.8]].map(([name, w]) => rig(name, [w, 1, 34], { all: rut(w) }, () => [['all', frame()]], { size: 1.6, fill: 0.1 }));
-export const ROLLERS = [rig('A runner', [8, 13, 13], rollerRunner, rollerPose, look(1.4)), rig('A bulwark', [20, 16, 18], rollerWall, (st) => [['body', frame()], ...flares(FLARES_A, st)], look(2.4)), rig('A sky guard', [13, 15, 21], rollerGuard, gunPose(9.6, 0.6), look(2.0))];
+export const ROLLERS = [rig('A runner', [8, 13, 13], rollerRunner, rollerPose, look(1.4)), rig('A bulwark', [20, 16, 18], rollerWall, (st) => [['body', frame()], ...flares(FLARES_A, st)], look(2.4)), rig('A sky guard', [13, 15, 21], rollerGuard, gunPose(9.6, 0.6), look(2.0, { inner: ACID, second: HEART }))];
 export const ARCHES = [rig('B runner', [9, 12, 9], cRunner, cRunnerPose, look(1.3)), rig('B bulwark', [18, 17, 14], cWall, (st) => [['body', frame()], ...flares(FLARES_B, st)], look(2.4)), rig('B sky guard', [13, 16, 20], cGuard, gunPose(9.2, 0.1), look(2.0))];
 export const WOUND = [rig('C runner', [7, 10, 20], woundParts.runner, grab, look(1.3)), rig('C bulwark', [18, 16, 19], woundParts.bulwark, (st) => [['body', frame()], ...flares(FLARES_C, st)], look(2.4)), rig('C sky guard', [15, 15, 20], woundParts.guard, gunPose(9.4, 0.4), look(2.0))];

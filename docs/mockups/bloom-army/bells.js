@@ -54,7 +54,7 @@ const shin = (l, w) => (s) => {
 const foot = (up, w) => (s) => { turned(s, [[w * 1.32, 0], [w * 1.42, up * 0.22], [w * 1.0, up * 0.7], [w * 0.7, up]], { n: 9, paint: [IVORY, BONE, PLUM] }); each(3, (a) => hook(s, [round(a, w * 0.85, up * 0.66), round(a, w * 1.5, up * 0.52), round(a, w * 1.78, 0.02)], w * 0.5, { rows: 2 }), 0.5); };
 
 // ---------- how it stands and falls ----------
-const LOOK = { inner: 0x86e010, second: 0xdcffa0, beat: 1.25, fill: 0.24 };
+const LOOK = { inner: 0x86e010, second: 0xc8ff78, beat: 1.25, fill: 0.24 };
 /** How its bell goes on `n` single steps a round: driven on over the planted feet with each, down as it lands, still between; and the jolt of a hit, the kick of a shot. */
 export function carried({ walk = null, kick = 0, jolt = 0, from = [0, -1] }, { beats, surge = 0.35, sink = 0.14, roll = 0.03, pivot = 2 }) {
   const w = walk === null ? 0 : walk * beats * 2 * PI, on = walk === null ? 0 : 1;

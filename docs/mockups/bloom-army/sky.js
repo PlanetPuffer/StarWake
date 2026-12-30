@@ -10,7 +10,7 @@ import { orb, rod, tube } from './shells.js';
 
 const { sin, cos, PI, max, min } = Math, DEG = PI / 180;
 // Its shell in two tones, and the bands across it.
-const PALE = stuff(0xcdc4ad, 1), MAGENTA = stuff(0x8a3a68, 1);
+export const PALE = stuff(0xcdc4ad, 1), MAGENTA = stuff(0x8a3a68, 1);
 /** How large each stands, of what it is drawn at here. */
 export const FIT = { shutter: 0.201, striker: 0.1333, gunner: 0.1241 };
 /** Where the striker's shot leaves it. */

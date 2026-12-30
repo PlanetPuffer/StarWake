@@ -158,7 +158,7 @@ export function coat({ size = 1, inner = 0xff7428, second = 0xffb060, charge = 0
         vec3 inn = kSecond > 0.5 ? uSecond : uInner;
         float facing = saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), alive = 1.0 - uState.w, full = uState.y;
         float run = uState.x > 0.0 ? exp( -pow( ( vBody.y - uState.x * 1.1 ) / 0.2, 2.0 ) ) + 0.6 * step( vBody.y, uState.x ) : 0.0;
-        vec3 hot = inn * vec3( 1.1, 1.7, 1.4 ) + vec3( 0.06, 0.05, 0.02 ), leak = inn * vec3( 1.0, 1.9, 1.2 ) + vec3( 0.0, 0.05, 0.02 );
+        vec3 hot = inn * vec3( 1.1, 1.7, 1.4 ) + vec3( 0.06, 0.05, 0.02 ), leak = inn * vec3( 1.0, inn.g > inn.r ? 0.75 : 1.9, 1.2 ) + vec3( 0.0, 0.05, 0.02 );
         totalEmissiveRadiance = diffuseColor.rgb * uState.z * ( 0.5 + 0.5 * vShade );
         // What light gets out between the plates lies on whatever is deep among them.
         float deep = pow( 1.0 - vShade, 2.0 );
