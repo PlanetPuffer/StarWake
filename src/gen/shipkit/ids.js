@@ -1,3 +1,5 @@
+const same = (a, b) => a === b || (a !== a && b !== b); // (NaN is itself, as it is in a text key)
+
 /**
  * Numbers for `size` numbers at a time (2 to 6 of them), from 0 up in the order they are first asked for: the same ones give the same
  * number, as text keys of them in a Map would (-0 is 0), at a tenth of the cost. `ids(a, b, ...)` gives theirs, `ids.size()` how many there are.
@@ -26,7 +28,7 @@ export function createIds(size) {
     let k = spread(a, b, c, d, e, f) & (room - 1);
     for (; at[k] >= 0; k = (k + 1) & (room - 1)) {
       const o = size * at[k];
-      if (held[o] === a && held[o + 1] === b && (size < 3 || held[o + 2] === c) && (size < 4 || held[o + 3] === d) && (size < 5 || held[o + 4] === e) && (size < 6 || held[o + 5] === f)) return at[k];
+      if (same(held[o], a) && same(held[o + 1], b) && (size < 3 || same(held[o + 2], c)) && (size < 4 || same(held[o + 3], d)) && (size < 5 || same(held[o + 4], e)) && (size < 6 || same(held[o + 5], f))) return at[k];
     }
     if (2 * count === room) { grow(); return ids(a, b, c, d, e, f); }
     const o = size * count;

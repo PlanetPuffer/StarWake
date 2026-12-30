@@ -1,5 +1,5 @@
 // The kit's finishing sums (gen/shipkit/kit.js, ids.js): numbers in a table do what text keys of them would, however near a key's
-// edge, however large and however many; a hull's faces are smoothed as three.js smooths them, and shaded and worn alike wherever it stands.
+// edge, however large and however many; a hull's faces are smoothed as three.js smooths them, worn where two of them meet, and shaded as they were before the tables came.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -12,7 +12,7 @@ import { createKit } from '../src/gen/shipkit/kit.js';
 const byText = () => { const seen = new Map(); return (...of) => { const key = of.map((v) => `${v}`).join(); if (!seen.has(key)) seen.set(key, seen.size); return seen.get(key); }; };
 
 test('numbers get the ids that text keys of them would, in the order they come', () => {
-  const rng = createRng(4), odd = [0, -0, 1, -1, 2 ** 31 - 1, 2 ** 31, -(2 ** 31), 2 ** 32, 2 ** 32 + 1, -(2 ** 32), 2 ** 52, 1e15, 3e9];
+  const rng = createRng(4), odd = [0, -0, 1, -1, 2 ** 31 - 1, 2 ** 31, -(2 ** 31), 2 ** 32, 2 ** 32 + 1, -(2 ** 32), 2 ** 52, 1e15, 3e9, NaN, Infinity, -Infinity];
   for (const size of [2, 3, 6]) {
     const ids = createIds(size), text = byText(), pick = () => (rng.range(0, 1) < 0.5 ? odd[Math.floor(rng.range(0, odd.length))] : Math.round(rng.range(-9, 9)));
     for (let i = 0; i < 20000; i++) { const of = Array.from({ length: size }, pick); assert.equal(ids(...of), text(...of), of.join()); }
@@ -77,7 +77,10 @@ test('edges are worn where text keys find two faces meeting, to the last bit', (
   assert.ok(worn > 100 && worn < 1400, `${worn} of its faces' sides`); // (some, and not all of the 1,440 two of them share)
 });
 
-test('corners that lie and face alike are shaded alike, and one in a nook darker than one in the open', () => {
+/** The shades of the test's two shapes as the kit gave them with text keys (at ca0020061). */
+const PINNED = [0.617521, 0.68273, 0.685228, 0.689459, 0.730769, 0.749572, 0.756552, 0.801282, 0.876251, 0.902941, 0.903343, 0.921487, 1], SHEET = 1233.2403;
+
+test('corners that lie and face alike are shaded alike, one in a nook darker than one in the open, each as dark as it was with text keys', () => {
   const { position, normal, lit } = (() => { const k = createKit(); k.box([20, 1, 20], [0, 0, 0], { both: false, cut: 0 }); k.box([2, 12, 20], [-0.0001, 6.4, 0], { both: false, cut: 0 }); return k.finish().attributes; })();
   const seen = new Map();
   for (let i = 0; i < position.count; i++) {
@@ -86,4 +89,7 @@ test('corners that lie and face alike are shaded alike, and one in a nook darker
     assert.equal(lit.array[i], seen.get(key));
   }
   assert.ok(Math.min(...lit.array) < 0.8 && Math.max(...lit.array) > 0.95, `${Math.min(...lit.array)} to ${Math.max(...lit.array)}`);
+  assert.deepEqual([...new Set(lit.array)].map((v) => Math.round(v * 1e6) / 1e6).sort(), PINNED);
+  const sheet = finished(crumpled()).lit.array;
+  assert.equal(Math.round(sheet.reduce((sum, v) => sum + v, 0) * 1e4) / 1e4, SHEET);
 });
