@@ -1,6 +1,6 @@
 ## The fights on the Breaking Shore (shore-fights)
 
-Dock, launch, Tab+Home in flight for the rogues' space, then clear it and go down (or L at once).. It should be about as hard as any other surface of its sector.
+Dock, launch, Tab+Home in flight for the rogues' space, then clear it and go down (or L at once). It should be about as hard as any other surface of its sector.
 
 - [ ] Is it plain what to shoot? Each yard is marked at its reactor, a big yellow-plated drum with a light in it, on the sand before the bow of a whole hull.
 - [ ] Break one from inland, one by diving over the hull from the sea, one from along the sand. All should work, in any order, with any first gun.

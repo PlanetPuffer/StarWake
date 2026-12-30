@@ -1,0 +1,12 @@
+## Rogue space on the route (rogue-card)
+
+In the dock, launch, and play to sector 5 or later, or press N in flight a few times: about three runs in four have been offered it by sector 12. In the console `starwake.jumpToSector(5)` then `starwake.warpToRoute()` deals another route.
+
+- [ ] On the map: a world with its boss and the rogues' yellow cross, at the top, "Rogue space". Its card says in few words what it is. Is it plain that it is harder, and that you may leave the crews be?
+- [ ] Pass it by: there is always an ordinary way on beside it, and it does not come again that run.
+- [ ] Take it: two waves come out of the wrecks, then the way down opens, the yards on the shore, and the boss over it all as you climb.
+- [ ] The ship flies as in any other space: nothing pulls it down towards the blue world.
+- [ ] The comms: a line as you come in, one as you near a gang, one when you stir it, one as you come over the shore. None of them in the middle of the screen.
+- [ ] Taken just after a planet it is the space alone: four waves, then the boss.
+- [ ] A boss among the wrecks: does each fly there without hanging on one? Any of the usual ones may come till the prison barge does.
+- [ ] Does it feel a little harder than an ordinary sector, and worth it?

@@ -1,6 +1,6 @@
 ## The rogues at work (rogue-gangs)
 
-Dock, launch, then Tab+Home in flight: a new rogues' space each time, now with its gangs..
+Dock, launch, then Tab+Home in flight: a new rogues' space each time, now with its gangs. In a run it has a card: `rogue-card.md`.
 
 - [ ] Fly up to any wreck from far off: nothing may pop in or change as you near it.
 - [ ] Watch a gang from about 150 off: cutters with beams and sparks on a cut, carriers with a plate to the hauler, the crane's hook going down and up, two tugs with a ring on their lines. Is each clearly doing something, without being messy?

@@ -1052,7 +1052,7 @@ export const onBase = (run) => (run.both ? run.leg === 'surface' : Boolean(run.f
  * The run back at the start of its sector, on its space leg, with `changes` (a twist, a seed: debug): what its legs
  * since banked (see foldLeg) is dropped, so a sector flown again counts once. It is rogue space where its territory is.
  */
-export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase({ ...run, both: null }) ? 'surface' : 'space', both: null, carry: null, rogue: rogueHeld(changes.territory ?? run.territory), snared: false, deadShip: false, ...changes });
+export const restartSector = (run, changes = {}) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase({ ...run, both: null }) ? 'surface' : 'space', both: null, carry: null, rogue: rogueHeld(changes.territory ?? run.territory), snared: false, deadShip: false, ...changes });
 
 /** A jump trap (the jump trap design) comes only from this sector… */
 export const TRAP_FROM = 4;
