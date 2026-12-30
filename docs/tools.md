@@ -312,8 +312,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
-- `node tests/tools/satfight.mjs [--sectors 4,8,12] [--hands weak,average,good] [--ways none,alone,dish,all] [--stock] [--late s] [--seeds n]`:
-  how the fight above a planet goes with a navy's satellite over it, left alone, its dish broken or all of it, beside the same
+- `node tests/tools/satfight.mjs [--sectors 4,8,12] [--hands weak,average,good] [--ways none,alone,dish,all] [--stock] [--late s] [--side bloom] [--seeds n]`:
+  how the fight above a planet goes with a satellite of theirs over it, left alone, its dish broken or all of it, beside the same
   sector without: wins, hull left, seconds, how often the dish was broken in time. For a change to `src/sim/rivalsat.js`.
 - `node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 1 or 2000,3000 (pooled)] [--biomes desert,ice] [--ships a,b] [--guns a,b] [--by] [--hits n] [--wing]
   [--walker siege|keep|gantry] [--plan 2] [--launchers seeker,swarm] [--set sweep.damage=130] | --spots [--down]`: a planet's great walker fought by scripted pilots: won, died, the lowest a middle won fight got to and how long; `--spots`: what
@@ -363,7 +363,7 @@ whole. Each tool's own header says more.
 - `for p in 1 2 3 4 5 6; do npm run film -- last-fight <out>/$p --part $p --sound --mb 9.5; done`: the whole last fight from the game in six films (the Gate twice, the wreck, the jump, the end of the road, Communion and the last pass), named as each thing comes, under 13 MB each; the ending after it is `last-sector`.
 - `npm run film -- last-sector <out folder> --sound`: the story's last sector as its pilot sees it won, from their seat in one take: the last pass, the hatch, aboard, the beacons, the gate, the ending's page and on, 58 s. `npm run shot -- lastsector --gpu`: the same in stills, with its card, the Gate's page and the log (`NOSIDE=1`: the page of a pilot of no side). `story-shape` and `story-title`: drawings of what the story might leave in the sky and behind the title, not in the game. `npm run gpuframe -- --scenes lastsectorroad` times its road out.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
-- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:
+- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--above whole|spent|broken (their satellite as you left it, with --held)] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces, a gas giant's (`--biomes gas`) too, flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
   one) and keep each median within 10%; many seeds by `npm run remote`.
