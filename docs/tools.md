@@ -28,7 +28,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/amongwrecks.mjs [--skies rogue,wrecks] [--seeds 6] [--sectors 4,9] [--seconds 60]`: how ships of both sides get about among the
   great pieces of the rogues' space, beside a wreck field: any that hangs or is inside one, crashes a minute, flights through a ring (see that file).
 - `npm run shot -- rogue-space --gpu --sheet [--seed N]`: the rogues' space (Tab+Home, `src/gen/roguespace.js`) from the seat, back along the lane, in a thick place, beside a wreck and from afar
-  (`BARE=1`: without the HUD). `npm run gpuframe -- --scenes rogueseat,roguethick,rogueafar`: its frame with a full wave, your squadron and their shots. `node tests/tools/modelcheck.mjs litter`: its
+  (`BARE=1`: without the HUD); `-- rogue-gangs`: its gangs at work, and one stirred. `npm run gpuframe -- --scenes rogueseat,roguethick,rogueafar`: its frame with a full wave, your squadron and their shots;
+  `--nearing 800` on any scene: whether a thing is drawn another way, or comes in, as you near it. `node tests/tools/modelcheck.mjs litter`: its
   pieces (`src/gen/shipkit/litter.js`). `node tests/tools/jumpframes.mjs --rogue`: the jump into it, beside the same jumps without. In the console `starwake.rogueSpace(seed, changes)`.
 - `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--sky rogue] [--tail]`: how sectors go for a scripted pilot (won, died,
   clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).

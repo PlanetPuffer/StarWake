@@ -59,7 +59,13 @@ function chain(h, { share = 0.5, fill = 0.97, to = h.to }) {
 const ENGINES = 5; // an engine block's unit
 const block = [[-1.3, 0, -3.2, 3.6], [1.3, 0, -3.2, 3.6], [0, 0, -1.6, 3.4]].concat([[-2.4, 1.8], [2.4, 1.8], [-2.4, -1.8], [2.4, -1.8]].flatMap(([x, y]) => [[x, y, 0.6, 1.5], [x, y, 2.4, 1.9], [x, y, 3.4, 2]]));
 
+/** The crane on the great wreck, in world units about its foot: its mast, its jib along -z to the tip the hook hangs from, and the weight behind. Its drawing (shipkit/litter.js) reads these. */
+export const CRANE = Object.freeze({ mast: 104, tip: Object.freeze([0, 112, -190]), back: Object.freeze([0, 101, 34]), thick: 3.2 });
+/** A line of spheres of radius `r` from `a` to `b`. */
+const line = (a, b, r) => { const n = Math.ceil(Math.hypot(...a.map((v, i) => b[i] - v)) / (r * 1.6)); return Array.from({ length: n + 1 }, (_, i) => [...a.map((v, k) => v + ((b[k] - v) * i) / n), r]); };
+
 const MAKES = {
+  crane: () => [...line([0, 4, 0], [0, CRANE.mast, 0], 5), ...line(CRANE.back, CRANE.tip, 5), [CRANE.back[0], CRANE.back[1] - 3, CRANE.back[2], 9]],
   slice: () => walls(HULLS.slice, RING), cage: () => walls(HULLS.cage, RING), flank: () => walls(HULLS.flank, RING),
   bow: () => [...chain(HULLS.bow, { fill: 0.85, to: -0.28 }), ...walls(HULLS.bow, RING)], // full, but for its sawn end
   half: () => [...chain(HULLS.half, { share: 0.27 }), ...walls(HULLS.half, GREAT)],
@@ -72,7 +78,7 @@ export function pieceSpheres(name) {
   return made.get(name);
 }
 /** How long a great piece is, bow to stern, and how far it reaches to a side, at size 1. */
-export const PIECES = Object.freeze(Object.fromEntries(Object.keys(MAKES).map((name) => {
+export const PIECES = Object.freeze(Object.fromEntries(Object.keys(MAKES).filter((name) => name !== 'crane').map((name) => {
   const h = HULLS[name];
   return [name, Object.freeze(h ? { long: (h.to - h.from) * h.long * h.unit, wide: (h.wide / 2) * h.unit } : { long: 10.5 * ENGINES, wide: 5.5 * ENGINES })];
 })));
