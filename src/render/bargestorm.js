@@ -11,8 +11,11 @@ import { STORM, outerAt, trails } from '../sim/bargestorm.js';
 import { createRng } from '../core/rng.js';
 import { shipMaterial } from './kitship.js';
 
-/** Sheets, lengths of cells, chips: what each is drawn as, how many, the smallest and largest, half across; how fast the largest and smallest of all tumble; how near her the first fly. */
-const KINDS = [[tornSheet, 230, 15, 36], [cellWall, 230, 15, 36], [tornChip, 500, 7, 16]], TUMBLES = [0.5, 2.6], INNER = 270;
+/** Sheets, lengths of cells, chips: what each is drawn as, how many, the smallest and largest, half across; how fast the largest and smallest of all tumble; none of them in the hull she still has (see `inHull`). */
+const KINDS = [[tornSheet, 230, 15, 36], [cellWall, 230, 15, 36], [tornChip, 500, 7, 16]], TUMBLES = [0.5, 2.6];
+/** Whether `x, y, z` of her frame is in her hull, the block of side `lost` gone from it: what would fly through it is not drawn. */
+const HULL = { block: 262, yard: 110, under: -75, over: 95, fore: -290, aft: 345 };
+const inHull = (x, y, z, lost) => y > HULL.under && y < HULL.over && z > HULL.fore && z < HULL.aft && Math.abs(x) < (Math.sign(x) === lost ? HULL.yard : HULL.block);
 /** It is thinned out within this of your ship, so that nothing fills your eyes; and, she gone, flies apart and is out so long after. */
 const CLEAR = [16, 60];
 export const STORM_ENDS = 5;
@@ -24,7 +27,7 @@ const smooth = (u) => { const t = Math.max(0, Math.min(1, u)); return t * t * (3
 function stations(rng) {
   const each = TAU / STORM.arms;
   return KINDS.flatMap(([, many, least, most], kind) => Array.from({ length: many }, (_, i) => {
-    const z = rng.range(-1, 1) * STORM.long * 0.97, r = INNER + (outerAt(z) - INNER) * Math.sqrt(rng.next()), size = least + (most - least) * rng.next() ** 1.7, large = Math.min(1, size / 36);
+    const z = rng.range(-1, 1) * STORM.long * 0.97, r = STORM.inner + (outerAt(z) - STORM.inner) * Math.sqrt(rng.next()), size = least + (most - least) * rng.next() ** 1.7, large = Math.min(1, size / 36);
     const u = rng.next(), behind = (u < 0.4 ? u * 0.45 : 0.18 + (u - 0.4) * 1.367) * STORM.full * each; // thickest at an arm's front
     return {
       kind, i, z, r, size, angle: -trails(r, z) - (i % STORM.arms) * each - behind, axis: new Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).normalize(),
@@ -53,13 +56,15 @@ export function createBargeStorm(group) {
       if (gathers) blockPose(block, BREAKS.parts, _b, _q);
       for (const p of all) {
         const a = storm.way * (turn + p.angle), r = p.r + after * (30 + 50 * p.late); // let go, it goes on outward
-        _a.set(Math.cos(a) * r, STORM.over + Math.sin(a) * r, p.z).applyQuaternion(quaternion).add(position);
+        _a.set(Math.cos(a) * r, STORM.over + Math.sin(a) * r, p.z);
+        const hidden = inHull(_a.x, _a.y, _a.z, block.side);
+        _a.applyQuaternion(quaternion).add(position);
         if (gathers) { // from where the block came apart: out from there, then round into its place
           const u = smooth((storm.t - 0.5 * p.late) / (STORM.gathers - 0.6));
           _way.copy(p.from).applyQuaternion(_q).add(_b).addScaledVector(_s.copy(p.axis), 60 * storm.t);
           _a.lerpVectors(_way, _a, u);
         }
-        const near = _a.distanceTo(you), size = p.size * left * smooth((near - CLEAR[0]) / (CLEAR[1] - CLEAR[0]));
+        const near = _a.distanceTo(you), size = (hidden && !gathers ? 0 : p.size) * left * smooth((near - CLEAR[0]) / (CLEAR[1] - CLEAR[0]));
         _t.setFromAxisAngle(p.axis, p.salt + p.spin * time);
         kinds[p.kind].setMatrixAt(p.i, _m.compose(_a, _t, _s.setScalar(size / 6)));
       }

@@ -122,6 +122,23 @@ test('you hear an arm come before it is on you, each time; and it hurts a squadm
   assert.ok(said(m, 'caught').length >= 1 && said(m, 'caught').every((e) => e.mate));
 });
 
+test('the drum on the block that goes fires no more from when its seam burns', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const m = meet(V(700, 500, -200), { stage: 3, seed, wants: ['rockets'] });
+    assert.ok(on(m, 10, () => m.ai.rockets.part !== null));
+    const own = m.ai.rockets.own;
+    m.ai.block.side = own === 1 ? -1 : 1;
+    if (own > 1) continue; // the middle one stands
+    m.boss.phase = 4;
+    assert.ok(on(m, 1, () => m.ai.block.mode === 'tears'));
+    on(m, 0.1);
+    const left = m.boss.parts[own].ai.left;
+    assert.notEqual(m.ai.rockets.own, own, 'its turn is over');
+    on(m, BREAKS.tears - 0.3);
+    assert.equal(m.boss.parts[own].ai.left, left);
+  }
+});
+
 test('she holds nobody where it passes', () => {
   const m = storms(V(0, STORM.over + 380, 0));
   m.ai.grip.wait = 0;

@@ -5,8 +5,9 @@
 // missiles (ordnance.js), so all that stops or fools one does; what is hers alone is here: its way out of the tube, that it never passes
 // through her, and how it winds. bargefight.js steps this, and hands in what swivels a drum.
 import { Vector3 } from 'three';
-import { DRUM, RADII, UNIT } from '../gen/warships/bargelayout.js';
+import { DRUM, DRUMS, RADII, UNIT } from '../gen/warships/bargelayout.js';
 import { bears, clearLine, mouthOf } from './bargebeam.js';
+import { blockStands } from './bargebreak.js';
 import { shipHit, stageOf } from './boss.js';
 import { holdMark, markFor, restAfter, showsTill, spend } from './bossquarry.js';
 import { begins, between, calledOff, hemmed, mayBegin } from './bargeturns.js';
@@ -72,14 +73,19 @@ function windsClear(ship, from, way, far, own) {
 /** Her drums a step on. `lay(ship, part, at, dt)` turns one toward `at`, how far off it it is left; `heldBy(ai, f)`: her beam has them, or a line on them. The rest as bargefight.js stepBarge has it, with `send(ship, spec)`, a rocket into the world, and `gone(o, at)`, one that goes off at `at`, harmless. */
 export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
   const { ai } = ship, r = ai.rockets, { screw } = r, drums = (ai.drums ??= ship.parts.filter((p) => p.role === 'rocketdrum')), stage = stageOf(ship);
+  /** Whether drum `p`, the `i`th, can take a turn: it stands, and so does the block it may be on. */
+  const mans = (p, i) => works(p) && blockStands(ai, Math.sign(DRUMS[i].at[0]));
   stepFlying(ship, r, dt, io);
   if (screw.mode === 'flies' && (screw.left -= dt) <= 0) screw.mode = 'rest';
   r.winds -= dt;
-  if (r.part && !works(r.part)) over(true);
+  if (r.part && !mans(r.part, r.own)) over(true);
   if (!r.part) begin();
   if (r.part) (screw.mode === 'spins' || screw.mode === 'laid' || r.winding ? wind : fire)();
   drums.forEach((p, i) => {
-    if (!works(p)) return;
+    if (!mans(p, i)) {
+      p.ai.on = false;
+      return;
+    }
     const d = p.ai;
     if (p !== r.part) {
       const at = r.who?.alive ? r.who : sim.player, sees = at.alive && (at !== sim.player || ai.seen) && within(p, at.flight, ROCKETS) && bears(ship, p, at.flight.position, ROCKETS.pad, i);
@@ -125,7 +131,7 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
     const drumFor = (f, spec, can) => {
       for (let k = 1; k <= drums.length; k++) {
         const i = (r.turn + k) % drums.length, p = drums[i];
-        if (works(p) && p.ai.left === TUBES && within(p, f, spec) && can(p, i, f)) return i;
+        if (mans(p, i) && p.ai.left === TUBES && within(p, f, spec) && can(p, i, f)) return i;
       }
       return -1;
     };

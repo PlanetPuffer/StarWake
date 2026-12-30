@@ -112,6 +112,23 @@ test('…but not while more than one of the last round flies, and then only one 
   assert.equal(called(m).length, 2, 'the one after it waits its time');
 });
 
+test('one left of an earlier round still counts when its kind has come again: two of hers flying, no round', () => {
+  const m = meet(AT, { wants: ['line'], sector: 8 }), hers = () => m.sim.enemies.filter((e) => e.alive && e.carrier === m.boss.id && !e.mount);
+  const kept = [];
+  for (const [round, kind] of [['riot', 'line'], ['elites', 'elites'], ['riot', 'line']].entries()) {
+    assert.ok(on(m, 60, () => called(m).length === round + 1), kind[0]);
+    assert.ok(on(m, 25, () => m.ai.waves.fought > 0));
+    const fresh = hers().filter((e) => !kept.includes(e));
+    if (kind[1] === 'line') kept.push(fresh.pop());
+    fresh.forEach((e) => hit(m, e));
+  }
+  on(m, 40);
+  assert.equal(hers().length, 2, `the first line's and the last's: ${hers().map((e) => [e.role, Boolean(e.riot), kept.indexOf(e)])} ${called(m)}`);
+  assert.equal(called(m).length, 3, `${called(m)}`);
+  hit(m, hers()[0]);
+  assert.ok(on(m, 25, () => called(m).length === 4));
+});
+
 test('with little room a smaller wave comes, never past the most ships in a fight; with next to none it waits for room', () => {
   const crowded = (others) => {
     const m = meet(AT, { wants: ['line'] });

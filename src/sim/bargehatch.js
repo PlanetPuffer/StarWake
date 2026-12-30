@@ -23,12 +23,6 @@ export function riding({ ships }) {
   for (const s of ships) if (s.alive && s.mount) return true;
   return false;
 }
-/** How many of `wave` there are still to fight. */
-export function standing(wave) {
-  let n = yetToCome(wave);
-  for (const s of wave.ships) if (s.alive) n++;
-  return n;
-}
 /** Where one of a row, `i` its place in it from the middle, is, `t` of its ride out (0 to 1), in her own frame. */
 export const rideAt = (i, t, out) => { OUT.getPoint(t * t * (3 - 2 * t) * 0.4 + t * 0.6, out); out.x += i * ABREAST; return out; };
 /** Where they come clear of her, in the world: into `out`. */

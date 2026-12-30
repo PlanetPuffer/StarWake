@@ -3,7 +3,7 @@
 import { stageOf } from './boss.js';
 import { holdMark, markFor } from './bossquarry.js';
 import { begins, hemmed, mayBegin, waitsFor } from './bargeturns.js';
-import { doorOf, riding, standing, yetToCome } from './bargehatch.js';
+import { doorOf, riding, yetToCome } from './bargehatch.js';
 import { ELITES, callElites } from './bargeelites.js';
 import { RIOT, callLine } from './bargeriot.js';
 import { Vector3 } from 'three';
@@ -24,6 +24,12 @@ export const createWaves = () => ({ kind: null, wait: null, fought: 0, beaten: t
 
 const _door = new Vector3();
 const near = (ship, f) => f.position.distanceTo(ship.flight.position) < WAVES.sees;
+/** Ships of hers that fly or are still to come, whichever round they came in: one let go of by its wave as the next of its kind is called counts still. */
+function flying(ship, sim) {
+  let n = yetToCome(ship.ai.line) + yetToCome(ship.ai.elites);
+  for (const e of sim.enemies) if (e.alive && e.carrier === ship.id) n++;
+  return n;
+}
 const byRank = (rows, sim) => rows.findLast(([from]) => (sim.curve ?? 1) >= from)[1];
 
 /** Whether her next wave is due, whom it is for and how many come. `io`: bargefight.js stepBarge's, with `room()`, how many more ships the field takes; `rng` hers alone. */
@@ -35,7 +41,7 @@ export function stepWaves(ship, sim, dt, io, { told }) {
   waves.kind ??= rng.next() < 0.5 ? 'line' : 'elites';
   waves.wait ??= rng.range(...WAVES.first);
   waves.wait = Math.max(0, waves.wait - dt);
-  const over = standing(line) + standing(elites);
+  const over = flying(ship, sim);
   if (!waves.beaten) {
     if (!riding(line) && !riding(elites) && yetToCome(line) + yetToCome(elites) === 0) waves.fought += dt;
     if (over > WAVES.left) return;
