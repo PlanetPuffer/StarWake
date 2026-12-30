@@ -9,7 +9,7 @@ import { restOf } from '../../sim/pivots.js';
 
 const { sin, cos, PI, max, min } = Math, DEG = PI / 180, MAGENTA = 'flesh';
 /** How large each stands, of what it is drawn at here, and its middling plate's width there: what its bone's lines are measured by. */
-const FIT = Object.freeze({ striker: 0.1333, gunner: 0.1241 }), PLATE = Object.freeze({ striker: 7.2, gunner: 7.6 });
+const FIT = Object.freeze({ striker: 0.1333, gunner: 0.1241, shutter: 0.157 }), PLATE = Object.freeze({ striker: 7.2, gunner: 7.6, shutter: 8 }); // (a shutter is round, so it is shorter than the others: to the eye it is as big)
 /** The middling plate's width of each at its true size (render/raiderlook.js). */
 export const FLYER_PLATE = Object.freeze(Object.fromEntries(Object.keys(FIT).map((id) => [id, FIT[id] * PLATE[id]])));
 
@@ -35,26 +35,26 @@ const flyer = (id, draw) => (k) => {
   s.within(new Matrix4().makeScale(q, q, q), () => draw({ ...s, slides, fire, q }));
 };
 
-/** Part of a tube about [`x`, `y`]: `r(v)` its radius, from angle `a0` to `a1` (degrees, 0 its right, 90 its top), from `z0` to `z1`, its two ends cut aslant by `skew`; `tall`: how much higher than wide. */
-const tube = ([x, y], r, [a0, a1], [z0, z1], { skew = 0, tall = 1 } = {}) => (u, v, up) => { const a = mix(a0, a1, u) * DEG, q = r(min(1, max(0, v))) + up; return [x + cos(a) * q, y + sin(a) * q * tall, mix(z0, z1, v) + skew * (u - 0.5)]; };
+/** Part of a tube about [`x`, `y`]: `r(v)` its radius, from angle `a0` to `a1` (degrees, 0 its right, 90 its top), from `z0` to `z1`, its two ends cut aslant by `skew`, wound round it by `twist`; `tall`: how much higher than wide. */
+const tube = ([x, y], r, [a0, a1], [z0, z1], { skew = 0, tall = 1, twist = 0 } = {}) => (u, v, up) => { const a = (mix(a0, a1, u) + twist * v) * DEG, q = r(min(1, max(0, v))) + up; return [x + cos(a) * q, y + sin(a) * q * tall, mix(z0, z1, v) + skew * (u - 0.5)]; };
 /** A sliver of light along `pts`, `w` wide at its middle and nothing at its ends. */
 const sliver = (s, pts, w, side, flow) => s.horn(pts, [[0.02, 0.02], [w, 0.28], [w * 0.8, 0.28], [0.02, 0.02]], { side, n: 3, rows: 2, paint: LIGHT, tip: null, flow });
 
 /**
  * One great piece of shell, grown: `S(u, v, lift)` where it lies. Under it burns a light; over that lap thick plates, each lifting to a pointed lip that
  * stands over the next, a plum leaf under some of them, and here and there a hook at an edge. `runs` ([[from v, to v, how many]]): which way they lap, `hook` how long a hook
- * is, `lift` how far a lip stands off, `plum` which plates have a leaf, `salt` what makes it unlike the next; `t` thick. `flow`: its place in the run of light.
+ * is, `lift` how far a lip stands off, `plum` which plates have a leaf, `salt` what makes it unlike the next; `t` thick; `rows` the steps along a plate, `lit` those of the light under it; `tips` (false): no hooks on the last plate of a run. `flow`: its place in the run of light.
  */
-function shell(s, S, { t = 1.6, nu = 4, runs = [[0, 1, 3]], hook = 3, lift = 1.5, plum = [0, 2], salt = 1, flow = [0, 1] } = {}) {
+function shell(s, S, { t = 1.6, nu = 4, rows = 2, runs = [[0, 1, 3]], hook = 3, lift = 1.5, plum = [0, 2], salt = 1, flow = [0, 1], tips = true, lit = 2 } = {}) {
   const way = (P, u = 0.5, v = 0.5) => add(P(u, v, 1), P(u, v, 0), -1), h = (i, j = 0) => hash(i * 7.3 + salt, j + salt * 3.1);
-  s.plate((u, v) => S(mix(0.05, 0.95, u), mix(0.03, 0.97, v), -0.7), { thin: true, nu, nv: 2, out: way(S), flow, paint: LIGHT });
+  s.plate((u, v) => S(mix(0.05, 0.95, u), mix(0.03, 0.97, v), -0.7), { thin: true, nu, nv: lit, out: way(S), flow, paint: LIGHT });
   let n = 0;
   for (const [v0, v1, count] of runs) for (let i = 0; i < count; i++, n++) {
     const a = mix(v0, v1, i / count), step = (v1 - v0) / count, last = i === count - 1, lean = 0.5 * (h(n, 5) - 0.5), thin = [0.05 * h(n, 6), 1 - 0.05 * h(n, 7)], tall = lift * (0.75 + 0.5 * h(n, 8)), from = i ? 0.24 : 0, leaf = plum.includes(n);
     const P = (u, w, up = 0) => { const x = 2 * u - 1, tip = 1 - min(1, Math.abs(x - lean) / (1 + Math.abs(lean))) ** 1.4; return S(mix(...thin, u), a + step * (from + w * ((last ? 0.92 : 0.84) - from + (last ? 0.18 : 0.5) * tip)), tall * w ** 1.6 + 0.8 * max(0, 1 - Math.abs(x)) ** 1.5 * (0.4 + 0.6 * w) + up); }, face = way(P);
-    s.plate((u, w) => P(u, w), { t: t * 0.8, nu, nv: 2, bevel: 0.08, out: face, flow: [mix(...flow, a), mix(...flow, a + step)], paint: (u, w) => (leaf && w > 0.7 ? MAGENTA : (n + salt) % 2 ? BONE : IVORY) });
+    s.plate((u, w) => P(u, w), { t: t * 0.8, nu, nv: rows, bevel: 0.08, out: face, flow: [mix(...flow, a), mix(...flow, a + step)], paint: (u, w) => (leaf && w > 0.7 ? MAGENTA : (n + salt) % 2 ? BONE : IVORY) });
     if (leaf) s.plate((u, w) => P(mix(0.09, 0.93, u), mix(0.62, 1.22 + 0.1 * h(n, 9), w), -t * 0.75 - 0.5 * w), { thin: true, nu: 3, nv: 1, out: face, flow: mix(...flow, a + step), paint: PLUM });
-    if (hook) for (const k of [0, 1]) if (h(n, k + 11) < 0.42) {
+    if (hook && (tips || !last)) for (const k of [0, 1]) if (h(n, k + 11) < 0.42) {
       const w = 0.55 + 0.4 * h(n, k + 14), q = hook * (1.15 + 0.7 * h(n, k + 17)), p = P(k, w, -0.5), far = unit(way(P, k, w)), on = unit(add(P(k, 1), P(k, 0.7), -1)), side = unit(add(P(k, w), P(k ? 0.8 : 0.2, w), -1)), go = (x, y, z) => p.map((o, m) => o + q * (side[m] * x + far[m] * y + on[m] * z));
       s.horn([go(-0.7, -0.05, -0.7), go(0.08, 0.3, 0.05), go(0.4, 0.4, 0.8), go(0.26, 0.16, 1.7)], [[0.42 * q, 0.2 * q], [0.5 * q, 0.32 * q], [0.28 * q, 0.2 * q], [0.01, 0.01]], { side: far, n: 4, rows: 3, flow: mix(...flow, a) });
     }
@@ -96,7 +96,7 @@ function iris(s, at, r, n) {
 /** A muzzle's collar of metal about `at`, facing -z, `r` wide and `long`, light in its throat. */
 function mouth(s, [x, y, z], r, long, n) {
   s.horn([[x, y, z + long], [x, y, z]], [[r * 0.86, r * 0.86], [r, r]], { n, rows: 1, paint: HORN, tip: null });
-  s.core([x, y, z + 0.2 * long], [r * 0.7, r * 0.7, 0.12 * long], { nu: n, nv: 4, flow: 1 });
+  s.core([x, y, z + 0.2 * long], [r * 0.92, r * 0.92, 0.12 * long], { nu: n, nv: 4, flow: 1 });
 }
 
 // ---------- the striker: three unlike collars of shell in line round one bore, and a long blade that binds them ----------
@@ -168,5 +168,28 @@ function gunnerParts(s) {
 /** How far a gun runs back along the way it looks at rest. */
 const back = ({ face = [0, 0, -1] }, by) => face.map((v) => -v * by);
 
+// ---------- the shutter: three unlike blades nested about a lit eye, each hung at its two ends, laid over each other on the side it faces ----------
+/** Blade `i`: how far out it hangs, how it is rolled about the way it faces, how far its two ends run astern, half its width there (degrees), how far it swings open. */
+const BLADES = [{ r: 25, roll: -26, tails: [14, 5], wide: 24, opens: 86 }, { r: 19.6, roll: 98, tails: [5, 8.5], wide: 28, opens: 78 }, { r: 14.8, roll: 222, tails: [6, 3], wide: 36, opens: 74 }];
+const WEAR = [{ hook: 2.5, lift: 2.0, salt: 2, tips: false }, { hook: 2.2, lift: 1.4, salt: 3, runs: [[0.51, 0, 2], [0.53, 1, 2]], plum: [0, 3] }, { hook: 2.0, lift: 1.2, salt: 4, runs: [[0.49, 0, 1], [0.51, 1, 2]], plum: [1] }];
+/** A blade in its own frame: a band from astern on its left (v 0), round ahead of the core, to astern on its right; its plates lap from its middle toward either end. */
+function blade(s, { r, tails: [ta, tb], wide }, more) {
+  const arc = PI * r, L = ta + arc + tb, mid = (ta + arc * 0.52) / L;
+  shell(s, (u, v, up) => {
+    const d = v * L - ta, on = max(0, -d, d - arc), side = d < arc / 2 ? -1 : 1, a = (min(arc, max(0, d)) / arc - 0.5) * PI, end = on / (side < 0 ? ta : tb), q = r + up;
+    const w = wide * DEG * (0.52 + 0.48 * max(0, cos(a)) ** 1.5) * max(0.12, 1 - 0.82 * end ** 1.4), f = w * (2 * u - 1) + 0.22 * sin(a * 1.6) + (side < 0 ? 0.24 : -0.1) * end;
+    return on ? [side * cos(f) * (q + on * 0.1), sin(f) * q, on] : [sin(a) * cos(f) * q, sin(f) * q, -cos(a) * cos(f) * q];
+  }, { nu: 5, rows: 4, lit: 8, runs: [[mid - 0.02, 0, 2], [mid + 0.02, 1, 3]], plum: [1, 3], ...more });
+}
+/** Its three blades swing, each about the line through its own two ends, and as each is nested in the next none can touch another: laid over each other ahead, or (`state.kick`, how far it is open) up, aside and under, the eye bare. `state.act`: how full it is. */
+function shutterParts(s) {
+  // Its back, grown round the fire it flies by, and the strands of light its blades hang by.
+  for (const [a0, a1, z0, z1, q, salt] of [[24, 150, 3, 25, 11.4, 5], [168, 262, 2, 20, 10.6, 6], [278, 376, 4, 29, 11.0, 7]]) shell(s, tube([0, 0], (v) => q * (0.86 + 0.3 * sin(PI * (0.2 + 0.6 * v))), [a0, a1], [z0, z1], { skew: 5, twist: 26 }), { t: 1.2, nu: 4, runs: [[0, 1, 2]], plum: [salt === 6 ? 0 : 9], hook: 2.4, salt, flow: [0.6, 0] });
+  trunk(s, [0, 0, 5.5], [0, 0, 17], 4.6, 8.0, { lit: 5 }); iris(s, [0, 0, 19], 8.4, 5);
+  for (const { r, roll } of BLADES) for (const k of [-1, 1]) { const c = cos(roll * DEG) * k, n = sin(roll * DEG) * k; s.horn([[c * 6, n * 6, 6], [c * (r - 1), n * (r - 1), 0]], [[0.9, 0.9], [0.9, 0.9]], { side: [0, 0, 1], n: 6, rows: 1, paint: LIGHT, tip: null, flow: 0.5 }); growth(s, [c * (r - 3.4), n * (r - 3.4), 0.5], [c, n, 0], 1.9, 4); }
+  s.moving([0, 0, 0], [0, 1, 0], (t) => ({ turn: 0.6 * t.yaw }), () => eye(s, [0, 0, 0], 7.8)); // it looks where it is turning
+  BLADES.forEach((b, i) => s.within(new Matrix4().makeRotationZ(b.roll * DEG), () => s.moving([0, 0, 0], [1, 0, 0], (t) => ({ turn: (b.opens * t.kick + 2.2 * breath(t) * (1 - t.kick) * (i - 1.4)) * DEG }), () => blade(s, b, WEAR[i]))));
+}
+
 /** What each is drawn by, into a kit whose unit is the world's. */
-export const FLYERS = Object.freeze({ striker: flyer('striker', strikerParts), gunner: flyer('gunner', gunnerParts) });
+export const FLYERS = Object.freeze({ striker: flyer('striker', strikerParts), gunner: flyer('gunner', gunnerParts), shutter: flyer('shutter', shutterParts) });

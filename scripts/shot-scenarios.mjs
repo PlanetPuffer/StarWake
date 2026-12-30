@@ -7673,14 +7673,15 @@ export const SCENARIOS = {
     },
   },
   'bloom-flyers': {
-    describe: 'the Bloom\'s striker and gunner: beside a gunboat, at rest, warning, firing (ROLES=striker,gunner; BIOME=desert for over a planet; add --gpu)',
+    describe: 'the Bloom\'s striker, gunner and shutter: beside a gunboat, at rest, warning, firing (ROLES=striker,gunner,shutter; BIOME=desert for over a planet; add --gpu)',
     steps: ({ side, sector }) => [
       ...launchRun(side, Math.max(sector ?? 0, 6)), ...invincible, ...(process.env.BIOME ? [...SURFACE(process.env.BIOME), CALM] : []),
-      ...(process.env.ROLES?.split(',') ?? ['striker', 'gunner']).flatMap((role) => [
-        BY_FLYER(role, 90, 30, 6, 'true', { beside: true }), { shot: `${role}-beside` }, BY_FLYER(role, 0, 30, 6, 'true', { beside: true, least: 5 }), { shot: `${role}-behind` }, RUN_JS('for (const o of starwake.sim.enemies) o.alive = false'),
+      ...(process.env.ROLES?.split(',') ?? ['striker', 'gunner', 'shutter']).flatMap((role) => [
+        BY_FLYER(role, 65, 24, 7, 'true', { beside: true }), { shot: `${role}-beside` }, BY_FLYER(role, 150, 24, 7, 'true', { beside: true, least: 5 }), { shot: `${role}-behind` }, RUN_JS('for (const o of starwake.sim.enemies) o.alive = false'),
         ...{
           striker: [['line', 0, 90, 14, "a.mode === 'line' && a.charge > 0.6"], ['fires', 40, 40, 8, "a.mode === 'line' && a.timer < 0.02"], ['shot', 40, 40, 8, "a.mode === 'rest'", 2]],
           gunner: [['lamps', 0, 70, 8, "a.mode === 'lamps' && a.charge > 0.6"], ['fires', 25, 60, 10, "a.mode === 'fire' && a.clock > 0.8"], ['close', 60, 26, 4, "a.mode === 'fire'"]],
+          shutter: [['shut', 20, 34, 6, 'true'], ['full', 0, 34, 6, 'a.load = 0.9', 40], ['opens', 0, 34, 6, "(a.load = 1, a.mode === 'opens' && a.open > 0.7)"], ['throws', 30, 60, 10, "a.mode === 'bare'", 2]],
         }[role].flatMap(([name, turn, far, up, until, least = 30]) => [BY_FLYER(role, turn, far, up, until, { least }), { shot: `${role}-${name}` }]),
         RUN_JS('for (const o of starwake.sim.enemies) o.alive = false'),
       ]),

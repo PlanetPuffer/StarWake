@@ -63,7 +63,7 @@ function flyerLook(role) {
     edge: (risen) => FLYER_RIM[0] + (FLYER_RIM[1] - FLYER_RIM[0]) * risen,
     lamps: () => 0,
     /** How bright the light in it is, `act` its tell. */
-    vein: (act, time) => 1.05 + 0.15 * Math.sin(time * 1.7) + 0.6 * act,
+    vein: (act, time) => 0.62 + 0.08 * Math.sin(time * 1.7) + 0.6 * act,
     glows: (away) => share(away, GLOWS),
   };
 }

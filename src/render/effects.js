@@ -50,7 +50,7 @@ const SHAPES = {
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
   strike: [1.1, 1.1, 9], // a striker's: no wider than the bore it leaves
-  acidfire: [0.5, 0.5, 6], // a gunner's: small and quick, a stream of them
+  acidfire: [0.4, 0.4, 5], // a gunner's: small and quick, a stream of them
   thorn: [2.3, 2.3, 16], // the Crescent's: a long spike, a row of them seen edge on as a row
   beamlet: [1.3, 1.3, 70],  // a carbine tick a mirror plate turned back: a thin line, as long as a step of its flight
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
@@ -64,7 +64,7 @@ const SHAPES = {
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
 };
 const THORN = new THREE.Color(0xc4ff5e).multiplyScalar(2.8); // the Crescent's: its own acid, paler than an enemy's fire
-const STRIKE = new THREE.Color(0x86e010).multiplyScalar(3.4); // a striker's shot: its own acid light
+const STRIKE = new THREE.Color(0x86e010).multiplyScalar(2.4); // a striker's shot: its own acid light
 const QUILL = new THREE.Color(0xb6f258).multiplyScalar(3); // a Devilfish's: the light of its own lamps
 const BOW = new THREE.Color(0xff6a1e).multiplyScalar(4.5);
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);

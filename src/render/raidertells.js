@@ -54,7 +54,11 @@ const TELLS = {
     out.act = ai?.mode === 'line' ? ai.charge : 0;
     out.kick = kick(sim.time - (own.loosed ?? -Infinity));
   },
-  gunner(out, { ship }) { out.act = ship.ai?.mode === 'lamps' ? ship.ai.charge : Number(ship.ai?.mode === 'fire'); }, // its light comes up before its guns do, and stays up
+  shutter(out, { ship }) { // the fuller it is the brighter its eye; it swings open to throw it back
+    out.act = ship.ai?.mode === 'shut' ? ship.ai.load : ship.ai?.mode === 'opens' ? 1 : 0;
+    out.kick = ship.ai?.open ?? 0;
+  },
+  gunner(out, { ship }) { out.act = ship.ai?.mode === 'lamps' ? ship.ai.charge : ship.ai?.mode === 'fire' ? 0.25 : 0; }, // its light runs up it before its guns begin
   sniper(out, { ship, own }, sim, since, dt, kick) { // its barrel runs out as it charges, and is thrown back by the shot
     const { ai } = ship, aims = ai?.mode === 'aim';
     if (own.locked && !aims && ai.timer >= RESTS) own.loosed = sim.time; // stunned or blind, it lost its aim and did not shoot
