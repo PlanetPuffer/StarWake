@@ -114,12 +114,12 @@ test('every wave has a dropship with escorts beside it: they keep up with it on 
 });
 
 test('an escort turns on you as you come near its dropship, and only then', () => {
-  const sim = baseSim({ base: BASES.start, seed: 3 }), at = (d) => { const { ship } = sim.baseFight.landings[0]; sim.player.flight.position.copy(ship.flight.position).setY(ship.flight.position.y + d); };
-  let kept = null;
-  for (let t = 0; t < 40 && !kept; t += DT) {
-    sim.player.flight.position.set(0, 1000, 0);
-    sim.step(DT, controls(sim));
-    kept = sim.baseFight.fliers.find((e) => e.escorting) ?? null;
+  let sim, kept = null;
+  const at = (d) => { const { ship } = sim.baseFight.landings[0]; sim.player.flight.position.copy(ship.flight.position).setY(ship.flight.position.y + d); };
+  for (let seed = 1; seed < 40 && !kept; seed++) { // (a Strafer, whose guns are in its nose: a frigate or a gunboat fights from off, its side to you)
+    sim = baseSim({ base: BASES.start, seed });
+    for (let t = 0; t < 40 && !sim.baseFight.fliers.some((e) => e.escorting); t += DT) { sim.player.flight.position.set(0, 1000, 0); sim.step(DT, controls(sim)); }
+    kept = sim.baseFight.fliers.find((e) => e.escorting && e.role === 'strafer') ?? null;
   }
   assert.ok(kept);
   const nose = () => new Vector3(0, 0, -1).applyQuaternion(kept.flight.quaternion).dot(sim.player.flight.position.clone().sub(kept.flight.position).normalize());
