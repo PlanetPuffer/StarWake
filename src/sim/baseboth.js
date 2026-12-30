@@ -56,7 +56,7 @@ export function beginBoth({ by, size, base, from = null, posts = null }, { seed,
     rigs: Object.fromEntries(Object.entries(base.spots).filter(([, { id, broken }]) => id === 'repairrig' && !broken).map(([at]) => [at, REPAIR.charges])), stood: { t: 0, hulls: {}, domes: {} }, taken: [], mends: 0,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every[size], more: 0, armed: true, hull: 1, parts: {}, told: 0 },
-    raiders: [], owed: null, ships: null, posted: null, fell: null, sat: levelStands(base.sat) > 0 ? satBegins(levelStands(base.sat)) : null,
+    raiders: [], owed: null, roster: null, escorted: -1, ships: null, posted: null, fell: null, sat: levelStands(base.sat) > 0 ? satBegins(levelStands(base.sat)) : null,
   };
 }
 
@@ -192,8 +192,8 @@ export const standsAt = ({ atTower, spottedAt = -Infinity }, now) => (atTower ==
 /** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts, stands (s at the tower's foot with none of you at it, or null), legs (a stalker's: those `off` it, what each `took` and `by` whom, or null) }`; `now`: the sim's time. */
 export const vehicleKept = (v, now) => ({ stands: standsAt(v.ship, now), kind: v.kind, i: v.i, way: wayNumber(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts, legs: v.walker ? { off: [...v.walker.off], took: [...v.walker.took], by: v.walker.by } : null });
 
-/** A raider for the record (`above`: it came there, as they are over the planet, baseraiders.js asRaider; `fromBelow`: it only followed you there), and `e` made as it was. */
-export const raiderKept = (e) => ({ role: e.role, above: Boolean(e.raider) && !e.fromBelow, ...sharesOf(e) });
+/** A raider for the record (`above`: it came there, as they are over the planet, baseraiders.js asRaider; `fromBelow`: it only followed you there; `escort`: it flew beside a dropship below, baseroster.js asEscort), and `e` made as it was. */
+export const raiderKept = (e) => ({ role: e.role, above: Boolean(e.raider) && !e.fromBelow, escort: Boolean(e.escortMade), ...sharesOf(e) });
 export function raiderAgain(e, { hull, shield }) {
   e.dmg.hull = e.dmg.hullMax * hull;
   e.dmg.shield = e.dmg.shieldMax * shield;

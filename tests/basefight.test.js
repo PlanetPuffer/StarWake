@@ -64,13 +64,14 @@ test('never past eight fliers or twelve vehicles, all of them of the attacking n
 
 /** The attack of `size` over `sector` to its end, every foe slain once it has stood `lives` s: when each dropship set out and where to, what the comms told and when, and when fliers came. */
 function waved(size, sector, { base = BASE_STATES.full, lives = 40, seed = 3 } = {}) {
-  const sim = baseSim({ size, sector, seed, base }), f = sim.baseFight, out = { sim, sent: [], told: [], fliers: [], most: 0 }, met = new Set(), since = new Map();
+  const sim = baseSim({ size, sector, seed, base }), f = sim.baseFight, out = { sim, sent: [], told: [], fliers: [], most: 0, covers: [] }, met = new Set(), since = new Map();
   fly(sim, 900, { until: () => f.over, each: () => {
     f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax;
     for (const g of f.guns.guns) g.ship.dmg.hull = g.ship.dmg.hullMax; // (what stands in reach of a ground stays so)
     for (const k of f.landings.slice(out.sent.length)) out.sent.push({ t: sim.time, on: k.on.id });
     for (const e of [...f.fliers, ...f.landings.map((k) => k.ship), ...f.vehicles.map((v) => v.ship)]) if (e.alive) { if (!since.has(e)) since.set(e, sim.time); if (sim.time - since.get(e) > lives) kill(sim, e); }
     for (const e of f.fliers) if (!met.has(e)) { met.add(e); out.fliers.push(sim.time); }
+    out.covers[f.wave] ??= new Map(LANDINGS.map(({ id }) => [id, coverOf(sim, id)])); // (as the wave's grounds are chosen: a Rocket carrier drives about)
     out.most = Math.max(out.most, f.landings.filter((k) => k.ship.alive).length);
   } }).filter((e) => e.type === 'waveNext').forEach((e) => out.told.push(e));
   return out;
@@ -79,7 +80,7 @@ function waved(size, sector, { base = BASE_STATES.full, lives = 40, seed = 3 } =
 const coverOf = (sim, id, far = 380) => { const l = LANDINGS.find((o) => o.id === id); return sim.baseFight.guns.guns.filter(({ ship: { flight: { position: p } } }) => Math.hypot(p.x - l.x, p.z - l.z) < far).length; };
 test('it comes in waves as its size says, the first at 20 s, the rest of a wave behind on the quietest grounds but where the next begins; the comms tell of the next as the breath begins, and no flier comes in it', () => {
   for (const [size, sector] of [['assault', 2], ['assault', 5], ['assault', 8], ['siege', 8], ['siege', 12]]) {
-    const { sim, sent, told, fliers, most } = waved(size, sector), waves = wavesOf(sector, size), { breath, next: soon } = SIZES[size], name = `${size} ${sector}`;
+    const { sim, sent, told, fliers, most, covers } = waved(size, sector), waves = wavesOf(sector, size), { breath, next: soon } = SIZES[size], name = `${size} ${sector}`;
     assert.equal(sim.baseFight.over, 'won', name);
     assert.equal(sent.length, drops(sector, size));
     assert.ok(Math.abs(sent[0].t - 20) < 0.5, `${name}: the first at ${sent[0].t}`);
@@ -92,9 +93,9 @@ test('it comes in waves as its size says, the first at 20 s, the rest of a wave 
       assert.equal(new Set(all.map((s) => s.on)).size, all.length, `${name}: two of a wave on one ground`);
       assert.ok(!LANDINGS.find((l) => l.id === all[0].on).far);
       for (const s of all.slice(1)) assert.ok(s.t - all[0].t >= soon - 0.1, `${name}: ${s.t - all[0].t} s after its first`);
-      const next = sent[i]?.on, most = Math.max(...all.slice(1).map((s) => coverOf(sim, s.on))), left = LANDINGS.filter((l) => l.id !== next && !all.some((s) => s.on === l.id));
+      const next = sent[i]?.on, most = Math.max(...all.slice(1).map((s) => covers[w].get(s.on))), left = LANDINGS.filter((l) => l.id !== next && !all.some((s) => s.on === l.id));
       assert.ok(all.every((s) => s.on !== next), `${name}: wave ${w + 2} begins where wave ${w + 1} came`);
-      if (next && sim.baseFight.broken.every((at) => !/^[iwos]\d/.test(at))) for (const l of left) assert.ok(coverOf(sim, l.id) >= most, `${name}: ${l.id} was quieter`);
+      if (next && sim.baseFight.broken.every((at) => !/^[iwos]\d/.test(at))) for (const l of left) assert.ok(covers[w].get(l.id) >= most, `${name}: ${l.id} was quieter`);
       if (w === 0) return;
       assert.notEqual(all[0].on, sent[first - wavesOf(sector, size)[w - 1].length].on, `${name}: wave ${w + 1} from the side of the last`);
       assert.deepEqual(told[w - 1].from, all.map((s) => s.on), 'told, by a Radar station at III, where');
