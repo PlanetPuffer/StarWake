@@ -1,9 +1,10 @@
 // The Bloom's attack on your base fought on its ground and over it at once (src/sim/podsboth.js, with baseboth.js): one record, that crosses with you.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STAYS, POD_WAY, podsOf, seatsLeft, sideOf, soldiersOf } from '../src/sim/podsboth.js';
+import { PODS_ALONE, STAYS, POD_WAY, podOut, podsAlone, podsOf, seatsLeft, sideOf, soldiersOf } from '../src/sim/podsboth.js';
 import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
-import { settleBoth, beginBoth } from '../src/sim/baseboth.js';
+import { settleBoth, beginBoth, createGroundAlone } from '../src/sim/baseboth.js';
+import { BLOOM_EVERY, BOTH_EVERY, fliersOf } from '../src/sim/baseroster.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { SEATS } from '../src/gen/warships/crescent.js';
 import { DT, controls } from './simkit.js';
@@ -37,9 +38,9 @@ function near(a, b, off, where) {
   for (const k of Object.keys(a)) near(a[k], b[k], off, `${where}.${k}`);
 }
 
-test('an assault is twelve pods in three waves, a siege eighteen in four, eight of them the ship\'s, the same whether you begin above or below', () => {
+test('an assault is twelve pods in three waves, a siege eighteen in five, eight of them the ship\'s, the same whether you begin above or below', () => {
   assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'assault' }).waves.map((w) => w.length), [4, 4, 4]);
-  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'siege' }).waves.map((w) => w.length), [5, 4, 4, 5]);
+  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'siege' }).waves.map((w) => w.length), [4, 4, 4, 3, 3]);
   for (const above of [false, true]) assert.equal(undecided(record(begun({ above }))), 72);
 });
 
@@ -155,7 +156,7 @@ test('broken above it is gone from the sky below, seen as what is left of it, an
 });
 
 test('its last pod gone it stays a minute, above as below, and goes; left with nothing it is no win to wait for', () => {
-  const sim = begun({ above: true, base: BASES.full });
+  const sim = begun({ above: true, base: BASES.full, seed: 2 }); // (a fight in which its tower stands so long)
   fly(sim, 400, { until: (s) => !s.crescent && s.time > 80 });
   assert.equal(sim.crescent, null);
   const rec = record(sim);
@@ -172,6 +173,33 @@ test('left alone in either place the attack goes on in the other, and neither wi
     fly(sim, 600, { until: (s) => s.baseFight.over !== null });
     assert.equal(sim.baseFight.over, 'fell', above ? 'above' : 'below');
   }
+});
+
+test('packs left to the base take the more of the tower the more of them are down together', () => {
+  const taken = (n) => {
+    const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.full }, { seed: 1, sector: 8 }), before = both.tower;
+    for (let i = 0; i < n; i++) Object.assign(podOut(both, 0, 'waits'), { at: 'down', n: 0, hull: 0 }); // (all of one number: the same luck for each)
+    const ground = createGroundAlone(both, { emit() {}, broken: [], withYou: () => [], lost() {} }, podsAlone(both));
+    for (let t = 0; t < PODS_ALONE.takes + 1; t += DT) ground.step(DT);
+    assert.ok(both.drops.every((d) => d.at === 'gone'));
+    return before - both.tower;
+  };
+  const one = taken(1);
+  assert.ok(one > 0);
+  const two = taken(2) / one; // (a little over four: the first breaks something of the guard)
+  assert.ok(two >= 4 && two < 4.2, `two together, each twice what one takes: ${two}`);
+});
+
+test('below, its flyers come no oftener a wave than on the ground alone: the pilot has time for the soldiers', () => {
+  assert.equal(fliersOf('bloom', 8).every, BLOOM_EVERY);
+  assert.equal(fliersOf('bloom', 8, true).every, BOTH_EVERY);
+  assert.equal(fliersOf('compact', 8, true).every, null);
+  const came = (kind) => {
+    const sim = begun({ kind, size: 'siege', base: BASES.full }), seen = new Set();
+    fly(sim, 180, { each: (s) => { for (const e of s.baseFight.fliers) seen.add(e.id); } });
+    return seen.size;
+  };
+  assert.ok(came('both') <= came('ground') + 6, `${came('both')} beside ${came('ground')}`);
 });
 
 test('no more soldiers are on the ground, or on their way there, than there is room for, however you cross', () => {

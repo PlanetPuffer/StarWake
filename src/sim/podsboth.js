@@ -15,10 +15,13 @@ import { CHARGE } from './crescentcharge.js';
 export const POD_WAY = Object.freeze({ dark: 26, seat: 12, begun: Object.freeze([0.25, 0.5]) });
 /** Its great ship stays so long after its last pod has gone, to be fought (s). */
 export const STAYS = 60;
-/** The attack's waves by the clock, in place of a navy's (baseboth.js wavesAt). */
-export const podWavesAt = (size) => ({ first: 0, lasts: size === 'siege' ? 88 : 84, breath: [12, 12] });
-/** A pod left to the base (baseboth.js ALONE, whose rule it is): as many of them come as a navy's dropships and more, and each is so much less. Nothing of theirs stays over the tower. */
-export const PODS_ALONE = Object.freeze({ takes: 40, tower: 1 / 16, most: Object.freeze({ assault: 0.14, siege: 0.1 }), over: Object.freeze({ assault: 0, siege: 0 }), past: 0.0025, luck: Object.freeze([0.5, 1.5]) });
+/** The attack's waves by the clock, in place of a navy's (baseboth.js wavesAt): a siege's five, as on the ground alone, in the time a navy's four take. */
+export const podWavesAt = (size) => ({ first: 0, lasts: size === 'siege' ? 68 : 84, breath: [12, 12] });
+/**
+ * A pod left to the base (baseboth.js ALONE, whose rule it is): as many of them come as a navy's dropships and more, and each is so much less. Nothing of theirs stays over the tower. `together`: `most` is what a pack takes with so many whole ones down at once, itself one of them, and the
+ * less the fewer there are: the base's guns are shared out among them. So a wave that nobody meets is what breaks a base, and each pod shot, or soldier, is worth more than its own share.
+ */
+export const PODS_ALONE = Object.freeze({ takes: 40, tower: 1 / 16, together: 4, most: Object.freeze({ assault: 0.18, siege: 0.175 }), over: Object.freeze({ assault: 0, siege: 0 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
 export const podsAlone = ({ pods }) => ({ ...PODS_ALONE, lands: POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + POD_TIME.out * pods.each });
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
@@ -47,7 +50,7 @@ export function sideOf({ seed }, n) {
 
 /** The next pod of `both` sets out, of wave `w`, `at` 'waits' (from the dark) or 'seated'. */
 export function podOut(both, w, at) {
-  const n = both.sent++, d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, was: null, t: 0, alone: 0, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };
+  const n = both.sent++, d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, was: null, t: 0, alone: 0, beside: 0, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };
   if (d.dark) both.pods.dark++;
   if (d.dark && w === 0) d.gone = createRng(both.seed).fork(`pod begun ${n}`).range(...POD_WAY.begun);
   both.drops.push(d);
