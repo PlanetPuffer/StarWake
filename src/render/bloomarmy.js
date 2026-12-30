@@ -8,7 +8,7 @@ import { createMoves } from '../gen/shipkit/motion.js';
 import { BLOOM_PAINT } from '../gen/palettes.js';
 import { SEATS } from '../gen/warships/crescent.js';
 import { POD_FALL, POD_TIME, POD_UNDER } from '../sim/basepods.js';
-import { LET_GO, POD_LIES } from '../sim/spacepods.js';
+import { LET_GO, POD_BIG, POD_LIES } from '../sim/spacepods.js';
 import { POD_REACH } from '../gen/shipplan.js';
 import { shellShares } from './groundlook.js';
 import { shipMaterial } from './kitship.js';
@@ -190,15 +190,15 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
   }
 
   function drawPod(k, slot, dt, time) {
-    let st = pods.get(k.n);
-    if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, begun: k.seat === undefined && k.gone > 0, landed: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
-    if (k.phase === 'gone' || k.phase === 'past') return; // (its earth stays; through to the planet, cairnbelow.js draws its fall)
-    const big = k.ship.radius / POD_REACH; // as many times as wide as over the ground
-    if (k.phase === 'seated' || k.phase === 'lights') {
-      if (space) return void drawSeated(k, st, big, time);
-      if (k.phase === 'lights') fire(slot, st.at.copy(k.ship.flight.position), k.from, 1, big, smoothstep(k.t, 0, 0.7 * LET_GO.lit)); // (the rest of it with its ship: crescentabove.js)
+    if (!k.ship) { // (in its seat far over the ground: the ship's to draw, crescentabove.js, but for the spark as it is lit)
+      if (k.phase === 'lights') fire(slot, fight.overhead.seatAt(k.seat, _out), k.from, 1, POD_BIG, smoothstep(k.t, 0, 0.7 * LET_GO.lit));
       return;
     }
+    let st = pods.get(k.n);
+    if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, begun: k.seat === undefined && (k.gone > 0 || k.begun > 0), landed: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
+    if (k.phase === 'gone' || k.phase === 'past') return; // (its earth stays; through to the planet, cairnbelow.js draws its fall)
+    const big = k.ship.radius / POD_REACH; // as many times as wide as over the ground
+    if (k.phase === 'seated' || k.phase === 'lights') return void drawSeated(k, st, big, time);
     const aloft = k.phase === 'far' || k.phase === 'falls' || k.phase === 'crosses', seen = k.ship.alive ? meshOf(k.ship) : null;
     if (seen) st.at.copy(seen.position);
     if (!aloft && !space && k.broke !== 'falls' && k.broke !== 'far') {
@@ -214,7 +214,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
     const flown = k.seat === undefined || space ? k.t : k.phase === 'far' ? k.t : POD_TIME.falls + k.far; // s since its seat let it go
     // Its stand: spinning as it falls, drilling itself upright, and then still.
     st.pace = aloft ? 2.6 : max(0, st.pace - (2.6 / POD_TIME.drills) * dt);
-    st.spun += st.pace * dt * (k.seat === undefined ? 1 : smoothstep(flown, 0, LET_GO.turns)); // (one let go of its seat takes up its spin as it turns over)
+    st.spun += st.pace * dt * (k.seat === undefined ? 1 : smoothstep(flown - (space ? 0 : WITH_SHIP), 0, LET_GO.turns)); // (one let go of its seat takes up its spin as it turns over)
     if (k.seat !== undefined && aloft && !st.bits) st.q.copy((seen ?? k.ship.flight).quaternion).multiply(turn.setFromAxisAngle(UP, st.spun));
     else if (!st.bits) {
       const upright = st.down === null ? 0 : 0.8 * smoothstep(st.down, 0, POD_TIME.drills);

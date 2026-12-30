@@ -13,7 +13,7 @@ import { buildSlices, peek, want } from './kitbuild.js';
 import { createWarship } from './warship.js';
 
 const LIT = Object.freeze({ uWindow: [0.95, 2], uLamp: [0.95, 2.2] }), FILL = [0.75, 0.6]; // its own lights by day and by night; what its paint gives off beside the ground's light
-const HELD = 0.45, READY = 1.6, BURNS = 0.8; // how bright a pod is in its seat, and the more as it is lit; its engines' fire
+const HELD = 0.45, READY = 1.6, FALLS = 1.5, BURNS = 0.8; // how bright a pod is in its seat, the more as it is lit, and on its way, as bloomarmy.js has it; its engines' fire
 const { smoothstep, lerp } = THREE.MathUtils;
 
 /** All of it under `root` for `sim`'s fight, in steps: `sync(dt, time)` each frame. The pods' shapes are made (bloomarmy.js armyShapes). */
@@ -28,6 +28,7 @@ export function* createCrescentAboveView(sim, root) {
   flame.userData.set(LADEN.look.flame.burn * BURNS);
   Object.values(fittings).forEach((f) => { f.heat = 0.35; });
   for (const name of ['thorns-1', 'thorns-2']) Object.assign(fittings[name], { open: 1, heat: 0 });
+  for (const h of [herds.foot, herds.jaws]) { h.begin(); h.end(); } // (one of no size of each)
   group.add(object, herds.foot.mesh, herds.jaws.mesh);
   root.add(group);
 
@@ -72,9 +73,8 @@ export function* createCrescentAboveView(sim, root) {
         const f = fittings[`seat-${k.seat + 1}`], lit = k.phase === 'lights' ? smoothstep(k.t, 0, 0.7 * LET_GO.lit) : 0, waits = k.phase === 'seated' || k.phase === 'lights', clear = k.phase === 'far' ? k.t / WITH_SHIP : 1;
         f.heat = waits ? 0.2 + 0.8 * lit : 0.45 + (k.phase === 'far' ? 0.55 * Math.exp(-k.t / 2) : 0);
         if (!waits && clear >= 1) continue;
-        at.copy(k.ship.flight.position);
-        q.copy(k.ship.flight.quaternion);
-        pod(waits ? big : lerp(big, 1, smoothstep(clear, 0, 1)), waits ? HELD + (READY + 0.2 * Math.sin(time * 11)) * lit : HELD + READY);
+        if (waits) { overhead.seatAt(k.seat, at); overhead.seatTurn(k.seat, q); } else { at.copy(k.ship.flight.position); q.copy(k.ship.flight.quaternion); }
+        pod(waits ? big : lerp(big, 1, smoothstep(clear, 0, 1)), waits ? HELD + (READY + 0.2 * Math.sin(time * 11)) * lit : lerp(HELD + READY, FALLS, clear));
       }
       herds.foot.end();
       herds.jaws.end();

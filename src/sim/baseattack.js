@@ -75,10 +75,10 @@ const POD_WAVES = Object.freeze({ raid: [3, 3], assault: [4, 4, 4], siege: [4, 4
 const inOne = (s, size) => (s >= 8 ? 6 : size === 'assault' && s < 6 ? 3 : 4);
 /**
  * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`;
- * `ship`: which waves are the Crescent's to let go. As strong together as a navy's attack of that size.
+ * `ship`: which waves are the Crescent's to let go; `falling`: where that comes, the first wave is on its way as you arrive, all of it at once. As strong together as a navy's attack of that size.
  */
-export function podsFor(s, size, rng) {
-  return { each: inOne(s, size), ship: OFF_SHIP[size], stout: PACK_STOUT.least + PACK_STOUT.by * Math.max(0, s - PACK_STOUT.from), waves: POD_WAVES[size].map((n) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) })); }) };
+export function podsFor(s, size, rng, falling = false) {
+  return { each: inOne(s, size), ship: OFF_SHIP[size], stout: PACK_STOUT.least + PACK_STOUT.by * Math.max(0, s - PACK_STOUT.from), waves: POD_WAVES[size].map((n, w) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) * Number(!(falling && w === 0 && OFF_SHIP[size].length)) })); }) };
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
 export const DROPS_MOST = 5;

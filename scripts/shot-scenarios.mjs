@@ -8287,7 +8287,7 @@ export const SCENARIOS = {
       const see = (name, hour, { fov = 60, high = 330, back = 300, aside = 260, on = null, off = null, at = 'ship.place' } = {}) => [run(`starwake.day.set(${hour}); away(); starwake.advance(1 / 60);
         const cam = starwake.gfx.camera, to = (${at}).clone(), flat = to.clone().setY(0).normalize(), side = new V(flat.z, 0, -flat.x), e = ${on ? `(${on}).clone().add(new V(${off}))` : `flat.clone().multiplyScalar(-(${back})).addScaledVector(side, ${aside}).setY(${high})`}; f.position.copy(e).add(e.clone().sub(to).normalize().multiplyScalar(60)); starwake.advance(1 / 60);
         cam.position.copy(e); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(to.lerp(e.clone().addScaledVector(flat, 1000), ${fov > 40 && !on ? 0.35 : 0})); cam.updateMatrixWorld(); starwake.view.redraw(); starwake.gfx.render(); return 'ok';`), { shot: name }];
-      const falling = "fight.landings.filter((k) => k.seat !== undefined && k.ship.alive)";
+      const falling = "fight.landings.filter((k) => k.seat !== undefined && k.ship?.alive)";
       return [
         ...launchRun(side, Math.max(sector, 8)), ...invincible,
         { call: "(() => { document.getElementById('hud').style.display = 'none'; return starwake.attackBase('fight', 'bloom', 'assault') || 'FAIL: no attack'; })()" },
