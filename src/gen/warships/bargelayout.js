@@ -108,8 +108,12 @@ const PIECES = [
 ];
 /** …and which of them a cell block is, the left one's and the right one's: she can lose either and fight on. */
 export const BLOCKS = [[0, 1, 2], [6, 7, 8]];
-const GANTRY = ([x, y, z]) => y > 10.2 * UNIT && Math.abs(x) < 19 * UNIT && [15, 39].some((at) => Math.abs(z - at * UNIT) < 3 * UNIT);
-export const pieceOf = (p, torn = false) => { const [x, , z] = p; return (torn || z > 48 * UNIT || Math.abs(x) <= 16 * UNIT || GANTRY(p) ? 3 : x < 0 ? 0 : 6) + CUTS.filter((c) => c < z).length; };
+const inGantry = (x, y, z) => y > 10.2 * UNIT && Math.abs(x) < 19 * UNIT && (Math.abs(z - 15 * UNIT) < 3 * UNIT || Math.abs(z - 39 * UNIT) < 3 * UNIT);
+export function pieceOf([x, y, z], torn = false) {
+  let n = torn || z > 48 * UNIT || Math.abs(x) <= 16 * UNIT || inGantry(x, y, z) ? 3 : x < 0 ? 0 : 6;
+  for (const cut of CUTS) if (cut < z) n++;
+  return n;
+}
 /** …and the blasts along her as she does, from her bow to her stern: when, where, how large; the largest across her at each cut, as what is before it goes, and last at her stern (`LAST`). */
 const RUNS = [
   [0.1, [30, 6, -60], 26], [0.25, [-30, 4, -56], 28], [0.4, [0, -4, -44], 34], [0.6, [28, 2, -26], 52], [0.6, [-28, 2, -26], 52], [0.65, [0, -6, -26], 40],
