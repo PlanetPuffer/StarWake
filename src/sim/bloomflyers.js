@@ -1,0 +1,276 @@
+// The Bloom's three middle-sized flyers (docs/superpowers/specs/2026-12-29-bloom-attack-design.md, "The flyers"), in every
+// sector it holds, in space and over planets. All three hover: they slide where they mean to (flight.js `drift`), whatever way
+// they face, and turn slowly; so each can be got round.
+//
+// - The striker stands off, turns its nose onto where whoever it goes for will be, and shows its line along it, ringed as wide as
+//   its blast; it holds the line for the last part, and fires. The shot goes off where it passes nearest to anybody it is a danger to.
+// - The gunner's three twin guns fire in turn, each run begun before the last is done, with one short breath in a round. Each gun has
+//   its arc (gen/shipplan.js): nothing covers its belly or its left side.
+// - The shutter lies between its own side and whoever hurts it, its plates shut. What strikes them from ahead comes through by half, and
+//   the other half fills it; full, it opens, throws it all back at whoever filled it, and for as long as it is open its eye is bare. From
+//   behind it is always bare. Left alone, what it holds fades.
+//
+// Pure: each draws from the stream it is made with, and nothing here imports ai.js, which hands it a helm (see warden.js).
+import { Vector3 } from 'three';
+import { fairGame, harmShare } from './bossquarry.js';
+import { forwardOf, throttleFor, uprightTo } from './flight.js';
+import { ON_AIM, pivotOf, pivotPoint, turnPivot } from './pivots.js';
+
+/** They come in sectors the Bloom holds from these on. */
+export const FLYERS_FROM = Object.freeze({ striker: 5, gunner: 5, shutter: 6 });
+export const FLYER_ROLES = Object.freeze(Object.keys(FLYERS_FROM));
+
+/**
+ * The striker: it stands about `stand` off, begins its line within `sees` once its nose is within `near` radians of its aim, and shows it for
+ * `line` s, held for the last `lock`; `rest` s to the next. The shot flies at `speed` for `life` s and goes off within `blast` of whoever
+ * it passes, for `damage` at its middle. Every `mate`th shot is for one of your wing.
+ */
+export const STRIKER = Object.freeze({ stand: 250, sees: 420, near: 0.2, line: 1.5, lock: 0.4, rest: Object.freeze([4.5, 5.5]), first: Object.freeze([1.5, 3]), speed: 420, life: 1.6, blast: 12, damage: 26, mate: 4 });
+/**
+ * The gunner: it stands about `stand` off and fires within `reach`, its lamps lit for `lamps` before it begins on anybody. Its guns
+ * take turns `turn` s apart, each a run of `run`; after `runs` of them it draws breath for `breath`.
+ */
+export const GUNNER = Object.freeze({ stand: 165, reach: 340, lamps: 0.7, turn: 0.6, run: 0.85, runs: 6, breath: 0.2 });
+/**
+ * The shutter: shut, its plates let `lets` of a hit from within `covers` radians of its nose through and gather the rest. It is full with `full` of its
+ * own hull gathered; short of that, it loses a whole filling in `fades` s once nothing has struck it for `calm`. Full, it opens over `opens` s, throws, and stands open `bare` s
+ * more, taking `eye` times what strikes it from ahead; then it shuts over `shuts`. It throws `bolts`, within `wide` radians of whoever filled it, of
+ * `damage` each. It lies `ahead` of what it guards, or with nobody to guard stands `stand` off; it guards what is within `guards`.
+ */
+export const SHUTTER = Object.freeze({ lets: 0.5, covers: 1.25, full: 0.22, fades: 8, calm: 1.5, opens: 0.7, bare: 0.5, shuts: 0.5, eye: 2, bolts: 24, wide: 0.34, damage: 8, speed: 230, life: 2.6, ahead: 26, stand: 130, guards: 450 });
+
+const EASE = 0.8;       // each closes on where it would be at this share of what is left, a second
+const SWING = 11;       // none stands still: it goes this many seconds round the line to its quarry, there and back,
+const SWAYS = 0.28;     // this far either side (radians)
+const KEEPS = 16;       // over a planet it keeps this much off the ground, over its own radius,
+const LOOKS = [0, 0.6, 1.4]; // where it is and will be so many seconds on
+const CLIMB = 30;       // and goes up no faster than this for it
+const LEAN = 0.25, TIPS = 1.3; // it leans into a turn; it looks up or down no steeper (radians)
+
+const _to = new Vector3(), _way = new Vector3(), _want = new Vector3(), _push = new Vector3(), _rel = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _nose = new Vector3(), _side = new Vector3();
+const UP = new Vector3(0, 1, 0);
+
+const mind = (rng, more) => ({ mode: 'rest', timer: 0, charge: 0, swing: rng.range(0, Math.PI * 2), side: rng.chance(0.5) ? 1 : -1, drift: new Vector3(), ...more });
+export const createStriker = (rng) => mind(rng, { timer: rng.range(...STRIKER.first), aim: new Vector3(0, 0, -1), locked: false, reach: 0, shots: 0 });
+export const createGunner = (rng) => mind(rng, { clock: 0, on: -1 });
+export const createShutter = (rng) => mind(rng, { mode: 'shut', load: 0, open: 0, struckAt: -Infinity, guards: null, guardT: 0 });
+
+/** `ship`'s controls sliding to `_to`, which moves at `velocity`, its nose turned to `_way` (of length 1): round what is in its way, and over the ground. */
+function slide(ship, sim, helm, velocity, params) {
+  const f = ship.flight, p = f.position, { ai } = ship;
+  _want.copy(_to).sub(p).multiplyScalar(EASE).add(velocity).clampLength(0, params.maxSpeed);
+  const speed = _want.length();
+  if (speed > 1) _want.addScaledVector(helm.avoidance(ship, sim, _push), 1.5 * speed).clampLength(0, params.maxSpeed);
+  if (sim.terrain) {
+    let under = -Infinity;
+    for (const s of LOOKS) under = Math.max(under, sim.terrain.surfaceAt(p.x + f.velocity.x * s, p.z + f.velocity.z * s));
+    const need = under + ship.radius + KEEPS - p.y;
+    _want.y = need > 0 ? Math.max(_want.y, Math.min(CLIMB, need * 2)) : Math.max(_want.y, need); // (it comes down no faster than leaves it room)
+    _want.y = Math.min(_want.y, sim.terrain.ceiling - ship.radius - p.y);
+  }
+  ai.drift.copy(_want);
+  return { ...uprightTo(f.quaternion, _way, { ...params, climbMost: TIPS }, LEAN), drift: ai.drift, boost: false, fire: false, throttle: throttleFor(f, params, Math.max(params.maxSpeed * 0.35, f.velocity.length())) };
+}
+
+/** Into `_to`: `far` off `t`, on the side of it that `ship` is already on, swung slowly to and fro. */
+function standOff(ship, t, far, dt) {
+  const { ai } = ship;
+  ai.swing += (dt * 2 * Math.PI) / SWING;
+  _to.copy(ship.flight.position).sub(t.position);
+  if (_to.lengthSq() < 1) _to.set(0, 0, 1);
+  _to.y *= 0.8; // it settles toward their level, so it is not left hanging over them
+  _to.setLength(far).applyAxisAngle(UP, ai.side * SWAYS * Math.sin(ai.swing)).add(t.position);
+}
+
+/** Into `_way`: from `ship` toward `at`, of length 1. */
+function toward(ship, at) {
+  _way.copy(at).sub(ship.flight.position);
+  if (_way.lengthSq() < 1e-6) forwardOf(ship.flight.quaternion, _way);
+  _way.normalize();
+}
+/** Into `_way`: toward where `t` will be when a shot at `speed` gets there (or where they are, if it never would). */
+const leadOn = (ship, helm, t, speed) => toward(ship, helm.leadTarget(ship.flight.position, t.position, t.velocity, speed, _aim) ? _aim : t.position);
+
+/** Whom of your wing a striker's shot is for: the nearest it could reach, or null. */
+function mateMark(ship, sim) {
+  let best = null, near = STRIKER.sees;
+  if (!ship.friendly) for (const w of sim.wing) {
+    if (!fairGame(w, sim)) continue;
+    const d = w.flight.position.distanceTo(ship.flight.position);
+    if (d < near) [best, near] = [w, d];
+  }
+  return best;
+}
+
+export function striker(ship, sim, dt, helm, t) {
+  const { ai } = ship, params = helm.ROLE_STATS.striker.flight, nose = forwardOf(ship.flight.quaternion, _nose);
+  if (ai.mode === 'line') {
+    ai.timer -= dt;
+    ai.charge = 1 - Math.max(0, ai.timer) / STRIKER.line;
+    if (!ai.locked) { // its line is its nose, following them till it is held
+      ai.aim.copy(nose);
+      ai.locked = ai.timer <= STRIKER.lock;
+    }
+    if (ai.locked) _way.copy(ai.aim);
+    else leadOn(ship, helm, t, STRIKER.speed);
+    _to.copy(ship.flight.position); // it stops to fire
+    const c = slide(ship, sim, helm, sim.zero, params);
+    if (ai.timer > 0) return c;
+    Object.assign(ai, { mode: 'rest', timer: helm.draws(ship, sim).range(...STRIKER.rest), charge: 0, locked: false, side: -ai.side, shots: ai.shots + 1 });
+    return { ...c, act: 'strike' };
+  }
+  standOff(ship, t, STRIKER.stand, dt);
+  leadOn(ship, helm, t, STRIKER.speed);
+  const off = nose.angleTo(_way), c = slide(ship, sim, helm, t.velocity, params);
+  ai.timer -= dt;
+  if (ai.timer > 0 || ship.disarmed) return c;
+  if (ai.shots % STRIKER.mate === STRIKER.mate - 1) {
+    const mate = mateMark(ship, sim);
+    if (mate && ai.quarry !== mate) {
+      Object.assign(ai, { quarry: mate, quarryT: STRIKER.line + 2 });
+      return c;
+    }
+  }
+  if (!helm.visible(sim, ship) || t.position.distanceTo(ship.flight.position) > STRIKER.sees || off > STRIKER.near) return c;
+  Object.assign(ai, { mode: 'line', timer: STRIKER.line, charge: 0, locked: false, quarryT: STRIKER.line + 0.1 }); // whom it is for stays so till it is fired
+  ai.aim.copy(nose);
+  return { ...c, act: 'strikeCue' };
+}
+
+/** A stun loses a striker its line. */
+export function spoilLine(ai) { if (ai.mode === 'line') Object.assign(ai, { mode: 'rest', timer: STRIKER.rest[0] / 2, charge: 0, locked: false }); }
+
+export function gunner(ship, sim, dt, helm, t) {
+  standOff(ship, t, GUNNER.stand, dt);
+  toward(ship, t.position);
+  return slide(ship, sim, helm, t.velocity, helm.ROLE_STATS.gunner.flight);
+}
+
+/** Which gun's turn it is `clock` s into its fire, at a shot every `every` s: two shoot turn about while one run runs into the next; -1 as it draws breath. */
+export function gunnerTurn(clock, every) {
+  const s = clock % (GUNNER.turn * GUNNER.runs + GUNNER.breath), k = Math.floor(s / GUNNER.turn);
+  if (k >= GUNNER.runs) return -1;
+  const overlaps = k > 0 && s - k * GUNNER.turn < GUNNER.run - GUNNER.turn;
+  return (overlaps && Math.floor(clock / every) % 2 ? k - 1 : k) % 3;
+}
+
+/** Its three guns, each laid on where `t` will be as far as its arc goes: whether one fires, and which. One whose turn it is but cannot bear gives it to the next that can. */
+export function gunnerGuns(ship, sim, dt, helm, t) {
+  const { ai } = ship;
+  ai.on = -1;
+  if (ship.disarmed || !helm.visible(sim, ship) || t.position.distanceTo(ship.flight.position) > GUNNER.reach) { spoilFire(ai); return false; }
+  if (ai.mode === 'rest') Object.assign(ai, { mode: 'lamps', timer: GUNNER.lamps, clock: 0 });
+  const speed = helm.boltSpeed(ship, sim);
+  _rel.copy(t.velocity).sub(ship.flight.velocity);
+  let bears = 0;
+  for (let k = 0; k < ship.pivots.length; k++) {
+    const from = pivotPoint(ship, k, _from);
+    if (!helm.leadTarget(from, t.position, _rel, speed, _aim)) _aim.copy(t.position);
+    if (turnPivot(ship, k, _aim.sub(from).normalize(), dt) < ON_AIM && !ship.pivots[k].out) bears |= 1 << k;
+  }
+  if (ai.mode === 'lamps') {
+    ai.timer -= dt;
+    ai.charge = 1 - Math.max(0, ai.timer) / GUNNER.lamps;
+    if (ai.timer > 0) return false;
+    ai.mode = 'fire';
+  }
+  ai.clock += dt;
+  const every = helm.ROLE_STATS.gunner.fireInterval, turn = gunnerTurn(ai.clock, every);
+  if (turn < 0) return false;
+  for (let i = 0; i < 3 && ai.on < 0; i++) if (bears & (1 << ((turn + i) % 3))) ai.on = (turn + i) % 3;
+  if (ai.on < 0) return false;
+  let left = Math.floor(ai.clock / every / 2) % 2; // its two barrels turn about
+  for (let g = 0; g < ship.plan.guns.length; g++) if (pivotOf(ship.plan, g) === ai.on && left-- === 0) ship.gunIndex = g;
+  return true;
+}
+
+/** A stun, or nobody to fire at, stops a gunner's fire: it must light its lamps again. */
+export function spoilFire(ai) { Object.assign(ai, { mode: 'rest', timer: 0, charge: 0, on: -1 }); }
+
+/** Whom a shutter lies before: of its own side within reach, the one nearest whoever it goes for (never another shutter). Looked for twice a second. */
+function guardOf(ship, sim, t, dt) {
+  const { ai } = ship;
+  if ((ai.guardT -= dt) > 0 && (!ai.guards || ai.guards.alive)) return ai.guards;
+  ai.guardT = 0.5;
+  let best = null, near = Infinity;
+  for (const e of sim.enemies) {
+    if (e === ship || !e.alive || e.hidden || e.side !== ship.side || e.role === 'shutter' || e.mount || e.grounded || e.flight.position.distanceTo(ship.flight.position) > SHUTTER.guards) continue;
+    const d = e.flight.position.distanceTo(t.position);
+    if (d < near) [best, near] = [e, d];
+  }
+  return (ai.guards = best);
+}
+
+export function shutter(ship, sim, dt, helm, t) {
+  const { ai } = ship, guarded = guardOf(ship, sim, t, dt), shields = guarded && ai.mode === 'shut';
+  if (shields) {
+    const g = guarded.flight.position, far = t.position.distanceTo(g);
+    _to.copy(t.position).sub(g).setLength(Math.min(SHUTTER.ahead, 0.4 * far)).add(g);
+  } else standOff(ship, t, SHUTTER.stand, dt);
+  toward(ship, t.position);
+  const c = slide(ship, sim, helm, shields ? guarded.flight.velocity : t.velocity, helm.ROLE_STATS.shutter.flight);
+  if (ai.mode === 'shut') {
+    ai.open = 0;
+    ai.charge = 0;
+    if (ai.load >= 1 && !ship.disarmed) {
+      Object.assign(ai, { mode: 'opens', timer: SHUTTER.opens, quarry: filler(ship, sim) ?? ai.quarry, quarryT: SHUTTER.opens + 0.1 });
+      return { ...c, act: 'shutterOpens' };
+    }
+    if (sim.time - ai.struckAt > SHUTTER.calm) ai.load = Math.max(0, ai.load - dt / SHUTTER.fades);
+    return c;
+  }
+  ai.timer -= dt;
+  if (ai.mode === 'opens') {
+    ai.open = ai.charge = 1 - Math.max(0, ai.timer) / SHUTTER.opens;
+    if (ai.timer > 0) return c;
+    Object.assign(ai, { mode: 'bare', timer: SHUTTER.bare, load: 0, charge: 0 });
+    return { ...c, act: 'throwBack' };
+  }
+  if (ai.mode === 'bare') {
+    if (ai.timer <= 0) Object.assign(ai, { mode: 'shuts', timer: SHUTTER.shuts });
+    return c;
+  }
+  ai.open = Math.max(0, ai.timer) / SHUTTER.shuts;
+  if (ai.timer <= 0) ai.mode = 'shut';
+  return c;
+}
+
+/** Who filled shutter `ship`: of you and your wing, whoever has done it the most harm lately; null if neither has. */
+function filler(ship, sim) {
+  let best = null, most = 0;
+  for (const s of [sim.player, ...sim.wing]) {
+    const share = s.alive && !(s === sim.player && s.unseen) ? harmShare(ship, s.id, sim.time) : 0;
+    if (share > most) [best, most] = [s, share];
+  }
+  return best;
+}
+
+/** Whether a hit flying at `vel`, or with none come from `from` (from its middle), strikes shutter `ship` from ahead; one from nowhere does not. */
+function fromAhead(ship, vel, from) {
+  if (vel) _rel.copy(vel).negate();
+  else if (from) _rel.copy(from);
+  else return false;
+  return _rel.lengthSq() > 1e-12 && _rel.angleTo(forwardOf(ship.flight.quaternion, _nose)) < SHUTTER.covers;
+}
+/** The share of a hit of `amount` that shutter `ship` takes; shut, what its plates keep of it goes to fill it. */
+export function shutterTakes(ship, amount, vel, from, time) {
+  const { ai } = ship;
+  if (!fromAhead(ship, vel, from)) return 1;
+  if (ai.mode === 'opens' || ai.mode === 'bare') return SHUTTER.eye;
+  if (ai.mode !== 'shut') return 1;
+  ai.load = Math.min(1, ai.load + (amount * (1 - SHUTTER.lets)) / (SHUTTER.full * ship.dmg.hullMax));
+  ai.struckAt = time;
+  return SHUTTER.lets;
+}
+/** A stunned shutter that was opening loses what it held, and gapes. */
+export function spoilThrow(ai) { if (ai.mode === 'opens') Object.assign(ai, { mode: 'bare', timer: SHUTTER.bare, load: 0, open: 1, charge: 0 }); }
+
+/** The way of bolt `i` of a throw along `way` (of length 1), into `out`: the first straight at them, the rest closer together the nearer to it. */
+export function thrownWay(i, way, out) {
+  const r = SHUTTER.wide * (i / (SHUTTER.bolts - 1)) ** 0.8, a = i * 2.39996;
+  _side.set(way.z, 0, -way.x);
+  if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
+  _side.normalize();
+  _push.crossVectors(way, _side);
+  return out.copy(way).addScaledVector(_side, Math.tan(r) * Math.cos(a)).addScaledVector(_push, Math.tan(r) * Math.sin(a)).normalize();
+}
