@@ -331,7 +331,7 @@ export function shoreFaults({ hulls, yards }) {
   for (const h of hulls) if (h.spheres.some(({ pos: [x, , z], radius }) => Math.hypot(x, z) - radius < START_OPEN)) out.push('a hull lies where you come in');
   for (const h of hulls.filter((o) => o.inland)) for (const o of row) if (h.spheres.length && gapOf(h, o) < 60) out.push('an old wreck lies in the row');
   if (yards.length < 2) out.push('fewer than two yards');
-  for (const h of hulls.filter((o) => o.inland)) for (const y of yards) if (outlineOf(h).some(([x, z]) => Math.hypot(x - y.at[0], z - y.at[2]) < y.radius)) out.push('an old wreck lies in a yard');
+  for (const h of hulls.filter((o) => o.inland)) for (const y of yards) if (h.spheres.some(({ pos: [x, , z], radius }) => Math.hypot(x - y.at[0], z - y.at[2]) - radius < y.radius)) out.push('an old wreck lies in a yard');
   return out;
 }
 
