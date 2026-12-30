@@ -611,7 +611,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** The way (a yaw) from shield vehicle `v` that its wall would keep the most of the other army's guns off whoever is behind it; with none in reach, to where its way goes through your wall. */
   function mostGuns(v) {
     const p = v.ship.flight.position, { x, z } = v.lane.points[v.lane.breach], ways = [];
-    for (const { e, kind } of marks) if (ARMED.has(kind) && e.alive && e.flight.position.distanceTo(p) < v.st.turnsTo) ways.push(Math.atan2(p.x - e.flight.position.x, p.z - e.flight.position.z));
+    for (const { e, kind } of marks) if (ARMED.has(kind) && e.alive && !e.hidden && e.flight.position.distanceTo(p) < v.st.turnsTo) ways.push(Math.atan2(p.x - e.flight.position.x, p.z - e.flight.position.z));
     let best = Math.atan2(p.x - x, p.z - z), most = 0;
     for (const way of ways) {
       const n = ways.filter((o) => Math.abs(wrap(o - way)) < COVERS).length;

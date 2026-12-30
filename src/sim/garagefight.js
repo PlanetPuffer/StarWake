@@ -356,7 +356,7 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
     const to = side();
     for (const c of cars) {
       const was = from.cars.find((o) => o.i === c.i);
-      if (was?.shut) continue;
+      if (was?.shut) { stand(c, c.pose); continue; }
       if (was?.hull === 0) { const at = was.down ?? postAt(c, to); Object.assign(c.pose, was.down ?? (at && postedAt(level, at, c.id))); stand(c, c.pose); c.at = 'down'; c.run = stands({ ...c.pose }, c.body); c.ship.alive = false; continue; }
       c.post = postAt(c, to);
       if (!c.post) continue;

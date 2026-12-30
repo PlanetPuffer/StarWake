@@ -236,7 +236,8 @@ test('back from above they stand before the side the wave that is on comes down 
   const above = crossed(sim, o), { order, waves, broken } = above.baseFight.handBack(), { garage } = crossed(above, o).baseFight, before = COLUMNS[groundOfWave({ order }, Math.max(0, waves.wave))].map(([at]) => at);
   assert.ok(broken.includes(GARAGE.id));
   assert.ok(garage, 'the Garage broke, they did not');
-  assert.equal(garage.cars.find((c) => c.i === shut.i).at, 'in');
+  const under = garage.cars.find((c) => c.i === shut.i);
+  assert.ok(under.at === 'in' && under.ship.hidden && under.ship.struckHull(40) === 0, 'under the roof nothing gets at it');
   assert.ok(garage.cars.every((c) => c.i === shut.i || c.at === 'post'));
   assert.ok(garage.cars.every((c) => c.i === shut.i || before.includes(c.post.s)));
 });
@@ -413,4 +414,13 @@ test("their siege guns shell your guns and the town while any is in reach, not t
   } });
   assert.ok(laid.town > 5 && laid.wrong === 0, JSON.stringify(laid));
   assert.ok(turned > 0, 'none turned on them');
+});
+
+test("the Bloom's soldiers shoot at none of them that the broken Garage has shut in", () => {
+  const s = stood({ base: { ...withGarage(), ships: [] }, by: 'bloom', size: 'raid', quiet: false, sector: 9 }), { sim, garage } = s;
+  let laid = 0;
+  on(s, 1.5);
+  sim.standing.find((e) => e.stand.at === GARAGE.id).alive = false;
+  on(s, 200, () => sim.baseFight.over, (i) => { if (i % 30 === 0) for (const { on: at } of sim.baseFight.vehicles) if (at) { laid++; assert.ok(!at.e.hidden, 'one under the roof'); } });
+  assert.ok(garage.cars.some((c) => c.at === 'in') && laid > 100, `${laid}`);
 });

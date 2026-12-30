@@ -10,7 +10,7 @@ import { WALL } from './walls.js';
 
 /**
  * What squads make for, a third each, and what each turns to when there is none of it left or in reach. A tank at the end of its way, by the tower, does as the first. `car`: one of your Garage's vehicles that is out: what of your base's guns
- * is in reach goes first, and one that has hit them does before all (vehicles.js pick), so that yours do not stand there in the guns' place. `garage`: the Garage, which lies apart from the town, by the wall.
+ * is in reach goes first, so that yours do not stand there in the guns' place; but a tank or a stalker turns on one that has hit it before all else (vehicles.js pick). `garage`: the Garage, which lies apart from the town, by the wall.
  */
 export const JOBS = Object.freeze([['tower', 'gun', 'car', 'building', 'garage'], ['gun', 'car', 'building', 'garage', 'tower'], ['building', 'garage', 'gun', 'car', 'tower']]);
 const SHELLS = Object.freeze(['building', 'gun', 'car', 'garage', 'tower']); // a siege gun's, whatever its squad's: the Garage, the first it would reach and mostly under a dome, only with nothing else to shell

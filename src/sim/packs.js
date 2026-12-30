@@ -141,7 +141,7 @@ export function createPacks({ sim, soldier, arms, clear }, { ground, rng }) {
     for (const kind of pack.there ? ground.atGoal : pack.job) {
       let best = null, least = BELL_FIRE.reach;
       for (const m of marks) {
-        if (m.kind !== kind || !m.e.alive) continue;
+        if (m.kind !== kind || !m.e.alive || m.e.hidden) continue;
         const d = shipGap(m.e, at, 1);
         if (d <= least && clear(at, aimAt(m.e, at, _to), m.e)) [best, least] = [m.e, d];
       }
