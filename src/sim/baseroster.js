@@ -1,6 +1,6 @@
 // Who comes with the dropships in the attack on your base fought on its ground (basefight.js): that navy's own roster at the sector (run.js roleMix), as over the planet (baseraiders.js). Each lot
 // has one of three jobs: a raid goes for the base itself (RAIDS), an escort flies beside a dropship on its way down and turns on whoever comes for it, and the rest go for you and your ships. More kinds
-// come, not more lots: an escort is the next lot for whoever flies, come as the dropship does, and the one after it is as far behind as after any (groundfliers.js beside).
+// come, not more lots: an escort is the next lot for whoever flies, come early with its dropship, and the one after it comes when it would have (groundfliers.js beside).
 import { Vector3 } from 'three';
 import { ROLE_STATS } from './ai.js';
 import { HEAVIES, RAIDER_SALVOS } from './baseraiders.js';
@@ -75,15 +75,17 @@ export function asEscort(e, power) {
  */
 export function createEscorts({ roster, lots, fly, most, which, power, told, from = -1 }) {
   let wave = from, next = null;
+  const isFree = (e) => e.alive && !e.raid && !e.escorting && Boolean(ESCORT.leads[e.role] || ESCORT.mates[e.role]);
   const glides = (k) => k.phase === 'glide' && k.ship.alive;
   /** Where the `i`th of them, a `role`, flies off dropship `ship`: the lead on one side of it, the others in a rank on the other. */
   const place = (ship, i, role) => new Vector3(i === 0 ? ship.radius + BESIDE.off : -(ship.radius + BESIDE.off + (i - 1) * BESIDE.apart), BESIDE.over, -BESIDE.ahead * Math.max(0, BESIDE.glides - ROLE_STATS[role].flight.maxSpeed)).applyQuaternion(ship.flight.quaternion);
 
   function send(k) {
     const { ship } = k;
+    let room = most - lots.fliers.length - RAID * lots.owing;
+    if (room <= 0 && !lots.fliers.some(isFree)) return false;
     next ??= roster.escort(lots.fliers);
-    const ships = [], free = lots.fliers.filter((e) => e.alive && !e.raid && !e.escorting && (ESCORT.leads[e.role] || ESCORT.mates[e.role])).sort((a, b) => a.flight.position.distanceToSquared(ship.flight.position) - b.flight.position.distanceToSquared(ship.flight.position));
-    let room = most - lots.fliers.length - RAID * lots.due, came = [];
+    const ships = [], came = [], free = lots.fliers.filter(isFree).sort((a, b) => a.flight.position.distanceToSquared(ship.flight.position) - b.flight.position.distanceToSquared(ship.flight.position));
     for (const { role, count } of next) for (let i = 0; i < count; i++) {
       if (room > 0) {
         const at = place(ship, ships.length, role).add(ship.flight.position), [e] = fly(role, 1, { from: at, to: new Vector3(0, 0, -1).applyQuaternion(ship.flight.quaternion).add(at) });
@@ -102,7 +104,8 @@ export function createEscorts({ roster, lots, fly, most, which, power, told, fro
       e.keeps = { landing: k, position: ship.flight.position.clone().add(off), velocity: ship.flight.velocity, about: ship.flight.position, reach: BESIDE.reach, whoever: true, off };
     });
     roster.escorted(ships);
-    if (came.length) lots.beside(came);
+    if (came.length > 1) lots.beside(came);
+    else lots.join(came); // (one alone is no lot)
     if (wave < 0) told([...new Set(ships.map(({ role }) => role))]);
     next = null;
     return true;

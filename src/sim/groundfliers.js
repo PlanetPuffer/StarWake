@@ -4,7 +4,7 @@
 import { extraGroup } from './run.js';
 
 const ABOVE = 20; // units: what is sent at a place on a hill drops from so high over it at least, or its shells would meet the hill
-export const SOON = 12; // s: ships that come beside a dropship are the next lot for whoever flies, if that was no further off
+export const SOON = 15; // s: ships that come beside a dropship are the next lot for whoever flies, if that was no further off
 
 /**
  * `mix`: the roles they are drawn from; `most` of them at once; `first`, `every`: s till the first lot, and between two. `fly(role, count, far, raids)`: a lot made, at `far.from` if it is sent at a place far off (`raids`: it is a raid), the ships that came (none: no clear spot this step).
@@ -81,8 +81,8 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
       fliers.push(...ships);
       if (due === 0 && !away && gap <= SOON) taken = true;
     },
-    /** How many raids are still to come. */
-    get due() { return due; },
+    /** How many raids are still to come, one told of far off among them. */
+    get owing() { return due + (away ? 1 : 0); },
     /** The next `n` lots are raids. */
     owe(n) { due += n; said = false; },
     /** They fight for `dt` more. */

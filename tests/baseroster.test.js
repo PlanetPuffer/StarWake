@@ -1,12 +1,12 @@
 // Who comes with the dropships in the attack on your base (src/sim/baseroster.js): a variety of that navy's ships, each with something to do, by the clock they came by before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { QUARRY_ROLES } from '../src/sim/ai.js';
 import { SIZES, drops, wavesOf } from '../src/sim/baseattack.js';
 import { FLIERS_MOST, RAIDS } from '../src/sim/basefight.js';
-import { BESIDE, ESCORT, KINDS, createRoster } from '../src/sim/baseroster.js';
+import { BESIDE, ESCORT, KINDS, createEscorts, createRoster } from '../src/sim/baseroster.js';
 import { GLIDE_TIME } from '../src/sim/dropships.js';
 import { SOON, createFlierLots } from '../src/sim/groundfliers.js';
 import { roleMix } from '../src/sim/run.js';
@@ -90,6 +90,17 @@ test('one clock: a raid comes when it would with no escorts at all, no wave has 
     }
   }
   assert.ok(instead > 40, `in the next one's place ${instead} times of 120`);
+});
+
+test('escorts leave the room there is to the raids still to come, and one alone takes no place on the clock', () => {
+  const ship = { alive: true, radius: 20, flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() } }, some = (n, role) => Array.from({ length: n }, () => ({ role, alive: true, raid: {}, ai: {}, dmg: {}, flight: { position: new Vector3() } }));
+  for (let owing = 0; owing <= 3; owing++) for (let up = 0; up <= FLIERS_MOST; up++) {
+    const came = { beside: null, join: null }, lots = { fliers: some(up, 'dart'), owing, beside(e) { came.beside = e; }, join(e) { came.join = e; } }, room = FLIERS_MOST - up - 3 * owing;
+    createEscorts({ roster: rosterOf('hegemony', 8), lots, fly: (role, n) => some(n, role), most: FLIERS_MOST, which: () => 0, power: () => 1, told() {} }).step([{ ship, phase: 'glide', t: 0, wave: 0, i: 0 }], true);
+    const n = (came.beside ?? came.join)?.length ?? 0;
+    assert.ok(n <= Math.max(0, room) && (n > 0) === (room > 0), `${n} came, ${up} up, ${owing} raids to come`);
+    assert.equal(came.beside !== null, n > 1);
+  }
 });
 
 test('a raid told of, at an outpost, comes when it was said to, whoever comes beside a dropship meanwhile', () => {
