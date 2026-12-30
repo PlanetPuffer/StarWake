@@ -15,11 +15,11 @@ const layouts = Array.from({ length: SEEDS }, (_, seed) => planSector(seed, ROGU
 const spheresOf = (ship) => ship.pieces.flatMap((p) => p.spheres);
 const gap = (a, b) => Math.hypot(...[0, 1, 2].map((k) => a.pos[k] - b.pos[k])) - a.radius - b.radius;
 
-test('four ships come apart, two of them thick, one great wreck and six far hulks, in every layout', () => {
+test('five ships come apart, two of them thick, one great wreck and six far hulks, in every layout', () => {
   for (const { ships, far } of layouts) {
-    assert.deepEqual(ships.map((s) => s.kind).sort(), ['thick', 'thick', 'thin', 'thin', 'wreck']);
+    assert.deepEqual(ships.map((s) => s.kind).sort(), ['thick', 'thick', 'thin', 'thin', 'thin', 'wreck']);
     assert.equal(far.length, 6);
-    assert.equal(new Set(ships.map((s) => s.tint)).size, 5, 'each ship its one paint, no two alike');
+    assert.equal(new Set(ships.map((s) => s.tint)).size, 6, 'each ship its one paint, no two alike');
     for (const s of ships) if (s.kind !== 'wreck') assert.ok(s.pieces.length >= 4, 'no great piece lies alone');
     for (const f of far) assert.ok(Math.hypot(...f.pos) > 2 * ARENA_RADIUS, 'the far hulks are sky');
   }

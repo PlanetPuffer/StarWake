@@ -15,19 +15,21 @@ const EDGE = 90;
 /** Most loose pieces at one cut. */
 export const SCRAP_MOST = 5;
 const TRIES = 60, LAYOUTS = 400;
+const CORE = 0.7; // a piece reaches at least so much of its half width to every side of its middle line
 
 /** Old paints: one a ship. */
 export const PAINTS = Object.freeze({ navy: 0x234a86, white: 0xe6e6e0, red: 0xb8332e, green: 0x2f8f7c, sky: 0x6fa6cc, teal: 0x17707e, rose: 0xb86a6e, grey: 0xc3cacf });
 
 // What a ship came apart into, bow first or stern first.
 const THIN = [
-  ['bow', 'slice', 'cage', 'slice', 'flank', 'engines'], ['bow', 'slice', 'slice', 'cage', 'engines'], ['bow', 'slice', 'cage', 'flank', 'slice', 'engines'],
-  ['engines', 'slice', 'slice', 'bow'], ['engines', 'cage', 'slice', 'bow'],
+  ['bow', 'cage', 'slice', 'flank', 'slice', 'cage', 'engines'], ['bow', 'cage', 'slice', 'slice', 'cage', 'engines'], ['bow', 'cage', 'slice', 'cage', 'flank', 'engines'],
+  ['engines', 'cage', 'slice', 'slice', 'cage', 'bow'], ['engines', 'cage', 'flank', 'slice', 'cage', 'bow'],
 ];
-const THICK = [['bow', 'slice', 'cage', 'slice'], ['bow', 'slice', 'cage', 'cage'], ['slice', 'cage', 'slice', 'engines'], ['cage', 'slice', 'cage', 'engines']];
+const THICK = [['bow', 'slice', 'cage', 'slice', 'cage'], ['bow', 'cage', 'slice', 'cage', 'slice'], ['slice', 'cage', 'slice', 'cage', 'engines'], ['cage', 'slice', 'cage', 'slice', 'engines']];
 
 /** What is shut stands farther off the open ring beside it: nobody in the ring is then hidden from that side too, and a ship flying through has room to turn out. */
-const SHUT = /bow|engines/, gapAt = (r, a, b) => (SHUT.test(a) || SHUT.test(b) ? r.range(120, 150) : r.range(42, 62));
+const SHUT = /bow|engines/, OPEN = /cage|flank/;
+const gapAt = (r, a, b, thick) => (!SHUT.test(a) && !SHUT.test(b) ? r.range(24, 40) : !thick && (OPEN.test(a) || OPEN.test(b)) ? r.range(26, 40) : r.range(120, 150));
 
 const V = (a) => new Vector3(...a), UP = new Vector3(0, 1, 0), AHEAD = new Vector3(0, 0, -1);
 /** Turned by `yaw`, then `pitch`, then `roll`. */
@@ -39,17 +41,18 @@ function piece(name, at, turn, size) {
   return { name, reach, pos: at.toArray(), turn: turn.toArray(), size, spheres: pieceSpheres(name).map(([x, y, z, r]) => ({ pos: new Vector3(x, y, z).multiplyScalar(size).applyQuaternion(turn).add(at).toArray(), radius: r * size })) };
 }
 
-/** A ship of `names` in line about `middle`, its bow toward `lie`'s ahead: thick, its rings close to true and their way through (`through`, its two ends) kept open. */
-function shipOf(r, names, middle, lie, thick) {
+/** A ship of `names` in line about `middle`, its bow toward `lie`'s ahead: thick, its rings close to true and their way through (`through`, its two ends) kept open. Null, before its many spheres are made, if a few that lie well within them are not `clear`. */
+function shipOf(r, names, middle, lie, thick, clear) {
   const parts = [], sizes = names.map((n) => (n === 'engines' ? r.range(2.9, 3.2) : thick ? r.range(1.27, 1.32) : r.range(1.1, 1.2)));
   let along = 0;
   names.forEach((name, i) => {
     const half = (PIECES[name].long * sizes[i]) / 2, ring = thick && /slice|cage/.test(name), off = ring ? 5 : thick ? 60 : 20, tilt = ring ? 0.05 : 0.15;
     along += half;
     parts.push({ name, along, size: sizes[i], x: r.range(-off, off), y: r.range(-off, off), turn: [r.range(-tilt, tilt), r.range(-tilt, tilt), r.range(-0.3, 0.3)] });
-    along += half + (names[i + 1] ? gapAt(r, name, names[i + 1]) : 0);
+    along += half + (names[i + 1] ? gapAt(r, name, names[i + 1], thick) : 0);
   });
   const middles = parts.map((p) => new Vector3(p.x, p.y, p.along - along / 2).applyQuaternion(lie).add(middle));
+  if (clear && !clear(parts.flatMap((p, i) => [-0.5, 0, 0.5].map((share) => ({ pos: new Vector3(0, 0, share * PIECES[p.name].long * p.size).applyQuaternion(lie).add(middles[i]).toArray(), radius: CORE * PIECES[p.name].wide * p.size }))))) return null;
   const pieces = parts.map((p, i) => piece(p.name, middles[i], lie.clone().multiply(turned(p.turn[1] + (names[0] === 'engines' ? Math.PI : 0), p.turn[0], p.turn[2])), p.size));
   let through = null;
   if (thick) {
@@ -63,9 +66,9 @@ function shipOf(r, names, middle, lie, thick) {
 const apart2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 /** How far `p` is from the line from `a` to `b`. */
 export function offLine(p, a, b) {
-  const d = [0, 1, 2].map((k) => b[k] - a[k]), n = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-  const t = n ? Math.max(0, Math.min(1, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / n)) : 0;
-  return Math.sqrt(apart2(p, [0, 1, 2].map((k) => a[k] + d[k] * t)));
+  const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], px = p[0] - a[0], py = p[1] - a[1], pz = p[2] - a[2], n = x * x + y * y + z * z;
+  const t = n ? Math.max(0, Math.min(1, (px * x + py * y + pz * z) / n)) : 0, dx = px - x * t, dy = py - y * t, dz = pz - z * t;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 /** Whether pieces `a` and `b` have less than `room` open between them: by the ball round each first, for each is some hundred spheres. */
 function near(a, b, room) {
@@ -77,12 +80,17 @@ const spheresOf = (ship) => ship.pieces.flatMap((p) => p.spheres);
 /** The clear way round the middle line of a thick place, the least of it. */
 const wayThrough = (ship) => Math.min(...ship.through.slice(1).flatMap((b, i) => spheresOf(ship).map((s) => offLine(s.pos, ship.through[i], b) - s.radius)));
 
+/** Whether `balls` are where no ship may lie: past the arena's edge, on the way in or in the lane; null if none is. */
+function inTheWay(balls, arena, lane) {
+  if (balls.some((s) => Math.hypot(...s.pos) + s.radius > arena - EDGE)) return 'outside';
+  if (balls.some((s) => Math.hypot(...s.pos) - s.radius < ENTRY_OPEN)) return 'on the way in';
+  if (balls.some((s) => offLine(s.pos, ...lane) - s.radius < LANE_OPEN / 2)) return 'in the lane';
+  return null;
+}
 /** What is wrong with where `ship` lies, in a sector `arena` in radius with `lane` ([from, to]) and `others` already in it: null if nothing is. */
 function amiss(ship, arena, lane, others) {
-  const spheres = spheresOf(ship);
-  if (spheres.some((s) => Math.hypot(...s.pos) + s.radius > arena - EDGE)) return 'outside';
-  if (spheres.some((s) => Math.hypot(...s.pos) - s.radius < ENTRY_OPEN)) return 'on the way in';
-  if (spheres.some((s) => offLine(s.pos, ...lane) - s.radius < LANE_OPEN / 2)) return 'in the lane';
+  const misplaced = inTheWay(spheresOf(ship), arena, lane);
+  if (misplaced) return misplaced;
   if (ship.pieces.some((p, i) => ship.pieces.slice(i + 1).some((o) => near(p, o, 12)))) return 'its own pieces touch';
   if (ship.through && wayThrough(ship) < THROUGH) return 'no way through';
   if (others.some((o) => o.pieces.some((q) => ship.pieces.some((p) => near(p, q, LANE_OPEN))))) return 'too near another';
@@ -100,17 +108,19 @@ const PLACES = [
   { kind: 'thick', at: [[60, 380], [250, 400], [-1180, -980]], yaw: [1, 1.9], pitch: [-0.2, 0.2] },
   { kind: 'thick', at: [[-1050, -850], [-330, 200], [-800, -200]], yaw: [-0.7, 0.7], pitch: [-0.25, 0.25] },
   { kind: 'thin', at: [[720, 980], [180, 420], [-620, -100]], yaw: [-0.6, 0.6], pitch: [-0.15, 0.15] },
+  { kind: 'thin', at: [[-650, -350], [-300, 300], [520, 900]], yaw: [0.6, 2.5], pitch: [-0.2, 0.2] },
 ];
 /** The six far off, over the edge of the world: which, where (a way out and how far), before each is drawn a little aside. Sky: never reached. */
 const FAR = [['whole', -0.4, 0.09, 3800], ['ribs', 0.46, 0.13, 3700], ['half', 0.17, -0.09, 3950], ['nave', -0.81, -0.02, 3600], ['whole', 0.9, 0.01, 3700], ['half', -0.07, 0.16, 4750]];
 
 function layShip(r, place, arena, lane, others) {
+  const stood = others.flatMap((o) => o.pieces), clear = (balls) => !inTheWay(balls, arena, lane) && !balls.some((b) => stood.some((p) => apart2(b.pos, p.pos) < (b.radius + CORE * PIECES[p.name].wide * p.size + LANE_OPEN) ** 2));
   for (let t = 0; t < TRIES; t++) {
     const middle = V(place.at.map(([a, b]) => r.range(a, b))), lie = turned(r.range(...place.yaw) + (r.chance(0.5) ? Math.PI : 0), r.range(...place.pitch), 0);
     let ship;
     if (place.kind === 'wreck') ship = { pieces: [piece('half', middle, lie.multiply(turned(0, 0, r.range(-0.15, 0.15))), r.range(0.6, 0.66))], through: null };
-    else ship = shipOf(r, r.pick(place.kind === 'thick' ? THICK : THIN), middle, lie, place.kind === 'thick');
-    if (!amiss(ship, arena, lane, others)) return { kind: place.kind, ...ship };
+    else ship = shipOf(r, r.pick(place.kind === 'thick' ? THICK : THIN), middle, lie, place.kind === 'thick', clear);
+    if (ship && !amiss(ship, arena, lane, others)) return { kind: place.kind, ...ship };
   }
   return null;
 }

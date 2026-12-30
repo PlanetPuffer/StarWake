@@ -17,6 +17,17 @@ const SPACE = (environment, seconds, then = '', changes = '') => `
   sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
 /** Page code: from `eye` to `to`, `ball` the middle ball of the field's first dead warship. */
 const HULKS = (eye, to) => `{ const s = sw.sim, V = s.player.flight.position.constructor, [d] = s.derelictHulks, ball = d.spheres[d.spheres.length >> 1]; ${FACE(eye, to)} }`;
+/** Page code: the rogues' space (gen/roguespace.js) from `eye` to `to` (code; `way`: through its thick place, from the open end), a full wave, your squadron and their shots about you. */
+const ROGUES = (eye, to) => `sw.rogueSpace(3, { mix: { kind: 'squadron', role: 'defence', wing: 4 }, territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor, thick = s.plan.litter.ships.find((x) => x.kind === 'thick'), way = thick.through.map((p) => new V(...p));
+    if (/bow|engines/.test(thick.pieces[0].name)) way.reverse();
+    const at = (x, y, z) => new V(x, y, z).applyQuaternion(f.quaternion).add(f.position);
+    const eye = ${eye}, to = ${to}, stand = () => { f.position.copy(eye); f.velocity.set(0, 0, 0); const d = to.clone().sub(eye).normalize(), q = f.quaternion; q.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-d.x, -d.z)).multiply(q.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(d.y))); sw.aim.reset(q); };
+    stand();
+    for (const [role, n, ...p] of [['gunboat', 3, -60, 30, -260], ['reaver', 1, 60, 30, -300], ['strafer', 5, 40, -20, -220], ['dart', 8, 0, 20, -160]]) s.spawnGroup(role, at(...p), n, undefined, undefined, { side: 'rogue' });
+    for (let i = 0; i < 80; i++) { stand(); sw.advance(0.05); }
+    if (s.enemies.length < 12 || !s.wing.length) throw new Error('no fight: ' + s.enemies.length + ' of them, ' + s.wing.length + ' of yours');
+  }`;
 /** Page code: navy's cruiser `design` here for `till` (seconds, and what may end them), the ships of a last wave called about it. */
 const NAVY_WAVE = (design, side, till) => `${SPACE('belt', 1)} {
     const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCruiser('${design}', new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
@@ -541,6 +552,9 @@ export const SCENES = {
     for (let k = 0; k < 30; k++) { for (const [ship, p] of pose) { ship.flight.position.copy(p); ship.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); }
   }`),
   wrecks: SPACE('wrecks', 8),
+  rogueseat: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)'), // the rogues' space with a full fight on: as you come in, in the mouth of a thick place, and from afar
+  roguethick: ROGUES('way[0].clone().lerp(way[1], 0.25)', 'way.at(-1).clone()'),
+  rogueafar: ROGUES('new V(760, 430, 1050)', 'new V(0, -40, -560)'),
   hulks: SPACE('wrecks', 1, HULKS('ball.pos.clone().multiplyScalar(-1).setLength(760).add(ball.pos)', 'ball.pos')), // the field's dead warships, most of them in view
   hulknear: SPACE('wrecks', 1, HULKS('ball.pos.clone().add(new V(0.4, 0.5, 1).setLength(2.3 * ball.radius))', 'ball.pos')), // one across the whole view
   snare: SNARED(450), // a jump trap: the Snare where you drop in, its tear, lines and first wave

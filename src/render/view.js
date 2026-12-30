@@ -95,7 +95,7 @@ const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no ju
 function* buildSpaceWorld(sim, root, scene, gfx) {
   const { litter } = sim.plan, sunWay = new THREE.Vector3(...sim.plan.star.pos).normalize(); // the rogues' space has a sky and a paint of its own
   if (litter) yield* makeNoise();
-  const backdrop = litter ? createRogueSky(sunWay, sim.seed, sim.skyGate) : createBackdrop(sim.plan.nebula, sim.seed, sim.skyGate);
+  const backdrop = litter ? createRogueSky(sunWay, sim.skyGate) : createBackdrop(sim.plan.nebula, sim.seed, sim.skyGate);
   root.add(backdrop.object);
   yield;
   const { color, density } = sim.plan.fog ?? { color: 0, density: 0 };

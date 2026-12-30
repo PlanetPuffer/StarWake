@@ -1948,10 +1948,10 @@ function debugRebuild(seed) {
   return true;
 }
 
-/** Debug: this sector again as the rogues' space (gen/roguespace.js), which no run is dealt, from `seed`, else a new one. */
-function debugRogueSpace(seed = randomSeed()) {
+/** Debug: this sector again as the rogues' space (gen/roguespace.js), which no run is dealt, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
+function debugRogueSpace(seed = randomSeed(), changes = {}) {
   if (!sim.player.alive) return;
-  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: false, mix: SOLO });
+  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: false, mix: SOLO, ...changes });
   buildSector({ environment: ROGUE_SPACE });
 }
 
@@ -2592,8 +2592,8 @@ window.starwake = {
     enterRoute(more);
     return true;
   },
-  /** Debug (the screenshot tool): Tab+Home's rogues' space, laid out from `seed`. */
-  rogueSpace: (seed) => debugRogueSpace(seed),
+  /** Debug (the screenshot tool): Tab+Home's rogues' space, laid out from `seed`, with `changes` over it as jumpToSector takes them. */
+  rogueSpace: (seed, changes) => debugRogueSpace(seed, changes),
   /**
    * Debug (the screenshot tool): this sector again as sector `n` of the run (its boss one a run draws there, no twist),
    * with `changes` over that (`{ planet: true, spaceWaves: 0 }` a straight-down planet sector, `{ boss: null }` a

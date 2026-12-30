@@ -12,7 +12,7 @@ const STARS = 7000, FACE = 1280;
 
 const PAINT = /* glsl */ `
 varying vec3 vDir;
-uniform vec3 uSunWay, uSeed;
+uniform vec3 uSunWay;
 ${VOLUME_GLSL}
 ${HELD_GLSL}
 const vec3 DEEP = vec3(0.006, 0.014, 0.045), GAS = vec3(0.03, 0.05, 0.15), BRIGHT = vec3(0.2, 0.26, 0.55), GLOW = vec3(0.6, 0.75, 1.0);
@@ -20,7 +20,7 @@ const vec3 DOWN = vec3(-0.156, -0.934, -0.322); // to the middle of the world
 const float WIDE = 0.925;                      // the sine of half its width
 float many(vec3 p) { return fbm(p) * 0.8 + 0.2 * fbm(p * 5.3 + 3.0); }
 vec3 world(vec3 n, vec3 d, float lit) {
-  vec3 p = n * 9.0 + uSeed;
+  vec3 p = n * 9.0;
   float sun = max(dot(n, uSunWay), 0.0), face = max(dot(-d, n), 0.0), high = many(p * 0.9 + 2.0), w = many(p * 1.3 + 11.0);
   float land = smoothstep(0.47, 0.53, high), shelf = smoothstep(0.38, 0.5, high), white = smoothstep(0.5, 0.74, many(vec3(p.xy * 1.6, p.z * 2.6) + w * 3.2) * 0.75 + 0.3 * many(p * 7.0 + w * 5.0));
   vec3 sea = mix(vec3(0.012, 0.09, 0.26), vec3(0.05, 0.42, 0.5), shelf * 0.8), shore = mix(vec3(0.34, 0.38, 0.33), vec3(0.09, 0.24, 0.13), smoothstep(0.4, 0.6, many(p * 3.0)));
@@ -105,13 +105,12 @@ void main() {
 }
 
 /**
- * The sky, lit along the unit way `sun`, `seed` picking its world's lands; `gate` as createBackdrop's, whose answer's shape this one's has
+ * The sky, lit along the unit way `sun`, the same in every one of these sectors, for the world is the shore's own; `gate` as createBackdrop's, whose answer's shape this one's has
  * besides `texture`: the sky by direction, blurred by its levels of detail, for what stands before it. Needs `makeNoise` done.
  */
-export function createRogueSky(sun, seed, gate = null) {
+export function createRogueSky(sun, gate = null) {
   const geometry = new THREE.SphereGeometry(1, 48, 24), painted = gate && createSkyGate(gate), bend = new THREE.Vector4(0, 0, 0, 0);
-  const uSeed = { value: new THREE.Vector3((seed % 97) * 0.83, (seed % 89) * 0.61, (seed % 83) * 0.37) };
-  const map = createCubeBake(new THREE.SphereGeometry(1000, 48, 24), { vertexShader: 'varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: PAINT, uniforms: { uNoise, uSunWay: { value: sun }, uSeed } }, painted, { face: FACE, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const map = createCubeBake(new THREE.SphereGeometry(1000, 48, 24), { vertexShader: 'varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: PAINT, uniforms: { uNoise, uSunWay: { value: sun } } }, painted, { face: FACE, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const object = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader: SKY, side: THREE.BackSide, depthWrite: false, uniforms: { uSky: { value: map.texture }, uBend: { value: bend } } }));
   object.frustumCulled = false;
   object.renderOrder = LAST;
