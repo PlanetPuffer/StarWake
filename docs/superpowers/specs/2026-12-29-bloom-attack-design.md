@@ -285,3 +285,14 @@ Its own flyers over the ground, the raid in space (`sim/spacepods.js`), both tun
 - No group goes for an outpost, on the ground either: half its attacks were to send one, as a navy's do. Left for `bloom-comes`.
 - The comms say `A POD GOT DOWN TO CAIRN`, not `A POD IS DOWN`: that read as the line for one you shot.
 - The usual base alone stops about one pod in ten, not one in six.
+
+**In space, beside a navy's** (usual base, sectors 5 / 8 / 12, 24 fights each; `basefight.mjs --kind space`; won, and in how long)
+
+| | The Bloom | A navy |
+|---|---|---|
+| weak pilot | 100 / 100 / 100% in 118 / 108 / 101 s | 100% in 85 / 118 / 106 s |
+| average pilot | 100 / 100 / 100% in 99 / 92 / 88 s | 100% in 76 / 93 / 96 s |
+| nobody, usual base | undecided / 54 / 96% | undecided / 92 / 100% |
+| nobody, full base | 100% in 98 / 97 / 99 s | 100% in 70 / 125 / 125 s |
+
+The raid in space cannot be lost by a tower: what is at stake is what the pods break, 1.8 / 1.5 / 0.9 things under a weak pilot.

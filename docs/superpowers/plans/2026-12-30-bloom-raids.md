@@ -4,8 +4,8 @@ Spec: `../specs/2026-12-29-bloom-attack-design.md`, row 3 of section 12. Behind 
 
 1. **What the base does to it, by weight.** A soldier's armour and a pod's are numbers of their own today (`BELL_ARMOUR.gun` 0.002,
    a tenth of a navy's; `POD_ARMOUR.gun` 0.16, eight times it), so the whole raid is decided in the four seconds a pod drills.
-   A soldier's comes from a navy's instead (`BASE_FIRE`, `SPOTTED_FIRE`, `SHIP_ON_FORCE`) by its weight: four are one vehicle. Test: each
-   defence alone against twelve soldiers and against the three vehicles they stand for.
+   A soldier's comes from a navy's instead (`BASE_FIRE`, `SPOTTED_FIRE`, `SHIP_ON_FORCE`) by its weight: a dozen are all that one dropship lands, its squad and the ship. Test: each
+   defence alone against twelve soldiers and against what they stand for.
 2. **A dome's strain** is the hull a pod of its kind has left, without what its sector makes it stouter by. Test: a whole pod breaks no
    whole dome of the full base, at any sector.
 3. **Held by tests**: the stouter hulls (or none), a pack's uneven room, no group sent at an outpost.
