@@ -85,7 +85,7 @@ import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD, FIGHT_START, createBaseF
 import { FLAK_GROUND, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { placeSkyGate } from '../gen/skygate.js';
-import { INCURSION_PAY, alienWorld, bloomHeld, homeGround, raiderSide } from './territory.js';
+import { INCURSION_PAY, ROGUE_HELD, alienWorld, bloomHeld, homeGround, raiderSide } from './territory.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { ATTACKERS, onField } from '../gen/shipkit/vehicles.js';
 import { MAX_FIELD_ROOM, fieldRoom, isSquadron, wingOf } from './sectormix.js';
@@ -1255,7 +1255,8 @@ export function createSim({
   const planFor = (of, mates = flying) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
     finale, cruiser: cruiserDue,
     spaceWaves, twist: trapped ? sector.twist : twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
-    territory: plan.litter ? { kind: 'open', sides: ['rogue'] } : territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
+    territory: plan.litter ? ROGUE_HELD : territory, // (the rogues' space is theirs, whoever's the sector is)
+    mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
     reaverRng: createRng(seed).fork('reaver'), veterans: waveWorth(mates), you: ship.side,
     weight: broodShare,
   });

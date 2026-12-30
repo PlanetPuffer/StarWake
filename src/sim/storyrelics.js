@@ -32,8 +32,8 @@ export function fitRelic(progress, id) {
 
 /** Whether `run` may still redraw its route cards: it flies with the gate key, and has not. */
 export const canRedraw = (run) => run.voyage?.relic === 'gatekey' && run.voyage.redrawn === undefined;
-/** `run` with the cards of its next sector redrawn (run.js routeCards): kept on it, so that they are dealt so again however often they are asked for. */
-export const redraw = (run) => (canRedraw(run) ? { ...run, voyage: { ...run.voyage, redrawn: run.sector + 1 } } : run);
+/** `run` with `cards`, its next sector's, redrawn (run.js routeCards): kept on it, so that they are dealt so again however often they are asked for. Rogue space among them has been offered, and is not again. */
+export const redraw = (run, cards) => (canRedraw(run) ? { ...run, ...(cards[0].rogueOffered && { rogueOffered: true }), voyage: { ...run.voyage, redrawn: run.sector + 1 } } : run);
 
 /** Whether a run's `voyage` flies with the wreck drones, which come to mend your ship (wreckcrews.js). */
 export const crewsMend = (voyage) => voyage?.relic === 'wreckdrones';

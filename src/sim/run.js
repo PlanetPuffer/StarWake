@@ -873,7 +873,7 @@ export function planWaves(rng, s, environment = null, {
     }
   }
   if (you === 'bloom' && !refill) for (const [w, groups] of waves.entries()) waves[w] = groups.filter((g) => !CREATURE_ROLES.has(g.role)); // a Bloom pilot's creatures
-  const open = territory?.kind === 'open';
+  const open = territory?.kind === 'open' || rogueHeld(territory);
   if (raidRng && total > 0 && s >= RAID_FROM && raidRng.chance(open ? OPEN_RAID_ODDS : RAID_ODDS)) {
     const reaver = reaverRng && s >= REAVER_FROM && reaverRng.chance(open ? REAVER_OPEN_ODDS : REAVER_ODDS);
     const raid = reaver ? [{ role: 'reaver', count: 1 }] : planWave(raidRng, roleMix(s, environment === 'rogue' ? environment : null), RAID_SIZE);
@@ -1036,9 +1036,9 @@ const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) =>
 export const onBase = (run) => (run.both ? run.leg === 'surface' : Boolean(run.fight) && !inSpace(run.fight));
 /**
  * The run back at the start of its sector, on its space leg, with `changes` (a twist, a seed: debug): what its legs
- * since banked (see foldLeg) is dropped, so a sector flown again counts once.
+ * since banked (see foldLeg) is dropped, so a sector flown again counts once. It is rogue space where its territory is.
  */
-export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase({ ...run, both: null }) ? 'surface' : 'space', both: null, carry: null, rogue: false, snared: false, deadShip: false, ...changes });
+export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase({ ...run, both: null }) ? 'surface' : 'space', both: null, carry: null, rogue: rogueHeld(changes.territory ?? run.territory), snared: false, deadShip: false, ...changes });
 
 /** A jump trap (the jump trap design) comes only from this sector… */
 export const TRAP_FROM = 4;

@@ -14,5 +14,5 @@ export const ROGUE_WAVES = 2;
 /** Whether `card` is one it may take the place of: a sector flown alone with nothing in it but what is drawn for any. */
 export const givesWay = (card) => card.mix.kind === SOLO.kind && !card.capital && !card.battle && !card.front;
 
-/** Whether `card` is a way on for whoever passes rogue space by: nothing that has to be avoidable itself (see run.js keepAWayOn, drawRaids and keepObjectives). */
-export const wayPast = (card) => !card.capital && !card.battle && !isObjective(card.mix) && !card.mix.duel && !bloomHeld(card.territory);
+/** Whether `card` is a way on for whoever passes rogue space by: an ordinary sector, flown alone or with a squadron, and no Bloom incursion. */
+export const wayPast = (card) => !card.capital && !card.battle && !card.front && !isObjective(card.mix) && !card.mix.duel && !bloomHeld(card.territory);
