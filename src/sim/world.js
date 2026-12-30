@@ -172,6 +172,7 @@ import { createCruisers } from './cruiser.js';
 import { createWaveCruiser, leadsLast } from './cruiserwave.js';
 import { createRivalSat, lighter, satelliteStand } from './rivalsat.js';
 import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
+import { createSatBelow } from './satbelow.js';
 import { IN_ALL, IN_THE_GATE, bringsFor, createCrescents } from './crescent.js';
 import { CHARGE, fromLine, isSpent, runsDown } from './crescentcharge.js';
 import {
@@ -280,6 +281,7 @@ import {
 export const EVENT_TYPES = [
   'yourSat', // your satellite over your base (satellite.js), by `what`: it is 'struck' by their cruiser or 'broken', its 'shield' is back, it 'mends' a ship, a berth is 'free' for you, you have 'docked', its great gun is 'ready' or 'fires', it has 'held'
   'satSees', 'satCalls', 'satSilenced', 'satMends', 'satPart', // a navy's satellite over a planet (rivalsat.js): it has seen you, calls, has lost its dish, takes a raider in, has lost a part
+  'satBelow', // …and that satellite over the ground under it (satbelow.js), by `what`: it stands 'above' you, is 'dark' (its gun gone) or 'falls'; it 'marks', 'fires', 'lands', has 'lost' a shot or 'spent' its last; its wreck has 'struck'
   'walker', // a planet's great walker's (walkerfight.js): `what` of it
   'diver', // an ocean's diving warship's (diverfight.js), likewise
   'fort', // a sky fortress's (fortfight.js), likewise
@@ -1495,6 +1497,7 @@ export function createSim({
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     cruisers: [],       // a fleet battle's, one a side (see cruiser.js), each till the battle is over, a wreck once it has come apart
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
+    satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
     rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
     waveCruiser: null,  // …itself from its jump in, a wreck once it has come apart: the Crescent, or a navy's (see cruiserwave.js), one of `cruisers` too
     crescent: null,     // the Bloom's cruiser (see crescent.js), from its jump in, a wreck once it has come apart
@@ -2422,6 +2425,7 @@ export function createSim({
   if (sim.home?.cap.plan.maw) sim.home.hive = standHive(sim.home); // the Hive-ark's skimmers, and your brood in its maw
   if (defend) sim.station = standStation(); // a defend's station, there before its wing arrives to guard it
   rivalSat = satPlan ? standRivalSat(satPlan, satStand) : null; // …there as you arrive
+  if (terrain && sector?.below) sim.satBelow = standSatBelow(sector.below); // …and as the ground under it has it
   if (dueling) duel = createDuelFight(sim, duelWorld(), dueling); // before the wing arrives: it flies the duel's mates
   if (winged && (stage ?? 'space') === 'space') { // the sector's first leg: your side's wing (your squadron first) is here as you arrive, or launches from your capital
     const came = squadronArrival(wingOf(mix), true, sim.home ? { carrier: sim.home.cap.id } : {});
@@ -5088,6 +5092,41 @@ export function createSim({
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     defeat: (design) => defeat(design), answer: (cap) => broke(fleetOf(cap).commander, sim.time), lost: () => battle?.over === 'lost',
   });
+
+  /** That satellite over this ground, as you left it (see satbelow.js): what its shots and its wreck do down here. */
+  function standSatBelow(left) {
+    const looks = createRng(seed).fork('satellite below looks'), top = new Vector3(), low = new Vector3();
+    const under = (e) => sim.domes.some((d) => d.up && d.center.distanceTo(e.flight.position) < d.radius), stands = (e) => e.alive && e.grounded && !e.mount && !e.friendly && !under(e);
+    return createSatBelow({
+      sim, emit, land: !overCloud,
+      marker: (at, side) => addEnemy('marker', at, new Quaternion(), looks.int(0, 0xffffffff), { side }),
+      gone: (e) => { e.alive = false; emit({ type: 'despawn', id: e.id }); },
+      spent: (e) => hurt(e, e.dmg.hullMax + e.dmg.shieldMax, null, null, null),
+      /** What comes down at `at` takes `harm` of every ship within `reach` of the line up from there to `high`, whoever's, and `breaks` of what stands there; what a roof or a dome is over it spares. `marked`, a vehicle, does not stand it. */
+      falls(at, reach, high, harm, breaks, marked) {
+        for (const e of [player, ...sim.wing, ...sim.enemies]) {
+          if (!e.alive || e.mount || e.role === 'marker' || under(e)) continue;
+          const p = e.flight.position, off = Math.hypot(p.x - at.x, p.z - at.z);
+          if (off - (e.radius ?? 0) > reach || p.y > high + 10) continue;
+          top.set(p.x, high, p.z);
+          low.copy(p).setY(p.y + (e.radius ?? 0) + 2);
+          if (low.y < high && hitsTerrain(top, low, _open) !== null) continue;
+          if (e === marked) hurt(e, e.dmg.hullMax * 10, null, null, null);
+          else if (e.grounded) { if (breaks) hurt(e, breaks * sim.difficulty.hull, null, null, null); }
+          else hurt(e, harm * (e === player || e.friendly ? sim.difficulty.damage : sim.difficulty.hull), p.clone(), p.clone().sub(at).normalize(), null, 'explosive');
+        }
+      },
+      lies(at, radius) {
+        propSpheres.push({ pos: at.clone(), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: { spheres: [] } });
+        gridMoved = true;
+      },
+      guns: () => sim.enemies.filter((e) => stands(e) && !e.objective && (e.role === 'spitter' || Object.hasOwn(GROUND, e.role))),
+      needs: () => sim.enemies.filter((e) => e.alive && e.objective),
+      room: (at, radius) => (_near.length = 0, obstacleGrid.query(at, radius + 8, _near), !_near.some((o) => o.alive && o.pos.distanceTo(at) < o.radius + radius + 8)) && !sim.clearings.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < c.r + radius),
+      army: () => (front ? sim.enemies.filter((e) => e.role === 'vehicle' && e.friendly) : null),
+      done: () => !player.alive || Boolean(front ? sim.groundFight.over : sim.objective?.done),
+    }, left, createRng(seed).fork('satellite below'));
+  }
 
   /** Their satellite over the planet you attack takes its place (see rivalsat.js), in their capital's paint. */
   function standRivalSat(satPlan, stand) {
@@ -13853,6 +13892,7 @@ export function createSim({
     crescents.step(dt);
     waveCruisers.step(dt);
     rivalSat?.step(dt);
+    sim.satBelow?.step(dt);
     stepCapitals(dt);
     guards?.step(dt);
     smallCraft?.step(dt);

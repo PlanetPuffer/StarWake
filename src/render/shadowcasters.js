@@ -84,7 +84,7 @@ const stands = (e) => e.role !== 'popup' || e.ai.up > 0.5;
  * shape is another once some of it falls: `sync(quality)` each frame, once the ships are placed, and `lay(quality)` once
  * the shade has been updated: what moves can be laid only on what is there.
  */
-export function createShadowCasters(sim, shade, meshOf, standing = []) {
+export function createShadowCasters(sim, shade, meshOf, standing = [], drawn = (e) => e.alive) {
   const known = new Map(); // by ship, where it last stood, for how many frames, and what takes it out of the land's picture (null: it is not in it)
   const built = standing.map((mesh) => ({ mesh, shape: null, lift: null }));
   const lines = new Float32Array(LINES * LINE), moving = [], pale = PALE[sim.terrain?.plan.biome] ?? DARK;
@@ -117,7 +117,7 @@ export function createShadowCasters(sim, shade, meshOf, standing = []) {
       if (quality === 'low') return;
       const { walker, diver, fort } = sim, you = sim.player.flight.position;
       for (const b of built) if (b.mesh.geometry !== b.shape) { b.lift?.(); b.shape = b.mesh.geometry; b.lift = shade.cast(b.mesh); }
-      for (const [e, { lift }] of known) if (!e.alive || e.hidden) { lift?.(); known.delete(e); }
+      for (const [e, { lift }] of known) if (!drawn(e) || e.hidden) { lift?.(); known.delete(e); }
       moving.length = 0;
       for (const e of sim.enemies) if (e.grounded && e.alive && !e.hidden && !walker?.has(e)) follow(e);
       count = 0;

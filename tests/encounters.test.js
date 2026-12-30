@@ -65,6 +65,7 @@ const HELD = {
     tender: 30,
     ironstar: 40,
     lensstation: 50,
+    seedcrown: 60,
   },
   Ground: {
     airfield: 15,

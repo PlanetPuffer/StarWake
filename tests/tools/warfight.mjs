@@ -2,9 +2,10 @@
 // limits of the ground war design's §10; tests/frontbands.test.js holds the main ones.
 //
 //   node tests/tools/warfight.mjs [--roles attack,push] [--sectors 3,5,8,12] [--hands weak,average,good] [--plans all,idle,stands,vehicles,fliers,high,walker,away] [--seeds 1-16]
-//     [--ships all|a,b] [--guns pulse,scatter,rail] [--with seeker] [--level 1-5] [--wing] [--calm] [--hired] [--grounds desert,lava,ice,rocky] [--jobs n] [--each] [--set '{"groundwar.js":{"FIRE":{...}}}']
+//     [--ships all|a,b] [--guns pulse,scatter,rail] [--with seeker] [--level 1-5] [--wing] [--calm] [--hired] [--grounds desert,lava,ice,rocky] [--above none,whole,spent,broken] [--jobs n] [--each] [--set '{"groundwar.js":{"FIRE":{...}}}']
 //
 // `--plans`: what each goes for (`idle` goes round over the front and never fires, `away` is out of all reach); `--wing`: a beacon's wing is with them; `--hired`: flown by a pilot of no side, hired; `--calm`: no walker of theirs; `--level 1`: stock.
+// `--above`: a satellite of theirs over it, as you left it (src/sim/satbelow.js).
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: battles won (pilots shot down, those won or lost as both armies were spent, and any with no end after 15 minutes); the middle length of those won and lost;
 // the least shield and hull left, middle of the battles won, and lost a minute; whose the vehicles, guns and bunkers of theirs that fell were; the credits a battle won paid, its clear and all shot down in it counted, and one not won; your army's vehicles lost, places held at the end, and when the first three places fell to you. Two to ten seconds a battle.
 import { spawn } from 'node:child_process';
@@ -19,7 +20,7 @@ const root = resolve(import.meta.dirname, '../..'), EACH = 4; // battles a proce
 /** What each argument may be: refused, not guessed at. */
 const KNOWN = {
   roles: /^((attack|push|defend)(,|$))+$/, sectors: /^(([3-9]|1\d)(,|$))+$/, hands: /^((weak|average|good)(,|$))+$/, plans: /^((all|idle|away|stands|vehicles|fliers|high|walker)(,|$))+$/, seeds: /^\d+-\d+$/,
-  ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/, with: /^[a-z]+$/, level: /^[1-5]$/, jobs: /^([1-9]|1[0-6])$/, grounds: /^((desert|forest|lava|ice|rocky)(,|$))+$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
+  ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/, with: /^[a-z]+$/, level: /^[1-5]$/, jobs: /^([1-9]|1[0-6])$/, grounds: /^((desert|forest|lava|ice|rocky)(,|$))+$/, above: /^((none|whole|spent|broken)(,|$))+$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
 };
 const opts = {}, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
@@ -35,7 +36,7 @@ const middle = (xs) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.
 function report(row, all) {
   const won = all.filter((r) => r.won), n = all.length, killers = {};
   for (const r of all) if (r.died) killers[r.killer] = (killers[r.killer] ?? 0) + 1;
-  console.log(`${row.role} ${String(row.sector).padStart(2)} ${row.hands} ${row.plan}${row.hull === 'wayfarer' && row.gun === 'pulse' ? '' : ` ${row.hull} ${row.gun}`}${row.biome === 'desert' ? '' : ` ${row.biome}`}${row.wing ? ' +wing' : ''}: won ${won.length} of ${n} (${pc(won.length / n)})  shot down ${pc(all.filter((r) => r.died).length / n)}  dry ${pc(all.filter((r) => r.dry).length / n)}${all.some((r) => r.stuck) ? `  NO END ${all.filter((r) => r.stuck).length}` : ''}  won in ${clock(middle(won.map((r) => r.seconds)))} (${clock(Math.min(...won.map((r) => r.seconds), Infinity))} to ${clock(Math.max(...won.map((r) => r.seconds), 0))}), lost in ${clock(middle(all.filter((r) => !r.won).map((r) => r.seconds)))}`);
+  console.log(`${row.role} ${String(row.sector).padStart(2)} ${row.hands} ${row.plan}${row.hull === 'wayfarer' && row.gun === 'pulse' ? '' : ` ${row.hull} ${row.gun}`}${row.biome === 'desert' ? '' : ` ${row.biome}`}${row.wing ? ' +wing' : ''}${row.above ? `, satellite ${row.above}` : ''}: won ${won.length} of ${n} (${pc(won.length / n)})  shot down ${pc(all.filter((r) => r.died).length / n)}  dry ${pc(all.filter((r) => r.dry).length / n)}${all.some((r) => r.stuck) ? `  NO END ${all.filter((r) => r.stuck).length}` : ''}  won in ${clock(middle(won.map((r) => r.seconds)))} (${clock(Math.min(...won.map((r) => r.seconds), Infinity))} to ${clock(Math.max(...won.map((r) => r.seconds), 0))}), lost in ${clock(middle(all.filter((r) => !r.won).map((r) => r.seconds)))}`);
   const first = [0, 1, 2].map((k) => middle(won.map((r) => r.fell.filter((f) => f.yours)[k]?.t).filter(Boolean)));
   console.log(`    lowest ${pc(middle(won.map((r) => r.low)))}  lost a minute ${Math.round(mean(all.map((r) => r.taken)))}  broken: you ${pc(mean(all.map((r) => r.you)))}, wing ${pc(mean(all.map((r) => r.wing)))}, army ${pc(mean(all.map((r) => r.army)))}; the army's share ${pc(mean(won.map((r) => r.army / (r.you + r.wing + r.army))))}  paid ${Math.round(mean(won.map((r) => r.paid)))} won, ${Math.round(mean(all.filter((r) => !r.won).map((r) => r.paid)))} not  yours lost ${mean(all.map((r) => r.lost)).toFixed(1)}  held ${mean(all.map((r) => r.held)).toFixed(1)}  places fell at ${first.map(clock).join(', ')}${Object.keys(killers).length ? `  by ${Object.entries(killers).sort((a, b) => b[1] - a[1]).map(([k, m]) => `${k} ${m}`).join(', ')}` : ''}`);
   if (opts.each) for (const r of all) console.log(`      seed ${r.seed}: ${r.won ? 'won' : r.died ? `shot down by ${r.killer}` : r.stuck ? 'no end' : 'lost'}${r.dry ? ' dry' : ''} ${clock(r.seconds)}, you ${pc(r.you)}, army ${pc(r.army)}, low ${pc(r.low)}, held ${r.held}: ${r.fell.map((f) => `${f.yours ? '+' : '-'}${f.n + 1}@${f.t}`).join(' ')}`);
@@ -60,8 +61,8 @@ if (opts.one) {
   const list = (name, or) => (opts[name] ?? or).split(',').filter(Boolean), [from, to] = (opts.seeds ?? '1-16').split('-').map(Number), hulls = opts.ships === 'all' ? Object.keys(SHIPS) : list('ships', 'wayfarer');
   if (hulls.some((id) => !SHIPS[id])) throw new Error(`no ship ${hulls.find((id) => !SHIPS[id])}`);
   if (to < from) throw new Error(`--seeds ${opts.seeds}`);
-  const rows = list('roles', 'attack,push').flatMap((role) => list('sectors', '3,5,8,12').map(Number).flatMap((sector) => list('grounds', 'desert').flatMap((biome) => list('hands', 'average').flatMap((hands) => list('plans', 'all').flatMap((plan) => hulls.flatMap((hull) => list('guns', 'pulse').map((gun) => (
-    { role, sector, hands, plan, hull, gun, secondary: opts.with ?? 'seeker', level: opts.level ? Number(opts.level) : null, wing: Boolean(opts.wing), hired: Boolean(opts.hired), walker: !opts.calm, biome })))))))); // (each ground beside the others)
+  const rows = list('roles', 'attack,push').flatMap((role) => list('sectors', '3,5,8,12').map(Number).flatMap((sector) => list('grounds', 'desert').flatMap((biome) => list('above', 'none').flatMap((above) => list('hands', 'average').flatMap((hands) => list('plans', 'all').flatMap((plan) => hulls.flatMap((hull) => list('guns', 'pulse').map((gun) => (
+    { role, sector, hands, plan, hull, gun, secondary: opts.with ?? 'seeker', level: opts.level ? Number(opts.level) : null, wing: Boolean(opts.wing), hired: Boolean(opts.hired), walker: !opts.calm, biome, above: above === 'none' ? null : above }))))))))); // (each ground beside the others)
   const at = opts.set ? tuned(JSON.parse(opts.set)) : root, jobs = rows.flatMap((row) => { const out = []; for (let s = from; s <= to; s += EACH) out.push({ row, seeds: Array.from({ length: Math.min(EACH, to - s + 1) }, (_, i) => s + i) }); return out; });
   let next = 0;
   try {

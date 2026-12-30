@@ -5865,20 +5865,45 @@ export const SCENARIOS = {
     },
   },
   rivalsat: {
-    describe: "a navy's satellite over the planet you attack (--gpu --sheet, --side for whose; RIVALSAT=4,8,12 the sectors): as you arrive, close with its dish on you, without its dish and two guns and burning, and broken apart",
+    describe: "a navy's satellite over the planet you attack (--gpu --sheet, --side for whose, `bloom` the Bloom's; RIVALSAT=4,8,12 the sectors): as you arrive, close with its dish on you, without its dish and two guns and burning, and broken apart",
     sheet: { columns: 4, kb: 1400 },
-    steps: ({ side }) => [...launchRun(side, 1), ...(process.env.RIVALSAT ?? '4,8,12').split(',').flatMap((n) => {
+    steps: ({ side }) => [...launchRun(side === 'bloom' ? 'compact' : side, 1), ...(process.env.RIVALSAT ?? '4,8,12').split(',').flatMap((n) => {
       const far = [165, 260, 430][n < 6 ? 0 : n < 10 ? 1 : 2], eye = (x, y, z) => CRUISER_EYE('sat', [x * far, y * far, z * far], [0, 0, 0], 45);
       const shoot = (which, damage = 1e6) => ({ call: `(() => { const { sim } = starwake; for (const p of sim.rivalSat.parts.filter((q) => q.alive && ${which})) sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 4), vel: p.mount.up.clone().multiplyScalar(-400), damage: ${damage}, owner: 'player', life: 1, radius: 0.6 }); return 'ok'; })()` });
       return [
-        { call: JUMP(n, JSON.stringify({ territory: { kind: 'rival', sides: [side === 'compact' ? 'hegemony' : 'compact'] }, mix: { kind: 'solo' }, planet: true, spaceWaves: 2, boss: null, twist: null, capital: null, battle: null, sectorSeed: seedFor('belt', 4242) }), 'Boolean(starwake.sim.rivalSat)') },
+        { call: JUMP(n, JSON.stringify({ territory: { kind: 'rival', sides: [side === 'bloom' ? 'bloom' : side === 'compact' ? 'hegemony' : 'compact'] }, mix: { kind: 'solo' }, planet: true, spaceWaves: 2, boss: null, twist: null, capital: null, battle: null, sectorSeed: seedFor('belt', 4242) }), 'Boolean(starwake.sim.rivalSat)') },
         { call: "(() => { const sw = starwake; sw.settleJump(); sw.loop.setPaused(true); sw.sim.invincible = true; window.__of = { sat: sw.sim.rivalSat }; return 'ok'; })()" },
         FRAMES(90), { shot: `${n}-1-arrive` },
         FRAMES(570), eye(-0.42, 0.32, -0.85), { shot: `${n}-2-near` },
-        shoot("(q.of === 'dish' || q.of === 'gun-1' || q.of === 'gun-2')"), FRAMES(30), shoot("q.of === 'store-1' || q.of === 'horn'"), shoot("q.of === 'keep' || q.of === 'hull'", 700), FRAMES(60), eye(-0.42, 0.32, -0.85), { shot: `${n}-3-hurt` },
+        shoot("(q.of === 'dish' || q.of === 'gun-1' || q.of === 'gun-2')"), FRAMES(30), shoot("q.of === 'store-1' || q.of === 'horn' || q.of === 'ribs-2'"), shoot("q.of === 'keep' || q.of === 'hull' || q.of === 'body'", 700), FRAMES(60), eye(-0.42, 0.32, -0.85), { shot: `${n}-3-hurt` },
         shoot("q.role === 'satheart'"), FRAMES(6), shoot("q.role === 'satheart'"), FRAMES(420), eye(-0.42, 0.32, -0.85), { shot: `${n}-4-broken` },
       ];
     })],
+  },
+  satbelow: {
+    describe: "a satellite of theirs over a planet, from the ground (--gpu --sheet, --side for whose, `bloom` the Bloom's; SATBELOW=rocky,lava the grounds (the Bloom's is always `alien`), --sector its size, SATPARTS=sky,shot,wreck, or `strike`: the wreck falling, striking and just after, from the cockpit's distance and near): in the sky as you come out of the clouds, its marker over you, its shot landing and after; broken, its wreck coming down, and where it lies",
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side, sector }) => {
+      const whose = side === 'bloom' ? 'bloom' : side === 'compact' ? 'hegemony' : 'compact', n = sector ?? 8, k = n < 6 ? 1 : n < 10 ? 2 : 3, parts = (process.env.SATPARTS ?? 'sky,shot,wreck').split(',');
+      const design = { bloom: 'seedcrown', hegemony: 'ironstar', compact: 'lensstation' }[whose] + k;
+      const down = (biome, state) => ({ call: `(() => { const sw = starwake; let sectorSeed = 1, found = false;
+        for (; sectorSeed < 60 && !found; sectorSeed++) {
+          if (!sw.jumpToSector(${n}, { planet: true, leg: 'surface', spaceWaves: 2, territory: { kind: 'rival', sides: ['${whose}'] }, boss: null, twist: null, capital: null, battle: null, mix: { kind: 'solo' }, sectorSeed, carry: { shield: 60, boost: 100, combo: 1, comboTimer: 0, flawless: true, novaArmed: false, overcharge: null, scan: null, secondaries: [], modules: [], satellite: { design: '${design}', state: '${state}' } } })) return 'FAIL: no jump';
+          if (sw.sim.terrain.plan.biome === '${biome}' && !sw.sim.walker && !sw.sim.diver && !sw.sim.fort) found = true;
+        }
+        if (!found || !sw.sim.satBelow) return 'FAIL: no such ground, or no satellite'; sw.loop.setPaused(true); sw.sim.invincible = true; document.getElementById('hud').style.visibility = 'hidden'; return 'seed ' + sectorSeed; })()` });
+      /** Until its clock says `t`; your ship held where it came out, or up over the ground where the shot falls. */
+      const till = (t) => ({ call: `(() => { const { sim } = starwake, f = sim.player.flight; window.__at ??= f.position.clone(); for (let i = 0; i < 6000 && sim.satBelow.time < ${t}; i++) { f.position.copy(window.__at); starwake.advance(1 / 60); } return 'ok'; })()` });
+      const look = (eye, at, fov = 60) => ({ call: `(() => { const sw = starwake, { sim } = sw, b = sim.satBelow, c = sw.gfx.camera, V = c.position.constructor, me = sim.player.flight.position, sky = new V().copy(sw.view.satBelow.way), g = (b.wreck?.at ?? b.landed?.pos ?? b.mark?.pos ?? me).clone(); const up = (x, y, z) => { const p = g.clone().add(new V(x, 0, z)); p.y = Math.max(p.y, sim.terrain.surfaceAt(p.x, p.z)) + y; return p; }; const side = sky.clone().setY(0).normalize(), right = new V(-side.z, 0, side.x), from = (back, y, off) => up(-side.x * back + right.x * off, y, -side.z * back + right.z * off);
+        c.position.copy(${eye}); c.up.set(0, 1, 0); c.lookAt(${at}); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.satBelow.sync(0, sim.time, c.position); sw.view.redraw(); return 'ok'; })()` });
+      const SKY = ['from(60, 14, 0)', 'c.position.clone().addScaledVector(sky, 100)'], MARK = ['from(150, 26, 30)', 'g.clone().setY(g.y + 40)'], WRECK = ['from(75, 22, 30)', 'g.clone().setY(g.y + 8)'];
+      return [...launchRun(side === 'bloom' ? 'compact' : side, 1), ...(process.env.SATBELOW ?? (whose === 'bloom' ? 'alien' : 'rocky,lava')).split(',').flatMap((biome) => [
+        ...(parts.includes('sky') || parts.includes('shot') ? [down(biome, 'whole'), { call: "(() => { window.__at = null; return 'ok'; })()" }, till(8), ...(parts.includes('sky') ? [{ shot: `${biome}-1-cockpit` }, look(...SKY), { shot: `${biome}-2-sky` }, look(SKY[0], SKY[1], 12), { shot: `${biome}-3-glass` }] : [])] : []),
+        ...(parts.includes('shot') ? [till(37), look(...MARK), { shot: `${biome}-4-marker` }, till(38.6), look(...MARK), { shot: `${biome}-5-falls` }, till(40.4), look(...MARK), { shot: `${biome}-6-lands` }, till(43), look(...MARK), { shot: `${biome}-7-after` }] : []),
+        ...(parts.includes('strike') ? [down(biome, 'broken'), { call: "(() => { window.__at = null; return 'ok'; })()" }, ...[9.4, 10.1, 10.8].flatMap((t, i) => [till(t), look('from(190, 60, 30)', 'g.clone().setY(g.y + 15)'), { shot: `${biome}-strike-${i + 1}-far` }, look('from(80, 28, 30)', 'g.clone().setY(g.y + 12)'), { shot: `${biome}-strike-${i + 1}-near` }])] : []),
+        ...(parts.includes('wreck') ? [down(biome, 'broken'), { call: "(() => { window.__at = null; return 'ok'; })()" }, till(8), look('from(420, 60, 60)', 'g.clone().setY(g.y + 190)', 70), { shot: `${biome}-8-comes` }, till(16), look(...WRECK), { shot: `${biome}-9-lies` }] : []),
+      ])];
+    },
   },
   satellite: {
     describe: 'the satellite over your base (--gpu --sheet): from the strip by day and by night, each level and one broken; in View city; its place on the base\'s screen. SAT=1,2,3,4,1broken,... for some, or SATVIEW=near,far: over Cairn in space, SATHOURS=day',

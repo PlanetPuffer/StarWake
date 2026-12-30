@@ -6,9 +6,9 @@
 //
 //   node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes rocky,ice,desert,lava,ocean,city,alien] (`gas` too)
 //     [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--side compact] [--wing] [--straight] [--rows] [--by]
-//     [--airfield none|first|last|comes]
+//     [--airfield none|first|last|comes] [--above whole|spent|broken]
 //
-// `--held`: a rival's space, its navy flying in place of rogues; `--wing`: a beacon's wing beside you; `--straight`: hands that never come round to a clear line; `--rows`: a line of
+// `--above`: the holder's satellite (with `--held`) over it, as you left it (src/sim/satbelow.js). `--held`: a rival's space, its navy flying in place of rogues; `--wing`: a beacon's wing beside you; `--straight`: hands that never come round to a clear line; `--rows`: a line of
 // JSON a flight (`--read <file>` prints the medians of rows flown before, `--against <file>` sets others beside them and the
 // change); `--by`: what each role landed; `--airfield`: only planets an airfield (src/sim/airfield.js) fits on, flown without it, with it gone for
 // first, left for last, or as it comes, and what its reserve had left when it fell. Long: a flight takes 1 to 4 s here, so many seeds go to `npm run remote -- surfacefight ...`.
@@ -34,7 +34,7 @@ if (opt('read', null)) rows.push(...read(opt('read')));
 else for (const hands of list('hands', 'weak,average,good')) for (const sector of list('sectors', '5,8,12').map(Number)) for (const biome of list('biomes', BIOMES.join())) for (let seed = from; seed < from + seeds; seed++) {
   if (airfield && !surfaceSim({ hands, biome, number: sector, seed, airfield: true }).airfield) continue;
   let left = null;
-  const { sim, ...r } = flySurface({ ...(airfield && { airfield: airfield !== 'none', field: { first: 'first', last: 'last' }[airfield] ?? null, each: (s) => { if (s.airfield?.e.alive) left = s.airfield.left; } }), hands, biome, number: sector, seed, wing, straight, side: opt('side', 'compact'), held: opt('held', null) });
+  const { sim, ...r } = flySurface({ ...(airfield && { airfield: airfield !== 'none', field: { first: 'first', last: 'last' }[airfield] ?? null, each: (s) => { if (s.airfield?.e.alive) left = s.airfield.left; } }), hands, biome, number: sector, seed, wing, straight, side: opt('side', 'compact'), held: opt('held', null), above: opt('above', null) });
   const row = { hands, sector, biome, seed, ...r, ...(left !== null && { left }) };
   rows.push(row);
   if (rowsOnly) console.log(JSON.stringify(row));

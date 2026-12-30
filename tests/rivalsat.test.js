@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RIVAL_SATS, RIVAL_SAT_PLANS, SAT_SIZES } from '../src/gen/rivalsatplan.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { DRAW_RIVAL_SAT } from '../src/gen/shipkit/theirsatellites.js';
+import { DRAW_BLOOM_SAT } from '../src/gen/shipkit/bloomsatellites.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { BERTHS, CALL, lighter, satSize, satelliteOver } from '../src/sim/rivalsat.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -38,11 +39,11 @@ const hit = (sim, p, damage = 1e5) => {
 const seen = (events, type) => events.find((e) => e.type === type);
 const flying = (sim) => sim.enemies.filter((e) => e.alive && !e.mount);
 
-test('a navy\'s own planet has one from sector 3 with a fight above it, and nothing else has, your own base least of all', () => {
+test('a planet of a navy\'s or the Bloom\'s has one from sector 3 with a fight above it, and nothing else has, your own base least of all', () => {
   assert.equal(satelliteOver(over()), 'ironstar2');
   assert.deepEqual([3, 5, 6, 9, 10, 15].map((sector) => satelliteOver(over({ sector, territory: THEIRS('compact') }))), ['lensstation1', 'lensstation1', 'lensstation2', 'lensstation2', 'lensstation3', 'lensstation3']);
   assert.deepEqual([3, 5, 6, 9, 10].map(satSize), [0, 0, 1, 1, 2]);
-  for (const none of [{ sector: 2 }, { planet: false }, { leg: 'surface' }, { leg: 'orbit' }, { leg: 'trap' }, { spaceWaves: 0 }, { twist: 'ambush' }, { territory: null }, { territory: { kind: 'yours', sides: ['hegemony'] } }, { territory: { kind: 'border', sides: ['hegemony', 'compact'] } }, { territory: THEIRS('bloom') }, { fight: { by: 'hegemony', kind: 'space' } }, { both: {} }]) assert.equal(satelliteOver(over(none)), null, JSON.stringify(none));
+  for (const none of [{ sector: 2 }, { planet: false }, { leg: 'surface' }, { leg: 'orbit' }, { leg: 'trap' }, { spaceWaves: 0 }, { twist: 'ambush' }, { territory: null }, { territory: { kind: 'yours', sides: ['hegemony'] } }, { territory: { kind: 'border', sides: ['hegemony', 'compact'] } }, { fight: { by: 'hegemony', kind: 'space' } }, { both: {} }]) assert.equal(satelliteOver(over(none)), null, JSON.stringify(none));
   assert.equal(above({ without: true }).rivalSat, null);
 });
 
@@ -109,7 +110,7 @@ test('nobody in particular is left out of a lighter wave: a rival flight stays, 
 });
 
 test('its dish can be broken in time with a gun whose shots burst: what a blast does round it is no attack', () => {
-  for (const primary of ['flak', 'mortar']) for (const [side, sector] of ['hegemony', 'compact'].flatMap((o) => [4, 8, 12].map((n) => [o, n]))) {
+  for (const primary of ['flak', 'mortar']) for (const [side, sector] of ['hegemony', 'compact', 'bloom'].flatMap((o) => [4, 8, 12].map((n) => [o, n]))) {
     const sim = above({ side, sector, primary }), dish = part(sim, 'satdish');
     const events = run(sim, CALL.at - 0.5, () => {
       const f = sim.player.flight, to = dish.flight.position.clone().sub(f.position);
@@ -152,7 +153,7 @@ test('a blast is on one part of it, however many stand in it', () => {
 
 test('its guns go for your squadron too, who shoot back: only what you fire yourself sets it off', () => {
   let shotAt = 0;
-  for (const side of ['hegemony', 'compact']) for (let seed = 1; seed <= 4; seed++) {
+  for (const side of ['hegemony', 'compact', 'bloom']) for (let seed = 1; seed <= 4; seed++) {
     const sim = above({ side, sector: 12, seed, mates: 3 }), c = sim.rivalSat;
     let hits = 0;
     const events = run(sim, CALL.at - 0.2, () => {
@@ -193,7 +194,7 @@ test('it holds nothing up: with every wave down the way to the planet opens, and
 
 test('a raider badly hurt flies to a berth, is whole 8 s after, and goes; each once; its berths are its size\'s', () => {
   const sim = above();
-  assert.deepEqual(Object.values(RIVAL_SATS).map((set) => set.map((p) => p.berths.length)), [[1, 2, 3], [1, 2, 3]]);
+  assert.deepEqual(Object.values(RIVAL_SATS).map((set) => set.map((p) => p.berths.length)), [[1, 2, 3], [1, 2, 3], [1, 2, 3]]);
   sim.player.flight.position.set(0, 2000, 0);
   const at = sim.rivalSat.flight.position, dart = sim.spawnEnemy('dart', at.clone().add(new THREE.Vector3(0, 60, 300)), new THREE.Quaternion());
   run(sim, 1, still(sim));
@@ -214,13 +215,13 @@ test('a raider badly hurt flies to a berth, is whole 8 s after, and goes; each o
   assert.equal(dart.satBerth, null);
 });
 
-test('a raider reaches a berth from any side of it, of any of the six, past its hull and not through it', () => {
+test('a raider reaches a berth from any side of it, of any of the nine, past its hull and not through it', () => {
   for (const design of Object.keys(RIVAL_SAT_PLANS)) for (const way of [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0.2, 0]]) {
     const sim = above({ side: RIVAL_SAT_PLANS[design].side, sector: { small: 4, middling: 8, great: 12 }[RIVAL_SAT_PLANS[design].size] }), c = sim.rivalSat;
     assert.equal(c.design, design);
     sim.player.flight.position.set(0, 3000, 0);
     const from = new THREE.Vector3(...way).applyQuaternion(c.flight.quaternion).setLength(380).add(c.flight.position);
-    const dart = sim.spawnEnemy('dart', from, new THREE.Quaternion());
+    const dart = sim.spawnEnemy(c.side === 'bloom' ? 'skimmer' : 'dart', from, new THREE.Quaternion());
     dart.dmg.hull = dart.dmg.hullMax * 0.35;
     let held = false, least = 1;
     run(sim, 30, (i) => { held ||= dart.satBerth?.held === true; if (dart.satBerth && !dart.satBerth.in) least = Math.min(least, dart.dmg.hull / dart.dmg.hullMax); return still(sim)(i); });
@@ -241,7 +242,7 @@ test('stunned, a raider makes for no berth, and one in it is let go', () => {
 });
 
 test('broken, its guns fall silent, what it held is let go, and it pays a quarter of what the walker does', () => {
-  for (const side of ['hegemony', 'compact']) for (const sector of [5, 8]) {
+  for (const side of ['hegemony', 'compact', 'bloom']) for (const sector of [5, 8]) {
     const sim = above({ sector, side }), was = sim.score, guns = sim.rivalSat.parts.filter((p) => p.role === 'pdturret');
     run(sim, 1, still(sim));
     const at = sim.rivalSat.flight.position, events = [];
@@ -253,12 +254,12 @@ test('broken, its guns fall silent, what it held is let go, and it pays a quarte
     assert.ok(sim.score > was);
     run(sim, 5, still(sim));
     assert.ok(sim.rivalSat.apart && !sim.solidHulls.includes(sim.rivalSat));
-    assert.equal(sim.defeated[side === 'hegemony' ? 'ironstar' : 'lensstation'], 1);
+    assert.equal(sim.defeated[RIVAL_SATS[side][0].known], 1);
   }
 });
 
 test('a great one falls in three parts, in any order; its hull wears with them', () => {
-  for (const side of ['hegemony', 'compact']) for (const turn of [0, 1, 2]) {
+  for (const side of ['hegemony', 'compact', 'bloom']) for (const turn of [0, 1, 2]) {
     const sim = above({ sector: 12, side }), c = sim.rivalSat, hearts = c.parts.filter((p) => p.role === 'satheart');
     assert.equal(hearts.length, 3);
     run(sim, 0.5, still(sim));
@@ -306,9 +307,9 @@ test('its guns fire on you within 450 of it, and not past that', () => {
 test('each is drawn with every part its plan can lose, and its solids lie within it', () => {
   for (const [design, plan] of Object.entries(RIVAL_SAT_PLANS)) {
     const k = createKit({ fine: false });
-    DRAW_RIVAL_SAT[design](k);
+    ({ ...DRAW_RIVAL_SAT, ...DRAW_BLOOM_SAT })[design](k);
     const names = new Set(k.parts.map((p) => p.name));
-    for (const p of plan.parts) if (!['keep', 'hull'].includes(p.name)) assert.ok(names.has(p.name), `${design}: no ${p.name}`);
+    for (const p of plan.parts) if (!['keep', 'hull', 'body'].includes(p.name)) assert.ok(names.has(p.name), `${design}: no ${p.name}`);
     assert.equal(plan.hull, SAT_SIZES[plan.size].hull);
     assert.equal(plan.parts.filter((p) => p.vital).length, plan.size === 'great' ? 3 : 1);
   }
