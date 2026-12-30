@@ -1,4 +1,5 @@
 // A fight over your base for the tests (see src/sim/basefight.js).
+import { GARAGE } from '../src/gen/garageplan.js';
 import { createRun, crossLeg, sectorOptions } from '../src/sim/run.js';
 import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { ZONES, allowed, newBase } from '../src/sim/base.js';
@@ -21,6 +22,10 @@ export function baseWith(guns = {}, { wall = 1, free = true } = {}) {
   return base;
 }
 
+/** What a Garage at III is filled with to measure it: six light, one heavy and four, three heavy; and a tank and a flak tank, for what one of level I holds. */
+export const GARAGE_LOADS = Object.freeze({ light: ['tank', 'flaktank', 'rack', 'siegegun', 'tank', 'rack'], mixed: ['shield', 'tank', 'flaktank', 'rack', 'siegegun'], heavy: ['shield', 'arcgun', 'greatrockets'], pair: ['tank', 'flaktank'] });
+/** `base` with a Garage and its bay at `level`, and the vehicles of GARAGE_LOADS[load] at `cars`, whole and ready. */
+export const withLoad = (base, load, level = 3, cars = level) => ({ ...base, lots: { ...base.lots, [GARAGE.id]: { id: 'garage', level, bay: level } }, vehicles: GARAGE_LOADS[load].map((id) => ({ id, make: 'compact', level: cars })) });
 /** `base` with an outpost at `level` on each of `sides`. */
 export const withPosts = (base, sides = ['west', 'north', 'east', 'south'], level = 1) => ({ ...base, posts: Object.fromEntries(sides.map((side) => [side, { level }])) });
 

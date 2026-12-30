@@ -266,7 +266,7 @@ function goesOver(sim) {
 export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, size = 'assault', kind = 'ground', stays = false, raided = false, guards = false, takes = false, way = 'ground', comes = null, watch = null }) {
   const made = pilotIn({ base, hands, sector, seed, hull, gun, level, size, kind, stays, raided, guards, takes, invincible: hands === 'away', above: way === 'above' || way === 'up', comes }), { by, fly, o } = made, trip = { since: 0, trips: 0, going: false };
   let { sim } = made, { baseFight: fight, player: p } = sim;
-  const broke = [], out = { seed, legs: [], won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, few: 0, fewPast: 0, manyPast: 0, kinds: [] }, post: { raid: false, hit: false, shields: 0 }, marks: { came: 0, landed: 0, domes: 0, you: 0, wing: 0, guns: 0, ships: 0 } }, alive = new Set(), down = new Map();
+  const broke = [], out = { seed, legs: [], won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, few: 0, fewPast: 0, manyPast: 0, kinds: [] }, garage: { of: fight.garage?.of ?? 0, lost: 0, quick: 0, timed: 0 }, post: { raid: false, hit: false, shields: 0 }, marks: { came: 0, landed: 0, domes: 0, you: 0, wing: 0, guns: 0, ships: 0 } }, alive = new Set(), down = new Map();
   if (wing) {
     sim.callWing();
     sim.beacon.left = seconds;
@@ -284,6 +284,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     for (const e of events) {
       if (e.type === 'cruiserAbove' && e.what === 'marks') out.marks.came++;
       if (e.type === 'cruiserAbove' && e.what === 'lands') out.marks[e.dome ? 'domes' : 'landed']++;
+      if (e.type === 'garage' && e.what in out.garage) out.garage[e.what]++;
       if (e.type === 'postRaid') out.post.raid = true;
       if (e.type === 'postShield') out.post.shields++;
       if (e.type === 'baseBroken' && e.thing === 'post') out.post.hit = true;

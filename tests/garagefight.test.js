@@ -83,12 +83,12 @@ test('never more than half of them are away, and no more in the bay than it hold
   const s = atPosts(), { cars } = s.garage;
   for (const c of cars) c.ship.dmg.hull = c.ship.dmg.hullMax * 0.3;
   let most = 0, most2 = 0;
-  on(s, 400, () => cars.every((c) => c.had > 0 || share(c) >= BAY.to) && posted(s), () => {
+  on(s, 400, () => cars.every((c) => c.had > 0 || share(c) > BAY.to - 1e-6) && posted(s), () => {
     most = Math.max(most, cars.filter((c) => c.at !== 'post').length);
     most2 = Math.max(most2, cars.filter((c) => c.at === 'bay').length);
   });
   assert.ok(most <= Math.ceil(cars.length / 2) && most2 <= BAY.at[2], `${most} away, ${most2} in it`);
-  assert.ok(cars.every((c) => share(c) >= BAY.to), 'each had its turn');
+  assert.ok(cars.every((c) => share(c) > BAY.to - 1e-6), 'each had its turn');
 });
 
 test('the Garage broken: whoever is out stays out and goes to no bay; whoever had not left is shut in, whole', () => {

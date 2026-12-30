@@ -12,7 +12,7 @@
 // `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
 // pilot has by that sector; `walled`: the free guns behind a wall at I (a gun on the wall needs its section: `--plus` puts none where there is none); `bare`: everything built but its ships. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
 // gun, `--level 1` them stock; `--wing` brings them a beacon's wing; with `--stays` they never go out to where the dropships land. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth; `port:5` the
-// trade port at that level, `sat:4` the satellite, `post:4:3` so many outposts, at that level, one of which is gone for in every other fight, or with `--raided` in each; `--guards`: they go for whoever goes for it first; `--takes`: they fetch the outposts' full shields.
+// trade port at that level, `sat:4` the satellite, `garage:light`, `mixed`, `heavy` (basefightkit.js GARAGE_LOADS; `:2` its level, else III) the Garage with its vehicles, `post:4:3` so many outposts, at that level, one of which is gone for in every other fight, or with `--raided` in each; `--guards`: they go for whoever goes for it first; `--takes`: they fetch the outposts' full shields.
 // `--all`: the base with that one gun at III on every spot (a field gun where it may not stand), a row for each, `none` the base as it is.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
 // shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
@@ -24,7 +24,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEFENCES, thingAt } from '../../src/sim/base.js';
 import { SHIPS } from '../../src/sim/progress.js';
-import { BARE, BASES, allOf, usualAt, withMore, withPosts } from '../basefightkit.js';
+import { BARE, BASES, allOf, usualAt, withLoad, withMore, withPosts } from '../basefightkit.js';
 import { flyBaseFight } from '../basepilots.js';
 import { tuned } from './tuned.mjs';
 import { fightSlot, holdSlot } from '../../scripts/test-slots.mjs';
@@ -33,7 +33,7 @@ const root = resolve(import.meta.dirname, '../..'), GUNS = ['pulse', 'scatter', 
 /** What each argument may be: refused, not guessed at. */
 const KNOWN = {
   hands: /^((idle|away|weak|average|good)(,|$))+$/, bases: /^((start|walled|small|tenth|third|usual|bare|full)(,|$))+$/, sizes: /^((raid|assault|siege)(,|$))+$/, sectors: /^(([5-9]|1\d)(,|$))+$/, seeds: /^\d+-\d+$/, ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/,
-  by: /^bloom$/, kind: /^(ground|space|both)$/, way: /^((ground|above|up|once|between)(,|$))+$/, level: /^[1-5]$/, plus: /^((none|post:[1-4](:[1-4])?|[a-z]+(:[1-9](:[1-3])?)?)(,|$))+$/, all: /^([a-z]+(,|$))+$/, jobs: /^([1-9]|1[0-6])$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
+  by: /^bloom$/, kind: /^(ground|space|both)$/, way: /^((ground|above|up|once|between)(,|$))+$/, level: /^[1-5]$/, plus: /^((none|garage:(light|mixed|heavy|pair)(:[1-3])?|post:[1-4](:[1-4])?|[a-z]+(:[1-9](:[1-3])?)?)(,|$))+$/, all: /^([a-z]+(,|$))+$/, jobs: /^([1-9]|1[0-6])$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
 };
 const opts = {}, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
@@ -43,11 +43,12 @@ for (let i = 0; i < args.length; i++) {
   opts[name] = value;
 }
 const baseOf = ({ base, sector, plus, all }) => {
-  const [id, n = '1', level = '1'] = plus.split(':'), as = base === 'usual' ? usualAt(sector) : base === 'bare' ? BARE : BASES[base], b = all === 'none' ? as : allOf(all, as);
-  if (id === 'post') return withPosts(b, ['west', 'north', 'east', 'south'].slice(0, Number(n)), Number(level));
+  const [id, n = '1', level] = plus.split(':'), as = base === 'usual' ? usualAt(sector) : base === 'bare' ? BARE : BASES[base], b = all === 'none' ? as : allOf(all, as);
+  if (id === 'post') return withPosts(b, ['west', 'north', 'east', 'south'].slice(0, Number(n)), Number(level ?? 1));
+  if (id === 'garage') return withLoad(b, n, Number(level ?? 3));
   if (id === 'sat') return { ...b, sat: { level: Number(n) } };
   if (id === 'port') return { ...b, port: { level: Number(n) } };
-  return plus === 'none' ? b : withMore(b, id, Number(n), Number(level));
+  return plus === 'none' ? b : withMore(b, id, Number(n), Number(level ?? 1));
 };
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), pc = (x) => `${Math.round(100 * x)}%`.padStart(4);
@@ -70,6 +71,7 @@ function report(row, all) {
   if (cruisers.length) console.log(`    cruiser: here in ${cruisers.length}, shots landed or on their way ${mean(cruisers.map((c) => c.shots)).toFixed(1)}, spoiled ${mean(cruisers.map((c) => c.spoilt)).toFixed(1)}, left in ${cruisers.filter((c) => c.left).length}`);
   const mk = (k) => all.reduce((n, r) => n + r.marks[k], 0), came = mk('came');
   if (came) console.log(`    markers ${(came / all.length).toFixed(1)}: shot down by you ${pc(mk('you') / came)}, guns ${pc(mk('guns') / came)}, ships ${pc(mk('ships') / came)}; shots landed ${pc(mk('landed') / came)}, taken by a dome ${pc(mk('domes') / came)}`);
+  if (row.plus.startsWith('garage')) { const of = (k) => mean(all.map((r) => r.garage[k])).toFixed(1); console.log(`    Garage: ${of('lost')} of ${of('of')} lost, ${of('quick')} quick repairs and ${of('timed')} timed ones a fight`); }
   if (row.plus.startsWith('post')) { const gone = all.filter((r) => r.post.raid); console.log(`    outposts: gone for in ${gone.length}, broken in ${gone.filter((r) => r.post.hit).length}; full shields taken ${mean(all.map((r) => r.post.shields)).toFixed(1)} a fight`); }
   if (opts.each) for (const r of all) console.log(`      seed ${r.seed}: ${r.won ? 'won' : r.died ? `shot down by ${r.killer}` : r.fell ? 'fell' : 'undecided'} ${Math.round(r.seconds)} s, yours ${pc(r.yours)}, base ${pc(r.base)}, tower ${pc(r.tower)}, broken ${r.broken.join(' ')}`);
 }
