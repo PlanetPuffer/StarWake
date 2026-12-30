@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { QUARRY_ROLES } from '../src/sim/ai.js';
 import { ATTACK_FROM, SIZES, drops, wavesOf } from '../src/sim/baseattack.js';
 import { FLIERS_MOST, RAIDS } from '../src/sim/basefight.js';
-import { BESIDE, ESCORT, createEscorts, createRoster } from '../src/sim/baseroster.js';
+import { BESIDE, ESCORT, ESCORT_FIRE, ESCORT_HULL, createEscorts, createRoster } from '../src/sim/baseroster.js';
 import { GLIDE_TIME } from '../src/sim/dropships.js';
 import { SOON, createFlierLots } from '../src/sim/groundfliers.js';
 import { roleMix } from '../src/sim/run.js';
@@ -50,17 +50,33 @@ test("whoever comes for you is as the navy's mix has it: none more often for not
   }
 });
 
-test("every role of the navy's mix comes, never another, and none without a job: only ships that take a quarry fly beside a dropship or go for the base", () => {
+test('beside the dropships comes a new kind each time, till every one that navy has has led an escort; and it goes on so after you have been above', () => {
+  for (const by of NAVIES) for (const s of SECTORS) for (let seed = 1; seed <= 40; seed++) {
+    const has = ESCORT.leads.filter((role) => mixOf(by, s).some(([r]) => r === role)), leads = [];
+    let roster = rosterOf(by, s, seed);
+    for (let i = 0; i < 3 * has.length; i++) {
+      const [lead, mate] = roster.escort([]);
+      assert.notEqual(lead.role, mate.role);
+      roster.escorted([lead, mate]);
+      leads.push(lead.role);
+      roster = createRoster({ rng: createRng(100 * seed + i), mix: mixOf(by, s), raids: RAIDS.roles, from: roster.kept });
+    }
+    if (s >= ATTACK_FROM) assert.ok(has.length >= 3, `${by} ${s}: ${has}`);
+    assert.deepEqual(leads.slice(0, has.length).sort(), [...has].sort(), `${by} ${s} ${seed}: ${leads}`);
+  }
+});
+
+test("every role of the navy's mix comes, never another, and none without a job: only ships that take a quarry, or an Aegis, fly beside a dropship or go for the base", () => {
   for (const by of NAVIES) for (const s of SECTORS) {
     const mix = mixOf(by, s).map(([role]) => role), seen = new Set();
     for (let seed = 1; seed <= 60; seed++) for (const { job, roles } of dealt(by, s, seed)) for (const role of roles) {
       seen.add(role);
       if (job === 'raid') assert.ok(RAIDS.roles.includes(role), role);
-      if (job === 'escort') assert.ok(ESCORT.leads[role] || ESCORT.mates[role], role);
+      if (job === 'escort') assert.ok(ESCORT.leads.includes(role) || ESCORT.mates[role], role);
     }
     assert.deepEqual([...seen].sort(), [...mix].sort(), `${by} ${s}`);
   }
-  for (const role of [...RAIDS.roles, ...Object.keys(ESCORT.leads).filter((r) => r !== 'aegis'), ...Object.keys(ESCORT.mates)]) assert.ok(QUARRY_ROLES.includes(role), role);
+  for (const role of [...RAIDS.roles, ...ESCORT.leads.filter((r) => r !== 'aegis'), ...Object.keys(ESCORT.mates)]) assert.ok(QUARRY_ROLES.includes(role), role);
 });
 
 const EVERY = SIZES.assault.fliers, JOBS = { reach: 0, every: 4, flies: 2 };
@@ -171,7 +187,9 @@ test('every wave has a dropship with escorts beside it: they keep up with it on 
     assert.ok(kinds.size >= 3, `${by} ${sector} ${size}: ${[...kinds]}, ${[...beside].map(([k, s]) => `${k.wave} ${s.size}`)}, ${sim.baseFight.over} ${sim.time}`);
     const told = events.filter((e) => e.type === 'dropEscort');
     assert.equal(told.length, 1, 'said once');
-    assert.match(messageFor(told[0], sim).news.text, /BESIDE THE DROPSHIP$/);
+    const text = messageFor(told[0], sim).news.text, darts = told[0].roles.filter((r) => r === 'dart').length;
+    assert.match(text, /BESIDE THE DROPSHIP$/);
+    assert.equal(/\bDARTS\b/.test(text), darts > 1, text);
   }
 });
 
@@ -222,6 +240,22 @@ test('on the ground and in both places each wave has its raids, one lot of escor
   }
 });
 
+test('an escort has half the hull and shield of another of its kind, its shots do less, and it stays so once its dropship is down', () => {
+  const sim = baseSim({ base: BASES.start, sector: 8, seed: 3 }), seen = new Set();
+  for (let t = 0; t < 60; t += DT) {
+    sim.player.flight.position.set(0, 1000, 0);
+    sim.step(DT, controls(sim));
+    for (const e of sim.baseFight.fliers) if (e.escortMade && e.alive && !seen.has(e)) {
+      const other = sim.spawnEnemy(e.role, new Vector3(0, 3000, 0));
+      for (const k of ['hullMax', 'shieldMax']) assert.ok(Math.abs(e.dmg[k] - ESCORT_HULL * other.dmg[k]) < 1e-6, `${e.role} ${k}`);
+      other.alive = false;
+      seen.add(e);
+    }
+    for (const e of seen) assert.equal(e.ai.power, ESCORT_FIRE * sim.difficulty.damage, `${e.role}, ${e.escorting ? 'beside it' : 'free'}`);
+  }
+  assert.ok(seen.size >= 2 && [...seen].some((e) => !e.escorting));
+});
+
 test('nobody waits for an escort: whoever comes for you comes by the clock where its dropship is shot down as it sets out, or has gone too far down for one', () => {
   for (const o of FIGHTS.filter(({ size }) => size === 'assault')) for (const [what, they, escorts] of [
     ['shot down', (k, sim) => { if (k.phase === 'glide' && k.ship.alive && k.t > 0.5) kill(sim, k.ship); }, null],
@@ -239,7 +273,8 @@ test('an escort turns on you as you come near its dropship, and only then', () =
   for (let seed = 1; seed < 40 && !kept; seed++) { // (a Strafer, whose guns are in its nose: a frigate or a gunboat fights from off, its side to you)
     sim = baseSim({ base: BASES.start, seed });
     for (let t = 0; t < 40 && !sim.baseFight.fliers.some((e) => e.escorting); t += DT) { sim.player.flight.position.set(0, 1000, 0); sim.step(DT, controls(sim)); }
-    kept = sim.baseFight.fliers.find((e) => e.escorting && e.role === 'strafer') ?? null;
+    const [lead] = sim.baseFight.fliers.filter((e) => e.escorting);
+    kept = lead?.role === 'strafer' ? lead : null;
   }
   assert.ok(kept);
   const nose = () => new Vector3(0, 0, -1).applyQuaternion(kept.flight.quaternion).dot(sim.player.flight.position.clone().sub(kept.flight.position).normalize());
@@ -255,11 +290,11 @@ test('fought above and below, the escorts go on where they were: none twice for 
   for (let t = 0; t < 60 && !sim.baseFight.fliers.some((e) => e.escorting); t += DT) high(sim, DT);
   const { escorted, roster } = sim.baseFight.handBack();
   assert.equal(escorted, 0);
-  assert.ok(roster.led);
+  assert.equal(roster.led.length, 1);
   sim = crossed(crossed(sim, o), o);
   high(sim, 12);
   assert.ok(!sim.baseFight.fliers.some((e) => e.escorting), 'its first wave has had its own');
   const after = sim.baseFight.handBack();
   assert.equal(after.escorted, 0);
-  assert.equal(after.roster.led, roster.led);
+  assert.deepEqual(after.roster.led, roster.led);
 });

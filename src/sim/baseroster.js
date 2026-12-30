@@ -7,8 +7,8 @@ import { HEAVIES, RAIDER_SALVOS } from './baseraiders.js';
 import { GLIDE_TIME } from './dropships.js';
 import { WAVE_CAP, extraGroup, packOf } from './run.js';
 
-/** An escort is one of the `leads` that navy has at the sector, by how often each comes, and with it so many of one of the `mates`: one alone where a wave has a single raid at the base (`few`), for fewer come at all. */
-export const ESCORT = Object.freeze({ leads: Object.freeze({ strafer: 4, frigate: 2, gunboat: 1, aegis: 1, tether: 1 }), mates: Object.freeze({ dart: 2, strafer: 1 }) });
+/** An escort is one of the `leads` that navy has at the sector, each as likely and none again till all have led one, and with it so many of one of the `mates`: one alone where a wave has a single raid at the base (`few`), for fewer come at all. */
+export const ESCORT = Object.freeze({ leads: Object.freeze(['strafer', 'frigate', 'gunboat', 'aegis', 'tether']), mates: Object.freeze({ dart: 2, strafer: 1 }) });
 /** What an escort's shots do, of what another's of theirs do: whoever goes for a dropship has all of its escort on them at once. They fire in bursts, as the raiders over the planet do. */
 export const ESCORT_FIRE = 0.6;
 /** …and how much hull and shield they have, of another's. */
@@ -16,13 +16,13 @@ export const ESCORT_HULL = 0.5;
 /** They fly this far off its side, a rank's ships so far apart, and that much over it, one that is slower than it comes in (`glides`, units a second) so many s of the difference ahead; go for whoever comes within `reach` of it; and are sent only while it has this share of its glide at most behind it. */
 export const BESIDE = Object.freeze({ off: 35, apart: 18, over: 14, glides: 72, ahead: 3.5, reach: 460, early: 0.5 });
 /** The heavy ones go for the base itself this many times as often as the mix has them: never two alike running brings them more, and one of them drops its whole load where a pack of darts is shot down first. */
-export const HEAVY_RAIDS = 0.4;
+const HEAVY_RAIDS = 0.4;
 const RAID = packOf('dart'); // the most ships a raid is
 
 /** `mix`: the roles that navy flies; `raids`: those of them that go for the base; `few`: an escort is two ships; `from`: how another left off (`kept`). */
 export function createRoster({ rng, mix, raids, few = false, from = null }) {
-  const raidMix = mix.filter(([role]) => raids.includes(role)), leads = mix.filter(([role]) => ESCORT.leads[role]).map(([role]) => [role, ESCORT.leads[role]]), raidOdds = raidMix.map(([role, p]) => [role, HEAVIES[role] ? p * HEAVY_RAIDS : p]);
-  let last = from?.last ?? null, led = from?.led ?? null;
+  const raidMix = mix.filter(([role]) => raids.includes(role)), leads = ESCORT.leads.filter((role) => mix.some(([r]) => r === role)), raidOdds = raidMix.map(([role, p]) => [role, HEAVIES[role] ? p * HEAVY_RAIDS : p]);
+  let last = from?.last ?? null, led = from?.led ?? []; // `led`: who led the escorts of this round, the last one last
 
   /** One of `odds`: none of `not`, and none that is at the most of its kind already. */
   function draw(odds, fliers, not) {
@@ -38,12 +38,13 @@ export function createRoster({ rng, mix, raids, few = false, from = null }) {
     came({ role }) { last = role; },
     /** The next escort: its lead and those with it, `[{ role, count }]`. */
     escort(fliers) {
-      const lead = draw(leads, fliers, [led]), light = Object.keys(ESCORT.mates).filter((role) => role !== lead.role), mate = rng.pick(light);
+      const lead = draw(leads.filter((role) => leads.length < 2 || !led.includes(role)).map((role) => [role, 1]), fliers, []), light = Object.keys(ESCORT.mates).filter((role) => role !== lead.role), mate = rng.pick(light);
       return [{ role: lead.role, count: 1 }, { role: mate, count: few ? 1 : ESCORT.mates[mate] }];
     },
     /** …of which `ships` came. */
     escorted(ships) {
-      led = ships[0].role;
+      const round = leads.every((role) => led.includes(role) || role === ships[0].role) ? [] : led;
+      led = [...round, ships[0].role];
       last = null; // (no lot is like it)
     },
     get kept() { return { last, led }; },
@@ -60,11 +61,11 @@ export function asEscort(e, power) {
 
 /**
  * The escorts of an attack, one a wave, that nobody waits for: beside dropship `which(wave)` of it, from 0, or any after it where that one was through or down before. `lots`: the attack's (groundfliers.js); `most` fliers up at once, room for the raids still owed left free: whom there is none for is made up for by who is up already and has no job of its own.
- * `fly(role, count, { from, to })`; `power()`: what a shot of theirs does at the sector; `told(roles)`: the first is here; `from`: the last wave that had its own, as another left off (`wave`).
+ * `fly(role, count, { from, to })`; `power()`: what a shot of theirs does at the sector; `told(roles)`: the first is here, the role of each; `from`: the last wave that had its own, as another left off (`wave`).
  */
 export function createEscorts({ roster, lots, fly, most, which, power, told, from = -1 }) {
   let wave = from, next = null;
-  const isFree = (e) => e.alive && !e.raid && !e.escorting && Boolean(ESCORT.leads[e.role] || ESCORT.mates[e.role]);
+  const isFree = (e) => e.alive && !e.raid && !e.escorting && Boolean(ESCORT.leads.includes(e.role) || ESCORT.mates[e.role]);
   const glides = (k) => k.phase === 'glide' && k.ship.alive;
   /** Where the `i`th of them, a `role`, flies off dropship `ship`: the lead on one side of it, the others in a rank on the other. */
   const place = (ship, i, role) => new Vector3(i === 0 ? ship.radius + BESIDE.off : -(ship.radius + BESIDE.off + (i - 1) * BESIDE.apart), BESIDE.over, -BESIDE.ahead * Math.max(0, BESIDE.glides - ROLE_STATS[role].flight.maxSpeed)).applyQuaternion(ship.flight.quaternion);
@@ -95,7 +96,7 @@ export function createEscorts({ roster, lots, fly, most, which, power, told, fro
     roster.escorted(ships);
     if (came.length > 1) lots.beside(came);
     else lots.join(came); // (one alone is no lot)
-    if (wave < 0) told([...new Set(ships.map(({ role }) => role))]);
+    if (wave < 0) told(ships.map(({ role }) => role));
     next = null;
     return true;
   }
