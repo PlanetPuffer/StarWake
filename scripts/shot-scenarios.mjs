@@ -8530,6 +8530,47 @@ export const SCENARIOS = {
       ];
     },
   }])),
+  // The Bloom's sky guard (sim/skyguard.js) as it is drawn (render/skyguards.js), set by hand on open ground before Cairn, near its own pod: [what it shows, pictures, s between them, the eye off where it starts by its heading (aside, up, ahead), how wide it looks, how high up it looks at, and what it does `s` seconds on: `on` units ahead and `turn` round of where it started, its phase and `t`, where its gun points (off its heading, up), whether it is broken].
+  ...Object.fromEntries(Object.entries({
+    'skyguard-goes': ['rolls ahead, turning, and stops', 16, 0.25, [21, 8, 24], 50, 6, "const v = 9, far = 3; on(v * Math.min(s, far), 0.22 * Math.min(s, far)); is('goes', s); aim(0.25 * Math.sin(s), 0.12);"],
+    'skyguard-plants': ['stops, opens its drum into the ground about it and stands', 16, 0.15, [21, 9, 22], 50, 5, "on(9 * Math.min(s, 0.3), 0); if (s < 0.45) is('goes', s); else if (s < 1.65) is('plants', s - 0.45); else is('stands', s - 1.65); aim(0, 0.15 + 0.3 * Math.min(1, s / 2));"],
+    'skyguard-lifts': ['lifts again and goes on, the earth it broke left behind it', 14, 0.25, [15, 8, -14], 60, 4, "on(9 * Math.max(0, s - 1.4), 0); if (s < 0.3) is('stands', 5 + s); else if (s < 1.3) is('lifts', s - 0.3); else is('goes', s - 1.3); aim(0, 0.3);"],
+    'skyguard-turns': ['planted, its gun coming about and up after what flies by', 12, 0.25, [17, 8, 19], 50, 5.5, "on(0, 0); is('stands', 5 + s); aim(1.1 * s, Math.min(1.25, 0.1 + 0.45 * s));"],
+    'skyguard-aims': ['gathering its light and firing, twice', 16, 0.1, [13, 9, 24], 50, 8, "on(0, 0); is('stands', 5 + s); aim(0.5, 0.45); const g = b.ship.guard, shot = start + (s < 0.8 ? 0.8 : 1.6); g.fires = shot; g.fired = s < 0.8 ? null : start + 0.8;"],
+    'skyguard-dies': ['broken where it stood planted', 12, 0.2, [18, 10, 20], 55, 4, "on(0, 0); is('stands', 5 + s); aim(0.6, 0.5); if (s > 0.15) breaks();"],
+    'skyguard-dies-rolling': ['broken as it rolls', 12, 0.2, [18, 10, 20], 55, 4, "on(9 * Math.min(s, 0.2), 0); is('goes', s); aim(0.2, 0.1); if (s > 0.15) breaks();"],
+    'skyguard-far': ['as near as it changes to fewer faces and just past that, planted and rolling, through a long glass and as you see it', 0, 0, [], 0, 5, "on(0, 0); if (starwake.goes) is('goes', s); else is('stands', 5 + s); aim(0.5, 0.3);"],
+  }).map(([name, [what, frames, gap, off, fov, up, does]]) => [name, {
+    describe: `the Bloom's sky guard ${what}${frames ? `: pictures ${gap} s apart` : ''}`,
+    sheet: { columns: 4, kb: 700 },
+    steps: ({ side, sector }) => {
+      const run = (code, from = off.map((k) => (130 * k) / Math.hypot(...off))) => ({ call: `(() => { const { sim, gfx, view } = starwake, f = sim.player.flight, fight = sim.baseFight, b = starwake.skyguard, at = starwake.stood, yaw0 = starwake.faced;
+        const still = () => { for (const e of sim.enemies) { if (e === b?.ship) continue; if (e.friendly) e.stun = 1e9; else if (e.role === 'shellpod') e.hidden = true; else if (!e.mount && !e.seatedOn && (b || !['bell', 'bulwark', 'digger', 'skyguard'].includes(e.role))) { e.alive = false; e.flight.position.x = 1e5; } }
+          // (you hang behind the eye, near enough or far enough off that it is drawn as it would be for that)
+          if (b) { const [a, u, h] = behind, s = Math.sin(yaw0), c = Math.cos(yaw0); f.position.set(at.x0 + a * c - h * s, sim.terrain.surfaceAt(at.x0, at.z0) + u, at.z0 - a * s - h * c); } else f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); };
+        const behind = ${JSON.stringify(from)}, start = starwake.start, on = (far, turn) => { const y = yaw0 + turn / 2; at.yaw = yaw0 + turn; at.x = at.x0 - far * Math.sin(y); at.z = at.z0 - far * Math.cos(y); at.y = sim.terrain.surfaceAt(at.x, at.z) + 6.95; }, is = (phase, t) => Object.assign(b.ship.guard, { phase, t }), aim = (yaw, pitch) => Object.assign(b.ship.guard.aim, { yaw: yaw0 + yaw, pitch });
+        const breaks = () => { b.ship.dmg.hull = 0; b.ship.alive = false; }; // (as any ship of this army lies in a scene: a shot's own flash would hide how it falls)
+        const step = (dt) => { still(); if (b) { const s = sim.time + dt - start; ${does} } starwake.advance(dt); };
+        const see = (eye, fov, up) => { const cam = gfx.camera, s = Math.sin(yaw0), c = Math.cos(yaw0), p = starwake.follows ? b.ship.flight.position : { x: at.x0, z: at.z0 }, y = sim.terrain.surfaceAt(at.x0, at.z0), [a, u, h] = eye;
+          cam.position.set(at.x0 + a * c - h * s, y + u, at.z0 - a * s - h * c); cam.position.y = Math.max(cam.position.y, sim.terrain.surfaceAt(cam.position.x, cam.position.z) + 3); cam.fov = fov; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(p.x, sim.terrain.surfaceAt(p.x, p.z) + up, p.z); cam.updateMatrixWorld(); view.redraw(); gfx.render(); };
+        ${code} })()` });
+      const steps = (s) => `for (let k = 0; k < ${Math.round(s * 60)}; k++) step(1 / 60);`;
+      return [...launchRun(side, Math.max(sector, 8)), ...invincible,
+        { call: "(() => { document.getElementById('hud').style.display = 'none'; starwake.day.set(12); return starwake.attackBase('full', 'bloom', 'assault', null, 'ground', true) || 'FAIL: no attack'; })()" },
+        run(`for (let t = 0; t < 150; t += 0.25) { step(0.25); const it = fight.packs.flatMap((k) => k.bells).find((k) => k.skyguard && k.ship.alive && !(k.climbs > 0)); if (!it) continue;
+          // Held where the scene says, whatever the sim does with it: its place and heading are read from \`stood\`.
+          const p = it.ship.flight.position, far = Math.hypot(p.x, p.z), x0 = p.x + (55 * p.z) / far + (25 * p.x) / far, z0 = p.z - (55 * p.x) / far + (25 * p.z) / far, stood = { x: x0, y: sim.terrain.surfaceAt(x0, z0) + 6.95, z: z0, x0, z0, yaw: it.yaw }; // (clear of the pod)
+          for (const k of fight.packs) if (k !== it.pack) k.bells.length = 0; it.pack.bells.splice(0, Infinity, it); Object.assign(starwake, { skyguard: it, stood, faced: it.yaw, start: sim.time, follows: true });
+          for (const k of ['x', 'y', 'z']) Object.defineProperty(p, k, { get: () => stood[k], set() {} }); Object.defineProperty(it, 'yaw', { get: () => stood.yaw, set() {} });
+          it.ship.guard = { phase: 'goes', t: 0, aim: { yaw: it.yaw, pitch: 0 }, fires: null, fired: null, stunned: false }; return 'ok'; } return 'FAIL: none came';`),
+        ...(frames ? [
+          run(`starwake.start = sim.time + 1; return 'ok';`), run(`${steps(1)} return 'ok';`),
+          ...Array.from({ length: frames }, (_, i) => [run(`${i ? steps(gap) : ''} see(${JSON.stringify(off)}, ${fov}, ${up}); return \`\${b.ship.guard.phase} \${b.ship.guard.t.toFixed(2)}\`;`), { shot: String(i).padStart(2, '0') }]).flat(),
+        ] : ['stands', 'goes'].flatMap((phase) => [[225, 'near'], [235, 'far']].flatMap(([far, which]) => [[8, 'glass'], [60, 'seat']].flatMap(([wide, how]) => [
+          run(`starwake.goes = ${phase === 'goes'}; ${steps(0.4)} see([${[0.62, 0.35, 0.7].map((k) => k * far)}], ${wide}, 5); return 'ok';`, [0.62, 0.35, 0.7].map((k, i) => k * (which === 'near' ? 150 : 300) - (i ? 0 : 60))), { shot: `${phase}-${how}-${which}` }])))),
+      ];
+    },
+  }])),
   'bloom-both': {
     describe: "the Bloom's assault above and below at once (Tab+Delete, four times): its ship up there as you come down; a pod let go above seen falling below; up again to it wounded, seats empty and a winch gone; broken, and what is seen of that from the ground, near its fall and some seconds on; the sky clear after",
     steps: ({ side, sector }) => {
