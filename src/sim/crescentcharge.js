@@ -29,8 +29,8 @@ const FAR = 1300;      // it runs no farther than this from the sector's middle
 const CREEP = 5;       // its way while it lies spent
 const ATTACK = 'charge';
 
-/** At your satellite, which stays where it is: it begins from `near` to `reach` off, so far out that the point its beams meet at is short of it, and turns away once that has been on it. */
-export const AT_SAT = Object.freeze({ near: 500, reach: 860 });
+/** At your satellite, which stays where it is: it begins from `near` to `reach` off, gives up if it has come within `least` as it swings round, so that it never flies into it, and turns away once its beams have been on it. */
+export const AT_SAT = Object.freeze({ near: 340, reach: 1300, least: 300 });
 
 const _a = new Vector3(), _b = new Vector3(), _nose = new Vector3(), _way = new Vector3(), _axis = new Vector3();
 const _q = new Quaternion();
@@ -92,9 +92,11 @@ export function fromLine(p, from, to) {
   return _axis.copy(from).addScaledVector(_way, t).distanceTo(p);
 }
 
-/** Your satellite, if one that carries pods to your base goes for it next: one charge in two, while it stands and lies ahead of it so that its beams reach it and it does not. */
+/** Your satellite, if it is the turn of that with one that carries pods to your base: one charge in two, while it stands and a peak of its own does, for its beams alone do it harm. */
+const satNext = (c) => (c.laden?.onSat && c.peaks.some((p) => p.alive) ? c.laden.prey.body() : null);
+/** …and it lies so that its beams reach it and it does not. */
 function satOf(c, world) {
-  const body = c.laden?.onSat && c.peaks.some((p) => p.alive) ? c.laden.prey.body() : null; // (its beams alone do it harm)
+  const body = satNext(c);
   if (!body) return null;
   const off = body.flight.position.distanceTo(c.flight.position);
   return off >= AT_SAT.near && off <= AT_SAT.reach && open(c, body.flight.position, world, -BEAM.ahead / 2, body) ? body : null;
@@ -153,6 +155,7 @@ export function stepCharge(c, world, dt) {
     s.next = LOOKS;
     const off = (f) => f.position.distanceTo(c.flight.position);
     if (c.laden && !c.laden.onSat && (c.laden.waits += LOOKS) > everyOf(c)) c.laden.onSat = true; // (nobody else has come in reach for so long)
+    if (satNext(c)?.flight.position.distanceTo(c.flight.position) > AT_SAT.reach) return; // (it has come out of its jump for that, and is on its way in)
     s.sat = satOf(c, world);
     const mark = s.sat ?? markFor(c, sim, ATTACK, { seen: world.seen(), may: (f) => off(f) >= CHARGE.near && off(f) <= CHARGE.reach && open(c, f.position, world), squad: true });
     s.due = mark !== null;
@@ -164,7 +167,7 @@ export function stepCharge(c, world, dt) {
   }
   const lost = !s.at?.alive || (s.at === sim.player && !world.seen());
   if (s.phase === 'turn') {
-    if (lost || s.t > CHARGE.swingFor) return void over(c, LOOKS * 16);
+    if (lost || s.t > CHARGE.swingFor || (s.sat && s.sat.flight.position.distanceTo(c.flight.position) < AT_SAT.least)) return void over(c, LOOKS * 16);
     _nose.set(0, 0, -1).applyQuaternion(c.flight.quaternion);
     if (_nose.angleTo(_way.copy(s.at.flight.position).sub(c.flight.position)) <= LAID) to('wind', 'crescentWinds');
   } else if (s.phase === 'wind') {
@@ -187,9 +190,9 @@ export function stepCharge(c, world, dt) {
   } else if (s.t >= CHARGE.spent - 1e-9) over(c, Math.min(s.rest, everyOf(c))); // what it lost as it lay spent counts
 }
 
-/** Whether the point its beams meet at is on `body`, with a beam left to it. */
+/** Whether a beam of its, or the point they meet at, is on `body`. */
 function lights(c, body) {
-  return c.charge.t >= BEAM.grows && beamsOf(c, _beams).length > 0 && hullPoint(c, MEET, _a).distanceTo(body.flight.position) < BEAM.meet + 0.6 * body.radius;
+  return c.charge.t >= BEAM.grows && beamsOf(c, _beams).some(({ from, to }) => fromLine(body.flight.position, from, to) < BEAM.wide + 0.6 * body.radius);
 }
 
 /** It is over, `seconds` to its next: it comes about to go round again. */

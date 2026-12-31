@@ -61,7 +61,7 @@ const FIRST = 16; // s: the first dropships after you arrive
  */
 export const SHIP_ON_DROPSHIP = 9.3;
 export const SHIP_ON_CRUISER = 2.1;
-export const SHIP_ON_POD = 3; // (it has no shield, and is through in half the time)
+export const SHIP_ON_POD = 2.5; // (it has no shield, and is through in half the time)
 export const SHIP_ON_RAIDER = 3.9;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here; its small guns `rests` times as slow as one's that comes for you, raiders being about it; and how many shots fell the tower. */
 export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, rests: 3, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.72, siege: 1.13 }) });
@@ -230,7 +230,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   /** The Bloom's ship has charged your satellite, its beams on it: as a shot of a cruiser's. */
   function charged() {
     if (over || !sat.whole) return;
-    sat.strike(cruiser.design);
+    sat.strike(cruiser.design, false, true);
     if (!sat.whole) broken.push('sat');
   }
   /** It comes, by the clock; in an attack you come back to it is there, as it was, its next shot where it stood. */

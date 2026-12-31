@@ -130,7 +130,8 @@ const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser abov
 function satelliteSays(ev) {
   const its = { key: 'cairn cruiser' };
   switch (ev.what) {
-    case 'struck': return { news: news('bad', `THE SATELLITE IS HIT · ${ev.left} MORE AND IT BREAKS`, its) };
+    case 'struck': return { news: news('bad', ev.sears ? `SATELLITE SEARED · ITS GUNS AND BERTHS ARE OUT · ${ev.left} MORE AND IT BREAKS` : `THE SATELLITE IS HIT · ${ev.left} MORE AND IT BREAKS`, its) };
+    case 'wakes': return { news: news('good', 'THE SATELLITE WORKS AGAIN', { key: 'satellite' }) };
     case 'broken': return { news: news('bad', `SATELLITE BROKEN · ${ev.faster ? 'THEY FIRE FASTER ON CAIRN' : 'REPAIRS GO HOME AGAIN'}`, its) };
     case 'shield': return { news: news('good', "THE SATELLITE'S SHIELD IS BACK", { key: 'satellite' }) };
     case 'mends': return ev.first ? { news: news('good', 'A SHIP OF OURS MENDS AT THE SATELLITE', { key: 'satellite' }) } : null;

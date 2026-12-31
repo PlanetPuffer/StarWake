@@ -21,7 +21,7 @@ export const POD_UP = 0.5;
 /** In an attack the Crescent comes to, every pod is so many times as big as one of a raid: as wide as the seat it lies in. */
 export const POD_BIG = 2;
 /** The first of such an attack are on their way as you arrive: so much of their lane behind them. */
-export const POD_BEGUN = Object.freeze([0.2, 0.42]);
+export const POD_BEGUN = Object.freeze([-0.9, -0.5]);
 /**
  * One let go of its seat: lit for `lit` s before; pushed off along its own length by `push` units in `pushes` s and out past the ship's bow by `ahead`, and `beside` it on the side it goes down by, in `clears`, or it would fall through a horn; turned over with its foot the way it goes in `turns`; `held` s after it falls, at `pace` u/s, gained in `gains` s. The ship lets
  * them go so many s `apart`, from alternate horns, between so many units of the way down (`within`: right over it they would fall back through it) and not as it charges; with less than `half` its hull left one every `rush` s, whether they are due or not and however far off it still is.

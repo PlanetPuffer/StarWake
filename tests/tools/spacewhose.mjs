@@ -50,6 +50,7 @@ for (const level of columns) for (let seed = from; seed <= to; seed++) {
       s.gone = true;
       if (mine) continue;
       const k = fight.landings.find((l) => l.ship === e);
+      if (k) when(`force: ${k.phase === 'past' ? 'got down' : 'shot down'} at, s`, level, t);
       if (k) add(k.phase === 'past' ? 'force: got down' : k.broke === 'seat' ? (ship?.alive ? `force: in its seat < ${s.by}` : 'force: burnt with the ship') : `force: on its way < ${s.by}`, level);
       else if (!e.mount) add(`raider < ${s.by}`, level);
     }
@@ -59,7 +60,7 @@ for (const level of columns) for (let seed = from; seed <= to; seed++) {
       const { dmg } = fight.sat, now = dmg.hull + dmg.shield, struck = fight.sat.kept.struck;
       if (satWas) {
         if (satWas.whole && !fight.sat.whole) { add('satellite broken, of 1', level); when('satellite broken at, s', level, t); }
-        if (struck > satWas.struck) add('satellite struck', level);
+        if (struck > satWas.struck) { add('satellite struck', level); when('satellite struck at, s', level, t); }
         else if (now < satWas.now) add('satellite worn by raiders, %', level, (100 * (satWas.now - now)) / (dmg.hullMax + dmg.shieldMax));
       }
       satWas = { now, struck, whole: fight.sat.whole };

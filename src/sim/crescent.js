@@ -47,9 +47,9 @@ const DRAG = 0.5;              // a loose wreck loses this share of its way a se
 const AWAY = 26;               // a raider goes out of the gate at this speed more than its passage's
 /**
  * One that carries shell pods to your base (the design of the Bloom's attack on Cairn, section 5): so many times as `tough`, its hull and its winches, or the winches would be the way round it; it goes round level, `over` the way
- * down, and as it lets pods go its bow is `dips` (radians) down to the planet, in some `eases` s; its first charge is `charges` s after it has come, some of its pods away. Its spitters rest `rests` times as long: here there are its pods and the raiders to see to besides, and a navy's cruiser's guns rest longer over your base too (basespace.js CRUISER). What lies in its seats and when it goes: spacepods.js.
+ * down, and as it lets pods go its bow is `dips` (radians) down to the planet, in some `eases` s; its first charge is `charges` s after it has come, some of its pods away, or with your satellite standing at that, `atSat` s after, straight from its jump. Its spitters rest `rests` times as long: here there are its pods and the raiders to see to besides, and a navy's cruiser's guns rest longer over your base too (basespace.js CRUISER). What lies in its seats and when it goes: spacepods.js.
  */
-export const LADEN = Object.freeze({ tough: 1.5, over: 90, dips: 0.7, eases: 6, charges: 45, rests: 2 });
+export const LADEN = Object.freeze({ tough: 1.5, over: 90, dips: 0.7, eases: 6, charges: 45, atSat: 4, rests: 2 });
 const COMES_ABOUT = 0.16;     // radians a second it turns back onto its way round after a charge
 const TORN = 2;                // a peak or an engine torn off takes so many times its own hull off the ship: no shot at them is wasted
 const NOSE_OUT = 7.6;          // a raider is in the world from here on along the ship (the drawing's units): its nose is through the gate
@@ -139,7 +139,7 @@ export function createCrescents(world) {
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
     };
     if (laden) {
-      c.charge.next = LADEN.charges;
+      c.charge.next = laden.prey.body() ? LADEN.atSat : LADEN.charges;
       c.fireEvery = { pdturret: plan.fireEvery.pdturret * LADEN.rests };
     }
     c.flight.position.copy(wayIn(shut, clearOf, from));
