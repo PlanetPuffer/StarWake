@@ -16,12 +16,9 @@ export const POD_LANE = Object.freeze({ takes: 26, far: 1580, spread: 0.42, high
 /** Of those that get down, every so many-th breaks one thing. */
 export const POD_BREAKS = 2;
 /** …and each takes this share of the tower, by the attack's size: with as many pods at every sector, as much at any. */
-export const POD_ON_TOWER = Object.freeze({ raid: 0, assault: 1 / 8, siege: 1 / 12 });
-/** …less of an assault's below the sector `under`. */
-export const POD_LOW = Object.freeze({ under: 8, assault: 1 / 8 });
-export const podOnTower = (size, sector) => (size === 'assault' && sector < POD_LOW.under ? POD_LOW.assault : POD_ON_TOWER[size]);
+export const POD_ON_TOWER = Object.freeze({ raid: 0, assault: 1 / 7, siege: 1 / 11 });
 /** Its hull up here, of one's over the ground: it is met alone, with nobody's guns but the base's few ships' beside yours (as basespace.js DROPSHIP_UP). */
-export const POD_UP = 0.3;
+export const POD_UP = 0.24;
 /** In an attack the Crescent comes to, every pod is so many times as big as one of a raid: as wide as the seat it lies in. */
 export const POD_BIG = 2;
 /**
