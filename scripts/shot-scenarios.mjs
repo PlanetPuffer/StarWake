@@ -8466,7 +8466,7 @@ export const SCENARIOS = {
   ...Object.fromEntries(Object.entries({
     // The Bloom's digger (sim/digger.js), a quarter of a second between pictures, each sixtieth of it drawn (advance() draws one frame however long it steps, and sparks, chips and light age by the frame): [what it shows, when it starts, frames, the eye off it by its heading (aside, up, ahead), how wide it looks, whether the eye goes with it].
     'digger-rolls': ['climbs out of its pod and rolls off, on its rim', "d.phase === 'climbs'", 20, [17, 5, 12], 60],
-    'digger-rolls-seat': ['the same from a fighter low over the ground', "d.phase === 'climbs'", 12, [60, 22, 70], 50],
+    'digger-rolls-seat': ['the same from a fighter low over the ground', "d.phase === 'climbs'", 12, [-60, 37, 70], 50],
     'digger-digs': ['tips blades first and cuts itself under', "d.phase === 'tips'", 16, [13, 9, 15], 60],
     'digger-digs-seat': ['the same from a fighter low over the ground', "d.phase === 'tips'", 12, [55, 24, 60], 50],
     'digger-line-seat': ['the line it breaks as it goes under, from a fighter over it', "d.phase === 'under' && d.broken > 5", 12, [95, 45, 60], 50],

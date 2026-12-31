@@ -476,6 +476,19 @@ const BULWARK_NEAR = `if (!sw.jumpToSector(16, { planet: false, twist: null, bat
       Object.assign(b, { full: 1, lids: 0, lifting: true, shuts: 1.1 }); for (let i = 0; i < 24; i++) sw.advance(1 / 60);
       const p = b.ship.flight.position.clone();
       ${FACE('{ x: p.x + 24, y: p.y + 15, z: p.z + 27 }', 'p')} }`;
+/** Page code: the Bloom's assault on a full base, two of its diggers drilling into it, from near the first; `drawn` false: with nothing of them drawn, the same moment, for what they cost. */
+const DIGGERS = (drawn) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', 'bloom', 'assault')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, out = () => fight.packs.flatMap((k) => k.bells).filter((b) => b.digger && b.ship.alive), drill = () => out().filter((b) => b.phase === 'drills' && b.t > 2);
+      for (let t = 0; t < 1600 && drill().length < 2; t++) {
+        f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); for (const k of [...Object.values(fight.stands), ...out().map((b) => b.on)]) if (k?.dmg) k.dmg.hull = k.dmg.hullMax;
+        for (const e of s.enemies) if (e.alive) { if (e.friendly) e.stun = 1e9; else e.dmg.hull = e.dmg.hullMax = 1e6; }
+        sw.advance(out().length ? 0.1 : 0.25);
+      }
+      const [b, other] = drill(); if (!other) throw new Error('not two drilling: ' + out().map((d) => d.phase));
+      for (let i = 0; i < 30; i++) sw.advance(1 / 60);
+      ${drawn ? '' : "sw.gfx.scene.traverse((o) => { if (/digger/.test(o.name)) o.layers.mask = 0; });"}
+      const p = b.ship.flight.position.clone(), n = Math.sin(b.yaw), c = Math.cos(b.yaw);
+      ${FACE('{ x: p.x + 14 * n + 10 * c, y: p.y + 7, z: p.z + 14 * c - 10 * n }', 'p')} }`;
 /** Page code: the Bloom's siege on a full base, all it ever has out at once (36, a bulwark for four of them): two bulwarks and 28 soldiers set out on flat ground before you. */
 const BLOOM_CROWD = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', 'bloom', 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, out = () => fight.packs.flatMap((k) => k.bells).filter((b) => b.ship.alive && !b.climbs);
@@ -1168,6 +1181,7 @@ export const SCENES = {
       f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, fight.cruiser.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   // …and the Bloom's siege on Cairn's ground: its Crescent far in the sky, pods coming down from it, its soldiers and raiders over the town; the same look with neither, but for the soldiers; and the ship broken above, 8 s ago, its pieces falling.
   bulwark: BULWARK_NEAR,
+  diggers: DIGGERS(true), diggersundrawn: DIGGERS(false), // two diggers drilling and the ground they broke, and the same moment without what is drawn of them
   bloomcrowd: BLOOM_CROWD, // …and all the siege has out at once
   ...Object.fromEntries([['undercrescent', true], ['undercrescentnone', false], ['undercrescentfalls', true, 8]].map(([name, there, broken]) => [name, `if (!sw.attackBase('full', 'bloom', 'siege', null, 'ground')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, ship = fight.overhead, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = new V(), away = () => { f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); }; sim.invincible = true;
