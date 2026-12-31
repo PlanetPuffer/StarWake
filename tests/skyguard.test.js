@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { shipGap, shipHit } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
 import { BASES, EVERYTHING, baseSim, baseWith, crossed } from './basefightkit.js';
@@ -11,7 +11,7 @@ import { openAt } from '../src/sim/basevehicles.js';
 import { LOST } from '../src/sim/bulwark.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { BOLT_RADIUS } from '../src/sim/world.js';
-import { SKYGUARD, SKYGUARD_COMES } from '../src/sim/skyguard.js';
+import { SKYGUARD, SKYGUARD_COMES, createSkyguards } from '../src/sim/skyguard.js';
 import { PRIMARY_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { debugCommand } from '../src/input/debugkeys.js';
@@ -493,4 +493,54 @@ test('with no place to look for, one that rolls keeps on along its lane behind i
   assert.ok(b.pack.lane.went.at(-1) - SKYGUARD.tail - far > 20, 'there is lane before it');
   for (let i = 0; i < 6 / DT; i++) { b.ship.dmg.hull = b.ship.dmg.hullMax; fly(sim, DT); }
   assert.ok(b.far > far + 20 && b.leg === 'lane', `${b.far - far} on in 6 s`);
+});
+
+// ---------- its rules by themselves: one on a lane of the test's own, with only what the test puts in its way ----------
+
+/**
+ * A sky guard looking for a place from the lane that runs south along x = `at`: the first it tries is 17 to the west of that, the second 17 to the east. `shut(from, to)`: a line that is not clear;
+ * `solid`, `list`: what else is there, as packs.js hands it over.
+ */
+function rig({ at = 360, shut = () => false, solid = [], list = [] } = {}) {
+  const points = Array.from({ length: 21 }, (_, i) => ({ x: at, z: 100 - 10 * i })), went = points.map((_, i) => 10 * i), lane = { points, went, breach: 20 };
+  const along = (_, far) => { const i = Math.min(19, Math.floor(far / 10)); return { x: at, z: 100 - far, i, nx: -1, nz: 0 }; };
+  const sim = { time: 0, terrain: { surfaceAt: () => 0 } }, tower = { alive: true, flight: { position: new Vector3(0, 10, 0) } }, pack = { lane, far: 100, gap: points[20], bells: [] };
+  const guards = createSkyguards({ sim, emit: () => {}, clear: (from, to) => !shut(from, to) }, { ground: { ways: [{}], marks: [{ kind: 'tower', e: tower }] }, packs: [pack], list, solid, lane: along, laidOf: (p) => p.far, whole: () => true });
+  const ship = { id: 1, alive: true, stun: 0, flight: { position: new Vector3(at, SKYGUARD.over, 20), velocity: new Vector3(), quaternion: new Quaternion() } };
+  const b = { ship, pack, ...guards.of(ship, 80, 8, ship.flight.position, 3) };
+  Object.assign(b, { climbs: 0, age: SKYGUARD.hurry, yaw: 0 });
+  const run = (till, seconds = 60) => { for (let t = 0; t < seconds && !till(); t += DT) { sim.time += DT; guards.step(b, DT); } assert.ok(till(), `${b.phase} ${b.leg} at ${ship.flight.position.x}, ${ship.flight.position.z}`); };
+  return { b, run, p: ship.flight.position };
+}
+const placed = (o) => { const r = rig(o); r.run(() => r.b.leg === 'turns'); return r.b.spot; };
+test('it does not plant where its body would be in the wall', () => {
+  const at = 301; // (17 west of it is in the wall)
+  assert.ok(offWall(at - 17, 0) < 4 && offWall(at + 17, 0) > 20);
+  const r = rig({ at });
+  r.run(() => r.b.phase === 'plants' && offWall(r.p.x, r.p.z) > 0);
+  assert.ok(r.p.x > at, `at ${r.p.x}`);
+});
+test('it does not plant where it could be got at from fewer than five of eight sides', () => {
+  const from = new Set(), low = (a, b) => Math.abs(b.y - a.y - 40 * Math.tan(Math.PI / 18)) < 1e-6;
+  /** West of its lane, the lines out to `n` of the eight sides are shut. */
+  const shutting = (n) => { const sides = new Map(); return (a, b) => { if (!low(a, b) || a.x > 360) return false; const k = Math.round((Math.atan2(b.z - a.z, b.x - a.x) * 4) / Math.PI + 8) % 8; from.add(k); sides.set(k, k < n); return k < n; }; };
+  assert.ok(placed({ shut: shutting(3) }).x < 360, 'five left are enough');
+  assert.ok(placed({ shut: shutting(4) }).x > 360, 'four are not');
+  assert.equal(from.size, 8);
+});
+test('it does not plant over a digger\'s door', () => {
+  const free = placed(), digger = { digger: true, ship: { alive: true, under: true, radius: 5, flight: { position: new Vector3() } }, door: { x: free.x, z: free.z } };
+  const s = placed({ list: [digger] });
+  assert.ok(Math.hypot(s.x - free.x, s.z - free.z) > 13, `${s.x}, ${s.z} for ${free.x}, ${free.z}`);
+});
+test('it neither plants where another body lies nor rolls into one', () => {
+  const free = placed(), body = { x: free.x, z: free.z, fx: 0, fz: 1, half: 6, front: 6, stern: 6 };
+  const s = placed({ solid: [{ body }] });
+  assert.ok(Math.hypot(s.x - body.x, s.z - body.z) > 12, `${s.x}, ${s.z}`);
+  const solid = [], r = rig({ solid });
+  r.run(() => r.b.leg === 'out');
+  const across = { x: (r.p.x + r.b.spot.x) / 2, z: r.p.z, fx: 0, fz: 1, half: 1, front: 20, stern: 20 };
+  solid.push({ body: across });
+  r.run(() => r.b.leg !== 'out');
+  assert.ok(r.b.leg === 'back' && r.p.x - across.x > 1, `${r.b.leg}, ${r.p.x} by ${across.x}`);
 });
