@@ -16,7 +16,7 @@ const AWAY = new Vector3(0, 900, 2500), mean = (l) => l.reduce((n, x) => n + x, 
 
 /** The fight of `seed` with sky guards, as the first stands: `fly(seconds, at)`: `at(p, dt)` puts you where you are to be before each step, or `mates`: whoever else is there flies too. */
 function stood(seed, o = {}) {
-  const sim = baseSim({ by: 'bloom', size: 'assault', base: BASES[KEYS[seed % 3]], sector: 8, seed, ...o }, { skyguards: true });
+  const sim = baseSim({ by: 'bloom', size: 'assault', base: BASES[KEYS[seed % 3]], sector: 8, seed, ...o });
   const seen = { sim, b: null, bursts: [], shots: [], lights: [], bad: [] };
   let was = null;
   const mark = (e) => all(sim).filter((x) => x.ship.id === e)[0];
