@@ -448,10 +448,14 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 
 | | 5 | 8 | 12 | limit |
 |---|---|---|---|---|
-| space, full base alone: assault | | **21 of 36** | 27 of 36 | 24 to 33 |
+| space, full base alone: assault | | **21 of 36** | 27 of 36 | 25 to 33 |
 | the same, satellite IV | | **36** | **36** | 27 to 35 |
 | space, full base alone: siege | | 18 | 12 | 12 to 24 |
 | the same, satellite IV | | **33** | **31** | 12 to 24 |
+| ground, full base alone: assault / with the satellite | | **36** / **36** | 29 / 33 | 25 to 33 / 27 to 35 |
+| ground, full base alone: siege / with the satellite | | **11** / 16 | 17 / 21 | 12 to 24 |
+| both, stays below, full base alone: assault / with the satellite | | **35** / **36** | 33 / 35 | 25 to 33 / 27 to 35 |
+| both, stays below, full base alone: siege / with the satellite | | 15 / 22 | 17 / 17 | 12 to 24 |
 | space, usual base: weak / average, of 24 | 20 / 24 | 20 / 23 | 21 / 24 | 17 / 20 |
 | space, usual base: shooting only at its ship, of 24 | **23** | **16** | **17** | 2 at most |
 | ground, usual base: weak / average, of 36 | 31 / 36 | 29 / 33 | 35 / 36 | 26 (20 at 12) / 31 |
