@@ -100,6 +100,20 @@ test('hurt to 15% she flies off, and once gone is taken down whole, with no show
   assert.ok(fight);
 });
 
+test('made ready before she comes she waits unseen, with all she will be drawn with, and is the one that comes', () => {
+  const root = new THREE.Group(), cruisers = createCruisers(root, {}, new THREE.Vector3(0, 0, -5000));
+  for (const _ of cruisers.prepare('sheath'));
+  for (const _ of cruisers.prepare('sheath'));
+  const [waits] = root.children, sides = new Set();
+  assert.ok(root.children.length === 1 && !waits.visible && cruisers.ships.length === 0);
+  waits.traverse((o) => { if (o.material?.userData.u) sides.add(o.material.side); });
+  assert.ok(sides.has(THREE.DoubleSide) && sides.size === 2, 'her hull whole, and torn');
+  const ship = cruisers.add('sheath', { position: new THREE.Vector3(1, 2, 3), quaternion: new THREE.Quaternion() });
+  assert.ok(ship.object === waits && waits.visible && ship.draws === 2);
+  cruisers.remove(ship);
+  assert.equal(waits.parent, null);
+});
+
 test('drawing her makes nothing anew a frame, gliding, hurt and smoking', () => {
   const { c, fight, frame } = called();
   c.parts[3].dmg.hull = c.parts[3].dmg.hullMax * 0.2;

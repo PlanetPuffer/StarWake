@@ -262,6 +262,9 @@ export function createRogueCruiser() {
     if (long) for (const k of [1, 0.6]) whole.tongues.push({ at, out, long: (long * k) / FIRE, seed: (seed + k) % 1 });
     whole.trails.push({ at, long: trail / FIRE, seed });
   }
+  const torn = frozen(fine.geometry, [0, 0]); // unseen: her broken pieces' material is drawn on both sides, a program of its own, and is compiled with the rest of her
+  torn.visible = false;
+  object.add(torn);
   const smoking = new Set();
   function goes(name, velocity) {
     const i = partOf(name), p = PART[name], mesh = frozen(fine.pieces.get(name)), mid = new THREE.Vector3();
@@ -379,6 +382,7 @@ export function createRogueCruiser() {
       for (const l of loose) dropped(l);
       for (const h of halves) h.mesh.material.dispose();
       hull.material.dispose();
+      torn.material.dispose();
       ship.flame.material.dispose();
       fires.dispose();
     },

@@ -3608,7 +3608,7 @@ const BOMBARD_GUN_SHOTS = () => {
  * after `does` (page code; `shoot(name)` shoots a part of its plan off, `shoot()` breaks the ship). `eye`: from where, in its own frame as it then stood, the camera going along with it but never turning; null, from your seat with the HUD off.
  */
 const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, fov = 50, n = 8, every = 0.25 }) => [
-  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // open space: no rocks and no freight
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // few rocks, and no freight
   { call: `(() => {
     const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, up = new V(0, 1, 0);
     sim.invincible = true; sim.killAllEnemies(); document.getElementById('hud').style.display = 'none';
