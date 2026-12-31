@@ -1,0 +1,173 @@
+# The rogues' cruiser: the sheath
+
+**Status:** a design. Its look was picked by the owner on 30 December 2026 (H, `docs/mockups/rogue-cruiser/sheet-4.js`). Its flying is written as plain maths (`docs/mockups/rogue-cruiser/flight.js`) and shown in a rough clip: `npm run film -- rogue-cruiser <out> --sound --mb 12`. Nothing of it is in the game. *(Owner)* marks the owner's words; *(Proposal)* is ours and open. Numbers of harm and hull are first guesses, to be measured.
+
+**In short.** The rogues have one big ship. Open, it glides round you like a satellite, prow on you, pushed by jets from its three fins, and fires what it stole from three navies. Shut, it is a red blade as fast as you. It joins fights that are not its own, runs when it is hurt, and comes back later with the scars you gave it.
+
+## 1. What was asked
+
+- "something like a pirate ship, but for space". Never a ship of the sea.
+- "I just don't want another warship that we've seen a million times."
+- "Can we try combining the blade with the chase?" It runs you down, as fast as you.
+- "Once it deploys its fins, it can glide around facing us? Like a satellite? And when it wants to move fast it closes the fins and launches forward? When it moves side to side facing us, the fins have fire coming out as an adjustment (like the jet streams we have coming out of our ship as a balance)."
+- "Make the fins on the outside do something?" They are how it moves.
+- "For the video, include how it attacks. We want it to include all the different kinds of attacks we can see from all the navies."
+- "Arrive with the rest of the rogues. Or stay on the edges."
+- It gets away hurt and comes back later with scars. No ram, no stealing, nothing cheesy.
+
+## 2. The ship
+
+- 360 long, 114 by 103 shut; 262 by 205 with its fins out. The Vigil and the Bombard are its size. You are about 12.
+- **The skin:** a hollow red sheath over the front half. It slides back 108 along the hull and slams against the engines.
+- **The neck:** what the skin leaves bare. Six stolen guns stand round it, two of each navy. No armour.
+- **The fins:** three, in a Y, one arm down. They are the skin's rear edge, folded out. The Y stays upright. It never spins: it banks 11 degrees at the most while it is whole.
+- **The engines:** three, each off another ship. Bare behind, always.
+- **To finish on the approved model:** the two Bloom peaks at the mouth of the skin (section 4, 8), and 15,000 to 18,000 triangles (the rough one is 26,000; the finished Vigil is 17,900).
+
+## 3. How it flies
+
+Two states. You can tell them apart from far off.
+
+| | Open, it glides | Shut, it runs |
+|---|---|---|
+| Speed | slides at 38 to 66 | 150, your boost; 122 badly hurt |
+| Where | about 430 from you; it shuts under 235 or over 720 | straight ahead, passing at least 110 wide of you |
+| Turning | nose 0.62 a second (rad), on you | 0.2 a second: hardly |
+| Pushed by | one fin's jet 32 a second squared; engines at most 12 | engines 95 a second squared |
+| For how long | 11 to 18 s, then it runs of its own accord | up to 5.5 s |
+| Guns | all | none but the charge |
+| Soft | the neck | the engines, from behind |
+
+- **A slide.** A fin glows for 0.55 s, then its jet fires along the fin and pushes the ship the other way. Two fins together push any way between them, so three can push any way across. It fires to start a slide, coasts, and fires to stop it. A watchful pilot reads the lit fin: it will go the other way.
+- **Never a ring.** It takes a new way every 3 to 6 s, up and down as well as across, and turns back before it is over or under you.
+- **What holds it round you** is its main engines, low: they point at you, as weight does for a satellite.
+- **It shuts** in 1.1 s, comes round to where it will go, waits a beat of 0.35 s, and launches. It opens in 2.2 s: the fins lean ahead and burn hard to brake, its prow swings on to you, and it glides again.
+- **The slugs are gone.** *(Ruling)* The fins threw glowing slugs in sheet 4. A fin that both pushes and shoots says two things with one light. The jets hurt nobody.
+- **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
+
+## 4. What it fires
+
+Each keeps its old owner's colour and shape. Each has its own warning and its own way out. No shot is wider than its muzzle. Lines and lanes lie still before anything comes down them.
+
+| | From | Warning | What comes | The way out | Harm before the sector's scale |
+|---|---|---|---|---|---|
+| 1 | Compact: the burning light, two lamps | a thin blue line from each side of the neck follows you 1.6 s, then lies still 0.65 s | both burn for 0.55 s; the lines cross where you were | go any way once they lie still | 6 a lamp |
+| 2 | Compact: a lamp on your missiles | a thin line to the missile, 0.4 s | burns that one | send two: it burns one every 3 s, and a lamp on a missile is not on you | none |
+| 3 | Hegemony: the great shot | an amber lane from the muzzle follows 1.9 s, lies still 0.9 s | one shell the length of the lane | leave the lane | 45 |
+| 4 | Hegemony: the volley | four lanes laid at once, still from the first, 1.5 s | a shell down each, 0.17 s apart | fly between them: you are never in one as they light | 22 a shell |
+| 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 30 each |
+| 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | a small turn out of the row's plane | 8 a thorn |
+| 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | keep moving across it | 2 a blob |
+| 8 | Bloom: the charge | two peaks light as the skin shuts, 1.45 s | two beams meet 360 ahead of it; it comes behind them | break aside once; it hardly turns | 12 each 0.7 s in the beams |
+| 9 | Its own: all three at once | the warnings of 1, 4 and 6, begun within half a second | the lines hold the middle, the lanes shut one side, the thorns come flat | up or down, or the side with no lanes | as above |
+
+- **The charge is no ram.** It comes straight at you till 360 off, then bears off. What its beams meet at reaches you if you stay. Its hull goes by at least 60 wide of you, and does no more harm than any hull you fly into.
+- **2 never makes missiles useless.** One lamp, one missile, one every 3 s, and only one fired at it. Shoot both lamps off and it is over.
+- **When.** By hull left:
+
+| Hull left | It uses | Rest between them |
+|---|---|---|
+| All to two thirds | 7 always; 1, 4, 6 in turn | 5 s |
+| Two thirds to a third | and two of 2, 3, 5, 8, by seed | 4 s |
+| Under a third | and all of them, with 9 once each time it opens | 4 s, and 6 s after 9 |
+
+- **By sector.** Its first comes at sector 7 with 1, 4, 6, 7 and 8. The great shot and the rockets join from sector 9, the three at once from 11.
+- **Never more than two at once** but in 9, and never two that shut the same way out. A run is a rest too: it fires nothing shut but the charge, and it charges one run in three.
+- **A gun off takes its attacks with it.** One lamp off: one line. Both Hegemony guns off: no 3, 4 or 5. Both Bloom guns off: no 6 or 7. The peaks are parts of their own: one off, one beam and no meeting point. 9 needs one gun of each navy.
+- **What fits less well** *(Proposal)*. The great rockets come out of a stolen gun's two barrels here: nothing on the ship is a rocket rail, and one would be a seventh thing on the neck. They are no wider than the barrel, so they are smaller than the Hegemony's own. The thorns leave one gun and spread before they close, where the Crescent throws them from a whole horn: the row reads, though later than hers.
+
+## 5. How you beat it
+
+- **Shoot the neck** while it is open: hits there count one and a half times. It is thin, and its prow is on you, so from ahead you see little of it. Go round it: it turns to follow at 0.62 a second, and close in you can go faster.
+- **Shoot a fin off** and that push is gone. It cannot start one way, or cannot stop. It leans over, up to 52 degrees, to bring another fin round. It glides two thirds as long. Two gone, a third as long: it must run oftener.
+- **Shoot a gun off:** section 4.
+- **Shut,** its skin takes 0.6 of each hit. Its engines are bare behind, one and a half times. As it leaves it must go by you: its nose is on you and it hardly turns.
+- **Get close.** It cannot back away. Under 235 it must shut and go.
+- **Any order.** Fins, guns, neck or engines first, or nothing but the hull: each wins, none is needed.
+
+| You bring | What it is good for here |
+|---|---|
+| Pulse, carbine, cannon | the neck as it slides; a fin at rest |
+| Beam, lance, rail | the engines as it runs away in a straight line |
+| Missiles | two at a time; or while its lamps are on you |
+| Flak and bursts | both rockets; three guns at once when you are close |
+| Mines | dropped as it shuts: it runs in a straight line |
+| A slow ship | stay in the middle and let it circle; its shots are aimed at where you were |
+| A weak hand | it rests 4 to 6 s between attacks, and every line lies still before it burns |
+
+## 6. Who it fights
+
+- **Everyone.** It is the third side. It shoots at both navies and at the Bloom, and they shoot at it.
+- **One target at a time**, by the bosses' shared rule (`src/sim/bossquarry.js`): whoever hurts it, or whoever is near, you a little oftener. A quarter of its great attacks go for a squadmate. The line, the lane or the row shows who is meant.
+- **The spit** goes for whoever is nearest.
+- **Sitting out does not pay.** Far off and doing nothing, you are the one it runs to: it closes on whoever has not been shot at for longest.
+- **Its own rogues** never stand in its lanes: they leave them as they light.
+
+## 7. How it comes
+
+Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/run.js`, `RAID_FROM`), which jumps in at the end of a sector's middle wave. Never in a fleet battle, an attack on a planet or on Cairn, and not in rogue space, whose boss is the prison barge.
+
+- **From sector 7** *(Proposal)*. A raid there is led by it one time in four, one in three in open space. It takes the place of most of the raid's ships, as a Reaver does. A sector has a Reaver or it, never both.
+- **Half and half by seed** *(Owner: "Arrive with the rest of the rogues. Or stay on the edges")*:
+  - **With the raid.** It comes in shut, at a run, from where they jump in, and opens near the fight.
+  - **On the edge.** It is there from the start of the sector: shut, dark, engines cold, far out, behind what there is to be behind. It wakes when both sides are worn, then goes for the weakest big ship of either side. You can find it early. Within 500 of it, or with a hit on it, it wakes, and its first run is slower by a third.
+- It is loaded with the sector, so nothing is seen to appear. A dark one is drawn whole at any distance.
+- **How often:** about one run in three that gets to sector 12. Once a run, and its return.
+- Its coming is a line in the comms. Nothing of it is in the middle of the screen.
+
+## 8. Running away, and coming back
+
+- **At a quarter of its hull** it stops what it does, shuts, and leaves for good: 122 fast, smoking. It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed.
+- **To stop it:** finish the quarter it has left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
+- **If it leaves,** its parts that you broke are paid, its hull is not.
+- **It comes back** two to four sectors later in the same run, once, with the next raid or on the edge of a sector that has none. The run keeps `{ hull, fins, guns, engines, peaks }`.
+  - What you shot off is still off. Rough plates cover the holes. Its scars are where your shots were.
+  - Its hull is back to 0.7. It leaves again at a quarter only if it got away clean the first time; the second time it stays.
+  - It goes for you first, and says so in the comms.
+- If the run ends before that, it is forgotten.
+
+## 9. Pay and sounds
+
+- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's: 40 a gun, 50 a fin, 30 a peak, the rest for the ship. The rogues' bounty on top for the ship itself, once.
+- **Sounds:** all from the library. A fin's jet: a short hard puff. The skin home: a clang (`cageShuts`). The launch: `jetLeap`. Each attack: its old owner's own sound, so you know it with your eyes elsewhere.
+
+## 10. What holds it fair
+
+Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a rival of its own (`--rival rogue`).
+
+| | Weak | Average | Good |
+|---|---|---|---|
+| Sector 7 to 12, its raid wave won, no wing | 45 to 65 in the hundred | 80 to 95 | 95 and over |
+| It is broken before it leaves | 15 to 30 | 40 to 60 | 70 to 85 |
+| Seconds from its coming to its end | | 50 to 90 | |
+
+- No loadout under two thirds of the best one's rate at breaking it. Missiles alone within that.
+- Sitting far off with a squadron: won less often than fighting.
+- No fin needs to go for a win; with one off it lands fewer hits.
+- **Cost of the band tests:** 3 hands, 3 sectors, 24 seeds, then 8 loadouts for the average hand: some 400 fights at 6 to 8 s each, about 50 minutes of GitHub's machines. Not more than an hour.
+- Its flying has its own tests: `tests/roguecruiserflight.test.js`, a second.
+
+## 11. What it may cost
+
+- 15,000 to 18,000 triangles near, 4,000 far off, two draws, and one instanced draw for its jets and shots.
+- The frame with a raid, your squadron and all its attacks: under 7 ms on High (M2 Pro). The budget is 12.
+- Its flying allocates nothing a step but where it takes a new run.
+
+## 12. The PRs, small, in order
+
+1. **The model.** The sheath finished: triangles, the hollow skin, fins that come off, the peaks, scars and plates. No sim.
+2. **Its flying in the sim**, from `flight.js`, behind a debug key: the two states, the fins and their jets, parts that take harm, one fin or engine off. No guns.
+3. **Compact and Bloom:** 1, 2, 6, 7.
+4. **Hegemony and the charge:** 3, 4, 5, 8. Then 9, the order and the rests.
+5. **How it comes:** the raid and the edge, who it goes for, the comms, pay. The bands.
+6. **Running away and coming back.** The run remembers it.
+7. **Its page, its sounds, the last film.**
+
+## 13. Open with the owner
+
+1. **All eight, or fewer?** Our pick: all of them, but four kinds at first and two more by seed after that, so that a fight teaches six and the next one others.
+2. **The great rockets out of a stolen gun?** Our pick: yes, small. The other way is to leave them out; they fit it least.
+3. **Does it come back in the same run only, or in your next one?** Our pick: the same run. A run should not begin with a debt.
+4. **Does it hail you?** Our pick: one short line as it comes back, and none before.
+5. **From sector 7?** Our pick: yes. Reavers begin at 8, the navies' cruisers at 4.
+6. **The jets' colour:** hot orange with a blue-white heart in the clip. Your own ship's are all blue-white. Our pick: as in the clip.

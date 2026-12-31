@@ -59,3 +59,12 @@ blocks, each shut and open, and looked at in black beside the navies' cruisers, 
 - `node tests/tools/modelcheck.mjs --from docs/mockups/rogue-cruiser/guns.js`: K is clean; H is told that skin and hull cut into each other, for the
   skin is a solid block here and the neck runs through its front. A finished one has a hollow skin.
 - `guns-fins.js` has the fin both share: hottest at its root, dark once `spent`.
+
+## H picked, and how it flies
+
+The owner picked H, the sheath (30 December 2026). Design: `docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md`.
+
+- `flight.js`: how it flies, plain maths, seeded; `npm run t -- tests/roguecruiserflight.test.js`.
+- `flown.js`: the rough model as the flight has it, each fin its own piece that heats, leans and comes off, and its jets.
+- `npm run film -- rogue-cruiser <out> --sound --mb 12`: the clip, its flying and every attack, 60 s (`scripts/film/scenes/rogue-cruiser.mjs`).
+- The skin is hollow now, and the neck's rails and rings pass inside its mouth.
