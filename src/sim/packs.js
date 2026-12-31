@@ -324,7 +324,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
         b.climbs = 0;
         b.ship.flight.velocity.set(0, 0, 0); // (it stands where it was, and has not just been set down)
         if (bulwark) Object.assign(b, { counts: squad ? Math.round(counts / share) : counts, yaw: bulwark.yaw ?? Math.atan2(pack.lane.points[p.i].x - pack.lane.points[p.i + 1].x, pack.lane.points[p.i].z - pack.lane.points[p.i + 1].z), full: Math.min(1, (bulwark.full ?? 1) + went / RACKS_OF.fills), wait: Math.max(0, (bulwark.wait ?? 0) - went), far: pack.far + az, i: p.i });
-        if (skyguard) { b.counts = squad ? Math.round(counts / share) : counts; skyguards.again(b, skyguard, went, at); }
+        if (skyguard) { b.counts = squad ? Math.round(counts / share) : counts; skyguards.again(b, skyguard, went, at, all.length === 1); }
         if (digger) { b.counts = squad ? Math.round(counts / share) : counts; diggers.again(b, digger.phase ? digger : null, went, at); }
         if (bulwark) for (const m of marks) if (bulwark.passed?.includes(m.at)) b.passed.add(m.e); // (given up before, and still is; `marks` names only guns by `at`)
         if (bulwark || skyguard) { solid.push(b); ways.step(); } // (its soldiers' places are off it)

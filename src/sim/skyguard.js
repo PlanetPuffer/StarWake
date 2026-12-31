@@ -99,10 +99,10 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     const at = along(b.pack.way, b.pack.far, 0);
     return hypot2(at.x - x, at.z - z);
   }
-  /** How far along its lane it may go. */
-  function upTo(b) {
+  /** How far along its lane it may go; `alone`: the rest of its pack is dead. */
+  function upTo(b, alone = !lives(b)) {
     const pack = b.pack, lane = pack.lane, went = lane.went;
-    return (lives(b) ? laidOf(pack) : whole(pack) ? went[lane.breach] - HALTS : went[went.length - 1]) - SKYGUARD.tail;
+    return (!alone ? laidOf(pack) : whole(pack) ? went[lane.breach] - HALTS : went[went.length - 1]) - SKYGUARD.tail;
   }
   /** Whether it has rolled in far enough, or long enough, to look for a place: what its pack is for is the section of wall that stands in its way, or else where its lane ends. */
   function cameIn(b) {
@@ -242,14 +242,14 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     dies(b) { b.body.front = b.body.nose = SKYGUARD.fallen; tells(b, 'dies'); },
     /** How it stands, for the record of an attack fought above as well. */
     kept: ({ phase, t, age, far, yaw, leg, at, spot, on, ship }) => ({ phase, t, age, far, yaw, leg, turned: at, on, aim: { ...ship.skyguard.aim }, spot: { ...spot } }),
-    /** `b` as `from` left it (nothing of it: it was still in its pod) `went` s ago; `stayed`: where it was, or null (it was not out yet). On its lane it has gone on with its pack; off it, it is where it was. */
-    again(b, { turned, aim, ...from }, went, stayed) {
+    /** `b` as `from` left it (nothing of it: it was still in its pod) `went` s ago; `stayed`: where it was, or null (it was not out yet); `alone`: as in `upTo` (its pack is not all back yet). On its lane it has gone on with its pack, from where it came down; off it, it is where it was. */
+    again(b, { turned, aim, ...from }, went, stayed, alone) {
       const { ship, pack } = b, { flight: f, skyguard: g } = ship;
       if (from.phase) {
         Object.assign(b, from, { at: turned, t: from.t + went, age: from.age + went, spot: { ...from.spot, again: 0 }, seen: sim.time });
         Object.assign(g.aim, aim);
-        if (b.leg === 'lane') b.far = Math.max(from.far, Math.min(from.far + SKYGUARD.speed * went, laidOf(pack) - SKYGUARD.tail));
-      } else { b.age = went; b.far = Math.max(0, upTo(b)); }
+      } else b.age = went;
+      if (b.leg === 'lane') b.far = Math.max(from.far ?? 0, Math.min((from.far ?? pack.lane.went[pack.start] + SKYGUARD.ahead) + SKYGUARD.speed * went, upTo(b, alone)));
       const { x, z, i, nx, nz } = along(pack.lane, b.far, 0);
       b.i = i;
       if (stayed && b.far - from.far < 1) f.position.set(stayed[0], stayed[1], stayed[2]);

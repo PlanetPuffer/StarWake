@@ -9,6 +9,7 @@ import { BASES, EVERYTHING, baseSim, baseWith, crossed } from './basefightkit.js
 import { SHOT_WAYS, isShot } from './diggerkit.js';
 import { openAt } from '../src/sim/basevehicles.js';
 import { LOST } from '../src/sim/bulwark.js';
+import { onto } from '../src/sim/packway.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { BOLT_RADIUS } from '../src/sim/world.js';
 import { SKYGUARD, SKYGUARD_COMES, createSkyguards } from '../src/sim/skyguard.js';
@@ -448,6 +449,26 @@ test('after a while above, a planted one stands where it did, and a rolling one 
     if (phase === 'stands') assert.ok(is.phase === 'stands' && is.p.distanceTo(was.p) < 1 && is.t > was.t + 7.5, `${is.phase}, ${is.p.distanceTo(was.p)} off, ${is.t}`);
     else assert.ok(is.far > was.far + 3 && is.far <= was.far + 8 * SKYGUARD.speed + 1, `${is.far} for ${was.far}`);
   }
+});
+test('one still in its pod when you go up comes back with its pack: behind it, and no farther than it can have rolled', () => {
+  let withPack = 0;
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const sim = guarded({ ...BOTH, seed });
+    for (let i = 0; i < 150 / DT && !sim.baseFight.packs.some((p) => p.guards); i++) fly(sim, DT);
+    assert.deepEqual(guardsOf(sim), [], `seed ${seed}: none is out`);
+    for (const above of [1, 20, 60]) {
+      const up1 = crossed(sim, BOTH);
+      fly(up1, above);
+      const there = crossed(up1, BOTH);
+      fly(there, DT);
+      const b = guardsOf(there)[0];
+      if (!b) continue; // (its pack is not on the ground yet, or it is dead)
+      const { lane, way, far, start } = b.pack, laid = onto(way.went, way.laid, far), said = `seed ${seed}, ${above} s above: at ${b.far} along its lane, its pack at ${laid}`;
+      if (b.pack.bells.some((o) => o !== b && o.ship.alive)) { withPack++; assert.ok(b.far <= Math.max(0, laid - SKYGUARD.tail) + 1e-6, said); } // (with all of them dead above, it goes on alone)
+      assert.ok(b.far <= lane.went[start] + SKYGUARD.ahead + SKYGUARD.speed * (above + 2), said);
+    }
+  }
+  assert.ok(withPack >= 10, `${withPack} came back with their pack`);
 });
 test('the same seed with the same crossings is the same fight, and what the record keeps of one does not grow', () => {
   const run = () => {
