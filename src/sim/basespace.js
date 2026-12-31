@@ -269,12 +269,12 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     dark++;
   }
   /** Wave `w` is told of: whether any pod is to come in it. Of its ship's, while that is there or to come, with one that is owed to no wave. */
-  function podsIn(w) {
+  function tells(w) {
     const offShip = sent.ship.includes(w), there = !offShip || cruiserLeft();
     return both ? tellsOf(both, w, there ? podsFit(both, list[w], offShip, cruiser ? pods.free : undefined) : 0, offShip).length > 0 : there && (!offShip || cruiserDue() || pods.left > pods.owed);
   }
   const waves = createWaves(list, both ? { ...(sent ? podWavesAt : wavesAt)(size), from: both.waves } : { first: withShip ? 0 : FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
-    send: pods ? (_lot, w) => sendPod(w) : send, told(w) { if (!pods || podsIn(w)) emit({ type: 'waveNext', n: w + 1, from: null, ...(pods && { pods: true }) }); },
+    send: pods ? (_lot, w) => sendPod(w) : send, told(w) { if (!pods || tells(w)) emit({ type: 'waveNext', n: w + 1, from: null, ...(pods && { pods: true }) }); },
   });
   const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, together, room, ups: both ? undefined : ups, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up, sat: () => (sat?.whole && sat.seared === 0 ? sat.body : null), borne: withShip ? () => cruiser?.pack.born ?? [] : undefined }), { fliers } = raiders;
   /** Whether any of the force is left or to come: a dropship with its load, or the cruiser. */
