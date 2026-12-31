@@ -43,7 +43,8 @@ const ROUND = 330; // with nobody to fight they circle the town this far out
 
 /** The two who do not fight: one hangs where they came in and is shot at; `away`, out of all reach and hurt by nothing: what the base does alone. */
 export const SITTERS = Object.freeze(['idle', 'away']);
-export const HANDS = Object.freeze({ ...DUEL_HANDS, shipward: Object.freeze({ ...DUEL_HANDS.average, only: true }) }); // (shipward: in space, an average hand that shoots at nothing but their cruiser from the moment it is there till it is broken)
+export const HANDS = Object.freeze({ ...DUEL_HANDS, shipward: Object.freeze({ ...DUEL_HANDS.average, only: true }),
+  podward: Object.freeze({ ...DUEL_HANDS.average, goes: 'shellpod' }), bellward: Object.freeze({ ...DUEL_HANDS.average, goes: 'bell' }), gunsonly: Object.freeze({ ...DUEL_HANDS.average, missiles: false }) }); // (shipward: in space, an average hand that shoots at nothing but their cruiser from the moment it is there till it is broken; on the ground against the Bloom, average hands that shoot at nothing but its pods, or its soldiers, or fire no missile)
 
 /** Whether `e` is a vehicle at the end of its way, by the tower. */
 const atTower = (sim, e) => sim.baseFight.vehicles.some((v) => v.ship === e && (v.pack ? v.pack.there : !v.lane.points[v.next]));
@@ -53,7 +54,7 @@ const atTower = (sim, e) => sim.baseFight.vehicles.some((v) => v.ship === e && (
  * Its shield down, it jinks off whoever hits it; it dodges nothing else. `stays`: it goes for nobody past STAYS, and never hunts at the landing grounds.
  * `guards`: it goes for the raiders of an outpost first; `takes`: it fetches the full shields of the outposts.
  */
-export function defender({ wander, lag, cone, reach }, seed, stays = false, { guards = false, takes = false } = {}) {
+export function defender({ wander, lag, cone, reach, goes = null, missiles = true }, seed, stays = false, { guards = false, takes = false } = {}) {
   const rng = createRng(seed).fork('base hands'), phase = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
   const want = new Vector3(), aim = new Vector3(), rel = new Vector3(), side = new Vector3(), nose = new Vector3(), out = new Vector3(), clean = new Vector3();
   const square = new Vector3();
@@ -64,7 +65,7 @@ export function defender({ wander, lag, cone, reach }, seed, stays = false, { gu
     const worth = (e) => dist(e) * (e.role === 'marker' ? WANT.marker : guards && e.raid?.far ? GUARDS : landings.some((k) => k.ship === e) ? (landings.some((k) => k.ship === e && !k.out) ? WANT.loaded : WANT.dropship) : !fliers.includes(e) ? (atTower(sim, e) ? WANT.tower : WANT.vehicle) : dist(e) < NEAR ? WANT.near : WANT.flier);
     const near = (e) => !stays || Math.hypot(e.flight.position.x, e.flight.position.z) < STAYS;
     if (foe && (!foe.alive || !targetable(foe) || !near(foe))) [foe, away] = [null, 0];
-    if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && near(e) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
+    if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && near(e) && (!goes || e.role === goes) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
     const ridden = sim.enemies.some((e) => e.alive && e.latch?.host === p);
     let d = Infinity, low = false;
     if (foe) {
@@ -119,7 +120,7 @@ export function defender({ wander, lag, cone, reach }, seed, stays = false, { gu
     started = true;
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
     const off = forwardOf(f.quaternion, nose).angleTo(clean), s = p.secondaries[p.selected], on = foe && !away && jink <= 0 && d < reach;
-    return controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && jink <= 0 && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: ridden || jink > 0 || fetch !== null || (foe !== null && d > 700), fire: Boolean(on && off < cone * DEG), secondary: Boolean(on && s?.phase !== 'locked') });
+    return controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && jink <= 0 && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: ridden || jink > 0 || fetch !== null || (foe !== null && d > 700), fire: Boolean(on && off < cone * DEG), secondary: Boolean(on && missiles && s?.phase !== 'locked') });
   };
 }
 
