@@ -713,7 +713,9 @@ function route(ev, cleared, arrivals) {
     case 'satCalls': audio.siren(heard(ev.pos, FULL)); break; // …and it calls
     case 'satSilenced': case 'satPart': audio.explosion(4, heard(ev.pos, FULL)); break;
     case 'sheath': hearSheath.told(ev, sim.time); break; // the rogues' cruiser (sim/roguecruiser.js)
-    case 'cruiserDown': if (ev.design === 'crescent' || ev.design === 'sheath' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
+    case 'lampBurn': hearSheath.burns(ev); break; // its lamp burning a missile; a navy's cruiser's is silent
+    case 'cruiserDown': if (ev.design === 'sheath') audio.cut(ev.id); // what it was warning of dies with it
+      if (ev.design === 'crescent' || ev.design === 'sheath' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
     case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
     case 'cruiserAbove': // their cruiser over your base (sim/cruiserabove.js): it comes, its marker, its gun, the shot that lands; the marker shot down is heard as its kill
       if (ev.what === 'comes') audio.arrival('capital', sim.baseFight.by, heard(ev.pos, FULL));

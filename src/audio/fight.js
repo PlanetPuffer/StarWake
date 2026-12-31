@@ -79,6 +79,11 @@ export function killed(k, t, out, last = false) {
   if (last) k.tone('triangle', 440, 440, t + 0.18, 0.5, 0.1, out);
 }
 
+/** One wet swallow of acid, from `f` Hz down, `long` s, `loud` beside the Ovarch's own. */
+export function swallow(k, t, out, f, long, loud = 1) {
+  k.tone('sine', f, f * 0.35, t, long, 0.16 * loud, out);
+  k.burst(t, long, 0.07 * loud, 'lowpass', f * 6, f * 1.5, out);
+}
 /** A big attack is coming, `seconds` from now: a low growl that climbs, and stops dead as it lands. */
 export function growl(k, t, out, seconds = 1.4) {
   k.buzz('sawtooth', 82, 196, 1.5, 0.9, t, seconds, 0.11, out, { a: seconds * 0.8 });
