@@ -11,7 +11,7 @@ import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICL
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
-import { growthPlan, overgrow } from '../gen/fusion.js';
+import { capture, growthPlan, overgrow } from '../gen/fusion.js';
 import { fuse, fusionStats } from './fusion.js';
 import { HUSK_OVER, HUSK_SHARE, HUSK_SIZE, WAKE_CAP, WAKE_HULL, WAKE_SCORE, WAKE_TIME, wakeAs, wakesIn } from './wake.js';
 import { createErratic, erraticControls } from './erratic.js';
@@ -5701,8 +5701,8 @@ export function createSim({
    * bounty rings (ROGUE_RINGS: a plain rogue's unless given; a side-unique rogue its own, a Reaver's three), but a
    * fenced one none: it carries no bounty (see destroy). A Reaver's stolen turret starts on one of the playable sides'
    * kinds, drawn from its look. With a `host` side it is a fusion (see fusion.js), the Bloom's: its host's build
-   * overgrown, flesh over its hull, flying erratically from its own stream. A woken wreck (see rise) gives its own hull
-   * (`body`, overgrown again) and paint (`paint`; null: its host's build's, from its look). One `aside` is in no list yet: it is seen, and is nobody's enemy (roguegangs.js).
+   * captured (gen/fusion.js), flesh over its hull, flying erratically from its own stream. A woken wreck (see rise) gives its own hull
+   * (`body`, captured again) and paint (`paint`, worn by one that is overgrown; null: its host's build's, from its look). One `aside` is in no list yet: it is seen, and is nobody's enemy (roguegangs.js).
    */
   function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null, draws = rng, grow = 1, radius = null, aside = false } = {}) {
     const side = host ? 'bloom' : sideOfRole(role, given);
@@ -5717,8 +5717,8 @@ export function createSim({
     const built = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const build = host ?? side;
     const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings, radius }) : planShip(looks, role, radius, null, grow, form?.fit));
-    const shipPlan = host ? overgrow(sidePlan, createRng(look).fork('overgrowth')) : sidePlan;
-    const palette = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role));
+    const paints = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role));
+    const { plan: shipPlan, palette } = host ? capture(sidePlan, paints, look) : { plan: sidePlan, palette: paints };
     if (stats.disguised) palette.rock = plan.material;
     const dmg = createDamageable({
       hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate, flesh: (stats.flesh ?? 0) * tough, fleshRate: (stats.fleshRate ?? 0) * tough,
@@ -10657,7 +10657,7 @@ export function createSim({
   /**
    * The takeover is for good: rider `e` is consumed (gone, unscored) and `host` is a fusion of the side it was taken
    * from (see fusion.js): its flesh grown over its hull and shield (fuse), flying erratically from its own stream, its
-   * look overgrown and built again (`refit`). A fused wingman is lost to you (see the HUD) and pays as a fusion; a
+   * look the Bloom's (gen/fusion.js) and built again (`refit`). A fused wingman is lost to you (see the HUD) and pays as a fusion; a
    * squadron mate so lost is downed (burned: the ship lost whole, the bank's survival roll says whether they got out)
    * and flies as their pilot no more.
    */
@@ -10673,7 +10673,7 @@ export function createSim({
     host.taken = null;
     fuse(host.dmg);
     host.erratic = createErratic(createRng(host.look).fork(`erratic ${host.id}`));
-    host.plan = overgrow(host.plan, createRng(host.look).fork('overgrowth'));
+    Object.assign(host, capture(host.plan, host.palette, host.look));
     e.latch = null;
     e.alive = false;
     emit({ type: 'riderFuse', id: e.id, host: host.id, callsign: host.callsign ?? null, name: host.mate ? fullName(host.mate) : null });

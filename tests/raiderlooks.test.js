@@ -11,7 +11,8 @@ import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planLander, planShip } from '../src/gen/shipplan.js';
 import { RAIDER_SIDES, planSideShip } from '../src/gen/sidekits.js';
 import { pickSidePalette } from '../src/gen/sidepaints.js';
-import { overgrow } from '../src/gen/fusion.js';
+import { capture, lossesFor } from '../src/gen/fusion.js';
+import { lossesOf } from '../src/gen/shipkit/captured.js';
 import { BLOOM_PAINT, DROPSHIP_PAINTS, oldGuardPalette, pickPalette, wornPalette } from '../src/gen/palettes.js';
 import { CARRIED, RAIDER_ROLES, buildersFor, layoutsOf } from '../src/gen/shipkit/raiders.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
@@ -88,19 +89,27 @@ test('each is two draws, or one with no engines, inside its triangles, near and 
   }
 });
 
-test('the Bloom grows over every one of them, but the parts they carry: a few lumps, on parts that stand still, and none of them nowhere', () => {
-  for (const { role, side, alt, name } of every()) if (!PARTS.includes(role)) for (const fine of [true, false]) {
-    const bare = get(raiderSpec(role, side, { alt }), fine), grown = get(raiderSpec(role, side, { alt, growth: true }), fine);
-    const more = triangles(grown) - triangles(bare);
-    assert.ok(more > 200 && more <= (fine ? 2100 : 600), `${name}: ${more} more`);
-    assert.ok(grown.geometry.attributes.position.array.every(Number.isFinite), name);
+test('what the Bloom captures is its builder’s hull still: one part lost and grown again that nothing stands on, no more than 1.3 of its triangles near or far, its guns where they were', () => {
+  for (const { role, side, alt, name } of every()) {
+    const losses = RAIDER_SIDES.includes(side) && lossesFor(role, side, alt);
+    if (!losses) continue;
+    const free = lossesOf({ role, side, alt });
+    for (const captured of losses) {
+      assert.ok(captured === 'none' ? free.length === 0 : free.includes(captured), `${name}: ${captured} of ${free}`);
+      for (const fine of [true, false]) {
+        const bare = get(raiderSpec(role, side, { alt }), fine), taken = get(raiderSpec(role, side, { alt, captured }), fine), share = triangles(taken) / triangles(bare);
+        assert.ok(share <= 1.3, `${name} ${captured} ${fine ? 'near' : 'far'}: ${share.toFixed(2)}`);
+        assert.ok(taken.geometry.attributes.position.array.every(Number.isFinite), name);
+        assert.deepEqual(taken.guns, bare.guns, name);
+      }
+    }
   }
 });
 
-test('it stays inside its sphere, grown over and all, however its parts stand', () => {
+test('it stays inside its sphere, captured and all, however its parts stand', () => {
   const rng = createRng(5), v = new THREE.Vector3();
-  for (const { role, side, alt, name } of every()) {
-    const built = get(raiderSpec(role, side, { alt, growth: !PARTS.includes(role) }), true), { position, part } = built.geometry.attributes, moves = createMoves(built.parts);
+  for (const { role, side, alt, name } of every()) for (const captured of [null, ...lossesFor(role, side, alt) ?? []]) {
+    const built = get(raiderSpec(role, side, { alt, captured }), true), { position, part } = built.geometry.attributes, moves = createMoves(built.parts);
     let reach = 0;
     for (let n = 0; n < 14; n++) {
       const turrets = Array.from({ length: 4 }, () => ({ yaw: rng.range(-3, 3), pitch: rng.range(-0.1, 1.2), kick: rng.range(0, 1), load: 0 }));
@@ -265,7 +274,7 @@ test('the raiders a sector brings are built before they come: near and far, a gu
   for (let i = 0, read = actors.read('high'); i < 5000 && !read.next().done; i++);
   assert.equal(pending(), 0);
   for (const [name, spec] of Object.entries({
-    gunboat: raiderSpec('gunboat', 'rogue'), 'gunboat abreast': raiderSpec('gunboat', 'rogue', { alt: true }), 'a fusion’s host': raiderSpec('dart', 'compact', { growth: true }),
+    gunboat: raiderSpec('gunboat', 'rogue'), 'gunboat abreast': raiderSpec('gunboat', 'rogue', { alt: true }), 'a fusion’s host': raiderSpec('dart', 'compact', { captured: 'back' }),
     'the holder’s': raiderSpec('rammer', 'hegemony'), 'an escort’s attackers': raiderSpec('minelayer', 'rogue'),
     'a buzzsaw': raiderSpec('buzzsaw', 'hegemony'), 'its saw on edge': raiderSpec('buzzsaw', 'hegemony', { alt: true }), 'its saw': raiderSpec('buzzblade', 'hegemony'), 'a Reaver': raiderSpec('reaver', 'rogue'), 'the plates it will bolt on': raiderSpec('scrap', 'rogue', { alt: true }),
   })) for (const fine of [true, false]) assert.ok(peek(spec, fine), `${name}: not built ${fine ? 'near' : 'far'}`);
@@ -394,7 +403,9 @@ test('only what draws it is new: every raider’s plan is a kit ship’s, and a 
   for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) assert.ok(isKitPlan(planOf(role, side)), role);
   for (const role of ['leech', 'jelly', 'carrier', 'relay', 'turret', 'vent']) assert.equal(isKitPlan(planShip(createRng(1), role)), false, role);
   const plan = planOf('gunboat', 'compact', 2);
-  assert.equal(specOf(overgrow(plan, createRng(1))).growth, true);
+  const { plan: taken, palette } = capture(plan, paletteOf(1, 'compact', 'gunboat'), 1);
+  assert.equal(specOf(taken).captured, 'back');
+  assert.equal(raiderLook(taken, palette, 'gunboat').paints.lamp.getHex(), BLOOM_PAINT.lamp, 'its light the Bloom’s');
   const ally = shipOf(planOf('dart', 'compact'), wornPalette(createRng(1), 'compact', true));
   assert.ok(ally.userData.kit, 'a wing you call flies the same ship, in your colours');
 });

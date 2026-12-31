@@ -1,55 +1,57 @@
 // A navy's (or a rogue's) ship once the Bloom has it (the creature expansion, §1; sim/fusion.js): its builder's own drawing whole, in the Bloom's bone, plum and
 // acid, a few hard shell plates laid along it with light in their seams, and one part of it, its right wing, its nose or its back, gone and grown again as the
 // Bloom's own flyers are. All of it is fitted to the hull as it is drawn (`survey`), so every role of every builder has it. One material a hull, as any raider.
-import { BLOOM_PAINT } from '../palettes.js';
 import { createKit } from './kit.js';
 import { drawRaider } from './raiders.js';
 import { BONE, DARK, IVORY, LIGHT, PLUM, hash, mix, shellwork } from './shellparts.js';
 
-const { sin, cos, min, max, abs } = Math, DEG = Math.PI / 180, ACID = BLOOM_PAINT.fire;
+const { sin, cos, min, max, abs } = Math, DEG = Math.PI / 180;
 const add = (a, b, q = 1) => a.map((v, i) => v + b[i] * q), list = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 
 // ---------- paint ----------
 // The hull's bone is a little duller than the shell that grew on it: both are paints of the one material.
 const OLD = { body: 'primer', patch: 'iron', accent: 'mark', dark: 'dark', glass: 'glass' };
-/** Its paints, by slot. */
-export const CAPTURED_PAINTS = { ...BLOOM_PAINT, body: 0xd0c6ab, patch: 0xe0d8c2, accent: 0x6b2c50, vein: ACID, fire: 0xb4f04a, lamp: ACID, glass: 0x1b1220, soot: 0x0c080e, primer: 0xb5ab92, iron: 0x978c75, mark: 0x6b2c50 };
-
 // ---------- the hull it lies on ----------
 const hulls = new Map();
-/** `spec`'s hull as it is laid on: `reach`, its box `lo` to `hi`, `section(axis, at, within)`, how wide its body is (`body`, half) and what stands on it (`held`). */
-function survey(spec) {
+/** `spec`'s hull as it is laid on, a slice at a time: `reach`, its box `lo` to `hi`, `section(axis, at, within)`, how wide its body is (`body`, half), what stands on it or moves (`held`) and how many triangles it is (`count`). */
+function* survey(spec) {
   const id = `${spec.role} ${spec.side} ${spec.alt ?? false}`;
   if (hulls.has(id)) return hulls.get(id);
-  const k = createKit(), made = drawRaider(k, spec), g = k.finish(), p = g.attributes.position.array, part = g.attributes.part.array, faces = [], held = [...(made.mounts ?? [])];
+  const k = createKit(), made = drawRaider(k, spec);
+  yield;
+  const g = yield* k.finishSteps({ shade: false }), p = g.attributes.position.array, part = g.attributes.part.array, held = [...(made.mounts ?? [])], lo = [0, 0, 0], hi = [0, 0, 0];
+  let n = 0;
+  const f = new Float32Array(p.length); // nine numbers a face, of those that do not move
   for (let i = 0; i < part.length; i += 3) {
-    const f = [0, 3, 6].map((o) => [...p.slice(i * 3 + o, i * 3 + o + 3)]);
-    if (k.parts[part[i]]?.name) held.push(f[0]); else faces.push(f);
+    if (k.parts[part[i]]?.name) { held.push([...p.slice(i * 3, i * 3 + 3)]); continue; }
+    for (let j = 0; j < 9; j++) { const x = f[n++] = p[i * 3 + j]; lo[j % 3] = min(lo[j % 3], x); hi[j % 3] = max(hi[j % 3], x); }
   }
+  const count = part.length / 3, faces = f.slice(0, n);
   g.dispose();
-  const all = faces.flat(), lo = [0, 1, 2].map((i) => all.reduce((s, q) => min(s, q[i]), 0)), hi = [0, 1, 2].map((i) => all.reduce((s, q) => max(s, q[i]), 0));
-  /** How far out along `way` from `from` the hull still is; 0 where there is none. */
-  const reach = (from, way) => {
+  yield;
+  /** Where in `faces` those are that cross `at` along `axis`. */
+  const crossing = (axis, at) => { const some = []; for (let o = 0; o < n; o += 9) { const a = faces[o + axis], b = faces[o + 3 + axis], c = faces[o + 6 + axis]; if (min(a, b, c) <= at && max(a, b, c) >= at) some.push(o); } return some; };
+  /** How far out along `way` from `from` the hull still is, of the faces `among`; 0 where there is none. */
+  const reach = (from, way, among) => {
     let far = 0;
-    for (const [a, b, c] of faces) {
-      const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-      const h = [way[1] * f[2] - way[2] * f[1], way[2] * f[0] - way[0] * f[2], way[0] * f[1] - way[1] * f[0]], det = e[0] * h[0] + e[1] * h[1] + e[2] * h[2];
+    for (const o of among) {
+      const ax = faces[o], ay = faces[o + 1], az = faces[o + 2], e0 = faces[o + 3] - ax, e1 = faces[o + 4] - ay, e2 = faces[o + 5] - az, f0 = faces[o + 6] - ax, f1 = faces[o + 7] - ay, f2 = faces[o + 8] - az;
+      const h0 = way[1] * f2 - way[2] * f1, h1 = way[2] * f0 - way[0] * f2, h2 = way[0] * f1 - way[1] * f0, det = e0 * h0 + e1 * h1 + e2 * h2;
       if (abs(det) < 1e-9) continue;
-      const s = [from[0] - a[0], from[1] - a[1], from[2] - a[2]], u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det;
+      const s0 = from[0] - ax, s1 = from[1] - ay, s2 = from[2] - az, u = (s0 * h0 + s1 * h1 + s2 * h2) / det;
       if (u < 0 || u > 1) continue;
-      const q = [s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0]], v = (way[0] * q[0] + way[1] * q[1] + way[2] * q[2]) / det;
-      if (v < 0 || u + v > 1) continue;
-      far = max(far, (f[0] * q[0] + f[1] * q[1] + f[2] * q[2]) / det);
+      const q0 = s1 * e2 - s2 * e1, q1 = s2 * e0 - s0 * e2, q2 = s0 * e1 - s1 * e0, v = (way[0] * q0 + way[1] * q1 + way[2] * q2) / det;
+      if (v >= 0 && u + v <= 1) far = max(far, (f0 * q0 + f1 * q1 + f2 * q2) / det);
     }
     return far;
   };
   /** The box of the hull's section where `axis` is `at`, of its points no further out than `within`: `[lo, hi]`, or null. */
   const section = (axis, at, within = Infinity) => {
     const l = [Infinity, Infinity, Infinity], h = [-Infinity, -Infinity, -Infinity];
-    for (const f of faces) for (let e = 0; e < 3; e++) {
-      const a = f[e], b = f[(e + 1) % 3];
-      if ((a[axis] - at) * (b[axis] - at) > 0 || a[axis] === b[axis]) continue;
-      const q = mix(a, b, (at - a[axis]) / (b[axis] - a[axis]));
+    for (const o of crossing(axis, at)) for (let e = 0; e < 3; e++) {
+      const a = o + 3 * e, b = o + 3 * ((e + 1) % 3), x = faces[a + axis], y = faces[b + axis];
+      if ((x - at) * (y - at) > 0 || x === y) continue;
+      const q = [0, 1, 2].map((i) => mix(faces[a + i], faces[b + i], (at - x) / (y - x)));
       if (abs(q[0]) <= within) for (let i = 0; i < 3; i++) { l[i] = min(l[i], q[i]); h[i] = max(h[i], q[i]); }
     }
     return l[0] === Infinity ? null : [l, h];
@@ -57,21 +59,21 @@ function survey(spec) {
   const high = (x) => { const s = section(0, x); return s ? s[1][1] - s[0][1] : 0; }, whole = high(0.02 * hi[0]);
   let body = 0.15 * hi[0];
   while (body < hi[0] && high(body) > 0.45 * whole) body += 0.04 * hi[0]; // out to where it is a wing, thin beside the body
-  const hull = { reach, section, lo, hi, body: min(body, hi[0]), held, guns: made.guns, engines: k.engines.map((e) => [...e]) };
+  const hull = { reach, crossing, section, lo, hi, body: min(body, hi[0]), held, count };
   hulls.set(id, hull);
   return hull;
 }
-/** A sheet over the hull: `ray(u, v)` its `[from, way]`, felt out once on a grid and eased over the hull's steps, never below them. `least`: how far out it lies where there is no hull. */
-function draped(hull, ray, least = 0) {
-  const n = 8, far = list(n + 1, (j) => list(n + 1, (i) => max(least, hull.reach(...ray(i / n, j / n)))));
+/** A sheet over the hull: `ray(u, v)` its `[from, way]`, all of one `v` in one plane across `axis`, felt out once on a grid and eased over the hull's steps, never below them. `least`: how far out it lies where there is no hull. */
+function draped(hull, axis, ray, least = 0) {
+  const n = 8, far = list(n + 1, (j) => { const row = hull.crossing(axis, ray(0, j / n)[0][axis]); return list(n + 1, (i) => max(least, hull.reach(...ray(i / n, j / n), row))); });
   const near = (f, i, j) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => f[min(n, max(0, j + a))][min(n, max(0, i + b))]));
   const top = far.map((r, j) => r.map((_, i) => max(...near(far, i, j)))), soft = top.map((r, j) => r.map((x, i) => (x + near(top, i, j).reduce((s, y) => s + y, 0) / 9) / 2));
   const at = (u, v) => { const x = min(1, max(0, u)) * n, y = min(1, max(0, v)) * n, i = min(n - 1, Math.floor(x)), j = min(n - 1, Math.floor(y)); return mix(mix(soft[j][i], soft[j][i + 1], x - i), mix(soft[j + 1][i], soft[j + 1][i + 1], x - i), y - j); };
   return (u, v, up) => { const [from, way] = ray(u, v); return add(from, way, at(u, v) + up); };
 }
 /** Round a hull whose middle is [`x`, `y`], from angle `a0` to `a1` (degrees: 0 its right, 90 its top) and `z0` to `z1`; and over a wing, `x0` out to `x1`, over the share `q0` to `q1` of its chord. */
-const round = (hull, [x, y], [a0, a1], [z0, z1], least) => draped(hull, (u, v) => { const a = mix(a0, a1, u) * DEG; return [[x, y, mix(z0, z1, v)], [cos(a), sin(a), 0]]; }, least);
-const over = (hull, [x0, x1], [near, far]) => draped(hull, (u, v) => [[mix(x0, x1, v), -0.6, mix(mix(near[0], far[0], v), mix(near[1], far[1], v), u)], [0, 1, 0]], 0.6);
+const round = (hull, [x, y], [a0, a1], [z0, z1], least) => draped(hull, 2, (u, v) => { const a = mix(a0, a1, u) * DEG; return [[x, y, mix(z0, z1, v)], [cos(a), sin(a), 0]]; }, least);
+const over = (hull, [x0, x1], [near, far]) => draped(hull, 0, (u, v) => [[mix(x0, x1, v), -0.6, mix(mix(near[0], far[0], v), mix(near[1], far[1], v), u)], [0, 1, 0]], 0.6);
 
 // ---------- shell ----------
 /**
@@ -80,15 +82,15 @@ const over = (hull, [x0, x1], [near, far]) => draped(hull, (u, v) => [[mix(x0, x
  */
 function laps(s, S, { n = 3, t, lift = 1.7 * t, base = 1.15 * t, lit = 0.025, plum = [1], salt = 1, nu = 3, nv = 1 } = {}) {
   const facing = (P) => add(P(0.5, 0.5, 1), P(0.5, 0.5, 0), -1);
+  // Far off a plate is one sheet, and what lies under its lip is not seen.
   s.plate((u, v) => S(mix(-lit, 1 + lit, u), mix(0.02, 0.9, v), base * 0.5), { thin: true, nu, nv: 2, out: facing(S), paint: LIGHT });
   for (let i = 0; i < n; i++) {
     const lean = 0.7 * (hash(i, salt) - 0.5), a = i / n, step = 1 / n, last = i === n - 1, side = (k) => 0.05 * hash(i, salt + k);
     const P = (u, w, up = 0) => { const x = 2 * u - 1, tip = 1 - min(1, abs(x - lean) / (1 + abs(lean))) ** 1.5; return S(mix(side(2), 1 - side(3), u), a + step * ((i ? 0.12 : 0) + w * ((last ? 0.72 : 0.78) + (last ? 0.28 : 0.4) * tip)), base + lift * w ** 1.5 + up); };
-    s.plate((u, w) => P(u, w), { t, nu, nv, bevel: 0.07, out: facing(P), paint: (i + salt) % 2 ? BONE : IVORY });
-    if (plum.includes(i)) s.plate((u, w) => P(mix(0.06, 0.94, u), mix(0.6, last ? 1.2 : 1.3, w), -t * 0.7), { thin: true, nu: 3, nv: 1, out: facing(P), paint: PLUM });
+    s.plate((u, w) => P(u, w), { t, nu: s.fine ? nu : 2, nv, bevel: 0.07, thin: !s.fine, out: facing(P), paint: (i + salt) % 2 ? BONE : IVORY });
+    if (s.fine && plum.includes(i)) s.plate((u, w) => P(mix(0.06, 0.94, u), mix(0.6, last ? 1.2 : 1.3, w), -t * 0.7), { thin: true, nu: 3, nv: 1, out: facing(P), paint: PLUM });
   }
 }
-
 
 // ---------- grown again ----------
 /** `draw()` less all of it whose middle `gone(x, y, z)` says is lost, its engines there too. */
@@ -133,10 +135,10 @@ const LOST = {
   back: (h) => { const z1 = mix(h.hi[2], h.lo[2], BACK); return (x, y, z) => z > z1 && abs(x) < 1.05 * h.body; },
 };
 const winged = (h) => h.hi[0] > 1.5 * h.body;
-/** The parts `spec`'s ship can have lost, one of which its seed picks: a wing if it has any, its nose, its back, but none that a turret stands on or that comes off by itself (sim/pieces.js). */
+/** The parts `spec`'s ship could have lost: a wing if it has any, its nose, its back, but none that a turret stands on or that comes off by itself (sim/pieces.js). Which of them it does is said in gen/fusion.js. */
 export function lossesOf(spec) {
-  const h = survey(spec), free = Object.keys(LOST).filter((part) => (part !== 'wing' || winged(h)) && !h.held.some((at) => LOST[part](h)(...at)));
-  return free.length ? free : ['nose'];
+  const h = atOnce(survey(spec));
+  return Object.keys(LOST).filter((part) => (part !== 'wing' || winged(h)) && !h.held.some((at) => LOST[part](h)(...at)));
 }
 
 /** What grows where each part was, `t` thick. */
@@ -157,21 +159,32 @@ const GROW = {
   },
 };
 
-/** `spec` ({ role, side, alt }, as drawRaider's) captured, with its part `lost` (one of lossesOf) grown again, drawn into `k`; `middle` its middle radius. Returns what drawRaider does: its guns' mouths are where they were. */
-export function drawCaptured(k, spec, lost, middle) {
-  const h = survey(spec), gone = LOST[lost](h), t = 0.026 * middle, s = shellwork(k, { size: 0.1 * middle }), L = h.hi[2] - h.lo[2];
+/**
+ * `spec` ({ role, side, alt }, as drawRaider's) captured, with its part `lost` (one of lossesOf, or 'none') grown again, drawn into `k` a slice at a time; `middle` its middle radius.
+ * Returns what drawRaider does: its guns' mouths are where they were.
+ */
+export function* capturedSteps(k, spec, lost, middle) {
+  const h = yield* survey(spec), gone = LOST[lost]?.(h) ?? (() => false), t = 0.026 * middle, s = shellwork(k, { size: 0.1 * middle }), L = h.hi[2] - h.lo[2], small = h.count < SMALL;
   let made;
   cut(k, gone, () => k.repainted(OLD, () => { made = drawRaider(k, spec); }));
+  yield;
   const from = h.lo[2] + (lost === 'nose' ? NOSE + 0.04 : 0.16) * L, to = h.hi[2] - (lost === 'back' ? BACK + 0.04 : 0.12) * L;
-  laps(s, round(h, [0, 0], [28, 152], [from, to], 0.02 * middle), { n: 3, t, plum: [1] });
+  laps(s, round(h, [0, 0], [28, 152], [from, to], 0.02 * middle), { n: small ? 2 : 3, t, plum: [1] });
+  yield;
   if (winged(h)) for (const sign of lost === 'wing' ? [-1] : [1, -1]) {
     const x0 = 1.15 * h.body, x1 = mix(x0, h.hi[0], 0.8), a = h.section(0, x0), b = h.section(0, x1);
-    if (a && b) laps(s, over(h, [sign * x0, sign * x1], [a, b].map(([l, u]) => [mix(l[2], u[2], 0.15), mix(l[2], u[2], 0.85)])), { n: 2, t, plum: sign > 0 ? [0] : [1], salt: 2 + (sign > 0) });
+    if (a && b) laps(s, over(h, [sign * x0, sign * x1], [a, b].map(([l, u]) => [mix(l[2], u[2], 0.15), mix(l[2], u[2], 0.85)])), { n: small ? 1 : 2, t, plum: sign > 0 ? [0] : [1], salt: 2 + (sign > 0) });
+    yield;
   }
-  GROW[lost](k, s, t, h);
+  GROW[lost]?.(k, s, t, h);
   for (const [gx, gy, gz] of made.guns) if (gone(gx, gy, gz + 0.05 * L)) { // a gun that stood on what is lost has a barrel of the Bloom's, its lit mouth where its shots leave
     cord(s, [gx, gy, gz + 0.14 * L], [gx, gy, gz + 0.01 * L], [2.6 * t, 2.6 * t], [2 * t, 2 * t]);
     s.core([gx, gy, gz + 0.012 * L], [1.3 * t, 1.3 * t, 0.012 * L], { nu: 6, nv: 3 });
   }
   return made;
 }
+const SMALL = 2200; // a hull of fewer triangles has fewer plates laid on it
+/** All of `steps` at once. */
+function atOnce(steps) { for (;;) { const { done, value } = steps.next(); if (done) return value; } }
+/** capturedSteps, all at once. */
+export const drawCaptured = (k, spec, lost, middle) => atOnce(capturedSteps(k, spec, lost, middle));

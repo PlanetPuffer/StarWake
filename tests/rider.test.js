@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
+import { BLOOM_PAINT, TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 import { FUSE_TIME, LIMP_TIME, POINTS, RIDER_MISFIRE, RIDER_SHAKE, createSim } from '../src/sim/world.js';
 import { PREY_ROLES, ROLE_STATS, hunts, pickQuarry } from '../src/sim/ai.js';
 import { castFor, newWar } from '../src/sim/campaign.js';
@@ -192,7 +192,8 @@ test('after a longer hold the takeover is for good: the rider is consumed and th
   assert.ok(dart.erratic, 'it flies erratically');
   assert.equal(dart.dmg.shieldMax, 0);
   assert.ok(Math.abs(dart.dmg.fleshMax - FLESH_SHARE * total) < 1e-6, 'flesh grown over its share');
-  assert.ok(dart.plan.parts.some((p) => p.material === 'flesh'), 'overgrown');
+  assert.ok(dart.plan.captured, 'its hull captured');
+  assert.equal(dart.palette.lamp, BLOOM_PAINT.lamp, 'and in the paint of the Bloom');
   assert.ok(events.some((e) => e.type === 'refit' && e.id === dart.id), 'its look built again');
 });
 

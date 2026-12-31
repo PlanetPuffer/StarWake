@@ -53,6 +53,8 @@ export function gunLook(palette) {
 }
 
 const FLYER_RIM = [0.35, 1.6]; // a Bloom flyer's edge light, close by and far off
+/** How bright the light in one of its is, `act` its tell. */
+const flyerVein = (act, time) => 0.62 + 0.08 * Math.sin(time * 1.7) + 0.6 * act;
 /** How one of the Bloom's middle-sized flyers (gen/shipkit/bloomflyers.js) is seen: grown in shell, its own light in it. */
 function flyerLook(role) {
   const inner = BLOOM_PAINT.fire, paints = { ...shellPaints(inner), body: new THREE.Color(BLOOM_PAINT.body), patch: new THREE.Color(BLOOM_PAINT.patch), flesh: new THREE.Color(BLOOM_PAINT.flesh) };
@@ -62,8 +64,22 @@ function flyerLook(role) {
     risen: (away) => share(away, RISES),
     edge: (risen) => FLYER_RIM[0] + (FLYER_RIM[1] - FLYER_RIM[0]) * risen,
     lamps: () => 0,
-    /** How bright the light in it is, `act` its tell. */
-    vein: (act, time) => 0.62 + 0.08 * Math.sin(time * 1.7) + 0.6 * act,
+    vein: flyerVein,
+    glows: (away) => share(away, GLOWS),
+  };
+}
+
+/** How a captured raider is seen in `palette` (gen/fusion.js CAPTURED_PALETTE, or its wreck's): its edge as the Bloom's own flyers', all its light its veins', its engines' and its lamps'. */
+function capturedLook(palette) {
+  const paints = paintsOf(palette);
+  for (const slot of SLOTS) if (palette[slot] !== undefined) paints[slot] = new THREE.Color(palette[slot]);
+  return {
+    paints,
+    dress(v) { v.hull.material.userData.u.uFill.value = SHELL_FILL; },
+    risen: (away) => share(away, RISES),
+    edge: (risen) => FLYER_RIM[0] + (FLYER_RIM[1] - FLYER_RIM[0]) * risen,
+    lamps: (act, lit, risen) => (LAMP.rest + LAMP.tell * act + LAMP.lit * Math.max(0, lit - 1)) * Math.min(1, lit) * (1 + LAMP.far * risen),
+    vein: flyerVein,
     glows: (away) => share(away, GLOWS),
   };
 }
@@ -71,6 +87,7 @@ function flyerLook(role) {
 /** How `plan`'s raider, drawn as `role` (kitbuild.js raiderOf), is seen in `palette`: what playership.js asks of it beside what it asks of any kit ship. */
 export function raiderLook(plan, palette, role) {
   if (FLYER_PLATE[role]) return flyerLook(role);
+  if (plan.captured) return capturedLook(palette);
   const { paints, tone } = raiderPaints(palette, role), hard = BOSS_WEAR[role];
   const [close, off] = hard ? HARD_EDGE : EDGE[tone];
   const rings = plan.parts.filter((p) => p.bounty).length;
