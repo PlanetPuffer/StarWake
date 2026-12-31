@@ -446,14 +446,14 @@ const SWARMED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: n
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy(['striker', 'gunner', 'shutter', 'veilwing', 'leech', 'striker', 'gunner', 'skimmer'][n], f.position.clone(), undefined, 5, { side: 'bloom' }); // (never so many of its heavy ones at once in play)
       const p = fight.packs[0].bells[0].ship.flight.position.clone();
       ${FACE(eye, at)} }`;
-/** Page code: the Bloom's siege on a full base, one of its bulwarks and its pack out on the ground, from just over it as its flares go up. */
+/** Page code: the Bloom's siege on a full base, two of its bulwarks and their packs out on the ground, from just over one as its flares go up. */
 const BULWARK_NEAR = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', 'bloom', 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, out = () => fight.packs.flatMap((k) => k.bells).filter((b) => b.bulwark && b.ship.alive && b.climbs === 0);
-      for (let t = 0; t < 600 && out().length === 0; t++) {
-        f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); sw.advance(0.25);
+      for (let t = 0; t < 1600 && out().length < 2; t++) {
+        f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); fight.stands.tower.dmg.hull = fight.stands.tower.dmg.hullMax; sw.advance(0.25); for (const k of fight.packs) if (!k.bells.some((b) => b.bulwark)) for (const b of k.bells) b.ship.alive = false;
         for (const e of s.enemies) if (e.alive && !e.friendly) { e.dmg.hull = e.dmg.hullMax = 1e6; }
       }
-      const [b] = out(); if (!b) throw new Error('no bulwark');
+      const [b, other] = out(); if (!other) throw new Error('no two bulwarks');
       Object.assign(b, { full: 1, lids: 0, lifting: true, shuts: 1.1 }); for (let i = 0; i < 24; i++) sw.advance(1 / 60);
       const p = b.ship.flight.position.clone();
       ${FACE('{ x: p.x + 24, y: p.y + 15, z: p.z + 27 }', 'p')} }`;

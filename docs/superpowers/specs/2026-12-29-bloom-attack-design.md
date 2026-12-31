@@ -444,3 +444,21 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - **Its flares**: a missile within 150 sets them off; six go up, some 25 high, and draw what is as near in the next half second, one each, the nearest to it; the others burn on for 2.6 s in all. The missile goes off where it is, as large as any. The racks fill in turn over 20 s, seen under lids that stand ajar till they are full. A missile a second behind the first hits. One sound of its own, `bulwarkFlares`.
 - **It is counted as the soldiers it replaces**: in the pay, in the room for 36, in what a pack left alone does. Crossing keeps its hull, its racks and what it is still worth. The bar still counts it as one of theirs.
 - The navies' attacks are the same to the last bit (`simtrace`). A raid and an attack below sector 7 are so till a building first stands between a soldier and his place (about half of them to the end); from there on they differ, as he goes round it now: see below.
+
+**Its strength** (measured with the Bloom at 4ea2f1539). It stands for 4 soldiers in a siege and 3 in an assault. Pilots fly over the usual base; "nobody" is a full base with six light Garage vehicles and no pilot. Fights won, sectors 8 / 12; one figure is for the sector named.
+
+| Who | How | Seeds | Assault | Siege |
+|---|---|---|---|---|
+| nobody | on the ground | 1-48 | 45 / 38 | 20 / 26 |
+| nobody | above and below, seen from the ground | 1-48 | 47 / 41 | 24 / 25 |
+| weak | on the ground | 1-48 | | 18 at 8 |
+| average | above and below, crossing every 40 s | 1-48 | | 31 at 8 |
+| weak | on the ground | 1-24 | 18 / 22 | 22 at 12 |
+| average | on the ground | 1-24 | 22 / 24 | 23 / 24 |
+| weak | above and below, one crossing | 1-24 | 20 / 24 | 17 / 22 |
+| average | above and below, one crossing | 1-24 | 24 / 24 | 23 / 24 |
+
+- The limits (a siege 10 to 14 of 24 for nobody, a weak hand at least 35%, an average one 60%) all hold.
+- Tried and of no use: one bulwark at a time (18 of 48 for a weak hand, 30 for an average one, 18 for nobody).
+
+**Open, left to `bloom-comes`** (both older than the bulwark): a full base alone is too strong in assaults at sector 8 (45 of 48; the limit is 18 to 20 of 24), and it loses nearly all when the pilot stays above and does nothing (assault: 2 of 48 at 8 and at 12).
