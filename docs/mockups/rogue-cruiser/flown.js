@@ -5,13 +5,13 @@ import { SLOTS, createKit } from '../../../src/gen/shipkit/kit.js';
 import { assembleKitShip, paintsOf } from '../../../src/render/kitship.js';
 import { flamesOf } from '../../../src/render/kitflames.js';
 import { FX, put } from '../starwake-boss/fx.js';
-import { FINS, GUNS, sheath, sheathFin, slid } from './guns-sheath.js';
+import { FINS, GUNS, folded, sheath, sheathFin, slid } from './guns-sheath.js';
 import { lies } from './guns-fins.js';
 import { HEATS, MUZZLE, WORN, turnTo } from './hot.js';
 import { UNIT } from './parts.js';
 
 const BASE = paintsOf(WORN), painted = (heat) => ({ ...BASE, ...Object.fromEntries(Object.entries(heat).map(([slot, c]) => [slot, new THREE.Color(c)])) });
-const STEPS = HEATS.map(painted), COLD = painted({ ...HEATS[0], lamp: 0xc42a1c, vein: 0xce2d1e, fibre: 0xd8301f }), OUT = Math.atan2(1, 0.16);
+const STEPS = HEATS.map(painted), COLD = painted({ ...HEATS[0], lamp: 0xc42a1c, vein: 0xce2d1e, fibre: 0xd8301f });
 /** The paint of slot `n` of a fin `heat` hot, 0 (its red skin) to 1 (white hot), into `out`. */
 function heatOf(slot, heat, out) { const at = Math.min(2.999, heat * 3), i = Math.floor(at), a = (i ? STEPS[i] : COLD)[slot], b = STEPS[i + 1][slot]; if (a && b) out.copy(a).lerp(b, at - i); return out; }
 function built(draw, paints, flame = 16) {
@@ -33,7 +33,7 @@ export function createFlown(parent) {
   const world = (p) => p.multiplyScalar(UNIT).applyQuaternion(root.quaternion).add(root.position);
   /** Fin `i` as it stands: its hinge and the way it points, in the ship's drawing. */
   function finAt(i) {
-    const { at, way, a } = FINS[i], o = [Math.sin(a), Math.cos(a), 0], turn = V(turnTo(lies([-o[0] * 0.03, -o[1] * 0.03, 1], o), lies(way, [0, 0, -1]), Math.acos(1 - (slid(state) / 36) * (1 - Math.cos(OUT))) / OUT + state.lean / OUT)), angle = turn.length();
+    const { at, way, a } = FINS[i], o = [Math.sin(a), Math.cos(a), 0], turn = V(turnTo(lies([-o[0] * 0.03, -o[1] * 0.03, 1], o), lies(way, [0, 0, -1]), folded(state))), angle = turn.length();
     const q = new THREE.Quaternion().setFromAxisAngle(turn.divideScalar(angle || 1), angle);
     return { hinge: V(at).add(new THREE.Vector3(0, 0, slid(state))), way: V(lies([-o[0] * 0.03, -o[1] * 0.03, 1], o)[0]).applyQuaternion(q), q };
   }

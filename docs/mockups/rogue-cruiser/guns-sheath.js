@@ -13,7 +13,8 @@ const LEAN = 0.16;
 export const FINS = [[1.02, 35, 7.6], [-1.08, 38, 8], [3.1, 29, 7, true]].map(([a, long, wide, spent]) => ({ a, long, wide, spent, way: [Math.sin(a), Math.cos(a), LEAN], at: at(a, 8.4, 8).map((v, c) => v + (c === 2 ? TAIL : 0)) }));
 export const slid = (s) => BACK * ease(s.act ?? 0, 0, 0.85) ** 1.2;
 /** How far a fin has folded out: its end stays where it met the engines while its hinge comes on. `lean` (flight.js): on past that, ahead, to brake (radians). */
-const OUT = Math.atan2(1, LEAN), folded = (s) => Math.acos(1 - (slid(s) / BACK) * (1 - Math.cos(OUT))) / OUT + (s.lean ?? 0) / OUT;
+const OUT = Math.atan2(1, LEAN);
+export const folded = (s) => Math.acos(1 - (slid(s) / BACK) * (1 - Math.cos(OUT))) / OUT + (s.lean ?? 0) / OUT;
 
 /** Fin `i` in the skin's own drawing, folding as the ship opens; `hot`: drawn with its heat though it be the dark one. */
 export function sheathFin(k, i, { hot = false } = {}) {

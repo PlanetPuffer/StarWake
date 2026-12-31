@@ -14,7 +14,7 @@ export const FLIGHT = Object.freeze({
   range: 430,            // how far off it glides…
   near: 235, far: 720,   // …nearer or farther than this and it runs instead
   slide: [38, 66],       // how fast a slide is
-  turn: 0.62, swing: 1.15, bend: 0.2, // how fast its nose turns: open; swinging round as it opens; shut
+  turn: 0.45, swing: 1.15, bend: 0.2, // how fast its nose turns: open; swinging round as it opens or shuts; on a run
   jet: 32, over: 1.8,    // one fin's push at full; and how much harder it burns to stop a run
   low: 12, main: 95,     // its engines' push: the most of them while it glides, and on a run
   run: 150, tired: 122,  // a run's top speed; and once badly hurt
@@ -24,7 +24,7 @@ export const FLIGHT = Object.freeze({
   stays: [11, 18],       // it glides this long before it runs of its own accord…
   lame: [1, 0.65, 0.3, 0.2], // …times this, by how many fins are gone
   clear: 190,            // it runs by its target at least this wide of it
-  meets: 360, bears: 0.34, // a charge comes straight at you till this near, then bears off, turning this fast: its beams meet that far ahead of it
+  meets: 360, bears: 0.34, // within this of you it turns so fast on a run, to go by; a charge comes straight at you till then: its beams meet that far ahead of it
   longest: 5.5,           // no run is longer, but the one it leaves by
   bank: 0.2, leans: 0.9, // the most it rolls: sound; and with a fin gone, to bring the others round
   brake: 0.55,           // how far the fins lean ahead to brake, or aft to catch a gun's kick
@@ -70,8 +70,9 @@ export function createFlight({ seed = 1, at = [0, 0, 0], ahead = [0, 0, -1], spe
     state: open ? 'glide' : 'run', since: 0, stay: 14, act: open ? 1 : 0, // 'opens', 'glide', 'shuts', 'run'; how far it is open
     fins: [0, 1, 2].map((i) => ({ on: !gone.includes(i), lit: 0, fire: 0 })), twist: 0, lean: 0, stand: 0, // `stand`: the roll it wants
     engine: open ? 0.2 : 1,
-    slides: slides.map((s) => [...s]), slide: { x: 0, y: 0, until: 0 }, burning: false,
-    goal: new THREE.Vector3(), leaving: false, charging: false, hurt: false, went: new THREE.Vector3(), // `went`: its target's way, smoothed: a slide is told against that
+    slides: slides.map((s) => [...s]), slide: { x: 0, y: 0, until: 0 }, burning: false, faces: false, // `faces`: its nose is where it wants it
+    goal: new THREE.Vector3(), leaving: false, off: false, charges: false, charging: false, hurt: false, // `off`: it has turned to go; `charges`: its next run is a charge; `charging`: this one is
+    went: new THREE.Vector3(), // `went`: its target's way, smoothed: a slide is told against that
     push: new THREE.Vector3(), // what the fins gave it this step, in the world (u/s²)
   };
 }
@@ -80,7 +81,7 @@ export const lose = (s, i) => { Object.assign(s.fins[i], { on: false, lit: 0, fi
 /** A shot's kick: it is thrown back by `speed`, and its fins, leaning aft, catch it. */
 export const kick = (s, speed) => { s.vel.addScaledVector(_to.copy(Z).applyQuaternion(s.q), speed); };
 /** Its next run is a charge: straight at its target from as soon as it is shut, and off to one side of it at the last. */
-export const charge = (s) => { s.charging = true; s.stay = 0; };
+export const charge = (s) => { s.charges = true; };
 /** It has had enough: it shuts and is off, and does not come back. */
 export const leave = (s) => { s.leaving = true; };
 
@@ -115,17 +116,17 @@ export function stepFlight(s, target, dt) {
   s.went.lerp(target.vel, 1 - Math.exp(-dt / (s.state === 'glide' ? 1.6 : 0.6)));
   _inv.copy(s.q).invert();
   _to.subVectors(target.pos, s.pos);
-  const away = _to.length(), off = Math.acos(clamp(_own.copy(_to).divideScalar(away).applyQuaternion(_inv).z * -1, -1, 1));
+  const away = Math.max(_to.length(), 1e-6), off = Math.acos(clamp(_own.copy(_to).divideScalar(away).applyQuaternion(_inv).z * -1, -1, 1));
 
   // What it is doing.
+  if (s.leaving && !s.off && s.state !== 'glide' && s.state !== 'opens') { s.off = true; s.charging = false; aim(s, target); }
   if (s.state === 'glide') {
-    if (s.leaving || away > F.far || (away < F.near && s.since > 1.5) || s.since > s.stay || off > 1.2) { turnTo(s, 'shuts'); aim(s, target); }
+    if (s.leaving || s.charges || away > F.far || (away < F.near && s.since > 1.5) || s.since > s.stay || off > 1.2) { turnTo(s, 'shuts'); s.off = s.leaving; s.charging = s.charges && !s.leaving; s.charges = false; aim(s, target); }
   } else if (s.state === 'shuts') {
     s.act = Math.max(0, s.act - dt / F.shuts);
-    if (s.since > F.shuts + F.beat) turnTo(s, 'run');
+    if (s.since > F.shuts + F.beat && (s.faces || s.since > F.shuts + F.beat + 0.5)) turnTo(s, 'run'); // (once it looks where it will go)
   } else if (s.state === 'run') {
     const there = _g.copy(target.pos).add(s.goal).sub(s.pos).length(), fast = s.vel.distanceTo(s.went), stops = fast * 0.9 + (fast * fast) / 110;
-    if (s.leaving && !s.goal.lengthSq()) aim(s, target);
     if (!s.leaving && s.since > 1.2 && (there < stops + 40 || s.since > F.longest)) { turnTo(s, 'opens'); s.charging = false; }
   } else {
     s.act = Math.min(1, s.act + dt / F.opens);
@@ -136,18 +137,20 @@ export function stepFlight(s, target, dt) {
   // Its nose. Shut, at where it is going (it comes round to that as it shuts: which way it will run); else on its target, ahead of how that goes round it.
   if (shut) { if (s.leaving) _to.copy(s.goal); else _to.copy(s.goal).add(target.pos).addScaledVector(s.went, 1.2).sub(s.pos); }
   _own.copy(_to).normalize();
-  if (shut && !s.leaving && away < 700) { // by its side, never through it
-    _rel.subVectors(target.pos, s.pos).divideScalar(away);
-    const past = Math.asin(Math.min(1, (s.charging && away > F.meets ? 0 : F.clear) / away)), wide = _own.angleTo(_rel);
+  if (shut && away < 700) { // by the side of where it will be as they pass, never through it
+    const meet = away / Math.max(60, _rel.subVectors(s.vel, s.went).length());
+    _rel.copy(target.pos).addScaledVector(s.went, Math.min(meet, 4)).sub(s.pos);
+    const far = Math.max(_rel.length(), 1e-6), past = Math.asin(Math.min(1, (s.charging && away > F.meets ? 0 : F.clear) / far)), wide = _own.angleTo(_rel.divideScalar(far));
     if (_side.crossVectors(_rel, _own).lengthSq() < 1e-6) _side.copy(Y).applyQuaternion(s.q);
     if (wide < past) _own.applyAxisAngle(_side.normalize(), past - wide);
   }
   _own.applyQuaternion(_inv);
-  const most = running ? (s.charging && away < F.meets ? F.bears : F.bend) : s.state === 'opens' ? F.swing : F.turn, wide = Math.atan2(Math.hypot(_own.x, _own.y), -_own.z), flat = Math.hypot(_own.x, _own.y) || 1;
+  const most = running ? (away < F.meets ? F.bears : F.bend) : s.state === 'glide' ? F.turn : F.swing, wide = Math.atan2(Math.hypot(_own.x, _own.y), -_own.z), flat = Math.hypot(_own.x, _own.y) || 1;
   _want.set(_own.y / flat, -_own.x / flat, 0).multiplyScalar(Math.min(most, wide * 1.9));
-  if (!shut) { _rel.subVectors(target.vel, s.vel); _want.add(_side.crossVectors(_to, _rel).divideScalar(_to.lengthSq()).applyQuaternion(_inv).setZ(0)); }
+  if (!shut) { _rel.subVectors(target.vel, s.vel); _want.add(_side.crossVectors(_to, _rel).divideScalar(away * away).applyQuaternion(_inv).setZ(0)); }
   if (_want.length() > most) _want.setLength(most);
-  const eager = (running ? (s.charging ? 0.7 : 0.35) : 1.3) * dt;
+  s.faces = wide < 0.12;
+  const eager = (running ? (away < F.meets ? 0.7 : 0.35) : 1.3) * dt;
   s.spin.x = toward(s.spin.x, _want.x, eager); s.spin.y = toward(s.spin.y, _want.y, eager);
 
   // Where it wants to slide, and what push that takes, in shares of one jet.

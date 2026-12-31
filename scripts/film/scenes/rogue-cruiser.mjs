@@ -11,7 +11,7 @@ import { burst, put } from '../../../docs/mockups/starwake-boss/fx.js';
 import { createHearing } from '../../../src/audio/hearing.js';
 import { cam, f, ride, sector, sim, sw, v } from '../kit.js';
 
-const BLUE = 0x4fa8ff, ORANGE = 0xff8a2a, GREEN = 0x8dff4a, DT = 1 / 60, HIGH = new THREE.Vector3(0, 300, 0), YOU = Object.freeze({ least: 0.5 });
+const BLUE = 0x4fa8ff, ORANGE = 0xff8a2a, GREEN = 0x8dff4a, DT = 1 / 60, HIGH = new THREE.Vector3(0, 300, 0), YOU = Object.freeze({ least: 1 });
 const ease = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, hash = (i, s = 0) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
 const A = (p) => p.toArray(), guns = (kind) => GUNS.flatMap((g, i) => (g.kind === kind ? [i] : [])), [LAMPS, SIEGE, BLOOM] = ['compact', 'hegemony', 'bloom'].map(guns);
 let ship, s, t, fx, path, act, heard, told, sparks;
@@ -80,8 +80,8 @@ function great(at, { follow = 1.9, hold = 0.9, gun = SIEGE[0] } = {}) {
     } else {
       if (once(`shot ${at}`, () => sw.audio.explosion(34, heard(s.pos, YOU)))) kick(s, 34);
       const w = u - follow - hold, far = w * 640;
-      if (w < 0.25) { put(fx, 'glow', [A(mouth), wide * 5 * (1 - w * 3), 0xffd090, 1.6]); put(fx, 'flame', [A(mouth), A(d), wide * 1.3, 46 * (1 - w * 3), ORANGE, 1.6]); }
-      if (far < 760) { put(fx, 'bolt', [A(from.clone().addScaledVector(d, far)), A(d), wide * 1.05, wide * 9, 0xffb050, 1.9]); lane(from, d, 760, wide, ORANGE, 0.5 * (1 - w / 1.2)); missed('the great shot', near(from, d), 12); }
+      if (w < 0.25) { put(fx, 'glow', [A(mouth), wide * 2.4 * (1 - w * 3), 0xffd090, 1.6]); put(fx, 'flame', [A(mouth), A(d), wide, 46 * (1 - w * 3), ORANGE, 1.6]); }
+      if (far < 760) { put(fx, 'bolt', [A(from.clone().addScaledVector(d, far)), A(d), wide * 0.95, wide * 9, 0xffb050, 1.9]); lane(from, d, 760, wide, ORANGE, 0.5 * (1 - w / 1.2)); missed('the great shot', near(from, d), 12); }
     }
   };
 }
@@ -103,7 +103,7 @@ function volley(at, { lights = 1.5, offs = [[-34, 6], [34, -4], [-68, -10], [66,
       const w = u - l.at, far = w * 520;
       if (w < 0) { lane(l.from, l.d, 760, l.wide, ORANGE, 0.35 + 0.6 * Math.min(1, u)); put(fx, 'glow', [A(mouths[n].at), l.wide * 1.6, 0xffb060, 0.9]); return; }
       once(`shell ${at} ${n}`, () => sw.audio.foe('kinetic', heard(s.pos, YOU)));
-      if (w < 0.12) put(fx, 'glow', [A(mouths[n].at), l.wide * 3.4 * (1 - w * 6), 0xffd090, 1.5]);
+      if (w < 0.12) put(fx, 'glow', [A(mouths[n].at), l.wide * 2 * (1 - w * 6), 0xffd090, 1.5]);
       if (far < 760) { put(fx, 'bolt', [A(l.from.clone().addScaledVector(l.d, far)), A(l.d), l.wide * 0.85, l.wide * 6, 0xffa040, 1.7]); missed(`shell ${n}`, near(l.from, l.d), 10); }
     });
   };
@@ -121,7 +121,7 @@ function rockets(at, { hits = [2.2, 3], speed = 92 } = {}) {
       r.d.lerp(f.position.clone().sub(r.p).normalize(), 0.018).normalize(); r.p.addScaledVector(r.d, speed * DT).addScaledVector(s.went, DT * Math.min(1, u - 0.7));
       if (u > hits[n]) { r.gone = true; bang(r.p, 26, ORANGE); return; }
       const nose = A(r.p), tail = r.p.clone().addScaledVector(r.d, -15);
-      put(fx, 'line', [A(tail), nose, r.wide * 0.95, 0x9a5a2a, 1]); put(fx, 'bolt', [nose, A(r.d), r.wide * 0.95, 7, 0xffd8a0, 0.8]); put(fx, 'line', [A(r.p.clone().addScaledVector(r.d, -5)), A(r.p.clone().addScaledVector(r.d, -3)), r.wide * 1.02, 0xfff0d0, 1]);
+      put(fx, 'line', [A(tail), nose, r.wide * 0.88, 0x9a5a2a, 1]); put(fx, 'bolt', [nose, A(r.d), r.wide * 0.95, 7, 0xffd8a0, 0.8]); put(fx, 'line', [A(r.p.clone().addScaledVector(r.d, -5)), A(r.p.clone().addScaledVector(r.d, -3)), r.wide * 0.96, 0xfff0d0, 1]);
       put(fx, 'flame', [A(tail), A(r.d.clone().negate()), r.wide * 0.9, 26 + 8 * hash(Math.floor(t * 40), n), 0xff7a28, 1.6]); for (let i = 1; i < 9; i++) put(fx, 'smoke', [A(tail.clone().addScaledVector(r.d, -i * 6)), 1.2 + i * 0.3, 0x6a5a50, 0.4 * (1 - i / 9), i + n]);
       if (u > hits[n] - 0.6) for (let i = 0; i < 4; i++) { const k = ((t * 6 + i / 4) % 1); put(fx, 'bolt', [A(f.position.clone().lerp(r.p, k)), A(r.p.clone().sub(f.position).normalize()), 0.5, 10, 0x7fd0ff, 1.8]); }
     });
@@ -140,7 +140,7 @@ function thorns(at, { gun = BLOOM[0], lights = 1.25, roll = 0.35, n = 9, lead = 
       once(`thorns ${at}`, () => sw.audio.jetsTell(lights, heard(s.pos, YOU))); return;
     }
     row ??= { from: m.at.clone(), to: to.clone(), d: d.clone(), flat: flat.clone(), long: to.distanceTo(m.at) };
-    once(`thrown ${at}`, () => sw.audio.foe('spore', heard(s.pos, YOU)));
+    once(`thrown ${at}`, () => sw.audio.foe('acid', heard(s.pos, YOU)));
     const w = u - lights, k = w / lead;
     if (k > 1.7) return;
     for (let i = 0; i < n; i++) {
@@ -156,7 +156,7 @@ function spit(at, long, gun = BLOOM[1]) {
   return () => {
     const u = t - at;
     if (u < 0) return;
-    if (u < long && blobs.length < u / 0.11) { const [m] = ship.muzzles(gun); blobs.push({ p: m.at.clone(), d: f.position.clone().addScaledVector(f.velocity, 0.55).sub(m.at).normalize().add(v(hash(blobs.length) - 0.5, hash(blobs.length, 2) - 0.5, 0).multiplyScalar(0.03)), wide: m.wide }); if (blobs.length % 3 === 1) sw.audio.foe('spore', heard(s.pos)); }
+    if (u < long && blobs.length < u / 0.11) { const [m] = ship.muzzles(gun); blobs.push({ p: m.at.clone(), d: f.position.clone().addScaledVector(f.velocity, 0.55).sub(m.at).normalize().add(v(hash(blobs.length) - 0.5, hash(blobs.length, 2) - 0.5, 0).multiplyScalar(0.03)), wide: m.wide }); if (blobs.length % 3 === 1) sw.audio.foe('acid', heard(s.pos)); }
     for (const b of blobs) { b.p.addScaledVector(b.d, 230 * DT).addScaledVector(s.went, DT); put(fx, 'bolt', [A(b.p), A(b.d), b.wide * 0.42, b.wide * 1.7, GREEN, 1.1]); }
   };
 }
@@ -186,19 +186,19 @@ const all = (...list) => (u) => { for (const a of list) a(u); };
 export const SCENES = {
   runs: { words: 'Shut, it runs you down, as fast as you', seconds: 3.4, fov: 56, rigid: true, set: () => begin(straight(110, (q) => 10 * Math.sin(q * 1.3), (q) => 5 * Math.sin(q)), { seed: 3, at: [70, 34, 360], ahead: [-0.12, -0.06, -1], speed: 150, open: false }, () => slams()), fly: step, eye: () => f.position.clone().add(v(-20, 9, -44)), at: () => between(0.35) },
   opens: { words: 'It brakes, opens, and turns its prow on you', seconds: 3.8, fov: 50, rigid: true, set: () => begin(straight(40), { seed: 3, at: [240, 10, 190], ahead: [-0.1, 0, -1], speed: 150, open: false }, () => {}, { first: () => { s.goal.set(200, 10, -220); s.state = 'opens'; } }), fly: step, eye: () => f.position.clone().add(v(-24, 70, 170)), at: () => s.pos.clone() },
-  glides: { words: 'Open, it glides round you. Its fins push it', seconds: 5.6, fov: 58, rigid: true, set: () => begin(straight(30), { seed: 3, ...HEAD(330, 0, 0), slides: [[0, 0, 0.3], [20, 52, 2.5], [-20, -62, 9]] }, () => {}), fly: step, eye: () => f.position.clone().add(v(300, 50, -130)), at: () => f.position.clone().add(v(0, 40, -215)) },
+  glides: { words: 'Open, it glides round you. Its fins push it', seconds: 5.6, fov: 58, rigid: true, set: () => begin(straight(30), { seed: 3, ...HEAD(330, 0, 0), slides: [[0, 0, 0.1], [14, 42, 1.7], [-10, -46, 9]] }, () => {}), fly: step, eye: () => f.position.clone().add(v(300, 50, -130)), at: () => f.position.clone().add(v(0, 24, -215)) },
   seat: { words: 'A fin lights, and it goes the other way', seconds: 4.8, seat: true, set: () => begin(straight(34, (q) => 3 * Math.sin(q)), { seed: 3, ...HEAD(390, 0, -8), slides: [[0, 0, 0.3], [-62, 16, 2.4], [62, -14, 9]] }, () => {}), fly: step },
   lamps: attack('Compact: the burning light', 3.7, straight(45, (q) => 44 * ease(1.75, 2.5, q)), { slides: [[-46, 6, 9]] }, () => all(lamps(0.2)), { aside: -46, back: 62, up: 24, look: 0.4 }),
-  missiles: attack('Compact: a lamp burns a missile. The next one gets by', 2.9, straight(45), { slides: [[0, 0, 9]] }, () => missile, { aside: 90, back: 50, up: 40, look: 0.6 }),
+  missiles: attack('Compact: a lamp burns a missile. The next one gets by', 2.7, straight(45), { slides: [[0, 0, 9]] }, () => missile, { aside: 90, back: 50, up: 40, look: 0.6 }),
   great: attack('Hegemony: the great shot. Its fins catch the kick', 4.7, straight(45, (q) => -48 * ease(2.3, 3.1, q)), { slides: [[0, 0, 20]] }, () => all(great(0.1)), { aside: 150, back: 60, up: 60, look: 0.62 }),
-  volley: attack('Hegemony: a volley, each shell in its own lane', 3.4, straight(45, (q) => 12 * Math.sin(q)), { slides: [[46, 0, 9]] }, () => all(volley(0.2)), { up: 44, back: 90, look: 0.45, aside: 30 }),
+  volley: attack('Hegemony: a volley, each shell in its own lane', 2.9, straight(45, (q) => 12 * Math.sin(q)), { slides: [[46, 0, 9]] }, () => all(volley(0.2)), { up: 44, back: 90, look: 0.45, aside: 30 }),
   rockets: attack('Hegemony: two great rockets. Shoot them down', 3.7, straight(45, (q) => 14 * Math.sin(q * 0.8)), { slides: [[-46, 10, 9]] }, () => all(rockets(0.1)), { aside: 60, back: 50, up: 24 }),
   thorns: attack('Bloom: the thorns, one flat row. Turn out of it', 3.6, straight(45, () => 0, (q) => 42 * ease(1.5, 2.7, q)), { slides: [[46, -6, 9]] }, () => all(thorns(0.1)), { up: 26, back: 64, aside: -30 }),
   spit: attack('Bloom: acid spit', 2.3, straight(45, (q) => 34 * Math.sin(q * 1.5)), { slides: [[-50, 0, 9]] }, () => all(spit(0, 2)), { aside: 40, up: 18 }),
   charge: attack('Bloom: the charge, as it launches. Break aside', 5, straight(20, (q) => -78 * ease(1.5, 3, q), (q) => 26 * ease(1.5, 3, q)), HEAD(560, 20, 20), () => all(jaws, slams), { up: 30, back: 90, look: 0.35, aside: 40 }, { warm: 0.02, first: () => { charge(s); } }),
-  three: attack('Hurt: all three at once. One way is clear', 4.4, straight(45, () => 0, (q) => 58 * ease(1.7, 2.8, q)), { slides: [[0, 0, 20]] }, () => all(lamps(0.1, { follow: 1.5, hold: 0.8, burn: 0.7 }), volley(0.3, { offs: [[-40, 0], [-62, 4], [-84, -4], [-106, 0]], lights: 1.7 }), thorns(0.5, { roll: 0, lights: 1.2, gun: BLOOM[0] })), { up: 44, back: 84 }),
-  lame: attack('A fin shot off. Now it must lean over to turn back', 5, straight(45, (q) => 6 * Math.sin(q)), { slides: [[50, 0, 2.2], [-62, 0, 9]] }, () => () => shootsOff(0, 1.2), { aside: -16, back: 50 }),
-  leaves: attack('Badly hurt, it shuts and is gone', 3.6, straight(45), { slides: [[0, 0, 20]] }, () => () => { slams(); wounds(); }, { up: 16 }, { first: () => { lose(s, 0); s.hurt = true; leave(s); } }),
+  three: attack('Hurt: all three at once. One way is clear', 3.9, straight(45, () => 0, (q) => 58 * ease(1.7, 2.8, q)), { slides: [[0, 0, 20]] }, () => all(lamps(0.1, { follow: 1.5, hold: 0.8, burn: 0.7 }), volley(0.3, { offs: [[-40, 0], [-62, 4], [-84, -4], [-106, 0]], lights: 1.7 }), thorns(0.5, { roll: 0, lights: 1.2, gun: BLOOM[0] })), { up: 44, back: 84 }),
+  lame: attack('A fin shot off. Now it must lean over to turn back', 5.4, straight(45, (q) => 6 * Math.sin(q)), { slides: [[50, 0, 2.2], [-62, 0, 9]] }, () => () => shootsOff(0, 1.2), { aside: -16, back: 50 }),
+  leaves: attack('Badly hurt, it shuts and is gone', 4.4, straight(45), { slides: [[0, 0, 20]] }, () => () => { slams(); wounds(); }, { up: 16 }, { first: () => { lose(s, 0); s.hurt = true; leave(s); } }),
 };
 /** Two of your missiles, and one lamp: it lights the first and burns it; the second is home before it can turn to that. */
 function missile() {

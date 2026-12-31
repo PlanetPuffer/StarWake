@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FLIGHT, charge, createFlight, kick, leave, lose, share, stepFlight } from '../docs/mockups/rogue-cruiser/flight.js';
+import { FLIGHT, ROUND, charge, createFlight, kick, leave, lose, share, stepFlight } from '../docs/mockups/rogue-cruiser/flight.js';
 
 const DT = 1 / 60, V = (...p) => new THREE.Vector3(...p), DEG = 180 / Math.PI;
 /** You, weaving as you fly, at `speed`. */
@@ -23,7 +23,7 @@ test('open, its prow stays on you as you weave, and it stays upright: the Y of i
     const target = you(), s = createFlight({ seed, at: [0, 0, 430] }), offs = [], rolls = [];
     fly(s, target, 120, () => { if (s.state === 'glide') { offs.push(off(s, target)); rolls.push(Math.abs(rolled(s))); } });
     assert.ok(share95(offs) < 6, `seed ${seed}: ${share95(offs)} degrees off`);
-    assert.ok(rolls.every((r) => r < 45), `seed ${seed}: rolled ${Math.max(...rolls)}`);
+    assert.ok(rolls.every((r) => r < 35), `seed ${seed}: rolled ${Math.max(...rolls)}`);
   }
 });
 
@@ -61,9 +61,9 @@ test('while it glides nothing but its fins pushes it across, each against its ow
 });
 
 test('its three fins can push it any way across; with one gone, not that one\'s way', () => {
-  const push = (want, on) => { const f = share(want, on), s = createFlight(); return [f, s]; };
   for (let a = 0; a < 6.28; a += 0.2) {
-    const [f] = push([Math.cos(a), Math.sin(a)], [true, true, true]);
+    const f = share([Math.cos(a), Math.sin(a)], [true, true, true]), way = [0, 1].map((c) => f.reduce((sum, v, i) => sum - v * [Math.sin(ROUND[i]), Math.cos(ROUND[i])][c], 0)); // each against its own jet
+    assert.ok(Math.abs(Math.atan2(way[1], way[0]) - Math.atan2(Math.sin(a), Math.cos(a))) < 0.01, `${way} for ${a}`);
     assert.ok(f.filter((v) => v > 0).length <= 2 && Math.max(...f) <= 1 && Math.max(...f) > 0.55);
   }
   assert.deepEqual(share([0, 1], [true, true, false]), [0, 0, 0]); // (the one that points down is what lifts it)
@@ -84,14 +84,14 @@ test('a fin shot off, it is slower to slide that fin\'s way, no worse the other,
   assert.ok(all[0] > all[1] && all[1] > all[2] * 1.15, all.join());
 });
 
-test('shut, it is as fast as you on the boost and turns a third as fast as when it is open; it goes by you, never through you', () => {
-  for (const seed of SEEDS) {
-    const target = you(), s = createFlight({ seed, at: [0, 0, 430] });
+test('shut, it is as fast as you on the boost and hardly turns; it goes by you, never through you', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const target = you(seed % 2 ? 60 : 45), s = createFlight({ seed, at: [0, 0, 430] });
     let top = 0, turn = 0, near = Infinity;
-    fly(s, target, 120, () => { near = Math.min(near, s.pos.distanceTo(target.pos)); if (s.state === 'run') { top = Math.max(top, s.vel.length()); turn = Math.max(turn, s.since > 1.5 ? Math.hypot(s.spin.x, s.spin.y) : 0); } });
+    fly(s, target, 120, () => { near = Math.min(near, s.pos.distanceTo(target.pos)); if (s.state === 'run') { top = Math.max(top, s.vel.length()); turn = Math.max(turn, s.since > 1.5 && s.pos.distanceTo(target.pos) > FLIGHT.meets + 40 ? Math.hypot(s.spin.x, s.spin.y) : 0); } });
     assert.ok(top > 140 && top < 156, `${top}`);
-    assert.ok(turn < FLIGHT.turn / 3 + 0.02, `${turn}`);
-    assert.ok(near > 110, `seed ${seed}: ${near} from you`);
+    assert.ok(turn < FLIGHT.turn / 2 + 0.02, `${turn}`);
+    assert.ok(near > 75, `seed ${seed}: ${near} from you`);
   }
 });
 
@@ -112,6 +112,28 @@ test('it charges straight at you, and its hull bears off as what its beams meet 
     assert.ok(point < 25, `its beams come within ${point} of you, if you stay`);
     assert.ok(near > 60, `its hull ${near}`);
   }
+});
+
+test('a charge asked for as it runs waits for its next; one it breaks off to leave goes by you as well', () => {
+  const target = { pos: V(), vel: V() }, late = createFlight({ seed: 3, at: [0, 0, 430] });
+  let point = Infinity;
+  late.stay = 0;
+  fly(late, target, 3); charge(late);
+  fly(late, target, 25, () => { if (late.charging && late.state === 'run') point = Math.min(point, late.pos.clone().addScaledVector(nose(late), FLIGHT.meets).distanceTo(target.pos)); });
+  assert.ok(point < 30, `${point}`);
+  for (const seed of SEEDS) {
+    const s = createFlight({ seed, at: [0, 0, 430] });
+    let near = Infinity;
+    charge(s);
+    fly(s, target, 1.6); leave(s);
+    fly(s, target, 8, () => { near = Math.min(near, s.pos.distanceTo(target.pos)); });
+    assert.ok(near > 60, `seed ${seed}: ${near}`);
+  }
+});
+
+test('right on top of you it is still somewhere', () => {
+  const target = { pos: V(), vel: V() }, s = fly(createFlight(), target, 5);
+  assert.ok([...s.pos.toArray(), ...s.q.toArray()].every(Number.isFinite));
 });
 
 test('a great gun\'s kick shoves it back, and its fins lean aft and stop it', () => {

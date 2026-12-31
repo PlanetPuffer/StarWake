@@ -20,7 +20,7 @@
 - 360 long, 114 by 103 shut; 262 by 205 with its fins out. The Vigil and the Bombard are its size. You are about 12.
 - **The skin:** a hollow red sheath over the front half. It slides back 108 along the hull and slams against the engines.
 - **The neck:** what the skin leaves bare. Six stolen guns stand round it, two of each navy. No armour.
-- **The fins:** three, in a Y, one arm down. They are the skin's rear edge, folded out. The Y stays upright. It never spins: it banks 11 degrees at the most while it is whole.
+- **The fins:** three, in a Y, one arm down. They are the skin's rear edge, folded out. The Y stays upright. It never spins: it leans about 11 degrees into a slide, and never past 35 while it is whole.
 - **The engines:** three, each off another ship. Bare behind, always.
 - **To finish on the approved model:** the two Bloom peaks at the mouth of the skin (section 4, 8), and 15,000 to 18,000 triangles (the rough one is 26,000; the finished Vigil is 17,900).
 
@@ -31,8 +31,8 @@ Two states. You can tell them apart from far off.
 | | Open, it glides | Shut, it runs |
 |---|---|---|
 | Speed | slides at 38 to 66 | 150, your boost; 122 badly hurt |
-| Where | about 430 from you; it shuts under 235 or over 720 | straight ahead, passing at least 110 wide of you |
-| Turning | nose 0.62 a second (rad), on you | 0.2 a second: hardly |
+| Where | about 430 from you; it shuts under 235 or over 720 | straight ahead, going by you, its middle at least 75 off (it is 57 to its side) |
+| Turning | nose 0.45 a second (rad), on you | 0.2 a second: hardly; 0.34 near you, to go by |
 | Pushed by | one fin's jet 32 a second squared; engines at most 12 | engines 95 a second squared |
 | For how long | 11 to 18 s, then it runs of its own accord | up to 5.5 s |
 | Guns | all | none but the charge |
@@ -41,7 +41,7 @@ Two states. You can tell them apart from far off.
 - **A slide.** A fin glows for 0.55 s, then its jet fires along the fin and pushes the ship the other way. Two fins together push any way between them, so three can push any way across. It fires to start a slide, coasts, and fires to stop it. A watchful pilot reads the lit fin: it will go the other way.
 - **Never a ring.** It takes a new way every 3 to 6 s, up and down as well as across, and turns back before it is over or under you.
 - **What holds it round you** is its main engines, low: they point at you, as weight does for a satellite.
-- **It shuts** in 1.1 s, comes round to where it will go, waits a beat of 0.35 s, and launches. It opens in 2.2 s: the fins lean ahead and burn hard to brake, its prow swings on to you, and it glides again.
+- **It shuts** in 1.1 s, comes round to where it will go, waits a beat of 0.35 to 0.85 s till its nose is there, and launches. It opens in 2.2 s: the fins lean ahead and burn hard to brake, its prow swings on to you, and it glides again.
 - **The slugs are gone.** *(Ruling)* The fins threw glowing slugs in sheet 4. A fin that both pushes and shoots says two things with one light. The jets hurt nobody.
 - **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
 
@@ -71,14 +71,14 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | Two thirds to a third | and two of 2, 3, 5, 8, by seed | 4 s |
 | Under a third | and all of them, with 9 once each time it opens | 4 s, and 6 s after 9 |
 
-- **By sector.** Its first comes at sector 7 with 1, 4, 6, 7 and 8. The great shot and the rockets join from sector 9, the three at once from 11.
+- **By sector.** Its first comes at sector 7 with 1, 2, 4, 6, 7 and 8. The great shot and the rockets join from sector 9, the three at once from 11.
 - **Never more than two at once** but in 9, and never two that shut the same way out. A run is a rest too: it fires nothing shut but the charge, and it charges one run in three.
 - **A gun off takes its attacks with it.** One lamp off: one line. Both Hegemony guns off: no 3, 4 or 5. Both Bloom guns off: no 6 or 7. The peaks are parts of their own: one off, one beam and no meeting point. 9 needs one gun of each navy.
 - **What fits less well** *(Proposal)*. The great rockets come out of a stolen gun's two barrels here: nothing on the ship is a rocket rail, and one would be a seventh thing on the neck. They are no wider than the barrel, so they are smaller than the Hegemony's own. The thorns leave one gun and spread before they close, where the Crescent throws them from a whole horn: the row reads, though later than hers.
 
 ## 5. How you beat it
 
-- **Shoot the neck** while it is open: hits there count one and a half times. It is thin, and its prow is on you, so from ahead you see little of it. Go round it: it turns to follow at 0.62 a second, and close in you can go faster.
+- **Shoot the neck** while it is open: hits there count one and a half times. Its prow is on you, so from ahead the steel point hides most of it. It is open to you side on as it swings round after each run, some 2 to 3 s; whenever it is on somebody else; and if you go round it on the boost inside 300, where it cannot turn as fast as you go by.
 - **Shoot a fin off** and that push is gone. It cannot start one way, or cannot stop. It leans over, up to 52 degrees, to bring another fin round. It glides two thirds as long. Two gone, a third as long: it must run oftener.
 - **Shoot a gun off:** section 4.
 - **Shut,** its skin takes 0.6 of each hit. Its engines are bare behind, one and a half times. As it leaves it must go by you: its nose is on you and it hardly turns.
@@ -122,7 +122,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 - **If it leaves,** its parts that you broke are paid, its hull is not.
 - **It comes back** two to four sectors later in the same run, once, with the next raid or on the edge of a sector that has none. The run keeps `{ hull, fins, guns, engines, peaks }`.
   - What you shot off is still off. Rough plates cover the holes. Its scars are where your shots were.
-  - Its hull is back to 0.7. It leaves again at a quarter only if it got away clean the first time; the second time it stays.
+  - Its hull is back to 0.7. This time it does not run: it fights to the end.
   - It goes for you first, and says so in the comms.
 - If the run ends before that, it is forgotten.
 
@@ -151,7 +151,7 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 
 - 15,000 to 18,000 triangles near, 4,000 far off, two draws, and one instanced draw for its jets and shots.
 - The frame with a raid, your squadron and all its attacks: under 7 ms on High (M2 Pro). The budget is 12.
-- Its flying allocates nothing a step but where it takes a new run.
+- In the sim its flying allocates nothing a step. (The mockup's `share` does: PR 2 rewrites it.)
 
 ## 12. The PRs, small, in order
 
