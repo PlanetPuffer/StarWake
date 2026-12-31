@@ -385,7 +385,7 @@ test('its beams do not strike your satellite as you cross: not in a moment, nor 
   let sim = begun({ above: true, base: { ...BASES.full, sat: { level: 2 } } });
   fly(sim, 80);
   sim.crescent.charge.next = -7;
-  sim.crescent.dmg.hull = 0.4 * sim.crescent.dmg.hullMax;
+  sim.crescent.laden.yours = 0.6 * sim.crescent.dmg.hullMax;
   sim = over(sim);
   let hit = null;
   fly(sim, 6, { each: (s, events) => { if (hit === null && events.some((e) => e.type === 'yourSat' && e.what === 'struck')) hit = s.time; } });
@@ -398,7 +398,7 @@ test('no pods are told of for a wave of a ship that has let the last of its pods
     const f = s.baseFight, c = f.cruiser;
     for (const k of f.landings) if (k.phase === 'crosses' && k.t > 3) { k.ship.alive = false; f.fell(k.ship); } // (none lands: it goes on, and there is room for the next)
     for (const e of f.fliers) e.alive = false;
-    if (c?.alive && s.time > 95) c.dmg.hull = 0.4 * c.dmg.hullMax;
+    if (c?.alive && s.time > 95) c.laden.yours = 0.6 * c.dmg.hullMax;
     for (const e of events) if (e.type === 'waveNext') said.push([e.n, f.landings.filter((k) => ['seated', 'lights'].includes(k.phase) && k.ship.alive).length, Boolean(c)]);
   } });
   assert.ok(sim.time > 199 && said.length > 0, JSON.stringify(said));

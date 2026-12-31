@@ -32,7 +32,7 @@ export function beginPods(at) {
   const { each, waves, ship } = podsOf(at);
   return {
     each, total: waves.flat().length, fromDark: waves.reduce((n, lots, w) => n + (ship.includes(w) ? 0 : lots.length), 0), dark: 0,
-    ship: { at: 'due', seats: SEATS.map(() => 1), hull: 1, parts: {}, out: 0, packs: 0, bears: null, charge: { next: LADEN.charges, onSat: true }, wait: 0, horn: 0, idle: 0, place: null, went: null },
+    ship: { at: 'due', seats: SEATS.map(() => 1), hull: 1, yours: 0, parts: {}, out: 0, packs: 0, bears: null, charge: { next: LADEN.charges, onSat: true }, wait: 0, horn: 0, idle: 0, place: null, went: null },
   };
 }
 
@@ -88,7 +88,7 @@ export function setsOut(both, room) {
 export const podsLeft = (both, loadLeft) => both.pods.fromDark - both.pods.dark + seatsLeft(both) + both.drops.reduce((n, d) => n + (d.at === 'seated' ? 0 : loadLeft(d)), 0);
 
 /**
- * While you are below its great ship goes round over the clouds, and charges by its clock, every other time at your satellite: `dt` on; whether its beams are on that now. Its brood's clock runs on, too. `held`: hurt so far, it lets its last pods go first.
+ * While you are below its great ship goes round over the clouds, and charges by its clock, every other time at your satellite: `dt` on; whether its beams are on that now. Its brood's clock runs on, too. `held`: hurt by you so far, it lets its last pods go first.
  */
 export function shipAlone(both, dt, held) {
   const { ship } = both.pods, { charge } = ship;

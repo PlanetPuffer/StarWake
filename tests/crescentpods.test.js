@@ -109,14 +109,14 @@ test('a pod shot in its seat is lost with all in it, its seat stays empty, and t
   assert.equal(f.landings.filter((o) => o.seat !== undefined && o.phase === 'past').length, 7);
 });
 
-test('under seven tenths of its hull it lets the rest go one every 3 s, breath or not, and charges at nobody till they are gone', () => {
+test('with three tenths of its hull shot off it by you it lets the rest go one every 3 s, breath or not, and charges at nobody till they are gone', () => {
   let most = 0;
   for (const seed of [2, 3, 4, 5, 6]) {
     const sim = attack({ seed }), went = [];
     go(sim, (f) => here(f) && f.cruiser.flight.position.length() < LET_GO.within[1], { most: 100 });
     const { baseFight: f } = sim, c = f.cruiser;
     go(sim, () => c.charge.phase === null, { most: 30 });
-    c.dmg.hull = (LET_GO.hurt - 0.01) * c.dmg.hullMax;
+    c.laden.yours = LET_GO.hurt * c.dmg.hullMax;
     c.charge.next = 0;
     const n = seated(f).length;
     assert.ok(n > 3);
@@ -128,16 +128,41 @@ test('under seven tenths of its hull it lets the rest go one every 3 s, breath o
 });
 
 test('rushed, it lets them go from however far off it is; whole, only once it is near', () => {
-  const first = (hull) => {
+  const first = (yours) => {
     const sim = attack({ seed: 4 });
     go(sim, here, { most: 70, each: offShip(sim) });
     const { cruiser: c } = sim.baseFight;
-    c.dmg.hull = hull * c.dmg.hullMax;
+    c.laden.yours = yours * c.dmg.hullMax;
     go(sim, (f) => f.landings.some((k) => k.phase === 'lights'), { most: 60, each: offShip(sim) });
     return c.flight.position.length();
   };
-  assert.ok(first(0.49) > LET_GO.within[1] + 50);
-  assert.ok(first(1) <= LET_GO.within[1]);
+  assert.ok(first(0.5) > LET_GO.within[1] + 50);
+  assert.ok(first(0) <= LET_GO.within[1]);
+});
+
+test('what hurries its pods is your own harm and your wing\'s, on its hull, a pod in its seat or what is torn off it, and none of the base\'s ships or satellite', () => {
+  const sim = attack({ seed: 4, base: BASES.full });
+  go(sim, here, { most: 90, each: offShip(sim) });
+  const { baseFight: f } = sim, c = f.cruiser, by = (owner, source, ship, damage) => { sim.projectiles.spawn({ pos: ship.flight.position.clone(), vel: new Vector3(0, 0, 1), damage, owner, life: 0.1, radius: 1, source }); go(sim, () => false, { most: 0.2 }); return [c.laden.yours, c.dmg.hullMax - c.dmg.hull]; };
+  const [none, base] = by('wing', f.ships.ships[0].id, seated(f)[0].ship, 5), [yours] = by('player', sim.player.id, seated(f)[1].ship, 30);
+  assert.ok(none === 0 && base > 0 && Math.abs(yours - 30) < 1e-6, `${none} ${base} ${yours}`);
+  const [still, torn] = by('wing', f.ships.ships[0].id, c.vital[0], 1e6);
+  assert.ok(still === yours && torn > 0.24 * c.dmg.hullMax && !c.laden.rushed, `${still} ${torn}`);
+  assert.ok(by('player', sim.player.id, c.vital[1], 1e6)[0] > yours + 0.24 * c.dmg.hullMax);
+});
+
+test('a charge that has brought it in costs it the way back: it lets none go till it is on its way round again, so that none has a shorter way for it', () => {
+  const sim = attack({ seed: 3, base: { ...BASES.full, sat: { level: 4 } } }), off = [];
+  let charged = false;
+  go(sim, (f) => f.over || (here(f) && seated(f).length === 0), { most: 260, each(f) {
+    alone(f);
+    for (const k of f.landings) {
+      if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long);
+      if (charged && k.phase === 'lights' && !off.includes(k)) { off.push(k); assert.ok(f.cruiser.flight.position.length() > LET_GO.within[0] - 10, `${f.cruiser.flight.position.length()}`); }
+    }
+    charged ||= f.cruiser?.charge.phase === 'run';
+  } });
+  assert.ok(charged && off.length > 0, `${charged} ${off.length}`);
 });
 
 test('a slug through two pods in their seats hurts the ship once, and a blast that reaches a pod alone hurts it as much as the pod', () => {
@@ -229,10 +254,13 @@ test('the first four are not down before a base that no satellite warned has its
   assert.ok(up[0] < 20 && sim.time > up[0] + 18 && sim.time < CRUISER.at, `up at ${up}, down at ${sim.time}`);
 });
 
-test('it goes for your satellite straight out of its jump one time in three; the other times, and with none to go for, it lets pods go first', () => {
-  const first = (seed, sat) => { const sim = attack({ seed, base: { ...usualAt(8), ...(sat && { sat: { level: 4 } }) } }), { baseFight: f } = sim; let gone = null; go(sim, () => gone !== null, { most: 200, each(g) { alone(g); if (here(g) && g.cruiser.charge.phase === 'run') gone = [sim.time - CRUISER.at, g.cruiser.charge.sat !== null]; } }); return gone; };
-  const all = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => first(seed, true)), straight = all.filter(([t]) => t < 30);
-  assert.ok(all.every(([, sat]) => sat) && straight.length > 0 && straight.length < all.length && all.every(([t]) => t < 30 || t > LADEN.charges), `${all}`);
+test('it goes for your satellite first, but never before the first of its own pods is away', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const sim = attack({ seed, base: { ...usualAt(8), sat: { level: 4 } } }), { baseFight: f } = sim;
+    let left = null;
+    go(sim, () => left !== null, { most: 200, each(g) { alone(g); if (here(g) && g.cruiser.charge.phase === 'turn') left = [seated(g).length, g.cruiser.charge.sat !== null]; } });
+    assert.ok(left[0] < 8 && left[1], `${seed}: ${left}`);
+  }
 });
 
 test('who lies in a berth of your satellite is let go of as that is seared, and its jaws open', () => {
@@ -249,7 +277,7 @@ test('who lies in a berth of your satellite is let go of as that is seared, and 
 
 test('its beams put your satellite out for a while: no gun, missile, great gun, berth or dock of it, told and shown on the HUD; then it works again', () => {
   const sim = attack({ seed: 4, base: { ...BASES.full, sat: { level: 4 } } }), { baseFight: f } = sim, { sat } = f, ship = f.ships;
-  const told = go(sim, () => sat.seared > 0, { most: 120 });
+  const told = go(sim, () => sat.seared > 0, { most: 200, each(g) { alone(g); for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); } });
   const hit = told.find((e) => e.type === 'yourSat' && e.what === 'struck');
   assert.ok(hit.sears && hit.left === 3 && sat.whole && Math.abs(sat.seared - SEARED) < 0.1);
   assert.match(messageFor(hit, sim).news.text, /SEARED/);
@@ -268,7 +296,7 @@ test('none it lets go of falls through its horns', () => {
   let least = Infinity, n = 0;
   for (const seed of [1, 2, 3, 4]) {
     const sim = attack({ seed }), seen = new Set();
-    go(sim, (f) => f.over || (here(f) && f.dropsLeft() === 0), { most: 190, each(f) {
+    go(sim, (f) => f.over || (here(f) && f.dropsLeft() === 0), { most: 230, each(f) {
       offShip(sim)(f);
       for (const k of f.landings) if (k.seat !== undefined && k.phase === 'crosses' && f.cruiser.alive && k.t > 1) { seen.add(k); least = Math.min(least, hullGap(f.cruiser, k.ship.flight.position, 200)); }
     } });

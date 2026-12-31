@@ -8,6 +8,7 @@ import { POD_REACH } from '../gen/shipplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
 import { hullPoint } from './boss.js';
 import { arriving } from './hyperspace.js';
+import { RING } from './ring.js';
 import { podDue, podOut, roomBelow, setsOut } from './podsboth.js';
 
 /** A pod's lane: so many s from end to end, from `far` out, within `spread` radians to a side of the way they come and so steep a way down (`high`, radians), to within `apart` of the way down's middle. */
@@ -29,9 +30,9 @@ export const BEGUN_TAKES = 95;
 export const DARK_TAKES = 36;
 /**
  * One let go of its seat: lit for `lit` s before; pushed off along its own length by `push` units in `pushes` s and out past the ship's bow by `ahead`, and `beside` it on the side it goes down by, in `clears`, or it would fall through a horn; turned over with its foot the way it goes in `turns`; `held` s after it falls, at `pace` u/s, gained in `gains` s. The ship lets
- * them go so many s `apart`, from alternate horns, between so many units of the way down (`within`: right over it they would fall back through it) and not as it charges; with less than `hurt` of its hull left one every `rush` s, whether they are due or not and however far off it still is.
+ * them go so many s `apart`, from alternate horns, so many units off the way down (`within`: from its way round and no nearer, so that a charge that has brought it in costs it the way back and makes none of theirs shorter) and not as it charges; once you and your wing have shot `hurt` of its hull off it one every `rush` s, whether they are due or not, however far off it still is, and as near as `least` (right over it they would fall back through it): its answer to who goes for it first. What your base's ships and satellite do to it hurries none, or they would bring the pods down themselves.
  */
-export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: 2.4, turns: 1.9, pace: 72, gains: 3, within: Object.freeze([250, 1000]), apart: Object.freeze([2.6, 4.4]), hurt: 0.7, rush: 3 });
+export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: 2.4, turns: 1.9, pace: 72, gains: 3, within: Object.freeze([RING - 50, 1000]), least: 250, apart: Object.freeze([2.6, 4.4]), hurt: 0.3, rush: 3 });
 const TELLS = 60;   // units: no two of a wave set out nearer to each other
 const STANDS = 13;  // units: a pod's middle over the seat it stands in (gen/shipkit/bloomarmy.js: 6.5 over its foot, and twice as big)
 const BURNS = 0.28; // s between two that burn in their seats, the ship broken
@@ -141,11 +142,11 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     for (const k of landings) if (aboard(k)) { s.left++; lit ||= k.phase === 'lights'; }
     if (both) owed = Math.min(free(), both.drops.filter(isOwed).length);
     if (s.left === 0) owed = 0;
-    s.rushed ||= host.dmg.hull < LET_GO.hurt * host.dmg.hullMax;
+    s.rushed ||= s.yours >= LET_GO.hurt * host.dmg.hullMax;
     wait = (s.rushed ? Math.min(wait, LET_GO.rush) : wait) - dt;
     const off = host.flight.position.length(), due = s.left > 0 && (owed > 0 || s.rushed);
     s.goes = due || lit;
-    if (!due || lit || wait > 0 || arriving(host) || host.charge.phase !== null || off < LET_GO.within[0] || (off > LET_GO.within[1] && !s.rushed) || !room()) return;
+    if (!due || lit || wait > 0 || arriving(host) || host.charge.phase !== null || (s.rushed ? off < LET_GO.least : off < LET_GO.within[0] || off > LET_GO.within[1]) || !room()) return;
     const d = both?.drops.find(isOwed), k = landings.find((l) => d && d.seat !== null && l.seat === d.seat && l.phase === 'seated' && l.ship.alive) ?? next(); // (the one that was next below is so here)
     Object.assign(k, { phase: 'lights', t: 0 });
     if (both) {

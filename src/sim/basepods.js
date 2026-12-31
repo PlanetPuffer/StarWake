@@ -145,7 +145,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
 
   // ---------- in an attack fought above as well ----------
 
-  const ship = both?.pods.ship, rushed = () => Boolean(both) && ship.hull < LET_GO.hurt;
+  const ship = both?.pods.ship, rushed = () => Boolean(both) && ship.yours >= LET_GO.hurt;
   /** Its soldiers here, those of the pods that still lie in their seats, unlit, aside. */
   const here = () => landings.reduce((n, k) => n + ((!aboard(k) || k.phase === 'lights') && loaded(k) ? k.inside : 0), soldiers.length), room = () => roomBelow(both, here());
   /** A wave calls for a pod: one from the dark sets out over the clouds, one of the ship's is lit when that may (`seated`). */

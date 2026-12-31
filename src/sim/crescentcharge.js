@@ -92,9 +92,9 @@ export function fromLine(p, from, to) {
   return _axis.copy(from).addScaledVector(_way, t).distanceTo(p);
 }
 
-/** Your satellite, if one that carries pods to your base goes for it next: one charge in two, while it stands and lies so that its beams reach it and it does not. */
+/** Your satellite, if one that carries pods to your base goes for it next: one charge in two, once the first of its pods is away, while it stands and lies so that its beams reach it and it does not. */
 function satOf(c, world) {
-  const body = c.laden?.onSat && c.peaks.some((p) => p.alive) ? c.laden.prey.body() : null; // (its beams alone do it harm)
+  const body = c.laden?.onSat && c.laden.left < c.laden.pods.length && c.peaks.some((p) => p.alive) ? c.laden.prey.body() : null; // (its beams alone do it harm)
   if (!body) return null;
   const off = body.flight.position.distanceTo(c.flight.position);
   return off >= AT_SAT.near && off <= AT_SAT.reach && open(c, body.flight.position, world, -BEAM.ahead / 2, body) ? body : null;
@@ -153,7 +153,6 @@ export function stepCharge(c, world, dt) {
     s.next = LOOKS;
     const off = (f) => f.position.distanceTo(c.flight.position);
     if (c.laden && !c.laden.onSat && (c.laden.waits += LOOKS) > everyOf(c)) c.laden.onSat = true; // (nobody else has come in reach for so long)
-    if (c.laden?.straight && c.laden.onSat && c.laden.prey.body()?.flight.position.distanceTo(c.flight.position) > AT_SAT.reach) return; // (out of its jump, on its way in)
     s.sat = satOf(c, world);
     const mark = s.sat ?? markFor(c, sim, ATTACK, { seen: world.seen(), may: (f) => off(f) >= CHARGE.near && off(f) <= CHARGE.reach && open(c, f.position, world), squad: true });
     s.due = mark !== null;

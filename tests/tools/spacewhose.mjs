@@ -1,16 +1,16 @@
-// Who does away with what in the attack on your base fought in space with nobody flying (src/sim/basespace.js), without your satellite and with it: for why a base holds oftener, or too seldom, where tests/tools/basefight.mjs says how often.
+// Who does away with what in the attack on your base fought in space (src/sim/basespace.js), with nobody flying or by one of the hands of tests/basepilots.js, without your satellite and with it: for why a base holds oftener, or too seldom, where tests/tools/basefight.mjs says how often.
 //
-//   node tests/tools/spacewhose.mjs <navy|bloom> <assault|siege> <sector> <seeds, 101-112> [satellite's levels, by commas: 0,4] [base: full]
+//   node tests/tools/spacewhose.mjs <navy|bloom> <assault|siege> <sector> <seeds, 101-112> [satellite's levels, by commas: 0,4] [base: full] [hands: away] [gun: pulse]
 //
 // A column for each level of the satellite, 0 none, the same seeds. By fight: the fights won, how long, the tower's hull left (%); how many of the force got down, and who shot down the others (`burnt`: with their ship); when their great ship was broken and whose harm (% of its hull and
 // its parts') did it; the great gun's shots by what they were at; the satellite: how often it was charged or fired on and struck, how often and when it broke, what raiders took off it (% of its hull and shield), and how long it was out; the raiders that came, by who shot them down. The Crescent's: when it let its first pod go, when it was so hurt that it hurried them and how many it still had. Last, the fights won with it and not without, and the other way.
 import { holdSlot } from '../../scripts/test-slots.mjs';
-import { BASES } from '../basefightkit.js';
-import { flyBaseFight } from '../basepilots.js';
+import { BASES, usualAt } from '../basefightkit.js';
+import { HANDS, SITTERS, flyBaseFight } from '../basepilots.js';
 import { DT } from '../simkit.js';
 
-const [by, size, at, range = '', levels = '0,4', base = 'full'] = process.argv.slice(2), sector = Number(at), [from, to] = range.split('-').map(Number), columns = levels.split(',').map(Number);
-if (!['navy', 'bloom'].includes(by) || !['assault', 'siege'].includes(size) || !(sector >= 5) || !(to >= from) || !columns.every((l) => l >= 0 && l <= 4) || !BASES[base]) throw new Error('usage: node tests/tools/spacewhose.mjs <navy|bloom> <assault|siege> <sector> <from-to> [levels] [base]');
+const [by, size, at, range = '', levels = '0,4', base = 'full', hands = 'away', gun = 'pulse'] = process.argv.slice(2), sector = Number(at), [from, to] = range.split('-').map(Number), columns = levels.split(',').map(Number);
+if (!['navy', 'bloom'].includes(by) || !['assault', 'siege'].includes(size) || !(sector >= 5) || !(to >= from) || !columns.every((l) => l >= 0 && l <= 4) || !(BASES[base] || base === 'usual') || !(HANDS[hands] || SITTERS.includes(hands))) throw new Error('usage: node tests/tools/spacewhose.mjs <navy|bloom> <assault|siege> <sector> <from-to> [levels] [base] [hands] [gun]');
 await holdSlot();
 
 const rows = new Map(), count = new Map(), wins = {};
@@ -20,8 +20,8 @@ const when = (row, col, t) => { add(row, col, t); count.set(`${row}|${col}`, (co
 for (const level of columns) for (let seed = from; seed <= to; seed++) {
   const seen = new Map(); // of each of theirs: its hull and shield, who hit it last
   let ship = null, broke = false, rushed = false, let0 = null, great = 0, satWas = null;
-  const of = (fight, id) => (id === fight.sat?.body.id ? 'satellite' : fight.ships.has(id) ? 'ships' : 'nobody');
-  const r = flyBaseFight({ hands: 'away', base: { ...BASES[base], ...(level && { sat: { level } }) }, sector, size, seed, kind: 'space', comes: by === 'bloom' ? 'bloom' : null, watch(sim, out) {
+  const of = (fight, id, by) => (by === 'player' ? 'you' : id === fight.sat?.body.id ? 'satellite' : fight.ships.has(id) ? 'ships' : 'nobody');
+  const r = flyBaseFight({ hands, gun, base: { ...(base === 'usual' ? usualAt(sector) : BASES[base]), ...(level && { sat: { level } }) }, sector, size, seed, kind: 'space', comes: by === 'bloom' ? 'bloom' : null, watch(sim, out) {
     const { baseFight: fight, enemies } = sim, t = out.seconds;
     ship ??= fight.cruiser;
     const shot = Boolean(fight.sat?.great && fight.sat.kept.fired > great);
@@ -36,7 +36,7 @@ for (const level of columns) for (let seed = from; seed <= to; seed++) {
         s = { had: now, by: 'nobody', all: e.dmg.hullMax + e.dmg.shieldMax, gone: false };
         seen.set(e, s);
         const was = e.struckHull;
-        e.struckHull = (...hit) => { s.by = of(fight, hit[5]); return was ? was(...hit) : hit[0]; };
+        e.struckHull = (...hit) => { s.by = of(fight, hit[5], hit[4]); return was ? was(...hit) : hit[0]; };
         continue;
       }
       const off = s.had - now, mine = e === ship || e.mount?.host === ship;
@@ -83,6 +83,6 @@ for (const level of columns) for (let seed = from; seed <= to; seed++) {
   add(' tower left, %', level, 100 * r.tower);
 }
 const n = to - from + 1;
-console.log(`${by} ${size} at sector ${sector}, ${base}, seeds ${range}`.padEnd(44), columns.map((l) => (l ? `sat ${l}` : 'none').padStart(9)).join(''));
+console.log(`${by} ${size} at sector ${sector}, ${base}, ${hands}, seeds ${range}`.padEnd(44), columns.map((l) => (l ? `sat ${l}` : 'none').padStart(9)).join(''));
 for (const row of [...rows.keys()].sort()) console.log(row.padEnd(44), columns.map((l) => ((rows.get(row)[l] ?? 0) / (count.get(`${row}|${l}`) ?? n)).toFixed(2).padStart(9)).join(''));
 for (const l of columns.slice(1)) console.log(`paired: held with sat ${l} and not with ${columns[0] || 'none'} ${wins[l].filter((won, i) => won && !wins[columns[0]][i]).length}, the other way ${wins[l].filter((won, i) => !won && wins[columns[0]][i]).length}, of ${n}`);

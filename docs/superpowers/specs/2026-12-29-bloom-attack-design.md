@@ -475,10 +475,11 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 
 **What was built, in space alone**
 - The first four pods take longer on their way (`BEGUN_TAKES`), so every base has ships up to meet them.
-- **The Crescent's answer to a satellite is its charge**, one in two, and one time in three straight out of its jump (`STRAIGHT`). Its beams *sear* it (`SEARED`, 60 s): guns, missiles, great gun, dock and berths are out, and who lies in a berth is let go of. The comms say `SATELLITE SEARED`, the roster counts the seconds, its lamps go down and its dish stops; `THE SATELLITE WORKS AGAIN`. A navy's cruiser never sears.
-- Rushed, it lets its pods go under seven tenths of its hull, one every 3 s (`LET_GO`); this holds above and below at once too. A pod is an eighth of the tower at every sector (a twelfth in a siege).
+- **The Crescent's answer to a satellite is its charge**, one in two, never before the first of its own pods is away. Its beams *sear* it (`SEARED`, 35 s): guns, missiles, great gun, dock and berths are out, and who lies in a berth is let go of. The comms say `SATELLITE SEARED`, the roster counts the seconds, its lamps go down and its dish stops; `THE SATELLITE WORKS AGAIN`. A navy's cruiser never sears.
+- Rushed, it lets its pods go one every 3 s (`LET_GO`): once you and your wing have shot three tenths of its hull off it. What the base's ships and satellite do to it hurries nothing; till then a satellite's own work brought the pods down. This holds above and below at once too.
+- It lets pods go only from its way round (`LET_GO.within`): a charge at your satellite left it near the way down, its next pods had a tenth less far to fall and all eight got away, and that, not the searing, lost sieges with a satellite. A pod is an eighth of the tower at every sector (a twelfth in a siege).
 
-**Measured** at `a84d831d1` (seeds 1 to 24, GitHub), won of 24. In bold what lies outside.
+**Measured** at `a84d831d1` (seeds 1 to 24, GitHub), won of 24, **before the last three of these rules**: to be flown anew. In bold what lies outside.
 
 | | 5 | 8 | 12 | limit |
 |---|---|---|---|---|
@@ -490,7 +491,7 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 | weak / average | **16** / 22 | 22 / 24 | 23 / 23 | 17 / 20 |
 
 **Open**
-- **A satellite is not worth having here**: 38 of 48 assaults with IV, 41 without; in sieges I to III lose more than none. Not traced; perhaps the early charge brings the ship among yours, it is hurt sooner and lets its pods go at once.
+- **A satellite's worth**, traced with `tests/tools/spacewhose.mjs`. A siege at 12, 36 fights: none 21, I 6; I never charged 20, no raider at it 9, no berths 8; I with pods let go only from the way round 21. Assaults with no pods hurried and none charged straight out of its jump: none 32 and 32 of 36 (8, 12), I 34 and 34, II 35 and 35, III 35 and 36, IV 35 and 35: in order, and all some two of 24 too easy. The figures of all of it together are still to be flown.
 - **A pilot with a gun alone** loses at 5 and 8. Traced at 5, with pods worth less of the tower: some eight pods were down whatever he did, and then raiders came without end until the time ran out. Stopping them once every pod is settled, with weaker pods (`POD_UP` 0.2, a ninth of the tower below sector 8, `SHIP_ON_POD` 1.1, `BEGUN_TAKES` 72, `LET_GO` 0.85 and 1.4 s) gave 18 and 22 of 24, but then the full base alone won 29 and 30 of 36 sieges (24 at most) and who shoots only at the ship 23 of 24 at 5. Five such sets were tried on the same seeds; none held everything.
 - **Above and below at once, staying above, the full base alone loses every assault** (0 of 36 at 8 and 12; a navy 3 of 4). It was so before this part.
 
