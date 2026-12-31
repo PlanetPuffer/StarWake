@@ -13,13 +13,14 @@ const aside = () => f.position.copy(b ? at() : pod.at).add(v(0, 130, 0));
 const hold = (spare = null) => { for (const e of sim.enemies) if (e.side === 'bloom' && e !== spare) { if (e.role === 'bell' || e.role === 'bulwark') e.dmg.hull = e.dmg.hullMax; else if (!e.ofLanding) e.alive = false; } };
 /** `far` off it and `up` over it, `turn` (radians) round from dead ahead of it. */
 const round = (far, up, turn = 0) => { const p = at(), a = b.yaw + turn, x = p.x - Math.sin(a) * far, z = p.z - Math.cos(a) * far; return v(x, Math.max(p.y + up, high(x, z) + 2), z); };
-/** As `lead`, till it is walking `near` of what it goes at; with no `guns` left that is the wall. The eye's place: out from the middle of the two, square to the line between them. */
+/** As `lead`, till it is walking `near` of what it goes at (with no `guns` left that is the wall) and its lids are going up to send. The eye's place: behind it and off to one side of its line, low, the sky over what it hits. */
 const stops = (near, guns) => {
   assault(guns ? 'full' : undefined); keep();
   if (!guns) for (const { ship } of fight.guns.guns) ship.alive = false;
   until(() => { stout(); b = shields().find((o) => o.climbs === 0 && o.aim && (!guns || o.gun) && at0(o).distanceTo(o.aim.flight.position) < near) ?? null; return b; }, 400);
-  const to = b.aim.flight.position, line = to.clone().sub(at()).setY(0);
-  mid = at().clone().lerp(to, 0.5); wide = line.length(); line.normalize(); way = v(-line.z, 0, line.x);
+  until(() => { stout(); return b.lids > 0.5; }, 30);
+  mark = b.aim.flight.position.clone(); mid = at().clone(); wide = mid.distanceTo(mark);
+  const line = mark.clone().sub(mid).setY(0).normalize(); way = v(-line.z, 0, line.x).multiplyScalar(0.85).addScaledVector(line, -0.55);
 };
 /** Theirs and your guns stand anything. */
 const stout = () => { hold(); for (const { ship } of fight.guns.guns) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax; };
@@ -27,7 +28,7 @@ const volley = (near, guns, words) => ({
   seconds: 9, cut: true, rigid: true, fov: 46, sound: true,
   set: () => { stops(near, guns); say(words); },
   fly: () => { stout(); aside(); sw.input.fire = false; sw.input.secondary = false; },
-  eye: () => { const x = mid.x + way.x * wide * 1.25, z = mid.z + way.z * wide * 1.25; return v(x, high(x, z) + 24, z); }, at: () => mid.clone().add(v(0, 8, 0)),
+  eye: () => { const x = mark.x + way.x * wide * 1.3, z = mark.z + way.z * wide * 1.3; return v(x, high(x, z) + 24, z); }, at: () => mid.clone().lerp(mark, 0.5).add(v(0, 10, 0)),
 });
 const lead = (far = 175) => {
   assault(); keep();
@@ -62,19 +63,19 @@ export const SCENES = {
     eye: () => { const p = at(), x = p.x - Math.sin(yaw) * 6 + Math.cos(yaw) * 29, z = p.z - Math.cos(yaw) * 6 - Math.sin(yaw) * 29; return v(x, high(x, z) + 7, z); }, at: () => at().clone().add(v(0, -0.6, 0)),
   },
   ahead: {
-    seconds: 5, cut: true, rigid: true, fov: 40, sound: true,
+    seconds: 4, cut: true, rigid: true, fov: 40, sound: true,
     set: () => { lead(); shoots(round(36, 5, 0), false); hull(); say('From your seat: ahead, its slabs take most of your fire'); },
     fly: (u) => shoots(round(36, 5, 0), u > 0.1), eye: behindYou, at: () => at().clone(),
   },
   pack: {
-    seconds: 5, cut: true, rigid: true, fov: 40, sound: true,
+    seconds: 4, cut: true, rigid: true, fov: 40, sound: true,
     set: () => { lead(215); say('It leads its pack to the wall'); },
     fly: () => still(), eye: () => round(64, 30, Math.PI - 0.55), at: () => round(8, -2, Math.PI),
   },
   gun: volley(62, true, 'It stops short, settles, and sends four small missiles at a gun'),
   wall: volley(58, false, 'With no gun to reach, they go to the wall'),
   flares: {
-    seconds: 6, cut: true, rigid: true, fov: 50, sound: true,
+    seconds: 5, cut: true, rigid: true, fov: 50, sound: true,
     set: () => { lead(); hull(); say('A missile comes: six flares go up and draw it off'); },
     fly: () => {
       still(b.ship); t += 1 / 60;
