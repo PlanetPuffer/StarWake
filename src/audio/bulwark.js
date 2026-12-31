@@ -12,7 +12,7 @@ export const BULWARK_SOUNDS = Object.freeze({
     k.tone('thump', 190, 90, t, 0.07, 0.22, out);
     k.burst(t + 0.01, 0.34, 0.2, 'bandpass', 700, 2300, out, { q: 1.6, a: 0.05 }); } },
   /** One lands: a short dull burst, wet. */
-  bulwarkHit: { bus: 'ships', takes: 0, dur: 0.45, play(k, t, out) {
+  bulwarkHit: { bus: 'ships', takes: 0, dur: 0.32, play(k, t, out) {
     k.tone('thump', 105, 42, t, 0.24, 0.45, out);
     k.burst(t, 0.3, 0.26, 'lowpass', 900, 160, out, { q: 0.9 }); } },
   bulwarkFlares: { bus: 'ships', takes: 0, dur: 1.5, play(k, t, out) {
