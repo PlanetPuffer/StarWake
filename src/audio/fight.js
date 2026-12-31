@@ -142,6 +142,7 @@ export const FIGHT_SOUNDS = Object.freeze({
   plateHit: PLATE,
   /** A drop of that acid on a plate: four a second at the most, and it takes no other sound's place. */
   dropOnPlate: { ...PLATE, sure: false, gap: 0.25 },
+  /** A plate shot off you: its clamp cracks, and the iron rings as it turns away. */
   plateOff: { bus: 'hits', takes: 0, sure: true, dur: 0.77, play(k, t, out) {
     k.burst(t, 0.05, 0.3, 'bandpass', 2100, 900, out, { q: 1.4 });
     k.clang(262 * k.about(0.02), t, 0.75, 0.13, out);

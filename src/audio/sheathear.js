@@ -1,7 +1,7 @@
 // When the rogues' cruiser is heard, by its events: its launch, its skin clacking open and home, the hiss of its fins' jets, by how hard
 // they push, and its guns (rogueguns.js): their warnings, their strikes, and a warning cut short when its attack fires nothing. One hiss at a time: a jet that flickers, or a second fin's, adds none.
 // What lasts is followed frame by frame in the sim (`listen`), and ends with what makes it: the charge's engines and each
-// of its beams, its great rockets coming, and the great shot's slug going by you.
+// of its beams with the ship; its great rockets coming and the great shot's slug going by you with themselves, which fly on without it.
 import { Vector3 } from 'three';
 import { PEAKS } from '../gen/roguecruiserplan.js';
 import { FLIGHT } from '../sim/roguecruiserflight.js';
@@ -23,14 +23,14 @@ const warningOf = (id, attack) => `${id}:${attack}`;
 
 /**
  * `heard` is createHearing's. `told(ev, time)`: a 'sheath' event heard at the sim's `time`. `listen(sim)`: every frame. `burns(ev)`: a 'lampBurn',
- * heard if the lamp is a rogues' cruiser's (a navy's sends the same). `down(id)`: that cruiser is gone, and all it sounded ends. `cruiser(id)`: the rogues' cruiser of that id in the sim, if there is one.
+ * heard if the lamp is a rogues' cruiser's (a navy's sends the same). `down(id)`: that cruiser is gone, and all it sounded ends but what is heard of its shots still flying. `cruiser(id)`: the rogues' cruiser of that id in the sim, if there is one.
  */
 export function createSheathEar(audio, heard, cruiser) {
   let hissed = -Infinity, lit = '';
   const followed = []; // by cruiser, what of its sounds is followed frame by frame
   const of = (id) => {
     let s = followed.find((f) => f.id === id);
-    if (!s) followed.push(s = { id, shells: 0, slug: false, engines: false, engineKey: `${id}:engines`, rocketKey: `${id}:rockets`, rockets: false, next: 0, beams: PEAKS.map((_, i) => ({ on: false, key: `${id}:beam${i}` })) });
+    if (!s) followed.push(s = { id, gone: false, shells: [0, 0], slug: false, engines: false, engineKey: `${id}:engines`, rocketKey: `${id}:burning`, rockets: false, next: 0, beams: PEAKS.map((_, i) => ({ on: false, key: `${id}:beam${i}` })) });
     return s;
   };
   // (an event names a squadmate only: that it is at you is the cruiser's to say)
@@ -47,7 +47,7 @@ export function createSheathEar(audio, heard, cruiser) {
       audio.jetsCatch(heard(ev.pos, { level: 1 - PUSHES * (1 - Math.min(1, ev.push)) }));
     },
     warns: (ev) => {
-      if (ev.attack === 'volley') of(ev.id).shells = 0;
+      if (ev.attack === 'volley') of(ev.id).shells.fill(0);
       audio[WARNING[ev.attack]](ev.time, heard(ev.pos, { ...(ev.under ? UNDER : aimed(ev)), of: warningOf(ev.id, ev.attack) }));
     },
     stops: (ev) => audio.cut(warningOf(ev.id, ev.attack)),
@@ -58,7 +58,10 @@ export function createSheathEar(audio, heard, cruiser) {
         audio.rogueGreatFires(place());
         of(ev.id).slug = true;
       }
-      if (ev.attack === 'volley') audio.rogueShellFires(of(ev.id).shells++ % 4, { ...place(), side: ev.gun === RIGHT ? -ASIDE : ASIDE });
+      if (ev.attack === 'volley') {
+        const right = ev.gun === RIGHT ? 1 : 0; // its note is its gun's own, though a lane was never laid
+        audio.rogueShellFires(right + 2 * (of(ev.id).shells[right]++ % 2), { ...place(), side: right ? -ASIDE : ASIDE });
+      }
       if (ev.attack !== 'lamps') return;
       const pair = `${ev.id} ${time}`; // each lamp says it, both at once: one burning
       if (pair !== lit) audio.rogueLampsBurn(ev.time, place());
@@ -72,15 +75,14 @@ export function createSheathEar(audio, heard, cruiser) {
       audio.rogueShock(heard(ev.pos, { ...(ev.mate === undefined ? YOURS : THEIRS), of: ev.who }));
     },
   };
-  /** All that cruiser `id` sounds, ended. */
+  /** All that cruiser `id` sounds, ended: its rockets and its slug are followed on till they are by. */
   const down = (id) => {
     audio.cut(id);
     for (const attack of Object.keys(WARNING)) audio.cut(warningOf(id, attack));
-    const i = followed.findIndex((f) => f.id === id);
-    if (i < 0) return;
-    const s = followed.splice(i, 1)[0];
+    const s = followed.find((f) => f.id === id);
+    if (!s || s.gone) return;
+    s.gone = true;
     audio.cut(s.engineKey);
-    audio.cut(s.rocketKey);
     for (const beam of s.beams) audio.cut(beam.key);
   };
   // what the searches below look for, and find
@@ -142,10 +144,11 @@ export function createSheathEar(audio, heard, cruiser) {
       you = sim.player.flight.position;
       for (let i = followed.length - 1; i >= 0; i--) {
         const s = followed[i], c = cruiser(s.id);
-        if (!c || c.alive === false) { down(s.id); continue; }
-        charge(sim, c, s);
+        if (!s.gone && (!c || c.alive === false)) down(s.id);
+        if (!s.gone) charge(sim, c, s);
         rockets(sim, s);
         if (s.slug) passing(sim, s);
+        if (s.gone && !s.rockets && !s.slug) followed.splice(i, 1);
       }
     },
     burns(ev) { if (cruiser(ev.id)) audio.rogueBurn(heard(ev.from)); },

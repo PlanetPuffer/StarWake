@@ -177,6 +177,13 @@ test('the volley is four blows, each its own, right gun and left by turns to eit
   assert.ok(left.side > 0.3 && right.side < -0.3 && again.side === left.side, JSON.stringify(blows.slice(0, 3)));
 });
 
+test('a volley with a lane never laid keeps each gun its own note', () => {
+  const { played, told } = ear();
+  told('warns', 1, { attack: 'volley', time: 1.5 });
+  for (const gun of [1, 3, 1]) told('strikes', 3, { attack: 'volley', gun, time: 0.3 });
+  assert.deepEqual(played.filter((p) => p.name === 'rogueShellFires').map((p) => p.seconds), [1, 0, 3]);
+});
+
 test('its great rockets leave, and are heard burning louder as they come, till none is left', () => {
   const { played, rockets, listen, told } = ear();
   const rocket = (x) => ({ kind: 'missile', owner: 'enemy', source: 1, pos: at(x, 0, 0) });
@@ -217,7 +224,7 @@ test('its charge: the engines from its launch, each beam for as long as it burns
   assert.ok(SOUNDS.rogueEngines.dur(8) >= 8 && SOUNDS.rogueBeamBurns.dur(7, 0) >= 7);
 });
 
-test('a cruiser out of the sim, or gone from the fight, takes what lasts with it', () => {
+test('a cruiser out of the sim, or gone from the fight, takes what lasts with it, but not its rockets still flying', () => {
   for (const end of ['out', 'gone']) {
     const { played, cruiser, sim, rockets, listen, told, gone } = ear();
     Object.assign(cruiser.fly, { charging: true, state: 'run' });
@@ -230,7 +237,11 @@ test('a cruiser out of the sim, or gone from the fight, takes what lasts with it
     if (end === 'gone') told('gone', 2);
     else { gone(); listen(2); }
     const cuts = played.slice(from).filter((p) => p.name === 'cut').map((p) => p.of);
-    assert.deepEqual(sounded.filter((of) => !cuts.includes(of)), [], end);
-    assert.deepEqual(listen(3), [], end);
+    const rocket = sounded.find((of) => of.endsWith(':burning'));
+        assert.deepEqual(sounded.filter((of) => !cuts.includes(of)), [rocket], end);
+    assert.deepEqual(listen(3).map((p) => p.of), [rocket], `${end}: its rocket flies on, and is still heard`);
+    rockets.length = 0;
+    assert.deepEqual(listen(4), [{ name: 'cut', of: rocket }], end);
+    assert.deepEqual(listen(5), [], end);
   }
 });
