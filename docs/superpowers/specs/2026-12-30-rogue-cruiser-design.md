@@ -37,7 +37,7 @@ Two states. You can tell them apart from far off.
 |---|---|---|
 | Speed | slides at 38 to 66 | 150, your boost; 122 badly hurt |
 | Where | about 430 from you; it shuts under 235 or over 720 | straight ahead, going by you, its middle at least 75 off (it is 57 to its side) |
-| Turning | nose 0.45 a second (rad), on you | 0.2 a second: hardly; 0.34 near you, to go by |
+| Turning | nose 0.45 a second (rad), on you | 0.2 a second: hardly; up to about 0.63 to give way |
 | Pushed by | one fin's jet 32 a second squared; engines at most 12 | engines 95 a second squared |
 | For how long | 11 to 18 s, then it runs of its own accord | up to 5.5 s |
 | Guns | all | none but the charge |
@@ -48,6 +48,9 @@ Two states. You can tell them apart from far off.
 - **What holds it round you** is its main engines, low: they point at you, as weight does for a satellite.
 - **It shuts** in 1.1 s, comes round to where it will go, waits a beat of 0.35 to 0.85 s till its nose is there, and launches. It opens in 2.2 s: the fins lean ahead and burn hard to brake, its prow swings on to you, and it glides again.
 - **The slugs are gone.** *(Ruling)* The fins threw glowing slugs in sheet 4. A fin that both pushes and shoots says two things with one light. The jets hurt nobody.
+- **The charge's line is fixed as it launches**, from where you are then and how you are going. It turns off it only to give way: to you as it reaches you, or to a great body.
+- **How near a charge passes,** its hull from you, at the least: 78 if you stay still, 84 if you fly straight, 43 if you weave, 47 if you come at it, 9 if you circle. On the boost you can still fly into it: an ordinary knock, as with any great ship.
+- **It leaves** at 15% of its hull: it shuts, flies off at 122, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave.
 - **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
 
 ## 4. What it fires
@@ -197,8 +200,6 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 Settled by "Yes exactly as pictured", 30 December 2026: all its attacks, and the jets' colour (hot orange, a blue-white heart).
 
 ## 14. Built: PR 1, the model
-
-**For PR 2, still wrong in the mockup's flight:** at the end of a charge its middle goes by at 69 from a pilot who stays put, and it is 57 to its side, so its hull is some 8 off. That is a ram in all but name. The sim's must bear off sooner, till its hull is 60 off, and its test must measure the hull, not the middle.
 
 `src/gen/roguecruiserplan.js` is its plan: every part's place, size and share of the hull, how each stands as it opens (`standing`), where a muzzle is as its gun is aimed (`aimOf`, `muzzleAt`), a fin's mouth and the way it blows (`finFrame`), and whether a shot is clear (`clear`, `peakClear`). `src/gen/shipkit/roguecruiser.js` draws it; `src/render/roguecruiser.js` shows it (`act` opens it, `parted` parts the point, `lose`, `patch`, `scar`). Its pictures: `docs/mockups/rogue-cruiser/built.jpg`.
 

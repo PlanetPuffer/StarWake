@@ -15,3 +15,7 @@ Spec: `docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md`, sections 2, 3
 
 **For PR 3** (its guns): ask `clear(gun, target, { act, parted, gone })` before any shot; `c.fly.state === 'glide'` is when they may
 fire; `c.gone` holds the names of the parts that are off; an attack takes its mark from `markFor` itself, not from `c.mark`.
+
+**Left** (1 to 3 are built and tested; `src/render/cruiser.js` stands the ship): step 4's pieces coming off and break-up, to be checked
+on screen; step 5 (debug key, sounds, shot scenario, verify file, the spec's Built part for this PR); the change note, the review, the PR.
+Open: a run's turning, giving way, reaches 0.63 a second against a wanted ceiling of 0.6 (`bears` is 0.62).
