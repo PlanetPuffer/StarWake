@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { GUARD_AXLE, GUARD_BORE, GUARD_BORNE, GUARD_CORE, GUARD_DRUM, GUARD_MOUTH, GUARD_SHELL, GUARD_WIDE, SKYGUARD } from '../gen/shipkit/skyguard.js';
 import { LOST } from '../sim/bulwark.js';
+import { SKYGUARD as RULES } from '../sim/skyguard.js';
 import { ENDS, earthMaterial, lumps, sodShape } from './diggers.js';
 
 /** Drawn at once, the dead among them. */
@@ -25,6 +26,7 @@ const TREADS = 14, TREAD = 3.6;           // of the ground it has pressed, how m
 export const LAYS = 2 + TREADS;
 const HEAPS = 3 * MOST * 2, SODS = 7, CLODS = 6, GRIT = new THREE.Color(0xa29d88), HEART = new THREE.Color(0.75, 2.1, 0.3);
 const DROPS = [0.25, 0, 0.08, 0.16, 0.12, 0.1, 0.28, 0, 0.14], FALLS = [0.35, 0.5, 0.45, 0.5, 0.6, 0.75, 0.8, 0.1, 0.62]; // s after it is lost that each of its bodies (NAMES) goes, and s it falls
+const FALL = 30;                           // how fast one lost in the air, as it climbed out of its pod, gathers speed down (units/s²): whole, and it comes apart as it strikes
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, min, max, abs, PI, exp, hypot, atan2, sqrt } = Math;
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const rand = (i, n) => { const x = sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -81,7 +83,7 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
     return into.setFromUnitVectors(Y, axis);
   }
   const first = (ship, yaw) => ({
-    x: ship.flight.position.x, z: ship.flight.position.z, yaw, rolled: 0, slid: 0, lean: 0, leaning: 0, limp: 0, died: null, hull: ship.dmg.hull, hurt: 0, whole: true, open: 0, side: 1, bit: 0, settled: false, salt: ship.id % 97, struck: -1e9,
+    x: ship.flight.position.x, z: ship.flight.position.z, yaw, up: 0, rolled: 0, slid: 0, lean: 0, leaning: 0, limp: 0, died: null, hull: ship.dmg.hull, hurt: 0, whole: true, open: 0, side: 1, bit: 0, settled: false, salt: ship.id % 97, struck: -1e9,
     trod: new Float64Array(3 * TREADS), treads: 0, since: TREAD,
     at: NAMES.map(() => new THREE.Vector3()), turn: NAMES.map(() => new THREE.Quaternion()), rest: NAMES.map(() => new THREE.Vector3()), lain: NAMES.map(() => new THREE.Quaternion()), size: NAMES.map(() => 1),
   });
@@ -110,15 +112,16 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
   }
 
   /** Alive: how it goes and stands, into `st.at` and `st.turn`. */
-  function lives(st, ship, yaw, dt, now) {
-    const guard = ship.skyguard, phase = guard.phase, t = guard.t, aim = guard.aim, was = st.open, at = meshOf(ship)?.position ?? ship.flight.position;
+  function lives(st, b, yaw, dt, now) {
+    const ship = b.ship, guard = ship.skyguard, phase = guard.phase, t = guard.t, aim = guard.aim, was = st.open, at = meshOf(ship)?.position ?? ship.flight.position;
     st.open = phase === 'plants' ? clamp(t / PLANTS, 0, 1) : phase === 'stands' ? 1 : phase === 'lifts' ? 1 - clamp(t / LIFTS, 0, 1) : 0;
+    st.up = b.climbs > 0 ? max(0, at.y - high(at.x, at.z) - RULES.over) : 0;
     const goes = st.open === 0 && was === 0;
     if (goes) { // what it turns is the ground it covers; what of its way is aside is a turn's, not a roll's
       const dx = at.x - st.x, dz = at.z - st.z, on = -(dx * sin(yaw) + dz * cos(yaw)), rise = high(at.x, at.z) - high(st.x, st.z);
       st.rolled += Math.sign(on) * hypot(on, on ? rise : 0) / GUARD_DRUM;
       st.x = at.x; st.z = at.z; st.yaw = yaw; st.since += hypot(dx, dz);
-      if (st.since >= TREAD) { const i = 3 * (st.treads++ % TREADS); st.trod[i] = at.x; st.trod[i + 1] = at.z; st.trod[i + 2] = yaw; st.since = 0; }
+      if (st.up > 0) st.since = 0; else if (st.since >= TREAD) { const i = 3 * (st.treads++ % TREADS); st.trod[i] = at.x; st.trod[i + 1] = at.z; st.trod[i + 2] = yaw; st.since = 0; }
       if (dt > 0) st.slid += (on / dt - st.slid) * min(1, 6 * dt);
     } else if (dt > 0) st.slid *= exp(-6 * dt);
     if (st.open > 0 && (was === 0 || !st.settled)) {
@@ -185,11 +188,11 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
     const ship = b.ship, guard = ship.skyguard, yaw = b.yaw ?? 0, now = sim.time;
     let st = seen.get(ship.id);
     if (!st) seen.set(ship.id, (st = first(ship, yaw)));
-    if (ship.alive || st.died === null) lives(st, ship, yaw, ship.alive ? dt : 0, now);
-    if (!ship.alive && st.died === null) { st.died = now; falls(st, guard.aim.yaw); effects.sapBurst(st.at[CRADLE], 1.5); }
+    if (ship.alive || st.died === null) lives(st, b, yaw, ship.alive ? dt : 0, now);
+    if (!ship.alive && st.died === null) { st.died = now; falls(st, guard.aim.yaw); effects.sapBurst(v.copy(st.at[CRADLE]).setY(v.y + st.up), 1.5); }
     const t = st.died === null ? 0 : now - st.died, rests = b.lies ?? LOST.lies;
     if (t > rests + LOST.sinks) return;
-    const sunk = 7 * smoothstep(t, rests, rests + LOST.sinks), dead = st.died === null ? 0 : min(1, t * 4), off = eye.distanceTo(st.at[CRADLE]);
+    const sunk = 7 * smoothstep(t, rests, rests + LOST.sinks), dead = st.died === null ? 0 : min(1, t * 4), up = max(0, st.up - 0.5 * FALL * t * t), apart = t - sqrt((2 * st.up) / FALL), off = eye.distanceTo(st.at[CRADLE]);
     st.whole = off < FAR * (st.whole ? 1 : KEEPS);
     st.hurt = ship.dmg.hull < st.hull ? 1 : max(0, st.hurt - 4 * dt); st.hull = ship.dmg.hull;
     const gathers = st.died === null && guard.fires != null && !guard.stunned ? clamp(1 - (guard.fires - now) / GATHERS, 0, 1) : 0, flicker = lerp(1, 0.12 + 0.9 * rand(Math.floor(now * 13), st.salt), st.limp);
@@ -197,12 +200,12 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
     for (let i = 0; i < NAMES.length; i++) {
       const light = i === HALF + 2;
       if (light && st.died !== null) continue;
-      if (st.died === null) m.compose(st.at[i], st.turn[i], s3.set(1, st.size[i], 1));
+      if (st.died === null) m.compose(axis.copy(st.at[i]).setY(axis.y + up), st.turn[i], s3.set(1, st.size[i], 1));
       else {
-        const k = clamp((t - DROPS[i]) / FALLS[i], 0, 1), f = k * k, after = t - DROPS[i] - FALLS[i];
+        const k = clamp((apart - DROPS[i]) / FALLS[i], 0, 1), f = k * k, after = apart - DROPS[i] - FALLS[i];
         v.lerpVectors(st.at[i], st.rest[i], f); q2.slerpQuaternions(st.turn[i], st.lain[i], f); axis.copy(v);
         if (k < 1 && i !== DRUM) axis.y += max(0, -clears(i, axis, q2) - 0.15); else if (after > 0 && after < 0.22) axis.y += (i === DRUM || i === CRADLE ? 0.05 : 0.3) * sin((PI * after) / 0.22);
-        axis.y -= sunk;
+        axis.y += up - sunk;
         m.compose(axis, q2, s3.set(1, 1, 1));
       }
       herds[i].put(m, i === GUN ? gathers * 0.9 : 0, dead, light ? bright * 1.2 : bright);
@@ -212,7 +215,7 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
       v.set(0, 0, -lerp(9.7, 11.6, gathers)).applyQuaternion(st.turn[GUN]).add(st.at[GUN]);
       hearts.setMatrixAt(lit++, m.compose(v, st.turn[GUN], s3.set(wide, wide, wide)));
     }
-    const shades = (1 - smoothstep(off, 420, 640)) * (1 - smoothstep(t, rests, rests + LOST.sinks));
+    const shades = (1 - 0.7 * min(1, up / 12)) * (1 - smoothstep(off, 420, 640)) * (1 - smoothstep(t, rests, rests + LOST.sinks));
     if (!under || shades <= 0) return;
     under.put(st.x, st.z, st.yaw, 6.2, 4.6, 0.3 * bright * (1 - dead), 0.85 * shades, 0, st.salt);
     for (let n = min(st.treads, TREADS), k = 1; k <= n; k++) { // the ground its drum has pressed, which stays where it was

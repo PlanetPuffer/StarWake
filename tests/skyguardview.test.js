@@ -5,6 +5,7 @@ import { Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { BITES, createSkyguardView } from '../src/render/skyguards.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { GUARD_AXLE, GUARD_BORE, GUARD_DRUM, GUARD_MOUTH, GUARD_WIDE, SKYGUARD, SKYGUARD_FAR } from '../src/gen/shipkit/skyguard.js';
+import { SKYGUARD as RULES } from '../src/sim/skyguard.js';
 
 const made = (bodies) => Object.fromEntries(Object.entries(bodies).map(([name, draw]) => { const k = createKit(); draw(k); const g = k.finish(); g.computeBoundingBox(); return [name, g]; }));
 const NEAR = made(SKYGUARD), FAR = made(SKYGUARD_FAR), count = (all) => Object.values(all).reduce((n, g) => n + (g.index ?? g.attributes.position).count / 3, 0);
@@ -91,4 +92,20 @@ test('lost, rolling or planted, every part comes down to the ground and lies the
       for (let i = 0; i < at.count; i++) shells.forEach((shell, k) => { v.fromBufferAttribute(at, i).applyMatrix4(s.where(n)).applyMatrix4(shell); assert.ok(Math.abs(v.x) > GUARD_WIDE || Math.hypot(v.y, v.z) > GUARD_DRUM, `${phase}: ${n} through rind ${k}, ${v.toArray()}`); });
     }
   }
+});
+
+test('climbing out it is drawn as high as it is, and killed there it drops to the ground: no jump, nothing left in the air', () => {
+  const s = seen(SLOPE), p = s.ship.flight.position, over = RULES.over, high = 9, y = (n) => new Vector3().setFromMatrixPosition(s.where(n)).y;
+  p.set(6, SLOPE(6, 4) + over, 4); s.go(0.1); const stood = PARTS.map(y);
+  s.b.climbs = 1; p.y += high; s.go(0.1);
+  PARTS.forEach((n, i) => assert.ok(Math.abs(y(n) - stood[i] - high) < 0.2, `${n} is drawn ${(y(n) - stood[i]).toFixed(2)} up for ${high}`));
+  s.ship.alive = false;
+  let was = PARTS.map(y), fell = PARTS.map(() => 0), lands = 0;
+  for (let i = 0; i < 180; i++) {
+    s.go(1 / 60);
+    PARTS.forEach((n, k) => { const now = y(n), d = was[k] - now; assert.ok(d < fell[k] + 0.25, `${n} jumps ${d.toFixed(2)} in a frame, ${i} after, from ${fell[k].toFixed(2)}`); assert.ok(s.low(n) > -BITES - 0.12, `${n} is ${s.low(n)} at ${i}`); fell[k] = Math.max(0, d); was[k] = now; });
+    if (!lands && Math.min(...PARTS.map(s.low)) < 0.1) lands = (i + 1) / 60;
+  }
+  assert.ok(lands > 0.5 && lands < 1.2, `on the ground after ${lands} s`);
+  for (const n of PARTS) if (n !== 'cradle') assert.ok(s.low(n) < 0.25, `${n} hangs ${s.low(n)}`);
 });
