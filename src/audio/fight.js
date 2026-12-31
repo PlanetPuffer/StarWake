@@ -79,6 +79,11 @@ export function killed(k, t, out, last = false) {
   if (last) k.tone('triangle', 440, 440, t + 0.18, 0.5, 0.1, out);
 }
 
+/** One wet swallow of acid, from `f` Hz down, `long` s, `loud` beside the Ovarch's own. */
+export function swallow(k, t, out, f, long, loud = 1) {
+  k.tone('sine', f, f * 0.35, t, long, 0.16 * loud, out);
+  k.burst(t, long, 0.07 * loud, 'lowpass', f * 6, f * 1.5, out);
+}
 /** A big attack is coming, `seconds` from now: a low growl that climbs, and stops dead as it lands. */
 export function growl(k, t, out, seconds = 1.4) {
   k.buzz('sawtooth', 82, 196, 1.5, 0.9, t, seconds, 0.11, out, { a: seconds * 0.8 });
@@ -118,6 +123,8 @@ const surfaceOf = (surface) => (surface === 'shield' ? HITS.shield : surface ===
 /** The one sound of a hit whose matchup is `effect`: what it lands on, unless it shrugs it off or is sealed. */
 const struck = (surface, effect) => (effect === 'weak' ? HITS.weak : effect === 'sealed' ? HITS.sealed : surfaceOf(surface));
 
+const HIT_YOU = { bus: 'hits', takes: 1, sure: true, dur: (shield) => (shield ? HITS.you : HITS.yourHull).dur, play: (k, t, out, shield) => (shield ? HITS.you : HITS.yourHull).play(k, t, out) };
+
 export const FIGHT_SOUNDS = Object.freeze({
   /** A shot of someone else's, by its `kind` (see FOES). */
   foe: { bus: 'guns', takes: 1, dur: (kind) => FOES[kind].dur, play: (k, t, out, kind) => FOES[kind].play(k, t, out) },
@@ -125,7 +132,9 @@ export const FIGHT_SOUNDS = Object.freeze({
     struck(surface, effect).play(k, t, out);
     if (effect === 'strong') HITS.strong.play(k, t, out);
   } },
-  hitYou: { bus: 'hits', takes: 1, sure: true, dur: (shield) => (shield ? HITS.you : HITS.yourHull).dur, play: (k, t, out, shield) => (shield ? HITS.you : HITS.yourHull).play(k, t, out) },
+  hitYou: HIT_YOU,
+  /** A drop of a spray on you (the rogues' cruiser's acid), heard as any hit but ten times a second at the most. */
+  dropOnYou: { ...HIT_YOU, gap: 0.09 },
   /** A hit on you that a plate bolted over your hull takes: iron, dull, and no thud of your own. */
   plateHit: { bus: 'hits', takes: 0, sure: true, dur: 0.26, play(k, t, out) {
     k.clang(205 * k.about(0.03), t, 0.24, 0.1, out); k.tone('triangle', 205, 168, t, 0.1, 0.16, out);

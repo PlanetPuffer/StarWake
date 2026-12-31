@@ -52,9 +52,11 @@ const SHAPES = {
   strike: [1.1, 1.1, 9], // a striker's: no wider than the bore it leaves
   acidfire: [0.4, 0.4, 5], // a gunner's: small and quick, a stream of them
   thorn: [2.3, 2.3, 16], // the Crescent's: a long spike, a row of them seen edge on as a row
+  rowthorn: [1.4, 1.4, 12], // the rogues' cruiser's: a slim dart, nine at once from one barrel
   beamlet: [1.3, 1.3, 70],  // a carbine tick a mirror plate turned back: a thin line, as long as a step of its flight
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
   spray: [1.2, 1.2, 3],      // the acid sprayer's: fat little droplets, a stream of them
+  rogueacid: [2.2, 2.2, 8],  // the rogues' cruiser's spit: long drops, seen from far off, so none is too thin to draw; no wider than its barrel
   needle: [0.5, 0.5, 8],     // the Needle gun's: thin bright darts
   turret: [2, 2, 6],         // the Ironclad's turrets': one fat charge at a time
   acidbolt: [0.9, 0.9, 6],   // a stolen Repeater's: small and quick
@@ -87,6 +89,11 @@ const look = (scale, color) => Object.freeze({
   glow: color.clone().multiplyScalar(0.4),
   core: color.clone().multiplyScalar(0.33).lerp(WHITE.clone().multiplyScalar(1.8), 0.45),
 });
+/** The rogues' cruiser's spit: a faint glow, so the drops of its stream do not melt into one another, and gone as one reaches your eye, or a stream come head on is one great white blob: from `near` units off its glow fades, and from `end` off the whole drop shrinks and dims. */
+const DROP = Object.freeze({ ...look(SHAPES.rogueacid, SPRAY), glow: SPRAY.clone().multiplyScalar(0.2), near: 120, end: 60 });
+/** A row's thorn (sim/roguecruiserguns.js ROW): they fly near one another, so its core only just passes the bloom's threshold, and it `slides` out of its barrel, never behind it, dim till the row has parted. */
+const ROW_THORN = Object.freeze({ scale: SHAPES.rowthorn, color: THORN, glow: new THREE.Color(0x86e010).multiplyScalar(0.45), core: new THREE.Color(0.75, 1.05, 0.4), slides: true });
+const APART = 45; // how far on such a row has parted, and each is as bright as it gets
 const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
@@ -104,9 +111,11 @@ const LOOKS = {
   strike: { player: look(SHAPES.strike, STRIKE), enemy: look(SHAPES.strike, STRIKE), wing: look(SHAPES.strike, STRIKE) },
   acidfire: { player: look(SHAPES.acidfire, STRIKE), enemy: look(SHAPES.acidfire, STRIKE), wing: look(SHAPES.acidfire, WING_BOLT) },
   thorn: { player: look(SHAPES.thorn, THORN), enemy: look(SHAPES.thorn, THORN), wing: look(SHAPES.thorn, THORN) },
+  rowthorn: { player: ROW_THORN, enemy: ROW_THORN, wing: ROW_THORN },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
   spray: { player: look(SHAPES.spray, SPRAY), enemy: look(SHAPES.spray, SPRAY), wing: look(SHAPES.spray, SPRAY) },
+  rogueacid: { player: DROP, enemy: DROP, wing: DROP },
   acidbolt: { player: look(SHAPES.acidbolt, SPRAY), enemy: look(SHAPES.acidbolt, ENEMY_BOLT), wing: look(SHAPES.acidbolt, WING_BOLT) }, // a Grafter's stolen guns' (sim/rack.js), its own acid
   acidslug: { player: look(SHAPES.acidslug, SPRAY), enemy: look(SHAPES.acidslug, ENEMY_BOLT), wing: look(SHAPES.acidslug, WING_BOLT) },
   needle: { player: look(SHAPES.needle, NEEDLE), enemy: look(SHAPES.needle, ENEMY_BOLT), wing: look(SHAPES.needle, WING_BOLT) }, // a kit's in its side's colour
@@ -118,7 +127,7 @@ const LOOKS = {
 };
 
 /**
- * How a projectile of `kind` (bolt, pellet, slug, barb, thorn, beamlet, driver, spray, needle, arc, ricochet, turret, acidbolt or acidslug) fired by `owner` (the player, the enemies, the wing, or
+ * How a projectile of `kind` (bolt, pellet, slug, barb, thorn, rowthorn, rogueacid, beamlet, driver, spray, needle, arc, ricochet, turret, acidbolt or acidslug) fired by `owner` (the player, the enemies, the wing, or
  * your capital's turrets, `cover`, whose bolts only are, in the ally colour as the wing's) is
  * drawn: its scale and colour, shared, never built per bolt.
  */
@@ -175,6 +184,9 @@ const _spray = new THREE.Vector3();
 const _side = new THREE.Vector3();
 const _low = new THREE.Vector3();
 const SHIELD_SPARK = new THREE.Color(0.5, 0.8, 1.6);
+// The rogues' cruiser's acid on you: a few drops, small and soon gone, none where they would be close before your eye.
+const SPLASH = new THREE.Color(0.45, 1.5, 0.12);
+const SPLASH_DROPS = 5, SPLASH_SIZE = 0.45, SPLASH_SPEED = 9, SPLASH_LIFE = 0.34, SPLASH_CLEAR = 6;
 const SHIELD_GLOW = new THREE.Color(0.35, 0.75, 1.6);
 const SMOKE = new THREE.Color(0.2, 0.18, 0.17);
 const SOOT = new THREE.Color(0.035, 0.031, 0.027); // a smoke gun's
@@ -486,6 +498,7 @@ export function createEffects(scene) {
   const zAxis = new THREE.Vector3(0, 0, 1);
   // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, which occupant that was.
   let wake = null;
+  let eye = null; // where the camera of the last frame stands
   const wakeSpark = (q) => light.spawn(q, 0, 0, 0, WAKE, 0.7, 0.25, 0);
   /** Instance `n`: a Starfall's shot at `at`, along bq: its look's core, `long` times as long, in a gold edge of brightness `lit`. */
   function goldBolt(n, at, { scale: [x, y, z], core }, long, size, lit) {
@@ -681,6 +694,18 @@ export function createEffects(scene) {
       if (effect === 'weak') return dud(p);
       if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
       burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
+    },
+    /** The rogues' cruiser's acid landing on you: a few green drops flung out, never toward your eye. */
+    acidSplash(p) {
+      if (eye && p.distanceTo(eye) < SPLASH_CLEAR) return;
+      if (eye) _side.copy(eye).sub(p).normalize();
+      else _side.set(0, 0, 0);
+      for (let k = 0; k < SPLASH_DROPS; k++) {
+        _spray.randomDirection();
+        const toward = Math.max(0, _spray.dot(_side));
+        _spray.addScaledVector(_side, -2 * toward).multiplyScalar(SPLASH_SPEED * (0.4 + 0.6 * Math.random()));
+        light.spawn(p, _spray.x, _spray.y, _spray.z, SPLASH, SPLASH_SIZE, SPLASH_LIFE * (0.6 + 0.4 * Math.random()), 3);
+      }
     },
     /** Violet sparks off your violet self, `strong` as its light gathers, is a ship, or goes. */
     violetSparks(p, strong = false) { burst(light, p, strong ? 24 : 8, strong ? 34 : 24, VIOLETS, strong ? 0.8 : 0.6, 0.4, 2.5); },
@@ -968,10 +993,24 @@ export function createEffects(scene) {
           goldBolt(n++, at, shape, FALL_LONG, 1, 1);
         } else {
           bm.compose(at, bq, bs.fromArray(shape.scale).multiplyScalar(weight));
+          let lit = weight, whole = weight;
+          if (shape.slides) {
+            const flown = b.pos.distanceTo(b.origin);
+            bm.scale(bs.set(1, 1, Math.min(1, Math.max(0.05, (2 * flown) / shape.scale[2]))));
+            const apart = Math.min(1, flown / APART);
+            lit *= apart;
+            whole *= 0.55 + 0.45 * apart;
+          }
+          if (shape.near && eye) {
+            const d = at.distanceTo(eye), left = Math.min(1, d / shape.end);
+            lit *= Math.min(1, (d / shape.near) ** 2) * left * left;
+            whole *= left * left;
+            bm.scale(bs.setScalar(left));
+          }
           glows.setMatrixAt(n, bm);
-          glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(weight));
+          glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(lit));
           cores.setMatrixAt(n, bm);
-          cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(weight));
+          cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(whole));
           n++;
         }
         if (b.kind !== 'slug' && b.kind !== 'bowslug') return;
@@ -999,6 +1038,7 @@ export function createEffects(scene) {
       }
     },
     update(dt, pixelHeight, camera) {
+      eye = camera.position;
       light.update(dt, pixelHeight, camera);
       smoke.update(dt, pixelHeight, camera);
       updatePanels(dt);

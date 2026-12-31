@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { chromeArgs, findChrome } from '../scripts/shot-lib.mjs';
 
 let chrome = null;
@@ -87,11 +87,10 @@ window.drawn = {
 };
 `;
 
-test('a kit ship\'s shaders compile, draw it in two calls, and draw what moves, is spent or is gone as such', { skip: !chrome && 'no Chrome here' }, async () => {
+test('a kit ship\'s shaders compile, draw it in two calls, and draw what moves, is spent or is gone as such', { skip: !chrome && 'no Chrome here' }, async (t) => {
   const { outputFiles: [{ text }] } = await build({ stdin: { contents: PAGE, resolveDir: fileURLToPath(new URL('..', import.meta.url)) }, bundle: true, format: 'iife', write: false, logLevel: 'error' });
-  const browser = await chromium.launch({ executablePath: chrome, args: chromeArgs() });
-  try {
-    const page = await browser.newPage(), errors = [];
+  await onPage(t.name, async (page) => {
+    const errors = [];
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text().slice(0, 600)); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setContent('<!DOCTYPE html><html><body></body></html>');
@@ -108,7 +107,5 @@ test('a kit ship\'s shaders compile, draw it in two calls, and draw what moves, 
     for (const other of ['rest', 'full', 'flameMoved']) assert.ok(drawn[other] > 60, `${other}: ${drawn[other]}`);
     assert.ok(drawn.flameGone <= near, `the glow of an engine that has come off: ${drawn.flameGone}`);
     assert.ok(drawn.hurt > 300, `hurt: ${drawn.hurt}`);
-  } finally {
-    await browser.close();
-  }
+  }, { switches: chromeArgs() });
 });

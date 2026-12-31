@@ -106,9 +106,9 @@ export function outlineOf(hull) {
 }
 
 /** A navy's cruiser of `sim` under `root`, drawn as the game's view draws it: the ship, its lamps' beams, its lane and its shell. */
-function createNavyCruiser(sim, root, effects, capitals) {
+function createNavyCruiser(sim, root, { effects, poseOf }, capitals) {
   const ships = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos));
-  const views = [createCruiserFight(sim, root, effects, ships), createCapitalFight(sim, root, effects, capitals)], [ship, shots] = views;
+  const views = [createCruiserFight(sim, root, effects, ships, poseOf), createCapitalFight(sim, root, effects, capitals)], [ship, shots] = views;
   return {
     beforeStep: () => ship.beforeStep(),
     handle(ev) { for (const v of views) v.handle(ev); },
@@ -117,6 +117,7 @@ function createNavyCruiser(sim, root, effects, capitals) {
       ships.update(dt, time, 'high', eye);
       shots.sync(dt, 'high', eye, alpha);
     },
+    draw: (camera, heightPx) => ship.draw(camera, heightPx),
     dispose() {
       for (const v of views) v.dispose();
       ships.dispose();
@@ -233,7 +234,7 @@ export function createShowView({ compile = () => {}, bake = () => () => {}, ...o
     const actors = createActors(show.sim, root, bake);
     const capitals = createCapitals(show.sim, root, actors.effects, { atRest: true }); // a capital ship is drawn by its own view, not the actors'; shown at rest
     const crescent = show.sim.crescent ? createCrescentView(show.sim, root, actors.effects, new THREE.Vector3(...show.sim.plan.star.pos)) : null;
-    const cruiser = show.sim.cruisers.length ? createNavyCruiser(show.sim, root, actors.effects, capitals) : null;
+    const cruiser = show.sim.cruisers.length ? createNavyCruiser(show.sim, root, actors, capitals) : null;
     const smoke = show.sim.enemies.some((e) => e.role === 'smokegun') ? createSmokeView(show.sim, root, scene, actors.effects) : null;
     for (const step of smoke?.ready() ?? []) void step;
     let rocks = null;
@@ -415,6 +416,7 @@ export function createShowView({ compile = () => {}, bake = () => () => {}, ...o
       placeCamera(width / height, dt);
       stage.smoke?.update(dt, sim.time, camera, 'high');
       stage.actors.draw(dt, camera, height);
+      stage.cruiser?.draw(camera, height);
       stage.airfield?.draw(camera, height);
     },
     dispose() {

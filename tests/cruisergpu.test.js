@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { chromeArgs, findChrome } from '../scripts/shot-lib.mjs';
 
 let chrome = null;
@@ -52,11 +52,10 @@ window.drawn.programs = renderer.info.programs.length;
 window.drawn.error = gl.getError();
 `;
 
-test('the cruisers\' shader compiles, and draws one whole, hurt and in three pieces', { skip: !chrome && 'no Chrome here' }, async () => {
+test('the cruisers\' shader compiles, and draws one whole, hurt and in three pieces', { skip: !chrome && 'no Chrome here' }, async (t) => {
   const { outputFiles: [{ text }] } = await build({ stdin: { contents: PAGE, resolveDir: fileURLToPath(new URL('..', import.meta.url)) }, bundle: true, format: 'iife', write: false, logLevel: 'error' });
-  const browser = await chromium.launch({ executablePath: chrome, args: chromeArgs() });
-  try {
-    const page = await browser.newPage(), errors = [];
+  await onPage(t.name, async (page) => {
+    const errors = [];
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text().slice(0, 600)); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setContent('<!DOCTYPE html><html><body></body></html>');
@@ -79,7 +78,5 @@ test('the cruisers\' shader compiles, and draws one whole, hurt and in three pie
       assert.ok(sum(middle, fore, aft) > 100 && sum(middle, 0, fore - past) + sum(middle, aft + past, 160) === 0, `${design}'s middle`);
       assert.ok(sum(stern, aft, 160) > 100 && sum(stern, 0, aft - past) === 0, `${design}'s stern`);
     }
-  } finally {
-    await browser.close();
-  }
+  }, { switches: chromeArgs() });
 });

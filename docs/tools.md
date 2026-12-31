@@ -205,7 +205,8 @@ whole. Each tool's own header says more.
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
   way up in the picture). `--sound`: with the game's own sound under it, `--sound effects` without its music (`scripts/film/sound.mjs`). `--stills` first: three pictures a scene on one sheet, in half a minute. `--at 0.1,0.5,0.9`: at those shares of each scene instead; `--zoom n`: nearer; `--pictures 2`: each still by itself too, at twice the size. The film is 1280x720 (`--ratio 1.5`: 1080p), 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
-  (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits).
+  (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits). A test that opens a page does it through
+  that file's `onPage`, which does the same.
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
