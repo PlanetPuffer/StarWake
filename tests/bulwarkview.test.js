@@ -7,6 +7,8 @@ import { createKit } from '../src/gen/shipkit/kit.js';
 import { armyShapes, createBloomArmyView } from '../src/render/bloomarmy.js';
 import { sinks, standing, walkOn } from '../src/render/bulwarkwalk.js';
 import { BULWARK } from '../src/sim/bulwark.js';
+import { createUnderlight } from '../src/render/underlight.js';
+import { LAMPS } from '../src/render/base/skin.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
 
@@ -165,4 +167,10 @@ test('it is seen in its pod as that opens, out of it, among its pack, its missil
   look();
   for (let k = 0; k < drawn('body'); k++) { bodyMesh.getMatrixAt(k, mid); if (Math.hypot(mid.elements[12] - mesh.position.x, mid.elements[14] - mesh.position.z) < 4) crossed(root, k); }
   view.dispose();
+});
+
+test('the grass pressed under them is darkened by the hour as the ground is', () => {
+  const under = createUnderlight(1, 0xffffff, () => 0);
+  assert.equal(under.mesh.material.uniforms.uLamps, LAMPS);
+  under.dispose();
 });
