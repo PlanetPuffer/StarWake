@@ -39,7 +39,7 @@ export const ROCKETS = Object.freeze({ light: 0.7, speed: 92, turn: 0.7, damage:
 /** Which way they part: as nearly flat to the ship as leaves them both clear of it, radians about their way. */
 const TILTS = Object.freeze([0, 1, -1, 2, -2, 3].map((k) => (k * Math.PI) / 6));
 /** The charge's two beams, from its peaks to where they meet ahead of it on its line: seen from its launch, burning from `hold` s on till its run is over or they are no longer clear of it; whoever is in either is hurt `again` so often. It charges one run in `every`. */
-export const BEAM = Object.freeze({ follow: 0, hold: FLIGHT.lights, burn: FLIGHT.charging, width: PEAKS[0].r * UNIT, damage: 12, again: 0.7, reach: FLIGHT.meets, every: 3 });
+export const BEAM = Object.freeze({ follow: 0, hold: FLIGHT.lights, burn: FLIGHT.charging, width: PEAKS[0].r * UNIT, damage: 12, again: 0.7, reach: FLIGHT.meets });
 /** So near to burning (s), a charge's beams have to lie where its peaks can swing them. */
 const NEARLY = 0.05;
 /** How long a charge warns: as it shuts, and then as its line is seen. */
@@ -56,9 +56,9 @@ export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
 export const ROW = Object.freeze({ light: 0.9, hold: 0.35, count: 9, wide: 44, flies: 1.75, speed: 130, spread: 4, reach: 640, damage: 8, radius: 1 });
 /** The other's acid spit: its muzzle fills for `light` s, then a blob every `every` s for `time` s at whoever is nearest within `reach`, at where they are (so whoever moves across it is missed), `wild` radians off at most. */
 export const SPIT = Object.freeze({ light: 0.6, every: 0.05, time: 1.8, speed: 270, reach: 640, damage: 1, radius: 0.6, wild: 0.02, look: 0.25 });
-/** Down to `above` of its hull it rests from `rest[0]` to `rest[1]` s from an attack's end to the next one's warning, and every `pairs`th is of those together (0: none). */
+/** Down to `above` of its hull it rests from `rest[0]` to `rest[1]` s from an attack's end to the next one's warning, and every `pairs`th is of those together (0: none); every `charges`th run is a charge. */
 export const STAGES = Object.freeze([
-  { above: 0.7, rest: [5, 5], pairs: 0 }, { above: 0.4, rest: [3, 3], pairs: 2 }, { above: 0, rest: [2.5, 3], pairs: 1 },
+  { above: 0.7, rest: [5, 5], pairs: 0, charges: 3 }, { above: 0.4, rest: [3, 3], pairs: 2, charges: 3 }, { above: 0, rest: [2.5, 3], pairs: 1, charges: 2 },
 ].map(Object.freeze));
 /** You have at least this long from the end of one at you to the next one's warning, whatever it did to a squadmate between; and so long it rests in the last stage with no two left to go together. */
 export const FLOOR = 2.5;
@@ -536,7 +536,7 @@ export function createRogueGuns(world) {
 
   const stageOf = (c) => STAGES.findIndex((s) => c.dmg.hull > s.above * c.dmg.hullMax || s.above === 0);
   /** Whether a charge is due: it has made its other runs. */
-  const owed = (c) => c.arms.runs >= BEAM.every - 1 && rows.charge.can(c);
+  const owed = (c) => c.arms.runs >= STAGES[stageOf(c)].charges - 1 && rows.charge.can(c);
   /** Whom its next is at, of those it has something to begin at: one of yours by the shared rule, but a charge that is due at whom it flies round; with none of you to be had, the nearest of its other foes. */
   function markOf(c) {
     const may = (f) => { _mark.flight = f; return f.position.distanceTo(c.flight.position) < NEAR && io.ahead(c, f.position) && open(c, _mark).length > 0; };
@@ -668,7 +668,7 @@ export function createRogueGuns(world) {
         if (!arms.now.length) over(c);
         return;
       }
-      if (!able || (arms.rest -= dt) > 1e-9) return;
+      if ((arms.rest -= dt) > 1e-9 || !able) return;
       let mark = markOf(c);
       if (!mark && STAGES[stageOf(c)].pairs === 1 && fly.since >= FLIGHT.least && armed(c)) {
         fly.owes = 0; // (it may charge now, whatever it owed)
