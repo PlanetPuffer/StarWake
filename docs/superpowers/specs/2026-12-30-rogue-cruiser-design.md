@@ -1,6 +1,6 @@
 # The rogues' cruiser: the sheath
 
-**Status:** a design, built in part. Its look was picked by the owner on 30 December 2026 (H, `docs/mockups/rogue-cruiser/seen.jpg`): "Yes exactly as pictured". Its model is built (section 14) and its flying is in the game (`src/sim/roguecruiserflight.js`, begun from `docs/mockups/rogue-cruiser/flight.js`, which the clip `npm run film -- rogue-cruiser <out> --sound --mb 12` shows); it does not fire yet. *(Owner)* marks the owner's words; *(Proposal)* is ours and open. Numbers of harm and hull are first guesses, to be measured.
+**Status:** a design, built in part. Its look was picked by the owner on 30 December 2026 (H, `docs/mockups/rogue-cruiser/seen.jpg`): "Yes exactly as pictured". Its model is built (section 14) its flying is in the game (`src/sim/roguecruiserflight.js`; the clip is `npm run film -- rogue-cruiser <out> --sound --mb 12`), and so are its first weapons (section 16); all of it behind a debug key. *(Owner)* marks the owner's words; *(Proposal)* is ours and open. Numbers of harm and hull are first guesses, to be measured.
 
 **In short.** The rogues have one big ship. Open, it glides round you like a satellite, prow on you, pushed by jets from its three fins, and fires what it stole from three navies. Shut, it is a red blade as fast as you. It joins fights that are not its own, runs when it is hurt, and comes back later with the scars you gave it.
 
@@ -84,7 +84,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | 70 to 40% | oftener, and every second time two together, from the list below | about 3 s |
 | Under 40% | **only combined attacks**, never one alone | 2.5 to 3 s |
 
-- The spit (7) is no attack of its own to this count while it is one alone: in the first stage it runs under the rest between two others, never under a warning.
+- The spit (7) is no attack of its own to this count while it is one alone: in the first two stages it runs under the rest between two others, never under a warning.
 - **The combined attacks.** The two or three of each have ways out that go together: one move answers them all.
 
 | | Together | How they lie | The one way out |
@@ -143,19 +143,30 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
   - **With the raid.** It comes in shut, at a run, from where they jump in, and opens near the fight.
   - **On the edge.** It is there from the start of the sector: shut, dark, engines cold, far out, behind what there is to be behind. It wakes when both sides are worn, then goes for the weakest big ship of either side. You can find it early. Within 500 of it, or with a hit on it, it wakes, and its first run is slower by a third.
 - It is loaded with the sector, so nothing is seen to appear. A dark one is drawn whole at any distance.
-- **How often:** about one run in three that gets to sector 12. Once a run, and its return.
+- **How often:** about one run in three that gets to sector 12. At most once a run.
 - Its coming is a line in the comms. Nothing of it is in the middle of the screen.
 
 ## 8. Running away, and coming back
 
-- **At 15% of its hull** it stops what it does, shuts, and leaves for good: 122 fast, smoking. It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed.
-- **To stop it:** finish the 15% it has left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
+*(Owner, 31 December 2026)* "Let's do: bolt on, cage, skips opening stage, and still runs when below 15%. And yes I like the part on how I'd know."
+
+- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 122 fast, smoking. It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed.
+- **To stop it:** finish what is left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
 - **If it leaves,** its parts that you broke are paid, its hull is not.
-- **It comes back** two to four sectors later in the same run, once, with the next raid or on the edge of a sector that has none. The run keeps `{ hull, fins, guns, engines, peaks, point }`.
-  - What you shot off is still off. Rough plates cover the holes. Its scars are where your shots were.
-  - Its hull is back to 0.7, so it starts in the second stage. This time it does not run: it fights to the end, through the last stage.
-  - It goes for you first, and says so in the comms.
-- If the run ends before that, it is forgotten.
+- **It is kept between runs.** Only escapes count, not fights you lost. A kill clears it all, and the next one starts new.
+- **Its hull at its meetings:**
+
+| Escapes so far | None | One | Two | Three or more |
+|---|---|---|---|---|
+| Hull | 100% | 70% | 100% | 150% |
+
+- **When it comes back:**
+  - plates are bolted on against the weapon that hurt it most: a quarter less from that one;
+  - cages stand round its engines;
+  - it skips the opening stage;
+  - at 150% it makes combined attacks only.
+- **How you know:** a stripe on its fin for each escape, its scars, a line in the comms, a bounty that grows.
+- **Not:** it does not learn which way you dodge.
 
 ## 9. Pay and sounds
 
@@ -187,21 +198,20 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 ## 12. The PRs, small, in order
 
 1. **The model.** Built: section 14.
-2. **Its flying in the sim**, from `flight.js`, behind a debug key: the two states, the fins and their jets, parts that take harm, one fin or engine off. No guns. Built: section 15.
-3. **Compact and Bloom:** 1, 2, 6, 7.
-4. **Hegemony and the charge:** 3, 4, 5, 8. Then **the lightning** (10) with its shock, the three stages and the combined attacks A to H.
-5. **How it comes:** the raid and the edge, who it goes for, the comms, pay. The bands.
-6. **Running away and coming back.** The run remembers it.
-7. **Its page, its sounds, the last film.**
+2. **Its flying in the sim,** behind a debug key. Built: section 15.
+3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
+4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Also to settle there, both written here as built: a bolt that hits you is drawn ending at you, though its line goes on and can harm a ship behind; and the spit runs under the rest in the second stage as well as the first.
+5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
+6. **Leaving and coming back,** by the rules of section 8.
+7. **Its page, its last sounds, its film.**
 
 ## 13. Open with the owner
 
 1. **The great rockets out of a stolen gun?** Our pick: yes, small. The other way is to leave them out; they fit it least.
-2. **Does it come back in the same run only, or in your next one?** Our pick: the same run. A run should not begin with a debt.
-3. **Does it hail you?** Our pick: one short line as it comes back, and none before.
-4. **From sector 7?** Our pick: yes. Reavers begin at 8, the navies' cruisers at 4.
+2. **From sector 7?** Our pick: yes. Reavers begin at 8, the navies' cruisers at 4.
+3. **Coming back:** are the fins, guns and engines you shot off still off? Our pick: yes, plated over, as the model can show. And when does it come back? Our pick: the next time a raid would have it, in that run or a later one.
 
-Settled by "Yes exactly as pictured", 30 December 2026: all its attacks, and the jets' colour (hot orange, a blue-white heart).
+Settled by "Yes exactly as pictured", 30 December 2026: all its attacks, and the jets' colour (hot orange, a blue-white heart). Settled on 31 December: it is kept between runs (section 8).
 
 ## 14. Built: PR 1, the model
 
@@ -227,3 +237,21 @@ Rulings, beyond section 3:
 - **The nearest it comes is not a promise against you.** A calm pilot is all but never touched (2 of 800 flights). One who comes after it, sits on its stern or rams it can be, and flies into it.
 
 Its limits are held by `tests/roguecruiserflight.test.js`; `node tests/tools/roguecruiserflown.mjs` prints them over more seeds. A step costs about 7% more than before these rules.
+
+## 16. Built: PR 3, its first weapons
+
+`src/sim/roguecruiserguns.js` is what it fights with: the lamps' light and their lamp on a missile (1, 2), the thorns and the spit (6, 7), the lightning and its shock (10), the three stages, and the combined attacks B and F. Still behind the debug key (Tab+Space).
+
+Rulings, beyond section 4:
+
+- **Its lines lead you** as the Vigil's do.
+- **A gun keeps its last clear lay** when its mark goes where it cannot fire.
+- **One missile every 3 s** for both lamps together.
+- **At least 2.5 s** from the end of one attack at you to the warning of the next.
+- **A single attack rather than idling** in the first two stages, never in the last.
+- **If one of a pair breaks off,** the other goes on.
+- **No shock if the bolt did nothing.**
+- **Acid at a squadmate during a pair** is no attack at you.
+- **The acid is 20 drops a second of 1 harm.** A drop loses its glow over its last 120 units to your eye, its core staying.
+- **The spit runs under the rest** in the second stage as well as the first.
+- **A bolt that hits you is drawn ending at you,** though its line goes on and can harm a ship behind.
