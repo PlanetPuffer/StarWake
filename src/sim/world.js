@@ -508,7 +508,7 @@ export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 const MAX_PROJECTILES = 400;
 const EXTRA_ASTEROIDS = 200; // the rock list holds at most this many more than the field starts with
 const BARE_SPIN = 0.1;       // rad/s: a bare field's rocks tumble this fast (a derelict's own tumble is 0.04–0.2)
-const BOLT_RADIUS = 0.6;
+export const BOLT_RADIUS = 0.6;
 const DRONE_FOLLOW = 6;          // per second: how fast the wingman drone eases back onto its station
 const BEACON_WING = 2;            // a beacon brings this many wingmen…
 const LIFT_UP = 6;                // a ship lifting off starts this far above the middle of its bay…

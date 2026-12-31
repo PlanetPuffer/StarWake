@@ -11,7 +11,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, baseWith, crossed, withLoad } from './basefightkit.js';
-
+import { BOLT_RADIUS } from '../src/sim/world.js';
 const assault = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
 const all = (sim) => sim.baseFight.packs.flatMap((p) => p.bells), diggersOf = (sim) => all(sim).filter((b) => b.digger);
 const at = (b) => b.ship.flight.position, flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -117,7 +117,7 @@ test('the ground breaks over it in a line, each where and when it is told, and n
 
 test('right under the ground no gun hurts it nor finds it; on its way down and up they do', () => {
   const sim = assault({ seed: 1 }), b = first(sim, 'cuts');
-  const shoot = () => { const p = at(b), from = new Vector3(p.x, p.y + 30, p.z); sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -400, 0), damage: 20, owner: 'player', source: sim.player.id, life: 1, radius: 0.4 }); };
+  const shoot = () => { const p = at(b), from = new Vector3(p.x, p.y + 30, p.z); sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -400, 0), damage: 20, owner: 'player', source: sim.player.id, life: 1, radius: BOLT_RADIUS }); };
   let hull = b.ship.dmg.hull;
   shoot(); fly(sim, 0.2);
   assert.ok(b.ship.dmg.hull < hull && b.phase === 'cuts' && !b.ship.hidden);
@@ -212,7 +212,7 @@ test('a lance ends at the ground: right under it that does nothing to it, on its
       f.position.set(p.x, sim.terrain.surfaceAt(p.x, p.z) + 90, p.z);
       f.velocity.set(0, 0, 0);
       f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(0, -1, 0));
-      if (phase === 'cuts' && late) sim.projectiles.spawn({ pos: new Vector3(p.x, p.y + 6, p.z), vel: new Vector3(0, -400, 0), damage: 0.5, owner: 'player', source: sim.player.id, life: 1, radius: 0.4 });
+      if (phase === 'cuts' && late) sim.projectiles.spawn({ pos: new Vector3(p.x, p.y + 6, p.z), vel: new Vector3(0, -400, 0), damage: 0.5, owner: 'player', source: sim.player.id, life: 1, radius: BOLT_RADIUS });
       sim.step(DT, controls(sim, { secondary: late === 0 }));
       beams.push(...sim.drainEvents().filter((e) => e.type === 'beam' && e.owner === 'player'));
     }
@@ -255,7 +255,7 @@ test('from above and from every side a shot does it whole harm at its work: at t
     const ox = -b.door.dx, oz = -b.door.dz, h = Math.SQRT1_2; // (out from what it drills: from inside that nobody shoots)
     for (const [x, y, z] of [[0, 1, 0], [ox, 0.4, oz], [(ox + oz) * h, 0.4, (oz - ox) * h], [(ox - oz) * h, 0.4, (oz + ox) * h]]) {
       const hull = b.ship.dmg.hull, d = new Vector3(x, y, z).normalize();
-      sim.projectiles.spawn({ pos: at(b).clone().addScaledVector(d, 25), vel: d.clone().multiplyScalar(-400), damage: 20, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: 1, radius: 0.4 });
+      sim.projectiles.spawn({ pos: at(b).clone().addScaledVector(d, 25), vel: d.clone().multiplyScalar(-400), damage: 20, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: 1, radius: BOLT_RADIUS });
       fly(sim, 0.2);
       assert.ok(hull - b.ship.dmg.hull >= 19, `${b.on.stand.at}, from (${[x, y, z].map((v) => v.toFixed(1))}): ${hull - b.ship.dmg.hull}`);
     }
@@ -267,7 +267,7 @@ test('each first gun alone breaks it, on top or at its work', () => {
     const { damage, rate, pellets = 1 } = { ...ITEMS[gun].base, ...ITEMS[gun].l1 }, sim = assault({ seed: 1 }), b = first(sim, phase);
     let t = 0;
     for (; b.ship.alive && t < 60; t += 1 / rate) {
-      if (!b.ship.under) for (let i = 0; i < pellets; i++) sim.projectiles.spawn({ pos: at(b).clone().add(new Vector3(0, 30, 0)), vel: new Vector3(0, -500, 0), damage, owner: 'player', source: sim.player.id, life: 1, radius: 0.4 });
+      if (!b.ship.under) for (let i = 0; i < pellets; i++) sim.projectiles.spawn({ pos: at(b).clone().add(new Vector3(0, 30, 0)), vel: new Vector3(0, -500, 0), damage, owner: 'player', source: sim.player.id, life: 1, radius: BOLT_RADIUS });
       fly(sim, 1 / rate);
     }
     assert.ok(!b.ship.alive && t > 2 && t < 40, `${gun}, ${phase}: ${t} s`);

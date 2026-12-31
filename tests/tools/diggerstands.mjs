@@ -52,9 +52,12 @@ function stood(view, u, out = null) {
   return { out: far, share: met / RING.length, close: far - first };
 }
 
-/** The best places at a thing drawn as any of `drawn`, come at along `ways` (radians): `[{ x, z, a, share }]`, the best of each side and what else is good and stands clear of those; along a `line` only such. `fits(x, z)`: whether one may stand there; `open(x, z, a)`: whether it can be shot there. */
+const tenth = (v) => +v.toFixed(1);
+/** Place `p` as the table has it: to a tenth of a unit and a whole degree. */
+const rowOf = ({ x, z, a }) => [tenth(x), tenth(z), Math.round((a * 180) / Math.PI)];
+/** The best places at a thing drawn as any of `drawn`, come at along `ways` (radians): `[{ x, z, a, share }]`, the best of each side and what else is good and stands clear of those; along a `line` only such. `fits(x, z)`: whether one may stand there; `open(row)`: whether it can be shot there, at the place as the table has it. */
 function places(drawn, ways, { fits = () => true, open = () => true, line = false } = {}) {
-  const all = [], known = new Map(), isOpen = (p) => { if (!known.has(p)) known.set(p, open(p.x, p.z, p.a)); return known.get(p); };
+  const all = [], known = new Map(), isOpen = (p) => { if (!known.has(p)) known.set(p, open(rowOf(p))); return known.get(p); };
   for (const a of ways) {
     const dx = Math.cos(a), dz = Math.sin(a), views = drawn.map((pos) => seen(pos, dx, dz));
     for (let u = Math.ceil(views[0].lo / STEP) * STEP; u <= views[0].hi; u += STEP) {
@@ -139,16 +142,16 @@ export function madeFrom(drawn, rows) {
   return h;
 }
 
-/** Whether a digger at place (x, z, a) of a thing can be shot, in a fight at its base. */
+/** Whether a digger at place `[x, z, way]` of a thing can be shot, in a fight at its base. */
 function openAt({ base, at, frame: { x: mx, z: mz, yaw } = { x: 0, z: 0, yaw: 0 } }) {
   const sim = baseSim({ by: 'bloom', size: 'assault', sector: 8, seed: 1, base }), landed = shotsIn(sim), on = sim.standing.find(({ stand }) => stand.at === at), c = Math.cos(yaw), s = Math.sin(yaw);
-  return (x, z, a) => { const dx = Math.cos(a) * c + Math.sin(a) * s, dz = Math.sin(a) * c - Math.cos(a) * s; return isShot(landed({ on, x: mx + x * c + z * s, z: mz + z * c - x * s, yaw: Math.atan2(-dx, -dz) }, true)); };
+  return ([x, z, way]) => { const a = (way * Math.PI) / 180, dx = Math.cos(a) * c + Math.sin(a) * s, dz = Math.sin(a) * c - Math.cos(a) * s; return isShot(landed({ on, x: mx + x * c + z * s, z: mz + z * c - x * s, yaw: Math.atan2(-dx, -dz) }, true)); };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const n = (v) => +v.toFixed(1), table = [], made = [];
+  const table = [], made = [];
   for (const thing of things()) {
-    const { name, drawn, ways, fits, line, base } = thing, { kept, best } = places(drawn, ways, { fits, line, open: base && openAt(thing) }), rows = kept.map(({ x, z, a }) => [n(x), n(z), Math.round((a * 180) / Math.PI)]);
+    const { name, drawn, ways, fits, line, base } = thing, { kept, best } = places(drawn, ways, { fits, line, open: base && openAt(thing) }), rows = kept.map(rowOf);
     console.log(name.padEnd(16), String(kept.length).padStart(2), 'best', best.toFixed(2), 'least kept', (kept.at(-1)?.share ?? 0).toFixed(2));
     table.push(`  '${name}': [${rows.map((row) => `[${row.join(', ')}]`).join(', ')}],`);
     made.push(`  '${name}': ${madeFrom(drawn, rows)},`);

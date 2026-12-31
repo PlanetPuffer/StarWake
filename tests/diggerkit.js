@@ -9,6 +9,7 @@ import { sceneOf } from '../src/sim/base.js';
 import { baseGround } from '../src/sim/basevehicles.js';
 import { DIGGER, createDiggers } from '../src/sim/digger.js';
 import { DIGGER_STANDS } from '../src/sim/diggerstands.js';
+import { BOLT_RADIUS } from '../src/sim/world.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, withLoad } from './basefightkit.js';
@@ -159,7 +160,7 @@ export function shotsIn(sim, far = 40) {
     ship.dmg.hull = ship.dmg.hullMax;
     const ways = SHOT_WAYS.map(({ d: [back, up, side] }) => new THREE.Vector3(-dx * back - dz * side, up, -dz * back + dx * side)), hit = new Set(), v = new THREE.Vector3();
     for (const d of ways) {
-      sim.projectiles.spawn({ pos: new THREE.Vector3(x, y, z).addScaledVector(d, far), vel: d.clone().multiplyScalar(-400), damage: 1, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: far / 400, radius: 0.4 });
+      sim.projectiles.spawn({ pos: new THREE.Vector3(x, y, z).addScaledVector(d, far), vel: d.clone().multiplyScalar(-400), damage: 1, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: far / 400, radius: BOLT_RADIUS });
     }
     for (let t = 0; t < far / 400 + 2 * DT; t += DT) {
       sim.step(DT, controls(sim));
