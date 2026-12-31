@@ -635,8 +635,6 @@ test('its lightning and its sparks are laid without making anything', () => {
   }
 });
 
-// Left out until the sim's part is mended, as both do cross it now and then: the thorns' row (gun 5: its warning stands, and follows its mark, across
-// gun 1 and the prongs), and a lamp's line still following a mark that has gone back beside the ship (gun 1's, across gun 4).
 test('nothing it fires is drawn through its own nose, a fin or another gun of its own', () => {
   const seen = new Set();
   for (const [sector, seed, left, turns] of [[8, 2, 0.3, 0], [8, 5, 0.3, 1], [12, 3, 0.3, 1], [12, 107, 0.3, 0]]) {
@@ -651,13 +649,11 @@ test('nothing it fires is drawn through its own nose, a fin or another gun of it
       if (!drawn.length) continue;
       const tris = balled(stood(ship.state, { gone: [...c.gone] }));
       for (const { a, b, own } of drawn) {
-        const line = c.arms.lines.find((l) => (own === 'prow' ? l.spec.storm : l.ship.of === own));
-        if (own === 'gun 5' || (line?.phase === 'follow' && (own === 'gun 1' || own === 'gun 3'))) continue;
         const others = tris.filter((t) => !own || !(t.part.startsWith(own) || (own === 'prow' && t.part.startsWith('prong'))));
         room(a, b, others, (t) => assert.fail(`sector ${sector}, seed ${seed}, ${(i / 60).toFixed(1)} s, ${c.arms.now.map((n) => n.name)}: out of ${own ?? 'the air'} through ${t.part}`));
         seen.add(own);
       }
     }
   }
-  for (const own of ['gun 1', 'gun 2', 'gun 3', 'gun 4', 'peak 1', 'peak 2', 'prow']) assert.ok(seen.has(own), `${own} never fired`);
+  for (const own of ['gun 1', 'gun 2', 'gun 3', 'gun 4', 'gun 5', 'peak 1', 'peak 2', 'prow']) assert.ok(seen.has(own), `${own} never fired`);
 });

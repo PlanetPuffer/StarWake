@@ -279,35 +279,31 @@ export function createRogueGuns(world) {
     },
     /** How long a row takes to somebody at `at`. */
     fliesTo: (c, at) => Math.min(ROW.flies, at.distanceTo(c.flight.position) / ROW.speed),
-    /** The row gun `i` would throw at `mark` in `wait` s, laid into `arms.row`, `lead` of the mark's way there ahead of it: where its middle comes to be and when, and which way it lies, flat to the ship (it is to be seen while `fill` is over 0): false if that is out of its reach. */
+    /** The row gun `i` would throw at `mark` in `wait` s, laid into `arms.row`, `lead` of the mark's way there ahead of it: where its middle comes to be and when, and which way it lies, flat to the ship (it is to be seen while `fill` is over 0): false, and the gun not laid on it, if that is out of its reach or not all of it is clear. */
     lay(c, i, mark, wait, lead = 1) {
       const { row } = c.arms, f = mark.flight;
       row.flies = io.fliesTo(c, f.position);
       row.at.copy(f.position).addScaledVector(f.velocity, (wait + row.flies) * lead);
       row.laid = false;
-      if (row.at.distanceTo(c.flight.position) > ROW.reach || !io.clear(c, i, row.at)) return false;
-      io.lies(c, i);
+      row.gun = i;
+      io.across(c, row.at, row.across);
+      if (row.at.distanceTo(c.flight.position) > ROW.reach || !io.whole(c, i)) return false;
+      io.aims(c, i, row.at);
       return true;
     },
     /** Which way lies across the ship's own way to `at`, flat to the ship, into `out`. */
     across: (c, at, out) => out.set(1, 0, 0).applyQuaternion(c.flight.quaternion).projectOnPlane(_way.copy(at).sub(c.flight.position).normalize()).normalize(),
-    /** The row lies across its way from gun `i`, which is laid on its middle. */
-    lies(c, i) {
-      const { row } = c.arms;
-      io.across(c, row.at, row.across);
-      row.gun = i;
-      io.aims(c, i, row.at);
-    },
     /** Whether gun `i` can begin a row at `mark`, all of it clear, with as much lead as it can. */
-    begins(c, i, mark) { for (let k = 0; k < LEADS.length; k++) if (io.lay(c, i, mark, ROW.light + ROW.hold, LEADS[k]) && io.whole(c, i)) return true; return false; },
-    /** The row gun `i` has begun follows `mark`, `wait` s before it is thrown: with as much lead as is clear; with none that is, it stays as it last lay on its ship. */
+    begins(c, i, mark) { for (let k = 0; k < LEADS.length; k++) if (io.lay(c, i, mark, ROW.light + ROW.hold, LEADS[k])) return true; return false; },
+    /** The row gun `i` has begun follows `mark`, `wait` s before it is thrown: with as much lead as leaves all of it clear; with none that does, it stays as it last lay on its ship. */
     follows(c, i, mark, wait) {
       if (io.lay(c, i, mark, wait)) return;
       if (!io.lay(c, i, mark, wait, 0)) {
         const { row } = c.arms;
         inWorld(c, row.at.copy(c.arms.guns[i].own));
         row.flies = io.fliesTo(c, row.at);
-        io.lies(c, i);
+        io.across(c, row.at, row.across);
+        io.aims(c, i, row.at);
         return;
       }
       let lead = 0;
@@ -484,7 +480,7 @@ export function createRogueGuns(world) {
       const l = c.lamps[i], gun = arms.guns[l.gun], still = l.shot && l.part.alive && able && l.shot.active && l.shot.serial === l.serial && io.clear(c, l.gun, l.shot.pos);
       if (l.shot && !still) { l.shot = null; gun.on = false; }
       if (l.shot) {
-        gun.to.copy(l.shot.pos);
+        io.aims(c, l.gun, l.shot.pos);
         if ((l.lit -= dt) <= 1e-9) {
           emit({ type: 'lampBurn', id: c.id, from: io.muzzle(c, l.gun, gun.to, new Vector3()), to: gun.to.clone() });
           sim.ordnance.shootDown(l.shot);
@@ -512,7 +508,7 @@ export function createRogueGuns(world) {
       Object.assign(l, { shot: best, serial: best.serial, lit: SHOOTS_DOWN.light });
       c.burns = SHOOTS_DOWN.every;
       arms.guns[l.gun].on = true;
-      arms.guns[l.gun].to.copy(best.pos);
+      io.aims(c, l.gun, best.pos);
       return;
     }
   }
