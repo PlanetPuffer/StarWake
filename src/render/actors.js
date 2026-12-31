@@ -90,7 +90,7 @@ import { easeFlame, flameLength } from './flames.js';
 
 const ROCK_NEAR = 3; // units off a rock's sphere a hit is still on it: a bolt stops a little short
 const CRAWLER_PARTS = new Set(['crawlerrack', 'crawlergun']);
-const LANDED = new Set(['shellpod', 'bell']); // the Bloom's on your base's ground: drawn all together (bloomarmy.js)
+const LANDED = new Set(['shellpod', 'bell', 'bulwark']); // the Bloom's on your base's ground: drawn all together (bloomarmy.js)
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const LEAN = 0.2, LEANS = 0.5; // a ship with an engine shot off lists this far to that side (radians), easing there in about this long (s)
 const ASTERN = new THREE.Vector3(0, 0, 1);
