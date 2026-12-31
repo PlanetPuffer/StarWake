@@ -74,7 +74,7 @@ export function easeLevels(levels, targets, dt) {
 }
 
 /** A flame along +Z from the nozzle at 0 to its tip at 1: white-hot at the nozzle, fading to black at the tip. */
-function flameGeometry() {
+export function flameGeometry() {
   const g = new THREE.SphereGeometry(0.5, 10, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5);
   const p = g.attributes.position, colors = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) colors.fill((1 - Math.min(1, Math.max(0, p.getZ(i)))) ** 2, i * 3, i * 3 + 3);
