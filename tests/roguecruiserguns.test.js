@@ -1036,7 +1036,7 @@ test('one run in three is a charge, never the one it comes by, and it warns over
     const all = charges({ seed, left, s: 190 });
     assert.ok(all.length >= 2, `${all.length} charges`);
     for (const k of all) {
-      assert.ok(k.runs >= BEAM.every - 1 && k.runs <= BEAM.every, `after ${k.runs} runs`); // (one that is due, and that it cannot launch at you from where it is, waits for the next glide)
+      assert.ok(k.runs >= STAGES[0].charges - 1 && k.runs <= STAGES[0].charges, `after ${k.runs} runs`); // (one that is due, and that it cannot launch at you from where it is, waits for the next glide)
       if (k.lights !== null) assert.ok(k.lights - k.warns >= attacks({}).charge.tell - 2 * DT && k.beams === 2, `${k.lights - k.warns} s, ${k.beams} beams`);
       assert.ok(k.lights === null || k.ends - k.lights <= BEAM.burn, `${k.ends - k.lights} s`);
     }

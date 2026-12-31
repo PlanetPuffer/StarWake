@@ -5,7 +5,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, PARTS, UNIT, muzzleAt, standing } from '../src/gen/roguecruiserplan.js';
 import { awayFrom, hullGap, hullOf, hullPoint, isShut, shipHit } from '../src/sim/boss.js';
 import { noteHarm } from '../src/sim/bossquarry.js';
-import { COMES, GONE, HULL, LEAVES, SHEATH, SPARES, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
+import { ARMED, COMES, GONE, HULL, LEAVES, SHEATH, SPARES, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
 import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { FLIGHT } from '../src/sim/roguecruiserflight.js';
 import { POINTS } from '../src/sim/world.js';
@@ -67,7 +67,7 @@ test('what a shot meets is what is drawn: its boxes and its parts go with the sk
   assert.ok(hullGap(ship, fin) > 20, 'the fin is off');
 });
 
-test('its parts are ships of their own, each its plan\'s share of the hull; a shot at one meets it before the hull behind it', () => {
+test('its parts are ships of their own, each its plan\'s share of the hull, and half as much again what it fights with; a shot at one meets it before the hull behind it', () => {
   const sim = sector(), c = called(sim);
   let act = 0;
   run(sim, 30, () => { act = Math.max(act, c.fly.act); });
@@ -75,8 +75,8 @@ test('its parts are ships of their own, each its plan\'s share of the hull; a sh
   assert.equal(c.parts.length, PARTS.filter((p) => p.off).length);
   assert.ok(Math.abs(c.dmg.hullMax - HULL * sim.difficulty.hull) < 1e-6);
   for (const part of c.parts) {
-    const { share, name } = part.plate;
-    assert.ok(Math.abs(part.dmg.hullMax - share * c.dmg.hullMax) < 1e-6, name);
+    const { share, name, kind } = part.plate;
+    assert.ok(Math.abs(part.dmg.hullMax - (kind === 'fin' || kind === 'engine' ? 1 : ARMED) * share * c.dmg.hullMax) < 1e-6, name);
     const local = part.flight.position.clone().sub(c.flight.position).applyQuaternion(c.flight.quaternion.clone().invert()).divideScalar(UNIT), at = V(), turn = new Quaternion();
     standing(part.plate, c.fly.act, c.fly.lean, at, turn);
     assert.ok(local.distanceTo(at) < 0.02, `${name} is ${local.distanceTo(at)} from where it is drawn`);
