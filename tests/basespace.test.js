@@ -7,7 +7,8 @@ import { onDuty, thingAt } from '../src/sim/base.js';
 import { CAIRN, CRUISER, OVER, THROUGH } from '../src/sim/basespace.js';
 import { GUARD } from '../src/sim/baseshipsup.js';
 import { HEAVIES, MANY, ON_YOU, RAIDERS_UP, RAIDER_PAY, createRaiders } from '../src/sim/baseraiders.js';
-import { WITH_YOU, withYouOf } from '../src/sim/baseships.js';
+import { WITH_YOU, baseThink, withYouOf } from '../src/sim/baseships.js';
+import { fair } from '../src/sim/wing.js';
 import { sideQuarry } from '../src/sim/ai.js';
 import { FIRES, errandGun } from '../src/sim/cruiserwave.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
@@ -101,6 +102,25 @@ test('one of the base\'s ships that goes for a dropship first takes it over a ne
     go(DT);
     assert.equal(w.mind.foe, dropship, raiderFirst ? 'the raider first' : 'the dropship first');
   }
+});
+
+test('those on guard go for the great ship while it has pods to let go, and leave it for a pod on its way, twice as far off, once it has none', () => {
+  const { sim, fight, go } = over({ by: 'bloom', size: 'assault' });
+  for (let t = 0; t < 80 && !(sim.crescent && !(sim.crescent.arrival > 0)); t++) go(1);
+  const c = sim.crescent, w = flown(fight).find((o) => o.w.firstFor === 'cruiser').w, part = c.parts.find((e) => fair(e)), at = w.flight.position;
+  const pod = { alive: true, arrival: 0, landing: true, flight: { position: new Vector3() }, mount: null };
+  const goesFor = (bare) => {
+    c.laden.bare = bare;
+    at.set(0, 0, 0);
+    w.guards = null;
+    w.mind.foe = null;
+    part.flight.position.set(0, 0, 150);
+    pod.flight.position.set(0, 300, 0);
+    baseThink(w, { enemies: [part, pod], wing: [w], player: sim.player });
+    return w.mind.foe;
+  };
+  assert.equal(goesFor(false), part);
+  assert.equal(goesFor(true), pod);
 });
 
 test('the message as you arrive names the sector and Cairn, no planet to descend to', () => {

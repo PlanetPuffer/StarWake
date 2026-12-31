@@ -105,7 +105,7 @@ export const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ veloci
  * part of the great ship that has let its last pod go while others are still on their way (crescent.js `laden`). It has no gun for the base, and those pods are all that can still fell the tower. Without it 7.5 of the 10.6 up went for the empty ship, out on its ring
  * for the rest of the fight, and the base alone lost every siege (see the cruisers' spec, Build 6).
  */
-export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3, bare: 4 });
+export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3, bare: 3.5 });
 /**
  * Who goes with you and who guards the base: the first two in the line of those that fly (fewer with under four up: withYouOf) are `withYou`, on either side of you, and go for a foe only within `reach` of you; the rest guard: they go for one only within
  * `r` of the place they guard (`guards`: `{ at, r }`), wherever you are. One in three of those (`firstFor` 'dropship') never leaves it; the others ('cruiser') go out to a cruiser that fires on the base too. Any roster of the base's ships may ask for it with

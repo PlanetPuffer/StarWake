@@ -7,6 +7,7 @@ import { createRng } from '../core/rng.js';
 import { POD_REACH } from '../gen/shipplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
 import { hullPoint } from './boss.js';
+import { isSpent } from './crescentbeam.js';
 import { arriving } from './hyperspace.js';
 import { RING } from './ring.js';
 import { podDue, podEarly, roomBelow, setsOut } from './podsboth.js';
@@ -31,9 +32,9 @@ export const BEGUN_TAKES = 95;
 export const DARK_TAKES = 36;
 /**
  * One let go of its seat: lit for `lit` s before; pushed off along its own length by `push` units in `pushes` s and out past the ship's bow by `ahead`, and `beside` it on the side it goes down by, in `clears`, or it would fall through a horn; turned over with its foot the way it goes in `turns`; `held` s after it falls, at `pace` u/s, gained in `gains` s. The ship lets
- * them go so many s `apart`, from alternate horns, so many units off the way down (`within`: from its way round and no nearer, so that a charge that has brought it in costs it the way back and makes none of theirs shorter) and not as it charges; once you and your wing have shot `hurt` of its hull off it one every `rush` s, whether they are due or not, however far off it still is, and as near as `least` (right over it they would fall back through it): its answer to who goes for it first. What your base's ships and satellite do to it hurries none, or they would bring the pods down themselves.
+ * them go so many s `apart`, from alternate horns, so many units off the way down (`within`: from its way round and no nearer, so that none has a shorter way) and not as its beam is under way, nor for `gathers` s after it has lain spent: the time its charge once cost it on the way back to its ring, without which its last ones went 13 s sooner and felled the tower; once you and your wing have shot `hurt` of its hull off it one every `rush` s, whether they are due or not, however far off it still is, and as near as `least` (right over it they would fall back through it): its answer to who goes for it first. What your base's ships and satellite do to it hurries none, or they would bring the pods down themselves.
  */
-export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: POD_FLIGHT.held, turns: 1.9, pace: POD_FLIGHT.pace, gains: POD_FLIGHT.gains, within: Object.freeze([RING - 50, 1000]), least: 250, apart: Object.freeze([2.6, 4.4]), hurt: 0.3, rush: 3 });
+export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: POD_FLIGHT.held, turns: 1.9, pace: POD_FLIGHT.pace, gains: POD_FLIGHT.gains, gathers: 20, within: Object.freeze([RING - 50, 1000]), least: 250, apart: Object.freeze([2.6, 4.4]), hurt: 0.3, rush: 3 });
 const TELLS = 60;   // units: no two of a wave set out nearer to each other
 const STANDS = 13;  // units: a pod's middle over the seat it stands in (gen/shipkit/bloomarmy.js: 6.5 over its foot, and twice as big)
 const BURNS = 0.28; // s between two that burn in their seats, the ship broken
@@ -144,6 +145,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     if (both) owed = Math.min(free(), both.drops.reduce((n, d) => n + Number(isOwed(d)), 0));
     if (s.left === 0) owed = 0;
     s.rushed ||= s.yours >= LET_GO.hurt * host.dmg.hullMax;
+    if (isSpent(host)) wait = Math.max(wait, LET_GO.gathers); // (kept in `wait`, it is in the record of an attack fought below too)
     wait = (s.rushed ? Math.min(wait, LET_GO.rush) : wait) - dt;
     const off = host.flight.position.length(), due = s.left > 0 && (owed > 0 || s.rushed);
     s.goes = due || lit;

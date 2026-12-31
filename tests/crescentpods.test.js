@@ -109,6 +109,25 @@ test('a pod shot in its seat is lost with all in it, its seat stays empty, and t
   assert.equal(f.landings.filter((o) => o.seat !== undefined && o.phase === 'past').length, 7);
 });
 
+test('after its beam has left it spent it lets none go for 20 s; and it counts as empty from the last one it lets go till all are down', () => {
+  const sim = attack({ seed: 4, size: 'siege' }), lit = [];
+  let spent = null, after = 0, bare = 0;
+  go(sim, (f) => f.cruiser && seated(f).length === 0 && f.dropsLeft() === 0, { most: 330, each(f) {
+    offShip(sim)(f);
+    const c = f.cruiser;
+    if (!c) return;
+    if (c.beam.phase === 'spent') spent = sim.time;
+    for (const k of f.landings) if (k.phase === 'lights' && !lit.includes(k)) {
+      lit.push(k);
+      if (spent !== null) { after++; assert.ok(sim.time - spent > LET_GO.gathers - 2 * DT, `${sim.time - spent}`); }
+    }
+    const up = f.landings.some((k) => k.phase === 'crosses' && k.ship.alive), left = seated(f).length;
+    if (left > 0) assert.equal(c.laden.bare, false);
+    else if (up && c.laden.bare) bare++;
+  } });
+  assert.ok(after > 0 && bare > 60, `${after} ${bare}`);
+});
+
 test('with three tenths of its hull shot off it by you it lets the rest go one every 3 s, breath or not, and fires at nobody till they are gone', () => {
   let most = 0;
   for (const seed of [2, 3, 4, 5, 6]) {
