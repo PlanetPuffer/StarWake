@@ -136,7 +136,7 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
   }
   /** Broken: its light gone out, its five blades come apart, fall and lie where they fell. */
   function fallen(b, st) {
-    st.died ??= (effects.sapBurst(st.at, 1.5), sim.time);
+    st.died ??= (effects.sapBurst(st.at, 0.6), sim.time);
     const t = sim.time - st.died, down = max(0, t - LIES) / GONE;
     if (!st.whole || down >= 1) return;
     const f = clamp(t / 0.95, 0, 1), k = f * f * (3 - 2 * f), arc = 9 * f * (1 - f);

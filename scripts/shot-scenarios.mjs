@@ -8469,9 +8469,10 @@ export const SCENARIOS = {
     'digger-rolls-seat': ['the same from a fighter low over the ground', "d.phase === 'climbs'", 12, [60, 22, 70], 50],
     'digger-digs': ['tips blades first and cuts itself under', "d.phase === 'tips'", 16, [13, 9, 15], 60],
     'digger-digs-seat': ['the same from a fighter low over the ground', "d.phase === 'tips'", 12, [55, 24, 60], 50],
-    'digger-drills': ['comes up through the floor and drills what it came for', "d.phase === 'rises'", 16, [15, 9, -10], 60],
+    'digger-rises': ['comes up through the floor and makes for what it will drill', "d.phase === 'rises'", 16, [15, 9, -10], 60],
+    'digger-drills': ['turning against what it drills, chips flying off', "d.phase === 'drills' && d.face >= 1", 12, [12, 5, -7], 60],
     'digger-thrown': ['thrown out of the ground by a blast: tumbles, stands up, shakes, rolls on', "d.phase === 'under' && d.broken > 5", 14, [18, 9, 16], 60, 'd.ship.thrown = true;'],
-    'digger-dies': ['broken as it rolls: its blades fall and stay', "d.phase === 'rolls' && d.t > 1", 10, [15, 7, 13], 60, "d.ship.flight.velocity.set(0, 0, 0); sim.projectiles.spawn({ pos: d.ship.flight.position.clone().add({ x: 0, y: 30, z: 0 }), vel: d.ship.flight.position.clone().set(0, -300, 0), damage: 1e6, owner: 'player', life: 1, radius: 3, source: sim.player.id });"],
+    'digger-dies': ['broken as it rolls: its blades fall and stay', "d.phase === 'rolls' && d.t > 1", 10, [15, 7, 13], 60, "d.ship.flight.velocity.set(0, 0, 0); sim.projectiles.spawn({ pos: d.ship.flight.position.clone().add({ x: 0, y: 30, z: 0 }), vel: d.ship.flight.position.clone().set(0, -300, 0), damage: 4 * d.ship.dmg.hullMax, owner: 'player', life: 1, radius: 3, source: sim.player.id });"],
   }).map(([name, [what, when, frames, off, fov, first = '']]) => [name, {
     describe: `the Bloom's digger ${what}: frames a quarter of a second apart`,
     steps: ({ side, sector }) => {
