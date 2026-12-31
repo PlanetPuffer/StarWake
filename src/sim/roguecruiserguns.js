@@ -68,8 +68,8 @@ const LEADS = Object.freeze([1, 0.75, 0.5, 0.25, 0]);
 const glides = ({ fly }) => fly.state === 'glide' && fly.act >= 1 && !fly.leaving;
 
 /**
- * Its attacks. `when(c)`: whether it flies as that needs. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken, alone)`:
- * whether it may be begun at them, `alone` or with another, with a gun not in `taken`, which its own is then put in. `loose`: it goes for whoever is nearest, at no mark. `shares`: the guns it takes one of, and so does another it may go with. `begin(c, a)`, then `step(c, a, dt)`, false once it is over: a lost gun, a dead mark
+ * Its attacks. `when(c)`: whether it flies as that needs. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken, alone, lies)`:
+ * whether it may be begun at them, `alone` or with another, the lightning as a THREAD if it `lies`, with a gun not in `taken`, which its own is then put in. `loose`: it goes for whoever is nearest, at no mark. `shares`: the guns it takes one of, and so does another it may go with. `begin(c, a)`, then `step(c, a, dt)`, false once it is over: a lost gun, a dead mark
  * or the fins shutting ends it, never a mark its gun cannot follow (see io.aims). `shuts`: which others would
  * shut its way out, and so never go with it. `from`: the first sector it is fought with in (any, without).
  */
@@ -101,7 +101,7 @@ export function attacks(io) {
     lightning: {
       tell: BOLT.parts + BOLT.follow + BOLT.hold, lasts: FLASH, shuts: [], when: glides,
       can: (c) => !c.gone.has('prow'),
-      at: (c, mark) => io.nose(c, mark.flight.position) && io.nose(c, io.led(c, mark, BOLT)) && io.finds(c, mark),
+      at: (c, mark, _, __, lies) => io.nose(c, mark.flight.position) && io.nose(c, lies ? io.besides(c, mark.flight, io.led(c, mark, THREAD)) : io.led(c, mark, BOLT)) && io.finds(c, mark),
       begin(c, a) { a.t = BOLT.parts; io.aims(c, -1, a.mark.flight.position); },
       step(c, a, dt) {
         if (a.t > 0) {
@@ -427,7 +427,7 @@ export function createRogueGuns(world) {
     flies(c, a) { for (let i = 0; i < a.lines.length; i++) if (c.arms.lines.includes(a.lines[i])) return true; return false; },
     /** Whether `at` lies ahead of it, where some gun of its may reach. */
     ahead: (c, at) => { inHers(c, at, _to); return -_to.z > AHEAD * _to.length(); },
-    /** A line shot of `spec` at `a`'s mark from gun `i`, or from the nose (-1); or, laid from the first, at the point `fixed`, out of its barrel `m`; a THREAD, once laid, is let go of: the ship may turn and shut as it lies. */
+    /** A line shot of `spec` at `a`'s mark from gun `i`, or from the nose (-1); or, laid from the first, at the point `fixed`, out of its barrel `m`; a THREAD, once laid, is let go of: the ship may turn and shut as it lies; one that cannot be laid where it belongs (`strays`) is not. */
     line(c, a, i, spec, fixed = null, m = 0) {
       const { arms } = c, gun = i < 0 ? arms.nose : arms.guns[i], f = a.mark.flight, bolt = i < 0, thread = spec === THREAD;
       if (!bolt && !fixed) io.aims(c, i, f.position);
@@ -437,9 +437,10 @@ export function createRogueGuns(world) {
         muzzle: (out) => (bolt ? inWorld(c, noseAt(c.fly.act, out)) : io.muzzle(c, i, fixed ?? gun.to, out, m)),
         lead: fixed ? (t, out) => out.copy(fixed) : (t, out) => {
           out.copy(f.position).addScaledVector(f.velocity, t + io.comes(c, a.mark, spec));
-          return out.copy(thread ? io.aims(c, i, io.besides(c, f, out)) : io.aims(c, i, out, t));
+          if (thread) a.strays = !io.sure(c, i, io.besides(c, f, out));
+          return out.copy(io.aims(c, i, out, thread ? 0 : t));
         },
-        ok: fixed ? () => io.sure(c, i, fixed) : () => (shot?.phase === 'follow' ? c.fly.act >= 1 && a.mark.alive && (!bolt || io.finds(c, a.mark)) : thread || io.sure(c, i, gun.to)),
+        ok: fixed ? () => io.sure(c, i, fixed) : () => (shot?.phase === 'follow' ? c.fly.act >= 1 && a.mark.alive && (!bolt || io.finds(c, a.mark)) : thread ? !a.strays : io.sure(c, i, gun.to)),
         fires: () => { a.struck = true; if (spec.speed) io.slug(c, shot, spec); emit({ type: 'sheath', what: 'strikes', attack: a.name, id: c.id, gun: i, time: Math.max(spec.burn, FLASH), pos: shot.from.clone(), ...whose(a) }); },
         hit: bolt ? (who) => shocked(who, c) : null,
       });
@@ -555,11 +556,13 @@ export function createRogueGuns(world) {
   function twos(c, given) { let n = 0; for (let i = 0; i < all.length; i++) if (all[i].parts.length > 1 && !all[i].charges && (!given || all[i].given) && has(c, all[i])) n++; return n; }
   /** Whether it still has any together, a charge with another among them. */
   function joins(c) { for (let i = 0; i < all.length; i++) if (all[i].parts.length > 1 && has(c, all[i])) return true; return false; }
+  /** Whether it has anything left to fight with. */
+  function armed(c) { for (let i = 0; i < all.length; i++) if (has(c, all[i])) return true; return false; }
   /** Whether `o` can be begun at `mark`, and be over before it glides no more. */
   function begins(c, o, mark) {
     if (!has(c, o) || c.fly.stay - c.fly.since < o.needs) return false;
     _taken.length = 0;
-    for (let i = 0; i < o.parts.length; i++) if (!rows[o.parts[i]].at(c, mark, _taken, o.parts.length === 1)) return false;
+    for (let i = 0; i < o.parts.length; i++) if (!rows[o.parts[i]].at(c, mark, _taken, o.parts.length === 1, o.lies === o.parts[i])) return false;
     return true;
   }
   /** Puts into `_may` what may be begun at `mark` now of those together, or alone; with a charge in it or with none; only those it was `given`, or all; and alone, what is `loose` too, or not. */
@@ -572,6 +575,7 @@ export function createRogueGuns(world) {
   /**
    * What may be begun at `mark` now (one list, filled anew at each asking): a charge that is due, before all else, with the lightning if some together are due and it can; those together when they are; one alone when not, or when none
    * together can be begun. In the last stage none is alone while it has any together: with none of the others to be begun it charges, due or not; and with none left at all, it does whatever it still has, the spit and the charge too.
+   * With nothing at all to be begun there, it owes no more of its glide once that has lasted its least: it charges, or goes round again (see `step`).
    */
   function open(c, mark) {
     const { pairs } = STAGES[stageOf(c)], some = joins(c), due = pairs > 0 && c.arms.alone + 1 >= pairs && some, only = pairs === 1 && some;
@@ -589,7 +593,7 @@ export function createRogueGuns(world) {
     if (again >= 0 && from.length > 1) from.splice(again, 1);
     return rng.pick(from);
   }
-  const attack = (name, mark, wait, lies = false) => ({ name, mark, wait, lies, begun: false, struck: false, lines: [], gun: -1, t: 0 });
+  const attack = (name, mark, wait, lies = false) => ({ name, mark, wait, lies, strays: false, begun: false, struck: false, lines: [], gun: -1, t: 0 });
   function begin(c, o, mark) {
     const { arms } = c;
     arms.last = o.key;
@@ -611,7 +615,7 @@ export function createRogueGuns(world) {
       if (!able || !row.can(c) || (!row.loose && !a.mark.alive)) return false;
       if (a.wait > 1e-9 && (a.wait -= dt) > 1e-9) return true;
       _taken.length = 0;
-      if (!row.at(c, a.mark, _taken, c.arms.now.length === 1)) return (a.wait -= dt) > -LATE;
+      if (!row.at(c, a.mark, _taken, c.arms.now.length === 1, a.lies)) return (a.wait -= dt) > -LATE;
       a.begun = true;
       row.begin(c, a);
       if (a.gun >= 0) c.arms.guns[a.gun].on = true;
@@ -658,7 +662,12 @@ export function createRogueGuns(world) {
         return;
       }
       if (!able || (arms.rest -= dt) > 1e-9) return;
-      const mark = markOf(c);
+      let mark = markOf(c);
+      if (!mark && STAGES[stageOf(c)].pairs === 1 && fly.since >= FLIGHT.least && armed(c)) {
+        fly.owes = 0; // (it may charge now, whatever it owed)
+        mark = markOf(c);
+        if (!mark) fly.stay = 0;
+      }
       if (mark) begin(c, next(c, mark), mark);
       else arms.rest = LOOKS;
     },
