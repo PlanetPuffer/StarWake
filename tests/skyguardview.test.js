@@ -1,8 +1,8 @@
 // The Bloom's sky guard as it is drawn (gen/shipkit/skyguard.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
-import { BITES, createSkyguardView } from '../src/render/skyguards.js';
+import { Group, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { BITES, GATHERS, createSkyguardView } from '../src/render/skyguards.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { GUARD_AXLE, GUARD_BORE, GUARD_DRUM, GUARD_MOUTH, GUARD_WIDE, SKYGUARD, SKYGUARD_FAR } from '../src/gen/shipkit/skyguard.js';
 import { SKYGUARD as RULES } from '../src/sim/skyguard.js';
@@ -24,7 +24,7 @@ test('it is few enough triangles, far fewer far off, and the same bodies', () =>
 test('it is as big as it was drawn, near and far, and stands on its drum', () => { // (the drawing's own bounds, measured)
   for (const all of [NEAR, FAR]) {
     const { wide, top, foot, long } = room(all);
-    for (const [is, drawn] of [[wide, 12.26], [top, 13.8], [long, 21.74]]) assert.ok(Math.abs(is / drawn - 1) < 0.05, `${is.toFixed(2)} for ${drawn}`);
+    for (const [is, drawn] of [[wide, 12.26], [top, 13.8], [long, 20.19]]) assert.ok(Math.abs(is / drawn - 1) < 0.05, `${is.toFixed(2)} for ${drawn}`);
     assert.ok(Math.abs(foot) < 0.15, `its foot ${foot.toFixed(2)} over the ground`);
   }
 });
@@ -34,6 +34,35 @@ test('its gun points ahead, and its mouth is where its shots leave it', () => {
   assert.ok(-min.z > 1.5 * max.z, 'longer before its axle than behind it');
   assert.ok(Math.abs(-min.z - GUARD_MOUTH) < 0.8, `${-min.z} for ${GUARD_MOUTH}`);
   assert.ok(GUARD_BORE < max.x);
+});
+
+/** How far out its gun's shell is, seen from `ahead` or behind, within `most` units of that end. */
+function widest(g, ahead, most) {
+  const p = g.attributes.position, end = ahead ? g.boundingBox.min.z : g.boundingBox.max.z; let far = 0;
+  for (let i = 0; i < p.count; i++) if (Math.abs(p.getZ(i) - end) < most) far = Math.max(far, Math.hypot(p.getX(i), p.getY(i)));
+  return far;
+}
+test('its gun is plain to tell the front of: its back end is closed and much less than its mouth', () => {
+  for (const { gun } of [NEAR, FAR]) {
+    assert.ok(widest(gun, false, 1) < 0.55 * widest(gun, true, 3), `${widest(gun, false, 1)} behind, ${widest(gun, true, 3)} at its mouth`);
+    const from = new Vector3(), back = new Vector3(0, 0, -1), mesh = new Mesh(gun, new MeshBasicMaterial()), ends = gun.boundingBox.max.z;
+    for (const out of [0.1, 0.5, 1]) for (let a = 0.1; a < 6; a += 1) { // (nothing sunk into it: from behind the eye meets shell, as it bulges)
+      const [hit] = new Raycaster(from.set(out * Math.cos(a), out * Math.sin(a), ends + 5), back).intersectObject(mesh);
+      assert.ok(hit && hit.distance < 6, `open ${out} out, ${a} round`);
+    }
+  }
+});
+
+test('the light before a shot runs along its gun from its back end to its mouth, and is dark again after', () => {
+  const s = seen(() => 0), mesh = s.group.children.find((o) => o.name === 'bloom skyguard seams'), at = new Matrix4(), v = new Vector3(), into = new Matrix4();
+  /** Units ahead of its axle the lit ones reach, and how many are lit. */
+  const lit = () => { into.copy(s.where('gun')).invert(); let n = 0, on = -99; for (let i = 0; i < mesh.count; i++) if (mesh.instanceColor.getY(i) > 1) { mesh.getMatrixAt(i, at); n++; on = Math.max(on, -v.set(0, 0, 1).applyMatrix4(at).applyMatrix4(into).z); } return { n, on }; };
+  s.phase('stands'); s.go(1); assert.equal(lit().n, 0);
+  s.ship.skyguard.fires = s.sim.time + GATHERS;
+  const seenAt = [0.2, 0.2, 0.2, 0.2].map((t) => { s.go(t); return lit(); });
+  seenAt.forEach((x, i) => assert.ok(!i || (x.n > seenAt[i - 1].n && x.on > seenAt[i - 1].on), JSON.stringify(seenAt)));
+  assert.ok(seenAt[0].on < 5 && seenAt[3].on > 11 && seenAt[3].n === mesh.count, JSON.stringify(seenAt));
+  s.ship.skyguard.fires = null; s.go(0.1); assert.equal(lit().n, 0);
 });
 
 test('its drum is round enough to roll: nothing of it stands out past that', () => {

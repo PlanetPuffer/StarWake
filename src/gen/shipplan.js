@@ -2007,9 +2007,9 @@ function gearDesign(r) {
 function diggerDesign() {
   return { design: 'digger', reach: DIGGER_REACH, foot: 4.76, parts: [part('ring', 'box', [2.6, 8.2, 8.2], [0, 0, 0]), part('heart', 'box', [3.2, 3.2, 3.2], [0, 0, 0], { material: 'accent' })], engines: [], guns: [] };
 }
-/** What plants itself and shoots at the sky (sim/skyguard.js): 12.05 wide, 13.9 high and 21.7 long, its middle 6.95 over the ground: the drum it rolls on, the cradle on that, and its gun, level, on an axle 9.6 up, right over the drum's. Under its barrel there is nothing. */
+/** What plants itself and shoots at the sky (sim/skyguard.js): 12.05 wide, 13.9 high and 20.2 long, its middle 6.95 over the ground: the drum it rolls on, the cradle on that, and its gun, level, on an axle 9.6 up, right over the drum's. Under its barrel there is nothing. */
 function skyguardDesign() {
-  const boxes = [[0, -4.25, 0, 6.025, 2.7, 2.7], [0, 2.7, 0, 4, 4.25, 3], [0, 2.65, -3.05, 2.2, 2.2, 10.85]]; // drum, cradle, gun: hit as they stand, not as one ball
+  const boxes = [[0, -4.25, 0, 6.025, 2.7, 2.7], [0, 2.7, 0, 4, 4.25, 3], [0, 2.65, -3.8, 2.2, 2.2, 10.1]]; // drum, cradle, gun: hit as they stand, not as one ball
   return { design: 'skyguard', reach: SKYGUARD_REACH, foot: 6.95, boxes, parts: boxes.map(([x, y, z, a, b, c], i) => part(['drum', 'cradle', 'gun'][i], 'box', [2 * a, 2 * b, 2 * c], [x, y, z], i === 1 ? { material: 'accent' } : {})), engines: [], guns: [] };
 }
 

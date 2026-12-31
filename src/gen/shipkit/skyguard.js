@@ -25,7 +25,6 @@ function turned(s, rows, { n = 12, j0 = 0, j1 = n, paint = HORN, flow = 0.5 } = 
 const rolled = ([x, y, z], [a0, a1], R, W, { skew = 0, crown = 0.25 } = {}) => (u, v, deep = 0) => { const e = 2 * u - 1, a = (mix(a0, a1, v) + skew * e) * DEG, r = R(v) - deep - crown * e * e; return [x + e * W(v), y + sin(a) * r, z - cos(a) * r]; };
 /** Of a tube along the gun: from `a0` to `a1` round it (degrees, 0 its right, 90 its top), from `z0` to `z1`. */
 const tube = (r, [a0, a1], [z0, z1], skew = 0, y = 0) => (u, v) => { const a = mix(a0, a1, u) * DEG, q = r(v); return [cos(a) * q, y + sin(a) * q, mix(z0, z1, v) + skew * (u - 0.5)]; };
-const swell = (r) => (v) => r * (1 - 0.12 * (2 * v - 1) ** 2);
 
 /** Its drum's shells: from where to where round it, how much of its width; how it is painted. */
 const RINDS = [[60, 202, 1, 0.4, (u, v) => (v > 0.78 ? PLUM : BONE)], [212, 308, 0.94, 0.4, () => IVORY], [318, 410, 0.98, 0.4, (u, v) => (v < 0.3 ? PLUM : BONE)]];
@@ -65,16 +64,16 @@ function cradle(s, far) { // the ring its gun turns on, broken; the dark foot un
 }
 const light = (s, far) => s.within(new Matrix4().makeRotationZ(PI / 2), () => turned(s, [[1.5, 0], [1.2, 0.45], [2.1, 1]], { n: far ? 5 : 7, paint: LIGHT, flow: 0.6 }));
 function gun(s, far) {
-  s.within(AHEAD, () => { // what its shells are wound about, dark, its collars of light; its bore; the binding at its mouth
-    if (far) turned(s, [[0.02, -5.4], [2.05, -5.4], [2.2, -3.9], [1.0, -3.5], [0.95, 2.9], [2.12, 3.25], [0.95, 3.6], [0.95, 7.1], [1.85, 7.45], [0.9, 7.8], [0.85, 9.2]], { n: 6, paint: [DARK, DARK, LIGHT, DARK, LIGHT, LIGHT, DARK, LIGHT, LIGHT, DARK], flow: 0.4 });
-    else turned(s, [[0.02, -5.4], [2.05, -5.4], [2.2, -4.3], [2.2, -3.7], [1.0, -3.5], [0.95, 2.9], [2.12, 3.0], [2.12, 3.5], [0.95, 3.6], [0.95, 7.1], [1.85, 7.2], [1.85, 7.7], [0.9, 7.8], [0.85, 9.2]], { n: 8, paint: [DARK, DARK, LIGHT, LIGHT, DARK, LIGHT, LIGHT, LIGHT, DARK, LIGHT, LIGHT, LIGHT, DARK], flow: 0.4 });
+  s.within(AHEAD, () => { // what its shells are wound about, dark, its collars of light; its back end, closed: a stepped cap of bone, a plum band round it, less than its mouth; its bore; the binding at its mouth
+    if (far) turned(s, [[0.02, -6.3], [1.15, -5.6], [1.8, -5.2], [1.0, -3.5], [0.95, 2.9], [2.12, 3.25], [0.95, 3.6], [0.95, 7.1], [1.85, 7.45], [0.9, 7.8], [0.85, 9.2]], { n: 6, paint: [BONE, PLUM, LIGHT, DARK, LIGHT, LIGHT, DARK, LIGHT, LIGHT, DARK], flow: 0.4 });
+    else turned(s, [[0.02, -6.3], [0.65, -6.2], [1.1, -5.85], [1.2, -5.3], [1.78, -5.2], [1.75, -3.7], [1.0, -3.5], [0.95, 2.9], [2.12, 3.0], [2.12, 3.5], [0.95, 3.6], [0.95, 7.1], [1.85, 7.45], [0.9, 7.8], [0.85, 9.2]], { n: 8, paint: [BONE, BONE, PLUM, BONE, LIGHT, LIGHT, DARK, LIGHT, LIGHT, LIGHT, DARK, LIGHT, LIGHT, DARK], flow: 0.4 });
     turned(s, [[1.62, 12.3], [1.2, 12.3], [1.12, 9.6], [0.42, 9.4], [0.02, 9.2]], { n: far ? 5 : 7, paint: [DARK, DARK, DARK, LIGHT], flow: 1 }); // its bore, dark, and the small light deep in that
-    turned(s, [[1.6, 11.3], [2.34, 11.3], [2.34, 11.9], [1.6, 11.9]], { n: far ? 7 : 11, paint: [DARK, HORN, HORN] });
+    turned(s, [[1.6, 11.2], [2.5, 11.2], [2.5, 11.9], [1.6, 11.9]], { n: far ? 7 : 11, paint: [DARK, HORN, HORN] });
   });
   turned(s, [[1.2, -4.62], [1.2, 4.62]], { n: far ? 5 : 8, paint: DARK });
   const shell = (P, t, nu, nv, rest) => s.plate(P, body(t, far, { nu: far ? Math.ceil(nu / 2) : nu, nv: far ? nv - 1 : nv, ...rest }));
-  shell(tube(swell(2.7), [38, 246], [6.6, 1.6], 1.2), 0.6, 6, 2, { out: [-1, 0.4, 0], flow: [0, 0.3], paint: (u) => (u < 0.18 ? PLUM : BONE) });
-  shell(tube(swell(2.5), [-104, 28], [7.4, 2.0], 1.0), 0.6, 5, 2, { out: [1, -0.7, 0], flow: [0, 0.3], paint: IVORY });
+  shell(tube((v) => mix(1.95, 2.6, v), [38, 246], [4.9, 1.6], 0.6), 0.6, 5, 2, { out: [-1, 0.4, 0], flow: [0, 0.3], paint: (u) => (u < 0.18 ? PLUM : BONE) });
+  shell(tube((v) => mix(1.85, 2.45, v), [-104, 28], [5.0, 2.0], 0.5), 0.6, 4, 2, { out: [1, -0.7, 0], flow: [0, 0.3], paint: IVORY });
   shell(tube((v) => mix(2.6, 2.2, v), [-28, 208], [-1.9, -6.0], 1.6), 0.6, 7, 3, { out: [0, 1, 0], flow: [0.4, 0.7], paint: (u, v) => (v > 0.7 ? PLUM : BONE) });
   shell(tube((v) => 2.05 - 0.35 * v, [84, 226], [-6.6, -13.2], 1.4, 0.1), 0.5, 5, 2, { out: [-1, 0.4, 0], flow: [0.7, 1], paint: BONE });
   shell(tube((v) => 2.2 - 0.3 * v, [246, 404], [-6.6, -12.6], -1.4, -0.1), 0.5, 5, 3, { out: [0.9, -0.6, 0], flow: [0.6, 1], paint: (u, v) => (v > 0.34 && v < 0.66 ? PLUM : BONE) });

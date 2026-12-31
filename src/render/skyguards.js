@@ -19,11 +19,18 @@ export const BITES = 0.5;
 export const FAR = 230, KEEPS = 0.87;
 const NAMES = Object.keys(SKYGUARD), [DRUM, RIND, CRADLE, HALF, GUN] = ['drum', 'rind 0', 'cradle', 'half 1', 'gun'].map((n) => NAMES.indexOf(n)), SIDES = [1, -1];
 const MIDS = [131, 260, 364].map((a) => (a * Math.PI) / 180), LEANS = [1, 0.6, 0.6], OUT = [4.1, 4.5, 4.5]; // round the drum, the middle of each of its shells; open, how high that middle is about the shell's own axis; how far out from the drum's that is: low and wide enough for its gun's breech to come about over them
-const BREECH = [5.4, 2.4];                // its gun's breech: how far behind the axle it ends, and out from the bore
+const BREECH = [6.2, 1.6];                // its gun's breech: how far behind the axle it ends, and out from the bore
 const APART = Math.PI / 3;                 // the two smaller, opposite the great one, each turned so far aside
 const TREADS = 14, TREAD = 3.6;           // of the ground it has pressed, how many lengths are seen behind it, and units from one to the next
 /** Shadows one lays on the ground at most (underlight.js). */
 export const LAYS = 2 + TREADS;
+// The seams along its gun, dark till the light before a shot runs along them to its mouth: over it a little to its left, and down either side. [degrees round it, how far on it is in as many equal lengths, [units ahead of the axle, out from the bore] from and to].
+const SEAMS = [
+  [100, [1, [-4.4, 1.92], [-1.7, 2.42]], [2, [2, 2.53], [5.6, 2.19]], [3, [7.3, 2.09], [11.1, 1.9]], [1, [11.2, 2.5], [11.9, 2.5]]],
+  [0, [1, [-4.4, 1.94], [-2.3, 2.35]], [2, [2.6, 2.5], [6.4, 2.14]], [3, [7, 2.16], [11.1, 1.96]], [1, [11.2, 2.45], [11.9, 2.45]]],
+  [180, [1, [-4.4, 1.96], [-1.9, 2.43]], [2, [1.6, 2.48], [5.4, 2.13]], [3, [6.7, 1.98], [11.1, 1.76]], [1, [11.2, 2.5], [11.9, 2.5]]],
+].map(([round, ...parts]) => [(round * Math.PI) / 180, parts.flatMap(([n, a, b]) => Array.from({ length: n }, (_, i) => [i / n, (i + 0.94) / n].map((k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k])))]);
+const LENGTHS = SEAMS[0][1].length, STITCHES = SEAMS.length * LENGTHS, UNLIT = new THREE.Color(0.02, 0.05, 0.02);
 const HEAPS = 3 * MOST * 2, SODS = 7, CLODS = 6, GRIT = new THREE.Color(0xa29d88), HEART = new THREE.Color(0.75, 2.1, 0.3);
 const DROPS = [0.25, 0, 0.08, 0.16, 0.12, 0.1, 0.28, 0, 0.14], FALLS = [0.35, 0.5, 0.45, 0.5, 0.6, 0.75, 0.8, 0.1, 0.62]; // s after it is lost that each of its bodies (NAMES) goes, and s it falls
 const FALL = 30;                           // how fast one lost in the air, as it climbed out of its pod, gathers speed down (units/s²): whole, and it comes apart as it strikes
@@ -48,19 +55,27 @@ function corners(geometry) {
   return new Float64Array(out);
 }
 
+/** Where each length of its seams lies on its gun: a strip from 0 to 1 ahead, as wide as x is long, just over the shell. */
+const stitches = () => SEAMS.flatMap(([a, lengths]) => lengths.map(([[z0, r0], [z1, r1]]) => {
+  const P = (r, z) => new THREE.Vector3(cos(a) * (r + 0.05), sin(a) * (r + 0.05), -z), from = P(r0, z0), along = P(r1, z1).sub(from), across = new THREE.Vector3(-sin(a), cos(a), 0);
+  return new THREE.Matrix4().makeBasis(across, new THREE.Vector3().crossVectors(along, across).normalize(), along).setPosition(from);
+}));
+
 /** Those of `sim`'s fight, in `group`; the tools as createBulwarkView has them (bulwarks.js). */
 export function createSkyguardView(sim, group, { herd, coat, lies, under, effects, meshOf, high }) {
   const shell = lies(coat(GUARD_SHELL)), near = NAMES.map((n) => herd(`skyguard ${n}`, shell, MOST)), far = NAMES.map((n) => herd(`skyguard far ${n}`, shell, MOST)), all = [...near, ...far];
   const reach = near.map((h) => corners(h.mesh.geometry)), none = new THREE.Matrix4().makeScale(0, 0, 0), ends = Array.from({ length: ENDS }, () => new THREE.Vector4());
   const sods = new THREE.InstancedMesh(sodShape(), earthMaterial(ends, true), HEAPS * SODS), clods = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), earthMaterial(ends, false), HEAPS * CLODS);
   const hearts = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), lies(new THREE.MeshBasicMaterial({ color: HEART })), MOST);
+  const seams = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(PI / 2).translate(0, 0, 0.5), lies(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), MOST * STITCHES), sewing = stitches(), tint = new THREE.Color();
+  seams.setColorAt(0, UNLIT); seams.name = 'bloom skyguard seams'; seams.instanceMatrix.setUsage(THREE.DynamicDrawUsage); seams.instanceColor.setUsage(THREE.DynamicDrawUsage);
   sods.name = 'bloom skyguard sods'; clods.name = 'bloom skyguard clods'; hearts.name = 'bloom skyguard hearts';
   hearts.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  for (const mesh of [sods, clods, hearts]) { mesh.frustumCulled = false; for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, none); mesh.count = 1; }
-  group.add(...all.map((h) => h.mesh), sods, clods, hearts);
+  for (const mesh of [sods, clods, hearts, seams]) { mesh.frustumCulled = false; for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, none); mesh.count = 1; }
+  group.add(...all.map((h) => h.mesh), sods, clods, hearts, seams);
   const turf = lumps(sods, HEAPS * SODS, none), bare = lumps(clods, HEAPS * CLODS, none), seen = new Map(); // (by its ship's id: what the eye has seen of it)
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), slope = new THREE.Quaternion(), v = new THREE.Vector3(), axis = new THREE.Vector3(), s3 = new THREE.Vector3(1, 1, 1);
-  let lit = 0;
+  const m = new THREE.Matrix4(), place = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), slope = new THREE.Quaternion(), v = new THREE.Vector3(), axis = new THREE.Vector3(), s3 = new THREE.Vector3(1, 1, 1);
+  let lit = 0, sewn = 0;
 
   /** How far body `i` at `p`, turned `r`, is over the ground at its lowest. */
   function clears(i, p, r) {
@@ -184,6 +199,16 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
     }
   }
 
+  /** The seams of a gun that stands at `gun`, lit from its back end as far as the light has come. */
+  function sews(gun, gathers) {
+    if (sewn + STITCHES > seams.instanceMatrix.count) return;
+    sewing.forEach((on, i) => {
+      const l = clamp(gathers * (LENGTHS + 0.5) - (i % LENGTHS), 0, 1);
+      seams.setMatrixAt(sewn, place.makeScale(lerp(0.22, 0.5, l), 1, 1).premultiply(on).premultiply(gun));
+      seams.setColorAt(sewn++, tint.lerpColors(UNLIT, HEART, l));
+    });
+  }
+
   function draw(b, dt, time, eye) {
     const ship = b.ship, guard = ship.skyguard, yaw = b.yaw ?? 0, now = sim.time;
     let st = seen.get(ship.id);
@@ -208,6 +233,7 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
         axis.y += up - sunk;
         m.compose(axis, q2, s3.set(1, 1, 1));
       }
+      if (i === GUN) sews(m, gathers);
       herds[i].put(m, i === GUN ? gathers * 0.9 : 0, dead, light ? bright * 1.2 : bright);
     }
     if (gathers > 0.02 && lit < MOST) { // the light that gathers in its bore, never wider than that
@@ -228,13 +254,15 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
 
   return {
     draw,
-    begin() { lit = 0; for (const h of all) h.begin(); },
+    begin() { lit = 0; sewn = 0; for (const h of all) h.begin(); },
     end() {
       for (const h of all) h.end();
       if (lit === 0) hearts.setMatrixAt(0, none);
       hearts.count = max(1, lit); hearts.instanceMatrix.needsUpdate = true;
+      if (sewn === 0) seams.setMatrixAt(0, none);
+      seams.count = max(1, sewn); seams.instanceMatrix.needsUpdate = true; seams.instanceColor.needsUpdate = true;
       turf.draw(sim.time); bare.draw(sim.time);
     },
-    dispose() { for (const { mesh } of all) { mesh.geometry.dispose(); mesh.dispose(); } for (const mesh of [sods, clods, hearts]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); } shell.dispose(); },
+    dispose() { for (const { mesh } of all) { mesh.geometry.dispose(); mesh.dispose(); } for (const mesh of [sods, clods, hearts, seams]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); } shell.dispose(); },
   };
 }
