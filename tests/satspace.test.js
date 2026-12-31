@@ -457,6 +457,9 @@ test('fought above and below at once it is the same, and a navy\'s attack goes b
     const base = level ? withSat(level) : BASES.full, both = { seed: 3, sector: 8, size, base }, waves = podsOf(both).waves.map((w) => w.length), last = LAST_OF_ALL[level - 1] ?? 0, usual = podsOf({ ...both, base: BASES.full }).waves.map((w) => w.length);
     assert.deepEqual(waves, [usual[0] - last, ...usual.slice(1), ...(last ? [last] : [])], `${size}, level ${level}`);
     assert.equal(beginBoth({ by: 'bloom', size, base }, both).pods.fromDark, beginBoth({ by: 'bloom', size, base: BASES.full }, both).pods.fromDark);
+    const from = ['a', 'b', 'c', 'd'], told = (by) => knownOf(base, { by, size, kind: 'both', minutes: 5, drops: 12, from }).from;
+    assert.deepEqual(told('bloom'), from.slice(0, waves[0]), 'the Radar names a side for each pod sent ahead, and none for one held back');
+    assert.deepEqual(told('hegemony'), from);
   }
   assert.deepEqual(podsFor(8, 'raid', createRng(1), false, false, 4), podsFor(8, 'raid', createRng(1)), 'nor a raid of the Bloom\'s, to which no great ship comes');
 });
