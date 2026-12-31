@@ -9,7 +9,7 @@ const NAVY = { compact: 'Compact', hegemony: 'Hegemony' }, FAR = { dart: 1, stra
 const near = (way, draw) => (role, side) => {
   const f = FAR[role], was = count(plain(role, side)), now = count(draw(role, side));
   return { label: `${NAVY[side]} ${role} (triangles ${now > was ? '+' : ''}${Math.round((now / was - 1) * 100)}%)`, place, eye: [-4.6 * f, 3.4 * f, -5.4 * f], look: [0.35 * f, 0, 0.1 * f], fov: 32, clear: true,
-    things: [{ model: `${way} ${role} ${side}`, at: [0, 0, 0], yaw: 0, state: { burn: 0.6 } }, { model: `plain ${role} ${side}`, at: [-0.9 * f, 1.25 * f, 2.0 * f], yaw: 0, scale: 0.4, state: { burn: 0.6 } }] };
+    things: [{ model: `${way} ${role} ${side}`, at: [0, 0, 0], yaw: 0, state: { burn: 0.6 } }, { model: `plain ${role} ${side}`, at: [-0.45 * f, 1.25 * f, 1.6 * f], yaw: 0, scale: 0.4, state: { burn: 0.6 } }] };
 };
 /** The same ship from behind, as you chase it. */
 const behind = (way) => (role, side) => { const f = FAR[role]; return { label: '', place, eye: [3.2 * f, 3.0 * f, 6.2 * f], look: [0, 0, 0], fov: 32, clear: true, things: [{ model: `${way} ${role} ${side}`, at: [0, 0, 0], yaw: 0, state: { burn: 1 } }] }; };
@@ -27,7 +27,7 @@ const line = (way, draw, side) => {
 const raid = (way, draw) => {
   const things = [
     [`${way} gunboat hegemony`, [-13, 7, 6], 2.45, 0.05], ['striker bloom', [17, 11, -6], 3.6, 0.05], [`${way} strafer compact`, [2, 0, 20], 0.55, 0.1], [`${way} dart hegemony`, [-6, -8, 28], 2.5, 0.05],
-    ['gunner bloom', [22, -5, 6], 3.8, 0], [`${way} dart compact`, [9, -8, 30], 0.7, 0.12], ['shutter bloom', [-27, -7, -4], 2.5, 0.05], [`${way} strafer hegemony`, [-15, -4, 20], 0.8, 0.1], [`${way} gunboat compact`, [3, 11, -4], 0.6, 0.1],
+    ['gunner bloom', [22, -5, 6], 3.8, 0], [`${way} dart compact`, [9, -8, 30], 0.7, 0.12], ['shutter bloom', [-31, -9, -6], 2.5, 0.05], [`${way} strafer hegemony`, [-11, -2, 20], 0.8, 0.1], [`${way} gunboat compact`, [3, 11, -4], 0.6, 0.1],
   ].map(([model, at, yaw, pitch]) => ({ model, at, yaw, pitch, state: { burn: 1 } }));
   return { label: 'A raid, the Bloom\'s own flyers among them', place, eye: [0, 0, 70], look: [0, 0, 0], fov: 42, things, lights: glows(way, draw, things) };
 };
