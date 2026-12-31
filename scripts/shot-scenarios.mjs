@@ -4089,14 +4089,14 @@ const FAR_VOLLEY = (sky, quality = 'high') => [
   ...[['a', 3], ['b', 14], ['c', 30], ['d', 50], ['e', 70]].flatMap(([k, frames]) => [GUN_WATCH('meridian', sky, 'far', { frames, pick: 'sim.capitals[0]' }), { shot: `volley-${sky}${quality === 'low' ? '-low' : ''}-${k}` }]),
 ];
 
-/** A run in sector `sector` (7 where none is asked) with a usual base, its Radar station II, at the warp with an attack on it offered. */
-const ATTACKED = (side, sector) => [
+/** A run in sector `sector` (7 where none is asked) with a usual base, its Radar station II, at the warp with an attack on it offered, by the other navy or `by`. */
+const ATTACKED = (side, sector, by = null) => [
   { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
   { call: `(() => { const p = starwake.progress; p.credits = 6200; Object.assign(p.base, { last: 'raid',
     lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'power', level: 1 }, l3: { id: 'workshop', level: 1 }, l4: { id: 'radar', level: 2 } }, walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: n % 2 + 1 }])),
     spots: { ...p.base.spots, i1: { id: 'generator', level: 1 }, i2: { id: 'mortar', level: 1 }, i5: { id: 'battery', level: 2 }, w2: { id: 'fieldgun', level: 1 }, w4: { id: 'beamtower', level: 1 }, w7: { id: 'fieldgun', level: 1 }, o1: { id: 'popup', level: 1 } } }); return 'ok'; })()` },
   ...launchFromDock(sector > 1 ? sector : 7), ...invincible,
-  { call: `(() => starwake.anger(starwake.run.side === 'compact' ? 'hegemony' : 'compact') && starwake.warpToRoute() ? 'ok' : 'FAIL')()` }, { wait: 200 }, FRAMES(130), { wait: 1700 },
+  { call: `(() => starwake.anger(${by ? `'${by}'` : "starwake.run.side === 'compact' ? 'hegemony' : 'compact'"}) && starwake.warpToRoute() ? 'ok' : 'FAIL')()` }, { wait: 200 }, FRAMES(130), { wait: 1700 },
 ];
 /** `n` frames of the game, each its step and its drawing. */
 const FRAMES = (n) => ({ call: `(() => { for (let i = 0; i < ${n}; i++) starwake.advance(1 / 60); return 'ok'; })()` });
@@ -6175,6 +6175,8 @@ export const SCENARIOS = {
           ...till("(sat.great.fired > 0 ? (sw.fired ??= s.time) < s.time - 0.12 : (f.cruiser && s.time > 101 && f.cruiser.volley && f.mark(f.cruiser.vital.find((x) => x.alive)), false))", 'gun', 'The great gun, on their cruiser', [430, 60, 260], [-60, 70, -300], 66),
           ...till('!sat.whole && (sw.fell ??= s.time) < s.time - 0.9', 'broken', 'Broken by the fourth', [-300, 90, -430], [0, -30, 0]),
         ] : []),
+        ...(parts.includes('sear') ? [...start(4), ...till('f.cruiser?.charge.phase === \'run\' && f.cruiser.charge.sat && f.cruiser.charge.t > 3', 'charge', 'The Crescent, on its way at it (BY=bloom)', [-420, 200, -160], [0, 0, -300]),
+          ...till('sat.seared > 0 && sat.seared < 57', 'seared', 'Seared: its lights and guns out', [260, 90, 330], [0, -20, 0]), ...till('sat.seared < 56', 'seared-seat', 'From your seat')] : []),
         ...(parts.includes('seat') ? [...start(4), ...till('s.time > 1.2', 'seat', 'From your seat, as you come out'), ...till("f.cruiser?.volley && s.time > 80", 'seat-aims', 'Their cruiser takes aim at it')] : []),
       ];
     },
@@ -6623,6 +6625,34 @@ export const SCENARIOS = {
         FRAMES(45), { shot: '5-out-of-the-clouds' }, FRAMES(150), { shot: '6-over-it' },
         { call: `(() => { starwake.sim.baseFight.stands.tower.dmg.hull *= 0.4; for (let i = 0; i < 40; i++) starwake.advance(1 / 60); window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { wait: 200 }, { shot: '7-pause' },
         { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.progress.base.fell ? 'ok' : 'FAIL: it stands'; })()` }, { wait: 2600 }, { shot: '8-run-over' },
+      ];
+    },
+  },
+  bloomcomes: {
+    describe: 'the Bloom comes for your base in a run (--gpu --sheet): the warning and your base on the map, its card, the build map, and by turns an attack on the ground, over it and in both places: the first pods, `MORE PODS`, held to its end, then one lost and the page after',
+    steps: ({ side, sector }) => {
+      const card = `document.querySelector('.route-dest[data-base]')`, go = `[...document.querySelectorAll('.bm-panel .bm-do')].find((b) => b.textContent === 'Go')`;
+      /** The first attack from the asked sector on whose card says `what`, chosen on the map. */
+      const met = (what) => ({ call: `(() => {
+        for (let n = ${sector > 1 ? sector : 8}; n < 60; n++) {
+          starwake.jumpToSector(n, { planet: false, battle: null, capital: null, warped: false }); starwake.advance(1 / 60);
+          if (!starwake.anger('bloom') || !starwake.warpToRoute()) return 'FAIL: no attack';
+          ${card}.focus();
+          if (${what}.test(${card}.getAttribute('aria-label'))) return 'from sector ' + n;
+        }
+        return 'FAIL: none so';
+      })()` });
+      const fly = (seconds, until) => ({ call: `(() => { const s = starwake.sim; for (let i = 0; i < ${seconds} * 30; i++) { s.invincible = true; for (const t of s.standing) if (t.stand.kind === 'tower') t.dmg.hull = t.dmg.hullMax; if (${until}) return 'ok'; starwake.advance(1 / 30); } return 'FAIL: ' + starwake.mode; })()` });
+      const begun = [{ call: `(() => { ${card}.click(); ${go}.click(); return 'ok'; })()` }, { wait: 100 }, { call: `(() => { starwake.settleJump(); starwake.loop.setPaused(true); starwake.sim.invincible = true; return starwake.sim.baseFight?.by === 'bloom' ? 'ok' : 'FAIL: ' + starwake.mode; })()` }];
+      const said = (word) => `/${word}/.test(document.getElementById('hud').textContent)`;
+      return [
+        ...ATTACKED(side, sector, 'bloom'), met('/ASSAULT.*ABOVE AND BELOW/s'), FRAMES(130), { wait: 1700 }, { shot: '1-map' }, { call: `(() => { document.activeElement.blur(); ${card}.focus(); return 'ok'; })()` }, { wait: 100 }, { shot: '2-card' },
+        { call: `(() => { ${card}.click(); return 'ok'; })()` }, { wait: 200 }, { shot: '3-build-map' }, { call: `(() => { for (let i = 0; i < 2; i++) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); return 'ok'; })()` },
+        met('/ON THE GROUND/'), FRAMES(130), { wait: 1700 }, ...begun, fly(60, `s.baseFight.landings.some((k) => k.phase === 'falls')`), FRAMES(60), { shot: '4-pods' }, fly(150, said('MORE PODS')), FRAMES(20), { shot: '5-more-pods' },
+        { call: `(() => { const s = starwake.sim; for (let i = 0; i < 400 * 30 && s.baseFight.over === null; i++) { s.invincible = true; if (i % 15 === 0) s.killAllEnemies(); starwake.advance(1 / 30); } return s.baseFight.over === 'won' ? 'ok' : 'FAIL: ' + s.baseFight.over; })()` }, FRAMES(30), { shot: '6-held' },
+        met('/IN SPACE/'), FRAMES(130), { wait: 1700 }, ...begun, fly(90, `s.enemies.some((e) => e.role === 'shellpod')`), FRAMES(400), { shot: '7-in-space' },
+        met('/ON THE GROUND/'), FRAMES(130), { wait: 1700 }, ...begun, FRAMES(120),
+        { call: `(() => { starwake.sim.baseFight.stands.tower.dmg.hull = 1; window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { wait: 200 }, { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.progress.base.fell ? 'ok' : 'FAIL: it stands'; })()` }, { wait: 2600 }, { shot: '8-fallen' },
       ];
     },
   },

@@ -23,6 +23,8 @@ export const SAT_LEVELS = Object.freeze([
 ].map(Object.freeze));
 /** s without a shot of the cruiser's on it till its shield is back, for a cruiser that fires every `every` s: longer than from one shot to the next, its rams gone too, or it would never break, and shorter than over one that you spoil, however early. In space 33. */
 export const shieldBack = (every = GREAT_GUN.every) => 1.65 * every;
+/** s its guns, its missiles, its great gun and your dock are out once the Crescent's beams have been on it (crescentcharge.js), whatever took the harm, and its berths let go of who lies in them: the Bloom's own answer to it. With it out their raiders leave it be, and no ship of yours mends there. */
+export const SEARED = 35;
 /** What a raider's shot does to it, of what it does to you, for each time as tough as in sector 1 it is: so that two of them left alone take some 75 a minute. They wear it down to its `last` and no further: the cruiser breaks it. */
 export const SAT_RAIDER = 0.32, LAST = 1;
 /** Its guns: `damage` a shot every `every` s at a raider within `reach`, the shot `speed` u/s; `others`: what it does to what is no raider; they turn `turns` rad/s, fire within `aims` of their mark and look for one every `look` s. */
@@ -51,7 +53,7 @@ const cripples = (dmg, share, least) => { dmg.hull = Math.max(Math.min(dmg.hull,
  * The record of the satellite at `level` as an attack begins, plain (baseboth.js `sat`): its `hull` and `shield` (null: whole), s `since` a shot of the cruiser's, how many of those `struck` it, the great gun's shots `fired`, when the `last` was and
  * whether one is `ready`, when you last hit what it goes for (`yours`), s till its next `salvo`, whether you have `docked`, whether a ship has `lain` in a berth, and whether its alert has `met` you on the ground.
  */
-export const satBegins = (level) => ({ level, broken: false, hull: null, shield: null, since: 0, struck: 0, fired: 0, last: null, ready: false, yours: null, salvo: SAT_MISSILES.every / 2, docked: false, lain: false, met: false });
+export const satBegins = (level) => ({ level, broken: false, hull: null, shield: null, since: 0, struck: 0, fired: 0, last: null, ready: false, yours: null, salvo: SAT_MISSILES.every / 2, seared: 0, docked: false, lain: false, met: false });
 
 /**
  * What it is wherever you are in the attack, over Cairn or on its ground, told of as at `place`: its hull and shield, what the cruiser's shots do to it, and when its great gun may fire. `from`: its record as you came, `t` s into the attack.
@@ -61,7 +63,7 @@ function createStation({ sim, emit }, { level, place, from, t, every, marks, cle
   const as = SAT_LEVELS[level - 1], scale = sim.difficulty.hull, { at: times, gathers, lately, waits, least } = GREAT_SHOT;
   const dmg = { hull: from.hull ?? as.hull * scale, hullMax: as.hull * scale, shield: from.shield ?? as.shield * scale, shieldMax: as.shield * scale };
   const great = SAT_PLANS[level - 1].great && { fired: from.fired, last: from.last ?? -Infinity, ready: from.ready, light: 0, mark: null, markAt: from.yours ?? -Infinity, own: false, base: new Map() }; // (`base`: when its guns and ships last hit each of the force)
-  let clock = t, { since, struck } = from, alive = true, told = false;
+  let clock = t, { since, struck, seared } = from, alive = true, told = false;
 
   function take(harm) {
     const off = Math.min(dmg.shield, harm);
@@ -84,16 +86,19 @@ function createStation({ sim, emit }, { level, place, from, t, every, marks, cle
     as, dmg, scale, great, take,
     get alive() { return alive; },
     get left() { return alive ? stood() : 0; },
-    get kept() { return { level, broken: !alive, hull: dmg.hull, shield: dmg.shield, since, struck, ...(great ? { fired: great.fired, last: Number.isFinite(great.last) ? great.last : null, ready: great.ready, yours: Number.isFinite(great.markAt) ? great.markAt : null } : {}) }; },
-    /** A shot of the cruiser's, a `design`, lands on it: whether that broke it. `faster`: it fires faster at Cairn from then on (cruiserabove.js). */
-    strike(design, faster = false) {
+    get kept() { return { level, broken: !alive, hull: dmg.hull, shield: dmg.shield, since, struck, seared, ...(great ? { fired: great.fired, last: Number.isFinite(great.last) ? great.last : null, ready: great.ready, yours: Number.isFinite(great.markAt) ? great.markAt : null } : {}) }; },
+    /** s it is still out for, seared (SEARED). */
+    get seared() { return alive ? seared : 0; },
+    /** A shot of the cruiser's, a `design`, lands on it: whether that broke it. `faster`: it fires faster at Cairn from then on (cruiserabove.js). `sears`: it was the Crescent's beams, which put it out for a while. */
+    strike(design, faster = false, sears = false) {
       if (!alive) return false;
       since = 0;
+      if (sears) seared = SEARED;
       struck++;
       const shield = dmg.shield > 0;
       take(STRIKE * scale);
       if (stood() > 0) {
-        emit({ type: 'yourSat', what: 'struck', design, left: stood(), shield, pos: place.clone() });
+        emit({ type: 'yourSat', what: 'struck', design, left: stood(), shield, pos: place.clone(), ...(sears && { sears: true }) });
         return false;
       }
       dmg.hull = 0;
@@ -101,8 +106,13 @@ function createStation({ sim, emit }, { level, place, from, t, every, marks, cle
       emit({ type: 'yourSat', what: 'broken', design, level, faster, pos: place.clone() });
       return true;
     },
-    /** `dt` more of the attack. */
-    pass(dt) { clock += dt; },
+    /** `dt` more of the attack, `over` or not. */
+    pass(dt, over) {
+      clock += dt;
+      if (!(seared > 0)) return;
+      seared = over ? 0 : Math.max(0, seared - dt);
+      if (seared === 0 && alive && !over) emit({ type: 'yourSat', what: 'wakes', pos: place.clone() });
+    },
     /** The attack is over, `won` or not. */
     ends(won) {
       if (won && struck > 0 && !told) emit({ type: 'yourSat', what: 'held', pos: place.clone() });
@@ -129,7 +139,8 @@ function createStation({ sim, emit }, { level, place, from, t, every, marks, cle
     /** The great gun gathers its light, `mouth` where it is, and gives its mark: what you hit lately, still there to be hit, or once it has waited long enough for you its `own` pick. Null with neither, with no shot left or no light yet. */
     gathers(mouth) {
       const g = great;
-      if (g.fired >= times.length) { g.light = 0; return null; }
+      if (seared > 0) g.last = clock; // (it gathers its light anew)
+      if (g.fired >= times.length || seared > 0) { g.light = 0; g.ready = false; return null; }
       const due = Math.max(times[g.fired], g.last + gathers);
       g.light = Math.min(1, Math.max(0, 1 - (due - clock) / gathers));
       if (!g.ready && g.light >= 1) {
@@ -178,10 +189,11 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     station.take(Math.min((shot.damage / sim.difficulty.damage) * scale * SAT_RAIDER, dmg.hull + dmg.shield - LAST));
   }
   /** A shot of the cruiser's, a `design`, lands on it. */
-  function strike(design, faster) {
-    if (!station.strike(design, faster)) return;
+  function strike(design, faster, sears) {
+    const broke = station.strike(design, faster, sears);
+    if (broke || sears) for (const b of berths) Object.assign(b, { ship: null, held: false }); // (whoever lies in one is let go of)
+    if (!broke) return;
     body.alive = false;
-    for (const b of berths) b.ship = null;
     for (const g of guns) g.foe = null;
   }
 
@@ -287,7 +299,9 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     /** How many more of the cruiser's shots it stands. */
     get left() { return station.left; },
     /** You may dock here now. */
-    get open() { return as.dock && body.alive && !docked; },
+    get open() { return as.dock && body.alive && !docked && station.seared === 0; },
+    /** s its guns are still out for (SEARED). */
+    get seared() { return station.seared; },
     /** The berth you may dock at and would gain by, near you, as the HUD marks it; or null. */
     get offers() { return offered && body.alive ? lit : null; },
     strike, hit: station.hit, helped: station.helped,
@@ -297,7 +311,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     takes: (ship) => scale * (ship.ofLanding || ship === cruiser() || (ship.mount && ship.mount.host === cruiser()) ? SAT_GUNS.others : 1),
     /** The free berth nearest to `w`, which is its own now, or null. */
     berth(w) {
-      const b = body.alive ? nearest(w.flight.position) : null;
+      const b = body.alive && station.seared === 0 ? nearest(w.flight.position) : null;
       if (b) Object.assign(b, { ship: w, held: false });
       return b;
     },
@@ -313,7 +327,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     },
     /** `over`: the attack is over, `won` or not. */
     step(dt, over = false, won = false) {
-      station.pass(dt);
+      station.pass(dt, over);
       for (const b of berths) b.jaw = toward(b.jaw, b.held ? 1 : 0, dt * 1.6);
       if (!body.alive) return;
       if (over) {
@@ -321,9 +335,14 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
         return void station.ends(won);
       }
       station.mends(dt);
-      for (const g of guns) stepGun(g, dt);
-      if (racks.length) stepRacks(dt);
-      if (as.dock && !docked) stepDock(dt);
+      if (station.seared > 0) {
+        offered = false;
+        for (const g of guns) g.kick *= HOLDS ** (dt * 10);
+      } else {
+        for (const g of guns) stepGun(g, dt);
+        if (racks.length) stepRacks(dt);
+        if (as.dock && !docked) stepDock(dt);
+      }
       if (great) stepGreat(dt);
     },
   };
@@ -366,16 +385,17 @@ export function createSatelliteFar({ sim, emit }, { level, vehicles, cruisers, e
     first: t === 0,
     get whole() { return station.alive; },
     get left() { return station.left; },
+    get seared() { return station.seared; },
     get kept() { return { ...from, ...station.kept, salvo, met: true }; },
     hit: station.hit, helped: station.helped,
     /** Where the ground sees it. */
     place: SKY,
-    strike(design, faster) {
-      const broke = station.strike(design, faster);
+    strike(design, faster, sears) {
+      const broke = station.strike(design, faster, sears);
       [sounds, heard] = [HEARD, broke ? 'broken' : 'struck'];
     },
     step(dt, over = false, won = false) {
-      station.pass(dt);
+      station.pass(dt, over);
       if (heard && (sounds -= dt) <= 0) {
         emit({ type: 'yourSat', what: 'heard', of: heard, pos: SKY.clone() });
         heard = null;
