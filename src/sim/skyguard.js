@@ -100,16 +100,17 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
   }
   /** How far along its lane it may go. */
   function upTo(b) {
-    const { pack } = b, { went, breach } = pack.lane;
-    return (lives(b) ? laidOf(pack) : whole(pack) ? went[breach] - HALTS : went[went.length - 1]) - SKYGUARD.tail;
+    const pack = b.pack, lane = pack.lane, went = lane.went;
+    return (lives(b) ? laidOf(pack) : whole(pack) ? went[lane.breach] - HALTS : went[went.length - 1]) - SKYGUARD.tail;
   }
   /** Whether it has rolled in far enough, or long enough, to look for a place: what its pack is for is the section of wall that stands in its way, or else where its lane ends. */
   function cameIn(b) {
-    const { pack } = b, p = b.ship.flight.position, goal = whole(pack) ? pack.gap : pack.lane.points[pack.lane.points.length - 1];
+    const pack = b.pack, p = b.ship.flight.position, goal = whole(pack) ? pack.gap : pack.lane.points[pack.lane.points.length - 1];
     return b.age >= SKYGUARD.hurry || hypot2(goal.x - p.x, goal.z - p.z) <= SKYGUARD.close;
   }
   /** Whether it has a clear line from (x, z) to `m`, one of the base's guns, sections or its tower. */
-  function sees({ e, kind }, x, z) {
+  function sees(mark, x, z) {
+    const e = mark.e, kind = mark.kind;
     if ((kind !== 'gun' && kind !== 'wall' && kind !== 'tower') || !e.alive || e.hidden) return false;
     const q = e.flight.position;
     if (hypot2(q.x - x, q.z - z) > SKYGUARD.reach) return false;
@@ -120,7 +121,7 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
   }
   function offLanes(x, z) {
     for (let i = 0; i < packs.length; i++) {
-      const { lane } = packs[i], { points } = lane;
+      const lane = packs[i].lane, points = lane.points;
       let seen = false;
       for (let j = 0; j < i && !seen; j++) seen = packs[j].lane === lane;
       if (!seen) for (let j = 0; j < points.length; j++) if (hypot2(points[j].x - x, points[j].z - z) < OFF_LANES) return false;
@@ -129,9 +130,9 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
   }
   /** The next place it might plant itself at, into `b.spot`: whether there is room there and all the way to it. */
   function roomAt(b) {
-    const { spot: s, pack } = b, off = (s.n % 2 ? -1 : 1) * OFFS[(s.n >> 1) % OFFS.length];
+    const s = b.spot, pack = b.pack, off = (s.n % 2 ? -1 : 1) * OFFS[(s.n >> 1) % OFFS.length];
     s.far = Math.min(pack.lane.went.at(-1), b.far + ONS[Math.floor(s.n / (2 * OFFS.length))]);
-    const { x: ax, z: az, nx, nz } = along(pack.lane, s.far, b.i);
+    const at = along(pack.lane, s.far, b.i), ax = at.x, az = at.z, nx = at.nx, nz = at.nz; // (copied: packOff goes along a lane too)
     s.ax = ax; s.az = az; s.x = ax + nx * off; s.z = az + nz * off;
     s.yaw = Math.atan2(ax - s.x, az - s.z);
     if (packOff(b, s.x, s.z) > SKYGUARD.near || !offLanes(s.x, s.z) || taken(b, s.x, s.z, 0, 0)) return false;
@@ -142,12 +143,12 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
   }
   /** One more look at a place: one of its lines, or whether there is room at the next. True once it has found one. */
   function looks(b) {
-    const { spot: s } = b;
+    const s = b.spot;
     if (s.n >= TRIES) {
       if (b.far < s.from + FARTHER && sim.time < s.again) return false;
       s.n = 0; s.step = 0; s.from = b.far; s.again = sim.time + AGAIN;
     }
-    const { x, z } = s, step = s.step++;
+    const x = s.x, z = s.z, step = s.step++;
     let ok = true;
     if (step === 0) ok = roomAt(b);
     else {
@@ -180,7 +181,7 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
   function onLane(b) { b.leg = 'lane'; b.stuck = 0; b.spot.n = TRIES; b.spot.from = b.far; b.spot.again = sim.time + AGAIN; }
 
   function goes(b, dt) {
-    const { spot: s, pack } = b, p = b.ship.flight.position;
+    const s = b.spot, pack = b.pack, p = b.ship.flight.position;
     if (b.leg === 'back') { // straight back to its lane
       const left = (p.x - s.ax) * -Math.sin(b.yaw) + (p.z - s.az) * -Math.cos(b.yaw);
       rolls(b, -Math.min(Math.max(0, left), SKYGUARD.speed * dt), dt);
@@ -215,7 +216,7 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
       return { skyguard: true, counts, age: 0, climbs: SKYGUARD.climb, far, i, phase: 'goes', t: 0, leg: 'lane', at: false, stuck: 0, looked: 0, on: 0, seen: 0, spot: { n: 0, step: 0, from: far, again: 0, far, x: 0, z: 0, ax: 0, az: 0, yaw: 0, sides: 0 }, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: SKYGUARD.front, comes: true, half: SKYGUARD.half, front: SKYGUARD.front, stern: SKYGUARD.stern } };
     },
     step(b, dt) {
-      const { ship } = b, { guard: g, flight: { position: p } } = ship, stunned = b.climbs === 0 && ship.stun > 0;
+      const ship = b.ship, g = ship.guard, p = ship.flight.position, stunned = b.climbs === 0 && ship.stun > 0;
       if (stunned && !g.stunned) tells(b, 'stunned');
       g.stunned = stunned;
       if (b.climbs === 0) b.age += dt; // (since it came out of its pod)

@@ -46,14 +46,15 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
 
   /** The place `far` along `lane` from its start, near its point `i`, into `_p`, and the way across it there. */
   function along(lane, far, i) {
-    const { points, went } = lane, last = points.length - 2;
+    const points = lane.points, went = lane.went, last = points.length - 2;
     while (i < last && went[i + 1] < far) i++;
     while (i > 0 && went[i] > far) i--;
     const a = points[i], b = points[i + 1], k = Math.min(1, Math.max(0, (far - went[i]) / (went[i + 1] - went[i] || 1))), x = b.x - a.x, z = b.z - a.z, l = hypot2(x, z) || 1;
-    return Object.assign(_p, { x: a.x + x * k, z: a.z + z * k, i, nx: -z / l, nz: x / l });
+    _p.x = a.x + x * k; _p.z = a.z + z * k; _p.i = i; _p.nx = -z / l; _p.nz = x / l;
+    return _p;
   }
   /** How far along its lane, to which its bulwark keeps, `pack` is by its way, which may go round things. */
-  const laidOf = ({ way, far }) => onto(way.went, way.laid, far);
+  const laidOf = (pack) => onto(pack.way.went, pack.way.laid, pack.far);
   /** How far along its way `pack` halts, before a section that stands. */
   const haltsAt = ({ way, lane, halt }) => onto(way.laid, way.went, lane.went[lane.breach]) - halt;
   const ways = createWays({ garage, solid, half: BELL.half, wall: WALL_HALF + BELL.half, free: (pack, x, z) => free(pack, x, z), whole });

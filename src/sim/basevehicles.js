@@ -29,7 +29,13 @@ const HALTS = { first: [86, 106], more: [8, 32] };
 const STEP = 6, HALF = 7, LEGS_OUT = [9.6, 9.1, 8.7, 8.2, 7.7], NARROW = 5, WALL_NEAR = 24, LEAN = 0.6; // units between a lane's points, a vehicle's half width with room to spare, and a stalker's across its feet; its most off the middle by the wall; how fast a lane may leave the middle
 const TAKEN = [...SPOTS.map(({ x, z, r }) => [x, z, r]), ...LOTS.map(({ x, z }) => [x, z, 27]), ...FILL.map(({ x, z }) => [x, z, 15])];
 /** Whether a vehicle may stand at (x, z), the wall aside; `garage`: with that on its lot. */
-export const openAt = (x, z, half = HALF, garage = false) => (!garage || offGarage(x, z) > half) && hypot2(x, z) > TOWN_FOOT - 4 && hypot2(x, z) < brink(Math.atan2(z, x)) - 20 && TAKEN.every(([p, q, r]) => hypot2(x - p, z - q) > r + half);
+export function openAt(x, z, half = HALF, garage = false) {
+  if (garage && !(offGarage(x, z) > half)) return false;
+  const out = hypot2(x, z);
+  if (!(out > TOWN_FOOT - 4 && out < brink(Math.atan2(z, x)) - 20)) return false;
+  for (let i = 0; i < TAKEN.length; i++) if (!(hypot2(x - TAKEN[i][0], z - TAKEN[i][1]) > TAKEN[i][2] + half)) return false;
+  return true;
+}
 
 /** Way `way` measured: its middle every STEP (`x, z`, the way across it `nx, nz`), and where it meets the wall's line (`breach`, a point's place). */
 function middleOf(way) {
