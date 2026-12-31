@@ -52,7 +52,8 @@ Two states. You can tell them apart from far off.
 - **The slugs are gone.** *(Ruling)* The fins threw glowing slugs in sheet 4. A fin that both pushes and shoots says two things with one light. The jets hurt nobody.
 - **The charge's line is fixed as it launches**, to where you will be, going as you are, when what its beams meet at gets there. Its beams run along that line and it is never moved. The ship bears off it to give way: to you as it reaches you, or to a great body.
 - **How near a charge passes,** its hull from you, at the least, over 100 seeds: 87 if you stay still, 88 if you fly straight, 91 if you weave, 16 if you come at it, 67 if you circle. Its tests hold 60 still or straight and 35 weaving or coming at it, on 22 seeds: one who comes at it falls under that on a few of the 100. Its beams hit one who flies straight on 9 times in 10, and one who breaks aside as their line is seen once in 52. On the boost you can still fly into it: an ordinary knock, as with any great ship.
-- **It leaves** below 15% of the hull it has at that meeting (section 8): it shuts, flies off at 122, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
+- **It leaves** below 15% of the hull it has at that meeting (section 8): it shuts, flies off, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
+- **How well it leaves is how fresh it is.** Fresh, it goes at 150 and its plates let its hull take 0.4 of each hit. Worn, it goes at 90 and they take nothing off. It wears from 75 s of being under fire to 130 s, and only then: for 8 s after each hit by you or your side. Keep away from it and it stays as it was. You see it: its engines smoke one by one, and one flame stutters.
 - **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
 
 ## 4. What it fires
@@ -65,7 +66,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | 2 | Compact: a lamp on your missiles | a thin line to the missile, 0.4 s | burns that one | send two: it burns one every 3 s, both lamps together, and a lamp on a missile is not on you | none |
 | 3 | Hegemony: the great shot | an amber lane from the muzzle follows 1.9 s, stays laid 0.9 s | one shell the length of the lane | leave the lane | 45 |
 | 4 | Hegemony: the volley | four lanes laid at once, still from the first, 1.5 s | a shell down each, 0.17 s apart | fly between them: you are never in one as they light | 22 a shell |
-| 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 30 each |
+| 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 25 each |
 | 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | a small turn out of the row's plane | 8 a thorn |
 | 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | keep moving across it | 1 a blob, 20 a second |
 | 8 | Bloom: the charge | two peaks light as the skin shuts, 2.35 s | two beams meet 360 ahead of it; it comes behind them | break aside once; it hardly turns | 12 each 0.7 s in the beams |
@@ -84,7 +85,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | 70 to 40% | oftener, and every second time two together, from the list below | about 3 s |
 | Under 40% | **only combined attacks**, never one alone | 2.5 to 3 s |
 
-- The spit (7) is no attack of its own to this count while it is one alone: in the first two stages it runs under the rest between two others, never under a warning.
+- The spit (7) is one of its attacks in turn, like the others. Nothing runs under its rests.
 - **The last stage with nothing left to combine** uses whatever it has left, one at a time, every 2.5 s.
 - **The combined attacks.** The two or three of each have ways out that go together: one move answers them all.
 
@@ -151,7 +152,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 
 *(Owner, 31 December 2026)* "Let's do: bolt on, cage, skips opening stage, and still runs when below 15%. And yes I like the part on how I'd know."
 
-- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 122 fast, smoking. It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed.
+- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed.
 - **To stop it:** finish what is left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
 - **If it leaves,** its parts that you broke are paid, its hull is not.
 - **It is kept between runs.** Only escapes count, not fights you lost. A kill clears it all, and the next one starts new.
@@ -180,7 +181,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 
 ## 10. What holds it fair
 
-Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a rival of its own (`--rival rogue`).
+Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same fights with `--rival hegemony`.
 
 | | Weak | Average | Good |
 |---|---|---|---|
@@ -257,7 +258,7 @@ Rulings, beyond section 4:
 - **No shock if the bolt did nothing.**
 - **Acid at a squadmate during a pair** is no attack at you.
 - **The acid is 20 drops a second of 1 harm.** A drop loses its glow from 120 units off your eye, and from 60 the whole drop shrinks and dims.
-- **The spit runs under the rest** in the second stage as well as the first.
+- **The spit ran under its rests** in the first two stages. Since section 18 it is an attack in turn.
 - **A bolt that hits you is drawn ending at you,** though its line goes on and can harm a ship behind.
 
 ## 17. Built: the Hegemony's guns, the charge and the last stage
@@ -276,7 +277,7 @@ What differs from the plan, and the rulings:
 
 ## 18. Built: how it comes
 
-It comes into a run as section 7 says, with the raid or asleep on the edge, and is made ready as its sector loads. Its strength is as sections 16 and 17 left it: no band has been set or checked.
+It comes into a run as section 7 says, with the raid or asleep on the edge, and is made ready as its sector loads. Its strength is measured below.
 
 - **Asleep** it lies on the far edge behind the biggest cover there is, at least 900 from where you start. It is solid and takes hits, but has no parts, and the HUD, radar, your side and its sound know nothing of it. It is drawn at about a third of its brightness, its colours kept, with a faint cold rim, its windows, lamps and engines out; the same at every distance.
 - **It wakes** when you come within 500 or anything strikes it, by itself once half the planned ships are down and your side is worn (your hull under 70%, or a mate lost), and at the latest with half the last wave down. Its light comes up over 1.5 s, then its engines light. Woken early by your side it flies at two thirds of its pace.

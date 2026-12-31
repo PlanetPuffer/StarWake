@@ -217,8 +217,8 @@ test('of a charge and the lightning together both come at least two times in thr
   const all = LAST.flatMap((way) => lasts(way).all).filter((r) => r.of.includes('charge')), both = all.filter((r) => ended(r).length === 2).length, none = all.filter((r) => !('lightning' in r.struck));
   const says = `both in ${both} of ${all.length}, no lightning in ${none.length}`;
   assert.ok(all.length >= 40 && both >= (2 / 3) * all.length, says);
-  const cut = none.filter((r) => !r.parts.find((a) => a.name === 'lightning').strays); // (one that strays is never laid on the other side of them: see the thread's own test)
-  assert.ok(cut.every((r) => !r.parts.find((a) => a.name === 'charge').begun) && cut.length <= 0.05 * all.length, `${says}, ${cut.length} with its glide cut short`); // a mark comes on so fast that it shuts before either
+  const never = none.filter((r) => !r.parts.find((a) => a.name === 'lightning').strays); // (one that strays is never laid on the other side of them: see the thread's own test)
+  assert.ok(never.every((r) => !r.parts.find((a) => a.name === 'lightning').begun) && never.length <= 0.05 * all.length, `${says}, ${never.length} never begun`); // its point not once on them in the time it has to begin
 });
 
 test('it begins nothing that it has not the time to end before it glides no more', () => {

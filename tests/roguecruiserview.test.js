@@ -598,14 +598,14 @@ test("its lamps' light is whole as far as whom it is on, ends there if it burns 
     for (let i = 0; i < 60 * 180 && !shot; i++) { frame(); shot = c.arms.lines.find((l) => l.phase === phase && c.arms.now.some((a) => a.name === 'lamps' && a.lines.includes(l))); }
     assert.ok(shot, phase);
     const mark = c.arms.now.find((a) => a.lines.includes(shot)).mark.flight.position, near = lines().geometry.getAttribute('aNear');
-    const laid = new THREE.Line3(shot.from, shot.to), on = new THREE.Vector3(), end = new THREE.Vector3();
+    const laid = c.arms.lines.map((l) => new THREE.Line3(l.from, l.to)), on = new THREE.Vector3(), end = new THREE.Vector3();
     let past = 0, out = 0, aside = 0;
     for (let n = 0; n < lines().count; n++) {
       lines().getMatrixAt(n, m);
       at.setFromMatrixPosition(m);
       way.setFromMatrixColumn(m, 2);
       end.copy(at).add(way);
-      if (near.getX(n) < 100 && end.distanceTo(shot.from) > out) { out = end.distanceTo(shot.from); aside = end.distanceTo(laid.closestPointToPoint(end, false, on)); }
+      if (near.getX(n) < 100 && end.distanceTo(shot.from) > out) { out = end.distanceTo(shot.from); aside = Math.min(...laid.map((line) => end.distanceTo(line.closestPointToPoint(end, false, on)))); }
       // (measured along the light: a line laid still is flown off sideways, and ends as far out as whom it was on)
       const dir = way.clone().normalize(), along = (p) => Math.abs(p.clone().sub(mark).dot(dir));
       const begins = along(at), ends = along(at.clone().add(way));
@@ -613,7 +613,7 @@ test("its lamps' light is whole as far as whom it is on, ends there if it burns 
       else { past++; assert.ok(begins < 12 && near.getX(n) >= 300, `past it, from ${begins} off`); }
     }
     assert.equal(past === 0, shot.struck.size > 0, `${phase}: ${past} past it`); // (it burns whoever is first on it, and nobody behind)
-    assert.ok(aside < 2, `its far end ${aside} to the side of its line`);
+    assert.ok(aside < 2, `its far end ${aside} to the side of its line`); // (its own: two are laid)
   }
 });
 
