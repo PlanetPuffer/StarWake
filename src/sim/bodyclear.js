@@ -58,6 +58,9 @@ export function bodyClearance(hull, position, quaternion, bodies, enough = Infin
   return gap;
 }
 
+/** Whether `ship` where it now is lies `floor` or more off every one of `bodies`. */
+const isClear = (ship, bodies, floor) => bodyClearance(ship.hull, ship.flight.position, ship.flight.quaternion, bodies, floor) >= floor;
+
 /**
  * `ship` (with a hull) has just moved from `position` and turned from `quaternion`, `before` clear of `bodies`: a step
  * that leaves it nearer a body's harm than CAPITAL_KEEP, and nearer than it was, is not taken whole. In turn it tries
@@ -70,19 +73,18 @@ export function bodyClearance(hull, position, quaternion, bodies, enough = Infin
 export function holdClear(ship, position, quaternion, before, bodies, turn = 0) {
   if (!bodies.length) return;
   const f = ship.flight, floor = Math.min(before, CAPITAL_KEEP);
-  const clear = () => bodyClearance(ship.hull, f.position, f.quaternion, bodies, floor) >= floor;
-  if (clear()) return;
+  if (isClear(ship, bodies, floor)) return;
   _turned.copy(f.quaternion);
   if (turn > 0) _moved.copy(forwardOf(quaternion, _moved)).multiplyScalar(f.position.distanceTo(position)).add(position); // under way: on along its old heading
   else _moved.copy(f.position); // adrift: the same drift
   for (const moving of [true, false]) {
     f.position.copy(moving ? _moved : position);
     f.quaternion.copy(moving ? quaternion : _turned);
-    if (clear()) break;
+    if (isClear(ship, bodies, floor)) break;
     let found = false;
     for (let i = 0; turn > 0 && i < TURNS.length && !found; i++) {
       f.quaternion.copy(quaternion).multiply(_q.setFromAxisAngle(TURNS[i], turn));
-      found = clear();
+      found = isClear(ship, bodies, floor);
     }
     if (found) break;
     if (!moving) { // nothing keeps it clear: it stays as it was

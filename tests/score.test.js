@@ -146,6 +146,7 @@ test('the scoring events are known', () => {
     rockets: 150,
     root: 0,
     satdish: 0, satheart: 0,
+    sheathfin: 50, sheathgun: 40, sheathpoint: 40, sheathpeak: 30, sheathengine: 40, // the rogues' cruiser's parts
     scavenger: 220,
     scrap: 50,
     shielder: 200,
