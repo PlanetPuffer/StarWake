@@ -728,6 +728,14 @@ export const RAID_SIZE = 4;
 export const REAVER_FROM = 8;
 export const REAVER_ODDS = 0.25;
 export const REAVER_OPEN_ODDS = 0.5;
+/**
+ * The rogues' cruiser (see roguecruiser.js; its design, §7) comes with a raid too: from SHEATH_FROM one raid in four has it, one in three in open space, and never a
+ * Reaver's. The raid is then SHEATH_RAID ships beside it. It jumps in with them, or is there from the start, dark on the edge (`sheath` on the raid's first group).
+ */
+export const SHEATH_FROM = 7;
+export const SHEATH_ODDS = 1 / 4;
+export const SHEATH_OPEN_ODDS = 1 / 3;
+export const SHEATH_RAID = 1;
 
 /** A bounty's ace is the first of these the sector's mix holds: the toughest raider about. */
 export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer']);
@@ -815,6 +823,7 @@ export const FINALE_PAY = 1 / FINALE_SCALE;
  * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave;
  * with `reaverRng` too, from REAVER_FROM a raid may be a Reaver's (see REAVER_ODDS). From RIDER_FROM a wave holding a
  * Bloom raider group brings a rider with RIDER_ODDS (from a fork of `sideRng`). No stream shifts the waves' rosters.
+ * With `cruiserRng`, from SHEATH_FROM a raid may have the rogues' cruiser with it (see SHEATH_ODDS): fewer ships, the first group marked `sheath`, 'raid' or 'edge'.
  * Flying for the Bloom (`you`, the pilot's side), the field's creatures are yours: the holder's waves bring none, their
  * groups planned and left out, so no draw shifts and their room is not filled; in the navies' border their room is
  * the navies' instead (the mix planned with none, so their raiders fill it). PR 4a's ruling (the creature expansion,
@@ -833,7 +842,7 @@ export const FINALE_PAY = 1 / FINALE_SCALE;
  */
 export function planWaves(rng, s, environment = null, {
   spaceWaves = null, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
-  reaverRng = null, weight = 1, veterans = 0, you, finale = false, cruiser = null,
+  reaverRng = null, cruiserRng = null, weight = 1, veterans = 0, you, finale = false, cruiser = null,
 } = {}) {
   const bloom = bloomHeld(territory);
   const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
@@ -902,9 +911,12 @@ export function planWaves(rng, s, environment = null, {
   if (you === 'bloom' && !refill) for (const [w, groups] of waves.entries()) waves[w] = groups.filter((g) => !CREATURE_ROLES.has(g.role)); // a Bloom pilot's creatures
   const open = territory?.kind === 'open' || rogueHeld(territory);
   if (raidRng && total > 0 && s >= RAID_FROM && raidRng.chance(open ? OPEN_RAID_ODDS : RAID_ODDS)) {
-    const reaver = reaverRng && s >= REAVER_FROM && reaverRng.chance(open ? REAVER_OPEN_ODDS : REAVER_ODDS);
-    const raid = reaver ? [{ role: 'reaver', count: 1 }] : planWave(raidRng, roleMix(s, environment === 'rogue' ? environment : null), RAID_SIZE);
-    waves[Math.floor(total / 2)].push(...raid.map((g) => ({ ...g, side: 'rogue', raid: true })));
+    const reavers = reaverRng && s >= REAVER_FROM ? (open ? REAVER_OPEN_ODDS : REAVER_ODDS) : 0;
+    const reaver = reavers > 0 && reaverRng.chance(reavers);
+    const sheath = !reaver && cruiserRng && s >= SHEATH_FROM && cruiserRng.chance((open ? SHEATH_OPEN_ODDS : SHEATH_ODDS) / (1 - reavers)) // (of all raids, so more often of those with no Reaver)
+      ? (cruiserRng.chance(0.5) ? 'raid' : 'edge') : null;
+    const raid = reaver ? [{ role: 'reaver', count: 1 }] : planWave(raidRng, roleMix(s, environment === 'rogue' ? environment : null), sheath ? SHEATH_RAID : RAID_SIZE);
+    waves[Math.floor(total / 2)].push(...raid.map((g, i) => ({ ...g, side: 'rogue', raid: true, ...(sheath && i === 0 && { sheath }) })));
   }
   return waves;
 }
@@ -961,6 +973,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     rogue: false,    // this sector is the rogues' space, over their shore where it goes down to a planet
     rogueOffered: false, // a route has offered it, which none does twice in a run (see offerRogues)
     deadShip: false, // a dead ship is adrift in this sector (see deadShipAt)
+    cruiserMet: false, // a sector of this run had the rogues' cruiser due, so no other has (see planWaves)
     afterEvent: false, // the sector before drew a space event, so this one has none (see spaceevents.js)
     lastTrap: 0,   // the last sector with a jump trap (0: none), which the next waits on
     lastDuel: 0,   // the last squadron duel flown (its sector's number; 0: none), which the next waits on (see duel.js duelDue)
@@ -1204,6 +1217,7 @@ export function advanceRun(flown, sim, card) {
     carry: null,
     snared: trap,
     deadShip: deadShipAt(run, card),
+    cruiserMet: run.cruiserMet || Boolean(sim.rogueCruiserDue),
     afterEvent: Boolean(sim.space),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
     environment: sim.plan.environment,
@@ -1337,6 +1351,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
       ...(run.deadShip && run.leg !== 'trap' && { deadShip: true }),
       ...(run.afterEvent && { afterEvent: true }),
+      ...(run.cruiserMet && { cruiserMet: true }),
       ...(satelliteOver(run) && { satellite: satelliteOver(run) }), // …and their satellite over it
       ...(run.leg === 'surface' && run.carry?.satellite && { below: run.carry.satellite }), // …as you left it, from the ground (satbelow.js)
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave

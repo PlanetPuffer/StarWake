@@ -91,7 +91,7 @@ import { RAIDER_FIRE } from './baseraiders.js';
 import { FLAK_GROUND, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { placeSkyGate } from '../gen/skygate.js';
-import { INCURSION_PAY, ROGUE_HELD, alienWorld, bloomHeld, homeGround, raiderSide } from './territory.js';
+import { INCURSION_PAY, ROGUE_HELD, alienWorld, bloomHeld, homeGround, raiderSide, rogueHeld } from './territory.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { ATTACKERS, onField } from '../gen/shipkit/vehicles.js';
 import { MAX_FIELD_ROOM, fieldRoom, isSquadron, wingOf } from './sectormix.js';
@@ -1268,13 +1268,16 @@ export function createSim({
   const spaceWaves = sector?.planet === true ? sector.spaceWaves ?? 1 : null;
   const straightDown = (stage ?? 'space') === 'space' && !terrain && spaceWaves === 0;
   const broodShare = 1 + broodWave(sector?.brood?.map((m) => m.stage) ?? []); // the waves, and your own ground's fliers, larger with a brood beside you
+  // Whether the rogues' cruiser may come with this sector's raid (see run.js planWaves): once a run, in no rogue space, and where no other cruiser is due.
+  const roguesOwn = Boolean(plan.litter) || rogueHeld(territory);
+  const maySheath = ordinary && !trapped && !roguesOwn && !cruiserDue && !sector.cruiserMet;
   // The sector's waves as mix `of` has them with `mates` flying: its own, and a wing grown by your orders (see bayorders.js).
   const planFor = (of, mates = flying) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
     finale, cruiser: cruiserDue,
     spaceWaves, twist: trapped ? sector.twist : twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory: plan.litter ? ROGUE_HELD : territory, // (the rogues' space is theirs, whoever's the sector is)
     mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
-    reaverRng: createRng(seed).fork('reaver'), veterans: waveWorth(mates), you: ship.side,
+    reaverRng: createRng(seed).fork('reaver'), cruiserRng: maySheath ? createRng(seed).fork('rogue cruiser raid') : null, veterans: waveWorth(mates), you: ship.side,
     weight: broodShare,
   });
   const planned = sector && !starDuel && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception && !attack ? planFor(mix) : [];
@@ -1505,6 +1508,7 @@ export function createSim({
     home: null,
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     cruisers: [],       // a fleet battle's, one a side (see cruiser.js), each till the battle is over, a wreck once it has come apart
+    rogueCruiserDue: planned.flat().find((g) => g.sheath)?.sheath ?? null, // how the rogues' cruiser comes to this sector, 'raid' (with their raid) or 'edge' (dark, from the start), or null; read only
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
     satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
     rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
