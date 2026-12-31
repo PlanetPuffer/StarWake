@@ -621,16 +621,22 @@ Then it `goes`, at 6 a second, and drills the wall in its way from outside; thro
 - **Both places**: crossing keeps its hull, the breaks with their times, and on its way in its phase and how far into it; where it would have got to under the ground meanwhile it has got to, with the ground it would have broken. One still climbing out of its pod is rolling; one in the air or getting its feet after being thrown out is on its way to the wall. One thrown out gets no nearer than 30 short of the wall while you are away, even where that has fallen. One that drilled backs off and sets to again.
 - **The tower** takes from it what it takes from their other soldiers there (`towerFire`): little till nobody has fought it for a while.
 
-**First measure** (`basefight --by bloom --kind ground`, a usual base, sector 8, 24 seeds a row; without: `DIGGER_FROM` at 99). No wave but the attack's own was changed for it, and nothing was tuned to it:
+**Measured beside the attack without it** (`basetable --by bloom --kinds ground`, the usual base, 48 seeds a cell, main as the attack came in against this; won of 48, and things broken):
 
-| hand, size | won, with / without | things broken | the tower fell after, or was left |
-|---|---|---|---|
-| away, assault | 0 / 0 of 24 | 9.2 / 8.3 | 193 / 180 s |
-| away, siege | 0 / 0 of 24 | 9.1 / 8.3 | 181 / 167 s |
-| average, assault | 24 / 22 of 24 | 3.2 / 3.0 | 92 / 88 % |
-| average, siege | 22 / 24 of 24 | 4.9 / 3.7 | 84 / 90 % |
+| hand, size, sector | won, with / without | things broken |
+|---|---|---|
+| weak, assault, 6 | 31 / 32 | 3.9 / 3.8 |
+| weak, assault, 8 | 37 / 36 | 5.3 / 4.6 |
+| weak, assault, 12 | 44 / 44 | 2.2 / 2.1 |
+| weak, siege, 8 | 21 / 17 | 9.4 / 9.7 |
+| weak, siege, 12 | 47 / 45 | 2.1 / 1.8 |
+| average, assault, 6 | 44 / 46 | 2.2 / 1.9 |
+| average, assault, 8 | 47 / 46 | 2.4 / 2.6 |
+| average, assault, 12 | 48 / 48 | 1.0 / 0.9 |
+| average, siege, 8 | 45 / 46 | 4.3 / 4.2 |
+| average, siege, 12 | 48 / 48 | 0.9 / 1.1 |
 
-With it a base left alone loses a tenth more things and keeps its tower some 13 s longer, as it goes for the tower last. The average hand's wins differ by no more than chance; that a siege breaks a third more with him there is the one to watch, on more seeds, when the attack is tuned.
+It does the harm of the three soldiers whose place it takes, so nothing was tuned: the 4.9 things against 3.7 of a first measure (24 seeds, an average hand's siege at 8) was chance. A weak hand's assault at 6 is under the limit of 70 in 100 with it and without it alike. With no digger due the attack is main's to the last bit: 86 fights at sector 5, and raids at 12, step for step.
 
 ## Built: the digger, how it looks and sounds (`bloom-digger`, steps 2 and 3)
 
