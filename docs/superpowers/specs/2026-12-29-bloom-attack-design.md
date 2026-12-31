@@ -555,28 +555,35 @@ From the join of `garage-fights`, above and below, everything built and nobody f
   none); at IV alone, one pod with the Crescent's first wave (91 and 83, an exception for one level); pods going one on another while the satellite is seared, or once the great gun has hit it (47 and 48 of 48).
 
 **Open**
+- **Who stays above wins the siege at sector 8 too often.** With nobody firing, that siege is won 5.5 more fights of 24 by who stays above than by the same seen from below (the limit is 4), in both sets of seeds. Each pack's luck averages out, so the harm of them all falls just about the tower's whole and small changes tip it (`PODS_ALONE.most.siege` at 0.26 gave 8 and 4 of 48). The proper mend, for later: a part of the luck shared by the whole attack.
 - **Pulse and no missile at 8** wins two in three, on the limit: 63 of 96. Weaker pods do not help it: 64 of 96 with `POD_UP` 0.22, 61 with 0.21, the ships' share scaled with it.
-- **Above and below at once** (31 December, seeds 1 to 24, `basefight.mjs --by bloom --kind both`, 528 fights; pilots over the usual base, crossing once):
 
-| won of 24 | 8 | 12 | limit |
-|---|---|---|---|
-| nobody, full base, seen from below, assault: none / II / IV | **23** / 22 / **24** | 20 / 22 / 22 | 18 to 20; IV 20 to 22 |
-| the same, siege | **9** / 11 / 15 | **6** / 11 / 16 | 10 to 14, none |
-| nobody, full base, staying above, assault: none | **0** | **0** | 18 to 20 |
-| weak, assault / siege | 21 / 17 | 23 / 23 | 16 at least |
-| average, assault / siege | 24 / 21 | 24 / 24 | 20 at least |
+**Figures** (31 December, `basefight.mjs --by bloom`, head 54155ce).
 
-  In bold, what is outside the owner's limits; nothing was changed for it. Seen from above, a full base's guns hardly count against a pack left to it: `PODS_ALONE.past` is 0.001, a fifth of the navies' 0.005.
-- **Three bands fail at this head**, 31 December: the fights `tests/basebandsbloom*.test.js` fly with nobody at the guns and a full base (seeds 101 to 112, in space 101 to 118, sectors 8 and 12 together, 336 fights). The limits stand; nothing was changed for them.
+Nobody firing, everything built, seeds 101 to 148, won of 48, seen from below / staying above:
 
-| won, nobody, full base | ground | space | both, from below | limit |
-|---|---|---|---|---|
-| assault, none | **16 of 24** (0.667) | 27 of 36 | **23 of 24** (0.96) | 0.67 to 0.92 |
-| assault, IV | 20 of 24 | 32 of 36 | 23 of 24 | 0.75 to 0.99 |
-| siege, none | 11 of 24 | 17 of 36 | 12 of 24 | 0.33 to 0.67 |
-| siege, IV | 14 of 24 | **29 of 36** (0.81) | 14 of 24 | 0.33 to 0.67 |
+| | 8 | 12 |
+|---|---|---|
+| assault | 39 / 40 | 40 / 36 |
+| siege | 21 / 32 | 26 / 27 |
 
-**Its bands never flew the Bloom until now**: the three files passed `by`, which the pilot kit dropped, so they flew a navy. They pass `comes`, and the kit refuses a word it does not know. They have not been run whole since. They ask, at 8 and 12 together, the full base alone (with and without a satellite; ground, space, both from below), and in space the weak hand at 5, no missile at 8, only the ship at 5 and 8, sitting out at 8, and the full base alone with a satellite at I, II and III, the three together not under what one without is to win at least: 492 fights, about half an hour of GitHub's machines (some 3.6 s a fight). No landing asks the rest any more:
+With a satellite at IV, seen from below, assaults: 41 and 42. The siege again, seeds 201 to 248: 20 / 31 at 8, 23 / 24 at 12 (from below flown at `most.siege` 0.26, which does not touch that fight; above at 0.24).
+
+Pilots over the usual base, seeds 1 to 24, won of 24:
+
+| | assault 5 | assault 8 | assault 12 | siege 8 | siege 12 |
+|---|---|---|---|---|---|
+| weak, on the ground | 21 | 17 | 23 | 8 | 21 |
+| average, on the ground | 24 | 22 | 24 | 24 | 24 |
+| weak, above and below, crossing once | 24 | 24 | 24 | 18 | 24 |
+| average, the same | 22 | 24 | 24 | 22 | 24 |
+| average, stays on the ground | | 24 | | 24 | |
+| average, stays above | | 24 | | 24 | |
+| average, goes between | | 23 | | 21 | |
+
+The weak pilot's siege at 8 on the ground over seeds 1 to 72: 29 of 72 (40%; the limit is 35% at least). Sitting out (`idle`, `away`; on the ground, and above and below seen from below; 8 and 12) wins once: 1 of 24, the assault at 12, above and below.
+
+**Its bands** (`tests/basebandsbloom.test.js`, `basebandsbloomboth.test.js`, `basebandsbloomspace.test.js`): 17 of 17 pass, 19 minutes of GitHub's machines. They ask, at 8 and 12 together, the full base alone (with and without a satellite; ground, space, both from below), and in space the weak hand at 5, no missile at 8, only the ship at 5 and 8, sitting out at 8, and the full base alone with a satellite at I, II and III, the three together not under what one without is to win at least. No landing asks the rest any more:
 
 ```
 node tests/tools/basefight.mjs --by bloom --kind space|ground|both [--way above|once] --bases usual --hands weak,average,podward,gunsonly,shipward,away --sectors 5,8,12 --seeds 1-24
