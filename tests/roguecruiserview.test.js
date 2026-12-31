@@ -12,6 +12,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
 const { createCruisers } = await import('../src/render/cruiser.js');
 const { createCruiserFight } = await import('../src/render/cruiserfight.js');
+const { thornAt } = await import('../src/render/thornrow.js');
 const EYE = new THREE.Vector3(0, 0, 400);
 
 function called(hull = null) {
@@ -235,6 +236,63 @@ function* corners(mesh) {
   for (let i = 0; i < (mesh.visible ? (mesh.geometry.drawRange.count / 6) * 4 : 0); i++) yield { p: p.fromBufferAttribute(position, i), kind: shape.getZ(i), light: shape.getW(i), wide: size.getX(i) * (shape.getZ(i) < 0.5 ? 9 : 1) };
 }
 
+/** `kit`'s cruiser, let do nothing but `name`, at you, until `done()`. */
+function only({ sim, c, frame }, name, done) {
+  for (let i = 0; i < 60 * 90; i++) {
+    const { arms, fly } = c;
+    Object.assign(arms, { rest: 9, under: null });
+    if (!arms.now.length && fly.state === 'glide' && fly.act >= 1 && fly.stay - fly.since > 5) Object.assign(arms, { yours: true, now: [{ name, wait: 0, mark: sim.player, begun: false, struck: false, lines: [], gun: -1, t: 0 }] });
+    frame();
+    if (done()) return true;
+  }
+  return false;
+}
+
+test('a row of thorns is seen before it comes: out of the barrel as it is drawn, no wider than that, along the ways its thorns then take; and laid without making anything', () => {
+  const kit = called(), { sim, c, ship, root, fight, frame } = kit, { state, object } = ship, { row, guns } = c.arms, from = new THREE.Vector3(), at = new THREE.Vector3(), m = new THREE.Matrix4(), size = new THREE.Vector3();
+  const lines = () => root.children.find((o) => o.name === 'lines'), muzzle = () => muzzleAt(row.gun, 0, state.act, state.guns[row.gun], from).multiplyScalar(UNIT).applyQuaternion(object.quaternion).add(object.position);
+  /** How far the row laid now reaches from the muzzle, and how bright it is at most; it starts there and holds to its thorns' ways. */
+  const seen = () => {
+    let near = Infinity, far = 0, bright = 0;
+    muzzle();
+    for (let n = 0; n < lines().count; n++) {
+      lines().getMatrixAt(n, m);
+      assert.ok(size.setFromMatrixScale(m).x <= boreOf(row.gun) * UNIT, 'no wider than its bore');
+      const long = size.z, off = at.setFromMatrixPosition(m).distanceTo(from);
+      near = Math.min(near, off);
+      far = Math.max(far, at.addScaledVector(size.setFromMatrixColumn(m, 2).normalize(), long).distanceTo(from));
+      bright = Math.max(bright, lines().instanceColor.getY(n));
+    }
+    assert.ok(near < 1e-3, `it starts ${near} off the muzzle`);
+    return { far, bright };
+  };
+  assert.ok(only(kit, 'thorns', () => row.fill > 0.2 && guns[row.gun].on), 'it warned');
+  const early = seen(), whole = from.distanceTo(row.at);
+  assert.ok(early.far < 0.4 * whole, `it grows out of the barrel: ${early.far} of ${whole}`);
+  const made = madeBy(() => fight.sync(DT, 1, EYE));
+  assert.ok(made < 0.2, `${made} a frame`);
+  assert.ok(only(kit, 'thorns', () => row.fill === 1 && c.arms.now[0].t > 1.1), 'it lay still');
+  const held = seen(), reach = from.distanceTo(row.at), thorns = () => { const out = []; sim.projectiles.forEachActive((p) => { if (p.kind === 'thorn') out.push(p); }); return out; };
+  assert.ok(held.far >= reach * 0.99 && held.bright > 1.3 * early.bright, `all the way, and brighter: ${held.far} of ${reach}, ${early.bright} to ${held.bright}`);
+  assert.ok(only(kit, 'thorns', () => thorns().length > 0), 'it was thrown');
+  const thrown = thorns(), laid = { at: row.at.clone(), across: row.across.clone(), flies: row.flies };
+  muzzle();
+  let wide = 0;
+  for (let t = 0; t < laid.flies * 0.8; t += DT) {
+    for (const p of thrown) {
+      let off = Infinity;
+      for (let k = 0; k < 9; k++) for (const u of [t, t + DT]) off = Math.min(off, thornAt(laid, from, k, u / laid.flies, at).distanceTo(p.pos));
+      assert.ok(off < 3, `a thorn ${off} off the ways shown, ${t} s on`);
+    }
+    wide = Math.max(wide, thrown[0].pos.distanceTo(thrown[thrown.length - 1].pos));
+    c.arms.now = [];
+    frame();
+  }
+  assert.ok(wide > 40, `they spread: ${wide}`);
+  assert.equal(row.fill, 0);
+  assert.equal(lines().count, 0, 'none of it once they fly');
+});
+
 test('its lightning warns by a thin thread, then strikes once: from the nose as it is drawn, by where the shot goes, no wider than its bore, dying down and gone', () => {
   const kit = called(), { ship, root } = kit, { state, object } = ship, nose = new THREE.Vector3(), way = new THREE.Vector3(), off = new THREE.Vector3(), phases = {}, burn = [];
   const total = strikes(kit, (shot) => {
@@ -252,6 +310,16 @@ test('its lightning warns by a thin thread, then strikes once: from the nose as 
       strays = Math.max(strays, off.addScaledVector(way, -along).length());
     }
     assert.ok(near < 1e-3 && far > 100, `from ${near} off the nose to ${far}`);
+    if (shot.phase === 'hold') { // it runs on past you, where your eye is: there it is all but gone
+      const mark = kit.c.arms.now.find((a) => a.lines.includes(shot)).mark.flight.position.distanceTo(nose);
+      let before = 0, past = 0;
+      for (const { p, kind, light: k } of corners(lightOf(root))) {
+        if (kind > 0.5) continue;
+        const from = p.distanceTo(nose);
+        if (from > 20 && from < mark - 5) before = Math.max(before, k); else if (from > mark + 20) past = Math.max(past, k);
+      }
+      assert.ok(past < 0.1 * before, `${before} before its mark, ${past} past it`);
+    }
     phases[shot.phase] = Math.max(phases[shot.phase] ?? 0, strays);
     if (shot.phase === 'burn') burn.push(light);
   });
@@ -277,6 +345,26 @@ test('the light in its opened nose stays between the prongs: never before their 
     }
   }
   assert.ok(seen >= 60, `${seen} seen`);
+});
+
+test("its lamps' light is whole as far as whom it is on, and from there on, where your eye is, gone but from far off", () => {
+  const { c, root, frame } = called(), lines = () => root.children.find((o) => o.name === 'lines'), at = new THREE.Vector3(), way = new THREE.Vector3(), m = new THREE.Matrix4();
+  for (const phase of ['hold', 'burn']) {
+    let shot = null;
+    for (let i = 0; i < 60 * 90 && !shot; i++) { frame(); shot = c.arms.lines.find((l) => l.phase === phase && l.ship.of !== 'prow' && c.arms.now.some((a) => a.lines.includes(l))); }
+    assert.ok(shot, phase);
+    const mark = c.arms.now.find((a) => a.lines.includes(shot)).mark.flight.position, near = lines().geometry.getAttribute('aNear');
+    let past = 0;
+    for (let n = 0; n < lines().count; n++) {
+      lines().getMatrixAt(n, m);
+      at.setFromMatrixPosition(m);
+      way.setFromMatrixColumn(m, 2);
+      const begins = at.distanceTo(mark), ends = at.add(way).distanceTo(mark);
+      if (near.getX(n) < 100) assert.ok(ends < 12, `it ends ${ends} off its mark`);
+      else { past++; assert.ok(begins < 12 && near.getX(n) >= 300, `past it, from ${begins} off`); }
+    }
+    assert.ok(past > 0, phase);
+  }
 });
 
 test('a ship it shocked has small sparks over its hull for as long as that lasts, and none after', () => {

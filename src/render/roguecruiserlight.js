@@ -12,11 +12,11 @@ const HAZE = 9;                   // a ribbon's haze is so many times as wide as
 const SPANS = 48, SPAN = 13, FINE = 2, PIECES = SPANS * 2 ** FINE; // the bolt: so many straight ways at most, this long, each kinked into 4
 const FORKS = 5, TWIG = 8;
 const BLUE = [0.34, 0.6, 1.3];   // their haze: bluer than the fort's, which shines in a cloud
-const JAG = { bolt: 0.75, end: 0.4, thread: 0.1, rough: 0.16 }; // how far off the straight line its ways end, of its bore, and at its far end, by you; how rough each is
+const JAG = { bolt: 1.1, end: 0.45, thread: 0.1, rough: 0.27 }; // how far off the straight line its ways end, of its bore, and at its far end, by you; how rough each is
 const NOSE = noseAt(1); // where the bolt leaves her, her point all the way out
 NOSE.z -= drawnIn(1);
-// (the thread past its mark, by which your eye is: so much of its light, come down to over so far)
-const BOLT = { wide: BORE / HAZE, light: 1.5, look: { kind: AT_YOU, most: 3.4 } }, THREAD = { wide: 0.05, beads: 5, look: { kind: AT_YOU, most: 1.8 }, past: 0.22, fades: 30 }, FORK = { wide: 0.2, look: { wide1: 0.05, most: 1.8 } };
+// (the thread past its mark, by which your eye is: so much of its light, come down to from so far short of it, over so far)
+const BOLT = { wide: BORE / HAZE, light: 1.15, look: { kind: AT_YOU, most: 3.4 } }, THREAD = { wide: 0.05, beads: 5, look: { kind: AT_YOU, most: 1.8 }, past: 0.05, short: 3, fades: 6 }, FORK = { wide: 0.2, look: { wide1: 0.05, most: 1.8 } };
 const JAWS = { wide: 0.13, look: { most: 2.2 } }, HULL = { wide: 0.035, look: { most: 1.8 } };
 const EASE = 0.14;                // with flashes reduced it takes this long to come up, and is dimmer
 const ARCS = 6, ARC = 8;          // between her prongs, in so many pieces
@@ -48,6 +48,12 @@ function placesOn(mesh, radius) {
   return out;
 }
 
+/** Where whoever `c` aims its line shot `shot` at is drawn (`poseOf(ship)`); its end, for one at nobody. */
+export function aimedAt(c, shot, poseOf) {
+  for (let i = 0; i < c.arms.now.length; i++) if (c.arms.now[i].lines.includes(shot)) return poseOf(c.arms.now[i].mark).position;
+  return shot.to;
+}
+
 /** Under `root`. `poseOf(ship)`: how a ship is drawn, its mesh; `calm()`: whether flashes are to be reduced, for someone who asked for less motion. */
 export function createRogueLight(root, { poseOf, calm = () => lessMotion?.matches === true }) {
   const brush = createStormBrush(root, 'rogue lightning', ROOM, BLUE), line = new Float32Array((PIECES + 1 + TWIG + 1) * 3), arc = new Float32Array((ARC + 1) * 3);
@@ -57,7 +63,7 @@ export function createRogueLight(root, { poseOf, calm = () => lessMotion?.matche
   /** How bright the line laid is `u` of the way along it; and a fork off it. */
   const along = (u) => bright * (tail ? Math.min(1, (1 - u) * tail) : 1), dying = (u) => 0.7 * bright * (1 - u);
 
-  const feeling = (u) => bright * THREE.MathUtils.clamp(1 - (u * long - mark) / THREAD.fades, THREAD.past, 1);
+  const feeling = (u) => bright * THREE.MathUtils.clamp(1 - (u * long + THREAD.short - mark) / THREAD.fades, THREAD.past, 1);
 
   /** The way from `_from` to `_to` into `line`, its ways' ends off it by up to `jag`, `end` at its far end: how many pieces. */
   function lay(jag, seed, end = jag) {
@@ -73,12 +79,6 @@ export function createRogueLight(root, { poseOf, calm = () => lessMotion?.matche
     }
     for (let i = 0; i < n; i++) kink(line, i * step, step, JAG.rough * Math.min(1, jag / BORE), seed);
     return n * step;
-  }
-
-  /** Where whoever `c` aims `shot` at is drawn. */
-  function aimed(c, shot) {
-    for (let i = 0; i < c.arms.now.length; i++) if (c.arms.now[i].lines.includes(shot)) return poseOf(c.arms.now[i].mark).position;
-    return shot.to;
   }
 
   /** The end of `shot`'s bolt, into `_to`: in the last of those it struck, or as far as it goes. */
@@ -103,7 +103,7 @@ export function createRogueLight(root, { poseOf, calm = () => lessMotion?.matche
       _to.copy(shot.to);
       const n = lay(BORE * JAG.thread, 7 + Math.floor(time * (soft ? CALM : BEATS.thread)));
       bright = come * (0.4 + 0.6 * held);
-      mark = aimed(c, shot).distanceTo(_from);
+      mark = aimedAt(c, shot, poseOf).distanceTo(_from);
       brush.ribbon(line, 0, n, THREAD.wide, feeling, THREAD.look);
       for (let k = 0; k < THREAD.beads; k++) { // sparks that run out along it, the way the bolt will
         const u = (time * (0.7 + 0.6 * held) + k / THREAD.beads) % 1, at = Math.min(n - 1, Math.floor(u * n));

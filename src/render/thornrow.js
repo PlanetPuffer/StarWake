@@ -6,8 +6,8 @@ import { ROW } from '../sim/roguecruiserguns.js';
 
 const PIECES = 7;                 // each way bends, so it is laid in so many
 export const ROW_LINES = ROW.count * (PIECES + 1); // the most one row takes
-const WAY = 0.07, POINT = 0.28, LONG = 5; // half as wide as a way and as a thorn's place on it is; and how long that is
-const NEAR = 45;                  // nearer your eye than this they thin away: the row comes at you
+const WAY = 0.07, POINT = 0.16, LONG = 4; // half as wide as a way and as a thorn's place on it is; and how long that is
+const NEAR = 60;                  // nearer your eye than this they thin away: the row comes at you
 const ACID = new THREE.Color(0xc4ff5e), PALE = new THREE.Color(0xf0ffd0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _long = new THREE.Vector3(), _c = new THREE.Color();
 

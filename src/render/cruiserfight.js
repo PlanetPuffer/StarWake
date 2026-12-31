@@ -13,7 +13,7 @@ import { SHOOTS_DOWN, SPIT } from '../sim/roguecruiserguns.js';
 import { CAPITAL_ARRIVAL } from '../sim/capital.js';
 import { recoil } from './actors.js';
 import { LEAVE_TIME, capitalSlide } from './capital.js';
-import { createRogueLight } from './roguecruiserlight.js';
+import { aimedAt, createRogueLight } from './roguecruiserlight.js';
 import { createLines, shotLine } from './lines.js';
 import { ROW_LINES, rowLines } from './thornrow.js';
 
@@ -39,8 +39,9 @@ const ROGUE = { burns: 6, surge: 0.8, aims: 2.5, turns: 0.3, idles: 0.62, kicks:
 const FIRES = Object.freeze({ aims: 10, turns: 2.6, follow: 0.45, hold: 0.8, burn: 1.25, cools: 3.5, spits: 0.25, sparks: 8 });
 /** The lamps' burning light, in their old navy's blue: dim enough that its haze stays by the beam, which is no wider than its bore. It runs past you and your eye, so that end thins away. */
 const GUN_NAMES = GUNS.map((g) => g.name);
-const LAMPLIGHT = Object.freeze({ aim: new THREE.Color(0.2, 0.62, 1.5), glow: new THREE.Color(0.08, 0.34, 0.95), core: new THREE.Color(0.7, 1.05, 1.4), near: 60, nearGlow: 170 });
-const GUN_LINES = 8 + ROW_LINES; // of those drawn at once, two to each that burns; and a row of thorns that warns
+const LAMPLIGHT = Object.freeze({ aim: new THREE.Color(0.2, 0.62, 1.5), glow: new THREE.Color(0.08, 0.34, 0.95), core: new THREE.Color(0.7, 1.05, 1.4), near: 60 });
+const LAMP_PAST = Object.freeze({ ...LAMPLIGHT, near: 400 }); // …and what of it is past its mark, from there on: your eye is right by it, inside its haze
+const GUN_LINES = 16 + ROW_LINES; // of those drawn at once, four to each that burns; and a row of thorns that warns
 
 const _at = new THREE.Vector3(), _to = new THREE.Vector3(), _way = new THREE.Vector3(), _s = new THREE.Vector3();
 const _aim = { yaw: 0, pitch: 0 }, _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
@@ -167,7 +168,11 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
       if (!c.rogue || !c.alive) continue;
       for (let i = 0; i < c.arms.lines.length; i++) {
         const shot = c.arms.lines[i], gun = GUN_NAMES.indexOf(shot.ship.of);
-        if (gun >= 0) shotLine(lamplight, shot, sim.time, LAMPLIGHT, muzzleOf(ship, gun, _at));
+        if (gun < 0) continue;
+        muzzleOf(ship, gun, _at);
+        _to.copy(shot.to).sub(_at).multiplyScalar(Math.min(1, aimedAt(c, shot, poseOf).distanceTo(_at) / _to.length())).add(_at); // level with whom it is on
+        shotLine(lamplight, shot, sim.time, LAMPLIGHT, _at, _to);
+        shotLine(lamplight, shot, sim.time, LAMP_PAST, _to);
       }
       if (c.arms.row.fill > 0) rowLines(lamplight, c.arms.row, muzzleOf(ship, c.arms.row.gun, _at));
     }

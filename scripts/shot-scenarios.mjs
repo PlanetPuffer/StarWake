@@ -3651,7 +3651,7 @@ const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], f
     return [{ call: `(() => { ${on}; return __rc.off(); })()` }, { shot: `rogue-${nth}-seat` }, { call: "(() => { __rc.look(); return 'from the side'; })()" }, { shot: `rogue-${nth}-side` }];
   }).flat(),
 ];
-const ROGUE_ACROSS = { eye: [-190, 46, -250], on: [0, -4, -205], fov: 62, both: true, hurts: true }, THREAD_LAID = "c.arms.lines.some((l) => l.ship.of === 'prow' && l.phase === 'hold')";
+const ROGUE_ACROSS = { eye: [-190, 46, -250], on: [0, -4, -245], fov: 62, both: true, hurts: true }, THREAD_LAID = "c.arms.lines.some((l) => l.ship.of === 'prow' && l.phase === 'hold')";
 const ROGUE_MISSILE = "while (!c.lamps.some((l) => l.shot)) { if (sim.time % 1 < 1 / 60) sim.ordnance.spawn({ kind: 'missile', pos: stood.clone().addScaledVector(up, -4), vel: c.flight.position.clone().sub(stood).setLength(150), damage: 1, life: 9, turnRate: 1, speed: 150, target: c, targetId: c.id, owner: 'player' }); step(); }";
 const ROGUE_BESIDE = [-250, 60, -190], GLIDES = "c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((f) => f.fire > 0.05)";
 /** What it does, by name: from beside it, and as its target sees it. */
@@ -3671,10 +3671,10 @@ const ROGUE_CRUISERS = {
   lightning: ['its lightning, thread then bolt, from your seat and from beside', { ...ROGUE_ACROSS, starts: [['lightning', 0]], till: `${THREAD_LAID} && c.arms.lines[0].t < 0.35`, n: 8, every: 0.1 }],
   thread: ['the thread of its lightning feeling its way to you, from your seat and from beside', { ...ROGUE_ACROSS, starts: [['lightning', 0]], till: 'c.arms.lines.length > 0', n: 8 }],
   shock: ['the shock on your ship', { eye: [6, 5, 16], at: 'you', fov: 50, both: true, hurts: true, starts: [['lightning', 0]], till: 'sim.shocks.length > 0', n: 8, every: 0.2 }],
-  thorns: ['the Bloom thorns: the row that warns, then the thorns', { ...ROGUE_ACROSS, eye: [-150, 130, -230], starts: [['thorns', 0]], till: 'c.arms.row.fill > 0.3', n: 10 }],
+  thorns: ['the Bloom thorns: the row that warns, then the thorns', { ...ROGUE_ACROSS, eye: [-170, 130, -260], on: [0, 0, -262], starts: [['thorns', 0]], till: 'c.arms.row.fill > 0.3', n: 10 }],
   spit: ['the Bloom spit: the muzzle filling, then the stream', { ...ROGUE_ACROSS, starts: [['spit', 0]], till: 'c.arms.guns.some((g) => g.lit > 0.4)', n: 8, every: 0.2 }],
   missile: ['a lamp burning a missile of yours', { ...ROGUE_ACROSS, starts: [], does: ROGUE_MISSILE, n: 8, every: 0.08 }],
-  'lamps-thorns': ['its lamps and thorns together', { ...ROGUE_ACROSS, eye: [-150, 130, -230], starts: [['lamps', 0], ['thorns', 1]], till: 'c.arms.row.fill > 0.3 && c.arms.lines.length > 0', n: 10 }],
+  'lamps-thorns': ['its lamps and thorns together', { ...ROGUE_ACROSS, eye: [-170, 130, -260], on: [0, 0, -262], starts: [['lamps', 0], ['thorns', 1]], till: 'c.arms.row.fill > 0.3 && c.arms.lines.length > 0', n: 10 }],
   'lightning-spit': ['its lightning and spit together', { ...ROGUE_ACROSS, starts: [['lightning', 0], ['spit', 2.1]], till: `${THREAD_LAID} && c.arms.lines[0].t < 0.5`, n: 10, every: 0.2 }],
 };
 

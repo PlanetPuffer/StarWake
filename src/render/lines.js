@@ -264,14 +264,14 @@ function tractorLines(lines, e, poseOf) {
 }
 
 /** Line shot `shot` (see sim/lineshot.js) into `lines`, from `from`, in the colours of `look` ({ aim, glow, core }; `near`: nearer your eye than this it thins away). */
-export function shotLine(lines, { phase, from: muzzle, to, spec }, time, look = VIOLET_SHOT, from = muzzle) {
+export function shotLine(lines, { phase, from: muzzle, to: end, spec }, time, look = VIOLET_SHOT, from = muzzle, to = end) {
   if (phase !== 'burn') {
     lines.add(from, to, _color.copy(look.aim).multiplyScalar(phase === 'hold' ? 1 : SHOT_FOLLOW), phase === 'hold' ? CHARGE_WIDTH : AIM_WIDTH, look.near);
     return;
   }
   if (spec.dark) return; // drawn as dark energy (darkbeams.js)
   const near = Math.max(look.near, BEAM_NEAR * spec.width);
-  lines.add(from, to, _color.copy(look.glow).multiplyScalar(0.85 + 0.15 * Math.sin(time * 30)), SHOT_GLOW_SHARE * spec.width, Math.max(near, look.nearGlow ?? 0));
+  lines.add(from, to, _color.copy(look.glow).multiplyScalar(0.85 + 0.15 * Math.sin(time * 30)), SHOT_GLOW_SHARE * spec.width, near);
   lines.add(from, to, look.core, SHOT_CORE_SHARE * spec.width, near);
 }
 
