@@ -4,6 +4,7 @@
 // go, and those left fight as any rogue does. bargefight.js steps this; ai.js flies one in the line by `lineControls`; the world's hurt
 // asks `plateTakes` of a hit.
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { UNIT } from '../gen/warships/bargelayout.js';
 import { RIDES, callOut, clearOf, createWave, rideOut, riding, row } from './bargehatch.js';
 import { clearLine } from './bargebeam.js';
 import { spend } from './bossquarry.js';
@@ -15,7 +16,7 @@ const DEG = Math.PI / 180;
  * then come on at `speed`, the whole wall turning after its mark at `turns` (radians a second), each firing within `fires` of them; none nearer to them than `stops`. It breaks up with `breaks` down (sooner where few came: with no more than two standing), or `holds` seconds after it drew up.
  */
 export const RIOT = Object.freeze({ least: 6, most: Object.freeze([[1, 7], [8, 9]]), heavy: 0.4, later: 6, gap: 20, forms: 3.5, speed: 62, turns: 0.32, fires: 480, stops: 45, breaks: 3, holds: 18 });
-const ROUND = 420; // how far off her middle line it goes round her, going along with her meanwhile: past her masts by half its own width
+const ROUND = 60 * UNIT; // how far off her middle line it goes round her, going along with her meanwhile: past her masts by half its own width
 const HURRIES = 1.5; // how much faster it comes round her than on: over her and down to one under her is a long way
 const LOOKS = 0.3, SEES = 320; // how often it looks for a great piece in its way, and how far on
 /** What rides in it, small ones of the rogues' own: most often darts, now and then strafers. */

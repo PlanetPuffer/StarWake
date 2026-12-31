@@ -48,7 +48,7 @@ export const SCRAP = Object.freeze({ first: 9, every: Object.freeze([8, 7, 6.5, 
  * `spare` more to begin one. Asked of a body's harm and the arena's edge from `on` farther along her way, where she will be before she has turned off it again; and
  * of the great pieces of the rogues' space, by her course's berth of them; and of you, if you go slower than `parked`: faster, you pass her bow by yourself. One under way is not left for that till you have for `stands`, longer than she holds anybody: it is enough so long that you are outside her.
  */
-export const TURNS_IN = Object.freeze({ first: 6, every: 20, soon: 5, round: 20, long: 7, again: 6, blasts: 1, steep: 0.4, near: 380, far: 1250, keeps: 0.7, clear: 110, spare: 80, on: 100, parked: 35, stands: 3.5 });
+export const TURNS_IN = Object.freeze({ first: 6, every: 20, soon: 5, round: 20, long: 7, again: 6, blasts: 1, steep: 0.4, near: 54.3 * UNIT, far: 1250, keeps: 0.7, clear: 110, spare: 80, on: 100, parked: 35, stands: 3.5 });
 /** To bring her emitter round to one her own hull is between, she leans as far as clears it: the nearest of these to how she lies, and `past` it, looked for `every` seconds, at so many radians a second. */
 export const LEANS = Object.freeze({ tries: Object.freeze([0, 6, 12, 18, 24, 30, 36, 42].flatMap((d) => (d ? [d * DEG, -d * DEG] : [0]))), past: 2 * DEG, every: 0.5, rate: 9 * DEG, room: 150 });
 

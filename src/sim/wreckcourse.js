@@ -1,6 +1,6 @@
 // The course of a great ship among the great pieces of a dead fleet (the prison barge in the rogues' space: docs/superpowers/specs/2026-12-29-prison-barge-design.md).
 // In open space it flies legs round the player wherever they are (course.js). Here nine places in ten at the wrecks' own level would not hold a
-// hull a kilometre long, and no wreck breaks. So it goes from berth to berth: places where it can come round, whichever way it lies, over the
+// hull as long as the barge's, and no wreck breaks. So it goes from berth to berth: places where it can come round, whichever way it lies, over the
 // wrecks, under them and between, each reached by a straight way that is clear for the whole of it. All of them hang together: a berth no way
 // leads to is none. From one it takes the way that suits a leg past the player best; where none it can reach passes near them, it is on its way
 // there round the outside, from berth to berth, the way that takes it least long. Nobody is out of its reach for good, over the wrecks or under them; and

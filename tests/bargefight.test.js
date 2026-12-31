@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BANKS } from '../src/gen/warships/bargelayout.js';
+import { BANKS, UNIT } from '../src/gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, TURNS_IN, beamOn, emitterOf, meets } from '../src/sim/bargefight.js';
 import { shipGap } from '../src/sim/boss.js';
 import { warned } from '../src/sim/bossquarry.js';
@@ -238,7 +238,7 @@ test('flown round for three minutes she holds you and your wingmen in turn, thei
 });
 
 test('where her scrap will meet somebody counts in how her bow swings the guns round before they fire', () => {
-  const { boss, sim } = meet(V(100, 0, -800)), up = V(0, 1, 0), guns = V(0, -4.6 * 7, -51 * 7);
+  const { boss, sim } = meet(V(100, 0, -800)), up = V(0, 1, 0), guns = V(0, -4.6 * UNIT, -51 * UNIT);
   boss.flight.velocity.set(0, 0, -30);
   boss.ai.swing.copy(up).multiplyScalar(-0.14);
   const from = guns.applyAxisAngle(up, -0.14).add(V(0, 0, -30)).add(boss.flight.position), to = meets(boss, sim.player.flight, V(), 1, (at, vel, turn, t, out) => out.copy(at), V());

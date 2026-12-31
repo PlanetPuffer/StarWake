@@ -4,7 +4,7 @@
 // and what the sim flies: bargelayout.js. What she is built of: bargeparts.js.
 import { BLACK, GREY, TAU, WHITE, armoured, bars, beam, box, cabin, cable, cutBox, flood, hash, hazard, lights, loft, louvres, mainGun, pipes, placed, rolled, smallGun, tinyGun, truss } from './bargeparts.js';
 import { fuel } from './bargesmall.js';
-import { BANKS, BARRELS, BELLS, BLOCKS, BOARDS, CATCH, CELLS, CHUTES, CUTS, DRUM, DRUMS, FITTINGS, FUEL, HATCH, LIES, RACK, RIBS, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
+import { BANKS, BARRELS, BELLS, BLOCKS, BOARDS, CATCH, CELLS, CHUTES, CUTS, DRUM, DRUMS, FITTINGS, FUEL, HATCH, LENGTH, LIES, RACK, RIBS, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
 
 const CHAMBERS = DRUM.tubes, BORE = LIES[1]; // a drum's chambers, and how far out from its middle they are bored
 
@@ -217,9 +217,9 @@ function wound(k, s) {
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 /** Her design, as the Storm Fort's (stormfort.js). Prison grey and pale navy plate, with the gang's black, hazard yellow and rust over it. */
 export const BARGE = freeze({
-  id: 'barge', name: 'Prison barge', unit: UNIT, length: 1030, fittings: FITTINGS, scars: SCARS, cuts: CUTS, pieces: 9, sheds: BLOCKS, pieceOf, draw,
+  id: 'barge', name: 'Prison barge', unit: UNIT, length: LENGTH, fittings: FITTINGS, scars: SCARS, cuts: CUTS, pieces: 9, sheds: BLOCKS, pieceOf, draw,
   look: {
     paints: { body: 0xaab3be, patch: 0x626874, dark: 0x30343c, metal: 0x9a968c, accent: 0xe2a01c, mark: 0xb06a38, primer: 0xb04a24, iron: 0xd2dde6, keen: 0xd8dade, soot: 0x0b0b0d, glass: 0x101820, vein: 0xffcf96, lamp: 0xff7a22, fire: 0xff6a18 },
-    fill: 0.55, window: 0.9, lamp: 2.4, flame: { color: 0xff8a3a, long: 260, radius: 90, burn: 0.7 },
+    fill: 0.55, window: 0.9, lamp: 2.4, flame: { color: 0xff8a3a, long: 37.1 * UNIT, radius: 12.9 * UNIT, burn: 0.7 },
   },
 });

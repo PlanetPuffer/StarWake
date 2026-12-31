@@ -13,6 +13,7 @@
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `sacTell` and `sacBurst`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { FORT } from '../gen/fortplan.js';
+import { REACHES as BARGE_REACHES, UNIT as BARGE_UNIT } from '../gen/warships/bargelayout.js';
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf, STEER_GAIN, throttleFor, uprightTo } from './flight.js';
@@ -115,10 +116,10 @@ export const MARKER_HULL = 100;
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
 /**
  * The prison barge's: the longest of all, and the widest, round you and past you (see course.js and bargefight.js). Her legs end well
- * past her own length off you, or her prows would come round through you. And how she flies while she turns her bow in on you.
+ * past her own length off you, or her prows would come round through you. What of it is her hull's own size follows bargelayout.js. And how she flies while she turns her bow in on you.
  */
-const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 860, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 220, wide: 250, deck: Object.freeze([250, 160, 500]),
-  among: Object.freeze({ long: 566, wide: 264, over: 320, under: 190, berth: 40, comes: 60, haste: Object.freeze({ most: 90, turns: 2, beyond: 1250, over: 250, soon: 3 }) }) }); // (her hull's own sizes: bargelayout.js; the hanging drum lowest, her masts highest)
+const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: BARGE_REACHES + 294, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 31.4 * BARGE_UNIT, wide: 35.7 * BARGE_UNIT, deck: Object.freeze([35.7, 22.9, 71.4].map((v) => v * BARGE_UNIT)),
+  among: Object.freeze({ long: BARGE_REACHES, wide: 37.7 * BARGE_UNIT, over: 45.7 * BARGE_UNIT, under: 27.1 * BARGE_UNIT, berth: 40, comes: 60, haste: Object.freeze({ most: 90, turns: 2, beyond: 1250, over: 250, soon: 3 }) }) }); // (the hanging drum lowest, her masts highest)
 const BARGE_TURN_IN = Object.freeze({ speed: 14, heel: 0.05 });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
@@ -403,10 +404,10 @@ export const ROLE_STATS = {
   barge: {
     class: 'armoured', big: true, shield: 0, fireInterval: Infinity,
     holds: true, // its engines hold it against the bodies' pull
-    arrives: Object.freeze({ near: 900, far: 1050, room: 560 }), // the whole of it in view
+    arrives: Object.freeze({ near: 900, far: 1050, room: BARGE_REACHES }), // the whole of it in view
     course: BARGE_COURSE,
     turnsIn: BARGE_TURN_IN,
-    girth: 150, // the room she steers round rocks by: by her length she would shy at every one half a kilometre off, all the time, and never fly the leg she chose
+    girth: 21.4 * BARGE_UNIT, // the room she steers round rocks by: by her length she would shy at every one half a kilometre off, all the time, and never fly the leg she chose
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 9, pitchRate: 0.1, yawRate: 0.14, rollRate: 0.2, alignRate: 0.8 },
   },
   rocketdrum: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
