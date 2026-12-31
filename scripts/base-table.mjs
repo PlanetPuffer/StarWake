@@ -5,11 +5,11 @@
 //     [--hands away,weak,average] [--sat] [--seeds 1-24] [--set '{"basepods.js":{"X":1}}'] [--against figures.json] [--yes]
 //   npm run basetable -- --from <log of an earlier run, or a folder of downloaded parts> [--against figures.json] [--by bloom]
 //
-// Nobody (`away`) flies over the full base, pilots over the one usual for the sector; no siege below sector 8. Above and
+// Nobody (`away`) flies over everything built (the full base; on the ground, and above and below, with the Garage's light load), pilots over the one usual for the sector; no siege below sector 8. Above and
 // below is flown the ways the spec measures (WAYS below). It says first what it will cost, at 10 s a fight, and past 240
 // machine-minutes wants `--yes`. It saves the figures (shots/basetable/*.json, for a later `--against`) and remote's log beside
 // them (for `--from`). A downloaded folder has no arguments: the place is read from the lines, where the Bloom's above and
-// below flown from the ground alone cannot be told from the ground. The limits are read out of the tests that hold them.
+// below flown from the ground alone cannot be told from the ground, and raids with no such sign are refused (give the log). The limits are read out of the tests that hold them.
 import { spawn, execFileSync } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
@@ -33,6 +33,8 @@ export function setOfArgs(args) {
 }
 export const fightsOf = (args) => { const { cells, seeds } = setOfArgs(args); return cells.length * seeds; };
 
+const plusOf = (sat, garage) => { const all = [...(sat ? ['sat:4'] : []), ...(garage ? ['garage:light'] : [])]; return all.length ? ['--plus', all.join('+')] : []; };
+
 /** The argument sets for what is asked: each a product of sectors, sizes, ways and seeds, halved till it fits in MOST_FIGHTS. */
 export function makeSets({ by, kinds, sizes, sectors, hands, seeds, sat, set }) {
   const out = [];
@@ -46,7 +48,7 @@ export function makeSets({ by, kinds, sizes, sectors, hands, seeds, sat, set }) 
       return;
     }
     out.push(['--hands', who, '--bases', who === 'away' ? 'full' : 'usual', '--kind', kind, ...(kind === 'both' ? ['--way', d.ways.join(',')] : []), '--sectors', d.sectors.join(','), '--sizes', d.sizes.join(','), '--seeds', d.seeds.join('-'),
-      ...(by === 'bloom' ? ['--by', 'bloom'] : []), ...(sat ? ['--plus', 'sat:4'] : []), ...(set ? ['--set', set] : [])]);
+      ...(by === 'bloom' ? ['--by', 'bloom'] : []), ...plusOf(sat, who === 'away' && kind !== 'space'), ...(set ? ['--set', set] : [])]);
   };
   for (const kind of kinds) for (const who of hands) for (const [ways, at] of kind === 'both' ? WAYS[who] : [[['ground'], null]]) {
     // (a siege at a low sector is not flown: it is a set of its own, over the sectors it is flown at)
@@ -65,7 +67,11 @@ const ROW = /^(idle|away|weak|average|good|shipward)\s+(?:(above|up|once|between
 export function rowsOfText(text, kind = null) {
   const lines = text.split('\n'), found = lines.map((l) => ROW.exec(l)).filter(Boolean);
   const place = kind ?? (found.some((m) => m[2]) || /^ {4}markers /m.test(text) ? 'both' : /^ {4}cruiser:/m.test(text) ? 'space' : 'ground');
-  return found.map(([, hands, way = 'ground', sector, size, base, rest, won, of]) => ({ hands, kind: place, way, size, sector: Number(sector), base, extra: rest.replace('+sat:4', '').trim(), sat: rest.includes('+sat:4'), won: Number(won), of: Number(of) }));
+  if (!kind && place === 'ground' && found.some((m) => m[4] === 'raid')) throw new Error('a raid\'s lines do not say where it was fought: give remote\'s log, not the folder');
+  return found.map(([, hands, way = 'ground', sector, size, base, rest, won, of]) => {
+    const plus = rest.trim().replace(/^\+/, '').split(/\+| /).filter(Boolean);
+    return { hands, kind: place, way, size, sector: Number(sector), base, extra: plus.filter((p) => p !== 'sat:4' && p !== 'garage:light').join(' '), sat: plus.includes('sat:4'), garage: plus.includes('garage:light'), won: Number(won), of: Number(of) };
+  });
 }
 
 /** remote's printout in its sets: their rows, and the headers of those that did not run. */
@@ -78,7 +84,8 @@ export function partsOfLog(log) {
   return { parts, failed };
 }
 
-const keyOf = (r) => [r.hands, r.kind, r.way, r.size, r.sector, r.base, r.extra].join(' ');
+// (in space the Garage is nothing: a row with it is the same fight as one without)
+const keyOf = (r) => [r.hands, r.kind, r.way, r.size, r.sector, r.base, r.extra, r.sat, r.kind !== 'space' && r.garage].join(' ');
 /** The parts' rows, those of the same fights added up. */
 export function join(parts) {
   const by = new Map();
@@ -98,6 +105,8 @@ export function limits() {
   };
   const raid = read('basebandssizes.test.js', /a raid, .*win at least (\d+), (\d+) and (\d+) in 100/);
   const siege = read('basebandssizes.test.js', /a siege: (\d+), (\d+) and (\d+) in 100/);
+  const inline = (file, title) => read(file, new RegExp(`${title}[^\\n]*\\n(?:.*\\n){0,3}?\\s*atLeast\\(all, won, ([\\d.]+)\\)`))[0] * 100;
+  const weakSpace = inline('basebandsspace.test.js', 'in space, a weak pilot over the usual base'), weakBoth = inline('basebandsboth.test.js', 'a weak pilot over the usual base');
   const [weak, late] = read('basebandsweak.test.js', /a weak pilot with the usual base wins \((\d+) in 100 at sectors 5 and 8, (\d+) at 12\)/);
   const [good] = read('basebands.test.js', /a good pilot wins \((\d+) in 100\)/);
   const [ground] = read('basebands.test.js', /an average pilot with the usual base wins \((\d+) in 100\)/);
@@ -106,21 +115,24 @@ export function limits() {
   const [bothSiege] = read('basebandsboth.test.js', /sieges as he does one on the ground alone \((\d+) in 100\)/);
   const each = (i, assault, more = {}) => ({ raid: raid[i], siege: siege[i], assault, ...more });
   return {
-    alone: { assault: read('basebandsboth.test.js', /wins (\d+) to (\d+) assaults of 24/), siege: read('basebandsboth.test.js', /(\d+) to (\d+) sieges of 24/), satAssault: read('basebandssat.test.js', /wins (\d+) to (\d+) assaults of 24/) },
-    weak: { ground: each(0, weak, { late }), space: {}, both: {} },
+    alone: { raid: read('basebandsships.test.js', /holds a raid (\d+) times of 24/), assault: read('basebandsboth.test.js', /wins (\d+) to (\d+) assaults of 24/), siege: read('basebandsboth.test.js', /(\d+) to (\d+) sieges of 24/), satAssault: read('basebandssat.test.js', /wins (\d+) to (\d+) assaults of 24/) },
+    weak: { ground: each(0, weak, { late }), space: { assault: weakSpace }, both: { assault: weakBoth } },
     average: { ground: each(1, ground), space: { assault: space }, both: { assault: both, siege: bothSiege } },
     good: { ground: each(2, good), space: {}, both: {} },
   };
 }
 
-/** A row's limit, `{ low, high, say }` in shares, or null where the tests hold none. */
+/** A row's limit, `{ low, high, say }` in shares, or null where the tests hold none for those fights: their sectors, their base. */
 export function limitFor(r, l) {
   if (r.extra) return null;
   if (r.hands === 'away') {
-    const band = r.base === 'full' && r.sector >= 8 && l.alone[r.sat && r.size === 'assault' ? 'satAssault' : r.size];
+    if (r.base !== 'full' || (r.kind !== 'space' && !r.garage)) return null;
+    if (r.size === 'raid') return r.kind === 'ground' && !r.sat && r.sector >= 8 ? { low: l.alone.raid[0] / 24, high: 1, say: `>=${l.alone.raid[0]}/24` } : null;
+    const band = r.sector >= 8 && l.alone[r.sat && r.size === 'assault' ? 'satAssault' : r.size];
     return band ? { low: band[0] / 24, high: band[1] / 24, say: `${band[0]}-${band[1]}/24` } : null;
   }
-  const of = r.base === 'usual' && l[r.hands]?.[r.kind];
+  // (no satellite is in the pilots' tests over the usual base, and above the ground their assaults are held at 8 and 12 alone)
+  const of = r.base === 'usual' && !r.sat && (r.kind === 'ground' || r.sector >= 8) && l[r.hands]?.[r.kind];
   const least = of && (r.size === 'assault' && r.sector >= 11 && of.late ? of.late : of[r.size]);
   return least ? { low: least / 100, high: 1, say: `>=${least}%` } : null;
 }
@@ -135,7 +147,7 @@ export function beyondChance(a, b) {
 export function table(rows, { limits: l, against = null }) {
   const sizes = ['raid', 'assault', 'siege'], columns = [...new Set(rows.map((r) => `${r.size} ${r.sector}`))]
     .sort((a, b) => sizes.indexOf(a.split(' ')[0]) - sizes.indexOf(b.split(' ')[0]) || a.split(' ')[1] - b.split(' ')[1]);
-  const nameOf = (r) => [r.hands, r.kind, ...(r.kind === 'both' ? [r.way] : []), ...(r.extra ? [r.extra] : [])].join(' ');
+  const nameOf = (r) => [r.hands, r.kind, ...(r.kind === 'both' ? [r.way] : []), ...(r.sat ? ['sat'] : []), ...(r.hands === 'away' && r.kind !== 'space' && !r.garage ? ['no-Garage'] : []), ...(r.extra ? [r.extra] : [])].join(' ');
   const cell = (r) => {
     const limit = limitFor(r, l), share = r.won / r.of, was = against?.find((o) => keyOf(o) === keyOf(r));
     const out = limit && (share < limit.low - 1e-9 || share > limit.high + 1e-9) ? ` ! ${limit.say}` : '';
@@ -174,7 +186,7 @@ async function main(argv) {
     if (!argv[i - 1].startsWith('--') || !Object.hasOwn(KNOWN, name) || !KNOWN[name].test(value ?? '')) throw new Error(`not understood: ${argv[i - 1]} ${value ?? ''}`);
     opts[name] = value;
   }
-  const l = limits(), against = opts.against ? JSON.parse(readFileSync(opts.against, 'utf8')) : null;
+  const l = limits(), was = opts.against ? JSON.parse(readFileSync(opts.against, 'utf8')) : null;
   const dir = resolve(root, 'shots/basetable');
   let parts, failed = [], by = opts.by ?? 'navy', name;
   if (opts.from) {
@@ -205,11 +217,12 @@ async function main(argv) {
   }
   const rows = join(parts);
   if (!rows.length) throw new Error('no rows: nothing to tabulate');
-  console.log(`won of fights, ${by === 'bloom' ? 'the Bloom' : 'a navy'}. !: outside the limit beside it.${against ? ' *: a change over two standard errors of the difference.' : ''}`);
-  console.log(table(rows, { limits: l, against }));
+  console.log(`won of fights, ${by === 'bloom' ? 'the Bloom' : 'a navy'}. !: outside the limit beside it.${was ? ' *: a change over two standard errors of the difference.' : ''}`);
+  if (was && was.by !== by) console.log(`against ${was.by === 'bloom' ? 'the Bloom' : 'a navy'}'s figures`);
+  console.log(table(rows, { limits: l, against: was?.rows }));
   for (const f of failed) console.log(`DID NOT RUN, so its rows are short or missing: ${f}`);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(resolve(dir, `${name}.json`), JSON.stringify(rows));
+  writeFileSync(resolve(dir, `${name}.json`), JSON.stringify({ by, rows }));
   console.log(`figures: shots/basetable/${name}.json`);
   if (failed.length) process.exitCode = 1;
 }
