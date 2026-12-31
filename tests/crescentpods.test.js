@@ -52,7 +52,7 @@ test('the first four are on their way as you arrive; it comes in a minute with a
   go(sim, () => false, { most: 12 });
   const { baseFight: f } = sim;
   assert.equal(f.landings.length, 4);
-  assert.ok(f.landings.every((k) => k.phase === 'crosses' && k.gone < 0.2 * k.long) && f.dropsLeft() === 12);
+  assert.ok(f.landings.every((k) => k.phase === 'crosses' && k.gone > 0.2 * k.long && k.gone < 0.7 * k.long) && f.dropsLeft() === 12);
   go(sim, here, { most: 70, each: offShip(sim) });
   assert.ok(sim.time > CRUISER.at && sim.time < CRUISER.at + 6, `${sim.time}`);
   const c = f.cruiser, hard = sim.difficulty.hull;
