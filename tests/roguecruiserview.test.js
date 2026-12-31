@@ -402,7 +402,8 @@ test('its charge: its peaks light one after another before its beams do, which r
       assert.ok(size.setFromMatrixScale(m).x * 0.34 <= PEAKS[n].r * UNIT, 'its heart inside its mouth');
     });
   }
-  assert.ok(first > 3 && burned > 30, `${first} frames with only the first lit, ${burned} burning`);
+  // (its beams end for good once it has turned off its line: some 14 frames here, where they used to burn on as it turned)
+  assert.ok(first > 3 && burned > 10, `${first} frames with only the first lit, ${burned} burning`);
   assert.ok(!rods().visible);
   for (let i = 0; i < 3; i++) frame();
   assert.deepEqual(state.peaks, [0, 0]);

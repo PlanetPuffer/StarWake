@@ -988,7 +988,6 @@ test('a charge\'s beams burn no farther off its nose than a peak swings, and onc
     } });
   }
   const says = `${launched} launched, ${lit} lit, ${again} steps lit again, up to ${(far * 57.3).toFixed(0)} degrees off its nose`;
-  console.log(says);
   assert.ok(launched >= 12 && lit >= 0.7 * launched, says);
   assert.ok(again === 0 && far <= PEAK_SWINGS + 0.02, says); // (a step's turn)
 });

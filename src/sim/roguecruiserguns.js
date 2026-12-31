@@ -7,7 +7,7 @@ import { Quaternion, Vector3 } from 'three';
 import { GUNS, NOSE_BORE, PEAKS, UNIT, aimOf, boreOf, clear, muzzleAt, noseAt, noseClear, peakAt, peakClear, peaksReach } from '../gen/roguecruiserplan.js';
 import { markFor, holdMark, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
 import { FLASH, addLine } from './lineshot.js';
-import { FLIGHT, bearsAt, charge, kick, lightsIn, meeting } from './roguecruiserflight.js';
+import { FLIGHT, charge, kick, lightsIn, meeting } from './roguecruiserflight.js';
 import { fireKind, hostile } from './sides.js';
 
 /** What stands for the charge's peaks where a gun is told by its number (the nose is -1). */
@@ -395,12 +395,8 @@ export function createRogueGuns(world) {
       io.fires(c, shot.from, _way.copy(shot.dir).multiplyScalar(spec.speed), { navy: 'hegemony', damage: spec.harm, radius: spec.width, life: spec.reach / spec.speed, kind: spec.shot });
       if (spec.kick) kick(c.fly, spec.kick);
     },
-    /** Whether it may charge at `mark`: whom it flies round, not out of reach, nor so near, as they come together, that it would have to bear off as it launches, before its beams burn; once it has glided as long as it owes, in `wait` s. */
-    launches({ fly, mark: at, flight }, mark, wait = 0) {
-      if (at?.flight !== mark.flight || fly.since + wait < Math.max(FLIGHT.least, fly.owes)) return false;
-      const d = _way.subVectors(flight.position, mark.flight.position).length(), theirs = mark.flight.velocity.dot(_way) / d, both = theirs - flight.velocity.dot(_way) / d;
-      return d > FLIGHT.close && d < FLIGHT.far && d - both * (wait + FLIGHT.shuts + FLIGHT.beat) > bearsAt(theirs);
-    },
+    /** Whether it may charge at `mark`: whom it flies round, neither so near that it could not go by nor out of reach, once it has glided as long as it owes, in `wait` s. */
+    launches: ({ fly, mark: at, flight }, mark, wait = 0) => { const d = mark.flight.position.distanceTo(flight.position); return at?.flight === mark.flight && fly.since + wait >= Math.max(FLIGHT.least, fly.owes) && d > FLIGHT.close && d < FLIGHT.far; },
     /** The beams of charge `a`, launched: one from each peak it still has. As it bears off to go by, they are over for good once a peak can swing no farther. */
     beams(c, a) {
       const struck = new Map();
