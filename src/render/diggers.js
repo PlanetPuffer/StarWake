@@ -117,6 +117,7 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
   cracks.instanceColor.setUsage(THREE.DynamicDrawUsage);
   for (let i = 0; i < CHIPS; i++) chips.setColorAt(i, tint.setRGB(0, 0, 0));
   group.add(hubs.mesh, blades.mesh, sods, clods, cracks, chips, sparks, scars.splits, scars.lumps);
+  const lying = []; // the broken, this frame: drawn after the living, which so always have room
   const seen = new Map(), turf = lumps(sods, HEAPS * SODS, none), bare = lumps(clods, HEAPS * CLODS, none); // by its ship's id: what the eye has seen of it
   const glows = Array.from({ length: LIT }, () => ({ x: 0, y: 0, z: 0, yaw: 0, size: 0, at: -1e9 })); // the last heaps broken, light in their cracks
   const flying = Array.from({ length: CHIPS }, () => ({ at: new THREE.Vector3(), vx: 0, vy: 0, vz: 0, born: -1, floor: 0, size: 0, still: true })), shed = Array.from({ length: SPARKS }, () => ({ at: new THREE.Vector3(), vx: 0, vy: 0, vz: 0, dies: -1, long: 1 }));
@@ -258,13 +259,13 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
       own.compose(v.copy(at).setY(high(at.x, at.z) + 6), q.setFromEuler(e.set(0, yaw, 0)).multiply(q2.setFromAxisAngle(UP, PI / 2)), s3.setScalar(IN_POD));
       put(turned, turned, 1);
     },
-    begin(eye = null) { seenFrom = eye; hubs.begin(); blades.begin(); },
+    begin(eye = null) { seenFrom = eye; lying.length = 0; hubs.begin(); blades.begin(); },
     draw(b, dt, time) {
       const { ship, phase, t } = b, n = ship.id;
       let st = seen.get(n);
       if (!st) seen.set(n, (st = { yaw: b.yaw, lean: 0, laid: 0, at: new THREE.Vector3(), whole: null, kept: new THREE.Matrix4(), turned: 0, hull: ship.dmg.hull, hurt: 0, under: false }));
       breaks(b, st);
-      if (!ship.alive) { fallen(b, st); return; }
+      if (!ship.alive) { lying.push(b, st); return; }
       if (phase === 'under') {
         if (lines < ENDS) { const { x, z } = ship.flight.position; ends[lines++].set(x, high(x, z) - 1.5, z, 0.5); under?.put(x, z, b.yaw, 7, 8, 0.5, 0, 0, n); }
         st.whole = null; st.yaw = b.yaw; st.under = true; return;
@@ -279,7 +280,7 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
       st.under = false;
       const by = Math.atan2(sin(b.yaw - st.yaw), cos(b.yaw - st.yaw)), fast = ship.flight.velocity.length();
       st.yaw = b.yaw;
-      st.lean += ((rolls && dt > 0 ? clamp((by / dt) * fast * 0.045, -LEANS, LEANS) : 0) - st.lean) * min(1, 6 * dt);
+      st.lean +=((rolls && dt > 0 ? clamp((by / dt) * fast * 0.045, -LEANS, LEANS) : 0) - st.lean) * min(1, 6 * dt);
       const climbs = phase === 'climbs' ? (DIGGER_TIME.climbs - t) * DIGGER.speed / DIGGER.radius : 0, turned = b.roll + b.spin - climbs, held = b.roll - 0.35 * b.spin - climbs; // (it comes down turning as fast as it will roll)
       // On its rim it bears on that; over on its side, on its chisels: its middle comes down as it tips.
       const thrown = phase === 'thrown' ? clamp(t / DIGGER_TIME.thrown, 0, 1) : 0, down = phase === 'stands' ? 1 - smoothstep(t, 0.15, 0.85) : 0; // (thrown it goes over and over, and lands on its side; gets up from that; shakes the earth off)
@@ -302,7 +303,7 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
       const shade = flies ? 0.35 : 0.85 * (1 - smoothstep(b.sink, 0, 4)), flat = min(1, s + b.face);
       if (shade > 0) under?.put(x, z, b.yaw, lerp(3.4, 6.4, flat), 6, 0.9 * bright * shade, shade, 0, n);
     },
-    end(dt) { hubs.end(); blades.end(); drawGround(); drawChips(dt); },
+    end(dt) { for (let i = 0; i < lying.length; i += 2) fallen(lying[i], lying[i + 1]); hubs.end(); blades.end(); drawGround(); drawChips(dt); },
     dispose() {
       for (const { mesh } of [hubs, blades]) { mesh.geometry.dispose(); mesh.dispose(); }
       for (const mesh of [sods, clods, cracks, chips, sparks]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }

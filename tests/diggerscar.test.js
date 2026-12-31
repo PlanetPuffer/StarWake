@@ -54,3 +54,34 @@ test('its pieces have a way to face: one without lights as nothing at all, and t
   const { splits, lumps } = createScars();
   for (const { geometry } of [splits, lumps]) assert.equal(geometry.attributes.normal?.count, geometry.attributes.position.count);
 });
+
+test('a scar on what a gun turns goes round with it', () => {
+  const drawn = drawnFor(full), turn = new Matrix4().makeRotationY(0.4);
+  const { places } = drillPlaces(full);
+  let on = 0, stayed = 0, tried = 0;
+  for (const p of places) {
+    const gun = drawingOf(p, drawn).find((o) => o.userData.standing);
+    if (!gun) continue;
+    const { s, scars } = scarred(p, drawn), parts = new Set(s.parts.map((q) => q.part)), m = new Matrix4(), v = new Vector3(), was = [];
+    const each = (f) => { for (const [mesh, from, to] of [[scars.splits, 0, scars.splits.instanceMatrix.count], [scars.lumps, 0, scars.lumps.instanceMatrix.count]]) for (let i = from; i < to / SCARS; i++) { mesh.getMatrixAt(i, m); if (m.getMaxScaleOnAxis() > 0.05) f(`${mesh.name} ${i}`, v.setFromMatrixPosition(m)); } };
+    if (!parts.size) { scars.dispose(); continue; }
+    each((k, at) => { was[k] = at.clone(); });
+    const stands = gun.userData.standing;
+    gun.userData.standing = (part, out = new Matrix4()) => { const stood = stands(part, out); return stood && stood.premultiply(turn); };
+    scars.draw(0.1);
+    each((k, at) => { if (at.distanceTo(was[k]) > 0.05) on++; else stayed++; });
+    gun.userData.standing = stands;
+    scars.dispose();
+    if (++tried === 6) break;
+  }
+  assert.ok(tried > 0 && on > 20, `${on} went round, ${stayed} stayed, on ${tried} guns`);
+});
+
+test('past as many as are kept, the next takes the place of the farthest from the eye', () => {
+  const scars = createScars(), on = { alive: true }, eye = new Vector3(0, 0, 0), far = 7;
+  const all = Array.from({ length: SCARS }, (_, i) => scars.starts(on, [], i === far ? 5000 : 10 * i, 0, 0, 0, 1, eye));
+  const next = scars.starts(on, [], 1, 0, 0, 0, 1, eye);
+  assert.equal(next.slot, all[far].slot);
+  assert.equal(scars.list.length, SCARS);
+  scars.dispose();
+});

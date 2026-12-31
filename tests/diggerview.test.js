@@ -66,8 +66,9 @@ test('it rolls without slipping: what bears on the ground stands still on it, an
 test('the ground it breaks is laid once and lies: no sod or clod moves again, none travels with it, and nothing is made anew', () => {
   const m = new Matrix4(), v = new Vector3(), lay = [];
   let after = 0, made = 0, first = null;
+  const meshes = (root) => { let n = 0; root.traverse((o) => { n += o.isMesh ? 1 : 0; }); return n; };
   watched((b) => { if (b.phase === 'under' && b.broken > 8) after++; return after > 200; }, (b, root) => {
-    if (first === null) first = root.children.length;
+    if (first === null) first = meshes(root);
     if (b.phase === 'rolls' || b.phase === 'climbs') assert.equal(named(root, 'sods').count, 1, 'nothing broken yet');
     for (const [name, slots] of [['sods', 24], ['clods', 24]]) for (let i = 0; i < slots; i++) {
       const mesh = named(root, name);
@@ -77,7 +78,7 @@ test('the ground it breaks is laid once and lies: no sod or clod moves again, no
       if (after > 1) assert.ok(m.equals(lay[name][i]), `${name} ${i} moved`);
       v.setFromMatrixPosition(m); assert.ok(Number.isFinite(v.y));
     }
-    made = root.children.length;
+    made = meshes(root);
   });
   assert.equal(made, first, 'no mesh made while it dug');
 });
@@ -113,4 +114,43 @@ test('it drills with its ring turning on the wall, chips fall and lie, and broke
     for (let i = 0; i < Math.min(20, chip.count); i++) { chip.getMatrixAt(i, m); if (dead > 200) { lies.set(i, lies.get(i) ?? m.clone()); assert.ok(m.equals(lies.get(i)), `chip ${i} moved`); } }
   });
   assert.ok(chips > 10, `${chips} chips`);
+});
+
+/** Every one of its meshes in what \`root\` holds. */
+const its = (root) => { const out = []; root.traverse((o) => { if (o.isInstancedMesh && o.name.startsWith('bloom digger ')) out.push(o); }); return out; };
+
+test('all it made for the picture is freed with it', () => {
+  const { root, view } = watched((b) => b.phase === 'rolls', () => {});
+  const all = new Set(its(root).flatMap((o) => [o, o.geometry, o.material])), left = new Set(all);
+  for (const o of all) o.addEventListener('dispose', () => left.delete(o));
+  view.dispose();
+  assert.ok(all.size > 20, `${all.size}`);
+  assert.deepEqual([...left].map((o) => o.name || o.type), []);
+});
+
+test('paused, nothing of it moves, rolling or drilling', () => {
+  for (const [phase, at] of [['rolls', (b) => b.t > 1], ['drills', (b) => b.face >= 1 && b.t > 4]]) {
+    const { root, view, sim, eye } = watched((b) => b.phase === phase && at(b), () => {});
+    const now = () => its(root).map((o) => Array.from(o.instanceMatrix.array.subarray(0, 16 * o.count)));
+    view.sync(0, sim.time, eye);
+    const was = now();
+    for (let i = 0; i < 30; i++) view.sync(0, sim.time, eye);
+    now().forEach((m, i) => assert.ok(m.every((n, j) => n === was[i][j]), `${phase}: ${its(root)[i].name} moved, or is nowhere`));
+  }
+});
+
+test('more broken than it has room for: the one still going is drawn, not those lying', () => {
+  const { b, root, view, sim, eye } = watched((d) => d.phase === 'rolls' && d.t > 1, () => {});
+  const pack = sim.baseFight.packs.find((p) => p.bells.includes(b)), flight = b.ship.flight;
+  for (let i = 0; i < 8; i++) { // (each seen going, then broken)
+    const ship = { id: 9000 + i, alive: true, stun: 0, dmg: { ...b.ship.dmg }, flight: { position: flight.position.clone().add(new Vector3(30 + 12 * i, 0, 0)), velocity: flight.velocity, quaternion: flight.quaternion } };
+    pack.bells.splice(i, 0, { ...b, ship });
+    view.sync(DT, sim.time, eye);
+    ship.alive = false;
+  }
+  view.sync(DT, sim.time, eye);
+  const hub = named(root, 'hub'), m = new Matrix4();
+  let here = 0;
+  for (let i = 0; i < hub.count; i++) { hub.getMatrixAt(i, m); if (Math.hypot(m.elements[12] - flight.position.x, m.elements[14] - flight.position.z) < 4) here++; }
+  assert.equal(here, 1);
 });
