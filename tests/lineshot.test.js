@@ -83,6 +83,26 @@ test('it tells of whoever it strikes and harms, and of nobody its harm is refuse
   }
 });
 
+test('it tells once as it fires, before it harms anybody, and never if it cannot', () => {
+  for (const burn of [0, 0.5]) {
+    const { io } = range(), lines = [], told = [];
+    const hurt = io.hurt;
+    io.hurt = (...a) => { told.push('hurt'); return hurt(...a); };
+    let ok = true;
+    const add = () => addLine(lines, { ship, spec: { ...spec, burn }, muzzle, lead: aimAt(io.player), ok: () => ok, fires: () => told.push('fires') });
+    add();
+    run(lines, io, 0.9);
+    assert.deepEqual(told, []);
+    run(lines, io, 1);
+    assert.deepEqual(told, ['fires', 'hurt']);
+    add();
+    run(lines, io, 0.9);
+    ok = false;
+    run(lines, io, 1);
+    assert.equal(told.length, 2);
+  }
+});
+
 test('a wingman on it is hurt as you are, once', () => {
   const { you, mates, hits, io } = range(), lines = [];
   const mate = { id: 2, alive: true, at: new Vector3(0, 0, -300) };

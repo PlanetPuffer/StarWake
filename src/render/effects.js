@@ -52,6 +52,7 @@ const SHAPES = {
   strike: [1.1, 1.1, 9], // a striker's: no wider than the bore it leaves
   acidfire: [0.4, 0.4, 5], // a gunner's: small and quick, a stream of them
   thorn: [2.3, 2.3, 16], // the Crescent's: a long spike, a row of them seen edge on as a row
+  rowthorn: [1.4, 1.4, 12], // the rogues' cruiser's: a slim dart, nine at once from one barrel
   beamlet: [1.3, 1.3, 70],  // a carbine tick a mirror plate turned back: a thin line, as long as a step of its flight
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
   spray: [1.2, 1.2, 3],      // the acid sprayer's: fat little droplets, a stream of them
@@ -87,6 +88,9 @@ const look = (scale, color) => Object.freeze({
   glow: color.clone().multiplyScalar(0.4),
   core: color.clone().multiplyScalar(0.33).lerp(WHITE.clone().multiplyScalar(1.8), 0.45),
 });
+/** A row's thorn (sim/roguecruiserguns.js ROW): they fly near one another, so its core only just passes the bloom's threshold, and it `slides` out of its barrel, never behind it, dim till the row has parted. */
+const ROW_THORN = Object.freeze({ scale: SHAPES.rowthorn, color: THORN, glow: new THREE.Color(0x86e010).multiplyScalar(0.45), core: new THREE.Color(0.75, 1.05, 0.4), slides: true });
+const APART = 45; // how far on such a row has parted, and each is as bright as it gets
 const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
@@ -104,6 +108,7 @@ const LOOKS = {
   strike: { player: look(SHAPES.strike, STRIKE), enemy: look(SHAPES.strike, STRIKE), wing: look(SHAPES.strike, STRIKE) },
   acidfire: { player: look(SHAPES.acidfire, STRIKE), enemy: look(SHAPES.acidfire, STRIKE), wing: look(SHAPES.acidfire, WING_BOLT) },
   thorn: { player: look(SHAPES.thorn, THORN), enemy: look(SHAPES.thorn, THORN), wing: look(SHAPES.thorn, THORN) },
+  rowthorn: { player: ROW_THORN, enemy: ROW_THORN, wing: ROW_THORN },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
   spray: { player: look(SHAPES.spray, SPRAY), enemy: look(SHAPES.spray, SPRAY), wing: look(SHAPES.spray, SPRAY) },
@@ -118,7 +123,7 @@ const LOOKS = {
 };
 
 /**
- * How a projectile of `kind` (bolt, pellet, slug, barb, thorn, beamlet, driver, spray, needle, arc, ricochet, turret, acidbolt or acidslug) fired by `owner` (the player, the enemies, the wing, or
+ * How a projectile of `kind` (bolt, pellet, slug, barb, thorn, rowthorn, beamlet, driver, spray, needle, arc, ricochet, turret, acidbolt or acidslug) fired by `owner` (the player, the enemies, the wing, or
  * your capital's turrets, `cover`, whose bolts only are, in the ally colour as the wing's) is
  * drawn: its scale and colour, shared, never built per bolt.
  */
@@ -951,10 +956,18 @@ export function createEffects(scene) {
           goldBolt(n++, at, shape, FALL_LONG, 1, 1);
         } else {
           bm.compose(at, bq, bs.fromArray(shape.scale).multiplyScalar(weight));
+          let lit = weight, whole = weight;
+          if (shape.slides) {
+            const flown = b.pos.distanceTo(b.origin);
+            bm.scale(bs.set(1, 1, Math.min(1, Math.max(0.05, (2 * flown) / shape.scale[2]))));
+            const apart = Math.min(1, flown / APART);
+            lit *= apart;
+            whole *= 0.55 + 0.45 * apart;
+          }
           glows.setMatrixAt(n, bm);
-          glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(weight));
+          glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(lit));
           cores.setMatrixAt(n, bm);
-          cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(weight));
+          cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(whole));
           n++;
         }
         if (b.kind !== 'slug' && b.kind !== 'bowslug') return;

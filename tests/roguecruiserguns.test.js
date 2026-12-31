@@ -5,7 +5,8 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, GUNS, NOSE_BORE, PARTS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, prongEnd } from '../src/gen/roguecruiserplan.js';
 import { createRng } from '../src/core/rng.js';
 import { toLocal } from '../src/sim/boss.js';
-import { BOLT, FLOOR, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, attacks } from '../src/sim/roguecruiserguns.js';
+import { BOLT, FLOOR, LIGHT, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, attacks } from '../src/sim/roguecruiserguns.js';
+import { FLASH } from '../src/sim/lineshot.js';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
@@ -107,7 +108,7 @@ function mouth(c, at, i, j) {
 }
 
 test('no line, lightning, lamp, thorn or blob passes through any solid of it, felt for point by point, with each fin off and in every stage', () => {
-  const seen = { line: 0, bolt: 0, lamp: 0, thorn: 0, acidfire: 0 }, off = [[], ['fin 1'], ['fin 2'], ['fin 3'], ['prow'], ['gun 1', 'gun 5'], ['gun 3', 'gun 6']];
+  const seen = { line: 0, bolt: 0, lamp: 0, rowthorn: 0, spray: 0 }, off = [[], ['fin 1'], ['fin 2'], ['fin 3'], ['prow'], ['gun 1', 'gun 5'], ['gun 3', 'gun 6']];
   /** From `from` to `to` in the world, `half` as wide, out of its part `own`. */
   const passes = (c, what, from, to, half, own) => {
     const a = toLocal(c, from, V()), b = toLocal(c, to, V()), far = a.distanceTo(b), at = V();
@@ -306,6 +307,79 @@ test('broken while its lightning still runs over you, it leaves no line and no r
   assert.ok(after > SHOCK.time / DT);
 });
 
+test('each line says so in the step it strikes: which attack, from which gun and where, at whom, and for how long', () => {
+  const what = new Set();
+  for (const wing of [0, 3]) for (const off of [['prow'], ['gun 1', 'gun 3']]) {
+    const phases = new Map();
+    fight({ seed: 9, s: 100, wing, off, each({ sim, c, evs }) {
+      if (wing) mends(sim);
+      const told = evs.filter((e) => e.type === 'sheath' && e.what === 'strikes'), struck = sim.lines.filter((l) => l.ship.mount?.host === c && l.phase === 'burn' && phases.get(l) !== 'burn');
+      assert.equal(told.length, struck.length);
+      for (const l of struck) {
+        const gun = GUNS.findIndex((g) => g.name === l.ship.of), e = told.find((x) => x.gun === gun), a = c.arms.now.find((x) => x.lines.includes(l));
+        assert.equal(e.attack, gun < 0 ? 'lightning' : 'lamps');
+        assert.equal(e.id, c.id);
+        assert.equal(e.time, gun < 0 ? FLASH : LIGHT.burn);
+        assert.ok(e.pos.distanceTo(l.from) < 1e-9);
+        assert.equal(e.mate, a.mark === sim.player ? undefined : a.mark.id);
+        what.add(`${e.attack} ${e.mate === undefined ? 'you' : 'mate'}`);
+      }
+      for (const l of sim.lines) phases.set(l, l.phase);
+    } });
+  }
+  assert.deepEqual([...what].sort(), ['lamps mate', 'lamps you', 'lightning mate', 'lightning you']);
+});
+
+test('a warning that comes to nothing says it stops, once, and no other does: its gun lost, its mark gone, or itself broken', () => {
+  const CAME = { thorns: 'thorns', spit: 'spit' }; // (a line's says which attack it was)
+  const tale = (o) => {
+    const open = new Map(), stops = [];
+    fight({ seed: 9, s: 60, ...o, each(x) {
+      for (const e of x.evs) {
+        if (e.type !== 'sheath') continue;
+        if (e.what === 'warns') { assert.ok(!open.get(e.attack), `${e.attack} warned again with no word of the last`); open.set(e.attack, e); }
+        const came = e.what === 'strikes' ? e.attack : CAME[e.what];
+        if (came) open.delete(came);
+        if (e.what !== 'stops') continue;
+        assert.ok(open.has(e.attack), `${e.attack} stops with no warning`);
+        assert.equal(e.under, open.get(e.attack).under);
+        assert.ok(e.id === x.c.id && e.pos);
+        open.delete(e.attack);
+        stops.push(e);
+      }
+      o.each?.(x, open);
+    } });
+    return { stops, open };
+  };
+  const lost = (attack, name, off) => {
+    let gone = false;
+    const { stops } = tale({ off, each({ sim, c }, open) {
+      if (gone || !open.has(attack)) return;
+      for (const n of name) knock(sim, c, n);
+      gone = true;
+    } });
+    assert.ok(gone && stops.some((e) => e.attack === attack), attack);
+  };
+  lost('lightning', ['prow'], ['gun 1', 'gun 3', 'gun 5', 'gun 6']);
+  lost('lamps', ['gun 1', 'gun 3'], ['prow']);
+  lost('thorns', ['gun 5', 'gun 6'], ['prow']);
+  let shot = false;
+  const mark = tale({ wing: 3, each({ sim, c }, open) {
+    const a = c.arms.now.find((x) => x.begun && x.mark !== sim.player);
+    if (shot || !a || a.name === 'spit' || !open.has(a.name)) return;
+    shot = a.mark.id;
+    a.mark.alive = false;
+  } });
+  assert.ok(shot && mark.stops.some((e) => e.mate === shot), 'its mark gone');
+  let broken = null;
+  const end = tale({ each({ sim, c }, open) {
+    if (broken || !open.size) return;
+    broken = [...open.keys()];
+    sim.projectiles.spawn({ pos: c.flight.position.clone().add(V(0, 300, 0)), vel: V(0, -900, 0), damage: 1e7, owner: 'player', life: 1, radius: 3 });
+  } });
+  assert.ok(broken && end.open.size === 0, `broken as it warned: ${[...end.open.keys()]}`);
+});
+
 test('its lamps burn missiles fired at it, one every three seconds for both together, and with both off none', () => {
   const burnt = (off) => {
     let fired = 0;
@@ -341,7 +415,7 @@ test('the thorns: nine out of one gun in one flat row across you, spread, then c
     let hits = 0, was = null;
     fight({ seed: 8, s: 60, hurt: true, extra, off: ['prow', 'gun 1', 'gun 3'], each({ sim, c, evs, t }) {
       const now = [];
-      sim.projectiles.forEachActive((b) => { if (b.source === c.id && b.kind === 'thorn') now.push(b); });
+      sim.projectiles.forEachActive((b) => { if (b.source === c.id && b.kind === 'rowthorn') now.push(b); });
       if (evs.some((e) => e.what === 'thorns')) rows.push({ t, widest: 0, last: 0, n: now.length, shots: now.map((b) => [b, b.serial]) });
       const r = rows.at(-1);
       if (r && r.shots.every(([b, n]) => b.active && b.serial === n)) {
@@ -379,7 +453,7 @@ test('the spit goes for whoever is nearest, whatever it hunts, and in its first 
 });
 
 test('its lines, its lightning, its thorns and its spit hurt a squadmate, a ship of a navy and one of the Bloom alike', () => {
-  const only = { lamps: ['prow', 'gun 5', 'gun 6'], lightning: ['gun 1', 'gun 3', 'gun 5', 'gun 6'], thorn: ['prow', 'gun 1', 'gun 3'], acidfire: ['prow', 'gun 1', 'gun 3'] };
+  const only = { lamps: ['prow', 'gun 5', 'gun 6'], lightning: ['gun 1', 'gun 3', 'gun 5', 'gun 6'], rowthorn: ['prow', 'gun 1', 'gun 3'], spray: ['prow', 'gun 1', 'gun 3'] };
   for (const who of ['mate', 'compact', 'hegemony', 'bloom']) for (const [what, off] of Object.entries(only)) {
     let ship = null, harm = 0, laid = false;
     fight({ seed: 2, wing: who === 'mate' ? 2 : 0, s: 40, off, each({ sim, c }) {

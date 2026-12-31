@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { DYING } from '../src/gen/cruiserplan.js';
 import { GUNS, NOSE_BORE, PROW, UNIT, aimOf, boreOf, drawnIn, muzzleAt, noseAt, prongEnd, PRONGS } from '../src/gen/roguecruiserplan.js';
+import { createEffects } from '../src/render/effects.js';
 import { madeBy } from './madekit.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -272,7 +273,7 @@ test('a row of thorns is seen before it comes: out of the barrel as it is drawn,
   const made = madeBy(() => fight.sync(DT, 1, EYE));
   assert.ok(made < 0.2, `${made} a frame`);
   assert.ok(only(kit, 'thorns', () => row.fill === 1 && c.arms.now[0].t > 1.1), 'it lay still');
-  const held = seen(), reach = from.distanceTo(row.at), thorns = () => { const out = []; sim.projectiles.forEachActive((p) => { if (p.kind === 'thorn') out.push(p); }); return out; };
+  const held = seen(), reach = from.distanceTo(row.at), thorns = () => { const out = []; sim.projectiles.forEachActive((p) => { if (p.kind === 'rowthorn') out.push(p); }); return out; };
   assert.ok(held.far >= reach * 0.99 && held.bright > 1.3 * early.bright, `all the way, and brighter: ${held.far} of ${reach}, ${early.bright} to ${held.bright}`);
   assert.ok(only(kit, 'thorns', () => thorns().length > 0), 'it was thrown');
   const thrown = thorns(), laid = { at: row.at.clone(), across: row.across.clone(), flies: row.flies };
@@ -291,6 +292,38 @@ test('a row of thorns is seen before it comes: out of the barrel as it is drawn,
   assert.ok(wide > 40, `they spread: ${wide}`);
   assert.equal(row.fill, 0);
   assert.equal(lines().count, 0, 'none of it once they fly');
+});
+
+test('its thorns and its spit are drawn apart and small: out of their own barrel, never wider than it, each the way it flies, a row dim till it has parted', () => {
+  const m = new THREE.Matrix4(), size = new THREE.Vector3(), way = new THREE.Vector3(), corner = new THREE.Vector3(), at = new THREE.Vector3();
+  for (const [name, kind] of [['thorns', 'rowthorn'], ['spit', 'spray']]) {
+    const kit = called(), { sim } = kit, scene = new THREE.Scene(), fx = createEffects(scene), mine = [];
+    const flying = () => { mine.length = 0; sim.projectiles.forEachActive((b) => { if (b.kind === kind) mine.push(b); }); return mine; };
+    assert.ok(only(kit, name, () => flying().length > 0), name);
+    const born = new Map(), bore = boreOf(4) * UNIT, light = [];
+    let parted = 0;
+    for (let t = 0; t < 1.2; t += DT) {
+      fx.syncBolts({ forEachActive: (each) => flying().forEach(each) });
+      for (const layer of ['boltGlow', 'boltCore']) {
+        const mesh = scene.getObjectByName(layer), box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
+        assert.equal(mesh.count, mine.length);
+        mine.forEach((b, i) => {
+          const from = born.get(b) ?? born.set(b, b.origin.clone()).get(b), flown = b.pos.distanceTo(from);
+          mesh.getMatrixAt(i, m);
+          size.setFromMatrixScale(m);
+          assert.ok(size.x * (box.max.x - box.min.x) <= bore, `${layer} of ${kind}: ${size.x * (box.max.x - box.min.x)}`);
+          assert.ok(way.setFromMatrixColumn(m, 2).normalize().angleTo(at.copy(b.vel)) < 0.01, 'the way it flies');
+          if (kind !== 'rowthorn') return;
+          assert.ok(corner.set(0, 0, box.min.z).applyMatrix4(m).sub(from).dot(way) > -0.4, 'nothing of it behind its muzzle'); // (it is a step on its way as it is first seen)
+          if (layer === 'boltGlow') { if (flown < 10) light.push(mesh.instanceColor.getY(i)); else if (flown > 60) assert.ok(mesh.instanceColor.getY(i) > 3 * Math.max(...light)); }
+          if (i && flown > 60) { parted++; assert.ok(b.pos.distanceTo(mine[i - 1].pos) > 3 * size.x * (box.max.x - box.min.x), 'dark between them'); }
+        });
+      }
+      kit.c.arms.now = [];
+      sim.step(DT, controls(sim));
+    }
+    assert.ok(kind !== 'rowthorn' || (parted > 100 && light.length), `${parted}`);
+  }
 });
 
 test('its lightning warns by a thin thread, then strikes once: from the nose as it is drawn, by where the shot goes, no wider than its bore, dying down and gone', () => {

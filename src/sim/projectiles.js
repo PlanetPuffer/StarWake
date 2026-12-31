@@ -18,7 +18,7 @@ export function createProjectiles(max = 400) {
     near: 0,      // a striker's shot (bloomflyers.js) goes off within this of whoever it passes, where it passes them nearest (0: it must strike)
     feeds: -1,    // the shutter (its id) this shot of its own side's is fired into, to load it…
     fill: 0,      // …by this share (bloomflyers.js)
-    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun), arc (Arc caster), ricochet (Ricochet gun), barb (a barbshell's), thorn (the Crescent's), acidbolt or acidslug (a Grafter's stolen guns')
+    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun), arc (Arc caster), ricochet (Ricochet gun), barb (a barbshell's), thorn (the Crescent's), rowthorn (the rogues' cruiser's), acidbolt or acidslug (a Grafter's stolen guns')
     pierce: 1,    // ships it may still hit before it stops
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     source: -1,   // the id of the ship that fired it (an enemy's, so a wingman knows its attacker); -1: none

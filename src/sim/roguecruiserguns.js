@@ -129,6 +129,8 @@ export function createRogueGuns(world) {
   const { sim, emit, rng } = world, shocks = (sim.shocks = []);
   const inHers = (c, at, out) => out.copy(at).sub(c.flight.position).applyQuaternion(_q.copy(c.flight.quaternion).invert()).divideScalar(UNIT);
   const inWorld = (c, at) => at.multiplyScalar(UNIT).applyQuaternion(c.flight.quaternion).add(c.flight.position);
+  /** Whom attack `a` is at, as an event says it: a mate by its id; you, or nobody, by nothing. */
+  const whose = (a) => (a.mark && a.mark !== sim.player ? { mate: a.mark.id } : {});
   const io = {
     /** Whether any of guns `list` is still on it. */
     any(c, list) { for (let k = 0; k < list.length; k++) if (!c.gone.has(GUNS[list[k]].name)) return true; return false; },
@@ -203,10 +205,10 @@ export function createRogueGuns(world) {
       for (let k = 0; k < ROW.count; k++) {
         if (!io.thornClear(c, a.gun, k)) continue;
         const w = io.aside(k), vel = _way.copy(row.at).sub(from).addScaledVector(row.across, w * ROW.spread).divideScalar(flies);
-        if (io.fires(c, from, vel, { damage: ROW.damage, radius: ROW.radius, life: flies * 1.3, kind: 'thorn', pull: row.across.clone().multiplyScalar((-2 * (ROW.spread - 1) * w) / flies ** 2) })) thrown++;
+        if (io.fires(c, from, vel, { damage: ROW.damage, radius: ROW.radius, life: flies * 1.3, kind: 'rowthorn', pull: row.across.clone().multiplyScalar((-2 * (ROW.spread - 1) * w) / flies ** 2) })) thrown++;
       }
       a.struck = thrown > 0;
-      if (thrown) emit({ type: 'sheath', what: 'thorns', id: c.id, gun: a.gun, thrown, pos: from, ...(a.mark !== sim.player && { mate: a.mark.id }) });
+      if (thrown) emit({ type: 'sheath', what: 'thorns', id: c.id, gun: a.gun, thrown, pos: from, ...whose(a) });
     },
     /** One of the Bloom's shots from it. */
     fires: (c, pos, vel, shot) => sim.projectiles.spawn({ pos, vel, owner: 'enemy', damageKind: fireKind('bloom'), source: c.id, side: c.side, clearOf: c, ...shot, damage: shot.damage * sim.difficulty.damage }),
@@ -230,14 +232,10 @@ export function createRogueGuns(world) {
       const at = _side.set(wild(), wild(), wild()).multiplyScalar(far).add(to);
       if (!io.clear(c, a.gun, at)) return;
       if (!a.struck) { a.struck = true; emit({ type: 'sheath', what: 'spit', id: c.id, gun: a.gun, time: SPIT.time, pos: from.clone() }); }
-      io.fires(c, from, _way.copy(at).sub(from).setLength(SPIT.speed), { damage: SPIT.damage, radius: SPIT.radius, life: SPIT.reach / SPIT.speed, kind: 'acidfire' });
+      io.fires(c, from, _way.copy(at).sub(from).setLength(SPIT.speed), { damage: SPIT.damage, radius: SPIT.radius, life: SPIT.reach / SPIT.speed, kind: 'spray' });
     },
-    /** Whether any line of attack `a`'s is still up; one that burns has struck. */
-    flies(c, a) {
-      let up = false;
-      for (let i = 0; i < a.lines.length; i++) if (a.lines[i] && c.arms.lines.includes(a.lines[i])) { up = true; a.struck ||= a.lines[i].phase === 'burn'; }
-      return up;
-    },
+    /** Whether any line of attack `a`'s is still up. */
+    flies(c, a) { for (let i = 0; i < a.lines.length; i++) if (c.arms.lines.includes(a.lines[i])) return true; return false; },
     /** Whether `at` lies ahead of it, where some gun of its may reach. */
     ahead: (c, at) => { inHers(c, at, _to); return -_to.z > AHEAD * _to.length(); },
     /** A line shot of `spec` at `a`'s mark from gun `i`, or from the nose (-1). */
@@ -249,6 +247,7 @@ export function createRogueGuns(world) {
         muzzle: (out) => (bolt ? inWorld(c, noseAt(c.fly.act, out)) : io.muzzle(c, i, gun.to, out)),
         lead: (t, out) => out.copy(io.aims(c, i, out.copy(f.position).addScaledVector(f.velocity, t))),
         ok: () => (shot?.phase === 'follow' ? c.fly.act >= 1 && a.mark.alive && (!bolt || io.finds(c, a.mark)) : bolt ? io.nose(c, gun.to) : io.clear(c, i, gun.to)),
+        fires: () => { a.struck = true; emit({ type: 'sheath', what: 'strikes', attack: a.name, id: c.id, gun: i, time: Math.max(spec.burn, FLASH), pos: shot.from.clone(), ...whose(a) }); },
         hit: bolt ? (who) => shocked(who, c) : null,
       });
       if (!shot) return null;
@@ -382,6 +381,10 @@ export function createRogueGuns(world) {
     holdMark(c, 'great', sim.time);
     showsTill(c, 'great', sim.time + o.tell);
   }
+  /** `a` is over, or called off: warned of and nothing fired, it says that it stops. */
+  function ends(c, a) {
+    if (a.begun && !a.struck) emit({ type: 'sheath', what: 'stops', attack: a.name, id: c.id, gun: a.gun, ...(a === c.arms.under && { under: true }), pos: c.flight.position.clone(), ...whose(a) });
+  }
   /** Attack `a` of `c`'s a step on (`under`: under a rest, at whoever is nearest): false once it is over, or cannot be begun. */
   function goesOn(c, a, dt, able, under = false) {
     const row = rows[a.name];
@@ -426,9 +429,9 @@ export function createRogueGuns(world) {
       arms.lines.length = n;
       for (let i = 0; i < GUNS.length; i++) if (arms.guns[i].on && !busy(c, i)) still(arms, i);
       stepLamps(c, dt, able);
-      if (arms.under && !goesOn(c, arms.under, dt, able, true)) arms.under = null;
+      if (arms.under && !goesOn(c, arms.under, dt, able, true)) { ends(c, arms.under); arms.under = null; }
       if (arms.now.length) {
-        for (let i = 0; i < arms.now.length;) { if (goesOn(c, arms.now[i], dt, able)) i++; else arms.now.splice(i, 1); }
+        for (let i = 0; i < arms.now.length;) { if (goesOn(c, arms.now[i], dt, able)) i++; else ends(c, arms.now.splice(i, 1)[0]); }
         arms.parts = parts(arms.now);
         if (!arms.now.length) over(c);
         return;
@@ -439,7 +442,13 @@ export function createRogueGuns(world) {
       else arms.rest = LOOKS;
     },
     /** It is broken, or gone: nothing of it fires on. */
-    drop(c) { for (const l of c.lamps) l.shot = null; c.arms.now = ORDER; c.arms.under = null; c.arms.parts = false; for (let i = 0; i < GUNS.length; i++) still(c.arms, i); },
+    drop(c) {
+      for (const a of c.arms.now) ends(c, a);
+      if (c.arms.under) ends(c, c.arms.under);
+      for (const l of c.lamps) l.shot = null;
+      c.arms.now = ORDER; c.arms.under = null; c.arms.parts = false;
+      for (let i = 0; i < GUNS.length; i++) still(c.arms, i);
+    },
     stepShocks,
   };
 }

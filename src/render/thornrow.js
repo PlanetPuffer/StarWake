@@ -6,9 +6,9 @@ import { ROW } from '../sim/roguecruiserguns.js';
 
 const PIECES = 7;                 // each way bends, so it is laid in so many
 export const ROW_LINES = ROW.count * (PIECES + 1); // the most one row takes
-const WAY = 0.07, POINT = 0.16, LONG = 4; // half as wide as a way and as a thorn's place on it is; and how long that is
-const NEAR = 60;                  // nearer your eye than this they thin away: the row comes at you
-const ACID = new THREE.Color(0xc4ff5e), PALE = new THREE.Color(0xf0ffd0);
+const WAY = 0.07, POINT = 0.1, LONG = 1.8; // half as wide as a way and as a thorn's place on it is; and how long that is
+const NEAR = 60, PASS = 190;      // nearer your eye than this a way, and a thorn's place on it, thins away: the row comes at you
+const ACID = new THREE.Color(0xa8f03c);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _long = new THREE.Vector3(), _c = new THREE.Color();
 
 /** Where thorn `k` of `row`, thrown from `from`, is `u` of the way there, into `out`: they leave spread wide, and close again to where they come. */
@@ -24,6 +24,6 @@ export function rowLines(lines, row, from) {
   for (let k = 0; k < ROW.count; k++) {
     _a.copy(from);
     for (let i = 1; i <= PIECES; i++, _a.copy(_b)) lines.add(_a, thornAt(row, from, k, (u * i) / PIECES, _b), _c.copy(ACID).multiplyScalar((held ? 0.5 : 0.3) * (0.3 + (0.7 * i) / PIECES)), WAY, NEAR);
-    lines.add(thornAt(row, from, k, Math.max(0, u - back), _b), thornAt(row, from, k, u, _a), _c.copy(held ? PALE : ACID).multiplyScalar(held ? 1.9 : 1.2), POINT * (held ? 1 : 0.7), NEAR, 0.1);
+    lines.add(thornAt(row, from, k, Math.max(0, u - back), _b), thornAt(row, from, k, u, _a), _c.copy(ACID).multiplyScalar(held ? 1.9 : 1.2), POINT, PASS);
   }
 }
