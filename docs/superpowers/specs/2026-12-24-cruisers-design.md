@@ -528,6 +528,27 @@ the next 320 had 6.2 against 8.1: chance. Its brood, gunboats and frigates kille
 
 **Your satellite**, left to a sieging Crescent that nobody hurts, sector 8, 24 fights a cell: level I breaks after 248 s (264), level II after 339 (351).
 
+**Your base alone in space against it.** With the beam in the charge's place the base, nobody firing, lost where it had won. The beam is not what beat it: it burns the
+base's ships for 51 a fight, the charge for 450. The charge had been helping the base, in two ways (24 sieges, everything built, sectors 8 and 12):
+
+- **It brought the ship in from its ring**, about 550 off the middle against 675 now. Once its last pod had gone, 7.5 of the base's 10.6 ships stayed on the empty ship,
+  out on the ring, with 1.5 to 1.9 pods still on their way to the tower; with the charge it was 4.4. They stopped 4.8 pods a siege in place of 6.7. Now an empty ship
+  counts to those on guard as 3.5 times as far off as it is, while a pod is on its way (`FIRST_FOR.bare`, `src/sim/baseships.js`): it has no gun for the base.
+- **It kept the ship from letting pods go**, on the way out and back, for 81 s a siege; the beam does for 30. An average pilot had the last pod let go at 135 s in
+  place of 148, and the tower fell. Now it lets none go for 20 s after it has lain spent (`LET_GO.gathers`, `src/sim/spacepods.js`). Hurt enough to be rushed, it does not wait.
+
+Won, of every 100, over the seeds of `tests/basebandsbloomspace.test.js` (the first mend alone at 4 in the fourth column):
+
+| Fights | Limits | The beam, as it was | Empty ship left alone | Both |
+|---|---|---|---|---|
+| Assault | 67 to 92 | 56 | 78 | 83 |
+| Assault, satellite IV | 75 to 99 | 58 | 94 | 89 |
+| Siege | 33 to 67 | 0 | 58 | 42 |
+| Siege, satellite IV | 33 to 67 | 11 | 61 | 53 |
+| Average pilot, no missile, sector 8 | 67 or more | 58 | 58 | 67 |
+
+The last, over 72 fights: 65 with the charge, 57 with the first mend alone, 67 with both.
+
 **Your base in space against it**, sector 8 (`basetable`, 24 fights a cell; won), inside every limit: weak and average pilots 22 and 24 of an assault, 22 and 24
 of a siege; space and ground at once 24 and 24, 21 and 23.
 

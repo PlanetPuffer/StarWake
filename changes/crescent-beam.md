@@ -11,3 +11,5 @@
 
 - **The Crescent's spitters fire more slowly**, to make room.
 - **Your satellite stops the beam.** It ends at the satellite's hull, with nothing behind it burnt, and a beam from one horn takes half a shot off it.
+- **Your base's ships leave the Crescent once it is empty.** When its last pod has gone, they turn to the pods still on their way to your base.
+- **The Crescent waits after its beam** before it lets the next pod go at your base: 20 seconds from the end of its spent spell, unless you have hurt it badly.
