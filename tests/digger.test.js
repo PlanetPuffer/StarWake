@@ -379,6 +379,16 @@ test('one that is dead by the time you cross keeps none of the later pods from b
   assert.ok(more >= 2, `${more} of 4`);
 });
 
+test('come to a corner of its way it has not arrived: it goes straight at what it drills only from before that', () => {
+  const sim = assault(), b = first(sim, 'goes', 200), p = at(b);
+  fly(sim, 5, () => b.on !== null && !b.off);
+  assert.ok(b.on && !b.straight && flat(p, { x: b.door.x - b.door.dx * b.door.back, z: b.door.z - b.door.dz * b.door.back }) > 5, 'it has some way to go');
+  Object.assign(b.path, { x: [p.x], z: [p.z], rest: [0], near: [5], i: 0, ends: false, seeks: false, body: false, at: sim.time + 1, again: sim.time + 1 }); // (as far as it has found one yet, and it stands there)
+  fly(sim, 0.5);
+  assert.equal(b.straight, false);
+  fly(sim, 60, () => b.straight);
+  assert.ok(b.straight && flat(p, { x: b.door.x - b.door.dx * b.door.back, z: b.door.z - b.door.dz * b.door.back }) < 1, 'and on it goes from there, once it has found the rest');
+});
 const BOTH = { by: 'bloom', kind: 'both', base: baseWith({}, { free: false }), sector: 8 };
 /** A fight over both your base and space in which one has drilled a while, and that one. */
 function drilling() {

@@ -34,7 +34,7 @@ function fight([base, sector, seed]) {
   }
   return { walks, inside: [...inside], still: [...still], outside: [...outside] };
 }
-const keys = Object.keys(AT).flatMap((base) => [6, 12].flatMap((sector) => [2, 5, 7].map((seed) => [base, sector, seed])));
+const keys = Object.keys(AT).flatMap((base) => [6, 12].flatMap((sector) => [2, 5, 6, 7].map((seed) => [base, sector, seed])));
 const fights = sample('diggers', keys, fight);
 const none = (what) => assert.deepEqual(fights().flatMap((f, i) => f[what].map((s) => `${keys[i].join(' ')}, ${s}`)), []);
 
