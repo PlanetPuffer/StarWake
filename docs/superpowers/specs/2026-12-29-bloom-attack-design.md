@@ -595,7 +595,7 @@ node tests/tools/spacewhose.mjs bloom assault 8 1-36 0,4
 
 ## Built: the digger, how it behaves (`bloom-digger`, step 1 of 3)
 
-**What it is.** The digger of section 6 in the sim alone (`src/sim/digger.js`), wired as the bulwark is: in the Bloom's assaults and sieges on Cairn from sector 6, behind the attack's debug keys, in no raid. Its look and sounds are below. One pod of a wave brings one, in the place of three soldiers, never the pod that brings a bulwark; two out at once at most. It counts as the three it replaces.
+**What it is.** The digger of section 6 in the sim alone (`src/sim/digger.js`), wired as the bulwark is: in the Bloom's assaults and sieges on Cairn from sector 6, in runs as the attack is, in no raid. Its look and sounds are below. One pod of a wave brings one, in the place of three soldiers, never the pod that brings a bulwark; two out at once at most. It counts as the three it replaces.
 
 **Its phases** (`ship`'s entry in its pack, `b.phase`, for `b.t` s so far; the times are `DIGGER_TIME`):
 

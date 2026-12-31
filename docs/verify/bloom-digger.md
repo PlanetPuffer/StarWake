@@ -1,4 +1,4 @@
-## The digger, the Bloom's ring of blades (bloom-digger; Tab+Delete on the ground from sector 6, pressed again for the assault; nothing in play)
+## The digger, the Bloom's ring of blades (bloom-digger; Tab+Delete on the ground from sector 6, pressed again for the assault; in play in assaults and sieges the Bloom sends from sector 6)
 
 - [ ] Out of its pod and rolling: does it turn like a heavy thing on its rim, with nothing sliding, hovering or following it?
 - [ ] Tipping over and cutting in: does it look and sound like earth being torn?

@@ -225,6 +225,24 @@ test('packs left to the base take the more of the tower the more of them are dow
   assert.ok(Math.abs(two - 4) < 0.05, `two together, each twice what one takes: ${two}`);
 });
 
+test('over a satellite too each wave but one of a single pod with a bulwark brings one digger, the pods held back as well, and never out of the pod with the bulwark', () => {
+  const sat = { level: 4 };
+  for (const sector of [5, 6, 8, 12]) for (const size of ['assault', 'siege']) for (let seed = 1; seed <= 20; seed++) {
+    const both = beginBoth({ by: 'bloom', size, base: { ...BASES.full, sat } }, { seed, sector }), { waves, bulwarks, diggers } = podsOf(both), { opened } = podsAlone(both);
+    assert.equal(diggers > 0, sector >= 6);
+    waves.forEach((lots, w) => {
+      const pods = lots.map(() => podOut(both, w, 'waits'));
+      for (const d of pods) { opened(d); d.at = 'down'; }
+      const words = `wave ${w} of ${lots.length} in the ${size} at ${sector} from ${seed}`;
+      assert.equal(pods.filter((d) => d.digs).length, Number(diggers > 0 && lots.length > (bulwarks ? 1 : 0)), words);
+      assert.equal(pods.filter((d) => d.bears).length, Number(bulwarks > 0), words);
+      assert.ok(pods.every((d) => !(d.digs && d.bears)), words);
+      for (const d of pods) d.at = 'gone';
+    });
+    assert.ok(waves.length > { assault: 3, siege: 5 }[size], 'some are held back');
+  }
+});
+
 test('a pack left to the base marches first, then takes its share bit by bit: whoever comes back in time finds the rest of the tower', () => {
   const { both, told, on } = packsAlone(4), { marches, takes } = PODS_ALONE;
   assert.equal(on(marches - 1), 0);
