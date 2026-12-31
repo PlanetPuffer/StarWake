@@ -496,3 +496,14 @@ Then it `goes`, at 6 a second, and drills the wall in its way from outside; thro
 - **It makes way**: it waits behind a bulwark, and takes no place to drill or to come up on a bulwark's way or on what is left of one.
 - **Both places**: crossing keeps its hull, the breaks with their times, and on its way in its phase and how far into it; what it would have done meanwhile it has done, the ground it would have broken too. One that drilled backs off and sets to again.
 - **The tower** takes from it what it takes from their other soldiers there (`towerFire`): little till nobody has fought it for a while.
+
+**First measure** (`basefight --by bloom --kind ground`, a usual base, sector 8, 24 seeds a row; without: `DIGGER_FROM` at 99). No wave but the attack's own was changed for it, and nothing was tuned to it:
+
+| hand, size | won, with / without | things broken | the tower fell after, or was left |
+|---|---|---|---|
+| away, assault | 0 / 0 of 24 | 9.2 / 8.3 | 193 / 180 s |
+| away, siege | 0 / 0 of 24 | 9.1 / 8.3 | 181 / 167 s |
+| average, assault | 24 / 22 of 24 | 3.2 / 3.0 | 92 / 88 % |
+| average, siege | 22 / 24 of 24 | 4.9 / 3.7 | 84 / 90 % |
+
+With it a base left alone loses a tenth more things and keeps its tower some 13 s longer, as it goes for the tower last. The average hand's wins differ by no more than chance; that a siege breaks a third more with him there is the one to watch, on more seeds, when the attack is tuned.
