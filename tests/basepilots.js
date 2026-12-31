@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { LEVEL, POST_FLOOR, POST_STRIP, onPost, outpostAt } from '../src/gen/baseplan.js';
 import { QUARRY_ROLES, leadTarget, sideQuarry, targetable } from '../src/sim/ai.js';
 import { ITEMS } from '../src/sim/arsenal.js';
-import { breaks, drawPosts, forceAt, guardOf } from '../src/sim/baseattack.js';
+import { breaks, drawPosts, forceAt, groundGuard, guardOf } from '../src/sim/baseattack.js';
 import { shipHit } from '../src/sim/boss.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -273,7 +273,7 @@ function goesOver(sim) {
 export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, size = 'assault', kind = 'ground', stays = false, raided = false, guards = false, takes = false, way = 'ground', comes = null, watch = null }) {
   const made = pilotIn({ base, hands, sector, seed, hull, gun, level, size, kind, stays, raided, guards, takes, invincible: hands === 'away', above: way === 'above' || way === 'up', comes }), { by, fly, o } = made, trip = { since: 0, trips: 0, going: false };
   let { sim } = made, { baseFight: fight, player: p } = sim;
-  const broke = [], out = { seed, legs: [], won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, charges: { at: 0, struck: 0 }, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, few: 0, fewPast: 0, manyPast: 0, kinds: [] }, post: { raid: false, hit: false, shields: 0 }, marks: { came: 0, landed: 0, domes: 0, you: 0, wing: 0, guns: 0, ships: 0 } }, alive = new Set(), down = new Map();
+  const broke = [], out = { seed, legs: [], won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, charges: { at: 0, struck: 0 }, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, few: 0, fewPast: 0, manyPast: 0, kinds: [] }, garage: { of: fight.garage?.of ?? 0, lost: 0, quick: 0, timed: 0 }, post: { raid: false, hit: false, shields: 0 }, marks: { came: 0, landed: 0, domes: 0, you: 0, wing: 0, guns: 0, ships: 0 } }, alive = new Set(), down = new Map();
   if (wing) {
     sim.callWing();
     sim.beacon.left = seconds;
@@ -293,6 +293,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
       if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) out.charges.struck++;
       if (e.type === 'cruiserAbove' && e.what === 'marks') out.marks.came++;
       if (e.type === 'cruiserAbove' && e.what === 'lands') out.marks[e.dome ? 'domes' : 'landed']++;
+      if (e.type === 'garage' && e.what in out.garage) out.garage[e.what]++;
       if (e.type === 'postRaid') out.post.raid = true;
       if (e.type === 'postShield') out.post.shields++;
       if (e.type === 'baseBroken' && e.thing === 'post') out.post.hit = true;
@@ -345,8 +346,9 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     Object.assign(trip, { since: 0, trips: trip.trips + 1, going: false });
   }
   const died = !p.alive, end = fight.settle();
+  out.garage.wrecks = (end.base.vehicles ?? []).filter((v, i) => v.broken && !base.vehicles[i].broken).length; // (with what the tower's fall breaks)
   if (died) out.killer = sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash';
-  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), cruiser: fight.inSpace && fight.cruiser ? { ...(comes === 'bloom' ? { shots: out.charges.struck, spoilt: out.charges.at - out.charges.struck } : { shots: fight.cruiser.shots, spoilt: fight.cruiser.spoilt }), left: fight.cruiser.alive } : null, broken: [...broke, ...fight.broken], score: sim.score, up: { ...out.up, kinds: [...new Set(out.up.kinds)] }, skipped: breaks(forceAt(sector, size), guardOf(base)), taken: (60 * out.taken) / out.seconds };
+  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), cruiser: fight.inSpace && fight.cruiser ? { ...(comes === 'bloom' ? { shots: out.charges.struck, spoilt: out.charges.at - out.charges.struck } : { shots: fight.cruiser.shots, spoilt: fight.cruiser.spoilt }), left: fight.cruiser.alive } : null, broken: [...broke, ...fight.broken], score: sim.score, up: { ...out.up, kinds: [...new Set(out.up.kinds)] }, skipped: breaks(forceAt(sector, size), (kind === 'space' ? guardOf : groundGuard)(base)), taken: (60 * out.taken) / out.seconds };
 }
 
 // ---------- many of them, held to a limit ----------

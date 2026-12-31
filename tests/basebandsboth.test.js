@@ -3,18 +3,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SHIPS } from '../src/sim/progress.js';
-import { BASES, usualAt } from './basefightkit.js';
+import { EVERYTHING, usualAt } from './basefightkit.js';
 import { atLeast, atMost, flownSample, flyBaseFight, lengthOf, share } from './basepilots.js';
 import { sample } from './sample.js';
 
 const LATE = [8, 12], won = (r) => r.won;
 /** `n` fights by each of `ways` at sectors 8 and 12: `[way, sector, runs]`. */
 const flown = (name, hands, base, n, ways, more = {}) => ways.flatMap((way) => LATE.map((sector) => [way, sector, flownSample(`${name} ${way} ${sector}`, hands, base, [sector], n, { kind: 'both', way, ...more })]));
-const alone = flown('alone', 'away', BASES.full, 36, ['ground', 'above']), siege = flown('siege alone', 'away', BASES.full, 36, ['ground', 'above'], { size: 'siege' });
-const fro = flown('to and fro', 'away', BASES.full, 24, ['between']), froSiege = flown('siege to and fro', 'away', BASES.full, 24, ['between'], { size: 'siege' });
+const alone = flown('alone', 'away', EVERYTHING, 36, ['ground', 'above']), siege = flown('siege alone', 'away', EVERYTHING, 36, ['ground', 'above'], { size: 'siege' });
+const fro = flown('to and fro', 'away', EVERYTHING, 24, ['between']), froSiege = flown('siege to and fro', 'away', EVERYTHING, 24, ['between'], { size: 'siege' });
 // (A siege to and fro has no limit for who fights: ruled 29 December 2026. That pilot turns his back every 40 s whatever goes on, and each squad so left takes a quarter of the tower, which is what leaving is meant to cost.)
 const STAYS = ['ground', 'above', 'up', 'once'], WAYS = [...STAYS, 'between'], usual = flown('usual', 'average', usualAt, 12, WAYS), sieges = flown('siege', 'average', usualAt, 12, STAYS, { size: 'siege' });
-const full = flown('full', 'average', BASES.full, 12, ['ground', 'above', 'up']), weak = flown('weak', 'weak', usualAt, 24, ['ground', 'above', 'up', 'between']);
+const full = flown('full', 'average', EVERYTHING, 12, ['ground', 'above', 'up']), weak = flown('weak', 'weak', usualAt, 24, ['ground', 'above', 'up', 'between']);
 
 // The owner: "if all is bought, then we need to make it win 18-20 fights without me" (of 24), and a siege 10 to 14.
 for (const [way, sector, all] of alone) test(`everything built and the pilot not firing, ${way}, wins 18 to 20 assaults of 24 at sector ${sector}`, () => { atLeast(all(), won, 0.67); atMost(all(), won, 0.92); });

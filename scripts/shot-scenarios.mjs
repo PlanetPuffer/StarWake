@@ -5871,6 +5871,33 @@ export const SCENARIOS = {
         ...hours.flatMap(([h, hour]) => GARAGEVIEW.split(',').flatMap((view, i) => { const { eye, look, fov } = BASE_VIEWS[view]; return from(`${state}-${h}-${view.replace('garage', '') || 'front'}`, hour, eye.join(), look.join(), fov, i ? 0 : 14); }))])];
     },
   },
+  cairngaragefight: {
+    describe: 'the Garage\'s vehicles in an attack on your base (--gpu --sheet, GARAGE=3|2|1|heavy, BY=hegemony|compact|bloom): out of the gate, on the road round, at their posts, firing, one on its way in, in the bay with its arms at it, one that is lost, and the way home',
+    sheet: { columns: 3, kb: 900 },
+    steps: ({ side }) => {
+      const { GARAGE = '3', BY = side === 'hegemony' ? 'compact' : 'hegemony' } = process.env;
+      const WHOLE = BY === 'bloom' ? 'if (!s.baseFight.over && !sw.fell) for (const e of s.enemies) if (e.role === "bell" && e.alive) e.dmg.hull = e.dmg.hullMax; ' : ''; // (a raid is over before all of it is seen)
+      // Steps the fight till `until` (of `g`, the Garage's part, and `c`, one of its cars), you far off and nothing hurting you; then the camera `eye` from, and looking at, `at` ([x, y, z] of c, or a place).
+      const till = (until, pick, shot, eye, at = '[c.pose.x, c.pose.y + 4, c.pose.z]', first = '', fov = 50) => [{ call: `(() => { const sw = starwake, s = sw.sim, g = s.baseFight.garage; let c = null, n = 0; ${first}
+        for (; n < 4000; n++) { c = ${pick}; if (c && (${until})) break; s.player.flight.position.set(900, 520, 900); s.player.flight.velocity.set(0, 0, 0); ${WHOLE}sw.advance(0.1); }
+        if (n === 4000) return 'FAIL: never ${shot}: ' + g.cars.map((o) => o.at); const v = sw.gfx.camera, at = ${at}, e = ${eye};
+        v.position.set(at[0] + e[0], at[1] + e[1], at[2] + e[2]); v.up.set(0, 1, 0); v.lookAt(...at); v.fov = ${fov}; v.updateProjectionMatrix(); v.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
+      const SHOT = `g.cars.filter((o) => o.at === 'post' && o.ship.pivots[0].fired > s.time - 0.12)[0]`, view = (name) => [`[${BASE_VIEWS[name].eye.map((v, k) => v - BASE_VIEWS[name].look[k])}]`, `[${BASE_VIEWS[name].look}]`, '', BASE_VIEWS[name].fov];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, ...launchFromDock(8), { call: `starwake.attackBase('garage${GARAGE}', '${BY}', ${BY === 'bloom' ? `'raid'` : `'assault'`}) ? 'ok' : 'FAIL'` },
+        { call: `(() => { const sw = starwake; sw.loop.setPaused(true); sw.sim.invincible = true; sw.day.set(12); for (const id of ['screen', 'dock']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()` },
+        ...till(`g.gate > 6 && s.time > 11`, 'g.cars[0]', '1-gate', ...view('garagegate')),
+        ...till(`s.time > 22`, `g.cars.filter((o) => o.at === 'out')[0]`, '2-road', '[-50, 26, -60]'),
+        ...till('true', SHOT, '3-fires', '[45, 20, 45]'),
+        ...till('true', `g.cars.filter((o) => o.at === 'post' && o.ship.dmg.hull < o.ship.dmg.hullMax * 0.95)[0] ?? g.cars.filter((o) => o.at === 'post')[0]`, '4-post', '[-65, 45, -65]'),
+        ...till(`c.at === 'home'`, `(sw.mine ??= g.cars.find((o) => o.at === 'post'))`, '5-goes', '[60, 30, 45]', undefined, `(sw.mine ??= g.cars.find((o) => o.at === 'post')).ship.dmg.hull = sw.mine.ship.dmg.hullMax * 0.25;`),
+        ...till(`c.at === 'bay' && c.mend && c.mend.t > 1`, 'sw.mine', '6-bay', ...view('garage')),
+        ...till(`c.at === 'down' && s.time > (sw.fell ??= s.time) + 7`, `(sw.lost ??= g.cars.find((o) => o !== sw.mine && o.at === 'post'))`, '7-lost', '[50, 28, 50]', undefined, `const o = (sw.lost ??= g.cars.find((o) => o !== sw.mine && o.at === 'post')); s.projectiles.spawn({ pos: o.ship.flight.position.clone(), vel: o.ship.flight.velocity.clone().setScalar(0), damage: 1e6, owner: 'enemy', side: '${BY}', life: 0.2, radius: 3 });`),
+        ...till(`s.baseFight.over && c.at === 'home'`, `(s.enemies.forEach((e) => { if (!e.friendly) e.alive = false; }), g.cars.find((o) => o.at === 'home'))`, '8-home', '[-60, 32, 50]'),
+        ...till('g.settled', 'g.cars[0]', '9-parked', ...view('garage')),
+      ];
+    },
+  },
   cairngaragescreen: {
     describe: "the Garage on the base's screen among everything else (--gpu --sheet, --size 900x620 for a small window): not built, built, with vehicles of all kinds ready, hurt, broken and in store, one opened, one on sale told of, the Garage broken, and with no vehicle's place free",
     sheet: { columns: 3, kb: 1400 },
@@ -5880,7 +5907,7 @@ export const SCENARIOS = {
       const own = side === 'hegemony' ? 'hegemony' : 'compact', v = (id, level = 1, more = {}) => ({ id, make: own, level, ...more }), all = [v('tank', 2), v('shield', 1, { hull: 0.55 }), v('flaktank'), v('rack', 1, { broken: true }), v('arcgun', 3), v('siegegun')];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { call: `starwake.showBase('full') && 'ok'` },
-        { call: `(() => { starwake.garage(); starwake.progress.credits = 9000; const { base } = starwake.progress; ['hangar', 'power', 'workshop', 'radar', 'builders', 'gunnery', 'beacon', 'medical'].forEach((id, i) => { base.lots['l' + (i + 2)] = { id, level: 1 + (i % 3) }; }); return 'ok'; })()` },
+        { call: `(() => { starwake.progress.credits = 9000; const { base } = starwake.progress; ['hangar', 'power', 'workshop', 'radar', 'builders', 'gunnery', 'beacon', 'medical'].forEach((id, i) => { base.lots['l' + (i + 2)] = { id, level: 1 + (i % 3) }; }); return 'ok'; })()` },
         { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, tap('.bm-at[data-at="l10"]'), { wait: 100 }, { shot: 'none' },
         ...has("{ id: 'garage', level: 1 }"), { shot: 'built' }, ...has("{ id: 'garage', level: 2, bay: 2 }", all), { shot: 'all' }, tap('.bm-pick[data-go="veh0"]'), { wait: 100 }, { shot: 'opened' }, tap('.bm-pick[data-row="rack"]'), { wait: 100 }, { shot: 'sale' },
         ...has("{ id: 'garage', level: 3, bay: 3, broken: true }", all), { shot: 'broken' },

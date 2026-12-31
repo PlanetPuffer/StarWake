@@ -74,7 +74,7 @@ function rocketGeometry() {
   return g;
 }
 
-/** The two weapons' looks in `sim`'s battle under `scene`, through its `effects` (effects.js): `handle(ev)` for their events, `update(dt, time)` each frame. */
+/** The two weapons' looks in `sim`'s battle, or in an attack on your base whose Garage has them (sim/garagefight.js), under `scene`, through its `effects` (effects.js): `handle(ev)` for their events, `update(dt, time)` each frame. */
 export function createHeavyFire(scene, sim, effects) {
   const { at, index } = ladder(), arcs = new THREE.InstancedBufferGeometry(), per = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(LINKS * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
   arcs.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); // (three wants one so named; it is aAt)
@@ -99,6 +99,10 @@ export function createHeavyFire(scene, sim, effects) {
   for (let i = 0; i < ROCKETS; i++) rockets.setColorAt(i, NAVY.compact);
   scene.add(ladders, rockets);
   let next = 0, seen = 0, steam = 0;
+  /** Whose vehicles there are: two armies', or your Garage's by the navy that made them. */
+  const cars = sim.baseFight?.garage?.cars ?? [], ofGarage = Object.keys(NAVY).map((side) => ({ side, driven: { list: cars.filter((c) => c.make === side).map((c) => c.v) } }));
+  /** The navy in whose light the shot of ship `id`, on `side`, is seen: a Garage's is its maker's, whoever you fly for. */
+  const navyOf = (id, side) => { const by = sim.baseFight?.garage?.makeOf(id) ?? side; return by in NAVY ? by : 'hegemony'; };
 
   function link(a, b, side, size, horns) {
     const i = next++ % LINKS, c = NAVY[side];
@@ -115,14 +119,14 @@ export function createHeavyFire(scene, sim, effects) {
   }
   function flying(o) {
     if (o.kind !== 'missile' || !(o.skin > 0) || seen >= ROCKETS) return;
-    const n = seen++;
+    const n = seen++, by = navyOf(o.source, o.side);
     _d.copy(o.vel).normalize();
-    rockets.setMatrixAt(n, _m.compose(o.pos, _q.setFromUnitVectors(Z, _d), _s.set(SIZE, SIZE, SIZE * (LONG[o.side] ?? LONG.hegemony))));
-    rockets.setColorAt(n, _c.copy(NAVY[o.side] ?? NAVY.hegemony));
+    rockets.setMatrixAt(n, _m.compose(o.pos, _q.setFromUnitVectors(Z, _d), _s.set(SIZE, SIZE, SIZE * LONG[by])));
+    rockets.setColorAt(n, _c.copy(NAVY[by]));
     let was = null;
     for (const l of last) if (l.slot === o && l.serial === o.serial) was = l;
     if (!was) { was = last[0]; for (const l of last) if (!l.slot?.active || l.slot.serial !== l.serial) { was = l; break; } was.slot = o; was.serial = o.serial; was.left = 0; was.at.copy(o.pos); }
-    const tail = (RAILS.nose + RAILS.tail) * 0.5 * SIZE * (LONG[o.side] ?? LONG.hegemony);
+    const tail = (RAILS.nose + RAILS.tail) * 0.5 * SIZE * LONG[by];
     effects.flame(_p.copy(o.pos).addScaledVector(_d, -tail - 1.5), FIRE, 9, 0.05);
     const gone = was.at.distanceTo(o.pos);
     for (was.left += gone; was.left >= COLUMN.apart; was.left -= COLUMN.apart) effects.billow(_p.copy(o.pos).addScaledVector(_d, -tail - 4 - was.left), 0, 1.4, 0, COLUMN.wide, COLUMN.stands);
@@ -134,8 +138,8 @@ export function createHeavyFire(scene, sim, effects) {
     handle(ev) {
       if (ev.type === 'greatRocket') { cloud(ev.pos); effects.greatMuzzle(ev.pos, _d.copy(ev.dir).negate(), 8); }
       else if (ev.type === 'warArc' && ev.what === 'strikes') ev.links.forEach((l, i) => {
-        link(l.from, l.to, ev.side, i ? 0.62 : 1, i ? 0 : 1);
-        for (let k = 0; k < 6; k++) effects.arcSpark(l.to, NAVY[ev.side]);
+        link(l.from, l.to, navyOf(ev.id, ev.side), i ? 0.62 : 1, i ? 0 : 1);
+        for (let k = 0; k < 6; k++) effects.arcSpark(l.to, NAVY[navyOf(ev.id, ev.side)]);
       });
     },
     update(dt, time) {
@@ -147,7 +151,7 @@ export function createHeavyFire(scene, sim, effects) {
       steam += dt;
       const puffs = steam >= STEAMS;
       if (puffs) steam %= STEAMS;
-      for (const { side, driven: { list } } of sim.groundFight.armies) for (const { ship, kind, salvo, lit } of list) {
+      for (const { side, driven: { list } } of sim.groundFight?.armies ?? ofGarage) for (const { ship, kind, salvo, lit } of list) {
         if (!ship.alive) continue;
         if (kind === 'greatrockets' && puffs && salvo.mode === 'set') { // steam from under both tails as they fill
           pairAt(ship, SIZE, salvo.up, _a, _b);

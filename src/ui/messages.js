@@ -198,10 +198,18 @@ const turn = (rank, tone, head, under, more) => ({ key: head, rank, tone, head, 
  * `quiet`: never read out.
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
+/** Your Garage's vehicles in an attack, and what is said of them: `(which one, how many stand or how many quick repairs are left)`. */
+const VEHICLE_SAYS = Object.freeze({ tank: 'TANK', flaktank: 'FLAK TANK', siegegun: 'SIEGE GUN', rack: 'ROCKET RACK', shield: 'SHIELD CARRIER', greatrockets: 'GREAT ROCKETS', arcgun: 'ARC GUN' });
+const GARAGE_SAYS = Object.freeze({
+  out: (_, n) => ({ news: news('good', n > 1 ? 'YOUR VEHICLES ARE GOING OUT' : 'YOUR VEHICLE IS GOING OUT', { key: 'garage' }) }),
+  hurt: (kind) => ({ news: news('bad', `YOUR ${kind} HURT · GOING IN`, { key: 'garage hurt' }) }),
+  lost: (kind, n) => ({ news: news('bad', `YOUR ${kind} LOST · ${n > 0 ? `${n} LEFT` : 'NONE LEFT'}`, { key: 'garage lost' }) }),
+  quick: (_, n) => (n === 0 ? { news: news('bad', 'GARAGE: NO QUICK REPAIRS LEFT', { key: 'garage quick' }) } : null),
+});
 /** Who flies beside a dropship over your base, by role: one of them, and more. */
 const ESCORT_SAYS = Object.freeze({ gunboat: ['A GUNBOAT', 'GUNBOATS'], frigate: ['A MISSILE FRIGATE', 'MISSILE FRIGATES'], aegis: ['AN AEGIS', 'AEGISES'], tether: ['A TETHER', 'TETHERS'], strafer: ['A STRAFER', 'STRAFERS'], dart: ['A DART', 'DARTS'] });
 /** What a raid on your base is told as going for. */
-const RAID_FOR = Object.freeze({ tower: 'THE TOWER', gun: 'A GUN', building: 'A BUILDING', port: 'THE PORT' });
+const RAID_FOR = Object.freeze({ tower: 'THE TOWER', gun: 'A GUN', building: 'A BUILDING', port: 'THE PORT', vehicles: 'YOUR VEHICLES' });
 /** What a great walker's attack on a wingman is told as, and what of it is news to you. */
 const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', flak: 'FLAK', salvo: 'MISSILES', wheel: 'ALL ITS GUNS', sweep: 'ITS BEAM', curtain: 'ITS FIRE', rockets: 'ROCKETS', missiles: 'MISSILES', vents: 'ITS CORE' });
 const WALKER_SAYS = Object.freeze({
@@ -525,7 +533,7 @@ export const beaconText = ({ type }) => (type === 'tenderDocked' ? 'THE TENDER I
 const NTH = Object.freeze(['FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH']);
 
 /** How an attack on it that you skipped ended (`held`, see run.js), said in the sector after. */
-export const heldMessage = ({ by, broken }) => ({ news: news(broken ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${broken || 'NOTHING'} BROKEN`) });
+export const heldMessage = ({ by, broken, wrecks = 0 }) => ({ news: news(broken || wrecks ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${[(broken || !wrecks) && `${broken || 'NOTHING'} BROKEN`, wrecks && `${wrecks} ${wrecks === 1 ? 'VEHICLE' : 'VEHICLES'} LOST`].filter(Boolean).join(' · ')}`) });
 /** What its yard mended as the last sector was cleared, said in the one after. */
 export const yardMessage = (mended) => ({ news: news('good', `YOUR YARD MENDED ${thingName(mended)}`) });
 
@@ -1055,6 +1063,7 @@ export function messageFor(ev, sim) {
     case 'postRaid': return { news: news('bad', `RAIDERS GOING FOR THE ${outpost(ev.side)}`, { key: 'outpost' }) };
     case 'postHeld': return { news: news('good', `${outpost(ev.side)} HOLDS`, { key: 'outpost' }) };
     case 'postShield': return { news: news('good', 'SHIELD FULL') };
+    case 'garage': return GARAGE_SAYS[ev.what]?.(VEHICLE_SAYS[ev.kind], ev.left) ?? null;
     case 'gunsLay': return { news: news('good', 'YOUR GUNS FIRE AT WHAT YOU HIT') };
     case 'stalkerBail': return ev.first ? { news: news('bad', 'A STALKER GOT OUT · COMING DOWN') } : null;
     case 'stalkerCrouch': return ev.first ? { news: news('bad', "THEY'RE COMING OVER THE WALL") } : null;
