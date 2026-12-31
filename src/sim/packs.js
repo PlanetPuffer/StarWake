@@ -7,7 +7,7 @@ import { offWall } from '../gen/baseplan.js';
 import { shipGap } from './boss.js';
 import { openAt } from './basevehicles.js';
 import { DIGGER, createDiggers } from './digger.js';
-import { BULWARK, LOST, RACKS_OF, STERN, VOLLEY, createBulwarks, outOf } from './bulwark.js';
+import { BULWARK, LOST, RACKS_OF, VOLLEY, createBulwarks, outOf } from './bulwark.js';
 import { hypot2 } from './hypot.js';
 import { CLEAR, clearAt, createWays, noWay, onto } from './packway.js';
 import { TURN_ON } from './vehicles.js';
@@ -128,9 +128,9 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   }
 
   /** Whether what is left of bulwark `b` lies in the open, with room to go by on either side of it. */
-  function inOpen({ pack, yaw, ship }) {
-    const { x, z } = ship.flight.position, fx = -Math.sin(yaw), fz = -Math.cos(yaw), c = BULWARK.half + CLEAR.open;
-    return [1, -1].every((side) => [-STERN - CLEAR.open, -STERN, 0, BULWARK.nose + CLEAR.open].every((a) => free(pack, x + a * fx - side * c * fz, z + a * fz + side * c * fx)));
+  function inOpen({ pack, yaw, ship, body }) {
+    const { x, z } = ship.flight.position, fx = -Math.sin(yaw), fz = -Math.cos(yaw), c = body.half + CLEAR.open;
+    return [1, -1].every((side) => [-body.stern - CLEAR.open, -body.stern, 0, body.front + CLEAR.open].every((a) => free(pack, x + a * fx - side * c * fz, z + a * fz + side * c * fx)));
   }
   /** Soldier `b`, at `p`, going at `v` ({ x, z }): never into a bulwark's body, and off it, as far as the way it goes has room. */
   function keepsOff(b, p, v) {

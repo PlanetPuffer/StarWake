@@ -3,7 +3,6 @@
 // where there is room, and by it closely where there is none. The way is drawn tight to a few corners, and kept: a new one is looked for only once something has come into this one.
 import { offWall } from '../gen/baseplan.js';
 import { openAt } from './basevehicles.js';
-import { BULWARK, STERN } from './bulwark.js';
 import { hypot2 } from './hypot.js';
 
 /** Units: how far off a bulwark's body, or its wreck, a soldier's middle keeps: a body's width between them; within `from` of the wall, where the way in is no wider than it is, less; and the `last`, nearer than which none goes. */
@@ -61,7 +60,7 @@ function pop() {
 }
 
 /**
- * The ways of the soldiers on the base's ground, `garage` whether it has one; `solid`: the bodies there are to go round, whose `body` step() notes; `half`, `wall`: how far a soldier's middle keeps
+ * The ways of the soldiers on the base's ground, `garage` whether it has one; `solid`: the bodies there are to go round, each of its own size (`half` as wide, `front` and `stern` before and behind its middle), whose `body` step() notes; `half`, `wall`: how far a soldier's middle keeps
  * off a building and off the wall; `free(pack, x, z)`: whether one may be there, bodies aside; `whole(pack)`: the section of wall that is still in its way.
  */
 export function createWays({ garage, solid, half, wall, free, whole }) {
@@ -79,17 +78,17 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
   function offAll(x, z, now = false) {
     let least = CLEAR.open;
     for (let i = 0; i < bodies.length; i++) {
-      const o = bodies[i].body, nose = now ? BULWARK.nose : o.nose, dx = x - o.x, dz = z - o.z, on = dx * o.fx + dz * o.fz, by = Math.abs(dz * o.fx - dx * o.fz) - BULWARK.half;
-      const a = on > nose ? on - nose : on < -STERN ? -STERN - on : 0;
+      const o = bodies[i].body, nose = now ? o.front : o.nose, dx = x - o.x, dz = z - o.z, on = dx * o.fx + dz * o.fz, by = Math.abs(dz * o.fx - dx * o.fz) - o.half;
+      const a = on > nose ? on - nose : on < -o.stern ? -o.stern - on : 0;
       if (a < least && by < least) least = Math.min(least, hypot2(a, by > 0 ? by : 0));
     }
     return least;
   }
   /** How far (x, z) is from body `o`, and the way off it, into `out`: `far`, `nx`, `nz`; `near`: how far as it stands now, one still coming down not yet. Before one that walks that is to the side he goes to, at (`vx`, `vz`), if he does. */
   function offOne({ body: o }, x, z, out, vx = 0, vz = 0) {
-    const dx = x - o.x, dz = z - o.z, on = dx * o.fx + dz * o.fz, across = dz * o.fx - dx * o.fz, a = on > o.nose ? on - o.nose : on < -STERN ? on + STERN : 0, c = across - Math.max(-BULWARK.half, Math.min(BULWARK.half, across));
-    const far = (out.far = hypot2(a, c)), before = o.nose > BULWARK.nose && on > BULWARK.nose, goes = vz * o.fx - vx * o.fz, side = (before && Math.abs(goes) > 1 ? goes : across) < 0 ? -1 : 1;
-    out.near = o.comes ? CLEAR.last : before ? hypot2(on - BULWARK.nose, c) : far;
+    const dx = x - o.x, dz = z - o.z, on = dx * o.fx + dz * o.fz, across = dz * o.fx - dx * o.fz, a = on > o.nose ? on - o.nose : on < -o.stern ? on + o.stern : 0, c = across - Math.max(-o.half, Math.min(o.half, across));
+    const far = (out.far = hypot2(a, c)), before = o.nose > o.front && on > o.front, goes = vz * o.fx - vx * o.fz, side = (before && Math.abs(goes) > 1 ? goes : across) < 0 ? -1 : 1;
+    out.near = o.comes ? CLEAR.last : before ? hypot2(on - o.front, c) : far;
     const ka = before || far < 1e-6 ? 0 : a / far, kc = before || far < 1e-6 ? side : c / far;
     out.nx = ka * o.fx - kc * o.fz; out.nz = ka * o.fz + kc * o.fx;
     return out;
@@ -97,7 +96,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
   const _s = { x: 0, z: 0, short: false };
   /** Off body `o` from `q`, by its side `side` (0: over its stern), into `_s`. */
   function edge({ body: o }, q, side, clear) {
-    const dx = q.x - o.x, dz = q.z - o.z, on = dx * o.fx + dz * o.fz, across = dz * o.fx - dx * o.fz, a = side ? on : -STERN - clear, c = side ? side * (BULWARK.half + clear) : across;
+    const dx = q.x - o.x, dz = q.z - o.z, on = dx * o.fx + dz * o.fz, across = dz * o.fx - dx * o.fz, a = side ? on : -o.stern - clear, c = side ? side * (o.half + clear) : across;
     _s.x = o.x + a * o.fx - c * o.fz; _s.z = o.z + a * o.fz + c * o.fx;
     return _s;
   }
@@ -110,7 +109,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
     return _s;
   }
   /** How much (x, z) wants of the room its way keeps to every body that stands, 0: nothing. */
-  const wants = (x, z) => solid.reduce((most, o) => (o.body.nose > BULWARK.nose ? most : Math.max(most, clearAt(x, z) - offOne(o, x, z, _off).far)), 0);
+  const wants = (x, z) => solid.reduce((most, o) => (o.body.nose > o.body.front ? most : Math.max(most, clearAt(x, z) - offOne(o, x, z, _off).far)), 0);
   /** The place `q` of one of `pack`, who is at `p`, off every body. Where that is more than a step off its edge, or something stands there, he waits where he is, out of its way, till his own place is free again; from farther away he makes for the side of it that is nearest to him. */
   function beside(pack, q, p) {
     for (let i = 0; i < solid.length; i++) {
@@ -118,8 +117,8 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
       if (offOne(o, q.x, q.z, _off).far >= clear) continue;
       let { x, z, short } = exit(pack, o, q.x, q.z, clear);
       if (!short || !fits(pack, x, z)) {
-        if (short && o.body.nose === BULWARK.nose && fits(pack, q.x, q.z)) continue; // (a passage no wider than that)
-        if ((o.body.nose > BULWARK.nose || hypot2(q.x - p.x, q.z - p.z) < WAIT) && fits(pack, exit(pack, o, p.x, p.z, clearAt(p.x, p.z)).x, _s.z)) { x = _s.x; z = _s.z; } else {
+        if (short && o.body.nose === o.body.front && fits(pack, q.x, q.z)) continue; // (a passage no wider than that)
+        if ((o.body.nose > o.body.front || hypot2(q.x - p.x, q.z - p.z) < WAIT) && fits(pack, exit(pack, o, p.x, p.z, clearAt(p.x, p.z)).x, _s.z)) { x = _s.x; z = _s.z; } else {
           let least = Infinity;
           x = p.x; z = p.z; // (no side of it is free: he waits)
           for (let side = -1; side <= 1; side++) {
@@ -286,7 +285,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
         body.turn = dt > 0 ? (body.fx * fz - body.fz * fx) / dt : 0; body.fx = fx; body.fz = fz;
         const goes = ship.alive && climbs === 0 ? v.x * body.fx + v.z * body.fz : 0;
-        body.nose = BULWARK.nose + (goes > STANDS ? COMING * goes : 0);
+        body.nose = body.front + (goes > STANDS ? COMING * goes : 0);
       }
     },
     /** Where the soldier of `pack` whose way is `way` goes next, from `p` to its place `q`, into `out`: `x`, `z`; returns how far it has still to go. */
