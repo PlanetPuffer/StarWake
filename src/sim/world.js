@@ -172,6 +172,7 @@ import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital
 import { sectionDrift } from './capitalbreak.js';
 import { createCruisers } from './cruiser.js';
 import { createWaveCruiser, leadsLast } from './cruiserwave.js';
+import { createRogueCruisers } from './roguecruiser.js';
 import { createRivalSat, lighter, satelliteStand } from './rivalsat.js';
 import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { createSatBelow } from './satbelow.js';
@@ -296,6 +297,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
+  'sheath', // the rogues' cruiser (roguecruiser.js), by `what`: it 'comes', its skin is 'home', it 'launch'es, a fin's 'jet' lights
   'cruiserIn', 'lampTurns', 'crescentIn', 'crescentLeaves', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
   'starwakeNext', 'starwakeOver', 'starwakeAboard', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeJump', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
@@ -382,6 +384,7 @@ export const POINTS = Object.freeze({
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
   crawlerrack: 0, crawlergun: 0, // a command crawler's (warcrawler.js), which pay nothing
   lampgun: 150, breech: 500, recoilram: 250, keellens: 0, satdish: 0, satheart: 0, linewinch: 150, sterngate: 150, hornpeak: 50, sterndrive: 50, // a cruiser's (see cruiser.js, crescent.js)
+  sheathfin: 50, sheathgun: 40, sheathpoint: 40, sheathpeak: 30, sheathengine: 40, // …the rogues' (roguecruiser.js)
   coupling: 0, forge: 0, // its finisher's: the finishing bonus pays for them (see finisher.js)
   root: 0, // a Hive-ark sac's, bared: its sac paid
   wingman: 150, // a wingman the Bloom has fused (see fuseHost), paid as the fighter it now is: a strafer's; yours pays nothing
@@ -1504,7 +1507,7 @@ export function createSim({
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
     satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
     rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
-    waveCruiser: null,  // …itself from its jump in, a wreck once it has come apart: the Crescent, or a navy's (see cruiserwave.js), one of `cruisers` too
+    waveCruiser: null,  // …itself from its jump in, a wreck once it has come apart: the Crescent, a navy's (see cruiserwave.js) or the rogues' (roguecruiser.js), one of `cruisers` too
     crescent: null,     // the Bloom's cruiser (see crescent.js), from its jump in, a wreck once it has come apart
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     finisher: null,     // a capital's finisher once open, a raid's or a fleet battle's (see finisher.js)
@@ -1963,6 +1966,8 @@ export function createSim({
     showSatellite(design, stand) { rivalSat = standRivalSat(RIVAL_SAT_PLANS[design], stand); },
     /** Debug: navy's cruiser `design` jumps in likewise (see callCruiser). */
     callCruiser: (design, from) => callCruiser(design, from),
+    /** Debug: the rogues' cruiser comes to you from out of your sight (see roguecruiser.js), or null. */
+    callRogueCruiser: () => (terrain || !player.alive ? null : rogueCruisers.stand({ palette: pickSidePalette(createRng(seed).fork('rogue cruiser paint'), 'rogue', 'gunboat') })),
     /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, anywhere in space and whenever, past WAKE_CAP. */
     wakeWreck(ship) {
       forced = true;
@@ -5178,6 +5183,12 @@ export function createSim({
   /** Navy's cruiser `design` jumps in from the way of `from`, of wave `wave`: null with a cruiser or a battle here, or on a surface. */
   const callCruiser = (design, from, wave = null, more = {}) => (terrain ? null : waveCruisers.stand(design, from, { ...more, wave, palette: { ...CAPITAL_PLANS[battleDesign(CRUISER_PLANS[design].side)].partColors, ...RAIDER_FINISH } })); // its capital's paint, as in a battle
 
+  /** The rogues' cruiser (see roguecruiser.js), and what it needs of the world. */
+  const rogueCruisers = createRogueCruisers({
+    sim, seed, emit, bodies: inTheirWay, wreck: deadShip, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, defeat: (design) => defeat(design), sees: (c) => visible(sim, c),
+    blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
+  });
+
   /** `e`, borne or woken by the Crescent: over your base it is one of the attack's raiders, and fires as they do (baseraiders.js). */
   function ofLaden(e) {
     if (sim.crescent.laden) e.ai.power = RAIDER_FIRE * sim.difficulty.damage;
@@ -6356,6 +6367,7 @@ export function createSim({
     if (cap === sim.crescent) return void crescents.partDown(cap, part, by);
     if (cap.flagship) return void cruisers.partDown(cap, part, by);
     if (cap.sat) return void rivalSat.partDown(cap, part, by);
+    if (cap.rogue) return void rogueCruisers.partDown(cap, part, by);
     if (cap.leads) return void waveCruisers.partDown(cap, part, by);
     if (!cap.alive) return; // broken up: its parts went down with it
     cap.drive = driveOf(cap);
@@ -6992,7 +7004,7 @@ export function createSim({
     }
     REVEALS[ship.role]?.(ship, by);
     if (ship === sim.waveCruiser) {
-      if (r.destroyed) (ship === sim.crescent ? crescents : waveCruisers).down(ship, by);
+      if (r.destroyed) (ship === sim.crescent ? crescents : ship.rogue ? rogueCruisers : waveCruisers).down(ship, by);
     } else if (r.destroyed && ship === lastWatch?.foe) { // he does not die of it
       ship.dmg.hull = 1;
       lastWatch.beaten();
@@ -13949,6 +13961,7 @@ export function createSim({
     floats?.step(sim.time, dt);
     crescents.step(dt);
     waveCruisers.step(dt);
+    rogueCruisers.step(dt);
     rivalSat?.step(dt);
     sim.satBelow?.step(dt);
     stepCapitals(dt);

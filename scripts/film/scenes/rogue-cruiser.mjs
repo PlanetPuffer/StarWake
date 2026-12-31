@@ -1,11 +1,11 @@
 // The rogues' cruiser's finished model, before any sim of it: how it flies and everything it fires (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md).
-// Its flying is docs/mockups/rogue-cruiser/flight.js itself, round your own ship; its shots are drawn here, aimed at where you really are, so a
+// Its flying is the game's own (src/sim/roguecruiserflight.js), round your own ship; its shots are drawn here, aimed at where you really are, so a
 // miss is a miss (`missed` throws if the way out you fly does not take you out).
 //
 //   npm run film -- rogue-cruiser <out> [--stills] [--sound] [--mb 12]
 import * as THREE from 'three';
 import { GUNS, createFlown } from '../../../docs/mockups/rogue-cruiser/flown.js';
-import { charge, createFlight, kick, leave, lose, stepFlight } from '../../../docs/mockups/rogue-cruiser/flight.js';
+import { charge, createFlight, kick, leave, lose, stepFlight } from '../../../src/sim/roguecruiserflight.js';
 import { burst, put } from '../../../docs/mockups/starwake-boss/fx.js';
 import { createHearing } from '../../../src/audio/hearing.js';
 import { cam, f, ride, sector, sim, sw, v } from '../kit.js';

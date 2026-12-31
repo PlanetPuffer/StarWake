@@ -15,6 +15,8 @@ export const PROW = Object.freeze({ tip: -55, foot: -33, in: 10, hinge: -46.4, p
 export const HOLDS = (8 * Math.PI) / 180;
 /** A gun's barrels swing this far off straight ahead and no further (radians): past it she does not fire that gun. */
 export const SWINGS = 0.85;
+/** Broken, she comes apart in three: her skin, her neck and her stern. Where those part, along her as she lies shut, in the world's units. */
+export const BREAKS = Object.freeze([-60, 60]);
 /** The charge's two beams meet this far ahead of her middle (360 in the world). */
 export const MEETS = 120;
 
