@@ -18,7 +18,7 @@ export function createProjectiles(max = 400) {
     near: 0,      // a striker's shot (bloomflyers.js) goes off within this of whoever it passes, where it passes them nearest (0: it must strike)
     feeds: -1,    // the shutter (its id) this shot of its own side's is fired into, to load it…
     fill: 0,      // …by this share (bloomflyers.js)
-    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun), arc (Arc caster), ricochet (Ricochet gun), barb (a barbshell's), thorn (the Crescent's), acidbolt or acidslug (a Grafter's stolen guns')
+    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun), arc (Arc caster), ricochet (Ricochet gun), barb (a barbshell's), thorn (the Crescent's), rowthorn and rogueacid (the rogues' cruiser's), acidbolt or acidslug (a Grafter's stolen guns')
     pierce: 1,    // ships it may still hit before it stops
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     source: -1,   // the id of the ship that fired it (an enemy's, so a wingman knows its attacker); -1: none
@@ -27,6 +27,7 @@ export function createProjectiles(max = 400) {
     // Your scatter pellet's (see guns.js taperAt): `damage` follows how far it has `flown`, from `full` at `muzzle`
     // speed. null: flat damage.
     taper: null, full: 0, muzzle: 0, flown: 0,
+    pull: null, // what bends its way: a speed gained each second (a Vector3); null: nothing
     fall: 0, // how hard it falls (units a second, each second); 0: it flies straight
     // A Needle dart's homing (see steer): the ship it curves toward (by `targetId`, so a recycled ship is never
     // chased), `turn` radians a second at most, while it lies within `seek` radians of its heading. null: none.
@@ -83,7 +84,7 @@ export function createProjectiles(max = 400) {
     max,
     activeCount: 0,
     strikes,
-    spawn({ pos, vel, damage, owner, life, radius, clings = 0, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, near = 0, feeds = -1, fill = 0, clearOf = null, taper = null, muzzle = 0, twin = -1, fall = 0, falls = false, star = false, bundle = null, violet = false }) {
+    spawn({ pos, vel, damage, owner, life, radius, clings = 0, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, near = 0, feeds = -1, fill = 0, clearOf = null, pull = null, taper = null, muzzle = 0, twin = -1, fall = 0, falls = false, star = false, bundle = null, violet = false }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -95,6 +96,7 @@ export function createProjectiles(max = 400) {
       s.full = damage;
       s.muzzle = muzzle;
       s.fall = fall;
+      s.pull = pull;
       s.flown = 0;
       s.damage = taper ? damage * taperAt(taper, 0) : damage;
       s.owner = owner;
@@ -170,6 +172,10 @@ export function createProjectiles(max = 400) {
         }
         s.prev.copy(s.pos);
         s.pos.addScaledVector(s.vel, dt);
+        if (s.pull) {
+          s.pos.addScaledVector(s.pull, (dt * dt) / 2);
+          s.vel.addScaledVector(s.pull, dt);
+        }
         if (s.fall > 0) { // a shot over the ground between (see baseguns.js fallTo)
           s.pos.y -= (s.fall * dt * dt) / 2;
           s.vel.y -= s.fall * dt;

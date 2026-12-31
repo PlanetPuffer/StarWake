@@ -117,6 +117,7 @@ function walkOn(mesh) {
 }
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
+const ACID_SHOWN = 0.2; // s between two splashes of the rogues' cruiser's acid on you
 const HOT = 0.8, COOLING = 1.8, WHIRLS = 0.5; // a vehicle's muzzle, and s it takes to cool; a flak tank's barrels go round till this long after a shot
 const JELLY_SWELL = 0.4;  // a jelly's bell swells this much wider before it bursts
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
@@ -793,6 +794,15 @@ export function* buildActors(sim, root, shade = null, bake = null) {
     return true;
   }
 
+  let splashed = -Infinity;
+  /** Its acid hits you far oftener than the eye can bear: a splash and your shield's flash, ACID_SHOWN apart at least. */
+  function acidOnYou(ev, entry) {
+    if (sim.time - splashed < ACID_SHOWN - 1e-6) return;
+    splashed = sim.time;
+    effects.acidSplash(ev.pos);
+    if (ev.shield && !ev.plate && entry) effects.shieldFlash(entry.mesh, entry.ship.plan.radius, toLocal(entry.ship.flight, ev.pos));
+  }
+
   function handle(ev, quality) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
@@ -935,6 +945,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
         }
         if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect, sim.asteroids.some((a) => a.satellite === null && a.pos.distanceTo(ev.pos) < a.radius + ROCK_NEAR) ? sim.plan.material : null); // a rock's own stone, or the dust of a ground, a wreck or a hull
+        else if (ev.shot === 'rogueacid' && ev.targetId === sim.player.id) acidOnYou(ev, entry);
         else if (ev.shield && entry?.ship.lander) effects.sparks(landerShields.struck(entry.ship, ev.pos, sim.time), true, ev.effect); // on the shell round it, not on its hull
         else if (ev.shield && entry && !entry.ship.hidden && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.plan.radius, toLocal(entry.ship.flight, ev.pos));
