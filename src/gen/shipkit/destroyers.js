@@ -4,7 +4,6 @@
 //   Hegemony: `gun` (open: the muzzle apart; heat: the rails, breech first), `plate-r1` to `-l3`, `engine-r`, `engine-l`, `missile` and `charge` (open: on its way out; spent: gone).
 //   Compact: `dish` (open: the fan stands up; heat: its bars and its eye), `hatch-1` to `-4` (a pair each) and `great` (open: the lids, then the heads; spent), `rack-r`, `rack-l` (three drones each), `engine-r`, `engine-l`.
 import { armour, face, torn } from '../warships/fittings.js';
-import { burns } from '../warships/crescentkit.js';
 import { DRONE_POD, DRONE_UNIT } from '../warships/swarm.js';
 
 export const UNIT = 5;
@@ -12,8 +11,19 @@ const SIDES = [1, -1], END = ['r', 'l'];
 const HEGEMONY = Object.freeze({ body: 0x6d747d, accent: 0xf07818, patch: 0x51575f, dark: 0x26292e, metal: 0x80868d, soot: 0x07080a, glass: 0x0a1118, fire: 0xff8a2c, lamp: 0xff9a2a, vein: 0xffc070, mark: 0x5a2414 });
 const COMPACT = Object.freeze({ body: 0xe2dbc8, accent: 0x2d7fd6, patch: 0xb9b3a1, dark: 0x343a44, metal: 0x8b929b, soot: 0x07080a, glass: 0x0a1118, fire: 0x9fd8ff, lamp: 0x58c8ff, vein: 0xdcecff, iron: 0xa9b1bb, keen: 0x858e9a });
 
-const box = (k, size, at, paint, o = {}) => k.box(size, at, { paint, both: false, ...o });
-const pair = (k, size, at, paint, o = {}) => k.box(size, at, { paint, both: true, ...o });
+/** A box: a stout one with its corners cut (forty triangles), a thin one, or one with `cut` 0, with six flat faces (twelve). */
+function box(k, size, at, paint, { both = false, cut = Math.min(...size) < 0.5 ? 0 : undefined, ...o } = {}) {
+  if ((cut === 0 || !k.fine) && !Object.keys(o).length) return brick(k, size, at, paint, both);
+  return k.box(size, at, { paint, both, cut, ...(cut === 0 ? { section: SQUARE } : {}), ...o });
+}
+const SQUARE = [[0, 1], [1, 1], [1, -1], [0, -1]];
+function brick(k, [w, h, l], [x, y, z], paint, both) {
+  const ring = (q) => [[-1, 1], [1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [x + (a * w) / 2, y + (b * h) / 2, q]);
+  k.drape([ring(z - l / 2), ring(z + l / 2)], { paint, both, ends: [paint, paint] });
+}
+/** A strip laid on a face, its [x, z] corners `at` and its top at `y`, its open underside let into the face. */
+const strip = (k, at, y, paint = 'accent') => { const ring = (q) => [...at, at[0]].map(([x, z]) => [x, q, z]); k.drape([ring(y - 0.11), ring(y)], { paint, ends: [null, paint] }); };
+const pair = (k, size, at, paint, o = {}) => box(k, size, at, paint, { both: true, ...o });
 /** `draw` stood on end at [x, y, z]: what is drawn towards +z points up. */
 const upright = (k, [x, y, z], draw) => k.turned(([a, b, c]) => [x + a, y + c, z - b], draw);
 /** `draw` on the right side (`s` 1) or as its mirror image on the left (-1); nothing in it is drawn on both sides. */
@@ -22,6 +32,8 @@ const sided = (k, s, draw) => (s > 0 ? draw() : k.mirrored(draw));
 const lean = (k, a, y0, draw) => k.turned(([x, y, z]) => [x, y, z - a * (y - y0)], draw);
 /** `draw` turned `a` about the upright through `at` (what lies aft goes to the right for a > 0) and stood there. */
 const swung = (k, at, a, draw) => { const [c, s] = [Math.cos(a), Math.sin(a)]; k.turned(([x, y, z]) => [at[0] + x * c + z * s, at[1] + y, at[2] - x * s + z * c], draw); };
+/** What is torn off short on the near drawing; from afar the black hole says it. */
+const split = (k, f, o) => k.detail(() => torn(k, f, o));
 /** A hull of the square section, its ends dark. */
 const slab = (k, rows, o = {}) => k.hull(rows, { section: 'block', ends: ['dark', 'dark'], ...o });
 /** One storey of a tower, from `y0` to `y1` and `z0` to `z1`, `w` across its half, its front raked back by `rake` and its corners cut. */
@@ -32,6 +44,11 @@ function storey(k, x, [y0, y1], [z0, z1], w, { rake = 0.3, paint = 'body', cut =
 }
 /** A band of lit panes round a storey's front and both its sides, `y` up, the front's `n` panes at `z`, the sides' from there aft. */
 function panes(k, x, y, z, w, n, back, tall = 0.17) {
+  if (!k.fine) { // from afar one band
+    box(k, [w * 1.62, tall * 0.8, 0.06], [x, y, z], 'vein');
+    for (const s of SIDES) box(k, [0.06, tall * 0.75, back * 0.4], [x + s * w, y, z + 0.32 + back * 0.2], 'vein');
+    return;
+  }
   const step = (w * 1.62) / n;
   for (let i = 0; i < n; i++) box(k, [step * 0.72, tall, 0.06], [x + (i - (n - 1) / 2) * step, y, z], 'vein', { cut: 0 });
   for (const s of SIDES) for (let i = 0; i < back; i++) box(k, [0.06, tall, 0.26], [x + s * w, y, z + 0.52 + i * 0.4], 'vein', { cut: 0 });
@@ -88,7 +105,7 @@ function jaw(k) {
   k.plate(j, [TIP - 0.42, TIP - 0.06], [-0.9, 3.9], { rise: 0.1, paint: 'accent' });
   box(k, [0.94, 1.5, 0.16], [x, y - 0.03, TIP - 0.78], 'body', { cut: 0.06 });
   for (const [a, b] of [[0.04, 0.9], [1.62, 2.44]]) { k.plate(j, [TIP + a, TIP + b], [1.06, 2.94], { rise: 0.12 }); k.plate(j, [TIP + a, TIP + b], [-0.86, 0.94], { rise: 0.1 }); }
-  for (let i = 0; i < 3; i++) k.plate(j, [TIP + 1.0 + i * 0.2, TIP + 1.1 + i * 0.2], [1.14, 1.86], { rise: 0.06, paint: 'soot' });
+  k.detail(() => { for (let i = 0; i < 3; i++) k.plate(j, [TIP + 1.0 + i * 0.2, TIP + 1.1 + i * 0.2], [1.14, 1.86], { rise: 0.06, paint: 'soot' }); });
   for (const z of [0.2, 1.0, 1.8]) box(k, [0.12, 1.7, 0.34], [x - 0.8, y, TIP + z], 'lamp', { cut: 0 });
   // The bars it rides out on, inside the cradle's while it is shut.
   for (const z of [1.0, 2.6]) box(k, [1.14, 0.3, 0.4], [0.62, y - 0.84, TIP + z], 'metal', { cut: 0 });
@@ -103,7 +120,7 @@ function muzzle(k, rig) {
   box(k, [2.4, 0.3, 0.6], [0, y + 0.84, TIP + 2.6], 'metal', { cut: 0.07 });
   for (const s of SIDES) rig.act('gun', { how: 'slide', way: [s * APART, 0, 0] }, () => sided(k, s, () => jaw(k)));
   rig.act('gun', { when: 'gone' }, () => {
-    for (const s of SIDES) torn(k, face([s * 0.9, y, TIP + 1.5], [0, 0, -s], [0, 1, 0]), { L: 3, H: 1.2, D: 0.1, salt: 4 + s });
+    for (const s of SIDES) split(k, face([s * 0.9, y, TIP + 1.5], [0, 0, -s], [0, 1, 0]), { L: 3, H: 1.2, D: 0.1, salt: 4 + s });
     for (const s of SIDES) box(k, [0.5, 0.5, 1.1], [s * 0.86, y - 0.3 * s, TIP - 0.2], 'soot', { cut: 0, rot: [0.2 * s, s * 0.4, 0] });
   });
   // The square frame behind the blocks, fixed to the gun, that they slide against.
@@ -137,13 +154,13 @@ function scales(k, rig, { x, y, high, long, rake, from }) {
       const my = y + q * high * 0.2, mz = z - q * rake * 0.2;
       box(k, [x - from + 0.5, 0.42, 0.5], [(x + from) / 2 - 0.2, my, mz], 'metal', { cut: 0 });
       box(k, [0.2, 0.8, 0.86], [from + 0.12, my, mz], 'dark', { cut: 0 });
-      rig.act(name, { when: 'gone' }, () => { box(k, [0.5, 0.2, 0.3], [x + 0.22, my + 0.1, mz - 0.1], 'soot', { cut: 0, rot: [0, q * 0.5, 0.5] }); box(k, [0.4, 0.14, 0.2], [x + 0.2, my - 0.14, mz + 0.14], 'patch', { cut: 0, rot: [0, -0.4, -0.6 * q] }); });
+      rig.act(name, { when: 'gone' }, () => k.detail(() => { box(k, [0.5, 0.2, 0.3], [x + 0.22, my + 0.1, mz - 0.1], 'soot', { cut: 0, rot: [0, q * 0.5, 0.5] }); box(k, [0.4, 0.14, 0.2], [x + 0.2, my - 0.14, mz + 0.14], 'patch', { cut: 0, rot: [0, -0.4, -0.6 * q] }); }));
     }
     rig.act(name, {}, () => swung(k, [x, y, z], 0.24, () => {
       const one = (o, t, paint, bevel) => k.fin(cut(o), t, [0, 0, 0], 0, { paint, cut: bevel, both: false });
       one(0, 0.34, 'accent', 0.1);
       one(0.2, 0.5, 'body', 0.08);
-      for (const q of SIDES) box(k, [0.66, 0.42, 0.42], [0, q * high * 0.2, -q * rake * 0.2], 'patch', { cut: 0 });
+      k.detail(() => { for (const q of SIDES) box(k, [0.66, 0.42, 0.42], [0, q * high * 0.2, -q * rake * 0.2], 'patch', { cut: 0 }); });
     }));
   }));
 }
@@ -189,7 +206,7 @@ function radiator(k, rig, x, y, z) {
 /** What a ship's engine at [x, y, z] leaves when it is out, `w` by `h` its half: a black hole, its shell's edge split outward. */
 function burnt(k, [x, y, z], w, h, salt) {
   k.drum([x, y], [[z - 0.5, w, h, 'dark'], [z, w * 0.96, h * 0.96, 'dark'], [z, w * 0.8, h * 0.8, 'soot'], [z - 0.4, w * 0.7, h * 0.7, 'soot'], [z - 0.4, 0.02, 0.02, 'soot']], { ring: 'square', both: false });
-  torn(k, face([x, y, z - 0.35], [1, 0, 0], [0, 1, 0]), { L: w * 1.7, H: h * 1.7, D: 0.3, salt });
+  split(k, face([x, y, z - 0.35], [1, 0, 0], [0, 1, 0]), { L: w * 1.7, H: h * 1.7, D: 0.3, salt });
 }
 
 /** The Hegemony's: the gun laid high along its back, bare for a third of the ship ahead of it, its blunt muzzle in two blocks; two armoured shoulders lean ahead over it; the one missile lies in a cradle under the barrel; three blast plates cover either side of the waist; the charges come down a chute between the engines. */
@@ -229,7 +246,7 @@ function* hegemony(k, rig) {
   k.move([2.5, 0.03, 9.3], () => ({}), () => {
     k.drum([2.5, 0.03], [[8.9, 1.22, 1.5, 'body'], [9.9, 1.22, 1.5, 'body'], [10.15, 1.12, 1.4, 'dark'], [10.15, 0.98, 1.26, 'soot'], [9.3, 0.98, 1.26, 'soot'], [9.3, 0.02, 0.02, 'soot']], { ring: 'square', both: true });
     pair(k, [2.1, 0.16, 0.9], [2.5, 0.03, 9.7], 'dark', { cut: 0 });
-    for (const yy of [0.62, -0.56]) k.bell([2.5, yy, 10.1], 0.9, 0.52, { still: true, both: true, ring: 'square' });
+    for (const yy of [0.62, -0.56]) k.detail(() => k.bell([2.5, yy, 10.1], 0.9, 0.52, { still: true, both: true, ring: 'square' }));
   }, { name: 'engine' });
   for (const s of SIDES) rig.act(`engine-${END[s > 0 ? 0 : 1]}`, { when: 'gone' }, () => sided(k, s, () => burnt(k, [2.5, 0.03, 9.45], 1.22, 1.5, 20)));
   box(k, [3.0, 1.4, 4.0], [0, -0.95, 6.9], 'patch', { cut: 0.2 });
@@ -248,12 +265,13 @@ const DRONE = DRONE_UNIT / UNIT; // a drone at the size it has in the game
 /** A drone of the Swarm's as it hangs in its cell, nose +x, its middle at the drawing's 0: only what can be seen of it there, its gun, its breech's front and its four engines' mouths (under 400 triangles of the whole one's 1,100). */
 function racked(k) {
   const d = DRONE, { x, y, r } = DRONE_POD;
+  if (!k.fine) return k.place([0, 0, 0], d, () => box(k, [y * 1.8, y * 1.8, 0.9], [0, 0, 0], 'iron', { cut: 0 }));
   k.turned(([a, b, c]) => [-c * d, b * d, a * d], () => {
     k.drum([0, 0], [[-3.2, 0.02, 0.02, 'metal'], [-3.2, 0.32, 0.32, 'metal'], [-2.7, 0.32, 0.32, 'metal'], [-2.66, 0.16, 0.16, 'metal'], [-1.96, 0.18, 0.18, 'dark'], [-1.88, 0.33, 0.33, 'dark'], [-0.8, 0.38, 0.38, 'dark']], { seg: 6, both: false });
     k.hull([[-1.05, 0.34, 0.34, 0.34], [-0.62, 0.6, 0.56, 0.6], [0.1, 0.66, 0.6, 0.64]], { section: 'block', paint: 'iron', ends: ['dark', null] });
     for (const a of SIDES) for (const b of SIDES) {
       k.rod([a * 0.4, b * 0.36, 0], [a * x * 0.93, b * y * 0.92, 0.1], 0.18, { seg: 4, paint: 'metal', ends: false });
-      k.drum([a * x, b * y], [[-0.55, 0.02, 0.02, 'soot'], [-0.8, r * 0.7, r * 0.7, 'metal'], [-0.84, 0.28, 0.28, 'iron'], [-0.42, 0.42, 0.42, 'iron'], [0.3, 0.4, 0.4, 'keen']], { ring: 'square', both: false });
+      k.drum([a * x, b * y], [[-0.7, 0.02, 0.02, 'soot'], [-0.84, 0.3, 0.3, 'iron'], [-0.42, 0.42, 0.42, 'iron'], [0.3, 0.4, 0.4, 'keen']], { ring: 'square', both: false });
     }
   });
 }
@@ -264,11 +282,11 @@ function racks(k, rig) {
   for (const s of SIDES) sided(k, s, () => {
     const name = `rack-${END[s > 0 ? 0 : 1]}`;
     swung(k, [rackAt(mid) - 0.12, RACK_Y, mid], turn, () => {
-      for (const q of SIDES) box(k, [0.18, 0.56, 0.4], [0.72, q * 0.72, q * (long / 2 - 0.3)], 'patch', { cut: 0 });
-      box(k, [1.2, 0.24, long], [0.29, -1.02, 0], 'patch', { cut: 0.07 });
+      box(k, [0.18, 0.56, 0.4], [0.72, -0.72, 0.3 - long / 2], 'patch');
+      box(k, [1.2, 0.24, long], [0.29, -1.02, 0], 'patch');
       box(k, [0.16, 1.9, long - 0.2], [0, 0, 0], 'dark', { cut: 0 });
-      rig.act(name, {}, () => { box(k, [1.2, 0.24, long], [0.29, 1.02, 0], 'patch', { cut: 0.07 }); box(k, [0.1, 0.12, long - 0.5], [0.88, 1.02, 0], 'accent', { cut: 0 }); });
-      rig.act(name, { when: 'gone' }, () => torn(k, face([0.06, 0, 0], [0, 0, -1], [0, 1, 0]), { L: long - 0.4, H: 1.8, D: 0.2, salt: 31 }));
+      rig.act(name, {}, () => { box(k, [0.18, 0.56, 0.4], [0.72, 0.72, long / 2 - 0.3], 'patch'); box(k, [1.2, 0.24, long], [0.29, 1.02, 0], 'patch'); box(k, [0.1, 0.12, long - 0.5], [0.88, 1.02, 0], 'accent', { cut: 0 }); });
+      rig.act(name, { when: 'gone' }, () => split(k, face([-0.02, 0, 0], [0, 0, -1], [0, 1, 0]), { L: long - 0.4, H: 1.8, D: 0.2, salt: 31 }));
     });
     BERTHS.forEach((z, i) => {
       const c = Math.cos(turn), sn = Math.sin(turn), d = z - mid, at = [rackAt(mid) - 0.12 + d * sn, RACK_Y, mid + d * c];
@@ -287,20 +305,22 @@ const head = (k, [x, y, z], w, rows, seg) => upright(k, [x, y, z], () => k.drum(
 /** A launch hatch of the deck at [x, y, z], `w` across, hinged on side `s`: a coaming, a lid, and under it a missile's head that comes up once it is open. */
 function hatch(k, rig, name, [x, y, z], w, s) {
   const t = 0.16, h = 0.22;
-  for (const q of SIDES) { box(k, [t, h, w], [x + q * (w - t) * 0.5, y + h / 2, z], 'patch', { cut: 0 }); box(k, [w - t * 2, h, t], [x, y + h / 2, z + q * (w - t) * 0.5], 'patch', { cut: 0 }); }
+  if (!k.fine) box(k, [w, h, w], [x, y + h / 2, z], 'patch', { cut: 0 });
+  else for (const q of SIDES) { box(k, [t, h, w], [x + q * (w - t) * 0.5, y + h / 2, z], 'patch', { cut: 0 }); box(k, [w - t * 2, h, t], [x, y + h / 2, z + q * (w - t) * 0.5], 'patch', { cut: 0 }); }
   box(k, [w - t * 2, 0.1, w - t * 2], [x, y + 0.05, z], 'soot', { cut: 0 });
-  rig.act(name, {}, () => { for (const q of SIDES) box(k, [0.06, 0.08, w - t * 2.4], [x + q * (w / 2 - t - 0.04), y + 0.13, z], 'lamp', { cut: 0 }); });
-  rig.act(name, { how: 'round', delay: s > 0 ? 0.25 : 0.75, way: [0, 0.7, 0] }, () => head(k, [x, y - 0.7, z], 1, [[0.05, 0.34, 'metal'], [0.3, 0.34, 'accent'], [0.38, 0.32, 'body'], [0.62, 0.2, 'dark'], [0.72, 0.02, 'dark']], 10));
-  rig.act(name, { how: 'turn', hinge: [x + s * (w / 2 - 0.05), y + h, z], axis: [0, 0, -s], turn: LIFT }, () => { box(k, [w - 0.1, 0.12, w - 0.1], [x, y + h + 0.05, z], 'body', { cut: 0.04 }); box(k, [w * 0.62, 0.05, 0.16], [x, y + h + 0.13, z], 'accent', { cut: 0 }); });
+  rig.act(name, {}, () => k.detail(() => { for (const q of SIDES) box(k, [0.06, 0.08, w - t * 2.4], [x + q * (w / 2 - t - 0.04), y + 0.13, z], 'lamp', { cut: 0 }); }));
+  rig.act(name, { how: 'round', delay: s > 0 ? 0.25 : 0.75, way: [0, 0.7, 0] }, () => k.detail(() => head(k, [x, y - 0.7, z], 1, [[0.05, 0.34, 'metal'], [0.3, 0.34, 'accent'], [0.38, 0.32, 'body'], [0.62, 0.2, 'dark'], [0.72, 0.02, 'dark']], 8)));
+  rig.act(name, { how: 'turn', hinge: [x + s * (w / 2 - 0.05), y + h, z], axis: [0, 0, -s], turn: LIFT }, () => { box(k, [w - 0.1, 0.12, w - 0.1], [x, y + h + 0.05, z], 'body'); box(k, [w * 0.62, 0.05, 0.16], [x, y + h + 0.13, z], 'accent', { cut: 0 }); });
 }
 
 /** The great missile's hatch, `w` across: two thick leaves in a blue coaming with dogs along their seam, blue lamps round the well under them; they part and its steel point stands up out of it. */
 function great(k, rig, [x, y, z], w) {
   const t = 0.26, h = 0.32, up = (a, b, p) => [a * w, b, p];
-  for (const q of SIDES) { box(k, [t, h, w], [x + q * (w - t) / 2, y + h / 2, z], 'accent', { cut: 0.05 }); box(k, [w - t * 2, h, t], [x, y + h / 2, z + q * (w - t) / 2], 'accent', { cut: 0.05 }); }
+  for (const q of SIDES) { box(k, [t, h, w], [x + q * (w - t) / 2, y + h / 2, z], 'accent'); box(k, [w - t * 2, h, t], [x, y + h / 2, z + q * (w - t) / 2], 'accent'); }
   box(k, [w - t * 2, 0.06, w - t * 2], [x, y + 0.02, z], 'soot', { cut: 0 });
   rig.act('great', {}, () => { for (const q of SIDES) { box(k, [w - t * 2.4, 0.05, 0.08], [x, y + 0.045, z + q * (w / 2 - t - 0.05)], 'lamp', { cut: 0 }); box(k, [0.08, 0.05, w - t * 2.8], [x + q * (w / 2 - t - 0.05), y + 0.045, z], 'lamp', { cut: 0 }); } });
   rig.act('great', { how: 'round', delay: 0.5, way: [0, 1.9, 0] }, () => head(k, [x, y - 1.9, z], w * 0.31, [up(0.03, 1, 'metal'), up(0.24, 1, 'accent'), up(0.32, 1, 'metal'), up(0.44, 0.94, 'dark'), up(0.45, 0.82, 'dark'), up(0.62, 0.6, 'dark'), up(0.76, 0.3, 'dark'), up(0.8, 0.02, 'dark')], 16));
+  for (const q of SIDES) box(k, [0.2, 0.16, w * 0.6], [x + q * (w / 2 - 0.22), y + h + 0.06, z], 'iron');
   for (const q of SIDES) rig.act('great', { how: 'turn', hinge: [x + q * (w / 2 - 0.27), y + h + 0.06, z], axis: [0, 0, -q], turn: LIFT }, () => {
     box(k, [w / 2 - 0.3, 0.3, w - 0.56], [x + q * (w / 4 - 0.11), y + 0.22, z], 'body', { cut: 0.07 });
     for (const d of SIDES) box(k, [0.34, 0.1, 0.18], [x + q * 0.2, y + 0.4, z + d * 0.5], 'iron', { cut: 0 });
@@ -362,10 +382,10 @@ function* fan(k, rig) {
   const half = (d, m) => (w0 + ((w1 - w0) * d) / L) - m, trap = (a, b, m) => [[-half(a, m), a], [half(a, m), a], [half(b, m), b], [-half(b, m), b]];
   for (let i = -2; i <= 2; i++) piece(i, 0, (act) => act({}, () => {
     k.sheet([[-w0, -0.2], [w0, -0.2], [w1, L - 0.2], [w1 * 0.86, L], [-w1 * 0.86, L], [-w1, L - 0.2]], 0, 0.34, { paint: 'body', cut: 0.08, both: false });
-    for (const [a, b] of [[0.4, 1.45], [1.6, 2.65], [2.8, 3.75]]) k.sheet(trap(a, b, 0.16), 0.16, 0.14, { paint: 'accent', cut: 0.03, both: false });
+    for (const [a, b] of [[0.4, 1.45], [1.6, 2.65], [2.8, 3.75]]) strip(k, trap(a, b, 0.16), 0.23);
     for (const d of [1.525, 2.725]) box(k, [half(d, 0.2) * 2, 0.06, 0.09], [0, 0.18, d], 'lamp', { cut: 0 });
-    box(k, [0.3, 0.2, L * 0.8], [0, -0.24, L * 0.44], 'patch', { cut: 0 });
-    box(k, [w0 * 2.0, 0.5, 0.5], [0, -0.05, -0.1], 'dark', { cut: 0.1 });
+    k.detail(() => box(k, [0.3, 0.2, L * 0.8], [0, -0.24, L * 0.44], 'patch', { cut: 0 }));
+    box(k, [w0 * 2.0, 0.5, 0.5], [0, -0.05, -0.1], 'dark', { cut: 0 });
   }));
   yield;
   for (let i = -1.5; i <= 1.5; i++) piece(i, 0.42, (act) => act({}, () => {
@@ -374,7 +394,7 @@ function* fan(k, rig) {
   }));
   rig.act('dish', { when: 'gone' }, () => {
     k.drum([at[0], at[1]], [row(-0.45, 0.02, 'soot'), row(-0.45, 0.8, 'soot'), row(-0.3, 1.2, 'dark'), row(0.35, 1.2, 'dark'), row(0.35, 0.02, 'dark')], { seg: 9, both: false });
-    torn(k, face([0, at[1] + 0.7, at[2] + 0.1], [1, 0, 0], [0, 0, -1]), { L: 2.2, H: 1.0, D: 0.4, salt: 11 });
+    split(k, face([0, at[1] + 0.7, at[2] + 0.1], [1, 0, 0], [0, 0, -1]), { L: 2.2, H: 1.0, D: 0.4, salt: 11 });
     for (const [a, b, l] of [[-0.9, 0.5, 1.7], [0.2, 0.2, 2.3], [1.0, 0.7, 1.4]]) k.rod([a * 0.8, at[1] + 0.6, at[2] + 0.1], [a * 1.5, at[1] + 1.2 + b, at[2] + l], 0.12, { r1: 0.07, seg: 5, paint: 'metal' });
   });
 }
@@ -383,7 +403,7 @@ function* fan(k, rig) {
 function engine(k, x, y, z, w, h) {
   const r = (d, t, p) => [z + d, w * t, h * t, p];
   k.drum([x, y], [r(-3.0, 0.8, 'patch'), r(-2.75, 1, 'body'), r(-1.75, 1, 'accent'), r(-1.45, 1, 'body'), r(-1.0, 0.96, 'patch'), r(-0.6, 0.86, 'dark'), r(-0.5, 0.78, 'dark'), r(-0.5, 0.02, 'dark')], { ring: 'square', both: true });
-  k.bell([x, y, z], w * 0.74, h * 0.74, { still: true, both: true, ring: 'square' });
+  k.detail(() => k.bell([x, y, z], w * 0.74, h * 0.74, { still: true, both: true, ring: 'square' }));
 }
 
 /** The Compact's bridge, stepped and swept back: two deckhouses, the bridge deck with its wings and its band of panes, and behind it one broad raked stack. */
@@ -410,7 +430,7 @@ function* compact(k, rig) {
   const deck = slab(k, [[-5.6, 1.5, 0.3, 0.9, 0, 0], [-4.6, 2.0, 0.85, 1.3, 0, 0], [0.2, 2.9, 0.9, 1.45, 0, 0], [5.8, 3.0, 0.95, 1.6, 0, 0], [8.4, 2.3, 0.9, 1.3, 0, 0]], { paint: 'patch' });
   armour(k, deck, [-0.1, 6.0], 3, [0.02, 0.96], { rise: 0.06, gap: 0.1, paint: 'body' });
   // The side hulls: square and as broad as they are deep at the bow, out to the racks, in again to the engines.
-  const side = k.hull([[-9.4, 1.42, 0.78, 0.86, 2.42, -0.3], [-9.05, 1.6, 1.0, 1.12, 2.5, -0.28], [-5.6, 1.6, 1.15, 1.5, 2.76, -0.12], [-1, 1.2, 1.32, 1.62, 4.0, 0], [4, 1.1, 1.32, 1.58, 3.8, 0.1], [7.6, 1.0, 1.2, 1.35, 3.2, 0.1]], { section: 'block', smooth: true, both: true, steps: 5, paint: 'patch', ends: ['dark', 'dark'] });
+  const side = k.hull([[-9.4, 1.42, 0.78, 0.86, 2.42, -0.3], [-9.05, 1.6, 1.0, 1.12, 2.5, -0.28], [-5.6, 1.6, 1.15, 1.5, 2.76, -0.12], [-1, 1.2, 1.32, 1.62, 4.0, 0], [4, 1.1, 1.32, 1.58, 3.8, 0.1], [7.6, 1.0, 1.2, 1.35, 3.2, 0.1]], { section: 'block', smooth: true, both: true, steps: 3, paint: 'patch', ends: ['dark', 'dark'] });
   k.plate(side, [-9.0, -8.6], [-3.9, 3.9], { rise: 0.1, paint: 'accent', both: true });
   armour(k, side, [-8.52, -0.3], 4, [1.04, 1.9], { rise: 0.1, gap: 0.12, paint: 'body' });
   armour(k, side, [-8.52, -0.3], 4, [2.0, 2.96], { rise: 0.1, gap: 0.12, paint: (i) => (i === 1 ? 'patch' : 'body') });
@@ -439,7 +459,7 @@ function* compact(k, rig) {
   k.move([3.15, 0, 8.6], () => ({}), () => engine(k, 3.15, 0, 10.2, 1.3, 1.36), { name: 'engine' });
   for (const s of SIDES) rig.act(`engine-${END[s > 0 ? 0 : 1]}`, { when: 'gone' }, () => sided(k, s, () => burnt(k, [3.15, 0, 8.2], 1.05, 1.1, 24)));
   slab(k, [[7.6, 1.8, 0.9, 1.1, 0, 0], [9.0, 1.7, 0.8, 0.95, 0, 0]], { paint: 'patch' });
-  k.bell([0.86, -0.05, 9.9], 0.74, 0.66, { still: true, both: true, ring: 'square' });
+  k.detail(() => k.bell([0.86, -0.05, 9.9], 0.74, 0.66, { still: true, both: true, ring: 'square' }));
 }
 
 
@@ -454,7 +474,7 @@ const engines = (x, y, z, size, scar) => END.map((n, i) => ({ ...part(`engine-${
 const FITTINGS = {
   hegemony: [
     part('gun', 'gun', [0, AXIS, TIP + 1.2], AHEAD, [1.8, 1.3], [12, 26, 80], [0, AXIS, TIP + 0.6]),
-    ...END.flatMap((n, i) => PLATES.map((z, j) => part(`plate-${n}${j + 1}`, 'plate', [SIDES[i] * 3.05, 0.25, z], RIGHT[i], [1.25, 1.7]))),
+    ...END.flatMap((n, i) => PLATES.map((z, j) => part(`plate-${n}${j + 1}`, 'plate', [SIDES[i] * 3.05, 0.25, z], RIGHT[i], [1.25, 1.7], [6, 10, 34], [SIDES[i] * 2, 0.25, z]))),
     ...engines(2.5, 0.03, 9.6, [1.2, 1.5], 9.4),
     part('missile', 'bay', [0, -1.1, -3.7], [0, -1, 0], [1.1, 4]),
     part('charge', 'bay', [0, 1.42 - FALL * 4.05, 9.25], ASTERN, [0.9, 0.9]),
@@ -482,4 +502,7 @@ const stood = (side, name, draw) => ({
   look: { ...LIGHT[side], window: 0.8, lamp: 1.4, flame: { color: LIGHT[side].flame, long: 14, radius: 60, burn: 0.45 } },
 });
 /** The two, a navy each. */
-export const DESTROYERS = { hegemony: stood('hegemony', 'Destroyer', hegemony), compact: stood('compact', 'Destroyer', compact) };
+export const DESTROYERS = Object.fromEntries([['hegemony', hegemony], ['compact', compact]].map(([side, draw]) => {
+  const design = stood(side, 'Destroyer', draw);
+  return [side, { ...design, far: { ...design, plain: true } }]; // drawn from afar with the same moving parts
+}));
