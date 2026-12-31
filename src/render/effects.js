@@ -89,8 +89,8 @@ const look = (scale, color) => Object.freeze({
   glow: color.clone().multiplyScalar(0.4),
   core: color.clone().multiplyScalar(0.33).lerp(WHITE.clone().multiplyScalar(1.8), 0.45),
 });
-/** The rogues' cruiser's spit: a faint glow, so the drops of its stream do not melt into one another, and gone as one reaches your eye: from `near` units off it fades, its core staying, or a stream come head on is one great blob. */
-const DROP = Object.freeze({ ...look(SHAPES.rogueacid, SPRAY), glow: SPRAY.clone().multiplyScalar(0.2), near: 120 });
+/** The rogues' cruiser's spit: a faint glow, so the drops of its stream do not melt into one another, and gone as one reaches your eye, or a stream come head on is one great white blob: from `near` units off its glow fades, and from `end` off the whole drop shrinks and dims. */
+const DROP = Object.freeze({ ...look(SHAPES.rogueacid, SPRAY), glow: SPRAY.clone().multiplyScalar(0.2), near: 120, end: 60 });
 /** A row's thorn (sim/roguecruiserguns.js ROW): they fly near one another, so its core only just passes the bloom's threshold, and it `slides` out of its barrel, never behind it, dim till the row has parted. */
 const ROW_THORN = Object.freeze({ scale: SHAPES.rowthorn, color: THORN, glow: new THREE.Color(0x86e010).multiplyScalar(0.45), core: new THREE.Color(0.75, 1.05, 0.4), slides: true });
 const APART = 45; // how far on such a row has parted, and each is as bright as it gets
@@ -183,6 +183,9 @@ const _spray = new THREE.Vector3();
 const _side = new THREE.Vector3();
 const _low = new THREE.Vector3();
 const SHIELD_SPARK = new THREE.Color(0.5, 0.8, 1.6);
+// The rogues' cruiser's acid on you: a few drops, small and soon gone, none where they would be close before your eye.
+const SPLASH = new THREE.Color(0.45, 1.5, 0.12);
+const SPLASH_DROPS = 5, SPLASH_SIZE = 0.45, SPLASH_SPEED = 9, SPLASH_LIFE = 0.34, SPLASH_CLEAR = 6;
 const SHIELD_GLOW = new THREE.Color(0.35, 0.75, 1.6);
 const SMOKE = new THREE.Color(0.2, 0.18, 0.17);
 const SOOT = new THREE.Color(0.035, 0.031, 0.027); // a smoke gun's
@@ -684,6 +687,18 @@ export function createEffects(scene) {
       if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
       burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
     },
+    /** The rogues' cruiser's acid landing on you: a few green drops flung out, never toward your eye. */
+    acidSplash(p) {
+      if (eye && p.distanceTo(eye) < SPLASH_CLEAR) return;
+      if (eye) _side.copy(eye).sub(p).normalize();
+      else _side.set(0, 0, 0);
+      for (let k = 0; k < SPLASH_DROPS; k++) {
+        _spray.randomDirection();
+        const toward = Math.max(0, _spray.dot(_side));
+        _spray.addScaledVector(_side, -2 * toward).multiplyScalar(SPLASH_SPEED * (0.4 + 0.6 * Math.random()));
+        light.spawn(p, _spray.x, _spray.y, _spray.z, SPLASH, SPLASH_SIZE, SPLASH_LIFE * (0.6 + 0.4 * Math.random()), 3);
+      }
+    },
     /** Violet sparks off your violet self, `strong` as its light gathers, is a ship, or goes. */
     violetSparks(p, strong = false) { burst(light, p, strong ? 24 : 8, strong ? 34 : 24, VIOLETS, strong ? 0.8 : 0.6, 0.4, 2.5); },
     /** Your violet self of `radius` shot down: it breaks up into its own light, no wider than three ships and soon gone, no white in it and no cloud. */
@@ -969,7 +984,12 @@ export function createEffects(scene) {
             lit *= apart;
             whole *= 0.55 + 0.45 * apart;
           }
-          if (shape.near && eye) lit *= Math.min(1, at.distanceToSquared(eye) / (shape.near * shape.near));
+          if (shape.near && eye) {
+            const d = at.distanceTo(eye), left = Math.min(1, d / shape.end);
+            lit *= Math.min(1, (d / shape.near) ** 2) * left * left;
+            whole *= left * left;
+            bm.scale(bs.setScalar(left));
+          }
           glows.setMatrixAt(n, bm);
           glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(lit));
           cores.setMatrixAt(n, bm);

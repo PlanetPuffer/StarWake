@@ -336,18 +336,47 @@ test("its acid has drops of its own: a sprayer's of yours, of an enemy's and tur
   }
 });
 
-test('a drop of its acid coming at your eye loses its glow over the last 120 units, its core as bright as ever', () => {
-  const scene = new THREE.Group(), fx = createEffects(scene), camera = new THREE.PerspectiveCamera();
+test('a drop of its acid coming at your eye loses its glow over the last 120 units, and its core shrinks and dims over the last 60', () => {
+  const scene = new THREE.Group(), fx = createEffects(scene), camera = new THREE.PerspectiveCamera(), m = new THREE.Matrix4(), size = new THREE.Vector3();
   camera.position.set(0, 0, 400);
   fx.update(0, 720, camera);
-  const lit = (name, away) => {
+  const seen = (name, away) => {
     fx.syncBolts({ max: 1, forEachActive: (fn) => fn({ kind: 'rogueacid', owner: 'enemy', pos: new THREE.Vector3(0, 0, 400 - away), vel: new THREE.Vector3(0, 0, 300) }) });
-    return scene.getObjectByName(name).instanceColor.array[1];
+    const mesh = scene.getObjectByName(name);
+    mesh.getMatrixAt(0, m);
+    return { lit: mesh.instanceColor.array[1], size: size.setFromMatrixScale(m).clone() };
   };
-  const far = lit('boltGlow', 500);
-  assert.equal(lit('boltGlow', 125), far, 'whole till it is near');
-  assert.ok(lit('boltGlow', 60) < 0.5 * far && lit('boltGlow', 60) > lit('boltGlow', 30) && lit('boltGlow', 5) < 0.02 * far, 'and gone as it reaches you');
-  assert.equal(lit('boltCore', 5), lit('boltCore', 500));
+  const far = seen('boltGlow', 500);
+  assert.equal(seen('boltGlow', 125).lit, far.lit, 'whole till it is near');
+  assert.ok(seen('boltGlow', 60).lit < 0.5 * far.lit && seen('boltGlow', 60).lit > seen('boltGlow', 30).lit && seen('boltGlow', 5).lit < 0.02 * far.lit, 'and gone as it reaches you');
+  const core = seen('boltCore', 500);
+  for (const away of [100, 60]) assert.deepEqual(seen('boltCore', away), core, `as it is at ${away}`);
+  const half = seen('boltCore', 30), last = seen('boltCore', 5);
+  assert.ok(half.size.z < 0.6 * core.size.z && half.size.x < 0.6 * core.size.x && half.lit < 0.3 * core.lit, 'half the size and dim half way in');
+  assert.ok(last.size.z < 0.1 * core.size.z && last.lit < 0.02 * core.lit, 'nothing large or white crosses the view');
+});
+
+test('its acid splashes a few green drops off you, small and soon gone, none of them toward your eye', () => {
+  const scene = new THREE.Group(), fx = createEffects(scene), camera = new THREE.PerspectiveCamera(), at = new THREE.Vector3(0, 0, 0);
+  camera.position.set(0, 0, 14);
+  const light = scene.getObjectByName('light'), { position, aColor, aSize } = light.geometry.attributes;
+  const drops = () => Array.from(aSize.array.keys()).filter((i) => aSize.array[i] > 0);
+  fx.update(0, 720, camera);
+  for (let n = 0; n < 20; n++) {
+    fx.acidSplash(at);
+    fx.update(0.1, 720, camera);
+    for (const i of drops()) assert.ok(position.array[i * 3 + 2] <= 1e-6, `${position.array[i * 3 + 2]} toward the eye`);
+    fx.update(0.3, 720, camera);
+    assert.equal(drops().length, 0, 'gone in under 0.4 s');
+  }
+  fx.acidSplash(at);
+  fx.update(0.01, 720, camera);
+  assert.ok(drops().length >= 3 && drops().length <= 8, `a few: ${drops().length}`);
+  for (const i of drops()) assert.ok(aSize.array[i] < 0.7 && aColor.array[i * 3 + 1] > 2 * aColor.array[i * 3] && aColor.array[i * 3 + 1] > 2 * aColor.array[i * 3 + 2], 'small and acid green');
+  fx.update(0.4, 720, camera);
+  fx.acidSplash(new THREE.Vector3(0, 0, 11));
+  fx.update(0.01, 720, camera);
+  assert.equal(drops().length, 0, 'none before your eye');
 });
 
 test('its lightning warns by a thin thread, then strikes once: from the nose as it is drawn, by where the shot goes, no wider than its bore, dying down and gone', () => {

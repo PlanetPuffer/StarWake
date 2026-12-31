@@ -863,3 +863,35 @@ test('a missile that hits you goes off small: the camera is a ship\'s length beh
   };
   assert.ok(largest(null) > 10 && largest(arena().player.id) < 7, `${largest(null)} ${largest(arena().player.id)}`);
 });
+
+test("the rogues' cruiser's acid on you splashes five times a second at most, its shield flash with it; every other hit as before", () => {
+  const sim = arena(), actors = createActors(sim, new THREE.Group()), emit = emitting(sim), fx = actors.effects, calls = [];
+  for (const name of ['sparks', 'hullHit', 'shieldFlash', 'acidSplash']) {
+    const real = fx[name];
+    fx[name] = (...args) => { calls.push(name); return real(...args); };
+  }
+  frame(actors, 0);
+  const count = (name) => calls.filter((c) => c === name).length;
+  const hit = (more) => emit({ type: 'hit', targetId: sim.player.id, pos: sim.player.flight.position.clone(), effect: null, cls: sim.player.class, ...more });
+  const stream = (more) => {
+    calls.length = 0;
+    for (let i = 0; i < 60; i++) { // a second of it, a hit every third step
+      step(sim, actors);
+      if (i % 3 === 0) hit(more);
+      frame(actors, sim.time);
+    }
+  };
+  const once = (more) => { calls.length = 0; hit(more); frame(actors, sim.time); return calls; };
+  for (const [more, flashes] of [[{ shield: true }, true], [{ shield: false }, false], [{ shield: false, plate: true }, false]]) {
+    stream({ shot: 'rogueacid', ...more });
+    assert.ok(count('acidSplash') >= 4 && count('acidSplash') <= 5, `${count('acidSplash')} splashes`);
+    assert.equal(count('shieldFlash'), flashes ? count('acidSplash') : 0);
+    assert.equal(count('sparks') + count('hullHit'), 0, 'no pale sparks, no orange');
+  }
+  for (const shot of ['bolt', 'spray', undefined]) {
+    assert.deepEqual(once({ shot, shield: true }), ['shieldFlash', 'sparks']);
+    assert.deepEqual(once({ shot, shield: false }), ['hullHit']);
+    assert.deepEqual(once({ shot, shield: false, plate: true }), ['sparks']);
+  }
+  assert.deepEqual(once({ shot: 'rogueacid', shield: false, targetId: -1 }), ['hullHit'], 'on another, as any');
+});
