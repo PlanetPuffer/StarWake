@@ -5,9 +5,9 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, PARTS, UNIT, muzzleAt, standing } from '../src/gen/roguecruiserplan.js';
 import { awayFrom, hullGap, hullOf, hullPoint, isShut, shipHit } from '../src/sim/boss.js';
 import { noteHarm } from '../src/sim/bossquarry.js';
-import { ARMED, COMES, GONE, HULL, LEAVES, PLATES, SHEATH, SPARES, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
+import { ARMED, COMES, GONE, HULL, LEAVES, PLATES, SHEATH, SPARES, UNDER_FIRE, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
 import { ROGUE_BOUNTY } from '../src/sim/sides.js';
-import { FLIGHT } from '../src/sim/roguecruiserflight.js';
+import { FLIGHT, tire } from '../src/sim/roguecruiserflight.js';
 import { POINTS } from '../src/sim/world.js';
 import { DYING } from '../src/gen/cruiserplan.js';
 import { squadronSim } from './handskit.js';
@@ -245,11 +245,11 @@ test('at LEAVES of its hull it shuts and is off for good, no faster than a run, 
   assert.ok(!c.alive && sim.waveCruiser === null && !sim.cruisers.includes(c) && c.parts.every((p) => !p.alive));
 });
 
-test('as it leaves its plates take off most of a shot after a short fight, and nothing after a long one; before it leaves, nothing', () => {
-  const takes = (time) => {
+test('as it leaves its plates take off most of a shot while it is fresh, and nothing once it is worn; before it leaves, nothing', () => {
+  const takes = (fire) => {
     const sim = sector({ seed: 3 }), c = called(sim);
     while (c.fly.state !== 'glide') run(sim, 1);
-    c.fly.time = time;
+    tire(c.fly, fire);
     const before = c.struckHull(1);
     wear(sim, c, LEAVES);
     run(sim, 6);
@@ -259,6 +259,18 @@ test('as it leaves its plates take off most of a shot after a short fight, and n
   const [open, fresh] = takes(20), [, worn] = takes(FLIGHT.wears[1] + 1);
   assert.equal(open, 1);
   assert.ok(Math.abs(fresh - PLATES[0] * worn) < 1e-9 && worn > 0.5, `${fresh}, ${worn}`);
+});
+
+test('it wears only under fire: kept away from for 300 s it is as fresh as at first, and one shot wears it for no longer than its while', () => {
+  const sim = sector({ seed: 3 }), c = called(sim);
+  run(sim, 300);
+  assert.ok(c.fly.time > 299 && c.fly.fought === 0 && c.fly.worn === 0, `${c.fly.fought}`);
+  shoot(sim, c, c.flight.position, outOf(c, c.parts[0]), 5, 200);
+  run(sim, UNDER_FIRE * 3);
+  assert.ok(Math.abs(c.fly.fought - UNDER_FIRE) < 0.1, `${c.fly.fought}`);
+  noteHarm(c, 9999, 1, sim.time); // a wingman's
+  run(sim, UNDER_FIRE / 2);
+  assert.ok(c.fly.fought > UNDER_FIRE * 1.4, `${c.fly.fought}`);
 });
 
 test('with two of its engines off it cannot leave, whichever comes first: it opens again and fights to the end', () => {

@@ -159,7 +159,7 @@ function flown(sim, hands, seed, spared = false) {
     if (RIVAL && sim.waveCruiser?.alive) { r.came ??= sim.time; if (spared) breakUp(sim, sim.waveCruiser); }
     for (const ev of sim.drainEvents()) {
       if (ev.type === 'sheath' && ev.what === 'comes') r.came = sim.time;
-      if (ev.type === 'sheath' && ev.what === 'leaves') r.left ??= sim.time;
+      if (ev.type === 'sheath' && ev.what === 'leaves' && r.left === null) { r.left = sim.time; r.fire = sim.waveCruiser.fly.fought; }
       if (ev.type === 'sheath' && ev.what === 'gone') r.gone = sim.time;
       if (ev.type === 'cruiserDown') r.down = sim.time;
     }

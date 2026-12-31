@@ -16,14 +16,16 @@ import { breakUp, comeApart, makeCruiser } from './cruiser.js';
 import { createDamageable, loseHull } from './damage.js';
 import { forwardOf } from './flight.js';
 import { createRogueGuns } from './roguecruiserguns.js';
-import { FLIGHT, OFF, createFlight, leave, lose, stay, stepFlight, turnsOn } from './roguecruiserflight.js';
+import { FLIGHT, OFF, createFlight, leave, lose, stay, stepFlight, tire, turnsOn } from './roguecruiserflight.js';
 
 /** Its own hull before the sector's scale, of which each part has its plan's share; what it fights with takes `ARMED` times that share to shoot off, so that it is not bare of it by its last stages; under `TIRED` of it, it runs no faster than it can badly hurt. */
 export const HULL = 2600, ARMED = 1.5, TIRED = 0.4;
 /** At this share of its hull it leaves for good, if it has `ENGINES` of its engines to leave on. */
 export const LEAVES = 0.15, ENGINES = 2;
-/** Leaving, it turns its plates to what is behind it: its hull takes this much of what it would, fresh from a short fight, and all of it when it is worn (the flight's `worn`). */
+/** Leaving, it turns its plates to what is behind it: its hull takes this much of what it would, still fresh, and all of it when it is worn (the flight's `worn`). */
 export const PLATES = Object.freeze([0.4, 1]);
+/** It wears only under fire: for so long after each hit of your side's (seconds), and never by mere time, so that waiting far off wins nothing. */
+export const UNDER_FIRE = 8;
 /** Leaving, it is gone once it is so far `off` you and yours, and has been out of your sight so long (`unseen`, seconds): farther than `sight` off your nose (radians). */
 export const GONE = Object.freeze({ off: 2600, unseen: 2, sight: 0.9 });
 /** It comes from so far off, behind you. */
@@ -252,6 +254,12 @@ export function createRogueCruisers(world) {
     }
   }
 
+  /** Whether your side has hit it lately. */
+  function underFire(c) {
+    for (const h of c.harm.values()) if (sim.time - h.at < UNDER_FIRE) return true;
+    return false;
+  }
+
   /** What is heard of it this step: it was in `state`, open by `act`, and which fins burnt (bits). */
   function tell(c, state, act, burnt) {
     const { fly } = c;
@@ -303,6 +311,7 @@ export function createRogueCruisers(world) {
     const near = bodiesNear(c.hull, f.position, bodies, CAPITAL_KEEP * 2, _near);
     const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
     fly.hurt = c.dmg.hull < TIRED * c.dmg.hullMax;
+    if (underFire(c)) tire(fly, dt);
     stepFlight(fly, target, dt, around);
     holdClear(c, _was, _wasTurn, before, near); // the floor no great hull passes; its own way keeps it off long before
     if (fly.state === 'glide' && state !== 'glide') c.mark = choose(c); // it opens on whom it ran at; it may glide round another

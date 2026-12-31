@@ -5,7 +5,7 @@
 // its shell are the broadsides' own (lanes.js, capitalfight.js). The beams are one instanced draw.
 import * as THREE from 'three';
 import { UNIT, drawnAs } from '../gen/cruiserplan.js';
-import { GUNS, SWINGS, UNIT as ROGUE_UNIT, aimOf, muzzleAt } from '../gen/roguecruiserplan.js';
+import { ENGINES, GUNS, SWINGS, UNIT as ROGUE_UNIT, aimOf, muzzleAt } from '../gen/roguecruiserplan.js';
 import { GREAT_GUN } from '../sim/cruiser.js';
 import { hullPoint } from '../sim/boss.js';
 import { FLIGHT } from '../sim/roguecruiserflight.js';
@@ -153,6 +153,8 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
       if (!p.alive) { if (c.gone.has(p.of) && ship.hurt(p.of, f.velocity)) effects.explosion(p.flight.position, p.plate.kind === 'fin' || p.plate.kind === 'engine' ? 4 : 2.5); } else if (p.dmg.hull < ROGUE.smokes * p.dmg.hullMax) ship.worn(p.of);
     }
     if (!c.alive) return;
+    state.worn = fly.worn;
+    for (let i = 0; i < ENGINES.length; i++) if (fly.worn > i / ENGINES.length) ship.worn(ENGINES[i].name); // worn by a long fight, they smoke one after another
     const { uWake } = ship.hull.material.userData.u;
     if (c === sim.darkCruiser) { // it lies dark on the edge: nothing of it burns
       uWake.value = state.engine = state.kick = state.spark = 0;

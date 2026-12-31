@@ -24,7 +24,7 @@ export const FLIGHT = Object.freeze({
   low: 12, main: 95,     // its engines' push: the most of them while it glides, and on a run
   holds: 45,             // …and while it glides with a fin gone: they alone then hold it round its target, however fast it goes round
   run: 150, tired: 122,  // a run's top speed; and once badly hurt
-  goes: [150, 90], wears: [160, 280], // …as it leaves, all it has left: the first after a fight no longer than so many seconds, down to the last after one that long
+  goes: [150, 90], wears: [160, 280], // …as it leaves, all it has left: the first with no more than so many seconds of fire behind it, down to the last after that many (see `tire`)
   power: [1, 0.85, 0.7, 0.5], // …times this, by how many of its engines are gone
   glows: 0.55,           // a fin glows this long before it can fire: which way it will go
   cools: 0.8,
@@ -103,7 +103,7 @@ export function createFlight({ seed = 1, rng = createRng(seed).fork('rogue cruis
     fins: [0, 1, 2].map((i) => ({ on: !gone.includes(i), lit: 0, fire: 0, want: 0 })), twist: 0, lean: 0, stand: 0, // `want`: how hard a fin is asked to push; `stand`: the roll it wants
     engine: open ? 0.2 : 1, engines: 3, pace: 1, // how hard they burn; how many it has; how much of its top speed this run has
     slides: slides.map((s) => [...s]), slide: { x: 0, y: 0, until: 0 }, burning: false, gives: false, faces: false, // `gives`: it turns out of the way; `faces`: its nose is where it wants it
-    goal: new Vector3(), coming: comes, leaving: false, worn: 0, off: false, charges: false, charging: false, hurt: false, // `off`: it has turned to go; `charges`: its next run is a charge; `charging`: this one is
+    goal: new Vector3(), coming: comes, leaving: false, fought: 0, worn: 0, off: false, charges: false, charging: false, hurt: false, // `off`: it has turned to go; `charges`: its next run is a charge; `charging`: this one is
     from: new Vector3(), line: new Vector3(), way: new Vector3(), bears: false, // a charge's line, `from` where which way: laid as it launches from where its target is then and how that goes, and never moved after: its beams run along it. `way`: its own, that too till it `bears` off them
     went: new Vector3(), // `went`: its target's way, smoothed: a slide is told against that
     push: new Vector3(), // what the fins gave it this step, in the world (u/s²)
@@ -117,8 +117,10 @@ export const lose = (s, i) => { Object.assign(s.fins[i], { on: false, lit: 0, fi
 export const kick = (s, speed) => { s.vel.addScaledVector(_to.copy(Z).applyQuaternion(s.q), speed); };
 /** Its next run from within `far` of its target is a charge: straight at its target from as soon as it is shut, and off to one side of it at the last. */
 export const charge = (s) => { s.charges = true; };
-/** It has had enough: it shuts and is off, and does not come back. How long it has fought tells how much it has left to go with (`worn`). */
-export const leave = (s) => { s.leaving = true; s.worn = clamp((s.time - FLIGHT.wears[0]) / (FLIGHT.wears[1] - FLIGHT.wears[0])); };
+/** It has been under fire for `dt` more: how long in all tells how `worn` it is, 0 to 1, and so how much it has left to leave with. */
+export const tire = (s, dt) => { s.fought += dt; s.worn = clamp((s.fought - FLIGHT.wears[0]) / (FLIGHT.wears[1] - FLIGHT.wears[0])); };
+/** It has had enough: it shuts and is off, and does not come back. */
+export const leave = (s) => { s.leaving = true; };
 /** It cannot leave after all: its run ends where any would, by `target`. */
 export function stay(s, target, around = NOTHING) {
   s.leaving = s.off = false;

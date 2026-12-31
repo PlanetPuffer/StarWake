@@ -23,6 +23,8 @@ const GIVES = [0.75, 0.36, 0.36, 0.2]; // the share of each heat's colour a fin'
 const STORM = new THREE.Color(0.62, 0.76, 1), LIGHTS = { compact: new THREE.Color(0x58a8ff), hegemony: new THREE.Color(0xffa030), bloom: new THREE.Color(0x9dff50) };
 /** A fin's jet, no brighter than one of your own (thrusters.js) when both its layers lie one on the other: the fire round a blue-white heart. How long at full, its flicker's share. */
 export const JET = { fire: new THREE.Color(0.95, 0.36, 0.1), heart: new THREE.Color(0.5, 0.62, 0.85), long: 32, heartLong: 0.5, heartWide: 0.55, flicker: 0.14 };
+/** Worn out by a long fight, her first engine's fire falls short by up to this much, on and off. */
+const STUTTER = 0.85;
 /** Her engines' core as she runs, at each mouth over their own flames: the fins' fire round a heart that is white. How long, its share of the mouth's width and the heart's of that. */
 const CORE = { heart: new THREE.Color(0.85, 0.9, 1), long: 52, wide: 0.92, heartLong: 0.55, heartWide: 0.6 };
 const MOST = (FINS.length + ENGINES.length) * 2;
@@ -173,7 +175,7 @@ function createFires(object, engines) {
       });
       if (state.kick > 0.02) engines.forEach(([x, y, z, w, h], i) => {
         if (gone.has(ENGINES[i].name)) return;
-        const long = CORE.long * (0.4 + 0.6 * state.kick) * (1 - JET.flicker * hash(Math.floor(time * 40), i + 3)), wide = 2 * w * CORE.wide, high = 2 * h * CORE.wide, from = _from.set(x, y, z);
+        const long = CORE.long * (0.4 + 0.6 * state.kick) * (1 - (i ? JET.flicker : Math.max(JET.flicker, STUTTER * state.worn)) * hash(Math.floor(time * 40), i + 3)), wide = 2 * w * CORE.wide, high = 2 * h * CORE.wide, from = _from.set(x, y, z);
         put(from, right, up, astern, wide, high, long, JET.fire, state.kick);
         put(from, right, up, astern, wide * CORE.heartWide, high * CORE.heartWide, long * CORE.heartLong, CORE.heart, state.kick);
       });
@@ -188,7 +190,7 @@ const _spun = new THREE.Quaternion();
 const _from = new THREE.Vector3();
 
 /** What she is doing, at rest: `act` how far open, `lean` her fins' (radians), `parted` her point; `guns`, how each looks (radians) and its kick; and what is lit, 0 to 1: `heat` and `jets` her fins', `bores` her guns', `peaks`, `spark` her point's; `engine`, how hard they burn, and `kick`, the core at their mouths. */
-const restOf = () => ({ ...restState(), lean: 0, parted: 0, guns: GUNS.map(() => ({ yaw: 0, pitch: 0, kick: 0 })), heat: [0, 0, 0], jets: [0, 0, 0], bores: GUNS.map(() => 0), peaks: [0, 0], spark: 0, engine: 0.2, kick: 0 });
+const restOf = () => ({ ...restState(), lean: 0, parted: 0, guns: GUNS.map(() => ({ yaw: 0, pitch: 0, kick: 0 })), heat: [0, 0, 0], jets: [0, 0, 0], bores: GUNS.map(() => 0), peaks: [0, 0], spark: 0, engine: 0.2, kick: 0, worn: 0 });
 
 /** Where the stump of part `p` of her plan is, open by `act`, into `out` (her own frame, the plan's units). */
 export function stumpAt(p, act, lean, out) {
