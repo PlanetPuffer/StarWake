@@ -1,11 +1,11 @@
 // The Bloom's attack on Cairn as a pilot meets it, all from the pilot's seat (src/sim/spacepods.js, basepods.js, crescentabove.js, bulwark.js): in
-// space the Crescent comes with eight lit pods, lets them go, one is shot as it falls, its flyers come, it charges your satellite; then below, the
+// space the Crescent comes with eight lit pods, lets them go, one is shot as it falls, its own flyers come (none it has fused), it charges your satellite; then below, the
 // ship small and pale high up with its lines of fire, a pod drilled in outside the wall and opening, the packs and a shield walker at the wall with
 // the guns answering, and back above, the ship broken. Your ship is flown by the scene; the harm some things take is set so that each is seen out.
 import { attackBase, f, fight, hour, inShip, keep, point, say, sim, steer, sw, tough, until, v } from '../kit.js';
 import { SEATS } from '../../../src/gen/warships/crescent.js';
 
-let pod, ship, mark, last, way, b, sat, clock;
+let pod, ship, pack, mark, last, way, b, sat, clock;
 const c = () => fight.cruiser;
 const on = (p) => v(...p).applyQuaternion(c().flight.quaternion).add(c().flight.position);
 const seat = (n, k) => on(SEATS[n].at.map((x, i) => x + SEATS[n].out[i] * k));
@@ -24,6 +24,18 @@ const space = (level = 3) => {
   sw.satellite(level);
   attackBase({ size: 'siege', by: 'bloom', kind: 'space' });
   until(() => { if (c()) calm(); return Boolean(c()); }, 100);
+};
+const OWN = ['striker', 'gunner', 'shutter', 'barbshell', 'veilwing'], FAST = 40;
+/** The three of them on their way, `u` through the part: the first runs from you, weaving, the second comes at you firing, the third crosses ahead. */
+const chase = (u) => {
+  const t = 4 * u, side = v(-way.z, 0, way.x), at = (ahead, right, up) => last.clone().addScaledVector(way, FAST * t + ahead).addScaledVector(side, right).add(v(0, up, 0));
+  const places = [[at(6, 2 * Math.sin(2 * t), 1), 1], [at(85 - 20 * t, -13, 6), -1], [at(40 - 3 * t, 24 - 8 * t, 3), 1]];
+  pack.forEach((e, i) => {
+    if (!e.alive) return;
+    const [p, sense] = places[i];
+    e.flight.position.copy(p); e.flight.velocity.copy(way).multiplyScalar(sense < 0 ? 6 : FAST);
+    e.flight.quaternion.setFromUnitVectors(v(0, 0, -1), way.clone().multiplyScalar(sense));
+  });
 };
 const laden = () => until(() => { calm(); return !(c().arrival > 0) && c().laden.dip > 0.9; }, 100);
 
@@ -91,26 +103,34 @@ const scenes = {
     seconds: 4, seat: true, cut: true,
     set: () => {
       space(); laden();
-      const up = () => fight.fliers.filter((e) => e.alive);
       for (const w of fight.ships.ships) w.stun = 1e9;
       c().charge.next = 1e9; // (the next scene's: its beams would wash the chase out)
-      until(() => up().length >= 3, 90);
-      // the one of them with the most others close by
-      const crowd = (e) => up().filter((o) => o.flight.position.distanceTo(e.flight.position) < 45).length;
-      mark = up().sort((x, y) => crowd(y) - crowd(x))[0];
-      way = mark.flight.velocity.clone().normalize();
-      sit(mark.flight.position.clone().addScaledVector(way, -22).add(v(0, 8, 0)), mark.flight.position);
+      // Its own only: a third of what it flies up here are your rival's ships it has fused, in their old paint, and no caption of "its".
+      const own = () => fight.fliers.filter((e) => e.alive && !e.fusion && OWN.includes(e.role)).sort((a, b) => OWN.indexOf(a.role) - OWN.indexOf(b.role));
+      until(() => { for (const e of fight.fliers) if (e.fusion || !OWN.includes(e.role)) e.alive = false; for (const w of fight.ships.ships) w.stun = 1e9; return own().length >= 3; }, 300);
+      pack = own().slice(0, 3);
+      mark = pack[0];
+      for (const e of fight.fliers) if (!pack.includes(e)) e.alive = false;
+      // out to the side of the great ship and away from it, so that nothing of its light crosses the chase
+      const line = sim.player.flight.position.clone().copy(fight.sat.body.flight.position).sub(c().flight.position);
+      way = v(-line.z, 0, line.x).normalize();
+      last = c().flight.position.clone().addScaledVector(way, 650).add(v(0, 60, 0));
+      clock = 0;
+      chase(0);
+      sit(last.clone().addScaledVector(way, -24).add(v(0, 7, 0)), last);
       say('Its flyers: run them down');
     },
     fly: (u) => {
       for (const w of fight.ships.ships) w.stun = 1e9;
-      for (const e of fight.fliers) if (e.alive) e.dmg.hull = Math.max(e.dmg.hull, e.dmg.hullMax * (u < 0.6 ? 0.6 : 0));
-      if (!mark.alive) mark = fight.fliers.find((e) => e.alive) ?? mark;
-      way.lerp(mark.flight.velocity.clone().normalize(), 0.05).normalize();
-      f.position.lerp(mark.flight.position.clone().addScaledVector(way, -20).add(v(0, 7, 0)), 0.1);
-      f.velocity.copy(mark.flight.velocity); f.throttle = 0.5;
-      point(beside(f.position, mark.flight.position, 3));
-      sw.input.fire = mark.alive && u > 0.35;
+      for (const e of fight.fliers) if (e.alive && !pack.includes(e)) e.alive = false;
+      chase(u);
+      for (const e of pack) if (e.alive) e.dmg.hull = e !== mark || u < 0.8 ? e.dmg.hullMax : Math.min(e.dmg.hull, 1);
+      if (mark.alive && u >= 0.8) mark.dmg.shield = 0;
+      const ahead = last.clone().addScaledVector(way, FAST * 4 * u);
+      f.position.copy(ahead).addScaledVector(way, -24).add(v(0, 7, 0));
+      f.velocity.copy(way).multiplyScalar(FAST); f.throttle = 0.5;
+      point(beside(f.position, mark.alive ? mark.flight.position : ahead, 3));
+      sw.input.fire = mark.alive && u > 0.3;
     },
   },
   charge: {
@@ -133,18 +153,19 @@ const scenes = {
     },
   },
   lines: {
-    seconds: 6, seat: true, cut: true,
+    seconds: 5, seat: true, cut: true,
     set: () => {
-      ground('siege', 19.6, 16);
-      until(() => fight.landings.filter((k) => k.ship?.alive && k.phase === 'far' && k.t > 2).length >= 2, 120);
+      ground('siege', 11, 16);
+      const up = () => fight.landings.filter((k) => k.ship?.alive && (k.phase === 'far' || k.phase === 'falls'));
+      until(() => up().length >= 2 && up().every((k) => k.phase === 'falls' || k.t > 6.5), 150);
+      // the eye on the ship's side of the town, turned to the middle of all there is to see: the ship, and its pods now
+      const flat = ship.place.clone().setY(0).normalize();
+      way = flat.clone().multiplyScalar(-1400).add(v(0, 420, 0));
+      const dirs = [ship.place, ...up().map((k) => k.ship.flight.position)].map((p) => p.clone().sub(way).normalize());
+      mark = dirs.reduce((s, d) => s.add(d), v(0, 0, 0)).normalize().multiplyScalar(1000).add(way).add(v(0, -40, 0));
       say('Below: the ship small and pale, its pods on lines of fire');
     },
-    fly: (u) => {
-      const flat = ship.place.clone().setY(0).normalize(), side = v(-flat.z, 0, flat.x);
-      // off to one side of the tower, the town under and the ship high ahead
-      const p = flat.clone().multiplyScalar(-260 + 50 * u).addScaledVector(side, 240).add(v(0, 260, 0));
-      sit(p, beside(p, ship.place.clone().lerp(p.clone().addScaledVector(flat, 1000), 0.7), 90));
-    },
+    fly: (u) => { sit(way.clone().addScaledVector(ship.place.clone().setY(0).normalize(), 30 * u), beside(way, mark, 200)); },
   },
   lands: {
     seconds: 8, seat: true, cut: true,
