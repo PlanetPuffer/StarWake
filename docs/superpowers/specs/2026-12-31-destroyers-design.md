@@ -92,7 +92,7 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 | **C2 Penetrating missile** | in rotation, after each C1 | the great hatch opens and its rim lights blue, 1.6 s; the missile warning, with its own word | one, speed 75, turning 1.0, 18 hull, 9 s | 25, past the shield to the hull | 31 / 33 |
 | **C3 Yours turned back** | 20 s since the last, dish standing, a missile of yours within 500 | the dish lights 1.2 s before | the nearest one turns round on whoever sent it and flies on as an enemy's | its own, at most 25 | 31 / 33 at most |
 | **C4 Jamming** | while its dish stands and you are within 900 | a line in the comms as it starts; the dish's face glows low | your radar shows snow: no dots but the destroyer's own | none | |
-| **C5 Drones** | someone within 350 for 1.5 s; once a rack | the cells' lamps light 0.8 s | three a rack, one rack after the other, the Swarm's drone, 4 hull | 2 a pass, each drone at most 4 passes | 15 a rack at most, over 12 s |
+| **C5 Drones** | someone within 350 for 1.5 s; once a rack | the cells' lamps light 0.8 s | three a rack, one rack after the other, the Swarm's drone, 4 hull | 2 a pass, each drone at most 2 passes, then it flies off and burns out | 15 / 16 a rack at most, over 6 s or more |
 
 - C1 to C5: C1 and C2 take turns; C5 takes a turn when it is due; C3 and C4 run beside them on clocks of their own, because neither hurts by itself. C3 never begins within 1.5 s of a missile's warning at you.
 - **H1's slug goes through everything** *(Owner)*: rocks, wrecks, ships of either side, its own friends for full harm. It stops only on a planet or moon and in a capital's or station's hull. Its friends do not move out of the lane and it does not wait for them: leading it on to them is meant to work.
@@ -138,7 +138,7 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 
 - The frame on High with three of them, a wave and all their attacks: at most 1 ms more than the same scene without, and under the 12 of the budget (`npm run gpuframe`).
 - In the sim: nothing allocated a step; all three together at most 0.15 ms a step; `perf`, `fleetperf` and `squadronperf` hold with their limits as they are.
-- Pools fixed: 3 lanes with 24 embers each, 3 rings, 24 missiles, 18 drones.
+- *(Proposed, not measured)* All of this section. Pools fixed: 3 lanes with 24 embers each, 3 rings, 24 missiles, 18 drones.
 
 ## 9. What is shared, what is new
 
@@ -161,7 +161,7 @@ Each is one PR, off in play until build 5: until then only a debug key brings on
 
 1. **The two models.** Opus. `src/gen/shipkit/destroyers.js`, `src/render/destroyerview.js`, a shot scenario; round three redrawn in the game's kit, moving parts (muzzle, plates, hatches, fan, racks), far form, racked drones cut. Run `modelcheck` on both at rest and through every travel, `gpuframe`. Tests: `destroyermodel.test.js` (limits of section 7, muzzle and hatches clear of the hull). Film: each opening and shutting, all round, from the side too.
 2. **The Hegemony's in flight and fight.** Opus. `src/sim/destroyer.js` (stats, flight, parts, plates, turns), `src/sim/destroyerhegemony.js`, small lines in `ai.js`, `world.js`. Tests: each attack's warning, cap and way out; a friend is cut; above and below the ring is safe; shot early, no six; plates. Film: all three attacks, a plate blown off, a kill from the bare side.
-3. **The Compact's.** Opus. `src/sim/destroyercompact.js`, the radar's snow in `src/ui`. Tests: shares of eight; dish off at once and in mid flight; one turned each 20 s, never under 1.2 s of warning; one jams of two; drones out once. Film: the same, with the dish broken half way.
+3. **The Compact's.** Opus. `src/sim/destroyercompact.js`, the radar's snow in `src/ui/radar.js` and `radarmodel.js`. Tests: shares of eight; dish off at once and in mid flight; one turned each 20 s, never under 1.2 s of warning; one jams of two; drones out once. Film: the same, with the dish broken half way.
 4. **In fleets and at your base.** Opus. `battle.js`, `baseraiders.js`, your own side's rules. Run `battlesim`, `fleetperf`, `baseperf`. Film: a fleet battle with two of theirs and one of yours.
 5. **In ordinary sectors, on for all.** Opus. `run.js` (weight, cap, stream), `tests/curvekit.js` (its work and harm). Run `npm run bands`, `squadmix` for each side, `perf`; the 100 seeds with and without of section 3; each weapon kind by itself: none under two thirds of the best one's time to break it; a player who sits off loses more often than one who fights. Film: one ordinary wave with one, from its coming to its end.
 6. **Pages, sounds, comms, changelog.** Sonnet, *small*. `encounterfacts.js`, `encounters.js`, `messages.js`, `src/audio/sounds.js`. Run `encounterpages`, `soundevents`, `mix`. Film: none; the two pages as pictures.
@@ -176,7 +176,7 @@ Builds 2 and 3 use sounds the game has; 6 gives them their own.
 
 ## 12. Open with the owner
 
-1. **May the railgun and the ring hurt their own side in full?** Our pick: yes; you can use it.
+1. **May an enemy's railgun and ring hurt its own friends in full?** Our pick: yes; you can use it. (Your own navy's hurt you at half: section 6.)
 2. **Your own navy's destroyer beside you in fleet battles, not in ordinary sectors?** Our pick: yes.
 3. **Does the jamming take the whole radar, or only half its reach?** Our pick: the whole, within 900 of it, till the dish breaks.
 4. **A pair in one wave from sector 9?** Our pick: yes, one sector in seven or so.
