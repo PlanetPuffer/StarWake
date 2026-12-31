@@ -259,5 +259,5 @@ what a shot hits, which runs on over her engines' flames (now 887).
   her middle), the riot line's way round her (376, which leaves room for the line's own width), the storm's room (69 over her, 180 to 421 out, 515 long), her broken block's way, the rocket's stand off its rack.
 - **What belongs to the fight and stayed**: every reach, speed, harm, telegraph and count of her attacks; how fast she flies and turns; how far off she keeps, arrives and parks; how far off a riot line sees you. The numbers in the notes above are of the old size.
 - **How hard**, her hull as it was: `bossfights.mjs barge --sector 4,8 --waves --taken`, 12 seeds, the mean over the eleven full kits, before and after: 66 and 66 s at sector 4, 69 and 69 s at sector 8; harm taken a minute, over all twelve,
-  350 and 374, 423 and 388. `rogueboss.mjs`, 40 seeds, fights won of the 160 at both sectors by both hands: 32 and 28, a lost one lasting 82 s in both. All of it within chance.
+  350 and 374, 423 and 388. `rogueboss.mjs`, fights won at both sectors by both hands: 32 and 23 of 160 (seeds 1 to 40), 67 and 64 of 400 (41 to 140), a lost one lasting 82 and 84 s. All of it within chance. She passes the wrecks by 106 at the least, where it was 21.
 
