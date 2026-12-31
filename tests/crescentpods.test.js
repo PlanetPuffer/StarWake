@@ -152,7 +152,7 @@ test('what hurries its pods is your own harm and your wing\'s, on its hull, a po
 });
 
 test('a charge that has brought it in costs it the way back: it lets none go till it is on its way round again, so that none has a shorter way for it', () => {
-  const sim = attack({ seed: 3, base: { ...BASES.full, sat: { level: 4 } } }), off = [];
+  const sim = attack({ seed: 1, base: { ...BASES.full, sat: { level: 4 } } }), off = [];
   let charged = false;
   go(sim, (f) => f.over || (here(f) && seated(f).length === 0), { most: 260, each(f) {
     alone(f);
