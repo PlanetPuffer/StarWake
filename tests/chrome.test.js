@@ -220,7 +220,7 @@ await onPage('the deck fits', async () => {});
     assert.equal(stand.started().length, 2);
     const switches = readFileSync(join(stand.dir, `pid-${stand.started()[0]}`), 'utf8');
     assert.match(switches, /--headless=new/);
-    assert.doesNotMatch(switches, /swiftshader|--ignore-gpu-blocklist/);
+    assert.doesNotMatch(switches, /--use-angle=|--ignore-gpu-blocklist/); // (none of the usual ones: Playwright's own are not ours)
     assert.ok(await gone(stand.started()), 'a stand-in Chrome is still running');
   } finally { stand.remove(); }
 });

@@ -82,5 +82,5 @@ test('the Capital tab: every name and button has its own place, is whole and tak
       assert.equal(names.length, each, at);
       for (const n of names) assert.equal(meets(n, room), width > 820, `${n.name}: ${at}`);
     }
-  });
+  }, { seconds: 240 }); // (twice the whole file's time on GitHub)
 });
