@@ -309,7 +309,7 @@ export function* buildView(sim, gfx, base = null) {
   if (sim.satBelow) yield* cruisers.prepare(sim.satBelow.design);
   const satBelow = sim.satBelow ? createSatBelowView(sim, root, effects, cruisers, sunDirection(sim.terrain.plan), (ship) => actors.meshOf(ship)) : null; // their satellite, far over the ground of a planet you attack
   if (sim.baseFight?.packs) yield* armyShapes();
-  const landed = sim.baseFight?.packs ? createBloomArmyView(sim, root, effects, (ship) => actors.meshOf(ship), () => crescent.shown?.ship.object ?? null) : null; // the Bloom's pods and soldiers on its ground
+  const landed = sim.baseFight?.packs ? createBloomArmyView(sim, root, effects, (ship) => actors.meshOf(ship), () => crescent.shown?.ship.object ?? null, () => base?.object ?? null) : null; // the Bloom's pods and soldiers on its ground
   const overhead = sim.baseFight?.overhead ? yield* createCrescentAboveView(sim, root) : null; // …and its great ship, far over that
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);

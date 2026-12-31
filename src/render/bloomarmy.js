@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { ARMY, ARMY_SHELL, POD_JAWS, POD_LONG, jawAt } from '../gen/shipkit/bloomarmy.js';
 import { BULWARK } from '../gen/shipkit/bulwark.js';
+import { DIGGER } from '../gen/shipkit/digger.js';
 import { createKit } from '../gen/shipkit/kit.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { BLOOM_PAINT } from '../gen/palettes.js';
@@ -15,6 +16,7 @@ import { POD_REACH } from '../gen/shipplan.js';
 import { OVERHEAD } from '../sim/crescentabove.js';
 import { shipGap, shipMeets } from './podclear.js';
 import { MOST as BULWARKS, createBulwarkView } from './bulwarks.js';
+import { MOST as DIGGERS, createDiggerView } from './diggers.js';
 import { shellShares } from './groundlook.js';
 import { shipMaterial } from './kitship.js';
 import { createUnderlight } from './underlight.js';
@@ -44,7 +46,7 @@ let shapes = null; // each body of them, once made
 export function* armyShapes() {
   if (shapes) return;
   const made = {};
-  for (const [name, draw] of [...Object.entries(ARMY), ...Object.entries(BULWARK).map(([name, draw]) => [`bulwark ${name}`, draw])]) {
+  for (const [name, draw] of [...Object.entries(ARMY), ...Object.entries(BULWARK).map(([name, draw]) => [`bulwark ${name}`, draw]), ...Object.entries(DIGGER).map(([name, draw]) => [`digger ${name}`, draw])]) {
     const kit = createKit();
     draw(kit);
     made[name] = kit.finish();
@@ -144,8 +146,8 @@ export function crescentAir(material, fades) {
 }
 const lightOf = ({ vertexShader, fragmentShader }, white = 0.75) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uWhite: { value: white }, uColor: { value: new THREE.Color(BLOOM_PAINT[ARMY_SHELL.inner]) } }, transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide });
 
-/** What of the Bloom's is on the ground of `sim`'s fight, in `root`; `meshOf(ship)`: where a ship is drawn this frame; `crescentAt()`: where its great ship is, or null (in space, with pods in its seats). */
-export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () => null) {
+/** What of the Bloom's is on the ground of `sim`'s fight, in `root`; `meshOf(ship)`: where a ship is drawn this frame; `crescentAt()`: where its great ship is, or null (in space, with pods in its seats); `baseAt()`: the base as it is drawn, or null. */
+export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () => null, baseAt = () => null) {
   const group = new THREE.Group(), fight = sim.baseFight, space = Boolean(fight.inSpace), high = space ? () => -Infinity : (x, z) => sim.terrain.surfaceAt(x, z); // (in space its pods alone, on their way: sim/spacepods.js)
   group.name = 'bloom army';
   root.add(group);
@@ -165,9 +167,10 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
   for (const mesh of [fires, rings, earth]) { mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, FLAT); }
   fires.name = 'bloom pod fire';
   group.add(...herds.map((h) => h.mesh), fires, rings, earth);
-  const under = space ? null : createUnderlight(MOST + 5 * BULWARKS, BLOOM_PAINT[ARMY_SHELL.inner], high);
+  const under = space ? null : createUnderlight(MOST + 5 * BULWARKS + DIGGERS, BLOOM_PAINT[ARMY_SHELL.inner], high);
   if (under) group.add(under.mesh);
-  const shields = fight.brings?.some(({ role }) => role === 'bulwark') ? createBulwarkView(sim, group, { herd: herdOf, coat, strips: (count, white) => strips(plane(-1, 1, { way: 4, lit: 1 }, count), count, white), lies, under, effects, meshOf, high }) : null;
+  const tools = { herd: herdOf, coat, strips: (count, white) => strips(plane(-1, 1, { way: 4, lit: 1 }, count), count, white), lies, under, effects, meshOf, high, baseAt }, comes = (kind) => fight.brings?.some(({ role }) => role === kind);
+  const shields = comes('bulwark') ? createBulwarkView(sim, group, tools) : null, diggers = comes('digger') ? createDiggerView(sim, group, tools) : null;
   const air = space ? null : crescentAir(shell, true); // (its pods come to the army out of the air their ship is seen through)
   if (space) for (const mesh of [top.mesh, low.mesh, far.mesh, rings, earth]) mesh.visible = false;
 
@@ -296,6 +299,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
       return;
     }
     if (k.phase === 'opens' && k.pack?.bears && k.pack.bells.length === 0) shields?.waits(st.at, Math.atan2(k.spot.x - k.pack.leads.x, k.spot.z - k.pack.leads.z));
+    if (k.phase === 'opens' && k.pack?.digs && k.pack.bells.length === 0) diggers?.waits(st.at, Math.atan2(k.at.x, k.at.z));
     const t = k.phase === 'opens' ? k.t : 9, open = k.phase === 'opens' || k.phase === 'shell';
     own.compose(v.copy(st.at).setY(st.at.y - sinks - (st.down === null ? 0 : 1.1 * smoothstep(st.down, 0, POD_TIME.drills))), st.q, s3.setScalar(big));
     const whole = space || k.seat === undefined || k.phase !== 'far' || k.t >= WITH_SHIP; // (else its ship draws it)
@@ -359,14 +363,16 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
       for (const h of herds) h.begin();
       under?.begin();
       shields?.begin();
+      diggers?.begin(eye);
       for (const mesh of [fires, rings]) for (let i = 0; i < PODS; i++) mesh.setMatrixAt(i, FLAT);
       for (const k of fight.landings) drawPod(k, k.n % PODS, dt, time);
       near.length = 0;
-      for (const { bells: list } of fight.packs) for (const b of list) if (b.bulwark) shields.draw(b, dt, time, eye); else drawBell(b, dt, time, eye);
+      for (const { bells: list } of fight.packs) for (const b of list) if (b.bulwark) shields.draw(b, dt, time, eye); else if (b.digger) diggers.draw(b, dt, time); else drawBell(b, dt, time, eye);
       near.sort((a, b) => a.sort - b.sort);
       near.forEach((st, i) => { st.whole = i < SEEN.whole && st.sort < SEEN.near * SEEN.near; stand(st, time); });
       for (const h of herds) h.end();
       shields?.end(dt);
+      diggers?.end(dt);
       under?.end();
       for (const mesh of [fires, rings]) { mesh.instanceMatrix.needsUpdate = true; for (const a of ['way', 'lit', 'near']) if (mesh.geometry.attributes[a]) mesh.geometry.attributes[a].needsUpdate = true; }
     },
@@ -374,6 +380,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
       for (const { mesh } of herds) { mesh.geometry.dispose(); mesh.dispose(); }
       for (const mesh of [fires, rings, earth]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }
       shields?.dispose();
+      diggers?.dispose();
       under?.dispose();
       soldier.dispose();
       shell.dispose();

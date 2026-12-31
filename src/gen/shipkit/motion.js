@@ -70,9 +70,9 @@ export function createMoves(parts) {
       }
       return p;
     },
-    /** All that `carry` does to a point on part `part`, as one matrix; null where it flares on the way, which is none. */
-    standing(part) {
-      const out = new Matrix4();
+    /** All that `carry` does to a point on part `part`, as one matrix (`out`); null where it flares on the way, which is none. */
+    standing(part, out = new Matrix4()) {
+      out.identity();
       for (let k = part, i = 0; i < DEEP && k >= 0; i++, k = uAt[k].w) {
         if (uSlide[k].w !== 0) return null;
         _p.copy(uAt[k]);
