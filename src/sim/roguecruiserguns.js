@@ -153,10 +153,12 @@ export function createRogueGuns(world) {
       for (const i of GREENS) if (!c.gone.has(GUNS[i].name) && !c.arms.guns[i].on && !taken.includes(i) && may(i)) { taken.push(i); return i; }
       return -1;
     },
+    /** How long a row takes to somebody at `at`. */
+    fliesTo: (c, at) => Math.min(ROW.flies, at.distanceTo(c.flight.position) / ROW.speed),
     /** The row gun `i` would throw at `mark` in `wait` s, laid into `arms.row`, `lead` of the mark's way there ahead of it: where its middle comes to be and when, and which way it lies, flat to the ship (it is to be seen while `fill` is over 0): false if that is out of its reach. */
     lay(c, i, mark, wait, lead = 1) {
       const { row } = c.arms, f = mark.flight;
-      row.flies = Math.min(ROW.flies, f.position.distanceTo(c.flight.position) / ROW.speed);
+      row.flies = io.fliesTo(c, f.position);
       row.at.copy(f.position).addScaledVector(f.velocity, (wait + row.flies) * lead);
       row.laid = false;
       if (row.at.distanceTo(c.flight.position) > ROW.reach || !io.clear(c, i, row.at)) return false;
@@ -176,7 +178,9 @@ export function createRogueGuns(world) {
     follows(c, i, mark, wait) {
       if (io.lay(c, i, mark, wait)) return;
       if (!io.lay(c, i, mark, wait, 0)) {
-        inWorld(c, c.arms.row.at.copy(c.arms.guns[i].own));
+        const { row } = c.arms;
+        inWorld(c, row.at.copy(c.arms.guns[i].own));
+        row.flies = io.fliesTo(c, row.at);
         io.lies(c, i);
         return;
       }

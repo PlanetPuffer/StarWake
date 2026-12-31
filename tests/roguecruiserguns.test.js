@@ -201,6 +201,16 @@ test('a mark whose way ahead is past its gun is thrown a row with less lead, not
   assert.ok(rows.length >= 3 && rows.every((n) => n > ROW.count / 2), `${rows}`);
 });
 
+test('a row held where it last lay, its mark gone close behind the ship, comes no faster for that', () => {
+  let rows = 0;
+  fight({ seed: 3, s: 90, off: ['prow', 'gun 1', 'gun 3'], each({ sim, c, evs }) {
+    const { row } = c.arms;
+    if (evs.some((e) => e.what === 'thorns')) { rows++; assert.ok(row.flies >= Math.min(ROW.flies, row.at.distanceTo(c.flight.position) / ROW.speed) - 0.05, `${row.flies} s`); }
+    holds(c, sim.player, row.fill > 0 ? V(0, 60, 60) : V(0, 0, -300));
+  } });
+  assert.ok(rows >= 3, `${rows}`);
+});
+
 test('the lightning broken off by distance, the spit it was begun with goes on', () => {
   let was = null, broken = 0;
   const all = rounds({ seed: 5, left: 0.3, s: 90, each({ sim, c }) {
