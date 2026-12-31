@@ -35,7 +35,7 @@ const COMES = 8;     // a drum that is not round to its mark in so long gives it
 const LEAVES = 0.24; // seconds a corkscrew's rocket flies straight, out of its tube, before it winds
 const AHEAD = 1;     // a salvo's rocket that would meet her within so long bears away
 const OWN = 1.2;     // for so long a rocket is not asked about the drum it left
-const PLATE = 5;     // half as thick as a rocket is where it meets her
+const PLATE = 0.7 * UNIT; // half as thick as a rocket is where it meets her
 
 /** A drum's own state: `left` rockets in it, `turned` how far it is round (radians; tube `i` is before the guide at i notches), `fills` seconds to the next in, `on` whether it is after someone. */
 export const createDrum = () => ({ left: TUBES, turned: 0, fills: 0, on: false });

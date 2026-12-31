@@ -8,6 +8,7 @@ import { seedFor } from '../gen/scene.js';
 import { DEFENCES, SCHOOL, breakAt, garageBegins, garageKept, garageLine, keysOf, levelOf, levelStands, onDuty, placeOf, postKey, postLeft, standingOf, thingAt, wreckedIn } from './base.js';
 import { UP_MOST } from './baseships.js';
 import { battlePay } from './bosspay.js';
+import { BULWARK_COMES } from './bulwark.js';
 import { CAPITALS } from './capitalraid.js';
 import { afterSquads, vehiclesGuard } from './garagealone.js';
 import { bloomHeld } from './territory.js';
@@ -62,6 +63,8 @@ export function shieldsAmong(rng, size, stalkers, waves) {
 export const drops = (s, size = 'assault') => SIZES[size].drops(s);
 /** In an attack fought on the ground and over it (baseboth.js), as in one in space, their cruiser counts for so many of its dropships; beside it come the others, never fewer than BOTH_LEAST. */
 export const ABOVE_WORTH = 2;
+/** Vehicles in one landing. */
+export const SQUAD = 3;
 const BOTH_LEAST = 3;
 export const bothDrops = (s, size) => Math.max(BOTH_LEAST, drops(s, size) - ABOVE_WORTH);
 /** An attack's dropships in waves, as waves.js takes them: a dropship a lot, `next` s after the one before it; `n`, how many there are, in `waves` waves. */
@@ -91,14 +94,16 @@ function podWaves(size, held) {
 }
 /** The seed that an attack settled by `own` is fought from. */
 const foughtFrom = (own) => seedFor('belt', own);
+/** The first sector that a pod may bear a bulwark over, never in a raid (bulwark.js). */
+const BULWARK_FROM = 7;
 const inOne = (s, size) => (s >= 8 ? 6 : size === 'assault' && s < 6 ? 3 : 4);
 /**
  * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`;
- * `ship`: which waves are the Crescent's to let go; `falling`: where that comes, the first wave is on its way as you arrive, all of it at once. As strong together as a navy's attack of that size. `both`: fought on the ground and over it at once; `held`: how many of the first it holds back (lastOfAll).
+ * `ship`: which waves are the Crescent's to let go; `bulwarks`: one of each wave bears a bulwark, in the place of so many soldiers; `falling`: where that comes, the first wave is on its way as you arrive, all of it at once. As strong together as a navy's attack of that size. `both`: fought on the ground and over it at once; `held`: how many of the first it holds back (lastOfAll).
  */
 export function podsFor(s, size, rng, falling = false, both = false, held = 0) {
   const stout = (both && PACK_STOUT.both[size]) || PACK_STOUT[size], waves = podWaves(size, held);
-  return { each: inOne(s, size), ship: OFF_SHIP[size], stout: stoutAt(s, stout), waves: waves.map((n, w) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) * Number(!(falling && w === 0 && OFF_SHIP[size].length)) })); }) };
+  return { each: inOne(s, size), bulwarks: s >= BULWARK_FROM && size !== 'raid' ? Math.min(BULWARK_COMES.for, inOne(s, size) - 1) : 0, ship: OFF_SHIP[size], stout: stoutAt(s, stout), waves: waves.map((n, w) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) * Number(!(falling && w === 0 && OFF_SHIP[size].length)) })); }) };
 }
 /** The sides of the base a way in begins on, and so the Bloom's pods fall on; and the stream their order in the attack from `seed` is drawn on, `shuffled` first of all: the first wave takes the first of them (basepods.js, and podsboth.js where it is fought above too: `both`). */
 export const POD_SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);

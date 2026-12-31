@@ -15,6 +15,8 @@ export const PROW = Object.freeze({ tip: -55, foot: -33, in: 10, hinge: -46.4, p
 export const HOLDS = (8 * Math.PI) / 180;
 /** A gun's barrels swing this far off straight ahead and no further (radians): past it she does not fire that gun. */
 export const SWINGS = 0.85;
+/** Broken, she comes apart in three: her skin, her neck and her stern. Where those part, along her as she lies shut, in the world's units. */
+export const BREAKS = Object.freeze([-60, 60]);
 /** The charge's two beams meet this far ahead of her middle (360 in the world). */
 export const MEETS = 120;
 
@@ -42,7 +44,7 @@ export const frame = () => ({ hinge: new Vector3(), way: new Vector3(), face: ne
  * face's, and `across` it, each of length one; and `mouth`, the middle of its jet's mouth. The jet leaves there, along `way`, whatever way it is folded.
  */
 export function finFrame(i, act, lean = 0, out = frame()) {
-  const f = FINS[i], [x, y] = f.out, t = folded(act, lean) - TUCK, c = Math.cos(t), s = Math.sin(t);
+  const f = FINS[i], x = f.out[0], y = f.out[1], t = folded(act, lean) - TUCK, c = Math.cos(t), s = Math.sin(t);
   out.hinge.set(f.at[0], f.at[1], f.at[2] + slid(act));
   out.way.set(x * s, y * s, c);
   out.face.set(x * c, y * c, -s);
@@ -71,15 +73,15 @@ export function footOf(i, act, out = new Vector3()) {
   const { up, stowed, out: o } = GUNS[i], t = runOut(i, act), r = stowed.r + (o.r - stowed.r) * t;
   return out.set(up[0] * r, up[1] * r, stowed.z + (o.z - stowed.z) * t);
 }
-const turnOf = (aim) => { const a = Math.hypot(aim.pitch, aim.yaw); return a < 1e-9 ? _q.identity() : _q.setFromAxisAngle(_w.set(aim.pitch / a, -aim.yaw / a, 0), a); };
+const turnOf = (aim) => { const a = Math.sqrt(aim.pitch * aim.pitch + aim.yaw * aim.yaw); return a < 1e-9 ? _q.identity() : _q.setFromAxisAngle(_w.set(aim.pitch / a, -aim.yaw / a, 0), a); };
 const AHEAD = Object.freeze({ yaw: 0, pitch: 0 });
 /** Offset [across, up, ahead] of gun `i`'s own lengths in the ship's drawing, into `out`. */
 const laid = ({ up, size }, x, y, z, out) => out.set((up[1] * x + up[0] * y) * size, (-up[0] * x + up[1] * y) * size, -z * size); // (its right is up × aft)
 /** Point `p` of gun `i`'s barrels where they stand turned by `aim` about their pins, into `out`. */
-function onGun(i, [x, y, z], act, aim, out) {
-  const g = GUNS[i], [px, py, pz] = MUZZLE[g.kind].pins;
-  laid(g, x - px, y - py, z - pz, _v).applyQuaternion(turnOf(aim));
-  return footOf(i, act, out).add(_v).add(laid(g, px, py, pz, _v));
+function onGun(i, p, act, aim, out) {
+  const g = GUNS[i], { pins } = MUZZLE[g.kind];
+  laid(g, p[0] - pins[0], p[1] - pins[1], p[2] - pins[2], _v).applyQuaternion(turnOf(aim));
+  return footOf(i, act, out).add(_v).add(laid(g, pins[0], pins[1], pins[2], _v));
 }
 /** The pins gun `i`'s barrels swing on, into `out`. */
 export const pinsOf = (i, act = 1, out = new Vector3()) => onGun(i, MUZZLE[GUNS[i].kind].pins, act, AHEAD, out);
@@ -90,14 +92,14 @@ export const boreOf = (i) => MUZZLE[GUNS[i].kind].r * GUNS[i].size;
 /** How gun `i` has to turn for its barrels to point at `target` (in her own drawing's lengths), into `out`. */
 export function aimOf(i, target, act = 1, out = { yaw: 0, pitch: 0 }) {
   _t.subVectors(target, pinsOf(i, act, _t)).normalize();
-  const off = Math.acos(clamp(-_t.z, -1, 1)), flat = Math.hypot(_t.x, _t.y) || 1;
+  const off = Math.acos(clamp(-_t.z, -1, 1)), flat = Math.sqrt(_t.x * _t.x + _t.y * _t.y) || 1; // (hypot makes an object a call)
   out.yaw = (_t.x / flat) * off; out.pitch = (_t.y / flat) * off;
   return out;
 }
 
 // ---------- the peaks ----------
-/** The two Bloom peaks on the shoulders of the skin's mouth, riding on it: their feet, the tips their beams leave, and half as wide a beam. */
-export const PEAKS = freeze([1, -1].map((s, i) => ({ name: `peak ${i + 1}`, foot: [s * 5.3, 7, -29.5], at: [s * 6.6, 10.2, -38.5], r: 0.45 })));
+/** The two Bloom peaks, laid flat along the skin's shoulders and riding on it: where each one's back end is, the mouth at its front its beam leaves by, and half as wide a beam. */
+export const PEAKS = freeze([1, -1].map((s, i) => ({ name: `peak ${i + 1}`, a: s * 0.785, foot: [s * 7.9, 7.4, -9], at: [s * 5.6, 7.1, -42], r: 0.45 })));
 export const peakAt = (i, act = 0, out = new Vector3()) => { const [x, y, z] = PEAKS[i].at; return out.set(x, y, z + slid(act)); };
 
 /** Her three engines, each off another ship: its middle line, its mouth and its bell, half as wide. */
@@ -107,20 +109,20 @@ export const ENGINES = freeze([{ name: 'engine 1', at: [-0.8, 10.6], z: [34, 62]
 /** The steel point as capsules, tall and thin as it is: from, to, half as thick. It rides as it draws in. */
 const POINT = freeze([[-46.4, -42.5, 1.4, 2.7], [-42.5, -39, 2, 3.7], [-39, -33, 1.4, 3.7]].flatMap(([z0, z1, high, r]) => [-1, 0, 1].map((y) => [[0, y * high - 0.6, z0], [0, y * high, z1], r])));
 /** The prongs its tip parts into: which way each swings, and where its hinge and its end are. */
-export const PRONGS = freeze([[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, y]) => ({ side: [x, y], out: [x * 0.36, y * 0.93, 0], at: [x * 0.8, y * 1.8 - 0.8, PROW.hinge], tip: [x * 0.15, y * 0.6 - 1, PROW.tip], r: 1.15 })));
+export const PRONGS = freeze([[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, y]) => ({ side: [x, y], out: [x * 0.36, y * 0.93, 0], at: [x * 0.8, y * 1.8 - 0.8, PROW.hinge], tip: [x * 0.15, y * 0.6 - 1, PROW.tip], r: 1.15, thins: 0.35 })));
 /** The end of prong `p`, `parted` so far, before the point draws in, into `out`. */
 export const prongEnd = (p, parted, out) => { _v.set(p.tip[0] - p.at[0], p.tip[1] - p.at[1], p.tip[2] - p.at[2]).applyAxisAngle(_w.set(p.out[1], -p.out[0], 0), PROW.parts * parted); return out.set(...p.at).add(_v); };
-/** How near the line from `a` to `b` comes to the line from `c` to `d`. */
-function between(a, b, c, d) {
+/** How near the line from `a` to `b` comes to the line from `c` to `d`, or to a cone about that: `thins`, how much less thick it is at `d`. */
+function between(a, b, c, d, thins = 0) {
   const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = d.x - c.x, vy = d.y - c.y, vz = d.z - c.z, wx = a.x - c.x, wy = a.y - c.y, wz = a.z - c.z;
   const uu = ux * ux + uy * uy + uz * uz, uv = ux * vx + uy * vy + uz * vz, vv = vx * vx + vy * vy + vz * vz, uw = ux * wx + uy * wy + uz * wz, vw = vx * wx + vy * wy + vz * wz, det = uu * vv - uv * uv;
   let s = det > 1e-9 ? clamp((uv * vw - vv * uw) / det) : 0;
   const t = clamp((uv * s + vw) / vv);
   s = clamp((uv * t - uw) / uu);
-  return Math.hypot(wx + s * ux - t * vx, wy + s * uy - t * vy, wz + s * uz - t * vz);
+  return Math.hypot(wx + s * ux - t * vx, wy + s * uy - t * vy, wz + s * uz - t * vz) + thins * t;
 }
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _aim = { yaw: 0, pitch: 0 }, WHOLE = Object.freeze({ act: 1, parted: 0, gone: Object.freeze([]) });
-const past = (from, target, half, c, d, r) => between(from, target, c, d) > r + half;
+const past = (from, target, half, c, d, r, thins) => between(from, target, c, d, thins) > r + half;
 /** Whether what leaves `from` for `target`, `half` as wide, misses her steel point. */
 function missesPoint(from, target, half, act, parted = 0, gone = WHOLE.gone) {
   if (gone.includes('prow')) return true;
@@ -128,7 +130,7 @@ function missesPoint(from, target, half, act, parted = 0, gone = WHOLE.gone) {
   for (const [c, d, r] of POINT) if (!past(from, target, half, _c.set(c[0], c[1], c[2] + back), _d.set(d[0], d[1], d[2] + back), r)) return false;
   for (const p of PRONGS) {
     prongEnd(p, parted, _d).z += back;
-    if (!past(from, target, half, _c.set(p.at[0], p.at[1], p.at[2] + back), _d, p.r)) return false;
+    if (!past(from, target, half, _c.set(p.at[0], p.at[1], p.at[2] + back), _d, p.r, p.thins)) return false;
   }
   return true;
 }
@@ -157,22 +159,23 @@ export const peakClear = (i, target, state = WHOLE) => !(state.gone ?? WHOLE.gon
 /**
  * What of her can be shot off, and what is only hit: each part's `share` of her hull; `takes`, how much of a hit there tells; and the box it
  * fills (`half` its half lengths, `mid` its middle) in its own frame, which `standing` stands. `off`: it comes away, leaving a stump.
+ * `round`: how wide and high the boxes are that fill one with no corners, as the skin is: the peaks lie on its shoulders.
  */
 export const PARTS = freeze([
   ...FINS.map((f) => ({ name: f.name, kind: 'fin', off: true, share: 0.07, takes: 1, half: [f.wide * 0.9, f.thick, f.long / 2], mid: [0, 0, f.long / 2] })),
   ...GUNS.map((g) => ({ name: g.name, kind: g.kind, off: true, share: 0.04, takes: 1, half: [1.4 * g.size, 1.2 * g.size, 4 * g.size], mid: [0, 1.1 * g.size, -1.8 * g.size] })),
   { name: 'prow', kind: 'prow', off: true, share: 0.07, takes: 1, half: [3.2, 4.6, 11], mid: [0, -0.4, -44] },
-  ...PEAKS.map((p) => ({ name: p.name, kind: 'peak', off: true, share: 0.025, takes: 1, half: [2, 2.4, 6.2], mid: p.foot.map((v, c) => (v + p.at[c]) / 2) })),
+  ...PEAKS.map((p) => ({ name: p.name, kind: 'peak', off: true, share: 0.025, takes: 1, half: [2.5, 1.7, 15.9], mid: [Math.sign(p.at[0]) * 6.6, 7.1, -25.4] })),
   ...ENGINES.map((e) => ({ name: e.name, kind: 'engine', off: true, share: 0.09, takes: 1.5, half: [e.r, e.r, (e.z[1] - e.z[0]) / 2], mid: [...e.at, (e.z[0] + e.z[1]) / 2] })),
   { name: 'neck', kind: 'neck', off: false, share: 0, takes: 1.5, half: [3.6, 4.6, 34], mid: [0, 0, 0] },
-  { name: 'skin', kind: 'skin', off: false, share: 0, takes: 0.6, half: [8.6, 8.2, 18], mid: [0, 0, -21] },
+  { name: 'skin', kind: 'skin', off: false, share: 0, takes: 0.6, half: [8.6, 8.2, 18], round: [[8.6, 3.1], [6.1, 5.8], [3.3, 8.2]], mid: [0, 0, -21] },
 ]);
 export const PART = Object.freeze(Object.fromEntries(PARTS.map((p) => [p.name, p])));
-const _f = frame(), Z = new Vector3(0, 0, 1);
+const _f = frame(), Z = new Vector3(0, 0, 1), MIDDLE = [0, 1.1, 1.8]; // (the last: of a gun, in its own lengths)
 /** Where the box of part `p` (PARTS) stands on a ship open by `act`, its fins leaning by `lean`: its middle into `pos`, how it is turned into `turn`, in her own drawing. */
 export function standing(p, act, lean, pos, turn) {
   turn.identity();
-  pos.set(...p.mid);
+  pos.set(p.mid[0], p.mid[1], p.mid[2]);
   if (p.kind === 'fin') {
     const i = PARTS.indexOf(p);
     finFrame(i, act, lean, _f);
@@ -180,9 +183,12 @@ export function standing(p, act, lean, pos, turn) {
     pos.copy(_f.hinge).addScaledVector(_f.way, p.mid[2]);
   } else if (MUZZLE[p.kind]) {
     const i = PARTS.indexOf(p) - FINS.length;
-    onGun(i, [0, 1.1, 1.8], act, AHEAD, pos);
+    onGun(i, MIDDLE, act, AHEAD, pos);
     turn.setFromAxisAngle(Z, -GUNS[i].a);
   } else if (p.kind === 'prow') pos.z += drawnIn(act);
-  else if (p.kind === 'peak' || p.kind === 'skin') pos.z += slid(act);
+  else if (p.kind === 'peak' || p.kind === 'skin') {
+    pos.z += slid(act);
+    if (p.kind === 'peak') turn.setFromAxisAngle(Z, p.name === PEAKS[0].name ? -PEAKS[0].a : -PEAKS[1].a);
+  }
   return pos;
 }

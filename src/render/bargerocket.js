@@ -13,7 +13,7 @@ export const ROCKET_NOSE = (HEAD - ROCKET[0][0]) * SIZE;
  * Its ribbon beside an Arsenal's missile's, and the lights at its tail and nose, across: all narrower than its tube. It is seen far off by how bright
  * the lamp at its nose is, which its body cannot hide as it comes at you, and which is never less than `FAR` of its distance across.
  */
-export const DRUM_TRAIL = 1.6, FLAME = 6, FAR = 0.008;
+export const DRUM_TRAIL = 0.39 * SIZE, FLAME = 1.46 * SIZE, FAR = 0.008;
 const LIT = 5; // its nozzle glows by so much
 const FIN = [[1.8, 0.7], [3.65, 0.7], [4.2, 1.6], [3.3, 1.6]], THICK = 0.08; // one of four: how far along, how far out
 

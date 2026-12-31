@@ -153,7 +153,7 @@ function windows(b, { position, quaternion }, light) {
     const lit = b.t - w.t, fired = lit - tell, dark = fired - (rounds - 1) * apart;
     if (lit <= 0 || dark > 0.35) continue;
     const laid = Math.max(0, Math.min(1, (b.t - tell + stands) / 0.15)), strong = Math.min(1, lit / 0.12) * (0.5 + 0.5 * laid) * (dark > 0 ? 1 - dark / 0.35 : 1);
-    _z.set(w.at[0] * UNIT + b.side * 4, w.at[1] * UNIT, w.at[2] * UNIT).applyQuaternion(quaternion).add(position);
+    _z.set((w.at[0] + b.side * 0.6) * UNIT, w.at[1] * UNIT, w.at[2] * UNIT).applyQuaternion(quaternion).add(position);
     light.add(_a.copy(_z).sub(_y), _b.copy(_z).add(_y), _c.copy(WINDOW).lerp(BRIGHT, laid), strong, PANE);
     const since = fired - apart * Math.min(rounds - 1, Math.floor(fired / apart));
     if (fired >= 0 && since < GOES) light.add(_z.addScaledVector(_x, FLANK), _b.copy(_z).addScaledVector(_x, 46), WHITE, 1.3 * (1 - since / GOES), FLASH);

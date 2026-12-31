@@ -3,13 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIRE_DRUMS, chuteMouth, doorTo } from '../src/sim/bargefuel.js';
-import { CHUTES } from '../src/gen/warships/bargelayout.js';
+import { CHUTES, UNIT } from '../src/gen/warships/bargelayout.js';
 import { clearLine } from '../src/sim/bargebeam.js';
 import { DT } from './simkit.js';
 import { V, meet, on, said } from './bargelinekit.js';
 
 const ALL = ['turnIn', 'scrap', 'grip', 'rockets', 'broadside', 'fuel', 'line'], CYCLE = 24; // the longest rest of the attacks that reach there, 14, and another of them between, with its warning and its way
-const PLACES = { 'close under her': V(0, -210, 0), 'under her': V(0, -290, 0), 'well under her': V(0, -390, 0), 'off her left quarter': V(-340, 0, 290), 'off her right quarter': V(340, 0, 290), 'by her left ribs': V(-268, 0, 0), 'by her right ribs': V(268, 0, 0), 'by her ribs, aft': V(268, -10, 200) };
+const PLACES = Object.fromEntries(Object.entries({ 'close under her': [0, -30, 0], 'under her': [0, -41.5, 0], 'well under her': [0, -55.7, 0], 'off her left quarter': [-48.6, 0, 41.5], 'off her right quarter': [48.6, 0, 41.5], 'by her left ribs': [-38.3, 0, 0], 'by her right ribs': [38.3, 0, 0], 'by her ribs, aft': [38.3, -1.4, 28.6] })
+  .map(([name, at]) => [name, V(...at).multiplyScalar(UNIT)]));
 
 for (const stage of [2, 3, 4]) test(`stage ${stage}: whoever stays under her, off a quarter of her stern or by her ribs is hurt within every cycle`, () => {
   for (const [name, at] of Object.entries(PLACES)) {

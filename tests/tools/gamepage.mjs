@@ -35,6 +35,18 @@ const SHEATH = (far, round, state = '') => `{
     Object.assign(ship.state, { act: 1, parted: 1, spark: 1, engine: 0.4, heat: [1, 0.6, 0.2], jets: [1, 0.5, 0], bores: ship.state.bores.map(() => 1) }${state && `, ${state}`});
     sw.advance(0.05);
   }`;
+/** Page code: the rogues' cruiser as the sim flies it, gliding on its jets, you `far` before it; with `then` done to it (`c` the sim's, `ship` the picture's). */
+const SHEATHFLIES = (far, then = '') => `{
+    const s = sw.sim, f = s.player.flight, c = s.callRogueCruiser(), stood = f.position.clone(), on = (n) => { for (let i = 0; i < n * 60; i++) { f.position.copy(stood); sw.advance(1 / 60); } };
+    let t = 0;
+    for (; t < 60 && !(c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((o) => o.fire > 0.3)); t += 0.1) on(0.1);
+    if (t >= 60) throw new Error('it never glides');
+    const V = f.position.constructor, ship = sw.view.cruisers.ships.find((o) => o.design === 'sheath'), d = new V(-0.5, 0.15, -1).setLength(${far}).applyQuaternion(c.flight.quaternion); // off its point and to a side: its open face
+    stood.copy(c.flight.position).add(d);
+    f.quaternion.setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(stood, c.flight.position, new V(0, 1, 0))); sw.aim.reset(f.quaternion);
+    ${then}
+    on(0.1);
+  }`;
 /** Page code: the prison barge in the rogues' space at her fullest: her last stage, the storm turning, a round of hers out and her rockets in the air, you off her at (x, y, z) in her own frame. */
 const ROGUEBARGE = (x, y, z) => `sw.rogueSpace(3, { leg: 'orbit' }); sw.sim.invincible = true; {
     const s = sw.sim, f = s.player.flight, V = f.position.constructor;
@@ -453,6 +465,32 @@ const SWARMED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: n
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy(['striker', 'gunner', 'shutter', 'veilwing', 'leech', 'striker', 'gunner', 'skimmer'][n], f.position.clone(), undefined, 5, { side: 'bloom' }); // (never so many of its heavy ones at once in play)
       const p = fight.packs[0].bells[0].ship.flight.position.clone();
       ${FACE(eye, at)} }`;
+/** Page code: the Bloom's siege on a full base, two of its bulwarks and their packs out on the ground, from just over one as its flares go up. */
+const BULWARK_NEAR = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', 'bloom', 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, out = () => fight.packs.flatMap((k) => k.bells).filter((b) => b.bulwark && b.ship.alive && b.climbs === 0);
+      for (let t = 0; t < 1600 && out().length < 2; t++) {
+        f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); fight.stands.tower.dmg.hull = fight.stands.tower.dmg.hullMax; sw.advance(0.25); for (const k of fight.packs) if (!k.bells.some((b) => b.bulwark)) for (const b of k.bells) b.ship.alive = false;
+        for (const e of s.enemies) if (e.alive && !e.friendly) { e.dmg.hull = e.dmg.hullMax = 1e6; }
+      }
+      const [b, other] = out(); if (!other) throw new Error('no two bulwarks');
+      Object.assign(b, { full: 1, lids: 0, lifting: true, shuts: 1.1 }); for (let i = 0; i < 24; i++) sw.advance(1 / 60);
+      const p = b.ship.flight.position.clone();
+      ${FACE('{ x: p.x + 24, y: p.y + 15, z: p.z + 27 }', 'p')} }`;
+/** Page code: the Bloom's siege on a full base, all it ever has out at once (36, a bulwark for four of them): two bulwarks and 28 soldiers set out on flat ground before you. */
+const BLOOM_CROWD = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', 'bloom', 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, out = () => fight.packs.flatMap((k) => k.bells).filter((b) => b.ship.alive && !b.climbs);
+      const walls = () => out().filter((b) => b.bulwark).length, full = () => out().length + 3 * walls() >= 36 && walls() !== 1; // (a bulwark comes for four soldiers)
+      for (let t = 0; t < 2400 && !full(); t++) {
+        f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); for (const k of Object.values(fight.stands)) if (k?.dmg) k.dmg.hull = k.dmg.hullMax; sw.advance(0.25);
+        if (walls() === 1 && t % 400 === 399) for (const b of fight.packs.find((k) => k.bells.some((b) => b.ship.alive) && !k.bells.some((b) => b.bulwark)).bells) b.ship.alive = false; // a pack falls: the next with a bulwark comes
+        for (const e of s.enemies) if (e.alive && !e.friendly) { e.dmg.hull = e.dmg.hullMax = 1e6; }
+      }
+      const all = out(), big = walls(); if (!full()) throw new Error('only ' + all.length + ' soldiers, ' + big + ' bulwarks');
+      const high = (x, z) => s.terrain.surfaceAt(x, z), flat = [];
+      for (let i = 0; i < 96; i++) { const a = (i * Math.PI) / 48, r = 430, x = r * Math.sin(a), z = r * Math.cos(a), hs = [-40, -20, 0, 20, 40].flatMap((u) => [-40, -20, 0, 20, 40].map((w) => high(x + u, z + w))); flat.push({ x, z, off: Math.max(...hs) - Math.min(...hs) }); }
+      const { x, z } = flat.sort((m, n) => m.off - n.off)[0], p = f.position.clone().set(x, high(x, z), z);
+      all.sort((m, n) => !!n.bulwark - !!m.bulwark).forEach((b, i) => { const col = i < big ? (i ? 22 : -22) : ((i % 7) - 3) * 12, row = i < big ? 10 : -20 - 11 * Math.floor(i / 7) + 45, at = b.ship.flight.position; at.set(x + col, high(x + col, z + row), z + row); });
+      ${FACE('{ x: p.x + 20, y: p.y + 60, z: p.z + 110 }', 'p')} }`;
 /** Page code: the first dropship of an attack on a full base from near by, just before it sets down. */
 const COMES_DOWN = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, [k] = [0].map(() => { for (let t = 0; t < 300 && !(s.baseFight.landings[0]?.phase === 'glide' && s.baseFight.landings[0].t > 18); t++) { f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); sw.advance(0.25); } return s.baseFight.landings[0]; });
@@ -593,6 +631,9 @@ export const SCENES = {
   rogueseat: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)'), // the rogues' space with a full fight on: as you come in, in the mouth of a thick place, and from afar
   roguethick: ROGUES('way[0].clone().lerp(way[1], 0.25)', 'way.at(-1).clone()'),
   rogueship: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATH(330, 0.7), // …with their cruiser before you, open and all of it lit; and it far off and alone, to be neared (--nearing 1800: no step may change it)
+  roguecruiserglides: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330), // …and flown by the sim in the same fight: on its jets, with two parts off and its stumps burning, and come apart in three
+  roguecruiserparts: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, "for (const i of [0, 3]) ship.hurt(c.parts[i].of, c.flight.velocity); on(0.6);"),
+  roguecruiserbreaks: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, 'c.alive = false; ship.breakUp(); on(3.6);'),
   rogueshipnears: `${SPACE('belt', 1)} sw.sim.invincible = true; sw.advance(3); sw.sim.killAllEnemies(); sw.advance(2); ${SHEATH(2700, 0.7, '{ spark: 0, jets: [0, 0, 0] }')}`,
   shoreabove: SHORE('on(508, 1.7, 330)', 'on(23, 0.5, 40)'), // the rogues' shore the same: coming in over the row, low along the hulls, and inside the open one
   shorelow: SHORE('on(320, 0.7, 60)', 'on(60, -1.2, 60)'),
@@ -1126,6 +1167,8 @@ export const SCENES = {
       if (!full()) throw new Error('it never fills');
       f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, fight.cruiser.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   // …and the Bloom's siege on Cairn's ground: its Crescent far in the sky, pods coming down from it, its soldiers and raiders over the town; the same look with neither, but for the soldiers; and the ship broken above, 8 s ago, its pieces falling.
+  bulwark: BULWARK_NEAR,
+  bloomcrowd: BLOOM_CROWD, // …and all the siege has out at once
   ...Object.fromEntries([['undercrescent', true], ['undercrescentnone', false], ['undercrescentfalls', true, 8]].map(([name, there, broken]) => [name, `if (!sw.attackBase('full', 'bloom', 'siege', null, 'ground')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, ship = fight.overhead, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = new V(), away = () => { f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); }; sim.invincible = true;
       const full = () => ship.here && fight.vehicles.length >= 6 && fight.landings.some((k) => k.seat !== undefined && k.phase === 'far' && k.t > 3);

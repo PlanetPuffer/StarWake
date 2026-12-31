@@ -166,6 +166,7 @@ const GILT = [new THREE.Color(1.9, 1.25, 0.4), new THREE.Color(1.5, 0.75, 0.2)];
 const SPORES = [new THREE.Color(1.8, 0.55, 1.1), new THREE.Color(0.5, 1.5, 1.2)]; // a spore call's burst
 const SAP = [new THREE.Color(1.2, 1.5, 0.9), ACID, new THREE.Color(0.25, 0.8, 0.08)]; // what of the Bloom's ground army bursts into
 const SAP_FLASH = new THREE.Color(1.1, 2.0, 0.6);
+const DART_FLASH = new THREE.Color(1.9, 2.6, 1.6); // green-white: a bulwark's missile landing
 const POD_FLASH = SAP_FLASH.clone().multiplyScalar(0.8);
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
 const STREAM_DROPS = 4; // an acid stream's droplets a step…
@@ -645,6 +646,13 @@ export function createEffects(scene) {
       burst(smoke, p, Math.round(6 + 4 * k), 4 * s, GREY_SMOKES, 2.4 * s, 1.6, 1.6, 0, 1.5);
       burst(smoke, p, Math.round(4 + 2 * k), 25 * root, SHARDS, 0.5 * root, 1.0, 0.4);
     },
+    /** A bulwark's missile landing, `wide` across: a short green-white flash, a few sparks and a wisp of smoke, gone in 0.7 s. */
+    dartBurst(p, wide) {
+      light.spawn(p, 0, 0, 0, DART_FLASH, wide, 0.24, 0);
+      light.spawn(p, 0, 0, 0, SAP_FLASH, wide * 0.7, 0.45, 0);
+      burst(light, p, 16, wide * 1.6, SAP, wide * 0.1, 0.4, 4);
+      burst(smoke, p, 4, wide * 0.25, GREY_SMOKES, wide * 0.24, 0.55, 2, 0, 1.4);
+    },
     /** A pod of the Bloom's shot apart, `long` its length: no wider than the pod and gone at once, its pieces are what is seen. */
     podBurst(p, long) {
       light.spawn(p, 0, 0, 0, POD_FLASH, long * 1.15, 0.14, 0);
@@ -797,6 +805,10 @@ export function createEffects(scene) {
     /** Dust of `color` thrown up at `p` and out along (`x`, `z`) at `speed`, `sz` big. */
     dustUp(p, x, z, speed, sz, color) {
       smoke.spawn(p, x * speed + off(5), 7 + Math.random() * 16, z * speed + off(5), color, sz * (0.7 + Math.random() * 0.6), 1.1, 1.4, 0, 1.6);
+    },
+    /** Dust that a great weight set down presses out from under it at `p`, low and slow, `x` and `z` a second: it hangs about where it is. */
+    pressedOut(p, x, z, sz, color) {
+      smoke.spawn(p, x + off(0.8), 0.7 + Math.random() * 0.8, z + off(0.8), color, sz * (0.8 + Math.random() * 0.5), 1.5, 1.8, 0, 1.5);
     },
     /** A puff of white water at `p` on its way (`x`, `y`, `z`), `sz` big, for `l` seconds. */
     spray(p, x, y, z, sz, l) {

@@ -8,7 +8,7 @@ import { BLOOM_EVERY, BOTH_EVERY, fliersOf } from '../src/sim/baseroster.js';
 import { LOTS, WAYS, offWall } from '../src/gen/baseplan.js';
 import { SEATS } from '../src/gen/warships/crescent.js';
 import { DT, controls } from './simkit.js';
-import { BASES, baseSim, crossed, usualAt } from './basefightkit.js';
+import { BASES, baseSim, baseWith, crossed, usualAt } from './basefightkit.js';
 
 const O = { by: 'bloom', kind: 'both', base: BASES.start, seed: 3 }; // (packs left alone take less of the tower by this seed than by most: it stands long enough for what is looked at)
 const begun = (o = {}) => baseSim({ ...O, ...o });
@@ -156,15 +156,15 @@ test('broken above it is gone from the sky below, seen as what is left of it, an
 });
 
 test('its last pod gone it stays a minute, above as below, and goes; left with nothing it is no win to wait for', () => {
-  const first = begun({ base: BASES.full }); // (its first wave met by the base: a tower left to all three falls before)
+  const first = begun({ base: BASES.full, seed: 1 }); // (its first wave met by the base: a tower left to all three falls before; and by this seed the base holds till the ship is gone)
   fly(first, 80);
-  const sim = over(first);
+  const sim = over(first, { seed: 1 });
   fly(sim, 400, { until: (s) => !s.crescent });
   assert.equal(sim.crescent, null);
   const rec = record(sim);
   assert.equal(rec.pods.ship.at, 'gone');
   assert.ok(rec.pods.ship.idle >= STAYS && rec.pods.ship.idle < STAYS + 30);
-  const down = over(sim);
+  const down = over(sim, { seed: 1 });
   fly(down, DT);
   assert.ok(!down.baseFight.overhead.here || down.baseFight.overhead.leaving);
 });
@@ -509,4 +509,54 @@ test('where the Radar says a wave comes down is where it does, however its ship 
     hurried += Number(rec.drops.some((d) => !waves[d.w]));
   }
   assert.ok(heard >= 20 && hurried >= 10, `${heard} waves told of, ${hurried} fights with a pod before its time`);
+});
+
+// ---------- its bulwarks ----------
+
+test('a bulwark crosses with its pack: its hull, its racks and where it was; it counts as the four soldiers it came for, wherever you are', () => {
+  const sim = begun({ seed: 5 }), shieldsIn = (s) => s.baseFight.packs.flatMap((p) => p.bells).filter((b) => b.bulwark && b.ship.alive);
+  assert.ok(fly(sim, 60, { until: () => shieldsIn(sim).some((b) => b.climbs === 0 && b.pack.all) }));
+  const b = shieldsIn(sim)[0], { pack } = b, at = b.ship.flight.position.clone();
+  b.ship.dmg.hull = 0.6 * b.ship.dmg.hullMax;
+  b.full = 0.25;
+  b.wait = 6;
+  const d = record(sim).drops.find((o) => o.squad?.some((v) => v.bulwark)), v = d.squad.find((o) => o.bulwark);
+  const units = (squad) => squad.reduce((n, o) => n + o.counts, 0);
+  assert.ok(Math.abs(units(d.squad) / v.counts - (4 + pack.bells.filter((o) => !o.bulwark && o.ship.alive).length) / 4) < 1e-9);
+  const again = over(over(sim, { seed: 5 }), { seed: 5 });
+  fly(again, 2 * DT);
+  const [c] = shieldsIn(again);
+  assert.ok(Math.abs(c.ship.dmg.hull / c.ship.dmg.hullMax - 0.6) < 0.02 && Math.abs(c.full - 0.25) < 0.01, `${c.ship.dmg.hull / c.ship.dmg.hullMax}, ${c.full}`);
+  assert.ok(Math.abs(c.wait - 6) < 0.1, `its next volley in ${c.wait}, not 6`);
+  assert.ok(Math.hypot(c.ship.flight.position.x - at.x, c.ship.flight.position.z - at.z) < 2, `${Math.hypot(c.ship.flight.position.x - at.x, c.ship.flight.position.z - at.z)} from where it was`);
+});
+
+test('a pack with a bulwark left to the base wears the tower as one without does, soldier for soldier', () => {
+  const ways = podsAlone({ ...beginBoth({ by: 'bloom', size: 'assault', base: BASES.small }, { seed: 3, sector: 8 }) });
+  const left = (bears) => { const d = { bears, squad: null }; d.squad = ways.squad(d); return [0, 1, 2, 3, 4, 5].map(() => { const n = d.squad.reduce((m, v) => m + v.counts, 0); ways.shot(d, 1); return n; }).concat(d.squad.length); };
+  left(true).forEach((n, i) => assert.ok(Math.abs(n - left(false)[i]) < 1e-9));
+});
+
+test('worn down by the base while you were above, a bulwark comes back worth no more, however often you cross', () => {
+  const sim = begun({ seed: 5 }), of = (s) => s.baseFight.packs.flatMap((p) => p.bells).find((b) => b.bulwark && b.ship.alive);
+  assert.ok(fly(sim, 60, { until: () => of(sim)?.climbs === 0 }));
+  const b = of(sim);
+  b.counts = 1;
+  b.ship.dmg.hull = b.ship.dmg.hullMax / 3;
+  const down = over(over(sim, { seed: 5 }), { seed: 5 });
+  fly(down, DT);
+  assert.equal(of(down).counts, 1);
+});
+
+test('a gun its bulwark has given up is still given up when you have crossed and back', () => {
+  const o = { seed: 5, sector: 8, base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }, { free: false }) };
+  const sim = begun(o), of = (s) => s.baseFight.packs.flatMap((p) => p.bells).find((b) => b.bulwark && b.ship.alive);
+  const named = (s, ship) => s.baseFight.guns.guns.find((g) => g.ship === ship)?.at;
+  assert.ok(fly(sim, 90, { until: () => Boolean(of(sim)?.gun && of(sim).pack.all) }), 'it goes for a gun');
+  const b = of(sim), at = named(sim, b.gun);
+  b.passed.add(b.gun);
+  b.gun = null;
+  const again = over(over(sim, o), o), went = new Set();
+  fly(again, 5, { each: () => { if (of(again)?.gun) went.add(named(again, of(again).gun)); } });
+  assert.ok(of(again) && !went.has(at), `it goes for ${[...went]}, and had given up ${at}`);
 });
