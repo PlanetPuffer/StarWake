@@ -306,6 +306,7 @@ export function createCruisers(root, effects, sun) {
   let fire = null, waits = null; // `waits`: the rogues', made and hidden until it comes, so that it is on the GPU with the rest (warmup.js)
   const fires = () => (fire ??= createWreckFire(root, MOST * WOUNDS * 4, sun));
   const clear = () => { for (const s of ships.splice(0)) s.dispose(); fire?.sync([], 0, 'high'); };
+  // `prepare('sheath')` is asked for only while a sector loads (its single steps take up to 0.1 s), never in flight; the debug key may hitch.
   function* prepare(design) {
     if (design !== ROGUE_CRUISER) { for (const fine of [true, false]) yield* shapeSteps(design, fine); return; }
     if (waits) return;

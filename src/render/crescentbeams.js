@@ -17,7 +17,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 // How far off the beam's axis the line of sight passes, as a share of its width: the same however end-on it is seen.
-const FRAGMENT = `uniform float uTime, uShare; varying vec3 vAt, vFrom, vAlong, vP; varying float vWidth;
+const FRAGMENT = `uniform float uTime, uShare, uDown; varying vec3 vAt, vFrom, vAlong, vP; varying float vWidth;
 void main() {
   vec3 across = cross(normalize(vAt), vAlong);
   float off = clamp(abs(dot(vFrom, across)) / max(length(across) * vWidth, 1e-4), 0.0, 1.0);
@@ -27,7 +27,8 @@ void main() {
   float beat = 0.88 + 0.12 * sin(vP.z * 0.11 - uTime * 38.0);
   vec3 color = vec3(0.75, 1.05, 0.45) * heart + vec3(0.36, 0.74, 0.07) * body * (0.35 + 0.8 * strand) + vec3(0.13, 0.3, 0.03) * glow;
   float near = min(1.0, dot(vAt, vAt) / (vWidth * vWidth * ${(NEAR * NEAR).toFixed(1)}));
-  gl_FragColor = vec4(color * beat * uShare * near * smoothstep(0.0, 14.0, vP.z + 4.0), 1.0);
+  float down = mix(1.0, uDown, smoothstep(0.97, 0.999, abs(dot(normalize(vAt), vAlong))));
+  gl_FragColor = vec4(color * beat * uShare * down * near * smoothstep(0.0, 14.0, vP.z + 4.0), 1.0);
 }`;
 const STAR_VERTEX = `varying vec2 vAt; varying float vNear; uniform float uSize, uSeen;
 void main() {
@@ -48,13 +49,13 @@ void main() {
   gl_FragColor = vec4(color * uShare * vNear * (1.0 - smoothstep(0.85, 1.0, d)), 1.0);
 }`;
 
-/** Both beams, `wide` across their half as they burn, and the light where they meet, half `meet` wide, or, by your eye, `seen` of how far off it is and dimmer, under `root`. */
-export function createCrescentBeams(root, { wide: half = BEAM.wide, meet = BEAM.meet * STAR, seen = 9 } = {}) {
+/** Both beams, `wide` across their half as they burn, and the light where they meet, half `meet` wide, or, by your eye, `seen` of how far off it is and dimmer, under `root`; `down`: how much of a rod's light is left as you look down its length. */
+export function createCrescentBeams(root, { wide: half = BEAM.wide, meet = BEAM.meet * STAR, seen = 9, down = 1 } = {}) {
   const uniforms = { uTime: { value: 0 }, uShare: { value: 1 } }, see = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false };
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5); // from z 0 to 1
   const long = new THREE.InstancedBufferAttribute(new Float32Array(2), 1).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('aLong', long);
-  const rods = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.BackSide, ...see }), 2); // (its far side: seen the same from outside, and from inside as it burns you)
+  const rods = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({ uniforms: { ...uniforms, uDown: { value: down } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.BackSide, ...see }), 2); // (its far side: seen the same from outside, and from inside as it burns you)
   const star = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uSize: { value: meet }, uSeen: { value: seen } }, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT, ...see }));
   Object.assign(rods, { name: 'crescent beams', frustumCulled: false, visible: false });
   Object.assign(star, { name: 'crescent beams meet', frustumCulled: false, visible: false });

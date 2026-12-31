@@ -13,7 +13,7 @@ const ACID = new THREE.Color(0.5, 1.15, 0.12);
 const THIN = Object.freeze({ wide: 0.22, on: 700, near: 60, past: 400 }); // the lines: half their width, how far on past where they meet, and where they fade by your eye
 // How far open it is, and how far off its nose they are to meet, as the peaks' lines come in, and as they are whole: any further and its guns or its point stand across them
 const CLEARS = Object.freeze({ open: [0.3, 0.45], off: [HOLDS, 1.5 * HOLDS] });
-const SIZE = Object.freeze({ wide: PEAKS[0].r * UNIT, meet: 9, seen: 0.1 });
+const SIZE = Object.freeze({ wide: PEAKS[0].r * UNIT, meet: 9, seen: 0.1, down: 0.45 }); // (down their length, from your seat, the two are one white column with its ship behind it)
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Color();
 
 /** How far the charge of cruiser `c` has warned, 0 to 1: 0 with none under way, 1 while its beams burn. */
