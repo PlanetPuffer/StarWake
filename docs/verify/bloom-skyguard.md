@@ -1,4 +1,4 @@
-## The sky guard, the Bloom's rolling gun (bloom-skyguard; Tab+F9 on the ground of your base, pressed again for the next of them; in play from sector 8)
+## The sky guard, the Bloom's rolling gun (bloom-skyguard; in play: assaults and sieges of your base from sector 8; Tab+Delete there, pressed twice for the assault, brings one)
 
 - [ ] From behind, from the side and from above: is it plain at a glance which end of its gun is the front?
 - [ ] Before a shot: do you see the light run along its gun to the mouth, from behind and from the side too, in time to turn away?
