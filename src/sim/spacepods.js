@@ -10,9 +10,10 @@ import { hullPoint } from './boss.js';
 import { arriving } from './hyperspace.js';
 import { RING } from './ring.js';
 import { podDue, podOut, roomBelow, setsOut } from './podsboth.js';
+import { POD_FLIGHT, offSeat } from './podtime.js';
 
 /** A pod's lane: so many s from end to end, from `far` out, within `spread` radians to a side of the way they come and so steep a way down (`high`, radians), to within `apart` of the way down's middle. */
-export const POD_LANE = Object.freeze({ takes: 26, far: 1580, spread: 0.42, high: Object.freeze([0.1, 0.42]), apart: 90 });
+export const POD_LANE = Object.freeze({ takes: POD_FLIGHT.dark, far: 1580, spread: 0.42, high: Object.freeze([0.1, 0.42]), apart: 90 });
 /** Of those that get down, every so many-th breaks one thing. */
 export const POD_BREAKS = 2;
 /** …and each takes this share of the tower, by the attack's size: with as many pods at every sector, as much at any. */
@@ -32,7 +33,7 @@ export const DARK_TAKES = 36;
  * One let go of its seat: lit for `lit` s before; pushed off along its own length by `push` units in `pushes` s and out past the ship's bow by `ahead`, and `beside` it on the side it goes down by, in `clears`, or it would fall through a horn; turned over with its foot the way it goes in `turns`; `held` s after it falls, at `pace` u/s, gained in `gains` s. The ship lets
  * them go so many s `apart`, from alternate horns, so many units off the way down (`within`: from its way round and no nearer, so that a charge that has brought it in costs it the way back and makes none of theirs shorter) and not as it charges; once you and your wing have shot `hurt` of its hull off it one every `rush` s, whether they are due or not, however far off it still is, and as near as `least` (right over it they would fall back through it): its answer to who goes for it first. What your base's ships and satellite do to it hurries none, or they would bring the pods down themselves.
  */
-export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: 2.4, turns: 1.9, pace: 48, gains: 3, within: Object.freeze([RING - 50, 1000]), least: 250, apart: Object.freeze([2.6, 4.4]), hurt: 0.3, rush: 3 });
+export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: POD_FLIGHT.held, turns: 1.9, pace: POD_FLIGHT.pace, gains: POD_FLIGHT.gains, within: Object.freeze([RING - 50, 1000]), least: 250, apart: Object.freeze([2.6, 4.4]), hurt: 0.3, rush: 3 });
 const TELLS = 60;   // units: no two of a wave set out nearer to each other
 const STANDS = 13;  // units: a pod's middle over the seat it stands in (gen/shipkit/bloomarmy.js: 6.5 over its foot, and twice as big)
 const BURNS = 0.28; // s between two that burn in their seats, the ship broken
@@ -115,8 +116,8 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
   /** The stream pod `d` of the record draws on, or that of them all. */
   const of = (d) => (d ? createRng(both.seed).fork(`pod lane ${d.n}`) : rng);
   const isOwed = (d) => d.at === 'seated' && d.lit === null, free = () => landings.reduce((n, k) => n + Number(k.phase === 'seated' && k.ship.alive), 0);
-  /** s one let go of its seat takes over a lane so `long`, and how much of that it has behind it `t` s after. */
-  const offSeat = (long) => LET_GO.held + LET_GO.gains / 2 + long / LET_GO.pace, flown = (t) => { const on = Math.max(0, t - LET_GO.held); return LET_GO.pace * (on < LET_GO.gains ? on * on / (2 * LET_GO.gains) : on - LET_GO.gains / 2); };
+  /** How far one let go of its seat is along its lane `t` s after. */
+  const flown = (t) => { const on = Math.max(0, t - LET_GO.held); return LET_GO.pace * (on < LET_GO.gains ? on * on / (2 * LET_GO.gains) : on - LET_GO.gains / 2); };
   /** Those of the record that set out from the dark, those on their way as you come, and one of the ship's as it is lit. */
   function comesOn(d) {
     const was = d.dark ? null : d.was ?? (host && asItIs(hullPoint(host, POD_LIES[d.seat].at, new Vector3()))), l = was ? off(d.seat, was, of(d)) : lane(start(of(d), 1), of(d)), t = d.dark ? 0 : d.gone * offSeat(l.long), gone = d.dark ? d.gone * l.long : Math.min(l.long, flown(t)), ship = made(l.start.clone(), l.turn), again = d.gone > 0 && !(d.w === 0 && both.legs === 0), k = { n: landings.length, wave: d.w, phase: 'crosses', t, ...l, gone, eases: !d.dark, ship, broke: undefined, drop: d, ...(was && { seat: d.seat }) };

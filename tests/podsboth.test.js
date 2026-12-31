@@ -148,7 +148,7 @@ test('broken above it is gone from the sky below, seen as what is left of it, an
   fly(down, 1);
   assert.ok(down.baseFight.overhead.broken < 5 && !down.baseFight.overhead.gone);
   assert.ok(down.baseFight.landings.filter((k) => k.phase === 'far').length + down.baseFight.landings.filter((k) => k.phase === 'falls').length >= falling);
-  fly(down, 25);
+  fly(down, POD_WAY.seat + POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + 4);
   assert.ok(down.baseFight.packs.length >= falling, 'their soldiers are out');
   assert.equal(down.baseFight.landings.filter((k) => k.phase === 'seated').length, 0);
   fly(down, 30);
@@ -295,7 +295,6 @@ test('gone from in the middle, what is left of it in both places counts, never m
   const half = structuredClone(fresh);
   half.pods.ship.at = 'broken';
   assert.ok(settleBoth(half, null).broken < all);
-  assert.equal(POD_WAY.seat + POD_TIME.falls, 17);
 });
 
 test('a pod off the ship comes back below on the line it came down, not from the ground', () => {
@@ -415,4 +414,46 @@ test('more pods are told of only where some are to come: none for the waves of a
   assert.deepEqual(heard(false, broken), [[4, 3]]);
   assert.deepEqual(heard(true, broken), [[4, null]]);
   assert.deepEqual(heard(false, three)[0], [2, 3]);
+});
+
+test('a pod off the ship takes as long to the planet\'s air below as above', () => {
+  const above = [], below = [];
+  for (let seed = 1; seed <= 10; seed++) {
+    for (const up of [true, false]) {
+      const sim = begun({ above: up, seed, base: usualAt(8) }), from = new Map(), took = up ? above : below;
+      const out = up ? 'crosses' : 'far', there = up ? 'past' : 'falls';
+      fly(sim, 260, { each: (s) => {
+        for (const e of s.baseFight.fliers ?? []) e.alive = false;
+        for (const o of s.baseFight.ships?.ships ?? []) o.stun = 1e9;
+        for (const k of s.baseFight.landings) {
+          if (k.seat === undefined) continue;
+          if (k.phase === out && !from.has(k)) from.set(k, s.time);
+          if (k.phase === there && from.get(k) !== null && from.has(k)) { took.push(s.time - from.get(k)); from.set(k, null); }
+        }
+      }, until: (s) => Boolean(s.baseFight.over) });
+    }
+  }
+  const mean = (list) => list.reduce((n, t) => n + t, 0) / list.length;
+  assert.ok(above.length > 20 && below.length > 20, `${above.length} above, ${below.length} below`);
+  assert.ok(Math.abs(mean(below) / mean(above) - 1) < 0.15, `${mean(above).toFixed(1)} s above, ${mean(below).toFixed(1)} s below`);
+});
+
+test('its pods gone before you crossed, it still charges your satellite when you come up again', () => {
+  for (const left of [5, 0]) {
+    const o = { ...O, base: { ...usualAt(8), sat: { level: 4 } } };
+    let sim = baseSim({ ...o, above: true });
+    fly(sim, 120, { until: (s) => Boolean(s.crescent) });
+    fly(sim, 4);
+    sim = crossed(sim, o);
+    fly(sim, 1);
+    sim = crossed(sim, o, (both) => { both.pods.ship.seats = SEATS.map((_, n) => (n < left ? 1 : 0)); both.pods.ship.charge = { next: 0, onSat: true }; });
+    let first = null;
+    fly(sim, 160, { each: (s) => {
+      const f = s.baseFight, c = f.cruiser;
+      for (const e of f.fliers ?? []) e.alive = false;
+      for (const o of f.ships?.ships ?? []) o.stun = 1e9;
+      if (!first && c?.charge.phase === 'turn') first = [c.laden.left, c.charge.sat !== null];
+    }, until: () => first !== null });
+    assert.deepEqual(first, [left, true], `${left} left`);
+  }
 });

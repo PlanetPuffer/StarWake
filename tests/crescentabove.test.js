@@ -162,9 +162,9 @@ test('a pod is marked from the moment it is let go of: an arrow to it from howev
     until(sim, its, 120);
     const k = its(sim.baseFight);
     assert.ok(k.ship.nears && arrowRange(k.ship) === Infinity && shown(k.at) >= 1, size);
-    until(sim, () => k.phase === 'drills', 20);
+    until(sim, () => k.phase === 'drills', OVERHEAD.falls + POD_TIME.falls + 3);
     assert.ok(!k.ship.nears && arrowRange(k.ship) < Infinity);
-    until(sim, (f) => f.landings.every((o) => o.phase !== 'far' && o.phase !== 'falls'), 30);
+    until(sim, (f) => f.landings.every((o) => o.phase !== 'far' && o.phase !== 'falls'), OVERHEAD.falls + POD_TIME.falls + 13);
     assert.equal(shown(k.at), 0, 'down, it is marked as what stands there is');
   }
 });
@@ -224,7 +224,7 @@ test('a pod takes the air its ship was seen through with it, and comes out of it
 
 test('it grows out of nothing as it comes up and dwindles to nothing as it goes: it is never there or gone at a stroke, its seats drawn in with it', () => {
   const sim = attack('assault'), seen = [];
-  until(sim, (f) => f.overhead.gone, 200, (s) => {
+  until(sim, (f) => f.overhead.gone, 260, (s) => {
     quiet(s);
     const o = s.baseFight.overhead;
     if (o.here) seen.push({ size: o.size, out: o.seatAt(0, new Vector3()).distanceTo(o.place) });

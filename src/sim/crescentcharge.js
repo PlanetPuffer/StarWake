@@ -4,7 +4,7 @@
 // only its slow turning moves them: a ship that breaks aside in time is out of its way for good, and beside, over or behind them nothing
 // burns. It runs on past its mark and lies spent, its flanks and its gate open. Pure of drawing.
 import { Quaternion, Vector3 } from 'three';
-import { PEAKS } from '../gen/warships/crescent.js';
+import { PEAKS, SEATS } from '../gen/warships/crescent.js';
 import { hullGap, hullPoint, shipHit } from './boss.js';
 import { markFor, restAfter, spend } from './bossquarry.js';
 import { CAPITAL_KEEP } from './bodyclear.js';
@@ -94,7 +94,7 @@ export function fromLine(p, from, to) {
 
 /** Your satellite, if one that carries pods to your base goes for it next: one charge in two, once the first of its pods is away, while it stands and lies so that its beams reach it and it does not. */
 function satOf(c, world) {
-  const body = c.laden?.onSat && c.laden.left < c.laden.pods.length && c.peaks.some((p) => p.alive) ? c.laden.prey.body() : null; // (its beams alone do it harm)
+  const body = c.laden?.onSat && c.laden.left < SEATS.length && c.peaks.some((p) => p.alive) ? c.laden.prey.body() : null; // (its beams alone do it harm)
   if (!body) return null;
   const off = body.flight.position.distanceTo(c.flight.position);
   return off >= AT_SAT.near && off <= AT_SAT.reach && open(c, body.flight.position, world, -BEAM.ahead / 2, body) ? body : null;

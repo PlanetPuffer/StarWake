@@ -6,12 +6,12 @@ import { createRng } from '../core/rng.js';
 import { CRESCENT_PLAN } from '../gen/crescentplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
 import { POD_SIDES, podDraw, podsFor, shuffled } from './baseattack.js';
-import { BELLS_MOST, POD_TIME } from './podtime.js';
+import { BELLS_MOST, POD_FLIGHT, POD_TIME, offSeat } from './podtime.js';
 import { LADEN } from './crescent.js';
 import { CHARGE } from './crescentcharge.js';
 
 /** s from where a pod sets out till it is in the planet's air, below and by itself: from the dark, and from its seat; so much of that is behind the first of them as you arrive. */
-export const POD_WAY = Object.freeze({ dark: 26, seat: 12, begun: Object.freeze([0.25, 0.5]) });
+export const POD_WAY = Object.freeze({ dark: POD_FLIGHT.dark, seat: offSeat(POD_FLIGHT.lane), begun: Object.freeze([0.25, 0.5]) });
 /** Its great ship stays so long after its last pod has gone, to be fought (s). */
 export const STAYS = 60;
 /** The attack's waves by the clock, in place of a navy's (baseboth.js wavesAt): a siege's five, as on the ground alone, in the time a navy's four take. */

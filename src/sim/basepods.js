@@ -268,7 +268,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     if (comesDown(k)) {
       falling(k);
       if (!ship.alive) return;
-      if (k.phase === 'far' && k.t >= k.far) { ship.hidden = false; to(k, 'falls'); }
+      if (k.phase === 'far' && k.t >= k.far - 1e-9) { ship.hidden = false; to(k, 'falls'); }
       else if (k.phase === 'falls' && k.t >= POD_TIME.falls) lands(k);
     } else if (k.phase === 'drills' && k.t >= POD_TIME.drills) to(k, 'stands');
     else if (k.phase === 'stands' && k.t >= POD_TIME.stands) {
