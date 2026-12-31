@@ -10,3 +10,5 @@
 - The Crescent's page in the codex, and How to play, tell what it does over Cairn.
 - The Crescent charges your satellite, and its beams sear it: guns, dock and berths are out for half a minute, told in the comms and
   in the roster. Enough of them break it.
+- A pod from one of the great ship's seats takes about 23 seconds to reach you, above or below, when the attack is fought in
+  both places; on the ground alone it takes 12. Crossing does not spare your satellite from the Crescent's charge.
