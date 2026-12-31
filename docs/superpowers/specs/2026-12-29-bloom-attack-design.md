@@ -520,7 +520,25 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 
 **Open**
 - **Pulse and no missile at 8** wins two in three, on the limit: 63 of 96. Weaker pods do not help it: 64 of 96 with `POD_UP` 0.22, 61 with 0.21, the ships' share scaled with it.
-- **Above and below at once, staying above, the full base alone loses every assault** (0 of 36 at 8 and 12; a navy 3 of 4). It was so before this part, and has not been flown with these numbers, which hold there too (all but `BLOOM_UP`).
+- **Above and below at once** (31 December, seeds 1 to 24, `basefight.mjs --by bloom --kind both`, 528 fights; pilots over the usual base, crossing once):
+
+| won of 24 | 8 | 12 | limit |
+|---|---|---|---|
+| nobody, full base, seen from below, assault: none / II / IV | **23** / 22 / **24** | 20 / 22 / 22 | 18 to 20; IV 20 to 22 |
+| the same, siege | **9** / 11 / 15 | **6** / 11 / 16 | 10 to 14, none |
+| nobody, full base, staying above, assault: none | **0** | **0** | 18 to 20 |
+| weak, assault / siege | 21 / 17 | 23 / 23 | 16 at least |
+| average, assault / siege | 24 / 21 | 24 / 24 | 20 at least |
+
+  In bold, what is outside the owner's limits; nothing was changed for it. Seen from above, a full base's guns hardly count against a pack left to it: `PODS_ALONE.past` is 0.001, a fifth of the navies' 0.005.
+- **Three bands fail at this head**, 31 December: the fights `tests/basebandsbloom*.test.js` fly with nobody at the guns and a full base (seeds 101 to 112, in space 101 to 118, sectors 8 and 12 together, 336 fights). The limits stand; nothing was changed for them.
+
+| won, nobody, full base | ground | space | both, from below | limit |
+|---|---|---|---|---|
+| assault, none | **16 of 24** (0.667) | 27 of 36 | **23 of 24** (0.96) | 0.67 to 0.92 |
+| assault, IV | 20 of 24 | 32 of 36 | 23 of 24 | 0.75 to 0.99 |
+| siege, none | 11 of 24 | 17 of 36 | 12 of 24 | 0.33 to 0.67 |
+| siege, IV | 14 of 24 | **29 of 36** (0.81) | 14 of 24 | 0.33 to 0.67 |
 
 **Its bands never flew the Bloom until now**: the three files passed `by`, which the pilot kit dropped, so they flew a navy. They pass `comes`, and the kit refuses a word it does not know. They have not been run whole since. They ask, at 8 and 12 together, the full base alone (with and without a satellite; ground, space, both from below), and in space the weak hand at 5, no missile at 8, only the ship at 5 and 8, sitting out at 8, and the full base alone with a satellite at I, II and III, the three together not under what one without is to win at least: 492 fights, about half an hour of GitHub's machines (some 3.6 s a fight). No landing asks the rest any more:
 
