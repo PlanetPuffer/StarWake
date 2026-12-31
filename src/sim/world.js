@@ -326,7 +326,7 @@ export const EVENT_TYPES = [
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
-  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'gangStir', 'gangAway', 'haulerStopped', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'baseStruck', 'cruiserAbove', 'baseRise', 'baseShipHome', 'dropshipPast', 'bothCrossed', 'squadAlone', 'baseSpared', 'towerWarn', 'towerLeft', 'waveNext', 'dropEscort', 'armourRaid', 'bombRun', 'gunsLay', 'landingSoon', 'raidSoon', 'postRaid', 'postHeld', 'postShield', 'postLift', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
+  'garage', 'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'gangStir', 'gangAway', 'haulerStopped', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'baseStruck', 'cruiserAbove', 'baseRise', 'baseShipHome', 'dropshipPast', 'bothCrossed', 'squadAlone', 'baseSpared', 'towerWarn', 'towerLeft', 'waveNext', 'dropEscort', 'armourRaid', 'bombRun', 'gunsLay', 'landingSoon', 'raidSoon', 'postRaid', 'postHeld', 'postShield', 'postLift', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
 ];
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
@@ -1198,7 +1198,7 @@ export function createSim({
     made.ofLanding = undefined; made.landing = undefined; made.lander = undefined; made.toldLeft = undefined; made.bound = undefined; made.nears = undefined;
     made.presses = undefined; made.spire = undefined; made.atTower = undefined; made.owed = undefined; made.raids = undefined; made.fromBelow = undefined; made.escorting = undefined; made.escortMade = undefined;
     // Whoever fights a battle on the ground (groundwar.js, warair.js, warsquads.js):
-    made.byShare = undefined; made.struckHull = undefined; made.gunBox = undefined; made.crew = undefined; made.lasting = undefined; made.mouth = undefined;
+    made.byShare = undefined; made.struckHull = undefined; made.gunBox = undefined; made.crew = undefined; made.lasting = undefined; made.mouth = undefined; made.ofGarage = undefined;
     made.flank = undefined; made.lot = undefined; made.loose = undefined; made.stungBy = undefined; made.stungAt = undefined;
     made.gang = undefined; // the gang it was at work with (roguegangs.js), once you have stirred it
     return made;
@@ -2781,7 +2781,7 @@ export function createSim({
         const shell = sim.ordnance.spawn({ kind: 'shell', pos: from, vel, fall: (8 * high) / flies ** 2, life: flies, damage: st.damage * damageScale(ship), blast: st.blast, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship), size: 1.5, soft: true, bomb: st.falls, great: battle && !st.falls });
         if (!shell) return;
         if (!st.falls) emit({ type: 'mortarFire', pos: from.clone(), owner: 'enemy' });
-        if (!battle) emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
+        if (!battle && !ship.friendly) emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
       },
       /** The wall of light of shield vehicle `ship`, `size` times Cairn's: folded away as yet (see walls.js). */
       wall(ship, size, holds = 1) {
@@ -2895,6 +2895,13 @@ export function createSim({
       press: (ship, on, harm) => hurt(on, harm * damageScale(ship), null, ship.flight.position.clone().sub(on.flight.position).normalize(), null, fireOf(ship), ship.id),
       /** One out of the Bloom's pods: a soldier (packs.js), or a bulwark. */
       soldier: (x, y, z, yaw, role = 'bell') => theirs(Object.assign(addEnemy(role, new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, yaw), looks.int(0, 0xffffffff), { side: by }), { ofLanding: true, grounded: true, objective: false })),
+      /** One of your Garage's: a `kind` of `make`'s, in that navy's paint as it stands there in peace (render/base/garaged.js), yours whoever you fly for. */
+      own(make, kind, hull, x, z, yaw) {
+        const e = sim.spawnGround('vehicle', x, z, BASE_LOOK, { objective: false, side, yaw, body: planVehicle(createRng(3), make, kind), paint: { ...VEHICLE_PAINTS[make] } });
+        grown(e, hull, 0);
+        Object.assign(e.ai, { hitBy: -1, out: 0, charge: 0, shots: 0 });
+        return Object.assign(e, { ofGarage: true });
+      },
       /** What comes down at `at` takes `harm` of whoever of yours is within `reach` of it, the base's own things on the ground aside. */
       under(at, reach, harm) {
         for (const e of [player, ...sim.wing]) if (e.alive && !e.grounded && shipGap(e, at, HIT_SCALE) <= reach) hurt(e, harm * sim.difficulty.damage, e.flight.position.clone(), e.flight.position.clone().sub(at).normalize(), null, 'explosive');
@@ -6429,6 +6436,7 @@ export function createSim({
   function breakUp(ship) {
     const f = ship.flight, velocity = (ship.mount?.host ?? ship).flight.velocity.clone();
     if (ship.role === 'greatgate') return { quaternion: f.quaternion.clone(), velocity, cells: [], stays: false, lies: null }; // it stands where it broke open (gateWreck)
+    if (ship.ofGarage) return { quaternion: f.quaternion.clone(), velocity, cells: [], stays: false, lies: null }; // it lies there as it is, burnt out (render/base/driving.js)
     if (ship.plan.breaks) return { ...fallApart(ship), quaternion: f.quaternion.clone(), velocity };
     const kind = wreckClass(ship, !terrain), { falls } = ship, lies = ship.role === 'vehicle' || ship.lander ? ship.plan.foot : falls ? ship.radius * 0.35 : null, stays = lies !== null || (battle !== null && kind === 'big');
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
@@ -6935,9 +6943,9 @@ export function createSim({
     if (ship.star) ship.star.struck(r.hullDamage, hitPos !== null);
     else if (ship === player && kind === 'acid' && source === starFight?.foe.id) starFight.seared();
     if (ship.lander && r.destroyed) ship.lander.blow = passed / ship.dmg.hullMax; // (how hard: see stalkers.js BAIL)
-    if (ship.lander && hitPos && r.hullDamage > 0 && !r.destroyed) tearLander(ship, hitPos, r.hullDamage, by);
+    if (ship.lander && hitPos && r.hullDamage > 0 && !r.destroyed) tearLander(ship, hitPos, r.hullDamage, by, source);
     if (ship.ai?.walker && hitPos && r.hullDamage > 0 && !r.destroyed) {
-      const torn = tearLeg(ship, hitPos, vel ?? _pieceFrom.copy(hitPos).sub(shooterPos(by, source) ?? ship.flight.position), r.hullDamage, by);
+      const torn = tearLeg(ship, hitPos, vel ?? _pieceFrom.copy(hitPos).sub(shooterPos(by, source) ?? ship.flight.position), r.hullDamage, by, source);
       if (torn) emit({ type: 'legTorn', id: ship.id, ...torn });
     }
     if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by);
@@ -12812,11 +12820,11 @@ export function createSim({
   }
 
   /** A hit on a dropship over your base may bring something off it; its deck takes its load down with it. */
-  function tearLander(ship, pos, amount, by) {
+  function tearLander(ship, pos, amount, by, source) {
     const part = tear(ship, pos, amount);
     if (!part) return;
     emit({ type: 'landerTorn', id: ship.id, part, ...tornFrom(ship, part) });
-    const share = part === 'deck' ? sim.groundFight.spill(ship, by) : 0;
+    const share = part === 'deck' ? sim.groundFight.spill(ship, by, source) : 0;
     if (front || by === 'player' || by === 'wing') payShare(share);
   }
 

@@ -7,7 +7,7 @@ import { GARAGE_GATE, GARAGE_PLACES, garagePlaces } from '../src/gen/garageplan.
 import { piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { HEAVY, MAKES, VEHICLES } from '../src/sim/base.js';
-import { COLUMNS, DRIVE, LEAF, bodyOf, offRoads, postFor, rollHome, rollOut, throughGate, wayHome, wayOut } from '../src/sim/garageways.js';
+import { COLUMNS, DRIVE, LEAF, atOnce, bodyOf, offRoads, postFor, rollHome, rollOut, throughGate, wayHome, wayOut } from '../src/sim/garageways.js';
 import { CELL, drawn, struck, vehicleShape, yard } from './garagewayskit.js';
 
 const SIDES = LANDINGS.map(({ id }) => id);
@@ -26,7 +26,7 @@ for (const level of [1, 2, 3]) test(`at level ${level} each place lets its vehic
   const kinds = { light: ['compact tank', 'hegemony siegegun', 'hegemony rack'], heavy: ['compact arcgun', 'hegemony arcgun', 'hegemony shield'] };
   for (const [size, designs] of Object.entries(kinds)) for (const stand of places[size]) for (const design of stand ? designs : []) {
     const [make, id] = design.split(' '), post = postFor('west', 0, id), shape = vehicleShape(make, id);
-    for (const [to, way] of [['out', wayOut(level, stand, post, id)], ['home', wayHome(level, stand, post, id)]]) { const why = struck(base, way, shape, stand.on === 'lift', 0.25, yard); if (why) wrong.push(`${design}, ${stand.on} ${stand.at[0]}, ${to}: ${why}`); }
+    for (const [to, way] of [['out', atOnce(wayOut(level, stand, post, id))], ['home', atOnce(wayHome(level, stand, post, id))]]) { const why = struck(base, way, shape, stand.on === 'lift', 0.25, yard); if (why) wrong.push(`${design}, ${stand.on} ${stand.at[0]}, ${to}: ${why}`); }
   }
   assert.deepEqual(wrong, []);
 });
@@ -43,7 +43,7 @@ test('outside they go round the wall to posts clear of it, of the guns there, of
       for (const l of LANDINGS) assert.ok(Math.hypot(l.x - p.x, l.z - p.z) > l.r + 15, `${at}: the ${l.id} landing ground`);
       for (const w of WAYS_BY_GARAGE) if (w.from === side) assert.ok(along(w.points.slice(0, w.breach + 1), p.x, p.z) > 42 + half - 2, `${at}: on the lanes to section ${w.section}`);
       posts.slice(i + 1).forEach((q) => assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > 2 * half, `${at}: by another`));
-      if (id === 'arcgun') for (const way of [wayOut(3, garagePlaces(3).heavy[1], p, id), wayHome(3, garagePlaces(3).heavy[1], p, id)]) { const why = struck(base, way, vehicleShape('compact', id), false, 0.4, near); if (why) wrong.push(`${at}: ${why}`); }
+      if (id === 'arcgun') for (const way of [atOnce(wayOut(3, garagePlaces(3).heavy[1], p, id)), atOnce(wayHome(3, garagePlaces(3).heavy[1], p, id))]) { const why = struck(base, way, vehicleShape('compact', id), false, 0.4, near); if (why) wrong.push(`${at}: ${why}`); }
     });
   }
   assert.deepEqual(wrong, []);

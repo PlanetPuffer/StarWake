@@ -8,7 +8,7 @@ export const SOON = 15; // s: ships that come beside a dropship are the next lot
 
 /**
  * `mix`: the roles they are drawn from; `most` of them at once; `first`, `every`: s till the first lot, and between two. `fly(role, count, far, raids)`: a lot made, at `far.from` if it is sent at a place far off (`raids`: it is a raid), the ships that came (none: no clear spot this step).
- * `raid`: `{ roles, load (shells of a lot, shared over its ships), bomb ({ reach, every, flies, … }: see world.js lob), aim(e) (what raider `e` goes for: `e.raid.job`, how many raids came before it, `e.raid.port`), port() (whether a lot is sent at the trade port, asked once a lot; none without it), hidden(to), waits() (whether the next lot is no raid, though one is due; none without it) }`.
+ * `raid`: `{ roles, load (shells of a lot, shared over its ships), bomb ({ reach, every, flies, … }: see world.js lob), aim(e) (what raider `e` goes for: `e.raid.job`, how many raids came before it, `e.raid.port`), port() (whether a lot is sent at the trade port, asked once a lot; none without it), hidden(to), gone(to) (whether `to` is no longer to be gone for, though it stands; none without it), waits() (whether the next lot is no raid, though one is due; none without it) }`.
  * `soon(job)`, for one who is told of raids: the next is `tell` s off, and goes for `job` (none said of one at another's heels). `far()`, asked from `tell` s before a lot for whoever flies comes: null, or `{ from, to, shells }`,
  * for that lot to be raiders sent at the place `to` in its stead, for whom `aim` is asked with `e.raid.far`. `came(ships, raid, far)`: a lot is here. `from`: how another left off (`owed`), to go on from there.
  * `roster`: who the next lot is (baseroster.js); none: as `mix` has them. `room(ships)`: the room they take of `most`, a ship each unless given.
@@ -53,7 +53,7 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
   }
   /** Raider `e` over `dt`: on to the next thing once its own is broken, and a shell for it whenever it is near enough and it shows. */
   function bomb(e, dt) {
-    if (!e.raids?.alive) e.raids = raid.aim(e);
+    if (!e.raids?.alive || raid.gone?.(e.raids)) e.raids = raid.aim(e);
     const { reach, every: rest, flies } = raid.bomb, to = e.raids;
     e.raid.wait -= dt;
     if (!to || e.raid.wait > 0 || e.ai.quarry !== to || to.flight.position.distanceTo(e.flight.position) > reach || raid.hidden(to) || (e.raid.far && e.flight.position.y < to.flight.position.y + ABOVE)) return;

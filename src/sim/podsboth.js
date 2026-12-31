@@ -70,6 +70,9 @@ export function sideOf({ seed }, n) {
   return out[n];
 }
 
+/** …and the first of wave `w`, or, if none of that has set out, the next one. */
+export const sideOfWave = (both, w) => sideOf(both, both.drops.find((d) => d.w === w)?.n ?? both.sent);
+
 /** The next pod of `both` sets out, of wave `w`, `at` 'waits' (from the dark) or 'seated'. */
 export function podOut(both, w, at) {
   const n = both.sent++, d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, was: null, t: 0, alone: 0, there: false, share: 0, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };

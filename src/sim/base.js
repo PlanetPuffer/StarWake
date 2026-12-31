@@ -38,10 +38,10 @@ export const BUILDINGS = Object.freeze({
   homes: [800, 4000, 12000], hangar: [3000, 12000, 36000], power: [1500, 5000, 13000], workshop: [1200, 4000, 10000], radar: [800, 3000, 8000],
   builders: [1500, 5000, 12000], gunnery: [1500, 5000, 13000], beacon: [2000, 6000, 14000], medical: [1000, 3500, 9000], garage: [2000, 7000, 18000],
 });
-/** Whether the Garage and its vehicles can be bought and are on the base's screen: not before they drive out and fight (the ground war's design, row 19), whose switch this is. A test and the debug key turn it on. */
-export const GARAGE_SALE = { open: false };
 /** What each vehicle costs at first (that design's §13d), those that take two places, and whose make one may be. */
 export const VEHICLES = Object.freeze({ tank: 500, flaktank: 600, siegegun: 700, rack: 900, shield: 1500, arcgun: 1600, greatrockets: 1800 });
+/** How many quick repairs the Garage's bay has in a battle, by its level (garagefight.js BAY). */
+export const BAY_QUICK = Object.freeze([2, 3, 4]);
 export const HEAVY = Object.freeze(['shield', 'arcgun', 'greatrockets']);
 export const MAKES = Object.freeze(['compact', 'hegemony']);
 /** Its repair bay (§13e) at levels I, II and III: what each costs past the first, which comes with it; in how many sectors cleared all that are hurt are whole, and after them so many wrecks. */
@@ -317,7 +317,6 @@ const noHangar = (base) => (Object.values(base.lots).some((t) => t.id === 'hanga
 const ACTS = {
   buy(base, { at, id, make }) {
     const kind = placeOf(at);
-    if ((kind === 'veh' || id === 'garage') && !GARAGE_SALE.open) return no({ unknown: true });
     if (kind === 'wall' || kind === 'tower' || IN_LEVELS.includes(kind)) {
       if (keptAt(base, at)) return no({ taken: true });
       const level = kind === 'tower' ? 2 : 1;
@@ -448,12 +447,25 @@ export function hurtAt(base, at, hull) {
   return put(base, at, hull > 0 ? { ...t, ...(hull < 1 && { hull }) } : { ...t, broken: true });
 }
 
-/** The tower has fallen to `by`: all that still stood, every ship of `duty` (see standingOf) and every vehicle that stood ready, is broken and marked so, and quiet follows. */
-export function fall(base, by, duty) {
+/** The Garage's vehicles of `base` that stand ready for an attack, whole or hurt as they are, for its record (garagefight.js `kept`): null with none, or no Garage that stands. */
+export function garageBegins(base) {
+  const garage = garageOf(base), cars = garage && !garage.broken ? garageLine(base).flatMap((v, i) => (v.ready && !v.broken ? [{ i, hull: v.hull ?? 1, had: 0, down: null }] : [])) : [];
+  return cars.length ? { quick: BAY_QUICK[(garage.bay ?? 1) - 1], cars } : null;
+}
+/** `base` with those of record `kept` as that has them: at hull 0 a wreck. */
+export const garageKept = (base, kept) => (kept ? kept.cars.reduce((b, { i, hull }) => hurtAt(b, `veh${i}`, Math.min(1, hull)), base) : base);
+/** How many of `was`'s vehicles are wrecks in `now` that were none in it, `{ wrecks }`, or nothing: told apart from what else broke, which the yard mends. */
+export function wreckedIn(was, now) {
+  const wrecks = (was.vehicles ?? []).filter((v, i) => !v.broken && now.vehicles[i].broken).length;
+  return wrecks ? { wrecks } : {};
+}
+
+/** The tower has fallen to `by`: all that still stood, every ship of `duty` (see standingOf) and every vehicle of `ready` (the keys of those that stood ready as the attack began: one lost in it leaves its place to nobody), is broken and marked so, and quiet follows. */
+export function fall(base, by, duty, ready = readyOf(base)) {
   const now = standingOf(base, duty).reduce((b, at) => {
     const t = thingAt(b, at);
     return t.broken ? b : put(b, at, record(at, t, { broken: 'fell' }));
-  }, readyOf(base).reduce((b, at) => put(b, at, { ...hurtAt(b, at, 0).vehicles[at.slice(3)], broken: 'fell' }), base));
+  }, ready.reduce((b, at) => (keptAt(b, at).broken ? b : put(b, at, { ...hurtAt(b, at, 0).vehicles[at.slice(3)], broken: 'fell' })), base));
   return { ...now, fell: by, quiet: QUIET, feast: 0 };
 }
 
@@ -508,6 +520,13 @@ export function bayOn(base) {
   if (!work) return base;
   const { cleared = 0, ...garage } = garageOf(base), now = work.left > 1 ? base : work.at.reduce((b, at) => hurtAt(b, at, 1), base);
   return put(now, GARAGE.id, work.left > 1 ? { ...garage, cleared: cleared + 1 } : garage);
+}
+
+/** In how many sectors cleared each of the Garage's vehicles that is hurt or a wreck is whole, by its key, with nothing paid: none with no Garage that stands. */
+export function mendTimes(base) {
+  const out = {};
+  for (let b = base, n = 1, work; (work = bayWork(b)); b = bayOn(b), n++) if (work.left === 1) for (const at of work.at) out[at] = n;
+  return out;
 }
 
 // ---------- the save ----------
@@ -601,7 +620,8 @@ export function mergeBase(saved) {
 export const tookOff = (base) => ({ ...base, starts: Math.min(TAUGHT, base.starts + 1) });
 
 /** The Garage's vehicles as the scene draws them, in the order of their line, `ready` those that stand so; the others are drawn only where they are hurt. */
-const vehiclesOf = (base) => { const ready = readyOf(base); return garageOf(base) && base.vehicles?.length ? { vehicles: base.vehicles.map((v, i) => ({ ...v, ready: ready.includes(`veh${i}`) })) } : {}; };
+export const garageLine = (base) => { const ready = readyOf(base); return (base.vehicles ?? []).map((v, i) => ({ ...v, ready: ready.includes(`veh${i}`) })); };
+const vehiclesOf = (base) => (garageOf(base) && base.vehicles?.length ? { vehicles: garageLine(base) } : {});
 /** `base` as the scene draws it (render/base.js): of its ships those that have a berth, `i` their place in the line, broken or whole; the tower in its armour, or in scaffolding while quiet follows its fall, and what the yard is on in scaffolding too (`mending`). */
 export function sceneOf(base) {
   const { fell } = base, { at } = yardWork(base) ?? {}, on = at ? thingAt(base, at) : null;

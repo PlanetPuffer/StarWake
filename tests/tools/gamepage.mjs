@@ -417,12 +417,12 @@ const LAST_ROAD = `sw.progress.voyage = { heard: 20, done: 4 };
 
 /** Page code: your base with everything built, in a siege, at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`; of `kind` 'both' with their cruiser over it (`c` where it stands), its marker (`m`) lit and its gun full of light. */
 const ATTACKED = (eye, at, how = 'full', kind = 'ground') => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('${how}', null, 'siege', null, '${kind}')) throw new Error('no attack'); sw.sim.invincible = true;
-    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax * (fight.garage && !e.friendly ? 40 : 1); e.dmg.shield = e.dmg.shieldMax; };
       const low = () => fight.above || fight.landings.some((k) => k.ship.alive && k.phase !== 'landed'); // (with a cruiser over it two of them fewer come, the stalker's perhaps)
       const walks = () => fight.above || fight.vehicles.some((v) => v.walker && v.next > 2);
-      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() && walks()); t++) { // (a stalker on its way among them)
+      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() && walks()); t++) { // (a stalker on its way among them; theirs last with the Garage's vehicles about, or it never fills)
         f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
-        for (const e of [...fight.fliers, ...fight.landings.map((k) => k.ship), ...fight.vehicles.map((v) => v.ship), ...fight.guns.guns.map((g) => g.ship)]) if (e.alive) mend(e);
+        for (const e of [...fight.fliers, ...fight.landings.map((k) => k.ship), ...fight.vehicles.map((v) => v.ship), ...fight.guns.guns.map((g) => g.ship), ...(fight.garage?.cars ?? []).map((c) => c.ship)]) if (e.alive) mend(e);
       }
       const w = fight.vehicles.find((v) => v.walker)?.ship.flight.position;
       if (fight.fliers.length < 5 || !low() || !(w || fight.above)) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
@@ -1213,6 +1213,9 @@ export const SCENES = {
   // …and all six driving out, over the city and from over the gate: with --passes, as play goes on while each frame is drawn (their shadows drawn anew).
   ...Object.fromEntries([['garagedrive', 'cityfar'], ['garagedrivenear', 'garagegate']].map(([name, from]) => [name, `sw.showBase('fullgarage', '${from}'); { const { view, sim } = sw, on = (s) => view.frame(s, 1, sim.player.flight.quaternion); on(1 / 60); sw.garageOut('north-west'); for (let i = 0; i < 120; i++) on(0.1); view.redraw = () => on(1 / 60); }`])),
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
+  // …and with the Garage and its six vehicles out there fighting: over all of it as portfight and postfight are, and from close behind one at its post.
+  garagefight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullgarage'),
+  garagepost: `${ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullgarage')} { const { cars } = sw.sim.baseFight.garage, { pose: p } = cars.find((c) => c.at === 'post') ?? cars[0], n = Math.hypot(p.x, p.z); ${FACE('{ x: p.x * (1 - 60 / n), y: p.y + 34, z: p.z * (1 - 60 / n) }', '{ x: p.x, y: p.y + 6, z: p.z }')} }`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
   // The same with four outposts at IV on their hills: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.
   postcity: `sw.showBase('fullposts', 'cityfar');`, postfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullposts'),

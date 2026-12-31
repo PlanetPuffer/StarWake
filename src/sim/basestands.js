@@ -56,15 +56,22 @@ const bodyOf = (bodies, { x, z, yaw }) => bodies.map(([hx, hz, h, cx = 0, cz = 0
   return box(x + cx * c + cz * s, z - cx * s + cz * c, hx, hz, h, yaw + turn, x, z);
 });
 
-/** The solids of wall section `s` at `level`, about (mx, mz): its sides, and the head at the corner each starts from; and the raised bridge of the gate your vehicles go out by (`drives`). */
-function wallSolids(s, level, mx, mz, drives) {
+/** What spans a gate that stands open: the bridge over the way through, from 15 up (render/base/parts.js). */
+function overGate(x, z, level, yaw, mx, mz) {
+  const top = wallHigh(level, 22.8) + bridgeOver(level), low = wallHigh(level, 15) + bridgeOver(level);
+  return { type: 'box', center: [x - mx, (top + low) / 2, z - mz], half: [GATE_WAY + 1, (top - low) / 2, 6.5], turn: new Quaternion().setFromAxisAngle(UP, yaw) };
+}
+
+/** The solids of wall section `s` at `level`, about (mx, mz): its sides, and the head at the corner each starts from; and the raised bridge of the gate your vehicles go out by (`drives`), which stands `open` or shut. */
+function wallSolids(s, level, mx, mz, drives, open = false) {
   return s.sides.flatMap((i) => {
     const [[ax, az], [bx, bz]] = sideOf(i), long = Math.hypot(bx - ax, bz - az) / 2, yaw = Math.atan2(az - bz, bx - ax), x = (ax + bx) / 2, z = (az + bz) / 2;
+    const sides = open && i === GARAGE_GATE.side ? [-1, 1].map((k) => { const half = (long - GATE_WAY) / 2, by = k * (GATE_WAY + half); return [x + Math.cos(yaw) * by, z - Math.sin(yaw) * by, half]; }) : [[x, z, long]];
     return [
-      box(x, z, long, WALL_HALF, wallHigh(level, WALL_BANK), yaw, mx, mz),
-      box(x, z, long, WALL_THIN, wallHigh(level, WALL_TOP), yaw, mx, mz),
+      ...sides.flatMap(([cx, cz, half]) => [box(cx, cz, half, WALL_HALF, wallHigh(level, WALL_BANK), yaw, mx, mz), box(cx, cz, half, WALL_THIN, wallHigh(level, WALL_TOP), yaw, mx, mz)]),
+      ...(open && i === GARAGE_GATE.side ? [overGate(x, z, level, yaw, mx, mz)] : []),
       drum(ax, az, HEAD, FOOT, wallHigh(level, BASTION), mx, mz),
-      ...(drives && i === GARAGE_GATE.side && bridgeOver(level) ? [box(x, z, GATE_WAY + 1, 6.5, wallHigh(level, 22.8) + bridgeOver(level), yaw, mx, mz)] : []),
+      ...(drives && !open && i === GARAGE_GATE.side && bridgeOver(level) ? [box(x, z, GATE_WAY + 1, 6.5, wallHigh(level, 22.8) + bridgeOver(level), yaw, mx, mz)] : []),
     ];
   });
 }
@@ -130,7 +137,7 @@ function postStand(o, { level, broken }) {
 
 /**
  * Everything whole that stands at `base` (as the save has it, sim/base.js), the tower first and the houses last:
- * the port and the outposts too with their top level broken: `{ at (its key in the save; null for the houses), kind ('tower', 'building', 'wall', 'port', 'post' or 'houses'), id, x, z, y (of an outpost alone), hull (0: nothing hurts it), solids }`,
+ * the port and the outposts too with their top level broken: `{ at (its key in the save; null for the houses), open (the solids of the section with the Garage's gate as that stands open; no other has them), kind ('tower', 'building', 'wall', 'port', 'post' or 'houses'), id, x, z, y (of an outpost alone), hull (0: nothing hurts it), solids }`,
  * its solids about (x, y, z), y LEVEL where it has none.
  */
 export function standsOf(base) {
@@ -145,7 +152,7 @@ export function standsOf(base) {
     const w = base.walls[s.id];
     if (!w || w.broken) continue;
     const [x, z] = WALL[s.gun];
-    out.push({ at: `wall${s.id}`, kind: 'wall', id: 'wall', x, z, hull: STAND_HULL.wall[w.level - 1], solids: wallSolids(s, w.level, x, z, Boolean(garage) && s.id === GARAGE_GATE.section) });
+    out.push({ at: `wall${s.id}`, kind: 'wall', id: 'wall', x, z, hull: STAND_HULL.wall[w.level - 1], solids: wallSolids(s, w.level, x, z, Boolean(garage) && s.id === GARAGE_GATE.section), ...(garage && s.id === GARAGE_GATE.section && { open: wallSolids(s, w.level, x, z, true, true) }) });
   }
   if (base.port) out.push(portStand(base.port));
   for (const o of OUTPOSTS) if (base.posts?.[o.id]) out.push(postStand(o, base.posts[o.id]));
@@ -230,9 +237,12 @@ export function createBaseStands({ sim, thing, growth }, { base, broken }) {
   const all = standsOf(base).filter((s) => s.solids.length > 0), tops = createTops(sim.terrain), solid = all.map((s) => thing(s, s.hull * growth.hull)), NOTHING = [], posts = solid.filter((s) => s.stand.kind === 'post'), stood = (s) => s.alive;
   sim.standing.push(...solid.filter((s) => s.stand.hull > 0));
   sim.terrain.air = tops;
+  const gated = solid.find((s) => s.stand.open), hulls = gated && [gated.hull, thing({ ...gated.stand, solids: gated.stand.open }, 0).hull];
   tops.lay(all);
   return {
     solid, tower: solid[0], posts,
+    /** The Garage's gate stands `open`, or is shut: whether what flies or is fired goes through it. */
+    gate(open) { if (gated) gated.hull = hulls[open ? 1 : 0]; },
     step() {
       if (sim.standing.every(stood) && posts.every(stood)) return NOTHING;
       const down = [...sim.standing, ...posts].filter((s) => !s.alive).map((s) => s.stand);

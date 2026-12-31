@@ -226,7 +226,7 @@ export function summaryModel(s) {
     kills: s.kills,
     credits: s.credits,
     capital: capitalLine(s.capital), // what is broken of your capital ship, or null
-    base: s.base ? { fell: s.base.fell, line: s.base.fell ? null : `${BASE_NAME} held off the ${SIDES[s.base.by].short}. ${s.base.broken > 0 ? `${s.base.broken} broken.` : 'Nothing broken.'}` } : null, // your base, if the run ended in an attack on it
+    base: s.base ? { fell: s.base.fell, line: s.base.fell ? null : `${BASE_NAME} held off the ${SIDES[s.base.by].short}. ${s.base.broken > 0 ? `${s.base.broken} broken.` : 'Nothing broken.'}${s.base.wrecks ? ` ${s.base.wrecks} ${s.base.wrecks === 1 ? 'vehicle' : 'vehicles'} lost.` : ''}` } : null, // your base, if the run ended in an attack on it
     word: wordOf(s),
     brought: [rankPart(s.standing), masteryPart(s.mastery), frontPart(s.war)].filter(Boolean),
     crew: crewCards(s.war?.squadron ?? []),
