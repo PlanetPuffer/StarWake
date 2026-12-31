@@ -15,7 +15,7 @@ const TURNS = (sim) => ({ throttle: 1, aimDir: V(1, 0, 0).applyQuaternion(sim.pl
 /** Part `name` of it shot off, open as it is, from right by it. */
 function knock(sim, c, name) {
   const p = c.parts.find((q) => q.of === name), at = p.flight.position, nose = V(0, 0, -1).applyQuaternion(c.flight.quaternion);
-  const out = name === 'prow' ? nose : at.clone().sub(c.flight.position).projectOnPlane(nose).normalize(), far = p.plate.kind === 'fin' ? 60 : 16;
+  const out = at.clone().sub(c.flight.position).projectOnPlane(nose).normalize(), far = p.plate.kind === 'fin' ? 60 : 16;
   sim.projectiles.spawn({ pos: at.clone().addScaledVector(out, far), vel: out.multiplyScalar(-400).add(c.flight.velocity), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
   for (let i = 0; i < 20 && p.alive; i++) sim.step(DT, controls(sim));
   assert.equal(p.alive, false, name);
