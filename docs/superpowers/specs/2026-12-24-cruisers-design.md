@@ -535,7 +535,7 @@ base's ships for 51 a fight, the charge for 450. The charge had been helping the
   out on the ring, with 1.5 to 1.9 pods still on their way to the tower; with the charge it was 4.4. They stopped 4.8 pods a siege in place of 6.7. Now an empty ship
   counts to those on guard as 3.5 times as far off as it is, while a pod is on its way (`FIRST_FOR.bare`, `src/sim/baseships.js`): it has no gun for the base.
 - **It kept the ship from letting pods go**, on the way out and back, for 81 s a siege; the beam does for 30. An average pilot had the last pod let go at 135 s in
-  place of 148, and the tower fell. Now it lets none go for 20 s after it has lain spent (`LET_GO.gathers`, `src/sim/spacepods.js`). Hurt enough to be rushed, it does not wait.
+  place of 148, and the tower fell. Now it lets none go for 20 s after it has lain spent (`LET_GO.gathers`, `src/sim/spacepods.js`). Hurt enough to be rushed, it does not wait. *(Ruling)* This holds while you fight in space only: while you fight on the ground its pods keep the raid's own clock (`crescentabove.js` `lights`), with which the ground tables are settled.
 
 Won, of every 100, over the seeds of `tests/basebandsbloomspace.test.js` (the first mend alone at 4 in the fourth column):
 
