@@ -123,6 +123,10 @@ test('one call ahead makes all she is drawn with, unseen till she comes: nothing
   const before = all();
   for (let i = 0; i < 5; i++) frame();
   assert.ok(names.every((name) => !root.getObjectByName(name).visible), 'and it stays unseen');
+  for (const name of names) { // (the warming draw is some frames off: what it is to draw is still there)
+    const o = root.getObjectByName(name), drawn = o.isInstancedMesh ? o.count : o.geometry?.drawRange.count;
+    assert.ok(o.isGroup || drawn === undefined || drawn > 0, `${name}: nothing left of it to draw, frames on`);
+  }
   kit.call();
   const { c } = kit;
   for (let i = 0; i < 60 * 40; i++) {

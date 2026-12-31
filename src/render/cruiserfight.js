@@ -325,6 +325,7 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
         object.scale.set(1 - k, 1 - k, 1 + 2 * k).multiplyScalar(UNIT);
       }
       light(dt, eye);
+      if (lamplight?.mesh.userData.waits) return; // (as prepare left them, one of each to draw, till the warming draw has had them)
       burningLight();
       lightning?.sync(sim, drawn);
     },
