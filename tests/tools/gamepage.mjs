@@ -47,6 +47,19 @@ const SHEATHFLIES = (far, then = '') => `{
     ${then}
     on(0.1);
   }`;
+/** Page code, for SHEATHFLIES' `then`: the attacks `these` (each `[name, seconds it waits first]`; none, and it holds its fire) begun at you, on till `till` (code; `t` the seconds since) holds, you facing it throughout. */
+const SHEATHFIRES = (these, till) => `{
+    const { arms, fly } = c, faces = new sw.gfx.camera.matrix.constructor(), up = new V(0, 1, 0), begins = () => ${JSON.stringify(these)}.map(([name, wait]) => ({ name, wait, mark: s.player, begun: false, struck: false, lines: [], gun: -1, t: 0 }));
+    let t = 0, tried = 0;
+    for (; tried < 3600 && !(t > 0 && (${till})); tried++) {
+      arms.rest = 9; arms.under = null;
+      if (arms.now.length) t += 1 / 60;
+      else if (fly.state === 'glide' && fly.act === 1 && fly.stay - fly.since > 5) { t = ${these.length ? 0 : 't + 1 / 60'}; arms.yours = true; arms.now = begins(); }
+      f.quaternion.setFromRotationMatrix(faces.lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
+      on(1 / 60);
+    }
+    if (tried === 3600) throw new Error('it never did that');
+  }`;
 /** Page code: the prison barge in the rogues' space at her fullest: her last stage, the storm turning, a round of hers out and her rockets in the air, you off her at (x, y, z) in her own frame. */
 const ROGUEBARGE = (x, y, z) => `sw.rogueSpace(3, { leg: 'orbit' }); sw.sim.invincible = true; {
     const s = sw.sim, f = s.player.flight, V = f.position.constructor;
@@ -634,6 +647,9 @@ export const SCENES = {
   roguecruiserglides: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330), // …and flown by the sim in the same fight: on its jets, with two parts off and its stumps burning, and come apart in three
   roguecruiserparts: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, "for (const i of [0, 3]) ship.hurt(c.parts[i].of, c.flight.velocity); on(0.6);"),
   roguecruiserbreaks: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, 'c.alive = false; ship.breakUp(); on(3.6);'),
+  roguecruiserfires: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, SHEATHFIRES([['rockets', 0], ['lightning', 0], ['lamps', 0.6], ['volley', 1.6], ['thorns', 2]], "arms.row.fill > 0 && arms.lines.some((l) => l.ship.of === 'prow' && l.phase === 'burn')")), // …and firing all it can at once: rockets out, lamps and lightning burning, a volley's lanes, a row of thorns; its charge's beams as they come at you; and, to set them against, holding its fire
+  roguecruisercharges: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, SHEATHFIRES([['charge', 0]], "arms.lines.filter((l) => l.phase === 'burn').length > 1 && c.flight.position.distanceTo(stood) < 250")),
+  roguecruiserholds: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, SHEATHFIRES([], 't > 3')),
   rogueshipnears: `${SPACE('belt', 1)} sw.sim.invincible = true; sw.advance(3); sw.sim.killAllEnemies(); sw.advance(2); ${SHEATH(2700, 0.7, '{ spark: 0, jets: [0, 0, 0] }')}`,
   shoreabove: SHORE('on(508, 1.7, 330)', 'on(23, 0.5, 40)'), // the rogues' shore the same: coming in over the row, low along the hulls, and inside the open one
   shorelow: SHORE('on(320, 0.7, 60)', 'on(60, -1.2, 60)'),
