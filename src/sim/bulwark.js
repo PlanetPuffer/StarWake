@@ -181,8 +181,8 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
       if ((f.left -= dt) <= 0) f.alive = false;
     }
     sim.ordnance.forEachActive((o) => {
-      if (drawn && homes(o, ship)) { // it goes for the one of them that is nobody's yet, the farthest out: the rest are seen to burn on
-        const free = b.flares.filter((f) => f.alive && !f.takes).sort((x, y) => y.flight.position.distanceToSquared(ship.flight.position) - x.flight.position.distanceToSquared(ship.flight.position))[0];
+      if (drawn && homes(o, ship)) { // it goes for the one of them that is nobody's yet, the nearest to it
+        const free = b.flares.filter((f) => f.alive && !f.takes).sort((x, y) => x.flight.position.distanceToSquared(o.pos) - y.flight.position.distanceToSquared(o.pos))[0];
         if (free) { free.takes = o; [o.target, o.targetId] = [free, free.id]; }
       }
       const f = b.flares.find((g) => g.alive && g === o.target);

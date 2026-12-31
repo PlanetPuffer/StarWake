@@ -22,7 +22,8 @@ const LOOK = 0.5;                         // s between two looks for something t
 const STEADY = 0.34, YOURS = 0.75;        // the share of a pack that stays at its work when it is shot at; and how often you are gone for before another who flies
 const EASES = 2.4, TURNS = 3.5;           // how fast one gathers way and turns (a second)
 const COVER = { wide: 0.62, long: 0.8, back: 13 }; // …and behind a bulwark, to so much of it across and along, and so much farther back
-const CLEAR = { open: 11, wall: 6, from: 30 };  // units: how far off a bulwark's body, or its wreck, a soldier's middle keeps: a body's width between them; by the wall, where the way in is no wider than it is, less
+const STUCK = { short: 8, after: 0.8, lasts: 2.5, on: 8 }; // one that has gone round a bulwark, and stood still for so long (s) so far from its place, a building in its way, goes by the lane for so long, so far on at a time: that is clear
+const CLEAR = { open: 11.4, wall: 6, from: 30, near: 25 };  // units: how far off a bulwark's body, or its wreck, a soldier's middle keeps: a body's width between them; by the wall, where the way in is no wider than it is, less
 const WALL_HALF = 5;                      // units: half the wall's thickness, with what stands out of it
 const CLIMB = 1.1, LEAP = 7;              // s one takes from the open pod to its place, and how high it goes over the shell's lip on the way
 
@@ -85,7 +86,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
     for (const b of pack.bells) {
       if (!b.ship.alive || b.climbs > 0 || b.bulwark) continue;
       on++;
-      behind = Math.max(behind, b.short);
+      if (b.short > behind && !(b.short > STRUNG && byWreck(b.ship.flight.position))) behind = b.short; // (one held up at a wreck is not waited for: the others stand in its way till they go on)
       busy ||= Boolean(b.on && b.on.job);
     }
     if (!pack.all || behind > STRUNG || (on === 0 && !lead)) return;
@@ -97,28 +98,39 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
   /** How far a soldier at `p` keeps from a bulwark, standing or lost. */
   const clearAt = (p) => (offWall(p.x, p.z) < CLEAR.from ? CLEAR.wall : CLEAR.open);
   /** Where bulwark `o` stands or lies: one coming out of its pod, where it comes down. */
-  const bodyOf = (o) => (o.climbs > 0 ? o.to : o.ship.flight.position);
-  /** Soldier `b`, at `p`, for (x, z) at `v` ({ x, z }): off every bulwark's body, and round by the side it began on. */
+  const bodyOf = (o) => (o.climbs > 0 && o.ship.alive ? o.to : o.ship.flight.position);
+  /** Whether what is left of a bulwark lies near `p`. */
+  const byWreck = (p) => wrecks.some((o) => offBody(o.ship.flight.position, o.yaw, p.x, p.z, _o).far < CLEAR.near);
+  /** Soldier `b`, at `p`, for (x, z) at `v` ({ x, z }): off every bulwark's body, and round by the side it began on, till it is stuck there. */
   function rounds(b, p, x, z, v) {
     const clear = clearAt(p);
-    let by = null;
     for (const o of solid) {
       const at = bodyOf(o), { far, nx, nz } = offBody(at, o.yaw, p.x, p.z, _o);
       if (far >= clear) continue;
-      by = o;
+      b.strayed = true;
       const into = -(v.x * nx + v.z * nz), k = Math.min(1, (clear - far) / 2);
       if (b.round !== o) [b.round, b.side] = [o, (x - p.x) * (at.z - p.z) - (z - p.z) * (at.x - p.x) > 0 ? -1 : 1]; // (by whichever side of its way that lies less on)
       if (into > 0) { v.x += k * into * (nx + b.side * nz); v.z += k * into * (nz - b.side * nx); }
       v.x += 4 * (clear - far) * nx;
       v.z += 4 * (clear - far) * nz;
     }
-    if (!by) b.round = null;
   }
   /** Its place at `q`, off every bulwark's body. */
   function beside(q) {
     const clear = clearAt(q);
     for (const o of solid) { const { far, nx, nz } = offBody(bodyOf(o), o.yaw, q.x, q.z, _o); if (far < clear) { q.x += (clear - far) * nx; q.z += (clear - far) * nz; } }
     return q;
+  }
+
+  /** The nearest place on the lane of `pack` to `p`, and a little on from there, no farther than the pack is, into `_p`. */
+  function onLane({ lane, far: most }, p) {
+    const { points, went } = lane;
+    let least = Infinity, on = 0, at = 0;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i], dx = points[i + 1].x - a.x, dz = points[i + 1].z - a.z, k = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))), x = a.x + dx * k, z = a.z + dz * k, far = hypot2(x - p.x, z - p.z);
+      if (far < least) [least, on, at] = [far, went[i] + k * (went[i + 1] - went[i]), i];
+    }
+    return along(lane, Math.min(most, on + STUCK.on), at);
   }
 
   function move(pack, b, dt) {
@@ -134,9 +146,13 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
       b.way = Math.atan2(b.out.x - x, b.out.z - z);
       return;
     }
-    const held = ship.stun > 0, { x, z } = beside(placeOf(pack, b));
+    const held = ship.stun > 0, at = beside(placeOf(pack, b));
+    b.short = hypot2(at.x - p.x, at.z - p.z);
+    b.back = Math.max(0, b.back - dt);
+    b.stood = b.strayed && b.short > STUCK.short && b.back === 0 && !held && hypot2(f.velocity.x, f.velocity.z) < 1 ? b.stood + dt : 0;
+    if (b.stood > STUCK.after) [b.back, b.side] = [STUCK.lasts, -b.side];
+    const { x, z } = b.back > 0 ? beside(onLane(pack, p)) : at;
     let vx = x - p.x, vz = z - p.z;
-    b.short = hypot2(vx, vz);
     const most = held ? 0 : BELL.speed * (b.short > 4 ? CATCH : 1), k = b.short > 0.01 ? Math.min(most, b.short * 1.6) / b.short : 0;
     vx *= k; vz *= k;
     for (const o of list) { // none leans on another, nor stands where one is coming down
@@ -252,7 +268,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
     /** The next soldier of `pack`, its `i`th, climbs out of the shell that stands at `from`; `last`: no more will. */
     climbs(pack, from, last = false, i = pack.bells.length) {
       const bulwark = pack.bears && i === 0, off = bulwark ? [0, BULWARK.ahead] : pack.places[i], yaw = rng.range(-Math.PI, Math.PI), ship = soldier(from.x, from.y, from.z, yaw, bulwark ? 'bulwark' : 'bell');
-      const b = { ship, counts: 1, pack, off, i0: i, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, steady: rng.chance(STEADY), ...(bulwark && bulwarks.of(pack.far + BULWARK.ahead, pack.start, from)) };
+      const b = { ship, counts: 1, pack, off, i0: i, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, round: null, side: 1, strayed: false, stood: 0, back: 0, steady: rng.chance(STEADY), ...(bulwark && bulwarks.of(pack.far + BULWARK.ahead, pack.start, from)) };
       ship.ai.hitBy = -1;
       ship.ai.shots = 0;
       pack.bells.push(b);
@@ -273,8 +289,9 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
       pack.far = Math.min(upTo(pack), pack.far + (led ? BULWARK.speed : BELL.speed) * went);
       pack.there = pack.far >= pack.end;
       for (const { i, hull, at, stands, bulwark, counts } of all) {
-        const [ax, az] = bulwark ? [0, Math.min(bulwark.ahead ?? BULWARK.ahead, bulwarks.end(pack) - pack.far)] : pack.places[i], p = placeOf(pack, { off: [ax, az], i: 0 }), stayed = at && went === 0, x = stayed ? at[0] : p.x, z = stayed ? at[2] : p.z, y = high(x, z) + (bulwark ? BULWARK.over : BELL.over), b = this.climbs(pack, new Vector3(x, y, z), true, i);
+        const [ax, az] = bulwark ? [0, Math.min(bulwark.ahead ?? BULWARK.ahead, bulwarks.end(pack) - pack.far)] : pack.places[i], p = beside(placeOf(pack, { off: [ax, az], i: 0 })), stayed = at && went === 0, x = stayed ? at[0] : p.x, z = stayed ? at[2] : p.z, y = high(x, z) + (bulwark ? BULWARK.over : BELL.over), b = this.climbs(pack, new Vector3(x, y, z), true, i);
         b.climbs = 0;
+        if (bulwark) solid.push(b);
         if (bulwark) Object.assign(b, { counts: squad ? Math.round(counts / share) : counts, yaw: bulwark.yaw ?? Math.atan2(pack.lane.points[p.i].x - pack.lane.points[p.i + 1].x, pack.lane.points[p.i].z - pack.lane.points[p.i + 1].z), full: Math.min(1, (bulwark.full ?? 1) + went / RACKS_OF.fills), far: pack.far + az, i: p.i });
         b.ship.dmg.hull = b.ship.dmg.hullMax * hull;
         if (stands !== null) b.ship.atTower = now - stands - went;

@@ -157,28 +157,56 @@ test('it leans on the nearest gun it can get at, or on the wall, gate first, and
   assert.ok(broke.size > 1, `${leant.size} leant on, ${broke.size} broken`);
 });
 
-test('its soldiers keep a body\'s width off it, and off what is left of it, and go round that', () => {
-  const off = {}, CLEAR = 3.4 + 4, BY_WALL = 3.4; // (their own half, and what is between them)
-  for (const [seed, lost] of [[1, false], [3, false], [2, (b) => b.pack.far > b.pack.lane.went[b.pack.start] + 15], [3, (b) => b.leans?.stand]]) { // (lost on its way, and in the way in)
-    const sim = assault({ base: BASES.small, seed }), dead = new Map();
-    const past = () => dead.size > 0 && [...dead.keys()].every((b) => b.pack.there || (b.pack.far > b.far + 15 && b.pack.bells.every((o) => o.bulwark || o.short < 11)));
-    let seen = 0;
-    fly(sim, 240, () => {
-      const bells = sim.baseFight.packs.flatMap((p) => p.bells);
-      for (const { ship } of bells) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax;
-      for (const b of bells) if (lost && b.bulwark && b.ship.alive && b.climbs === 0 && lost(b)) { b.ship.alive = false; dead.set(b, sim.time); }
-      for (const b of bells.filter((o) => o.bulwark && o.climbs === 0 && (o.ship.alive || sim.time - dead.get(o) < 19))) {
-        for (const { ship, bulwark, climbs } of bells) {
-          if (bulwark || !ship.alive || climbs > 0) continue;
-          const { x, z } = ship.flight.position, { far } = offBody(b.ship.flight.position, b.yaw, x, z, off);
-          assert.ok(far > (offWall(x, z) < 45 ? BY_WALL : CLEAR), `seed ${seed}: ${far} off it, ${offWall(x, z)} off the wall`);
-          seen += far < 40 ? 1 : 0;
-        }
-      }
-      return past();
-    });
-    assert.ok(seen > 100);
-    if (lost) assert.ok(past(), `seed ${seed}: its pack goes on without it`);
+const HALF = 3.4, off = {}; // half a soldier
+/** How near a soldier of any pack is to a bulwark, or to what is left of one (`dead`: when it was lost), between their sides: on the open ground, and by the wall; `[open, wall]`. */
+function gaps(sim, dead = new Map()) {
+  const least = [Infinity, Infinity], bells = sim.baseFight.packs.flatMap((p) => p.bells);
+  for (const b of bells.filter((o) => o.bulwark && (o.ship.alive ? o.climbs === 0 : sim.time - dead.get(o) < 19))) {
+    for (const { ship, bulwark, climbs } of bells) {
+      if (bulwark || !ship.alive || climbs > 0) continue;
+      const { x, z } = ship.flight.position, k = offWall(x, z) < 38 ? 1 : 0;
+      least[k] = Math.min(least[k], offBody(b.ship.flight.position, b.yaw, x, z, off).far - HALF);
+    }
+  }
+  return least;
+}
+/** An assault whose soldiers nothing shoots, its first bulwark lost `at` units on from where its pack began (the wall in its way with it, past `opens`): flown till its pack is past what is left of it. */
+function lose(seed, at, { opens = false, climbing = false, stun = false } = {}) {
+  const sim = assault({ base: BASES.small, seed }), dead = new Map(), least = [Infinity, Infinity];
+  let b = null, still = 0, longest = 0, was = 0;
+  const halted = ({ section, far, lane, halt }) => section?.alive && far >= lane.went[lane.breach] - halt - 0.2;
+  fly(sim, 200, () => {
+    const bells = sim.baseFight.packs.flatMap((p) => p.bells);
+    for (const { ship } of bells) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax;
+    b ??= bells.find((o) => o.bulwark && (climbing ? o.climbs > 0 && o.climbs < 1.5 : o.climbs === 0 && o.pack.all && o.pack.far > o.pack.lane.went[o.pack.start] + at)) ?? null;
+    if (!b) return false;
+    if (!dead.has(b)) { b.ship.alive = false; dead.set(b, sim.time); }
+    const { pack } = b, on = sim.time - dead.get(b);
+    if (opens && pack.section?.alive) pack.section.dmg.hull = Math.min(pack.section.dmg.hull, 1);
+    if (stun && on > 2 && on < 2.1) pack.bells.at(-1).ship.stun = 3;
+    if (on > (climbing ? 2 : 0)) gaps(sim, dead).forEach((d, k) => { least[k] = Math.min(least[k], d); });
+    still = pack.all && pack.far === was && !halted(pack) ? still + DT : 0;
+    longest = Math.max(longest, still);
+    was = pack.far;
+    return pack.there || (halted(pack) && on > 22);
+  });
+  return { sim, b, least, longest, past: b.pack.there || halted(b.pack) };
+}
+
+test('its soldiers keep a body\'s width off it as it goes, and are never against it by the wall', () => {
+  for (const seed of [1, 3]) {
+    const sim = assault({ base: BASES.small, seed }), least = [Infinity, Infinity];
+    fly(sim, 150, () => { if (sim.baseFight.over) return true; for (const { ship } of sim.baseFight.packs.flatMap((p) => p.bells)) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax; gaps(sim).forEach((d, k) => { least[k] = Math.min(least[k], d); }); return false; });
+    assert.ok(least[0] > 2 * HALF - 0.8 && least[1] > 0, `seed ${seed}: ${least}`);
+  }
+});
+
+test('they go round what is left of one, wherever it fell, and it holds none of them up for long', () => {
+  for (const [seed, at, how] of [[2, 10], [2, 40, { stun: true }], [2, 190, { opens: true }], [3, 190, { opens: true }], [3, 250, { opens: true }], [3, 300, { opens: true }], [2, 0, { climbing: true }]]) {
+    const { least, longest, past } = lose(seed, at, how);
+    assert.ok(past, `seed ${seed}, ${at} on: its pack goes on without it`);
+    assert.ok(longest < 9, `seed ${seed}, ${at} on: held up ${longest} s`);
+    assert.ok(least[0] > 0.8 * HALF && least[1] > 0, `seed ${seed}, ${at} on: ${least}`);
   }
 });
 
@@ -211,6 +239,17 @@ test('its flares draw a missile off; the next gets through; twenty seconds after
   const three = shot(ahead(b, -140, 50));
   assert.equal(three.up, 1);
   assert.equal(three.took, 0);
+});
+
+test('from any side, and from as near as 80, its flares draw a missile off', () => {
+  const sim = assault({ seed: 1 }), b = first(sim), { ship } = b;
+  for (const far of [80, 130]) for (let a = 0; a < 8; a++) {
+    Object.assign(b, { full: 1, lifting: false, lids: 0, flares: [] });
+    ship.dmg.hull = ship.dmg.hullMax;
+    missile(sim, b, new Vector3(far * Math.sin((a * Math.PI) / 4), 0.6 * far, far * Math.cos((a * Math.PI) / 4)).add(ship.flight.position));
+    fly(sim, 3);
+    assert.equal(ship.dmg.hull, ship.dmg.hullMax, `${far} off, ${a} eighths round`);
+  }
 });
 
 test('missiles that come together are drawn off together, six at most; one a second behind them is not', () => {

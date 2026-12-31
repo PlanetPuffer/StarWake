@@ -54,13 +54,14 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, effect
     return face;
   }
   /** How hard it is on what it leans on, 0 (drawn back) to 1 (its whole weight, as the blow lands): slowly back, and in. */
-  function shoveOf(b) {
-    if (b.lean < 1) return b.lean * b.lean;
+  function shoveOf(b, st, dt) {
+    if (b.lean < 1) return st.shove + clamp(b.lean * b.lean - st.shove, -1.6 * dt, 1.6 * dt); // (let go of midway, it comes on from there)
     const k = clamp(1 - b.wait / LEANS.every, 0, 1);
     return k < HEAVES.from ? 1 - smoothstep(k, 0.06, HEAVES.from) : ((k - HEAVES.from) / (1 - HEAVES.from)) ** 2;
   }
   /** What it leans on is pushed over from its foot, away from it: a gun; and as each shove lands dust and sparks come off where they meet, a wall's too. */
   function gives(b, st, shove, dt) {
+    st.gone += clamp(st.over - st.gone, -1.2 * dt, 1.2 * dt); // (it follows the gun over, and draws back as that breaks)
     const leans = b.ship.alive && b.leans?.alive ? b.leans : null;
     if (leans && leans !== st.on && (!st.on || st.push < 0.05)) {
       st.on = leans;
@@ -71,7 +72,7 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, effect
     st.push += clamp((leans && leans === st.on ? 1 : 0) - st.push, -1.6 * dt, 1.6 * dt); // (let go of, it stands up again)
     const { on } = st, mesh = on?.alive ? meshOf(on) : null;
     if (!on?.alive || st.push <= 0) { st.on = null; st.over = 0; return; }
-    const p = st.at, a = axis.set(-sin(b.yaw), 0, -Math.cos(b.yaw)), worn = 1 - on.dmg.hull / on.dmg.hullMax, push = st.push * (leans === on ? lerp(TILTS.holds, 1, shove) : 1);
+    const p = st.at, a = axis.set(-sin(b.yaw), 0, -Math.cos(b.yaw)), worn = 1 - on.dmg.hull / on.dmg.hullMax, push = st.push * (leans === on ? (st.held = lerp(TILTS.holds, 1, shove)) : st.held);
     st.over = mesh && !on.stand ? push * lerp(TILTS.whole, TILTS.worn, worn) : 0;
     if (st.over > 0) {
       foot.copy(mesh.position).setY(high(mesh.position.x, mesh.position.z));
@@ -93,7 +94,7 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, effect
   function draw(b, dt, time, eye) {
     const { ship } = b;
     let st = seen.get(ship.id);
-    if (!st) seen.set(ship.id, (st = { at: ship.flight.position.clone(), died: null, whole: true, wait: 0, in: HEAVES.in, over: 0, on: null, push: 0, hull: ship.dmg.hull, hurt: 0 }));
+    if (!st) seen.set(ship.id, (st = { at: ship.flight.position.clone(), died: null, whole: true, wait: 0, in: HEAVES.in, over: 0, gone: 0, held: 0, shove: 0, on: null, push: 0, hull: ship.dmg.hull, hurt: 0 }));
     const mesh = ship.alive ? meshOf(ship) : null;
     if (mesh) st.at.copy(mesh.position);
     else if (!ship.alive && st.died === null) { st.died = sim.time; effects.sapBurst(st.at, 1.5); }
@@ -105,7 +106,7 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, effect
     st.hull = ship.dmg.hull;
     const n = ship.id, out = b.climbs > 0 ? 1 - b.climbs / BULWARK.climb : 1, ground = high(st.at.x, st.at.z), dead = min(1, t * 3), live = 1 - dead;
     // It hangs, and sways a little; it leans its weight on what is before it; dead, it drops on its belly, its stern first.
-    const shove = shoveOf(b), lean = b.lean * lerp(-HEAVES.rears, HEAVES.dips, shove), ahead = b.lean * (st.in + 5 * st.over - HEAVES.back * (1 - shove)), y = max(ground + 2.35, st.at.y + (0.16 * sin(time * 0.9 + n) - HEAVES.sinks * b.lean * shove) * live - 9 * t * t) - 7 * smoothstep(t, LOST.lies, LOST.lies + LOST.sinks);
+    const shove = (st.shove = shoveOf(b, st, dt)), lean = b.lean * lerp(-HEAVES.rears, HEAVES.dips, shove), ahead = b.lean * (st.in + 5 * st.gone - HEAVES.back * (1 - shove)), y = max(ground + 2.35, st.at.y + (0.16 * sin(time * 0.9 + n) - HEAVES.sinks * b.lean * shove) * live - 9 * t * t) - 7 * smoothstep(t, LOST.lies, LOST.lies + LOST.sinks);
     e.set((PI / 2) * (1 - smoothstep(out, 0.25, 0.95)) + (0.02 * sin(time * 0.7 + n * 2) - lean) * live + 0.05 * dead, b.yaw, 0.02 * sin(time * 0.6 + n) * live + 0.07 * dead * (n % 2 ? 1 : -1));
     const size = lerp(IN_POD, 1, smoothstep(out, 0.15, 0.7));
     own.compose(v.set(st.at.x - sin(b.yaw) * ahead, y, st.at.z - Math.cos(b.yaw) * ahead), q.setFromEuler(e), s3.setScalar(size));
