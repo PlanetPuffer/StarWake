@@ -1,8 +1,7 @@
 // The rogues' cruiser, the sheath, as a ship of the sim (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md; its plan gen/roguecruiserplan.js,
 // its flying roguecruiserflight.js): a host of parts as the navies' cruisers are (cruiser.js), but its skin slides, its guns run out and its
 // fins fold, so its hull and its parts are stood anew as it opens and shuts. Its hull takes any shot of yours, more on its bare neck and
-// less on its skin; each part shot off takes its share of that with it, and what it was for. What it fights with is roguecruiserguns.js. It comes
-// by debug only (the world's `callRogueCruiser`). In `sim.cruisers`, which draws it, and `sim.waveCruiser`. Pure of drawing.
+// less on its skin; each part shot off takes its share of that with it, and what it was for. What it fights with is roguecruiserguns.js. In `sim.cruisers`, which draws it, and `sim.waveCruiser`. Pure of drawing.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { BREAKS, FINS, LENGTH, PART, PARTS, UNIT, runOut, slid, standing } from '../gen/roguecruiserplan.js';
 import { planShip } from '../gen/shipplan.js';
@@ -19,8 +18,8 @@ import { forwardOf } from './flight.js';
 import { createRogueGuns } from './roguecruiserguns.js';
 import { FLIGHT, OFF, createFlight, leave, lose, stay, stepFlight, turnsOn } from './roguecruiserflight.js';
 
-/** Its own hull before the sector's scale, of which each part has its plan's share; under `TIRED` of it, it runs no faster than it can badly hurt. */
-export const HULL = 1300, TIRED = 0.4;
+/** Its own hull before the sector's scale, of which each part has its plan's share; what it fights with takes `ARMED` times that share to shoot off, so that it is not bare of it by its last stages; under `TIRED` of it, it runs no faster than it can badly hurt. */
+export const HULL = 3800, ARMED = 1.5, TIRED = 0.4;
 /** At this share of its hull it leaves for good, if it has `ENGINES` of its engines to leave on. */
 export const LEAVES = 0.15, ENGINES = 2;
 /** Leaving, it is gone once it is so far `off` you and yours, and has been out of your sight so long (`unseen`, seconds): farther than `sight` off your nose (radians). */
@@ -175,7 +174,7 @@ export function createRogueCruisers(world) {
       part.idle = true;
       part.arrival = c.arrival;
       part.mending = false;
-      part.dmg.hull = part.dmg.hullMax = p.share * c.dmg.hullMax;
+      part.dmg.hull = part.dmg.hullMax = p.share * c.dmg.hullMax * (p.kind === 'fin' || p.kind === 'engine' ? 1 : ARMED);
       part.of = p.name; // which of its plan's it is, for its view
       if (p.takes !== 1) part.struckHull = (amount) => amount * p.takes;
       part.plate = p;

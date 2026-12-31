@@ -80,7 +80,7 @@ function watch() {
   let count = 0, now = null, over = 0, ended = null, was = false;
   return { by, each(sim, before) {
     const c = sim.waveCruiser, d = sim.player.dmg, hurt = before - d.hull - d.shield;
-    if (!c?.alive || !c.arms || !c.rogue) return;
+    if (!c?.alive || !c.arms || !c.rogue || c.fly.leaving) return; // (going, it fires nothing)
     const s = by[stageOf(c)];
     s.time += DT;
     if (c.arms.count !== count) {

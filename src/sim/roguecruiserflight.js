@@ -29,6 +29,7 @@ export const FLIGHT = Object.freeze({
   cools: 0.8,
   opens: 2.2, shuts: 1.1, beat: 0.35, // the skin back; the skin home; then a beat before the engines light
   stays: [11, 18],       // it glides this long before it runs of its own accord…
+  tiredStays: [22, 32],  // …and this long with its engines tired
   least: 6, out: 900,    // …and never shorter than this, wherever its target is; nor than it was away (`owes`), however near that comes: its jets answer that. Only with it out of its guns' reach does it go before
   clear: 200,            // a run is laid to go by its target, middle to middle, this wide of it: it is 57 to its side
   wide: 400,             // …and with a fin gone this wide: it cannot stop short of it, so it goes by, and stops on its engines as they push it back to it
@@ -289,7 +290,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
     else if (!s.leaving && s.since > 1.2 && there < stops + 40) s.goal.subVectors(s.pos, target.pos).addScaledVector(s.vel, 3); // on the way it goes
   } else {
     s.act = Math.min(1, s.act + dt / F.opens);
-    if (s.since > F.opened || (s.act >= 1 && off < 0.12 && s.vel.distanceTo(s.went) < 50 && Math.abs(s.spin.z) < 0.2)) { turnTo(s, 'glide'); const must = Math.max(F.least, s.owes); s.stay = must + Math.max(0, s.rng.range(F.stays[0], F.stays[1]) - must) * (1 - gone / 3); s.slide.until = 0; }
+    if (s.since > F.opened || (s.act >= 1 && off < 0.12 && s.vel.distanceTo(s.went) < 50 && Math.abs(s.spin.z) < 0.2)) { turnTo(s, 'glide'); const must = Math.max(F.least, s.owes); s.stay = must + Math.max(0, s.rng.range(...(s.hurt ? F.tiredStays : F.stays)) - must) * (1 - gone / 3); s.slide.until = 0; }
   }
   const running = s.state === 'run', shut = running || s.state === 'shuts';
 

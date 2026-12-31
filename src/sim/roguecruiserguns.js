@@ -186,8 +186,8 @@ export function attacks(io) {
     },
   };
 }
-/** Those together it was given (the design's list), by their attacks; `apart`: s the second's warning ends after the first's (the spit's before the rockets': both are begun at once; the lightning's, had it no more than its own, before the charge's); `lies`: which of them is laid as a THREAD; `from`: the first sector it has it in, if that is later than its parts' own (all three navies' guns at once: one pull up or down answers them, as it does the volley alone). */
-export const COMBOS = Object.freeze([{ parts: ['charge', 'lightning'], apart: BOLT.hold - WARNS, lies: 'lightning' }, { parts: ['lightning', 'volley'] }, { parts: ['lamps', 'thorns'] }, { parts: ['rockets', 'spit'], apart: SPIT.light - ROCKETS.light }, { parts: ['volley', 'thorns'] }, { parts: ['lightning', 'spit'] }, { parts: ['great', 'lamps'] }, { parts: ['lamps', 'volley', 'thorns'], from: 11 }].map(Object.freeze));
+/** Those together it was given (the design's list), by their attacks; `apart`: s the second's warning ends after the first's (the spit's before the rockets': both are begun at once; the lightning's, had it no more than its own, before the charge's); `lies`: which of them is laid as a THREAD; `from`: the first sector it has it in, if that is later than its parts' own (all three navies' guns at once: one pull up or down answers them, as it does the volley alone); `often`: so many times as often as another it picks it in its last stage: those that whoever answers late, or only half, is still hit by. */
+export const COMBOS = Object.freeze([{ parts: ['charge', 'lightning'], apart: BOLT.hold - WARNS, lies: 'lightning' }, { parts: ['lightning', 'volley'] }, { parts: ['lamps', 'thorns'], often: 2 }, { parts: ['rockets', 'spit'], apart: SPIT.light - ROCKETS.light, often: 2 }, { parts: ['volley', 'thorns'] }, { parts: ['lightning', 'spit'], often: 2 }, { parts: ['great', 'lamps'] }, { parts: ['lamps', 'volley', 'thorns'], from: 11 }].map(Object.freeze));
 
 /** All it may do next, out of `rows` (`tell`: how long till all its warnings are over; `needs`: how long till it has fired its last, or runs): each alone, those of COMBOS, and any other two whose ways out do not shut each other. */
 function choices(rows, combos) {
@@ -595,10 +595,11 @@ export function createRogueGuns(world) {
     if (!_may.length && !some && pairs === 1) adds(c, mark, false, true);
     return _may;
   }
-  /** What it does next at `mark`, by seed, never the same twice running while it has another. */
+  /** What it does next at `mark`, by seed, in the last stage some `often`er than others, never the same twice running while it has another. */
   function next(c, mark) {
     const from = open(c, mark), again = from.findIndex((o) => o.key === c.arms.last);
     if (again >= 0 && from.length > 1) from.splice(again, 1);
+    if (STAGES[stageOf(c)].pairs === 1) for (let i = from.length - 1; i >= 0; i--) for (let k = from[i].often ?? 1; k > 1; k--) from.push(from[i]);
     return rng.pick(from);
   }
   const attack = (name, mark, wait, lies = false) => ({ name, mark, wait, lies, strays: false, begun: false, struck: false, lines: [], shots: null, gun: -1, t: 0 });
