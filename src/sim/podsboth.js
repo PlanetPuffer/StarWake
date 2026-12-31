@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { CRESCENT_PLAN } from '../gen/crescentplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
 import { levelStands } from './base.js';
-import { POD_SIDES, SQUAD, lastOfAll, podDraw, podsFor, shuffled } from './baseattack.js';
+import { POD_SIDES, SQUAD, lastOfAll, podDraw, podsFor, podsMore, shuffled } from './baseattack.js';
 import { BULWARK_COMES, bearerOf, outOf } from './bulwark.js';
 import { BELLS_MOST, POD_FLIGHT, POD_TIME, offSeat } from './podtime.js';
 import { LADEN } from './crescent.js';
@@ -49,7 +49,7 @@ export const bearerDraw = ({ seed }, w) => createRng(seed).fork(`pod bulwark ${w
 const PEAKS = CRESCENT_PLAN.parts.filter(({ kind }) => kind === 'peak').map(({ name }) => name);
 
 /** What the Bloom sends in an attack fought in both places (baseattack.js podsFor), the same above and below. */
-export const podsOf = ({ seed, sector, size, base }) => podsFor(sector, size, createRng(seed).fork('both pods apart'), true, true, lastOfAll(seed, levelStands(base.sat)));
+export const podsOf = ({ seed, sector, size, base }) => podsFor(sector, size, createRng(seed).fork('both pods apart'), true, true, lastOfAll(seed, levelStands(base.sat)), podsMore(size, levelStands(base.sat)));
 /** Its part of the record as the attack begins. */
 export function beginPods(at) {
   const { each, waves, ship } = podsOf(at), first = waves[0].map((_, n) => n);
