@@ -3,22 +3,23 @@
 //   node tests/tools/spacewhose.mjs <navy|bloom> <assault|siege> <sector> <seeds, 101-112> [satellite's levels, by commas: 0,4] [base: full]
 //
 // A column for each level of the satellite, 0 none, the same seeds. By fight: the fights won, how long, the tower's hull left (%); how many of the force got down, and who shot down the others (`burnt`: with their ship); when their great ship was broken and whose harm (% of its hull and
-// its parts') did it; the great gun's shots by what they were at; the satellite: how often it was charged or fired on and struck, how often and when it broke, what raiders took off it (% of its hull and shield); the raiders that came, by who shot them down.
+// its parts') did it; the great gun's shots by what they were at; the satellite: how often it was charged or fired on and struck, how often and when it broke, what raiders took off it (% of its hull and shield), and how long it was out; the raiders that came, by who shot them down. The Crescent's: when it let its first pod go, when it was so hurt that it hurried them and how many it still had. Last, the fights won with it and not without, and the other way.
 import { holdSlot } from '../../scripts/test-slots.mjs';
 import { BASES } from '../basefightkit.js';
 import { flyBaseFight } from '../basepilots.js';
+import { DT } from '../simkit.js';
 
 const [by, size, at, range = '', levels = '0,4', base = 'full'] = process.argv.slice(2), sector = Number(at), [from, to] = range.split('-').map(Number), columns = levels.split(',').map(Number);
 if (!['navy', 'bloom'].includes(by) || !['assault', 'siege'].includes(size) || !(sector >= 5) || !(to >= from) || !columns.every((l) => l >= 0 && l <= 4) || !BASES[base]) throw new Error('usage: node tests/tools/spacewhose.mjs <navy|bloom> <assault|siege> <sector> <from-to> [levels] [base]');
 await holdSlot();
 
-const rows = new Map(), count = new Map();
+const rows = new Map(), count = new Map(), wins = {};
 const add = (row, col, n = 1) => { if (!rows.has(row)) rows.set(row, {}); rows.get(row)[col] = (rows.get(row)[col] ?? 0) + n; };
 /** A mean over those it befell alone. */
 const when = (row, col, t) => { add(row, col, t); count.set(`${row}|${col}`, (count.get(`${row}|${col}`) ?? 0) + 1); };
 for (const level of columns) for (let seed = from; seed <= to; seed++) {
   const seen = new Map(); // of each of theirs: its hull and shield, who hit it last
-  let ship = null, broke = false, great = 0, satWas = null;
+  let ship = null, broke = false, rushed = false, let0 = null, great = 0, satWas = null;
   const of = (fight, id) => (id === fight.sat?.body.id ? 'satellite' : fight.ships.has(id) ? 'ships' : 'nobody');
   const r = flyBaseFight({ hands: 'away', base: { ...BASES[base], ...(level && { sat: { level } }) }, sector, size, seed, kind: 'space', comes: by === 'bloom' ? 'bloom' : null, watch(sim, out) {
     const { baseFight: fight, enemies } = sim, t = out.seconds;
@@ -51,10 +52,20 @@ for (const level of columns) for (let seed = from; seed <= to; seed++) {
       if (mine) continue;
       const k = fight.landings.find((l) => l.ship === e);
       if (k) when(`force: ${k.phase === 'past' ? 'got down' : 'shot down'} at, s`, level, t);
+      if (k && k.phase === 'past' && by === 'bloom') add(`force: got down, off ${k.seat === undefined ? 'the dark' : 'the ship'}`, level);
       if (k) add(k.phase === 'past' ? 'force: got down' : k.broke === 'seat' ? (ship?.alive ? `force: in its seat < ${s.by}` : 'force: burnt with the ship') : `force: on its way < ${s.by}`, level);
       else if (!e.mount) add(`raider < ${s.by}`, level);
     }
     if (shot && !onForce) add('great gun at the ship', level);
+    const { laden } = ship ?? {};
+    if (laden?.rushed && !rushed) {
+      rushed = true;
+      add('ship rushed, of 1', level);
+      when('ship rushed at, s', level, t);
+      when('ship rushed with in its seats', level, laden.left);
+    }
+    if (laden && let0 === null && laden.left < 8) when('ship: first pod let go at, s', level, (let0 = t));
+    if (fight.sat?.seared > 0) add('satellite out, s', level, DT);
     if (ship && !ship.alive && !broke) { broke = true; add('ship broken, of 1', level); when('ship broken at, s', level, t); }
     if (fight.sat) {
       const { dmg } = fight.sat, now = dmg.hull + dmg.shield, struck = fight.sat.kept.struck;
@@ -67,9 +78,11 @@ for (const level of columns) for (let seed = from; seed <= to; seed++) {
     }
   } });
   add(' won, of 1', level, Number(r.won));
+  (wins[level] ??= []).push(r.won);
   add(' seconds', level, r.seconds);
   add(' tower left, %', level, 100 * r.tower);
 }
 const n = to - from + 1;
 console.log(`${by} ${size} at sector ${sector}, ${base}, seeds ${range}`.padEnd(44), columns.map((l) => (l ? `sat ${l}` : 'none').padStart(9)).join(''));
 for (const row of [...rows.keys()].sort()) console.log(row.padEnd(44), columns.map((l) => ((rows.get(row)[l] ?? 0) / (count.get(`${row}|${l}`) ?? n)).toFixed(2).padStart(9)).join(''));
+for (const l of columns.slice(1)) console.log(`paired: held with sat ${l} and not with ${columns[0] || 'none'} ${wins[l].filter((won, i) => won && !wins[columns[0]][i]).length}, the other way ${wins[l].filter((won, i) => !won && wins[columns[0]][i]).length}, of ${n}`);
