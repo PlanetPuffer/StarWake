@@ -51,7 +51,7 @@ const LOOKS = 1;       // s between two looks for a rig with a charge left, once
 const STOPPED = 0.1;   // a squad that took less of the tower than this, and broke nothing, was stopped
 
 /** The attack `fight` (`{ by, size, base, from, posts }`) as it begins, for the fight from `seed` at `sector`. */
-export function beginBoth({ by, size, base, from = null, posts = null }, { seed, sector }) {
+export function beginBoth({ by, size, base, from = null, posts = null, skyguards: guarded = false }, { seed, sector }) {
   return {
     seed, sector, by, size, base, posts, order: from ?? landingOrder(createRng(seed).fork('landings')), duty: onDuty(base),
     legs: 0, t: 0, broken: [], tower: 1, called: 0, beacons: [],
@@ -59,7 +59,7 @@ export function beginBoth({ by, size, base, from = null, posts = null }, { seed,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every[size], more: 0, armed: true, hull: 1, parts: {}, told: 0 },
     raiders: [], owed: null, roster: null, escorted: -1, ships: null, posted: null, fell: null, sat: levelStands(base.sat) > 0 ? satBegins(levelStands(base.sat)) : null,
-    ...(by === 'bloom' && { posts: null, pods: beginPods({ seed, sector, size }) }), // (what lands is pods, and their cruiser the Crescent: podsboth.js)
+    ...(by === 'bloom' && { posts: null, pods: beginPods({ seed, sector, size, guarded }) }), // (what lands is pods, and their cruiser the Crescent: podsboth.js)
   };
 }
 
