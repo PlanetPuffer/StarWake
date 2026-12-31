@@ -1,6 +1,6 @@
 // A line shot (the four bosses' design §1): a thin line from a muzzle that follows you (`follow` seconds), holds still
 // (`hold`), then a straight shot down it, half-width `width`: at once, or burning `burn` seconds. It stops at the first
-// rock, hulk, prop, body or ground on it, hurts each ship at most once, and from the hold on is frozen in the world. The
+// rock, hulk, prop, body or ground on it, hurts each ship once (or, by its spec, `again` every so many seconds it is in it), and from the hold on is frozen in the world. The
 // world holds the pool (`sim.lines`) and says what stops it and whom it hurts; render/lines.js draws it.
 import { Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
@@ -16,11 +16,11 @@ const OVER = 1e-9; // a phase's clock this near nothing is run out
  * the hold; or `dir`, a unit vector it keeps. `pins`: once it holds, it goes on through where it was laid from its muzzle as
  * that flies on, not from where that was (a ship that keeps pace with you leaves the other behind). `ok()`: false once it
  * can fire no longer, and it is over. `fires()`: told as it does, before anybody is struck. `hit(who)`: told of whoever it strikes and harms.
- * `ends`: it stops at the first ship on it, and harms nobody behind. `clearOf`: the ship whose own hull does not stop it (its muzzle may stand in that).
+ * `ends`: it stops at the first ship on it, and harms nobody behind. `clearOf`: the ship whose own hull does not stop it (its muzzle may stand in that). `struck`: whom it has struck and when by its clock, one for two shots that hurt as one.
  */
-export function addLine(lines, { ship, spec, muzzle, lead = null, dir = null, pins = false, ok = null, fires = null, hit = null, ends = false, clearOf = null }) {
+export function addLine(lines, { ship, spec, muzzle, lead = null, dir = null, pins = false, ok = null, fires = null, hit = null, ends = false, clearOf = null, struck = new Map() }) {
   if (lines.length >= MAX_LINES) return null;
-  const shot = { ship, spec, muzzle, lead, phase: 'follow', t: spec.follow, from: new Vector3(), to: new Vector3(), dir: new Vector3(0, 0, -1), struck: new Set(), at: pins ? new Vector3() : null, ok, fires, hit, ends, clearOf };
+  const shot = { ship, spec, muzzle, lead, phase: 'follow', t: spec.follow, from: new Vector3(), to: new Vector3(), dir: new Vector3(0, 0, -1), struck, at: pins ? new Vector3() : null, ok, fires, hit, ends, clearOf };
   if (dir) shot.dir.copy(dir);
   aim(shot, 0);
   shot.to.copy(shot.from).addScaledVector(shot.dir, spec.reach);
@@ -96,10 +96,11 @@ function nearer(shot, who, io) {
 }
 
 function strike(shot, who, io) {
-  if (shot.struck.has(who.id)) return;
+  const was = shot.struck.get(who.id);
+  if (was !== undefined && !(was - shot.t > (shot.spec.again ?? Infinity) - OVER)) return;
   const t = segmentSphereHit(shot.from, shot.to, io.at(who), io.radius(who) + shot.spec.width);
   if (t === null) return;
-  shot.struck.add(who.id);
+  shot.struck.set(who.id, shot.t);
   const landed = io.hurt(who, shot.spec.damage, _hit.copy(shot.from).lerp(shot.to, t).clone(), shot.dir.clone().negate(), shot.ship);
   if (landed) shot.hit?.(who);
 }

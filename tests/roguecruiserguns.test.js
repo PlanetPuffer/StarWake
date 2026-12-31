@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { FINS, GUNS, NOSE_BORE, PARTS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, prongEnd } from '../src/gen/roguecruiserplan.js';
+import { FINS, GUNS, NOSE_BORE, PARTS, PEAKS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, peakClear, prongEnd } from '../src/gen/roguecruiserplan.js';
 import { createRng } from '../src/core/rng.js';
 import { toLocal } from '../src/sim/boss.js';
-import { BOLT, COMBOS, FAN, FLOOR, GREAT, LIGHT, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks } from '../src/sim/roguecruiserguns.js';
+import { BEAM, BOLT, COMBOS, FAN, FLOOR, GREAT, LIGHT, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks } from '../src/sim/roguecruiserguns.js';
 import { FLASH, addLine, stepLines } from '../src/sim/lineshot.js';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -73,15 +73,15 @@ test('nothing it fires crosses its nose, its guns or its fins, however it lies a
     for (const l of sim.lines) {
       if (l.ship.mount?.host !== c) continue;
       shots++;
-      const from = toLocal(c, l.from, V()).divideScalar(UNIT), to = toLocal(c, l.to, V()).divideScalar(UNIT), i = GUNS.findIndex((g) => g.name === l.ship.of);
+      const from = toLocal(c, l.from, V()).divideScalar(UNIT), to = toLocal(c, l.to, V()).divideScalar(UNIT), i = GUNS.findIndex((g) => g.name === l.ship.of), peak = PEAKS.findIndex((p) => p.name === l.ship.of);
       const pose = c.arms.pose;
-      assert.ok(i < 0 ? noseClear(to, pose) : clear(i, to, pose), `${l.ship.of} at ${to.toArray().map(Math.round)}`);
+      assert.ok(peak >= 0 ? peakClear(peak, to, pose) : i < 0 ? noseClear(to, pose) : clear(i, to, pose), `${l.ship.of} at ${to.toArray().map(Math.round)}`);
       const far = to.clone().sub(from).setLength(400).add(from);
       for (let f = 0; f < 3; f++) { // every fin stands behind where it leaves from, and it goes ahead
         if (c.gone.has(FINS[f].name)) continue;
         assert.ok(far.z < from.z && c.parts[f].mount.offset.z / UNIT > from.z, `ahead of the fins: ${l.ship.of} ${from.z} ${far.z} ${c.parts[f].mount.offset.z / UNIT}`);
       }
-      assert.ok(l.spec.width <= (i < 0 ? NOSE_BORE : boreOf(i)) * UNIT + 1e-9, 'no wider than what it leaves');
+      assert.ok(l.spec.width <= (peak >= 0 ? PEAKS[peak].r : i < 0 ? NOSE_BORE : boreOf(i)) * UNIT + 1e-9, 'no wider than what it leaves');
     }
   } }));
   assert.ok(shots > 500, `${shots}`);
@@ -195,7 +195,7 @@ test('it begins nothing that it has not the time to end before it glides no more
   let n = 0;
   for (const left of [1, 0.6, 0.3]) for (const seed of [1, 2]) for (const r of rounds({ seed, left, s: 90, extra: TURNS })) {
     n++;
-    const needs = Math.max(...r.of.map((k) => rows[k].tell)) + Math.max(...r.of.map((k) => rows[k].lasts));
+    const tells = Math.max(...r.of.map((k) => rows[k].tell)), needs = r.of.includes('charge') ? tells - rows.charge.tell : tells + Math.max(...r.of.map((k) => rows[k].lasts)); // (a charge ends the glide itself)
     assert.ok(r.left >= needs - DT, `${r.of} with ${r.left} s left`);
   }
   assert.ok(n > 40, `${n}`);
@@ -322,13 +322,13 @@ test('each line says so in the step it strikes: which attack, from which gun and
     const phases = new Map();
     fight({ seed, s: 100, wing, sector, off, each({ sim, c, evs }) {
       if (wing) mends(sim);
-      const told = evs.filter((e) => e.type === 'sheath' && e.what === 'strikes'), struck = sim.lines.filter((l) => l.ship.mount?.host === c && l.phase === 'burn' && phases.get(l) !== 'burn');
+      const told = evs.filter((e) => e.type === 'sheath' && e.what === 'strikes'), struck = sim.lines.filter((l) => l.ship.mount?.host === c && l.phase === 'burn' && phases.get(l) !== 'burn').filter((l, i, all) => i === 0 || l.ship.of !== PEAKS[1].name || all[0].ship.of !== PEAKS[0].name); // (a charge's two beams say so once)
       assert.equal(told.length, struck.length);
       for (const l of struck) {
-        const gun = GUNS.findIndex((g) => g.name === l.ship.of), e = told.find((x) => x.gun === gun), a = c.arms.now.find((x) => x.lines.includes(l));
-        assert.equal(e.attack, gun < 0 ? 'lightning' : GUNS[gun].kind === 'compact' ? 'lamps' : a.name);
+        const peak = PEAKS.some((p) => p.name === l.ship.of), gun = peak ? -2 : GUNS.findIndex((g) => g.name === l.ship.of), e = told.find((x) => x.gun === gun), a = c.arms.now.find((x) => x.lines.includes(l));
+        assert.equal(e.attack, peak ? 'charge' : gun < 0 ? 'lightning' : GUNS[gun].kind === 'compact' ? 'lamps' : a.name);
         assert.equal(e.id, c.id);
-        assert.equal(e.time, e.attack === 'lamps' ? LIGHT.burn : FLASH);
+        assert.equal(e.time, peak ? BEAM.burn : e.attack === 'lamps' ? LIGHT.burn : FLASH);
         assert.ok(e.pos.distanceTo(l.from) < 1e-9);
         assert.equal(e.mate, a.mark === sim.player ? undefined : a.mark.id);
         what.add(`${e.attack} ${e.mate === undefined ? 'you' : 'mate'}`);
@@ -336,7 +336,7 @@ test('each line says so in the step it strikes: which attack, from which gun and
       for (const l of sim.lines) phases.set(l, l.phase);
     } });
   }
-  assert.deepEqual([...what].sort(), ['great mate', 'great you', 'lamps mate', 'lamps you', 'lightning mate', 'lightning you', 'volley mate', 'volley you']);
+  assert.deepEqual([...what].sort(), ['charge mate', 'charge you', 'great mate', 'great you', 'lamps mate', 'lamps you', 'lightning mate', 'lightning you', 'volley mate', 'volley you']);
 });
 
 test('a warning that comes to nothing says it stops, once, and no other does: its gun lost, its mark gone, or itself broken', () => {
@@ -870,3 +870,75 @@ for (const [a, b, off] of [['volley', 'thorns', ['prow', 'gun 1', 'gun 3']], ['l
     assert.ok(straight.hurt >= straight.n * 0.8 && pulled.hurt <= pulled.n * 0.15, says);
   });
 }
+
+/** All its guns and its point: with them off it only charges. */
+const ALL = ['prow', ...GUNS.map((g) => g.name)];
+/** A fight's charges one by one: when each `warns`, `lights` and is over (`ends`), how many beams it had, the runs before it (`runs`), and when each hit whom (`hits`). */
+function charges(o) {
+  const all = [];
+  let now = null, runs = 0, was = 'run';
+  fight({ off: ALL, hurt: true, s: 150, ...o, each({ sim, c, evs, t }) {
+    if (c.fly.state === 'run' && was !== 'run' && !c.fly.charging) runs++;
+    was = c.fly.state;
+    for (const e of evs) if (e.what === 'warns' && e.attack === 'charge') { all.push(now = { warns: t, lights: null, ends: null, beams: 0, runs, hits: [], mate: e.mate }); runs = 0; }
+    const lit = sim.lines.filter((l) => l.ship.mount?.host === c && PEAKS.some((p) => p.name === l.ship.of) && l.phase === 'burn');
+    if (lit.length) { now.lights ??= t; now.beams = Math.max(now.beams, lit.length); }
+    if (now && !c.arms.now.length) { now.ends ??= t; }
+    for (const w of lit.length ? [sim.player, ...sim.wing] : []) {
+      const at = lit[0].struck.get(w.id), harm = w.dmg.hullMax + w.dmg.shieldMax - w.dmg.hull - w.dmg.shield;
+      if (at !== undefined && at === lit[0].t) { now.hits.push({ who: w, t }); assert.ok(harm > BEAM.damage / 2, `${harm}`); }
+    }
+    mends(sim);
+    o.each?.({ sim, c, evs, t, now });
+  } });
+  return all.filter((k) => k.ends !== null);
+}
+
+test('one run in three is a charge, never the one it comes by, and it warns over two seconds before its beams burn', () => {
+  for (const [seed, left] of [[1, 1], [2, 1]]) {
+    const all = charges({ seed, left, s: 190 });
+    assert.ok(all.length >= 2, `${all.length} charges`);
+    for (const k of all) {
+      assert.ok(k.runs >= BEAM.every - 1 && k.runs <= BEAM.every, `after ${k.runs} runs`); // (one that is due, and that it cannot launch at you from where it is, waits for the next glide)
+      if (k.lights !== null) assert.ok(k.lights - k.warns >= attacks({}).charge.tell - 2 * DT && k.beams === 2, `${k.lights - k.warns} s, ${k.beams} beams`);
+      assert.ok(k.lights === null || k.ends - k.lights <= BEAM.burn, `${k.ends - k.lights} s`);
+    }
+  }
+});
+
+/** Straight on at full speed; and from `late` s after its charge launches until it is over, over to where `way(sim)` says, once. */
+function breaks(way, late = 0.3) {
+  let to = null, t = 0;
+  return (sim) => {
+    const fly = sim.cruisers[0]?.fly;
+    t = fly?.charging && fly.state === 'run' ? t + DT : 0;
+    to = t > late ? to ?? way(sim) : null;
+    return to ? { throttle: 1, aimDir: to } : { throttle: 1 };
+  };
+}
+/** Your own right, or left, of the way you look. */
+const SIDE = (by) => (sim) => V(by, 0, 0).applyQuaternion(sim.player.flight.quaternion);
+
+test('the charge\'s beams: whoever flies on is hit, and again every so often while in them; whoever breaks aside once as its line is seen is not', () => {
+  const run = (extra) => [1, 2, 3, 4, 5, 6].flatMap((seed) => charges({ seed, extra: extra(), s: 160 })).filter((k) => k.lights !== null), hit = (all) => all.filter((k) => k.hits.length).length;
+  const stay = run(() => ({ throttle: 1 })), aside = [-1, 1].flatMap((by) => run(() => breaks(SIDE(by)))), again = [];
+  for (const k of [1, 2].flatMap((seed) => charges({ seed, s: 160, each({ sim, c }) { // (one who stays half way down a beam)
+    const l = sim.lines.find((q) => q.phase === 'burn' && q.ship.mount?.host === c);
+    if (l) sim.player.flight.position.copy(l.from).addScaledVector(l.dir, 180);
+  } }))) for (let i = 1; i < k.hits.length; i++) again.push(k.hits[i].t - k.hits[i - 1].t);
+  const says = `${hit(stay)} of ${stay.length} straight, ${stay.reduce((n, k) => n + k.hits.length, 0)} times; ${hit(aside)} of ${aside.length} aside`;
+  assert.ok(stay.length >= 10 && hit(stay) >= 0.6 * stay.length, says);
+  assert.ok(aside.length >= 20 && hit(aside) <= 0.05 * aside.length, says);
+  assert.ok(again.length > 5 && again.every((s) => Math.abs(s - BEAM.again) < 2 * DT), `${again}`);
+});
+
+test('a charge is at one of your wing when it flies round that one, and hurts them as it does you; with one peak off it is one beam, and with both it never charges', () => {
+  const all = [1, 2, 3].flatMap((seed) => charges({ seed, wing: 3, off: [], s: 190, each({ sim, c, now }) { // (they break aside of themselves: one who stays half way down a beam)
+    const l = sim.lines.find((q) => q.phase === 'burn' && q.ship.mount?.host === c && PEAKS.some((p) => p.name === q.ship.of)), w = sim.wing.find((q) => q.id === now?.mate);
+    if (l && w) w.flight.position.copy(l.from).addScaledVector(l.dir, 180);
+  } })), at = all.filter((k) => k.mate !== undefined);
+  assert.ok(at.some((k) => k.hits.some((h) => h.who.id === k.mate)), `${at.length} of ${all.length} at a mate, ${at.filter((k) => k.hits.length).length} hit`);
+  const one = charges({ seed: 1, off: [...ALL, 'peak 1'] });
+  assert.ok(one.length >= 2 && one.every((k) => k.beams <= 1) && one.some((k) => k.beams === 1), JSON.stringify(one.map((k) => k.beams)));
+  assert.equal(charges({ seed: 1, off: [...ALL, 'peak 1', 'peak 2'] }).length, 0);
+});

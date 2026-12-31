@@ -1,15 +1,17 @@
 // What the rogues' cruiser fights with (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md, section 4): each attack a row
 // of ATTACKS, each two it was given to do together a row of COMBOS, and which comes next, how soon and whether alone, by how
 // much of its hull is left (STAGES). It fires only as it glides open, from guns that are clear of all of its own hull (the
-// plan's `clear` and `noseClear`), at one of you at a time (bossquarry.js), and what it fires meets every navy's ships and the
+// plan's `clear` and `noseClear`), or charges with two beams burning from its peaks, at one of you at a time (bossquarry.js), and what it fires meets every navy's ships and the
 // Bloom's. The lamps' light and the nose's thread are line shots (lineshot.js); the shock the lightning leaves is here.
 import { Quaternion, Vector3 } from 'three';
-import { GUNS, NOSE_BORE, UNIT, aimOf, boreOf, clear, muzzleAt, noseAt, noseClear } from '../gen/roguecruiserplan.js';
+import { GUNS, NOSE_BORE, PEAKS, UNIT, aimOf, boreOf, clear, muzzleAt, noseAt, noseClear, peakAt, peakClear } from '../gen/roguecruiserplan.js';
 import { markFor, holdMark, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
 import { FLASH, addLine } from './lineshot.js';
-import { kick } from './roguecruiserflight.js';
+import { FLIGHT, charge, kick, meeting } from './roguecruiserflight.js';
 import { fireKind, hostile } from './sides.js';
 
+/** What stands for the charge's peaks where a gun is told by its number (the nose is -1). */
+const PEAK = -2;
 const LAMPS = Object.freeze([0, 2]), STEELS = Object.freeze([1, 3]), GREENS = Object.freeze([4, 5]);
 /** The two lamps' burning light: a line from each follows, lies still at the point it was laid on (it turns about that as the ship slides) and burns. */
 export const LIGHT = Object.freeze({ follow: 1.6, hold: 0.65, burn: 0.55, width: boreOf(0) * UNIT, damage: 6, reach: 900 });
@@ -36,6 +38,10 @@ const SHIFTS = Object.freeze({ alone: [1, -1, 0], two: [0, 1, -1] });
 export const ROCKETS = Object.freeze({ light: 0.7, speed: 92, turn: 0.7, damage: 30, skin: 20, life: 7, reach: 640, out: 90, wide: 0.4 });
 /** Which way they part: as nearly flat to the ship as leaves them both clear of it, radians about their way. */
 const TILTS = Object.freeze([0, 1, -1, 2, -2, 3].map((k) => (k * Math.PI) / 6));
+/** The charge's two beams, from its peaks to where they meet ahead of it on its line: seen from its launch, burning from `hold` s on till its run is over or they are no longer clear of it; whoever is in either is hurt `again` so often. It charges one run in `every`. */
+export const BEAM = Object.freeze({ follow: 0, hold: FLIGHT.lights, burn: FLIGHT.charging, width: PEAKS[0].r * UNIT, damage: 12, again: 0.7, reach: FLIGHT.meets, every: 3 });
+/** How long a charge warns: as it shuts, and then as its line is seen. */
+const WARNS = FLIGHT.shuts + FLIGHT.beat + FLIGHT.lights;
 /** What it leaves on whoever it hit: `harm` every `beat` s for `time` s; a second hit starts the time again and adds nothing. */
 export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
 /**
@@ -56,23 +62,42 @@ const FIRST = 2, LOOKS = 0.25, LATE = 0.3, NEAR = 900, AHEAD = Math.cos(0.7); //
 /** How much of its mark's way ahead a row may be begun at, the whole of it first: a shorter lead than none. */
 const LEADS = Object.freeze([1, 0.75, 0.5, 0.25, 0]);
 
+/** Whether it glides, all open. */
+const glides = ({ fly }) => fly.state === 'glide' && fly.act >= 1 && !fly.leaving;
+
 /**
- * Its attacks. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken, alone)`:
+ * Its attacks. `when(c)`: whether it flies as that needs. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken, alone)`:
  * whether it may be begun at them, `alone` or with another, with a gun not in `taken`, which its own is then put in. `loose`: it goes for whoever is nearest, at no mark. `begin(c, a)`, then `step(c, a, dt)`, false once it is over: a lost gun, a dead mark
  * or the fins shutting ends it, never a mark its gun cannot follow (see io.aims). `shuts`: which others would
  * shut its way out, and so never go with it. `from`: the first sector it is fought with in (any, without).
  */
 export function attacks(io) {
   return {
+    charge: {
+      tell: WARNS, lasts: 0, shuts: ['lamps', 'great', 'volley', 'rockets', 'thorns', 'spit'],
+      when: (c) => glides(c) || (!c.fly.leaving && (c.fly.charges || c.fly.charging)),
+      can: (c) => PEAKS.some((p) => !c.gone.has(p.name)),
+      at: (c, mark) => io.launches(c, mark),
+      begin(c, a) { a.gun = PEAK; charge(c.fly); },
+      step(c, a, dt) {
+        const { fly } = c;
+        a.t += dt;
+        if (fly.charges) return a.t < 3 * dt || (fly.charges = false); // (its flight takes that up in its next step, or its mark has just got away)
+        if (!fly.charging) return false;
+        if (fly.state !== 'run') return true;
+        if (!a.lines.length) io.beams(c, a);
+        return io.spears(c, a);
+      },
+    },
     lamps: {
-      tell: LIGHT.follow + LIGHT.hold, lasts: LIGHT.burn, shuts: [],
+      tell: LIGHT.follow + LIGHT.hold, lasts: LIGHT.burn, shuts: [], when: glides,
       can: (c) => io.any(c, LAMPS),
       at: (c, mark) => LAMPS.some((i) => io.reaches(c, i, mark, LIGHT)),
       begin(c, a) { for (const i of LAMPS) if (io.reaches(c, i, a.mark, LIGHT)) a.lines.push(io.line(c, a, i, LIGHT)); },
       step: (c, a) => io.flies(c, a),
     },
     lightning: {
-      tell: BOLT.parts + BOLT.follow + BOLT.hold, lasts: FLASH, shuts: [],
+      tell: BOLT.parts + BOLT.follow + BOLT.hold, lasts: FLASH, shuts: [], when: glides,
       can: (c) => !c.gone.has('prow'),
       at: (c, mark) => io.nose(c, mark.flight.position) && io.nose(c, io.led(c, mark, BOLT)) && io.finds(c, mark),
       begin(c, a) { a.t = BOLT.parts; io.aims(c, -1, a.mark.flight.position); },
@@ -87,21 +112,21 @@ export function attacks(io) {
       },
     },
     great: {
-      tell: GREAT.follow + GREAT.hold, lasts: FLASH, shuts: ['rockets'], from: 9,
+      tell: GREAT.follow + GREAT.hold, lasts: FLASH, shuts: ['rockets'], when: glides, from: 9,
       can: (c) => io.any(c, STEELS),
       at: (c, mark, taken) => io.free(c, STEELS, taken, (i) => io.reaches(c, i, mark, GREAT)) >= 0,
       begin(c, a) { a.gun = io.free(c, STEELS, [], (i) => io.reaches(c, i, a.mark, GREAT)); a.lines.push(io.line(c, a, a.gun, GREAT)); },
       step: (c, a) => io.flies(c, a),
     },
     volley: {
-      tell: VOLLEY[0].hold, lasts: VOLLEY[3].hold - VOLLEY[0].hold + FLASH, shuts: ['great', 'rockets'],
+      tell: VOLLEY[0].hold, lasts: VOLLEY[3].hold - VOLLEY[0].hold + FLASH, shuts: ['great', 'rockets'], when: glides,
       can: (c) => io.any(c, STEELS),
       at: (c, mark, taken, alone) => io.fans(c, mark, taken, alone),
       begin(c, a) { const { fan } = c.arms; for (let k = 0; k < LANES.length; k++) if (fan.laid[k]) a.lines.push(io.line(c, a, LANES[k].gun, VOLLEY[k], fan.at[k], LANES[k].barrel)); io.swings(c, 0); },
       step(c, a, dt) { io.swings(c, a.t += dt); return io.flies(c, a); },
     },
     rockets: {
-      tell: ROCKETS.light, lasts: 0, shuts: [], from: 9,
+      tell: ROCKETS.light, lasts: 0, shuts: [], when: glides, from: 9,
       can: (c) => io.any(c, STEELS),
       at: (c, mark, taken) => io.free(c, STEELS, taken, (i) => io.parts(c, i, mark)) >= 0,
       begin(c, a) { a.gun = io.free(c, STEELS, [], (i) => io.parts(c, i, a.mark)); },
@@ -118,7 +143,7 @@ export function attacks(io) {
       },
     },
     thorns: {
-      tell: ROW.light + ROW.hold, lasts: 0, shuts: [],
+      tell: ROW.light + ROW.hold, lasts: 0, shuts: [], when: glides,
       can: (c) => io.any(c, GREENS),
       at: (c, mark, taken) => io.free(c, GREENS, taken, (i) => io.begins(c, i, mark)) >= 0,
       begin(c, a) { a.gun = io.free(c, GREENS, [], (i) => io.begins(c, i, a.mark)); },
@@ -138,7 +163,7 @@ export function attacks(io) {
       },
     },
     spit: {
-      tell: SPIT.light, lasts: SPIT.time, shuts: [], loose: true,
+      tell: SPIT.light, lasts: SPIT.time, shuts: [], when: glides, loose: true,
       can: (c) => io.any(c, GREENS),
       at: (c, mark, taken) => io.free(c, GREENS, taken, (i) => io.nearest(c, i) !== null) >= 0,
       begin(c, a) { a.gun = io.free(c, GREENS, [], (i) => io.nearest(c, i) !== null); a.look = a.next = 0; },
@@ -159,17 +184,17 @@ export function attacks(io) {
 /** The two together it was given (the design's list), by their attacks; `apart`: s the second's warning ends after the first's (the spit's before the rockets': both are begun at once). */
 export const COMBOS = Object.freeze([{ parts: ['lightning', 'volley'] }, { parts: ['lamps', 'thorns'] }, { parts: ['rockets', 'spit'], apart: SPIT.light - ROCKETS.light }, { parts: ['volley', 'thorns'] }, { parts: ['lightning', 'spit'] }, { parts: ['great', 'lamps'] }].map(Object.freeze));
 
-/** All it may do next, out of `rows` (`tell`: how long till all its warnings are over; `needs`: how long till it has fired its last): each alone, those of COMBOS, and any other two whose ways out do not shut each other. */
+/** All it may do next, out of `rows` (`tell`: how long till all its warnings are over; `needs`: how long till it has fired its last, or runs): each alone, those of COMBOS, and any other two whose ways out do not shut each other. */
 function choices(rows, combos) {
   const names = Object.keys(rows), out = names.map((n) => ({ key: n, parts: [n], apart: 0, given: true }));
-  for (const { parts, apart = 0 } of combos) out.push({ key: parts.join(' '), parts, apart, given: true });
+  for (const o of combos) out.push({ apart: 0, ...o, key: o.parts.join(' '), given: true });
   names.forEach((a, i) => names.slice(i + 1).forEach((b) => {
     if (rows[a].shuts.includes(b) || rows[b].shuts.includes(a) || out.some((o) => o.parts.length === 2 && o.parts.includes(a) && o.parts.includes(b))) return;
     out.push({ key: `${a} ${b}`, parts: [a, b], apart: 0, given: false });
   }));
   return out.map((o) => {
     const tell = Math.max(...o.parts.map((n, i) => rows[n].tell - i * o.apart));
-    return { ...o, tell, needs: tell + Math.max(...o.parts.map((n, i) => i * o.apart + rows[n].lasts)) };
+    return { ...o, tell, charges: o.parts.includes('charge'), needs: o.parts.includes('charge') ? tell - rows.charge.tell : tell + Math.max(...o.parts.map((n, i) => i * o.apart + rows[n].lasts)) };
   });
 }
 
@@ -361,6 +386,27 @@ export function createRogueGuns(world) {
       io.fires(c, shot.from, _way.copy(shot.dir).multiplyScalar(spec.speed), { navy: 'hegemony', damage: spec.harm, radius: spec.width, life: spec.reach / spec.speed, kind: spec.shot });
       if (spec.kick) kick(c.fly, spec.kick);
     },
+    /** Whether it may charge at `mark`: whom it flies round, neither so near that it could not go by nor out of reach, once it has glided as long as it owes. */
+    launches: ({ fly, mark: at, flight }, mark) => { const d = mark.flight.position.distanceTo(flight.position); return at?.flight === mark.flight && fly.since >= Math.max(FLIGHT.least, fly.owes) && d > FLIGHT.close && d < FLIGHT.far; },
+    /** The beams of charge `a`, launched: one from each peak it still has. */
+    beams(c, a) {
+      const struck = new Map();
+      PEAKS.forEach((p, i) => {
+        if (c.gone.has(p.name)) return;
+        const shot = addLine(sim.lines, {
+          ends: true, clearOf: c, pins: true, struck, ship: c.parts.find((q) => q.of === p.name), spec: { ...BEAM }, dir: c.fly.line,
+          muzzle: (out) => inWorld(c, peakAt(i, c.fly.act, out)),
+          ok: () => c.fly.charging && peakClear(i, inHers(c, shot.at, _to), c.arms.pose),
+          fires: () => { if (!a.struck) emit({ type: 'sheath', what: 'strikes', attack: a.name, id: c.id, gun: PEAK, time: BEAM.burn, pos: shot.from.clone(), ...whose(a) }); a.struck = true; },
+        });
+        if (shot) { meeting(c.fly, shot.at); a.lines.push(shot); c.arms.lines.push(shot); }
+      });
+    },
+    /** They run to where they meet: whether any still does. */
+    spears(c, a) {
+      for (const shot of a.lines) shot.spec.reach = meeting(c.fly, shot.at).distanceTo(shot.muzzle(_from));
+      return io.flies(c, a);
+    },
     /** Whether any line of attack `a`'s is still up. */
     flies(c, a) { for (let i = 0; i < a.lines.length; i++) if (c.arms.lines.includes(a.lines[i])) return true; return false; },
     /** Whether `at` lies ahead of it, where some gun of its may reach. */
@@ -461,10 +507,12 @@ export function createRogueGuns(world) {
   const parts = (now) => { for (let i = 0; i < now.length; i++) if (now[i].name === 'lightning' && now[i].begun) return true; return false; };
 
   const stageOf = (c) => STAGES.findIndex((s) => c.dmg.hull > s.above * c.dmg.hullMax || s.above === 0);
-  /** Whom its next is at, of those it has something to begin at: one of yours by the shared rule; with none of you to be had, the nearest of its other foes. */
+  /** Whether a charge is due: it has made its other runs. */
+  const owed = (c) => c.arms.runs >= BEAM.every - 1 && rows.charge.can(c);
+  /** Whom its next is at, of those it has something to begin at: one of yours by the shared rule, but a charge that is due at whom it flies round; with none of you to be had, the nearest of its other foes. */
   function markOf(c) {
     const may = (f) => { _mark.flight = f; return f.position.distanceTo(c.flight.position) < NEAR && io.ahead(c, f.position) && open(c, _mark).length > 0; };
-    let mark = markFor(c, sim, 'great', { seen: world.sees(c), may, squad: true }), near = NEAR;
+    let mark = markFor(c, sim, 'great', { seen: world.sees(c), may, squad: true, mate: owed(c) && c.mark && c.mark !== sim.player && io.launches(c, c.mark) ? c.mark : null }), near = NEAR;
     if (mark) return mark;
     world.foes((e) => {
       const d = e.flight.position.distanceTo(c.flight.position);
@@ -474,8 +522,8 @@ export function createRogueGuns(world) {
   }
   /** Whether it has all that `o` takes: in its sector, and still. */
   function has(c, o) { for (let i = 0; i < o.parts.length; i++) if ((rows[o.parts[i]].from ?? 0) > c.arms.sector || !rows[o.parts[i]].can(c)) return false; return true; }
-  /** How many two that go together it still has: those it was `given`, or all. */
-  function twos(c, given) { let n = 0; for (let i = 0; i < all.length; i++) if (all[i].parts.length === 2 && (!given || all[i].given) && has(c, all[i])) n++; return n; }
+  /** How many together it still has, but for a charge with another: those it was `given`, or all. */
+  function twos(c, given) { let n = 0; for (let i = 0; i < all.length; i++) if (all[i].parts.length > 1 && !all[i].charges && (!given || all[i].given) && has(c, all[i])) n++; return n; }
   /** Whether `o` can be begun at `mark`, and be over before it glides no more. */
   function begins(c, o, mark) {
     if (!has(c, o) || c.fly.stay - c.fly.since < o.needs) return false;
@@ -483,13 +531,20 @@ export function createRogueGuns(world) {
     for (let i = 0; i < o.parts.length; i++) if (!rows[o.parts[i]].at(c, mark, _taken, o.parts.length === 1)) return false;
     return true;
   }
-  /** What may be begun at `mark` now (one list, filled anew at each asking): two together when those are due; one alone when they are not, or when no two can be begun, but in the last stage. */
+  /** Puts into `_may` what may be begun at `mark` now of those together, or alone; with a charge in it or with none; and only those it was `given`, or all. */
+  function adds(c, mark, together, charges, given = false) {
+    for (let i = 0; i < all.length; i++) {
+      const o = all[i];
+      if (o.parts.length > 1 === together && o.charges === charges && (!given || o.given) && (together || !rows[o.key].loose) && begins(c, o, mark)) _may.push(o);
+    }
+  }
+  /** What may be begun at `mark` now (one list, filled anew at each asking): a charge that is due, before all else; two together when those are due; one alone when they are not, or when no two can be begun, but in the last stage. */
   function open(c, mark) {
-    const { pairs } = STAGES[stageOf(c)], due = pairs > 0 && c.arms.alone + 1 >= pairs && twos(c, false) > 0, given = due && twos(c, true) > 1;
+    const { pairs } = STAGES[stageOf(c)], due = pairs > 0 && c.arms.alone + 1 >= pairs && twos(c, false) > 0;
     _may.length = 0;
-    if (due) for (let i = 0; i < all.length; i++) if (all[i].parts.length === 2 && (!given || all[i].given) && begins(c, all[i], mark)) _may.push(all[i]);
-    if (_may.length || (due && pairs === 1)) return _may;
-    for (let i = 0; i < all.length; i++) if (all[i].parts.length === 1 && !rows[all[i].key].loose && begins(c, all[i], mark)) _may.push(all[i]);
+    if (pairs !== 1 && owed(c)) adds(c, mark, false, true);
+    if (!_may.length && due) adds(c, mark, true, false, twos(c, true) > 1);
+    if (!_may.length && !(due && pairs === 1)) adds(c, mark, false, false);
     return _may;
   }
   /** What it does next at `mark`, by seed, never the same twice running while it has another. */
@@ -514,8 +569,8 @@ export function createRogueGuns(world) {
     if (a.begun && !a.struck) emit({ type: 'sheath', what: 'stops', attack: a.name, id: c.id, gun: a.gun, ...(a === c.arms.under && { under: true }), pos: c.flight.position.clone(), ...whose(a) });
   }
   /** Attack `a` of `c`'s a step on (`under`: under a rest, at whoever is nearest): false once it is over, or cannot be begun. */
-  function goesOn(c, a, dt, able, under = false) {
-    const row = rows[a.name];
+  function goesOn(c, a, dt, under = false) {
+    const row = rows[a.name], able = row.when(c);
     if (!a.begun) {
       if (!able || !row.can(c) || (!row.loose && !a.mark.alive)) return false;
       if (a.wait > 1e-9 && (a.wait -= dt) > 1e-9) return true;
@@ -543,12 +598,12 @@ export function createRogueGuns(world) {
     /** The guns of `c`, which has just come to sector `sector`: which of its weapons it has there. */
     fit(c, sector) {
       const gun = () => ({ on: false, lit: 0, to: new Vector3(), own: new Vector3() }); // `to`: what it is laid on; `own`: that on its own ship, as it last was clear
-      c.arms = { sector, rest: FIRST, last: null, count: 0, alone: 0, yours: false, since: -Infinity, now: ORDER, under: null, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, fan: { at: LANES.map(() => new Vector3()), laid: LANES.map(() => false) }, outs: [0, 1].map(() => ({ at: new Vector3(), free: false })), parts: false, pose: { act: 0, parted: 0, gone: [] } };
+      c.arms = { sector, rest: FIRST, last: null, count: 0, alone: 0, runs: 0, was: 'run', yours: false, since: -Infinity, now: ORDER, under: null, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, fan: { at: LANES.map(() => new Vector3()), laid: LANES.map(() => false) }, outs: [0, 1].map(() => ({ at: new Vector3(), free: false })), parts: false, pose: { act: 0, parted: 0, gone: [] } };
       c.lamps = LAMPS.map((i) => ({ gun: i, part: c.parts.find((p) => p.of === GUNS[i].name), lit: 0, shot: null, serial: 0 }));
       c.burns = 0; // s till a lamp may take a missile
     },
     step(c, dt) {
-      const { arms, fly } = c, { pose } = arms, able = fly.state === 'glide' && fly.act >= 1 && !fly.leaving;
+      const { arms, fly } = c, { pose } = arms, able = glides(c);
       pose.act = fly.act;
       if (pose.gone.length !== c.gone.size) pose.gone = [...c.gone];
       pose.parted = Math.max(0, Math.min(1, pose.parted + (arms.parts ? dt : -dt) / BOLT.parts));
@@ -556,10 +611,12 @@ export function createRogueGuns(world) {
       for (let i = 0; i < arms.lines.length; i++) if (sim.lines.includes(arms.lines[i])) arms.lines[n++] = arms.lines[i];
       arms.lines.length = n;
       for (let i = 0; i < GUNS.length; i++) if (arms.guns[i].on && !busy(c, i)) still(arms, i);
+      if (fly.state === 'run' && arms.was !== 'run') arms.runs = fly.charging ? 0 : arms.runs + 1;
+      arms.was = fly.state;
       stepLamps(c, dt, able);
-      if (arms.under && !goesOn(c, arms.under, dt, able, true)) { ends(c, arms.under); arms.under = null; }
+      if (arms.under && !goesOn(c, arms.under, dt, true)) { ends(c, arms.under); arms.under = null; }
       if (arms.now.length) {
-        for (let i = 0; i < arms.now.length;) { if (goesOn(c, arms.now[i], dt, able)) i++; else ends(c, arms.now.splice(i, 1)[0]); }
+        for (let i = 0; i < arms.now.length;) { if (goesOn(c, arms.now[i], dt)) i++; else ends(c, arms.now.splice(i, 1)[0]); }
         arms.parts = parts(arms.now);
         if (!arms.now.length) over(c);
         return;

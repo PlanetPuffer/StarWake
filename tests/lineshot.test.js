@@ -66,6 +66,22 @@ test('burning, it hurts whoever is on it or flies into it, once each', () => {
   assert.equal(lines.length, 0, 'it is gone when its burn is over');
 });
 
+test('told to, it hurts whoever stays in it again every so often, and two that hurt as one count as one', () => {
+  const { you, hits, io } = range(), lines = [], struck = new Map(), beam = { ...spec, follow: 0, hold: 0.1, burn: 3, again: 0.7 };
+  for (let i = 0; i < 2; i++) addLine(lines, { ship, spec: beam, muzzle, dir: new Vector3(0, 0, -1), struck });
+  run(lines, io, 0.15);
+  assert.equal(hits.length, 1);
+  run(lines, io, 0.6);
+  assert.equal(hits.length, 1, 'not yet again');
+  run(lines, io, 1.3);
+  assert.equal(hits.length, 3, 'at 0.7 and at 1.4');
+  you.at.set(40, 0, -100);
+  run(lines, io, 0.6);
+  you.at.set(0, 0, -100);
+  run(lines, io, 0.05);
+  assert.equal(hits.length, 4, 'out of it and in again after longer: at once');
+});
+
 test('an instant shot hits as it fires, once', () => {
   const { hits, io } = range(), lines = [];
   addLine(lines, { ship, spec: { ...spec, follow: 0, burn: 0 }, muzzle, dir: new Vector3(0, 0, -1) });
