@@ -379,22 +379,45 @@ test('one that is dead by the time you cross keeps none of the later pods from b
   assert.ok(more >= 2, `${more} of 4`);
 });
 
-test('there and back, what it has drilled is as deep where it was: its place and the seconds worked, of the dead one too, and no more of them than are shown', () => {
-  const O = { by: 'bloom', kind: 'both', base: baseWith({}, { free: false }), sector: 8 };
-  let sim = null, b = null;
-  for (let seed = 1; seed < 20 && !b; seed++) {
-    sim = baseSim({ ...O, seed });
+const BOTH = { by: 'bloom', kind: 'both', base: baseWith({}, { free: false }), sector: 8 };
+/** A fight over both your base and space in which one has drilled a while, and that one. */
+function drilling() {
+  for (let seed = 1; seed < 20; seed++) {
+    const sim = baseSim({ ...BOTH, seed });
+    let b = null;
     sim.invincible = true;
     fly(sim, 200, () => { b = diggersOf(sim).find((s) => s.phase === 'drills' && s.scar?.worked > 4) ?? null; return b !== null; });
+    if (b) return { sim, b };
   }
-  assert.ok(b, 'one that has drilled a while');
+  assert.fail('one that has drilled a while');
+}
+/** The scars there are in `sim`, each thing by where it stands. */
+const scarsOf = (sim) => sim.baseFight.drilled.map((d) => ({ n: d.n, x: d.x, y: d.y, z: d.z, yaw: d.yaw, worked: d.worked, tx: d.on.flight.position.x, tz: d.on.flight.position.z }));
+test('there and back, what it has drilled is as deep where it was: its place and the seconds worked, of the dead one too, and no more of them than are shown', () => {
+  const { sim, b } = drilling();
   b.ship.alive = false; // (the scar is the thing's: it stays when the digger is gone)
   fly(sim, 0.1);
-  const of = (s) => s.baseFight.drilled.map((d) => ({ n: d.n, x: d.x, y: d.y, z: d.z, yaw: d.yaw, worked: d.worked, tx: d.on.flight.position.x, tz: d.on.flight.position.z })), was = of(sim);
+  const was = scarsOf(sim);
   assert.ok(was.length > 0 && was.every((d) => d.worked <= SCARRED.late));
-  let there = crossed(sim, O);
+  let there = crossed(sim, BOTH);
   fly(there, 2 * DT);
-  there = crossed(there, O);
+  there = crossed(there, BOTH);
   fly(there, 2 * DT);
-  for (const d of was) assert.deepEqual(of(there).find((e) => e.n === d.n), d);
+  for (const d of was) assert.deepEqual(scarsOf(there).find((e) => e.n === d.n), d);
+});
+test('one more than the most scars there can be takes the oldest away, and that many are there again after a crossing', () => {
+  const { sim, b } = drilling(), { drilled } = sim.baseFight, on = sim.standing.find((e) => e.alive && e !== b.on);
+  drilled.length = 0;
+  for (let n = 0; n < SCARRED.most; n++) drilled.push({ n, on, x: on.flight.position.x + 5 * n, y: 200, z: on.flight.position.z, yaw: n / 10, worked: n / 2 });
+  b.scar = null;
+  fly(sim, 2 * DIGGER.bites, () => b.scar !== null);
+  assert.equal(b.phase, 'drills');
+  assert.deepEqual(drilled.map((d) => d.n), Array.from({ length: SCARRED.most }, (_, i) => i + 1), 'the new one is last, the first gone');
+  b.ship.alive = false;
+  const was = scarsOf(sim);
+  let there = crossed(sim, BOTH);
+  fly(there, 2 * DT);
+  there = crossed(there, BOTH);
+  fly(there, 2 * DT);
+  assert.deepEqual(scarsOf(there), was);
 });
