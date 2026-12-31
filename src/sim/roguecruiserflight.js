@@ -1,7 +1,9 @@
 // How the rogues' cruiser flies (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md, section 3; the ship itself roguecruiser.js): pure
 // maths, seeded, no clock of its own, nothing made anew a step. Two states. Open it glides: prow on its target, its main engines low, and
 // every push across comes from its three fins, each a jet along the fin that pushes the other way. Shut it runs: all engines, straight ahead,
-// hardly turning, by the side of its target and never at it. Lengths are the world's, seconds, radians; in its own frame forward is -z, up
+// hardly turning, by the side of its target and never at it; now and then a charge, straight at its target till near. A glide is 6 s and more, and
+// as long as it was about its run; a run 5.5 s at most, a charge 8; open within 5 s of beginning to (tests/roguecruiserflight.test.js, over every
+// pilot and loss; tests/tools/roguecruiserflown.mjs prints them). Lengths are the world's, seconds, radians; in its own frame forward is -z, up
 // +y, right +x, as the drawing has it.
 //
 // What stands behind each push: the engines swivel to turn its nose, and only push ahead. On a circle round its target they are
@@ -116,6 +118,7 @@ export const leave = (s) => { s.leaving = true; };
 /** It cannot leave after all: its run ends where any would, by `target`. */
 export function stay(s, target, around = NOTHING) {
   s.leaving = s.off = false;
+  s.owes = 0; // (the time it spent going is not glided off)
   turnsOn(s, target, around);
 }
 /** It is on another `target` from now: it goes on as it goes, and turns to that. A run under way is laid anew, by the side of that one. */

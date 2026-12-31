@@ -239,7 +239,7 @@ test('with two of its engines off it cannot leave, whichever comes first: it ope
   }
 });
 
-test('the same sector with it flies the same twice, and one it never comes to is as it was', () => {
+test('the same sector with it flies the same twice', () => {
   const end = () => { const sim = sector({ seed: 11 }), c = called(sim); run(sim, 30); return [...c.flight.position.toArray(), ...c.flight.quaternion.toArray()]; };
   assert.deepEqual(end(), end());
 });
