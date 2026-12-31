@@ -25,9 +25,9 @@ test('it is drawn where the sim has it: how high it hangs, where its gate is, it
   assert.ok(made.body.boundingBox.min.y > -BULWARK.over + 1, 'clear of the ground');
 });
 
-test('whole under 6,000 triangles, and nothing of it, nor of a soldier, loose', () => {
+test('whole under 5,000 triangles, and nothing of it, nor of a soldier, loose', () => {
   const whole = Object.entries(made).reduce((n, [name, g]) => n + tris(g) * (name === 'flare' ? RACKS.length + DARTS.length : 1), 0);
-  assert.ok(whole < 6000, `${whole}`);
+  assert.ok(whole < 5000, `${whole}`);
   assert.equal(Object.keys(made).length, 1 + 2 + 4 + 4 + 1);
 });
 

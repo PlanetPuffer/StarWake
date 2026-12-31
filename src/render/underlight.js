@@ -1,8 +1,8 @@
 // What the Bloom's soldiers and shield walkers, which hang on their fire, lay on the ground under them: a soft shadow, the light of that fire in the middle of it, and the grass pressed outward. One draw for all of them.
 import * as THREE from 'three';
 
-const VERTEX = `attribute vec4 cast; varying vec2 vAt; varying vec4 vCast;
-void main() { vAt = position.xz; vCast = cast; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`;
+const VERTEX = `attribute vec4 aLight; varying vec2 vAt; varying vec4 vCast;
+void main() { vAt = position.xz; vCast = aLight; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`;
 const FRAGMENT = `varying vec2 vAt; varying vec4 vCast; uniform vec3 uColor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
@@ -17,7 +17,7 @@ void main() {
 /** `count` of them at most, their fire of `color`, over the ground `high(x, z)`. */
 export function createUnderlight(count, color, high) {
   const geometry = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), cast = new THREE.InstancedBufferAttribute(new Float32Array(4 * count), 4).setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('cast', cast);
+  geometry.setAttribute('aLight', cast);
   const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uColor: { value: new THREE.Color(color) } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -3000 });
   const mesh = new THREE.InstancedMesh(geometry, material, count), m = new THREE.Matrix4(), x3 = new THREE.Vector3(), y3 = new THREE.Vector3(), z3 = new THREE.Vector3();
   mesh.name = 'bloom underlight';
