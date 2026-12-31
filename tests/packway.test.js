@@ -80,7 +80,7 @@ function walking(seed) {
 }
 /** The first corner a soldier `ahead` of a bulwark's gate, `aside` of its middle, is sent to in the open, his place behind it; whether it walks. */
 function sent(ahead, aside, speed) {
-  const pack = { gap: { x: 0, z: 0 } }, at = { x: 420, z: 0 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, comes: false };
+  const pack = { gap: { x: 0, z: 0 } }, at = { x: 420, z: 0 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, half: BULWARK.half, front: BULWARK.nose, stern: 9.4, comes: false };
   const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -speed } } } }, ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
   ways.step();
   ways.next(pack, way, { x: at.x + aside, z: at.z - BULWARK.nose - ahead }, { x: at.x, z: at.z + 40 }, 1, {});
@@ -92,7 +92,7 @@ test('with his place behind a bulwark, one before it is sent round it, however n
 
 /** A soldier that goes straight where he is sent, `ahead` before the gate of a bulwark that walks at him and `aside` of its middle, his place beyond it and `place` aside: how often he is turned back to the side he came from while he is before it. */
 function wavers(ahead, aside, place) {
-  const pack = { gap: { x: 0, z: 0 } }, at = { x: 420, z: 0 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, comes: false }, p = { x: at.x + aside, z: at.z - BULWARK.nose - ahead }, to = {};
+  const pack = { gap: { x: 0, z: 0 } }, at = { x: 420, z: 0 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, half: BULWARK.half, front: BULWARK.nose, stern: 9.4, comes: false }, p = { x: at.x + aside, z: at.z - BULWARK.nose - ahead }, to = {};
   const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -BULWARK.speed } } } }, ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
   let turns = 0, side = 0;
   for (let i = 0; i < 4 / DT && p.z < at.z - BULWARK.nose; i++) {
@@ -152,7 +152,7 @@ test('a way led round something is as long as it is, whether that is farther tha
     [false, 60, { x: 470, z: 0 }, [[420, -60], [420, -30], [470, -30], [470, 30], [420, 30], [420, 60]]],
   ]) {
     const points = corners.map(([x, z]) => ({ x, z })), went = lengths(points), lane = { points, went, laid: went }, pack = { gap: { x: 0, z: 0 } };
-    const way = createWays({ garage: false, solid: [], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }).skirts(pack, lane, far, 0, (d) => placeAt(lane, d), [{ body: { ...body, fx: 0, fz: -1, nose: BULWARK.nose } }]);
+    const way = createWays({ garage: false, solid: [], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }).skirts(pack, lane, far, 0, (d) => placeAt(lane, d), [{ body: { ...body, fx: 0, fz: -1, nose: BULWARK.nose, half: BULWARK.half, front: BULWARK.nose, stern: 9.4 } }]);
     const real = lengths(way.points), end = way.went.at(-1);
     assert.equal(end > went.at(-1) + 1, longer, `${end} long, it was ${went.at(-1)}`);
     if (!longer) assert.ok(end < went.at(-1) - 1, `${end} long, it was ${went.at(-1)}`);
