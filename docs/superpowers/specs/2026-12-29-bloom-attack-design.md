@@ -477,6 +477,7 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 - The first four pods take longer on their way (`BEGUN_TAKES`), so every base has ships up to meet them.
 - **The Crescent's answer to a satellite is its charge**, one in two, never before the first of its own pods is away, nor in the breath between its waves. Its beams *sear* it (`SEARED`, 35 s): guns, missiles, great gun, dock and berths are out, and who lies in a berth is let go of. The comms say `SATELLITE SEARED`, the roster counts the seconds, its lamps go down and its dish stops; `THE SATELLITE WORKS AGAIN`. A navy's cruiser never sears.
 - Rushed, it lets its pods go one every 3 s (`LET_GO`): once you and your wing have shot three tenths of its hull off it. What the base's ships and satellite do to it hurries nothing; till then a satellite's own work brought the pods down. This holds above and below at once too.
+- **Where the Radar says a wave comes down is where it does** *(Ruling)*. With the attack in both places a wave has its pods' numbers, and so their sides, from the moment it is told of, 12 s before it, wherever you are (`tellsOf`, `podsboth.js`). A pod the hurt ship lets go early takes a number after them; but with no more pods in its seats than that wave is to have, it is the first of that wave, gone early (`podEarly`), so that no side told of stays empty. The pods held back still come last, and no more come than were planned.
 - A pod from a seat takes about 23 s, above or below, when the attack is in both, and 12 s on the ground alone (`OVERHEAD.falls`), where there is no clock in space to keep. The satellite is not spared after a crossing: its pods gone before you crossed, the ship still charges it as you come up again.
 - It lets pods go only from its way round (`LET_GO.within`): a charge at your satellite left it near the way down, its next pods had a tenth less far to fall and all eight got away, and that, not the searing, lost sieges with a satellite. A pod is a seventh of the tower at every sector (an eleventh in a siege).
 - **Why a satellite at I or II lost sieges** (won of 96, seeds 101 to 148 at 8 and 12: none 44, I 22): the first charge at it came 52 s after the ship did, over before its second pods were due, and so cost it nothing; with no satellite the first charge, at a ship, falls on those pods and strings them out while the base's ships are at its horns. The Crescent was broken in 35 fights with I, 62 with none and 58 now. With the charge and the searing switched off I won 35, with its way round not taken from the satellite's side 33, with both off 43; berths, the warning, the raiders at the satellite, its dock and its call for help changed nothing (18 to 25). Now it goes for the satellite only as it owes pods, and I wins 45; it is seen to do so in 95 of 100 sieges, first some 90 s after it comes.
@@ -496,8 +497,9 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 | the same two, two pods held back in every fight: I / II / III / IV | | 51 / 61 / 67 / 76; 39 / 48 / 62 / 80 | | |
 | seeds 201 to 248, a second pod in `(level - 1) / 6` of the attacks, flown, of 96: assault none / I / II / III / IV | | 76 / 75 / 71 / 84 / **71** | | IV 80 to 88 |
 | the same, siege | | 32 / 51 / 43 / 51 / **80** | | none 40 to 56; IV 60 to 80 |
-| all of those together at `(level - 1) / 9`, **of 24, worked out from both flights, not flown**: assault | | 18.4 / 19.1 / 20.3 / 20.7 / 21.2 (each about ±0.5) | | 18 to 20; IV 20 to 22 |
-| the same, siege | | 9.5 / 12.6 / 13.1 / 14.8 / 20.3 | | 10 to 14, none |
+| seeds 301 to 348, a second pod in `(level - 1) / 9` of the attacks, as it is now, flown, of 96: assault none / I / II / III / IV | | 79 / 86 / 85 / 82 / **91** | | |
+| **all three flights together at that chance, of 24: assault** | | **18.8 / 19.9 / 20.5 / 20.5 / 21.5** | | 18 to 20; IV 20 to 22 |
+| siege, the two flights before the last, worked out at that chance, of 24 | | 9.5 / 12.6 / 13.1 / 14.8 / 20.3 | | 10 to 14, none |
 | no missile: pulse / scatter / rail, with a breath | 17 / 18 / 17 | 19 / 20 / 22 | 24 / 23 / 22 | 16 at least |
 | only pods, with a breath | 23 | 24 | 24 | 16 at least |
 | only the ship, with a breath | 4 | 9 | 12 | 18 at most |
@@ -505,21 +507,22 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 
 "With a breath": 4 to 7 s from a raider shot down till the next, tried and taken out again, as a gun alone won as often without it. At `SHIP_ON_POD` 0.7 the base alone won 11 and 16 assaults, 6 and 7 sieges; 0.8 is a step up from the 0.78 flown.
 
-**Open**
-- **The Bloom's answer to a satellite, by its level** (table above: seeds 101 to 148 at 8 and 12, nobody flying). With no answer to it the five are 71 / 86 / 92 / 93 / 96 assaults and 44 / 45 / 60 / 74 / 92 sieges. Its warning is
+**The Bloom's answer to a satellite, by its level: settled** (table above: seeds 101 to 148 at 8 and 12, nobody flying). With no answer to it the five are 71 / 86 / 92 / 93 / 96 assaults and 44 / 45 / 60 / 74 / 92 sieges. Its warning is
   what pays, from I on: with none, 0.6 of the four pods sent ahead land (ships up at 14 s), with I 0.2 (8 s), with IV none; and an assault is lost by the seventh pod down, so half a pod is some 15 fights of 96. The charge at it, as the
   last wave falls due, brings about 0.7 fewer pods out of an assault too. So over a base with
   any satellite the Bloom keeps one of its first pods back, and a second by chance, the likelier the higher the level: (level - 1) / 9, so 0, 1/9, 2/9 and 1/3 *(Ruling)*. They come last of all, a wave of their own. It is one draw an attack, from a fork
   of its seed of its own (`lastOfAll`, `SECOND_LAST`, `baseattack.js`), so that no other draw shifts; the attack in space, both halves of one fought above and below, and the Radar station's word on the sides all read that one. A navy's attack,
   one without a satellite and a raid hold none back. One in every fight leaves IV at 94, two at 76 and put I and II under none: hence the chance. It was `(level - 1) / 6` for one flight (seeds 201 to 248 at 8 and 12), where IV won 71 of 96 assaults,
-  under its 80 to 88: with one pod held back an assault there was won 133 times in 138, with two 108 in 150, so the chance was too high. The worked-out rows take that
-  flight and the two on seeds 101 to 148 together, by one pod held or two, at the chance there is now; a flight on seeds 301 to 348 is to confirm them. Three at IV win 28 of 48 assaults at sector 8. Tried without use: 1 / 1 / 2 by level from II, with the last wave the Crescent lets go (86 / 91 / 90 / 77 assaults); its charge held by the pods it owes (I under
+  under its 80 to 88: with one pod held back an assault there was won 133 times in 138, with two 108 in 150, so the chance was too high. The rule set before the
+  last flight (seeds 301 to 348) holds with all three taken together, each fight weighted by the chance there is now: IV within 20 to 22 of 24, and no level more than 1 of 24 under the one below it. On 301 to 348 alone IV won 22.8 of 24, on 201 to 248, with the
+  older, higher chance, 17.8: one flight of 96 swings by about two fights in 24, so none is read alone. Three at IV win 28 of 48 assaults at sector 8. Tried without use: 1 / 1 / 2 by level from II, with the last wave the Crescent lets go (86 / 91 / 90 / 77 assaults); its charge held by the pods it owes (I under
   none); at IV alone, one pod with the Crescent's first wave (91 and 83, an exception for one level); pods going one on another while the satellite is seared, or once the great gun has hit it (47 and 48 of 48).
+
+**Open**
 - **Pulse and no missile at 8** wins two in three, on the limit: 63 of 96. Weaker pods do not help it: 64 of 96 with `POD_UP` 0.22, 61 with 0.21, the ships' share scaled with it.
-- **The final table**: the chance of a second pod, `(level - 1) / 9`, on seeds never flown (301 to 348, assaults at 8 and 12, none and I to IV), in place of the worked-out rows.
 - **Above and below at once, staying above, the full base alone loses every assault** (0 of 36 at 8 and 12; a navy 3 of 4). It was so before this part, and has not been flown with these numbers, which hold there too (all but `BLOOM_UP`).
 
-**Its bands never flew the Bloom until now**: the three files passed `by`, which the pilot kit dropped, so they flew a navy. They pass `comes`, and the kit refuses a word it does not know. They have not been run whole since. They ask, at 8 and 12 together, the full base alone (with and without a satellite; ground, space, both from below), and in space the weak hand at 5, no missile at 8, only the ship at 5 and 8, sitting out at 8: 420 fights. No landing asks the rest any more:
+**Its bands never flew the Bloom until now**: the three files passed `by`, which the pilot kit dropped, so they flew a navy. They pass `comes`, and the kit refuses a word it does not know. They have not been run whole since. They ask, at 8 and 12 together, the full base alone (with and without a satellite; ground, space, both from below), and in space the weak hand at 5, no missile at 8, only the ship at 5 and 8, sitting out at 8, and the full base alone with a satellite at I, II and III, the three together not under what one without is to win at least: 492 fights, about half an hour of GitHub's machines (some 3.6 s a fight). No landing asks the rest any more:
 
 ```
 node tests/tools/basefight.mjs --by bloom --kind space|ground|both [--way above|once] --bases usual --hands weak,average,podward,gunsonly,shipward,away --sectors 5,8,12 --seeds 1-24
