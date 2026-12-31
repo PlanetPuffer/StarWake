@@ -447,13 +447,13 @@ test('its pods gone before you crossed, it still charges your satellite when you
     sim = crossed(sim, o);
     fly(sim, 1);
     sim = crossed(sim, o, (both) => { both.pods.ship.seats = SEATS.map((_, n) => (n < left ? 1 : 0)); both.pods.ship.charge = { next: 0, onSat: true }; });
-    let first = null;
-    fly(sim, 160, { each: (s) => {
+    let its = null;
+    fly(sim, 320, { each: (s) => {
       const f = s.baseFight, c = f.cruiser;
       for (const e of f.fliers ?? []) e.alive = false;
       for (const o of f.ships?.ships ?? []) o.stun = 1e9;
-      if (!first && c?.charge.phase === 'turn') first = [c.laden.left, c.charge.sat !== null];
-    }, until: () => first !== null });
-    assert.deepEqual(first, [left, true], `${left} left`);
+      if (c?.charge.sat) its = c.laden.left;
+    }, until: () => its !== null });
+    assert.ok(its !== null && its <= left, `${left} left: ${its}`);
   }
 });

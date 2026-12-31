@@ -92,9 +92,12 @@ export function fromLine(p, from, to) {
   return _axis.copy(from).addScaledVector(_way, t).distanceTo(p);
 }
 
-/** Your satellite, if one that carries pods to your base goes for it next: one charge in two, once the first of its pods is away, while it stands and lies so that its beams reach it and it does not. */
+/**
+ * Your satellite, if one that carries pods to your base goes for it next: one charge in two, once the first of its pods is away, while it stands and lies so that its beams reach it and it does not;
+ * and only when it owes pods or has none left, so that it pays for that with their time: in the breath between two waves it was free, and a base with a satellite lost more than one with none.
+ */
 function satOf(c, world) {
-  const body = c.laden?.onSat && c.laden.left < SEATS.length && c.peaks.some((p) => p.alive) ? c.laden.prey.body() : null; // (its beams alone do it harm)
+  const l = c.laden, body = l?.onSat && l.left < SEATS.length && (l.goes || l.left === 0) && c.peaks.some((p) => p.alive) ? l.prey.body() : null; // (its beams alone do it harm)
   if (!body) return null;
   const off = body.flight.position.distanceTo(c.flight.position);
   return off >= AT_SAT.near && off <= AT_SAT.reach && open(c, body.flight.position, world, -BEAM.ahead / 2, body) ? body : null;

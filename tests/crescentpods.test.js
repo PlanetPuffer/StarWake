@@ -238,7 +238,8 @@ function sieged(level, { most = 620, peaks = true, bait = false } = {}) {
 test('it charges your satellite, and again whoever keeps away: a charge that reaches it is one shot of a cruiser\'s, so I and II are broken by the second and third that do and IV by the fourth', () => {
   for (const [level, shots] of [[1, 2], [2, 3], [4, 4]]) {
     const { at, broken } = sieged(level);
-    assert.ok(broken && at.length >= shots && at.length <= shots + 1 && at.every((o) => o === 'sat'), `${level}: ${at} ${broken}`);
+    const its = at.slice(at.indexOf('sat')); // (a turn that falls between its waves is another's)
+    assert.ok(broken && its.length >= shots && its.length <= shots + 1 && its.every((o) => o === 'sat') && at.length <= its.length + 1, `${level}: ${at} ${broken}`);
   }
 });
 
@@ -254,19 +255,19 @@ test('the first four are not down before a base that no satellite warned has its
   assert.ok(up[0] < 20 && sim.time > up[0] + 18 && sim.time < CRUISER.at, `up at ${up}, down at ${sim.time}`);
 });
 
-test('it goes for your satellite first, but never before the first of its own pods is away', () => {
+test('it goes for your satellite once the first of its own pods is away, and never in the breath between its waves: that costs it the time of the pods it owes', () => {
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const sim = attack({ seed, base: { ...usualAt(8), sat: { level: 4 } } }), { baseFight: f } = sim;
     let left = null;
-    go(sim, () => left !== null, { most: 200, each(g) { alone(g); if (here(g) && g.cruiser.charge.phase === 'turn') left = [seated(g).length, g.cruiser.charge.sat !== null]; } });
-    assert.ok(left[0] < 8 && left[1], `${seed}: ${left}`);
+    go(sim, () => left !== null, { most: 320, each(g) { alone(g); for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); if (here(g) && g.cruiser.charge.phase === 'turn' && g.cruiser.charge.sat) left = [seated(g).length, g.cruiser.laden.goes]; } });
+    assert.ok(left && left[0] < 8 && (left[1] || left[0] === 0), `${seed}: ${left}`);
   }
 });
 
 test('who lies in a berth of your satellite is let go of as that is seared, and its jaws open', () => {
   const sim = attack({ seed: 4, base: { ...BASES.full, sat: { level: 4 } } }), { baseFight: f } = sim, { sat } = f, held = () => sat.berths.filter((b) => b.held);
   let lay = 0;
-  go(sim, () => sat.seared > 0, { most: 160, each(g) {
+  go(sim, () => sat.seared > 0, { most: 320, each(g) {
     for (const e of g.fliers) e.alive = false;
     for (const s of g.ships.ships) s.dmg.hull = Math.min(s.dmg.hull, 0.2 * s.dmg.hullMax); // (hurt again as soon as mended)
     for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long);
