@@ -144,7 +144,7 @@ const cord = (s, a, b, [w0, h0], [w1, h1], side = [1, 0, 0]) => s.horn([a, b], [
 /** A wing: a thick blade of lapped plates over and under a dark core, light along its two edges, from `root` out to `tip` ([x, y, z] of its middle), `chord` ([root, middle, tip]) long and `high` thick, blunt at its end. */
 function wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
   const mid = (v) => { const p = mix(root, tip, v); return [p[0], p[1] + bow * sin(v * Math.PI), p[2]]; }, long = (v) => mix(mix(chord[0], chord[1], min(1, v * 2)), chord[2], max(0, v * 2 - 1));
-  const S = (sign) => (u, v, up) => { const w = min(1, max(0, v)), m = mid(v), x = 2 * u - 1; return [m[0], m[1] + sign * (high * (1 - 0.55 * w) * (1 - x * x) ** 0.6 + up + 0.1 * high), m[2] + x * long(w) / 2]; };
+  const S = (sign) => (u, v, up) => { const w = min(1, max(0, v)), m = mid(v), x = 2 * u - 1; return [m[0], m[1] + sign * (high * (1 - 0.55 * w) * max(0, 1 - x * x) ** 0.6 + up + 0.1 * high), m[2] + x * long(w) / 2]; };
   cord(s, mid(-0.05), mid(0.93), [chord[0] * 0.4, high * 0.7], [chord[2] * 0.35, high * 0.3], [0, 0, 1]);
   laps(s, S(1), { n, t, lift: t, base: 0.5 * t, plum: [1], salt: 5 });
   laps(s, S(-1), { n: 2, t, lift: 0.4 * t, base: 0, plum: [], salt: 6 });
@@ -176,7 +176,7 @@ const each = (f) => SIDES.flatMap((side) => ROLES.map((role) => f(role, side)));
 export const A = each((role, side) => model('A', role, side, drawA(role, side)));
 export const B = each((role, side) => model('B', role, side, drawB(role, side)));
 /** The navy's own, with its flame as long as theirs. */
-export const PLAIN = each((role, side) => model('plain', role, side, plain(role, side), { palette: { ...pickSidePalette(createRng(3), side, role), rim: null } }));
+export const PLAIN = each((role, side) => model('plain', role, side, plain(role, side), { palette: pickSidePalette(createRng(3), side, role) }));
 /** Where its engines are, in the world's units about its middle, and how wide. */
 export const enginesOf = (draw, role, side) => { const k = createKit(), q = scaleOf(role, side); draw(role, side)(k); return k.engines.map(([x, y, z, w, h]) => [[x * q, y * q, z * q], Math.max(w, h) * q]); };
 /** How many triangles `draw` puts down, near. */
