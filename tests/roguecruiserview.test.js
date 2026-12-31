@@ -4,8 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { DYING } from '../src/gen/cruiserplan.js';
-import { GUNS, NOSE_BORE, PROW, UNIT, aimOf, boreOf, drawnIn, muzzleAt, noseAt, prongEnd, PRONGS } from '../src/gen/roguecruiserplan.js';
+import { GUNS, NOSE_BORE, PEAKS, PROW, UNIT, aimOf, boreOf, drawnIn, muzzleAt, noseAt, peakAt, prongEnd, PRONGS } from '../src/gen/roguecruiserplan.js';
 import { boltShape, createEffects } from '../src/render/effects.js';
+import { warned } from '../src/render/roguecharge.js';
+import { JET } from '../src/render/roguerockets.js';
+import { LIGHT } from '../src/sim/roguecruiserguns.js';
 import { madeBy } from './madekit.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -199,7 +202,7 @@ test('a gun on a mark lies on it as its shot leaves, its bore lit, and its light
     c.arms.guns.forEach((g, k) => { if (g.on && g.lit === 1) seen.add(k); most[k] = Math.max(most[k], state.bores[k]); kicked = Math.max(kicked, state.guns[k].kick); });
     assert.equal(state.parted, c.arms.pose.parted);
     if (state.spark > 0.9) parted = Math.max(parted, state.parted);
-    const lines = root.children.find((o) => o.name === 'lines'), burning = c.arms.lines.filter((l) => l.phase === 'burn' && l.ship.of !== 'prow');
+    const lines = root.children.find((o) => o.name === 'lines'), burning = c.arms.lines.filter((l) => l.phase === 'burn' && l.spec === LIGHT);
     burning.forEach((shot) => {
       const k = GUNS.findIndex((g) => g.name === shot.ship.of), aim = aimOf(k, to.copy(c.arms.guns[k].to).sub(object.position).applyQuaternion(object.quaternion.clone().invert()).divideScalar(UNIT), state.act);
       assert.ok(Math.hypot(aim.yaw - state.guns[k].yaw, aim.pitch - state.guns[k].pitch) < 0.06, `gun ${k} lies ${aim.yaw - state.guns[k].yaw} off as it burns`);
@@ -292,6 +295,133 @@ test('a row of thorns is seen before it comes: out of the barrel as it is drawn,
   assert.ok(wide > 40, `they spread: ${wide}`);
   assert.equal(row.fill, 0);
   assert.equal(lines().count, 0, 'none of it once they fly');
+});
+
+test('a great shot and a volley warn in orange down thin lines out of the very barrels they leave, flash no wider than those, and kick their gun; laid without making anything', () => {
+  const m = new THREE.Matrix4(), size = new THREE.Vector3(), at = new THREE.Vector3(), from = new THREE.Vector3(), way = new THREE.Vector3(), hue = new THREE.Color(), bore = boreOf(1) * UNIT;
+  for (const [name, count] of [['great', 1], ['volley', 4]]) {
+    const kit = called(), { c, ship: { object, state }, root, fight } = kit, barrels = new Set(), phases = new Set(), lines = () => root.children.find((o) => o.name === 'lines');
+    let kicked = 0, most = 0, flashed = 0;
+    const looks = () => {
+      kicked = Math.max(kicked, state.guns[1].kick, state.guns[3].kick);
+      const up = c.arms.lines.filter((l) => l.ship.of !== 'prow');
+      most = Math.max(most, up.length);
+      for (const shot of up) {
+        const gun = GUNS.findIndex((g) => g.name === shot.ship.of);
+        phases.add(shot.phase);
+        let near = Infinity;
+        for (const b of [0, 1]) {
+          muzzleAt(gun, b, state.act, state.guns[gun], from).multiplyScalar(UNIT).applyQuaternion(object.quaternion).add(object.position);
+          for (let n = 0; n < lines().count; n++) {
+            lines().getMatrixAt(n, m);
+            const wide = size.setFromMatrixScale(m).x, long = size.z, off = at.setFromMatrixPosition(m).distanceTo(from);
+            way.setFromMatrixColumn(m, 2).normalize();
+            assert.ok(wide <= (shot.phase === 'burn' ? bore : 0.3) || up.some((l) => l.phase === 'burn'), `${wide} wide`);
+            assert.ok(wide <= bore);
+            lines().getColorAt(n, hue);
+            assert.ok(hue.r > 2 * hue.b && hue.r > hue.g, 'orange');
+            if (off > 1e-3 || way.angleTo(shot.dir) > 0.08) continue;
+            near = off;
+            barrels.add(gun * 2 + b);
+            if (wide > 0.3) { flashed++; assert.ok(long < 20, `a flame ${long} long`); }
+          }
+        }
+        if (shot.phase !== 'burn' || shot.t > 0.1) assert.ok(near < 1e-3, `${name}: none out of its barrel as it ${shot.phase}s`);
+      }
+    };
+    let begun = false;
+    assert.ok(only(kit, name, () => { looks(); begun ||= c.arms.lines.length > 0; return begun && !c.arms.lines.length; }), name);
+    for (const phase of ['hold', 'burn']) assert.ok(phases.has(phase), phase);
+    assert.equal(most, count);
+    assert.equal(barrels.size, count, `${[...barrels]}`);
+    assert.ok(kicked > 0.5 && flashed, `kicked ${kicked}, flashed ${flashed}`);
+    assert.ok(only(kit, name, () => c.arms.lines.length === count), 'again');
+    const made = madeBy(() => fight.sync(DT, 1, EYE));
+    assert.ok(made < 0.2, `${made} a frame`);
+  }
+});
+
+test('its slug and its shells are orange, inside their barrel, the way they fly and never behind its mouth; and a rail driver keeps its violet', () => {
+  const m = new THREE.Matrix4(), size = new THREE.Vector3(), way = new THREE.Vector3(), corner = new THREE.Vector3(), hue = new THREE.Color();
+  for (const [name, kind] of [['great', 'slug'], ['volley', 'laneshell']]) {
+    const kit = called(), { sim } = kit, scene = new THREE.Scene(), fx = createEffects(scene), mine = [];
+    const flying = () => { mine.length = 0; sim.projectiles.forEachActive((b) => { if (b.kind === kind) mine.push(b); }); return mine; };
+    assert.ok(only(kit, name, () => flying().length > 0), name);
+    for (let t = 0; t < 0.4; t += DT) {
+      fx.syncBolts({ max: sim.projectiles.max, forEachActive: (each) => flying().forEach(each) });
+      for (const layer of ['boltGlow', 'boltCore']) {
+        const mesh = scene.getObjectByName(layer), box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
+        mine.forEach((b, i) => {
+          mesh.getMatrixAt(i, m);
+          assert.ok(size.setFromMatrixScale(m).x * (box.max.x - box.min.x) <= 2 * boreOf(1) * UNIT);
+          assert.ok(way.setFromMatrixColumn(m, 2).normalize().angleTo(corner.copy(b.vel)) < 0.01);
+          assert.ok(corner.set(0, 0, box.min.z).applyMatrix4(m).sub(b.origin).dot(way) > -0.8);
+          mesh.getColorAt(i, hue);
+          assert.ok(hue.r > hue.g && hue.g > hue.b, 'orange');
+        });
+      }
+      sim.step(DT, controls(sim));
+    }
+  }
+  const rail = boltShape('slug', 'enemy');
+  assert.ok(rail.color.b > rail.color.r);
+});
+
+test('its two great rockets are as thick as their barrels and no thicker, nose on, their flame behind them and inside their own width; both muzzles glow first; each bursts once', () => {
+  const kit = called(), { root, counts, sim, frame, ship } = kit, mesh = () => root.getObjectByName("the rogues' great rockets");
+  const mine = [], m = new THREE.Matrix4(), way = new THREE.Vector3(), at = new THREE.Vector3(), size = new THREE.Vector3(), bore = boreOf(1) * UNIT;
+  const flying = () => { mine.length = 0; sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.clearOf?.rogue) mine.push(o); }); return mine; };
+  let glow = 0;
+  assert.ok(only(kit, 'rockets', () => { const a = kit.c.arms.now.find((x) => x.name === 'rockets' && x.gun >= 0); if (a && !flying().length) glow = Math.max(glow, ship.state.bores[a.gun]); return flying().length > 0; }));
+  assert.ok(glow > 0.8, `its muzzles glow first (${glow})`);
+  assert.equal(mine.length, 2, 'both barrels');
+  const box = new THREE.Box3().setFromBufferAttribute(mesh().geometry.attributes.position).getSize(new THREE.Vector3());
+  let most = 0;
+  for (let t = 0; t < 7.5 && flying().length; t += DT) {
+    assert.equal(mesh().count, mine.length);
+    mine.forEach((o, i) => {
+      mesh().getMatrixAt(i, m);
+      size.setFromMatrixScale(m).multiply(box);
+      assert.ok(size.x <= 2 * bore && size.x > 1.4 * bore, `${size.x} wide, its barrel ${2 * bore}`);
+      assert.ok(at.setFromMatrixPosition(m).distanceTo(o.pos) < 1e-3 && way.setFromMatrixColumn(m, 2).negate().normalize().angleTo(at.copy(o.vel)) < 0.01);
+    });
+    most = Math.max(most, mine.length);
+    if (t > 0.5 && t < 0.52) assert.ok(madeBy(() => kit.fight.sync(DT, 1, EYE)) < 0.2, 'nothing is made a frame');
+    frame();
+  }
+  assert.ok(counts.smoke > 0 && JET.wide <= 1 && JET.heart < JET.wide);
+  frame();
+  assert.equal(mesh().visible, flying().length > 0);
+});
+
+test('its charge: its peaks light one after another before its beams do, which run from both as drawn to the one point ahead, no wider at heart than their mouths, and are gone with the sim\'s; a peak shot off is dark', () => {
+  const kit = called(), { root, c, frame, ship, fight } = kit, { state, object } = ship, rods = () => root.getObjectByName('crescent beams');
+  assert.ok(only(kit, 'charge', () => c.fly.charging && c.fly.state === 'shuts'));
+  let first = 0, burned = 0, was = 0;
+  const m = new THREE.Matrix4(), at = new THREE.Vector3(), mouth = new THREE.Vector3(), size = new THREE.Vector3(), burning = () => c.arms.lines.filter((l) => l.ship.of.startsWith('peak') && l.phase === 'burn');
+  for (let i = 0; i < 60 * 14 && c.fly.charging; i++) {
+    frame();
+    const lit = burning(), up = warned(c);
+    assert.equal(rods().visible, lit.length > 0);
+    if (!c.fly.charging) break;
+    assert.ok(up >= was - 1e-6 && state.peaks[0] >= state.peaks[1], 'one after another');
+    was = up;
+    if (state.peaks[0] > 0.95 && state.peaks[1] < 0.2) first++;
+    if (!lit.length) continue;
+    assert.ok(state.peaks[1] > 0.95 && rods().count === lit.length);
+    if (burned++ === 5) assert.ok(madeBy(() => fight.sync(DT, 1, EYE)) < 0.2, 'nothing is made a frame');
+    lit.forEach((l, k) => {
+      rods().getMatrixAt(k, m);
+      const n = PEAKS.findIndex((p) => p.name === l.ship.of);
+      assert.ok(at.setFromMatrixPosition(m).distanceTo(peakAt(n, state.act, mouth).multiplyScalar(UNIT).applyQuaternion(object.quaternion).add(object.position)) < 1e-3, 'from its mouth as drawn');
+      assert.ok(at.set(0, 0, 1).applyMatrix4(m).distanceTo(l.at) < 1, 'to where they meet');
+      assert.ok(size.setFromMatrixScale(m).x * 0.34 <= PEAKS[n].r * UNIT, 'its heart inside its mouth');
+    });
+  }
+  assert.ok(first > 3 && burned > 30, `${first} frames with only the first lit, ${burned} burning`);
+  assert.ok(!rods().visible);
+  for (let i = 0; i < 3; i++) frame();
+  assert.deepEqual(state.peaks, [0, 0]);
 });
 
 test('its thorns and its spit are drawn apart and small: out of their own barrel, never wider than it, each the way it flies, a row dim till it has parted', () => {

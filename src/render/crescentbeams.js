@@ -1,5 +1,6 @@
 // The two beams of a Crescent's charge (sim/crescentcharge.js): each a round rod of acid light from a horn's peak, as wide at
 // its heart as it burns, strands twisting along it into the one point ahead of the ship where they meet; and the light at that point.
+// The rogues' cruiser's (sim/roguecruiserguns.js BEAM) are the same, in its own size.
 import * as THREE from 'three';
 import { BEAM } from '../sim/crescentcharge.js';
 
@@ -44,14 +45,14 @@ void main() {
   gl_FragColor = vec4(color * uShare * (1.0 - smoothstep(0.85, 1.0, d)), 1.0);
 }`;
 
-/** Both beams and the light where they meet, under `root`. */
-export function createCrescentBeams(root) {
+/** Both beams, `wide` across their half as they burn, and the light where they meet, half `meet` wide, under `root`. */
+export function createCrescentBeams(root, { wide: half = BEAM.wide, meet = BEAM.meet * STAR } = {}) {
   const uniforms = { uTime: { value: 0 }, uShare: { value: 1 } }, see = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false };
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5); // from z 0 to 1
   const long = new THREE.InstancedBufferAttribute(new Float32Array(2), 1).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('aLong', long);
   const rods = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, ...see }), 2);
-  const star = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uSize: { value: BEAM.meet * STAR } }, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT, ...see }));
+  const star = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uSize: { value: meet } }, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT, ...see }));
   Object.assign(rods, { name: 'crescent beams', frustumCulled: false, visible: false });
   Object.assign(star, { name: 'crescent beams meet', frustumCulled: false, visible: false });
   root.add(rods, star);
@@ -64,12 +65,12 @@ export function createCrescentBeams(root) {
       if (!rods.visible) return;
       uniforms.uTime.value = time % 1000;
       uniforms.uShare.value = share;
-      beams.forEach(({ from, to }, i) => {
-        const length = Math.max(1e-3, d.copy(to).sub(from).length()), wide = BEAM.wide * GLOW;
+      for (let i = 0; i < beams.length; i++) {
+        const { from, to } = beams[i], length = Math.max(1e-3, d.copy(to).sub(from).length()), wide = half * GLOW;
         q.setFromUnitVectors(Z, d.divideScalar(length));
         rods.setMatrixAt(i, m.compose(from, q, s.set(wide, wide, length)));
         long.array[i] = length;
-      });
+      }
       rods.count = beams.length;
       rods.instanceMatrix.needsUpdate = long.needsUpdate = true;
       star.position.copy(beams[0].to);

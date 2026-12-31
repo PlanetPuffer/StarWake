@@ -48,6 +48,8 @@ const SHAPES = {
   rocket: [2, 2, 7],   // an Arsenal's: short and thick, to be told from a rail's streak
   bowslug: [4.5, 4.5, 26], // the Swarm's warship's bow gun's: as wide as it hits, seen coming from its bow to you
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
+  greatslug: [3.4, 3.4, 26], // the rogues' cruiser's one great barrel's, and…
+  laneshell: [2.6, 2.6, 17], // …its volley's: each well inside the barrel it leaves, and seen coming down its lane
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
   strike: [1.1, 1.1, 9], // a striker's: no wider than the bore it leaves
   acidfire: [0.4, 0.4, 5], // a gunner's: small and quick, a stream of them
@@ -91,8 +93,10 @@ const look = (scale, color) => Object.freeze({
 });
 /** The rogues' cruiser's spit: a faint glow, so the drops of its stream do not melt into one another, and gone as one reaches your eye, or a stream come head on is one great white blob: from `near` units off its glow fades, and from `end` off the whole drop shrinks and dims. */
 const DROP = Object.freeze({ ...look(SHAPES.rogueacid, SPRAY), glow: SPRAY.clone().multiplyScalar(0.2), near: 120, end: 60 });
-/** A row's thorn (sim/roguecruiserguns.js ROW): they fly near one another, so its core only just passes the bloom's threshold, and it `slides` out of its barrel, never behind it, dim till the row has parted. */
-const ROW_THORN = Object.freeze({ scale: SHAPES.rowthorn, color: THORN, glow: new THREE.Color(0x86e010).multiplyScalar(0.45), core: new THREE.Color(0.75, 1.05, 0.4), slides: true });
+/** A row's thorn (sim/roguecruiserguns.js ROW): they fly near one another, so its core only just passes the bloom's threshold, it `slides` out of its barrel, never behind it, and is dim till the row `parts`. */
+const ROW_THORN = Object.freeze({ scale: SHAPES.rowthorn, color: THORN, glow: new THREE.Color(0x86e010).multiplyScalar(0.45), core: new THREE.Color(0.75, 1.05, 0.4), slides: true, parts: true });
+/** Its stolen Hegemony guns' shells: in their orange, out of their barrel, never behind it. */
+const STEEL = new THREE.Color(0xff8a28).multiplyScalar(3), steel = (scale) => { const one = Object.freeze({ ...look(scale, STEEL), slides: true }); return { player: one, enemy: one, wing: one }; };
 const APART = 45; // how far on such a row has parted, and each is as bright as it gets
 const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
@@ -103,6 +107,8 @@ const LOOKS = {
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
   bowslug: { player: look(SHAPES.bowslug, BOW), enemy: look(SHAPES.bowslug, BOW), wing: look(SHAPES.bowslug, BOW) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
+  greatslug: steel(SHAPES.greatslug),
+  laneshell: steel(SHAPES.laneshell),
   turret: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // a mirror plate turns one back
   twinblue: { player: look(SHAPES.turret, WING_BOLT), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // the two guns' (sim/twoguns.js), each in its navy's light
   ...Object.fromEntries(Object.entries(SHOTS).flatMap(([arm, { round, bright }]) => Object.entries(NAVY).map(([side, hue]) => { const one = look(round, hue.clone().multiplyScalar(bright)); return [`${arm} ${side}`, { player: one, enemy: one, wing: one }]; }))), // two armies', by weapon and navy
@@ -981,7 +987,7 @@ export function createEffects(scene) {
         if (b.kind === 'dart') return; // the Starwake's breath: starwakeroad.js's, thin where it passes your eye
         bd.copy(b.vel).normalize();
         bq.setFromUnitVectors(zAxis, bd);
-        const shape = b.violet ? violetShape(b.kind) : boltShape(b.kind, b.owner);
+        const kind = b.kind === 'slug' && b.clearOf?.rogue ? 'greatslug' : b.kind, shape = b.violet ? violetShape(kind) : boltShape(kind, b.owner);
         const weight = boltWeight(b); // your scatter pellet: big and bright up close, thin and dim far off
         const at = offset?.(b, boltOff) ? boltOff.add(b.pos) : b.pos;
         if (b.star) {
@@ -992,7 +998,7 @@ export function createEffects(scene) {
           if (shape.slides) {
             const flown = b.pos.distanceTo(b.origin);
             bm.scale(bs.set(1, 1, Math.min(1, Math.max(0.05, (2 * flown) / shape.scale[2]))));
-            const apart = Math.min(1, flown / APART);
+            const apart = shape.parts ? Math.min(1, flown / APART) : 1;
             lit *= apart;
             whole *= 0.55 + 0.45 * apart;
           }
@@ -1008,7 +1014,7 @@ export function createEffects(scene) {
           cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(whole));
           n++;
         }
-        if (b.kind !== 'slug' && b.kind !== 'bowslug') return;
+        if (kind !== 'slug' && kind !== 'bowslug') return;
         const i = b.index;
         if (wake.serials[i] !== b.serial) { // a slug new to this slot: its wake starts where its last step began
           wake.serials[i] = b.serial;
