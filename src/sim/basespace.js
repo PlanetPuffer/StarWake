@@ -61,11 +61,13 @@ const FIRST = 16; // s: the first dropships after you arrive
  */
 export const SHIP_ON_DROPSHIP = 9.3;
 export const SHIP_ON_CRUISER = 2.1;
-export const SHIP_ON_CRESCENT = 1.9; // (it goes round among them, where a navy's cruiser holds off: at the cruiser's they had its horn tips off by its second turn at your satellite)
-export const SHIP_ON_POD = 2.3; // (it has no shield, and is through in half the time)
+export const SHIP_ON_CRESCENT = 2; // (it goes round among them, where a navy's cruiser holds off: at the cruiser's they had its horn tips off by its second turn at your satellite)
+export const SHIP_ON_POD = 1.8; // (it has no shield, and is through in half the time)
 export const SHIP_ON_RAIDER = 3.9;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here; its small guns `rests` times as slow as one's that comes for you, raiders being about it; and how many shots fell the tower. */
 export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, rests: 3, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.72, siege: 1.13 }) });
+/** How often the Crescent goes for your satellite straight out of its jump, before it lets a pod go: the other times it charges it once some have gone (crescent.js LADEN). */
+export const STRAIGHT = 1 / 3;
 const BEACON_AT = 0.5;
 const NAVY_NAMES = Object.freeze(['DROPSHIP', 'VEHICLE']), POD_NAMES = Object.freeze(['POD', 'SOLDIER']); // as the HUD counts what the Bloom sends (basepods.js)
 const _at = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
@@ -102,7 +104,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const base = both ? baseNow(both) : attacked;
   const { sim, emit } = world, rng = createRng(seed).fork('base space'), broken = [], landings = [], as = SIZES[size], pace = SPACE_PACE[size];
   const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), sent = by !== 'bloom' ? null : both ? podsOf(both) : podsFor(sector, size, rng.fork('pods apart')), list = sent ? sent.waves : both ? bothWaves(sector, size) : wavesOf(sector, size, pace.next), total = sent ? list.flat().length : both ? bothDrops(sector, size) : drops(sector, size), force = forceAt(sector, size);
-  const { mix, lots: together, room, host } = raidersOf(by, sector, sim.ship.side), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks'), withShip = Boolean(sent?.ship.length), fells = sent ? POD_ON_TOWER[size][sent.each] : 1 / CRUISER.shots;
+  const { mix, lots: together, room, host } = raidersOf(by, sector, sim.ship.side), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks'), withShip = Boolean(sent?.ship.length), fells = sent ? POD_ON_TOWER[size] : 1 / CRUISER.shots;
   /** What one of `total` counts for, as many of theirs as a navy's dropships would be, and the shares of all of the force that pays: the cruiser's `due` beside them. */
   const each = sent ? (both ? bothDrops(sector, size) : drops(sector, size)) / total : 1, all = total * each + due;
   const lots = [], satFrom = both ? satOf(both) : levelStands(attacked.sat) > 0 ? satBegins(levelStands(attacked.sat)) : null; // (as it was left, in an attack fought on the ground too)
@@ -238,7 +240,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   function bringCruiser() {
     if (sent) {
       const its = both?.pods.ship, again = its?.at === 'here' ? { ...its, since: its.place ? both.t - its.seen : both.t - CRUISER.at } : null;
-      cruiser = world.crescent(way, { again, up: OUT, prey: { body: () => (sat?.whole ? sat.body : null), strike: charged }, clear: sat ? [{ pos: sat.body.flight.position, radius: sat.body.radius, harm: sat.body.radius }] : [] });
+      cruiser = world.crescent(way, { again, up: OUT, straight: createRng(seed).fork('straight at the satellite').chance(STRAIGHT), prey: { body: () => (sat?.whole ? sat.body : null), strike: charged }, clear: sat ? [{ pos: sat.body.flight.position, radius: sat.body.radius, harm: sat.body.radius }] : [] });
       if (cruiser) pods.aboard(cruiser);
       if (cruiser && both) its.at = 'here';
       return;

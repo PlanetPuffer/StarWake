@@ -23,8 +23,8 @@ export const SAT_LEVELS = Object.freeze([
 ].map(Object.freeze));
 /** s without a shot of the cruiser's on it till its shield is back, for a cruiser that fires every `every` s: longer than from one shot to the next, its rams gone too, or it would never break, and shorter than over one that you spoil, however early. In space 33. */
 export const shieldBack = (every = GREAT_GUN.every) => 1.65 * every;
-/** s its guns, its missiles, its great gun and your dock are out once the Crescent's beams have been on it (crescentcharge.js), whatever took the harm: the Bloom's own answer to it, as the shots of a navy's cruiser, that break it, are theirs. Its ships still mend at it. */
-export const SEARED = 90;
+/** s its guns, its missiles, its great gun and your dock are out once the Crescent's beams have been on it (crescentcharge.js), whatever took the harm, and its berths let go of who lies in them: the Bloom's own answer to it. With it out their raiders leave it be, and no ship of yours mends there. */
+export const SEARED = 60;
 /** What a raider's shot does to it, of what it does to you, for each time as tough as in sector 1 it is: so that two of them left alone take some 75 a minute. They wear it down to its `last` and no further: the cruiser breaks it. */
 export const SAT_RAIDER = 0.32, LAST = 1;
 /** Its guns: `damage` a shot every `every` s at a raider within `reach`, the shot `speed` u/s; `others`: what it does to what is no raider; they turn `turns` rad/s, fire within `aims` of their mark and look for one every `look` s. */
@@ -190,9 +190,10 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
   }
   /** A shot of the cruiser's, a `design`, lands on it. */
   function strike(design, faster, sears) {
-    if (!station.strike(design, faster, sears)) return;
+    const broke = station.strike(design, faster, sears);
+    if (broke || sears) for (const b of berths) b.ship = null; // (whoever lies in one is let go of)
+    if (!broke) return;
     body.alive = false;
-    for (const b of berths) b.ship = null;
     for (const g of guns) g.foe = null;
   }
 

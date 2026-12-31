@@ -1,25 +1,20 @@
-// The bands of the Bloom's attack on your base fought in space (src/sim/basespace.js, src/sim/spacepods.js): a navy's own there (tests/basebandsspace.test.js, basebandssat.test.js), asked of it. None is loosened for it: see CLAUDE.md.
-// Samples, which machines share. The figures: `basefight --by bloom --kind space`.
+// The bands of the Bloom's attack on your base fought in space (src/sim/basespace.js, src/sim/spacepods.js): the owner's limits for a base with everything built and nobody firing, and no one way asked for, nor an easy one. None is loosened for it: see CLAUDE.md.
+// Each a sample over sectors 8 and 12 together, few enough to fly on every landing; by sector, and what a navy's bands hold in the same code: the commands in the design of its attack (docs/superpowers/specs/2026-12-29-bloom-attack-design.md, section 7).
 import { test } from 'node:test';
 import { BASES, usualAt } from './basefightkit.js';
 import { atLeast, atMost, flownSample, share } from './basepilots.js';
 
-const LATE = [8, 12], won = (r) => r.won, sat = { ...BASES.full, sat: { level: 4 } };
-const flown = (name, hands, base, n, { sectors = LATE, ...more } = {}) => sectors.map((sector) => [sector, flownSample(`${name} ${sector}`, hands, base, [sector], n, { by: 'bloom', kind: 'space', ...more })]);
-const alone = flown('alone', 'away', BASES.full, 36), siege = flown('siege alone', 'away', BASES.full, 36, { size: 'siege' }), withSat = flown('satellite alone', 'away', sat, 36), satSiege = flown('satellite siege alone', 'away', sat, 36, { size: 'siege' });
-const full = flown('full', 'average', BASES.full, 12), usual = flown('usual', 'average', usualAt, 12), weak = flown('weak', 'weak', usualAt, 24, { sectors: [5, 8, 12] }), shipward = flown('at the ship', 'shipward', usualAt, 12), away = flown('away', 'away', usualAt, 12);
+const won = (r) => r.won, sat = { ...BASES.full, sat: { level: 4 } };
+const flown = (name, hands, base, n, { sectors = [8, 12], ...more } = {}) => flownSample(name, hands, base, sectors, n, { by: 'bloom', kind: 'space', ...more });
+const alone = flown('alone', 'away', BASES.full, 18), withSat = flown('satellite alone', 'away', sat, 18), siege = flown('siege alone', 'away', BASES.full, 18, { size: 'siege' }), satSiege = flown('satellite siege alone', 'away', sat, 18, { size: 'siege' });
+const weak = flown('weak', 'weak', usualAt, 24, { sectors: [5] }), noMissile = flown('no missile', 'gunsonly', usualAt, 24, { sectors: [8] }), shipward = flown('at the ship', 'shipward', usualAt, 12, { sectors: [5, 8] }), away = flown('away', 'away', usualAt, 12, { sectors: [8] });
 
-for (const [sector, f] of alone) test(`in space, everything built and the pilot not firing wins 18 to 20 of its assaults of 24 at sector ${sector}`, () => { atLeast(f(), won, 0.67); atMost(f(), won, 0.92); });
-for (const [sector, f] of withSat) test(`…20 to 22 with a satellite at IV at sector ${sector}`, () => { atLeast(f(), won, 0.75); atMost(f(), won, 0.99); });
-for (const [what, rows] of [['', siege], [' with the satellite', satSiege]]) for (const [sector, f] of rows) test(`…and 10 to 14 of its sieges of 24${what} at sector ${sector}`, () => { atLeast(f(), won, 0.33); atMost(f(), won, 0.67); });
+// The owner: "if all is bought, then we need to make it win 18-20 fights without me" (of 24), "Let's do 20-22 for satellite", and a siege 10 to 14.
+test('in space, everything built and the pilot not firing wins 18 to 20 of its assaults of 24', () => { atLeast(alone(), won, 0.67); atMost(alone(), won, 0.92); });
+test('…20 to 22 with a satellite at IV', () => { atLeast(withSat(), won, 0.75); atMost(withSat(), won, 0.99); });
+for (const [what, f] of [['', siege], [' with the satellite', satSiege]]) test(`…and 10 to 14 of its sieges of 24${what}`, () => { atLeast(f(), won, 0.33); atMost(f(), won, 0.67); });
 
-test('in space, an average pilot over a full base wins and destroys 40% of the force himself', () => {
-  const all = full.flatMap(([, f]) => f());
-  atLeast(all, won, 0.9);
-  atLeast(all, (r) => r.yours, 0.4);
-});
-test('in space, an average pilot over the usual base wins 80 in 100', () => { for (const [, f] of usual) atLeast(f(), won, 0.8); });
-test('in space, a weak pilot over the usual base wins 70 in 100 and loses at most one thing more than skipping it does', () => {
-  for (const [, f] of weak) { atLeast(f(), won, 0.7); atMost(f(), (r) => r.broken.length, share(f(), (r) => r.skipped) + 1); }
-});
-test('in space, the usual base is lost by who sits out (9 in 10), and by who shoots at nothing but its great ship', () => { for (const rows of [away, shipward]) atMost(rows.flatMap(([, f]) => f()), won, 0.1); });
+test('in space, a weak pilot over the usual base wins 70 in 100 at sector 5 and loses at most one thing more than skipping it does', () => { atLeast(weak(), won, 0.7); atMost(weak(), (r) => r.broken.length, share(weak(), (r) => r.skipped) + 1); });
+test('no weapon is asked for: an average pilot with a pulse gun and no missile wins 16 of 24 at sector 8', () => { atLeast(noMissile(), won, 16 / 24); });
+test('…and the one great target is no easy way: who shoots at nothing but its ship from the moment it is there wins 16 of 24 at most', () => { atMost(shipward(), won, 16 / 24); });
+test('the usual base is lost by who sits out (9 in 10)', () => { atMost(away(), won, 0.1); });

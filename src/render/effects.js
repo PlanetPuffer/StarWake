@@ -693,6 +693,11 @@ export function createEffects(scene) {
       arcColors[0] = color;
       burst(light, p, 6, 26, arcColors, 0.6, 0.18, 3);
     },
+    /** The Bloom's acid on a great hull: a spot of its light, `wide` across, and drops off it. */
+    acidSpark(p, wide) {
+      light.spawn(p, 0, 0, 0, SAP[0], wide, 0.4, 0);
+      burst(light, p, 5, 14, SAP, 0.12 * wide, 0.7, 1.2);
+    },
     /** This frame's light at a mount whose gun comes out, `wide` across. */
     mountLight(p, color, wide) { light.spawn(p, 0, 0, 0, color, wide, 0.05, 0); },
     /** A wingman warping in or out: a hard white flash and a quick shell of azure sparks. */

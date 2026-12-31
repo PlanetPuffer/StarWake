@@ -40,7 +40,7 @@ function* assembled(sat, fine) {
 const JAWS = Object.freeze([0, 1, 2, 3].map((i) => `jaw${i}`)); // the state of a berth's jaws, by berth
 const SHOWS = 0.7, FALL = 6, PIECES = 5; // s its shield shows after a hit; s its pieces burn on their way down, and how many
 const BEAM = Object.freeze({ lasts: 0.7, wide: 5, color: 0xfff2d8 }), CHARGE = Object.freeze({ color: 0xffd9a0, wide: 26 }), SPARK = 0.35; // the great gun's shot; the light that gathers in its mouth; s between two sparks over a ship in a berth
-const SEAR = Object.freeze({ color: 0x86e010, lamps: 0.12, every: 0.16, sky: 0.45 }); // seared by the Crescent's beams: their acid runs over its hull in sparks, one so often (s), its lamps down to this; and in the sky its heart's light in that color, so bright
+const SEAR = Object.freeze({ color: 0x86e010, lamps: 0.12, every: 0.16, wide: 15, sky: 0.45 }); // seared by the Crescent's beams: their acid burns on its hull, a spot of it `every` so many s, so `wide`, its lamps down to this; and in the sky its heart's light in that color, so bright
 /** What it breaks with: a blast `at` s after, so large, so far from its middle (shares of its own reach). */
 const BLASTS = Object.freeze([[0, 15, [0, 0, 0]], [0.35, 9, [0.4, 0.05, 0.3]], [0.8, 11, [-0.35, 0.1, -0.25]], [1.4, 8, [0.1, 0.4, -0.1]], [2.3, 12, [0.05, -0.3, 0.1]]]);
 const glows = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
@@ -109,7 +109,7 @@ export function* createSatelliteOver(sat, root, fight = null, effects = null) {
     if (stands && fight.seared > 0 && (L.sear -= dt) <= 0) {
       L.sear = SEAR.every;
       const a = 2.4 * L.seared++, out = L.reach * (0.2 + 0.6 * ((L.seared * 0.618) % 1));
-      effects.arcSpark(_v.set(Math.cos(a) * out, 0.12 * L.reach * Math.sin(1.7 * L.seared), Math.sin(a) * out).applyQuaternion(at.quaternion).add(place), SEAR.color);
+      effects.acidSpark(_v.set(Math.cos(a) * out, 0.12 * L.reach * Math.sin(1.7 * L.seared), Math.sin(a) * out).applyQuaternion(at.quaternion).add(place), SEAR.wide);
     }
     if (stands && (L.spark -= dt) <= 0) {
       L.spark = SPARK;
