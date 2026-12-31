@@ -5187,6 +5187,7 @@ export function createSim({
   const rogueCruisers = createRogueCruisers({
     sim, seed, emit, bodies: inTheirWay, wreck: deadShip, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, defeat: (design) => defeat(design), sees: (c) => visible(sim, c),
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
+    foes: (each) => forRogue(each), shock: (who, harm, c) => hurt(who, harm * damageScale(c), null, null, null, null, c.id),
   });
 
   /** `e`, borne or woken by the Crescent: over your base it is one of the attack's raiders, and fires as they do (baseraiders.js). */
@@ -7447,8 +7448,13 @@ export function createSim({
   const lineIo = {
     player, wing: () => sim.wing, may: (w) => (w === player ? w.alive : mayStrike(w)), at: (w) => w.flight.position, radius: (w) => shotRadius(w) * HIT_SCALE,
     stop: (from, to, out) => lineStops(from, to, out, heldDebris),
+    others: (ship, each) => { if ((ship.mount?.host ?? ship).rogue) forRogue(each); }, // the rogues' cruiser's meet every navy's and the Bloom's too
     hurt: (w, damage, at, way, ship) => hurt(w, damage * damageScale(ship), at, way, null, null, ship.id),
   };
+  /** Every ship but yours that the rogues' cruiser's fire meets, to `each`. */
+  function forRogue(each) {
+    for (const e of sim.enemies) if (e.alive && !arriving(e) && hostile('rogue', e.side)) each(e);
+  }
 
   function damageScale(ship) {
     if (ship?.ai?.power) return ship.ai.power; // a gun of your base's (see baseguns.js), or a dropship over it
