@@ -1,92 +1,89 @@
-// The Crescent's two later ways (src/sim/crescentbrood.js, crescentcharge.js): a pack of its own out of its stern with nothing to
-// haul, met at the gate; then its charge, the turn, the peaks lighting, both beams and the ship behind them, broken aside from,
-// the opening it leaves, and once with a peak shot off.
+// The Crescent's beam (src/sim/crescentbeam.js): the whole of it from the side; from your seat, breaking aside as its line
+// shows; a horn shot off and the other firing straight at you by itself; and one on a squadmate.
 //
-//   npm run film -- crescent-charge <out>
-import { engage, f, nose, point, sim, slow, steer, sw, v } from '../kit.js';
-import { c, clear, frames, its, put, stage } from './crescent.mjs';
+//   npm run film -- crescent-beam <out>
+import { f, point, sim, steer, sw, v } from '../kit.js';
+import { BEAM } from '../../../src/sim/crescentbeam.js';
+import { c, clear, frames, its, stage } from './crescent.mjs';
 
 const only = () => { clear(); for (const e of sim.enemies) if (e.alive && e.woken && !e.borne) e.alive = false; };
-/** Alone with it, its lines empty, neither a pack nor a charge under way. */
+/** Alone with it, its lines empty, neither a pack, thorns nor a beam under way. */
 function bare() {
   stage(3);
   for (const l of c.lines) if (l.wreck) l.wreck.husk.alive = false;
-  c.pack.next = c.charge.next = c.thorns.next = Infinity;
+  c.pack.next = c.beam.next = c.thorns.next = Infinity;
 }
-/** Its gate about to open on a pack. */
-const stirs = () => { c.pack.next = 0; c.pack.idle = 99; };
-let spot = null, side = null, ahead = null, gone = 0;
+let spot = null, go = null, gone = 0, told = false, mate = null, seen = null, middle = null;
 const still = () => { f.position.copy(spot); f.velocity.set(0, 0, 0); point(c.flight.position); };
+const held = () => { sw.input.fire = false; f.throttle = 0; still(); only(); };
 /** It has turned on you, held at `p` of its frame, and is `t` s into `phase`. */
 function comes(p, phase, t = 0) {
   spot = its(...p);
-  c.charge.next = 0;
-  frames(30, () => { still(); only(); return c.charge.phase === phase && c.charge.t >= t; });
+  c.beam.next = 0;
+  frames(30, () => { still(); only(); return c.beam.phase === phase && c.beam.t >= t; });
   still();
-  side = v(1, 0, 0).applyQuaternion(c.flight.quaternion);
-  ahead = v(0, 0, 1).applyQuaternion(c.flight.quaternion); // from you to it
+  go = null;
   gone = 0;
 }
-/** Off its peak `n`, on the engine's own damage. */
-const off = (name) => { const p = c.parts.find((q) => q.of === name); sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, 20), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e5, owner: 'player', life: 1, radius: 0.6 }); frames(0.3, () => { only(); return false; }); };
-const held = () => { sw.input.fire = false; sw.input.boost = false; f.throttle = 0; still(); only(); };
-/** Aside from it on a boost once it is `t` s into its run, quartering past it with it in sight, then round to look at it lie spent. */
-function aside(t, way = 1) {
+/** Aside from its line on a boost, as soon as a pilot would have seen it. */
+function aside() {
   only();
-  const s = c.charge;
-  if (!gone && !(s.phase === 'run' && s.t >= t)) return void still();
+  const s = c.beam;
+  if (!go && !(s.phase === 'wind' && s.t >= BEAM.shown + 0.25)) return void still();
+  go ??= c.flight.position.clone().sub(spot).cross(v(0, 1, 0).applyQuaternion(f.quaternion)).normalize(); // square across its line
   gone += 1 / 60;
-  const by = c.flight.position.clone().sub(f.position), past = by.dot(ahead) < 60, go = side.clone().multiplyScalar(way * 0.86).addScaledVector(ahead, 0.5);
-  f.throttle = past ? 0.1 : 1;
-  sw.input.boost = !past;
-  steer(past ? its(0, 0, 120) : f.position.clone().addScaledVector(go, 150).addScaledVector(by.clone().normalize(), 230), past ? 0.08 : 0.12);
-  f.velocity.copy(go).multiplyScalar(past ? Math.max(20, f.velocity.length() * 0.97) : Math.min(150, 40 + gone * 220));
+  f.throttle = gone < 1.6 ? 1 : 0.1;
+  steer(c.flight.position, 0.08);
+  f.velocity.copy(go).multiplyScalar(gone < 1.6 ? Math.min(150, 40 + gone * 220) : Math.max(20, f.velocity.length() * 0.97));
 }
 
 export const SCENES = {
-  pack: {
-    seconds: 6.5, words: 'No wrecks near it: it breeds its own',
-    set() { bare(); stirs(); frames(1, () => c.pack.t >= 0); },
-    fly: only, eye: (u) => its(-150 - 50 * u, 70 + 20 * u, 330 + 90 * u), at: (u) => its(0, 0, 150 + 130 * u), rigid: true,
-  },
-  gate: {
-    seconds: 7, seat: true, words: 'Meet them at the gate',
-    set() { bare(); stirs(); frames(1.4, () => false); put([-70, 60, 460], its(0, 0, 200), 20); },
-    fly() {
-      only();
-      const e = c.pack.born.map((b) => b.ship).find((x) => x.alive);
-      if (e) engage(e); else { sw.input.fire = false; steer(its(0, 0, 180), 0.05); }
-      f.throttle = 0.1;
-    },
-  },
-  turn: {
-    seconds: 5.5, words: 'Then it turns on you',
-    set() { bare(); comes([-560, 40, -40], 'turn', 0.4); },
-    fly: held, eye: (u) => spot.clone().lerp(c.flight.position, 0.32).add(v(0, 70 - 20 * u, 0)), at: () => c.flight.position,
-  },
-  peaks: {
-    seconds: 3.4, words: 'Its horns light from root to peak',
-    set() { bare(); comes([-620, 30, -60], 'wind', 0.02); slow(0.6); },
-    fly: held, eye: () => its(-190, 30, -360), at: () => its(0, 10, -70), rigid: true,
+  whole: {
+    seconds: 8.5, words: 'Both horns feed one light, and one beam burns out of it',
+    set() { bare(); comes([0, 20, -640], 'wind', 0); },
+    fly: held, eye: (u) => its(-600 + 60 * u, 110 + 50 * u, -290), at: () => its(0, 0, -270), rigid: true,
   },
   seat: {
-    seconds: 9.5, seat: true, words: 'Two beams, one point, and the ship behind them: break aside',
-    set() { bare(); comes([-760, 20, -40], 'wind', 0.1); },
-    fly: () => aside(0.6),
-  },
-  run: {
-    seconds: 5.2, words: 'The beams turn only as it does',
-    set() { bare(); comes([-720, 20, -40], 'wind', 1.5); },
-    fly: () => aside(0.7, -1), eye: () => spot.clone().addScaledVector(side, 330).add(v(0, 170, 0)), at: () => its(0, 0, -260),
-  },
-  spent: {
-    seconds: 7.5, seat: true, words: 'Spent: its flanks and its gate stand open, and your fire does double',
-    set() { bare(); comes([-620, 20, -40], 'run', 0.6); spot.addScaledVector(side, 110); frames(12, () => { still(); only(); return c.charge.phase === 'spent' && c.charge.t > 0.7; }); put([210, 60, 210], its(10, 30, 60), 20); },
-    fly() { only(); const w = c.vital.find((p) => p.alive); steer(w.flight.position, 0.3); f.throttle = 0; sw.input.fire = nose().angleTo(w.flight.position.clone().sub(f.position)) < 0.08; },
+    seconds: 11, seat: true, words: 'Its line shows before it burns: break aside',
+    set() { bare(); comes([-560, 20, -200], 'turn', 0.6); },
+    fly: aside,
   },
   one: {
-    seconds: 7, seat: true, words: 'A peak shot off is a beam less',
-    set() { bare(); off('peak-1'); comes([-700, 20, -40], 'wind', 0.7); },
-    fly: () => aside(0.5, -1),
+    seconds: 11, words: 'Shoot a horn off: the other fires straight at you, half as hard',
+    set() { bare(); spot = its(0, 20, -620); told = false; still(); },
+    fly(u) {
+      held();
+      if (!told && u * 11 > 1) {
+        told = true;
+        const p = c.parts.find((q) => q.of === 'peak-1');
+        sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, 20), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e5, owner: 'player', life: 1, radius: 0.6 });
+      }
+      if (u * 11 > 2.8 && !c.beam.phase && c.beam.next > 0 && u < 0.4) c.beam.next = 0;
+    },
+    eye: (u) => { const k = Math.min(1, Math.max(0, u * 11 - 2) / 2); return its(-210 - 350 * k, 120 + 90 * k, -330 + 40 * k); },
+    at: (u) => { const k = Math.min(1, Math.max(0, u * 11 - 2) / 2); return its(0, 0, -100 - 180 * k); }, rigid: true,
+  },
+  mate: {
+    seconds: 10, words: 'It fires on your squadmates too, and they get out of its way',
+    set() {
+      bare();
+      sim.callWing();
+      frames(2, () => { only(); return false; });
+      mate = sim.wing.find((w) => w.alive && w.flying?.dodge) ?? sim.wing.find((w) => w.alive);
+      spot = its(-430, 40, -330);
+      mate.flight.position.copy(spot);
+      mate.flight.velocity.set(0, 0, 0);
+      const out = spot.clone().sub(c.flight.position).normalize();
+      seen = spot.clone().addScaledVector(out, 75).addScaledVector(out.cross(v(0, 1, 0)).normalize(), 26).add(v(0, 16, 0));
+      middle = spot.clone().lerp(c.flight.position, 0.25);
+      Object.assign(c.beam, { phase: 'turn', t: 0, at: mate, sat: null });
+    },
+    fly() {
+      only();
+      // you just behind the film's eye: a thin line is drawn thin to your camera, so that is where the film's must be
+      f.position.copy(seen).addScaledVector(seen.clone().sub(middle).normalize(), 12); f.velocity.set(0, 0, 0); point(c.flight.position);
+      if (c.beam.phase === 'turn') { mate.flight.position.copy(spot); mate.flight.velocity.set(0, 0, 0); }
+    },
+    eye: () => seen, at: () => middle, rigid: true,
   },
 };
