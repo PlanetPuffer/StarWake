@@ -122,10 +122,10 @@ test('all of the first four shot at once, the next share still waits for the shi
 });
 
 test('no more soldiers at once than there is room for: a pod that would make it more waits on its seat', () => {
-  const sim = attack('siege'), ground = () => sim.baseFight.vehicles.reduce((n, v) => n + v.counts, 0); // (a bulwark as those it came for)
+  const sim = attack('siege'), ground = () => sim.baseFight.vehicles.reduce((n, v) => n + v.counts, 0); // (a bulwark, or a digger, as those it came for)
   let most = 0, waited = false;
   until(sim, () => sim.time > 260, 270, (s) => {
-    for (const e of [...s.enemies]) if (e.friendly) e.stun = 1e9; else if (!['shellpod', 'bell', 'bulwark'].includes(e.role)) e.alive = false; // (none is shot)
+    for (const e of [...s.enemies]) if (e.friendly) e.stun = 1e9; else if (!['shellpod', 'bell', 'bulwark', 'digger'].includes(e.role)) e.alive = false; // (none is shot)
     const aboard = s.baseFight.landings.reduce((n, k) => n + (!k.ship || k.ship.alive ? k.inside : 0), 0);
     most = Math.max(most, ground() + aboard);
     waited ||= ground() + aboard === BELLS_MOST;

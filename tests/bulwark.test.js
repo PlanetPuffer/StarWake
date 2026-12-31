@@ -167,7 +167,7 @@ function gaps(sim, dead = new Map()) {
   const least = [Infinity, Infinity], bells = sim.baseFight.packs.flatMap((p) => p.bells);
   for (const b of bells.filter((o) => o.bulwark && (o.ship.alive ? o.climbs === 0 : sim.time - dead.get(o) < o.lies + 4))) {
     for (const { ship, bulwark, climbs } of bells) {
-      if (bulwark || !ship.alive || climbs > 0) continue;
+      if (bulwark || !ship.alive || climbs > 0 || ship.under) continue; // (a digger goes by below it)
       const { x, z } = ship.flight.position, k = offWall(x, z) < 38 ? 1 : 0;
       least[k] = Math.min(least[k], offBulwark(b, x, z) - HALF);
     }

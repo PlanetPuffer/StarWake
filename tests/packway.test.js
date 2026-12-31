@@ -21,11 +21,11 @@ function flown({ seed, sector, size = 'assault', whole = false }, seconds, each 
     sim.step(DT, controls(sim));
     sim.drainEvents();
     if (sim.baseFight.over) break;
-    const { packs } = sim.baseFight, bells = packs.flatMap((p) => p.bells), stands = bells.filter((b) => b.bulwark && (b.ship.alive ? b.climbs === 0 : sim.time - b.lost < b.lies + 4));
+    const { packs } = sim.baseFight, bells = packs.flatMap((p) => p.bells).filter((b) => !b.digger), stands = bells.filter((b) => b.bulwark && (b.ship.alive ? b.climbs === 0 : sim.time - b.lost < b.lies + 4));
     if (whole) for (const { ship } of bells) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax;
     if (each(sim, bells) === true) break;
     for (const pack of packs) {
-      const was = kept.get(pack) ?? { far: -1, s: 0 }, late = pack.bells.some((b) => !b.bulwark && b.ship.alive && b.climbs === 0 && b.short > 11);
+      const was = kept.get(pack) ?? { far: -1, s: 0 }, late = pack.bells.some((b) => !b.bulwark && !b.digger && b.ship.alive && b.climbs === 0 && b.short > 11);
       kept.set(pack, { far: pack.far, s: pack.all && !pack.there && late && pack.far === was.far ? was.s + DT : 0 });
       out.kept = Math.max(out.kept, kept.get(pack).s);
     }
@@ -88,6 +88,27 @@ function sent(ahead, aside, speed) {
 }
 test('with his place behind a bulwark, one before it is sent round it, however near, whether it stands or walks', () => {
   for (const speed of [0, BULWARK.speed]) for (const ahead of [6, 8, 10, 14]) for (const aside of [0, 3]) assert.ok(sent(ahead, aside, speed) > 0, `${ahead} before it, ${aside} aside, at ${speed}`);
+});
+
+/** A soldier that goes straight where he is sent, `ahead` before the gate of a bulwark that walks at him and `aside` of its middle, his place beyond it and `place` aside: how often he is turned back to the side he came from while he is before it. */
+function wavers(ahead, aside, place) {
+  const pack = { gap: { x: 0, z: 0 } }, at = { x: 420, z: 0 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, comes: false }, p = { x: at.x + aside, z: at.z - BULWARK.nose - ahead }, to = {};
+  const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -BULWARK.speed } } } }, ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
+  let turns = 0, side = 0;
+  for (let i = 0; i < 4 / DT && p.z < at.z - BULWARK.nose; i++) {
+    at.z -= BULWARK.speed * DT;
+    ways.step(DT);
+    ways.next(pack, way, p, { x: at.x + place, z: at.z + 8 }, 1 + i * DT, to);
+    const dx = to.x - p.x, dz = to.z - p.z, far = Math.hypot(dx, dz) || 1, now = Math.abs(dx) > 0.3 * far ? Math.sign(dx) : side;
+    if (side !== 0 && now !== side) turns++;
+    side = now;
+    p.x += (dx / far) * Math.min(far, BELL.speed * DT);
+    p.z += (dz / far) * Math.min(far, BELL.speed * DT);
+  }
+  return turns;
+}
+test('before one that walks at him he is led to one side of it, not to and fro', () => {
+  for (const ahead of [8, 10, 12, 14]) for (const aside of [-3, 0, 1.5, 4]) for (const place of [-18, 18]) assert.equal(wavers(ahead, aside, place), 0, `${ahead} before it, ${aside} aside, his place ${place} aside`);
 });
 
 test('in the path of one that walks, stunned or not, one gets out of its way, or is shoved, never through it', () => {
@@ -182,7 +203,7 @@ function past(seed, first, second = null) {
       lies(b, ...first);
       return false;
     }
-    const { pack } = one, his = pack.bells.filter((b) => !b.bulwark && b.ship.alive);
+    const { pack } = one, his = pack.bells.filter((b) => !b.bulwark && !b.digger && b.ship.alive);
     for (const b of his) for (const w of bells) if (w.bulwark && !w.ship.alive && sim.time - w.lost < w.lies) { const { x, z } = b.ship.flight.position; if (offWall(x, z) > 40) least = Math.min(least, offBulwark(w, x, z)); }
     if (by === null && his.every((b) => { const { x, z } = b.ship.flight.position, w = one.ship.flight.position, p = pack.lane.points.at(-1); return Math.hypot(x - p.x, z - p.z) < Math.hypot(w.x - p.x, w.z - p.z) - 12; })) { by = sim.time - since; paths = his.map((b) => b.path?.room); }
     return sim.time - since > 26;

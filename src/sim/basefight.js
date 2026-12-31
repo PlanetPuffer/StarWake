@@ -249,6 +249,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     broken,
     /** The Bloom's soldiers on the ground, by the pack (packs.js), or undefined of a navy's attack. */
     packs: landed.packs,
+    /** What the Bloom's diggers have drilled (digger.js), or undefined of a navy's attack. */
+    drilled: landed.drilled,
     /** What the HUD counts what is landed as. */
     names: landed.names,
     /** The vehicles that still drive. */

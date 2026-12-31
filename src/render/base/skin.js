@@ -84,6 +84,10 @@ export const LAMPS = { value: 0 };
 /** How the city takes what happens to it (mood.js): the windows are dark from the tower out to `x` but not nearer it than `y`, a share `z` of its quarters is out, and it feasts by `w`. */
 export const WINDOWS = { value: new THREE.Vector4() };
 
+/** The picture the ground on top wears, once it does, for what is broken out of it (render/diggers.js): its colours' square roots, over LAND_WIDE units, its middle the base's. */
+export const LAND = { value: new THREE.DataTexture(new Uint8Array([118, 132, 82, 255]), 1, 1) }, LAND_WIDE = 2 * HALF;
+LAND.value.needsUpdate = true;
+
 /** Its light, with the shadow looked up only where the sun could reach: what faces away from it is dark whatever stands there. */
 const LIT = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.visible && receiveShadow(?=[^;]*getShadow\( directionalShadowMap)/, '$& && dot(geometryNormal, directLight.direction) > 0.0');
 
@@ -94,7 +98,8 @@ const LIT = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.visibl
 export function skinMaterial(noise, ground = null) {
   const material = radialFog(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })), fogged = material.onBeforeCompile;
   material.shadowSide = THREE.DoubleSide;
-  const defines = ground ? `\n#define GROUND ${(2 * HALF).toFixed(1)}\nuniform sampler2D uGround;` : '';
+  const defines = ground ? `\n#define GROUND ${LAND_WIDE.toFixed(1)}\nuniform sampler2D uGround;` : '';
+  if (ground) LAND.value = ground;
   material.onBeforeCompile = (shader) => {
     fogged(shader);
     shader.uniforms.uNoise = { value: noise };
