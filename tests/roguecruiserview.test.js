@@ -63,6 +63,15 @@ test('a part shot off comes away as a piece of its own, with a burst, and drifts
   assert.ok(ship.fires[0].tongues.length > 0, 'its stumps burn');
 });
 
+test('an engine shot off takes its own flame along, and no other', () => {
+  const { c, ship } = called(), flame = ship.object.children.find((o) => o.name === 'flame');
+  const engines = [...new Set(flame.geometry.attributes.part.array)], out = () => engines.filter((k) => flame.material.uniforms.uAt.value[k].w < -1.5).length; // (off: kitmoves.js)
+  assert.ok(engines.length > 1 && engines.every((k) => k >= 0));
+  assert.equal(out(), 0);
+  ship.hurt('engine 2', c.flight.velocity);
+  assert.equal(out(), 1);
+});
+
 test('her engines burn far brighter as she launches than as she glides', () => {
   const { c, ship, frame } = called(), glow = () => ship.object.children.find((o) => o.name === 'flame').material.uniforms.uGlow.value;
   const seen = { glide: 0, launch: 0 };
@@ -83,6 +92,10 @@ test('a part shot off is clear of her within three seconds: it does not hover al
   ship.loose.forEach(({ mesh, mid }, i) => {
     const off = at.copy(mid).applyQuaternion(mesh.quaternion).add(mesh.position).distanceTo(mids[i].applyQuaternion(ship.object.quaternion).add(ship.object.position));
     assert.ok(off > 130, `piece ${i} is ${off} from its place on her`);
+    at.copy(mid).applyQuaternion(mesh.quaternion).add(mesh.position);
+    ship.object.worldToLocal(at).multiplyScalar(3);
+    const beside = Math.hypot(at.x, at.y, Math.max(0, Math.abs(at.z) - 150));
+    assert.ok(beside > 150, `piece ${i} is ${beside} from her middle line`);
   });
 });
 

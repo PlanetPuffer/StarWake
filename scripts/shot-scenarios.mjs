@@ -3628,15 +3628,15 @@ const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, fov = 50, n = 8, 
     for (; i < 7200 && !(${till}); i++) step();
     if (i === 7200) return 'FAIL: it never did that';
     const q = c.flight.quaternion.clone();
-    window.__rc = { on(seconds) { for (let k = Math.round(seconds * 60); k > 0; k--) step(); }, look() {
+    window.__rc = { off: () => (c.gone.size ? 'off: ' + [...c.gone].join(', ') : 'whole'), on(seconds) { for (let k = Math.round(seconds * 60); k > 0; k--) step(); }, look() {
       if (!eye) return;
       const cam = sw.gfx.camera, at = c.flight.position;
       cam.position.set(...eye).applyQuaternion(q).add(at); cam.up.copy(up); cam.lookAt(at); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); sw.view.redraw();
     } };
     ${does};
-    return 'after ' + sim.time.toFixed(1) + ' s: ' + c.fly.state;
+    return 'after ' + sim.time.toFixed(1) + ' s: ' + c.fly.state + ', ' + __rc.off();
   })()` },
-  ...Array.from({ length: n }, (_, i) => [{ call: `(() => { __rc.on(${i ? every : 1 / 60}); __rc.look(); return 'ok'; })()` }, { shot: `rogue-${String(i + 1).padStart(2, '0')}` }]).flat(),
+  ...Array.from({ length: n }, (_, i) => [{ call: `(() => { __rc.on(${i ? every : 1 / 60}); __rc.look(); return __rc.off(); })()` }, { shot: `rogue-${String(i + 1).padStart(2, '0')}` }]).flat(),
 ];
 const ROGUE_BESIDE = [-250, 60, -190], GLIDES = "c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((f) => f.fire > 0.05)";
 /** What it does, by name: from beside it, and as its target sees it. */
@@ -3646,7 +3646,7 @@ const ROGUE_CRUISERS = {
   opens: ['stopping, turning its prow on you and opening', { till: "c.fly.state !== 'run'", eye: ROGUE_BESIDE, n: 12 }],
   launch: ['shutting, and off at a run', { till: "c.fly.state === 'shuts'", eye: ROGUE_BESIDE, n: 12 }],
   'launch-seat': ['shutting and off at a run, from your seat', { till: "c.fly.state === 'shuts'", n: 12 }],
-  parts: ['a fin, a gun and an engine shot off as it glides', { till: GLIDES, does: "shoot('fin 1'); __rc.on(1); shoot('engine 2'); shoot('gun 4')", eye: ROGUE_BESIDE, n: 12 }],
+  parts: ['a fin, a gun and an engine shot off as it glides', { till: GLIDES, does: "shoot('fin 1'); __rc.on(1); shoot('engine 2'); shoot('gun 4')", eye: [-120, 240, -170], n: 12 }],
   breaks: ['breaking up', { till: GLIDES, does: 'shoot(); __rc.on(1.8)', eye: ROGUE_BESIDE, n: 12, every: 0.35 }],
   leaves: ['leaving at its last 15%, from your seat', { till: GLIDES, does: 'c.dmg.hull = 0.14 * c.dmg.hullMax', n: 12, every: 0.7 }],
 };

@@ -26,7 +26,7 @@ export const JET = { fire: new THREE.Color(0.95, 0.36, 0.1), heart: new THREE.Co
 const SPARK = { legs: 3, wide: 0.13, wild: 0.7, every: 0.05 }; // a spark from prong to prong: so many straight legs, how thick, how far they stray, how long each lasts
 const MOST = FINS.length * 2 + PRONGS.length * SPARK.legs;
 
-/** A part shot off: how fast it goes out and is left behind (units a second), what it `keeps` of her own way (no more, or it would hover along with her), how fast it turns, and once it is so old and so far off it is drawn no more. */
+/** A part shot off: how fast it goes out and `back`, one from before her middle ahead instead, not along her side (units a second), what it `keeps` of her own way (no more, or it would hover along with her), how fast it turns, and once it is so old and so far off it is drawn no more. */
 const LOOSE = { out: 62, back: 46, keeps: 0.4, turns: [0.9, 1.7], drag: 1 / 9, old: 18, off: 1600 };
 /** Her end, as the other cruisers' (cruiser.js): small blasts run along her for DYING (each when, where along her in half lengths, how big), then she comes apart in three, each its own way (units a second, radians a second). */
 const SMALL = [[0.25, -0.55, 4], [0.9, 0.62, 4.5], [1.6, 0.1, 4.5], [2.3, -0.2, 5.5]], LARGE = 9, BEYOND = 1e4, DRAG = 1 / 15;
@@ -271,7 +271,7 @@ export function createRogueCruiser() {
     standing(p, state.act, state.lean, mid, _turn);
     const n = loose.length, way = new THREE.Vector3(mid.x, mid.y, 0);
     if (way.lengthSq() < 4) way.set(0.5, 0.8, 0); // (off her middle line: out to a side)
-    way.normalize().multiplyScalar(LOOSE.out).setZ(LOOSE.back * (p.kind === 'prow' ? -1 : 1)).applyQuaternion(object.quaternion);
+    way.normalize().multiplyScalar(LOOSE.out).setZ(LOOSE.back * (mid.z < 0 ? -1 : 1)).applyQuaternion(object.quaternion);
     mesh.material.userData.u.uLit.value[i] = 0; // cold from here
     mesh.scale.setScalar(UNIT);
     (object.parent ?? object).add(mesh);
@@ -336,7 +336,7 @@ export function createRogueCruiser() {
       if (gone.has(name) || halves.length) return false;
       goes(name, velocity);
       this.lose(name);
-      burns(PART[name], PART[name].kind === 'fin' || PART[name].kind === 'engine' ? 13 : 8, 90);
+      burns(PART[name], PART[name].kind === 'fin' || PART[name].kind === 'engine' ? 34 : 22, 120);
       return true;
     },
     worn(name) {
