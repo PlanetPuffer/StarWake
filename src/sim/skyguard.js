@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { offWall } from '../gen/baseplan.js';
 import { openAt } from './basevehicles.js';
 import { hypot2 } from './hypot.js';
-import { SKYGUN, createSkyguns } from './skygun.js';
+import { SKYGUN, createSkyguns, laidOn } from './skygun.js';
 
 /** So many of a pod's soldiers have to stay behind for one (baseattack.js podsFor); and no more of them are out at once. */
 export const SKYGUARD_COMES = Object.freeze({ for: 3, most: 2 });
@@ -116,9 +116,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     const q = e.flight.position;
     if (hypot2(q.x - x, q.z - z) > SKYGUARD.reach) return false;
     _a.set(x, high(x, z) + SKYGUARD.axle, z);
-    _b.copy(q);
-    if (e.stand) _b.y = Math.min(q.y, Math.max(_a.y, high(q.x, q.z) + 6));
-    return clear(_a, _b, e);
+    return clear(_a, laidOn(sim.terrain, e, _a.y, _b), e);
   }
   function offLanes(x, z) {
     for (let i = 0; i < packs.length; i++) {

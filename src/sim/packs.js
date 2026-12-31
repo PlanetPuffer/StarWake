@@ -11,6 +11,7 @@ import { BULWARK, LOST, RACKS_OF, VOLLEY, createBulwarks, outOf } from './bulwar
 import { hypot2 } from './hypot.js';
 import { CLEAR, clearAt, createWays, noWay, onto } from './packway.js';
 import { SKYGUARD, createSkyguards } from './skyguard.js';
+import { laidOn } from './skygun.js';
 import { TURN_ON } from './vehicles.js';
 
 /** A soldier's shot, and how often one leaves it (s, drawn anew each time so that no two keep time); it reaches as far at the ground as at a ship. */
@@ -233,8 +234,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     }
     return null;
   }
-  /** Where on `e` a shot from `at` is laid: its middle, or as high as it stands of what is tall. */
-  const aimAt = (e, at, out) => { out.copy(e.flight.position); if (e.stand) out.y = Math.min(out.y, Math.max(at.y + 3, high(out.x, out.z) + 6)); return out; };
+  const aimAt = (e, at, out) => laidOn(sim.terrain, e, at.y + 3, out);
 
   function look(pack, b) {
     const at = _from.copy(b.ship.flight.position), foe = sim.time < pack.until && !b.steady ? pack.foe : null, wall = whole(pack);

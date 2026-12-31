@@ -35,9 +35,16 @@ export function gunWay(ship, out) {
 export const axleOf = (ship, out) => { out.copy(ship.flight.position).y += SKYGUN.axle; return out; };
 export const mouthOf = (ship, out) => gunWay(ship, out).multiplyScalar(SKYGUN.barrel).add(axleOf(ship, _axle));
 
+/** Where on `e` a shot from the ground is laid: its middle, or of what is tall no higher than `level`, and 6 over the ground at the least. */
+export function laidOn(terrain, e, level, out) {
+  out.copy(e.flight.position);
+  if (e.stand) out.y = Math.min(out.y, Math.max(level, terrain.surfaceAt(out.x, out.z) + 6));
+  return out;
+}
+
 /** The guns of createSkyguards (skyguard.js): `list` all that came out of the pods, `whole` the section of wall still in a pack's way. */
 export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole }) {
-  const high = (x, z) => sim.terrain.surfaceAt(x, z), { marks } = ground;
+  const { marks } = ground;
   let own = null; // whose gun is looked after
   const ask = { seen: false, may: (f) => flown(f), held: false, squad: true };
 
@@ -76,18 +83,13 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole 
     return markFor(own.ship, sim, 'skygun', ask);
   }
 
-  /** Where on `e`, a thing on the ground, a shot is laid: its middle, or as high as it stands of what is tall. */
-  function laidOn(e, out) {
-    out.copy(e.flight.position);
-    if (e.stand) out.y = Math.min(out.y, Math.max(own.ship.flight.position.y + SKYGUN.axle, high(out.x, out.z) + 6));
-    return out;
-  }
+  const laid = (e) => laidOn(sim.terrain, e, own.ship.flight.position.y + SKYGUN.axle, _to);
   /** One more of the base's things looked at; once all are, the best of those it sees is what it shoots at: of the first of CLASS that has any, the one nearest to what its pack is for. */
   function looksRound(gun) {
     const pack = own.pack, m = marks[gun.i], points = pack.lane.points, goal = whole(pack) ? pack.gap : points[points.length - 1];
     if (m && CLASS[m.kind] !== undefined && m.e.alive && !m.e.hidden) {
       const q = m.e.flight.position, off = hypot2(q.x - goal.x, q.z - goal.z), rank = CLASS[m.kind] * FARTHEST + off;
-      if (rank < gun.rank && (CLASS[m.kind] !== 1 || off <= SKYGUN.near) && sees(laidOn(m.e, _to), m.e)) { gun.best = m.e; gun.rank = rank; }
+      if (rank < gun.rank && (CLASS[m.kind] !== 1 || off <= SKYGUN.near) && sees(laid(m.e), m.e)) { gun.best = m.e; gun.rank = rank; }
     }
     if (++gun.i < marks.length) return;
     gun.low = gun.best; gun.i = 0; gun.best = null; gun.rank = Infinity;
@@ -103,7 +105,7 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole 
   /** It turns to where its mark will be when a shot gets there that leaves in `wait` s; by how much it is off. */
   function lays(gun, wait, dt) {
     const e = gun.on, st = gun.st, f = e.flight, at = _lead.flight.position;
-    if (gun.heavy) laidOn(e, at); else at.copy(f.position);
+    if (gun.heavy) at.copy(laid(e)); else at.copy(f.position);
     at.addScaledVector(f.velocity, wait - SKYGUN.barrel / st.shot); // (as if it left the axle, so much sooner)
     _lead.flight.velocity = f.velocity;
     arms.lead(axleOf(own.ship, _axle), _lead, st, _want);
@@ -121,7 +123,7 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole 
     gun.next = Math.max(gun.next, next);
   }
   /** Whether its mark is still there to be shot at. */
-  const holds = (gun) => gun.on.alive && !gun.on.hidden && (gun.heavy ? sees(laidOn(gun.on, _to), gun.on) : flier(true) === gun.on);
+  const holds = (gun) => gun.on.alive && !gun.on.hidden && (gun.heavy ? sees(laid(gun.on), gun.on) : flier(true) === gun.on);
   /** One shot leaves its mouth, the way that points; not one that would go through a hill, a wall or its own. */
   function fires(gun) {
     const ship = own.ship;
