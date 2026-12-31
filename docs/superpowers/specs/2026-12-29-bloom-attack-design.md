@@ -489,9 +489,10 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 
 Then it `goes`, at 6 a second, and drills the wall in its way from outside; through that, what is behind. It comes up once, and never goes under again.
 
-- **On top, cutting in, rising and drilling** all hurts it in full, from every side. **Under** it is found by nothing, and no gun, lance or rail hurts it. What bursts near its place (a rocket, a missile, a mortar, flak, a shell of the base's) hurts it by its own rule of distance and throws it out, as it does while it cuts in or rises; so does a missile without a burst that strikes the ground within 14 of it.
+- **On top, cutting in, rising and drilling** all hurts it in full, from every side. **Under** no gun of yours or the base's can take it for a target (only a scanner's pulse still marks it), and no gun, lance or rail hurts it. What bursts near its place (a rocket, a missile, a mortar, flak, a shell of the base's) hurts it by its own rule of distance and throws it out, as it does while it cuts in or rises; so does a missile without a burst that strikes within 14 of its middle.
 - **The ground it breaks**: a place every 5 units over its way, told as it is made and not moved since. `b.breaks` holds x, y, z and the sim's time of each, four numbers in a row, the first `b.broken` of them.
 - **What the look reads**: `phase`, `t`; `roll` (radians on its rim: the ground it covered over its radius of 4.76), `spin` (radians as it cuts and drills), `yaw`, `tip` (0 on its rim, 1 blades down), `face` (1 flat on what it drills), `sink` (units under), `breaks`, `broken`.
 - **Events**: `{ type: 'digger', what, id, pos, yaw }`, with `what` one of `rolls`, `tips`, `cuts`, `breaks` (and `n`, which of them), `under`, `rises`, `drills` (and `on`, the thing's id, and `at`, where on it), `out` (and `to`, where it will land, and `hull`, the share left), `stands`, `dies` (and `phase`, that it died in).
 - **It makes way**: it waits behind a bulwark, and takes no place to drill or to come up on a bulwark's way or on what is left of one.
-- **Both places**: crossing keeps its hull, its phase and its breaks.
+- **Both places**: crossing keeps its hull, the breaks with their times, and on its way in its phase and how far into it; what it would have done meanwhile it has done, the ground it would have broken too. One that drilled backs off and sets to again.
+- **The tower** takes from it what it takes from their other soldiers there (`towerFire`): little till nobody has fought it for a while.

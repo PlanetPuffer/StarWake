@@ -136,7 +136,7 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
   }
   /** Whether another has door `d`: a digger, or a bulwark on its way, or what is left of one, anywhere from the face to where it starts straight for it. */
   function taken(b, d) {
-    for (const o of list) if (o !== b && o.digger && o.ship.alive && o.door && !o.ship.under && hypot2(o.door.x - d.x, o.door.z - d.z) < 2 * R + 1) return true;
+    for (const o of list) if (o !== b && o.digger && o.ship.alive && o.door && hypot2(o.door.x - d.x, o.door.z - d.z) < 2 * R + 1) return true;
     for (let back = 0; ; back = Math.min(d.back, back + 6)) {
       const x = d.x - d.dx * back, z = d.z - d.dz * back;
       if (inWreck(x, z) || list.some((o) => o.bulwark && o.ship.alive && onWayOf(o, x, z))) return true;
@@ -227,12 +227,16 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     return false;
   }
 
-  /** The ground breaks over it at (x, z): told once, and never moved. */
+  /** The ground over it at (x, z) broke at `when`, for good: whether it did. */
+  function marks(b, x, z, when) {
+    if (b.broken >= BREAKS.most || offWall(x, z) < WALL_HALF + 1) return false; // (the wall stands over it there)
+    const n = 4 * b.broken++;
+    b.breaks[n] = x; b.breaks[n + 1] = high(x, z); b.breaks[n + 2] = z; b.breaks[n + 3] = when;
+    return true;
+  }
+  /** …now: told once, and never moved. */
   function breaksAt(b, x, z) {
-    if (b.broken >= BREAKS.most || offWall(x, z) < WALL_HALF + 1) return; // (the wall stands over it there)
-    const n = 4 * b.broken++, y = high(x, z);
-    b.breaks[n] = x; b.breaks[n + 1] = y; b.breaks[n + 2] = z; b.breaks[n + 3] = sim.time;
-    emit({ type: 'digger', what: 'breaks', id: b.ship.id, pos: new Vector3(x, y, z), yaw: b.yaw, n: b.broken - 1 });
+    if (marks(b, x, z, sim.time)) emit({ type: 'digger', what: 'breaks', id: b.ship.id, pos: new Vector3(x, high(x, z), z), yaw: b.yaw, n: b.broken - 1 });
   }
 
   /** Thrown out of the ground, hurt: to the nearest open place on its lane, on the side of the wall it was on, and never under again. */
@@ -407,23 +411,27 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     },
     /** One is down. */
     dies(b) { lies(b, 'dies'); tells(b, 'dies', { phase: b.phase }); },
-    /** What of `b` the record of a fight in both places keeps (podsboth.js). */
-    kept: (b) => ({ phase: b.phase, t: b.t, far: b.far, yaw: b.yaw, out: b.out, inside: b.inside, off: b.phase === 'drills' ? { x: b.door.x - b.door.dx * b.door.back, z: b.door.z - b.door.dz * b.door.back } : null }),
-    /** `b` as `from` left it `went` s ago (null: it had just come out), and where it has got to since. */
-    again(b, from, went, stayed) {
-      const { lane } = b.pack, wall = lane.went[lane.breach], inner = wall + WALL_HALF + R + 2, last = lane.went.at(-1), { out = false } = from ?? {};
-      Object.assign(b, { out, inside: from?.inside ?? false, far: from?.far ?? b.far, climbs: 0, yaw: from?.yaw ?? b.yaw });
-      const p = b.ship.flight.position, dives = DIGGER_TIME.rolls + DIGGER_TIME.tips + DIGGER_TIME.cuts;
-      let phase = 'goes', t = 0;
-      if (b.inside) { if (stayed) p.fromArray(stayed); else p.copy(place(b, upAt(b, Math.max(inner, b.far), inner, last))); b.off = from.off; }
-      else if (out) p.copy(place(b, upAt(b, Math.min(b.far + DIGGER.slow * went, Math.max(b.far, wall - 30)), 0, wall - WALL_HALF - R - 4)));
-      else {
-        const was = from?.phase === 'under' ? dives : from?.phase === 'rolls' ? from.t : from?.phase === 'tips' || from?.phase === 'cuts' ? DIGGER_TIME.rolls : 0, all = was + went;
-        b.far = Math.min(last, b.far + DIGGER.down * Math.max(0, all < dives ? Math.min(went, DIGGER_TIME.rolls - was) : went));
-        if (all < DIGGER_TIME.rolls || (all < dives && b.far < wall - 40)) { phase = 'rolls'; t = Math.min(all, DIGGER_TIME.rolls); p.copy(place(b, Math.min(b.far, wall - 40))); }
-        else if (b.far < wall - 30) { phase = 'under'; b.sink = R + DIGGER.deep; b.tip = 1; b.next = b.far; p.copy(place(b, b.far)); p.y -= b.sink; }
-        else { b.inside = true; p.copy(place(b, risesAt(b, inner, last))); b.on = b.door = null; }
-      }
+    /** What of `b` the record of a fight in both places keeps (podsboth.js); the breaks by how long ago each was. */
+    kept: (b) => ({
+      phase: b.phase, t: b.t, far: b.far, next: b.next, yaw: b.yaw, out: b.out, inside: b.inside, breaks: Array.from(b.breaks.subarray(0, 4 * b.broken), (v, i) => (i % 4 === 3 ? sim.time - v : v)),
+      off: b.phase === 'drills' ? { x: b.door.x - b.door.dx * b.door.back, z: b.door.z - b.door.dz * b.door.back } : null,
+    }),
+    /** `b` as `from` left it `went` s ago (null: it had just come out), and where it has got to since; `at`: where it was. */
+    again(b, from, went, at) {
+      const { lane } = b.pack, wall = lane.went[lane.breach], inner = wall + WALL_HALF + R + 2, last = lane.went.at(-1), { out = false, breaks = [] } = from ?? {}, p = b.ship.flight.position;
+      Object.assign(b, { out, inside: from?.inside ?? false, far: from?.far ?? b.far, climbs: 0, yaw: from?.yaw ?? b.yaw, broken: breaks.length / 4 });
+      breaks.forEach((v, i) => { b.breaks[i] = i % 4 === 3 ? sim.time - went - v : v; });
+      let phase = 'goes', t = 0, still = went === 0;
+      if (from?.phase === 'rises' && from.t + went < DIGGER_TIME.rises) [phase, t] = ['rises', from.t + went];
+      else if (b.inside) { if (at) still = true; else place(b, upAt(b, Math.max(inner, b.far), inner, last)); b.off = from.off; }
+      else if (out) { still = false; place(b, upAt(b, Math.min(b.far + DIGGER.slow * went, Math.max(b.far, wall - 30)), 0, wall - WALL_HALF - R - 4)); }
+      else [phase, t] = dived(b, from, went, wall, inner, last);
+      if (phase === 'rises' || phase === 'cuts' || phase === 'under') {
+        const k = smooth(Math.min(1, t / DIGGER_TIME[phase === 'rises' ? 'rises' : 'cuts']));
+        b.sink = (R + DIGGER.deep) * (phase === 'under' ? 1 : phase === 'cuts' ? k : 1 - k);
+        b.tip = phase === 'rises' ? 1 - k : 1;
+      } else if (phase === 'tips') b.tip = smooth(t / DIGGER_TIME.tips);
+      if (still && at) p.fromArray(at); else p.copy(place(b, b.far)).y -= b.sink;
       b.phase = phase;
       b.t = t;
       lies(b, phase);
@@ -431,6 +439,29 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
       b.ship.flight.quaternion.setFromAxisAngle(UP, b.yaw);
     },
   };
+  /** How far `b` has got on its way in, `went` s after `from`: along its lane, with the ground it broke meanwhile; its phase, and for how long it has been in that. */
+  function dived(b, from, went, wall, inner, last) {
+    const { rolls, tips, cuts, rises } = DIGGER_TIME, down = rolls + tips, dives = down + cuts;
+    const begun = { rolls: 0, tips: rolls, cuts: down }[from?.phase], was = from?.phase === 'under' ? dives : begun === undefined ? 0 : begun + from.t, all = was + went;
+    b.far = Math.max(b.far, Math.min(b.far + DIGGER.speed * Math.max(0, Math.min(all, rolls) - was), wall - 40));
+    if (was < down && all >= down) { const { x, z } = place(b, b.far); marks(b, x, z, sim.time - all + down); }
+    if (all < rolls) return ['rolls', all];
+    if (all < down) return ['tips', all - rolls];
+    if (all < dives) return ['cuts', all - down];
+    const start = b.far, since = all - Math.max(was, dives);
+    let next = from?.phase === 'under' ? from.next : start + BREAKS.apart, far = Math.min(last, start + DIGGER.down * since);
+    b.up = far >= wall - 30 ? risesAt(b, inner, last) : -1;
+    const there = b.up >= 0 && far >= b.up;
+    if (there) far = b.up;
+    for (; next <= far; next += BREAKS.apart) { const { x, z } = place(b, next); marks(b, x, z, sim.time - since + (next - start) / DIGGER.down); }
+    b.next = next;
+    b.far = far;
+    if (!there) return ['under', since + (from?.phase === 'under' ? from.t : 0)];
+    const up = since - Math.max(0, far - start) / DIGGER.down, { x, z } = place(b, far);
+    marks(b, x, z, sim.time - up);
+    b.inside = true;
+    return up < rises ? ['rises', up] : ['goes', 0];
+  }
   function place(b, far) { const { x, z, i } = along(b.pack.lane, far, 0); b.far = far; b.i = i; return _b.set(x, high(x, z) + R, z); }
 }
 const SPINS = 7; // radians a second its blades turn as it cuts

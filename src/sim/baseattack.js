@@ -82,7 +82,8 @@ const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let
 /** The Bloom's pods by the size of its attack, wave by wave, and which of those waves come off its ship, the Crescent, all of its eight seats (the design of its attack on Cairn, section 3); and how many soldiers are in one. */
 const POD_WAVES = Object.freeze({ raid: [3, 3], assault: [4, 4, 4], siege: [4, 4, 4, 3, 3] }), OFF_SHIP = Object.freeze({ raid: [], assault: [1, 2], siege: [1, 2] });
 /** The first sector that a pod may bear a bulwark over, and a digger, never in a raid (bulwark.js, digger.js). */
-const BULWARK_FROM = 7, DIGGER_FROM = 6;
+const BULWARK_FROM = 7;
+const DIGGER_FROM = 6;
 const inOne = (s, size) => (s >= 8 ? 6 : size === 'assault' && s < 6 ? 3 : 4);
 /**
  * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`;

@@ -95,7 +95,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   /** For how many of its soldiers pod `k`, about to open, bears a bulwark, or 0: one of each wave does, but for the most there may be at once. */
   const bearing = (k) => (bulwarks ? (bearers[k.wave] ??= bearerOf(both ? bearerDraw(both, k.wave) : draws.fork(`bulwark ${k.wave}`), list[k.wave]?.length)) : -1), bearers = [];
   const bears = (k) => (k.i === bearing(k) && leading('bulwark', 'bears') < BULWARK_COMES.most ? bulwarks : 0);
-  const leading = (kind, of) => packs.reduce((n, p) => n + Number(p[of] && (p.bells.length ? p.bells[0][kind] && p.bells[0].ship.alive : !p.all)), 0);
+  const leading = (kind, of) => packs.reduce((n, p) => n + Number(Boolean(p[of]) && (p.bells.length ? p.bells.some((b) => b[kind] && b.ship.alive) : !p.all)), 0);
   /** …and a digger: one of each wave but that which would bear a bulwark. */
   const digs = (k) => (diggers && k.i === (diggings[k.wave] ??= diggerOf(both ? diggerDraw(both, k.wave) : draws.fork(`digger ${k.wave}`), list[k.wave]?.length, bearing(k))) && leading('digger', 'digs') < DIGGER_COMES.most ? diggers : 0), diggings = [];
   const aboard = (k) => k.phase === 'seated' || k.phase === 'lights';

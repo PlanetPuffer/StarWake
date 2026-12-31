@@ -6928,7 +6928,7 @@ export function createSim({
         if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'sealed', cls: ship.class });
         return;
       }
-      ship.thrown = heavy;
+      if (heavy) ship.thrown = true;
     }
     if (ship.jam > 0) { // a jammed gear
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
@@ -13191,7 +13191,7 @@ export function createSim({
     sim.traffic?.beam(_from, _to, st.beamRadius, damage);
     const hits = [];
     for (const e of foes) {
-      if (!e.alive) continue;
+      if (!e.alive || e.under) continue; // (it stops at the ground, wide as it is: a digger under that is out of its reach)
       const h = e === worn ? 1 : shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
       if (h !== null) hits.push({ ship: e, amount: damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
     }
@@ -13880,14 +13880,15 @@ export function createSim({
       if (!met || goesOff(o, _v)) return;
       emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone(), ...fizzles(o) });
       sim.ordnance.kill(o);
-      if (o.kind === 'missile' && o.owner !== 'enemy') for (const e of sim.enemies) { // (one that strikes the ground over a digger reaches it)
-        if (e.alive && e.under && (e.flight.position.x - _v.x) ** 2 + (e.flight.position.z - _v.z) ** 2 < DIGGER.shaken ** 2) heavily(() => hurt(e, o.damage, e.flight.position.clone(), _w.set(0, 1, 0), credit(o.owner), o.damageKind, o.source));
-      }
+      const at = _v.clone(); // before a tank going up reuses the scratch vectors
       if (met.structure && o.owner === 'player') {
-        const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
+        const s = met.structure;
         markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
         breachTarget(s, o.breachFactor, o.breachTime, at);
       } else if ((met.satellite && o.owner === 'player') || met.litter) hurtRock(met, o.damage, o.owner === 'player', o.damageKind);
+      if (o.kind === 'missile' && o.owner !== 'enemy') for (const e of sim.enemies) { // (one that strikes the ground over a digger reaches it)
+        if (e.alive && e.under && e.flight.position.distanceTo(at) < DIGGER.shaken) heavily(() => hurt(e, o.damage, e.flight.position.clone(), _w.set(0, 1, 0), credit(o.owner), o.damageKind, o.source));
+      }
     });
   }
 
