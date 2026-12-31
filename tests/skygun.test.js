@@ -188,3 +188,57 @@ test('its numbers are the drawing\'s', () => {
   assert.equal(SKYGUARD.over + SKYGUN.axle, SKYGUARD.axle);
   assert.equal(SKYGUARD.reach, 420);
 });
+
+/** The first `n` fights of `key` in which one stands. */
+const some = (n, key, o = {}) => { const l = []; for (let seed = 1; seed < 60 && l.length < n; seed++) { const s = stood(seed, { base: BASES[key], ...o }); if (s) l.push(s); } return l; };
+const overIt = (s, r = 200) => { const b = s.b, a = b.yaw, at = new Vector3(-Math.sin(a) * r * 0.8, r * 0.6, -Math.cos(a) * r * 0.8).add(b.ship.flight.position); return (f) => f.position.copy(at); };
+test('it goes for you, one time in four for another, the base\'s own ships among them', () => {
+  let you = 0, others = 0, ofBase = 0;
+  for (const s of some(8, 'full')) {
+    const at = overIt(s);
+    s.fly(30, at, true); // (the base's ships take off one by one)
+    const n = s.lights.length;
+    s.fly(45, (f) => { at(f); s.sim.wing.forEach((w, i) => w.flight.position.copy(f.position).add({ x: 40 + 15 * i, y: 0, z: 0 })); }, true); // (all in its sight)
+    for (const l of s.lights.slice(n)) if (!l.heavy) { if (l.on === s.sim.player) you++; else { others++; if (l.on.ofBase) ofBase++; } }
+  }
+  assert.ok(you + others > 40 && others / (you + others) > 0.1 && others / (you + others) < 0.4 && ofBase > 0, `${you} at you, ${others} at others, ${ofBase} the base's`);
+});
+test('no light for one behind a hill or a wall: the line from its mouth decides', () => {
+  let hid = 0;
+  for (const s of some(8, 'full')) {
+    const { sim, b } = s, axle = new Vector3(0, SKYGUARD.axle, 0).add(b.ship.flight.position), spot = new Vector3(), p = new Vector3();
+    let found = null;
+    for (let a = 0; a < 48 && !found; a++) for (let r = 380; r > 100 && !found; r -= 20) {
+      const w = (a / 48) * Math.PI * 2;
+      spot.set(axle.x + Math.sin(w) * r, 0, axle.z + Math.cos(w) * r).setY(sim.terrain.surfaceAt(axle.x + Math.sin(w) * r, axle.z + Math.cos(w) * r) + 6);
+      for (let k = 0.1; k < 0.95 && !found; k += 0.01) if (sim.terrain.surfaceAt(p.lerpVectors(axle, spot, k).x, p.z) > p.y + 4) found = spot.clone();
+    }
+    if (!found) continue;
+    hid++;
+    const n = s.lights.length;
+    s.fly(8, (f) => f.position.copy(found));
+    assert.equal(s.lights.slice(n).filter((l) => !l.heavy).length, 0);
+  }
+  assert.ok(hid >= 3, `${hid} had such a place`);
+});
+test('a mark that dies before the light is full is not shot at, and a stunned one does not fire', () => {
+  const [s] = some(1, 'full'), { b } = s, g = b.ship.guard;
+  const high = (f) => f.position.copy(AWAY), until = (is) => { for (let i = 0; i < 900 && !is(); i++) s.fly(DT * 1.01, high); return is(); };
+  assert.ok(until(() => b.gun.lit && g.heavy));
+  const n = s.shots.length, light = s.lights.at(-1);
+  light.on.alive = false;
+  s.fly(1.2, high);
+  assert.equal(s.shots.slice(n).filter((x) => x.light === light).length, 0);
+  assert.ok(until(() => b.gun.lit));
+  const m = s.shots.length;
+  b.ship.stun = 3;
+  s.fly(2, high);
+  assert.ok(g.stunned && g.fires === null, 'stunned, its light out');
+  assert.equal(s.shots.length, m);
+});
+test('the same seed is the same fight', () => {
+  const run = () => { const s = some(1, 'full')[0]; s.fly(12, overIt(s), true); return JSON.stringify([s.b.ship.id, s.shots.map((x) => [x.at, x.kind, x.points]), s.b.ship.guard.aim]); };
+  const a = run();
+  assert.ok(a.length > 200);
+  assert.equal(run(), a);
+});
