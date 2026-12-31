@@ -8,6 +8,7 @@ import { THORN, THORN_TELL } from '../sim/crescentthorns.js';
 
 const LIDS = 4, LIFT = 98; // its bays, and the first one's note, Hz
 const THROUGH = PASSAGE.shut + PASSAGE.aft; // s from the cradle's shutting to a raider in the gate
+const LET_GO = 0.15; // s the howl of its beam takes to go out, at the end of the burn
 
 export const CRESCENT_SOUNDS = Object.freeze({
   /** It has come: a long low call out of the hull, answered from its other end. */
@@ -17,25 +18,26 @@ export const CRESCENT_SOUNDS = Object.freeze({
       k.tone('triangle', f * 2, f * 1.56, t + d, 1.8, 0.1, out, { a: 0.6 });
     }
     k.burst(t, 2.8, 0.09, 'lowpass', 240, 90, out, { deep: true, a: 0.8 }); } },
-  /** It swings its bow round to charge: its whole frame groans, two notes bending down into one. */
+  /** It swings its bow round to fire: its whole frame groans, two notes bending down into one. */
   crescentTurns: { bus: 'warn', takes: 0, dur: 2.12, play(k, t, out) {
     k.buzz('sawtooth', 98, 65, 1.5, 1.2, t, 2.1, 0.11, out, { a: 0.35, slide: 1.4 });
     k.buzz('sawtooth', 131, 65, 1.5, 1, t + 0.2, 1.9, 0.08, out, { a: 0.35, slide: 1.4 });
     k.burst(t, 2, 0.1, 'lowpass', 320, 110, out, { deep: true, a: 0.6 }); } },
-  /** Its horns light and its engines draw breath: air going in, and two notes that climb to one as the light nears the peaks. */
+  /** Its horns feed the ball and its engines draw breath: air going in, and two notes that climb to one as the ball grows. */
   crescentWinds: { bus: 'warn', takes: 0, dur: BURNS.wind + 0.02, duck: 'warn', play(k, t, out) {
     const long = BURNS.wind;
     k.burst(t, long, 0.2, 'bandpass', 180, 2600, out, { q: 1.1, a: long * 0.8 });
     k.buzz('sawtooth', 110, 440, 1.5, 1, t, long, 0.1, out, { a: long * 0.5, slide: long });
     k.buzz('sawtooth', 73.4, 440, 1.5, 1, t, long, 0.09, out, { a: long * 0.5, slide: long });
     for (let i = 0; i < 7; i++) k.tone('triangle', 330 * 1.1 ** i, 345 * 1.1 ** i, t + (long * 0.92 * i) / 7, 0.16, 0.05 + 0.008 * i, out); } },
-  /** Both beams at once, and it comes: a crack, a howl held on the fifth, and its engines under it. */
-  crescentFires: { bus: 'warn', takes: 0, dur: 3.27, duck: 'warn', play(k, t, out) {
+  /** Its beam burns out of the ball: a crack, then a howl held on the fifth for as long as it burns, its engines under it. Cut where the burn ends early (main.js). */
+  crescentFires: { bus: 'warn', takes: 0, dur: BURNS.fire, duck: 'warn', play(k, t, out) {
+    const till = BURNS.fire - LET_GO, held = { a: 0.04, rel: LET_GO };
     k.tone('thump', 140, 38, t, 0.55, 0.5, out);
     k.burst(t, 0.12, 0.3, 'highpass', 2200, 900, out);
-    for (const [f, v] of [[220, 0.11], [330, 0.08]]) k.buzz('sawtooth', f, f * 0.97, 1.01, 0.8, t + 0.02, 3.1, v, out, { a: 0.04 });
-    k.burst(t + 0.05, 3.2, 0.2, 'lowpass', 700, 120, out, { deep: true, a: 0.4 });
-    k.burst(t, 2.8, 0.07, 'bandpass', 3200, 1900, out, { q: 2.5, a: 0.05 }); } },
+    for (const [f, v] of [[220, 0.11], [330, 0.08]]) k.buzz('sawtooth', f, f * 0.97, 1.01, 0.8, t + 0.02, till - 0.02, v, out, held);
+    k.burst(t + 0.05, till - 0.05, 0.2, 'lowpass', 700, 120, out, { ...held, deep: true, a: 0.4 });
+    k.burst(t, till, 0.07, 'bandpass', 3200, 1900, out, { ...held, q: 2.5, a: 0.05 }); } },
   /** Spent: its fires choke, and its plates fall open one after another. */
   crescentSpent: { bus: 'ships', takes: 0, dur: 1.62, play(k, t, out) {
     k.burst(t, 1.5, 0.18, 'lowpass', 600, 70, out, { a: 0.05 });

@@ -10,6 +10,7 @@ import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { DYING } from '../src/gen/cruiserplan.js';
 import { LINE } from '../src/sim/crescent.js';
 import { PACK, PACK_TIME } from '../src/sim/crescentbrood.js';
+import { CRESCENT_SOUNDS } from '../src/audio/crescent.js';
 import { BEAM, BURNS, ballOf, beamsOf, fromLine, inTheWay, lineOf, stepBeam } from '../src/sim/crescentbeam.js';
 import { dodgeControls } from '../src/sim/wing.js';
 import { broadsideWarning } from '../src/ui/hud.js';
@@ -636,4 +637,13 @@ test('its beam ends at your satellite\u2019s hull: nothing behind that is burnt,
   till('spent');
   assert.equal(burnt, 0);
   assert.deepEqual(strikes, [1], 'it burns the satellite as before');
+});
+
+test('the sound of its beam burning lasts as long as the beam, held till it falls with it', () => {
+  const ends = [], voice = (end) => (...args) => ends.push(end(args)), rel = (o) => o?.rel ?? 0;
+  const k = { tone: voice((a) => a[3] + a[4] + rel(a[7])), buzz: voice((a) => a[5] + a[6] + rel(a[9])), burst: voice((a) => a[0] + a[1] + rel(a[7])) };
+  const sound = CRESCENT_SOUNDS.crescentFires;
+  sound.play(k, 0, null);
+  assert.ok(Math.abs(sound.dur - BURNS.fire) < 1e-9, `${sound.dur}`);
+  assert.ok(Math.abs(Math.max(...ends) - BURNS.fire) < 1e-9, `${ends}`);
 });
