@@ -1821,13 +1821,9 @@ function callCruiserAhead() {
 /** Debug: the rogues' cruiser comes from behind you, unless a cruiser is here: once it is made ready, a little a frame. */
 function callRogueCruiser() {
   if (!sim.player.alive) return;
-  const at = sim, steps = sim.terrain ? null : view.awaits('sheath');
-  const more = () => {
-    if (sim !== at) return;
-    if (steps && !workOn(steps, 4).done) requestAnimationFrame(more);
-    else rogueCruiserComes();
-  };
-  more();
+  if (sim.terrain) return rogueCruiserComes();
+  const into = view;
+  view.whenReady('sheath', rogueCruiserComes, (more) => requestAnimationFrame(() => { if (view === into) more(); }));
 }
 function rogueCruiserComes() {
   if (sim.callRogueCruiser(run.sector)) hud.debug("ROGUES' CRUISER INBOUND");

@@ -354,3 +354,31 @@ test('over the base the camera takes no wall for one till it has once been clear
   assert.ok(far() < open * 0.65, 'and no wall was one after that');
   view.dispose();
 });
+
+test('a cruiser asked for before it comes is made ready once: a call while it is being made is left to the first, and none warms it again, ready or already come', () => {
+  const stand = () => {
+    const gfx = stubGfx(), sim = createSim({ seed: 5 }), view = createView(sim, gfx), later = [], came = [];
+    view.frame(1 / 60, 1, new THREE.Quaternion());
+    const ask = () => view.whenReady('sheath', () => came.push(view.scene.getObjectByName('cruiser sheath')), (more) => later.push(more));
+    const run = () => { for (let i = 0; i < 5000 && later.length; i++) later.shift()(); };
+    return { gfx, sim, view, later, came, ask, run };
+  };
+  const first = stand();
+  first.ask();
+  first.ask();
+  assert.ok(first.later.length <= 1, 'two loops of it');
+  first.run();
+  assert.equal(first.came.length, 1);
+  const draws = first.gfx.draws.length;
+  first.ask();
+  assert.deepEqual([first.came.length, first.later.length, first.gfx.draws.length], [2, 0, draws]);
+  first.view.dispose();
+
+  const alive = stand();
+  assert.ok(alive.sim.callRogueCruiser(11));
+  alive.view.frame(1 / 60, 1, new THREE.Quaternion());
+  alive.ask();
+  assert.deepEqual([alive.came.length, alive.later.length, alive.gfx.draws.length], [1, 0, 0]);
+  assert.ok(alive.came[0].visible, 'it is hidden');
+  alive.view.dispose();
+});

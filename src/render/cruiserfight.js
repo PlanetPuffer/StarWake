@@ -265,6 +265,8 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
   return {
     get lit() { return beams.count; },
     prepare,
+    /** Whether all a cruiser of `design` is drawn with is made, for one that is to come or has. */
+    made: (design) => design === ROGUE_CRUISER && lamplight !== null,
     /** Its shapes made and each stood, a slice at a time: a generator, in steps as the view's own. */
     *build() {
       for (const c of sim.cruisers) {

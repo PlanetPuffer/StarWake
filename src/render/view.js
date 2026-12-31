@@ -18,7 +18,7 @@ import { kitSwatch } from './playership.js';
 import { turretSwatch } from './turrets.js';
 import { FLAME } from './flames.js';
 import { buildActors } from './actors.js';
-import { WAIT, warmWaiting } from './warmup.js';
+import { WAIT, warmWaiting, workOn } from './warmup.js';
 import { makeNoise } from './roguenoise.js';
 import { createRogueSky } from './roguesky.js';
 import { createGangView } from './gangview.js';
@@ -402,6 +402,12 @@ export function* buildView(sim, gfx, base = null) {
   }
 
   let early = []; // the events of `settle`, for the first frame to return
+  const readied = new Map(); // what was asked for before it came, by design: whether it is made ready yet
+  /** A cruiser of `design` made ready while this is on screen: its steps. */
+  function* ready(design) {
+    yield* cruiserFight.prepare(design);
+    yield* warmWaiting(gfx, scene);
+  }
 
   /** Everything placed as the sim stands, `alpha` of the way through its step, and the camera; returns the sim's events. */
   function place(dt, alpha, aimQuaternion, shake, jump, steady) {
@@ -551,10 +557,18 @@ export function* buildView(sim, gfx, base = null) {
       scene.add(camera);
       camera.add(streaks.object);
     },
-    /** A cruiser of `design` made ready while this is on screen, to come without a stop: a generator, for workOn. */
-    *awaits(design) {
-      yield* cruiserFight.prepare(design);
-      yield* warmWaiting(gfx, scene);
+    /** `then()` once a cruiser of `design` is made ready, to come without a stop: at once if it is, or has come; else after a slice in each frame `later` gives. A call while it is being made is left to the first. */
+    whenReady(design, then, later) {
+      const made = readied.get(design);
+      if (made === false) return;
+      if (made || cruiserFight.made(design)) { then(); return; }
+      readied.set(design, false);
+      const steps = ready(design);
+      const more = () => {
+        if (!workOn(steps, 4).done) later(more);
+        else { readied.set(design, true); then(); }
+      };
+      more();
     },
     /** Everything in its place for the first frame, before it is seen: a generator, in steps as buildView. */
     *settle() {
