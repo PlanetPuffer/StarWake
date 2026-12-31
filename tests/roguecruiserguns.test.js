@@ -30,12 +30,13 @@ function fight({ sector = 11, seed = 5, wing = 0, capital = null, left = 1, off 
   const c = sim.callRogueCruiser(sector);
   sim.step(DT, controls(sim, typeof extra === 'function' ? extra(sim) : extra));
   const seen = [];
-  let open = 0;
+  let open = 0, whole = false;
   for (let t = 0; t < s + open && t < 200; t += DT) {
     c.dmg.hull = left * c.dmg.hullMax;
     sim.step(DT, controls(sim, typeof extra === 'function' ? extra(sim) : extra));
     const evs = sim.drainEvents();
-    if (!open && c.fly.state === 'glide') { open = t; for (const name of off) { c.dmg.hull = c.dmg.hullMax; knock(sim, c, name); } }
+    if (!open && c.fly.state === 'glide') { open = t; for (const name of off) { c.dmg.hull = c.dmg.hullMax; knock(sim, c, name); } whole = off.length > 0; }
+    if (whole &&= c.arms.now.length > 0) continue; // (what it began as it opened, still whole, is none of this fight's)
     for (const e of evs) if (e.type === 'sheath' || e.type === 'lampBurn') seen.push({ ...e, t });
     each({ sim, c, evs, t });
   }
@@ -227,7 +228,7 @@ test('it begins nothing that it has not the time to end before it glides no more
 
 test('a mark whose way ahead is past its gun is thrown a row with less lead, not none', () => {
   const rows = [];
-  fight({ seed: 3, s: 25, off: ['prow', 'gun 1', 'gun 3', ...STEEL], each({ sim, c, evs }) {
+  fight({ seed: 3, s: 60, off: ['prow', 'gun 1', 'gun 3', ...STEEL], each({ sim, c, evs }) {
     holds(c, sim.player, V(Math.sin(0.3), 0, -Math.cos(0.3)).multiplyScalar(300), V(150, 0, 0));
     for (const e of evs) if (e.what === 'thorns') rows.push(e.thrown);
   } });
@@ -248,7 +249,7 @@ test('the whole of a row is clear of it from its first light until it is thrown,
   let laid = 0, held = 0;
   const thrown = [];
   const at = V(), out = V();
-  for (const [seed, round] of [[3, 0.4], [4, 1.9], [5, 3.5], [6, 5]]) fight({ seed, s: 45, off: ['gun 2', 'gun 4'], each({ sim, c, evs }) {
+  for (const [seed, round] of [[3, 0.4], [4, 1.9], [5, 3.5], [6, 5]]) fight({ seed, s: 90, off: ['gun 2', 'gun 4'], each({ sim, c, evs }) {
     const { row, pose } = c.arms;
     for (const e of evs) if (e.what === 'thorns') thrown.push(e.thrown);
     if (row.fill > 0 && !evs.some((e) => e.what === 'thorns')) {
@@ -647,7 +648,7 @@ function greats(o) {
   return got;
 }
 test('the great shot: a lane laid nine tenths of a second, then one slug down it, that hits whoever flies on straight and nobody who left the lane', () => {
-  const sum = (extra) => [21, 22, 23].map((seed) => greats({ seed, s: 80, extra, off: ['prow'] })).reduce((a, b) => ({ slugs: a.slugs + b.slugs, harm: a.harm + b.harm, crossed: a.crossed + b.crossed, early: a.early + b.early, wide: Math.max(a.wide, b.wide) }));
+  const sum = (extra) => [21, 22, 23].map((seed) => greats({ seed, s: 180, extra, off: ['prow'] })).reduce((a, b) => ({ slugs: a.slugs + b.slugs, harm: a.harm + b.harm, crossed: a.crossed + b.crossed, early: a.early + b.early, wide: Math.max(a.wide, b.wide) }));
   const straight = sum({}), turns = sum(TURNS);
   assert.ok(straight.slugs >= 4 && turns.slugs >= 4, JSON.stringify([straight, turns]));
   assert.equal(straight.crossed + turns.crossed + straight.early + turns.early, 0);
@@ -687,7 +688,7 @@ function spares(what, off) {
         if (who) ship ??= who === 'capital' ? sim.capitals[0] : landed(sim.spawnEnemy('dart', c.flight.position.clone().add(V(0, 900, 0)), new Quaternion(), 1, { side: 'compact' }));
         for (const e of evs) if (e.type === 'sheath' && e.what === 'strikes' && e.attack === what && e.id === c.id) got.lines++;
         const l = sim.lines.find((k) => k.ship.mount?.host === c && k.phase !== 'follow' && k.spec.shot !== 'laneshell');
-        if (l) on = { from: l.from.clone(), dir: l.dir.clone(), t };
+        if (l && !(l.spec.speed && l.phase === 'burn')) on = { from: l.from.clone(), dir: l.dir.clone(), t }; // (a slug goes down its lane as that lay then: the ship's kick is after it)
         else if (on && t - on.t > 1) on = null;
         const struck = (who) => (l?.struck.has(who.id) || evs.some((e) => e.type === 'hit' && e.shot === 'slug' && e.targetId === who.id) ? 1 : 0);
         got.you += struck(sim.player);
@@ -779,7 +780,7 @@ test('a rock between stops the great shot and the volley\'s shells', () => {
   for (const [kind, o] of [['slug', { off: ['prow', 'gun 1', 'gun 3', 'gun 5', 'gun 6'] }], ['laneshell', VOLLEYS]]) {
     const hits = [false, true].map((rocked) => {
       let n = 0;
-      for (const seed of [21, 31]) fight({ seed, s: 60, ...o, hurt: true, each({ sim, c, evs }) {
+      for (const seed of [21, 31]) fight({ seed, s: 120, ...o, hurt: true, each({ sim, c, evs }) {
         for (const e of evs) if (e.shot === kind && e.targetId === sim.player.id) n++;
         mends(sim);
         if (!rocked) return;
@@ -1057,7 +1058,7 @@ const SIDE = (by) => (sim) => V(by, 0, 0).applyQuaternion(sim.player.flight.quat
 test('the charge\'s beams: whoever flies on is hit, and again every so often while in them; whoever breaks aside once as its line is seen hardly ever', () => {
   const run = (extra, seeds = 6) => Array.from({ length: seeds }, (_, i) => i + 1).flatMap((seed) => charges({ seed, extra: extra(), s: 160 })).filter((k) => k.lights !== null), hit = (all) => all.filter((k) => k.hits.length).length;
   const stay = run(() => ({ throttle: 1 })), aside = [-1, 1].flatMap((by) => run(() => breaks(SIDE(by)), 18)), again = [];
-  for (const k of [1, 2, 3].flatMap((seed) => charges({ seed, wing: 3, extra: { throttle: 1 }, s: 160, each({ sim, c }) { // (one it is not at, held half way down a beam: from one it is at it soon bears off, and its beams are over)
+  for (const k of [1, 2, 3, 4, 5].flatMap((seed) => charges({ seed, wing: 3, extra: { throttle: 1 }, s: 160, each({ sim, c }) { // (one it is not at, held half way down a beam: from one it is at it soon bears off, and its beams are over)
     const l = sim.lines.find((q) => q.phase === 'burn' && q.ship.mount?.host === c && PEAKS.some((p) => p.name === q.ship.of)), w = sim.wing.find((q) => q.alive && q !== c.mark);
     if (l && w) w.flight.position.copy(l.from).addScaledVector(l.dir, 180);
   } }))) {
@@ -1215,7 +1216,7 @@ test('gone round close under two fifths of its hull, whatever is shot off it, it
 
 /** Its rounds of the lamps, the volley and the thorns at once, each with whether anything of them `hit` you. */
 function threes(o) {
-  return [1, 2, 3, 4].flatMap((seed) => {
+  return [1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) => {
     const hits = new Map();
     return rounds({ seed, left: 0.3, s: 160, hurt: true, ...o, each(x) {
       const { sim, c, evs } = x;

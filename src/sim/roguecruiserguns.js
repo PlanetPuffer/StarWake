@@ -103,7 +103,7 @@ export function attacks(io) {
     lightning: {
       tell: BOLT.parts + BOLT.follow + BOLT.hold, lasts: FLASH, shuts: [], when: glides,
       can: (c) => !c.gone.has('prow'),
-      at: (c, mark, _, __, lies) => io.nose(c, mark.flight.position) && io.nose(c, lies ? io.besides(c, mark.flight, io.led(c, mark, THREAD)) : io.led(c, mark, BOLT)) && io.finds(c, mark),
+      at: (c, mark, _, __, lies) => io.nose(c, mark.flight.position) && io.nose(c, lies ? io.besides(c, mark.flight, io.led(c, -1, mark, THREAD)) : io.led(c, -1, mark, BOLT)) && io.finds(c, mark),
       begin(c, a) { a.t = BOLT.parts; io.aims(c, -1, a.mark.flight.position); },
       step(c, a, dt) {
         if (a.t > 0) {
@@ -218,10 +218,10 @@ export function createRogueGuns(world) {
     /** How many of them are. */
     left(c, list) { let n = 0; for (let k = 0; k < list.length; k++) if (!c.gone.has(GUNS[list[k]].name)) n++; return n; },
     /** Where `mark` will be when a line of `spec` at it lies still and burns; whether gun `i`, at nothing else, can fire there and at where it is; whether it, or the nose, can fire at `at`. */
-    led: (c, mark, spec) => _led.copy(mark.flight.position).addScaledVector(mark.flight.velocity, spec.follow + spec.hold + io.comes(c, mark, spec)),
-    reaches: (c, i, mark, spec) => !c.arms.guns[i].on && io.clear(c, i, mark.flight.position) && io.clear(c, i, io.led(c, mark, spec)),
-    /** How long what goes down a line of `spec` takes to `mark` once it is fired: no time, but for a slug. */
-    comes: (c, mark, spec) => (spec.speed ? mark.flight.position.distanceTo(c.flight.position) / spec.speed : 0),
+    led: (c, i, mark, spec) => _led.copy(mark.flight.position).addScaledVector(mark.flight.velocity, spec.follow + spec.hold + io.comes(c, i, mark, spec)),
+    reaches: (c, i, mark, spec) => !c.arms.guns[i].on && io.clear(c, i, mark.flight.position) && io.clear(c, i, io.led(c, i, mark, spec)),
+    /** How long what goes down a line of `spec` takes from gun `i` to `mark` once it is fired: no time, but for a slug. */
+    comes: (c, i, mark, spec) => (spec.speed ? mark.flight.position.distanceTo(io.muzzle(c, i, mark.flight.position, _from)) / spec.speed : 0),
     clear: (c, i, at) => clear(i, inHers(c, at, _to), c.arms.pose),
     nose: (c, at) => noseClear(inHers(c, at, _to), c.arms.pose),
     /** The same of gun `i` or of the nose (-1). */
@@ -368,7 +368,7 @@ export function createRogueGuns(world) {
       const shifts = alone ? SHIFTS.alone : SHIFTS.two, one = may(1), three = may(3);
       for (let n = 0; n < shifts.length; n++) {
         const s = shifts[n], on = s > 0 ? 2 : 3; // (the lane that then lies on where it will be, and so when)
-        _side.copy(p).addScaledVector(v, VOLLEY[on].hold + io.comes(c, mark, VOLLEY[on]));
+        _side.copy(p).addScaledVector(v, VOLLEY[on].hold + io.comes(c, LANES[on].gun, mark, VOLLEY[on]));
         io.across(c, _side, _led);
         let clear = 0, free = true;
         for (let k = 0; k < LANES.length && free; k++) {
@@ -444,7 +444,7 @@ export function createRogueGuns(world) {
         ship: c.parts.find((p) => p.of === (bolt ? 'prow' : GUNS[i].name)), spec, pins: !thread,
         muzzle: (out) => (bolt ? inWorld(c, noseAt(c.fly.act, out)) : io.muzzle(c, i, fixed ?? gun.to, out, m)),
         lead: fixed ? (t, out) => out.copy(fixed) : (t, out) => {
-          out.copy(f.position).addScaledVector(f.velocity, t + io.comes(c, a.mark, spec));
+          out.copy(f.position).addScaledVector(f.velocity, t + io.comes(c, i, a.mark, spec));
           if (thread) a.strays = !io.sure(c, i, io.besides(c, f, out));
           return out.copy(io.aims(c, i, out, thread ? 0 : t));
         },
