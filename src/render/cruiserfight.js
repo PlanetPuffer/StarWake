@@ -13,6 +13,7 @@ import { SHOOTS_DOWN, SPIT } from '../sim/roguecruiserguns.js';
 import { CAPITAL_ARRIVAL } from '../sim/capital.js';
 import { recoil } from './actors.js';
 import { LEAVE_TIME, capitalSlide } from './capital.js';
+import { createRogueLight } from './roguecruiserlight.js';
 import { createLines, shotLine } from './lines.js';
 
 const RUN_BACK = 1.6;            // its great barrel runs home this long after a shot (seconds)
@@ -36,6 +37,7 @@ const ROGUE = { burns: 6, surge: 0.8, aims: 2.5, turns: 0.3, idles: 0.62, kicks:
  */
 const FIRES = Object.freeze({ aims: 10, turns: 2.6, follow: 0.45, hold: 0.8, burn: 1.25, cools: 3.5, spits: 0.25, sparks: 8 });
 /** The lamps' burning light, in their old navy's blue: dim enough that its haze stays by the beam, which is no wider than its bore. It runs past you and your eye, so that end thins away. */
+const GUN_NAMES = GUNS.map((g) => g.name);
 const LAMPLIGHT = Object.freeze({ aim: new THREE.Color(0.2, 0.62, 1.5), glow: new THREE.Color(0.08, 0.34, 0.95), core: new THREE.Color(0.7, 1.05, 1.4), near: 60 });
 const LAMP_LINES = 8;            // of those drawn at once, two to each that burns
 
@@ -56,8 +58,8 @@ export function slideIn(d, object, alpha, effects) {
   }
 }
 
-/** `sim`'s cruisers under `root`, stood through `cruisers` (cruiser.js createCruisers), which draws them. `lit` counts the beams drawn. */
-export function createCruiserFight(sim, root, effects, cruisers) {
+/** `sim`'s cruisers under `root`, stood through `cruisers` (cruiser.js createCruisers), which draws them; `poseOf(ship)`, how any other ship is drawn (actors.js). `lit` counts the beams drawn. */
+export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
   const drawn = new Map(); // by id: the sim's `c`, its `ship`, and what moves it
   const burns = Array.from({ length: MOST }, () => ({ from: new THREE.Vector3(), to: new THREE.Vector3(), left: 0 }));
   const material = new THREE.MeshBasicMaterial({ color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
@@ -67,11 +69,12 @@ export function createCruiserFight(sim, root, effects, cruisers) {
   beams.count = 0;
   beams.frustumCulled = false;
   root.add(beams);
-  let lamplight = null; // the rogues' lamps' lines, made with the first of their cruisers
+  let lamplight = null, lightning = null; // the rogues' lamps' lines and their point's lightning, made with the first of their cruisers
 
   function add(c) {
     if (c.rogue) {
       lamplight ??= createLines(root, LAMP_LINES);
+      lightning ??= createRogueLight(root, { poseOf });
       drawn.set(c.id, { c, ship: cruisers.add(drawnAs(c.plan), c.flight), prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: 0, prevAct: c.fly.act, prevLean: c.fly.lean, fired: GUNS.map(() => -Infinity), spits: GUNS.map(() => -Infinity), left: null });
       return;
     }
@@ -162,7 +165,7 @@ export function createCruiserFight(sim, root, effects, cruisers) {
     for (const { c, ship } of drawn.values()) {
       if (!c.rogue || !c.alive) continue;
       for (let i = 0; i < c.arms.lines.length; i++) {
-        const shot = c.arms.lines[i], gun = GUNS.findIndex((g) => g.name === shot.ship.of);
+        const shot = c.arms.lines[i], gun = GUN_NAMES.indexOf(shot.ship.of);
         if (gun >= 0) shotLine(lamplight, shot, sim.time, LAMPLIGHT, muzzleOf(ship, gun, _at));
       }
     }
@@ -283,9 +286,13 @@ export function createCruiserFight(sim, root, effects, cruisers) {
       }
       light(dt, eye);
       burningLight();
+      lightning?.sync(sim, drawn);
     },
+    /** For `camera`, on a screen `heightPx` high, once it stands. */
+    draw(camera, heightPx) { lightning?.draw(camera, heightPx); },
     dispose() {
       lamplight?.dispose();
+      lightning?.dispose();
       root.remove(beams);
       beams.geometry.dispose();
       beams.dispose();
