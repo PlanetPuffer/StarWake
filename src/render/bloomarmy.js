@@ -342,7 +342,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
       for (const mesh of [fires, rings]) for (let i = 0; i < PODS; i++) mesh.setMatrixAt(i, FLAT);
       for (const k of fight.landings) drawPod(k, k.n % PODS, dt, time);
       near.length = 0;
-      for (const { bells: list } of fight.packs) for (const b of list) if (b.bulwark) shields.draw(b, dt, time, eye); else drawBell(b, dt, time, eye);
+      for (const { bells: list } of fight.packs) for (const b of list) if (b.bulwark) shields.draw(b, dt, time, eye); else if (!b.digger) drawBell(b, dt, time, eye); // (a digger is not drawn yet)
       near.sort((a, b) => a.sort - b.sort);
       near.forEach((st, i) => { st.whole = i < SEEN.whole && st.sort < SEEN.near * SEEN.near; stand(st, time); });
       for (const h of herds) h.end();

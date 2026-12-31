@@ -1,0 +1,415 @@
+// The Bloom's digger on the ground of your base (the design of its attack on Cairn, section 6, and its "Built" note): a ring of
+// five lapped blades round a hot heart, in the place of three soldiers of a pod. It is one wheel, and goes nowhere but by
+// rolling on its rim. Out of its pod it rolls along its pack's lane, tips blades first and cuts itself under; the ground
+// breaks over it in a line, each break where it was made for good; it comes up inside the wall, rolls to what is nearest of
+// the base's and drills that. Down there no gun hurts it, but what bursts over it or hits as hard throws it out, and out it
+// stays: it rolls to the wall, slowly, and drills that from outside. packs.js steps it. Pure of drawing: what it looks like
+// is `phase`, `t` (s into that), `roll`, `yaw`, `tip`, `face`, `spin` and `breaks` of each (see `of`), and the `digger` events.
+import { Vector3 } from 'three';
+import { offWall } from '../gen/baseplan.js';
+import { openAt } from './basevehicles.js';
+import { shipGap, shipHit } from './boss.js';
+import { hypot2, hypot3 } from './hypot.js';
+
+/** So many of a pod's soldiers stay behind for one (baseattack.js podsFor); and no more of them than that are there at once. */
+export const DIGGER_COMES = Object.freeze({ for: 3, most: 2 });
+export const DIGGER = Object.freeze({
+  radius: 4.76,   // units: from its middle to its blades' tips, as docs/mockups/bloom-army draws it
+  half: 3.4,      // …and what it is held to where it goes among what stands: as wide as a soldier
+  speed: 9,       // units a second, rolling: as fast as its pack
+  slow: 6,        // …and once it has been thrown out, for good
+  down: 9,        // …and under the ground
+  ahead: 14,      // units before its pack it comes down out of the pod
+  deep: 5.8,      // units: how far under the ground its middle is, all of it out of sight
+  bites: 0.5,     // s between two bites
+  harm: 4.9,      // hull a second it drills off a thing: what three soldiers shoot off it (packs.js BELL_FIRE)
+  close: 2.2,     // units from its middle to the face it drills, laid flat on that
+  leaps: 7,       // units: how high it is thrown over the ground
+  shaken: 14,     // units: how near its place a missile without a blast of its own must strike the ground over it to reach it (world.js)
+});
+/** s each phase takes; those not named here last as long as the way does. */
+export const DIGGER_TIME = Object.freeze({ climbs: 1.1, rolls: 4.2, tips: 0.8, cuts: 1.4, rises: 1.3, thrown: 1, stands: 1.4, sets: 0.9 });
+/** Units between two breaks of the ground over it, and how many of them are kept at most: more than a lane is long. */
+export const BREAKS = Object.freeze({ apart: 5, most: 160 });
+
+const TURNS = 2.6, LEADS = 7;    // radians a second it turns on its way; units ahead on it that it steers for
+const TOUCH = 0.3;               // units of air between its rim and what it has rolled up to
+const LOOK = 0.7;                // s between two looks round for what to drill, with nothing found
+const ROOM = 5, WALL_HALF = 5;   // units it comes up clear of any other's middle beside its own radius; half the wall's thickness
+const AWAY = 170, STEP = 1.5;    // units: from how far off its middle it looks for a face (the town is 138 round); how finely it tries the way to one
+const FIRST = ['building', 'gun', 'garage'], DRIVES = new Set(['rocketcarrier', 'repairrig']); // (it does not run after what drives off)
+const UP = new Vector3(0, 1, 0), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _way = new Vector3(), _q = { x: 0, z: 0 }, _to = { x: 0, z: 0 };
+const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), smooth = (k) => k * k * (3 - 2 * k);
+
+/** Which pod of a wave of `n` bears one, on `draw`: any but the `taken`th, which bears a bulwark (-1: none does); -1: no pod is left for one. */
+export function diggerOf(draw, n = 1, taken = -1) {
+  const free = n - Number(taken >= 0);
+  if (free < 1) return -1;
+  const i = draw.int(0, free - 1);
+  return taken >= 0 && i >= taken ? i + 1 : i;
+}
+
+/**
+ * The diggers of `packs` (packs.js). `list`: all of theirs that live on the ground, each `{ ship, room, digger? }`; `lane(lane, far, i)`: the place so far along it; `whole(pack)`, `ways` as packs.js has them;
+ * `hits(ship, on, harm, way)`: what a bite does; `rng`: their own stream.
+ */
+export function createDiggers({ sim, emit, hits }, { ground, list, lane: along, whole, ways, rng }) {
+  const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage), R = DIGGER.radius;
+  const tells = (b, what, more) => emit({ type: 'digger', what, id: b.ship.id, pos: b.ship.flight.position.clone(), yaw: b.yaw, ...more });
+  const isOpen = (x, z, half = DIGGER.half) => openAt(x, z, half, garage);
+
+  /** What the rest of the fight sees of it in `phase`: in the ground at all (`digs`), what is heavy throws it out; right under it (`under`), nobody finds it and nothing else hurts it. */
+  function lies({ ship }, phase) {
+    ship.hidden = ship.under = phase === 'under';
+    ship.digs = ship.under || phase === 'cuts' || phase === 'rises';
+  }
+  function to(b, phase, what = phase, more) {
+    b.phase = phase;
+    b.t = 0;
+    lies(b, phase);
+    if (what) tells(b, what, more);
+  }
+
+  /** Whether nobody stands within its reach of (x, z): theirs, yours, or what drives and lies on your ground. */
+  function clearOf(b, x, z) {
+    const off = (e, reach) => !e.alive || hypot2(e.flight.position.x - x, e.flight.position.z - z) > R + reach || Math.abs(e.flight.position.y - high(x, z)) > 30;
+    for (const o of list) if (o !== b && !o.ship.under && !off(o.ship, o.digger ? R + 1 : o.ship.radius + 1)) return false;
+    for (const { e, kind } of ground.marks) if (kind === 'car' && !off(e, e.radius + 1)) return false;
+    if (!off(sim.player, sim.player.radius + 1)) return false;
+    for (const e of sim.wing) if (!off(e, e.radius + 1)) return false;
+    return true;
+  }
+  /** The place on its lane nearest `far`, no nearer the start than `least` nor past `most`, where it can come up: open ground, off the wall, nobody on it. */
+  function upAt(b, far, least, most) {
+    const { lane } = b.pack;
+    let open = far;
+    for (let d = 0; d <= most - least; d += 3) for (let s = 1; s >= -1; s -= 2) {
+      const at = far + s * d;
+      if (at < least || at > most) continue;
+      const { x, z } = along(lane, at, 0);
+      if (offWall(x, z) < WALL_HALF + R || !isOpen(x, z)) continue;
+      if (clearOf(b, x, z)) return at;
+      if (open === far) open = at;
+    }
+    return open;
+  }
+
+  // ---------- what it drills ----------
+
+  /** Whether a ring that stands at (x, z) keeps off all that stands but `on`. */
+  function offAll(on, x, z, room) {
+    _c.set(x, high(x, z) + R, z);
+    for (const s of sim.standing) if (s !== on && s.alive && shipGap(s, _c, 1) < room) return false;
+    for (const { e, kind } of ground.marks) if (kind === 'gun' && e !== on && e.alive && shipGap(e, _c, 1) < room) return false;
+    return true;
+  }
+  /** Where it would drill `on`, come at along (dx, dz) from open ground there: `{ x, z, dx, dz, back }`, its middle with its rim at the face, and how far back it starts straight for it; null: there is no way. */
+  function doorAt(on, dx, dz) {
+    const { x, z } = on.flight.position, y = Math.max(high(x, z), high(x - dx * 12, z - dz * 12)) + R;
+    _a.set(x - dx * AWAY, y, z - dz * AWAY);
+    _b.set(x, y, z);
+    const t = shipHit(on, _a, _b, 0, 1);
+    if (t === null || t <= 0) return null;
+    let off = AWAY * (1 - t) + R + TOUCH;
+    const gap = () => { const px = x - dx * off, pz = z - dz * off; return shipGap(on, _c.set(px, high(px, pz) + R, pz), 1); };
+    for (let n = 0; n < 8 && gap() < R; n++) off += 0.75; // (a face that lies aslant is nearer beside it)
+    const cx = x - dx * off, cz = z - dz * off;
+    for (let back = 0; back < 32; back += STEP) {
+      const px = cx - dx * back, pz = cz - dz * back;
+      if (offWall(px, pz) < WALL_HALF + DIGGER.half || !offAll(on, px, pz, 3)) return null;
+      if (isOpen(px, pz)) return { x: cx, z: cz, dx, dz, back };
+    }
+    return null;
+  }
+  const taken = (b, d) => list.some((o) => o !== b && o.digger && o.door && !o.ship.under && hypot2(o.door.x - d.x, o.door.z - d.z) < 2 * R + 1);
+  /** The best way at `on` from (x, z): of eight round it the nearest it can go. */
+  function doorOf(b, on, x, z) {
+    const { x: ox, z: oz } = on.flight.position, first = Math.atan2(oz - z, ox - x);
+    for (let n = 0; n < 8; n++) {
+      const a = first + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (Math.PI / 4), d = doorAt(on, Math.cos(a), Math.sin(a));
+      if (d && !taken(b, d)) return d;
+    }
+    return null;
+  }
+  /** What it goes for from (x, z), and by which door, into `b`: the nearest of the base's inside the wall, its tower once there is no other. */
+  function picks(b, x, z) {
+    b.on = b.door = null;
+    if (b.out && whole(b.pack) && !b.inside) {
+      b.door = doorBefore(b, b.pack.section);
+      if (b.door) b.on = b.pack.section;
+      return;
+    }
+    const all = [];
+    let tower = null;
+    for (const { e, kind } of ground.marks) {
+      if (kind === 'tower') tower = e;
+      if (!e.alive || !(FIRST.includes(kind) || kind === 'tower') || DRIVES.has(e.role)) continue;
+      const p = e.flight.position;
+      if (offWall(p.x, p.z) >= WALL_HALF + R) all.push({ e, d: hypot2(p.x - x, p.z - z) + (kind === 'tower' ? 1e4 : 0) }); // (a gun on the wall goes with its section)
+    }
+    all.sort((p, q) => p.d - q.d);
+    for (const { e } of all) if ((b.door = doorOf(b, e, x, z))) { b.on = e; b.tower = e === tower; return; }
+  }
+  /** Where its lane meets the section of wall in its way, from outside. */
+  function doorBefore(b, on) {
+    const { lane } = b.pack, end = lane.went[lane.breach];
+    for (let far = Math.max(0, end - 40); far < end; far += 0.5) {
+      const { x, z, nx, nz } = along(lane, far, 0);
+      if (shipGap(on, _c.set(x, high(x, z) + R, z), 1) <= R + TOUCH) return { x, z, dx: nz, dz: -nx, back: 8 };
+    }
+    return null;
+  }
+
+  // ---------- how it goes ----------
+
+  /** It stands with its rim on the ground at (x, z), or `sink` lower; what it rolled there is by how far it came. */
+  function stands(b, x, z, dt, rolls = true) {
+    const { position: p, velocity: v } = b.ship.flight, y = high(x, z) + R - b.sink;
+    if (rolls) b.roll += hypot3(x - p.x, y - p.y, z - p.z) / R;
+    v.set((x - p.x) / dt, (y - p.y) / dt, (z - p.z) / dt);
+    p.set(x, y, z);
+  }
+  /** Whether one of theirs before it will not make way: another digger, the elder of the two; a bulwark, on the way to where it goes under (later it goes round those). */
+  function held(b) {
+    const p = b.ship.flight.position, sx = -Math.sin(b.yaw), sz = -Math.cos(b.yaw);
+    for (const o of list) {
+      if (o === b || !((o.bulwark && b.phase === 'rolls') || (o.digger && !o.ship.under)) || !o.ship.alive) continue;
+      const q = o.ship.flight.position, dx = q.x - p.x, dz = q.z - p.z, far = hypot2(dx, dz);
+      if (far < 2 * R + 1 + (o.bulwark ? 5 : 0) && dx * sx + dz * sz > far * 0.5 && (o.bulwark || o.ship.id < b.ship.id)) return true;
+    }
+    return false;
+  }
+  /** It rolls for (x, z), at most `pace` a second, turning as it goes: by the way it points, never to a side. True once it is there. */
+  function rollsTo(b, x, z, pace, dt, round = true) {
+    const { ship } = b, p = ship.flight.position;
+    let left = hypot2(x - p.x, z - p.z);
+    if (ship.stun > 0 || held(b)) { stands(b, p.x, p.z, dt); return false; }
+    _to.x = x; _to.z = z;
+    if (round) { left = ways.next(b.pack, b.path, p, _to, sim.time, _q); x = _q.x; z = _q.z; }
+    const far = hypot2(x - p.x, z - p.z);
+    if (left < 0.4 || far < 0.05) return true;
+    const by = wrap(Math.atan2(p.x - x, p.z - z) - b.yaw);
+    b.yaw = wrap(b.yaw + Math.sign(by) * Math.min(Math.abs(by), TURNS * dt));
+    const go = Math.min(far, left, pace * Math.max(0, Math.cos(by)) ** 2 * dt), nx = p.x - Math.sin(b.yaw) * go, nz = p.z - Math.cos(b.yaw) * go;
+    const may = !round || isOpen(nx, nz) || !isOpen(p.x, p.z);
+    stands(b, may ? nx : p.x, may ? nz : p.z, dt);
+    return false;
+  }
+  /** …along its lane, to `far` along it: it steers for a place a little ahead of where it has got to there. */
+  function rollsOn(b, far, pace, dt) {
+    const p = b.ship.flight.position, at = along(b.pack.lane, b.far, b.i), off = hypot2(at.x - p.x, at.z - p.z);
+    b.i = at.i;
+    if (b.far >= far && off < 1) return true;
+    const { x, z } = along(b.pack.lane, Math.min(far, b.far + LEADS), b.i);
+    rollsTo(b, x, z, pace, dt);
+    if (off < LEADS) b.far = Math.min(far, b.far + pace * dt);
+    return false;
+  }
+
+  /** The ground breaks over it at (x, z): told once, and never moved. */
+  function breaksAt(b, x, z) {
+    if (b.broken >= BREAKS.most || offWall(x, z) < WALL_HALF + 1) return; // (the wall stands over it there)
+    const n = 4 * b.broken++, y = high(x, z);
+    b.breaks[n] = x; b.breaks[n + 1] = y; b.breaks[n + 2] = z; b.breaks[n + 3] = sim.time;
+    emit({ type: 'digger', what: 'breaks', id: b.ship.id, pos: new Vector3(x, y, z), yaw: b.yaw, n: b.broken - 1 });
+  }
+
+  /** Thrown out of the ground, hurt: to the nearest open place on its lane, on the side of the wall it was on, and never under again. */
+  function thrown(b) {
+    const { lane } = b.pack, wall = lane.went[lane.breach], p = b.ship.flight.position;
+    b.out = true;
+    b.ship.thrown = false;
+    b.inside = b.far > wall && (b.phase === 'rises' || offWall(p.x, p.z) >= WALL_HALF + R);
+    const at = b.inside ? upAt(b, b.far, wall, lane.went.at(-1)) : upAt(b, Math.min(b.far, wall - WALL_HALF - R - 4), 0, wall - WALL_HALF - R - 4), { x, z, i } = along(lane, at, 0);
+    b.far = at; b.i = i;
+    b.from.copy(p);
+    b.goal.set(x, high(x, z) + R, z);
+    b.on = b.door = null;
+    to(b, 'thrown', 'out', { to: b.goal.clone(), hull: b.ship.dmg.hull / b.ship.dmg.hullMax });
+  }
+
+  // ---------- its phases, a step of each ----------
+
+  const PHASES = {
+    /** Over the shell's lip and down before its pack. */
+    climbs(b, dt) {
+      const k = Math.min(1, b.t / DIGGER_TIME.climbs), e = smooth(k), { position: p, velocity: v } = b.ship.flight;
+      _a.copy(p);
+      p.lerpVectors(b.from, b.goal, e);
+      p.y += DIGGER.leaps * 4 * k * (1 - k);
+      v.copy(p).sub(_a).divideScalar(dt);
+      if (k === 1) { b.climbs = 0; to(b, 'rolls'); }
+    },
+    rolls(b, dt) {
+      const { lane } = b.pack;
+      if (rollsOn(b, Math.max(b.far, lane.went[lane.breach] - 40), DIGGER.speed, dt)) { const p = b.ship.flight.position; stands(b, p.x, p.z, dt); } // (it goes under well before the wall)
+      if (b.t >= DIGGER_TIME.rolls && b.ship.stun <= 0) to(b, 'tips');
+    },
+    tips(b, dt) {
+      const p = b.ship.flight.position;
+      b.tip = smooth(Math.min(1, b.t / DIGGER_TIME.tips));
+      stands(b, p.x, p.z, dt);
+      if (b.t >= DIGGER_TIME.tips) { to(b, 'cuts'); breaksAt(b, p.x, p.z); }
+    },
+    /** It saws itself down on the spot, turning. */
+    cuts(b, dt) {
+      const p = b.ship.flight.position;
+      b.sink = (R + DIGGER.deep) * smooth(Math.min(1, b.t / DIGGER_TIME.cuts));
+      b.spin += SPINS * dt;
+      stands(b, p.x, p.z, dt, false);
+      if (b.t < DIGGER_TIME.cuts) return;
+      to(b, 'under');
+      b.next = b.far + BREAKS.apart;
+      b.up = -1;
+    },
+    under(b, dt) {
+      const { lane } = b.pack, wall = lane.went[lane.breach], inner = wall + WALL_HALF + R + 2, last = lane.went.at(-1);
+      b.spin += SPINS * dt;
+      const go = DIGGER.down * dt, left = (b.up >= 0 ? b.up : last) - b.far;
+      b.far += Math.sign(left) * Math.min(Math.abs(left), go);
+      const { x, z, i, nx, nz } = along(lane, b.far, b.i);
+      b.i = i;
+      b.yaw = Math.atan2(-nz, nx);
+      stands(b, x, z, dt, false);
+      if (b.far >= b.next) { breaksAt(b, x, z); b.next += BREAKS.apart; }
+      if (b.up < 0 && b.far >= wall - 30) b.up = risesAt(b, inner, last);
+      if (b.up < 0 || Math.abs(b.far - b.up) > 0.01) return;
+      const at = upAt(b, b.far, inner, last);
+      if (Math.abs(at - b.far) > 0.01) { b.up = at; return; } // (somebody has come to stand there)
+      b.inside = true;
+      breaksAt(b, x, z);
+      to(b, 'rises');
+    },
+    rises(b, dt) {
+      const p = b.ship.flight.position, k = smooth(Math.min(1, b.t / DIGGER_TIME.rises));
+      b.sink = (R + DIGGER.deep) * (1 - k);
+      b.tip = 1 - k;
+      b.spin += SPINS * dt;
+      stands(b, p.x, p.z, dt, false);
+      if (b.t >= DIGGER_TIME.rises) { b.sink = b.tip = 0; to(b, 'goes', null); }
+    },
+    thrown(b, dt) {
+      const k = Math.min(1, b.t / DIGGER_TIME.thrown), { position: p, velocity: v } = b.ship.flight;
+      _a.copy(p);
+      p.lerpVectors(b.from, b.goal, k);
+      p.y += DIGGER.leaps * 4 * k * (1 - k);
+      v.copy(p).sub(_a).divideScalar(dt);
+      b.sink = 0;
+      b.tip *= 1 - k;
+      if (k === 1) to(b, 'stands');
+    },
+    /** Shaken, it stands where it fell a while. */
+    stands(b, dt) {
+      const p = b.ship.flight.position;
+      stands(b, p.x, p.z, dt);
+      if (b.t >= DIGGER_TIME.stands && b.ship.stun <= 0) to(b, 'goes', null);
+    },
+    /** On top, for good: to where it can go straight at what it is for, and at that. */
+    goes(b, dt) {
+      const { lane } = b.pack, p = b.ship.flight.position, pace = b.out ? DIGGER.slow : DIGGER.speed;
+      if (b.on && !b.on.alive) b.on = b.door = null;
+      if (b.off) { // (it backs away from where it drilled, to open ground)
+        if (rollsTo(b, b.off.x, b.off.z, pace, dt, false)) b.off = null;
+        return;
+      }
+      if (!b.on) {
+        b.look -= dt;
+        if (b.look > 0) { stands(b, p.x, p.z, dt); return; }
+        b.look = LOOK;
+        picks(b, p.x, p.z);
+        b.straight = false;
+        if (!b.on) { stands(b, p.x, p.z, dt); return; }
+      }
+      const d = b.door, wall = b.on === b.pack.section, before = lane.went[lane.breach] - 30;
+      if (!b.straight) {
+        if (wall && b.far < before) rollsOn(b, before, pace, dt);
+        else if (rollsTo(b, d.x - d.dx * d.back, d.z - d.dz * d.back, pace, dt)) b.straight = true;
+      } else if (rollsTo(b, d.x, d.z, pace, dt, false)) { b.bite = DIGGER.bites; to(b, 'drills', 'drills', { on: b.on.id, at: new Vector3(d.x + d.dx * R, p.y, d.z + d.dz * R) }); }
+    },
+    /** It lays itself flat on the face and turns; each bite is a share of what it does a second. */
+    drills(b, dt) {
+      const d = b.door, on = b.on?.alive ? b.on : null, stun = b.ship.stun > 0;
+      if (!stun) b.face = Math.min(1, Math.max(0, b.face + (on ? dt : -dt) / DIGGER_TIME.sets));
+      const near = (R + TOUCH - DIGGER.close) * smooth(b.face), was = b.yaw;
+      b.yaw = wrap(was + wrap(Math.atan2(-d.dx, -d.dz) - was) * Math.min(1, 6 * dt));
+      stands(b, d.x + d.dx * near, d.z + d.dz * near, dt, false);
+      if (!on) {
+        if (b.face > 0) return;
+        b.off = d.back > 0 ? { x: d.x - d.dx * d.back, z: d.z - d.dz * d.back } : null;
+        b.on = b.door = null;
+        b.look = 0;
+        to(b, 'goes', null);
+        return;
+      }
+      if (stun || b.face < 1) return;
+      b.spin += SPINS * dt;
+      if (b.tower) ground.reached(b.ship);
+      b.bite -= dt;
+      if (b.bite > 0) return;
+      b.bite += DIGGER.bites;
+      hits(b.ship, on, DIGGER.harm * DIGGER.bites, _way.set(d.dx, 0, d.dz));
+    },
+  };
+  /** Where on its lane, inside the wall, it comes up: by what it will drill. */
+  function risesAt(b, inner, last) {
+    const { lane } = b.pack, { x, z } = along(lane, inner, 0);
+    picks(b, x, z);
+    if (!b.on) return inner;
+    let best = inner, least = Infinity;
+    const dx = b.door.x - b.door.dx * b.door.back, dz = b.door.z - b.door.dz * b.door.back;
+    for (let far = inner; far <= last; far += 3) { const q = along(lane, far, 0), d = hypot2(q.x - dx, q.z - dz); if (d < least) [best, least] = [far, d]; }
+    return upAt(b, best, inner, last);
+  }
+
+  return {
+    /** What `packs.js` adds of a digger to one of its own, come out of a shell at `from`, `far` along its pack's lane (by point `i`), for `counts` soldiers. */
+    of(pack, far, i, from, counts) {
+      const { x, z, i: at, nx, nz } = along(pack.lane, far, i);
+      return {
+        digger: true, counts, room: 2, far, i: at, phase: 'climbs', t: 0, from: from.clone(), goal: new Vector3(x, high(x, z) + R, z),
+        yaw: Math.atan2(-nz, nx) + rng.range(-0.5, 0.5), // its heading: the plane of its wheel, and the way it rolls
+        roll: 0,   // radians it has rolled on its rim
+        spin: 0,   // …and turned as it cuts or drills
+        tip: 0,    // 0 on its rim, 1 blades first into the ground
+        face: 0,   // 0 its rim toward what it drills, 1 flat on that
+        sink: 0,   // units its rim is under the ground
+        breaks: new Float64Array(4 * BREAKS.most), broken: 0, // the breaks of the ground over it, the first `broken`: x, y, z and when, each
+        out: false, inside: false, on: null, tower: false, door: null, straight: false, off: null, look: 0, bite: 0, up: -1, next: 0,
+      };
+    },
+    step(b, dt) {
+      b.t += dt;
+      if (b.ship.thrown) thrown(b);
+      PHASES[b.phase](b, dt);
+      if (b.phase !== 'climbs') b.climbs = 0;
+      b.ship.flight.quaternion.setFromAxisAngle(UP, b.yaw);
+    },
+    /** One is down. */
+    dies(b) { lies(b, 'dies'); tells(b, 'dies', { phase: b.phase }); },
+    /** What of `b` the record of a fight in both places keeps (podsboth.js). */
+    kept: (b) => ({ phase: b.phase, t: b.t, far: b.far, yaw: b.yaw, out: b.out, inside: b.inside, off: b.phase === 'drills' ? { x: b.door.x - b.door.dx * b.door.back, z: b.door.z - b.door.dz * b.door.back } : null }),
+    /** `b` as `from` left it `went` s ago (null: it had just come out), and where it has got to since. */
+    again(b, from, went, stayed) {
+      const { lane } = b.pack, wall = lane.went[lane.breach], inner = wall + WALL_HALF + R + 2, last = lane.went.at(-1), { out = false } = from ?? {};
+      Object.assign(b, { out, inside: from?.inside ?? false, far: from?.far ?? b.far, climbs: 0, yaw: from?.yaw ?? b.yaw });
+      const p = b.ship.flight.position, dives = DIGGER_TIME.rolls + DIGGER_TIME.tips + DIGGER_TIME.cuts;
+      let phase = 'goes', t = 0;
+      if (b.inside) { if (stayed) p.fromArray(stayed); else p.copy(place(b, upAt(b, Math.max(inner, b.far), inner, last))); b.off = from.off; }
+      else if (out) p.copy(place(b, upAt(b, Math.min(b.far + DIGGER.slow * went, Math.max(b.far, wall - 30)), 0, wall - WALL_HALF - R - 4)));
+      else {
+        const was = from?.phase === 'under' ? dives : from?.phase === 'rolls' ? from.t : from?.phase === 'tips' || from?.phase === 'cuts' ? DIGGER_TIME.rolls : 0, all = was + went;
+        b.far = Math.min(last, b.far + DIGGER.down * Math.max(0, all < dives ? Math.min(went, DIGGER_TIME.rolls - was) : went));
+        if (all < DIGGER_TIME.rolls || (all < dives && b.far < wall - 40)) { phase = 'rolls'; t = Math.min(all, DIGGER_TIME.rolls); p.copy(place(b, Math.min(b.far, wall - 40))); }
+        else if (b.far < wall - 30) { phase = 'under'; b.sink = R + DIGGER.deep; b.tip = 1; b.next = b.far; p.copy(place(b, b.far)); p.y -= b.sink; }
+        else { b.inside = true; p.copy(place(b, risesAt(b, inner, last))); b.on = b.door = null; }
+      }
+      b.phase = phase;
+      b.t = t;
+      lies(b, phase);
+      b.ship.flight.velocity.set(0, 0, 0);
+      b.ship.flight.quaternion.setFromAxisAngle(UP, b.yaw);
+    },
+  };
+  function place(b, far) { const { x, z, i } = along(b.pack.lane, far, 0); b.far = far; b.i = i; return _b.set(x, high(x, z) + R, z); }
+}
+const SPINS = 7; // radians a second its blades turn as it cuts

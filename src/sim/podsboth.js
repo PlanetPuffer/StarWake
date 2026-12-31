@@ -8,6 +8,7 @@ import { WAYS } from '../gen/baseplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
 import { SQUAD, podsFor, shuffled } from './baseattack.js';
 import { BULWARK_COMES, bearerOf, outOf } from './bulwark.js';
+import { DIGGER_COMES, diggerOf } from './digger.js';
 import { BELLS_MOST, POD_TIME } from './podtime.js';
 import { LADEN } from './crescent.js';
 import { CHARGE } from './crescentcharge.js';
@@ -24,20 +25,24 @@ export const podWavesAt = (size) => ({ first: 0, lasts: size === 'siege' ? 68 : 
  */
 export const PODS_ALONE = Object.freeze({ marches: 30, takes: 60, together: 4, most: Object.freeze({ assault: 0.46, siege: 0.28 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
 export function podsAlone(both) {
-  const { bulwarks, waves } = podsOf(both), { each } = both.pods, share = SQUAD / each, one = (v) => v.bulwark, leads = (d) => d.at === 'down' && d.bears && (!d.squad || d.squad.some(one));
+  const { bulwarks, diggers, waves } = podsOf(both), { each } = both.pods, share = SQUAD / each, there = (kind, of) => both.drops.filter((d) => d.at === 'down' && d[of] && (!d.squad || d.squad.some((v) => v[kind]))).length;
   return {
     ...PODS_ALONE, lands: POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + POD_TIME.out * each,
-    /** Pod `d` has opened: whether a bulwark came out of it, and for how many of its soldiers, as basepods.js has it. */
-    opened(d) { d.bears = bulwarks && d.i === bearerOf(bearerDraw(both, d.w), waves[d.w]?.length) && both.drops.filter(leads).length < BULWARK_COMES.most ? bulwarks : 0; },
+    /** Pod `d` has opened: whether a bulwark came out of it, or a digger, and for how many of its soldiers, as basepods.js has it. */
+    opened(d) {
+      const n = waves[d.w]?.length, taken = bulwarks ? bearerOf(bearerDraw(both, d.w), n) : -1;
+      d.bears = d.i === taken && there('bulwark', 'bears') < BULWARK_COMES.most ? bulwarks : 0;
+      d.digs = diggers && d.i === diggerOf(diggerDraw(both, d.w), n, taken) && there('digger', 'digs') < DIGGER_COMES.most ? diggers : 0;
+    },
     /** All that came out of `d`, as the record has a squad. */
-    squad: (d) => outOf(each, d.bears).map((v) => ({ ...v, hull: 1, at: null, stands: null, counts: v.counts * share })),
-    /** `n` soldiers of `d`'s are shot, the last out first; a bulwark is as much work as those it came for, and what is left of it does as much less. */
+    squad: (d) => outOf(each, d.bears, d.digs).map((v) => ({ ...v, hull: 1, at: null, stands: null, counts: v.counts * share })),
+    /** `n` soldiers of `d`'s are shot, the last out first; a bulwark, or a digger, is as much work as those it came for, and what is left of it does as much less. */
     shot(d, n) {
       const squad = d.squad.map((v) => ({ ...v }));
       for (; n > 0 && squad.length > 0; n--) {
         const v = squad.at(-1);
         v.counts -= share;
-        if (v.counts < share / 2) squad.pop(); else v.hull = Math.min(v.hull, v.counts / share / d.bears);
+        if (v.counts < share / 2) squad.pop(); else v.hull = Math.min(v.hull, v.counts / share / (d.bears || d.digs));
       }
       d.squad = squad;
     },
@@ -45,6 +50,8 @@ export function podsAlone(both) {
 }
 /** The stream which pod of wave `w` bears a bulwark is drawn on, above and below. */
 export const bearerDraw = ({ seed }, w) => createRng(seed).fork(`pod bulwark ${w}`);
+/** …and which bears a digger. */
+export const diggerDraw = ({ seed }, w) => createRng(seed).fork(`pod digger ${w}`);
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
 const PEAKS = CRESCENT_PLAN.parts.filter(({ kind }) => kind === 'peak').map(({ name }) => name);

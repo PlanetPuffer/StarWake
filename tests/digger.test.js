@@ -1,0 +1,264 @@
+// The Bloom's digger (src/sim/digger.js): out of its pod, under the ground and inside the wall, what throws it out of there, and what it does to what it drills.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { BREAKS, DIGGER, DIGGER_COMES, DIGGER_TIME, diggerOf } from '../src/sim/digger.js';
+import { BELL_FIRE } from '../src/sim/packs.js';
+import { shipGap } from '../src/sim/boss.js';
+import { PADS, offWall } from '../src/gen/baseplan.js';
+import { ITEMS } from '../src/sim/arsenal.js';
+import { createRng } from '../src/core/rng.js';
+import { DT, controls } from './simkit.js';
+import { BASES, baseSim, baseWith, crossed } from './basefightkit.js';
+
+const assault = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
+const all = (sim) => sim.baseFight.packs.flatMap((p) => p.bells), diggersOf = (sim) => all(sim).filter((b) => b.digger);
+const at = (b) => b.ship.flight.position, flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** `sim` flown for `seconds` with nothing of theirs in the air, `each(sim, t, events)` after every step (true: enough); its events. */
+function fly(sim, seconds, each = () => {}) {
+  const told = [];
+  for (let i = 0; i < seconds / DT; i++) {
+    for (const e of sim.enemies) if (!e.ofLanding && !e.grounded && !e.friendly) e.alive = false;
+    sim.step(DT, controls(sim));
+    const now = sim.drainEvents();
+    told.push(...now);
+    if (each(sim, i * DT, now) === true) break;
+  }
+  return told;
+}
+/** …till the first one is in `phase`: that one. */
+function first(sim, phase = 'rolls', seconds = 120) {
+  let b = null;
+  fly(sim, seconds, () => { b = diggersOf(sim).find((s) => s.phase === phase) ?? null; return b !== null; });
+  assert.ok(b, `one gets as far as ${phase}`);
+  return b;
+}
+/** …with nobody else of theirs on the ground. */
+const alone = (sim, b) => { for (const o of all(sim)) if (o !== b) o.ship.alive = false; };
+const said = (told, b, what) => told.filter((e) => e.type === 'digger' && e.id === b.ship.id && (!what || e.what === what));
+const shell = (sim, b, off = 0) => sim.ordnance.spawn({ kind: 'shell', pos: new Vector3(at(b).x + off, sim.terrain.surfaceAt(at(b).x, at(b).z) + 40, at(b).z), vel: new Vector3(0, -80, 0), damage: 45, blast: 36, life: 4, owner: 'player', source: sim.player.id });
+
+test('one pod of a wave has one, in the place of three soldiers, from sector 6, never in a raid nor the pod with a bulwark, and no more than two are there at once', () => {
+  for (const [sector, each, size] of [[8, 6, 'assault'], [6, 4, 'assault'], [8, 6, 'siege']]) {
+    const sim = assault({ sector, size, seed: 2 });
+    let most = 0;
+    fly(sim, 200, () => { most = Math.max(most, diggersOf(sim).filter((b) => b.ship.alive).length); });
+    const packs = sim.baseFight.packs.filter((p) => p.all), with1 = packs.filter((p) => p.digs);
+    assert.ok(with1.length >= 1 && most <= DIGGER_COMES.most, `${with1.length} of ${packs.length} packs, ${most} at once`);
+    for (const p of packs) {
+      assert.equal(p.bells.reduce((n, b) => n + b.counts, 0), each, 'as many as without');
+      if (p.digs) assert.ok(p.bells[0].digger && p.bells[0].counts === DIGGER_COMES.for && p.bells.length === each - DIGGER_COMES.for + 1 && !p.bears, 'it is the first out');
+      else assert.ok(p.bells.every((b) => !b.digger));
+    }
+  }
+  for (const o of [{ sector: 5 }, { size: 'raid', sector: 12 }]) {
+    const sim = assault(o);
+    fly(sim, 60);
+    assert.ok(sim.baseFight.packs.length > 0 && diggersOf(sim).length === 0);
+  }
+  const rng = createRng(4);
+  for (let n = 1; n < 5; n++) for (let taken = -1; taken < n; taken++) for (let i = 0; i < 20; i++) {
+    const k = diggerOf(rng, n, taken);
+    assert.ok(n === 1 && taken === 0 ? k === -1 : k >= 0 && k < n && k !== taken);
+  }
+});
+
+test('it rolls, tips, cuts under, goes under, comes up inside the wall, and drills, each for its time; four seconds and more on top before it is under', () => {
+  const sim = assault({ seed: 1 }), b = first(sim, 'climbs'), told = [];
+  const since = {};
+  let was = '';
+  fly(sim, 70, (_, t) => { if (b.phase !== was) { was = b.phase; since[was] ??= t; } return b.phase === 'drills'; }).forEach((e) => told.push(e));
+  assert.deepEqual(said(told, b).map((e) => e.what).filter((w, i, l) => w !== 'breaks' && w !== l[i - 1]), ['rolls', 'tips', 'cuts', 'under', 'rises', 'drills']);
+  for (const [phase, next] of [['climbs', 'rolls'], ['rolls', 'tips'], ['tips', 'cuts'], ['cuts', 'under'], ['rises', 'goes']]) assert.ok(Math.abs(since[next] - since[phase] - DIGGER_TIME[phase]) < 0.05, `${phase}: ${since[next] - since[phase]}`);
+  assert.ok(since.under - since.rolls >= 4);
+  const [{ pos }] = said(told, b, 'rises'), [down] = said(told, b, 'cuts');
+  assert.ok(offWall(pos.x, pos.z) > 5 + DIGGER.radius && flat(pos, down.pos) > 45);
+  const [{ on, at: face, yaw }] = said(told, b, 'drills');
+  assert.ok(on === b.on.id && Number.isFinite(yaw) && Math.abs(shipGap(b.on, face, 1)) < 1.5, 'it says what it drills, and where on it');
+});
+
+test('it is a wheel: on top it goes by the way it points, and what it has turned is the ground it has come', () => {
+  for (const seed of [1, 4]) {
+    const sim = assault({ seed }), b = first(sim, 'rolls');
+    let p = at(b).clone(), roll = b.roll, came = 0, turned = 0, aside = 0;
+    fly(sim, 60, () => {
+      if (b.phase === 'rolls' || b.phase === 'goes') {
+        const d = at(b).clone().sub(p);
+        came += d.length(); turned += b.roll - roll;
+        aside = Math.max(aside, Math.abs(d.x * Math.cos(b.yaw) - d.z * Math.sin(b.yaw)));
+        assert.ok(b.sink > 0 || Math.abs(at(b).y - DIGGER.radius - sim.terrain.surfaceAt(at(b).x, at(b).z)) < 1e-6, 'its rim is on the ground');
+      }
+      p = at(b).clone(); roll = b.roll;
+      return b.phase === 'drills';
+    });
+    assert.ok(came > 40 && Math.abs(turned - came / DIGGER.radius) < 0.05, `${turned} rad over ${came}`);
+    assert.ok(aside < 0.02, `${aside} to a side in a step`);
+  }
+});
+
+test('the ground breaks over it in a line, each where and when it is told, and none is ever moved', () => {
+  const sim = assault({ seed: 1 }), b = first(sim, 'cuts');
+  let kept = [];
+  const told = said(fly(sim, 60, () => {
+    const now = [...b.breaks.subarray(0, 4 * b.broken)];
+    assert.deepEqual(now.slice(0, kept.length), kept);
+    kept = now;
+    return b.phase === 'drills';
+  }), b, 'breaks');
+  const l = Array.from({ length: b.broken }, (_, i) => new Vector3(...kept.slice(4 * i, 4 * i + 3)));
+  assert.ok(l.length > 8 && l.length < BREAKS.most && told.length >= l.length - 1);
+  for (const { n, pos } of told) assert.ok(l[n].distanceTo(pos) === 0);
+  l.forEach((p, i) => {
+    assert.ok(Math.abs(p.y - sim.terrain.surfaceAt(p.x, p.z)) < 1e-6, 'on the ground');
+    if (i) assert.ok(kept[4 * i + 3] > kept[4 * i - 1] && (flat(p, l[i - 1]) < 2 * BREAKS.apart || offWall((p.x + l[i - 1].x) / 2, (p.z + l[i - 1].z) / 2) < 12), 'a line to be followed, but for the wall');
+  });
+});
+
+test('right under the ground no gun hurts it nor finds it; on its way down and up they do', () => {
+  const sim = assault({ seed: 1 }), b = first(sim, 'cuts');
+  const shoot = () => { const p = at(b), from = new Vector3(p.x, p.y + 30, p.z); sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -400, 0), damage: 20, owner: 'player', source: sim.player.id, life: 1, radius: 0.4 }); };
+  let hull = b.ship.dmg.hull;
+  shoot(); fly(sim, 0.2);
+  assert.ok(b.ship.dmg.hull < hull && b.phase === 'cuts' && !b.ship.hidden);
+  fly(sim, 5, () => b.phase === 'under');
+  hull = b.ship.dmg.hull;
+  for (let i = 0; i < 10; i++) { shoot(); fly(sim, 0.2); assert.ok(b.phase === 'under' && b.ship.hidden); }
+  assert.equal(b.ship.dmg.hull, hull);
+  fly(sim, 40, () => b.phase === 'rises');
+  fly(sim, 0.9);
+  shoot(); fly(sim, 0.2);
+  assert.ok(b.ship.dmg.hull < hull && b.phase === 'rises' && !b.ship.hidden);
+});
+
+test('a missile, your mortar\'s shell or a flak cannon\'s that comes down near its place hurts it and throws it out; one well off does not', () => {
+  const lets = {
+    missile: (sim, b) => sim.ordnance.spawn({ kind: 'missile', pos: new Vector3(at(b).x + 4, at(b).y + 60, at(b).z), vel: new Vector3(0, -120, 0), speed: 130, accel: 60, turnRate: 0, life: 6, damage: 40, owner: 'player', source: sim.player.id }),
+    shell: (sim, b) => shell(sim, b, 10),
+    base: (sim, b) => { const s = shell(sim, b, 10); s.owner = 'player'; s.source = sim.enemies.find((e) => e.friendly)?.id ?? null; },
+    flak: (sim, b) => sim.ordnance.spawn({ kind: 'flak', pos: new Vector3(at(b).x + 8, at(b).y + 50, at(b).z), vel: new Vector3(0, -200, 0), damage: 40, blast: 42, fuse: 15, life: 6, owner: 'player', source: sim.player.id }),
+  };
+  for (const [name, lets1] of Object.entries(lets)) {
+    const sim = assault({ seed: 1 }), b = first(sim, 'under'), hull = b.ship.dmg.hull;
+    fly(sim, 1);
+    lets1(sim, b);
+    const told = fly(sim, 3, () => b.phase === 'stands'), [out] = said(told, b, 'out');
+    assert.ok(out && b.out && b.ship.dmg.hull < hull && !b.ship.hidden, `${name} throws it out`);
+    assert.ok(flat(out.to, at(b)) < 0.5 && Math.abs(at(b).y - DIGGER.radius - sim.terrain.surfaceAt(at(b).x, at(b).z)) < 1e-6, 'it falls where it is told');
+  }
+  const sim = assault({ seed: 1 }), b = first(sim, 'under'), hull = b.ship.dmg.hull;
+  fly(sim, 1);
+  shell(sim, b, 70);
+  fly(sim, 2);
+  assert.ok(b.phase === 'under' && b.ship.dmg.hull === hull);
+});
+
+test('thrown out it stays out: slowly to the wall, drills it from outside, and through where it was once it is down', () => {
+  const sim = assault({ seed: 1 }), b = first(sim, 'under');
+  alone(sim, b);
+  fly(sim, 1);
+  shell(sim, b);
+  let fastest = 0, seen = 0;
+  const told = fly(sim, 60, () => {
+    if (b.out) { assert.ok(b.sink === 0 && !b.ship.hidden && !['tips', 'cuts', 'under', 'rises'].includes(b.phase)); seen += DT; if (b.phase === 'goes') fastest = Math.max(fastest, b.ship.flight.velocity.length()); }
+    return b.phase === 'drills';
+  });
+  const wall = b.on;
+  assert.ok(wall.stand.kind === 'wall' && wall === b.pack.section && said(told, b, 'drills').length === 1 && offWall(at(b).x, at(b).z) > 5);
+  assert.ok(seen > 5 && fastest < DIGGER.slow * 1.3, `${seen} s in sight, ${fastest} at most`);
+  const whole = wall.dmg.hull;
+  fly(sim, 10);
+  assert.ok(wall.dmg.hull < whole && b.phase === 'drills');
+  wall.dmg.hull = 1;
+  fly(sim, 80, () => b.phase === 'drills' && b.on !== wall);
+  assert.ok(!wall.alive && b.on && b.on !== wall && b.phase === 'drills' && b.out, 'it goes on through the gap, on top');
+});
+
+test('from above and from every side a shot does it whole harm, on top and at its work', () => {
+  const sim = assault({ seed: 1 }), b = first(sim, 'drills');
+  for (const [x, y, z] of [[0, 1, 0], [-b.door.dx, 0.4, -b.door.dz], [b.door.dz, 0.4, -b.door.dx], [-b.door.dz, 0.4, b.door.dx]]) {
+    const hull = b.ship.dmg.hull, d = new Vector3(x, y, z).normalize();
+    sim.projectiles.spawn({ pos: at(b).clone().addScaledVector(d, 25), vel: d.clone().multiplyScalar(-400), damage: 20, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: 1, radius: 0.4 });
+    fly(sim, 0.2);
+    assert.ok(hull - b.ship.dmg.hull >= 19, `${hull - b.ship.dmg.hull}`);
+  }
+});
+
+test('each first gun alone breaks it, on top or at its work', () => {
+  for (const phase of ['rolls', 'drills']) for (const gun of ['pulse', 'scatter', 'rail']) {
+    const { damage, rate, pellets = 1 } = { ...ITEMS[gun].base, ...ITEMS[gun].l1 }, sim = assault({ seed: 1 }), b = first(sim, phase);
+    let t = 0;
+    for (; b.ship.alive && t < 60; t += 1 / rate) {
+      if (!b.ship.under) for (let i = 0; i < pellets; i++) sim.projectiles.spawn({ pos: at(b).clone().add(new Vector3(0, 30, 0)), vel: new Vector3(0, -500, 0), damage, owner: 'player', source: sim.player.id, life: 1, radius: 0.4 });
+      fly(sim, 1 / rate);
+    }
+    assert.ok(!b.ship.alive && t > 2 && t < 40, `${gun}, ${phase}: ${t} s`);
+  }
+});
+
+test('it never stands in anything that stands, nor in another, a parked ship or a pad, over sixty seeds, thrown out or not', () => {
+  const pads = PADS.map(([x, z]) => ({ x, z })), did = { drills: 0, out: 0, inside: 0 };
+  for (let seed = 1; seed <= 60; seed++) {
+    const sim = assault({ seed, base: seed % 2 ? BASES.full : BASES.tenth, size: seed % 3 ? 'assault' : 'siege' });
+    let n = 0;
+    fly(sim, 75, (_, t) => {
+      if (n++ % 12) return;
+      for (const b of diggersOf(sim)) {
+        if (!b.ship.alive || b.ship.under || b.climbs > 0 || b.phase === 'thrown') continue;
+        if (seed % 4 === 1 && b.phase === 'rolls') b.ship.dmg.hull = b.ship.dmg.hullMax;
+        const p = at(b), where = `seed ${seed}, ${t.toFixed(1)} s, ${b.phase} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`;
+        for (const s of sim.standing) if (s.alive && s !== b.on) assert.ok(shipGap(s, p, 1) > 1.5, `${where}: in a ${s.stand.kind}`);
+        if (b.on?.alive) assert.ok(shipGap(b.on, p, 1) > 1, `${where}: in what it goes for (${shipGap(b.on, p, 1)})`);
+        for (const e of sim.enemies) if (e.alive && e.friendly && e !== b.on && e.grounded) assert.ok(e.hull ? shipGap(e, p, 1) > 1 : flat(e.flight.position, p) > e.radius, `${where}: in a ${e.role}`);
+        for (const o of diggersOf(sim)) if (o !== b && o.ship.alive && !o.ship.under && o.climbs <= 0 && o.phase !== 'thrown') assert.ok(flat(at(o), p) > 2 * DIGGER.radius - 1.5, `${where}: in another (${flat(at(o), p)})`);
+        if (b.phase === 'rises' || b.phase === 'stands') for (const q of pads) assert.ok(flat(q, p) > DIGGER.radius + 8, `${where}: on a pad`);
+        if (b.phase === 'drills') did.drills++;
+        if (b.out) did.out++;
+        if (b.inside) did.inside++;
+      }
+    });
+  }
+  assert.ok(did.drills > 500 && did.out > 300 && did.inside > 500, JSON.stringify(did));
+});
+
+test('what it does a second is what three soldiers do, and no building that stood whole falls to it within six', () => {
+  const [a, z] = BELL_FIRE.every, three = (3 * BELL_FIRE.damage) / ((a + z) / 2);
+  assert.ok(DIGGER.harm <= three * 1.02 && DIGGER.harm > three * 0.9, `${DIGGER.harm} to ${three}`);
+  const sim = assault({ seed: 1, base: baseWith({}, { free: false }) }), b = first(sim, 'drills');
+  alone(sim, b);
+  const on = b.on;
+  on.dmg.hull = on.dmg.hullMax;
+  const hull = on.dmg.hull;
+  fly(sim, 10 + DIGGER_TIME.sets);
+  const each = (hull - on.dmg.hull) / 10 / sim.difficulty.damage;
+  assert.ok(each > 0, 'it drills');
+  for (const base of [BASES.small, BASES.tenth, BASES.full]) for (const sector of [6, 8]) for (const s of assault({ base, sector }).standing) if (s.stand.kind !== 'wall') assert.ok(s.dmg.hull / (DIGGER.harm * sim.difficulty.damage) > 6, s.stand.kind);
+});
+
+test('the fight is flown the same again from its seed', () => {
+  const run = () => { const sim = assault({ seed: 7, base: BASES.small }); fly(sim, 70); return sim.enemies.filter((e) => e.alive).map((e) => [e.role, ...e.flight.position.toArray(), e.dmg.hull]).concat(diggersOf(sim).map((b) => [b.phase, b.roll, ...b.breaks.subarray(0, 4 * b.broken)])); };
+  assert.deepEqual(run(), run());
+});
+
+test('fought on both grounds, one that was under when you left is where it would have got to; one thrown out is still out', () => {
+  const O = { by: 'bloom', kind: 'both', base: baseWith({}, { free: false }), sector: 8 };
+  for (const phase of ['rolls', 'under', 'drills', 'out']) {
+    let sim = null, b = null;
+    for (let seed = 1; seed < 20 && !b; seed++) {
+      sim = baseSim({ ...O, seed });
+      fly(sim, 200, () => { b = diggersOf(sim).find((s) => s.phase === (phase === 'out' ? 'under' : phase)) ?? null; return b !== null; });
+    }
+    assert.ok(b, `one that ${phase}`);
+    if (phase === 'out') { shell(sim, b); fly(sim, 3, () => b.phase === 'goes'); }
+    const p = at(b).clone(), hull = b.ship.dmg.hull;
+    let there = crossed(sim, O);
+    fly(there, 4);
+    there = crossed(there, O);
+    fly(there, 0.05);
+    const [c] = diggersOf(there).sort((q, r) => flat(at(q), p) - flat(at(r), p));
+    assert.ok(c && c.counts === DIGGER_COMES.for && c.ship.dmg.hull <= hull + 1 && flat(at(c), p) < 75, `${phase}: ${flat(at(c), p)}, ${c.phase}, ${c.ship.dmg.hull} of ${hull}`);
+    assert.equal(c.out, phase === 'out');
+    if (phase === 'drills') assert.ok(c.inside && flat(at(c), p) < 45);
+    fly(there, 50, () => c.phase === 'drills');
+    assert.equal(c.phase, 'drills', phase);
+  }
+});
