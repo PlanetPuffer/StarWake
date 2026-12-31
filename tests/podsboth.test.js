@@ -392,6 +392,19 @@ test('its beams do not strike your satellite as you cross: not in a moment, nor 
   assert.equal(hit, null);
 });
 
+test('no pods are told of for a wave of a ship that has let the last of its pods go while you are above', () => {
+  const sim = begun({ size: 'siege', above: true, base: BASES.full, seed: 2 }), said = [];
+  fly(sim, 200, { each: (s, events) => { // (hurt before its second share is due, so that they all go at once)
+    const f = s.baseFight, c = f.cruiser;
+    for (const k of f.landings) if (k.phase === 'crosses' && k.t > 3) { k.ship.alive = false; f.fell(k.ship); } // (none lands: it goes on, and there is room for the next)
+    for (const e of f.fliers) e.alive = false;
+    if (c?.alive && s.time > 95) c.dmg.hull = 0.4 * c.dmg.hullMax;
+    for (const e of events) if (e.type === 'waveNext') said.push([e.n, f.landings.filter((k) => ['seated', 'lights'].includes(k.phase) && k.ship.alive).length, Boolean(c)]);
+  } });
+  assert.ok(sim.time > 199 && said.length > 0, JSON.stringify(said));
+  assert.ok(said.every(([n, seats, here]) => !here || ![2, 3].includes(n) || seats > 0), JSON.stringify(said));
+});
+
 test('more pods are told of only where some are to come: none for the waves of a ship that is broken, below or above, and below no more sides than it has pods left', () => {
   const heard = (above, ship) => {
     const sim = crossed(begun({ size: 'siege', above: !above, base: BASES.full }), { ...O, size: 'siege', base: BASES.full }, ship), said = [];

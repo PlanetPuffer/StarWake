@@ -14,15 +14,15 @@ import { podDue, podOut, roomBelow, setsOut } from './podsboth.js';
 export const POD_LANE = Object.freeze({ takes: 26, far: 1580, spread: 0.42, high: Object.freeze([0.1, 0.42]), apart: 90 });
 /** Of those that get down, every so many-th breaks one thing. */
 export const POD_BREAKS = 2;
-/** …and each takes this share of the tower, by the attack's size: with as many pods at every sector, as much at any. */
-export const POD_ON_TOWER = Object.freeze({ raid: 0, assault: 1 / 8, siege: 1 / 12 });
+/** …and each takes this share of the tower, by how many soldiers are in it (baseattack.js podsFor): there are as many pods at every sector, and as much in them as a navy sends there. */
+export const POD_ON_TOWER = Object.freeze({ raid: Object.freeze({ 4: 0, 6: 0 }), assault: Object.freeze({ 3: 1 / 11, 4: 1 / 10, 6: 1 / 8 }), siege: Object.freeze({ 4: 1 / 14, 6: 1 / 12 }) });
 /** Its hull up here, of one's over the ground: it is met alone, with nobody's guns but the base's few ships' beside yours (as basespace.js DROPSHIP_UP). */
-export const POD_UP = 0.5;
+export const POD_UP = 0.32;
 /** In an attack the Crescent comes to, every pod is so many times as big as one of a raid: as wide as the seat it lies in. */
 export const POD_BIG = 2;
 /**
  * In an attack the Crescent comes to the first are on their way as you arrive, so much of their lane behind them; as big as those are they are longer on it, that would take `BEGUN_TAKES` s from end to end: at a raid's pace they were down before a base that no
- * satellite had warned had one ship up to meet them, and it was that, not its guns, that one with a satellite won by. Those from the dark after them take `DARK_TAKES`.
+ * satellite had warned had one ship up to meet them, and it was that, not its guns, that one with a satellite won by. Those from the dark after them take `DARK_TAKES`. (In an attack fought on the ground too they keep the raid's pace, by which the base below reckons with them: podsboth.js.)
  */
 export const POD_BEGUN = Object.freeze([0.2, 0.42]);
 export const BEGUN_TAKES = 95;
@@ -31,7 +31,7 @@ export const DARK_TAKES = 36;
  * One let go of its seat: lit for `lit` s before; pushed off along its own length by `push` units in `pushes` s and out past the ship's bow by `ahead`, and `beside` it on the side it goes down by, in `clears`, or it would fall through a horn; turned over with its foot the way it goes in `turns`; `held` s after it falls, at `pace` u/s, gained in `gains` s. The ship lets
  * them go so many s `apart`, from alternate horns, between so many units of the way down (`within`: right over it they would fall back through it) and not as it charges; with less than `hurt` of its hull left one every `rush` s, whether they are due or not and however far off it still is.
  */
-export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: 2.4, turns: 1.9, pace: 72, gains: 3, within: Object.freeze([250, 1000]), apart: Object.freeze([2.6, 4.4]), hurt: 0.7, rush: 3 });
+export const LET_GO = Object.freeze({ lit: 1.3, push: 34, pushes: 1.8, ahead: 60, beside: 130, clears: 3.5, held: 2.4, turns: 1.9, pace: 72, gains: 3, within: Object.freeze([250, 1000]), apart: Object.freeze([2.6, 4.4]), hurt: 0.8, rush: 1.6 });
 const TELLS = 60;   // units: no two of a wave set out nearer to each other
 const STANDS = 13;  // units: a pod's middle over the seat it stands in (gen/shipkit/bloomarmy.js: 6.5 over its foot, and twice as big)
 const BURNS = 0.28; // s between two that burn in their seats, the ship broken
@@ -200,6 +200,8 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     /** How many lie in its seats, and how many it still owes a wave. */
     get left() { return host?.alive ? landings.reduce((n, k) => n + Number(aboard(k)), 0) : 0; },
     get owed() { return host ? Math.min(owed, this.left) : owed; },
+    /** How many of its seats have a pod that is not lit. */
+    get free() { return host?.alive ? free() : 0; },
     /** How many are on their way. */
     get up() { return landings.reduce((n, k) => n + Number(crossing(k)), 0); },
     step(dt) {

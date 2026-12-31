@@ -5,7 +5,7 @@ import { BASES } from './basefightkit.js';
 import { atLeast, atMost, flownSample } from './basepilots.js';
 
 const won = (r) => r.won, sat = { ...BASES.full, sat: { level: 4 } };
-const flown = (name, base, more = {}) => flownSample(name, 'away', base, [8, 12], 12, { by: 'bloom', kind: 'both', way: 'ground', ...more });
+const flown = (name, base, more = {}) => flownSample(name, 'away', base, [8, 12], 12, { comes: 'bloom', kind: 'both', way: 'ground', ...more });
 const alone = flown('alone', BASES.full), withSat = flown('satellite alone', sat), siege = flown('siege alone', BASES.full, { size: 'siege' }), satSiege = flown('satellite siege alone', sat, { size: 'siege' });
 
 test('above and below at once, everything built and the pilot not firing wins 18 to 20 of its assaults of 24', () => { atLeast(alone(), won, 0.67); atMost(alone(), won, 0.92); });

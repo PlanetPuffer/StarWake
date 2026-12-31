@@ -99,8 +99,8 @@ const one = async (at, spec) => {
 if (process.env.BASEFIGHT_ONE && !opts.one) throw new Error('a fight\'s own process starts no others');
 if (opts.one) await holdSlot();
 if (opts.one) {
-  const spec = JSON.parse(opts.one);
-  console.log(JSON.stringify(flyBaseFight({ ...spec, base: baseOf(spec), level: spec.level ?? undefined })));
+  const spec = JSON.parse(opts.one), { plus: _plus, all: _all, ...fight } = spec;
+  console.log(JSON.stringify(flyBaseFight({ ...fight, base: baseOf(spec), level: spec.level ?? undefined })));
 } else {
   const list = (name, or) => (opts[name] ?? or).split(',').filter(Boolean), [from, to] = (opts.seeds ?? '1-16').split('-').map(Number);
   const hulls = opts.ships === 'all' ? Object.keys(SHIPS) : list('ships', 'wayfarer'), level = opts.level ? Number(opts.level) : null;

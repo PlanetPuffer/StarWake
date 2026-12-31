@@ -191,7 +191,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
   /** A shot of the cruiser's, a `design`, lands on it. */
   function strike(design, faster, sears) {
     const broke = station.strike(design, faster, sears);
-    if (broke || sears) for (const b of berths) b.ship = null; // (whoever lies in one is let go of)
+    if (broke || sears) for (const b of berths) Object.assign(b, { ship: null, held: false }); // (whoever lies in one is let go of)
     if (!broke) return;
     body.alive = false;
     for (const g of guns) g.foe = null;

@@ -5,7 +5,7 @@ import { BASES, usualAt } from './basefightkit.js';
 import { atLeast, atMost, flownSample, share } from './basepilots.js';
 
 const won = (r) => r.won, sat = { ...BASES.full, sat: { level: 4 } };
-const flown = (name, hands, base, n, { sectors = [8, 12], ...more } = {}) => flownSample(name, hands, base, sectors, n, { by: 'bloom', kind: 'space', ...more });
+const flown = (name, hands, base, n, { sectors = [8, 12], ...more } = {}) => flownSample(name, hands, base, sectors, n, { comes: 'bloom', kind: 'space', ...more });
 const alone = flown('alone', 'away', BASES.full, 18), withSat = flown('satellite alone', 'away', sat, 18), siege = flown('siege alone', 'away', BASES.full, 18, { size: 'siege' }), satSiege = flown('satellite siege alone', 'away', sat, 18, { size: 'siege' });
 const weak = flown('weak', 'weak', usualAt, 24, { sectors: [5] }), noMissile = flown('no missile', 'gunsonly', usualAt, 24, { sectors: [8] }), shipward = flown('at the ship', 'shipward', usualAt, 12, { sectors: [5, 8] }), away = flown('away', 'away', usualAt, 12, { sectors: [8] });
 

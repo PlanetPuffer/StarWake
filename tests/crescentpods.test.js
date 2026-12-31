@@ -89,9 +89,9 @@ test('each that gets down takes an eighth of the tower and every second one brea
   const siege = attack({ seed: 2, size: 'siege' });
   go(siege, (g) => g.landings.some((k) => k.phase === 'past'), { most: 90 });
   assert.ok(Math.abs(siege.baseFight.towerShare() - 11 / 12) < 1e-9);
-  const early = attack({ seed: 2, sector: 5 }); // with half as many in each it stands no more
+  const early = attack({ seed: 2, sector: 5 }); // half as many in each: it stands eleven
   go(early, (g) => g.over, { most: 230 });
-  assert.deepEqual([early.baseFight.over, early.baseFight.landings.filter((k) => k.phase === 'past').length], ['fell', 8]);
+  assert.deepEqual([early.baseFight.over, early.baseFight.landings.filter((k) => k.phase === 'past').length], ['fell', 11]);
 });
 
 test('a pod shot in its seat is lost with all in it, its seat stays empty, and the ship takes the same harm', () => {
@@ -109,7 +109,7 @@ test('a pod shot in its seat is lost with all in it, its seat stays empty, and t
   assert.equal(f.landings.filter((o) => o.seat !== undefined && o.phase === 'past').length, 7);
 });
 
-test('under seven tenths of its hull it lets the rest go one every 3 s, breath or not, and charges at nobody till they are gone', () => {
+test('under four fifths of its hull it lets the rest go, one so soon after the other, breath or not, and charges at nobody till they are gone', () => {
   let most = 0;
   for (const seed of [2, 3, 4, 5, 6]) {
     const sim = attack({ seed }), went = [];
@@ -233,6 +233,18 @@ test('it goes for your satellite straight out of its jump one time in three; the
   const first = (seed, sat) => { const sim = attack({ seed, base: { ...usualAt(8), ...(sat && { sat: { level: 4 } }) } }), { baseFight: f } = sim; let gone = null; go(sim, () => gone !== null, { most: 200, each(g) { alone(g); if (here(g) && g.cruiser.charge.phase === 'run') gone = [sim.time - CRUISER.at, g.cruiser.charge.sat !== null]; } }); return gone; };
   const all = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => first(seed, true)), straight = all.filter(([t]) => t < 30);
   assert.ok(all.every(([, sat]) => sat) && straight.length > 0 && straight.length < all.length && all.every(([t]) => t < 30 || t > LADEN.charges), `${all}`);
+});
+
+test('who lies in a berth of your satellite is let go of as that is seared, and its jaws open', () => {
+  const sim = attack({ seed: 4, base: { ...BASES.full, sat: { level: 4 } } }), { baseFight: f } = sim, { sat } = f, held = () => sat.berths.filter((b) => b.held);
+  let lay = 0;
+  go(sim, () => sat.seared > 0, { most: 160, each(g) {
+    for (const e of g.fliers) e.alive = false;
+    for (const s of g.ships.ships) s.dmg.hull = Math.min(s.dmg.hull, 0.2 * s.dmg.hullMax); // (hurt again as soon as mended)
+    for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long);
+    if (sat.seared === 0) lay = held().length;
+  } });
+  assert.ok(lay > 0 && sat.seared > 0 && held().length === 0 && sat.berths.every((b) => b.ship === null), `${lay} ${held().length}`);
 });
 
 test('its beams put your satellite out for a while: no gun, missile, great gun, berth or dock of it, told and shown on the HUD; then it works again', () => {

@@ -354,9 +354,9 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
     }
     if (more > 0 && sat().first) emit({ type: 'yourSat', what: 'saw', count: more, pos: sat().place.clone() });
   }
-  /** `o` lies in its berth up there, `dt` more, as in space (baseshipsup.js lead); mended, or as it is with the satellite broken, it comes down to the fight. */
+  /** `o` lies in its berth up there, `dt` more, as in space (baseshipsup.js lead); mended, or as it is with the satellite broken or seared, it comes down to the fight. */
   function lies(o, dt) {
-    const { kept } = o, gone = Math.min(dt, o.left), works = sat()?.whole;
+    const { kept } = o, gone = Math.min(dt, o.left), works = sat()?.whole && !(sat().seared > 0);
     if (works) kept.hull += ((1 - kept.hull) * gone) / o.left;
     if (works && (o.left -= dt) > 1e-6) return;
     asKept(aloft(o, o.n), works ? 1 : kept.hull, works ? 1 : kept.shield);
