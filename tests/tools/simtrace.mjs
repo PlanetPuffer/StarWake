@@ -299,7 +299,7 @@ function state(sim) {
   }
   for (const s of sim.structures ?? []) out.push(`structure ${structure(s)}`);
   for (const s of sim.standing) out.push(`standing ${s.stand.at} ${s.alive} ${dmg(s.dmg)}`);
-  if (sim.crescent) out.push(`crescent ${ship(sim.crescent)} ${vec(sim.crescent.normal)} ${sim.crescent.charge?.phase} ${num(sim.crescent.charge?.next)}`);
+  if (sim.crescent) out.push(`crescent ${ship(sim.crescent)} ${vec(sim.crescent.normal)} ${sim.crescent.beam?.phase} ${num(sim.crescent.beam?.next)}`);
   if (sim.station) out.push(`station ${ship(sim.station)}`);
   for (const d of sim.pack.drones) if (d.alive) out.push(`drone ${d.index} ${vec(d.pos)} ${vec(d.vel)} ${d.hits} ${d.target?.id}`);
   sim.projectiles.forEachActive((p) => out.push(`shot ${p.owner} ${vec(p.pos)} ${vec(p.vel)} ${num(p.life)}`));

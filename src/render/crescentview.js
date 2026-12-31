@@ -9,7 +9,7 @@ import { CRESCENT, DRIFT, LADEN, PEAKS, RUNS, THORNS, UNIT, passing } from '../g
 import { hullPoint } from '../sim/boss.js';
 import { LINE, WRECK_FADE } from '../sim/crescent.js';
 import { broodOpens } from '../sim/crescentbrood.js';
-import { BEAM, CHARGE, beamsOf } from '../sim/crescentcharge.js';
+import { BEAM, BURNS, ballOf, beamsOf, lineOf } from '../sim/crescentbeam.js';
 import { LET_GO } from '../sim/spacepods.js';
 import { driftLeft } from '../sim/wreck.js';
 import { THORN, THORN_TELL } from '../sim/crescentthorns.js';
@@ -35,11 +35,11 @@ const ASH = Object.freeze({ body: 0x968f84, accent: 0x7a6452, patch: 0x76706a, m
 const SMALL = [[0.4, [34, -105, -20], 4], [1.3, [38, 72, 42], 4.5], [2.2, [42, 21, 126], 5.5]], LARGE = 9; // the blasts as it dies: when, where (its own frame), how big
 const DRAG = 1 / 15;                  // its pieces' way slows, as the other cruisers'
 const LIDS = ['passage-1', 'passage-2', 'passage-3', 'passage-4', 'gate']; // what stands open as it lies spent, one after another
-const BREATH = 0.3, ROAR = 3.2;       // its engines' fires, over what they burn at going round: drawn in as it winds up, and as it runs
+const BREATH = 0.3;                   // its engines' fires, over what they burn at going round, while it is about its beam
 const FADES = 0.3;                    // its beams go out over so long, once its run is over
 const DEPTH = 0.35;                   // a dead ship's own light, faded to this
 
-const Z = new THREE.Vector3(0, 0, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _s = new THREE.Vector3(), _way = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _from = new THREE.Vector3(), _end = new THREE.Vector3();
+const Z = new THREE.Vector3(0, 0, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _s = new THREE.Vector3(), _way = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _from = new THREE.Vector3(), _end = new THREE.Vector3(), _along = new THREE.Vector3(), _by = new THREE.Vector3(), _on = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
 
 /** `sim`'s Crescent under `root`, its fire lit by the star at `sun`. `sync(dt, alpha, eye, quality)` each frame. */
@@ -68,6 +68,14 @@ export function createCrescentView(sim, root, effects, sun) {
     tubes.setMatrixAt(tubes.count, _m.compose(_s.copy(from).add(to).multiplyScalar(0.5), _q.setFromUnitVectors(Z, _way.divideScalar(length)), _way.set(wide, wide, length)));
     tubes.setColorAt(tubes.count++, _c.copy(color).multiplyScalar(share));
   }
+  /** A line as thin to `eye` all along, however near it runs by (it is laid on you): in lengths that double away from there. */
+  function thread(from, to, far, color, share, eye) {
+    const long = _along.copy(to).sub(from).length(), by = Math.max(0, Math.min(long, _by.copy(eye).sub(from).dot(_along.divideScalar(Math.max(long, 1e-6)))));
+    for (const way of [-1, 1]) {
+      const end = way < 0 ? by : long - by;
+      for (let a = 0, b = 8; a < end; a = b, b *= 2) tube(_by.copy(from).addScaledVector(_along, by + way * a), _on.copy(from).addScaledVector(_along, by + way * Math.min(b, end)), 0, far, color, share, eye);
+    }
+  }
   function light(at, size, far, color, share, eye) {
     if (lights.count >= LIGHTS) return;
     const wide = Math.max(size, far * eye.distanceTo(at));
@@ -80,7 +88,7 @@ export function createCrescentView(sim, root, effects, sun) {
     root.add(ship.object);
     fire ??= createWreckFire(root, 160, sun);
     fire.acid(Boolean(c.laden));
-    d = { c, ship, prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: c.arrival, streak: null, carry: 0, pieces: null, age: 0, blasts: 0, burns: 1, out: Infinity };
+    d = { c, ship, prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: c.arrival, streak: null, carry: 0, pieces: null, age: 0, blasts: 0, burns: 1, out: Infinity, ball: 0, ballAt: new THREE.Vector3() };
   }
 
   /** Seat `name` of pod `k`: its light is up as that is about to go and dies down after; torn if it was shot there. */
@@ -110,12 +118,12 @@ export function createCrescentView(sim, root, effects, sun) {
     object.quaternion.slerpQuaternions(d.prevQuat, c.flight.quaternion, alpha);
     slideIn(d, object, alpha, effects);
     for (const p of c.parts) if (!p.alive && !fittings[p.of].gone && (c.alive || c.vital.includes(p))) ship.hurt(p.of);
-    const open = c.load ? passing(c.load.z) : broodOpens(c.pack.t), { phase, t } = c.charge, over = phase === 'spent' ? Math.min(1, t / 1.6) * Math.min(1, (CHARGE.spent - t) / 0.8) : 0;
+    const open = c.load ? passing(c.load.z) : broodOpens(c.pack.t), { phase, t } = c.beam, over = phase === 'spent' ? Math.min(1, t / 1.6) * Math.min(1, (BURNS.spent - t) / 0.8) : 0;
     LIDS.forEach((name, i) => { fittings[name].open = Math.max(open?.[name] ?? 0, c.alive ? Math.max(0, Math.min(1, over * 1.8 - i * 0.2)) : 0); });
-    const heat = !c.alive ? 0 : phase === 'wind' ? Math.max(0.15, t / CHARGE.wind) : phase === 'run' ? 1 : phase === 'spent' ? 0.05 : 0.15;
+    const heat = !c.alive ? 0 : phase === 'wind' ? Math.max(0.15, t / BURNS.wind) : phase === 'fire' ? 1 : phase === 'spent' ? 0.05 : 0.15;
     for (const p of c.peaks) fittings[p.of].heat = heat;
-    const burns = phase === 'wind' ? BREATH : phase === 'run' ? ROAR : phase === 'spent' ? BREATH : phase === 'turn' ? 1.5 : 1;
-    d.burns += (burns - d.burns) * (1 - Math.exp(-dt * (phase === 'run' ? 9 : 2.5)));
+    const burns = phase === null ? 1 : BREATH;
+    d.burns += (burns - d.burns) * (1 - Math.exp(-dt * 2.5));
     ship.flame.userData.set(ship.design.look.flame.burn * d.burns);
     c.laden?.pods.forEach((k) => seat(k, `seat-${k.seat + 1}`, c));
     fittings.cradle.open = c.cradle;
@@ -157,32 +165,36 @@ export function createCrescentView(sim, root, effects, sun) {
     }
   }
 
-  /** It winds up to charge: light runs up both horns at once, root to peak, and gathers there; it stays on them as it runs, and its beams stand from the peaks. */
-  function charging(dt, eye) {
-    const { c, ship } = d, { phase, t } = c.charge, up = phase === 'wind' ? t / CHARGE.wind : phase === 'run' ? 1 : 0;
+  /** It winds up: light runs up both horns at once, root to peak, and gathers there; the ball they feed grows ahead of its bow, the thin line of its aim is laid, and its beam burns along that. */
+  function beaming(dt, eye) {
+    const { c, ship } = d, { phase, t } = c.beam, up = phase === 'wind' ? t / BURNS.wind : phase === 'fire' ? 1 : 0;
     if (up > 0 && c.alive && !d.pieces) for (const p of c.peaks) {
       const n = c.peaks.indexOf(p), list = RUNS[n], run = Math.min(1, up * 1.25) * (list.length - 1), held = Math.max(0, up - 0.8) * 5;
       for (let i = 0; i < run; i++) {
         tipOf(list[i], ship.object, _from);
         tipOf(list[i + 1], ship.object, _end).lerp(_from, Math.max(0, i + 1 - run));
-        tube(_from, _end, 3 + 1.6 * held, 0.004, ACID, (0.35 + 0.65 * up) * (phase === 'run' ? 0.7 : 1), eye);
+        tube(_from, _end, 3 + 1.6 * held, 0.004, ACID, (0.35 + 0.65 * up) * (phase === 'fire' ? 0.7 : 1), eye);
         if (i % 2 === 0) light(_from, 4.4, 0.006, PALE, 0.5 + 0.5 * Math.sin(time * 14 - i), eye);
       }
       if (p.alive) { tipOf(PEAKS[n], ship.object, _a); light(_a, 5 + 13 * held, 0.007 + 0.012 * held, ACID, 0.4 + 0.5 * held, eye); light(_a, 3 + 6 * held, 0.004 + 0.006 * held, PALE, 0.5 + 0.7 * held, eye); }
     }
+    if (lineOf(c, _from, _end)) { const still = t > BURNS.wind - BEAM.still; thread(drawn(_from), drawn(_end), still ? 0.004 : 0.0024, PALE, still ? 1 : 0.45, eye); }
     beamsOf(c, lit);
     if (lit.length) {
-      for (const b of lit) { // where the ship is drawn, not where the sim has it
-        for (const p of [b.from, b.to]) p.sub(c.flight.position).applyQuaternion(_q.copy(c.flight.quaternion).invert()).applyQuaternion(ship.object.quaternion).add(ship.object.position);
-      }
+      for (const b of lit) { drawn(b.from); drawn(b.to); }
+      d.ball = ballOf(c, d.ballAt);
+      drawn(d.ballAt);
       d.out = 0;
-      kept.splice(0, kept.length, ...lit);
-      beams.sync(lit, t >= BEAM.grows, 1, time);
+      kept.length = 0;
+      for (const b of lit) kept.push(b);
+      beams.sync(lit, d.ball > 0, 1, time, d.ballAt, d.ball);
     } else {
       d.out += dt;
-      beams.sync(d.out < FADES ? kept : lit, true, 1 - d.out / FADES, time);
+      beams.sync(d.out < FADES ? kept : lit, d.ball > 0, 1 - d.out / FADES, time, d.ballAt, d.ball);
     }
   }
+  /** `p`, on or by the ship as the sim has it, moved to where that is drawn. */
+  const drawn = (p) => p.sub(d.c.flight.position).applyQuaternion(_q.copy(d.c.flight.quaternion).invert()).applyQuaternion(d.ship.object.quaternion).add(d.ship.object.position);
 
   /** The light in the gate as a pack is coming: red, green on the one that comes to your base. */
   function gateGlow(eye) {
@@ -322,7 +334,7 @@ export function createCrescentView(sim, root, effects, sun) {
       else stand(alpha, dt);
       haul(alpha, dt, eye);
       thorns(eye);
-      charging(dt, eye);
+      beaming(dt, eye);
       gateGlow(eye);
       trail(eye);
       d.ship.update(dt);

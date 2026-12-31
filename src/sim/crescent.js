@@ -4,7 +4,7 @@
 // takes them one at a time right through itself: out of the gate at its stern comes a raider awake. Three things stop it,
 // in any order and any mix: its winches (a quarter of the ship each), its hull (any shot on it counts), and what it
 // hauls (a wreck shot on its line, or a raider met in the gate). With nothing to haul it bears a pack of its own
-// (crescentbrood.js), and every so often it leaves all that and charges (crescentcharge.js). Pure of drawing: the world hands in what it needs.
+// (crescentbrood.js), and every so often it leaves all that and fires its beam (crescentbeam.js). Pure of drawing: the world hands in what it needs.
 import { Quaternion, Vector3 } from 'three';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
 import { DYING } from '../gen/cruiserplan.js';
@@ -22,7 +22,7 @@ import { wakeAs } from './wake.js';
 import { ON_AIM } from './pivots.js';
 import { createBreach } from './breach.js';
 import { PACK, broodDies, broodGateDown, broodOpens, createPack, inGate, stepBrood } from './crescentbrood.js';
-import { CHARGE, chargeDies, charges, createCharge, flyCharge, isSpent, paceOf, stepCharge } from './crescentcharge.js';
+import { AT_SAT, BURNS, beamDies, beaming, createBeam, flyBeam, isSpent, paceOf, stepBeam } from './crescentbeam.js';
 import { createThorns, stepThorns } from './crescentthorns.js';
 import { EASE, RING, lieAt, wayIn, wayOn, wayRound } from './ring.js';
 
@@ -47,10 +47,10 @@ const DRAG = 0.5;              // a loose wreck loses this share of its way a se
 const AWAY = 26;               // a raider goes out of the gate at this speed more than its passage's
 /**
  * One that carries shell pods to your base (the design of the Bloom's attack on Cairn, section 5): so many times as `tough`, its hull and its winches, or the winches would be the way round it; it goes round level, `over` the way
- * down, and as it lets pods go its bow is `dips` (radians) down to the planet, in some `eases` s; its first charge is `charges` s after it has come. Its spitters rest `rests` times as long: here there are its pods and the raiders to see to besides, and a navy's cruiser's guns rest longer over your base too (basespace.js CRUISER). What lies in its seats and when it goes: spacepods.js.
+ * down, and as it lets pods go its bow is `dips` (radians) down to the planet, in some `eases` s; its first beam is `beams` s after it has come. Its spitters rest `rests` times as long: here there are its pods and the raiders to see to besides, and a navy's cruiser's guns rest longer over your base too (basespace.js CRUISER). What lies in its seats and when it goes: spacepods.js.
  */
-export const LADEN = Object.freeze({ tough: 1.5, over: 90, dips: 0.7, eases: 6, charges: 45, rests: 2 });
-const COMES_ABOUT = 0.16;     // radians a second it turns back onto its way round after a charge
+export const LADEN = Object.freeze({ tough: 1.5, over: 90, dips: 0.7, eases: 6, beams: 45, rests: 2 });
+const COMES_ABOUT = 0.16;     // radians a second it turns back onto its way round after its beam
 const TORN = 2;                // a peak or an engine torn off takes so many times its own hull off the ship: no shot at them is wasted
 const NOSE_OUT = 7.6;          // a raider is in the world from here on along the ship (the drawing's units): its nose is through the gate
 const DONE = CLEAR_Z + 3;      // …and here its gate has shut behind it
@@ -86,7 +86,7 @@ function partPlan(rng, p) {
  * place), withdraw(part), destroy(ship, by), grind(c), blast(pos, harm), clearOf, claim(wreck), drop(husk),
  * hatch(wreck, pos, quaternion, velocity), bear(role, pos, quaternion, velocity, wave, pays), room(n), strike(hits, source, kind), cut(from, to, wide), defeat(design), sees(c) }`: `claim` has the Bloom's growth take hold of `wreck` and gives the husk
  * that stands for it, `sees` is whether it sees you, `drop` puts such a husk away, and `hatch` brings the raider a wreck wakes as into the fight; `bear`,
- * `room`, `strike` and `cut`: see crescentbrood.js and crescentcharge.js.
+ * `room`, `strike` and `cut`: see crescentbrood.js and crescentbeam.js.
  */
 export function createCrescents(world) {
   const { sim, emit, clearOf } = world;
@@ -96,8 +96,8 @@ export function createCrescents(world) {
   const seen = () => world.sees(sim.crescent), thorns = { sim, emit, seen };
   /** Whether nothing is at its gate or in its cradle, nor a horn lit: it may begin what needs them. */
   const free = (c) => !c.load && c.pack.t < 0 && !inGate(c) && c.thorns.horn < 0 && c.lines.every((l) => l.state !== 'in');
-  const charge = { sim, emit, clearOf, seen, free, strike: world.strike, cut: world.cut };
-  const brood = { emit, bear: world.bear, mayBear: world.mayBear, room: world.room, free: (c) => free(c) && !charges(c), hauling };
+  const beam = { sim, emit, clearOf, seen, free, strike: world.strike, cut: world.cut };
+  const brood = { emit, bear: world.bear, mayBear: world.mayBear, room: world.room, free: (c) => free(c) && !beaming(c), hauling };
 
   /** A wreck of what `as` says, with the hull, paint and look it had, adrift at `pos`. */
   function wreck({ of = null, as, plan, palette, look, radius }, pos, quaternion, vel) {
@@ -116,7 +116,7 @@ export function createCrescents(world) {
 
   /**
    * It jumps in `COMES_IN` out along `from` (a direction from the middle; see wayIn), of wave `wave` (null: of none), with `brings` wrecks (what `wreck` takes) on its lines. Null with one here.
-   * `laden`: it carries pods to your base (LADEN): `{ up, prey, clear }`, the way up from the planet, and what it may charge beside you: `{ body() (your satellite's, or null), strike() }`; `clear`: what else it goes round, as the sector's bodies. `again`: it has been here before (podsboth.js `ship`, and `since`, s ago you left it): on its way round at once, untold, with the hull, the parts and the brood it had.
+   * `laden`: it carries pods to your base (LADEN): `{ up, prey, clear }`, the way up from the planet, and what its beam may be for beside you: `{ body() (your satellite's, or null), strike(share) (that share of a shot lands on it) }`; `clear`: what else it goes round, as the sector's bodies. `again`: it has been here before (podsboth.js `ship`, and `since`, s ago you left it): on its way round at once, untold, with the hull, the parts and the brood it had.
    */
   function stand(from, { wave = null, brings = [], palette, laden = null }) {
     if (sim.crescent) return null;
@@ -128,18 +128,18 @@ export function createCrescents(world) {
       flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() }, normal: null, rounds: null,
       dmg: createDamageable({ hull: plan.hull * tough * sim.difficulty.hull }), harm: new Map(), // its hull, and who has lately hurt it (bossquarry.js)
       parts: [], vital: [], gate: null, peaks: [], drives: [], // its winches are `vital`; its gate's part, its two peaks and its two lower engines
-      pack: createPack(), charge: createCharge(), // what it bears, and its charge (see their files)
+      pack: createPack(), beam: createBeam(), // what it bears, and its beam (see their files)
       wrecks: [], lines: [], again: LINE.gap, // what drifts or hangs; its four lines; seconds to its next throw
       cradle: 0, load: null, gateOpen: false, out: 0, raiders: [], // how far its cradle stands open; the wreck inside (`{ wreck, t, z, raider }`); whether its gate can be hit; those it has woken, and those alive
       dying: null, apart: false,
-      laden: laden && { ...laden, left: 0, bodies: [...clearOf, ...laden.clear], goes: false, rushed: false, yours: 0, pods: [], dip: 0, onSat: true, waits: 0 }, // …and how many pods lie in its seats, whether it lets them go now, what lies or lay in each, whether you have hurt it too much to do it wave by wave, and how much of its hull you and your wing have shot off it (spacepods.js); how far its bow is down; whether its next charge is your satellite's, and how long it has looked for another mark (s)
+      laden: laden && { ...laden, left: 0, bare: false, bodies: [...clearOf, ...laden.clear], goes: false, rushed: false, yours: 0, pods: [], dip: 0, onSat: true, waits: 0 }, // …and how many pods lie in its seats, whether none do while others are on their way, whether it lets them go now, what lies or lay in each, whether you have hurt it too much to do it wave by wave, and how much of its hull you and your wing have shot off it (spacepods.js); how far its bow is down; whether its next charge is your satellite's, and how long it has looked for another mark (s)
       thorns: createThorns(), ai: {}, // what its horns throw (crescentthorns.js), and whom for (bossquarry.js)
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: 'crescent', class: ROLE_STATS.crescent.class, fenced: false, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
     };
     if (laden) {
-      c.charge.next = LADEN.charges;
+      c.beam.next = LADEN.beams;
       c.fireEvery = { pdturret: plan.fireEvery.pdturret * LADEN.rests };
     }
     c.flight.position.copy(wayIn(shut, clearOf, from));
@@ -188,26 +188,33 @@ export function createCrescents(world) {
     p.addScaledVector(up, (LADEN.over - p.dot(up)) * level).setLength(Math.max(RING, off - pace * since)).applyAxisAngle(c.normal, (pace * on) / RING);
   }
   /** …and has what it had. */
-  function asLeft(c, { hull, yours, parts, out, packs, bears, charge }) {
+  function asLeft(c, { hull, yours, parts, out, packs, bears, beam }) {
     c.dmg.hull = c.dmg.hullMax * hull;
     c.laden.yours = c.dmg.hullMax * yours;
     c.out = out;
     c.pack.packs = packs;
     if (bears !== null) c.pack.next = Math.max(0, bears);
-    c.charge.next = Math.max(0, charge.next);
-    c.laden.onSat = charge.onSat;
+    c.beam.next = Math.max(0, beam.next);
+    c.laden.onSat = beam.onSat;
     for (const p of c.parts) {
       const share = parts[p.of] ?? 1;
       if (share > 0) p.dmg.hull = p.dmg.hullMax * share;
       else world.withdraw(p);
     }
   }
-  /** `c`, which carries pods, for the record (podsboth.js). A charge that is under way is as good as run: at your satellite its beams are on that in a moment, at another it is over. */
+  /** Its beam for the record: one under way is as good as done, at your satellite in a moment if it has not been on that yet. */
+  function beamKept(c) {
+    const { phase, next, sat, on, rest } = c.beam;
+    if (phase === null) return { next: Math.max(next, BURNS.wind), onSat: c.laden.onSat };
+    if (phase === 'spent') return { next: Math.min(rest, BURNS.every), onSat: c.laden.onSat };
+    return sat && on < AT_SAT.holds ? { next: BURNS.wind, onSat: true } : { next: BURNS.every, onSat: !sat };
+  }
+  /** `c`, which carries pods, for the record (podsboth.js). */
   function kept(c) {
-    const { phase, next, sat, rest } = c.charge, { position: p } = c.flight;
+    const { position: p } = c.flight;
     return {
       hull: c.dmg.hull / c.dmg.hullMax, yours: c.laden.yours / c.dmg.hullMax, parts: Object.fromEntries(c.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), out: c.out, packs: c.pack.packs + (c.pack.t >= 0), bears: c.pack.t >= 0 ? PACK.every : c.pack.next,
-      charge: phase === null ? { next: Math.max(next, CHARGE.wind), onSat: c.laden.onSat } : phase === 'spent' ? { next: Math.min(rest, CHARGE.every), onSat: c.laden.onSat } : { next: sat ? CHARGE.wind : CHARGE.every, onSat: true }, place: p.toArray(), normal: c.normal.toArray(),
+      beam: beamKept(c), place: p.toArray(), normal: c.normal.toArray(),
     };
   }
 
@@ -246,18 +253,18 @@ export function createCrescents(world) {
     _wasTurn.copy(f.quaternion);
     const near = bodiesNear(c.hull, f.position, c.laden?.bodies ?? clearOf, CAPITAL_KEEP * 2, _near);
     const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
-    if (c.charge.phase) flyCharge(c, pace, dt);
+    if (c.beam.phase) flyBeam(c, dt);
     else goRound(c, pace, dt);
     f.position.addScaledVector(f.velocity, dt);
     holdClear(c, _was, _wasTurn, before, near);
     if ((c.grind -= dt) > 1e-9) return;
-    c.grind = c.charge.phase === 'run' ? CAPITAL_GRIND / 2 : CAPITAL_GRIND;
+    c.grind = CAPITAL_GRIND;
     world.grind(c);
   }
 
-  /** On round the middle at `pace`; from where a charge has left it, by the way it points, coming about quicker till it lies along it. */
+  /** On round the middle at `pace`; from where its beam has left it, by the way it points, coming about quicker till it lies along it. */
   function goRound(c, pace, dt) {
-    const f = c.flight, { charge: s } = c;
+    const f = c.flight, { beam: s } = c;
     if (s.back === true) {
       const nose = new Vector3(0, 0, -1).applyQuaternion(f.quaternion);
       if (c.laden) c.normal.copy(c.laden.up).multiplyScalar(_a.crossVectors(c.laden.up, f.position).dot(nose) < 0 ? -1 : 1);
@@ -319,9 +326,9 @@ export function createCrescents(world) {
     return c.out < IN_ALL && c.wrecks.some((w) => !w.husk && !w.loose && w.left >= LINE.out + 1 && w.pos.distanceTo(c.flight.position) < LINE.reach);
   }
 
-  /** The lines a step on (all of it held as it charges, what hangs on them carried along): thrown, hauling, waiting, and one at a time into the cradle. */
+  /** The lines a step on (all of it held while it is about its beam, what hangs on them carried along): thrown, hauling, waiting, and one at a time into the cradle. */
   function haul(c, dt) {
-    const held = c.charge.phase !== null;
+    const held = c.beam.phase !== null;
     if (held) dt = 0;
     c.again -= dt;
     const taken = c.lines.filter((l) => l.wreck).length + (c.load && !c.load.raider ? 1 : 0);
@@ -362,7 +369,7 @@ export function createCrescents(world) {
       } else if (l.state === 'wait') {
         w.pos.copy(slot);
         const alive = c.raiders.reduce((n, e) => n + e.alive, 0);
-        if (!c.load && !charges(c) && c.pack.t < 0 && alive < AT_ONCE && c.lines.every((o) => o.state !== 'in')) Object.assign(l, { state: 'in', t: 0 });
+        if (!c.load && !beaming(c) && c.pack.t < 0 && alive < AT_ONCE && c.lines.every((o) => o.state !== 'in')) Object.assign(l, { state: 'in', t: 0 });
       } else {
         const t = Math.min(1, l.t / LINE.into);
         w.pos.lerpVectors(slot, hullPoint(c, _b.fromArray(CRADLE), _b), smooth(t));
@@ -532,13 +539,13 @@ export function createCrescents(world) {
         haul(c, dt);
         if (c.alive) pass(c, dt);
         if (c.alive) stepBrood(c, brood, dt);
-        if (c.alive && (c.thorns.horn >= 0 || (!charges(c) && c.pack.t < 0))) stepThorns(c, thorns, dt);
-        if (c.alive) stepCharge(c, charge, dt);
-        for (const p of c.parts) if (p.role === 'pdturret') p.idle = c.charge.phase !== null && c.charge.phase !== 'turn'; // its spitters hold their fire from its winding up till it is no longer spent
+        if (c.alive && (c.thorns.horn >= 0 || (!beaming(c) && c.pack.t < 0))) stepThorns(c, thorns, dt);
+        if (c.alive) stepBeam(c, beam, dt);
+        for (const p of c.parts) if (p.role === 'pdturret') p.idle = c.beam.phase !== null && c.beam.phase !== 'turn'; // its spitters hold their fire from its winding up till it is no longer spent
         return;
       }
       broodDies(c, world.destroy, dt);
-      chargeDies(c, CRUISER_PACE * CAPITAL_SPEED, dt);
+      beamDies(c, CRUISER_PACE * CAPITAL_SPEED, dt);
       c.flight.position.addScaledVector(c.flight.velocity, dt);
       drift(c, dt);
       c.dying += dt;

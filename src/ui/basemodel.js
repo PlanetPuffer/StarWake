@@ -377,7 +377,7 @@ function panelOf(progress, { pick = null, move = null, ask = null, make = null }
     return { ...panel, title: `Move the ${nameOf(base, move)}`, sub: 'Pick a lit spot. Esc keeps it where it is.', line: taken ? 'On a dashed one, the gun there goes into the store.' : '' };
   }
   if (!pick) {
-    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming${foe.both ? ', above and below' : ''}. ${foe.drops ? `${foe.drops} ${landsBy(foe.by)}.` : ''}${foe.post ? ` They will go for the ${foe.post} outpost.` : ''}${foe.sat ? (foe.by === 'bloom' ? ' The Crescent will charge the satellite.' : ' Their cruiser goes for the satellite first.') : ''}`.trim(), note: 'Esc goes back to the choices.' };
+    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming${foe.both ? ', above and below' : ''}. ${foe.drops ? `${foe.drops} ${landsBy(foe.by)}.` : ''}${foe.post ? ` They will go for the ${foe.post} outpost.` : ''}${foe.sat ? (foe.by === 'bloom' ? ' The Crescent will fire on the satellite.' : ' Their cruiser goes for the satellite first.') : ''}`.trim(), note: 'Esc goes back to the choices.' };
     const broken = keysOf(base).filter((at) => !['store', 'veh'].includes(placeOf(at)) && thingAt(base, at).broken);
     const stored = inStore(base).map(({ at, t, all, next }) => ownRow(base, at, t, { all, next, go: at, btn: rowFix(progress, at, readOnly) }));
     return {

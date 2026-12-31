@@ -3,7 +3,7 @@
 // ship or a planet between it and you.
 import { Vector3 } from 'three';
 import { hullGap, shipHit } from '../src/sim/boss.js';
-import { isSpent } from '../src/sim/crescentcharge.js';
+import { isSpent } from '../src/sim/crescentbeam.js';
 import { GREAT_GUN } from '../src/sim/cruiser.js';
 import { braking } from '../src/sim/cruiserwave.js';
 import { DT, controls } from './simkit.js';
@@ -75,7 +75,7 @@ export function flyClear({ design, way = 'through', seed = 1, seconds = 120, fro
     f.velocity.copy(going);
     for (const e of sim.drainEvents()) if (e.type === 'shellStrike') out.hits++;
     if (c.arrival > 0) continue;
-    if (n++ > 0) still = c.flight.position.distanceTo(was) < 0.5 * DT && !(c.charge && isSpent(c)) && !firing() ? still + DT : 0;
+    if (n++ > 0) still = c.flight.position.distanceTo(was) < 0.5 * DT && !(c.beam && isSpent(c)) && !firing() ? still + DT : 0;
     out.still = Math.max(out.still, still);
     was.copy(c.flight.position);
     out.off += was.distanceTo(here);
