@@ -8,12 +8,12 @@ import { veiled } from './smoke.js';
 const REACH = 420;
 /**
  * Units, s, radians. `axle`: how far over its middle that lies; `barrel`: from there to its mouth; `turns`: a second, up and round; `up`: how high it lies with nobody to aim at; `low`, `high`: as far as it goes; `light`: so long before its first shot it lights, and `holds`: so long before
- * that it follows nobody any more. `burst`: at who flies, `every` so often; `heavy`: at the ground (its harm: no more than a bulwark's volleys do, bulwark.js VOLLEY). `near`: a building or a vehicle so near what its pack is for is before the wall.
+ * that it follows nobody any more. `burst`: at who flies, `every` so often; `heavy`: at the ground (`thick`: the shell; its harm: no more than a bulwark's volleys do, bulwark.js VOLLEY). `near`: a building or a vehicle so near what its pack is for is before the wall.
  */
 export const SKYGUN = Object.freeze({
   axle: 2.65, barrel: 13.2, reach: REACH, turns: 0.7, up: 0.3, low: -0.35, high: 1.45, light: 0.8, holds: 0.25, near: 110,
   burst: Object.freeze({ count: 4, apart: 0.12, every: 4.5, damage: 6, blast: 16, fuse: 14, shot: 300, spread: 3.5, reach: REACH }),
-  heavy: Object.freeze({ wide: 0.1, count: 1, apart: 0, every: 3, damage: 22, shot: 240, reach: REACH }),
+  heavy: Object.freeze({ thick: 0.1, count: 1, apart: 0, every: 3, damage: 22, shot: 240, reach: REACH }),
 });
 const LOOK = 0.1;                 // s: between two looks at whom it is for
 const ON = 0.05;                  // radians: it lights once it points so nearly at where they will be
