@@ -1,12 +1,14 @@
 // The Bloom's attack on your base fought on its ground and over it at once (src/sim/podsboth.js, with baseboth.js): one record, that crosses with you.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PODS_ALONE, STAYS, POD_WAY, podOut, podsAlone, podsOf, seatsLeft, shipAlone, sideOf, soldiersOf } from '../src/sim/podsboth.js';
+import { PODS_ALONE, STAYS, POD_WAY, bearerDraw, podOut, podsAlone, podsOf, seatsLeft, shipAlone, sideOf, soldiersOf, tellsOf } from '../src/sim/podsboth.js';
 import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
 import { settleBoth, beginBoth, createGroundAlone } from '../src/sim/baseboth.js';
 import { BLOOM_EVERY, BOTH_EVERY, fliersOf } from '../src/sim/baseroster.js';
 import { LOTS, WAYS, offWall } from '../src/gen/baseplan.js';
 import { SEATS } from '../src/gen/warships/crescent.js';
+import { POD_SIDES } from '../src/sim/baseattack.js';
+import { bearerOf } from '../src/sim/bulwark.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, baseWith, crossed, usualAt } from './basefightkit.js';
 
@@ -49,6 +51,32 @@ test('any four pods in a row come down on four sides, and the first five and the
     const sides = Array.from({ length: 18 }, (_, n) => sideOf({ seed }, n));
     for (let i = 0; i + 4 <= 18; i++) assert.equal(new Set(sides.slice(i, i + 4)).size, 4);
     for (const i of [0, 13]) assert.equal(new Set(sides.slice(i, i + 5)).size, 5);
+  }
+});
+
+test('over a satellite at IV a siege has a wave of five, on all five sides however many of the Crescent\'s pods were shot in their seats before', () => {
+  let fives = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    for (let shot = 0; shot <= SEATS.length; shot++) {
+      const both = beginBoth({ by: 'bloom', size: 'siege', base: { ...BASES.start, sat: { level: 4 } } }, { seed, sector: 8 }), { waves } = podsOf(both);
+      let off = shot;
+      for (let w = 1; w < waves.length; w++) {
+        const gone = w === 1 || w === 2 ? Math.min(off, waves[w].length) : 0, sides = tellsOf(both, w, waves[w].length - gone, false);
+        off -= gone;
+        assert.equal(new Set(sides).size, sides.length, `seed ${seed}, ${shot} shot, wave ${w}: ${sides}`);
+        fives += Number(sides.length === 5);
+      }
+    }
+  }
+  assert.equal(fives, 300 * (SEATS.length + 1));
+});
+
+test('in every other attack the sides come in the order they did', () => {
+  const was = [[1, 'assault', 4, 'EXNYWXENYWXENYWEXNYWEX'], [2, 'siege', 0, 'ENXYWENXYWNEXYWENXYWNE'], [3, 'siege', 3, 'YNWEXNYWEXYNWEXNYWEXYN'], [7, 'assault', 0, 'WYXNEYWXNEYWXNEWYXNEWY']];
+  const letter = (side) => 'ENWXY'[POD_SIDES.indexOf(side)];
+  for (const [seed, size, level, sides] of was) {
+    const o = { seed, size, base: level ? { sat: { level } } : {} };
+    assert.equal(Array.from({ length: sides.length }, (_, n) => letter(sideOf(o, n))).join(''), sides, `${size} ${seed} over ${level}`);
   }
 });
 
@@ -531,10 +559,44 @@ test('a bulwark crosses with its pack: its hull, its racks and where it was; it 
   assert.ok(Math.hypot(c.ship.flight.position.x - at.x, c.ship.flight.position.z - at.z) < 2, `${Math.hypot(c.ship.flight.position.x - at.x, c.ship.flight.position.z - at.z)} from where it was`);
 });
 
+test('a pack left to the base has its bulwark by the same draw as below, two at most', () => {
+  let others = 0;
+  for (const seed of [5, 8, 11]) {
+    const sim = begun({ seed });
+    fly(sim, 60, { until: () => record(sim).drops.filter((d) => d.w === 0 && d.bears !== undefined).length === 4 });
+    const below = record(sim), alone = { ...below, drops: [] }, ways = podsAlone(alone), { waves } = podsOf(alone);
+    const open = (w, i) => { const d = { w, i, at: 'down' }; ways.opened(d); d.squad = ways.squad(d); alone.drops.push(d); return d; };
+    const first = below.drops.filter((d) => d.w === 0 && d.bears !== undefined), next = (w) => open(w, bearerOf(bearerDraw(alone, w), waves[w].length));
+    assert.equal(first.length, 4);
+    for (const d of first) assert.equal(open(d.w, d.i).bears, d.bears, `seed ${seed}, pod ${d.i}`);
+    others += first.filter((d) => d.bears && d.i !== 0).length;
+    assert.equal(next(1).bears, 4, 'one of each wave');
+    assert.equal(next(2).bears, 0, 'two are out');
+    const gone = alone.drops.find((d) => d.bears);
+    gone.squad = gone.squad.filter((v) => !v.bulwark);
+    assert.equal(next(2).bears, 4, 'one of the two is shot');
+  }
+  assert.ok(others > 0, 'a bearer that is not the first of its wave');
+});
+
+test('a pack left to the base shot down to its bulwark leaves that with less hull, and never more than it had', () => {
+  const ways = podsAlone(beginBoth({ by: 'bloom', size: 'assault', base: BASES.small }, { seed: 3, sector: 8 }));
+  const d = { bears: 4, squad: null };
+  d.squad = ways.squad(d);
+  const soldiers = d.squad.length - 1, bulwark = () => d.squad[0];
+  ways.shot(d, soldiers);
+  assert.deepEqual([d.squad.length, bulwark().hull], [1, 1]);
+  ways.shot(d, 2);
+  assert.equal(bulwark().hull, 0.5);
+  bulwark().hull = 0.2;
+  ways.shot(d, 1);
+  assert.equal(bulwark().hull, 0.2);
+});
+
 test('a pack with a bulwark left to the base wears the tower as one without does, soldier for soldier', () => {
   const ways = podsAlone({ ...beginBoth({ by: 'bloom', size: 'assault', base: BASES.small }, { seed: 3, sector: 8 }) });
   const left = (bears) => { const d = { bears, squad: null }; d.squad = ways.squad(d); return [0, 1, 2, 3, 4, 5].map(() => { const n = d.squad.reduce((m, v) => m + v.counts, 0); ways.shot(d, 1); return n; }).concat(d.squad.length); };
-  left(true).forEach((n, i) => assert.ok(Math.abs(n - left(false)[i]) < 1e-9));
+  left(4).forEach((n, i) => assert.ok(Math.abs(n - left(0)[i]) < 1e-9, `${left(4)} with one, ${left(0)} without`));
 });
 
 test('worn down by the base while you were above, a bulwark comes back worth no more, however often you cross', () => {

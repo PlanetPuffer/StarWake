@@ -60,9 +60,10 @@ export function beginPods(at) {
   };
 }
 
-/** The side of the base pod `n` comes down on: no two of a wave on one, for four in a row take four of the five. */
-export function sideOf({ seed }, n) {
+/** The side of the base pod `n` comes down on: no two of a wave on one, for four in a row take four of the five; where a wave may have more than four (podsMore), any five in a row take all five, in one order over and over. */
+export function sideOf({ seed, size, base }, n) {
   const draw = podDraw(seed, true), out = shuffled(draw, [...POD_SIDES]);
+  if (podsMore(size, levelStands(base?.sat))) return out[n % out.length];
   while (out.length <= n) {
     const was = out.slice(-POD_SIDES.length);
     out.push(...shuffled(draw, was.slice(0, 2)), ...was.slice(2));

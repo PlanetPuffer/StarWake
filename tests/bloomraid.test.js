@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { LANDED_HULL } from '../src/sim/basedrops.js';
 import { createRoster, fliersOf } from '../src/sim/baseroster.js';
-import { podsFor } from '../src/sim/baseattack.js';
+import { ATTACK_FROM, PACK_STOUT, podsFor } from '../src/sim/baseattack.js';
 import { FLYER_ROLES } from '../src/sim/bloomflyers.js';
 import { BELL } from '../src/sim/packs.js';
 import { SKIMMER_SHOAL } from '../src/sim/run.js';
@@ -159,6 +159,24 @@ test('past sector 8 as many come out of its pods, and tougher the further on; th
     const [bell] = sim.baseFight.vehicles, [pod] = sim.baseFight.landings;
     assert.ok(Math.abs(bell.ship.dmg.hullMax - 60 * hull * at[2 * i].stout) < 1e-6 && Math.abs(pod.ship.dmg.hullMax - 240 * hull) < 1e-6, `sector ${sector}`);
   }
+});
+
+test('in an assault fought in both places the Bloom\'s soldiers have the hull of that attack, and a navy\'s have its own', () => {
+  const { least, by, then } = PACK_STOUT.both.assault, stout = least + by * (8 - ATTACK_FROM) + then * 4;
+  const fought = (side, kind) => {
+    const sim = baseSim({ by: side, kind, size: 'assault', sector: 12, seed: 5, base: BASES.start }), soldier = () => sim.baseFight.vehicles.find((b) => !b.bulwark);
+    for (let t = 0; t < 60 && !soldier(); t += DT) {
+      sim.player.flight.position.set(0, 840, 0);
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+    }
+    return { sim, ship: soldier().ship };
+  };
+  const bloom = fought('bloom', 'both');
+  assert.ok(Math.abs(bloom.ship.dmg.hullMax - 60 * bloom.sim.difficulty.hull * stout) < 1e-6, `${bloom.ship.dmg.hullMax / (60 * bloom.sim.difficulty.hull)}, not ${stout}`);
+  const navy = fought('hegemony', 'both'), alone = fought('hegemony', 'ground');
+  assert.equal(navy.ship.role, alone.ship.role);
+  assert.equal(navy.ship.dmg.hullMax, alone.ship.dmg.hullMax);
 });
 
 test('a pack keeps an uneven room: no two of it give each other the same, nor two packs', () => {

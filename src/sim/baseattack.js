@@ -83,7 +83,7 @@ const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let
 const POD_WAVES = Object.freeze({ raid: [3, 3], assault: [4, 4, 4], siege: [4, 4, 4, 3, 3] }), OFF_SHIP = Object.freeze({ raid: [], assault: [1, 2], siege: [1, 2] });
 /**
  * The Bloom sees your satellite, whose warning has your ships up sooner: over a base with one, one of the first pods stays behind where the Crescent comes, and a second the likelier the higher its level (`SECOND_LAST`, by level). They come last of all, as a wave of their own;
- * the rest of its waves, and how many it sends in all, are the same.
+ * the rest of its waves are the same, and it sends no more in all for it (what a satellite adds to that is MORE_AT_SAT).
  */
 export const SECOND_LAST = Object.freeze([0, 1 / 9, 2 / 9, 1 / 3]);
 /** How many it holds back in the attack fought from `seed`, over a satellite at `level` (0: none): one draw an attack, above, below and for the Radar station. */
