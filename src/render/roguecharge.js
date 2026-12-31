@@ -5,12 +5,13 @@ import * as THREE from 'three';
 import { PEAKS, UNIT, peakAt } from '../gen/roguecruiserplan.js';
 import { FLIGHT, lightsIn, meeting } from '../sim/roguecruiserflight.js';
 import { createCrescentBeams } from './crescentbeams.js';
+import { SLIM } from './lines.js';
 
 const WARNS = FLIGHT.shuts + FLIGHT.beat + FLIGHT.lights;
 const LIGHTS = 0.45;                                   // each peak takes so much of the warning to light: the second begins as the first is full
 const ACID = new THREE.Color(0.5, 1.15, 0.12);
 const THIN = Object.freeze({ wide: 0.22, on: 700, near: 60, past: 400 }); // the lines: half their width, how far on past where they meet, and where they fade by your eye
-const SIZE = Object.freeze({ wide: PEAKS[0].r * UNIT, meet: 9 });
+const SIZE = Object.freeze({ wide: PEAKS[0].r * UNIT, meet: 9, seen: 0.1 });
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Color();
 
 /** How far the charge of cruiser `c` has warned, 0 to 1: 0 with none under way, 1 while its beams burn. */
@@ -38,9 +39,9 @@ export function createRogueCharge(root) {
         if (shot?.phase === 'burn') {
           burns = true;
           if (n < kept.length) { kept[n].from.copy(_a); kept[n++].to.copy(_b); }
-        } else if (shot || c.fly.state === 'shuts') lines.add(_a, _b, _c.copy(ACID).multiplyScalar(state.peaks[i]), THIN.wide, THIN.near);
+        } else if (shot || c.fly.state === 'shuts') lines.add(_a, _b, _c.copy(ACID).multiplyScalar(state.peaks[i]), THIN.wide, THIN.near, 1, 0, SLIM);
       }
-      if (!burns) lines.add(_b, _a.copy(_b).addScaledVector(c.fly.line, THIN.on), _c.copy(ACID).multiplyScalar(0.7 * share), THIN.wide, THIN.past);
+      if (!burns) lines.add(_b, _a.copy(_b).addScaledVector(c.fly.line, THIN.on), _c.copy(ACID).multiplyScalar(0.7 * share), THIN.wide, THIN.past, 1, 0, SLIM);
     },
     end(time) { beams.sync(some[n], true, 1, time); },
     dispose() { beams.dispose(); },

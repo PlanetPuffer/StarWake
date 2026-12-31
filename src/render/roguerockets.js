@@ -12,9 +12,9 @@ const WIDE = 0.88 * boreOf(GUN) * UNIT;      // half as wide as it is: it leaves
 const SHAPE = new THREE.Box3().setFromBufferAttribute(rocketGeometry().attributes.position).getSize(new THREE.Vector3());
 const SIZE = (2 * WIDE) / SHAPE.x;
 /** `long`: its flame, and how wide it is of the rocket at its tail; its heart the like. */
-export const JET = Object.freeze({ long: 11, wide: 0.7, heart: 0.36, glow: new THREE.Color(1.5, 0.55, 0.1), core: new THREE.Color(2, 1.5, 0.8) });
+export const JET = Object.freeze({ long: 11, wide: 0.7, heart: 0.36, glow: new THREE.Color(0.85, 0.3, 0.05), core: new THREE.Color(1.2, 0.85, 0.45) });
 const BURST = 1.3, NEAR = 30;                // the size of its burst (effects.explosion), and nobody's own cockpit is filled with it
-const SMOKE = Object.freeze({ apart: 4, wide: 1.7 });
+const SMOKE = Object.freeze({ apart: 2, wide: 1.7 });
 const Z = new THREE.Vector3(0, 0, -1), _tail = new THREE.Vector3(), _to = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(SIZE, SIZE, SIZE);
 
 /** `sim`'s, under `root`: `sync(lines)` each frame, their flames into that pool of lines (lines.js), their smoke and the burst each ends in by `effects`. */

@@ -27,11 +27,11 @@ void main() {
   vec3 color = vec3(0.75, 1.05, 0.45) * heart + vec3(0.36, 0.74, 0.07) * body * (0.35 + 0.8 * strand) + vec3(0.13, 0.3, 0.03) * glow;
   gl_FragColor = vec4(color * beat * uShare * smoothstep(0.0, 14.0, vP.z + 4.0), 1.0);
 }`;
-const STAR_VERTEX = `varying vec2 vAt; uniform float uSize;
+const STAR_VERTEX = `varying vec2 vAt; uniform float uSize, uSeen;
 void main() {
   vAt = position.xy;
   vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-  mv.xy += position.xy * uSize;
+  mv.xy += position.xy * min(uSize, -mv.z * uSeen);
   gl_Position = projectionMatrix * mv;
 }`;
 const STAR_FRAGMENT = `uniform float uTime, uShare; varying vec2 vAt;
@@ -45,14 +45,14 @@ void main() {
   gl_FragColor = vec4(color * uShare * (1.0 - smoothstep(0.85, 1.0, d)), 1.0);
 }`;
 
-/** Both beams, `wide` across their half as they burn, and the light where they meet, half `meet` wide, under `root`. */
-export function createCrescentBeams(root, { wide: half = BEAM.wide, meet = BEAM.meet * STAR } = {}) {
+/** Both beams, `wide` across their half as they burn, and the light where they meet, half `meet` wide, or `seen` as you see it (a share of how far off it is), under `root`. */
+export function createCrescentBeams(root, { wide: half = BEAM.wide, meet = BEAM.meet * STAR, seen = 9 } = {}) {
   const uniforms = { uTime: { value: 0 }, uShare: { value: 1 } }, see = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false };
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5); // from z 0 to 1
   const long = new THREE.InstancedBufferAttribute(new Float32Array(2), 1).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('aLong', long);
-  const rods = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, ...see }), 2);
-  const star = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uSize: { value: meet } }, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT, ...see }));
+  const rods = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.BackSide, ...see }), 2); // (its far side: seen the same from outside, and from inside as it burns you)
+  const star = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uSize: { value: meet }, uSeen: { value: seen } }, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT, ...see }));
   Object.assign(rods, { name: 'crescent beams', frustumCulled: false, visible: false });
   Object.assign(star, { name: 'crescent beams meet', frustumCulled: false, visible: false });
   root.add(rods, star);

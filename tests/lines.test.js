@@ -168,14 +168,15 @@ test('within its `near` of your eye a line thins away: the pool hands it to the 
   const scene = new Group(), lines = createLines(scene, 2), [mesh] = scene.children;
   lines.begin();
   lines.add(new Vector3(), new Vector3(0, 0, -10), new Color(1, 1, 1), 0.1);
-  lines.add(new Vector3(), new Vector3(0, 0, -10), new Color(1, 1, 1), 9, 72, 0.25, 0.5);
+  lines.add(new Vector3(), new Vector3(0, 0, -10), new Color(1, 1, 1), 9, 72, 0.25, 0.5, 0.002);
   lines.end();
   assert.deepEqual([...mesh.geometry.getAttribute('aNear').array], [0, 72]);
-  assert.deepEqual([...mesh.geometry.getAttribute('aEnd').array], [1, 0, 0.25, 0.5], 'as wide to its end and gone at your eye, but for what says otherwise');
+  assert.deepEqual([...mesh.geometry.getAttribute('aEnd').array], [1, 0, 0, 0.25, 0.5, Math.fround(0.002)], 'as wide to its end, gone at your eye and as wide near as far, but for what says otherwise');
   const shader = { vertexShader: ShaderLib.basic.vertexShader, fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} };
   mesh.material.onBeforeCompile(shader);
   assert.ok(shader.vertexShader.includes('vNear = aNear;') && shader.vertexShader.includes('vEye = mvPosition.xyz;'));
   assert.match(shader.vertexShader, /transformed\.xy \*= mix\(1\.0, aEnd\.x, position\.z\);/);
   assert.match(shader.fragmentShader, /diffuseColor\.a \*= clamp\(.*vNear.*, vLeast, 1\.0\);/);
+  assert.match(shader.fragmentShader, /if \(vSlim > 0\.0\)/, 'and one with a `slim` is never wider than that on the screen, however near');
   lines.dispose();
 });
