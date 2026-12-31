@@ -11,8 +11,8 @@ const DRONE = DRONE_UNIT / UNIT; // a drone at the size it has in the game
 const HEGEMONY = Object.freeze({ body: 0x646b76, accent: 0x8e6a42, patch: 0x4d545f, dark: 0x30353d, metal: 0x878e98, soot: 0x15161a, glass: 0x0a1118, fire: 0xffb070, lamp: 0xff8a34, vein: 0xffb060, mark: 0x5a2414 });
 const COMPACT = Object.freeze({ body: 0xe6e1d2, accent: 0x2f6db5, patch: 0xc8c6bc, dark: 0x465262, metal: 0x9aa3ae, soot: 0x14181f, glass: 0x0a1118, fire: 0x9fd8ff, lamp: 0xbfe4ff, vein: 0xdcecff, iron: 0xa9b1bb, keen: 0x858e9a });
 
-const box = (k, size, at, paint, o = {}) => k.box(size, at, { paint, both: false, ...o });
-const pair = (k, size, at, paint, o = {}) => k.box(size, at, { paint, both: true, ...o });
+export const box = (k, size, at, paint, o = {}) => k.box(size, at, { paint, both: false, ...o });
+export const pair = (k, size, at, paint, o = {}) => k.box(size, at, { paint, both: true, ...o });
 /** `draw` stood on end at [x, y, z]: what is drawn towards +z points up. */
 const upright = (k, [x, y, z], draw) => k.turned(([a, b, c]) => [x + a, y + c, z - b], draw);
 
@@ -69,14 +69,14 @@ function ironmawRails(k) {
 }
 
 /** A seismic charge: a banded ball, a pale eye in its end. */
-function charge(k, [x, y, z], r = 0.62) {
+export function charge(k, [x, y, z], r = 0.62) {
   const ring = (t, p, by = 1) => [z + Math.sin(t) * r, Math.cos(t) * r * by, Math.cos(t) * r * by, p];
   k.drum([x, y], [ring(-1.5, 'metal'), ring(-1.1, 'metal'), ring(-0.7, 'metal'), ring(-0.32, 'dark'), ring(-0.3, 'accent', 1.1), ring(0.3, 'accent', 1.1), ring(0.32, 'metal'), ring(0.7, 'metal'), ring(1.1, 'metal'), ring(1.5, 'metal')], { seg: 14, both: false });
   k.drum([x, y], [[z + r * 0.86, 0.24, 0.24, 'dark'], [z + r * 1.08, 0.24, 0.24, 'dark'], [z + r * 1.08, 0.15, 0.15, 'lamp'], [z + r * 1.06, 0.01, 0.01, 'lamp']], { seg: 10, both: false });
 }
 
 /** The one missile that opens into six: a fat body, its six petals parted by dark seams, a blunt nose, a short tail. */
-function fatMissile(k, [x, y, z], r, long) {
+export function fatMissile(k, [x, y, z], r, long) {
   const at = (t, w, p) => [z + (t - 0.5) * long, r * w, r * w, p];
   k.drum([x, y], [at(0, 0.02, 'metal'), at(0, 0.34, 'metal'), at(0.09, 0.74, 'accent'), at(0.2, 0.97, 'body'), at(0.27, 1, 'body'), at(0.74, 1, 'dark'), at(0.745, 1.05, 'dark'), at(0.8, 1.05, 'body'), at(0.805, 0.98, 'body'), at(0.95, 0.86, 'soot'), at(1, 0.7, 'soot'), at(1, 0.02, 'soot')], { seg: 16, both: false });
   for (let i = 0; i < 6; i++) {
@@ -102,7 +102,7 @@ function rack(k, x, path, balls, r = 0.62) {
   for (const z of balls) charge(k, [x, floor(z) + 0.04 + r, z], r);
 }
 
-const bridge = (k, [x, y, z], w, h, long) => {
+export const bridge = (k, [x, y, z], w, h, long) => {
   const t = k.hull([[z - long / 2, w * 0.72, h * 0.45, h * 0.5, x, y + h / 2], [z - long / 4, w, h / 2, h / 2, x, y + h / 2], [z + long / 2, w * 0.9, h * 0.42, h / 2, x, y + h / 2]], { section: 'block' });
   box(k, [w * 1.36, 0.13, 0.08], [x, y + h * 0.72, z - long * 0.47], 'vein', { cut: 0 });
   k.plate(t, [z - long * 0.2, z + long * 0.4], [-0.9, 0.9], { rise: 0.1, paint: 'patch' });
@@ -160,7 +160,7 @@ function hegemonyB(k, { open = false } = {}) {
 // ---------- the Compact's ----------
 
 /** A launch hatch of the deck at [x, y, z], `w` across, hinged on side `s`: a coaming, a well with a missile's head in it, a lid. */
-function hatch(k, [x, y, z], w, s, open) {
+export function hatch(k, [x, y, z], w, s, open) {
   const t = 0.16, h = 0.22;
   for (const q of SIDES) { box(k, [t, h, w], [x + q * (w - t) * 0.5, y + h / 2, z], 'patch', { cut: 0.03 }); box(k, [w - t * 2, h, t], [x, y + h / 2, z + q * (w - t) * 0.5], 'patch', { cut: 0.03 }); }
   if (!open) { box(k, [w - 0.1, 0.12, w - 0.1], [x, y + h + 0.05, z], 'body', { cut: 0.04 }); box(k, [w * 0.62, 0.05, 0.16], [x, y + h + 0.13, z], 'accent', { cut: 0 }); return; }
@@ -171,7 +171,7 @@ function hatch(k, [x, y, z], w, s, open) {
 }
 
 /** The one great hatch, for the heavy missile that goes through armour: two leaves in a blue frame, and when they part its steel point stands up out of the well. */
-function greatHatch(k, [x, y, z], w, open) {
+export function greatHatch(k, [x, y, z], w, open) {
   const t = 0.26, h = 0.32;
   for (const q of SIDES) { box(k, [t, h, w], [x + q * (w - t) * 0.5, y + h / 2, z], 'accent', { cut: 0.05 }); box(k, [w - t * 2, h, t], [x, y + h / 2, z + q * (w - t) * 0.5], 'accent', { cut: 0.05 }); }
   if (!open) {
@@ -185,10 +185,10 @@ function greatHatch(k, [x, y, z], w, open) {
   for (const q of SIDES) box(k, [0.18, w / 2, w - 0.3], [x + q * (w / 2 + 0.06), y + h + w / 4 - 0.06, z], 'body', { cut: 0.05, rot: [0, 0, -q * 0.2] });
 }
 
-/** A drone of the Swarm's, its nose `out` (1 to the right, -1 to the left, 0 ahead), in the Swarm's own steel. */
-function drone(k, at, out = 0) {
+/** A drone of the Swarm's, its nose `out` (1 to the right, -1 to the left, 0 ahead), in the Swarm's own steel. Whole: what it breaks into is not told apart (`tag`). */
+export function drone(k, at, out = 0) {
   const turn = out ? ([x, y, z]) => [at[0] - out * z, at[1] + y, at[2] + out * x] : ([x, y, z]) => [at[0] + x, at[1] + y, at[2] + z];
-  k.turned(turn, () => k.repainted({ body: 'iron', patch: 'keen' }, () => k.place([0, 0, 0], DRONE, () => drawDrone(k))));
+  k.turned(turn, () => k.repainted({ body: 'iron', patch: 'keen' }, () => k.place([0, 0, 0], DRONE, () => drawDrone({ ...k, tag: (n, draw) => draw() }))));
 }
 
 /** The jamming dish, facing ahead and a little up, `R` across its half: a deep bowl with a thick rim, its horn on three legs, a drum of a mount behind it. */
