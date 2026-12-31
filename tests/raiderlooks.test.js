@@ -116,7 +116,7 @@ test('it stays inside its sphere, captured and all, however its parts stand', ()
       moves.set(n ? { ...anyState(rng, n % 3), kick: rng.range(0, 1), spin: rng.range(0, 9), turrets } : restState());
       for (let i = 0; i < position.count; i++) if (!n || part.getX(i) >= 0) reach = Math.max(reach, carried(moves.uniforms, v.fromBufferAttribute(position, i), part.getX(i)).length());
     }
-    assert.ok(reach <= built.geometry.boundingSphere.radius, `${name}: ${reach.toFixed(2)} past ${built.geometry.boundingSphere.radius.toFixed(2)}`);
+    assert.ok(reach <= built.geometry.boundingSphere.radius, `${name} ${captured}: ${reach.toFixed(2)} past ${built.geometry.boundingSphere.radius.toFixed(2)}`);
   }
 });
 

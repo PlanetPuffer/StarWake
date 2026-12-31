@@ -63,14 +63,16 @@ function* survey(spec) {
   hulls.set(id, hull);
   return hull;
 }
-/** A sheet over the hull: `ray(u, v)` its `[from, way]`, all of one `v` in one plane across `axis`, felt out once on a grid and eased over the hull's steps, never below them. `least`: how far out it lies where there is no hull. */
+/** A sheet over the hull: `ray(u, v)` its `[from, way]`, all of one `v` in one plane across `axis`, felt out once on a grid and eased over the hull's steps. What is narrower than two cells of the grid, or stands off it far past the rest (a fin, a hoop round it), is let through: the sheet never climbs it. `least`: how far out it lies where there is no hull. */
 function draped(hull, axis, ray, least = 0) {
   const n = 8, far = list(n + 1, (j) => { const row = hull.crossing(axis, ray(0, j / n)[0][axis]); return list(n + 1, (i) => max(least, hull.reach(...ray(i / n, j / n), row))); });
   const near = (f, i, j) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => f[min(n, max(0, j + a))][min(n, max(0, i + b))]));
-  const top = far.map((r, j) => r.map((_, i) => max(...near(far, i, j)))), soft = top.map((r, j) => r.map((x, i) => (x + near(top, i, j).reduce((s, y) => s + y, 0) / 9) / 2));
+  const each = (f, of) => f.map((r, j) => r.map((_, i) => of(...near(f, i, j)))), some = far.flat().sort((a, b) => a - b), most = STANDS * some[some.length >> 1];
+  const top = each(each(each(far.map((r) => r.map((x) => min(x, max(most, least)))), min), max), max), soft = top.map((r, j) => r.map((x, i) => (x + near(top, i, j).reduce((s, y) => s + y, 0) / 9) / 2));
   const at = (u, v) => { const x = min(1, max(0, u)) * n, y = min(1, max(0, v)) * n, i = min(n - 1, Math.floor(x)), j = min(n - 1, Math.floor(y)); return mix(mix(soft[j][i], soft[j][i + 1], x - i), mix(soft[j + 1][i], soft[j + 1][i + 1], x - i), y - j); };
   return (u, v, up) => { const [from, way] = ray(u, v); return add(from, way, at(u, v) + up); };
 }
+const STANDS = 1.7; // how many times as far out as its middle height a sheet may lie
 /** Round a hull whose middle is [`x`, `y`], from angle `a0` to `a1` (degrees: 0 its right, 90 its top) and `z0` to `z1`; and over a wing, `x0` out to `x1`, over the share `q0` to `q1` of its chord. */
 const round = (hull, [x, y], [a0, a1], [z0, z1], least) => draped(hull, 2, (u, v) => { const a = mix(a0, a1, u) * DEG; return [[x, y, mix(z0, z1, v)], [cos(a), sin(a), 0]]; }, least);
 const over = (hull, [x0, x1], [near, far]) => draped(hull, 0, (u, v) => [[mix(x0, x1, v), -0.6, mix(mix(near[0], far[0], v), mix(near[1], far[1], v), u)], [0, 1, 0]], 0.6);
@@ -118,11 +120,11 @@ function wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
   laps(s, S(1), { n, t, lift: t, base: 0.5 * t, plum: [1], salt: 5 });
   laps(s, S(-1), { n: 2, t, lift: 0.4 * t, base: 0, plum: [], salt: 6 });
 }
-/** A nose or a back: shell over and under a dark core, light along the seams at its sides, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do. */
-function pod(s, t, { mid, r, z0, z1, over = 3, under = 2, plum = [1], turn = 0, bore = 0 }) {
-  cord(s, [...mid(0.04), mix(z0, z1, 0.04)], [...mid(0.96), mix(z0, z1, 0.96)], r(0.1).map((x) => x * 0.86), r(0.9).map((x) => x * 0.86));
-  laps(s, tube(mid, r, [8 + turn, 168 + turn], [z0, z1]), { n: over, t, plum, salt: 7, nu: 4 });
-  laps(s, tube(mid, r, [190 + turn, 350 + turn], [z0, z1]), { n: under, t, lift: 0.5 * t, base: 0.2 * t, plum: [], salt: 8, nu: 4 });
+/** A nose or a back: shell over and under a dark core, light along the seams at its sides, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do; `end`, how far back the dark goes. */
+function pod(s, t, { mid, r, z0, z1, over = 3, under = 2, plum = [1], end = 0.96, bore = 0 }) {
+  cord(s, [...mid(0.04), mix(z0, z1, 0.04)], [...mid(end), mix(z0, z1, end)], r(0.1).map((x) => x * 0.86), r(0.9).map((x) => x * 0.86));
+  laps(s, tube(mid, r, [8, 168], [z0, z1]), { n: over, t, plum, salt: 7, nu: 4 });
+  laps(s, tube(mid, r, [190, 350], [z0, z1]), { n: under, t, lift: 0.5 * t, base: 0.2 * t, plum: [], salt: 8, nu: 4 });
   if (bore) s.core([...mid(0), z0 + 0.5 * bore], [r(0)[0] * 0.93, r(0)[1] * 0.93, bore], { nu: 8, nv: 4 });
 }
 
@@ -149,13 +151,13 @@ const GROW = {
     wing(s, t, { root: m(root, 0.7 * h.body), tip: m(out, 0.95 * h.hi[0]), chord: [long(root), max(long(mid), 0.35 * span), max(long(out), 0.3 * span)], high: max(0.06 * span, 0.09 * long(root)), bow: 0.05 * span });
   },
   nose(k, s, t, h) {
-    const zc = mix(h.lo[2], h.hi[2], NOSE), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2];
-    pod(s, t, { mid: () => [0, y], r: (v) => [w * (0.35 + 0.68 * v ** 0.6), high * (0.38 + 0.66 * v ** 0.6)], z0: h.lo[2] + 0.03 * L, z1: zc + 0.05 * L, over: 2, under: 1, plum: [0], bore: 0.05 * L });
+    const zc = mix(h.lo[2], h.hi[2], NOSE), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], tip = 0.28 * min(w, high);
+    pod(s, t, { mid: () => [0, y], r: (v) => [mix(tip, 1.03 * w, v ** 0.6), mix(tip, 1.04 * high, v ** 0.6)], z0: h.lo[2] + 0.03 * L, z1: zc + 0.05 * L, over: 2, under: 1, plum: [0], bore: 0.05 * L });
   },
   back(k, s, t, h) {
-    const zc = mix(h.hi[2], h.lo[2], BACK), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], z1 = h.hi[2] - 0.02 * L;
-    pod(s, t, { mid: () => [0, y], r: (v) => [w * (1.04 - 0.12 * v), high * (1.04 + 0.04 * v)], z0: zc - 0.05 * L, z1, over: 2, under: 1, plum: [0] });
-    iris(k, s, [0, y, z1 - 0.03 * L], 0.8 * min(w, high));
+    const zc = mix(h.hi[2], h.lo[2], BACK), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], z1 = h.hi[2] - 0.02 * L, z0 = zc - 0.05 * L, throat = 0.8 * min(w, high);
+    pod(s, t, { mid: () => [0, y], r: (v) => [w * (1.04 - 0.12 * v), high * (1.04 + 0.04 * v)], z0, z1, over: 2, under: 1, plum: [0], end: (z1 - 0.03 * L - 0.45 * throat - z0) / (z1 - z0) });
+    iris(k, s, [0, y, z1 - 0.03 * L], throat);
   },
 };
 
