@@ -3613,7 +3613,7 @@ const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], f
   { call: `(() => {
     const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, starts = ${JSON.stringify(starts)}, up = new V(0, 1, 0);
     sim.invincible = ${!hurts}; sim.killAllEnemies(); document.getElementById('hud').style.display = 'none';
-    const c = sim.callRogueCruiser(), stood = f.position.clone();
+    const c = sim.callRogueCruiser(9), stood = f.position.clone();
     if (!c) return 'FAIL: it did not come';
     const step = () => {
       for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') e.alive = false;

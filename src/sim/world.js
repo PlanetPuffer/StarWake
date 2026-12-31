@@ -1967,7 +1967,7 @@ export function createSim({
     /** Debug: navy's cruiser `design` jumps in likewise (see callCruiser). */
     callCruiser: (design, from) => callCruiser(design, from),
     /** Debug: the rogues' cruiser comes to you from out of your sight (see roguecruiser.js), or null. */
-    callRogueCruiser: () => (terrain || !player.alive ? null : rogueCruisers.stand({ palette: pickSidePalette(createRng(seed).fork('rogue cruiser paint'), 'rogue', 'gunboat') })),
+    callRogueCruiser: (sector) => (terrain || !player.alive ? null : rogueCruisers.stand({ sector, palette: pickSidePalette(createRng(seed).fork('rogue cruiser paint'), 'rogue', 'gunboat') })),
     /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, anywhere in space and whenever, past WAKE_CAP. */
     wakeWreck(ship) {
       forced = true;
@@ -7451,7 +7451,7 @@ export function createSim({
   /** What a line shot meets and whom it hurts (see lineshot.js): you, and a wingman as any boss's line of fire does. */
   const lineIo = {
     player, wing: () => sim.wing, may: (w) => (w === player ? w.alive : mayStrike(w)), at: (w) => w.flight.position, radius: (w) => shotRadius(w) * HIT_SCALE,
-    stop: (from, to, out) => lineStops(from, to, out, heldDebris),
+    stop: (from, to, out, clearOf) => lineStops(from, to, out, heldDebris, clearOf),
     others: (ship, each) => { if ((ship.mount?.host ?? ship).rogue) forRogue(each); }, // the rogues' cruiser's meet every navy's and the Bloom's too
     hurt: (w, damage, at, way, ship) => {
       const was = layersOf(w);
@@ -13717,10 +13717,10 @@ export function createSim({
     return firstMet(p0, p1, out, passes, own, theirs, clearOf);
   }
   /** Where a long line from p0 to p1 stops, into `out`, as hitsTerrain has it; whether it does. (Not by what: of two rocks it starts inside at once the grid gives it either first.) */
-  function lineStops(p0, p1, out, passes) {
+  function lineStops(p0, p1, out, passes, clearOf) {
     _near.length = 0;
     obstacleGrid.queryLine(p0, p1, _near);
-    return firstMet(p0, p1, out, passes, false, false, null) !== null;
+    return firstMet(p0, p1, out, passes, false, false, clearOf) !== null;
   }
   /** hitsTerrain's answer, of what the grid has in `_near`. */
   function firstMet(p0, p1, out, passes, own, theirs, clearOf) {

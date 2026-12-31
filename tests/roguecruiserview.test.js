@@ -21,7 +21,7 @@ function called(hull = null) {
   sim.invincible = true;
   const effects = new Proxy({}, { get: (_, name) => () => { counts[name] = (counts[name] ?? 0) + 1; return 0; } });
   const cruisers = createCruisers(root, effects, new THREE.Vector3(0, 0, -5000)), fight = createCruiserFight(sim, root, effects, cruisers, (ship) => (hull ? hull(ship) : ship.flight));
-  const c = sim.callRogueCruiser();
+  const c = sim.callRogueCruiser(11);
   let time = 0;
   const frame = (step = true) => {
     fight.beforeStep();
@@ -433,7 +433,7 @@ test('the light in its opened nose stays between the prongs: never before their 
   assert.ok(seen >= 60, `${seen} seen`);
 });
 
-test("its lamps' light is whole as far as whom it is on, and from there on, where your eye is, gone but from far off", () => {
+test("its lamps' light is whole as far as whom it is on, ends there if it burns them, and else is from there on, where your eye is, gone but from far off", () => {
   const { c, root, frame } = called(), lines = () => root.children.find((o) => o.name === 'lines'), at = new THREE.Vector3(), way = new THREE.Vector3(), m = new THREE.Matrix4();
   for (const phase of ['hold', 'burn']) {
     let shot = null;
@@ -454,7 +454,7 @@ test("its lamps' light is whole as far as whom it is on, and from there on, wher
       if (near.getX(n) < 100) assert.ok(ends < 12, `it ends ${ends} short of or past its mark`);
       else { past++; assert.ok(begins < 12 && near.getX(n) >= 300, `past it, from ${begins} off`); }
     }
-    assert.ok(past > 0, phase);
+    assert.equal(past === 0, shot.struck.size > 0, `${phase}: ${past} past it`); // (it burns whoever is first on it, and nobody behind)
     assert.ok(aside < 2, `its far end ${aside} to the side of its line`);
   }
 });

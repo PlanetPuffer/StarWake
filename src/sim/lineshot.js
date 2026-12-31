@@ -16,11 +16,11 @@ const OVER = 1e-9; // a phase's clock this near nothing is run out
  * the hold; or `dir`, a unit vector it keeps. `pins`: once it holds, it goes on through where it was laid from its muzzle as
  * that flies on, not from where that was (a ship that keeps pace with you leaves the other behind). `ok()`: false once it
  * can fire no longer, and it is over. `fires()`: told as it does, before anybody is struck. `hit(who)`: told of whoever it strikes and harms.
- * `ends`: it stops at the first ship on it, and harms nobody behind.
+ * `ends`: it stops at the first ship on it, and harms nobody behind. `clearOf`: the ship whose own hull does not stop it (its muzzle may stand in that).
  */
-export function addLine(lines, { ship, spec, muzzle, lead = null, dir = null, pins = false, ok = null, fires = null, hit = null, ends = false }) {
+export function addLine(lines, { ship, spec, muzzle, lead = null, dir = null, pins = false, ok = null, fires = null, hit = null, ends = false, clearOf = null }) {
   if (lines.length >= MAX_LINES) return null;
-  const shot = { ship, spec, muzzle, lead, phase: 'follow', t: spec.follow, from: new Vector3(), to: new Vector3(), dir: new Vector3(0, 0, -1), struck: new Set(), at: pins ? new Vector3() : null, ok, fires, hit, ends };
+  const shot = { ship, spec, muzzle, lead, phase: 'follow', t: spec.follow, from: new Vector3(), to: new Vector3(), dir: new Vector3(0, 0, -1), struck: new Set(), at: pins ? new Vector3() : null, ok, fires, hit, ends, clearOf };
   if (dir) shot.dir.copy(dir);
   aim(shot, 0);
   shot.to.copy(shot.from).addScaledVector(shot.dir, spec.reach);
@@ -40,8 +40,8 @@ function aim(shot, dt) {
 }
 
 /**
- * Every shot in `lines` through `dt`; one run out, or whose ship is gone, is taken out. `io`: `stop(from, to, out)` (truthy,
- * with where into `out`, if something stops a line), `player`, `wing()`, `may(ship)` (may it, of those two, be hurt), `others(ship, each)` (whom else that ship's lines meet; none without it), `at(ship)`,
+ * Every shot in `lines` through `dt`; one run out, or whose ship is gone, is taken out. `io`: `stop(from, to, out, clearOf)` (truthy,
+ * with where into `out`, if something but `clearOf` stops a line), `player`, `wing()`, `may(ship)` (may it, of those two, be hurt), `others(ship, each)` (whom else that ship's lines meet; none without it), `at(ship)`,
  * `radius(ship)` and `hurt(ship, damage, point, from direction, source)`, true if that did it any harm.
  */
 export function stepLines(lines, dt, io) {
@@ -72,7 +72,7 @@ function step(shot, dt, io) {
   if (shot.phase === 'hold' && shot.t <= OVER) { shot.phase = 'burn'; shot.t += Math.max(spec.burn, FLASH); fired = true; }
   if (shot.phase === 'burn' && !fired && shot.t <= OVER) return false;
   shot.to.copy(shot.from).addScaledVector(shot.dir, spec.reach);
-  if (io.stop(shot.from, shot.to, _end)) shot.to.copy(_end);
+  if (io.stop(shot.from, shot.to, _end, shot.clearOf)) shot.to.copy(_end);
   if (fired) shot.fires?.();
   if (shot.phase !== 'burn' || !(fired || spec.burn > 0) || spec.damage === 0) return true;
   _first.who = null;

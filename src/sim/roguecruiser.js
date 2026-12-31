@@ -122,8 +122,8 @@ export function createRogueCruisers(world) {
     return from(best);
   }
 
-  /** It comes, shut, at a run, out of your sight. Null with a cruiser or a battle here. */
-  function stand({ palette }) {
+  /** It comes, shut, at a run, out of your sight, with the weapons it has in sector `sector`. Null with a cruiser or a battle here. */
+  function stand({ palette, sector }) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
     const gone = new Set(), c = makeCruiser(world, SHEATH, {
       side: SHEATH.side, palette, arrival: 0, flagship: null, battle: false, leads: true, rogue: true, wave: null, gone,
@@ -152,7 +152,7 @@ export function createRogueCruisers(world) {
       if (p.takes !== 1) part.struckHull = (amount) => amount * p.takes;
       part.plate = p;
     }
-    guns.fit(c);
+    guns.fit(c, sector);
     settle(c);
     c.mark = choose(c);
     after(c);

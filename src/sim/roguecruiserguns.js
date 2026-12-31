@@ -43,7 +43,7 @@ const LEADS = Object.freeze([1, 0.75, 0.5, 0.25, 0]);
  * Its attacks. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken)`:
  * whether it may be begun at them with a gun not in `taken`, which its own is then put in. `loose`: it goes for whoever is nearest, at no mark. `begin(c, a)`, then `step(c, a, dt)`, false once it is over: a lost gun, a dead mark
  * or the fins shutting ends it, never a mark its gun cannot follow (see io.aims). `shuts`: which others would
- * shut its way out, and so never go with it.
+ * shut its way out, and so never go with it. `from`: the first sector it is fought with in (any, without).
  */
 export function attacks(io) {
   return {
@@ -70,7 +70,7 @@ export function attacks(io) {
       },
     },
     great: {
-      tell: GREAT.follow + GREAT.hold, lasts: FLASH, shuts: [],
+      tell: GREAT.follow + GREAT.hold, lasts: FLASH, shuts: [], from: 9,
       can: (c) => io.any(c, STEELS),
       at: (c, mark, taken) => io.free(c, STEELS, taken, (i) => io.reaches(c, i, mark, GREAT)) >= 0,
       begin(c, a) { a.gun = io.free(c, STEELS, [], (i) => io.reaches(c, i, a.mark, GREAT)); a.lines.push(io.line(c, a, a.gun, GREAT)); },
@@ -132,7 +132,7 @@ function choices(rows, combos) {
   });
 }
 
-const _to = new Vector3(), _from = new Vector3(), _way = new Vector3(), _led = new Vector3(), _side = new Vector3(), _q = new Quaternion(), _aim = { yaw: 0, pitch: 0 }, _mark = { flight: null }, _may = [], _taken = [], ORDER = Object.freeze([]);
+const _to = new Vector3(), _from = new Vector3(), _way = new Vector3(), _led = new Vector3(), _then = new Vector3(), _side = new Vector3(), _q = new Quaternion(), _aim = { yaw: 0, pitch: 0 }, _mark = { flight: null }, _may = [], _taken = [], ORDER = Object.freeze([]);
 
 /** `world`: `sim`, `emit`, `rng`, `sees(c)`, `foes(each)` (every ship not yours that its fire meets) and `shock(who, harm, c)`. */
 export function createRogueGuns(world) {
@@ -151,10 +151,12 @@ export function createRogueGuns(world) {
     comes: (c, mark, spec) => (spec.speed ? mark.flight.position.distanceTo(c.flight.position) / spec.speed : 0),
     clear: (c, i, at) => clear(i, inHers(c, at, _to), c.arms.pose),
     nose: (c, at) => noseClear(inHers(c, at, _to), c.arms.pose),
-    /** Gun `i`, or the nose (-1), is laid on `at` in the world; or, with that out of its swing or its way there not clear, it stays as it last lay on its ship. Where that is. */
-    aims(c, i, at) {
+    /** The same of gun `i` or of the nose (-1). */
+    sure: (c, i, at) => (i < 0 ? io.nose(c, at) : io.clear(c, i, at)),
+    /** Gun `i`, or the nose (-1), is laid on `at` in the world; or, with that out of its swing or its way there not clear, or not to be so in `wait` s as the ship flies on, it stays as it last lay on its ship. Where that is. */
+    aims(c, i, at, wait = 0) {
       const gun = i < 0 ? c.arms.nose : c.arms.guns[i];
-      if (i < 0 ? io.nose(c, at) : io.clear(c, i, at)) gun.own.copy(inHers(c, gun.to.copy(at), _to));
+      if (io.sure(c, i, at) && (!wait || io.sure(c, i, _then.copy(at).addScaledVector(c.flight.velocity, -wait)))) gun.own.copy(inHers(c, gun.to.copy(at), _to));
       else inWorld(c, gun.to.copy(gun.own));
       return gun.to;
     },
@@ -260,11 +262,11 @@ export function createRogueGuns(world) {
       const { arms } = c, gun = i < 0 ? arms.nose : arms.guns[i], f = a.mark.flight, bolt = i < 0;
       if (!bolt) io.aims(c, i, f.position);
       const shot = addLine(sim.lines, {
-        ends: true,
+        ends: true, clearOf: c,
         ship: c.parts.find((p) => p.of === (bolt ? 'prow' : GUNS[i].name)), spec, pins: true,
         muzzle: (out) => (bolt ? inWorld(c, noseAt(c.fly.act, out)) : io.muzzle(c, i, gun.to, out)),
-        lead: (t, out) => out.copy(io.aims(c, i, out.copy(f.position).addScaledVector(f.velocity, t + io.comes(c, a.mark, spec)))),
-        ok: () => (shot?.phase === 'follow' ? c.fly.act >= 1 && a.mark.alive && (!bolt || io.finds(c, a.mark)) : bolt ? io.nose(c, gun.to) : io.clear(c, i, gun.to)),
+        lead: (t, out) => out.copy(io.aims(c, i, out.copy(f.position).addScaledVector(f.velocity, t + io.comes(c, a.mark, spec)), t)),
+        ok: () => (shot?.phase === 'follow' ? c.fly.act >= 1 && a.mark.alive && (!bolt || io.finds(c, a.mark)) : io.sure(c, i, gun.to)),
         fires: () => { a.struck = true; if (spec.speed) io.slug(c, shot, spec); emit({ type: 'sheath', what: 'strikes', attack: a.name, id: c.id, gun: i, time: Math.max(spec.burn, FLASH), pos: shot.from.clone(), ...whose(a) }); },
         hit: bolt ? (who) => shocked(who, c) : null,
       });
@@ -362,8 +364,8 @@ export function createRogueGuns(world) {
     });
     return mark;
   }
-  /** Whether it still has all that `o` takes. */
-  function has(c, o) { for (let i = 0; i < o.parts.length; i++) if (!rows[o.parts[i]].can(c)) return false; return true; }
+  /** Whether it has all that `o` takes: in its sector, and still. */
+  function has(c, o) { for (let i = 0; i < o.parts.length; i++) if ((rows[o.parts[i]].from ?? 0) > c.arms.sector || !rows[o.parts[i]].can(c)) return false; return true; }
   /** How many two that go together it still has: those it was `given`, or all. */
   function twos(c, given) { let n = 0; for (let i = 0; i < all.length; i++) if (all[i].parts.length === 2 && (!given || all[i].given) && has(c, all[i])) n++; return n; }
   /** Whether `o` can be begun at `mark`, and be over before it glides no more. */
@@ -430,10 +432,10 @@ export function createRogueGuns(world) {
   }
 
   return {
-    /** The guns of `c`, which has just come. */
-    fit(c) {
+    /** The guns of `c`, which has just come to sector `sector`: which of its weapons it has there. */
+    fit(c, sector) {
       const gun = () => ({ on: false, lit: 0, to: new Vector3(), own: new Vector3() }); // `to`: what it is laid on; `own`: that on its own ship, as it last was clear
-      c.arms = { rest: FIRST, last: null, count: 0, alone: 0, yours: false, since: -Infinity, now: ORDER, under: null, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, parts: false, pose: { act: 0, parted: 0, gone: [] } };
+      c.arms = { sector, rest: FIRST, last: null, count: 0, alone: 0, yours: false, since: -Infinity, now: ORDER, under: null, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, parts: false, pose: { act: 0, parted: 0, gone: [] } };
       c.lamps = LAMPS.map((i) => ({ gun: i, part: c.parts.find((p) => p.of === GUNS[i].name), lit: 0, shot: null, serial: 0 }));
       c.burns = 0; // s till a lamp may take a missile
     },

@@ -1815,7 +1815,7 @@ function callCruiserAhead() {
 /** Debug: the rogues' cruiser comes from behind you, unless a cruiser is here. */
 function callRogueCruiser() {
   if (!sim.player.alive) return;
-  if (sim.callRogueCruiser()) hud.debug("ROGUES' CRUISER INBOUND");
+  if (sim.callRogueCruiser(run.sector)) hud.debug("ROGUES' CRUISER INBOUND");
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 

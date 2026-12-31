@@ -38,10 +38,18 @@ test('a new run, its time begun again, is heard at once', () => {
   assert.equal(played.length, 2);
 });
 
+/** Those of its attacks that have no sound yet: each goes from here to WARNINGS with its own. */
+const UNHEARD = ['great'];
 const WARNINGS = { lamps: 'rogueLamps', lightning: 'rogueBolt', thorns: 'rogueThorns', spit: 'rogueSpit' };
 
 test('each attack has a warning of its own, as long as till it strikes', () => {
-  assert.deepEqual(Object.keys(WARNINGS).sort(), Object.keys(attacks({})).sort(), 'every attack it has');
+  assert.deepEqual([...Object.keys(WARNINGS), ...UNHEARD].sort(), Object.keys(attacks({})).sort(), 'every attack it has');
+  for (const attack of UNHEARD) {
+    const { played, told } = ear();
+    told('warns', 1, { attack, time: 2.5 });
+    told('strikes', 4, { attack, time: 0.1 });
+    assert.equal(played.length, 0, `${attack} has a sound: name it in WARNINGS`);
+  }
   for (const [attack, name] of Object.entries(WARNINGS)) {
     const { played, told } = ear();
     told('warns', 1, { attack, time: 2.5 });

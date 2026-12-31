@@ -37,7 +37,7 @@ const SHEATH = (far, round, state = '') => `{
   }`;
 /** Page code: the rogues' cruiser as the sim flies it, gliding on its jets, you `far` before it; with `then` done to it (`c` the sim's, `ship` the picture's). */
 const SHEATHFLIES = (far, then = '') => `{
-    const s = sw.sim, f = s.player.flight, c = s.callRogueCruiser(), stood = f.position.clone(), on = (n) => { for (let i = 0; i < n * 60; i++) { f.position.copy(stood); sw.advance(1 / 60); } };
+    const s = sw.sim, f = s.player.flight, c = s.callRogueCruiser(11), stood = f.position.clone(), on = (n) => { for (let i = 0; i < n * 60; i++) { f.position.copy(stood); sw.advance(1 / 60); } };
     let t = 0;
     for (; t < 60 && !(c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((o) => o.fire > 0.3)); t += 0.1) on(0.1);
     if (t >= 60) throw new Error('it never glides');

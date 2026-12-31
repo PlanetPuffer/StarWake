@@ -29,12 +29,14 @@ export function createSheathEar(audio, heard, cruiser) {
       audio.jetsCatch(heard(ev.pos, { level: 1 - PUSHES * (1 - Math.min(1, ev.push)) }));
     },
     warns: (ev) => {
-      audio[WARNING[ev.attack]](ev.time, heard(ev.pos, { ...(ev.under ? UNDER : aimed(ev)), of: warningOf(ev.id, ev.attack) }));
+      const name = WARNING[ev.attack];
+      if (name) audio[name](ev.time, heard(ev.pos, { ...(ev.under ? UNDER : aimed(ev)), of: warningOf(ev.id, ev.attack) }));
     },
     stops: (ev) => audio.cut(warningOf(ev.id, ev.attack)),
     strikes: (ev, time) => {
       const place = () => heard(ev.pos, { ...aimed(ev), of: ev.id });
-      if (ev.attack !== 'lamps') { audio.rogueBoltStrikes(place()); return; }
+      if (ev.attack === 'lightning') audio.rogueBoltStrikes(place());
+      if (ev.attack !== 'lamps') return;
       const pair = `${ev.id} ${time}`; // each lamp says it, both at once: one burning
       if (pair !== lit) audio.rogueLampsBurn(ev.time, place());
       lit = pair;

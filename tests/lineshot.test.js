@@ -121,6 +121,17 @@ test('what stops it stops the line and the shot', () => {
   assert.equal(hits.length, 0);
 });
 
+test('in the world: the hull it leaves from the inside of does not stop it, told that it is that ship\'s', () => {
+  for (const own of [true, false]) {
+    const sim = world(), c = sim.callRogueCruiser(11), box = c.hull.solids[0].center.clone().applyQuaternion(c.flight.quaternion).add(c.flight.position);
+    assert.ok(c.hull.solids.length > 0);
+    const shot = addLine(sim.lines, { ship: { id: 9, alive: true }, spec, muzzle: (out) => out.copy(box), dir: new Vector3(0, 1, 0), clearOf: own ? c : null });
+    sim.step(DT, level(sim));
+    const long = shot.from.distanceTo(shot.to);
+    assert.ok(own ? long > spec.reach - 1 : long < 1, `${long}`);
+  }
+});
+
 test('it goes with the ship that fires it, and only so many are in the air', () => {
   const { io } = range(), lines = [], from = { id: 3, alive: true };
   addLine(lines, { ship: from, spec, muzzle, dir: new Vector3(0, 0, -1) });
