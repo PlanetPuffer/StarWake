@@ -208,3 +208,4 @@ What differs from the picture the owner picked, and why:
 - **The guns turn on pins** in their mounts, not at the arm's foot: turned at the foot, a muzzle swung across the point.
 - **The jets leave a mouth** in each fin's end. In the rough model they stood beside it.
 - **New:** the two Bloom peaks on the skin, the four prongs in the point, stumps, and the rough plates of its return.
+- **The peaks lie flat** (the owner, 30 Dec 2026, of the horns they were: "Flatter"): each a low, broad fairing in three lapping plates along a shoulder of the skin, its light at the skin's lip. Their beams clear the point by 1.2 beyond a beam's own half width with a target 60 off its nose and as far aside as it looks, by more at every range it fights at (`peakClear`, which now thins a prong toward its tip as it is drawn).
