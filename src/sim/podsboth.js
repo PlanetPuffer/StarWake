@@ -88,16 +88,17 @@ export function setsOut(both, room) {
 export const podsLeft = (both, loadLeft) => both.pods.fromDark - both.pods.dark + seatsLeft(both) + both.drops.reduce((n, d) => n + (d.at === 'seated' ? 0 : loadLeft(d)), 0);
 
 /**
- * While you are below its great ship goes round over the clouds, and charges by its clock, every other time at your satellite: `dt` on; whether its beams are on that now. Its brood's clock runs on, too. `held`: hurt by you so far, it lets its last pods go first.
+ * While you are below its great ship goes round over the clouds, and charges by its clock: `dt` on; whether its beams are on your satellite now. It goes for that as it does above (crescentcharge.js satOf): one charge in two, once the first of its pods is away,
+ * and only as it `owes` pods or has none `left` in its seats; else at a ship. Its brood's clock runs on, too. `held`: hurt by you so far, it lets its last pods go first.
  */
-export function shipAlone(both, dt, held) {
+export function shipAlone(both, dt, { held, owes, left }) {
   const { ship } = both.pods, { charge } = ship;
   if (ship.at !== 'here') return false;
   if (ship.bears !== null) ship.bears -= dt;
   charge.next -= dt;
   if (held) charge.next = Math.max(charge.next, CHARGE.wind);
   if (charge.next > 0) return false;
-  const { onSat } = charge;
-  Object.assign(charge, { next: charge.next + CHARGE.every, onSat: !onSat });
-  return onSat && hasPeak(ship);
+  const atSat = charge.onSat && hasPeak(ship) && left < SEATS.length && (owes || left === 0);
+  Object.assign(charge, { next: charge.next + CHARGE.every, onSat: !atSat });
+  return atSat;
 }

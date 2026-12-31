@@ -1,7 +1,7 @@
 // The Bloom's attack on your base fought on its ground and over it at once (src/sim/podsboth.js, with baseboth.js): one record, that crosses with you.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PODS_ALONE, STAYS, POD_WAY, podOut, podsAlone, podsOf, seatsLeft, sideOf, soldiersOf } from '../src/sim/podsboth.js';
+import { PODS_ALONE, STAYS, POD_WAY, podOut, podsAlone, podsOf, seatsLeft, shipAlone, sideOf, soldiersOf } from '../src/sim/podsboth.js';
 import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
 import { settleBoth, beginBoth, createGroundAlone } from '../src/sim/baseboth.js';
 import { BLOOM_EVERY, BOTH_EVERY, fliersOf } from '../src/sim/baseroster.js';
@@ -282,11 +282,22 @@ test('no more soldiers are on the ground, or on their way there, than there is r
   assert.ok(most <= BELLS_MOST && most > 6, `${most}`);
 });
 
-test('below, its beams come on to your satellite every other charge', () => {
+test('below, its beams come on to your satellite as it charges, one charge in two at the most', () => {
   const sim = begun({ base: { ...BASES.full, sat: { level: 2 } } }), hits = [];
-  fly(sim, 200, { each: (s, events) => { for (const e of events) if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) hits.push(s.time); } });
+  fly(sim, 320, { each: (s, events) => { for (const e of events) if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) hits.push(s.time); } });
   assert.ok(hits.length >= 2, `${hits}`);
-  assert.ok(Math.abs(hits[0] - 105) < 2 && Math.abs(hits[1] - hits[0] - 76) < 2, `${hits}`);
+  assert.ok(Math.abs(hits[0] - 105) < 2 && hits.slice(1).every((t, n) => t - hits[n] > 74), `${hits}`);
+});
+
+test('left to its clock it goes for your satellite by the rule it has above: only as it owes pods or has none left, and never twice running', () => {
+  const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.full }, { seed: 3, sector: 8 }), { ship } = both.pods;
+  ship.at = 'here';
+  const next = (owes, left) => { ship.charge.next = 0; return shipAlone(both, DT, { held: false, owes, left }); };
+  assert.equal(next(true, SEATS.length), false, 'the first of its pods is not away yet');
+  assert.equal(next(false, 4), false, 'the breath between two waves would cost it nothing');
+  assert.equal(next(true, 4), true, 'and it has not lost its turn at it');
+  assert.equal(next(true, 4), false, 'the next is at a ship');
+  assert.equal(next(false, 0), true, 'with none left it has nothing to lose');
 });
 
 test('gone from in the middle, what is left of it in both places counts, never more than all of it', () => {
