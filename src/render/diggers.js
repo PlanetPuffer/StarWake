@@ -12,6 +12,8 @@ const MOUTH = 6;                             // heaps where it goes in or comes 
 const GROWS = 0.4, FALLS = 30, GLOWS = 1.5;  // s a heap takes to rise; units a second a second; s the light in its cracks lasts
 const IN_POD = 0.8, BITES = 0.14, STEPS = 48; // of its size, folded in its pod; units its rim presses into the ground; how finely that rim is measured
 const TUBE = 1.9, OUT = DIGGER.radius - TUBE, CHISEL = 1.2; // units: half as thick as the ring is, the middle of that from its own, and how far its chisels stand out of its side
+const CHIPS = 48, CHIPPED = 0.07, GROOVES = 8;  // chips of what it drills that lie at once, one off every so many s; grooves
+const LIES = 40, GONE = 5;                   // s its blades lie where they fell, then sink away over
 const LEANS = 0.42;                          // radians at most, into a turn
 const EARTH = new THREE.Color(0x74634d), DUST = new THREE.Color(0x8d7d66), GLOW = new THREE.Color(0.42, 1.1, 0.12);
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, abs, min, max, PI } = Math, TURN = (2 * PI) / BLADES;
@@ -41,18 +43,24 @@ function crackShape() {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
 }
 
+/** How a blade lies that has come off: its outer face up, `a` the way it points. */
+const lain = (a, into, turn) => into.setFromAxisAngle(turn.set(0, 1, 0), a).multiply(LYING), LYING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.5);
+
 /** Those of `sim`'s fight, in `group`. The tools as createBulwarkView has them (bulwarks.js). */
 export function createDiggerView(sim, group, { herd, coat, lies, under, effects, meshOf, high }) {
   const shell = lies(coat(DIGGER_SHELL)), hubs = herd('digger hub', shell, MOST), blades = herd('digger blade', shell, MOST * BLADES), rim = rimOf(blades.mesh.geometry);
   const ground = onGround(new THREE.MeshStandardMaterial({ color: EARTH, roughness: 1, flatShading: true, vertexColors: true })), clay = onGround(new THREE.MeshStandardMaterial({ color: EARTH, roughness: 1, flatShading: true }));
   const heaps = new THREE.InstancedMesh(heapShape(), ground, HEAPS), clods = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), clay, HEAPS * CLODS);
   const cracks = new THREE.InstancedMesh(crackShape(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), LIT);
+  const chips = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xb9b2a6, roughness: 1, flatShading: true }), CHIPS), grooves = new THREE.InstancedMesh(new THREE.TorusGeometry(OUT, 1, 5, 30), new THREE.MeshBasicMaterial(), GROOVES);
   const none = new THREE.Matrix4().makeScale(0, 0, 0), own = new THREE.Matrix4(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(), tint = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
-  for (const [mesh, name] of [[heaps, 'heaps'], [clods, 'clods'], [cracks, 'cracks']]) { mesh.name = `bloom digger ${name}`; mesh.frustumCulled = false; for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, none); mesh.count = 1; }
-  cracks.setColorAt(0, tint.setRGB(0, 0, 0)); cracks.instanceColor.setUsage(THREE.DynamicDrawUsage);
-  group.add(hubs.mesh, blades.mesh, heaps, clods, cracks);
+  for (const [mesh, name] of [[heaps, 'heaps'], [clods, 'clods'], [cracks, 'cracks'], [chips, 'chips'], [grooves, 'grooves']]) { mesh.name = `bloom digger ${name}`; mesh.frustumCulled = false; for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, none); mesh.count = 1; }
+  for (const mesh of [cracks, grooves]) mesh.setColorAt(0, tint.setRGB(0, 0, 0));
+  cracks.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  group.add(hubs.mesh, blades.mesh, heaps, clods, cracks, chips, grooves);
   const seen = new Map(), broken = []; // by its ship's id: what the eye has seen of it; each heap: { x, z, y, at (s), size, salt, slot, still }
-  let next = 0, glowing = 0;
+  const flying = Array.from({ length: CHIPS }, () => ({ at: new THREE.Vector3(), vx: 0, vy: 0, vz: 0, born: -1, floor: 0, size: 0, still: true })), cut = []; // each groove: { on, m, worked, hot }
+  let next = 0, glowing = 0, chipped = 0;
 
   function heap(x, z, at, size, salt) {
     const slot = next++ % HEAPS, h = { x, z, y: high(x, z), at, size, salt, slot, still: false }, d = 2 * size;
@@ -74,8 +82,8 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
     glowing = 0;
     for (const h of broken) {
       if (!h) continue;
-      const t = sim.time - h.at, lit = t > 0 ? smoothstep(t, 0, 0.15) * (1 - smoothstep(t, 0.4, GLOWS)) : 0;
-      if (lit > 0 && glowing < LIT) { cracks.setMatrixAt(glowing, m.compose(v.set(h.x, h.y + 0.45 * h.size, h.z), h.q, s3.setScalar(h.size * 1.15))); cracks.setColorAt(glowing++, tint.copy(GLOW).multiplyScalar(lit)); }
+      const t = sim.time - h.at, lit = t > 0 ? smoothstep(t, 0.2, 0.45) * (1 - smoothstep(t, 0.6, GLOWS)) : 0;
+      if (lit > 0 && glowing < LIT) { cracks.setMatrixAt(glowing, m.compose(v.set(h.x, h.y + 0.3 * h.size, h.z), h.q, s3.setScalar(h.size * 0.85))); cracks.setColorAt(glowing++, tint.copy(GLOW).multiplyScalar(lit)); }
       if (h.still) continue;
       moved = true;
       const k = clamp(t / GROWS, 0, 1), rise = 1 - (1 - k) ** 3 + 0.12 * sin(PI * k);
@@ -91,6 +99,54 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
     if (glowing === 0) cracks.setMatrixAt(0, none);
     cracks.count = max(1, glowing);
     cracks.instanceMatrix.needsUpdate = cracks.instanceColor.needsUpdate = true;
+  }
+  /** What it drills, worked: a groove that widens and glows while it cuts, and chips that fly off its blades, fall and lie. */
+  function drills(b, st, dt) {
+    const { x, y, z } = b.ship.flight.position, ax = -sin(b.yaw), az = -cos(b.yaw);
+    if (b.face < 0.95 || dt <= 0) return;
+    if (st.groove?.on !== b.on) { st.groove = { on: b.on, x: x + ax * (DIGGER.close - 0.05), y, z: z + az * (DIGGER.close - 0.05), yaw: b.yaw, worked: 0, hot: 0, slot: cut.length % GROOVES }; if (cut.length < GROOVES) cut.push(st.groove); else cut[st.groove.slot = b.ship.id % GROOVES] = st.groove; }
+    st.groove.worked += dt; st.groove.hot = 1;
+    for (st.chip = (st.chip ?? 0) + dt; st.chip > CHIPPED; st.chip -= CHIPPED) {
+      const n = chipped++, c = flying[n % CHIPS], a = 6.3 * rand(n, 1), r = OUT + 1.2 * rand(n, 2), side = cos(a) * r, sx = -az, sz = ax, go = 5 + 6 * rand(n, 3); // (off the rim, the way that is going)
+      c.at.set(x + ax * 1.6 + sx * side, y + sin(a) * r, z + az * 1.6 + sz * side);
+      c.vx = -ax * go + sx * sin(a) * 5; c.vz = -az * go + sz * sin(a) * 5; c.vy = 3 + 5 * rand(n, 4); c.born = sim.time; c.size = 0.16 + 0.26 * rand(n, 5); c.still = false;
+      const long = (c.vy + Math.sqrt(c.vy ** 2 + 2 * FALLS * max(0.1, c.at.y - y + DIGGER.radius))) / FALLS;
+      c.floor = high(c.at.x + c.vx * long, c.at.z + c.vz * long) + 0.4 * c.size;
+      if (n % 5 === 0) effects.dustUp(c.at, -ax, -az, 4, 1.1, DUST);
+    }
+  }
+  function drawChips(dt) {
+    let moved = false;
+    flying.forEach((c, i) => {
+      if (c.still) return;
+      moved = true;
+      const t = sim.time - c.born, y = c.at.y + c.vy * t - 0.5 * FALLS * t * t;
+      c.still = t > 0.1 && y <= c.floor;
+      chips.setMatrixAt(i, m.compose(v.set(c.at.x + c.vx * t, max(y, c.floor), c.at.z + c.vz * t), q.setFromEuler(e.set(11 * t + i, i, 8 * t)), s3.setScalar(c.size)));
+    });
+    if (moved) { chips.count = min(CHIPS, max(1, chipped)); chips.instanceMatrix.needsUpdate = true; }
+    for (const g of cut) {
+      if (g.hot <= 0) continue;
+      g.hot = max(0, g.hot - dt / 3);
+      const k = min(1, g.worked / 6);
+      grooves.setMatrixAt(g.slot, m.compose(v.set(g.x, g.y, g.z), q.setFromAxisAngle(UP, g.yaw), s3.set(1, 1, 0.08 + 0.1 * k)));
+      grooves.setColorAt(g.slot, tint.copy(GLOW).multiplyScalar(0.5 * g.hot * k).addScalar(0.012));
+      grooves.count = max(grooves.count, g.slot + 1); grooves.instanceMatrix.needsUpdate = grooves.instanceColor.needsUpdate = true;
+    }
+  }
+  /** Broken: its light gone out, its five blades come apart, fall and lie where they fell. */
+  function fallen(b, st) {
+    st.died ??= (effects.sapBurst(st.at, 1.5), sim.time);
+    const t = sim.time - st.died, down = max(0, t - LIES) / GONE;
+    if (!st.whole || down >= 1) return;
+    const f = clamp(t / 0.95, 0, 1), k = f * f * (3 - 2 * f), arc = 9 * f * (1 - f);
+    for (let i = 0; i <= BLADES; i++) {
+      const hub = i === BLADES, a = i * TURN + b.yaw + 0.4 * rand(i, b.ship.id), far = hub ? 0 : 4.6 + 1.6 * rand(i, b.ship.id + 2), x = st.at.x + far * sin(a), z = st.at.z + far * cos(a), ground = high(x, z);
+      (hub ? m.copy(st.whole) : m.multiplyMatrices(st.whole, bladeAt(i, st.turned, m))).decompose(v, q, s3);
+      if (hub) q2.setFromAxisAngle(up.set(1, 0, 0), PI / 2 - 0.3); else lain(a, q2, up);
+      v.lerp(up.set(x, ground + (hub ? 0.9 : 1 - OUT) - 3 * down, z), k).y += hub ? 0 : arc;
+      (hub ? hubs : blades).put(m.compose(v, q.slerp(q2, k), s3), 0, 1, 0, hub ? 0 : arc);
+    }
   }
   function put(turned, held, bright) {
     hubs.put(m.multiplyMatrices(own, bladeAt(0, held, m)), 0, 0, bright);
@@ -108,9 +164,10 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
     draw(b, dt, time) {
       const { ship, phase, t } = b, n = ship.id;
       let st = seen.get(n);
-      if (!st) seen.set(n, (st = { yaw: b.yaw, lean: 0, laid: 0, hull: ship.dmg.hull, hurt: 0 }));
+      if (!st) seen.set(n, (st = { yaw: b.yaw, lean: 0, laid: 0, at: new THREE.Vector3(), whole: null, kept: new THREE.Matrix4(), turned: 0, hull: ship.dmg.hull, hurt: 0 }));
       breaks(b, st);
-      if (!ship.alive || phase === 'under') { st.yaw = b.yaw; return; }
+      if (!ship.alive) { fallen(b, st); return; }
+      if (phase === 'under') { st.whole = null; st.yaw = b.yaw; return; }
       st.hurt = ship.dmg.hull < st.hull ? 1 : max(0, st.hurt - 4 * dt);
       st.hull = ship.dmg.hull;
       const { x, y, z } = meshOf(ship).position, flies = phase === 'climbs' || phase === 'thrown', rolls = phase === 'rolls' || phase === 'goes';
@@ -119,20 +176,24 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
       st.lean += ((rolls && dt > 0 ? clamp((by / dt) * fast * 0.045, -LEANS, LEANS) : 0) - st.lean) * min(1, 6 * dt);
       const climbs = phase === 'climbs' ? (DIGGER_TIME.climbs - t) * DIGGER.speed / DIGGER.radius : 0, turned = b.roll + b.spin - climbs, held = b.roll - 0.35 * b.spin - climbs; // (it comes down turning as fast as it will roll)
       // On its rim it bears on that; over on its side, on its chisels: its middle comes down as it tips.
-      const over = b.tip * PI / 2 + st.lean, c = abs(cos(over)), s = abs(sin(over)), stood = lerp(OUT * c + TUBE + CHISEL * s, rim(turned) - BITES, c ** 8 * (1 - b.face));
+      const thrown = phase === 'thrown' ? clamp(t / DIGGER_TIME.thrown, 0, 1) : 0, down = phase === 'stands' ? 1 - smoothstep(t, 0.15, 0.85) : 0; // (thrown it goes over and over, and lands on its side; gets up from that; shakes the earth off)
+      const shakes = phase === 'stands' ? 0.08 * sin(40 * t) * smoothstep(t, 0.8, 0.9) * (1 - smoothstep(t, 1.1, DIGGER_TIME.stands)) : 0;
+      const over = b.tip * (PI / 2) * (1 - thrown) + 2.5 * PI * thrown + down * PI / 2 + st.lean + shakes, c = abs(cos(over)), s = abs(sin(over)), stood = lerp(OUT * c + TUBE + CHISEL * s, rim(turned) - BITES, c ** 8 * (1 - b.face));
       const dips = phase === 'tips' ? 0.35 * sin(PI * clamp((t / DIGGER_TIME.tips - 0.75) / 0.25, 0, 1)) : 0;
-      v.set(x - sin(st.lean) * OUT * cos(b.yaw), flies ? y : high(x, z) + stood - b.sink - dips, z + sin(st.lean) * OUT * sin(b.yaw));
+      v.set(x - sin(st.lean) * OUT * cos(b.yaw), flies ? y - (DIGGER.radius - stood) * thrown ** 2 : high(x, z) + stood - b.sink - dips, z + sin(st.lean) * OUT * sin(b.yaw));
       own.compose(v, q.setFromEuler(e.set(0, b.yaw, over)).multiply(q2.setFromAxisAngle(UP, (PI / 2) * (1 - b.face))), s3.setScalar(phase === 'climbs' ? lerp(IN_POD, 1, smoothstep(t, 0, 0.5)) : 1));
       const works = phase === 'cuts' || phase === 'rises' || phase === 'drills';
       const bright = 1.05 + 0.1 * sin(time * 2 + n) + 0.45 * st.hurt + (works ? 0.5 + 0.15 * sin(time * 17) : 0.3 * b.tip);
       put(turned, held, bright);
+      st.whole = b.sink > 3 ? null : st.kept.copy(own); st.turned = turned; st.at.copy(v.setFromMatrixPosition(own));
+      if (phase === 'drills') drills(b, st, dt);
       const shade = flies ? 0.35 : 0.85 * (1 - smoothstep(b.sink, 0, 4)), flat = min(1, s + b.face);
       if (shade > 0) under?.put(x, z, b.yaw, lerp(3.4, 6.4, flat), 6, 0.9 * bright * shade, shade, 0, n);
     },
-    end() { hubs.end(); blades.end(); drawGround(); },
+    end(dt) { hubs.end(); blades.end(); drawGround(); drawChips(dt); },
     dispose() {
       for (const { mesh } of [hubs, blades]) { mesh.geometry.dispose(); mesh.dispose(); }
-      for (const mesh of [heaps, clods, cracks]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }
+      for (const mesh of [heaps, clods, cracks, chips, grooves]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }
       shell.dispose();
     },
   };

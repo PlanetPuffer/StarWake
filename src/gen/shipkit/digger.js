@@ -31,11 +31,11 @@ export const bladeAt = (i, turned, into = new Matrix4()) => into.makeRotationZ(-
 
 /** Ground broken open, 1 its size: slabs tilted up and out about where it gave, into `add(corners, how light)`, each corner [x, y, z]. */
 export function brokenGround(add) {
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2.4 + 0.3, r = 0.5 + 1.75 * ((i * 0.382) % 1), w = 1.15 + 0.35 * sin(i * 5.1), l = 1.0 + 0.3 * cos(i * 3.3), tilt = 0.32 + 0.28 * ((i * 0.618) % 1), turn = a + 0.5 * sin(i * 7.7);
-    const at = (x, y, z) => { const [ox, , oz] = round(a, r, 0), up = y * cos(tilt) - z * sin(tilt) * 1, out = z * cos(tilt) + y * sin(tilt), [fx, , fz] = round(turn, out, 0); return [ox + fx + x * cos(turn), up + 0.05, oz + fz + x * sin(turn)]; };
+  for (let i = 0; i < 8; i++) {
+    const a = i * 2.4 + 0.3, r = 0.5 + 1.75 * ((i * 0.382) % 1), w = 0.85 + 0.3 * sin(i * 5.1), l = 0.75 + 0.25 * cos(i * 3.3), tilt = 0.32 + 0.28 * ((i * 0.618) % 1), turn = a + 0.5 * sin(i * 7.7);
+    const at = (x, y, z) => { const [ox, , oz] = round(a, r, 0), up = y * cos(tilt) - z * sin(tilt), out = z * cos(tilt) + y * sin(tilt), [fx, , fz] = round(turn, out, 0); return [ox + fx + x * cos(turn), up + 0.05, oz + fz + x * sin(turn)]; };
     const top = [[-w, 0.6, l], [w * 0.8, 0.6, l * 0.8], [w, 0.6, -l], [-w * 0.7, 0.6, -l * 1.1]].map((p) => at(p[0], p[1], -p[2])), low = [[-w, -0.7, l], [w * 0.8, -0.7, l * 0.8], [w, -0.7, -l], [-w * 0.7, -0.7, -l * 1.1]].map((p) => at(p[0], p[1], -p[2]));
-    add(top, 1);
-    for (let j = 0; j < 4; j++) { const o = (j + 1) % 4; add([top[j], low[j], low[o], top[o]], 0.62); }
+    add(top, 1.35);
+    for (let j = 0; j < 4; j++) { const o = (j + 1) % 4; add([top[j], low[j], low[o], top[o]], 0.6); }
   }
 }

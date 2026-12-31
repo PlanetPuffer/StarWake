@@ -90,3 +90,25 @@ test('under the ground nothing of it is drawn; cut in, its middle goes down with
   });
   assert.ok(cut > 20);
 });
+
+test('it drills with its ring turning on the wall, chips fall and lie, and broken it leaves its five blades where they fell', () => {
+  let drilled = 0, dead = 0, chips = 0, turned = null;
+  const m = new Matrix4(), rest = [], lies = new Map();
+  watched(() => dead > 260, (b, root, { sim }) => {
+    const chip = named(root, 'chips'), blades = named(root, 'blade');
+    if (b.phase === 'drills' && b.ship.alive) {
+      drilled++;
+      const now = b.roll + b.spin; if (turned !== null && b.face >= 1) assert.ok(now > turned || b.ship.stun > 0, `its ring stands still ${b.t}`); turned = now;
+      if (drilled > 120) chips = chip.count;
+      if (drilled === 300) { b.ship.dmg.hull = 0; b.ship.alive = false; }
+    }
+    if (b.ship.alive) return;
+    dead++;
+    if (dead < 130) return;
+    let own = 0;
+    for (let i = 0; i < blades.count; i++) { blades.getMatrixAt(i, m); if (Math.hypot(m.elements[12] - b.ship.flight.position.x, m.elements[14] - b.ship.flight.position.z) < 9) { const key = own++; rest[key] ??= m.clone(); assert.ok(m.equals(rest[key]), `blade ${key} moved`); } }
+    if (dead === 140) assert.equal(own, BLADES);
+    for (let i = 0; i < Math.min(20, chip.count); i++) { chip.getMatrixAt(i, m); if (dead > 200) { lies.set(i, lies.get(i) ?? m.clone()); assert.ok(m.equals(lies.get(i)), `chip ${i} moved`); } }
+  });
+  assert.ok(chips > 10, `${chips} chips`);
+});
