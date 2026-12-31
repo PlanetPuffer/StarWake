@@ -232,7 +232,7 @@ export function createRogueGuns(world) {
       const at = _side.set(wild(), wild(), wild()).multiplyScalar(far).add(to);
       if (!io.clear(c, a.gun, at)) return;
       if (!a.struck) { a.struck = true; emit({ type: 'sheath', what: 'spit', id: c.id, gun: a.gun, time: SPIT.time, pos: from.clone() }); }
-      io.fires(c, from, _way.copy(at).sub(from).setLength(SPIT.speed), { damage: SPIT.damage, radius: SPIT.radius, life: SPIT.reach / SPIT.speed, kind: 'spray' });
+      io.fires(c, from, _way.copy(at).sub(from).setLength(SPIT.speed), { damage: SPIT.damage, radius: SPIT.radius, life: SPIT.reach / SPIT.speed, kind: 'rogueacid' });
     },
     /** Whether any line of attack `a`'s is still up. */
     flies(c, a) { for (let i = 0; i < a.lines.length; i++) if (c.arms.lines.includes(a.lines[i])) return true; return false; },

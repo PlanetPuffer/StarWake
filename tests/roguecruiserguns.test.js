@@ -108,7 +108,7 @@ function mouth(c, at, i, j) {
 }
 
 test('no line, lightning, lamp, thorn or blob passes through any solid of it, felt for point by point, with each fin off and in every stage', () => {
-  const seen = { line: 0, bolt: 0, lamp: 0, rowthorn: 0, spray: 0 }, off = [[], ['fin 1'], ['fin 2'], ['fin 3'], ['prow'], ['gun 1', 'gun 5'], ['gun 3', 'gun 6']];
+  const seen = { line: 0, bolt: 0, lamp: 0, rowthorn: 0, rogueacid: 0 }, off = [[], ['fin 1'], ['fin 2'], ['fin 3'], ['prow'], ['gun 1', 'gun 5'], ['gun 3', 'gun 6']];
   /** From `from` to `to` in the world, `half` as wide, out of its part `own`. */
   const passes = (c, what, from, to, half, own) => {
     const a = toLocal(c, from, V()), b = toLocal(c, to, V()), far = a.distanceTo(b), at = V();
@@ -453,7 +453,7 @@ test('the spit goes for whoever is nearest, whatever it hunts, and in its first 
 });
 
 test('its lines, its lightning, its thorns and its spit hurt a squadmate, a ship of a navy and one of the Bloom alike', () => {
-  const only = { lamps: ['prow', 'gun 5', 'gun 6'], lightning: ['gun 1', 'gun 3', 'gun 5', 'gun 6'], rowthorn: ['prow', 'gun 1', 'gun 3'], spray: ['prow', 'gun 1', 'gun 3'] };
+  const only = { lamps: ['prow', 'gun 5', 'gun 6'], lightning: ['gun 1', 'gun 3', 'gun 5', 'gun 6'], rowthorn: ['prow', 'gun 1', 'gun 3'], rogueacid: ['prow', 'gun 1', 'gun 3'] };
   for (const who of ['mate', 'compact', 'hegemony', 'bloom']) for (const [what, off] of Object.entries(only)) {
     let ship = null, harm = 0, laid = false;
     fight({ seed: 2, wing: who === 'mate' ? 2 : 0, s: 40, off, each({ sim, c }) {

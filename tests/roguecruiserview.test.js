@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { DYING } from '../src/gen/cruiserplan.js';
 import { GUNS, NOSE_BORE, PROW, UNIT, aimOf, boreOf, drawnIn, muzzleAt, noseAt, prongEnd, PRONGS } from '../src/gen/roguecruiserplan.js';
-import { createEffects } from '../src/render/effects.js';
+import { boltShape, createEffects } from '../src/render/effects.js';
 import { madeBy } from './madekit.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -296,7 +296,7 @@ test('a row of thorns is seen before it comes: out of the barrel as it is drawn,
 
 test('its thorns and its spit are drawn apart and small: out of their own barrel, never wider than it, each the way it flies, a row dim till it has parted', () => {
   const m = new THREE.Matrix4(), size = new THREE.Vector3(), way = new THREE.Vector3(), corner = new THREE.Vector3(), at = new THREE.Vector3();
-  for (const [name, kind] of [['thorns', 'rowthorn'], ['spit', 'spray']]) {
+  for (const [name, kind] of [['thorns', 'rowthorn'], ['spit', 'rogueacid']]) {
     const kit = called(), { sim } = kit, scene = new THREE.Scene(), fx = createEffects(scene), mine = [];
     const flying = () => { mine.length = 0; sim.projectiles.forEachActive((b) => { if (b.kind === kind) mine.push(b); }); return mine; };
     assert.ok(only(kit, name, () => flying().length > 0), name);
@@ -313,8 +313,8 @@ test('its thorns and its spit are drawn apart and small: out of their own barrel
           size.setFromMatrixScale(m);
           assert.ok(size.x * (box.max.x - box.min.x) <= bore, `${layer} of ${kind}: ${size.x * (box.max.x - box.min.x)}`);
           assert.ok(way.setFromMatrixColumn(m, 2).normalize().angleTo(at.copy(b.vel)) < 0.01, 'the way it flies');
-          if (kind === 'spray' && layer === 'boltGlow') assert.ok(size.x * (box.max.x - box.min.x) > 1.5, 'thick enough to be drawn steadily from far off');
-          if (kind === 'spray') assert.ok(size.z * (box.max.z - box.min.z) > 4 * size.x * (box.max.x - box.min.x), 'a long drop, not a square dot');
+          if (kind === 'rogueacid' && layer === 'boltGlow') assert.ok(size.x * (box.max.x - box.min.x) > 1.5, 'thick enough to be drawn steadily from far off');
+          if (kind === 'rogueacid') assert.ok(size.z * (box.max.z - box.min.z) > 4 * size.x * (box.max.x - box.min.x), 'a long drop, not a square dot');
           if (kind !== 'rowthorn') return;
           assert.ok(corner.set(0, 0, box.min.z).applyMatrix4(m).sub(from).dot(way) > -0.4, 'nothing of it behind its muzzle'); // (it is a step on its way as it is first seen)
           if (layer === 'boltGlow') { if (flown < 10) light.push(mesh.instanceColor.getY(i)); else if (flown > 60) assert.ok(mesh.instanceColor.getY(i) > 3 * Math.max(...light)); }
@@ -325,6 +325,14 @@ test('its thorns and its spit are drawn apart and small: out of their own barrel
       sim.step(DT, controls(sim));
     }
     assert.ok(kind !== 'rowthorn' || (parted > 100 && light.length), `${parted}`);
+  }
+});
+
+test("its acid has drops of its own: a sprayer's of yours, of an enemy's and turned back are drawn short, as before", () => {
+  for (const owner of ['player', 'enemy', 'wing']) {
+    const drop = boltShape('rogueacid', owner), spray = boltShape('spray', owner);
+    assert.deepEqual(spray.scale, [1.2, 1.2, 3], owner);
+    assert.ok(drop.scale[2] > 2 * spray.scale[2] && drop.glow.g < spray.glow.g, owner);
   }
 });
 
@@ -389,11 +397,14 @@ test("its lamps' light is whole as far as whom it is on, and from there on, wher
     for (let i = 0; i < 60 * 90 && !shot; i++) { frame(); shot = c.arms.lines.find((l) => l.phase === phase && l.ship.of !== 'prow' && c.arms.now.some((a) => a.lines.includes(l))); }
     assert.ok(shot, phase);
     const mark = c.arms.now.find((a) => a.lines.includes(shot)).mark.flight.position, near = lines().geometry.getAttribute('aNear');
-    let past = 0;
+    const laid = new THREE.Line3(shot.from, shot.to), on = new THREE.Vector3(), end = new THREE.Vector3();
+    let past = 0, out = 0, aside = 0;
     for (let n = 0; n < lines().count; n++) {
       lines().getMatrixAt(n, m);
       at.setFromMatrixPosition(m);
       way.setFromMatrixColumn(m, 2);
+      end.copy(at).add(way);
+      if (near.getX(n) < 100 && end.distanceTo(shot.from) > out) { out = end.distanceTo(shot.from); aside = end.distanceTo(laid.closestPointToPoint(end, false, on)); }
       // (measured along the light: a line laid still is flown off sideways, and ends as far out as whom it was on)
       const dir = way.clone().normalize(), along = (p) => Math.abs(p.clone().sub(mark).dot(dir));
       const begins = along(at), ends = along(at.clone().add(way));
@@ -401,6 +412,7 @@ test("its lamps' light is whole as far as whom it is on, and from there on, wher
       else { past++; assert.ok(begins < 12 && near.getX(n) >= 300, `past it, from ${begins} off`); }
     }
     assert.ok(past > 0, phase);
+    assert.ok(aside < 2, `its far end ${aside} to the side of its line`);
   }
 });
 

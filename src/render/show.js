@@ -117,6 +117,7 @@ function createNavyCruiser(sim, root, { effects, poseOf }, capitals) {
       ships.update(dt, time, 'high', eye);
       shots.sync(dt, 'high', eye, alpha);
     },
+    draw: (camera, heightPx) => ship.draw(camera, heightPx),
     dispose() {
       for (const v of views) v.dispose();
       ships.dispose();
@@ -415,6 +416,7 @@ export function createShowView({ compile = () => {}, bake = () => () => {}, ...o
       placeCamera(width / height, dt);
       stage.smoke?.update(dt, sim.time, camera, 'high');
       stage.actors.draw(dt, camera, height);
+      stage.cruiser?.draw(camera, height);
       stage.airfield?.draw(camera, height);
     },
     dispose() {
