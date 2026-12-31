@@ -19,9 +19,11 @@ import { createRogueGuns } from './roguecruiserguns.js';
 import { FLIGHT, OFF, createFlight, leave, lose, stay, stepFlight, turnsOn } from './roguecruiserflight.js';
 
 /** Its own hull before the sector's scale, of which each part has its plan's share; what it fights with takes `ARMED` times that share to shoot off, so that it is not bare of it by its last stages; under `TIRED` of it, it runs no faster than it can badly hurt. */
-export const HULL = 3800, ARMED = 1.5, TIRED = 0.4;
+export const HULL = 2600, ARMED = 1.5, TIRED = 0.4;
 /** At this share of its hull it leaves for good, if it has `ENGINES` of its engines to leave on. */
 export const LEAVES = 0.15, ENGINES = 2;
+/** Leaving, it turns its plates to what is behind it: its hull takes this much of what it would, fresh from a short fight, and all of it when it is worn (the flight's `worn`). */
+export const PLATES = Object.freeze([0.4, 1]);
 /** Leaving, it is gone once it is so far `off` you and yours, and has been out of your sight so long (`unseen`, seconds): farther than `sight` off your nose (radians). */
 export const GONE = Object.freeze({ off: 2600, unseen: 2, sight: 0.9 });
 /** It comes from so far off, behind you. */
@@ -139,7 +141,7 @@ export function createRogueCruisers(world) {
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: SHEATH.design, class: ROLE_STATS.sheath.class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
-      struckHull: (amount, at) => amount * (at ? takesAt(toLocal(c, at, _at), c.fly.act) : 1 - (1 - SKIN.takes) * (1 - c.fly.act)),
+      struckHull: (amount, at) => amount * (c.fly.leaving ? PLATES[0] + (PLATES[1] - PLATES[0]) * c.fly.worn : 1) * (at ? takesAt(toLocal(c, at, _at), c.fly.act) : 1 - (1 - SKIN.takes) * (1 - c.fly.act)),
       stood: { act: -1, lean: 0, gone: 0 },
       roused: null, // while it lies dark: whether what hit it was your side's (see the world's rouse)
     });

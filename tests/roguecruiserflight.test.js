@@ -220,6 +220,14 @@ test('it has had enough: it shuts and is gone, and does not open again', () => {
   assert.ok(s.pos.distanceTo(target.pos) > 1500);
 });
 
+test('the longer it has fought, the slower it leaves: after a short fight as fast as any run, after a long one half worn out', () => {
+  const goes = (time) => { const target = you(), s = createFlight({ seed: 4, at: [0, 0, 430] }); s.time = time; s.hurt = true; leave(s); fly(s, target, 25); return s.vel.length(); };
+  const [fresh, mid, worn, later] = [0, (FLIGHT.wears[0] + FLIGHT.wears[1]) / 2, FLIGHT.wears[1], 600].map(goes);
+  assert.ok(Math.abs(fresh - FLIGHT.run) < 5 && fresh > FLIGHT.tired + 10, `${fresh}`);
+  assert.ok(mid < fresh - 20 && worn < mid - 20, `${fresh}, ${mid}, ${worn}`);
+  assert.ok(Math.abs(worn - FLIGHT.goes[1]) < 5 && Math.abs(later - worn) < 1, `${worn}, ${later}`);
+});
+
 test('the same seed flies the same', () => {
   const end = () => { const s = createFlight({ seed: 9, at: [0, 0, 430] }); return fly(s, you(), 60).pos.toArray(); };
   assert.deepEqual(end(), end());

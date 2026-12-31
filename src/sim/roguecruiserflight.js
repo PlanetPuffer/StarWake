@@ -24,6 +24,7 @@ export const FLIGHT = Object.freeze({
   low: 12, main: 95,     // its engines' push: the most of them while it glides, and on a run
   holds: 45,             // …and while it glides with a fin gone: they alone then hold it round its target, however fast it goes round
   run: 150, tired: 122,  // a run's top speed; and once badly hurt
+  goes: [150, 90], wears: [160, 280], // …as it leaves, all it has left: the first after a fight no longer than so many seconds, down to the last after one that long
   power: [1, 0.85, 0.7, 0.5], // …times this, by how many of its engines are gone
   glows: 0.55,           // a fin glows this long before it can fire: which way it will go
   cools: 0.8,
@@ -102,20 +103,22 @@ export function createFlight({ seed = 1, rng = createRng(seed).fork('rogue cruis
     fins: [0, 1, 2].map((i) => ({ on: !gone.includes(i), lit: 0, fire: 0, want: 0 })), twist: 0, lean: 0, stand: 0, // `want`: how hard a fin is asked to push; `stand`: the roll it wants
     engine: open ? 0.2 : 1, engines: 3, pace: 1, // how hard they burn; how many it has; how much of its top speed this run has
     slides: slides.map((s) => [...s]), slide: { x: 0, y: 0, until: 0 }, burning: false, gives: false, faces: false, // `gives`: it turns out of the way; `faces`: its nose is where it wants it
-    goal: new Vector3(), coming: comes, leaving: false, off: false, charges: false, charging: false, hurt: false, // `off`: it has turned to go; `charges`: its next run is a charge; `charging`: this one is
+    goal: new Vector3(), coming: comes, leaving: false, worn: 0, off: false, charges: false, charging: false, hurt: false, // `off`: it has turned to go; `charges`: its next run is a charge; `charging`: this one is
     from: new Vector3(), line: new Vector3(), way: new Vector3(), bears: false, // a charge's line, `from` where which way: laid as it launches from where its target is then and how that goes, and never moved after: its beams run along it. `way`: its own, that too till it `bears` off them
     went: new Vector3(), // `went`: its target's way, smoothed: a slide is told against that
     push: new Vector3(), // what the fins gave it this step, in the world (u/s²)
   };
 }
+/** A run's top speed as it is now, with all its engines. */
+const topOf = (s) => (s.leaving ? FLIGHT.goes[0] + (FLIGHT.goes[1] - FLIGHT.goes[0]) * s.worn : s.hurt ? FLIGHT.tired : FLIGHT.run);
 /** Fin `i` shot off. */
 export const lose = (s, i) => { Object.assign(s.fins[i], { on: false, lit: 0, fire: 0, want: 0 }); };
 /** A shot's kick: it is thrown back by `speed`, and its fins, leaning aft, catch it. */
 export const kick = (s, speed) => { s.vel.addScaledVector(_to.copy(Z).applyQuaternion(s.q), speed); };
 /** Its next run from within `far` of its target is a charge: straight at its target from as soon as it is shut, and off to one side of it at the last. */
 export const charge = (s) => { s.charges = true; };
-/** It has had enough: it shuts and is off, and does not come back. */
-export const leave = (s) => { s.leaving = true; };
+/** It has had enough: it shuts and is off, and does not come back. How long it has fought tells how much it has left to go with (`worn`). */
+export const leave = (s) => { s.leaving = true; s.worn = clamp((s.time - FLIGHT.wears[0]) / (FLIGHT.wears[1] - FLIGHT.wears[0])); };
 /** It cannot leave after all: its run ends where any would, by `target`. */
 export function stay(s, target, around = NOTHING) {
   s.leaving = s.off = false;
@@ -213,7 +216,7 @@ function aim(s, target, around) {
 }
 
 /** How far a run has gone `t` s after its launch, and how far what it had across takes it in that. */
-const gone = (s, t) => { const { main, run, power } = FLIGHT, k = power[3 - s.engines], top = (s.hurt ? FLIGHT.tired : run) * k, gets = top / (main * k); return top * (t < gets ? (t * t) / (2 * gets) : t - gets / 2); };
+const gone = (s, t) => { const { main, power } = FLIGHT, k = power[3 - s.engines], top = topOf(s) * k, gets = top / (main * k); return top * (t < gets ? (t * t) / (2 * gets) : t - gets / 2); };
 const strays = (t) => (1 - Math.exp(-t * SPENDS)) / SPENDS;
 /** The line of a charge that launches now: to where `target` will be as what its beams meet at comes there, or as they light, from where it strays to by then. */
 function lay(s, target) {
@@ -383,7 +386,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   let drive = 0;
   if (running) { // (what it still has across counts to its top speed: it goes over into its way, below)
     const along = s.vel.dot(ahead);
-    drive = F.main * power * clamp(((s.hurt ? F.tired : F.run) * power * s.pace - (along > 0 ? s.vel.length() : along)) / 12);
+    drive = F.main * power * clamp((topOf(s) * power * s.pace - (along > 0 ? s.vel.length() : along)) / 12);
   }
   else if (s.state === 'opens') drive = gone ? shoves * F.main * power : off < 0.8 ? clamp(-fast * 2, 0, F.main * 0.6) * power : 0;
   else if (shoves) drive = shoves * F.main * power;
