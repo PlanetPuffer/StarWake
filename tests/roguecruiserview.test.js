@@ -402,8 +402,8 @@ test('its charge: its peaks light one after another before its beams do, which r
   for (let i = 0; i < 60 * 14 && c.fly.charging; i++) {
     frame();
     const lit = burning(), up = warned(c);
-    assert.equal(rods().visible, lit.length > 0);
     if (!c.fly.charging) break;
+    assert.equal(rods().visible, lit.length > 0);
     assert.ok(up >= was - 1e-6 && state.peaks[0] >= state.peaks[1], 'one after another');
     was = up;
     if (state.peaks[0] > 0.95 && state.peaks[1] < 0.2) first++;

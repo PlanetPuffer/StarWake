@@ -100,7 +100,7 @@ export function aimOf(i, target, act = 1, out = { yaw: 0, pitch: 0 }) {
 // ---------- the peaks ----------
 /** The two Bloom peaks, laid flat along the skin's shoulders and riding on it: where each one's back end is, the mouth at its front its beam leaves by, and half as wide a beam. */
 export const PEAKS = freeze([1, -1].map((s, i) => ({ name: `peak ${i + 1}`, a: s * 0.785, foot: [s * 7.9, 7.4, -9], at: [s * 5.6, 7.1, -42], r: 0.45 })));
-export const peakAt = (i, act = 0, out = new Vector3()) => { const [x, y, z] = PEAKS[i].at; return out.set(x, y, z + slid(act)); };
+export const peakAt = (i, act = 0, out = new Vector3()) => { const { at } = PEAKS[i]; return out.set(at[0], at[1], at[2] + slid(act)); } // (taken apart, a list makes an iterator each time);
 
 /** Her three engines, each off another ship: its middle line, its mouth and its bell, half as wide. */
 export const ENGINES = freeze([{ name: 'engine 1', at: [-0.8, 10.6], z: [34, 62], r: 9.2 }, { name: 'engine 2', at: [10.8, -6.6], z: [36, 60], r: 7.4 }, { name: 'engine 3', at: [-11, -6.4], z: [36, 65], r: 7.8 }]);
