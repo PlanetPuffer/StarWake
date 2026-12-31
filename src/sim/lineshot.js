@@ -92,7 +92,9 @@ const _first = { who: null, t: 0 };
 /** Keeps in `_first` the ship nearest along `shot`, and how far along it is. */
 function nearer(shot, who, io) {
   const t = segmentSphereHit(shot.from, shot.to, io.at(who), io.radius(who) + shot.spec.width);
-  if (t !== null && (!_first.who || t < _first.t)) Object.assign(_first, { who, t });
+  if (t === null || (_first.who && t >= _first.t)) return;
+  _first.who = who;
+  _first.t = t;
 }
 
 function strike(shot, who, io) {
