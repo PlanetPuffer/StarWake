@@ -107,7 +107,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   function send(w) {
     if (both) return void calls(w);
     const k = comes(w, next.shift() ?? rng.pick(POD_SIDES), rng);
-    if (offShip.includes(w)) return void Object.assign(k, { seat: overhead.takes(), phase: 'seated', far: OVERHEAD.falls }); // (till it is let go of it is the ship's, and nothing of the world's: out of every reach)
+    if (offShip.includes(w)) return void Object.assign(k, { seat: overhead.takes(), phase: 'seated', far: overhead.falls }); // (till it is let go of it is the ship's, and nothing of the world's: out of every reach)
     if (overhead && w === 0) Object.assign(k, { begun: true, far: k.far + rng.int(...FARTHER) / 4 });
     sets(k, fall(k, k.far + POD_TIME.falls, new Vector3()), k.turn);
   }
@@ -168,14 +168,14 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     const seat = d.seat !== null && overhead.full[d.seat] ? d.seat : overhead.takes(), k = brings(d);
     overhead.full[seat] = false;
     d.hull = ship.seats[seat];
-    Object.assign(k, { seat, phase: d.lit === null ? 'seated' : 'lights', t: d.lit ?? 0, far: OVERHEAD.falls });
+    Object.assign(k, { seat, phase: d.lit === null ? 'seated' : 'lights', t: d.lit ?? 0, far: overhead.falls });
   }
   /** Pod `d` comes on from above: on its long way down, or in reach, or dug in. */
   function comesOn(d, told) {
     const landing = d.at === 'lands', past = landing ? d.t : 0, k = brings(d);
     if (d.dark) sets(k, fall(k, (landing ? 0 : stillOff(d)) + POD_TIME.falls, new Vector3()), k.turn, told);
     else {
-      Object.assign(k, { seat: d.seat, far: OVERHEAD.falls });
+      Object.assign(k, { seat: d.seat, far: overhead.falls });
       leavesSeat(k);
       sets(k, k.start, k.sat, told);
     }
