@@ -8567,7 +8567,7 @@ export const SCENARIOS = {
           run(`starwake.start = sim.time + 1; return 'ok';`), run(`${steps(1)} return 'ok';`),
           ...Array.from({ length: frames }, (_, i) => [run(`${i ? steps(gap) : ''} see(${JSON.stringify(off)}, ${fov}, ${up}); return \`\${b.ship.guard.phase} \${b.ship.guard.t.toFixed(2)}\`;`), { shot: String(i).padStart(2, '0') }]).flat(),
         ] : ['stands', 'goes'].flatMap((phase) => [[225, 'near'], [235, 'far']].flatMap(([far, which]) => [[8, 'glass'], [60, 'seat']].flatMap(([wide, how]) => [
-          run(`starwake.goes = ${phase === 'goes'}; ${steps(0.4)} see([${[0.62, 0.35, 0.7].map((k) => k * far)}], ${wide}, 5); return 'ok';`, [0.62, 0.35, 0.7].map((k) => k * (which === 'near' ? 150 : 300))), { shot: `${phase}-${how}-${which}` }])))),
+          run(`starwake.goes = ${phase === 'goes'}; ${steps(0.4)} see([${[0.62, 0.35, 0.7].map((k) => k * far)}], ${wide}, 5); return 'ok';`, [0.62, 0.35, 0.7].map((k, i) => k * (which === 'near' ? 150 : 300) - (i ? 0 : 60))), { shot: `${phase}-${how}-${which}` }])))),
       ];
     },
   }])),

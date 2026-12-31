@@ -18,6 +18,7 @@ export const BITES = 0.5;
 export const FAR = 230, KEEPS = 0.87;
 const NAMES = Object.keys(SKYGUARD), [DRUM, RIND, CRADLE, HALF, GUN] = ['drum', 'rind 0', 'cradle', 'half 1', 'gun'].map((n) => NAMES.indexOf(n)), SIDES = [1, -1];
 const MIDS = [131, 260, 364].map((a) => (a * Math.PI) / 180), LEANS = [1, 0.6, 0.6], OUT = [4.1, 4.5, 4.5]; // round the drum, the middle of each of its shells; open, how high that middle is about the shell's own axis; how far out from the drum's that is: low and wide enough for its gun's breech to come about over them
+const BREECH = [5.4, 2.4];                // its gun's breech: how far behind the axle it ends, and out from the bore
 const APART = Math.PI / 3;                 // the two smaller, opposite the great one, each turned so far aside
 const TREADS = 14, TREAD = 3.6;           // of the ground it has pressed, how many lengths are seen behind it, and units from one to the next
 /** Shadows one lays on the ground at most (underlight.js). */
@@ -143,7 +144,8 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
       else if (before < 1) { breaks(st, i, now); st.struck = now; }
     }
     // The cradle over it, upright, on its light; the gun in that.
-    const c = st.at[CRADLE], up = GUARD_AXLE - GUARD_DRUM - 0.5 * drops - jolts, lx = -st.lean * sy + rocks * sin(aim.yaw), lz = -st.lean * cy + rocks * cos(aim.yaw), tip = hypot(lx, lz);
+    const c = st.at[CRADLE], stands = GUARD_AXLE - GUARD_DRUM - 0.5 * drops, up = stands - jolts + drops * max(0, GUARD_CORE + 0.6 + BREECH[0] * sin(aim.pitch) + BREECH[1] * cos(aim.pitch) - stands), // (looking up it rises on its light, by what takes its gun's breech clear of the drum)
+      lx = -st.lean * sy + rocks * sin(aim.yaw), lz = -st.lean * cy + rocks * cos(aim.yaw), tip = hypot(lx, lz);
     slope.identity(); if (tip > 1e-5) slope.setFromAxisAngle(axis.set(lz / tip, 0, -lx / tip), tip);
     c.set(0, up, 0).applyQuaternion(slope).add(drum);
     const turn = st.turn[CRADLE].copy(slope).multiply(q.setFromAxisAngle(Y, aim.yaw));
