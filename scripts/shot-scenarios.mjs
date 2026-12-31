@@ -8464,20 +8464,23 @@ export const SCENARIOS = {
     },
   },
   ...Object.fromEntries(Object.entries({
-    // The Bloom's digger (sim/digger.js), a quarter of a second between pictures: [what it shows, when it starts, frames, the eye off it by its heading (aside, up, ahead), how wide it looks, whether the eye goes with it].
+    // The Bloom's digger (sim/digger.js), a quarter of a second between pictures, each sixtieth of it drawn (advance() draws one frame however long it steps, and sparks, chips and light age by the frame): [what it shows, when it starts, frames, the eye off it by its heading (aside, up, ahead), how wide it looks, whether the eye goes with it].
     'digger-rolls': ['climbs out of its pod and rolls off, on its rim', "d.phase === 'climbs'", 20, [17, 5, 12], 60],
     'digger-rolls-seat': ['the same from a fighter low over the ground', "d.phase === 'climbs'", 12, [60, 22, 70], 50],
     'digger-digs': ['tips blades first and cuts itself under', "d.phase === 'tips'", 16, [13, 9, 15], 60],
     'digger-digs-seat': ['the same from a fighter low over the ground', "d.phase === 'tips'", 12, [55, 24, 60], 50],
+    'digger-line-seat': ['the line it breaks as it goes under, from a fighter over it', "d.phase === 'under' && d.broken > 5", 12, [95, 45, 60], 50],
     'digger-rises': ['comes up through the floor and makes for what it will drill', "d.phase === 'rises'", 16, [15, 9, -10], 60],
-    'digger-drills': ['turning against what it drills, chips flying off', "d.phase === 'drills' && d.face >= 1", 12, [12, 5, -7], 60],
+    'digger-drills': ['turning against what it drills, chips flying off', "d.phase === 'drills' && d.face >= 1", 12, [14, 4, 3], 60],
+    'digger-drills-seat': ['the same from a fighter low over the ground', "d.phase === 'drills' && d.face >= 1", 12, [60, 26, -65], 50],
+    'digger-groove': ['broken after eight seconds of that: the groove it cut', "d.phase === 'drills' && d.t > 8", 8, [7, 6, -14], 60, "d.ship.flight.velocity.set(0, 0, 0); sim.projectiles.spawn({ pos: d.ship.flight.position.clone().add({ x: 0, y: 30, z: 0 }), vel: d.ship.flight.position.clone().set(0, -300, 0), damage: 4 * d.ship.dmg.hullMax, owner: 'player', life: 1, radius: 3, source: sim.player.id });"],
     'digger-thrown': ['thrown out of the ground by a blast: tumbles, stands up, shakes, rolls on', "d.phase === 'under' && d.broken > 5", 14, [18, 9, 16], 60, 'd.ship.thrown = true;'],
     'digger-dies': ['broken as it rolls: its blades fall and stay', "d.phase === 'rolls' && d.t > 1", 10, [15, 7, 13], 60, "d.ship.flight.velocity.set(0, 0, 0); sim.projectiles.spawn({ pos: d.ship.flight.position.clone().add({ x: 0, y: 30, z: 0 }), vel: d.ship.flight.position.clone().set(0, -300, 0), damage: 4 * d.ship.dmg.hullMax, owner: 'player', life: 1, radius: 3, source: sim.player.id });"],
   }).map(([name, [what, when, frames, off, fov, first = '']]) => [name, {
     describe: `the Bloom's digger ${what}: frames a quarter of a second apart`,
     steps: ({ side, sector }) => {
       const run = (code) => ({ call: `(() => { const { sim, gfx, view } = starwake, f = sim.player.flight, fight = sim.baseFight;
-        const still = () => { for (const e of sim.enemies) { if (e.friendly) e.stun = 1e9; else if (['shellpod', 'bell', 'bulwark', 'digger'].includes(e.role)) e.hidden = true; else if (!e.mount && !e.seatedOn) e.alive = false; } f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); };
+        const still = () => { for (const e of sim.enemies) { if (e.friendly) e.stun = 1e9; else if (['shellpod', 'bell', 'bulwark', 'digger'].includes(e.role)) { e.hidden = true; if (starwake.digger && e.role === 'bell') e.stun = 1e9; } else if (!e.mount && !e.seatedOn) e.alive = false; } f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); };
         const all = () => fight.packs.flatMap((p) => p.bells).filter((b) => b.digger), step = (s) => { still(); starwake.advance(s); };
         ${code} })()` });
       const see = `const d = starwake.digger, at = d.ship.flight.position; starwake.eye ??= (() => { const [a, u, h] = ${JSON.stringify(off)}, s = Math.sin(d.yaw), c = Math.cos(d.yaw); return at.clone().add({ x: a * c - h * s, y: u, z: -a * s - h * c }); })();
@@ -8485,8 +8488,8 @@ export const SCENARIOS = {
       return [
         ...launchRun(side, Math.max(sector, 8)), ...invincible,
         { call: "(() => { document.getElementById('hud').style.display = 'none'; starwake.day.set(12); return starwake.attackBase('fight', 'bloom', 'assault') || 'FAIL: no attack'; })()" },
-        run(`for (let t = 0; t < 150;) { const by = starwake.digger ? 0.05 : 0.25; t += by; step(by); const d = starwake.digger ?? all()[0]; if (!d) continue; starwake.digger = d; if (${when}) { ${first} return 'at ' + sim.time.toFixed(1); } } return 'FAIL: it never came to that: ' + JSON.stringify([sim.time, sim.baseFight === fight, fight.landings.map((k) => k.phase), fight.packs.map((p) => p.bells.length), starwake.digger?.phase]);`),
-        ...Array.from({ length: frames }, (_, i) => [run(`${i ? 'step(0.125); step(0.125);' : ''} ${see}`), { shot: String(i).padStart(2, '0') }]).flat(),
+        run(`for (let t = 0; t < 150;) { const by = starwake.digger ? 0.15 : 0.25; t += by; step(by); const d = starwake.digger ?? all()[0]; if (!d) continue; starwake.digger = d; if (${when}) { ${first} return 'at ' + sim.time.toFixed(1); } } return 'FAIL: it never came to that: ' + JSON.stringify([sim.time, sim.baseFight === fight, fight.landings.map((k) => k.phase), fight.packs.map((p) => p.bells.length), starwake.digger?.phase]);`),
+        ...Array.from({ length: frames }, (_, i) => [run(`${i ? 'for (let k = 0; k < 15; k++) step(1 / 60);' : ''} ${see}`), { shot: String(i).padStart(2, '0') }]).flat(),
       ];
     },
   }])),

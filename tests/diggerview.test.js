@@ -61,13 +61,13 @@ test('it rolls without slipping: what bears on the ground stands still on it, an
   assert.ok(steps > 60, `${steps}`);
 });
 
-test('the ground it breaks is laid once and lies: no heap or clod moves again, none travels with it, and nothing is made anew', () => {
+test('the ground it breaks is laid once and lies: no sod or clod moves again, none travels with it, and nothing is made anew', () => {
   const m = new Matrix4(), v = new Vector3(), lay = [];
   let after = 0, made = 0, first = null;
   watched((b) => { if (b.phase === 'under' && b.broken > 8) after++; return after > 200; }, (b, root) => {
     if (first === null) first = root.children.length;
-    if (b.phase === 'rolls' || b.phase === 'climbs') assert.equal(named(root, 'heaps').count, 1, 'nothing broken yet');
-    for (const [name, slots] of [['heaps', 6], ['clods', 24]]) for (let i = 0; i < slots; i++) {
+    if (b.phase === 'rolls' || b.phase === 'climbs') assert.equal(named(root, 'sods').count, 1, 'nothing broken yet');
+    for (const [name, slots] of [['sods', 24], ['clods', 24]]) for (let i = 0; i < slots; i++) {
       const mesh = named(root, name);
       if (after === 0 || i >= mesh.count) continue;
       mesh.getMatrixAt(i, m);

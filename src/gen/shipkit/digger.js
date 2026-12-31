@@ -29,13 +29,16 @@ export const DIGGER = Object.freeze({ hub: inUnits(hub), blade: inUnits(blade) }
 /** Where blade `i` stands in the ring, that turned by `turned`. */
 export const bladeAt = (i, turned, into = new Matrix4()) => into.makeRotationZ(-turned - i * WIDE);
 
-/** Ground broken open, 1 its size: slabs tilted up and out about where it gave, into `add(corners, how light)`, each corner [x, y, z]. */
-export function brokenGround(add) {
-  for (let i = 0; i < 8; i++) {
-    const a = i * 2.4 + 0.3, r = 0.5 + 1.75 * ((i * 0.382) % 1), w = 0.85 + 0.3 * sin(i * 5.1), l = 0.75 + 0.25 * cos(i * 3.3), tilt = 0.32 + 0.28 * ((i * 0.618) % 1), turn = a + 0.5 * sin(i * 7.7);
-    const at = (x, y, z) => { const [ox, , oz] = round(a, r, 0), up = y * cos(tilt) - z * sin(tilt), out = z * cos(tilt) + y * sin(tilt), [fx, , fz] = round(turn, out, 0); return [ox + fx + x * cos(turn), up + 0.05, oz + fz + x * sin(turn)]; };
-    const top = [[-w, 0.6, l], [w * 0.8, 0.6, l * 0.8], [w, 0.6, -l], [-w * 0.7, 0.6, -l * 1.1]].map((p) => at(p[0], p[1], -p[2])), low = [[-w, -0.7, l], [w * 0.8, -0.7, l * 0.8], [w, -0.7, -l], [-w * 0.7, -0.7, -l * 1.1]].map((p) => at(p[0], p[1], -p[2]));
-    add(top, 1.35);
-    for (let j = 0; j < 4; j++) { const o = (j + 1) % 4; add([top[j], low[j], low[o], top[o]], 0.6); }
+/** A sod of the ground, 1 its size, turned out of it: rounded, uneven, its top the ground's own and that hanging over its edge here and there, bare earth beneath; into `add(corners, how light, how much of it is the ground's top)`. */
+export function sod(add) {
+  const n = 8, wide = [1.02, 0.86, 1.08, 0.94, 0.8, 1.04, 0.9, 1], up = [0.4, 0.3, 0.44, 0.34, 0.28, 0.42, 0.36, 0.3];
+  const ring = (k, high) => wide.map((r, i) => { const a = (i + 0.3 * sin(i * 5.3)) * (2 * PI) / n; return [sin(a) * r * k(i), high(i), cos(a) * r * k(i)]; });
+  const rim = ring(() => 0.9, (i) => up[i]), side = ring((i) => 1 + 0.08 * sin(i * 7), (i) => -0.12 + 0.1 * sin(i * 3.1)), foot = ring((i) => 0.6 + 0.1 * sin(i * 4), (i) => -0.7 + 0.12 * sin(i * 6));
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, light = 0.88 + 0.16 * sin(i * 4.7);
+    add([[0.1, 0.6, -0.08], rim[i], rim[j]], 1, 1);
+    add([rim[i], side[i], side[j], rim[j]], light, i % 3 === 0 ? 0.7 : 0);
+    add([side[i], foot[i], foot[j], side[j]], 0.82 * light, 0);
+    add([foot[i], [0, -0.85, 0], foot[j]], 0.7, 0);
   }
 }
