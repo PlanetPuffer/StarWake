@@ -39,8 +39,8 @@ function near(a, b, off, where) {
 }
 
 test('an assault is twelve pods in three waves, a siege eighteen in five, eight of them the ship\'s, the same whether you begin above or below', () => {
-  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'assault' }).waves.map((w) => w.length), [4, 4, 4]);
-  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'siege' }).waves.map((w) => w.length), [4, 4, 4, 3, 3]);
+  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'assault', base: {} }).waves.map((w) => w.length), [4, 4, 4]);
+  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'siege', base: {} }).waves.map((w) => w.length), [4, 4, 4, 3, 3]);
   for (const above of [false, true]) assert.equal(undecided(record(begun({ above }))), 72);
 });
 

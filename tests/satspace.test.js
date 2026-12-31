@@ -3,8 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { onDuty } from '../src/sim/base.js';
-import { SAT_BREAKS, attackCard, forceAt, knownOf, settleAlone } from '../src/sim/baseattack.js';
+import { LAST_OF_ALL, SAT_BREAKS, attackCard, forceAt, knownOf, podsFor, settleAlone } from '../src/sim/baseattack.js';
 import { CRUISER, SAT_STANDS } from '../src/sim/basespace.js';
+import { beginBoth } from '../src/sim/baseboth.js';
+import { podsOf } from '../src/sim/podsboth.js';
+import { createRng } from '../src/core/rng.js';
 import { DOCK, GREAT_SHOT, SAT_LEVELS, STRIKE, shieldBack } from '../src/sim/satellite.js';
 import { hullGap, shipHit } from '../src/sim/boss.js';
 import { GREAT_GUN } from '../src/sim/cruiser.js';
@@ -433,16 +436,27 @@ test('its figures: what a shot takes is a third of the hull and shield of II, II
   assert.equal(onDuty(withSat(4)).length, onDuty(BASES.full).length);
 });
 
-test('with your ships up as they come (IV) the Bloom keeps one of its first pods back, and it comes in with the first wave its great ship lets go', () => {
-  const dark = (level) => {
-    const f = fly({ by: 'bloom', size: 'assault', base: withSat(level) }), whole = f.fight.dropsLeft(), sent = new Map();
+test('the higher your satellite\'s level, the more of its first pods the Bloom sends last of all, as a wave of their own after its great ship\'s two, and none is lost', () => {
+  const comes = (level) => {
+    const f = fly({ by: 'bloom', size: 'assault', base: level ? withSat(level) : BASES.full }), whole = f.fight.dropsLeft(), sent = new Map(), last = LAST_OF_ALL[level - 1] ?? 0;
     let t = 0;
-    on(f, 170, { until: () => sent.size === 4, each: () => { t += DT; for (const k of f.fight.landings) if (k.seat === undefined && !sent.has(k)) sent.set(k, t); } });
-    return { at: [...sent.values()], whole };
+    on(f, 420, { until: () => sent.size === 4 || f.fight.over, each: () => { t += DT; for (const k of f.fight.landings) if (k.seat === undefined && !sent.has(k)) sent.set(k, Math.round(t)); } });
+    const at = [...sent.values()], first = at.filter((s) => s < 10);
+    assert.equal(whole, 12, `level ${level}: as many pods in all, and all of them counted from the start`);
+    assert.equal(first.length, 4 - last, `level ${level}: ${at}`);
+    assert.ok(at.slice(first.length).every((s) => s > 150), `level ${level}, after both of the ship's waves: ${at}`);
+    if (!f.fight.over) assert.equal(at.length, 4, `level ${level}: none is lost`);
+    return first.length;
   };
-  const three = dark(3), four = dark(4);
-  assert.ok(three.at.length === 4 && three.at.every((t) => t < 10), `III: ${three.at}`);
-  assert.equal(four.whole, three.whole, 'as many pods in all, and all of them counted from the start');
-  assert.equal(four.at.length, 4, `none is lost: ${four.at}`);
-  assert.ok(four.at.filter((t) => t < 10).length === 3 && four.at[3] > 50, `IV: ${four.at}`);
+  const first = [0, 1, 2, 3, 4].map(comes);
+  assert.ok(first.every((n, i) => i === 0 || n <= first[i - 1]) && first[4] < first[0], `no level has more of them ahead than the one below: ${first}`);
+});
+
+test('fought above and below at once it is the same, and a navy\'s attack goes by no satellite', () => {
+  for (const size of ['assault', 'siege']) for (let level = 0; level <= 4; level++) {
+    const base = level ? withSat(level) : BASES.full, both = { seed: 3, sector: 8, size, base }, waves = podsOf(both).waves.map((w) => w.length), last = LAST_OF_ALL[level - 1] ?? 0, usual = podsOf({ ...both, base: BASES.full }).waves.map((w) => w.length);
+    assert.deepEqual(waves, [usual[0] - last, ...usual.slice(1), ...(last ? [last] : [])], `${size}, level ${level}`);
+    assert.equal(beginBoth({ by: 'bloom', size, base }, both).pods.fromDark, beginBoth({ by: 'bloom', size, base: BASES.full }, both).pods.fromDark);
+  }
+  assert.deepEqual(podsFor(8, 'raid', createRng(1), false, false, 4), podsFor(8, 'raid', createRng(1)), 'nor a raid of the Bloom\'s, to which no great ship comes');
 });
