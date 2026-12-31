@@ -152,6 +152,40 @@ test('a missile, your mortar\'s shell or a flak cannon\'s that comes down near i
   assert.ok(b.phase === 'under' && b.ship.dmg.hull === hull);
 });
 
+test('a missile reaches one under the ground from where it struck, as far as it shakes the ground and no further, its depth counted', () => {
+  const reached = [];
+  for (const off of [6, 9, 12, 13.5, 18]) {
+    const sim = assault({ seed: 3 }), b = first(sim, 'under');
+    alone(sim, b);
+    fly(sim, 0.5);
+    const v = b.ship.flight.velocity, k = off / Math.hypot(v.x, v.z), x = at(b).x - v.z * k, z = at(b).z + v.x * k;
+    sim.ordnance.spawn({ kind: 'missile', pos: new Vector3(x, sim.terrain.surfaceAt(x, z) + 12, z), vel: new Vector3(0, -120, 0), speed: 130, accel: 60, turnRate: 0, life: 6, damage: 40, owner: 'player', source: sim.player.id });
+    let far = null, side = null;
+    const told = fly(sim, 1, (_, __, now) => { const hit = now.find((e) => e.type === 'ordnanceHit'); if (hit && far === null) { far = hit.pos.distanceTo(at(b)); side = flat(hit.pos, at(b)); } });
+    assert.ok(far !== null && Math.abs(far - DIGGER.shaken) > 0.2, `${off}: struck ${far} from it`);
+    assert.equal(said(told, b, 'out').length, Number(far < DIGGER.shaken), `${off}: struck ${far} from it, ${side} to its side`);
+    reached.push([far < DIGGER.shaken, side < DIGGER.shaken]);
+  }
+  assert.ok(reached.some(([is]) => is) && reached.some(([is, level]) => !is && level) && reached.some(([, level]) => !level), JSON.stringify(reached));
+});
+
+test('the place one under the ground is to come up for is its own: another beside it takes a different one', () => {
+  let met = 0;
+  for (const seed of [4, 5, 6, 8]) { // (their second comes while the first is at its work)
+    const sim = assault({ seed });
+    let a = null, b = null;
+    fly(sim, 200, () => { const two = diggersOf(sim).filter((d) => d.ship.alive); b = two.find((d) => d.phase === 'under' && d.door); a = two.find((d) => d !== b && d.phase === 'drills'); return Boolean(a && b); });
+    if (!a || !b) continue;
+    met++;
+    const { x, z, dx, dz } = b.door;
+    a.phase = 'goes'; a.t = 0; a.on = a.door = null;
+    at(a).set(x - 12 * dx, sim.terrain.surfaceAt(x - 12 * dx, z - 12 * dz) + DIGGER.radius, z - 12 * dz); // (straight before that place)
+    fly(sim, 2, () => a.door !== null);
+    assert.ok(a.door && a.on === b.on && flat(a.door, b.door) >= 2 * DIGGER.radius + 1, `seed ${seed}: ${a.door && flat(a.door, b.door)} apart`);
+  }
+  assert.ok(met >= 3, `${met} of 4`);
+});
+
 test('a siege mortar of the base that shells one who stands over it throws it out', () => {
   const sim = assault({ seed: 1, base: baseWith({ i2: 'mortar' }, { free: false }) }), b = first(sim, 'under'), hull = b.ship.dmg.hull, over = all(sim).find((o) => o !== b && o.ship.alive), shells = new Set();
   const told = fly(sim, 25, () => {
@@ -326,7 +360,9 @@ test('one that is dead by the time you cross keeps none of the later pods from b
     const sim = baseSim({ ...O, seed }), b = first(sim, 'goes', 200);
     b.ship.alive = false;
     fly(sim, 0.1);
-    const there = crossed(crossed(sim, O), O), had = new Set(diggersOf(there).map((d) => d.pack.n));
+    const there = crossed(crossed(sim, O), O);
+    fly(there, 2 * DT); // (who is there is put back with the first steps)
+    const had = new Set(diggersOf(there).map((d) => d.pack.n));
     fly(there, 200, () => diggersOf(there).some((d) => !had.has(d.pack.n)));
     if (diggersOf(there).some((d) => !had.has(d.pack.n))) more++;
   }
