@@ -95,7 +95,7 @@ test('what the Bloom captures is its builder’s hull still: one part lost and g
     if (!losses) continue;
     const free = lossesOf({ role, side, alt });
     for (const captured of losses) {
-      assert.ok(captured === 'none' ? free.length === 0 : free.includes(captured), `${name}: ${captured} of ${free}`);
+      assert.ok(captured === 'none' || free.includes(captured), `${name}: ${captured} of ${free}`);
       for (const fine of [true, false]) {
         const bare = get(raiderSpec(role, side, { alt }), fine), taken = get(raiderSpec(role, side, { alt, captured }), fine), share = triangles(taken) / triangles(bare);
         assert.ok(share <= 1.3, `${name} ${captured} ${fine ? 'near' : 'far'}: ${share.toFixed(2)}`);

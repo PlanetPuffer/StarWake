@@ -9,31 +9,31 @@ import { planShip } from './shipplan.js';
 
 const ACID = BLOOM_PAINT.fire, WHOLE = Object.freeze(['none']);
 const each = (compact, hegemony = compact, rogue = compact) => ({ compact, hegemony, rogue });
-/** What a captured raider may have lost, by its role (and its other layout) and who built it: none that a turret stands on or that moves (captured.js lossesOf), none that costs it too many triangles; 'none': there is nothing free. */
+/** What a captured raider may have lost, by its role (and its other layout) and who built it: none that a turret stands on or that moves (captured.js lossesOf), not what it works with (a dish, a saw's guard, a shield's frame), none that costs it too many triangles; 'none': there is nothing else. */
 export const LOSSES = Object.freeze({
   dart: each(['wing', 'back'], ['nose', 'back'], ['nose']),
   strafer: each(['nose', 'back'], ['nose', 'back'], ['nose']),
   grazer: each(['nose', 'back'], ['back'], ['nose', 'back']),
   rammer: each(['back'], ['nose', 'back'], ['nose']),
   sniper: each(['wing', 'back'], ['wing', 'back'], ['wing']),
-  minelayer: each(WHOLE),
+  minelayer: each(['nose'], WHOLE, WHOLE),
   courier: each(['nose', 'back']),
   frigate: each(['nose', 'back'], ['nose', 'back'], ['nose']),
-  shielder: each(['nose', 'back'], ['nose', 'back'], ['nose']),
+  shielder: each(['nose', 'back'], ['back'], WHOLE),
   gunboat: each(['back'], ['back'], ['nose']),
   'gunboat other': each(['nose']),
-  warden: each(WHOLE),
-  pulsedrone: each(['nose', 'back'], ['nose', 'back'], ['nose']),
+  warden: each(['nose']),
+  pulsedrone: each(['back'], ['back'], WHOLE),
   scavenger: each(['nose', 'back']),
-  buzzsaw: each(['nose', 'back'], ['back'], ['nose']),
-  'buzzsaw other': each(['wing', 'back'], ['wing', 'back'], ['nose']),
+  buzzsaw: each(['back'], ['back'], WHOLE),
+  'buzzsaw other': each(['back'], ['back'], WHOLE),
 });
 /** What `role`'s ship by `side` may have lost, in its other layout if `alt`; null for one that cannot be captured. */
 export const lossesFor = (role, side, alt = false) => LOSSES[alt ? `${role} other` : role]?.[side] ?? null;
 
 /** A captured ship's paint: all its light is acid. Its old bone (`primer`, `iron`, `mark`: captured.js OLD) is a little duller than the shell grown on it. */
 export const CAPTURED_PALETTE = Object.freeze({
-  ...BLOOM_PAINT, ...RAIDER_FINISH, body: 0xd0c6ab, patch: 0xe0d8c2, accent: 0x6b2c50, glass: 0x1b1220, soot: 0x0c080e, primer: 0xb5ab92, iron: 0x978c75, mark: 0x6b2c50,
+  ...BLOOM_PAINT, ...RAIDER_FINISH, body: 0xd0c6ab, patch: 0xe0d8c2, accent: 0x6b2c50, metal: 0x77726c, glass: 0x1b1220, soot: 0x0c080e, primer: 0xb5ab92, iron: 0x978c75, mark: 0x6b2c50,
   vein: ACID, fire: 0xb4f04a, lamp: ACID, glow: ACID, engine: ACID,
 });
 

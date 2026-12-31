@@ -8835,4 +8835,34 @@ export const SCENARIOS = {
       { shot: 'city' },
     ],
   },
+  'fused-raiders': {
+    describe: "each navy's raiders, plain (left) and fused by the Bloom (right), close and from 250; then fused ones among the Bloom's own flyers in its raid over your base",
+    steps: ({ side }) => {
+      // Stand ships before the eye, the sim held: `list` of [role, how (spawnGroup's opts), look, x, y] at `far` from a camera looking a little down.
+      const pose = (list, far, fov = 60) => ({ call: `(() => { const { sim } = starwake, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
+        starwake.loop.setPaused(true); for (const e of sim.enemies) e.alive = false; for (const w of sim.wing) w.alive = false; starwake.advance(1 / 60);
+        const eye = new V(0, 60, 0).add(starwake.posedAt ??= f.position.clone()), ahead = new V(0, 0.8, -0.6).normalize(), right = new V(1, 0, 0), up = right.clone().cross(ahead); const made = [];
+        f.position.copy(eye).addScaledVector(ahead, -60); f.velocity.set(0, 0, 0);
+        // seen from over them (the eye looks up, off the planet), so each is rolled to show its back, where the growth is
+        const quat = new Q().setFromAxisAngle(new V(1, 0, 0), 1.9).multiply(new Q().setFromAxisAngle(new V(0, 1, 0), -1.9));
+        for (const [role, how, look, x, y] of ${JSON.stringify(list)}) { const [e] = sim.spawnGroup(role, eye.clone().addScaledVector(ahead, 300), 1, quat, look, how); if (!e) return 'FAIL ' + role; const k = ${far} ? 1 : e.radius, at = eye.clone().addScaledVector(ahead, ${far} || 3.1 * k).addScaledVector(right, x * k).addScaledVector(up, y * k); made.push([e, at]); }
+        const hold = () => { for (const [e, at] of made) { e.flight.position.copy(at); e.flight.quaternion.copy(quat); e.flight.velocity.set(0, 0, 0); e.arrival = 0; } }; hold(); starwake.advance(1 / 60); hold();
+        const cam = starwake.gfx.camera; cam.position.copy(eye); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.copy(up); cam.lookAt(eye.clone().add(ahead)); cam.updateMatrixWorld(); for (let i = 0; i < 30; i++) { starwake.advance(1 / 120); hold(); cam.position.copy(eye); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.copy(up); cam.lookAt(eye.clone().add(ahead)); cam.updateMatrixWorld(); starwake.view.redraw(); } starwake.gfx.render(); return 'ok'; })()` });
+      const ROLES = ['dart', 'strafer', 'gunboat'];
+      return [
+        ...launchRun(side, 10), ...invincible,
+        { call: "starwake.attackBase('fight', 'bloom', 'raid', null, 'space') || 'FAIL: no attack'" },
+        { call: "(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 20); document.getElementById('hud').style.display = 'none'; return 'ok'; })()" },
+        ...['compact', 'hegemony'].flatMap((navy) => ROLES.flatMap((role) => {
+          const pair = (gap) => [[role, { side: navy }, 7, -gap, 0], [role, { host: navy }, 7, gap, 0]];
+          return [pose(pair(1.15), 0), { wait: 150 }, { shot: `${navy}-${role}-near` }];
+        })),
+        ...['compact', 'hegemony'].flatMap((navy) => [
+          pose(ROLES.flatMap((role, i) => [[role, { side: navy }, 7, -30, 34 - i * 34], [role, { host: navy }, 7, 30, 34 - i * 34]]), 250), { wait: 150 }, { shot: `${navy}-far250` },
+        ]),
+        pose([['dart', { host: 'hegemony' }, 7, -34, 10], ['striker', {}, 3, -14, -8], ['strafer', { host: 'hegemony' }, 8, 2, 14], ['gunner', {}, 4, 20, -4], ['gunboat', { host: 'hegemony' }, 9, 38, 8], ['shutter', {}, 5, 8, -20]], 75), { wait: 150 }, { shot: 'raid-together-75' },
+        pose([['dart', { host: 'hegemony' }, 7, -80, 24], ['striker', {}, 3, -38, -16], ['strafer', { host: 'hegemony' }, 8, 4, 34], ['gunner', {}, 4, 48, -6], ['gunboat', { host: 'hegemony' }, 9, 90, 20], ['shutter', {}, 5, 16, -42]], 250), { wait: 150 }, { shot: 'raid-together-250' },
+      ];
+    },
+  },
 };
