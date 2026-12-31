@@ -12,8 +12,9 @@ function ear() {
     const place = args.at(-1);
     played.push(name === 'cut' ? { name, of: place } : { name, level: place.level, least: place.least, of: place.of, ...(args.length > 1 && { seconds: args[0] }) });
   } });
-  const hear = createSheathEar(audio, (pos, { least = 0, level = 1, of = null } = {}) => ({ least, level, of }));
-  return { played, burns: (id) => hear.burns({ type: 'lampBurn', id, from: {}, to: {} }), told: (what, time, more = {}) => hear.told({ type: 'sheath', what, id: 1, pos: {}, ...more }, time) };
+  const cruiser = { arms: { yours: true } }; // the one rogues' cruiser there is, its id 1
+  const hear = createSheathEar(audio, (pos, { least = 0, level = 1, of = null } = {}) => ({ least, level, of }), (id) => (id === 1 ? cruiser : undefined));
+  return { played, cruiser, burns: (id) => hear.burns({ type: 'lampBurn', id, from: {}, to: {} }), told: (what, time, more = {}) => hear.told({ type: 'sheath', what, id: 1, pos: {}, ...more }, time) };
 }
 
 test('it is heard launching, opening and shutting', () => {
@@ -77,9 +78,10 @@ test('a shock crackles for as long as it bites, begun again by a second hit; a s
 });
 
 test('its lamp burning a missile is heard; a navy cruiser\u2019s stays silent', () => {
-  const { played, told, burns } = ear();
-  burns(1); told('opens', 1); burns(2); burns(1);
-  assert.deepEqual(played.map((p) => p.name), ['cageShuts', 'rogueBurn']);
+  const { played, burns } = ear();
+  burns(1); // by whose it is, whether or not it has been told of
+  burns(2); // a navy's, with an id the rogues' cruiser does not hold
+  assert.deepEqual(played.map((p) => p.name), ['rogueBurn']);
 });
 
 test('the comms say it comes, that it leaves hurt, and that it breaks up', () => {
@@ -88,4 +90,11 @@ test('the comms say it comes, that it leaves hurt, and that it breaks up', () =>
   assert.match(says({ type: 'sheath', what: 'leaves' }), /^THE ROGUE CRUISER IS HURT/);
   assert.equal(says({ type: 'cruiserDown', design: 'sheath' }), 'THE ROGUE CRUISER IS BREAKING UP');
   for (const what of ['opens', 'home', 'launch', 'jet', 'gone']) assert.equal(messageFor({ type: 'sheath', what }, {}), null, what);
+});
+
+test('a warning at neither you nor a squadmate is not played as yours', () => {
+  const { played, cruiser, told } = ear();
+  cruiser.arms.yours = false;
+  told('warns', 1, { attack: 'lamps', time: 2.25 });
+  assert.ok(played[0].least === 0 && played[0].level < 1, 'only from where it is, and quieter');
 });
