@@ -175,7 +175,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 
 ## 9. Pay and sounds
 
-- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's: 40 a gun, 50 a fin, 30 a peak, the rest for the ship. The rogues' bounty on top for the ship itself, once.
+- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's, all of it in its parts (section 18): the ship itself has no points. The rogues' bounty on top for the ship itself, once.
 - **Sounds:** all from the library. A fin's jet: a short hard puff. The skin home: a clang (`cageShuts`). The launch: `jetLeap`. Each attack: its old owner's own sound, so you know it with your eyes elsewhere.
 
 ## 10. What holds it fair
@@ -206,7 +206,7 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 2. **Its flying in the sim,** behind a debug key. Built: section 15.
 3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
 4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Built: section 17.
-5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
+5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes is built (section 18); its strength and the bands are not. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
 6. **Leaving and coming back,** by the rules of section 8. Built so far: it leaves at 15%, but measures its 2,600 from you and yours only.
 7. **Its page, its last sounds, its film.**
 
@@ -273,3 +273,15 @@ What differs from the plan, and the rulings:
 - **With nothing left to combine,** the last stage uses what it has one at a time, every 2.5 s. With nothing it can begin after 6 s of a glide, it charges or ends the glide.
 - **"No shot crosses its own nose" is judged by what is drawn,** not by the sim's box for its hull. A line stops at the first ship on it and is not stopped by its own hull.
 - **In play it is to be made ready only while a sector loads** (section 7). Ordinary play does not bring it yet; the test key makes it ready a little each frame, then brings it.
+
+## 18. Built: how it comes
+
+It comes into a run as section 7 says, with the raid or asleep on the edge, and is made ready as its sector loads. Its strength is as sections 16 and 17 left it: no band has been set or checked.
+
+- **Asleep** it lies on the far edge behind the biggest cover there is, at least 900 from where you start. It is solid and takes hits, but has no parts, and the HUD, radar, your side and its sound know nothing of it. It is drawn at about a third of its brightness, its colours kept, with a faint cold rim, its windows, lamps and engines out; the same at every distance.
+- **It wakes** when you come within 500 or anything strikes it, by itself once half the planned ships are down and your side is worn (your hull under 70%, or a mate lost), and at the latest with half the last wave down. Its light comes up over 1.5 s, then its engines light. Woken early by your side it flies at two thirds of its pace.
+- **With no clear place on the edge** it comes with the raid instead.
+- **A run has met it** only once it is there.
+- **The sector is not clear** while it is alive and has not got away.
+- **Pay:** 600 in its parts (50 a fin, 40 a gun or an engine, 30 a peak or a point of its prow). Its hull gone, the parts still on it pay as if shot off; gone away, only what was shot off pays. Bounty 240, once. A part may drop a pickup as a navy cruiser's does, and has no bounty.
+- **Not built:** leaving and coming back beyond section 12 item 6, its page, its last sounds, its film.
