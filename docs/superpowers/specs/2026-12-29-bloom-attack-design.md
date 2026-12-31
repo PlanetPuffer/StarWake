@@ -636,7 +636,7 @@ Then it `goes`, at 6 a second, and drills the wall in its way from outside; thro
 | average, siege, 8 | 45 / 46 | 4.3 / 4.2 |
 | average, siege, 12 | 48 / 48 | 0.9 / 1.1 |
 
-It does the harm of the three soldiers whose place it takes, so nothing was tuned: the 4.9 things against 3.7 of a first measure (24 seeds, an average hand's siege at 8) was chance. A weak hand's assault at 6 is under the limit of 70 in 100 with it and without it alike. With no digger due the attack is main's to the last bit: 86 fights at sector 5, and raids at 12, step for step.
+It does the harm of the three soldiers whose place it takes, so nothing was tuned: the 4.9 things against 3.7 of a first measure (24 seeds, an average hand's siege at 8) was chance. A weak hand's assault at 6 is under the limit of 70 in 100 with it and without it alike. A base left alone at sector 8 (the first measure, 24 seeds) loses a tenth more things with it and keeps its tower some 13 s longer, as it goes for the tower last. With no digger due the attack is main's to the last bit: 86 fights at sector 5, and raids at 12, step for step.
 
 ## Built: the digger, how it looks and sounds (`bloom-digger`, steps 2 and 3)
 
