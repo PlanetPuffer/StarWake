@@ -17,12 +17,12 @@ const line = (label, list, eye, fov, o = {}) => ({ label, things: list.map(([mod
 const ABOVE = [0.02, 150, 0];
 
 /** One navy's sheet: `m` this round's, `was` the one of the last it comes from. */
-function navy(side, m, was, { title, ready, glow = [], front, look, wide = 40, above = 28 }) {
+function navy(side, m, was, { title, ready, glow = [], front, look, wide = 35, above = 28, aim = [0, 4, -4], open = 44 }) {
   return [
     row(title, 860, view('', m, front, { look, fov: wide })),
     row('', 430, view('From the side', m, [128, 6, 0]), view('From behind', m, [72, 46, 92], { look: [0, 0, 8], fov: 42 })),
     row('', 560, view('From above', m, ABOVE, { fov: above })),
-    row(`Ready to fire: ${ready}`, 860, view('', `${m}, open`, [62, 58, -92], { lights: glow, look: [0, 4, -4], fov: 46 })),
+    row(`Ready to fire: ${ready}`, 860, view('', `${m}, open`, [62, 58, -92], { lights: glow, look: aim, fov: open })),
     row('Outlines from above: last round, now', 300, view(`${was}, last round`, was, ABOVE, { outline: true, fov: 42 }), view('Now', m, ABOVE, { outline: true, fov: 42 })),
     row('Outlines from the side: last round, now', 260, view(`${was}, last round`, was, [128, 6, 0], { outline: true }), view('Now', m, [128, 6, 0], { outline: true })),
     row(`At one scale: the ${side === 'hegemony' ? 'Bombard' : 'Vigil'}, the destroyer, a gunboat`, 420, line('', [[CRUISER[side], 95], [m, -140], [gunboat(side), -225]], [900, 60, 0], 20)),
@@ -32,7 +32,7 @@ function navy(side, m, was, { title, ready, glow = [], front, look, wide = 40, a
 const HEAT = [-8.5, -5.5, -2.5].map((z) => ({ at: [0, 1.6, z], color: 0xff7a28, size: 15, on: 0 }));
 const sheets = {
   hegemony: navy('hegemony', 'HD', 'H1', { title: "The Hegemony's destroyer: the long carriage, with the sliding muzzle", ready: 'muzzle slid apart, rail lit, one plate blown off', glow: HEAT, front: [74, 38, -92], look: [0, 0, -6] }),
-  compact: navy('compact', 'CD', 'C1', { title: "The Compact's destroyer: one blunt bow, the folding fan", ready: 'fan open, hatches up, two drones out', front: [74, 46, -92], look: [0, 0, -9], wide: 42, above: 33 }),
+  compact: navy('compact', 'CD', 'C1', { title: "The Compact's destroyer: one blunt bow, the folding fan", ready: 'fan open, hatches up, two drones out', front: [74, 46, -92], look: [0, 0, -9], wide: 41, above: 36, aim: [0, 1, -8], open: 48 }),
 };
 const only = globalThis.process?.env?.ONLY;
 export const ROUND = {

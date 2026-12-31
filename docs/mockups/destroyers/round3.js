@@ -42,7 +42,7 @@ function barrel(k, { y, tip, end, lit, yokes, w = 1.12 }) {
   box(k, [0.34, 0.12, long - 0.5], [0, y - 0.36, mid], lit ? 'vein' : 'mark', { cut: 0 });
   for (const z of yokes) {
     box(k, [w * 2 + 0.36, 0.44, 0.66], [0, y - 0.78, z], 'body', { cut: 0.1 });
-    for (const s of SIDES) { box(k, [0.4, 1.7, 0.66], [s * w, y - 0.02, z], 'body', { cut: 0.1 }); box(k, [0.44, 0.16, 0.42], [s * w, y + 0.86, z], 'accent', { cut: 0.04 }); }
+    for (const s of SIDES) { box(k, [0.4, 1.7, 0.66], [s * w, y - 0.02, z], 'body', { cut: 0.1 }); box(k, [0.44, 0.16, 0.42], [s * w, y + 0.86, z], 'accent', { cut: 0 }); }
   }
 }
 
@@ -61,11 +61,11 @@ function muzzle(k, y, tip, open) {
   // Its armour in three breaks, the middle one a vent.
   for (const [a, b, paint] of [[0.04, 0.9, 'body'], [1.62, 2.44, 'body']]) { k.plate(j, [tip + a, tip + b], [1.06, 2.94], { rise: 0.12, paint, both: true }); k.plate(j, [tip + a, tip + b], [-0.86, 0.94], { rise: 0.1, paint, both: true }); }
   for (let i = 0; i < 3; i++) k.plate(j, [tip + 1.0 + i * 0.2, tip + 1.1 + i * 0.2], [1.14, 1.86], { rise: 0.06, paint: 'soot', both: true });
-  for (const z of [0.2, 1.0, 1.8]) pair(k, [0.12, 1.7, 0.34], [x - 0.8, y, tip + z], open ? 'mark' : 'dark', { cut: 0.03 });
+  for (const z of [0.2, 1.0, 1.8]) pair(k, [0.12, 1.7, 0.34], [x - 0.8, y, tip + z], open ? 'mark' : 'dark', { cut: 0 });
   // The square frame behind the blocks, fixed to the gun, that they slide against.
   pair(k, [0.5, 2.3, 0.62], [1.14, y - 0.06, back + 0.42], 'body', { cut: 0.12 });
   box(k, [2.78, 0.42, 0.62], [0, y - 1.02, back + 0.42], 'body', { cut: 0.1 });
-  pair(k, [0.54, 0.18, 0.4], [1.14, y + 1.12, back + 0.42], 'accent', { cut: 0.04 });
+  pair(k, [0.54, 0.18, 0.4], [1.14, y + 1.12, back + 0.42], 'accent', { cut: 0 });
 }
 
 /** The breech: a heavy sleeve over the gun's after end, slots in it open on the heat. */
@@ -89,14 +89,14 @@ function scales(k, { x, y, zs, high, long, rake, from, gone }) {
   for (const s of SIDES) zs.forEach((z, i) => {
     for (const q of SIDES) {
       const my = y + q * high * 0.2, mz = z - q * rake * 0.2;
-      box(k, [x - from + 0.5, 0.42, 0.5], [s * ((x + from) / 2 - 0.2), my, mz], 'metal', { cut: 0.06 });
+      box(k, [x - from + 0.5, 0.42, 0.5], [s * ((x + from) / 2 - 0.2), my, mz], 'metal', { cut: 0 });
       box(k, [0.2, 0.8, 0.86], [s * (from + 0.12), my, mz], 'dark', { cut: 0 });
     }
     if (gone && s > 0 && i === 1) return;
     swung(k, [s * x, y, z], s * 0.24, () => {
       k.fin(cut(0), 0.34, [0, 0, 0], 0, { paint: 'accent', cut: 0.1, both: false });
       k.fin(cut(0.2), 0.5, [0, 0, 0], 0, { paint: 'patch', cut: 0.08, both: false });
-      for (const q of SIDES) box(k, [0.66, 0.42, 0.42], [0, q * high * 0.2, -q * rake * 0.2], 'body', { cut: 0.09 });
+      for (const q of SIDES) box(k, [0.66, 0.42, 0.42], [0, q * high * 0.2, -q * rake * 0.2], 'body', { cut: 0 });
     });
   });
 }
@@ -131,7 +131,7 @@ function island(k, x, y, z) {
 /** The gun's radiator on the left engine block: five thick fins in a tray, hot between. */
 function radiator(k, x, y, z, lit) {
   storey(k, x, [y - 0.2, y + 0.26], [z - 1.25, z + 1.3], 1.16, { rake: 0.2, paint: 'patch' });
-  for (let i = 0; i < 5; i++) box(k, [1.8, 0.74, 0.2], [x, y + 0.52, z - 0.8 + i * 0.42], i % 2 ? 'body' : 'metal', { cut: 0.05 });
+  for (let i = 0; i < 5; i++) box(k, [1.8, 0.74, 0.2], [x, y + 0.52, z - 0.8 + i * 0.42], i % 2 ? 'body' : 'metal', { cut: 0 });
   box(k, [1.5, 0.3, 1.8], [x, y + 0.4, z + 0.04], lit ? 'lamp' : 'mark', { cut: 0 });
   for (const s of SIDES) box(k, [0.22, 0.66, 2.1], [x + s * 0.98, y + 0.44, z + 0.04], 'body', { cut: 0.06 });
 }
@@ -146,6 +146,7 @@ function hegemony(k, { open = false } = {}) {
   // The shoulders, their tops ahead of their feet: a glacis, an orange edge, three breaks of armour on the flank and the top.
   lean(k, 0.5, 0, () => {
     const h = slab(k, [[-4.2, 0.62, 1.7, 1.1, 2.0, 0.3], [-3.0, 1.02, 2.5, 1.6, 2.4, 0.3], [-0.2, 1.14, 2.6, 1.75, 2.52, 0.3], [1.0, 0.8, 1.9, 1.4, 2.25, 0.3]], { both: true, paint: 'patch' });
+    pair(k, [0.84, 1.9, 0.16], [2.0, 0.6, -4.22], 'patch', { cut: 0.06 });
     k.plate(h, [-4.05, -3.2], [1.12, 2.88], { rise: 0.08, paint: 'body', both: true });
     k.plate(h, [-3.12, -2.8], [-1.0, 2.94], { rise: 0.17, paint: 'accent', both: true });
     for (const [a, b] of [[1.08, 1.52], [1.6, 2.92]]) armour(k, h, [-2.74, -0.24], 2, [a, b], { rise: 0.13, gap: 0.14, paint: 'body' });
@@ -166,7 +167,7 @@ function hegemony(k, { open = false } = {}) {
   for (const [a, b] of [[1.08, 1.46], [1.54, 2.92]]) armour(k, stern, [6.34, 8.3], 2, [a, b], { rise: 0.12, gap: 0.12, paint: 'body' });
   k.plate(stern, [8.4, 8.74], [-0.95, 2.95], { rise: 0.15, paint: 'accent', both: true });
   k.drum([2.5, 0.03], [[8.9, 1.22, 1.5, 'body'], [9.9, 1.22, 1.5, 'body'], [10.15, 1.12, 1.4, 'dark'], [10.15, 0.98, 1.26, 'soot'], [9.3, 0.98, 1.26, 'soot'], [9.3, 0.02, 0.02, 'soot']], { ring: 'square', both: true });
-  pair(k, [2.1, 0.16, 0.9], [2.5, 0.03, 9.7], 'dark', { cut: 0.03 });
+  pair(k, [2.1, 0.16, 0.9], [2.5, 0.03, 9.7], 'dark', { cut: 0 });
   for (const yy of [0.62, -0.56]) k.bell([2.5, yy, 10.1], 0.9, 0.52, { still: true, both: true, ring: 'square' });
   box(k, [3.0, 1.4, 4.0], [0, -0.95, 6.9], 'patch', { cut: 0.2 });
   chute(k, open);
@@ -181,7 +182,7 @@ function racks(k, { x, y, zs, open, out }) {
   const long = zs.at(-1) - zs[0] + 2.3, mid = (zs[0] + zs.at(-1)) / 2, turn = Math.atan2(x(zs.at(-1)) - x(zs[0]), zs.at(-1) - zs[0]);
   for (const s of SIDES) {
     swung(k, [s * (x(mid) - 0.12), y, mid], s * turn, () => {
-      for (const q of SIDES) { box(k, [0.92, 0.24, long], [s * 0.15, q * 1.02, 0], 'patch', { cut: 0.07 }); box(k, [0.18, 0.56, 0.4], [s * 0.44, q * 0.72, q * (long / 2 - 0.3)], 'patch', { cut: 0.05 }); }
+      for (const q of SIDES) { box(k, [0.92, 0.24, long], [s * 0.15, q * 1.02, 0], 'patch', { cut: 0.07 }); box(k, [0.18, 0.56, 0.4], [s * 0.44, q * 0.72, q * (long / 2 - 0.3)], 'patch', { cut: 0 }); }
       box(k, [0.1, 0.12, long - 0.5], [s * 0.6, 1.02, 0], 'accent', { cut: 0 });
       box(k, [0.16, 1.9, long - 0.2], [0, 0, 0], 'dark', { cut: 0.03 });
       zs.forEach((z, i) => {
@@ -195,7 +196,7 @@ function racks(k, { x, y, zs, open, out }) {
 }
 /** The great missile's hatch, `w` across: shut, two thick leaves in a blue coaming with a bar of dogs along their seam; open, as last round's. */
 function great(k, [x, y, z], w, open) {
-  if (open) { greatHatch(k, [x, y, z], w, true); return; }
+  if (open) { greatHatch(square(k), [x, y, z], w, true); return; }
   for (const q of SIDES) {
     box(k, [0.26, 0.32, w], [x + q * (w - 0.26) / 2, y + 0.16, z], 'accent', { cut: 0.05 });
     box(k, [w - 0.52, 0.32, 0.26], [x, y + 0.16, z + q * (w - 0.26) / 2], 'accent', { cut: 0.05 });
@@ -203,8 +204,10 @@ function great(k, [x, y, z], w, open) {
     for (const d of SIDES) box(k, [0.34, 0.1, 0.18], [x + q * 0.2, y + 0.4, z + d * 0.5], 'iron', { cut: 0 });
   }
 }
+/** The kit with its boxes' edges left square: for what is drawn many times and small. */
+const square = (k) => ({ ...k, box: (size, at, o) => k.box(size, at, { ...o, cut: 0 }) });
 /** Eight hatches at `spots` ([x, z] on the right) and their mirrors, on a deck `y` high. */
-const eight = (k, y, w, spots, open) => { for (const [x, z] of spots) for (const s of SIDES) hatch(k, [s * x, y, z], w, s, open); };
+const eight = (k, y, w, spots, open) => { for (const [x, z] of spots) for (const s of SIDES) hatch(square(k), [s * x, y, z], w, s, open); };
 
 /**
  * The fan: five flat radar faces, a leaf between each two, hinged round a hub at `at`. Folded (`open` false) they lie aft along the back, edge to edge, a
@@ -274,9 +277,12 @@ function compact(k, { open = false } = {}) {
   pair(k, [2.1, 1.06, 0.16], [2.42, -0.34, -9.42], 'body', { cut: 0.05 });
   // The shallow slip between the bow's halves: a floor that runs down and out to the same face as they, lamps set in it, a blue lip.
   slab(k, [[-9.05, 1.2, 0.1, 0.9, 0, -0.42], [-8.75, 1.2, 0.2, 1.0, 0, -0.38], [-5.0, 1.3, 0.2, 0.9, 0, 0.05]], { paint: (z, q) => (q < 1 ? 'dark' : 'patch') });
-  for (let i = 0; i < 4; i++) box(k, [1.3, 0.08, 0.14], [0, -0.13 + i * 0.1, -8.1 + i * 0.86], 'lamp', { cut: 0 });
+  for (let i = 0; i < 3; i++) box(k, [1.3, 0.08, 0.14], [0, -0.1 + i * 0.065, -8.3 + i * 0.56], 'lamp', { cut: 0 });
   box(k, [2.0, 0.26, 0.3], [0, -0.3, -8.92], 'accent', { cut: 0.06 });
-  // The fan on its block.
+  // The foredeck that joins the halves, down to its step at the slip's head, and the fan on its block.
+  const fore = slab(k, [[-6.95, 1.3, 0.3, 0.7, 0, 0.42], [-6.7, 1.3, 0.42, 0.7, 0, 0.42], [-4.6, 1.5, 0.5, 0.7, 0, 0.42]], { paint: 'patch' });
+  k.plate(fore, [-6.66, -5.2], [-0.94, 0.94], { rise: 0.08, paint: 'body' });
+  box(k, [1.9, 0.16, 0.1], [0, 0.5, -6.97], 'accent', { cut: 0 });
   slab(k, [[-5.5, 1.1, 0.3, 0.9, 0, 0.2], [-5.0, 1.5, 0.6, 0.9, 0, 0.2], [-0.6, 1.9, 0.9, 0.9, 0, 0.2], [-0.2, 1.7, 0.7, 0.9, 0, 0.2]], { paint: 'body' });
   fan(k, [0, 1.15, -4.2], open);
   great(k, [0, 0.94, 1.45], 2.3, open);
