@@ -203,7 +203,7 @@ function choices(rows, combos) {
   });
 }
 
-const _to = new Vector3(), _from = new Vector3(), _way = new Vector3(), _led = new Vector3(), _then = new Vector3(), _side = new Vector3(), _q = new Quaternion(), _aim = { yaw: 0, pitch: 0 }, _mark = { flight: null }, _may = [], _taken = [], ORDER = Object.freeze([]);
+const _to = new Vector3(), _from = new Vector3(), _way = new Vector3(), _led = new Vector3(), _then = new Vector3(), _side = new Vector3(), _axis = new Vector3(), _turn = new Quaternion(), _q = new Quaternion(), _aim = { yaw: 0, pitch: 0 }, _mark = { flight: null }, _may = [], _taken = [], ORDER = Object.freeze([]);
 
 /** `world`: `sim`, `emit`, `rng`, `sees(c)`, `foes(each)` (every ship not yours that its fire meets) and `shock(who, harm, c)`. */
 export function createRogueGuns(world) {
@@ -312,12 +312,20 @@ export function createRogueGuns(world) {
     },
     /** How far to the side of the row's middle thorn `k` comes. */
     aside: (k) => (k / (ROW.count - 1) - 0.5) * ROW.wide,
-    /** Whether thorn `k` of the row gun `i` has laid flies clear of all of it: the way it leaves, and the way to where it comes (it bends between the two). */
-    thornClear(c, i, k) {
-      const { row } = c.arms, w = io.aside(k);
-      return io.clear(c, i, _way.copy(row.at).addScaledVector(row.across, w * ROW.spread)) && io.clear(c, i, _way.copy(row.at).addScaledVector(row.across, w));
+    /** Where `at` in the world, moved, will lie to the ship in `wait` s as it does to it now, as it flies on and turns as it is turning. */
+    onward(c, at, wait) {
+      const { position, velocity, quaternion } = c.flight, { spin } = c.fly, rate = spin.length();
+      at.addScaledVector(velocity, -wait);
+      if (rate > 1e-9) at.sub(position).applyQuaternion(_q.copy(quaternion).invert()).applyQuaternion(_turn.setFromAxisAngle(_axis.copy(spin).divideScalar(rate), -rate * wait)).applyQuaternion(quaternion).add(position);
+      return at;
     },
-    whole(c, i) { for (let k = 0; k < ROW.count; k++) if (!io.thornClear(c, i, k)) return false; return true; },
+    /** Whether thorn `k` of the row gun `i` has laid flies clear of all of it, thrown in `wait` s: the way it leaves, and the way to where it comes (it bends between the two). */
+    thornClear(c, i, k, wait = 0) {
+      const { row } = c.arms, w = io.aside(k);
+      return io.clear(c, i, io.onward(c, _way.copy(row.at).addScaledVector(row.across, w * ROW.spread), wait)) && io.clear(c, i, io.onward(c, _way.copy(row.at).addScaledVector(row.across, w), wait));
+    },
+    /** Whether all of that row is clear, now and still when it is thrown, after it has lain still its whole hold. */
+    whole(c, i) { for (let k = 0; k < ROW.count; k++) if (!io.thornClear(c, i, k) || !io.thornClear(c, i, k, ROW.hold)) return false; return true; },
     /** The row `a` has laid, thrown: each thorn that is clear of the ship. */
     throws(c, a) {
       const { row } = c.arms, { flies } = row, from = io.muzzle(c, a.gun, row.at, new Vector3());

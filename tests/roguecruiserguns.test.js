@@ -264,6 +264,10 @@ test('the whole of a row is clear of it from its first light until it is thrown,
   } });
   assert.ok(laid > 200 && held > 20, `${laid} steps, ${held} of them held back`);
   assert.ok(thrown.length > 5 && thrown.every((n) => n === ROW.count), `${thrown}`);
+  // and with a wing, all you flying on: nine still when it is thrown, after lying still while the ship flies on
+  thrown.length = 0;
+  for (const [sector, seed] of [[8, 10], [8, 12], [12, 12]]) fight({ sector, seed, wing: 3, s: 150, extra: { throttle: 1 }, each({ evs }) { for (const e of evs) if (e.what === 'thorns') thrown.push(e.thrown); } });
+  assert.ok(thrown.length > 8 && thrown.every((n) => n === ROW.count), `${thrown}`);
 });
 
 test('the lightning broken off by distance, what it was begun with goes on', () => {
