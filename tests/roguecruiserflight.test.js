@@ -85,13 +85,22 @@ test('a fin shot off, it is slower to slide that fin\'s way, no worse the other,
   assert.ok(all[0] > all[1] && all[1] > all[2] * 1.15, all.join());
 });
 
-test('shut, it is as fast as you on the boost and hardly turns; it goes by you, never through you', () => {
+test('shut, it is as fast as you on the boost and runs straight but to give way; it goes by you, never through you', () => {
   for (let seed = 1; seed <= 40; seed++) {
-    const target = you(seed % 2 ? 60 : 45), s = createFlight({ seed, at: [0, 0, 430] });
-    let top = 0, turn = 0, near = Infinity;
-    fly(s, target, 120, () => { near = Math.min(near, s.pos.distanceTo(target.pos)); if (s.state === 'run') { top = Math.max(top, s.vel.length()); turn = Math.max(turn, s.since > 1.5 && s.pos.distanceTo(target.pos) > FLIGHT.meets + 40 ? Math.hypot(s.spin.x, s.spin.y) : 0); } });
+    const target = you(seed % 2 ? 60 : 45), s = createFlight({ seed, at: [0, 0, 430] }), straight = FLIGHT.turn / 2 + 0.02;
+    let top = 0, turn = 0, most = 0, near = Infinity, was = 0, gave = false;
+    fly(s, target, 120, () => {
+      near = Math.min(near, s.pos.distanceTo(target.pos));
+      if (s.state !== 'run') { gave = false; was = 0; return; }
+      const turns = Math.hypot(s.spin.x, s.spin.y);
+      top = Math.max(top, s.vel.length()); if (s.since > 1.5) most = Math.max(most, turns); // (before that, what is left of swinging round)
+      gave = s.gives || (gave && turns > straight && turns <= was); // (and till that turn has died away)
+      was = turns;
+      if (!gave && s.since > 1.5 && s.pos.distanceTo(target.pos) > FLIGHT.meets + 40) turn = Math.max(turn, turns);
+    });
     assert.ok(top > 140 && top < 156, `${top}`);
-    assert.ok(turn < FLIGHT.turn / 2 + 0.02, `${turn}`);
+    assert.ok(turn < straight, `seed ${seed}: ${turn} going its way`);
+    assert.ok(most < 0.6, `seed ${seed}: ${most} at the most`);
     assert.ok(near > 75, `seed ${seed}: ${near} from you`);
   }
 });

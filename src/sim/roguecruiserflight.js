@@ -94,7 +94,7 @@ export function createFlight({ seed = 1, rng = createRng(seed).fork('rogue cruis
     state: open ? 'glide' : 'run', since: 0, stay: 14, act: open ? 1 : 0, // 'opens', 'glide', 'shuts', 'run'; how far it is open
     fins: [0, 1, 2].map((i) => ({ on: !gone.includes(i), lit: 0, fire: 0 })), twist: 0, lean: 0, stand: 0, // `stand`: the roll it wants
     engine: open ? 0.2 : 1, engines: 3, // how hard they burn; how many it has
-    slides: slides.map((s) => [...s]), slide: { x: 0, y: 0, until: 0 }, burning: false, faces: false, // `faces`: its nose is where it wants it
+    slides: slides.map((s) => [...s]), slide: { x: 0, y: 0, until: 0 }, burning: false, gives: false, faces: false, // `gives`: it turns out of the way; `faces`: its nose is where it wants it
     goal: new Vector3(), coming: comes, leaving: false, off: false, charges: false, charging: false, hurt: false, // `off`: it has turned to go; `charges`: its next run is a charge; `charging`: this one is
     line: new Vector3(), // a charge's way, laid as it launches from where its target is then and how that goes; never bent after but away from them
     went: new Vector3(), // `went`: its target's way, smoothed: a slide is told against that
@@ -273,27 +273,27 @@ export function stepFlight(s, target, dt, around = NOTHING) {
     const fast = _rel.subVectors(s.vel, s.went).length();
     if (fast > F.slide[0]) _own.addScaledVector(_rel, (-F.retro * (fast - F.slide[0])) / fast).normalize();
   }
-  let gives = false; // whether it turns out of the way
+  s.gives = false; // whether it turns out of the way
   if (shut) {
     if (away < 900 && !(s.charging && away - Math.max(0, -target.vel.dot(_side.subVectors(target.pos, s.pos)) / away) * F.early > F.meets)) { // by the side of where they will be as they pass, never through them
       const meet = away / Math.max(60, _rel.subVectors(s.vel, s.went).length());
-      gives = giveWay(s, _own, _rel.copy(target.pos).addScaledVector(s.went, Math.min(meet, 4)).sub(s.pos), F.clear) && away < 400;
-      if (away < TAIL.within && !gives && _own.angleTo(_rel.subVectors(target.pos, s.pos)) > TAIL.off) gives = giveWay(s, _own, _rel.negate(), away * Math.sin(Math.PI - TAIL.off)); // nor its long tail at them
-      if (charges) { s.line.copy(_own); gives = true; }
+      s.gives = giveWay(s, _own, _rel.copy(target.pos).addScaledVector(s.went, Math.min(meet, 4)).sub(s.pos), F.clear) && away < 400;
+      if (away < TAIL.within && !s.gives && _own.angleTo(_rel.subVectors(target.pos, s.pos)) > TAIL.off) s.gives = giveWay(s, _own, _rel.negate(), away * Math.sin(Math.PI - TAIL.off)); // nor its long tail at them
+      if (charges) { s.line.copy(_own); s.gives = true; }
     }
     for (let i = 0; i < around.n; i++) {
       const { pos, r } = around.at[i], far = _rel.subVectors(pos, s.pos).length() - r;
-      if (far < OFF.looks && _rel.dot(_own) > 0 && giveWay(s, _own, _rel, r + OFF.berth) && far < 500) gives = true;
+      if (far < OFF.looks && _rel.dot(_own) > 0 && giveWay(s, _own, _rel, r + OFF.berth) && far < 500) s.gives = true;
     }
   }
   _wants.copy(_own);
   _own.applyQuaternion(_inv);
-  const most = running ? (gives ? F.bears : F.bend) : s.state === 'glide' ? F.turn : F.swing, wide = Math.atan2(size(_own.x, _own.y), -_own.z), flat = size(_own.x, _own.y) || 1;
+  const most = running ? (s.gives ? F.bears : F.bend) : s.state === 'glide' ? F.turn : F.swing, wide = Math.atan2(size(_own.x, _own.y), -_own.z), flat = size(_own.x, _own.y) || 1;
   _want.set(_own.y / flat, -_own.x / flat, 0).multiplyScalar(Math.min(most, wide * 1.9));
   if (!shut) { _rel.subVectors(target.vel, s.vel); _want.add(_side.crossVectors(_to, _rel).divideScalar(away * away).applyQuaternion(_inv).setZ(0)); }
   if (_want.length() > most) _want.setLength(most);
   s.faces = wide < 0.12;
-  const eager = (running ? (gives ? 1.5 : 0.35) : 1.3) * dt;
+  const eager = (running ? (s.gives ? 1.5 : 0.35) : 1.3) * dt;
   s.spin.x = toward(s.spin.x, _want.x, eager); s.spin.y = toward(s.spin.y, _want.y, eager);
 
   // Where it wants to slide, and what push that takes, in shares of one jet.
@@ -348,7 +348,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   if (running) {
     const along = s.vel.dot(ahead), was = s.vel.length();
     const has = _rel.copy(s.vel).addScaledVector(ahead, -along).length();
-    s.vel.addScaledVector(_rel, -Math.min(1 - Math.exp(-dt * SPENDS * (gives ? 2 : 1)), (GRIPS * dt) / Math.max(1e-6, has)));
+    s.vel.addScaledVector(_rel, -Math.min(1 - Math.exp(-dt * SPENDS * (s.gives ? 2 : 1)), (GRIPS * dt) / Math.max(1e-6, has)));
     if (along > 0) s.vel.addScaledVector(ahead, ((was - s.vel.length()) * along) / was);
   }
   if (around.n) keepOff(s, around, ahead, _wants, dt);
