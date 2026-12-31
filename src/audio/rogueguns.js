@@ -9,6 +9,7 @@ import { crackle } from './weapons.js';
 const LOW = 0.8;       // its pitch beside its first owner's
 const BEATS = 1.055;   // a second voice this far off each tone, beating against it: the roughness
 const UNDER = 0.45;    // and this loud beside it
+const LET_GO = 0.15;   // s the lamps' light takes to go out
 
 /** The kit `k`, lower and rougher: what plays into it is a stolen sound. */
 function stolen(k) {
@@ -40,6 +41,16 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
   }),
   /** The thorns leave it. */
   rogueThrown: { bus: 'ships', takes: 0, dur: 0.8, play: (k, t, out) => CRESCENT_SOUNDS.thornsThrown.play(stolen(k), t, out) },
+  /** The lamps burning, `seconds` of them: the Vigil's light on a hull, at the pitch its growl climbed to, searing and spitting. One for the pair. */
+  rogueLampsBurn: { bus: 'blasts', takes: 1, dur: (seconds) => seconds + LET_GO, play(k, t, out, seconds) {
+    const rough = stolen(k), held = { a: 0.03, rel: LET_GO };
+    rough.buzz('sawtooth', 196, 196, 1.5, 0.9, t, seconds, 0.09, out, held);
+    rough.tone('triangle', 392, 392, t, seconds, 0.07, out, held);
+    rough.burst(t, seconds, 0.11, 'bandpass', 4200, 2400, out, { ...held, q: 2 });
+    crackle(rough, t, seconds, 10, 0.14, out, 3200);
+  } },
+  /** Its nose's thread bursting into lightning: the Storm Fort's bolt. */
+  rogueBoltStrikes: { bus: 'blasts', takes: 0, dur: 0.9, play: (k, t, out) => STORM_SOUNDS.boltStrikes.play(stolen(k), t, out, false) },
   /** It spits, `seconds` of it: wet gulps, uneven, dying away. */
   rogueSpits: { bus: 'blasts', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {
     const rough = stolen(k), n = Math.round(seconds * 5);

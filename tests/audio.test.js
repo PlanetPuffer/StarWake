@@ -572,3 +572,16 @@ test("a hail's two notes: a chime for the Compact, a hammer for the Hegemony, lo
     assert.equal(burst.length > 0, side === 'hegemony');
   }
 });
+
+test('the cruiser\u2019s drops of acid on you, twenty a second, are heard ten times; any other hit on you as often as it lands', () => {
+  const fake = fakeContext(), audio = live(fake.Ctx, { every: fakeTimer().every });
+  const heardOf = (name) => {
+    const ctx = fake.clock();
+    ctx.currentTime += 5;
+    let n = 0;
+    for (let i = 0; i < 20; i++) { ctx.currentTime += 0.05; const before = fake.starts.length; audio[name](true); if (fake.starts.length > before) n++; }
+    return n;
+  };
+  assert.equal(heardOf('dropOnYou'), 10);
+  assert.equal(heardOf('hitYou'), 20);
+});

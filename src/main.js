@@ -584,7 +584,7 @@ function route(ev, cleared, arrivals) {
     case 'ricochet': audio.ricochet(heard(ev.pos)); break;
     case 'hit':
       if (ev.targetId === sim.player.id && ev.plate) audio.plateHit();
-      else if (ev.targetId === sim.player.id) audio.hitYou(ev.shield);
+      else if (ev.targetId === sim.player.id) audio[ev.shot === 'rogueacid' ? 'dropOnYou' : 'hitYou'](ev.shield); // drops come too fast for each to be heard
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
@@ -714,7 +714,7 @@ function route(ev, cleared, arrivals) {
     case 'satSilenced': case 'satPart': audio.explosion(4, heard(ev.pos, FULL)); break;
     case 'sheath': hearSheath.told(ev, sim.time); break; // the rogues' cruiser (sim/roguecruiser.js)
     case 'lampBurn': hearSheath.burns(ev); break; // its lamp burning a missile; a navy's cruiser's is silent
-    case 'cruiserDown': if (ev.design === 'sheath') audio.cut(ev.id); // what it was warning of dies with it
+    case 'cruiserDown': if (ev.design === 'sheath') hearSheath.down(ev.id); // what it was warning of dies with it
       if (ev.design === 'crescent' || ev.design === 'sheath' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
     case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
     case 'cruiserAbove': // their cruiser over your base (sim/cruiserabove.js): it comes, its marker, its gun, the shot that lands; the marker shot down is heard as its kill

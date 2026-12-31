@@ -14,7 +14,7 @@ function ear() {
   } });
   const cruiser = { arms: { yours: true } }; // the one rogues' cruiser there is, its id 1
   const hear = createSheathEar(audio, (pos, { least = 0, level = 1, of = null } = {}) => ({ least, level, of }), (id) => (id === 1 ? cruiser : undefined));
-  return { played, cruiser, burns: (id) => hear.burns({ type: 'lampBurn', id, from: {}, to: {} }), told: (what, time, more = {}) => hear.told({ type: 'sheath', what, id: 1, pos: {}, ...more }, time) };
+  return { played, cruiser, down: (id) => hear.down(id), burns: (id) => hear.burns({ type: 'lampBurn', id, from: {}, to: {} }), told: (what, time, more = {}) => hear.told({ type: 'sheath', what, id: 1, pos: {}, ...more }, time) };
 }
 
 test('it is heard launching, opening and shutting', () => {
@@ -45,7 +45,7 @@ test('each attack has a warning of its own, as long as till it strikes', () => {
   for (const [attack, name] of Object.entries(WARNINGS)) {
     const { played, told } = ear();
     told('warns', 1, { attack, time: 2.5 });
-    assert.deepEqual([played[0].name, played[0].seconds, played[0].of], [name, 2.5, 1]);
+    assert.deepEqual([played[0].name, played[0].seconds, played[0].of], [name, 2.5, `1:${attack}`]);
     const { tell } = attacks({})[attack], { dur } = SOUNDS[name];
     assert.ok(Math.abs((typeof dur === 'function' ? dur(tell) : dur) - tell) < 0.05, `${name} ends as it strikes`);
   }
@@ -82,6 +82,38 @@ test('its lamp burning a missile is heard; a navy cruiser\u2019s stays silent', 
   burns(1); // by whose it is, whether or not it has been told of
   burns(2); // a navy's, with an id the rogues' cruiser does not hold
   assert.deepEqual(played.map((p) => p.name), ['rogueBurn']);
+});
+
+test('the lamps\u2019 two strikes at once burn as one, for as long as they burn; the nose\u2019s cracks', () => {
+  const { played, cruiser, told } = ear();
+  told('strikes', 5, { attack: 'lamps', gun: 0, time: 0.55 }); told('strikes', 5, { attack: 'lamps', gun: 1, time: 0.55 });
+  told('strikes', 6, { attack: 'lightning', gun: -1, time: 0.2 });
+  told('strikes', 9, { attack: 'lamps', gun: 0, time: 0.55, mate: 7 });
+  cruiser.arms.yours = false;
+  told('strikes', 12, { attack: 'lightning', gun: -1, time: 0.2 });
+  assert.deepEqual(played.map((p) => [p.name, p.seconds]), [['rogueLampsBurn', 0.55], ['rogueBoltStrikes', undefined], ['rogueLampsBurn', 0.55], ['rogueBoltStrikes', undefined]]);
+  const [you, bolt, mate, other] = played;
+  assert.ok(you.least === 1 && bolt.least === 1 && you.level === 1);
+  for (const p of [mate, other]) assert.ok(p.least === 0 && p.level < 1, 'at another, only from where it is, and quieter');
+});
+
+test('a warned attack that fires nothing ends its own warning, no other attack\u2019s and no other ship\u2019s', () => {
+  const { played, told } = ear();
+  told('warns', 1, { attack: 'lamps', time: 2 }); told('warns', 1, { attack: 'thorns', time: 1 }); told('warns', 1, { id: 2, attack: 'lamps', time: 2 });
+  told('stops', 2, { attack: 'lamps', gun: -1 });
+  const [lamps, thorns, theirs, cut] = played;
+  assert.deepEqual([cut.name, cut.of], ['cut', lamps.of]);
+  assert.ok(lamps.of !== thorns.of && lamps.of !== theirs.of);
+});
+
+test('a cruiser gone takes all it sounded with it', () => {
+  const { played, told, down } = ear();
+  for (const attack of Object.keys(WARNINGS)) told('warns', 1, { attack, time: 2 });
+  told('spit', 1, { gun: 5, time: 1.8 });
+  const sounded = new Set(played.map((p) => p.of));
+  down(1);
+  const cuts = new Set(played.filter((p) => p.name === 'cut').map((p) => p.of));
+  assert.deepEqual([...sounded].filter((of) => !cuts.has(of)), []);
 });
 
 test('the comms say it comes, that it leaves hurt, and that it breaks up', () => {

@@ -6819,7 +6819,7 @@ export function createSim({
    * hit would break jams what it drives instead (see jamGear). `vel`: the way a bolt, a missile, an arc's leap or a flare flew as it met it, for the piece its line goes on through (see losePiece); a blast's or a beam's is from whoever fired it. `burns`: it is no blow, so no plate bolted
    * on you takes any of it (see burn).
    */
-  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false, vel = null, burns = false) {
+  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false, vel = null, burns = false, shot = null) {
     if (!ship.alive || arriving(ship) || ship.claim?.shutIn) return; // nothing hurts a ship still jumping in, nor a wreck shut in the Crescent
     if (ship.sat && !(ship = rivalSat.struck(hitPos))) return; // on its hull: what stands nearest of what it is broken by takes it
     if (ship.onStrip?.host === sim.crescent && sim.crescent) amount *= IN_THE_GATE;
@@ -6976,7 +6976,11 @@ export function createSim({
       sealAtMark(ship);
       poolBodies(of);
     }
-    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || passed < dealt || r.shieldDamage > 0, effect, cls: ship.class, ...(ship === sim.boss && { by }), ...(ship === player && capitalOwn.onPlate && { plate: true }) });
+    if (hitPos) {
+      const hit = { type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || passed < dealt || r.shieldDamage > 0, effect, cls: ship.class, ...(ship === sim.boss && { by }), ...(ship === player && capitalOwn.onPlate && { plate: true }) };
+      if (shot) hit.shot = shot; // the kind of the projectile that did it, for what hears it (nothing here reads it)
+      emit(hit);
+    }
     if (ship === player) {
       if (fromDir) emit({ type: 'playerHit', fromDir: fromDir.clone() }); // a flare's burning is no blow: its own cues say it
       afterPlayerDamage(r);
@@ -11851,7 +11855,7 @@ export function createSim({
           _at.copy(_v);
           spreadDirection(_bounce.copy(b.vel).normalize().negate(), mirror.spread, reflectRng, _bounce);
           struckGlowing(ship, b.damage * (1 - mirror.takes)); // what it turns back counts too
-          hurt(ship, b.damage * mirror.takes, _at, _w, credit(b.owner), b.damageKind, b.source);
+          hurt(ship, b.damage * mirror.takes, _at, _w, credit(b.owner), b.damageKind, b.source, 1, false, null, false, b.kind);
           sim.projectiles.mark(b, _at);
           reflectBolt(b, _at, _bounce, mirror, ship.id);
           _hitShips.fill(null, 0, n);
@@ -11860,7 +11864,7 @@ export function createSim({
         if (ship === player && b.owner === 'enemy' && refracts()) { // the shield takes it, and turns it back at its shooter
           _at.copy(_v);
           const had = layersOf(ship);
-          hurt(ship, b.damage, _at, _w, credit(b.owner), b.damageKind, b.source);
+          hurt(ship, b.damage, _at, _w, credit(b.owner), b.damageKind, b.source, 1, false, null, false, b.kind);
           if (b.clings > 0 && ship.alive && layersOf(ship) < had) lightClings(ship, b.clings);
           const from = sim.enemies.find((e) => e.id === b.source && e.alive), speed = b.vel.length();
           if (from && leadTarget(_at, from.flight.position, from.flight.velocity, speed, _bounce)) _bounce.sub(_at).normalize(); // where it is going
@@ -11881,7 +11885,7 @@ export function createSim({
           b.hits.push(ship.seatedOn.id);
         }
         const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
-        hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source, 1, false, b.vel);
+        hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source, 1, false, b.vel, false, b.kind);
         hadHost = false;
         if (b.twin >= 0) sim.twoGuns.struck(b.twin, met, _at.copy(b.prev).lerp(b.pos, _hitTs[i]));
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part

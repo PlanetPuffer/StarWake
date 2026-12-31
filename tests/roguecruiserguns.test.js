@@ -452,6 +452,22 @@ test('the spit goes for whoever is nearest, whatever it hunts, and in its first 
   assert.ok(blobs > 20, `${blobs}`);
 });
 
+test('a hit says what kind of projectile did it, for what hears it: a shot\u2019s does, a burning line\u2019s says none', () => {
+  const said = (evs, sim) => evs.filter((e) => e.type === 'hit' && e.targetId === sim.player.id).map((e) => e.shot ?? 'none');
+  const sim = arena({}, {}, 8), { flight } = sim.player;
+  sim.invincible = false;
+  sim.projectiles.spawn({ pos: flight.position.clone().add(V(0, 3, 0)), vel: V(0, -200, 0), damage: 1, owner: 'enemy', life: 1, radius: 0.6, kind: 'rogueacid', damageKind: 'acid', source: -1 });
+  sim.step(DT, controls(sim));
+  assert.deepEqual(said(sim.drainEvents(), sim), ['rogueacid']);
+
+  const lamps = new Set();
+  fight({ seed: 8, s: 40, hurt: true, off: ['prow', 'gun 5', 'gun 6'], each({ sim, evs }) {
+    for (const k of said(evs, sim)) lamps.add(k);
+    mends(sim);
+  } });
+  assert.deepEqual([...lamps], ['none'], 'its lamps alone');
+});
+
 test('its lines, its lightning, its thorns and its spit hurt a squadmate, a ship of a navy and one of the Bloom alike', () => {
   const only = { lamps: ['prow', 'gun 5', 'gun 6'], lightning: ['gun 1', 'gun 3', 'gun 5', 'gun 6'], rowthorn: ['prow', 'gun 1', 'gun 3'], rogueacid: ['prow', 'gun 1', 'gun 3'] };
   for (const who of ['mate', 'compact', 'hegemony', 'bloom']) for (const [what, off] of Object.entries(only)) {
