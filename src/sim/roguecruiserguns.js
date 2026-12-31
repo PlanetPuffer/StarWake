@@ -15,10 +15,8 @@ const LAMPS = Object.freeze([0, 2]), STEELS = Object.freeze([1, 3]), GREENS = Ob
 export const LIGHT = Object.freeze({ follow: 1.6, hold: 0.65, burn: 0.55, width: boreOf(0) * UNIT, damage: 6, reach: 900 });
 /** A lamp on a missile fired at it: lit for `light` s, then burnt; one every `every` s, whichever lamp it is, within `reach`, looked for every `look` s. */
 export const SHOOTS_DOWN = Object.freeze({ every: 3, light: 0.4, reach: 600, look: 0.25 });
-/** The nose's lightning: the point parts over `parts` s, its thread feels its way, lies still, and the lightning runs down it, once. Past `reach` it finds nobody. */
-export const BOLT = Object.freeze({ parts: 0.6, follow: 1.4, hold: 0.7, burn: 0, width: NOSE_BORE * UNIT, damage: 14, reach: 640, storm: true });
-/** The same with another attack running, which keeps you busy: its thread lies still longer, so that whoever starts to turn a moment late is still clear of it at cruising speed. */
-export const BOLT_TWO = Object.freeze({ ...BOLT, hold: BOLT.hold + 0.4 });
+/** The nose's lightning: the point parts over `parts` s, its thread feels its way, lies still so long that whoever starts to turn a moment late is clear of it at cruising speed, and the lightning runs down it, once. Past `reach` it finds nobody. */
+export const BOLT = Object.freeze({ parts: 0.6, follow: 1.4, hold: 1.1, burn: 0, width: NOSE_BORE * UNIT, damage: 14, reach: 640, storm: true });
 /** A stolen gun of the Hegemony's great shot: its lane follows, lies still, and one slug goes down it at `speed`; the gun's kick throws the ship back at `kick`. The lane itself hurts nobody. */
 export const GREAT = Object.freeze({ follow: 1.9, hold: 0.9, burn: 0, width: boreOf(1) * UNIT, damage: 0, reach: 900, speed: 700, harm: 45, kick: 34, shot: 'slug' });
 /**
@@ -59,7 +57,7 @@ const FIRST = 2, LOOKS = 0.25, LATE = 0.3, NEAR = 900, AHEAD = Math.cos(0.7); //
 const LEADS = Object.freeze([1, 0.75, 0.5, 0.25, 0]);
 
 /**
- * Its attacks. `tell`: how long its warning is, and `two`, if that is not the same, with another; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken, alone)`:
+ * Its attacks. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken, alone)`:
  * whether it may be begun at them, `alone` or with another, with a gun not in `taken`, which its own is then put in. `loose`: it goes for whoever is nearest, at no mark. `begin(c, a)`, then `step(c, a, dt)`, false once it is over: a lost gun, a dead mark
  * or the fins shutting ends it, never a mark its gun cannot follow (see io.aims). `shuts`: which others would
  * shut its way out, and so never go with it. `from`: the first sector it is fought with in (any, without).
@@ -74,15 +72,15 @@ export function attacks(io) {
       step: (c, a) => io.flies(c, a),
     },
     lightning: {
-      tell: BOLT.parts + BOLT.follow + BOLT.hold, two: BOLT_TWO.parts + BOLT_TWO.follow + BOLT_TWO.hold, lasts: FLASH, shuts: [],
+      tell: BOLT.parts + BOLT.follow + BOLT.hold, lasts: FLASH, shuts: [],
       can: (c) => !c.gone.has('prow'),
-      at: (c, mark, taken, alone) => io.nose(c, mark.flight.position) && io.nose(c, io.led(c, mark, alone ? BOLT : BOLT_TWO)) && io.finds(c, mark),
+      at: (c, mark) => io.nose(c, mark.flight.position) && io.nose(c, io.led(c, mark, BOLT)) && io.finds(c, mark),
       begin(c, a) { a.t = BOLT.parts; io.aims(c, -1, a.mark.flight.position); },
       step(c, a, dt) {
         if (a.t > 0) {
           if (!a.mark.alive || !io.finds(c, a.mark)) return false;
           io.aims(c, -1, a.mark.flight.position);
-          if ((a.t -= dt) <= 1e-9) a.lines.push(io.line(c, a, -1, a.two ? BOLT_TWO : BOLT));
+          if ((a.t -= dt) <= 1e-9) a.lines.push(io.line(c, a, -1, BOLT));
           return true;
         }
         return io.flies(c, a);
@@ -161,8 +159,6 @@ export function attacks(io) {
 /** The two together it was given (the design's list), by their attacks; `apart`: s the second's warning ends after the first's (the spit's before the rockets': both are begun at once). */
 export const COMBOS = Object.freeze([{ parts: ['lightning', 'volley'] }, { parts: ['lamps', 'thorns'] }, { parts: ['rockets', 'spit'], apart: SPIT.light - ROCKETS.light }, { parts: ['volley', 'thorns'] }, { parts: ['lightning', 'spit'] }, { parts: ['great', 'lamps'] }].map(Object.freeze));
 
-/** How long the warning of `row` is, alone or as one of two. */
-const tellOf = (row, two) => (two && row.two) || row.tell;
 /** All it may do next, out of `rows` (`tell`: how long till all its warnings are over; `needs`: how long till it has fired its last): each alone, those of COMBOS, and any other two whose ways out do not shut each other. */
 function choices(rows, combos) {
   const names = Object.keys(rows), out = names.map((n) => ({ key: n, parts: [n], apart: 0, given: true }));
@@ -172,7 +168,7 @@ function choices(rows, combos) {
     out.push({ key: `${a} ${b}`, parts: [a, b], apart: 0, given: false });
   }));
   return out.map((o) => {
-    const tell = Math.max(...o.parts.map((n, i) => tellOf(rows[n], o.parts.length > 1) - i * o.apart));
+    const tell = Math.max(...o.parts.map((n, i) => rows[n].tell - i * o.apart));
     return { ...o, tell, needs: tell + Math.max(...o.parts.map((n, i) => i * o.apart + rows[n].lasts)) };
   });
 }
@@ -502,14 +498,14 @@ export function createRogueGuns(world) {
     if (again >= 0 && from.length > 1) from.splice(again, 1);
     return rng.pick(from);
   }
-  const attack = (name, mark, wait, two = false) => ({ name, mark, wait, two, begun: false, struck: false, lines: [], gun: -1, t: 0 });
+  const attack = (name, mark, wait) => ({ name, mark, wait, begun: false, struck: false, lines: [], gun: -1, t: 0 });
   function begin(c, o, mark) {
     const { arms } = c;
     arms.last = o.key;
     arms.count++;
     arms.alone = o.parts.length > 1 ? 0 : arms.alone + 1;
     arms.yours = mark === sim.player;
-    arms.now = o.parts.map((name, i, { length }) => attack(name, mark, o.tell + i * o.apart - tellOf(rows[name], length > 1), length > 1));
+    arms.now = o.parts.map((name, i) => attack(name, mark, o.tell + i * o.apart - rows[name].tell));
     holdMark(c, 'great', sim.time);
     showsTill(c, 'great', sim.time + o.tell);
   }
@@ -529,7 +525,7 @@ export function createRogueGuns(world) {
       row.begin(c, a);
       if (a.gun >= 0) c.arms.guns[a.gun].on = true;
       const mate = under ? null : mateOf(c, 'great');
-      emit({ type: 'sheath', what: 'warns', attack: a.name, id: c.id, ...(mate && { mate: mate.id }), ...(under && { under }), pos: c.flight.position.clone(), time: tellOf(row, a.two) });
+      emit({ type: 'sheath', what: 'warns', attack: a.name, id: c.id, ...(mate && { mate: mate.id }), ...(under && { under }), pos: c.flight.position.clone(), time: row.tell });
     }
     return row.can(c) && (able || a.lines.length > 0) && row.step(c, a, dt);
   }

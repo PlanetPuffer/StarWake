@@ -5,7 +5,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, GUNS, NOSE_BORE, PARTS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, prongEnd } from '../src/gen/roguecruiserplan.js';
 import { createRng } from '../src/core/rng.js';
 import { toLocal } from '../src/sim/boss.js';
-import { BOLT, BOLT_TWO, COMBOS, FAN, FLOOR, GREAT, LIGHT, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks } from '../src/sim/roguecruiserguns.js';
+import { BOLT, COMBOS, FAN, FLOOR, GREAT, LIGHT, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks } from '../src/sim/roguecruiserguns.js';
 import { FLASH, addLine, stepLines } from '../src/sim/lineshot.js';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -281,7 +281,7 @@ test('each line follows, stays on the point it was laid on, and only then hurts:
 
 test('the lightning shocks whom it hits: two every half second for three seconds, and a second hit only starts it again', () => {
   let at = null, bites = 0;
-  const { seen } = fight({ seed: 9, s: 60, hurt: true, off: ['gun 1', 'gun 3', 'gun 5', 'gun 6'], each({ sim, evs, t }) {
+  const { seen } = fight({ seed: 9, s: 60, hurt: true, off: ['gun 1', 'gun 3', 'gun 5', 'gun 6', ...STEEL], each({ sim, evs, t }) {
     if (evs.some((e) => e.what === 'shocks')) { at = t; bites = 0; }
     assert.ok(sim.shocks.length <= 1);
     if (sim.shocks.length) assert.ok(sim.shocks[0].left <= SHOCK.time + 1e-9);
@@ -295,7 +295,7 @@ test('the lightning shocks whom it hits: two every half second for three seconds
 
 test('one whom the lightning cannot hurt is not shocked by it', () => {
   let ran = 0;
-  const { seen } = fight({ seed: 9, s: 60, off: ['gun 1', 'gun 3', 'gun 5', 'gun 6'], each({ sim, c }) { if (sim.lines.some((l) => l.ship.mount?.host === c && l.phase === 'burn')) ran++; } });
+  const { seen } = fight({ seed: 9, s: 60, off: ['gun 1', 'gun 3', 'gun 5', 'gun 6', ...STEEL], each({ sim, c }) { if (sim.lines.some((l) => l.ship.mount?.host === c && l.phase === 'burn')) ran++; } });
   assert.ok(ran > 3 && !seen.some((e) => e.what === 'shocks'));
 });
 
@@ -831,7 +831,7 @@ test('the rockets and the spit together: one warning, the rockets from either si
   assert.ok(straight.rockets >= straight.n * 0.5 && at.blobs >= at.n * 2, says);
   assert.ok(across.rockets <= across.n * 2 * 0.2 && across.blobs <= across.n * 0.1, says);
 });
-test('with another attack running the lightning lies still longer: whoever is at cruising speed and starts to turn within three tenths of a second of its laying is clear of it, and alone it is as it was', () => {
+test('whoever is at cruising speed and starts to turn within three tenths of a second of the lightning\'s laying is clear of it, alone or with another attack running', () => {
   /** At cruising speed, and hard over `late` s after the thread is laid, across the way it runs. */
   const waits = (late) => { let t = 0; return (sim) => {
     const { quaternion } = sim.player.flight, laid = sim.lines.some((l) => l.spec.storm && l.phase !== 'follow');
@@ -857,10 +857,10 @@ test('with another attack running the lightning lies still longer: whoever is at
   };
   const all = {};
   for (const [two, off] of [['volley', ['gun 1', 'gun 3', 'gun 5', 'gun 6']], ['spit', ['gun 1', 'gun 3', ...STEEL]], ['any', []]]) all[two] = run(0.3, { off, left: 0.3 });
-  all.alone = run(0.2, { off: ['gun 1', 'gun 3', 'gun 5', 'gun 6', ...STEEL] });
+  all.alone = run(0.3, { off: ['gun 1', 'gun 3', 'gun 5', 'gun 6', ...STEEL] });
   const says = JSON.stringify(all);
-  for (const [two, hold] of [['volley', BOLT_TWO.hold], ['spit', BOLT_TWO.hold], ['any', BOLT_TWO.hold], ['alone', BOLT.hold]]) assert.deepEqual(all[two].holds, [hold.toFixed(1)], says);
-  for (const two of ['volley', 'spit', 'any']) assert.ok(all[two].n >= 5 && all[two].hits <= all[two].n * 0.2, says);
+  for (const two of Object.keys(all)) assert.deepEqual(all[two].holds, [BOLT.hold.toFixed(1)], says);
+  for (const two of Object.keys(all)) assert.ok(all[two].n >= 5 && all[two].hits <= all[two].n * 0.2, says);
 });
 for (const [a, b, off] of [['volley', 'thorns', ['prow', 'gun 1', 'gun 3']], ['lightning', 'volley', ['gun 1', 'gun 3', 'gun 5', 'gun 6']]]) {
   test(`the ${a} and the ${b} together: warned of as one, and one pull up or down out of their plane answers both`, () => {
