@@ -21,7 +21,8 @@ const ON = 0.05;                  // radians: it lights once it points so nearly
 const LATE = 5, LETS = 4.5;       // s: it cannot come round to them for so long: it leaves them for somebody else, or the base, for so long
 const AGAIN = 0.5;                // s: from a light that went out to the next
 const SOON = 1e-6;                // s: a step's rounding
-const CLASS = Object.freeze({ gun: 0, building: 1, garage: 1, car: 1, wall: 2, tower: 3 }), FARTHEST = 1e5; // what it shoots at on the ground, in turn; and units: more than any is off
+// What it shoots at on the ground, in turn: never the base's guns, or it broke one of them a fight from beyond the reach of most, and the soldiers came through where that had stood: far more than the three it comes for would do. FARTHEST: units, more than any is off.
+const CLASS = Object.freeze({ building: 1, garage: 1, car: 1, wall: 2, tower: 3 }), FARTHEST = 1e5;
 const _axle = new Vector3(), _way = new Vector3(), _mouth = new Vector3(), _to = new Vector3(), _want = new Vector3();
 const _lead = { flight: { position: new Vector3(), velocity: null } };
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));

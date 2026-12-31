@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { shipGap, shipHit } from '../src/sim/boss.js';
 import { SKYGUARD } from '../src/sim/skyguard.js';
-import { SKYGUN, gunWay, mouthOf } from '../src/sim/skygun.js';
+import { SKYGUN, axleOf, gunWay, laidOn, mouthOf } from '../src/sim/skygun.js';
 import { VOLLEY } from '../src/sim/bulwark.js';
 import { BASES, baseSim } from './basefightkit.js';
 import { DT, controls } from './simkit.js';
@@ -170,6 +170,7 @@ test('bursts come every 4.5 s, and its shells go off beside one of yours, withou
   assert.ok(flown().fights.some((s) => s.bursts.some((x) => x.near > 5 && x.near <= 14.5)));
   assert.equal(SKYGUN.burst.fuse, 14);
 });
+const ON_GROUND = ['building', 'garage', 'wall', 'tower']; // what it shoots at there: a gun broken from afar lets its pack in, far more than the three soldiers it comes for would do
 test('with nobody in its reach and sight it shoots at the base, every 3 s, no harder than a bulwark does', () => {
   const { low } = flown(), kinds = {};
   let some = 0;
@@ -184,29 +185,40 @@ test('with nobody in its reach and sight it shoots at the base, every 3 s, no ha
   }
   assert.ok(some >= 0.8 * low.length, `${some} of ${low.length}`);
   assert.ok(SKYGUN.heavy.damage / SKYGUN.heavy.every <= VOLLEY.harm);
-  assert.ok(Object.keys(kinds).length >= 2, JSON.stringify(kinds));
+  assert.ok(Object.keys(kinds).every((k) => ON_GROUND.includes(k)), `${JSON.stringify(kinds)}: never a gun of the base's`);
 });
-test('its heavy shots harm what they are for, the guns on the wall among them', () => {
-  const of = {};
-  for (const { shots, s } of flown().low) for (const x of shots) {
-    if (!x.mark.dmg || !['pointdef', 'beamtower', 'fieldgun', 'flak', 'turret'].includes(x.kind) || !s.harmed.has(x)) continue;
-    const k = (of[x.kind] ??= { n: 0, hits: 0 });
-    k.n++;
-    if (s.harmed.get(x) > 0) k.hits++;
-  }
-  const n = Object.values(of).reduce((m, k) => m + k.n, 0), hits = Object.values(of).reduce((m, k) => m + k.hits, 0);
-  assert.ok(n > 20 && hits > 0.8 * n, JSON.stringify(of));
+test('its heavy shots harm what they are for', () => {
+  let n = 0, hits = 0;
+  for (const { shots, s } of flown().low) for (const x of shots) if (x.mark.dmg && s.harmed.has(x)) { n++; if (s.harmed.get(x) > 0) hits++; }
+  assert.ok(n > 20 && hits > 0.8 * n, `${hits} of ${n}`);
 });
-test('it lays no heavy shot on a flak gun that another of the base\'s guns stands before, and harms it once that is gone', () => {
-  const s = stood(2, { base: BASES.full }), guns = s.sim.baseFight.guns.guns.map((x) => x.ship), away = (f) => f.position.copy(AWAY), at = () => s.shots.filter((x) => x.kind === 'flak');
-  for (const e of guns) if (e.role !== 'flak') e.hidden = true; // (it looks for none of them, but they stand)
-  s.fly(20, away);
-  assert.equal(at().length, 0, `${at().map((x) => s.harmed?.get(x))}`);
-  for (const e of guns) if (e.role === 'repairrig') e.alive = false;
-  s.fly(20, away);
-  assert.ok(at().length >= 4, `${at().length}`);
-  s.fly(3, away);
-  assert.ok(at().slice(0, 4).every((x) => s.harmed.get(x) > 0), `${at().map((x) => s.harmed.get(x))}`);
+test('it shoots at the tower once no section of the wall is left, and at nothing with that gone too: the guns that stand it leaves alone', () => {
+  const s = stood(2, { base: BASES.full }), away = (f) => f.position.copy(AWAY), { standing } = s.sim, gone = (...kinds) => { for (const e of standing) if (kinds.includes(e.stand?.kind)) e.alive = false; };
+  gone('wall', 'building', 'garage');
+  s.fly(12, away);
+  const kinds = s.shots.map((x) => x.kind);
+  assert.ok(kinds.length >= 2 && kinds.every((k) => k === 'tower'), `${kinds}`);
+  gone('tower');
+  s.fly(2, away);
+  const n = s.shots.length;
+  s.fly(8, away);
+  assert.equal(s.shots.length, n);
+  assert.ok(s.sim.baseFight.guns.guns.some((g) => g.ship.alive && !g.ship.hidden));
+});
+test('it lays no heavy shot on a section that one of the base\'s guns stands before, and harms it once that is gone', () => {
+  const s = stood(2, { base: BASES.full }), away = (f) => f.position.copy(AWAY);
+  for (const { ship } of s.sim.baseFight.guns.guns) if (ship.role === 'repairrig') ship.alive = false; // (or one comes to mend the section and stands before it)
+  s.fly(8, away);
+  const { mark } = s.shots.at(-1), at = () => s.shots.filter((x) => x.mark === mark).length, gun = s.sim.baseFight.guns.guns.find((g) => g.ship.role === 'flak').ship, from = axleOf(s.b.ship, new Vector3());
+  assert.ok(ON_GROUND.includes(s.shots.at(-1).kind));
+  gun.flight.position.copy(from).lerp(laidOn(s.sim.terrain, mark, from.y, new Vector3()), 0.5);
+  s.fly(2, away);
+  const n = at();
+  s.fly(12, away);
+  assert.equal(at(), n);
+  gun.alive = false;
+  s.fly(12, away);
+  assert.ok(at() >= n + 2, `${at()} of ${n}`);
 });
 test('its numbers are the drawing\'s', () => {
   assert.equal(SKYGUARD.over + SKYGUN.axle, SKYGUARD.axle);

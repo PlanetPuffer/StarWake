@@ -122,10 +122,10 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     const pack = b.pack, p = b.ship.flight.position, goal = whole(pack) ? pack.gap : pack.lane.points[pack.lane.points.length - 1];
     return b.age >= SKYGUARD.hurry || hypot2(goal.x - p.x, goal.z - p.z) <= SKYGUARD.close;
   }
-  /** Whether it has a clear line from (x, z) to `m`, one of the base's guns, sections or its tower. */
+  /** Whether it has a clear line from (x, z) to `mark`, one of the base's sections or its tower: what it shoots at there, never the guns (skygun.js CLASS). */
   function sees(mark, x, z) {
     const e = mark.e, kind = mark.kind;
-    if ((kind !== 'gun' && kind !== 'wall' && kind !== 'tower') || !e.alive || e.hidden) return false;
+    if ((kind !== 'wall' && kind !== 'tower') || !e.alive || e.hidden) return false;
     const q = e.flight.position;
     if (hypot2(q.x - x, q.z - z) > SKYGUARD.reach) return false;
     _a.set(x, high(x, z) + SKYGUARD.axle, z);
