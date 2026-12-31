@@ -428,9 +428,7 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 | average at 8, assault: stays below / above / comes down once / every 40 s | 24 / 21 / 21 / 20 | 24 / 24 / 24 / 24 |
 | average at 8, siege: the same | 23 / 24 / 23 / 18 | 24 / 23 / 23 / 22 |
 
-- Good hands win every one of theirs, flown with an assault's `most` at 0.42. It is 0.46 for the full base alone: at 0.42 that won 23 and 19 of these fights and 47 of 48 by seeds 25 to 48, over the owner's 20 in 24; at 0.46 it won 80 of 96 by both sets, just 20 in 24. All assaults but good hands' were flown again at 0.46.
-- **Still outside**: who crosses every 40 s, 25 in 100 below the best in a siege and 17 in an assault (the aim: 15); weak hands in an assault at 5 and 8, 21 behind a navy's each (the aim: 12). At 0.42 the assaults' orders are all within 8, and weak hands win 23 at 8 and 18 at 5: what mends them is the same number that holds the full base down, so it is one or the other till the base's own guns count for more against a pack left alone (the guard takes some 8 in 100 off it, 18 off a navy's squad). In a siege the waves come every 80 s and he crosses every 90 or so: he is above as most of them land.
-- **Ruled, 30 December.** `PODS_ALONE.most` stays 0.46 in an assault: 0.42 lets a full base alone hold too many, against the owner's 18 to 20 in 24. That a pilot who crosses every 40 s wins 18 of 24 sieges and 20 of 24 assaults at 8 is accepted. Weak hands at 5 and 8 in an assault (16 and 18 of 24) are looked at again when the attack comes in runs (`bloom-comes`).
+- The figures above are of this step's numbers. What a pack left alone takes was set again in `bloom-comes` (**Open**, at the end), which supersedes the ruling of 30 December on `PODS_ALONE.most`: it is 0.31 in an assault and 0.24 in a siege, and `past`, what the base's guard keeps off, 0.001 *(Ruling, 31 December)*. With `past` 0.005 sector 8 held 7 wins of 24 too many with the pilot idle above and sector 12 six too few; this pair is near the fight seen from below.
 - **What the comms say of a pack left alone**: "A PACK IS HITTING THE TOWER" as it is through, since it may be found outside a wall that stands; "A PACK IS BEATEN · TOWER AT n%" as the last of it is shot.
 
 ## Built: the bulwark (`bloom-bulwark`, PR 7)
@@ -469,7 +467,7 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - A weak hand's siege at 8 on the ground, seeds 1-72: 29 of 72 (36 before a pack's places stopped leaping ahead on a way round; the limit is 35%).
 - Tried: 3 soldiers in an assault gave that hand 48 of 72, under the limit; its missiles' harm 6 for 8 gave 53, and both changes with harm 7 gave 55.
 
-**Open, left to `bloom-comes`**: a full base alone is too strong in assaults at sector 8 (the limit is 18 to 20 of 24), and it loses nearly all when the pilot stays above and does nothing.
+**Then left to `bloom-comes`**, which tunes a full base and a pilot who stays above: see **Open**, at the end.
 
 ## Built: it comes in a run (`bloom-comes`, PR 6)
 
