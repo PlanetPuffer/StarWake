@@ -313,6 +313,7 @@ test('its thorns and its spit are drawn apart and small: out of their own barrel
           size.setFromMatrixScale(m);
           assert.ok(size.x * (box.max.x - box.min.x) <= bore, `${layer} of ${kind}: ${size.x * (box.max.x - box.min.x)}`);
           assert.ok(way.setFromMatrixColumn(m, 2).normalize().angleTo(at.copy(b.vel)) < 0.01, 'the way it flies');
+          if (kind === 'spray' && layer === 'boltGlow') assert.ok(size.x * (box.max.x - box.min.x) > 1.5, 'thick enough to be drawn steadily from far off');
           if (kind !== 'rowthorn') return;
           assert.ok(corner.set(0, 0, box.min.z).applyMatrix4(m).sub(from).dot(way) > -0.4, 'nothing of it behind its muzzle'); // (it is a step on its way as it is first seen)
           if (layer === 'boltGlow') { if (flown < 10) light.push(mesh.instanceColor.getY(i)); else if (flown > 60) assert.ok(mesh.instanceColor.getY(i) > 3 * Math.max(...light)); }
@@ -392,8 +393,10 @@ test("its lamps' light is whole as far as whom it is on, and from there on, wher
       lines().getMatrixAt(n, m);
       at.setFromMatrixPosition(m);
       way.setFromMatrixColumn(m, 2);
-      const begins = at.distanceTo(mark), ends = at.add(way).distanceTo(mark);
-      if (near.getX(n) < 100) assert.ok(ends < 12, `it ends ${ends} off its mark`);
+      // (measured along the light: a line laid still is flown off sideways, and ends as far out as whom it was on)
+      const dir = way.clone().normalize(), along = (p) => Math.abs(p.clone().sub(mark).dot(dir));
+      const begins = along(at), ends = along(at.clone().add(way));
+      if (near.getX(n) < 100) assert.ok(ends < 12, `it ends ${ends} short of or past its mark`);
       else { past++; assert.ok(begins < 12 && near.getX(n) >= 300, `past it, from ${begins} off`); }
     }
     assert.ok(past > 0, phase);

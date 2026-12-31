@@ -67,7 +67,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | 4 | Hegemony: the volley | four lanes laid at once, still from the first, 1.5 s | a shell down each, 0.17 s apart | fly between them: you are never in one as they light | 22 a shell |
 | 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 30 each |
 | 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | a small turn out of the row's plane | 8 a thorn |
-| 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | keep moving across it | 2 a blob |
+| 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | keep moving across it | 1 a blob, 20 a second |
 | 8 | Bloom: the charge | two peaks light as the skin shuts, 1.45 s | two beams meet 360 ahead of it; it comes behind them | break aside once; it hardly turns | 12 each 0.7 s in the beams |
 | 9 | All three navies at once | the warnings of 1, 4 and 6, begun within half a second | the lines hold the middle, the lanes shut one side, the thorns come flat | up or down, or the side with no lanes | as above |
 | 10 | Its own: the nose's lightning | the point parts into its prongs and sparks run between them, 0.6 s; a thin crackling thread feels its way to you, 1.4 s, then stays laid 0.7 s | the lightning runs down the thread | off the thread once it is laid | 14 as it connects, then a shock of 2 every half second for 3 s |
