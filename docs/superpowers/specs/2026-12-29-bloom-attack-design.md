@@ -443,3 +443,22 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - Differs from the design: the pod and the soldier have no page of their own in the codex. A page needs a show, and nothing stages them away from your base's ground; the Crescent's page tells of them.
 
 **Its bands** are tests (`tests/basebandsbloom.test.js`, `basebandsbloomspace.test.js`, `basebandsbloomboth.test.js`), with a navy's own limits. The last tuning waits for `garage-fights` and `bloom-bulwark`, which both move the figures.
+
+**First measured** (`basefight --by bloom`, before those two; seeds from 1), won, by sector:
+
+| | 5 | 8 | 12 | limit |
+|---|---|---|---|---|
+| space, full base alone: assault | | **21 of 36** | 27 of 36 | 24 to 33 |
+| the same, satellite IV | | **36** | **36** | 27 to 35 |
+| space, full base alone: siege | | 18 | 12 | 12 to 24 |
+| the same, satellite IV | | **33** | **31** | 12 to 24 |
+| space, usual base: weak / average, of 24 | 20 / 24 | 20 / 23 | 21 / 24 | 17 / 20 |
+| space, usual base: shooting only at its ship, of 24 | **23** | **16** | **17** | 2 at most |
+| ground, usual base: weak / average, of 36 | 31 / 36 | 29 / 33 | 35 / 36 | 26 (20 at 12) / 31 |
+| ground, the usual base's part, average | **43%** | **52%** | **68%** | 35% |
+| ground, usual: only pods / only soldiers / no missile, of 24 | | **1** / 21 / **6** | 18 / 24 / 20 | 16 |
+| ground, usual: stock ships, each gun, good, of 66 | 59 | 57 | | 53 / 47 |
+| both, one crossing, usual: weak / average, of 48 | **33** / 44 | 41 / 48 | | 34 / 39 |
+
+In bold what lies outside. A weak pilot never lost more than 0.6 of a thing more than by skipping (the limit is one). Sitting out lost every fight.
+From the join of `garage-fights`, above and below, everything built and nobody flying, seen from the ground: 23 of 24 assaults at 8 and 22 at 12, by one crossing 20 and 16; sieges 10 and 13, by one crossing 14 and 13. The fight you are present at below is easier for the base than its reckoning without you.
