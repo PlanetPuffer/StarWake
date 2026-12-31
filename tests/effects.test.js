@@ -497,6 +497,27 @@ test("what the Bloom's ground army bursts into has no orange in it: its own acid
   assert.ok(seen > 40);
 });
 
+test("a bulwark's missile landing: a burst as wide as it is asked for, seen from the first and gone in 0.7 s", () => {
+  const scene = new Group(), fx = createEffects(scene), camera = new PerspectiveCamera(70, 1.6, 0.1, 1000), at = new Vector3(), wide = 7;
+  fx.dartBurst(at, wide);
+  assert.ok(fx.liveParticles > 10 && fx.liveSmoke > 0);
+  const across = () => {
+    let most = 0;
+    scene.traverse((o) => {
+      if (!o.isPoints) return;
+      const { position, aSize } = o.geometry.attributes;
+      for (let i = 0; i < aSize.count; i++) if (aSize.getX(i) > 0) most = Math.max(most, 2 * at.distanceTo(new Vector3().fromBufferAttribute(position, i)) + aSize.getX(i));
+    });
+    return most;
+  };
+  assert.ok(across() >= 0.9 * wide, `${across()} wide as it lands`);
+  for (let t = 0; t < 0.7; t += 0.05) {
+    fx.update(0.05, 900, camera);
+    assert.ok(across() <= 1.25 * wide, `${across().toFixed(1)} wide at ${t.toFixed(2)} s`);
+  }
+  assert.equal(fx.liveParticles + fx.liveSmoke, 0);
+});
+
 test("a pod shot apart bursts no wider than half again its own length, and soon over: its pieces are what is seen", () => {
   const scene = new Group(), fx = createEffects(scene), camera = new PerspectiveCamera(70, 1.6, 0.1, 1000), at = new Vector3();
   fx.podBurst(at, POD_LONG);

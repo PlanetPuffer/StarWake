@@ -145,6 +145,12 @@ test('it is seen in its pod as that opens, out of it, among its pack, its missil
   for (let i = 0; i < 60; i++) look();
   assert.equal(drawn('flare'), 10 * drawn('body'), 'each of its missiles is in its cell or in the air, never both');
   assert.notEqual(lidAt(), shut, 'its lids are up');
+  const trails = root.getObjectByName('bloom bulwark trails'), sent = b.missiles[0], head = new Matrix4();
+  const lit = () => { for (let i = 0; i < trails.count; i++) { trails.getMatrixAt(i, head); if (new Vector3().setFromMatrixPosition(head).distanceTo(sent.flight.position) < 0.1) return trails.geometry.attributes.lit.getX(i); } return 0; };
+  while (b.missiles.includes(sent)) { sim.step(DT, controls(sim)); sim.drainEvents(); look(); }
+  assert.ok(lit() > 0.5, 'its trail reaches the point it hit');
+  for (let i = 0; i < 30; i++) look();
+  assert.equal(lit(), 0, 'and is gone soon after');
   for (let k = 0; k < drawn('body'); k++) { bodyMesh.getMatrixAt(k, mid); if (Math.hypot(mid.elements[12] - mesh.position.x, mid.elements[14] - mesh.position.z) < 1) break; }
   assert.ok(mid.elements[13] - mesh.position.y < lows - 0.3, 'it has settled low to fire');
   eye.y += 900;

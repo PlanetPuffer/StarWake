@@ -346,7 +346,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
       near.sort((a, b) => a.sort - b.sort);
       near.forEach((st, i) => { st.whole = i < SEEN.whole && st.sort < SEEN.near * SEEN.near; stand(st, time); });
       for (const h of herds) h.end();
-      shields?.end();
+      shields?.end(dt);
       under?.end();
       for (const mesh of [fires, rings]) { mesh.instanceMatrix.needsUpdate = true; for (const a of ['way', 'lit', 'near']) if (mesh.geometry.attributes[a]) mesh.geometry.attributes[a].needsUpdate = true; }
     },

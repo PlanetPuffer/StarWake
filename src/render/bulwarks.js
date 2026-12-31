@@ -11,6 +11,7 @@ const SIDES = [1, -1], IN_POD = 0.78, AJAR = 0.38, TAIL = 17; // of its size, as
 const HEAVES = 0.95, SINKS = 1.0, BELLY = 3.2; // units: how far it rises and sinks over a step, and sinks as it settles to fire; how high its middle is as it lies dead
 const PARTED = 1.3, SPLAYS = 0.24;           // fallen, its fore walls lie so much further forward and its hind ones further back (units), each turned so far that way (radians): none lies across another
 const LAUNCHED = 8;                         // of its small missiles in the air at once, each
+const FADES = 0.3;                          // s: what is left of a missile's trail, down to the point it hit
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, min, max, PI } = Math;
 const UP = new THREE.Vector3(0, 1, 0), GRIT = new THREE.Color(0xa29d88), WORN = new THREE.Color(0.7, 0.76, 0.84); // the dust of a wall's landing; its bone, greyer and deeper than a soldier's: so great a side of theirs is washed out by the sun
 
@@ -21,6 +22,8 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, under,
   const shell = lies(coat(BULWARK_SHELL, WORN)), trails = strips(MOST * (RACKS_OF.count + LAUNCHED), 0.2), herds = Object.fromEntries(Object.keys(DRAWN).map((name) => [name, herd(`bulwark ${name}`, shell, name === 'flare' ? MOST * (2 * RACKS_OF.count + DARTS.length + LAUNCHED) : MOST)]));
   const { body, flare: flares } = herds, all = Object.values(herds), gates = SIDES.map((k) => herds[`gate ${k}`]), lids = [0, 1, 2, 3].map((i) => herds[`lid ${i}`]), walls = HOMES.map((_, i) => herds[`wall ${i}`]), seen = new Map(); // (by its ship's id: what the eye has seen of it)
   group.add(...all.map((h) => h.mesh), trails.mesh);
+  trails.mesh.name = 'bloom bulwark trails';
+  const spent = []; // the missiles that have hit, their trails still dying: [each as the sim left it, at the point, and s left]
   const trodden = []; // where its walls have come down since whoever hears them emptied it (audio/treadear.js)
   const own = new THREE.Matrix4(), m = new THREE.Matrix4(), part = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), p2 = new THREE.Vector3(), s3 = new THREE.Vector3(), axis = new THREE.Vector3();
 
@@ -94,8 +97,12 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, under,
   }
   /** What of its is in the air: `f`, `big`, a trail `long` and `wide` behind it. */
   function burns(f, big, long, wide, fades) {
-    const { position: p, velocity: w } = f.flight, fast = w.length();
+    const { position: p, velocity: w } = f.flight;
     flares.put(part.compose(p, q.setFromUnitVectors(UP, v.copy(w).normalize()), s3.setScalar(big * fades)), 0, 0, 1.2);
+    trail(f, long, wide, fades);
+  }
+  function trail(f, long, wide, fades) {
+    const { position: p, velocity: w } = f.flight, fast = w.length();
     trails.put(p, axis.copy(w).multiplyScalar(-1 / (fast || 1)), long * min(1, fast / RACKS_OF.up), wide, fades);
   }
 
@@ -111,9 +118,20 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, under,
     draw(b, dt, time, eye) {
       draw(b, dt, time, eye);
       for (const f of b.flares) burns(f, 1.25 + 0.25 * sin(time * 23 + f.i * 2), TAIL, 2.6, smoothstep(f.left, 0, 0.4));
-      if (b.missiles) for (const f of b.missiles) burns(f, 0.9 + 0.12 * sin(time * 27 + f.i * 2), 15, 1.9, smoothstep(f.left, 0, 0.1));
+      const st = seen.get(b.ship.id), was = st?.flew ?? [];
+      for (const f of was) if (!b.missiles.includes(f)) spent.push({ f, left: FADES });
+      if (st) st.flew = b.missiles ? [...b.missiles] : [];
+      if (b.missiles) for (const f of b.missiles) burns(f, 0.9 + 0.12 * sin(time * 27 + f.i * 2), 15, 1.9, 1);
     },
-    end() { for (const h of all) h.end(); trails.end(); },
+    end(dt) {
+      for (let i = spent.length - 1; i >= 0; i--) {
+        const s = spent[i];
+        if ((s.left -= dt) <= 0) spent.splice(i, 1);
+        else trail(s.f, 15, 1.9, s.left / FADES);
+      }
+      for (const h of all) h.end();
+      trails.end();
+    },
     dispose() { for (const { mesh } of all) { mesh.geometry.dispose(); mesh.dispose(); } trails.dispose(); shell.dispose(); },
   };
 }
