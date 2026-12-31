@@ -1217,7 +1217,7 @@ export function advanceRun(flown, sim, card) {
     carry: null,
     snared: trap,
     deadShip: deadShipAt(run, card),
-    cruiserMet: run.cruiserMet || Boolean(sim.rogueCruiserDue),
+    cruiserMet: run.cruiserMet || sim.rogueCruiserMet,
     afterEvent: Boolean(sim.space),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
     environment: sim.plan.environment,

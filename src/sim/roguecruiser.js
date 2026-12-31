@@ -142,6 +142,7 @@ export function createRogueCruisers(world) {
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
       struckHull: (amount, at) => amount * (at ? takesAt(toLocal(c, at, _at), c.fly.act) : 1 - (1 - SKIN.takes) * (1 - c.fly.act)),
       stood: { act: -1, lean: 0, gone: 0 },
+      roused: null, // while it lies dark: whether what hit it was your side's (see the world's rouse)
     });
     const { player } = sim, f = c.flight;
     if (dark) {
@@ -155,6 +156,7 @@ export function createRogueCruisers(world) {
     }
     c.fly = createFlight({ rng: rng.fork('flight'), body: f, open: false, comes: true });
     sim.cruisers.push(c);
+    sim.rogueCruiserMet = true;
     if (dark) {
       c.fly.engine = 0;
       settle(c);
@@ -353,7 +355,7 @@ export function createRogueCruisers(world) {
     },
     step(dt) {
       const dark = sim.darkCruiser;
-      if (dark && (dark.dmg.hull < dark.dmg.hullMax || (sim.player.alive && dark.flight.position.distanceTo(sim.player.flight.position) < NEAR))) wake(true);
+      if (dark && (dark.roused !== null || dark.dmg.hull < dark.dmg.hullMax || (sim.player.alive && dark.flight.position.distanceTo(sim.player.flight.position) < NEAR))) wake(dark.roused ?? true);
       const c = its();
       guns.stepShocks(dt); // (it bites on, whatever becomes of it)
       if (c?.alive && c.left) warpsOut(c);

@@ -217,3 +217,31 @@ test('the sector is not clear while it lives, and is once it is down, or off and
     assert.ok(i < 60 * 600, `seed ${seed}, ${how}, ${goes ? 'gone' : 'down'}: stays at ${sim.phase}, wave ${sim.waveIndex + 1} of ${sim.waveTotal}`);
   }
 });
+
+/** A sector with it dark, you far off and unhurt. */
+function lying() {
+  const sim = sectorAt(due('edge'));
+  Object.assign(sim.player.dmg, { hull: 1e9, hullMax: 1e9 });
+  return sim;
+}
+
+test('an enemy\'s bolt that stops on it wakes it, though it harms nothing, and not as found by you', () => {
+  const sim = lying(), c = sim.darkCruiser, up = new Vector3(0, 1, 0).applyQuaternion(c.flight.quaternion);
+  sim.projectiles.spawn({ pos: c.flight.position.clone().addScaledVector(up, 60), vel: up.clone().multiplyScalar(-400), damage: 1, owner: 'enemy', life: 1, radius: 0.6 });
+  const said = [];
+  for (let i = 0; i < 30 && sim.darkCruiser; i++) { sim.step(DT, controls(sim)); said.push(...sim.drainEvents().filter((e) => e.type === 'sheath' && e.what === 'comes')); }
+  assert.equal(sim.darkCruiser, null);
+  assert.equal(c.dmg.hull, c.dmg.hullMax);
+  assert.equal(said[0].found, false);
+});
+
+test('with no clear place on the edge it comes with the raid, and the run has not met it till it is there', () => {
+  const seeds = [];
+  for (let seed = 0; seed < 300; seed++) {
+    if (raidOf(plan(seed, 9, { territory: OPEN })).find((g) => g.sheath)?.sheath !== 'edge') continue;
+    const sim = sectorAt(seed);
+    if (sim.rogueCruiserDue === 'raid') seeds.push(seed);
+    assert.equal(sim.rogueCruiserMet, Boolean(sim.darkCruiser));
+  }
+  console.log(`no place on the edge: ${seeds.length} of 300 seeds`);
+});
