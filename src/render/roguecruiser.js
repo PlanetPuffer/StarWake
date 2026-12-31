@@ -128,7 +128,7 @@ const fireMaterial = () => new THREE.ShaderMaterial({
     void main() {
       float across = (vAt.x + 0.5) * 5.0, tongue = floor(across), wild = fract(sin(tongue * 91.7 + floor(uBeat) * 17.3) * 43758.5453), next = fract(sin(tongue * 91.7 + (floor(uBeat) + 1.0) * 17.3) * 43758.5453);
       float t = clamp(vAt.z, 0.0, 1.0), ends = 0.55 + 0.45 * mix(wild, next, fract(uBeat));
-      float parts = mix(1.0, pow(0.5 - 0.5 * cos(6.2832 * across), 0.7), smoothstep(0.08, 0.5, t));
+      float parts = mix(1.0, pow(max(0.0, 0.5 - 0.5 * cos(6.2832 * across)), 0.7), smoothstep(0.08, 0.5, t));
       float k = mix(pow(max(0.0, 1.0 - t / ends), 1.5) * parts, 0.8, vSpark) * smoothstep(0.0, 0.75, abs(vFace));
       gl_FragColor = vec4(vTint * k, 1.0);
       #include <colorspace_fragment>
