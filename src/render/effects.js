@@ -793,6 +793,10 @@ export function createEffects(scene) {
     dustUp(p, x, z, speed, sz, color) {
       smoke.spawn(p, x * speed + off(5), 7 + Math.random() * 16, z * speed + off(5), color, sz * (0.7 + Math.random() * 0.6), 1.1, 1.4, 0, 1.6);
     },
+    /** Dust that a great weight set down presses out from under it at `p`, low and slow, `x` and `z` a second: it hangs about where it is. */
+    pressedOut(p, x, z, sz, color) {
+      smoke.spawn(p, x + off(0.8), 0.7 + Math.random() * 0.8, z + off(0.8), color, sz * (0.8 + Math.random() * 0.5), 1.5, 1.8, 0, 1.5);
+    },
     /** A puff of white water at `p` on its way (`x`, `y`, `z`), `sz` big, for `l` seconds. */
     spray(p, x, y, z, sz, l) {
       smoke.spawn(p, x, y, z, WHITE_WATER, sz, l, 1.6, 0, 1.3);

@@ -796,6 +796,7 @@ function route(ev, cleared, arrivals) {
     case 'crescentSpent': audio.crescentSpent(heard(ev.pos)); break;
     case 'broodStirs': audio.broodStirs(heard(ev.pos, TELL)); break;
     case 'broodOut': audio.broodOut(heard(ev.pos)); break;
+    case 'bulwarkHit': effects.sapBurst(ev.at, 0.45); break;
     case 'bulwarkFlares': audio.bulwarkFlares(heard(ev.pos)); break;
     case 'thornsLit': audio.thornsLit(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break; // yours is heard from as far as it reaches
     case 'thornsThrown': audio.thornsThrown(heard(ev.pos)); break;
