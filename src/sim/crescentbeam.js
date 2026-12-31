@@ -17,7 +17,7 @@ import { fireKind } from './sides.js';
  * The beam does `harm` (times the sector's; half of it from one horn) every `again` s it is on a ship. `limp`: its speed's share for each engine shot off.
  */
 export const BURNS = Object.freeze({
-  from: 16, every: 38, hurt: 20, least: 14, near: 240, reach: 820, swing: 0.42, swingFor: 9, wind: 1.8, fire: 2.6, spent: 6, opens: 2, harm: 14, again: 0.7, limp: 0.75,
+  from: 16, every: 38, hurt: 20, least: 14, near: 240, reach: 820, swing: 0.42, swingFor: 9, wind: 1.8, fire: 2.6, spent: 6, opens: 2, harm: 9, again: 0.7, limp: 0.75,
 });
 /**
  * The beam's half width, that of the light it comes out of and of the two that feed it; how far ahead of the ship's middle that light is; how `long` the beam is at the most, and

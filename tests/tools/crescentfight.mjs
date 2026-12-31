@@ -5,7 +5,7 @@
 // it the same wave as it was, led by an elite: run both side by side.
 //   node tests/tools/crescentfight.mjs [--rival bloom|compact|hegemony] (whose space, and so which cruiser) [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full]
 //     [--ships wayfarer] (or `all`: every stock ship in turn, each with this loadout) [--wing 0] [--seeds 24] [--whole] (every wave of the sector, not the last alone) [--alone] (the ship by itself)
-//     [--at hull] (they fire at the ship's own hull and nothing else) [--hull 1] (its hull and its winches' times this) [--taken] (what each pilot took a fight, by what dealt it: `thorns`, `spitters`, `charge`, `guns`, `lamps` and `great shot` are the ship's own, `brood` the pack it bears; and how many charges and packs there were, and how many charges hit; and of the harm done to a Vigil's ships, the share done under a lamp)
+//     [--at hull] (they fire at the ship's own hull and nothing else) [--hull 1] (its hull and its winches' times this) [--taken] (what each pilot took a fight, by what dealt it: `thorns`, `spitters`, `beam`, `guns`, `lamps` and `great shot` are the ship's own, `brood` the pack it bears; and how many charges and packs there were, and how many charges hit; and of the harm done to a Vigil's ships, the share done under a lamp)
 import { Vector3 } from 'three';
 import { rightOf } from '../../src/sim/flight.js';
 import { hullGap, shipHit } from '../../src/sim/boss.js';
@@ -86,9 +86,9 @@ function fly(side, number, hands, seed, hull) {
     }
     if (cruiserOf(sim) && !own.size) for (const s of cruiserOf(sim).parts) if (s.role === 'pdturret') own.add(s.id);
     if (TAKEN && hurt > 1e-6) {
-      const by = sim.hurtYou.by < 0 ? (cruiserOf(sim)?.hull && !cruiserOf(sim).apart && hullGap(cruiserOf(sim), p.flight.position, 60) < 20 ? 'its hull' : 'a rock, a blast or a ring') : sim.hurtYou.by === cruiserOf(sim)?.id ? (sim.waveCruiser?.leads ? 'great shot' : runs ? 'charge' : 'thorns') : own.has(sim.hurtYou.by) ? (sim.waveCruiser?.leads ? 'guns' : 'spitters') : roles.get(sim.hurtYou.by) === 'lampgun' ? 'lamps' : roles.get(sim.hurtYou.by) ?? 'gone';
+      const by = sim.hurtYou.by < 0 ? (cruiserOf(sim)?.hull && !cruiserOf(sim).apart && hullGap(cruiserOf(sim), p.flight.position, 60) < 20 ? 'its hull' : 'a rock, a blast or a ring') : sim.hurtYou.by === cruiserOf(sim)?.id ? (sim.waveCruiser?.leads ? 'great shot' : runs ? 'beam' : 'thorns') : own.has(sim.hurtYou.by) ? (sim.waveCruiser?.leads ? 'guns' : 'spitters') : roles.get(sim.hurtYou.by) === 'lampgun' ? 'lamps' : roles.get(sim.hurtYou.by) ?? 'gone';
       r.taken[by] = (r.taken[by] ?? 0) + hurt;
-      if (by === 'charge') hit = true;
+      if (by === 'beam') hit = true;
     }
     const c = cruiserOf(sim);
     if (c && !scaled) {
@@ -123,6 +123,6 @@ for (const given of list('sides', 'compact')) for (const number of list('sectors
   const taken = {};
   for (const r of runs) for (const [by, n] of Object.entries(r.taken)) taken[by] = (taken[by] ?? 0) + n / SEEDS;
   const each = (of) => mean(runs.map((r) => r[of])).toFixed(1), sum = (of) => runs.reduce((n, r) => n + r[of], 0);
-  console.log(`   charges ${each('runs')} (${each('hits')} hit), packs ${each('packs')}; taken: ${Object.entries(taken).sort((a, b) => b[1] - a[1]).map(([by, n]) => `${by} ${Math.round(n)}`).join(', ')}`
+  console.log(`   beams ${each('runs')} (${each('hits')} hit), packs ${each('packs')}; taken: ${Object.entries(taken).sort((a, b) => b[1] - a[1]).map(([by, n]) => `${by} ${Math.round(n)}`).join(', ')}`
     + (sum('lit') ? `; under a lamp: ${Math.round((100 * sum('lit')) / sum('done'))}% of the harm done to its ships` : ''));
 }
