@@ -207,7 +207,7 @@ export function createMix(ctx, destination) {
         const bus = buses[name];
         bus.downs = bus.downs.filter((d) => d.until >= now);
         const at = Math.min(1, ...bus.downs.filter((d) => d.from < now).map((d) => d.to));
-        const same = bus.downs.find((d) => d.kind === kind && d.from <= t && t <= d.until);
+        const same = bus.downs.find((d) => d.kind === kind && d.of === of && d.from <= t && t <= d.until);
         if (same) same.until = Math.max(same.until, t + dur);
         else bus.downs.push({ kind, of, to, after, from: t, until: t + dur });
         turn(bus, now, at);
