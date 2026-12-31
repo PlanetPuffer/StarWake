@@ -10,6 +10,7 @@ import { DIGGER, createDiggers } from './digger.js';
 import { BULWARK, LOST, RACKS_OF, VOLLEY, createBulwarks, outOf } from './bulwark.js';
 import { hypot2 } from './hypot.js';
 import { CLEAR, clearAt, createWays, noWay, onto } from './packway.js';
+import { SKYGUARD, createSkyguards } from './skyguard.js';
 import { TURN_ON } from './vehicles.js';
 
 /** A soldier's shot, and how often one leaves it (s, drawn anew each time so that no two keep time); it reaches as far at the ground as at a ship. */
@@ -58,6 +59,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   const ways = createWays({ garage, solid, half: BELL.half, wall: WALL_HALF + BELL.half, free: (pack, x, z) => free(pack, x, z), whole });
   const bulwarks = createBulwarks({ sim, emit, darts }, { ground, lane: along, laidOf, haltsAt, whole });
   const diggers = createDiggers({ sim, emit, hits: darts?.hits }, { ground, list, wrecks, lane: along, whole, ways, rng: rng.fork('diggers') });
+  const skyguards = createSkyguards({ sim, emit, clear }, { ground, packs, list, solid, lane: along, laidOf, whole });
   /** The bulwark that goes ahead of `pack`, while it does. */
   const leadOf = (pack) => pack.bells.find((b) => b.bulwark && b.ship.alive && !b.off) ?? null;
 
@@ -96,7 +98,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     pack.looks = sim.time + LOOK;
     if (whole(pack)) return;
     const stands = [...wrecks, ...list.filter((b) => b.bulwark && b.climbs === 0).map((b) => bulwarks.standOf(b)).filter(Boolean)];
-    const front = pack.bells.reduce((most, b) => (b.bulwark || b.digger || !b.ship.alive ? most : Math.max(most, aheadOf(pack, b))), 0);
+    const front = pack.bells.reduce((most, b) => (b.bulwark || b.digger || b.skyguard || !b.ship.alive ? most : Math.max(most, aheadOf(pack, b))), 0);
     const way = stands.length > 0 ? ways.skirts(pack, pack.way, pack.far, front, (far) => along(pack.way, far, 0), stands) : null;
     if (way) {
       pack.way = way;
@@ -114,7 +116,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     let behind = 0, busy = false, on = 0;
     const lead = (pack.lead = leadOf(pack));
     for (const b of pack.bells) {
-      if (!b.ship.alive || b.climbs > 0 || b.bulwark || b.digger) continue;
+      if (!b.ship.alive || b.climbs > 0 || b.bulwark || b.digger || b.skyguard) continue;
       on++;
       if (b.stands < WAITS) behind = Math.max(behind, b.short);
       busy ||= Boolean(b.on && b.on.job);
@@ -181,7 +183,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     const most = held ? 0 : BELL.speed * (b.short > 4 ? CATCH : 1), far = hypot2(vx, vz), k = far > 0.01 ? Math.min(most, left * 1.6) / far : 0;
     vx *= k; vz *= k;
     for (const o of list) { // none leans on another, nor stands where one is coming down
-      if (o === b || o.bulwark || o.ship.under || !o.ship.alive || held) continue;
+      if (o === b || o.bulwark || o.skyguard || o.ship.under || !o.ship.alive || held) continue;
       const q = o.climbs > 0 ? o.to : o.ship.flight.position, dx = p.x - q.x, dz = p.z - q.z, far = hypot2(dx, dz), apart = BELL.apart * 0.5 * (b.room + o.room);
       if (far < apart && far > 1e-3) { const push = (20 * (apart - far)) / apart / far; vx += dx * push; vz += dz * push; }
     }
@@ -296,7 +298,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     /** The next soldier of `pack`, its `i`th, climbs out of the shell that stands at `from`; `last`: no more will. */
     climbs(pack, from, last = false, i = pack.bells.length) {
       const bulwark = pack.bears && i === 0, digger = pack.digs && i === 0, skyguard = pack.guards && i === 0, off = bulwark ? [0, BULWARK.ahead] : pack.places[i], yaw = rng.range(-Math.PI, Math.PI), ship = soldier(from.x, from.y, from.z, yaw, bulwark ? 'bulwark' : digger ? 'digger' : skyguard ? 'skyguard' : 'bell');
-      const b = { ship, counts: 1, pack, off, i0: i, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, path: noWay(), least: Infinity, longer: false, stands: 0, down: false, steady: rng.chance(STEADY), ...(bulwark && bulwarks.of(pack.far + BULWARK.ahead, pack.start, from, pack.bears)), ...(digger && diggers.of(pack, pack.far + DIGGER.ahead, pack.start, from, pack.digs)), ...(skyguard && { skyguard: true, counts: pack.guards }) };
+      const b = { ship, counts: 1, pack, off, i0: i, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, path: noWay(), least: Infinity, longer: false, stands: 0, down: false, steady: rng.chance(STEADY), ...(bulwark && bulwarks.of(pack.far + BULWARK.ahead, pack.start, from, pack.bears)), ...(digger && diggers.of(pack, pack.far + DIGGER.ahead, pack.start, from, pack.digs)), ...(skyguard && skyguards.of(ship, pack.far + SKYGUARD.ahead, pack.start, from, pack.guards)) };
       ship.ai.hitBy = -1;
       ship.ai.shots = 0;
       pack.bells.push(b);
@@ -306,7 +308,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     },
     /** `pack`, `each` in its pod, for the record of an attack fought above as well (podsboth.js), and its soldiers, `inside` more of them still in the shell; `now`: the sim's time. */
     kept(pack, each, inside, now, share) {
-      const bells = pack.bells.flatMap((b) => (b.ship.alive ? [{ i: b.i0, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, at: b.climbs > 0 ? null : b.ship.flight.position.toArray(), stands: b.ship.atTower === undefined ? null : now - Math.max(b.ship.atTower, b.ship.spottedAt ?? -Infinity), counts: share * b.counts, ...(b.bulwark && { bulwark: { full: b.full, yaw: b.yaw, ahead: b.far - laidOf(pack), wait: b.wait, passed: marks.filter((m) => b.passed.has(m.e)).map((m) => m.at) } }), ...(b.digger && { digger: diggers.kept(b) }), ...(b.skyguard && { skyguard: {} }) }] : []));
+      const bells = pack.bells.flatMap((b) => (b.ship.alive ? [{ i: b.i0, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, at: b.climbs > 0 ? null : b.ship.flight.position.toArray(), stands: b.ship.atTower === undefined ? null : now - Math.max(b.ship.atTower, b.ship.spottedAt ?? -Infinity), counts: share * b.counts, ...(b.bulwark && { bulwark: { full: b.full, yaw: b.yaw, ahead: b.far - laidOf(pack), wait: b.wait, passed: marks.filter((m) => b.passed.has(m.e)).map((m) => m.at) } }), ...(b.digger && { digger: diggers.kept(b) }), ...(b.skyguard && { skyguard: skyguards.kept(b) }) }] : []));
       if (inside > 0) for (const { counts, ...v } of outOf(each, pack.bears, pack.digs, pack.guards).slice(pack.bells.length)) bells.push({ ...v, hull: 1, at: null, stands: null, counts: share * counts });
       return { pack: { far: laidOf(pack), halt: pack.halt, places: pack.places, there: pack.there }, squad: bells };
     },
@@ -321,10 +323,10 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
         b.climbs = 0;
         b.ship.flight.velocity.set(0, 0, 0); // (it stands where it was, and has not just been set down)
         if (bulwark) Object.assign(b, { counts: squad ? Math.round(counts / share) : counts, yaw: bulwark.yaw ?? Math.atan2(pack.lane.points[p.i].x - pack.lane.points[p.i + 1].x, pack.lane.points[p.i].z - pack.lane.points[p.i + 1].z), full: Math.min(1, (bulwark.full ?? 1) + went / RACKS_OF.fills), wait: Math.max(0, (bulwark.wait ?? 0) - went), far: pack.far + az, i: p.i });
-        if (skyguard) b.counts = squad ? Math.round(counts / share) : counts;
+        if (skyguard) { b.counts = squad ? Math.round(counts / share) : counts; skyguards.again(b, skyguard, went, at); }
         if (digger) { b.counts = squad ? Math.round(counts / share) : counts; diggers.again(b, digger.phase ? digger : null, went, at); }
         if (bulwark) for (const m of marks) if (bulwark.passed?.includes(m.at)) b.passed.add(m.e); // (given up before, and still is; `marks` names only guns by `at`)
-        if (bulwark) { solid.push(b); ways.step(); } // (its soldiers' places are off it)
+        if (bulwark || skyguard) { solid.push(b); ways.step(); } // (its soldiers' places are off it)
         b.ship.dmg.hull = b.ship.dmg.hullMax * hull;
         if (stands !== null) b.ship.atTower = now - stands - went;
       }
@@ -333,10 +335,10 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     /** No more of `pack` will come out. */
     ends(pack) { pack.all = true; },
     step(dt) {
-      for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) { const [b] = list.splice(i, 1); if (b.bulwark) { Object.assign(b, { lost: sim.time, lies: inOpen(b) ? LOST.lies : LOST.short }); wrecks.push(b); } else if (b.digger) diggers.dies(b); }
+      for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) { const [b] = list.splice(i, 1); if (b.bulwark) { Object.assign(b, { lost: sim.time, lies: inOpen(b) ? LOST.lies : LOST.short }); wrecks.push(b); } else if (b.digger) diggers.dies(b); else if (b.skyguard) skyguards.dies(b); }
       for (let i = wrecks.length - 1; i >= 0; i--) if (sim.time - wrecks[i].lost > wrecks[i].lies + 0.7 * LOST.sinks) wrecks.splice(i, 1);
-      solid.length = 0; // (the bulwarks there are to go round)
-      for (const b of list) if (b.bulwark) solid.push(b);
+      solid.length = 0; // (the bulwarks and sky guards there are to go round)
+      for (const b of list) if (b.bulwark || b.skyguard) solid.push(b);
       for (const b of wrecks) solid.push(b);
       ways.step(dt);
       for (const pack of packs) {
@@ -344,7 +346,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
         for (const b of pack.bells) {
           if (b.bulwark) bulwarks.flies(b, dt);
           if (!b.ship.alive) continue;
-          if (b.bulwark) { struck(pack, b); bulwarks.step(pack, b, dt); } else if (b.digger) { struck(pack, b); diggers.step(b, dt); continue; } else { move(pack, b, dt); fight(pack, b, dt); }
+          if (b.bulwark) { struck(pack, b); bulwarks.step(pack, b, dt); } else if (b.digger) { struck(pack, b); diggers.step(b, dt); continue; } else if (b.skyguard) { struck(pack, b); skyguards.step(b, dt); continue; } else { move(pack, b, dt); fight(pack, b, dt); }
           if (pack.there && b.climbs === 0) ground.reached(b.ship);
         }
       }

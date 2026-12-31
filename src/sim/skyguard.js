@@ -1,4 +1,9 @@
 // The Bloom's sky guard (the design of its attack on Cairn, section 6): a gun for the sky that goes with a pack of soldiers (packs.js), whose place in the pod it has for three of them.
+// It rolls along its pack's lane, behind it, by the way it points and never to a side. It plants itself off that, where it has the sky over the base and something of the base's before it, and where you can get at it.
+import { Vector3 } from 'three';
+import { offWall } from '../gen/baseplan.js';
+import { openAt } from './basevehicles.js';
+import { hypot2 } from './hypot.js';
 
 /** So many of a pod's soldiers have to stay behind for one (baseattack.js podsFor); and no more of them are out at once. */
 export const SKYGUARD_COMES = Object.freeze({ for: 3, most: 2 });
@@ -7,4 +12,234 @@ export const SKYGUARD_COMES = Object.freeze({ for: 3, most: 2 });
 export function skyguardOf(draw, n = 1, ...taken) {
   const free = Array.from({ length: n }, (_, i) => i).filter((i) => !taken.includes(i));
   return free.length > 0 ? free[draw.int(0, free.length - 1)] : -1;
+}
+
+/**
+ * Units, s, radians a second. `over`: its middle over the ground; `half`, `front`, `stern`: its body for whoever goes round it (they pass under its barrel); `axle`: how high its gun lies; `ahead`: how far along the lane from its
+ * pack's place it comes down, and `tail`: how far behind that it keeps; `least`: it stands so long at the least; `reach`: what it stands for is no farther; `near`, `off`: it plants no farther from its pack, and goes on once that is so far away.
+ */
+export const SKYGUARD = Object.freeze({ speed: 5, turns: 0.35, over: 6.95, half: 6.03, front: 4, stern: 7.8, axle: 9.6, ahead: 19, tail: 26, climb: 2.4, plants: 1.2, lifts: 1, least: 12, reach: 420, near: 200, off: 260, nods: 0.7, up: 0.3 });
+const PARTS = [[0, 6.6], [8, 3], [11.8, 2.4], [-5.4, 2.6]]; // its ground plan: circles so far before its middle, so big
+const WALL_HALF = 5, GAP = 16;            // units: half the wall with what stands out of it; how far about its middle the gap in it is open
+const LEADS = 7, THERE = 0.5;             // units: it steers for a place so far on along its lane; and is at one it goes to
+const OFFS = [17, 20, 24, 29], ONS = [3, 9]; // units: how far to the side of its lane its place may be, and how far on along that it turns off
+const TRIES = 2 * OFFS.length * ONS.length, FARTHER = 12, AGAIN = 3; // places looked at; then so many units farther on, or so many s later where it has come no farther
+const OFF_LANES = 16.4;                   // units: so far off every lane that is walked: a bulwark makes way for nobody
+const SKY = 150, SIDES = 8, ENOUGH = 5, LOW = Math.tan(Math.PI / 18), SHOT = 40; // how high over the base it has to see; you can get at it, so near the ground, from so many of so many sides (and so from higher up), from so far off
+const LOOKS = 0.1, BLIND = 5, STUCK = 8;  // s: between two looks at what there is to shoot at; without any for so long there is none; and held up so long on its way to its place it gives that up
+const HALTS = 62;                         // units short of a wall that stands, left alone
+const UP = new Vector3(0, 1, 0), _a = new Vector3(), _b = new Vector3();
+const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+
+/** The sky guards of createPacks (packs.js), which hands them over as they climb out: `packs`, `list` its own, `solid` the bodies on the ground, `lane` its `along`, `laidOf` how far along its lane a pack is, `whole` the section still in its way. */
+export function createSkyguards({ sim, emit, clear }, { ground, packs, list, solid, lane: along, laidOf, whole }) {
+  const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage), { marks } = ground;
+
+  const tells = (b, what) => emit({ type: 'skyguard', what, id: b.ship.id, pos: b.ship.flight.position.clone(), yaw: b.yaw });
+  function to(b, phase) { b.phase = phase; b.t = 0; tells(b, phase); }
+  /** Whether it may stand at (x, z), pointing by `yaw`: with all its length off the buildings and the wall, but in the gap. */
+  function fits(pack, x, z, yaw) {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    for (let i = 0; i < PARTS.length; i++) {
+      const on = PARTS[i][0], r = PARTS[i][1], px = x + fx * on, pz = z + fz * on;
+      if (!openAt(px, pz, r, garage) || (offWall(px, pz) < WALL_HALF + r && (whole(pack) || hypot2(px - pack.gap.x, pz - pack.gap.z) > GAP))) return false;
+    }
+    return true;
+  }
+  /** Whether another body is in its way at (x, z), going by (`sx`, `sz`); both 0: is there at all, or is to be: a digger's way under. */
+  function taken(b, x, z, sx, sz) {
+    const r = PARTS[0][1], still = sx === 0 && sz === 0;
+    for (let i = 0; i < solid.length; i++) {
+      const o = solid[i].body, dx = x - o.x, dz = z - o.z, on = dx * o.fx + dz * o.fz, by = Math.abs(dz * o.fx - dx * o.fz) - o.half;
+      if (solid[i] !== b && hypot2(Math.max(0, on - o.front, -o.stern - on), Math.max(0, by)) < r + 1 && (still || dx * sx + dz * sz < 0)) return true;
+    }
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i], q = o.ship.flight.position;
+      if (!o.digger || !o.ship.alive) continue;
+      if (!o.ship.under && hypot2(q.x - x, q.z - z) < r + o.ship.radius + 1 && (still || (q.x - x) * sx + (q.z - z) * sz > 0)) return true;
+      if (still && o.door && hypot2(o.door.x - x, o.door.z - z) < r + o.ship.radius + 8) return true;
+    }
+    for (let i = 0; i < marks.length; i++) {
+      const e = marks[i].e, q = e.flight.position;
+      if (marks[i].kind === 'car' && e.alive && hypot2(q.x - x, q.z - z) < r + e.radius && (still || (q.x - x) * sx + (q.z - z) * sz > 0)) return true;
+    }
+    return false;
+  }
+  /** It turns to `yaw`, as far as there is room; by how much it was off. */
+  function turns(b, yaw, dt) {
+    const p = b.ship.flight.position, by = wrap(yaw - b.yaw), next = wrap(b.yaw + Math.sign(by) * Math.min(Math.abs(by), SKYGUARD.turns * dt));
+    if (fits(b.pack, p.x, p.z, next) || !fits(b.pack, p.x, p.z, b.yaw)) b.yaw = next;
+    return Math.abs(by);
+  }
+  /** It rolls `go` units on, by the way it points (less than 0: back). */
+  function rolls(b, go, dt) {
+    const p = b.ship.flight.position, s = Math.sign(go), sx = -Math.sin(b.yaw), sz = -Math.cos(b.yaw);
+    let x = p.x + sx * go, z = p.z + sz * go;
+    if (go !== 0 && (taken(b, x, z, s * sx, s * sz) || (!fits(b.pack, x, z, b.yaw) && fits(b.pack, p.x, p.z, b.yaw)))) { x = p.x; z = p.z; b.stuck += dt; } else if (go !== 0) b.stuck = 0;
+    const y = high(x, z) + SKYGUARD.over;
+    b.ship.flight.velocity.set((x - p.x) / dt, (y - p.y) / dt, (z - p.z) / dt);
+    p.set(x, y, z);
+  }
+  /** It rolls for (x, z), turning as it goes; whether it is there. */
+  function rollsTo(b, x, z, dt) {
+    const p = b.ship.flight.position, far = hypot2(x - p.x, z - p.z);
+    if (far < THERE) { rolls(b, 0, dt); return true; }
+    const by = turns(b, Math.atan2(p.x - x, p.z - z), dt);
+    rolls(b, Math.min(far, SKYGUARD.speed * Math.max(0, Math.cos(by)) ** 2 * dt), dt);
+    return false;
+  }
+
+  /** Whether any of its pack but itself lives. */
+  const lives = (b) => { for (let i = 0; i < b.pack.bells.length; i++) if (b.pack.bells[i] !== b && b.pack.bells[i].ship.alive) return true; return false; };
+  /** How far its pack is from (x, z); 0 with none of that left. */
+  function packOff(b, x, z) {
+    if (!lives(b)) return 0;
+    const at = along(b.pack.way, b.pack.far, 0);
+    return hypot2(at.x - x, at.z - z);
+  }
+  /** How far along its lane it may go. */
+  function upTo(b) {
+    const { pack } = b, { went, breach } = pack.lane;
+    return (lives(b) ? laidOf(pack) : whole(pack) ? went[breach] - HALTS : went[went.length - 1]) - SKYGUARD.tail;
+  }
+  /** Whether it has a clear line from (x, z) to `m`, one of the base's guns, sections or its tower. */
+  function sees({ e, kind }, x, z) {
+    if ((kind !== 'gun' && kind !== 'wall' && kind !== 'tower') || !e.alive || e.hidden) return false;
+    const q = e.flight.position;
+    if (hypot2(q.x - x, q.z - z) > SKYGUARD.reach) return false;
+    _a.set(x, high(x, z) + SKYGUARD.axle, z);
+    _b.copy(q);
+    if (e.stand) _b.y = Math.min(q.y, Math.max(_a.y, high(q.x, q.z) + 6));
+    return clear(_a, _b, e);
+  }
+  function offLanes(x, z) {
+    for (let i = 0; i < packs.length; i++) {
+      const { lane } = packs[i], { points } = lane;
+      let seen = false;
+      for (let j = 0; j < i && !seen; j++) seen = packs[j].lane === lane;
+      if (!seen) for (let j = 0; j < points.length; j++) if (hypot2(points[j].x - x, points[j].z - z) < OFF_LANES) return false;
+    }
+    return true;
+  }
+  /** The next place it might plant itself at, into `b.spot`: whether there is room there and all the way to it. */
+  function roomAt(b) {
+    const { spot: s, pack } = b, off = (s.n % 2 ? -1 : 1) * OFFS[(s.n >> 1) % OFFS.length];
+    s.far = Math.min(pack.lane.went.at(-1), b.far + ONS[Math.floor(s.n / (2 * OFFS.length))]);
+    const { x: ax, z: az, nx, nz } = along(pack.lane, s.far, b.i);
+    s.ax = ax; s.az = az; s.x = ax + nx * off; s.z = az + nz * off;
+    s.yaw = Math.atan2(ax - s.x, az - s.z);
+    if (packOff(b, s.x, s.z) > SKYGUARD.near || !offLanes(s.x, s.z) || taken(b, s.x, s.z, 0, 0)) return false;
+    const way = Math.atan2(-nz, nx), by = wrap(s.yaw - way); // (as its lane goes there)
+    for (let k = 0; k <= 4; k++) if (!fits(pack, ax, az, way + (by * k) / 4)) return false;
+    for (let k = 1; k <= 8; k++) if (!fits(pack, ax + (nx * off * k) / 8, az + (nz * off * k) / 8, s.yaw)) return false;
+    return true;
+  }
+  /** One more look at a place: one of its lines, or whether there is room at the next. True once it has found one. */
+  function looks(b) {
+    const { spot: s } = b;
+    if (s.n >= TRIES) {
+      if (b.far < s.from + FARTHER && sim.time < s.again) return false;
+      s.n = 0; s.step = 0; s.from = b.far; s.again = sim.time + AGAIN;
+    }
+    const { x, z } = s, step = s.step++;
+    let ok = true;
+    if (step === 0) ok = roomAt(b);
+    else {
+      const y = high(x, z);
+      _a.set(x, y + SKYGUARD.axle, z);
+      if (step === 1) ok = clear(_a, _b.set(0.4 * x, y + SKY, 0.4 * z), null) && clear(_a, _b.set(x, y + SKY, z), null);
+      else if (step < 2 + SIDES) {
+        const a = ((step - 2) * 2 * Math.PI) / SIDES;
+        if (step === 2) s.sides = 0;
+        _a.y = y + SKYGUARD.over;
+        if (clear(_a, _b.set(x + SHOT * Math.cos(a), _a.y + SHOT * LOW, z + SHOT * Math.sin(a)), null)) s.sides++;
+        ok = step < 1 + SIDES || s.sides >= ENOUGH;
+      } else {
+        const m = marks[step - 2 - SIDES];
+        if (m && sees(m, x, z)) return true;
+        ok = Boolean(m);
+      }
+    }
+    if (!ok) { s.n++; s.step = 0; }
+    return false;
+  }
+  /** What there is to shoot at from where it stands is looked for, one of them at a time. */
+  function watches(b) {
+    if (sim.time < b.looked) return;
+    b.looked = sim.time + LOOKS;
+    const p = b.ship.flight.position;
+    if (sees(marks[b.on % marks.length], p.x, p.z)) b.seen = sim.time; else b.on++;
+  }
+  /** It keeps to its lane, and looks for another place from here on. */
+  function onLane(b) { b.leg = 'lane'; b.stuck = 0; b.spot.n = TRIES; b.spot.from = b.far; b.spot.again = sim.time + AGAIN; }
+
+  function goes(b, dt) {
+    const { spot: s, pack } = b, p = b.ship.flight.position;
+    if (b.leg === 'back') { // straight back to its lane
+      const left = (p.x - s.ax) * -Math.sin(b.yaw) + (p.z - s.az) * -Math.cos(b.yaw);
+      rolls(b, -Math.min(Math.max(0, left), SKYGUARD.speed * dt), dt);
+      if (left < THERE) onLane(b);
+    } else if (b.leg === 'out') {
+      if (b.stuck > STUCK) { b.leg = 'back'; b.stuck = 0; } else if (rollsTo(b, s.x, s.z, dt)) to(b, 'plants');
+    } else if (b.leg === 'turns') { // to where it leaves its lane, and round
+      if (b.stuck > STUCK) onLane(b);
+      else if (b.at || rollsTo(b, s.ax, s.az, dt)) { b.at = true; rolls(b, 0, dt); if (turns(b, s.yaw, dt) < 0.02) b.leg = 'out'; }
+    } else if (looks(b)) { b.leg = 'turns'; b.at = false; b.stuck = 0; b.far = s.far; } else {
+      const end = Math.max(b.far, upTo(b)), at = along(pack.lane, b.far, b.i), off = hypot2(at.x - p.x, at.z - p.z);
+      b.i = at.i;
+      if (b.far >= end && off < 1) { rolls(b, 0, dt); return; }
+      const on = along(pack.lane, Math.min(end, b.far + LEADS), b.i);
+      rollsTo(b, on.x, on.z, dt);
+      if (off < LEADS) b.far = Math.min(end, b.far + SKYGUARD.speed * dt);
+    }
+  }
+  function climbs(b, dt) {
+    b.climbs = Math.max(0, b.climbs - dt);
+    const f = b.ship.flight, p = f.position, k = 1 - b.climbs / SKYGUARD.climb, e = k * k * (3 - 2 * k), at = along(b.pack.lane, b.far, b.i), x = at.x, z = at.z;
+    b.i = at.i; b.to.x = x; b.to.z = z; b.yaw = Math.atan2(-at.nz, at.nx);
+    _a.copy(p);
+    p.set(b.out.x + (x - b.out.x) * e, b.out.y + (high(x, z) + SKYGUARD.over - b.out.y) * e + 36 * e * (1 - e), b.out.z + (z - b.out.z) * e);
+    f.velocity.copy(p).sub(_a).divideScalar(dt);
+  }
+
+  return {
+    /** What `ship`, come for `counts` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. `ship.guard` is what the drawing reads: made here, and written in place from then on (`fires`: when its next shot is due, null for none). */
+    of(ship, far, i, from, counts) {
+      ship.guard = { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: -Infinity, stunned: false };
+      return { skyguard: true, counts, climbs: SKYGUARD.climb, far, i, phase: 'goes', t: 0, leg: 'lane', at: false, stuck: 0, looked: 0, on: 0, seen: 0, spot: { n: 0, step: 0, from: far, again: 0, far, x: 0, z: 0, ax: 0, az: 0, yaw: 0, sides: 0 }, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: SKYGUARD.front, comes: true, half: SKYGUARD.half, front: SKYGUARD.front, stern: SKYGUARD.stern } };
+    },
+    step(b, dt) {
+      const { ship } = b, { guard: g, flight: { position: p } } = ship, stunned = b.climbs === 0 && ship.stun > 0;
+      if (stunned && !g.stunned) tells(b, 'stunned');
+      g.stunned = stunned;
+      if (b.climbs > 0) { climbs(b, dt); g.aim.yaw = b.yaw; } else if (stunned) rolls(b, 0, dt);
+      else {
+        b.t += dt;
+        if (b.phase === 'goes') goes(b, dt);
+        else {
+          rolls(b, 0, dt);
+          if (b.phase === 'plants') { if (b.t >= SKYGUARD.plants) { to(b, 'stands'); b.seen = sim.time; } } else if (b.phase === 'stands') {
+            watches(b);
+            if (b.t >= SKYGUARD.least - SKYGUARD.plants && (packOff(b, p.x, p.z) > SKYGUARD.off || sim.time - b.seen > BLIND)) to(b, 'lifts');
+          } else if (b.t >= SKYGUARD.lifts) { to(b, 'goes'); b.leg = 'back'; }
+        }
+        const most = SKYGUARD.nods * dt, by = wrap(b.yaw - g.aim.yaw), up = (b.phase === 'plants' || b.phase === 'stands' ? SKYGUARD.up : 0) - g.aim.pitch;
+        g.aim.yaw += Math.sign(by) * Math.min(Math.abs(by), most);
+        g.aim.pitch += Math.sign(up) * Math.min(Math.abs(up), most);
+      }
+      b.way = b.yaw;
+      ship.flight.quaternion.setFromAxisAngle(UP, b.yaw);
+      g.phase = b.phase; g.t = b.t;
+    },
+    dies(b) { tells(b, 'dies'); },
+    /** How it stands, for the record of an attack fought above as well; and one put back as it was left, `went` s ago, `stayed`: where it was. */
+    kept: ({ phase, t, far, yaw, leg, at, spot }) => ({ phase, t, far, yaw, leg, turned: at, spot: { ...spot } }),
+    again(b, { turned, ...from }, went, stayed) {
+      if (from.phase && stayed && went === 0) { Object.assign(b, from, { at: turned, spot: { ...from.spot, again: 0 }, seen: sim.time }); return; }
+      b.far = Math.max(0, upTo(b));
+      const { x, z, i, nx, nz } = along(b.pack.lane, b.far, 0);
+      b.i = i; b.yaw = Math.atan2(-nz, nx);
+      b.ship.flight.position.set(x, high(x, z) + SKYGUARD.over, z);
+    },
+  };
 }

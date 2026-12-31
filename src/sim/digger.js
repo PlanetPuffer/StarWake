@@ -151,7 +151,7 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     for (const o of list) if (o !== b && o.digger && o.ship.alive && o.door && hypot2(o.door.x - d.x, o.door.z - d.z) < 2 * R + 1) return true;
     for (let back = 0; ; back = Math.min(d.back, back + 6)) {
       const x = d.x - d.dx * back, z = d.z - d.dz * back;
-      if (inWreck(x, z) || list.some((o) => o.bulwark && o.ship.alive && onWayOf(o, x, z))) return true;
+      if (inWreck(x, z) || list.some((o) => o.ship.alive && ((o.bulwark && onWayOf(o, x, z)) || (o.skyguard && o.phase !== 'goes' && hypot2(o.ship.flight.position.x - x, o.ship.flight.position.z - z) < R + 10)))) return true;
       if (back >= d.back) return false;
     }
   }
