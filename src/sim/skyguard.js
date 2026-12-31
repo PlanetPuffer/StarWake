@@ -132,12 +132,14 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
       if ((tx - p.x) * at.nz - (tz - p.z) * at.nx < ON / 2 || (back > 0 && taken(b, x, z, 0, 0)) || !rollFits(pack, p.x, p.z, b.yaw, -back, 0)) continue;
       if (!turnFits(pack, x, z, b.yaw, wrap(yaw - b.yaw), GRAZE) || !rollFits(pack, x, z, yaw, on, GRAZE) || !turnFits(pack, tx, tz, yaw, wrap(way - yaw), GRAZE)) continue;
       b.bend = { step: 0, x, z, yaw, tx, tz, way, far };
+      b.stuck = 0;
       return;
     }
   }
-  /** It goes that way round. */
+  /** It goes that way round; with something else in it by now, it looks again. */
   function goesRound(b, dt) {
     const w = b.bend;
+    if (b.stuck > STUCK) { b.bend = null; b.stuck = 0; return; }
     if (w.step === 0) { if (straight(b, w.x, w.z, -1, dt)) w.step = 1; } else if (w.step === 2) { if (straight(b, w.tx, w.tz, 1, dt)) w.step = 3; } else {
       rolls(b, 0, dt);
       if (turns(b, w.step === 1 ? w.yaw : w.way, dt) < TURNED) { if (w.step === 1) w.step = 2; else { b.bend = null; b.far = w.far; } }
@@ -148,9 +150,9 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     if (b.bend) { goesRound(b, dt); return false; }
     const { lane } = b.pack, p = b.ship.flight.position, { x, z } = p, { yaw } = b, at = along(lane, b.far, b.i), off = hypot2(at.x - p.x, at.z - p.z);
     b.i = at.i;
-    if (b.far >= end && (at.x - x) * at.nz - (at.z - z) * at.nx <= 0) { rolls(b, 0, dt); return true; } // (level with it: it steers for no place near by, which would bring it round)
-    const on = along(lane, b.far + LEADS, b.i);
-    rollsTo(b, on.x, on.z, dt);
+    if (b.far >= end && (at.x - x) * at.nz - (at.z - z) * at.nx <= 0) { rolls(b, 0, dt); return true; }
+    const more = Math.max(0, b.far + LEADS - end), on = along(lane, b.far + LEADS - more, b.i); // (straight on past its end: a place near by would bring it round)
+    rollsTo(b, on.x + on.nz * more, on.z - on.nx * more, dt);
     if (hypot2(p.x - x, p.z - z) > CREEPS * SKYGUARD.speed * dt || Math.abs(wrap(b.yaw - yaw)) > TURNED) b.tried = 0; else if (!taken(b, x, z, -Math.sin(yaw), -Math.cos(yaw))) seeksRound(b, end, dt);
     if (off < LEADS) b.far = Math.min(end, b.far + SKYGUARD.speed * dt);
     return false;
