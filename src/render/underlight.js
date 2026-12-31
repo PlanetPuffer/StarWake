@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const VERTEX = `attribute vec4 aLight; varying vec2 vAt, vOn; varying vec4 vCast;
-void main() { vec4 on = instanceMatrix * vec4(position, 1.0); vAt = position.xz; vOn = on.xz; vCast = aLight; vec4 seen = modelViewMatrix * on; float off = length(seen.xyz); seen.xyz *= 1.0 - min(0.5, 0.4 / off + 0.004); gl_Position = projectionMatrix * seen; } // (a little nearer the eye than the ground, never so near that it covers the foot of what stands on it)`;
+void main() { vec4 on = instanceMatrix * vec4(position, 1.0); vAt = position.xz; vOn = on.xz; vCast = aLight; vec4 seen = modelViewMatrix * on; float off = length(seen.xyz); seen.xyz *= 1.0 - min(0.5, 0.4 / off + 0.004); gl_Position = projectionMatrix * seen; } // (a little nearer the eye than the ground, by so little that no more than the very foot of what stands on it is covered, from however far)`;
 const FRAGMENT = `varying vec2 vAt, vOn; varying vec4 vCast; uniform vec3 uColor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }

@@ -66,14 +66,15 @@ for (const v of [4.5, 6]) for (const [what, high, turns] of [['straight', flat, 
 }
 
 test('it goes heavily: no wall is flung forward, and the body is at its lowest just after two of them strike', () => {
-  let fastest = 0, up = [0, 0, 0, 0], shortest = 9, struck = 9, deepest = 0, strikes = 0;
+  let fastest = 0, up = [0, 0, 0, 0], shortest = 9, struck = 9, strikes = 0, lows = 0, before = 0;
   walks(flat, () => [4.5, 0], 10, (s, was, t) => {
     if (t < 2) return;
     s.walls.forEach((w, i) => { fastest = Math.max(fastest, Math.hypot(w.x - was[i].x, w.z - was[i].z) * 60); if (w.air) up[i]++; else { if (up[i] && t > 3.5) shortest = Math.min(shortest, up[i] / 60); up[i] = 0; } });
-    if (s.walls.some((w) => w.landed)) { if (strikes++) assert.ok(deepest < 0.25, `lowest ${deepest} s after they strike`); struck = t; }
-    if (sinks(s.step) > 0.99) deepest = t - struck;
+    if (s.walls.some((w) => w.landed)) { strikes++; struck = t; }
+    if (strikes && sinks(s.step) > 0.99 && before <= 0.99) { lows++; assert.ok(t - struck < 0.25, `lowest ${t - struck} s after they strike`); }
+    before = sinks(s.step);
   });
-  assert.ok(strikes > 4 && fastest < 25 && shortest > 0.5, `${strikes} strikes, ${fastest} a second at most, ${shortest} s in the air`);
+  assert.ok(strikes > 4 && lows >= strikes - 1 && fastest < 25 && shortest > 0.5, `${strikes} strikes, ${lows} times low, ${fastest} a second at most, ${shortest} s in the air`);
 });
 
 test('stopped it sets its walls down evenly and then is still; it takes its walk up from there at once', () => {
@@ -111,6 +112,20 @@ test('it is seen in its pod as that opens, out of it, among its pack, its missil
   const bodies = drawn('body'), burn = drawn('flare');
   assert.ok(bodies >= 1 && all >= 1 && drawn('wall 3') === bodies && drawn('lid 2') === bodies);
   assert.equal(burn, 10 * bodies, 'six flares and four missiles in each');
+  view.trodden.length = 0;
+  const mesh = meshOf(b.ship), bodyMesh = root.getObjectByName('bloom bulwark body'), at = b.ship.flight.position.clone(), mid = new Matrix4(), low = [], high = [];
+  called.clear();
+  for (let i = 0; i < 360; i++) { // (carried on at 4.5 a second, by its body alone)
+    b.ship.flight.position.x += 4.5 / 60;
+    const struck = view.trodden.length;
+    look();
+    for (let k = 0; k < bodies; k++) { bodyMesh.getMatrixAt(k, mid); if (Math.hypot(mid.elements[12] - mesh.position.x, mid.elements[14] - mesh.position.z) < 1) break; }
+    (i > 60 ? (view.trodden.length > struck ? low : high) : []).push(mid.elements[13] - mesh.position.y);
+  }
+  assert.ok(view.trodden.length >= 10 && called.has('pressedOut'), `${view.trodden.length} walls came down, told of for the ear`);
+  assert.ok(Math.max(...high) - Math.min(...high, ...low) > 0.6, 'its body rises and sinks');
+  b.ship.flight.position.copy(at);
+  look();
   b.missiles = [{ i: 0, left: 2, flight: { position: b.ship.flight.position.clone().setY(60), velocity: new Vector3(0, 30, 0) } }];
   look();
   assert.equal(drawn('flare'), burn, 'one is out of its cell and in the air');

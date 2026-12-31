@@ -4,7 +4,7 @@ import { MathUtils } from 'three';
 import { HOMES } from '../gen/shipkit/bulwark.js';
 
 const { clamp, lerp } = MathUtils, { abs, atan2, cos, hypot, max, min, sin, PI } = Math, TAU = 2 * PI;
-/** How high a wall is lifted (units); how long a step is (units of ground), standing still and more for each unit a second, so that one takes some 1.6 s at any pace; the share of it a wall stands, at a walk of `from` a second and at `fast`, where two are always up. */
+/** How high a wall is lifted (units); how long a step is (units of ground), standing still and more for each unit a second, so that one takes 1.6 s at its walk in sight of what it is after (4.5), and never patters; the share of it a wall stands, at a walk of `from` a second and at `fast`, where two are always up. */
 export const GAIT = Object.freeze({ lifts: 1.7, stride: 3.7, longer: 0.74, stands: 0.6, hurried: 0.5, from: 4.5, fast: 9 });
 const OFF = [0, 0.5, 0.5, 0], ARM = 5, SETTLES = 0.8, RESTS = GAIT.stands - 0.5 - 0.01; // the walls go crosswise; how far out turning counts as ground covered; steps a second as it settles; the step it rests at, two walls just short of lifting
 const wrap = (a) => atan2(sin(a), cos(a)), ease = (q) => q * q * (3 - 2 * q), span = (q, a, b) => clamp((q - a) / (b - a), 0, 1);

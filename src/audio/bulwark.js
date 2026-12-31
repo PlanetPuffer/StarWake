@@ -3,7 +3,7 @@ import { RACKS_OF } from '../sim/bulwark.js';
 
 export const BULWARK_SOUNDS = Object.freeze({
   /** One of its walls comes down: a great dull weight set on earth, and the grit it presses out. */
-  wallTreads: { bus: 'ships', takes: 0, dur: 0.8, play(k, t, out) {
+  wallTreads: { bus: 'ships', takes: 0, dur: 0.52, play(k, t, out) {
     k.tone('thump', 74, 30, t, 0.5, 0.5, out);
     k.burst(t, 0.22, 0.3, 'lowpass', 260, 70, out, { q: 0.8 });
     k.burst(t + 0.03, 0.4, 0.05, 'bandpass', 520, 240, out, { q: 1.2, a: 0.03 }); } },

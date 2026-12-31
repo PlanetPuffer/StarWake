@@ -86,7 +86,7 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, under,
     const shades = far * (1 - smoothstep(t, rests, rests + LOST.sinks));
     under.put(x + 2.4 * sin(b.yaw), z + 2.4 * cos(b.yaw), b.yaw, 9.4, 11.4, 1.25 * bright * live * far, 0.85 * shades, 0.6 * far * live, n);
     const lie = smoothstep(t, 0.3, 1);
-    walk.walls.forEach((w, i) => { const o = 3.6 * HOMES[i].k * lie; under.put(w.x + o * cos(w.yaw), w.z - o * sin(w.yaw), w.yaw, 2.6 + 0.4 * w.up + 2.6 * lie, 4 + 0.4 * w.up, 0, shades * (0.7 - 0.25 * w.up * live), 0, n); }); // (each wall its own, softer as it is lifted, and out under it as it lies fallen)
+    for (let i = 0; i < 4; i++) { const w = walk.walls[i], o = 3.6 * HOMES[i].k * lie; under.put(w.x + o * cos(w.yaw), w.z - o * sin(w.yaw), w.yaw, 2.6 + 0.4 * w.up + 2.6 * lie, 4 + 0.4 * w.up, 0, shades * (0.7 - 0.25 * w.up * live), 0, n); } // (each wall its own, softer as it is lifted, and out under it as it lies fallen)
   }
   /** What of its is in the air: `f`, `big`, a trail `long` and `wide` behind it. */
   function burns(f, big, long, wide, fades) {

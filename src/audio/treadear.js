@@ -1,4 +1,4 @@
-// What is heard of the Bloom's shield walkers as they walk (render/bulwarks.js): of the walls that have come down, the nearest alone, near by only, and never so often that it patters.
+// What is heard of the Bloom's shield walkers as they walk (render/bulwarks.js): of the walls that come down in one frame the nearest alone, near by only, and never so often that it patters.
 const NEAR = 190, GAP = 0.45; // units; s from one to the next, however many walk
 
 /** `heard` is createHearing's. `listen(trodden, sim)`, every frame: `trodden`, where walls have come down since the last, which it empties. */
