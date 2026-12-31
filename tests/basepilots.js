@@ -44,7 +44,7 @@ const ROUND = 330; // with nobody to fight they circle the town this far out
 /** The two who do not fight: one hangs where they came in and is shot at; `away`, out of all reach and hurt by nothing: what the base does alone. */
 export const SITTERS = Object.freeze(['idle', 'away']);
 export const HANDS = Object.freeze({ ...DUEL_HANDS, shipward: Object.freeze({ ...DUEL_HANDS.average, only: true }),
-  podward: Object.freeze({ ...DUEL_HANDS.average, goes: 'shellpod' }), bellward: Object.freeze({ ...DUEL_HANDS.average, goes: 'bell' }), gunsonly: Object.freeze({ ...DUEL_HANDS.average, missiles: false }) }); // (shipward: in space, an average hand that shoots at nothing but their cruiser from the moment it is there till it is broken; on the ground against the Bloom, average hands that shoot at nothing but its pods, or its soldiers, or fire no missile)
+  podward: Object.freeze({ ...DUEL_HANDS.average, goes: 'shellpod' }), bellward: Object.freeze({ ...DUEL_HANDS.average, goes: 'bell' }), gunsonly: Object.freeze({ ...DUEL_HANDS.average, missiles: false }) }); // (shipward: in space, an average hand that shoots at nothing but their cruiser from the moment it is there till it is broken; against the Bloom, average hands that shoot at nothing but its pods (in space till the last is settled: its ship must be broken too), on the ground at nothing but its soldiers, or fire no missile)
 
 /** Whether `e` is a vehicle at the end of its way, by the tower. */
 const atTower = (sim, e) => sim.baseFight.vehicles.some((v) => v.ship === e && (v.pack ? v.pack.there : !v.lane.points[v.next]));
@@ -130,8 +130,8 @@ const HIGH_UP = 700; // units over the way down: where one who is out of it all 
 const AIR_OVER = 90; // units over the planet's surface they turn up at, and higher where a dive lets them through to the ground
 const DOWN = 260;    // …and with a foe lower than this over it they dive at it from above and climb out again, as at what is on the ground
 const CIRCLE = Object.freeze({ within: 260, off: 4, most: 4, out: 5, far: 480 }); // a near foe whose lead keeps so many degrees off their nose for `most` s they leave be, boosting straight on for `out` s or till it is `far` off, and come at anew
-/** The controls of a shooting hand in the fight over your base: it goes for the dropships, the cruiser's gun as it charges, the cruiser and whoever flies near, breaks off and comes round, and jinks as `defender` does. `only`: at nothing but the cruiser, from the moment it is there till it is broken. */
-export function skyDefender({ wander, lag, cone, reach, only = false }, seed) {
+/** The controls of a shooting hand in the fight over your base: it goes for the dropships, the cruiser's gun as it charges, the cruiser and whoever flies near, breaks off and comes round, and jinks as `defender` does. `only`: at nothing but the cruiser, from the moment it is there till it is broken; `goes`: at nothing but that role (the Bloom's pods) till the last of the force is settled; `missiles`: whether it fires any. */
+export function skyDefender({ wander, lag, cone, reach, only = false, goes = null, missiles = true }, seed) {
   const rng = createRng(seed).fork('base hands'), phase = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI)), middle = new Vector3(...PLANET.middle);
   const want = new Vector3(), aim = new Vector3(), rel = new Vector3(), side = new Vector3(), over = new Vector3(), nose = new Vector3(), out = new Vector3(), clean = new Vector3(), square = new Vector3();
   let foe = null, away = 0, circled = 0, round = false, started = false, jink = 0;
@@ -139,7 +139,7 @@ export function skyDefender({ wander, lag, cone, reach, only = false }, seed) {
     const p = sim.player, f = p.flight, t = sim.time, fight = sim.baseFight, c = fight.cruiser, gun = c?.alive ? errandGun(c) : null, dist = (e) => e.flight.position.distanceTo(f.position);
     const worth = (e) => dist(e) * (e === gun ? (c.volley ? WANT_UP.charging : WANT_UP.gun) : e.ofLanding ? WANT_UP.dropship : e.mount ? WANT_UP.cruiser : dist(e) < NEAR ? WANT_UP.near : WANT_UP.flier);
     if (foe && (!foe.alive || !targetable(foe))) [foe, away] = [null, 0];
-    if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && (!only || !c?.alive || e.mount?.host === c) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
+    if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && (!only || !c?.alive || e.mount?.host === c) && (!goes || e.role === goes || !fight.dropsLeft()) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
     let d = Infinity;
     if (foe) {
       const low = foe.flight.position.distanceTo(middle) < PLANET.radius + DOWN, onShip = foe.mount || foe.seatedOn, pass = onShip ? SHIP : low ? GROUND : AIR;
@@ -189,7 +189,7 @@ export function skyDefender({ wander, lag, cone, reach, only = false }, seed) {
     const off = forwardOf(f.quaternion, nose).angleTo(clean), s = p.secondaries[p.selected], on = foe && !away && jink <= 0 && d < reach;
     return controls(sim, {
       aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: jink > 0 || (away > 0 && round) || (foe !== null && d > Math.min(700, reach)),
-      fire: Boolean(on && off < cone * DEG), secondary: Boolean(on && s?.phase !== 'locked'),
+      fire: Boolean(on && off < cone * DEG), secondary: Boolean(on && missiles && s?.phase !== 'locked'),
     });
   };
 }
