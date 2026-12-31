@@ -17,6 +17,7 @@ import { MOVES } from './kitmoves.js';
 import { panelMap } from './kitship.js';
 import { WORN_FRAGMENT, WORN_PASS, WORN_VERTEX, wearSteps, wearUniforms } from './worn.js';
 import { driftLeft } from '../sim/wreck.js';
+import { ROGUE_CRUISER, createRogueCruiser, rogueCruiserSteps } from './roguecruiser.js';
 import { createWreckFire } from './wreckfire.js';
 
 const WOUNDS = 13;             // the most places a hull burns at: every part of the Vigil's, and the blasts it dies by
@@ -304,11 +305,11 @@ export function createCruisers(root, effects, sun) {
   const ships = [], burning = [], blast = (at, size) => effects.explosion(at, size);
   let fire = null;
   const clear = () => { for (const s of ships.splice(0)) s.dispose(); fire?.sync([], 0, 'high'); };
-  function* prepare(design) { for (const fine of [true, false]) yield* shapeSteps(design, fine); }
+  function* prepare(design) { if (design === ROGUE_CRUISER) yield* rogueCruiserSteps(); else for (const fine of [true, false]) yield* shapeSteps(design, fine); }
   return {
     ships,
     add(design, { position, quaternion }) {
-      const ship = createCruiser(design);
+      const ship = design === ROGUE_CRUISER ? createRogueCruiser() : createCruiser(design);
       ship.object.position.copy(position);
       ship.object.quaternion.copy(quaternion);
       root.add(ship.object);

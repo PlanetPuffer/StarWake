@@ -65,7 +65,7 @@ const DECAY = 0.05;     // a jet falls back over this (s), so a short correction
 const FLAME = 3;        // a jet at full is this many nozzle widths long
 const LIT = 0.02;       // a jet below this level is not drawn
 export const MAX_JETS = 160; // drawn at most; the player's ship first, then the others as they arrived (the latest dropped first)
-const COLOR = new THREE.Color(1.1, 1.25, 1.55); // a gas jet's cold blue-white, past 1 so the bloom catches it
+export const COLOR = new THREE.Color(1.1, 1.25, 1.55); // a gas jet's cold blue-white, past 1 so the bloom catches it
 
 /** Each of `levels` toward its target in `targets` over `dt`: up to it at once, back down over DECAY. */
 export function easeLevels(levels, targets, dt) {
@@ -74,7 +74,7 @@ export function easeLevels(levels, targets, dt) {
 }
 
 /** A flame along +Z from the nozzle at 0 to its tip at 1: white-hot at the nozzle, fading to black at the tip. */
-function flameGeometry() {
+export function flameGeometry() {
   const g = new THREE.SphereGeometry(0.5, 10, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5);
   const p = g.attributes.position, colors = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) colors.fill((1 - Math.min(1, Math.max(0, p.getZ(i)))) ** 2, i * 3, i * 3 + 3);
