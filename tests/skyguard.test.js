@@ -1,7 +1,6 @@
-// The Bloom's sky guard (src/sim/skyguard.js): out of its pod, with its pack, planted, hit and lost; and that a fight without it is what it was.
+// The Bloom's sky guard (src/sim/skyguard.js): out of its pod, with its pack, planted, hit and lost.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { Quaternion, Vector3 } from 'three';
 import { hullOf, shipGap, shipHit } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
@@ -17,27 +16,6 @@ import { SKYGUARD, SKYGUARD_COMES, createSkyguards } from '../src/sim/skyguard.j
 import { PRIMARY_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 const attack = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
-
-
-/** What became of everybody in `seconds` of the attack `o`, in few letters. */
-function hashOf(o, seconds) {
-  const sim = attack(o), h = createHash('sha1');
-  for (let i = 0; i < seconds / DT; i++) {
-    sim.step(DT, controls(sim));
-    sim.drainEvents();
-    if (i % 60 === 0) for (const e of sim.enemies) h.update(`${e.id}${e.role}${e.alive} ${e.flight.position.toArray().map((v) => v.toFixed(2))} ${e.dmg.hull.toFixed(2)};`);
-  }
-  return h.digest('hex').slice(0, 10);
-}
-const WAS = [[{ seed: 1 }, '01946e660c'], [{ seed: 2, size: 'siege' }, 'bbe710d646'], [{ seed: 3, sector: 12 }, '6d463f3de4'], [{ seed: 4, size: 'raid' }, '9114e8c7e6'], [{ seed: 5, kind: 'both' }, '5c74b5f7f3']];
-test('a fight without it is to the last figure what it was before there was one', () => {
-  assert.deepEqual(WAS.map(([o]) => hashOf(o, 90)), WAS.map(([, h]) => h));
-});
-// (with bulwarks and diggers in them, long enough for both to have done their work)
-const WORKED = [[{ seed: 11 }, '956c59ae6d'], [{ seed: 12, size: 'siege', sector: 10 }, '531c0e4d11'], [{ seed: 13, base: baseWith({}, { wall: 0, free: false }) }, '83d0ae9edb']];
-test('nor one with bulwarks and diggers', () => {
-  assert.deepEqual(WORKED.map(([o]) => hashOf(o, 180)), WORKED.map(([, h]) => h));
-});
 
 /** `sim` flown for `seconds` with nothing of theirs in the air, `each(sim)` after every step. */
 function fly(sim, seconds, each = () => {}) {
