@@ -164,7 +164,7 @@ test('a way led round something is as long as it is, whether that is farther tha
 
 test('when a pack\'s way is led round something, no place in it is anywhere else for it: each only goes on, no faster than a soldier, and its bulwark keeps before it', () => {
   let kept = 0;
-  for (const seed of [27, 9, 15, 13, 1]) {
+  for (const seed of [27, 9, 29, 13, 1]) {
     const were = new Map(), ways = new Map();
     let led = 0;
     flown({ seed, sector: 9 }, 200, (sim, bells) => {

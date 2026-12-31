@@ -401,8 +401,8 @@ function drilling() {
   }
   assert.fail('one that has drilled a while');
 }
-/** The scars there are in `sim`, each thing by where it stands. */
-const scarsOf = (sim) => sim.baseFight.drilled.map((d) => ({ n: d.n, x: d.x, y: d.y, z: d.z, yaw: d.yaw, worked: d.worked, tx: d.on.flight.position.x, tz: d.on.flight.position.z }));
+/** The scars there are in `sim`, each thing by what it is and where it stands. */
+const scarsOf = (sim) => sim.baseFight.drilled.map((d) => ({ n: d.n, x: d.x, y: d.y, z: d.z, yaw: d.yaw, worked: d.worked, on: d.on.role, stand: d.on.stand?.at, tx: d.on.flight.position.x, tz: d.on.flight.position.z }));
 test('there and back, what it has drilled is as deep where it was: its place and the seconds worked, of the dead one too, and no more of them than are shown', () => {
   const { sim, b } = drilling();
   b.ship.alive = false; // (the scar is the thing's: it stays when the digger is gone)
@@ -414,6 +414,23 @@ test('there and back, what it has drilled is as deep where it was: its place and
   there = crossed(there, BOTH);
   fly(there, 2 * DT);
   for (const d of was) assert.deepEqual(scarsOf(there).find((e) => e.n === d.n), d);
+});
+test('there and back, what is drilled in a section of wall is the wall\'s and what is drilled in the gun on it the gun\'s', () => {
+  const o = { ...BOTH, base: BASES.small, seed: 1 }, sim = baseSim(o), { drilled, guns } = sim.baseFight, walls = sim.standing.filter((e) => e.stand.kind === 'wall');
+  let n = 0;
+  for (const wall of walls) {
+    const { x, z } = wall.flight.position, gun = guns.guns.find(({ ship: { alive, flight: { position: p } } }) => alive && Math.hypot(p.x - x, p.z - z) < 0.5);
+    for (const on of gun ? [wall, gun.ship] : [wall]) drilled.push({ n: n++, on, x, y: 0, z, yaw: 0, worked: 3 });
+  }
+  assert.ok(n > walls.length, 'a section with a gun on it');
+  const was = scarsOf(sim);
+  let there = crossed(sim, o);
+  fly(there, 2 * DT);
+  there = crossed(there, o);
+  fly(there, 2 * DT);
+  const now = scarsOf(there);
+  assert.equal(now.length, n);
+  for (const d of now) assert.deepEqual(d, was.find((e) => e.n === d.n));
 });
 test('one more than the most scars there can be takes the oldest away, and that many are there again after a crossing', () => {
   const { sim, b } = drilling(), { drilled } = sim.baseFight, on = sim.standing.find((e) => e.alive && e !== b.on);
