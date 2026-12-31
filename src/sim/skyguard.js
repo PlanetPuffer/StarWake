@@ -16,9 +16,10 @@ export function skyguardOf(draw, n = 1, ...taken) {
 
 /**
  * Units, s, radians a second. `over`: its middle over the ground; `half`, `front`, `stern`: its body for whoever goes round it (they pass under its barrel); `axle`: how high its gun lies; `ahead`: how far along the lane from its
- * pack's place it comes down, and `tail`: how far behind that it keeps; `least`: it stands so long at the least; `reach`: what it stands for is no farther; `near`, `off`: it plants no farther from its pack, and goes on once that is so far away.
+ * pack's place it comes down, and `tail`: how far behind that it keeps; `least`: it stands so long at the least; `reach`: what it stands for is no farther; `near`, `off`: it plants no farther from its pack, and goes on once that is so far away;
+ * `close`, `hurry`: it looks for a place only once so near what its pack is for, or so long out of its pod.
  */
-export const SKYGUARD = Object.freeze({ speed: 5, turns: 0.35, over: 6.95, half: 6.03, front: 4, stern: 7.8, axle: 9.6, ahead: 19, tail: 26, climb: 2.4, plants: 1.2, lifts: 1, least: 12, reach: 420, near: 200, off: 260, nods: 0.7, up: 0.3 });
+export const SKYGUARD = Object.freeze({ speed: 5, turns: 0.35, over: 6.95, half: 6.03, front: 4, stern: 7.8, axle: 9.6, ahead: 19, tail: 26, climb: 2.4, plants: 1.2, lifts: 1, least: 12, reach: 420, near: 200, off: 260, nods: 0.7, up: 0.3, close: 180, hurry: 25 });
 const PARTS = [[0, 6.6], [8, 3], [11.8, 2.4], [-5.4, 2.6]]; // its ground plan: circles so far before its middle, so big
 const WALL_HALF = 5, GAP = 16;            // units: half the wall with what stands out of it; how far about its middle the gap in it is open
 const LEADS = 7, THERE = 0.5;             // units: it steers for a place so far on along its lane; and is at one it goes to
@@ -102,6 +103,11 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
     const { pack } = b, { went, breach } = pack.lane;
     return (lives(b) ? laidOf(pack) : whole(pack) ? went[breach] - HALTS : went[went.length - 1]) - SKYGUARD.tail;
   }
+  /** Whether it has rolled in far enough, or long enough, to look for a place: what its pack is for is the section of wall that stands in its way, or else where its lane ends. */
+  function cameIn(b) {
+    const { pack } = b, p = b.ship.flight.position, goal = whole(pack) ? pack.gap : pack.lane.points[pack.lane.points.length - 1];
+    return b.age >= SKYGUARD.hurry || hypot2(goal.x - p.x, goal.z - p.z) <= SKYGUARD.close;
+  }
   /** Whether it has a clear line from (x, z) to `m`, one of the base's guns, sections or its tower. */
   function sees({ e, kind }, x, z) {
     if ((kind !== 'gun' && kind !== 'wall' && kind !== 'tower') || !e.alive || e.hidden) return false;
@@ -184,7 +190,7 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
     } else if (b.leg === 'turns') { // to where it leaves its lane, and round
       if (b.stuck > STUCK) onLane(b);
       else if (b.at || rollsTo(b, s.ax, s.az, dt)) { b.at = true; rolls(b, 0, dt); if (turns(b, s.yaw, dt) < 0.02) b.leg = 'out'; }
-    } else if (looks(b)) { b.leg = 'turns'; b.at = false; b.stuck = 0; b.far = s.far; } else {
+    } else if (cameIn(b) && looks(b)) { b.leg = 'turns'; b.at = false; b.stuck = 0; b.far = s.far; } else {
       const end = Math.max(b.far, upTo(b)), at = along(pack.lane, b.far, b.i), off = hypot2(at.x - p.x, at.z - p.z);
       b.i = at.i;
       if (b.far >= end && off < 1) { rolls(b, 0, dt); return; }
@@ -206,12 +212,13 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
     /** What `ship`, come for `counts` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. `ship.guard` is what the drawing reads: made here, and written in place from then on (`fires`: when its next shot is due, null for none). */
     of(ship, far, i, from, counts) {
       ship.guard = { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: -Infinity, stunned: false };
-      return { skyguard: true, counts, climbs: SKYGUARD.climb, far, i, phase: 'goes', t: 0, leg: 'lane', at: false, stuck: 0, looked: 0, on: 0, seen: 0, spot: { n: 0, step: 0, from: far, again: 0, far, x: 0, z: 0, ax: 0, az: 0, yaw: 0, sides: 0 }, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: SKYGUARD.front, comes: true, half: SKYGUARD.half, front: SKYGUARD.front, stern: SKYGUARD.stern } };
+      return { skyguard: true, counts, age: 0, climbs: SKYGUARD.climb, far, i, phase: 'goes', t: 0, leg: 'lane', at: false, stuck: 0, looked: 0, on: 0, seen: 0, spot: { n: 0, step: 0, from: far, again: 0, far, x: 0, z: 0, ax: 0, az: 0, yaw: 0, sides: 0 }, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: SKYGUARD.front, comes: true, half: SKYGUARD.half, front: SKYGUARD.front, stern: SKYGUARD.stern } };
     },
     step(b, dt) {
       const { ship } = b, { guard: g, flight: { position: p } } = ship, stunned = b.climbs === 0 && ship.stun > 0;
       if (stunned && !g.stunned) tells(b, 'stunned');
       g.stunned = stunned;
+      if (b.climbs === 0) b.age += dt; // (since it came out of its pod)
       if (b.climbs > 0) { climbs(b, dt); g.aim.yaw = b.yaw; } else if (stunned) rolls(b, 0, dt);
       else {
         b.t += dt;
@@ -233,9 +240,10 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
     },
     dies(b) { tells(b, 'dies'); },
     /** How it stands, for the record of an attack fought above as well; and one put back as it was left, `went` s ago, `stayed`: where it was. */
-    kept: ({ phase, t, far, yaw, leg, at, spot }) => ({ phase, t, far, yaw, leg, turned: at, spot: { ...spot } }),
+    kept: ({ phase, t, age, far, yaw, leg, at, spot }) => ({ phase, t, age, far, yaw, leg, turned: at, spot: { ...spot } }),
     again(b, { turned, ...from }, went, stayed) {
       if (from.phase && stayed && went === 0) { Object.assign(b, from, { at: turned, spot: { ...from.spot, again: 0 }, seen: sim.time }); return; }
+      b.age = (from.age ?? 0) + went;
       b.far = Math.max(0, upTo(b));
       const { x, z, i, nx, nz } = along(b.pack.lane, b.far, 0);
       b.i = i; b.yaw = Math.atan2(-nz, nx);
