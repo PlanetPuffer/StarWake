@@ -130,8 +130,6 @@ function watched() {
         const bad = (of, what) => { if (found[of].length < 8) found[of].push(`${name} at ${sim.time.toFixed(1)}: ${what}`); };
         if (ship.guard !== r.g) bad('state', 'another object');
         if (!['goes', 'plants', 'stands', 'lifts'].includes(g.phase)) bad('state', g.phase);
-        if (g.fires !== null || g.fired !== -Infinity) bad('state', 'fires');
-        sim.projectiles.forEachActive((s) => { if (s.source === ship.id) bad('state', 'a shot of its own'); });
         if (b.climbs === 0 && r.down) {
           if (g.phase !== r.phase ? g.t !== 0 : Math.abs(g.t - r.t - (g.stunned ? 0 : DT)) > 1e-9) bad('state', `t ${r.t} to ${g.t} in ${g.phase}`);
           if (Math.abs(wrap(g.aim.yaw - r.aim)) > 0.7 * DT + 1e-9 || Math.abs(g.aim.pitch - r.pitch) > 0.7 * DT + 1e-9) bad('state', 'its aim jumps');

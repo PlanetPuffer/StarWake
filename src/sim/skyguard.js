@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { offWall } from '../gen/baseplan.js';
 import { openAt } from './basevehicles.js';
 import { hypot2 } from './hypot.js';
+import { SKYGUN, createSkyguns } from './skygun.js';
 
 /** So many of a pod's soldiers have to stay behind for one (baseattack.js podsFor); and no more of them are out at once. */
 export const SKYGUARD_COMES = Object.freeze({ for: 3, most: 2 });
@@ -19,7 +20,7 @@ export function skyguardOf(draw, n = 1, ...taken) {
  * pack's place it comes down, and `tail`: how far behind that it keeps; `least`: it stands so long at the least; `reach`: what it stands for is no farther; `near`, `off`: it plants no farther from its pack, and goes on once that is so far away;
  * `close`, `hurry`: it looks for a place only once so near what its pack is for, or so long out of its pod.
  */
-export const SKYGUARD = Object.freeze({ speed: 5, turns: 0.35, over: 6.95, half: 6.03, front: 4, stern: 7.8, axle: 9.6, ahead: 19, tail: 26, climb: 2.4, plants: 1.2, lifts: 1, least: 12, reach: 420, near: 200, off: 260, nods: 0.7, up: 0.3, close: 180, hurry: 25 });
+export const SKYGUARD = Object.freeze({ speed: 5, turns: 0.35, over: 6.95, half: 6.03, front: 4, stern: 7.8, axle: 9.6, ahead: 19, tail: 26, climb: 2.4, plants: 1.2, lifts: 1, least: 12, reach: SKYGUN.reach, near: 200, off: 260, close: 180, hurry: 25 });
 const PARTS = [[0, 6.6], [8, 3], [11.8, 2.4], [-5.4, 2.6]]; // its ground plan: circles so far before its middle, so big
 const WALL_HALF = 5, GAP = 16;            // units: half the wall with what stands out of it; how far about its middle the gap in it is open
 const LEADS = 7, THERE = 0.5;             // units: it steers for a place so far on along its lane; and is at one it goes to
@@ -33,8 +34,8 @@ const UP = new Vector3(0, 1, 0), _a = new Vector3(), _b = new Vector3();
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /** The sky guards of createPacks (packs.js), which hands them over as they climb out: `packs`, `list` its own, `solid` the bodies on the ground, `lane` its `along`, `laidOf` how far along its lane a pack is, `whole` the section still in its way. */
-export function createSkyguards({ sim, emit, clear }, { ground, packs, list, solid, lane: along, laidOf, whole }) {
-  const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage), { marks } = ground;
+export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, list, solid, lane: along, laidOf, whole }) {
+  const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage), { marks } = ground, guns = createSkyguns({ sim, emit, clear, arms }, { ground, list, whole });
 
   const tells = (b, what) => emit({ type: 'skyguard', what, id: b.ship.id, pos: b.ship.flight.position.clone(), yaw: b.yaw });
   function to(b, phase) { b.phase = phase; b.t = 0; tells(b, phase); }
@@ -209,9 +210,9 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
   }
 
   return {
-    /** What `ship`, come for `counts` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. `ship.guard` is what the drawing reads: made here, and written in place from then on (`fires`: when its next shot is due, null for none). */
+    /** What `ship`, come for `counts` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. `ship.guard` is what the drawing reads: made here, and written in place from then on (`fires`: when the shot is due that its light gathers for, null for none; `heavy`: that is one for the ground). */
     of(ship, far, i, from, counts) {
-      ship.guard = { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: -Infinity, stunned: false };
+      ship.guard = { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: -Infinity, heavy: false, stunned: false };
       return { skyguard: true, counts, age: 0, climbs: SKYGUARD.climb, far, i, phase: 'goes', t: 0, leg: 'lane', at: false, stuck: 0, looked: 0, on: 0, seen: 0, spot: { n: 0, step: 0, from: far, again: 0, far, x: 0, z: 0, ax: 0, az: 0, yaw: 0, sides: 0 }, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: SKYGUARD.front, comes: true, half: SKYGUARD.half, front: SKYGUARD.front, stern: SKYGUARD.stern } };
     },
     step(b, dt) {
@@ -230,13 +231,11 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
             if (b.t >= SKYGUARD.least - SKYGUARD.plants && (packOff(b, p.x, p.z) > SKYGUARD.off || sim.time - b.seen > BLIND)) to(b, 'lifts');
           } else if (b.t >= SKYGUARD.lifts) { to(b, 'goes'); b.leg = 'back'; }
         }
-        const most = SKYGUARD.nods * dt, by = wrap(b.yaw - g.aim.yaw), up = (b.phase === 'plants' || b.phase === 'stands' ? SKYGUARD.up : 0) - g.aim.pitch;
-        g.aim.yaw += Math.sign(by) * Math.min(Math.abs(by), most);
-        g.aim.pitch += Math.sign(up) * Math.min(Math.abs(up), most);
       }
       b.way = b.yaw;
       ship.flight.quaternion.setFromAxisAngle(UP, b.yaw);
       g.phase = b.phase; g.t = b.t;
+      if (b.climbs === 0) guns.step(b, dt); // (skygun.js: it alone writes `aim`, `fires`, `fired` and `heavy` from here on)
     },
     dies(b) { tells(b, 'dies'); },
     /** How it stands, for the record of an attack fought above as well; and one put back as it was left, `went` s ago, `stayed`: where it was. */
