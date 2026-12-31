@@ -1,5 +1,5 @@
 // The ways of the Bloom's diggers (src/sim/digger.js) on top of the ground, over many fights at four bases: through nothing that stands, and never at a stand on the way.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shipGap } from '../src/sim/boss.js';
 import { inWall } from '../src/gen/baseplan.js';
