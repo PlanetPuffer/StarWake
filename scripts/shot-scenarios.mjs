@@ -3607,7 +3607,7 @@ const BOMBARD_GUN_SHOTS = () => {
  * The rogues' cruiser flown by the sim round you where you hang still, alone with you: `n` pictures `every` seconds apart of what it does from when `till` (page code, `c` the sim's) first holds,
  * after `does` (page code; `shoot(name)` shoots a part of its plan off, `shoot()` breaks the ship). `eye`: from where, in its own frame as it then stood, the camera going along with it but never turning; null, from your seat with the HUD off.
  */
-const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, fov = 50, n = 8, every = 0.25 }) => [
+const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], fov = 50, n = 8, every = 0.25 }) => [
   { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // few rocks, and no freight
   { call: `(() => {
     const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, up = new V(0, 1, 0);
@@ -3630,8 +3630,8 @@ const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, fov = 50, n = 8, 
     const q = c.flight.quaternion.clone();
     window.__rc = { off: () => (c.gone.size ? 'off: ' + [...c.gone].join(', ') : 'whole'), on(seconds) { for (let k = Math.round(seconds * 60); k > 0; k--) step(); }, look() {
       if (!eye) return;
-      const cam = sw.gfx.camera, at = c.flight.position;
-      cam.position.set(...eye).applyQuaternion(q).add(at); cam.up.copy(up); cam.lookAt(at); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); sw.view.redraw();
+      const cam = sw.gfx.camera, at = new V(${on}).applyQuaternion(q).add(c.flight.position);
+      cam.position.set(...eye).applyQuaternion(q).add(c.flight.position); cam.up.copy(up); cam.lookAt(at); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); sw.view.redraw();
     } };
     ${does};
     return 'after ' + sim.time.toFixed(1) + ' s: ' + c.fly.state + ', ' + __rc.off();
@@ -3652,7 +3652,7 @@ const ROGUE_CRUISERS = {
   leaves: ['leaving at its last 15%, from your seat', { till: GLIDES, does: 'c.dmg.hull = 0.14 * c.dmg.hullMax', n: 12, every: 0.7 }],
   lamps: ['its lamps following you, then burning', { till: "c.arms.lines.some((l) => l.ship.of !== 'prow' && l.phase === 'hold')", eye: ROGUE_BESIDE, n: 8 }],
   'lamps-seat': ['its lamps on you, from your seat', { till: "c.arms.lines.some((l) => l.ship.of !== 'prow' && l.phase === 'hold')", n: 8 }],
-  nose: ['its point parting for the lightning, from close by', { till: 'c.arms.parts', eye: [-60, 30, -190], n: 12 }],
+  nose: ['its point parting for the lightning, from close by', { till: 'c.arms.parts', eye: [-110, 40, -190], on: [0, 0, -90], n: 12 }],
 };
 
 const HIVE_AROUND = (tag) => [

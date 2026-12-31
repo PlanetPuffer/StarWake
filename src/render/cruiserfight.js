@@ -35,8 +35,8 @@ const ROGUE = { burns: 6, surge: 0.8, aims: 2.5, turns: 0.3, idles: 0.62, kicks:
  * follows, holds and burns; how fast a bore goes dark (a second); how far a barrel jumps back at each blob of spit, of a whole shot's; how fast the sparks of its point come up.
  */
 const FIRES = Object.freeze({ aims: 10, turns: 2.6, follow: 0.45, hold: 0.8, burn: 1.25, cools: 3.5, spits: 0.25, sparks: 8 });
-/** The lamps' burning light, in their old navy's blue. */
-const LAMPLIGHT = Object.freeze({ aim: new THREE.Color(0.2, 0.62, 1.5), glow: new THREE.Color(0.25, 0.75, 1.9), core: new THREE.Color(1.5, 2.1, 2.7) });
+/** The lamps' burning light, in their old navy's blue: dim enough that its haze stays by the beam, which is no wider than its bore. It runs past you and your eye, so that end thins away. */
+const LAMPLIGHT = Object.freeze({ aim: new THREE.Color(0.2, 0.62, 1.5), glow: new THREE.Color(0.08, 0.34, 0.95), core: new THREE.Color(0.7, 1.05, 1.4), near: 60 });
 const LAMP_LINES = 8;            // of those drawn at once, two to each that burns
 
 const _at = new THREE.Vector3(), _to = new THREE.Vector3(), _way = new THREE.Vector3(), _s = new THREE.Vector3();
