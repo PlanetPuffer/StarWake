@@ -11,10 +11,12 @@ const ROOM = 900;                 // quads of it at once
 const HAZE = 9;                   // a ribbon's haze is so many times as wide as its thread (stormbrush.js)
 const SPANS = 48, SPAN = 13, FINE = 2, PIECES = SPANS * 2 ** FINE; // the bolt: so many straight ways at most, this long, each kinked into 4
 const FORKS = 5, TWIG = 8;
-const JAG = { bolt: 0.75, thread: 0.1, rough: 0.16 }; // how far off the straight line its ways end, of its bore; how rough each is
+const BLUE = [0.34, 0.6, 1.3];   // their haze: bluer than the fort's, which shines in a cloud
+const JAG = { bolt: 0.75, end: 0.4, thread: 0.1, rough: 0.16 }; // how far off the straight line its ways end, of its bore, and at its far end, by you; how rough each is
 const NOSE = noseAt(1); // where the bolt leaves her, her point all the way out
 NOSE.z -= drawnIn(1);
-const BOLT = { wide: BORE / HAZE, light: 1.5, look: { kind: AT_YOU, most: 3.4 } }, THREAD = { wide: 0.05, beads: 5, look: { kind: AT_YOU, most: 1.3 } }, FORK = { wide: 0.2, look: { wide1: 0.05, most: 1.8 } };
+// (the thread past its mark, by which your eye is: so much of its light, come down to over so far)
+const BOLT = { wide: BORE / HAZE, light: 1.5, look: { kind: AT_YOU, most: 3.4 } }, THREAD = { wide: 0.05, beads: 5, look: { kind: AT_YOU, most: 1.8 }, past: 0.22, fades: 30 }, FORK = { wide: 0.2, look: { wide1: 0.05, most: 1.8 } };
 const JAWS = { wide: 0.13, look: { most: 2.2 } }, HULL = { wide: 0.035, look: { most: 1.8 } };
 const EASE = 0.14;                // with flashes reduced it takes this long to come up, and is dimmer
 const ARCS = 6, ARC = 8;          // between her prongs, in so many pieces
@@ -48,26 +50,35 @@ function placesOn(mesh, radius) {
 
 /** Under `root`. `poseOf(ship)`: how a ship is drawn, its mesh; `calm()`: whether flashes are to be reduced, for someone who asked for less motion. */
 export function createRogueLight(root, { poseOf, calm = () => lessMotion?.matches === true }) {
-  const brush = createStormBrush(root, 'rogue lightning', ROOM), line = new Float32Array((PIECES + 1 + TWIG + 1) * 3), arc = new Float32Array((ARC + 1) * 3);
+  const brush = createStormBrush(root, 'rogue lightning', ROOM, BLUE), line = new Float32Array((PIECES + 1 + TWIG + 1) * 3), arc = new Float32Array((ARC + 1) * 3);
   const hulls = new WeakMap();
-  let struck = null, serial = 0, bright = 0, tail = 0; // the bolt last begun and its number; how bright what is laid is, and whether it fades out at its end
+  let struck = null, serial = 0, bright = 0, tail = 0, mark = 0, long = 0; // the bolt last begun and its number; how bright what is laid is, whether it fades out at its end; of the thread, how far off its mark is and how long it is
 
   /** How bright the line laid is `u` of the way along it; and a fork off it. */
   const along = (u) => bright * (tail ? Math.min(1, (1 - u) * tail) : 1), dying = (u) => 0.7 * bright * (1 - u);
 
-  /** The way from `_from` to `_to` into `line`, its ways' ends off it by up to `jag`: how many pieces. */
-  function lay(jag, seed) {
-    const long = _way.copy(_to).sub(_from).length(), n = THREE.MathUtils.clamp(Math.ceil(long / SPAN), 2, SPANS), step = 2 ** FINE;
+  const feeling = (u) => bright * THREE.MathUtils.clamp(1 - (u * long - mark) / THREAD.fades, THREAD.past, 1);
+
+  /** The way from `_from` to `_to` into `line`, its ways' ends off it by up to `jag`, `end` at its far end: how many pieces. */
+  function lay(jag, seed, end = jag) {
+    long = _way.copy(_to).sub(_from).length();
+    const n = THREE.MathUtils.clamp(Math.ceil(long / SPAN), 2, SPANS), step = 2 ** FINE;
     _way.divideScalar(long || 1);
     _x.set(_way.y, -_way.x, 0);
     if (_x.lengthSq() < 1e-6) _x.set(1, 0, 0);
     _y.crossVectors(_way, _x.normalize());
     for (let i = 0; i <= n; i++) {
-      const round = rnd(seed, i) * 2 * Math.PI, off = i === 0 || i === n ? 0 : jag * (0.4 + 0.6 * rnd(seed, i + 100));
+      const round = rnd(seed, i) * 2 * Math.PI, off = i === 0 || i === n ? 0 : (jag + ((end - jag) * i) / n) * (0.4 + 0.6 * rnd(seed, i + 100));
       _p.copy(_from).addScaledVector(_way, (long * i) / n).addScaledVector(_x, off * Math.cos(round)).addScaledVector(_y, off * Math.sin(round)).toArray(line, i * step * 3);
     }
     for (let i = 0; i < n; i++) kink(line, i * step, step, JAG.rough * Math.min(1, jag / BORE), seed);
     return n * step;
+  }
+
+  /** Where whoever `c` aims `shot` at is drawn. */
+  function aimed(c, shot) {
+    for (let i = 0; i < c.arms.now.length; i++) if (c.arms.now[i].lines.includes(shot)) return poseOf(c.arms.now[i].mark).position;
+    return shot.to;
   }
 
   /** The end of `shot`'s bolt, into `_to`: in the last of those it struck, or as far as it goes. */
@@ -84,36 +95,36 @@ export function createRogueLight(root, { poseOf, calm = () => lessMotion?.matche
   }
 
   /** `shot` out of the nose of `ship` as it is drawn: its thread while it warns, then the bolt. */
-  function lightning(shot, { object, state }, sim) {
+  function lightning(shot, { c, ship: { object, state } }, sim) {
     const soft = calm(), { spec } = shot, { time } = sim;
     _from.copy(NOSE).setZ(NOSE.z + drawnIn(state.act)).multiplyScalar(UNIT).applyQuaternion(object.quaternion).add(object.position);
     if (shot.phase !== 'burn') {
       const held = shot.phase === 'hold' ? 1 - shot.t / spec.hold : 0, come = shot.phase === 'hold' ? 1 : Math.min(1, 3 * (1 - shot.t / spec.follow));
       _to.copy(shot.to);
       const n = lay(BORE * JAG.thread, 7 + Math.floor(time * (soft ? CALM : BEATS.thread)));
-      bright = come * (0.2 + 0.7 * held);
-      tail = 0;
-      brush.ribbon(line, 0, n, THREAD.wide, along, THREAD.look);
+      bright = come * (0.4 + 0.6 * held);
+      mark = aimed(c, shot).distanceTo(_from);
+      brush.ribbon(line, 0, n, THREAD.wide, feeling, THREAD.look);
       for (let k = 0; k < THREAD.beads; k++) { // sparks that run out along it, the way the bolt will
         const u = (time * (0.7 + 0.6 * held) + k / THREAD.beads) % 1, at = Math.min(n - 1, Math.floor(u * n));
         _a.fromArray(line, at * 3).lerp(_b.fromArray(line, at * 3 + 3), u * n - at);
-        brush.glow(_a, BORE * (0.5 + 0.4 * held), come * (0.5 + 0.6 * held) * Math.min(1, u * 8, (1 - u) * 8));
+        brush.glow(_a, BORE * (0.5 + 0.4 * held), 1.1 * feeling(u) * Math.min(1, u * 8, (1 - u) * 8));
       }
       return;
     }
     if (struck !== shot) { struck = shot; serial++; }
     const left = Math.max(0, shot.t / FLASH), seed = serial * 31, met = endOf(shot, sim);
-    bright = BOLT.light * left ** 0.7 * (soft ? 0.5 * Math.min(1, (FLASH - shot.t) / EASE) : 1);
+    bright = BOLT.light * left ** 0.5 * (soft ? 0.5 * Math.min(1, (FLASH - shot.t) / EASE) : 1);
     tail = met ? 0 : 5;
-    const n = lay(BORE * JAG.bolt, seed), far = _from.distanceTo(_to);
+    const n = lay(BORE * JAG.bolt, seed, BORE * JAG.end), far = _from.distanceTo(_to);
     brush.ribbon(line, 0, n, BOLT.wide, along, BOLT.look);
     for (let f = 0; f < FORKS; f++) {
       const at = Math.floor(n * (0.12 + (0.8 * (f + rnd(seed, 300 + f))) / FORKS));
       fork(line, at, PIECES + 1, TWIG, Math.min(0.1 * far, BORE * (2 + 2 * rnd(seed, 310 + f))), seed + f * 5);
       brush.ribbon(line, PIECES + 1, TWIG, FORK.wide, dying, FORK.look);
     }
-    brush.glow(_from, BORE, 1.6 * bright);
-    if (met) brush.glow(_to, BORE, 1.2 * bright);
+    brush.glow(_from, BORE, 0.7 * bright);
+    if (met) brush.glow(_to, BORE, 0.7 * bright);
   }
 
   /** The arcs between the prongs of `ship`'s point, behind their ends: from somewhere along one to the next, or across to the other side. */
@@ -159,10 +170,11 @@ export function createRogueLight(root, { poseOf, calm = () => lessMotion?.matche
     /** Lay what there is of it now: `ships`, the cruisers drawn, by id, each `{ c, ship }`. */
     sync(sim, ships) {
       brush.begin();
-      for (const { c, ship } of ships.values()) {
+      for (const drawn of ships.values()) {
+        const { c, ship } = drawn;
         if (!c.rogue || !c.alive) continue;
         jaws(ship, sim.time);
-        for (let i = 0; i < c.arms.lines.length; i++) if (c.arms.lines[i].spec.storm) lightning(c.arms.lines[i], ship, sim);
+        for (let i = 0; i < c.arms.lines.length; i++) if (c.arms.lines[i].spec.storm) lightning(c.arms.lines[i], drawn, sim);
       }
       for (let i = 0; i < sim.shocks.length; i++) shocked(sim.shocks[i], sim.time);
       brush.end(sim.time);

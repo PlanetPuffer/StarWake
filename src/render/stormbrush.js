@@ -3,7 +3,8 @@
 // throws lightning of its kind draws with it: the fort itself (stormlight.js, stormwalls.js), the rogues' cruiser (roguecruiserlight.js).
 import * as THREE from 'three';
 
-const HAZE = [0.62, 0.76, 1], GAS = [0.55, 0.68, 0.9], LAID = [0.16, 0.42, 1.25];
+const HAZE = [0.62, 0.76, 1]; // of its lightning, unless it is given another
+const GAS = [0.55, 0.68, 0.9], LAID = [0.16, 0.42, 1.25];
 const THIN = 0.12;     // gas and glows are this faint right before the eye
 const RIBBON = 0, GLOW = 1, PUFF = 2;
 export const AT_YOU = 0.25, JET = 3, WAY_LAID = 3.5; // (a ribbon that comes straight at you, so dimmed less where it is seen end on; a jet; a jet, but bluer: a way through the cloud, that is not to be taken for the lightning)
@@ -39,7 +40,7 @@ void main() {
 }`;
 const vec = (c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`;
 const fragmentShader = /* glsl */`
-varying vec4 vShape; uniform float uTime;
+varying vec4 vShape; uniform float uTime; uniform vec3 uHaze;
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
@@ -54,8 +55,8 @@ void main() {
   float r = vShape.z < 0.5 ? abs(vShape.x) : length(vShape.xy);
   if (r > 1.0) discard;
   float fall = 1.0 - r;
-  if (vShape.z < 0.5) gl_FragColor = vec4((vec3(1.2) * (1.0 - smoothstep(0.05, 0.12, r)) + ${vec(HAZE)} * (0.07 * pow(max(fall, 0.0), 3.0) + 0.32 * pow(max(fall, 0.0), 9.0))) * light, 1.0); // a thread a ninth of it, its haze the rest
-  else if (vShape.z < 1.5) gl_FragColor = vec4(${vec(HAZE)} * (0.16 * pow(max(fall, 0.0), 2.2) + 0.7 * pow(max(fall, 0.0), 9.0)) * light, 1.0);
+  if (vShape.z < 0.5) gl_FragColor = vec4((vec3(1.2) * (1.0 - smoothstep(0.05, 0.12, r)) + uHaze * (0.07 * pow(max(fall, 0.0), 3.0) + 0.32 * pow(max(fall, 0.0), 9.0))) * light, 1.0); // a thread a ninth of it, its haze the rest
+  else if (vShape.z < 1.5) gl_FragColor = vec4(uHaze * (0.16 * pow(max(fall, 0.0), 2.2) + 0.7 * pow(max(fall, 0.0), 9.0)) * light, 1.0);
   else {
     float s = fract(vShape.z) * 370.0, c = n(vShape.xy * 1.6 + s) * 0.65 + n(vShape.xy * 4.2 - s + uTime * 0.4) * 0.35;
     gl_FragColor = vec4(${vec(GAS)} * pow(max(fall, 0.0), 1.3) * smoothstep(0.22, 0.85, c + 0.25 * fall) * light, 1.0);
@@ -103,8 +104,8 @@ export function fork(out, from, at, n, long, seed) {
   kink(out, at, n, 0.17, seed);
 }
 
-/** Up to `room` quads of it under `scene`, in a mesh called `name`; nothing is made before the first is laid for (see begin). */
-export function createStormBrush(scene, name, room) {
+/** Up to `room` quads of it under `scene`, in a mesh called `name`, their haze of the colour `haze`; nothing is made before the first is laid for (see begin). */
+export function createStormBrush(scene, name, room, haze = HAZE) {
   let mesh = null, quads = 0;
   const at = { pos: null, along: null, shape: null, size: null }, laid = [], wire = new Float32Array(9 * 3);
 
@@ -118,7 +119,7 @@ export function createStormBrush(scene, name, room) {
       laid.push({ a: attribute, range: { start: 0, count: 0 } });
     }
     geometry.setIndex(new THREE.BufferAttribute(index, 1));
-    mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uTime: { value: 0 }, uPixel: { value: 0.001 }, uFine: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uHaze: { value: new THREE.Vector3(...haze) }, uTime: { value: 0 }, uPixel: { value: 0.001 }, uFine: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     mesh.name = name;
     mesh.frustumCulled = false; // laid anew each frame
     mesh.renderOrder = 5;
