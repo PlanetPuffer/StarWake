@@ -103,8 +103,8 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
   /** Whether a ring that stands at (x, z) keeps off all that stands but `on`. */
   function offAll(on, x, z, room) {
     _c.set(x, high(x, z) + R, z);
-    for (const s of sim.standing) if (s !== on && s.alive && shipGap(s, _c, 1) < room) return false;
-    for (const { e, kind } of ground.marks) if (kind === 'gun' && e !== on && e.alive && shipGap(e, _c, 1) < room) return false;
+    for (const s of sim.standing) if (s !== on && s.alive && shipGap(s, _c, 1, room) < room) return false;
+    for (const { e, kind } of ground.marks) if (kind === 'gun' && e !== on && e.alive && shipGap(e, _c, 1, room) < room) return false;
     return true;
   }
   /** Where it would drill `on`, come at along (dx, dz) from open ground there: `{ x, z, dx, dz, back }`, its middle with its rim at the face, and how far back it starts straight for it; null: there is no way. */
