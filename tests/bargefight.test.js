@@ -121,11 +121,11 @@ test('her scrap comes after a second of heat, at one off her bow: near it hurts 
 });
 
 test('her scrap meets one who circles her: she turns her bow round to them, and fires for where they will be; far off her bow she holds it', () => {
-  for (const [ring, speed, way] of [[500, 140, 1], [700, 100, -1]]) {
+  for (const [ring, speed, way] of [[71.4 * UNIT, 20 * UNIT, 1], [100 * UNIT, 14.3 * UNIT, -1]]) { // (circles as big beside her whatever her size)
     const m = meet(V(0, 0, -ring)), { boss } = m, f = m.sim.player.flight, met = new Set(), fired = [], wide = [];
     m.sim.invincible = true;
     boss.ai.scrap.wait = SCRAP.first;
-    boss.ai.turnIn.wait = TURNS_IN.first + 1; // (how many she gets off at one so near and so fast hangs on where they are as she begins: 1 to 3, over twelve starts)
+    boss.ai.turnIn.wait = TURNS_IN.first;
     let a = 0;
     on(m, 120, () => {
       const { blasts } = boss.ai.scrap, bow = boss.flight.quaternion, middle = V(0, -4.6, -51).multiplyScalar(UNIT).applyQuaternion(bow).add(boss.flight.position);
@@ -144,9 +144,9 @@ test('her scrap meets one who circles her: she turns her bow round to them, and 
       f.quaternion.setFromUnitVectors(V(0, 0, -1), f.velocity.clone().normalize());
     });
     const blasts = m.events.filter((e) => e.what === 'scrap').length;
-    assert.ok(blasts >= 3, `${ring} off: ${blasts} blasts in two minutes`);
-    assert.ok(wide.toSorted((a, b) => a - b)[wide.length >> 1] < 6, `${ring} off: ${wide.map((w) => w.toFixed(1))} degrees off her bow`);
-    assert.ok(met.size >= blasts, `${ring} off: ${met.size} plates met them in ${blasts} blasts`);
+    assert.ok(blasts >= 3, `${Math.round(ring)} off: ${blasts} blasts in two minutes`);
+    assert.ok(wide.toSorted((a, b) => a - b)[wide.length >> 1] < 6, `${Math.round(ring)} off: ${wide.map((w) => w.toFixed(1))} degrees off her bow`);
+    assert.ok(met.size >= blasts, `${Math.round(ring)} off: ${met.size} plates met them in ${blasts} blasts`);
   }
   const late = meet(V(300, 0, -600));
   Object.assign(late.boss.ai.turnIn, { left: 0.2, blasts: 0 });
