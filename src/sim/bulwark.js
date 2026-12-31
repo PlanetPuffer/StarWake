@@ -56,8 +56,8 @@ export function wayOf(a, b, up, k, out) {
 }
 
 /** The bulwarks of `packs` (packs.js, which steps them in turn); `darts`: `hits(ship, on, harm, way)`, what one of its missiles, come `way`, does to what it was for, and `bars(ship, from, to, harm)`, whether a dome or a wall of light stops it on its way
- * (then `to` is where); `lane(lane, far, i)`: the place so far along it; `whole(pack)`: the section in its way, if that stands. */
-export function createBulwarks({ sim, emit, darts }, { ground, lane: along, whole }) {
+ * (then `to` is where); `lane(lane, far, i)`: the place so far along it; `laidOf(pack)`: how far along that its pack is; `whole(pack)`: the section in its way, if that stands. */
+export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laidOf, whole }) {
   const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage);
   let lit = 0;
 
@@ -105,7 +105,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, whol
     const tower = towerOf();
     let i = breach;
     if (tower) while (i < points.length - 1 && hypot2(middleOf(tower, tower.flight.position, points[i], _a).x - points[i].x, _a.z - points[i].z) > VOLLEY.off) i++;
-    return (pack.stop = tower ? went[i] : pack.end);
+    return (pack.stop = tower ? went[i] : went.at(-1));
   }
   /** The body of `b` where it stands or, once its pack is through the wall, is going to for good: before the tower. */
   function standOf(b) {
@@ -229,7 +229,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, whol
     }
     const { lane } = pack, end = endOf(pack);
     const waits = pack.bells.some((o) => o !== b && o.ship.alive) && !pack.there && !(wall && pack.far > lane.went[lane.breach] - pack.halt - 1); // (at the wall it goes on by itself)
-    if (b.settles === 0) b.far = Math.max(b.far, Math.min(end, b.far + (b.short < TRAILS ? BULWARK.speed * dt : 0), waits ? pack.far + BULWARK.ahead : Infinity));
+    if (b.settles === 0) b.far = Math.max(b.far, Math.min(end, b.far + (b.short < TRAILS ? BULWARK.speed * dt : 0), waits ? laidOf(pack) + BULWARK.ahead : Infinity));
     const at = along(lane, b.far, b.i), { x, z } = at;
     b.i = at.i;
     b.short = goes(b, x, z, dt);

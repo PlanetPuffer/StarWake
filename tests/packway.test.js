@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openAt } from '../src/sim/basevehicles.js';
 import { BULWARK } from '../src/sim/bulwark.js';
-import { createWays, noWay } from '../src/sim/packway.js';
+import { BELL, aheadOf } from '../src/sim/packs.js';
+import { createWays, noWay, onto } from '../src/sim/packway.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, offBulwark } from './basefightkit.js';
@@ -115,6 +116,45 @@ test('one left outside the wall, off round it, comes in by the gap after his pac
       return came !== null || (put && sim.time > put.at + 40);
     });
     assert.ok(put && came !== null && came < 30, `seed ${seed}: ${came} s, ${JSON.stringify(r)}`);
+  }
+});
+
+/** The place so far along `way`. */
+function placeAt({ points, went }, far) {
+  const i = Math.max(0, went.findIndex((w) => w >= far) - 1), k = (far - went[i]) / (went[i + 1] - went[i] || 1), a = points[i], b = points[i + 1];
+  return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+}
+const lengths = (points) => points.reduce((all, p, i) => [...all, i ? all[i - 1] + Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z) : 0], []);
+test('a way led round something is as long as it is, whether that is farther than it was or nearer, and still says how far along the lane it is', () => {
+  for (const [longer, far, body, corners] of [
+    [true, 20, { x: 420, z: 0 }, [[420, -60], [420, 60]]],
+    [false, 60, { x: 470, z: 0 }, [[420, -60], [420, -30], [470, -30], [470, 30], [420, 30], [420, 60]]],
+  ]) {
+    const points = corners.map(([x, z]) => ({ x, z })), went = lengths(points), lane = { points, went, laid: went }, pack = { gap: { x: 0, z: 0 } };
+    const way = createWays({ garage: false, solid: [], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }).skirts(pack, lane, far, 0, (d) => placeAt(lane, d), [{ body: { ...body, fx: 0, fz: -1, nose: BULWARK.nose } }]);
+    const real = lengths(way.points), end = way.went.at(-1);
+    assert.equal(end > went.at(-1) + 1, longer, `${end} long, it was ${went.at(-1)}`);
+    if (!longer) assert.ok(end < went.at(-1) - 1, `${end} long, it was ${went.at(-1)}`);
+    way.went.forEach((w, i) => assert.ok(Math.abs(w - real[i]) < 1e-6 && (i === 0 || way.laid[i] >= way.laid[i - 1]), `corner ${i}: ${w} along, really ${real[i]}, ${way.laid[i]} along the lane`));
+    assert.deepEqual([way.laid[0], way.laid.at(-1), way.points[0], way.points.at(-1)], [0, went.at(-1), points[0], points.at(-1)]);
+    assert.ok(Math.abs(onto(way.went, way.laid, far) - far) < 1e-6 && Math.abs(onto(way.laid, way.went, went.at(-1)) - end) < 1e-6);
+  }
+});
+
+test('when a pack\'s way is led round something, no place in it is anywhere else for it: each only goes on, no faster than a soldier', () => {
+  for (const seed of [27, 9, 29, 13, 1]) {
+    const were = new Map(), ways = new Map();
+    let led = 0;
+    flown({ seed, sector: 9 }, 200, (sim, bells) => {
+      for (const pack of sim.baseFight.packs) { if (ways.has(pack) && ways.get(pack) !== pack.way) led++; ways.set(pack, pack.way); }
+      for (const b of bells) {
+        if (b.bulwark || !b.ship.alive || b.climbs > 0) continue;
+        const { pack } = b, at = placeAt(pack.way, Math.min(pack.end, Math.max(0, pack.far + aheadOf(pack, b)))), was = were.get(b);
+        if (was) assert.ok(Math.hypot(at.x - was.x, at.z - was.z) < BELL.speed * DT + 1e-6, `seed ${seed}, at ${sim.time.toFixed(1)} s, soldier ${b.ship.id}: ${Math.hypot(at.x - was.x, at.z - was.z)} units in a step`);
+        were.set(b, at);
+      }
+    });
+    assert.ok(led > 0, `seed ${seed}: a way is led round something`);
   }
 });
 

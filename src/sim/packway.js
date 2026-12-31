@@ -25,6 +25,14 @@ export const clearAt = (x, z) => (offWall(x, z) < CLEAR.from ? CLEAR.wall : CLEA
 /** A way that has not been needed yet: its corners `x`, `z`, from the `i`th on still to come, `rest` from each to the last, `near` how near a body it comes on the way to each, and after the last; `room`: that, where it goes now; `ends`: it goes all the way; `body`: there was a body about when it was found. */
 export const noWay = () => ({ x: [], z: [], rest: [], near: [], i: 0, room: CLEAR.open, ends: true, at: 0, again: 0, body: false, seeks: false });
 
+/** `far` along a pack's way as counted in `to`, where its corners lie at `from`: `went` and `laid`, either way round (createWays `skirts`). */
+export function onto(from, to, far) {
+  if (from === to) return far;
+  let i = 0;
+  while (i < from.length - 2 && from[i + 1] < far) i++;
+  return to[i] + ((to[i + 1] - to[i]) * (far - from[i])) / (from[i + 1] - from[i] || 1);
+}
+
 // The ground's squares, looked at once each: 1 known, 2 clear of all that may ever stand there, 4 of the wall, 8 far enough off it to keep wide of a body.
 const grounds = new Map();
 const cost = new Float32Array(ACROSS * ACROSS), room = new Float32Array(ACROSS * ACROSS), from = new Int32Array(ACROSS * ACROSS), seen = new Uint32Array(ACROSS * ACROSS), done = new Uint32Array(ACROSS * ACROSS);
@@ -243,23 +251,31 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
 
   return {
     offOne, beside, wants, across,
-    /** A pack's way `lane` (`points`, and how far along it each lies, `went`) from `far` along it on, `at(far)` the place there: where one of the bodies `stands` lies across it within AHEAD, the same way led round that, or null. `went` stays as it was for all but the corners between, so that whatever is counted along it still is. */
-    skirts(pack, { points, went }, far, at, stands) {
+    /**
+     * A pack's way (`points`; `went`, how far along it each lies; `laid`, how far along its lane that is), `at(far)` the place so far along it: where one of the bodies `stands` lies across it within AHEAD of the pack's
+     * foremost place, `front` ahead of `far`, the same way led round that, as long as that is, or null. It is left no nearer than that place: so none of the pack's is anywhere else for it.
+     */
+    skirts(pack, { points, went, laid }, far, front, at, stands) {
       const end = went.at(-1);
-      let on = far, off = 0;
+      const from = far + front;
+      let on = from, off = 0;
       bodies = stands;
       const gap = () => { const p = at(on); return offAll(p.x, p.z); };
-      while (on < end && on < far + AHEAD && gap() >= CROSSES) on += LOOKS;
-      if (on >= end || on >= far + AHEAD) { bodies = solid; return null; }
+      while (on < end && on < from + AHEAD && gap() >= CROSSES) on += LOOKS;
+      if (on >= end || on >= from + AHEAD) { bodies = solid; return null; }
       while (on < end && gap() < CLEAR.open) on = Math.min(end, on + LOOKS);
-      const { x: ax, z: az } = at(far), { x: bx, z: bz } = at(on), a = { x: ax, z: az }, b = { x: bx, z: bz };
+      const { x: ax, z: az } = at(from), { x: bx, z: bz } = at(on), a = { x: ax, z: az }, b = { x: bx, z: bz };
       find(pack, _way, a, b);
       bodies = solid;
       if (!_way.ends) return null;
       const round = [a, ..._way.x.map((x, i) => ({ x, z: _way.z[i] })), b], runs = [0];
       for (let i = 1; i < round.length; i++) runs.push((off += hypot2(round[i].x - round[i - 1].x, round[i].z - round[i - 1].z)));
-      const first = went.findIndex((w) => w >= far), then = went.findIndex((w) => w > on);
-      return { points: [...points.slice(0, first), ...round, ...(then < 0 ? [] : points.slice(then))], went: [...went.slice(0, first), ...runs.map((r) => far + ((on - far) * r) / (off || 1)), ...(then < 0 ? [] : went.slice(then))] };
+      const first = went.findIndex((w) => w >= from), next = went.findIndex((w) => w > on), then = next < 0 ? went.length : next, la = onto(went, laid, from), lb = onto(went, laid, on);
+      return {
+        points: [...points.slice(0, first), ...round, ...points.slice(then)],
+        went: [...went.slice(0, first), ...runs.map((r) => from + r), ...went.slice(then).map((w) => w - on + from + off)],
+        laid: [...laid.slice(0, first), ...runs.map((r) => la + ((lb - la) * r) / (off || 1)), ...laid.slice(then)],
+      };
     },
     /** Another step: where each body lies, one that comes out of its pod where it comes down, how far on one that walks is taken to be, and how fast it turns (`turn`, radians a second, from x to z). */
     step(dt) {
