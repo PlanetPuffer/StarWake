@@ -12,3 +12,6 @@
   in the roster. Enough of them break it.
 - A pod from one of the great ship's seats takes about 23 seconds to reach you, above or below, when the attack is fought in
   both places; on the ground alone it takes 12. Crossing does not spare your satellite from the Crescent's charge.
+- Over a base whose satellite is at level IV the Bloom keeps one of its first pods back in the dark: it comes in with the first wave the
+  great ship lets go. With nobody flying, such a base no longer wins every assault.
+- In an attack fought above and below at once, the Crescent goes for your satellite by one rule, whichever place you are in.

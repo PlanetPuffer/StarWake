@@ -501,7 +501,10 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 "With a breath": 4 to 7 s from a raider shot down till the next, tried and taken out again, as a gun alone won as often without it. At `SHIP_ON_POD` 0.7 the base alone won 11 and 16 assaults, 6 and 7 sieges; 0.8 is a step up from the 0.78 flown.
 
 **Open**
-- **A satellite at IV wins every assault** since its charge costs the Crescent its pods' time (96 of 96 at 8 and 12; 85 before; the limit is 80 to 88).
+- **A satellite at IV still wins a little more than was asked** (seeds 101 to 148 at 8 and 12, nobody flying; sector 8 at III as it was: 47 of 48 assaults). No one part of it does it: at sector 8 its assaults stay at 45 to 48 of 48 without
+  its great gun, its guns and missiles, its berths or its warning, and fall to 40 only without all of them. Of an assault's 12 pods the 4 sent ahead all died to ships already up, and 7 have to land. So with ships up as it begins (IV) the Bloom
+  now keeps one of its first pods back, and it comes in with the first wave the Crescent lets go (`KEEPS`, `basespace.js`; in an attack in space only, not yet in one fought above and below at once). Two kept back: 77 of 96 assaults and 74 sieges,
+  assaults well under III; one: 91 and 83. Tried without use: its pods going one on another while the satellite is seared (47 of 48), or once the great gun has hit it (48 of 48).
 - **Pulse and no missile at 8** wins two in three, on the limit: 63 of 96. Weaker pods do not help it: 64 of 96 with `POD_UP` 0.22, 61 with 0.21, the ships' share scaled with it.
 - **The final table**: 48 fresh seeds from 101 of the committed numbers, with every level of the satellite.
 - **Above and below at once, staying above, the full base alone loses every assault** (0 of 36 at 8 and 12; a navy 3 of 4). It was so before this part, and has not been flown with these numbers, which hold there too (all but `BLOOM_UP`).

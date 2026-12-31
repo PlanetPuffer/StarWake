@@ -67,6 +67,8 @@ export const SHIP_ON_RAIDER = 3.9;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here; its small guns `rests` times as slow as one's that comes for you, raiders being about it; and how many shots fell the tower. */
 export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, rests: 3, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.72, siege: 1.13 }) });
 const BEACON_AT = 0.5;
+/** With a satellite whose warning has your ships up as an attack begins (IV) the Bloom sends so many of its first pods later: each waits in the dark and comes in with a wave the Crescent lets go, one with each. Sent ahead, none of them came through. */
+const KEEPS = 1;
 const NAVY_NAMES = Object.freeze(['DROPSHIP', 'VEHICLE']), POD_NAMES = Object.freeze(['POD', 'SOLDIER']); // as the HUD counts what the Bloom sends (basepods.js)
 const _at = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
 
@@ -261,15 +263,21 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   // ---------- who comes when ----------
   let dark = 0; // the pods that have set out from the dark
   const ofDark = sent ? list.reduce((n, lots, w) => n + (sent.ship.includes(w) ? 0 : lots.length), 0) : 0;
+  /** The first pods it keeps back (KEEPS): how many it does, how many still wait, and the wave the last of them came with. */
+  const keeps = withShip && !both && sat?.as.alert.sets === 0 && sat.as.alert.takes === 0 ? Math.min(KEEPS, sent.ship.length) : 0;
+  let kept = 0, keptFor = null;
   /** A pod of wave `w` is due: from the dark, those of the first wave on their way as you come if the ship is to come too; or off the ship. */
   function sendPod(w) {
     if (both) { if (!sent.ship.includes(w) || cruiserLeft()) pods.calls(w, sent.ship.includes(w)); return; }
-    if (sent.ship.includes(w)) { if (cruiserLeft()) pods.owes(); return; }
+    const offShip = sent.ship.includes(w);
+    if (offShip && cruiserLeft()) pods.owes();
+    if (offShip && (kept === 0 || w === keptFor)) return;
+    if (offShip) { kept--; keptFor = w; } else if (w === 0 && kept < keeps) return void kept++;
     pods.send(w, withShip && w === 0);
     dark++;
   }
   /** Whether any pod is to come in wave `w`: of its ship's, while that is there or to come, with one that is owed to no wave. */
-  const podsIn = (w) => !sent.ship.includes(w) || (cruiserLeft() && (both ? seatsFree(both, cruiser ? pods.free : undefined) > 0 : cruiserDue() || pods.left > pods.owed));
+  const podsIn = (w) => !sent.ship.includes(w) || kept > 0 || (cruiserLeft() && (both ? seatsFree(both, cruiser ? pods.free : undefined) > 0 : cruiserDue() || pods.left > pods.owed));
   const waves = createWaves(list, both ? { ...(sent ? podWavesAt : wavesAt)(size), from: both.waves } : { first: withShip ? 0 : FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
     send: pods ? (_lot, w) => sendPod(w) : send, told(w) { if (!pods || podsIn(w)) emit({ type: 'waveNext', n: w + 1, from: null, ...(pods && { pods: true }) }); },
   });
@@ -429,7 +437,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
         noteBroken();
         shipStays(dt);
       }
-      waves.step(dt, both ? BY_CLOCK : pods ? up() + pods.owed : up(), () => true);
+      waves.step(dt, both ? BY_CLOCK : pods ? up() + pods.owed + kept : up(), () => true);
       const more = forceLeft();
       if (both && !more && up() === 0) last += dt;
       if (!more && up() === 0 && ((fliers.length === 0 && !both?.raiders.length && !wokenLeft()) || last >= LAST)) {

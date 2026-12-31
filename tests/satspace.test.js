@@ -432,3 +432,17 @@ test('its figures: what a shot takes is a third of the hull and shield of II, II
   assert.ok(SAT_LEVELS.every((l, i) => i === 0 || (l.repair <= SAT_LEVELS[i - 1].repair && l.bay <= SAT_LEVELS[i - 1].bay && l.alert.takes <= SAT_LEVELS[i - 1].alert.takes)));
   assert.equal(onDuty(withSat(4)).length, onDuty(BASES.full).length);
 });
+
+test('with your ships up as they come (IV) the Bloom keeps one of its first pods back, and it comes in with the first wave its great ship lets go', () => {
+  const dark = (level) => {
+    const f = fly({ by: 'bloom', size: 'assault', base: withSat(level) }), whole = f.fight.dropsLeft(), sent = new Map();
+    let t = 0;
+    on(f, 170, { until: () => sent.size === 4, each: () => { t += DT; for (const k of f.fight.landings) if (k.seat === undefined && !sent.has(k)) sent.set(k, t); } });
+    return { at: [...sent.values()], whole };
+  };
+  const three = dark(3), four = dark(4);
+  assert.ok(three.at.length === 4 && three.at.every((t) => t < 10), `III: ${three.at}`);
+  assert.equal(four.whole, three.whole, 'as many pods in all, and all of them counted from the start');
+  assert.equal(four.at.length, 4, `none is lost: ${four.at}`);
+  assert.ok(four.at.filter((t) => t < 10).length === 3 && four.at[3] > 50, `IV: ${four.at}`);
+});
