@@ -6067,7 +6067,7 @@ export const SCENARIOS = {
           ...till('!sat.whole && (sw.fell ??= s.time) < s.time - 0.9', 'broken', 'Broken by the fourth', [-300, 90, -430], [0, -30, 0]),
         ] : []),
         ...(parts.includes('sear') ? [...start(4), ...till('f.cruiser?.charge.phase === \'run\' && f.cruiser.charge.sat && f.cruiser.charge.t > 3', 'charge', 'The Crescent, on its way at it (BY=bloom)', [-420, 200, -160], [0, 0, -300]),
-          ...till('sat.seared > 0 && sat.seared < 86', 'seared', 'Seared: its lights and guns out', [260, 90, 330], [0, -20, 0]), ...till('sat.seared < 84', 'seared-seat', 'From your seat')] : []),
+          ...till('sat.seared > 0 && sat.seared < 57', 'seared', 'Seared: its lights and guns out', [260, 90, 330], [0, -20, 0]), ...till('sat.seared < 56', 'seared-seat', 'From your seat')] : []),
         ...(parts.includes('seat') ? [...start(4), ...till('s.time > 1.2', 'seat', 'From your seat, as you come out'), ...till("f.cruiser?.volley && s.time > 80", 'seat-aims', 'Their cruiser takes aim at it')] : []),
       ];
     },

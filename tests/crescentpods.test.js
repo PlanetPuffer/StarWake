@@ -89,9 +89,9 @@ test('each that gets down takes an eighth of the tower and every second one brea
   const siege = attack({ seed: 2, size: 'siege' });
   go(siege, (g) => g.landings.some((k) => k.phase === 'past'), { most: 90 });
   assert.ok(Math.abs(siege.baseFight.towerShare() - 11 / 12) < 1e-9);
-  const early = attack({ seed: 2, sector: 5 }); // half as many in each: it stands eleven
+  const early = attack({ seed: 2, sector: 5 }); // with half as many in each it stands no more
   go(early, (g) => g.over, { most: 230 });
-  assert.deepEqual([early.baseFight.over, early.baseFight.landings.filter((k) => k.phase === 'past').length], ['fell', 11]);
+  assert.deepEqual([early.baseFight.over, early.baseFight.landings.filter((k) => k.phase === 'past').length], ['fell', 8]);
 });
 
 test('a pod shot in its seat is lost with all in it, its seat stays empty, and the ship takes the same harm', () => {
@@ -109,7 +109,7 @@ test('a pod shot in its seat is lost with all in it, its seat stays empty, and t
   assert.equal(f.landings.filter((o) => o.seat !== undefined && o.phase === 'past').length, 7);
 });
 
-test('under four fifths of its hull it lets the rest go, one so soon after the other, breath or not, and charges at nobody till they are gone', () => {
+test('under seven tenths of its hull it lets the rest go one every 3 s, breath or not, and charges at nobody till they are gone', () => {
   let most = 0;
   for (const seed of [2, 3, 4, 5, 6]) {
     const sim = attack({ seed }), went = [];

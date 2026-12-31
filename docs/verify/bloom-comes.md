@@ -6,3 +6,4 @@
 - [ ] A raid that goes for an outpost: it breaks by what is dropped on it, and holds if you drive them off.
 - [ ] Listen: the soldiers' hum near a pack, and a pod leaving its seat. Neither should tire you in a long siege.
 - [ ] Skip one, and lose one: what the message and the run's summary say of it.
+- [ ] In space with a satellite: the Crescent's beams on it, `SATELLITE SEARED`, its lamps down and its dish still, `SEARED n S` in the roster, and a minute later `THE SATELLITE WORKS AGAIN`. Are the acid spots on it plain to see?

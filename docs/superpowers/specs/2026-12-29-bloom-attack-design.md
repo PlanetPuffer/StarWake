@@ -139,7 +139,7 @@ One of each new flyer at once (`WAVE_CAP`); 8 flyers over the ground and 4 to 6 
 - **The tower falls**: home §6 as it is: `The Bloom overran it and brought the tower down.`
 - **Pay** as a navy's attack of its size (`attackPay`), half for the win. A pod shot down loaded pays all of its share; landed, a quarter for it and the rest over its bells. The Crescent's two shares go over its winches; on the ground alone, where nobody can reach it, the pods carry the whole pay. What it wakes or bears pays as in its own sectors.
 
-**What holds it fair** *(Owner's limits; none moves, and none is loosened to pass)*: the same tests as a navy's, with `by: 'bloom'`.
+**What holds it fair** *(Owner's limits; none moves, and none is loosened to pass)*: the same tests as a navy's, with `comes: 'bloom'`.
 
 | | |
 |---|---|
@@ -151,6 +151,8 @@ One of each new flyer at once (`WAVE_CAP`); 8 flyers over the ground and 4 to 6 
 | Sitting out far off | loses 9 in 10 with the usual base |
 | Shooting at nothing but the ship (space, both) | loses 9 in 10 with the usual base: the one great target never wins it |
 | Only pods; only bells; never a missile: average pilot, usual base | wins 65 in 100 each |
+
+*(Rulings of the coordinating session, 30 December, not the owner's word; the second is softer than the row above and waits for his yes.)* In each place, with the usual base at 5, 8 and 12: an average pilot who never fires a missile, one with a pulse gun alone, and one who shoots only pods each win 16 of 24 assaults at least; one who shoots only at the great ship wins 16 of 24 at most.
 
 ## 8. Over a front line
 
@@ -442,7 +444,7 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - **Heard**: the packs hum on the march, a pod lets go of its seat.
 - Differs from the design: the pod and the soldier have no page of their own in the codex. A page needs a show, and nothing stages them away from your base's ground; the Crescent's page tells of them.
 
-**Its bands** are tests (`tests/basebandsbloom.test.js`, `basebandsbloomspace.test.js`, `basebandsbloomboth.test.js`), with a navy's own limits. The last tuning waits for `garage-fights` and `bloom-bulwark`, which both move the figures.
+**Its bands** are tests (`tests/basebandsbloom.test.js`, `basebandsbloomspace.test.js`, `basebandsbloomboth.test.js`), with a navy's own limits; see the next part for what they ask now.
 
 **First measured** (`basefight --by bloom`, before those two; seeds from 1), won, by sector:
 
@@ -466,3 +468,36 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 
 In bold what lies outside. A weak pilot never lost more than 0.6 of a thing more than by skipping (the limit is one). Sitting out lost every fight.
 From the join of `garage-fights`, above and below, everything built and nobody flying, seen from the ground: 23 of 24 assaults at 8 and 22 at 12, by one crossing 20 and 16; sieges 10 and 13, by one crossing 14 and 13. The fight you are present at below is easier for the base than its reckoning without you.
+
+## Built: the balance in space (`bloom-comes`, second half; not finished)
+
+**Why a satellite won it every fight.** Not by its guns: with them off, a base with one at IV still won nearly all. The first four pods were down at some 20 s. A base without one has no ship up before 14 s and lost 3.9 of the 4, half its tower; a warned one lost 0.3.
+
+**What was built, in space alone**
+- The first four pods take longer on their way (`BEGUN_TAKES`), so every base has ships up to meet them.
+- **The Crescent's answer to a satellite is its charge**, one in two, and one time in three straight out of its jump (`STRAIGHT`). Its beams *sear* it (`SEARED`, 60 s): guns, missiles, great gun, dock and berths are out, and who lies in a berth is let go of. The comms say `SATELLITE SEARED`, the roster counts the seconds, its lamps go down and its dish stops; `THE SATELLITE WORKS AGAIN`. A navy's cruiser never sears.
+- Rushed, it lets its pods go under seven tenths of its hull, one every 3 s (`LET_GO`); this holds above and below at once too. A pod is an eighth of the tower at every sector (a twelfth in a siege).
+
+**Measured** at `a84d831d1` (seeds 1 to 24, GitHub), won of 24. In bold what lies outside.
+
+| | 5 | 8 | 12 | limit |
+|---|---|---|---|---|
+| full base alone, assault: none / I / II / III / IV | | 20 / 17 / 20 / 20 / 19 | 21 / 18 / 22 / 20 / 19 | 18 to 20; IV 20 to 22 |
+| full base alone, siege: none / I / II / III / IV | | 12 / 8 / **7** / 10 / 11 | 11 / **3** / 9 / **7** / 12 | 10 to 14 (test: 8 to 16) |
+| no missile: pulse / scatter / rail | **6** / **12** / **7** | **12** / 16 / **12** | 21 / 20 / 22 | 16 at least |
+| only pods | 22 | 22 | 24 | 16 at least |
+| only the ship | 12 | **17** | **19** | 16 at most |
+| weak / average | **16** / 22 | 22 / 24 | 23 / 23 | 17 / 20 |
+
+**Open**
+- **A satellite is not worth having here**: 38 of 48 assaults with IV, 41 without; in sieges I to III lose more than none. Not traced; perhaps the early charge brings the ship among yours, it is hurt sooner and lets its pods go at once.
+- **A pilot with a gun alone** loses at 5 and 8. Traced at 5, with pods worth less of the tower: some eight pods were down whatever he did, and then raiders came without end until the time ran out. Stopping them once every pod is settled, with weaker pods (`POD_UP` 0.2, a ninth of the tower below sector 8, `SHIP_ON_POD` 1.1, `BEGUN_TAKES` 72, `LET_GO` 0.85 and 1.4 s) gave 18 and 22 of 24, but then the full base alone won 29 and 30 of 36 sieges (24 at most) and who shoots only at the ship 23 of 24 at 5. Five such sets were tried on the same seeds; none held everything.
+- **Above and below at once, staying above, the full base alone loses every assault** (0 of 36 at 8 and 12; a navy 3 of 4). It was so before this part.
+
+**Its bands never flew the Bloom until now**: the three files passed `by`, which the pilot kit dropped, so they flew a navy. They pass `comes`, and the kit refuses a word it does not know. They have not been run whole since. They ask, at 8 and 12 together, the full base alone (with and without a satellite; ground, space, both from below), and in space the weak hand at 5, no missile at 8, only the ship at 5 and 8, sitting out at 8: 420 fights. No landing asks the rest any more:
+
+```
+node tests/tools/basefight.mjs --by bloom --kind space|ground|both [--way above|once] --bases usual --hands weak,average,podward,gunsonly,shipward,away --sectors 5,8,12 --seeds 1-24
+node tests/tools/basefight.mjs --by bloom --kind space|ground|both --bases full --hands away,average --plus none,sat:4 --sizes assault,siege --sectors 8,12 --seeds 1-36
+node tests/tools/spacewhose.mjs bloom assault 8 1-36 0,4
+```
