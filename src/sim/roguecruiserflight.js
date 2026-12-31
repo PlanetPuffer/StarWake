@@ -27,13 +27,14 @@ export const FLIGHT = Object.freeze({
   cools: 0.8,
   opens: 2.2, shuts: 1.1, beat: 0.35, // the skin back; the skin home; then a beat before the engines light
   stays: [11, 18],       // it glides this long before it runs of its own accord…
-  lame: [1, 0.95, 0.3, 0.2], // …times this, by how many fins are gone
+  least: 6, out: 900,    // …and never shorter than this, nor than it was away (`owes`), however near its target comes: its jets answer that. Only out of its guns' reach does it go before
   clear: 200,            // a run is laid to go by its target, middle to middle, this wide of it: it is 57 to its side
-  wide: 340,             // …and with a fin gone this wide: it cannot stop short of it, so it goes by, and stops on its engines as they push it back to it
+  wide: 400,             // …and with a fin gone this wide: it cannot stop short of it, so it goes by, and stops on its engines as they push it back to it
   meets: 360, early: 1.5, bears: 0.62, // a charge comes straight at you till this near: its beams meet that far ahead of it; sooner by so many seconds of your coming at it. And how fast it turns to give way
   longest: 5.5, charging: 8, // no run is longer, and no charge, whoever is on its tail; but the one it leaves by, and the one it comes by till it is within `far`,
   comes: 40,             // …which it gives up after so long, and opens where it is
   bank: 0.2, leans: 0.9, // the most it rolls: sound; and with a fin gone, to bring the others round
+  dodges: 5, by: 280,    // with no fin left, one it would meet so soon, nearer than that, it turns aside from and lets its engines push it by
   opened: 4.6, faces: 3.6, // it is open by then, whatever is lost; and with fins gone its nose comes to you by then: till so near that that it can still come round, it holds it against its way, for its engines to stop it
   brake: 0.55,           // how far the fins lean ahead to brake, or aft to catch a gun's kick
 });
@@ -48,7 +49,7 @@ export const OFF = Object.freeze({ keep: 60, side: 60, fins: 80, long: 195, bert
 /** Nothing in its way: what stepFlight takes, the first `n` balls ({ pos, r }) of `at`. */
 export const NOTHING = Object.freeze({ n: 0, at: Object.freeze([]) });
 
-const Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), TWIST = 0.3, ROLLS = 0.55, SPENDS = 1.6, GRIPS = 250; // (the last two: the share of what is sideways that a run spends a second, and the most of it, u/s²)
+const Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), TWIST = 0.3, ROLLS = 0.55, SPENDS = 1.6, GRIPS = 250, BACK = 0.35; // (BACK: how much of a turn aside is against its way; the two before: the share of what is sideways that a run spends a second, and the most of it, u/s²)
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), toward = (x, to, by) => x + clamp(to - x, -by, by), size = (x, y) => Math.sqrt(x * x + y * y), // (Math.hypot makes an array a call)
   wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 /** Which way each fin pushes, across and up, its jet straight along it. */
@@ -250,7 +251,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   if (s.state !== 'glide') s.owes += dt * 1.1;
   if (s.leaving && !s.off && s.state !== 'glide' && s.state !== 'opens') { s.off = true; s.charging = false; aim(s, target, around); }
   if (s.state === 'glide') {
-    if (s.leaving || s.charges || away > F.far || (s.since > s.owes && (crowded || off > 1.2)) || s.since > s.stay) { s.owes = Math.max(0, s.owes - s.since); turnTo(s, 'shuts'); s.off = s.leaving; s.charging = s.charges && !s.leaving; s.charges = false; aim(s, target, around); }
+    if (s.leaving || s.charges || away > (s.since > s.owes ? F.far : F.out) || (s.since > Math.max(F.least, s.owes) && (crowded || off > 1.2)) || s.since > s.stay) { s.owes = Math.max(0, s.owes - s.since); turnTo(s, 'shuts'); s.off = s.leaving; s.charging = s.charges && !s.leaving; s.charges = false; aim(s, target, around); }
   } else if (s.state === 'shuts') {
     s.act = Math.max(0, s.act - dt / F.shuts);
     if (s.since > F.shuts + F.beat && (s.faces || s.since > F.shuts + F.beat + 0.5)) { // (once it looks where it will go)
@@ -264,7 +265,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
     else if (!s.leaving && s.since > 1.2 && there < stops + 40) s.goal.subVectors(s.pos, target.pos).addScaledVector(s.vel, 3); // on the way it goes
   } else {
     s.act = Math.min(1, s.act + dt / F.opens);
-    if (s.since > F.opened || (s.act >= 1 && off < 0.12 && s.vel.distanceTo(s.went) < 50 && Math.abs(s.spin.z) < 0.2)) { turnTo(s, 'glide'); s.stay = Math.max(s.owes, s.rng.range(F.stays[0], F.stays[1]) * F.lame[gone]); s.slide.until = 0; }
+    if (s.since > F.opened || (s.act >= 1 && off < 0.12 && s.vel.distanceTo(s.went) < 50 && Math.abs(s.spin.z) < 0.2)) { turnTo(s, 'glide'); const must = Math.max(F.least, s.owes); s.stay = must + Math.max(0, s.rng.range(F.stays[0], F.stays[1]) - must) * (1 - gone / 3); s.slide.until = 0; }
   }
   const running = s.state === 'run', shut = running || s.state === 'shuts';
 
@@ -273,16 +274,16 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   if (charges) _to.copy(s.line);
   else if (shut) { if (s.leaving) _to.copy(s.goal); else _to.copy(s.goal).add(target.pos).addScaledVector(s.went, 1.2).sub(s.pos); }
   _own.copy(_to).normalize();
-  let shoves = 0; // how hard its engines are to push it, as it opens with fins gone: what those cannot do they must
-  if (gone && s.state === 'opens') {
-    _rel.subVectors(s.vel, s.went); // against its way; or, if that goes nearer them than `wide`, aside
-    const fast = _rel.length(), meet = _rel.dot(_to) / Math.max(1, fast * fast);
-    _side.copy(_rel).negate();
-    if (meet > 0 && _rel.multiplyScalar(meet).sub(_to).length() < F.wide) _side.copy(_rel);
-    if (fast > F.slide[0]) {
-      const turn = _own.angleTo(_side), may = Math.max(0, F.faces - s.since) * F.swing * 0.8;
-      if (turn > 1e-3 && turn < Math.PI / 2 + 0.2) _own.applyAxisAngle(_rel.crossVectors(_own, _side).normalize(), Math.min(turn, may));
-      shoves = clamp(_rel.copy(Z).negate().applyQuaternion(s.q).dot(_side.normalize())) * clamp((fast - F.slide[0]) / 20);
+  let shoves = 0; // how hard its engines are to push it, as it opens with fins gone, or glides with none: what those cannot do they must
+  const bare = gone === 3 && s.state === 'glide';
+  if (bare || (gone && s.state === 'opens')) {
+    _rel.subVectors(s.vel, s.went); // against its way; or, if that goes nearer them than `wide`, aside of them and a little against it
+    const fast = _rel.length(), meet = _rel.dot(_to) / Math.max(1, fast * fast), miss = _side.copy(_rel).multiplyScalar(meet).sub(_to).length(), aside = meet > 0 && miss < F.wide;
+    if (aside) _side.normalize().addScaledVector(_rel, -BACK / Math.max(1, fast)); else _side.copy(_rel).negate();
+    if (bare ? aside && meet < F.dodges && miss < F.by : fast > F.slide[0]) {
+      const turn = _own.angleTo(_side), may = bare ? Math.PI : Math.max(0, F.faces - s.since) * F.swing * 0.8;
+      if (turn > 1e-3 && ((aside && gone === 3) || turn < Math.PI / 2 + 0.2)) _own.applyAxisAngle(_rel.crossVectors(_own, _side).normalize(), Math.min(turn, may));
+      shoves = clamp(_rel.copy(Z).negate().applyQuaternion(s.q).dot(_side.normalize())) * (bare ? 1 : clamp((fast - F.slide[0]) / 20));
     }
   }
   if (!shut && away < OFF.long + OFF.keep / 2) { // …nor on to one who is nearer than its nose is long: it stops beside them, till there is room
@@ -293,7 +294,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   if (shut) {
     if (away < 900 && !(s.charging && away - Math.max(0, -target.vel.dot(_side.subVectors(target.pos, s.pos)) / away) * F.early > F.meets)) { // by the side of where they will be as they pass, never through them
       const meet = away / Math.max(60, _rel.subVectors(s.vel, s.went).length());
-      s.gives = giveWay(s, _own, _rel.copy(target.pos).addScaledVector(s.went, Math.min(meet, 4)).sub(s.pos), charges ? F.clear : clearOf(s)) && away < 400;
+      s.gives = giveWay(s, _own, _rel.copy(target.pos).addScaledVector(s.went, Math.min(meet, gone ? 9 : 4)).sub(s.pos), charges ? F.clear : clearOf(s)) && away < 400;
       if (away < TAIL.within && !s.gives && _own.angleTo(_rel.subVectors(target.pos, s.pos)) > TAIL.off) s.gives = giveWay(s, _own, _rel.negate(), away * Math.sin(Math.PI - TAIL.off)); // nor its long tail at them
       if (charges) { s.line.copy(_own); s.gives = true; }
     }
@@ -304,7 +305,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   }
   _wants.copy(_own);
   _own.applyQuaternion(_inv);
-  const most = running ? (s.gives ? F.bears : F.bend) : s.state === 'glide' && off < 0.5 ? F.turn : F.swing, wide = Math.atan2(size(_own.x, _own.y), -_own.z), flat = size(_own.x, _own.y) || 1;
+  const most = running ? (s.gives ? F.bears : F.bend) : s.state === 'glide' && off < 0.5 && !shoves ? F.turn : F.swing, wide = Math.atan2(size(_own.x, _own.y), -_own.z), flat = size(_own.x, _own.y) || 1;
   _want.set(_own.y / flat, -_own.x / flat, 0).multiplyScalar(Math.min(most, wide * 1.9));
   if (!shut) { _rel.subVectors(target.vel, s.vel); _want.add(_side.crossVectors(_to, _rel).divideScalar(away * away).applyQuaternion(_inv).setZ(0)); }
   if (_want.length() > most) _want.setLength(most);
@@ -359,6 +360,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
     drive = F.main * power * clamp(((s.hurt ? F.tired : F.run) * power - (along > 0 ? s.vel.length() : along)) / 12);
   }
   else if (s.state === 'opens') drive = gone ? shoves * F.main * power : off < 0.8 ? clamp(-fast * 2, 0, F.main * 0.6) * power : 0;
+  else if (shoves) drive = shoves * F.main * power;
   else if (slides) drive = clamp((_rel.x ** 2 + _rel.y ** 2) / away + (away - F.range) * 0.08 - fast * 0.55, 0, (gone ? F.holds : F.low) * power) * (1 - pressed);
   if (!running && ahead.dot(s.vel) > 0) drive *= clamp((F.run - s.vel.length()) / 12); // (no faster than on a run)
   s.engine = toward(s.engine, running ? 1 : Math.min(0.8, (drive / F.low) * 0.3), dt * (running ? 3 : 1.2));

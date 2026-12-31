@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FLIGHT, ROUND, charge, createFlight, kick, leave, lose, share, stepFlight, turnsOn } from '../src/sim/roguecruiserflight.js';
 import { madeBy } from './madekit.js';
-import { DT, fly, hullBy, pilot } from './roguecruiserkit.js';
+import { DT, flown, fly, hullBy, pilot } from './roguecruiserkit.js';
 
 const V = (...p) => new THREE.Vector3(...p), DEG = 180 / Math.PI;
 /** You, weaving as you fly, at `speed`. */
@@ -264,6 +264,17 @@ test('a new mark is turned to, never jumped to', () => {
     });
     assert.ok(jump < 215 && turn < 1.3 && jerk < 2.6, `seed ${seed} at ${after}: ${jump} u/s, ${turn} rad/s, ${jerk} rad/s²`);
     assert.equal(found, 1, 'and it comes to glide with its prow on that');
+  }
+});
+
+test('a glide once begun lasts 6 s and more, however near you lie: its jets take it off you, it does not shut', () => {
+  for (const gone of [[], [0]]) for (const near of [250, 300, 360, 420]) for (const seed of SEEDS) {
+    let least = Infinity, state = '', since = 0;
+    flown(pilot('still'), { seed, gone, at: [0, 0, near], each: (t, s) => {
+      if (s.state !== state) { if (state === 'glide') least = Math.min(least, since); state = s.state; since = 0; }
+      since += DT;
+    } });
+    assert.ok(least >= 6, `from ${near}, fins ${gone} off, seed ${seed}: shut again ${least} s into a glide`);
   }
 });
 
