@@ -8463,6 +8463,29 @@ export const SCENARIOS = {
       ];
     },
   },
+  ...Object.fromEntries(Object.entries({
+    // The Bloom's digger (sim/digger.js), a quarter of a second between pictures: [what it shows, when it starts, frames, the eye off it by its heading (aside, up, ahead), how wide it looks, whether the eye goes with it].
+    'digger-rolls': ['climbs out of its pod and rolls off, on its rim', "d.phase === 'climbs'", 20, [17, 5, 12], 60],
+    'digger-rolls-seat': ['the same from a fighter low over the ground', "d.phase === 'climbs'", 12, [60, 22, 70], 50],
+    'digger-digs': ['tips blades first and cuts itself under', "d.phase === 'tips'", 16, [13, 9, 15], 60],
+    'digger-digs-seat': ['the same from a fighter low over the ground', "d.phase === 'tips'", 12, [55, 24, 60], 50],
+  }).map(([name, [what, when, frames, off, fov]]) => [name, {
+    describe: `the Bloom's digger ${what}: frames a quarter of a second apart`,
+    steps: ({ side, sector }) => {
+      const run = (code) => ({ call: `(() => { const { sim, gfx, view } = starwake, f = sim.player.flight, fight = sim.baseFight;
+        const still = () => { for (const e of sim.enemies) if (!e.mount && !e.seatedOn && !e.friendly && !['shellpod', 'bell', 'bulwark', 'digger'].includes(e.role)) e.alive = false; f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); };
+        const all = () => fight.packs.flatMap((p) => p.bells).filter((b) => b.digger), step = (s) => { still(); for (const k of fight.landings) k.ship.hidden = true; for (const b of all()) b.ship.hidden = true; starwake.advance(s); };
+        ${code} })()` });
+      const see = `const d = starwake.digger, at = d.ship.flight.position; starwake.eye ??= (() => { const [a, u, h] = ${JSON.stringify(off)}, s = Math.sin(d.yaw), c = Math.cos(d.yaw); return at.clone().add({ x: a * c - h * s, y: u, z: -a * s - h * c }); })();
+        const cam = gfx.camera, to = at.clone(); to.y += Math.min(d.sink, 6); cam.position.copy(starwake.eye); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(to); cam.updateMatrixWorld(); view.redraw(); gfx.render(); return d.phase + ' ' + d.t.toFixed(2);`;
+      return [
+        ...launchRun(side, Math.max(sector, 8)), ...invincible,
+        { call: "(() => { document.getElementById('hud').style.display = 'none'; starwake.day.set(12); return starwake.attackBase('fight', 'bloom', 'assault') || 'FAIL: no attack'; })()" },
+        run(`for (let t = 0; t < 150;) { const by = starwake.digger ? 0.05 : 0.25; t += by; step(by); const d = starwake.digger ?? all()[0]; if (!d) continue; starwake.digger = d; if (${when}) return 'at ' + sim.time.toFixed(1); } return 'FAIL: it never came to that: ' + JSON.stringify([sim.time, sim.baseFight === fight, fight.landings.map((k) => k.phase), fight.packs.map((p) => p.bells.length), starwake.digger?.phase]);`),
+        ...Array.from({ length: frames }, (_, i) => [run(`${i ? 'step(0.125); step(0.125);' : ''} ${see}`), { shot: String(i).padStart(2, '0') }]).flat(),
+      ];
+    },
+  }])),
   'bloom-both': {
     describe: "the Bloom's assault above and below at once (Tab+Delete, four times): its ship up there as you come down; a pod let go above seen falling below; up again to it wounded, seats empty and a winch gone; broken, and what is seen of that from the ground, near its fall and some seconds on; the sky clear after",
     steps: ({ side, sector }) => {

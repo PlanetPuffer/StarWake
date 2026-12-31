@@ -1,0 +1,92 @@
+// The Bloom's digger as it is drawn (src/gen/shipkit/digger.js, src/render/diggers.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Group, Matrix4, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { BLADES, DIGGER as DRAWN } from '../src/gen/shipkit/digger.js';
+import { createKit } from '../src/gen/shipkit/kit.js';
+import { armyShapes, createBloomArmyView } from '../src/render/bloomarmy.js';
+import { DIGGER } from '../src/sim/digger.js';
+import { DT, controls } from './simkit.js';
+import { baseSim, baseWith } from './basefightkit.js';
+
+const made = Object.fromEntries(Object.entries(DRAWN).map(([name, draw]) => { const k = createKit(); draw(k); const g = k.finish(); g.computeBoundingBox(); return [name, g]; }));
+const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+
+test('as big as the sim has it, and under 1,950 triangles whole', () => {
+  const p = made.blade.attributes.position;
+  // How far it reaches under its middle as it turns, over one blade's worth: on the whole, as far as the sim has it, so it covers the ground it turns over.
+  let sum = 0;
+  for (let s = 0; s < 24; s++) { let far = 0; for (let i = 0; i < p.count; i++) for (let k = 0; k < BLADES; k++) far = Math.max(far, -Math.hypot(p.getX(i), p.getY(i)) * Math.cos(Math.atan2(p.getX(i), p.getY(i)) + ((s / 24 + k) * 2 * Math.PI) / BLADES)); sum += far / 24; }
+  assert.ok(Math.abs(sum - DIGGER.radius) < 0.05, `its rim is ${sum} out`);
+  const whole = tris(made.hub) + BLADES * tris(made.blade);
+  assert.ok(whole <= 1950, `${whole}`);
+});
+
+/** A fight with diggers in it, seen frame by frame: `each(b, view's root, what was)` for the first of them till `until`. */
+function watched(until, each, setup = () => {}) {
+  for (const _ of armyShapes()); // eslint-disable-line no-unused-vars
+  const sim = baseSim({ by: 'bloom', size: 'assault', sector: 8, seed: 1, base: baseWith({}, { free: false }) }), fight = sim.baseFight, root = new Group(), said = [];
+  sim.invincible = true;
+  const effects = new Proxy({}, { get: (_, name) => (...args) => said.push([name, ...args]) }), meshes = new Map();
+  const meshOf = (ship) => { let m = meshes.get(ship.id); if (!m) meshes.set(ship.id, (m = new Mesh(made.hub, new MeshBasicMaterial()))); m.position.copy(ship.flight.position); m.quaternion.copy(ship.flight.quaternion); return m; };
+  const view = createBloomArmyView(sim, root, effects, meshOf), eye = new Vector3(0, 60, 200);
+  let b = null;
+  for (let i = 0; i < 150 / DT; i++) {
+    sim.player.flight.position.set(0, 900, 0); sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    view.sync(DT, sim.time, eye);
+    b ??= fight.packs.flatMap((p) => p.bells).find((d) => d.digger) ?? null;
+    if (!b) continue;
+    b.ship.hidden = true;
+    setup(b, sim);
+    if (each(b, root, { sim, view, said, high: fight.ground?.height }) === false || until(b, sim)) return { b, root, sim, view, said, eye };
+  }
+  return assert.fail('it never came to that');
+}
+const named = (root, name) => root.getObjectByName(`bloom digger ${name}`);
+
+test('it rolls without slipping: what bears on the ground stands still on it, and it neither hovers nor sinks', () => {
+  const p = made.blade.attributes.position, m = new Matrix4(), v = new Vector3(), was = new Vector3();
+  let held = null, looked = 0, steps = 0;
+  watched((b) => b.phase === 'tips', (b, root) => {
+    if (b.phase !== 'rolls' || b.ship.stun > 0) { held = null; return; }
+    const blades = named(root, 'blade'), ground = b.ship.flight.position.y - DIGGER.radius;
+    let low = Infinity, on = null;
+    for (let i = 0; i < BLADES; i++) { blades.getMatrixAt(i, m); for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j).applyMatrix4(m); if (v.y < low) { low = v.y; on = [i, j]; } } }
+    if (looked++ < 40) return; // (up on its rim, and even)
+    if (Math.abs(low - ground) > 1.2) assert.fail(`its rim ${low - ground} off the ground`);
+    if (held) { blades.getMatrixAt(held[0], m); v.fromBufferAttribute(p, held[1]).applyMatrix4(m); const slid = Math.hypot(v.x - was.x, v.z - was.z) / DT; assert.ok(slid < 2.6, `it slides at ${slid} a second`); steps++; }
+    blades.getMatrixAt(on[0], m); was.fromBufferAttribute(p, on[1]).applyMatrix4(m); held = on;
+  });
+  assert.ok(steps > 60, `${steps}`);
+});
+
+test('the ground it breaks is laid once and lies: no heap or clod moves again, none travels with it, and nothing is made anew', () => {
+  const m = new Matrix4(), v = new Vector3(), lay = [];
+  let after = 0, made = 0, first = null;
+  watched((b) => { if (b.phase === 'under' && b.broken > 8) after++; return after > 200; }, (b, root) => {
+    if (first === null) first = root.children.length;
+    if (b.phase === 'rolls' || b.phase === 'climbs') assert.equal(named(root, 'heaps').count, 1, 'nothing broken yet');
+    for (const [name, slots] of [['heaps', 6], ['clods', 24]]) for (let i = 0; i < slots; i++) {
+      const mesh = named(root, name);
+      if (after === 0 || i >= mesh.count) continue;
+      mesh.getMatrixAt(i, m);
+      (lay[name] ??= [])[i] ??= m.clone();
+      if (after > 1) assert.ok(m.equals(lay[name][i]), `${name} ${i} moved`);
+      v.setFromMatrixPosition(m); assert.ok(Number.isFinite(v.y));
+    }
+    made = root.children.length;
+  });
+  assert.equal(made, first, 'no mesh made while it dug');
+});
+
+test('under the ground nothing of it is drawn; cut in, its middle goes down with the sim', () => {
+  let cut = 0;
+  watched((b) => b.phase === 'under' && b.t > 1, (b, root) => {
+    const hub = named(root, 'hub'), m = new Matrix4(), ys = [], at = b.ship.flight.position; // (another may be about, or wait in its pod)
+    for (let i = 0; i < hub.count; i++) { hub.getMatrixAt(i, m); if (Math.hypot(m.elements[12] - at.x, m.elements[14] - at.z) < 3) ys.push(m.elements[13]); }
+    if (b.phase === 'under') assert.equal(ys.length, 0);
+    if (b.phase === 'cuts') { const y = ys[0] - (at.y + b.sink - DIGGER.radius); assert.ok(Math.abs(y + b.sink - 3.1) < 1.2, `${y} over the ground, ${b.sink} down`); cut++; }
+  });
+  assert.ok(cut > 20);
+});
