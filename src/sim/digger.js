@@ -9,7 +9,8 @@ import { Vector3 } from 'three';
 import { offWall } from '../gen/baseplan.js';
 import { openAt } from './basevehicles.js';
 import { BULWARK } from './bulwark.js';
-import { shipGap, shipHit } from './boss.js';
+import { shipGap } from './boss.js';
+import { DIGGER_STANDS } from './diggerstands.js';
 import { hypot2, hypot3 } from './hypot.js';
 
 /** So many of a pod's soldiers stay behind for one (baseattack.js podsFor); and no more of them than that are there at once. */
@@ -24,7 +25,7 @@ export const DIGGER = Object.freeze({
   deep: 5.8,      // units: how far under the ground its middle is, all of it out of sight
   bites: 0.5,     // s between two bites
   harm: 4.9,      // hull a second it drills off a thing: what three soldiers shoot off it (packs.js BELL_FIRE)
-  close: 2.2,     // units from its middle to the face it drills, laid flat on that
+  close: 1.2,     // units from its middle to the nearest of the face it drills, laid flat on that: its blades are through it, its ring is against it
   leaps: 7,       // units: how high it is thrown over the ground
   shaken: 14,     // units: how near its place a missile without a blast of its own must strike the ground over it to reach it (world.js)
 });
@@ -37,9 +38,9 @@ const TURNS = 2.6, LEADS = 7;    // radians a second it turns on its way; units 
 const TOUCH = 0.3;               // units of air between its rim and what it has rolled up to
 const LOOK = 0.7;                // s between two looks round for what to drill, with nothing found
 const ROOM = 5, WALL_HALF = 5;   // units it comes up clear of any other's middle beside its own radius; half the wall's thickness
-const AWAY = 170, STEP = 1.5;    // units: from how far off its middle it looks for a face (the town is 138 round); how finely it tries the way to one
+const STEP = 1.5;                // units: how finely it tries the way to where it drills
 const FIRST = ['building', 'gun', 'garage'], DRIVES = new Set(['rocketcarrier', 'repairrig']); // (it does not run after what drives off)
-const UP = new Vector3(0, 1, 0), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _way = new Vector3(), _q = { x: 0, z: 0 }, _to = { x: 0, z: 0 };
+const UP = new Vector3(0, 1, 0), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _way = new Vector3(), _o = new Vector3(), _q = { x: 0, z: 0 }, _to = { x: 0, z: 0 };
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), smooth = (k) => k * k * (3 - 2 * k);
 
 /** Which pod of a wave of `n` bears one, on `draw`: any but the `taken`th, which bears a bulwark (-1: none does); -1: no pod is left for one. */
@@ -107,23 +108,28 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     for (const { e, kind } of ground.marks) if (kind === 'gun' && e !== on && e.alive && shipGap(e, _c, 1, room) < room) return false;
     return true;
   }
-  /** Where it would drill `on`, come at along (dx, dz) from open ground there: `{ x, z, dx, dz, back }`, its middle with its rim at the face, and how far back it starts straight for it; null: there is no way. */
-  function doorAt(on, dx, dz) {
-    const { x, z } = on.flight.position, y = Math.max(high(x, z), high(x - dx * 12, z - dz * 12)) + R;
-    _a.set(x - dx * AWAY, y, z - dz * AWAY);
-    _b.set(x, y, z);
-    const t = shipHit(on, _a, _b, 0, 1);
-    if (t === null || t <= 0) return null;
-    let off = AWAY * (1 - t) + R + TOUCH;
-    const gap = () => { const px = x - dx * off, pz = z - dz * off; return shipGap(on, _c.set(px, high(px, pz) + R, pz), 1); };
-    for (let n = 0; n < 8 && gap() < R; n++) off += 0.75; // (a face that lies aslant is nearer beside it)
-    const cx = x - dx * off, cz = z - dz * off;
-    for (let back = 0; back < 32; back += STEP) {
-      const px = cx - dx * back, pz = cz - dz * back;
-      if (offWall(px, pz) < WALL_HALF + DIGGER.half || !offAll(on, px, pz, 3)) return null;
-      if (isOpen(px, pz)) return { x: cx, z: cz, dx, dz, back };
+  /** How far before `d` its middle stands with its rim against the face, still upright. */
+  const SETS = R + TOUCH - DIGGER.close;
+  /** Where its blades meet `on`, as that is drawn (diggerstands.js): the doors at it from open ground, `{ x, z, dx, dz, back }` each, its middle with its rim at the face, the way it goes in and how far back it starts straight for it. */
+  function doorsAt(on) {
+    const { position: p, quaternion: q } = on.flight, s = on.stand, level = s?.level ?? '', kind = s?.kind === 'wall' ? `${s.at}.${level}` : s ? `${s.id}${s.kind === 'tower' ? '' : level}` : on.role;
+    const own = s ? s.yaw ?? 0 : 2 * Math.atan2(q.y, q.w), c = Math.cos(own), n = Math.sin(own), about = s?.kind === 'wall' || s?.kind === 'tower' ? _o.set(0, 0, 0) : _o.copy(p), doors = [];
+    for (const [px, pz, way] of DIGGER_STANDS[kind] ?? []) {
+      const a = (way * Math.PI) / 180, lx = Math.cos(a), lz = Math.sin(a), dx = lx * c + lz * n, dz = lz * c - lx * n;
+      const x = about.x + px * c + pz * n - dx * SETS, z = about.z + pz * c - px * n - dz * SETS;
+      if (s?.kind === 'wall') { // (from outside, clear of the gate's towers)
+        let back = 8;
+        while (back < 20 && shipGap(on, _c.set(x - dx * back, high(x - dx * back, z - dz * back) + R, z - dz * back), 1) < R) back += STEP;
+        doors.push({ x, z, dx, dz, back });
+        continue;
+      }
+      for (let back = 0; back < 32; back += STEP) {
+        const fx = x - dx * back, fz = z - dz * back;
+        if (offWall(fx, fz) < WALL_HALF + DIGGER.half || !offAll(on, fx, fz, 3)) break;
+        if (isOpen(fx, fz)) { doors.push({ x, z, dx, dz, back }); break; }
+      }
     }
-    return null;
+    return doors;
   }
   /** Whether a bulwark has yet to come by (x, z), or stands there: those make way for nobody. */
   function onWayOf(o, x, z) {
@@ -143,14 +149,10 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
       if (back >= d.back) return false;
     }
   }
-  /** The best way at `on` from (x, z): of eight round it the nearest it can go. */
+  /** The way at `on` nearest to (x, z) that is free. */
   function doorOf(b, on, x, z) {
-    const { x: ox, z: oz } = on.flight.position, first = Math.atan2(oz - z, ox - x);
-    for (let n = 0; n < 8; n++) {
-      const a = first + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (Math.PI / 4), d = doorAt(on, Math.cos(a), Math.sin(a));
-      if (d && !taken(b, d)) return d;
-    }
-    return null;
+    const off = (d) => hypot2(d.x - d.dx * d.back - x, d.z - d.dz * d.back - z), doors = doorsAt(on).sort((p, q) => off(p) - off(q));
+    return doors.find((d) => !taken(b, d)) ?? null;
   }
   /** What it goes for from (x, z), and by which door, into `b`: the nearest of the base's inside the wall, its tower once there is no other. */
   function picks(b, x, z) {
@@ -171,14 +173,10 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     all.sort((p, q) => p.d - q.d);
     for (const { e } of all) if ((b.door = doorOf(b, e, x, z))) { b.on = e; b.tower = e === tower; return; }
   }
-  /** Where its lane meets the section of wall in its way, from outside. */
+  /** Where it drills the section of wall in its lane's way, from outside: by where the lane meets that. */
   function doorBefore(b, on) {
-    const { lane } = b.pack, end = lane.went[lane.breach];
-    for (let far = Math.max(0, end - 40); far < end; far += 0.5) {
-      const { x, z, nx, nz } = along(lane, far, 0);
-      if (shipGap(on, _c.set(x, high(x, z) + R, z), 1) <= R + TOUCH) return { x, z, dx: nz, dz: -nx, back: 8 };
-    }
-    return null;
+    const { lane } = b.pack, { x, z } = along(lane, lane.went[lane.breach], 0);
+    return doorOf(b, on, x, z);
   }
 
   // ---------- how it goes ----------
@@ -355,7 +353,7 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     drills(b, dt) {
       const d = b.door, on = b.on?.alive ? b.on : null, stun = b.ship.stun > 0;
       if (!stun) b.face = Math.min(1, Math.max(0, b.face + (on ? dt : -dt) / DIGGER_TIME.sets));
-      const near = (R + TOUCH - DIGGER.close) * smooth(b.face), was = b.yaw;
+      const near = SETS * smooth(b.face), was = b.yaw;
       b.yaw = wrap(was + wrap(Math.atan2(-d.dx, -d.dz) - was) * Math.min(1, 6 * dt));
       stands(b, d.x + d.dx * near, d.z + d.dz * near, dt, false);
       if (!on) {

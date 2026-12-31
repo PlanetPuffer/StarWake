@@ -75,7 +75,7 @@ test('it rolls, tips, cuts under, goes under, comes up inside the wall, and dril
   const [{ pos }] = said(told, b, 'rises'), [down] = said(told, b, 'cuts');
   assert.ok(offWall(pos.x, pos.z) > 5 + DIGGER.radius && flat(pos, down.pos) > 45);
   const [{ on, at: face, yaw }] = said(told, b, 'drills');
-  assert.ok(on === b.on.id && Number.isFinite(yaw) && Math.abs(shipGap(b.on, face, 1)) < 1.5, 'it says what it drills, and where on it');
+  assert.ok(on === b.on.id && Number.isFinite(yaw) && Math.abs(flat(face, b.door) - DIGGER.radius) < 0.1 && shipGap(b.on, face, 1) < 8, 'it says what it drills, and where on it');
 });
 
 test('it is a wheel: on top it goes by the way it points, and what it has turned is the ground it has come', () => {
@@ -244,8 +244,9 @@ test('thrown out it stays out: slowly to the wall, drills it from outside, and t
 });
 
 test('from above and from every side a shot does it whole harm, on top and at its work', () => {
-  const sim = assault({ seed: 1 }), b = first(sim, 'drills');
-  for (const [x, y, z] of [[0, 1, 0], [-b.door.dx, 0.4, -b.door.dz], [b.door.dz, 0.4, -b.door.dx], [-b.door.dz, 0.4, b.door.dx]]) {
+  const sim = assault({ seed: 1 }), b = first(sim, 'drills'), far = Math.hypot(at(b).x, at(b).z), ox = at(b).x / far, oz = at(b).z / far; // (out from the tower, which it drills: from inside that nobody shoots)
+  assert.ok(b.tower);
+  for (const [x, y, z] of [[0, 1, 0], [ox, 0.4, oz], [oz, 0.4, -ox], [-oz, 0.4, ox]]) {
     const hull = b.ship.dmg.hull, d = new Vector3(x, y, z).normalize();
     sim.projectiles.spawn({ pos: at(b).clone().addScaledVector(d, 25), vel: d.clone().multiplyScalar(-400), damage: 20, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: 1, radius: 0.4 });
     fly(sim, 0.2);
@@ -277,7 +278,8 @@ test('it never stands in anything that stands, nor in another, a parked ship or 
         if (seed % 4 === 1 && b.phase === 'rolls') b.ship.dmg.hull = b.ship.dmg.hullMax;
         const p = at(b), where = `seed ${seed}, ${t.toFixed(1)} s, ${b.phase} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`;
         for (const s of sim.standing) if (s.alive && s !== b.on) assert.ok(shipGap(s, p, 1) > 1.5, `${where}: in a ${s.stand.kind}`);
-        if (b.on?.alive) assert.ok(shipGap(b.on, p, 1) > 1, `${where}: in what it goes for (${shipGap(b.on, p, 1)})`);
+        if (b.on?.alive && b.phase !== 'drills' && !b.straight) assert.ok(shipGap(b.on, p, 1) > 1, // (there it stands by the thing as drawn: diggerstands.test.js)
+          `${where}: in what it goes for (${shipGap(b.on, p, 1)})`);
         for (const e of sim.enemies) if (e.alive && e.friendly && e !== b.on && e.grounded) assert.ok(e.hull ? shipGap(e, p, 1) > 1 : flat(e.flight.position, p) > e.radius, `${where}: in a ${e.role}`);
         for (const o of diggersOf(sim)) if (o !== b && o.ship.alive && !o.ship.under && o.climbs <= 0 && o.phase !== 'thrown') assert.ok(flat(at(o), p) > 2 * DIGGER.radius - 1.5, `${where}: in another (${flat(at(o), p)})`);
         if (b.phase === 'rises' || b.phase === 'stands') for (const q of pads) assert.ok(flat(q, p) > DIGGER.radius + 8, `${where}: on a pad`);

@@ -10,6 +10,9 @@ import { createRng } from '../src/core/rng.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, withLoad } from './basefightkit.js';
 
+/** Units before its middle that its blades still reach: what is nearer than that they meet. */
+export const MEETS = 3.1;
+
 /**
  * Every place a digger drills from in a fight at `base`: `{ name, way, on, x, y, z, yaw }`, its middle as it drills, `way` by which way it came, in degrees. Each building, the tower and each gun inside come at from
  * eight sides with nothing else to go for, each section of wall by each lane that meets it: where the sim then sends it, each place once. With the `sim` they stand in.
@@ -68,7 +71,7 @@ export function drawnFor(base = withLoad(BASES.full, 'light')) {
       object.add(mesh);
     }
   }
-  const ground = new THREE.Mesh(groundShape(), material); // (the tower's terraces are part of it)
+  const ground = new THREE.Mesh(groundShape(), material); 
   ground.name = 'ground';
   object.add(ground);
   object.updateMatrixWorld(true);
@@ -81,4 +84,24 @@ export function drawnFor(base = withLoad(BASES.full, 'light')) {
     return m;
   };
   return { object, meshOf };
+}
+
+const _ray = new THREE.Raycaster(), _from = new THREE.Vector3(), _way = new THREE.Vector3();
+/**
+ * How far before the middle of place `p` (drillPlaces) the drawn thing's faces are, at points all round the ring and in it, seen from `back` before it: one distance each (Infinity: nothing), nothing under a kerb's
+ * height. `ring`: those of the blades alone.
+ */
+export function facesAt(p, { object, meshOf }, back = 9) {
+  const name = p.on.stand ? { tower: 'town', garage: 'garage' }[p.on.stand.id] ?? (p.on.stand.kind === 'wall' ? p.on.stand.at : 'yard') : null, dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw), all = [], ring = [];
+  const on = name ? object.children.filter((m) => m.name === name || (p.on.stand.kind === 'wall' && m.name.startsWith('gate'))) : [meshOf(p.on)];
+  _way.set(dx, 0, dz);
+  for (const r of [0, 1.4, 2.86, 3.6, 4.4]) for (let k = 0; k < (r ? 24 : 1); k++) {
+    const a = (k * Math.PI) / 12, y = r * Math.cos(a), u = r * Math.sin(a);
+    if (DIGGER.radius + y < 1.4) continue;
+    _ray.set(_from.set(p.x - dz * u - dx * back, p.y + y, p.z + dx * u - dz * back), _way);
+    const far = (_ray.intersectObjects(on, true)[0]?.distance ?? Infinity) - back;
+    all.push(far);
+    if (r === 2.86 || r === 4.4) ring.push(far);
+  }
+  return { all, ring };
 }
