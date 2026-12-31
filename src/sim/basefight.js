@@ -113,6 +113,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     told(w) {
       const grounds = landed.told(w);
       lots.owe(raids);
+      if (pods && grounds.length === 0) return; // (its ship is broken, or has none left)
       emit({ type: 'waveNext', n: w + 1, from: levelLeft(base, 'radar', broken) >= 2 ? grounds : null, ...(pods && { pods: true }) });
     },
   });

@@ -57,8 +57,10 @@ export function podOut(both, w, at) {
 /** Wave `w` of `both` calls for a pod: from the dark, or, `offShip`, one of those that are left in the ship's seats and are owed to no wave yet. Null with none. */
 export function podDue(both, w, offShip, seats = seatsLeft(both)) {
   if (!offShip) return podOut(both, w, 'waits');
-  return seats > both.drops.reduce((n, d) => n + (d.at === 'seated'), 0) ? podOut(both, w, 'seated') : null;
+  return seatsFree(both, seats) > 0 ? podOut(both, w, 'seated') : null;
 }
+/** How many of the pods in its ship's `seats` are owed to no wave yet. */
+export const seatsFree = (both, seats = seatsLeft(both)) => Math.max(0, seats - both.drops.reduce((n, d) => n + (d.at === 'seated'), 0));
 
 const flies = ({ at }) => at === 'due' || at === 'here';
 /** Whether its great ship is still to come, or there. */

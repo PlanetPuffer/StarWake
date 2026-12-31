@@ -13445,7 +13445,6 @@ export function createSim({
     const foes = foesOf(owner, side);
     blastShips(owner === 'enemy' && (sim.domes.length || sim.walls.length) ? foes.filter((e) => !fireStop(owner, side, center, e.flight.position)) : foes, center, radius, damage, credit(owner), kind, source); // (nor does an enemy's reach under yours)
     if (owner === 'enemy' && sim.standing.length && against(side)) blastShips(sim.standing.filter((s) => !fireStop(owner, side, center, s.flight.position)), center, radius, damage, null, kind, source);
-    if (owner === 'enemy') sim.baseFight?.posts.burst(center, source);
     if (owner !== 'player' && foes.includes(player)) pack.blast(center, radius);
     if (owner !== 'player') return;
     sim.ordnance.forEachActive((o) => {
@@ -13537,6 +13536,7 @@ export function createSim({
     emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }), ...(bomb && { bomb }), ...(quake && { quake }) });
     if (air > 0) return greatBlast(foesOf(owner, side).filter((e) => !fireStop(owner, side, center, e.flight.position)), center, radius, damage, air, credit(owner), damageKind, source);
     heavily(() => blast(center, radius, damage, owner, damageKind, source, side));
+    if (owner === 'enemy' && kind === 'shell') sim.baseFight?.posts.burst(center, source); // (what is dropped on it, not what a raider fires at whoever flies there)
     if (owner === 'player') {
       blastStructures(center, radius, damage, damageKind);
       blastDerelicts(center, radius, damage, damageKind);

@@ -10,7 +10,7 @@ import { FLYER_ROLES } from '../src/sim/bloomflyers.js';
 import { BELL } from '../src/sim/packs.js';
 import { SKIMMER_SHOAL } from '../src/sim/run.js';
 import { DT, controls } from './simkit.js';
-import { BASES, baseSim, baseWith, usualAt, withPosts } from './basefightkit.js';
+import { BASES, baseSim, baseWith, usualAt } from './basefightkit.js';
 
 const raid = (o = {}) => baseSim({ by: 'bloom', size: 'raid', sector: 8, base: usualAt(o.sector ?? 8), ...o });
 /** `sim` flown `seconds` with you out of reach over the town and nothing of theirs shot down but what `each(sim, came)` takes; the lots that came, `{ t, roles, raid }`. */
@@ -65,12 +65,6 @@ test('with each wave a striker or a gunner goes for the guns and the buildings, 
     });
   }
   assert.ok(raids >= 4, `${raids}`);
-});
-
-test('no group goes for an outpost, however long the raid lasts', () => {
-  const sim = raid({ base: withPosts(usualAt(8), ['west', 'north', 'east', 'south']), posts: ['west', 'north'], seed: 2 });
-  lots(sim, 200, (s) => { assert.equal(s.baseFight.posts.undecided, null); for (const e of s.baseFight.fliers) assert.ok(!e.raid?.far); });
-  assert.equal(sim.baseFight.broken.filter((at) => String(at).startsWith('post')).length, 0);
 });
 
 // ---------- what the base's guns are worth ----------

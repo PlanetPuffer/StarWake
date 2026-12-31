@@ -391,3 +391,15 @@ test('its beams do not strike your satellite as you cross: not in a moment, nor 
   fly(sim, 6, { each: (s, events) => { if (hit === null && events.some((e) => e.type === 'yourSat' && e.what === 'struck')) hit = s.time; } });
   assert.equal(hit, null);
 });
+
+test('more pods are told of only where some are to come: none for the waves of a ship that is broken, below or above, and below no more sides than it has pods left', () => {
+  const heard = (above, ship) => {
+    const sim = crossed(begun({ size: 'siege', above: !above, base: BASES.full }), { ...O, size: 'siege', base: BASES.full }, ship), said = [];
+    fly(sim, 260, { each: (s, events) => { const { tower } = s.baseFight.stands ?? {}; if (tower) tower.dmg.hull = tower.dmg.hullMax; for (const e of events) if (e.type === 'waveNext') said.push([e.n, e.from?.length ?? null]); } });
+    return said;
+  };
+  const broken = (both) => Object.assign(both.pods.ship, { at: 'broken', went: 0, hull: 0 }), three = (both) => { both.pods.ship.seats = SEATS.map((_, i) => Number(i < 3)); };
+  assert.deepEqual(heard(false, broken), [[4, 3]]);
+  assert.deepEqual(heard(true, broken), [[4, null]]);
+  assert.deepEqual(heard(false, three)[0], [2, 3]);
+});

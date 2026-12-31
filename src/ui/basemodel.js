@@ -57,7 +57,7 @@ const ZONE_WORDS = Object.freeze({ inside: 'Inside the wall', wall: 'On the wall
 const { wall: WALL_HULL, tower: TOWER_HULL } = STAND_HULL;
 export const ROMAN = Object.freeze(['', 'I', 'II', 'III', 'IV', 'V']);
 /** What `by` lands on your base. */
-export const comesDown = (by) => (by === 'bloom' ? 'pods' : 'dropships');
+export const landsBy = (by) => (by === 'bloom' ? 'pods' : 'dropships');
 /** The best level of the thing `id`. */
 const mostOf = (id) => (id === 'port' ? PORT_PRICES.length : id === 'post' ? POST_PRICES.length : id === 'sat' ? SAT_PRICES.length : 3);
 
@@ -376,7 +376,7 @@ function panelOf(progress, { pick = null, move = null, ask = null, make = null }
     return { ...panel, title: `Move the ${nameOf(base, move)}`, sub: 'Pick a lit spot. Esc keeps it where it is.', line: taken ? 'On a dashed one, the gun there goes into the store.' : '' };
   }
   if (!pick) {
-    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming${foe.both ? ', above and below' : ''}. ${foe.drops ? `${foe.drops} ${comesDown(foe.by)}.` : ''}${foe.post ? ` They will go for the ${foe.post} outpost.` : ''}${foe.sat ? ' Their cruiser goes for the satellite first.' : ''}`.trim(), note: 'Esc goes back to the choices.' };
+    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming${foe.both ? ', above and below' : ''}. ${foe.drops ? `${foe.drops} ${landsBy(foe.by)}.` : ''}${foe.post ? ` They will go for the ${foe.post} outpost.` : ''}${foe.sat ? ' Their cruiser goes for the satellite first.' : ''}`.trim(), note: 'Esc goes back to the choices.' };
     const broken = keysOf(base).filter((at) => !['store', 'veh'].includes(placeOf(at)) && thingAt(base, at).broken);
     const stored = inStore(base).map(({ at, t, all, next }) => ownRow(base, at, t, { all, next, go: at, btn: rowFix(progress, at, readOnly) }));
     return {

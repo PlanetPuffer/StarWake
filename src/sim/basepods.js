@@ -15,7 +15,7 @@ import { openAt } from './basevehicles.js';
 import { OVERHEAD, createCrescentAbove } from './crescentabove.js';
 import { hypot2 } from './hypot.js';
 import { createPacks } from './packs.js';
-import { podDue, podOut, roomBelow, setsOut, shipAlone, sideOf, stillOff, wayOf } from './podsboth.js';
+import { podDue, podOut, roomBelow, seatsFree, setsOut, shipAlone, sideOf, stillOff, wayOf } from './podsboth.js';
 import { BELLS_MOST, POD_TIME } from './podtime.js';
 import { LET_GO } from './spacepods.js';
 import { meets } from './stops.js';
@@ -75,9 +75,9 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   const overhead = offShip.length ? createCrescentAbove({ emit }, { rng: draws.fork('crescent above'), side: () => (both ? LANDINGS.find(({ id }) => id === sideOf(both, 0)) : landings[0]?.spot ?? LANDINGS[0]), from: both?.pods.ship, clock: both?.t }) : null;
 
   const domeOver = (x, z) => sim.domes.some((d) => d.yours && d.up && hypot2(x - d.center.x, z - d.center.z) < d.radius + POD_LANDS.half);
-  /** The sides wave `w` comes down on: those the last ones left first, and no two on one while another is free. */
+  /** The sides wave `w` comes down on: those the last ones left first, and no two on one while another is free; of its ship's, as many as it has pods for. */
   function sidesOf(w) {
-    if (both) return list[w].map((_, i) => sideOf(both, both.sent + i));
+    if (both) return list[w].slice(0, offShip.includes(w) ? seatsFree(both, seatsHere()) : undefined).map((_, i) => sideOf(both, both.sent + i));
     const out = [];
     for (let i = 0; i < list[w].length; i++) {
       if (left.length === 0) left = [...shuffled(rng, POD_SIDES.filter((s) => !out.includes(s))), ...out];

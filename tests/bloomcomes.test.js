@@ -2,11 +2,14 @@
 // sides it names are those the first pods fall on; a raid goes for an outpost too; what it pays, and what comes of leaving it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { attackCard } from '../src/sim/baseattack.js';
+import { POST_RAID } from '../src/sim/baseposts.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { advanceRun, atWarp, attackBeside, createRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
 import { BASES, withPosts } from './basepacekit.js';
+import { baseSim } from './basefightkit.js';
 import { DT, controls } from './simkit.js';
 
 /** A run whose next sector is the Bloom's attack of `size` fought in `kind` (the first seed that draws one so, of those `also(card)`), chosen. */
@@ -60,13 +63,32 @@ test('one attack in two that has the ground in it sends a raid at an outpost, of
     assert.deepEqual(told, [next.fight.posts[0]], `${kind} ${size}`);
     const raiders = sim.enemies.filter((e) => e.raid?.far);
     assert.ok(raiders.length > 0 && raiders.every((e) => ['striker', 'gunner'].includes(e.role)), raiders.map((e) => e.role).join());
-    const none = flown(defending(kind, size, 9, base, ({ fight }) => !fight.posts).next);
-    fly(none, 100, () => { assert.ok(!none.drainEvents().some((e) => e.type === 'postRaid')); return false; });
   }
+  const none = flown(defending('ground', 'raid', 9, base, ({ fight }) => !fight.posts).next); // (with posts it is told of at 71 to 73 s)
+  fly(none, 110, () => { assert.ok(!none.drainEvents().some((e) => e.type === 'postRaid')); return none.baseFight.over !== null; });
+  assert.ok(none.time > 90);
 });
 
-test('skipped, Cairn holds it off alone and it is told; the run is the same as with a navy but for who came', () => {
+test('skipped, Cairn holds it off alone and it is told: some of it broken, never its tower, and nothing owed any more', () => {
   const { offered, sim } = defending('ground', 'assault'), away = advanceRun(offered, sim, routeCards(offered)[0]);
   assert.deepEqual([away.held.by, away.held.fell, away.wrath, away.base.last], ['bloom', false, null, 'assault']);
   assert.ok(away.held.broken > 0 && !away.base.tower.broken);
+});
+
+test('a raid at an outpost breaks it by the shells it drops there alone: a striker\'s own shots that go off beside it are none of them', () => {
+  const sim = baseSim({ by: 'bloom', size: 'raid', sector: 9, base: withPosts(BASES.usual, 4), posts: ['north'], quiet: true }), { posts, stands } = sim.baseFight, there = stands.posts.find((s) => s.stand.at === 'postnorth');
+  const at = there.flight.position, from = at.clone().add(new Vector3(0, 20, 60)), striker = sim.spawnEnemy('striker', from, undefined, 5, { side: 'bloom' });
+  posts.came([striker]);
+  striker.raid = { far: true, wait: Infinity, left: 1 };
+  let shots = 0;
+  sim.player.flight.position.copy(at).add(new Vector3(0, 30, -20));
+  for (let t = 0; t < 120; t += DT) {
+    striker.flight.position.copy(from);
+    striker.dmg.hull = striker.dmg.hullMax;
+    sim.player.flight.position.copy(at).add(new Vector3(0, 30, -20));
+    sim.step(DT, controls(sim));
+    for (const e of sim.drainEvents()) if (e.type === 'burst' && e.kind === 'strike' && e.pos.distanceTo(at) < 80) shots++;
+  }
+  assert.ok(shots > POST_RAID.stands, `${shots} of its shots went off there`);
+  assert.ok(there.alive);
 });

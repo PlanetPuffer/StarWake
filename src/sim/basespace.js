@@ -24,7 +24,7 @@ import { createShipsUp } from './baseshipsup.js';
 import { createSatellite, satBegins } from './satellite.js';
 import { fitOut, shieldFails } from './lander.js';
 import { POD_BREAKS, POD_ON_TOWER, createSpacePods } from './spacepods.js';
-import { STAYS, podWavesAt, podsAlone, podsOf, seatsLeft, shipLeft } from './podsboth.js';
+import { STAYS, podWavesAt, podsAlone, podsOf, seatsFree, seatsLeft, shipLeft } from './podsboth.js';
 import { createWaves } from './waves.js';
 
 const OUT = new Vector3(...CAIRN_WAY).negate();                     // the way up from the base, in the space over it
@@ -267,8 +267,10 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     pods.send(w, withShip && w === 0);
     dark++;
   }
+  /** Whether any pod is to come in wave `w`: of its ship's, while that is there or to come, with one that is owed to no wave. */
+  const podsIn = (w) => !sent.ship.includes(w) || (cruiserLeft() && (both ? seatsFree(both) > 0 : cruiserDue() || pods.left > pods.owed));
   const waves = createWaves(list, both ? { ...(sent ? podWavesAt : wavesAt)(size), from: both.waves } : { first: withShip ? 0 : FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
-    send: pods ? (_lot, w) => sendPod(w) : send, told(w) { emit({ type: 'waveNext', n: w + 1, from: null, ...(pods && { pods: true }) }); },
+    send: pods ? (_lot, w) => sendPod(w) : send, told(w) { if (!pods || podsIn(w)) emit({ type: 'waveNext', n: w + 1, from: null, ...(pods && { pods: true }) }); },
   });
   const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, together, room, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up, sat: () => (sat?.whole ? sat.body : null), borne: withShip ? () => cruiser?.pack.born ?? [] : undefined }), { fliers } = raiders;
   /** Whether any of the force is left or to come: a dropship with its load, or the cruiser. */

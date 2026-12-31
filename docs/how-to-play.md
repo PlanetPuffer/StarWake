@@ -504,10 +504,11 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
   there, as your next sector. Shoot down the dropships or the pods before they land, then what they set down. Beat them all and you are paid
   as for a fleet battle.
 - **From sector 7 half of the assaults and sieges are fought above and below at once.** Beside `Go` you choose where you begin: `On the ground`, or
-  `Above`, in space over Cairn. Climb through the clouds to go up, dive at Cairn to come down, as often as you like. Above, shoot down the dropships on
+  `Above`, in space over Cairn. Climb through the clouds to go up, dive at Cairn to come down, as often as you like. Above, shoot down a navy's dropships on
   their way and break the gun of the cruiser that fires on Cairn. Below, fight what lands, and shoot the cruiser's marker down before its shot comes:
-  that shot is lost. The place you leave goes on without you: the base stops what landed by itself, and pays for it in things broken and tower. The
-  cruiser runs out of shots in time and leaves, so holding the ground to the end wins too.
+  that shot is lost. Against the Bloom there is no such gun: above, shoot the pods in their seats and on their way, or break the Crescent; below, meet what comes down. It leaves a minute after its
+  last pod. The place you leave goes on without you: the base stops what landed by itself, and pays for it in things broken and tower. The
+  navy's cruiser runs out of shots in time and leaves, so holding the ground to the end wins too.
 - **Go anywhere else and Cairn fights alone.** Some of it may be broken, never its tower. Fixing a thing costs a quarter of what it
   cost, and on average less than defending would have paid.
 - **If the tower falls while you fight there, the run is over** and everything is broken, still yours, and put back at half the

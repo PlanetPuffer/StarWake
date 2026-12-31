@@ -8,7 +8,7 @@ Everything of the attack stands behind debug keys. This brings it into runs, tel
 3. **Told** (`routemodel.js`, `basemodel.js`, `messages.js`, `summarymodel.js`, the map's base mark): pods, sides, the outpost, the satellite; `MORE PODS`
    for its next wave; `overran` as the tower falls.
 4. **Outposts**: half of its attacks with the ground in them send a raid at one, as a navy's; no pod.
-5. **Codex and how to play**: the pod and the soldier get their pages, the Crescent's says what it does over Cairn; `docs/how-to-play.md`.
+5. **Codex and how to play**: the Crescent's page says what it does over Cairn (the pod and the soldier have none of their own: a page needs a show, and nothing stages them away from your base's ground); `docs/how-to-play.md`.
 6. **Pace**: `tests/tools/basepace.mjs` before and after; skipping all under 15% of a run's earnings, or its anger counts one time in two.
 7. **Bands**: `tests/bloomband*.test.js`, `by: 'bloom'` through a navy's tests, by `tests/sample.js`; measured first on GitHub.
 8. Last: `simtrace` of the navies' attacks, `test:quick`, `show.test.js`, the spec's Built part, `changes/`, `docs/verify/`.
