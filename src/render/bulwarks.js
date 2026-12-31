@@ -11,7 +11,7 @@ const SIDES = [1, -1], IN_POD = 0.78, AJAR = 0.38, TAIL = 17; // of its size, as
 const HEAVES = 0.95, SINKS = 1.0, BELLY = 3.2; // units: how far it rises and sinks over a step, and sinks as it settles to fire; how high its middle is as it lies dead
 const LAUNCHED = 8;                         // of its small missiles in the air at once, each
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, min, max, PI } = Math;
-const UP = new THREE.Vector3(0, 1, 0), GRIT = new THREE.Color(0xb5b3a6), WORN = new THREE.Color(0.7, 0.76, 0.84); // the dust of a wall's landing; its bone, greyer and deeper than a soldier's: so great a side of theirs is washed out by the sun
+const UP = new THREE.Vector3(0, 1, 0), GRIT = new THREE.Color(0xa29d88), WORN = new THREE.Color(0.7, 0.76, 0.84); // the dust of a wall's landing; its bone, greyer and deeper than a soldier's: so great a side of theirs is washed out by the sun
 
 /**
  * Those of `sim`'s fight, in `group`. `tools`: `{ herd(name, material, count), coat(size), strips(count, how white they burn), lies(material), under (underlight.js), effects, meshOf(ship), high(x, z) }`, bloomarmy.js's own.
@@ -51,7 +51,7 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, under,
   function lands(i, w) {
     const k = HOMES[i].k, s = sin(w.yaw), c = cos(w.yaw);
     trodden.push(new THREE.Vector3(w.x, w.y, w.z));
-    for (let j = 0; j < 8; j++) { const a = k * (0.4 + 0.7 * Math.random()), z = (j - 3.5) * 0.7, x1 = k * (2.4 + 1.6 * Math.random()), z1 = (j - 3.5) * 0.7; effects.pressedOut(v.set(w.x + a * c + z * s, w.y + 0.3, w.z - a * s + z * c), x1 * c + z1 * s, -x1 * s + z1 * c, 1.7 + 0.8 * Math.random(), GRIT); }
+    for (let j = 0; j < 8; j++) { const a = k * (0.4 + 0.7 * Math.random()), z = (j - 3.5) * 0.7, x1 = k * (2.4 + 1.6 * Math.random()), z1 = (j - 3.5) * 0.7; effects.pressedOut(v.set(w.x + a * c + z * s, w.y + 0.3, w.z - a * s + z * c), x1 * c + z1 * s, -x1 * s + z1 * c, 1.6 + 0.8 * Math.random(), GRIT); }
   }
 
   function draw(b, dt, time, eye) {

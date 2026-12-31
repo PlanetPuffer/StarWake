@@ -46,7 +46,7 @@ const cleft = (s, { nu = 10, nv = 3, egg = { nu: 9, nv: 7 } } = {}) => s.within(
 });
 
 /** Its walls: [which side, where along it, how high, how far out, half as long as it is, its tone]; the hind pair stands inside the fore pair, so that they pass, and the fore pair at its longest step ends behind the gate. */
-const WALL = [[1, 4.0, 8.8, 7.5, 3.1, BONE], [-1, 4.0, 10.0, 7.5, 3.2, HORN], [1, 9.0, 9.2, 5.8, 3.0, HORN], [-1, 9.0, 8.2, 5.8, 3.0, BONE]];
+const WALL = [[1, 3.6, 8.8, 7.5, 3.1, BONE], [-1, 3.6, 10.0, 7.5, 3.2, HORN], [1, 8.2, 9.2, 5.8, 3.0, HORN], [-1, 8.2, 8.2, 5.8, 3.0, BONE]];
 const wall = ([k, , h, , half, tone]) => (s) => backed(s, (u, v, deep = 0) => {
   const e = 2 * u - 1, [r, y] = along([[0, 0], [0.25, 1.8], [0.1, 0.6 * h], [-1.2, h]], v);
   return [k * (r - deep + 0.8 * (1 - abs(e))), y + 0.22 * e * e * (1 - v) - (v > 0.5 ? 1.3 * (1 - u) * (2 * v - 1) : 0), half * e * mix(1, 0.9, v) + 0.7 * v * v];
