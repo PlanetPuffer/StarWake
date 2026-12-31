@@ -274,7 +274,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
   assert.deepEqual(others, {}, 'no such thing to fly by'); // (`by` for `comes`: a navy flew three files of the Bloom's bands)
   const made = pilotIn({ base, hands, sector, seed, hull, gun, level, size, kind, stays, raided, guards, takes, invincible: hands === 'away', above: way === 'above' || way === 'up', comes }), { by, fly, o } = made, trip = { since: 0, trips: 0, going: false };
   let { sim } = made, { baseFight: fight, player: p } = sim;
-  const broke = [], out = { seed, legs: [], won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, charges: { at: 0, struck: 0 }, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, few: 0, fewPast: 0, manyPast: 0, kinds: [] }, garage: { of: fight.garage?.of ?? 0, lost: 0, quick: 0, timed: 0 }, post: { raid: false, hit: false, shields: 0 }, marks: { came: 0, landed: 0, domes: 0, you: 0, wing: 0, guns: 0, ships: 0 } }, alive = new Set(), down = new Map();
+  const broke = [], out = { seed, legs: [], won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, beams: { at: 0, struck: 0 }, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, few: 0, fewPast: 0, manyPast: 0, kinds: [] }, garage: { of: fight.garage?.of ?? 0, lost: 0, quick: 0, timed: 0 }, post: { raid: false, hit: false, shields: 0 }, marks: { came: 0, landed: 0, domes: 0, you: 0, wing: 0, guns: 0, ships: 0 } }, alive = new Set(), down = new Map();
   if (wing) {
     sim.callWing();
     sim.beacon.left = seconds;
@@ -290,8 +290,8 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     out.taken += Math.max(0, had - p.dmg.hull - p.dmg.shield);
     const events = sim.drainEvents(), kills = events.filter((e) => e.type === 'kill');
     for (const e of events) {
-      if (e.type === 'crescentFires' && e.sat) out.charges.at++; // (the Crescent's at your satellite; those that reached it)
-      if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) out.charges.struck++;
+      if (e.type === 'crescentFires' && e.sat) out.beams.at++; // (the Crescent's at your satellite; those that reached it)
+      if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) out.beams.struck++;
       if (e.type === 'cruiserAbove' && e.what === 'marks') out.marks.came++;
       if (e.type === 'cruiserAbove' && e.what === 'lands') out.marks[e.dome ? 'domes' : 'landed']++;
       if (e.type === 'garage' && e.what in out.garage) out.garage[e.what]++;
@@ -349,7 +349,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
   const died = !p.alive, end = fight.settle();
   out.garage.wrecks = (end.base.vehicles ?? []).filter((v, i) => v.broken && !base.vehicles[i].broken).length; // (with what the tower's fall breaks)
   if (died) out.killer = sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash';
-  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), cruiser: fight.inSpace && fight.cruiser ? { ...(comes === 'bloom' ? { shots: out.charges.struck, spoilt: out.charges.at - out.charges.struck } : { shots: fight.cruiser.shots, spoilt: fight.cruiser.spoilt }), left: fight.cruiser.alive } : null, broken: [...broke, ...fight.broken], score: sim.score, up: { ...out.up, kinds: [...new Set(out.up.kinds)] }, skipped: breaks(forceAt(sector, size), (kind === 'space' ? guardOf : groundGuard)(base)), taken: (60 * out.taken) / out.seconds };
+  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), cruiser: fight.inSpace && fight.cruiser ? { ...(comes === 'bloom' ? { shots: out.beams.struck, spoilt: out.beams.at - out.beams.struck } : { shots: fight.cruiser.shots, spoilt: fight.cruiser.spoilt }), left: fight.cruiser.alive } : null, broken: [...broke, ...fight.broken], score: sim.score, up: { ...out.up, kinds: [...new Set(out.up.kinds)] }, skipped: breaks(forceAt(sector, size), (kind === 'space' ? guardOf : groundGuard)(base)), taken: (60 * out.taken) / out.seconds };
 }
 
 // ---------- many of them, held to a limit ----------

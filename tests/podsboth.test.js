@@ -310,7 +310,7 @@ test('no more soldiers are on the ground, or on their way there, than there is r
   assert.ok(most <= BELLS_MOST && most > 6, `${most}`);
 });
 
-test('below, its beams come on to your satellite as it charges, one charge in two at the most', () => {
+test('below, its beam comes on to your satellite, one in two at the most', () => {
   const sim = begun({ base: { ...BASES.full, sat: { level: 2 } } }), hits = [];
   fly(sim, 320, { each: (s, events) => { for (const e of events) if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) hits.push(s.time); } });
   assert.ok(hits.length >= 2, `${hits}`);
@@ -419,7 +419,7 @@ test('broken long ago, it has fallen long ago', () => {
   assert.ok(down.baseFight.overhead.gone);
 });
 
-test('its beams do not strike your satellite as you cross: not in a moment, nor while it is too hurt to charge', () => {
+test('its beam does not strike your satellite as you cross: not in a moment, nor while it is too hurt to fire', () => {
   let sim = begun({ above: true, base: { ...BASES.full, sat: { level: 2 } } });
   fly(sim, 80);
   sim.crescent.beam.next = -7;
@@ -477,7 +477,7 @@ test('a pod off the ship takes as long to the planet\'s air below as above', () 
   assert.ok(Math.abs(mean(below) / mean(above) - 1) < 0.15, `${mean(above).toFixed(1)} s above, ${mean(below).toFixed(1)} s below`);
 });
 
-test('its pods gone before you crossed, it still charges your satellite when you come up again', () => {
+test('its pods gone before you crossed, it still fires on your satellite when you come up again', () => {
   for (const left of [5, 0]) {
     const o = { ...O, base: { ...usualAt(8), sat: { level: 4 } } };
     let sim = baseSim({ ...o, above: true });

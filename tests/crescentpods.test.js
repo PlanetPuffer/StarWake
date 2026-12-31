@@ -153,16 +153,16 @@ test('what hurries its pods is your own harm and your wing\'s, on its hull, a po
 
 test('a beam that has turned it off its round costs it the way back: it lets none go till it is on its way round again, so that none has a shorter way for it', () => {
   const sim = attack({ seed: 1, base: { ...BASES.full, sat: { level: 4 } } }), off = [];
-  let charged = false;
+  let fired = false;
   go(sim, (f) => f.over || (here(f) && seated(f).length === 0), { most: 260, each(f) {
     alone(f);
     for (const k of f.landings) {
       if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long);
-      if (charged && k.phase === 'lights' && !off.includes(k)) { off.push(k); assert.ok(f.cruiser.flight.position.length() > LET_GO.within[0] - 10, `${f.cruiser.flight.position.length()}`); }
+      if (fired && k.phase === 'lights' && !off.includes(k)) { off.push(k); assert.ok(f.cruiser.flight.position.length() > LET_GO.within[0] - 10, `${f.cruiser.flight.position.length()}`); }
     }
-    charged ||= f.cruiser?.beam.phase === 'fire';
+    fired ||= f.cruiser?.beam.phase === 'fire';
   } });
-  assert.ok(charged && off.length > 0, `${charged} ${off.length}`);
+  assert.ok(fired && off.length > 0, `${fired} ${off.length}`);
 });
 
 test('a slug through two pods in their seats hurts the ship once, and a blast that reaches a pod alone hurts it as much as the pod', () => {

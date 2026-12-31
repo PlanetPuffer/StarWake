@@ -215,7 +215,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     for (const d of both.drops) if (d.at === 'crosses' && (d.gone = Math.min(1, d.gone + dt / wayOf(d))) >= 1 - POD_TIME.far / wayOf(d)) comesOn(d, true);
     if (rushed() && overhead.may && aboardNow() === 0 && seatsHere() > 0) sits(podEarly(both, seatsHere()));
     const owed = aboardNow(), left = seatsHere() + owed;
-    if (shipAlone(both, dt, rushed() && left > 0, owed > 0, left)) world.charged();
+    if (shipAlone(both, dt, rushed() && left > 0, owed > 0, left)) world.burnt();
   }
   const seatsHere = () => (ship.at === 'due' || ship.at === 'here' ? overhead.full.reduce((n, full) => n + Number(full), 0) : 0);
   /** The record's pods and their ship as they stand. */

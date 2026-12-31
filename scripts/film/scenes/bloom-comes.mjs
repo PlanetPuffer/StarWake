@@ -1,5 +1,5 @@
 // The Bloom's attack on Cairn as a pilot meets it, all from the pilot's seat (src/sim/spacepods.js, basepods.js, crescentabove.js, bulwark.js): in
-// space the Crescent comes with eight lit pods, lets them go, one is shot as it falls, its own flyers come (none it has fused), it charges your satellite; then below, the
+// space the Crescent comes with eight lit pods, lets them go, one is shot as it falls, its own flyers come (none it has fused), it fires on your satellite; then below, the
 // ship small and pale high up with its lines of fire, a pod drilled in outside the wall and opening, the packs and a shield walker at the wall with
 // the guns answering, and back above, the ship broken. Your ship is flown by the scene; the harm some things take is set so that each is seen out.
 import { attackBase, f, fight, hour, inShip, keep, point, say, sim, steer, sw, tough, until, v } from '../kit.js';
@@ -133,7 +133,7 @@ const scenes = {
       sw.input.fire = mark.alive && u > 0.3;
     },
   },
-  charge: {
+  beam: {
     seconds: 8, seat: true, cut: true,
     set: () => {
       space(4); laden();
@@ -142,7 +142,7 @@ const scenes = {
       until(() => { calm(); return c().laden.left < SEATS.length && c().laden.goes; }, 90);
       c().beam.next = 0;
       until(() => { calm(); return c().beam.phase === 'wind'; }, 90);
-      say('Then it charges your satellite');
+      say('Then it fires on your satellite');
     },
     fly: (u) => {
       calm();
