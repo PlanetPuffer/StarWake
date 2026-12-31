@@ -270,7 +270,7 @@ const ALL = [
     pieces: { hub: { draw: DIGGER.hub }, ...Object.fromEntries(Array.from({ length: BLADES }, (_, i) => [`blade ${i}`, { draw: DIGGER.blade, on: 'hub' }])) },
     pose({ turned = 0 }, parts) { for (let i = 0; i < BLADES; i++) bladeAt(i, turned).decompose(parts[`blade ${i}`].position, parts[`blade ${i}`].quaternion, parts[`blade ${i}`].scale); } },
   { name: 'army sky guard', ground: 0, travel: { lift: [-0.12, 1.32], rolled: [0, 6.3] }, // (its gun from the ground near by to nearly overhead; its drum round once)
-    pieces: { drum: { draw: SKYGUARD.drum }, ...Object.fromEntries([0, 1, 2].map((i) => [`rind ${i}`, { draw: SKYGUARD[`rind ${i}`], on: 'drum' }])), cradle: { draw: SKYGUARD.cradle }, gun: { draw: SKYGUARD.gun, on: 'cradle' } },
+    pieces: { drum: { draw: SKYGUARD.drum }, ...Object.fromEntries([0, 1, 2].map((i) => [`rind ${i}`, { draw: SKYGUARD[`rind ${i}`], on: 'drum' }])), cradle: { draw: SKYGUARD.cradle }, 'half 1': { draw: SKYGUARD['half 1'], on: 'cradle' }, 'half -1': { draw: SKYGUARD['half -1'], on: 'cradle' }, gun: { draw: SKYGUARD.gun, on: 'cradle' } },
     pose({ lift = 0, rolled = 0 }, parts) { parts.drum.position.y = GUARD_DRUM; parts.drum.rotation.x = -rolled; parts.cradle.position.y = GUARD_AXLE; parts.gun.rotation.x = lift; },
     allow: [{ kind: 'carried', part: 'cradle', why: 'it rides over its drum on the light between them, touching nothing, so the drum turns under it' }] },
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),

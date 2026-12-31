@@ -1,16 +1,18 @@
 // The Bloom's sky guard, drawn into the kit in shell (shellparts.js; drawn first, and chosen, in docs/mockups/bloom-army/otherworld.js, 'A sky guard'): one thick gun, wound of unlike shells about a light and
 // pointing where it fires, on an axle between two unlike half rings, over a drum it rolls on whose three shells lie round a lit core.
 //
-// Drawn as the bodies it moves as, each about what it turns on: the `drum` and its shells, `rind 0` to `rind 2`, about the drum's own axis, GUARD_DRUM over the ground; the `cradle` and the `gun` about the
-// gun's axle, GUARD_AXLE over the ground, straight above that. y up, -z ahead, the axles along x, in the world's units.
+// Drawn as the bodies it moves as, each about what it turns on: the `drum` and its shells, `rind 0` to `rind 2`, about the drum's own axis, GUARD_DRUM over the ground; the `cradle` (the ring its gun turns on), the
+// half rings on that, `half 1` and `half -1`, and the `gun` about the gun's axle, GUARD_AXLE over the ground, straight above that; and the `light` that bears the cradle, from 0 to 1 up, stretched between it and the drum. y up, -z ahead, the axles along x, in the world's units.
 import { Matrix4 } from 'three';
 import { BONE, DARK, HORN, IVORY, LIGHT, PLUM, mix, shellwork } from './shellparts.js';
 
 const { PI, sin, cos } = Math, DEG = PI / 180, SCALE = 1, AXLE = 9.6, DRUM = 2.7, WIDE = 4.3; // the drawing's units to the world's; how high the gun's axle is in it; how far round its drum is out, and half as wide as that is
 /** How wide a middling plate of it is, by which its marks are measured (shellcoat.js); how high its gun's axle is and its drum's, which is as far out as it rolls; half as wide as that is. */
 export const GUARD_SHELL = 4.6, GUARD_AXLE = AXLE * SCALE, GUARD_DRUM = DRUM * SCALE, GUARD_WIDE = WIDE * SCALE;
-/** How far ahead of its axle its gun's mouth is, and how far out that is: no shot of it is wider. */
-export const GUARD_MOUTH = 13.2 * SCALE, GUARD_BORE = 1.7 * SCALE;
+/** How far out the drum's core is, on which it stands with its shells off. */
+export const GUARD_CORE = (DRUM - 0.85) * SCALE;
+/** How far ahead of its axle its gun's mouth is, and how far out its bore is there: no shot of it is wider. */
+export const GUARD_MOUTH = 13.2 * SCALE, GUARD_BORE = 1.15 * SCALE;
 const inUnits = (draw, far) => (k) => { const s = shellwork(k, { size: GUARD_SHELL }); s.within(new Matrix4().makeScale(SCALE, SCALE, SCALE), () => draw(s, far)); };
 const AHEAD = new Matrix4().makeRotationY(PI / 2); // from along x to along the gun
 
@@ -33,35 +35,40 @@ const rind = ([a0, a1, wide, crown, paint]) => (s, far) => {
   const a = ((a0 + a1) / 2) * DEG;
   s.plate(rolled([0, 0, 0], [a0, a1], () => DRUM, () => WIDE * wide, { skew: 5, crown }), body(0.55, far, { nu: far ? 2 : 3, nv: Math.round((a1 - a0) / (far ? 34 : 24)), out: [0, sin(a), -cos(a)], paint }));
 };
-function drum(s, far) { // its core: dark, three bands of light round it that show between its shells; a deep dark drive in either end, a light at the bottom
-  const r = DRUM - 0.85, w = WIDE - 0.3, n = far ? 8 : 10;
+function drum(s, far) { // its core: dark, three bands of light round it that show between its shells; a deep dark drive in either end
+  const w = WIDE - 0.3, n = far ? 8 : 10, r = GUARD_CORE / SCALE;
   turned(s, [[r, -w], [r, -2.6], [r, -1.8], [r, -0.4], [r, 0.4], [r, 1.8], [r, 2.6], [r, w]], { n, paint: [DARK, LIGHT, DARK, LIGHT, DARK, LIGHT, DARK] });
-  const end = far ? [[r, w], [1.6, w + 0.6], [0.9, w - 0.3], [0.02, w - 0.3]] : [[r, w], [1.78, w], [1.62, w + 0.62], [1.2, w + 0.62], [1.0, w - 0.4], [0.02, w - 0.4]], paint = far ? [HORN, DARK, DARK] : [DARK, HORN, IVORY, LIGHT, DARK];
+  const end = far ? [[r, w], [1.65, w + 0.62], [1.2, w + 0.62], [0.02, w - 0.2]] : [[r, w], [1.78, w], [1.62, w + 0.62], [1.2, w + 0.62], [1.0, w - 0.4], [0.02, w - 0.4]], paint = far ? [HORN, IVORY, DARK] : [DARK, HORN, IVORY, DARK, DARK];
   for (const k of [0, 1]) s.within(new Matrix4().makeRotationY(k * PI), () => turned(s, end, { n, paint, flow: 0.8 }));
 }
 /** One of the two half rings either side of its gun, seen from both sides: light and dark by turns within, as it was drawn. */
 function half(s, far, x, [a0, a1], R, W, paint, nv) {
-  const P = rolled([x, 0, 0], [a0, a1], R, W, { crown: 0.3 }), a = (a0 + a1) / 2 * DEG, steps = far ? nv : 2 * nv;
+  const P = rolled([x, 0, 0], [a0, a1], R, W, { crown: 0.3 }), a = (a0 + a1) / 2 * DEG, bands = Math.round((2 * nv) / 3);
   s.plate(P, body(0.6, far, { nu: far ? 1 : 3, nv, out: [0, sin(a), -cos(a)], paint }));
-  s.plate((u, v) => P(mix(0.08, 0.92, u), mix(0.02, 0.98, v), far ? 0.3 : 0.66), { nu: 1, nv: steps, thin: true, out: [0, -sin(a), cos(a)], paint: (u, v) => (Math.floor(v * 2 * nv) % 3 === 1 ? LIGHT : DARK) });
+  // Within: a band of light to every two of dark, at the same places near and far; far off its lining goes out to the edges, or the shell's own inside would shine past it.
+  const lines = (v) => { const i = Math.min(2 * bands - 1, Math.floor(v * 2 * bands + 1e-6)), k = v * 2 * bands - i; return (Math.floor(i / 2) + (i % 2 ? 2 / 3 + k / 3 : (2 / 3) * k)) / bands; }, [u0, v0] = far ? [0, 0] : [0.08, 0.02];
+  s.plate((u, v) => P(mix(u0, 1 - u0, u), mix(v0, 1 - v0, lines(v)), far ? 0.12 : 0.66), { nu: 1, nv: 2 * bands, thin: true, out: [0, -sin(a), cos(a)], paint: (u, v) => (Math.floor(v * 2 * bands) % 2 ? LIGHT : DARK) });
 }
-function cradle(s, far) {
-  half(s, far, 4.7, [-150, 62], (v) => 4.8 - 0.7 * v ** 3, (v) => mix(1.35, 1.0, v), (u, v) => (v > 0.4 && v < 0.52 ? PLUM : BONE), 9);
-  half(s, far, -4.7, [-52, -232], (v) => 4.8 + 0.9 * v ** 2, (v) => mix(1.2, 1.5, v), (u, v) => (v < 0.16 ? PLUM : BONE), 8);
+const side = (k) => (s, far) => { // a half ring, the boss its gun's axle turns in, and the light between them
+  if (k > 0) half(s, far, 4.7, [-150, 62], (v) => 4.8 - 0.7 * v ** 3, (v) => mix(1.35, 1.0, v), (u, v) => (v > 0.4 && v < 0.52 ? PLUM : BONE), 9);
+  else half(s, far, -4.7, [-52, -232], (v) => 4.8 + 0.9 * v ** 2, (v) => mix(1.2, 1.5, v), (u, v) => (v < 0.16 ? PLUM : BONE), 8);
   const boss = far ? [[1.95, 3.5], [2.1, 5.1], [1.35, 5.6], [0.02, 4.8]] : [[1.95, 3.5], [2.12, 4.2], [2.12, 5.0], [1.75, 5.6], [1.35, 5.6], [1.15, 4.6], [0.02, 4.6]];
-  for (const k of [1, -1]) {
-    s.within(new Matrix4().makeRotationY(k > 0 ? 0 : PI), () => turned(s, boss, { n: far ? 7 : 10, paint: far ? [DARK, IVORY, DARK] : [DARK, HORN, HORN, IVORY, LIGHT, DARK], flow: 0.7 }));
-    for (const a of [-1.3, -2.2, 0.4 * k - 0.4]) s.horn([[k * 4.6, sin(a) * 1.7, -cos(a) * 1.7], [k * 4.7, sin(a) * 4.6, -cos(a) * 4.6]], [[0.36, 0.36], [0.36, 0.36]], { n: far ? 3 : 4, rows: 1, paint: LIGHT, tip: null, flow: 0.7 });
-  }
-  // The ring its gun turns on, broken, over the drum; what bears on that, a light between them.
-  s.plate((u, v) => { const g = mix(-2.9, 0.8, v), r = mix(3.6, 2.7, u); return [sin(g) * r, -3.4, -cos(g) * r]; }, body(0.8, far, { nu: 1, nv: far ? 6 : 10, out: [0, 1, 0], paint: (u, v) => (v > 0.36 && v < 0.5 ? PLUM : BONE) }));
-  s.within(new Matrix4().makeTranslation(0, -5.1, 0).multiply(new Matrix4().makeRotationZ(PI / 2)), () => turned(s, [[1.7, 0.95], [2.75, 1.25], [2.75, 1.6], [0.02, 1.6]], { n: far ? 6 : 10, paint: [LIGHT, DARK, DARK], flow: 0.6 }));
+  s.within(new Matrix4().makeRotationY(k > 0 ? 0 : PI), () => turned(s, boss, { n: far ? 6 : 10, paint: far ? [HORN, IVORY, DARK] : [DARK, HORN, HORN, IVORY, DARK, DARK], flow: 0.7 }));
+  for (const a of [-1.3, -2.2, 0.4 * k - 0.4]) s.horn([[k * 4.6, sin(a) * 1.7, -cos(a) * 1.7], [k * 4.7, sin(a) * 4.6, -cos(a) * 4.6]], [[0.36, 0.36], [0.36, 0.36]], { n: far ? 3 : 4, rows: 1, paint: LIGHT, tip: null, flow: 0.7 });
+};
+/** How far under the gun's axle the light that bears the cradle leaves it. */
+export const GUARD_BORNE = 3.75 * SCALE;
+function cradle(s, far) { // the ring its gun turns on, broken; the dark foot under that
+  s.plate((u, v) => { const g = mix(-2.9, 0.8, v), r = mix(3.6, 2.7, u); return [sin(g) * r, -3.05, -cos(g) * r]; }, body(0.5, far, { nu: 1, nv: far ? 6 : 10, out: [0, 1, 0], paint: (u, v) => (v > 0.36 && v < 0.5 ? PLUM : BONE) }));
+  s.within(new Matrix4().makeRotationZ(PI / 2), () => turned(s, [[0.02, -GUARD_BORNE / SCALE], [2.3, -GUARD_BORNE / SCALE], [2.75, -3.3], [0.02, -3.2]].slice(0, far ? 3 : 4), { n: far ? 6 : 10, paint: DARK, flow: 0.6 }));
 }
+const light = (s, far) => s.within(new Matrix4().makeRotationZ(PI / 2), () => turned(s, [[1.5, 0], [1.2, 0.45], [2.1, 1]], { n: far ? 5 : 10, paint: LIGHT, flow: 0.6 }));
 function gun(s, far) {
-  s.within(AHEAD, () => { // the dark bore, its collars of light, the binding at its mouth and the light far down that
-    turned(s, [[0.02, -5.2], [1.05, -5.2], [2.2, -4.3], [2.2, -3.7], [1.0, -3.5], [0.95, 2.9], [2.12, 3.0], [2.12, 3.5], [0.95, 3.6], [0.95, 7.1], [1.85, 7.2], [1.85, 7.7], [0.9, 7.8], [0.85, 9.2]].filter((_, i) => !far || ![2, 6, 8, 10, 12].includes(i)), { n: far ? 6 : 8, paint: far ? [DARK, DARK, DARK, DARK, LIGHT, DARK, LIGHT, DARK] : [DARK, DARK, LIGHT, LIGHT, DARK, LIGHT, LIGHT, LIGHT, DARK, LIGHT, LIGHT, LIGHT, DARK], flow: 0.4 });
-    turned(s, [[0.85, 9.2], [0.5, 9.2], [0.5, 12.2], [0.02, 12.4]].slice(far ? 1 : 0), { n: far ? 4 : 7, paint: far ? LIGHT : [DARK, LIGHT, LIGHT], flow: 1 });
-    turned(s, [[1.6, 11.3], [2.34, 11.3], [2.34, 11.9], [1.6, 11.9]], { n: far ? 8 : 12, paint: [DARK, HORN, HORN] });
+  s.within(AHEAD, () => { // what its shells are wound about, dark, its collars of light; its bore; the binding at its mouth
+    if (far) turned(s, [[0.02, -5.4], [2.05, -5.4], [2.2, -3.9], [1.0, -3.5], [0.95, 2.9], [2.12, 3.25], [0.95, 3.6], [0.95, 7.1], [1.85, 7.45], [0.9, 7.8], [0.85, 9.2]], { n: 6, paint: [DARK, DARK, LIGHT, DARK, LIGHT, LIGHT, DARK, LIGHT, LIGHT, DARK], flow: 0.4 });
+    else turned(s, [[0.02, -5.4], [2.05, -5.4], [2.2, -4.3], [2.2, -3.7], [1.0, -3.5], [0.95, 2.9], [2.12, 3.0], [2.12, 3.5], [0.95, 3.6], [0.95, 7.1], [1.85, 7.2], [1.85, 7.7], [0.9, 7.8], [0.85, 9.2]], { n: 8, paint: [DARK, DARK, LIGHT, LIGHT, DARK, LIGHT, LIGHT, LIGHT, DARK, LIGHT, LIGHT, LIGHT, DARK], flow: 0.4 });
+    turned(s, [[1.62, 12.3], [1.2, 12.3], [1.12, 9.6], [0.42, 9.4], [0.02, 9.2]], { n: far ? 5 : 7, paint: [DARK, DARK, DARK, LIGHT], flow: 1 }); // its bore, dark, and the small light deep in that
+    turned(s, [[1.6, 11.3], [2.34, 11.3], [2.34, 11.9], [1.6, 11.9]], { n: far ? 7 : 11, paint: [DARK, HORN, HORN] });
   });
   turned(s, [[1.2, -4.62], [1.2, 4.62]], { n: far ? 5 : 8, paint: DARK });
   const shell = (P, t, nu, nv, rest) => s.plate(P, body(t, far, { nu: far ? Math.ceil(nu / 2) : nu, nv: far ? nv - 1 : nv, ...rest }));
@@ -71,6 +78,6 @@ function gun(s, far) {
   shell(tube((v) => 2.05 - 0.35 * v, [84, 226], [-6.6, -13.2], 1.4, 0.1), 0.5, 5, 2, { out: [-1, 0.4, 0], flow: [0.7, 1], paint: BONE });
   shell(tube((v) => 2.2 - 0.3 * v, [246, 404], [-6.6, -12.6], -1.4, -0.1), 0.5, 5, 3, { out: [0.9, -0.6, 0], flow: [0.6, 1], paint: (u, v) => (v > 0.34 && v < 0.66 ? PLUM : BONE) });
 }
-const drawn = (far) => Object.freeze({ drum: inUnits(drum, far), ...Object.fromEntries(RINDS.map((a, i) => [`rind ${i}`, inUnits(rind(a), far)])), cradle: inUnits(cradle, far), gun: inUnits(gun, far) });
+const drawn = (far) => Object.freeze({ drum: inUnits(drum, far), ...Object.fromEntries(RINDS.map((a, i) => [`rind ${i}`, inUnits(rind(a), far)])), cradle: inUnits(cradle, far), 'half 1': inUnits(side(1), far), 'half -1': inUnits(side(-1), far), light: inUnits(light, far), gun: inUnits(gun, far) });
 /** The bodies it is drawn as, near by and far off. */
 export const SKYGUARD = drawn(false), SKYGUARD_FAR = drawn(true);

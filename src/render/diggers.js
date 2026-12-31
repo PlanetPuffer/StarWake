@@ -12,6 +12,7 @@ export const MOST = 6;
 const HEAPS = 420, SODS = 4, CLODS = 4, LIT = 16; // heaps of broken ground kept at once, the oldest making way; sods turned out in each; lumps of bare earth in each, the first the bank it is; how many still glow at once
 const MOUTH = 6;                             // heaps where it goes in or comes up: about it, and one over it as it is gone
 const GROWS = 0.45, FALLS = 30, GLOWS = 2.6; // s a heap takes to rise; units a second a second; s the light in its crack lasts
+export const ENDS = 2;                       // how many things under it can light the earth (earthMaterial)
 const LUMP = 16;                             // numbers kept of each lump: see lumps()
 const IN_POD = 0.8, BITES = 0.14, STEPS = 48; // of its size, folded in its pod; units its rim presses into the ground; how finely that rim is measured
 const TUBE = 1.9, OUT = DIGGER.radius - TUBE, CHISEL = 1.2; // units: half as thick as the ring is, the middle of that from its own, and how far its chisels stand out of its side
@@ -20,7 +21,7 @@ const SPARKS = 96, SPARKED = 0.007, SPRAY = 6;      // sparks in the air at once
 const PRESSES = 1, IN = 6, ROCKS = 0.05;            // units it works itself deeper into what it drills, over so many s; radians it rocks as its blades catch
 const LIES = 40, GONE = 5;                   // s its blades lie where they fell, then sink away over
 const LEANS = 0.42;                          // radians at most, into a turn
-const SPARK = new THREE.Color(2.4, 1.05, 0.2), TIP = 1.09, EARTH = new THREE.Color(0x876b4b), DUST = new THREE.Color(0x8d7d66), GLOW = new THREE.Color(0.42, 1.1, 0.12), ENDS = 2; // (TIP: how far round its ring from where a blade starts its chisel stands, in blades; ENDS: how many lines at once are lit from below at their ends, two are out at most)
+const SPARK = new THREE.Color(2.4, 1.05, 0.2), TIP = 1.09, EARTH = new THREE.Color(0x876b4b), DUST = new THREE.Color(0x8d7d66), GLOW = new THREE.Color(0.42, 1.1, 0.12); // (TIP: how far round its ring from where a blade starts its chisel stands, in blades; ENDS: how many lines at once are lit from below at their ends, two are out at most)
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, abs, min, max, PI } = Math, TURN = (2 * PI) / BLADES;
 const rand = (i, n) => { const x = sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -34,7 +35,7 @@ function rimOf(geometry) {
   }
   return (turned) => { const at = THREE.MathUtils.euclideanModulo(turned / TURN, 1) * STEPS, i = Math.floor(at) % STEPS; return lerp(far[i], far[(i + 1) % STEPS], at - Math.floor(at)); };
 }
-function sodShape() {
+export function sodShape() {
   const at = [], tone = [], turf = [];
   sod((q, light, top) => { for (const i of q.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]) { at.push(...q[i]); tone.push(light, light, light); turf.push(top); } });
   const g = new THREE.BufferGeometry();
@@ -48,7 +49,7 @@ function crackShape() {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
 }
 /** Earth, lit from below by what goes under it (`ends`: where, and how bright), its `turf` in the colours of the ground it was turned out of. */
-function earthMaterial(ends, turf) {
+export function earthMaterial(ends, turf) {
   const material = new THREE.MeshStandardMaterial({ color: EARTH, roughness: 1, flatShading: true, vertexColors: turf });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uEnds = { value: ends }; shader.uniforms.uLand = LAND;
@@ -63,7 +64,7 @@ function earthMaterial(ends, turf) {
   return onGround(material);
 }
 /** `most` lumps of ground in `mesh`, the oldest making way: each heaved up where it lies, or thrown there, once. Only those that move are worked out and sent; a lump at rest costs nothing. */
-function lumps(mesh, most, none) {
+export function lumps(mesh, most, none) {
   const kept = new Float64Array(most * LUMP), moves = new Int32Array(most), sent = { start: 0, count: 0 }, at = mesh.instanceMatrix, m = new THREE.Matrix4(), q = new THREE.Quaternion(), turn = new THREE.Quaternion(), v = new THREE.Vector3(), size = new THREE.Vector3(), axis = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   let next = 0, moving = 0;
   return {
