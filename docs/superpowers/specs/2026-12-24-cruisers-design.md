@@ -528,6 +528,9 @@ the next 320 had 6.2 against 8.1: chance. Its brood, gunboats and frigates kille
 
 **Your satellite**, left to a sieging Crescent that nobody hurts, sector 8, 24 fights a cell: level I breaks after 248 s (264), level II after 339 (351).
 
+**Your base in space against it**, sector 8 (`basetable`, 24 fights a cell; won), inside every limit: weak and average pilots 22 and 24 of an assault, 22 and 24
+of a siege; space and ground at once 24 and 24, 21 and 23.
+
 **The wave flown with the charge, as first built** (`crescentfight`, 60 fights a cell; won in 100, Build 5's in brackets). The scripted pilots never dodged it:
 
 | Pilot | Sector 3, Compact | Hegemony | Sector 6, Compact | Hegemony | Sector 10, Compact | Hegemony |
