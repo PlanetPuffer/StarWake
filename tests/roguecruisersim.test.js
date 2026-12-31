@@ -117,7 +117,9 @@ test('each part shot off takes its share of the hull and what it was for: a fin 
   run(sim, 60, () => { top = Math.max(top, c.flight.velocity.length()); });
   assert.ok(top < FLIGHT.run * FLIGHT.power[2] + 45, `${top}`);
   assert.equal(c.fly.fins[1].fire, 0);
-  for (const p of [...c.parts]) if (p.alive) { if (isShut(p)) { p.mount.shut = false; } off(p.of); }
+  for (let t = 0; t < 40 && !(c.fly.state === 'glide' && c.fly.since < 0.5); t += DT) run(sim, DT / 2); // (shut, its guns lie inside its hull: the shot would meet that, and end it)
+  assert.equal(c.fly.state, 'glide', 'it opens');
+  for (const p of [...c.parts]) if (p.alive) { assert.ok(!isShut(p), `${p.of} is shut`); off(p.of); }
   assert.ok(c.alive && c.dmg.hull > 0.1 * c.dmg.hullMax);
   assert.equal(c.gone.size, 15);
   run(sim, 20);
