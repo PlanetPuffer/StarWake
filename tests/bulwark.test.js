@@ -230,6 +230,31 @@ test('it fires at nobody', () => {
 });
 
 /** What stands of theirs, and their guns. */
+test('a gun that none of its missiles can reach it goes to once, and then goes on to the wall', () => {
+  const sim = assault({ base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }), seed: 1 }), took = new Map(), was = new Map();
+  for (const { ship } of sim.baseFight.guns.guns) {
+    ship.ai.power = 0;
+    ship.dmg.hull = ship.dmg.hullMax = 1e6;
+    sim.standing.push({ alive: true, radius: ship.radius + 8, flight: ship.flight, dmg: ship.dmg, stand: { kind: 'shell' } }); // (round it, what every missile to it meets)
+  }
+  let atWall = false;
+  fly(sim, 300, () => {
+    for (const b of shieldsOf(sim)) {
+      b.ship.dmg.hull = b.ship.dmg.hullMax;
+      if (b.gun && was.get(b) !== b.gun) {
+        const mine = took.get(b) ?? took.set(b, []).get(b);
+        mine.push(b.gun);
+      }
+      was.set(b, b.gun);
+      atWall ||= b.aim?.stand?.kind === 'wall' && b.settles === 1;
+    }
+    return atWall;
+  });
+  assert.ok(took.size > 0, 'it goes for a gun');
+  for (const mine of took.values()) assert.equal(mine.length, new Set(mine).size, `${mine.length} times, ${new Set(mine).size} guns`);
+  assert.ok(atWall, 'and on to the wall');
+});
+
 const marksOf = (sim) => [...sim.standing, ...sim.baseFight.guns.guns.map((g) => g.ship)];
 /** An assault in which nothing but the bulwarks does any harm, and none comes to them: `sent`, one for each missile that went up, for `seconds`. */
 function volleys(o, seconds, { hull = 1e5, each = () => {}, tower = false } = {}) {

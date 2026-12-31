@@ -70,12 +70,12 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, whol
     }
     return true;
   }
-  function gunNear(p) {
+  function gunNear({ passed, ship: { flight: { position: p } } }) {
     let best = null, least = VOLLEY.sees;
     for (const { e, kind } of ground.marks) {
       if (kind !== 'gun' || !e.alive || DRIVES.has(e.role)) continue;
       const { x, z } = e.flight.position, d = hypot2(x - p.x, z - p.z);
-      if (d < least && offWall(x, z) >= WALL_HALF + BULWARK.half && straight(p, x, z, e.radius + BULWARK.half + 9)) [best, least] = [e, d]; // (one on the wall goes with its section)
+      if (d < least && !passed.has(e) && offWall(x, z) >= WALL_HALF + BULWARK.half && straight(p, x, z, e.radius + BULWARK.half + 9)) [best, least] = [e, d]; // (one on the wall goes with its section)
     }
     return best;
   }
@@ -211,7 +211,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, whol
     if ((b.look -= dt) <= 0) {
       b.look += 0.5;
       const was = b.gun;
-      if (!b.gun?.alive && !b.opens) b.gun = gunNear(p);
+      if (!b.gun?.alive && !b.opens) b.gun = gunNear(b);
       if (was && !b.gun) backOn(pack, b);
     }
     const wall = whole(pack);
@@ -220,7 +220,11 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, whol
       const { x, z } = b.gun.flight.position, half = 0.5 * b.gun.radius, on = b.gun.alive && reaches(b, b.gun, hypot2(x - p.x, z - p.z), VOLLEY.off + half) ? b.gun : null;
       const left = goes(b, x, z, dt, on ? Infinity : VOLLEY.least + half); // (in reach of it, it stands and turns to it)
       works(b, on, dt);
-      if (left === 0 && !on && b.gun.alive) b.gun = null; // (nothing it sends gets there)
+      if (left === 0 && !on && b.gun.alive) { // nothing it sends gets there: it gives that one up for good
+        b.passed.add(b.gun);
+        b.gun = null;
+        backOn(pack, b);
+      }
       return;
     }
     const { lane } = pack, end = endOf(pack);
@@ -302,7 +306,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, whol
 
   return {
     /** What a bulwark, come for `bears` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. */
-    of: (far, i, from, bears) => ({ bulwark: true, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: BULWARK.nose, comes: true }, off: false, counts: bears, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, short: 0, aim: null, sees: null, looked: 0, up: 0, settles: 0, opens: false, sends: 0, next: 0, wait: 0, missiles: [], lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
+    of: (far, i, from, bears) => ({ bulwark: true, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: BULWARK.nose, comes: true }, off: false, counts: bears, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, passed: new Set(), short: 0, aim: null, sees: null, looked: 0, up: 0, settles: 0, opens: false, sends: 0, next: 0, wait: 0, missiles: [], lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
     end: endOf, standOf,
     step(pack, b, dt) {
       if (b.climbs > 0) climbs(pack, b, dt); else march(pack, b, dt);
