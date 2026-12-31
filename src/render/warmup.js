@@ -96,18 +96,21 @@ function* warmed(gfx, scene, parts) {
     if (sent >= AT_A_TIME) sent = 0;
   }
   yield* readied(gfx);
-  const waits = [];
-  scene.traverse((o) => { if (o.userData.waits && !o.visible) waits.push(o); });
-  const wake = (awake) => { for (const o of waits) o.visible = awake; };
-  wake(true);
+  const unseen = () => { const out = []; scene.traverse((o) => { if (o.userData.waits && !o.visible) out.push(o); }); return out; };
+  const show = (some, on) => { for (const o of some) o.visible = on; };
+  const waits = unseen();
+  show(waits, true);
   const all = partsOf(scene).filter(shows), shown = parts.filter(shows), untried = shown.filter((part) => !gfx.tried(part));
-  wake(false);
+  show(waits, false);
+  // The game goes on between these draws: each shows only what still waits, and leaves all as it found it, before anything else can look.
   const draw = (some) => {
-    wake(true);
-    for (const part of all) part.visible = some.includes(part);
+    const waits = unseen();
+    show(waits, true);
+    const was = all.map((part) => part.visible);
+    for (const part of all) part.visible &&= some.includes(part);
     gfx.warm(scene, some);
-    for (const part of all) part.visible = true; // before anything else can look at them
-    wake(false);
+    all.forEach((part, i) => { part.visible = was[i]; });
+    show(waits, false);
   };
   const known = shown.filter((part) => !untried.includes(part));
   for (let i = 0; i < known.length; i += AT_ONCE) {

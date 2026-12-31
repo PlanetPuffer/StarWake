@@ -277,6 +277,21 @@ test('what waits unseen is drawn as the rest is made ready, and is unseen again;
   }
 });
 
+test('what the game hides or shows while the rest is being made ready stays as the game has it, and a warming draw shows nothing it hid', () => {
+  const scene = new THREE.Scene(), part = (on) => { const o = new THREE.Mesh(); o.visible = on; scene.add(o); return o; };
+  const seen = part(true), hidden = part(false), comes = part(false), waits = part(false), drawnHidden = [];
+  comes.userData.waits = waits.userData.waits = true;
+  let changed = false;
+  const gfx = { compile: () => 1, compiled: () => true, meet: () => false, tried: () => false, warm: () => { if (changed && seen.visible) drawnHidden.push(seen); } };
+  const steps = warmUp(gfx, { scene, *settle() {} });
+  while (steps.next().value !== READY);
+  [seen.visible, hidden.visible, comes.visible] = [false, true, true]; // it came into the fight while the rest waited
+  comes.userData.waits = false;
+  changed = true;
+  for (let s = steps.next(true); !s.done; s = steps.next(true)) assert.deepEqual([seen, hidden, comes, waits].map((o) => o.visible), [false, true, true, false]);
+  assert.deepEqual(drawnHidden, []);
+});
+
 test('what is in a hidden group is compiled, and is not taken for drawn', () => {
   const gfx = stubGfx(), { view } = stage(), box = new THREE.Group(), inside = new THREE.Mesh();
   box.add(inside);
