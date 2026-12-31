@@ -39,7 +39,7 @@ test('a new run, its time begun again, is heard at once', () => {
 });
 
 /** Those of its attacks that have no sound yet: each goes from here to WARNINGS with its own. */
-const UNHEARD = ['great'];
+const UNHEARD = ['great', 'volley'];
 const WARNINGS = { lamps: 'rogueLamps', lightning: 'rogueBolt', thorns: 'rogueThorns', spit: 'rogueSpit' };
 
 test('each attack has a warning of its own, as long as till it strikes', () => {

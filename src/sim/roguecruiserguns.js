@@ -18,7 +18,17 @@ export const SHOOTS_DOWN = Object.freeze({ every: 3, light: 0.4, reach: 600, loo
 /** The nose's lightning: the point parts over `parts` s, its thread feels its way, lies still, and the lightning runs down it, once. Past `reach` it finds nobody. */
 export const BOLT = Object.freeze({ parts: 0.6, follow: 1.4, hold: 0.7, burn: 0, width: NOSE_BORE * UNIT, damage: 14, reach: 640, storm: true });
 /** A stolen gun of the Hegemony's great shot: its lane follows, lies still, and one slug goes down it at `speed`; the gun's kick throws the ship back at `kick`. The lane itself hurts nobody. */
-export const GREAT = Object.freeze({ follow: 1.9, hold: 0.9, burn: 0, width: boreOf(1) * UNIT, damage: 0, reach: 900, speed: 700, harm: 45, kick: 34 });
+export const GREAT = Object.freeze({ follow: 1.9, hold: 0.9, burn: 0, width: boreOf(1) * UNIT, damage: 0, reach: 900, speed: 700, harm: 45, kick: 34, shot: 'slug' });
+/**
+ * Both of them, the volley: four lanes side by side in one flat fan, laid at once and still from the first, then a shell down each by turns, a line shot's spec each.
+ * `LANES`: each one's gun, which of its barrels, and how many half gaps of the fan's middle it lies aside: from the outside in, two a gun.
+ */
+export const VOLLEY = Object.freeze([0, 1, 2, 3].map((k) => Object.freeze({ follow: 0, hold: 1.5 + 0.17 * k, burn: 0, width: boreOf(1) * UNIT, damage: 0, reach: 900, speed: 700, harm: 22, shot: 'laneshell' })));
+export const LANES = Object.freeze([[3, 0, -3], [1, 0, 3], [3, 1, -1], [1, 1, 1]].map(([gun, barrel, aside]) => Object.freeze({ gun, barrel, aside })));
+/** `half` a gap between two lanes where the mark comes to be; a gun `swings` that long from its first to its second; no lane lights within `room` of where the mark is. */
+export const FAN = Object.freeze({ half: 14, swings: 0.34, room: 6.5 });
+/** Where the fan's middle lies, in half gaps from where its mark will be: alone, so that one lane of it lies on that; with another attack, that between the two in the middle. The first that may be laid. */
+const SHIFTS = Object.freeze({ alone: [1, -1, 0], two: [0, 1, -1] });
 /** What it leaves on whoever it hit: `harm` every `beat` s for `time` s; a second hit starts the time again and adds nothing. */
 export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
 /**
@@ -40,8 +50,8 @@ const FIRST = 2, LOOKS = 0.25, LATE = 0.3, NEAR = 900, AHEAD = Math.cos(0.7); //
 const LEADS = Object.freeze([1, 0.75, 0.5, 0.25, 0]);
 
 /**
- * Its attacks. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken)`:
- * whether it may be begun at them with a gun not in `taken`, which its own is then put in. `loose`: it goes for whoever is nearest, at no mark. `begin(c, a)`, then `step(c, a, dt)`, false once it is over: a lost gun, a dead mark
+ * Its attacks. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken, alone)`:
+ * whether it may be begun at them, `alone` or with another, with a gun not in `taken`, which its own is then put in. `loose`: it goes for whoever is nearest, at no mark. `begin(c, a)`, then `step(c, a, dt)`, false once it is over: a lost gun, a dead mark
  * or the fins shutting ends it, never a mark its gun cannot follow (see io.aims). `shuts`: which others would
  * shut its way out, and so never go with it. `from`: the first sector it is fought with in (any, without).
  */
@@ -75,6 +85,13 @@ export function attacks(io) {
       at: (c, mark, taken) => io.free(c, STEELS, taken, (i) => io.reaches(c, i, mark, GREAT)) >= 0,
       begin(c, a) { a.gun = io.free(c, STEELS, [], (i) => io.reaches(c, i, a.mark, GREAT)); a.lines.push(io.line(c, a, a.gun, GREAT)); },
       step: (c, a) => io.flies(c, a),
+    },
+    volley: {
+      tell: VOLLEY[0].hold, lasts: VOLLEY[3].hold - VOLLEY[0].hold + FLASH, shuts: ['great'],
+      can: (c) => io.any(c, STEELS),
+      at: (c, mark, taken, alone) => io.fans(c, mark, taken, alone),
+      begin(c, a) { const { fan } = c.arms; for (let k = 0; k < LANES.length; k++) if (fan.laid[k]) a.lines.push(io.line(c, a, LANES[k].gun, VOLLEY[k], fan.at[k], LANES[k].barrel)); io.swings(c, 0); },
+      step(c, a, dt) { io.swings(c, a.t += dt); return io.flies(c, a); },
     },
     thorns: {
       tell: ROW.light + ROW.hold, lasts: 0, shuts: [],
@@ -116,7 +133,7 @@ export function attacks(io) {
   };
 }
 /** The two together it was given (the design's list), by their attacks; `apart`: s the second's warning ends after the first's. */
-export const COMBOS = Object.freeze([{ parts: ['lamps', 'thorns'] }, { parts: ['lightning', 'spit'] }, { parts: ['great', 'lamps'] }].map(Object.freeze));
+export const COMBOS = Object.freeze([{ parts: ['lightning', 'volley'] }, { parts: ['lamps', 'thorns'] }, { parts: ['volley', 'thorns'] }, { parts: ['lightning', 'spit'] }, { parts: ['great', 'lamps'] }].map(Object.freeze));
 
 /** All it may do next, out of `rows` (`tell`: how long till all its warnings are over; `needs`: how long till it has fired its last): each alone, those of COMBOS, and any other two whose ways out do not shut each other. */
 function choices(rows, combos) {
@@ -162,8 +179,8 @@ export function createRogueGuns(world) {
     },
     /** Whether the lightning finds `mark`, or feels past where it is. */
     finds: (c, mark) => mark.flight.position.distanceTo(c.flight.position) < BOLT.reach,
-    /** Where the fire of gun `i` leaves it, laid on `at`, into `out`. */
-    muzzle: (c, i, at, out) => inWorld(c, muzzleAt(i, 0, c.fly.act, aimOf(i, inHers(c, at, _to), c.fly.act, _aim), out)),
+    /** Where the fire of gun `i` leaves it, laid on `at`, by its barrel `m`, into `out`. */
+    muzzle: (c, i, at, out, m = 0) => inWorld(c, muzzleAt(i, m, c.fly.act, aimOf(i, inHers(c, at, _to), c.fly.act, _aim), out)),
     /** The first of guns `list` that is doing nothing, is not in `taken` and that `may(i)`: put in there; -1 for none. */
     free(c, list, taken, may) {
       for (const i of list) if (!c.gone.has(GUNS[i].name) && !c.arms.guns[i].on && !taken.includes(i) && may(i)) { taken.push(i); return i; }
@@ -181,10 +198,12 @@ export function createRogueGuns(world) {
       io.lies(c, i);
       return true;
     },
+    /** Which way lies across the ship's own way to `at`, flat to the ship, into `out`. */
+    across: (c, at, out) => out.set(1, 0, 0).applyQuaternion(c.flight.quaternion).projectOnPlane(_way.copy(at).sub(c.flight.position).normalize()).normalize(),
     /** The row lies across its way from gun `i`, which is laid on its middle. */
     lies(c, i) {
       const { row } = c.arms;
-      row.across.set(1, 0, 0).applyQuaternion(c.flight.quaternion).projectOnPlane(_way.copy(row.at).sub(c.flight.position).normalize()).normalize();
+      io.across(c, row.at, row.across);
       row.gun = i;
       io.aims(c, i, row.at);
     },
@@ -248,25 +267,57 @@ export function createRogueGuns(world) {
       if (!a.struck) { a.struck = true; emit({ type: 'sheath', what: 'spit', id: c.id, gun: a.gun, time: SPIT.time, pos: from.clone() }); }
       io.fires(c, from, _way.copy(at).sub(from).setLength(SPIT.speed), { damage: SPIT.damage, radius: SPIT.radius, life: SPIT.reach / SPIT.speed, kind: 'rogueacid' });
     },
+    /** The volley's fan for `mark`, laid into `arms.fan` with the guns not in `taken`: whether two lanes of it or more are clear, now and as they are fired down. Those guns are then in there. */
+    fans(c, mark, taken, alone) {
+      const { fan, guns } = c.arms, { position: p, velocity: v } = mark.flight, may = (i) => !c.gone.has(GUNS[i].name) && !guns[i].on && !taken.includes(i);
+      const shifts = alone ? SHIFTS.alone : SHIFTS.two, one = may(1), three = may(3);
+      for (let n = 0; n < shifts.length; n++) {
+        const s = shifts[n], on = s > 0 ? 2 : 3; // (the lane that then lies on where it will be, and so when)
+        _side.copy(p).addScaledVector(v, VOLLEY[on].hold + io.comes(c, mark, VOLLEY[on]));
+        io.across(c, _side, _led);
+        let clear = 0, free = true;
+        for (let k = 0; k < LANES.length && free; k++) {
+          const { gun, aside } = LANES[k], at = fan.at[k].copy(_side).addScaledVector(_led, (aside + s) * FAN.half);
+          fan.laid[k] = (gun === 1 ? one : three) && io.sure(c, gun, at) && io.sure(c, gun, _then.copy(at).addScaledVector(c.flight.velocity, -VOLLEY[k].hold));
+          if (!fan.laid[k]) continue;
+          clear++;
+          _way.copy(at).sub(io.muzzle(c, gun, at, _from, LANES[k].barrel)).normalize();
+          free = _then.copy(p).sub(_from).cross(_way).length() > FAN.room;
+        }
+        if (!free || clear < 2 || (s !== 0 && !fan.laid[on])) continue;
+        for (let k = 0; k < 2; k++) if (fan.laid[k] || fan.laid[k + 2]) taken.push(LANES[k].gun);
+        return true;
+      }
+      return false;
+    },
+    /** The volley's guns `t` s after its lanes were laid: each on its first, and over to its second once it has fired down that. */
+    swings(c, t) {
+      const { fan, guns } = c.arms;
+      for (let k = 0; k < 2; k++) {
+        if (!fan.laid[k] && !fan.laid[k + 2]) continue;
+        const u = !fan.laid[k] ? 1 : fan.laid[k + 2] ? Math.max(0, Math.min(1, (t - VOLLEY[k].hold) / FAN.swings)) : 0;
+        guns[LANES[k].gun].to.lerpVectors(fan.at[k], fan.at[k + 2], u);
+      }
+    },
     /** The slug down lane `shot`, and what that does to the ship. */
     slug(c, shot, spec) {
-      io.fires(c, shot.from, _way.copy(shot.dir).multiplyScalar(spec.speed), { navy: 'hegemony', damage: spec.harm, radius: spec.width, life: spec.reach / spec.speed, kind: 'slug' });
+      io.fires(c, shot.from, _way.copy(shot.dir).multiplyScalar(spec.speed), { navy: 'hegemony', damage: spec.harm, radius: spec.width, life: spec.reach / spec.speed, kind: spec.shot });
       if (spec.kick) kick(c.fly, spec.kick);
     },
     /** Whether any line of attack `a`'s is still up. */
     flies(c, a) { for (let i = 0; i < a.lines.length; i++) if (c.arms.lines.includes(a.lines[i])) return true; return false; },
     /** Whether `at` lies ahead of it, where some gun of its may reach. */
     ahead: (c, at) => { inHers(c, at, _to); return -_to.z > AHEAD * _to.length(); },
-    /** A line shot of `spec` at `a`'s mark from gun `i`, or from the nose (-1). */
-    line(c, a, i, spec) {
+    /** A line shot of `spec` at `a`'s mark from gun `i`, or from the nose (-1); or, laid from the first, at the point `fixed`, out of its barrel `m`. */
+    line(c, a, i, spec, fixed = null, m = 0) {
       const { arms } = c, gun = i < 0 ? arms.nose : arms.guns[i], f = a.mark.flight, bolt = i < 0;
-      if (!bolt) io.aims(c, i, f.position);
+      if (!bolt && !fixed) io.aims(c, i, f.position);
       const shot = addLine(sim.lines, {
         ends: true, clearOf: c,
         ship: c.parts.find((p) => p.of === (bolt ? 'prow' : GUNS[i].name)), spec, pins: true,
-        muzzle: (out) => (bolt ? inWorld(c, noseAt(c.fly.act, out)) : io.muzzle(c, i, gun.to, out)),
-        lead: (t, out) => out.copy(io.aims(c, i, out.copy(f.position).addScaledVector(f.velocity, t + io.comes(c, a.mark, spec)), t)),
-        ok: () => (shot?.phase === 'follow' ? c.fly.act >= 1 && a.mark.alive && (!bolt || io.finds(c, a.mark)) : io.sure(c, i, gun.to)),
+        muzzle: (out) => (bolt ? inWorld(c, noseAt(c.fly.act, out)) : io.muzzle(c, i, fixed ?? gun.to, out, m)),
+        lead: fixed ? (t, out) => out.copy(fixed) : (t, out) => out.copy(io.aims(c, i, out.copy(f.position).addScaledVector(f.velocity, t + io.comes(c, a.mark, spec)), t)),
+        ok: fixed ? () => io.sure(c, i, fixed) : () => (shot?.phase === 'follow' ? c.fly.act >= 1 && a.mark.alive && (!bolt || io.finds(c, a.mark)) : io.sure(c, i, gun.to)),
         fires: () => { a.struck = true; if (spec.speed) io.slug(c, shot, spec); emit({ type: 'sheath', what: 'strikes', attack: a.name, id: c.id, gun: i, time: Math.max(spec.burn, FLASH), pos: shot.from.clone(), ...whose(a) }); },
         hit: bolt ? (who) => shocked(who, c) : null,
       });
@@ -372,7 +423,7 @@ export function createRogueGuns(world) {
   function begins(c, o, mark) {
     if (!has(c, o) || c.fly.stay - c.fly.since < o.needs) return false;
     _taken.length = 0;
-    for (let i = 0; i < o.parts.length; i++) if (!rows[o.parts[i]].at(c, mark, _taken)) return false;
+    for (let i = 0; i < o.parts.length; i++) if (!rows[o.parts[i]].at(c, mark, _taken, o.parts.length === 1)) return false;
     return true;
   }
   /** What may be begun at `mark` now (one list, filled anew at each asking): two together when those are due; one alone when they are not, or when no two can be begun, but in the last stage. */
@@ -412,7 +463,7 @@ export function createRogueGuns(world) {
       if (!able || !row.can(c) || (!row.loose && !a.mark.alive)) return false;
       if (a.wait > 1e-9 && (a.wait -= dt) > 1e-9) return true;
       _taken.length = 0;
-      if (!row.at(c, a.mark, _taken)) return (a.wait -= dt) > -LATE;
+      if (!row.at(c, a.mark, _taken, c.arms.now.length === 1)) return (a.wait -= dt) > -LATE;
       a.begun = true;
       row.begin(c, a);
       if (a.gun >= 0) c.arms.guns[a.gun].on = true;
@@ -435,7 +486,7 @@ export function createRogueGuns(world) {
     /** The guns of `c`, which has just come to sector `sector`: which of its weapons it has there. */
     fit(c, sector) {
       const gun = () => ({ on: false, lit: 0, to: new Vector3(), own: new Vector3() }); // `to`: what it is laid on; `own`: that on its own ship, as it last was clear
-      c.arms = { sector, rest: FIRST, last: null, count: 0, alone: 0, yours: false, since: -Infinity, now: ORDER, under: null, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, parts: false, pose: { act: 0, parted: 0, gone: [] } };
+      c.arms = { sector, rest: FIRST, last: null, count: 0, alone: 0, yours: false, since: -Infinity, now: ORDER, under: null, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, fan: { at: LANES.map(() => new Vector3()), laid: LANES.map(() => false) }, parts: false, pose: { act: 0, parted: 0, gone: [] } };
       c.lamps = LAMPS.map((i) => ({ gun: i, part: c.parts.find((p) => p.of === GUNS[i].name), lit: 0, shot: null, serial: 0 }));
       c.burns = 0; // s till a lamp may take a missile
     },
