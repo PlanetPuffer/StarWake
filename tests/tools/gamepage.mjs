@@ -457,6 +457,21 @@ const BULWARK_NEAR = `if (!sw.jumpToSector(16, { planet: false, twist: null, bat
       Object.assign(b, { full: 1, lids: 0, lifting: true, shuts: 1.1 }); for (let i = 0; i < 24; i++) sw.advance(1 / 60);
       const p = b.ship.flight.position.clone();
       ${FACE('{ x: p.x + 24, y: p.y + 15, z: p.z + 27 }', 'p')} }`;
+/** Page code: the Bloom's siege on a full base, all it ever has out at once (36, a bulwark for four of them): two bulwarks and 28 soldiers set out on flat ground before you. */
+const BLOOM_CROWD = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', 'bloom', 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, out = () => fight.packs.flatMap((k) => k.bells).filter((b) => b.ship.alive && !b.climbs);
+      const walls = () => out().filter((b) => b.bulwark).length, full = () => out().length + 3 * walls() >= 36 && walls() !== 1; // (a bulwark comes for four soldiers)
+      for (let t = 0; t < 2400 && !full(); t++) {
+        f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); for (const k of Object.values(fight.stands)) if (k?.dmg) k.dmg.hull = k.dmg.hullMax; sw.advance(0.25);
+        if (walls() === 1 && t % 400 === 399) for (const b of fight.packs.find((k) => k.bells.some((b) => b.ship.alive) && !k.bells.some((b) => b.bulwark)).bells) b.ship.alive = false; // a pack falls: the next with a bulwark comes
+        for (const e of s.enemies) if (e.alive && !e.friendly) { e.dmg.hull = e.dmg.hullMax = 1e6; }
+      }
+      const all = out(), big = walls(); if (!full()) throw new Error('only ' + all.length + ' soldiers, ' + big + ' bulwarks');
+      const high = (x, z) => s.terrain.surfaceAt(x, z), flat = [];
+      for (let i = 0; i < 96; i++) { const a = (i * Math.PI) / 48, r = 430, x = r * Math.sin(a), z = r * Math.cos(a), hs = [-40, -20, 0, 20, 40].flatMap((u) => [-40, -20, 0, 20, 40].map((w) => high(x + u, z + w))); flat.push({ x, z, off: Math.max(...hs) - Math.min(...hs) }); }
+      const { x, z } = flat.sort((m, n) => m.off - n.off)[0], p = f.position.clone().set(x, high(x, z), z);
+      all.sort((m, n) => !!n.bulwark - !!m.bulwark).forEach((b, i) => { const col = i < big ? (i ? 22 : -22) : ((i % 7) - 3) * 12, row = i < big ? 10 : -20 - 11 * Math.floor(i / 7) + 45, at = b.ship.flight.position; at.set(x + col, high(x + col, z + row), z + row); });
+      ${FACE('{ x: p.x + 20, y: p.y + 60, z: p.z + 110 }', 'p')} }`;
 /** Page code: the first dropship of an attack on a full base from near by, just before it sets down. */
 const COMES_DOWN = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, [k] = [0].map(() => { for (let t = 0; t < 300 && !(s.baseFight.landings[0]?.phase === 'glide' && s.baseFight.landings[0].t > 18); t++) { f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); sw.advance(0.25); } return s.baseFight.landings[0]; });
@@ -1129,6 +1144,7 @@ export const SCENES = {
       f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, fight.cruiser.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   // …and the Bloom's siege on Cairn's ground: its Crescent far in the sky, pods coming down from it, its soldiers and raiders over the town; the same look with neither, but for the soldiers; and the ship broken above, 8 s ago, its pieces falling.
   bulwark: BULWARK_NEAR,
+  bloomcrowd: BLOOM_CROWD, // …and all the siege has out at once
   ...Object.fromEntries([['undercrescent', true], ['undercrescentnone', false], ['undercrescentfalls', true, 8]].map(([name, there, broken]) => [name, `if (!sw.attackBase('full', 'bloom', 'siege', null, 'ground')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, ship = fight.overhead, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = new V(), away = () => { f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); }; sim.invincible = true;
       const full = () => ship.here && fight.vehicles.length >= 6 && fight.landings.some((k) => k.seat !== undefined && k.phase === 'far' && k.t > 3);
