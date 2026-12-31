@@ -10,3 +10,4 @@
 ### Changed
 
 - **The Crescent's spitters fire more slowly**, to make room.
+- **Your satellite stops the beam.** It ends at the satellite's hull, with nothing behind it burnt, and a beam from one horn takes half a shot off it.

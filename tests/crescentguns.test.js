@@ -17,7 +17,7 @@ import { squadronSim } from './handskit.js';
 import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
-/** The Crescent alone, with nothing on its lines, neither charging nor bearing any; `quiet`: its spitters hold their fire; `wing`: so many squadmates of yours. */
+/** The Crescent alone, with nothing on its lines, neither about its beam nor bearing any; `quiet`: its spitters hold their fire; `wing`: so many squadmates of yours. */
 function alone({ seed = 3, quiet = false, wing = 0 } = {}) {
   const sim = openSpace(wing ? squadronSim({ wing, seed }) : arena({}, {}, seed)), c = sim.callCrescent(new Vector3(0, 0, -1));
   for (let i = 0; i < (CAPITAL_ARRIVAL + 0.1) / DT; i++) sim.step(DT, controls(sim));

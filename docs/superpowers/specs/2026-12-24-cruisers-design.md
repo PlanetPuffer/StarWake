@@ -514,7 +514,7 @@ As built now the charge is gone (31 Dec 2026): the ship stays where it is and fi
 - **Shot off:** with one horn gone the other fires straight at the mark, half as hard; one broken as it winds up or burns ends that beam; with both
   gone there is none. An engine is a quarter off its pace. Each takes twice its own hull off the ship.
 - **What made room:** each spitter fires every 3.2 s (2.6 before). Its wave and every band stand as they were.
-- **The middle of the screen** says BREAK ASIDE only with it 2.4 s from you or less.
+- **The middle of the screen** says BREAK ASIDE while you are in the way of its beam: from its line being laid, 0.5 s into the wind-up, and all through the burn.
 
 **The beam against the charge** (`crescentfight`, average pilot, no wing, 480 fights a cell; the charge's in brackets; ± is one standard error):
 

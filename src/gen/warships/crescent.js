@@ -52,7 +52,7 @@ const SPITS = [...SIDES.map((y) => [[0, y * (hullAt(6.75)[1] + 0.06), 6.75], [0,
   ...SIDES.flatMap((y) => SIDES.map((x) => [on(y * FLANK, 0.1, x * (curve(y * FLANK)[2][0] + 0.2)), [x, 0, 0]]))];
 /** The thorns of each horn, upper and lower, root to tip: where each grows on the inner edge, as angles; clear of its winches. */
 const THORN_AT = [[38, 41.5, 45, 48.5, 65, 70, 75, 80, 85], [-38, -41.5, -45, -48.5, -62.5, -66.5, -70.5, -74.5, -78.5]], THORN = 1.05;
-/** Its peaks, upper and lower: at the end of each horn, on its inner side, each looking at the point ahead where their two beams meet. */
+/** Its peaks, upper and lower: at the end of each horn, on its inner side, each looking at one point ahead of the bow, on the way to its beam's ball of light. */
 const MEETS = [0, -0.3, -20.5], PEAK = 0.55;
 const PEAKED = [102, -84].map((a) => { const at = on(a, -0.28), to = MEETS.map((v, i) => v - at[i]), l = Math.hypot(...to); return [at, to.map((v) => v / l)]; });
 const inward = (a) => [0, -Math.sin(a * DEG), -Math.cos(a * DEG)];
