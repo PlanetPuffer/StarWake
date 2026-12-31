@@ -20,8 +20,11 @@ export const POD_ON_TOWER = Object.freeze({ raid: Object.freeze({ 4: 0, 6: 0 }),
 export const POD_UP = 0.5;
 /** In an attack the Crescent comes to, every pod is so many times as big as one of a raid: as wide as the seat it lies in. */
 export const POD_BIG = 2;
-/** The first of such an attack are on their way as you arrive: so much of their lane behind them. */
-export const POD_BEGUN = Object.freeze([-0.9, -0.5]);
+/**
+ * In an attack the Crescent comes to the first are on their way as you arrive, so much of their lane behind them; as big as those are they are longer on it, that would take `BEGUN_TAKES` s from end to end: at a raid's pace they were down before a base that no
+ * satellite had warned had one ship up to meet them, and it was that, not its guns, that one with a satellite won by. Those from the dark after them take `DARK_TAKES`.
+ */
+export const POD_BEGUN = Object.freeze([0.2, 0.42]), BEGUN_TAKES = 80, DARK_TAKES = 36;
 /**
  * One let go of its seat: lit for `lit` s before; pushed off along its own length by `push` units in `pushes` s and out past the ship's bow by `ahead`, and `beside` it on the side it goes down by, in `clears`, or it would fall through a horn; turned over with its foot the way it goes in `turns`; `held` s after it falls, at `pace` u/s, gained in `gains` s. The ship lets
  * them go so many s `apart`, from alternate horns, between so many units of the way down (`within`: right over it they would fall back through it) and not as it charges; with less than `half` its hull left one every `rush` s, whether they are due or not and however far off it still is.
@@ -162,7 +165,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     /** One of wave `w` sets out from the dark, or, `begun`, is on its way already. */
     send(w, begun = false) {
       const l = lane(start(rng), rng), had = begun ? rng.range(...POD_BEGUN) : 0, ship = made(l.start.clone().lerp(l.at, had), l.turn);
-      landings.push({ n: landings.length, wave: w, phase: 'crosses', t: 0, ...l, gone: had * l.long, ship, broke: undefined });
+      landings.push({ n: landings.length, wave: w, phase: 'crosses', t: 0, ...l, gone: had * l.long, takes: begun ? BEGUN_TAKES : big ? DARK_TAKES : POD_LANE.takes, ship, broke: undefined });
       emit({ type: 'pod', what: 'sent', id: ship.id, pos: ship.flight.position.clone(), side: null });
       sent(ship);
     },
@@ -212,7 +215,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
         if (!crossing(k)) continue;
         const { ship } = k, { flight: f } = ship, held = ship.stun > 0;
         if (held) k.t -= dt;
-        else k.gone = Math.min(k.long, k.gone + (k.seat === undefined && !k.eases ? (dt * k.long) / POD_LANE.takes : dt * LET_GO.pace * Math.min(1, Math.max(0, k.t - LET_GO.held) / LET_GO.gains)));
+        else k.gone = Math.min(k.long, k.gone + (k.seat === undefined && !k.eases ? (dt * k.long) / (k.takes ?? POD_LANE.takes) : dt * LET_GO.pace * Math.min(1, Math.max(0, k.t - LET_GO.held) / LET_GO.gains)));
         _was.copy(f.position);
         stands(k);
         f.velocity.copy(f.position).sub(_was).divideScalar(dt);

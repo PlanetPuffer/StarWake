@@ -24,7 +24,7 @@ export const SAT_LEVELS = Object.freeze([
 /** s without a shot of the cruiser's on it till its shield is back, for a cruiser that fires every `every` s: longer than from one shot to the next, its rams gone too, or it would never break, and shorter than over one that you spoil, however early. In space 33. */
 export const shieldBack = (every = GREAT_GUN.every) => 1.65 * every;
 /** s its guns, its missiles, its great gun and your dock are out once the Crescent's beams have been on it (crescentcharge.js), whatever took the harm: the Bloom's own answer to it, as the shots of a navy's cruiser, that break it, are theirs. Its ships still mend at it. */
-export const SEARED = 60;
+export const SEARED = 90;
 /** What a raider's shot does to it, of what it does to you, for each time as tough as in sector 1 it is: so that two of them left alone take some 75 a minute. They wear it down to its `last` and no further: the cruiser breaks it. */
 export const SAT_RAIDER = 0.32, LAST = 1;
 /** Its guns: `damage` a shot every `every` s at a raider within `reach`, the shot `speed` u/s; `others`: what it does to what is no raider; they turn `turns` rad/s, fire within `aims` of their mark and look for one every `look` s. */
