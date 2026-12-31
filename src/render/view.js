@@ -363,6 +363,7 @@ export function* buildView(sim, gfx, base = null) {
       case 'gateOpen':
         gate.show(sim.gate, time);
         break;
+      case 'bulwarkHit': effects.sapBurst(ev.at, 0.45); break;
       case 'starwakeShell': itsRoad.burst(ev.pos, SHELLS.blast * 1.5); break;
       case 'starwakeHint': itsSky.hint(camera); break;
       case 'closeCall': closeRoll.kick(ev.side); break;
