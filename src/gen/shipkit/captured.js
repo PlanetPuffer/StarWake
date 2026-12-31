@@ -103,27 +103,29 @@ function cut(k, gone, draw) {
 }
 /** Part of a tube, `r(v)` wide and high, about `mid(v)`, from angle `a0` to `a1` (degrees) and `z0` to `z1`. */
 const tube = (mid, r, [a0, a1], [z0, z1]) => (u, v, up) => { const a = mix(a0, a1, u) * DEG, w = min(1, max(0, v)), [x, y] = mid(w), [rx, ry] = r(w); return [x + cos(a) * (rx + up), y + sin(a) * (ry + up), mix(z0, z1, v)]; };
-/** A drive of the Bloom's at `at`, `r` wide: a lit throat half shut by `n` curved blades of shell. */
+/** A drive of the Bloom's at `at`, `r` wide: a lit throat half shut by `n` curved blades of shell that stand on its rim. */
 function iris(k, s, at, r, n = 5) {
   s.core(add(at, [0, 0, -0.45 * r]), [r * 0.88, r * 0.88, 0.3 * r], { nu: 8, nv: 4 });
-  for (let i = 0; i < n; i++) s.plate((u, v) => { const a = (i + mix(0, 0.88, u)) / n * 2 * Math.PI + 1.1 * v, q = r * mix(1.04, 0.3, v); return [at[0] + cos(a) * q, at[1] + sin(a) * q, at[2] + r * (0.12 * u - 0.1 + 0.16 * v)]; }, { thin: true, nu: 2, nv: 2, out: [0, 0, 1], paint: i % 3 === 1 ? PLUM : BONE });
+  for (let i = 0; i < n; i++) s.plate((u, v) => { const a = (i + mix(0, 0.88, u)) / n * 2 * Math.PI + 1.1 * v, q = r * mix(0.88, 0.3, v); return [at[0] + cos(a) * q, at[1] + sin(a) * q, at[2] + r * (0.12 * u - 0.5 + 0.56 * v)]; }, { thin: true, nu: 2, nv: 2, out: [0, 0, 1], paint: i % 3 === 1 ? PLUM : BONE });
   k.engines.push([at[0], at[1], at[2] + 0.05 * r, r * 0.72, r * 0.72, -1]);
 }
 /** A dark cord for what is within, `a` to `b`. */
 const cord = (s, a, b, [w0, h0], [w1, h1], side = [1, 0, 0]) => s.horn([a, b], [[w0, h0], [w1, h1]], { side, n: 6, rows: 1, tip: null, paint: DARK });
 
 /** A wing: a thick blade of lapped plates over and under a dark core, light along its two edges, from `root` out to `tip` ([x, y, z] of its middle), `chord` ([root, middle, tip]) long and `high` thick, blunt at its end. */
-function wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
+function* wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
   const mid = (v) => { const p = mix(root, tip, v); return [p[0], p[1] + bow * sin(v * Math.PI), p[2]]; }, long = (v) => mix(mix(chord[0], chord[1], min(1, v * 2)), chord[2], max(0, v * 2 - 1));
   const S = (sign) => (u, v, up) => { const w = min(1, max(0, v)), m = mid(v), x = 2 * u - 1; return [m[0], m[1] + sign * (high * (1 - 0.55 * w) * max(0, 1 - x * x) ** 0.6 + up + 0.1 * high), m[2] + x * long(w) / 2]; };
   cord(s, mid(-0.05), mid(0.93), [chord[0] * 0.4, high * 0.7], [chord[2] * 0.35, high * 0.3], [0, 0, 1]);
   laps(s, S(1), { n, t, lift: t, base: 0.5 * t, plum: [1], salt: 5 });
+  yield;
   laps(s, S(-1), { n: 2, t, lift: 0.4 * t, base: 0, plum: [], salt: 6 });
 }
-/** A nose or a back: shell over and under a dark core, light along the seams at its sides, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do; `end`, how far back the dark goes. */
-function pod(s, t, { mid, r, z0, z1, over = 3, under = 2, plum = [1], end = 0.96, bore = 0 }) {
-  cord(s, [...mid(0.04), mix(z0, z1, 0.04)], [...mid(end), mix(z0, z1, end)], r(0.1).map((x) => x * 0.86), r(0.9).map((x) => x * 0.86));
+/** A nose or a back: shell over and under a dark core, light along the seams at its sides, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do; `end`, how far back the dark goes, `last` its width there, a share of the shell's. */
+function* pod(s, t, { mid, r, z0, z1, over = 3, under = 2, plum = [1], end = 0.96, last = 0.86, bore = 0 }) {
+  cord(s, [...mid(0.04), mix(z0, z1, 0.04)], [...mid(end), mix(z0, z1, end)], r(0.1).map((x) => x * 0.86), r(0.9).map((x) => x * last));
   laps(s, tube(mid, r, [8, 168], [z0, z1]), { n: over, t, plum, salt: 7, nu: 4 });
+  yield;
   laps(s, tube(mid, r, [190, 350], [z0, z1]), { n: under, t, lift: 0.5 * t, base: 0.2 * t, plum: [], salt: 8, nu: 4 });
   if (bore) s.core([...mid(0), z0 + 0.5 * bore], [r(0)[0] * 0.93, r(0)[1] * 0.93, bore], { nu: 8, nv: 4 });
 }
@@ -145,18 +147,18 @@ export function lossesOf(spec) {
 
 /** What grows where each part was, `t` thick. */
 const GROW = {
-  wing(k, s, t, h) {
+  *wing(k, s, t, h) {
     const at = (x) => h.section(0, x) ?? h.section(0, 0.9 * x), root = at(1.1 * h.body), out = at(0.93 * h.hi[0]), mid = at((h.body + h.hi[0]) / 2), long = (q) => q[1][2] - q[0][2];
     const m = (q, x) => [x, (q[0][1] + q[1][1]) / 2, (q[0][2] + q[1][2]) / 2], span = h.hi[0] - h.body;
-    wing(s, t, { root: m(root, 0.7 * h.body), tip: m(out, 0.95 * h.hi[0]), chord: [long(root), max(long(mid), 0.35 * span), max(long(out), 0.3 * span)], high: max(0.06 * span, 0.09 * long(root)), bow: 0.05 * span });
+    yield* wing(s, t, { root: m(root, 0.7 * h.body), tip: m(out, 0.95 * h.hi[0]), chord: [long(root), max(long(mid), 0.35 * span), max(long(out), 0.3 * span)], high: max(0.06 * span, 0.09 * long(root)), bow: 0.05 * span });
   },
-  nose(k, s, t, h) {
+  *nose(k, s, t, h) {
     const zc = mix(h.lo[2], h.hi[2], NOSE), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], tip = 0.28 * min(w, high);
-    pod(s, t, { mid: () => [0, y], r: (v) => [mix(tip, 1.03 * w, v ** 0.6), mix(tip, 1.04 * high, v ** 0.6)], z0: h.lo[2] + 0.03 * L, z1: zc + 0.05 * L, over: 2, under: 1, plum: [0], bore: 0.05 * L });
+    yield* pod(s, t, { mid: () => [0, y], r: (v) => [mix(tip, 1.03 * w, v ** 0.6), mix(tip, 1.04 * high, v ** 0.6)], z0: h.lo[2] + 0.03 * L, z1: zc + 0.05 * L, over: 2, under: 1, plum: [0], bore: 0.05 * L });
   },
-  back(k, s, t, h) {
+  *back(k, s, t, h) {
     const zc = mix(h.hi[2], h.lo[2], BACK), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], z1 = h.hi[2] - 0.02 * L, z0 = zc - 0.05 * L, throat = 0.8 * min(w, high);
-    pod(s, t, { mid: () => [0, y], r: (v) => [w * (1.04 - 0.12 * v), high * (1.04 + 0.04 * v)], z0, z1, over: 2, under: 1, plum: [0], end: (z1 - 0.03 * L - 0.45 * throat - z0) / (z1 - z0) });
+    yield* pod(s, t, { mid: () => [0, y], r: (v) => [w * (1.04 - 0.12 * v), high * (1.04 + 0.04 * v)], z0, z1, over: 2, under: 1, plum: [0], end: (z1 - 0.03 * L - 0.45 * throat - z0) / (z1 - z0), last: 0.6 });
     iris(k, s, [0, y, z1 - 0.03 * L], throat);
   },
 };
@@ -178,7 +180,7 @@ export function* capturedSteps(k, spec, lost, middle) {
     if (a && b) laps(s, over(h, [sign * x0, sign * x1], [a, b].map(([l, u]) => [mix(l[2], u[2], 0.15), mix(l[2], u[2], 0.85)])), { n: small ? 1 : 2, t, plum: sign > 0 ? [0] : [1], salt: 2 + (sign > 0) });
     yield;
   }
-  GROW[lost]?.(k, s, t, h);
+  if (GROW[lost]) yield* GROW[lost](k, s, t, h);
   for (const [gx, gy, gz] of made.guns) if (gone(gx, gy, gz + 0.05 * L)) { // a gun that stood on what is lost has a barrel of the Bloom's, its lit mouth where its shots leave
     cord(s, [gx, gy, gz + 0.14 * L], [gx, gy, gz + 0.01 * L], [2.6 * t, 2.6 * t], [2 * t, 2 * t]);
     s.core([gx, gy, gz + 0.012 * L], [1.3 * t, 1.3 * t, 0.012 * L], { nu: 6, nv: 3 });
