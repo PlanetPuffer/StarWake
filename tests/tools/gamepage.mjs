@@ -18,7 +18,7 @@ const SPACE = (environment, seconds, then = '', changes = '') => `
 /** Page code: from `eye` to `to`, `ball` the middle ball of the field's first dead warship. */
 const HULKS = (eye, to) => `{ const s = sw.sim, V = s.player.flight.position.constructor, [d] = s.derelictHulks, ball = d.spheres[d.spheres.length >> 1]; ${FACE(eye, to)} }`;
 /** Page code: the rogues' space (gen/roguespace.js) from `eye` to `to` (code; `way`: through its thick place, from the open end), a full wave, your squadron and their shots about you. */
-const ROGUES = (eye, to) => `sw.rogueSpace(3, { planet: false, mix: { kind: 'squadron', role: 'defence', wing: 4 }, territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
+const ROGUES = (eye, to) => `sw.rogueSpace(3, { planet: false, boss: null, mix: { kind: 'squadron', role: 'defence', wing: 4 } }); sw.sim.invincible = true; sw.advance(1); {
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, thick = s.plan.litter.ships.find((x) => x.kind === 'thick'), way = thick.through.map((p) => new V(...p));
     if (/bow|engines/.test(thick.pieces[0].name)) way.reverse();
     const at = (x, y, z) => new V(x, y, z).applyQuaternion(f.quaternion).add(f.position);
@@ -27,6 +27,13 @@ const ROGUES = (eye, to) => `sw.rogueSpace(3, { planet: false, mix: { kind: 'squ
     for (const [role, n, ...p] of [['gunboat', 3, -60, 30, -260], ['reaver', 1, 60, 30, -300], ['strafer', 5, 40, -20, -220], ['dart', 8, 0, 20, -160]]) s.spawnGroup(role, at(...p), n, undefined, undefined, { side: 'rogue' });
     for (let i = 0; i < 50; i++) { stand(); sw.advance(0.05); }
     if (s.enemies.length < 8 || !s.wing.length) throw new Error('no fight: ' + s.enemies.length + ' of them, ' + s.wing.length + ' of yours');
+  }`;
+/** Page code: after a scene of the rogues' space, their cruiser `far` ahead of you, turned `round` from prow on (radians), with all of it lit: open, a fin's jet at full and another's half, its point parted and sparking, every bore alight. It is drawn only, and has no part in the fight yet. */
+const SHEATH = (far, round, state = '') => `{
+    const f = sw.sim.player.flight, V = f.position.constructor, q = f.quaternion.clone();
+    const ship = sw.view.cruisers.add('sheath', { position: new V(0, 0, -${far}).applyQuaternion(q).add(f.position), quaternion: q.multiply(q.clone().setFromAxisAngle(new V(0, 1, 0), Math.PI + ${round})) });
+    Object.assign(ship.state, { act: 1, parted: 1, spark: 1, engine: 0.4, heat: [1, 0.6, 0.2], jets: [1, 0.5, 0], bores: ship.state.bores.map(() => 1) }${state && `, ${state}`});
+    sw.advance(0.05);
   }`;
 /** Page code: the prison barge in the rogues' space at her fullest: her last stage, the storm turning, a round of hers out and her rockets in the air, you off her at (x, y, z) in her own frame. */
 const ROGUEBARGE = (x, y, z) => `sw.rogueSpace(3, { leg: 'orbit' }); sw.sim.invincible = true; {
@@ -585,6 +592,8 @@ export const SCENES = {
   wrecks: SPACE('wrecks', 8),
   rogueseat: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)'), // the rogues' space with a full fight on: as you come in, in the mouth of a thick place, and from afar
   roguethick: ROGUES('way[0].clone().lerp(way[1], 0.25)', 'way.at(-1).clone()'),
+  rogueship: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATH(330, 0.7), // …with their cruiser before you, open and all of it lit; and it far off and alone, to be neared (--nearing 1800: no step may change it)
+  rogueshipnears: `${SPACE('belt', 1)} sw.sim.invincible = true; sw.advance(3); sw.sim.killAllEnemies(); sw.advance(2); ${SHEATH(2700, 0.7, '{ spark: 0, jets: [0, 0, 0] }')}`,
   shoreabove: SHORE('on(508, 1.7, 330)', 'on(23, 0.5, 40)'), // the rogues' shore the same: coming in over the row, low along the hulls, and inside the open one
   shorelow: SHORE('on(320, 0.7, 60)', 'on(60, -1.2, 60)'),
   shorehull: SHORE('on(0, 0.42, 92)', 'on(0, -0.5, 92)'),

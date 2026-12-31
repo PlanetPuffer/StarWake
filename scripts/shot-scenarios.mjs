@@ -3425,9 +3425,9 @@ const HIVE_BREAK = (pick, seconds = 1, roots = true) => ({ call: `(() => {
  * A cruiser stood at the middle of an empty sector, drawn only, `show` how: its name, ` HURT` (every other part that keeps it
  * alive, and a small gun, broken) or ` BREAKING UP`, `charge` how far its great gun is charged; the
  * star `star` radians round from ahead of it, `seconds` gone by: taken from `eye` looking at `at`, all in the cruiser's own
- * frame (its bow is -z). `capital`: its capital by it, [design, place, turned]; `you`: your ship by it, [place, looking at].
+ * frame (its bow is -z). `dress`: page code that stands `ship` as it should be, in place of its hurts. `capital`: its capital by it, [design, place, turned]; `you`: your ship by it, [place, looking at].
  */
-const CRUISER = (name, show, [eye, at, fov = 50], { star = 0.9, seconds = 0.4, capital = null, you = [[900, 400, 900], [2000, 400, 2000]], quality = 'high', charge = 0 } = {}) => [{ call: JUMP(9, JSON.stringify({ planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: 5290 }), 'starwake.sim.waveTotal > 0') }, { call: `(() => {
+const CRUISER = (name, show, [eye, at, fov = 50], { star = 0.9, seconds = 0.4, capital = null, you = [[900, 400, 900], [2000, 400, 2000]], quality = 'high', charge = 0, dress = null } = {}) => [{ call: JUMP(9, JSON.stringify({ planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: 5290 }), 'starwake.sim.waveTotal > 0') }, { call: `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor, camera = sw.gfx.camera, M = camera.matrix.constructor, up = new V(0, 1, 0);
   sw.gfx.setQuality('${quality}');
   sim.invincible = true;
@@ -3438,9 +3438,9 @@ const CRUISER = (name, show, [eye, at, fov = 50], { star = 0.9, seconds = 0.4, c
   const capital = ${JSON.stringify(capital)};
   if (capital && !sim.warpCapital(local(capital[1]), turn.clone().multiply(new Q().setFromAxisAngle(up, capital[2])), capital[0], { side: capital[0] === 'meridian' ? 'compact' : 'hegemony', arrived: true })) return 'FAIL: no capital';
   const [place, to] = ${JSON.stringify(you)}.map(local), show = '${show}', ship = sw.view.cruisers.add('${show.split(' ')[0].toLowerCase()}', { position: new V(), quaternion: turn });
-  const vital = ship.plan.parts.filter((p) => p.vital), small = ship.plan.parts.filter((p) => !p.vital);
+  ${dress ?? `const vital = ship.plan.parts.filter((p) => p.vital), small = ship.plan.parts.filter((p) => !p.vital);
   if (show.endsWith('HURT')) for (const p of [...vital.filter((_, i) => i % 2 === 0), small[0]]) ship.hurt(p.name);
-  if (show.endsWith('UP')) { for (const p of vital) ship.hurt(p.name); ship.breakUp(); }
+  if (show.endsWith('UP')) { for (const p of vital) ship.hurt(p.name); ship.breakUp(); }`}
   ship.state.charge = ${charge};
   ship.pose();
   for (let i = 0; i < ${Math.round(seconds * 60)}; i++) {
@@ -5061,6 +5061,23 @@ export const SCENARIOS = {
       ...CRUISER_SHOTS('BOMBARD', 'bastion', [[[90, 60, -110], [10, 10, -40], 40], [[20, 150, 30], [0, 0, 20], 45], [[120, 60, 220], [0, 5, 90], 45]]),
       ...CRUISER('bombard-charged', 'BOMBARD', [[60, 110, 90], [0, 10, 0], 45], { charge: 0.9 }),
     ],
+  },
+  'rogue-cruiser': {
+    describe: "the rogues' cruiser, drawn only (it is in no fight yet): shut, opening, open from ahead, its jets, its point parted, parts off, and back with plates over the holes",
+    steps: ({ side, sector }) => {
+      const at = (state, more = '') => ({ dress: `Object.assign(ship.state, ${JSON.stringify({ engine: 0.3, ...state })}); ${more}` }), open = { act: 1, heat: [0.8, 0.8, 0.8] };
+      const shot = (what, view, o) => CRUISER(what, 'sheath', view, o);
+      return [
+        ...launchRun(side, sector),
+        ...shot('1-shut', [[280, 100, -230], [0, 0, 0], 40], at({})),
+        ...shot('2-opening', [[280, 100, -230], [0, 0, 0], 46], at({ act: 0.66, heat: [0.4, 0.4, 0.4] })),
+        ...shot('3-ahead', [[0, 12, -420], [0, 0, -90], 36], { star: 0.5, ...at({ ...open, bores: [1, 1, 1, 1, 1, 1] }) }),
+        ...shot('4-jets', [[330, 90, -260], [20, 0, 40], 46], at({ ...open, heat: [1, 0.3, 1], jets: [1, 0, 0.6] })),
+        ...shot('5-point', [[78, 30, -262], [2, -3, -140], 36], at({ ...open, parted: 1, spark: 1 })),
+        ...shot('6-off', [[230, 130, -200], [0, 0, 0], 46], at(open, "for (const p of ['fin 1', 'gun 4', 'prow']) ship.lose(p);")),
+        ...shot('7-back', [[230, 130, -200], [0, 0, 0], 46], at(open, "for (const p of ['fin 1', 'gun 4', 'prow', 'engine 2']) ship.patch(p); ship.scar([8.4, 2, -25]); ship.scar([7, 7.6, -9]);")),
+      ];
+    },
   },
   crescent: {
     describe: "the Crescent, the Bloom's cruiser, in play: its lines out, a wreck in the cradle, going aft, out of the gate awake, a winch off, broken up",
