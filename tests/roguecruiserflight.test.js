@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FLIGHT, createFlight, leave, lose, share, stepFlight } from '../docs/mockups/rogue-cruiser/flight.js';
+import { FLIGHT, charge, createFlight, kick, leave, lose, share, stepFlight } from '../docs/mockups/rogue-cruiser/flight.js';
 
 const DT = 1 / 60, V = (...p) => new THREE.Vector3(...p), DEG = 180 / Math.PI;
 /** You, weaving as you fly, at `speed`. */
@@ -101,6 +101,26 @@ test('you run, and it catches you', () => {
   let opened = 0;
   fly(s, target, 60, (t) => { if (!opened && s.state === 'glide' && s.pos.distanceTo(target.pos) < 620) opened = t; });
   assert.ok(opened > 0 && opened < 30, `${opened}`);
+});
+
+test('it charges straight at you, and its hull bears off as what its beams meet at reaches you: it is no ram', () => {
+  for (const seed of SEEDS) {
+    const target = { pos: V(), vel: V() }, s = createFlight({ seed, at: [0, 0, 430] });
+    let near = Infinity, point = Infinity;
+    charge(s);
+    fly(s, target, 7, () => { near = Math.min(near, s.pos.distanceTo(target.pos)); if (s.state === 'run') point = Math.min(point, s.pos.clone().addScaledVector(nose(s), FLIGHT.meets).distanceTo(target.pos)); });
+    assert.ok(point < 25, `its beams come within ${point} of you, if you stay`);
+    assert.ok(near > 60, `its hull ${near}`);
+  }
+});
+
+test('a great gun\'s kick shoves it back, and its fins lean aft and stop it', () => {
+  const target = { pos: V(), vel: V() }, s = createFlight({ seed: 2, at: [0, 0, 430], slides: [[0, 0, 60]] });
+  let far = 0, aft = 0;
+  kick(s, 40);
+  fly(s, target, 4, () => { far = Math.max(far, s.pos.z - 430); if (s.fins.every((f) => f.fire > 0.3)) aft = Math.min(aft, s.lean); });
+  assert.ok(far > 20 && far < 90, `${far}`);
+  assert.ok(aft < -0.4 && s.vel.length() < 15, `${aft}, ${s.vel.length()}`);
 });
 
 test('it has had enough: it shuts and is gone, and does not open again', () => {

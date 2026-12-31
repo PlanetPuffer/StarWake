@@ -24,9 +24,10 @@ export const FLIGHT = Object.freeze({
   stays: [11, 18],       // it glides this long before it runs of its own accord…
   lame: [1, 0.65, 0.3, 0.2], // …times this, by how many fins are gone
   clear: 190,            // it runs by its target at least this wide of it
+  meets: 360, bears: 0.34, // a charge comes straight at you till this near, then bears off, turning this fast: its beams meet that far ahead of it
   longest: 5.5,           // no run is longer, but the one it leaves by
   bank: 0.2, leans: 0.9, // the most it rolls: sound; and with a fin gone, to bring the others round
-  brake: 0.55,           // how far the fins lean ahead to brake
+  brake: 0.55,           // how far the fins lean ahead to brake, or aft to catch a gun's kick
 });
 /** Where each fin stands round the hull, from the top, clockwise as its crew sees it: a Y, one arm down. */
 export const ROUND = Object.freeze([1.02, -1.08, 3.1]);
@@ -70,12 +71,16 @@ export function createFlight({ seed = 1, at = [0, 0, 0], ahead = [0, 0, -1], spe
     fins: [0, 1, 2].map((i) => ({ on: !gone.includes(i), lit: 0, fire: 0 })), twist: 0, lean: 0, stand: 0, // `stand`: the roll it wants
     engine: open ? 0.2 : 1,
     slides: slides.map((s) => [...s]), slide: { x: 0, y: 0, until: 0 }, burning: false,
-    goal: new THREE.Vector3(), leaving: false, hurt: false, went: new THREE.Vector3(), // `went`: its target's way, smoothed: a slide is told against that
+    goal: new THREE.Vector3(), leaving: false, charging: false, hurt: false, went: new THREE.Vector3(), // `went`: its target's way, smoothed: a slide is told against that
     push: new THREE.Vector3(), // what the fins gave it this step, in the world (u/s²)
   };
 }
 /** Fin `i` shot off. */
 export const lose = (s, i) => { Object.assign(s.fins[i], { on: false, lit: 0, fire: 0 }); };
+/** A shot's kick: it is thrown back by `speed`, and its fins, leaning aft, catch it. */
+export const kick = (s, speed) => { s.vel.addScaledVector(_to.copy(Z).applyQuaternion(s.q), speed); };
+/** Its next run is a charge: straight at its target from as soon as it is shut, and off to one side of it at the last. */
+export const charge = (s) => { s.charging = true; s.stay = 0; };
 /** It has had enough: it shuts and is off, and does not come back. */
 export const leave = (s) => { s.leaving = true; };
 
@@ -97,6 +102,7 @@ function pick(s, high) {
 function aim(s, target) {
   _to.subVectors(s.pos, target.pos);
   if (s.leaving) { s.goal.copy(_to).normalize().negate().applyAxisAngle(Y, s.rng.next() < 0.5 ? -0.6 : 0.6); return; }
+  if (s.charging) { s.goal.copy(_to).normalize().multiplyScalar(-FLIGHT.range); return; }
   const away = _to.length(), round = away > FLIGHT.far ? s.rng.range(-0.5, 0.5) : (s.rng.next() < 0.5 ? -1 : 1) * s.rng.range(1.5, 2.3);
   _to.normalize().applyAxisAngle(Y, round); _to.y = _to.y * 0.5 + s.rng.range(-0.3, 0.3);
   s.goal.copy(_to.normalize()).multiplyScalar(FLIGHT.range);
@@ -106,7 +112,7 @@ function aim(s, target) {
 export function stepFlight(s, target, dt) {
   const F = FLIGHT, left = s.fins.filter((f) => f.on).length, gone = 3 - left;
   s.time += dt; s.since += dt;
-  s.went.lerp(target.vel, 1 - Math.exp(-dt / 0.9));
+  s.went.lerp(target.vel, 1 - Math.exp(-dt / (s.state === 'glide' ? 1.6 : 0.6)));
   _inv.copy(s.q).invert();
   _to.subVectors(target.pos, s.pos);
   const away = _to.length(), off = Math.acos(clamp(_own.copy(_to).divideScalar(away).applyQuaternion(_inv).z * -1, -1, 1));
@@ -120,10 +126,10 @@ export function stepFlight(s, target, dt) {
   } else if (s.state === 'run') {
     const there = _g.copy(target.pos).add(s.goal).sub(s.pos).length(), fast = s.vel.distanceTo(s.went), stops = fast * 0.9 + (fast * fast) / 110;
     if (s.leaving && !s.goal.lengthSq()) aim(s, target);
-    if (!s.leaving && s.since > 1.2 && (there < stops + 40 || s.since > F.longest)) turnTo(s, 'opens');
+    if (!s.leaving && s.since > 1.2 && (there < stops + 40 || s.since > F.longest)) { turnTo(s, 'opens'); s.charging = false; }
   } else {
     s.act = Math.min(1, s.act + dt / F.opens);
-    if (s.act >= 1 && off < 0.3 && (s.vel.distanceTo(s.went) < 50 || s.since > 5)) { turnTo(s, 'glide'); s.stay = s.rng.range(...F.stays) * F.lame[gone]; s.slide.until = 0; }
+    if (s.act >= 1 && off < 0.3 && (s.vel.distanceTo(s.went) < 50 && Math.abs(s.spin.z) < 0.2 || s.since > 5)) { turnTo(s, 'glide'); s.stay = s.rng.range(...F.stays) * F.lame[gone]; s.slide.until = 0; }
   }
   const running = s.state === 'run', shuts = s.state === 'shuts', shut = running || shuts;
 
@@ -132,15 +138,16 @@ export function stepFlight(s, target, dt) {
   _own.copy(_to).normalize();
   if (shut && !s.leaving && away < 700) { // by its side, never through it
     _rel.subVectors(target.pos, s.pos).divideScalar(away);
-    const past = Math.asin(Math.min(1, F.clear / away)), wide = _own.angleTo(_rel);
-    if (wide < past) _own.applyAxisAngle(_side.crossVectors(_rel, _own).normalize(), past - wide);
+    const past = Math.asin(Math.min(1, (s.charging && away > F.meets ? 0 : F.clear) / away)), wide = _own.angleTo(_rel);
+    if (_side.crossVectors(_rel, _own).lengthSq() < 1e-6) _side.copy(Y).applyQuaternion(s.q);
+    if (wide < past) _own.applyAxisAngle(_side.normalize(), past - wide);
   }
   _own.applyQuaternion(_inv);
-  const most = running ? F.bend : s.state === 'opens' ? F.swing : F.turn, wide = Math.atan2(Math.hypot(_own.x, _own.y), -_own.z), flat = Math.hypot(_own.x, _own.y) || 1;
+  const most = running ? (s.charging && away < F.meets ? F.bears : F.bend) : s.state === 'opens' ? F.swing : F.turn, wide = Math.atan2(Math.hypot(_own.x, _own.y), -_own.z), flat = Math.hypot(_own.x, _own.y) || 1;
   _want.set(_own.y / flat, -_own.x / flat, 0).multiplyScalar(Math.min(most, wide * 1.9));
   if (!shut) { _rel.subVectors(target.vel, s.vel); _want.add(_side.crossVectors(_to, _rel).divideScalar(_to.lengthSq()).applyQuaternion(_inv).setZ(0)); }
   if (_want.length() > most) _want.setLength(most);
-  const eager = (running ? 0.35 : 1.3) * dt;
+  const eager = (running ? (s.charging ? 0.7 : 0.35) : 1.3) * dt;
   s.spin.x = toward(s.spin.x, _want.x, eager); s.spin.y = toward(s.spin.y, _want.y, eager);
 
   // Where it wants to slide, and what push that takes, in shares of one jet.
@@ -160,12 +167,13 @@ export function stepFlight(s, target, dt) {
   // The fins: each lights, then fires. Leaning ahead, all of them brake it.
   for (let i = 0; i < 3; i++) _on[i] = s.fins[i].on;
   share([ex * hard, ey * hard], _on, _fires);
-  const over = s.state === 'opens' ? F.over : 1, fast = -_rel.z, stop = s.state === 'opens' ? clamp((fast - 8) / 30) : slides && away < F.range * 0.8 ? clamp((fast + 14) / 20) * 0.5 : 0;
-  s.lean = toward(s.lean, stop > 0.05 ? F.brake : 0, dt * 1.4);
+  const over = s.state === 'opens' ? F.over : 1, fast = -_rel.z, stop = s.state === 'opens' ? clamp((fast - 8) / 30) : slides && away < F.range * 0.65 ? clamp((fast + 14) / 20) * 0.5 : 0;
+  const thrown = slides ? clamp((-fast - 8) / 14) : 0; // back, by a gun's kick
+  s.lean = toward(s.lean, stop > 0.05 ? F.brake : thrown > 0.05 ? -F.brake : 0, dt * 1.8);
   const trim = Math.abs(rolls) > 0.3 && !shut ? 0.35 * Math.abs(rolls) : 0;
   let all = 0;
   s.fins.forEach((f, i) => {
-    const want = f.on && !shut ? clamp(Math.max(_fires[i] * (1 - 0.4 * stop) + stop * 0.75, trim)) : 0;
+    const want = f.on && !shut ? clamp(Math.max(_fires[i] * (1 - 0.4 * stop) + stop * 0.75, thrown, trim)) : 0;
     f.lit = clamp(f.lit + (want > 0.04 && s.act > 0.15 ? dt / F.lights : -dt / F.cools));
     f.fire = toward(f.fire, ready && f.lit >= 1 ? want : 0, dt * 7);
     all += f.fire;
@@ -174,7 +182,7 @@ export function stepFlight(s, target, dt) {
   s.push.set(0, 0, 0);
   s.fins.forEach((f, i) => { const [x, y] = pushOf(i, s.twist), c = Math.cos(s.lean); s.push.x += x * c * f.fire; s.push.y += y * c * f.fire; s.push.z += Math.sin(s.lean) * f.fire; });
   s.push.multiplyScalar(F.jet * over).applyQuaternion(s.q);
-  s.spin.z = shut ? toward(s.spin.z, clamp(-roll, -0.3, 0.3), dt * 0.4) : s.state === 'opens' ? toward(s.spin.z, clamp(-roll * 2.5, -1.4, 1.4), dt * 3) : s.spin.z + Math.sin(s.twist) * all * ROLLS * 4 * dt;
+  s.spin.z = shut ? toward(s.spin.z, clamp(-roll, -0.3, 0.3), dt * 0.4) : s.state === 'opens' ? toward(s.spin.z, clamp(-roll * 3, -2.2, 2.2), dt * 9) : s.spin.z + Math.sin(s.twist) * all * ROLLS * 4 * dt;
 
   // The engines: on a run all of them, to its top speed; as it glides only what holds it round its target.
   const ahead = _side.copy(Z).negate().applyQuaternion(s.q);
