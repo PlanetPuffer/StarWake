@@ -78,7 +78,17 @@ function* readied(gfx) {
  */
 export function* warmUp(gfx, view) {
   yield* view.settle();
-  const { scene } = view, parts = partsOf(scene);
+  yield* warmed(gfx, view.scene, partsOf(view.scene));
+}
+
+/** What waits unseen in `scene` (`userData.waits`: made for what is still to come) made ready as warmUp does, in steps, while the rest of it is on screen. */
+export function* warmWaiting(gfx, scene) {
+  const inWait = (o) => { for (; o; o = o.parent) if (o.userData.waits) return true; return false; };
+  yield* warmed(gfx, scene, partsOf(scene).filter(inWait));
+}
+
+/** `parts` of `scene` (partsOf) made ready: warmUp's steps. What waits unseen is drawn with the rest, and is unseen again after. */
+function* warmed(gfx, scene, parts) {
   let sent = 0;
   for (const part of parts) {
     sent += gfx.compile(scene, part);
@@ -86,11 +96,21 @@ export function* warmUp(gfx, view) {
     if (sent >= AT_A_TIME) sent = 0;
   }
   yield* readied(gfx);
-  const shown = parts.filter(shows), untried = shown.filter((part) => !gfx.tried(part));
+  const unseen = () => { const out = []; scene.traverse((o) => { if (o.userData.waits && !o.visible) out.push(o); }); return out; };
+  const show = (some, on) => { for (const o of some) o.visible = on; };
+  const waits = unseen();
+  show(waits, true);
+  const all = partsOf(scene).filter(shows), shown = parts.filter(shows), untried = shown.filter((part) => !gfx.tried(part));
+  show(waits, false);
+  // The game goes on between these draws: each shows only what still waits, and leaves all as it found it, before anything else can look.
   const draw = (some) => {
-    for (const part of shown) part.visible = some.includes(part);
+    const waits = unseen();
+    show(waits, true);
+    const was = all.map((part) => part.visible);
+    for (const part of all) part.visible &&= some.includes(part);
     gfx.warm(scene, some);
-    for (const part of shown) part.visible = true; // before anything else can look at them
+    all.forEach((part, i) => { part.visible = was[i]; });
+    show(waits, false);
   };
   const known = shown.filter((part) => !untried.includes(part));
   for (let i = 0; i < known.length; i += AT_ONCE) {

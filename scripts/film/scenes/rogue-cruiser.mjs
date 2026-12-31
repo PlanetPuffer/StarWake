@@ -17,7 +17,7 @@ function begin() {
   sector(9, { sectorSeed: 7, mix: { kind: 'solo', wing: 0 } });
   sim.spawnTimer = Infinity;
   sim.killAllEnemies();
-  c = sim.callRogueCruiser();
+  c = sim.callRogueCruiser(9);
   if (!c) throw new Error('the cruiser did not come');
   stand = f.position.clone(); t = 0; done = new Set(); opening = 0; eye = v(0, 0, 0); at = v(0, 0, 0); pan = 1;
   words = [...document.body.children].find((e) => e.style.zIndex === '99');

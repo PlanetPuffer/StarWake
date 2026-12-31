@@ -20,7 +20,7 @@ function sector({ seed = 5, wing = 0 } = {}) {
   return sim;
 }
 /** It, called and a step on: its parts stand where they are mounted from its first step. */
-const called = (sim) => { const c = sim.callRogueCruiser(); assert.ok(c, 'it comes'); run(sim, DT / 2); return c; };
+const called = (sim) => { const c = sim.callRogueCruiser(11); assert.ok(c, 'it comes'); run(sim, DT / 2); return c; };
 /** `sim` on for so many seconds, `each(t, events)` after every step, flown by `extra` (what controls() takes). */
 const run = (sim, seconds, each = () => {}, extra = {}) => { for (let t = 0; t < seconds; t += DT) { sim.step(DT, controls(sim, extra)); each(t, sim.drainEvents()); } };
 /** One of your shots into `ship` at `at`, from `off` out along `way`: what that costs its hull. */
@@ -40,7 +40,7 @@ test('it comes shut, at a run, from behind you and far off, and opens by you: no
     const from = c.flight.position.clone().sub(sim.player.flight.position);
     assert.ok(from.length() > COMES * 0.98 && from.normalize().dot(ahead) < -0.4, 'behind you');
     assert.equal(c.fly.act, 0);
-    assert.equal(sim.callRogueCruiser(), null, 'one at a time');
+    assert.equal(sim.callRogueCruiser(11), null, 'one at a time');
     let opened = 0;
     run(sim, 40, (t) => { if (!opened && c.fly.state === 'glide') opened = t; });
     assert.ok(opened > 8 && opened < 30, `${opened}`);

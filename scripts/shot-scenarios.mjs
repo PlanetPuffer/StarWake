@@ -3608,16 +3608,18 @@ const BOMBARD_GUN_SHOTS = () => {
  * after `does` (page code; `shoot(name)` shoots a part of its plan off, `shoot()` breaks the ship). `eye`: from where, in its own frame as it then stood, the camera going along with it but never turning; null, from your seat with the HUD off;
  * `both`: each moment from your seat and then from there; `at: 'you'`: in your ship's frame instead. `starts`: the attacks it begins at you, as soon as it is open and over again as they end, each `[name, seconds it waits first]`, and none but those; null, whatever it likes. `hurts`: its hits tell on you (you are made whole again each step): nothing shocks you else.
  */
-const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], fov = 50, n = 8, every = 0.25, both = false, at = 'it', starts = null, hurts = false }) => [
+const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], fov = 50, n = 8, every = 0.25, both = false, at = 'it', starts = null, hurts = false, flies = 0 }) => [
   { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // few rocks, and no freight
   { call: `(() => {
     const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, starts = ${JSON.stringify(starts)}, up = new V(0, 1, 0);
     sim.invincible = ${!hurts}; sim.killAllEnemies(); document.getElementById('hud').style.display = 'none';
-    const c = sim.callRogueCruiser(), stood = f.position.clone();
+    const c = sim.callRogueCruiser(9), stood = f.position.clone();
     if (!c) return 'FAIL: it did not come';
     const step = () => {
       for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') e.alive = false;
-      f.position.copy(stood); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
+      f.velocity.set(0, 0, 0);
+      if (${flies} && c.arms.guns.some((g) => g.lit > 0.4)) { f.velocity.subVectors(c.flight.position, stood).normalize(); const to = f.velocity.clone(); f.velocity.multiplyScalar(0.5).addScaledVector(to.cross(up).normalize(), 0.866).multiplyScalar(${flies}); stood.addScaledVector(f.velocity, 1 / 60); }
+      f.position.copy(stood); f.quaternion.setFromRotationMatrix(new M().lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
       if (starts) {
         const { arms, fly } = c;
         arms.rest = 9; arms.under = null;
@@ -3673,6 +3675,17 @@ const ROGUE_CRUISERS = {
   shock: ['the shock on your ship', { eye: [6, 5, 16], at: 'you', fov: 50, both: true, hurts: true, starts: [['lightning', 0]], till: 'sim.shocks.length > 0', n: 8, every: 0.2 }],
   thorns: ['the Bloom thorns: the row that warns, then the thorns', { ...ROGUE_ACROSS, eye: [-170, 130, -260], on: [0, 0, -262], starts: [['thorns', 0]], till: 'c.arms.row.fill > 0.3', n: 10 }],
   spit: ['the Bloom spit: the muzzle filling, then the stream', { ...ROGUE_ACROSS, starts: [['spit', 0]], till: 'c.arms.guns.some((g) => g.lit > 0.4)', n: 8, every: 0.2 }],
+  'spit-pass': ['its spit as you go past it at boost, from your seat', { ...ROGUE_ACROSS, both: false, eye: null, starts: [['spit', 0]], flies: 150, till: 'c.arms.guns.some((g) => g.lit > 0.4)', n: 16, every: 0.15 }],
+  'rocket-burst': ['its two great rockets ending far off, in their bursts', { ...ROGUE_ACROSS, starts: [['rockets', 0]], till: `(() => { let far = false; sim.ordnance.forEachActive((o) => { far ||= !!o.clearOf?.rogue && o.kind === 'missile' && o.pos.distanceTo(c.flight.position) > 260; }); return far; })()`, does: "sim.ordnance.forEachActive((o) => { if (o.clearOf?.rogue) o.life = 0.01; })", n: 8, every: 0.1 }],
+  great: ['the great shot: its lane, then the slug down it', { ...ROGUE_ACROSS, starts: [['great', 0]], till: 'c.arms.lines.length > 0 && c.arms.lines[0].t < 0.6', n: 12 }],
+  'great-fires': ['the great shot as it leaves', { ...ROGUE_ACROSS, starts: [['great', 0]], till: "c.arms.lines.length > 0 && c.arms.lines[0].phase === 'hold' && c.arms.lines[0].t < 0.04", n: 8, every: 1 / 30 }],
+  volley: ['the volley: its four lanes, then two shells from each gun', { ...ROGUE_ACROSS, starts: [['volley', 0]], till: 'c.arms.lines.length > 0 && c.arms.lines[0].t < 1.1', n: 10 }],
+  'volley-fires': ['the volley as it is fired, its guns swinging over', { ...ROGUE_ACROSS, starts: [['volley', 0]], till: 'c.arms.lines.length > 0 && c.arms.lines[0].t < 0.06', n: 12, every: 0.06 }],
+  rockets: ['the two great rockets: both muzzles light, then they part and come round', { ...ROGUE_ACROSS, starts: [['rockets', 0]], till: 'c.arms.guns.some((g) => g.lit > 0.3)', n: 14 }],
+  charge: ['its charge: its peaks light as it shuts, the lines, then the two beams', { ...ROGUE_ACROSS, eye: [-330, 110, -190], on: [0, 0, -170], starts: [['charge', 0]], till: "c.fly.charging && c.fly.state === 'shuts'", n: 18 }],
+  'charge-near': ['its peaks lighting as it shuts, close by', { eye: [-60, 70, -190], on: [0, 10, -60], fov: 50, hurts: true, starts: [['charge', 0]], till: "c.fly.charging && c.fly.state === 'shuts'", n: 14 }],
+  'charge-lightning': ['its charge with its lightning', { ...ROGUE_ACROSS, eye: [-330, 110, -190], on: [0, 0, -170], starts: [['lightning', 0], ['charge', 1]], till: "c.fly.charging && c.fly.state === 'shuts'", n: 16 }],
+  navies: ['lamps, volley and thorns together', { ...ROGUE_ACROSS, starts: [['lamps', 0], ['volley', 0.4], ['thorns', 0.8]], till: 'c.arms.lines.length > 3', n: 14 }],
   missile: ['a lamp burning a missile of yours', { ...ROGUE_ACROSS, starts: [], does: ROGUE_MISSILE, n: 8, every: 0.08 }],
   'lamps-thorns': ['its lamps and thorns together', { ...ROGUE_ACROSS, eye: [-170, 130, -260], on: [0, 0, -262], starts: [['lamps', 0], ['thorns', 1]], till: 'c.arms.row.fill > 0.3 && c.arms.lines.length > 0', n: 10 }],
   'lightning-spit': ['its lightning and spit together', { ...ROGUE_ACROSS, starts: [['lightning', 0], ['spit', 2.1]], till: `${THREAD_LAID} && c.arms.lines[0].t < 0.5`, n: 10, every: 0.2 }],
