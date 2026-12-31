@@ -111,7 +111,7 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
 
   /** Alive: how it goes and stands, into `st.at` and `st.turn`. */
   function lives(st, ship, yaw, dt, now) {
-    const guard = ship.guard, phase = guard.phase, t = guard.t, aim = guard.aim, was = st.open, at = meshOf(ship)?.position ?? ship.flight.position;
+    const guard = ship.skyguard, phase = guard.phase, t = guard.t, aim = guard.aim, was = st.open, at = meshOf(ship)?.position ?? ship.flight.position;
     st.open = phase === 'plants' ? clamp(t / PLANTS, 0, 1) : phase === 'stands' ? 1 : phase === 'lifts' ? 1 - clamp(t / LIFTS, 0, 1) : 0;
     const goes = st.open === 0 && was === 0;
     if (goes) { // what it turns is the ground it covers; what of its way is aside is a turn's, not a roll's
@@ -182,7 +182,7 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
   }
 
   function draw(b, dt, time, eye) {
-    const ship = b.ship, guard = ship.guard, yaw = b.yaw ?? 0, now = sim.time;
+    const ship = b.ship, guard = ship.skyguard, yaw = b.yaw ?? 0, now = sim.time;
     let st = seen.get(ship.id);
     if (!st) seen.set(ship.id, (st = first(ship, yaw)));
     if (ship.alive || st.died === null) lives(st, ship, yaw, ship.alive ? dt : 0, now);

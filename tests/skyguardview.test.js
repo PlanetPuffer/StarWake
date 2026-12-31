@@ -47,11 +47,11 @@ test('its drum is round enough to roll: nothing of it stands out past that', () 
 function seen(high) {
   const sim = { time: 100 }, group = new Group(), now = new Map();
   const herd = (name) => ({ mesh: new Mesh(NEAR[name.replace(/^skyguard (far )?/, '')], new MeshBasicMaterial()), begin() { now.delete(name); }, put(m) { now.set(name, m.clone()); }, end() {} });
-  const ship = { id: 1, alive: true, dmg: { hull: 1 }, flight: { position: new Vector3() }, guard: { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: null } }, b = { ship, yaw: 0 };
+  const ship = { id: 1, alive: true, dmg: { hull: 1 }, flight: { position: new Vector3() }, skyguard: { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: null } }, b = { ship, yaw: 0 };
   const view = createSkyguardView(sim, group, { herd, coat: () => new MeshBasicMaterial(), lies: (x) => x, under: null, effects: { pressedOut() {}, sapBurst() {} }, meshOf: () => null, high }), eye = new Vector3(0, 20, 60);
-  const go = (s, change = () => {}) => { for (let i = 0; i < Math.round(s * 60); i++) { sim.time += 1 / 60; ship.guard.t += 1 / 60; change(1 / 60); view.begin(); view.draw(b, 1 / 60, sim.time, eye); view.end(); } };
+  const go = (s, change = () => {}) => { for (let i = 0; i < Math.round(s * 60); i++) { sim.time += 1 / 60; ship.skyguard.t += 1 / 60; change(1 / 60); view.begin(); view.draw(b, 1 / 60, sim.time, eye); view.end(); } };
   const low = (name) => { const p = NEAR[name].attributes.position, v = new Vector3(); let d = Infinity; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(now.get(`skyguard ${name}`)); d = Math.min(d, v.y - high(v.x, v.z)); } return d; };
-  const phase = (name) => { ship.guard.phase = name; ship.guard.t = 0; };
+  const phase = (name) => { ship.skyguard.phase = name; ship.skyguard.t = 0; };
   return { sim, group, ship, b, go, low, phase, where: (name) => now.get(`skyguard ${name}`) };
 }
 const SLOPE = (x, z) => 0.08 * x - 0.05 * z, PARTS = Object.keys(SKYGUARD).filter((n) => n !== 'light');
@@ -69,7 +69,7 @@ test('it rolls as far as it goes, and planted its shells bite, stand still, and 
   s.phase('stands'); s.go(0.1);
   const stood = [0, 1, 2].map((i) => s.where(`rind ${i}`).clone());
   for (let i = 0; i < 3; i++) assert.ok(s.low(`rind ${i}`) < -BITES + 0.15, `rind ${i} bites ${s.low(`rind ${i}`)}`);
-  s.go(1, (dt) => { s.ship.guard.aim.yaw += dt; s.ship.guard.fired = s.sim.time - 0.1; });
+  s.go(1, (dt) => { s.ship.skyguard.aim.yaw += dt; s.ship.skyguard.fired = s.sim.time - 0.1; });
   stood.forEach((m, i) => assert.deepEqual(s.where(`rind ${i}`).elements, m.elements));
   const sods = s.group.children.find((o) => o.name === 'bloom skyguard sods'), laid = [...sods.instanceMatrix.array];
   assert.ok(sods.count > 6);
@@ -80,7 +80,7 @@ test('it rolls as far as it goes, and planted its shells bite, stand still, and 
 test('lost, rolling or planted, every part comes down to the ground and lies there', () => {
   for (const phase of ['goes', 'stands']) {
     const s = seen(SLOPE);
-    s.phase(phase); s.ship.guard.aim.yaw = 0.6; s.go(0.5); s.ship.alive = false;
+    s.phase(phase); s.ship.skyguard.aim.yaw = 0.6; s.go(0.5); s.ship.alive = false;
     for (let i = 0; i < 120; i++) { s.go(1 / 60); for (const n of PARTS) assert.ok(s.low(n) > -BITES - 0.12, `${phase}: ${n} is ${s.low(n)} at ${i}`); }
     for (const n of PARTS) if (n !== 'cradle') assert.ok(s.low(n) < 0.25, `${phase}: ${n} hangs ${s.low(n)}`); // (its ring lies over the drum)
     const lies = PARTS.map((n) => s.where(n).clone()); s.go(1);

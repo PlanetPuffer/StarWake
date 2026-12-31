@@ -27,7 +27,7 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /** The way sky guard `ship`'s gun points, into `out`. */
 export function gunWay(ship, out) {
-  const a = ship.guard.aim, flat = Math.cos(a.pitch);
+  const a = ship.skyguard.aim, flat = Math.cos(a.pitch);
   return out.set(-Math.sin(a.yaw) * flat, Math.sin(a.pitch), -Math.cos(a.yaw) * flat);
 }
 /** Where its axle lies, and where its mouth is, into `out`. */
@@ -105,13 +105,13 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole 
     let flies = at.distanceTo(_axle) / st.shot;
     for (let i = 0; i < 2; i++) flies = _to.copy(at).addScaledVector(f.velocity, flies).distanceTo(_axle) / st.shot;
     gun.far = flies * st.shot - SKYGUN.barrel;
-    return turns(own.ship.guard.aim, Math.atan2(-_want.x, -_want.z), Math.min(SKYGUN.high, Math.max(SKYGUN.low, Math.asin(_want.y))), dt);
+    return turns(own.ship.skyguard.aim, Math.atan2(-_want.x, -_want.z), Math.min(SKYGUN.high, Math.max(SKYGUN.low, Math.asin(_want.y))), dt);
   }
 
   /** Its light is out, whether it fired or not; the next is not on before `next`. */
   function ends(gun, next) {
     if (!gun.heavy) spend(own.ship, 'skygun');
-    own.ship.guard.fires = null;
+    own.ship.skyguard.fires = null;
     gun.lit = false; gun.on = null; gun.sent = 0; gun.late = 0; gun.look = 0;
     gun.next = Math.max(gun.next, next);
   }
@@ -125,14 +125,14 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole 
     _to.copy(_mouth).addScaledVector(_want, gun.far);
     if (barred(_mouth, _to) || !clear(_mouth, _to, gun.on)) return;
     if (gun.heavy) arms.shell(ship, _mouth, _want, gun.st); else arms.flak(ship, _mouth, _want, gun.st);
-    ship.guard.fired = sim.time;
+    ship.skyguard.fired = sim.time;
   }
 
   return {
-    /** What sky guard `b` (its `ship.guard` told already how it stands) does with its gun in `dt`. */
+    /** What sky guard `b` (its `ship.skyguard` told already how it stands) does with its gun in `dt`. */
     step(b, dt) {
       own = b;
-      const g = b.ship.guard, gun = (b.gun ??= { on: null, st: null, heavy: false, lit: false, sent: 0, far: 0, look: 0, next: 0, late: 0, lets: null, till: 0, low: null, best: null, rank: Infinity, i: 0 }), now = sim.time;
+      const g = b.ship.skyguard, gun = (b.gun ??= { on: null, st: null, heavy: false, lit: false, sent: 0, far: 0, look: 0, next: 0, late: 0, lets: null, till: 0, low: null, best: null, rank: Infinity, i: 0 }), now = sim.time;
       if (g.stunned || b.phase !== 'stands') {
         if (gun.lit) ends(gun, now + AGAIN);
         gun.on = null;

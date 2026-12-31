@@ -6231,7 +6231,7 @@ export function createSim({
    */
   function destroy(ship, by, killer = null, blow = 1, last = null) {
     if (!ship.alive) return;
-    if (ship.guard === true) { // the old guard is driven off, never lost (a sky guard's `guard` is what it does: skyguard.js)
+    if (ship.guard) { // the old guard is driven off, never lost
       ship.dmg.hull = 1;
       ship.dmg.dead = false;
       sim.guardHelp?.drivenOff();
@@ -7030,7 +7030,7 @@ export function createSim({
     } else if (r.destroyed && ship === lastWatch?.foe) { // he does not die of it
       ship.dmg.hull = 1;
       lastWatch.beaten();
-    } else if (r.destroyed && ship.guard === true) destroy(ship, by); // driven off: nobody's kill
+    } else if (r.destroyed && ship.guard) destroy(ship, by); // driven off: nobody's kill
     else if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
     else if (r.destroyed) {
       const killer = ship === player || ship.wing ? pilotShips.get(source) ?? null : null; // a named pilot downing your side

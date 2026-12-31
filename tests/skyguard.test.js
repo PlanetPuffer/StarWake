@@ -127,11 +127,11 @@ function watched() {
     fly(sim, 100, () => {
       for (const b of all(sim)) {
         if (!b.skyguard || !b.ship.alive) continue;
-        const { ship } = b, g = ship.guard, p = ship.flight.position;
+        const { ship } = b, g = ship.skyguard, p = ship.flight.position;
         let r = guards.get(b);
         if (!r) guards.set(b, (r = { g, x: p.x, z: p.z, yaw: b.yaw, phase: g.phase, t: g.t, aim: g.aim.yaw, pitch: g.aim.pitch, still: 0, planted: null, down: false }));
         const bad = (of, what) => { if (found[of].length < 8) found[of].push(`${name} at ${sim.time.toFixed(1)}: ${what}`); };
-        if (ship.guard !== r.g) bad('state', 'another object');
+        if (ship.skyguard !== r.g) bad('state', 'another object');
         if (!['goes', 'plants', 'stands', 'lifts'].includes(g.phase)) bad('state', g.phase);
         if (b.climbs === 0 && r.down) {
           if (g.phase !== r.phase ? g.t !== 0 : Math.abs(g.t - r.t - (g.stunned ? 0 : DT)) > 1e-9) bad('state', `t ${r.t} to ${g.t} in ${g.phase}`);
@@ -311,7 +311,7 @@ test('the base\'s guns, its mortars\' blasts, its rockets and the Garage\'s vehi
       if (!skyguard) continue;
       // (whoever hit it last is asked for and forgotten every step: noted as it is written)
       if (!was.has(ship)) Object.defineProperty(ship.ai, 'hitBy', { get: () => -1, set: (id) => { if (id !== -1) last.set(ship, id); } });
-      else if (ship.dmg.hull < was.get(ship)) by[ship.guard.phase === 'goes' ? 'goes' : 'planted'].add(cars().some((c) => c.id === last.get(ship)) ? 'car' : sim.baseFight.guns.guns.find((g) => g.ship.id === last.get(ship))?.ship.role);
+      else if (ship.dmg.hull < was.get(ship)) by[ship.skyguard.phase === 'goes' ? 'goes' : 'planted'].add(cars().some((c) => c.id === last.get(ship)) ? 'car' : sim.baseFight.guns.guns.find((g) => g.ship.id === last.get(ship))?.ship.role);
       was.set(ship, ship.dmg.hull);
     }
   }
@@ -416,7 +416,7 @@ function bothTill(phase, seed = phase === 'goes' ? 5 : 3) { // (one of seed 5 ro
   return { sim, b };
 }
 /** How it stands, as far as a crossing has to keep it. */
-const stood = (b) => ({ p: b.ship.flight.position.clone(), phase: b.phase, leg: b.leg, t: b.t, age: b.age, far: b.far, yaw: b.yaw, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, spot: [b.spot.x, b.spot.z, b.spot.ax, b.spot.az], aim: [b.ship.guard.aim.yaw, b.ship.guard.aim.pitch] });
+const stood = (b) => ({ p: b.ship.flight.position.clone(), phase: b.phase, leg: b.leg, t: b.t, age: b.age, far: b.far, yaw: b.yaw, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, spot: [b.spot.x, b.spot.z, b.spot.ax, b.spot.az], aim: [b.ship.skyguard.aim.yaw, b.ship.skyguard.aim.pitch] });
 /** Up, `above` s there, and down again: the sim below, and the guard of it that is nearest `p`. */
 function thereAndBack(sim, p, above = 2 * DT) {
   const up1 = crossed(sim, BOTH);
@@ -434,7 +434,7 @@ for (const phase of ['goes', 'off', 'stands', 'lifts']) {
     assert.ok(is.p.distanceTo(was.p) < 1 && Math.abs(wrap(is.yaw - was.yaw)) < 0.05 && Math.abs(is.far - was.far) < 1, `${is.p.distanceTo(was.p)} off, ${is.yaw} for ${was.yaw}, ${is.far} for ${was.far}`);
     assert.ok(Math.abs(is.t - was.t) < 0.1 && Math.abs(is.age - was.age) < 0.1 && Math.abs(is.hull - was.hull) < 0.05, `${is.t} for ${was.t}, ${is.age} for ${was.age}, ${is.hull}`);
     assert.ok(Math.abs(wrap(is.aim[0] - was.aim[0])) < 0.1 && Math.abs(is.aim[1] - was.aim[1]) < 0.1, `its gun: ${is.aim} for ${was.aim}`);
-    assert.equal(c.ship.guard.phase, was.phase);
+    assert.equal(c.ship.skyguard.phase, was.phase);
     const on = { goes: () => c.phase === 'stands', off: () => c.phase === 'stands', stands: () => c.t > was.t + 3, lifts: () => c.phase === 'goes' }[phase];
     for (let i = 0; i < 40 / DT && !on(); i++) { c.ship.dmg.hull = c.ship.dmg.hullMax; fly(there, DT); }
     assert.ok(on(), `goes on: ${c.phase}, ${c.leg}`);

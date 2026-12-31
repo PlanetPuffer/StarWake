@@ -211,13 +211,13 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
   }
 
   return {
-    /** What `ship`, come for `counts` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. `ship.guard` is what the drawing reads: made here, and written in place from then on (`fires`: when the shot is due that its light gathers for, null for none; `heavy`: that is one for the ground). */
+    /** What `ship`, come for `counts` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. `ship.skyguard` is what the drawing reads: made here, and written in place from then on (`fires`: when the shot is due that its light gathers for, null for none; `heavy`: that is one for the ground). */
     of(ship, far, i, from, counts) {
-      ship.guard = { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: -Infinity, heavy: false, stunned: false };
+      ship.skyguard = { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: -Infinity, heavy: false, stunned: false };
       return { skyguard: true, counts, age: 0, climbs: SKYGUARD.climb, far, i, phase: 'goes', t: 0, leg: 'lane', at: false, stuck: 0, looked: 0, on: 0, seen: 0, spot: { n: 0, step: 0, from: far, again: 0, far, x: 0, z: 0, ax: 0, az: 0, yaw: 0, sides: 0 }, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: SKYGUARD.front, comes: true, half: SKYGUARD.half, front: SKYGUARD.front, stern: SKYGUARD.stern } };
     },
     step(b, dt) {
-      const ship = b.ship, g = ship.guard, p = ship.flight.position, stunned = b.climbs === 0 && ship.stun > 0;
+      const ship = b.ship, g = ship.skyguard, p = ship.flight.position, stunned = b.climbs === 0 && ship.stun > 0;
       if (stunned && !g.stunned) tells(b, 'stunned');
       g.stunned = stunned;
       if (b.climbs === 0) b.age += dt; // (since it came out of its pod)
@@ -241,10 +241,10 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     /** It is lost, and lies where it is with its gun on the ground before it: nobody passes under that now. */
     dies(b) { b.body.front = b.body.nose = SKYGUARD.fallen; tells(b, 'dies'); },
     /** How it stands, for the record of an attack fought above as well. */
-    kept: ({ phase, t, age, far, yaw, leg, at, spot, on, ship }) => ({ phase, t, age, far, yaw, leg, turned: at, on, aim: { ...ship.guard.aim }, spot: { ...spot } }),
+    kept: ({ phase, t, age, far, yaw, leg, at, spot, on, ship }) => ({ phase, t, age, far, yaw, leg, turned: at, on, aim: { ...ship.skyguard.aim }, spot: { ...spot } }),
     /** `b` as `from` left it (nothing of it: it was still in its pod) `went` s ago; `stayed`: where it was, or null (it was not out yet). On its lane it has gone on with its pack; off it, it is where it was. */
     again(b, { turned, aim, ...from }, went, stayed) {
-      const { ship, pack } = b, { flight: f, guard: g } = ship;
+      const { ship, pack } = b, { flight: f, skyguard: g } = ship;
       if (from.phase) {
         Object.assign(b, from, { at: turned, t: from.t + went, age: from.age + went, spot: { ...from.spot, again: 0 }, seen: sim.time });
         Object.assign(g.aim, aim);

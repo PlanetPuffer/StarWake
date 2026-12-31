@@ -26,7 +26,8 @@ function stood(seed, o = {}) {
       if (!mates) for (const w of sim.wing) w.alive = false;
       at(sim.player.flight, DT);
       sim.player.flight.velocity.copy(seen.vel ?? new Vector3());
-      const b = seen.b, g = b?.ship.guard, before = b && { yaw: g.aim.yaw, pitch: g.aim.pitch, fires: g.fires, fired: g.fired, on: b.gun?.on, lit: b.gun?.lit, had: b.gun?.on ? b.gun.on.dmg.hull + b.gun.on.dmg.shield : 0, hulls: all(sim).map((x) => [x, x.ship.dmg.hull]) };
+      const b = seen.b, g = b?.ship.skyguard, before = b && { yaw: g.aim.yaw, pitch: g.aim.pitch, fires: g.fires, fired: g.fired, on: b.gun?.on, lit: b.gun?.lit, had: b.gun?.on ? b.gun.on.dmg.hull + b.gun.on.dmg.shield : 0, hulls: all(sim).map((x) => [x, x.ship.dmg.hull]) };
+      if (b) b.ship.dmg.hull = b.ship.dmg.hullMax; // (what the base does to it is another file's)
       sim.step(DT, controls(sim));
       const events = sim.drainEvents();
       if (b) looks(events, before);
@@ -39,7 +40,7 @@ function stood(seed, o = {}) {
   };
   /** What must be so of every step of it. */
   function looks(events, before) {
-    const { b } = seen, { ship } = b, g = ship.guard, now = sim.time, bad = (what) => { if (seen.bad.length < 12) seen.bad.push(`${seed} at ${now.toFixed(2)}: ${what}`); };
+    const { b } = seen, { ship } = b, g = ship.skyguard, now = sim.time, bad = (what) => { if (seen.bad.length < 12) seen.bad.push(`${seed} at ${now.toFixed(2)}: ${what}`); };
     if (Math.abs(g.aim.yaw - before.yaw) > 0.7 * DT + 1e-9 || Math.abs(g.aim.pitch - before.pitch) > 0.7 * DT + 1e-9) bad('turns too fast');
     for (const x of seen.shots) if (x.heavy && !(seen.harmed ??= new Map()).has(x) && now - x.at > 2) seen.harmed.set(x, x.had - (x.mark.alive ? x.mark.dmg.hull + x.mark.dmg.shield : 0));
     const wasLit = seen.lights.at(-1);
@@ -122,7 +123,7 @@ function flown() {
     done.turning.push(...hitsOf(s, t2));
     s.turning = false; s.vel = new Vector3();
     s.fly(1.5, (f) => f.position.copy(AWAY));
-    const g = b.ship.guard, t3 = sim.time, behind = g.aim.yaw + Math.PI, spot = new Vector3(Math.sin(behind) * -120, 70, Math.cos(behind) * -120).add(b.ship.flight.position);
+    const g = b.ship.skyguard, t3 = sim.time, behind = g.aim.yaw + Math.PI, spot = new Vector3(Math.sin(behind) * -120, 70, Math.cos(behind) * -120).add(b.ship.flight.position);
     const n = s.lights.length;
     if (!s.fly(9, (f) => f.position.copy(spot))) continue;
     const light = s.lights.slice(n).find((l) => !l.heavy);
@@ -234,7 +235,7 @@ test('no light for one behind a hill or a wall: the line from its mouth decides'
   assert.ok(hid >= 3, `${hid} had such a place`);
 });
 test('a mark that dies before the light is full is not shot at, and a stunned one does not fire', () => {
-  const [s] = some(1, 'full'), { b } = s, g = b.ship.guard;
+  const [s] = some(1, 'full'), { b } = s, g = b.ship.skyguard;
   const high = (f) => f.position.copy(AWAY), until = (is) => { for (let i = 0; i < 900 && !is(); i++) s.fly(DT * 1.01, high); return is(); };
   assert.ok(until(() => b.gun.lit && g.heavy));
   const n = s.shots.length, light = s.lights.at(-1);
@@ -249,7 +250,7 @@ test('a mark that dies before the light is full is not shot at, and a stunned on
   assert.equal(s.shots.length, m);
 });
 test('the same seed is the same fight', () => {
-  const run = () => { const s = some(1, 'full')[0]; s.fly(12, overIt(s), true); return JSON.stringify([s.b.ship.id, s.shots.map((x) => [x.at, x.kind, x.points]), s.b.ship.guard.aim]); };
+  const run = () => { const s = some(1, 'full')[0]; s.fly(12, overIt(s), true); return JSON.stringify([s.b.ship.id, s.shots.map((x) => [x.at, x.kind, x.points]), s.b.ship.skyguard.aim]); };
   const a = run();
   assert.ok(a.length > 200);
   assert.equal(run(), a);
