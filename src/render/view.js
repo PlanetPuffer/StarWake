@@ -18,7 +18,7 @@ import { kitSwatch } from './playership.js';
 import { turretSwatch } from './turrets.js';
 import { FLAME } from './flames.js';
 import { buildActors } from './actors.js';
-import { WAIT } from './warmup.js';
+import { WAIT, warmWaiting } from './warmup.js';
 import { makeNoise } from './roguenoise.js';
 import { createRogueSky } from './roguesky.js';
 import { createGangView } from './gangview.js';
@@ -551,14 +551,19 @@ export function* buildView(sim, gfx, base = null) {
       scene.add(camera);
       camera.add(streaks.object);
     },
+    /** A cruiser of `design` made ready while this is on screen, to come without a stop: a generator, for workOn. */
+    *awaits(design) {
+      yield* cruiserFight.prepare(design);
+      yield* warmWaiting(gfx, scene);
+    },
     /** Everything in its place for the first frame, before it is seen: a generator, in steps as buildView. */
     *settle() {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
       if (sim.cruiserDue === 'crescent') crescent.ready();
       else if (sim.baseFight?.cruiserDue === 'crescent') crescent.ready(true);
-      else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
-      else if (sim.baseFight?.cruiserDue) yield* cruisers.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
+      else if (sim.cruiserDue) yield* cruiserFight.prepare(sim.cruiserDue);
+      else if (sim.baseFight?.cruiserDue) yield* cruiserFight.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
       yield* actors.read(gfx.quality);
       beacon?.ready();
       gate.ready();

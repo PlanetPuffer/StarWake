@@ -1818,9 +1818,18 @@ function callCruiserAhead() {
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 
-/** Debug: the rogues' cruiser comes from behind you, unless a cruiser is here. */
+/** Debug: the rogues' cruiser comes from behind you, unless a cruiser is here: once it is made ready, a little a frame. */
 function callRogueCruiser() {
   if (!sim.player.alive) return;
+  const at = sim, steps = sim.terrain ? null : view.awaits('sheath');
+  const more = () => {
+    if (sim !== at) return;
+    if (steps && !workOn(steps, 4).done) requestAnimationFrame(more);
+    else rogueCruiserComes();
+  };
+  more();
+}
+function rogueCruiserComes() {
   if (sim.callRogueCruiser(run.sector)) hud.debug("ROGUES' CRUISER INBOUND");
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }

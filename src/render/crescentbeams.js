@@ -61,6 +61,7 @@ export function createCrescentBeams(root, { wide: half = BEAM.wide, meet = BEAM.
   root.add(rods, star);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
   return {
+    rods, star,
     /** `beams` (`{ from, to }`, as they are drawn this frame) at `share` of their light; `met`: they have reached the point they meet at. */
     sync(beams, met, share, time) {
       rods.visible = beams.length > 0 && share > 0;

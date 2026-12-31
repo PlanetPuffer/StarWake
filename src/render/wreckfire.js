@@ -130,6 +130,7 @@ export function createWreckFire(group, most, sun) {
     n++;
   }
   return {
+    mesh,
     sync(wrecks, time, quality) {
       n = 0;
       const share = quality === 'low' ? LOW_TRAIL : 1;

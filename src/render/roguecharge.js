@@ -26,6 +26,7 @@ export function createRogueCharge(root) {
   const beams = createCrescentBeams(root, SIZE), kept = PEAKS.map(() => ({ from: new THREE.Vector3(), to: new THREE.Vector3() })), some = [[], kept.slice(0, 1), kept]; // (a list filled anew would be made anew)
   let n = 0;
   return {
+    beams,
     begin() { n = 0; },
     add({ c, ship: { object, state } }, lines) {
       const share = warned(c);

@@ -17,6 +17,7 @@ import { aimedAt, createRogueLight } from './roguecruiserlight.js';
 import { createLines, shotLine } from './lines.js';
 import { createRogueCharge } from './roguecharge.js';
 import { createRogueRockets } from './roguerockets.js';
+import { ROGUE_CRUISER } from './roguecruiser.js';
 import { barrelOf, steelLane } from './roguesteel.js';
 import { ROW_LINES, rowLines } from './thornrow.js';
 
@@ -75,14 +76,33 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
   beams.count = 0;
   beams.frustumCulled = false;
   root.add(beams);
-  let lamplight = null, lightning = null, rockets = null, charge = null; // the rogues' guns' lines, their point's lightning, their great rockets and their charge, made with the first of their cruisers
+  let lamplight = null, lightning = null, rockets = null, charge = null; // the rogues' guns' lines, their point's lightning, their great rockets and their charge: made with the first of their cruisers, or before it (prepare)
+
+  /** The light and the rockets of the rogues' guns, made once. */
+  function arm() {
+    if (lamplight) return;
+    lamplight = createLines(root, GUN_LINES);
+    lightning = createRogueLight(root, { poseOf });
+    rockets = createRogueRockets(sim, root, effects);
+    charge = createRogueCharge(root);
+  }
+
+  /** What those are drawn in: each hides itself while there is none of it, but the lines, which are hidden until a cruiser of theirs has come. */
+  const guns = () => [lamplight.mesh, lightning.ready(), rockets.mesh, charge.beams.rods, charge.beams.star];
+  /** A cruiser of `design` made before it comes, in slices, and all it is drawn with, unseen: what warms the view then has it on the GPU with the rest (warmup.js), and it comes without a stop. */
+  function* prepare(design) {
+    yield* cruisers.prepare(design);
+    if (design !== ROGUE_CRUISER || lamplight) return;
+    arm();
+    lamplight.mesh.count = rockets.mesh.count = 1; // with none of it to draw the GPU would make nothing ready
+    for (const mesh of guns()) { mesh.visible = false; mesh.userData.waits = true; }
+  }
 
   function add(c) {
     if (c.rogue) {
-      lamplight ??= createLines(root, GUN_LINES);
-      lightning ??= createRogueLight(root, { poseOf });
-      rockets ??= createRogueRockets(sim, root, effects);
-      charge ??= createRogueCharge(root);
+      arm();
+      lamplight.mesh.visible = true;
+      for (const mesh of guns()) mesh.userData.waits = false;
       drawn.set(c.id, { c, ship: cruisers.add(drawnAs(c.plan), c.flight), prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: 0, prevAct: c.fly.act, prevLean: c.fly.lean, fired: GUNS.map(() => -Infinity), spits: GUNS.map(() => -Infinity), left: null });
       return;
     }
@@ -244,10 +264,11 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
 
   return {
     get lit() { return beams.count; },
+    prepare,
     /** Its shapes made and each stood, a slice at a time: a generator, in steps as the view's own. */
     *build() {
       for (const c of sim.cruisers) {
-        yield* cruisers.prepare(drawnAs(c.plan));
+        yield* prepare(drawnAs(c.plan));
         if (!drawn.has(c.id)) add(c);
         yield;
       }

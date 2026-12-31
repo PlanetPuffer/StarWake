@@ -102,14 +102,35 @@ test('made ready before she comes she waits unseen, with all she will be drawn w
   const root = new THREE.Group(), cruisers = createCruisers(root, {}, new THREE.Vector3(0, 0, -5000));
   for (const _ of cruisers.prepare('sheath'));
   for (const _ of cruisers.prepare('sheath'));
-  const [waits] = root.children, sides = new Set();
-  assert.ok(root.children.length === 1 && !waits.visible && cruisers.ships.length === 0);
+  const waits = root.getObjectByName('cruiser sheath'), sides = new Set();
+  assert.ok(root.children.length === 2 && root.children.every((o) => !o.visible && o.userData.waits) && cruisers.ships.length === 0, 'she and her fire');
   waits.traverse((o) => { if (o.material?.userData.u) sides.add(o.material.side); });
   assert.ok(sides.has(THREE.DoubleSide) && sides.size === 2, 'her hull whole, and torn');
   const ship = cruisers.add('sheath', { position: new THREE.Vector3(1, 2, 3), quaternion: new THREE.Quaternion() });
   assert.ok(ship.object === waits && waits.visible && ship.draws === 2);
   cruisers.remove(ship);
   assert.equal(waits.parent, null);
+});
+
+test('one call ahead makes all she is drawn with, unseen till she comes: nothing is added to the scene, or to be compiled, as she arrives and fires', () => {
+  const kit = called({ ahead: true }), { root, frame, sim } = kit, names = ['cruiser sheath', 'lines', 'rogue lightning', "the rogues' great rockets", 'crescent beams', 'crescent beams meet', 'wreckfire'];
+  const all = () => { const out = new Set(); root.traverse((o) => { if (o.material) out.add(o); }); return out; };
+  for (const name of names) {
+    const o = root.getObjectByName(name);
+    assert.ok(o && !o.visible && o.userData.waits, `${name} waits unseen`);
+    if (o.isInstancedMesh) assert.ok(o.count > 0, `${name}: one of it is drawn as it is made ready`);
+  }
+  const before = all();
+  for (let i = 0; i < 5; i++) frame();
+  assert.ok(names.every((name) => !root.getObjectByName(name).visible), 'and it stays unseen');
+  kit.call();
+  const { c } = kit;
+  for (let i = 0; i < 60 * 40; i++) {
+    if (!c.arms.now.length && c.fly.act >= 1 && i % 240 === 0) c.arms.now = [{ name: ['great', 'rockets', 'lightning'][(i / 240) % 3], wait: 0, mark: sim.player, begun: false, struck: false, lines: [], gun: -1, t: 0 }];
+    frame();
+  }
+  assert.ok(root.getObjectByName('cruiser sheath').visible && root.getObjectByName('lines').visible);
+  assert.deepEqual([...all()].filter((o) => !before.has(o)).map((o) => o.name), []);
 });
 
 test('drawing her makes nothing anew a frame, gliding, hurt and smoking', () => {

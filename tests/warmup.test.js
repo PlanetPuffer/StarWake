@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { AT_A_TIME, READY, WAIT, createReadiness, unculled, warmUp, workOn } from '../src/render/warmup.js';
+import { AT_A_TIME, READY, WAIT, createReadiness, unculled, warmUp, warmWaiting, workOn } from '../src/render/warmup.js';
 import { createSim } from '../src/sim/world.js';
 import { inOneGo } from '../src/core/steps.js';
 import { ENVIRONMENTS, seedFor } from '../src/gen/scene.js';
@@ -264,6 +264,17 @@ test('a fleet battle opens in its first step, and both its capital ships are mad
   view.enter();
   assert.ok(view.frame(1 / 60, 1, sim.player.flight.quaternion).some((e) => e.type === 'battleOpen'), 'its opening goes unannounced');
   view.dispose();
+});
+
+test('what waits unseen is drawn as the rest is made ready, and is unseen again; and can be made ready alone, with the rest on screen left as it was', () => {
+  for (const alone of [false, true]) {
+    const scene = new THREE.Scene(), part = (on) => { const o = new THREE.Mesh(); o.visible = on; scene.add(o); return o; }, seen = part(true), hidden = part(false), waits = part(false), drawn = [];
+    waits.userData.waits = true;
+    const gfx = { compile: () => 1, compiled: () => true, meet: () => false, tried: () => false, warm: (_, some) => drawn.push(...some, scene.children.filter((o) => o.visible).length) };
+    const steps = alone ? warmWaiting(gfx, scene) : warmUp(gfx, { scene, *settle() {} });
+    for (let s = steps.next(); !s.done; s = steps.next(true)) assert.ok(seen.visible && !waits.visible && !hidden.visible);
+    assert.deepEqual(drawn, alone ? [waits, 1] : [seen, 1, waits, 1]);
+  }
 });
 
 test('what is in a hidden group is compiled, and is not taken for drawn', () => {

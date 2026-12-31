@@ -102,6 +102,7 @@ export function createLines(scene, max) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), d = new THREE.Vector3();
   let n = 0;
   return {
+    mesh,
     begin() { n = 0; },
     /** A line from `from` to `to`, `width` across, in `color` (additive, so brighter is stronger); within `near` of your eye it thins away, to no less than `least` of itself; `tip` times as wide at `to`; with a `slim`, never more than that to each side as your eye sees it (a share of how far off it is). */
     add(from, to, color, width, near = 0, tip = 1, least = 0, slim = 0) {

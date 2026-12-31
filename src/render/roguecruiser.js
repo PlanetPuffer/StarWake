@@ -247,8 +247,9 @@ export function createRogueCruiser() {
     if (long) for (const k of [1, 0.6]) whole.tongues.push({ at, out, long: (long * k) / FIRE, seed: (seed + k) % 1 });
     whole.trails.push({ at, long: trail / FIRE, seed });
   }
-  const torn = frozen(fine.geometry, [0, 0]); // unseen: her broken pieces' material is drawn on both sides, a program of its own, and is compiled with the rest of her
+  const torn = frozen(far.geometry, [0, 0]); // unseen: her broken pieces' material is drawn on both sides, a program of its own; that and her shape far off are made ready with the rest of her (warmup.js)
   torn.visible = false;
+  torn.userData.waits = true;
   object.add(torn);
   const smoking = new Set();
   function goes(name, velocity) {
