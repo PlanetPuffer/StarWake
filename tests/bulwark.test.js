@@ -6,6 +6,7 @@ import { BULWARK, BULWARK_COMES, PLATES, RACKS_OF, VOLLEY, plateShare } from '..
 import { offWall } from '../src/gen/baseplan.js';
 import { openAt } from '../src/sim/basevehicles.js';
 import { shipHit } from '../src/sim/boss.js';
+import { ON_TOWER } from '../src/sim/basefight.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, baseWith, offBulwark } from './basefightkit.js';
@@ -13,14 +14,15 @@ import { BASES, baseSim, baseWith, offBulwark } from './basefightkit.js';
 const assault = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
 const shieldsOf = (sim) => sim.baseFight.packs.flatMap((p) => p.bells).filter((b) => b.bulwark);
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-/** `sim` flown for `seconds` with nothing of theirs in the air, `each(sim, t)` after every step (true: enough); its events. */
+/** `sim` flown for `seconds` with nothing of theirs in the air, `each(sim, t, events)` after every step (true: enough); its events. */
 function fly(sim, seconds, each = () => {}) {
   const told = [];
   for (let i = 0; i < seconds / DT; i++) {
     for (const e of sim.enemies) if (!e.ofLanding && !e.grounded && !e.friendly) e.alive = false;
     sim.step(DT, controls(sim));
-    told.push(...sim.drainEvents());
-    if (each(sim, i * DT) === true) break;
+    const now = sim.drainEvents();
+    told.push(...now);
+    if (each(sim, i * DT, now) === true) break;
   }
   return told;
 }
@@ -232,7 +234,7 @@ const marksOf = (sim) => [...sim.standing, ...sim.baseFight.guns.guns.map((g) =>
 /** An assault in which nothing but the bulwarks does any harm, and none comes to them: `sent`, one for each missile that went up, for `seconds`. */
 function volleys(o, seconds, { hull = 1e5, each = () => {}, tower = false } = {}) {
   const sim = assault(o), sent = [], had = new Set();
-  const told = fly(sim, seconds, (_, t) => {
+  const told = fly(sim, seconds, (_, t, now) => {
     for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0;
     for (const e of marksOf(sim)) if (e.alive && !had.has(e)) { had.add(e); e.dmg.hull = e.dmg.hullMax = hull; }
     for (const pack of sim.baseFight.packs) {
@@ -240,7 +242,7 @@ function volleys(o, seconds, { hull = 1e5, each = () => {}, tower = false } = {}
       for (const b of pack.bells) if (b.bulwark) { b.ship.dmg.hull = b.ship.dmg.hullMax; for (const m of b.missiles) if (!sent.some((v) => v.m === m)) sent.push({ m, b, aim: m.on, from: m.from.clone(), time: sim.time, path: [] }); } else if (b.climbs === 0) b.wait = 9;
     }
     for (const v of sent) if (v.b.missiles.includes(v.m)) v.path.push(v.m.flight.position.clone());
-    return each(sim, t, sent);
+    return each(sim, t, sent, now);
   });
   return { sim, sent, told };
 }
@@ -305,6 +307,35 @@ test('what they do to a gun and to a wall, a second, is what leaning did', () =>
     assert.ok(Math.min(...gaps) > VOLLEY.every - 0.1 && Math.min(...gaps) < VOLLEY.every + 0.1, `a volley every ${Math.min(...gaps)} s at a ${kind}`);
     const each = (lost / landed) * (VOLLEY.count / VOLLEY.every);
     assert.ok(Math.abs(each / 1.3 - 8) < 0.8, `${each} a second to a ${kind}`); // (theirs all hit 1.3 times as hard at sector 8, and leaning did 10.4)
+  }
+});
+
+/** What one missile takes off a `kind` of the base's: one figure for every step with a single hit that cost one, the bulwarks as `posed(ship, now)` leaves them. */
+function takes(kind, tower, posed = () => {}) {
+  const had = new Map(), found = [];
+  volleys({ base: BASES.small, seed: 3 }, 170, { tower, each: (sim, t, sent, now) => {
+    const hits = now.filter((e) => e.type === 'bulwarkHit').length;
+    for (const e of marksOf(sim)) {
+      const left = e.dmg.hull + e.dmg.shield;
+      if (hits === 1 && e.stand?.kind === kind && had.get(e) > left) found.push(had.get(e) - left);
+      had.set(e, left);
+    }
+    for (const { bells } of sim.baseFight.packs) for (const b of bells) if (b.bulwark) posed(b.ship, sim.time); else if (b.climbs === 0) b.ship.alive = false;
+  } });
+  assert.ok(found.length >= 2 * VOLLEY.count, `${found.length} hits on a ${kind}`);
+  assert.ok(Math.max(...found) - Math.min(...found) < 1e-6, `${Math.min(...found)} to ${Math.max(...found)} a missile to a ${kind}`);
+  return found[0];
+}
+
+test('a missile does to the tower what it does to a wall, by what a hit on the tower is worth: little fought, much left alone there', () => {
+  const wall = takes('wall', false);
+  for (const [name, posed] of [
+    ['fought', (ship, now) => Object.assign(ship, { atTower: now - 100, spottedAt: now })],
+    ['unfought', (ship) => Object.assign(ship, { atTower: undefined, spottedAt: undefined })],
+    ['alone', (ship, now) => Object.assign(ship, { atTower: now - 100, spottedAt: undefined })],
+  ]) {
+    const tower = takes('tower', true, posed);
+    assert.ok(Math.abs(tower / wall - ON_TOWER[name]) < 1e-6, `${name}: ${tower} to the tower, ${wall} to a wall`);
   }
 });
 
