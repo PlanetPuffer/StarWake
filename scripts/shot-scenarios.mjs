@@ -3609,7 +3609,7 @@ const BOMBARD_GUN_SHOTS = () => {
  * `both`: each moment from your seat and then from there; `at: 'you'`: in your ship's frame instead. `starts`: the attacks it begins at you, as soon as it is open and over again as they end, each `[name, seconds it waits first]`, and none but those; null, whatever it likes. `hurts`: its hits tell on you (you are made whole again each step): nothing shocks you else.
  */
 const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], fov = 50, n = 8, every = 0.25, both = false, at = 'it', starts = null, hurts = false, flies = 0 }) => [
-  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // few rocks, and no freight
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // few rocks, and no freight
   { call: `(() => {
     const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, starts = ${JSON.stringify(starts)}, up = new V(0, 1, 0);
     sim.invincible = ${!hurts}; sim.killAllEnemies(); document.getElementById('hud').style.display = 'none';
@@ -3653,6 +3653,38 @@ const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], f
     return [{ call: `(() => { ${on}; return __rc.off(); })()` }, { shot: `rogue-${nth}-seat` }, { call: "(() => { __rc.look(); return 'from the side'; })()" }, { shot: `rogue-${nth}-side` }];
   }).flat(),
 ];
+/**
+ * The rogues' cruiser as a fight brings it: `dark`, lying on the edge, else jumping in with a raid ahead of you. Each frame: what is done (`does`), stepped till
+ * `till`, and seen from your seat (`you` from it), or by a camera `far` from it with you left where you were.
+ */
+const ROGUE_COMING = (dark, frames) => [
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') },
+  { call: `(() => {
+    const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor, M = sw.gfx.camera.matrix.constructor, up = new V(0, 1, 0);
+    sim.invincible = true; sim.killAllEnemies();
+    const out = new V(0, 0, -1).applyQuaternion(f.quaternion), spot = f.position.clone().addScaledVector(out, ${dark ? 1600 : 1500});
+    const lies = new Q().setFromRotationMatrix(new M().lookAt(spot, f.position, up)).multiply(new Q().setFromAxisAngle(up, 0.7));
+    const c = sim.callRogueCruiser(9, ${dark ? '{ dark: { position: spot, quaternion: lies } }' : '{ from: spot }'});
+    if (!c) return 'FAIL: it did not come';
+    let stood = f.position.clone();
+    const step = () => {
+      for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') e.alive = false;
+      f.velocity.set(0, 0, 0); f.position.copy(stood); f.quaternion.setFromRotationMatrix(new M().lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
+      const { dmg } = sim.player; dmg.hull = dmg.hullMax; dmg.shield = dmg.shieldMax;
+      sw.advance(1 / 60);
+    };
+    window.__rc = { c, step, to(d) { document.getElementById('hud').style.display = ''; stood = spot.clone().addScaledVector(out, -d); step(); step(); },
+      from(d) { const cam = sw.gfx.camera; document.getElementById('hud').style.display = 'none'; cam.position.copy(c.flight.position).addScaledVector(out, -d * 0.94).addScaledVector(up, d * 0.34); cam.up.copy(up); cam.lookAt(c.flight.position); cam.updateMatrixWorld(true); sw.view.redraw(); },
+      say: () => (sim.darkCruiser ? 'dark' : c.fly.state + ' act ' + c.fly.act.toFixed(2)) + ', ' + Math.round(c.flight.position.distanceTo(f.position)) + ' from you' };
+    for (let i = 0; i < 2; i++) step();
+    return __rc.say();
+  })()` },
+  ...frames.flatMap(([name, { you = null, does = '', till = 'true', far = null }]) => [
+    { call: `(() => { const { c, step } = __rc, sim = starwake.sim; ${you ? `__rc.to(${you});` : ''} ${does}; let i = 0; for (; i < 7200 && !(${till}); i++) step(); if (i === 7200) return 'FAIL: it never did that'; ${far ? `__rc.from(${far});` : ''} return __rc.say(); })()` },
+    { shot: name },
+  ]),
+];
+
 const ROGUE_ACROSS = { eye: [-190, 46, -250], on: [0, -4, -245], fov: 62, both: true, hurts: true }, THREAD_LAID = "c.arms.lines.some((l) => l.ship.of === 'prow' && l.phase === 'hold')";
 const ROGUE_MISSILE = "while (!c.lamps.some((l) => l.shot)) { if (sim.time % 1 < 1 / 60) sim.ordnance.spawn({ kind: 'missile', pos: stood.clone().addScaledVector(up, -4), vel: c.flight.position.clone().sub(stood).setLength(150), damage: 1, life: 9, turnRate: 1, speed: 150, target: c, targetId: c.id, owner: 'player' }); step(); }";
 const ROGUE_BESIDE = [-250, 60, -190], GLIDES = "c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((f) => f.fire > 0.05)";
@@ -5171,6 +5203,20 @@ export const SCENARIOS = {
         ...shot('7-back', [[230, 130, -200], [0, 0, 0], 46], at(open, "for (const p of ['fin 1', 'gun 4', 'prow', 'engine 2']) ship.patch(p); ship.scar([8.4, 2, -25]); ship.scar([7, 7.6, -9]);")),
       ];
     },
+  },
+  'rogue-cruiser-dark': {
+    describe: "the rogues' cruiser lying dark on the edge: from your seat at 800, by a camera from 4000 to 300, and as it wakes",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...ROGUE_COMING(true, [
+      ['1-seat-800', { you: 800 }], ['2-at-4000', { far: 4000 }], ['3-at-1500', { far: 1500 }], ['4-at-1000', { far: 1000 }], ['5-at-500', { far: 500 }], ['6-at-300', { far: 300 }],
+      ['7-wakes', { you: 480, till: '!sim.darkCruiser' }], ['8-woken-half-s', { does: 'for (let k = 0; k < 30; k++) step()' }], ['9-woken-3s', { does: 'for (let k = 0; k < 150; k++) step()' }],
+    ])],
+  },
+  'rogue-cruiser-arrives': {
+    describe: "the rogues' cruiser jumping in with a raid and coming on till it opens, from your seat",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...ROGUE_COMING(false, [
+      ['1-jump', { till: 'c.arrival > 0 || true' }], ['2-run', { till: 'c.arrival === 0', does: 'for (let k = 0; k < 90; k++) step()' }],
+      ['3-stops', { till: "c.fly.state !== 'run'" }], ['4-open', { till: 'c.fly.act >= 1' }],
+    ])],
   },
   ...Object.fromEntries(Object.entries(ROGUE_CRUISERS).map(([name, [what, how]]) => [`rogue-cruiser-${name}`, {
     describe: `the rogues' cruiser flown by the sim: ${what}`,

@@ -35,7 +35,7 @@ Two states. You can tell them apart from far off.
 
 | | Open, it glides | Shut, it runs |
 |---|---|---|
-| Speed | slides at 38 to 66 | 150, your boost; 122 badly hurt |
+| Speed | slides at 38 to 66 | 150, your boost; 122 once under 40% of its hull; as it leaves, 150 down to 90 |
 | Where | about 430 from you; when it shuts is below | straight ahead, going by you: laid to pass with its middle 200 wide of yours, 400 with a fin gone (it is 57 to its side) |
 | Turning | nose 0.45 a second (rad), on you | 0.2 a second: hardly; up to 0.62 to give way, 0.95 in a charge |
 | Pushed by | one fin's jet 32 a second squared; engines at most 12, 45 with a fin gone | engines 95 a second squared |
@@ -52,7 +52,8 @@ Two states. You can tell them apart from far off.
 - **The slugs are gone.** *(Ruling)* The fins threw glowing slugs in sheet 4. A fin that both pushes and shoots says two things with one light. The jets hurt nobody.
 - **The charge's line is fixed as it launches**, to where you will be, going as you are, when what its beams meet at gets there. Its beams run along that line and it is never moved. The ship bears off it to give way: to you as it reaches you, or to a great body.
 - **How near a charge passes,** its hull from you, at the least, over 100 seeds: 87 if you stay still, 88 if you fly straight, 91 if you weave, 16 if you come at it, 67 if you circle. Its tests hold 60 still or straight and 35 weaving or coming at it, on 22 seeds: one who comes at it falls under that on a few of the 100. Its beams hit one who flies straight on 9 times in 10, and one who breaks aside as their line is seen once in 52. On the boost you can still fly into it: an ordinary knock, as with any great ship.
-- **It leaves** below 15% of the hull it has at that meeting (section 8): it shuts, flies off at 122, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
+- **It leaves** below 15% of the hull it has at that meeting (section 8): it shuts, flies off, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
+- **How well it leaves is how fresh it is.** Fresh, it goes at 150 and its plates let its hull take 0.4 of each hit. Worn, it goes at 90 and they take nothing off. It wears from 75 s of being under fire to 130 s, and only then: for 8 s after each hit by you or your side. Keep away from it and it stays as it was. You see it: its engines smoke one by one, and one flame stutters.
 - **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
 
 ## 4. What it fires
@@ -65,7 +66,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | 2 | Compact: a lamp on your missiles | a thin line to the missile, 0.4 s | burns that one | send two: it burns one every 3 s, both lamps together, and a lamp on a missile is not on you | none |
 | 3 | Hegemony: the great shot | an amber lane from the muzzle follows 1.9 s, stays laid 0.9 s | one shell the length of the lane | leave the lane | 45 |
 | 4 | Hegemony: the volley | four lanes laid at once, still from the first, 1.5 s | a shell down each, 0.17 s apart | fly between them: you are never in one as they light | 22 a shell |
-| 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 30 each |
+| 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 24 each |
 | 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | a small turn out of the row's plane | 8 a thorn |
 | 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | keep moving across it | 1 a blob, 20 a second |
 | 8 | Bloom: the charge | two peaks light as the skin shuts, 2.35 s | two beams meet 360 ahead of it; it comes behind them | break aside once; it hardly turns | 12 each 0.7 s in the beams |
@@ -84,7 +85,9 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | 70 to 40% | oftener, and every second time two together, from the list below | about 3 s |
 | Under 40% | **only combined attacks**, never one alone | 2.5 to 3 s |
 
-- The spit (7) is no attack of its own to this count while it is one alone: in the first two stages it runs under the rest between two others, never under a warning.
+Measured in real fights, from an attack's end to the next warning: about 7 s in the first stage, then about 6, as some of the time it has nothing it may begin. It begins 5 to 6 attacks a minute in the first stage and 6 to 7 after, so start to start is about 10 s, then about 9, an attack itself taking some 3 to 4 s of it.
+
+- The spit (7) is one of its attacks in turn, like the others. Nothing runs under its rests.
 - **The last stage with nothing left to combine** uses whatever it has left, one at a time, every 2.5 s.
 - **The combined attacks.** The two or three of each have ways out that go together: one move answers them all.
 
@@ -139,19 +142,19 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 
 Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/run.js`, `RAID_FROM`), which jumps in at the end of a sector's middle wave. Never in a fleet battle, an attack on a planet or on Cairn, and not in rogue space, whose boss is the prison barge.
 
-- **From sector 7** *(Proposal)*. A raid there is led by it one time in four, one in three in open space. It takes the place of most of the raid's ships, as a Reaver does. A sector has a Reaver or it, never both.
+- **From sector 7** *(Proposal)*. A raid there is led by it three times in five, and one in two in open space, where the other half are a Reaver's. It takes the place of most of the raid's ships, as a Reaver does. A sector has a Reaver or it, never both.
 - **Half and half by seed** *(Owner: "Arrive with the rest of the rogues. Or stay on the edges")*:
   - **With the raid.** It comes in shut, at a run, from where they jump in, and opens near the fight.
   - **On the edge.** It is there from the start of the sector: shut, dark, engines cold, far out, behind what there is to be behind. It wakes when both sides are worn, then goes for the weakest big ship of either side. You can find it early. Within 500 of it, or with a hit on it, it wakes, and its first run is slower by a third.
 - It is loaded with the sector, so nothing is seen to appear. A dark one is drawn whole at any distance.
-- **How often:** about one run in three that gets to sector 12. At most once a run, but for its coming back after it has got away (section 8).
+- **How often:** 33 of 100 runs that get to sector 12 (`tests/tools/cruiserruns.mjs`, 1,200 runs for each of the four: 27 for a Compact or Hegemony pilot, 46 for a Bloom one, 32 for one of no side). With one raid in four, and one in three in open space, it was 12.8. At most once a run, but for its coming back after it has got away (section 8).
 - Its coming is a line in the comms. Nothing of it is in the middle of the screen.
 
 ## 8. Running away, and coming back
 
 *(Owner, 31 December 2026)* "Let's do: bolt on, cage, skips opening stage, and still runs when below 15%. And yes I like the part on how I'd know."
 
-- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 122 fast, smoking. It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed.
+- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed.
 - **To stop it:** finish what is left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
 - **If it leaves,** its parts that you broke are paid, its hull is not.
 - **It is kept between runs.** Only escapes count, not fights you lost. A kill clears it all, and the next one starts new.
@@ -175,16 +178,16 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 
 ## 9. Pay and sounds
 
-- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's: 40 a gun, 50 a fin, 30 a peak, the rest for the ship. The rogues' bounty on top for the ship itself, once.
+- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's, all of it in its parts (section 18): the ship itself has no points. The rogues' bounty on top for the ship itself, once.
 - **Sounds:** all from the library. A fin's jet: a short hard puff. The skin home: a clang (`cageShuts`). The launch: `jetLeap`. Each attack: its old owner's own sound, so you know it with your eyes elsewhere.
 
 ## 10. What holds it fair
 
-Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a rival of its own (`--rival rogue`).
+Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same fights with `--rival hegemony`.
 
 | | Weak | Average | Good |
 |---|---|---|---|
-| Sector 7 to 12, its raid wave won, no wing | 45 to 65 in the hundred | 80 to 95 | 95 and over |
+| Sectors won with it in them | about what a navy's cruiser costs | | |
 | It is broken before it leaves | 15 to 30 | 40 to 60 | 70 to 85 |
 | Seconds from its coming to its end | | 50 to 90 | |
 
@@ -206,7 +209,7 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 2. **Its flying in the sim,** behind a debug key. Built: section 15.
 3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
 4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Built: section 17.
-5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
+5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes and its strength are built (section 18); the band tests of section 10 are not. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
 6. **Leaving and coming back,** by the rules of section 8. Built so far: it leaves at 15%, but measures its 2,600 from you and yours only.
 7. **Its page, its last sounds, its film.**
 
@@ -257,7 +260,7 @@ Rulings, beyond section 4:
 - **No shock if the bolt did nothing.**
 - **Acid at a squadmate during a pair** is no attack at you.
 - **The acid is 20 drops a second of 1 harm.** A drop loses its glow from 120 units off your eye, and from 60 the whole drop shrinks and dims.
-- **The spit runs under the rest** in the second stage as well as the first.
+- **The spit ran under its rests** in the first two stages. Since section 18 it is an attack in turn.
 - **A bolt that hits you is drawn ending at you,** though its line goes on and can harm a ship behind.
 
 ## 17. Built: the Hegemony's guns, the charge and the last stage
@@ -273,3 +276,53 @@ What differs from the plan, and the rulings:
 - **With nothing left to combine,** the last stage uses what it has one at a time, every 2.5 s. With nothing it can begin after 6 s of a glide, it charges or ends the glide.
 - **"No shot crosses its own nose" is judged by what is drawn,** not by the sim's box for its hull. A line stops at the first ship on it and is not stopped by its own hull.
 - **In play it is to be made ready only while a sector loads** (section 7). Ordinary play does not bring it yet; the test key makes it ready a little each frame, then brings it.
+
+## 18. Built: how it comes
+
+It comes into a run as section 7 says, with the raid or asleep on the edge, and is made ready as its sector loads. Its strength is measured below.
+
+- **Asleep** it lies on the far edge behind the biggest cover there is, at least 900 from where you start. It is solid and takes hits, but has no parts, and the HUD, radar, your side and its sound know nothing of it. It is drawn at about a third of its brightness, its colours kept, with a faint cold rim, its windows, lamps and engines out; the same at every distance.
+- **It wakes** when you come within 500 or anything strikes it, by itself once half the planned ships are down and your side is worn (your hull under 70%, or a mate lost), and at the latest with half the last wave down. Its light comes up over 1.5 s, then its engines light. Woken early by your side it flies at two thirds of its pace.
+- **With no clear place on the edge** it comes with the raid instead.
+- **A run has met it** only once it is there.
+- **The sector is not clear** while it is alive and has not got away.
+- **Pay:** 600 in its parts (50 a fin, 40 a gun or an engine, 30 a peak or a point of its prow). Its hull gone, the parts still on it pay as if shot off; gone away, only what was shot off pays. Bounty 240, once. A part may drop a pickup as a navy cruiser's does, and has no bounty.
+- **Not built:** leaving and coming back beyond section 12 item 6, its page, its last sounds, its film.
+
+**Its strength, measured** (`tests/tools/roguecruiserfight.mjs`, 48 seeds a row, the hand dodging; "met" of the 48; destroyed is of those met; won is the sector, with a cruiser and with none). The last nine rows are a navy's cruiser in the same tool.
+
+| Sector | Way | Hand | Met | Destroyed | Won with | Won without |
+|---|---|---|---|---|---|---|
+| 7 | raid | weak | 44 | 30% | 0% | 6% |
+| 7 | raid | average | 48 | 54% | 56% | 52% |
+| 7 | raid | strong | 48 | 69% | 88% | 94% |
+| 7 | edge | weak | 40 | 25% | 6% | 8% |
+| 7 | edge | average | 43 | 44% | 42% | 58% |
+| 7 | edge | strong | 48 | 83% | 83% | 92% |
+| 9 | raid | weak | 47 | 19% | 2% | 0% |
+| 9 | raid | average | 48 | 42% | 48% | 46% |
+| 9 | raid | strong | 48 | 73% | 73% | 92% |
+| 9 | edge | weak | 35 | 20% | 4% | 4% |
+| 9 | edge | average | 46 | 39% | 48% | 33% |
+| 9 | edge | strong | 46 | 83% | 75% | 94% |
+| 12 | raid | weak | 43 | 7% | 0% | 0% |
+| 12 | raid | average | 48 | 44% | 31% | 33% |
+| 12 | raid | strong | 48 | 77% | 63% | 81% |
+| 12 | edge | weak | 34 | 15% | 2% | 0% |
+| 12 | edge | average | 41 | 44% | 35% | 31% |
+| 12 | edge | strong | 48 | 67% | 79% | 92% |
+| 7 | a navy's, raid | weak | 16 | 0% | 0% | 6% |
+| 7 | a navy's, raid | average | 35 | 37% | 25% | 60% |
+| 7 | a navy's, raid | strong | 45 | 82% | 75% | 90% |
+| 9 | a navy's, raid | weak | 13 | 0% | 0% | 4% |
+| 9 | a navy's, raid | average | 32 | 25% | 13% | 46% |
+| 9 | a navy's, raid | strong | 45 | 84% | 77% | 94% |
+| 12 | a navy's, raid | weak | 16 | 0% | 0% | 4% |
+| 12 | a navy's, raid | average | 26 | 15% | 8% | 46% |
+| 12 | a navy's, raid | strong | 46 | 83% | 79% | 96% |
+
+- **Strong hands** win 6 to 19 points fewer sectors with it (with a navy's: 15 to 17).
+- **Weak and average hands** die less often with it than without, as part of the enemy turns to it (average at 7 by the edge is the exception: 25% against 21%). It is far milder on them than a navy's.
+- **A weak hand at 12, by the raid,** destroys it 7% of the time. 15 was wanted; 7 is accepted.
+- **Fights that end neither way at 600 s** happen without it too (weak hands: 19 to 31%) and are more with it (29 to 48%).
+- **Its harm a minute** is higher in its second stage than its first for every hand. Its third, some 10 s a fight, does not always add to that: a strong hand takes less there than in the second in four of the six kinds of fight.

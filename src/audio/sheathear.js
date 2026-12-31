@@ -16,7 +16,6 @@ const PASS = { soon: 0.12, within: 170 }; // s before the slug is nearest you th
 const ASIDE = 0.55;       // how far to one side a volley's blow is: the ship faces you, so its right gun is on your left
 const RIGHT = 1;          // the gun, of its guns, that is its right one of the Hegemony's two
 const YOURS = { least: 1 };                   // what is at you: from however far
-const UNDER = { least: 0.4, level: 0.7 };     // the spit it lets go under a rest, at whoever is nearest
 const THEIRS = { level: 0.5 };                // at a squadmate or another ship: only from where it is, and quieter
 /** What one ship's warning of one attack is cut by (audio.js `cut`): the ship, and which of its attacks. */
 const warningOf = (id, attack) => `${id}:${attack}`;
@@ -48,7 +47,7 @@ export function createSheathEar(audio, heard, cruiser) {
     },
     warns: (ev) => {
       if (ev.attack === 'volley') of(ev.id).shells.fill(0);
-      audio[WARNING[ev.attack]](ev.time, heard(ev.pos, { ...(ev.under ? UNDER : aimed(ev)), of: warningOf(ev.id, ev.attack) }));
+      audio[WARNING[ev.attack]](ev.time, heard(ev.pos, { ...aimed(ev), of: warningOf(ev.id, ev.attack) }));
     },
     stops: (ev) => audio.cut(warningOf(ev.id, ev.attack)),
     strikes: (ev, time) => {

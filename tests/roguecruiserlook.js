@@ -49,13 +49,13 @@ export function room(a, b, tris, through = null) {
   return least;
 }
 
-/** It, called in to sector `sector` on a sim with `wing` of yours, and drawn: `frame(step, extra)` steps the sim, if it is to, and draws it. `hull(ship)`: how a ship of yours stands (else as it flies). `ahead`: made ready, and not come till `call()`. */
-export function called({ hull = null, sector = 11, seed = 5, wing = 0, ahead = false } = {}) {
+/** It, called in to sector `sector` on a sim with `wing` of yours, and drawn: `frame(step, extra)` steps the sim, if it is to, and draws it. `hull(ship)`: how a ship of yours stands (else as it flies). `ahead`: made ready, and not come till `call()`. `dark`: it lies asleep there (`{ position, quaternion }`). */
+export function called({ hull = null, sector = 11, seed = 5, wing = 0, ahead = false, dark = null } = {}) {
   const sim = wing ? squadronSim({ wing, seed }) : arena({}, {}, seed), root = new THREE.Group(), counts = {};
   sim.invincible = true;
   const effects = new Proxy({}, { get: (_, name) => () => { counts[name] = (counts[name] ?? 0) + 1; return 0; } });
   const cruisers = createCruisers(root, effects, V(0, 0, -5000)), fight = createCruiserFight(sim, root, effects, cruisers, (ship) => (hull ? hull(ship) : ship.flight));
-  const call = () => sim.callRogueCruiser(sector);
+  const call = () => sim.callRogueCruiser(sector, dark ? { dark } : {});
   if (ahead) for (const _ of fight.prepare('sheath'));
   let c = ahead ? null : call(), time = 0;
   const frame = (step = true, extra) => {
