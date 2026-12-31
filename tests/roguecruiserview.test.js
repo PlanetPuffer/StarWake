@@ -382,7 +382,10 @@ test('its two great rockets are as thick as their barrels and no thicker, nose o
   assert.equal(mine.length, 2, 'both barrels');
   const box = new THREE.Box3().setFromBufferAttribute(mesh().geometry.attributes.position).getSize(new THREE.Vector3());
   let most = 0;
+  const left = mine[0].pos.clone();
   for (let t = 0; t < 7.5 && flying().length; t += DT) {
+    mesh().getMatrixAt(0, m);
+    if (mine[0].pos.distanceTo(left) < box.z * size.setFromMatrixScale(m).z) assert.ok(!counts.smoke, 'no smoke in the barrel: it begins a length behind');
     assert.equal(mesh().count, mine.length);
     mine.forEach((o, i) => {
       mesh().getMatrixAt(i, m);

@@ -42,7 +42,7 @@ export function createRogueRockets(sim, root, effects) {
       if (!f) return;
       f.slot = o;
       f.serial = o.serial;
-      f.carry = 0;
+      f.carry = -SHAPE.z * SIZE; // (no puff in the barrel: its smoke begins a length behind)
       f.at.copy(_tail);
     }
     f.carry = emitAlong(f.at, _tail, SMOKE.apart, f.carry, smoke);
