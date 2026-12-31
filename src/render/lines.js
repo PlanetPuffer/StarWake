@@ -36,7 +36,7 @@ const TOWER_CORE_WIDTH = 0.48;
 const SHOT_AIM = new THREE.Color(0.55, 0.16, 1.0);
 const SHOT_GLOW = new THREE.Color(0.75, 0.2, 1.7);
 const SHOT_CORE = new THREE.Color(2.0, 1.4, 2.4);
-const VIOLET_SHOT = Object.freeze({ aim: SHOT_AIM, glow: SHOT_GLOW, core: SHOT_CORE, near: 0, slim: 0 });
+const VIOLET_SHOT = Object.freeze({ aim: SHOT_AIM, glow: SHOT_GLOW, core: SHOT_CORE, near: 0 });
 /** How wide to each side a warning's line is seen at most, however near it passes your eye: a share of how far off that is. */
 export const SLIM = 0.0013;
 export const SHOT_FOLLOW = 0.45; // how bright it follows, beside 1 as it holds
@@ -281,10 +281,10 @@ function tractorLines(lines, e, poseOf) {
   for (const arm of e.parts) if (arm.alive) lines.add(poseOf(arm).position, poseOf(held).position, CLAMP, CLAMP_WIDTH);
 }
 
-/** Line shot `shot` (see sim/lineshot.js) into `lines`, from `from`, in the colours of `look` ({ aim, glow, core }; `near`: nearer your eye than this it thins away; `slim`: how wide its aim is at most, see createLines). */
+/** Line shot `shot` (see sim/lineshot.js) into `lines`, from `from`, in the colours of `look` ({ aim, glow, core }; `near`: nearer your eye than this it thins away). */
 export function shotLine(lines, { phase, from: muzzle, to: end, spec }, time, look = VIOLET_SHOT, from = muzzle, to = end) {
   if (phase !== 'burn') {
-    lines.add(from, to, _color.copy(look.aim).multiplyScalar(phase === 'hold' ? 1 : SHOT_FOLLOW), phase === 'hold' ? CHARGE_WIDTH : AIM_WIDTH, look.near, 1, 0, look.slim);
+    lines.add(from, to, _color.copy(look.aim).multiplyScalar(phase === 'hold' ? 1 : SHOT_FOLLOW), phase === 'hold' ? CHARGE_WIDTH : AIM_WIDTH, look.near);
     return;
   }
   if (spec.dark) return; // drawn as dark energy (darkbeams.js)

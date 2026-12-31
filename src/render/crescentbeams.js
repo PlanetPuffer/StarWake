@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { BEAM } from '../sim/crescentcharge.js';
 
 const GLOW = 1.8;  // drawn this much wider than it burns, all of that soft
+const NEAR = 14;   // nearer your eye than this many of those widths it thins away, by the square: one that burns you runs past it, and would fill the screen with white
 const STAR = 3.4;  // the light where they meet, its half width over the reach of its burn
 
 const VERTEX = `attribute float aLong; varying vec3 vAt, vFrom, vAlong, vP; varying float vWidth;
@@ -25,16 +26,18 @@ void main() {
   float heart = 1.0 - smoothstep(0.16, 0.34, off), body = 1.0 - smoothstep(0.3, 0.5, off), glow = pow(max(0.0, 1.0 - off), 2.6);
   float beat = 0.88 + 0.12 * sin(vP.z * 0.11 - uTime * 38.0);
   vec3 color = vec3(0.75, 1.05, 0.45) * heart + vec3(0.36, 0.74, 0.07) * body * (0.35 + 0.8 * strand) + vec3(0.13, 0.3, 0.03) * glow;
-  gl_FragColor = vec4(color * beat * uShare * smoothstep(0.0, 14.0, vP.z + 4.0), 1.0);
+  float near = min(1.0, dot(vAt, vAt) / (vWidth * vWidth * ${(NEAR * NEAR).toFixed(1)}));
+  gl_FragColor = vec4(color * beat * uShare * near * smoothstep(0.0, 14.0, vP.z + 4.0), 1.0);
 }`;
-const STAR_VERTEX = `varying vec2 vAt; uniform float uSize, uSeen;
+const STAR_VERTEX = `varying vec2 vAt; varying float vNear; uniform float uSize, uSeen;
 void main() {
   vAt = position.xy;
   vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-  mv.xy += position.xy * min(uSize, -mv.z * uSeen);
+  vNear = clamp(-mv.z * uSeen / uSize, 0.0, 1.0);
+  mv.xy += position.xy * uSize * vNear;
   gl_Position = projectionMatrix * mv;
 }`;
-const STAR_FRAGMENT = `uniform float uTime, uShare; varying vec2 vAt;
+const STAR_FRAGMENT = `uniform float uTime, uShare; varying vec2 vAt; varying float vNear;
 void main() {
   float d = length(vAt), a = atan(vAt.y, vAt.x);
   float rays = pow(max(0.0, abs(sin(a * 3.0 + uTime * 1.7))), 14.0) + 0.7 * pow(max(0.0, abs(sin(a * 5.0 - uTime * 2.6))), 18.0);
@@ -42,10 +45,10 @@ void main() {
   float swell = d - 0.2 - 0.12 * fract(uTime * 3.0);
   float ring = exp(-160.0 * swell * swell) * (1.0 - fract(uTime * 3.0));
   vec3 color = vec3(1.2, 1.3, 1.0) * ball + vec3(0.45, 0.85, 0.14) * (glow * (0.75 + rays) + 0.6 * ring);
-  gl_FragColor = vec4(color * uShare * (1.0 - smoothstep(0.85, 1.0, d)), 1.0);
+  gl_FragColor = vec4(color * uShare * vNear * (1.0 - smoothstep(0.85, 1.0, d)), 1.0);
 }`;
 
-/** Both beams, `wide` across their half as they burn, and the light where they meet, half `meet` wide, or `seen` as you see it (a share of how far off it is), under `root`. */
+/** Both beams, `wide` across their half as they burn, and the light where they meet, half `meet` wide, or, by your eye, `seen` of how far off it is and dimmer, under `root`. */
 export function createCrescentBeams(root, { wide: half = BEAM.wide, meet = BEAM.meet * STAR, seen = 9 } = {}) {
   const uniforms = { uTime: { value: 0 }, uShare: { value: 1 } }, see = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false };
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5); // from z 0 to 1

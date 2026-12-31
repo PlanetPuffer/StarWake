@@ -14,7 +14,7 @@ import { CAPITAL_ARRIVAL } from '../sim/capital.js';
 import { recoil } from './actors.js';
 import { LEAVE_TIME, capitalSlide } from './capital.js';
 import { aimedAt, createRogueLight } from './roguecruiserlight.js';
-import { SLIM, createLines, shotLine } from './lines.js';
+import { createLines, shotLine } from './lines.js';
 import { createRogueCharge } from './roguecharge.js';
 import { createRogueRockets } from './roguerockets.js';
 import { barrelOf, steelLane } from './roguesteel.js';
@@ -42,7 +42,7 @@ const ROGUE = { burns: 6, surge: 0.8, aims: 2.5, turns: 0.3, idles: 0.62, kicks:
 const FIRES = Object.freeze({ aims: 10, turns: 2.6, follow: 0.45, hold: 0.8, burn: 1.25, cools: 3.5, spits: 0.25, sparks: 8 });
 /** The lamps' burning light, in their old navy's blue: dim enough that its haze stays by the beam, which is no wider than its bore. It runs past you and your eye, so that end thins away. */
 const GUN_NAMES = GUNS.map((g) => g.name);
-const LAMPLIGHT = Object.freeze({ aim: new THREE.Color(0.2, 0.62, 1.5), glow: new THREE.Color(0.08, 0.34, 0.95), core: new THREE.Color(0.7, 1.05, 1.4), near: 60, slim: SLIM });
+const LAMPLIGHT = Object.freeze({ aim: new THREE.Color(0.2, 0.62, 1.5), glow: new THREE.Color(0.08, 0.34, 0.95), core: new THREE.Color(0.7, 1.05, 1.4), near: 60 });
 const LAMP_PAST = Object.freeze({ ...LAMPLIGHT, near: 400 }); // …and what of it is past its mark, from there on: your eye is right by it, inside its haze
 const THROWN = new Set(['great', 'volley']); // a shell down a lane, and so its gun kicks
 const GUN_LINES = 39 + ROW_LINES; // of those drawn at once: four to each lamp that burns, two to a lane, two to a rocket's flame, three to a charge; and a row of thorns that warns
