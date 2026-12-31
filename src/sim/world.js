@@ -2776,7 +2776,7 @@ export function createSim({
         if (!leadTarget(from, mark.flight.position, mark.flight.velocity, shot, out)) out.copy(mark.flight.position);
         return out.sub(from).normalize();
       },
-      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, 1.2, 'explosive'), // (heard as a shell)
+      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, st.wide ?? 1.2, 'explosive'), // (heard as a shell; `st.wide`: how thick it is)
       /** …`look`: how it is drawn (render/effects.js LOOKS), if not as any enemy's bolt. */
       light: (ship, from, dir, st, look) => bolt(ship, from, spread(dir, st), st, BOLT_RADIUS, voiceOf(ship), look),
       flak(ship, from, dir, st) {

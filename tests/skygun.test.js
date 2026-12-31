@@ -26,7 +26,7 @@ function stood(seed, o = {}) {
       if (!mates) for (const w of sim.wing) w.alive = false;
       at(sim.player.flight, DT);
       sim.player.flight.velocity.copy(seen.vel ?? new Vector3());
-      const b = seen.b, g = b?.ship.guard, before = b && { yaw: g.aim.yaw, pitch: g.aim.pitch, fires: g.fires, fired: g.fired, on: b.gun?.on, lit: b.gun?.lit, hulls: all(sim).map((x) => [x, x.ship.dmg.hull]) };
+      const b = seen.b, g = b?.ship.guard, before = b && { yaw: g.aim.yaw, pitch: g.aim.pitch, fires: g.fires, fired: g.fired, on: b.gun?.on, lit: b.gun?.lit, had: b.gun?.on ? b.gun.on.dmg.hull + b.gun.on.dmg.shield : 0, hulls: all(sim).map((x) => [x, x.ship.dmg.hull]) };
       sim.step(DT, controls(sim));
       const events = sim.drainEvents();
       if (b) looks(events, before);
@@ -41,6 +41,7 @@ function stood(seed, o = {}) {
   function looks(events, before) {
     const { b } = seen, { ship } = b, g = ship.guard, now = sim.time, bad = (what) => { if (seen.bad.length < 12) seen.bad.push(`${seed} at ${now.toFixed(2)}: ${what}`); };
     if (Math.abs(g.aim.yaw - before.yaw) > 0.7 * DT + 1e-9 || Math.abs(g.aim.pitch - before.pitch) > 0.7 * DT + 1e-9) bad('turns too fast');
+    for (const x of seen.shots) if (x.heavy && !(seen.harmed ??= new Map()).has(x) && now - x.at > 2) seen.harmed.set(x, x.had - (x.mark.alive ? x.mark.dmg.hull + x.mark.dmg.shield : 0));
     const wasLit = seen.lights.at(-1);
     if (before.fires !== null && now > before.fires - 0.25 + DT && now < before.fires + 0.36 - 1e-6 && g.aim.yaw !== before.yaw) bad('aims on within 0.25 s of its shot');
     if (g.fires !== null && g.fires !== before.fires && Math.abs(g.fires - now - 0.8) > 1e-6) bad(`a light of ${g.fires - now}`);
@@ -70,7 +71,7 @@ function stood(seed, o = {}) {
     for (const s of near) if (shipHit(s, mouth, end, 0, 1) !== null) bad(`through ${s.stand?.id ?? s.role}`);
     for (let k = 2; k < b.gun.far - 1; k += 2) if (sim.terrain.surfaceAt(step.copy(mouth).addScaledVector(way, k).x, step.z) > step.y + 0.5) { bad('through a hill'); break; }
     const p = b.pack, points = p.lane.points, goal = p.section?.alive ? p.gap : points.at(-1);
-    seen.shots.push({ at: now, heavy, light, kind: on.stand?.kind ?? (on === sim.player ? 'you' : on.role), off: Math.hypot(on.flight.position.x - goal.x, on.flight.position.z - goal.z), points: heavy ? null : angle(way, on.flight.position.clone().sub(mouth)) });
+    seen.shots.push({ at: now, heavy, light, mark: on, had: before.had,  kind: on.stand?.kind ?? (on === sim.player ? 'you' : on.role), off: Math.hypot(on.flight.position.x - goal.x, on.flight.position.z - goal.z), points: heavy ? null : angle(way, on.flight.position.clone().sub(mouth)) });
   }
   const away = (f) => f.position.copy(AWAY);
   while (!seen.b && sim.time < 120) seen.fly(10, away);
@@ -160,7 +161,7 @@ test('its shells leave its mouth the way that points, in their time, through no 
   assert.deepEqual(fights.flatMap((s) => s.bad), []);
   assert.ok(fights.reduce((n, s) => n + s.shots.length, 0) > 300);
 });
-test('bursts come every 4.5 s, and a shell goes off no farther than 14 from one of yours, or where nobody is', () => {
+test('bursts come every 4.5 s, and its shells go off beside one of yours, without touching', () => {
   for (const s of flown().fights) {
     const firsts = s.shots.filter((x, i, l) => !x.heavy && l[i - 1]?.light !== x.light);
     firsts.forEach((x, i) => { if (i > 0) assert.ok(x.at - firsts[i - 1].at > 4.5 - 1e-6, `${x.at - firsts[i - 1].at}`); });
@@ -183,6 +184,17 @@ test('with nobody in its reach and sight it shoots at the base, every 3 s, no ha
   assert.ok(some >= 0.8 * low.length, `${some} of ${low.length}`);
   assert.ok(SKYGUN.heavy.damage / SKYGUN.heavy.every <= VOLLEY.harm);
   assert.ok(Object.keys(kinds).length >= 2, JSON.stringify(kinds));
+});
+test('its heavy shots harm what they are for, the guns on the wall among them', () => {
+  const of = {};
+  for (const { shots, s } of flown().low) for (const x of shots) {
+    if (!x.mark.dmg || !['pointdef', 'beamtower', 'fieldgun', 'flak', 'turret'].includes(x.kind) || !s.harmed.has(x)) continue;
+    const k = (of[x.kind] ??= { n: 0, hits: 0 });
+    k.n++;
+    if (s.harmed.get(x) > 0) k.hits++;
+  }
+  const n = Object.values(of).reduce((m, k) => m + k.n, 0), hits = Object.values(of).reduce((m, k) => m + k.hits, 0);
+  assert.ok(n > 20 && hits > 0.8 * n, JSON.stringify(of));
 });
 test('its numbers are the drawing\'s', () => {
   assert.equal(SKYGUARD.over + SKYGUN.axle, SKYGUARD.axle);
