@@ -35,7 +35,7 @@ export function attacks(io) {
   return {
     lamps: {
       tell: LIGHT.follow + LIGHT.hold, shuts: [],
-      can: (c) => LAMPS.some((i) => io.has(c, i)),
+      can: (c) => io.any(c, LAMPS),
       at: (c, mark) => LAMPS.some((i) => io.free(c, i, mark.flight.position)),
       begin(c, a) { for (const i of LAMPS) if (io.free(c, i, a.mark.flight.position)) a.lines.push(io.line(c, a, i, LIGHT)); },
       step: (c, a) => io.flies(c, a),
@@ -78,7 +78,8 @@ export function createRogueGuns(world) {
   const inHers = (c, at, out) => out.copy(at).sub(c.flight.position).applyQuaternion(_q.copy(c.flight.quaternion).invert()).divideScalar(UNIT);
   const inWorld = (c, at) => at.multiplyScalar(UNIT).applyQuaternion(c.flight.quaternion).add(c.flight.position);
   const io = {
-    has: (c, i) => !c.gone.has(GUNS[i].name),
+    /** Whether any of guns `list` is still on it. */
+    any(c, list) { for (let k = 0; k < list.length; k++) if (!c.gone.has(GUNS[list[k]].name)) return true; return false; },
     /** Whether gun `i` can fire at `at` now, and is not at something else; whether the nose can. */
     free: (c, i, at) => !c.arms.guns[i].on && io.clear(c, i, at),
     clear: (c, i, at) => clear(i, inHers(c, at, _to), c.arms.pose),
@@ -115,7 +116,8 @@ export function createRogueGuns(world) {
   }
   function stepShocks(dt) {
     let n = 0;
-    for (const s of shocks) {
+    for (let i = 0; i < shocks.length; i++) {
+      const s = shocks[i];
       if (!s.who.alive) continue;
       s.left -= dt;
       if ((s.next -= dt) <= 1e-9) { s.next += SHOCK.beat; world.shock(s.who, SHOCK.harm, s.by); }
@@ -128,8 +130,8 @@ export function createRogueGuns(world) {
   function stepLamps(c, dt, able) {
     const { arms } = c;
     let free = false;
-    for (const l of c.lamps) {
-      const gun = arms.guns[l.gun], still = l.shot && l.part.alive && able && l.shot.active && l.shot.serial === l.serial && io.clear(c, l.gun, l.shot.pos);
+    for (let i = 0; i < c.lamps.length; i++) {
+      const l = c.lamps[i], gun = arms.guns[l.gun], still = l.shot && l.part.alive && able && l.shot.active && l.shot.serial === l.serial && io.clear(c, l.gun, l.shot.pos);
       l.wait -= dt;
       if (l.shot && !still) { l.shot = null; gun.on = false; }
       if (l.shot) {
@@ -144,7 +146,11 @@ export function createRogueGuns(world) {
     }
     if ((c.look -= dt) > 1e-9) return;
     c.look = SHOOTS_DOWN.look;
-    if (!free || !able) return;
+    if (free && able) lookOut(c);
+  }
+  /** Each lamp with nothing to do takes the nearest missile after it that it can see. */
+  function lookOut(c) {
+    const { arms } = c;
     for (const l of c.lamps) {
       if (!l.part.alive || l.shot || l.wait > 1e-9 || arms.guns[l.gun].on) continue;
       let best = null, near = SHOOTS_DOWN.reach;
@@ -198,6 +204,20 @@ export function createRogueGuns(world) {
     holdMark(c, 'great', sim.time);
     showsTill(c, 'great', sim.time + last);
   }
+  /** Attack `a` of `c`'s a step on: false once it is over, or cannot be begun. */
+  function goesOn(c, a, dt, able) {
+    const row = rows[a.name];
+    if (!a.begun) {
+      if (!able || !row.can(c) || !a.mark.alive) return false;
+      if (a.wait > 1e-9 && (a.wait -= dt) > 1e-9) return true;
+      if (!row.at(c, a.mark)) return false;
+      a.begun = true;
+      row.begin(c, a);
+      const mate = mateOf(c, 'great');
+      emit({ type: 'sheath', what: 'warns', attack: a.name, id: c.id, ...(mate && { mate: mate.id }), pos: c.flight.position.clone(), time: row.tell });
+    }
+    return row.can(c) && (able || a.lines.length > 0) && row.step(c, a, dt);
+  }
   /** Its attack is over: how long it rests, by what is left of it now. */
   function over(c) {
     const { arms } = c, stage = STAGES[stageOf(c)], pair = all.some((o) => o.parts.length === 2 && o.parts.every((n) => rows[n].can(c)));
@@ -219,30 +239,14 @@ export function createRogueGuns(world) {
       if (pose.gone.length !== c.gone.size) pose.gone = [...c.gone];
       pose.parted = Math.max(0, Math.min(1, pose.parted + (arms.parts ? dt : -dt) / BOLT.parts));
       let n = 0;
-      for (const s of arms.lines) if (sim.lines.includes(s)) arms.lines[n++] = s;
+      for (let i = 0; i < arms.lines.length; i++) if (sim.lines.includes(arms.lines[i])) arms.lines[n++] = arms.lines[i];
       arms.lines.length = n;
       for (let i = 0; i < GUNS.length; i++) if (arms.guns[i].on && !busy(c, i)) arms.guns[i].on = false;
       stepLamps(c, dt, able);
       if (arms.now.length) {
-        let left = 0;
-        for (const a of arms.now) {
-          const row = rows[a.name], waiting = a.wait > 1e-9;
-          if (waiting) {
-            if (able && row.can(c) && a.mark.alive && (a.wait -= dt) > 1e-9) { arms.now[left++] = a; continue; }
-            if (!able || !row.can(c) || !a.mark.alive || !row.at(c, a.mark)) continue;
-          }
-          if (waiting || !a.begun) {
-            if (!row.at(c, a.mark)) continue;
-            a.begun = true;
-            row.begin(c, a);
-            const mate = mateOf(c, 'great');
-            emit({ type: 'sheath', what: 'warns', attack: a.name, id: c.id, ...(mate && { mate: mate.id }), pos: c.flight.position.clone(), time: row.tell });
-          }
-          if (row.can(c) && (able || a.lines.length) && row.step(c, a, dt)) arms.now[left++] = a;
-        }
-        arms.now.length = left;
+        for (let i = 0; i < arms.now.length;) { if (goesOn(c, arms.now[i], dt, able)) i++; else arms.now.splice(i, 1); }
         arms.parts = parts(arms.now);
-        if (!left) over(c);
+        if (!arms.now.length) over(c);
         return;
       }
       if (!able || (arms.rest -= dt) > 1e-9) return;

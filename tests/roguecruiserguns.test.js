@@ -73,7 +73,6 @@ test('with most of its hull it does one thing at a time, with five seconds betwe
     const { warns } = fight({ seed: 7, left, s: 90 }), rounds = [];
     for (const w of warns) { if (rounds.length && w.t - rounds.at(-1).t < 1.2) rounds.at(-1).of.push(w.attack); else rounds.push({ t: w.t, of: [w.attack] }); }
     const twos = rounds.filter((r) => r.of.length === 2).length;
-  
     assert.ok(rounds.length >= 5, `${rounds.length} rounds`);
     if (stage === 0) assert.equal(twos, 0);
     if (stage === 1) assert.ok(twos >= rounds.length * 0.3 && twos <= rounds.length * 0.6, `${twos} of ${rounds.length}`);
@@ -108,7 +107,6 @@ test('each line follows, lies still where it was laid, and only then hurts: whoe
     return { harm, n: warns.length };
   };
   const straight = hits({}), turns = hits(TURNS);
-
   assert.ok(straight.harm > 40 && turns.harm < straight.harm * 0.25);
 });
 
@@ -156,7 +154,6 @@ test('with the point off there is no lightning, with one lamp one line, and with
 test('about a quarter of its attacks are at your squadmates, and every ship not its own is hurt by its lines', () => {
   let mates = 0, all = 0;
   for (const seed of [1, 2, 3]) for (const w of fight({ seed, wing: 3, s: 90 }).warns) { all++; if (w.mate !== undefined) mates++; }
-
   assert.ok(mates / all > 0.1 && mates / all < 0.55, `${mates} of ${all}`);
 });
 
