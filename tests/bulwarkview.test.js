@@ -126,10 +126,14 @@ test('it is seen in its pod as that opens, out of it, among its pack, its missil
   assert.ok(Math.max(...high) - Math.min(...high, ...low) > 0.6, 'its body rises and sinks');
   b.ship.flight.position.copy(at);
   look();
-  b.missiles = [{ i: 0, left: 2, flight: { position: b.ship.flight.position.clone().setY(60), velocity: new Vector3(0, 30, 0) } }];
-  look();
-  assert.equal(drawn('flare'), burn, 'one is out of its cell and in the air');
-  b.missiles = [];
+  const lows = Math.min(...high, ...low), lidAt = () => { const m = new Matrix4(); root.getObjectByName('bloom bulwark lid 0').getMatrixAt(0, m); return m.elements.join(); }, shut = lidAt();
+  until(() => b.missiles.length > 0); // (the volley the sim sends)
+  assert.ok(b.settles === 1 && b.lids === 1);
+  for (let i = 0; i < 60; i++) look();
+  assert.equal(drawn('flare'), 10 * drawn('body'), 'each of its missiles is in its cell or in the air, never both');
+  assert.notEqual(lidAt(), shut, 'its lids are up');
+  for (let k = 0; k < drawn('body'); k++) { bodyMesh.getMatrixAt(k, mid); if (Math.hypot(mid.elements[12] - mesh.position.x, mid.elements[14] - mesh.position.z) < 1) break; }
+  assert.ok(mid.elements[13] - mesh.position.y < lows - 0.3, 'it has settled low to fire');
   eye.y += 900;
   look();
   assert.equal(drawn('body'), bodies, 'whole from far off');
