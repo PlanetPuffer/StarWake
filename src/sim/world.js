@@ -12273,8 +12273,8 @@ export function createSim({
     if (queue.length === 0 && !open && !held) clearWave();
   }
 
-  /** How many ships group `g` of a wave's plan brings. */
-  const shipsIn = (g) => g.count + (g.flight?.length ?? 0);
+  /** How many ships that a wave waits on group `g` of its plan brings: none, of one on your side. */
+  const shipsIn = (g) => (hostile(g.host ? 'bloom' : sideOfRole(g.role, g.side), flies) ? g.count + (g.flight?.length ?? 0) : 0);
   /** Whether wave `index` waits on enemy `e`: a ship on your side is never yours to clear; one your rider holds is still its own side. */
   const waitsOn = (e, index) => e.alive && e.wave === index && hostile(e.taken?.from ?? e.side, flies);
   /** How many of wave `index`'s ships are still to be downed: those it waits on in the field, and those to come. */

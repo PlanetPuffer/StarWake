@@ -271,6 +271,27 @@ test('with no clear place on the edge and a rival flight drawn, it still comes w
   assert.ok(sim.waveCruiser?.rogue, `seed ${seed}: it comes with them`);
 });
 
+test('those of a wave planned on your side are not of the half that is to be down: it sleeps on beside four of yours and three of theirs', () => {
+  const mine = { ship: shipStats({ ...startingProgress(1), side: 'compact' }, 'wayfarer') };
+  let seed = due('edge');
+  while (!sectorAt(seed, {}, mine).darkCruiser) seed = due('edge', {}, seed + 1);
+  const sim = sectorAt(seed, {}, mine), last = sim.waveTotal - 1, of = (friendly) => sim.enemies.filter((e) => e.wave === last && !e.mount && e.friendly === friendly);
+  sim.waves[last].splice(0, Infinity, { role: 'dart', side: 'compact', count: 4 }, { role: 'dart', side: 'hegemony', count: 3 });
+  Object.assign(sim.player.dmg, { hull: 1e9, hullMax: 1e9 });
+  for (let i = 0; i < 60 * 400 && of(true).length + of(false).length < 7; i++) {
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    if (i % 60 === 0 && sim.waveIndex < last) sim.skipWave();
+  }
+  assert.deepEqual([of(true).length, of(false).length], [4, 3], `seed ${seed}: they came`);
+  for (const e of [...of(true), ...of(false)]) Object.assign(e.dmg, { hull: 1e9, hullMax: 1e9 });
+  steps(sim, 60 * 4);
+  assert.ok(!sim.waveCruiser, `seed ${seed}: it sleeps on`);
+  sim.killAllEnemies();
+  steps(sim, 60 * 4);
+  assert.ok(sim.waveCruiser, `seed ${seed}: theirs down, it wakes`);
+});
+
 test('ships on your side in the last wave do not count against half of it being down: it wakes before the sector is clear', () => {
   const mine = { ship: shipStats({ ...startingProgress(1), side: 'compact' }, 'wayfarer') };
   let seed = due('edge');
