@@ -98,12 +98,16 @@ export function fliersOf(by, sector, both = false) {
 
 /** How much of what the Bloom flies against you in space is a navy's ships it has fused with, the rest its own. */
 const FUSED = 0.35;
-/** …and in space over it (basespace.js): the Bloom's own and, `host(role)` who built one of those, your rival's ships fused (undefined of the others); `side`: yours; `lots`, `room(role)`: how many come together, and the room one takes (none of a navy's: baseraiders.js). */
+/** s in space from the last of the Bloom's raiders shot down till another comes, where a navy's are followed at once: each buys a breath, or neither who has a gun alone nor a satellite's guns would ever have their hands free for its pods. */
+export const BLOOM_BREATH = Object.freeze([4, 7]);
+/** …and how many of them are up, below the sector `under`, where a navy's would be more (baseraiders.js RAIDERS_UP). */
+export const BLOOM_UP = Object.freeze({ under: 8, least: 3, most: 4 });
+/** …and in space over it (basespace.js): the Bloom's own and, `host(role)` who built one of those, your rival's ships fused (undefined of the others); `side`: yours; `lots`, `room(role)`, `breath`: how many come together, the room one takes, and BLOOM_BREATH (none of a navy's: baseraiders.js). */
 export function raidersOf(by, sector, side = null) {
   const { mix, lots } = fliersOf(by, sector);
   if (by !== 'bloom') return { mix, host: () => undefined };
   const fused = roleMix(sector), built = new Set(fused.map(([role]) => role)), rival = SIDE_IDS.find((id) => id !== side);
-  return { mix: [...mix.map(([role, p]) => [role, p * (1 - FUSED)]), ...fused.map(([role, p]) => [role, p * FUSED])], lots, room: roomAbove, host: (role) => (built.has(role) ? rival : undefined) };
+  return { mix: [...mix.map(([role, p]) => [role, p * (1 - FUSED)]), ...fused.map(([role, p]) => [role, p * FUSED])], lots, room: roomAbove, breath: BLOOM_BREATH, ...(sector < BLOOM_UP.under && { ups: BLOOM_UP }), host: (role) => (built.has(role) ? rival : undefined) };
 }
 
 /**

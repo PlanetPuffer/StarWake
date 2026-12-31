@@ -35,9 +35,9 @@ export function asRaider(e, by = null) {
   for (const k of ['hull', 'hullMax', 'shield', 'shieldMax']) e.dmg[k] *= RAIDER_HULL;
 }
 
-/** `sim`; `mix`: the roles that navy flies; `together`, `room(role)`: how many of one come together and how much of the room for a ship each takes, where they are not run.js extraGroup's and all of it (baseroster.js raidersOf); `size`; `way`, `across`, `out`: which way they come from, across that and up from the planet; `fly(role, count, { from, to })`; `dropships()`: those on their way, `[{ ship, gone, long }]`; `cruiser()`: theirs, or null; `ours()`: how many of the base's ships are up and fight, none that rises or goes home hurt (baseshipsup.js `up`); `sat()`: what of your satellite they go for, or null; `borne()`: whoever else of theirs flies here and takes room of a raider's, `[{ ship }]`. */
-export function createRaiders({ sim, rng, mix, size, way, across, out, fly, dropships, cruiser, ours, sat = () => null, borne = () => NOBODY, together = null, room: roomOf = () => 1 }) {
-  const { least, most } = RAIDERS_UP[size], fliers = [], heavies = mix.filter(([role]) => HEAVIES[role]).map(([role]) => [role, HEAVIES[role]]), all = heavies.reduce((n, [, p]) => n + p, 0), heavy = heavies.map(([role, p]) => [role, p / all]);
+/** `sim`; `mix`: the roles that navy flies; `together`, `room(role)`: how many of one come together and how much of the room for a ship each takes, where they are not run.js extraGroup's and all of it, and `breath`: s from one shot down till the next comes, where that is not at once (baseroster.js raidersOf); `size`; `way`, `across`, `out`: which way they come from, across that and up from the planet; `fly(role, count, { from, to })`; `dropships()`: those on their way, `[{ ship, gone, long }]`; `cruiser()`: theirs, or null; `ours()`: how many of the base's ships are up and fight, none that rises or goes home hurt (baseshipsup.js `up`); `sat()`: what of your satellite they go for, or null; `borne()`: whoever else of theirs flies here and takes room of a raider's, `[{ ship }]`. */
+export function createRaiders({ sim, rng, mix, size, way, across, out, fly, dropships, cruiser, ours, sat = () => null, borne = () => NOBODY, ups = RAIDERS_UP[size], together = null, room: roomOf = () => 1, breath = null }) {
+  const { least, most } = ups, fliers = [], heavies = mix.filter(([role]) => HEAVIES[role]).map(([role]) => [role, HEAVIES[role]]), all = heavies.reduce((n, [, p]) => n + p, 0), heavy = heavies.map(([role, p]) => [role, p / all]);
   const near = [], { player } = sim, far = (e) => (QUARRY_ROLES.includes(e.role) ? e.flight.position.distanceToSquared(player.flight.position) : -1);
   let gap = FIRST, look = 0;
 
@@ -102,7 +102,10 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
     step(dt) {
       for (let i = fliers.length - 1; i >= 0; i--) {
         const e = fliers[i];
-        if (!e.alive) fliers.splice(i, 1);
+        if (!e.alive) {
+          fliers.splice(i, 1);
+          if (breath) gap = Math.max(gap, rng.range(...breath));
+        }
         else if (e.raider.beside && !(e.raider.beside.alive && (e.raider.beside.landing || e.raider.beside === cruiser()))) e.raider.beside = e.keeps = null; // (gone, or it has nothing left to land: they fight on their own)
         else if (e.raider.beside) e.keeps.position.copy(e.raider.beside.flight.position).add(e.keeps.off);
       }
