@@ -41,8 +41,8 @@ const FLAT = 1.35;           // of a crouch: how low it lies
 export const BURNS = 30;     // s a whole hull lasts one that lies: those behind it are not held up for good, nor you to hunt it down
 
 const rigOf = (ship) => ATTACKERS[ship.plan.design].rig;
-/** What a stalker's `ai.walker` holds: its dials as the model takes them (`jet`, `tuck`, `low`), `burn` how hard its jets do, `lean` its nose up and `hang` its side down (radians), its `pace` (0 to 1), `air` whether it is off the ground, the legs `off` it and what each `took`, and `by` whom the last came off. */
-const walkerOf = () => ({ tuck: 1, low: 0, jet: 0, burn: 0, lean: 0, hang: 0, pace: 0, air: false, off: new Set(), took: [0, 0, 0, 0], by: null });
+/** What a stalker's `ai.walker` holds: its dials as the model takes them (`jet`, `tuck`, `low`), `burn` how hard its jets do, `lean` its nose up and `hang` its side down (radians), its `pace` (0 to 1), `air` whether it is off the ground, the legs `off` it and what each `took`, and `by` whom the last came off, `source` the ship's id (as the world's hurt has them). */
+const walkerOf = () => ({ tuck: 1, low: 0, jet: 0, burn: 0, lean: 0, hang: 0, pace: 0, air: false, off: new Set(), took: [0, 0, 0, 0], by: null, source: -1 });
 /** What it goes at with so many legs `off`, of its pace. */
 export const paceOn = (off) => (off >= LEGS.lies ? 0 : off > 0 ? LEGS.limps : 1);
 /** Whether it lies where it is. */
@@ -79,13 +79,13 @@ export function legAt(ship, pos, vel) {
   return leg;
 }
 /** A hit of `amount` on stalker `ship`'s hull at `pos` along `vel`: for the view, the leg it brings off (as lander.js tornFrom), or null. The hull has taken it whole besides. */
-export function tearLeg(ship, pos, vel, amount, by) {
+export function tearLeg(ship, pos, vel, amount, by, source = -1) {
   const n = legAt(ship, pos, vel), { walker } = ship.ai;
   if (n < 0) return null;
   walker.took[n] += amount;
   if (walker.took[n] < LEGS.holds * ship.dmg.hullMax) return null;
   walker.off.add(n);
-  walker.by = by;
+  Object.assign(walker, { by, source });
   const { hip } = rigOf(ship).legs[n], from = new Vector3(...hip).multiplyScalar(rigOf(ship).size);
   from.y -= ship.plan.foot;
   const at = from.clone().applyQuaternion(ship.flight.quaternion).add(ship.flight.position);

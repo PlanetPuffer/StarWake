@@ -1094,8 +1094,8 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
 export function bossBar(sim, taken = null) {
   const b = sim.boss, c = sim.courier;
   if (sim.baseFight && sim.baseFight.over !== 'won') { // your base's tower
-    const n = sim.baseFight.ships.ships.length; // the base's own ships are one count here, and no rows of yours
-    return { name: `CAIRN TOWER${n > 0 ? ` · ${n} ${n === 1 ? 'SHIP' : 'SHIPS'}` : ''}`, ours: true, hull: sim.baseFight.towerShare(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [0.5], fuse: null };
+    const n = sim.baseFight.ships.ships.length, v = sim.baseFight.garage?.left ?? 0, some = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : ''); // the base's own ships are one count here, and no rows of yours; so are the Garage's vehicles
+    return { name: `CAIRN TOWER${some(n, 'SHIP')}${some(v, 'VEHICLE')}`, ours: true, hull: sim.baseFight.towerShare(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [0.5], fuse: null };
   }
   if (!b?.alive && c?.alive) { // an intercept's courier (see intercept.js) is marked in the boss's place
     const d = c.dmg;

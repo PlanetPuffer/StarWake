@@ -1,5 +1,5 @@
 // The Garage at Cairn (the ground war's design, §13d): its three levels from one place, its vehicles in the lit bays and before them, the lift with a hurt
-// one on it, the heavy ones, from over the west gate, at night, and broken, then mended. It is not on sale yet: this shows it as the base will.
+// one on it, the heavy ones, from over the west gate, at night, and broken, then mended.
 import { hour, overCairn, park, run, v } from '../kit.js';
 import { BASE_VIEWS } from '../../../src/render/base/showing.js';
 import { garageAt } from '../../../src/gen/garageplan.js';

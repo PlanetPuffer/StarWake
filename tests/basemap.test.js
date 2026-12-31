@@ -281,7 +281,7 @@ test('no spot is drawn over a lot, nor over another spot', () => {
   const start = mergeProgress(null, 7), walls = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { level: 1 }])); // the wall's own spots show once it is built
   const { places } = baseMapModel({ ...start, base: { ...start.base, walls } }, { pick: null, move: null, ask: null }), at = (p) => [p.x * VIEW[2], p.y * VIEW[3]];
   const spots = places.filter((p) => p.kind === 'spot'), lots = places.filter((p) => p.kind === 'lot');
-  assert.deepEqual([spots.length, lots.length], [26, 9]);
+  assert.deepEqual([spots.length, lots.length], [26, 10]); // (nine lots, and the Garage)
   spots.forEach((s, i) => {
     const [x, y] = at(s);
     for (const l of lots) {

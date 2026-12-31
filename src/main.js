@@ -58,7 +58,7 @@ import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
 import { POD_TIME } from './sim/podtime.js';
-import { GARAGE_SALE, HEAVY, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
+import { HEAVY, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { begunAt, knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
@@ -2264,7 +2264,6 @@ const DEBUG_COMMANDS = {
   given: debugGiven,
   base: debugBase,
   satellite: () => debugSatellite(),
-  garage: () => { GARAGE_SALE.open = true; },
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
@@ -2599,9 +2598,7 @@ window.starwake = {
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
-  /** Debug: the Garage and its vehicles for sale on the base's screen, or not (`showBase('garage3')` and the like show one: render/base/showing.js). */
-  garage(open = true) { GARAGE_SALE.open = open; },
-  /** Debug (the same): the Garage's vehicles drive out to their posts against the side `side` (gen/baseplan.js LANDINGS); and home, `hulls` by their place in the line the share of its hull each has left (none: whole). Both give the seconds it takes. */
+  /** Debug (`showBase('garage3')` and the like show a Garage: render/base/showing.js): its vehicles drive out to their posts against the side `side` (gen/baseplan.js LANDINGS); and home, `hulls` by their place in the line the share of its hull each has left (none: whole). Both give the seconds it takes. */
   garageOut: (side = 'west') => base.rollOut(side),
   garageHome: (hulls = []) => base.rollHome(base.state.vehicles?.map((v, i) => (hulls[i] === undefined ? v : { ...v, hull: hulls[i] }))),
   /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none). */

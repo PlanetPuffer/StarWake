@@ -131,7 +131,7 @@ export function* buildBase(gfx, clock) {
   object.add(sky.mesh, mist.group, plants.group);
   yield;
   const life = createLife(noise.map.texture);
-  const strips = createStripLamps(), driving = createDriving(), satellite = createSkySatellite();
+  const garageCars = new THREE.Group(), strips = createStripLamps(), driving = createDriving(garageCars), satellite = createSkySatellite();
   let attack = null; // the one flown over it now (see react)
   object.add(life.object, strips.points, satellite.group);
   yield;
@@ -157,7 +157,7 @@ export function* buildBase(gfx, clock) {
   }
 
   const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
-  const works = new THREE.Group(), own = new THREE.Group(), garageCars = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture));
+  const works = new THREE.Group(), own = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture));
   top.receiveShadow = true;
   object.add(works, own, garageCars, top);
   const skin = skinMaterial(noise.map.texture);
@@ -355,7 +355,7 @@ export function* buildBase(gfx, clock) {
       strips.update(time, attack, LAMPS.value, gfx.renderer.domElement.height);
     },
     /** The attack on it that is flown now (sim/basefight.js), or null: the city takes it as base/mood.js says; `hear` what that sounds like. */
-    react(fight) { if (attack && fight !== attack && driving.halt()) cast = true; life.react(attack = fight); satellite.fight(fight?.sat ?? null); }, hear(siren, rocket, garage) { life.hear(siren, rocket); driving.hear(garage); },
+    react(fight) { if (attack && fight !== attack && driving.halt()) cast = true; if (fight?.garage && driving.fight(fight.garage)) cast = true; life.react(attack = fight); satellite.fight(fight?.sat ?? null); }, hear(siren, rocket, garage) { life.hear(siren, rocket); driving.hear(garage); },
     /** Your satellite in its sky (base/satellite.js). */
     satellite,
     /** The Garage's vehicles go out against the side `side` (gen/baseplan.js LANDINGS), and home as a fight has left them; and the dust they raise, by effects.js dustUp (base/driving.js). */
