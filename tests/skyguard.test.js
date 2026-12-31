@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { Vector3 } from 'three';
 import { shipGap, shipHit } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
-import { BASES, baseSim, baseWith } from './basefightkit.js';
+import { BASES, EVERYTHING, baseSim, baseWith } from './basefightkit.js';
 import { SHOT_WAYS, isShot } from './diggerkit.js';
 import { openAt } from '../src/sim/basevehicles.js';
 import { offWall } from '../src/gen/baseplan.js';
@@ -253,4 +253,84 @@ test('with its pack dead it still goes on to plant', () => {
   let t = 0;
   while (t < 90 && b.phase !== 'stands') { for (const o of b.pack.bells) if (o !== b) o.ship.alive = false; fly(sim, DT); t += DT; }
   assert.ok(b.phase === 'stands' && b.ship.alive, `${b.phase} ${b.leg} after ${t.toFixed(0)} s`);
+});
+
+// ---------- what hurts it, how much, and how soon it is dead ----------
+
+/** Alone with the base, which is stunned: nothing but what the test sends is in the air. */
+function alone(sim, b, but = null) {
+  for (const e of [...sim.enemies, ...sim.wing]) if (e !== b.ship && e !== but) { if (e.friendly && e.grounded) e.stun = Infinity; else e.alive = false; }
+  sim.projectiles.forEachActive((s) => { s.life = 0; });
+  sim.ordnance.forEachActive((o) => sim.ordnance.kill(o));
+}
+/** One of each thing that comes at it, sent to its drum (`at`) or to the ground beside it. */
+const up = new Vector3(0, 1, 0);
+const SENT = {
+  bolt: (sim, ship, at) => sim.projectiles.spawn({ pos: at.clone().addScaledVector(up, 40), vel: new Vector3(0, -400, 0), damage: 5, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: 0.3, radius: BOLT_RADIUS }),
+  missile: (sim, ship, at) => sim.ordnance.spawn({ kind: 'missile', pos: at.clone().addScaledVector(up, 60), vel: new Vector3(0, -120, 0), speed: 130, accel: 60, turnRate: 3, life: 6, damage: 5, owner: 'player', source: sim.player.id, target: ship }),
+  mortar: (sim, ship, at) => sim.ordnance.spawn({ kind: 'shell', pos: at.clone().addScaledVector(up, 40), vel: new Vector3(0, -80, 0), damage: 5, blast: 36, life: 4, owner: 'player', source: sim.player.id }),
+  beside: (sim, ship, at) => sim.ordnance.spawn({ kind: 'shell', pos: at.clone().add(new Vector3(18, 40, 0)), vel: new Vector3(0, -80, 0), damage: 5, blast: 36, life: 4, owner: 'player', source: sim.player.id }),
+};
+/** The hull one of `what` takes off the sky guard `b` in the second it has. */
+function takes(sim, b, what, at = b.ship.flight.position, phase = b.phase) {
+  const { ship } = b;
+  Object.assign(b, { phase, t: 0 });
+  ship.dmg.hull = ship.dmg.hullMax;
+  SENT[what](sim, ship, at);
+  for (let i = 0; i < 0.9 / DT; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  return ship.dmg.hullMax - ship.dmg.hull;
+}
+test('a bolt, a missile, a mortar\'s shell and a blast beside it take hull off it: rolling, planting, standing, lifting, stunned, and right after it turned or was moved', () => {
+  for (const phase of ['goes', 'plants', 'stands', 'lifts']) {
+    const { sim, b } = until(phase === 'goes' ? 'down' : 'stands'), p = b.ship.flight.position;
+    alone(sim, b);
+    for (const what of Object.keys(SENT)) {
+      const off = takes(sim, b, what, p, phase);
+      assert.ok(off > 0, `${phase}, ${what}: ${off}`);
+    }
+    // (turned and moved by hand: the shot goes to the end of its gun, where that is now)
+    for (const [turn, x, z] of [[1.3, 0, 0], [0, 35, 0], [-2, 0, -35]]) {
+      b.yaw += turn; p.x += x; p.z += z;
+      p.y = sim.terrain.surfaceAt(p.x, p.z) + SKYGUARD.over;
+      const end = new Vector3(p.x - Math.sin(b.yaw) * 12, p.y, p.z - Math.cos(b.yaw) * 12);
+      assert.ok(takes(sim, b, 'bolt', end, phase) > 0, `${phase}, turned ${turn}, moved ${x}, ${z}`);
+      assert.ok(takes(sim, b, 'missile', p, phase) > 0);
+    }
+    b.ship.stun = 5;
+    for (const what of Object.keys(SENT)) assert.ok(takes(sim, b, what, p, phase) > 0, `${phase}, stunned, ${what}`);
+  }
+});
+test('the base\'s guns, its mortars\' blasts, its rockets and the Garage\'s vehicles all take hull off it, on its way and planted', () => {
+  const sim = guarded({ base: EVERYTHING, seed: 2 }), by = { goes: new Set(), planted: new Set() }, was = new Map(), last = new Map();
+  const cars = () => sim.baseFight.garage.cars.map((c) => c.ship);
+  for (let i = 0; i < 95 / DT; i++) {
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    for (const { skyguard, ship } of all(sim)) {
+      if (!skyguard) continue;
+      // (whoever hit it last is asked for and forgotten every step: noted as it is written)
+      if (!was.has(ship)) Object.defineProperty(ship.ai, 'hitBy', { get: () => -1, set: (id) => { if (id !== -1) last.set(ship, id); } });
+      else if (ship.dmg.hull < was.get(ship)) by[ship.guard.phase === 'goes' ? 'goes' : 'planted'].add(cars().some((c) => c.id === last.get(ship)) ? 'car' : sim.baseFight.guns.guns.find((g) => g.ship.id === last.get(ship))?.ship.role);
+      was.set(ship, ship.dmg.hull);
+    }
+  }
+  for (const [when, kinds] of [['goes', ['fieldgun', 'flak', 'mortar']], ['planted', ['fieldgun', 'flak', 'rocketcarrier', 'beamtower', 'car']]]) {
+    assert.deepEqual(kinds.filter((k) => !by[when].has(k)), [], `${when}: ${[...by[when]]}`);
+  }
+});
+test('a wingman\'s shot, and one from a ship of the base, hurt it as they hurt a bell: not in a base\'s own fight, where the wing leaves the ground alone, but as soon as it may', () => {
+  const { sim, b } = until('stands'), bell = b.pack.bells.find((o) => o !== b && o.ship.alive).ship;
+  alone(sim, b, bell);
+  for (const ship of [b.ship, bell]) {
+    for (const [forWing, hurts] of [[false, false], [true, true]]) {
+      Object.assign(ship, { forWing });
+      ship.dmg.hull = ship.dmg.hullMax;
+      for (let i = 0; i < 3; i++) {
+        const at = ship.flight.position;
+        sim.projectiles.spawn({ pos: at.clone().addScaledVector(up, 30), vel: new Vector3(0, -600, 0), damage: 5, damageKind: 'kinetic', owner: 'wing', source: sim.player.id, life: 0.3, radius: BOLT_RADIUS });
+        fly(sim, 0.2);
+      }
+      assert.equal(ship.dmg.hull < ship.dmg.hullMax, hurts, `${ship.role}, ${forWing}`);
+    }
+  }
 });
