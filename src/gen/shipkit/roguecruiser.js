@@ -202,9 +202,16 @@ function blade(k, { long, wide, root, thick, mouth }, salt) {
   if (k.fine) for (const x of [-1, 1]) brick(k, [wide * 0.2, thick * 1.6, 3.4], [x * wide * 0.8, 0, -long - 0.2], 'dark');
   k.rod([-root * 1.04, 0, 0.4], [root * 1.04, 0, 0.4], thick * 0.9, { seg: 10, paint: 'dark' });
 }
+/** The skin's outline along her, shut: [z, half as wide, half as high, its corners cut]. */
+const SHEET = [[MOUTH + 0.1, 3.9, 6, 1.3], [-24, 8.6, 8.4, 2.5], [TAIL, 9.6, 9, 2.7]];
+/** The middle of its upper right cut corner at `z`, her shoulder: [across, up]. */
+function shoulder(z) {
+  const i = z < SHEET[1][0] ? 0 : 1, t = (z - SHEET[i][0]) / (SHEET[i + 1][0] - SHEET[i][0]), [w, h, c] = [1, 2, 3].map((n) => SHEET[i][n] + (SHEET[i + 1][n] - SHEET[i][n]) * t);
+  return [w - c / 2, h - c / 2];
+}
 function skin(k) {
   k.move([0, 0, 0], (s) => ({ slide: [0, 0, slid(s.act ?? 0)] }), () => {
-    const h = plated(k, [[MOUTH + 0.1, cutBox(3.9, 6, 1.3)], [-24, cutBox(8.6, 8.4, 2.5)], [TAIL, cutBox(9.6, 9, 2.7)]], { across: 2, long: 7.4, salt: 15, of: RED, small: 0.03, rise: 0.16, gone: 0.01, ends: [null, null] });
+    const h = plated(k, SHEET.map(([z, ...o]) => [z, cutBox(...o)]), { across: 2, long: 7.4, salt: 15, of: RED, small: 0.03, rise: 0.16, gone: 0.01, ends: [null, null] });
     // It is hollow: a lip at its mouth, its dark inside, and a ring at its rear edge.
     loft(k, [[MOUTH - 0.05, cutBox(3.45, 5.5, 1.1)], [MOUTH + 0.1, cutBox(3.9, 6, 1.3)]], { paint: () => 'metal', ends: [null, null] });
     k.turned(([x, y, z]) => [-x, y, z], () => loft(k, [[MOUTH, cutBox(3.45, 5.5, 1.1)], [-24, cutBox(8.2, 8, 2.35)], [TAIL, cutBox(9.2, 8.6, 2.55)]], { paint: () => 'soot', ends: [null, null] })); // (turned inside out)
@@ -217,7 +224,7 @@ function skin(k) {
     const house = plated(k, [[-20, cutBox(1.6, 0.6, 0.2, -1.5, 9)], [-16.5, cutBox(3.2, 1.9, 0.6, -1.5, 10)], [-8, cutBox(3.4, 2.1, 0.6, -1.5, 10.2)]], { faces: [0, 1, 2, 6, 7], across: 1, long: 3, salt: 3, of: STEEL, small: 0.3 });
     for (const j of [2, 6]) panel(k, house, j, [-16.2, -9], [0.3, 0.8], { rise: 0.2, paint: 'heat' });
     brick(k, [4.2, 0.8, 0.5], [-1.5, 10.7, -17], 'heat');
-    near(k, () => { for (const j of [1, 7]) lights(k, h, j, 0.5, [-30, -11], { gap: 2, wide: 0.7, tall: 0.35, off: 0.3, on: 0.7, salt: j }); });
+    near(k, () => { for (const j of [3, 5]) lights(k, h, j, 0.5, [-30, -11], { gap: 2, wide: 0.7, tall: 0.35, off: 0.3, on: 0.7, salt: j }); });
     FINS.forEach((f, i) => {
       const out = f.out, n = [out[1], -out[0], 0], foot = (x, y, z) => f.at.map((v, c) => v + n[c] * x + out[c] * y + (c === 2 ? z : 0));
       // Its hinge: two lugs, and the scorched root between them, which is all that stays when it is shot off.
@@ -227,12 +234,20 @@ function skin(k) {
       rough(k, f.name, () => stood(k, foot(0, 0.4, 0), out, [0, 0, -1], 1, () => boards(k, f.root * 0.62, 1.5, i + 4)));
     });
     PEAKS.forEach(({ name, foot, at }) => {
-      const p = (t, lift = 0) => foot.map((v, c) => v + (at[c] - v) * t + (c === 1 ? lift : 0));
-      stood(k, foot, [foot[0] * 0.6, foot[1], 0], [0, 0, -1], 1, () => k.drum([0, 0], [[-1.4, 1.9, 1.9, 'dark'], [0.1, 1.7, 1.7, 'mark'], [0.35, 1.5, 1.5, 'soot'], [0.35, 0.01, 0.01, 'soot']], { stand: [0, 0], seg: 8, both: false }));
+      const s = Math.sign(at[0]);
+      /** Across her shoulder at `z`: a low hump `w` to either side along it, `h` proud of it, its edges sunk in it. */
+      const lying = (z, w, h) => {
+        const [x, y] = shoulder(z), o = [[-1, -0.35], [-0.72, 0.55 * h], [-0.3, h], [0.3, h], [0.72, 0.55 * h], [1, -0.35]].map(([u, n]) => [s * (x + (u * w + n) * Math.SQRT1_2), y + (n - u * w) * Math.SQRT1_2]);
+        return s > 0 ? o.reverse() : o;
+      };
+      // What is left when it is off: the seat it was bolted to, scorched, and two snapped roots.
+      loft(k, [[-34, lying(-34, 1.3, 1)], [-17.5, lying(-17.5, 1.4, 0.7)]], { paint: () => 'soot', ends: ['soot', 'soot'] });
+      near(k, () => { for (const z of [-28, -22]) { const [x, y] = shoulder(z); k.rod([s * x, y, z], [s * (x + 0.85), y + 0.85, z + 0.4], 0.4, { r1: 0.2, seg: 5, paint: 'flesh' }); } });
       k.move(foot, () => ({}), () => {
-        // A horn off a Crescent, in lapping plates, its end a mouth that looks straight ahead.
-        for (const [a, b, r0, r1, l0, l1] of [[-0.1, 0.45, 1.9, 1.35, -0.2, 0.6], [0.34, 0.75, 1.6, 1.05, 0.4, 0.5], [0.64, 0.95, 1.25, 0.75, 0.5, 0.05]]) k.rod(p(a, l0), p(b, l1), r0, { r1, seg: 8, paint: 'flesh', ends: k.fine });
-        k.drum([at[0], at[1]], [[at[2] + 0.5, 0.45, 0.45, 'dark'], [at[2], 0.45, 0.45, 'flesh'], [at[2], 0.72, 0.72, 'flesh'], [at[2] + 1.6, 0.95, 0.95, 'flesh']], { seg: 10, both: false });
+        // The end of a Crescent's horn, laid flat along her shoulder in three lapping plates, low and broad; its light looks out from under the first, at the skin's lip.
+        for (const [z0, z1, w0, w1, h0, h1] of [[-20, -9.5, 2.5, 1.1, 1.2, 0.2], [-29.5, -17.5, 2.45, 2.2, 1.4, 0.9], [-40.2, -27, 1.5, 2.2, 2.75, 1.15]]) loft(k, [[z0, lying(z0, w0, h0)], ...(k.fine ? [[(z0 + z1) / 2, lying((z0 + z1) / 2, (w0 + w1) / 2 + 0.12, (h0 + h1) / 2 + 0.1)]] : []), [z1, lying(z1, w1, h1)]], { paint: () => 'flesh', ends: ['dark', 'dark'] });
+        near(k, () => { for (const [z, w, h] of [[-20.1, 2.5, 1.2], [-29.6, 2.45, 1.4]]) for (const u of [-0.5, 0.5]) { const [x, y] = shoulder(z), n = h * 0.72, q = (d) => [s * (x + (u * w + n) * Math.SQRT1_2), y + (n - u * w) * Math.SQRT1_2, z + d]; k.rod(q(0.3), q(-0.8), 0.16, { seg: 4, paint: 'skin' }); } });
+        k.drum([at[0], at[1]], [[at[2] + 0.5, 0.45, 0.45, 'dark'], [at[2], 0.45, 0.45, 'flesh'], [at[2], 0.62, 0.62, 'flesh'], [at[2] + 3.6, 0.95, 0.95, 'flesh']], { seg: k.fine ? 10 : 5, both: false });
         lit(k, at[0], at[1], at[2] + 0.2, 0.45);
       }, { far: true, name });
     });

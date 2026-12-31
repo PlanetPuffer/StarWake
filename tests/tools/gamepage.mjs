@@ -35,6 +35,18 @@ const SHEATH = (far, round, state = '') => `{
     Object.assign(ship.state, { act: 1, parted: 1, spark: 1, engine: 0.4, heat: [1, 0.6, 0.2], jets: [1, 0.5, 0], bores: ship.state.bores.map(() => 1) }${state && `, ${state}`});
     sw.advance(0.05);
   }`;
+/** Page code: the rogues' cruiser as the sim flies it, gliding on its jets, you `far` before it; with `then` done to it (`c` the sim's, `ship` the picture's). */
+const SHEATHFLIES = (far, then = '') => `{
+    const s = sw.sim, f = s.player.flight, c = s.callRogueCruiser(), stood = f.position.clone(), on = (n) => { for (let i = 0; i < n * 60; i++) { f.position.copy(stood); sw.advance(1 / 60); } };
+    let t = 0;
+    for (; t < 60 && !(c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((o) => o.fire > 0.3)); t += 0.1) on(0.1);
+    if (t >= 60) throw new Error('it never glides');
+    const V = f.position.constructor, ship = sw.view.cruisers.ships.find((o) => o.design === 'sheath'), d = new V(-0.5, 0.15, -1).setLength(${far}).applyQuaternion(c.flight.quaternion); // off its point and to a side: its open face
+    stood.copy(c.flight.position).add(d);
+    f.quaternion.setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(stood, c.flight.position, new V(0, 1, 0))); sw.aim.reset(f.quaternion);
+    ${then}
+    on(0.1);
+  }`;
 /** Page code: the prison barge in the rogues' space at her fullest: her last stage, the storm turning, a round of hers out and her rockets in the air, you off her at (x, y, z) in her own frame. */
 const ROGUEBARGE = (x, y, z) => `sw.rogueSpace(3, { leg: 'orbit' }); sw.sim.invincible = true; {
     const s = sw.sim, f = s.player.flight, V = f.position.constructor;
@@ -593,6 +605,9 @@ export const SCENES = {
   rogueseat: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)'), // the rogues' space with a full fight on: as you come in, in the mouth of a thick place, and from afar
   roguethick: ROGUES('way[0].clone().lerp(way[1], 0.25)', 'way.at(-1).clone()'),
   rogueship: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATH(330, 0.7), // …with their cruiser before you, open and all of it lit; and it far off and alone, to be neared (--nearing 1800: no step may change it)
+  roguecruiserglides: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330), // …and flown by the sim in the same fight: on its jets, with two parts off and its stumps burning, and come apart in three
+  roguecruiserparts: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, "for (const i of [0, 3]) ship.hurt(c.parts[i].of, c.flight.velocity); on(0.6);"),
+  roguecruiserbreaks: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, 'c.alive = false; ship.breakUp(); on(3.6);'),
   rogueshipnears: `${SPACE('belt', 1)} sw.sim.invincible = true; sw.advance(3); sw.sim.killAllEnemies(); sw.advance(2); ${SHEATH(2700, 0.7, '{ spark: 0, jets: [0, 0, 0] }')}`,
   shoreabove: SHORE('on(508, 1.7, 330)', 'on(23, 0.5, 40)'), // the rogues' shore the same: coming in over the row, low along the hulls, and inside the open one
   shorelow: SHORE('on(320, 0.7, 60)', 'on(60, -1.2, 60)'),

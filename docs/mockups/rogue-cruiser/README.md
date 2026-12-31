@@ -8,7 +8,7 @@ branch `rogue-cruiser`.
 - `built.js`, `built.jpg`: the finished one, by the game's own renderer: `npm run round -- docs/mockups/rogue-cruiser/built.js <out>`
   (`ROWS=0,3`: those rows alone). Its plan is `src/gen/roguecruiserplan.js`, its drawing `src/gen/shipkit/roguecruiser.js`, its picture
   `src/render/roguecruiser.js`.
-- `flight.js`: how it flies, plain maths, seeded; `npm run t -- tests/roguecruiserflight.test.js`.
+- how it flies is the game's own, `src/sim/roguecruiserflight.js`, plain maths, seeded; `npm run t -- tests/roguecruiserflight.test.js`.
 - `flown.js`: the finished model stood by that flight, for its clip: `npm run film -- rogue-cruiser <out> --sound --mb 12`, its flying and every
   attack, 60 s (`scripts/film/scenes/rogue-cruiser.mjs`).
 

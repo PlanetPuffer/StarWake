@@ -1,6 +1,6 @@
 # The rogues' cruiser: the sheath
 
-**Status:** a design. Its look was picked by the owner on 30 December 2026 (H, `docs/mockups/rogue-cruiser/seen.jpg`): "Yes exactly as pictured". Its flying is written as plain maths (`docs/mockups/rogue-cruiser/flight.js`) and shown in a clip: `npm run film -- rogue-cruiser <out> --sound --mb 12`. Its model is built (section 14); nothing of it is in the game yet. *(Owner)* marks the owner's words; *(Proposal)* is ours and open. Numbers of harm and hull are first guesses, to be measured.
+**Status:** a design, built in part. Its look was picked by the owner on 30 December 2026 (H, `docs/mockups/rogue-cruiser/seen.jpg`): "Yes exactly as pictured". Its model is built (section 14) and its flying is in the game (`src/sim/roguecruiserflight.js`, begun from `docs/mockups/rogue-cruiser/flight.js`, which the clip `npm run film -- rogue-cruiser <out> --sound --mb 12` shows); it does not fire yet. *(Owner)* marks the owner's words; *(Proposal)* is ours and open. Numbers of harm and hull are first guesses, to be measured.
 
 **In short.** The rogues have one big ship. Open, it glides round you like a satellite, prow on you, pushed by jets from its three fins, and fires what it stole from three navies. Shut, it is a red blade as fast as you. It joins fights that are not its own, runs when it is hurt, and comes back later with the scars you gave it.
 
@@ -36,18 +36,23 @@ Two states. You can tell them apart from far off.
 | | Open, it glides | Shut, it runs |
 |---|---|---|
 | Speed | slides at 38 to 66 | 150, your boost; 122 badly hurt |
-| Where | about 430 from you; it shuts under 235 or over 720 | straight ahead, going by you, its middle at least 75 off (it is 57 to its side) |
-| Turning | nose 0.45 a second (rad), on you | 0.2 a second: hardly; 0.34 near you, to go by |
-| Pushed by | one fin's jet 32 a second squared; engines at most 12 | engines 95 a second squared |
-| For how long | 11 to 18 s, then it runs of its own accord | up to 5.5 s |
+| Where | about 430 from you; when it shuts is below | straight ahead, going by you: laid to pass with its middle 200 wide of yours, 400 with a fin gone (it is 57 to its side) |
+| Turning | nose 0.45 a second (rad), on you | 0.2 a second: hardly; up to 0.62 to give way |
+| Pushed by | one fin's jet 32 a second squared; engines at most 12, 45 with a fin gone | engines 95 a second squared |
+| For how long | at least 6 s; 11 to 18 s of its own accord while whole | at most 5.5 s, a charge 8 |
 | Guns | all | none but the charge |
 | Soft | the neck | the engines, from behind |
 
 - **A slide.** A fin glows for 0.55 s, then its jet fires along the fin and pushes the ship the other way. Two fins together push any way between them, so three can push any way across. It fires to start a slide, coasts, and fires to stop it. A watchful pilot reads the lit fin: it will go the other way.
 - **Never a ring.** It takes a new way every 3 to 6 s, up and down as well as across, and turns back before it is over or under you.
 - **What holds it round you** is its main engines, low: they point at you, as weight does for a satellite.
-- **It shuts** in 1.1 s, comes round to where it will go, waits a beat of 0.35 to 0.85 s till its nose is there, and launches. It opens in 2.2 s: the fins lean ahead and burn hard to brake, its prow swings on to you, and it glides again.
+- **It shuts** in 1.1 s, comes round to where it will go, waits a beat of 0.35 to 0.85 s till its nose is there, and launches. It opens in 2.2 s, never taking more than 4.6: the fins lean ahead and burn hard to brake, its prow swings on to you, and it glides again.
+- **When it shuts.** Not before it has glided 6 s. It owes a glide as long as it was about its run (1.1 s for each second it was not gliding). From 6 s, farther off than 900 it goes; once the time owed is glided, so it does past 720, or if you are within 235 (now, or in 2.3 s as you close), or if you are more than 70 degrees off its nose. Else after its own 11 to 18 s: less with fins gone, never under 6 or what it owes. Two things cut a glide short of 6 s: leaving, and a charge asked for while you are within 720, which launches at once (so whoever builds its attacks asks only when a glide has lasted).
+- **With fins gone** it has fewer ways to push. It lays its runs 400 wide, its engines stop it as it opens, its nose comes to you by 3.6 s, and it rolls the fins it has to where it needs them. With none left it turns aside from one it would soon meet and lets its engines push it by. Known and accepted: then one who flies straight at it is touched.
 - **The slugs are gone.** *(Ruling)* The fins threw glowing slugs in sheet 4. A fin that both pushes and shoots says two things with one light. The jets hurt nobody.
+- **The charge's line is fixed as it launches**, from where you are then and how you are going. It turns off it only to give way: to you as it reaches you, or to a great body.
+- **How near a charge passes,** its hull from you, at the least, over 100 seeds: 74 if you stay still, 82 if you fly straight, 79 if you weave, 56 if you come at it, 7 if you circle. Its beams pass one who flies straight at it by about 80: to be looked at when the charge gets its harm. On the boost you can still fly into it: an ordinary knock, as with any great ship.
+- **It leaves** at 15% of its hull: it shuts, flies off at 122, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
 - **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
 
 ## 4. What it fires
@@ -180,7 +185,7 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 ## 12. The PRs, small, in order
 
 1. **The model.** Built: section 14.
-2. **Its flying in the sim**, from `flight.js`, behind a debug key: the two states, the fins and their jets, parts that take harm, one fin or engine off. No guns.
+2. **Its flying in the sim**, from `flight.js`, behind a debug key: the two states, the fins and their jets, parts that take harm, one fin or engine off. No guns. Built: section 15.
 3. **Compact and Bloom:** 1, 2, 6, 7.
 4. **Hegemony and the charge:** 3, 4, 5, 8. Then **the lightning** (10) with its shock, the three stages and the combined attacks A to H.
 5. **How it comes:** the raid and the edge, who it goes for, the comms, pay. The bands.
@@ -198,8 +203,6 @@ Settled by "Yes exactly as pictured", 30 December 2026: all its attacks, and the
 
 ## 14. Built: PR 1, the model
 
-**For PR 2, still wrong in the mockup's flight:** at the end of a charge its middle goes by at 69 from a pilot who stays put, and it is 57 to its side, so its hull is some 8 off. That is a ram in all but name. The sim's must bear off sooner, till its hull is 60 off, and its test must measure the hull, not the middle.
-
 `src/gen/roguecruiserplan.js` is its plan: every part's place, size and share of the hull, how each stands as it opens (`standing`), where a muzzle is as its gun is aimed (`aimOf`, `muzzleAt`), a fin's mouth and the way it blows (`finFrame`), and whether a shot is clear (`clear`, `peakClear`). `src/gen/shipkit/roguecruiser.js` draws it; `src/render/roguecruiser.js` shows it (`act` opens it, `parted` parts the point, `lose`, `patch`, `scar`). Its pictures: `docs/mockups/rogue-cruiser/built.jpg`.
 
 What differs from the picture the owner picked, and why:
@@ -208,3 +211,17 @@ What differs from the picture the owner picked, and why:
 - **The guns turn on pins** in their mounts, not at the arm's foot: turned at the foot, a muzzle swung across the point.
 - **The jets leave a mouth** in each fin's end. In the rough model they stood beside it.
 - **New:** the two Bloom peaks on the skin, the four prongs in the point, stumps, and the rough plates of its return.
+- **The peaks lie flat** (the owner, 30 Dec 2026, of the horns they were: "Flatter"): each a low, broad fairing in three lapping plates along a shoulder of the skin, its light at the skin's lip. Their beams clear the point by 1.2 beyond a beam's own half width with a target 60 off its nose and as far aside as it looks, by more at every range it fights at (`peakClear`, which now thins a prong toward its tip as it is drawn).
+
+## 15. Built: PR 2, its flying
+
+`src/sim/roguecruiserflight.js` flies it (section 3; the mockup's `flight.js`, taken over) and `src/sim/roguecruiser.js` is the ship: a host of parts, its hull stood anew as it opens, that takes your shots, loses fins and engines, keeps clear of great hulls and bodies, leaves when hurt and breaks up. It is drawn by `src/render/roguecruiser.js` and heard; Tab+Space brings it in. It has no guns, pay or arrival of its own.
+
+Rulings, beyond section 3:
+
+- **It goes by where you are going,** and all its pushes together make it no faster than a run does.
+- **No run is longer than 5.5 s, whoever is on its tail.** Sitting close, it opens all the same and turns to face you.
+- **A glide is 6 s and more, and as long as it was about its run,** so it does not flicker open and shut.
+- **The nearest it comes is not a promise against you.** A calm pilot is all but never touched (2 of 800 flights). One who comes after it, sits on its stern or rams it can be, and flies into it.
+
+Its limits are held by `tests/roguecruiserflight.test.js`; `node tests/tools/roguecruiserflown.mjs` prints them over more seeds. A step costs about 7% more than before these rules.
