@@ -29,6 +29,13 @@ export const LANES = Object.freeze([[3, 0, -3], [1, 0, 3], [3, 1, -1], [1, 1, 1]
 export const FAN = Object.freeze({ half: 14, swings: 0.34, room: 6.5 });
 /** Where the fan's middle lies, in half gaps from where its mark will be: alone, so that one lane of it lies on that; with another attack, that between the two in the middle. The first that may be laid. */
 const SHIFTS = Object.freeze({ alone: [1, -1, 0], two: [0, 1, -1] });
+/**
+ * One of them's two great rockets: both muzzles glow for `light` s, then one leaves each, out to either side by `wide` of its way for `out`, and comes in after its
+ * mark, `turn` radians a second at most; `skin`: what it takes to shoot one down. `life` s at `speed` is `reach`.
+ */
+export const ROCKETS = Object.freeze({ light: 0.7, speed: 92, turn: 0.7, damage: 30, skin: 20, life: 7, reach: 640, out: 90, wide: 0.4 });
+/** Which way they part: as nearly flat to the ship as leaves them both clear of it, radians about their way. */
+const TILTS = Object.freeze([0, 1, -1, 2, -2, 3].map((k) => (k * Math.PI) / 6));
 /** What it leaves on whoever it hit: `harm` every `beat` s for `time` s; a second hit starts the time again and adds nothing. */
 export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
 /**
@@ -80,18 +87,35 @@ export function attacks(io) {
       },
     },
     great: {
-      tell: GREAT.follow + GREAT.hold, lasts: FLASH, shuts: [], from: 9,
+      tell: GREAT.follow + GREAT.hold, lasts: FLASH, shuts: ['rockets'], from: 9,
       can: (c) => io.any(c, STEELS),
       at: (c, mark, taken) => io.free(c, STEELS, taken, (i) => io.reaches(c, i, mark, GREAT)) >= 0,
       begin(c, a) { a.gun = io.free(c, STEELS, [], (i) => io.reaches(c, i, a.mark, GREAT)); a.lines.push(io.line(c, a, a.gun, GREAT)); },
       step: (c, a) => io.flies(c, a),
     },
     volley: {
-      tell: VOLLEY[0].hold, lasts: VOLLEY[3].hold - VOLLEY[0].hold + FLASH, shuts: ['great'],
+      tell: VOLLEY[0].hold, lasts: VOLLEY[3].hold - VOLLEY[0].hold + FLASH, shuts: ['great', 'rockets'],
       can: (c) => io.any(c, STEELS),
       at: (c, mark, taken, alone) => io.fans(c, mark, taken, alone),
       begin(c, a) { const { fan } = c.arms; for (let k = 0; k < LANES.length; k++) if (fan.laid[k]) a.lines.push(io.line(c, a, LANES[k].gun, VOLLEY[k], fan.at[k], LANES[k].barrel)); io.swings(c, 0); },
       step(c, a, dt) { io.swings(c, a.t += dt); return io.flies(c, a); },
+    },
+    rockets: {
+      tell: ROCKETS.light, lasts: 0, shuts: [], from: 9,
+      can: (c) => io.any(c, STEELS),
+      at: (c, mark, taken) => io.free(c, STEELS, taken, (i) => io.parts(c, i, mark)) >= 0,
+      begin(c, a) { a.gun = io.free(c, STEELS, [], (i) => io.parts(c, i, a.mark)); },
+      step(c, a, dt) {
+        if (a.struck) return a.shots.some((s) => s.shot.active && s.shot.serial === s.serial && s.shot.target !== null); // (over once neither is after anybody)
+        if (c.gone.has(GUNS[a.gun].name) || !a.mark.alive) return false;
+        a.t += dt;
+        c.arms.guns[a.gun].lit = Math.min(1, a.t / ROCKETS.light);
+        io.aims(c, a.gun, a.mark.flight.position);
+        if (a.t < ROCKETS.light - 1e-9) return true;
+        io.looses(c, a);
+        a.gun = -1;
+        return a.struck;
+      },
     },
     thorns: {
       tell: ROW.light + ROW.hold, lasts: 0, shuts: [],
@@ -185,6 +209,39 @@ export function createRogueGuns(world) {
     free(c, list, taken, may) {
       for (const i of list) if (!c.gone.has(GUNS[i].name) && !c.arms.guns[i].on && !taken.includes(i) && may(i)) { taken.push(i); return i; }
       return -1;
+    },
+    /** How many of the rockets gun `i` would part at `at` leave clear of the ship, by the first tilt that lets both, or else one: where each makes for first is then in `arms.outs`, its `free` whether it may. */
+    outs(c, i, at) {
+      const { outs } = c.arms;
+      for (let want = 2; want > 0; want--) for (let k = 0; k < TILTS.length; k++) {
+        io.across(c, at, _side).applyAxisAngle(_way, TILTS[k]);
+        const [one, two] = outs;
+        io.muzzle(c, i, at, one.at, 0);
+        io.muzzle(c, i, at, two.at, 1);
+        const out = Math.min(ROCKETS.out, 0.4 * at.distanceTo(one.at)), wide = out * ROCKETS.wide * (_led.copy(one.at).sub(two.at).dot(_side) < 0 ? -1 : 1);
+        one.at.addScaledVector(_way, out).addScaledVector(_side, wide);
+        two.at.addScaledVector(_way, out).addScaledVector(_side, -wide);
+        one.free = io.clear(c, i, one.at);
+        two.free = io.clear(c, i, two.at);
+        if (one.free + two.free >= want) return want;
+      }
+      return 0;
+    },
+    /** Whether gun `i` may begin its rockets at `mark`: within reach, and both clear. */
+    parts: (c, i, mark) => mark.flight.position.distanceTo(c.flight.position) < ROCKETS.reach && io.clear(c, i, mark.flight.position) && io.outs(c, i, mark.flight.position) === 2,
+    /** The rockets of attack `a`, each from its own barrel, if its way is clear. */
+    looses(c, a) {
+      const { to } = c.arms.guns[a.gun], { mark } = a;
+      if (!io.outs(c, a.gun, to)) return;
+      a.shots = [];
+      c.arms.outs.forEach((o, m) => {
+        if (!o.free) return;
+        const pos = io.muzzle(c, a.gun, to, new Vector3(), m), vel = o.at.clone().sub(pos).setLength(ROCKETS.speed);
+        const shot = sim.ordnance.spawn({ kind: 'missile', owner: 'enemy', pos, vel, via: o.at, target: mark, targetId: mark.id, speed: ROCKETS.speed, turnRate: ROCKETS.turn, life: ROCKETS.life, skin: ROCKETS.skin, damage: ROCKETS.damage * sim.difficulty.damage, damageKind: fireKind('hegemony'), source: c.id, side: c.side, clearOf: c });
+        if (shot) a.shots.push({ shot, serial: shot.serial });
+      });
+      a.struck = a.shots.length > 0;
+      if (a.struck) emit({ type: 'sheath', what: 'rockets', id: c.id, gun: a.gun, thrown: a.shots.length, pos: a.shots[0].shot.pos.clone(), ...whose(a) });
     },
     /** How long a row takes to somebody at `at`. */
     fliesTo: (c, at) => Math.min(ROW.flies, at.distanceTo(c.flight.position) / ROW.speed),
@@ -390,7 +447,7 @@ export function createRogueGuns(world) {
     }
   }
 
-  /** Whether gun `i` of `c` has a line up, a missile lit, or a row or its spit under way. */
+  /** Whether gun `i` of `c` has a line up, a missile lit, or a row, its spit or its rockets under way. */
   function busy(c, i) {
     if (c.arms.under?.gun === i) return true;
     for (let k = 0; k < c.arms.now.length; k++) if (c.arms.now[k].gun === i) return true;
@@ -486,7 +543,7 @@ export function createRogueGuns(world) {
     /** The guns of `c`, which has just come to sector `sector`: which of its weapons it has there. */
     fit(c, sector) {
       const gun = () => ({ on: false, lit: 0, to: new Vector3(), own: new Vector3() }); // `to`: what it is laid on; `own`: that on its own ship, as it last was clear
-      c.arms = { sector, rest: FIRST, last: null, count: 0, alone: 0, yours: false, since: -Infinity, now: ORDER, under: null, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, fan: { at: LANES.map(() => new Vector3()), laid: LANES.map(() => false) }, parts: false, pose: { act: 0, parted: 0, gone: [] } };
+      c.arms = { sector, rest: FIRST, last: null, count: 0, alone: 0, yours: false, since: -Infinity, now: ORDER, under: null, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, fan: { at: LANES.map(() => new Vector3()), laid: LANES.map(() => false) }, outs: [0, 1].map(() => ({ at: new Vector3(), free: false })), parts: false, pose: { act: 0, parted: 0, gone: [] } };
       c.lamps = LAMPS.map((i) => ({ gun: i, part: c.parts.find((p) => p.of === GUNS[i].name), lit: 0, shot: null, serial: 0 }));
       c.burns = 0; // s till a lamp may take a missile
     },
