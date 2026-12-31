@@ -50,21 +50,26 @@ function holds(c, ship, at, vel = V()) {
 /** All of you made whole again. */
 function mends(sim) { for (const w of [sim.player, ...sim.wing]) if (w.alive) { w.dmg.hull = w.dmg.hullMax; w.dmg.shield = w.dmg.shieldMax; } }
 
-/** A fight's attacks one by one: when each `begins` (its first warning) and `ends`, how long it still has to glide as it begins (`left`), whether it is at `you`, what is in it (`of`), and when each of those first `struck`. */
+/** A fight's attacks one by one: when each `begins` (its first warning) and `ends`, how long it still has to glide as it begins (`left`), whether it is at `you`, what is in it (`of`), when each of those first `struck`, and down which `lane` a volley did (the lanes before it had broken off). */
 function rounds(o) {
   const all = [];
   let now = null;
   fight({ ...o, each(x) {
     o.each?.(x);
     const { arms } = x.c;
-    if (now && now.n === arms.count) for (const a of now.parts) if (a.struck) now.struck[a.name] ??= x.t;
+    if (now && now.n === arms.count) for (const a of now.parts) if (a.struck && !(a.name in now.struck)) {
+      now.struck[a.name] = x.t;
+      if (a.name === 'volley') now.lane = VOLLEY.indexOf(a.lines.find((l) => l.phase === 'burn')?.spec);
+    }
     if (now && !arms.now.length) { now.ends = x.t; now = null; }
     if (!arms.now.length || now) return;
-    now = { n: arms.count, parts: [...arms.now], of: arms.now.map((a) => a.name), begins: x.t, left: x.c.fly.stay - x.c.fly.since, you: arms.now[0].mark === x.sim.player, struck: {}, ends: null };
+    now = { n: arms.count, parts: [...arms.now], of: arms.now.map((a) => a.name), begins: x.t, left: x.c.fly.stay - x.c.fly.since, you: arms.now[0].mark === x.sim.player, struck: {}, lane: 0, ends: null };
     all.push(now);
   } });
   return all.filter((r) => r.ends !== null);
 }
+/** When the warning of each of a round's was over: a volley's later lanes have the longer ones. */
+const ended = (r) => Object.entries(r.struck).map(([name, t]) => t - (name === 'volley' ? VOLLEY[r.lane].hold - VOLLEY[0].hold : 0));
 
 test('nothing it fires crosses its nose, its guns or its fins, however it lies and whatever is off it', () => {
   let shots = 0;
@@ -125,7 +130,7 @@ test('no line, lightning, lamp, thorn, blob or rocket passes through any solid o
     fight({ seed: 21 + k, wing: k % 2 ? 3 : 0, left: [1, 0.6, 0.3][k % 3], off: gone, s: k % 3 === 2 ? 150 : 45, extra: k % 2 ? TURNS : {}, each({ sim, c, evs, t }) {
       if (!c.alive) return;
       const lies = (l) => l.spec.storm && l.spec.hold > BOLT.hold;
-      for (const l of sim.lines) if (l.ship.mount?.host === c && (t < 60 || lies(l))) passes(c, lies(l) ? 'thread' : l.spec.storm ? 'bolt' : 'line', l.from, l.to, l.spec.width / 2, l.ship.of);
+      for (const l of sim.lines) if (l.ship.mount?.host === c && (t < 60 || l.spec.storm)) passes(c, lies(l) ? 'thread' : l.spec.storm ? 'bolt' : 'line', l.from, l.to, l.spec.width / 2, l.ship.of);
       if (t >= 60) return; // (on for a charge with the lightning, whose thread comes no sooner)
       for (const e of evs) if (e.type === 'lampBurn') passes(c, 'lamp', e.from, e.to, 0.5, GUNS[mouth(c, e.from, 0, 2)].name);
       sim.ordnance.forEachActive((o) => {
@@ -181,11 +186,11 @@ for (const [who, extra, wing] of [['you turn hard with a wing', TURNS, 3], ['you
     idle = c.fly.state === 'glide' && !c.arms.now.length && near ? idle + DT : 0;
     longest = Math.max(longest, idle);
   } })) {
-    const at = Object.values(r.struck), two = (by[r.of.join(' ')] ??= { all: 0, both: 0 });
+    const at = ended(r), two = (by[r.of.join(' ')] ??= { all: 0, both: 0 });
     assert.ok(COMBOS.some((o) => o.parts.join() === r.of.join()), `${r.of}`);
     two.all++;
     if (at.length === r.of.length) two.both++;
-    if (at.length === 2) assert.ok(Math.abs(at[0] - at[1]) < 0.35, `${r.of}: ${at}`); // (a blob whose way is not clear waits for the next)
+    assert.ok(Math.max(...at) - Math.min(...at) < 0.2 || at.length < 2, `${r.of}: ${at}`); // (a blob whose way is not clear waits for the next)
   }
   assert.deepEqual(Object.keys(by).sort(), COMBOS.map((o) => o.parts.join(' ')).sort());
   for (const [two, n] of Object.entries(by)) assert.ok(n.all >= 10 && n.both >= 0.85 * n.all, `${two}: both of ${n.both} in ${n.all}`);
@@ -1034,5 +1039,38 @@ test('with none left to go together it does in the last stage whatever it still 
     const { by, idle, rest } = lastly(11, off), says = `${off}: ${JSON.stringify(by)}, idle ${idle}, rests ${rest}`;
     assert.deepEqual(Object.keys(by).sort(), does, says);
     if (does.length > 1) assert.ok(idle < 6.2 && rest >= FLOOR - 0.02 && rest < FLOOR + 0.1, says);
+  }
+});
+
+/** Its rounds of the lamps, the volley and the thorns at once, each with whether anything of them `hit` you. */
+function threes(o) {
+  return [1, 2, 3, 4].flatMap((seed) => {
+    const hits = new Map();
+    return rounds({ seed, left: 0.3, s: 160, hurt: true, ...o, each(x) {
+      const { sim, c, evs } = x;
+      if (evs.some((e) => e.targetId === sim.player.id && ['laneshell', 'rowthorn'].includes(e.shot)) || sim.lines.some((l) => l.ship.mount?.host === c && l.phase === 'burn' && l.struck.has(sim.player.id))) hits.set(c.arms.count, true);
+      o.each?.(x);
+      mends(sim);
+    } }).map((r) => ({ ...r, hit: hits.has(r.n) })).filter((r) => r.of.join() === 'lamps,volley,thorns');
+  });
+}
+test('from the eleventh sector the lamps, the volley and the thorns go together, warned of as one: whoever flies on is hit, and one pull up or down answers all three', () => {
+  for (const sector of [7, 9, 10]) assert.equal(threes({ sector }).length, 0, `sector ${sector}`);
+  const straight = threes({ extra: { throttle: 1 } }), pulled = threes({ extra: PULLS() }), hit = (all) => all.filter((r) => r.hit).length;
+  const says = `${hit(straight)} of ${straight.length} straight, ${hit(pulled)} of ${pulled.length} pulled; ${straight.map((r) => Object.values(r.struck).map((t) => (t - r.begins).toFixed(2)).join('/')).join(' ')}`;
+  assert.ok(straight.length >= 6 && hit(straight) >= 0.8 * straight.length, says);
+  assert.ok(pulled.length >= 6 && hit(pulled) <= 0.2 * pulled.length, says);
+  for (const r of [...straight, ...pulled]) { const at = ended(r); assert.ok(at.length && Math.max(...at) - Math.min(...at) < 0.1, says); }
+});
+test('of the three together the others go on when one\'s guns are shot off as it warns', () => {
+  for (const [guns, gone] of [[LAMP, 'lamps'], [STEEL, 'volley'], [GREEN, 'thorns']]) {
+    let n = 0;
+    const all = threes({ extra: { throttle: 1 }, each({ c }) {
+      if (c.arms.now.length < 3 || c.arms.last !== 'lamps volley thorns' || n === c.arms.count) return;
+      n = c.arms.count;
+      for (const p of c.parts) if (p.alive && guns.includes(p.of)) { p.dmg.hull = 0; p.alive = false; c.gone.add(p.of); }
+    } });
+    assert.ok(all.length >= 2 && all.every((r) => !(gone in r.struck)), `${gone}: ${JSON.stringify(all.map((r) => r.struck))}`);
+    for (const other of ['lamps', 'volley', 'thorns']) if (other !== gone) assert.ok(all.some((r) => other in r.struck), `${other} without the ${gone}`);
   }
 });

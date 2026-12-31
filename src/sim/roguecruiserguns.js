@@ -1,5 +1,5 @@
 // What the rogues' cruiser fights with (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md, section 4): each attack a row
-// of ATTACKS, each two it was given to do together a row of COMBOS, and which comes next, how soon and whether alone, by how
+// of ATTACKS, those it was given to do together a row of COMBOS, and which comes next, how soon and whether alone, by how
 // much of its hull is left (STAGES). It fires only as it glides open, from guns that are clear of all of its own hull (the
 // plan's `clear` and `noseClear`), or charges with two beams burning from its peaks, at one of you at a time (bossquarry.js), and what it fires meets every navy's ships and the
 // Bloom's. The lamps' light and the nose's thread are line shots (lineshot.js); the shock the lightning leaves is here.
@@ -54,7 +54,7 @@ export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
 export const ROW = Object.freeze({ light: 0.9, hold: 0.35, count: 9, wide: 44, flies: 1.75, speed: 130, spread: 4, reach: 640, damage: 8, radius: 1 });
 /** The other's acid spit: its muzzle fills for `light` s, then a blob every `every` s for `time` s at whoever is nearest within `reach`, at where they are (so whoever moves across it is missed), `wild` radians off at most. */
 export const SPIT = Object.freeze({ light: 0.6, every: 0.05, time: 1.8, speed: 270, reach: 640, damage: 1, radius: 0.6, wild: 0.02, look: 0.25 });
-/** Down to `above` of its hull it rests from `rest[0]` to `rest[1]` s from an attack's end to the next one's warning, and every `pairs`th is two together (0: none). */
+/** Down to `above` of its hull it rests from `rest[0]` to `rest[1]` s from an attack's end to the next one's warning, and every `pairs`th is of those together (0: none). */
 export const STAGES = Object.freeze([
   { above: 0.7, rest: [5, 5], pairs: 0 }, { above: 0.4, rest: [3, 3], pairs: 2 }, { above: 0, rest: [2.5, 3], pairs: 1 },
 ].map(Object.freeze));
@@ -184,8 +184,8 @@ export function attacks(io) {
     },
   };
 }
-/** Those together it was given (the design's list), by their attacks; `apart`: s the second's warning ends after the first's (the spit's before the rockets': both are begun at once; the lightning's, had it no more than its own, before the charge's); `lies`: which of them is laid as a THREAD. */
-export const COMBOS = Object.freeze([{ parts: ['charge', 'lightning'], apart: BOLT.hold - WARNS, lies: 'lightning' }, { parts: ['lightning', 'volley'] }, { parts: ['lamps', 'thorns'] }, { parts: ['rockets', 'spit'], apart: SPIT.light - ROCKETS.light }, { parts: ['volley', 'thorns'] }, { parts: ['lightning', 'spit'] }, { parts: ['great', 'lamps'] }].map(Object.freeze));
+/** Those together it was given (the design's list), by their attacks; `apart`: s the second's warning ends after the first's (the spit's before the rockets': both are begun at once; the lightning's, had it no more than its own, before the charge's); `lies`: which of them is laid as a THREAD; `from`: the first sector it has it in, if that is later than its parts' own (all three navies' guns at once: one pull up or down answers them, as it does the volley alone). */
+export const COMBOS = Object.freeze([{ parts: ['charge', 'lightning'], apart: BOLT.hold - WARNS, lies: 'lightning' }, { parts: ['lightning', 'volley'] }, { parts: ['lamps', 'thorns'] }, { parts: ['rockets', 'spit'], apart: SPIT.light - ROCKETS.light }, { parts: ['volley', 'thorns'] }, { parts: ['lightning', 'spit'] }, { parts: ['great', 'lamps'] }, { parts: ['lamps', 'volley', 'thorns'], from: 11 }].map(Object.freeze));
 
 /** All it may do next, out of `rows` (`tell`: how long till all its warnings are over; `needs`: how long till it has fired its last, or runs): each alone, those of COMBOS, and any other two whose ways out do not shut each other. */
 function choices(rows, combos) {
