@@ -73,7 +73,7 @@ function walking(seed) {
     sim.drainEvents();
   };
   let b = null;
-  for (let i = 0; i < 120 / DT && !b; i++) { step(); b = sim.baseFight.packs.flatMap((p) => p.bells).find((o) => o.bulwark && o.ship.alive && o.climbs === 0 && !o.off && !o.leans && o.pack.all && Math.hypot(o.ship.flight.velocity.x, o.ship.flight.velocity.z) > 5) ?? null; }
+  for (let i = 0; i < 120 / DT && !b; i++) { step(); b = sim.baseFight.packs.flatMap((p) => p.bells).find((o) => o.bulwark && o.ship.alive && o.climbs === 0 && !o.off && !o.aim && o.pack.all && Math.hypot(o.ship.flight.velocity.x, o.ship.flight.velocity.z) > BULWARK.speed * 0.8) ?? null; }
   assert.ok(b, `seed ${seed}: one walks`);
   return { sim, step, b };
 }

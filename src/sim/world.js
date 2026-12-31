@@ -2891,8 +2891,15 @@ export function createSim({
         return theirs(Object.assign(e, { ofLanding: true }));
       },
       arms: vehicleArms(createRng(seed).fork('base arms')),
-      /** Bulwark `ship` leans on `on`, which takes so much `harm` of it (bulwark.js). */
-      press: (ship, on, harm) => hurt(on, harm * damageScale(ship), null, ship.flight.position.clone().sub(on.flight.position).normalize(), null, fireOf(ship), ship.id),
+      /** The small missiles of bulwark `ship` (bulwark.js): one does `on`, which it was for, `harm`, come `way`; and whether a dome or a wall of light stops one from `from` to `to`, which then is where. */
+      darts: {
+        hits: (ship, on, harm, way) => hurt(on, harm * damageScale(ship), null, way.clone().negate().normalize(), null, fireOf(ship), ship.id),
+        bars(ship, from, to, harm) {
+          const stop = fireStop('enemy', firesFor(ship), from, to);
+          if (stop) stopAt(stop.by, from, to, stop.t, to, harm * damageScale(ship), 'enemy', ship.id);
+          return stop !== null;
+        },
+      },
       /** One out of the Bloom's pods: a soldier (packs.js), or a bulwark. */
       soldier: (x, y, z, yaw, role = 'bell') => theirs(Object.assign(addEnemy(role, new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, yaw), looks.int(0, 0xffffffff), { side: by }), { ofLanding: true, grounded: true, objective: false })),
       /** One of your Garage's: a `kind` of `make`'s, in that navy's paint as it stands there in peace (render/base/garaged.js), yours whoever you fly for. */

@@ -71,7 +71,7 @@ export function placeFor(rng, side, taken = [], shut = () => false) {
  */
 export function createBasePods(world, { list, each, ship: offShip = [], stout = 1, bulwarks = 0, drives, rng: draws, both = null }) {
   const { sim, emit } = world, rng = draws.fork('pods'), landings = [], total = list.flat().length, paid = both ? 1 - ABOVE_WORTH / (bothDrops(both.sector, both.size) + ABOVE_WORTH) : 1; // (of the pay for the force: fought above too, its ship has its own part of that)
-  const force = createPacks({ sim, soldier(...at) { const ship = world.soldier(...at); ship.dmg.hull = ship.dmg.hullMax *= stout; return ship; }, arms: world.arms, clear: world.open, emit, press: world.press }, { ground: drives, rng: draws.fork('packs'), own: both && ((n) => createRng(both.seed).fork(`pack ${n}`)) }), { packs, list: soldiers } = force;
+  const force = createPacks({ sim, soldier(...at) { const ship = world.soldier(...at); ship.dmg.hull = ship.dmg.hullMax *= stout; return ship; }, arms: world.arms, clear: world.open, emit, darts: world.darts }, { ground: drives, rng: draws.fork('packs'), own: both && ((n) => createRng(both.seed).fork(`pack ${n}`)) }), { packs, list: soldiers } = force;
   let left = both ? [] : shuffled(rng, [...SIDES]), next = null;
   /** Its great ship over the fight, or null: a raid is pods alone. */
   const overhead = offShip.length ? createCrescentAbove({ emit }, { rng: draws.fork('crescent above'), side: () => (both ? LANDINGS.find(({ id }) => id === sideOf(both, 0)) : landings[0]?.spot ?? LANDINGS[0]), from: both?.pods.ship, clock: both?.t }) : null;
