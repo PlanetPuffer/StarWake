@@ -1,5 +1,5 @@
 // How the Bloom's soldiers find their way on the ground of your base (src/sim/packway.js, packs.js): round buildings, bulwarks and what is left of those, none of them held up, none left behind.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openAt } from '../src/sim/basevehicles.js';
 import { BULWARK } from '../src/sim/bulwark.js';
