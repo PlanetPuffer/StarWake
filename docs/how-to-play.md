@@ -497,7 +497,7 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
   before sector 5, and leaves you quiet for a while after. Nobody comes while you own nothing whole that you bought.
 - **The Bloom lands nothing by dropship.** Its shell pods fall burning on every side of the wall at once, drill themselves in, stand a moment and burst open, and a pack of
   small soldiers climbs out of each. A pod shot on its way down or as it drills is a pack you never meet. You cannot be at all of them: choose
-  a side, and leave the rest to your guns. In an assault or a siege its great ship, the Crescent, brings most of them along the inside of its horns. In space
+  a side, and leave the rest to your guns. In an assault or a siege its great ship, the Crescent, brings eight of them along the inside of its horns: most of an assault's, under half of a siege's, whose others fall out of the dark. In space
   you can shoot them in their seats, or break the ship: what is still seated burns with it, what is falling still lands. On the ground alone it stands
   far off in the sky, out of reach. A ship of yours lost near it may fly against you; it is yours to mend after.
 - **The warp map warns you.** Choose `Defend Cairn` and its build map opens first, to build, mend and move things; `Go` flies you

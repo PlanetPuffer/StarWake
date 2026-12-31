@@ -16,3 +16,6 @@
   second: never at I, one attack in nine at II, two in nine at III, one in three at IV. They come last of all, after the great ship's own. The
   Radar station tells of the sides the first ones do fall on, and that the Crescent will charge the satellite.
 - In an attack fought above and below at once, the Crescent goes for your satellite by one rule, whichever place you are in.
+- What it hauls are your lost ships: wingmen and the base's ships that die near it in space come out of it against you, four at most,
+  and the Hangar mends them as ever.
+- Beat all it sends and you are paid what a navy's attack of that size pays. The great ship leaves a minute after its last pod.
