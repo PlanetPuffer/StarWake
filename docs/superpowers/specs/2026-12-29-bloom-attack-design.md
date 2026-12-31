@@ -510,7 +510,7 @@ With it a base left alone loses a tenth more things and keeps its tower some 13 
 
 ## Built: the digger, how it looks and sounds (`bloom-digger`, steps 2 and 3)
 
-**The look** (`src/gen/shipkit/digger.js`, `src/render/diggers.js`): a hub and one blade drawn five times over. It is seen rolling with its rim pressed into the ground, tipping, cutting itself under, rising, drilling, thrown, standing up and falling into its blades. The ground it breaks is heaps with the ground's own top, kept where they fell, the newest lit in their crack; what it drills is cut by a groove that deepens, with chips.
+**The look** (`src/gen/shipkit/digger.js`, `src/render/diggers.js`): a hub and one blade drawn five times over. It is seen rolling with its rim pressed into the ground, tipping, cutting itself under, rising, drilling, thrown, standing up and falling into its blades. The ground it breaks is heaps with the ground's own top, kept where they fell, the newest lit in their crack; what it drills is cut by one torn trench that deepens, with a few long cracks (no ring inside it), sparks off the blades and chips of the thing's own colour. It stands against each building, gun, stretch of wall and the tower as that is drawn (`src/sim/diggerstands.js`, made by `tests/tools/diggerstands.mjs`).
 
 **The sounds** (`src/audio/digger.js`, what is heard when in `src/audio/diggerear.js`): short ones played over and over while their cause lasts, so none outlasts it. All in the ships' voices; of each only the nearest digger is heard.
 
