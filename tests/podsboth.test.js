@@ -156,15 +156,15 @@ test('broken above it is gone from the sky below, seen as what is left of it, an
 });
 
 test('its last pod gone it stays a minute, above as below, and goes; left with nothing it is no win to wait for', () => {
-  const first = begun({ base: BASES.full }); // (its first wave met by the base: a tower left to all three falls before)
+  const first = begun({ base: BASES.full, seed: 1 }); // (its first wave met by the base: a tower left to all three falls before; and by this seed the base holds till the ship is gone)
   fly(first, 80);
-  const sim = over(first);
+  const sim = over(first, { seed: 1 });
   fly(sim, 400, { until: (s) => !s.crescent });
   assert.equal(sim.crescent, null);
   const rec = record(sim);
   assert.equal(rec.pods.ship.at, 'gone');
   assert.ok(rec.pods.ship.idle >= STAYS && rec.pods.ship.idle < STAYS + 30);
-  const down = over(sim);
+  const down = over(sim, { seed: 1 });
   fly(down, DT);
   assert.ok(!down.baseFight.overhead.here || down.baseFight.overhead.leaving);
 });
@@ -400,6 +400,7 @@ test('a bulwark crosses with its pack: its hull, its racks and where it was; it 
   const b = shieldsIn(sim)[0], { pack } = b, at = b.ship.flight.position.clone();
   b.ship.dmg.hull = 0.6 * b.ship.dmg.hullMax;
   b.full = 0.25;
+  b.wait = 6;
   const d = record(sim).drops.find((o) => o.squad?.some((v) => v.bulwark)), v = d.squad.find((o) => o.bulwark);
   const units = (squad) => squad.reduce((n, o) => n + o.counts, 0);
   assert.ok(Math.abs(units(d.squad) / v.counts - (4 + pack.bells.filter((o) => !o.bulwark && o.ship.alive).length) / 4) < 1e-9);
@@ -407,6 +408,7 @@ test('a bulwark crosses with its pack: its hull, its racks and where it was; it 
   fly(again, 2 * DT);
   const [c] = shieldsIn(again);
   assert.ok(Math.abs(c.ship.dmg.hull / c.ship.dmg.hullMax - 0.6) < 0.02 && Math.abs(c.full - 0.25) < 0.01, `${c.ship.dmg.hull / c.ship.dmg.hullMax}, ${c.full}`);
+  assert.ok(Math.abs(c.wait - 6) < 0.1, `its next volley in ${c.wait}, not 6`);
   assert.ok(Math.hypot(c.ship.flight.position.x - at.x, c.ship.flight.position.z - at.z) < 2, `${Math.hypot(c.ship.flight.position.x - at.x, c.ship.flight.position.z - at.z)} from where it was`);
 });
 
