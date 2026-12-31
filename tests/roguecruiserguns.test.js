@@ -612,6 +612,12 @@ test('the great shot comes from sector 9 on: before that neither it nor two toge
   assert.ok(before.length >= 3 && !before.some((k) => k.includes('great')), before.join());
   assert.ok(after.includes('great lamps'), after.join());
 });
+test('the rockets come from sector 9 on: at sector 8 its two steel guns fire none, together or one alone', () => {
+  const does = (sector) => [0.6, 0.3].flatMap((left) => [3, 4, 5].flatMap((seed) => rounds({ sector, seed, left, s: 120 }).flatMap((r) => r.of)));
+  const before = does(8), after = does(9);
+  assert.ok(before.length > 10 && !before.includes('rockets'), before.join());
+  assert.ok(after.includes('rockets'), after.join());
+});
 test('a line that ends at the first ship on it harms nobody behind that one, and is drawn no farther', () => {
   const ship = (id, z) => ({ id, alive: true, flight: { position: V(0, 0, z) } }), you = ship(1, -300), mate = ship(2, -200), hit = [], lines = [];
   addLine(lines, { ship: { alive: true }, spec: { follow: 0.1, hold: 0.1, burn: 0.5, width: 1, damage: 5, reach: 900 }, muzzle: (out) => out.set(0, 0, 0), dir: V(0, 0, -1), ends: true });
