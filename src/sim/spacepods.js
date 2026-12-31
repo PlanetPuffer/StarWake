@@ -9,7 +9,7 @@ import { SEATS } from '../gen/warships/crescent.js';
 import { hullPoint } from './boss.js';
 import { arriving } from './hyperspace.js';
 import { RING } from './ring.js';
-import { podDue, podOut, roomBelow, setsOut } from './podsboth.js';
+import { podDue, podEarly, roomBelow, setsOut } from './podsboth.js';
 import { POD_FLIGHT, offSeat } from './podtime.js';
 
 /** A pod's lane: so many s from end to end, from `far` out, within `spread` radians to a side of the way they come and so steep a way down (`high`, radians), to within `apart` of the way down's middle. */
@@ -141,7 +141,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     s.left = 0;
     let lit = false;
     for (const k of landings) if (aboard(k)) { s.left++; lit ||= k.phase === 'lights'; }
-    if (both) owed = Math.min(free(), both.drops.filter(isOwed).length);
+    if (both) owed = Math.min(free(), both.drops.reduce((n, d) => n + Number(isOwed(d)), 0));
     if (s.left === 0) owed = 0;
     s.rushed ||= s.yours >= LET_GO.hurt * host.dmg.hullMax;
     wait = (s.rushed ? Math.min(wait, LET_GO.rush) : wait) - dt;
@@ -149,11 +149,11 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     s.goes = due || lit;
     if (!due || lit || wait > 0 || arriving(host) || host.charge.phase !== null || (s.rushed ? off < LET_GO.least : off < LET_GO.within[0] || off > LET_GO.within[1]) || !room()) return;
     const d = both?.drops.find(isOwed), k = landings.find((l) => d && d.seat !== null && l.seat === d.seat && l.phase === 'seated' && l.ship.alive) ?? next(); // (the one that was next below is so here)
-    Object.assign(k, { phase: 'lights', t: 0 });
     if (both) {
-      k.drop = d ?? podOut(both, both.waves?.wave ?? 0, 'seated');
+      k.drop = d ?? podEarly(both, free());
       k.drop.at = 'here';
     }
+    Object.assign(k, { phase: 'lights', t: 0 });
     horn = POD_LIES[k.seat].horn;
     wait = owed > 0 ? (both ? createRng(both.seed).fork(`pod apart ${k.drop.n}`) : rng).range(...LET_GO.apart) : LET_GO.rush;
     owed = Math.max(0, owed - 1);

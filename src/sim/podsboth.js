@@ -30,9 +30,10 @@ const PEAKS = CRESCENT_PLAN.parts.filter(({ kind }) => kind === 'peak').map(({ n
 export const podsOf = ({ seed, sector, size, base }) => podsFor(sector, size, createRng(seed).fork('both pods apart'), true, true, lastOfAll(seed, levelStands(base.sat)));
 /** Its part of the record as the attack begins. */
 export function beginPods(at) {
-  const { each, waves, ship } = podsOf(at);
+  const { each, waves, ship } = podsOf(at), first = waves[0].map((_, n) => n);
   return {
     each, total: waves.flat().length, fromDark: waves.reduce((n, lots, w) => n + (ship.includes(w) ? 0 : lots.length), 0), dark: 0,
+    next: first.length, told: { w: 0, offShip: false, left: first }, // the number of the next pod that has none, and those of the wave that is told of, or on, that have not set out
     ship: { at: 'due', seats: SEATS.map(() => 1), hull: 1, yours: 0, parts: {}, out: 0, packs: 0, bears: null, charge: { next: LADEN.charges, onSat: true }, wait: 0, horn: 0, idle: 0, place: null, went: null },
   };
 }
@@ -47,21 +48,39 @@ export function sideOf({ seed }, n) {
   return out[n];
 }
 
-/** …and the first of wave `w`, or, if none of that has set out, the next one. */
-export const sideOfWave = (both, w) => sideOf(both, both.drops.find((d) => d.w === w)?.n ?? both.sent);
+/** …and the first of wave `w`, or, if none of that has set out nor is told of, the next one. */
+export const sideOfWave = (both, w) => sideOf(both, both.drops.find((d) => d.w === w)?.n ?? (both.pods.told.w === w ? both.pods.told.left[0] : undefined) ?? both.pods.next);
 
-/** The next pod of `both` sets out, of wave `w`, `at` 'waits' (from the dark) or 'seated'. */
-export function podOut(both, w, at) {
-  const n = both.sent++, d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, was: null, t: 0, alone: 0, there: false, share: 0, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };
+/** Wave `w` of `both`, `count` pods, is told of: each has its number from now on, whatever sets out before it. The sides they come down on. */
+export function tellsOf(both, w, count, offShip) {
+  const left = Array.from({ length: count }, () => both.pods.next++);
+  both.pods.told = { w, offShip, left };
+  return left.map((n) => sideOf(both, n));
+}
+/** How many of wave `w`'s `lots` there are pods for: of its ship's, as many as `seats` has that no wave is owed. */
+export const podsFit = (both, lots, offShip, seats) => (offShip ? Math.min(lots.length, seatsFree(both, seats)) : lots.length);
+
+/** Pod `n` of `both`, the next without a number if none is said, sets out, of wave `w`, `at` 'waits' (from the dark) or 'seated'. */
+export function podOut(both, w, at, n = both.pods.next++) {
+  both.sent++;
+  const d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, was: null, t: 0, alone: 0, there: false, share: 0, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };
   if (d.dark) both.pods.dark++;
   if (d.dark && w === 0) d.gone = createRng(both.seed).fork(`pod begun ${n}`).range(...POD_WAY.begun);
   both.drops.push(d);
   return d;
 }
-/** Wave `w` of `both` calls for a pod: from the dark, or, `offShip`, one of those that are left in the ship's seats and are owed to no wave yet. Null with none. */
+/** Wave `w` of `both`, told of, calls for the next of its pods: from the dark, or, `offShip`, one of those that are left in the ship's seats and are owed to no wave yet. Null with none. */
 export function podDue(both, w, offShip, seats = seatsLeft(both)) {
-  if (!offShip) return podOut(both, w, 'waits');
-  return seatsFree(both, seats) > 0 ? podOut(both, w, 'seated') : null;
+  const { told } = both.pods;
+  if (told.w !== w || told.left.length === 0 || (offShip && seatsFree(both, seats) === 0)) return null;
+  return podOut(both, w, offShip ? 'seated' : 'waits', told.left.shift());
+}
+/** What `w` is of a pod that is of no wave. */
+export const NO_WAVE = -1;
+/** Its hurt ship lets one more go before any wave calls for it: of none, or, with no more in its `seats` than the wave it has been told of is to have, the next of that, early. */
+export function podEarly(both, seats) {
+  const { told } = both.pods, of = told.offShip && told.left.length > 0 && told.left.length >= seatsFree(both, seats);
+  return of ? podOut(both, told.w, 'seated', told.left.shift()) : podOut(both, NO_WAVE, 'seated');
 }
 /** How many of the pods in its ship's `seats` are owed to no wave yet. */
 export const seatsFree = (both, seats = seatsLeft(both)) => Math.max(0, seats - both.drops.reduce((n, d) => n + (d.at === 'seated'), 0));
@@ -92,7 +111,7 @@ export const podsLeft = (both, loadLeft) => both.pods.fromDark - both.pods.dark 
  * While you are below its great ship goes round over the clouds, and charges by its clock: `dt` on; whether its beams are on your satellite now. It goes for that as it does above (crescentcharge.js satOf): one charge in two, once the first of its pods is away,
  * and only as it `owes` pods or has none `left` in its seats; else at a ship. Its brood's clock runs on, too. `held`: hurt by you so far, it lets its last pods go first.
  */
-export function shipAlone(both, dt, { held, owes, left }) {
+export function shipAlone(both, dt, held, owes, left) {
   const { ship } = both.pods, { charge } = ship;
   if (ship.at !== 'here') return false;
   if (ship.bears !== null) ship.bears -= dt;

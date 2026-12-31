@@ -15,7 +15,7 @@ import { openAt } from './basevehicles.js';
 import { OVERHEAD, createCrescentAbove } from './crescentabove.js';
 import { hypot2 } from './hypot.js';
 import { createPacks } from './packs.js';
-import { podDue, podOut, roomBelow, seatsFree, setsOut, shipAlone, sideOf, stillOff, wayOf } from './podsboth.js';
+import { podDue, podEarly, podsFit, roomBelow, setsOut, shipAlone, sideOf, stillOff, tellsOf, wayOf } from './podsboth.js';
 import { BELLS_MOST, POD_TIME } from './podtime.js';
 import { LET_GO } from './spacepods.js';
 import { meets } from './stops.js';
@@ -77,7 +77,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   const domeOver = (x, z) => sim.domes.some((d) => d.yours && d.up && hypot2(x - d.center.x, z - d.center.z) < d.radius + POD_LANDS.half);
   /** The sides wave `w` comes down on: those the last ones left first, and no two on one while another is free; of its ship's, as many as it has pods for. */
   function sidesOf(w) {
-    if (both) return list[w].slice(0, offShip.includes(w) ? seatsFree(both, seatsHere()) : undefined).map((_, i) => sideOf(both, both.sent + i));
+    if (both) return tellsOf(both, w, podsFit(both, list[w], offShip.includes(w), seatsHere()), offShip.includes(w));
     const out = [];
     for (let i = 0; i < list[w].length; i++) {
       if (left.length === 0) left = [...shuffled(rng, POD_SIDES.filter((s) => !out.includes(s))), ...out];
@@ -89,7 +89,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
 
   /** Pod `k` is `t` s from where it lands, on its way down to it. */
   const fall = (k, t, out) => out.copy(k.at).addScaledVector(k.from, t * POD_FALL.speed);
-  const aboard = (k) => k.phase === 'seated' || k.phase === 'lights';
+  const aboard = (k) => k.phase === 'seated' || k.phase === 'lights', aboardNow = () => landings.reduce((n, k) => n + Number(aboard(k)), 0);
   const loaded = (k) => k.inside > 0 && (k.phase === 'far' || aboard(k) || k.ship.alive);
   const standing = (k) => loaded(k) || Boolean(k.pack?.bells.some((b) => b.ship.alive));
   const to = (k, phase, what = phase) => { Object.assign(k, { phase, t: 0 }); k.ship.nears = comesDown(k); emit({ type: 'pod', what, id: k.ship.id, pos: k.ship.flight.position.clone(), side: k.on.id, ...(k.seat !== undefined && { seat: k.seat }) }); };
@@ -124,7 +124,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
 
   /** Pod `k` lies in its seat till the ship may light it, and is let go of. */
   function seated(k) {
-    if (k.phase === 'seated') { if ((!both || room()) && overhead.lights(rushed(), k.drop && createRng(both.seed).fork(`pod apart ${k.drop.n}`))) Object.assign(k, { phase: 'lights', t: 0 }); return; }
+    if (k.phase === 'seated') { if ((!both || room()) && overhead.lights(rushed(), k.apart)) Object.assign(k, { phase: 'lights', t: 0 }); return; }
     if (k.t < LET_GO.lit) return;
     leavesSeat(k);
     sets(k, k.start, k.sat);
@@ -168,7 +168,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     const seat = d.seat !== null && overhead.full[d.seat] ? d.seat : overhead.takes(), k = brings(d);
     overhead.full[seat] = false;
     d.hull = ship.seats[seat];
-    Object.assign(k, { seat, phase: d.lit === null ? 'seated' : 'lights', t: d.lit ?? 0, far: overhead.falls });
+    Object.assign(k, { seat, phase: d.lit === null ? 'seated' : 'lights', t: d.lit ?? 0, far: overhead.falls, apart: createRng(both.seed).fork(`pod apart ${d.n}`) }); // (`apart`: how long after it the next goes is drawn from)
   }
   /** Pod `d` comes on from above: on its long way down, or in reach, or dug in. */
   function comesOn(d, told) {
@@ -210,11 +210,11 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   function cross(dt) {
     setsOut(both, room);
     for (const d of both.drops) if (d.at === 'crosses' && (d.gone = Math.min(1, d.gone + dt / wayOf(d))) >= 1 - POD_TIME.far / wayOf(d)) comesOn(d, true);
-    if (rushed() && overhead.may && !landings.some(aboard) && seatsHere() > 0) sits(podOut(both, list.length, 'seated'));
-    const owes = landings.some(aboard), left = seatsHere() + landings.filter(aboard).length;
-    if (shipAlone(both, dt, { held: rushed() && left > 0, owes, left })) world.charged();
+    if (rushed() && overhead.may && aboardNow() === 0 && seatsHere() > 0) sits(podEarly(both, seatsHere()));
+    const owed = aboardNow(), left = seatsHere() + owed;
+    if (shipAlone(both, dt, rushed() && left > 0, owed > 0, left)) world.charged();
   }
-  const seatsHere = () => (ship.at === 'due' || ship.at === 'here' ? overhead.full.filter(Boolean).length : 0);
+  const seatsHere = () => (ship.at === 'due' || ship.at === 'here' ? overhead.full.reduce((n, full) => n + Number(full), 0) : 0);
   /** The record's pods and their ship as they stand. */
   function kept() {
     const as = new Map();
@@ -330,7 +330,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     drive(dt) { force.step(dt); },
     /** `over`: the fight is. */
     step(dt, over) {
-      overhead?.step(dt, landings.reduce((n, k) => n + Number(aboard(k)), 0), over);
+      overhead?.step(dt, aboardNow(), over);
       if (both) ship.at = overhead.state.at;
       for (const k of landings) step(k, dt);
     },

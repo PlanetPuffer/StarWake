@@ -24,7 +24,7 @@ import { createShipsUp } from './baseshipsup.js';
 import { createSatellite, satBegins } from './satellite.js';
 import { fitOut, shieldFails } from './lander.js';
 import { POD_BREAKS, POD_ON_TOWER, createSpacePods } from './spacepods.js';
-import { STAYS, podWavesAt, podsAlone, podsOf, seatsFree, seatsLeft, shipLeft } from './podsboth.js';
+import { STAYS, podWavesAt, podsAlone, podsFit, podsOf, seatsLeft, shipLeft, tellsOf } from './podsboth.js';
 import { createWaves } from './waves.js';
 
 const OUT = new Vector3(...CAIRN_WAY).negate();                     // the way up from the base, in the space over it
@@ -268,8 +268,11 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     pods.send(w, withShip && w === 0);
     dark++;
   }
-  /** Whether any pod is to come in wave `w`: of its ship's, while that is there or to come, with one that is owed to no wave. */
-  const podsIn = (w) => !sent.ship.includes(w) || (cruiserLeft() && (both ? seatsFree(both, cruiser ? pods.free : undefined) > 0 : cruiserDue() || pods.left > pods.owed));
+  /** Wave `w` is told of: whether any pod is to come in it. Of its ship's, while that is there or to come, with one that is owed to no wave. */
+  function podsIn(w) {
+    const offShip = sent.ship.includes(w), there = !offShip || cruiserLeft();
+    return both ? tellsOf(both, w, there ? podsFit(both, list[w], offShip, cruiser ? pods.free : undefined) : 0, offShip).length > 0 : there && (!offShip || cruiserDue() || pods.left > pods.owed);
+  }
   const waves = createWaves(list, both ? { ...(sent ? podWavesAt : wavesAt)(size), from: both.waves } : { first: withShip ? 0 : FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
     send: pods ? (_lot, w) => sendPod(w) : send, told(w) { if (!pods || podsIn(w)) emit({ type: 'waveNext', n: w + 1, from: null, ...(pods && { pods: true }) }); },
   });
