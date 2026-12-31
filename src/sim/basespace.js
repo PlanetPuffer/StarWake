@@ -11,7 +11,7 @@ import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
 import { CHARGE } from './crescentcharge.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, levelStands, onDuty } from './base.js';
-import { SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, podsFor, satBreaks, wavesOf } from './baseattack.js';
+import { SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, lastOfAll, podsFor, satBreaks, wavesOf } from './baseattack.js';
 import { ALONE, BY_CLOCK, FOLLOWS, baseNow, bothWaves, createGroundAlone, raiderKept, satOf, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt, crossing } from './baseboth.js';
 import { FALLING, comeAfter, createTelling } from './basefight.js';
 import { CAPITAL_ARRIVAL } from './capital.js';
@@ -101,7 +101,7 @@ export function spaceStart(seed) {
 export function createBaseSpace(world, { seed, sector, by, base: attacked, size = 'assault', quiet = false, both = null }) {
   const base = both ? baseNow(both) : attacked;
   const { sim, emit } = world, rng = createRng(seed).fork('base space'), broken = [], landings = [], as = SIZES[size], pace = SPACE_PACE[size];
-  const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), sent = by !== 'bloom' ? null : both ? podsOf(both) : podsFor(sector, size, rng.fork('pods apart'), false, false, levelStands(attacked.sat)), list = sent ? sent.waves : both ? bothWaves(sector, size) : wavesOf(sector, size, pace.next), total = sent ? list.flat().length : both ? bothDrops(sector, size) : drops(sector, size), force = forceAt(sector, size);
+  const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), sent = by !== 'bloom' ? null : both ? podsOf(both) : podsFor(sector, size, rng.fork('pods apart'), false, false, lastOfAll(seed, levelStands(attacked.sat))), list = sent ? sent.waves : both ? bothWaves(sector, size) : wavesOf(sector, size, pace.next), total = sent ? list.flat().length : both ? bothDrops(sector, size) : drops(sector, size), force = forceAt(sector, size);
   const { mix, lots: together, room, ups, host } = raidersOf(by, sector, sim.ship.side), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks'), withShip = Boolean(sent?.ship.length), fells = sent ? POD_ON_TOWER[size] : 1 / CRUISER.shots;
   /** What one of `total` counts for, as many of theirs as a navy's dropships would be, and the shares of all of the force that pays: the cruiser's `due` beside them. */
   const each = sent ? (both ? bothDrops(sector, size) : drops(sector, size)) / total : 1, all = total * each + due;

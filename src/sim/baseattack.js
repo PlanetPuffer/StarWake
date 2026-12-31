@@ -79,20 +79,25 @@ const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let
 /** The Bloom's pods by the size of its attack, wave by wave, and which of those waves come off its ship, the Crescent, all of its eight seats (the design of its attack on Cairn, section 3); and how many soldiers are in one. */
 const POD_WAVES = Object.freeze({ raid: [3, 3], assault: [4, 4, 4], siege: [4, 4, 4, 3, 3] }), OFF_SHIP = Object.freeze({ raid: [], assault: [1, 2], siege: [1, 2] });
 /**
- * The Bloom sees your satellite, whose warning has your ships up sooner: over a base with one, whatever its level, so many of the first pods stay behind where the Crescent comes, and come last of all, as a wave of their own. The rest of its waves, and how many it sends in all, are the same.
+ * The Bloom sees your satellite, whose warning has your ships up sooner: over a base with one, one of the first pods stays behind where the Crescent comes, and a second the likelier the higher its level (`SECOND_LAST`, by level). They come last of all, as a wave of their own;
+ * the rest of its waves, and how many it sends in all, are the same.
  */
-export const LAST_OF_ALL = 1;
-function podWaves(size, sat) {
-  const [first, ...more] = POD_WAVES[size], last = sat && OFF_SHIP[size].length ? LAST_OF_ALL : 0;
+export const SECOND_LAST = Object.freeze([0, 1 / 6, 1 / 3, 1 / 2]);
+/** How many it holds back in the attack fought from `seed`, over a satellite at `level` (0: none): one draw an attack, above, below and for the Radar station. */
+export const lastOfAll = (seed, level) => (level > 0 ? 1 + Number(createRng(seed).fork('held back').chance(SECOND_LAST[level - 1])) : 0);
+function podWaves(size, held) {
+  const [first, ...more] = POD_WAVES[size], last = OFF_SHIP[size].length ? held : 0;
   return [first - last, ...more, ...(last ? [last] : [])];
 }
+/** The seed that an attack settled by `own` is fought from. */
+const foughtFrom = (own) => seedFor('belt', own);
 const inOne = (s, size) => (s >= 8 ? 6 : size === 'assault' && s < 6 ? 3 : 4);
 /**
  * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`;
- * `ship`: which waves are the Crescent's to let go; `falling`: where that comes, the first wave is on its way as you arrive, all of it at once. As strong together as a navy's attack of that size. `both`: fought on the ground and over it at once; `sat`: the level of your satellite as it comes, 0 with none or where no pod goes by it.
+ * `ship`: which waves are the Crescent's to let go; `falling`: where that comes, the first wave is on its way as you arrive, all of it at once. As strong together as a navy's attack of that size. `both`: fought on the ground and over it at once; `held`: how many of the first it holds back (lastOfAll).
  */
-export function podsFor(s, size, rng, falling = false, both = false, sat = 0) {
-  const stout = (both && PACK_STOUT.both[size]) || PACK_STOUT[size], waves = podWaves(size, sat);
+export function podsFor(s, size, rng, falling = false, both = false, held = 0) {
+  const stout = (both && PACK_STOUT.both[size]) || PACK_STOUT[size], waves = podWaves(size, held);
   return { each: inOne(s, size), ship: OFF_SHIP[size], stout: stoutAt(s, stout), waves: waves.map((n, w) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) * Number(!(falling && w === 0 && OFF_SHIP[size].length)) })); }) };
 }
 /** The sides of the base a way in begins on, and so the Bloom's pods fall on; and the stream their order in the attack from `seed` is drawn on, `shuffled` first of all: the first wave takes the first of them (basepods.js, and podsboth.js where it is fought above too: `both`). */
@@ -186,7 +191,7 @@ export const begunAt = (card, first) => ({ ...card, leg: first === 'space' ? 'sp
  */
 export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   const own = hashSeed(seed, 'base attack', k), rng = createRng(own);
-  const size = drawSize(rng.fork('size'), k, { line: lineFor(by, line), last }), kind = drawKind(rng, k, size), sectorSeed = seedFor('belt', own);
+  const size = drawSize(rng.fork('size'), k, { line: lineFor(by, line), last }), kind = drawKind(rng, k, size), sectorSeed = foughtFrom(own);
   const its = by === BLOOM ? { drops: POD_WAVES[size].reduce((a, b) => a + b), from: shuffled(podDraw(sectorSeed, kind === 'both'), [...POD_SIDES]).slice(0, POD_WAVES[size][0]) }
     : { drops: kind === 'both' ? bothDrops(curve, size) : drops(curve, size), from: landingOrder(rng.fork('landings')).slice(0, SIZES[size].light ? 2 : undefined) };
   return {
@@ -196,10 +201,10 @@ export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   };
 }
 
-/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space or in both places, and how long; from level I how many dropships or pods; from II the landing grounds, in turn, or the sides the first pods fall on, and the outpost it goes for, if any, and whether its cruiser has your satellite to go for first. */
-export function knownOf(base, { by, size, kind, minutes, drops: n, from, posts }) {
+/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space or in both places, and how long; from level I how many dropships or pods; from II the landing grounds, in turn, or the sides the first pods fall on, and the outpost it goes for, if any, and whether its ship has your satellite to go for. */
+export function knownOf(base, { by, size, kind, minutes, drops: n, from, posts, seed }) {
   const radar = levelOf(base, 'radar'), post = radar >= 2 ? postFor(base, posts) : null;
-  return { by, size, minutes, ...(kind === 'space' && { space: true }), ...(kind === 'both' && { both: true }), ...(radar >= 1 && { drops: n }), ...(radar >= 2 && from && { from: by === BLOOM && kind === 'both' ? from.slice(0, podWaves(size, levelStands(base.sat))[0]) : from }), ...(post && { post }), ...(radar >= 2 && firedOn(kind, size) && levelStands(base.sat) > 0 && { sat: true }) };
+  return { by, size, minutes, ...(kind === 'space' && { space: true }), ...(kind === 'both' && { both: true }), ...(radar >= 1 && { drops: n }), ...(radar >= 2 && from && { from: by === BLOOM && kind === 'both' ? from.slice(0, podWaves(size, lastOfAll(foughtFrom(seed), levelStands(base.sat)))[0]) : from }), ...(post && { post }), ...(radar >= 2 && firedOn(kind, size) && levelStands(base.sat) > 0 && { sat: true }) };
 }
 /** Who `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`run`'s `wrath` and `due`), or null. */
 export const seenSooner = (base, { wrath, due }, k) => (wrath && due === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);
