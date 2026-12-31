@@ -585,3 +585,12 @@ test('the cruiser\u2019s drops of acid on you, twenty a second, are heard ten ti
   assert.equal(heardOf('dropOnYou'), 10);
   assert.equal(heardOf('hitYou'), 20);
 });
+
+test('acid on the plates bolted to you, twenty drops a second, is heard four times at the most, and takes no other hit\u2019s place', () => {
+  const fake = fakeContext(), audio = live(fake.Ctx, { every: fakeTimer().every });
+  const ctx = fake.clock();
+  let n = 0;
+  for (let i = 0; i < 40; i++) { ctx.currentTime += 0.05; const before = fake.starts.length; audio.dropOnPlate(); if (fake.starts.length > before) n++; }
+  assert.ok(n > 0 && n <= 8, `${n} in 2 s`);
+  assert.ok(!SOUNDS.dropOnPlate.sure && SOUNDS.plateHit.sure);
+});

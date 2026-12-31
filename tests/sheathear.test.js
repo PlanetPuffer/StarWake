@@ -1,6 +1,7 @@
 // What the rogues' cruiser is heard by (src/audio/sheathear.js) and what the comms say of it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { createSheathEar } from '../src/audio/sheathear.js';
 import { messageFor } from '../src/ui/messages.js';
 import { SOUNDS } from '../src/audio/sounds.js';
@@ -10,11 +11,16 @@ function ear() {
   const played = [];
   const audio = new Proxy({}, { get: (_, name) => (...args) => {
     const place = args.at(-1);
-    played.push(name === 'cut' ? { name, of: place } : { name, level: place.level, least: place.least, of: place.of, ...(args.length > 1 && { seconds: args[0] }) });
+    played.push(name === 'cut' ? { name, of: place } : { name, level: place.level, least: place.least, of: place.of, ...(args.length > 1 && { seconds: args[0] }), ...(args.length > 2 && { which: args[1] }), ...(place.side !== undefined && { side: place.side }) });
   } });
-  const cruiser = { arms: { yours: true } }; // the one rogues' cruiser there is, its id 1
-  const hear = createSheathEar(audio, (pos, { least = 0, level = 1, of = null } = {}) => ({ least, level, of }), (id) => (id === 1 ? cruiser : undefined));
-  return { played, cruiser, down: (id) => hear.down(id), burns: (id) => hear.burns({ type: 'lampBurn', id, from: {}, to: {} }), told: (what, time, more = {}) => hear.told({ type: 'sheath', what, id: 1, pos: {}, ...more }, time) };
+  const cruiser = { id: 1, arms: { yours: true }, fly: { charging: false, state: 'glide' }, flight: { position: new Vector3(0, 0, -300) } }; // the one rogues' cruiser there is, its id 1
+  let there = true;
+  const hear = createSheathEar(audio, (pos, { least = 0, level = 1, of = null } = {}) => ({ least, level, of }), (id) => (id === 1 && there ? cruiser : undefined));
+  const rockets = [], shots = [], live = (list) => ({ forEachActive: (fn) => list.forEach(fn) });
+  const sim = { time: 0, player: { flight: { position: new Vector3() } }, lines: [], ordnance: live(rockets), projectiles: live(shots) };
+  /** A frame at the sim's `time`: what was played in it, as names. */
+  const listen = (time = sim.time + 1 / 60) => { const from = played.length; sim.time = time; hear.listen(sim); return played.slice(from); };
+  return { played, cruiser, sim, rockets, shots, listen, gone: () => { there = false; }, down: (id) => hear.down(id), burns: (id) => hear.burns({ type: 'lampBurn', id, from: {}, to: {} }), told: (what, time, more = {}) => hear.told({ type: 'sheath', what, id: 1, pos: {}, ...more }, time) };
 }
 
 test('it is heard launching, opening and shutting', () => {
@@ -38,19 +44,10 @@ test('a new run, its time begun again, is heard at once', () => {
   assert.equal(played.length, 2);
 });
 
-/** Those of its attacks that have no sound yet: each goes from here to WARNINGS with its own. */
-const UNHEARD = ['charge', 'great', 'rockets', 'volley'];
-const WARNINGS = { lamps: 'rogueLamps', lightning: 'rogueBolt', thorns: 'rogueThorns', spit: 'rogueSpit' };
+const WARNINGS = { lamps: 'rogueLamps', lightning: 'rogueBolt', thorns: 'rogueThorns', spit: 'rogueSpit', great: 'rogueGreat', volley: 'rogueVolley', rockets: 'rogueRockets', charge: 'rogueCharge' };
 
 test('each attack has a warning of its own, as long as till it strikes', () => {
-  assert.deepEqual([...Object.keys(WARNINGS), ...UNHEARD].sort(), Object.keys(attacks({})).sort(), 'every attack it has');
-  for (const attack of UNHEARD) {
-    const { played, told } = ear();
-    told('warns', 1, { attack, time: 2.5 });
-    told('strikes', 4, { attack, time: 0.1 });
-    told(attack, 5, { thrown: 2 });
-    assert.equal(played.length, 0, `${attack} has a sound: name it in WARNINGS`);
-  }
+  assert.deepEqual(Object.keys(WARNINGS).sort(), Object.keys(attacks({})).sort(), 'every attack it has');
   for (const [attack, name] of Object.entries(WARNINGS)) {
     const { played, told } = ear();
     told('warns', 1, { attack, time: 2.5 });
@@ -138,4 +135,102 @@ test('a warning at neither you nor a squadmate is not played as yours', () => {
   cruiser.arms.yours = false;
   told('warns', 1, { attack: 'lamps', time: 2.25 });
   assert.ok(played[0].least === 0 && played[0].level < 1, 'only from where it is, and quieter');
+});
+
+const names = (played) => played.map((p) => p.name);
+const at = (x, y, z) => new Vector3(x, y, z);
+
+test('its great shot is one blow; its slug is heard as it goes by you, once', () => {
+  const { played, shots, listen, told } = ear();
+  const slug = { kind: 'slug', source: 1, pos: at(20, 0, -300), vel: at(0, 0, 700) };
+  shots.push({ kind: 'slug', source: 9, pos: at(0, 0, 0), vel: at(0, 0, 700) }, slug);
+  told('strikes', 1, { attack: 'great', gun: 1, time: 0.3 });
+  assert.deepEqual(names(played), ['rogueGreatFires']);
+  assert.deepEqual(listen(), [], 'still far off');
+  slug.pos.z = -60;
+  assert.deepEqual(names(listen()), ['rogueSlugPasses']);
+  slug.pos.z = -30;
+  assert.deepEqual(listen(), []);
+});
+
+test('a slug that goes wide of you, or ends before it reaches you, is not heard passing', () => {
+  const { shots, listen, told } = ear();
+  shots.push({ kind: 'slug', source: 1, pos: at(400, 0, -40), vel: at(0, 0, 700) });
+  told('strikes', 1, { attack: 'great', gun: 1, time: 0.3 });
+  assert.deepEqual(listen(), []);
+  told('strikes', 5, { attack: 'great', gun: 1, time: 0.3 });
+  shots[0] = { kind: 'slug', source: 1, pos: at(0, 0, -300), vel: at(0, 0, 700) };
+  listen(); shots.length = 0; listen();
+  shots.push({ kind: 'slug', source: 1, pos: at(0, 0, -40), vel: at(0, 0, 700) });
+  assert.deepEqual(listen(), []);
+});
+
+test('the volley is four blows, each its own, right gun and left by turns to either side', () => {
+  const { played, told } = ear();
+  for (let round = 0; round < 2; round++) {
+    told('warns', 1, { attack: 'volley', time: 1.5 });
+    for (const gun of [3, 1, 3, 1]) told('strikes', 3, { attack: 'volley', gun, time: 0.3 });
+  }
+  const blows = played.filter((p) => p.name === 'rogueShellFires');
+  assert.deepEqual(blows.map((p) => p.seconds), [0, 1, 2, 3, 0, 1, 2, 3]);
+  const [left, right, again] = blows;
+  assert.ok(left.side > 0.3 && right.side < -0.3 && again.side === left.side, JSON.stringify(blows.slice(0, 3)));
+});
+
+test('its great rockets leave, and are heard burning louder as they come, till none is left', () => {
+  const { played, rockets, listen, told } = ear();
+  const rocket = (x) => ({ kind: 'missile', owner: 'enemy', source: 1, pos: at(x, 0, 0) });
+  rockets.push(rocket(500), rocket(600), { ...rocket(10), source: 9 });
+  told('rockets', 1, { gun: 1, thrown: 2 });
+  assert.deepEqual(played.map((p) => [p.name, p.seconds]), [['rogueRocketsAway', 2]]);
+  const [far] = listen(1);
+  assert.equal(far.name, 'rogueRocketBurns');
+  assert.deepEqual(listen(1.05), [], 'one stretch at a time');
+  rockets[0].pos.x = 80;
+  const [near] = listen(1.3);
+  assert.ok(near.level > far.level, `${near.level} over ${far.level}`);
+  rockets.length = 0;
+  assert.deepEqual(listen(1.6), [{ name: 'cut', of: far.of }]);
+  assert.deepEqual(listen(1.9), []);
+});
+
+test('its charge: the engines from its launch, each beam for as long as it burns, cut at once as a peak goes or it ends', () => {
+  const { cruiser, sim, listen, told } = ear();
+  const beam = (peak) => ({ clearOf: cruiser, ship: { of: peak }, phase: 'hold', t: 7, from: at(0, 0, -200) });
+  told('warns', 1, { attack: 'charge', time: 2.35 });
+  Object.assign(cruiser.fly, { charging: true, state: 'shuts' });
+  assert.deepEqual(listen(), [], 'not before it launches');
+  cruiser.fly.state = 'run';
+  sim.lines.push(beam('peak 1'), beam('peak 2'));
+  assert.deepEqual(names(listen()), ['rogueEngines'], 'the beams are not burning yet');
+  for (const l of sim.lines) l.phase = 'burn';
+  const burns = listen();
+  assert.deepEqual(burns.map((p) => [p.name, p.seconds, p.which]), [['rogueBeamBurns', 7, 0], ['rogueBeamBurns', 7, 1]]);
+  assert.deepEqual(listen(), []);
+  sim.lines.splice(0, 1);
+  assert.deepEqual(listen(), [{ name: 'cut', of: burns[0].of }], 'the peak that went, and not the other');
+  cruiser.fly.charging = false;
+  sim.lines.length = 0;
+  const over = listen();
+  assert.equal(over.length, 2);
+  assert.ok(over.every((p) => p.name === 'cut') && over.some((p) => p.of === burns[1].of), JSON.stringify(over));
+  assert.ok(SOUNDS.rogueEngines.dur(8) >= 8 && SOUNDS.rogueBeamBurns.dur(7, 0) >= 7);
+});
+
+test('a cruiser out of the sim, or gone from the fight, takes what lasts with it', () => {
+  for (const end of ['out', 'gone']) {
+    const { played, cruiser, sim, rockets, listen, told, gone } = ear();
+    Object.assign(cruiser.fly, { charging: true, state: 'run' });
+    sim.lines.push({ clearOf: cruiser, ship: { of: 'peak 1' }, phase: 'burn', t: 7, from: at(0, 0, -200) });
+    rockets.push({ kind: 'missile', owner: 'enemy', source: 1, pos: at(99, 0, 0) });
+    told('jet', 1, { push: 1 });
+    const sounded = listen(1).map((p) => p.of);
+    assert.equal(sounded.length, 3);
+    const from = played.length;
+    if (end === 'gone') told('gone', 2);
+    else { gone(); listen(2); }
+    const cuts = played.slice(from).filter((p) => p.name === 'cut').map((p) => p.of);
+    assert.deepEqual(sounded.filter((of) => !cuts.includes(of)), [], end);
+    assert.deepEqual(listen(3), [], end);
+  }
 });
