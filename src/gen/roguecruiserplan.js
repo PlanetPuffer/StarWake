@@ -11,7 +11,7 @@ export const UNIT = 3, LENGTH = 360;
 export const SKIN = Object.freeze({ mouth: -39, tail: -3, back: 36 });
 /** The steel point, and the short prongs it parts into: where its tip and its foot are, how far it draws in as she opens so that no gun fires across it, where the prongs hinge and how far each swings out (radians). */
 export const PROW = Object.freeze({ tip: -55, foot: -33, in: 10, hinge: -46.4, parts: 0.27 });
-/** Open, her prow is never further than this off whoever she fires at (radians): the flight's own tests hold it to 6 degrees, bar one step in twenty. */
+/** Open, every gun is clear of her at whoever stands within this off her prow (radians). The flight's own tests hold it to 6 degrees, bar one step in twenty; past it a gun asks `clear`. */
 export const HOLDS = (8 * Math.PI) / 180;
 /** A gun's barrels swing this far off straight ahead and no further (radians): past it she does not fire that gun. */
 export const SWINGS = 0.85;
@@ -122,7 +122,7 @@ function between(a, b, c, d) {
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _aim = { yaw: 0, pitch: 0 }, WHOLE = Object.freeze({ act: 1, parted: 0, gone: Object.freeze([]) });
 const past = (from, target, half, c, d, r) => between(from, target, c, d) > r + half;
 /** Whether what leaves `from` for `target`, `half` as wide, misses her steel point. */
-function missesPoint(from, target, half, { act = 1, parted = 0, gone = WHOLE.gone }) {
+function missesPoint(from, target, half, act, parted = 0, gone = WHOLE.gone) {
   if (gone.includes('prow')) return true;
   const back = drawnIn(act);
   for (const [c, d, r] of POINT) if (!past(from, target, half, _c.set(c[0], c[1], c[2] + back), _d.set(d[0], d[1], d[2] + back), r)) return false;
@@ -141,7 +141,7 @@ export function clear(i, target, state = WHOLE) {
   if (act < 1 || gone.includes(GUNS[i].name) || Math.hypot(aim.yaw, aim.pitch) > SWINGS) return false;
   for (let m = 0; m < MUZZLE[kind].at.length; m++) {
     muzzleAt(i, m, act, aim, _a);
-    if (!missesPoint(_a, target, half, state) || !missesPoint(onGun(i, body[0], act, aim, _b), _a, body[2] * 0.6 * size, state)) return false; // (nor may its own barrels lie across it)
+    if (!missesPoint(_a, target, half, act, state.parted, gone) || !missesPoint(onGun(i, body[0], act, aim, _b), _a, body[2] * 0.6 * size, act, state.parted, gone)) return false; // (nor may its own barrels lie across it)
     for (let j = 0; j < GUNS.length; j++) {
       if (j === i || gone.includes(GUNS[j].name)) continue;
       const [c, d, r] = MUZZLE[GUNS[j].kind].body;
@@ -151,7 +151,7 @@ export function clear(i, target, state = WHOLE) {
   return true;
 }
 /** The same of peak `i`'s beam, which she fires shut. */
-export const peakClear = (i, target, state = WHOLE) => !(state.gone ?? WHOLE.gone).includes(PEAKS[i].name) && missesPoint(peakAt(i, 0, _a), target, PEAKS[i].r, { ...state, act: 0 });
+export const peakClear = (i, target, state = WHOLE) => !(state.gone ?? WHOLE.gone).includes(PEAKS[i].name) && missesPoint(peakAt(i, 0, _a), target, PEAKS[i].r, 0, state.parted, state.gone);
 
 // ---------- her parts ----------
 /**

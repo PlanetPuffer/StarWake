@@ -12,6 +12,7 @@ import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) }; // the hull's panel lines are drawn on a canvas
 const { FAR, JET, ROGUE_CRUISER, createRogueCruiser } = await import('../src/render/roguecruiser.js');
+const { COLOR } = await import('../src/render/thrusters.js');
 const { createCruisers } = await import('../src/render/cruiser.js');
 
 const DEG = Math.PI / 180, V = (...p) => new THREE.Vector3(...p);
@@ -32,6 +33,9 @@ test('near by she is drawn in her budget, far off in a quarter of it, and moves 
   assert.ok(fine.k.size() >= 15000 && fine.k.size() <= 18000, `${fine.k.size()} triangles`);
   assert.ok(far.k.size() <= 4000, `${far.k.size()} far off`);
   assert.deepEqual(far.k.parts.map((p) => p.name), fine.k.parts.map((p) => p.name));
+  const state = { ...restState(), act: 0.7, lean: 0.3, parted: 0.5, guns: GUNS.map((_, i) => ({ yaw: 0.1 * i, pitch: -0.1, kick: 0.5 })) }, [a, b] = [fine, far].map(({ k }) => createMoves(k.parts)), p = V(), q = V();
+  for (const m of [a, b]) m.set(state);
+  fine.k.parts.forEach(({ name }, i) => assert.ok(a.carry(p.set(3, 4, 5), i).distanceTo(b.carry(q.set(3, 4, 5), i)) < 1e-6, `part ${i}, ${name}`));
   for (const p of PARTS.filter((q) => q.off)) assert.ok(fine.k.parts.some((q) => q.name === p.name), `${p.name} is drawn`);
 });
 
@@ -39,13 +43,13 @@ test('her parts hold all of her hull but what is her own, and each stands where 
   const share = PARTS.reduce((s, p) => s + p.share, 0);
   assert.ok(share > 0.7 && share < 0.95, `${share}`);
   assert.deepEqual([FINS.length, GUNS.length, PEAKS.length, ENGINES.length], [3, 6, 2, 3]);
-  for (const act of [0, 0.5, 1]) {
-    const drawn = stood({ act }), pos = V(), q = new THREE.Quaternion();
+  for (const [act, lean] of [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, -0.5]]) {
+    const drawn = stood({ act, lean }), pos = V(), q = new THREE.Quaternion();
     for (const p of PARTS.filter((x) => x.off)) {
-      standing(p, act, 0, pos, q);
+      standing(p, act, lean, pos, q);
       const mine = drawn.filter((t) => t.part === p.name || t.part.startsWith(`${p.name} `) || (p.kind === 'prow' && t.part.startsWith('prong'))), back = q.clone().invert();
       const out = mine.flatMap((t) => t.p).map((c) => c.clone().sub(pos).applyQuaternion(back)).filter((c) => ['x', 'y', 'z'].some((a, i) => Math.abs(c[a]) > p.half[i] * 1.35 + 0.8));
-      assert.ok(out.length < mine.length * 3 * (MUZZLED.has(p.kind) ? 0.2 : 0.03), `${p.name} at ${act}: ${out.length} of ${mine.length * 3} corners outside its box`); // (a gun's arm is no part of its box)
+      assert.ok(out.length < mine.length * 3 * (MUZZLED.has(p.kind) ? 0.2 : 0.03), `${p.name} at ${act}, leaning ${lean}: ${out.length} of ${mine.length * 3} corners outside its box`); // (a gun's arm is no part of its box)
     }
   }
   const zs = stood({ act: 0 }).flatMap((t) => t.p.map((c) => c.z));
@@ -87,8 +91,8 @@ test('the jets are drawn so, and are no brighter than your own ship\'s', () => {
     assert.ok(way.angleTo(f.way) < 1e-3 && off.length() <= mouth.lip && off.addScaledVector(f.way, -off.dot(f.way)).length() < 1e-3, 'out of the middle of the mouth, along the fin');
     assert.ok(wide <= mouth.wide * 2 && high <= mouth.high * 2, 'no wider than the mouth');
   });
-  const both = JET.fire.clone().add(JET.heart);
-  assert.ok(Math.max(both.r, both.g, both.b) <= 1.55, 'one layer on the other is no brighter than a jet of yours'); // (thrusters.js COLOR)
+  const yours = Math.max(COLOR.r, COLOR.g, COLOR.b), { r, g, b } = all[0].tint.clone().add(all[1].tint);
+  assert.ok(Math.max(r, g, b) <= yours && r > 0.5, `at full, one layer on the other: ${r}, ${g}, ${b}; a jet of yours ${yours}`);
   ship.lose('fin 1'); ship.update(0.1, eye);
   assert.equal(flames(ship).length, 2, 'a fin shot off has no jet');
   ship.dispose();
@@ -164,7 +168,8 @@ test('a gun whose line would cross her says so, wherever it is asked to fire', (
   }
   assert.ok(crossed > 20 && no >= crossed, `${crossed} would cross, ${no} refused`);
   assert.ok(!clear(0, V(0, 0, 200)) && !clear(0, V(0, 0, -200), { act: 0.6, gone: [] }) && !clear(0, V(0, 0, -200), { act: 1, gone: ['gun 1'] }), 'nor behind her, half open, or shot off');
-  assert.ok(clear(2, V(0, 0, -200), { act: 1, gone: ['prow'] }));
+  const over = GUNS.flatMap((_, i) => [...targets(1, 25 * DEG)].map((t) => [i, t])).filter(([i, t]) => !clear(i, t) && clear(i, t, { act: 1, gone: ['prow'] }));
+  assert.ok(over.length > 0, "with her point shot off, lines it stood across are clear");
 });
 test('a muzzle is where its barrel is drawn to end, and looks where it is aimed', () => {
   const target = V(6, -4, -160), guns = GUNS.map((_, j) => ({ ...aimOf(j, target, 1), kick: 0 })), drawn = stood({ act: 1, guns });

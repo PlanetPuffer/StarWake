@@ -20,7 +20,7 @@
 
 ## 2. The ship
 
-- 360 long, 114 by 103 shut; 262 by 205 with its fins out. The Vigil and the Bombard are its size. You are about 12.
+- 360 long, 114 by 106 shut; 264 by 205 with its fins out. The Vigil and the Bombard are its size. You are about 12.
 - **The skin:** a hollow red sheath over the front half. It slides back 108 along the hull and slams against the engines.
 - **The neck:** what the skin leaves bare. Six stolen guns stand round it, two of each navy. No armour.
 - **The fins:** three, in a Y, one arm down. They are the skin's rear edge, folded out. The Y stays upright. It never spins: it leans about 11 degrees into a slide, and never past 35 while it is whole.
@@ -67,7 +67,8 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | 9 | All three navies at once | the warnings of 1, 4 and 6, begun within half a second | the lines hold the middle, the lanes shut one side, the thorns come flat | up or down, or the side with no lanes | as above |
 | 10 | Its own: the nose's lightning | the point parts into its prongs and sparks run between them, 0.6 s; a thin crackling thread feels its way to you, 1.4 s, then lies still 0.7 s | the lightning runs down the thread | off the thread once it lies still | 14 as it connects, then a shock of 2 every half second for 3 s |
 
-- **The charge is no ram.** It comes straight at you till 360 off, then bears off. What its beams meet at reaches you if you stay. Its hull goes by at least 60 wide of you, and does no more harm than any hull you fly into.
+- **The charge is no ram.** It comes straight at you till 360 off, then bears off. What its beams meet at reaches you if you stay. Its hull must go by at least 60 wide of you, and does no more harm than any hull you fly into.
+- **The volley's four lanes come from two guns,** two lanes each, their shells by turns. A gun looks down one lane at a time: it swings from its first to its second between its own two shots, 0.34 s, and each lane is laid from where the muzzle will stand as it fires down it. Each lane is asked for by itself (`clear`), and one that is not clear is not laid. In the clip the barrels stay on you: PR 4 does it properly.
 - **2 never makes missiles useless.** One lamp, one missile, one every 3 s, and only one fired at it. Shoot both lamps off and it is over.
 - **The lightning** is the Storm Fort's: its colours (pale blue, white at the heart), its sound. The shock is plainly seen on your ship, small sparks over its hull, and heard, for as long as it bites. A second hit starts the three seconds again; two never add up. It is no wider than the gap between the prongs. The point is a part of its own: shot to pieces, the lightning is over.
 - **Three stages, by the hull it has left.** *(Owner)* Each goes over to the next at the end of the attack it is in.
@@ -92,10 +93,10 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | G | the great shot and the lamps (3, 1) | lane and lines lie the one along the other, all on you | leave the lane, any way |
 | H | all three navies (1, 4, 6): number 9 | the lines hold the middle, the lanes shut one side, the row lies flat | up or down, or the side with no lanes |
 
-- **None twice running,** and the next one by seed from those it still can. What a sector has not brought yet, or a lost gun took away, leaves those that remain. With fewer than two left it combines whatever two attacks it still has, begun 0.8 s apart; with one attack left it uses that one, every 2.5 s; with none it only flies, and its hull is all it has.
-- **The warnings of a combined one end together** or up to 0.4 s apart, never sooner than they would alone. In C the thread has lain still before it launches; the point shuts at once and leaves it lying there, and the lightning runs down it as the beams light: parted, the prongs would stand in the beams' way (`peakClear`).
+- **None twice running,** and the next one by seed from those it still can. What a sector has not brought yet, or a lost gun took away, leaves those that remain. With fewer than two left it pairs any two attacks it still has whose ways out do not shut each other, under the same rules; with no such pair it uses what it has one at a time, every 2.5 s; with none it only flies, and its hull is all it has.
+- **The warnings of a combined one end together** or up to 0.4 s apart, never sooner than they would alone. In C the thread has lain still before it launches; the point shuts at once and leaves the thread lying where it was, from where the point stood, and the lightning runs down that as the beams light. Parted, the prongs would stand in the beams' way (`peakClear`).
 - **By sector.** Its first comes at sector 7 with 1, 2, 4, 6, 7, 8 and 10, so with A, B, C, E and F. The great shot and the rockets join from sector 9 (D and G), the three at once (H) from 11.
-- **Never more than two at once** but in H, and never two whose ways out shut each other. A run is a rest too: it fires nothing shut but the charge, and it charges one run in three (in the last stage every charge is C).
+- **Never more than two at once** but in H, and never two whose ways out shut each other. A run is a rest too: it fires nothing shut but the charge, and it charges one run in three. In the last stage every charge is C, the one time anything else comes as it runs: a thread it laid while still open.
 - **A gun off takes its attacks with it.** One lamp off: one line. Both Hegemony guns off: no 3, 4 or 5. Both Bloom guns off: no 6 or 7. The peaks are parts of their own: one off, one beam and no meeting point. H needs one gun of each navy; A, C and F need the point.
 - **What fits less well** *(Proposal)*. The great rockets come out of a stolen gun's two barrels here: nothing on the ship is a rocket rail, and one would be a seventh thing on the neck. They are no wider than the barrel, so they are smaller than the Hegemony's own. The thorns leave one gun and spread before they close, where the Crescent throws them from a whole horn: the row reads, though later than hers.
 
@@ -196,6 +197,8 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 Settled by "Yes exactly as pictured", 30 December 2026: all its attacks, and the jets' colour (hot orange, a blue-white heart).
 
 ## 14. Built: PR 1, the model
+
+**For PR 2, still wrong in the mockup's flight:** at the end of a charge its middle goes by at 69 from a pilot who stays put, and it is 57 to its side, so its hull is some 8 off. That is a ram in all but name. The sim's must bear off sooner, till its hull is 60 off, and its test must measure the hull, not the middle.
 
 `src/gen/roguecruiserplan.js` is its plan: every part's place, size and share of the hull, how each stands as it opens (`standing`), where a muzzle is as its gun is aimed (`aimOf`, `muzzleAt`), a fin's mouth and the way it blows (`finFrame`), and whether a shot is clear (`clear`, `peakClear`). `src/gen/shipkit/roguecruiser.js` draws it; `src/render/roguecruiser.js` shows it (`act` opens it, `parted` parts the point, `lose`, `patch`, `scar`). Its pictures: `docs/mockups/rogue-cruiser/built.jpg`.
 

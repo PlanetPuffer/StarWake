@@ -116,8 +116,8 @@ function createFires(object) {
         const beat = Math.floor(time / SPARK.every), back = drawnIn(state.act);
         PRONGS.forEach((p, i) => { prongEnd(p, state.parted, ends[i]).z += back; });
         for (let i = 0; i < PRONGS.length; i++) if (hash(beat, i) < 0.3 + 0.7 * state.spark) { // each from somewhere along one prong to the next one's
-          _p.set(...PRONGS[i].at).setZ(PROW.hinge + back).lerp(ends[i], 0.35 + 0.65 * hash(beat, i + 20));
-          _q.set(...PRONGS[(i + 1) % 4].at).setZ(PROW.hinge + back).lerp(ends[(i + 1) % 4], 0.35 + 0.65 * hash(beat, i + 30));
+          _p.set(PRONGS[i].at[0], PRONGS[i].at[1], PROW.hinge + back).lerp(ends[i], 0.35 + 0.65 * hash(beat, i + 20));
+          _q.set(PRONGS[(i + 1) % 4].at[0], PRONGS[(i + 1) % 4].at[1], PROW.hinge + back).lerp(ends[(i + 1) % 4], 0.35 + 0.65 * hash(beat, i + 30));
           spark(_p, _q, beat + i * 17, 1.4 * state.spark);
         }
       }
@@ -135,7 +135,7 @@ const restOf = () => ({ ...restState(), lean: 0, parted: 0, guns: GUNS.map(() =>
 
 /**
  * One rogues' cruiser as an `object` to place in the world. `state` says what she is doing (restOf); `pose()` stands her so. `lose(name)`: a part of her
- * plan is shot off, its stump bare; `patch(name)`: it is, and rough plates are nailed over that; `scar(at)`: her plate burnt and holed there (in her own
+ * plan is shot off, its stump bare; `patch(name)`: it is, and rough plates are nailed over that; `scar(at)`: her plate burnt and holed there, as she stands shut (a hit on a part that has moved is taken back to where that lies shut first; in her own
  * drawing), WOUNDS of them at most. `update(dt, eye)` each frame. `draws`, how many meshes she is drawn in.
  */
 export function createRogueCruiser() {

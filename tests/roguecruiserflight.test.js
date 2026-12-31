@@ -103,14 +103,14 @@ test('you run, and it catches you', () => {
   assert.ok(opened > 0 && opened < 30, `${opened}`);
 });
 
-test('it charges straight at you, and its hull bears off as what its beams meet at reaches you: it is no ram', () => {
+test('it charges straight at you, and its middle bears off as what its beams meet at reaches you', () => {
   for (const seed of SEEDS) {
     const target = { pos: V(), vel: V() }, s = createFlight({ seed, at: [0, 0, 430] });
     let near = Infinity, point = Infinity;
     charge(s);
     fly(s, target, 7, () => { near = Math.min(near, s.pos.distanceTo(target.pos)); if (s.state === 'run') point = Math.min(point, s.pos.clone().addScaledVector(nose(s), FLIGHT.meets).distanceTo(target.pos)); });
     assert.ok(point < 25, `its beams come within ${point} of you, if you stay`);
-    assert.ok(near > 60, `its hull ${near}`);
+    assert.ok(near > 60, `its middle ${near}`);
   }
 });
 
