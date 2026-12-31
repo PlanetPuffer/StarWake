@@ -7,3 +7,4 @@
 - [ ] Listen: the soldiers' hum near a pack, and a pod leaving its seat. Neither should tire you in a long siege.
 - [ ] Skip one, and lose one: what the message and the run's summary say of it.
 - [ ] In space with a satellite: the Crescent's beams on it, `SATELLITE SEARED`, its lamps down and its dish still, `SEARED n S` in the roster, and some half a minute later `THE SATELLITE WORKS AGAIN`. Are the acid spots on it plain to see?
+- [ ] The Crescent's pods: each drops off its horn dark, and its green trail lights only once it is well clear of the ship, in space and seen from the ground.

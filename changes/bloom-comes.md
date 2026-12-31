@@ -7,6 +7,7 @@
 - It is told in the comms and on the map in the Bloom's own colours. With the Radar station you also know how many pods, which
   sides the first ones fall on, and which sides the next wave leaves free. More pods are never told of when none are to come.
 - Its soldiers hum on the march, and a pod is heard as it leaves the great ship.
+- A pod comes off the great ship dark and drifts clear; only then does its green trail light.
 - The Crescent's page in the codex, and How to play, tell what it does over Cairn.
 - The Crescent charges your satellite, and its beams sear it: guns, dock and berths are out for half a minute, told in the comms and
   in the roster. Enough of them break it.
