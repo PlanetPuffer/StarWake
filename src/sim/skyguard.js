@@ -24,7 +24,7 @@ export function skyguardOf(draw, n = 1, ...taken) {
 export const SKYGUARD = Object.freeze({ speed: 5, turns: 0.35, over: 6.95, half: 6.03, front: 4, fallen: 13.9, stern: 7.8, axle: 9.6, ahead: 19, tail: 26, climb: 2.4, plants: 1.2, lifts: 1, least: 12, reach: SKYGUN.reach, near: 200, off: 260, close: 180, hurry: 25, heavy: 1.5 });
 const PARTS = [[0, 6.6], [8, 3], [11.8, 2.4], [-5.4, 2.6]]; // its ground plan: circles so far before its middle, so big
 const WALL_HALF = 5, GAP = 16;            // units: half the wall with what stands out of it; how far about its middle the gap in it is open
-const LEADS = 7, THERE = 0.5, TURNED = 1e-6;           // units: it steers for a place so far on along its lane; and is at one it goes to
+const LEADS = 7, THERE = 0.5, CLOSE = 0.9, TURNED = 1e-6;           // units: it steers for a place so far on along its lane; and is at one it goes to
 const BACKS = 13, BACK = 2, FORTH = 10, ON = 3, GRAZE = 0.1, AT_ONCE = 4, CREEPS = 0.1; // held in a tight bend: so many places behind it, so far apart, by so many on its lane before it are looked at for a way round, with so much to spare, so many a step
 const ROOM = 1, EVERY = 1;                // units: so much more room than it needs it wants for its way to its place, looked at so often along that: it goes by it to within THERE, and back
 const OFFS = [17, 20, 24, 29], ONS = [3, 9]; // units: how far to the side of its lane its place may be, and how far on along that it turns off
@@ -148,8 +148,8 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     if (b.bend) { goesRound(b, dt); return false; }
     const { lane } = b.pack, p = b.ship.flight.position, { x, z } = p, { yaw } = b, at = along(lane, b.far, b.i), off = hypot2(at.x - p.x, at.z - p.z);
     b.i = at.i;
-    if (b.far >= end && off < THERE) { rolls(b, 0, dt); return true; }
-    const on = along(lane, Math.min(end, b.far + LEADS), b.i);
+    if (b.far >= end && (at.x - x) * at.nz - (at.z - z) * at.nx <= 0) { rolls(b, 0, dt); return true; } // (level with it: it steers for no place near by, which would bring it round)
+    const on = along(lane, b.far + LEADS, b.i);
     rollsTo(b, on.x, on.z, dt);
     if (hypot2(p.x - x, p.z - z) > CREEPS * SKYGUARD.speed * dt || Math.abs(wrap(b.yaw - yaw)) > TURNED) b.tried = 0; else if (!taken(b, x, z, -Math.sin(yaw), -Math.cos(yaw))) seeksRound(b, end, dt);
     if (off < LEADS) b.far = Math.min(end, b.far + SKYGUARD.speed * dt);
@@ -263,7 +263,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
       if (b.stuck > STUCK) { b.leg = 'back'; b.stuck = 0; } else if (straight(b, s.x, s.z, 1, dt)) to(b, 'plants');
     } else if (b.leg === 'turns') { // to where it leaves its lane, and round
       if (b.stuck > STUCK) onLane(b);
-      else if (b.at || follows(b, s.far, dt)) { b.at = true; rolls(b, 0, dt); if (turns(b, s.yaw, dt) < TURNED) b.leg = 'out'; }
+      else if (!b.at) { if (follows(b, s.far, dt)) { if (hypot2(s.ax - p.x, s.az - p.z) < CLOSE) b.at = true; else onLane(b); } } else { rolls(b, 0, dt); if (turns(b, s.yaw, dt) < TURNED) b.leg = 'out'; }
     } else if (!b.bend && cameIn(b) && looks(b)) { b.leg = 'turns'; b.at = false; b.stuck = 0; b.far = Math.min(b.far, s.far); } else follows(b, Math.max(b.far, upTo(b)), dt);
   }
   function climbs(b, dt) {
