@@ -7,7 +7,7 @@ import { settleBoth, beginBoth, createGroundAlone } from '../src/sim/baseboth.js
 import { BLOOM_EVERY, BOTH_EVERY, fliersOf } from '../src/sim/baseroster.js';
 import { LOTS, WAYS, offWall } from '../src/gen/baseplan.js';
 import { SEATS } from '../src/gen/warships/crescent.js';
-import { POD_SIDES } from '../src/sim/baseattack.js';
+import { POD_SIDES, SQUAD } from '../src/sim/baseattack.js';
 import { bearerOf } from '../src/sim/bulwark.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, baseWith, crossed, usualAt } from './basefightkit.js';
@@ -28,7 +28,7 @@ function fly(sim, seconds, { each = () => {}, until = () => false } = {}) {
 const over = (sim, o = {}) => crossed(sim, { ...O, ...o });
 const states = (rec) => rec.drops.map((d) => d.at);
 /** What is undecided of it, in soldiers. */
-const undecided = ({ pods, drops }) => (pods.fromDark - pods.dark) * pods.each + seatsLeft({ pods }) * pods.each + drops.reduce((n, d) => n + (d.at === 'gone' || d.at === 'seated' ? 0 : d.at === 'down' ? d.squad?.length ?? pods.each : pods.each), 0);
+const undecided = ({ pods, drops }) => (pods.fromDark - pods.dark) * pods.each + seatsLeft({ pods }) * pods.each + drops.reduce((n, d) => n + (d.at === 'gone' || d.at === 'seated' ? 0 : d.at === 'down' && d.squad ? Math.round((d.squad.reduce((m, v) => m + v.counts, 0) * pods.each) / SQUAD) : pods.each), 0);
 /** What crossing alone must leave be, plain: every pod, where it is, on what clock and with what hulls, and the ship, but for its brood, which it begins as it has settled. */
 const plain = ({ t, tower, broken, sent, waves, drops, pods: { dark, ship: { place, normal, seen, at, bears, packs, parts, horn, ...ship } } }) => ({ t, tower, broken, sent, waves, dark, ship, at, hurt: Object.fromEntries(Object.entries(parts).filter(([, hull]) => hull !== 1)), drops: drops.map(({ at: is, n, gone, lit, t: since, hull, spot, squad, pack, alone, went }) => ({
   is, n, gone, lit, since, hull, spot, soldiers: squad?.length ?? null, hulls: squad?.map((b) => b.hull) ?? null, far: pack && pack.far, places: pack && pack.places, halt: pack && pack.halt })) });
@@ -223,6 +223,24 @@ test('packs left to the base take the more of the tower the more of them are dow
   const one = taken(1), two = taken(2) / one;
   assert.ok(one > 0);
   assert.ok(Math.abs(two - 4) < 0.05, `two together, each twice what one takes: ${two}`);
+});
+
+test('over a satellite too each wave but one of a single pod with a bulwark brings one digger, the pods held back as well, and never out of the pod with the bulwark', () => {
+  const sat = { level: 4 };
+  for (const sector of [5, 6, 8, 12]) for (const size of ['assault', 'siege']) for (let seed = 1; seed <= 20; seed++) {
+    const both = beginBoth({ by: 'bloom', size, base: { ...BASES.full, sat } }, { seed, sector }), { waves, bulwarks, diggers } = podsOf(both), { opened } = podsAlone(both);
+    assert.equal(diggers > 0, sector >= 6);
+    waves.forEach((lots, w) => {
+      const pods = lots.map(() => podOut(both, w, 'waits'));
+      for (const d of pods) { opened(d); d.at = 'down'; }
+      const words = `wave ${w} of ${lots.length} in the ${size} at ${sector} from ${seed}`;
+      assert.equal(pods.filter((d) => d.digs).length, Number(diggers > 0 && lots.length > (bulwarks ? 1 : 0)), words);
+      assert.equal(pods.filter((d) => d.bears).length, Number(bulwarks > 0), words);
+      assert.ok(pods.every((d) => !(d.digs && d.bears)), words);
+      for (const d of pods) d.at = 'gone';
+    });
+    assert.ok(waves.length > { assault: 3, siege: 5 }[size], 'some are held back');
+  }
 });
 
 test('a pack left to the base marches first, then takes its share bit by bit: whoever comes back in time finds the rest of the tower', () => {

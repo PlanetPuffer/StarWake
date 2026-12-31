@@ -48,6 +48,7 @@ import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, planFieldSites, sp
 import { FIELD_ROLES, createAirfield, fieldHull } from './airfield.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
 import { plateShare } from './bulwark.js';
+import { DIGGER } from './digger.js';
 import { FLYERS_FROM, FLYER_ROLES, GUNNER, SHUTTER, STRIKER, fillShutter, shutterTakes, thrownWay } from './bloomflyers.js';
 import { hasWalker, planBeat, planMarch, shapesFor } from '../gen/walkerpath.js';
 import { createDiver } from './diverfight.js';
@@ -301,6 +302,7 @@ export const EVENT_TYPES = [
   'sheath', // the rogues' cruiser (roguecruiser.js), by `what`: it 'comes', it 'opens' its fins, its skin is 'home', it 'launch'es, a fin's 'jet' lights (`push`, 0 to 1: how hard), it 'leaves' hurt and is 'gone'; its attack `attack` 'warns' (for `time` s; `mate`: at that one of your wing; `under`: under a rest), then a line of it 'strikes' (from `gun`, -1 its nose, for `time` s), it throws 'thorns', looses its 'rockets' or begins to 'spit', or it 'stops' with nothing fired; its lightning 'shocks' `who`
   'cruiserIn', 'lampTurns', 'crescentIn', 'crescentLeaves', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
   'starwakeNext', 'starwakeOver', 'starwakeAboard', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeJump', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
+  'digger', // the Bloom's (digger.js), by `what`: it 'rolls', 'tips', 'cuts', is 'under', the ground 'breaks' over it, it 'rises', 'drills', is thrown 'out', 'stands' there, 'dies'
   'bulwarkFlares', 'bulwarkMissile', 'bulwarkHit', 'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentFires', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
@@ -375,7 +377,7 @@ export const POINTS = Object.freeze({
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, fieldgun: 275, repairrig: 300, smokegun: 275,
   vehicle: 300, // an attacker's on your base's ground
-  shellpod: 150, bell: 75, bulwark: 225, // the Bloom's there: four soldiers to one of those
+  shellpod: 150, bell: 75, bulwark: 225, digger: 200, // the Bloom's there: four soldiers to one of those, and three
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, striker: 260, gunner: 300, shutter: 260, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, falseghost: 0, marker: 100, barge: 3000, rocketdrum: 150, catchbeam: 200, scrapbank: 120, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 150, anvil: 300, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
@@ -506,7 +508,7 @@ export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 const MAX_PROJECTILES = 400;
 const EXTRA_ASTEROIDS = 200; // the rock list holds at most this many more than the field starts with
 const BARE_SPIN = 0.1;       // rad/s: a bare field's rocks tumble this fast (a derelict's own tumble is 0.04–0.2)
-const BOLT_RADIUS = 0.6;
+export const BOLT_RADIUS = 0.6;
 const DRONE_FOLLOW = 6;          // per second: how fast the wingman drone eases back onto its station
 const BEACON_WING = 2;            // a beacon brings this many wingmen…
 const LIFT_UP = 6;                // a ship lifting off starts this far above the middle of its bay…
@@ -2905,7 +2907,7 @@ export function createSim({
           return stop !== null;
         },
       },
-      /** One out of the Bloom's pods: a soldier (packs.js), or a bulwark. */
+      /** One out of the Bloom's pods: a soldier (packs.js), a bulwark or a digger. */
       soldier: (x, y, z, yaw, role = 'bell') => theirs(Object.assign(addEnemy(role, new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, yaw), looks.int(0, 0xffffffff), { side: by }), { ofLanding: true, grounded: true, objective: false })),
       /** One of your Garage's: a `kind` of `make`'s, in that navy's paint as it stands there in peace (render/base/garaged.js), yours whoever you fly for. */
       own(make, kind, hull, x, z, yaw) {
@@ -6920,6 +6922,14 @@ export function createSim({
     if (ship.mount?.host.capital && behindDoor(ship)) { // a bay behind its shut armoured door
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
+    }
+    if (ship.digs) { // a digger in the ground (digger.js): what is heavy, or bursts by it, throws it out; right under it nothing else gets to it
+      const heavy = weighty || bursts;
+      if (ship.under && !heavy) {
+        if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'sealed', cls: ship.class });
+        return;
+      }
+      if (heavy) ship.thrown = true;
     }
     if (ship.jam > 0) { // a jammed gear
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
@@ -13196,7 +13206,7 @@ export function createSim({
     sim.traffic?.beam(_from, _to, st.beamRadius, damage);
     const hits = [];
     for (const e of foes) {
-      if (!e.alive) continue;
+      if (!e.alive || e.under) continue; // (it stops at the ground, wide as it is: a digger under that is out of its reach)
       const h = e === worn ? 1 : shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
       if (h !== null) hits.push({ ship: e, amount: damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
     }
@@ -13512,7 +13522,10 @@ export function createSim({
       const at = far > 1e-9 ? center.clone().addScaledVector(toward, Math.min(d, far) / far) : center.clone();
       hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at, from: toward.negate().normalize() });
     }
+    const was = bursts;
+    bursts = true;
     strike(hits, by, kind, source);
+    bursts = was;
   }
 
   /** A tank adrift goes up at `center`: whoever is near is hurt, on your side and theirs alike, and so is what else drifts loose there. What it destroys is yours if you set it off. */
@@ -13554,6 +13567,7 @@ export function createSim({
    * boss and its parts that never break are one body, hurt by the hit that lands hardest on it. `by`, `kind` and `source` as for hurt; `kind` may be a
    * function of the ship hurt (a spore cloud's, see stepSpores).
    */
+  let bursts = false; // whether it is a blast
   let weighty = false; // whether what is hurting them now came of a second slot's weapon: ordnance, or a lance
   /** `lands()`, the hits of a heavy weapon. */
   const heavily = (lands) => { const was = weighty; weighty = true; lands(); weighty = was; };
@@ -13881,11 +13895,15 @@ export function createSim({
       if (!met || goesOff(o, _v)) return;
       emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone(), ...fizzles(o) });
       sim.ordnance.kill(o);
+      const at = _v.clone(); // before a tank going up reuses the scratch vectors
       if (met.structure && o.owner === 'player') {
-        const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
+        const s = met.structure;
         markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
         breachTarget(s, o.breachFactor, o.breachTime, at);
       } else if ((met.satellite && o.owner === 'player') || met.litter) hurtRock(met, o.damage, o.owner === 'player', o.damageKind);
+      if (o.kind === 'missile' && o.owner !== 'enemy') for (const e of sim.enemies) { // (one that strikes the ground over a digger reaches it)
+        if (e.alive && e.under && e.flight.position.distanceTo(at) < DIGGER.shaken) heavily(() => hurt(e, o.damage, e.flight.position.clone(), _w.set(0, 1, 0), credit(o.owner), o.damageKind, o.source));
+      }
     });
   }
 

@@ -590,3 +590,69 @@ node tests/tools/basefight.mjs --by bloom --kind space|ground|both [--way above|
 node tests/tools/basefight.mjs --by bloom --kind space|ground|both --bases full --hands away,average --plus none,sat:4 --sizes assault,siege --sectors 8,12 --seeds 1-36
 node tests/tools/spacewhose.mjs bloom assault 8 1-36 0,4
 ```
+
+**Open, left to `bloom-comes`**: a full base alone is too strong in assaults at sector 8 (the limit is 18 to 20 of 24), and it loses nearly all when the pilot stays above and does nothing.
+
+## Built: the digger, how it behaves (`bloom-digger`, step 1 of 3)
+
+**What it is.** The digger of section 6 in the sim alone (`src/sim/digger.js`), wired as the bulwark is: in the Bloom's assaults and sieges on Cairn from sector 6, in runs as the attack is, in no raid. Its look and sounds are below. One pod of a wave brings one, in the place of three soldiers, never the pod that brings a bulwark; two out at once at most. It counts as the three it replaces.
+
+**Its phases** (`ship`'s entry in its pack, `b.phase`, for `b.t` s so far; the times are `DIGGER_TIME`):
+
+| Phase | Takes | What it does |
+|---|---|---|
+| `climbs` | 1.1 s | over the shell's lip and down, 14 before its pack |
+| `rolls` | 4.2 s | along its lane at 9 a second, on its rim |
+| `tips` | 0.8 s | blades first, on the spot |
+| `cuts` | 1.4 s | turning, down into the ground: **6.4 s on top in all** |
+| `under` | as the way is long | along its lane at 9 a second, 5.8 deep |
+| `rises` | 1.3 s | inside the wall, on open ground with nobody on it |
+| `goes` | as the way is long | to the nearest building or gun it has a way to, the tower last |
+| `drills` | till that falls | laid flat on it in 0.9 s, then a bite every 0.5 s, 4.9 hull a second in all (three soldiers' shots), more by sector as theirs |
+| `thrown`, `stands` | 1 s, 1.4 s | out of the ground to open ground on its own side of the wall; shaken |
+
+Then it `goes`, at 6 a second, and drills the wall in its way from outside; through that, what is behind. It comes up once, and never goes under again.
+
+- **On top, cutting in, rising and drilling** all hurts it in full, from every side. **Under** no gun of yours or the base's can take it for a target (only a scanner's pulse still marks it), and no gun, lance or rail hurts it. What bursts near its place (a rocket, a missile, a mortar, flak, a shell of the base's) hurts it by its own rule of distance and throws it out, as it does while it cuts in or rises; so does a missile without a burst that strikes within 14 of its middle.
+- **The ground it breaks**: a place every 5 units over its way, told as it is made and not moved since. `b.breaks` holds x, y, z and the sim's time of each, four numbers in a row, the first `b.broken` of them.
+- **What the look reads**: `phase`, `t`; `roll` (radians on its rim: the ground it covered over its radius of 4.76), `spin` (radians as it cuts and drills), `yaw`, `tip` (0 on its rim, 1 blades down), `face` (1 flat on what it drills), `sink` (units under), `breaks`, `broken`.
+- **Events**: `{ type: 'digger', what, id, pos, yaw }`, with `what` one of `rolls`, `tips`, `cuts`, `breaks` (and `n`, which of them), `under`, `rises`, `drills` (and `on`, the thing's id, and `at`, where on it), `out` (and `to`, where it will land, and `hull`, the share left), `stands`, `dies` (and `phase`, that it died in).
+- **It makes way**: it waits behind a bulwark, and takes no place to drill or to come up on a bulwark's way or on what is left of one.
+- **Both places**: crossing keeps its hull, the breaks with their times, and on its way in its phase and how far into it; where it would have got to under the ground meanwhile it has got to, with the ground it would have broken. One still climbing out of its pod is rolling; one in the air or getting its feet after being thrown out is on its way to the wall. One thrown out gets no nearer than 30 short of the wall while you are away, even where that has fallen. One that drilled backs off and sets to again.
+- **The tower** takes from it what it takes from their other soldiers there (`towerFire`): little till nobody has fought it for a while.
+
+**Measured beside the attack without it** (`basetable --by bloom --kinds ground`, the usual base, 48 seeds a cell, main as the attack came in against this; won of 48, and things broken):
+
+| hand, size, sector | won, with / without | things broken |
+|---|---|---|
+| weak, assault, 6 | 31 / 32 | 3.9 / 3.8 |
+| weak, assault, 8 | 37 / 36 | 5.3 / 4.6 |
+| weak, assault, 12 | 44 / 44 | 2.2 / 2.1 |
+| weak, siege, 8 | 21 / 17 | 9.4 / 9.7 |
+| weak, siege, 12 | 47 / 45 | 2.1 / 1.8 |
+| average, assault, 6 | 44 / 46 | 2.2 / 1.9 |
+| average, assault, 8 | 47 / 46 | 2.4 / 2.6 |
+| average, assault, 12 | 48 / 48 | 1.0 / 0.9 |
+| average, siege, 8 | 45 / 46 | 4.3 / 4.2 |
+| average, siege, 12 | 48 / 48 | 0.9 / 1.1 |
+
+It does the harm of the three soldiers whose place it takes, so nothing was tuned: the 4.9 things against 3.7 of a first measure (24 seeds, an average hand's siege at 8) was chance. A weak hand's assault at 6 is under the limit of 70 in 100 with it and without it alike. A base left alone at sector 8 (the first measure, 24 seeds) loses a tenth more things with it and keeps its tower some 13 s longer, as it goes for the tower last. With no digger due the attack is main's to the last bit: 86 fights at sector 5, and raids at 12, step for step.
+
+## Built: the digger, how it looks and sounds (`bloom-digger`, steps 2 and 3)
+
+**The look** (`src/gen/shipkit/digger.js`, `src/render/diggers.js`): a hub and one blade drawn five times over. It is seen rolling with its rim pressed into the ground, tipping, cutting itself under, rising, drilling, thrown, standing up and falling into its blades. The ground it breaks is heaps with the ground's own top, kept where they fell, the newest lit in their crack; what it drills is cut by one torn trench that deepens, with a few long cracks (no ring inside it), sparks off the blades and chips of the thing's own colour. It stands against each building, gun, stretch of wall and the tower as that is drawn (`src/sim/diggerstands.js`, made by `tests/tools/diggerstands.mjs`).
+
+**The sounds** (`src/audio/digger.js`, what is heard when in `src/audio/diggerear.js`): short ones played over and over while their cause lasts, so none outlasts it. All in the ships' voices; of each only the nearest digger is heard.
+
+| Heard | When |
+|---|---|
+| a heavy, uneven knock | rolling: each blade that comes down, louder as it nears |
+| earth torn | tipping, cutting itself under and rising |
+| a low muffled grinding | under the ground, within 340 |
+| one hard burst | breaking out |
+| the drill, a bite every 0.5 s | while it drills; it climbs over its first 8 s at the thing |
+| a heave and a thud | thrown out, and landing |
+| five blades falling | dying |
+
+- **The drill's "heat"** has no number in the sim; it is the time at the thing it drills.
+- **No comms line** for its going under: section 6 and the sounds' list ask for none, and the grinding and the broken ground tell it.

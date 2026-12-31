@@ -155,6 +155,8 @@ export const WAYS = {
   walkerCrown: { tell: [1.5] },
   walkerFalls: { fall: [2.8] },
   walkerFinds: { tell: [1.3] },
+  diggerRolls: { blade: [1], light: [0.2] },
+  diggerDrills: { cold: [0], hot: [1] },
   walkerLays: { tell: [2.6] },
   walkerLifts: { tell: [1.3] },
   walkerRacks: { tell: [1.5] },
