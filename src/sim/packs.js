@@ -52,8 +52,10 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   }
   /** How far along its lane, to which its bulwark keeps, `pack` is by its way, which may go round things. */
   const laidOf = ({ way, far }) => onto(way.went, way.laid, far);
+  /** How far along its way `pack` halts, before a section that stands. */
+  const haltsAt = ({ way, lane, halt }) => onto(way.laid, way.went, lane.went[lane.breach]) - halt;
   const ways = createWays({ garage, solid, half: BELL.half, wall: WALL_HALF + BELL.half, free: (pack, x, z) => free(pack, x, z), whole });
-  const bulwarks = createBulwarks({ sim, emit, darts }, { ground, lane: along, laidOf, whole });
+  const bulwarks = createBulwarks({ sim, emit, darts }, { ground, lane: along, laidOf, haltsAt, whole });
   /** The bulwark that goes ahead of `pack`, while it does. */
   const leadOf = (pack) => pack.bells.find((b) => b.bulwark && b.ship.alive && !b.off) ?? null;
 
@@ -84,8 +86,8 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     return p;
   }
 
-  /** How far pack `pack` may go on: short of a section that stands. */
-  const upTo = (pack) => (whole(pack) ? Math.max(pack.far, pack.lane.went[pack.lane.breach] - pack.halt) : pack.end);
+  /** How far pack `pack` may go on, along its way: short of a section that stands. */
+  const upTo = (pack) => (whole(pack) ? Math.max(pack.far, haltsAt(pack)) : pack.end);
 
   /** `pack` goes round what stands across its way, or lies there; and round where a bulwark is going to stand, once that is settled. */
   function skirts(pack) {
@@ -301,7 +303,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     },
     /** `pack`, `each` in its pod, for the record of an attack fought above as well (podsboth.js), and its soldiers, `inside` more of them still in the shell; `now`: the sim's time. */
     kept(pack, each, inside, now, share) {
-      const bells = pack.bells.flatMap((b) => (b.ship.alive ? [{ i: b.i0, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, at: b.climbs > 0 ? null : b.ship.flight.position.toArray(), stands: b.ship.atTower === undefined ? null : now - Math.max(b.ship.atTower, b.ship.spottedAt ?? -Infinity), counts: share * b.counts, ...(b.bulwark && { bulwark: { full: b.full, yaw: b.yaw, ahead: b.far - laidOf(pack), wait: b.wait } }) }] : []));
+      const bells = pack.bells.flatMap((b) => (b.ship.alive ? [{ i: b.i0, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, at: b.climbs > 0 ? null : b.ship.flight.position.toArray(), stands: b.ship.atTower === undefined ? null : now - Math.max(b.ship.atTower, b.ship.spottedAt ?? -Infinity), counts: share * b.counts, ...(b.bulwark && { bulwark: { full: b.full, yaw: b.yaw, ahead: b.far - laidOf(pack), wait: b.wait, passed: marks.filter((m) => b.passed.has(m.e)).map((m) => m.at) } }) }] : []));
       if (inside > 0) for (const { counts, ...v } of outOf(each, pack.bears).slice(pack.bells.length)) bells.push({ ...v, hull: 1, at: null, stands: null, counts: share * counts });
       return { pack: { far: laidOf(pack), halt: pack.halt, places: pack.places, there: pack.there }, squad: bells };
     },
@@ -316,6 +318,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
         b.climbs = 0;
         b.ship.flight.velocity.set(0, 0, 0); // (it stands where it was, and has not just been set down)
         if (bulwark) Object.assign(b, { counts: squad ? Math.round(counts / share) : counts, yaw: bulwark.yaw ?? Math.atan2(pack.lane.points[p.i].x - pack.lane.points[p.i + 1].x, pack.lane.points[p.i].z - pack.lane.points[p.i + 1].z), full: Math.min(1, (bulwark.full ?? 1) + went / RACKS_OF.fills), wait: Math.max(0, (bulwark.wait ?? 0) - went), far: pack.far + az, i: p.i });
+        if (bulwark) for (const m of marks) if (bulwark.passed?.includes(m.at)) b.passed.add(m.e); // (given up before, and still is; `marks` names only guns by `at`)
         if (bulwark) { solid.push(b); ways.step(); } // (its soldiers' places are off it)
         b.ship.dmg.hull = b.ship.dmg.hullMax * hull;
         if (stands !== null) b.ship.atTower = now - stands - went;

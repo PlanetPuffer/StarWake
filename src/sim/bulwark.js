@@ -56,8 +56,8 @@ export function wayOf(a, b, up, k, out) {
 }
 
 /** The bulwarks of `packs` (packs.js, which steps them in turn); `darts`: `hits(ship, on, harm, way)`, what one of its missiles, come `way`, does to what it was for, and `bars(ship, from, to, harm)`, whether a dome or a wall of light stops it on its way
- * (then `to` is where); `lane(lane, far, i)`: the place so far along it; `laidOf(pack)`: how far along that its pack is; `whole(pack)`: the section in its way, if that stands. */
-export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laidOf, whole }) {
+ * (then `to` is where); `lane(lane, far, i)`: the place so far along it; `laidOf(pack)`: how far along that its pack is; `haltsAt(pack)`: how far along its way that halts before a section; `whole(pack)`: the section in its way, if that stands. */
+export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laidOf, haltsAt, whole }) {
   const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage);
   let lit = 0;
 
@@ -228,7 +228,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laid
       return;
     }
     const { lane } = pack, end = endOf(pack);
-    const waits = pack.bells.some((o) => o !== b && o.ship.alive) && !pack.there && !(wall && pack.far > lane.went[lane.breach] - pack.halt - 1); // (at the wall it goes on by itself)
+    const waits = pack.bells.some((o) => o !== b && o.ship.alive) && !pack.there && !(wall && pack.far > haltsAt(pack) - 1); // (at the wall it goes on by itself)
     if (b.settles === 0) b.far = Math.max(b.far, Math.min(end, b.far + (b.short < TRAILS ? BULWARK.speed * dt : 0), waits ? laidOf(pack) + BULWARK.ahead : Infinity));
     const at = along(lane, b.far, b.i), { x, z } = at;
     b.i = at.i;

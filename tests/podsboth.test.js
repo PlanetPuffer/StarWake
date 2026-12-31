@@ -8,7 +8,7 @@ import { BLOOM_EVERY, BOTH_EVERY, fliersOf } from '../src/sim/baseroster.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { SEATS } from '../src/gen/warships/crescent.js';
 import { DT, controls } from './simkit.js';
-import { BASES, baseSim, crossed, usualAt } from './basefightkit.js';
+import { BASES, baseSim, baseWith, crossed, usualAt } from './basefightkit.js';
 
 const O = { by: 'bloom', kind: 'both', base: BASES.start, seed: 3 }; // (packs left alone take less of the tower by this seed than by most: it stands long enough for what is looked at)
 const begun = (o = {}) => baseSim({ ...O, ...o });
@@ -427,4 +427,17 @@ test('worn down by the base while you were above, a bulwark comes back worth no 
   const down = over(over(sim, { seed: 5 }), { seed: 5 });
   fly(down, DT);
   assert.equal(of(down).counts, 1);
+});
+
+test('a gun its bulwark has given up is still given up when you have crossed and back', () => {
+  const o = { seed: 5, sector: 8, base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }, { free: false }) };
+  const sim = begun(o), of = (s) => s.baseFight.packs.flatMap((p) => p.bells).find((b) => b.bulwark && b.ship.alive);
+  const named = (s, ship) => s.baseFight.guns.guns.find((g) => g.ship === ship)?.at;
+  assert.ok(fly(sim, 90, { until: () => Boolean(of(sim)?.gun && of(sim).pack.all) }), 'it goes for a gun');
+  const b = of(sim), at = named(sim, b.gun);
+  b.passed.add(b.gun);
+  b.gun = null;
+  const again = over(over(sim, o), o), went = new Set();
+  fly(again, 5, { each: () => { if (of(again)?.gun) went.add(named(again, of(again).gun)); } });
+  assert.ok(of(again) && !went.has(at), `it goes for ${[...went]}, and had given up ${at}`);
 });

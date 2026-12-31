@@ -214,6 +214,41 @@ test('round one that stands at a gun as well: none of them is left behind there'
   assert.ok(stood > 30);
 });
 
+test('a pack that has gone round something halts as far short of a wall that stands, on the ground, and its bulwark goes on by itself', () => {
+  const sim = assault({ base: BASES.small, seed: 3 }), b = first(sim), { pack } = b, { lane, halt } = pack;
+  for (const { ship } of sim.baseFight.guns.guns) { ship.ai.power = 0; b.passed.add(ship); }
+  // A way round, as packway.js makes one: out to a side and back between two places of its lane, longer by twice `side`, each corner `laid` where the lane has it.
+  const side = 20, i = lane.went.findIndex((w) => w > pack.far), [a, c] = [lane.points[i - 1], lane.points[i]], run = lane.went[i] - lane.went[i - 1];
+  const nx = -(c.z - a.z) / run, nz = (c.x - a.x) / run, k = (pack.far - lane.went[i - 1]) / run, from = { x: a.x + (c.x - a.x) * k, z: a.z + (c.z - a.z) * k };
+  const points = [...lane.points.slice(0, i), from, { x: from.x + nx * side, z: from.z + nz * side }, { x: c.x + nx * side, z: c.z + nz * side }, ...lane.points.slice(i)];
+  const laid = [...lane.went.slice(0, i), pack.far, pack.far, lane.went[i], ...lane.went.slice(i)];
+  const went = [0];
+  for (let j = 1; j < points.length; j++) went.push(went[j - 1] + flat(points[j], points[j - 1]));
+  Object.assign(pack, { way: { ...lane, points, went, laid }, end: went.at(-1) });
+  const stop = onto(laid, went, lane.went[lane.breach]) - halt; // (along its way)
+  let atWall = false, was = -1, still = 0, held = 0;
+  fly(sim, 120, () => {
+    pack.section.dmg.hull = pack.section.dmg.hullMax;
+    for (const { ship } of pack.bells) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax;
+    // Held up for a while where its way, but not yet its lane, has brought it as far as it will halt: its bulwark waits for it.
+    if (held < 8 && pack.far > lane.went[lane.breach] - halt - 1 && pack.far < stop - 10) held += DT;
+    pack.all = !(held > 0 && held < 8);
+    still = pack.all && pack.far === was ? still + DT : 0;
+    was = pack.far;
+    if (pack.far < stop - 1.5) assert.ok(b.far <= onto(went, laid, pack.far) + BULWARK.ahead + 1e-6, `it goes on to ${b.far} with its pack ${stop - pack.far} short of halting`);
+    atWall ||= b.aim === pack.section;
+    return atWall && still > 3;
+  });
+  assert.ok(held >= 8 && still > 3, 'it was held up, and halts');
+  // On the ground: from where it stands, corner to corner of its way, to the place in the wall.
+  const gap = lane.points[lane.breach], to = points.indexOf(gap), next = went.findIndex((w) => w > pack.far), j = (pack.far - went[next - 1]) / (went[next] - went[next - 1]);
+  const at = { x: points[next - 1].x + (points[next].x - points[next - 1].x) * j, z: points[next - 1].z + (points[next].z - points[next - 1].z) * j };
+  let short = flat(at, points[next]);
+  for (let n = next; n < to; n++) short += flat(points[n], points[n + 1]);
+  assert.ok(Math.abs(short - halt) < 0.5, `${short} short of the wall, not ${halt}`);
+  assert.ok(atWall, 'its bulwark goes on by itself');
+});
+
 test('they go round what is left of one, wherever it fell, and it holds none of them up for long', () => {
   for (const [seed, at, how] of [[2, 10], [2, 40, { stun: true }], [2, 190, { opens: true }], [3, 190, { opens: true }], [3, 250, { opens: true }], [3, 300, { opens: true }], [6, 145, { opens: true }], [5, 175, { opens: true }], [2, 0, { climbing: true }]]) {
     const { least, longest, past } = lose(seed, at, how);

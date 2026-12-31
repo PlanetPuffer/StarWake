@@ -172,5 +172,6 @@ test('it is seen in its pod as that opens, out of it, among its pack, its missil
 test('the grass pressed under them is darkened by the hour as the ground is', () => {
   const under = createUnderlight(1, 0xffffff, () => 0);
   assert.equal(under.mesh.material.uniforms.uLamps, LAMPS);
+  assert.match(under.mesh.material.fragmentShader, /gl_FragColor\s*=[^;]*vec3\(0\.30, 0\.42, 0\.17\)\s*\*\s*\(1\.0 - 0\.6 \* uLamps\)\s*\*\s*laid/, 'the pressed grass takes the factor');
   under.dispose();
 });
