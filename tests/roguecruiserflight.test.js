@@ -172,12 +172,18 @@ test('no ram: its hull goes by you 60 off and more, whether you stay, fly on, we
 test('with a fin or two off, or engines, it still goes by you, still holds its nose on you, and is slower by its engines', () => {
   for (const [gone, engines] of [[[0], 3], [[1], 3], [[2], 3], [[0, 1], 3], [[0, 1, 2], 3], [[], 1], [[], 0]]) for (const seed of SEEDS) {
     const target = pilot('weaves'), s = createFlight({ seed, at: [0, 0, 430], gone }), hull = hullBy(s, new Set(gone.map((i) => `fin ${i + 1}`))), offs = [];
-    let near = Infinity, top = 0;
+    const most = FLIGHT.run * FLIGHT.power[3 - engines];
+    let near = Infinity, top = 0, any = 0, from = 0;
     s.engines = engines;
-    fly(s, target, 100, () => { near = Math.min(near, hull.gap(target.pos)); top = Math.max(top, s.vel.length()); if (s.state === 'glide') offs.push(off(s, target)); });
+    fly(s, target, 100, () => {
+      near = Math.min(near, hull.gap(target.pos)); any = Math.max(any, s.vel.length());
+      if (s.state !== 'run') from = s.vel.length(); else if (from < most) top = Math.max(top, s.vel.length()); // (with no engines a slide, by you as you fly, can be faster than its run)
+      if (s.state === 'glide') offs.push(off(s, target));
+    });
     assert.ok(near > 40, `fins ${gone} off, ${engines} engines, seed ${seed}: ${near}`);
     assert.ok(share95(offs) < 8, `${share95(offs)} degrees off`);
-    assert.ok(Math.abs(top - FLIGHT.run * FLIGHT.power[3 - engines]) < 12, `fins ${gone} off, ${engines} engines, seed ${seed}: ${top}`);
+    assert.ok(Math.abs(top - most) < 12, `fins ${gone} off, ${engines} engines, seed ${seed}: ${top}`);
+    assert.ok(any < FLIGHT.run + 12, `fins ${gone} off, ${engines} engines, seed ${seed}: ${any}, whatever it does`);
   }
 });
 
