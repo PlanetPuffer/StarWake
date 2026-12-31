@@ -2252,7 +2252,7 @@ it), and add new deferred findings here in the PR that defers them.
   same. A height that makes no garbage would mend all of them.
 - An engine's fire can flash for one frame where a triangle is seen as a sliver: its `vLit` is read from outside its bounds and squared. Mended in `kitship.js` (`shade`, held
   to 0 to 1); `warship.js`, `cruiser.js` and `swarmlook.js` do the same sum and are not.
-- `crescent-charge` and `crescent-guns` (films) set `sw.input.boost`, which nothing reads: a film boosts by `key('Space', true)`.
+- `crescent-guns` (a film) sets `sw.input.boost`, which nothing reads: a film boosts by `key('Space', true)`.
 
 ## Cairn's own ships (base-ships)
 

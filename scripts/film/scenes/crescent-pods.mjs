@@ -90,13 +90,13 @@ export const SCENES = {
     seconds: 7, cut: true, rigid: true, fov: 45,
     set: () => {
       space();
-      c().charge.next = 1e9;
+      c().beam.next = 1e9;
       if (!sim.wing.some((o) => o.alive)) { sim.callWing(); sw.advance(0.1); }
       const w = sim.wing.find((o) => o.alive);
       w.arrival = 0; w.flight.position.copy(on([-140, 60, -220])); w.dmg.hull = 0.01; w.dmg.shield = 0;
       sim.projectiles.spawn({ pos: w.flight.position.clone(), vel: v(0, 0, 1), damage: 1e6, owner: 'enemy', side: 'bloom', life: 0.2, radius: 4, source: c().id });
       until(() => { calm(); return c().lines.some((l) => l.state === 'haul' && l.t > 1); }, 30);
-      c().charge.next = 0;
+      c().beam.next = 0;
       say('It hauls in the ships you lose');
     },
     fly: () => { calm(); park(); },

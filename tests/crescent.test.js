@@ -37,7 +37,7 @@ function here({ bare = false, seed = 3, side = null } = {}) {
   const c = sim.callCrescent(new Vector3(0, 0, -1));
   assert.ok(c);
   run(sim, CAPITAL_ARRIVAL + 0.1);
-  c.charge.next = c.pack.next = Infinity; // it neither charges nor bears any: crescentcharge.test.js has those
+  c.beam.next = c.pack.next = Infinity; // it neither fires its beam nor bears pods: crescentbeam.test.js has those
   if (bare) for (const l of c.lines) if (l.wreck) harm(sim, l.wreck.husk, 1e6);
   if (bare) run(sim, 0.1);
   return { sim, c };

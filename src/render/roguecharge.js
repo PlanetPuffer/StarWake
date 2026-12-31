@@ -14,7 +14,7 @@ const THIN = Object.freeze({ wide: 0.22, on: 700, near: 60, past: 400 }); // the
 // How far open it is, and how far off its nose they are to meet, as the peaks' lines come in, and as they are whole: any further and its guns or its point stand across them
 const CLEARS = Object.freeze({ open: [0.3, 0.45], off: [HOLDS, 1.5 * HOLDS] });
 const FAINT = 0.03;                                    // a peak's line under so much of full is not drawn: it would show only where it cuts across the prow
-const SIZE = Object.freeze({ wide: PEAKS[0].r * UNIT, meet: 9, seen: 0.1, down: 0.45 }); // (down their length, from your seat, the two are one white column with its ship behind it)
+const SIZE = Object.freeze({ wide: PEAKS[0].r * UNIT, meet: 9, seen: 0.1, down: 0.45, thins: 'past' }); // (down their length, from your seat, the two are one white column with its ship behind it)
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Color();
 
 /** How far the charge of cruiser `c` has warned, 0 to 1: 0 with none under way, 1 while its beams burn. */

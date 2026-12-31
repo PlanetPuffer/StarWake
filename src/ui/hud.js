@@ -61,7 +61,7 @@ import { repairName } from '../sim/battlerepairs.js';
 import { ENGINE, TRAIL_TIME, jobOf, raidMarks, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { nextPart } from '../sim/battlenext.js';
 import { inLane } from '../sim/broadside.js';
-import { inTheWay } from '../sim/crescentcharge.js';
+import { inTheWay } from '../sim/crescentbeam.js';
 import { broadsideWarns } from '../sim/dreadnought.js';
 import { mateOf } from '../sim/bossquarry.js';
 import { gateAtYou } from '../sim/gateattacks.js';
@@ -570,12 +570,11 @@ export function tractorWarning(sim) {
 }
 
 const WARSHIP_WARNS = Object.freeze({ side: 'BROADSIDE', bow: 'BOW GUN', drive: 'BREAK ASIDE', cannon: 'DRONE CANNON' }); // (the stream off its deck is seen, as every rammer is)
-const CHARGE_WARNS = 2.4; // seconds before a Crescent's charge is on you
-/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js: its lane glows round you, or its shell is on its way), or a Dreadnought's guns are laid on you (dreadnought.js), or the Swarm's warship means its broadside, its bow gun, its drone cannon or itself for you, or a Crescent's charge is about to be on you (crescentcharge.js). '' otherwise. */
+/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js: its lane glows round you, or its shell is on its way), or a Dreadnought's guns are laid on you (dreadnought.js), or the Swarm's warship means its broadside, its bow gun, its drone cannon or itself for you, or a Crescent's beam is on its way through you (crescentbeam.js). '' otherwise. */
 export function broadsideWarning(sim) {
   const p = sim.player;
   const at = p.flight.position, laned = inLane(sim.capitals, at, p.radius) || inLane(sim.cruisers, at, p.radius);
-  if (p.alive && !p.landing && sim.crescent && inTheWay(sim.crescent, at, CHARGE_WARNS)) return 'BREAK ASIDE';
+  if (p.alive && !p.landing && sim.crescent && inTheWay(sim.crescent, at)) return 'BREAK ASIDE';
   const ship = sim.swarm?.done ? null : sim.swarm?.ship; // the Swarm's warship
   if (p.alive && !p.landing && ship?.act && ship.meant === p && WARSHIP_WARNS[ship.act]) return WARSHIP_WARNS[ship.act];
   return p.alive && !p.landing && (laned || (sim.boss?.role === 'dreadnought' && broadsideWarns(sim.boss, sim.time))) ? 'BROADSIDE' : '';

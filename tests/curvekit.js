@@ -48,7 +48,7 @@ import { CRUISER_PLANS, VIGIL } from '../src/gen/cruiserplan.js';
 import { AT_ONCE, BRINGS, IN_ALL } from '../src/sim/crescent.js';
 import { BURN, COVER, FIRES, PAYS, SIEGE, TOUGH, leadsLast } from '../src/sim/cruiserwave.js';
 import { PACK as BORNE_PACK } from '../src/sim/crescentbrood.js';
-import { CHARGE } from '../src/sim/crescentcharge.js';
+import { BURNS } from '../src/sim/crescentbeam.js';
 import { THORN, THORN_TELL } from '../src/sim/crescentthorns.js';
 import { FLYERS_FROM, GUNNER, SHUTTER, STRIKER } from '../src/sim/bloomflyers.js';
 import { THORNS } from '../src/gen/warships/crescent.js';
@@ -431,8 +431,8 @@ const mid = ([lo, hi]) => (lo + hi) / 2;
 export const SPITS_BEAR = 2.3;
 /** The packs a Crescent bears in a fight, as an average pilot meets them at sector 6 (tools/crescentfight.mjs). */
 const BORNE = 4;
-/** Seconds a charge takes of it, from its first turning to the end of its rest, and from one to the next with its hull half gone. */
-const CHARGE_TAKES = CHARGE.wind + 4 + CHARGE.spent, CHARGE_CYCLE = 4 + CHARGE_TAKES + (CHARGE.every + CHARGE.hurt) / 2;
+/** Seconds a beam takes of it, from its winding up to the end of its rest, and from one to the next with its hull half gone (4 to turn upon you); and how often one that is on a ship all the while burns it. */
+const BEAM_TAKES = BURNS.wind + BURNS.fire + BURNS.spent, BEAM_CYCLE = 4 + BEAM_TAKES + (BURNS.every + BURNS.hurt) / 2, BEAM_TICKS = Math.ceil(BURNS.fire / BURNS.again);
 const CRESCENT_PARTS = (kind) => CRESCENT_PLAN.parts.filter((p) => p.kind === kind).length;
 /** How many of a navy's cruiser's four twin guns bear on a place 140 to 300 off its hull, the mean all round it (tests/cruiserwave.test.js holds them to this). */
 export const TWINS_BEAR = Object.freeze({ vigil: 2, bombard: 3.6 });
@@ -489,9 +489,9 @@ export const THREAT = Object.freeze({
   flak: at(BOLT, ROLE_STATS.flak.fireInterval, 'bolt'), // a beachhead's, held on the player as if they never left its cone
   // The Crescent's (see shipsOf): its share of the fire of the spitters that bear on a place near it, as if you never left them, and of its thorns, a row each time one is due
   // (`barb`'s share of nine is near two: the strict side, for a row closes on one place and seldom lands more than one).
-  // Both hold off as it winds up, runs and lies spent, CHARGE_TAKES of every so many seconds; a charge is counted as both its beams, once a run: near what crescentfight's average hand, who never dodges one, takes of it.
-  linewinch: ((at(BOLT * SPITS_BEAR, CRESCENT_PLAN.fireEvery.pdturret, 'bolt') + at(THORN.damage * THORNS[0].length, THORN.every + THORN_TELL, 'barb')) * (1 - CHARGE_TAKES / CHARGE_CYCLE)
-    + at(2 * CHARGE.beam, CHARGE_CYCLE, 'beam')) / CRESCENT_PARTS('winch'),
+  // Both hold off as it winds up, fires its beam and lies spent, BEAM_TAKES of every so many seconds; a beam is counted as if you never left it, half of which lands: what crescentfight's average hand, who seldom breaks aside, takes of one.
+  linewinch: ((at(BOLT * SPITS_BEAR, CRESCENT_PLAN.fireEvery.pdturret, 'bolt') + at(THORN.damage * THORNS[0].length, THORN.every + THORN_TELL, 'barb')) * (1 - BEAM_TAKES / BEAM_CYCLE)
+    + at(BEAM_TICKS * BURNS.harm, BEAM_CYCLE, 'beam')) / CRESCENT_PARTS('winch'),
   // A navy's cruiser's (see cruiserwave.js and shipsOf), as if you never left it: its twin guns that bear, and the Vigil's lamps, a burn each time one is
   // due, as if none had a ship to cover; or the Bombard's great shot, on its breech.
   lampgun: (at(BOLT * TWINS_BEAR.vigil, FIRES.vigil.pdturret, 'bolt') + at(BURN.line.damage, BURN.gap, 'beam')) / VIGIL_LAMPS,

@@ -36,7 +36,7 @@ export const attackName = ({ size, space }) => `${SIZES[size][space ? 'over' : '
 /** `known` of an attack (baseattack.js knownOf), after who: how many come and where the first of each wave lands, in turn, or the first of the Bloom's pods fall, all at once, the outpost some go for and whether their cruiser fires on your satellite first, or the Crescent charges it; '' for none. */
 export function attackText({ by, size, drops, from, post, sat }) {
   const where = from && (by === 'bloom' ? `the first on ${from.length < 4 ? 'the ' : ''}${podSidesText(from)}` : `${SIZES[size].light ? 'landing' : 'the first of each wave landing'} ${from.join(', then ')}`);
-  return [drops && `${drops} ${landsBy(by)}`, where, post && `raiders for the ${post} outpost`, sat && (by === 'bloom' ? 'the Crescent will charge the satellite' : 'their cruiser for the satellite first')].filter(Boolean).join(', ');
+  return [drops && `${drops} ${landsBy(by)}`, where, post && `raiders for the ${post} outpost`, sat && (by === 'bloom' ? 'the Crescent will fire on the satellite' : 'their cruiser for the satellite first')].filter(Boolean).join(', ');
 }
 
 /** What the warp to sector `sector` says of an attack on your base: one offered now (`card`, a defendCard), one your Radar station sees coming after it, or null. */

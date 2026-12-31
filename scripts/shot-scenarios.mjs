@@ -3495,8 +3495,8 @@ const CRESCENT_FIELD = (n) => [
   })()` },
 ];
 const CRESCENT_DO = (body, seconds = 0) => ({ call: `(() => { const sw = starwake, sim = sw.sim, c = window.__c, V = sim.player.flight.position.constructor, local = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position); const on = (s, till = () => false, at = null) => { for (let i = 0; i < s * 60 && !till(); i++) { if (at) { sim.player.flight.position.copy(local(at)); sim.player.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); } }; ${body}; on(${seconds}); return 'ok'; })()` });
-/** You held still ahead of it, your nose on it, till `till` of its charge; it goes for you at once if none is under way. */
-const CRESCENT_CHARGE = (till) => CRESCENT_DO(`if (!c.charge.phase) { c.charge.next = 0; window.__at = local([-640, 30, -60]); } const f = sim.player.flight, M = sw.gfx.camera.matrix.constructor; for (let i = 0; i < 400 && !(${till}); i++) { if (c.charge.phase !== 'run' || c.charge.t < 0.6) f.position.copy(window.__at); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); sw.aim?.reset?.(f.quaternion); sw.advance(0.1); }`);
+/** You held still abeam of it, your nose on it, till `till` of its beam; it goes for you at once if none is under way. */
+const CRESCENT_BEAM = (till) => CRESCENT_DO(`if (!c.beam.phase) { c.beam.next = 0; window.__at = local([-640, 30, -60]); } const f = sim.player.flight, M = sw.gfx.camera.matrix.constructor; for (let i = 0; i < 1600 && !(${till}); i++) { f.position.copy(window.__at); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); sw.aim?.reset?.(f.quaternion); sw.advance(1 / 40); } if (!(${till})) return 'FAIL: ' + c.beam.phase + ' ' + c.beam.t;`);
 /** You at `eye` by the ship (its own frame), your nose on `at` (its frame, or 'wreck': the first on a line), the fight run on a blink there with the HUD. */
 const CRESCENT_SEAT = (eye, at) => ({ call: `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, c = window.__c, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, local = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position);
@@ -5209,16 +5209,27 @@ export const SCENARIOS = {
       CRESCENT_DO('for (const n of [4, 6]) { const p = c.parts.find((q) => q.of === `spit-${n}`); sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: "player", life: 1, radius: 0.6 }); }', 2), ...CRESCENT_EYE('6-side-opened', [-230, 60, -120], [0, 0, 0]),
     ],
   },
-  'crescent-charge': {
-    describe: "the Crescent's own pack coming out of its stern and its charge: the turn, the light run up both horns, both beams from the seat and from abeam, spent with its flanks and gate open, and the beam left with a peak off",
+  'crescent-pack': {
+    describe: "the Crescent's own pack coming out of its stern",
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible, ...CRESCENT_FIELD(6),
-      CRESCENT_DO('for (const p of c.parts) if (p.role === "pdturret") p.stun = 1e9; c.thorns.next = c.charge.next = 1e9; c.pack.next = 0; for (let i = 0; i < 400 && c.pack.t < 1.4; i++) { for (const w of c.wrecks) if (w.husk) w.husk.alive = false; else w.left = 0; for (const e of sim.enemies) if (e.alive && e !== c && !e.mount && !e.borne && e.role !== "husk") e.alive = false; sim.player.flight.position.copy(local([-420, 60, 200])); sw.advance(0.1); } if (c.pack.t < 0) return `FAIL: no pack: ${JSON.stringify([c.pack.next, c.pack.idle, !!c.load, c.lines.map((l) => l.state)])}`;'), ...CRESCENT_EYE('1-pack', [-130, 90, 380], [0, 0, 170]),
-      CRESCENT_CHARGE(`c.charge.phase === 'wind' && c.charge.t > 1.5`), ...CRESCENT_EYE('2-peaks', [-200, 40, -360], [0, 10, -70]),
-      CRESCENT_CHARGE(`c.charge.phase === 'run' && c.charge.t > 0.5`), { shot: '3-seat' }, ...CRESCENT_EYE('4-beams', [-420, 150, -330], [0, 0, -190]),
-      CRESCENT_CHARGE(`c.charge.phase === 'spent' && c.charge.t > 1.8`), ...CRESCENT_EYE('5-spent', [-240, 110, 330], [0, 10, 60]),
-      CRESCENT_DO('const p = c.parts.find((q) => q.of === "peak-1"); sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, 20), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: "player", life: 1, radius: 0.6 }); c.charge.next = 1e9; for (let i = 0; i < 120 && c.charge.phase; i++) sw.advance(0.1);'),
-      CRESCENT_CHARGE(`c.charge.phase === 'run' && c.charge.t > 0.5`), ...CRESCENT_EYE('6-one-beam', [-420, 150, -330], [0, 0, -190]),
+      CRESCENT_DO('for (const p of c.parts) if (p.role === "pdturret") p.stun = 1e9; c.thorns.next = c.beam.next = 1e9; c.pack.next = 0; for (let i = 0; i < 400 && c.pack.t < 1.4; i++) { for (const w of c.wrecks) if (w.husk) w.husk.alive = false; else w.left = 0; for (const e of sim.enemies) if (e.alive && e !== c && !e.mount && !e.borne && e.role !== "husk") e.alive = false; sim.player.flight.position.copy(local([-420, 60, 200])); sw.advance(0.1); } if (c.pack.t < 0) return `FAIL: no pack: ${JSON.stringify([c.pack.next, c.pack.idle, !!c.load, c.lines.map((l) => l.state)])}`;'), ...CRESCENT_EYE('pack', [-130, 90, 380], [0, 0, 170]),
+    ],
+  },
+  'crescent-beam': {
+    describe: "the Crescent's beam: its horns feed one ball ahead of its bow and the beam comes out of that, from abeam, above, ahead and from the seat; spent; and with a horn off the other firing alone",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, ...CRESCENT_FIELD(6),
+      CRESCENT_DO('for (const p of c.parts) if (p.role === "pdturret") p.stun = 1e9; c.thorns.next = c.pack.next = 1e9; for (const w of c.wrecks) if (w.husk) w.husk.alive = false;'),
+      CRESCENT_BEAM(`c.beam.phase === 'wind' && c.beam.t > 0.15`), ...CRESCENT_EYE('01-feeds', [-420, 150, -330], [0, 0, -190]),
+      CRESCENT_BEAM(`c.beam.phase === 'wind' && c.beam.t > 0.9`), { shot: '02-seat-winds' }, ...CRESCENT_EYE('03-line', [-420, 150, -330], [0, 0, -190]),
+      CRESCENT_BEAM(`c.beam.phase === 'wind' && c.beam.t > 1.6`), ...CRESCENT_EYE('04-still', [-420, 150, -330], [0, 0, -190]),
+      CRESCENT_BEAM(`c.beam.phase === 'fire' && c.beam.t > 0.08`), ...CRESCENT_EYE('05-out', [-420, 150, -330], [0, 0, -190]),
+      CRESCENT_BEAM(`c.beam.phase === 'fire' && c.beam.t > 1.2`), { shot: '06-seat-fires' }, ...CRESCENT_EYE('07-fires', [-420, 150, -330], [0, 0, -190]), ...CRESCENT_EYE('08-above', [0, 620, -200], [0, 0, -201]),
+      CRESCENT_BEAM(`c.beam.phase === 'spent' && c.beam.t > 1.8`), ...CRESCENT_EYE('09-spent', [-240, 110, 330], [0, 10, 60]),
+      CRESCENT_DO('const p = c.parts.find((q) => q.of === "peak-1"); sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, 20), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: "player", life: 1, radius: 0.6 }); c.beam.next = 1e9; for (let i = 0; i < 120 && c.beam.phase; i++) sw.advance(0.1);'),
+      CRESCENT_BEAM(`c.beam.phase === 'wind' && c.beam.t > 1.2`), ...CRESCENT_EYE('10-one-winds', [-420, 150, -330], [0, 0, -190]),
+      CRESCENT_BEAM(`c.beam.phase === 'fire' && c.beam.t > 1`), { shot: '11-one-seat' }, ...CRESCENT_EYE('12-one-fires', [-420, 150, -330], [0, 0, -190]),
     ],
   },
   'crescent-guide': {
@@ -6180,7 +6191,7 @@ export const SCENARIOS = {
           ...till("(sat.great.fired > 0 ? (sw.fired ??= s.time) < s.time - 0.12 : (f.cruiser && s.time > 101 && f.cruiser.volley && f.mark(f.cruiser.vital.find((x) => x.alive)), false))", 'gun', 'The great gun, on their cruiser', [430, 60, 260], [-60, 70, -300], 66),
           ...till('!sat.whole && (sw.fell ??= s.time) < s.time - 0.9', 'broken', 'Broken by the fourth', [-300, 90, -430], [0, -30, 0]),
         ] : []),
-        ...(parts.includes('sear') ? [...start(4), ...till('f.cruiser?.charge.phase === \'run\' && f.cruiser.charge.sat && f.cruiser.charge.t > 3', 'charge', 'The Crescent, on its way at it (BY=bloom)', [-420, 200, -160], [0, 0, -300]),
+        ...(parts.includes('sear') ? [...start(4), ...till('f.cruiser?.beam.phase === \'fire\' && f.cruiser.beam.sat && f.cruiser.beam.t > 1', 'beam', 'The Crescent, its beam on it (BY=bloom)', [-420, 200, -160], [0, 0, -300]),
           ...till('sat.seared > 0 && sat.seared < 57', 'seared', 'Seared: its lights and guns out', [260, 90, 330], [0, -20, 0]), ...till('sat.seared < 56', 'seared-seat', 'From your seat')] : []),
         ...(parts.includes('seat') ? [...start(4), ...till('s.time > 1.2', 'seat', 'From your seat, as you come out'), ...till("f.cruiser?.volley && s.time > 80", 'seat-aims', 'Their cruiser takes aim at it')] : []),
       ];
@@ -8476,9 +8487,9 @@ export const SCENARIOS = {
         ...see('8-shot-there', [-230, 40, -330], [0, 0, -110], 45),
         run("for (let i = 0; i < 60; i++) { away(); calm(); starwake.advance(0.05); } return 'ok';"),
         ...see('9-torn-seat', off(5, 70, 60), off(5, 4), 45),
-        run("c.charge.next = 1e9; if (!sim.wing.some((o) => o.alive)) { sim.callWing(); starwake.advance(0.1); } const w = sim.wing.find((o) => o.alive); if (!w) return 'FAIL: none of yours is up'; w.arrival = 0; w.flight.position.copy(new V(-140, 60, -220).applyQuaternion(c.flight.quaternion).add(c.flight.position)); w.dmg.hull = 0.01; w.dmg.shield = 0; sim.projectiles.spawn({ pos: w.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e6, owner: 'enemy', side: 'bloom', life: 0.2, radius: 4, source: c.id }); const done = go(() => c.lines.some((l) => l.state === 'haul' && l.t > 3), 30); c.charge.next = 0; return done || 'FAIL: it hauls nothing';"),
+        run("c.beam.next = 1e9; if (!sim.wing.some((o) => o.alive)) { sim.callWing(); starwake.advance(0.1); } const w = sim.wing.find((o) => o.alive); if (!w) return 'FAIL: none of yours is up'; w.arrival = 0; w.flight.position.copy(new V(-140, 60, -220).applyQuaternion(c.flight.quaternion).add(c.flight.position)); w.dmg.hull = 0.01; w.dmg.shield = 0; sim.projectiles.spawn({ pos: w.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e6, owner: 'enemy', side: 'bloom', life: 0.2, radius: 4, source: c.id }); const done = go(() => c.lines.some((l) => l.state === 'haul' && l.t > 3), 30); c.charge.next = 0; return done || 'FAIL: it hauls nothing';"),
         ...see('10-hauling', [-60, 330, -520], [-50, 20, -110], 45),
-        run("for (const k of fight.landings) if (k.ship.alive && k.phase === 'crosses') k.gone = 0; return go(() => { for (const k of fight.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.6 * k.long); return c.charge.phase === 'run' && c.charge.sat && c.charge.t > 1; }, 130) || 'FAIL: no charge at the satellite';"), ...see('11-at-the-satellite', [-190, 150, 330], [0, 20, -400], 55),
+        run("for (const k of fight.landings) if (k.ship.alive && k.phase === 'crosses') k.gone = 0; return go(() => { for (const k of fight.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.6 * k.long); return c.beam.phase === 'fire' && c.beam.sat && c.beam.t > 1; }, 130) || 'FAIL: no beam at the satellite';"), ...see('11-at-the-satellite', [-190, 150, 330], [0, 20, -400], 55),
         run("c.dmg.hull = 1; const p = c.vital[0]; sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6, source: sim.player.id }); for (let i = 0; i < 22; i++) { away(); calm(); starwake.advance(0.05); } return !c.alive || 'FAIL: it stands';"), ...see('12-breaking', [-330, 90, -380], [0, 0, -40]),
       ];
     },
