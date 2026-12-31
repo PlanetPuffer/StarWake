@@ -466,8 +466,8 @@ test('those held back come last of all, a wave of their own after its great ship
 test('fought above and below at once it is the same, the Radar tells of as many sides as pods sent ahead, and a navy\'s attack goes by no satellite', () => {
   for (const size of ['assault', 'siege']) for (let k = 1; k <= 40; k++) for (let level = 0; level <= 4; level++) {
     const base = level ? withSat(level) : BASES.full, card = attackCard({ seed: k, k: 9, curve: 9, by: 'bloom', last: 'raid' }), both = { seed: card.sectorSeed, sector: 9, size, base };
-    const waves = podsOf(both).waves.map((w) => w.length), last = lastOfAll(card.sectorSeed, level), more = Number(size === 'siege' && level === 4), usual = podsOf({ ...both, base: BASES.full }).waves.map((w) => w.length);
-    assert.deepEqual(waves, [usual[0] - last, ...usual.slice(1, -1), usual.at(-1) + more, ...(last ? [last] : [])], `${size}, level ${level}: a siege over one at IV sends one pod more`);
+    const waves = podsOf(both).waves.map((w) => w.length), last = lastOfAll(card.sectorSeed, level), more = 2 * Number(size === 'siege' && level === 4), usual = podsOf({ ...both, base: BASES.full }).waves.map((w) => w.length);
+    assert.deepEqual(waves, [usual[0] - last, ...usual.slice(1, -1), usual.at(-1) + more, ...(last ? [last] : [])], `${size}, level ${level}: a siege over one at IV sends two pods more`);
     assert.equal(beginBoth({ by: 'bloom', size, base }, both).pods.fromDark, beginBoth({ by: 'bloom', size, base: BASES.full }, both).pods.fromDark + more);
     for (const kind of ['space', 'both', 'ground']) assert.equal(knownOf({ ...base, lots: { ...base.lots } }, { ...card.fight, by: 'bloom', size, kind, drops: 18 }).drops, 18 + (kind === 'ground' ? 0 : more), `${kind}: the Radar counts it where it comes`);
     const from = ['a', 'b', 'c', 'd'], told = (by) => knownOf(base, { ...card.fight, by, size, kind: 'both', from }).from;

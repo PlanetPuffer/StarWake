@@ -89,7 +89,7 @@ export const SECOND_LAST = Object.freeze([0, 1 / 9, 2 / 9, 1 / 3]);
 /** How many it holds back in the attack fought from `seed`, over a satellite at `level` (0: none): one draw an attack, above, below and for the Radar station. */
 export const lastOfAll = (seed, level) => (level > 0 ? 1 + Number(createRng(seed).fork('held back').chance(SECOND_LAST[level - 1])) : 0);
 /** How many pods more it sends in its last usual wave, above or in both places, over a satellite of each level, by the size of its attack: a siege goes for no other so hard as one at IV. */
-export const MORE_AT_SAT = Object.freeze({ siege: Object.freeze([0, 0, 0, 1]) });
+export const MORE_AT_SAT = Object.freeze({ siege: Object.freeze([0, 0, 0, 2]) });
 /** …and over one at `level` (0: none). */
 export const podsMore = (size, level) => MORE_AT_SAT[size]?.[level - 1] ?? 0;
 function podWaves(size, held, more = 0) {
