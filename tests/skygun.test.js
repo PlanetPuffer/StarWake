@@ -68,7 +68,7 @@ function stood(seed, o = {}) {
       if (Math.abs(shell.vel.length() - (heavy ? SKYGUN.heavy : SKYGUN.burst).shot) > 0.01) bad('flies too fast');
     }
     if (last?.light === light ? Math.abs(now - last.at - 0.12) > DT : Math.abs(now - light.at - 0.8) > 1e-6) bad('not in its time');
-    const end = mouth.clone().addScaledVector(way, b.gun.far - 1), on = light.on, step = new Vector3(), near = sim.standing.concat(all(sim).filter((x) => x !== b).map((x) => x.ship)).filter((s) => s !== on && s.alive);
+    const end = mouth.clone().addScaledVector(way, b.gun.far - 1), on = light.on, step = new Vector3(), near = sim.standing.concat(all(sim).filter((x) => x !== b).map((x) => x.ship), sim.baseFight.guns.guns.map((x) => x.ship)).filter((s) => s !== on && s.alive);
     for (const s of near) if (shipHit(s, mouth, end, 0, 1) !== null) bad(`through ${s.stand?.id ?? s.role}`);
     for (let k = 2; k < b.gun.far - 1; k += 2) if (sim.terrain.surfaceAt(step.copy(mouth).addScaledVector(way, k).x, step.z) > step.y + 0.5) { bad('through a hill'); break; }
     const p = b.pack, points = p.lane.points, goal = p.section?.alive ? p.gap : points.at(-1);
@@ -196,6 +196,17 @@ test('its heavy shots harm what they are for, the guns on the wall among them', 
   }
   const n = Object.values(of).reduce((m, k) => m + k.n, 0), hits = Object.values(of).reduce((m, k) => m + k.hits, 0);
   assert.ok(n > 20 && hits > 0.8 * n, JSON.stringify(of));
+});
+test('it lays no heavy shot on a flak gun that another of the base\'s guns stands before, and harms it once that is gone', () => {
+  const s = stood(2, { base: BASES.full }), guns = s.sim.baseFight.guns.guns.map((x) => x.ship), away = (f) => f.position.copy(AWAY), at = () => s.shots.filter((x) => x.kind === 'flak');
+  for (const e of guns) if (e.role !== 'flak') e.hidden = true; // (it looks for none of them, but they stand)
+  s.fly(20, away);
+  assert.equal(at().length, 0, `${at().map((x) => s.harmed?.get(x))}`);
+  for (const e of guns) if (e.role === 'repairrig') e.alive = false;
+  s.fly(20, away);
+  assert.ok(at().length >= 4, `${at().length}`);
+  s.fly(3, away);
+  assert.ok(at().slice(0, 4).every((x) => s.harmed.get(x) > 0), `${at().map((x) => s.harmed.get(x))}`);
 });
 test('its numbers are the drawing\'s', () => {
   assert.equal(SKYGUARD.over + SKYGUN.axle, SKYGUARD.axle);

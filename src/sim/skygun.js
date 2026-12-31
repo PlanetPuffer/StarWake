@@ -1,6 +1,7 @@
 // The gun of the Bloom's sky guard (skyguard.js; the design of its attack on Cairn, section 6). It fires only while that stands: four shells at whoever flies in its reach and sight, which go off beside them; and with nobody there, one
 // heavy shot at a time at the base. A light gathers in its mouth first: it follows its mark till just before the first shot, and what turns once the light shows is not where that goes.
 import { Vector3 } from 'three';
+import { shipHit } from './boss.js';
 import { markFor, spend } from './bossquarry.js';
 import { hypot2 } from './hypot.js';
 import { veiled } from './smoke.js';
@@ -40,8 +41,12 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole 
   let own = null; // whose gun is looked after
   const ask = { seen: false, may: (f) => flown(f), held: false, squad: true };
 
-  /** Whether any of its own on the ground stands between `from` and `to`. */
-  function barred(from, to) {
+  /** Whether any on the ground but `e`, which it shoots at, stands between `from` and `to`: its own, or a gun or a vehicle of the base's (`clear` knows only of the ground and of what is built). */
+  function barred(from, to, e) {
+    for (let i = 0; i < marks.length; i++) {
+      const m = marks[i];
+      if ((m.kind === 'gun' || m.kind === 'car') && m.e !== e && m.e.alive && shipHit(m.e, from, to, SKYGUN.heavy.thick, 1) !== null) return true;
+    }
     _way.copy(to).sub(from);
     const long = _way.lengthSq();
     for (let i = 0; i < list.length; i++) {
@@ -60,7 +65,7 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole 
     const far = _mouth.length(), pitch = Math.asin(_mouth.y / far);
     if (far > REACH || far < SKYGUN.barrel + 1 || pitch > SKYGUN.high || pitch < SKYGUN.low) return false;
     _mouth.multiplyScalar(SKYGUN.barrel / far).add(_axle);
-    return !barred(_mouth, to) && clear(_mouth, to, e);
+    return !barred(_mouth, to, e) && clear(_mouth, to, e);
   }
   const flown = (f) => !(own.gun.lets === f && sim.time < own.gun.till) && sees(f.position, null);
   /** Whom of those that fly it is for (bossquarry.js): you, or one time in four another; `held`: its light is on. */
@@ -123,7 +128,7 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole 
     mouthOf(ship, _mouth);
     gunWay(ship, _want);
     _to.copy(_mouth).addScaledVector(_want, gun.far);
-    if (barred(_mouth, _to) || !clear(_mouth, _to, gun.on)) return;
+    if (barred(_mouth, _to, gun.on) || !clear(_mouth, _to, gun.on)) return;
     if (gun.heavy) arms.shell(ship, _mouth, _want, gun.st); else arms.flak(ship, _mouth, _want, gun.st);
     ship.skyguard.fired = sim.time;
   }
