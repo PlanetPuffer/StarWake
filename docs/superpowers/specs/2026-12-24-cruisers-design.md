@@ -516,6 +516,18 @@ As built now the charge is gone (31 Dec 2026): the ship stays where it is and fi
 - **What made room:** each spitter fires every 3.2 s (2.6 before). Its wave and every band stand as they were.
 - **The middle of the screen** says BREAK ASIDE only with it 2.4 s from you or less.
 
+**The beam against the charge** (`crescentfight`, average pilot, no wing, 480 fights a cell; the charge's in brackets; ± is one standard error):
+
+| Sector | Its beams' harm, a fight | All harm, a fight | Died, in 100 |
+|---|---|---|---|
+| 8 | 31.7 ± 2.0 (31.9 ± 2.4) | 339 (334) | 6.9 ± 1.2 (7.3 ± 1.2) |
+| 12 | 34.0 ± 1.6 (26.1 ± 2.0) | 375 (350) | 8.3 ± 1.3 (7.1 ± 1.2) |
+
+At sector 12 its beams do 30 in 100 more harm than the charge did, over both sectors 13. The first 160 fights at sector 12 had 12.5 dead in 100 against 5.0;
+the next 320 had 6.2 against 8.1: chance. Its brood, gunboats and frigates killed most of those pilots.
+
+**Your satellite**, left to a sieging Crescent that nobody hurts, sector 8, 24 fights a cell: level I breaks after 248 s (264), level II after 339 (351).
+
 **The wave flown with the charge, as first built** (`crescentfight`, 60 fights a cell; won in 100, Build 5's in brackets). The scripted pilots never dodged it:
 
 | Pilot | Sector 3, Compact | Hegemony | Sector 6, Compact | Hegemony | Sector 10, Compact | Hegemony |
