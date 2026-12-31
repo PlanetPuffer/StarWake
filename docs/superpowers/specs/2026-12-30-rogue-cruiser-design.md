@@ -1,6 +1,6 @@
 # The rogues' cruiser: the sheath
 
-**Status:** a design, built in part. Its look was picked by the owner on 30 December 2026 (H, `docs/mockups/rogue-cruiser/seen.jpg`): "Yes exactly as pictured". Its model is built (section 14), its flying is in the game (`src/sim/roguecruiserflight.js`; the clip is `npm run film -- rogue-cruiser <out> --sound --mb 12`), and so are its first weapons (section 16); all of it behind a debug key. Not built: the Hegemony's stolen guns, the charge, the last stage's combinations, how it comes, its strength, and leaving and coming back by section 8 (section 12). *(Owner)* marks the owner's words; *(Proposal)* is ours and open. Numbers of harm and hull are first guesses, to be measured.
+**Status:** a design, built in part. Its look was picked by the owner on 30 December 2026 (H, `docs/mockups/rogue-cruiser/seen.jpg`): "Yes exactly as pictured". Its model is built (section 14), its flying is in the game (`src/sim/roguecruiserflight.js`; the clip is `npm run film -- rogue-cruiser <out> --sound --mb 12`), and so are all its weapons (sections 16 and 17); all of it behind a debug key. Not built: how it comes, its strength, and leaving and coming back by section 8 (section 12). *(Owner)* marks the owner's words; *(Proposal)* is ours and open. Numbers of harm and hull are first guesses, to be measured.
 
 **In short.** The rogues have one big ship. Open, it glides round you like a satellite, prow on you, pushed by jets from its three fins, and fires what it stole from three navies. Shut, it is a red blade as fast as you. It joins fights that are not its own, runs when it is hurt, and comes back later with the scars you gave it.
 
@@ -37,7 +37,7 @@ Two states. You can tell them apart from far off.
 |---|---|---|
 | Speed | slides at 38 to 66 | 150, your boost; 122 badly hurt |
 | Where | about 430 from you; when it shuts is below | straight ahead, going by you: laid to pass with its middle 200 wide of yours, 400 with a fin gone (it is 57 to its side) |
-| Turning | nose 0.45 a second (rad), on you | 0.2 a second: hardly; up to 0.62 to give way |
+| Turning | nose 0.45 a second (rad), on you | 0.2 a second: hardly; up to 0.62 to give way, 0.95 in a charge |
 | Pushed by | one fin's jet 32 a second squared; engines at most 12, 45 with a fin gone | engines 95 a second squared |
 | For how long | at least 6 s; 11 to 18 s of its own accord while whole | at most 5.5 s, a charge 8 |
 | Guns | all | none but the charge |
@@ -47,11 +47,11 @@ Two states. You can tell them apart from far off.
 - **Never a ring.** It takes a new way every 3 to 6 s, up and down as well as across, and turns back before it is over or under you.
 - **What holds it round you** is its main engines, low: they point at you, as weight does for a satellite.
 - **It shuts** in 1.1 s, comes round to where it will go, waits a beat of 0.35 to 0.85 s till its nose is there, and launches. It opens in 2.2 s, never taking more than 4.6: the fins lean ahead and burn hard to brake, its prow swings on to you, and it glides again.
-- **When it shuts.** Not before it has glided 6 s. It owes a glide as long as it was about its run (1.1 s for each second it was not gliding). From 6 s, farther off than 900 it goes; once the time owed is glided, so it does past 720, or if you are within 235 (now, or in 2.3 s as you close), or if you are more than 70 degrees off its nose. Else after its own 11 to 18 s: less with fins gone, never under 6 or what it owes. Two things cut a glide short of 6 s: leaving, and a charge asked for while you are within 720, which launches at once (so whoever builds its attacks asks only when a glide has lasted).
+- **When it shuts.** Not before it has glided 6 s. It owes a glide as long as it was about its run (1.1 s for each second it was not gliding). From 6 s, farther off than 900 it goes; once the time owed is glided, so it does past 720, or if you are within 235 (now, or in 2.3 s as you close), or if you are more than 70 degrees off its nose. Else after its own 11 to 18 s: less with fins gone, never under 6 or what it owes. Two things cut a glide short of 6 s: leaving, and a charge asked for while you are within 720, which launches at once (its attacks ask only once a glide has lasted 6 s and what it owes). In the last stage, with nothing it can begin once it has glided 6 s, it owes no more: it charges, or else its glide is over.
 - **With fins gone** it has fewer ways to push. It lays its runs 400 wide, its engines stop it as it opens, its nose comes to you by 3.6 s, and it rolls the fins it has to where it needs them. With none left it turns aside from one it would soon meet and lets its engines push it by. Known and accepted: then one who flies straight at it is touched.
 - **The slugs are gone.** *(Ruling)* The fins threw glowing slugs in sheet 4. A fin that both pushes and shoots says two things with one light. The jets hurt nobody.
-- **The charge's line is fixed as it launches**, from where you are then and how you are going. It turns off it only to give way: to you as it reaches you, or to a great body.
-- **How near a charge passes,** its hull from you, at the least, over 100 seeds: 74 if you stay still, 82 if you fly straight, 79 if you weave, 56 if you come at it, 7 if you circle. Its beams pass one who flies straight at it by about 80: to be looked at when the charge gets its harm. On the boost you can still fly into it: an ordinary knock, as with any great ship.
+- **The charge's line is fixed as it launches**, to where you will be, going as you are, when what its beams meet at gets there. Its beams run along that line and it is never moved. The ship bears off it to give way: to you as it reaches you, or to a great body.
+- **How near a charge passes,** its hull from you, at the least, over 100 seeds: 87 if you stay still, 88 if you fly straight, 91 if you weave, 16 if you come at it, 67 if you circle. Its tests hold 60 still or straight and 35 weaving or coming at it, on 22 seeds: one who comes at it falls under that on a few of the 100. Its beams hit one who flies straight on 9 times in 10, and one who breaks aside as their line is seen once in 52. On the boost you can still fly into it: an ordinary knock, as with any great ship.
 - **It leaves** below 15% of the hull it has at that meeting (section 8): it shuts, flies off at 122, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
 - **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
 
@@ -68,12 +68,12 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 30 each |
 | 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | a small turn out of the row's plane | 8 a thorn |
 | 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | keep moving across it | 1 a blob, 20 a second |
-| 8 | Bloom: the charge | two peaks light as the skin shuts, 1.45 s | two beams meet 360 ahead of it; it comes behind them | break aside once; it hardly turns | 12 each 0.7 s in the beams |
+| 8 | Bloom: the charge | two peaks light as the skin shuts, 2.35 s | two beams meet 360 ahead of it; it comes behind them | break aside once; it hardly turns | 12 each 0.7 s in the beams |
 | 9 | All three navies at once | the warnings of 1, 4 and 6, begun within half a second | the lines hold the middle, the lanes shut one side, the thorns come flat | up or down, or the side with no lanes | as above |
-| 10 | Its own: the nose's lightning | the point parts into its prongs and sparks run between them, 0.6 s; a thin crackling thread feels its way to you, 1.4 s, then stays laid 0.7 s | the lightning runs down the thread | off the thread once it is laid | 14 as it connects, then a shock of 2 every half second for 3 s |
+| 10 | Its own: the nose's lightning | the point parts into its prongs and sparks run between them, 0.6 s; a thin crackling thread feels its way to you, 1.4 s, then stays laid 1.1 s, always | the lightning runs down the thread | off the thread once it is laid | 14 as it connects, then a shock of 2 every half second for 3 s |
 
-- **The charge is no ram.** It comes straight at you till 360 off, then bears off. What its beams meet at reaches you if you stay. Its hull must go by at least 60 wide of you, and does no more harm than any hull you fly into.
-- **The volley's four lanes come from two guns,** two lanes each, their shells by turns. A gun looks down one lane at a time: it swings from its first to its second between its own two shots, 0.34 s, and each lane is laid from where the muzzle will stand as it fires down it. Each lane is asked for by itself (`clear`), and one that is not clear is not laid. In the clip the barrels stay on you: PR 4 does it properly.
+- **The charge is no ram.** It comes straight at you till 360 off (sooner if you come at it), then bears off. Its beams burn from 0.9 s after it launches, and are over once its peaks cannot swing to their meeting point: more than 23 degrees off its nose. What its beams meet at reaches you if you stay. Its hull must go by at least 60 wide of you, and does no more harm than any hull you fly into.
+- **The volley's four lanes come from two guns,** two lanes each, their shells by turns. A gun looks down one lane at a time: it swings from its first to its second between its own two shots, 0.34 s, and each lane is laid from where the muzzle will stand as it fires down it. Each lane is asked for by itself (`clear`), and one that is not clear is not laid. The barrels swing so in the game.
 - **2 never makes missiles useless.** One missile every 3 s, whichever lamp takes it, and only one fired at it. Shoot both lamps off and it is over.
 - **The lightning** is the Storm Fort's: its colours (pale blue, white at the heart), its sound. The shock is plainly seen on your ship, small sparks over its hull, and heard, for as long as it bites. A second hit starts the three seconds again; two never add up. It is no wider than the gap between the prongs. The point is a part of its own: shot to pieces, the lightning is over.
 - **Three stages, by the hull it has left.** *(Owner)* Each goes over to the next at the end of the attack it is in.
@@ -85,6 +85,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | Under 40% | **only combined attacks**, never one alone | 2.5 to 3 s |
 
 - The spit (7) is no attack of its own to this count while it is one alone: in the first two stages it runs under the rest between two others, never under a warning.
+- **The last stage with nothing left to combine** uses whatever it has left, one at a time, every 2.5 s.
 - **The combined attacks.** The two or three of each have ways out that go together: one move answers them all.
 
 | | Together | How they lie | The one way out |
@@ -103,7 +104,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 - **What it begins it ends.** A gun whose mark goes where it cannot fire, past its swing or behind another part of the ship, stays as it last lay on the ship, and follows again when it can. Only the gun shot off, its mark dead or the fins shutting ends an attack as it follows; the lightning is broken off by distance too. A line that is laid ends if the ship turns so far that its own hull is in the way. Either half of two that is over leaves the other to go on. The thorns are thrown with a shorter lead where the full one is not clear.
 - **It begins nothing it cannot end:** none with less left of the glide than it takes. With two due and no two that can be begun it does one alone, but never in the last stage. A squadmate it has drawn and has nothing to begin at is let go for whoever it can reach.
 - **By sector.** Its first comes at sector 7 with 1, 2, 4, 6, 7, 8 and 10, so with A, B, C, E and F. The great shot and the rockets join from sector 9 (D and G), the three at once (H) from 11.
-- **Never more than two at once** but in H, and never two whose ways out shut each other. A run is a rest too: it fires nothing shut but the charge, and it charges one run in three. In the last stage every charge is C, the one time anything else comes as it runs: a thread it laid while still open.
+- **Never more than two at once** but in H, and never two whose ways out shut each other. A run is a rest too: it fires nothing shut but the charge, and it charges one run in three. In the last stage a charge comes with the lightning (C) while its point is on, the one time anything else comes as it runs: a thread it laid while still open.
 - **A gun off takes its attacks with it.** One lamp off: one line. Both Hegemony guns off: no 3, 4 or 5. Both Bloom guns off: no 6 or 7. The peaks are parts of their own: one off, one beam and no meeting point. H needs one gun of each navy; A, C and F need the point.
 - **What fits less well** *(Proposal)*. The great rockets come out of a stolen gun's two barrels here: nothing on the ship is a rocket rail, and one would be a seventh thing on the neck. They are no wider than the barrel, so they are smaller than the Hegemony's own. The thorns leave one gun and spread before they close, where the Crescent throws them from a whole horn: the row reads, though later than hers.
 
@@ -204,8 +205,8 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 1. **The model.** Built: section 14.
 2. **Its flying in the sim,** behind a debug key. Built: section 15.
 3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
-4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Also to settle there, both written here as built: a bolt that hits you is drawn ending at you, though its line goes on and can harm a ship behind; and the spit runs under the rest in the second stage as well as the first.
-5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
+4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Built: section 17.
+5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
 6. **Leaving and coming back,** by the rules of section 8. Built so far: it leaves at 15%, but measures its 2,600 from you and yours only.
 7. **Its page, its last sounds, its film.**
 
@@ -258,3 +259,17 @@ Rulings, beyond section 4:
 - **The acid is 20 drops a second of 1 harm.** A drop loses its glow from 120 units off your eye, and from 60 the whole drop shrinks and dims.
 - **The spit runs under the rest** in the second stage as well as the first.
 - **A bolt that hits you is drawn ending at you,** though its line goes on and can harm a ship behind.
+
+## 17. Built: the Hegemony's guns, the charge and the last stage
+
+The great shot, the volley and the great rockets (3, 4, 5), the charge (8) and the combined attacks A, C, D, E, G and H, drawn and heard. Still only by the test key (Tab+Space).
+
+What differs from the plan, and the rulings:
+
+- **The charge warns for 2.35 s,** not 1.45: the skin home, a beat, then its line seen before the beams burn.
+- **Its beams end** once it has borne off so far that its peaks cannot swing to their meeting point (23 degrees).
+- **The charge with the lightning brings both about 8 times in 10** (82 of 104). The lightning is left out where its thread cannot be laid beside you (15 of 104).
+- **The lightning's thread lies still 1.1 s, always,** not 0.7; with a charge it lies until the beams burn.
+- **With nothing left to combine,** the last stage uses what it has one at a time, every 2.5 s. With nothing it can begin after 6 s of a glide, it charges or ends the glide.
+- **"No shot crosses its own nose" is judged by what is drawn,** not by the sim's box for its hull. A line stops at the first ship on it and is not stopped by its own hull.
+- **In play it is to be made ready only while a sector loads** (section 7). Ordinary play does not bring it yet; the test key makes it ready a little each frame, then brings it.

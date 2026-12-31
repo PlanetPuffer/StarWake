@@ -37,7 +37,9 @@ const SHOT_AIM = new THREE.Color(0.55, 0.16, 1.0);
 const SHOT_GLOW = new THREE.Color(0.75, 0.2, 1.7);
 const SHOT_CORE = new THREE.Color(2.0, 1.4, 2.4);
 const VIOLET_SHOT = Object.freeze({ aim: SHOT_AIM, glow: SHOT_GLOW, core: SHOT_CORE, near: 0 });
-const SHOT_FOLLOW = 0.45; // how bright it follows, beside 1 as it holds
+/** How wide to each side a warning's line is seen at most, however near it passes your eye: a share of how far off that is. */
+export const SLIM = 0.0013;
+export const SHOT_FOLLOW = 0.45; // how bright it follows, beside 1 as it holds
 const SHOT_GLOW_SHARE = 0.75, SHOT_CORE_SHARE = 0.2; // of its half-width: how far out each is drawn
 const Z = new THREE.Vector3(0, 0, 1);
 // How far off your eye a wide beam is whole, in its half-widths. One that hits you runs past your eye, where its core
@@ -48,23 +50,38 @@ function patch(shader) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>
 attribute float aNear;
-attribute vec2 aEnd;
+attribute vec3 aEnd;
 varying float vNear;
 varying float vLeast;
-varying vec3 vEye;`)
+varying vec3 vEye;
+flat varying float vSlim;
+flat varying vec3 vOn;
+flat varying vec3 vWay;`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 transformed.xy *= mix(1.0, aEnd.x, position.z);`)
     .replace('#include <project_vertex>', `#include <project_vertex>
 vNear = aNear;
 vLeast = aEnd.y;
-vEye = mvPosition.xyz;`);
+vEye = mvPosition.xyz;
+vSlim = aEnd.z;
+mat4 toEye = modelViewMatrix * instanceMatrix;
+vOn = toEye[3].xyz;
+vWay = normalize(toEye[2].xyz);`);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
 varying float vNear;
 varying float vLeast;
-varying vec3 vEye;`)
+varying vec3 vEye;
+flat varying float vSlim;
+flat varying vec3 vOn;
+flat varying vec3 vWay;`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.a *= clamp(dot(vEye, vEye) / max(vNear * vNear, 1e-6), vLeast, 1.0);`);
+diffuseColor.a *= clamp(dot(vEye, vEye) / max(vNear * vNear, 1e-6), vLeast, 1.0);
+if (vSlim > 0.0) { // how far this ray passes from the line's middle, beside how far off that is
+  vec3 across = cross(normalize(vEye), vWay);
+  float square = max(dot(across, across), 1e-9);
+  diffuseColor.a *= 1.0 - smoothstep(0.5, 1.0, abs(dot(vOn, across)) * sqrt(square) / max(abs(dot(cross(vOn, vWay), across)) * vSlim, 1e-9));
+}`);
 }
 
 /** A pool of up to `max` lines: begin(), add() each line, end(). */
@@ -74,7 +91,7 @@ export function createLines(scene, max) {
   material.onBeforeCompile = patch;
   const whole = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage); // each line's `near`
   tube.setAttribute('aNear', whole);
-  const ends = new THREE.InstancedBufferAttribute(new Float32Array(2 * max), 2).setUsage(THREE.DynamicDrawUsage); // …and its `tip` and `least`
+  const ends = new THREE.InstancedBufferAttribute(new Float32Array(3 * max), 3).setUsage(THREE.DynamicDrawUsage); // …and its `tip`, `least` and `slim`
   tube.setAttribute('aEnd', ends);
   const mesh = new THREE.InstancedMesh(tube, material, max);
   mesh.name = 'lines';
@@ -85,9 +102,10 @@ export function createLines(scene, max) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), d = new THREE.Vector3();
   let n = 0;
   return {
+    mesh,
     begin() { n = 0; },
-    /** A line from `from` to `to`, `width` across, in `color` (additive, so brighter is stronger); within `near` of your eye it thins away, to no less than `least` of itself; `tip` times as wide at `to`. */
-    add(from, to, color, width, near = 0, tip = 1, least = 0) {
+    /** A line from `from` to `to`, `width` across, in `color` (additive, so brighter is stronger); within `near` of your eye it thins away, to no less than `least` of itself; `tip` times as wide at `to`; with a `slim`, never more than that to each side as your eye sees it (a share of how far off it is). */
+    add(from, to, color, width, near = 0, tip = 1, least = 0, slim = 0) {
       if (n >= max) return;
       d.copy(to).sub(from);
       const len = d.length();
@@ -96,8 +114,9 @@ export function createLines(scene, max) {
       mesh.setMatrixAt(n, m.compose(from, q, s.set(width, width, len)));
       mesh.setColorAt(n, color);
       whole.array[n] = near;
-      ends.array[2 * n] = tip;
-      ends.array[2 * n + 1] = least;
+      ends.array[3 * n] = tip;
+      ends.array[3 * n + 1] = least;
+      ends.array[3 * n + 2] = slim;
       n++;
     },
     end() {

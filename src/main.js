@@ -586,7 +586,7 @@ function route(ev, cleared, arrivals) {
     case 'arc': audio.arcLeap(heard(ev.from)); break;
     case 'ricochet': audio.ricochet(heard(ev.pos)); break;
     case 'hit':
-      if (ev.targetId === sim.player.id && ev.plate) audio.plateHit();
+      if (ev.targetId === sim.player.id && ev.plate) audio[ev.shot === 'rogueacid' ? 'dropOnPlate' : 'plateHit']();
       else if (ev.targetId === sim.player.id) audio[ev.shot === 'rogueacid' ? 'dropOnYou' : 'hitYou'](ev.shield); // drops come too fast for each to be heard
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
@@ -1046,6 +1046,7 @@ function frame(dt, alpha, interval = null) {
   hearGhost.listen(sim);
   hearWalker.listen(sim);
   hearDiver.listen(sim);
+  hearSheath.listen(sim);
   hearGate.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
@@ -1823,10 +1824,15 @@ function callCruiserAhead() {
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 
-/** Debug: the rogues' cruiser comes from behind you, unless a cruiser is here. */
+/** Debug: the rogues' cruiser comes from behind you, unless a cruiser is here: once it is made ready, a little a frame. */
 function callRogueCruiser() {
   if (!sim.player.alive) return;
-  if (sim.callRogueCruiser()) hud.debug("ROGUES' CRUISER INBOUND");
+  if (sim.terrain) return rogueCruiserComes();
+  const into = view;
+  view.whenReady('sheath', rogueCruiserComes, (more) => requestAnimationFrame(() => { if (view === into) more(); }));
+}
+function rogueCruiserComes() {
+  if (sim.callRogueCruiser(run.sector)) hud.debug("ROGUES' CRUISER INBOUND");
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 
