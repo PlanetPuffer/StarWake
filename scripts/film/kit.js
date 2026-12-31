@@ -65,10 +65,10 @@ export function walker(biome, { id = 'siege', ...changes } = {}) {
   }
   if (!there()) throw new Error(`no ${id}`);
 }
-/** The attack on your base, on the ground at Cairn or (`kind`) in 'space' over it, by the other navy or `by`; `how` it stands, one of render/base/showing.js BASE_STATES, `posts` the outposts it goes for, in turn. */
-export function attackBase({ n = 12, seed = 4242, by = null, how = 'fight', size = 'assault', posts = null, kind = 'ground' } = {}) {
+/** The attack on your base, on the ground at Cairn or (`kind`) in 'space' over it, by the other navy or `by`; `how` it stands, one of render/base/showing.js BASE_STATES, `posts` the outposts it goes for, in turn; `skyguards`: the Bloom's come with it. */
+export function attackBase({ n = 12, seed = 4242, by = null, how = 'fight', size = 'assault', posts = null, kind = 'ground', skyguards = false } = {}) {
   sector(n, { sectorSeed: seed });
-  if (!sw.attackBase(how, by, size, posts, kind)) throw new Error('no attack on the base');
+  if (!sw.attackBase(how, by, size, posts, kind, skyguards)) throw new Error('no attack on the base');
   taken();
 }
 /** Cairn at peace as you take off: your base in `state` (render/base/showing.js), your ship in the air over it. Keep it under 500 high, or it is in the cloud. */
