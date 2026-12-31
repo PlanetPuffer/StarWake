@@ -6,7 +6,8 @@ import { createRng } from '../core/rng.js';
 import { CRESCENT_PLAN } from '../gen/crescentplan.js';
 import { WAYS } from '../gen/baseplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
-import { podsFor, shuffled } from './baseattack.js';
+import { SQUAD, podsFor, shuffled } from './baseattack.js';
+import { BULWARK_COMES, bearerOf, outOf } from './bulwark.js';
 import { BELLS_MOST, POD_TIME } from './podtime.js';
 import { LADEN } from './crescent.js';
 import { CHARGE } from './crescentcharge.js';
@@ -22,7 +23,28 @@ export const podWavesAt = (size) => ({ first: 0, lasts: size === 'siege' ? 68 : 
  * `takes` s, a hurt one sooner. So who comes back in time finds what is left of both, its soldiers outside a wall that stands. `most`: what a whole pack would take in all, were none of it shot, with a whole wave of them (`together`) down; the less, the fewer they are.
  */
 export const PODS_ALONE = Object.freeze({ marches: 30, takes: 60, together: 4, most: Object.freeze({ assault: 0.46, siege: 0.28 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
-export const podsAlone = ({ pods }) => ({ ...PODS_ALONE, lands: POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + POD_TIME.out * pods.each });
+export function podsAlone(both) {
+  const { bulwarks, waves } = podsOf(both), { each } = both.pods, share = SQUAD / each, one = (v) => v.bulwark, leads = (d) => d.at === 'down' && d.bears && (!d.squad || d.squad.some(one));
+  return {
+    ...PODS_ALONE, lands: POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + POD_TIME.out * each,
+    /** Pod `d` has opened: whether a bulwark came out of it, and for how many of its soldiers, as basepods.js has it. */
+    opened(d) { d.bears = bulwarks && d.i === bearerOf(bearerDraw(both, d.w), waves[d.w]?.length) && both.drops.filter(leads).length < BULWARK_COMES.most ? bulwarks : 0; },
+    /** All that came out of `d`, as the record has a squad. */
+    squad: (d) => outOf(each, d.bears).map((v) => ({ ...v, hull: 1, at: null, stands: null, counts: v.counts * share })),
+    /** `n` soldiers of `d`'s are shot, the last out first; a bulwark is as much work as those it came for, and what is left of it does as much less. */
+    shot(d, n) {
+      const squad = d.squad.map((v) => ({ ...v }));
+      for (; n > 0 && squad.length > 0; n--) {
+        const v = squad.at(-1);
+        v.counts -= share;
+        if (v.counts < share / 2) squad.pop(); else v.hull = Math.min(v.hull, v.counts / share / d.bears);
+      }
+      d.squad = squad;
+    },
+  };
+}
+/** The stream which pod of wave `w` bears a bulwark is drawn on, above and below. */
+export const bearerDraw = ({ seed }, w) => createRng(seed).fork(`pod bulwark ${w}`);
 
 const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
 const PEAKS = CRESCENT_PLAN.parts.filter(({ kind }) => kind === 'peak').map(({ name }) => name);
@@ -76,7 +98,7 @@ export const wayOf = (d) => (d.dark ? POD_WAY.dark : POD_WAY.seat);
 export const stillOff = (d) => (1 - d.gone) * wayOf(d);
 
 /** Its soldiers on the ground or on their way to it, those of the pods `here` aside. */
-export const soldiersOf = ({ pods, drops }) => drops.reduce((n, d) => n + (d.at === 'crosses' || d.at === 'lands' ? pods.each : d.at === 'down' ? d.squad?.length ?? pods.each : 0), 0);
+export const soldiersOf = ({ pods, drops }) => drops.reduce((n, d) => n + (d.at === 'crosses' || d.at === 'lands' ? pods.each : d.at === 'down' ? (d.squad ? Math.round((d.squad.reduce((m, v) => m + v.counts, 0) * pods.each) / SQUAD) : pods.each) : 0), 0);
 /** Whether another pod may set out, with so many soldiers of those `here`: no more are on the ground at once than a frame has room for. */
 export const roomBelow = (both, here) => soldiersOf(both) + here + both.pods.each <= BELLS_MOST;
 /** Those that wait in the dark set out, while there is room. */

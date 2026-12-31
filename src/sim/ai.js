@@ -596,6 +596,7 @@ export const ROLE_STATS = {
   eggsac: HIVE_STATS,
   shellpod: { class: 'creature', moored: true, hull: 240, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // the Bloom's, that falls on your base and opens there, held as basepods.js has it…
   bell: { class: 'creature', moored: true, hull: 60, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // …and a soldier out of one, which packs.js moves and fires for
+  bulwark: { class: 'creature', moored: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // …and what goes ahead of a pack of them, in the place of four (bulwark.js)
   marker: { class: 'structure', moored: true, blast: 0.5, hull: MARKER_HULL, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // what a cruiser over your base lets down over its mark, held as that has it (cruiserabove.js); wide but light, it goes up as one of half its size (`blast`)
   // The hostile satellites stand outside the waves, `moored`: held where they stand in space, never counted toward
   // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
@@ -2990,7 +2991,7 @@ const BEHAVIOURS = {
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
   rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),
-  shellpod: () => HOLD, bell: () => HOLD, vehicle: () => HOLD, truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
+  shellpod: () => HOLD, bell: () => HOLD, bulwark: () => HOLD, vehicle: () => HOLD, truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
     ship.ai.flash = Math.max(0, ship.ai.flash - dt);
     return HOLD;
