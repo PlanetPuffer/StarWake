@@ -56,7 +56,7 @@ const SHAPES = {
   beamlet: [1.3, 1.3, 70],  // a carbine tick a mirror plate turned back: a thin line, as long as a step of its flight
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
   spray: [1.2, 1.2, 3],      // the acid sprayer's: fat little droplets, a stream of them
-  blob: [2.4, 2.4, 4],       // the rogues' cruiser's spit: seen from far off, so no drop is too thin to draw; no wider than its barrel
+  blob: [2.2, 2.2, 8],       // the rogues' cruiser's spit: long drops, seen from far off, so none is too thin to draw; no wider than its barrel
   needle: [0.5, 0.5, 8],     // the Needle gun's: thin bright darts
   turret: [2, 2, 6],         // the Ironclad's turrets': one fat charge at a time
   acidbolt: [0.9, 0.9, 6],   // a stolen Repeater's: small and quick
@@ -89,6 +89,8 @@ const look = (scale, color) => Object.freeze({
   glow: color.clone().multiplyScalar(0.4),
   core: color.clone().multiplyScalar(0.33).lerp(WHITE.clone().multiplyScalar(1.8), 0.45),
 });
+/** The rogues' cruiser's spit: a faint glow, so the drops of its stream do not melt into one another. */
+const DROP = Object.freeze({ ...look(SHAPES.blob, SPRAY), glow: SPRAY.clone().multiplyScalar(0.2) });
 /** A row's thorn (sim/roguecruiserguns.js ROW): they fly near one another, so its core only just passes the bloom's threshold, and it `slides` out of its barrel, never behind it, dim till the row has parted. */
 const ROW_THORN = Object.freeze({ scale: SHAPES.rowthorn, color: THORN, glow: new THREE.Color(0x86e010).multiplyScalar(0.45), core: new THREE.Color(0.75, 1.05, 0.4), slides: true });
 const APART = 45; // how far on such a row has parted, and each is as bright as it gets
@@ -112,7 +114,7 @@ const LOOKS = {
   rowthorn: { player: ROW_THORN, enemy: ROW_THORN, wing: ROW_THORN },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
-  spray: { player: look(SHAPES.spray, SPRAY), enemy: look(SHAPES.blob, SPRAY), wing: look(SHAPES.spray, SPRAY) },
+  spray: { player: look(SHAPES.spray, SPRAY), enemy: DROP, wing: look(SHAPES.spray, SPRAY) },
   acidbolt: { player: look(SHAPES.acidbolt, SPRAY), enemy: look(SHAPES.acidbolt, ENEMY_BOLT), wing: look(SHAPES.acidbolt, WING_BOLT) }, // a Grafter's stolen guns' (sim/rack.js), its own acid
   acidslug: { player: look(SHAPES.acidslug, SPRAY), enemy: look(SHAPES.acidslug, ENEMY_BOLT), wing: look(SHAPES.acidslug, WING_BOLT) },
   needle: { player: look(SHAPES.needle, NEEDLE), enemy: look(SHAPES.needle, ENEMY_BOLT), wing: look(SHAPES.needle, WING_BOLT) }, // a kit's in its side's colour
