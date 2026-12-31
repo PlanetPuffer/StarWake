@@ -980,7 +980,7 @@ export function messageFor(ev, sim) {
       return text === null ? null : { news: news(ev.type === 'wakeStop' ? 'good' : 'bad', text) };
     }
     case 'crescentTurns': return ev.sat ? { news: news('bad', 'THE CRESCENT IS TURNING ON THE SATELLITE · BREAK ITS HORN TIPS', { key: 'cairn cruiser' }) } : ev.mate ? onMate(ev, sim, 'THE CRESCENT') : ev.first ? { news: news('bad', 'THE CRESCENT IS TURNING ON YOU · GET OFF ITS LINE') } : null;
-    case 'crescentSpent': return ev.first ? { news: news('good', 'ITS CHARGE IS SPENT · ITS FLANKS ARE OPEN') } : null;
+    case 'crescentSpent': return ev.first ? { news: news('good', 'ITS BEAM IS SPENT · ITS FLANKS ARE OPEN') } : null;
     case 'broodStirs': return ev.first && !sim.baseFight ? { news: news('bad', 'NO WRECKS LEFT TO HAUL · THE CRESCENT BREEDS ITS OWN') } : null;
     case 'crescentLeaves': return { news: news('plain', 'THE CRESCENT IS OUT OF PODS · IT LEAVES', { key: 'cairn cruiser' }) };
     case 'crescentIn': if (ev.again) return null; // (it was there before you came: podsboth.js)

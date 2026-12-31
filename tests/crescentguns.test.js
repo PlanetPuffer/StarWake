@@ -17,13 +17,13 @@ import { squadronSim } from './handskit.js';
 import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
-/** The Crescent alone, with nothing on its lines, neither charging nor bearing any; `quiet`: its spitters hold their fire; `wing`: so many squadmates of yours. */
+/** The Crescent alone, with nothing on its lines, neither about its beam nor bearing any; `quiet`: its spitters hold their fire; `wing`: so many squadmates of yours. */
 function alone({ seed = 3, quiet = false, wing = 0 } = {}) {
   const sim = openSpace(wing ? squadronSim({ wing, seed }) : arena({}, {}, seed)), c = sim.callCrescent(new Vector3(0, 0, -1));
   for (let i = 0; i < (CAPITAL_ARRIVAL + 0.1) / DT; i++) sim.step(DT, controls(sim));
   for (const l of c.lines) if (l.wreck) l.wreck.husk.alive = false;
   if (quiet) for (const s of spits(c)) s.stun = 1e9;
-  c.charge.next = c.pack.next = Infinity; // crescentcharge.test.js has those
+  c.beam.next = c.pack.next = Infinity; // crescentbeam.test.js has those
   sim.invincible = false;
   sim.drainEvents();
   return { sim, c };
