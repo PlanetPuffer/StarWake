@@ -1972,7 +1972,7 @@ export function createSim({
     /** Debug: navy's cruiser `design` jumps in likewise (see callCruiser). */
     callCruiser: (design, from) => callCruiser(design, from),
     /** Debug: the rogues' cruiser comes to you from out of your sight (see roguecruiser.js), or null. */
-    callRogueCruiser: (sector) => (terrain || !player.alive ? null : rogueCruisers.stand({ sector, palette: pickSidePalette(createRng(seed).fork('rogue cruiser paint'), 'rogue', 'gunboat') })),
+    callRogueCruiser,
     /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, anywhere in space and whenever, past WAKE_CAP. */
     wakeWreck(ship) {
       forced = true;
@@ -5203,6 +5203,11 @@ export function createSim({
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     foes: (each) => forRogue(each), shock: (who, harm, c) => hurt(who, harm * damageScale(c), null, null, null, null, c.id),
   });
+
+  /** The rogues' cruiser comes, with what it has in sector `sector`; `more`: how (`from`, where its raid jumps in) and with how much of its `hull` (roguecruiser.js stand). */
+  function callRogueCruiser(sector, more = {}) {
+    return terrain || !player.alive ? null : rogueCruisers.stand({ sector, palette: pickSidePalette(createRng(seed).fork('rogue cruiser paint'), 'rogue', 'gunboat'), ...more });
+  }
 
   /** `e`, borne or woken by the Crescent: over your base it is one of the attack's raiders, and fires as they do (baseraiders.js). */
   function ofLaden(e) {
@@ -12241,6 +12246,7 @@ export function createSim({
     if (next.raid && group.length > 0 && !raided) {
       raided = true;
       emit({ type: 'rogueRaid' });
+      if (next.sheath === 'raid') callRogueCruiser(sector.number, { from: group[0].flight.position });
     }
     if (next.watch && group.length > 0 && !sim.said.includes('watch')) {
       sim.said.push('watch');

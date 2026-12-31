@@ -12,7 +12,7 @@ import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.
 import { hullOf, refitHull, toLocal } from './boss.js';
 import { harmShare, harmer, markFor, spend } from './bossquarry.js';
 import { createBreach } from './breach.js';
-import { CAPITAL_GRIND } from './capital.js';
+import { CAPITAL_ARRIVAL, CAPITAL_GRIND } from './capital.js';
 import { breakUp, comeApart, makeCruiser } from './cruiser.js';
 import { createDamageable, loseHull } from './damage.js';
 import { forwardOf } from './flight.js';
@@ -106,10 +106,10 @@ export function createRogueCruisers(world) {
     if (sim.station?.alive) hulk(sim.station);
   }
 
-  /** Where it comes from: behind the way you look, as far round from that as it must for a clear way to you. */
-  function wayFrom(p) {
+  /** Where it comes from: the way of `by` (where a raid jumps in), or behind the way you look, as far round from that as it must for a clear way to you. */
+  function wayFrom(p, by) {
     let best = 0, room = -Infinity;
-    const from = (turn) => forwardOf(p.quaternion, _at).negate().applyAxisAngle(Y, turn).multiplyScalar(COMES).add(p.position);
+    const from = (turn) => (by ? _at.subVectors(by, p.position).normalize() : forwardOf(p.quaternion, _at).negate()).applyAxisAngle(Y, turn).multiplyScalar(COMES).add(p.position);
     for (const turn of WAYS) {
       let least = Infinity;
       for (let k = 0; k <= 8; k++) {
@@ -122,13 +122,13 @@ export function createRogueCruisers(world) {
     return from(best);
   }
 
-  /** It comes, shut, at a run, out of your sight, with the weapons it has in sector `sector`. Null with a cruiser or a battle here. */
-  function stand({ palette, sector }) {
+  /** It comes, shut, at a run, with the weapons it has in sector `sector`: out of your sight, or jumping in with a raid that does at `from`; `hull` times its own hull. Null with a cruiser or a battle here. */
+  function stand({ palette, sector, from = null, hull = 1 }) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
     const gone = new Set(), c = makeCruiser(world, SHEATH, {
-      side: SHEATH.side, palette, arrival: 0, flagship: null, battle: false, leads: true, rogue: true, wave: null, gone,
+      side: SHEATH.side, palette, arrival: from ? CAPITAL_ARRIVAL : 0, flagship: null, battle: false, leads: true, rogue: true, wave: null, gone,
       ai: {}, harm: new Map(), mark: null, onYou: sim.time, looks: 0, unseen: 0, left: false, fly: null, // `mark`: whom it goes for, null for you where you were last seen; `onYou`: when that was you last; `looks`: s till it looks for one again
-      dmg: createDamageable({ hull: HULL * sim.difficulty.hull }),
+      dmg: createDamageable({ hull: HULL * hull * sim.difficulty.hull }),
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: SHEATH.design, class: ROLE_STATS.sheath.class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
@@ -137,7 +137,7 @@ export function createRogueCruisers(world) {
     });
     const { player } = sim, f = c.flight;
     look(c);
-    f.position.copy(wayFrom(player.flight));
+    f.position.copy(wayFrom(player.flight, from));
     f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, player.flight.position, Y));
     forwardOf(f.quaternion, f.velocity).multiplyScalar(FLIGHT.run);
     c.fly = createFlight({ rng: rng.fork('flight'), body: f, open: false, comes: true });
@@ -146,6 +146,7 @@ export function createRogueCruisers(world) {
       const role = PART_ROLES[p.kind], part = world.addPart(c, planShip(createRng(rng.int(0, 0xffffffff)), role), { kind: role }, { paid: true }); // what they pay is still to come (the design, §9)
       part.hull = hullOf({ solids: [{ ...boxOf(p), center: [0, 0, 0], turn: null }] });
       part.idle = true;
+      part.arrival = c.arrival;
       part.mending = false;
       part.dmg.hull = part.dmg.hullMax = p.share * c.dmg.hullMax;
       part.of = p.name; // which of its plan's it is, for its view
@@ -292,6 +293,7 @@ export function createRogueCruisers(world) {
       const c = its();
       guns.stepShocks(dt); // (it bites on, whatever becomes of it)
       if (c?.alive && c.left) warpsOut(c);
+      else if (c?.arrival > 0) c.arrival = Math.max(0, c.arrival - dt); // (its parts': the world's stepArrivals)
       else if (c?.alive) go(c, dt);
       else if (c) drift(c, dt);
     },

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ROGUE_SPACE } from '../src/gen/scene.js';
 import { SHEATH_FROM, SHEATH_ODDS, SHEATH_OPEN_ODDS, WAVE_WEIGHT, SHEATH_RAID, planWaves } from '../src/sim/run.js';
+import { arriving } from '../src/sim/hyperspace.js';
+import { DT, controls } from './simkit.js';
 import { ROGUE_HELD } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
 
@@ -65,4 +67,24 @@ test('the sector says how it comes, the same at every asking; none on a planet, 
     assert.equal(sectorAt(seed, { territory: ROGUE_HELD }).rogueCruiserDue, null);
     assert.equal(sectorAt(seed, {}, { environment: ROGUE_SPACE }).rogueCruiserDue, null);
   }
+});
+
+test('with the raid it jumps in where they do, shut, far off, nothing touching it till it is here, and is then at a run', () => {
+  const sim = sectorAt(due('raid'));
+  Object.assign(sim.player.dmg, { hull: 1e9, hullMax: 1e9 });
+  let c = null, from = null;
+  for (let i = 0; i < 60 * 240 && !c; i++) {
+    sim.step(DT, controls(sim));
+    if (sim.drainEvents().some((e) => e.type === 'rogueRaid')) from = sim.enemies.find((e) => e.raid);
+    if (!sim.waveCruiser) sim.killAllEnemies();
+    c = sim.waveCruiser;
+  }
+  assert.ok(c?.rogue && from, 'it comes with them');
+  assert.ok(arriving(c) && c.parts.every(arriving));
+  assert.equal(c.fly.act, 0);
+  const way = (p) => p.clone().sub(sim.player.flight.position);
+  assert.ok(way(c.flight.position).length() > 2000);
+  assert.ok(way(c.flight.position).angleTo(way(from.flight.position)) < 1.2, 'from the way of the raid');
+  for (let i = 0; i < 60 * 3; i++) sim.step(DT, controls(sim));
+  assert.ok(!arriving(c) && !c.parts.some(arriving) && c.flight.velocity.length() > 100);
 });
