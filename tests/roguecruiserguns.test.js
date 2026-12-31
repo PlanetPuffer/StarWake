@@ -777,6 +777,21 @@ test('a rocket is shot down by twenty of your fire and no less, and one that is 
   });
   assert.equal(drawn.left, 0, 'flares');
 });
+test('a salvo is over when its rockets are, not when its guns or its glide are: both guns shot off as they fly, or it shut, it warns of nothing with them still after you', () => {
+  for (const [how, does] of [['guns', (sim, c) => STEEL.forEach((name) => { const p = c.parts.find((q) => q.of === name); p.dmg.hull = 0; p.alive = false; c.gone.add(name); })], ['shuts', (sim, c) => { c.fly.owes = 0; c.fly.stay = 0; }]]) {
+    let done = null, seen = 0, late = 0, over = 0;
+    fight({ ...ROCKETEER, seed: 51, s: 60, hurt: true, each({ sim, c, evs, t }) {
+      mends(sim);
+      if (over) return;
+      if (done === null && evs.some((e) => e.what === 'rockets')) { done = t; does(sim, c); }
+      if (done === null) return;
+      let after = 0;
+      sim.ordnance.forEachActive((o) => { if (o.source === c.id && o.target) after++; });
+      if (after) { seen++; assert.ok(c.arms.now.some((a) => a.name === 'rockets'), `${how}: ${(t - done).toFixed(2)} s on, ${after} still fly`); } else if (!c.arms.now.length) over = t - done; else if (++late > 1) assert.fail(`${how}: over with none left`);
+    } });
+    assert.ok(seen > 60 && over, `${how}: ${seen} ${over}`);
+  }
+});
 test('a salvo at one of your wing goes after that one, with the harm of its row', () => {
   let mates = 0;
   for (const seed of [1, 2, 3]) fight({ ...ROCKETEER, seed, wing: 3, s: 90, each({ sim, c, evs }) {

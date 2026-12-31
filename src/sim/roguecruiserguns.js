@@ -70,7 +70,7 @@ const glides = ({ fly }) => fly.state === 'glide' && fly.act >= 1 && !fly.leavin
 /**
  * Its attacks. `when(c)`: whether it flies as that needs. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken, alone, lies)`:
  * whether it may be begun at them, `alone` or with another, the lightning as a THREAD if it `lies`, with a gun not in `taken`, which its own is then put in. `loose`: it goes for whoever is nearest, at no mark. `shares`: the guns it takes one of, and so does another it may go with. `begin(c, a)`, then `step(c, a, dt)`, false once it is over: a lost gun, a dead mark
- * or the fins shutting ends it, never a mark its gun cannot follow (see io.aims). `shuts`: which others would
+ * or the fins shutting ends it, but not what already flies (`shots`: it is over once none of those is after anybody), and never a mark its gun cannot follow (see io.aims). `shuts`: which others would
  * shut its way out, and so never go with it. `from`: the first sector it is fought with in (any, without).
  */
 export function attacks(io) {
@@ -134,7 +134,7 @@ export function attacks(io) {
       at: (c, mark, taken) => io.free(c, STEELS, taken, (i) => io.parts(c, i, mark)) >= 0,
       begin(c, a) { a.gun = io.free(c, STEELS, [], (i) => io.parts(c, i, a.mark)); },
       step(c, a, dt) {
-        if (a.struck) return a.shots.some((s) => s.shot.active && s.shot.serial === s.serial && s.shot.target !== null); // (over once neither is after anybody)
+        if (a.shots) return io.hunts(a);
         if (c.gone.has(GUNS[a.gun].name) || !a.mark.alive) return false;
         a.t += dt;
         c.arms.guns[a.gun].lit = Math.min(1, a.t / ROCKETS.light);
@@ -259,6 +259,8 @@ export function createRogueGuns(world) {
     },
     /** Whether gun `i` may begin its rockets at `mark`: within reach, and both clear. */
     parts: (c, i, mark) => mark.flight.position.distanceTo(c.flight.position) < ROCKETS.reach && io.clear(c, i, mark.flight.position) && io.outs(c, i, mark.flight.position) === 2,
+    /** Whether any rocket of attack `a` still flies after somebody. */
+    hunts(a) { for (let i = 0; i < a.shots.length; i++) { const { shot, serial } = a.shots[i]; if (shot.active && shot.serial === serial && shot.target !== null) return true; } return false; },
     /** The rockets of attack `a`, each from its own barrel, if its way is clear. */
     looses(c, a) {
       const { to } = c.arms.guns[a.gun], { mark } = a;
@@ -593,7 +595,7 @@ export function createRogueGuns(world) {
     if (again >= 0 && from.length > 1) from.splice(again, 1);
     return rng.pick(from);
   }
-  const attack = (name, mark, wait, lies = false) => ({ name, mark, wait, lies, strays: false, begun: false, struck: false, lines: [], gun: -1, t: 0 });
+  const attack = (name, mark, wait, lies = false) => ({ name, mark, wait, lies, strays: false, begun: false, struck: false, lines: [], shots: null, gun: -1, t: 0 });
   function begin(c, o, mark) {
     const { arms } = c;
     arms.last = o.key;
@@ -622,7 +624,7 @@ export function createRogueGuns(world) {
       const mate = under ? null : mateOf(c, 'great');
       emit({ type: 'sheath', what: 'warns', attack: a.name, id: c.id, ...(mate && { mate: mate.id }), ...(under && { under }), pos: c.flight.position.clone(), time: row.tell + (a.lies ? THREAD.hold - BOLT.hold : 0) });
     }
-    return row.can(c) && (able || a.lines.length > 0) && row.step(c, a, dt);
+    return (a.shots || (row.can(c) && (able || a.lines.length > 0))) && row.step(c, a, dt); // (rockets once out need neither their gun nor the glide)
   }
   /** Its attack is over: how long it rests, by what is left of it now. */
   function over(c) {
