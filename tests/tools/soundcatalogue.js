@@ -396,7 +396,7 @@ export function catalogue() {
     entry('Warnings', 'A rogue cruiser’s acid gun', 'Its stolen gun fills and spits', 2.8, [[0, 'rogueSpit', 0.6], [0.6, 'rogueSpits', 1.8]]),
     twice('Hits', 'A rogue cruiser’s shock', 'Its lightning is in your hull, biting', 'rogueShock'),
     twice('Enemy fire', 'A rogue cruiser’s lamp burning a missile', 'One of its lamps burns your missile', 'rogueBurn'),
-    entry('Warnings', 'The Crescent’s charge', 'It swings its bow on you, winds up, and comes behind two beams; then it lies spent', 11, [[0, 'crescentTurns'], [3, 'crescentWinds'], [4.8, 'crescentCharges'], [8.4, 'crescentSpent']]),
+    entry('Warnings', 'The Crescent’s beam', 'It swings its bow on you, winds up, and fires one beam from where it stands; then it lies spent', 10, [[0, 'crescentTurns'], [3, 'crescentWinds'], [4.8, 'crescentFires'], [7.4, 'crescentSpent']]),
     entry('Warnings', 'The Crescent’s own brood', 'With no wreck to haul, three skimmers come out of its stern', 3.6, [[0, 'broodStirs'], [1.6, 'broodOut'], [2.15, 'broodOut'], [2.7, 'broodOut']]),
     entry('Warnings', 'The Bloom’s bulwark throws its flares', 'A missile comes at it: its lids lift and six flares go up', 1.7, [[0, 'bulwarkFlares']]),
     entry('Warnings', 'The Bloom’s bulwark sends its missiles', 'At your base: four small ones go up one after another, then land', 4.6, [[0, 'bulwarkMissile'], [0.5, 'bulwarkMissile'], [1, 'bulwarkMissile'], [1.5, 'bulwarkMissile'], [3, 'bulwarkHit'], [3.5, 'bulwarkHit'], [4, 'bulwarkHit']]),

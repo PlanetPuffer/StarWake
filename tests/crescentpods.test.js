@@ -1,5 +1,5 @@
 // The Bloom's assault and siege on your base fought in space (src/sim/basespace.js, spacepods.js): the Crescent with eight pods in its seats, how it lets them go, what
-// shooting one there does, what a pod that gets down costs you, its charge at your satellite, and whom it hauls.
+// shooting one there does, what a pod that gets down costs you, its beam at your satellite, and whom it hauls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -109,7 +109,7 @@ test('a pod shot in its seat is lost with all in it, its seat stays empty, and t
   assert.equal(f.landings.filter((o) => o.seat !== undefined && o.phase === 'past').length, 7);
 });
 
-test('with three tenths of its hull shot off it by you it lets the rest go one every 3 s, breath or not, and charges at nobody till they are gone', () => {
+test('with three tenths of its hull shot off it by you it lets the rest go one every 3 s, breath or not, and fires at nobody till they are gone', () => {
   let most = 0;
   for (const seed of [2, 3, 4, 5, 6]) {
     const sim = attack({ seed }), went = [];
@@ -151,7 +151,7 @@ test('what hurries its pods is your own harm and your wing\'s, on its hull, a po
   assert.ok(by('player', sim.player.id, c.vital[1], 1e6)[0] > yours + 0.24 * c.dmg.hullMax);
 });
 
-test('a charge that has brought it in costs it the way back: it lets none go till it is on its way round again, so that none has a shorter way for it', () => {
+test('a beam that has turned it off its round costs it the way back: it lets none go till it is on its way round again, so that none has a shorter way for it', () => {
   const sim = attack({ seed: 1, base: { ...BASES.full, sat: { level: 4 } } }), off = [];
   let charged = false;
   go(sim, (f) => f.over || (here(f) && seated(f).length === 0), { most: 260, each(f) {
@@ -216,7 +216,7 @@ test('left in the middle the base meets what is not settled, and the tower goes 
 
 /** A tip of its horns shot off. */
 const untip = (sim, p) => { p.dmg.hull = 0.01; sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6, source: sim.player.id }); };
-/** The satellite of `level` left to the ship for `most` s, nothing coming down: when it was struck, whether it broke, and the charges at it and at others. */
+/** The satellite of `level` left to the ship for `most` s, nothing coming down: when it was struck, whether it broke, and the beams at it and at others. */
 function sieged(level, { most = 620, peaks = true, bait = false } = {}) {
   const sim = attack({ seed: 4, base: { ...usualAt(8), sat: { level } } }), at = [];
   let run = false;
@@ -235,7 +235,7 @@ function sieged(level, { most = 620, peaks = true, bait = false } = {}) {
   return { at, broken: !sim.baseFight.sat.whole };
 }
 
-test('it charges your satellite, and again whoever keeps away: a charge that reaches it is one shot of a cruiser\'s, so I and II are broken by the second and third that do and IV by the fourth', () => {
+test('it fires on your satellite, and again whoever keeps away: a beam that reaches it is one shot of a cruiser\'s, so I and II are broken by the second and third that do and IV by the fourth', () => {
   for (const [level, shots] of [[1, 2], [2, 3], [4, 4]]) {
     const { at, broken } = sieged(level);
     const its = at.slice(at.indexOf('sat')); // (a turn that falls between its waves is another's)
