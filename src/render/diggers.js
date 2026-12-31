@@ -2,7 +2,7 @@
 // cut in; and the ground they broke, in a line that stays, with clods beside it that flew, fell and lie. Drawn with the soldiers (bloomarmy.js), as they are.
 import * as THREE from 'three';
 import { BLADES, DIGGER as DRAWN, DIGGER_SHELL, bladeAt, sod } from '../gen/shipkit/digger.js';
-import { DIGGER, DIGGER_TIME } from '../sim/digger.js';
+import { DIGGER, DIGGER_TIME, SCARRED } from '../sim/digger.js';
 import { LAND, LAND_WIDE } from './base/skin.js';
 import { createScars, drawnAs } from './diggerscar.js';
 import { onGround } from './sites.js';
@@ -120,6 +120,7 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
   const lying = []; // the broken, this frame: drawn after the living, which so always have room
   const seen = new Map(), turf = lumps(sods, HEAPS * SODS, none), bare = lumps(clods, HEAPS * CLODS, none); // by its ship's id: what the eye has seen of it
   const glows = Array.from({ length: LIT }, () => ({ x: 0, y: 0, z: 0, yaw: 0, size: 0, at: -1e9 })); // the last heaps broken, light in their cracks
+  const laid = new WeakMap(); // by what the sim has of a scar (digger.js): that scar as drawn
   const flying = Array.from({ length: CHIPS }, () => ({ at: new THREE.Vector3(), vx: 0, vy: 0, vz: 0, born: -1, floor: 0, size: 0, still: true })), shed = Array.from({ length: SPARKS }, () => ({ at: new THREE.Vector3(), vx: 0, vy: 0, vz: 0, dies: -1, long: 1 }));
   let broke = 0, chipped = 0, sparked = 0, puffed = 0, lines = 0, dark = true, shone = 0, seenFrom = null;
 
@@ -148,7 +149,7 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
   /** The ground `b` broke, each break laid once, where the sim has it. */
   function breaks(b, st) {
     while (st.laid < b.broken) {
-      const i = st.laid++, o = 4 * i, x = b.breaks[o], z = b.breaks[o + 2], at = b.breaks[o + 3], salt = b.ship.id * 7.3 + i, first = i === 0, last = i === b.broken - 1 && b.phase === 'rises';
+      const i = st.laid++, o = 4 * i, x = b.breaks[o], z = b.breaks[o + 2], at = b.breaks[o + 3], salt = b.ship.id * 7.3 + i, first = i === 0, last = i === b.broken - 1 && (b.phase === 'rises' || b.inside); // (the hole it came up by, however long ago)
       if (!first && !last) heap(x, z, at, 0.95 + 0.3 * rand(i, 2), Math.atan2(x - b.breaks[o - 4], z - b.breaks[o - 2]), salt);
       else mouth(x, z, at, salt, MOUTH);
       if (sim.time - at < 0.3) effects.dustUp(v.set(x, high(x, z) + 0.6, z), sin(salt * 9), cos(salt * 9), 3, 1.6, DUST);
@@ -175,15 +176,28 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
     if (on.stand) { for (const mesh of baseAt?.()?.children ?? []) if (mesh.isMesh && drawnAs(on, mesh)) found.push(mesh); } else meshOf(on).traverse((mesh) => { if (mesh.isMesh && mesh.geometry.attributes.normal && (mesh.geometry.attributes.ink || mesh.userData.paintOf)) found.push(mesh); });
     return found;
   }
+  /** The scar `d` of what has been drilled, as drawn: none till its thing is. */
+  function scarOf(d) {
+    let s = laid.get(d);
+    if (!s) {
+      const meshes = drawingOf(d.on);
+      if (meshes.length) laid.set(d, (s = scars.starts(d.on, meshes, d.x, d.y, d.z, -sin(d.yaw), -cos(d.yaw), seenFrom, d.n, d.worked)));
+    }
+    return s;
+  }
+  /** Every scar there is, as deep as it has been worked, whoever made it and whether that one still lives. */
+  function deepens() {
+    for (const d of sim.baseFight.drilled) {
+      const s = d.on.alive && scarOf(d);
+      if (s && d.worked > s.worked) scars.works(s, d.worked - s.worked);
+    }
+  }
   /** What it drills, worked: a scar that deepens and glows while it cuts; sparks in a fan off each blade's chisel along the face; and what it breaks out, that pours down at the foot of it in dust, falls and lies, some thrown back. */
   function drills(b, st, dt, turned) {
     const { x, y, z } = b.ship.flight.position, ax = -sin(b.yaw), az = -cos(b.yaw);
-    if (b.face < 0.95 || dt <= 0) return;
-    if (st.scar?.on !== b.on || st.scar.gone) st.scar = scars.starts(b.on, drawingOf(b.on), x, y, z, ax, az, seenFrom);
-    const { scar } = st, { spots } = scar;
-    if (b.ship.stun > 0) return; // (its blades stand still)
-    scars.works(scar, dt);
-    if (!spots.length) return;
+    if (b.face < SCARRED.flat || dt <= 0 || b.ship.stun > 0) return; // (stunned, its blades stand still)
+    const scar = b.scar && scarOf(b.scar), spots = scar?.spots;
+    if (!spots?.length) return;
     // `u` across, the way (-az, ax), and `w` up: of the ring as it is looked at.
     for (st.spark = min((st.spark ?? 0) + dt, SPRAY * SPARKED); st.spark > SPARKED; st.spark -= SPARKED) {
       const n = sparked++, a = turned + (Math.floor(rand(n, 11) * BLADES) + TIP) * TURN + 0.25 * (rand(n, 12) - 0.5), s = sin(a), c = cos(a);
@@ -292,8 +306,8 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
       own.compose(v, q.setFromEuler(e.set(0, b.yaw, over)).multiply(q2.setFromAxisAngle(UP, (PI / 2) * (1 - b.face))), s3.setScalar(phase === 'climbs' ? lerp(IN_POD, 1, smoothstep(t, 0, 0.5)) : 1));
       const works = phase === 'cuts' || phase === 'rises' || phase === 'drills';
       const bright = 1.05 + 0.1 * sin(time * 2 + n) + 0.45 * st.hurt + (works ? 0.5 + 0.15 * sin(time * 17) : 0.3 * b.tip);
-      if (phase === 'drills' && st.scar?.on === b.on) { // (in its groove: ever deeper, and rocking as its blades catch)
-        const k = b.face * smoothstep(st.scar.worked, 0, 1), deep = b.face * PRESSES * (1 - (1 - min(1, st.scar.worked / IN)) ** 2) + 0.07 * k * sin(23 * t);
+      if (phase === 'drills' && b.scar?.on === b.on) { // (in its groove: ever deeper, and rocking as its blades catch)
+        const k = b.face * smoothstep(b.scar.worked, 0, 1), deep = b.face * PRESSES * (1 - (1 - min(1, b.scar.worked / IN)) ** 2) + 0.07 * k * sin(23 * t);
         q.premultiply(q2.setFromAxisAngle(up.set(cos(5.1 * t), sin(5.1 * t), 0), ROCKS * k).premultiply(turnTo.setFromAxisAngle(UP, b.yaw)).multiply(turnTo.invert()));
         v.x -= sin(b.yaw) * deep; v.z -= cos(b.yaw) * deep;
         own.compose(v, q, s3);
@@ -304,7 +318,7 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
       const shade = flies ? 0.35 : 0.85 * (1 - smoothstep(b.sink, 0, 4)), flat = min(1, s + b.face);
       if (shade > 0) under?.put(x, z, b.yaw, lerp(3.4, 6.4, flat), 6, 0.9 * bright * shade, shade, 0, n);
     },
-    end(dt) { for (let i = 0; i < lying.length; i += 2) fallen(lying[i], lying[i + 1]); hubs.end(); blades.end(); drawGround(); drawChips(dt); },
+    end(dt) { for (let i = 0; i < lying.length; i += 2) fallen(lying[i], lying[i + 1]); hubs.end(); blades.end(); drawGround(); deepens(); drawChips(dt); },
     dispose() {
       for (const { mesh } of [hubs, blades]) { mesh.geometry.dispose(); mesh.dispose(); }
       for (const mesh of [sods, clods, cracks, chips, sparks]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }

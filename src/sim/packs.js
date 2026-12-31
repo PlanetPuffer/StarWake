@@ -279,6 +279,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     /** Every pack that has come out, in turn: its `bells`, `{ ship, yaw (its top's), nod, way (the way it goes), kick, charge }` each. */
     packs,
     /** The soldiers that live, as the HUD, the satellite and the fight count what drives: `{ ship, counts, pack }`. */
+    scars: diggers.scars, // (digger.js)
     list,
     /** How many soldiers they are, a bulwark as those it came for. */
     strong: () => list.reduce((n, b) => n + b.counts, 0),

@@ -7,7 +7,7 @@ import { createKit } from '../src/gen/shipkit/kit.js';
 import { armyShapes, createBloomArmyView } from '../src/render/bloomarmy.js';
 import { DIGGER } from '../src/sim/digger.js';
 import { DT, controls } from './simkit.js';
-import { baseSim, baseWith } from './basefightkit.js';
+import { baseSim, baseWith, crossed } from './basefightkit.js';
 import { drawnFor } from './diggerkit.js';
 
 const made = Object.fromEntries(Object.entries(DRAWN).map(([name, draw]) => { const k = createKit(); draw(k); const g = k.finish(); g.computeBoundingBox(); return [name, g]; }));
@@ -166,4 +166,48 @@ test('more broken than it has room for: the one still going is drawn, not those 
   let here = 0;
   for (let i = 0; i < hub.count; i++) { hub.getMatrixAt(i, m); if (Math.hypot(m.elements[12] - flight.position.x, m.elements[14] - flight.position.z) < 4) here++; }
   assert.equal(here, 1);
+});
+
+/** `sim` and a view of it, new: `sync()` steps one and draws it. */
+function viewed(sim) {
+  const root = new Group(), meshes = new Map(), eye = new Vector3(0, 60, 200);
+  const meshOf = (ship) => { let m = meshes.get(ship.id); if (!m) meshes.set(ship.id, (m = new Mesh(made.hub, new MeshBasicMaterial()))); m.position.copy(ship.flight.position); m.quaternion.copy(ship.flight.quaternion); return m; };
+  sim.invincible = true;
+  const view = createBloomArmyView(sim, root, new Proxy({}, { get: () => () => {} }), meshOf, undefined, () => drawn);
+  return { root, sync() { sim.player.flight.position.set(0, 900, 0); sim.player.flight.velocity.set(0, 0, 0); sim.step(DT, controls(sim)); view.sync(DT, sim.time, eye); } };
+}
+/** Where the pieces of its scars are, to a tenth. */
+function scarred(root) {
+  const out = [], m = new Matrix4(), v = new Vector3();
+  for (const what of ['splits', 'lumps']) {
+    const mesh = named(root, what);
+    for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); if (m.getMaxScaleOnAxis() > 0.05) out.push(`${what} ${v.setFromMatrixPosition(m).toArray().map((n) => n.toFixed(1))} ${m.getMaxScaleOnAxis().toFixed(1)}`); }
+  }
+  return out;
+}
+
+test('there and back, the scar is there as deep and as it was before anything is done to it, and the hole it came up by is a hole still', () => {
+  for (const _ of armyShapes()); // eslint-disable-line no-unused-vars
+  const O = { by: 'bloom', kind: 'both', base: HOME, sector: 8 };
+  let sim = null, seen = null, b = null;
+  for (let seed = 1; seed < 20 && !b; seed++) {
+    sim = baseSim({ ...O, seed });
+    seen = viewed(sim);
+    for (let i = 0; i < 200 / DT && !b; i++) {
+      seen.sync();
+      b = sim.baseFight.packs.flatMap((p) => p.bells).find((d) => d.digger && d.phase === 'drills' && d.scar?.worked > 8) ?? null;
+    }
+  }
+  assert.ok(b, 'one that has drilled a while');
+  b.ship.stun = 100;
+  for (let i = 0; i < 3.5 / DT; i++) seen.sync(); // (its light gone out, its heaps risen)
+  const before = scarred(seen.root), heaps = named(seen.root, 'sods').count;
+  assert.ok(before.length > 50, `${before.length} pieces`);
+  const above = crossed(sim, O);
+  above.step(DT, controls(above));
+  const there = crossed(above, O), again = viewed(there);
+  for (let i = 0; i < 3; i++) again.sync();
+  const after = scarred(again.root), had = new Set(after), gone = before.filter((p) => !had.has(p));
+  assert.ok(gone.length <= 0.02 * before.length && after.length <= 1.02 * before.length, `${gone.length} of ${before.length} not as they were, ${after.length} now`);
+  assert.equal(named(again.root, 'sods').count, heaps);
 });

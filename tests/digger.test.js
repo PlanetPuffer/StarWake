@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BREAKS, DIGGER, DIGGER_COMES, DIGGER_TIME, diggerOf } from '../src/sim/digger.js';
+import { BREAKS, DIGGER, DIGGER_COMES, DIGGER_TIME, SCARRED, diggerOf } from '../src/sim/digger.js';
 import { BELL_FIRE } from '../src/sim/packs.js';
 import { shipGap } from '../src/sim/boss.js';
 import { PADS, offWall } from '../src/gen/baseplan.js';
@@ -377,4 +377,24 @@ test('one that is dead by the time you cross keeps none of the later pods from b
     if (diggersOf(there).some((d) => !had.has(d.pack.n))) more++;
   }
   assert.ok(more >= 2, `${more} of 4`);
+});
+
+test('there and back, what it has drilled is as deep where it was: its place and the seconds worked, of the dead one too, and no more of them than are shown', () => {
+  const O = { by: 'bloom', kind: 'both', base: baseWith({}, { free: false }), sector: 8 };
+  let sim = null, b = null;
+  for (let seed = 1; seed < 20 && !b; seed++) {
+    sim = baseSim({ ...O, seed });
+    sim.invincible = true;
+    fly(sim, 200, () => { b = diggersOf(sim).find((s) => s.phase === 'drills' && s.scar?.worked > 4) ?? null; return b !== null; });
+  }
+  assert.ok(b, 'one that has drilled a while');
+  b.ship.alive = false; // (the scar is the thing's: it stays when the digger is gone)
+  fly(sim, 0.1);
+  const of = (s) => s.baseFight.drilled.map((d) => ({ n: d.n, x: d.x, y: d.y, z: d.z, yaw: d.yaw, worked: d.worked, tx: d.on.flight.position.x, tz: d.on.flight.position.z })), was = of(sim);
+  assert.ok(was.length > 0 && was.every((d) => d.worked <= SCARRED.late));
+  let there = crossed(sim, O);
+  fly(there, 2 * DT);
+  there = crossed(there, O);
+  fly(there, 2 * DT);
+  for (const d of was) assert.deepEqual(of(there).find((e) => e.n === d.n), d);
 });

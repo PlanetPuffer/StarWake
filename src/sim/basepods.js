@@ -208,6 +208,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   }
   /** What the record had here as you left it. */
   function again() {
+    force.scars.again(both.pods.drilled);
     for (const d of both.drops) {
       if (d.at === 'seated') sits(d);
       else if (d.at === 'lands' || (d.at === 'crosses' && !d.dark)) comesOn(d, false);
@@ -236,7 +237,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     }
     const full = overhead.full.slice();
     for (const k of landings) if (aboard(k)) full[k.seat] = true;
-    return { drops: both.drops.map((d) => ({ ...d, ...as.get(d) })), pods: { ...both.pods, ship: { ...ship, ...overhead.state, seats: ship.seats.map((hull, n) => (full[n] ? hull : 0)) } } };
+    return { drops: both.drops.map((d) => ({ ...d, ...as.get(d) })), pods: { ...both.pods, drilled: force.scars.kept(), ship: { ...ship, ...overhead.state, seats: ship.seats.map((hull, n) => (full[n] ? hull : 0)) } } };
   }
 
   /** It is shot apart, or bursts on a dome: all that was in it goes with it. */
@@ -299,6 +300,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
 
   return {
     landings, vehicles: soldiers, packs, overhead,
+    drilled: force.scars.list,
     brings: [{ role: 'shellpod' }, { role: 'bell' }, ...(bulwarks ? [{ role: 'bulwark' }] : []), ...(diggers ? [{ role: 'digger' }] : [])],
     /** What the HUD counts it as: what comes down, and what is on the ground. */
     names: Object.freeze(['POD', 'SOLDIER']),

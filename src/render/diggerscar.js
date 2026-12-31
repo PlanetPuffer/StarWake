@@ -2,15 +2,16 @@
 // its face; all in its own colours, the trench and cracks a deep shade of them. Each piece sits on a face of that thing's own drawing, looked up once as the drilling begins; where none is in reach there is none. It deepens while the blades work and stays when they are gone, till
 // the thing falls. What sits on a gun's moving part goes with that.
 import * as THREE from 'three';
+import { SCARRED } from '../sim/digger.js';
 import { INK_MOST } from './base/soup.js';
 import { onGround } from './sites.js';
 
 /** How many are kept at once. */
-export const SCARS = 24;
+export const SCARS = SCARRED.most;
 const REACH = 3.4, NEAR = -0.6;       // units before the digger's middle: what its blades still break, and what is too near to be before it
 const HALF = 9, CELL = 0.2, WIDE = Math.round((2 * HALF) / CELL); // units: what is looked at, as wide each way; how finely; cells across that
 const FLAT = 0.24;                    // units a piece's edges may lie off the face under them, or it is made smaller
-const DEEP = 6, LATE = 14, COOLS = 3; // s of drilling till it is as good as whole, and till nothing more comes; s its light lasts after
+const DEEP = 6, LATE = SCARRED.late, COOLS = 3; // s of drilling till it is as good as whole, and till nothing more comes; s its light lasts after
 const TRENCH = 46, CRACKS = 6, LONG = 6, SPLITS = TRENCH + CRACKS * LONG; // dark splits: the trench where the blades go round, and the cracks out from there, each of so many
 const SLABS = 30, CORE = 16, RUBBLE = 30, LUMPS = SLABS + CORE + RUBBLE; // lumps: slabs heaved up along the outside, and along the inside, and small stuff all over
 const KEPT = 13;                      // numbers of each piece: place 3, turn 4, size 3, when it comes, how fast, the part it is on
@@ -159,13 +160,13 @@ export function createScars() {
 
   const scars = {
     splits, lumps, list,
-    /** A new one on `on`, whose drawing `meshes` are, by a digger with its middle at (x, y, z) that faces (ax, az). */
-    starts(on, meshes, x, y, z, ax, az, eye = null) {
+    /** A new one on `on`, whose drawing `meshes` are, by a digger with its middle at (x, y, z) that faces (ax, az); `salt` settles its pieces; `worked`: s it has been worked already, and gone cold. */
+    starts(on, meshes, x, y, z, ax, az, eye = null, salt = made++, worked = 0) {
       let slot = list.findIndex((s) => s.gone);
       if (slot < 0) slot = list.length;
       if (slot === SCARS) { slot = 0; const away = (s) => (eye ? (s.x - eye.x) ** 2 + (s.z - eye.z) ** 2 : -s.salt); for (let i = 1; i < SCARS; i++) if (away(list[i]) > away(list[slot])) slot = i; } // (the farthest from you)
       for (const mesh of meshes) mesh.updateWorldMatrix(true, false);
-      const met = looks(meshes, x, y, z, ax, az), salt = made++, s = { slot, salt, on, x, y, z, ax, az, worked: 0, hot: 1, gone: false, stale: true, kept: new Float32Array((SPLITS + LUMPS) * KEPT), parts: [], spots: [], color: new THREE.Color(0xd2cabd) };
+      const met = looks(meshes, x, y, z, ax, az), s = { slot, salt, on, x, y, z, ax, az, worked, hot: worked > 1 ? 0 : 1, gone: false, stale: true, kept: new Float32Array((SPLITS + LUMPS) * KEPT), parts: [], spots: [], color: new THREE.Color(0xd2cabd) };
       s.kept.fill(-1);
       const r = (i, n) => rand(i + 100 * n, salt + 0.37), first = SPLITS;
       const band = []; // (the thing under the blades: where a piece goes that has nothing before its own place, on something slender)

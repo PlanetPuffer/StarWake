@@ -34,6 +34,11 @@ export const DIGGER_TIME = Object.freeze({ climbs: 1.1, rolls: 4.2, tips: 0.8, c
 /** Units between two breaks of the ground over it, and how many of them are kept at most: more than a lane is long. */
 export const BREAKS = Object.freeze({ apart: 5, most: 160 });
 
+/**
+ * What it has drilled, each thing and place once, for its scar as seen (render/diggerscar.js) and for the record of a fight in both places (podsboth.js): so many at most, the fallen's the first to go; the seconds of
+ * work after which a scar gets no deeper; units within which it is the same place; and how flat on the face it lies before it has begun one.
+ */
+export const SCARRED = Object.freeze({ most: 24, late: 14, near: 2, flat: 0.95 });
 const TURNS = 2.6, LEADS = 7;    // radians a second it turns on its way; units ahead on it that it steers for
 const TOUCH = 0.3;               // units of air between its rim and what it has rolled up to
 const LOOK = 0.7;                // s between two looks round for what to drill, with nothing found
@@ -57,6 +62,7 @@ export function diggerOf(draw, n = 1, taken = -1) {
  */
 export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane: along, whole, ways, rng }) {
   const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage), R = DIGGER.radius;
+  const drilled = []; // { n, on, x, y, z, yaw, worked }: of each, the `n`th; what, where its middle stood and how it faced as the scar began, and the seconds worked there since
   const tells = (b, what, more) => emit({ type: 'digger', what, id: b.ship.id, pos: b.ship.flight.position.clone(), yaw: b.yaw, ...more });
   const isOpen = (x, z, half = DIGGER.half) => openAt(x, z, half, garage);
 
@@ -177,6 +183,16 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
   function doorBefore(b, on) {
     const { lane } = b.pack, { x, z } = along(lane, lane.went[lane.breach], 0);
     return doorOf(b, on, x, z);
+  }
+
+  /** The scar `b` works on `on` from where it stands: the one that is there, or a new one. */
+  function scarOf(b, on) {
+    const p = b.ship.flight.position, here = (d) => d.on === on && hypot2(d.x - p.x, d.z - p.z) < SCARRED.near;
+    let d = b.scar && here(b.scar) ? b.scar : drilled.find(here);
+    if (d) return d;
+    drilled.push((d = { n: (drilled.at(-1)?.n ?? -1) + 1, on, x: p.x, y: p.y, z: p.z, yaw: b.yaw, worked: 0 }));
+    if (drilled.length > SCARRED.most) drilled.splice(Math.max(0, drilled.findIndex((o) => !o.on.alive)), 1);
+    return d;
   }
 
   // ---------- how it goes ----------
@@ -347,7 +363,7 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
       if (!b.straight) {
         if (wall && b.far < before) rollsOn(b, before, pace, dt);
         else if (rollsTo(b, d.x - d.dx * d.back, d.z - d.dz * d.back, pace, dt)) b.straight = true;
-      } else if (rollsTo(b, d.x, d.z, pace, dt, false)) { b.bite = DIGGER.bites; to(b, 'drills', 'drills', { on: b.on.id, at: new Vector3(d.x + d.dx * R, p.y, d.z + d.dz * R) }); }
+      } else if (rollsTo(b, d.x, d.z, pace, dt, false)) { b.bite = DIGGER.bites; b.scar = null; to(b, 'drills', 'drills', { on: b.on.id, at: new Vector3(d.x + d.dx * R, p.y, d.z + d.dz * R) }); }
     },
     /** It lays itself flat on the face and turns; each bite is a share of what it does a second. */
     drills(b, dt) {
@@ -356,6 +372,10 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
       const near = SETS * smooth(b.face), was = b.yaw;
       b.yaw = wrap(was + wrap(Math.atan2(-d.dx, -d.dz) - was) * Math.min(1, 6 * dt));
       stands(b, d.x + d.dx * near, d.z + d.dz * near, dt, false);
+      if (on && b.face >= SCARRED.flat) {
+        b.scar = scarOf(b, on);
+        if (!stun) b.scar.worked = Math.min(SCARRED.late, b.scar.worked + dt);
+      }
       if (!on) {
         if (b.face > 0) return;
         b.off = d.back > 0 ? { x: d.x - d.dx * d.back, z: d.z - d.dz * d.back } : null;
@@ -385,6 +405,17 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
   }
 
   return {
+    /** Every scar it and its like have made; what the record keeps of them, a thing by where it stands, and them again from that. */
+    scars: {
+      list: drilled,
+      kept: () => drilled.filter((d) => d.on.alive).map(({ on, ...d }) => ({ ...d, tx: on.flight.position.x, tz: on.flight.position.z })),
+      again(kept = []) {
+        for (const { tx, tz, ...d } of kept) {
+          const on = ground.marks.find(({ e }) => e.alive && hypot2(e.flight.position.x - tx, e.flight.position.z - tz) < 0.5)?.e;
+          if (on) drilled.push({ ...d, on }); // (what has fallen meanwhile has none)
+        }
+      },
+    },
     /** What `packs.js` adds of a digger to one of its own, come out of a shell at `from`, `far` along its pack's lane (by point `i`), for `counts` soldiers. */
     of(pack, far, i, from, counts) {
       const { x, z, i: at, nx, nz } = along(pack.lane, far, i);
@@ -398,6 +429,7 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
         sink: 0,   // units its rim is under the ground
         breaks: new Float64Array(4 * BREAKS.most), broken: 0, // the breaks of the ground over it, the first `broken`: x, y, z and when, each
         out: false, inside: false, on: null, tower: false, door: null, straight: false, off: null, look: 0, bite: 0, up: -1, next: 0,
+        scar: null, // what it has drilled that it works now, of `drilled`
       };
     },
     step(b, dt) {
