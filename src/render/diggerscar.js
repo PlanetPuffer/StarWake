@@ -1,5 +1,5 @@
-// What the Bloom's digger leaves on the thing it drills (diggers.js): dark splits where its blades went in, round the ring and running out from it, and between and beside them lumps of the thing itself, broken up out of its
-// face, in its own colours. Each piece sits on a face of that thing's own drawing, looked up once as the drilling begins; where none is in reach there is none. It deepens while the blades work and stays when they are gone, till
+// What the Bloom's digger leaves on the thing it drills (diggers.js): a torn trench where its blades went in, round the ring, a few long cracks running out from it, and along both sides lumps of the thing itself, broken up out of
+// its face; all in its own colours, the trench and cracks a deep shade of them. Each piece sits on a face of that thing's own drawing, looked up once as the drilling begins; where none is in reach there is none. It deepens while the blades work and stays when they are gone, till
 // the thing falls. What sits on a gun's moving part goes with that.
 import * as THREE from 'three';
 import { INK_MOST } from './base/soup.js';
@@ -11,7 +11,7 @@ const REACH = 3.4, NEAR = -0.6;       // units before the digger's middle: what 
 const HALF = 9, CELL = 0.2, WIDE = Math.round((2 * HALF) / CELL); // units: what is looked at, as wide each way; how finely; cells across that
 const FLAT = 0.24;                    // units a piece's edges may lie off the face under them, or it is made smaller
 const DEEP = 6, LATE = 14, COOLS = 3; // s of drilling till it is as good as whole, and till nothing more comes; s its light lasts after
-const TRENCH = 34, INNER = 18, CRACKS = 11, LONG = 5, SPLITS = TRENCH + INNER + CRACKS * LONG; // dark splits: where the blades' tips go round, where their roots do, and the cracks out from there, each of so many
+const TRENCH = 46, CRACKS = 6, LONG = 6, SPLITS = TRENCH + CRACKS * LONG; // dark splits: the trench where the blades go round, and the cracks out from there, each of so many
 const SLABS = 30, CORE = 16, RUBBLE = 30, LUMPS = SLABS + CORE + RUBBLE; // lumps: slabs heaved up along the outside, and along the inside, and small stuff all over
 const KEPT = 13;                      // numbers of each piece: place 3, turn 4, size 3, when it comes, how fast, the part it is on
 const { sin, cos, abs, min, max, PI, floor } = Math, { smoothstep } = THREE.MathUtils;
@@ -23,7 +23,7 @@ export function drawnAs({ stand }, { name }) {
   return name === (stand.id === 'tower' ? 'town' : stand.id === 'garage' ? 'garage' : 'yard');
 }
 
-/** A gash, 1 long along x and 1 wide along z, flat: ragged, black in the middle (`core` 1), its edges broken. */
+/** A gash, 1 long along x and 1 wide along z, flat: ragged, deepest in the middle (`core` 1), its edges broken. */
 function splitShape() {
   const at = [], core = [], n = 9, rim = Array.from({ length: n }, (_, i) => { const a = (i * 2 * PI) / n, r = 0.5 * (i % 2 ? 1.12 : 0.8 + 0.12 * sin(i * 9)); return [r * cos(a), 0, r * sin(a)]; });
   const put = (p, k, c) => { at.push(p[0] * k, 0, p[2] * k); core.push(c); };
@@ -49,7 +49,7 @@ function splitMaterial() {
     fogged.call(this, shader);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float core, heat; varying float vCore, vHeat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCore = core; vHeat = heat;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCore, vHeat;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.5 * (1.0 - vCore) + 0.012;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.46, 0.29, vCore);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vHeat * vCore * vCore * vec3(0.42, 1.1, 0.12);');
   };
   material.customProgramCacheKey = () => 'digger split';
@@ -143,6 +143,7 @@ export function createScars() {
       }
       if (flat) break;
     }
+    if (i < SPLITS && k < 0.4) return false; // (no face for a gash here: a flake of one would stand alone)
     // To the world: across, up, and on from the digger.
     const { ax, az } = s, turn = (v) => v.set(-az * v.x + ax * v.z, v.y, ax * v.x + az * v.z), o = i * KEPT, { kept } = s;
     kept[o] = s.x - az * u + ax * far; kept[o + 1] = s.y + w; kept[o + 2] = s.z + ax * u + az * far;
@@ -166,7 +167,7 @@ export function createScars() {
       for (const mesh of meshes) mesh.updateWorldMatrix(true, false);
       const met = looks(meshes, x, y, z, ax, az), salt = made++, s = { slot, salt, on, x, y, z, ax, az, worked: 0, hot: 1, gone: false, stale: true, kept: new Float32Array((SPLITS + LUMPS) * KEPT), parts: [], spots: [], color: new THREE.Color(0xd2cabd) };
       s.kept.fill(-1);
-      const r = (i, n) => rand(i + 100 * n, salt + 0.37), dark = (i, f) => splits.setColorAt(slot * SPLITS + i, f.color), first = SPLITS;
+      const r = (i, n) => rand(i + 100 * n, salt + 0.37), first = SPLITS;
       const band = []; // (the thing under the blades: where a piece goes that has nothing before its own place, on something slender)
       for (let cell = 0; cell < off.length; cell++) if (off[cell] < Infinity && abs(Math.hypot(((cell % WIDE) + 0.5) * CELL - HALF, (floor(cell / WIDE) + 0.5) * CELL - HALF) - 3.6) < 1.3) band.push(cell);
       const lays = (i, a, far, most, more) => {
@@ -174,14 +175,20 @@ export function createScars() {
         if (cell < 0 && band.length) { cell = band[floor(r(i, far) * band.length)]; a = Math.atan2((floor(cell / WIDE) + 0.5) * CELL - HALF, ((cell % WIDE) + 0.5) * CELL - HALF); }
         if (cell >= 0) more(cell, sin(a), -cos(a));
       };
-      for (let i = 0; i < TRENCH; i++) { const a = ((i + 0.5 * r(i, 1)) * 2 * PI) / TRENCH; lays(i, a, 3.95 + 0.5 * (r(i, 2) - 0.5), 3, (cell, tu, tw) => { dark(i, piece(s, i, met, cell, tu, tw, 1.7 + 0.5 * r(i, 3), 1, 0.9 + 0.7 * r(i, 4), 0, 0.03 + 0.03 * r(i, 5), 0.1 + 1.1 * r(i, 6), 0.8)); s.spots.push(cell); }); }
-      for (let i = 0; i < INNER; i++) { const j = TRENCH + i, a = ((i + 0.6 * r(j, 1)) * 2 * PI) / INNER; lays(j, a, 2.75 + 0.3 * r(j, 2), 3, (cell, tu, tw) => dark(j, piece(s, j, met, cell, tu, tw, 1.6 + 0.5 * r(j, 3), 1, 0.4 + 0.35 * r(j, 4), 0, 0.03 + 0.03 * r(j, 5), 0.6 + 2.4 * r(j, 6), 1))); }
-      for (let i = 0; i < CRACKS; i++) {
-        let a = ((i + 0.8 * r(i, 7)) * 2 * PI) / CRACKS, far = 4.7;
+      for (let i = 0; i < TRENCH; i++) { const a = ((i + 0.4 * r(i, 1)) * 2 * PI) / TRENCH; lays(i, a, 3.65 + 0.35 * (r(i, 2) - 0.5), 3, (cell, tu, tw) => { if (piece(s, i, met, cell, tu, tw, 1.7 + 0.5 * r(i, 3), 1, 1.1 + 0.6 * r(i, 4), 0, 0.03 + 0.03 * r(i, 5), 0.1 + 1.1 * r(i, 6), 0.8)) s.spots.push(cell); }); }
+      const ways = []; // (where the cracks run: out where the face goes on furthest, well apart; a crack into the ground or the air would be none at all)
+      for (const way of Array.from({ length: 36 }, (_, k) => {
+        const a = ((k + r(k, 7)) * 2 * PI) / 36;
+        let on = 0;
+        while (on < LONG && faceBy((4.3 + 0.75 * on) * cos(a), (4.3 + 0.75 * on) * sin(a), 2) >= 0) on++;
+        return { a, on };
+      }).sort((p, q) => q.on - p.on || r(floor(p.a * 9), 8) - r(floor(q.a * 9), 8))) if (ways.length < CRACKS && way.on > 1 && ways.every((o) => cos(o.a - way.a) < cos(0.7))) ways.push(way);
+      for (let i = 0; i < ways.length; i++) {
+        let { a } = ways[i], far = 4.3;
         for (let l = 0; l < LONG; l++) {
-          const j = TRENCH + INNER + i * LONG + l, step = 0.7 + 0.45 * r(j, 8), bend = 1.1 * (r(j, 9) - 0.5), cell = faceBy(far * cos(a), far * sin(a), 1);
-          if (cell < 0) break;
-          dark(j, piece(s, j, met, cell, cos(a + bend), sin(a + bend), step * 1.9, 1, 0.85 - 0.13 * l, 0, 0.04, 0.6 + 2.6 * r(i, 10) + 0.55 * l, 0.5));
+          const j = TRENCH + i * LONG + l, step = 0.75 + 0.35 * r(j, 8), bend = 0.9 * (r(j, 9) - 0.5), cell = faceBy(far * cos(a), far * sin(a), 2);
+          if (cell < 0) break; // (a crack ends where the face does: nothing of it stands alone beyond)
+          if (!piece(s, j, met, cell, cos(a + bend), sin(a + bend), step * 2.2, 1, 1.05 - 0.13 * l, 0, 0.04, 0.6 + 2.6 * r(i, 10) + 0.45 * l, 0.5)) break;
           far += step * 0.85; a += (bend * step) / far;
         }
       }
@@ -201,6 +208,7 @@ export function createScars() {
       for (const cell of s.spots) { const { color } = met[which[cell]], key = color.getHex(), n = (shares.get(key)?.n ?? 0) + 1; shares.set(key, { n, color }); }
       let most = 0;
       for (const { n, color } of shares.values()) if (n > most) { most = n; s.color.copy(color); }
+      for (let i = 0; i < SPLITS; i++) splits.setColorAt(slot * SPLITS + i, s.color); // (all one: it is one trench, whatever stripe or leaf it crosses)
       s.spots = s.spots.map((cell) => { const w = (floor(cell / WIDE) + 0.5) * CELL - HALF, u = ((cell % WIDE) + 0.5) * CELL - HALF, long = Math.hypot(u, w); return new THREE.Vector4(u, w, off[cell], long); });
       list[slot] = s;
       splits.count = max(splits.count, (slot + 1) * SPLITS); lumps.count = max(lumps.count, (slot + 1) * LUMPS);
