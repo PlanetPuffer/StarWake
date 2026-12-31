@@ -16,6 +16,7 @@ import { bankLit, beaconColor, buildShipMesh, cloakOpacity, shellOpen, strobeCol
 import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
 import { BOLTED } from '../gen/shipkit/kit.js';
+import { GUARD_BORE } from '../gen/shipkit/skyguard.js';
 import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
 import { grazerLamps, grazerWake } from './grazerwake.js';
@@ -90,6 +91,7 @@ import { easeFlame, flameLength } from './flames.js';
 
 const ROCK_NEAR = 3; // units off a rock's sphere a hit is still on it: a bolt stops a little short
 const CRAWLER_PARTS = new Set(['crawlerrack', 'crawlergun']);
+const SAP_BURST = 2 * GUARD_BORE;           // units: how wide a sky guard's flak bursts, no wider than the bore it left
 const LANDED = new Set(['shellpod', 'bell', 'bulwark', 'digger', 'skyguard']); // the Bloom's on your base's ground: drawn all together (bloomarmy.js)
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const LEAN = 0.2, LEANS = 0.5; // a ship with an engine shot off lists this far to that side (radians), easing there in about this long (s)
@@ -980,7 +982,8 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
       case 'frameBlow': ordnance.frameBlow(ev.pos, ev.out, ev.full, ev.rounds); break;
       case 'rocketLane': ordnance.rocketLane(ev.pos, ev.dir, ev.length, ev.width, ev.life); break;
-      case 'flakFire': case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
+      case 'flakFire': if (ev.sap) { effects.muzzle(null, ev.pos, muzzleColor('enemy', 'spit'), 0.7); break; } // falls through
+      case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
       case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life, ev.id === (sim.walker ?? sim.diver ?? sim.fort)?.core.id); break; // (a walker's is so wide that you are always in it)
       case 'flakWall': {
         const gun = sim.enemies.find((e) => e.id === ev.id), wall = gun?.ai.laid;
@@ -1002,6 +1005,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       case 'burst':
         if (ev.kind === 'acid' || ev.kind === 'strike') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
+        else if (ev.sap) effects.dartBurst(ev.pos, SAP_BURST);
         else if (ev.kind === 'great') ordnance.greatBurst(ev.pos, ev.radius); // a great rocket's
         else if (ev.quake) { // a great walker's salvo coming down together
           ordnance.greatBurst(ev.pos, ev.radius);

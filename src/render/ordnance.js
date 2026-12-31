@@ -35,6 +35,7 @@ const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) p
 const _great = new THREE.Color();
 const MORTAR_SHELL = 2.4; // a siege mortar's shell is drawn this many times a flak shell's size
 const TRACER_SPACING = 2.5; // a flak shell's
+const SAP_SHELL = new THREE.Color(0x86e010).multiplyScalar(3), SAP_TRACE = new THREE.Color(0x86e010).multiplyScalar(1.2), SAP_SIZE = 0.6; // a sky guard's of the Bloom's: its acid, four of them out of one bore, each under half as wide
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
 const BOMB = 1.7, IRON = new THREE.Color(0.035, 0.03, 0.028); // what falls from a ship is a dark lump, not a light
 const ALLY = new THREE.Color(ALLY_COLOR);
@@ -232,6 +233,7 @@ export function createOrdnanceView(scene, effects, max) {
     effects.flame(p, MISSILE_LOOKS.grown.flame, 0.9);
   };
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
+  const sapTracer = (p) => effects.flame(p, SAP_TRACE, 0.4, 0.14);
   const chargeTracer = (p) => effects.flame(p, CHARGE, 0.7, 0.22); // an Ironclad's broadside's
   const embers = Object.fromEntries(Object.entries(NAVY).map(([side, hue]) => [side, (p) => effects.flame(p, hue, GREAT.ember, GREAT.burns)])); // a great shell's
   const wakes = Object.fromEntries(Object.entries(MINE_LOOKS).map(([owner, { armed }]) => [owner, (p) => effects.flame(p, armed, WAKE_SIZE, WAKE_LIFE)])); // a hunting mine's thrust
@@ -439,9 +441,10 @@ export function createOrdnanceView(scene, effects, max) {
           carry[i] = emitAlong(last[i], o.pos, GREAT.apart, carry[i], embers[o.side ?? 'hegemony']);
         } else {
           const charge = o.source === TURRET_SOURCE;
-          shells.setColorAt(ns, o.bomb ? IRON : charge ? CHARGE : FLAK);
+          shells.setColorAt(ns, o.bomb ? IRON : charge ? CHARGE : o.sap ? SAP_SHELL : FLAK);
+          if (o.sap) m.scale(s.setScalar(SAP_SIZE));
           shells.setMatrixAt(ns++, m);
-          if (!o.bomb) carry[i] = emitAlong(last[i], o.pos, TRACER_SPACING, carry[i], charge ? chargeTracer : tracer);
+          if (!o.bomb) carry[i] = emitAlong(last[i], o.pos, TRACER_SPACING, carry[i], charge ? chargeTracer : o.sap ? sapTracer : tracer);
         }
         last[i].copy(o.pos);
       });

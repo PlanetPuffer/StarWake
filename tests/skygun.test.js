@@ -266,3 +266,13 @@ test('the same seed is the same fight', () => {
   assert.ok(a.length > 200);
   assert.equal(run(), a);
 });
+
+test('each of its shots is told as its own: the small ones at who flies, the slug at the base, neither wider than its bore', async () => {
+  const { boltShape, muzzleColor } = await import('../src/render/effects.js');
+  const { GUARD_BORE } = await import('../src/gen/shipkit/skyguard.js');
+  assert.equal(SKYGUN.burst.sap, true);
+  assert.equal(SKYGUN.heavy.look, 'skyslug');
+  const slug = boltShape(SKYGUN.heavy.look, 'enemy');
+  assert.ok(0.72 * slug.scale[0] < 2 * GUARD_BORE, 'the slug fits its bore');
+  for (const c of [slug.color, muzzleColor('enemy', SKYGUN.heavy.look)]) assert.ok(c.g > c.r && c.g > c.b, 'acid green');
+});

@@ -2777,11 +2777,11 @@ export function createSim({
         if (!leadTarget(from, mark.flight.position, mark.flight.velocity, shot, out)) out.copy(mark.flight.position);
         return out.sub(from).normalize();
       },
-      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, st.thick ?? 1.2, 'explosive'), // (heard as a shell; `st.thick`: how thick it is)
+      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, st.thick ?? 1.2, 'explosive', st.look), // (heard as a shell; `st.thick`: how thick it is; `st.look`: as for `light`)
       /** …`look`: how it is drawn (render/effects.js LOOKS), if not as any enemy's bolt. */
       light: (ship, from, dir, st, look) => bolt(ship, from, spread(dir, st), st, BOLT_RADIUS, voiceOf(ship), look),
       flak(ship, from, dir, st) {
-        sendFlak(ship, from, spread(dir, st), { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot }, (st.reach * 1.1) / st.shot, fireOf(ship));
+        sendFlak(ship, from, spread(dir, st), { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot, sap: st.sap }, (st.reach * 1.1) / st.shot, fireOf(ship));
       },
       /** A siege gun's shell, over everything, down at `at` in `flies` seconds; the ring it bursts in is drawn as it comes. A shot brings it down. `st.falls`: a bomb let go of, not fired. */
       lob(ship, from, at, flies, st) {
@@ -13224,9 +13224,9 @@ export function createSim({
   function sendFlak(shooter, from, dir, st, life, kind, quiet = false) {
     const owner = ownerOf(shooter);
     _w.copy(dir).multiplyScalar(st.speed).add(shooter.flight.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, fall: st.fall, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter), size: st.size, wall: st.wall, quiet });
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, fall: st.fall, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter), size: st.size, wall: st.wall, quiet, sap: st.sap });
     if (!shell) return false;
-    if (!quiet) emit({ type: 'flakFire', pos: from.clone(), owner });
+    if (!quiet) emit({ type: 'flakFire', pos: from.clone(), owner, ...(st.sap && { sap: true }) });
     return true;
   }
 
@@ -13578,9 +13578,9 @@ export function createSim({
    * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
    */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet, bomb, air, quake } = o;
+    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet, bomb, air, quake, sap } = o;
     sim.ordnance.kill(o);
-    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }), ...(bomb && { bomb }), ...(quake && { quake }) });
+    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }), ...(bomb && { bomb }), ...(quake && { quake }), ...(sap && { sap }) });
     if (air > 0) return greatBlast(foesOf(owner, side).filter((e) => !fireStop(owner, side, center, e.flight.position)), center, radius, damage, air, credit(owner), damageKind, source);
     heavily(() => blast(center, radius, damage, owner, damageKind, source, side));
     if (owner === 'player') {

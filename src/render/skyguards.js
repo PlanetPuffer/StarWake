@@ -2,7 +2,7 @@
 // what it aims at; and lost, its light goes out and it comes apart where it stood. Drawn with the soldiers (bloomarmy.js), as they are.
 //
 // What it reads of a ship's `guard`: `phase`, 'goes', 'plants' (PLANTS s), 'stands' or 'lifts' (LIFTS s), and `t`, s into that; `aim` { yaw, pitch }, in the world; `fires`, when its next shot is due, or null, and
-// `fired`, when its last was (sim.time); `stunned`.
+// `fired`, when its last was (sim.time), and whether that is the `heavy` kind; `stunned`.
 import * as THREE from 'three';
 import { GUARD_AXLE, GUARD_BORE, GUARD_BORNE, GUARD_CORE, GUARD_DRUM, GUARD_MOUTH, GUARD_SHELL, GUARD_WIDE, SKYGUARD } from '../gen/shipkit/skyguard.js';
 import { LOST } from '../sim/bulwark.js';
@@ -144,7 +144,7 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
       else if (before < 1) { breaks(st, i, now); st.struck = now; }
     }
     // The cradle over it, upright, on its light; the gun in that.
-    const c = st.at[CRADLE], stands = GUARD_AXLE - GUARD_DRUM - 0.5 * drops, up = stands - jolts + drops * max(0, GUARD_CORE + 0.6 + BREECH[0] * sin(aim.pitch) + BREECH[1] * cos(aim.pitch) - stands), // (looking up it rises on its light, by what takes its gun's breech clear of the drum)
+    const c = st.at[CRADLE], stands = GUARD_AXLE - lerp(GUARD_DRUM, GUARD_CORE, drops), up = stands - jolts + drops * max(0, GUARD_CORE + 0.6 + BREECH[0] * sin(aim.pitch) + BREECH[1] * cos(aim.pitch) - stands), // (looking up it rises on its light, by what takes its gun's breech clear of the drum)
       lx = -st.lean * sy + rocks * sin(aim.yaw), lz = -st.lean * cy + rocks * cos(aim.yaw), tip = hypot(lx, lz);
     slope.identity(); if (tip > 1e-5) slope.setFromAxisAngle(axis.set(lz / tip, 0, -lx / tip), tip);
     c.set(0, up, 0).applyQuaternion(slope).add(drum);
@@ -208,7 +208,7 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
       herds[i].put(m, i === GUN ? gathers * 0.9 : 0, dead, light ? bright * 1.2 : bright);
     }
     if (gathers > 0.02 && lit < MOST) { // the light that gathers in its bore, never wider than that
-      const wide = GUARD_BORE * 0.94 * sqrt(gathers);
+      const wide = GUARD_BORE * (guard.heavy ? 0.94 : 0.6) * sqrt(gathers);
       v.set(0, 0, -lerp(9.7, 11.6, gathers)).applyQuaternion(st.turn[GUN]).add(st.at[GUN]);
       hearts.setMatrixAt(lit++, m.compose(v, st.turn[GUN], s3.set(wide, wide, wide)));
     }

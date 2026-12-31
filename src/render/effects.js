@@ -60,6 +60,7 @@ const SHAPES = {
   acidbolt: [0.9, 0.9, 6],   // a stolen Repeater's: small and quick
   acidslug: [2.4, 2.4, 6],   // a stolen Cannon's: one fat slug
   spit: [0.75, 0.75, 1.1],   // a Bloom soldier's: no wider than its bore
+  skyslug: [2.4, 2.4, 5],    // its sky guard's at the ground: one fat slug, narrower than its bore (gen/shipkit/skyguard.js GUARD_BORE)
   arc: [1.5, 1.5, 34],       // the Arc caster's: a short, fat spark, gone in a few frames
   mote: [1.7, 1.7, 3.2],     // a Starfall's, of a gun that throws nothing that could hang (sim/starfall.js)
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
@@ -92,6 +93,7 @@ const LOOKS = {
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
   quill: { player: look(SHAPES.quill, QUILL), enemy: look(SHAPES.quill, QUILL), wing: look(SHAPES.quill, QUILL) },
   spit: { player: look(SHAPES.spit, SPIT), enemy: look(SHAPES.spit, SPIT), wing: look(SHAPES.spit, SPIT) },
+  skyslug: { player: look(SHAPES.skyslug, SPIT), enemy: look(SHAPES.skyslug, SPIT), wing: look(SHAPES.skyslug, SPIT) },
   rocket: { player: look(SHAPES.rocket, ENEMY_BOLT), enemy: look(SHAPES.rocket, ENEMY_BOLT), wing: look(SHAPES.rocket, ENEMY_BOLT) },
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
   bowslug: { player: look(SHAPES.bowslug, BOW), enemy: look(SHAPES.bowslug, BOW), wing: look(SHAPES.bowslug, BOW) },
@@ -154,7 +156,7 @@ export const flashSize = (look) => LOOK_FLASH[look]?.size ?? 1;
 /** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's), or of a bolt of its own `look`. */
 export function muzzleColor(owner, weapon, look) {
   if (LOOK_FLASH[look]) return LOOK_FLASH[look].color;
-  if (owner !== 'player') return weapon === 'spit' ? MUZZLE.spit : MUZZLE[owner];
+  if (owner !== 'player') return weapon === 'spit' || weapon === 'skyslug' ? MUZZLE.spit : MUZZLE[owner];
   return MUZZLE[weapon] ?? MUZZLE.pulse;
 }
 
