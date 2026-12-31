@@ -468,3 +468,30 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - Tried: 3 soldiers in an assault gave that hand 48 of 72, under the limit; its missiles' harm 6 for 8 gave 53, and both changes with harm 7 gave 55.
 
 **Open, left to `bloom-comes`**: a full base alone is too strong in assaults at sector 8 (the limit is 18 to 20 of 24), and it loses nearly all when the pilot stays above and does nothing.
+
+## Built: the digger, how it behaves (`bloom-digger`, step 1 of 3)
+
+**What it is.** The digger of section 6 in the sim alone (`src/sim/digger.js`), wired as the bulwark is: in the Bloom's assaults and sieges on Cairn from sector 6, behind the attack's debug keys, in no raid. No look and no sound of its own yet: those are steps 2 and 3. One pod of a wave brings one, in the place of three soldiers, never the pod that brings a bulwark; two out at once at most. It counts as the three it replaces.
+
+**Its phases** (`ship`'s entry in its pack, `b.phase`, for `b.t` s so far; the times are `DIGGER_TIME`):
+
+| Phase | Takes | What it does |
+|---|---|---|
+| `climbs` | 1.1 s | over the shell's lip and down, 14 before its pack |
+| `rolls` | 4.2 s | along its lane at 9 a second, on its rim |
+| `tips` | 0.8 s | blades first, on the spot |
+| `cuts` | 1.4 s | turning, down into the ground: **6.4 s on top in all** |
+| `under` | as the way is long | along its lane at 9 a second, 5.8 deep |
+| `rises` | 1.3 s | inside the wall, on open ground with nobody on it |
+| `goes` | as the way is long | to the nearest building or gun it has a way to, the tower last |
+| `drills` | till that falls | laid flat on it in 0.9 s, then a bite every 0.5 s, 4.9 hull a second in all (three soldiers' shots), more by sector as theirs |
+| `thrown`, `stands` | 1 s, 1.4 s | out of the ground to open ground on its own side of the wall; shaken |
+
+Then it `goes`, at 6 a second, and drills the wall in its way from outside; through that, what is behind. It comes up once, and never goes under again.
+
+- **On top, cutting in, rising and drilling** all hurts it in full, from every side. **Under** it is found by nothing, and no gun, lance or rail hurts it. What bursts near its place (a rocket, a missile, a mortar, flak, a shell of the base's) hurts it by its own rule of distance and throws it out, as it does while it cuts in or rises; so does a missile without a burst that strikes the ground within 14 of it.
+- **The ground it breaks**: a place every 5 units over its way, told as it is made and not moved since. `b.breaks` holds x, y, z and the sim's time of each, four numbers in a row, the first `b.broken` of them.
+- **What the look reads**: `phase`, `t`; `roll` (radians on its rim: the ground it covered over its radius of 4.76), `spin` (radians as it cuts and drills), `yaw`, `tip` (0 on its rim, 1 blades down), `face` (1 flat on what it drills), `sink` (units under), `breaks`, `broken`.
+- **Events**: `{ type: 'digger', what, id, pos, yaw }`, with `what` one of `rolls`, `tips`, `cuts`, `breaks` (and `n`, which of them), `under`, `rises`, `drills` (and `on`, the thing's id, and `at`, where on it), `out` (and `to`, where it will land, and `hull`, the share left), `stands`, `dies` (and `phase`, that it died in).
+- **It makes way**: it waits behind a bulwark, and takes no place to drill or to come up on a bulwark's way or on what is left of one.
+- **Both places**: crossing keeps its hull, its phase and its breaks.
