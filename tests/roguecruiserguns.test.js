@@ -5,7 +5,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, GUNS, NOSE_BORE, PARTS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, prongEnd } from '../src/gen/roguecruiserplan.js';
 import { createRng } from '../src/core/rng.js';
 import { toLocal } from '../src/sim/boss.js';
-import { BOLT, COMBOS, FAN, FLOOR, GREAT, LIGHT, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks } from '../src/sim/roguecruiserguns.js';
+import { BOLT, BOLT_TWO, COMBOS, FAN, FLOOR, GREAT, LIGHT, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks } from '../src/sim/roguecruiserguns.js';
 import { FLASH, addLine, stepLines } from '../src/sim/lineshot.js';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -173,7 +173,7 @@ test('with most of its hull it does one thing at a time, with five seconds betwe
 for (const [who, extra, wing] of [['you turn hard with a wing', TURNS, 3], ['you turn hard alone', TURNS, 0], ['you fly straight with a wing', {}, 3]]) test(`under two fifths of its hull it strikes only with two together, both of nearly every two, and is never long idle: ${who}`, () => {
   const by = {};
   let idle = 0, longest = 0;
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) for (const r of rounds({ seed, left: 0.3, s: 80, extra, wing, each({ sim, c }) {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) for (const r of rounds({ seed, left: 0.3, s: 80, extra, wing, each({ sim, c }) {
     mends(sim);
     const near = [sim.player, ...sim.wing].some((w) => w.alive && w.flight.position.distanceTo(c.flight.position) < ROW.reach);
     idle = c.fly.state === 'glide' && !c.arms.now.length && near ? idle + DT : 0;
@@ -600,7 +600,7 @@ test('the great shot: a lane laid nine tenths of a second, then one slug down it
   assert.equal(greats({ seed: 21, s: 60, off: ['gun 2', 'gun 4'] }).slugs, 0, 'both its guns off');
 });
 test('the great shot comes from sector 9 on: before that neither it nor two together that need it', () => {
-  const does = (sector) => new Set([0.6, 0.3].flatMap((left) => rounds({ sector, seed: 3, left, s: 120 }).map((r) => r.of.join(' '))));
+  const does = (sector) => new Set([0.6, 0.3].flatMap((left) => [3, 4, 5].flatMap((seed) => rounds({ sector, seed, left, s: 120 }).map((r) => r.of.join(' ')))));
   const before = [...does(8)], after = [...does(9)];
   assert.ok(before.length >= 3 && !before.some((k) => k.includes('great')), before.join());
   assert.ok(after.includes('great lamps'), after.join());
@@ -628,6 +628,11 @@ const PULLS = () => {
     return { throttle: 1, aimDir: axis.clone().cross(on).normalize() };
   };
 };
+/** Square to your way from the cruiser, to the side you are going. */
+function ACROSS(sim) {
+  const { position, velocity } = sim.player.flight, way = position.clone().sub(sim.waveCruiser.flight.position).normalize();
+  return velocity.clone().projectOnPlane(way).add(V(1e-3, 0, 0)).normalize();
+}
 /** The volleys of a fight: for each its lanes, when they were laid and where, its shells and how many of those hit you. */
 function volleys(o) {
   const all = [];
@@ -807,6 +812,56 @@ function pairs(a, b, o) {
   }
   return got;
 }
+test('the rockets and the spit together: one warning, the rockets from either side and the spit between; full boost across it answers both', () => {
+  const run = (extra) => {
+    const got = { n: 0, apart: 0, rockets: 0, blobs: 0 };
+    for (const seed of [41, 42, 43, 44]) {
+      let last = false;
+      for (const k of rounds({ seed, left: 0.3, sector: 9, s: 80, hurt: true, off: ['prow', 'gun 1', 'gun 3'], extra, each({ sim, c, evs }) {
+        if (c.arms.now.length) last = c.arms.now.some((x) => x.name === 'rockets') && !c.arms.now.some((x) => x.name === 'thorns');
+        for (const e of evs) if (last && e.targetId === sim.player.id) { if (e.type === 'ordnanceHit') got.rockets++; else if (e.shot === 'rogueacid') got.blobs++; }
+        mends(sim);
+      } })) if (k.of.join() === 'rockets,spit' && k.struck.rockets && k.struck.spit) { got.n++; got.apart = Math.max(got.apart, Math.abs(k.struck.rockets - k.struck.spit)); }
+    }
+    return got;
+  };
+  const at = run((sim) => (sim.waveCruiser?.arms ? { throttle: 1, aimDir: sim.waveCruiser.flight.position.clone().sub(sim.player.flight.position).normalize() } : {})), straight = run({}), across = run((sim) => (sim.waveCruiser.arms?.now.length ? { throttle: 1, boost: true, aimDir: ACROSS(sim) } : {})), says = JSON.stringify([at, straight, across]);
+  assert.ok(COMBOS.some((k) => k.parts.join() === 'rockets,spit'));
+  assert.ok(straight.n >= 4 && across.n >= 4 && Math.max(straight.apart, across.apart) <= 0.4, says);
+  assert.ok(straight.rockets >= straight.n * 0.5 && at.blobs >= at.n * 2, says);
+  assert.ok(across.rockets <= across.n * 2 * 0.2 && across.blobs <= across.n * 0.1, says);
+});
+test('with another attack running the lightning lies still longer: whoever is at cruising speed and starts to turn within three tenths of a second of its laying is clear of it, and alone it is as it was', () => {
+  /** At cruising speed, and hard over `late` s after the thread is laid, across the way it runs. */
+  const waits = (late) => { let t = 0; return (sim) => {
+    const { quaternion } = sim.player.flight, laid = sim.lines.some((l) => l.spec.storm && l.phase !== 'follow');
+    t = laid ? t + DT : 0;
+    return t < late ? { throttle: 1 } : { throttle: 1, aimDir: V(0, 1, 0).applyQuaternion(quaternion) };
+  }; };
+  const run = (late, o) => {
+    const got = { n: 0, hits: 0, holds: new Set() };
+    for (const seed of [61, 62, 63, 64]) {
+      let laid = null, was = null;
+      fight({ seed, s: 80, hurt: true, extra: waits(late), ...o, each({ sim, c, evs, t }) {
+        const l = sim.lines.find((k) => k.spec.storm);
+        if (l && l.phase !== 'follow' && was === 'follow') laid = t;
+        was = l?.phase ?? null;
+        for (const e of evs) {
+          if (e.what === 'strikes' && e.attack === 'lightning') { got.n++; got.holds.add((t - laid).toFixed(1)); }
+          if (e.what === 'shocks' && e.who === sim.player.id) got.hits++;
+        }
+        mends(sim);
+      } });
+    }
+    return { ...got, holds: [...got.holds] };
+  };
+  const all = {};
+  for (const [two, off] of [['volley', ['gun 1', 'gun 3', 'gun 5', 'gun 6']], ['spit', ['gun 1', 'gun 3', ...STEEL]], ['any', []]]) all[two] = run(0.3, { off, left: 0.3 });
+  all.alone = run(0.2, { off: ['gun 1', 'gun 3', 'gun 5', 'gun 6', ...STEEL] });
+  const says = JSON.stringify(all);
+  for (const [two, hold] of [['volley', BOLT_TWO.hold], ['spit', BOLT_TWO.hold], ['any', BOLT_TWO.hold], ['alone', BOLT.hold]]) assert.deepEqual(all[two].holds, [hold.toFixed(1)], says);
+  for (const two of ['volley', 'spit', 'any']) assert.ok(all[two].n >= 5 && all[two].hits <= all[two].n * 0.2, says);
+});
 for (const [a, b, off] of [['volley', 'thorns', ['prow', 'gun 1', 'gun 3']], ['lightning', 'volley', ['gun 1', 'gun 3', 'gun 5', 'gun 6']]]) {
   test(`the ${a} and the ${b} together: warned of as one, and one pull up or down out of their plane answers both`, () => {
     assert.ok(COMBOS.some((k) => k.parts.join() === [a, b].join()));

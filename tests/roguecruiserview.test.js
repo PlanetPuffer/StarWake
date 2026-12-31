@@ -437,7 +437,7 @@ test("its lamps' light is whole as far as whom it is on, ends there if it burns 
   const { c, root, frame } = called(), lines = () => root.children.find((o) => o.name === 'lines'), at = new THREE.Vector3(), way = new THREE.Vector3(), m = new THREE.Matrix4();
   for (const phase of ['hold', 'burn']) {
     let shot = null;
-    for (let i = 0; i < 60 * 90 && !shot; i++) { frame(); shot = c.arms.lines.find((l) => l.phase === phase && l.ship.of !== 'prow' && c.arms.now.some((a) => a.lines.includes(l))); }
+    for (let i = 0; i < 60 * 180 && !shot; i++) { frame(); shot = c.arms.lines.find((l) => l.phase === phase && c.arms.now.some((a) => a.name === 'lamps' && a.lines.includes(l))); }
     assert.ok(shot, phase);
     const mark = c.arms.now.find((a) => a.lines.includes(shot)).mark.flight.position, near = lines().geometry.getAttribute('aNear');
     const laid = new THREE.Line3(shot.from, shot.to), on = new THREE.Vector3(), end = new THREE.Vector3();
