@@ -16,11 +16,8 @@ import { axleOf, gunWay } from '../src/sim/skygun.js';
 import { SKYGUARD, SKYGUARD_COMES, createSkyguards } from '../src/sim/skyguard.js';
 import { PRIMARY_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
-import { debugCommand } from '../src/input/debugkeys.js';
 const attack = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
 
-/** …with sky guards asked for. */
-const guarded = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o }, { skyguards: true });
 
 /** What became of everybody in `seconds` of the attack `o`, in few letters. */
 function hashOf(o, seconds) {
@@ -52,9 +49,9 @@ function fly(sim, seconds, each = () => {}) {
   }
 }
 const all = (sim) => sim.baseFight.packs.flatMap((p) => p.bells);
-test('asked for, one pod of a wave has one from sector 8, in the place of three soldiers, never in a raid nor beside a bulwark or a digger, and no more than two are there at once', () => {
+test('one pod of a wave has one from sector 8, in the place of three soldiers, never in a raid nor beside a bulwark or a digger, and no more than two are there at once', () => {
   for (const o of [{ seed: 2 }, { seed: 3, size: 'siege' }, { seed: 4, sector: 12 }]) {
-    const with1 = guarded(o);
+    const with1 = attack(o);
     let most = 0;
     fly(with1, 150, () => { most = Math.max(most, all(with1).filter((b) => b.ship.role === 'skyguard' && b.ship.alive).length); });
     const packs = with1.baseFight.packs.filter((p) => p.all), has = packs.filter((p) => p.guards);
@@ -66,17 +63,13 @@ test('asked for, one pod of a wave has one from sector 8, in the place of three 
     }
   }
   for (const o of [{ sector: 7 }, { size: 'raid', sector: 12 }]) {
-    const sim = guarded(o);
+    const sim = attack(o);
     fly(sim, 60);
     assert.ok(sim.baseFight.packs.length > 0 && all(sim).every((b) => b.ship.role !== 'skyguard'));
   }
 });
-test('it has a debug key beside that of the attack', () => {
-  assert.deepEqual(debugCommand({ code: 'F9' }, 'playing', true), ['bloomAttack', 'guarded']);
-  assert.deepEqual(debugCommand({ code: 'Delete' }, 'playing', true), ['bloomAttack']);
-});
 test('a shot at the end of its gun hits it, and one under the barrel goes by', () => {
-  const sim = guarded({ seed: 2 });
+  const sim = attack({ seed: 2 });
   let b = null;
   fly(sim, 60, () => { b ??= all(sim).find((o) => o.ship.role === 'skyguard'); });
   const { ship } = b, { flight: { position: p, quaternion: q } } = ship, at = (x, y, z) => new Vector3(x, y, z).applyQuaternion(q).add(p);
@@ -89,7 +82,7 @@ test('a shot at the end of its gun hits it, and one under the barrel goes by', (
 });
 
 test('its gun is hit where it points, whichever way that is, and a shot through where it is not goes by', () => {
-  const sim = guarded({ seed: 2 });
+  const sim = attack({ seed: 2 });
   let b = null;
   fly(sim, 60, () => { b ??= all(sim).find((o) => o.ship.role === 'skyguard'); });
   const { ship } = b, { aim } = ship.skyguard, said = [];
@@ -112,7 +105,7 @@ test('its gun is hit where it points, whichever way that is, and a shot through 
 const FIGHTS = process.env.GUARD_ALL
   ? ['small', 'third', 'full'].flatMap((base) => Array.from({ length: 20 }, (_, i) => i + 1).flatMap((seed) => ['ground', 'both'].map((kind) => ({ base, seed, kind }))))
   : Array.from({ length: 20 }, (_, i) => ({ base: ['small', 'third', 'full'][i % 3], seed: i + 1, kind: i % 4 === 3 ? 'both' : 'ground' }));
-const fightOf = ({ base, seed, kind }) => guarded({ base: BASES[base], seed, kind });
+const fightOf = ({ base, seed, kind }) => attack({ base: BASES[base], seed, kind });
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 // Its ground plan, `[on, aside]` from its middle the way it points: the drum, and the barrel before and behind it (they reach 13.9 on and 7.8 back, 6 to a side).
 const PLAN = [...[-2.7, 0, 2.7].flatMap((on) => [-6, 0, 6].map((side) => [on, side])), ...[-7.6, 7, 10.5, 13.7].flatMap((on) => [-1.1, 1.1].map((side) => [on, side]))];
@@ -228,7 +221,7 @@ test('planted, real shots reach it from straight above and from half the other w
 
 /** A fight and its first sky guard, flown till that is in `phase`. */
 function until(phase, o = { base: BASES.full, seed: 3 }) {
-  const sim = guarded(o);
+  const sim = attack(o);
   let b = null;
   for (let i = 0; i < 120 / DT && !(b && (phase === 'down' ? b.climbs === 0 : b.phase === phase)); i++) { fly(sim, DT); b ??= all(sim).find((s) => s.skyguard) ?? null; }
   assert.ok(b && b.ship.alive && (phase === 'down' ? b.climbs === 0 : b.phase === phase), `one comes as far as ${phase}`);
@@ -324,7 +317,7 @@ test('a bolt, a missile, a mortar\'s shell and a blast beside it take hull off i
   }
 });
 test('the base\'s guns, its mortars\' blasts, its rockets and the Garage\'s vehicles all take hull off it, on its way and planted', () => {
-  const sim = guarded({ base: EVERYTHING, seed: 2 }), by = { goes: new Set(), planted: new Set() }, was = new Map(), last = new Map();
+  const sim = attack({ base: EVERYTHING, seed: 2 }), by = { goes: new Set(), planted: new Set() }, was = new Map(), last = new Map();
   const cars = () => sim.baseFight.garage.cars.map((c) => c.ship);
   for (let i = 0; i < 95 / DT; i++) {
     sim.step(DT, controls(sim));
@@ -392,7 +385,7 @@ test('each first gun alone kills it within 20 s at sector 8', () => {
 test('lost, it lies where it fell, as long as a bulwark does, its gun before it, and the soldiers go round it', () => {
   let near = 0;
   for (const [base, seed] of [['third', 4], ['full', 2], ['small', 3], ['full', 14], ['third', 10]]) {
-    const sim = guarded({ base: BASES[base], seed, size: 'siege' });
+    const sim = attack({ base: BASES[base], seed, size: 'siege' });
     let b = null, body = null, turned = null;
     const from = new Vector3(), gone = () => sim.time - b.lost;
     for (let i = 0; i < 90 / DT && !(b && gone() > b.lies + LOST.sinks); i++) {
@@ -430,7 +423,7 @@ const BOTH = { by: 'bloom', size: 'assault', base: BASES.full, sector: 8, kind: 
 const guardsOf = (sim) => all(sim).filter((b) => b.skyguard && b.ship.alive);
 /** A fight in both places flown till a guard of it is `phase` ('goes': out of its pod and rolling; 'off': off its lane to its place). */
 function bothTill(phase, seed = phase === 'goes' ? 5 : 3) { // (one of seed 5 rolls a long while on its lane)
-  const sim = guarded({ ...BOTH, seed }), is = (b) => (phase === 'goes' ? b.climbs === 0 && b.age > 2 && b.leg === 'lane' : phase === 'off' ? b.leg === 'out' : b.phase === (phase === 'lifts' ? 'stands' : phase));
+  const sim = attack({ ...BOTH, seed }), is = (b) => (phase === 'goes' ? b.climbs === 0 && b.age > 2 && b.leg === 'lane' : phase === 'off' ? b.leg === 'out' : b.phase === (phase === 'lifts' ? 'stands' : phase));
   let b = null;
   for (let i = 0; i < 150 / DT && !(b && is(b)); i++) { fly(sim, DT); b = guardsOf(sim).find(is) ?? null; }
   assert.ok(b, `one comes as far as ${phase}`);
@@ -474,7 +467,7 @@ test('after a while above, a planted one stands where it did, and a rolling one 
 test('one still in its pod when you go up comes back with its pack: behind it, and no farther than it can have rolled', () => {
   let withPack = 0;
   for (const seed of [1, 2, 3, 4, 5]) {
-    const sim = guarded({ ...BOTH, seed });
+    const sim = attack({ ...BOTH, seed });
     for (let i = 0; i < 150 / DT && !sim.baseFight.packs.some((p) => p.guards); i++) fly(sim, DT);
     assert.deepEqual(guardsOf(sim), [], `seed ${seed}: none is out`);
     for (const above of [1, 20, 60]) {
@@ -513,7 +506,7 @@ test('only the living come back: no wreck of theirs, a sky guard\'s or a bulwark
   for (const [role, seed] of [['skyguard', 3], ['bulwark', 3]]) {
     let sim = null, b = null;
     for (let s = seed; s < seed + 20 && !b; s++) {
-      sim = guarded({ ...BOTH, seed: s });
+      sim = attack({ ...BOTH, seed: s });
       for (let i = 0; i < 90 && !b; i++) { fly(sim, 1); b = all(sim).find((o) => o.ship.role === role && o.ship.alive && o.climbs === 0) ?? null; }
     }
     assert.ok(b, role);

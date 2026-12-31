@@ -7,7 +7,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Stalled, keeper, within } from '../scripts/chrome.mjs';
+import { Stalled, keeper, onPage, within } from '../scripts/chrome.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const posix = { skip: process.platform === 'win32' && 'the stand-in is started by its first line' };
@@ -20,7 +20,7 @@ function standIn() {
   const dir = mkdtempSync(join(tmpdir(), 'starwake-stall-')), chrome = join(dir, 'chrome.cjs');
   writeFileSync(chrome, `#!${process.execPath}
 const fs = require('node:fs'), net = require('node:net');
-fs.writeFileSync(${JSON.stringify(join(dir, 'pid-'))} + process.pid, '');
+fs.writeFileSync(${JSON.stringify(join(dir, 'pid-'))} + process.pid, process.argv.slice(2).join('\\n'));
 process.on('SIGTERM', () => {});
 setTimeout(() => process.exit(), 60000); // (never left for good by a failing test)
 const first = fs.readdirSync(${JSON.stringify(dir)}).filter((f) => f.startsWith('pid-')).length === 1;
@@ -174,4 +174,53 @@ test('a fault of the work itself is not tried again', async () => {
   await assert.rejects(camera.use('scene a', async () => { times++; throw new Error('no such planet'); }), /^Error: no such planet$/);
   assert.deepEqual([times, all.length], [1, 1]);
   await camera.end();
+});
+
+/** Stand-in browsers whose pages are numbered, for `onPage`. */
+function pages() {
+  const { all, start } = browsers(), given = [];
+  const withPages = async (how) => {
+    given.push(how);
+    const one = await start(), n = all.length;
+    one.browser.newPage = async () => n;
+    return one;
+  };
+  return { all, given, start: withPages };
+}
+
+test('work on a page that never answers is ended, and done again in a fresh browser with the same switches', async () => {
+  const { all, given, start } = pages();
+  const got = await onPage('a test', (page) => (page === 1 ? new Promise(() => {}) : page), { seconds: 0.05, switches: ['--one'], start });
+  assert.equal(got, 2);
+  assert.deepEqual(all.map((b) => [b.killed, b.ended]), [[true, true], [false, true]]);
+  assert.deepEqual(given, [{ switches: ['--one'] }, { switches: ['--one'] }]);
+});
+
+test('work on a page that stalls twice fails by the test\'s name', async () => {
+  const { all, start } = pages();
+  await assert.rejects(onPage('the deck fits', () => new Promise(() => {}), { seconds: 0.05, start }), /^Error: the deck fits: no answer .*the second time/);
+  assert.deepEqual(all.map((b) => [b.killed, b.ended]), [[true, true], [true, true]]);
+});
+
+test('a failed assertion is not done again, whatever its words, and its browser is closed', async () => {
+  const { all, start } = pages();
+  await assert.rejects(onPage('a test', () => assert.fail('the panel has been closed'), { start }), { code: 'ERR_ASSERTION' });
+  assert.deepEqual(all.map((b) => [b.killed, b.ended]), [[false, true]]);
+});
+
+test('a test whose Chrome is wedged is tried once more, then fails by name, with only its own switches, leaving none behind', posix, async () => {
+  const stand = standIn(), script = join(stand.dir, 'work.mjs');
+  writeFileSync(script, `import { onPage } from ${JSON.stringify(new URL('../scripts/chrome.mjs', import.meta.url).href)};
+await onPage('the deck fits', async () => {});
+`);
+  try {
+    const r = spawnSync(process.execPath, [script], { env: { ...process.env, CHROME: stand.chrome, STAND_IN: 'wedged', STARWAKE_WAIT_SCALE: '0.05' }, encoding: 'utf8', timeout: 60000 });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /Error: the deck fits: no answer.*the second time/);
+    assert.equal(stand.started().length, 2);
+    const switches = readFileSync(join(stand.dir, `pid-${stand.started()[0]}`), 'utf8');
+    assert.match(switches, /--headless=new/);
+    assert.doesNotMatch(switches, /--use-angle=|--ignore-gpu-blocklist/); // (none of the usual ones: Playwright's own are not ours)
+    assert.ok(await gone(stand.started()), 'a stand-in Chrome is still running');
+  } finally { stand.remove(); }
 });

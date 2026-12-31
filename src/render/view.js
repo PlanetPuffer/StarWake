@@ -18,7 +18,7 @@ import { kitSwatch } from './playership.js';
 import { turretSwatch } from './turrets.js';
 import { FLAME } from './flames.js';
 import { buildActors } from './actors.js';
-import { WAIT } from './warmup.js';
+import { WAIT, warmWaiting, workOn } from './warmup.js';
 import { makeNoise } from './roguenoise.js';
 import { createRogueSky } from './roguesky.js';
 import { createGangView } from './gangview.js';
@@ -301,7 +301,7 @@ export function* buildView(sim, gfx, base = null) {
   if (snare) yield* snare.build();
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
   if (deadShip) yield* deadShip.build(gfx);
-  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
+  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers, poseOf);
   const cairn = sim.baseFight?.inSpace ? createCairnBelow(sim, root, effects) : null; // your base, far below the fight over it
   const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects) : null; // …and yours beside it (broken, the level under it fights)
   const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
@@ -402,6 +402,12 @@ export function* buildView(sim, gfx, base = null) {
   }
 
   let early = []; // the events of `settle`, for the first frame to return
+  const readied = new Map(); // what was asked for before it came, by design: whether it is made ready yet
+  /** A cruiser of `design` made ready while this is on screen: its steps. */
+  function* ready(design) {
+    yield* cruiserFight.prepare(design);
+    yield* warmWaiting(gfx, scene);
+  }
 
   /** Everything placed as the sim stands, `alpha` of the way through its step, and the camera; returns the sim's events. */
   function place(dt, alpha, aimQuaternion, shake, jump, steady) {
@@ -490,6 +496,7 @@ export function* buildView(sim, gfx, base = null) {
     decoy.sync(sim.decoy, time);
     if (base && sim.baseFight) actors.postGuns(camera.position);
     actors.draw(dt, camera, gfx.renderer.domElement.height, world.foes);
+    cruiserFight.draw(camera, gfx.renderer.domElement.height);
     airfield?.draw(camera, gfx.renderer.domElement.height, world.foes);
     world.bend?.(actors.bends);
     if (base && sim.baseFight) {
@@ -550,14 +557,27 @@ export function* buildView(sim, gfx, base = null) {
       scene.add(camera);
       camera.add(streaks.object);
     },
+    /** `then()` once a cruiser of `design` is made ready, to come without a stop: at once if it is, or has come; else after a slice in each frame `later` gives. A call while it is being made is left to the first. */
+    whenReady(design, then, later) {
+      const made = readied.get(design);
+      if (made === false) return;
+      if (made || cruiserFight.made(design)) { then(); return; }
+      readied.set(design, false);
+      const steps = ready(design);
+      const more = () => {
+        if (!workOn(steps, 4).done) later(more);
+        else { readied.set(design, true); then(); }
+      };
+      more();
+    },
     /** Everything in its place for the first frame, before it is seen: a generator, in steps as buildView. */
     *settle() {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
       if (sim.cruiserDue === 'crescent') crescent.ready();
       else if (sim.baseFight?.cruiserDue === 'crescent') crescent.ready(true);
-      else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
-      else if (sim.baseFight?.cruiserDue) yield* cruisers.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
+      else if (sim.cruiserDue) yield* cruiserFight.prepare(sim.cruiserDue);
+      else if (sim.baseFight?.cruiserDue) yield* cruiserFight.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
       yield* actors.read(gfx.quality);
       beacon?.ready();
       gate.ready();

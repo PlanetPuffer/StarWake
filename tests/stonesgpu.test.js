@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { chromeArgs, findChrome } from '../scripts/shot-lib.mjs';
 import { ROCK_EXTENT, ROCK_MATERIALS } from '../src/gen/scene.js';
 
@@ -65,12 +65,10 @@ out.errors = renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostic
 window.result = out;
 `;
 
-test('every stone of space fills the sphere the sim hits, and none reaches past what the planner keeps clear', { skip: chrome ? false : 'no Chrome here' }, async () => {
+test('every stone of space fills the sphere the sim hits, and none reaches past what the planner keeps clear', { skip: chrome ? false : 'no Chrome here' }, async (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { outputFiles: [{ text }] } = await build({ stdin: { contents: PAGE, resolveDir: root }, bundle: true, format: 'iife', write: false, logLevel: 'error' });
-  const browser = await chromium.launch({ executablePath: chrome, args: chromeArgs() });
-  try {
-    const page = await browser.newPage();
+  await onPage(t.name, async (page) => {
     const broken = [];
     page.on('pageerror', (e) => broken.push(String(e)));
     await page.setContent('<!doctype html><body></body>');
@@ -91,5 +89,5 @@ test('every stone of space fills the sphere the sim hits, and none reaches past 
     assert.equal(out.again, 0, 'a stone already drawn is drawn again');
     assert.deepEqual(out.colours.back, out.colours.first, 'let go and drawn again, it is another stone');
     assert.notDeepEqual(out.colours.gone, out.colours.first, 'its maps were not let go');
-  } finally { await browser.close(); }
+  }, { switches: chromeArgs() });
 });

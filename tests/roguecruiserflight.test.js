@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FLIGHT, ROUND, charge, createFlight, kick, leave, lose, share, stay, stepFlight, turnsOn } from '../src/sim/roguecruiserflight.js';
+import { FLIGHT, ROUND, charge, createFlight, meeting, kick, leave, lose, share, stay, stepFlight, turnsOn } from '../src/sim/roguecruiserflight.js';
 import { madeBy } from './madekit.js';
 import { AGAINST, CALM, DT, LOSSES, flown, fly, hullBy, lost, pilot } from './roguecruiserkit.js';
 
@@ -55,7 +55,7 @@ test('while it glides nothing but its fins pushes it across, each against its ow
     const got = across(s, s.vel.clone().sub(was).divideScalar(DT)), by = across(s, s.push);
     assert.ok(got.distanceTo(by) < 0.6, `${got.toArray()} against ${by.toArray()}`); // (the engines' own way turns with it in the step)
     pushed += by.length() > 5; most = Math.max(most, by.length());
-    s.fins.forEach((f, i) => { if (f.fire > 0) assert.ok(lit[i] >= FLIGHT.lights - 0.03, `fin ${i} had glowed ${lit[i]}`); lit[i] = f.lit > 0 ? lit[i] + DT : 0; });
+    s.fins.forEach((f, i) => { if (f.fire > 0) assert.ok(lit[i] >= FLIGHT.glows - 0.03, `fin ${i} had glowed ${lit[i]}`); lit[i] = f.lit > 0 ? lit[i] + DT : 0; });
     was.copy(s.vel);
   });
   assert.ok(pushed > 60 && most > 15 && most <= FLIGHT.jet * 1.01);
@@ -159,7 +159,26 @@ test('a charge\'s line is laid as it launches: you step aside, and it goes on do
       near = Math.min(near, s.pos.distanceTo(target.pos));
     });
     assert.ok(launched && near > 200, `seed ${seed}: ${near}`);
-    assert.ok(s.line.angleTo(line) < 0.02, `seed ${seed}: its line moved by ${s.line.angleTo(line)}`);
+    assert.ok(s.line.angleTo(line) < 1e-6, `seed ${seed}: its line moved by ${s.line.angleTo(line)}`);
+  }
+});
+
+test('what a charge\'s beams meet at comes to whoever flies on as they were, straight at it too: its line stays there as it bears off itself', () => {
+  for (const how of ['still', 'straight', 'at']) {
+    let met = 0, charges = 0;
+    for (const seed of SEEDS) {
+      const target = pilot(how), s = createFlight({ seed, at: [0, 0, 430] }), end = V(), way = V();
+      let miss = Infinity;
+      charge(s);
+      fly(s, target, 7, () => {
+        if (s.state !== 'run' || !s.charging || s.since < FLIGHT.lights) return;
+        way.subVectors(meeting(s, end), s.pos);
+        miss = Math.min(miss, way.multiplyScalar(Math.max(0, Math.min(1, V().subVectors(target.pos, s.pos).dot(way) / way.lengthSq()))).add(s.pos).distanceTo(target.pos));
+      });
+      charges++;
+      if (miss < 12) met++;
+    }
+    assert.ok(met >= 0.8 * charges, `${how}: ${met} of ${charges} came to them`);
   }
 });
 

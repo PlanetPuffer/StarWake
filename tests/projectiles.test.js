@@ -24,6 +24,21 @@ test('step moves by vel*dt and records prev', () => {
   });
 });
 
+test('a pulled shot bends as one would fall, the same in however many steps, and a reused slot flies straight again', () => {
+  const p = createProjectiles(1), at = (steps) => {
+    let end = null;
+    p.spawn(shot({ pos: new Vector3(), vel: new Vector3(4, 0, -100), life: 1.01, pull: new Vector3(-8, 0, 0) }));
+    for (let i = 0; i < steps; i++) p.step(1 / steps);
+    p.forEachActive((b) => { end = b.pos.clone(); });
+    p.step(0.5);
+    return end;
+  };
+  for (const steps of [1, 60]) assert.ok(at(steps).distanceTo(new Vector3(0, 0, -100)) < 1e-9);
+  p.spawn(shot({ pos: new Vector3(), vel: new Vector3(4, 0, -100) }));
+  p.step(0.5);
+  p.forEachActive((b) => assert.ok(b.pos.distanceTo(new Vector3(2, 0, -50)) < 1e-9));
+});
+
 test('spawn copies its vectors instead of keeping the caller objects', () => {
   const p = createProjectiles(2);
   const pos = new Vector3(5, 0, 0);

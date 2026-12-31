@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { AT_A_TIME, READY, WAIT, createReadiness, unculled, warmUp, workOn } from '../src/render/warmup.js';
+import { AT_A_TIME, READY, WAIT, createReadiness, unculled, warmUp, warmWaiting, workOn } from '../src/render/warmup.js';
 import { createSim } from '../src/sim/world.js';
 import { inOneGo } from '../src/core/steps.js';
 import { ENVIRONMENTS, seedFor } from '../src/gen/scene.js';
@@ -266,6 +266,32 @@ test('a fleet battle opens in its first step, and both its capital ships are mad
   view.dispose();
 });
 
+test('what waits unseen is drawn as the rest is made ready, and is unseen again; and can be made ready alone, with the rest on screen left as it was', () => {
+  for (const alone of [false, true]) {
+    const scene = new THREE.Scene(), part = (on) => { const o = new THREE.Mesh(); o.visible = on; scene.add(o); return o; }, seen = part(true), hidden = part(false), waits = part(false), drawn = [];
+    waits.userData.waits = true;
+    const gfx = { compile: () => 1, compiled: () => true, meet: () => false, tried: () => false, warm: (_, some) => drawn.push(...some, scene.children.filter((o) => o.visible).length) };
+    const steps = alone ? warmWaiting(gfx, scene) : warmUp(gfx, { scene, *settle() {} });
+    for (let s = steps.next(); !s.done; s = steps.next(true)) assert.ok(seen.visible && !waits.visible && !hidden.visible);
+    assert.deepEqual(drawn, alone ? [waits, 1] : [seen, 1, waits, 1]);
+  }
+});
+
+test('what the game hides or shows while the rest is being made ready stays as the game has it, and a warming draw shows nothing it hid', () => {
+  const scene = new THREE.Scene(), part = (on) => { const o = new THREE.Mesh(); o.visible = on; scene.add(o); return o; };
+  const seen = part(true), hidden = part(false), comes = part(false), waits = part(false), drawnHidden = [];
+  comes.userData.waits = waits.userData.waits = true;
+  let changed = false;
+  const gfx = { compile: () => 1, compiled: () => true, meet: () => false, tried: () => false, warm: () => { if (changed && seen.visible) drawnHidden.push(seen); } };
+  const steps = warmUp(gfx, { scene, *settle() {} });
+  while (steps.next().value !== READY);
+  [seen.visible, hidden.visible, comes.visible] = [false, true, true]; // it came into the fight while the rest waited
+  comes.userData.waits = false;
+  changed = true;
+  for (let s = steps.next(true); !s.done; s = steps.next(true)) assert.deepEqual([seen, hidden, comes, waits].map((o) => o.visible), [false, true, true, false]);
+  assert.deepEqual(drawnHidden, []);
+});
+
 test('what is in a hidden group is compiled, and is not taken for drawn', () => {
   const gfx = stubGfx(), { view } = stage(), box = new THREE.Group(), inside = new THREE.Mesh();
   box.add(inside);
@@ -327,4 +353,32 @@ test('over the base the camera takes no wall for one till it has once been clear
   wall = open * 0.6;
   assert.ok(far() < open * 0.65, 'and no wall was one after that');
   view.dispose();
+});
+
+test('a cruiser asked for before it comes is made ready once: a call while it is being made is left to the first, and none warms it again, ready or already come', () => {
+  const stand = () => {
+    const gfx = stubGfx(), sim = createSim({ seed: 5 }), view = createView(sim, gfx), later = [], came = [];
+    view.frame(1 / 60, 1, new THREE.Quaternion());
+    const ask = () => view.whenReady('sheath', () => came.push(view.scene.getObjectByName('cruiser sheath')), (more) => later.push(more));
+    const run = () => { for (let i = 0; i < 5000 && later.length; i++) later.shift()(); };
+    return { gfx, sim, view, later, came, ask, run };
+  };
+  const first = stand();
+  first.ask();
+  first.ask();
+  assert.ok(first.later.length <= 1, 'two loops of it');
+  first.run();
+  assert.equal(first.came.length, 1);
+  const draws = first.gfx.draws.length;
+  first.ask();
+  assert.deepEqual([first.came.length, first.later.length, first.gfx.draws.length], [2, 0, draws]);
+  first.view.dispose();
+
+  const alive = stand();
+  assert.ok(alive.sim.callRogueCruiser(11));
+  alive.view.frame(1 / 60, 1, new THREE.Quaternion());
+  alive.ask();
+  assert.deepEqual([alive.came.length, alive.later.length, alive.gfx.draws.length], [1, 0, 0]);
+  assert.ok(alive.came[0].visible, 'it is hidden');
+  alive.view.dispose();
 });

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { findChrome } from '../scripts/shot-lib.mjs';
 
 const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
@@ -48,13 +48,11 @@ const MAW_BUTTONS = 17;
 const meets = (a, b) => a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 && a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
 const apart = (boxes, at) => boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${at}`)));
 
-test('aboard, and in the dock, every button has its own place and takes a click, and nothing is cut off', { skip: !chrome && 'no Chrome here' }, async () => {
+test('aboard, and in the dock, every button has its own place and takes a click, and nothing is cut off', { skip: !chrome && 'no Chrome here' }, async (t) => {
   const { outputFiles: [{ text }] } = await build({
     entryPoints: [fileURLToPath(new URL('../src/ui/bay.js', import.meta.url))], bundle: true, format: 'iife', globalName: 'Bay', write: false,
   });
-  const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
-  try {
-    const page = await browser.newPage();
+  await onPage(t.name, async (page) => {
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     // The owner's screens and the usual ones, and the smallest the design fits without scrolling.
     // Then the smallest again in a wide font, for a computer without the game's own.
@@ -106,7 +104,5 @@ test('aboard, and in the dock, every button has its own place and takes a click,
       apart(dock, at);
       for (const b of dock) assert.ok(b.hit, `${b.name} takes a click: ${at}`);
     }
-  } finally {
-    await browser.close();
-  }
+  });
 });

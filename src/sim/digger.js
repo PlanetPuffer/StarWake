@@ -185,6 +185,8 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     return doorOf(b, on, x, z);
   }
 
+  /** What the record calls the thing of mark `m`. */
+  const thingOf = ({ e, kind, at }) => `${kind} ${at ?? e.stand.at}`;
   /** The scar `b` works on `on` from where it stands: the one that is there, or a new one. */
   function scarOf(b, on) {
     const p = b.ship.flight.position, here = (d) => d.on === on && hypot2(d.x - p.x, d.z - p.z) < SCARRED.near;
@@ -405,13 +407,13 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
   }
 
   return {
-    /** Every scar it and its like have made; what the record keeps of them, a thing by where it stands, and them again from that. */
+    /** Every scar it and its like have made; what the record keeps of them, a thing by its kind and its place (a gun stands where the section of wall under it does), and them again from that. */
     scars: {
       list: drilled,
-      kept: () => drilled.filter((d) => d.on.alive).map(({ on, ...d }) => ({ ...d, tx: on.flight.position.x, tz: on.flight.position.z })),
+      kept: () => drilled.filter((d) => d.on.alive).map(({ on, ...d }) => ({ ...d, thing: thingOf(ground.marks.find(({ e }) => e === on)) })),
       again(kept = []) {
-        for (const { tx, tz, ...d } of kept) {
-          const on = ground.marks.find(({ e }) => e.alive && hypot2(e.flight.position.x - tx, e.flight.position.z - tz) < 0.5)?.e;
+        for (const { thing, ...d } of kept) {
+          const on = ground.marks.find((m) => m.e.alive && thingOf(m) === thing)?.e;
           if (on) drilled.push({ ...d, on }); // (what has fallen meanwhile has none)
         }
       },

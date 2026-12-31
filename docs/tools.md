@@ -208,7 +208,8 @@ whole. Each tool's own header says more.
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
   way up in the picture). `--sound`: with the game's own sound under it, `--sound effects` without its music (`scripts/film/sound.mjs`). `--stills` first: three pictures a scene on one sheet, in half a minute. `--at 0.1,0.5,0.9`: at those shares of each scene instead; `--zoom n`: nearer; `--pictures 2`: each still by itself too, at twice the size. The film is 1280x720 (`--ratio 1.5`: 1080p), 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
-  (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits).
+  (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits). A test that opens a page does it through
+  that file's `onPage`, which does the same.
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
@@ -423,6 +424,8 @@ whole. Each tool's own header says more.
   harm a minute by who did it, that of the last 15 s of those shot down, and how each fight ended; for why a hand loses where `basefight.mjs` says how often.
 - `node tests/tools/basewhose.mjs <none,empty,light,mixed,heavy> <raid|assault|siege> <sector> <seeds, 101-116> [ground|both] [satellite's level]`: whose harm falls on what in that fight with
   nobody flying (your guns, wall, tower, ships, the Garage's vehicles) and what of it is mended, a column for each load of the Garage; for why a base holds oftener where `basefight.mjs` says how often.
+- `node tests/tools/spacewhose.mjs <navy|bloom> <assault|siege> <sector> <seeds, 101-112> [satellite's levels, 0,4] [base: full] [hands: away] [gun: pulse]`: the same question of the attack in space, with nobody flying or one of the hands: who shoots down the pods or dropships, the great ship and the
+  raiders, what the great gun is at, how often the satellite is struck and broken, a column for each level of it; a second or two a fight.
 - `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,
   shot down or landed, crouches and leaps your wall in that fight, and how long it lives; for a change to when they come or their numbers.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and

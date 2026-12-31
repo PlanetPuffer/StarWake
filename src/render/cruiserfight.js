@@ -5,13 +5,21 @@
 // its shell are the broadsides' own (lanes.js, capitalfight.js). The beams are one instanced draw.
 import * as THREE from 'three';
 import { UNIT, drawnAs } from '../gen/cruiserplan.js';
-import { GUNS, UNIT as ROGUE_UNIT, aimOf } from '../gen/roguecruiserplan.js';
+import { GUNS, SWINGS, UNIT as ROGUE_UNIT, aimOf, muzzleAt } from '../gen/roguecruiserplan.js';
 import { GREAT_GUN } from '../sim/cruiser.js';
 import { hullPoint } from '../sim/boss.js';
 import { FLIGHT } from '../sim/roguecruiserflight.js';
+import { SHOOTS_DOWN, SPIT } from '../sim/roguecruiserguns.js';
 import { CAPITAL_ARRIVAL } from '../sim/capital.js';
 import { recoil } from './actors.js';
 import { LEAVE_TIME, capitalSlide } from './capital.js';
+import { aimedAt, createRogueLight } from './roguecruiserlight.js';
+import { createLines, shotLine } from './lines.js';
+import { createRogueCharge } from './roguecharge.js';
+import { createRogueRockets } from './roguerockets.js';
+import { ROGUE_CRUISER } from './roguecruiser.js';
+import { barrelOf, steelLane } from './roguesteel.js';
+import { ROW_LINES, rowLines } from './thornrow.js';
 
 const RUN_BACK = 1.6;            // its great barrel runs home this long after a shot (seconds)
 const COOL = 0.6;                // a spoiled breech goes dark over this
@@ -28,6 +36,17 @@ const SPOIL = 4;                 // the blast in a breech whose shot is spoiled 
 const Z = new THREE.Vector3(0, 0, 1);
 /** The rogues' (roguecruiser.js): how fast its engines' flames and its guns follow (a second), how far a gun turns off its nose (radians), its flames as it glides against a run's, how much longer they are as a run begins (`surge`); on a run they come up at once, whatever the sim's are still spooling (by `kicks` of a whole burn a second), their core full as it begins and `cruises` of it at speed; and from what share of its hull a part smokes. */
 const ROGUE = { burns: 6, surge: 0.8, aims: 2.5, turns: 0.3, idles: 0.62, kicks: 5.9, cruises: 0.45, smokes: 0.5 };
+/**
+ * Its guns as they fire: how fast one with a mark of its own comes round to it (a second, and at most, radians a second); how bright a lamp's bore is as its line
+ * follows, holds and burns; how fast a bore goes dark (a second); how far a barrel jumps back at each blob of spit, of a whole shot's; how fast the sparks of its point come up.
+ */
+const FIRES = Object.freeze({ aims: 10, turns: 2.6, follow: 0.45, hold: 0.8, burn: 1.25, cools: 3.5, spits: 0.25, sparks: 8 });
+/** The lamps' burning light, in their old navy's blue: dim enough that its haze stays by the beam, which is no wider than its bore. It runs past you and your eye, so that end thins away. */
+const GUN_NAMES = GUNS.map((g) => g.name);
+const LAMPLIGHT = Object.freeze({ aim: new THREE.Color(0.2, 0.62, 1.5), glow: new THREE.Color(0.08, 0.34, 0.95), core: new THREE.Color(0.7, 1.05, 1.4), near: 60 });
+const LAMP_PAST = Object.freeze({ ...LAMPLIGHT, near: 400 }); // …and what of it is past its mark, from there on: your eye is right by it, inside its haze
+const THROWN = new Set(['great', 'volley']); // a shell down a lane, and so its gun kicks
+const GUN_LINES = 39 + ROW_LINES; // of those drawn at once: four to each lamp that burns, two to a lane, two to a rocket's flame, three to a charge; and a row of thorns that warns
 
 const _at = new THREE.Vector3(), _to = new THREE.Vector3(), _way = new THREE.Vector3(), _s = new THREE.Vector3();
 const _aim = { yaw: 0, pitch: 0 }, _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
@@ -46,8 +65,8 @@ export function slideIn(d, object, alpha, effects) {
   }
 }
 
-/** `sim`'s cruisers under `root`, stood through `cruisers` (cruiser.js createCruisers), which draws them. `lit` counts the beams drawn. */
-export function createCruiserFight(sim, root, effects, cruisers) {
+/** `sim`'s cruisers under `root`, stood through `cruisers` (cruiser.js createCruisers), which draws them; `poseOf(ship)`, how any other ship is drawn (actors.js). `lit` counts the beams drawn. */
+export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
   const drawn = new Map(); // by id: the sim's `c`, its `ship`, and what moves it
   const burns = Array.from({ length: MOST }, () => ({ from: new THREE.Vector3(), to: new THREE.Vector3(), left: 0 }));
   const material = new THREE.MeshBasicMaterial({ color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
@@ -57,10 +76,34 @@ export function createCruiserFight(sim, root, effects, cruisers) {
   beams.count = 0;
   beams.frustumCulled = false;
   root.add(beams);
+  let lamplight = null, lightning = null, rockets = null, charge = null; // the rogues' guns' lines, their point's lightning, their great rockets and their charge: made with the first of their cruisers, or before it (prepare)
+
+  /** The light and the rockets of the rogues' guns, made once. */
+  function arm() {
+    if (lamplight) return;
+    lamplight = createLines(root, GUN_LINES);
+    lightning = createRogueLight(root, { poseOf });
+    rockets = createRogueRockets(sim, root, effects);
+    charge = createRogueCharge(root);
+  }
+
+  /** What those are drawn in: each hides itself while there is none of it, but the lines, which are hidden until a cruiser of theirs has come. */
+  const guns = () => [lamplight.mesh, lightning.ready(), rockets.mesh, charge.beams.rods, charge.beams.star];
+  /** A cruiser of `design` made before it comes, in slices, and all it is drawn with, unseen: what warms the view then has it on the GPU with the rest (warmup.js), and it comes without a stop. */
+  function* prepare(design) {
+    yield* cruisers.prepare(design);
+    if (design !== ROGUE_CRUISER || lamplight) return;
+    arm();
+    lamplight.mesh.count = rockets.mesh.count = 1; // with none of it to draw the GPU would make nothing ready
+    for (const mesh of guns()) { mesh.visible = false; mesh.userData.waits = true; }
+  }
 
   function add(c) {
     if (c.rogue) {
-      drawn.set(c.id, { c, ship: cruisers.add(drawnAs(c.plan), c.flight), prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: 0, prevAct: c.fly.act, prevLean: c.fly.lean, left: null });
+      arm();
+      lamplight.mesh.visible = true;
+      for (const mesh of guns()) mesh.userData.waits = false;
+      drawn.set(c.id, { c, ship: cruisers.add(drawnAs(c.plan), c.flight), prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: 0, prevAct: c.fly.act, prevLean: c.fly.lean, fired: GUNS.map(() => -Infinity), spits: GUNS.map(() => -Infinity), left: null });
       return;
     }
     const ship = cruisers.add(drawnAs(c.plan), c.flight), named = (name) => c.parts.find((p) => p.of === name);
@@ -121,14 +164,51 @@ export function createCruiserFight(sim, root, effects, cruisers) {
       state.heat[i] = Math.min(1, 0.08 + 0.3 * lit + 0.62 * fire * lit);
       state.jets[i] = fire;
     }
-    const mark = (c.mark ?? sim.player).flight.position, k = 1 - Math.exp(-dt * ROGUE.aims);
-    _to.copy(mark).sub(object.position).applyQuaternion(_q.copy(object.quaternion).invert()).divideScalar(ROGUE_UNIT);
-    for (let i = 0; i < GUNS.length; i++) {
-      aimOf(i, _to, state.act, _aim);
-      const gun = state.guns[i];
-      gun.yaw += (THREE.MathUtils.clamp(_aim.yaw, -ROGUE.turns, ROGUE.turns) - gun.yaw) * k;
-      gun.pitch += (THREE.MathUtils.clamp(_aim.pitch, -ROGUE.turns, ROGUE.turns) - gun.pitch) * k;
+    const { arms } = c, mark = (c.mark ?? sim.player).flight.position;
+    for (let i = 0; i < GUNS.length; i++) aims(d, i, arms.guns[i], mark, dt);
+    state.parted = arms.pose.parted;
+    state.spark += ((arms.parts ? 0.35 + 0.65 * state.parted : 0) - state.spark) * (1 - Math.exp(-dt * FIRES.sparks));
+  }
+
+  /** Gun `i` of the rogues' cruiser `d` a frame on: its barrels on what it fires at (`arm`, the sim's), or near enough on `mark` while it has nothing; its bore lit; and thrown back as it fires. */
+  function aims({ c, ship, fired, spits }, i, arm, mark, dt) {
+    const { object, state } = ship, gun = state.guns[i], k = 1 - Math.exp(-dt * (arm.on ? FIRES.aims : ROGUE.aims)), most = arm.on ? SWINGS : ROGUE.turns, by = FIRES.turns * dt;
+    _to.copy(arm.on ? arm.to : mark).sub(object.position).applyQuaternion(_q.copy(object.quaternion).invert()).divideScalar(ROGUE_UNIT);
+    aimOf(i, _to, state.act, _aim);
+    gun.yaw += THREE.MathUtils.clamp((THREE.MathUtils.clamp(_aim.yaw, -most, most) - gun.yaw) * k, -by, by);
+    gun.pitch += THREE.MathUtils.clamp((THREE.MathUtils.clamp(_aim.pitch, -most, most) - gun.pitch) * k, -by, by);
+    let lit = arm.lit;
+    for (let n = 0; n < c.lamps.length; n++) if (c.lamps[n].gun === i && c.lamps[n].shot) lit = 1 - (1 - FIRES.follow) * Math.max(0, c.lamps[n].lit / SHOOTS_DOWN.light);
+    for (let n = 0; n < c.arms.lines.length; n++) if (c.arms.lines[n].ship.of === GUNS[i].name) lit = Math.max(lit, FIRES[c.arms.lines[n].phase]);
+    state.bores[i] = Math.max(lit, state.bores[i] - FIRES.cools * dt);
+    const since = sim.time - spits[i];
+    gun.kick = arm.on && since < SPIT.time ? FIRES.spits * (1 - (since / SPIT.every) % 1) : recoil(sim.time - fired[i]);
+  }
+  /** Where the fire of gun `i` of `ship` leaves it (its barrel `m`) as it is drawn, into `out`. */
+  const muzzleOf = ({ object, state }, i, out, m = 0) => muzzleAt(i, m, state.act, state.guns[i], out).multiplyScalar(ROGUE_UNIT).applyQuaternion(object.quaternion).add(object.position);
+  /** The burning light of the rogues' lamps, the lanes, rockets and flames of their great guns and the warning of their thorns, from their muzzles as they are drawn. */
+  function burningLight() {
+    if (!lamplight) return;
+    lamplight.begin();
+    charge.begin();
+    for (const d of drawn.values()) {
+      const { c, ship } = d;
+      if (!c.rogue || !c.alive) continue;
+      charge.add(d, lamplight);
+      for (let i = 0; i < c.arms.lines.length; i++) {
+        const shot = c.arms.lines[i], gun = GUN_NAMES.indexOf(shot.ship.of);
+        if (gun < 0) continue;
+        muzzleOf(ship, gun, _at, barrelOf(shot));
+        _to.copy(shot.to).sub(_at).multiplyScalar(Math.min(1, aimedAt(c, shot, poseOf).distanceTo(_at) / _to.length())).add(_at); // level with whom it is on
+        if (GUNS[gun].kind === 'hegemony') { steelLane(lamplight, shot, gun, _at, _to); continue; }
+        shotLine(lamplight, shot, sim.time, LAMPLIGHT, _at, _to);
+        shotLine(lamplight, shot, sim.time, LAMP_PAST, _to);
+      }
+      if (c.arms.row.fill > 0) rowLines(lamplight, c.arms.row, muzzleOf(ship, c.arms.row.gun, _at));
     }
+    charge.end(sim.time);
+    rockets.sync(lamplight);
+    lamplight.end();
   }
 
   /** Cruiser `d` as the sim has it. */
@@ -163,6 +243,7 @@ export function createCruiserFight(sim, root, effects, cruisers) {
       beams.setColorAt(n++, _c.copy(BEAM).multiplyScalar(share));
     };
     for (const { c, ship, lamps } of drawn.values()) {
+      if (c.alive && c.rogue) for (const l of c.lamps) if (l.shot?.active) lay(muzzleOf(ship, l.gun, _at), _to.copy(l.shot.pos), LIT_WIDTH, LIT_FAR, LIT_SHARE);
       if (!c.alive || !lamps) continue;
       for (const { lamp, mount } of lamps) {
         if (!lamp.shot?.active) continue;
@@ -183,10 +264,13 @@ export function createCruiserFight(sim, root, effects, cruisers) {
 
   return {
     get lit() { return beams.count; },
+    prepare,
+    /** Whether all a cruiser of `design` is drawn with is made, for one that is to come or has. */
+    made: (design) => design === ROGUE_CRUISER && lamplight !== null,
     /** Its shapes made and each stood, a slice at a time: a generator, in steps as the view's own. */
     *build() {
       for (const c of sim.cruisers) {
-        yield* cruisers.prepare(drawnAs(c.plan));
+        yield* prepare(drawnAs(c.plan));
         if (!drawn.has(c.id)) add(c);
         yield;
       }
@@ -214,7 +298,14 @@ export function createCruiserFight(sim, root, effects, cruisers) {
         case 'shotSpoiled': effects.explosion(ev.pos, SPOIL); break;
         case 'cruiserDown': drawn.get(ev.id)?.ship.breakUp(); break;
         case 'cruiserOut': if (drawn.has(ev.id)) drawn.get(ev.id).left = 0; break;
-        case 'sheath': if (ev.what === 'gone' && drawn.has(ev.id)) remove(drawn.get(ev.id)); break; // far off and out of sight
+        case 'sheath': {
+          const d = drawn.get(ev.id);
+          if (!d) break;
+          if (ev.what === 'gone') remove(d); // far off and out of sight
+          else if (ev.what === 'thorns' || ev.what === 'rockets' || (ev.what === 'strikes' && THROWN.has(ev.attack))) d.fired[ev.gun] = sim.time;
+          else if (ev.what === 'spit') d.spits[ev.gun] = sim.time;
+          break;
+        }
         default: break;
       }
     },
@@ -236,8 +327,17 @@ export function createCruiserFight(sim, root, effects, cruisers) {
         object.scale.set(1 - k, 1 - k, 1 + 2 * k).multiplyScalar(UNIT);
       }
       light(dt, eye);
+      if (lamplight?.mesh.userData.waits) return; // (as prepare left them, one of each to draw, till the warming draw has had them)
+      burningLight();
+      lightning?.sync(sim, drawn);
     },
+    /** For `camera`, on a screen `heightPx` high, once it stands. */
+    draw(camera, heightPx) { lightning?.draw(camera, heightPx); },
     dispose() {
+      lamplight?.dispose();
+      lightning?.dispose();
+      rockets?.dispose();
+      charge?.dispose();
       root.remove(beams);
       beams.geometry.dispose();
       beams.dispose();

@@ -1,10 +1,10 @@
 // The rogues' cruiser in the picture (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md; its plan gen/roguecruiserplan.js, its shape
-// gen/shipkit/roguecruiser.js): one mesh of the ship kit's and one for its engines' flames, whatever moves on it; while a fin's jet or the sparks
-// of its point burn, one more draw for all of those. Its shader is a kit ship's, but that each moving part has a light of its own: a fin heats
+// gen/shipkit/roguecruiser.js): one mesh of the ship kit's and one for its engines' flames, whatever moves on it; while a fin's jet or
+// an engine burns, one more draw for all of those; the lightning of its point is roguecruiserlight.js's. Its shader is a kit ship's, but that each moving part has a light of its own: a fin heats
 // through from its hinge, a bore, a peak's mouth and the wires in its point light up before they fire.
 import * as THREE from 'three';
 import { DYING } from '../gen/cruiserplan.js';
-import { BREAKS, ENGINES, FINS, GUNS, LENGTH, PART, PRONGS, PROW, UNIT, drawnIn, finFrame, footOf, frame, prongEnd, standing } from '../gen/roguecruiserplan.js';
+import { BREAKS, ENGINES, FINS, GUNS, LENGTH, PART, PRONGS, UNIT, finFrame, footOf, frame, standing } from '../gen/roguecruiserplan.js';
 import { HEATS, PAINTS, PALETTE, rogueCruiser, roughPlate } from '../gen/shipkit/roguecruiser.js';
 import { PARTS, SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { restState } from '../gen/shipkit/motion.js';
@@ -25,8 +25,7 @@ const STORM = new THREE.Color(0.62, 0.76, 1), LIGHTS = { compact: new THREE.Colo
 export const JET = { fire: new THREE.Color(0.95, 0.36, 0.1), heart: new THREE.Color(0.5, 0.62, 0.85), long: 32, heartLong: 0.5, heartWide: 0.55, flicker: 0.14 };
 /** Her engines' core as she runs, at each mouth over their own flames: the fins' fire round a heart that is white. How long, its share of the mouth's width and the heart's of that. */
 const CORE = { heart: new THREE.Color(0.85, 0.9, 1), long: 52, wide: 0.92, heartLong: 0.55, heartWide: 0.6 };
-const SPARK = { legs: 3, wide: 0.13, wild: 0.7, every: 0.05 }; // a spark from prong to prong: so many straight legs, how thick, how far they stray, how long each lasts
-const MOST = (FINS.length + ENGINES.length) * 2 + PRONGS.length * SPARK.legs;
+const MOST = (FINS.length + ENGINES.length) * 2;
 
 /** A part shot off: how fast it goes out and `back`, one from before her middle ahead instead, not along her side (units a second), what it `keeps` of her own way (no more, or it would hover along with her), how fast it turns, and once it is so old and so far off it is drawn no more. */
 const LOOSE = { out: 62, back: 46, keeps: 0.4, turns: [0.9, 1.7], drag: 1 / 9, old: 18, off: 1600 };
@@ -114,24 +113,23 @@ function jetGeometry() {
   }
   return g;
 }
-const THIN = 0.2; // an instance no wider than this is a spark: as bright all along
 /** Fire, soft at its edges: one sheet at the mouth that parts into tongues, each as long as it is this moment. */
 const fireMaterial = () => new THREE.ShaderMaterial({
   uniforms: { uBeat: { value: 0 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
-  vertexShader: `varying vec3 vAt, vTint; varying float vFace, vSpark;
+  vertexShader: `varying vec3 vAt, vTint; varying float vFace;
     void main() {
       vec3 wide = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
       vec4 at = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
       vec3 out_ = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * (vec3(normalize(position.xy), 0.0) / (wide * wide)));
-      vAt = position; vTint = instanceColor; vSpark = step(wide.x, ${THIN}); vFace = dot(out_, normalize(at.xyz));
+      vAt = position; vTint = instanceColor; vFace = dot(out_, normalize(at.xyz));
       gl_Position = projectionMatrix * at;
     }`,
-  fragmentShader: `uniform float uBeat; varying vec3 vAt, vTint; varying float vFace, vSpark;
+  fragmentShader: `uniform float uBeat; varying vec3 vAt, vTint; varying float vFace;
     void main() {
       float across = (vAt.x + 0.5) * 5.0, tongue = floor(across), wild = fract(sin(tongue * 91.7 + floor(uBeat) * 17.3) * 43758.5453), next = fract(sin(tongue * 91.7 + (floor(uBeat) + 1.0) * 17.3) * 43758.5453);
       float t = clamp(vAt.z, 0.0, 1.0), ends = 0.55 + 0.45 * mix(wild, next, fract(uBeat));
       float parts = mix(1.0, pow(max(0.0, 0.5 - 0.5 * cos(6.2832 * across)), 0.7), smoothstep(0.08, 0.5, t));
-      float k = mix(pow(max(0.0, 1.0 - t / ends), 1.5) * parts, 0.8, vSpark) * smoothstep(0.0, 0.75, abs(vFace));
+      float k = pow(max(0.0, 1.0 - t / ends), 1.5) * parts * smoothstep(0.0, 0.75, abs(vFace));
       gl_FragColor = vec4(vTint * k, 1.0);
       #include <colorspace_fragment>
     }`,
@@ -139,9 +137,9 @@ const fireMaterial = () => new THREE.ShaderMaterial({
 
 const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 const _m = new THREE.Matrix4(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _tint = new THREE.Color();
-/** The fire of her fins and the sparks of her point, in her own drawing: one draw, none when nothing burns. */
+/** The fire of her fins and engines, in her own drawing: one draw, none when nothing burns. */
 function createFires(object, engines) {
-  const material = fireMaterial(), mesh = new THREE.InstancedMesh(jetGeometry(), material, MOST), at = frame(), ends = PRONGS.map(() => new THREE.Vector3());
+  const material = fireMaterial(), mesh = new THREE.InstancedMesh(jetGeometry(), material, MOST), at = frame();
   mesh.name = 'rogue cruiser fires';
   mesh.frustumCulled = false;
   mesh.visible = false;
@@ -153,19 +151,6 @@ function createFires(object, engines) {
     _m.makeBasis(_a.copy(across).multiplyScalar(w), _b.copy(face).multiplyScalar(h), _c.copy(way).multiplyScalar(long)).setPosition(from);
     mesh.setMatrixAt(n, _m);
     mesh.setColorAt(n++, _tint.copy(tint).multiplyScalar(k));
-  }
-  function spark(from, to, salt, k) {
-    const far = from.distanceTo(to) * SPARK.wild;
-    let was = _legs[0].copy(from);
-    for (let i = 1; i <= SPARK.legs; i++) {
-      const next = _legs[i].copy(from).lerp(to, i / SPARK.legs);
-      if (i < SPARK.legs) next.add(_d.set(hash(salt, i) - 0.5, hash(salt, i + 7) - 0.5, (hash(salt, i + 13) - 0.7) * 0.6).multiplyScalar(far));
-      const way = _way.subVectors(next, was), long = way.length() || 1e-6;
-      way.divideScalar(long);
-      _across.set(way.y, -way.x, 0.001).normalize();
-      put(was, _across, _face.crossVectors(way, _across), way, SPARK.wide, SPARK.wide, long * 1.15, STORM, k);
-      was = next;
-    }
   }
   const astern = new THREE.Vector3(0, 0, 1), right = new THREE.Vector3(1, 0, 0), up = new THREE.Vector3(0, 1, 0);
   return {
@@ -187,15 +172,6 @@ function createFires(object, engines) {
         put(from, right, up, astern, wide, high, long, JET.fire, state.kick);
         put(from, right, up, astern, wide * CORE.heartWide, high * CORE.heartWide, long * CORE.heartLong, CORE.heart, state.kick);
       });
-      if (state.spark > 0.02 && !gone.has('prow')) {
-        const beat = Math.floor(time / SPARK.every), back = drawnIn(state.act);
-        PRONGS.forEach((p, i) => { prongEnd(p, state.parted, ends[i]).z += back; });
-        for (let i = 0; i < PRONGS.length; i++) if (hash(beat, i) < 0.3 + 0.7 * state.spark) { // each from somewhere along one prong to the next one's
-          _p.set(PRONGS[i].at[0], PRONGS[i].at[1], PROW.hinge + back).lerp(ends[i], 0.35 + 0.65 * hash(beat, i + 20));
-          _q.set(PRONGS[(i + 1) % 4].at[0], PRONGS[(i + 1) % 4].at[1], PROW.hinge + back).lerp(ends[(i + 1) % 4], 0.35 + 0.65 * hash(beat, i + 30));
-          spark(_p, _q, beat + i * 17, 1.4 * state.spark);
-        }
-      }
       mesh.count = n;
       mesh.visible = n > 0;
       if (n) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
@@ -204,7 +180,7 @@ function createFires(object, engines) {
   };
 }
 const _spun = new THREE.Quaternion();
-const _legs = Array.from({ length: SPARK.legs + 1 }, () => new THREE.Vector3()), _way = new THREE.Vector3(), _across = new THREE.Vector3(), _face = new THREE.Vector3(), _from = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Vector3();
+const _from = new THREE.Vector3();
 
 /** What she is doing, at rest: `act` how far open, `lean` her fins' (radians), `parted` her point; `guns`, how each looks (radians) and its kick; and what is lit, 0 to 1: `heat` and `jets` her fins', `bores` her guns', `peaks`, `spark` her point's; `engine`, how hard they burn, and `kick`, the core at their mouths. */
 const restOf = () => ({ ...restState(), lean: 0, parted: 0, guns: GUNS.map(() => ({ yaw: 0, pitch: 0, kick: 0 })), heat: [0, 0, 0], jets: [0, 0, 0], bores: GUNS.map(() => 0), peaks: [0, 0], spark: 0, engine: 0.2, kick: 0 });
@@ -271,8 +247,9 @@ export function createRogueCruiser() {
     if (long) for (const k of [1, 0.6]) whole.tongues.push({ at, out, long: (long * k) / FIRE, seed: (seed + k) % 1 });
     whole.trails.push({ at, long: trail / FIRE, seed });
   }
-  const torn = frozen(fine.geometry, [0, 0]); // unseen: her broken pieces' material is drawn on both sides, a program of its own, and is compiled with the rest of her
+  const torn = frozen(far.geometry, [0, 0]); // unseen: her broken pieces' material is drawn on both sides, a program of its own; that and her shape far off are made ready with the rest of her (warmup.js)
   torn.visible = false;
+  torn.userData.waits = true;
   object.add(torn);
   const smoking = new Set();
   function goes(name, velocity) {

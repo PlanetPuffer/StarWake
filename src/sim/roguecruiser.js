@@ -1,8 +1,8 @@
 // The rogues' cruiser, the sheath, as a ship of the sim (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md; its plan gen/roguecruiserplan.js,
 // its flying roguecruiserflight.js): a host of parts as the navies' cruisers are (cruiser.js), but its skin slides, its guns run out and its
 // fins fold, so its hull and its parts are stood anew as it opens and shuts. Its hull takes any shot of yours, more on its bare neck and
-// less on its skin; each part shot off takes its share of that with it, and what it was for. It has no guns yet (the design, section 12):
-// debug only (the world's `callRogueCruiser`). In `sim.cruisers`, which draws it, and `sim.waveCruiser`. Pure of drawing.
+// less on its skin; each part shot off takes its share of that with it, and what it was for. What it fights with is roguecruiserguns.js. It comes
+// by debug only (the world's `callRogueCruiser`). In `sim.cruisers`, which draws it, and `sim.waveCruiser`. Pure of drawing.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { BREAKS, FINS, LENGTH, PART, PARTS, UNIT, runOut, slid, standing } from '../gen/roguecruiserplan.js';
 import { planShip } from '../gen/shipplan.js';
@@ -16,6 +16,7 @@ import { CAPITAL_GRIND } from './capital.js';
 import { breakUp, comeApart, makeCruiser } from './cruiser.js';
 import { createDamageable, loseHull } from './damage.js';
 import { forwardOf } from './flight.js';
+import { createRogueGuns } from './roguecruiserguns.js';
 import { FLIGHT, OFF, createFlight, leave, lose, stay, stepFlight, turnsOn } from './roguecruiserflight.js';
 
 /** Its own hull before the sector's scale, of which each part has its plan's share; under `TIRED` of it, it runs no faster than it can badly hurt. */
@@ -82,6 +83,7 @@ function ballsIn({ min, max }) {
  */
 export function createRogueCruisers(world) {
   const { sim, emit, bodies } = world, rng = createRng(world.seed).fork('rogue cruiser');
+  const guns = createRogueGuns({ ...world, rng: createRng(world.seed).fork('rogue cruiser guns') });
   const balls = new Map(), around = { n: 0, at: [] }, target = { pos: new Vector3(), vel: new Vector3() };
 
   function ball(pos, r) {
@@ -120,8 +122,8 @@ export function createRogueCruisers(world) {
     return from(best);
   }
 
-  /** It comes, shut, at a run, out of your sight. Null with a cruiser or a battle here. */
-  function stand({ palette }) {
+  /** It comes, shut, at a run, out of your sight, with the weapons it has in sector `sector`. Null with a cruiser or a battle here. */
+  function stand({ palette, sector }) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
     const gone = new Set(), c = makeCruiser(world, SHEATH, {
       side: SHEATH.side, palette, arrival: 0, flagship: null, battle: false, leads: true, rogue: true, wave: null, gone,
@@ -150,6 +152,7 @@ export function createRogueCruisers(world) {
       if (p.takes !== 1) part.struckHull = (amount) => amount * p.takes;
       part.plate = p;
     }
+    guns.fit(c, sector);
     settle(c);
     c.mark = choose(c);
     after(c);
@@ -253,6 +256,7 @@ export function createRogueCruisers(world) {
     holdClear(c, _was, _wasTurn, before, near); // the floor no great hull passes; its own way keeps it off long before
     if (fly.state === 'glide' && state !== 'glide') c.mark = choose(c); // it opens on whom it ran at; it may glide round another
     settle(c);
+    guns.step(c, dt);
     tell(c, state, act, burnt);
     if ((c.grind -= dt) > 1e-9) return;
     c.grind = CAPITAL_GRIND;
@@ -271,7 +275,7 @@ export function createRogueCruisers(world) {
 
   const its = () => (sim.waveCruiser?.rogue ? sim.waveCruiser : null);
   /** Its hull is gone, by `by`: it breaks up. */
-  const down = (c, by) => { if (c.alive) breakUp(world, c, by); };
+  const down = (c, by) => { if (!c.alive) return; breakUp(world, c, by); guns.drop(c); };
   return {
     stand, down,
     /** Its part `part` is off, by `by`: what it was for goes with it, and its share of the hull. */
@@ -286,6 +290,7 @@ export function createRogueCruisers(world) {
     },
     step(dt) {
       const c = its();
+      guns.stepShocks(dt); // (it bites on, whatever becomes of it)
       if (c?.alive && c.left) warpsOut(c);
       else if (c?.alive) go(c, dt);
       else if (c) drift(c, dt);

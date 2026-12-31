@@ -5,7 +5,7 @@ import { attackBase, f, fight, hour, inShip, keep, point, say, sim, sw, until, v
 let d, yaw, mark, eyeAt, t, sent, run;
 const at = () => d.ship.flight.position, high = (x, z) => sim.terrain.surfaceAt(x, z), guard = () => d.ship.skyguard;
 const guards = () => fight.packs.flatMap((p) => p.bells).filter((o) => o.skyguard && o.ship.alive);
-const assault = (seed = 4242) => { inShip('wayfarer', { side: 'compact', primary: 'pulse', secondaries: ['dumbfire'] }); attackBase({ size: 'assault', by: 'bloom', n: 8, seed, skyguards: true }); hour(12); keep(); d = null; t = 0; sent = false; };
+const assault = (seed = 4242) => { inShip('wayfarer', { side: 'compact', primary: 'pulse', secondaries: ['dumbfire'] }); attackBase({ size: 'assault', by: 'bloom', n: 8, seed }); hour(12); keep(); d = null; t = 0; sent = false; };
 /** All of theirs on the ground stand anything (all but `spare`), and the soldiers hold their fire (their shots pass the lens as loose green dots); nothing of theirs flies. */
 const hold = (spare = null) => {
   for (const e of sim.enemies) if (e.side === 'bloom' && e !== spare) { if (['bell', 'bulwark', 'digger', 'skyguard'].includes(e.role)) e.dmg.hull = e.dmg.hullMax; else if (!e.ofLanding) e.alive = false; }

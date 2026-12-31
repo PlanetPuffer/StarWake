@@ -4,27 +4,27 @@
 // of its lane that it has behind it in space is the share of its long fall seen from the ground, and as it is through above it comes in reach below. `here`: it flies, or its soldiers do, where you are.
 import { createRng } from '../core/rng.js';
 import { CRESCENT_PLAN } from '../gen/crescentplan.js';
-import { WAYS } from '../gen/baseplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
-import { SQUAD, podsFor, shuffled } from './baseattack.js';
+import { levelStands } from './base.js';
+import { POD_SIDES, SQUAD, lastOfAll, podDraw, podsFor, podsMore, shuffled } from './baseattack.js';
 import { BULWARK_COMES, bearerOf, outOf } from './bulwark.js';
 import { DIGGER_COMES, diggerOf } from './digger.js';
 import { SKYGUARD_COMES, skyguardOf } from './skyguard.js';
-import { BELLS_MOST, POD_TIME } from './podtime.js';
+import { BELLS_MOST, POD_FLIGHT, POD_TIME, offSeat } from './podtime.js';
 import { LADEN } from './crescent.js';
 import { CHARGE } from './crescentcharge.js';
 
 /** s from where a pod sets out till it is in the planet's air, below and by itself: from the dark, and from its seat; so much of that is behind the first of them as you arrive. */
-export const POD_WAY = Object.freeze({ dark: 26, seat: 12, begun: Object.freeze([0.25, 0.5]) });
+export const POD_WAY = Object.freeze({ dark: POD_FLIGHT.dark, seat: offSeat(POD_FLIGHT.lane), begun: Object.freeze([0.25, 0.5]) });
 /** Its great ship stays so long after its last pod has gone, to be fought (s). */
 export const STAYS = 60;
 /** The attack's waves by the clock, in place of a navy's (baseboth.js wavesAt): a siege's five, as on the ground alone, in the time a navy's four take. */
 export const podWavesAt = (size) => ({ first: 0, lasts: size === 'siege' ? 68 : 84, breath: [12, 12] });
 /**
  * A pack left to the base (baseboth.js createGroundAlone): it `marches` from where its pod stands, about as long as it does below, breaks what it breaks as it gets in, and goes in one by one from then on: the tower sinks a little each second, and the base shoots a whole pack in what is left of
- * `takes` s, a hurt one sooner. So who comes back in time finds what is left of both, its soldiers outside a wall that stands. `most`: what a whole pack would take in all, were none of it shot, with a whole wave of them (`together`) down; the less, the fewer they are.
+ * `takes` s, a hurt one sooner. So who comes back in time finds what is left of both, its soldiers outside a wall that stands. `most`: what a whole pack would take in all, were none of it shot, with a whole wave of them (`together`) down; the less, the fewer they are. `past`: how much of that the base's guard keeps off, as with a navy's squads (baseboth.js ALONE).
  */
-export const PODS_ALONE = Object.freeze({ marches: 30, takes: 60, together: 4, most: Object.freeze({ assault: 0.46, siege: 0.28 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
+export const PODS_ALONE = Object.freeze({ marches: 30, takes: 60, together: 4, most: Object.freeze({ assault: 0.31, siege: 0.24 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
 export function podsAlone(both) {
   const { bulwarks, diggers, skyguards, waves } = podsOf(both), { each } = both.pods, share = SQUAD / each, there = (kind, of) => both.drops.filter((d) => d.at === 'down' && d[of] && (!d.squad || d.squad.some((v) => v[kind]))).length;
   return {
@@ -58,46 +58,67 @@ export const diggerDraw = ({ seed }, w) => createRng(seed).fork(`pod digger ${w}
 /** …and which a sky guard. */
 export const skyguardDraw = ({ seed }, w) => createRng(seed).fork(`pod skyguard ${w}`);
 
-const SIDES = Object.freeze([...new Set(WAYS.map(({ from }) => from))]);
 const PEAKS = CRESCENT_PLAN.parts.filter(({ kind }) => kind === 'peak').map(({ name }) => name);
 
 /** What the Bloom sends in an attack fought in both places (baseattack.js podsFor), the same above and below. */
-export const podsOf = ({ seed, sector, size, pods, guarded = pods?.guarded }) => podsFor(sector, size, createRng(seed).fork('both pods apart'), true, true, guarded);
+export const podsOf = ({ seed, sector, size, base }) => podsFor(sector, size, createRng(seed).fork('both pods apart'), true, true, lastOfAll(seed, levelStands(base.sat)), podsMore(size, levelStands(base.sat)));
 /** Its part of the record as the attack begins. */
 export function beginPods(at) {
-  const { each, waves, ship } = podsOf(at);
+  const { each, waves, ship } = podsOf(at), first = waves[0].map((_, n) => n);
   return {
-    each, ...(at.guarded && { guarded: true }), total: waves.flat().length, fromDark: waves.reduce((n, lots, w) => n + (ship.includes(w) ? 0 : lots.length), 0), dark: 0,
-    ship: { at: 'due', seats: SEATS.map(() => 1), hull: 1, parts: {}, out: 0, packs: 0, bears: null, charge: { next: LADEN.charges, onSat: true }, wait: 0, horn: 0, idle: 0, place: null, went: null },
+    each, total: waves.flat().length, fromDark: waves.reduce((n, lots, w) => n + (ship.includes(w) ? 0 : lots.length), 0), dark: 0,
+    next: first.length, told: { w: 0, offShip: false, left: first }, // the number of the next pod that has none, and those of the wave that is told of, or on, that have not set out
+    ship: { at: 'due', seats: SEATS.map(() => 1), hull: 1, yours: 0, parts: {}, out: 0, packs: 0, bears: null, charge: { next: LADEN.charges, onSat: true }, wait: 0, horn: 0, idle: 0, place: null, went: null },
   };
 }
 
-/** The side of the base pod `n` comes down on: no two of a wave on one, for four in a row take four of the five. */
-export function sideOf({ seed }, n) {
-  const draw = createRng(seed).fork('both sides'), out = shuffled(draw, [...SIDES]);
+/** The side of the base pod `n` comes down on: no two of a wave on one, for four in a row take four of the five; where a wave may have more than four (podsMore), any five in a row take all five, in one order over and over. */
+export function sideOf({ seed, size, base }, n) {
+  const draw = podDraw(seed, true), out = shuffled(draw, [...POD_SIDES]);
+  if (podsMore(size, levelStands(base?.sat))) return out[n % out.length];
   while (out.length <= n) {
-    const was = out.slice(-SIDES.length);
+    const was = out.slice(-POD_SIDES.length);
     out.push(...shuffled(draw, was.slice(0, 2)), ...was.slice(2));
   }
   return out[n];
 }
 
-/** …and the first of wave `w`, or, if none of that has set out, the next one. */
-export const sideOfWave = (both, w) => sideOf(both, both.drops.find((d) => d.w === w)?.n ?? both.sent);
+/** …and the first of wave `w`, or, if none of that has set out nor is told of, the next one. */
+export const sideOfWave = (both, w) => sideOf(both, both.drops.find((d) => d.w === w)?.n ?? (both.pods.told.w === w ? both.pods.told.left[0] : undefined) ?? both.pods.next);
 
-/** The next pod of `both` sets out, of wave `w`, `at` 'waits' (from the dark) or 'seated'. */
-export function podOut(both, w, at) {
-  const n = both.sent++, d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, was: null, t: 0, alone: 0, there: false, share: 0, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };
+/** Wave `w` of `both`, `count` pods, is told of: each has its number from now on, whatever sets out before it. The sides they come down on. */
+export function tellsOf(both, w, count, offShip) {
+  const left = Array.from({ length: count }, () => both.pods.next++);
+  both.pods.told = { w, offShip, left };
+  return left.map((n) => sideOf(both, n));
+}
+/** How many of wave `w`'s `lots` there are pods for: of its ship's, as many as `seats` has that no wave is owed. */
+export const podsFit = (both, lots, offShip, seats) => (offShip ? Math.min(lots.length, seatsFree(both, seats)) : lots.length);
+
+/** Pod `n` of `both`, the next without a number if none is said, sets out, of wave `w`, `at` 'waits' (from the dark) or 'seated'. */
+export function podOut(both, w, at, n = both.pods.next++) {
+  both.sent++;
+  const d = { n, w, i: both.drops.filter((o) => o.w === w).length, at, dark: at === 'waits', gone: 0, seat: null, lit: null, was: null, t: 0, alone: 0, there: false, share: 0, went: 0, hull: 1, spot: null, pack: null, squad: null, stands: null };
   if (d.dark) both.pods.dark++;
   if (d.dark && w === 0) d.gone = createRng(both.seed).fork(`pod begun ${n}`).range(...POD_WAY.begun);
   both.drops.push(d);
   return d;
 }
-/** Wave `w` of `both` calls for a pod: from the dark, or, `offShip`, one of those that are left in the ship's seats and are owed to no wave yet. Null with none. */
+/** Wave `w` of `both`, told of, calls for the next of its pods: from the dark, or, `offShip`, one of those that are left in the ship's seats and are owed to no wave yet. Null with none. */
 export function podDue(both, w, offShip, seats = seatsLeft(both)) {
-  if (!offShip) return podOut(both, w, 'waits');
-  return seats > both.drops.reduce((n, d) => n + (d.at === 'seated'), 0) ? podOut(both, w, 'seated') : null;
+  const { told } = both.pods;
+  if (told.w !== w || told.left.length === 0 || (offShip && seatsFree(both, seats) === 0)) return null;
+  return podOut(both, w, offShip ? 'seated' : 'waits', told.left.shift());
 }
+/** What `w` is of a pod that is of no wave. */
+export const NO_WAVE = -1;
+/** Its hurt ship lets one more go before any wave calls for it: of none, or, with no more in its `seats` than the wave it has been told of is to have, the next of that, early. */
+export function podEarly(both, seats) {
+  const { told } = both.pods, of = told.offShip && told.left.length > 0 && told.left.length >= seatsFree(both, seats);
+  return of ? podOut(both, told.w, 'seated', told.left.shift()) : podOut(both, NO_WAVE, 'seated');
+}
+/** How many of the pods in its ship's `seats` are owed to no wave yet. */
+export const seatsFree = (both, seats = seatsLeft(both)) => Math.max(0, seats - both.drops.reduce((n, d) => n + (d.at === 'seated'), 0));
 
 const flies = ({ at }) => at === 'due' || at === 'here';
 /** Whether its great ship is still to come, or there. */
@@ -122,16 +143,17 @@ export function setsOut(both, room) {
 export const podsLeft = (both, loadLeft) => both.pods.fromDark - both.pods.dark + seatsLeft(both) + both.drops.reduce((n, d) => n + (d.at === 'seated' ? 0 : loadLeft(d)), 0);
 
 /**
- * While you are below its great ship goes round over the clouds, and charges by its clock, every other time at your satellite: `dt` on; whether its beams are on that now. Its brood's clock runs on, too. `held`: hurt so far, it lets its last pods go first.
+ * While you are below its great ship goes round over the clouds, and charges by its clock: `dt` on; whether its beams are on your satellite now. It goes for that as it does above (crescentcharge.js satOf): one charge in two, once the first of its pods is away,
+ * and only as it `owes` pods or has none `left` in its seats; else at a ship. Its brood's clock runs on, too. `held`: hurt by you so far, it lets its last pods go first.
  */
-export function shipAlone(both, dt, held) {
+export function shipAlone(both, dt, held, owes, left) {
   const { ship } = both.pods, { charge } = ship;
   if (ship.at !== 'here') return false;
   if (ship.bears !== null) ship.bears -= dt;
   charge.next -= dt;
   if (held) charge.next = Math.max(charge.next, CHARGE.wind);
   if (charge.next > 0) return false;
-  const { onSat } = charge;
-  Object.assign(charge, { next: charge.next + CHARGE.every, onSat: !onSat });
-  return onSat && hasPeak(ship);
+  const atSat = charge.onSat && hasPeak(ship) && left < SEATS.length && (owes || left === 0);
+  Object.assign(charge, { next: charge.next + CHARGE.every, onSat: !atSat });
+  return atSat;
 }
