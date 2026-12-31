@@ -79,11 +79,11 @@ const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let
 /** The Bloom's pods by the size of its attack, wave by wave, and which of those waves come off its ship, the Crescent, all of its eight seats (the design of its attack on Cairn, section 3); and how many soldiers are in one. */
 const POD_WAVES = Object.freeze({ raid: [3, 3], assault: [4, 4, 4], siege: [4, 4, 4, 3, 3] }), OFF_SHIP = Object.freeze({ raid: [], assault: [1, 2], siege: [1, 2] });
 /**
- * The Bloom sees your satellite, whose warning has your ships up sooner the higher its level: where the Crescent comes, so many of the first pods, by that level, stay behind and come last of all, as a wave of their own. The rest of its waves, and how many it sends in all, are the same.
+ * The Bloom sees your satellite, whose warning has your ships up sooner: over a base with one, whatever its level, so many of the first pods stay behind where the Crescent comes, and come last of all, as a wave of their own. The rest of its waves, and how many it sends in all, are the same.
  */
-export const LAST_OF_ALL = Object.freeze([1, 1, 1, 1]);
+export const LAST_OF_ALL = 1;
 function podWaves(size, sat) {
-  const [first, ...more] = POD_WAVES[size], last = sat && OFF_SHIP[size].length ? LAST_OF_ALL[sat - 1] : 0;
+  const [first, ...more] = POD_WAVES[size], last = sat && OFF_SHIP[size].length ? LAST_OF_ALL : 0;
   return [first - last, ...more, ...(last ? [last] : [])];
 }
 const inOne = (s, size) => (s >= 8 ? 6 : size === 'assault' && s < 6 ? 3 : 4);

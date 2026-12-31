@@ -491,8 +491,8 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 | no missile, pulse | 17 | 18 | | 16 at least |
 | only the ship | 11 | 8 | | 18 at most |
 | at 5 with two together and three up, of 48: no missile, pulse / rail; only the ship | 39 / 37; 27 | | | 32 at least; 36 at most |
-| full base alone, assault, 8 and 12, of 96: none / I / II / III / IV | | 71 / 86 / 92 / 93 / **96** | | IV 80 to 88 |
-| full base alone, siege, the same | | 44 / 45 / 60 / 74 / 92 | | none 40 to 56, none worse |
+| full base alone, assault, 8 and 12, of 96: none / I / II / III / IV | | 71 / 78 / 90 / 85 / **94** | | IV 80 to 88 |
+| full base alone, siege, the same | | 44 / 50 / 62 / 64 / **83** | | none 40 to 56; IV 60 to 80 |
 | no missile: pulse / scatter / rail, with a breath | 17 / 18 / 17 | 19 / 20 / 22 | 24 / 23 / 22 | 16 at least |
 | only pods, with a breath | 23 | 24 | 24 | 16 at least |
 | only the ship, with a breath | 4 | 9 | 12 | 18 at most |
@@ -501,10 +501,12 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 "With a breath": 4 to 7 s from a raider shot down till the next, tried and taken out again, as a gun alone won as often without it. At `SHIP_ON_POD` 0.7 the base alone won 11 and 16 assaults, 6 and 7 sieges; 0.8 is a step up from the 0.78 flown.
 
 **Open**
-- **A satellite at IV still wins a little more than was asked** (seeds 101 to 148 at 8 and 12, nobody flying; sector 8 at III as it was: 47 of 48 assaults). No one part of it does it: at sector 8 its assaults stay at 45 to 48 of 48 without
-  its great gun, its guns and missiles, its berths or its warning, and fall to 40 only without all of them. Of an assault's 12 pods the 4 sent ahead all died to ships already up, and 7 have to land. So with ships up as it begins (IV) the Bloom
-  now keeps one of its first pods back, and it comes in with the first wave the Crescent lets go (`KEEPS`, `basespace.js`; in an attack in space only, not yet in one fought above and below at once). Two kept back: 77 of 96 assaults and 74 sieges,
-  assaults well under III; one: 91 and 83. Tried without use: its pods going one on another while the satellite is seared (47 of 48), or once the great gun has hit it (48 of 48).
+- **A satellite at IV still wins a little more than was asked** (table above: seeds 101 to 148 at 8 and 12, nobody flying). With no answer to it the five are 71 / 86 / 92 / 93 / 96 assaults and 44 / 45 / 60 / 74 / 92 sieges. Its warning is
+  what pays, from I on: with none, 0.6 of the four pods sent ahead land (ships up at 14 s), with I 0.2 (8 s), with IV none; and an assault is lost by the seventh pod down, so half a pod is some 15 fights of 96. The charge at it, as the
+  last wave falls due, brings about 0.7 fewer pods out of an assault too. So over a base with any satellite the Bloom now keeps one of its first pods back, and it comes last of all, a wave of its own (`LAST_OF_ALL`, `baseattack.js`), in an
+  attack fought above and below at once as well. A whole pod is a coarse step: two kept back win 51 / 61 / 67 / 76 assaults (I and II under none) and 39 / 48 / 62 / 80 sieges; at sector 8, three at IV 28 of 48 assaults. Between one and two
+  there is only a second pod in some attacks and not in others, not tried. Tried without use: 1 / 1 / 2 by level from II, with the last wave the Crescent lets go (86 / 91 / 90 / 77 assaults); its charge held by the pods it owes (I under
+  none); at IV alone, one pod with the Crescent's first wave (91 and 83, an exception for one level); pods going one on another while the satellite is seared, or once the great gun has hit it (47 and 48 of 48).
 - **Pulse and no missile at 8** wins two in three, on the limit: 63 of 96. Weaker pods do not help it: 64 of 96 with `POD_UP` 0.22, 61 with 0.21, the ships' share scaled with it.
 - **The final table**: 48 fresh seeds from 101 of the committed numbers, with every level of the satellite.
 - **Above and below at once, staying above, the full base alone loses every assault** (0 of 36 at 8 and 12; a navy 3 of 4). It was so before this part, and has not been flown with these numbers, which hold there too (all but `BLOOM_UP`).

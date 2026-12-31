@@ -436,9 +436,9 @@ test('its figures: what a shot takes is a third of the hull and shield of II, II
   assert.equal(onDuty(withSat(4)).length, onDuty(BASES.full).length);
 });
 
-test('the higher your satellite\'s level, the more of its first pods the Bloom sends last of all, as a wave of their own after its great ship\'s two, and none is lost', () => {
+test('over a base with a satellite, whatever its level, the Bloom sends one of its first pods last of all, a wave of its own after its great ship\'s two, and none is lost', () => {
   const comes = (level) => {
-    const f = fly({ by: 'bloom', size: 'assault', base: level ? withSat(level) : BASES.full }), whole = f.fight.dropsLeft(), sent = new Map(), last = LAST_OF_ALL[level - 1] ?? 0;
+    const f = fly({ by: 'bloom', size: 'assault', base: level ? withSat(level) : BASES.full }), whole = f.fight.dropsLeft(), sent = new Map(), last = (level ? LAST_OF_ALL : 0);
     let t = 0;
     on(f, 420, { until: () => sent.size === 4 || f.fight.over, each: () => { t += DT; for (const k of f.fight.landings) if (k.seat === undefined && !sent.has(k)) sent.set(k, Math.round(t)); } });
     const at = [...sent.values()], first = at.filter((s) => s < 10);
@@ -448,13 +448,12 @@ test('the higher your satellite\'s level, the more of its first pods the Bloom s
     if (!f.fight.over) assert.equal(at.length, 4, `level ${level}: none is lost`);
     return first.length;
   };
-  const first = [0, 1, 2, 3, 4].map(comes);
-  assert.ok(first.every((n, i) => i === 0 || n <= first[i - 1]) && first[4] < first[0], `no level has more of them ahead than the one below: ${first}`);
+  assert.deepEqual([0, 1, 2, 3, 4].map(comes), [4, 3, 3, 3, 3]);
 });
 
 test('fought above and below at once it is the same, and a navy\'s attack goes by no satellite', () => {
   for (const size of ['assault', 'siege']) for (let level = 0; level <= 4; level++) {
-    const base = level ? withSat(level) : BASES.full, both = { seed: 3, sector: 8, size, base }, waves = podsOf(both).waves.map((w) => w.length), last = LAST_OF_ALL[level - 1] ?? 0, usual = podsOf({ ...both, base: BASES.full }).waves.map((w) => w.length);
+    const base = level ? withSat(level) : BASES.full, both = { seed: 3, sector: 8, size, base }, waves = podsOf(both).waves.map((w) => w.length), last = (level ? LAST_OF_ALL : 0), usual = podsOf({ ...both, base: BASES.full }).waves.map((w) => w.length);
     assert.deepEqual(waves, [usual[0] - last, ...usual.slice(1), ...(last ? [last] : [])], `${size}, level ${level}`);
     assert.equal(beginBoth({ by: 'bloom', size, base }, both).pods.fromDark, beginBoth({ by: 'bloom', size, base: BASES.full }, both).pods.fromDark);
     const from = ['a', 'b', 'c', 'd'], told = (by) => knownOf(base, { by, size, kind: 'both', minutes: 5, drops: 12, from }).from;
