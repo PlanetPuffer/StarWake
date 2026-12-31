@@ -5,8 +5,12 @@ import { createHash } from 'node:crypto';
 import { Vector3 } from 'three';
 import { shipGap, shipHit } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
-import { baseSim, baseWith } from './basefightkit.js';
-import { SKYGUARD_COMES } from '../src/sim/skyguard.js';
+import { BASES, baseSim, baseWith } from './basefightkit.js';
+import { SHOT_WAYS, isShot } from './diggerkit.js';
+import { openAt } from '../src/sim/basevehicles.js';
+import { offWall } from '../src/gen/baseplan.js';
+import { BOLT_RADIUS } from '../src/sim/world.js';
+import { SKYGUARD, SKYGUARD_COMES } from '../src/sim/skyguard.js';
 import { debugCommand } from '../src/input/debugkeys.js';
 const attack = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
 
@@ -26,6 +30,11 @@ function hashOf(o, seconds) {
 const WAS = [[{ seed: 1 }, '01946e660c'], [{ seed: 2, size: 'siege' }, 'bbe710d646'], [{ seed: 3, sector: 12 }, '6d463f3de4'], [{ seed: 4, size: 'raid' }, '9114e8c7e6'], [{ seed: 5, kind: 'both' }, '5c74b5f7f3']];
 test('a fight without it is to the last figure what it was before there was one', () => {
   assert.deepEqual(WAS.map(([o]) => hashOf(o, 90)), WAS.map(([, h]) => h));
+});
+// (with bulwarks and diggers in them, long enough for both to have done their work)
+const WORKED = [[{ seed: 11 }, '956c59ae6d'], [{ seed: 12, size: 'siege', sector: 10 }, '531c0e4d11'], [{ seed: 13, base: baseWith({}, { wall: 0, free: false }) }, '83d0ae9edb']];
+test('nor one with bulwarks and diggers', () => {
+  assert.deepEqual(WORKED.map(([o]) => hashOf(o, 180)), WORKED.map(([, h]) => h));
 });
 
 /** `sim` flown for `seconds` with nothing of theirs in the air, `each(sim)` after every step. */
@@ -70,4 +79,178 @@ test('a shot at the end of its gun hits it, and one under the barrel goes by', (
   assert.ok(shipHit(ship, at(-30, -4, 0), at(30, -4, 0), 0, 1) !== null, 'its drum');
   assert.equal(shipHit(ship, at(-30, -3, -10), at(30, -3, -10), 0, 1), null, 'under the barrel');
   assert.ok(shipGap(ship, at(0, 2.65, -13.2), 1) < 0.1);
+});
+
+// ---------- where it goes, and where it plants: watched step by step ----------
+
+/** The fights watched: 20 seeds over the three bases, one in four of them fought above as well; with GUARD_ALL every seed on every base and in both places. */
+const FIGHTS = process.env.GUARD_ALL
+  ? ['small', 'third', 'full'].flatMap((base) => Array.from({ length: 20 }, (_, i) => i + 1).flatMap((seed) => ['ground', 'both'].map((kind) => ({ base, seed, kind }))))
+  : Array.from({ length: 20 }, (_, i) => ({ base: ['small', 'third', 'full'][i % 3], seed: i + 1, kind: i % 4 === 3 ? 'both' : 'ground' }));
+const fightOf = ({ base, seed, kind }) => guarded({ base: BASES[base], seed, kind });
+const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+// Its ground plan, `[on, aside]` from its middle the way it points: the drum, and the barrel before and behind it (they reach 13.9 on and 7.8 back, 6 to a side).
+const PLAN = [...[-2.7, 0, 2.7].flatMap((on) => [-6, 0, 6].map((side) => [on, side])), ...[-7.6, 7, 10.5, 13.7].flatMap((on) => [-1.1, 1.1].map((side) => [on, side]))];
+const inBody = (body, x, z) => {
+  const dx = x - body.x, dz = z - body.z, on = dx * body.fx + dz * body.fz;
+  return on > -body.stern && on < body.front && Math.abs(dz * body.fx - dx * body.fz) < body.half;
+};
+/** What of the fight `sim` any of the sky guard `b`'s ground plan is in. */
+function touching(sim, b, guards) {
+  const { x, z } = b.ship.flight.position, fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw), { pack } = b, garage = sim.standing.some((s) => s.stand.id === 'garage');
+  const bells = all(sim);
+  for (const [on, side] of PLAN) {
+    const px = x + fx * on - fz * side, pz = z + fz * on + fx * side, at = `${on},${side}`;
+    if (!openAt(px, pz, 0, garage)) return `a building ${at}`;
+    if (offWall(px, pz) < 4.9 && (pack.section?.alive || Math.hypot(px - pack.gap.x, pz - pack.gap.z) > 19)) return `the wall ${at}`;
+    for (const o of bells) {
+      if (o === b) continue;
+      if (o.bulwark && (o.ship.alive || sim.time - o.lost < o.lies) && inBody(o.body, px, pz)) return `a bulwark ${at}`;
+      if (o.digger && o.ship.alive && !o.ship.under && Math.hypot(px - o.ship.flight.position.x, pz - o.ship.flight.position.z) < o.ship.radius) return `a digger ${at}`;
+    }
+    for (const o of guards) if (o !== b && o.ship.alive && o.climbs === 0 && inBody(o.body, px, pz)) return `another guard ${at}`;
+    for (const car of sim.baseFight.garage?.cars ?? []) if (car.ship.alive && Math.hypot(px - car.ship.flight.position.x, pz - car.ship.flight.position.z) < car.ship.radius) return `a car ${at}`;
+  }
+  if (b.phase === 'stands') for (const o of bells) if (o.digger && o.ship.alive && o.door && inBody({ ...b.body, x, z, fx, fz, front: 13.9 }, o.door.x, o.door.z)) return 'a digger\'s door';
+  return null;
+}
+let seen = null;
+/** All the fights, once: what went wrong in each respect, where they planted, and how many came out and planted. */
+function watched() {
+  if (seen) return seen;
+  const found = { motion: [], body: [], state: [], lifts: [], never: [], places: [], out: 0, planted: 0, lifted: 0, still: 0 };
+  for (const o of FIGHTS) {
+    const sim = fightOf(o), guards = new Map(), name = `${o.base} ${o.seed} ${o.kind}`;
+    fly(sim, 100, () => {
+      for (const b of all(sim)) {
+        if (!b.skyguard || !b.ship.alive) continue;
+        const { ship } = b, g = ship.guard, p = ship.flight.position;
+        let r = guards.get(b);
+        if (!r) guards.set(b, (r = { g, x: p.x, z: p.z, yaw: b.yaw, phase: g.phase, t: g.t, aim: g.aim.yaw, pitch: g.aim.pitch, still: 0, planted: null, down: false }));
+        const bad = (of, what) => { if (found[of].length < 8) found[of].push(`${name} at ${sim.time.toFixed(1)}: ${what}`); };
+        if (ship.guard !== r.g) bad('state', 'another object');
+        if (!['goes', 'plants', 'stands', 'lifts'].includes(g.phase)) bad('state', g.phase);
+        if (g.fires !== null || g.fired !== -Infinity) bad('state', 'fires');
+        sim.projectiles.forEachActive((s) => { if (s.source === ship.id) bad('state', 'a shot of its own'); });
+        if (b.climbs === 0 && r.down) {
+          if (g.phase !== r.phase ? g.t !== 0 : Math.abs(g.t - r.t - (g.stunned ? 0 : DT)) > 1e-9) bad('state', `t ${r.t} to ${g.t} in ${g.phase}`);
+          if (Math.abs(wrap(g.aim.yaw - r.aim)) > 0.7 * DT + 1e-9 || Math.abs(g.aim.pitch - r.pitch) > 0.7 * DT + 1e-9) bad('state', 'its aim jumps');
+          const dx = p.x - r.x, dz = p.z - r.z, far = Math.hypot(dx, dz), turned = Math.abs(wrap(b.yaw - r.yaw));
+          if (far > SKYGUARD.speed * DT + 1e-6) bad('motion', `${(far / DT).toFixed(2)} a second`);
+          if (Math.abs(dz * Math.sin(b.yaw) - dx * Math.cos(b.yaw)) > 1e-6) bad('motion', 'sideways');
+          if (turned > SKYGUARD.turns * DT + 1e-9) bad('motion', `turns ${(turned / DT).toFixed(2)} a second`);
+          const lives = b.pack.bells.some((o) => o !== b && o.ship.alive);
+          r.still = g.phase === 'goes' && lives && far < 1e-4 && turned < 1e-5 && b.pack.far - b.far > 60 ? r.still + DT : 0;
+          found.still = Math.max(found.still, r.still);
+          if (r.still > 20) bad('motion', 'still while its pack goes on');
+          const hit = touching(sim, b, guards.keys());
+          if (hit) bad('body', `${g.phase} ${b.leg}, in ${hit}`);
+          if (g.phase !== r.phase) {
+            if (g.phase === 'plants') { found.planted++; r.planted = sim.time; found.places.push({ ...o, x: p.x, z: p.z, yaw: b.yaw }); }
+            if (g.phase === 'lifts') {
+              found.lifted++;
+              if (sim.time - r.planted < SKYGUARD.least - 1e-6) bad('lifts', `after ${(sim.time - r.planted).toFixed(1)} s`);
+            }
+          }
+        }
+        Object.assign(r, { down: b.climbs === 0, x: p.x, z: p.z, yaw: b.yaw, phase: g.phase, t: g.t, aim: g.aim.yaw, pitch: g.aim.pitch });
+      }
+    });
+    for (const [b, r] of guards) if (b.age > 60 && r.planted === null) found.never.push(`${name}: out ${b.age.toFixed(0)} s, ${b.phase} ${b.leg}`);
+    found.out += guards.size;
+  }
+  return (seen = found);
+}
+test('it goes only the way it points, slowly, turns slowly, and is never left standing while its pack goes on', () => {
+  const { motion, never, out, planted } = watched();
+  assert.deepEqual(motion, []);
+  assert.deepEqual(never, []);
+  assert.ok(out >= 0.6 * FIGHTS.length && planted >= 0.8 * out, `${planted} plantings, ${out} came out`);
+});
+test('its body is in no wall, building, wreck or body of another, and no digger\'s door is under one that stands', () => {
+  assert.deepEqual(watched().body, []);
+});
+test('what the drawing reads of it is one object, in one of four phases, its time running and its gun turning slowly, and it never fires', () => {
+  assert.deepEqual(watched().state, []);
+});
+test('planted, real shots reach it from straight above and from half the other ways', () => {
+  const { places } = watched(), missed = [];
+  for (const base of ['small', 'third', 'full']) {
+    const mine = places.filter((o) => o.base === base), sim = fightOf(mine[0]);
+    let b = null;
+    for (let i = 0; i < 90 / DT && !b; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); b = all(sim).find((o) => o.skyguard && o.climbs === 0) ?? null; }
+    const { ship } = b, p = ship.flight.position;
+    for (const e of [...sim.enemies, ...sim.wing]) if (e !== ship) { if (e.friendly && e.grounded) e.stun = Infinity; else e.alive = false; }
+    ship.stun = Infinity;
+    for (const at of mine) {
+      b.yaw = at.yaw;
+      p.set(at.x, sim.terrain.surfaceAt(at.x, at.z) + SKYGUARD.over, at.z);
+      ship.dmg.hull = ship.dmg.hullMax;
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      const ways = SHOT_WAYS.map(({ d: [back, up, side] }) => new Vector3(back, up, side)), hit = new Set(), v = new Vector3();
+      for (const d of ways) sim.projectiles.spawn({ pos: p.clone().addScaledVector(d, 40), vel: d.clone().multiplyScalar(-400), damage: 1, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: 0.1, radius: BOLT_RADIUS });
+      for (let t = 0; t < 0.1 + 2 * DT; t += DT) {
+        sim.step(DT, controls(sim));
+        for (const e of sim.drainEvents()) if (e.type === 'hit' && e.targetId === ship.id && e.pos) { v.copy(e.pos).sub(p).normalize(); hit.add(ways.reduce((best, d) => (d.dot(v) > best.dot(v) ? d : best))); }
+      }
+      if (!isShot(ways.map((d) => hit.has(d)))) missed.push(`${base} (${at.x.toFixed(0)}, ${at.z.toFixed(0)}): above ${hit.has(ways[0])}, ${hit.size} of ${ways.length}`);
+    }
+  }
+  assert.ok(places.length > FIGHTS.length / 2);
+  assert.deepEqual(missed, []);
+});
+
+// ---------- when it lifts, and what its pack's loss does to it ----------
+
+/** A fight and its first sky guard, flown till that is in `phase`. */
+function until(phase, o = { base: BASES.full, seed: 3 }) {
+  const sim = guarded(o);
+  let b = null;
+  for (let i = 0; i < 120 / DT && !(b && (phase === 'down' ? b.climbs === 0 : b.phase === phase)); i++) { fly(sim, DT); b ??= all(sim).find((s) => s.skyguard) ?? null; }
+  assert.ok(b && b.ship.alive && (phase === 'down' ? b.climbs === 0 : b.phase === phase), `one comes as far as ${phase}`);
+  return { sim, b };
+}
+/** Its pack as far as `off` from it, from now on. */
+function packAt(b, off) {
+  const { x, z } = b.ship.flight.position, went = [0, 1], way = { points: [{ x: x + off, z }, { x: x + off + 1, z }], went, laid: went };
+  Object.assign(b.pack, { way, far: 0, end: 0 });
+  for (const o of b.pack.bells) if (o !== b) o.i = 0;
+}
+/** How long till it leaves what it is in, `seconds` at the most. */
+function left(sim, b, seconds) {
+  const { phase } = b;
+  let t = 0;
+  while (t < seconds && b.phase === phase) { fly(sim, DT); t += DT; }
+  return t;
+}
+test('it stands while its pack is within 260 of it, and lifts and goes on once that is farther', () => {
+  const { sim, b } = until('stands');
+  packAt(b, 240);
+  assert.ok(left(sim, b, 25) >= 25);
+  packAt(b, 280);
+  assert.ok(left(sim, b, 1) < 0.1 && b.phase === 'lifts');
+  left(sim, b, 2);
+  const from = b.ship.flight.position.clone();
+  fly(sim, 6);
+  assert.ok(b.phase === 'goes' && b.ship.flight.position.distanceTo(from) > 5);
+});
+test('it never lifts sooner than 12 s after it planted', () => {
+  const { sim, b } = until('plants');
+  packAt(b, 280);
+  const t = left(sim, b, 5) + left(sim, b, 30);
+  assert.ok(b.phase === 'lifts' && Math.abs(t - SKYGUARD.least) < 0.1, `after ${t.toFixed(2)} s`);
+});
+test('it lifts once nothing of the base is left for it to shoot at', () => {
+  const { sim, b } = until('stands');
+  assert.ok(left(sim, b, 15) >= 15);
+  for (const e of [...sim.enemies, ...sim.wing, ...sim.standing]) if (e.friendly || e.stand) e.hidden = true;
+  const t = left(sim, b, 15);
+  assert.ok(b.phase === 'lifts' && t <= 5.2, `after ${t.toFixed(1)} s`);
+});
+test('with its pack dead it still goes on to plant', () => {
+  const { sim, b } = until('down');
+  let t = 0;
+  while (t < 90 && b.phase !== 'stands') { for (const o of b.pack.bells) if (o !== b) o.ship.alive = false; fly(sim, DT); t += DT; }
+  assert.ok(b.phase === 'stands' && b.ship.alive, `${b.phase} ${b.leg} after ${t.toFixed(0)} s`);
 });
