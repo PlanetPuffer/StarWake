@@ -46,13 +46,14 @@ export const OFF = Object.freeze({ keep: 60, side: 60, fins: 80, long: 195, bert
 export const NOTHING = Object.freeze({ n: 0, at: Object.freeze([]) });
 
 const Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), TWIST = 0.3, ROLLS = 0.55, SPENDS = 1.6, GRIPS = 250; // (the last two: the share of what is sideways that a run spends a second, and the most of it, u/s²)
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), toward = (x, to, by) => x + clamp(to - x, -by, by), wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), toward = (x, to, by) => x + clamp(to - x, -by, by), size = (x, y) => Math.sqrt(x * x + y * y), // (Math.hypot makes an array a call)
+  wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 /** Which way each fin pushes, across and up, its jet straight along it. */
 const PX = ROUND.map((a) => -Math.sin(a)), PY = ROUND.map((a) => -Math.cos(a));
 
 /** Fins `i` and `j` (-1: none) at `u` and `v` into `out` if that comes nearer [x, y] than `best`; how near the nearest is now. */
 function nearer(x, y, i, u, j, v, best, out) {
-  const most = Math.max(1, u, v), a = u / most, b = v / most, miss = Math.hypot(x - a * PX[i] - (j < 0 ? 0 : b * PX[j]), y - a * PY[i] - (j < 0 ? 0 : b * PY[j]));
+  const most = Math.max(1, u, v), a = u / most, b = v / most, miss = size(x - a * PX[i] - (j < 0 ? 0 : b * PX[j]), y - a * PY[i] - (j < 0 ? 0 : b * PY[j]));
   if (miss >= best) return best;
   out.fill(0);
   out[i] = a;
@@ -61,7 +62,7 @@ function nearer(x, y, i, u, j, v, best, out) {
 }
 /** How hard each of the fins `on` must fire (0 to 1, into `out`) to push [x, y] (shares of one jet) as nearly as those can: two at most, the nearest on either side. */
 export function share(x, y, on, out) {
-  let best = Math.hypot(x, y) - 1e-6;
+  let best = size(x, y) - 1e-6;
   out.fill(0);
   for (let i = 0; i < 3; i++) {
     if (!on[i]) continue;
@@ -287,7 +288,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   }
   _wants.copy(_own);
   _own.applyQuaternion(_inv);
-  const most = running ? (gives ? F.bears : F.bend) : s.state === 'glide' ? F.turn : F.swing, wide = Math.atan2(Math.hypot(_own.x, _own.y), -_own.z), flat = Math.hypot(_own.x, _own.y) || 1;
+  const most = running ? (gives ? F.bears : F.bend) : s.state === 'glide' ? F.turn : F.swing, wide = Math.atan2(size(_own.x, _own.y), -_own.z), flat = size(_own.x, _own.y) || 1;
   _want.set(_own.y / flat, -_own.x / flat, 0).multiplyScalar(Math.min(most, wide * 1.9));
   if (!shut) { _rel.subVectors(target.vel, s.vel); _want.add(_side.crossVectors(_to, _rel).divideScalar(away * away).applyQuaternion(_inv).setZ(0)); }
   if (_want.length() > most) _want.setLength(most);
@@ -299,7 +300,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   _rel.subVectors(s.vel, s.went).applyQuaternion(_inv);
   const ready = s.act > 0.55, high = Math.asin(clamp((s.pos.y - target.pos.y) / away, -1, 1));
   if (s.state === 'glide' && s.since > s.slide.until) pick(s, high, around);
-  const slides = s.state === 'glide', ex = (slides ? s.slide.x : 0) - _rel.x, ey = (slides ? s.slide.y : 0) - _rel.y, miss = Math.hypot(ex, ey);
+  const slides = s.state === 'glide', ex = (slides ? s.slide.x : 0) - _rel.x, ey = (slides ? s.slide.y : 0) - _rel.y, miss = size(ex, ey);
   if (!s.burning && miss > 13) s.burning = true; else if (s.burning && miss < 2.5) s.burning = false;
   const hard = !shut && s.burning ? Math.min(1, miss / 7) / Math.max(miss, 1e-6) : 0;
 

@@ -44,7 +44,7 @@ export const frame = () => ({ hinge: new Vector3(), way: new Vector3(), face: ne
  * face's, and `across` it, each of length one; and `mouth`, the middle of its jet's mouth. The jet leaves there, along `way`, whatever way it is folded.
  */
 export function finFrame(i, act, lean = 0, out = frame()) {
-  const f = FINS[i], [x, y] = f.out, t = folded(act, lean) - TUCK, c = Math.cos(t), s = Math.sin(t);
+  const f = FINS[i], x = f.out[0], y = f.out[1], t = folded(act, lean) - TUCK, c = Math.cos(t), s = Math.sin(t);
   out.hinge.set(f.at[0], f.at[1], f.at[2] + slid(act));
   out.way.set(x * s, y * s, c);
   out.face.set(x * c, y * c, -s);
@@ -73,15 +73,15 @@ export function footOf(i, act, out = new Vector3()) {
   const { up, stowed, out: o } = GUNS[i], t = runOut(i, act), r = stowed.r + (o.r - stowed.r) * t;
   return out.set(up[0] * r, up[1] * r, stowed.z + (o.z - stowed.z) * t);
 }
-const turnOf = (aim) => { const a = Math.hypot(aim.pitch, aim.yaw); return a < 1e-9 ? _q.identity() : _q.setFromAxisAngle(_w.set(aim.pitch / a, -aim.yaw / a, 0), a); };
+const turnOf = (aim) => { const a = Math.sqrt(aim.pitch * aim.pitch + aim.yaw * aim.yaw); return a < 1e-9 ? _q.identity() : _q.setFromAxisAngle(_w.set(aim.pitch / a, -aim.yaw / a, 0), a); };
 const AHEAD = Object.freeze({ yaw: 0, pitch: 0 });
 /** Offset [across, up, ahead] of gun `i`'s own lengths in the ship's drawing, into `out`. */
 const laid = ({ up, size }, x, y, z, out) => out.set((up[1] * x + up[0] * y) * size, (-up[0] * x + up[1] * y) * size, -z * size); // (its right is up × aft)
 /** Point `p` of gun `i`'s barrels where they stand turned by `aim` about their pins, into `out`. */
-function onGun(i, [x, y, z], act, aim, out) {
-  const g = GUNS[i], [px, py, pz] = MUZZLE[g.kind].pins;
-  laid(g, x - px, y - py, z - pz, _v).applyQuaternion(turnOf(aim));
-  return footOf(i, act, out).add(_v).add(laid(g, px, py, pz, _v));
+function onGun(i, p, act, aim, out) {
+  const g = GUNS[i], { pins } = MUZZLE[g.kind];
+  laid(g, p[0] - pins[0], p[1] - pins[1], p[2] - pins[2], _v).applyQuaternion(turnOf(aim));
+  return footOf(i, act, out).add(_v).add(laid(g, pins[0], pins[1], pins[2], _v));
 }
 /** The pins gun `i`'s barrels swing on, into `out`. */
 export const pinsOf = (i, act = 1, out = new Vector3()) => onGun(i, MUZZLE[GUNS[i].kind].pins, act, AHEAD, out);
@@ -171,11 +171,11 @@ export const PARTS = freeze([
   { name: 'skin', kind: 'skin', off: false, share: 0, takes: 0.6, half: [8.6, 8.2, 18], round: [[8.6, 3.1], [6.1, 5.8], [3.3, 8.2]], mid: [0, 0, -21] },
 ]);
 export const PART = Object.freeze(Object.fromEntries(PARTS.map((p) => [p.name, p])));
-const _f = frame(), Z = new Vector3(0, 0, 1);
+const _f = frame(), Z = new Vector3(0, 0, 1), MIDDLE = [0, 1.1, 1.8]; // (the last: of a gun, in its own lengths)
 /** Where the box of part `p` (PARTS) stands on a ship open by `act`, its fins leaning by `lean`: its middle into `pos`, how it is turned into `turn`, in her own drawing. */
 export function standing(p, act, lean, pos, turn) {
   turn.identity();
-  pos.set(...p.mid);
+  pos.set(p.mid[0], p.mid[1], p.mid[2]);
   if (p.kind === 'fin') {
     const i = PARTS.indexOf(p);
     finFrame(i, act, lean, _f);
@@ -183,7 +183,7 @@ export function standing(p, act, lean, pos, turn) {
     pos.copy(_f.hinge).addScaledVector(_f.way, p.mid[2]);
   } else if (MUZZLE[p.kind]) {
     const i = PARTS.indexOf(p) - FINS.length;
-    onGun(i, [0, 1.1, 1.8], act, AHEAD, pos);
+    onGun(i, MIDDLE, act, AHEAD, pos);
     turn.setFromAxisAngle(Z, -GUNS[i].a);
   } else if (p.kind === 'prow') pos.z += drawnIn(act);
   else if (p.kind === 'peak' || p.kind === 'skin') {

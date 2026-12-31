@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FLIGHT, ROUND, charge, createFlight, kick, leave, lose, share, turnsOn } from '../src/sim/roguecruiserflight.js';
+import { FLIGHT, ROUND, charge, createFlight, kick, leave, lose, share, stepFlight, turnsOn } from '../src/sim/roguecruiserflight.js';
+import { madeBy } from './madekit.js';
 import { DT, fly, hullBy, pilot } from './roguecruiserkit.js';
 
 const V = (...p) => new THREE.Vector3(...p), DEG = 180 / Math.PI;
@@ -258,10 +259,7 @@ test('a new mark is turned to, never jumped to', () => {
 });
 
 test('a step makes nothing anew', () => {
-  if (!globalThis.gc) return; // (npm run t runs without --expose-gc: see tests/roguecruisersim.test.js for its cost)
-  const target = pilot('weaves'), s = createFlight({ seed: 2, at: [0, 0, 430] });
-  fly(s, target, 60);
-  globalThis.gc(); const before = process.memoryUsage().heapUsed;
-  fly(s, target, 300);
-  assert.ok(process.memoryUsage().heapUsed - before < 1.5e6);
+  const target = pilot('straight'), s = createFlight({ seed: 2, at: [0, 0, 430] });
+  const made = madeBy(() => { target.pos.addScaledVector(target.vel, DT); stepFlight(s, target, DT); });
+  assert.ok(made < 0.2, `${made} objects and arrays a step`); // (some 0.05 are the look's own, the rest a choice every few seconds)
 });
