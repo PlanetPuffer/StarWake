@@ -12267,7 +12267,7 @@ export function createSim({
       if (queue[0] !== next && queue[0]?.clump) sim.spawnTimer = Math.min(sim.spawnTimer, CLUMP_GAP); // a clump comes on its heels
     }
     // A claim noted on the wave's last kill is of the wave too (see noteClaim): it begins next step, in it.
-    const open = sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex && hostile(e.taken?.from ?? e.side, flies)) || claims.some((c) => c.wave === sim.waveIndex); // a ship on your side is never yours to clear; one your rider holds is still its own side's
+    const open = sim.enemies.some((e) => waitsOn(e, sim.waveIndex)) || claims.some((c) => c.wave === sim.waveIndex);
     stirCruiser();
     const held = rogueCruisers.holds() || finale && sim.waveIndex + 1 === sim.waveTotal && player.landing; // the rogues' cruiser is of the wave it came in; and a sector is never cleared with you aboard (see landing.js): its finale waits
     if (queue.length === 0 && !open && !held) clearWave();
@@ -12275,21 +12275,30 @@ export function createSim({
 
   /** How many ships group `g` of a wave's plan brings. */
   const shipsIn = (g) => g.count + (g.flight?.length ?? 0);
-  /** How many of wave `index`'s planned ships are still to be downed: those in the field and those to come. */
-  const waveLeft = (index) => (index === sim.waveIndex ? queue : waves[index]).reduce((n, g) => n + shipsIn(g), 0) + sim.enemies.filter((e) => e.alive && !e.mount && e.wave === index).length;
+  /** Whether wave `index` waits on enemy `e`: a ship on your side is never yours to clear; one your rider holds is still its own side. */
+  const waitsOn = (e, index) => e.alive && e.wave === index && hostile(e.taken?.from ?? e.side, flies);
+  /** How many of wave `index`'s ships are still to be downed: those it waits on in the field, and those to come. */
+  const waveLeft = (index) => {
+    let n = 0;
+    for (const g of index === sim.waveIndex ? queue : waves[index]) n += shipsIn(g);
+    for (const e of sim.enemies) if (!e.mount && waitsOn(e, index)) n++;
+    return n;
+  };
+  /** Whether half the ships planned for the waves from `from` on are down. */
+  function halfDown(from) {
+    let left = 0, all = 0;
+    for (let i = from; i < waves.length; i++) {
+      if (i >= sim.waveIndex) left += waveLeft(i);
+      for (const g of waves[i]) all += shipsIn(g);
+    }
+    return left <= all / 2;
+  }
   /** The rogues' cruiser dark on the edge wakes once both sides are worn: half the planned ships down, and you hurt or a mate of yours down; with half the last wave down it does in any case. */
   function stirCruiser() {
     if (!sim.darkCruiser) return;
-    const now = sim.waveIndex, half = (from) => {
-      let left = 0, all = 0;
-      for (let i = from; i < waves.length; i++) {
-        if (i >= now) left += waveLeft(i);
-        all += waves[i].reduce((n, g) => n + shipsIn(g), 0);
-      }
-      return left <= all / 2;
-    };
-    const worn = player.dmg.hull < STIR_HULL * player.dmg.hullMax || sim.wing.some((w) => !w.alive);
-    if ((worn && half(0)) || (now === waves.length - 1 && half(now))) rogueCruisers.wake();
+    let worn = player.dmg.hull < STIR_HULL * player.dmg.hullMax;
+    for (const mate of sim.wing) worn ||= !mate.alive;
+    if ((worn && halfDown(0)) || (sim.waveIndex === waves.length - 1 && halfDown(sim.waveIndex))) rogueCruisers.wake();
   }
 
   /** Whether flyer `role` of the Bloom's may come now: there is never more than one of each at once (any other role may). */
@@ -12321,7 +12330,7 @@ export function createSim({
     if (next.raid && group.length > 0 && !raided) {
       raided = true;
       emit({ type: 'rogueRaid' });
-      if (next.sheath === 'raid') callRogueCruiser(sector.number, { from: group[0].flight.position });
+      if (next.sheath && sim.rogueCruiserDue === 'raid') callRogueCruiser(sector.number, { from: group[0].flight.position });
     }
     if (next.watch && group.length > 0 && !sim.said.includes('watch')) {
       sim.said.push('watch');
@@ -14373,10 +14382,7 @@ export function createSim({
   if (sim.rogueCruiserDue === 'edge') {
     const dark = edgeSpot();
     if (dark) callRogueCruiser(sector.number, { dark });
-    else { // no clear place for it to lie: it comes with the raid instead
-      planned.flat().find((g) => g.sheath).sheath = 'raid';
-      sim.rogueCruiserDue = 'raid';
-    }
+    else sim.rogueCruiserDue = 'raid'; // no clear place for it to lie: it comes with the raid instead
   }
   if (trapped) standSnare(); // last: its fighters come as any wave does, with the whole sim standing
   sim.ordnance.onDown = (o, chained) => {

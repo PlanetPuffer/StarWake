@@ -67,7 +67,7 @@ const TORN = ` totalEmissiveRadiance += vHot * (0.6 + 0.4 * facing);
       }`;
 
 /** Asleep (uWake 0; 1 awake) it gives this share of its light back, so about a third as bright on the screen, its colours kept, with a faint cold rim so that it is no black hole. */
-const ASLEEP = `outgoingLight = outgoingLight * mix(0.12, 1.0, uWake) + (1.0 - uWake) * vec3(0.004, 0.008, 0.016) * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);\n`;
+const ASLEEP = `outgoingLight = outgoingLight * mix(0.12, 1.0, uWake) + (1.0 - uWake) * vec3(0.004, 0.008, 0.016) * pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0);\n`;
 
 /** The kit ship's material `m`, its parts lit one by one as `own` ({ uLit, uHue, ... }) says. */
 function lightParts(m, own) {

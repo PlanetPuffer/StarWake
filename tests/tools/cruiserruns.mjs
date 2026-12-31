@@ -25,6 +25,7 @@ for (const name of opts.sides.split(',')) {
       if (sim.rogueCruiserDue) {
         if (met) throw new Error(`run ${seed} meets it twice`);
         met = true;
+        sim.rogueCruiserMet = true; // nothing is flown: a due one is taken to have stood, so the run has met it
         first[run.sector]++;
         how[sim.rogueCruiserDue]++;
       }

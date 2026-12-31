@@ -1,7 +1,7 @@
 ## The rogues' cruiser comes into fights (rogue-cruiser-comes)
 
 No debug key brings either way as a run does. Tab+Space still brings it in from behind you, awake. To meet it as a
-run does, play from sector 7 (N skips on) till a rogue raid is led by it: one raid in two or three, half of them
+run does, play from sector 7 (N skips on) till a rogue raid is led by it: three raids in five (one in two in open space), half of them
 asleep on the edge, once a run. Pictures of both: `npm run shot -- rogue-cruiser-arrives` and
 `npm run shot -- rogue-cruiser-dark`.
 

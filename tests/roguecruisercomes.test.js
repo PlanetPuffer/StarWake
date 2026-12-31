@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
+import { castFor, newWar } from '../src/sim/campaign.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { ROGUE_SPACE } from '../src/gen/scene.js';
 import { SHEATH_FROM, SHEATH_ODDS, SHEATH_OPEN_ODDS, WAVE_WEIGHT, SHEATH_RAID, planWaves } from '../src/sim/run.js';
 import { arriving } from '../src/sim/hyperspace.js';
@@ -251,4 +253,45 @@ test('with no clear place on the edge it comes with the raid, and the run has me
   assert.equal(sim.rogueCruiserMet, true);
   came += its(steps(sim, 60 * 5), 'comes').length;
   assert.equal(came, 1);
+});
+
+test('with no clear place on the edge and a rival flight drawn, it still comes with the raid', () => {
+  const cast = castFor(newWar(4).campaign, 'compact'), flown = { territory: { kind: 'border', sides: ['hegemony', 'bloom'] }, pilots: { cast, due: [cast[0].id], forced: false } };
+  let seed = due('edge', flown);
+  while (!sectorAt(seed, flown).flight) seed = due('edge', flown, seed + 1);
+  const sim = sectorAt(seed, { ...flown, arena: 700 }); // too small for any place far enough out
+  assert.ok(sim.flight, 'a flight is drawn');
+  Object.assign(sim.player.dmg, { hull: 1e9, hullMax: 1e9 });
+  assert.equal(sim.rogueCruiserDue, 'raid');
+  for (let i = 0; i < 60 * 240 && !sim.waveCruiser && sim.phase !== 'gate'; i++) {
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    if (i % 60 === 0 && !sim.waveCruiser) sim.killAllEnemies();
+  }
+  assert.ok(sim.waveCruiser?.rogue, `seed ${seed}: it comes with them`);
+});
+
+test('ships on your side in the last wave do not count against half of it being down: it wakes before the sector is clear', () => {
+  const mine = { ship: shipStats({ ...startingProgress(1), side: 'compact' }, 'wayfarer') };
+  let seed = due('edge');
+  while (!sectorAt(seed, {}, mine).darkCruiser) seed = due('edge', {}, seed + 1);
+  const sim = sectorAt(seed, {}, mine);
+  Object.assign(sim.player.dmg, { hull: 1e9, hullMax: 1e9 });
+  const last = sim.waves.at(-1).reduce((n, g) => n + g.count, 0), allies = [];
+  for (let i = 0; i < 60 * 400 && !sim.waveCruiser && sim.phase !== 'gate'; i++) {
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    if (!allies.length && sim.waveIndex === sim.waveTotal - 1) {
+      while (allies.length <= last) {
+        const more = sim.spawnGroup('dart', sim.player.flight.position, 1, undefined, undefined, { side: 'compact' });
+        assert.ok(more.length, `${allies.length} of yours came`);
+        for (const e of more) Object.assign(e, { wave: sim.waveIndex, bought: true }), Object.assign(e.dmg, { hull: 1e9, hullMax: 1e9 }); // (`bought`: they take none of the wave's room)
+        allies.push(...more);
+      }
+      assert.ok(allies.every((e) => e.friendly));
+    }
+    if (i % 60 === 0) sim.killAllEnemies();
+  }
+  assert.ok(allies.length > last, 'the last wave came');
+  assert.ok(sim.waveCruiser, `seed ${seed}: it wakes`);
 });

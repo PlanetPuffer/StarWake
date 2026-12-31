@@ -973,7 +973,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     rogue: false,    // this sector is the rogues' space, over their shore where it goes down to a planet
     rogueOffered: false, // a route has offered it, which none does twice in a run (see offerRogues)
     deadShip: false, // a dead ship is adrift in this sector (see deadShipAt)
-    cruiserMet: false, // a sector of this run had the rogues' cruiser due, so no other has (see planWaves)
+    cruiserMet: false, // the rogues' cruiser has stood in a sector of this run (see roguecruiser.js), so no other has it (see planWaves)
     afterEvent: false, // the sector before drew a space event, so this one has none (see spaceevents.js)
     lastTrap: 0,   // the last sector with a jump trap (0: none), which the next waits on
     lastDuel: 0,   // the last squadron duel flown (its sector's number; 0: none), which the next waits on (see duel.js duelDue)
@@ -1217,7 +1217,7 @@ export function advanceRun(flown, sim, card) {
     carry: null,
     snared: trap,
     deadShip: deadShipAt(run, card),
-    cruiserMet: run.cruiserMet || sim.rogueCruiserMet,
+    cruiserMet: run.cruiserMet || Boolean(sim.rogueCruiserMet),
     afterEvent: Boolean(sim.space),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
     environment: sim.plan.environment,
