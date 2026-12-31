@@ -21,13 +21,6 @@ export const RACKS_OF = Object.freeze({ count: 6, near: 150, lifts: 0.3, burns: 
 /** One that is lost lies there for so long (s), or, where a wall or a building stands by it, for so `short`, and takes so long to sink, most of which it is in the way: nobody goes through it till then. */
 export const LOST = Object.freeze({ lies: 14, short: 2, sinks: 6 });
 export const STERN = 9.4; // units: how far behind its middle it ends
-/** How far (x, z) is from the body of one that stands, or lies, at `p` turned `yaw`, into `out`: `far` (0: in it), and the way off it, `nx`, `nz`. */
-export function offBody(p, yaw, x, z, out) {
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), dx = x - p.x, dz = z - p.z, along = dx * fx + dz * fz, across = dz * fx - dx * fz;
-  const a = along - Math.max(-STERN, Math.min(BULWARK.nose, along)), c = across - Math.max(-BULWARK.half, Math.min(BULWARK.half, across)), far = hypot2(a, c);
-  const [ka, kc] = far > 1e-6 ? [a / far, c / far] : [0, across < 0 ? -1 : 1]; // (in it: out by the side)
-  return Object.assign(out, { far, nx: ka * fx - kc * fz, nz: ka * fz + kc * fx });
-}
 
 /** Who comes out of a pod of `each`, in turn: `{ i, counts, bulwark? }`; `bears`: a bulwark first, for so many of them. */
 export const outOf = (each, bears) => Array.from({ length: bears ? each - bears + 1 : each }, (_, i) => (bears && i === 0 ? { i, counts: bears, bulwark: {} } : { i, counts: 1 }));
@@ -208,7 +201,7 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
 
   return {
     /** What a bulwark, come for `bears` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. */
-    of: (far, i, from, bears) => ({ bulwark: true, off: false, counts: bears, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, short: 0, leans: null, lean: 0, wait: 0, lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
+    of: (far, i, from, bears) => ({ bulwark: true, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: BULWARK.nose, comes: true }, off: false, counts: bears, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, short: 0, leans: null, lean: 0, wait: 0, lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
     end: endOf,
     step(pack, b, dt) {
       if (b.climbs > 0) climbs(pack, b, dt); else march(pack, b, dt);

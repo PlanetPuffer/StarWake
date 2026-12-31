@@ -1,0 +1,164 @@
+// How the Bloom's soldiers find their way on the ground of your base (src/sim/packway.js, packs.js): round buildings, bulwarks and what is left of those, none of them held up, none left behind.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openAt } from '../src/sim/basevehicles.js';
+import { BULWARK } from '../src/sim/bulwark.js';
+import { createWays, noWay } from '../src/sim/packway.js';
+import { offWall } from '../src/gen/baseplan.js';
+import { DT, controls } from './simkit.js';
+import { BASES, baseSim, offBulwark } from './basefightkit.js';
+import { sample } from './sample.js';
+
+const HELD = 9; // s one may be far from his place, or keep his pack
+const HALF = 3.4; // half a soldier
+
+/** The assault or raid `o` over the small base, with nothing in the air, flown for `seconds`; `each(sim, bells)` after every step. The longest any soldier was far from his place, and kept his pack, and how near one came to a bulwark's sides. */
+function flown({ seed, sector, size = 'assault', whole = false }, seconds, each = () => {}) {
+  const sim = baseSim({ by: 'bloom', size, base: BASES.small, sector, seed }), behind = new Map(), at = new Map(), kept = new Map(), out = { far: 0, kept: 0, near: 99, by: 0, close: 0, inside: 0, fastest: 0, soldiers: 0 };
+  for (let i = 0; i < seconds / DT; i++) {
+    for (const e of sim.enemies) if (!e.ofLanding && !e.grounded && !e.friendly) e.alive = false;
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    if (sim.baseFight.over) break;
+    const { packs } = sim.baseFight, bells = packs.flatMap((p) => p.bells), stands = bells.filter((b) => b.bulwark && (b.ship.alive ? b.climbs === 0 : sim.time - b.lost < b.lies + 4));
+    if (whole) for (const { ship } of bells) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax;
+    if (each(sim, bells) === true) break;
+    for (const pack of packs) {
+      const was = kept.get(pack) ?? { far: -1, s: 0 }, late = pack.bells.some((b) => !b.bulwark && b.ship.alive && b.climbs === 0 && b.short > 11);
+      kept.set(pack, { far: pack.far, s: pack.all && !pack.there && late && pack.far === was.far ? was.s + DT : 0 });
+      out.kept = Math.max(out.kept, kept.get(pack).s);
+    }
+    for (const b of bells) {
+      if (b.bulwark || !b.ship.alive || b.climbs > 0) continue;
+      const { x, z } = b.ship.flight.position, was = at.get(b);
+      if (!behind.has(b)) out.soldiers++;
+      behind.set(b, b.short > 11 && !(b.ship.stun > 0) ? (behind.get(b) ?? 0) + DT : 0);
+      out.far = Math.max(out.far, behind.get(b));
+      if (was) out.fastest = Math.max(out.fastest, Math.hypot(x - was.x, z - was.z) / DT);
+      at.set(b, { x, z });
+      if (!openAt(x, z, HALF - 0.4)) out.inside++;
+      for (const w of stands) {
+        const gap = offBulwark(w, x, z) - HALF;
+        out.near = Math.min(out.near, gap);
+        if (gap < 20 && offWall(x, z) > 38) { out.by++; if (gap < 2 * HALF) out.close++; } // (on the open ground)
+      }
+    }
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, +v.toFixed(2)]));
+}
+const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
+const among = sample('assaults with bulwarks', seeds(40).map((seed) => ({ seed, sector: 9 })), (o) => flown(o, 200));
+const alone = sample('assaults without', seeds(16).map((seed) => ({ seed, sector: 6 })), (o) => flown(o, 200));
+
+test('without a bulwark: a building in a soldier\'s way holds neither him up nor his pack', () => {
+  alone().forEach((r, i) => assert.ok(r.soldiers > 10 && r.far < HELD && r.kept < HELD && r.inside === 0, `seed ${i + 1}: ${JSON.stringify(r)}`));
+});
+
+test('with bulwarks among them, standing, walking and lost: none is held up, none is in one or in a building, and none jumps', () => {
+  assert.ok(among().filter((r) => r.near < 7).length > 20, 'they do come by them');
+  among().forEach((r, i) => assert.ok(r.far < HELD && r.kept < HELD && r.near > 0.5 && r.inside === 0 && r.fastest < 22, `seed ${i + 1}: ${JSON.stringify(r)}`));
+});
+
+test('on the open ground they keep a body\'s width off a bulwark and off its wreck, but for the odd moment one comes by', () => {
+  const by = among().reduce((n, r) => n + r.by, 0), close = among().reduce((n, r) => n + r.close, 0);
+  assert.ok(by > 1e5 && close < 0.01 * by, `${close} of ${by}`);
+});
+
+/** An assault with its first bulwark out of its pod and walking, that and its pack; nothing in the air. */
+function walking(seed) {
+  const sim = baseSim({ by: 'bloom', size: 'assault', base: BASES.small, sector: 9, seed }), step = () => {
+    for (const e of sim.enemies) if (!e.ofLanding && !e.grounded && !e.friendly) e.alive = false;
+    for (const { ship } of sim.baseFight.packs.flatMap((p) => p.bells)) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax;
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+  };
+  let b = null;
+  for (let i = 0; i < 120 / DT && !b; i++) { step(); b = sim.baseFight.packs.flatMap((p) => p.bells).find((o) => o.bulwark && o.ship.alive && o.climbs === 0 && !o.off && !o.leans && o.pack.all && Math.hypot(o.ship.flight.velocity.x, o.ship.flight.velocity.z) > 5) ?? null; }
+  assert.ok(b, `seed ${seed}: one walks`);
+  return { sim, step, b };
+}
+/** The first corner a soldier `ahead` of a bulwark's gate, `aside` of its middle, is sent to in the open, his place behind it; whether it walks. */
+function sent(ahead, aside, speed) {
+  const pack = { gap: { x: 0, z: 0 } }, at = { x: 420, z: 0 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, comes: false };
+  const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -speed } } } }, ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
+  ways.step();
+  ways.next(pack, way, { x: at.x + aside, z: at.z - BULWARK.nose - ahead }, { x: at.x, z: at.z + 40 }, 1, {});
+  return way.x.length;
+}
+test('with his place behind a bulwark, one before it is sent round it, however near, whether it stands or walks', () => {
+  for (const speed of [0, BULWARK.speed]) for (const ahead of [6, 8, 10, 14]) for (const aside of [0, 3]) assert.ok(sent(ahead, aside, speed) > 0, `${ahead} before it, ${aside} aside, at ${speed}`);
+});
+
+test('in the path of one that walks, stunned or not, one gets out of its way, or is shoved, never through it', () => {
+  for (const seed of [2, 3, 6]) for (const [ahead, aside] of [[14, 0], [12, 4], [14, -5]]) for (const stunned of [false, true]) {
+    const { step, b } = walking(seed), one = b.pack.bells.find((o) => !o.bulwark && o.ship.alive), p = b.ship.flight.position, f = one.ship.flight, x = -Math.sin(b.yaw), z = -Math.cos(b.yaw);
+    f.position.x = p.x + x * (5 + ahead) - z * aside;
+    f.position.z = p.z + z * (5 + ahead) + x * aside;
+    f.velocity.set(0, 0, 0);
+    if (stunned) one.ship.stun = 4;
+    let least = 99;
+    for (let i = 0; i < 6 / DT && b.ship.alive; i++) { step(); least = Math.min(least, offBulwark(b, f.position.x, f.position.z) - HALF); }
+    assert.ok(least > 0, `seed ${seed}, ${ahead} before it, ${aside} aside${stunned ? ', stunned' : ''}: ${least}`);
+  }
+});
+
+test('one left outside the wall, off round it, comes in by the gap after his pack', () => {
+  for (const seed of [12, 17, 18]) {
+    let put = null, came = null;
+    const r = flown({ seed, sector: 6, whole: true }, 200, (sim) => {
+      for (const { section } of sim.baseFight.packs) if (section?.alive) section.dmg.hull = Math.min(1, section.dmg.hull);
+      const pack = sim.baseFight.packs.find((p) => p.all && p.far > p.lane.went[p.lane.breach] + 45);
+      if (!put && pack) {
+        const one = pack.bells.find((b) => b.ship.alive), long = Math.hypot(pack.gap.x, pack.gap.z), a = Math.atan2(pack.gap.z, pack.gap.x) + 70 / long;
+        for (let k = long; k < 600 && !put; k += 2) { const x = k * Math.cos(a), z = k * Math.sin(a); if (openAt(x, z, 4) && offWall(x, z) > 14 && offWall(x * 1.02, z * 1.02) > offWall(x, z)) { one.ship.flight.position.x = x; one.ship.flight.position.z = z; put = { one, at: sim.time }; } }
+      } else if (put && sim.time > put.at + 0.5 && put.one.short < 11) came = sim.time - put.at;
+      return came !== null || (put && sim.time > put.at + 40);
+    });
+    assert.ok(put && came !== null && came < 30, `seed ${seed}: ${came} s, ${JSON.stringify(r)}`);
+  }
+});
+
+/** Bulwark `b` put down lost, `ahead` of where its pack is along the lane and `aside` of that, turned `turn` off the way it goes there. */
+function lies(b, ahead, aside, turn) {
+  const { points, went } = b.pack.lane, far = b.pack.far + ahead, i = Math.max(0, went.findIndex((w) => w > far) - 1), p = points[i], q = points[i + 1], long = Math.hypot(q.x - p.x, q.z - p.z), x = (q.x - p.x) / long, z = (q.z - p.z) / long, on = far - went[i];
+  Object.assign(b.ship.flight.position, { x: p.x + x * on - z * aside, z: p.z + z * on + x * aside });
+  b.climbs = 0;
+  b.yaw = Math.atan2(-x, -z) + turn;
+  b.ship.alive = false;
+}
+/** An assault in which the first pack with a bulwark, some way on, finds it lost before it, as `first` says, and that of another pack (`second`) beside it; with it how long till the pack was by, and how near its soldiers came to a body before the wall. */
+function past(seed, first, second = null) {
+  let one = null, since = 0, by = null, least = 99, paths = [];
+  const r = flown({ seed, sector: 9, whole: true }, 200, (sim, bells) => {
+    if (!one) {
+      const all = bells.filter((b) => b.bulwark && b.ship.alive && b.pack.all), b = all.find((o) => o.climbs === 0 && o.pack.far > o.pack.lane.went[o.pack.start] + 20), other = all.find((o) => o !== b);
+      if (!b || (second && !other)) return false;
+      one = b;
+      since = sim.time;
+      if (second) { const own = other.pack; other.pack = b.pack; lies(other, ...second); other.pack = own; }
+      lies(b, ...first);
+      return false;
+    }
+    const { pack } = one, his = pack.bells.filter((b) => !b.bulwark && b.ship.alive);
+    for (const b of his) for (const w of bells) if (w.bulwark && !w.ship.alive && sim.time - w.lost < w.lies) { const { x, z } = b.ship.flight.position; if (offWall(x, z) > 40) least = Math.min(least, offBulwark(w, x, z)); }
+    if (by === null && his.every((b) => { const { x, z } = b.ship.flight.position, w = one.ship.flight.position, p = pack.lane.points.at(-1); return Math.hypot(x - p.x, z - p.z) < Math.hypot(w.x - p.x, w.z - p.z) - 12; })) { by = sim.time - since; paths = his.map((b) => b.path?.room); }
+    return sim.time - since > 26;
+  });
+  return { ...r, one: Boolean(one), by, least, paths };
+}
+
+test('a wreck across the lane: they go round it, a body\'s width off it, and are as far off everything again once they are by', () => {
+  for (const seed of [1, 2, 3, 6]) for (const turn of [Math.PI / 2, 0.8]) {
+    const r = past(seed, [40, 0, turn]), said = `seed ${seed}, turned ${turn}: ${JSON.stringify(r)}`;
+    assert.ok(r.one && r.far < HELD && r.kept < HELD && r.near > 0, said);
+    assert.ok(r.least > 2 * HALF + HALF - 0.6, said);
+    if (r.by !== null) assert.ok(r.paths.every((room) => room > 10), said);
+  }
+});
+
+test('two wrecks close together: the way round the one is not into the other', () => {
+  for (const seed of [2, 3, 7]) for (const [ahead, aside, turn] of [[40, 25, 0], [40, -24, 0], [66, 8, 0], [64, -14, 1.2]]) {
+    const r = past(seed, [40, 0, 0], [ahead, aside, turn]), said = `seed ${seed}, the other ${ahead} on, ${aside} aside: ${JSON.stringify(r)}`;
+    assert.ok(r.one && r.far < HELD && r.kept < HELD && r.near > 0, said);
+  }
+});

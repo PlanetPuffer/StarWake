@@ -5,6 +5,7 @@ import { ZONES, allowed, newBase } from '../src/sim/base.js';
 import { LOTS, SPOTS } from '../src/gen/baseplan.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { createSim } from '../src/sim/world.js';
+import { BULWARK, STERN } from '../src/sim/bulwark.js';
 
 /** The four kinds of pilot, by side, and the navy that comes for each one's base here. */
 export const PILOTS = Object.freeze([['compact', 'hegemony'], ['hegemony', 'compact'], ['bloom', 'compact'], [null, 'hegemony']]);
@@ -102,4 +103,10 @@ export function crossed(sim, o, also = () => {}) {
   const leg = sim.baseFight.inSpace ? 'surface' : 'space', run = crossLeg({ ...runOf(o, leg), fight: null }, sim, leg); // (only the record says what is fought, as by the debug key)
   also(run.both);
   return simOf(run, o, { quiet: withDefaults(o).quiet });
+}
+
+/** How far (x, z) is from the body of bulwark `b` (packs.js), standing or lost: 0 in it. */
+export function offBulwark({ ship: { flight: { position: p } }, yaw }, x, z) {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), dx = x - p.x, dz = z - p.z, on = dx * fx + dz * fz, by = Math.abs(dz * fx - dx * fz);
+  return Math.hypot(on - Math.max(-STERN, Math.min(BULWARK.nose, on)), Math.max(0, by - BULWARK.half));
 }

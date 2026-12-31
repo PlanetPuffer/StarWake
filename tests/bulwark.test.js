@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BULWARK, BULWARK_COMES, LEANS, PLATES, RACKS_OF, offBody, plateShare } from '../src/sim/bulwark.js';
+import { BULWARK, BULWARK_COMES, LEANS, PLATES, RACKS_OF, plateShare } from '../src/sim/bulwark.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { openAt } from '../src/sim/basevehicles.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { DT, controls } from './simkit.js';
-import { BASES, baseSim, baseWith } from './basefightkit.js';
+import { BASES, baseSim, baseWith, offBulwark } from './basefightkit.js';
 
 const assault = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
 const shieldsOf = (sim) => sim.baseFight.packs.flatMap((p) => p.bells).filter((b) => b.bulwark);
@@ -157,7 +157,7 @@ test('it leans on the nearest gun it can get at, or on the wall, gate first, and
   assert.ok(broke.size > 1, `${leant.size} leant on, ${broke.size} broken`);
 });
 
-const HALF = 3.4, off = {}; // half a soldier
+const HALF = 3.4; // half a soldier
 /** How near a soldier of any pack is to a bulwark, or to what is left of one (`dead`: when it was lost), between their sides: on the open ground, and by the wall; `[open, wall]`. */
 function gaps(sim, dead = new Map()) {
   const least = [Infinity, Infinity], bells = sim.baseFight.packs.flatMap((p) => p.bells);
@@ -165,7 +165,7 @@ function gaps(sim, dead = new Map()) {
     for (const { ship, bulwark, climbs } of bells) {
       if (bulwark || !ship.alive || climbs > 0) continue;
       const { x, z } = ship.flight.position, k = offWall(x, z) < 38 ? 1 : 0;
-      least[k] = Math.min(least[k], offBody(b.ship.flight.position, b.yaw, x, z, off).far - HALF);
+      least[k] = Math.min(least[k], offBulwark(b, x, z) - HALF);
     }
   }
   return least;
@@ -194,14 +194,6 @@ function lose(seed, at, { opens = false, climbing = false, stun = false } = {}) 
   });
   return { sim, b, least, longest, past: b.pack.there || halted(b.pack) };
 }
-
-test('its soldiers keep well off it as it goes, and are never against it by the wall', () => {
-  for (const seed of [1, 3]) {
-    const sim = assault({ base: BASES.small, seed }), least = [Infinity, Infinity];
-    fly(sim, 150, () => { if (sim.baseFight.over) return true; for (const { ship } of sim.baseFight.packs.flatMap((p) => p.bells)) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax; gaps(sim).forEach((d, k) => { least[k] = Math.min(least[k], d); }); return false; });
-    assert.ok(least[0] > 1.1 * HALF && least[1] > 0, `seed ${seed}: ${least}`);
-  }
-});
 
 test('round one that stands at a gun as well: none of them is left behind there', () => {
   const sim = assault({ base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }), seed: 1 }), behind = new Map();
