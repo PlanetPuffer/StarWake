@@ -6,7 +6,7 @@
 // stays: it rolls to the wall, slowly, and drills that from outside. packs.js steps it. Pure of drawing: what it looks like
 // is `phase`, `t` (s into that), `roll`, `yaw`, `tip`, `face`, `spin` and `breaks` of each (see `of`), and the `digger` events.
 import { Vector3 } from 'three';
-import { offWall } from '../gen/baseplan.js';
+import { inWall, offWall } from '../gen/baseplan.js';
 import { openAt } from './basevehicles.js';
 import { BULWARK } from './bulwark.js';
 import { shipGap } from './boss.js';
@@ -174,7 +174,7 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
       if (kind === 'tower') tower = e;
       if (!e.alive || !(FIRST.includes(kind) || kind === 'tower') || DRIVES.has(e.role)) continue;
       const p = e.flight.position;
-      if (offWall(p.x, p.z) >= WALL_HALF + R) all.push({ e, d: hypot2(p.x - x, p.z - z) + (kind === 'tower' ? 1e4 : 0) }); // (a gun on the wall goes with its section)
+      if (inWall(p.x, p.z, WALL_HALF + R)) all.push({ e, d: hypot2(p.x - x, p.z - z) + (kind === 'tower' ? 1e4 : 0) }); // (a gun on the wall goes with its section, one outside is left: its way there may be through what stands)
     }
     all.sort((p, q) => p.d - q.d);
     for (const { e } of all) if ((b.door = doorOf(b, e, x, z))) { b.on = e; b.tower = e === tower; return; }
@@ -222,8 +222,8 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     _to.x = x; _to.z = z;
     if (round) { left = ways.next(b.pack, b.path, p, _to, sim.time, _q); x = _q.x; z = _q.z; }
     const far = hypot2(x - p.x, z - p.z);
-    if (left < 0.4 || far < 0.05) return true;
-    const by = wrap(Math.atan2(p.x - x, p.z - z) - b.yaw);
+    if (left < 0.4) return true; // (all that is left of the way; a corner of it is only passed)
+    const by = far > 0 ? wrap(Math.atan2(p.x - x, p.z - z) - b.yaw) : 0;
     b.yaw = wrap(b.yaw + Math.sign(by) * Math.min(Math.abs(by), TURNS * dt));
     const go = Math.min(far, left, pace * Math.max(0, Math.cos(by)) ** 2 * dt), nx = p.x - Math.sin(b.yaw) * go, nz = p.z - Math.cos(b.yaw) * go;
     const may = !round || isOpen(nx, nz) || !isOpen(p.x, p.z);
