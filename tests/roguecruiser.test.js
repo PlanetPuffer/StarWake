@@ -5,29 +5,14 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ARENA_RADIUS } from '../src/gen/scene.js';
 import { ENGINES, FINS, GUNS, HOLDS, MEETS, PARTS, PEAKS, PROW, UNIT, LENGTH, aimOf, boreOf, clear, drawnIn, finFrame, muzzleAt, peakAt, peakClear, standing } from '../src/gen/roguecruiserplan.js';
-import { rogueCruiser } from '../src/gen/shipkit/roguecruiser.js';
-import { SLOTS, createKit } from '../src/gen/shipkit/kit.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
+import { balled, far, fine, room, stood } from './roguecruiserlook.js';
 
-const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
-globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) }; // the hull's panel lines are drawn on a canvas
 const { FAR, JET, ROGUE_CRUISER, createRogueCruiser } = await import('../src/render/roguecruiser.js');
 const { COLOR } = await import('../src/render/thrusters.js');
 const { createCruisers } = await import('../src/render/cruiser.js');
 
 const DEG = Math.PI / 180, V = (...p) => new THREE.Vector3(...p);
-const [fine, far] = [true, false].map((f) => { const k = createKit({ fine: f }); rogueCruiser(k); return { k, geometry: k.finish({ shade: false }) }; });
-/** Every triangle of her as it stands in `state`, less what is `gone` and the plates of her return: { part, slot, p: [a, b, c] }. */
-function stood(state, { gone = [], of = fine } = {}) {
-  const { part, slot, round, position } = of.geometry.attributes, moves = createMoves(of.k.parts), out = [];
-  moves.set({ ...restState(), lean: 0, parted: 0, guns: [], ...state });
-  for (const name of [...gone, ...of.k.parts.map((p) => p.name).filter((n) => n.startsWith('rough'))]) moves.hide(name);
-  for (let v = 0; v < part.count; v += 3) {
-    if (round.getX(v) || moves.gone(part.getX(v), 0)) continue;
-    out.push({ part: of.k.parts[part.getX(v)]?.name ?? 'hull', slot: SLOTS[slot.getX(v)], p: [0, 1, 2].map((i) => moves.carry(V().fromBufferAttribute(position, v + i), part.getX(v))) });
-  }
-  return out;
-}
 
 test('near by she is drawn in her budget, far off in a quarter of it, and moves the same in both', () => {
   assert.ok(fine.k.size() >= 15000 && fine.k.size() <= 18000, `${fine.k.size()} triangles`);
@@ -105,19 +90,6 @@ function* targets(act, most) {
     yield V(Math.sin(o) * Math.cos(a) * d, Math.sin(o) * Math.sin(a) * d, -Math.cos(o) * d);
   }
 }
-/** The least room between the line from `a` to `b` and the triangles of `tris` (their edges, and where it goes through one). */
-function room(a, b, tris) {
-  let least = Infinity;
-  const ray = new THREE.Ray(a, b.clone().sub(a).normalize()), long = a.distanceTo(b), hit = V(), p = V(), q = V();
-  for (const { p: [u, v, w], ball } of tris) {
-    ray.closestPointToPoint(ball.center, p);
-    if (p.distanceTo(ball.center) - ball.radius > Math.min(least, 6)) continue;
-    if (ray.intersectTriangle(u, v, w, false, hit) && hit.distanceTo(a) < long) return 0;
-    for (const [c, d] of [[u, v], [v, w], [w, u]]) if (ray.distanceSqToSegment(c, d, p, q) < least * least && p.distanceTo(a) < long) least = p.distanceTo(q);
-  }
-  return least;
-}
-const balled = (tris) => tris.map((t) => ({ ...t, ball: new THREE.Triangle(...t.p).getPlane(new THREE.Plane()) && new THREE.Box3().setFromPoints(t.p).getBoundingSphere(new THREE.Sphere()) }));
 
 /** The least `gun`'s line clears by past its own shot's half width, over the grid, with her point `parted`: against what is drawn, each gun looking at the target. */
 function clearance(i, parted) {

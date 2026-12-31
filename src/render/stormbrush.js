@@ -170,6 +170,8 @@ export function createStormBrush(scene, name, room, haze = HAZE) {
 
   return {
     ribbon, glow, crawl,
+    /** Its mesh, made now if it was not. */
+    ready() { if (!mesh) build(); return mesh; },
     /** Before a frame's light is laid: none of it yet. */
     begin() {
       if (!mesh) build();

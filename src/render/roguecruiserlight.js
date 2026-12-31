@@ -179,7 +179,7 @@ export function createRogueLight(root, { poseOf, calm = () => lessMotion?.matche
       for (let i = 0; i < sim.shocks.length; i++) shocked(sim.shocks[i], sim.time);
       brush.end(sim.time);
     },
-    draw: brush.draw,
+    ready: brush.ready, draw: brush.draw,
     dispose: brush.dispose,
   };
 }

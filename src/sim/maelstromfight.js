@@ -213,11 +213,8 @@ function volley(ship, io, tell, nth) {
     mate: mate && io.ahead(mate.flight, sim.zero, LEAD, _mate),
   });
   ai.door = laid.door;
-  const struck = new Set(); // at most one hit a volley
-  for (const { dir } of laid.beams) {
-    const line = addLine(sim.lines, { ship, spec: BEAM, muzzle: (out) => ballOf(ship, out), dir });
-    if (line) line.struck = struck;
-  }
+  const struck = new Map(); // at most one hit a volley
+  for (const { dir } of laid.beams) addLine(sim.lines, { ship, spec: BEAM, muzzle: (out) => ballOf(ship, out), dir, struck });
   to(ai, 'volley');
   ai.volley = nth;
   ai.lit = false;

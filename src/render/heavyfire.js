@@ -64,8 +64,8 @@ function ladder() {
   for (let i = 0; i < RUNGS; i++) { const t = (i + 0.6) / RUNGS; quad([t, 2.001], [t, 2.999]); }
   return { at, index };
 }
-/** A great rocket at Cairn's size, its middle at 0, its nose toward -z: pale, its warhead and bands in its navy's colour (the instance's). */
-function rocketGeometry() {
+/** A great rocket at Cairn's size, its middle at 0, its nose toward -z: pale, its warhead and bands in its navy's colour (the instance's, by `rocketMaterial`). */
+export function rocketGeometry() {
   const half = (RAILS.nose + RAILS.tail) / 2, rows = [[0, 0.01], [0, 0.5], [0.9, 1.0], [2.6, 1.44], [3.7, 1.44], [3.7, 1.36], [9.6, 1.36], [9.8, 1.44], [10.9, 1.44], [10.9, 1.36], [15.2, 1.36], [16.4, 1.05], [17.6, 1.2], [17.6, 0.01]];
   const g = new THREE.LatheGeometry(rows.map(([z, r]) => new THREE.Vector2(r, z - half)), 14).rotateX(Math.PI / 2).toNonIndexed(), p = g.attributes.position, paint = new Float32Array(p.count);
   for (let i = 0; i < p.count; i += 3) { const z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3 + half; for (let k = 0; k < 3; k++) paint[i + k] = z < 3.7 || (z > 9.7 && z < 11) ? 1 : 0; }
@@ -74,6 +74,14 @@ function rocketGeometry() {
   return g;
 }
 
+/** What they are painted with: their navy's colour on their bands alone. */
+export function rocketMaterial() {
+  const material = new THREE.MeshLambertMaterial({ color: 0xc8ccd0, flatShading: true });
+  material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPaint;').replace('#include <color_vertex>', '#include <color_vertex>\nvColor = mix(vec3(1.0), vColor, aPaint);');
+  };
+  return material;
+}
 /** The two weapons' looks in `sim`'s battle, or in an attack on your base whose Garage has them (sim/garagefight.js), under `scene`, through its `effects` (effects.js): `handle(ev)` for their events, `update(dt, time)` each frame. */
 export function createHeavyFire(scene, sim, effects) {
   const { at, index } = ladder(), arcs = new THREE.InstancedBufferGeometry(), per = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(LINKS * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
@@ -88,11 +96,7 @@ export function createHeavyFire(scene, sim, effects) {
   ladders.frustumCulled = ladders.visible = false;
   ladders.renderOrder = 4;
   for (let i = 0; i < LINKS; i++) look.setX(i, LASTS);
-  const material = new THREE.MeshLambertMaterial({ color: 0xc8ccd0, flatShading: true });
-  material.onBeforeCompile = (s) => { // its navy's colour on its bands alone
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPaint;').replace('#include <color_vertex>', '#include <color_vertex>\nvColor = mix(vec3(1.0), vColor, aPaint);');
-  };
-  const rockets = new THREE.InstancedMesh(rocketGeometry(), material, ROCKETS), last = Array.from({ length: ROCKETS }, () => ({ serial: -1, slot: null, at: new THREE.Vector3(), left: 0 }));
+  const rockets = new THREE.InstancedMesh(rocketGeometry(), rocketMaterial(), ROCKETS), last = Array.from({ length: ROCKETS }, () => ({ serial: -1, slot: null, at: new THREE.Vector3(), left: 0 }));
   rockets.name = 'great rockets';
   rockets.frustumCulled = false;
   rockets.count = 0;
@@ -118,7 +122,7 @@ export function createHeavyFire(scene, sim, effects) {
     for (let i = 0; i < CLOUD; i++) { const a = (i / CLOUD) * 2 * Math.PI, v = 17 + 9 * ((i * 0.618) % 1); effects.billow(_p.set(p.x, y, p.z), Math.cos(a) * v, 2.5, Math.sin(a) * v, 7, 2.6); }
   }
   function flying(o) {
-    if (o.kind !== 'missile' || !(o.skin > 0) || seen >= ROCKETS) return;
+    if (o.kind !== 'missile' || !(o.skin > 0) || o.clearOf?.rogue || seen >= ROCKETS) return; // (the rogues' cruiser's: roguerockets.js)
     const n = seen++, by = navyOf(o.source, o.side);
     _d.copy(o.vel).normalize();
     rockets.setMatrixAt(n, _m.compose(o.pos, _q.setFromUnitVectors(Z, _d), _s.set(SIZE, SIZE, SIZE * LONG[by])));
