@@ -1,5 +1,5 @@
 // The gun of the Bloom's sky guard (src/sim/skygun.js): at who flies, at the base, and when it holds its fire. Twenty fights are flown once, and what was seen is asked about in the tests below.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { shipGap, shipHit } from '../src/sim/boss.js';

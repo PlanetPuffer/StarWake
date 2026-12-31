@@ -1,5 +1,5 @@
 // The Bloom's sky guard (src/sim/skyguard.js): out of its pod, with its pack, planted, hit and lost; and that a fight without it is what it was.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Quaternion, Vector3 } from 'three';

@@ -1,5 +1,5 @@
 // The Bloom's sky guard as it is drawn (gen/shipkit/skyguard.js).
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { BITES, createSkyguardView } from '../src/render/skyguards.js';
