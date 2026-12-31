@@ -488,31 +488,35 @@ they are for whoever sits by its winches.
 ## Build 6: the Crescent's own brood, and its charge (`crescent-charge`, 2026-12-26)
 
 The owner: "If no wrecks are nearby, make it so it creates the bloom creatures straight from its back - pack of 3 at a time. Also make it have this
-sequence where it turns to face us, both peaks shoot a beam together and it goes for us." `npm run shot -- crescent-charge`,
-`npm run film -- crescent-charge <out>`; the plan is `docs/superpowers/plans/2026-12-26-crescent-charge.md`.
+sequence where it turns to face us, both peaks shoot a beam together and it goes for us." `npm run shot -- crescent-beam`,
+`npm run film -- crescent-beam <out>`; the plan is `docs/superpowers/plans/2026-12-26-crescent-charge.md`.
+
+As built now the charge is gone (31 Dec 2026): the ship stays where it is and fires one beam. The plan named above is that of the charge as first built.
 
 | File | What it holds |
 |---|---|
 | `src/sim/crescentbrood.js` | The pack's rules (`PACK`) |
-| `src/sim/crescentcharge.js` | The charge's rules (`CHARGE`, `BEAM`): the turn, the wind-up, the run, the spent spell, what burns |
+| `src/sim/crescentbeam.js` | The beam's rules (`BURNS`, `BEAM`): the turn, the wind-up, the firing, the spent spell, what burns |
 | `src/gen/warships/crescent.js`, `src/gen/crescentplan.js` | Its two peaks and two engines as parts that come off, the light's path up each horn |
 | `src/render/crescentbeams.js`, `crescentview.js`, `src/audio/crescent.js` | The beams, the horns lighting, the gate and lids; six sounds |
-| `tests/crescentcharge.test.js` | Every rule below |
+| `tests/crescentbeam.test.js` | Every rule below |
 
 - **The brood:** five seconds with no wreck in reach or on a line, and the gate glows and parts for 1.6 s; three skimmers come out 0.55 s apart. A pack
   every 28 s, never while any of its brood live, nor while ships of the wave have still to come in. In the gate they take double. The first two packs pay a woken wreck's share, those after nothing
   at all: no credits, no combo, no drops. The gate shot off ends it. All of them die with the ship.
-- **The charge:** the first 16 s after it comes, then every 38 s down to 20 as its hull goes, never under 14. Its mark is 240 to 820 off, with no body or
-  great hull between. It swings at 0.42 a second (its spitters still firing; past 9 s it gives up), winds up for 1.8 s, and runs at 115.
-- **The beams** leave the peaks and meet 430 ahead. Each is 6 wide and does 12, the point 15 wide, the hull 16, at most one of them each 0.7 s. They
-  are fixed to the ship, which turns 0.035 a second at most as it runs, and not at all after who is out of its way. A cruise aside as the horns are
-  lit, or a boost 0.4 s into the run from 640 off, takes nothing.
+- **The turn:** the first 16 s after it comes, then every 38 s down to 20 as its hull goes, never under 14. Its mark is 240 to 820 off, with no body or
+  great hull between. It swings at 0.42 a second (its spitters still firing; past 9 s it gives up), then winds up for 1.8 s and burns for 2.6. It all but
+  stands from the wind-up on.
+- **The beam:** both horns feed one ball of light 215 ahead of its bow, and one beam, 6 wide and up to 1300 long, burns out of it: 7.5 each 0.7 s it is on a
+  ship. Its line shows 0.5 s into the wind-up and lies still for the last 0.35. It turns after its mark at 0.8 a second before that and 0.1 as it burns,
+  never more than 0.9 off the ship's nose.
 - **Spent:** six seconds adrift, flank lids and gate open, spitters quiet, and all that lands on it does double.
-- **Shot off:** a peak is a beam less, both a charge without beams; an engine is a quarter off its pace. Each takes twice its own hull off the ship.
+- **Shot off:** with one horn gone the other fires straight at the mark, half as hard; one broken as it winds up or burns ends that beam; with both
+  gone there is none. An engine is a quarter off its pace. Each takes twice its own hull off the ship.
 - **What made room:** each spitter fires every 3.2 s (2.6 before). Its wave and every band stand as they were.
 - **The middle of the screen** says BREAK ASIDE only with it 2.4 s from you or less.
 
-**The wave flown** (`crescentfight`, 60 fights a cell; won in 100, Build 5's in brackets). The scripted pilots never dodge a charge:
+**The wave flown with the charge, as first built** (`crescentfight`, 60 fights a cell; won in 100, Build 5's in brackets). The scripted pilots never dodged it:
 
 | Pilot | Sector 3, Compact | Hegemony | Sector 6, Compact | Hegemony | Sector 10, Compact | Hegemony |
 |---|---|---|---|---|---|---|
