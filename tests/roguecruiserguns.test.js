@@ -1,13 +1,13 @@
 // What the rogues' cruiser fights with (src/sim/roguecruiserguns.js; docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md, section 4).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
-import { FINS, GUNS, NOSE_BORE, PRONGS, UNIT, clear, finFrame, noseAt, noseClear, prongEnd } from '../src/gen/roguecruiserplan.js';
+import { Quaternion, Vector3 } from 'three';
+import { FINS, GUNS, NOSE_BORE, PARTS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, prongEnd } from '../src/gen/roguecruiserplan.js';
 import { createRng } from '../src/core/rng.js';
 import { toLocal } from '../src/sim/boss.js';
-import { BOLT, LIGHT, SHOCK, SHOOTS_DOWN, STAGES } from '../src/sim/roguecruiserguns.js';
+import { BOLT, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES } from '../src/sim/roguecruiserguns.js';
 import { squadronSim } from './handskit.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 
 const V = (...p) => new Vector3(...p);
 /** Hard round to your right, at full speed. */
@@ -39,6 +39,22 @@ function fight({ seed = 5, wing = 0, left = 1, off = [], s = 60, extra = {}, eac
   return { sim, c, seen, warns: seen.filter((e) => e.what === 'warns') };
 }
 
+/** A fight's attacks one by one: when each `begins` (its first warning) and `ends`, what is in it (`of`), and when each of those first `struck`. */
+function rounds(o) {
+  const all = [];
+  let now = null;
+  fight({ ...o, each(x) {
+    o.each?.(x);
+    const { arms } = x.c;
+    if (now && now.n === arms.count) for (const a of now.parts) if (a.struck) now.struck[a.name] ??= x.t;
+    if (now && !arms.now.length) { now.ends = x.t; now = null; }
+    if (!arms.now.length || now) return;
+    now = { n: arms.count, parts: [...arms.now], of: arms.now.map((a) => a.name), begins: x.t, struck: {}, ends: null };
+    all.push(now);
+  } });
+  return all.filter((r) => r.ends !== null);
+}
+
 test('nothing it fires crosses its nose, its guns or its fins, however it lies and whatever is off it', () => {
   let shots = 0;
   const off = [[], ['fin 1'], ['fin 2', 'gun 2'], ['fin 3', 'gun 1'], ['prow']];
@@ -60,6 +76,60 @@ test('nothing it fires crosses its nose, its guns or its fins, however it lies a
   assert.ok(shots > 500, `${shots}`);
 });
 
+/** Whose each of its solids is: a round part has several. */
+const OF = PARTS.flatMap((p) => (p.round ?? [p]).map(() => p.name));
+/** How far `at` (in its own frame) is from the nearest of its solids as they stand now, but for `but`, and which that is. */
+function fromSolids(c, at, but) {
+  const p = V(), q = new Quaternion();
+  let near = Infinity, on = null;
+  assert.equal(c.hull.solids.length, OF.length);
+  c.hull.solids.forEach((s, i) => {
+    if (OF[i] === but || c.gone.has(OF[i])) return;
+    p.copy(at).sub(s.center).applyQuaternion(q.copy(s.turn).invert());
+    const far = Math.hypot(...['x', 'y', 'z'].map((k) => Math.max(0, Math.abs(p[k]) - s.half[k])));
+    if (far < near) [near, on] = [far, OF[i]];
+  });
+  return { near, on };
+}
+
+/** Which of its guns `i` and `j` has its mouth nearer to `at` in the world. */
+function mouth(c, at, i, j) {
+  const p = toLocal(c, at, V()).divideScalar(UNIT);
+  return p.distanceTo(muzzleAt(i, 0)) < p.distanceTo(muzzleAt(j, 0)) ? i : j;
+}
+
+test('no line, lightning, lamp, thorn or blob passes through any solid of it, felt for point by point, with each fin off and in every stage', () => {
+  const seen = { line: 0, bolt: 0, lamp: 0, thorn: 0, acidfire: 0 }, off = [[], ['fin 1'], ['fin 2'], ['fin 3'], ['prow'], ['gun 1', 'gun 5'], ['gun 3', 'gun 6']];
+  /** From `from` to `to` in the world, `half` as wide, out of its part `own`. */
+  const passes = (c, what, from, to, half, own) => {
+    const a = toLocal(c, from, V()), b = toLocal(c, to, V()), far = a.distanceTo(b), at = V();
+    seen[what]++;
+    for (let d = 0; d <= Math.min(far, 400); d += 3) {
+      const { near, on } = fromSolids(c, at.lerpVectors(a, b, d / (far || 1)), own);
+      assert.ok(on.startsWith('gun') ? near > 0 : near >= half, `${what} of ${own} is ${near.toFixed(2)} from ${on}, ${d} on its way`); // (a gun is round: the corners of its box stand out by more than any shot is wide)
+    }
+  };
+  off.forEach((gone, k) => {
+    const own = new Map(); // which gun each shot came from: the one whose mouth it is first seen by
+    fight({ seed: 21 + k, wing: k % 2 ? 3 : 0, left: [1, 0.6, 0.3][k % 3], off: gone, s: 45, extra: k % 2 ? TURNS : {}, each({ sim, c, evs }) {
+      if (!c.alive) return;
+      for (const l of sim.lines) if (l.ship.mount?.host === c) passes(c, l.spec.storm ? 'bolt' : 'line', l.from, l.to, l.spec.width / 2, l.ship.of);
+      for (const e of evs) if (e.type === 'lampBurn') passes(c, 'lamp', e.from, e.to, 0.5, GUNS[mouth(c, e.from, 0, 2)].name);
+      sim.projectiles.forEachActive((b) => {
+        if (b.source !== c.id) return;
+        const id = `${b.index} ${b.serial}`;
+        if (!own.has(id)) {
+          const i = mouth(c, b.prev, 4, 5);
+          assert.ok(b.radius <= boreOf(i) * UNIT);
+          own.set(id, GUNS[i].name);
+        }
+        passes(c, b.kind, b.prev, b.pos, b.radius, own.get(id));
+      });
+    } });
+  });
+  for (const [what, n] of Object.entries(seen)) assert.ok(what === 'lamp' || n > 100, `${what}: ${n}`);
+});
+
 test('the nose lets its lightning out between its parted prongs, no wider than the gap, and at nobody beside or behind it', () => {
   const at = noseAt(1, V()), ends = PRONGS.map((p) => prongEnd(p, 1, V()));
   assert.ok(NOSE_BORE > 0.2);
@@ -70,29 +140,29 @@ test('the nose lets its lightning out between its parted prongs, no wider than t
 
 test('with most of its hull it does one thing at a time, with five seconds between; then oftener and in twos; last only in twos', () => {
   for (const [left, stage] of [[1, 0], [0.6, 1], [0.3, 2]]) {
-    const { warns } = fight({ seed: 7, left, s: 90 }), rounds = [];
-    for (const w of warns) { if (rounds.length && w.t - rounds.at(-1).t < 1.2) rounds.at(-1).of.push(w.attack); else rounds.push({ t: w.t, of: [w.attack] }); }
-    const twos = rounds.filter((r) => r.of.length === 2).length;
-    assert.ok(rounds.length >= 5, `${rounds.length} rounds`);
+    const all = rounds({ seed: 7, left, s: 120 }), twos = all.filter((r) => r.of.length === 2).length;
+    assert.ok(all.length >= 8, `${all.length} attacks`);
     if (stage === 0) assert.equal(twos, 0);
-    if (stage === 1) assert.ok(twos >= rounds.length * 0.3 && twos <= rounds.length * 0.6, `${twos} of ${rounds.length}`);
-    if (stage === 2) assert.equal(twos, rounds.length);
-    const least = Math.min(...rounds.slice(1).map((r, i) => r.t - rounds[i].t));
-    assert.ok(least >= STAGES[stage].rest[0] + 2, `${least} between two`);
-    if (stage === 0) for (let i = 1; i < rounds.length; i++) assert.notEqual(rounds[i].of[0], rounds[i - 1].of[0], 'never twice running');
+    if (stage === 1) assert.ok(twos >= all.length * 0.3 && twos <= all.length * 0.6, `${twos} of ${all.length}`);
+    if (stage === 2) assert.equal(twos, all.length);
+    for (let i = 1; i < all.length; i++) {
+      const rest = all[i].begins - all[i - 1].ends, gaveUp = stage === 2 && !Object.keys(all[i - 1].struck).length;
+      assert.ok(rest >= (gaveUp ? 1 : STAGES[stage].rest[0]) - 0.02, `it rests ${rest}`);
+      if (stage === 0) assert.notEqual(all[i].of[0], all[i - 1].of[0], 'never twice running');
+    }
   }
 });
 
-test('two together end their warnings together, neither sooner than alone', () => {
-  let burns = 0;
-  const was = new Map();
-  fight({ seed: 3, left: 0.3, s: 40, each({ sim, c, t }) {
-    const mine = sim.lines.filter((l) => l.ship.mount?.host === c), fresh = mine.filter((l) => l.phase === 'burn' && !was.has(l));
-    for (const l of fresh) was.set(l, t);
-    if (fresh.length && mine.some((l) => l.spec.storm) && mine.some((l) => !l.spec.storm)) burns++;
-    for (const l of fresh) assert.ok(mine.every((o) => o.phase === 'burn' || o.t < 0.45), 'together');
-  } });
-  assert.ok(burns > 1, `${burns}`);
+test('two together strike together, and under two fifths of its hull nothing strikes alone', () => {
+  let struck = 0, gaveUp = 0;
+  for (const [seed, extra] of [[3, {}], [4, TURNS], [5, {}], [6, TURNS]]) for (const r of rounds({ seed, left: 0.3, s: 90, extra, wing: seed % 2 ? 0 : 3 })) {
+    const at = Object.values(r.struck);
+    if (!at.length) { gaveUp++; continue; }
+    struck++;
+    assert.equal(at.length, 2, `${r.of} at ${r.begins}: ${Object.keys(r.struck)} alone`);
+    assert.ok(Math.abs(at[0] - at[1]) < 0.35, `${r.of}: ${at}`); // (a blob whose way is not clear waits for the next)
+  }
+  assert.ok(struck > 20 && gaveUp < struck / 2, `${struck} struck, ${gaveUp} given up`);
 });
 
 test('each line follows, lies still where it was laid, and only then hurts: whoever flies on straight is hit, whoever turns is not', () => {
@@ -112,16 +182,32 @@ test('each line follows, lies still where it was laid, and only then hurts: whoe
 
 test('the lightning shocks whom it hits: two every half second for three seconds, and a second hit only starts it again', () => {
   let at = null, bites = 0;
-  const { seen } = fight({ seed: 9, s: 60, hurt: true, each({ sim, evs, t }) {
+  const { seen } = fight({ seed: 9, s: 60, hurt: true, off: ['gun 1', 'gun 3', 'gun 5', 'gun 6'], each({ sim, evs, t }) {
     if (evs.some((e) => e.what === 'shocks')) { at = t; bites = 0; }
     assert.ok(sim.shocks.length <= 1);
     if (sim.shocks.length) assert.ok(sim.shocks[0].left <= SHOCK.time + 1e-9);
     const { dmg } = sim.player;
     if (at !== null && t > at && dmg.hull + dmg.shield < dmg.hullMax + dmg.shieldMax - 1e-6 && t < at + SHOCK.time + 0.1) bites++;
     dmg.hull = dmg.hullMax; dmg.shield = dmg.shieldMax;
-    if (at !== null && t > at + SHOCK.time + 0.1) { assert.ok(bites >= 6 && bites <= 8, `${bites}`); at = null; }
+    if (at !== null && t > at + SHOCK.time + 0.1) { assert.equal(bites, 6); at = null; }
   } });
   assert.ok(seen.some((e) => e.what === 'shocks'));
+});
+
+test('broken while its lightning still runs over you, it leaves no line and no row, and the shock runs out by itself', () => {
+  let at = null, after = 0;
+  fight({ seed: 9, s: 60, off: ['gun 1', 'gun 3'], each({ sim, c, evs, t }) {
+    if (at === null && evs.some((e) => e.what === 'shocks')) {
+      at = t;
+      sim.projectiles.spawn({ pos: c.flight.position.clone().add(V(0, 300, 0)), vel: V(0, -900, 0), damage: 1e7, owner: 'player', life: 1, radius: 3 });
+    }
+    if (at === null || t < at + 0.6) return;
+    assert.equal(c.alive, false);
+    after++;
+    assert.ok(!sim.lines.some((l) => l.ship.mount?.host === c) && !evs.some((e) => e.type === 'sheath' && e.what !== 'shocks' && e.id === c.id));
+    if (t > at + SHOCK.time + 0.1) assert.equal(sim.shocks.length, 0);
+  } });
+  assert.ok(after > SHOCK.time / DT);
 });
 
 test('its lamps burn missiles fired at it, one a lamp every three seconds, and with both off none', () => {
@@ -141,19 +227,138 @@ test('its lamps burn missiles fired at it, one a lamp every three seconds, and w
   assert.equal(none.length, 0);
 });
 
-test('with the point off there is no lightning, with one lamp one line, and with all of it off it only flies', () => {
-  const names = (off) => new Set(fight({ seed: 4, off, s: 40 }).warns.map((w) => w.attack));
-  assert.deepEqual([...names(['prow'])], ['lamps']);
-  assert.deepEqual([...names(['gun 1', 'gun 3'])], ['lightning']);
-  assert.equal(names(['prow', 'gun 1', 'gun 3']).size, 0);
+test('it has what its guns are: no lightning with its point off, one line with one lamp, no row and no spit with both green guns off, and with all of it off it only flies', () => {
+  const GREEN = ['gun 5', 'gun 6'], LAMP = ['gun 1', 'gun 3'], names = (...off) => [...new Set(fight({ seed: 4, off, s: 45 }).warns.map((w) => w.attack))].sort();
+  assert.deepEqual(names('prow', ...GREEN), ['lamps']);
+  assert.deepEqual(names(...LAMP, ...GREEN), ['lightning']);
+  assert.deepEqual(names('prow', ...LAMP), ['spit', 'thorns']);
+  assert.deepEqual(names('prow', ...LAMP, 'gun 5'), ['spit', 'thorns']);
+  assert.deepEqual(names('prow', ...LAMP, ...GREEN), []);
   let most = 0;
   fight({ seed: 4, off: ['prow', 'gun 1'], s: 30, each: ({ sim }) => { most = Math.max(most, sim.lines.length); } });
   assert.equal(most, 1);
 });
 
-test('about a quarter of its attacks are at your squadmates, and every ship not its own is hurt by its lines', () => {
+test('the thorns: nine out of one gun in one flat row across you, spread, then closed on where you would be; a turn out of its plane answers them', () => {
+  const thrown = (extra) => {
+    const rows = [];
+    let hits = 0, was = null;
+    fight({ seed: 8, s: 60, hurt: true, extra, off: ['prow', 'gun 1', 'gun 3'], each({ sim, c, evs, t }) {
+      const now = [];
+      sim.projectiles.forEachActive((b) => { if (b.source === c.id && b.kind === 'thorn') now.push(b); });
+      if (evs.some((e) => e.what === 'thorns')) rows.push({ t, widest: 0, last: 0, n: now.length, shots: now.map((b) => [b, b.serial]) });
+      const r = rows.at(-1);
+      if (r && r.shots.every(([b, n]) => b.active && b.serial === n)) {
+        const at = r.shots.map(([b]) => b.pos), ends = at.flatMap((p) => at.map((q) => [p, q])).reduce((m, pq) => pq[0].distanceTo(pq[1]) > m[0].distanceTo(m[1]) ? pq : m), span = ends[0].distanceTo(ends[1]), across = ends[1].clone().sub(ends[0]).normalize();
+        const way = r.shots[4][0].vel.clone(), up = across.clone().cross(way).normalize();
+        if (t > r.t + 0.1) for (const p of at) assert.ok(Math.abs(p.clone().sub(at[4]).dot(up)) < 1.5, 'flat');
+        r.widest = Math.max(r.widest, span);
+        if (Math.abs(t - r.t - ROW.flies) < DT) r.last = span;
+      }
+      const { dmg } = sim.player, left = dmg.hull + dmg.shield;
+      if (was !== null && was - left > SPIT.damage * 2.5) hits++;
+      dmg.hull = dmg.hullMax; dmg.shield = dmg.shieldMax;
+      was = dmg.hull + dmg.shield;
+    } });
+    return { rows, hits };
+  };
+  const on = thrown({}), up = thrown((sim) => ({ throttle: 1, aimDir: V(0, 1, 0).applyQuaternion(sim.player.flight.quaternion) }));
+  assert.ok(on.rows.length > 3 && on.rows.every((r) => r.n === ROW.count));
+  const whole = [...on.rows, ...up.rows].filter((r) => r.last && r.n === ROW.count);
+  assert.ok(whole.length && whole.every((r) => r.widest > r.last * 1.2 && Math.abs(r.last - ROW.wide) < 6), JSON.stringify(whole.map((r) => [r.widest, r.last])));
+  assert.ok(on.hits >= 2 && up.hits <= on.hits / 3, `${on.hits} straight on, ${up.hits} pulling up`);
+});
+
+test('the spit goes for whoever is nearest, whatever it hunts, and in its first two stages runs only under a rest', () => {
+  let blobs = 0;
+  fight({ seed: 12, wing: 3, s: 90, each({ sim, c }) {
+    const under = c.arms.under, a = under ?? c.arms.now.find((n) => n.name === 'spit');
+    if (under) assert.equal(c.arms.now.length, 0, 'under no warning');
+    if (!a?.who?.alive || a.look < SPIT.look - DT * 1.5) return;
+    blobs++;
+    const far = (f) => f.position.distanceTo(c.flight.position), aim = a.who.flight;
+    for (const w of [sim.player, ...sim.wing]) if (w.alive && w !== a.who && c.arms.guns[a.gun].on && far(w.flight) < far(aim) - 5) assert.ok(!clear(a.gun, toLocal(c, w.flight.position, V()).divideScalar(UNIT), c.arms.pose), 'a nearer one it can reach');
+  } });
+  assert.ok(blobs > 20, `${blobs}`);
+});
+
+test('its lines, its lightning, its thorns and its spit hurt a squadmate, a ship of a navy and one of the Bloom alike', () => {
+  const only = { lamps: ['prow', 'gun 5', 'gun 6'], lightning: ['gun 1', 'gun 3', 'gun 5', 'gun 6'], thorn: ['prow', 'gun 1', 'gun 3'], acidfire: ['prow', 'gun 1', 'gun 3'] };
+  for (const who of ['mate', 'compact', 'hegemony', 'bloom']) for (const [what, off] of Object.entries(only)) {
+    let ship = null, harm = 0, laid = false;
+    fight({ seed: 2, wing: who === 'mate' ? 2 : 0, s: 40, off, each({ sim, c }) {
+      if (c.fly.state !== 'glide') return;
+      if (!ship) ship = who === 'mate' ? sim.wing[0] : landed(sim.spawnEnemy(who === 'bloom' ? 'skimmer' : 'dart', c.flight.position.clone().add(V(0, 900, 0)), new Quaternion(), 1, who === 'bloom' ? {} : { side: who }));
+      const { dmg } = ship, away = V(0, 9000, 0).add(c.flight.position);
+      if (laid) harm += dmg.hullMax + dmg.shieldMax - dmg.hull - dmg.shield;
+      dmg.hull = dmg.hullMax = 500;
+      dmg.shield = dmg.shieldMax;
+      laid = false;
+      for (const e of sim.enemies) if (e.ai && e !== ship) e.flight.position.copy(away); // nobody else's shot is counted
+      ship.flight.position.copy(away);
+      ship.flight.velocity.set(0, 0, 0);
+      const lies = (from, to, k) => { ship.flight.position.lerpVectors(from, to, k); laid = true; };
+      for (const l of sim.lines) if (l.ship.mount?.host === c && l.phase !== 'follow') lies(l.from, l.to, 0.5);
+      sim.projectiles.forEachActive((b) => { if (b.source === c.id && b.kind === what && b.life > 0.3) lies(b.pos, b.pos.clone().addScaledVector(b.vel, DT), 0.5); });
+    } });
+    assert.ok(harm > 0, `${what} on ${who}`);
+  }
+});
+
+test('a rock between stops its lamps and its lightning, and whoever gets out of its reach while it follows breaks the lightning off', () => {
+  const meets = (rocked, far = false) => {
+    let hits = 0, was = null, bolts = 0;
+    fight({ seed: 9, s: 60, hurt: true, off: ['gun 5', 'gun 6'], each({ sim, c, evs }) {
+      const { dmg } = sim.player, p = sim.player.flight.position, mine = sim.lines.filter((l) => l.ship.mount?.host === c);
+      if (was !== null && dmg.hull + dmg.shield < was - 1) hits++;
+      if (evs.some((e) => e.what === 'shocks')) bolts++;
+      dmg.hull = dmg.hullMax; dmg.shield = dmg.shieldMax;
+      was = dmg.hull + dmg.shield;
+      if (rocked) {
+        const rock = sim.asteroids[0], on = mine.some((l) => l.phase !== 'follow');
+        rock.alive = true;
+        rock.radius = 40;
+        rock.pos.copy(p);
+        if (on) rock.pos.lerp(c.flight.position, 70 / p.distanceTo(c.flight.position));
+        else rock.pos.y += 5000;
+        sim.obstacleGrid.clear();
+        if (on) sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+      }
+      if (far && mine.some((l) => l.spec.storm && l.phase === 'follow')) p.copy(c.flight.position).add(V(0, 0, -BOLT.reach - 60).applyQuaternion(c.flight.quaternion));
+    } });
+    return { hits, bolts };
+  };
+  const open = meets(false), rocked = meets(true), far = meets(false, true);
+  assert.ok(open.hits > 4 && open.bolts > 0, JSON.stringify(open));
+  assert.deepEqual(rocked, { hits: 0, bolts: 0 });
+  assert.equal(far.bolts, 0);
+});
+
+test('sitting far out does not pay: it comes to you there, and one who holds still takes more than one who turns', () => {
+  const taken = (extra) => {
+    let harm = 0;
+    fight({ seed: 14, s: 90, hurt: true, extra, each({ sim }) {
+      const { dmg } = sim.player;
+      harm += dmg.hullMax + dmg.shieldMax - dmg.hull - dmg.shield;
+      dmg.hull = dmg.hullMax; dmg.shield = dmg.shieldMax;
+    } });
+    return harm;
+  };
+  const still = taken({ throttle: 0 }), turns = taken(TURNS);
+  assert.ok(still > 60 && still > turns * 2, `${still} still, ${turns} turning`);
+  let at = 0;
+  const spot = V(0, 0, 6000);
+  fight({ seed: 15, wing: 3, s: 120, extra: { throttle: 0 }, each({ sim, evs }) {
+    sim.player.flight.position.copy(spot);
+    sim.player.flight.velocity.set(0, 0, 0);
+    for (const e of evs) if (e.what === 'warns' && !e.under && e.mate === undefined) at++;
+  } });
+  assert.ok(at > 2, `${at} at you, far from the rest`);
+});
+
+test('about a quarter of its attacks are at your squadmates', () => {
   let mates = 0, all = 0;
-  for (const seed of [1, 2, 3]) for (const w of fight({ seed, wing: 3, s: 90 }).warns) { all++; if (w.mate !== undefined) mates++; }
+  for (const seed of [1, 2, 3]) for (const w of fight({ seed, wing: 3, s: 90 }).warns) if (!w.under) { all++; if (w.mate !== undefined) mates++; }
   assert.ok(mates / all > 0.1 && mates / all < 0.55, `${mates} of ${all}`);
 });
 

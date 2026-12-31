@@ -61,7 +61,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 
 | | From | Warning | What comes | The way out | Harm before the sector's scale |
 |---|---|---|---|---|---|
-| 1 | Compact: the burning light, two lamps | a thin blue line from each side of the neck follows you 1.6 s, then lies still 0.65 s | both burn for 0.55 s; the lines cross where you were | go any way once they lie still | 6 a lamp |
+| 1 | Compact: the burning light, two lamps | a thin blue line from each side of the neck follows you 1.6 s, then lies still 0.65 s | both burn for 0.55 s; the lines cross where you will be if you fly straight on | go any way once they lie still | 6 a lamp |
 | 2 | Compact: a lamp on your missiles | a thin line to the missile, 0.4 s | burns that one | send two: it burns one every 3 s, and a lamp on a missile is not on you | none |
 | 3 | Hegemony: the great shot | an amber lane from the muzzle follows 1.9 s, lies still 0.9 s | one shell the length of the lane | leave the lane | 45 |
 | 4 | Hegemony: the volley | four lanes laid at once, still from the first, 1.5 s | a shell down each, 0.17 s apart | fly between them: you are never in one as they light | 22 a shell |
@@ -121,7 +121,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | Missiles | two at a time; or while its lamps are on you |
 | Flak and bursts | both rockets; three guns at once when you are close |
 | Mines | dropped as it shuts: it runs in a straight line |
-| A slow ship | stay in the middle and let it circle; its shots are aimed at where you were |
+| A slow ship | stay in the middle and let it circle; its shots are aimed at where you will be if you fly straight on, and lie still before they burn |
 | A weak hand | it rests between attacks, 5 s at first and never under 2.5 s; every line lies still before it burns; one move answers every combined one |
 
 ## 6. Who it fights
