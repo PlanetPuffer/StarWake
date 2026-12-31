@@ -99,14 +99,15 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, effect
     if (mesh) st.at.copy(mesh.position);
     else if (!ship.alive && st.died === null) { st.died = sim.time; effects.sapBurst(st.at, 1.5); }
     const t = st.died === null ? 0 : sim.time - st.died + 1e-3;
-    if (t > LOST.lies + LOST.sinks) return;
+    const lies = b.lies ?? LOST.lies;
+    if (t > lies + LOST.sinks) return;
     const dist = st.at.distanceTo(eye);
     st.whole = dist < BULWARK_SEEN.near * (st.whole ? 1 : BULWARK_SEEN.keeps);
     st.hurt = ship.dmg.hull < st.hull ? 1 : max(0, st.hurt - 4 * dt);
     st.hull = ship.dmg.hull;
     const n = ship.id, out = b.climbs > 0 ? 1 - b.climbs / BULWARK.climb : 1, ground = high(st.at.x, st.at.z), dead = min(1, t * 3), live = 1 - dead;
     // It hangs, and sways a little; it leans its weight on what is before it; dead, it drops on its belly, its stern first.
-    const shove = (st.shove = shoveOf(b, st, dt)), lean = b.lean * lerp(-HEAVES.rears, HEAVES.dips, shove), ahead = b.lean * (st.in + 5 * st.gone - HEAVES.back * (1 - shove)) * (1 - smoothstep(t, 0, 0.9)), y = max(ground + 2.35, st.at.y + (0.16 * sin(time * 0.9 + n) - HEAVES.sinks * b.lean * shove) * live - 9 * t * t) - 7 * smoothstep(t, LOST.lies, LOST.lies + LOST.sinks);
+    const shove = (st.shove = shoveOf(b, st, dt)), lean = b.lean * lerp(-HEAVES.rears, HEAVES.dips, shove), ahead = b.lean * (st.in + 5 * st.gone - HEAVES.back * (1 - shove)) * (1 - smoothstep(t, 0, 0.9)), y = max(ground + 2.35, st.at.y + (0.16 * sin(time * 0.9 + n) - HEAVES.sinks * b.lean * shove) * live - 9 * t * t) - 7 * smoothstep(t, lies, lies + LOST.sinks);
     e.set((PI / 2) * (1 - smoothstep(out, 0.25, 0.95)) + (0.02 * sin(time * 0.7 + n * 2) - lean) * live + 0.05 * dead, b.yaw, 0.02 * sin(time * 0.6 + n) * live + 0.07 * dead * (n % 2 ? 1 : -1));
     const size = lerp(IN_POD, 1, smoothstep(out, 0.15, 0.7));
     own.compose(v.set(st.at.x - sin(b.yaw) * ahead, y, st.at.z - Math.cos(b.yaw) * ahead), q.setFromEuler(e), s3.setScalar(size));

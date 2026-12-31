@@ -18,9 +18,9 @@ export const LEANS = Object.freeze({ harm: 8, every: 2.8, takes: 1.6, sees: 95 }
 /** Its flares: so many at once, for a missile that is `near`; its lids are up in `lifts` s; one burns for `burns` s, and what is as near within `draws` s of their going up goes for one of them, till they `meet`; s till its racks are full again. */
 export const RACKS_OF = Object.freeze({ count: 6, near: 150, lifts: 0.3, burns: 2.6, draws: 0.5, up: 34, meet: 9, fills: 20, open: 1.1 });
 
-/** One that is lost lies there for so long (s), and takes so long to sink: nobody goes through it meanwhile. */
-export const LOST = Object.freeze({ lies: 14, sinks: 6 });
-const STERN = 9.4; // units: how far behind its middle it ends
+/** One that is lost lies there for so long (s), or, where a wall or a building stands by it, for so `short`, and takes so long to sink, most of which it is in the way: nobody goes through it till then. */
+export const LOST = Object.freeze({ lies: 14, short: 2, sinks: 6 });
+export const STERN = 9.4; // units: how far behind its middle it ends
 /** How far (x, z) is from the body of one that stands, or lies, at `p` turned `yaw`, into `out`: `far` (0: in it), and the way off it, `nx`, `nz`. */
 export function offBody(p, yaw, x, z, out) {
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), dx = x - p.x, dz = z - p.z, along = dx * fx + dz * fz, across = dz * fx - dx * fz;
