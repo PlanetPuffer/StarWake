@@ -19,4 +19,14 @@ export const BLOOM_ARMY_SOUNDS = Object.freeze({
   podOut: { bus: 'ships', takes: 0, dur: 0.34, gap: 0.2, play(k, t, out) {
     k.tone('sine', 150, 260, t, 0.3, 0.09, out, { a: 0.12 });
     k.burst(t + 0.02, 0.2, 0.05, 'bandpass', 700, 1500, out, { q: 1.5, a: 0.08 }); } },
+  /** Soldiers near you, `share` (to 1) how many of a crowd: a low hum of many that are not quite of one note, round a breath. */
+  packHum: { bus: 'ships', takes: 0, dur: 4.4, play(k, t, out, share) {
+    const o = { a: 1.1, rel: 1.1 }, loud = 0.35 + 0.65 * share;
+    for (const [f, g] of [[98, 0.05], [99.6, 0.05], [147.4, 0.026], [196.8, 0.014 * share], [294.6, 0.016]]) k.tone('triangle', f, f * 1.012, t, 3.3, g * loud, out, o);
+    k.burst(t, 3.3, 0.05 * loud, 'bandpass', 210, 260, out, { q: 2, ...o }); } },
+  /** The great ship lets a pod go: its clasps crack, and it is pushed off. */
+  podLetsGo: { bus: 'ships', takes: 0, dur: 0.76, gap: 0.3, play(k, t, out) {
+    for (const [at, f] of [[0, 1700], [0.06, 1200]]) k.burst(t + at, 0.05, 0.24, 'bandpass', f, f * 0.5, out, { q: 3 });
+    k.tone('thump', 96, 40, t, 0.5, 0.3, out, { slide: 0.25 });
+    k.burst(t + 0.05, 0.6, 0.12, 'bandpass', 700, 240, out, { q: 1.1, a: 0.08 }); } },
 });

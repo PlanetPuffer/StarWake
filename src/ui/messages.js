@@ -1047,7 +1047,7 @@ export function messageFor(ev, sim) {
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
     case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
-    case 'waveNext': if (ev.pods) return { news: news('bad', `MORE PODS${ev.from ? ` · ${podSidesText(ev.from).toUpperCase()}` : ''}`) };
+    case 'waveNext': if (ev.pods) return { news: news('bad', `MORE PODS${ev.from ? ` · ${podSidesText(ev.from).replace('every side but the', 'all but').toUpperCase()}` : ''}`) };
       return { news: news('bad', [`${NTH[ev.n - 1]} WAVE`, ev.from && ev.from.join(', ').replace(/, (?=[^,]*$)/, ' and ').toUpperCase()].filter(Boolean).join(' · ')) };
     case 'dropEscort': return { news: news('bad', `${[...new Set(ev.roles)].map((role) => ESCORT_SAYS[role][ev.roles.filter((r) => r === role).length > 1 ? 1 : 0]).join(' AND ')} BESIDE THE DROPSHIP`, { key: 'dropship' }) };
     case 'landingSoon': return { news: news('bad', `LANDING IN THE ${ev.from.toUpperCase()}`, { key: 'dropship' }) };

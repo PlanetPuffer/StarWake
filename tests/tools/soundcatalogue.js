@@ -460,6 +460,8 @@ export function catalogue() {
     entry('Warnings', 'A pod of the Bloom’s falling on your base', 'It comes in reach', 5.2, [[0, 'podFalls', 5]]),
     twice('Blasts and kills', 'A pod striking the ground', 'It lands outside your wall, and drills itself in', 'podLands'),
     twice('Warnings', 'A pod opening', 'Its soldiers are about to climb out', 'podOpens'),
+    twice('Warnings', 'A pod leaving the great ship', 'In space over your base, its seat has lit and it is pushed off', 'podLetsGo'),
+    entry('World', 'Soldiers of the Bloom near you', 'A few on the ground at your base, then a crowd', 8.4, [[0, 'packHum', 0.2], [4, 'packHum', 1]]),
     twice('World', 'A soldier out of a pod', 'One after another, as it stands open', 'podOut'),
     entry('Warnings', 'Great rockets on their rails', 'Their rails rise in a ground battle; then both go', 8.4, [[0, 'railsRise', 4], [4, 'greatRocket'], [5.6, 'greatRocket']]),
     entry('Warnings', 'An arc gun', 'Its horns fill in a ground battle, and it strikes', 2.5, [[0, 'arcFills', 1.5], [1.5, 'arcStrikes']]),

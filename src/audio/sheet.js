@@ -321,6 +321,8 @@ export const SHEET = Object.freeze({
   podLands: 1,
   podOpens: 1,
   podOut: 1,
+  packHum: 0.5,
+  podLetsGo: 1,
   strikeLine: 1.6,
   strikeShot: 1,
   gunnerLamps: 1.4,

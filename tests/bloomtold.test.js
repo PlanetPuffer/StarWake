@@ -55,7 +55,7 @@ test('the comms: more pods, and on which sides where your Radar station sees it;
   const says = (ev) => messageFor({ type: 'waveNext', ...ev }, {});
   assert.equal(says({ n: 2, from: null, pods: true }).news.text, 'MORE PODS');
   assert.equal(says({ n: 2, from: ['north', 'west'], pods: true }).news.text, 'MORE PODS · NORTH AND WEST');
-  assert.equal(says({ n: 3, from: ['north', 'west', 'east', 'north-east'], pods: true }).news.text, 'MORE PODS · EVERY SIDE BUT THE NORTH-WEST');
+  assert.equal(says({ n: 3, from: ['north', 'west', 'east', 'north-east'], pods: true }).news.text, 'MORE PODS · ALL BUT NORTH-WEST', 'one line of the comms');
   assert.equal(says({ n: 2, from: null }).news.text, 'SECOND WAVE');
   for (const kind of ['ground', 'space', 'both']) {
     const sim = baseSim({ by: 'bloom', size: 'assault', sector: 8, kind, above: kind === 'space' });

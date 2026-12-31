@@ -31,6 +31,7 @@ test('the card chosen is the attack flown, wherever it is fought: the Bloom, of 
   for (const [kind, size] of WHERE) {
     const { next } = defending(kind, size), sim = flown(next), { baseFight: fight } = sim;
     assert.deepEqual([fight.by, fight.size, Boolean(fight.inSpace), fight.dropsLeft()], ['bloom', size, kind === 'space', next.fight.drops], `${kind} ${size}`);
+    assert.equal(sim.raiders, 'rogue', 'the Bloom builds none of the raider roles, on a base it attacks as in its own space');
     fly(sim, 30, () => sim.enemies.some((e) => e.role === 'shellpod'));
     assert.ok(sim.enemies.some((e) => e.role === 'shellpod') && !sim.enemies.some((e) => e.role === 'lander' || e.role === 'dropship'), `${kind} ${size}: pods`);
   }
