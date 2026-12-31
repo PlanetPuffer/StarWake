@@ -485,3 +485,12 @@ test('only the living come back: no wreck of theirs, a sky guard\'s or a bulwark
     assert.ok(all(there).every((o) => o.ship.alive), 'and nothing dead');
   }
 });
+
+test('with no place to look for, one that rolls keeps on along its lane behind its pack', () => {
+  const { sim, b } = bothTill('goes'), far = b.far;
+  Object.assign(b.spot, { n: 1e9, from: Infinity, again: Infinity });
+  Object.assign(b.pack, { far: b.pack.end });
+  assert.ok(b.pack.lane.went.at(-1) - SKYGUARD.tail - far > 20, 'there is lane before it');
+  for (let i = 0; i < 6 / DT; i++) { b.ship.dmg.hull = b.ship.dmg.hullMax; fly(sim, DT); }
+  assert.ok(b.far > far + 20 && b.leg === 'lane', `${b.far - far} on in 6 s`);
+});
