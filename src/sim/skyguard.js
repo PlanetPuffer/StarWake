@@ -240,15 +240,26 @@ export function createSkyguards({ sim, emit, clear }, { ground, packs, list, sol
     },
     /** It is lost, and lies where it is with its gun on the ground before it: nobody passes under that now. */
     dies(b) { b.body.front = b.body.nose = SKYGUARD.fallen; tells(b, 'dies'); },
-    /** How it stands, for the record of an attack fought above as well; and one put back as it was left, `went` s ago, `stayed`: where it was. */
-    kept: ({ phase, t, age, far, yaw, leg, at, spot }) => ({ phase, t, age, far, yaw, leg, turned: at, spot: { ...spot } }),
-    again(b, { turned, ...from }, went, stayed) {
-      if (from.phase && stayed && went === 0) { Object.assign(b, from, { at: turned, spot: { ...from.spot, again: 0 }, seen: sim.time }); return; }
-      b.age = (from.age ?? 0) + went;
-      b.far = Math.max(0, upTo(b));
-      const { x, z, i, nx, nz } = along(b.pack.lane, b.far, 0);
-      b.i = i; b.yaw = Math.atan2(-nz, nx);
-      b.ship.flight.position.set(x, high(x, z) + SKYGUARD.over, z);
+    /** How it stands, for the record of an attack fought above as well. */
+    kept: ({ phase, t, age, far, yaw, leg, at, spot, on, ship }) => ({ phase, t, age, far, yaw, leg, turned: at, on, aim: { ...ship.guard.aim }, spot: { ...spot } }),
+    /** `b` as `from` left it (nothing of it: it was still in its pod) `went` s ago; `stayed`: where it was, or null (it was not out yet). On its lane it has gone on with its pack; off it, it is where it was. */
+    again(b, { turned, aim, ...from }, went, stayed) {
+      const { ship, pack } = b, { flight: f, guard: g } = ship;
+      if (from.phase) {
+        Object.assign(b, from, { at: turned, t: from.t + went, age: from.age + went, spot: { ...from.spot, again: 0 }, seen: sim.time });
+        Object.assign(g.aim, aim);
+        if (b.leg === 'lane') b.far = Math.max(from.far, Math.min(from.far + SKYGUARD.speed * went, laidOf(pack) - SKYGUARD.tail));
+      } else { b.age = went; b.far = Math.max(0, upTo(b)); }
+      const { x, z, i, nx, nz } = along(pack.lane, b.far, 0);
+      b.i = i;
+      if (stayed && b.far - from.far < 1) f.position.set(stayed[0], stayed[1], stayed[2]);
+      else {
+        b.yaw = Math.atan2(-nz, nx);
+        f.position.set(x, high(x, z) + SKYGUARD.over, z);
+      }
+      if (!from.phase) g.aim.yaw = b.yaw;
+      b.way = b.yaw; g.phase = b.phase; g.t = b.t;
+      f.quaternion.setFromAxisAngle(UP, b.yaw);
     },
   };
 }

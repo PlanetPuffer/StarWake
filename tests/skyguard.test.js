@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { Vector3 } from 'three';
 import { shipGap, shipHit } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
-import { BASES, EVERYTHING, baseSim, baseWith } from './basefightkit.js';
+import { BASES, EVERYTHING, baseSim, baseWith, crossed } from './basefightkit.js';
 import { SHOT_WAYS, isShot } from './diggerkit.js';
 import { openAt } from '../src/sim/basevehicles.js';
 import { LOST } from '../src/sim/bulwark.js';
@@ -402,4 +402,86 @@ test('lost, it lies where it fell, as long as a bulwark does, its gun before it,
     assert.ok(body, `${base} ${seed}: one was lost`);
   }
   assert.ok(near > 500);
+});
+
+// ---------- a crossing to space and back, in a fight in both places ----------
+
+const BOTH = { by: 'bloom', size: 'assault', base: BASES.full, sector: 8, kind: 'both' };
+const guardsOf = (sim) => all(sim).filter((b) => b.skyguard && b.ship.alive);
+/** A fight in both places flown till a guard of it is `phase` ('goes': out of its pod and rolling; 'off': off its lane to its place). */
+function bothTill(phase, seed = phase === 'goes' ? 5 : 3) { // (one of seed 5 rolls a long while on its lane)
+  const sim = guarded({ ...BOTH, seed }), is = (b) => (phase === 'goes' ? b.climbs === 0 && b.age > 2 && b.leg === 'lane' : phase === 'off' ? b.leg === 'out' : b.phase === (phase === 'lifts' ? 'stands' : phase));
+  let b = null;
+  for (let i = 0; i < 150 / DT && !(b && is(b)); i++) { fly(sim, DT); b = guardsOf(sim).find(is) ?? null; }
+  assert.ok(b, `one comes as far as ${phase}`);
+  if (phase === 'lifts') { packAt(b, 300); while (b.phase === 'stands') { b.ship.dmg.hull = b.ship.dmg.hullMax; fly(sim, DT); } assert.equal(b.phase, 'lifts'); }
+  return { sim, b };
+}
+/** How it stands, as far as a crossing has to keep it. */
+const stood = (b) => ({ p: b.ship.flight.position.clone(), phase: b.phase, leg: b.leg, t: b.t, age: b.age, far: b.far, yaw: b.yaw, hull: b.ship.dmg.hull / b.ship.dmg.hullMax, spot: [b.spot.x, b.spot.z, b.spot.ax, b.spot.az], aim: [b.ship.guard.aim.yaw, b.ship.guard.aim.pitch] });
+/** Up, `above` s there, and down again: the sim below, and the guard of it that is nearest `p`. */
+function thereAndBack(sim, p, above = 2 * DT) {
+  const up1 = crossed(sim, BOTH);
+  fly(up1, above);
+  const there = crossed(up1, BOTH);
+  fly(there, DT);
+  return { there, c: guardsOf(there).sort((q, r) => q.ship.flight.position.distanceTo(p) - r.ship.flight.position.distanceTo(p))[0] };
+}
+for (const phase of ['goes', 'off', 'stands', 'lifts']) {
+  test(`there and back at once, one that ${phase} is where and how you left it, and goes on from there`, () => {
+    const { sim, b } = bothTill(phase);
+    b.ship.dmg.hull = 0.5 * b.ship.dmg.hullMax;
+    const was = stood(b), { there, c } = thereAndBack(sim, was.p), is = stood(c);
+    assert.deepEqual([is.phase, is.leg, is.spot], [was.phase, was.leg, was.spot]);
+    assert.ok(is.p.distanceTo(was.p) < 1 && Math.abs(wrap(is.yaw - was.yaw)) < 0.05 && Math.abs(is.far - was.far) < 1, `${is.p.distanceTo(was.p)} off, ${is.yaw} for ${was.yaw}, ${is.far} for ${was.far}`);
+    assert.ok(Math.abs(is.t - was.t) < 0.1 && Math.abs(is.age - was.age) < 0.1 && Math.abs(is.hull - was.hull) < 0.05, `${is.t} for ${was.t}, ${is.age} for ${was.age}, ${is.hull}`);
+    assert.ok(Math.abs(wrap(is.aim[0] - was.aim[0])) < 0.1 && Math.abs(is.aim[1] - was.aim[1]) < 0.1, `its gun: ${is.aim} for ${was.aim}`);
+    assert.equal(c.ship.guard.phase, was.phase);
+    const on = { goes: () => c.phase === 'stands', off: () => c.phase === 'stands', stands: () => c.t > was.t + 3, lifts: () => c.phase === 'goes' }[phase];
+    for (let i = 0; i < 40 / DT && !on(); i++) { c.ship.dmg.hull = c.ship.dmg.hullMax; fly(there, DT); }
+    assert.ok(on(), `goes on: ${c.phase}, ${c.leg}`);
+  });
+}
+test('after a while above, a planted one stands where it did, and a rolling one has gone on along its lane', () => {
+  for (const phase of ['stands', 'goes']) {
+    const { sim, b } = bothTill(phase), was = stood(b), { c } = thereAndBack(sim, was.p, 8);
+    const is = stood(c);
+    assert.ok(Math.abs(is.age - was.age - 8) < 0.3, `${phase}: out ${is.age} s for ${was.age}`);
+    if (phase === 'stands') assert.ok(is.phase === 'stands' && is.p.distanceTo(was.p) < 1 && is.t > was.t + 7.5, `${is.phase}, ${is.p.distanceTo(was.p)} off, ${is.t}`);
+    else assert.ok(is.far > was.far + 3 && is.far <= was.far + 8 * SKYGUARD.speed + 1, `${is.far} for ${was.far}`);
+  }
+});
+test('the same seed with the same crossings is the same fight, and what the record keeps of one does not grow', () => {
+  const run = () => {
+    let { sim } = bothTill('stands');
+    const sizes = [], seen = [];
+    for (let i = 0; i < 4; i++) {
+      sim = thereAndBack(sim, guardsOf(sim)[0].ship.flight.position.clone()).there;
+      fly(sim, 3);
+      seen.push(guardsOf(sim).map((b) => [b.phase, ...b.ship.flight.position.toArray()]));
+      const up1 = crossed(sim, BOTH, (both) => { for (const d of both.drops) for (const v of d.squad ?? []) if (v.skyguard) sizes.push(JSON.stringify(v.skyguard).length); });
+      sim = crossed(up1, BOTH);
+      fly(sim, DT);
+    }
+    return { sizes, seen };
+  };
+  const a = run();
+  assert.deepEqual(run(), a);
+  assert.ok(a.sizes.length >= 4 && Math.max(...a.sizes) < 600, `${a.sizes}`);
+});
+test('only the living come back: no wreck of theirs, a sky guard\'s or a bulwark\'s', () => {
+  for (const [role, seed] of [['skyguard', 3], ['bulwark', 3]]) {
+    let sim = null, b = null;
+    for (let s = seed; s < seed + 20 && !b; s++) {
+      sim = guarded({ ...BOTH, seed: s });
+      for (let i = 0; i < 90 && !b; i++) { fly(sim, 1); b = all(sim).find((o) => o.ship.role === role && o.ship.alive && o.climbs === 0) ?? null; }
+    }
+    assert.ok(b, role);
+    b.ship.alive = false;
+    fly(sim, 0.5);
+    assert.ok(all(sim).includes(b), 'it lies');
+    const n = b.pack.n, { there } = thereAndBack(sim, b.ship.flight.position);
+    assert.ok(!all(there).some((o) => o.pack.n === n && o.ship.role === role), `${role}: none of it in the pack it was lost from`);
+    assert.ok(all(there).every((o) => o.ship.alive), 'and nothing dead');
+  }
 });
