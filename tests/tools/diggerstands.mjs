@@ -1,8 +1,9 @@
 // Where the Bloom's digger stands to drill each thing of a base, found from the drawing: src/sim/diggerstands.js, written anew. The sim may not read a drawing, and its solids are not where the drawn faces are; so for each
-// thing the places are looked for once, here: those where the most of the ring's blades have a face before them at once. Run it when the look of a building, a gun, the town or the wall has changed
-// (tests/diggerstands.test.js then fails):
+// thing the places are looked for once, here: those where the most of the ring's blades have a face before them at once, and where the sim's solids leave it open to your shots (isShot, tests/diggerkit.js: no place
+// where any weapon misses). Beside them it keeps what each thing's were made from (`madeFrom`): run it when the look of a building, a gun, the town or the wall has changed (tests/diggerstands.test.js then fails):
 //   node tests/tools/diggerstands.mjs [--dry]   (--dry: only what it found, thing by thing)
 import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { drawPiece, piecesOf } from '../../src/render/base/build.js';
 import { buildShipMesh } from '../../src/render/ships.js';
@@ -11,7 +12,7 @@ import { GARAGE, GARAGE_GATE } from '../../src/gen/garageplan.js';
 import { sceneOf } from '../../src/sim/base.js';
 import { DIGGER } from '../../src/sim/digger.js';
 import { BASES, baseSim, withLoad } from '../basefightkit.js';
-import { MEETS } from '../diggerkit.js';
+import { MEETS, isShot, shotsIn } from '../diggerkit.js';
 
 const R = DIGGER.radius, CELL = 0.25, HIGH = 2 * R, STEP = 0.5, LEAST = 1.2; // (what is lower than LEAST over the ground, a kerb or a pad, is no face)
 const APART = 2 * R + 1;  // units between two places of one thing: one digger beside another
@@ -51,9 +52,9 @@ function stood(view, u, out = null) {
   return { out: far, share: met / RING.length, close: far - first };
 }
 
-/** The best places at a thing drawn as any of `drawn`, come at along `ways` (radians): `[{ x, z, a, share }]`, the best of each side and what else is good and stands clear of those; along a `line` only such. `fits(x, z)`: whether one may stand there. */
-function places(drawn, ways, { fits = () => true, line = false } = {}) {
-  const all = [];
+/** The best places at a thing drawn as any of `drawn`, come at along `ways` (radians): `[{ x, z, a, share }]`, the best of each side and what else is good and stands clear of those; along a `line` only such. `fits(x, z)`: whether one may stand there; `open(x, z, a)`: whether it can be shot there. */
+function places(drawn, ways, { fits = () => true, open = () => true, line = false } = {}) {
+  const all = [], known = new Map(), isOpen = (p) => { if (!known.has(p)) known.set(p, open(p.x, p.z, p.a)); return known.get(p); };
   for (const a of ways) {
     const dx = Math.cos(a), dz = Math.sin(a), views = drawn.map((pos) => seen(pos, dx, dz));
     for (let u = Math.ceil(views[0].lo / STEP) * STEP; u <= views[0].hi; u += STEP) {
@@ -66,9 +67,9 @@ function places(drawn, ways, { fits = () => true, line = false } = {}) {
     }
   }
   all.sort((p, q) => q.share - p.share || p.a - q.a || p.x - q.x);
-  const kept = [], sides = new Set(), most = all[0]?.share ?? 0;
-  if (!line) for (const p of all) { const side = Math.round((p.a * 4) / Math.PI) % 8; if (p.share >= SOME * most && !sides.has(side)) { sides.add(side); kept.push(p); } }
-  for (const p of all) if (p.share >= (line ? SOME : FAIR) * most && kept.length < (line ? 40 : 12) && kept.every((q) => Math.hypot(p.x - q.x, p.z - q.z) >= APART)) kept.push(p);
+  const kept = [], sides = new Set(), most = all.find(isOpen)?.share ?? 0;
+  if (!line) for (const p of all) { const side = Math.round((p.a * 4) / Math.PI) % 8; if (p.share >= SOME * most && !sides.has(side) && isOpen(p)) { sides.add(side); kept.push(p); } }
+  for (const p of all) if (p.share >= (line ? SOME : FAIR) * most && kept.length < (line ? 40 : 12) && kept.every((q) => Math.hypot(p.x - q.x, p.z - q.z) >= APART) && isOpen(p)) kept.push(p);
   return { kept, best: most };
 }
 
@@ -86,48 +87,81 @@ function soup(parts, names, { x = 0, z = 0, yaw = 0 } = {}) {
   return out;
 }
 
-const found = {}, dry = process.argv.includes('--dry');
-function note(name, { kept, best }) {
-  found[name] = kept;
-  console.log(name.padEnd(16), String(kept.length).padStart(2), 'best', best.toFixed(2), 'least kept', (kept.at(-1)?.share ?? 0).toFixed(2));
-}
-
 const IDS = [...new Set(Object.values(full.lots).map(({ id }) => id))].filter((id) => id !== 'garage'), lot = LOTS[0];
 const only = (thing) => ({ ...pieces({ ...full, lots: { [lot.id]: thing } }), yard: { lots: LOTS.map(({ id }) => (id === lot.id ? thing : null)), inside: [] } });
 /** The yard of one lot: what of it lies near that. */
 const near = (pos, far) => { const out = []; for (let i = 0; i < pos.length; i += 9) if (Math.max(Math.abs(pos[i]), Math.abs(pos[i + 2]), Math.abs(pos[i + 3]), Math.abs(pos[i + 5]), Math.abs(pos[i + 6]), Math.abs(pos[i + 8])) < far) for (let k = 0; k < 9; k++) out.push(pos[i + k]); return out; };
-for (const id of IDS) for (const level of LEVELS) note(`${id}${level}`, places([near(soup(only({ id, level }), ['yard'], lot), 40)], AROUND));
-for (const level of LEVELS) {
-  const bays = LEVELS.map((bay) => soup(pieces({ ...full, lots: { ...full.lots, [GARAGE.id]: { id: 'garage', level, bay } } }), ['garage'], GARAGE));
-  note(`garage${level}`, places(bays, AROUND));
-}
+const high = Object.fromEntries(SECTIONS.map(({ id }) => [id, { level: 3 }])); // (what the wall beside it hides at any level it hides at this)
+/**
+ * What it drills, thing by thing: `{ name (its key in the table), drawn (its triangles, each way it may be drawn), ways (to come at it by), fits, line }` as `places` takes them; and what stands there in a fight: `base`,
+ * the thing's place in that (`at`) and the frame its places are in (none: the base's own). A gun is no solid: shots are only stopped by what stands.
+ */
+export function* things() {
+  for (const id of IDS) for (const level of LEVELS) yield { name: `${id}${level}`, drawn: [near(soup(only({ id, level }), ['yard'], lot), 40)], ways: AROUND, base: { ...full, lots: { [lot.id]: { id, level } } }, at: lot.id, frame: lot };
+  for (const level of LEVELS) {
+    const bays = LEVELS.map((bay) => soup(pieces({ ...full, lots: { ...full.lots, [GARAGE.id]: { id: 'garage', level, bay } } }), ['garage'], GARAGE));
+    yield { name: `garage${level}`, drawn: bays, ways: AROUND, base: { ...full, lots: { [GARAGE.id]: { id: 'garage', level } }, walls: high }, at: GARAGE.id, frame: GARAGE };
+  }
 
-// The guns, each in its own frame.
-{
-  const sim = baseSim({ by: 'bloom', size: 'assault', sector: 8, seed: 1, base: full }), had = new Set();
-  for (const { ship } of sim.baseFight.guns.guns) {
-    const p = ship.flight.position;
-    if (p.y - sim.terrain.surfaceAt(p.x, p.z) > 12 || had.has(ship.role) || ship.role === 'beamtower' || ship.role === 'rocketcarrier' || ship.role === 'repairrig') continue;
-    had.add(ship.role);
-    const mesh = buildShipMesh(ship.plan, ship.palette, { ground: true }), pos = [], v = new THREE.Vector3(), high = p.y - sim.terrain.surfaceAt(p.x, p.z);
-    mesh.updateMatrixWorld(true);
-    mesh.traverse((m) => { if (!m.isMesh || !m.visible) return; const at = m.geometry.attributes.position, { index } = m.geometry; for (let i = 0; i < (index?.count ?? at.count); i++) { v.fromBufferAttribute(at, index ? index.getX(i) : i).applyMatrix4(m.matrixWorld); pos.push(v.x, v.y + high, v.z); } });
-    note(ship.role, places([0, 0.5, -0.5].map((by) => pos.map((n, i) => (i % 3 === 1 ? n + by : n))), AROUND)); // (the ground before it may lie so much lower or higher than under it)
+  // The guns, each in its own frame.
+  {
+    const sim = baseSim({ by: 'bloom', size: 'assault', sector: 8, seed: 1, base: full }), had = new Set();
+    for (const { ship } of sim.baseFight.guns.guns) {
+      const p = ship.flight.position;
+      if (p.y - sim.terrain.surfaceAt(p.x, p.z) > 12 || had.has(ship.role) || ship.role === 'beamtower' || ship.role === 'rocketcarrier' || ship.role === 'repairrig') continue;
+      had.add(ship.role);
+      const mesh = buildShipMesh(ship.plan, ship.palette, { ground: true }), pos = [], v = new THREE.Vector3(), high = p.y - sim.terrain.surfaceAt(p.x, p.z);
+      mesh.updateMatrixWorld(true);
+      mesh.traverse((m) => { if (!m.isMesh || !m.visible) return; const at = m.geometry.attributes.position, { index } = m.geometry; for (let i = 0; i < (index?.count ?? at.count); i++) { v.fromBufferAttribute(at, index ? index.getX(i) : i).applyMatrix4(m.matrixWorld); pos.push(v.x, v.y + high, v.z); } });
+      yield { name: ship.role, drawn: [0, 0.5, -0.5].map((by) => pos.map((n, i) => (i % 3 === 1 ? n + by : n))), ways: AROUND }; // (the ground before it may lie so much lower or higher than under it)
+    }
+  }
+  { // The town under the tower, however much of it is lived in, with its bridges and without.
+    const towns = []; for (const homes of [0, ...LEVELS]) for (const over of [false, true]) towns.push(soup({ town: { homes, reach: SECTIONS.map(() => over) } }, ['town']));
+    const round = Array.from({ length: 72 }, (_, k) => (k * Math.PI) / 36);
+    yield { name: 'tower', drawn: towns, ways: round, fits: (x, z) => Math.hypot(x, z) >= TOWN, base: { ...full, lots: {}, walls: high }, at: 'tower' };
+  }
+  for (const { id, sides } of SECTIONS) for (const level of LEVELS) {
+    const base = { ...full, walls: { ...full.walls, [id]: { level } } }, bare = { ...base, lots: {} };
+    const drawn = [base, ...(id === GARAGE_GATE.section ? [bare] : [])].map((b) => soup(pieces(b), [`wall${id}`, ...(id === GARAGE_GATE.section ? ['gateleft', 'gateright'] : [])]));
+    const ways = sides.map((i) => { const [[ax, az], [bx, bz]] = [WALL[i], WALL[(i + 1) % WALL.length]], l = Math.hypot(bx - ax, bz - az), nx = (bz - az) / l, nz = -(bx - ax) / l, s = nx * ax + nz * az > 0 ? -1 : 1; return Math.atan2(nz * s, nx * s); });
+    yield { name: `wall${id}.${level}`, drawn, ways, line: true, base: { ...full, lots: {}, walls: { ...high, [id]: { level } } }, at: `wall${id}` };
   }
 }
-{ // The town under the tower, however much of it is lived in, with its bridges and without.
-  const towns = []; for (const homes of [0, ...LEVELS]) for (const over of [false, true]) towns.push(soup({ town: { homes, reach: SECTIONS.map(() => over) } }, ['town']));
-  const round = Array.from({ length: 72 }, (_, k) => (k * Math.PI) / 36);
-  note('tower', places(towns, round, { fits: (x, z) => Math.hypot(x, z) >= TOWN }));
+
+/** What the places `rows` of a thing were made from: its triangles as they are `drawn`, the digger's own measures, and the rows themselves, so that neither can change without the other. */
+export function madeFrom(drawn, rows) {
+  let h = 0x811c9dc5;
+  const put = (v) => { h = Math.imul(h ^ (Math.round(v * 100 + 0.137) | 0), 0x01000193) >>> 0; }; // (to a hundredth, and no even hundredth on the edge between two: a last bit of a sine is no new drawing)
+  [DIGGER.radius, DIGGER.close, MEETS].forEach(put);
+  for (const pos of drawn) for (const v of pos) put(v);
+  for (const row of rows) row.forEach(put);
+  return h;
 }
-for (const { id, sides } of SECTIONS) for (const level of LEVELS) {
-  const base = { ...full, walls: { ...full.walls, [id]: { level } } }, bare = { ...base, lots: {} };
-  const drawn = [base, ...(id === GARAGE_GATE.section ? [bare] : [])].map((b) => soup(pieces(b), [`wall${id}`, ...(id === GARAGE_GATE.section ? ['gateleft', 'gateright'] : [])]));
-  const ways = sides.map((i) => { const [[ax, az], [bx, bz]] = [WALL[i], WALL[(i + 1) % WALL.length]], l = Math.hypot(bx - ax, bz - az), nx = (bz - az) / l, nz = -(bx - ax) / l, s = nx * ax + nz * az > 0 ? -1 : 1; return Math.atan2(nz * s, nx * s); });
-  note(`wall${id}.${level}`, places(drawn, ways, { line: true }));
+
+/** Whether a digger at place (x, z, a) of a thing can be shot, in a fight at its base. */
+function openAt({ base, at, frame: { x: mx, z: mz, yaw } = { x: 0, z: 0, yaw: 0 } }) {
+  const sim = baseSim({ by: 'bloom', size: 'assault', sector: 8, seed: 1, base }), landed = shotsIn(sim), on = sim.standing.find(({ stand }) => stand.at === at), c = Math.cos(yaw), s = Math.sin(yaw);
+  return (x, z, a) => { const dx = Math.cos(a) * c + Math.sin(a) * s, dz = Math.sin(a) * c - Math.cos(a) * s; return isShot(landed({ on, x: mx + x * c + z * s, z: mz + z * c - x * s, yaw: Math.atan2(-dx, -dz) }, true)); };
 }
-if (!dry) {
-  const n = (v) => +v.toFixed(1), lines = Object.entries(found).map(([name, kept]) => `  '${name}': [${kept.map(({ x, z, a }) => `[${n(x)}, ${n(z)}, ${Math.round((a * 180) / Math.PI)}]`).join(', ')}],`);
-  writeFileSync(new URL('../../src/sim/diggerstands.js', import.meta.url), `// Made by tests/tools/diggerstands.mjs from the drawing: do not change it by hand.\n/** Where the digger's middle stands as it drills each thing, and which way it faces then (degrees): \`[x, z, way]\`, the best first. A building's by its level and a gun's by its role, each in its own frame; the tower's and the wall's by section and level as the base lies. */\nexport const DIGGER_STANDS = Object.freeze({\n${lines.join('\n')}\n});\n`);
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const n = (v) => +v.toFixed(1), table = [], made = [];
+  for (const thing of things()) {
+    const { name, drawn, ways, fits, line, base } = thing, { kept, best } = places(drawn, ways, { fits, line, open: base && openAt(thing) }), rows = kept.map(({ x, z, a }) => [n(x), n(z), Math.round((a * 180) / Math.PI)]);
+    console.log(name.padEnd(16), String(kept.length).padStart(2), 'best', best.toFixed(2), 'least kept', (kept.at(-1)?.share ?? 0).toFixed(2));
+    table.push(`  '${name}': [${rows.map((row) => `[${row.join(', ')}]`).join(', ')}],`);
+    made.push(`  '${name}': ${madeFrom(drawn, rows)},`);
+  }
+  if (!process.argv.includes('--dry')) writeFileSync(new URL('../../src/sim/diggerstands.js', import.meta.url), `// Made by tests/tools/diggerstands.mjs from the drawing: do not change it by hand.
+/** Where the digger's middle stands as it drills each thing, and which way it faces then (degrees): \`[x, z, way]\`, the best first. A building's by its level and a gun's by its role, each in its own frame; the tower's and the wall's by section and level as the base lies. */
+export const DIGGER_STANDS = Object.freeze({
+${table.join('\n')}
+});
+/** What each thing's places were made from, the drawing and themselves (madeFrom, there): the game reads none of it and is built without it, tests/diggerstands.test.js does. */
+export const DIGGER_MADE = /* @__PURE__ */ Object.freeze({
+${made.join('\n')}
+});
+`);
+  process.exit(0);
 }
-process.exit(0);

@@ -116,6 +116,19 @@ test('it drills with its ring turning on the wall, chips fall and lie, and broke
   assert.ok(chips > 10, `${chips} chips`);
 });
 
+test('stunned at its work it cuts no deeper: its scar stays as it is, and cools', () => {
+  let was = null, still = 0;
+  watched(() => still > 120, (b, root) => {
+    if (b.phase !== 'drills' || b.face < 1 || b.t < 3) return;
+    b.ship.stun = 5;
+    if (++still < 5) return;
+    const splits = named(root, 'splits'), now = { at: Array.from(splits.instanceMatrix.array), hot: splits.geometry.getAttribute('heat').array.reduce((sum, h) => sum + h, 0) };
+    was ??= now;
+    assert.ok(was.hot > 0 && now.at.every((n, i) => n === was.at[i]), `it goes on after ${still} frames`);
+    if (still > 120) assert.ok(now.hot < 0.9 * was.hot, `${now.hot} of ${was.hot}`);
+  });
+});
+
 /** Every one of its meshes in what \`root\` holds. */
 const its = (root) => { const out = []; root.traverse((o) => { if (o.isInstancedMesh && o.name.startsWith('bloom digger ')) out.push(o); }); return out; };
 

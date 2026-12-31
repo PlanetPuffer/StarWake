@@ -181,8 +181,9 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
     if (b.face < 0.95 || dt <= 0) return;
     if (st.scar?.on !== b.on || st.scar.gone) st.scar = scars.starts(b.on, drawingOf(b.on), x, y, z, ax, az, seenFrom);
     const { scar } = st, { spots } = scar;
+    if (b.ship.stun > 0) return; // (its blades stand still)
     scars.works(scar, dt);
-    if (!spots.length || b.ship.stun > 0) return;
+    if (!spots.length) return;
     // `u` across, the way (-az, ax), and `w` up: of the ring as it is looked at.
     for (st.spark = min((st.spark ?? 0) + dt, SPRAY * SPARKED); st.spark > SPARKED; st.spark -= SPARKED) {
       const n = sparked++, a = turned + (Math.floor(rand(n, 11) * BLADES) + TIP) * TURN + 0.25 * (rand(n, 12) - 0.5), s = sin(a), c = cos(a);

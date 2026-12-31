@@ -4,9 +4,11 @@ import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { groundShape } from '../src/render/base/ground.js';
 import { drawnAs } from '../src/render/diggerscar.js';
 import { buildShipMesh } from '../src/render/ships.js';
+import { offWall } from '../src/gen/baseplan.js';
 import { sceneOf } from '../src/sim/base.js';
 import { baseGround } from '../src/sim/basevehicles.js';
 import { DIGGER, createDiggers } from '../src/sim/digger.js';
+import { DIGGER_STANDS } from '../src/sim/diggerstands.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, withLoad } from './basefightkit.js';
@@ -54,6 +56,22 @@ export function drillPlaces(base = withLoad(BASES.full, 'light')) {
     from(x + 60 * Math.cos((a * Math.PI) / 4 + 0.01), z + 60 * Math.sin((a * Math.PI) / 4 + 0.01), pack, { inside: true });
   }
   return { sim, places, high };
+}
+
+/** Every place of the table (src/sim/diggerstands.js) at what stands in `sim`, whether anything goes there or not: as drillPlaces has them, `key` the thing's name in the table. One of each kind of gun. */
+export function tablePlaces(sim) {
+  const places = [], had = new Set();
+  for (const on of [...sim.standing, ...sim.enemies, ...sim.wing, ...(sim.baseFight?.guns.guns.map(({ ship }) => ship) ?? [])]) {
+    const s = on.stand, whole = s?.kind === 'wall' || s?.kind === 'tower', key = !s ? on.role : s.kind === 'wall' ? `${s.at}.${s.level}` : s.kind === 'tower' ? 'tower' : `${s.id}${s.level}`, { position: p, quaternion: q } = on.flight;
+    if (!DIGGER_STANDS[key] || had.has(key) || (!s && offWall(p.x, p.z) < 5 + DIGGER.radius)) continue; // (a gun on the wall goes with its section)
+    had.add(key);
+    const own = s ? s.yaw ?? 0 : 2 * Math.atan2(q.y, q.w), c = Math.cos(own), n = Math.sin(own);
+    for (const [px, pz, way] of DIGGER_STANDS[key]) {
+      const a = (way * Math.PI) / 180, dx = Math.cos(a) * c + Math.sin(a) * n, dz = Math.sin(a) * c - Math.cos(a) * n, x = (whole ? 0 : p.x) + px * c + pz * n, z = (whole ? 0 : p.z) + pz * c - px * n;
+      places.push({ key, name: key, way, on, x, y: sim.terrain.surfaceAt(x, z) + DIGGER.radius, z, yaw: Math.atan2(-dx, -dz) });
+    }
+  }
+  return places;
 }
 
 /** `base` as it is drawn, each piece a mesh by its name, the ground 'ground'; and its guns by `meshOf(ship)`. */
@@ -109,4 +127,45 @@ export function facesAt(p, { object, meshOf }, back = 9) {
     if (r === 2.86 || r === 4.4) ring.push(far);
   }
   return { all, ring };
+}
+
+/** The ways a ship's shot comes from, `{ up, round, d }`: from straight over it, and from 10, 30 and 60 degrees over the ground from eight sides, `round` degrees from right behind it. */
+export const SHOT_WAYS = [{ up: 90, round: 0, d: [0, 1, 0] }, ...[10, 30, 60].flatMap((up) => [0, 45, 90, 135, 180, -135, -90, -45].map((round) => {
+  const e = (up * Math.PI) / 180, a = (round * Math.PI) / 180;
+  return { up, round, d: [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)] };
+}))];
+/** Whether what a digger drills can be shot there, by what `landed` (shotsIn) says of it: from straight above and from half the other ways at least. (At a flat wall a shot along the face, or from behind it, meets that.) */
+export const isShot = ([above, ...round]) => above && round.filter(Boolean).length >= round.length / 2;
+const fixed = ({ stand }) => stand?.kind === 'tower' || stand?.kind === 'wall' || stand?.id === 'garage';
+/**
+ * Real shots at a digger that drills, in `sim` (of baseSim; nobody else in it does anything after this): `landed(p)` stands one at a place `{ on, x, z, yaw }` and says of each of SHOT_WAYS whether a shot of yours from
+ * `far` units off that way strikes it; `alone`: past nothing but what it drills and what stands there in every base (the tower, the wall, the Garage by its gate), as the table is made.
+ */
+export function shotsIn(sim, far = 40) {
+  const { packs } = sim.baseFight, R = DIGGER.radius;
+  let b = null;
+  for (let i = 0; i < 40 / DT && !b; i++) { sim.step(DT, controls(sim)); b = packs.flatMap((k) => k.bells).find((s) => s.digger && s.phase !== 'climbs') ?? null; }
+  if (!b) throw new Error('no digger came');
+  for (const e of [...sim.enemies, ...sim.wing]) if (e !== b.ship) { if (e.friendly && e.grounded) e.stun = Infinity; else e.alive = false; }
+  sim.drainEvents();
+  const { ship } = b;
+  return function landed({ on, x, z, yaw }, alone = false) {
+    const fight = sim.groundFight, { solid } = fight;
+    if (alone) fight.solid = fixed(on) ? solid.filter(fixed) : solid.filter(({ stand }) => stand.at && stand.at === on.stand?.at);
+    const y = sim.terrain.surfaceAt(x, z) + R, dx = -Math.sin(yaw), dz = -Math.cos(yaw), near = R + 0.3 - DIGGER.close;
+    Object.assign(b, { phase: 'drills', on, tower: false, face: 1, yaw, sink: 0, tip: 0, climbs: 0, out: true, straight: true, bite: 1e9, door: { x: x - dx * near, z: z - dz * near, dx, dz, back: 0 } });
+    Object.assign(ship, { alive: true, hidden: false, under: false, digs: false, stun: 1e9, thrown: false });
+    ship.flight.position.set(x, y, z);
+    ship.dmg.hull = ship.dmg.hullMax;
+    const ways = SHOT_WAYS.map(({ d: [back, up, side] }) => new THREE.Vector3(-dx * back - dz * side, up, -dz * back + dx * side)), hit = new Set(), v = new THREE.Vector3();
+    for (const d of ways) {
+      sim.projectiles.spawn({ pos: new THREE.Vector3(x, y, z).addScaledVector(d, far), vel: d.clone().multiplyScalar(-400), damage: 1, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: far / 400, radius: 0.4 });
+    }
+    for (let t = 0; t < far / 400 + 2 * DT; t += DT) {
+      sim.step(DT, controls(sim));
+      for (const e of sim.drainEvents()) if (e.type === 'hit' && e.targetId === ship.id && e.pos) { v.copy(e.pos).sub(ship.flight.position).normalize(); hit.add(ways.reduce((best, d) => (d.dot(v) > best.dot(v) ? d : best))); } // (each shot goes for its middle: it struck on the side it came from)
+    }
+    fight.solid = solid;
+    return ways.map((d) => hit.has(d));
+  };
 }

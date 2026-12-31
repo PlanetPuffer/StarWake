@@ -10,7 +10,7 @@ import { ITEMS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, controls } from './simkit.js';
-import { BASES, baseSim, baseWith, crossed } from './basefightkit.js';
+import { BASES, baseSim, baseWith, crossed, withLoad } from './basefightkit.js';
 
 const assault = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
 const all = (sim) => sim.baseFight.packs.flatMap((p) => p.bells), diggersOf = (sim) => all(sim).filter((b) => b.digger);
@@ -243,14 +243,22 @@ test('thrown out it stays out: slowly to the wall, drills it from outside, and t
   assert.ok(!wall.alive && b.on && b.on !== wall && b.phase === 'drills' && b.out, 'it goes on through the gap, on top');
 });
 
-test('from above and from every side a shot does it whole harm, on top and at its work', () => {
-  const sim = assault({ seed: 1 }), b = first(sim, 'drills'), far = Math.hypot(at(b).x, at(b).z), ox = at(b).x / far, oz = at(b).z / far; // (out from the tower, which it drills: from inside that nobody shoots)
-  assert.ok(b.tower);
-  for (const [x, y, z] of [[0, 1, 0], [ox, 0.4, oz], [oz, 0.4, -ox], [-oz, 0.4, ox]]) {
-    const hull = b.ship.dmg.hull, d = new Vector3(x, y, z).normalize();
-    sim.projectiles.spawn({ pos: at(b).clone().addScaledVector(d, 25), vel: d.clone().multiplyScalar(-400), damage: 20, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: 1, radius: 0.4 });
-    fly(sim, 0.2);
-    assert.ok(hull - b.ship.dmg.hull >= 19, `${hull - b.ship.dmg.hull}`);
+test('from above and from every side a shot does it whole harm at its work: at the tower, at a building, and thrown out at each of the two gates in the wall it is sent to', () => {
+  const full = withLoad(BASES.full, 'light'), wall = (id, seed) => [seed, full, 'under', (b) => b.on.stand?.at === id];
+  for (const [seed, base, thrown, there] of [[1, undefined, null, (b) => b.tower], [1, full, null, (b) => b.on.stand?.kind === 'building'], wall('wall3', 13), wall('wall7', 7)]) {
+    const sim = assault({ seed, ...(base && { base }) });
+    for (const e of [...sim.enemies, ...sim.wing]) if (e.friendly && e.grounded) e.stun = Infinity; // (the base's guns would throw it out)
+    let b;
+    if (thrown) { b = first(sim, thrown); alone(sim, b); shell(sim, b); } else b = first(sim, 'drills');
+    fly(sim, 90, () => b.phase === 'drills' && b.face === 1);
+    assert.ok(b.phase === 'drills' && Boolean(b.out) === Boolean(thrown) && there(b), `seed ${seed}: ${b.phase}, ${b.on?.stand?.at}`);
+    const ox = -b.door.dx, oz = -b.door.dz, h = Math.SQRT1_2; // (out from what it drills: from inside that nobody shoots)
+    for (const [x, y, z] of [[0, 1, 0], [ox, 0.4, oz], [(ox + oz) * h, 0.4, (oz - ox) * h], [(ox - oz) * h, 0.4, (oz + ox) * h]]) {
+      const hull = b.ship.dmg.hull, d = new Vector3(x, y, z).normalize();
+      sim.projectiles.spawn({ pos: at(b).clone().addScaledVector(d, 25), vel: d.clone().multiplyScalar(-400), damage: 20, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: 1, radius: 0.4 });
+      fly(sim, 0.2);
+      assert.ok(hull - b.ship.dmg.hull >= 19, `${b.on.stand.at}, from (${[x, y, z].map((v) => v.toFixed(1))}): ${hull - b.ship.dmg.hull}`);
+    }
   }
 });
 
