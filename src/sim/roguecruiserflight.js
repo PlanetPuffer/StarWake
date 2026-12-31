@@ -228,6 +228,9 @@ function lay(s, target) {
 /** Where the beams of a charge under way meet, into `out`: on its line, that far ahead of it, wherever it has borne off to. */
 export const meeting = (s, out) => out.copy(s.from).addScaledVector(s.line, Math.max(0, _g.subVectors(s.pos, s.from).dot(s.line)) + FLIGHT.meets);
 
+/** How long till the beams of a charge under way burn, if it launches as soon as it can. */
+export const lightsIn = (s) => (s.state === 'run' ? -s.since : Math.max(0, FLIGHT.shuts + FLIGHT.beat - s.since)) + FLIGHT.lights;
+
 /** From so near its target it goes off side on, no farther round from them than so (radians): turned tail to them, its stern would swing at them. */
 const TAIL = { within: 330, off: 1.65 };
 /** Its way `own` (of length one) bent, if it goes nearer than `need` by what lies `rel` off, till it goes by: whether it was. */

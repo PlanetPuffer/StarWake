@@ -35,7 +35,7 @@ function fight({ sector = 11, seed = 5, wing = 0, left = 1, off = [], s = 60, ex
     c.dmg.hull = left * c.dmg.hullMax;
     sim.step(DT, controls(sim, typeof extra === 'function' ? extra(sim) : extra));
     const evs = sim.drainEvents();
-    if (!open && c.fly.state === 'glide') { open = t; for (const name of off) knock(sim, c, name); }
+    if (!open && c.fly.state === 'glide') { open = t; for (const name of off) { c.dmg.hull = c.dmg.hullMax; knock(sim, c, name); } }
     for (const e of evs) if (e.type === 'sheath' || e.type === 'lampBurn') seen.push({ ...e, t });
     each({ sim, c, evs, t });
   }
@@ -110,7 +110,7 @@ function mouth(c, at, i, j) {
 }
 
 test('no line, lightning, lamp, thorn, blob or rocket passes through any solid of it, felt for point by point, with each fin off and in every stage', () => {
-  const seen = { line: 0, bolt: 0, lamp: 0, rowthorn: 0, rogueacid: 0, slug: 0, laneshell: 0, rocket: 0 }, off = [[], ['fin 1'], ['fin 2'], ['fin 3'], ['prow'], ['gun 1', 'gun 5'], ['gun 3', 'gun 6']];
+  const seen = { line: 0, bolt: 0, thread: 0, lamp: 0, rowthorn: 0, rogueacid: 0, slug: 0, laneshell: 0, rocket: 0 }, off = [[], ['fin 1'], ['fin 2'], ['fin 3'], ['prow'], ['gun 1', 'gun 5'], ['gun 3', 'gun 6']];
   /** From `from` to `to` in the world, `half` as wide, out of its part `own`. */
   const passes = (c, what, from, to, half, own) => {
     const a = toLocal(c, from, V()), b = toLocal(c, to, V()), far = a.distanceTo(b), at = V();
@@ -122,9 +122,11 @@ test('no line, lightning, lamp, thorn, blob or rocket passes through any solid o
   };
   off.forEach((gone, k) => {
     const own = new Map(); // which gun each shot came from: the one whose mouth it is first seen by
-    fight({ seed: 21 + k, wing: k % 2 ? 3 : 0, left: [1, 0.6, 0.3][k % 3], off: gone, s: 45, extra: k % 2 ? TURNS : {}, each({ sim, c, evs }) {
+    fight({ seed: 21 + k, wing: k % 2 ? 3 : 0, left: [1, 0.6, 0.3][k % 3], off: gone, s: k % 3 === 2 ? 150 : 45, extra: k % 2 ? TURNS : {}, each({ sim, c, evs, t }) {
       if (!c.alive) return;
-      for (const l of sim.lines) if (l.ship.mount?.host === c) passes(c, l.spec.storm ? 'bolt' : 'line', l.from, l.to, l.spec.width / 2, l.ship.of);
+      const lies = (l) => l.spec.storm && l.spec.hold > BOLT.hold;
+      for (const l of sim.lines) if (l.ship.mount?.host === c && (t < 60 || lies(l))) passes(c, lies(l) ? 'thread' : l.spec.storm ? 'bolt' : 'line', l.from, l.to, l.spec.width / 2, l.ship.of);
+      if (t >= 60) return; // (on for a charge with the lightning, whose thread comes no sooner)
       for (const e of evs) if (e.type === 'lampBurn') passes(c, 'lamp', e.from, e.to, 0.5, GUNS[mouth(c, e.from, 0, 2)].name);
       sim.ordnance.forEachActive((o) => {
         if (o.source !== c.id) return;
@@ -155,9 +157,9 @@ test('the nose lets its lightning out between its parted prongs, no wider than t
   assert.ok(!noseClear(V(0, 0, -300), { act: 0.6, gone: [] }) && !noseClear(V(0, 0, -300), { act: 1, gone: ['prow'] }));
 });
 
-test('with most of its hull it does one thing at a time, with five seconds between; then oftener and in twos; last only in twos', () => {
+test('with most of its hull it does one thing at a time, with five seconds between; then oftener and in twos; last only together', () => {
   for (const [left, stage] of [[1, 0], [0.6, 1], [0.3, 2]]) {
-    const all = rounds({ seed: 7, left, s: 120 }), twos = all.filter((r) => r.of.length === 2).length;
+    const all = rounds({ seed: 7, left, s: 120 }), twos = all.filter((r) => r.of.length >= 2).length;
     assert.ok(all.length >= 8, `${all.length} attacks`);
     if (stage === 0) assert.equal(twos, 0);
     if (stage === 1) assert.ok(twos >= all.length * 0.3 && twos <= all.length * 0.6, `${twos} of ${all.length}`);
@@ -170,19 +172,19 @@ test('with most of its hull it does one thing at a time, with five seconds betwe
   }
 });
 
-for (const [who, extra, wing] of [['you turn hard with a wing', TURNS, 3], ['you turn hard alone', TURNS, 0], ['you fly straight with a wing', {}, 3]]) test(`under two fifths of its hull it strikes only with two together, both of nearly every two, and is never long idle: ${who}`, () => {
+for (const [who, extra, wing] of [['you turn hard with a wing', TURNS, 3], ['you turn hard alone', TURNS, 0], ['you fly straight with a wing', {}, 3]]) test(`under two fifths of its hull it strikes only with two or three together, all of nearly every such, and is never long idle: ${who}`, () => {
   const by = {};
   let idle = 0, longest = 0;
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) for (const r of rounds({ seed, left: 0.3, s: 80, extra, wing, each({ sim, c }) {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) for (const r of rounds({ seed, left: 0.3, s: 160, extra, wing, each({ sim, c }) {
     mends(sim);
     const near = [sim.player, ...sim.wing].some((w) => w.alive && w.flight.position.distanceTo(c.flight.position) < ROW.reach);
     idle = c.fly.state === 'glide' && !c.arms.now.length && near ? idle + DT : 0;
     longest = Math.max(longest, idle);
   } })) {
     const at = Object.values(r.struck), two = (by[r.of.join(' ')] ??= { all: 0, both: 0 });
-    assert.equal(r.of.length, 2);
+    assert.ok(COMBOS.some((o) => o.parts.join() === r.of.join()), `${r.of}`);
     two.all++;
-    if (at.length === 2) two.both++;
+    if (at.length === r.of.length) two.both++;
     if (at.length === 2) assert.ok(Math.abs(at[0] - at[1]) < 0.35, `${r.of}: ${at}`); // (a blob whose way is not clear waits for the next)
   }
   assert.deepEqual(Object.keys(by).sort(), COMBOS.map((o) => o.parts.join(' ')).sort());
@@ -847,7 +849,8 @@ test('whoever is at cruising speed and starts to turn within three tenths of a s
         if (l && l.phase !== 'follow' && was === 'follow') laid = t;
         was = l?.phase ?? null;
         for (const e of evs) {
-          if (e.what === 'strikes' && e.attack === 'lightning') { got.n++; got.holds.add((t - laid).toFixed(1)); }
+          if (e.what === 'strikes' && e.attack === 'lightning' && c.arms.last !== 'charge lightning') { got.n++; // (with a charge its thread lies longer)
+            got.holds.add((t - laid).toFixed(1)); }
           if (e.what === 'shocks' && e.who === sim.player.id) got.hits++;
         }
         mends(sim);
@@ -941,4 +944,95 @@ test('a charge is at one of your wing when it flies round that one, and hurts th
   const one = charges({ seed: 1, off: [...ALL, 'peak 1'] });
   assert.ok(one.length >= 2 && one.every((k) => k.beams <= 1) && one.some((k) => k.beams === 1), JSON.stringify(one.map((k) => k.beams)));
   assert.equal(charges({ seed: 1, off: [...ALL, 'peak 1', 'peak 2'] }).length, 0);
+});
+
+/** Its charges with the lightning one by one, in the last stage: `laid` when the thread is, `ran` and `lit` when the lightning and the beams do, whether you were `hit` by either, and how far `aside` of where you would have been the thread lies, the way you drifted. */
+function threads(o) {
+  const all = [];
+  let now = null;
+  fight({ left: 0.3, off: ['gun 1', 'gun 3', ...STEEL], hurt: true, s: 160, ...o, each({ sim, c, evs, t }) {
+    const p = sim.player, l = sim.lines.find((k) => k.spec.storm), { arms } = c;
+    if (arms.now.length && !now && arms.last === 'charge lightning') now = { begins: t, laid: null, ran: null, lit: null, hit: false, aside: null, dir: null };
+    if (now) {
+      if (l && l.phase !== 'follow' && now.laid === null) {
+        const way = p.flight.position.clone().sub(c.flight.position).normalize(), drift = p.flight.velocity.clone().projectOnPlane(way);
+        const will = p.flight.position.clone().addScaledVector(p.flight.velocity, l.t).sub(l.from), off = l.dir.clone().multiplyScalar(will.dot(l.dir)).sub(will);
+        Object.assign(now, { laid: t, aside: drift.length() > 6 ? off.dot(drift.normalize()) : null, far: off.length(), dir: l.dir.clone() });
+      }
+      if (l && now.laid !== null) assert.ok(l.dir.equals(now.dir) && (t === now.laid || !arms.parts), 'it lies in the world, and the point shuts');
+      for (const e of evs) {
+        if (e.what === 'strikes' && e.attack === 'lightning') now.ran = t;
+        if (e.what === 'strikes' && e.attack === 'charge') now.lit = t;
+        if (e.what === 'shocks' && e.who === p.id) now.hit = true;
+      }
+      if (sim.lines.some((k) => k.phase === 'burn' && k.ship.mount?.host === c && k.struck.has(p.id))) now.hit = true;
+      o.each?.({ sim, c, evs, t, now });
+      if (!arms.now.length) { all.push(now); now = null; }
+    }
+    mends(sim);
+  } });
+  return all;
+}
+test('the charge and the lightning together: the thread is laid before it launches, forty to the side you drift to, and runs as the beams light; one break to the other side answers both', () => {
+  assert.ok(COMBOS.some((k) => k.parts.join() === 'charge,lightning'));
+  const other = (sim) => sim.player.flight.velocity.clone().projectOnPlane(sim.player.flight.position.clone().sub(sim.cruisers[0].flight.position).normalize()).negate().normalize(), run = (extra) => [1, 2, 3, 4, 5, 6].flatMap((seed) => threads({ seed, extra: extra() }));
+  const stay = run(() => ({ throttle: 1 })), aside = run(() => breaks(other)), both = [...stay, ...aside].filter((k) => k.ran !== null && k.lit !== null), hit = (all) => all.filter((k) => k.hit).length;
+  const says = `${hit(stay)} of ${stay.length} straight, ${hit(aside)} of ${aside.length} to the other side, ${both.length} both, ${both.map((k) => [k.ran - k.laid, k.ran - k.lit, k.aside].map((n) => n?.toFixed(2)).join('/')).join(' ')}`;
+  assert.ok(stay.length >= 8 && hit(stay) >= 0.6 * stay.length, says);
+  assert.ok(aside.length >= 8 && hit(aside) <= 0.2 * aside.length, says);
+  assert.ok(both.length >= 0.85 * (stay.length + aside.length), says);
+  for (const k of both) assert.ok(Math.abs(k.ran - k.lit) <= 2 * DT && k.ran - k.laid >= attacks({}).charge.tell - 2 * DT, says);
+  const lie = both.filter((k) => k.aside !== null).map((k) => k.aside);
+  assert.ok(lie.length > 5 && lie.every((w) => w > 28 && w < 41), says); // (forty across the way from the ship to you: less, seen square to a thread that leans)
+});
+test('of a charge and the lightning, each goes on without the other: whoever stays on the thread is hit by it, its point shot off as it lies it still charges, and its peaks shot off it still strikes', () => {
+  const run = (what) => [1, 2, 3].flatMap((seed) => { let done = null; return threads({ seed, extra: { throttle: 1 }, each({ sim, c, now }) {
+    const l = sim.lines.find((k) => k.spec.storm);
+    if (now.laid === null || now === done) return;
+    if (what === 'stays') { if (l) sim.player.flight.position.copy(l.from).addScaledVector(l.dir, 200); return; }
+    done = now;
+    for (const p of c.parts) if (p.alive && (what === 'prow' ? p.of === 'prow' : p.of.startsWith('peak'))) { p.dmg.hull = 0; p.alive = false; c.gone.add(p.of); }
+  } }).slice(0, 1); });
+  const stays = run('stays'), point = run('prow'), peaks = run('peak');
+  assert.ok(stays.length && stays.every((k) => k.ran !== null && k.hit), JSON.stringify(stays));
+  assert.ok(point.length && point.every((k) => k.ran === null) && point.some((k) => k.lit !== null), JSON.stringify(point));
+  assert.ok(peaks.length && peaks.every((k) => k.lit === null && k.ran !== null), JSON.stringify(peaks));
+});
+
+const GREEN = ['gun 5', 'gun 6'], LAMP = ['gun 1', 'gun 3'];
+/** What it does in the last stage of sector `sector`, `off` shot off it: how often each, the longest it glides idle with you in reach, and its shortest rest. */
+function lastly(sector, off, seeds = [1, 2]) {
+  const got = { by: {}, idle: 0, rest: Infinity };
+  let idle = 0;
+  for (const seed of seeds) {
+    let was = null;
+    for (const r of rounds({ seed, sector, off, left: 0.3, s: 160, extra: { throttle: 1 }, each({ sim, c }) {
+      mends(sim);
+      idle = c.fly.state === 'glide' && !c.arms.now.length && sim.player.flight.position.distanceTo(c.flight.position) < ROW.reach ? idle + DT : 0;
+      got.idle = Math.max(got.idle, idle);
+    } })) {
+      const key = r.of.join(' ');
+      got.by[key] = (got.by[key] ?? 0) + 1;
+      if (was !== null) got.rest = Math.min(got.rest, r.begins - was);
+      was = r.ends;
+    }
+  }
+  return got;
+}
+for (const sector of [7, 9, 11]) test(`under two fifths of its hull it does nothing alone in sector ${sector} while it has two left to go together, whatever is shot off it, and a charge only with the lightning`, () => {
+  for (const off of [[], STEEL, ['prow'], ['prow', ...STEEL], [...LAMP, ...STEEL, 'gun 5'], [...LAMP, ...STEEL, ...GREEN]]) {
+    const { by, idle, rest } = lastly(sector, off), says = `${off}: ${JSON.stringify(by)}, idle ${idle}, rests ${rest}`;
+    assert.ok(Object.keys(by).length && Object.keys(by).every((k) => k.includes(' ')), says);
+    assert.ok(rest >= FLOOR - 0.02, says);
+    if (off.includes('prow')) assert.ok(!Object.keys(by).some((k) => k.includes('charge')), says);
+    else assert.ok(by['charge lightning'] >= 1, says);
+    if (off.length < 5) assert.ok(idle < 6.2, says); // (with its point alone it has the charge alone to go with it, once a glide)
+  }
+});
+test('with none left to go together it does in the last stage whatever it still has, one at a time, two and a half seconds between, the charge too', () => {
+  for (const [off, does] of [[['prow', ...STEEL, ...GREEN], ['charge', 'lamps']], [['prow', ...STEEL, ...LAMP, 'gun 5'], ['charge', 'spit', 'thorns']], [ALL, ['charge']], [[...ALL, 'peak 1', 'peak 2'], []], [[...STEEL, ...LAMP, ...GREEN, 'peak 1', 'peak 2'], ['lightning']]]) {
+    const { by, idle, rest } = lastly(11, off), says = `${off}: ${JSON.stringify(by)}, idle ${idle}, rests ${rest}`;
+    assert.deepEqual(Object.keys(by).sort(), does, says);
+    if (does.length > 1) assert.ok(idle < 6.2 && rest >= FLOOR - 0.02 && rest < FLOOR + 0.1, says);
+  }
 });
