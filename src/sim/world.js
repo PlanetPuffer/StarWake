@@ -304,7 +304,7 @@ export const EVENT_TYPES = [
   'cruiserIn', 'lampTurns', 'crescentIn', 'crescentLeaves', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
   'starwakeNext', 'starwakeOver', 'starwakeAboard', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeJump', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'digger', // the Bloom's (digger.js), by `what`: it 'rolls', 'tips', 'cuts', is 'under', the ground 'breaks' over it, it 'rises', 'drills', is thrown 'out', 'stands' there, 'dies'
-  'skyguard', // the Bloom's (skyguard.js), by `what`: it 'goes', 'plants', 'stands', 'lifts', is 'stunned', 'dies'
+  'skyguard', // the Bloom's (skyguard.js), by `what`: it 'goes', 'plants', 'stands', 'lights' (its gun: 0.8 s before it fires), 'lifts', is 'stunned', 'dies'
   'bulwarkFlares', 'bulwarkMissile', 'bulwarkHit', 'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
@@ -2777,7 +2777,7 @@ export function createSim({
         if (!leadTarget(from, mark.flight.position, mark.flight.velocity, shot, out)) out.copy(mark.flight.position);
         return out.sub(from).normalize();
       },
-      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, 1.2, 'explosive'), // (heard as a shell)
+      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, st.wide ?? 1.2, 'explosive'), // (heard as a shell; `st.wide`: how thick it is)
       /** …`look`: how it is drawn (render/effects.js LOOKS), if not as any enemy's bolt. */
       light: (ship, from, dir, st, look) => bolt(ship, from, spread(dir, st), st, BOLT_RADIUS, voiceOf(ship), look),
       flak(ship, from, dir, st) {

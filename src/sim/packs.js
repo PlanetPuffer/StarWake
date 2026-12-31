@@ -60,7 +60,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   const ways = createWays({ garage, solid, half: BELL.half, wall: WALL_HALF + BELL.half, free: (pack, x, z) => free(pack, x, z), whole });
   const bulwarks = createBulwarks({ sim, emit, darts }, { ground, lane: along, laidOf, haltsAt, whole });
   const diggers = createDiggers({ sim, emit, hits: darts?.hits }, { ground, list, wrecks, lane: along, whole, ways, rng: rng.fork('diggers') });
-  const skyguards = createSkyguards({ sim, emit, clear }, { ground, packs, list, solid, lane: along, laidOf, whole });
+  const skyguards = createSkyguards({ sim, emit, clear, arms }, { ground, packs, list, solid, lane: along, laidOf, whole });
   /** The bulwark that goes ahead of `pack`, while it does. */
   const leadOf = (pack) => pack.bells.find((b) => b.bulwark && b.ship.alive && !b.off) ?? null;
 
