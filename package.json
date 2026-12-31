@@ -11,6 +11,7 @@
     "test:quick": "node scripts/test-queue.mjs --quick",
     "remote": "node scripts/remote.mjs",
     "bands": "node scripts/bands.mjs",
+    "basetable": "node scripts/base-table.mjs",
     "serve": "node serve.mjs",
     "bench": "node bench/step.mjs",
     "shot": "node scripts/shot.mjs",

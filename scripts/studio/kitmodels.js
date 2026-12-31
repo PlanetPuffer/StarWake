@@ -20,6 +20,7 @@ import { DROPSHIPS, UNIT } from '../../src/gen/shipkit/dropships.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
+import { PAINTS as SHEATH_PAINTS, PALETTE as SHEATH_PALETTE, TRAVEL as SHEATH_TRAVEL, rogueCruiser } from '../../src/gen/shipkit/roguecruiser.js';
 import { PAINTS as GATE_PAINTS, drawGateRing } from '../../src/gen/shipkit/gatering.js';
 import { DRAW_MARKER, MARKER_PAINTS } from '../../src/gen/shipkit/marker.js';
 import { DRAW_RIVAL_SAT } from '../../src/gen/shipkit/theirsatellites.js';
@@ -237,6 +238,7 @@ const ALL = [
   ...Object.entries(SHORE_KINDS).map(([name, { draw, unit, paints }]) => ({ name: `shore ${name}`, draw, unit, paints: { ...paints, accent: 0xc3cacf, fibre: 0xc3cacf } })),
   ...Object.entries(LITTER).map(([name, { draw, unit, paints }]) => ({ name: `litter ${name}`, draw, unit, paints: { ...paints, accent: 0xc3cacf } })),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
+  { name: 'rogue cruiser', draw: rogueCruiser, unit: 3, palette: SHEATH_PALETTE, paints: SHEATH_PAINTS, travel: SHEATH_TRAVEL, base: { parted: 0, lean: 0 } },
   ...Object.entries({ ...DRAW_RIVAL_SAT, ...DRAW_BLOOM_SAT }).map(([id, draw]) => ({ name: `rivalsat ${id}`, draw, show: { kind: 'cruiser', id }, travel: RIVAL_SAT_TRAVEL, base: Object.fromEntries(Object.keys(RIVAL_SAT_TRAVEL).map((d) => [d, 0])) })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),
