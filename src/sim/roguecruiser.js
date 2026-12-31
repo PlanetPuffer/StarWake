@@ -35,17 +35,19 @@ const OUT = 0.5;    // a gun can be hit from this far run out: till then it lies
 const SLOWS = 0.6;  // broken, it turns on, less and less (a second)
 const WAYS = [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1]; // how far round from straight behind you it may come instead
 
-const boxOf = (p, k = 1) => ({ type: 'box', center: p.mid.map((v) => v * UNIT), half: p.half.map((v) => v * UNIT * k), turn: new Quaternion() });
+const boxOf = (p, k = 1, half = p.half) => ({ type: 'box', center: p.mid.map((v) => v * UNIT), half: half.map((v) => v * UNIT * k), turn: new Quaternion() });
+/** The boxes of its hull: one a part, more for one that is round; and whose each one is. */
+const BOXES = PARTS.flatMap((p) => (p.round ?? [p.half]).map(([x, y]) => ({ p, half: [x, y, p.half[2]] })));
 /** It as the other cruisers' plans have themselves: its solids shut. */
-export const SHEATH = Object.freeze({ design: 'sheath', side: 'rogue', length: LENGTH, breaks: BREAKS, solids: Object.freeze(PARTS.map((p) => boxOf(p, p.off ? WITHIN : 1))) });
+export const SHEATH = Object.freeze({ design: 'sheath', side: 'rogue', length: LENGTH, breaks: BREAKS, solids: Object.freeze(BOXES.map(({ p, half }) => boxOf(p, p.off ? WITHIN : 1, half))) });
 
 const _pos = new Vector3(), _turn = new Quaternion(), _at = new Vector3(), _a = new Vector3(), _was = new Vector3(), _wasTurn = new Quaternion(), _q = new Quaternion(), _m = new Matrix4();
 const _near = [], SKIN = PART.skin, Y = new Vector3(0, 1, 0);
 
 /** Its `hull` (hullOf SHEATH) as she stands open by `act`, her fins leaning by `lean`; the box of a part that is `gone` (by name) lies away inside her. */
 export function standHull(hull, act, lean, gone) {
-  for (let i = 0; i < PARTS.length; i++) {
-    const p = PARTS[i], s = hull.solids[i], off = gone.has(p.name);
+  for (let i = 0; i < BOXES.length; i++) {
+    const { p } = BOXES[i], s = hull.solids[i], off = gone.has(p.name);
     if (off) { _pos.set(0, 0, 0); _turn.identity(); s.half.setScalar(1); s.extent = 2; } else standing(p, act, lean, _pos, _turn);
     s.center.copy(_pos).multiplyScalar(UNIT);
     s.turn.copy(_turn);

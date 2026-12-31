@@ -159,6 +159,7 @@ export const peakClear = (i, target, state = WHOLE) => !(state.gone ?? WHOLE.gon
 /**
  * What of her can be shot off, and what is only hit: each part's `share` of her hull; `takes`, how much of a hit there tells; and the box it
  * fills (`half` its half lengths, `mid` its middle) in its own frame, which `standing` stands. `off`: it comes away, leaving a stump.
+ * `round`: how wide and high the boxes are that fill one with no corners, as the skin is: the peaks lie on its shoulders.
  */
 export const PARTS = freeze([
   ...FINS.map((f) => ({ name: f.name, kind: 'fin', off: true, share: 0.07, takes: 1, half: [f.wide * 0.9, f.thick, f.long / 2], mid: [0, 0, f.long / 2] })),
@@ -167,7 +168,7 @@ export const PARTS = freeze([
   ...PEAKS.map((p) => ({ name: p.name, kind: 'peak', off: true, share: 0.025, takes: 1, half: [2.5, 1.7, 15.9], mid: [Math.sign(p.at[0]) * 6.6, 7.1, -25.4] })),
   ...ENGINES.map((e) => ({ name: e.name, kind: 'engine', off: true, share: 0.09, takes: 1.5, half: [e.r, e.r, (e.z[1] - e.z[0]) / 2], mid: [...e.at, (e.z[0] + e.z[1]) / 2] })),
   { name: 'neck', kind: 'neck', off: false, share: 0, takes: 1.5, half: [3.6, 4.6, 34], mid: [0, 0, 0] },
-  { name: 'skin', kind: 'skin', off: false, share: 0, takes: 0.6, half: [8.6, 8.2, 18], mid: [0, 0, -21] },
+  { name: 'skin', kind: 'skin', off: false, share: 0, takes: 0.6, half: [8.6, 8.2, 18], round: [[8.6, 3.1], [6.1, 5.8], [3.3, 8.2]], mid: [0, 0, -21] },
 ]);
 export const PART = Object.freeze(Object.fromEntries(PARTS.map((p) => [p.name, p])));
 const _f = frame(), Z = new Vector3(0, 0, 1);
