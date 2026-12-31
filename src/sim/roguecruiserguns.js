@@ -35,7 +35,7 @@ const SHIFTS = Object.freeze({ alone: [1, -1, 0], two: [0, 1, -1] });
  * One of them's two great rockets: both muzzles glow for `light` s, then one leaves each, out to either side by `wide` of its way for `out`, and comes in after its
  * mark, `turn` radians a second at most; `skin`: what it takes to shoot one down. `life` s at `speed` is `reach`.
  */
-export const ROCKETS = Object.freeze({ light: 0.7, speed: 92, turn: 0.6, damage: 25, skin: 20, life: 7, reach: 640, out: 90, wide: 0.4 });
+export const ROCKETS = Object.freeze({ light: 0.7, speed: 92, turn: 0.6, damage: 24, skin: 20, life: 7, reach: 640, out: 90, wide: 0.4 });
 /** Which way they part: as nearly flat to the ship as leaves them both clear of it, radians about their way. */
 const TILTS = Object.freeze([0, 1, -1, 2, -2, 3].map((k) => (k * Math.PI) / 6));
 /** The charge's two beams, from its peaks to where they meet ahead of it on its line: seen from its launch, burning from `hold` s on till its run is over or they are no longer clear of it; whoever is in either is hurt `again` so often. It charges one run in `every`. */

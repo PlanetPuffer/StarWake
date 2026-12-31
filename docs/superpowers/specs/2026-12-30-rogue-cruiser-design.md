@@ -35,7 +35,7 @@ Two states. You can tell them apart from far off.
 
 | | Open, it glides | Shut, it runs |
 |---|---|---|
-| Speed | slides at 38 to 66 | 150, your boost; 122 badly hurt |
+| Speed | slides at 38 to 66 | 150, your boost; 122 once under 40% of its hull; as it leaves, 150 down to 90 |
 | Where | about 430 from you; when it shuts is below | straight ahead, going by you: laid to pass with its middle 200 wide of yours, 400 with a fin gone (it is 57 to its side) |
 | Turning | nose 0.45 a second (rad), on you | 0.2 a second: hardly; up to 0.62 to give way, 0.95 in a charge |
 | Pushed by | one fin's jet 32 a second squared; engines at most 12, 45 with a fin gone | engines 95 a second squared |
@@ -66,7 +66,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | 2 | Compact: a lamp on your missiles | a thin line to the missile, 0.4 s | burns that one | send two: it burns one every 3 s, both lamps together, and a lamp on a missile is not on you | none |
 | 3 | Hegemony: the great shot | an amber lane from the muzzle follows 1.9 s, stays laid 0.9 s | one shell the length of the lane | leave the lane | 45 |
 | 4 | Hegemony: the volley | four lanes laid at once, still from the first, 1.5 s | a shell down each, 0.17 s apart | fly between them: you are never in one as they light | 22 a shell |
-| 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 25 each |
+| 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 24 each |
 | 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | a small turn out of the row's plane | 8 a thorn |
 | 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | keep moving across it | 1 a blob, 20 a second |
 | 8 | Bloom: the charge | two peaks light as the skin shuts, 2.35 s | two beams meet 360 ahead of it; it comes behind them | break aside once; it hardly turns | 12 each 0.7 s in the beams |
@@ -84,6 +84,8 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | All to 70% | one attack at a time | 5 s |
 | 70 to 40% | oftener, and every second time two together, from the list below | about 3 s |
 | Under 40% | **only combined attacks**, never one alone | 2.5 to 3 s |
+
+Measured in real fights, from an attack's end to the next warning: about 7 s in the first stage, then about 6, as some of the time it has nothing it may begin. It begins 5 to 6 attacks a minute in the first stage and 6 to 7 after, so start to start is about 10 s, then about 9, an attack itself taking some 3 to 4 s of it.
 
 - The spit (7) is one of its attacks in turn, like the others. Nothing runs under its rests.
 - **The last stage with nothing left to combine** uses whatever it has left, one at a time, every 2.5 s.
@@ -185,7 +187,7 @@ Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same 
 
 | | Weak | Average | Good |
 |---|---|---|---|
-| Sector 7 to 12, its raid wave won, no wing | 45 to 65 in the hundred | 80 to 95 | 95 and over |
+| Sectors won with it in them | about what a navy's cruiser costs | | |
 | It is broken before it leaves | 15 to 30 | 40 to 60 | 70 to 85 |
 | Seconds from its coming to its end | | 50 to 90 | |
 
@@ -207,7 +209,7 @@ Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same 
 2. **Its flying in the sim,** behind a debug key. Built: section 15.
 3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
 4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Built: section 17.
-5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes is built (section 18); its strength and the bands are not. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
+5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes and its strength are built (section 18); the band tests of section 10 are not. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
 6. **Leaving and coming back,** by the rules of section 8. Built so far: it leaves at 15%, but measures its 2,600 from you and yours only.
 7. **Its page, its last sounds, its film.**
 
@@ -286,3 +288,41 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 - **The sector is not clear** while it is alive and has not got away.
 - **Pay:** 600 in its parts (50 a fin, 40 a gun or an engine, 30 a peak or a point of its prow). Its hull gone, the parts still on it pay as if shot off; gone away, only what was shot off pays. Bounty 240, once. A part may drop a pickup as a navy cruiser's does, and has no bounty.
 - **Not built:** leaving and coming back beyond section 12 item 6, its page, its last sounds, its film.
+
+**Its strength, measured** (`tests/tools/roguecruiserfight.mjs`, 48 seeds a row, the hand dodging; "met" of the 48; destroyed is of those met; won is the sector, with a cruiser and with none). The last nine rows are a navy's cruiser in the same tool.
+
+| Sector | Way | Hand | Met | Destroyed | Won with | Won without |
+|---|---|---|---|---|---|---|
+| 7 | raid | weak | 44 | 30% | 0% | 6% |
+| 7 | raid | average | 48 | 54% | 56% | 52% |
+| 7 | raid | strong | 48 | 69% | 88% | 94% |
+| 7 | edge | weak | 40 | 25% | 6% | 8% |
+| 7 | edge | average | 43 | 44% | 42% | 58% |
+| 7 | edge | strong | 48 | 83% | 83% | 92% |
+| 9 | raid | weak | 47 | 19% | 2% | 0% |
+| 9 | raid | average | 48 | 42% | 48% | 46% |
+| 9 | raid | strong | 48 | 73% | 73% | 92% |
+| 9 | edge | weak | 35 | 20% | 4% | 4% |
+| 9 | edge | average | 46 | 39% | 48% | 33% |
+| 9 | edge | strong | 46 | 83% | 75% | 94% |
+| 12 | raid | weak | 43 | 7% | 0% | 0% |
+| 12 | raid | average | 48 | 44% | 31% | 33% |
+| 12 | raid | strong | 48 | 77% | 63% | 81% |
+| 12 | edge | weak | 34 | 15% | 2% | 0% |
+| 12 | edge | average | 41 | 44% | 35% | 31% |
+| 12 | edge | strong | 48 | 67% | 79% | 92% |
+| 7 | a navy's, raid | weak | 16 | 0% | 0% | 6% |
+| 7 | a navy's, raid | average | 35 | 37% | 25% | 60% |
+| 7 | a navy's, raid | strong | 45 | 82% | 75% | 90% |
+| 9 | a navy's, raid | weak | 13 | 0% | 0% | 4% |
+| 9 | a navy's, raid | average | 32 | 25% | 13% | 46% |
+| 9 | a navy's, raid | strong | 45 | 84% | 77% | 94% |
+| 12 | a navy's, raid | weak | 16 | 0% | 0% | 4% |
+| 12 | a navy's, raid | average | 26 | 15% | 8% | 46% |
+| 12 | a navy's, raid | strong | 46 | 83% | 79% | 96% |
+
+- **Strong hands** win 6 to 19 points fewer sectors with it (with a navy's: 15 to 17).
+- **Weak and average hands** die less often with it than without, as part of the enemy turns to it (average at 7 by the edge is the exception: 25% against 21%). It is far milder on them than a navy's.
+- **A weak hand at 12, by the raid,** destroys it 7% of the time. 15 was wanted; 7 is accepted.
+- **Fights that end neither way at 600 s** happen without it too (weak hands: 19 to 31%) and are more with it (29 to 48%).
+- **Its harm a minute** is higher in its second stage than its first for every hand. Its third, some 10 s a fight, does not always add to that: a strong hand takes less there than in the second in four of the six kinds of fight.
