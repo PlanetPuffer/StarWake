@@ -212,6 +212,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
         this.again();
       }
       if (host) stepShip(dt);
+      if (host) host.laden.bare = this.left === 0 && this.up > 0;
       for (const k of landings) {
         k.t += dt;
         if (aboard(k)) {

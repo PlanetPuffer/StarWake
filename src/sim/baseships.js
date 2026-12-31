@@ -100,8 +100,12 @@ const CLEARS = 4;               // s after one is down on the strip for its run 
 /** What it makes for home by, as an ally does for a capital's bay (wing.js dockControls): a home that stands still. */
 export const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) });
 
-/** In space, how many times as far off as it is each of these counts for one that goes for it first (`firstFor`, 'cruiser' or 'dropship'): a part of their cruiser, the gun it fires on the base, a dropship on its way. */
-export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3 });
+/**
+ * In space, how many times as far off as it is each of these counts for one that goes for it first (`firstFor`, 'cruiser' or 'dropship'): a part of their cruiser, the gun it fires on the base, a dropship on its way. `bare` counts for every one that guards: a
+ * part of the great ship that has let its last pod go while others are still on their way (crescent.js `laden`). It has no gun for the base, and those pods are all that can still fell the tower. Without it 7.5 of the 10.6 up went for the empty ship, out on its ring
+ * for the rest of the fight, and the base alone lost every siege (see the cruisers' spec, Build 6).
+ */
+export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3, bare: 4 });
 /**
  * Who goes with you and who guards the base: the first two in the line of those that fly (fewer with under four up: withYouOf) are `withYou`, on either side of you, and go for a foe only within `reach` of you; the rest guard: they go for one only within
  * `r` of the place they guard (`guards`: `{ at, r }`), wherever you are. One in three of those (`firstFor` 'dropship') never leaves it; the others ('cruiser') go out to a cruiser that fires on the base too. Any roster of the base's ships may ask for it with
@@ -163,7 +167,11 @@ function offDuty(w, e, sim) {
   if (w.withYou) return p.distanceTo(sim.player.flight.position) > WITH_YOU.reach;
   return Boolean(w.guards) && p.distanceTo(w.guards.at) > w.guards.r && !(w.firstFor === 'cruiser' && ofCruiser(e));
 }
-const pull = (w, e) => (w.firstFor === 'cruiser' && ofCruiser(e) ? (e === errandGun(e.mount.host) ? FIRST_FOR.gun : FIRST_FOR.cruiser) : w.firstFor === 'dropship' && e.landing ? FIRST_FOR.dropship : 1);
+function pull(w, e) {
+  if (e.mount?.host.laden?.bare && !w.withYou) return FIRST_FOR.bare;
+  if (w.firstFor === 'cruiser' && ofCruiser(e)) return e === errandGun(e.mount.host) ? FIRST_FOR.gun : FIRST_FOR.cruiser;
+  return w.firstFor === 'dropship' && e.landing ? FIRST_FOR.dropship : 1;
+}
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it does not count as within `most`. */
 function far(w, e, sim, most = Infinity) {
   if (e.friendly) return Infinity; // (first, though `fair` asks it too: two in three over your base are its own guns)
