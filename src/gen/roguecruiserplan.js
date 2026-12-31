@@ -162,7 +162,7 @@ export const PARTS = freeze([
   ...FINS.map((f) => ({ name: f.name, kind: 'fin', off: true, share: 0.07, takes: 1, half: [f.wide * 0.9, f.thick, f.long / 2], mid: [0, 0, f.long / 2] })),
   ...GUNS.map((g) => ({ name: g.name, kind: g.kind, off: true, share: 0.04, takes: 1, half: [1.4 * g.size, 1.2 * g.size, 4 * g.size], mid: [0, 1.1 * g.size, -1.8 * g.size] })),
   { name: 'prow', kind: 'prow', off: true, share: 0.07, takes: 1, half: [3.2, 4.6, 11], mid: [0, -0.4, -44] },
-  ...PEAKS.map((p) => ({ name: p.name, kind: 'peak', off: true, share: 0.025, takes: 1, half: [1.3, 1.8, 6.2], mid: p.foot.map((v, c) => (v + p.at[c]) / 2) })),
+  ...PEAKS.map((p) => ({ name: p.name, kind: 'peak', off: true, share: 0.025, takes: 1, half: [2, 2.4, 6.2], mid: p.foot.map((v, c) => (v + p.at[c]) / 2) })),
   ...ENGINES.map((e) => ({ name: e.name, kind: 'engine', off: true, share: 0.09, takes: 1.5, half: [e.r, e.r, (e.z[1] - e.z[0]) / 2], mid: [...e.at, (e.z[0] + e.z[1]) / 2] })),
   { name: 'neck', kind: 'neck', off: false, share: 0, takes: 1.5, half: [3.6, 4.6, 34], mid: [0, 0, 0] },
   { name: 'skin', kind: 'skin', off: false, share: 0, takes: 0.6, half: [8.6, 8.2, 18], mid: [0, 0, -21] },
@@ -173,6 +173,16 @@ const _f = frame(), Z = new Vector3(0, 0, 1);
 export function standing(p, act, lean, pos, turn) {
   turn.identity();
   pos.set(...p.mid);
-  if (p.kind === 'fin') { const i = PARTS.indexOf(p), t = folded(act, lean) - TUCK; finFrame(i, act, lean, _f); turn.setFromAxisAngle(_u.set(-FINS[i].out[1], FINS[i].out[0], 0), t); _q.setFromAxisAngle(Z, -FINS[i].a); turn.multiply(_q); pos.copy(_f.hinge).addScaledVector(_f.way, p.mid[2]); } else if (MUZZLE[p.kind]) { const i = PARTS.indexOf(p) - FINS.length; onGun(i, [0, 1.1, 1.8], act, AHEAD, pos); turn.setFromAxisAngle(Z, -GUNS[i].a); } else if (p.kind === 'prow') pos.z += drawnIn(act); else if (p.kind === 'peak' || p.kind === 'skin') pos.z += slid(act);
+  if (p.kind === 'fin') {
+    const i = PARTS.indexOf(p);
+    finFrame(i, act, lean, _f);
+    turn.setFromAxisAngle(_u.set(-FINS[i].out[1], FINS[i].out[0], 0), folded(act, lean) - TUCK).multiply(_q.setFromAxisAngle(Z, -FINS[i].a));
+    pos.copy(_f.hinge).addScaledVector(_f.way, p.mid[2]);
+  } else if (MUZZLE[p.kind]) {
+    const i = PARTS.indexOf(p) - FINS.length;
+    onGun(i, [0, 1.1, 1.8], act, AHEAD, pos);
+    turn.setFromAxisAngle(Z, -GUNS[i].a);
+  } else if (p.kind === 'prow') pos.z += drawnIn(act);
+  else if (p.kind === 'peak' || p.kind === 'skin') pos.z += slid(act);
   return pos;
 }

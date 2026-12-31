@@ -115,11 +115,13 @@ the Pulsar. Offered and not taken: the Foundry, the Claw, the Siege Gun, the Ram
 - As hard as it plays today is fine, harder than other sectors. Nothing may be seen to appear or change as you fly near (this holds everywhere).
 - Littered space, fuller but not messy, no town built of it, no gloom. The Breaking Shore is seen at sunrise.
 
-**The rogue cruiser** (designs in `docs/mockups/rogue-cruiser/` on branches `rogue-cruiser` and `rogue-cruiser-guns`)
+**The rogue cruiser** (H, the sheath: spec `docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md`; its model is built, PR 1 of 7)
 - Like a pirate ship of space, not of the sea, and not one more warship. It comes only when rogues join a fight as the
   third side.
 - Two arrivals: with its gang, or waiting at the edge till both sides are worn. It chases, gets away hurt and comes back
   later with its scars, and carries guns of three navies.
+- "Yes exactly as pictured", refined: jets aligned, no shot across its own nose. Its nose fires the Storm Fort's lightning: harm as it
+  connects, then a bleed. Later stages use the attacks oftener and together; the last stage only combined ones (spec, section 4).
 
 **The Bloom's attack on Cairn**
 - Pods drill in instead of drop ships. In assaults and sieges the Crescent carries them inside its horns; it can be attacked

@@ -1,11 +1,10 @@
-// The rogues' cruiser as a rough model, before any sim of it: how it flies and everything it fires (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md).
+// The rogues' cruiser's finished model, before any sim of it: how it flies and everything it fires (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md).
 // Its flying is docs/mockups/rogue-cruiser/flight.js itself, round your own ship; its shots are drawn here, aimed at where you really are, so a
 // miss is a miss (`missed` throws if the way out you fly does not take you out).
 //
 //   npm run film -- rogue-cruiser <out> [--stills] [--sound] [--mb 12]
 import * as THREE from 'three';
-import { createFlown } from '../../../docs/mockups/rogue-cruiser/flown.js';
-import { GUNS } from '../../../docs/mockups/rogue-cruiser/guns-sheath.js';
+import { GUNS, createFlown } from '../../../docs/mockups/rogue-cruiser/flown.js';
 import { charge, createFlight, kick, leave, lose, stepFlight } from '../../../docs/mockups/rogue-cruiser/flight.js';
 import { burst, put } from '../../../docs/mockups/starwake-boss/fx.js';
 import { createHearing } from '../../../src/audio/hearing.js';
@@ -38,7 +37,7 @@ function step() {
   if (t >= 0) act(t);
   for (const b of sparks) burst(fx, b.at, t - b.t, b.size, b.salt, b.hex ?? 0xff8a3a);
   sparks = sparks.filter((b) => t - b.t < 1);
-  ship.show(s, fx, t);
+  ship.show(s, fx, t, f.position);
   if (s.fins.some((o) => o.fire > 0.3)) once(`jet ${Math.floor(t / 0.5)}`, () => sw.audio.foe('explosive', heard(s.pos)));
   t += DT;
 }
@@ -165,7 +164,7 @@ function jaws() {
   if (s.state !== 'shuts' && s.state !== 'run') return;
   const wind = s.state === 'shuts' ? ease(0, 1.4, s.since) : 1, on = s.state === 'run' ? ease(0, 0.25, s.since) * (1 - ease(3.4, 3.7, s.since)) : 0, point = ship.world(v(0, 0, -120));
   for (const e of [1, -1]) {
-    const p = ship.world(v(e * 4.6, 0, -38.5 + (s.act > 0 ? 36 * s.act : 0)));
+    const p = ship.peak(e > 0 ? 0 : 1);
     put(fx, 'glow', [A(p), 3 + 11 * wind * (0.85 + 0.15 * Math.sin(t * 40)), GREEN, 1.2 * Math.max(wind * 0.8, on)]);
     if (on) put(fx, 'beam', [A(p), A(p.clone().lerp(point, on)), 1.2, GREEN, 1]);
   }

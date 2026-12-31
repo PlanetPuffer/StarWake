@@ -615,6 +615,7 @@ export function* buildView(sim, gfx, base = null) {
         hazards?.update(0, time, camera, gfx.quality);
         smoke?.update(0, time, camera, gfx.quality);
         burners?.update(time);
+        cruisers.update(0, time, gfx.quality, camera.position);
         casters?.sync(gfx.quality);
         world.update(time, camera, gfx.quality, hazards?.dust);
         if (base && sim.baseFight) actors.postGuns(camera.position);

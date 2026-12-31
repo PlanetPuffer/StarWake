@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { ARENA_RADIUS } from '../src/gen/scene.js';
 import { ENGINES, FINS, GUNS, HOLDS, MEETS, PARTS, PEAKS, PROW, UNIT, LENGTH, aimOf, boreOf, clear, drawnIn, finFrame, muzzleAt, peakAt, peakClear, standing } from '../src/gen/roguecruiserplan.js';
 import { rogueCruiser } from '../src/gen/shipkit/roguecruiser.js';
 import { SLOTS, createKit } from '../src/gen/shipkit/kit.js';
@@ -10,7 +11,7 @@ import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) }; // the hull's panel lines are drawn on a canvas
-const { JET, ROGUE_CRUISER, createRogueCruiser } = await import('../src/render/roguecruiser.js');
+const { FAR, JET, ROGUE_CRUISER, createRogueCruiser } = await import('../src/render/roguecruiser.js');
 const { createCruisers } = await import('../src/render/cruiser.js');
 
 const DEG = Math.PI / 180, V = (...p) => new THREE.Vector3(...p);
@@ -138,6 +139,16 @@ test('shut, the peaks\' beams go clear of her point, to where they meet and anyw
   })));
   console.log(`the peaks clear by ${least.map((v) => (v * UNIT).toFixed(1)).join(', ')}`);
   assert.ok(Math.min(...least) > 0, `${least}`);
+  // Parted, the prongs stand in the way of some: there it says no.
+  const prongs = balled(stood({ act: 0, parted: 1 }).filter((t) => t.part.startsWith('prong')));
+  let no = 0, crossed = 0;
+  for (const target of [V(0, 0, -MEETS), ...targets(0, HOLDS)]) PEAKS.forEach((p, i) => {
+    const says = peakClear(i, target, { parted: 1, gone: [] });
+    if (!says) no++;
+    if (room(peakAt(i, 0), target, prongs) < p.r) { crossed++; assert.ok(!says, `${p.name} would burn a prong at ${target.toArray().map(Math.round)}`); }
+  });
+  console.log(`parted, the peaks' beams would cross a prong at ${crossed} of the grid, and are refused at ${no}`);
+  assert.ok(crossed > 0 && no >= crossed);
 });
 test('a gun whose line would cross her says so, wherever it is asked to fire', () => {
   let no = 0, crossed = 0;
@@ -146,7 +157,7 @@ test('a gun whose line would cross her says so, wherever it is asked to fire', (
     GUNS.forEach((g, i) => {
       const says = clear(i, target), shots = g.kind === 'hegemony' ? [0, 1] : [0], swing = Math.hypot(guns[i].yaw, guns[i].pitch);
       if (swing > 1.3) { assert.ok(!says); return; }
-      const free = room.bind(null), others = tris.filter((t) => !t.part.startsWith(g.name)), clears = shots.every((m) => free(muzzleAt(i, m, 1, guns[i]), target, others) >= boreOf(i));
+      const others = tris.filter((t) => !t.part.startsWith(g.name)), clears = shots.every((m) => room(muzzleAt(i, m, 1, guns[i]), target, others) >= boreOf(i));
       if (!says) no++;
       if (!clears) { crossed++; assert.ok(!says, `${g.name} would fire through her at ${target.toArray().map(Math.round)}`); }
     });
@@ -178,12 +189,13 @@ test('each part comes off with all it carries, leaves its stump, and is patched 
   ship.dispose();
 });
 
-test('far off she is drawn plain, and stands among the cruisers for a picture of her', () => {
+test('she is drawn plain only from further off than a sector is wide, and stands among the cruisers for a picture of her', () => {
   const root = new THREE.Group(), cruisers = createCruisers(root, { explosion() {} }, V(1, 0, 0)), ship = cruisers.add(ROGUE_CRUISER, { position: V(), quaternion: new THREE.Quaternion() });
   const size = () => ship.hull.geometry.attributes.position.count / 3;
-  cruisers.update(0.1, 0, 'high', V(0, 0, 400));
+  assert.ok(FAR > ARENA_RADIUS * 3, 'from one side of a sector to the other it is drawn whole: nothing changes as you come near');
+  cruisers.update(0.1, 0, 'high', V(0, 0, FAR - 10));
   assert.equal(size(), fine.k.size());
-  cruisers.update(0.1, 0, 'high', V(0, 0, 4000));
+  cruisers.update(0.1, 0, 'high', V(0, 0, FAR + 10));
   assert.equal(size(), far.k.size());
   cruisers.dispose();
 });

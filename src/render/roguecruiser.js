@@ -14,7 +14,7 @@ import { flameGeometry } from './thrusters.js';
 
 /** Its name among the cruisers (cruiser.js). */
 export const ROGUE_CRUISER = 'sheath';
-const FAR = 1900;             // further off than this (units) it is drawn without its fittings
+export const FAR = 5500;      // further off than this (units) it is drawn without its fittings: past where a fight of it ever reaches, as the change can be seen
 const FLAME = { radius: 36, base: 16 }; // its engines' own size, and their flames'
 const HOT = ['lamp', 'vein', 'fibre', 'primer'];
 const GIVES = [0.75, 0.36, 0.36, 0.2]; // the share of each heat's colour a fin's metal gives off as light

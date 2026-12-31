@@ -5,7 +5,7 @@
 // leaves a stump. `roughs`: the plates nailed over those stumps when it comes back, none drawn until they are asked for (`roughPlate`).
 import * as THREE from 'three';
 import { DEFENCE_PAINTS } from '../palettes.js';
-import { ENGINES, FINS, GUNS, MUZZLE, PARTS, PEAKS, PRONGS, PROW, SKIN, drawnIn, finTurn, runOut, slid } from '../roguecruiserplan.js';
+import { ENGINES, FINS, GUNS, MUZZLE, PARTS, PEAKS, PRONGS, PROW, SKIN, drawnIn, finFrame, finTurn, runOut, slid } from '../roguecruiserplan.js';
 import { armoured, cutBox, hash, hazard, lights, loft, pipes } from '../warships/bargeparts.js';
 import { panel, stood } from '../warships/ringwork.js';
 import { STOCKS } from './kit.js';
@@ -140,7 +140,7 @@ function gun(k, i) {
   k.move(foot, (s) => { const t = 1 - runOut(i, s.act ?? 0); return { slide: [back[0] * t, back[1] * t, back[2] * t] }; }, () => {
     k.rod(root, foot, 1.15, { r1: 1.35, seg: 7, paint: 'metal', ends: false });
     set(() => {
-      k.drum([0, 0], [[-0.45, 0.8, 0.8, 'dark'], [-0.2, 1.25, 1.25, 'metal'], [0.12, 1.25, 1.25, 'dark'], [0.12, 0.01, 0.01, 'dark']], { stand: [0, 0], seg: 12, both: false });
+      k.coarser(k.fine ? 1 : 0.5, () => k.drum([0, 0], [[-0.45, 0.8, 0.8, 'dark'], [-0.2, 1.25, 1.25, 'metal'], [0.12, 1.25, 1.25, 'dark'], [0.12, 0.01, 0.01, 'dark']], { stand: [0, 0], seg: 12, both: false }));
       if (k.fine) for (const s of [1, -1]) brick(k, [0.24, 1.35, 1.1], [s * (kind === 'hegemony' ? 1.62 : 1.36), 0.6, -pins[2] * 0.55], 'dark'); // the cheeks its barrels swing between
       near(k, () => brick(k, [2.6, 0.34, 2.6], [0, 0.02, -0.4], 'metal'));
     });
@@ -169,7 +169,7 @@ function engine(k, { name, at: [x, y], z: [z0, z1], r }, { salt, of = STEEL, bar
     for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU, q = r * (0.8 + 0.06 * (i % 2)); k.rod([x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.2)], [x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.24 + bare)], r * (k.fine ? 0.075 : 0.13), { seg: 4, paint: i % 5 === 2 ? 'mark' : i % 2 ? 'vein' : 'fibre', ends: false }); }
     const drum = plated(k, [[at(0.23 + bare), oct(r)], [at(0.74), oct(r)], [z1 - r * 0.58, oct(r * 0.84)]], { across: 1, long: 4.4, salt: salt + 5, of, small: 0.06 });
     near(k, () => { for (let j = 0; j < 8; j++) panel(k, drum, j, [at(0.6), at(0.65)], [0, 1], { rise: 0.36, paint: 'metal' }); });
-    k.bell([x, y, z1], r * 0.86, r * 0.86, { both: false, still: true, long: 0.62, depth: 0.6, seg: 18, petals: 'metal' });
+    k.bell([x, y, z1], r * 0.86, r * 0.86, { both: false, still: true, long: 0.62, depth: 0.6, seg: k.fine ? 18 : 12, petals: 'metal' });
   }, { far: true, name });
 }
 
@@ -221,9 +221,9 @@ function skin(k) {
     FINS.forEach((f, i) => {
       const out = f.out, n = [out[1], -out[0], 0], foot = (x, y, z) => f.at.map((v, c) => v + n[c] * x + out[c] * y + (c === 2 ? z : 0));
       // Its hinge: two lugs, and the scorched root between them, which is all that stays when it is shot off.
-      if (k.fine) for (const s of [1, -1]) k.rod(foot(s * f.root * 1.12, -1.6, 0.4), foot(s * f.root * 1.28, -1.6, 0.4), 2.9, { seg: 8, paint: 'metal' });
-      stood(k, foot(0, -0.9, -0.6), out, [0, 0, 1], 1, () => brick(k, [f.root * 1.5, 1.8, 1.6], [0, 0, 0], 'soot'));
-      k.move(f.at, (s) => ({ turn: finTurn(i, s.act ?? 0, s.lean ?? 0) }), () => stood(k, f.at, out, [-out[0] * 0.03, -out[1] * 0.03, 1], 1, () => blade(k, f, i)), { far: true, name: f.name });
+      if (k.fine) for (const s of [1, -1]) k.rod(foot(s * f.root * 1.1, -0.7, 0.4), foot(s * f.root * 1.32, -0.7, 0.4), 2.8, { seg: 8, paint: 'metal' });
+      stood(k, foot(0, -0.9, -0.6), out, [0, 0, 1], 1, () => brick(k, [f.root * 1.9, 1.8, 1.6], [0, 0, 0], 'primer'));
+      k.move(f.at, (s) => ({ turn: finTurn(i, s.act ?? 0, s.lean ?? 0) }), () => { const { way, face } = finFrame(i, 0); stood(k, f.at, face.toArray(), way.toArray(), 1, () => blade(k, f, i)); }, { far: true, name: f.name });
       rough(k, f.name, () => stood(k, foot(0, 0.4, 0), out, [0, 0, -1], 1, () => boards(k, f.root * 0.62, 1.5, i + 4)));
     });
     PEAKS.forEach(({ name, foot, at }) => {
@@ -231,7 +231,7 @@ function skin(k) {
       stood(k, foot, [foot[0] * 0.6, foot[1], 0], [0, 0, -1], 1, () => k.drum([0, 0], [[-1.4, 1.9, 1.9, 'dark'], [0.1, 1.7, 1.7, 'mark'], [0.35, 1.5, 1.5, 'soot'], [0.35, 0.01, 0.01, 'soot']], { stand: [0, 0], seg: 8, both: false }));
       k.move(foot, () => ({}), () => {
         // A horn off a Crescent, in lapping plates, its end a mouth that looks straight ahead.
-        for (const [a, b, r0, r1, l0, l1] of [[-0.1, 0.45, 1.9, 1.35, -0.2, 0.6], [0.34, 0.75, 1.6, 1.05, 0.4, 0.5], [0.64, 0.95, 1.25, 0.75, 0.5, 0.05]]) k.rod(p(a, l0), p(b, l1), r0, { r1, seg: 8, paint: 'flesh' });
+        for (const [a, b, r0, r1, l0, l1] of [[-0.1, 0.45, 1.9, 1.35, -0.2, 0.6], [0.34, 0.75, 1.6, 1.05, 0.4, 0.5], [0.64, 0.95, 1.25, 0.75, 0.5, 0.05]]) k.rod(p(a, l0), p(b, l1), r0, { r1, seg: 8, paint: 'flesh', ends: k.fine });
         k.drum([at[0], at[1]], [[at[2] + 0.5, 0.45, 0.45, 'dark'], [at[2], 0.45, 0.45, 'flesh'], [at[2], 0.72, 0.72, 'flesh'], [at[2] + 1.6, 0.95, 0.95, 'flesh']], { seg: 10, both: false });
         lit(k, at[0], at[1], at[2] + 0.2, 0.45);
       }, { far: true, name });
