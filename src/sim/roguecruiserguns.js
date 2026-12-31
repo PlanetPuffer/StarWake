@@ -324,8 +324,8 @@ export function createRogueGuns(world) {
       const { row } = c.arms, w = io.aside(k);
       return io.clear(c, i, io.onward(c, _way.copy(row.at).addScaledVector(row.across, w * ROW.spread), wait)) && io.clear(c, i, io.onward(c, _way.copy(row.at).addScaledVector(row.across, w), wait));
     },
-    /** Whether all of that row is clear, now and still when it is thrown, after it has lain still its whole hold. */
-    whole(c, i) { for (let k = 0; k < ROW.count; k++) if (!io.thornClear(c, i, k) || !io.thornClear(c, i, k, ROW.hold)) return false; return true; },
+    /** Whether all of that row is clear, now and still when it is thrown, after it has lain still its whole hold: its ends asked first, the likeliest not to be. */
+    whole(c, i) { for (let n = 0, k = 0; n < ROW.count; n++, k = n % 2 ? ROW.count - 1 - (n >> 1) : n >> 1) if (!io.thornClear(c, i, k) || !io.thornClear(c, i, k, ROW.hold)) return false; return true; },
     /** The row `a` has laid, thrown: each thorn that is clear of the ship. */
     throws(c, a) {
       const { row } = c.arms, { flies } = row, from = io.muzzle(c, a.gun, row.at, new Vector3());

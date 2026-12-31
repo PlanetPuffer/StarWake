@@ -70,16 +70,16 @@ export const GUNS = freeze([['compact', 0.72, -15, -29], ['hegemony', 2.35, -15.
 export const runOut = (i, act) => ease(act, GUNS[i].rise, GUNS[i].rise + 0.2);
 /** Gun `i`'s foot into `out`. */
 export function footOf(i, act, out = new Vector3()) {
-  const { up, stowed, out: o } = GUNS[i], t = runOut(i, act), r = stowed.r + (o.r - stowed.r) * t;
-  return out.set(up[0] * r, up[1] * r, stowed.z + (o.z - stowed.z) * t);
+  const g = GUNS[i], t = runOut(i, act), r = g.stowed.r + (g.out.r - g.stowed.r) * t;
+  return out.set(g.up[0] * r, g.up[1] * r, g.stowed.z + (g.out.z - g.stowed.z) * t);
 }
 const turnOf = (aim) => { const a = Math.sqrt(aim.pitch * aim.pitch + aim.yaw * aim.yaw); return a < 1e-9 ? _q.identity() : _q.setFromAxisAngle(_w.set(aim.pitch / a, -aim.yaw / a, 0), a); };
 const AHEAD = Object.freeze({ yaw: 0, pitch: 0 });
 /** Offset [across, up, ahead] of gun `i`'s own lengths in the ship's drawing, into `out`. */
-const laid = ({ up, size }, x, y, z, out) => out.set((up[1] * x + up[0] * y) * size, (-up[0] * x + up[1] * y) * size, -z * size); // (its right is up × aft)
+const laid = (g, x, y, z, out) => out.set((g.up[1] * x + g.up[0] * y) * g.size, (-g.up[0] * x + g.up[1] * y) * g.size, -z * g.size); // (its right is up × aft)
 /** Point `p` of gun `i`'s barrels where they stand turned by `aim` about their pins, into `out`. */
 function onGun(i, p, act, aim, out) {
-  const g = GUNS[i], { pins } = MUZZLE[g.kind];
+  const g = GUNS[i], pins = MUZZLE[g.kind].pins;
   laid(g, p[0] - pins[0], p[1] - pins[1], p[2] - pins[2], _v).applyQuaternion(turnOf(aim));
   return footOf(i, act, out).add(_v).add(laid(g, pins[0], pins[1], pins[2], _v));
 }
@@ -111,7 +111,7 @@ const POINT = freeze([[-46.4, -42.5, 1.4, 2.7], [-42.5, -39, 2, 3.7], [-39, -33,
 /** The prongs its tip parts into: which way each swings, and where its hinge and its end are. */
 export const PRONGS = freeze([[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, y]) => ({ side: [x, y], out: [x * 0.36, y * 0.93, 0], at: [x * 0.8, y * 1.8 - 0.8, PROW.hinge], tip: [x * 0.15, y * 0.6 - 1, PROW.tip], r: 1.15, thins: 0.35 })));
 /** The end of prong `p`, `parted` so far, before the point draws in, into `out`. */
-export const prongEnd = (p, parted, out) => { _v.set(p.tip[0] - p.at[0], p.tip[1] - p.at[1], p.tip[2] - p.at[2]).applyAxisAngle(_w.set(p.out[1], -p.out[0], 0), PROW.parts * parted); return out.set(...p.at).add(_v); };
+export const prongEnd = (p, parted, out) => { _v.set(p.tip[0] - p.at[0], p.tip[1] - p.at[1], p.tip[2] - p.at[2]).applyAxisAngle(_w.set(p.out[1], -p.out[0], 0), PROW.parts * parted); return out.set(p.at[0], p.at[1], p.at[2]).add(_v); };
 /** How near the line from `a` to `b` comes to the line from `c` to `d`, or to a cone about that: `thins`, how much less thick it is at `d`. */
 function between(a, b, c, d, thins = 0) {
   const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = d.x - c.x, vy = d.y - c.y, vz = d.z - c.z, wx = a.x - c.x, wy = a.y - c.y, wz = a.z - c.z;
@@ -119,7 +119,8 @@ function between(a, b, c, d, thins = 0) {
   let s = det > 1e-9 ? clamp((uv * vw - vv * uw) / det) : 0;
   const t = clamp((uv * s + vw) / vv);
   s = clamp((uv * t - uw) / uu);
-  return Math.hypot(wx + s * ux - t * vx, wy + s * uy - t * vy, wz + s * uz - t * vz) + thins * t;
+  const x = wx + s * ux - t * vx, y = wy + s * uy - t * vy, z = wz + s * uz - t * vz;
+  return Math.sqrt(x * x + y * y + z * z) + thins * t; // (hypot makes an object a call)
 }
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _aim = { yaw: 0, pitch: 0 }, ONWARD = Object.freeze(new Vector3(0, 0, -1)), WHOLE = Object.freeze({ act: 1, parted: 0, gone: Object.freeze([]) });
 const past = (from, target, half, c, d, r, thins) => between(from, target, c, d, thins) > r + half;
@@ -127,28 +128,40 @@ const past = (from, target, half, c, d, r, thins) => between(from, target, c, d,
 function missesPoint(from, target, half, act, parted = 0, gone = WHOLE.gone) {
   if (gone.includes('prow')) return true;
   const back = drawnIn(act);
-  for (const [c, d, r] of POINT) if (!past(from, target, half, _c.set(c[0], c[1], c[2] + back), _d.set(d[0], d[1], d[2] + back), r)) return false;
-  for (const p of PRONGS) {
+  for (let k = 0; k < POINT.length; k++) {
+    const c = POINT[k][0], d = POINT[k][1];
+    if (!past(from, target, half, _c.set(c[0], c[1], c[2] + back), _d.set(d[0], d[1], d[2] + back), POINT[k][2])) return false;
+  }
+  for (let k = 0; k < PRONGS.length; k++) {
+    const p = PRONGS[k];
     prongEnd(p, parted, _d).z += back;
     if (!past(from, target, half, _c.set(p.at[0], p.at[1], p.at[2] + back), _d, p.r, p.thins)) return false;
   }
   return true;
 }
+/** Each gun's barrels and house as they stand run out and straight ahead: from, to, half as thick. */
+const STRAIGHT = freeze(GUNS.map((g, j) => { const body = MUZZLE[g.kind].body; return { from: onGun(j, body[0], 1, AHEAD), to: onGun(j, body[1], 1, AHEAD), r: body[2] * g.size }; }));
 /**
  * Whether gun `i` can fire at `target` (in her own drawing's lengths) and its shot go clear of every part of her: her point, whole or
  * parted, and the other guns, laid as it is or straight ahead. `state`: { act, parted (0 to 1), gone (the names of the parts shot off) }. One that says no is not to be fired.
  */
 export function clear(i, target, state = WHOLE) {
-  const { act = 1, gone = WHOLE.gone } = state, { kind, size } = GUNS[i], { body } = MUZZLE[kind], half = boreOf(i), aim = aimOf(i, target, act, _aim);
-  if (act < 1 || gone.includes(GUNS[i].name) || Math.hypot(aim.yaw, aim.pitch) > SWINGS) return false;
-  for (let m = 0; m < MUZZLE[kind].at.length; m++) {
+  const act = state.act ?? 1, gone = state.gone ?? WHOLE.gone, g = GUNS[i];
+  if (act < 1 || gone.includes(g.name)) return false;
+  const aim = aimOf(i, target, act, _aim);
+  if (Math.sqrt(aim.yaw * aim.yaw + aim.pitch * aim.pitch) > SWINGS) return false;
+  const half = boreOf(i), muzzles = MUZZLE[g.kind].at.length, body = MUZZLE[g.kind].body;
+  for (let m = 0; m < muzzles; m++) { // (the cheapest first: the guns that stand straight are laid once for good)
     muzzleAt(i, m, act, aim, _a);
-    if (!missesPoint(_a, target, half, act, state.parted, gone) || !missesPoint(onGun(i, body[0], act, aim, _b), _a, body[2] * 0.6 * size, act, state.parted, gone)) return false; // (nor may its own barrels lie across it)
+    for (let j = 0; j < GUNS.length; j++) if (j !== i && !gone.includes(GUNS[j].name) && !past(_a, target, half, STRAIGHT[j].from, STRAIGHT[j].to, STRAIGHT[j].r)) return false;
+  }
+  for (let m = 0; m < muzzles; m++) {
+    muzzleAt(i, m, act, aim, _a);
+    if (!missesPoint(_a, target, half, act, state.parted, gone) || !missesPoint(onGun(i, body[0], act, aim, _b), _a, body[2] * 0.6 * g.size, act, state.parted, gone)) return false; // (nor may its own barrels lie across it)
     for (let j = 0; j < GUNS.length; j++) {
       if (j === i || gone.includes(GUNS[j].name)) continue;
-      const [c, d, r] = MUZZLE[GUNS[j].kind].body;
-      const thick = r * GUNS[j].size;
-      if (!past(_a, target, half, onGun(j, c, act, aim, _c), onGun(j, d, act, aim, _d), thick) || !past(_a, target, half, onGun(j, c, act, AHEAD, _c), onGun(j, d, act, AHEAD, _d), thick)) return false;
+      const other = MUZZLE[GUNS[j].kind].body;
+      if (!past(_a, target, half, onGun(j, other[0], act, aim, _c), onGun(j, other[1], act, aim, _d), STRAIGHT[j].r)) return false;
     }
   }
   return true;
