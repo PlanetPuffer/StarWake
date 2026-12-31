@@ -35,8 +35,8 @@ function first(sim) {
 }
 const ahead = (b, far, up = 0, turn = 0) => b.ship.flight.position.clone().add(new Vector3(-Math.sin(b.yaw + turn) * far, up, -Math.cos(b.yaw + turn) * far));
 
-test('one pod of a wave bears one, in the place of three soldiers (four in a siege), from sector 7, never in a raid, and no more than two are out at once', () => {
-  for (const [sector, each, size, instead] of [[8, 6, 'assault', 3], [7, 4, 'assault', 3], [8, 6, 'siege', BULWARK_COMES.for.siege]]) {
+test('one pod of a wave bears one, in the place of four soldiers (three of a pod of four), from sector 7, never in a raid, and no more than two are out at once', () => {
+  for (const [sector, each, size, instead] of [[8, 6, 'assault', BULWARK_COMES.for], [7, 4, 'assault', 3], [8, 6, 'siege', 4]]) {
     const sim = assault({ sector, size, seed: 2 });
     let most = 0;
     fly(sim, 200, () => { most = Math.max(most, shieldsOf(sim).filter((b) => b.ship.alive).length); });
@@ -107,7 +107,7 @@ test('stunned, or back from a gun, its place waits for it: its pack never gets a
     if (!left) for (const o of pack.bells) if (o !== b && o.ship.alive && o.climbs === 0) { n++; if ((o.ship.flight.position.x - p.x) * Math.sin(b.yaw) + (o.ship.flight.position.z - p.z) * Math.cos(b.yaw) < -2) past++; }
     return false;
   });
-  assert.ok(n > 500 && past === 0, `${past} of ${n} ahead of it`);
+  assert.ok(n > 165 * (pack.bells.length - 1) && past === 0, `${past} of ${n} ahead of it`);
 });
 
 test('short of the wall it always comes to send its missiles, with its pack or alone', () => {

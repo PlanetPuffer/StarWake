@@ -89,7 +89,7 @@ const inOne = (s, size) => (s >= 8 ? 6 : size === 'assault' && s < 6 ? 3 : 4);
  */
 export function podsFor(s, size, rng, falling = false, both = false) {
   const stout = (both && PACK_STOUT.both[size]) || PACK_STOUT[size], waves = POD_WAVES[size];
-  return { each: inOne(s, size), bulwarks: s >= BULWARK_FROM ? Math.min(BULWARK_COMES.for[size] ?? 0, inOne(s, size) - 1) : 0, ship: OFF_SHIP[size], stout: stoutAt(s, stout), waves: waves.map((n, w) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) * Number(!(falling && w === 0 && OFF_SHIP[size].length)) })); }) };
+  return { each: inOne(s, size), bulwarks: s >= BULWARK_FROM && size !== 'raid' ? Math.min(BULWARK_COMES.for, inOne(s, size) - 1) : 0, ship: OFF_SHIP[size], stout: stoutAt(s, stout), waves: waves.map((n, w) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) * Number(!(falling && w === 0 && OFF_SHIP[size].length)) })); }) };
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
 export const DROPS_MOST = 5;

@@ -394,7 +394,7 @@ test('its beams do not strike your satellite as you cross: not in a moment, nor 
 
 // ---------- its bulwarks ----------
 
-test('a bulwark crosses with its pack: its hull, its racks and where it was; it counts as the three soldiers it came for, wherever you are', () => {
+test('a bulwark crosses with its pack: its hull, its racks and where it was; it counts as the four soldiers it came for, wherever you are', () => {
   const sim = begun({ seed: 5 }), shieldsIn = (s) => s.baseFight.packs.flatMap((p) => p.bells).filter((b) => b.bulwark && b.ship.alive);
   assert.ok(fly(sim, 60, { until: () => shieldsIn(sim).some((b) => b.climbs === 0 && b.pack.all) }));
   const b = shieldsIn(sim)[0], { pack } = b, at = b.ship.flight.position.clone();
@@ -402,7 +402,7 @@ test('a bulwark crosses with its pack: its hull, its racks and where it was; it 
   b.full = 0.25;
   const d = record(sim).drops.find((o) => o.squad?.some((v) => v.bulwark)), v = d.squad.find((o) => o.bulwark);
   const units = (squad) => squad.reduce((n, o) => n + o.counts, 0);
-  assert.ok(Math.abs(units(d.squad) / v.counts - (3 + pack.bells.filter((o) => !o.bulwark && o.ship.alive).length) / 3) < 1e-9);
+  assert.ok(Math.abs(units(d.squad) / v.counts - (4 + pack.bells.filter((o) => !o.bulwark && o.ship.alive).length) / 4) < 1e-9);
   const again = over(over(sim, { seed: 5 }), { seed: 5 });
   fly(again, 2 * DT);
   const [c] = shieldsIn(again);

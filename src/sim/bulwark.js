@@ -1,4 +1,4 @@
-// The Bloom's shield walker, the bulwark (the design of its attack on Cairn, section 6): one that goes ahead of a pack of soldiers (packs.js), whose place in the pod it has for three of them.
+// The Bloom's shield walker, the bulwark (the design of its attack on Cairn, section 6): one that goes ahead of a pack of soldiers (packs.js), whose place in the pod it has for four of them.
 // It hangs low behind a gate of great slabs, which take most of a shot from ahead and none from behind, the side or above; it goes at the nearest gun it can get at, else at the section of wall in its
 // pack's way, else at the tower: well short of that it stops and settles, the lids on its back lift, and four small missiles go up one after another, tip over and dive on it. They are for what is on the
 // ground, never for you. A missile on its way to it: the lids lift, six flares go up and draw it off, and its racks are empty for as long as they take to fill: the next one comes through.
@@ -8,8 +8,8 @@ import { openAt } from './basevehicles.js';
 import { shipHit } from './boss.js';
 import { hypot2 } from './hypot.js';
 
-/** So many of a pod's soldiers have to stay behind for one, by the attack's size (baseattack.js podsFor); and no more of them are out at once. In a siege more do: five waves with three less beat a full base left alone too often. */
-export const BULWARK_COMES = Object.freeze({ for: Object.freeze({ assault: 3, siege: 4 }), most: 2 });
+/** So many of a pod's soldiers have to stay behind for one (baseattack.js podsFor, which lets one of them out beside it at least); and no more of them are out at once. With three less, a full base left alone was beaten too often. */
+export const BULWARK_COMES = Object.freeze({ for: 4, most: 2 });
 /** Units a second; how high its middle hangs over the ground, how far ahead of that its gate's face is, and half as wide as it is; so far ahead of its pack's place it goes; s it takes out of its pod. */
 export const BULWARK = Object.freeze({ speed: 4.5, over: 5.46, nose: 4.76, half: 6.4, ahead: 19, climb: 2.4 });
 /** Its gate: so much of a shot goes through it, from no farther round than `wide` and no higher than `high` (radians) off straight ahead. */
