@@ -441,27 +441,29 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - **Its gate**: a shot from ahead, on the slabs, does 0.3 of its harm; from the side, behind and above all of it. Each first gun kills it from ahead alone (a test flies them), and a splash or a missile over the slabs does so sooner.
 - **How it attacks**: at the nearest gun it can reach (seen up to 95), else at the section of wall in its way, else at the tower. It stops 52 from what it is for (and stays while that is within 62; the wall from farther, no nearer than 30), settles in 0.8 s, its lids lift, and four small missiles go up 0.5 s apart, each 3 s on its way, high over what stands between, and down on it from above. A volley every 9 s, 8 of harm a second in all; a dome or a wall of light stops them. They are never for you. Each hit is a short green-white burst 7 across (`effects.dartBurst`), and the missile's trail stands to the point it hits for 0.3 s more. While it is at a gun its pack goes on without it, and waits for it before going farther.
 - **How soldiers find their way** (`src/sim/packway.js`): one way of finding it for whatever stands between a soldier and his place, a building, a bulwark that stands or walks, a wreck, several together. When he cannot go straight he looks over the ground in squares of 2.5 for the shortest way, where those near a body cost more the nearer they lie (up to four times), so he goes wide of it where there is room and close where there is none; the way is drawn tight to a few corners and kept till something comes into it, or another, looked for every 1.2 s while there is a body about, is shorter than 0.6 of it. One that walks counts as already 1.6 s further on (he may still run across there, at five and a half times the cost), so who stands before it goes aside in time. One whose own place it has come over waits where he is, clear of it, till that is free again. At most two ways are looked for in a step.
-- **A pack waits** for those more than 11 behind only while they come 5 nearer, by the way they have to go, every 2 s, and no longer than 8 s in all; then it goes on, and they come after. In 220 assaults on the small base (6,850 soldiers) 3 were more than 11 from their place for longer than 9 s, 11 at the most; in 40 sieges on a third-run base 3 of 1,089, 16 at the most. Before it was one in thirty, up to 134 s. Some of those stood behind a building with no bulwark in the fight, and kept their pack there for good: that was in the game before the bulwark, and is mended with it. A base left alone against packs without one is a little worse off for it: the tower of the small base has 0.39 of its hull left after a raid instead of 0.43 (40 seeds), as packs no longer stand still.
+- **A pack waits** for those more than 11 behind only while they come 5 nearer, by the way they have to go, every 2 s, and no longer than 8 s in all; then it goes on, and they come after. Measured before the bulwark walked at 4.5 units a second, and not again since: in 220 assaults on the small base (6,850 soldiers) 3 were more than 11 from their place for longer than 9 s, 11 at the most; in 40 sieges on a third-run base 3 of 1,089, 16 at the most. Before it was one in thirty, up to 134 s. Some of those stood behind a building with no bulwark in the fight, and kept their pack there for good: that was in the game before the bulwark, and is mended with it. A base left alone against packs without one is a little worse off for it: the tower of the small base has 0.39 of its hull left after a raid instead of 0.43 (40 seeds), as packs no longer stand still.
 - **Its flares**: a missile within 150 sets them off; six go up, some 34 high, and draw what is as near in the next half second, one each, the nearest to it; the others burn on for 2.6 s in all. The missile goes off where it is, as large as any. The racks fill in turn over 20 s, seen under lids that stand ajar till they are full. A missile a second behind the first hits.
 - **Sounds**: its missiles going up (`bulwarkMissile`), their hits (`bulwarkHit`), its flares (`bulwarkFlares`) and its slabs coming down.
 - **Cost**: 0.31 ms a sim step with two of them out against 0.26 on main; a frame of 6.0 ms.
 - **It is counted as the soldiers it replaces**: in the pay, in the room for 36, in what a pack left alone does. Crossing keeps its hull, its racks and what it is still worth. The bar still counts it as one of theirs.
 - The navies' attacks are the same to the last bit (`simtrace`). A raid and an attack below sector 7 are so till a building first stands between a soldier and his place (about half of them to the end); from there on they differ, as he goes round it now: see below.
 
-**Its strength** (measured with the Bloom at 4ea2f1539). It stands for 4 soldiers in a siege and 3 in an assault. Pilots fly over the usual base; "nobody" is a full base with six light Garage vehicles and no pilot. Fights won, sectors 8 / 12; one figure is for the sector named.
+**Its strength** (assaults measured at 8712b8a71 with today's weight, sieges at 1bcfc3380). It stands for 4 soldiers in an assault as in a siege. Seeds 1-24, fights won of 24, sectors 8 / 12; a figure said to be at 8 is for that sector alone. Pilots fly over the usual base; "nobody" is a full base with six light Garage vehicles and no pilot.
 
-| Who | How | Seeds | Assault | Siege |
-|---|---|---|---|---|
-| nobody | on the ground | 1-48 | 45 / 38 | 20 / 26 |
-| nobody | above and below, seen from the ground | 1-48 | 47 / 41 | 24 / 25 |
-| weak | on the ground | 1-48 | | 18 at 8 |
-| average | above and below, crossing every 40 s | 1-48 | | 31 at 8 |
-| weak | on the ground | 1-24 | 18 / 22 | 22 at 12 |
-| average | on the ground | 1-24 | 22 / 24 | 23 / 24 |
-| weak | above and below, one crossing | 1-24 | 20 / 24 | 17 / 22 |
-| average | above and below, one crossing | 1-24 | 24 / 24 | 23 / 24 |
+| Who | How | Assault | Siege |
+|---|---|---|---|
+| nobody | on the ground | 24 / 18 | 13 / 13 |
+| nobody | above and below, seen from the ground | 24 / 22 | 10 / 12 |
+| nobody | above and below, the pilot idle above | 0 / 0 | 4 / 0 |
+| weak | on the ground | 17 / 23 | 11 / 22 |
+| average | on the ground | 23 / 24 | 22 / 24 |
+| weak | above and below, one crossing | 18 / 24 | 17 / 23 |
+| average | above and below, one crossing | 24 / 24 | 24 / 24 |
+| average | above and below, from the ground, at 8 | 24 | 24 |
+| average | above and below, from above, at 8 | 21 | 24 |
+| average | above and below, crossing every 40 s, at 8 | 22 | 15 |
 
-- The limits (a siege 10 to 14 of 24 for nobody, a weak hand at least 35%, an average one 60%) all hold.
-- Tried and of no use: one bulwark at a time (18 of 48 for a weak hand, 30 for an average one, 18 for nobody).
+- A weak hand's assault at 8 on the ground, seeds 1-72: 53 of 72 (before the bulwark 56; the limit is 70%).
+- Tried: 3 soldiers in an assault gave that hand 48 of 72, under the limit; its missiles' harm 6 for 8 gave 53, and both changes with harm 7 gave 55.
 
-**Open, left to `bloom-comes`** (both older than the bulwark): a full base alone is too strong in assaults at sector 8 (45 of 48; the limit is 18 to 20 of 24), and it loses nearly all when the pilot stays above and does nothing (assault: 2 of 48 at 8 and at 12).
+**Open, left to `bloom-comes`**: a full base alone is too strong in assaults at sector 8 (the limit is 18 to 20 of 24), and it loses nearly all when the pilot stays above and does nothing.
