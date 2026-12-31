@@ -3603,6 +3603,54 @@ const BOMBARD_GUN_SHOTS = () => {
   ];
 };
 
+/**
+ * The rogues' cruiser flown by the sim round you where you hang still, alone with you: `n` pictures `every` seconds apart of what it does from when `till` (page code, `c` the sim's) first holds,
+ * after `does` (page code; `shoot(name)` shoots a part of its plan off, `shoot()` breaks the ship). `eye`: from where, in its own frame as it then stood, the camera going along with it but never turning; null, from your seat with the HUD off.
+ */
+const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, fov = 50, n = 8, every = 0.25 }) => [
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // open space: no rocks and no freight
+  { call: `(() => {
+    const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, up = new V(0, 1, 0);
+    sim.invincible = true; sim.killAllEnemies(); document.getElementById('hud').style.display = 'none';
+    const c = sim.callRogueCruiser(), stood = f.position.clone();
+    if (!c) return 'FAIL: it did not come';
+    const step = () => {
+      for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') e.alive = false;
+      f.position.copy(stood); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
+      sw.advance(1 / 60);
+    };
+    const shot = (pos, way, radius) => sim.projectiles.spawn({ pos: pos.clone().addScaledVector(way, radius), vel: way.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    const shoot = (name) => {
+      const p = name ? c.parts.find((q) => q.of === name) : c, way = name && new V(p.mount.offset.x, p.mount.offset.y, 0).normalize().applyQuaternion(c.flight.quaternion);
+      if (name) shot(p.flight.position, way, p.radius + 6); else shot(c.flight.position, new V(0, 1, 0).applyQuaternion(c.flight.quaternion), 60);
+    };
+    let i = 0;
+    for (; i < 7200 && !(${till}); i++) step();
+    if (i === 7200) return 'FAIL: it never did that';
+    const q = c.flight.quaternion.clone();
+    window.__rc = { on(seconds) { for (let k = Math.round(seconds * 60); k > 0; k--) step(); }, look() {
+      if (!eye) return;
+      const cam = sw.gfx.camera, at = c.flight.position;
+      cam.position.set(...eye).applyQuaternion(q).add(at); cam.up.copy(up); cam.lookAt(at); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); sw.view.redraw();
+    } };
+    ${does};
+    return 'after ' + sim.time.toFixed(1) + ' s: ' + c.fly.state;
+  })()` },
+  ...Array.from({ length: n }, (_, i) => [{ call: `(() => { __rc.on(${i ? every : 1 / 60}); __rc.look(); return 'ok'; })()` }, { shot: `rogue-${String(i + 1).padStart(2, '0')}` }]).flat(),
+];
+const ROGUE_BESIDE = [-250, 60, -190], GLIDES = "c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((f) => f.fire > 0.05)";
+/** What it does, by name: from beside it, and as its target sees it. */
+const ROGUE_CRUISERS = {
+  glide: ['gliding round you on its jets', { till: GLIDES, eye: ROGUE_BESIDE, n: 12 }],
+  'glide-seat': ['gliding, from your seat', { till: GLIDES, n: 12 }],
+  opens: ['stopping, turning its prow on you and opening', { till: "c.fly.state !== 'run'", eye: ROGUE_BESIDE, n: 12 }],
+  launch: ['shutting, and off at a run', { till: "c.fly.state === 'shuts'", eye: ROGUE_BESIDE, n: 12 }],
+  'launch-seat': ['shutting and off at a run, from your seat', { till: "c.fly.state === 'shuts'", n: 12 }],
+  parts: ['a fin, a gun and an engine shot off as it glides', { till: GLIDES, does: "shoot('fin 1'); __rc.on(1); shoot('engine 2'); shoot('gun 4')", eye: ROGUE_BESIDE, n: 12 }],
+  breaks: ['breaking up', { till: GLIDES, does: 'shoot(); __rc.on(1.8)', eye: ROGUE_BESIDE, n: 12, every: 0.35 }],
+  leaves: ['leaving at its last 15%, from your seat', { till: GLIDES, does: 'c.dmg.hull = 0.14 * c.dmg.hullMax', n: 12, every: 0.7 }],
+};
+
 const HIVE_AROUND = (tag) => [
   ...HIVE_VIEW(`${tag}-starboard-far`, [900, 180, -120], [0, 0, 0]),
   ...HIVE_VIEW(`${tag}-port-far`, [-900, 180, -120], [0, 0, 0]),
@@ -5079,6 +5127,10 @@ export const SCENARIOS = {
       ];
     },
   },
+  ...Object.fromEntries(Object.entries(ROGUE_CRUISERS).map(([name, [what, how]]) => [`rogue-cruiser-${name}`, {
+    describe: `the rogues' cruiser flown by the sim: ${what}`,
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...ROGUE_CRUISER(how)],
+  }])),
   crescent: {
     describe: "the Crescent, the Bloom's cruiser, in play: its lines out, a wreck in the cradle, going aft, out of the gate awake, a winch off, broken up",
     steps: ({ side, sector }) => [

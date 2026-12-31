@@ -1808,6 +1808,12 @@ function callCruiserAhead() {
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 
+/** Debug: the rogues' cruiser comes from behind you, unless a cruiser is here. */
+function callRogueCruiser() {
+  if (sim.callRogueCruiser()) hud.debug("ROGUES' CRUISER INBOUND");
+  else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
+}
+
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
 let swarmsBrought = 0;
 function spawnBossAhead(role) {
@@ -2243,6 +2249,7 @@ const DEBUG_COMMANDS = {
   objective: debugObjective,
   deadShip: debugDeadShip,
   cruiser: callCruiserAhead,
+  rogueCruiser: callRogueCruiser,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),
