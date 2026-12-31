@@ -49,3 +49,8 @@ test('wherever it drills, most of its ring that has the thing before it bears a 
   assert.deepEqual(bare, [], `${bare.length} of ${places.length}`);
   assert.deepEqual(loose, [], `${loose.length} of ${places.length}`);
 });
+
+test('its pieces have a way to face: one without lights as nothing at all, and that spreads over the whole picture', () => {
+  const { splits, lumps } = createScars();
+  for (const { geometry } of [splits, lumps]) assert.equal(geometry.attributes.normal?.count, geometry.attributes.position.count);
+});

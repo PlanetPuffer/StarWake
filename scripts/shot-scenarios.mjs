@@ -8464,7 +8464,7 @@ export const SCENARIOS = {
     },
   },
   ...Object.fromEntries(Object.entries({
-    // The Bloom's digger (sim/digger.js), a quarter of a second between pictures, each sixtieth of it drawn (advance() draws one frame however long it steps, and sparks, chips and light age by the frame): [what it shows, when it starts, frames, the eye off it by its heading (aside, up, ahead), how wide it looks, whether the eye goes with it].
+    // The Bloom's digger (sim/digger.js), a quarter of a second between pictures, each sixtieth of it drawn (advance() draws one frame however long it steps, and sparks, chips and light age by the frame): [what it shows, when it starts, frames, the eye off it by its heading (aside, up, ahead), how wide it looks, what is done as it starts, what sets it before a thing once it is out and rolls, and pictures a second apart when it has drilled for eight seconds and is broken].
     'digger-rolls': ['climbs out of its pod and rolls off, on its rim', "d.phase === 'climbs'", 20, [17, 5, 12], 60],
     'digger-rolls-seat': ['the same from a fighter low over the ground', "d.phase === 'climbs'", 12, [-60, 37, 70], 50],
     'digger-digs': ['tips blades first and cuts itself under', "d.phase === 'tips'", 16, [13, 9, 15], 60],
@@ -8473,23 +8473,43 @@ export const SCENARIOS = {
     'digger-rises': ['comes up through the floor and makes for what it will drill', "d.phase === 'rises'", 16, [15, 9, -10], 60],
     'digger-drills': ['turning against what it drills, chips flying off', "d.phase === 'drills' && d.face >= 1", 12, [14, 4, 3], 60],
     'digger-drills-seat': ['the same from a fighter low over the ground', "d.phase === 'drills' && d.face >= 1", 12, [60, 26, -65], 50],
-    'digger-groove': ['broken after eight seconds of that: the groove it cut', "d.phase === 'drills' && d.t > 8", 8, [1, 3, -15], 60, "d.ship.flight.velocity.set(0, 0, 0); sim.projectiles.spawn({ pos: d.ship.flight.position.clone().add({ x: 9 * Math.sin(d.yaw), y: 6, z: 9 * Math.cos(d.yaw) }), vel: d.ship.flight.position.clone().set(-300 * Math.sin(d.yaw), -200, -300 * Math.cos(d.yaw)), damage: 4 * d.ship.dmg.hullMax, owner: 'player', life: 1, radius: 3, source: sim.player.id });"],
+    ...Object.fromEntries(Object.entries({
+      tower: ['the tower', "e.stand?.id === 'tower'"], house: ['the homes', "e.stand?.id === 'homes'"], power: ['the power house', "e.stand?.id === 'power'"], generator: ['the shield generator', "e.role === 'generator'"], fieldgun: ['a field gun', "e.role === 'fieldgun'"],
+      wall: ['the wall', "e === d.pack.section"], gate: ['the gate', "e === gate()"],
+    }).map(([name, [what, which]]) => [`digger-at-${name}`, [`against ${what}, then broken there and the scar it leaves`, "d.phase === 'drills' && d.face >= 1", 12, [12, 5, -4], 60, '', `const e = things().find((e) => ${which}); if (!e) return 'FAIL: there is none'; if (!before(d, e)) return 'FAIL: no way to it';`, 6]])),
     'digger-thrown': ['thrown out of the ground by a blast: tumbles, stands up, shakes, rolls on', "d.phase === 'under' && d.broken > 5", 14, [18, 9, 16], 60, 'd.ship.thrown = true;'],
-    'digger-dies': ['broken as it rolls: its blades fall and stay', "d.phase === 'rolls' && d.t > 1", 10, [15, 7, 13], 60, "d.ship.flight.velocity.set(0, 0, 0); sim.projectiles.spawn({ pos: d.ship.flight.position.clone().add({ x: 0, y: 30, z: 0 }), vel: d.ship.flight.position.clone().set(0, -300, 0), damage: 4 * d.ship.dmg.hullMax, owner: 'player', life: 1, radius: 3, source: sim.player.id });"],
-  }).map(([name, [what, when, frames, off, fov, first = '']]) => [name, {
+    'digger-dies': ['broken as it rolls: its blades fall and stay', "d.phase === 'rolls' && d.t > 1", 10, [15, 7, 13], 60, 'breaks(d);'],
+  }).map(([name, [what, when, frames, off, fov, first = '', against = '', more = 0]]) => [name, {
     describe: `the Bloom's digger ${what}: frames a quarter of a second apart`,
     steps: ({ side, sector }) => {
       const run = (code) => ({ call: `(() => { const { sim, gfx, view } = starwake, f = sim.player.flight, fight = sim.baseFight;
         const still = () => { for (const e of sim.enemies) { if (e.friendly) e.stun = 1e9; else if (['shellpod', 'bell', 'bulwark', 'digger'].includes(e.role)) { e.hidden = true; if (starwake.digger && e.role === 'bell') e.stun = 1e9; } else if (!e.mount && !e.seatedOn) e.alive = false; } f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); };
         const all = () => fight.packs.flatMap((p) => p.bells).filter((b) => b.digger), step = (s) => { still(); starwake.advance(s); };
+        const breaks = (d) => { d.ship.flight.velocity.set(0, 0, 0); sim.projectiles.spawn({ pos: d.ship.flight.position.clone().add({ x: 9 * Math.sin(d.yaw), y: 25, z: 9 * Math.cos(d.yaw) }), vel: d.ship.flight.position.clone().set(-108 * Math.sin(d.yaw), -300, -108 * Math.cos(d.yaw)), damage: 4 * d.ship.dmg.hullMax, owner: 'player', life: 1, radius: 3, source: sim.player.id }); };
+        const things = () => [...new Set([...sim.standing, ...fight.guns.guns])].filter((e) => e.alive), gate = () => { let g = null; gfx.scene.traverse((m) => { if (m.isMesh && m.name.startsWith('gate')) g ??= m; }); g = g.geometry.boundingSphere.center, off = (e) => Math.hypot(e.flight.position.x - g.x, e.flight.position.z - g.z); return things().filter((e) => e.stand?.kind === 'wall').sort((a, b) => off(a) - off(b))[0]; };
+        // Set down beside \`e\` with nothing else to go for as it chooses: all else is elsewhere for that one step.
+        const before = (d, e) => {
+          const p = e.flight.position, wall = e.stand?.kind === 'wall', c = Math.hypot(p.x, p.z), rest = things().filter((o) => o !== e && !(o.stand?.kind === 'wall')).map((o) => [o, o.flight.position.x]);
+          for (let k = 0; k < 24 && d.on !== e; k++) {
+            const a = wall ? Math.atan2(p.z, p.x) : Math.atan2(-p.z, -p.x) + k * 0.262, far = wall ? 30 : 16 + 2 * (k % 6), x = p.x + far * Math.cos(a), z = p.z + far * Math.sin(a);
+            if (wall) { const from = { x: p.x + (80 * p.x) / c, z: p.z + (80 * p.z) / c }; d.pack = { ...d.pack, section: e, lane: { ...d.pack.lane, points: [from, { x: p.x, z: p.z }], went: [0, 80], breach: 1 } }; }
+            Object.assign(d, { phase: 'goes', t: 0, on: null, door: null, inside: !wall, out: wall, sink: 0, tip: 0, face: 0 });
+            d.ship.under = false; d.ship.hidden = true; d.ship.flight.position.set(x, sim.terrain.surfaceAt(x, z) + 6, z);
+            for (const [o] of rest) o.flight.position.x = 1e5;
+            step(1 / 60);
+            for (const [o, was] of rest) o.flight.position.x = was;
+          }
+          return d.on === e;
+        };
         ${code} })()` });
       const see = `const d = starwake.digger, at = d.ship.flight.position; starwake.eye ??= (() => { const [a, u, h] = ${JSON.stringify(off)}, s = Math.sin(d.yaw), c = Math.cos(d.yaw); return at.clone().add({ x: a * c - h * s, y: u, z: -a * s - h * c }); })();
         const cam = gfx.camera, to = at.clone(); to.y += Math.min(d.sink, 6); cam.position.copy(starwake.eye); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(to); cam.updateMatrixWorld(); view.redraw(); gfx.render(); return d.phase + ' ' + d.t.toFixed(2);`;
       return [
         ...launchRun(side, Math.max(sector, 8)), ...invincible,
         { call: "(() => { document.getElementById('hud').style.display = 'none'; starwake.day.set(12); return starwake.attackBase('fight', 'bloom', 'assault') || 'FAIL: no attack'; })()" },
-        run(`for (let t = 0; t < 150;) { const by = starwake.digger ? 0.15 : 0.25; t += by; step(by); const d = starwake.digger ?? all()[0]; if (!d) continue; starwake.digger = d; if (${when}) { ${first} return 'at ' + sim.time.toFixed(1); } } return 'FAIL: it never came to that: ' + JSON.stringify([sim.time, sim.baseFight === fight, fight.landings.map((k) => k.phase), fight.packs.map((p) => p.bells.length), starwake.digger?.phase]);`),
+        run(`for (let t = 0; t < 150;) { const by = starwake.digger ? 0.15 : 0.25; t += by; step(by); const d = starwake.digger ?? all()[0]; if (!d) continue; starwake.digger = d; if (${against ? 'true' : 'false'} && !starwake.set) { if (d.phase !== 'rolls' || d.t < 0.6) continue; starwake.set = true; ${against} } if (${when}) { ${first} return 'at ' + sim.time.toFixed(1); } } return 'FAIL: it never came to that: ' + JSON.stringify([sim.time, sim.baseFight === fight, fight.landings.map((k) => k.phase), fight.packs.map((p) => p.bells.length), starwake.digger?.phase]);`),
         ...Array.from({ length: frames }, (_, i) => [run(`${i ? 'for (let k = 0; k < 15; k++) step(1 / 60);' : ''} ${see}`), { shot: String(i).padStart(2, '0') }]).flat(),
+        ...Array.from({ length: more }, (_, i) => [run(`const b = starwake.digger; ${i ? '' : 'for (let k = 0; k < 300; k++) step(1 / 60); breaks(b);'} for (let k = 0; k < 60; k++) step(1 / 60); ${see}`), { shot: `scar-${i}` }]).flat(),
       ];
     },
   }])),

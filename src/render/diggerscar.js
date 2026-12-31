@@ -33,7 +33,7 @@ function splitShape() {
     put(a, 0.62, 0.8); put(b, 0.62, 0.8); put(b, 1, 0);
     put(a, 0.62, 0.8); put(b, 1, 0); put(a, 1, 0);
   }
-  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('core', new THREE.Float32BufferAttribute(core, 1));
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('normal', new THREE.Float32BufferAttribute(core.flatMap(() => [0, 1, 0]), 3)).setAttribute('core', new THREE.Float32BufferAttribute(core, 1));
 }
 /** A lump broken out of something flat: a block with no two sides alike, 1 each way. */
 function lumpShape() {
