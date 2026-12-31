@@ -9,6 +9,7 @@ import { GAIT, sinks, standing, walkOn } from './bulwarkwalk.js';
 export const MOST = 6;
 const SIDES = [1, -1], IN_POD = 0.78, AJAR = 0.38, TAIL = 17; // of its size, as it lies folded in its pod; how far its lids stay up over racks that fill; a flare's trail (units)
 const HEAVES = 0.95, SINKS = 1.0, BELLY = 3.2; // units: how far it rises and sinks over a step, and sinks as it settles to fire; how high its middle is as it lies dead
+const PARTED = 1.3, SPLAYS = 0.24;           // fallen, its fore walls lie so much further forward and its hind ones further back (units), each turned so far that way (radians): none lies across another
 const LAUNCHED = 8;                         // of its small missiles in the air at once, each
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, min, max, PI } = Math;
 const UP = new THREE.Vector3(0, 1, 0), GRIT = new THREE.Color(0xa29d88), WORN = new THREE.Color(0.7, 0.76, 0.84); // the dust of a wall's landing; its bone, greyer and deeper than a soldier's: so great a side of theirs is washed out by the sun
@@ -38,11 +39,14 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, under,
     for (let i = 0; i < DARTS.length; i++) if (!flying(b, i)) flares.put(part.copy(DARTS[i]).premultiply(own).scale(s3.setScalar(DART)), 0, dead, 1.2 * bright);
   }
   const flying = (b, i) => { if (b?.missiles) for (const f of b.missiles) if (f.i === i) return true; return false; };
-  /** Wall `i`: where its step has it, or drawn up on the body by `own` as far as it is `folded`; `t` s dead it falls outward and lies. */
-  function wall(i, w, folded, dead, bright, t, sunk) {
+  const laid = HOMES.map(() => ({ x: 0, z: 0, yaw: 0 })); // where the walls of the one being drawn stand or lie
+  /** Wall `i`: where its step has it, or drawn up on the body by `own` as far as it is `folded`; `t` s dead it falls outward and lies, by where the body was `at`, headed `yaw`. */
+  function wall(i, w, folded, dead, bright, t, sunk, at, yaw) {
     if (w && folded < 1) {
-      const k = HOMES[i].k, f = clamp((t - 0.12 * i) / 0.75, 0, 1), falls = f > 0 ? Math.atan2(w.y - high(w.x + 6.5 * k * cos(w.yaw), w.z - 6.5 * k * sin(w.yaw)), 6.5) : 0, over = t > 0 ? (1.5 + falls) * f * f - 0.1 * sin(PI * clamp((t - 0.12 * i - 0.75) / 0.3, 0, 1)) : 0;
-      part.compose(v.set(w.x, w.y - 0.12 + max(0, w.up - 11 * t * t) + 0.45 * f - sunk, w.z), q.setFromEuler(e.set(w.pitch + w.tip * (1 - f), w.yaw, -k * over)), s3.setScalar(1));
+      const { k, z: home } = HOMES[i], f = clamp((t - 0.12 * i) / 0.75, 0, 1), falls = f > 0 ? Math.atan2(w.y - high(w.x + 6.5 * k * cos(w.yaw), w.z - 6.5 * k * sin(w.yaw)), 6.5) : 0, over = t > 0 ? (1.5 + falls) * f * f - 0.1 * sin(PI * clamp((t - 0.12 * i - 0.75) / 0.3, 0, 1)) : 0;
+      const end = i < 2 ? -1 : 1, on = f * f * (3 - 2 * f), slides = (home + end * PARTED - (w.x - at.x) * sin(yaw) - (w.z - at.z) * cos(yaw)) * on, l = laid[i];
+      l.x = w.x + slides * sin(yaw); l.z = w.z + slides * cos(yaw); l.yaw = w.yaw + (THREE.MathUtils.euclideanModulo(yaw - w.yaw + PI, 2 * PI) - PI - k * end * SPLAYS) * on;
+      part.compose(v.set(l.x, w.y - 0.12 + max(0, w.up - 11 * t * t) + 0.45 * f - sunk, l.z), q.setFromEuler(e.set(w.pitch + w.tip * (1 - f), l.yaw, -k * over)), s3.setScalar(1));
       if (folded > 0) { m.multiplyMatrices(own, foldAt(i, m)).decompose(p2, q2, axis); part.compose(v.lerp(p2, folded), q.slerp(q2, folded), s3.lerp(axis, folded)); }
     } else part.multiplyMatrices(own, foldAt(i, m));
     walls[i].put(part, 0, dead, bright);
@@ -80,13 +84,13 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, under,
     own.compose(v.set(x, y, z), q.setFromEuler(e), s3.setScalar(lerp(IN_POD, 1, smoothstep(out, 0.15, 0.7))));
     const ajar = AJAR * smoothstep(b.full, 0, 0.03) * (1 - smoothstep(b.full, 0.85, 1)), bright = 1.1 + 0.1 * sin(time * 1.6 + n) + 0.3 * low * on + 0.5 * st.hurt + 0.4 * b.lids;
     put(b, { folded: 1 - smoothstep(out, 0.35, 0.95), up: max(b.lids * b.lids * (3 - 2 * b.lids), b.full < 1 ? ajar : 0), full: b.full, dead, t, bright });
-    for (let i = 0; i < 4; i++) wall(i, walk.walls[i], folded, dead, bright, t, sunk);
+    for (let i = 0; i < 4; i++) wall(i, walk.walls[i], folded, dead, bright, t, sunk, st.at, b.yaw);
     const far = (1 - smoothstep(dist, 420, 640)) * (1 - folded);
     if (far <= 0) return;
     const shades = far * (1 - smoothstep(t, rests, rests + LOST.sinks));
     under.put(x + 2.4 * sin(b.yaw), z + 2.4 * cos(b.yaw), b.yaw, 9.4, 11.4, 1.25 * bright * live * far, 0.85 * shades, 0.6 * far * live, n);
     const lie = smoothstep(t, 0.3, 1);
-    for (let i = 0; i < 4; i++) { const w = walk.walls[i], o = 3.6 * HOMES[i].k * lie; under.put(w.x + o * cos(w.yaw), w.z - o * sin(w.yaw), w.yaw, 2.6 + 0.4 * w.up + 2.6 * lie, 4 + 0.4 * w.up, 0, shades * (0.7 - 0.25 * w.up * live), 0, n); } // (each wall its own, softer as it is lifted, and out under it as it lies fallen)
+    for (let i = 0; i < 4; i++) { const w = walk.walls[i], { x: wx, z: wz, yaw } = folded < 1 ? laid[i] : w, o = 3.6 * HOMES[i].k * lie; under.put(wx + o * cos(yaw), wz - o * sin(yaw), yaw, 2.6 + 0.4 * w.up + 2.6 * lie, 4 + 0.4 * w.up, 0, shades * (0.7 - 0.25 * w.up * live), 0, n); } // (each wall its own, softer as it is lifted, and out under it as it lies fallen)
   }
   /** What of its is in the air: `f`, `big`, a trail `long` and `wide` behind it. */
   function burns(f, big, long, wide, fades) {

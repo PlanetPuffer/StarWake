@@ -13,6 +13,19 @@ import { baseSim, baseWith } from './basefightkit.js';
 const made = Object.fromEntries(Object.entries(DRAWN).map(([name, draw]) => { const k = createKit(); draw(k); const g = k.finish(); g.computeBoundingBox(); return [name, g]; }));
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 
+/** No two of the fallen walls of the `k`th drawn lie over one another, seen from above: some line parts each pair's outlines. */
+function crossed(root, k) {
+  const outline = (i) => { const g = made[`wall ${i}`].attributes.position, m = new Matrix4(), v = new Vector3(); root.getObjectByName(`bloom bulwark wall ${i}`).getMatrixAt(k, m); return hull(Array.from({ length: g.count }, (_, j) => { v.fromBufferAttribute(g, j).applyMatrix4(m); return [v.x, v.z]; })); };
+  const all = [0, 1, 2, 3].map(outline);
+  const parted = (a, b) => [a, b].some((of) => of.some((p, j) => { const q = of[(j + 1) % of.length], nx = q[1] - p[1], nz = p[0] - q[0], span = (o) => o.map(([x, z]) => x * nx + z * nz), s = span(a), t = span(b); return Math.max(...s) <= Math.min(...t) || Math.max(...t) <= Math.min(...s); }));
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.ok(parted(all[i], all[j]), `walls ${i} and ${j} lie through each other`);
+}
+function hull(points) {
+  const turns = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (list) => { const out = []; for (const p of list) { while (out.length > 1 && turns(out.at(-2), out.at(-1), p) <= 0) out.pop(); out.push(p); } out.pop(); return out; };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+
 test('it is drawn where the sim has it: how high it hangs, where its gate is, its walls on the ground beside it', () => {
   assert.ok(Math.abs(BULWARK_OVER - BULWARK.over) < 0.01 && Math.abs(BULWARK_NOSE - BULWARK.nose) < 0.01);
   const front = Math.min(made['gate 1'].boundingBox.min.z, made['gate -1'].boundingBox.min.z);
@@ -142,5 +155,8 @@ test('it is seen in its pod as that opens, out of it, among its pack, its missil
   look();
   for (let i = 0; i < 90; i++) look();
   assert.ok(called.has('sapBurst') && !called.has('explosion'));
+  sim.time += 3; // (its walls are down)
+  look();
+  for (let k = 0; k < drawn('body'); k++) { bodyMesh.getMatrixAt(k, mid); if (Math.hypot(mid.elements[12] - mesh.position.x, mid.elements[14] - mesh.position.z) < 4) crossed(root, k); }
   view.dispose();
 });
