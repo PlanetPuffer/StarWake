@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Quaternion, Vector3 } from 'three';
-import { shipGap, shipHit } from '../src/sim/boss.js';
+import { hullOf, shipGap, shipHit } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
 import { BASES, EVERYTHING, baseSim, baseWith, crossed } from './basefightkit.js';
 import { SHOT_WAYS, isShot } from './diggerkit.js';
@@ -12,6 +12,7 @@ import { LOST } from '../src/sim/bulwark.js';
 import { onto } from '../src/sim/packway.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { BOLT_RADIUS } from '../src/sim/world.js';
+import { axleOf, gunWay } from '../src/sim/skygun.js';
 import { SKYGUARD, SKYGUARD_COMES, createSkyguards } from '../src/sim/skyguard.js';
 import { PRIMARY_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -79,10 +80,30 @@ test('a shot at the end of its gun hits it, and one under the barrel goes by', (
   let b = null;
   fly(sim, 60, () => { b ??= all(sim).find((o) => o.ship.role === 'skyguard'); });
   const { ship } = b, { flight: { position: p, quaternion: q } } = ship, at = (x, y, z) => new Vector3(x, y, z).applyQuaternion(q).add(p);
+  Object.assign(ship.skyguard.aim, { yaw: b.yaw, pitch: 0 }); // (level, straight before it)
+  fly(sim, DT);
   assert.ok(shipHit(ship, at(-30, 2.65, -13), at(30, 2.65, -13), 0, 1) !== null, 'across its mouth');
   assert.ok(shipHit(ship, at(-30, -4, 0), at(30, -4, 0), 0, 1) !== null, 'its drum');
   assert.equal(shipHit(ship, at(-30, -3, -10), at(30, -3, -10), 0, 1), null, 'under the barrel');
   assert.ok(shipGap(ship, at(0, 2.65, -13.2), 1) < 0.1);
+});
+
+test('its gun is hit where it points, whichever way that is, and a shot through where it is not goes by', () => {
+  const sim = guarded({ seed: 2 });
+  let b = null;
+  fly(sim, 60, () => { b ??= all(sim).find((o) => o.ship.role === 'skyguard'); });
+  const { ship } = b, { aim } = ship.skyguard, said = [];
+  for (let i = 0; i < 8; i++) for (const pitch of [-0.3, 0.5, 1.4]) {
+    Object.assign(aim, { yaw: b.yaw + (i * Math.PI) / 4, pitch });
+    ship.dmg.hull = ship.dmg.hullMax;
+    fly(sim, DT);
+    const way = gunWay(ship, new Vector3()), axle = axleOf(ship, new Vector3()), side = new Vector3(-way.z, 0, way.x).normalize(), up = new Vector3().crossVectors(side, way), body = new Vector3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw));
+    const meets = (p) => shipHit(ship, p.clone().addScaledVector(side, 9), p.clone().addScaledVector(side, -9), 0, 1) !== null, out = (v, far, over = 0) => axle.clone().addScaledVector(v, far).addScaledVector(up, over);
+    const is = [6, 9, 11, 13].map((far) => meets(out(way, far))), past = [11, 13].flatMap((far) => [meets(out(way, far, 4)), meets(out(way, far, -4))]);
+    const back = way.clone().setY(-way.y), left = back.angleTo(way) > 0.5 && meets(out(back.negate(), 12)), level = way.angleTo(body) > 0.6 && meets(out(body, 12)); // (straight behind it; and along the body, where it lies at rest)
+    if (!is.every(Boolean) || past.some(Boolean) || left || level) said.push(`${i * 45} degrees round, ${pitch} up: ${is}, over and under it ${past}, behind ${left}, along the body ${level}`);
+  }
+  assert.deepEqual(said, []);
 });
 
 // ---------- where it goes, and where it plants: watched step by step ----------
@@ -294,7 +315,7 @@ test('a bolt, a missile, a mortar\'s shell and a blast beside it take hull off i
     for (const [turn, x, z] of [[1.3, 0, 0], [0, 35, 0], [-2, 0, -35]]) {
       b.yaw += turn; p.x += x; p.z += z;
       p.y = sim.terrain.surfaceAt(p.x, p.z) + SKYGUARD.over;
-      const end = new Vector3(p.x - Math.sin(b.yaw) * 12, p.y, p.z - Math.cos(b.yaw) * 12);
+      const end = gunWay(b.ship, new Vector3()).multiplyScalar(12).add(axleOf(b.ship, new Vector3()));
       assert.ok(takes(sim, b, 'bolt', end, phase) > 0, `${phase}, turned ${turn}, moved ${x}, ${z}`);
       assert.ok(takes(sim, b, 'missile', p, phase) > 0);
     }
@@ -525,7 +546,7 @@ function rig({ at = 360, shut = () => false, solid = [], list = [] } = {}) {
   const along = (_, far) => { const i = Math.min(19, Math.floor(far / 10)); return { x: at, z: 100 - far, i, nx: -1, nz: 0 }; };
   const sim = { time: 0, terrain: { surfaceAt: () => 0 } }, tower = { alive: true, flight: { position: new Vector3(0, 10, 0) } }, pack = { lane, far: 100, gap: points[20], bells: [] };
   const guards = createSkyguards({ sim, emit: () => {}, clear: (from, to) => !shut(from, to) }, { ground: { ways: [{}], marks: [{ kind: 'tower', e: tower }] }, packs: [pack], list, solid, lane: along, laidOf: (p) => p.far, whole: () => true });
-  const ship = { id: 1, alive: true, stun: 0, flight: { position: new Vector3(at, SKYGUARD.over, 20), velocity: new Vector3(), quaternion: new Quaternion() } };
+  const ship = { id: 1, alive: true, stun: 0, hull: hullOf({ boxes: [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]] }), flight: { position: new Vector3(at, SKYGUARD.over, 20), velocity: new Vector3(), quaternion: new Quaternion() } };
   const b = { ship, pack, ...guards.of(ship, 80, 8, ship.flight.position, 3) };
   Object.assign(b, { climbs: 0, age: SKYGUARD.hurry, yaw: 0 });
   const run = (till, seconds = 60) => { for (let t = 0; t < seconds && !till(); t += DT) { sim.time += DT; guards.step(b, DT); } assert.ok(till(), `${b.phase} ${b.leg} at ${ship.flight.position.x}, ${ship.flight.position.z}`); };

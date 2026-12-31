@@ -1,8 +1,9 @@
 // The Bloom's sky guard (the design of its attack on Cairn, section 6): a gun for the sky that goes with a pack of soldiers (packs.js), whose place in the pod it has for three of them.
 // It rolls along its pack's lane, behind it, by the way it points and never to a side. It plants itself off that, where it has the sky over the base and something of the base's before it, and where you can get at it.
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { offWall } from '../gen/baseplan.js';
 import { openAt } from './basevehicles.js';
+import { refitHull } from './boss.js';
 import { hypot2 } from './hypot.js';
 import { SKYGUN, createSkyguns, laidOn } from './skygun.js';
 
@@ -32,6 +33,18 @@ const LOOKS = 0.1, BLIND = 5, STUCK = 8;  // s: between two looks at what there 
 const HALTS = 62;                         // units short of a wall that stands, left alone
 const UP = new Vector3(0, 1, 0), _a = new Vector3(), _b = new Vector3();
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+
+const GUN = 2, _tip = new Quaternion(), X = new Vector3(1, 0, 0); // which of its hit boxes is its gun (shipplan.js skyguardDesign)
+/** The gun among its hit boxes turned about its axle to where it points, its body at `yaw`: `at`: how it lay when this was last done, and how far ahead of the axle the box's middle is. */
+function laysGun(ship, yaw, at) {
+  const { aim } = ship.skyguard, round = aim.yaw - yaw, { hull } = ship, box = hull.solids[GUN];
+  if (round === at.round && aim.pitch === at.pitch) return;
+  at.round = round; at.pitch = aim.pitch;
+  box.turn.setFromAxisAngle(UP, round).multiply(_tip.setFromAxisAngle(X, aim.pitch));
+  box.inv.copy(box.turn).invert();
+  box.center.set(0, 0, at.ahead).applyQuaternion(box.turn).y += SKYGUN.axle;
+  refitHull(hull);
+}
 
 /** The sky guards of createPacks (packs.js), which hands them over as they climb out: `packs`, `list` its own, `solid` the bodies on the ground, `lane` its `along`, `laidOf` how far along its lane a pack is, `whole` the section still in its way. */
 export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, list, solid, lane: along, laidOf, whole }) {
@@ -212,7 +225,9 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     /** What `ship`, come for `counts` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. `ship.skyguard` is what the drawing reads: made here, and written in place from then on (`fires`: when the shot is due that its light gathers for, null for none; `heavy`: that is one for the ground). */
     of(ship, far, i, from, counts) {
       ship.skyguard = { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: -Infinity, heavy: false, stunned: false };
-      return { skyguard: true, counts, age: 0, climbs: SKYGUARD.climb, far, i, phase: 'goes', t: 0, leg: 'lane', at: false, stuck: 0, looked: 0, on: 0, seen: 0, spot: { n: 0, step: 0, from: far, again: 0, far, x: 0, z: 0, ax: 0, az: 0, yaw: 0, sides: 0 }, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: SKYGUARD.front, comes: true, half: SKYGUARD.half, front: SKYGUARD.front, stern: SKYGUARD.stern } };
+      const gun = ship.hull.solids[GUN];
+      gun.turn = new Quaternion(); gun.inv = new Quaternion();
+      return { skyguard: true, lain: { round: 0, pitch: 0, ahead: gun.center.z }, counts, age: 0, climbs: SKYGUARD.climb, far, i, phase: 'goes', t: 0, leg: 'lane', at: false, stuck: 0, looked: 0, on: 0, seen: 0, spot: { n: 0, step: 0, from: far, again: 0, far, x: 0, z: 0, ax: 0, az: 0, yaw: 0, sides: 0 }, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: SKYGUARD.front, comes: true, half: SKYGUARD.half, front: SKYGUARD.front, stern: SKYGUARD.stern } };
     },
     step(b, dt) {
       const ship = b.ship, g = ship.skyguard, p = ship.flight.position, stunned = b.climbs === 0 && ship.stun > 0;
@@ -235,6 +250,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
       ship.flight.quaternion.setFromAxisAngle(UP, b.yaw);
       g.phase = b.phase; g.t = b.t;
       if (b.climbs === 0) guns.step(b, dt); // (skygun.js: it alone writes `aim`, `fires`, `fired` and `heavy` from here on)
+      laysGun(ship, b.yaw, b.lain);
     },
     /** It is lost, and lies where it is with its gun on the ground before it: nobody passes under that now. */
     dies(b) { b.body.front = b.body.nose = SKYGUARD.fallen; tells(b, 'dies'); },
