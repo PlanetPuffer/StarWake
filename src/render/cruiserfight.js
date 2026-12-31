@@ -26,8 +26,8 @@ const JAW = ['jaw0', 'jaw1', 'jaw2'];
 const JAWS = 1.6;                // a satellite's jaws shut at this rate (of their way a second)
 const SPOIL = 4;                 // the blast in a breech whose shot is spoiled (effects.explosion)
 const Z = new THREE.Vector3(0, 0, 1);
-/** The rogues' (roguecruiser.js): how fast its engines' flames and its guns follow (a second), how far a gun turns off its nose (radians), its flames as it glides against a run's, how much longer they are as a run begins (`surge`), and from what share of its hull a part smokes. */
-const ROGUE = { burns: 6, surge: 0.8, aims: 2.5, turns: 0.3, idles: 0.62, smokes: 0.5 };
+/** The rogues' (roguecruiser.js): how fast its engines' flames and its guns follow (a second), how far a gun turns off its nose (radians), its flames as it glides against a run's, how much longer they are as a run begins (`surge`); on a run they come up at once, whatever the sim's are still spooling (by `kicks` of a whole burn a second), their core full as it begins and `cruises` of it at speed; and from what share of its hull a part smokes. */
+const ROGUE = { burns: 6, surge: 0.8, aims: 2.5, turns: 0.3, idles: 0.62, kicks: 5.9, cruises: 0.45, smokes: 0.5 };
 
 const _at = new THREE.Vector3(), _to = new THREE.Vector3(), _way = new THREE.Vector3(), _s = new THREE.Vector3();
 const _aim = { yaw: 0, pitch: 0 }, _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
@@ -112,7 +112,10 @@ export function createCruiserFight(sim, root, effects, cruisers) {
     if (!c.alive) return;
     state.act = THREE.MathUtils.lerp(d.prevAct, fly.act, alpha);
     state.lean = THREE.MathUtils.lerp(d.prevLean, fly.lean, alpha);
-    state.engine += (fly.engine * (fly.state === 'run' ? 1 + ROGUE.surge * Math.max(0, 1 - f.velocity.length() / FLIGHT.run) : ROGUE.idles) - state.engine) * (1 - Math.exp(-dt * ROGUE.burns));
+    const runs = fly.state === 'run', slow = Math.max(0, 1 - f.velocity.length() / FLIGHT.run), eased = 1 - Math.exp(-dt * ROGUE.burns);
+    const burn = runs ? 1 + ROGUE.surge * slow : fly.engine * ROGUE.idles;
+    state.engine = runs && burn > state.engine ? Math.min(burn, state.engine + ROGUE.kicks * dt) : state.engine + (burn - state.engine) * eased;
+    state.kick += ((runs ? ROGUE.cruises + (1 - ROGUE.cruises) * slow : 0) - state.kick) * (1 - Math.exp(-dt * (runs ? 2.5 * ROGUE.burns : ROGUE.burns)));
     for (let i = 0; i < fly.fins.length; i++) {
       const { lit, fire } = fly.fins[i];
       state.heat[i] = Math.min(1, 0.08 + 0.3 * lit + 0.62 * fire * lit);

@@ -116,7 +116,6 @@ const CRUISERS = "the cruisers' sounds are build 3 of their design";
 /** Event type to why it makes no sound. */
 export const QUIET = Object.freeze({
   satMends: 'the comms say it; the jaws shut far off',
-  sheath: 'the rogues\' cruiser, which only the debug key calls: its sounds are still to come',
   starwakeNext: 'its model is made ahead, nothing seen', starwakeHome: 'nobody sees or feels it: the light hides the sky it brings back', starwakeAboard: 'you are in its seat, in the dark, and hear its engine next', starwakeOver: 'the dark has fallen already, and the sector begins again', starwakeBare: 'half a second before its guns snap on, which is heard', starwakeSears: 'sparks, and your shield and hull say it',
   shutterFed: 'each step it is fuller is heard (shutterFills), and the shot as it is fired',
   airfieldLaunch: 'the fighter rolls out at a walk; its run down the strip is heard (airfieldRun)',

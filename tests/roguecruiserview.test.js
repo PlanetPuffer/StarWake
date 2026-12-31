@@ -158,3 +158,32 @@ test('it comes apart in three at its end, and gone it is taken down', () => {
   other.fight.handle({ type: 'sheath', what: 'gone', id: other.c.id });
   assert.ok(!other.cruisers.ships.includes(other.ship));
 });
+
+test('as she launches her engines are at their full burn within 0.3 s, a white-hot core at each mouth no wider than it', () => {
+  const { c, ship, frame } = called(), child = (name) => ship.object.children.find((o) => o.name === name);
+  const fires = child('rogue cruiser fires'), long = () => child('flame').material.uniforms.uLong.value;
+  const mouths = child('flame').geometry.attributes, wide = new Map(); // each engine's mouth, by its place across her
+  for (let v = 0; v < mouths.centre.count; v++) wide.set(mouths.centre.getX(v).toFixed(1), mouths.size.getX(v) * 2);
+  /** The fires at her stern: how wide each, and at which engine. */
+  const cores = () => Array.from({ length: fires.visible ? fires.count : 0 }, (_, i) => {
+    const m = new THREE.Matrix4(), at = new THREE.Vector3();
+    fires.getMatrixAt(i, m);
+    at.setFromMatrixPosition(m);
+    return { x: at.x.toFixed(1), z: at.z, wide: new THREE.Vector3().setFromMatrixColumn(m, 0).length() };
+  }).filter((f) => f.z > 50);
+  let was = 'run';
+  for (let i = 0; i < 60 * 45 && !(c.fly.state === 'run' && was !== 'run'); i++) { was = c.fly.state; frame(); }
+  assert.ok(c.fly.state === 'run' && was !== 'run', 'she launches');
+  assert.equal(wide.size, 3);
+  const lengths = [];
+  for (let i = 0; i < 18; i++) frame();
+  lengths.push(long());
+  const at = cores();
+  for (let i = 0; i < 60; i++) { frame(); lengths.push(long()); }
+  assert.ok(lengths[0] >= 0.95 * Math.max(...lengths), `${lengths[0]} of ${Math.max(...lengths)}`);
+  assert.equal(new Set(at.map((f) => f.x)).size, 3, JSON.stringify(at));
+  for (const f of at) assert.ok(f.wide <= wide.get(f.x) + 1e-6, `${f.wide} in a mouth ${wide.get(f.x)}`);
+  for (let i = 0; i < 60 * 45 && c.fly.state !== 'glide'; i++) frame();
+  for (let i = 0; i < 60; i++) frame();
+  assert.equal(cores().length, 0, 'none as she glides');
+});

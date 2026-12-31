@@ -4,7 +4,7 @@
 // through from its hinge, a bore, a peak's mouth and the wires in its point light up before they fire.
 import * as THREE from 'three';
 import { DYING } from '../gen/cruiserplan.js';
-import { BREAKS, FINS, GUNS, LENGTH, PART, PRONGS, PROW, UNIT, drawnIn, finFrame, footOf, frame, prongEnd, standing } from '../gen/roguecruiserplan.js';
+import { BREAKS, ENGINES, FINS, GUNS, LENGTH, PART, PRONGS, PROW, UNIT, drawnIn, finFrame, footOf, frame, prongEnd, standing } from '../gen/roguecruiserplan.js';
 import { HEATS, PAINTS, PALETTE, rogueCruiser, roughPlate } from '../gen/shipkit/roguecruiser.js';
 import { PARTS, SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { restState } from '../gen/shipkit/motion.js';
@@ -23,8 +23,10 @@ const GIVES = [0.75, 0.36, 0.36, 0.2]; // the share of each heat's colour a fin'
 const STORM = new THREE.Color(0.62, 0.76, 1), LIGHTS = { compact: new THREE.Color(0x58a8ff), hegemony: new THREE.Color(0xffa030), bloom: new THREE.Color(0x9dff50) };
 /** A fin's jet, no brighter than one of your own (thrusters.js) when both its layers lie one on the other: the fire round a blue-white heart. How long at full, its flicker's share. */
 export const JET = { fire: new THREE.Color(0.95, 0.36, 0.1), heart: new THREE.Color(0.5, 0.62, 0.85), long: 32, heartLong: 0.5, heartWide: 0.55, flicker: 0.14 };
+/** Her engines' core as she runs, at each mouth over their own flames: the fins' fire round a heart that is white. How long, its share of the mouth's width and the heart's of that. */
+const CORE = { heart: new THREE.Color(0.85, 0.9, 1), long: 52, wide: 0.92, heartLong: 0.55, heartWide: 0.6 };
 const SPARK = { legs: 3, wide: 0.13, wild: 0.7, every: 0.05 }; // a spark from prong to prong: so many straight legs, how thick, how far they stray, how long each lasts
-const MOST = FINS.length * 2 + PRONGS.length * SPARK.legs;
+const MOST = (FINS.length + ENGINES.length) * 2 + PRONGS.length * SPARK.legs;
 
 /** A part shot off: how fast it goes out and `back`, one from before her middle ahead instead, not along her side (units a second), what it `keeps` of her own way (no more, or it would hover along with her), how fast it turns, and once it is so old and so far off it is drawn no more. */
 const LOOSE = { out: 62, back: 46, keeps: 0.4, turns: [0.9, 1.7], drag: 1 / 9, old: 18, off: 1600 };
@@ -97,7 +99,7 @@ export function* rogueCruiserSteps() {
     rogueCruiser(k);
     yield;
     const geometry = yield* k.finishSteps();
-    shapes[fine] = { geometry, parts: k.parts, flames: flamesOf(k.engines, { fine }) };
+    shapes[fine] = { geometry, parts: k.parts, engines: k.engines, flames: flamesOf(k.engines, { fine }) };
     yield;
     if (fine) shapes[fine].pieces = piecesOf(shapes[fine]);
   }
@@ -138,7 +140,7 @@ const fireMaterial = () => new THREE.ShaderMaterial({
 const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 const _m = new THREE.Matrix4(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _tint = new THREE.Color();
 /** The fire of her fins and the sparks of her point, in her own drawing: one draw, none when nothing burns. */
-function createFires(object) {
+function createFires(object, engines) {
   const material = fireMaterial(), mesh = new THREE.InstancedMesh(jetGeometry(), material, MOST), at = frame(), ends = PRONGS.map(() => new THREE.Vector3());
   mesh.name = 'rogue cruiser fires';
   mesh.frustumCulled = false;
@@ -165,6 +167,7 @@ function createFires(object) {
       was = next;
     }
   }
+  const astern = new THREE.Vector3(0, 0, 1), right = new THREE.Vector3(1, 0, 0), up = new THREE.Vector3(0, 1, 0);
   return {
     mesh,
     sync(state, gone, time) {
@@ -177,6 +180,12 @@ function createFires(object) {
         const long = JET.long * (0.25 + 0.75 * fire) * (1 - JET.flicker * hash(Math.floor(time * 40), i)), from = _from.copy(at.mouth).addScaledVector(at.way, -mouth.lip * 0.6);
         put(from, at.across, at.face, at.way, mouth.wide * 1.9, mouth.high * 1.9, long, JET.fire, 0.4 + 0.6 * fire);
         put(from, at.across, at.face, at.way, mouth.wide * 1.9 * JET.heartWide, mouth.high * 1.9 * JET.heartWide, long * JET.heartLong, JET.heart, fire);
+      });
+      if (state.kick > 0.02) engines.forEach(([x, y, z, w, h], i) => {
+        if (gone.has(ENGINES[i].name)) return;
+        const long = CORE.long * (0.4 + 0.6 * state.kick) * (1 - JET.flicker * hash(Math.floor(time * 40), i + 3)), wide = 2 * w * CORE.wide, high = 2 * h * CORE.wide, from = _from.set(x, y, z);
+        put(from, right, up, astern, wide, high, long, JET.fire, state.kick);
+        put(from, right, up, astern, wide * CORE.heartWide, high * CORE.heartWide, long * CORE.heartLong, CORE.heart, state.kick);
       });
       if (state.spark > 0.02 && !gone.has('prow')) {
         const beat = Math.floor(time / SPARK.every), back = drawnIn(state.act);
@@ -197,8 +206,8 @@ function createFires(object) {
 const _spun = new THREE.Quaternion();
 const _legs = Array.from({ length: SPARK.legs + 1 }, () => new THREE.Vector3()), _way = new THREE.Vector3(), _across = new THREE.Vector3(), _face = new THREE.Vector3(), _from = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Vector3();
 
-/** What she is doing, at rest: `act` how far open, `lean` her fins' (radians), `parted` her point; `guns`, how each looks (radians) and its kick; and what is lit, 0 to 1: `heat` and `jets` her fins', `bores` her guns', `peaks`, `spark` her point's; `engine`, how hard they burn. */
-const restOf = () => ({ ...restState(), lean: 0, parted: 0, guns: GUNS.map(() => ({ yaw: 0, pitch: 0, kick: 0 })), heat: [0, 0, 0], jets: [0, 0, 0], bores: GUNS.map(() => 0), peaks: [0, 0], spark: 0, engine: 0.2 });
+/** What she is doing, at rest: `act` how far open, `lean` her fins' (radians), `parted` her point; `guns`, how each looks (radians) and its kick; and what is lit, 0 to 1: `heat` and `jets` her fins', `bores` her guns', `peaks`, `spark` her point's; `engine`, how hard they burn, and `kick`, the core at their mouths. */
+const restOf = () => ({ ...restState(), lean: 0, parted: 0, guns: GUNS.map(() => ({ yaw: 0, pitch: 0, kick: 0 })), heat: [0, 0, 0], jets: [0, 0, 0], bores: GUNS.map(() => 0), peaks: [0, 0], spark: 0, engine: 0.2, kick: 0 });
 
 /** Where the stump of part `p` of her plan is, open by `act`, into `out` (her own frame, the plan's units). */
 export function stumpAt(p, act, lean, out) {
@@ -232,7 +241,7 @@ export function createRogueCruiser() {
   peaks.forEach((i) => hue[i].copy(LIGHTS.bloom));
   point.forEach((i) => hue[i].copy(STORM));
   u.uUnit.value = 7; // how big a burnt hole in her is
-  const state = restOf(), gone = new Set(), fires = createFires(object);
+  const state = restOf(), gone = new Set(), fires = createFires(object, fine.engines);
   object.name = 'cruiser sheath';
   object.scale.setScalar(UNIT);
   for (const p of fine.parts) { // no plate over a hole there is not
@@ -290,7 +299,7 @@ export function createRogueCruiser() {
   function dropped(l) { l.mesh.removeFromParent(); l.mesh.material.dispose(); }
   /** She comes apart: her hull gives way to three pieces of it. */
   function apart() {
-    state.jets.fill(0); state.heat.fill(0); state.bores.fill(0); state.peaks.fill(0); state.spark = 0;
+    state.jets.fill(0); state.heat.fill(0); state.bores.fill(0); state.peaks.fill(0); state.spark = state.kick = 0;
     pose();
     u.uHurt.value = Math.max(u.uHurt.value, 1);
     const ends = [-BEYOND, ...BREAKS.map((z) => z / UNIT), BEYOND];
@@ -313,6 +322,7 @@ export function createRogueCruiser() {
     const was = dying, from = (z, size) => blast(_d.set(0, 8, z).applyQuaternion(object.quaternion).add(object.position).clone(), size);
     dying += dt;
     state.engine *= Math.exp(-dt * 1.5);
+    state.kick *= Math.exp(-dt * 5);
     for (let i = 0; i < 3; i++) { state.jets[i] *= Math.exp(-dt * 5); state.heat[i] *= Math.exp(-dt * 1.2); }
     for (const [when, along, size] of SMALL) if (was < when && dying >= when) from((along * LENGTH) / 2, size);
     if (dying < DYING) return;
