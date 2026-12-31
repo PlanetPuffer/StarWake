@@ -23,12 +23,13 @@ import { DEVILFISH_SOUNDS } from './devilfish.js';
 import { DIGGER_SOUNDS } from './digger.js';
 import { DIVER_SOUNDS } from './diver.js';
 import { DOCK_SOUNDS } from './dock.js';
-import { FIGHT_SOUNDS } from './fight.js';
+import { FIGHT_SOUNDS, swallow } from './fight.js';
 import { GATE_SOUNDS } from './gate.js';
 import { GHOST_SOUNDS } from './ghost.js';
 import { GROUNDWAR_SOUNDS } from './groundwar.js';
 import { playHail } from './hail.js';
 import { ORGAN_SOUNDS } from './organ.js';
+import { ROGUE_GUN_SOUNDS } from './rogueguns.js';
 import { SATELLITE_SOUNDS } from './satellitesounds.js';
 import { SILENT_SOUNDS } from './silent.js';
 import { STORM_SOUNDS } from './storm.js';
@@ -99,11 +100,7 @@ export const SOUNDS = Object.freeze({
   /** The Ovarch spitting an arrangement, a gulp for each shape (`name`, sim/volleys.js): one, a quick five, a long rolling six, a round eight, or a long swallow for the curtain. */
   acidGulp: { bus: 'blasts', takes: 1, dur: (name) => GULPS[name].at.at(-1) + GULPS[name].long, play(k, t, out, name) {
     const { at, from, long } = GULPS[name];
-    at.forEach((when, i) => {
-      const f = from * (1 + 0.04 * (i % 3));
-      k.tone('sine', f, f * 0.35, t + when, long, 0.16, out);
-      k.burst(t + when, long, 0.07, 'lowpass', f * 6, f * 1.5, out);
-    });
+    at.forEach((when, i) => swallow(k, t + when, out, from * (1 + 0.04 * (i % 3)), long));
   } },
   /** Its jets: a long hiss, three times over. */
   acidJets: { bus: 'blasts', takes: 0, dur: 2.3, play(k, t, out) {
@@ -319,6 +316,7 @@ export const SOUNDS = Object.freeze({
   ...GROUNDWAR_SOUNDS,
   ...ORGAN_SOUNDS,
   ...POWER_SOUNDS,
+  ...ROGUE_GUN_SOUNDS,
   ...SATELLITE_SOUNDS,
   ...SILENT_SOUNDS,
   ...STORM_SOUNDS,

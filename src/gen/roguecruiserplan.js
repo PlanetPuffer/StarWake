@@ -136,7 +136,7 @@ function missesPoint(from, target, half, act, parted = 0, gone = WHOLE.gone) {
 }
 /**
  * Whether gun `i` can fire at `target` (in her own drawing's lengths) and its shot go clear of every part of her: her point, whole or
- * parted, and the other guns. `state`: { act, parted (0 to 1), gone (the names of the parts shot off) }. One that says no is not to be fired.
+ * parted, and the other guns, laid as it is or straight ahead. `state`: { act, parted (0 to 1), gone (the names of the parts shot off) }. One that says no is not to be fired.
  */
 export function clear(i, target, state = WHOLE) {
   const { act = 1, gone = WHOLE.gone } = state, { kind, size } = GUNS[i], { body } = MUZZLE[kind], half = boreOf(i), aim = aimOf(i, target, act, _aim);
@@ -147,13 +147,40 @@ export function clear(i, target, state = WHOLE) {
     for (let j = 0; j < GUNS.length; j++) {
       if (j === i || gone.includes(GUNS[j].name)) continue;
       const [c, d, r] = MUZZLE[GUNS[j].kind].body;
-      if (!past(_a, target, half, onGun(j, c, act, aim, _c), onGun(j, d, act, aim, _d), r * GUNS[j].size)) return false;
+      const thick = r * GUNS[j].size;
+      if (!past(_a, target, half, onGun(j, c, act, aim, _c), onGun(j, d, act, aim, _d), thick) || !past(_a, target, half, onGun(j, c, act, AHEAD, _c), onGun(j, d, act, AHEAD, _d), thick)) return false;
     }
   }
   return true;
 }
 /** The same of peak `i`'s beam, which she fires shut. */
 export const peakClear = (i, target, state = WHOLE) => !(state.gone ?? WHOLE.gone).includes(PEAKS[i].name) && missesPoint(peakAt(i, 0, _a), target, PEAKS[i].r, 0, state.parted, state.gone);
+
+/** Her point's own shot leaves from between its parted prongs, this far ahead of their ends (so that it never starts inside them), and swings this far off straight ahead and no further (radians). */
+const BEFORE = 0.4, LEANS = 0.6;
+/** Where that is, on a ship open by `act`, into `out`. */
+export function noseAt(act = 1, out = new Vector3()) {
+  out.set(0, 0, 0);
+  for (const p of PRONGS) out.addScaledVector(prongEnd(p, 1, _u), 1 / PRONGS.length);
+  out.z += drawnIn(act) - BEFORE;
+  return out;
+}
+/** Half as wide as it may be: no wider than the gap between two of the prongs' ends. */
+export const NOSE_BORE = Math.min(...PRONGS.flatMap((p, i) => PRONGS.slice(i + 1).map((q) => prongEnd(p, 1, new Vector3()).distanceTo(prongEnd(q, 1, new Vector3()))))) / 2;
+/** Whether her point can fire at `target` (in her own drawing's lengths), clear of her prongs and her guns; `state` as `clear`'s. */
+export function noseClear(target, state = WHOLE) {
+  const { act = 1, gone = WHOLE.gone } = state;
+  if (act < 1 || gone.includes('prow')) return false;
+  noseAt(act, _a);
+  _t.subVectors(target, _a).normalize();
+  if (-_t.z < Math.cos(LEANS)) return false;
+  for (let j = 0; j < GUNS.length; j++) {
+    if (gone.includes(GUNS[j].name)) continue;
+    const [c, d, r] = MUZZLE[GUNS[j].kind].body;
+    if (!past(_a, target, NOSE_BORE, onGun(j, c, act, AHEAD, _c), onGun(j, d, act, AHEAD, _d), r * GUNS[j].size)) return false;
+  }
+  return true;
+}
 
 // ---------- her parts ----------
 /**

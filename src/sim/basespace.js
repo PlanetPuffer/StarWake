@@ -11,7 +11,7 @@ import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
 import { CHARGE } from './crescentcharge.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, levelStands, onDuty } from './base.js';
-import { SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, podsFor, satBreaks, wavesOf } from './baseattack.js';
+import { SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, lastOfAll, podsFor, podsMore, satBreaks, wavesOf } from './baseattack.js';
 import { ALONE, BY_CLOCK, FOLLOWS, baseNow, bothWaves, createGroundAlone, raiderKept, satOf, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt, crossing } from './baseboth.js';
 import { FALLING, comeAfter, createTelling } from './basefight.js';
 import { CAPITAL_ARRIVAL } from './capital.js';
@@ -24,7 +24,7 @@ import { createShipsUp } from './baseshipsup.js';
 import { createSatellite, satBegins } from './satellite.js';
 import { fitOut, shieldFails } from './lander.js';
 import { POD_BREAKS, POD_ON_TOWER, createSpacePods } from './spacepods.js';
-import { STAYS, podWavesAt, podsAlone, podsOf, seatsLeft, shipLeft } from './podsboth.js';
+import { STAYS, podWavesAt, podsAlone, podsFit, podsOf, seatsLeft, shipLeft, tellsOf } from './podsboth.js';
 import { createWaves } from './waves.js';
 
 const OUT = new Vector3(...CAIRN_WAY).negate();                     // the way up from the base, in the space over it
@@ -61,7 +61,8 @@ const FIRST = 16; // s: the first dropships after you arrive
  */
 export const SHIP_ON_DROPSHIP = 9.3;
 export const SHIP_ON_CRUISER = 2.1;
-export const SHIP_ON_POD = 3; // (it has no shield, and is through in half the time)
+export const SHIP_ON_CRESCENT = 2; // (it goes round among them, where a navy's cruiser holds off: at the cruiser's they had its horn tips off by its second turn at your satellite)
+export const SHIP_ON_POD = 0.8; // (it has no shield, and is through in half the time)
 export const SHIP_ON_RAIDER = 3.9;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here; its small guns `rests` times as slow as one's that comes for you, raiders being about it; and how many shots fell the tower. */
 export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, rests: 3, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.72, siege: 1.13 }) });
@@ -100,8 +101,8 @@ export function spaceStart(seed) {
 export function createBaseSpace(world, { seed, sector, by, base: attacked, size = 'assault', quiet = false, both = null }) {
   const base = both ? baseNow(both) : attacked;
   const { sim, emit } = world, rng = createRng(seed).fork('base space'), broken = [], landings = [], as = SIZES[size], pace = SPACE_PACE[size];
-  const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), sent = by !== 'bloom' ? null : both ? podsOf(both) : podsFor(sector, size, rng.fork('pods apart')), list = sent ? sent.waves : both ? bothWaves(sector, size) : wavesOf(sector, size, pace.next), total = sent ? list.flat().length : both ? bothDrops(sector, size) : drops(sector, size), force = forceAt(sector, size);
-  const { mix, lots: together, room, host } = raidersOf(by, sector, sim.ship.side), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks'), withShip = Boolean(sent?.ship.length), fells = sent ? POD_ON_TOWER[size][sent.each] : 1 / CRUISER.shots;
+  const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), sent = by !== 'bloom' ? null : both ? podsOf(both) : podsFor(sector, size, rng.fork('pods apart'), false, false, lastOfAll(seed, levelStands(attacked.sat)), podsMore(size, levelStands(attacked.sat))), list = sent ? sent.waves : both ? bothWaves(sector, size) : wavesOf(sector, size, pace.next), total = sent ? list.flat().length : both ? bothDrops(sector, size) : drops(sector, size), force = forceAt(sector, size);
+  const { mix, lots: together, room, ups, host } = raidersOf(by, sector, sim.ship.side), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks'), withShip = Boolean(sent?.ship.length), fells = sent ? POD_ON_TOWER[size] : 1 / CRUISER.shots;
   /** What one of `total` counts for, as many of theirs as a navy's dropships would be, and the shares of all of the force that pays: the cruiser's `due` beside them. */
   const each = sent ? (both ? bothDrops(sector, size) : drops(sector, size)) / total : 1, all = total * each + due;
   const lots = [], satFrom = both ? satOf(both) : levelStands(attacked.sat) > 0 ? satBegins(levelStands(attacked.sat)) : null; // (as it was left, in an attack fought on the ground too)
@@ -230,7 +231,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   /** The Bloom's ship has charged your satellite, its beams on it: as a shot of a cruiser's. */
   function charged() {
     if (over || !sat.whole) return;
-    sat.strike(cruiser.design);
+    sat.strike(cruiser.design, false, true);
     if (!sat.whole) broken.push('sat');
   }
   /** It comes, by the clock; in an attack you come back to it is there, as it was, its next shot where it stood. */
@@ -267,10 +268,15 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     pods.send(w, withShip && w === 0);
     dark++;
   }
+  /** Wave `w` is told of: whether any pod is to come in it. Of its ship's, while that is there or to come, with one that is owed to no wave. */
+  function tells(w) {
+    const offShip = sent.ship.includes(w), there = !offShip || cruiserLeft();
+    return both ? tellsOf(both, w, there ? podsFit(both, list[w], offShip, cruiser ? pods.free : undefined) : 0, offShip).length > 0 : there && (!offShip || cruiserDue() || pods.left > pods.owed);
+  }
   const waves = createWaves(list, both ? { ...(sent ? podWavesAt : wavesAt)(size), from: both.waves } : { first: withShip ? 0 : FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
-    send: pods ? (_lot, w) => sendPod(w) : send, told(w) { emit({ type: 'waveNext', n: w + 1, from: null }); },
+    send: pods ? (_lot, w) => sendPod(w) : send, told(w) { if (!pods || tells(w)) emit({ type: 'waveNext', n: w + 1, from: null, ...(pods && { pods: true }) }); },
   });
-  const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, together, room, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up, sat: () => (sat?.whole ? sat.body : null), borne: withShip ? () => cruiser?.pack.born ?? [] : undefined }), { fliers } = raiders;
+  const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, together, room, ups: both ? undefined : ups, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up, sat: () => (sat?.whole && sat.seared === 0 ? sat.body : null), borne: withShip ? () => cruiser?.pack.born ?? [] : undefined }), { fliers } = raiders;
   /** Whether any of the force is left or to come: a dropship with its load, or the cruiser. */
   const forceLeft = () => (pods ? podsLeft() > 0 || cruiserLeft() : !waves.spent) || comeDown.some((k) => k.phase === 'crosses' && k.ship.alive) || cruiserLeft() || (both !== null && ground.left() > 0);
   const up = () => (pods ? pods.up : landings.reduce((n, k) => n + k.ship.alive, 0));
@@ -370,7 +376,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     takes(ship, source) {
       if (source === sat?.body.id) return sat.takes(ship);
       sat?.helped(ship);
-      return !ships.has(source) ? 1 : sim.difficulty.hull * (ship.role === 'shellpod' ? SHIP_ON_POD : ship.ofLanding ? SHIP_ON_DROPSHIP : ship === cruiser || ship.mount?.host === cruiser ? SHIP_ON_CRUISER : SHIP_ON_RAIDER);
+      return !ships.has(source) ? 1 : sim.difficulty.hull * (ship.role === 'shellpod' ? SHIP_ON_POD : ship.ofLanding ? SHIP_ON_DROPSHIP : ship === cruiser || ship.mount?.host === cruiser ? (sent ? SHIP_ON_CRESCENT : SHIP_ON_CRUISER) : SHIP_ON_RAIDER);
     },
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship's, or a part of the cruiser's that counts. */
     worth(ship) {
@@ -433,7 +439,8 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
         over = 'won';
         return;
       }
-      if (more && !both?.raiders.length && (!both || up() > 0 || cruiser?.alive)) raiders.next(dt); // (with none of the force left nobody else comes: those that are here are the last of them; nor, in one fought below too, while there is nothing up here for them to fly with)
+      // (over Cairn alone the Bloom's come with its pods: with the last of those settled none come after, and who has a gun and nothing else is not kept from its ship for good)
+      if (more && (!pods || both || podsLeft() > 0) && !both?.raiders.length && (!both || up() > 0 || cruiser?.alive)) raiders.next(dt); // (with none of the force left nobody else comes: those that are here are the last of them; nor, in one fought below too, while there is nothing up here for them to fly with)
     },
   };
 }

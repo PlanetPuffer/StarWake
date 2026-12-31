@@ -8,7 +8,7 @@ import { POD_LANDS, placeFor } from '../src/sim/basepods.js';
 import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
 import { openAt } from '../src/sim/basevehicles.js';
 import { DT, controls } from './simkit.js';
-import { BASES, baseSim, withPosts } from './basefightkit.js';
+import { BASES, baseSim } from './basefightkit.js';
 
 const raid = (o = {}) => baseSim({ by: 'bloom', size: 'raid', base: BASES.start, sector: 8, ...o });
 /** `sim` flown till `done(fight)`, or `most` s; what was told of its pods. */
@@ -134,12 +134,6 @@ test('stunned it drills no further; shot apart so, what is left of it goes in it
   kill(sim, k.ship);
   until(sim, () => k.phase === 'broken', 2);
   until(sim, () => k.phase === 'gone', POD_TIME.shell + 2, quiet);
-});
-
-test('outposts are not gone for: a base that has them has the same raid', () => {
-  const sim = raid({ base: withPosts(BASES.small, ['west', 'north']), posts: ['west', 'north'], seed: 1 });
-  assert.equal(sim.baseFight.posts.undecided, null);
-  until(sim, (f) => f.landings.length === 6, 140);
 });
 
 test('the raid is flown the same again from its seed', () => {

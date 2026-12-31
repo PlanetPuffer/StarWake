@@ -3605,18 +3605,26 @@ const BOMBARD_GUN_SHOTS = () => {
 
 /**
  * The rogues' cruiser flown by the sim round you where you hang still, alone with you: `n` pictures `every` seconds apart of what it does from when `till` (page code, `c` the sim's) first holds,
- * after `does` (page code; `shoot(name)` shoots a part of its plan off, `shoot()` breaks the ship). `eye`: from where, in its own frame as it then stood, the camera going along with it but never turning; null, from your seat with the HUD off.
+ * after `does` (page code; `shoot(name)` shoots a part of its plan off, `shoot()` breaks the ship). `eye`: from where, in its own frame as it then stood, the camera going along with it but never turning; null, from your seat with the HUD off;
+ * `both`: each moment from your seat and then from there; `at: 'you'`: in your ship's frame instead. `starts`: the attacks it begins at you, as soon as it is open and over again as they end, each `[name, seconds it waits first]`, and none but those; null, whatever it likes. `hurts`: its hits tell on you (you are made whole again each step): nothing shocks you else.
  */
-const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, fov = 50, n = 8, every = 0.25 }) => [
+const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], fov = 50, n = 8, every = 0.25, both = false, at = 'it', starts = null, hurts = false }) => [
   { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // few rocks, and no freight
   { call: `(() => {
-    const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, up = new V(0, 1, 0);
-    sim.invincible = true; sim.killAllEnemies(); document.getElementById('hud').style.display = 'none';
+    const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, starts = ${JSON.stringify(starts)}, up = new V(0, 1, 0);
+    sim.invincible = ${!hurts}; sim.killAllEnemies(); document.getElementById('hud').style.display = 'none';
     const c = sim.callRogueCruiser(), stood = f.position.clone();
     if (!c) return 'FAIL: it did not come';
     const step = () => {
       for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') e.alive = false;
       f.position.copy(stood); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
+      if (starts) {
+        const { arms, fly } = c;
+        arms.rest = 9; arms.under = null;
+        if (!arms.now.length && fly.state === 'glide' && fly.act >= 1 && fly.stay - fly.since > 5) { arms.yours = true; arms.now = starts.map(([name, wait]) => ({ name, wait, mark: sim.player, begun: false, struck: false, lines: [], gun: -1, t: 0 })); }
+      }
+      const { dmg } = sim.player;
+      dmg.hull = dmg.hullMax; dmg.shield = dmg.shieldMax;
       sw.advance(1 / 60);
     };
     const shot = (pos, way, radius) => sim.projectiles.spawn({ pos: pos.clone().addScaledVector(way, radius), vel: way.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
@@ -3630,14 +3638,21 @@ const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, fov = 50, n = 8, 
     const q = c.flight.quaternion.clone();
     window.__rc = { off: () => (c.gone.size ? 'off: ' + [...c.gone].join(', ') : 'whole'), on(seconds) { for (let k = Math.round(seconds * 60); k > 0; k--) step(); }, look() {
       if (!eye) return;
-      const cam = sw.gfx.camera, at = c.flight.position;
-      cam.position.set(...eye).applyQuaternion(q).add(at); cam.up.copy(up); cam.lookAt(at); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); sw.view.redraw();
+      const cam = sw.gfx.camera, { position, quaternion } = ${at === 'you' ? 'f' : '{ position: c.flight.position, quaternion: q }'}, at = new V(${on}).applyQuaternion(quaternion).add(position);
+      cam.position.set(...eye).applyQuaternion(quaternion).add(position); cam.up.copy(up); cam.lookAt(at); const was = cam.fov; cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); sw.view.redraw();
+      cam.fov = was; cam.updateProjectionMatrix();
     } };
     ${does};
     return 'after ' + sim.time.toFixed(1) + ' s: ' + c.fly.state + ', ' + __rc.off();
   })()` },
-  ...Array.from({ length: n }, (_, i) => [{ call: `(() => { __rc.on(${i ? every : 1 / 60}); __rc.look(); return __rc.off(); })()` }, { shot: `rogue-${String(i + 1).padStart(2, '0')}` }]).flat(),
+  ...Array.from({ length: n }, (_, i) => {
+    const on = `__rc.on(${i ? every : 1 / 60})`, nth = String(i + 1).padStart(2, '0');
+    if (!both) return [{ call: `(() => { ${on}; __rc.look(); return __rc.off(); })()` }, { shot: `rogue-${nth}` }];
+    return [{ call: `(() => { ${on}; return __rc.off(); })()` }, { shot: `rogue-${nth}-seat` }, { call: "(() => { __rc.look(); return 'from the side'; })()" }, { shot: `rogue-${nth}-side` }];
+  }).flat(),
 ];
+const ROGUE_ACROSS = { eye: [-190, 46, -250], on: [0, -4, -245], fov: 62, both: true, hurts: true }, THREAD_LAID = "c.arms.lines.some((l) => l.ship.of === 'prow' && l.phase === 'hold')";
+const ROGUE_MISSILE = "while (!c.lamps.some((l) => l.shot)) { if (sim.time % 1 < 1 / 60) sim.ordnance.spawn({ kind: 'missile', pos: stood.clone().addScaledVector(up, -4), vel: c.flight.position.clone().sub(stood).setLength(150), damage: 1, life: 9, turnRate: 1, speed: 150, target: c, targetId: c.id, owner: 'player' }); step(); }";
 const ROGUE_BESIDE = [-250, 60, -190], GLIDES = "c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((f) => f.fire > 0.05)";
 /** What it does, by name: from beside it, and as its target sees it. */
 const ROGUE_CRUISERS = {
@@ -3650,6 +3665,17 @@ const ROGUE_CRUISERS = {
   parts: ['a fin, a gun and an engine shot off as it glides', { till: GLIDES, does: "shoot('fin 1'); __rc.on(1); shoot('engine 2'); shoot('gun 4')", eye: [-120, 240, -170], n: 12 }],
   breaks: ['breaking up', { till: GLIDES, does: 'shoot(); __rc.on(1.8)', eye: ROGUE_BESIDE, n: 12, every: 0.35 }],
   leaves: ['leaving at its last 15%, from your seat', { till: GLIDES, does: 'c.dmg.hull = 0.14 * c.dmg.hullMax', n: 12, every: 0.7 }],
+  lamps: ['its lamps following you, then burning', { till: "c.arms.lines.some((l) => l.ship.of !== 'prow' && l.phase === 'hold')", eye: ROGUE_BESIDE, n: 8 }],
+  'lamps-seat': ['its lamps on you, from your seat', { till: "c.arms.lines.some((l) => l.ship.of !== 'prow' && l.phase === 'hold')", n: 8 }],
+  nose: ['its point parting for the lightning, from close by', { till: 'c.arms.parts', eye: [-110, 40, -190], on: [0, 0, -90], n: 12 }],
+  lightning: ['its lightning, thread then bolt, from your seat and from beside', { ...ROGUE_ACROSS, starts: [['lightning', 0]], till: `${THREAD_LAID} && c.arms.lines[0].t < 0.35`, n: 8, every: 0.1 }],
+  thread: ['the thread of its lightning feeling its way to you, from your seat and from beside', { ...ROGUE_ACROSS, starts: [['lightning', 0]], till: 'c.arms.lines.length > 0', n: 8 }],
+  shock: ['the shock on your ship', { eye: [6, 5, 16], at: 'you', fov: 50, both: true, hurts: true, starts: [['lightning', 0]], till: 'sim.shocks.length > 0', n: 8, every: 0.2 }],
+  thorns: ['the Bloom thorns: the row that warns, then the thorns', { ...ROGUE_ACROSS, eye: [-170, 130, -260], on: [0, 0, -262], starts: [['thorns', 0]], till: 'c.arms.row.fill > 0.3', n: 10 }],
+  spit: ['the Bloom spit: the muzzle filling, then the stream', { ...ROGUE_ACROSS, starts: [['spit', 0]], till: 'c.arms.guns.some((g) => g.lit > 0.4)', n: 8, every: 0.2 }],
+  missile: ['a lamp burning a missile of yours', { ...ROGUE_ACROSS, starts: [], does: ROGUE_MISSILE, n: 8, every: 0.08 }],
+  'lamps-thorns': ['its lamps and thorns together', { ...ROGUE_ACROSS, eye: [-170, 130, -260], on: [0, 0, -262], starts: [['lamps', 0], ['thorns', 1]], till: 'c.arms.row.fill > 0.3 && c.arms.lines.length > 0', n: 10 }],
+  'lightning-spit': ['its lightning and spit together', { ...ROGUE_ACROSS, starts: [['lightning', 0], ['spit', 2.1]], till: `${THREAD_LAID} && c.arms.lines[0].t < 0.5`, n: 10, every: 0.2 }],
 };
 
 const HIVE_AROUND = (tag) => [
@@ -4050,14 +4076,14 @@ const FAR_VOLLEY = (sky, quality = 'high') => [
   ...[['a', 3], ['b', 14], ['c', 30], ['d', 50], ['e', 70]].flatMap(([k, frames]) => [GUN_WATCH('meridian', sky, 'far', { frames, pick: 'sim.capitals[0]' }), { shot: `volley-${sky}${quality === 'low' ? '-low' : ''}-${k}` }]),
 ];
 
-/** A run in sector `sector` (7 where none is asked) with a usual base, its Radar station II, at the warp with an attack on it offered. */
-const ATTACKED = (side, sector) => [
+/** A run in sector `sector` (7 where none is asked) with a usual base, its Radar station II, at the warp with an attack on it offered, by the other navy or `by`. */
+const ATTACKED = (side, sector, by = null) => [
   { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
   { call: `(() => { const p = starwake.progress; p.credits = 6200; Object.assign(p.base, { last: 'raid',
     lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'power', level: 1 }, l3: { id: 'workshop', level: 1 }, l4: { id: 'radar', level: 2 } }, walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: n % 2 + 1 }])),
     spots: { ...p.base.spots, i1: { id: 'generator', level: 1 }, i2: { id: 'mortar', level: 1 }, i5: { id: 'battery', level: 2 }, w2: { id: 'fieldgun', level: 1 }, w4: { id: 'beamtower', level: 1 }, w7: { id: 'fieldgun', level: 1 }, o1: { id: 'popup', level: 1 } } }); return 'ok'; })()` },
   ...launchFromDock(sector > 1 ? sector : 7), ...invincible,
-  { call: `(() => starwake.anger(starwake.run.side === 'compact' ? 'hegemony' : 'compact') && starwake.warpToRoute() ? 'ok' : 'FAIL')()` }, { wait: 200 }, FRAMES(130), { wait: 1700 },
+  { call: `(() => starwake.anger(${by ? `'${by}'` : "starwake.run.side === 'compact' ? 'hegemony' : 'compact'"}) && starwake.warpToRoute() ? 'ok' : 'FAIL')()` }, { wait: 200 }, FRAMES(130), { wait: 1700 },
 ];
 /** `n` frames of the game, each its step and its drawing. */
 const FRAMES = (n) => ({ call: `(() => { for (let i = 0; i < ${n}; i++) starwake.advance(1 / 60); return 'ok'; })()` });
@@ -6141,6 +6167,8 @@ export const SCENARIOS = {
           ...till("(sat.great.fired > 0 ? (sw.fired ??= s.time) < s.time - 0.12 : (f.cruiser && s.time > 101 && f.cruiser.volley && f.mark(f.cruiser.vital.find((x) => x.alive)), false))", 'gun', 'The great gun, on their cruiser', [430, 60, 260], [-60, 70, -300], 66),
           ...till('!sat.whole && (sw.fell ??= s.time) < s.time - 0.9', 'broken', 'Broken by the fourth', [-300, 90, -430], [0, -30, 0]),
         ] : []),
+        ...(parts.includes('sear') ? [...start(4), ...till('f.cruiser?.charge.phase === \'run\' && f.cruiser.charge.sat && f.cruiser.charge.t > 3', 'charge', 'The Crescent, on its way at it (BY=bloom)', [-420, 200, -160], [0, 0, -300]),
+          ...till('sat.seared > 0 && sat.seared < 57', 'seared', 'Seared: its lights and guns out', [260, 90, 330], [0, -20, 0]), ...till('sat.seared < 56', 'seared-seat', 'From your seat')] : []),
         ...(parts.includes('seat') ? [...start(4), ...till('s.time > 1.2', 'seat', 'From your seat, as you come out'), ...till("f.cruiser?.volley && s.time > 80", 'seat-aims', 'Their cruiser takes aim at it')] : []),
       ];
     },
@@ -6589,6 +6617,34 @@ export const SCENARIOS = {
         FRAMES(45), { shot: '5-out-of-the-clouds' }, FRAMES(150), { shot: '6-over-it' },
         { call: `(() => { starwake.sim.baseFight.stands.tower.dmg.hull *= 0.4; for (let i = 0; i < 40; i++) starwake.advance(1 / 60); window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { wait: 200 }, { shot: '7-pause' },
         { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.progress.base.fell ? 'ok' : 'FAIL: it stands'; })()` }, { wait: 2600 }, { shot: '8-run-over' },
+      ];
+    },
+  },
+  bloomcomes: {
+    describe: 'the Bloom comes for your base in a run (--gpu --sheet): the warning and your base on the map, its card, the build map, and by turns an attack on the ground, over it and in both places: the first pods, `MORE PODS`, held to its end, then one lost and the page after',
+    steps: ({ side, sector }) => {
+      const card = `document.querySelector('.route-dest[data-base]')`, go = `[...document.querySelectorAll('.bm-panel .bm-do')].find((b) => b.textContent === 'Go')`;
+      /** The first attack from the asked sector on whose card says `what`, chosen on the map. */
+      const met = (what) => ({ call: `(() => {
+        for (let n = ${sector > 1 ? sector : 8}; n < 60; n++) {
+          starwake.jumpToSector(n, { planet: false, battle: null, capital: null, warped: false }); starwake.advance(1 / 60);
+          if (!starwake.anger('bloom') || !starwake.warpToRoute()) return 'FAIL: no attack';
+          ${card}.focus();
+          if (${what}.test(${card}.getAttribute('aria-label'))) return 'from sector ' + n;
+        }
+        return 'FAIL: none so';
+      })()` });
+      const fly = (seconds, until) => ({ call: `(() => { const s = starwake.sim; for (let i = 0; i < ${seconds} * 30; i++) { s.invincible = true; for (const t of s.standing) if (t.stand.kind === 'tower') t.dmg.hull = t.dmg.hullMax; if (${until}) return 'ok'; starwake.advance(1 / 30); } return 'FAIL: ' + starwake.mode; })()` });
+      const begun = [{ call: `(() => { ${card}.click(); ${go}.click(); return 'ok'; })()` }, { wait: 100 }, { call: `(() => { starwake.settleJump(); starwake.loop.setPaused(true); starwake.sim.invincible = true; return starwake.sim.baseFight?.by === 'bloom' ? 'ok' : 'FAIL: ' + starwake.mode; })()` }];
+      const said = (word) => `/${word}/.test(document.getElementById('hud').textContent)`;
+      return [
+        ...ATTACKED(side, sector, 'bloom'), met('/ASSAULT.*ABOVE AND BELOW/s'), FRAMES(130), { wait: 1700 }, { shot: '1-map' }, { call: `(() => { document.activeElement.blur(); ${card}.focus(); return 'ok'; })()` }, { wait: 100 }, { shot: '2-card' },
+        { call: `(() => { ${card}.click(); return 'ok'; })()` }, { wait: 200 }, { shot: '3-build-map' }, { call: `(() => { for (let i = 0; i < 2; i++) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); return 'ok'; })()` },
+        met('/ON THE GROUND/'), FRAMES(130), { wait: 1700 }, ...begun, fly(60, `s.baseFight.landings.some((k) => k.phase === 'falls')`), FRAMES(60), { shot: '4-pods' }, fly(150, said('MORE PODS')), FRAMES(20), { shot: '5-more-pods' },
+        { call: `(() => { const s = starwake.sim; for (let i = 0; i < 400 * 30 && s.baseFight.over === null; i++) { s.invincible = true; if (i % 15 === 0) s.killAllEnemies(); starwake.advance(1 / 30); } return s.baseFight.over === 'won' ? 'ok' : 'FAIL: ' + s.baseFight.over; })()` }, FRAMES(30), { shot: '6-held' },
+        met('/IN SPACE/'), FRAMES(130), { wait: 1700 }, ...begun, fly(90, `s.enemies.some((e) => e.role === 'shellpod')`), FRAMES(400), { shot: '7-in-space' },
+        met('/ON THE GROUND/'), FRAMES(130), { wait: 1700 }, ...begun, FRAMES(120),
+        { call: `(() => { starwake.sim.baseFight.stands.tower.dmg.hull = 1; window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { wait: 200 }, { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.progress.base.fell ? 'ok' : 'FAIL: it stands'; })()` }, { wait: 2600 }, { shot: '8-fallen' },
       ];
     },
   },

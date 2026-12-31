@@ -40,6 +40,7 @@ function* assembled(sat, fine) {
 const JAWS = Object.freeze([0, 1, 2, 3].map((i) => `jaw${i}`)); // the state of a berth's jaws, by berth
 const SHOWS = 0.7, FALL = 6, PIECES = 5; // s its shield shows after a hit; s its pieces burn on their way down, and how many
 const BEAM = Object.freeze({ lasts: 0.7, wide: 5, color: 0xfff2d8 }), CHARGE = Object.freeze({ color: 0xffd9a0, wide: 26 }), SPARK = 0.35; // the great gun's shot; the light that gathers in its mouth; s between two sparks over a ship in a berth
+const SEAR = Object.freeze({ color: 0x86e010, lamps: 0.12, every: 0.16, wide: 15, sky: 0.45 }); // seared by the Crescent's beams: their acid burns on its hull, a spot of it `every` so many s, so `wide`, its lamps down to this; and in the sky its heart's light in that color, so bright
 /** What it breaks with: a blast `at` s after, so large, so far from its middle (shares of its own reach). */
 const BLASTS = Object.freeze([[0, 15, [0, 0, 0]], [0.35, 9, [0.4, 0.05, 0.3]], [0.8, 11, [-0.35, 0.1, -0.25]], [1.4, 8, [0.1, 0.4, -0.1]], [2.3, 12, [0.05, -0.3, 0.1]]]);
 const glows = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
@@ -67,11 +68,12 @@ export function* createSatelliteOver(sat, root, fight = null, effects = null) {
   at.name = 'satellite';
   at.position.copy(place);
   at.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(place, new THREE.Vector3().copy(place).add(faces), up));
-  const lit = (made, broken) => { made.u.uLamp.value = 1.3; made.u.uFill.value = broken ? 0.08 : 0.2; };
+  const LAMP = 1.3, lit = (made, broken) => { made.u.uLamp.value = LAMP; made.u.uFill.value = broken ? 0.08 : 0.2; };
   lit(whole, sat.broken);
   at.add(whole.object);
   const { state } = whole;
   const live = fight ? inFight() : null;
+  let turned = null;
   root.add(at);
 
   /** What shows only in a fight, its own hidden till it is wanted. */
@@ -83,7 +85,7 @@ export function* createSatelliteOver(sat, root, fight = null, effects = null) {
     at.add(wreck.object, shield);
     root.add(beam, charge, falls);
     for (const m of [beam, charge, falls]) { m.visible = false; m.frustumCulled = false; }
-    return { reach, shield, beam, charge, falls, hit: Infinity, shot: Infinity, broke: Infinity, blast: 0, spark: 0, was: null };
+    return { reach, shield, beam, charge, falls, hit: Infinity, shot: Infinity, broke: Infinity, blast: 0, spark: 0, sear: 0, seared: 0, was: null };
   }
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), AHEAD = new THREE.Vector3(0, 0, 1), DOWN = up.clone().negate();
 
@@ -102,6 +104,12 @@ export function* createSatelliteOver(sat, root, fight = null, effects = null) {
       _v.set(-Math.sin(great.turn) * Math.cos(great.aim), -Math.sin(great.aim), -Math.cos(great.turn) * Math.cos(great.aim)).applyQuaternion(at.quaternion);
       L.charge.position.copy(great.at).addScaledVector(_v, great.long);
       L.charge.scale.setScalar(CHARGE.wide * (0.15 + 0.35 * great.light));
+    }
+    whole.u.uLamp.value = stands && fight.seared > 0 ? SEAR.lamps : LAMP;
+    if (stands && fight.seared > 0 && (L.sear -= dt) <= 0) {
+      L.sear = SEAR.every;
+      const a = 2.4 * L.seared++, out = L.reach * (0.2 + 0.6 * ((L.seared * 0.618) % 1));
+      effects.acidSpark(_v.set(Math.cos(a) * out, 0.12 * L.reach * Math.sin(1.7 * L.seared), Math.sin(a) * out).applyQuaternion(at.quaternion).add(place), SEAR.wide);
     }
     if (stands && (L.spark -= dt) <= 0) {
       L.spark = SPARK;
@@ -150,7 +158,8 @@ export function* createSatelliteOver(sat, root, fight = null, effects = null) {
       const dt = live ? Math.max(0, time - (live.was ?? time)) : 0;
       if (live) { live.was = time; syncFight(dt); }
       if (!whole.object.visible) return;
-      if (!sat.broken) state.dish = (time * DISH) % (2 * Math.PI);
+      if (!sat.broken) state.dish = (state.dish + (fight?.seared > 0 ? 0 : (time - (turned ?? time)) * DISH)) % (2 * Math.PI);
+      turned = time;
       whole.moves.set(state);
     },
     dispose() {
@@ -177,7 +186,7 @@ export function createSkySatellite() {
   const flash = heartGlow(0xffffff, 0), light = heartGlow(FROM_BELOW.gun.color, 0), beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), glows(BEAM.color));
   const tails = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 8, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), burns(0xff7a2a, 0.8), FROM_BELOW.pieces), heads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), burns(0xfff0cc), FROM_BELOW.pieces);
   const live = [flash, light, beam, tails, heads], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), AHEAD = new THREE.Vector3(0, 0, 1);
-  let made = null, wreck = null, airs = [], shown = '', lamps = -1, fights = null, was = null, hit = null, since = Infinity, shot = Infinity, broke = Infinity;
+  let made = null, wreck = null, airs = [], shown = '', lamps = -1, fights = null, was = null, hit = null, since = Infinity, shot = Infinity, broke = Infinity, seared = false;
   const mark = new THREE.Vector3();
   group.name = 'satellite in the sky';
   group.visible = false;
@@ -247,6 +256,7 @@ export function createSkySatellite() {
     },
     fight(sat) { // (asked every frame)
       if (sat === fights) return;
+      if (seared) { seared = false; glow.material.uniforms.uColor.value.setHex(GLOW.color); lamps = -1; }
       [fights, was, hit, since, shot, broke] = [sat, null, null, Infinity, Infinity, Infinity];
       for (const m of live) m.visible = false;
     },
@@ -268,6 +278,7 @@ export function createSkySatellite() {
       const dt = Math.max(0, time - (was ?? time));
       was = time;
       since += dt; shot += dt; broke += dt;
+      if ((fights.seared > 0) !== seared) { seared = !seared; glow.material.uniforms.uColor.value.setHex(seared ? SEAR.color : GLOW.color); lamps = -1; }
       flash.visible = hit !== null && since < hit.s;
       if (flash.visible) {
         const k = 1 - since / hit.s;
@@ -292,9 +303,9 @@ export function createSkySatellite() {
       for (const ship of [made, wreck]) if (ship) {
         const out = ship === wreck || !glow.visible ? 0.4 : 1; // (a wreck gives off little)
         ship.u.uFill.value = GIVES * out;
-        ship.u.uLamp.value = mix(LIT);
+        ship.u.uLamp.value = mix(LIT) * (seared ? SEAR.lamps : 1);
       }
-      glow.material.uniforms.uK.value = mix(GLOW.bright);
+      glow.material.uniforms.uK.value = mix(GLOW.bright) * (seared ? SEAR.sky : 1);
     },
   };
 }

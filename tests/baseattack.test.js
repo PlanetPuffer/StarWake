@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
+import { LANDINGS } from '../src/gen/baseplan.js';
 import { ATTACK_FROM, PUSHED, SIZES, attackCard, begunAt, bothDrops, comesNext, drawBroken, drawSize, drops, drawKind, forceAt, guardOf, knownOf, seenSooner, settleAlone, worthTaking } from '../src/sim/baseattack.js';
 import { ATTACKS, BETWEEN, DEFENCES, FEAST, QUIET, breakAt, brokenIn, fall, fixAll, keysOf, mergeBase, newBase, onDuty, placeOf, thingAt, tryAct } from '../src/sim/base.js';
 import { STAND_HULL, standsOf } from '../src/sim/basestands.js';
@@ -41,7 +42,7 @@ const defend = (cards, attack) => attack;
 /** `run`, somebody owed an attack on its base, with the draw kept that it comes at the next sector. */
 const coming = (run) => { assert.ok(run.wrath); return { ...run, due: run.sector + 1 }; };
 
-test('a sector taken from a navy not yours, a warship boss of its, a capital crippled or a battle won brings it; nothing else does', () => {
+test('a sector taken from a navy not yours, a warship boss of its, a capital crippled or a battle won brings that navy; nothing else does', () => {
   for (const side of SIDES) for (const by of ['compact', 'hegemony']) if (by !== side) {
     for (const kind of ['rival', 'border', 'yours']) assert.deepEqual(on(at(4, { side, territory: { kind, sides: [by] } })).wrath, { by, at: 6 }, `${side} hurt ${by}`);
     assert.deepEqual(on(at(8, { side, boss: null, capital: { compact: 'meridian', hegemony: 'bastion' }[by] })).wrath, { by, at: 10 });
@@ -54,10 +55,43 @@ test('a sector taken from a navy not yours, a warship boss of its, a capital cri
   none(at(2));                                                     // too early
   none(at(5), over({ cleared: false }));                           // not cleared
   none(at(5, { by: 'rogue' }));
-  none(at(5, { by: 'bloom' }));                                    // the Bloom has no way to land
   none(at(8, { side: 'compact', by: 'compact' }));                 // your own navy
   none(at(8, { mix: BATTLE_MIX, battle: { rival: 'hegemony' } }), over({ battleOver: 'lost', cleared: false }));
-  none(at(8, { capital: 'hiveark', boss: null, territory: { kind: 'rival', sides: ['bloom'] } }));
+});
+
+test('a sector the Bloom held, cleared, brings the Bloom, by whatever was in it: its Hive-ark, a boss of its own, a warship or none; a border does not, nor your own space, nor is a Bloom pilot ever attacked by it', () => {
+  for (const side of ['compact', 'hegemony', null]) for (const more of [{ boss: null }, { boss: 'devilfish' }, { boss: 'carrier' }, { boss: null, capital: 'hiveark' }]) {
+    assert.deepEqual(on(at(4, { side, by: 'bloom', ...more })).wrath, { by: 'bloom', at: 6 }, `${side} ${JSON.stringify(more)}`);
+    for (const kind of ['border', 'yours', 'open']) assert.equal(on(at(5, { side, ...more, capital: null, territory: { kind, sides: ['bloom'] } })).wrath, null, kind);
+  }
+  for (const run of [at(2, { by: 'bloom' }), at(5, { side: 'bloom', by: 'bloom' })]) assert.equal(on(run).wrath, null);
+  assert.equal(on(at(5, { by: 'bloom' }), over({ cleared: false })).wrath, null);
+  assert.deepEqual(on(at(5, { by: 'bloom', wrath: { by: 'hegemony', at: 6 } })).wrath, { by: 'hegemony', at: 6 }, 'one owed is owed till it has come');
+});
+
+test('the front line is between the navies: however far it is pushed, the Bloom comes as often and as large as with it where it stood', () => {
+  let more = 0;
+  for (let seed = 0; seed < 600; seed++) for (const k of [5, 9]) {
+    const [plain, pushed] = [0, PUSHED].map((line) => comesNext({ seed, k, wrath: { by: 'bloom', at: 5 }, quiet: 0, line })), navy = comesNext({ seed, k, wrath: { by: 'compact', at: 5 }, quiet: 0, line: PUSHED });
+    assert.equal(pushed, plain);
+    more += navy - pushed;
+    const [a, b] = [0, PUSHED].map((line) => attackCard({ seed, k, curve: k, by: 'bloom', line, last: 'raid' }));
+    assert.deepEqual(b, a);
+  }
+  assert.ok(more > 0);
+});
+
+test("the Bloom's card: its pods in place of dropships, 6, 12 and 18 wherever it is fought, and the sides the first of them fall on; all else as a navy's", () => {
+  const seen = new Set();
+  for (let seed = 0; seed < 200; seed++) for (const k of [5, 9]) {
+    const [its, navy] = ['bloom', 'compact'].map((by) => attackCard({ seed, k, curve: k, by, last: 'raid' })), { fight } = its;
+    assert.equal(fight.drops, { raid: 6, assault: 12, siege: 18 }[fight.size]);
+    if (fight.kind === 'space') assert.equal(fight.from, null);
+    else assert.ok(fight.from.length === (fight.size === 'raid' ? 3 : 4) && new Set(fight.from).size === fight.from.length && fight.from.every((side) => LANDINGS.some(({ id }) => id === side)));
+    seen.add(`${fight.kind} ${fight.size}`);
+    assert.deepEqual({ ...its, territory: null, fight: { ...fight, by: null, drops: null, from: null } }, { ...navy, territory: null, fight: { ...navy.fight, by: null, drops: null, from: null } });
+  }
+  assert.equal(seen.size, 8);
 });
 
 test('it waits from two sectors on, never before sector 5, till it comes; one at a time, and two sectors at least between two', () => {

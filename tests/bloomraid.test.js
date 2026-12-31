@@ -5,12 +5,12 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { LANDED_HULL } from '../src/sim/basedrops.js';
 import { createRoster, fliersOf } from '../src/sim/baseroster.js';
-import { podsFor } from '../src/sim/baseattack.js';
+import { ATTACK_FROM, PACK_STOUT, podsFor } from '../src/sim/baseattack.js';
 import { FLYER_ROLES } from '../src/sim/bloomflyers.js';
 import { BELL } from '../src/sim/packs.js';
 import { SKIMMER_SHOAL } from '../src/sim/run.js';
 import { DT, controls } from './simkit.js';
-import { BASES, baseSim, baseWith, usualAt, withPosts } from './basefightkit.js';
+import { BASES, baseSim, baseWith, usualAt } from './basefightkit.js';
 
 const raid = (o = {}) => baseSim({ by: 'bloom', size: 'raid', sector: 8, base: usualAt(o.sector ?? 8), ...o });
 /** `sim` flown `seconds` with you out of reach over the town and nothing of theirs shot down but what `each(sim, came)` takes; the lots that came, `{ t, roles, raid }`. */
@@ -65,12 +65,6 @@ test('with each wave a striker or a gunner goes for the guns and the buildings, 
     });
   }
   assert.ok(raids >= 4, `${raids}`);
-});
-
-test('no group goes for an outpost, however long the raid lasts', () => {
-  const sim = raid({ base: withPosts(usualAt(8), ['west', 'north', 'east', 'south']), posts: ['west', 'north'], seed: 2 });
-  lots(sim, 200, (s) => { assert.equal(s.baseFight.posts.undecided, null); for (const e of s.baseFight.fliers) assert.ok(!e.raid?.far); });
-  assert.equal(sim.baseFight.broken.filter((at) => String(at).startsWith('post')).length, 0);
 });
 
 // ---------- what the base's guns are worth ----------
@@ -165,6 +159,24 @@ test('past sector 8 as many come out of its pods, and tougher the further on; th
     const [bell] = sim.baseFight.vehicles, [pod] = sim.baseFight.landings;
     assert.ok(Math.abs(bell.ship.dmg.hullMax - 60 * hull * at[2 * i].stout) < 1e-6 && Math.abs(pod.ship.dmg.hullMax - 240 * hull) < 1e-6, `sector ${sector}`);
   }
+});
+
+test('in an assault fought in both places the Bloom\'s soldiers have the hull of that attack, and a navy\'s have its own', () => {
+  const { least, by, then } = PACK_STOUT.both.assault, stout = least + by * (8 - ATTACK_FROM) + then * 4;
+  const fought = (side, kind) => {
+    const sim = baseSim({ by: side, kind, size: 'assault', sector: 12, seed: 5, base: BASES.start }), soldier = () => sim.baseFight.vehicles.find((b) => !b.bulwark);
+    for (let t = 0; t < 60 && !soldier(); t += DT) {
+      sim.player.flight.position.set(0, 840, 0);
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+    }
+    return { sim, ship: soldier().ship };
+  };
+  const bloom = fought('bloom', 'both');
+  assert.ok(Math.abs(bloom.ship.dmg.hullMax - 60 * bloom.sim.difficulty.hull * stout) < 1e-6, `${bloom.ship.dmg.hullMax / (60 * bloom.sim.difficulty.hull)}, not ${stout}`);
+  const navy = fought('hegemony', 'both'), alone = fought('hegemony', 'ground');
+  assert.equal(navy.ship.role, alone.ship.role);
+  assert.equal(navy.ship.dmg.hullMax, alone.ship.dmg.hullMax);
 });
 
 test('a pack keeps an uneven room: no two of it give each other the same, nor two packs', () => {

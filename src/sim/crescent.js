@@ -47,7 +47,7 @@ const DRAG = 0.5;              // a loose wreck loses this share of its way a se
 const AWAY = 26;               // a raider goes out of the gate at this speed more than its passage's
 /**
  * One that carries shell pods to your base (the design of the Bloom's attack on Cairn, section 5): so many times as `tough`, its hull and its winches, or the winches would be the way round it; it goes round level, `over` the way
- * down, and as it lets pods go its bow is `dips` (radians) down to the planet, in some `eases` s; its first charge is `charges` s after it has come, some of its pods away. Its spitters rest `rests` times as long: here there are its pods and the raiders to see to besides, and a navy's cruiser's guns rest longer over your base too (basespace.js CRUISER). What lies in its seats and when it goes: spacepods.js.
+ * down, and as it lets pods go its bow is `dips` (radians) down to the planet, in some `eases` s; its first charge is `charges` s after it has come. Its spitters rest `rests` times as long: here there are its pods and the raiders to see to besides, and a navy's cruiser's guns rest longer over your base too (basespace.js CRUISER). What lies in its seats and when it goes: spacepods.js.
  */
 export const LADEN = Object.freeze({ tough: 1.5, over: 90, dips: 0.7, eases: 6, charges: 45, rests: 2 });
 const COMES_ABOUT = 0.16;     // radians a second it turns back onto its way round after a charge
@@ -132,7 +132,7 @@ export function createCrescents(world) {
       wrecks: [], lines: [], again: LINE.gap, // what drifts or hangs; its four lines; seconds to its next throw
       cradle: 0, load: null, gateOpen: false, out: 0, raiders: [], // how far its cradle stands open; the wreck inside (`{ wreck, t, z, raider }`); whether its gate can be hit; those it has woken, and those alive
       dying: null, apart: false,
-      laden: laden && { ...laden, left: 0, bodies: [...clearOf, ...laden.clear], goes: false, rushed: false, pods: [], dip: 0, onSat: true, waits: 0 }, // …and how many pods lie in its seats, whether it lets them go now, what lies or lay in each, whether it is too hurt to do it wave by wave (spacepods.js); how far its bow is down; whether its next charge is your satellite's, and how long it has looked for another mark (s)
+      laden: laden && { ...laden, left: 0, bodies: [...clearOf, ...laden.clear], goes: false, rushed: false, yours: 0, pods: [], dip: 0, onSat: true, waits: 0 }, // …and how many pods lie in its seats, whether it lets them go now, what lies or lay in each, whether you have hurt it too much to do it wave by wave, and how much of its hull you and your wing have shot off it (spacepods.js); how far its bow is down; whether its next charge is your satellite's, and how long it has looked for another mark (s)
       thorns: createThorns(), ai: {}, // what its horns throw (crescentthorns.js), and whom for (bossquarry.js)
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: 'crescent', class: ROLE_STATS.crescent.class, fenced: false, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
@@ -188,8 +188,9 @@ export function createCrescents(world) {
     p.addScaledVector(up, (LADEN.over - p.dot(up)) * level).setLength(Math.max(RING, off - pace * since)).applyAxisAngle(c.normal, (pace * on) / RING);
   }
   /** …and has what it had. */
-  function asLeft(c, { hull, parts, out, packs, bears, charge }) {
+  function asLeft(c, { hull, yours, parts, out, packs, bears, charge }) {
     c.dmg.hull = c.dmg.hullMax * hull;
+    c.laden.yours = c.dmg.hullMax * yours;
     c.out = out;
     c.pack.packs = packs;
     if (bears !== null) c.pack.next = Math.max(0, bears);
@@ -205,7 +206,7 @@ export function createCrescents(world) {
   function kept(c) {
     const { phase, next, sat, rest } = c.charge, { position: p } = c.flight;
     return {
-      hull: c.dmg.hull / c.dmg.hullMax, parts: Object.fromEntries(c.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), out: c.out, packs: c.pack.packs + (c.pack.t >= 0), bears: c.pack.t >= 0 ? PACK.every : c.pack.next,
+      hull: c.dmg.hull / c.dmg.hullMax, yours: c.laden.yours / c.dmg.hullMax, parts: Object.fromEntries(c.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), out: c.out, packs: c.pack.packs + (c.pack.t >= 0), bears: c.pack.t >= 0 ? PACK.every : c.pack.next,
       charge: phase === null ? { next: Math.max(next, CHARGE.wind), onSat: c.laden.onSat } : phase === 'spent' ? { next: Math.min(rest, CHARGE.every), onSat: c.laden.onSat } : { next: sat ? CHARGE.wind : CHARGE.every, onSat: true }, place: p.toArray(), normal: c.normal.toArray(),
     };
   }
@@ -482,6 +483,7 @@ export function createCrescents(world) {
     if (!worth) return;
     if (line) letGo(c, line);
     loseHull(c.dmg, worth);
+    if (c.laden && by) c.laden.yours += worth;
     if (c.dmg.hull <= 1e-6 || !c.vital.some((p) => p.alive)) down(c, by);
   }
 

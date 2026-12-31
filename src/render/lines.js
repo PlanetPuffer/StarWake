@@ -36,6 +36,7 @@ const TOWER_CORE_WIDTH = 0.48;
 const SHOT_AIM = new THREE.Color(0.55, 0.16, 1.0);
 const SHOT_GLOW = new THREE.Color(0.75, 0.2, 1.7);
 const SHOT_CORE = new THREE.Color(2.0, 1.4, 2.4);
+const VIOLET_SHOT = Object.freeze({ aim: SHOT_AIM, glow: SHOT_GLOW, core: SHOT_CORE, near: 0 });
 const SHOT_FOLLOW = 0.45; // how bright it follows, beside 1 as it holds
 const SHOT_GLOW_SHARE = 0.75, SHOT_CORE_SHARE = 0.2; // of its half-width: how far out each is drawn
 const Z = new THREE.Vector3(0, 0, 1);
@@ -262,17 +263,21 @@ function tractorLines(lines, e, poseOf) {
   for (const arm of e.parts) if (arm.alive) lines.add(poseOf(arm).position, poseOf(held).position, CLAMP, CLAMP_WIDTH);
 }
 
-/** The line shots in the air (see sim/lineshot.js) into `lines`. */
-export function lineShotLines(lines, shots, time) {
-  for (const { phase, from, to, spec } of shots) {
-    if (phase !== 'burn') {
-      lines.add(from, to, _color.copy(SHOT_AIM).multiplyScalar(phase === 'hold' ? 1 : SHOT_FOLLOW), phase === 'hold' ? CHARGE_WIDTH : AIM_WIDTH);
-      continue;
-    }
-    if (spec.dark) continue; // drawn as dark energy (darkbeams.js)
-    lines.add(from, to, _color.copy(SHOT_GLOW).multiplyScalar(0.85 + 0.15 * Math.sin(time * 30)), SHOT_GLOW_SHARE * spec.width, BEAM_NEAR * spec.width);
-    lines.add(from, to, SHOT_CORE, SHOT_CORE_SHARE * spec.width, BEAM_NEAR * spec.width);
+/** Line shot `shot` (see sim/lineshot.js) into `lines`, from `from`, in the colours of `look` ({ aim, glow, core }; `near`: nearer your eye than this it thins away). */
+export function shotLine(lines, { phase, from: muzzle, to: end, spec }, time, look = VIOLET_SHOT, from = muzzle, to = end) {
+  if (phase !== 'burn') {
+    lines.add(from, to, _color.copy(look.aim).multiplyScalar(phase === 'hold' ? 1 : SHOT_FOLLOW), phase === 'hold' ? CHARGE_WIDTH : AIM_WIDTH, look.near);
+    return;
   }
+  if (spec.dark) return; // drawn as dark energy (darkbeams.js)
+  const near = Math.max(look.near, BEAM_NEAR * spec.width);
+  lines.add(from, to, _color.copy(look.glow).multiplyScalar(0.85 + 0.15 * Math.sin(time * 30)), SHOT_GLOW_SHARE * spec.width, near);
+  lines.add(from, to, look.core, SHOT_CORE_SHARE * spec.width, near);
+}
+
+/** The line shots in the air into `lines`, but for the rogues' cruiser's, which leave its guns as they are drawn (cruiserfight.js). */
+export function lineShotLines(lines, shots, time) {
+  for (const shot of shots) if (!shot.ship.mount?.host?.rogue) shotLine(lines, shot, time);
 }
 
 /** The red lines of a planet's great walker's guns (sim/walkerattacks.js) into `lines`: thin as one follows its mark, thick and bright once it stops. */

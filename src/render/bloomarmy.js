@@ -13,6 +13,8 @@ import { POD_FALL, POD_UNDER } from '../sim/basepods.js';
 import { POD_TIME } from '../sim/podtime.js';
 import { LET_GO, POD_BIG, POD_LIES } from '../sim/spacepods.js';
 import { POD_REACH } from '../gen/shipplan.js';
+import { OVERHEAD } from '../sim/crescentabove.js';
+import { shipGap, shipMeets } from './podclear.js';
 import { MOST as BULWARKS, createBulwarkView } from './bulwarks.js';
 import { MOST as DIGGERS, createDiggerView } from './diggers.js';
 import { shellShares } from './groundlook.js';
@@ -25,6 +27,7 @@ import { LAMPS } from './base/skin.js';
 
 /** s from its seat that a pod is drawn with its ship, seen from the ground (crescentabove.js), growing as small as it is on its way: till the ground's haze takes about as much of it as the air does there. */
 export const WITH_SHIP = 9;
+const CLEAR = 2, LIGHTS = 0.5; // a pod off a seat: so many of its own lengths clear of the whole ship before its line of fire lights, and s it takes to
 /** The nearest `whole` soldiers within `near` of the eye are drawn whole, the rest in a few faces; one that is stays so till it is `keeps` as far. */
 export const SEEN = Object.freeze({ whole: 12, near: 160, keeps: 1.15 });
 const MOST = 72, PODS = 18;     // bodies drawn at once, the dead among them; pods, their shells among them, as many as any attack has
@@ -162,6 +165,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
   const fires = new THREE.InstancedMesh(plane(-1, 1, { way: 4, lit: 1 }, PODS), lightOf(FIRE), PODS), rings = new THREE.InstancedMesh(plane(-1, 1, { near: 1 }, PODS), lightOf(RING), PODS);
   const earth = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), onGround(new THREE.MeshStandardMaterial({ color: EARTH, roughness: 1, flatShading: true })), PODS * CLODS);
   for (const mesh of [fires, rings, earth]) { mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, FLAT); }
+  fires.name = 'bloom pod fire';
   group.add(...herds.map((h) => h.mesh), fires, rings, earth);
   const under = space ? null : createUnderlight(MOST + 5 * BULWARKS + DIGGERS, BLOOM_PAINT[ARMY_SHELL.inner], high);
   if (under) group.add(under.mesh);
@@ -233,13 +237,28 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
     fires.geometry.attributes.lit.setX(slot, lit);
   }
 
+  /** The great ship as it is drawn, for how clear of it a pod is (podclear.js), or null with none. */
+  const pose = { position: null, quaternion: null };
+  function greatShip() {
+    const o = fight.overhead, ship = space ? crescentAt() : o?.size > 0.01 ? o : null;
+    if (!ship) return null;
+    pose.position = space ? ship.position : ship.place;
+    pose.quaternion = ship.quaternion;
+    return pose;
+  }
+  /** One off a seat comes off it dark: its line of fire lights once it is `CLEAR` of its lengths from all of the ship, grows to full in `LIGHTS` s, and never reaches back into it. */
+  function trail(slot, st, back, tail, big) {
+    const ship = greatShip(), scale = space ? 1 : OVERHEAD.times * (fight.overhead?.size ?? 1), long = POD_LONG * POD_BIG * scale;
+    if (st.lit === null && (!ship || shipGap(ship, scale, st.at) - long / 2 >= CLEAR * long)) st.lit = sim.time;
+    if (st.lit === null) return;
+    const grown = smoothstep(sim.time - st.lit, 0, LIGHTS);
+    fire(slot, st.at, back, min(tail * grown, ship ? shipMeets(ship, scale, st.at, back, long / 2) : Infinity), big, grown);
+  }
+
   function drawPod(k, slot, dt, time) {
-    if (!k.ship) { // (in its seat far over the ground: the ship's to draw, crescentabove.js, but for the spark as it is lit)
-      if (k.phase === 'lights') fire(slot, fight.overhead.seatAt(k.seat, _out), k.from, 1, POD_BIG, smoothstep(k.t, 0, 0.7 * LET_GO.lit));
-      return;
-    }
+    if (!k.ship) return; // (in its seat far over the ground: the ship's to draw, crescentabove.js)
     let st = pods.get(k.n);
-    if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, begun: k.seat === undefined && (k.gone > 0 || k.begun), landed: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
+    if (!st) pods.set(k.n, (st = { q: k.turn.clone(), at: k.ship.flight.position.clone(), spun: 0, begun: k.seat === undefined && (k.gone > 0 || k.begun), landed: null, lit: null, down: null, earth: null, bits: null, pace: 2.6, born: sim.time }));
     if (k.phase === 'gone' || k.phase === 'past') return; // (its earth stays; through to the planet, cairnbelow.js draws its fall)
     const big = k.ship.radius / POD_REACH; // as many times as wide as over the ground
     if (k.phase === 'seated' || k.phase === 'lights') return void drawSeated(k, st, big, time);
@@ -293,7 +312,8 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
     // Its fire, and where it comes down.
     const curves = !space && k.seat !== undefined && k.phase === 'far', back = curves ? _out.copy(k.ship.flight.velocity).negate().normalize() : k.from;
     const tail = space ? TAIL : min(max(TAIL, 0.4 * st.at.distanceTo(k.at)), curves ? st.at.distanceTo(k.start) : Infinity); // (the longer the farther up it is: a line of it from the ground; and none past the seat it comes from)
-    fire(slot, st.at, back, tail, big, st.begun || (k.seat !== undefined && !space) ? 1 : k.seat === undefined ? smoothstep(age, 0, 2.5) : smoothstep(flown, 0.9, 3));
+    if (k.seat === undefined) fire(slot, st.at, back, tail, big, st.begun ? 1 : smoothstep(age, 0, 2.5));
+    else trail(slot, st, back, tail, big);
     if (k.phase !== 'falls') return;
     m.makeScale(2 * POD_UNDER.reach, 1, 2 * POD_UNDER.reach).setPosition(k.spot.x, high(k.spot.x, k.spot.z) + 0.8, k.spot.z);
     rings.setMatrixAt(slot, m);

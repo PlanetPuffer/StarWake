@@ -301,7 +301,7 @@ export function* buildView(sim, gfx, base = null) {
   if (snare) yield* snare.build();
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
   if (deadShip) yield* deadShip.build(gfx);
-  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
+  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers, poseOf);
   const cairn = sim.baseFight?.inSpace ? createCairnBelow(sim, root, effects) : null; // your base, far below the fight over it
   const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects) : null; // …and yours beside it (broken, the level under it fights)
   const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
@@ -490,6 +490,7 @@ export function* buildView(sim, gfx, base = null) {
     decoy.sync(sim.decoy, time);
     if (base && sim.baseFight) actors.postGuns(camera.position);
     actors.draw(dt, camera, gfx.renderer.domElement.height, world.foes);
+    cruiserFight.draw(camera, gfx.renderer.domElement.height);
     airfield?.draw(camera, gfx.renderer.domElement.height, world.foes);
     world.bend?.(actors.bends);
     if (base && sim.baseFight) {
