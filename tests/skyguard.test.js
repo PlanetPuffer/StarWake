@@ -220,11 +220,11 @@ function packAt(b, off) {
   Object.assign(b.pack, { way, far: 0, end: 0 });
   for (const o of b.pack.bells) if (o !== b) o.i = 0;
 }
-/** How long till it leaves what it is in, `seconds` at the most. */
+/** How long till it leaves what it is in, `seconds` at the most, while the base's guns do it no harm. */
 function left(sim, b, seconds) {
   const { phase } = b;
   let t = 0;
-  while (t < seconds && b.phase === phase) { fly(sim, DT); t += DT; }
+  while (t < seconds && b.phase === phase) { b.ship.dmg.hull = b.ship.dmg.hullMax; fly(sim, DT); t += DT; }
   return t;
 }
 test('it stands while its pack is within 260 of it, and lifts and goes on once that is farther', () => {
