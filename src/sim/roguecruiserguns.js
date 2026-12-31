@@ -4,10 +4,10 @@
 // plan's `clear` and `noseClear`), or charges with two beams burning from its peaks, at one of you at a time (bossquarry.js), and what it fires meets every navy's ships and the
 // Bloom's. The lamps' light and the nose's thread are line shots (lineshot.js); the shock the lightning leaves is here.
 import { Quaternion, Vector3 } from 'three';
-import { GUNS, NOSE_BORE, PEAKS, UNIT, aimOf, boreOf, clear, muzzleAt, noseAt, noseClear, peakAt, peakClear } from '../gen/roguecruiserplan.js';
+import { GUNS, NOSE_BORE, PEAKS, UNIT, aimOf, boreOf, clear, muzzleAt, noseAt, noseClear, peakAt, peakClear, peaksReach } from '../gen/roguecruiserplan.js';
 import { markFor, holdMark, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
 import { FLASH, addLine } from './lineshot.js';
-import { FLIGHT, charge, kick, lightsIn, meeting } from './roguecruiserflight.js';
+import { FLIGHT, bearsAt, charge, kick, lightsIn, meeting } from './roguecruiserflight.js';
 import { fireKind, hostile } from './sides.js';
 
 /** What stands for the charge's peaks where a gun is told by its number (the nose is -1). */
@@ -40,6 +40,8 @@ export const ROCKETS = Object.freeze({ light: 0.7, speed: 92, turn: 0.7, damage:
 const TILTS = Object.freeze([0, 1, -1, 2, -2, 3].map((k) => (k * Math.PI) / 6));
 /** The charge's two beams, from its peaks to where they meet ahead of it on its line: seen from its launch, burning from `hold` s on till its run is over or they are no longer clear of it; whoever is in either is hurt `again` so often. It charges one run in `every`. */
 export const BEAM = Object.freeze({ follow: 0, hold: FLIGHT.lights, burn: FLIGHT.charging, width: PEAKS[0].r * UNIT, damage: 12, again: 0.7, reach: FLIGHT.meets, every: 3 });
+/** So near to burning (s), a charge's beams have to lie where its peaks can swing them. */
+const NEARLY = 0.05;
 /** How long a charge warns: as it shuts, and then as its line is seen. */
 const WARNS = FLIGHT.shuts + FLIGHT.beat + FLIGHT.lights;
 /** The lightning's thread with a charge: it lies till the beams burn, `ASIDE` of where you will be then, on the side you drift to (drifting slower than `DRIFTS`, on the ship's right), and stays there in the world. The charge begins once it is laid, `FEELS` s on. */
@@ -393,9 +395,13 @@ export function createRogueGuns(world) {
       io.fires(c, shot.from, _way.copy(shot.dir).multiplyScalar(spec.speed), { navy: 'hegemony', damage: spec.harm, radius: spec.width, life: spec.reach / spec.speed, kind: spec.shot });
       if (spec.kick) kick(c.fly, spec.kick);
     },
-    /** Whether it may charge at `mark`: whom it flies round, neither so near that it could not go by nor out of reach, once it has glided as long as it owes, in `wait` s. */
-    launches: ({ fly, mark: at, flight }, mark, wait = 0) => { const d = mark.flight.position.distanceTo(flight.position); return at?.flight === mark.flight && fly.since + wait >= Math.max(FLIGHT.least, fly.owes) && d > FLIGHT.close && d < FLIGHT.far; },
-    /** The beams of charge `a`, launched: one from each peak it still has. */
+    /** Whether it may charge at `mark`: whom it flies round, not out of reach, nor so near, as they come together, that it would have to bear off as it launches, before its beams burn; once it has glided as long as it owes, in `wait` s. */
+    launches({ fly, mark: at, flight }, mark, wait = 0) {
+      if (at?.flight !== mark.flight || fly.since + wait < Math.max(FLIGHT.least, fly.owes)) return false;
+      const d = _way.subVectors(flight.position, mark.flight.position).length(), theirs = mark.flight.velocity.dot(_way) / d, both = theirs - flight.velocity.dot(_way) / d;
+      return d > FLIGHT.close && d < FLIGHT.far && d - both * (wait + FLIGHT.shuts + FLIGHT.beat) > bearsAt(theirs);
+    },
+    /** The beams of charge `a`, launched: one from each peak it still has. As it bears off to go by, they are over for good once a peak can swing no farther. */
     beams(c, a) {
       const struck = new Map();
       PEAKS.forEach((p, i) => {
@@ -403,7 +409,7 @@ export function createRogueGuns(world) {
         const shot = addLine(sim.lines, {
           ends: true, clearOf: c, pins: true, struck, ship: c.parts.find((q) => q.of === p.name), spec: { ...BEAM }, dir: c.fly.line,
           muzzle: (out) => inWorld(c, peakAt(i, c.fly.act, out)),
-          ok: () => c.fly.charging && peakClear(i, inHers(c, shot.at, _to), c.arms.pose),
+          ok: () => c.fly.charging && peakClear(i, inHers(c, shot.at, _to), c.arms.pose) && (lightsIn(c.fly) > NEARLY || peaksReach(_to, c.arms.pose.gone)),
           fires: () => { if (!a.struck) emit({ type: 'sheath', what: 'strikes', attack: a.name, id: c.id, gun: PEAK, time: BEAM.burn, pos: shot.from.clone(), ...whose(a) }); a.struck = true; },
         });
         if (shot) { meeting(c.fly, shot.at); a.lines.push(shot); c.arms.lines.push(shot); }

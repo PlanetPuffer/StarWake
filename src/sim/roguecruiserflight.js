@@ -228,6 +228,9 @@ function lay(s, target) {
 /** Where the beams of a charge under way meet, into `out`: on its line, that far ahead of it, wherever it has borne off to. */
 export const meeting = (s, out) => out.copy(s.from).addScaledVector(s.line, Math.max(0, _g.subVectors(s.pos, s.from).dot(s.line)) + FLIGHT.meets);
 
+/** How near a charge bears off from one who comes at it at `comes`. */
+export const bearsAt = (comes) => FLIGHT.meets + FLIGHT.early * Math.max(0, comes);
+
 /** How long till the beams of a charge under way burn, if it launches as soon as it can. */
 export const lightsIn = (s) => (s.state === 'run' ? -s.since : Math.max(0, FLIGHT.shuts + FLIGHT.beat - s.since)) + FLIGHT.lights;
 
@@ -316,7 +319,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   }
   s.gives = false; // whether it turns out of the way
   if (shut) {
-    if (charges && away < F.meets + F.early * Math.max(0, -target.vel.dot(_side.subVectors(target.pos, s.pos)) / away)) s.bears = true;
+    if (charges && away < bearsAt(-target.vel.dot(_side.subVectors(target.pos, s.pos)) / away)) s.bears = true;
     if (away < 900 && (!s.charging || s.bears)) { // by the side of where they will be as they pass, never through them
       const meet = away / Math.max(60, _rel.subVectors(s.vel, s.went).length());
       s.gives = giveWay(s, _own, _rel.copy(target.pos).addScaledVector(target.vel, Math.min(meet, 4)).sub(s.pos), charges ? F.clear : clearOf(s)) && away < 400;

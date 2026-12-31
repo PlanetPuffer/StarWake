@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { FINS, GUNS, NOSE_BORE, PARTS, PEAKS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, peakClear, prongEnd } from '../src/gen/roguecruiserplan.js';
+import { FINS, GUNS, NOSE_BORE, PARTS, PEAKS, PEAK_SWINGS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, peakClear, prongEnd } from '../src/gen/roguecruiserplan.js';
 import { createRng } from '../src/core/rng.js';
 import { toLocal } from '../src/sim/boss.js';
 import { BEAM, BOLT, COMBOS, FAN, FLOOR, GREAT, LIGHT, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks } from '../src/sim/roguecruiserguns.js';
@@ -970,6 +970,27 @@ test('a charge is at one of your wing when it flies round that one, and hurts th
   const one = charges({ seed: 1, off: [...ALL, 'peak 1'] });
   assert.ok(one.length >= 2 && one.every((k) => k.beams <= 1) && one.some((k) => k.beams === 1), JSON.stringify(one.map((k) => k.beams)));
   assert.equal(charges({ seed: 1, off: [...ALL, 'peak 1', 'peak 2'] }).length, 0);
+});
+
+test('a charge\'s beams burn no farther off its nose than a peak swings, and once over as it bears off do not come back, whatever you do', () => {
+  let launched = 0, lit = 0, far = 0, again = 0;
+  for (const sector of [8, 12]) for (const seed of [1, 2, 3]) for (const extra of [{ throttle: 1 }, breaks(SIDE(1))]) {
+    let ran = false, was = false, over = false;
+    charges({ sector, seed, extra, each({ sim, c }) {
+      const runs = c.fly.charging && c.fly.state === 'run';
+      if (runs && !ran) { launched++; was = over = false; }
+      ran = runs;
+      const nose = V(0, 0, -1).applyQuaternion(c.flight.quaternion), all = sim.lines.filter((l) => l.phase === 'burn' && l.ship.mount?.host === c && PEAKS.some((p) => p.name === l.ship.of));
+      if (all.length && !was) { was = true; lit++; }
+      if (all.length && over) again++;
+      over ||= was && !all.length;
+      for (const l of all) far = Math.max(far, l.dir.angleTo(nose));
+    } });
+  }
+  const says = `${launched} launched, ${lit} lit, ${again} steps lit again, up to ${(far * 57.3).toFixed(0)} degrees off its nose`;
+  console.log(says);
+  assert.ok(launched >= 12 && lit >= 0.7 * launched, says);
+  assert.ok(again === 0 && far <= PEAK_SWINGS + 0.02, says); // (a step's turn)
 });
 
 /** Its charges with the lightning one by one, in the last stage: `laid` when the thread is, `ran` and `lit` when the lightning and the beams do, whether you were `hit` by either, and how far `aside` of where you would have been the thread lies, the way you drifted. */

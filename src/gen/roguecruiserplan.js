@@ -121,7 +121,7 @@ function between(a, b, c, d, thins = 0) {
   s = clamp((uv * t - uw) / uu);
   return Math.hypot(wx + s * ux - t * vx, wy + s * uy - t * vy, wz + s * uz - t * vz) + thins * t;
 }
-const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _aim = { yaw: 0, pitch: 0 }, WHOLE = Object.freeze({ act: 1, parted: 0, gone: Object.freeze([]) });
+const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _aim = { yaw: 0, pitch: 0 }, ONWARD = Object.freeze(new Vector3(0, 0, -1)), WHOLE = Object.freeze({ act: 1, parted: 0, gone: Object.freeze([]) });
 const past = (from, target, half, c, d, r, thins) => between(from, target, c, d, thins) > r + half;
 /** Whether what leaves `from` for `target`, `half` as wide, misses her steel point. */
 function missesPoint(from, target, half, act, parted = 0, gone = WHOLE.gone) {
@@ -155,6 +155,12 @@ export function clear(i, target, state = WHOLE) {
 }
 /** The same of peak `i`'s beam, which she fires shut. */
 export const peakClear = (i, target, state = WHOLE) => !(state.gone ?? WHOLE.gone).includes(PEAKS[i].name) && missesPoint(peakAt(i, 0, _a), target, PEAKS[i].r, 0, state.parted, state.gone);
+/** A peak's beam swings this far off straight ahead and no further (radians): whether those of the peaks she has all reach `target` so. They burn as one, or not. */
+export const PEAK_SWINGS = 0.4;
+export function peaksReach(target, gone) {
+  for (let i = 0; i < PEAKS.length; i++) if (!gone.includes(PEAKS[i].name) && _b.copy(target).sub(peakAt(i, 0, _a)).angleTo(ONWARD) > PEAK_SWINGS) return false;
+  return true;
+}
 
 /** Her point's own shot leaves from between its parted prongs, this far ahead of their ends (so that it never starts inside them), and swings this far off straight ahead and no further (radians). */
 const BEFORE = 0.4, LEANS = 0.6;
