@@ -143,8 +143,8 @@ export function crescentAir(material, fades) {
 }
 const lightOf = ({ vertexShader, fragmentShader }, white = 0.75) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uWhite: { value: white }, uColor: { value: new THREE.Color(BLOOM_PAINT[ARMY_SHELL.inner]) } }, transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide });
 
-/** What of the Bloom's is on the ground of `sim`'s fight, in `root`; `meshOf(ship)`: where a ship is drawn this frame; `crescentAt()`: where its great ship is, or null (in space, with pods in its seats). */
-export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () => null) {
+/** What of the Bloom's is on the ground of `sim`'s fight, in `root`; `meshOf(ship)`: where a ship is drawn this frame; `crescentAt()`: where its great ship is, or null (in space, with pods in its seats); `baseAt()`: the base as it is drawn, or null. */
+export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () => null, baseAt = () => null) {
   const group = new THREE.Group(), fight = sim.baseFight, space = Boolean(fight.inSpace), high = space ? () => -Infinity : (x, z) => sim.terrain.surfaceAt(x, z); // (in space its pods alone, on their way: sim/spacepods.js)
   group.name = 'bloom army';
   root.add(group);
@@ -165,7 +165,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
   group.add(...herds.map((h) => h.mesh), fires, rings, earth);
   const under = space ? null : createUnderlight(MOST + 5 * BULWARKS + DIGGERS, BLOOM_PAINT[ARMY_SHELL.inner], high);
   if (under) group.add(under.mesh);
-  const tools = { herd: herdOf, coat, strips: (count, white) => strips(plane(-1, 1, { way: 4, lit: 1 }, count), count, white), lies, under, effects, meshOf, high }, comes = (kind) => fight.brings?.some(({ role }) => role === kind);
+  const tools = { herd: herdOf, coat, strips: (count, white) => strips(plane(-1, 1, { way: 4, lit: 1 }, count), count, white), lies, under, effects, meshOf, high, baseAt }, comes = (kind) => fight.brings?.some(({ role }) => role === kind);
   const shields = comes('bulwark') ? createBulwarkView(sim, group, tools) : null, diggers = comes('digger') ? createDiggerView(sim, group, tools) : null;
   const air = space ? null : crescentAir(shell, true); // (its pods come to the army out of the air their ship is seen through)
   if (space) for (const mesh of [top.mesh, low.mesh, far.mesh, rings, earth]) mesh.visible = false;
