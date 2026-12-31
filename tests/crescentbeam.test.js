@@ -589,3 +589,17 @@ test('what is drawn is where the sim burns: the beam, and what its horns feed th
     assert.equal(root.getObjectByName('crescent beams'), undefined);
   }
 });
+
+test('as it burns it never turns its beam further than 0.9 rad off its nose, a mark crossing from one side to the other or not', () => {
+  const { sim, c } = here({ beam: 0 }), mark = hullPoint(c, new Vector3(-30, 0, -640), new Vector3());
+  till(sim, c, 'fire', mark);
+  assert.equal(c.beam.phase, 'fire');
+  let most = 0;
+  const off = () => noseOf(c).angleTo(c.beam.to.clone().sub(c.beam.from));
+  for (const x of [-900, 900]) {
+    hullPoint(c, new Vector3(x, 0, -200), mark);
+    // held alight for far longer than one beam burns, so that it has the time to come to its bound
+    run(sim, 25, () => { stay(sim.player, mark); if (c.beam.phase !== 'fire') return false; c.beam.t = 0; most = Math.max(most, off()); });
+  }
+  assert.ok(most > 0.8 && most <= 0.9 + 0.05, `${most}`);
+});
