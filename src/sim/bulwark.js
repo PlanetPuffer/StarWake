@@ -26,8 +26,11 @@ export const RACKS_OF = Object.freeze({ count: 6, near: 150, lifts: 0.3, burns: 
 export const LOST = Object.freeze({ lies: 14, short: 2, sinks: 6 });
 export const STERN = 9.4; // units: how far behind its middle it ends
 
-/** Who comes out of a pod of `each`, in turn: `{ i, counts, bulwark?, digger? }`; `bears`: a bulwark first, for so many of them; `digs`: a digger (digger.js). */
-export const outOf = (each, bears, digs = 0) => Array.from({ length: bears || digs ? each - (bears || digs) + 1 : each }, (_, i) => (i > 0 || !(bears || digs) ? { i, counts: 1 } : bears ? { i, counts: bears, bulwark: {} } : { i, counts: digs, digger: {} }));
+/** Who comes out of a pod of `each`, in turn: `{ i, counts, bulwark?, digger?, skyguard? }`; `bears`: a bulwark first, for so many of them; `digs`: a digger (digger.js); `guards`: a sky guard (skyguard.js). */
+export function outOf(each, bears, digs = 0, guards = 0) {
+  const taken = bears || digs || guards, lead = bears ? { bulwark: {} } : digs ? { digger: {} } : { skyguard: {} };
+  return Array.from({ length: taken ? each - taken + 1 : each }, (_, i) => (i > 0 || !taken ? { i, counts: 1 } : { i, counts: taken, ...lead }));
+}
 /** Which pod of wave `w`, of `n` in it, would bear one, on `draw`: one of them. */
 export const bearerOf = (draw, n = 1) => draw.int(0, n - 1);
 

@@ -1933,12 +1933,12 @@ function debugAirfield() {
  * Debug: an attack on your base on the ground (sim/basefight.js), or with `kind` 'space' over it (basespace.js), as this sector of the run, by a navy against
  * yours, of `size`; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
  */
-function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = sim.baseFight && !sim.baseFight.inSpace && !sim.baseFight.above ? 'both' : 'ground') {
+function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = sim.baseFight && !sim.baseFight.inSpace && !sim.baseFight.above ? 'both' : 'ground', skyguards = false) {
   if (!sim.player.alive || !base) return;
   dropCrossing();
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
-  const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
+  const options = sectorOptions({ ...run, fight: { by, size, kind, posts, skyguards }, base: state });
   visit = null;
   const own = runShip(run);
   const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, sector: { ...options.sector, boss: null } });
@@ -2229,11 +2229,12 @@ function debugSatellite(sat = SATS[(SATS.findIndex((s) => s?.level === debugSat?
   hud.debug(sat ? `SATELLITE ${ROMAN[sat.level]}${sat.broken ? ' BROKEN' : ''}` : 'NO SATELLITE');
 }
 
-/** The Bloom's attack on your base: a raid on its ground, or in the `kind` 'space' over it; pressed again there, the next size of it, and after those on the ground alone the two fought above as well. */
-function debugBloomAttack(kind = 'ground') {
+/** The Bloom's attack on your base: a raid on its ground, or in the `kind` 'space' over it, or 'guarded' on its ground with sky guards; pressed again there, the next size of it, and after those on the ground alone the two fought above as well. */
+function debugBloomAttack(how = 'ground') {
+  const skyguards = how === 'guarded', kind = skyguards ? 'ground' : how;
   const fight = sim.baseFight, all = [['raid', kind], ['assault', kind], ['siege', kind], ...(kind === 'ground' ? [['assault', 'both'], ['siege', 'both']] : [])], is = fight?.handBack ? 'both' : fight?.inSpace ? 'space' : 'ground';
   const at = fight?.by === 'bloom' ? all.findIndex(([size, where]) => size === fight.size && where === is) : -1, [size, where] = all[(at + 1) % all.length];
-  debugBaseFight('fight', 'bloom', size, null, where);
+  debugBaseFight('fight', 'bloom', size, null, where, skyguards);
 }
 
 function debugInvincible() {

@@ -115,6 +115,7 @@ const CRUISERS = "the cruisers' sounds are build 3 of their design";
 
 /** Event type to why it makes no sound. */
 export const QUIET = Object.freeze({
+  skyguard: 'only an attack asked for with the debug key brings one yet; its sounds come with its gun',
   digger: 'only the debug key brings one yet; its sound comes with its look (docs/superpowers/plans/2026-12-31-bloom-digger-sim.md)',
   satMends: 'the comms say it; the jaws shut far off',
   starwakeNext: 'its model is made ahead, nothing seen', starwakeHome: 'nobody sees or feels it: the light hides the sky it brings back', starwakeAboard: 'you are in its seat, in the dark, and hear its engine next', starwakeOver: 'the dark has fallen already, and the sector begins again', starwakeBare: 'half a second before its guns snap on, which is heard', starwakeSears: 'sparks, and your shield and hull say it',
