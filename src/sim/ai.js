@@ -598,7 +598,7 @@ export const ROLE_STATS = {
   bell: { class: 'creature', moored: true, hull: 60, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // …and a soldier out of one, which packs.js moves and fires for
   bulwark: { class: 'creature', moored: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // …and what goes ahead of a pack of them, in the place of four (bulwark.js)
   digger: { class: 'creature', moored: true, hull: 150, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // …and what goes under the wall, in the place of three (digger.js)
-  skyguard: { class: 'creature', moored: true, hull: 165, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // …and what plants itself behind them, its gun for the sky, in the place of three (skyguard.js)
+  skyguard: { class: 'creature', moored: true, hull: 310, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // …and what plants itself behind them, its gun for the sky, in the place of three (skyguard.js)
   marker: { class: 'structure', moored: true, blast: 0.5, hull: MARKER_HULL, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // what a cruiser over your base lets down over its mark, held as that has it (cruiserabove.js); wide but light, it goes up as one of half its size (`blast`)
   // The hostile satellites stand outside the waves, `moored`: held where they stand in space, never counted toward
   // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
