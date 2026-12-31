@@ -139,12 +139,12 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 
 Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/run.js`, `RAID_FROM`), which jumps in at the end of a sector's middle wave. Never in a fleet battle, an attack on a planet or on Cairn, and not in rogue space, whose boss is the prison barge.
 
-- **From sector 7** *(Proposal)*. A raid there is led by it one time in four, one in three in open space. It takes the place of most of the raid's ships, as a Reaver does. A sector has a Reaver or it, never both.
+- **From sector 7** *(Proposal)*. A raid there is led by it three times in five, and one in two in open space, where the other half are a Reaver's. It takes the place of most of the raid's ships, as a Reaver does. A sector has a Reaver or it, never both.
 - **Half and half by seed** *(Owner: "Arrive with the rest of the rogues. Or stay on the edges")*:
   - **With the raid.** It comes in shut, at a run, from where they jump in, and opens near the fight.
   - **On the edge.** It is there from the start of the sector: shut, dark, engines cold, far out, behind what there is to be behind. It wakes when both sides are worn, then goes for the weakest big ship of either side. You can find it early. Within 500 of it, or with a hit on it, it wakes, and its first run is slower by a third.
 - It is loaded with the sector, so nothing is seen to appear. A dark one is drawn whole at any distance.
-- **How often:** about one run in three that gets to sector 12. At most once a run, but for its coming back after it has got away (section 8).
+- **How often:** 29.5 of 100 runs that get to sector 12 (1,200 runs, `tests/tools/cruiserruns.mjs`: 23 for a Compact or Hegemony pilot, 41 for a Bloom one, 30 for one of no side). With one raid in four, and one in three in open space, it was 12.8. At most once a run, but for its coming back after it has got away (section 8).
 - Its coming is a line in the comms. Nothing of it is in the middle of the screen.
 
 ## 8. Running away, and coming back

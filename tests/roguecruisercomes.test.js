@@ -18,7 +18,7 @@ const plan = (seed, s, { territory = HOME, sheath = true, environment = 'nebula'
 const raidOf = (waves) => waves.flat().filter((g) => g.raid);
 const weight = (groups) => groups.reduce((n, g) => n + g.count * (WAVE_WEIGHT[g.role] ?? 1), 0);
 
-test('a raid from its first sector on has it one time in four, in open space one in three, half of them on the edge; never with a Reaver', () => {
+test('a raid from its first sector on has it three times in five, in open space one in two, half of them on the edge; never with a Reaver', () => {
   for (const [s, territory, odds] of [[SHEATH_FROM, HOME, SHEATH_ODDS], [10, HOME, SHEATH_ODDS], [SHEATH_FROM, OPEN, SHEATH_OPEN_ODDS], [10, OPEN, SHEATH_OPEN_ODDS]]) {
     let raids = 0, met = 0, edge = 0;
     for (let seed = 0; seed < 4000; seed++) {

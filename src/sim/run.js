@@ -729,12 +729,12 @@ export const REAVER_FROM = 8;
 export const REAVER_ODDS = 0.25;
 export const REAVER_OPEN_ODDS = 0.5;
 /**
- * The rogues' cruiser (see roguecruiser.js; its design, §7) comes with a raid too: from SHEATH_FROM one raid in four has it, one in three in open space, and never a
- * Reaver's. The raid is then SHEATH_RAID ships beside it. It jumps in with them, or is there from the start, dark on the edge (`sheath` on the raid's first group).
+ * The rogues' cruiser (see roguecruiser.js; its design, §7) comes with a raid too: from SHEATH_FROM three raids in five have it, in open space, where half are a
+ * Reaver's, the other half: 29 of 100 runs that get to sector 12 meet it (tests/tools/cruiserruns.mjs). The raid is then SHEATH_RAID ships beside it. It jumps in with them, or is there from the start, dark on the edge (`sheath` on the raid's first group).
  */
 export const SHEATH_FROM = 7;
-export const SHEATH_ODDS = 1 / 4;
-export const SHEATH_OPEN_ODDS = 1 / 3;
+export const SHEATH_ODDS = 3 / 5;
+export const SHEATH_OPEN_ODDS = 1 / 2;
 export const SHEATH_RAID = 1;
 
 /** A bounty's ace is the first of these the sector's mix holds: the toughest raider about. */
