@@ -17,7 +17,7 @@ import { fireKind } from './sides.js';
  * The beam does `harm` (times the sector's; half of it from one horn) every `again` s it is on a ship. `limp`: its speed's share for each engine shot off.
  */
 export const BURNS = Object.freeze({
-  from: 16, every: 38, hurt: 20, least: 14, near: 240, reach: 820, swing: 0.42, swingFor: 9, wind: 1.8, fire: 2.6, spent: 6, opens: 2, harm: 9, again: 0.7, limp: 0.75,
+  from: 16, every: 38, hurt: 20, least: 14, near: 240, reach: 820, swing: 0.42, swingFor: 9, wind: 1.8, fire: 2.6, spent: 6, opens: 2, harm: 7.5, again: 0.7, limp: 0.75,
 });
 /**
  * The beam's half width, that of the light it comes out of and of the two that feed it; how far ahead of the ship's middle that light is; how `long` the beam is at the most, and
@@ -32,7 +32,7 @@ const CREEP = 5;     // its way once it has slowed
 const ATTACK = 'beam';
 
 /** At your satellite: it begins from `near` to `reach` off, and its beam is one of a cruiser's shots at that once it has been on it for `holds` s. */
-export const AT_SAT = Object.freeze({ near: 340, reach: 1300, holds: 2.4 });
+export const AT_SAT = Object.freeze({ near: 340, reach: 1300, holds: 1.6 });
 
 const _a = new Vector3(), _b = new Vector3(), _nose = new Vector3(), _way = new Vector3(), _axis = new Vector3();
 const _q = new Quaternion();

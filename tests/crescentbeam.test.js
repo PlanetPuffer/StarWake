@@ -178,8 +178,8 @@ const noseOf = (c) => new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion)
  * One beam at you, `far` off as it winds up, `off` it the parts named. You sit `still`; or fly on at a cruise across its line of sight, turned `tilt` about that (`across`); or do so and break off sideways on a boost
  * `late` s after its line shows (`aside`): flown, not carried. `each(sim, c)` at every step. What it did: `hits`, how much you had `taken`, how far it `moved` from its winding up on.
  */
-function shotAt(how, { far = 420, tilt = 0, late = 0.3, off = [], seed = 3, each = () => {} } = {}) {
-  const { sim, c } = here({ seed }), p = sim.player, f = p.flight, at = hullPoint(c, new Vector3(-far, 20, -60), new Vector3());
+function shotAt(how, { far = 420, tilt = 0, late = 0.3, off = [], seed = 3, sector = null, each = () => {} } = {}) {
+  const { sim, c } = here({ seed, sector }), p = sim.player, f = p.flight, at = hullPoint(c, new Vector3(-far, 20, -60), new Vector3());
   for (const name of off) { f.position.copy(at); shootOff(sim, c.parts.find((q) => q.of === name)); }
   c.beam.next = 0;
   const events = till(sim, c, 'wind', at), sight = at.clone().sub(c.flight.position).normalize(), way = new Vector3(0, 1, 0).cross(sight).normalize().applyAxisAngle(sight, tilt), from = c.flight.position.clone();
@@ -194,7 +194,7 @@ function shotAt(how, { far = 420, tilt = 0, late = 0.3, off = [], seed = 3, each
     if (how === 'still') stay(p, at);
     sim.step(DT, controls(sim, how === 'still' ? {} : { throttle: 1, boost: breaks, aimDir: breaks ? way.clone().cross(sight).normalize() : way.clone() }));
     events.push(...sim.drainEvents());
-    if (was - life(sim) > 1) { hits++; taken += was - life(sim); }
+    if (was - life(sim) > 1 && sim.hurtYou.by === c.id) { hits++; taken += was - life(sim); }
   }
   return { sim, c, events, hits, taken, moved: c.flight.position.distanceTo(from) };
 }
@@ -292,6 +292,13 @@ test('with one horn off the other burns straight at you by itself, half as hard'
     assert.ok(looked > 60);
     assert.equal(half.hits, whole.hits);
     assert.ok(Math.abs(half.taken / whole.taken - 0.5) < 0.02, `${half.taken.toFixed(1)} of ${whole.taken.toFixed(1)}`);
+  }
+});
+
+test('sat still in all of a beam you lose no more than a third of a healthy ship, in a late sector too', () => {
+  for (const sector of [3, 8, 12, 20]) {
+    const { taken, hits, sim } = shotAt('still', { sector });
+    assert.ok(hits === 4 && taken > 20 && taken <= (sim.player.dmg.hullMax + sim.player.dmg.shieldMax) / 3, `sector ${sector}: ${hits} hits, ${taken.toFixed(0)} of ${sim.player.dmg.hullMax + sim.player.dmg.shieldMax}`);
   }
 });
 
