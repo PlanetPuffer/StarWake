@@ -38,12 +38,12 @@ function roam() {
   f.throttle = Math.max(0.15, Math.min(1, 0.55 + (away - ROAM_OFF) / 250));
 }
 /** On till `until()`, unfilmed; it throws if that never comes. */
-function warm(until) {
+const warm = (until) => {
   for (let i = 0; !until(); i++) {
     if (i === 7200) throw new Error('it never did that');
     hold(); sw.advance(1 / 60);
   }
-}
+};
 const once = (what) => !done.has(what) && Boolean(done.add(what));
 /** From now on seen from a place standing still in space, `from` away (in its own frame) from where it will be `lead` seconds on; the camera
  * turns after it by `follows` of its way. */
