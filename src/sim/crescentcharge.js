@@ -4,7 +4,7 @@
 // only its slow turning moves them: a ship that breaks aside in time is out of its way for good, and beside, over or behind them nothing
 // burns. It runs on past its mark and lies spent, its flanks and its gate open. Pure of drawing.
 import { Quaternion, Vector3 } from 'three';
-import { PEAKS } from '../gen/warships/crescent.js';
+import { PEAKS, SEATS } from '../gen/warships/crescent.js';
 import { hullGap, hullPoint, shipHit } from './boss.js';
 import { markFor, restAfter, spend } from './bossquarry.js';
 import { CAPITAL_KEEP } from './bodyclear.js';
@@ -29,8 +29,8 @@ const FAR = 1300;      // it runs no farther than this from the sector's middle
 const CREEP = 5;       // its way while it lies spent
 const ATTACK = 'charge';
 
-/** At your satellite, which stays where it is: it begins from `near` to `reach` off, so far out that the point its beams meet at is short of it, and turns away once that has been on it. */
-export const AT_SAT = Object.freeze({ near: 500, reach: 860 });
+/** At your satellite, which stays where it is: it begins from `near` to `reach` off, gives up if it has come within `least` as it swings round, so that it never flies into it, and turns away once its beams have been on it. */
+export const AT_SAT = Object.freeze({ near: 340, reach: 1300, least: 300 });
 
 const _a = new Vector3(), _b = new Vector3(), _nose = new Vector3(), _way = new Vector3(), _axis = new Vector3();
 const _q = new Quaternion();
@@ -92,9 +92,12 @@ export function fromLine(p, from, to) {
   return _axis.copy(from).addScaledVector(_way, t).distanceTo(p);
 }
 
-/** Your satellite, if one that carries pods to your base goes for it next: one charge in two, while it stands and lies ahead of it so that its beams reach it and it does not. */
+/**
+ * Your satellite, if one that carries pods to your base goes for it next: one charge in two, once the first of its pods is away, while it stands and lies so that its beams reach it and it does not;
+ * and only when it owes pods or has none left, so that it pays for that with their time: in the breath between two waves it was free, and a base with a satellite lost more than one with none.
+ */
 function satOf(c, world) {
-  const body = c.laden?.onSat && c.peaks.some((p) => p.alive) ? c.laden.prey.body() : null; // (its beams alone do it harm)
+  const l = c.laden, body = l?.onSat && l.left < SEATS.length && (l.goes || l.left === 0) && c.peaks.some((p) => p.alive) ? l.prey.body() : null; // (its beams alone do it harm)
   if (!body) return null;
   const off = body.flight.position.distanceTo(c.flight.position);
   return off >= AT_SAT.near && off <= AT_SAT.reach && open(c, body.flight.position, world, -BEAM.ahead / 2, body) ? body : null;
@@ -164,7 +167,7 @@ export function stepCharge(c, world, dt) {
   }
   const lost = !s.at?.alive || (s.at === sim.player && !world.seen());
   if (s.phase === 'turn') {
-    if (lost || s.t > CHARGE.swingFor) return void over(c, LOOKS * 16);
+    if (lost || s.t > CHARGE.swingFor || (s.sat && s.sat.flight.position.distanceTo(c.flight.position) < AT_SAT.least)) return void over(c, LOOKS * 16);
     _nose.set(0, 0, -1).applyQuaternion(c.flight.quaternion);
     if (_nose.angleTo(_way.copy(s.at.flight.position).sub(c.flight.position)) <= LAID) to('wind', 'crescentWinds');
   } else if (s.phase === 'wind') {
@@ -187,9 +190,9 @@ export function stepCharge(c, world, dt) {
   } else if (s.t >= CHARGE.spent - 1e-9) over(c, Math.min(s.rest, everyOf(c))); // what it lost as it lay spent counts
 }
 
-/** Whether the point its beams meet at is on `body`, with a beam left to it. */
+/** Whether a beam of its, or the point they meet at, is on `body`. */
 function lights(c, body) {
-  return c.charge.t >= BEAM.grows && beamsOf(c, _beams).length > 0 && hullPoint(c, MEET, _a).distanceTo(body.flight.position) < BEAM.meet + 0.6 * body.radius;
+  return c.charge.t >= BEAM.grows && beamsOf(c, _beams).some(({ from, to }) => fromLine(body.flight.position, from, to) < BEAM.wide + 0.6 * body.radius);
 }
 
 /** It is over, `seconds` to its next: it comes about to go round again. */

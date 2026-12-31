@@ -107,6 +107,7 @@ export const WAYS = {
   motorWakes: { light: [false], heavy: [true] },
   orbsDrawn: { drawn: [1.5] },
   pickup: { hull: ['hull'], credits: ['credits'] },
+  packHum: { few: [0.2], crowd: [1] },
   podFalls: { fall: [5] },
   rackEmpties: { rack: [0.91] },
   rankUp: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'] },

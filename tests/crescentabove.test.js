@@ -12,6 +12,7 @@ import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
 import { OVERHEAD } from '../src/sim/crescentabove.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { LET_GO, POD_LIES } from '../src/sim/spacepods.js';
+import { POD_WAY } from '../src/sim/podsboth.js';
 import { createRng } from '../src/core/rng.js';
 import { arrowRange } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
@@ -153,6 +154,16 @@ test('the tower down with pods still aboard, it turns away', () => {
   sim.standing[0].alive = false;
   until(sim, (f) => f.over === 'fell', 5);
   until(sim, (f) => f.overhead.leaving, 1);
+});
+
+test('on the ground alone a pod off the ship falls by the ground\'s own clock; fought above as well it takes as long as in space', () => {
+  const seated = (o) => {
+    const sim = attack('assault', o), its = (f) => f.landings.find((k) => k.seat !== undefined);
+    until(sim, its, 200);
+    return its(sim.baseFight).far;
+  };
+  assert.equal(seated(), 12);
+  assert.equal(seated({ kind: 'both' }), POD_WAY.seat);
 });
 
 test('a pod is marked from the moment it is let go of: an arrow to it from however far, and on the radar the place it comes down on', () => {

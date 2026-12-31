@@ -1,12 +1,14 @@
 // The Bloom's attack on your base fought on its ground and over it at once (src/sim/podsboth.js, with baseboth.js): one record, that crosses with you.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PODS_ALONE, STAYS, POD_WAY, podOut, podsAlone, podsOf, seatsLeft, sideOf, soldiersOf } from '../src/sim/podsboth.js';
+import { PODS_ALONE, STAYS, POD_WAY, bearerDraw, podOut, podsAlone, podsOf, seatsLeft, shipAlone, sideOf, soldiersOf, tellsOf } from '../src/sim/podsboth.js';
 import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
 import { settleBoth, beginBoth, createGroundAlone } from '../src/sim/baseboth.js';
 import { BLOOM_EVERY, BOTH_EVERY, fliersOf } from '../src/sim/baseroster.js';
-import { offWall } from '../src/gen/baseplan.js';
+import { LOTS, WAYS, offWall } from '../src/gen/baseplan.js';
 import { SEATS } from '../src/gen/warships/crescent.js';
+import { POD_SIDES } from '../src/sim/baseattack.js';
+import { bearerOf } from '../src/sim/bulwark.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, baseWith, crossed, usualAt } from './basefightkit.js';
 
@@ -39,8 +41,8 @@ function near(a, b, off, where) {
 }
 
 test('an assault is twelve pods in three waves, a siege eighteen in five, eight of them the ship\'s, the same whether you begin above or below', () => {
-  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'assault' }).waves.map((w) => w.length), [4, 4, 4]);
-  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'siege' }).waves.map((w) => w.length), [4, 4, 4, 3, 3]);
+  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'assault', base: {} }).waves.map((w) => w.length), [4, 4, 4]);
+  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'siege', base: {} }).waves.map((w) => w.length), [4, 4, 4, 3, 3]);
   for (const above of [false, true]) assert.equal(undecided(record(begun({ above }))), 72);
 });
 
@@ -49,6 +51,32 @@ test('any four pods in a row come down on four sides, and the first five and the
     const sides = Array.from({ length: 18 }, (_, n) => sideOf({ seed }, n));
     for (let i = 0; i + 4 <= 18; i++) assert.equal(new Set(sides.slice(i, i + 4)).size, 4);
     for (const i of [0, 13]) assert.equal(new Set(sides.slice(i, i + 5)).size, 5);
+  }
+});
+
+test('over a satellite at IV a siege has a wave of five, on all five sides however many of the Crescent\'s pods were shot in their seats before', () => {
+  let fives = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    for (let shot = 0; shot <= SEATS.length; shot++) {
+      const both = beginBoth({ by: 'bloom', size: 'siege', base: { ...BASES.start, sat: { level: 4 } } }, { seed, sector: 8 }), { waves } = podsOf(both);
+      let off = shot;
+      for (let w = 1; w < waves.length; w++) {
+        const gone = w === 1 || w === 2 ? Math.min(off, waves[w].length) : 0, sides = tellsOf(both, w, waves[w].length - gone, false);
+        off -= gone;
+        assert.equal(new Set(sides).size, sides.length, `seed ${seed}, ${shot} shot, wave ${w}: ${sides}`);
+        fives += Number(sides.length === 5);
+      }
+    }
+  }
+  assert.equal(fives, 300 * (SEATS.length + 1));
+});
+
+test('in every other attack the sides come in the order they did', () => {
+  const was = [[1, 'assault', 4, 'EXNYWXENYWXENYWEXNYWEX'], [2, 'siege', 0, 'ENXYWENXYWNEXYWENXYWNE'], [3, 'siege', 3, 'YNWEXNYWEXYNWEXNYWEXYN'], [7, 'assault', 0, 'WYXNEYWXNEYWXNEWYXNEWY']];
+  const letter = (side) => 'ENWXY'[POD_SIDES.indexOf(side)];
+  for (const [seed, size, level, sides] of was) {
+    const o = { seed, size, base: level ? { sat: { level } } : {} };
+    assert.equal(Array.from({ length: sides.length }, (_, n) => letter(sideOf(o, n))).join(''), sides, `${size} ${seed} over ${level}`);
   }
 });
 
@@ -148,7 +176,7 @@ test('broken above it is gone from the sky below, seen as what is left of it, an
   fly(down, 1);
   assert.ok(down.baseFight.overhead.broken < 5 && !down.baseFight.overhead.gone);
   assert.ok(down.baseFight.landings.filter((k) => k.phase === 'far').length + down.baseFight.landings.filter((k) => k.phase === 'falls').length >= falling);
-  fly(down, 25);
+  fly(down, POD_WAY.seat + POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + 4);
   assert.ok(down.baseFight.packs.length >= falling, 'their soldiers are out');
   assert.equal(down.baseFight.landings.filter((k) => k.phase === 'seated').length, 0);
   fly(down, 30);
@@ -282,11 +310,22 @@ test('no more soldiers are on the ground, or on their way there, than there is r
   assert.ok(most <= BELLS_MOST && most > 6, `${most}`);
 });
 
-test('below, its beams come on to your satellite every other charge', () => {
+test('below, its beams come on to your satellite as it charges, one charge in two at the most', () => {
   const sim = begun({ base: { ...BASES.full, sat: { level: 2 } } }), hits = [];
-  fly(sim, 200, { each: (s, events) => { for (const e of events) if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) hits.push(s.time); } });
+  fly(sim, 320, { each: (s, events) => { for (const e of events) if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) hits.push(s.time); } });
   assert.ok(hits.length >= 2, `${hits}`);
-  assert.ok(Math.abs(hits[0] - 105) < 2 && Math.abs(hits[1] - hits[0] - 76) < 2, `${hits}`);
+  assert.ok(Math.abs(hits[0] - 105) < 2 && hits.slice(1).every((t, n) => t - hits[n] > 74), `${hits}`);
+});
+
+test('left to its clock it goes for your satellite by the rule it has above: only as it owes pods or has none left, and never twice running', () => {
+  const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.full }, { seed: 3, sector: 8 }), { ship } = both.pods;
+  ship.at = 'here';
+  const next = (owes, left) => { ship.charge.next = 0; return shipAlone(both, DT, false, owes, left); };
+  assert.equal(next(true, SEATS.length), false, 'the first of its pods is not away yet');
+  assert.equal(next(false, 4), false, 'the breath between two waves would cost it nothing');
+  assert.equal(next(true, 4), true, 'and it has not lost its turn at it');
+  assert.equal(next(true, 4), false, 'the next is at a ship');
+  assert.equal(next(false, 0), true, 'with none left it has nothing to lose');
 });
 
 test('gone from in the middle, what is left of it in both places counts, never more than all of it', () => {
@@ -295,7 +334,6 @@ test('gone from in the middle, what is left of it in both places counts, never m
   const half = structuredClone(fresh);
   half.pods.ship.at = 'broken';
   assert.ok(settleBoth(half, null).broken < all);
-  assert.equal(POD_WAY.seat + POD_TIME.falls, 17);
 });
 
 test('a pod off the ship comes back below on the line it came down, not from the ground', () => {
@@ -385,11 +423,120 @@ test('its beams do not strike your satellite as you cross: not in a moment, nor 
   let sim = begun({ above: true, base: { ...BASES.full, sat: { level: 2 } } });
   fly(sim, 80);
   sim.crescent.charge.next = -7;
-  sim.crescent.dmg.hull = 0.4 * sim.crescent.dmg.hullMax;
+  sim.crescent.laden.yours = 0.6 * sim.crescent.dmg.hullMax;
   sim = over(sim);
   let hit = null;
   fly(sim, 6, { each: (s, events) => { if (hit === null && events.some((e) => e.type === 'yourSat' && e.what === 'struck')) hit = s.time; } });
   assert.equal(hit, null);
+});
+
+test('no pods are told of for a wave of a ship that has let the last of its pods go while you are above', () => {
+  const sim = begun({ size: 'siege', above: true, base: BASES.full, seed: 2 }), said = [];
+  fly(sim, 200, { each: (s, events) => { // (hurt before its second share is due, so that they all go at once)
+    const f = s.baseFight, c = f.cruiser;
+    for (const k of f.landings) if (k.phase === 'crosses' && k.t > 3) { k.ship.alive = false; f.fell(k.ship); } // (none lands: it goes on, and there is room for the next)
+    for (const e of f.fliers) e.alive = false;
+    if (c?.alive && s.time > 95) c.laden.yours = 0.6 * c.dmg.hullMax;
+    for (const e of events) if (e.type === 'waveNext') said.push([e.n, f.landings.filter((k) => ['seated', 'lights'].includes(k.phase) && k.ship.alive).length, Boolean(c)]);
+  } });
+  assert.ok(sim.time > 199 && said.length > 0, JSON.stringify(said));
+  assert.ok(said.every(([n, seats, here]) => !here || ![2, 3].includes(n) || seats > 0), JSON.stringify(said));
+});
+
+test('more pods are told of only where some are to come: none for the waves of a ship that is broken, below or above, and below no more sides than it has pods left', () => {
+  const heard = (above, ship) => {
+    const sim = crossed(begun({ size: 'siege', above: !above, base: BASES.full }), { ...O, size: 'siege', base: BASES.full }, ship), said = [];
+    fly(sim, 260, { each: (s, events) => { const { tower } = s.baseFight.stands ?? {}; if (tower) tower.dmg.hull = tower.dmg.hullMax; for (const e of events) if (e.type === 'waveNext') said.push([e.n, e.from?.length ?? null]); } });
+    return said;
+  };
+  const broken = (both) => Object.assign(both.pods.ship, { at: 'broken', went: 0, hull: 0 }), three = (both) => { both.pods.ship.seats = SEATS.map((_, i) => Number(i < 3)); };
+  assert.deepEqual(heard(false, broken), [[4, 3]]);
+  assert.deepEqual(heard(true, broken), [[4, null]]);
+  assert.deepEqual(heard(false, three)[0], [2, 3]);
+});
+
+test('a pod off the ship takes as long to the planet\'s air below as above', () => {
+  const above = [], below = [];
+  for (let seed = 1; seed <= 10; seed++) {
+    for (const up of [true, false]) {
+      const sim = begun({ above: up, seed, base: usualAt(8) }), from = new Map(), took = up ? above : below;
+      const out = up ? 'crosses' : 'far', there = up ? 'past' : 'falls';
+      fly(sim, 260, { each: (s) => {
+        for (const e of s.baseFight.fliers ?? []) e.alive = false;
+        for (const o of s.baseFight.ships?.ships ?? []) o.stun = 1e9;
+        for (const k of s.baseFight.landings) {
+          if (k.seat === undefined) continue;
+          if (k.phase === out && !from.has(k)) from.set(k, s.time);
+          if (k.phase === there && from.get(k) !== null && from.has(k)) { took.push(s.time - from.get(k)); from.set(k, null); }
+        }
+      }, until: (s) => Boolean(s.baseFight.over) });
+    }
+  }
+  const mean = (list) => list.reduce((n, t) => n + t, 0) / list.length;
+  assert.ok(above.length > 20 && below.length > 20, `${above.length} above, ${below.length} below`);
+  assert.ok(Math.abs(mean(below) / mean(above) - 1) < 0.15, `${mean(above).toFixed(1)} s above, ${mean(below).toFixed(1)} s below`);
+});
+
+test('its pods gone before you crossed, it still charges your satellite when you come up again', () => {
+  for (const left of [5, 0]) {
+    const o = { ...O, base: { ...usualAt(8), sat: { level: 4 } } };
+    let sim = baseSim({ ...o, above: true });
+    fly(sim, 120, { until: (s) => Boolean(s.crescent) });
+    fly(sim, 4);
+    sim = crossed(sim, o);
+    fly(sim, 1);
+    sim = crossed(sim, o, (both) => { both.pods.ship.seats = SEATS.map((_, n) => (n < left ? 1 : 0)); both.pods.ship.charge = { next: 0, onSat: true }; });
+    let its = null;
+    fly(sim, 320, { each: (s) => {
+      const f = s.baseFight, c = f.cruiser;
+      for (const e of f.fliers ?? []) e.alive = false;
+      for (const o of f.ships?.ships ?? []) o.stun = 1e9;
+      if (c?.charge.sat) its = c.laden.left;
+    }, until: () => its !== null });
+    assert.ok(its !== null && its <= left, `${left} left: ${its}`);
+  }
+});
+
+/** An attack of `size` from `seed` flown till all its waves are out, crossed at each of `at` s, its ship so hurt as you cross from `hurt` s on that it hurries; none of its pods lives to fight. What the Radar said below, `[wave, sides]`, and its record. */
+function rushedThrough({ seed, size, sat, above, at, hurt }) {
+  const o = { seed, size, above, base: { ...BASES.start, lots: { [LOTS[0].id]: { id: 'radar', level: 3 } }, ...(sat && { sat: { level: sat } }) } }, ends = 20 + (podsOf({ ...o, sector: 8 }).waves.length - 1) * (size === 'siege' ? 80 : 96), told = [];
+  let sim = begun(o), t = 0;
+  const each = (s, events) => {
+    const f = s.baseFight;
+    if (!f.inSpace) for (const k of f.landings) if (['falls', 'drills', 'stands'].includes(k.phase) && k.ship.alive) { k.ship.alive = false; f.fell(k.ship); }
+    for (const e of f.fliers) e.alive = false;
+    for (const e of events) if (e.type === 'waveNext' && e.from) told.push([e.n - 1, e.from]);
+  };
+  for (const next of [...at.filter((s) => s < ends), ends]) {
+    fly(sim, next - t, { each, until: (s) => Boolean(s.baseFight.over) });
+    if (sim.baseFight.over) break;
+    if ((t = next) < ends) sim = crossed(sim, { ...O, ...o }, (rec) => {
+      rec.tower = sim.baseFight.inSpace ? 1 : 1e6; // (what stands below unseen is not to end it)
+      for (const d of rec.drops) if (d.at === 'down') d.at = 'gone';
+      if (t >= hurt && rec.pods.ship.at === 'here') rec.pods.ship.yours = 0.95;
+    });
+  }
+  const rec = record(sim), { waves } = podsOf(rec);
+  assert.ok(sim.baseFight.over !== 'fell' && rec.sent === waves.flat().length, `seed ${seed}: ${sim.baseFight.over} with ${rec.sent} sent`); // (all out, and won if none is left)
+  return { told, rec, waves };
+}
+test('where the Radar says a wave comes down is where it does, however its ship is hurried and you cross, with one or two pods held back for last', () => {
+  let heard = 0, hurried = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const size = seed % 4 ? 'assault' : 'siege', sat = [4, 0, 1][seed % 3], first = 62 + 2 * seed, at = [first, first + 26 + (seed % 5) * 6, first + 90, first + 125];
+    const { told, rec, waves } = rushedThrough({ seed, size, sat, above: seed % 2 === 1, at, hurt: first }), all = waves.flat().length, why = `seed ${seed} ${size} ${sat}: told ${JSON.stringify(told)}, ${rec.drops.map((d) => `${d.w}:${d.n}${sideOf(rec, d.n)}`).join(' ')}`;
+    for (const [w, sides] of told) {
+      const its = rec.drops.filter((d) => d.w === w).map((d) => (d.spot ? WAYS[d.spot.w].from : sideOf(rec, d.n)));
+      assert.deepEqual(its.toSorted(), sides.toSorted(), `wave ${w}, ${why}`);
+      heard++;
+    }
+    assert.equal(new Set(rec.drops.map((d) => d.n)).size, rec.drops.length, why);
+    assert.ok(rec.sent === rec.drops.length && rec.sent <= all, why);
+    const last = waves.length - 1;
+    if (sat) assert.deepEqual(rec.drops.slice(-waves[last].length).map((d) => d.w), waves[last].map(() => last), why);
+    hurried += Number(rec.drops.some((d) => !waves[d.w]));
+  }
+  assert.ok(heard >= 20 && hurried >= 10, `${heard} waves told of, ${hurried} fights with a pod before its time`);
 });
 
 // ---------- its bulwarks ----------
@@ -412,10 +559,44 @@ test('a bulwark crosses with its pack: its hull, its racks and where it was; it 
   assert.ok(Math.hypot(c.ship.flight.position.x - at.x, c.ship.flight.position.z - at.z) < 2, `${Math.hypot(c.ship.flight.position.x - at.x, c.ship.flight.position.z - at.z)} from where it was`);
 });
 
+test('a pack left to the base has its bulwark by the same draw as below, two at most', () => {
+  let others = 0;
+  for (const seed of [5, 8, 11]) {
+    const sim = begun({ seed });
+    fly(sim, 60, { until: () => record(sim).drops.filter((d) => d.w === 0 && d.bears !== undefined).length === 4 });
+    const below = record(sim), alone = { ...below, drops: [] }, ways = podsAlone(alone), { waves } = podsOf(alone);
+    const open = (w, i) => { const d = { w, i, at: 'down' }; ways.opened(d); d.squad = ways.squad(d); alone.drops.push(d); return d; };
+    const first = below.drops.filter((d) => d.w === 0 && d.bears !== undefined), next = (w) => open(w, bearerOf(bearerDraw(alone, w), waves[w].length));
+    assert.equal(first.length, 4);
+    for (const d of first) assert.equal(open(d.w, d.i).bears, d.bears, `seed ${seed}, pod ${d.i}`);
+    others += first.filter((d) => d.bears && d.i !== 0).length;
+    assert.equal(next(1).bears, 4, 'one of each wave');
+    assert.equal(next(2).bears, 0, 'two are out');
+    const gone = alone.drops.find((d) => d.bears);
+    gone.squad = gone.squad.filter((v) => !v.bulwark);
+    assert.equal(next(2).bears, 4, 'one of the two is shot');
+  }
+  assert.ok(others > 0, 'a bearer that is not the first of its wave');
+});
+
+test('a pack left to the base shot down to its bulwark leaves that with less hull, and never more than it had', () => {
+  const ways = podsAlone(beginBoth({ by: 'bloom', size: 'assault', base: BASES.small }, { seed: 3, sector: 8 }));
+  const d = { bears: 4, squad: null };
+  d.squad = ways.squad(d);
+  const soldiers = d.squad.length - 1, bulwark = () => d.squad[0];
+  ways.shot(d, soldiers);
+  assert.deepEqual([d.squad.length, bulwark().hull], [1, 1]);
+  ways.shot(d, 2);
+  assert.equal(bulwark().hull, 0.5);
+  bulwark().hull = 0.2;
+  ways.shot(d, 1);
+  assert.equal(bulwark().hull, 0.2);
+});
+
 test('a pack with a bulwark left to the base wears the tower as one without does, soldier for soldier', () => {
   const ways = podsAlone({ ...beginBoth({ by: 'bloom', size: 'assault', base: BASES.small }, { seed: 3, sector: 8 }) });
   const left = (bears) => { const d = { bears, squad: null }; d.squad = ways.squad(d); return [0, 1, 2, 3, 4, 5].map(() => { const n = d.squad.reduce((m, v) => m + v.counts, 0); ways.shot(d, 1); return n; }).concat(d.squad.length); };
-  left(true).forEach((n, i) => assert.ok(Math.abs(n - left(false)[i]) < 1e-9));
+  left(4).forEach((n, i) => assert.ok(Math.abs(n - left(0)[i]) < 1e-9, `${left(4)} with one, ${left(0)} without`));
 });
 
 test('worn down by the base while you were above, a bulwark comes back worth no more, however often you cross', () => {

@@ -89,6 +89,7 @@ import { createDiverEar } from './audio/diverear.js';
 import { createFortEar } from './audio/fortear.js';
 import { createDevilfishEar } from './audio/devilfishear.js';
 import { createGateEar } from './audio/gateear.js';
+import { createPackEar } from './audio/packear.js';
 import { createCommunionEar } from './audio/communionear.js';
 import { createBargeEar } from './audio/bargeear.js';
 import { createOrganEar } from './audio/organear.js';
@@ -178,7 +179,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearTread = createTreadEar(audio, heard), hearGangs = createGangEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearBarge = createBargeEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard), hearSheath = createSheathEar(audio, heard, (id) => sim.cruisers.find((c) => c.id === id && c.design === 'sheath'));
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearPacks = createPackEar(audio, heard), hearTread = createTreadEar(audio, heard), hearGangs = createGangEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearBarge = createBargeEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard), hearSheath = createSheathEar(audio, heard, (id) => sim.cruisers.find((c) => c.id === id && c.design === 'sheath'));
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -841,7 +842,8 @@ function route(ev, cleared, arrivals) {
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': if (!ev.again) audio.dropship(); break;
-    case 'pod': if (POD_HEARD[ev.what]) audio[POD_HEARD[ev.what]](...(ev.what === 'falls' ? [POD_TIME.falls] : []), heard(ev.pos)); break; // the Bloom's, on your base
+    case 'pod': if (ev.what === 'sent' && ev.seat !== undefined && sim.baseFight?.inSpace) audio.podLetsGo(heard(ev.pos));
+      if (POD_HEARD[ev.what]) audio[POD_HEARD[ev.what]](...(ev.what === 'falls' ? [POD_TIME.falls] : []), heard(ev.pos)); break; // the Bloom's, on your base
     case 'dropshipDown': case 'stalkerLand': audio.explosion(LANDS, heard(ev.pos, { level: 0.6 })); break;
     case 'landerShield': audio.shieldTears(heard(ev.pos)); break;
     case 'stalkerCrouch': audio.jetsTell(ev.seconds, heard(ev.pos, { ...TELL, of: ev.id })); break; // (shot down in it, it is heard no more: see 'explode')
@@ -1036,6 +1038,7 @@ function frame(dt, alpha, interval = null) {
   hearCommunion.listen(sim);
   hearRoad.listen(sim);
   hearGangs.listen(sim);
+  hearPacks(sim);
   hearTread.listen(view.trodden, sim);
   hearGhost.listen(sim);
   hearWalker.listen(sim);

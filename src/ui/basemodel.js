@@ -5,6 +5,7 @@ import {
   allowed, allowsAt, BASE_NAME, BAY_EVERY, BAY_PRICES, BAY_WRECKS, bayWork, BEACON_SHIPS, breakAt, BUILDINGS, countOf, DEFENCES, dutyPlaces, fixAll, garageOf, keysOf, levelStands, MAKES, MEDICAL, mendTimes, movesFor, onDuty, placeOf, placesOf, placesTaken, PORT_PAYS, PORT_PRICES, portPays, POST_PRICES, postKey, readyOf, SAT_PRICES, SCHOOL, sellsFor, SHIP_PRICES, SPOT_AT, takesPlaces, thingAt, tryAct, VEHICLES, WORKSHOP_OFF, YARD_EVERY, yardWork, ZONES,
 } from '../sim/base.js';
 import { GUNS } from '../sim/baseguns.js';
+import { POD_SIDES } from '../sim/baseattack.js';
 import { UP_MOST } from '../sim/baseships.js';
 import { STAND_HULL } from '../sim/basestands.js';
 import { GARAGE, GARAGE_PLACES } from '../gen/garageplan.js';
@@ -56,6 +57,8 @@ export const THINGS = Object.freeze({
 const ZONE_WORDS = Object.freeze({ inside: 'Inside the wall', wall: 'On the wall', outside: 'Outside the wall', strip: 'By the strip' });
 const { wall: WALL_HULL, tower: TOWER_HULL } = STAND_HULL;
 export const ROMAN = Object.freeze(['', 'I', 'II', 'III', 'IV', 'V']);
+/** What `by` lands on your base. */
+export const landsBy = (by) => (by === 'bloom' ? 'pods' : 'dropships');
 /** The best level of the thing `id`. */
 const mostOf = (id) => (id === 'port' ? PORT_PRICES.length : id === 'post' ? POST_PRICES.length : id === 'sat' ? SAT_PRICES.length : 3);
 
@@ -361,6 +364,10 @@ function placeWords(base, at) {
   return why ? whyText(why.why) : '';
 }
 
+const listed = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]);
+/** The sides of your base the Bloom's pods fall on, `from` of them, in words: with one left free, the one you need not look to. */
+export const podSidesText = (from) => (from.length === POD_SIDES.length - 1 ? `every side but the ${POD_SIDES.find((side) => !from.includes(side))}` : from.length >= POD_SIDES.length ? 'every side' : listed(from));
+
 /** The panel for what is picked: `{ title, level, hits, sub, line, hint, then, parts, buttons, note }`, `parts` its lists, `{ title, rows, empty }` (see rowOf). */
 function panelOf(progress, { pick = null, move = null, ask = null, make = null }, readOnly, foe) {
   const { base } = progress;
@@ -370,7 +377,7 @@ function panelOf(progress, { pick = null, move = null, ask = null, make = null }
     return { ...panel, title: `Move the ${nameOf(base, move)}`, sub: 'Pick a lit spot. Esc keeps it where it is.', line: taken ? 'On a dashed one, the gun there goes into the store.' : '' };
   }
   if (!pick) {
-    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming${foe.both ? ', above and below' : ''}. ${foe.drops ? `${foe.drops} dropships.` : ''}${foe.post ? ` They will go for the ${foe.post} outpost.` : ''}${foe.sat ? ' Their cruiser goes for the satellite first.' : ''}`.trim(), note: 'Esc goes back to the choices.' };
+    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming${foe.both ? ', above and below' : ''}. ${foe.drops ? `${foe.drops} ${landsBy(foe.by)}.` : ''}${foe.post ? ` They will go for the ${foe.post} outpost.` : ''}${foe.sat ? (foe.by === 'bloom' ? ' The Crescent will charge the satellite.' : ' Their cruiser goes for the satellite first.') : ''}`.trim(), note: 'Esc goes back to the choices.' };
     const broken = keysOf(base).filter((at) => !['store', 'veh'].includes(placeOf(at)) && thingAt(base, at).broken);
     const stored = inStore(base).map(({ at, t, all, next }) => ownRow(base, at, t, { all, next, go: at, btn: rowFix(progress, at, readOnly) }));
     return {
