@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FLIGHT, ROUND, charge, createFlight, kick, leave, lose, share, stepFlight, turnsOn } from '../src/sim/roguecruiserflight.js';
+import { FLIGHT, ROUND, charge, createFlight, kick, leave, lose, share, stay, stepFlight, turnsOn } from '../src/sim/roguecruiserflight.js';
 import { madeBy } from './madekit.js';
-import { DT, fly, hullBy, pilot } from './roguecruiserkit.js';
+import { AGAINST, CALM, DT, LOSSES, flown, fly, hullBy, lost, pilot } from './roguecruiserkit.js';
 
 const V = (...p) => new THREE.Vector3(...p), DEG = 180 / Math.PI;
 /** You, weaving as you fly, at `speed`. */
@@ -70,7 +70,7 @@ test('its three fins can push it any way across; with one gone, not that one\'s 
   assert.deepEqual(share(0, 1, [true, true, false], [1, 1, 1]), [0, 0, 0]); // (the one that points down is what lifts it)
 });
 
-test('a fin shot off, it is slower to slide that fin\'s way, no worse the other, and has to run sooner; two gone, sooner still', () => {
+test('a fin shot off, it is slower to slide that fin\'s way, no worse the other, and glides less of the fight; two gone, less still', () => {
   const reach = (way, gone) => { // how far that way it has gone in 3 s
     const target = { pos: V(), vel: V() }, s = createFlight({ seed: 2, at: [0, 0, 430], slides: [[...way, 9]], gone });
     fly(s, target, 3); return -s.pos.x * Math.sign(way[0]) * (nose(s).z > 0 ? 1 : -1); // (its right is the world's: it looks down -z)
@@ -82,7 +82,7 @@ test('a fin shot off, it is slower to slide that fin\'s way, no worse the other,
   }
   const glided = (gone) => SEEDS.reduce((sum, seed) => { const target = you(), s = createFlight({ seed, at: [0, 0, 430] }); s.stay = 1; gone.forEach((i) => lose(s, i)); fly(s, target, 120, () => { sum += s.state === 'glide'; }); return sum; }, 0);
   const all = [glided([]), glided([1]), glided([0, 1])];
-  assert.ok(all[0] > all[1] && all[1] > all[2] * 1.15, all.join());
+  assert.ok(all[0] > all[1] && all[1] > all[2] && all.every((n) => n > (SEEDS.length * 60) / DT), all.join()); // (at least half its time, whatever is lost)
 });
 
 test('shut, it is as fast as you on the boost and runs straight but to give way; it goes by you, never through you', () => {
@@ -128,7 +128,7 @@ test('it charges straight at you, and its hull goes by at 60 and more: it bears 
 test('a charge goes by you: its hull 60 off if you stay or fly straight, 35 if you weave or come at it, and it never touches one who circles', () => {
   for (const [how, least] of [['still', 60], ['straight', 60], ['weaves', 35], ['at', 35], ['circles', 0]]) { // (on the boost you can still fly into it: a knock as with any great hull, tests/roguecruisersim.test.js)
     let charges = 0;
-    for (let seed = 1; seed <= 20; seed++) {
+    for (const seed of [...Array.from({ length: 20 }, (_, i) => i + 1), 26, 52]) { // (52 met one who circles, and 26 one who weaves, while it led them by where they had been going)
       const target = pilot(how), s = createFlight({ seed, at: [0, 0, 430] }), hull = hullBy(s);
       let near = Infinity, when = '', state = '', on = false;
       fly(s, target, 100, (t) => {
@@ -218,20 +218,24 @@ test('no ram: its hull goes by you 60 off and more, whether you stay, fly on, we
 });
 
 test('with a fin or two off, or engines, it still goes by you, still holds its nose on you, and is slower by its engines', () => {
-  for (const [gone, engines] of [[[0], 3], [[1], 3], [[2], 3], [[0, 1], 3], [[0, 1, 2], 3], [[], 1], [[], 0]]) for (const seed of SEEDS) {
-    const target = pilot('weaves'), s = createFlight({ seed, at: [0, 0, 430], gone }), hull = hullBy(s, new Set(gone.map((i) => `fin ${i + 1}`))), offs = [];
-    const most = FLIGHT.run * FLIGHT.power[3 - engines];
-    let near = Infinity, top = 0, any = 0, from = 0;
-    s.engines = engines;
-    fly(s, target, 100, () => {
-      near = Math.min(near, hull.gap(target.pos)); any = Math.max(any, s.vel.length());
-      if (s.state !== 'run') from = s.vel.length(); else if (from < most) top = Math.max(top, s.vel.length()); // (with no engines a slide, by you as you fly, can be faster than its run)
-      if (s.state === 'glide') offs.push(off(s, target));
-    });
-    assert.ok(near > 40, `fins ${gone} off, ${engines} engines, seed ${seed}: ${near}`);
-    assert.ok(share95(offs) < 8, `${share95(offs)} degrees off`);
-    assert.ok(Math.abs(top - most) < 12, `fins ${gone} off, ${engines} engines, seed ${seed}: ${top}`);
-    assert.ok(any < FLIGHT.run + 12, `fins ${gone} off, ${engines} engines, seed ${seed}: ${any}, whatever it does`);
+  for (const [gone, engines] of [[[0], 3], [[1], 3], [[2], 3], [[0, 1], 3], [[0, 1, 2], 3], [[], 1], [[], 0]]) {
+    const most = FLIGHT.run * FLIGHT.power[3 - engines], tops = [];
+    for (const seed of SEEDS) {
+      const target = pilot('weaves'), s = createFlight({ seed, at: [0, 0, 430], gone }), hull = hullBy(s, new Set(gone.map((i) => `fin ${i + 1}`))), offs = [];
+      let near = Infinity, top = 0, any = 0, from = 0;
+      s.engines = engines;
+      fly(s, target, 100, () => {
+        near = Math.min(near, hull.gap(target.pos)); any = Math.max(any, s.vel.length());
+        if (s.state !== 'run') from = s.vel.length(); else if (from < most) top = Math.max(top, s.vel.length()); // (with no engines a slide, by you as you fly, can be faster than its run)
+        if (s.state === 'glide') offs.push(off(s, target));
+      });
+      assert.ok(near > 40, `fins ${gone} off, ${engines} engines, seed ${seed}: ${near}`);
+      assert.ok(share95(offs) < 8, `${share95(offs)} degrees off`);
+      assert.ok(top < most + 12, `fins ${gone} off, ${engines} engines, seed ${seed}: ${top}`);
+      tops.push(top);
+      assert.ok(any < FLIGHT.run + 12, `fins ${gone} off, ${engines} engines, seed ${seed}: ${any}, whatever it does`);
+    }
+    assert.ok(Math.max(...tops) > most - 12, `fins ${gone} off, ${engines} engines: ${tops}`); // (a run may be over, a second long, before it is at its top)
   }
 });
 
@@ -250,6 +254,39 @@ test('it goes round what lies in its way: never nearer than 60 to a planet, a wr
   }
 });
 
+/** The run it comes by, from 1800 off, round `target` with what lies `around` (`each()`: moved along with it): when it first opens (s), and its shortest whole glide in `seconds`. */
+function comes(target, around, { seed, seconds = 60, each = () => {} }) {
+  const s = createFlight({ seed, at: [0, 100, 1800], speed: 150, open: false, comes: true }), got = { opened: Infinity, away: 0, glide: Infinity };
+  let state = s.state, glided = 0;
+  each(); turnsOn(s, target, around);
+  fly(s, target, seconds, (t) => {
+    if (s.state !== state) { if (s.state === 'opens' && got.opened === Infinity) { got.opened = t; got.away = s.pos.distanceTo(target.pos); } state = s.state; }
+    if (s.state === 'shuts' && s.since === 0) got.glide = Math.min(got.glide, glided);
+    if (s.state === 'glide') glided = s.since + DT;
+    each();
+  }, around);
+  return got;
+}
+test('the run it comes by ends at you, though you lie in a ring of great bodies or one keeps pace close behind you', () => {
+  const ring = about(...[0, 1, 2, 3, 4, 5].map((i) => [Math.cos((i * Math.PI) / 3) * 550, 0, Math.sin((i * Math.PI) / 3) * 550, 180])), pace = about([0, 0, 400, 300]);
+  for (let seed = 1; seed <= 10; seed++) {
+    const you = pilot('straight');
+    for (const [what, got] of [['ring', comes(pilot('still'), ring, { seed })], ['pace', comes(you, pace, { seed, each: () => pace.at[0].pos.set(0, 0, 400).add(you.pos) })]]) {
+      assert.ok(got.opened < FLIGHT.comes && got.away < FLIGHT.far, `${what}, seed ${seed}: opened at ${got.opened}, ${got.away} from you`);
+      assert.ok(got.glide >= FLIGHT.least, `${what}, seed ${seed}: shut again ${got.glide} s into a glide`);
+    }
+  }
+});
+
+test('one it cannot get to: it gives up its run and opens where it is, and glides there a while; it does not flicker open and shut', () => {
+  const wall = about([0, 0, 0, 700]); // (as wide as keeps it out of its guns' reach)
+  for (const seed of SEEDS) for (const [what, target, around] of [['flees', { pos: V(), vel: V(0, 0, -150), step() { this.pos.addScaledVector(this.vel, DT); } }, undefined], ['walled in', pilot('still'), wall]]) {
+    const got = comes(target, around, { seed, seconds: 120 });
+    assert.ok(got.opened < FLIGHT.comes + 0.1, `${what}, seed ${seed}: opened at ${got.opened}`);
+    assert.ok(got.glide >= FLIGHT.least && got.glide < 60, `${what}, seed ${seed}: shut again ${got.glide} s into a glide`);
+  }
+});
+
 test('a new mark is turned to, never jumped to', () => {
   for (const seed of SEEDS) for (const after of [6, 14, 16.5, 19]) {
     const a = pilot('weaves'), b = { pos: V(300, 40, -300), vel: V(0, 0, 20) }, s = createFlight({ seed, at: [0, 0, 430] }), was = { pos: s.pos.clone(), way: nose(s), spin: s.spin.clone() }, target = { pos: V(), vel: V() };
@@ -264,6 +301,51 @@ test('a new mark is turned to, never jumped to', () => {
     });
     assert.ok(jump < 215 && turn < 1.3 && jerk < 2.6, `seed ${seed} at ${after}: ${jump} u/s, ${turn} rad/s, ${jerk} rad/s²`);
     assert.equal(found, 1, 'and it comes to glide with its prow on that');
+  }
+});
+
+test('a glide once begun lasts 6 s and more, however near you lie: its jets take it off you, it does not shut', () => {
+  for (const gone of [[], [0]]) for (const near of [250, 300, 360, 420]) for (const seed of SEEDS) {
+    const { shortest } = flown(pilot('still'), { seed, gone, at: [0, 0, near] });
+    assert.ok(shortest >= FLIGHT.least - DT, `from ${near}, fins ${gone} off, seed ${seed}: shut again ${shortest} s into a glide`);
+  }
+});
+
+test('one that cannot leave after all glides no longer for the time it spent going', () => {
+  for (const seed of SEEDS) {
+    const target = pilot('still'), s = createFlight({ seed, at: [0, 0, 430] });
+    leave(s);
+    fly(s, target, 60, () => target.pos.set(0, 0, 430).add(s.pos)); // (one who keeps up with it)
+    stay(s, target);
+    let glided = 0;
+    fly(s, target, 90, () => { if (s.state === 'glide' && glided >= 0) glided += DT; else if (glided > 0) glided = -glided; });
+    assert.ok(Math.abs(glided) > FLIGHT.least && Math.abs(glided) < 20, `seed ${seed}: ${Math.abs(glided)} s in its first glide`);
+  }
+});
+
+// Every pilot against every loss (tests/tools/roguecruiserflown.mjs prints it over more seeds). Known and accepted: with all three fins gone one who flies straight at it is touched.
+test('whoever flies against it, whatever it has lost: no long run or opening, no short glide, and it glides half the time and more', () => {
+  const touched = [];
+  let calm = 0;
+  for (const [who, make] of Object.entries(AGAINST)) for (const code of LOSSES) {
+    let mean = 0;
+    for (const seed of [1, 2, 3, 4, 5]) {
+      if (seed > 2 && !CALM.includes(who)) break;
+      const got = flown(make(), { seed, ...lost(code) }), what = `${who}, lost ${code}, seed ${seed}`;
+      assert.ok(got.run <= 5.5 + DT && got.opening <= 5, `${what}: ran ${got.run} s, opening ${got.opening} s`);
+      assert.ok(got.shortest >= FLIGHT.least - DT && got.glide >= 0.4, `${what}: a glide of ${got.shortest} s, ${got.glide} of its time`);
+      if (seed <= 2) mean += got.glide / 2;
+      if (CALM.includes(who)) { calm++; if (got.near < 0) touched.push(what); }
+    }
+    assert.ok(mean >= 0.5, `${who}, lost ${code}: glides ${mean} of its time`);
+  }
+  assert.ok(touched.length <= calm / 100, `of ${calm} calm flights, touched in ${touched.join('; ')}`);
+});
+
+test('a charge is 8 s at most, whoever flies against it and whatever it has lost', () => {
+  for (const [who, make] of Object.entries(AGAINST)) for (const code of LOSSES) {
+    const got = flown(make(), { seed: 1, charges: true, ...lost(code) });
+    assert.ok(got.charge > 0 && got.charge <= 8 + DT && got.run <= 5.5 + DT && got.opening <= 5, `${who}, lost ${code}: charged ${got.charge} s, ran ${got.run} s, opening ${got.opening} s`);
   }
 });
 

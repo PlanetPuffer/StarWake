@@ -89,6 +89,10 @@ whole. Each tool's own header says more.
   pilot took; `--mortal`: flown with its own hull, and how often it won; `--share 0.5`: only that part of every hit
   lands, for a pilot who dodges the rest; `--ships all`: every ship you can fly, stock, with its own hull; `--misses 0.25`: the pilot gets out of
   an Organ's sound, but for that share it never notices). The limits: `tests/bosstime.test.js`.
+- `node tests/tools/roguecruiserflown.mjs [--pilots still,c80] [--lost -,1,02,012,-e1] [--seeds 6] [--from 1] [--charge] [--within 0]`, or `--trace <pilot> [--lost 012]
+  [--seed 3] [--from 20] [--to 40]`: how the rogues' cruiser flies round calm pilots, chasers, one sitting on its stern and one ramming, with fins and engines
+  lost: longest run, charge and opening, shortest glide, share of the time gliding, nearest its hull came and the flights it touched in; or one flight every
+  half second. For a change to its flying or its weapons; the limits: `tests/roguecruiserflight.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/gatefight.mjs [--hands average,good] [--dodge] [--stages 1,2] [--held] [--only wall,lid] [--seeds n] [--wing n] [--ship wayfarer]`: the fight with the Gate, the last boss, stage by
