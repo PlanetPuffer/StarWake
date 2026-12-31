@@ -31,8 +31,8 @@ export const SCENES = {
     fly: () => { still(); watch(); }, eye: () => eyeAt, at: () => mark,
   },
   digs: {
-    seconds: 6, cut: true, rigid: true, fov: 46, sound: true,
-    set: () => { assault(); come(() => d.phase === 'rolls' && d.t > 3); eyeAt = off(21, 9, 14); say('It tips onto its blades and cuts itself under'); },
+    seconds: 5, cut: true, rigid: true, fov: 46, sound: true,
+    set: () => { assault(); come(() => d.phase === 'tips'); eyeAt = off(21, 9, 14); say('It tips onto its blades and cuts itself under'); },
     fly: () => { still(); watch(); }, eye: () => eyeAt, at: () => mark,
   },
   seat: {
