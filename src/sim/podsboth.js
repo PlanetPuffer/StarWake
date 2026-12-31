@@ -119,8 +119,8 @@ const flies = ({ at }) => at === 'due' || at === 'here';
 /** Whether its great ship is still to come, or there. */
 export const shipLeft = ({ pods }) => flies(pods.ship);
 export const seatsLeft = ({ pods: { ship } }) => (flies(ship) ? ship.seats.reduce((n, hull) => n + (hull > 0), 0) : 0);
-/** Its beams do your satellite harm: with a tip of its horns left. */
-export const hasPeak = ({ parts }) => PEAKS.some((name) => (parts[name] ?? 1) > 0);
+/** How many of its horns have their peak yet: with none it has no beam. */
+export const hornsOf = ({ parts }) => PEAKS.filter((name) => (parts[name] ?? 1) > 0).length;
 /** s a pod of the record takes to the planet's air, and is still off it. */
 export const wayOf = (d) => (d.dark ? POD_WAY.dark : POD_WAY.seat);
 export const stillOff = (d) => (1 - d.gone) * wayOf(d);
@@ -148,7 +148,7 @@ export function shipAlone(both, dt, held, owes, left) {
   beam.next -= dt;
   if (held) beam.next = Math.max(beam.next, BURNS.wind);
   if (beam.next > 0) return false;
-  const atSat = beam.onSat && hasPeak(ship) && left < SEATS.length && (owes || left === 0);
+  const atSat = beam.onSat && hornsOf(ship) > 0 && left < SEATS.length && (owes || left === 0);
   Object.assign(beam, { next: beam.next + BURNS.every, onSat: !atSat });
   return atSat;
 }

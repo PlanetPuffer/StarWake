@@ -53,6 +53,8 @@ export const beaming = (c) => c.beam.phase !== null || c.beam.due;
 export const isSpent = (c) => c.beam.phase === 'spent';
 /** Seconds between its beams as it stands: sooner as its hull falls. */
 const everyOf = (c) => BURNS.hurt + (BURNS.every - BURNS.hurt) * (c.dmg.hull / c.dmg.hullMax);
+/** The share of its whole strength a beam begun with so many `horns` has. */
+export const strengthOf = (horns) => (horns > 1 ? 1 : 0.5);
 /** How many of its horns have their peak yet. */
 const horns = (c) => (c.peaks[0].alive ? 1 : 0) + (c.peaks[1].alive ? 1 : 0);
 /** Whether its beam is `alight`: it winds up or burns. */
@@ -242,7 +244,7 @@ export function stepBeam(c, world, dt) {
   }
   lay(c, world, lost ? null : 0, BEAM.follows * dt);
   burn(c, world);
-  if (s.sat && s.meets && s.on < AT_SAT.holds && s.t >= BEAM.grows && (s.on += dt) >= AT_SAT.holds) c.laden.prey.strike(s.horns > 1 ? 1 : 0.5);
+  if (s.sat && s.meets && s.on < AT_SAT.holds && s.t >= BEAM.grows && (s.on += dt) >= AT_SAT.holds) c.laden.prey.strike(strengthOf(s.horns));
   if (s.t >= BURNS.fire - 1e-9) ends(c, world);
 }
 
@@ -302,5 +304,5 @@ function burnt(c, ship, sim) {
   if (from === null && s.horns > 1 && s.from.distanceTo(at) <= BEAM.meet + ship.radius) from = s.from;
   if (from === null) return;
   s.hit.set(ship.id, sim.time);
-  _hits.push({ ship, amount: BURNS.harm * (s.horns > 1 ? 1 : 0.5) * sim.difficulty.damage, at: at.clone(), from: from.clone().sub(at).normalize() });
+  _hits.push({ ship, amount: BURNS.harm * strengthOf(s.horns) * sim.difficulty.damage, at: at.clone(), from: from.clone().sub(at).normalize() });
 }

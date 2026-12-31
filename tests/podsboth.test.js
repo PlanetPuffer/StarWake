@@ -1,6 +1,7 @@
 // The Bloom's attack on your base fought on its ground and over it at once (src/sim/podsboth.js, with baseboth.js): one record, that crosses with you.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
 import { PODS_ALONE, STAYS, POD_WAY, bearerDraw, podOut, podsAlone, podsOf, seatsLeft, shipAlone, sideOf, soldiersOf, tellsOf } from '../src/sim/podsboth.js';
 import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
 import { settleBoth, beginBoth, createGroundAlone } from '../src/sim/baseboth.js';
@@ -333,6 +334,18 @@ test('below, its beam comes on to your satellite, one in two at the most', () =>
   fly(sim, 320, { each: (s, events) => { for (const e of events) if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) hits.push(s.time); } });
   assert.ok(hits.length >= 2, `${hits}`);
   assert.ok(Math.abs(hits[0] - 105) < 2 && hits.slice(1).every((t, n) => t - hits[n] > 74), `${hits}`);
+});
+
+test('below too, one horn takes half of what two take off your satellite', () => {
+  const horn = CRESCENT_PLAN.parts.find(({ kind }) => kind === 'peak').name, takes = (parts) => {
+    const sim = crossed(begun({ above: true, base: { ...BASES.full, sat: { level: 2 } } }), O, (rec) => { rec.pods.ship.parts = parts; });
+    const stands = () => sim.baseFight.sat.kept.hull + sim.baseFight.sat.kept.shield;
+    let was = stands(), took = null;
+    fly(sim, 320, { each: (s, events) => { if (took === null && events.some((e) => e.type === 'yourSat' && e.sears)) took = was - stands(); was = stands(); }, until: () => took !== null });
+    return took;
+  };
+  const two = takes({}), one = takes({ [horn]: 0 });
+  assert.ok(two > 0 && Math.abs(one - two / 2) < 1e-6, `${one} beside ${two}`);
 });
 
 test('left to its clock it goes for your satellite by the rule it has above: only as it owes pods or has none left, and never twice running', () => {

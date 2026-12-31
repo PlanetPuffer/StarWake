@@ -390,8 +390,8 @@ export function createSatelliteFar({ sim, emit }, { level, vehicles, cruisers, e
     hit: station.hit, helped: station.helped,
     /** Where the ground sees it. */
     place: SKY,
-    strike(design, faster, sears) {
-      const broke = station.strike(design, faster, sears);
+    strike(design, faster, sears, share) {
+      const broke = station.strike(design, faster, sears, share);
       [sounds, heard] = [HEARD, broke ? 'broken' : 'struck'];
     },
     step(dt, over = false, won = false) {

@@ -17,7 +17,8 @@ import { DIGGER_COMES, diggerOf } from './digger.js';
 import { OVERHEAD, createCrescentAbove } from './crescentabove.js';
 import { hypot2 } from './hypot.js';
 import { createPacks } from './packs.js';
-import { bearerDraw, diggerDraw, podDue, podEarly, podsFit, roomBelow, setsOut, shipAlone, sideOf, stillOff, tellsOf, wayOf } from './podsboth.js';
+import { strengthOf } from './crescentbeam.js';
+import { bearerDraw, diggerDraw, hornsOf, podDue, podEarly, podsFit, roomBelow, setsOut, shipAlone, sideOf, stillOff, tellsOf, wayOf } from './podsboth.js';
 import { BELLS_MOST, POD_TIME } from './podtime.js';
 import { LET_GO } from './spacepods.js';
 import { meets } from './stops.js';
@@ -221,7 +222,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     for (const d of both.drops) if (d.at === 'crosses' && (d.gone = Math.min(1, d.gone + dt / wayOf(d))) >= 1 - POD_TIME.far / wayOf(d)) comesOn(d, true);
     if (rushed() && overhead.may && aboardNow() === 0 && seatsHere() > 0) sits(podEarly(both, seatsHere()));
     const owed = aboardNow(), left = seatsHere() + owed;
-    if (shipAlone(both, dt, rushed() && left > 0, owed > 0, left)) world.burnt();
+    if (shipAlone(both, dt, rushed() && left > 0, owed > 0, left)) world.burnt(strengthOf(hornsOf(ship)));
   }
   const seatsHere = () => (ship.at === 'due' || ship.at === 'here' ? overhead.full.reduce((n, full) => n + Number(full), 0) : 0);
   /** The record's pods and their ship as they stand. */
