@@ -293,17 +293,36 @@ test('to what it goes at it is as strong as it was: 8 of harm a second, a volley
 });
 
 test('what they do to a gun and to a wall, a second, is what leaning did', () => {
-  const sim = assault({ base: BASES.small, seed: 3 }), b = first(sim);
-  let from = null, wall = null, had = 0;
-  fly(sim, 140, () => {
+  const guns = { base: baseWith({ o1: 'flak', o2: 'flak', o3: 'flak', o4: 'flak', o5: 'flak', o6: 'flak' }), seed: 1 }, small = { base: BASES.small, seed: 3 }; // (a pop-up gun that is down has its shell over it)
+  for (const [kind, o] of [['gun', guns], ['wall', small]]) {
+    const had = new Map(), { sim, sent, told } = volleys(o, 170, { each: (sim) => {
+      for (const e of marksOf(sim)) if (!had.has(e) && e.alive) had.set(e, e.dmg.hull + e.dmg.shield);
+      for (const { bells } of sim.baseFight.packs) for (const b of bells) if (!b.bulwark && b.climbs === 0) b.ship.alive = false; // (they alone are at it)
+    } });
+    const at = [...had.keys()].filter((e) => (e.stand?.kind ?? 'gun') === kind), landed = told.filter((e) => e.type === 'bulwarkHit').length, lost = at.reduce((n, e) => n + had.get(e) - e.dmg.hull - e.dmg.shield, 0);
+    const first = sent.filter((v, i) => at.includes(v.aim) && v.m.i % VOLLEY.count === 0), gaps = first.flatMap((v, i) => { const was = first.slice(0, i).findLast((w) => w.b === v.b); return was ? [v.time - was.time] : []; });
+    assert.ok(landed >= 2 * VOLLEY.count && told.length > 0 && sim.baseFight, `${landed} on a ${kind}`);
+    assert.ok(Math.min(...gaps) > VOLLEY.every - 0.1 && Math.min(...gaps) < VOLLEY.every + 0.1, `a volley every ${Math.min(...gaps)} s at a ${kind}`);
+    const each = (lost / landed) * (VOLLEY.count / VOLLEY.every);
+    assert.ok(Math.abs(each / 1.3 - 8) < 0.8, `${each} a second to a ${kind}`); // (theirs all hit 1.3 times as hard at sector 8, and leaning did 10.4)
+  }
+});
+
+test('your dome over the wall shelters it from its missiles, till that breaks', () => {
+  const sim = assault({ base: { ...BASES.small, spots: { ...BASES.small.spots, i7: { id: 'generator', level: 1 } } }, seed: 3 }), b = first(sim), [dome] = sim.domes;
+  let from = null, wall = null, open = false, most = 0;
+  const told = fly(sim, 160, () => {
     for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0;
     for (const pack of sim.baseFight.packs) for (const o of pack.bells) if (o !== b && o.climbs === 0) o.ship.alive = false;
     b.ship.dmg.hull = b.ship.dmg.hullMax;
-    if (from === null && b.sends === VOLLEY.count - 1 && b.aim?.stand) { [from, wall] = [sim.time, b.aim]; had = wall.dmg.hull = wall.dmg.hullMax = 1e5; }
-    return from !== null && sim.time > from + VOLLEY.every * 4 - 0.6;
+    if (from === null && b.missiles.length === 1 && b.aim?.stand?.kind === 'wall') { [from, wall] = [sim.time, b.aim]; wall.dmg.hull = wall.dmg.hullMax = 1e5; dome.center.set(wall.flight.position.x, dome.center.y, wall.flight.position.z); }
+    if (from === null) return false;
+    most = Math.max(most, dome.strain);
+    if (sim.time < from + 2 * VOLLEY.every) { dome.strain = 0; assert.equal(wall.dmg.hull, 1e5); } else if (!open) { open = true; Object.assign(dome, { up: false, down: 99 }); }
+    return sim.time > from + 4 * VOLLEY.every;
   });
-  const each = (had - wall.dmg.hull) / (VOLLEY.every * 4);
-  assert.ok(Math.abs(each / 1.3 - 8) < 0.8, `${each} a second`); // (theirs all hit 1.3 times as hard at sector 8, and leaning did 10.4)
+  assert.ok(open && most > 0 && told.filter((e) => e.type === 'domeHit').length >= 2 * VOLLEY.count, `${most}`);
+  assert.ok(wall.dmg.hull < 1e5);
 });
 
 test('its flares go up while its missiles do, and take none of them: a missile at it in the middle of a volley is drawn off', () => {
