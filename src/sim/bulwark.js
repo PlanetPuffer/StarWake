@@ -11,7 +11,7 @@ import { hypot2 } from './hypot.js';
 /** So many of a pod's soldiers have to stay behind for one, by the attack's size (baseattack.js podsFor); and no more of them are out at once. In a siege more do: five waves with three less beat a full base left alone too often. */
 export const BULWARK_COMES = Object.freeze({ for: Object.freeze({ assault: 3, siege: 4 }), most: 2 });
 /** Units a second; how high its middle hangs over the ground, how far ahead of that its gate's face is, and half as wide as it is; so far ahead of its pack's place it goes; s it takes out of its pod. */
-export const BULWARK = Object.freeze({ speed: 5, over: 5.46, nose: 4.76, half: 6.4, ahead: 19, climb: 2.4 });
+export const BULWARK = Object.freeze({ speed: 4.5, over: 5.46, nose: 4.76, half: 6.4, ahead: 19, climb: 2.4 });
 /** Its gate: so much of a shot goes through it, from no farther round than `wide` and no higher than `high` (radians) off straight ahead. */
 export const PLATES = Object.freeze({ lets: 0.3, wide: 0.95, high: 0.6 });
 /** Its small missiles: `count` in a volley, `apart` (s), a volley `every` so often (s) while it has something to go at, as strong as `harm` a second; it sees a gun to go at as far off as `sees`. It stands `off` that (from its middle, or its
@@ -106,6 +106,13 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, whol
     let i = breach;
     if (tower) while (i < points.length - 1 && hypot2(middleOf(tower, tower.flight.position, points[i], _a).x - points[i].x, _a.z - points[i].z) > VOLLEY.off) i++;
     return (pack.stop = tower ? went[i] : pack.end);
+  }
+  /** The body of `b` where it stands or, once its pack is through the wall, is going to for good: before the tower. */
+  function standOf(b) {
+    if (b.off) return b.aim ? b : null;
+    if (whole(b.pack) || !towerOf()) return null;
+    const { x, z } = along(b.pack.lane, endOf(b.pack), 0), tower = towerOf(), at = middleOf(tower, tower.flight.position, { x, z }, _a), l = hypot2(at.x - x, at.z - z) || 1;
+    return { of: b, body: { x, z, fx: (at.x - x) / l, fz: (at.z - z) / l, nose: BULWARK.nose } };
   }
   /** Where along its lane it goes on, once it has done with a gun: the nearest place it can get to straight. */
   function backOn(pack, b) {
@@ -296,7 +303,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, whol
   return {
     /** What a bulwark, come for `bears` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. */
     of: (far, i, from, bears) => ({ bulwark: true, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: BULWARK.nose, comes: true }, off: false, counts: bears, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, short: 0, aim: null, sees: null, looked: 0, up: 0, settles: 0, opens: false, sends: 0, next: 0, wait: 0, missiles: [], lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
-    end: endOf,
+    end: endOf, standOf,
     step(pack, b, dt) {
       if (b.climbs > 0) climbs(pack, b, dt); else march(pack, b, dt);
       b.way = b.yaw;
