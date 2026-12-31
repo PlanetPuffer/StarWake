@@ -6,10 +6,10 @@ import { hullOf, shipGap, shipHit } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
 import { BASES, EVERYTHING, baseSim, baseWith, crossed } from './basefightkit.js';
 import { SHOT_WAYS, isShot } from './diggerkit.js';
-import { openAt } from '../src/sim/basevehicles.js';
+import { laneFor, openAt } from '../src/sim/basevehicles.js';
 import { LOST } from '../src/sim/bulwark.js';
 import { onto } from '../src/sim/packway.js';
-import { offWall } from '../src/gen/baseplan.js';
+import { WAYS, WAYS_BY_GARAGE, offWall } from '../src/gen/baseplan.js';
 import { BOLT_RADIUS } from '../src/sim/world.js';
 import { axleOf, gunWay } from '../src/sim/skygun.js';
 import { SKYGUARD, SKYGUARD_COMES, createSkyguards } from '../src/sim/skyguard.js';
@@ -512,16 +512,22 @@ test('with no place to look for, one that rolls keeps on along its lane behind i
  * A sky guard looking for a place from the lane that runs south along x = `at`: the first it tries is 17 to the west of that, the second 17 to the east. `shut(from, to)`: a line that is not clear;
  * `solid`, `list`: what else is there, as packs.js hands it over.
  */
-function rig({ at = 360, shut = () => false, solid = [], list = [] } = {}) {
-  const points = Array.from({ length: 21 }, (_, i) => ({ x: at, z: 100 - 10 * i })), went = points.map((_, i) => 10 * i), lane = { points, went, breach: 20 };
-  const along = (_, far) => { const i = Math.min(19, Math.floor(far / 10)); return { x: at, z: 100 - far, i, nx: -1, nz: 0 }; };
-  const sim = { time: 0, terrain: { surfaceAt: () => 0 } }, tower = { alive: true, flight: { position: new Vector3(0, 10, 0) } }, pack = { lane, far: 100, gap: points[20], bells: [] };
-  const guards = createSkyguards({ sim, emit: () => {}, clear: (from, to) => !shut(from, to) }, { ground: { ways: [{}], marks: [{ kind: 'tower', e: tower }] }, packs: [pack], list, solid, lane: along, laidOf: (p) => p.far, whole: () => true });
-  const ship = { id: 1, alive: true, stun: 0, hull: hullOf({ boxes: [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]] }), flight: { position: new Vector3(at, SKYGUARD.over, 20), velocity: new Vector3(), quaternion: new Quaternion() } };
-  const b = { ship, pack, ...guards.of(ship, 80, 8, ship.flight.position, 3) };
-  Object.assign(b, { climbs: 0, age: SKYGUARD.hurry, yaw: 0 });
-  const run = (till, seconds = 60) => { for (let t = 0; t < seconds && !till(); t += DT) { sim.time += DT; guards.step(b, DT); } assert.ok(till(), `${b.phase} ${b.leg} at ${ship.flight.position.x}, ${ship.flight.position.z}`); };
-  return { b, run, p: ship.flight.position };
+const along = (lane, far) => { // (packs.js along)
+  const { points, went } = lane, i = Math.min(points.length - 2, Math.max(0, went.findLastIndex((w) => w <= far))), a = points[i], b = points[i + 1], k = Math.min(1, Math.max(0, (far - went[i]) / (went[i + 1] - went[i]))), x = b.x - a.x, z = b.z - a.z, l = Math.hypot(x, z);
+  return { x: a.x + x * k, z: a.z + z * k, i, nx: -z / l, nz: x / l };
+};
+/** One guard on a lane of its own, or on `laid`, a real one, its wall `whole` or not. */
+function rig({ at = 360, shut = () => false, solid = [], list = [], laid = null, garage = false, whole = true } = {}) {
+  const points = Array.from({ length: 21 }, (_, i) => ({ x: at, z: 10 * i - 100 })), went = points.map((_, i) => 10 * i), lane = laid ?? { points, went, breach: 20 };
+  const sim = { time: 0, terrain: { surfaceAt: () => 0 }, player: { alive: false, flight: { position: new Vector3(0, 900, 0), velocity: new Vector3() } }, wing: [], enemies: [] }, tower = { alive: true, flight: { position: new Vector3(0, 10, 0), velocity: new Vector3() } }, pack = { lane, far: 100, gap: lane.points[lane.breach], bells: [] };
+  const guards = createSkyguards({ sim, emit: () => {}, clear: (from, to) => !shut(from, to), arms: { lead: (a, b, c, out) => out.set(0, 0, -1), flak: () => {}, shell: () => {} } }, { ground: { ways: [{ garage }], marks: [{ kind: 'tower', e: tower }] }, packs: [pack], list, solid, lane: along, laidOf: (p) => p.far, whole: () => whole });
+  const ship = { id: 1, ai: {}, alive: true, stun: 0, hull: hullOf({ boxes: [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]] }), flight: { position: new Vector3(), velocity: new Vector3(), quaternion: new Quaternion() } };
+  const start = laid ? 20 : 80, from = along(lane, start), b = { ship, pack, ...guards.of(ship, start, 0, ship.flight.position, 3) };
+  Object.assign(b, { climbs: 0, age: SKYGUARD.hurry, yaw: Math.atan2(-from.nz, from.nx) });
+  ship.flight.position.set(from.x, SKYGUARD.over, from.z);
+  const r = { b, sim, guards, p: ship.flight.position };
+  r.run = (till, seconds = 60) => { for (let t = 0; t < seconds && !till(); t += DT) { sim.time += DT; guards.step(b, DT); } assert.ok(till(), `${b.phase} ${b.leg} at ${ship.flight.position.x}, ${ship.flight.position.z}`); };
+  return r;
 }
 const placed = (o) => { const r = rig(o); r.run(() => r.b.leg === 'turns'); return r.b.spot; };
 test('it does not plant where its body would be in the wall', () => {
@@ -554,4 +560,50 @@ test('it neither plants where another body lies nor rolls into one', () => {
   solid.push({ body: across });
   r.run(() => r.b.leg !== 'out');
   assert.ok(r.b.leg === 'back' && r.p.x - across.x > 1, `${r.b.leg}, ${r.p.x} by ${across.x}`);
+});
+/** One guard down the whole of a real lane, planting wherever it sees the tower, which it does not from about where it last stood (nor at all with `never`): how often it stood. */
+function drives({ way, i, whole, garage = false, never = false }) {
+  const lane = laneFor(way, 'tank', i, false, garage ? WAYS_BY_GARAGE : WAYS), went = [0];
+  for (let k = 1; k < lane.points.length; k++) went.push(went[k - 1] + Math.hypot(lane.points[k].x - lane.points[k - 1].x, lane.points[k].z - lane.points[k - 1].z));
+  let blind = never ? Infinity : 0, stood = 0, still = 0;
+  const r = rig({ laid: { ...lane, went }, garage, whole, shut: () => r.sim.time < blind }), { b, p } = r, end = whole ? went[lane.breach] - 62 : went.at(-1);
+  const was = { x: p.x, z: p.z, yaw: b.yaw };
+  for (let t = 0; t < 900 && b.far < end - SKYGUARD.tail - 1; t += DT) {
+    r.sim.time += DT; r.guards.step(b, DT);
+    if (b.phase === 'stands' && b.t > 11 && blind < r.sim.time) { stood++; blind = Infinity; }
+    if (b.phase === 'goes' && b.leg === 'lane' && blind === Infinity && !never) blind = r.sim.time + 4;
+    const dx = p.x - was.x, dz = p.z - was.z, by = Math.abs(wrap(b.yaw - was.yaw)), on = -dx * Math.sin(b.yaw) - dz * Math.cos(b.yaw), where = `way ${way} lane ${i}, ${b.leg}, ${p.x.toFixed(1)}, ${p.z.toFixed(1)} at ${t.toFixed(1)} s`;
+    assert.ok(Math.hypot(dx, dz) <= SKYGUARD.speed * DT + 1e-6 && by <= SKYGUARD.turns * DT + 1e-6, `it neither jumps nor spins: ${where}`);
+    assert.ok(Math.hypot(dx - -Math.sin(b.yaw) * on, dz - -Math.cos(b.yaw) * on) < 1e-6, `it never goes sideways: ${where}`);
+    still = b.phase === 'goes' && Math.hypot(dx, dz) + by < 1e-6 ? still + DT : 0;
+    assert.ok(still < 9, `held for good: ${where}`);
+    was.x = p.x; was.z = p.z; was.yaw = b.yaw;
+  }
+  assert.ok(b.far >= end - SKYGUARD.tail - 1, `way ${way} lane ${i}: ${b.far.toFixed(0)} of ${end.toFixed(0)}, ${b.leg} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+  return stood;
+}
+test('wherever it planted between the buildings, it comes back to its lane and goes on to the end of that', () => {
+  for (const o of [{ way: 0, i: 0, whole: false }, { way: 1, i: 1, whole: false }, { way: 4, i: 0, whole: false }, { way: 5, i: 0, whole: false, garage: true }, { way: 7, i: 0, whole: false }]) assert.ok(drives(o) > 0, `way ${o.way}`);
+});
+test('no bend of a lane is too tight for it, though a lane is laid out for a tank', () => {
+  for (const way of [7, 9]) for (const i of [0, 1]) drives({ way, i, whole: false, never: true });
+});
+test('with its way back shut it plants itself again where it is, and leaves once that is free', () => {
+  let blind = false;
+  const solid = [], r = rig({ solid, shut: () => blind });
+  r.run(() => r.b.phase === 'stands');
+  const at = r.p.clone(), body = { x: r.b.spot.ax, z: at.z, fx: 0, fz: 1, half: 1, front: 20, stern: 20 };
+  solid.push({ body });
+  blind = true;
+  r.run(() => r.b.leg === 'back' && r.b.phase === 'goes');
+  r.run(() => r.b.phase === 'stands');
+  assert.ok(Math.hypot(r.p.x - at.x, r.p.z - at.z) < 12, `${r.p.x}, ${r.p.z} from ${at.x}, ${at.z}`);
+  solid.length = 0;
+  r.run(() => r.b.phase === 'goes' && r.b.leg === 'lane');
+});
+test('two of them never choose one place', () => {
+  const free = placed(), other = { skyguard: true, leg: 'turns', ship: { alive: true, flight: { position: new Vector3(360, 0, -200) } }, spot: { ...free } };
+  const apart = (s) => Math.hypot(s.x - free.x, s.z - free.z);
+  assert.ok(apart(placed({ list: [other] })) > 13);
+  assert.ok(apart(placed({ list: [{ ...other, ship: { ...other.ship, alive: false } }] })) < 1e-6, 'a dead one keeps none');
 });

@@ -299,7 +299,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
           if (b.phase === 'plants') { if (b.t >= SKYGUARD.plants) { to(b, 'stands'); b.seen = sim.time; } } else if (b.phase === 'stands') {
             watches(b);
             if (b.t >= SKYGUARD.least - SKYGUARD.plants && (packOff(b, p.x, p.z) > SKYGUARD.off || sim.time - b.seen > BLIND)) to(b, 'lifts');
-          } else if (b.t >= SKYGUARD.lifts) { to(b, 'goes'); b.leg = 'back'; }
+          } else if (b.t >= SKYGUARD.lifts) { to(b, 'goes'); b.leg = 'back'; b.stuck = 0; }
         }
       }
       b.way = b.yaw;
