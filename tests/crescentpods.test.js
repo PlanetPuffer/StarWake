@@ -194,8 +194,8 @@ test('broken, what lies in its seats burns with it; what falls falls on, and a s
   assert.ok(off.every((k) => k.phase === 'crosses' || k.phase === 'past'));
   assert.equal(f.over, null);
   assert.equal(f.dropsLeft(), f.landings.filter((k) => k.phase === 'crosses').length + 6);
-  go(sim, () => f.over, { most: 200 });
-  assert.deepEqual([f.over !== null, f.dropsLeft(), f.landings.filter((k) => k.seat === undefined).length], [true, 0, 10]); // (won or not: nobody but the base fights here)
+  go(sim, () => f.over, { most: 200, each: offShip(sim) }); // (the base alone does not hold off a siege: those from the dark are shot for it)
+  assert.deepEqual([f.over, f.dropsLeft(), f.landings.filter((k) => k.seat === undefined).length], ['won', 0, 10]);
 });
 
 test('no more is won or lost than there is: the pods and the ship together are a navy\'s dropships and its cruiser', () => {
