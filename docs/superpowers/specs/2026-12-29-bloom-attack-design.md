@@ -471,7 +471,7 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 
 ## Built: the digger, how it behaves (`bloom-digger`, step 1 of 3)
 
-**What it is.** The digger of section 6 in the sim alone (`src/sim/digger.js`), wired as the bulwark is: in the Bloom's assaults and sieges on Cairn from sector 6, behind the attack's debug keys, in no raid. No look and no sound of its own yet: those are steps 2 and 3. One pod of a wave brings one, in the place of three soldiers, never the pod that brings a bulwark; two out at once at most. It counts as the three it replaces.
+**What it is.** The digger of section 6 in the sim alone (`src/sim/digger.js`), wired as the bulwark is: in the Bloom's assaults and sieges on Cairn from sector 6, behind the attack's debug keys, in no raid. Its look and sounds are below. One pod of a wave brings one, in the place of three soldiers, never the pod that brings a bulwark; two out at once at most. It counts as the three it replaces.
 
 **Its phases** (`ship`'s entry in its pack, `b.phase`, for `b.t` s so far; the times are `DIGGER_TIME`):
 
@@ -507,3 +507,22 @@ Then it `goes`, at 6 a second, and drills the wall in its way from outside; thro
 | average, siege | 22 / 24 of 24 | 4.9 / 3.7 | 84 / 90 % |
 
 With it a base left alone loses a tenth more things and keeps its tower some 13 s longer, as it goes for the tower last. The average hand's wins differ by no more than chance; that a siege breaks a third more with him there is the one to watch, on more seeds, when the attack is tuned.
+
+## Built: the digger, how it looks and sounds (`bloom-digger`, steps 2 and 3)
+
+**The look** (`src/gen/shipkit/digger.js`, `src/render/diggers.js`): a hub and one blade drawn five times over. It is seen rolling with its rim pressed into the ground, tipping, cutting itself under, rising, drilling, thrown, standing up and falling into its blades. The ground it breaks is heaps with the ground's own top, kept where they fell, the newest lit in their crack; what it drills is cut by a groove that deepens, with chips.
+
+**The sounds** (`src/audio/digger.js`, what is heard when in `src/audio/diggerear.js`): short ones played over and over while their cause lasts, so none outlasts it. All in the ships' voices; of each only the nearest digger is heard.
+
+| Heard | When |
+|---|---|
+| a heavy, uneven knock | rolling: each blade that comes down, louder as it nears |
+| earth torn | tipping, cutting itself under and rising |
+| a low muffled grinding | under the ground, within 340 |
+| one hard burst | breaking out |
+| the drill, a bite every 0.5 s | while it drills; it climbs over its first 8 s at the thing |
+| a heave and a thud | thrown out, and landing |
+| five blades falling | dying |
+
+- **The drill's "heat"** has no number in the sim; it is the time at the thing it drills.
+- **No comms line** for its going under: section 6 and the sounds' list ask for none, and the grinding and the broken ground tell it.
