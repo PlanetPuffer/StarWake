@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { DYING } from '../src/gen/cruiserplan.js';
+import { madeBy } from './madekit.js';
 import { DT, arena, controls } from './simkit.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -60,6 +61,51 @@ test('a part shot off comes away as a piece of its own, with a burst, and drifts
   for (let i = 0; i < 60; i++) frame();
   ship.loose.forEach((l, i) => assert.ok(l.mesh.position.distanceTo(from[i]) > 10));
   assert.ok(ship.fires[0].tongues.length > 0, 'its stumps burn');
+});
+
+test('her engines burn far brighter as she launches than as she glides', () => {
+  const { c, ship, frame } = called(), glow = () => ship.object.children.find((o) => o.name === 'flame').material.uniforms.uGlow.value;
+  const seen = { glide: 0, launch: 0 };
+  for (let i = 0, was = 'run'; i < 60 * 45; i++) {
+    frame();
+    if (c.fly.state === 'run' && was !== 'run') { for (let k = 0; k < 30; k++) { frame(); seen.launch = Math.max(seen.launch, glow()); } break; }
+    if (c.fly.state === 'glide') seen.glide = glow();
+    was = c.fly.state;
+  }
+  assert.ok(seen.glide > 0 && seen.launch > 1.2 && seen.launch > seen.glide * 1.08, JSON.stringify(seen));
+});
+
+test('a part shot off is clear of her within three seconds: it does not hover along with her', () => {
+  const { c, ship, frame } = called(), at = new THREE.Vector3(), mids = [];
+  for (let i = 0; i < 60 * 14; i++) frame(); // open, and gliding
+  for (const name of [c.parts[0].of, c.parts[1].of, c.parts[3].of]) { ship.hurt(name, c.flight.velocity); mids.push(ship.loose.at(-1).mid.clone()); }
+  for (let i = 0; i < 180; i++) frame();
+  ship.loose.forEach(({ mesh, mid }, i) => {
+    const off = at.copy(mid).applyQuaternion(mesh.quaternion).add(mesh.position).distanceTo(mids[i].applyQuaternion(ship.object.quaternion).add(ship.object.position));
+    assert.ok(off > 130, `piece ${i} is ${off} from its place on her`);
+  });
+});
+
+test('hurt to 15% she flies off, and once gone is taken down whole, with no show of it', () => {
+  const { c, fight, cruisers, counts, ship, frame } = called();
+  for (let i = 0; i < 60 * 14; i++) frame();
+  c.dmg.hull = c.dmg.hullMax * 0.15;
+  let t = 0, left = false;
+  for (; t < 90 && cruisers.ships.includes(ship); t += DT) { frame(); left ||= c.fly.leaving; }
+  assert.ok(left && c.left, `leaving: ${left}, gone: ${c.left}`);
+  assert.ok(!cruisers.ships.includes(ship) && !ship.apart && ship.gone.size === 0, `${t} s`);
+  assert.equal(ship.object.parent, null);
+  assert.equal(counts.explosion ?? 0, 0);
+  frame(); // and nothing of it is asked for after
+  assert.ok(fight);
+});
+
+test('drawing her makes nothing anew a frame, gliding, hurt and smoking', () => {
+  const { c, fight, frame } = called();
+  c.parts[3].dmg.hull = c.parts[3].dmg.hullMax * 0.2;
+  for (let i = 0; i < 60 * 14; i++) frame();
+  const made = madeBy(() => { fight.beforeStep(); fight.sync(DT, 1, EYE); });
+  assert.ok(made < 0.2, `${made} objects and arrays a frame`);
 });
 
 test('a part the sim has shot off goes from the picture with a blast; one badly hurt smokes', () => {

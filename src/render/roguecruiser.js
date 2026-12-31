@@ -11,7 +11,6 @@ import { restState } from '../gen/shipkit/motion.js';
 import { WOUNDS } from '../gen/shipkit/spots.js';
 import { flamesOf } from './kitflames.js';
 import { assembleKitShip, paintsOf } from './kitship.js';
-import { flameGeometry } from './thrusters.js';
 import { driftLeft } from '../sim/wreck.js';
 
 /** Its name among the cruisers (cruiser.js). */
@@ -23,15 +22,15 @@ const GIVES = [0.75, 0.36, 0.36, 0.2]; // the share of each heat's colour a fin'
 /** What lights in each part's bores: a gun's in its old owner's colour, a peak's the Bloom's, the wires of its point in the Storm Fort's (stormlight.js). */
 const STORM = new THREE.Color(0.62, 0.76, 1), LIGHTS = { compact: new THREE.Color(0x58a8ff), hegemony: new THREE.Color(0xffa030), bloom: new THREE.Color(0x9dff50) };
 /** A fin's jet, no brighter than one of your own (thrusters.js) when both its layers lie one on the other: the fire round a blue-white heart. How long at full, its flicker's share. */
-export const JET = { fire: new THREE.Color(0.95, 0.36, 0.1), heart: new THREE.Color(0.5, 0.62, 0.85), long: 25, heartLong: 0.5, heartWide: 0.55, flicker: 0.14 };
+export const JET = { fire: new THREE.Color(0.95, 0.36, 0.1), heart: new THREE.Color(0.5, 0.62, 0.85), long: 32, heartLong: 0.5, heartWide: 0.55, flicker: 0.14 };
 const SPARK = { legs: 3, wide: 0.13, wild: 0.7, every: 0.05 }; // a spark from prong to prong: so many straight legs, how thick, how far they stray, how long each lasts
 const MOST = FINS.length * 2 + PRONGS.length * SPARK.legs;
 
-/** A part shot off: how fast it goes out and is left behind (units a second), how fast it turns, and once it is so old and so far off it is drawn no more. */
-const LOOSE = { out: 30, back: 24, turns: [0.9, 1.7], drag: 1 / 9, old: 18, off: 1600 };
+/** A part shot off: how fast it goes out and is left behind (units a second), what it `keeps` of her own way (no more, or it would hover along with her), how fast it turns, and once it is so old and so far off it is drawn no more. */
+const LOOSE = { out: 62, back: 46, keeps: 0.4, turns: [0.9, 1.7], drag: 1 / 9, old: 18, off: 1600 };
 /** Her end, as the other cruisers' (cruiser.js): small blasts run along her for DYING (each when, where along her in half lengths, how big), then she comes apart in three, each its own way (units a second, radians a second). */
 const SMALL = [[0.25, -0.55, 4], [0.9, 0.62, 4.5], [1.6, 0.1, 4.5], [2.3, -0.2, 5.5]], LARGE = 9, BEYOND = 1e4, DRAG = 1 / 15;
-const DRIFT = [{ at: -115, way: [5, 4, -15], spin: [0.13, 0.05, 0.16] }, { at: 0, way: [-6, -3, 1], spin: [-0.06, 0.1, -0.07] }, { at: 120, way: [3, -5, 14], spin: [0.07, -0.12, 0.1] }];
+const DRIFT = [{ at: -115, way: [9, 7, -26], spin: [0.13, 0.05, 0.16] }, { at: 0, way: [-8, -5, 1], spin: [-0.06, 0.1, -0.07] }, { at: 120, way: [6, -9, 25], spin: [0.07, -0.12, 0.1] }];
 const FIRE = 2; // a unit of its fires (wreckfire.js) in the world
 
 const DECLARES = `varying float vAlong; uniform float uLit[${PARTS}]; uniform vec3 uHue[${PARTS}]; uniform vec3 uRamp[${HEATS.length * HOT.length}]; uniform vec3 uCold[${HOT.length}]; varying vec3 vHot;\n`;
@@ -104,12 +103,43 @@ export function* rogueCruiserSteps() {
   }
 }
 
+/** A jet as it leaves a flat mouth, along +Z from 0 to 1, one unit wide and high at its mouth and nowhere more: a sleeve, open at both ends, narrowing. */
+function jetGeometry() {
+  const g = new THREE.CylinderGeometry(0.16, 0.5, 1, 24, 8, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { // full at the mouth, drawn in slowly at first
+    const t = p.getZ(i), r = (0.5 - 0.34 * t ** 1.6) / Math.hypot(p.getX(i), p.getY(i));
+    p.setXY(i, p.getX(i) * r, p.getY(i) * r);
+  }
+  return g;
+}
+const THIN = 0.2; // an instance no wider than this is a spark: as bright all along
+/** Fire, soft at its edges: one sheet at the mouth that parts into tongues, each as long as it is this moment. */
+const fireMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { uBeat: { value: 0 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+  vertexShader: `varying vec3 vAt, vTint; varying float vFace, vSpark;
+    void main() {
+      vec3 wide = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+      vec4 at = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      vec3 out_ = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * (vec3(normalize(position.xy), 0.0) / (wide * wide)));
+      vAt = position; vTint = instanceColor; vSpark = step(wide.x, ${THIN}); vFace = dot(out_, normalize(at.xyz));
+      gl_Position = projectionMatrix * at;
+    }`,
+  fragmentShader: `uniform float uBeat; varying vec3 vAt, vTint; varying float vFace, vSpark;
+    void main() {
+      float across = (vAt.x + 0.5) * 5.0, tongue = floor(across), wild = fract(sin(tongue * 91.7 + floor(uBeat) * 17.3) * 43758.5453), next = fract(sin(tongue * 91.7 + (floor(uBeat) + 1.0) * 17.3) * 43758.5453);
+      float t = clamp(vAt.z, 0.0, 1.0), ends = 0.55 + 0.45 * mix(wild, next, fract(uBeat));
+      float parts = mix(1.0, pow(0.5 - 0.5 * cos(6.2832 * across), 0.7), smoothstep(0.08, 0.5, t));
+      float k = mix(pow(max(0.0, 1.0 - t / ends), 1.5) * parts, 0.8, vSpark) * smoothstep(0.0, 0.75, abs(vFace));
+      gl_FragColor = vec4(vTint * k, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+
 const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 const _m = new THREE.Matrix4(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _tint = new THREE.Color();
 /** The fire of her fins and the sparks of her point, in her own drawing: one draw, none when nothing burns. */
 function createFires(object) {
-  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
-  const mesh = new THREE.InstancedMesh(flameGeometry(), material, MOST), at = frame(), ends = PRONGS.map(() => new THREE.Vector3());
+  const material = fireMaterial(), mesh = new THREE.InstancedMesh(jetGeometry(), material, MOST), at = frame(), ends = PRONGS.map(() => new THREE.Vector3());
   mesh.name = 'rogue cruiser fires';
   mesh.frustumCulled = false;
   mesh.visible = false;
@@ -139,6 +169,7 @@ function createFires(object) {
     mesh,
     sync(state, gone, time) {
       n = 0;
+      material.uniforms.uBeat.value = time * 18;
       FINS.forEach(({ name, mouth }, i) => {
         const fire = gone.has(name) ? 0 : state.jets[i];
         if (fire < 0.02) return;
@@ -242,7 +273,7 @@ export function createRogueCruiser() {
     mesh.scale.setScalar(UNIT);
     (object.parent ?? object).add(mesh);
     loose.push({
-      mesh, mid: mid.multiplyScalar(UNIT), from: object.position.clone(), stood: object.quaternion.clone(), going: velocity.clone(), way, age: 0,
+      mesh, mid: mid.multiplyScalar(UNIT), from: object.position.clone(), stood: object.quaternion.clone(), going: velocity.clone().multiplyScalar(LOOSE.keeps), way, age: 0,
       axis: new THREE.Vector3(hash(n, 1) - 0.5, hash(n, 2) - 0.5, hash(n, 3) - 0.5).normalize(), rate: LOOSE.turns[0] + (LOOSE.turns[1] - LOOSE.turns[0]) * hash(n, 4),
     });
   }
@@ -291,7 +322,7 @@ export function createRogueCruiser() {
     bores.forEach((i, g) => { lit[i] = state.bores[g]; });
     peaks.forEach((i, p) => { lit[i] = state.peaks[p]; });
     for (const i of point) lit[i] = state.spark;
-    ship.pose(state, state.engine * 8, true);
+    ship.pose(state, state.engine * 8);
   }
   pose();
   return {

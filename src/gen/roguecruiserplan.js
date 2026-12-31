@@ -92,7 +92,7 @@ export const boreOf = (i) => MUZZLE[GUNS[i].kind].r * GUNS[i].size;
 /** How gun `i` has to turn for its barrels to point at `target` (in her own drawing's lengths), into `out`. */
 export function aimOf(i, target, act = 1, out = { yaw: 0, pitch: 0 }) {
   _t.subVectors(target, pinsOf(i, act, _t)).normalize();
-  const off = Math.acos(clamp(-_t.z, -1, 1)), flat = Math.hypot(_t.x, _t.y) || 1;
+  const off = Math.acos(clamp(-_t.z, -1, 1)), flat = Math.sqrt(_t.x * _t.x + _t.y * _t.y) || 1; // (hypot makes an object a call)
   out.yaw = (_t.x / flat) * off; out.pitch = (_t.y / flat) * off;
   return out;
 }

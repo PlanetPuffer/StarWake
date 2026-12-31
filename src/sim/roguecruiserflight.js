@@ -92,7 +92,7 @@ export function createFlight({ seed = 1, rng = createRng(seed).fork('rogue cruis
     rng, time: 0,
     pos: f.position, vel: f.velocity, q: f.quaternion, spin: new Vector3(), // `spin`: how it turns, on its own axes
     state: open ? 'glide' : 'run', since: 0, stay: 14, act: open ? 1 : 0, // 'opens', 'glide', 'shuts', 'run'; how far it is open
-    fins: [0, 1, 2].map((i) => ({ on: !gone.includes(i), lit: 0, fire: 0 })), twist: 0, lean: 0, stand: 0, // `stand`: the roll it wants
+    fins: [0, 1, 2].map((i) => ({ on: !gone.includes(i), lit: 0, fire: 0, want: 0 })), twist: 0, lean: 0, stand: 0, // `want`: how hard a fin is asked to push; `stand`: the roll it wants
     engine: open ? 0.2 : 1, engines: 3, // how hard they burn; how many it has
     slides: slides.map((s) => [...s]), slide: { x: 0, y: 0, until: 0 }, burning: false, gives: false, faces: false, // `gives`: it turns out of the way; `faces`: its nose is where it wants it
     goal: new Vector3(), coming: comes, leaving: false, off: false, charges: false, charging: false, hurt: false, // `off`: it has turned to go; `charges`: its next run is a charge; `charging`: this one is
@@ -102,7 +102,7 @@ export function createFlight({ seed = 1, rng = createRng(seed).fork('rogue cruis
   };
 }
 /** Fin `i` shot off. */
-export const lose = (s, i) => { Object.assign(s.fins[i], { on: false, lit: 0, fire: 0 }); };
+export const lose = (s, i) => { Object.assign(s.fins[i], { on: false, lit: 0, fire: 0, want: 0 }); };
 /** A shot's kick: it is thrown back by `speed`, and its fins, leaning aft, catch it. */
 export const kick = (s, speed) => { s.vel.addScaledVector(_to.copy(Z).applyQuaternion(s.q), speed); };
 /** Its next run is a charge: straight at its target from as soon as it is shut, and off to one side of it at the last. */
@@ -320,6 +320,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   let all = 0;
   for (let i = 0; i < 3; i++) {
     const f = s.fins[i], want = f.on && !shut ? clamp(Math.max(_fires[i] * (1 - 0.4 * stop) + stop * 0.75, thrown, trim)) : 0;
+    f.want = want;
     f.lit = clamp(f.lit + (want > 0.04 && s.act > 0.15 ? dt / F.lights : -dt / F.cools));
     f.fire = toward(f.fire, ready && f.lit >= 1 ? want : 0, dt * 7);
     all += f.fire;

@@ -8,6 +8,7 @@ import { UNIT, drawnAs } from '../gen/cruiserplan.js';
 import { GUNS, UNIT as ROGUE_UNIT, aimOf } from '../gen/roguecruiserplan.js';
 import { GREAT_GUN } from '../sim/cruiser.js';
 import { hullPoint } from '../sim/boss.js';
+import { FLIGHT } from '../sim/roguecruiserflight.js';
 import { CAPITAL_ARRIVAL } from '../sim/capital.js';
 import { recoil } from './actors.js';
 import { LEAVE_TIME, capitalSlide } from './capital.js';
@@ -25,8 +26,8 @@ const JAW = ['jaw0', 'jaw1', 'jaw2'];
 const JAWS = 1.6;                // a satellite's jaws shut at this rate (of their way a second)
 const SPOIL = 4;                 // the blast in a breech whose shot is spoiled (effects.explosion)
 const Z = new THREE.Vector3(0, 0, 1);
-/** The rogues' (roguecruiser.js): how fast its engines' flames and its guns follow (a second), how far a gun turns off its nose (radians), its flames as it glides against a run's, and from what share of its hull a part smokes. */
-const ROGUE = { burns: 4, aims: 2.5, turns: 0.3, idles: 0.62, smokes: 0.5 };
+/** The rogues' (roguecruiser.js): how fast its engines' flames and its guns follow (a second), how far a gun turns off its nose (radians), its flames as it glides against a run's, how much longer they are as a run begins (`surge`), and from what share of its hull a part smokes. */
+const ROGUE = { burns: 6, surge: 0.8, aims: 2.5, turns: 0.3, idles: 0.62, smokes: 0.5 };
 
 const _at = new THREE.Vector3(), _to = new THREE.Vector3(), _way = new THREE.Vector3(), _s = new THREE.Vector3();
 const _aim = { yaw: 0, pitch: 0 }, _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
@@ -104,13 +105,14 @@ export function createCruiserFight(sim, root, effects, cruisers) {
     const { c, ship } = d, { object, state } = ship, { fly } = c, f = c.flight;
     object.position.lerpVectors(d.prevPos, f.position, alpha);
     object.quaternion.slerpQuaternions(d.prevQuat, f.quaternion, alpha);
-    for (const p of c.parts) {
+    for (let i = 0; i < c.parts.length; i++) { // (an iterator would be a new one a frame)
+      const p = c.parts[i];
       if (!p.alive) { if (c.gone.has(p.of) && ship.hurt(p.of, f.velocity)) effects.explosion(p.flight.position, p.plate.kind === 'fin' || p.plate.kind === 'engine' ? 4 : 2.5); } else if (p.dmg.hull < ROGUE.smokes * p.dmg.hullMax) ship.worn(p.of);
     }
     if (!c.alive) return;
     state.act = THREE.MathUtils.lerp(d.prevAct, fly.act, alpha);
     state.lean = THREE.MathUtils.lerp(d.prevLean, fly.lean, alpha);
-    state.engine += (fly.engine * (fly.state === 'run' ? 1 : ROGUE.idles) - state.engine) * (1 - Math.exp(-dt * ROGUE.burns));
+    state.engine += (fly.engine * (fly.state === 'run' ? 1 + ROGUE.surge * Math.max(0, 1 - f.velocity.length() / FLIGHT.run) : ROGUE.idles) - state.engine) * (1 - Math.exp(-dt * ROGUE.burns));
     for (let i = 0; i < fly.fins.length; i++) {
       const { lit, fire } = fly.fins[i];
       state.heat[i] = Math.min(1, 0.08 + 0.3 * lit + 0.62 * fire * lit);
@@ -128,7 +130,6 @@ export function createCruiserFight(sim, root, effects, cruisers) {
 
   /** Cruiser `d` as the sim has it. */
   function stand(d, alpha, dt) {
-    if (d.c.rogue) return flies(d, alpha, dt);
     const { c, ship } = d, { object, state } = ship, f = c.flight;
     object.position.lerpVectors(d.prevPos, f.position, alpha);
     object.quaternion.slerpQuaternions(d.prevQuat, f.quaternion, alpha);
@@ -219,7 +220,7 @@ export function createCruiserFight(sim, root, effects, cruisers) {
       for (const c of sim.cruisers) if (!drawn.has(c.id)) add(c);
       for (const d of drawn.values()) {
         if (d.left === null) {
-          stand(d, alpha, dt);
+          if (d.c.rogue) flies(d, alpha, dt); else stand(d, alpha, dt);
           continue;
         }
         const k = (d.left += dt) / LEAVE_TIME, { object, plan } = d.ship;

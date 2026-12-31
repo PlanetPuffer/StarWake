@@ -202,8 +202,9 @@ export function createRogueCruisers(world) {
   function tell(c, state, act, burnt) {
     const { fly } = c;
     if (act > 0 && fly.act === 0) emit({ type: 'sheath', what: 'home', id: c.id, pos: c.flight.position.clone() });
+    if (fly.state === 'opens' && state !== 'opens') emit({ type: 'sheath', what: 'opens', id: c.id, pos: c.flight.position.clone() });
     if (fly.state === 'run' && state !== 'run') emit({ type: 'sheath', what: 'launch', id: c.id, pos: c.flight.position.clone() });
-    for (let i = 0; i < 3; i++) if (fly.fins[i].fire > 0.02 && !(burnt & (1 << i))) emit({ type: 'sheath', what: 'jet', id: c.id, pos: c.parts[i].flight.position.clone() });
+    for (let i = 0; i < 3; i++) if (fly.fins[i].fire > 0.02 && !(burnt & (1 << i))) emit({ type: 'sheath', what: 'jet', id: c.id, push: fly.fins[i].want, pos: c.parts[i].flight.position.clone() });
   }
 
   /** Whether it is to leave, and if it does, whether it is gone by now: a warp out (warpsOut), unbroken and unpaid. */

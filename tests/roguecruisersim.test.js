@@ -249,6 +249,17 @@ test('its fins\' jets are told where they are, as its skin comes home and as it 
   assert.ok(FINS.length === 3 && muzzleAt(0, 0, 1).z < 0 && c.alive);
 });
 
+test('its opening is told as it begins, and a jet with how hard it will push', () => {
+  const sim = sector(), c = called(sim), pushes = [];
+  let opens = 0;
+  run(sim, 70, (t, events) => { for (const e of events) if (e.type === 'sheath') {
+    if (e.what === 'opens') { opens++; assert.ok(c.fly.state === 'opens' && c.fly.act < 0.1, `open by ${c.fly.act} as it is told`); }
+    if (e.what === 'jet') pushes.push(e.push);
+  } });
+  assert.ok(opens > 0);
+  assert.ok(pushes.length > 3 && pushes.every((k) => k > 0.02 && k <= 1) && Math.max(...pushes) - Math.min(...pushes) > 0.2, `from ${Math.min(...pushes)} to ${Math.max(...pushes)}`);
+});
+
 test('flying it makes nothing anew a step, its hull and its parts stood with it', () => {
   const player = { id: 1, alive: true, flight: { position: V(), velocity: V(0, 0, -40), quaternion: new Quaternion() } };
   const sim = { time: 0, player, wing: [], enemies: [], cruisers: [], solidHulls: [], waveCruiser: null, difficulty: { hull: 1 }, lastSeen: V(), boss: null, station: null };
