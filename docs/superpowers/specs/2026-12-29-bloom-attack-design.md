@@ -477,23 +477,27 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 - The first four pods take longer on their way (`BEGUN_TAKES`), so every base has ships up to meet them.
 - **The Crescent's answer to a satellite is its charge**, one in two, never before the first of its own pods is away. Its beams *sear* it (`SEARED`, 35 s): guns, missiles, great gun, dock and berths are out, and who lies in a berth is let go of. The comms say `SATELLITE SEARED`, the roster counts the seconds, its lamps go down and its dish stops; `THE SATELLITE WORKS AGAIN`. A navy's cruiser never sears.
 - Rushed, it lets its pods go one every 3 s (`LET_GO`): once you and your wing have shot three tenths of its hull off it. What the base's ships and satellite do to it hurries nothing; till then a satellite's own work brought the pods down. This holds above and below at once too.
-- It lets pods go only from its way round (`LET_GO.within`): a charge at your satellite left it near the way down, its next pods had a tenth less far to fall and all eight got away, and that, not the searing, lost sieges with a satellite. A pod is an eighth of the tower at every sector (a twelfth in a siege).
+- It lets pods go only from its way round (`LET_GO.within`): a charge at your satellite left it near the way down, its next pods had a tenth less far to fall and all eight got away, and that, not the searing, lost sieges with a satellite. A pod is a seventh of the tower at every sector (an eleventh in a siege).
+- The numbers (30 December): pods with half the hull they had (`POD_UP` 0.24), falling at 48 u/s in place of 72; the base's ships do them less harm (`SHIP_ON_POD` 0.8); below sector 8 at most four raiders are up, not six (`BLOOM_UP`); with the last pod settled no more raiders come. The larger share is what makes who shoots only at the ship lose, the weaker pods and fewer raiders what lets a gun alone win.
 
-**Measured** at `a84d831d1` (seeds 1 to 24, GitHub), won of 24, **before the last three of these rules**: to be flown anew. In bold what lies outside.
+**Measured** on GitHub, seeds 1 to 24, won of 24, while the numbers were being settled. Not yet flown: the committed set as a whole on fresh seeds, and a satellite at I to III.
 
 | | 5 | 8 | 12 | limit |
 |---|---|---|---|---|
-| full base alone, assault: none / I / II / III / IV | | 20 / 17 / 20 / 20 / 19 | 21 / 18 / 22 / 20 / 19 | 18 to 20; IV 20 to 22 |
-| full base alone, siege: none / I / II / III / IV | | 12 / 8 / **7** / 10 / 11 | 11 / **3** / 9 / **7** / 12 | 10 to 14 (test: 8 to 16) |
-| no missile: pulse / scatter / rail | **6** / **12** / **7** | **12** / 16 / **12** | 21 / 20 / 22 | 16 at least |
-| only pods | 22 | 22 | 24 | 16 at least |
-| only the ship | 12 | **17** | **19** | 16 at most |
-| weak / average | **16** / 22 | 22 / 24 | 23 / 23 | 17 / 20 |
+| full base alone, assault: none / IV (`SHIP_ON_POD` 0.78) | | 18 / 21 | 17 / 22 | 18 to 20; IV 20 to 22 |
+| full base alone, siege: none / IV (0.78) | | 9 / 18 | 13 / 13 | 10 to 14, none |
+| no missile, pulse | 17 | 18 | | 16 at least |
+| only the ship | 11 | 8 | | 18 at most |
+| no missile: pulse / scatter / rail, with a breath | 17 / 18 / 17 | 19 / 20 / 22 | 24 / 23 / 22 | 16 at least |
+| only pods, with a breath | 23 | 24 | 24 | 16 at least |
+| only the ship, with a breath | 4 | 9 | 12 | 18 at most |
+| weak / average, with a breath | 22 / 24 | 23 / 23 | 24 / 24 | 16 / 20 |
+
+"With a breath": 4 to 7 s from a raider shot down till the next, tried and taken out again, as a gun alone won as often without it. At `SHIP_ON_POD` 0.7 the base alone won 11 and 16 assaults, 6 and 7 sieges; 0.8 is a step up from the 0.78 flown.
 
 **Open**
-- **A satellite's worth**, traced with `tests/tools/spacewhose.mjs`. A siege at 12, 36 fights: none 21, I 6; I never charged 20, no raider at it 9, no berths 8; I with pods let go only from the way round 21. Assaults with no pods hurried and none charged straight out of its jump: none 32 and 32 of 36 (8, 12), I 34 and 34, II 35 and 35, III 35 and 36, IV 35 and 35: in order, and all some two of 24 too easy. The figures of all of it together are still to be flown.
-- **A pilot with a gun alone** loses at 5 and 8. Traced at 5, with pods worth less of the tower: some eight pods were down whatever he did, and then raiders came without end until the time ran out. Stopping them once every pod is settled, with weaker pods (`POD_UP` 0.2, a ninth of the tower below sector 8, `SHIP_ON_POD` 1.1, `BEGUN_TAKES` 72, `LET_GO` 0.85 and 1.4 s) gave 18 and 22 of 24, but then the full base alone won 29 and 30 of 36 sieges (24 at most) and who shoots only at the ship 23 of 24 at 5. Five such sets were tried on the same seeds; none held everything.
-- **Above and below at once, staying above, the full base alone loses every assault** (0 of 36 at 8 and 12; a navy 3 of 4). It was so before this part.
+- **The final table**: 48 fresh seeds from 101 of the committed numbers, with every level of the satellite.
+- **Above and below at once, staying above, the full base alone loses every assault** (0 of 36 at 8 and 12; a navy 3 of 4). It was so before this part, and has not been flown with these numbers, which hold there too (all but `BLOOM_UP`).
 
 **Its bands never flew the Bloom until now**: the three files passed `by`, which the pilot kit dropped, so they flew a navy. They pass `comes`, and the kit refuses a word it does not know. They have not been run whole since. They ask, at 8 and 12 together, the full base alone (with and without a satellite; ground, space, both from below), and in space the weak hand at 5, no missile at 8, only the ship at 5 and 8, sitting out at 8: 420 fights. No landing asks the rest any more:
 

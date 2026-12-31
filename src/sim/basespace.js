@@ -62,7 +62,7 @@ const FIRST = 16; // s: the first dropships after you arrive
 export const SHIP_ON_DROPSHIP = 9.3;
 export const SHIP_ON_CRUISER = 2.1;
 export const SHIP_ON_CRESCENT = 2; // (it goes round among them, where a navy's cruiser holds off: at the cruiser's they had its horn tips off by its second turn at your satellite)
-export const SHIP_ON_POD = 0.7; // (it has no shield, and is through in half the time)
+export const SHIP_ON_POD = 0.8; // (it has no shield, and is through in half the time)
 export const SHIP_ON_RAIDER = 3.9;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here; its small guns `rests` times as slow as one's that comes for you, raiders being about it; and how many shots fell the tower. */
 export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, rests: 3, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.72, siege: 1.13 }) });
