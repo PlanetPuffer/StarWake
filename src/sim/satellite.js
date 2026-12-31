@@ -89,14 +89,14 @@ function createStation({ sim, emit }, { level, place, from, t, every, marks, cle
     get kept() { return { level, broken: !alive, hull: dmg.hull, shield: dmg.shield, since, struck, seared, ...(great ? { fired: great.fired, last: Number.isFinite(great.last) ? great.last : null, ready: great.ready, yours: Number.isFinite(great.markAt) ? great.markAt : null } : {}) }; },
     /** s it is still out for, seared (SEARED). */
     get seared() { return alive ? seared : 0; },
-    /** A shot of the cruiser's, a `design`, lands on it: whether that broke it. `faster`: it fires faster at Cairn from then on (cruiserabove.js). `sears`: it was the Crescent's beams, which put it out for a while. */
-    strike(design, faster = false, sears = false) {
+    /** A shot of the cruiser's, a `design`, lands on it: whether that broke it. `faster`: it fires faster at Cairn from then on (cruiserabove.js). `sears`: it was the Crescent's beam, which puts it out for a while. `share`: of a whole shot, so much lands (half, of a beam fed by one horn). */
+    strike(design, faster = false, sears = false, share = 1) {
       if (!alive) return false;
       since = 0;
       if (sears) seared = SEARED;
       struck++;
       const shield = dmg.shield > 0;
-      take(STRIKE * scale);
+      take(STRIKE * scale * share);
       if (stood() > 0) {
         emit({ type: 'yourSat', what: 'struck', design, left: stood(), shield, pos: place.clone(), ...(sears && { sears: true }) });
         return false;
@@ -189,8 +189,8 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     station.take(Math.min((shot.damage / sim.difficulty.damage) * scale * SAT_RAIDER, dmg.hull + dmg.shield - LAST));
   }
   /** A shot of the cruiser's, a `design`, lands on it. */
-  function strike(design, faster, sears) {
-    const broke = station.strike(design, faster, sears);
+  function strike(design, faster, sears, share) {
+    const broke = station.strike(design, faster, sears, share);
     if (broke || sears) for (const b of berths) Object.assign(b, { ship: null, held: false }); // (whoever lies in one is let go of)
     if (!broke) return;
     body.alive = false;

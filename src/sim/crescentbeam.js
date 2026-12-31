@@ -41,9 +41,9 @@ const BALL = new Vector3(0, (PEAKS[0][1] + PEAKS[1][1]) / 2, -BEAM.ahead), TIPS 
 /**
  * What a Crescent keeps of its beam: its `phase` (null, 'turn', 'wind', 'fire', 'spent') and how long that has lasted; whom for, and your satellite if it is that (`sat`), how long
  * the beam has been `on` that; whether it is only waiting for its horns and gate to be done; seconds to its next and, as it lies spent, its `rest` after that; what has been `told` of it;
- * when each ship was last burnt; how many `horns` it was begun with; and the line it burns or will burn along: which `way`, `from` where and `to` where.
+ * when each ship was last burnt; how many `horns` it was begun with; and the line it burns or will burn along: which `way`, `from` where and `to` where, and whether that `meets` your satellite.
  */
-export const createBeam = () => ({ phase: null, t: 0, at: null, sat: null, on: 0, due: false, next: BURNS.from, rest: 0, told: new Set(), hit: new Map(), back: false, horns: 0, way: new Vector3(0, 0, -1), from: new Vector3(), to: new Vector3() });
+export const createBeam = () => ({ phase: null, t: 0, at: null, sat: null, on: 0, due: false, next: BURNS.from, rest: 0, told: new Set(), hit: new Map(), back: false, horns: 0, meets: false, way: new Vector3(0, 0, -1), from: new Vector3(), to: new Vector3() });
 
 /** What share of its speed its engines leave it. */
 export const paceOf = (c) => c.drives.reduce((k, p) => (p.alive ? k : k * BURNS.limp), 1);
@@ -160,7 +160,7 @@ export function flyBeam(c, dt) {
   f.velocity.lerp(_nose.multiplyScalar(pace), Math.min(1, 1.2 * dt)).setLength(pace);
 }
 
-/** The line it burns along turned by up to `most` radians toward where its mark will be in `ahead` s (null: held as it lies), and how far that reaches: to the first great hull or body in it. */
+/** The line it burns along turned by up to `most` radians toward where its mark will be in `ahead` s (null: held as it lies), and how far that reaches: to the first great hull or body in it, or your satellite's hull. */
 function lay(c, { sim, clearOf }, ahead, most) {
   const s = c.beam, { from, to, way } = s;
   hullPoint(c, s.horns < 2 ? TIPS[c.peaks[0].alive ? 0 : 1] : BALL, from);
@@ -174,12 +174,16 @@ function lay(c, { sim, clearOf }, ahead, most) {
   let long = BEAM.long;
   for (const b of clearOf) long = Math.min(long, toBall(b.pos, b.harm, from, way));
   to.copy(from).addScaledVector(way, long);
-  for (const h of sim.solidHulls) {
-    const at = h === c ? null : shipHit(h, from, to, BEAM.wide, 1);
-    if (at === null) continue;
-    long *= at;
-    to.copy(from).addScaledVector(way, long);
-  }
+  for (const h of sim.solidHulls) if (h !== c) stopAt(h, s);
+  const sat = c.laden?.prey.body();
+  s.meets = Boolean(sat) && (stopAt(sat, s) || fromLine(sat.flight.position, from, to) < BEAM.wide + sat.radius);
+}
+
+/** The line `from` to `to` cut short at ship `h`'s hull, if that lies in it: whether it did. */
+function stopAt(h, { from, to }) {
+  const at = shipHit(h, from, to, BEAM.wide, 1);
+  if (at !== null) to.lerpVectors(from, to, at);
+  return at !== null;
 }
 
 /** How far along `way` from `from` the ball of `radius` about `pos` begins. */
@@ -238,7 +242,7 @@ export function stepBeam(c, world, dt) {
   }
   lay(c, world, lost ? null : 0, BEAM.follows * dt);
   burn(c, world);
-  if (s.sat && s.on < AT_SAT.holds && s.t >= BEAM.grows && fromLine(s.sat.flight.position, s.from, s.to) < BEAM.wide + s.sat.radius && (s.on += dt) >= AT_SAT.holds) c.laden.prey.strike();
+  if (s.sat && s.meets && s.on < AT_SAT.holds && s.t >= BEAM.grows && (s.on += dt) >= AT_SAT.holds) c.laden.prey.strike(s.horns > 1 ? 1 : 0.5);
   if (s.t >= BURNS.fire - 1e-9) ends(c, world);
 }
 

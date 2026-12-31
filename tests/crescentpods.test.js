@@ -276,6 +276,13 @@ test('who lies in a berth of your satellite is let go of as that is seared, and 
   assert.ok(lay > 0 && sat.seared > 0 && held().length === 0 && sat.berths.every((b) => b.ship === null), `${lay} ${held().length}`);
 });
 
+test('one horn\u2019s beam takes half a shot off your satellite', () => {
+  const sim = attack({ seed: 4, base: { ...BASES.full, sat: { level: 4 } } }), { baseFight: f } = sim, { sat } = f;
+  const told = go(sim, () => sat.seared > 0, { most: 200, each(g) { alone(g); if (here(g)) g.cruiser.peaks[0].alive = false; for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); } });
+  const hit = told.find((e) => e.type === 'yourSat' && e.what === 'struck');
+  assert.equal(hit.left, 4);
+});
+
 test('its beams put your satellite out for a while: no gun, missile, great gun, berth or dock of it, told and shown on the HUD; then it works again', () => {
   const sim = attack({ seed: 4, base: { ...BASES.full, sat: { level: 4 } } }), { baseFight: f } = sim, { sat } = f, ship = f.ships;
   const told = go(sim, () => sat.seared > 0, { most: 200, each(g) { alone(g); for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); } });

@@ -116,7 +116,7 @@ export function createCrescents(world) {
 
   /**
    * It jumps in `COMES_IN` out along `from` (a direction from the middle; see wayIn), of wave `wave` (null: of none), with `brings` wrecks (what `wreck` takes) on its lines. Null with one here.
-   * `laden`: it carries pods to your base (LADEN): `{ up, prey, clear }`, the way up from the planet, and what its beam may be for beside you: `{ body() (your satellite's, or null), strike() }`; `clear`: what else it goes round, as the sector's bodies. `again`: it has been here before (podsboth.js `ship`, and `since`, s ago you left it): on its way round at once, untold, with the hull, the parts and the brood it had.
+   * `laden`: it carries pods to your base (LADEN): `{ up, prey, clear }`, the way up from the planet, and what its beam may be for beside you: `{ body() (your satellite's, or null), strike(share) (that share of a shot lands on it) }`; `clear`: what else it goes round, as the sector's bodies. `again`: it has been here before (podsboth.js `ship`, and `since`, s ago you left it): on its way round at once, untold, with the hull, the parts and the brood it had.
    */
   function stand(from, { wave = null, brings = [], palette, laden = null }) {
     if (sim.crescent) return null;

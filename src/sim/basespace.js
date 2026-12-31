@@ -229,9 +229,9 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     emit({ type: 'towerDown', by, pos: CAIRN.clone() });
   }
   /** The Bloom's ship has had its beam on your satellite: as a shot of a cruiser's. */
-  function burnt() {
+  function burnt(share) {
     if (over || !sat.whole) return;
-    sat.strike(cruiser.design, false, true);
+    sat.strike(cruiser.design, false, true, share);
     if (!sat.whole) broken.push('sat');
   }
   /** It comes, by the clock; in an attack you come back to it is there, as it was, its next shot where it stood. */

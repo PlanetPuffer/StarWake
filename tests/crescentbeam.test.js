@@ -603,3 +603,37 @@ test('as it burns it never turns its beam further than 0.9 rad off its nose, a m
   }
   assert.ok(most > 0.8 && most <= 0.9 + 0.05, `${most}`);
 });
+
+/** A Crescent with your satellite, a ball `off` ahead of its bow, to burn at, flown no further than its beam's own steps; `strikes`: what it takes off that. */
+function atSat({ off = 600, horns = 2 } = {}) {
+  const { sim, c } = here(), strikes = [];
+  if (horns < 2) c.peaks[0].alive = false;
+  const body = { id: -3, alive: true, radius: 60, flight: { position: noseOf(c).multiplyScalar(off).add(c.flight.position), quaternion: c.flight.quaternion.clone(), velocity: new Vector3() } };
+  c.laden = { onSat: true, left: 0, goes: false, rushed: false, waits: 0, prey: { body: () => body, strike: (share) => strikes.push(share) } };
+  const world = { sim, emit() {}, clearOf: [], seen: () => true, free: () => true, strike() {}, cut() {} };
+  c.beam.next = 0;
+  const till = (phase) => { for (let i = 0; i < 900 && c.beam.phase !== phase; i++) stepBeam(c, world, DT); assert.equal(c.beam.phase, phase); };
+  return { sim, c, body, strikes, world, till };
+}
+
+test('at your satellite a beam of one horn does half the strike of one fed by both', () => {
+  for (const [horns, share] of [[2, 1], [1, 0.5]]) {
+    const { strikes, till } = atSat({ horns });
+    till('spent');
+    assert.deepEqual(strikes, [share]);
+  }
+});
+
+test('its beam ends at your satellite\u2019s hull: nothing behind that is burnt, and the line that warns of it ends there too', () => {
+  const { sim, c, body, strikes, world, till } = atSat(), from = new Vector3(), to = new Vector3();
+  till('wind');
+  for (let i = 0; i < (BEAM.shown + 0.1) / DT; i++) stepBeam(c, world, DT);
+  assert.ok(lineOf(c, from, to));
+  assert.ok(to.distanceTo(body.flight.position) < body.radius + BEAM.wide + 1 && from.distanceTo(to) < from.distanceTo(body.flight.position), 'the line ends on this side of it');
+  sim.player.flight.position.copy(body.flight.position).addScaledVector(c.beam.way, 200);
+  let burnt = 0;
+  world.strike = (hits) => { burnt += hits.length; };
+  till('spent');
+  assert.equal(burnt, 0);
+  assert.deepEqual(strikes, [1], 'it burns the satellite as before');
+});
