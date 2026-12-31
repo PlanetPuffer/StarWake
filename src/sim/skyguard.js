@@ -25,6 +25,7 @@ export const SKYGUARD = Object.freeze({ speed: 5, turns: 0.35, over: 6.95, half:
 const PARTS = [[0, 6.6], [8, 3], [11.8, 2.4], [-5.4, 2.6]]; // its ground plan: circles so far before its middle, so big
 const WALL_HALF = 5, GAP = 16;            // units: half the wall with what stands out of it; how far about its middle the gap in it is open
 const LEADS = 7, THERE = 0.5, TURNED = 1e-6;           // units: it steers for a place so far on along its lane; and is at one it goes to
+const BACKS = 13, BACK = 2, FORTH = 10, ON = 3, GRAZE = 0.1, AT_ONCE = 4, CREEPS = 0.1; // held in a tight bend: so many places behind it, so far apart, by so many on its lane before it are looked at for a way round, with so much to spare, so many a step
 const ROOM = 1, EVERY = 1;                // units: so much more room than it needs it wants for its way to its place, looked at so often along that: it goes by it to within THERE, and back
 const OFFS = [17, 20, 24, 29], ONS = [3, 9]; // units: how far to the side of its lane its place may be, and how far on along that it turns off
 const TRIES = 2 * OFFS.length * ONS.length, FARTHER = 12, AGAIN = 3; // places looked at; then so many units farther on, or so many s later where it has come no farther
@@ -109,13 +110,48 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     const by = turns(b, Math.atan2(p.x - x, p.z - z), dt);
     rolls(b, Math.min(far, SKYGUARD.speed * Math.max(0, Math.cos(by)) ** 2 * dt), dt);
   }
+  /** Whether there is room, with `more` to spare, to turn at (x, z) from `yaw` by `by`; and to roll from there `far` on (less than 0: back), pointing by `yaw`. */
+  function turnFits(pack, x, z, yaw, by, more) {
+    const n = Math.ceil((Math.abs(by) * PARTS[2][0]) / EVERY);
+    for (let k = 0; k <= n; k++) if (!fits(pack, x, z, yaw + (n && (by * k) / n), more)) return false;
+    return true;
+  }
+  function rollFits(pack, x, z, yaw, far, more) {
+    const n = Math.ceil(Math.abs(far) / EVERY), sx = -Math.sin(yaw) * far, sz = -Math.cos(yaw) * far;
+    for (let k = 1; k <= n; k++) if (!fits(pack, x + (sx * k) / n, z + (sz * k) / n, yaw, more)) return false;
+    return true;
+  }
+  /** Held between buildings, it looks for a way round, a few a step: so far straight back, a turn, straight on to its lane no farther than `end`, and a turn into that. Into `b.bend` once there is one. */
+  function seeksRound(b, end, dt) {
+    const { pack } = b, { lane } = pack, p = b.ship.flight.position;
+    b.stuck += dt;
+    for (let i = 0; i < AT_ONCE; i++) {
+      const n = b.tried++ % (BACKS * FORTH), back = BACK * Math.floor(n / FORTH), far = Math.min(end, b.far - LEADS + ON * (FORTH - (n % FORTH)));
+      const x = p.x + Math.sin(b.yaw) * back, z = p.z + Math.cos(b.yaw) * back, at = along(lane, far, b.i), tx = at.x, tz = at.z, way = Math.atan2(-at.nz, at.nx);
+      const yaw = Math.atan2(x - tx, z - tz), on = hypot2(tx - x, tz - z);
+      if ((tx - p.x) * at.nz - (tz - p.z) * at.nx < ON / 2 || (back > 0 && taken(b, x, z, 0, 0)) || !rollFits(pack, p.x, p.z, b.yaw, -back, 0)) continue;
+      if (!turnFits(pack, x, z, b.yaw, wrap(yaw - b.yaw), GRAZE) || !rollFits(pack, x, z, yaw, on, GRAZE) || !turnFits(pack, tx, tz, yaw, wrap(way - yaw), GRAZE)) continue;
+      b.bend = { step: 0, x, z, yaw, tx, tz, way, far };
+      return;
+    }
+  }
+  /** It goes that way round. */
+  function goesRound(b, dt) {
+    const w = b.bend;
+    if (w.step === 0) { if (straight(b, w.x, w.z, -1, dt)) w.step = 1; } else if (w.step === 2) { if (straight(b, w.tx, w.tz, 1, dt)) w.step = 3; } else {
+      rolls(b, 0, dt);
+      if (turns(b, w.step === 1 ? w.yaw : w.way, dt) < TURNED) { if (w.step === 1) w.step = 2; else { b.bend = null; b.far = w.far; } }
+    }
+  }
   /** It rolls along its lane, no farther than `end`; whether it is there. */
   function follows(b, end, dt) {
-    const { lane } = b.pack, p = b.ship.flight.position, at = along(lane, b.far, b.i), off = hypot2(at.x - p.x, at.z - p.z);
+    if (b.bend) { goesRound(b, dt); return false; }
+    const { lane } = b.pack, p = b.ship.flight.position, { x, z } = p, { yaw } = b, at = along(lane, b.far, b.i), off = hypot2(at.x - p.x, at.z - p.z);
     b.i = at.i;
     if (b.far >= end && off < THERE) { rolls(b, 0, dt); return true; }
     const on = along(lane, Math.min(end, b.far + LEADS), b.i);
     rollsTo(b, on.x, on.z, dt);
+    if (hypot2(p.x - x, p.z - z) > CREEPS * SKYGUARD.speed * dt || Math.abs(wrap(b.yaw - yaw)) > TURNED) b.tried = 0; else if (!taken(b, x, z, -Math.sin(yaw), -Math.cos(yaw))) seeksRound(b, end, dt);
     if (off < LEADS) b.far = Math.min(end, b.far + SKYGUARD.speed * dt);
     return false;
   }
@@ -170,10 +206,8 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     s.ax = ax; s.az = az; s.x = ax + nx * off; s.z = az + nz * off;
     s.yaw = Math.atan2(ax - s.x, az - s.z);
     if (packOff(b, s.x, s.z) > SKYGUARD.near || !offLanes(s.x, s.z) || taken(b, s.x, s.z, 0, 0)) return false;
-    const way = (s.way = Math.atan2(-nz, nx)), by = wrap(s.yaw - way), round = Math.ceil((Math.abs(by) * PARTS[2][0]) / EVERY), far = Math.ceil(Math.abs(off) / EVERY);
-    for (let k = 0; k <= round; k++) if (!fits(pack, ax, az, way + (by * k) / round, ROOM)) return false;
-    for (let k = 1; k <= far; k++) if (!fits(pack, ax + (nx * off * k) / far, az + (nz * off * k) / far, s.yaw, ROOM)) return false;
-    return true;
+    const way = (s.way = Math.atan2(-nz, nx)), by = wrap(s.yaw - way);
+    return turnFits(pack, ax, az, way, by, ROOM) && rollFits(pack, ax, az, s.yaw, Math.abs(off), ROOM);
   }
   /** One more look at a place: one of its lines, or whether there is room at the next. True once it has found one. */
   function looks(b) {
@@ -230,7 +264,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     } else if (b.leg === 'turns') { // to where it leaves its lane, and round
       if (b.stuck > STUCK) onLane(b);
       else if (b.at || follows(b, s.far, dt)) { b.at = true; rolls(b, 0, dt); if (turns(b, s.yaw, dt) < TURNED) b.leg = 'out'; }
-    } else if (cameIn(b) && looks(b)) { b.leg = 'turns'; b.at = false; b.stuck = 0; b.far = Math.min(b.far, s.far); } else follows(b, Math.max(b.far, upTo(b)), dt);
+    } else if (!b.bend && cameIn(b) && looks(b)) { b.leg = 'turns'; b.at = false; b.stuck = 0; b.far = Math.min(b.far, s.far); } else follows(b, Math.max(b.far, upTo(b)), dt);
   }
   function climbs(b, dt) {
     b.climbs = Math.max(0, b.climbs - dt);
@@ -247,7 +281,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
       ship.skyguard = { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: -Infinity, heavy: false, stunned: false };
       const gun = ship.hull.solids[GUN];
       gun.turn = new Quaternion(); gun.inv = new Quaternion();
-      return { skyguard: true, lain: { round: 0, pitch: 0, ahead: gun.center.z }, counts, age: 0, climbs: SKYGUARD.climb, far, i, phase: 'goes', t: 0, leg: 'lane', at: false, stuck: 0, looked: 0, on: 0, seen: 0, spot: { n: 0, step: 0, from: far, again: 0, far, x: 0, z: 0, ax: 0, az: 0, yaw: 0, sides: 0 }, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: SKYGUARD.front, comes: true, half: SKYGUARD.half, front: SKYGUARD.front, stern: SKYGUARD.stern } };
+      return { skyguard: true, lain: { round: 0, pitch: 0, ahead: gun.center.z }, counts, age: 0, climbs: SKYGUARD.climb, far, i, phase: 'goes', t: 0, leg: 'lane', at: false, stuck: 0, bend: null, tried: 0, looked: 0, on: 0, seen: 0, spot: { n: 0, step: 0, from: far, again: 0, far, x: 0, z: 0, ax: 0, az: 0, yaw: 0, sides: 0 }, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: SKYGUARD.front, comes: true, half: SKYGUARD.half, front: SKYGUARD.front, stern: SKYGUARD.stern } };
     },
     step(b, dt) {
       const ship = b.ship, g = ship.skyguard, p = ship.flight.position, stunned = b.climbs === 0 && ship.stun > 0;
