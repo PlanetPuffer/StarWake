@@ -448,14 +448,14 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - **It is counted as the soldiers it replaces**: in the pay, in the room for 36, in what a pack left alone does. Crossing keeps its hull, its racks and what it is still worth. The bar still counts it as one of theirs.
 - The navies' attacks are the same to the last bit (`simtrace`). A raid and an attack below sector 7 are so till a building first stands between a soldier and his place (about half of them to the end); from there on they differ, as he goes round it now: see below.
 
-**Its strength** (assaults measured at 8712b8a71 with today's weight, sieges at 1bcfc3380). It stands for 4 soldiers in an assault as in a siege. Seeds 1-24, fights won of 24, sectors 8 / 12; a figure said to be at 8 is for that sector alone. Pilots fly over the usual base; "nobody" is a full base with six light Garage vehicles and no pilot.
+**Its strength** (assaults measured at 8712b8a71 with today's weight, sieges at 1bcfc3380; nobody and weak on the ground again at e96aad982, since a pack's way round something keeps its true length). It stands for 4 soldiers in an assault as in a siege. Seeds 1-24, fights won of 24, sectors 8 / 12; a figure said to be at 8 is for that sector alone. Pilots fly over the usual base; "nobody" is a full base with six light Garage vehicles and no pilot.
 
 | Who | How | Assault | Siege |
 |---|---|---|---|
 | nobody | on the ground | 24 / 18 | 13 / 13 |
 | nobody | above and below, seen from the ground | 24 / 22 | 10 / 12 |
 | nobody | above and below, the pilot idle above | 0 / 0 | 4 / 0 |
-| weak | on the ground | 17 / 23 | 11 / 22 |
+| weak | on the ground | 17 / 23 | 8 / 21 |
 | average | on the ground | 23 / 24 | 22 / 24 |
 | weak | above and below, one crossing | 18 / 24 | 17 / 23 |
 | average | above and below, one crossing | 24 / 24 | 24 / 24 |
@@ -464,6 +464,7 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 | average | above and below, crossing every 40 s, at 8 | 22 | 15 |
 
 - A weak hand's assault at 8 on the ground, seeds 1-72: 53 of 72 (before the bulwark 56; the limit is 70%).
+- A weak hand's siege at 8 on the ground, seeds 1-72: 29 of 72 (36 before a pack's places stopped leaping ahead on a way round; the limit is 35%).
 - Tried: 3 soldiers in an assault gave that hand 48 of 72, under the limit; its missiles' harm 6 for 8 gave 53, and both changes with harm 7 gave 55.
 
 **Open, left to `bloom-comes`**: a full base alone is too strong in assaults at sector 8 (the limit is 18 to 20 of 24), and it loses nearly all when the pilot stays above and does nothing.
