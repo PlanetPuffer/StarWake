@@ -730,7 +730,7 @@ export const REAVER_ODDS = 0.25;
 export const REAVER_OPEN_ODDS = 0.5;
 /**
  * The rogues' cruiser (see roguecruiser.js; its design, §7) comes with a raid too: from SHEATH_FROM three raids in five have it, in open space, where half are a
- * Reaver's, the other half: 29 of 100 runs that get to sector 12 meet it (tests/tools/cruiserruns.mjs). The raid is then SHEATH_RAID ships beside it. It jumps in with them, or is there from the start, dark on the edge (`sheath` on the raid's first group).
+ * Reaver's, the other half: 33 of 100 runs that get to sector 12 meet it (tests/tools/cruiserruns.mjs). The raid is then SHEATH_RAID ships beside it. It jumps in with them, or is there from the start, dark on the edge (`sheath` on the raid's first group).
  */
 export const SHEATH_FROM = 7;
 export const SHEATH_ODDS = 3 / 5;

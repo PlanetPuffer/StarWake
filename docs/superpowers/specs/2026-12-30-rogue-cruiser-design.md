@@ -147,7 +147,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
   - **With the raid.** It comes in shut, at a run, from where they jump in, and opens near the fight.
   - **On the edge.** It is there from the start of the sector: shut, dark, engines cold, far out, behind what there is to be behind. It wakes when both sides are worn, then goes for the weakest big ship of either side. You can find it early. Within 500 of it, or with a hit on it, it wakes, and its first run is slower by a third.
 - It is loaded with the sector, so nothing is seen to appear. A dark one is drawn whole at any distance.
-- **How often:** 29.5 of 100 runs that get to sector 12 (1,200 runs, `tests/tools/cruiserruns.mjs`: 23 for a Compact or Hegemony pilot, 41 for a Bloom one, 30 for one of no side). With one raid in four, and one in three in open space, it was 12.8. At most once a run, but for its coming back after it has got away (section 8).
+- **How often:** 33 of 100 runs that get to sector 12 (`tests/tools/cruiserruns.mjs`, 1,200 runs for each of the four: 27 for a Compact or Hegemony pilot, 46 for a Bloom one, 32 for one of no side). With one raid in four, and one in three in open space, it was 12.8. At most once a run, but for its coming back after it has got away (section 8).
 - Its coming is a line in the comms. Nothing of it is in the middle of the screen.
 
 ## 8. Running away, and coming back
