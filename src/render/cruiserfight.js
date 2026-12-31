@@ -199,7 +199,7 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
     charge.begin();
     for (const d of drawn.values()) {
       const { c, ship } = d;
-      if (!c.rogue || !c.alive) continue;
+      if (!c.rogue || !c.alive || !c.arms) continue; // (lying dark, it has no guns yet)
       charge.add(d, lamplight);
       for (let i = 0; i < c.arms.lines.length; i++) {
         const shot = c.arms.lines[i], gun = GUN_NAMES.indexOf(shot.ship.of);
