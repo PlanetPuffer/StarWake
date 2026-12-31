@@ -1,4 +1,4 @@
-// The rogues' cruiser as it flies (flight.js) in a scene of the game's own: the finished model (src/render/roguecruiser.js) stood by the flight's
+// The rogues' cruiser as it flies (src/sim/roguecruiserflight.js) in a scene of the game's own: the finished model (src/render/roguecruiser.js) stood by the flight's
 // state, its fins heated and their jets lit by it, and a fin that has come off going its way. For its clip: scripts/film/scenes/rogue-cruiser.mjs.
 import * as THREE from 'three';
 import { FINS, GUNS, MUZZLE, UNIT, aimOf, boreOf, finFrame, finTurn, folded, muzzleAt, peakAt } from '../../../src/gen/roguecruiserplan.js';
@@ -18,7 +18,7 @@ export function createFlown(parent) {
   let last = 0;
   return {
     root, state, world,
-    /** Everything of `flight` (flight.js) at `time`, its guns on `target` (in the world) if there is one, with what `fx` holds beside. */
+    /** Everything of `flight` (createFlight's) at `time`, its guns on `target` (in the world) if there is one, with what `fx` holds beside. */
     show(flight, fx, time, target = null) {
       root.position.copy(flight.pos); root.quaternion.copy(flight.q);
       Object.assign(state, { act: flight.act, lean: flight.lean, engine: flight.engine * (flight.state === 'run' ? 1 : 0.62) });
