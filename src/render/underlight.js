@@ -5,13 +5,16 @@ const VERTEX = `attribute vec4 aLight; varying vec2 vAt; varying vec4 vCast;
 void main() { vAt = position.xz; vCast = aLight; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`;
 const FRAGMENT = `varying vec2 vAt; varying vec4 vCast; uniform vec3 uColor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main() {
-  float d = length(vAt), out1 = max(0.0, 1.0 - d); if (out1 <= 0.0) discard;
-  // Blades laid outward, pale side up and dark between, too fine to count from far off: there they are their middling tone.
-  float a = atan(vAt.y, vAt.x) * 14.0, row = floor(a), slip = hash(vec2(row, vCast.w)), blade = hash(vec2(row, floor(d * 5.0 + slip * 3.0) + vCast.w)), thin = 1.0 - smoothstep(0.2, 0.9, fwidth(a));
-  float across = abs(fract(a) - 0.5) * 2.0, laid = vCast.z * (1.0 - d * d) * smoothstep(0.1, 0.3, d), pale = laid * thin * step(0.55, blade) * (1.0 - across), dim = laid * mix(0.25, 0.5 * step(blade, 0.45), thin);
-  float shadow = vCast.y * (1.0 - smoothstep(0.2, 1.0, d)), pool = vCast.x * (0.62 * exp(-d * d * 22.0) + 0.5 * out1 * out1);
-  gl_FragColor = vec4(mix(uColor, vec3(0.62, 0.95, 0.25), 0.5 * exp(-d * d * 26.0)) * pool + vec3(0.17, 0.21, 0.08) * pale, clamp(shadow + dim * 0.6, 0.0, 0.85));
+  float d = length(vAt); if (d >= 1.0) discard;
+  vec2 way = vAt / max(d, 1e-3); float cloudy = noise(vAt * 3.0 + vCast.w);
+  // The grass blown pale about it, in drifts, and combed outward so finely that it is seen from close by only.
+  float strokes = mix(1.0, 0.55 + 0.9 * noise(way * 34.0 + vAt * 2.0 + vCast.w), 1.0 - smoothstep(0.01, 0.04, fwidth(d)));
+  float laid = 0.6 * vCast.z * smoothstep(0.42, 0.66, d) * (1.0 - smoothstep(0.7, 1.0, d)) * strokes * smoothstep(0.35, 0.75, cloudy);
+  // Its shadow, and in the middle of that its fire's light, gone well inside it.
+  float shadow = vCast.y * (1.0 - smoothstep(0.34, 0.92, d + 0.16 * (cloudy - 0.5))), wide = 0.4 * exp(-d * d * 13.0), hot = 0.55 * exp(-d * d * 55.0);
+  gl_FragColor = vec4((uColor * wide + vec3(0.6, 0.9, 0.25) * hot) * vCast.x + vec3(0.50, 0.55, 0.50) * laid, max(shadow, laid));
 }`;
 
 /** `count` of them at most, their fire of `color`, over the ground `high(x, z)`. */

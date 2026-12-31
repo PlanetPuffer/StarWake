@@ -392,6 +392,7 @@ export function catalogue() {
     entry('Warnings', 'The Crescent’s charge', 'It swings its bow on you, winds up, and comes behind two beams; then it lies spent', 11, [[0, 'crescentTurns'], [3, 'crescentWinds'], [4.8, 'crescentCharges'], [8.4, 'crescentSpent']]),
     entry('Warnings', 'The Crescent’s own brood', 'With no wreck to haul, three skimmers come out of its stern', 3.6, [[0, 'broodStirs'], [1.6, 'broodOut'], [2.15, 'broodOut'], [2.7, 'broodOut']]),
     entry('Warnings', 'The Bloom’s bulwark throws its flares', 'A missile comes at it: its lids lift and six flares go up', 1.7, [[0, 'bulwarkFlares']]),
+    entry('The Swarm', 'The Bloom’s bulwark walking', 'Near by: its great walls come down two at a time', 3.4, [[0, 'wallTreads'], [0.85, 'wallTreads'], [1.7, 'wallTreads'], [2.55, 'wallTreads']]),
     twice('Enemy fire', 'The Crescent throwing a line', 'A winch throws its line at a wreck', 'lineThrown'),
     twice('Enemy fire', 'A line taking hold', 'The line has a wreck, and a cage closes round it', 'lineHeld'),
     twice('Hits', 'A line lost', 'You shoot a winch off, and its line parts', 'lineLost'),

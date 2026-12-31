@@ -3,23 +3,24 @@
 import * as THREE from 'three';
 import { BULWARK as DRAWN, BULWARK_SHELL, DART, DARTS, HOMES, RACKS, foldAt, gateAt, lidAt } from '../gen/shipkit/bulwark.js';
 import { BULWARK, LOST, RACKS_OF } from '../sim/bulwark.js';
-import { GAIT, standing, walkOn } from './bulwarkwalk.js';
+import { GAIT, sinks, standing, walkOn } from './bulwarkwalk.js';
 
 /** Drawn at once, the dead among them. No more than two are out at a time, so each is drawn whole from however far. */
 export const MOST = 6;
 const SIDES = [1, -1], IN_POD = 0.78, AJAR = 0.38, TAIL = 17; // of its size, as it lies folded in its pod; how far its lids stay up over racks that fill; a flare's trail (units)
-const HEAVES = 0.42, SINKS = 1.0, BELLY = 3.2; // units: how far it rises and sinks over a step, and sinks as it settles to fire; how high its middle is as it lies dead
+const HEAVES = 0.95, SINKS = 1.0, BELLY = 3.2; // units: how far it rises and sinks over a step, and sinks as it settles to fire; how high its middle is as it lies dead
 const LAUNCHED = 8;                         // of its small missiles in the air at once, each
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, min, max, PI } = Math;
-const UP = new THREE.Vector3(0, 1, 0), GRIT = new THREE.Color(0xb5b3a6);
+const UP = new THREE.Vector3(0, 1, 0), GRIT = new THREE.Color(0xb5b3a6), WORN = new THREE.Color(0.7, 0.76, 0.84); // the dust of a wall's landing; its bone, greyer and deeper than a soldier's: so great a side of theirs is washed out by the sun
 
 /**
  * Those of `sim`'s fight, in `group`. `tools`: `{ herd(name, material, count), coat(size), strips(count, how white they burn), lies(material), under (underlight.js), effects, meshOf(ship), high(x, z) }`, bloomarmy.js's own.
  */
 export function createBulwarkView(sim, group, { herd, coat, strips, lies, under, effects, meshOf, high }) {
-  const shell = lies(coat(BULWARK_SHELL)), trails = strips(MOST * (RACKS_OF.count + LAUNCHED), 0.2), herds = Object.fromEntries(Object.keys(DRAWN).map((name) => [name, herd(`bulwark ${name}`, shell, name === 'flare' ? MOST * (2 * RACKS_OF.count + DARTS.length + LAUNCHED) : MOST)]));
+  const shell = lies(coat(BULWARK_SHELL, WORN)), trails = strips(MOST * (RACKS_OF.count + LAUNCHED), 0.2), herds = Object.fromEntries(Object.keys(DRAWN).map((name) => [name, herd(`bulwark ${name}`, shell, name === 'flare' ? MOST * (2 * RACKS_OF.count + DARTS.length + LAUNCHED) : MOST)]));
   const { body, flare: flares } = herds, all = Object.values(herds), gates = SIDES.map((k) => herds[`gate ${k}`]), lids = [0, 1, 2, 3].map((i) => herds[`lid ${i}`]), walls = HOMES.map((_, i) => herds[`wall ${i}`]), seen = new Map(); // (by its ship's id: what the eye has seen of it)
   group.add(...all.map((h) => h.mesh), trails.mesh);
+  const trodden = []; // where its walls have come down since whoever hears them emptied it (audio/treadear.js)
   const own = new THREE.Matrix4(), m = new THREE.Matrix4(), part = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), p2 = new THREE.Vector3(), s3 = new THREE.Vector3(), axis = new THREE.Vector3();
 
   /** All of one but its walls, by `own`: `folded` so far, its lids `up`, what is in its racks `full`, `loaded(i)` whether missile `i` is in its cell; `t` s dead. */
@@ -40,16 +41,17 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, under,
   /** Wall `i`: where its step has it, or drawn up on the body by `own` as far as it is `folded`; `t` s dead it falls outward and lies. */
   function wall(i, w, folded, dead, bright, t, sunk) {
     if (w && folded < 1) {
-      const k = HOMES[i].k, f = clamp((t - 0.12 * i) / 0.75, 0, 1), over = t > 0 ? 1.42 * f * f - 0.1 * sin(PI * clamp((t - 0.12 * i - 0.75) / 0.3, 0, 1)) : 0;
-      part.compose(v.set(w.x, w.y - 0.12 + max(0, w.up - 11 * t * t) + 0.65 * f - sunk, w.z), q.setFromEuler(e.set(w.pitch + w.tip * (1 - f), w.yaw, -k * over)), s3.setScalar(1));
+      const k = HOMES[i].k, f = clamp((t - 0.12 * i) / 0.75, 0, 1), falls = f > 0 ? Math.atan2(w.y - high(w.x + 6.5 * k * cos(w.yaw), w.z - 6.5 * k * sin(w.yaw)), 6.5) : 0, over = t > 0 ? (1.5 + falls) * f * f - 0.1 * sin(PI * clamp((t - 0.12 * i - 0.75) / 0.3, 0, 1)) : 0;
+      part.compose(v.set(w.x, w.y - 0.12 + max(0, w.up - 11 * t * t) + 0.45 * f - sunk, w.z), q.setFromEuler(e.set(w.pitch + w.tip * (1 - f), w.yaw, -k * over)), s3.setScalar(1));
       if (folded > 0) { m.multiplyMatrices(own, foldAt(i, m)).decompose(p2, q2, axis); part.compose(v.lerp(p2, folded), q.slerp(q2, folded), s3.lerp(axis, folded)); }
     } else part.multiplyMatrices(own, foldAt(i, m));
     walls[i].put(part, 0, dead, bright);
   }
-  /** What a wall presses out from under it as it comes down, and leaves there. */
+  /** What a wall presses out from under it as it comes down, and leaves there; and it is told of, to be heard. */
   function lands(i, w) {
     const k = HOMES[i].k, s = sin(w.yaw), c = cos(w.yaw);
-    for (let j = 0; j < 6; j++) { const a = k * (0.5 + 0.5 * Math.random()), z = (j - 2.5) * 0.85, x1 = k * (2 + Math.random()), z1 = (j - 2.5) * 0.5; effects.pressedOut(v.set(w.x + a * c + z * s, w.y + 0.35, w.z - a * s + z * c), x1 * c + z1 * s, -x1 * s + z1 * c, 1.3, GRIT); }
+    trodden.push(new THREE.Vector3(w.x, w.y, w.z));
+    for (let j = 0; j < 8; j++) { const a = k * (0.4 + 0.7 * Math.random()), z = (j - 3.5) * 0.7, x1 = k * (2.4 + 1.6 * Math.random()), z1 = (j - 3.5) * 0.7; effects.pressedOut(v.set(w.x + a * c + z * s, w.y + 0.3, w.z - a * s + z * c), x1 * c + z1 * s, -x1 * s + z1 * c, 1.7 + 0.8 * Math.random(), GRIT); }
   }
 
   function draw(b, dt, time, eye) {
@@ -71,16 +73,20 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, under,
       st.pitch += (clamp(0.7 * Math.atan2(high(x - s, z - c) - high(x + s, z + c), 10), -0.3, 0.3) - st.pitch) * min(1, 2.5 * dt); // (it leans as the ground does)
       if (folded === 0 && dist < 400) for (let i = 0; i < 4; i++) if (walk.walls[i].landed) lands(i, walk.walls[i]);
     }
-    // It rises as two walls carry it past and sinks as the next two come down, over to the side that is lifted; settles low to fire; dead, it drops on its belly, its stern first.
-    const beat = 4 * PI * walk.step, heave = cos(beat + 0.4), on = walk.on * live, settles = b.settles ?? 0, sunk = 7 * smoothstep(t, rests, rests + LOST.sinks);
-    const y = max(ground + BELLY, st.at.y + (0.06 * sin(time * 0.9 + n) - 0.12 - HEAVES * heave * on - SINKS * settles) * live - 9 * t * t) - sunk;
-    e.set((PI / 2) * (1 - smoothstep(out, 0.25, 0.95)) + (0.045 * sin(beat) * on - 0.03 * on) + st.pitch + 0.05 * dead, b.yaw, 0.055 * ((walk.walls[1].up - walk.walls[0].up) / GAIT.lifts) * on + 0.07 * dead * (n % 2 ? 1 : -1));
+    // It comes down hard onto each two walls as they strike and is raised again as they carry it on, over to the side that is lifted; settles low to fire; dead, it drops on its belly, its stern first.
+    const low = sinks(walk.step), on = walk.on * live, settles = b.settles ?? 0, sunk = 7 * smoothstep(t, rests, rests + LOST.sinks);
+    const y = max(ground + BELLY, st.at.y + (0.06 * sin(time * 0.9 + n) + HEAVES * (0.45 - low) * on - SINKS * settles) * live - 9 * t * t) - sunk;
+    e.set((PI / 2) * (1 - smoothstep(out, 0.25, 0.95)) + (0.02 - 0.07 * low) * on + st.pitch + 0.05 * dead, b.yaw, 0.055 * ((walk.walls[1].up - walk.walls[0].up) / GAIT.lifts) * on + 0.07 * dead * (n % 2 ? 1 : -1));
     own.compose(v.set(x, y, z), q.setFromEuler(e), s3.setScalar(lerp(IN_POD, 1, smoothstep(out, 0.15, 0.7))));
-    const ajar = AJAR * smoothstep(b.full, 0, 0.03) * (1 - smoothstep(b.full, 0.85, 1)), bright = 1.1 + 0.1 * sin(time * 1.6 + n) + 0.35 * max(0, -heave) * on + 0.5 * st.hurt + 0.4 * b.lids;
+    const ajar = AJAR * smoothstep(b.full, 0, 0.03) * (1 - smoothstep(b.full, 0.85, 1)), bright = 1.1 + 0.1 * sin(time * 1.6 + n) + 0.3 * low * on + 0.5 * st.hurt + 0.4 * b.lids;
     put(b, { folded: 1 - smoothstep(out, 0.35, 0.95), up: max(b.lids * b.lids * (3 - 2 * b.lids), b.full < 1 ? ajar : 0), full: b.full, dead, t, bright });
     for (let i = 0; i < 4; i++) wall(i, walk.walls[i], folded, dead, bright, t, sunk);
     const far = (1 - smoothstep(dist, 420, 640)) * (1 - folded);
-    if (far > 0) under.put(x + 1.4 * sin(b.yaw), z + 1.4 * cos(b.yaw), b.yaw, 7.6, 10.5, 1.25 * bright * live * far, 0.72 * far * (1 - smoothstep(t, rests, rests + LOST.sinks)), 0.6 * far * live, n);
+    if (far <= 0) return;
+    const shades = far * (1 - smoothstep(t, rests, rests + LOST.sinks));
+    under.put(x + 2.4 * sin(b.yaw), z + 2.4 * cos(b.yaw), b.yaw, 9.4, 11.4, 1.25 * bright * live * far, 0.85 * shades, 0.6 * far * live, n);
+    const lie = smoothstep(t, 0.3, 1);
+    walk.walls.forEach((w, i) => { const o = 3.6 * HOMES[i].k * lie; under.put(w.x + o * cos(w.yaw), w.z - o * sin(w.yaw), w.yaw, 2.6 + 0.4 * w.up + 2.6 * lie, 4 + 0.4 * w.up, 0, shades * (0.7 - 0.25 * w.up * live), 0, n); }); // (each wall its own, softer as it is lifted, and out under it as it lies fallen)
   }
   /** What of its is in the air: `f`, `big`, a trail `long` and `wide` behind it. */
   function burns(f, big, long, wide, fades) {
@@ -90,6 +96,7 @@ export function createBulwarkView(sim, group, { herd, coat, strips, lies, under,
   }
 
   return {
+    trodden,
     /** A pod that has opened, one still in it: it lies there on its stern as the jaws fall. `at`, `spun`: how that stands. */
     waits(at, yaw) {
       own.compose(v.copy(at).setY(high(at.x, at.z) + 6.5), q.setFromEuler(e.set(PI / 2, yaw, 0)), s3.setScalar(IN_POD));

@@ -1,7 +1,12 @@
-// The Bloom's shield walker's own sound (sim/bulwark.js): its lids lift, and six flares go up from under them, one after another, each a note higher, of the acid green family: a wet snap and a rising hiss.
+// The Bloom's shield walker's own sound (sim/bulwark.js): its lids lift, and six flares go up from under them, one after another, each a note higher, of the acid green family: a wet snap and a rising hiss. And its walls as it walks (treadear.js).
 import { RACKS_OF } from '../sim/bulwark.js';
 
 export const BULWARK_SOUNDS = Object.freeze({
+  /** One of its walls comes down: a great dull weight set on earth, and the grit it presses out. */
+  wallTreads: { bus: 'ships', takes: 0, dur: 0.8, play(k, t, out) {
+    k.tone('thump', 74, 30, t, 0.5, 0.5, out);
+    k.burst(t, 0.22, 0.3, 'lowpass', 260, 70, out, { q: 0.8 });
+    k.burst(t + 0.03, 0.4, 0.05, 'bandpass', 520, 240, out, { q: 1.2, a: 0.03 }); } },
   bulwarkFlares: { bus: 'ships', takes: 0, dur: 1.5, play(k, t, out) {
     k.tone('thump', 128, 58, t, 0.2, 0.3, out);
     k.burst(t, 0.1, 0.13, 'bandpass', 640, 300, out, { q: 3 });

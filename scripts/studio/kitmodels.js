@@ -261,7 +261,7 @@ const ALL = [
       HOMES.forEach(({ x, z }, i) => { put(`lid ${i}`, lidAt(i, lids)); parts[`wall ${i}`].position.set(x, 0.3 - BULWARK_OVER, z); });
       RACKS.forEach((m, i) => put(`flare ${i}`, m));
     },
-    allow: [...HOMES.map((_, i) => ({ kind: 'loose', part: `wall ${i}`, why: 'its walls stand on the ground beside it and carry it by the light between them, touching nothing: so they lift and pass' })), { kind: 'loose', part: 'body', why: 'its cups and its cells hang in the light of its trench' }] },
+    allow: [0, 1].flatMap((i) => ['loose', 'carried'].map((kind) => ({ kind, part: `wall ${i}`, why: 'its walls stand on the ground beside it and carry it by the light between them, touching nothing: so they lift and pass' }))) },
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   ...Object.entries(DROPSHIPS).map(([side, { draw }]) => ({ name: `lander ${side}`, draw, unit: UNIT, palette: DROPSHIP_PAINTS[side], travel: { turretPitch: [-0.2, 1.2] }, poses: { Flying: { act: 0 }, 'Its engines up, its legs out': { act: 0.5 }, Landed: { act: 1 } } })),
   { name: 'warp gate', draw: (k) => drawGateRing(k), palette: { ...GATE_PAINTS, finish: 'worn', glare: 0.3 } },

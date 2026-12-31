@@ -5,7 +5,7 @@ import { BoxGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vecto
 import { BULWARK as DRAWN, BULWARK_NOSE, BULWARK_OVER, DARTS, HOMES, RACKS } from '../src/gen/shipkit/bulwark.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { armyShapes, createBloomArmyView } from '../src/render/bloomarmy.js';
-import { standing, walkOn } from '../src/render/bulwarkwalk.js';
+import { sinks, standing, walkOn } from '../src/render/bulwarkwalk.js';
 import { BULWARK } from '../src/sim/bulwark.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
@@ -64,6 +64,17 @@ for (const v of [4.5, 6]) for (const [what, high, turns] of [['straight', flat, 
     assert.ok(steps >= 10 && most < 11.5, `${steps} steps, a wall ${most} from the middle`);
   });
 }
+
+test('it goes heavily: no wall is flung forward, and the body is at its lowest just after two of them strike', () => {
+  let fastest = 0, up = [0, 0, 0, 0], shortest = 9, struck = 9, deepest = 0, strikes = 0;
+  walks(flat, () => [4.5, 0], 10, (s, was, t) => {
+    if (t < 2) return;
+    s.walls.forEach((w, i) => { fastest = Math.max(fastest, Math.hypot(w.x - was[i].x, w.z - was[i].z) * 60); if (w.air) up[i]++; else { if (up[i] && t > 3.5) shortest = Math.min(shortest, up[i] / 60); up[i] = 0; } });
+    if (s.walls.some((w) => w.landed)) { if (strikes++) assert.ok(deepest < 0.25, `lowest ${deepest} s after they strike`); struck = t; }
+    if (sinks(s.step) > 0.99) deepest = t - struck;
+  });
+  assert.ok(strikes > 4 && fastest < 25 && shortest > 0.5, `${strikes} strikes, ${fastest} a second at most, ${shortest} s in the air`);
+});
 
 test('stopped it sets its walls down evenly and then is still; it takes its walk up from there at once', () => {
   for (const stop of [2, 2.2, 2.4, 2.6, 2.8]) {

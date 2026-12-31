@@ -37,7 +37,7 @@ const slab = (s, a, w, r, h, { fall, ridge, skew, t = 1.5, foot = 2.0, back = 2.
 const LEAF = Object.freeze({ 1: 8.8, [-1]: 10.6 }), HEM = (v, tone) => (v < 0.22 ? PLUM : tone);
 const gate = (k, o = {}) => (s) => s.within(new Matrix4().makeTranslation(0, 0, GATE), () => {
   slab(s, k * 0.35, 0.27, 11.9, LEAF[k], { skew: k, fall: 1.7, ridge: 1.1, back: 2.3, t: 1.7, paint: (u, v) => HEM(v, BONE), ...o });
-  slab(s, k * 0.74, 0.23, 10.6, LEAF[k] - 2.6, { skew: k, fall: 2.2, ridge: 0.9, paint: (u, v) => HEM(v, HORN), ...o });
+  slab(s, k * 0.62, 0.2, 10.6, LEAF[k] - 2.6, { skew: k, fall: 2.2, ridge: 0.9, paint: (u, v) => HEM(v, HORN), ...o });
 });
 /** What burns in the cleft, and the light the slabs stand before. */
 const cleft = (s, { nu = 10, nv = 3, egg = { nu: 9, nv: 7 } } = {}) => s.within(new Matrix4().makeTranslation(0, 0, GATE), () => {
@@ -45,19 +45,20 @@ const cleft = (s, { nu = 10, nv = 3, egg = { nu: 9, nv: 7 } } = {}) => s.within(
   s.core([0, 4.6, -9.6], [0.9, 3.0, 0.9], { ...egg, flow: 1 });
 });
 
-/** Its walls: [which side, where along it, how high, how far out, half as long as it is, its tone]; the hind pair stands inside the fore pair, so that they pass. */
-const WALL = [[1, 2.9, 8.8, 7.6, 3.3, BONE], [-1, 2.9, 10.0, 7.6, 3.4, HORN], [1, 10.0, 9.2, 5.9, 3.1, HORN], [-1, 10.0, 8.2, 5.9, 3.1, BONE]];
+/** Its walls: [which side, where along it, how high, how far out, half as long as it is, its tone]; the hind pair stands inside the fore pair, so that they pass, and the fore pair at its longest step ends behind the gate. */
+const WALL = [[1, 4.0, 8.8, 7.5, 3.1, BONE], [-1, 4.0, 10.0, 7.5, 3.2, HORN], [1, 9.0, 9.2, 5.8, 3.0, HORN], [-1, 9.0, 8.2, 5.8, 3.0, BONE]];
 const wall = ([k, , h, , half, tone]) => (s) => backed(s, (u, v, deep = 0) => {
   const e = 2 * u - 1, [r, y] = along([[0, 0], [0.25, 1.8], [0.1, 0.6 * h], [-1.2, h]], v);
   return [k * (r - deep + 0.8 * (1 - abs(e))), y + 0.22 * e * e * (1 - v) - (v > 0.5 ? 1.3 * (1 - u) * (2 * v - 1) : 0), half * e * mix(1, 0.9, v) + 0.7 * v * v];
 }, { t: 1.4, nu: 2, nv: 4, bevel: 0.07, out: [k, 0.3, 0], paint: (u, v) => (v < 0.24 ? PLUM : tone) });
 /** Where the middle of each wall's foot is as it stands evenly: beside it and along it, from its middle; and which side it is on. */
-export const HOMES = Object.freeze(WALL.map(([k, z, , x]) => Object.freeze({ k, x: k * x * SCALE, z: z * SCALE - 1.6 })));
+export const HOMES = Object.freeze(WALL.map(([k, z, , x]) => Object.freeze({ k, x: k * x * SCALE, z: z * SCALE })));
 
 /** What they stand by: a dark keel lit across in three bands under its lids, a line of light low down its sides; its fire, bare behind and below; its shell. */
 const trunk = (s) => {
   s.plate((u, v) => [mix(-3.8, 3.8, u) * mix(1, 0.85, v), HIGH(v) - 1.3 + 0.3 * cos((u - 0.5) * PI), mix(-3.2, 9.6, v)], { t: 1.2, nu: 5, nv: 12, out: [0, 1, 0], paint: (u, v) => ([0.2, 0.48, 0.75].some((x) => abs(v - x) < 0.06) ? LIGHT : DARK), rim: DARK });
   for (const k of [1, -1]) s.plate((u, v) => { const [x, y] = along([[2.3, 4.7], [4.9, 4.6], [5.7, 2.8], [4.2, 1.5]], u); return [k * x * 0.86 * mix(1, 0.85, v), y, mix(-2.4, 11.0, v)]; }, { t: 0.4, nu: 4, nv: 6, out: [k, 0.4, 0], paint: (u) => (u < 0.62 ? DARK : LIGHT), rim: DARK });
+  for (const k of [1, -1]) s.plate((u, v) => { const at = mix(-0.02, 1.04, v); return [k * mix(3.6, 4.75, u) * (1 - 0.06 * at), HIGH(at) - 0.42 + 0.14 * u, DEEP(at) + 0.2]; }, { t: 0.6, nu: 1, nv: 2, out: [0, 1, 0], paint: DARK }); // (what its lids are hinged on)
   s.core([0, 2.7, 9.2], [2.2, 1.1, 1.4], { nu: 12, nv: 7, flow: 1 });
   s.plate((u, v) => { const x = 2 * u - 1; return [x * 4.6 * mix(1, 0.8, v), 1.3 + 0.8 * x * x + 0.5 * v, mix(-2.6, 9.6, v)]; }, { t: 0.8, nu: 5, nv: 6, out: [0, -1, 0], paint: (u) => (abs(u - 0.5) > 0.36 ? BONE : abs(u - 0.5) < 0.15 ? LIGHT : PLUM) });
   s.plate((u, v) => { const x = 2 * u - 1; return [x * mix(4.6, 3.9, v), mix(6.7, 5.9, v) - 1.2 * x * x, mix(-3.7, -0.5, v)]; }, { t: 0.7, nu: 4, nv: 2, out: [0, 1, 0], paint: (u, v) => (v > 0.7 ? PLUM : BONE) }); // (joins the gate to the back)
@@ -86,8 +87,8 @@ export const BULWARK = Object.freeze({
 });
 
 const _a = new Matrix4(), _b = new Matrix4(), about = (into, [x, y, z], turn) => into.makeTranslation(x, y, z).multiply(turn).multiply(_a.makeTranslation(-x, -y, -z));
-const LEAVES = Object.freeze({ 1: world([1.6, 0, -5.4]), [-1]: world([-1.6, 0, -5.4]) }), HINGES = LIDS.map(([k, , a]) => world([k * WIDE, HIGH(a) - 0.2, 0])), OPENS = 1.35, SHUTS = 0.62;
+const LEAVES = Object.freeze({ 1: world([1.6, 0, -5.4]), [-1]: world([-1.6, 0, -5.4]) }), HINGES = LIDS.map(([k, , a, b]) => world([k * WIDE * (1 - 0.05 * (a + b)), HIGH((a + b) / 2) - 0.5, 0])), OPENS = 1.35, SHUTS = 0.62;
 /** Where a moving part of it stands in its own frame: the leaf of the gate on side `k`, `folded` (0 to 1) on it as in its pod; wall `i` drawn up against it there; and lid `i`, all of them `up` so far: they lift one after the other. */
 export const gateAt = (k, folded, into = new Matrix4()) => about(into, LEAVES[k], _b.makeRotationY(-k * SHUTS * folded));
-export const foldAt = (i, into = new Matrix4()) => into.makeTranslation(HOMES[i].x - HOMES[i].k * 0.9, -(LOW + 1.5) * SCALE + 0.8, HOMES[i].z + 0.4);
+export const foldAt = (i, into = new Matrix4()) => into.makeTranslation(HOMES[i].x - HOMES[i].k * 0.9, -(LOW + 1.5) * SCALE + 0.8, HOMES[i].z - 1.6);
 export const lidAt = (i, up, into = new Matrix4()) => about(into, HINGES[i], _b.makeRotationZ(-LIDS[i][0] * OPENS * max(0, Math.min(1, 1.6 * up - 0.2 * i))));
