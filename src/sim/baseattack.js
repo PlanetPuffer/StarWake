@@ -82,7 +82,7 @@ const POD_WAVES = Object.freeze({ raid: [3, 3], assault: [4, 4, 4], siege: [4, 4
  * The Bloom sees your satellite, whose warning has your ships up sooner: over a base with one, one of the first pods stays behind where the Crescent comes, and a second the likelier the higher its level (`SECOND_LAST`, by level). They come last of all, as a wave of their own;
  * the rest of its waves, and how many it sends in all, are the same.
  */
-export const SECOND_LAST = Object.freeze([0, 1 / 6, 1 / 3, 1 / 2]);
+export const SECOND_LAST = Object.freeze([0, 1 / 9, 2 / 9, 1 / 3]);
 /** How many it holds back in the attack fought from `seed`, over a satellite at `level` (0: none): one draw an attack, above, below and for the Radar station. */
 export const lastOfAll = (seed, level) => (level > 0 ? 1 + Number(createRng(seed).fork('held back').chance(SECOND_LAST[level - 1])) : 0);
 function podWaves(size, held) {

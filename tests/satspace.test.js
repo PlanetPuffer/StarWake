@@ -436,13 +436,13 @@ test('its figures: what a shot takes is a third of the hull and shield of II, II
   assert.equal(onDuty(withSat(4)).length, onDuty(BASES.full).length);
 });
 
-test('over a base with a satellite the Bloom holds one of its first pods back, and a second the likelier the higher its level: never at I, in half of its attacks at IV', () => {
+test('over a base with a satellite the Bloom holds one of its first pods back, and a second the likelier the higher its level: never at I, in a third of its attacks at IV', () => {
   const N = 6000, of = (level) => Array.from({ length: N }, (_, seed) => lastOfAll(seed, level)), by = [0, 1, 2, 3, 4].map(of);
   assert.ok(by[0].every((n) => n === 0) && by[1].every((n) => n === 1) && by.slice(2).flat().every((n) => n === 1 || n === 2));
   for (const level of [1, 2, 3, 4]) {
     const share = by[level].filter((n) => n === 2).length / N;
-    assert.equal(SECOND_LAST[level - 1], (level - 1) / 6);
-    assert.ok(Math.abs(share - (level - 1) / 6) < 0.02, `level ${level}: ${share}`);
+    assert.equal(SECOND_LAST[level - 1], (level - 1) / 9);
+    assert.ok(Math.abs(share - (level - 1) / 9) < 0.02, `level ${level}: ${share}`);
     assert.ok(by[level].every((n, seed) => n >= by[level - 1][seed]), `level ${level}: no attack holds fewer back than over the level below`);
   }
   assert.deepEqual(of(4), by[4], 'the same attack, the same draw');
@@ -460,7 +460,7 @@ test('those held back come last of all, a wave of their own after its great ship
     if (!f.fight.over) assert.equal(at.length, 4, `level ${level}: none is lost`);
     return first.length;
   };
-  assert.deepEqual([[0, 1], [1, 1], [4, 1], [4, 2]].map(([level, seed]) => comes(level, seed)), [4, 3, 3, 2]);
+  assert.deepEqual([[0, 1], [1, 1], [4, 1], [4, 3]].map(([level, seed]) => comes(level, seed)), [4, 3, 3, 2]);
 });
 
 test('fought above and below at once it is the same, the Radar tells of as many sides as pods sent ahead, and a navy\'s attack goes by no satellite', () => {
