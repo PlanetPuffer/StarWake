@@ -74,6 +74,15 @@ test('an instant shot hits as it fires, once', () => {
   assert.equal(lines.length, 0);
 });
 
+test('it tells of whoever it strikes and harms, and of nobody its harm is refused by', () => {
+  for (const harms of [true, false]) {
+    const { you, io } = range(), lines = [], told = [];
+    addLine(lines, { ship, spec, muzzle, lead: aimAt(you), hit: (w) => told.push(w) });
+    run(lines, { ...io, hurt: () => harms }, 1.6);
+    assert.deepEqual(told, harms ? [you] : []);
+  }
+});
+
 test('a wingman on it is hurt as you are, once', () => {
   const { you, mates, hits, io } = range(), lines = [];
   const mate = { id: 2, alive: true, at: new Vector3(0, 0, -300) };

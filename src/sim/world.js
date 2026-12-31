@@ -7449,7 +7449,11 @@ export function createSim({
     player, wing: () => sim.wing, may: (w) => (w === player ? w.alive : mayStrike(w)), at: (w) => w.flight.position, radius: (w) => shotRadius(w) * HIT_SCALE,
     stop: (from, to, out) => lineStops(from, to, out, heldDebris),
     others: (ship, each) => { if ((ship.mount?.host ?? ship).rogue) forRogue(each); }, // the rogues' cruiser's meet every navy's and the Bloom's too
-    hurt: (w, damage, at, way, ship) => hurt(w, damage * damageScale(ship), at, way, null, null, ship.id),
+    hurt: (w, damage, at, way, ship) => {
+      const was = layersOf(w);
+      hurt(w, damage * damageScale(ship), at, way, null, null, ship.id);
+      return layersOf(w) < was;
+    },
   };
   /** Every ship but yours that the rogues' cruiser's fire meets, to `each`. */
   function forRogue(each) {

@@ -136,7 +136,7 @@ function missesPoint(from, target, half, act, parted = 0, gone = WHOLE.gone) {
 }
 /**
  * Whether gun `i` can fire at `target` (in her own drawing's lengths) and its shot go clear of every part of her: her point, whole or
- * parted, and the other guns. `state`: { act, parted (0 to 1), gone (the names of the parts shot off) }. One that says no is not to be fired.
+ * parted, and the other guns, laid as it is or straight ahead. `state`: { act, parted (0 to 1), gone (the names of the parts shot off) }. One that says no is not to be fired.
  */
 export function clear(i, target, state = WHOLE) {
   const { act = 1, gone = WHOLE.gone } = state, { kind, size } = GUNS[i], { body } = MUZZLE[kind], half = boreOf(i), aim = aimOf(i, target, act, _aim);
@@ -147,7 +147,8 @@ export function clear(i, target, state = WHOLE) {
     for (let j = 0; j < GUNS.length; j++) {
       if (j === i || gone.includes(GUNS[j].name)) continue;
       const [c, d, r] = MUZZLE[GUNS[j].kind].body;
-      if (!past(_a, target, half, onGun(j, c, act, aim, _c), onGun(j, d, act, aim, _d), r * GUNS[j].size)) return false;
+      const thick = r * GUNS[j].size;
+      if (!past(_a, target, half, onGun(j, c, act, aim, _c), onGun(j, d, act, aim, _d), thick) || !past(_a, target, half, onGun(j, c, act, AHEAD, _c), onGun(j, d, act, AHEAD, _d), thick)) return false;
     }
   }
   return true;

@@ -57,24 +57,24 @@ Two states. You can tell them apart from far off.
 
 ## 4. What it fires
 
-Each keeps its old owner's colour and shape. Each has its own warning and its own way out. No shot is wider than its muzzle. Lines and lanes lie still before anything comes down them.
+Each keeps its old owner's colour and shape. Each has its own warning and its own way out. No shot is wider than its muzzle. Lines and lanes are laid before anything comes down them: from then on a line stays on the one point it was laid on, wherever you go, and turns about that point as the ship slides. That is what "laid" means of a line below.
 
 | | From | Warning | What comes | The way out | Harm before the sector's scale |
 |---|---|---|---|---|---|
-| 1 | Compact: the burning light, two lamps | a thin blue line from each side of the neck follows you 1.6 s, then lies still 0.65 s | both burn for 0.55 s; the lines cross where you will be if you fly straight on | go any way once they lie still | 6 a lamp |
-| 2 | Compact: a lamp on your missiles | a thin line to the missile, 0.4 s | burns that one | send two: it burns one every 3 s, and a lamp on a missile is not on you | none |
-| 3 | Hegemony: the great shot | an amber lane from the muzzle follows 1.9 s, lies still 0.9 s | one shell the length of the lane | leave the lane | 45 |
+| 1 | Compact: the burning light, two lamps | a thin blue line from each side of the neck follows you 1.6 s, then stays laid 0.65 s | both burn for 0.55 s; the lines cross where you will be if you fly straight on | go any way once they are laid | 6 a lamp |
+| 2 | Compact: a lamp on your missiles | a thin line to the missile, 0.4 s | burns that one | send two: it burns one every 3 s, both lamps together, and a lamp on a missile is not on you | none |
+| 3 | Hegemony: the great shot | an amber lane from the muzzle follows 1.9 s, stays laid 0.9 s | one shell the length of the lane | leave the lane | 45 |
 | 4 | Hegemony: the volley | four lanes laid at once, still from the first, 1.5 s | a shell down each, 0.17 s apart | fly between them: you are never in one as they light | 22 a shell |
 | 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 30 each |
 | 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | a small turn out of the row's plane | 8 a thorn |
 | 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | keep moving across it | 2 a blob |
 | 8 | Bloom: the charge | two peaks light as the skin shuts, 1.45 s | two beams meet 360 ahead of it; it comes behind them | break aside once; it hardly turns | 12 each 0.7 s in the beams |
 | 9 | All three navies at once | the warnings of 1, 4 and 6, begun within half a second | the lines hold the middle, the lanes shut one side, the thorns come flat | up or down, or the side with no lanes | as above |
-| 10 | Its own: the nose's lightning | the point parts into its prongs and sparks run between them, 0.6 s; a thin crackling thread feels its way to you, 1.4 s, then lies still 0.7 s | the lightning runs down the thread | off the thread once it lies still | 14 as it connects, then a shock of 2 every half second for 3 s |
+| 10 | Its own: the nose's lightning | the point parts into its prongs and sparks run between them, 0.6 s; a thin crackling thread feels its way to you, 1.4 s, then stays laid 0.7 s | the lightning runs down the thread | off the thread once it is laid | 14 as it connects, then a shock of 2 every half second for 3 s |
 
 - **The charge is no ram.** It comes straight at you till 360 off, then bears off. What its beams meet at reaches you if you stay. Its hull must go by at least 60 wide of you, and does no more harm than any hull you fly into.
 - **The volley's four lanes come from two guns,** two lanes each, their shells by turns. A gun looks down one lane at a time: it swings from its first to its second between its own two shots, 0.34 s, and each lane is laid from where the muzzle will stand as it fires down it. Each lane is asked for by itself (`clear`), and one that is not clear is not laid. In the clip the barrels stay on you: PR 4 does it properly.
-- **2 never makes missiles useless.** One lamp, one missile, one every 3 s, and only one fired at it. Shoot both lamps off and it is over.
+- **2 never makes missiles useless.** One missile every 3 s, whichever lamp takes it, and only one fired at it. Shoot both lamps off and it is over.
 - **The lightning** is the Storm Fort's: its colours (pale blue, white at the heart), its sound. The shock is plainly seen on your ship, small sparks over its hull, and heard, for as long as it bites. A second hit starts the three seconds again; two never add up. It is no wider than the gap between the prongs. The point is a part of its own: shot to pieces, the lightning is over.
 - **Three stages, by the hull it has left.** *(Owner)* Each goes over to the next at the end of the attack it is in.
 
@@ -99,7 +99,9 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | H | all three navies (1, 4, 6): number 9 | the lines hold the middle, the lanes shut one side, the row lies flat | up or down, or the side with no lanes |
 
 - **None twice running,** and the next one by seed from those it still can. What a sector has not brought yet, or a lost gun took away, leaves those that remain. With fewer than two left it pairs any two attacks it still has whose ways out do not shut each other, under the same rules; with no such pair it uses what it has one at a time, every 2.5 s; with none it only flies, and its hull is all it has.
-- **The warnings of a combined one end together** or up to 0.4 s apart, never sooner than they would alone. In C the thread has lain still before it launches; the point shuts at once and leaves the thread lying where it was, from where the point stood, and the lightning runs down that as the beams light. Parted, the prongs would stand in the beams' way (`peakClear`).
+- **The warnings of a combined one end together** or up to 0.4 s apart, never sooner than they would alone. In C the thread has been laid before it launches; the point shuts at once and leaves the thread lying where it was, from where the point stood, and the lightning runs down that as the beams light. Parted, the prongs would stand in the beams' way (`peakClear`).
+- **What it begins it ends.** A gun whose mark goes where it cannot fire, past its swing or behind another part of the ship, stays as it last lay on the ship, and follows again when it can. Only the gun shot off, its mark dead or the fins shutting ends an attack as it follows; the lightning is broken off by distance too. A line that is laid ends if the ship turns so far that its own hull is in the way. Either half of two that is over leaves the other to go on. The thorns are thrown with a shorter lead where the full one is not clear.
+- **It begins nothing it cannot end:** none with less left of the glide than it takes. With two due and no two that can be begun it does one alone, but never in the last stage. A squadmate it has drawn and has nothing to begin at is let go for whoever it can reach.
 - **By sector.** Its first comes at sector 7 with 1, 2, 4, 6, 7, 8 and 10, so with A, B, C, E and F. The great shot and the rockets join from sector 9 (D and G), the three at once (H) from 11.
 - **Never more than two at once** but in H, and never two whose ways out shut each other. A run is a rest too: it fires nothing shut but the charge, and it charges one run in three. In the last stage every charge is C, the one time anything else comes as it runs: a thread it laid while still open.
 - **A gun off takes its attacks with it.** One lamp off: one line. Both Hegemony guns off: no 3, 4 or 5. Both Bloom guns off: no 6 or 7. The peaks are parts of their own: one off, one beam and no meeting point. H needs one gun of each navy; A, C and F need the point.
@@ -121,8 +123,8 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | Missiles | two at a time; or while its lamps are on you |
 | Flak and bursts | both rockets; three guns at once when you are close |
 | Mines | dropped as it shuts: it runs in a straight line |
-| A slow ship | stay in the middle and let it circle; its shots are aimed at where you will be if you fly straight on, and lie still before they burn |
-| A weak hand | it rests between attacks, 5 s at first and never under 2.5 s; every line lies still before it burns; one move answers every combined one |
+| A slow ship | stay in the middle and let it circle; its shots are aimed at where you will be if you fly straight on, and are laid before they burn |
+| A weak hand | it rests between attacks, 5 s at first and never under 2.5 s from the end of one at you to the next at you, whatever it did to a squadmate between; every line is laid before it burns; one move answers every combined one |
 
 ## 6. Who it fights
 

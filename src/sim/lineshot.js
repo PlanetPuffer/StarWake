@@ -15,7 +15,7 @@ const OVER = 1e-9; // a phase's clock this near nothing is run out
  * `muzzle(out)` is where it leaves from. Its way: `lead(t, out)`, where its mark will be in `t` seconds, followed until
  * the hold; or `dir`, a unit vector it keeps. `pins`: once it holds, it goes on through where it was laid from its muzzle as
  * that flies on, not from where that was (a ship that keeps pace with you leaves the other behind). `ok()`: false once it
- * can fire no longer, and it is over. `hit(who)`: told of whoever it strikes.
+ * can fire no longer, and it is over. `hit(who)`: told of whoever it strikes and harms.
  */
 export function addLine(lines, { ship, spec, muzzle, lead = null, dir = null, pins = false, ok = null, hit = null }) {
   if (lines.length >= MAX_LINES) return null;
@@ -41,7 +41,7 @@ function aim(shot, dt) {
 /**
  * Every shot in `lines` through `dt`; one run out, or whose ship is gone, is taken out. `io`: `stop(from, to, out)` (truthy,
  * with where into `out`, if something stops a line), `player`, `wing()`, `may(ship)` (may it, of those two, be hurt), `others(ship, each)` (whom else that ship's lines meet; none without it), `at(ship)`,
- * `radius(ship)` and `hurt(ship, damage, point, from direction, source)`.
+ * `radius(ship)` and `hurt(ship, damage, point, from direction, source)`, true if that did it any harm.
  */
 export function stepLines(lines, dt, io) {
   let n = 0;
@@ -84,6 +84,6 @@ function strike(shot, who, io) {
   const t = segmentSphereHit(shot.from, shot.to, io.at(who), io.radius(who) + shot.spec.width);
   if (t === null) return;
   shot.struck.add(who.id);
-  io.hurt(who, shot.spec.damage, _hit.copy(shot.from).lerp(shot.to, t).clone(), shot.dir.clone().negate(), shot.ship);
-  shot.hit?.(who);
+  const landed = io.hurt(who, shot.spec.damage, _hit.copy(shot.from).lerp(shot.to, t).clone(), shot.dir.clone().negate(), shot.ship);
+  if (landed) shot.hit?.(who);
 }
