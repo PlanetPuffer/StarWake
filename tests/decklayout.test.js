@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { findChrome } from '../scripts/shot-lib.mjs';
 
 const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
@@ -29,13 +29,11 @@ const LINE = 'HAWSER Keep your heading, Wayfarer, and count your missiles: the n
 
 const meets = (a, b) => a.x < b.x + b.w - 0.5 && a.x + a.w > b.x + 0.5 && a.y < b.y + b.h - 0.5 && a.y + a.h > b.y + 0.5;
 
-test('the fullest deck is inside the window and clear of the left column and its own line, at seven sizes', { skip: !chrome && 'no Chrome here' }, async () => {
+test('the fullest deck is inside the window and clear of the left column and its own line, at seven sizes', { skip: !chrome && 'no Chrome here' }, async (t) => {
   const { outputFiles: [{ text }] } = await build({
     stdin: { contents: ENTRY, resolveDir: fileURLToPath(new URL('..', import.meta.url)) }, bundle: true, format: 'iife', globalName: 'Game', write: false,
   });
-  const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
-  try {
-    const page = await browser.newPage();
+  await onPage(t.name, async (page) => {
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     for (const [width, height] of SIZES) for (const wing of [true, false]) {
       await page.setViewportSize({ width, height });
@@ -128,7 +126,5 @@ test('the fullest deck is inside the window and clear of the left column and its
       assert.ok(got.deck.left >= got.log.right && got.deck.right <= width - 464, `between the comms and the panel: ${at}`);
       for (const v of got.vitals) assert.ok(v.right <= got.deck.right + 0.5 && v.right > v.left, `a bar or its number inside the deck: ${at}`);
     }
-  } finally {
-    await browser.close();
-  }
+  });
 });

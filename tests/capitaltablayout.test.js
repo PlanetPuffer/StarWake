@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { findChrome } from '../scripts/shot-lib.mjs';
 import { SHIP_PARTS } from '../src/sim/capitalparts.js';
 import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
@@ -18,14 +18,12 @@ try { chrome = findChrome(); } catch { /* none here: the test says so */ }
 
 const meets = (a, b) => a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 && a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
 
-test('the Capital tab: every name and button has its own place, is whole and takes a click, and the ship has room', { skip: !chrome && 'no Chrome here' }, async () => {
+test('the Capital tab: every name and button has its own place, is whole and takes a click, and the ship has room', { skip: !chrome && 'no Chrome here' }, async (t) => {
   const { outputFiles: [{ text }] } = await build({
     stdin: { contents: "export { createDock } from './src/ui/dock.js'; export { mergeLoadouts, startingProgress } from './src/sim/progress.js'; export { TUNING_DEFAULTS } from './src/sim/tuning.js';", resolveDir: fileURLToPath(new URL('..', import.meta.url)) },
     bundle: true, format: 'iife', globalName: 'Dock', write: false,
   });
-  const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
-  try {
-    const page = await browser.newPage();
+  await onPage(t.name, async (page) => {
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     const wide = 'Verdana, "DejaVu Sans"'; // for a computer without the game's own
     for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [844, 390], [844, 390, wide], [820, 1180], [600, 960], [390, 844], [390, 844, wide], [360, 640], [360, 640, wide]]) for (const [side, improved] of [['compact'], ['hegemony'], ['compact', true], ['hegemony', true], ['bloom'], ['bloom', true], [null]]) {
@@ -84,7 +82,5 @@ test('the Capital tab: every name and button has its own place, is whole and tak
       assert.equal(names.length, each, at);
       for (const n of names) assert.equal(meets(n, room), width > 820, `${n.name}: ${at}`);
     }
-  } finally {
-    await browser.close();
-  }
+  });
 });

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { chromeArgs, findChrome } from '../scripts/shot-lib.mjs';
 
 let chrome = null;
@@ -130,11 +130,10 @@ window.drawn = {
 };
 `;
 
-test('a warship\'s shader compiles, draws it in two calls, and draws its fittings as they stand and its wounds only where they are', { skip: !chrome && 'no Chrome here' }, async () => {
+test('a warship\'s shader compiles, draws it in two calls, and draws its fittings as they stand and its wounds only where they are', { skip: !chrome && 'no Chrome here' }, async (t) => {
   const { outputFiles: [{ text }] } = await build({ stdin: { contents: PAGE, resolveDir: fileURLToPath(new URL('..', import.meta.url)) }, bundle: true, format: 'iife', write: false, logLevel: 'error' });
-  const browser = await chromium.launch({ executablePath: chrome, args: chromeArgs() });
-  try {
-    const page = await browser.newPage(), errors = [];
+  await onPage(t.name, async (page) => {
+    const errors = [];
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text().slice(0, 600)); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setContent('<!DOCTYPE html><html><body></body></html>');
@@ -173,5 +172,5 @@ test('a warship\'s shader compiles, draws it in two calls, and draws its fitting
     assert.ok(pit < 0.35 * small.sound && rib > 2 * pit, `a wound is a hole with the ship's frame across it: ${told}`);
     assert.ok(small.soot[1] < 0.85 * small.soot[0] && small.soot[1] > 0.4 * small.soot[0], `soot round it: ${told}`);
     assert.ok(small.reach > 36 && small.reach < 50, `and past that nothing: ${told}`);
-  } finally { await browser.close(); }
+  }, { switches: chromeArgs() });
 });

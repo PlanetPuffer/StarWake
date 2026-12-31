@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { findChrome } from '../scripts/shot-lib.mjs';
 
 const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
@@ -113,9 +113,7 @@ test('the top and the left of the HUD are inside the window and clear of one ano
   const { outputFiles: [{ text }] } = await build({
     stdin: { contents: ENTRY, resolveDir: fileURLToPath(new URL('..', import.meta.url)) }, bundle: true, format: 'iife', globalName: 'Game', write: false, plugins: [noNode],
   });
-  const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
-  try {
-    const page = await browser.newPage();
+  await onPage(t.name, async (page) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
@@ -125,41 +123,38 @@ test('the top and the left of the HUD are inside the window and clear of one ano
       await page.setContent(template);
       await page.addScriptTag({ content: text });
       await page.evaluate(stage);
-      for (const top of ['battle', 'duel', 'boss', 'none']) await t.test(`${width}x${height}, ${top}`, async () => {
+      for (const top of ['battle', 'duel', 'boss', 'none']) {
+        // (the page is asked outside the subtest, so a stalled browser is not taken for the subtest's own failure)
         await page.evaluate((k) => { globalThis.say(k); return globalThis.frame(); }, top);
         if (lying) await page.evaluate(() => { globalThis.fit(); return globalThis.frame(); });
         const { panels, spilt, small, tracks } = await page.evaluate(measure);
-        assert.ok(panels.length >= (top === 'none' ? 9 : 10), `all there: ${panels.map((p) => p.name)}`);
-        for (const p of panels) assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= width + 0.5 && p.y + p.h <= height + 0.5, `${p.name} is inside the window: ${JSON.stringify(p)}`);
-        panels.forEach((a, i) => { for (const b of panels.slice(i + 1)) assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${JSON.stringify([a, b])}`); });
-        assert.deepEqual(spilt, [], `no word spills its box: ${JSON.stringify(spilt)}`);
-        assert.ok(tracks.length === 0 || Math.abs(tracks[0] - tracks[1]) < 0.5, `the two bars are level: ${tracks}`);
         const lines = await page.evaluate(() => document.querySelectorAll('.log .news, .log .voice').length);
-        assert.ok(lying ? lines >= 1 : lines === 3, `the comms keep their lines: ${lines}`); // lying down, how many is the fonts' width
-        for (const [name, px] of small) assert.ok(px >= 8.99, `${name} is ${px} px`);
-      });
+        await t.test(`${width}x${height}, ${top}`, () => {
+          assert.ok(panels.length >= (top === 'none' ? 9 : 10), `all there: ${panels.map((p) => p.name)}`);
+          for (const p of panels) assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= width + 0.5 && p.y + p.h <= height + 0.5, `${p.name} is inside the window: ${JSON.stringify(p)}`);
+          panels.forEach((a, i) => { for (const b of panels.slice(i + 1)) assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${JSON.stringify([a, b])}`); });
+          assert.deepEqual(spilt, [], `no word spills its box: ${JSON.stringify(spilt)}`);
+          assert.ok(tracks.length === 0 || Math.abs(tracks[0] - tracks[1]) < 0.5, `the two bars are level: ${tracks}`);
+          assert.ok(lying ? lines >= 1 : lines === 3, `the comms keep their lines: ${lines}`); // lying down, how many is the fonts' width
+          for (const [name, px] of small) assert.ok(px >= 8.99, `${name} is ${px} px`);
+        });
+      }
     }
-    await t.test('the score gives its corner to the sound button wherever that shows', async () => {
-      const both = await page.evaluate(() => ['playing', 'paused', 'tuning', 'aboard', 'jump', 'route', 'title', 'summary'].filter((mode) => {
-        document.body.dataset.mode = mode;
-        return document.querySelector('.points').getClientRects().length > 0 && document.querySelector('#btn-sound').getClientRects().length > 0;
-      }));
-      await page.evaluate(() => { document.body.dataset.mode = 'playing'; });
-      assert.deepEqual(both, []);
+    const both = await page.evaluate(() => ['playing', 'paused', 'tuning', 'aboard', 'jump', 'route', 'title', 'summary'].filter((mode) => {
+      document.body.dataset.mode = mode;
+      return document.querySelector('.points').getClientRects().length > 0 && document.querySelector('#btn-sound').getClientRects().length > 0;
+    }));
+    await page.evaluate(() => { document.body.dataset.mode = 'playing'; });
+    await t.test('the score gives its corner to the sound button wherever that shows', () => assert.deepEqual(both, []));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const moving = await page.evaluate(() => {
+      globalThis.say('battle');
+      document.querySelector('.battle-side').classList.add('hit');
+      document.querySelector('.battle-broadside').classList.add('changed');
+      document.querySelector('.ion-static').classList.add('on');
+      return document.getAnimations().filter((a) => a instanceof CSSAnimation && a.effect.target.closest('#hud')).map((a) => `${a.animationName} ${a.effect.target.className.baseVal ?? a.effect.target.className}`);
     });
-    await t.test('with reduced motion nothing in it moves by itself', async () => {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      const moving = await page.evaluate(() => {
-        globalThis.say('battle');
-        document.querySelector('.battle-side').classList.add('hit');
-        document.querySelector('.battle-broadside').classList.add('changed');
-        document.querySelector('.ion-static').classList.add('on');
-        return document.getAnimations().filter((a) => a instanceof CSSAnimation && a.effect.target.closest('#hud')).map((a) => `${a.animationName} ${a.effect.target.className.baseVal ?? a.effect.target.className}`);
-      });
-      assert.deepEqual(moving, []);
-    });
+    await t.test('with reduced motion nothing in it moves by itself', () => assert.deepEqual(moving, []));
     assert.deepEqual(errors, []);
-  } finally {
-    await browser.close();
-  }
+  });
 });

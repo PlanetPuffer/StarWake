@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { findChrome } from '../scripts/shot-lib.mjs';
 
 const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
@@ -22,10 +22,8 @@ const CARDS = [
 
 const meets = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
-test('goal line, steps and cards are clear of one another at 1280x720, 1512x982 and 2560x1440', { skip: !chrome && 'no Chrome here' }, async () => {
-  const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
-  try {
-    const page = await browser.newPage();
+test('goal line, steps and cards are clear of one another at 1280x720, 1512x982 and 2560x1440', { skip: !chrome && 'no Chrome here' }, async (t) => {
+  await onPage(t.name, async (page) => {
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     for (const [width, height] of [[1280, 720], [1512, 982], [2560, 1440]]) {
       await page.setViewportSize({ width, height });
@@ -51,19 +49,15 @@ test('goal line, steps and cards are clear of one another at 1280x720, 1512x982 
         }
       }
     }
-  } finally {
-    await browser.close();
-  }
+  });
 });
 
 /** The longest a fleet battle says up top: its bars with their guns, and its goal line and steps under them. */
 const BATTLE_GOAL = 'FORE WORKS · SILENCE THE BATTERIES · 0 OF 2';
 const BATTLE_CARD = { over: 'LANCE CARRIER', head: 'LANCE CHARGING' };
 
-test('a fleet battle\'s hull bars, goal line, steps and card are clear of one another', { skip: !chrome && 'no Chrome here' }, async () => {
-  const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
-  try {
-    const page = await browser.newPage();
+test('a fleet battle\'s hull bars, goal line, steps and card are clear of one another', { skip: !chrome && 'no Chrome here' }, async (t) => {
+  await onPage(t.name, async (page) => {
     await page.route('**/*', (route) => route.abort());
     for (const [width, height] of [[1280, 720], [1512, 982], [2560, 1440]]) {
       await page.setViewportSize({ width, height });
@@ -91,7 +85,5 @@ test('a fleet battle\'s hull bars, goal line, steps and card are clear of one an
       const names = Object.keys(boxes);
       for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) assert.ok(!meets(boxes[a], boxes[b]), `${a} clear of ${b}: ${at}`);
     }
-  } finally {
-    await browser.close();
-  }
+  });
 });

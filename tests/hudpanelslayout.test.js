@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { findChrome } from '../scripts/shot-lib.mjs';
 
 const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
@@ -118,9 +118,7 @@ test('looking every way round a fleet battle, no arrow and no word over the scen
   const { outputFiles: [{ text }] } = await build({
     stdin: { contents: ENTRY, resolveDir: fileURLToPath(new URL('..', import.meta.url)) }, bundle: true, format: 'iife', globalName: 'Game', write: false, plugins: [noNode],
   });
-  const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
-  try {
-    const page = await browser.newPage();
+  await onPage(t.name, async (page) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
@@ -136,12 +134,12 @@ test('looking every way round a fleet battle, no arrow and no word over the scen
       const mud = await page.evaluate(muddles);
       assert.ok(mud.lines > 20 && mud.hint === 1, `${at}: enough to go by: ${JSON.stringify(mud).slice(0, 300)}`);
       assert.deepEqual(mud.out, [], `${at}: your target's words are clear of one another and of the warnings`);
-      await t.test(`${at}: the warnings are a row of panels under the sight, clear of it, of the ship's deck and of one another`, async () => {
-        const warns = await page.evaluate(() => {
-          for (const [q, words] of [['.lock-warn', 'LOCK'], ['.missile-warn', 'MISSILE ×12 11.4s'], ['.broadside-warn', 'BROADSIDE']]) document.querySelector(q).textContent = words;
-          document.querySelectorAll('.hold-warn').forEach((e, i) => { e.textContent = i ? 'LEECH · BOOST TO SHAKE IT OFF' : 'TRACTOR LOCK · BOOST TO BREAK FREE'; });
-          return { deck: document.querySelector('.deck').getBoundingClientRect().top, boxes: [...document.querySelectorAll('.warn')].filter((e) => e.textContent).map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { words: e.textContent, left, right, top, bottom }; }) };
-        });
+      const warns = await page.evaluate(() => {
+        for (const [q, words] of [['.lock-warn', 'LOCK'], ['.missile-warn', 'MISSILE ×12 11.4s'], ['.broadside-warn', 'BROADSIDE']]) document.querySelector(q).textContent = words;
+        document.querySelectorAll('.hold-warn').forEach((e, i) => { e.textContent = i ? 'LEECH · BOOST TO SHAKE IT OFF' : 'TRACTOR LOCK · BOOST TO BREAK FREE'; });
+        return { deck: document.querySelector('.deck').getBoundingClientRect().top, boxes: [...document.querySelectorAll('.warn')].filter((e) => e.textContent).map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { words: e.textContent, left, right, top, bottom }; }) };
+      });
+      await t.test(`${at}: the warnings are a row of panels under the sight, clear of it, of the ship's deck and of one another`, () => {
         const [lock, missile, broadside, hold, held] = warns.boxes;
         assert.equal(warns.boxes.length, 5);
         assert.ok(lock.top === missile.top && missile.top === broadside.top, 'one row');
@@ -162,7 +160,5 @@ test('looking every way round a fleet battle, no arrow and no word over the scen
     });
     assert.equal(reads, 0, 'forty frames looking about, and nothing measured');
     assert.deepEqual(errors, []);
-  } finally {
-    await browser.close();
-  }
+  });
 });

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { chromeArgs, findChrome } from '../scripts/shot-lib.mjs';
 
 let chrome = null;
@@ -60,11 +60,10 @@ window.drawn = {
 };
 `;
 
-test('faint layers add up in the frame, and its small buffers lose no glow', { skip: !chrome && 'no Chrome here' }, async () => {
+test('faint layers add up in the frame, and its small buffers lose no glow', { skip: !chrome && 'no Chrome here' }, async (t) => {
   const { outputFiles: [{ text }] } = await build({ stdin: { contents: PAGE, resolveDir: fileURLToPath(new URL('..', import.meta.url)) }, bundle: true, format: 'iife', write: false, logLevel: 'error' });
-  const browser = await chromium.launch({ executablePath: chrome, args: chromeArgs({ gpu: process.env.REAL_GPU === '1' }) });
-  try {
-    const page = await browser.newPage(), errors = [];
+  await onPage(t.name, async (page) => {
+    const errors = [];
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text().slice(0, 600)); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setContent('<!DOCTYPE html><html><body></body></html>');
@@ -79,7 +78,5 @@ test('faint layers add up in the frame, and its small buffers lose no glow', { s
     assert.ok(drawn.lit > 0.5, `the lamps' glow covers ${drawn.lit} of the view`);
     assert.ok(drawn.apart <= 3 && Math.abs(drawn.off) < 0.25, `the glow is up to ${drawn.apart} of 255 off, ${drawn.off} on average`);
     assert.equal(drawn.dark, 0, 'the brightest light there can be is black somewhere');
-  } finally {
-    await browser.close();
-  }
+  }, { switches: chromeArgs({ gpu: process.env.REAL_GPU === '1' }) });
 });

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { onPage } from '../scripts/chrome.mjs';
 import { findChrome } from '../scripts/shot-lib.mjs';
 
 const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
@@ -15,14 +15,12 @@ try { chrome = findChrome(); } catch { /* none here: the test says so */ }
 
 const meets = (a, b) => a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 && a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
 
-test('the build map on a visit: its credits, its buttons and Take off are whole, apart and take a click', { skip: !chrome && 'no Chrome here' }, async () => {
+test('the build map on a visit: its credits, its buttons and Take off are whole, apart and take a click', { skip: !chrome && 'no Chrome here' }, async (t) => {
   const { outputFiles: [{ text }] } = await build({
     stdin: { contents: "export { createBaseVisit } from './src/ui/basevisit.js'; export { startingProgress } from './src/sim/progress.js';", resolveDir: fileURLToPath(new URL('..', import.meta.url)) },
     bundle: true, format: 'iife', globalName: 'Visit', write: false,
   });
-  const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
-  try {
-    const page = await browser.newPage();
+  await onPage(t.name, async (page) => {
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     const wide = 'Verdana, "DejaVu Sans"'; // for a computer without the game's own
     for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [1280, 720, wide]]) {
@@ -48,5 +46,5 @@ test('the build map on a visit: its credits, its buttons and Take off are whole,
       parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${at}`)));
       assert.deepEqual(cut, [], `cut off: ${at}`);
     }
-  } finally { await browser.close(); }
+  });
 });
