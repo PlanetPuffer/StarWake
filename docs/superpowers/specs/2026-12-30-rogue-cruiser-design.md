@@ -1,6 +1,6 @@
 # The rogues' cruiser: the sheath
 
-**Status:** a design, built in part. Its look was picked by the owner on 30 December 2026 (H, `docs/mockups/rogue-cruiser/seen.jpg`): "Yes exactly as pictured". Its model is built (section 14) its flying is in the game (`src/sim/roguecruiserflight.js`; the clip is `npm run film -- rogue-cruiser <out> --sound --mb 12`), and so are its first weapons (section 16); all of it behind a debug key. *(Owner)* marks the owner's words; *(Proposal)* is ours and open. Numbers of harm and hull are first guesses, to be measured.
+**Status:** a design, built in part. Its look was picked by the owner on 30 December 2026 (H, `docs/mockups/rogue-cruiser/seen.jpg`): "Yes exactly as pictured". Its model is built (section 14), its flying is in the game (`src/sim/roguecruiserflight.js`; the clip is `npm run film -- rogue-cruiser <out> --sound --mb 12`), and so are its first weapons (section 16); all of it behind a debug key. Not built: the Hegemony's stolen guns, the charge, the last stage's combinations, how it comes, its strength, and leaving and coming back by section 8 (section 12). *(Owner)* marks the owner's words; *(Proposal)* is ours and open. Numbers of harm and hull are first guesses, to be measured.
 
 **In short.** The rogues have one big ship. Open, it glides round you like a satellite, prow on you, pushed by jets from its three fins, and fires what it stole from three navies. Shut, it is a red blade as fast as you. It joins fights that are not its own, runs when it is hurt, and comes back later with the scars you gave it.
 
@@ -52,7 +52,7 @@ Two states. You can tell them apart from far off.
 - **The slugs are gone.** *(Ruling)* The fins threw glowing slugs in sheet 4. A fin that both pushes and shoots says two things with one light. The jets hurt nobody.
 - **The charge's line is fixed as it launches**, from where you are then and how you are going. It turns off it only to give way: to you as it reaches you, or to a great body.
 - **How near a charge passes,** its hull from you, at the least, over 100 seeds: 74 if you stay still, 82 if you fly straight, 79 if you weave, 56 if you come at it, 7 if you circle. Its beams pass one who flies straight at it by about 80: to be looked at when the charge gets its harm. On the boost you can still fly into it: an ordinary knock, as with any great ship.
-- **It leaves** at 15% of its hull: it shuts, flies off at 122, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
+- **It leaves** below 15% of the hull it has at that meeting (section 8): it shuts, flies off at 122, and is gone once it is 2,600 from everyone and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
 - **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
 
 ## 4. What it fires
@@ -143,7 +143,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
   - **With the raid.** It comes in shut, at a run, from where they jump in, and opens near the fight.
   - **On the edge.** It is there from the start of the sector: shut, dark, engines cold, far out, behind what there is to be behind. It wakes when both sides are worn, then goes for the weakest big ship of either side. You can find it early. Within 500 of it, or with a hit on it, it wakes, and its first run is slower by a third.
 - It is loaded with the sector, so nothing is seen to appear. A dark one is drawn whole at any distance.
-- **How often:** about one run in three that gets to sector 12. At most once a run.
+- **How often:** about one run in three that gets to sector 12. At most once a run, but for its coming back after it has got away (section 8).
 - Its coming is a line in the comms. Nothing of it is in the middle of the screen.
 
 ## 8. Running away, and coming back
@@ -160,6 +160,10 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 |---|---|---|---|---|
 | Hull | 100% | 70% | 100% | 150% |
 
+- **It comes back whole.** *(Ruling)* What you shot off has been bolted on again, rough and unlike the rest, because its last stage needs all its guns. Its scars stay.
+- **When:** *(Ruling)* with a raid that would have one anyway, in the same run or a later one, never sooner than two sectors on.
+- **It holds no grudge.** *(Ruling)* It does not go for you first.
+- **The 15% it runs below** is of the hull it has at that meeting. *(Ruling)*
 - **When it comes back:**
   - plates are bolted on against the weapon that hurt it most: a quarter less from that one;
   - cages stand round its engines;
@@ -209,9 +213,8 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 
 1. **The great rockets out of a stolen gun?** Our pick: yes, small. The other way is to leave them out; they fit it least.
 2. **From sector 7?** Our pick: yes. Reavers begin at 8, the navies' cruisers at 4.
-3. **Coming back:** are the fins, guns and engines you shot off still off? Our pick: yes, plated over, as the model can show. And when does it come back? Our pick: the next time a raid would have it, in that run or a later one.
 
-Settled by "Yes exactly as pictured", 30 December 2026: all its attacks, and the jets' colour (hot orange, a blue-white heart). Settled on 31 December: it is kept between runs (section 8).
+Settled by "Yes exactly as pictured", 30 December 2026: all its attacks, and the jets' colour (hot orange, a blue-white heart). Settled on 31 December: it is kept between runs, and how it comes back (section 8).
 
 ## 14. Built: PR 1, the model
 
@@ -227,7 +230,7 @@ What differs from the picture the owner picked, and why:
 
 ## 15. Built: PR 2, its flying
 
-`src/sim/roguecruiserflight.js` flies it (section 3; the mockup's `flight.js`, taken over) and `src/sim/roguecruiser.js` is the ship: a host of parts, its hull stood anew as it opens, that takes your shots, loses fins and engines, keeps clear of great hulls and bodies, leaves when hurt and breaks up. It is drawn by `src/render/roguecruiser.js` and heard; Tab+Space brings it in. It has no guns, pay or arrival of its own.
+`src/sim/roguecruiserflight.js` flies it (section 3; the mockup's `flight.js`, taken over) and `src/sim/roguecruiser.js` is the ship: a host of parts, its hull stood anew as it opens, that takes your shots, loses fins and engines, keeps clear of great hulls and bodies, leaves when hurt and breaks up. It is drawn by `src/render/roguecruiser.js` and heard; Tab+Space brings it in. It came with no guns (section 16 gives it its first), and has no pay or arrival of its own.
 
 Rulings, beyond section 3:
 
