@@ -16,6 +16,7 @@ import { AIRFIELD_SOUNDS } from './airfield.js';
 import { ARRIVAL_SOUNDS } from './arrivals.js';
 import { BLOOM_ARMY_SOUNDS } from './bloomarmy.js';
 import { BLOOM_FLYER_SOUNDS } from './bloomflyers.js';
+import { BULWARK_SOUNDS } from './bulwark.js';
 import { COMMUNION_SOUNDS } from './communion.js';
 import { CRESCENT_SOUNDS } from './crescent.js';
 import { DEVILFISH_SOUNDS } from './devilfish.js';
@@ -301,6 +302,7 @@ export const SOUNDS = Object.freeze({
   ...ARRIVAL_SOUNDS,
   ...BLOOM_ARMY_SOUNDS,
   ...BLOOM_FLYER_SOUNDS,
+  ...BULWARK_SOUNDS,
   ...COMMUNION_SOUNDS,
   ...CRESCENT_SOUNDS,
   ...DEVILFISH_SOUNDS,

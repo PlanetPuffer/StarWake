@@ -8,6 +8,7 @@ import { shipHit } from '../src/sim/boss.js';
 import { DT } from './simkit.js';
 import { V, bolts, forMate, meet, on, said } from './bargelinekit.js';
 import { Quaternion } from 'three';
+import { UNIT } from '../src/gen/warships/bargelayout.js';
 
 const FAR = V(0, 900, 0);
 const still = (m) => { m.boss.ai.swing?.set(0, 0, 0); };
@@ -70,8 +71,8 @@ test('the block goes out and away from her, over nothing of hers, and whoever it
   const m = meet(FAR, { stage: 4 });
   assert.ok(on(m, 5, () => m.ai.block.mode === 'loose'));
   const out = (t) => blockPose(m.ai.block, t, V(), new Quaternion()).sub(m.ai.block.pos).applyQuaternion(m.ai.block.turn.clone().invert());
-  assert.ok(Math.abs(out(0).x) < 200 && side(m) * out(BREAKS.parts).x > 270, `${out(BREAKS.parts).x}`);
-  m.at = V(side(m) * 300, 0, 0);
+  assert.ok(Math.abs(out(0).x) < 28.6 * UNIT && side(m) * out(BREAKS.parts).x > 38.6 * UNIT, `${out(BREAKS.parts).x}`);
+  m.at = V(side(m) * 42.9 * UNIT, 0, 0);
   m.hurt = 0;
   on(m, BREAKS.parts);
   assert.ok(m.hurt > 0);

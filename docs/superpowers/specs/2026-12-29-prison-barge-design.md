@@ -17,7 +17,7 @@ a ram, stealing, tag, shuttles.
 
 ## 2. The ship
 
-Two armoured cell blocks side by side, a yard between, her stern joining them. About 1,030 units long, as on the film: longer than a
+Two armoured cell blocks side by side, a yard between, her stern joining them. 850 units long: shorter than any
 capital ship (880 to 900), heavy to turn. No shield; her hull can be hurt from anywhere from the start, so any weapon in any order wins.
 
 | Part | Where | Shot off |
@@ -114,7 +114,7 @@ PR 5), met by its route card from sector 5 (built, PR 5). In open space a debug 
 
 ## 10. Open with the owner
 
-- Her size: 1,030 long, as on the film, is longer than a capital ship.
+- Her size: settled by the owner on 31 December, 850 long. Capital ships are the biggest thing met, but for the final Gate.
 - The emitter stands higher than on the film, on a tower: at the film's height its level shots went through her own gantries.
 - Where she is met (section 8).
 
@@ -123,7 +123,8 @@ PR 5), met by its route card from sector 5 (built, PR 5). In open space a debug 
 **PR 1** (branch `barge`): sections 2 and 3, the holding beam and the scrap guns of section 4, sections 6 and 8 for those two. The drums turn after whoever they can
 see and hold their fire. Her stages come and quicken both attacks. She is in no pool and on no encounter page. Rulings and figures:
 
-- Her size stays as on the film, the emitter on its tower (the coordinating session's rulings).
+- The emitter stays on its tower (the coordinating session's ruling). Her size was the film's until branch `barge-size` below; the lengths and
+  distances in the notes of PR 1 to 5 are of that size, 7 to 6 of what they are now where they are hers.
 - **A frame** at 1728x1000, ratio 2: 6.4 ms on High and 2.3 on Low, held in her beam with scrap in the air 6.5 and 2.4, and 5.9 and 2.2 as the beam is drawn now (the Organ 5.9 and 1.6; 12 is the
   most). Her 148,904 triangles cost some 0.5 ms more than the Organ's 69,384, so she is drawn whole at any distance. Her hull is built in smaller steps on
   her way in; warned of as a wave does it, no frame is late as she comes, fires or holds you (`node tests/tools/bossframes.mjs barge`).
@@ -247,4 +248,16 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 
   So average hands lose to her 0.6 to 0.7 times as often as to a usual boss (1.3 was the most). **Good ones lose to her less often than to those, where as often was wanted**: all but the Ghost beat these scripted hands nearly always, so they tell little of how hard a boss is for a person. With the stock ship and good hands at sector 5 she won 9 of 12, the
   Dreadnought, the Maelstrom and the Swarm 12, the Storm Fort 11. A harder barge would cost the stock ship its 7 of 12 at sector 8. Not mended.
+
+### Her size, 850 (branch `barge-size`, 31 December)
+
+The owner: a capital ship is the biggest thing met but for the Gate, so she is 850 long, not 1,030. As drawn she had been 990; the 1,030 was the length of
+what a shot hits, which runs on over her engines' flames (now 887).
+
+- **One number sets it**: `LENGTH` in `src/gen/warships/bargelayout.js`, over how long the drawing is in its own units (141.4). A test measures the drawn hull and holds it under every capital ship.
+- **What goes with her size**, all from that number: her fittings, wounds, fires and flames, how far her wings reach and what her legs and turns keep clear of others (a leg ends 780 off, her prows 405 ahead of
+  her middle), the riot line's way round her (376, which leaves room for the line's own width), the storm's room (69 over her, 180 to 421 out, 515 long), her broken block's way, the rocket's stand off its rack.
+- **What belongs to the fight and stayed**: every reach, speed, harm, telegraph and count of her attacks; how fast she flies and turns; how far off she keeps, arrives and parks; how far off a riot line sees you. The numbers in the notes above are of the old size.
+- **How hard**, her hull as it was: `bossfights.mjs barge --sector 4,8 --waves --taken`, 12 seeds, the mean over the eleven full kits, before and after: 66 and 66 s at sector 4, 69 and 69 s at sector 8; harm taken a minute, over all twelve,
+  350 and 374, 423 and 388. `rogueboss.mjs`, fights won at both sectors by both hands: 32 and 23 of 160 (seeds 1 to 40), 67 and 64 of 400 (41 to 140), a lost one lasting 82 and 84 s. All of it within chance. She passes the wrecks by 106 at the least, where it was 21.
 

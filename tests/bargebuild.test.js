@@ -4,11 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createKit } from '../src/gen/shipkit/kit.js';
+import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { BARGE } from '../src/gen/warships/barge.js';
-import { CUTS, bargePlan, lostPlan } from '../src/gen/warships/bargelayout.js';
+import { CUTS, LENGTH, bargePlan, lostPlan } from '../src/gen/warships/bargelayout.js';
 import { MAX_WRECK_HULKS } from '../src/sim/wreck.js';
 import { createRig } from '../src/gen/warships/fittings.js';
-import { buildSlices, peek, pending, want } from '../src/render/kitbuild.js';
+import { buildSlices, get, peek, pending, want } from '../src/render/kitbuild.js';
 
 const MOST = 185000; // triangles: at this she takes 180 to 200 of the warning's 240 frames in Node, and stands ready some 3 s into it in the browser
 const STEP = 13500;  // …and what one step of her drawing puts down, at most
@@ -25,6 +26,16 @@ test('she is no more to shape than her warning has time for, and is drawn in sma
   const triangles = peek({ warship: BARGE }, true).geometry.attributes.position.count / 3;
   assert.ok(triangles <= MOST, `${triangles} triangles`);
   assert.ok(slices > triangles / 400 && slices < 800, `${slices} slices`);
+});
+
+test('she is as long as she is said to be, and shorter than every capital ship: they are the largest there are but for the Gate', () => {
+  const { position } = get({ warship: BARGE }, true).geometry.attributes;
+  let fore = Infinity, aft = -Infinity;
+  for (let v = 0; v < position.count; v++) { fore = Math.min(fore, position.getZ(v)); aft = Math.max(aft, position.getZ(v)); }
+  const drawn = (aft - fore) * BARGE.unit;
+  assert.ok(Math.abs(drawn - LENGTH) < 1, `drawn ${drawn.toFixed(1)} long`);
+  assert.equal(BARGE.length, LENGTH);
+  for (const { name, length } of Object.values(CAPITAL_PLANS)) assert.ok(drawn < length, `${drawn.toFixed(0)}, the ${name} ${length}`);
 });
 
 test('she is cut across in two places, and each of her nine pieces lies in its own third of her', () => {

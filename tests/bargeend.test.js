@@ -259,12 +259,12 @@ test('killed while her block still flies off, it comes apart behind its last bla
     boss.dmg.hull = 1;
     if (boss.dmg.staying) Object.assign(boss.dmg.staying, { marks: [], seal: 0 });
     for (let i = 0; i < 40 && boss.alive; i++) {
-      sim.projectiles.spawn({ pos: V(-side * 180, 250, 100).applyQuaternion(boss.flight.quaternion).add(boss.flight.position), vel: V(0, -900, 0).applyQuaternion(boss.flight.quaternion), damage: 1e5, owner: 'player', life: 1, radius: 2 });
+      sim.projectiles.spawn({ pos: V(-side * 25.7, 35.7, 14.3).multiplyScalar(UNIT).applyQuaternion(boss.flight.quaternion).add(boss.flight.position), vel: V(0, -900, 0).applyQuaternion(boss.flight.quaternion), damage: 1e5, owner: 'player', life: 1, radius: 2 });
       run(DT);
     }
     assert.ok(!boss.alive && sim.time - block.since < BREAKS.parts - BREAKS.runs, 'she is down before its first');
     run(FALLS + 0.3);
-    const its = booms.filter((e) => e.size === 26 && blockPose(block, e.t, V(), new THREE.Quaternion()).distanceTo(e.pos) < 60 * UNIT + 1);
+    const its = booms.filter((e) => e.size === 3.7 * UNIT && blockPose(block, e.t, V(), new THREE.Quaternion()).distanceTo(e.pos) < 60 * UNIT + 1);
     assert.equal(its.length, BREAKS.bursts, `side ${side}`);
   }
 });

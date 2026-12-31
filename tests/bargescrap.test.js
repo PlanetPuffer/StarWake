@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { createBargeStorm } from '../src/render/bargestorm.js';
+import { UNIT } from '../src/gen/warships/bargelayout.js';
 import { STORM } from '../src/sim/bargestorm.js';
 
 test('scrap is drawn over her wherever it hurts there, and none through the hull she still has', () => {
@@ -20,7 +21,7 @@ test('scrap is drawn over her wherever it hurts there, and none through the hull
       if (s.x < 1e-3) continue;
       const off = Math.hypot(p.x, p.y - STORM.over);
       if (off < STORM.inner + 30 && p.y > STORM.over + 150) over++;
-      if (p.x < 0 && p.x > -250 && Math.abs(p.y) < 60 && p.z > -270 && p.z < 320) through++; // the block on her left stands
+      if (p.x < 0 && p.x > -35.7 * UNIT && Math.abs(p.y) < 8.6 * UNIT && p.z > -38.6 * UNIT && p.z < 45.7 * UNIT) through++; // the block on her left stands
     }
   }
   view.dispose();

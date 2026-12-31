@@ -5,6 +5,7 @@ import { Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { BARGE } from '../gen/warships/barge.js';
 import { cellWall, tornChip, tornSheet } from '../gen/warships/bargesmall.js';
 import { createKit } from '../gen/shipkit/kit.js';
+import { UNIT } from '../gen/warships/bargelayout.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { BREAKS, blockPose } from '../sim/bargebreak.js';
 import { STORM, outerAt, trails } from '../sim/bargestorm.js';
@@ -12,9 +13,9 @@ import { createRng } from '../core/rng.js';
 import { shipMaterial } from './kitship.js';
 
 /** Sheets, lengths of cells, chips: what each is drawn as, how many, the smallest and largest, half across; how fast the largest and smallest of all tumble; none of them in the hull she still has (see `inHull`). */
-const KINDS = [[tornSheet, 230, 15, 36], [cellWall, 230, 15, 36], [tornChip, 500, 7, 16]], TUMBLES = [0.5, 2.6];
+const LARGEST = 5.1, KINDS = [[tornSheet, 230, 2.1, LARGEST], [cellWall, 230, 2.1, LARGEST], [tornChip, 500, 1, 2.3]].map(([draw, many, ...sizes]) => [draw, many, ...sizes.map((v) => v * UNIT)]), TUMBLES = [0.5, 2.6];
 /** Whether `x, y, z` of her frame is in her hull, the block of side `lost` gone from it: what would fly through it is not drawn. */
-const HULL = { block: 262, yard: 110, under: -75, over: 95, fore: -290, aft: 345 };
+const HULL = Object.fromEntries(Object.entries({ block: 37.4, yard: 15.7, under: -10.7, over: 13.6, fore: -41.4, aft: 49.3 }).map(([side, v]) => [side, v * UNIT]));
 const inHull = (x, y, z, lost) => y > HULL.under && y < HULL.over && z > HULL.fore && z < HULL.aft && Math.abs(x) < (Math.sign(x) === lost ? HULL.yard : HULL.block);
 /** It is thinned out within this of your ship, so that nothing fills your eyes; and, she gone, flies apart and is out so long after. */
 const CLEAR = [16, 60];
@@ -27,11 +28,11 @@ const smooth = (u) => { const t = Math.max(0, Math.min(1, u)); return t * t * (3
 function stations(rng) {
   const each = TAU / STORM.arms;
   return KINDS.flatMap(([, many, least, most], kind) => Array.from({ length: many }, (_, i) => {
-    const z = rng.range(-1, 1) * STORM.long * 0.97, r = STORM.inner + (outerAt(z) - STORM.inner) * Math.sqrt(rng.next()), size = least + (most - least) * rng.next() ** 1.7, large = Math.min(1, size / 36);
+    const z = rng.range(-1, 1) * STORM.long * 0.97, r = STORM.inner + (outerAt(z) - STORM.inner) * Math.sqrt(rng.next()), size = least + (most - least) * rng.next() ** 1.7, large = Math.min(1, size / (LARGEST * UNIT));
     const u = rng.next(), behind = (u < 0.4 ? u * 0.45 : 0.18 + (u - 0.4) * 1.367) * STORM.full * each; // thickest at an arm's front
     return {
       kind, i, z, r, size, angle: -trails(r, z) - (i % STORM.arms) * each - behind, axis: new Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).normalize(),
-      spin: (TUMBLES[1] - (TUMBLES[1] - TUMBLES[0]) * large) * (rng.next() < 0.5 ? -1 : 1), salt: rng.range(0, TAU), from: new Vector3(rng.range(-1, 1) * 80, rng.range(-1, 1) * 70, rng.range(-1, 1) * 410), late: rng.next(),
+      spin: (TUMBLES[1] - (TUMBLES[1] - TUMBLES[0]) * large) * (rng.next() < 0.5 ? -1 : 1), salt: rng.range(0, TAU), from: new Vector3(rng.range(-1, 1) * 11.4 * UNIT, rng.range(-1, 1) * 10 * UNIT, rng.range(-1, 1) * 58.6 * UNIT), late: rng.next(),
     };
   }));
 }

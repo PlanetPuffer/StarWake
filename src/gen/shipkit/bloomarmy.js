@@ -7,7 +7,7 @@
 // `far`, the whole soldier in a few faces, for where no more can be seen. y up, -z ahead, in the world's units, about the middle the
 // sim hits it by: a soldier's BELL_HANGS over the ground, a pod's its plan's foot.
 import { Matrix4 } from 'three';
-import { BONE, DARK, HORN, IVORY, LIGHT, PLUM, TAU, along, each, hash, mix, round, shellwork, turnAbout } from './shellparts.js';
+import { BONE, DARK, HORN, IVORY, LIGHT, PLUM, TAU, along, each, mix, round, shellwork, turnAbout } from './shellparts.js';
 
 const { PI, abs, hypot, max, min } = Math;
 /** Its light, acid green, and how wide a middling plate of either is, which its marks are measured by (shellcoat.js). */
@@ -72,15 +72,7 @@ const arcs = (s, { nu, nv, t }) => s.within(TIPPED, () => { for (const [a, half,
   leaf(s, a + 0.35, [[3.7, -0.5 * h], [4.75, 0.05 * h], [4.75, 0.9 * h], [4.0, 1.35 * h]], half, { t, nu, nv, keel: 0.3, paint: (u, v) => (v > 0.62 ? PLUM : tone) });
   if (nu > 3) leaf(s, a + 0.35, [[3.15, 0.0], [3.0, 0.7]], half * 0.8, { t: 0.2, nu: 5, nv: 1, out: [0, 0, 1], paint: LIGHT, rim: LIGHT });
 } });
-/** Loose pieces round it, thick and uneven, some of them low: they hang about where they are as it tips. */
-const CHIPS = 5, chip = (s, i) => {
-  const salt = i % 3, r = [0.55, 0.42, 0.65][salt], a = (i / CHIPS) * TAU + 1 + 0.5 * hash(i, CHIPS), at = round(a, 4.6 * (0.75 + 0.45 * hash(i, 5)), mix(-2.2, -0.9, hash(i, 9)));
-  s.within(turnAbout([0, 0, 0], [1, 0.4, 0.3], 2.4 * hash(i, 3) - 1.2, at).multiply(new Matrix4().makeRotationY(6 * hash(i, 4))), () => s.plate((u, v) => {
-    const x = 2 * u - 1, y = 2 * v - 1;
-    return [x * r * (1 + 0.3 * hash(salt, 1) * y), 0.34 * r * (1 - x * x) + 0.2 * r * (1 - y * y), y * r * (0.8 + 0.3 * hash(salt, 2)) + 0.2 * r * x];
-  }, { t: r * 0.55, nu: 2, nv: 2, out: [0, 1, 0], paint: salt === 1 ? PLUM : BONE }));
-};
-const low = inUnits(SCALE, LOW, ARMY_SHELL.soldier, (s) => { arcs(s, { nu: 6, nv: 3, t: 1.0 }); for (let i = 0; i < CHIPS; i++) chip(s, i); });
+const low = inUnits(SCALE, LOW, ARMY_SHELL.soldier, (s) => arcs(s, { nu: 6, nv: 3, t: 1.0 }));
 
 const HOOD = [[2.86, 4.95], [2.45, 6.3], [1.4, 7.55], [0.05, 8.2]];
 /** All of it in a few faces, its light and its shell where they are and as wide: what is seen of it past where one is drawn whole. */

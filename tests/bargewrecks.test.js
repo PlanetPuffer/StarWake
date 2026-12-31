@@ -11,6 +11,7 @@ import { bossPhase } from '../src/sim/boss.js';
 import { arriving } from '../src/sim/hyperspace.js';
 import { createRng } from '../src/core/rng.js';
 import { berthsOf } from '../src/sim/wreckcourse.js';
+import { UNIT } from '../src/gen/warships/bargelayout.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 /** Fly `seconds` of it by `pilot`, her hull going down steadily to a tenth over them; `watch(sim, boss, seconds since she came)` each step once she is there. */
@@ -310,7 +311,7 @@ test('she leans to bring her emitter round only where she has room to lie over: 
   const wants = (at) => {
     const sim = come(), { boss } = sim;
     set(boss, at(sim));
-    sim.player.flight.position.copy(boss.flight.position).add(_go.set(-250, 100, -300)); // (where her own hull is between her emitter and you)
+    sim.player.flight.position.copy(boss.flight.position).add(_go.set(-35.7, 14.3, -42.9).multiplyScalar(UNIT)); // (where her own hull is between her emitter and you)
     Object.assign(boss.ai, { look: 0, wants: 0 });
     Object.assign(boss.ai.grip, { wait: 1, who: sim.player }); // (its line about to light, for you)
     sim.step(DT, controls(sim, { brake: true }));
