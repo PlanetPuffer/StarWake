@@ -14,7 +14,7 @@ import { createRng } from '../core/rng.js';
 export const FLIGHT = Object.freeze({
   range: 430,            // how far off it glides…
   near: 235, far: 720,   // …nearer or farther than this and it runs instead,
-  sees: 1.8,             // …or where it and its target would be that near, as they go, in so long
+  sees: 2.3,             // …or where it and its target would be that near, as they go, in so long
   close: 350,            // from nearer than this it runs off to one side, and not on past it
   slide: [38, 66],       // how fast a slide is
   turn: 0.45, swing: 1.15, bend: 0.2, // how fast its nose turns: open; swinging round as it opens or shuts; on a run
@@ -271,7 +271,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   if (shut) {
     if (away < 900 && !(s.charging && away - Math.max(0, -target.vel.dot(_side.subVectors(target.pos, s.pos)) / away) * F.early > F.meets)) { // by the side of where they will be as they pass, never through them
       const meet = away / Math.max(60, _rel.subVectors(s.vel, s.went).length());
-      gives = giveWay(s, _own, _rel.copy(target.pos).addScaledVector(s.went, Math.min(meet, 4)).sub(s.pos), F.clear) && away < 600;
+      gives = giveWay(s, _own, _rel.copy(target.pos).addScaledVector(s.went, Math.min(meet, 4)).sub(s.pos), F.clear) && away < 400;
       if (away < TAIL.within && !gives && _own.angleTo(_rel.subVectors(target.pos, s.pos)) > TAIL.off) gives = giveWay(s, _own, _rel.negate(), away * Math.sin(Math.PI - TAIL.off)); // nor its long tail at them
       if (charges) { s.line.copy(_own); gives = true; }
     }

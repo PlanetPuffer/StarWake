@@ -115,6 +115,44 @@ test('it charges straight at you, and its hull goes by at 60 and more: it bears 
   }
 });
 
+test('a charge goes by you: its hull 60 off if you stay or fly straight, 35 if you weave or come at it, and it never touches one who circles', () => {
+  for (const [how, least] of [['still', 60], ['straight', 60], ['weaves', 35], ['at', 35], ['circles', 0]]) { // (on the boost you can still fly into it: a knock as with any great hull, tests/roguecruisersim.test.js)
+    let charges = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const target = pilot(how), s = createFlight({ seed, at: [0, 0, 430] }), hull = hullBy(s);
+      let near = Infinity, when = '', state = '', on = false;
+      fly(s, target, 100, (t) => {
+        if (s.state === 'glide' && s.since > 2 + (seed % 5)) charge(s);
+        if (s.state === 'run' && state !== 'run') { on = s.charging; charges += on; }
+        state = s.state;
+        if (!on || s.pos.distanceTo(target.pos) > 420) return;
+        const g = hull.gap(target.pos);
+        if (g < near) { near = g; when = `${s.state} at ${t.toFixed(1)}`; }
+      });
+      assert.ok(near > least, `${how}, seed ${seed}: ${near} off (${when})`);
+    }
+    assert.ok(charges > 80, `${how}: ${charges} charges`);
+  }
+});
+
+test('a charge\'s line is laid as it launches: you step aside, and it goes on down it, by where you were', () => {
+  for (const side of [-1, 1]) for (const seed of SEEDS) {
+    const target = { pos: V(), vel: V() }, s = createFlight({ seed, at: [0, 0, 430] }), line = V();
+    target.step = () => target.pos.addScaledVector(target.vel, DT);
+    let launched = false, near = Infinity;
+    charge(s);
+    fly(s, target, 12, () => {
+      if (s.state !== 'run' || !s.charging) return;
+      if (!launched) { launched = true; line.copy(s.line); assert.ok(line.angleTo(target.pos.clone().sub(s.pos)) < 0.05); target.vel.set(150 * side, 0, 0); }
+      const was = line.angleTo(target.pos.clone().sub(s.pos)), now = s.line.angleTo(target.pos.clone().sub(s.pos));
+      assert.ok(now > was - 1e-9 || now > Math.PI / 2, `seed ${seed}: bent ${was - now} towards you`);
+      near = Math.min(near, s.pos.distanceTo(target.pos));
+    });
+    assert.ok(launched && near > 200, `seed ${seed}: ${near}`);
+    assert.ok(s.line.angleTo(line) < 0.02, `seed ${seed}: its line moved by ${s.line.angleTo(line)}`);
+  }
+});
+
 test('a charge asked for as it runs waits for its next; one it breaks off to leave goes by you as well', () => {
   const target = { pos: V(), vel: V() }, late = createFlight({ seed: 3, at: [0, 0, 430] });
   let point = Infinity;
