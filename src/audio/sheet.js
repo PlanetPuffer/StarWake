@@ -204,6 +204,8 @@ export const SHEET = Object.freeze({
   broodStirs: 1,
   broodOut: 1.3,
   bulwarkFlares: 1,
+  bulwarkMissile: 0.75,
+  bulwarkHit: 0.65,
   wallTreads: 0.8,
   thornsLit: 1,
   thornsThrown: 1,
