@@ -665,3 +665,10 @@ It does the harm of the three soldiers whose place it takes, so nothing was tune
 
 **Why it leaves the base's guns alone.** As first built it shot at a gun whenever it saw one, and a weak pilot lost the base far too often: 29 assaults and 15 sieges won of 48 at sector 8, against 37 and 21 with the three soldiers. Its shots broke about one gun a fight, those nearest its pack's gap, from where few of them reach it (3.3 guns lost in an assault against 2.4), and the soldiers came through there: they did half as much harm again to the tower, though five fewer came. So what it did to the wall and the tower itself was not the cause, and neither its hull nor the harm of a shot was the cure: with 150 of hull weak pilots won 30 and 18, with 8 of harm a shot 33 and 19. Now it neither shoots at a gun nor stands anywhere for the sake of one, and 2.0 guns are lost.
 
+Won of 48 on the ground (seeds 1 to 48, `npm run basetable`), with the sky guard and, after the stroke, with the three soldiers:
+
+| pilot | assault, 8 | assault, 12 | siege, 8 | siege, 12 |
+|---|---|---|---|---|
+| weak | 36 / 37 | 45 / 44 | 23 / 21 | 44 / 47 |
+| average | 48 / 47 | 48 / 48 | 45 / 45 | 48 / 48 |
+
