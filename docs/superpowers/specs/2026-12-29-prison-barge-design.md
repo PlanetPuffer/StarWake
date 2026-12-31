@@ -249,3 +249,15 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
   So average hands lose to her 0.6 to 0.7 times as often as to a usual boss (1.3 was the most). **Good ones lose to her less often than to those, where as often was wanted**: all but the Ghost beat these scripted hands nearly always, so they tell little of how hard a boss is for a person. With the stock ship and good hands at sector 5 she won 9 of 12, the
   Dreadnought, the Maelstrom and the Swarm 12, the Storm Fort 11. A harder barge would cost the stock ship its 7 of 12 at sector 8. Not mended.
 
+### Her size, 850 (branch `barge-size`, 31 December)
+
+The owner: a capital ship is the biggest thing met but for the Gate, so she is 850 long, not 1,030. As drawn she had been 990; the 1,030 was the length of
+what a shot hits, which runs on over her engines' flames (now 887).
+
+- **One number sets it**: `LENGTH` in `src/gen/warships/bargelayout.js`, over how long the drawing is in its own units (141.4). A test measures the drawn hull and holds it under every capital ship.
+- **What goes with her size**, all from that number: her fittings, wounds, fires and flames, how far her wings reach and what her legs and turns keep clear of others (a leg ends 780 off, her prows 405 ahead of
+  her middle), the riot line's way round her (376, which leaves room for the line's own width), the storm's room (69 over her, 180 to 421 out, 515 long), her broken block's way, the rocket's stand off its rack.
+- **What belongs to the fight and stayed**: every reach, speed, harm, telegraph and count of her attacks; how fast she flies and turns; how far off she keeps, arrives and parks; how far off a riot line sees you. The numbers in the notes above are of the old size.
+- **How hard**, her hull as it was: `bossfights.mjs barge --sector 4,8 --waves --taken`, 12 seeds, the mean over the eleven full kits, before and after: 66 and 68 s at sector 4, 69 and 72 s at sector 8; harm taken a minute, over all twelve,
+  350 and 337, 423 and 413. `rogueboss.mjs`, 40 seeds, fights won of the 160 at both sectors by both hands: 32 and 28, a lost one lasting 82 s in both. All of it within chance.
+
