@@ -7,8 +7,8 @@ import { offWall } from '../gen/baseplan.js';
 import { openAt } from './basevehicles.js';
 import { hypot2 } from './hypot.js';
 
-/** So many of a pod's soldiers have to stay behind for one (baseattack.js podsFor: which attacks bring any); and no more of them are out at once. */
-export const BULWARK_COMES = Object.freeze({ for: 3, most: 2 });
+/** So many of a pod's soldiers have to stay behind for one, by the attack's size (baseattack.js podsFor); and no more of them are out at once. In a siege more do: five waves with three less beat a full base left alone too often. */
+export const BULWARK_COMES = Object.freeze({ for: Object.freeze({ assault: 3, siege: 4 }), most: 2 });
 /** Units a second; how high its middle hangs over the ground, how far ahead of that its gate's face is, and half as wide as it is; so far ahead of its pack's place it goes; s it takes out of its pod. */
 export const BULWARK = Object.freeze({ speed: 6, over: 5.46, nose: 4.76, half: 6.4, ahead: 19, climb: 2.4 });
 /** Its gate: so much of a shot goes through it, from no farther round than `wide` and no higher than `high` (radians) off straight ahead. */
@@ -29,8 +29,8 @@ export function offBody(p, yaw, x, z, out) {
   return Object.assign(out, { far, nx: ka * fx - kc * fz, nz: ka * fz + kc * fx });
 }
 
-/** Who comes out of a pod of `each`, in turn: `{ i, counts, bulwark? }`; `bears`: a bulwark first, for some of them. */
-export const outOf = (each, bears) => Array.from({ length: bears ? each - BULWARK_COMES.for + 1 : each }, (_, i) => (bears && i === 0 ? { i, counts: BULWARK_COMES.for, bulwark: {} } : { i, counts: 1 }));
+/** Who comes out of a pod of `each`, in turn: `{ i, counts, bulwark? }`; `bears`: a bulwark first, for so many of them. */
+export const outOf = (each, bears) => Array.from({ length: bears ? each - bears + 1 : each }, (_, i) => (bears && i === 0 ? { i, counts: bears, bulwark: {} } : { i, counts: 1 }));
 /** Which pod of wave `w`, of `n` in it, would bear one, on `draw`: one of them. */
 export const bearerOf = (draw, n = 1) => draw.int(0, n - 1);
 
@@ -207,8 +207,8 @@ export function createBulwarks({ sim, emit, press }, { ground, lane: along, whol
   }
 
   return {
-    /** What a bulwark has besides what any of its pack has (packs.js `climbs`), `far` along its lane. */
-    of: (far, i, from) => ({ bulwark: true, off: false, counts: BULWARK_COMES.for, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, short: 0, leans: null, lean: 0, wait: 0, lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
+    /** What a bulwark, come for `bears` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. */
+    of: (far, i, from, bears) => ({ bulwark: true, off: false, counts: bears, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, short: 0, leans: null, lean: 0, wait: 0, lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
     end: endOf,
     step(pack, b, dt) {
       if (b.climbs > 0) climbs(pack, b, dt); else march(pack, b, dt);

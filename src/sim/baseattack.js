@@ -8,6 +8,7 @@ import { seedFor } from '../gen/scene.js';
 import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, levelStands, onDuty, placeOf, postKey, postLeft, standingOf, thingAt } from './base.js';
 import { UP_MOST } from './baseships.js';
 import { battlePay } from './bosspay.js';
+import { BULWARK_COMES } from './bulwark.js';
 import { CAPITALS } from './capitalraid.js';
 
 /** An attack comes from this sector of a run on, for what was done from sector HURT_FROM on. */
@@ -83,11 +84,11 @@ const BULWARK_FROM = 7;
 const inOne = (s, size) => (s >= 8 ? 6 : size === 'assault' && s < 6 ? 3 : 4);
 /**
  * What the Bloom sends over sector `s` in an attack of `size` in place of dropships: shell pods, `each` soldiers in one, in `waves` as waves.js takes them, those of one let go one after another, unevenly by `rng`;
- * `ship`: which waves are the Crescent's to let go; `bulwarks`: one of each wave bears a bulwark; `falling`: where that comes, the first wave is on its way as you arrive, all of it at once. As strong together as a navy's attack of that size. `both`: fought on the ground and over it at once.
+ * `ship`: which waves are the Crescent's to let go; `bulwarks`: one of each wave bears a bulwark, in the place of so many soldiers; `falling`: where that comes, the first wave is on its way as you arrive, all of it at once. As strong together as a navy's attack of that size. `both`: fought on the ground and over it at once.
  */
 export function podsFor(s, size, rng, falling = false, both = false) {
   const stout = (both && PACK_STOUT.both[size]) || PACK_STOUT[size], waves = POD_WAVES[size];
-  return { each: inOne(s, size), bulwarks: size !== 'raid' && s >= BULWARK_FROM, ship: OFF_SHIP[size], stout: stoutAt(s, stout), waves: waves.map((n, w) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) * Number(!(falling && w === 0 && OFF_SHIP[size].length)) })); }) };
+  return { each: inOne(s, size), bulwarks: s >= BULWARK_FROM ? Math.min(BULWARK_COMES.for[size] ?? 0, inOne(s, size) - 1) : 0, ship: OFF_SHIP[size], stout: stoutAt(s, stout), waves: waves.map((n, w) => { let after = 0; return Array.from({ length: n }, (_, i) => ({ count: 1, after: (after += i ? rng.range(...POD_APART) : 0) * Number(!(falling && w === 0 && OFF_SHIP[size].length)) })); }) };
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
 export const DROPS_MOST = 5;

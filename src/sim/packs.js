@@ -127,7 +127,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
         return from < to;
       };
       const wide = clearOf(b, o, p);
-      if (!crosses(wide - 0.5)) continue;
+      if (!crosses(wide - 0.5)) { if (b.round === o) b.leg = 0; continue; }
       if (b.round === o && b.thinks > sim.time) { _q.x = b.corner.x; _q.z = b.corner.z; return _q; }
       const spot = (a, c) => ({ x: at.x + a * fx - c * fz, z: at.z + a * fz + c * fx });
       let best = null;
@@ -135,18 +135,22 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
         if ((best && !best.shut) || clear > clearAt(p)) continue;
         for (const side of [1, -1]) {
           const c = side * (BULWARK.half + clear), back = -STERN - clear, front = BULWARK.nose + clear, ends = qa > pa ? [back, front] : [front, back];
-          const past = side * pc > BULWARK.half + clear - 1.5, corners = ends.filter((x) => (qa > pa ? x > pa + 1.5 && x < Math.max(qa, front) + 1 : x < pa - 1.5 && x > Math.min(qa, back) - 1) || (!past && x === ends[0] && (qa > pa ? pa < x + 3 : pa > x - 3))).map((x) => spot(x, c));
+          const beyond = qa > pa ? (x) => pa < x - 1.5 : (x) => pa > x + 1.5, corners = [];
+          if (side * pc < BULWARK.half + clear - 1.5 || beyond(ends[0])) corners.push(spot(ends[0], c));
+          if (beyond(ends[1]) || corners.length > 0) corners.push(spot(ends[1], c));
+          const first = corners.length > 1 && ((b.round === o && b.side === side && b.leg === 1) || hypot2(corners[0].x - p.x, corners[0].z - p.z) < 4) ? 1 : 0; // (he is at the first of them, or has been)
+          corners.splice(0, first);
           if (corners.length === 0 || !corners.every((w) => free(pack, w.x, w.z))) continue;
           let far = 0, from = p;
           const shut = ![...corners, q].every((w) => { const open = openTo(pack, from, w); from = w; return open; }); // (a building in the way: only if there is no better)
           from = p;
           for (const w of [...corners, q]) { far += hypot2(w.x - from.x, w.z - from.z); from = w; }
           if (b.round === o && b.side === side) far -= 12; // (it does not change its mind for a little)
-          if (!best || (best.shut && !shut) || (best.shut === shut && far < best.far)) best = { far, shut, side, clear, to: corners[0] };
+          if (!best || (best.shut && !shut) || (best.shut === shut && far < best.far)) best = { far, shut, side, leg: first, clear, to: corners[0] };
         }
       }
       if (!best) continue;
-      Object.assign(b, { round: o, side: best.side, clear: best.clear, strayed: true, corner: best.to, thinks: sim.time + 0.3 });
+      Object.assign(b, { round: o, side: best.side, leg: best.leg, clear: best.clear, strayed: true, corner: best.to, thinks: sim.time + 0.3 });
       _q.x = best.to.x; _q.z = best.to.z;
       return _q;
     }
@@ -163,7 +167,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
       const clear = clearOf(b, o, p), { far, nx, nz } = offBody(bodyOf(o), o.yaw, p.x, p.z, _o);
       if (far >= clear) continue;
       b.strayed = true;
-      const into = Math.max(0, -(v.x * nx + v.z * nz)) * Math.min(1, (clear - far) / 2) + 4 * (clear - far);
+      const into = Math.max(0, -(v.x * nx + v.z * nz)) * Math.min(1, (clear - far) / 2) + 4 * (clear - far) + 12 * Math.max(0, CLEAR.last - far); // (the nearer the harder, whatever pushes it in)
       v.x += into * nx;
       v.z += into * nz;
     }
@@ -318,8 +322,8 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
     list,
     /** How many soldiers they are, a bulwark as those it came for. */
     strong: () => list.reduce((n, b) => n + b.counts, 0),
-    /** A pack of `n` begins at `spot`, the `k`th of them, on the way it stands beside; `bears`: with a bulwark among them. */
-    begin(k, w, spot, each, bears = false) {
+    /** A pack of `n` begins at `spot`, the `k`th of them, on the way it stands beside; `bears`: with a bulwark in the place of so many of them. */
+    begin(k, w, spot, each, bears = 0) {
       const n = outOf(each, bears).length, draw = own?.(k) ?? rng, lane = measured(laneOf(w, 'tank', k % 2)), { points, breach, went } = lane;
       let i = 0;
       points.forEach((p, j) => { if (j < breach && hypot2(p.x - spot.x, p.z - spot.z) < hypot2(points[i].x - spot.x, points[i].z - spot.z)) i = j; });
@@ -331,7 +335,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, press }, { ground
     /** The next soldier of `pack`, its `i`th, climbs out of the shell that stands at `from`; `last`: no more will. */
     climbs(pack, from, last = false, i = pack.bells.length) {
       const bulwark = pack.bears && i === 0, off = bulwark ? [0, BULWARK.ahead] : pack.places[i], yaw = rng.range(-Math.PI, Math.PI), ship = soldier(from.x, from.y, from.z, yaw, bulwark ? 'bulwark' : 'bell');
-      const b = { ship, counts: 1, pack, off, i0: i, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, round: null, side: 1, clear: 0, corner: null, thinks: 0, strayed: false, stood: 0, back: 0, steady: rng.chance(STEADY), ...(bulwark && bulwarks.of(pack.far + BULWARK.ahead, pack.start, from)) };
+      const b = { ship, counts: 1, pack, off, i0: i, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, round: null, side: 1, leg: 0, clear: 0, corner: null, thinks: 0, strayed: false, stood: 0, back: 0, steady: rng.chance(STEADY), ...(bulwark && bulwarks.of(pack.far + BULWARK.ahead, pack.start, from, pack.bears)) };
       ship.ai.hitBy = -1;
       ship.ai.shots = 0;
       pack.bells.push(b);

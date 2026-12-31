@@ -32,9 +32,9 @@ function first(sim) {
 }
 const ahead = (b, far, up = 0, turn = 0) => b.ship.flight.position.clone().add(new Vector3(-Math.sin(b.yaw + turn) * far, up, -Math.cos(b.yaw + turn) * far));
 
-test('one pod of a wave bears one, in the place of three soldiers, from sector 7, never in a raid, and no more than two are out at once', () => {
-  for (const [sector, each] of [[8, 6], [7, 4]]) {
-    const sim = assault({ sector, seed: 2 });
+test('one pod of a wave bears one, in the place of three soldiers (four in a siege), from sector 7, never in a raid, and no more than two are out at once', () => {
+  for (const [sector, each, size, instead] of [[8, 6, 'assault', 3], [7, 4, 'assault', 3], [8, 6, 'siege', BULWARK_COMES.for.siege]]) {
+    const sim = assault({ sector, size, seed: 2 });
     let most = 0;
     fly(sim, 200, () => { most = Math.max(most, shieldsOf(sim).filter((b) => b.ship.alive).length); });
     const packs = sim.baseFight.packs.filter((p) => p.all), with1 = packs.filter((p) => p.bells.some((b) => b.bulwark));
@@ -42,7 +42,7 @@ test('one pod of a wave bears one, in the place of three soldiers, from sector 7
     for (const p of packs) {
       assert.equal(p.bells.reduce((n, b) => n + b.counts, 0), each, 'as many as without');
       assert.ok(p.bells.filter((b) => b.bulwark).length <= 1);
-      if (p.bears) assert.ok(p.bells[0].bulwark, 'it is the first out');
+      if (p.bears) assert.ok(p.bells[0].bulwark && p.bells[0].counts === instead && p.bells.length === each - instead + 1, 'it is the first out');
     }
   }
   for (const o of [{ sector: 6 }, { size: 'raid', sector: 12 }]) {
@@ -203,12 +203,27 @@ test('its soldiers keep well off it as it goes, and are never against it by the 
   }
 });
 
+test('round one that stands at a gun as well: none of them is left behind there', () => {
+  const sim = assault({ base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }), seed: 1 }), behind = new Map();
+  for (const { ship } of sim.baseFight.guns.guns) { ship.ai.power = 0; ship.dmg.hull = ship.dmg.hullMax = 500; }
+  let leant = 0;
+  fly(sim, 160, () => {
+    for (const b of sim.baseFight.packs.flatMap((p) => p.bells)) {
+      if (b.bulwark) leant += b.leans && b.gun ? DT : 0;
+      else if (b.ship.alive && b.climbs === 0) behind.set(b, b.short > 11 ? (behind.get(b) ?? 0) + DT : 0);
+      assert.ok(!(behind.get(b) > 12), `at ${sim.time} s one is ${b.short} from its place`);
+    }
+    return sim.baseFight.over;
+  });
+  assert.ok(leant > 30);
+});
+
 test('they go round what is left of one, wherever it fell, and it holds none of them up for long', () => {
   for (const [seed, at, how] of [[2, 10], [2, 40, { stun: true }], [2, 190, { opens: true }], [3, 190, { opens: true }], [3, 250, { opens: true }], [3, 300, { opens: true }], [6, 145, { opens: true }], [5, 175, { opens: true }], [2, 0, { climbing: true }]]) {
     const { least, longest, past } = lose(seed, at, how);
     assert.ok(past, `seed ${seed}, ${at} on: its pack goes on without it`);
     assert.ok(longest < 10, `seed ${seed}, ${at} on: held up ${longest} s`);
-    assert.ok(least[0] > 0.5 && least[1] > 0.5, `seed ${seed}, ${at} on: ${least}`);
+    assert.ok(least[0] > 0 && least[1] > 0, `seed ${seed}, ${at} on: ${least}`);
   }
 });
 

@@ -27,8 +27,8 @@ export function podsAlone(both) {
   const { bulwarks, waves } = podsOf(both), { each } = both.pods, share = SQUAD / each, one = (v) => v.bulwark, leads = (d) => d.at === 'down' && d.bears && (!d.squad || d.squad.some(one));
   return {
     ...PODS_ALONE, lands: POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + POD_TIME.out * each,
-    /** Pod `d` has opened: whether a bulwark came out of it, as basepods.js has it. */
-    opened(d) { d.bears = bulwarks && d.i === bearerOf(bearerDraw(both, d.w), waves[d.w]?.length) && both.drops.filter(leads).length < BULWARK_COMES.most; },
+    /** Pod `d` has opened: whether a bulwark came out of it, and for how many of its soldiers, as basepods.js has it. */
+    opened(d) { d.bears = bulwarks && d.i === bearerOf(bearerDraw(both, d.w), waves[d.w]?.length) && both.drops.filter(leads).length < BULWARK_COMES.most ? bulwarks : 0; },
     /** All that came out of `d`, as the record has a squad. */
     squad: (d) => outOf(each, d.bears).map((v) => ({ ...v, hull: 1, at: null, stands: null, counts: v.counts * share })),
     /** `n` soldiers of `d`'s are shot, the last out first; a bulwark is as much work as those it came for, and what is left of it does as much less. */
@@ -37,7 +37,7 @@ export function podsAlone(both) {
       for (; n > 0 && squad.length > 0; n--) {
         const v = squad.at(-1);
         v.counts -= share;
-        if (v.counts < share / 2) squad.pop(); else v.hull = Math.min(v.hull, v.counts / share / BULWARK_COMES.for);
+        if (v.counts < share / 2) squad.pop(); else v.hull = Math.min(v.hull, v.counts / share / d.bears);
       }
       d.squad = squad;
     },
