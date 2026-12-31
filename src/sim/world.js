@@ -48,6 +48,7 @@ import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, planFieldSites, sp
 import { FIELD_ROLES, createAirfield, fieldHull } from './airfield.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
 import { plateShare } from './bulwark.js';
+import { SKYGUARD } from './skyguard.js';
 import { DIGGER } from './digger.js';
 import { FLYERS_FROM, FLYER_ROLES, GUNNER, SHUTTER, STRIKER, fillShutter, shutterTakes, thrownWay } from './bloomflyers.js';
 import { hasWalker, planBeat, planMarch, shapesFor } from '../gen/walkerpath.js';
@@ -6230,7 +6231,7 @@ export function createSim({
    */
   function destroy(ship, by, killer = null, blow = 1, last = null) {
     if (!ship.alive) return;
-    if (ship.guard) { // the old guard is driven off, never lost
+    if (ship.guard === true) { // the old guard is driven off, never lost (a sky guard's `guard` is what it does: skyguard.js)
       ship.dmg.hull = 1;
       ship.dmg.dead = false;
       sim.guardHelp?.drivenOff();
@@ -6953,7 +6954,7 @@ export function createSim({
     const typed = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), flesh: multiplier(kind, 'creature'), hull: multiplier(kind, ship.class) };
     const edge = by === 'player' ? sim.ship.shieldEdge : 1; // the Bloom's acid edge on a shield (see sides.js BLOOM_EDGE)
     const mult = edge === 1 ? typed : { ...typed, shield: typed.shield * edge };
-    const shelled = shut(ship) ? SHELL_TAKES : ship.role === 'shutter' ? shutterTakes(ship, amount, vel, fromDir, sim.time, weighty) : ship.role === 'bulwark' ? plateShare(ship, vel, fromDir, weighty) : 1;
+    const shelled = shut(ship) ? SHELL_TAKES : ship.role === 'shutter' ? shutterTakes(ship, amount, vel, fromDir, sim.time, weighty) : ship.role === 'bulwark' ? plateShare(ship, vel, fromDir, weighty) : ship.role === 'skyguard' && weighty ? SKYGUARD.heavy : 1;
     const first = ship.dmg.shield > 0 ? typed.shield : ship.dmg.flesh > 0 ? typed.flesh : typed.hull; // the layer the hit lands on first, read by its matchup (the edge is no matchup)
     const sealed = ship.dmg.shield <= 0 && ship.dmg.staying?.seal > 0; // a boss's hull that nothing gets through
     const effect = sealed ? 'sealed' : effectOf(first * shelled);
@@ -7029,7 +7030,7 @@ export function createSim({
     } else if (r.destroyed && ship === lastWatch?.foe) { // he does not die of it
       ship.dmg.hull = 1;
       lastWatch.beaten();
-    } else if (r.destroyed && ship.guard) destroy(ship, by); // driven off: nobody's kill
+    } else if (r.destroyed && ship.guard === true) destroy(ship, by); // driven off: nobody's kill
     else if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
     else if (r.destroyed) {
       const killer = ship === player || ship.wing ? pilotShips.get(source) ?? null : null; // a named pilot downing your side

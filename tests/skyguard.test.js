@@ -11,6 +11,8 @@ import { openAt } from '../src/sim/basevehicles.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { BOLT_RADIUS } from '../src/sim/world.js';
 import { SKYGUARD, SKYGUARD_COMES } from '../src/sim/skyguard.js';
+import { PRIMARY_IDS } from '../src/sim/arsenal.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 import { debugCommand } from '../src/input/debugkeys.js';
 const attack = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
 
@@ -266,7 +268,7 @@ function alone(sim, b, but = null) {
 /** One of each thing that comes at it, sent to its drum (`at`) or to the ground beside it. */
 const up = new Vector3(0, 1, 0);
 const SENT = {
-  bolt: (sim, ship, at) => sim.projectiles.spawn({ pos: at.clone().addScaledVector(up, 40), vel: new Vector3(0, -400, 0), damage: 5, damageKind: 'kinetic', owner: 'player', source: sim.player.id, life: 0.3, radius: BOLT_RADIUS }),
+  bolt: (sim, ship, at) => sim.projectiles.spawn({ pos: at.clone().addScaledVector(up, 40), vel: new Vector3(0, -400, 0), damage: 5, owner: 'player', source: sim.player.id, life: 0.3, radius: BOLT_RADIUS }),
   missile: (sim, ship, at) => sim.ordnance.spawn({ kind: 'missile', pos: at.clone().addScaledVector(up, 60), vel: new Vector3(0, -120, 0), speed: 130, accel: 60, turnRate: 3, life: 6, damage: 5, owner: 'player', source: sim.player.id, target: ship }),
   mortar: (sim, ship, at) => sim.ordnance.spawn({ kind: 'shell', pos: at.clone().addScaledVector(up, 40), vel: new Vector3(0, -80, 0), damage: 5, blast: 36, life: 4, owner: 'player', source: sim.player.id }),
   beside: (sim, ship, at) => sim.ordnance.spawn({ kind: 'shell', pos: at.clone().add(new Vector3(18, 40, 0)), vel: new Vector3(0, -80, 0), damage: 5, blast: 36, life: 4, owner: 'player', source: sim.player.id }),
@@ -332,5 +334,34 @@ test('a wingman\'s shot, and one from a ship of the base, hurt it as they hurt a
       }
       assert.equal(ship.dmg.hull < ship.dmg.hullMax, hurts, `${ship.role}, ${forWing}`);
     }
+  }
+});
+test('what is heavy, a missile or a mortar\'s shell, harms it half as much again as its damage; a bolt does not', () => {
+  const { sim, b } = until('stands');
+  alone(sim, b);
+  const [bolt, missile, mortar] = ['bolt', 'missile', 'mortar'].map((what) => takes(sim, b, what));
+  assert.deepEqual([bolt, missile, mortar].map((v) => +v.toFixed(3)), [5, 7.5, 7.5]);
+});
+test('the base\'s guns hurt it as they hurt one of its soldiers', () => {
+  const { sim, b } = until('stands'), bell = b.pack.bells.find((o) => o !== b).ship, gun = sim.baseFight.guns.guns.find((g) => g.ship.role === 'fieldgun').ship.id;
+  for (const marked of [-Infinity, sim.time]) {
+    b.ship.spottedAt = bell.spottedAt = marked;
+    const one = sim.baseFight.takes(b.ship, gun);
+    assert.ok(one > 0 && one === sim.baseFight.takes(bell, gun), `${one}, marked ${marked}`);
+  }
+});
+test('each first gun alone kills it within 20 s at sector 8', () => {
+  for (const id of PRIMARY_IDS) {
+    const { sim, b } = until('down', { base: BASES.full, seed: 3, loadout: mergeLoadout({ primary: { id, level: 1 }, secondaries: [], shield: { id: 'standard', level: 3 }, modules: [] }) }), { ship } = b, p = ship.flight.position, player = sim.player.flight;
+    alone(sim, b);
+    let t = 0;
+    for (; t < 30 && ship.alive; t += DT) {
+      player.position.copy(p).add(new Vector3(90, 60, 40));
+      player.velocity.set(0, 0, 0);
+      player.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), p.clone().sub(player.position).normalize());
+      sim.step(DT, controls(sim, { fire: true }));
+      sim.drainEvents();
+    }
+    assert.ok(!ship.alive && t <= 20, `${id}: ${t.toFixed(1)} s`);
   }
 });

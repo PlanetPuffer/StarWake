@@ -340,7 +340,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     /** What a hit by the base takes of `ship`, whose armour is its own (see POD_ARMOUR); `source`: the id of who fired. */
     armour(ship, source) {
       if (ship.role === 'shellpod') return ship.grounded ? POD_ARMOUR.down : POD_ARMOUR.falls;
-      return (ship.role === 'bell' && BELL_BY[world.gunOf(source)]) || BELL_ARMOUR; // (a bulwark is one thing: what bursts meets all of it at once)
+      return (ship.role === 'bell' && BELL_BY[world.gunOf(source)]) || BELL_ARMOUR; // (a bulwark is one thing, and so is a digger or a sky guard: what bursts meets all of it at once)
     },
     drive(dt) { force.step(dt); },
     /** `over`: the fight is. */

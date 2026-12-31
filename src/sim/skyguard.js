@@ -17,9 +17,9 @@ export function skyguardOf(draw, n = 1, ...taken) {
 /**
  * Units, s, radians a second. `over`: its middle over the ground; `half`, `front`, `stern`: its body for whoever goes round it (they pass under its barrel); `axle`: how high its gun lies; `ahead`: how far along the lane from its
  * pack's place it comes down, and `tail`: how far behind that it keeps; `least`: it stands so long at the least; `reach`: what it stands for is no farther; `near`, `off`: it plants no farther from its pack, and goes on once that is so far away;
- * `close`, `hurry`: it looks for a place only once so near what its pack is for, or so long out of its pod.
+ * `close`, `hurry`: it looks for a place only once so near what its pack is for, or so long out of its pod; `heavy`: so much of its damage does what is heavy to it, a missile, a mortar's shell or a burst (world.js `heavily`).
  */
-export const SKYGUARD = Object.freeze({ speed: 5, turns: 0.35, over: 6.95, half: 6.03, front: 4, stern: 7.8, axle: 9.6, ahead: 19, tail: 26, climb: 2.4, plants: 1.2, lifts: 1, least: 12, reach: 420, near: 200, off: 260, nods: 0.7, up: 0.3, close: 180, hurry: 25 });
+export const SKYGUARD = Object.freeze({ speed: 5, turns: 0.35, over: 6.95, half: 6.03, front: 4, stern: 7.8, axle: 9.6, ahead: 19, tail: 26, climb: 2.4, plants: 1.2, lifts: 1, least: 12, reach: 420, near: 200, off: 260, nods: 0.7, up: 0.3, close: 180, hurry: 25, heavy: 1.5 });
 const PARTS = [[0, 6.6], [8, 3], [11.8, 2.4], [-5.4, 2.6]]; // its ground plan: circles so far before its middle, so big
 const WALL_HALF = 5, GAP = 16;            // units: half the wall with what stands out of it; how far about its middle the gap in it is open
 const LEADS = 7, THERE = 0.5;             // units: it steers for a place so far on along its lane; and is at one it goes to
