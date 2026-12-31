@@ -185,7 +185,7 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 ## 12. The PRs, small, in order
 
 1. **The model.** Built: section 14.
-2. **Its flying in the sim**, from `flight.js`, behind a debug key: the two states, the fins and their jets, parts that take harm, one fin or engine off. No guns.
+2. **Its flying in the sim**, from `flight.js`, behind a debug key: the two states, the fins and their jets, parts that take harm, one fin or engine off. No guns. Built: section 15.
 3. **Compact and Bloom:** 1, 2, 6, 7.
 4. **Hegemony and the charge:** 3, 4, 5, 8. Then **the lightning** (10) with its shock, the three stages and the combined attacks A to H.
 5. **How it comes:** the raid and the edge, who it goes for, the comms, pay. The bands.
@@ -212,3 +212,16 @@ What differs from the picture the owner picked, and why:
 - **The jets leave a mouth** in each fin's end. In the rough model they stood beside it.
 - **New:** the two Bloom peaks on the skin, the four prongs in the point, stumps, and the rough plates of its return.
 - **The peaks lie flat** (the owner, 30 Dec 2026, of the horns they were: "Flatter"): each a low, broad fairing in three lapping plates along a shoulder of the skin, its light at the skin's lip. Their beams clear the point by 1.2 beyond a beam's own half width with a target 60 off its nose and as far aside as it looks, by more at every range it fights at (`peakClear`, which now thins a prong toward its tip as it is drawn).
+
+## 15. Built: PR 2, its flying
+
+`src/sim/roguecruiserflight.js` flies it (section 3; the mockup's `flight.js`, taken over) and `src/sim/roguecruiser.js` is the ship: a host of parts, its hull stood anew as it opens, that takes your shots, loses fins and engines, keeps clear of great hulls and bodies, leaves when hurt and breaks up. It is drawn by `src/render/roguecruiser.js` and heard; Tab+Space brings it in. It has no guns, pay or arrival of its own.
+
+Rulings, beyond section 3:
+
+- **It goes by where you are going,** and all its pushes together make it no faster than a run does.
+- **No run is longer than 5.5 s, whoever is on its tail.** Sitting close, it opens all the same and turns to face you.
+- **A glide is 6 s and more, and as long as it was about its run,** so it does not flicker open and shut.
+- **The nearest it comes is not a promise against you.** A calm pilot is all but never touched (2 of 800 flights). One who comes after it, sits on its stern or rams it can be, and flies into it.
+
+Its limits are held by `tests/roguecruiserflight.test.js`; `node tests/tools/roguecruiserflown.mjs` prints them over more seeds. A step costs about 7% more than before these rules.
