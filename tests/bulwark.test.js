@@ -9,6 +9,7 @@ import { shipHit } from '../src/sim/boss.js';
 import { ON_TOWER } from '../src/sim/basefight.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { DT, controls } from './simkit.js';
+import { onto } from '../src/sim/packway.js';
 import { BASES, baseSim, baseWith, offBulwark } from './basefightkit.js';
 
 const assault = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
@@ -102,7 +103,7 @@ test('stunned, or back from a gun, its place waits for it: its pack never gets a
     const { position: p } = b.ship.flight;
     assert.ok(left || b.short < 12, `${b.short} behind its place`); // (back from a gun it has a way to go: its place waits for it)
     if (offWall(p.x, p.z) > 12 && !(left && flat(left, p) < 14)) assert.ok(openAt(p.x, p.z, 3), `in what stands at ${p.x}, ${p.z}`);
-    if (left && pack.far > went) assert.ok(pack.far <= b.far - BULWARK.ahead + 1 + 1e-6, 'its pack went on before it was in front again');
+    if (left && pack.far > went) assert.ok(onto(pack.way.went, pack.way.laid, pack.far) <= b.far - BULWARK.ahead + 1 + 1e-6, 'its pack went on before it was in front again');
     went = pack.far;
     if (!left) for (const o of pack.bells) if (o !== b && o.ship.alive && o.climbs === 0) { n++; if ((o.ship.flight.position.x - p.x) * Math.sin(b.yaw) + (o.ship.flight.position.z - p.z) * Math.cos(b.yaw) < -2) past++; }
     return false;
