@@ -1,5 +1,5 @@
 // The Bloom's great ship over your base, as the ground sees it (sim/crescentabove.js): the Crescent with its pods in its seats, far off over the horizon, before the clouds, and pale through the air it is seen by
-// (base/farair.js). It is lit, seat by seat, as a pod is about to go; the pod is the ship's own till it is well clear, small already, and then one of those that come down (bloomarmy.js), which draws its line of fire from the first.
+// (base/farair.js). It is lit, seat by seat, as a pod is about to go; the pod is the ship's own till it is well clear, small already, and then one of those that come down (bloomarmy.js), which draws its line of fire once that is well clear of the ship.
 // It stands in the view from the first, and is drawn once, too small to be seen, while that is made ready.
 import * as THREE from 'three';
 import { POD_JAWS, jawAt } from '../gen/shipkit/bloomarmy.js';
