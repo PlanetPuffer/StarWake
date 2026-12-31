@@ -2,6 +2,7 @@
 // it can be passed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { UNIT } from '../src/gen/warships/bargelayout.js';
 import { MAX_ENEMIES } from '../src/sim/world.js';
 import { clearLine } from '../src/sim/bargebeam.js';
 import { PLATE, RIOT, plateStands, plateTakes } from '../src/sim/bargeriot.js';
@@ -99,15 +100,15 @@ test('they come out of the hatch and never through anything of hers', () => {
       was.set(s.id, p);
     }
   } }));
-  assert.ok(first.z > 38 * 7 && first.z < 44 * 7 && Math.abs(first.x) < 80, 'the first is seen in the hatch');
+  assert.ok(first.z > 38 * UNIT && first.z < 44 * UNIT && Math.abs(first.x) < 11.4 * UNIT, 'the first is seen in the hatch');
 });
 
-for (const [where, at] of [['her other flank', V(-620, -40, 60)], ['close under her', V(-60, -420, 40)], ['past her bow, low on the other side', V(-430, -260, -520)], ['her stern, low', V(-120, -240, 820)]]) {
+for (const [where, at] of [['her other flank', V(-88.6, -5.7, 8.6)], ['close under her', V(-8.6, -60, 5.7)], ['past her bow, low on the other side', V(-61.4, -37.1, -74.3)], ['her stern, low', V(-17.1, -34.3, 117.1)]]) {
   test(`with her between you and it (at ${where}), the line goes round her, through nothing of hers, and is on you before it breaks up`, (t) => {
     for (const seed of [1, 2]) {
       const m = meet(V(620, 120, 60), { wants: ['line'], seed }), was = new Map();
       assert.ok(stands(m));
-      m.sim.player.flight.position.copy(at).applyQuaternion(m.boss.flight.quaternion).add(m.boss.flight.position); // and there you stay, while she goes on
+      m.sim.player.flight.position.copy(at).multiplyScalar(UNIT).applyQuaternion(m.boss.flight.quaternion).add(m.boss.flight.position); // and there you stay, while she goes on
       m.at = null;
       m.ai.waves.wait = 1e9;
       const from = m.sim.time, size = m.ai.line.ships.length;

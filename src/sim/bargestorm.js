@@ -3,13 +3,14 @@
 // hurts whoever is in it; it reaches from hard by her flanks to well out, over and under her, and her bow and her stern are open. Her shots, yours and what is
 // hers go through it. What draws it (render/bargestorm.js) reads where an arm is here. bargefight.js steps this.
 import { Quaternion, Vector3 } from 'three';
+import { UNIT } from '../gen/warships/bargelayout.js';
 
 const TAU = 2 * Math.PI;
 /**
  * It comes together in `gathers` seconds, harmless till then. It goes round a line `over` her keel's, along her, from `inner` off that to `outer` amidships and less toward its ends, `long` either way, at `turns` (radians a second).
  * Its `arms` fill `full` of the way round, each wound by `twist` from its middle to either end and trailing `lags` (radians) from its inner edge to its outer. One in an arm takes `harm` before the sector's scale every `beat`; one an arm will be on in `warns` seconds hears it.
  */
-export const STORM = Object.freeze({ gathers: 3, over: 80, inner: 210, mouth: 300, outer: 490, long: 600, turns: 0.4, arms: 3, full: 0.55, twist: 0.8, lags: 0.5, harm: 4, beat: 0.4, warns: 1.1, told: 9 });
+export const STORM = Object.freeze({ gathers: 3, over: 11.4 * UNIT, inner: 30 * UNIT, mouth: 42.9 * UNIT, outer: 70 * UNIT, long: 85.7 * UNIT, turns: 0.4, arms: 3, full: 0.55, twist: 0.8, lags: 0.5, harm: 4, beat: 0.4, warns: 1.1, told: 9 });
 
 /** `mode` rest, gathers, turns; `t` seconds since it began; `turn` how far round it is, `way` which way it goes; `beats`, by id, seconds till one in it is hurt again; `near`, whether you have heard the arm that is coming; `said`, when a squadmate was last said to be in it. */
 export const createStorm = () => ({ mode: 'rest', t: 0, turn: 0, way: 1, beats: new Map(), near: false, said: -Infinity });

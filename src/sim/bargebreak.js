@@ -9,7 +9,7 @@ import { hullOf, stageOf } from './boss.js';
  * From stage `from`. Its seam burns `tears` seconds; loose, it goes off to its side, up to `speed`, rolling at `spin`, and `parts` seconds later has come apart, its last `bursts` blasts running along it over `runs`.
  * Whoever it goes into as it does is thrown clear at `shoves` and takes `harm` before the sector's scale, once.
  */
-export const BREAKS = Object.freeze({ from: 4, tears: 2.2, seams: 0.28, parts: 2.6, speed: 60, spin: 0.34, runs: 0.9, bursts: 7, shoves: 110, harm: 20 });
+export const BREAKS = Object.freeze({ from: 4, tears: 2.2, seams: 0.28, parts: 2.6, speed: 8.6 * UNIT, spin: 0.34, runs: 0.9, bursts: 7, shoves: 110, harm: 20 });
 const HALF = Object.freeze([12, 11, 60].map((v) => v * UNIT)), _q = new Quaternion(), _p = new Vector3(), _off = new Vector3(), ALONG = new Vector3(0, 0, 1);
 
 /** `side` 1 her right or -1 her left, once it is drawn; `mode` whole, tears, loose, gone; `t` seconds into it; `next`, its next blast; loose: `since` when, `pos`, `turn` and `vel` of her as it went, `hit`, whom it has met. */
@@ -38,7 +38,7 @@ export function stepBlock(ship, sim, dt, io, { told }) {
   }
   block.t += dt;
   if (block.mode === 'tears') {
-    if (block.t >= block.next * B.seams) io.blast(io.point(ship, seam(block, ((block.next++ * 5) % 8) / 7)), 14);
+    if (block.t >= block.next * B.seams) io.blast(io.point(ship, seam(block, ((block.next++ * 5) % 8) / 7)), 2 * UNIT);
     if (block.t < B.tears) return;
     const { position, quaternion, velocity } = ship.flight;
     block.pos.copy(position);
@@ -63,7 +63,7 @@ export function lastBursts(block, time, blast) {
   const { parts, runs, bursts } = BREAKS, t = time - block.since;
   if (block.mode !== 'loose') return;
   blockPose(block, t, _p, _turn);
-  while (block.next < bursts && t >= parts - runs + (block.next * runs) / bursts) blast(_off.set(0, 0, HALF[2] * (2 * (block.next++ / (bursts - 1)) - 1)).applyQuaternion(_turn).add(_p).clone(), 26);
+  while (block.next < bursts && t >= parts - runs + (block.next * runs) / bursts) blast(_off.set(0, 0, HALF[2] * (2 * (block.next++ / (bursts - 1)) - 1)).applyQuaternion(_turn).add(_p).clone(), 3.7 * UNIT);
 }
 /** A point `u` of the way along its seam, bow to stern, in her own frame. */
 const seam = ({ side }, u) => new Vector3(side * 16.5, 2, -40 + 84 * u).multiplyScalar(UNIT);
