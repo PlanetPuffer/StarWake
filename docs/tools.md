@@ -404,6 +404,9 @@ whole. Each tool's own header says more.
 - `npm run film -- ground-crawlers <out folder> --mb 11.5`: both armies' command crawlers: whole, flares, the wall coming round, parts shot off, smoke, the end; then yours in trouble, 50 s. `npm run shot -- groundcrawlers --sector 8 --gpu --sheet`: the same in ten stills.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
+- `npm run basetable -- [--branch b] [--by bloom|navy] [--kinds ground,space,both] [--sizes assault,siege] [--sectors 5,8,12] [--hands away,weak,average] [--sat] [--seeds 1-24] [--set '{...}'] [--against figures.json] [--from <log or folder>] [--yes]`:
+  the base's strength table in one command (`scripts/base-table.mjs`): the `basefight` sets flown on GitHub, their parts joined, won of fights by hand, place, size and sector, marked outside the
+  limits the band tests hold, with the change since an earlier run (`*`: over two standard errors). `--from` tabulates a finished run again without flying it.
 - `node tests/tools/basefight.mjs [--by bloom] [--kind ground|space|both] [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3,garage:light|mixed|heavy] [--all none,flak] [--way ground,above,up,once,between]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, how many dropships land and who shoots down the rest, the base's share and what more of a
   defence is worth (see that file); for any number of that fight. `--way`, for `--kind both`: where the pilot is, all through or by turns. Many fights: `npm run remote -- basefight`.
