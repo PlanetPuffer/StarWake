@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { CAIRN_WAY } from '../gen/homesystem.js';
+import { BLOOM_PAINT } from '../gen/palettes.js';
 import { CAIRN_UP, OVER } from '../sim/basespace.js';
 import { TOP, createCairnGround } from './cairnground.js';
 
@@ -58,6 +59,7 @@ export function createCairnBelow(sim, root, effects) {
   const fight = sim.baseFight, r = createRng(7).fork('cairn below'), up = new THREE.Vector3(...CAIRN_WAY).negate(), middle = new THREE.Vector3(...OVER.middle);
   const sun = new THREE.Vector3(...sim.plan.star.pos).sub(middle).normalize(), day = THREE.MathUtils.smoothstep(up.dot(sun), -0.15, 0.6);
   const group = new THREE.Group(), UP = new THREE.Vector3(0, 1, 0), _way = new THREE.Vector3();
+  const bloom = fight.by === 'bloom';
   group.name = 'cairn below';
   group.position.copy(fight.town.flight.position).addScaledVector(up, -CAIRN_UP);
   group.quaternion.setFromUnitVectors(UP, up);
@@ -108,13 +110,13 @@ export function createCairnBelow(sim, root, effects) {
   const blaze = flare(BLAZE, 74, 0xff7a28, group);
   blaze.position.y = TOP + 10;
 
-  // A dropship on its way down: a head of fire, and its tail, drawn from the head back.
+  // A dropship on its way down, or a pod of the Bloom's in its own light: a head of fire, and its tail, drawn from the head back.
   const tail = new THREE.ConeGeometry(1, 1, 10, 1, true).translate(0, 0.5, 0), fades = new Float32Array(3 * tail.attributes.position.count);
-  for (let i = 0; i < tail.attributes.position.count; i++) if (tail.attributes.position.getY(i) < 0.5) fades.set([1.6, 0.62, 0.2], 3 * i);
+  for (let i = 0; i < tail.attributes.position.count; i++) if (tail.attributes.position.getY(i) < 0.5) fades.set(bloom ? [0.62, 1.5, 0.16] : [1.6, 0.62, 0.2], 3 * i);
   tail.setAttribute('color', new THREE.BufferAttribute(fades, 3));
   const burning = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const falls = Array.from({ length: MARKS }, () => {
-    const m = new THREE.Mesh(tail, burning), head = flare(FLARE, 11, 0xffa860, group);
+    const m = new THREE.Mesh(tail, burning), head = flare(FLARE, 11, bloom ? BLOOM_PAINT.fire : 0xffa860, group);
     m.visible = false;
     m.frustumCulled = false;
     head.material.uniforms.uT.value = 0.35;
@@ -175,7 +177,7 @@ export function createCairnBelow(sim, root, effects) {
         if (!on) continue;
         f.t += dt;
         if (f.t >= DOWN) {
-          strike(f.to, 46, 74, 0xffa050);
+          strike(f.to, 46, 74, bloom ? BLOOM_PAINT.fire : 0xffa050);
           continue;
         }
         falling++;

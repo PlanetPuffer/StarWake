@@ -2,17 +2,17 @@
 // Its fights are samples, which machines share: many of them, as chance is wide in a few (24 fights of one base came out two or three wins apart by their seeds alone).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BARE, BASES, allOf, withMore } from './basefightkit.js';
+import { BARE, BASES, EVERYTHING, allOf, withLoad, withMore } from './basefightkit.js';
 import { atLeast, atMost, flownSample, share } from './basepilots.js';
 
 const won = (r) => r.won, LATE = [8, 12];
-const alone = flownSample('alone', 'away', BASES.full, LATE, 24), without = flownSample('alone without ships', 'away', BARE, LATE, 24), weak = flownSample('weak', 'weak', BASES.full, LATE, 6), batteries = flownSample('batteries', 'away', allOf('battery'), LATE, 24);
+const alone = flownSample('alone', 'away', EVERYTHING, LATE, 24), guns = flownSample('alone without a Garage', 'away', BASES.full, LATE, 24), without = flownSample('alone without ships', 'away', withLoad(BARE, 'light'), LATE, 24), weak = flownSample('weak', 'weak', EVERYTHING, LATE, 6), batteries = flownSample('batteries', 'away', allOf('battery'), LATE, 24);
 const none = flownSample('no more guns', 'average', BASES.walled, [12], 48), more = [['fieldgun', 3], ['beamtower', 2]].map(([id, n]) => [id, flownSample(id, 'average', withMore(BASES.walled, id, n), [12], 48)]);
 
 // The owner, 26 December 2026, of everything built: "if all is bought, then we need to make it win 18-20 fights without me. There is a reason for the
 // upgrades we are spending so much on, right?" (of 24). Till then everything built had to be lost by who sat out (9 in 10) and to destroy 55% of the force at most.
 // 18 to 20 of 24 is 0.75 to 0.83. Over 48 fights chance alone moves a base by 1.4 fights of 24 (one standard deviation): two of 24 are left on each side.
-test('everything built, its ships too, holds alone 18 to 20 times in 24, at sectors 8 and 12, more than without its ships', () => {
+test('everything built, its ships and the Garage too, holds alone 18 to 20 times in 24, at sectors 8 and 12, more than without its ships', () => {
   const all = alone();
   atLeast(all, won, 0.67);
   atMost(all, won, 0.92);
@@ -20,7 +20,7 @@ test('everything built, its ships too, holds alone 18 to 20 times in 24, at sect
 });
 
 // The owner, 27 December 2026, of a siege met by everything built alone, held 10 to 14 times of 24: "Keep that for now". Two of 24 are left on each side for chance.
-const [raid, siege] = ['raid', 'siege'].map((size) => flownSample(`${size} alone`, 'away', BASES.full, LATE, 24, { size }));
+const [raid, siege] = ['raid', 'siege'].map((size) => flownSample(`${size} alone`, 'away', EVERYTHING, LATE, 24, { size }));
 test('everything built and nobody firing holds a raid 23 times of 24, and a siege 10 to 14 times', () => {
   atLeast(raid(), won, 0.92);
   atLeast(siege(), won, 0.33);
@@ -30,7 +30,7 @@ test('everything built and nobody firing holds a raid 23 times of 24, and a sieg
 // Since any gun may stand on any spot (27 December 2026) they won every fight: batteries clear the sky, and the wall's field guns the ground. Over 96 fights at each sector they now
 // win fewer than the mixed base; over the same 48 of each, one and a half of 24 are left for chance.
 test('one gun is no better than a good mix: missile batteries on every spot, field guns on the wall, hold alone no oftener than the mixed base', () => {
-  const [mixed, one] = [alone(), batteries()].map((all) => share(all, won));
+  const [mixed, one] = [guns(), batteries()].map((all) => share(all, won));
   assert.ok(one <= mixed + 1.5 / 24, `batteries ${one.toFixed(2)}, the mixed base ${mixed.toFixed(2)}`);
 });
 

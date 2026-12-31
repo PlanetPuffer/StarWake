@@ -18,6 +18,7 @@ import { rankPerks } from '../src/sim/ranks.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { fillTerritory } from '../src/sim/territory.js';
+import { createGreatGuide, hidden } from '../src/sim/greatguide.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
@@ -44,25 +45,29 @@ const ROUND_AT = 250;                  // how far before a shut shell's mouth th
 /** How fast flight `f` and ship `foe` are closing (units a second; less than 0 as they part). */
 const closing = (f, foe) => _closing.copy(foe.flight.position).sub(f.position).normalize().dot(f.velocity) - _closing.dot(foe.flight.velocity);
 const _closing = new Vector3();
+const VAIN = 6, OFF = 3;               // seconds of shooting at one foe without a hit before they fly off for so long and come at it anew (`tires`)
+const SLOW = 15, HOLD = 250;           // and brake for one this slow within so far, to keep their nose on it (`tires`)
+const FILLS = 8, SHAKES = 1.5;         // they let the boost fill between shakes at what rides them: so long of every so many seconds held (`tires`)
 const HEARD = 1;                       // and turn to a call this long after it
 
 /**
  * The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander; `helps`: they turn to
  * whoever is on a mate who calls (aid.js), HEARD seconds after the call; `hunts`: they run a sector's last ones down
  * (tools/clears.mjs), where the bare hand flies on past all that comes close and so never shoots what circles with them;
+ * `tires`: they see that they miss and come round again, where the others may trail one that turns with them for good, and brake before one that all but stands, and let their boost fill to shake off what rides them (tools/roguepay.mjs);
  * `takes(foe)`: whether they will go for that one just now (surfacekit.js); `spot(foe, from)`: where on it they aim, its middle if not told (a ring's is a hole: gateways.js). `foe()` of what it returns: who that is.
  */
-export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hunts = false, takes = () => true, spot = (e) => e.flight.position } = {}) {
+export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hunts = false, tires = false, takes = () => true, spot = (e) => e.flight.position } = {}) {
   const rng = createRng(seed).fork('hands'), phase = Array.from({ length: 4 }, () => rng.range(0, Math.PI * 2));
   const aim = new Vector3(), mouth = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3(), right = new Vector3(), up = new Vector3();
-  let foe = null, pass = 0, circled = 0, started = false;
+  let foe = null, pass = 0, circled = 0, vain = 0, left = 0, shotAt = null, started = false;
   const fly = (sim) => {
     const p = sim.player, f = p.flight, dist = (e) => spot(e, f.position).distanceTo(f.position), t = sim.time;
     if (foe && (!targetable(foe) || foe.friendly || !takes(foe))) foe = null;
     const hard = (e) => (hunts ? dist(e) + TURN * forwardOf(f.quaternion, nose).angleTo(rel.copy(e.flight.position).sub(f.position)) / DEG : dist(e));
     let near = null, nearD = Infinity;
     if (foe?.latch?.host === p) foe = null; // they cannot shoot what rides their own hull: they boost to shake it off
-    const ridden = sim.enemies.some((e) => e.alive && e.latch?.host === p);
+    const ridden = (!tires || t % FILLS < SHAKES) && sim.enemies.some((e) => e.alive && e.latch?.host === p);
     for (const e of sim.enemies) if (targetable(e) && !e.friendly && takes(e) && e.latch?.host !== p && hard(e) < nearD) [near, nearD] = [e, hard(e)];
     const call = helps && sim.aid.call;
     if (call && targetable(call.foe) && t - call.at >= HEARD) foe = call.foe;
@@ -89,11 +94,20 @@ export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hun
       circled = pass <= 0 && d < 2 * PASS_NEAR && off > 45 * DEG ? circled + DT : 0;
       if (circled > CIRCLED) [pass, circled] = [PASS_TIME, 0];
     }
+    const fire = !round && pass <= 0 && d < reach && off < cone * DEG;
+    if (tires) {
+      const has = foe.dmg.hull + foe.dmg.shield;
+      if (foe !== shotAt || has < left) vain = 0;
+      else if (fire) vain += DT;
+      [shotAt, left] = [foe, has];
+      if (vain > VAIN) [pass, vain] = [OFF, 0];
+    }
+    const held = tires && pass <= 0 && d < HOLD && foe.flight.velocity.length() < SLOW;
     const behind = hunts && d < PASS_NEAR && off > 90 * DEG; // one close behind them they slow to turn onto
     const s = p.secondaries[p.selected];
     return controls(sim, {
-      aimDir: pass > 0 ? forwardOf(f.quaternion, new Vector3()) : aim.clone(), throttle: behind ? 0 : d > 300 || round ? 1 : 0.6, boost: ridden || d > 700,
-      fire: !round && pass <= 0 && d < reach && off < cone * DEG, secondary: d < reach && s?.phase !== 'locked', // a lock let go as it is made
+      aimDir: pass > 0 ? forwardOf(f.quaternion, new Vector3()) : aim.clone(), ...(held && { brake: true }), throttle: behind ? 0 : d > 300 || round ? 1 : 0.6, boost: ridden || d > 700,
+      fire, secondary: d < reach && s?.phase !== 'locked', // a lock let go as it is made
     });
   };
   fly.foe = () => foe; // who they are after
@@ -121,6 +135,24 @@ function wasteful() {
   };
 }
 
+const guides = new WeakMap(); // by sim: `{ guide, way }`, the way it last had your ship on (null: none)
+/** `dir`, where scripted hands would fly, turned off a great piece of a dead ship (the rogues' space, their shore) that is within `far` on it, the clear way that turns least; whether it was. */
+export function roundPieces(sim, dir, far = 150) {
+  if (!sim.greatPieces.length) return false;
+  if (!guides.has(sim)) guides.set(sim, { guide: createGreatGuide(sim.obstacleGrid, sim.terrain && ((x, z) => sim.terrain.surfaceAt(x, z))), way: null });
+  const g = guides.get(sim), { radius, flight: { position: p } } = sim.player;
+  if (!hidden(sim.obstacleGrid, p, p.clone().addScaledVector(dir, far), radius + 4)) { g.way = null; return false; }
+  const way = new Vector3();
+  if (!g.guide.wayRound(p, dir.clone(), radius + 6, g.way, way)) return false;
+  g.way = way;
+  dir.copy(way);
+  return true;
+}
+/** The hands `fly`, who hold their fire while they turn off such a piece. */
+export const amongPieces = (fly) => (sim) => {
+  const c = fly(sim), aimDir = c.aimDir.clone();
+  return roundPieces(sim, aimDir) ? { ...c, aimDir, fire: false } : c;
+};
 /** The pilots by name, each `(seed) => (sim) => controls`. */
 export const PILOTS = Object.freeze({
   idle: () => (sim) => controls(sim),

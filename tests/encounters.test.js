@@ -55,6 +55,9 @@ const HELD = {
     skimmer: 10,
     spore: 50,
     veilwing: 80,
+    striker: 100,
+    gunner: 110,
+    shutter: 120,
   },
   Satellites: {
     derelict: 10,
@@ -62,9 +65,11 @@ const HELD = {
     tender: 30,
     ironstar: 40,
     lensstation: 50,
+    seedcrown: 60,
   },
   Ground: {
     airfield: 15,
+    reactor: 17,
     balloon: 243,
     battery: 30,
     beamtower: 40,
@@ -112,6 +117,7 @@ const HELD = {
     ironmaw: 120,
     maelstrom: 80,
     organ: 60,
+    barge: 65,
     ovarch: 100,
     prism: 110,
     stormfort: 50,
@@ -354,6 +360,7 @@ test('where they are found', () => {
   assert.deepEqual(found('dreadnought'), { from: 1, places: ['The boss of some of the sectors from 1; the route card says which'] });
   assert.deepEqual(found('devilfish'), { from: 3, places: ['The boss of a few of the sectors from 3; the route card says which'] });
   assert.deepEqual(found('stormfort'), { from: 4, places: ['The boss of some of the sectors from 4; the route card says which'] });
+  assert.deepEqual(found('barge'), { from: 5, places: ['The boss of rogue space, always; met nowhere else'] });
   assert.deepEqual(found('ovarch'), { from: 6, places: ['The boss of a few of the sectors from 6; the route card says which'] });
   assert.equal(found('flak').from, 3);
   for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7], ['popup', 4], ['flakbattery', 4], ['rocketcarrier', 6], ['repairrig', 5], ['smokegun', 5]]) {
@@ -445,7 +452,7 @@ test("a boss's page says its hull hardens, how that shows, and where it seals; n
     assert.match(staying, /hull hardens/, id);
     assert.match(staying, /Past sector 6 its own attacks hit harder/, id);
     assert.match(staying, cls === 'creature' ? /hide pales/ : /seams glow/, id);
-    assert.match(staying, id === 'droneswarm' ? /At 50% of its hull it seals/ : id === 'prism' || id === 'greatgate' ? /^(?!.*it seals)/ : id === 'organ' ? /At 80% and again at 50% of its hull it seals/ : id === 'stormfort' ? /At 70% and again at 40% of its hull it seals/ : BOSS_FORMS[id] ? /At 65% and again at 30% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
+    assert.match(staying, id === 'droneswarm' ? /At 50% of its hull it seals/ : id === 'prism' || id === 'greatgate' ? /^(?!.*it seals)/ : id === 'organ' ? /At 80% and again at 50% of its hull it seals/ : id === 'barge' ? /At 75%, 50% and again at 25% of its hull it seals/ : id === 'stormfort' ? /At 70% and again at 40% of its hull it seals/ : BOSS_FORMS[id] ? /At 65% and again at 30% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
     assert.equal(staying.includes(`${SEAL_TIME} s`), id !== 'prism' && id !== 'greatgate', id); // (the Gate's marks open it, with no seal)
     assert.doesNotMatch(staying, /parts never harden/, `${id}: a part that never breaks passes its hits to the hull`);
   }

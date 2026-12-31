@@ -59,7 +59,7 @@ export const HULLS = Object.freeze({
   cage: hull({ ...CUT, from: -0.16, to: 0.14, skin: () => false, rib: (a, z) => a > 0.2 - 0.1 * Math.sin(z * 30) && a < 0.92 }),
   /** The great wreck: its back and one side taken off, its decks bare. */
   half: hull({ ...BIG, engines: true, skin: (a, z) => (over(a) < 0.42 + 0.2 * wave(a, z) + (a > 0.5 ? 0.3 * Math.sin(z * 9 + 1) : 0) || z > Math.max(0.3, 0.33 + 0.05 * wave(a, z))) && wave(a, z, 2) < 0.8, rib: (a, z) => over(a) < 0.86 + 0.24 * Math.sin(z * 23) || z > 0.36, deck: (z) => (z < -0.4 || z > 0.42 ? [] : [0.2, 0.44, 0.66]) }),
-  // Far off, over the edge of the world: one whole but for a few plates, one of ribs, one open from end to end.
+  // Far off in the space, and aground on the shore (shore.js): one whole but for a few plates, one of ribs, one open from end to end.
   whole: hull({ ...BIG, engines: true, skin: (a, z) => !(z < -0.12 && z > -0.2 && a > 0.6 && a < 0.82) && wave(a, z) < 0.78, rib: (a, z) => Math.abs(z + 0.16) < 0.07 }),
   ribs: hull({ ...BIG, from: -0.42, to: 0.4, skin: (a, z) => over(a) < 0.16 + 0.22 * Math.max(0, wave(a, z)), rib(a, z) {
     const h = over(a), side = a > 0.5 ? 1 : 0;
@@ -68,6 +68,11 @@ export const HULLS = Object.freeze({
   } }),
   nave: hull({ ...BIG, from: -0.46, to: 0.42, skin: (a, z) => !broken(a, z) && over(a) > 0.02 && wave(a, z) < (over(a) > 0.8 ? -0.42 : over(a) > 0.5 ? 0.02 : 0.42), rib: (a, z) => !broken(a, z), deck: (z) => (Math.abs(z) > 0.4 ? [] : [0.3, 0.52]), gap: (s, z) => s > 0 && Math.abs(z + 0.13) < 0.13 }),
 });
+
+/** Where the bells of a stern's engines are, [x, y] in shares of the hull's width and height. */
+export const BELLS = Object.freeze([[-0.25, 0.288], [0.25, 0.288], [0, 0.496], [0, 0.176]]);
+/** The towers on the back of a hull that is still whole: each `[z, wide, high]`, its foot at TOWER_FOOT, in the kit's units. */
+export const TOWERS = Object.freeze({ whole: Object.freeze([[8, 9, 6], [-14, 5, 3], [24, 6, 3.4]]) }), TOWER_FOOT = 20.8;
 
 /** Where the middle of hull `h`'s piece lies on it, in the kit's units: a piece is drawn, and its solids stand, about this. */
 export const middleOf = (h) => [0, h.high / 2, ((h.from + h.to) / 2) * h.long];

@@ -2325,3 +2325,38 @@ it), and add new deferred findings here in the PR that defers them.
 ## Hired pilots (hired-fronts)
 
 - A navy pilot in open space: the great walker at the head of their army is marked as the rogues' (`world.js` `miniIo.part` takes the sector's holder). Older than hired pilots, who are given its navy; a navy pilot was left as before, to the bit. The cure is for `part` to use `side` always, with the other `miniIo` callers checked.
+
+## Bloom raids (bloom-raids)
+
+- Squadmates' guns do not hit the Bloom's soldiers, as they hit no navy vehicle today.
+- The usual base alone stops about 1 pod in 10; the spec says 1 in 6. Few of its guns can hit a thing that falls for five seconds.
+- Your satellite's great gun over the ground says `A VEHICLE` of a soldier too: words for the PR `bloom-comes`.
+- `POD DOWN` (you shot one) and `A POD GOT DOWN TO CAIRN` (one is through) are near each other in the comms: look at them with the rest of the words.
+- Sector 12 is still a little easy against the Bloom's raid: tune it when the attack goes into runs (`bloom-comes`).
+- The first pulse gun at sector 5 wins 76% of the Bloom's raid against 85% of a navy's (all eleven ships, 264 fights): mostly the Mattock, 11 of 24 against 20, which dies in about half. Tune with sector 12 (`bloom-comes`).
+
+## Bloom flyers (#722)
+
+- A Bloom ship other than a flyer that loads a shutter still flashes amber, not acid green.
+
+## Shore fights (shore-fights): a ship resting on what never breaks
+
+- A slow ship with its nose held down into an upward face (up to some 72 degrees steep) now rests there till steered off, where it slid on or off before (`stepAtmosphere`, `held`). Flown on real pieces, 1 or 2 of 60 slow nose-down arrivals with the throttle closed; none at full throttle; all came off by steering up. Bearing only what of the fall goes into the face was tried: a ship in one tested dip stayed there again, and on a flat face it slid little farther.
+- A dart, a strafer or a wingman set by hand in one dip (shore seed 6, sector 8, about -626, 115, -793) keeps aiming down into it and stays; it did before too.
+- Untested: that a breakable thing bears nobody, and a face leaning just under the limit (`BEARS`, 0.3).
+
+## Small known issues, noted up to 30 December
+
+Seen while checking PRs; none looked at again since. One line each.
+
+- Rogues' space (#719): a gunboat and a pilot can stand still on two sides of one hull plate, both shooting into it.
+- Breaking Shore (#720): two solid balls in the open hull have nothing drawn there.
+- Rogues' space (#718): a few solid balls where no frame is drawn, and none on the `half` ship's engine bells; mending it moves #719's fights.
+- HUD (seen at #682): in Verdana the boss bar overlaps the low-flight badge at 1200x1600 (`hudtop`).
+- Freighters (#686): `modelcheck` calls both Hegemony freighters too dark; the `route-map` shot fails at a card click.
+- Frame budget (seen at #682): two whole armies in `groundwarperf` stood at 1.92 of 2, four outposts at IV in `baseperf` at 1.91 of 2.
+- Vehicle colours (#674): `fieldPaint` (`gen/palettes.js`) only copies `VEHICLE_PAINTS`; `world.js` can read it directly.
+- The Crescent (#558): broken first, its wave reads 1.45 to 1.49 against 1.23 in the model.
+- Bolt-on armour (#596): its plates may just touch the two guns on a Shepherd in the hardest turn (`gunberth.js` measures without them).
+- Shot scenes `radar` and `batteries` failed on main on 26 December.
+- Cairn: rock still shows at one spot behind the strip's back end (x -252, z 316).

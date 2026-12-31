@@ -3,11 +3,12 @@
 // carries what crosses a warp (score, kills, defeats, hull, the selected secondary, what twists have paid, the
 // consumables carried and the one selected, what the warp shop was paid, the ship it was launched in) and banks the
 // run into saved progress once, when it ends.
+import { FLYERS_FROM } from './bloomflyers.js';
 import { broodRoom } from './broodshop.js';
 import { BOUGHT, SEEDS, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
-import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
-import { GAS } from '../gen/terrain.js';
+import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, ROGUE_SPACE, environmentOf, planSector, seedFor } from '../gen/scene.js';
+import { GAS, SHORE } from '../gen/terrain.js';
 import { GIVEN_SHIP, SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { PLAYABLE_SIDES, SIDE_IDS, SIM_SIDES, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
@@ -17,7 +18,8 @@ import { KITS, aceKitAt, gunsAtSector, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
 import { darkState } from './dark.js';
 import { satelliteOver } from './rivalsat.js';
-import { BORDER_FROM, INCURSION_PAY, alienWorld, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, territoryFor } from './territory.js';
+import { leftAbove } from './satbelow.js';
+import { BORDER_FROM, INCURSION_PAY, ROGUE_HELD, alienWorld, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, rogueHeld, territoryFor } from './territory.js';
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
@@ -34,6 +36,7 @@ import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { FRONT_WAVES, frontOn } from './fronts.js';
+import { ROGUE_BOSS, ROGUE_FROM, ROGUE_ODDS, ROGUE_WAVES, givesWay, wayPast } from './roguecard.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
 import { BETWEEN, FEAST, bayOn, portPays, quieter, thingAt, yardOn, yardWork } from './base.js';
 import { angered, attackCard, comesFrom, comesNext, inSpace, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
@@ -166,7 +169,7 @@ const routePlanet = (run) => run.planet && !isBaseFight(run.mix);
  * (see offerDuels), which `log`, the pilot log of the sector just flown (the sim's `pilotLog`), is asked about: a mate
  * downed in it is fit no longer. `homeNow` is your capital after that sector (homeAfter): how often it comes, and lost, never,
  * nor a battle to fly it in. `voyage` is the story after that sector (voyageAfter): its chapter's sector may stand in for a card (storycard.js offerStory).
- * Last of all a planet's card may be a battle on its ground (offerFronts): `front`, null for none.
+ * Then a planet's card may be a battle on its ground (offerFronts): `front`, null for none. Last of all one card may be rogue space (offerRogues).
  * Redrawn with the gate key (storyrelics.js redraw), every card is drawn anew from the same odds, but for the ones that are owed.
  */
 export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, voyage = run.voyage) {
@@ -214,7 +217,26 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, 
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
   const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
   const owed = (run.bossless ?? 0) >= BOSSLESS_MAX;
-  return offerFronts(run, k, route, offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length, owed }), owed);
+  const drawn = offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length, owed });
+  return offerRogues(run, k, route, offerFronts(run, k, route, drawn, owed), allowed);
+}
+
+/**
+ * `cards` (sector `k`'s, drawn for `run` along `route`, as they would be without it) with one of them rogue space, or as they are: from
+ * ROGUE_FROM with ROGUE_ODDS, once a run, taken or passed (`rogueOffered` on each card says it, for the run to note: see sectorOf), in place of a
+ * card that givesWay and only beside one that is a wayPast it. Drawn on a stream of its own, so nothing else on any card moves. It goes down to the
+ * shore where a planet is `allowed`, and ends on its own boss (ROGUE_BOSS) always. A run that begins late is dealt none on the way there: nobody chose it.
+ */
+function offerRogues(run, k, route, cards, allowed) {
+  if (k < ROGUE_FROM || run.rogueOffered || k <= (run.skipped ?? 0) + 1) return cards;
+  const rng = createRng(hashSeed(run.seed, 'rogue space', k, route));
+  const places = cards.filter((c) => givesWay(c) && cards.some((other) => other !== c && wayPast(other)));
+  if (!rng.chance(ROGUE_ODDS) || places.length === 0) return cards;
+  const taken = rng.pick(places);
+  return cards.map((c) => ({
+    ...c, rogueOffered: true,
+    ...(c === taken && { environment: ROGUE_SPACE, territory: ROGUE_HELD, planet: allowed, biome: allowed ? SHORE : null, spaceWaves: allowed ? ROGUE_WAVES : null, boss: ROGUE_BOSS, twist: null }),
+  }));
 }
 
 /**
@@ -428,12 +450,21 @@ const CREATURES = {
 
 /**
  * The rogues' space (gen/roguespace.js): only what they fly themselves, each from the sector that first has it, and a Reaver
- * with a raid of theirs. Gunboats are what makes it hard: a dart or a strafer hits little among the wrecks. Its waves are
- * ROGUE_WEIGHT the size of others', of up to two gunboats each: about as hard as with a navy's mix, and all rogues.
+ * with a raid of theirs. Its waves are ROGUE_WEIGHT the size of others'. Gunboats are what makes it hard, a dart or a strafer
+ * hits little among the wrecks, but those of two or three at once hurt only a slower pilot: a good one has each down before the next bears.
  */
 const ROGUE_MIX = Object.freeze([['dart', 0.3], ['strafer', 0.3], ['gunboat', 0.4]]);
 const ROGUE_WEIGHT = 1.25;
-const ROGUE_CAP = Object.freeze({ gunboat: 2 });
+/**
+ * So in some of its sectors one wave (the one before a raid's) opens on a whole watch of gunboats, one and then two by two, each from
+ * behind a wreck with none of them at it still: all of them out in some six seconds. With odds `odds` in the card's first sector, `more` in each after it, up to `most`.
+ */
+export const ROGUE_WATCH = Object.freeze({ guns: 7, odds: 0.3, more: 0.025, most: 0.45 });
+export const watchOdds = (s) => Math.min(ROGUE_WATCH.most, ROGUE_WATCH.odds + ROGUE_WATCH.more * Math.max(0, s - ROGUE_FROM));
+/** What each ship of its waves pays, points and bounty, as a share of any other's: they come straight at you and fall fast, where another sector's have to be hunted. */
+export const ROGUE_PAY = 0.45;
+/** The most of theirs that are up at once over the Breaking Shore, by role. */
+export const SHORE_CAP = Object.freeze({ gunboat: 2 });
 
 /** Past CURVE_TOP a sector's mix carries its rise: the creatures' shares grow this much of themselves a sector… */
 const CREATURE_STEP = 0.05;
@@ -538,7 +569,16 @@ export const FUSION_SHARE = 0.3;
 export const FUSION_STEP = 0.01;
 export const FUSION_MAX = 0.7;
 export const fusionShare = (s) => Math.max(0, Math.min(FUSION_MAX, FUSION_SHARE + FUSION_STEP * (s - BORDER_FROM)));
-const BLOOM_CREATURES = Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4]]);
+/**
+ * The Bloom's flyers' shares (from FLYERS_FROM), in space and over planets. In space they weigh their work in a wave
+ * (WAVE_WEIGHT), and at 0.035 each, 3 apiece, they made its sectors a third harder; a planet sends its fliers one at a
+ * time, where no weight applies.
+ */
+const SPACE_FLYERS = Object.freeze({ striker: 0.02, gunner: 0.02, shutter: 0.015 });
+const PLANET_FLYERS = Object.freeze({ striker: 0.035, gunner: 0.035, shutter: 0.035 });
+const bloomCreatures = (flyers) => Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4], ...Object.entries(FLYERS_FROM).map(([role, from]) => [role, flyers[role], from])]);
+const BLOOM_CREATURES = bloomCreatures(SPACE_FLYERS);
+const PLANET_CREATURES = bloomCreatures(PLANET_FLYERS);
 /** The hosts a fusion is drawn from: the other sides, each building its raiders its own way (see gen/sidekits.js). */
 export const FUSION_HOSTS = Object.freeze([...SIDE_IDS, 'rogue']);
 
@@ -569,13 +609,13 @@ export const CLUMP_ODDS = 0.5;
  * 12), so 1.3, the fields' shift at sector 12, holds from the first incursion on. These are where every band holds under the incursion's ceiling
  * (tests/curve.test.js; tune with tests/tools/incursion.mjs, hence not frozen). The Hegemony's kinetic guns cut the
  * Bloom's flesh fast enough to fall under the gunned floor and the upgrades floor, so their incursions are more fusions,
- * fewer creatures and fewer bodies: with the creatures at 1.3, no size held both the gunned floor (on the Ricochet gun)
- * and the ceiling (with the penetration missile).
+ * fewer creatures and fewer bodies. Theirs sit between two limits: the gunned floor (0.903 of 0.9, on the Ricochet gun)
+ * and the ceiling on attrition (1.791 of 1.8, with the penetration missile).
  */
 export const INCURSION_WAVES = {
   unaligned: { bodies: 1, fusions: 0.4, creatures: 1.3 },
   compact: { bodies: 1, fusions: 0.4, creatures: 1.3 },
-  hegemony: { bodies: 0.81, fusions: 0.655, creatures: 1.15 },
+  hegemony: { bodies: 0.85, fusions: 0.68, creatures: 1.05 },
 };
 export const INCURSION_EARLY = 1.02; // bodies again before BORDER_FROM, or the Hegemony's step from sector 6 to 7 is 9%
 /**
@@ -600,7 +640,7 @@ function bloomSizes(rng, s, total, scale) {
  * Bloom space's fliers on a surface, with no mix shift (see surfaceMix): its skimmers and creatures. Its fusions stay in
  * space for now: a surface's fliers spawn one role at a time with no host to draw (see world.js directSurface).
  */
-const BLOOM_SURFACE = (s) => grownMix([['skimmer', 1]], arrived(BLOOM_CREATURES, s), 1);
+const BLOOM_SURFACE = (s) => grownMix([['skimmer', 1]], arrived(PLANET_CREATURES, s), 1);
 
 /** Every creature role a mix may hold: the fields', and Bloom space's skimmers and creatures. */
 export const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES), BLOOM_CREATURES].flatMap((list) => list.map(([role]) => role))]);
@@ -608,9 +648,10 @@ export const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES
  * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
  * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
  * of its creatures in a city or over a gas giant, which have nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
- * they are (so there they sum to less than 1; over a gas giant, with no hills to break a heavy ship's sight, darts take their room).
+ * they are, and on the Breaking Shore only what the rogues fly (so there they sum to less than 1; over a gas giant, with no hills to break a heavy ship's sight, darts take their room).
  */
 export function surfaceMix(s, environment, biome, territory = null, you = null) {
+  if (biome === SHORE) return roleMix(s, 'rogue');
   const mix = (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
     .filter(([role]) => (biome !== 'city' && biome !== GAS && you !== 'bloom') || !CREATURE_ROLES.has(role));
   if (biome !== GAS) return mix;
@@ -619,15 +660,17 @@ export function surfaceMix(s, environment, biome, territory = null, you = null) 
 }
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
-export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
+export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2, striker: 1, gunner: 1, shutter: 1 };
 /** The escorts: one drawn as a wave's first group goes behind the next, so it spawns with a ship to screen. */
 const ESCORTS = new Set(['pulsedrone']);
 
 /**
  * What a role counts for toward a wave's size (1 unless listed). A needlefin group is a whole shoal; a Tether's
- * toughness takes the place of other ships in its wave, so the sector's work stays what it was.
+ * toughness takes the place of other ships in its wave, so the sector's work stays what it was. So do the Bloom's
+ * flyers'. By its work for a first gun over a unit's in Bloom space a striker is 3 to 4, a gunner 4 to 5 and a shutter, its plates
+ * shut, 10 to 12; the first two weigh a little more, or an unaligned pilot's kill time goes over its band.
  */
-export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3 });
+export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3, striker: 5, gunner: 6, shutter: 11 });
 
 export function pickRole(rng, mix) {
   let x = rng.next();
@@ -691,16 +734,16 @@ export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer
 
 /**
  * One wave of `size` from `mix`: a dart pack of up to three, a skimmer shoal of SKIMMER_SHOAL (its size drawn, so
- * uneven), or one of any other role. A role past its cap (`caps`), or heavier than what is left (by WAVE_WEIGHT), becomes
+ * uneven), or one of any other role. A role past its cap (WAVE_CAP), or heavier than what is left (by WAVE_WEIGHT), becomes
  * the `filler`'s pack: a dart pack, or in Bloom space a skimmer shoal. An escort (ESCORTS) drawn first goes second.
  */
-export function planWave(rng, mix, size, filler = 'dart', shoalRng = rng, caps = WAVE_CAP) {
+export function planWave(rng, mix, size, filler = 'dart', shoalRng = rng) {
   const groups = [];
   const flown = {};
   for (let left = size; left > 0;) {
     let role = pickRole(rng, mix);
     const weight = WAVE_WEIGHT[role] ?? 1;
-    if ((flown[role] ?? 0) >= (caps[role] ?? Infinity) || weight > left) role = filler;
+    if ((flown[role] ?? 0) >= (WAVE_CAP[role] ?? Infinity) || weight > left) role = filler;
     const count = role === 'dart' ? Math.min(DART_PACK, left) : role === 'skimmer' ? Math.min(shoalRng.int(...SKIMMER_SHOAL), left) : 1;
     flown[role] = (flown[role] ?? 0) + count;
     groups.push({ role, count });
@@ -738,6 +781,8 @@ export const FINALE_SCALE = 1.25;
  * spitters, its thorns and what it wakes are the rest of it, so that a boss-less incursion weighs what the bands allow.
  */
 export const CRESCENT_WAVE = 0.65;
+/** …less the room of a gunner and a striker, over the skimmers they fly in place of, from the sector its packs end in one or the other (crescentbrood.js). */
+export const crescentPays = (s) => (s >= FLYERS_FROM.gunner ? WAVE_WEIGHT.gunner + WAVE_WEIGHT.striker - 2 : 0);
 /** …and the wave a navy's cruiser leads (see cruiserwave.js), by its design. */
 export const CRUISER_WAVE = Object.freeze({ crescent: CRESCENT_WAVE, vigil: 0.8, bombard: 0.9 });
 /**
@@ -803,12 +848,12 @@ export function planWaves(rng, s, environment = null, {
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
   const grow = (w) => (w < total - 1 ? 1 : cruiser ? CRUISER_WAVE[cruiser] : finale ? FINALE_SCALE : 1); // the final wave's (see `finale`, `cruiser`)
   const sizes = bloom
-    ? bloomSizes(rng.fork('bloom sizes'), s, total, sized.bodies * (s < BORDER_FROM ? INCURSION_EARLY : 1)).map((n, w) => (grow(w) === 1 ? n : Math.max(1, Math.round(grow(w) * n))))
+    ? bloomSizes(rng.fork('bloom sizes'), s, total, sized.bodies * (s < BORDER_FROM ? INCURSION_EARLY : 1)).map((n, w) => (grow(w) === 1 ? n : Math.max(1, Math.round(grow(w) * n) - (cruiser === 'crescent' ? crescentPays(s) : 0))))
     : Array.from({ length: total }, (_, w) => Math.round(grow(w) * scale * (environment === 'rogue' ? ROGUE_WEIGHT : 1) * waveSize(s, w)));
   const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');
   for (let w = 0; w < total; w++) {
     const elite = w === eliteWave;
-    const groups = planWave(rng, roles, elite ? Math.round(ELITE_SHARE * sizes[w]) : sizes[w], bloom ? 'skimmer' : 'dart', shoals, environment === 'rogue' ? ROGUE_CAP : WAVE_CAP);
+    const groups = planWave(rng, roles, elite ? Math.round(ELITE_SHARE * sizes[w]) : sizes[w], bloom ? 'skimmer' : 'dart', shoals);
     const clumped = bloom ? groups.map((g, i) => (i > 0 && clumps.chance(CLUMP_ODDS) ? { ...g, clump: true } : g)) : groups;
     waves.push(elite ? clumped.map((g) => ({ ...g, elite: true })) : clumped);
   }
@@ -833,6 +878,9 @@ export function planWaves(rng, s, environment = null, {
       if (kit) g.kit = kit;
     }));
   }
+  if (environment === 'rogue' && total > 1 && rng.fork('watch').chance(watchOdds(s))) { // last, so none of it leads or carries a kit
+    waves[Math.floor(total / 2) - 1].unshift(...Array.from({ length: ROGUE_WATCH.guns }, (_, i) => ({ role: 'gunboat', count: 1, watch: true, ...(i > 0 && i % 2 === 0 && { clump: true }) })));
+  }
   if (territory) {
     const [holder, other = holder] = territory.sides;
     const fusions = sideRng.fork('fusions'); // which of the Bloom's raider groups are fusions, and their hosts
@@ -852,7 +900,7 @@ export function planWaves(rng, s, environment = null, {
     }
   }
   if (you === 'bloom' && !refill) for (const [w, groups] of waves.entries()) waves[w] = groups.filter((g) => !CREATURE_ROLES.has(g.role)); // a Bloom pilot's creatures
-  const open = territory?.kind === 'open';
+  const open = territory?.kind === 'open' || rogueHeld(territory);
   if (raidRng && total > 0 && s >= RAID_FROM && raidRng.chance(open ? OPEN_RAID_ODDS : RAID_ODDS)) {
     const reaver = reaverRng && s >= REAVER_FROM && reaverRng.chance(open ? REAVER_OPEN_ODDS : REAVER_ODDS);
     const raid = reaver ? [{ role: 'reaver', count: 1 }] : planWave(raidRng, roleMix(s, environment === 'rogue' ? environment : null), RAID_SIZE);
@@ -910,6 +958,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     battle: null,  // this sector's fleet battle (see battle.js): `{ rival }`, the side whose capital yours fights, or null
     lastBattle: 0, // the last sector whose route offered a fleet battle (0: none), which the next is due by (see battleroute.js)
     snared: false, // this sector was reached through a jump trap (see snared), which pays as an ambush does
+    rogue: false,    // this sector is the rogues' space, over their shore where it goes down to a planet
+    rogueOffered: false, // a route has offered it, which none does twice in a run (see offerRogues)
     deadShip: false, // a dead ship is adrift in this sector (see deadShipAt)
     afterEvent: false, // the sector before drew a space event, so this one has none (see spaceevents.js)
     lastTrap: 0,   // the last sector with a jump trap (0: none), which the next waits on
@@ -975,6 +1025,8 @@ const sectorOf = (run, card) => ({
   twist: card.twist,
   mix: card.mix,
   territory: card.territory,
+  rogue: rogueHeld(card.territory),
+  rogueOffered: Boolean(run.rogueOffered || card.rogueOffered),
   capital: card.capital,
   capitalRaids: run.capitalRaids + (card.capital && card.capital !== RAIDED.bloom ? 1 : 0),
   battle: card.battle ?? null,
@@ -1011,9 +1063,9 @@ const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) =>
 export const onBase = (run) => (run.both ? run.leg === 'surface' : Boolean(run.fight) && !inSpace(run.fight));
 /**
  * The run back at the start of its sector, on its space leg, with `changes` (a twist, a seed: debug): what its legs
- * since banked (see foldLeg) is dropped, so a sector flown again counts once.
+ * since banked (see foldLeg) is dropped, so a sector flown again counts once. It is rogue space where its territory is.
  */
-export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase({ ...run, both: null }) ? 'surface' : 'space', both: null, carry: null, snared: false, deadShip: false, ...changes });
+export const restartSector = (run, changes = {}) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase({ ...run, both: null }) ? 'surface' : 'space', both: null, carry: null, rogue: rogueHeld(changes.territory ?? run.territory), snared: false, deadShip: false, ...changes });
 
 /** A jump trap (the jump trap design) comes only from this sector… */
 export const TRAP_FROM = 4;
@@ -1024,14 +1076,14 @@ export const TRAP_GAP = 4;
 
 /**
  * Whether the jump to `card` (one of routeCards(run)) is pulled out of hyperspace by a Snare (see snare.js): from
- * TRAP_FROM, TRAP_GAP sectors or more after the last, into a solo sector with a space leg that no Bloom holds and that
+ * TRAP_FROM, TRAP_GAP sectors or more after the last, into a solo sector with a space leg that neither the Bloom nor the rogues hold and that
  * is no ambush already, and never just after or into a raid, fleet battle or duel; then TRAP_ODDS by the run's own seed.
  */
 export function snared(run, card) {
   const k = run.sector + 1;
   if (k < TRAP_FROM || (run.lastTrap && k - run.lastTrap < TRAP_GAP)) return false;
   if (run.capital || run.battle || run.mix?.duel) return false;
-  if (card.mix?.kind !== SOLO.kind || card.capital || card.battle || card.planet || card.twist === 'ambush' || bloomHeld(card.territory)) return false;
+  if (card.mix?.kind !== SOLO.kind || card.capital || card.battle || card.planet || card.twist === 'ambush' || bloomHeld(card.territory) || rogueHeld(card.territory)) return false;
   return createRng(hashSeed(run.seed, 'trap', k)).chance(TRAP_ODDS);
 }
 
@@ -1073,8 +1125,8 @@ export function atWarp(run, sim) {
 /** How the skipped attack ended, to tell as `run` arrives in `sim`, or null: a jump trap on the way has its own words, and it is told out of it. */
 export const heldToTell = (run, sim) => (sim.snare ? null : run.held);
 
-/** The attack offered beside `cards`, the route's, for `run` at its warp, or null: choosing it leaves the count of battles offered as they do. */
-export const attackBeside = (run, cards) => run.attack && { ...run.attack, battleOffered: cards[0].battleOffered };
+/** The attack offered beside `cards`, the route's, for `run` at its warp, or null: choosing it leaves what counts as offered (a battle, rogue space) as they do. */
+export const attackBeside = (run, cards) => run.attack && { ...run.attack, battleOffered: cards[0].battleOffered, ...(cards[0].rogueOffered && { rogueOffered: true }) };
 
 /** The run with the fight over your base settled as it stands in `sim`. */
 function baseSettled(run, sim) {
@@ -1245,6 +1297,7 @@ export function foldLeg(run, sim, leg) {
         pilot: w.mate ? trusting(w.mate, sim.pilotLog) : null, // a squadron mate's who they are (see squadron.js)
       })),
       ...(crewsMend(run.voyage) && { crews: sim.wreckCrews?.gave() ?? run.carry?.crews }), // the ground has none, and the orbit after it remembers
+      ...(sim.rivalSat && { satellite: leftAbove(sim.rivalSat) }), // their satellite over the planet, for the ground under it (satbelow.js)
       ...(sim.snare && { survivors: sim.survivors() }), // a jump trap's fighters left alive, waiting in the sector
       // A spore call whose creatures were all shot down is over.
       beacon: sim.beacon && !(sim.beacon.spore && !sim.wing.some((w) => w.spore && w.alive)) ? { ...sim.beacon } : null,
@@ -1269,14 +1322,14 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
   const seed = run.sectorSeed, voyage = voyageHere(run);
   let surface = onBase(run) ? { biome: 'base' } : null;
   if (!run.fight && !run.both && run.planet && run.leg === 'surface') {
-    const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
+    const plan = planSector(seed, run.rogue ? ROGUE_SPACE : null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
     if (walker) surface.walker = walker;
     if (airfield !== undefined) surface.airfield = airfield; // one wherever it fits, or none (debug, and the tests' tools)
   }
   return {
-    seed,
+    seed, ...(run.rogue && !biome && { environment: ROGUE_SPACE }),
     sector: {
       number: run.sector, curve: curveOf(run), boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
       capital: run.capital, battle: run.battle, ...(run.front && run.planet && !biome && { front: { ...run.front, walker: true } }), yours: run.home ? capitalPerks(run.home) : null, foes: run.foes ?? null,
@@ -1285,6 +1338,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
       ...(run.deadShip && run.leg !== 'trap' && { deadShip: true }),
       ...(run.afterEvent && { afterEvent: true }),
       ...(satelliteOver(run) && { satellite: satelliteOver(run) }), // …and their satellite over it
+      ...(run.leg === 'surface' && run.carry?.satellite && { below: run.carry.satellite }), // …as you left it, from the ground (satbelow.js)
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
@@ -1408,7 +1462,7 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
  */
 export function masteryGained(run, sim) {
   const defeated = addCounts(run.defeated, sim.defeated);
-  const bosses = [...Object.keys(BOSS_FROM), ...Object.values(RAIDED)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
+  const bosses = [...Object.keys(BOSS_FROM), ROGUE_BOSS, ...Object.values(RAIDED)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses + attacksHeld(run, sim) + frontsFought(run, sim).won;
 }
 
@@ -1696,12 +1750,12 @@ function mergeWord(saved) {
     : null;
 }
 
-/** What a summary says of an attack on your base, `{ by, fell, broken }`: how it stands, as you leave it. (Debug's, which the run knows nothing of.) */
+/** What a summary says of an attack on your base, `{ by, fell, broken, wrecks? }`: how it stands, as you leave it. (Debug's, which the run knows nothing of.) */
 function toldOf(fight) {
-  const { by, fell, broken } = fight.settle();
-  return { by, fell, broken };
+  const { base, ...told } = fight.settle();
+  return told;
 }
-const mergeBaseLine = (b) => (isRecord(b) && SIM_SIDES.includes(b.by) ? { base: { by: b.by, fell: b.fell === true, broken: cleanAmount(b.broken) } } : null);
+const mergeBaseLine = (b) => (isRecord(b) && SIM_SIDES.includes(b.by) ? { base: { by: b.by, fell: b.fell === true, broken: cleanAmount(b.broken), ...(cleanAmount(b.wrecks) && { wrecks: cleanAmount(b.wrecks) }) } } : null);
 
 /**
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net

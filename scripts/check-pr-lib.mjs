@@ -200,16 +200,18 @@ export function surfaceTests(sources) {
  * that import a changed file, first the short ones (as in the quick step), then the changed, then the nearest: a changed file
  * counts for less the more tests import it. Those that `times` puts over RELATED_SECONDS, the curves and the timing tests
  * are only named (`slow`), but not those of `always`, which run before the others (check-pr puts walkerTests among them).
- * Those of `naming` (see namingTests), imported or not, come after `always` and the changed tests, in their own order.
+ * After `always` and the changed tests come those of `read` (see readChanged) and then of `naming` (see namingTests),
+ * imported or not, each in its own order.
  */
-export function relatedTests(sources, changed, changedTests, times, surface = [], always = [], naming = []) {
+export function relatedTests(sources, changed, changedTests, times, surface = [], always = [], naming = [], read = []) {
   const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f))
     .map(([f, text]) => ({ f, hits: new Set(imports(text, posix.dirname(f)).filter((i) => changed.includes(i))) })).filter((t) => t.hits.size);
   const near = ({ hits }) => [...hits].reduce((sum, i) => sum + 1 / importers.filter((t) => t.hits.has(i)).length, 0);
   const short = (f) => f in times && lengthOf(times[f]) < QUICK_SECONDS;
-  const nearness = new Map([...[...surface, ...always, ...naming].map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
+  const nearness = new Map([...[...surface, ...always, ...naming, ...read].map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
   const must = (f) => surface.includes(f) || always.includes(f); // all of them run, however long that takes: so before the others
-  const rank = (f) => (!naming.length ? 0 : changedTests.includes(f) ? -1 : naming.includes(f) ? naming.indexOf(f) : naming.length);
+  const first = [...new Set([...read, ...naming])];
+  const rank = (f) => (!first.length ? 0 : changedTests.includes(f) ? -1 : first.includes(f) ? first.indexOf(f) : first.length);
   const found = [...nearness].sort(([a, x], [b, y]) => must(b) - must(a) || rank(a) - rank(b) || short(b) - short(a) || (x === y ? a.localeCompare(b) : y - x)).map(([f]) => f);
   const slow = found.filter((f) => !always.includes(f) && (isSlow(f) || (f in times && lengthOf(times[f]) > RELATED_SECONDS)));
   return { run: found.filter((f) => !slow.includes(f)), slow };
@@ -218,18 +220,28 @@ export function relatedTests(sources, changed, changedTests, times, surface = []
 const DECLARED = /^(export\s+)?(?:default\s+)?(?:async\s+)?(?:const|let|var|class|function)\b\s*\*?\s*([A-Za-z_$][\w$]*)/;
 const TOP = /^(?:export|import|const|let|var|class|function|async|\/\/|\/\*)\b|^\/[/*]/;
 
-/** The exported declarations of a module, by name: the lines each takes, and whether it is a table (an object or array written out, frozen or not). */
-export function exportsOf(source) {
+/** The top-level declarations of a module, by name: the lines each takes, whether it is exported, and whether it is a table (an object or array written out, frozen or not). */
+function declarationsOf(source) {
   const lines = source.split('\n'), found = new Map();
   const listed = new Set([...source.matchAll(/^export\s*\{([^}]*)\}(?!\s*from)/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim().split(/\s+as\s+/)[0])));
   for (const [i, line] of lines.entries()) {
     const m = DECLARED.exec(line);
-    if (!m || (!m[1] && !listed.has(m[2]))) continue;
+    if (!m) continue;
     let to = i + 1;
     while (to < lines.length && !TOP.test(lines[to])) to += 1;
-    found.set(m[2], { from: i + 1, to, table: /=\s*(?:(?:Object\.)?\w*[fF]reeze\w*\(\s*)?[[{]/.test(line) });
+    found.set(m[2], { from: i + 1, to, exported: !!m[1] || listed.has(m[2]), table: /=\s*(?:(?:Object\.)?\w*[fF]reeze\w*\(\s*)?[[{]/.test(line) });
   }
   return found;
+}
+
+export const exportsOf = (source) => new Map([...declarationsOf(source)].filter(([, d]) => d.exported));
+
+const NOT_CODE = /^\s*(\/\/|\/?\*|$)/;
+/** Whether a changed line of `changes` in `file` lies within a declaration, of its lines before (`old`) or after (`now`). */
+function touched(changes, file) {
+  const lines = changes.filter((c) => c.file === file && !NOT_CODE.test(c.text));
+  const within = (range, sign) => !!range && lines.some((c) => c.sign === sign && c.line >= range.from && c.line <= range.to);
+  return (old, now) => within(old, '-') || within(now, '+');
 }
 
 /**
@@ -240,13 +252,28 @@ export function changedExports(base, head, changes) {
   const out = [];
   for (const file of new Set(changes.map((c) => c.file))) {
     if (!(file in base)) continue; // new: nothing there could have read it
-    const was = exportsOf(base[file]), is = exportsOf(head[file] ?? '');
-    const lines = changes.filter((c) => c.file === file && !/^\s*(\/\/|\/?\*|$)/.test(c.text));
-    const within = (range, sign) => !!range && lines.some((c) => c.sign === sign && c.line >= range.from && c.line <= range.to);
+    const was = exportsOf(base[file]), is = exportsOf(head[file] ?? ''), hit = touched(changes, file);
     for (const [name, old] of was) {
       const now = is.get(name);
       if (!now) out.push({ file, name, gone: true, table: false });
-      else if (within(old, '-') || within(now, '+')) out.push({ file, name, gone: false, table: now.table });
+      else if (hit(old, now)) out.push({ file, name, gone: false, table: now.table });
+    }
+  }
+  return out;
+}
+
+/** The exported names that call a function of their own file that the change touches, as `{ file, name }`. */
+function callers(base, head, changes) {
+  const out = [];
+  for (const file of new Set(changes.map((c) => c.file))) {
+    if (!(file in base) || !(file in head)) continue;
+    const was = declarationsOf(base[file]), is = declarationsOf(head[file]), hit = touched(changes, file);
+    const moved = [...is].filter(([name, now]) => hit(was.get(name), now)).map(([name]) => name);
+    const lines = head[file].split('\n');
+    for (const [name, d] of is) {
+      if (!d.exported) continue;
+      const body = lines.slice(d.from - 1, d.to).filter((l) => !NOT_CODE.test(l)).join('\n');
+      if (moved.some((f) => f !== name && new RegExp(`(?<![\\w$])(?<!(?<!\\.\\.)\\.)${f.replace(/\$/g, '\\$')}\\s*\\(`).test(body))) out.push({ file, name });
     }
   }
   return out;
@@ -363,6 +390,19 @@ export function namingTests(sources, keys) {
 export const walkerTests = (sources, names, times) => [...readersOf(sources, names)]
   .filter(([file, mine]) => [...mine.values()].some(Boolean) && isQuick(file, times)).map(([file]) => file);
 
+/**
+ * The tests of `sources` that import by name an export the change touched, in its own body or in a function of its file
+ * that it calls (of `base`, `head` and `changes` as changedExports takes them), the ones to run first: the rarer the name
+ * the sooner (a long test of a rare name before the hundreds that read `createSim`), then the quick, then the shorter.
+ */
+export function readChanged(sources, base, head, changes, times) {
+  const found = readersOf(sources, [...changedExports(base, head, changes), ...callers(base, head, changes)]);
+  const count = new Map();
+  for (const mine of found.values()) for (const key of mine.keys()) count.set(key, (count.get(key) ?? 0) + 1);
+  return [...found].map(([file, mine]) => ({ file, slow: !isQuick(file, times), readers: Math.min(...[...mine.keys()].map((k) => count.get(k))), seconds: lengthOf(times[file] ?? 0) }))
+    .sort((a, b) => a.readers - b.readers || a.slow - b.slow || a.seconds - b.seconds || a.file.localeCompare(b.file)).map((t) => t.file);
+}
+
 /** A name that more tests than this read says little of any one of them. */
 const COMMON = 30;
 /** How many of the files the change bears on are named (and run by `--slow`). */
@@ -386,11 +426,15 @@ export function bearing(sources, names, times, ran = []) {
   }).filter((t) => t.score).sort((a, b) => b.score - a.score || a.file.localeCompare(b.file)).map(({ file, why }) => ({ file, why }));
 }
 
-/** `run(file)` for each of `files` in order, `slots` side by side, none but those of `must` begun after `until` (ms): `{ results, left }`. */
-export async function runWithin(files, run, { slots, until, must = [], now = Date.now }) {
+/**
+ * `run(file)` for each of `files` in order, `slots` side by side: `{ results, left }`. None is begun after `until` (ms) but
+ * those of `must`, and those of `over.files` for `over.ms` more.
+ */
+export async function runWithin(files, run, { slots, until, must = [], over = { files: [], ms: 0 }, now = Date.now }) {
   const left = [...files], results = [];
+  const may = (f) => now() < until || must.includes(f) || (over.files.includes(f) && now() < until + over.ms);
   await Promise.all(Array.from({ length: slots }, async () => {
-    while (left.length && (now() < until || must.includes(left[0]))) results.push(await run(left.shift()));
+    for (let i = left.findIndex(may); i >= 0; i = left.findIndex(may)) results.push(await run(...left.splice(i, 1)));
   }));
   return { results, left };
 }

@@ -2,12 +2,13 @@
 // panel for what is picked, the words, and which place an arrow key goes to. Pure; ui/basemap.js draws it.
 import { LOTS, OUTPOSTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
 import {
-  allowed, allowsAt, BASE_NAME, BAY_EVERY, BAY_PRICES, BAY_WRECKS, bayWork, BEACON_SHIPS, breakAt, BUILDINGS, countOf, DEFENCES, dutyPlaces, fixAll, GARAGE_SALE, garageOf, keysOf, levelStands, MAKES, MEDICAL, movesFor, onDuty, placeOf, placesOf, placesTaken, PORT_PAYS, PORT_PRICES, portPays, POST_PRICES, postKey, readyOf, SAT_PRICES, SCHOOL, sellsFor, SHIP_PRICES, SPOT_AT, takesPlaces, thingAt, tryAct, VEHICLES, WORKSHOP_OFF, YARD_EVERY, yardWork, ZONES,
+  allowed, allowsAt, BASE_NAME, BAY_EVERY, BAY_PRICES, BAY_WRECKS, bayWork, BEACON_SHIPS, breakAt, BUILDINGS, countOf, DEFENCES, dutyPlaces, fixAll, garageOf, keysOf, levelStands, MAKES, MEDICAL, mendTimes, movesFor, onDuty, placeOf, placesOf, placesTaken, PORT_PAYS, PORT_PRICES, portPays, POST_PRICES, postKey, readyOf, SAT_PRICES, SCHOOL, sellsFor, SHIP_PRICES, SPOT_AT, takesPlaces, thingAt, tryAct, VEHICLES, WORKSHOP_OFF, YARD_EVERY, yardWork, ZONES,
 } from '../sim/base.js';
 import { GUNS } from '../sim/baseguns.js';
 import { UP_MOST } from '../sim/baseships.js';
 import { STAND_HULL } from '../sim/basestands.js';
 import { GARAGE, GARAGE_PLACES } from '../gen/garageplan.js';
+import { BAY } from '../sim/garagefight.js';
 import { SHIPS, listedShips } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
 import { scoreText } from './figures.js';
@@ -150,7 +151,7 @@ function satLine(base) {
 }
 
 /** What the Garage's repair bay does between battles at `level`. */
-const bayGives = (level) => `hurt ones whole in ${counted(BAY_EVERY[level - 1], 'sector', 'sectors')}, then ${BAY_WRECKS[level - 1] === 1 ? 'a wreck' : `${BAY_WRECKS[level - 1]} wrecks`}`;
+const bayGives = (level) => `${BAY.quick[level - 1]} quick repairs an attack, then ${BAY.timed[level - 1]} s each. After it, hurt ones whole in ${counted(BAY_EVERY[level - 1], 'sector', 'sectors')}, then ${BAY_WRECKS[level - 1] === 1 ? 'a wreck' : `${BAY_WRECKS[level - 1]} wrecks`}`;
 /** …and what it is on now, `Repairs 2, whole in 2 sectors`, or that it cannot. */
 function bayLine(base) {
   const { level, bay = 1, broken } = garageOf(base), work = bayWork(base);
@@ -304,10 +305,10 @@ function vehicleMoves(progress, at, ask) {
 export const makesFor = ({ side }) => (MAKES.includes(side) ? [side] : MAKES);
 /** The Garage's lists: the vehicles that stand ready, the wrecks, those in store, and those on sale, in the make `wants` where either may be had. The picked one is open. */
 function vehicleParts(progress, pick, ask, readOnly, wants) {
-  const { base } = progress, all = base.vehicles ?? [], ready = readyOf(base), makes = makesFor(progress), made = makes.includes(wants) ? wants : makes[0], mixed = new Set(all.map((v) => v.make)).size > 1;
+  const { base } = progress, all = base.vehicles ?? [], ready = readyOf(base), makes = makesFor(progress), made = makes.includes(wants) ? wants : makes[0], mends = mendTimes(base), mixed = new Set(all.map((v) => v.make)).size > 1;
   const own = (i, more) => {
     const at = `veh${i}`, v = all[i], open = pick === at;
-    const tags = [mixed && SIDES[v.make].short, v.broken ? 'broken' : v.hull !== undefined && `${Math.round(100 * (1 - v.hull))}% hurt`].filter(Boolean);
+    const tags = [mixed && SIDES[v.make].short, v.broken ? 'broken' : v.hull !== undefined && `${Math.round(100 * (1 - v.hull))}% hurt`, mends[at] && `whole in ${counted(mends[at], 'sector', 'sectors')}`].filter(Boolean);
     return rowOf(at, v.id, { level: v.level, broken: Boolean(v.broken), tags, go: at, opens: true, open, moves: open && !readOnly ? vehicleMoves(progress, at, ask) : [], ...more });
   };
   const rest = all.map((_, i) => i).filter((i) => !ready.includes(`veh${i}`));
@@ -317,7 +318,7 @@ function vehicleParts(progress, pick, ask, readOnly, wants) {
     { title: 'In store', rows: rest.filter((i) => !all[i].broken).map((i) => own(i, { btn: readOnly ? null : button(progress, { do: 'line', at: `veh${i}`, to: 0 }, 'Make ready'), cls: 'gold' })) },
     {
       title: 'For sale', choice: makes.length > 1 ? makes.map((id) => ({ act: { do: 'make', at: id }, label: SIDES[id].short, price: '', ok: true, on: id === made })) : null,
-      rows: readOnly || !GARAGE_SALE.open || thingAt(base, GARAGE.id).broken ? [] : Object.keys(VEHICLES).map((id) => rowOf(id, id, { tags: takesPlaces(id) > 1 ? ['2 places'] : [], line: THINGS[id][1], btn: button(progress, { do: 'buy', at: 'veh', id, make: made }, ''), cls: 'main' })),
+      rows: readOnly || thingAt(base, GARAGE.id).broken ? [] : Object.keys(VEHICLES).map((id) => rowOf(id, id, { tags: takesPlaces(id) > 1 ? ['2 places'] : [], line: THINGS[id][1], btn: button(progress, { do: 'buy', at: 'veh', id, make: made }, ''), cls: 'main' })),
     },
   );
 }
@@ -467,9 +468,8 @@ function place(at, x, z, kind, base, ui, lit) {
   };
 }
 
-/** The Garage's, broken too where a vehicle of its is: on the map from when it can be bought. */
+/** The Garage's, broken too where a vehicle of its is. */
 function garagePlace(base, ui) {
-  if (!GARAGE_SALE.open && !garageOf(base)) return [];
   const p = place(GARAGE.id, GARAGE.x, GARAGE.z, 'lot', base, ui, []);
   return [{ ...p, on: homeOf(ui.pick) === GARAGE.id, label: p.id ? `${p.label}, ${placesTaken(base)} of ${placesOf(base)} places in use` : 'Garage, not built' }];
 }

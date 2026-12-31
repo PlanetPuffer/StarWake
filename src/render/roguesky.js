@@ -3,6 +3,7 @@
 // points, so that no other part of the sky pays for them, none of them before the world and few where the gas is bright.
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
+import { ROGUE_WORLD } from '../gen/scene.js';
 import { createCubeBake } from './cubebake.js';
 import { HELD_GLSL, VOLUME_GLSL, uNoise } from './roguenoise.js';
 import { createSkyGate } from './skygate.js';
@@ -16,8 +17,8 @@ uniform vec3 uSunWay;
 ${VOLUME_GLSL}
 ${HELD_GLSL}
 const vec3 DEEP = vec3(0.006, 0.014, 0.045), GAS = vec3(0.03, 0.05, 0.15), BRIGHT = vec3(0.2, 0.26, 0.55), GLOW = vec3(0.6, 0.75, 1.0);
-const vec3 DOWN = vec3(-0.156, -0.934, -0.322); // to the middle of the world
-const float WIDE = 0.925;                      // the sine of half its width
+const vec3 DOWN = vec3(${ROGUE_WORLD.way.map((v) => v.toFixed(6)).join(', ')}); // to the middle of the world
+const float WIDE = ${ROGUE_WORLD.wide.toFixed(3)}; // the sine of half its width
 float many(vec3 p) { return fbm(p) * 0.8 + 0.2 * fbm(p * 5.3 + 3.0); }
 vec3 world(vec3 n, vec3 d, float lit) {
   vec3 p = n * 9.0;

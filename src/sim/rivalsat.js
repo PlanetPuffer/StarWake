@@ -1,4 +1,4 @@
-// A navy's satellite over a planet you attack (docs/superpowers/specs/2026-12-28-satellite-design.md §7), there as you arrive (its plans gen/rivalsatplan.js). It watches you: its dish
+// A satellite of theirs over a planet you attack, a navy's or the Bloom's (docs/superpowers/specs/2026-12-28-satellite-design.md §7), there as you arrive (its plans gen/rivalsatplan.js). It watches you: its dish
 // turns on you and lights up, and at CALL.at it calls the first wave, which waits for that. Fire on anything of it but the dish and it calls at once; break the dish first, and the wave
 // finds out for itself, later and without its light ships. While the dish stands the breathers are a relay's. Its berths mend raiders, its guns are a cruiser's small ones, slower. It
 // holds nothing up, and never makes a sector's raiders more. It is a cruiser to the rest of the sim (cruiser.js makeCruiser): in `sim.cruisers`, `sim.waveCruiser` and `sim.rivalSat`.
@@ -14,7 +14,6 @@ import { createDamageable } from './damage.js';
 import { past } from './berthway.js';
 import { arriving } from './hyperspace.js';
 import { spare } from './snare.js';
-import { bloomHeld } from './territory.js';
 import { walkerPay } from './walkerfight.js';
 import { makeFor } from './wing.js';
 
@@ -37,16 +36,17 @@ const SPLASH = 4;                       // a blast at the dish does this many ti
 const PARDON = 0.2;                     // …nor is what goes through it, so long after
 const LETS_GO = 45;                    // …and leaves at this speed
 const DISH_TURNS = 1.1;                // radians a second its dish turns
-const CRUISER = Object.freeze({ hegemony: 'bombard', compact: 'vigil' });
-/** Raiders that mend: a fighter flown by somebody, no creature and no big ship. */
-const MENDS = new Set(['dart', 'strafer', 'sniper', 'minelayer', 'frigate', 'shielder', 'rival']);
+/** How often its guns fire, before the rests: a cruiser's of its side; a pod between the two. */
+const FIRE = Object.freeze({ hegemony: FIRES.bombard.pdturret, compact: FIRES.vigil.pdturret, bloom: 1.8 });
+/** Raiders that mend: a light raider of its own side, no big ship and no creature that holds on to others. */
+const MENDS = new Set(['dart', 'strafer', 'sniper', 'minelayer', 'frigate', 'shielder', 'rival', 'skimmer', 'jelly', 'barbshell', 'veilwing']);
 
 /** The size of a navy's satellite in sector `number`: 0 small, 1 middling, 2 great. */
 export const satSize = (number) => LARGER.filter((from) => number >= from).length;
 
-/** The design of the satellite over the planet of `run`'s sector as you fly the space over it, or null: a navy's own planet, from SATS_FROM, with a fight above it that is not on you already, as an ambush is (the Bloom's: not yet). Never over your own base, whoever holds the space it is in: an attack on it (`fight`, or `both` once you have crossed) has a force of its own. */
+/** The design of the satellite over the planet of `run`'s sector as you fly the space over it, or null: a planet of a navy's or the Bloom's, from SATS_FROM, with a fight above it that is not on you already, as an ambush is. Never over your own base, whoever holds the space it is in: an attack on it (`fight`, or `both` once you have crossed) has a force of its own. */
 export function satelliteOver({ planet, leg, spaceWaves, territory, sector, twist, fight, both }) {
-  if (!planet || leg !== 'space' || fight || both || twist === 'ambush' || !((spaceWaves ?? 1) >= 1) || sector < SATS_FROM || territory?.kind !== 'rival' || bloomHeld(territory)) return null;
+  if (!planet || leg !== 'space' || fight || both || twist === 'ambush' || !((spaceWaves ?? 1) >= 1) || sector < SATS_FROM || territory?.kind !== 'rival') return null;
   return RIVAL_SATS[territory.sides[0]]?.[satSize(sector)].design ?? null;
 }
 
@@ -100,7 +100,7 @@ export function createRivalSat(world, plan, stand) {
   c.flight.position.copy(stand.pos);
   c.flight.quaternion.copy(stand.quaternion);
   armCruiser(world, c, rng, { cone: GUN_CONE, paid: true });
-  c.fireEvery = { pdturret: FIRES[CRUISER[plan.side]].pdturret * SAT_GUNS.rests };
+  c.fireEvery = { pdturret: FIRE[plan.side] * SAT_GUNS.rests };
   for (const p of c.parts) p.wave = null;
   const dish = c.parts.find((p) => p.role === 'satdish'), clear = c.hull.reach + CLEAR;
   let elsewhere = 0, now = 0, pardon = 0, pardonTill = 0; // the harm you have done all but its dish; this step's; how much a hit on the dish excuses of it, and till when

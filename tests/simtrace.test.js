@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spotted } from '../src/sim/spotted.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import * as progress from '../src/sim/progress.js';
-import { TRACED, tracedAttack } from './baseattackkit.js';
+import { TRACED, nextFilling, tracedAttack } from './baseattackkit.js';
 import * as basekit from './basefightkit.js';
 import * as pilots from './basepilots.js';
 import { DT } from './simkit.js';
@@ -29,4 +29,11 @@ for (const by of ['compact', 'hegemony']) test(`the three attacks of the ${by} h
     }
   }
   assert.deepEqual(saw, { ashore: true, followed: true, breach: true, ship: true });
+});
+
+test('the attacks at their fullest are the next seeds that fill, whichever those are', () => {
+  const fill = (seed) => (seed === 1 || seed === 3 ? null : `sim ${seed}`);
+  assert.deepEqual(nextFilling(fill), { seed: 2, sim: 'sim 2' });
+  assert.deepEqual(nextFilling(fill, 2), { seed: 4, sim: 'sim 4' });
+  assert.throws(() => nextFilling(() => null, 4), /seeds 5 to 24/);
 });

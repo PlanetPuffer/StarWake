@@ -155,13 +155,15 @@ export function createDuties(all = false) {
     }
   };
 }
+/** Whether `e` is part of the great ship that came for the base: a navy's cruiser on its errand, or the Crescent with its pods. */
+const ofCruiser = (e) => Boolean(e.mount?.host.errand || e.mount?.host.laden);
 /** Whether duty keeps base ship `w` from going for `e`. */
 function offDuty(w, e, sim) {
   const p = e.flight.position;
   if (w.withYou) return p.distanceTo(sim.player.flight.position) > WITH_YOU.reach;
-  return Boolean(w.guards) && p.distanceTo(w.guards.at) > w.guards.r && !(w.firstFor === 'cruiser' && e.mount?.host.errand);
+  return Boolean(w.guards) && p.distanceTo(w.guards.at) > w.guards.r && !(w.firstFor === 'cruiser' && ofCruiser(e));
 }
-const pull = (w, e) => (w.firstFor === 'cruiser' && e.mount?.host.errand ? (e === errandGun(e.mount.host) ? FIRST_FOR.gun : FIRST_FOR.cruiser) : w.firstFor === 'dropship' && e.landing ? FIRST_FOR.dropship : 1);
+const pull = (w, e) => (w.firstFor === 'cruiser' && ofCruiser(e) ? (e === errandGun(e.mount.host) ? FIRST_FOR.gun : FIRST_FOR.cruiser) : w.firstFor === 'dropship' && e.landing ? FIRST_FOR.dropship : 1);
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it does not count as within `most`. */
 function far(w, e, sim, most = Infinity) {
   if (e.friendly) return Infinity; // (first, though `fair` asks it too: two in three over your base are its own guns)

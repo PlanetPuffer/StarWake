@@ -15,8 +15,8 @@ import { stubGfx } from './stubgfx.js';
 const DT = 1 / 30, WHITE = new THREE.Color(1, 1, 1);
 /** `state` stood, with its `cars` by their place in the line, its three moving pieces, and `run(seconds)`, that says how many frames had anything move. */
 function stood(state = BASE_STATES.garage3) {
-  const driving = createDriving(), pieces = [0, -1, 1].map((by) => ({ by, mesh: new THREE.Object3D() })), all = {
-    driving, pieces, time: 0, cars: [],
+  const group = new THREE.Group(), driving = createDriving(group), pieces = [0, -1, 1].map((by) => ({ by, mesh: new THREE.Object3D() })), all = {
+    driving, group, pieces, time: 0, cars: [],
     stand(s) { all.cars = []; for (const v of garaged(s)) all.cars[v.i] = parkedVehicle(v); driving.stand(s, all.cars, pieces); },
     run(seconds) { let moved = 0; for (let t = 0; t < seconds - 1e-9; t += DT) if (driving.step(all.time += DT)) moved++; return moved; },
   };
@@ -264,4 +264,18 @@ test('they raise dust in the open only, and are heard: each as it wakes, the lif
   heard.gate = 0;
   for (let t = open.driving.out('west') + 4; t > 0; t -= 0.1) { open.run(0.1); open.driving.hear(ears); }
   assert.equal(heard.gate, 0);
+});
+
+test('in an attack only the wrecks are drawn here, each where it fell, those too that have no stand in the Garage; after it all are as they were parked', () => {
+  const base = stood(), lies = (x) => ({ x, y: 160, z: -300, yaw: 0.4, pitch: 0, roll: 0 }), far = { flight: { velocity: new THREE.Vector3() } }, starts = base.cars.map(where);
+  const garage = { lift: 1, gate: 0, cars: BASE_STATES.garage3.vehicles.map(({ id, make }, i) => ({ i, id, make, at: i === 1 || i === 7 ? 'down' : 'post', pose: lies(20 * i), ship: far })) };
+  garage.cars.push({ ...garage.cars[1], i: 7, pose: lies(140) }); // (never drawn as the base stood)
+  assert.equal(base.driving.fight(garage), true);
+  assert.deepEqual(base.cars.slice(0, 5).map(({ ship }) => ship.visible), [false, true, false, false, false]);
+  assert.equal(base.cars[1].ship.position.x, 20);
+  assert.deepEqual(base.group.children.map((m) => [m.visible, m.position.x]), [[true, 140]]);
+  assert.equal(base.driving.fight(garage), false, 'nothing has moved since');
+  assert.equal(base.driving.halt(), true);
+  assert.ok(base.cars.slice(0, 5).every(({ ship }) => ship.visible) && base.driving.stale, 'and the wrecks are to be drawn anew');
+  base.cars.slice(0, 5).forEach((c, i) => near(where(c), starts[i], 1e-9, `${i}`));
 });

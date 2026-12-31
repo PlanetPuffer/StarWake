@@ -39,7 +39,7 @@ import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
 import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
-import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ROGUE_SPACE, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
+import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { unveiled } from './ui/mystery.js';
 import { filling } from './sim/abilities.js';
@@ -57,7 +57,8 @@ import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
-import { GARAGE_SALE, HEAVY, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
+import { POD_TIME } from './sim/podtime.js';
+import { HEAVY, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { begunAt, knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
@@ -101,7 +102,8 @@ import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLeve
 import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
-import { alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
+import { ROGUE_HELD, alienWorld, bloomHeld, fillTerritory, rogueHeld } from './sim/territory.js';
+import { ROGUE_BOSS } from './sim/roguecard.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
@@ -140,6 +142,7 @@ const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any 
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
 const OPEN_GUNS = 0.3; // how much further levelled your guns sound with a Switchblade's wings open
+const POD_HEARD = Object.freeze({ falls: 'podFalls', lands: 'podLands', opens: 'podOpens', out: 'podOut' });
 const LANDS = 5, CRASHES = 0.7; // how big a blast is heard as a dropship sets down over your base, and, of a wreck's size, as one falls to the ground
 const LOCK_SHAKE = { time: 0.16, amount: 0.5 }; // s, and of a full shake: the view as those wings lock
 const CREAK_EVERY = 0.13; // seconds between the creaks of a Grafter's tendril while it pulls
@@ -440,8 +443,8 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
  * `walker` puts that great walker on it, and `airfield` an airfield (debug).
  */
-function sectorSim(r, { biome, walker, airfield, environment } = {}) {
-  const options = { ...sectorOptions(r, { biome, walker, airfield }), ...(environment && { environment }) };
+function sectorSim(r, { biome, walker, airfield } = {}) {
+  const options = sectorOptions(r, { biome, walker, airfield });
   const own = runShip(r), { front } = options.sector;
   const made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
@@ -599,6 +602,13 @@ function route(ev, cleared, arrivals) {
     case 'airfieldScramble': audio.airfieldScramble(heard(ev.pos)); break; // a planet's airfield sends up two groups at once
     case 'airfieldRun': audio.airfieldRun(heard(ev.pos)); break; // one of its fighters down the strip
     case 'airfieldBurst': audio.explosion(3 * ev.size, heard(ev.pos)); break; // a piece of it going
+    case 'strikeCue': if (!ev.friendly && ev.mate === undefined) audio.strikeLine(ev.delay, heard(ev.pos, FULL)); break; // a striker's line, on you
+    case 'strike': audio.strikeShot(heard(ev.pos)); break;
+    case 'gunnerLamps': if (!ev.friendly && ev.mate === undefined) audio.gunnerLamps(ev.delay, heard(ev.pos)); break; // a gunner is about to open up on you
+    case 'shutterFills': audio.shutterFills(ev.load, heard(ev.pos)); break; // a shutter is fuller, whoever filled it
+    case 'shutterRuns': if (!ev.friendly) audio.shutterRuns(heard(ev.pos, ev.mate === undefined ? FULL : undefined)); break; // full, it comes at one of you
+    case 'shutterOpens': if (!ev.friendly) audio.shutterOpens(ev.delay, heard(ev.pos, ev.mate === undefined ? FULL : undefined)); break;
+    case 'throwBack': audio.shutterThrows(heard(ev.pos)); break;
     case 'wardenRises': audio.wardenRises(heard(ev.pos)); break; // a warden comes up off the ground
     case 'wardenLamps': audio.wardenLamps(ev.delay, heard(ev.pos)); break; // its lamps lit, its burst due
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark
@@ -677,7 +687,7 @@ function route(ev, cleared, arrivals) {
     case 'starwakeClamp': if (ev.what === 'reaches') audio.boostTell(ev.lasts, heard(ev.pos, FULL)); else if (ev.what === 'holds') audio.hitYou(true); break;
     case 'starwakeCloak': if (ev.on) audio.cloak(); else audio.uncloak(); break;
     case 'holdPost': audio.bowDraw(heard(ev.pos, FULL)); break; // his blades open to a star
-    case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
+    case 'capitalJumpOut': case 'crescentLeaves': audio.departure('capital', heard(ev.pos, FULL)); break;
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
     case 'orderRefunded': run = pay(run, -ev.amount); break; // ships that never left the bay (see bayorders.js)
@@ -709,6 +719,12 @@ function route(ev, cleared, arrivals) {
       else if (ev.what === 'aims') audio.tell(ev.time, heard(ev.pos, TELL));
       else if (ev.what === 'fires') audio.broadside(heard(ev.pos, TELL));
       else if (ev.what === 'lands' && !ev.dome) { audio.broadsideHit(heard(ev.pos, TELL)); audio.section(heard(ev.pos, TELL)); }
+      break;
+    case 'satBelow': // their satellite over the ground you are on (sim/satbelow.js), as that cruiser's
+      if (ev.what === 'marks') audio.shellWarn(heard(ev.pos, TELL));
+      else if (ev.what === 'fires') audio.broadside(heard(ev.pos, TELL));
+      else if (ev.what === 'lands') { audio.broadsideHit(heard(ev.pos, TELL)); audio.section(heard(ev.pos, TELL)); }
+      else if (ev.what === 'struck') audio.section(heard(ev.pos, FULL));
       break;
     case 'towerDown': audio.section(heard(ev.pos, FULL)); audio.lost(); break;
     case 'baseBlast': case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
@@ -773,9 +789,9 @@ function route(ev, cleared, arrivals) {
       if ((ev.leads || ev.errand || ev.type === 'lampTurns') && ev.mate === undefined) audio.tell(ev.time, heard(ev.pos, FULL));
       break;
     case 'shotSpoiled': if (ev.leads) audio.explosion(4, heard(ev.pos)); break;
-    case 'crescentIn': audio.crescentCalls(heard(ev.pos, FULL)); break;
-    case 'crescentTurns': audio.crescentTurns(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break;
-    case 'crescentWinds': audio.crescentWinds(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break;
+    case 'crescentIn': if (!ev.again) audio.crescentCalls(heard(ev.pos, FULL)); break;
+    case 'crescentTurns': audio.crescentTurns(heard(ev.pos, ev.mate === undefined && !ev.sat ? TELL : undefined)); break;
+    case 'crescentWinds': audio.crescentWinds(heard(ev.pos, ev.mate === undefined && !ev.sat ? TELL : undefined)); break;
     case 'crescentCharges': audio.crescentCharges(heard(ev.pos, TELL)); break;
     case 'crescentSpent': audio.crescentSpent(heard(ev.pos)); break;
     case 'broodStirs': audio.broodStirs(heard(ev.pos, TELL)); break;
@@ -813,9 +829,11 @@ function route(ev, cleared, arrivals) {
     case 'wallUp': audio.hit('shield', null, heard(ev.pos, { level: 0.6 })); break;
     case 'domeBreak': audio.explosion(1, heard(ev.pos)); break;
     case 'domeBack': audio.hit('shield', null, heard(ev.center)); break;
+    case 'yardDown': audio.explosion(1.4, heard(ev.pos)); break; // its reactor, and its guns' power with it
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': if (!ev.again) audio.dropship(); break;
+    case 'pod': if (POD_HEARD[ev.what]) audio[POD_HEARD[ev.what]](...(ev.what === 'falls' ? [POD_TIME.falls] : []), heard(ev.pos)); break; // the Bloom's, on your base
     case 'dropshipDown': case 'stalkerLand': audio.explosion(LANDS, heard(ev.pos, { level: 0.6 })); break;
     case 'landerShield': audio.shieldTears(heard(ev.pos)); break;
     case 'stalkerCrouch': audio.jetsTell(ev.seconds, heard(ev.pos, { ...TELL, of: ev.id })); break; // (shot down in it, it is heard no more: see 'explode')
@@ -1534,7 +1552,7 @@ function deal(left, more) {
 /** The gate key's one use: other cards in place of these. */
 function redrawRoute() {
   if (!canRedraw(run)) return;
-  run = redraw(run);
+  run = redraw(run, dealt.cards);
   deal(behind(), dealt.more);
   audio.fit();
   showRoute(true);
@@ -1860,14 +1878,14 @@ function debugBattle() {
 function debugSurface() {
   if (!sim.player.alive) return;
   const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: run.rogue && !biome }, behind(), 'surface');
   buildSector({ biome });
 }
 
 /** Debug: this sector's surface leg over a gas giant, whatever its planet is, but where every planet is alien (no run has one there); L goes on to the next kind of ground. */
 function debugGasGiant() {
   if (!sim.player.alive || alienWorld(run.territory, run.side)) return;
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false }, behind(), 'surface');
   buildSector({ biome: GAS });
 }
 
@@ -1876,7 +1894,7 @@ function debugWalker() {
   if (!sim.player.alive) return;
   const ids = [...Object.keys(WALKERS), 'diver', 'fort'], skies = ['city', 'lava', GAS], here = behind().terrain?.plan.biome ?? 'rocky';
   const there = sim.walker?.id ?? (sim.diver ? 'diver' : sim.fort ? 'fort' : null), walker = there ? ids[(ids.indexOf(there) + 1) % ids.length] : here === 'ocean' ? 'diver' : skies.includes(here) ? 'fort' : ids[0];
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false }, behind(), 'surface');
   for (const biome of walker === 'diver' ? ['ocean'] : walker === 'fort' ? [skies.includes(here) ? here : 'city', 'lava'] : [here, 'desert', 'ice']) {
     buildSector({ biome, walker });
     if (sim.walker ?? sim.diver ?? sim.fort) return;
@@ -1887,7 +1905,7 @@ function debugWalker() {
 function debugAirfield() {
   if (!sim.player.alive) return;
   const from = AIRFIELD_BIOMES.indexOf(behind().terrain?.plan.biome) + (sim.airfield ? 1 : 0);
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false }, behind(), 'surface');
   for (let i = 0; i < AIRFIELD_BIOMES.length; i++) {
     buildSector({ biome: AIRFIELD_BIOMES[(Math.max(0, from) + i) % AIRFIELD_BIOMES.length], airfield: true });
     if (sim.airfield) return;
@@ -1901,7 +1919,7 @@ function debugAirfield() {
 function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = sim.baseFight && !sim.baseFight.inSpace && !sim.baseFight.above ? 'both' : 'ground') {
   if (!sim.player.alive || !base) return;
   dropCrossing();
-  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;
@@ -1925,13 +1943,16 @@ const WAR_ROLES = ['push', 'attack', 'defend'];
 function debugGroundWar(role = null, sector = Math.max(run.sector, 5), walker = true, biome = 'desert') {
   if (!sim.player.alive) return;
   const was = sim.groundFight?.role, side = run.side === 'hegemony' ? 'hegemony' : 'compact', on = role ?? (was ? WAR_ROLES[(WAR_ROLES.indexOf(was) + 1) % WAR_ROLES.length] : WAR_ROLES[0]);
-  run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false, rogue: false }, behind(), 'surface');
   const options = sectorOptions(run), own = runShip(run);
   show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on, walker, first: !progress.fronts } } }), null);
   noteFront();
   hud.clear();
   hud.debug(`GROUND WAR: ${on.toUpperCase()}`);
 }
+
+/** Debug: what makes the run's sector an ordinary one again where it is rogue space: nobody's. */
+const anyGround = () => (rogueHeld(run.territory) ? { territory: fillTerritory('open', run.side) } : {});
 
 /**
  * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to
@@ -1944,17 +1965,17 @@ function debugRebuild(seed) {
     run = advanceRun(run, behind(), routeCards(run, sim.ship.perks).find((c) => !bloomHeld(c.territory))); // an incursion is only ever picked
     buildSector();
   } else {
-    run = restartSector(run, { sectorSeed: seed });
+    run = restartSector(run, { sectorSeed: seed, ...anyGround() });
     buildSector();
   }
   return true;
 }
 
-/** Debug: this sector again as the rogues' space (gen/roguespace.js), which no run is dealt, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
+/** Debug: this sector again as the rogues' space (gen/roguespace.js) over their shore, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
 function debugRogueSpace(seed = randomSeed(), changes = {}) {
   if (!sim.player.alive) return;
-  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: false, mix: SOLO, ...changes });
-  buildSector({ environment: ROGUE_SPACE });
+  run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: true, territory: ROGUE_HELD, mix: SOLO, boss: ROGUE_BOSS, ...changes });
+  buildSector();
 }
 
 /**
@@ -1977,7 +1998,7 @@ function debugTwist() {
  */
 function debugDeadShip() {
   if (!sim.player.alive) return;
-  run = restartSector(run, run.deadShip ? {} : { deadShip: true, boss: null, capital: null, battle: null, arena: ARENA_RADIUS, twist: null, planet: false, mix: SOLO });
+  run = restartSector(run, run.deadShip ? {} : { ...anyGround(), deadShip: true, boss: null, capital: null, battle: null, arena: ARENA_RADIUS, twist: null, planet: false, mix: SOLO });
   buildSector();
   hud.debug(run.deadShip ? 'DEAD SHIP' : 'NO DEAD SHIP');
 }
@@ -2191,6 +2212,13 @@ function debugSatellite(sat = SATS[(SATS.findIndex((s) => s?.level === debugSat?
   hud.debug(sat ? `SATELLITE ${ROMAN[sat.level]}${sat.broken ? ' BROKEN' : ''}` : 'NO SATELLITE');
 }
 
+/** The Bloom's attack on your base: a raid on its ground, or in the `kind` 'space' over it; pressed again there, the next size of it, and after those on the ground alone the two fought above as well. */
+function debugBloomAttack(kind = 'ground') {
+  const fight = sim.baseFight, all = [['raid', kind], ['assault', kind], ['siege', kind], ...(kind === 'ground' ? [['assault', 'both'], ['siege', 'both']] : [])], is = fight?.handBack ? 'both' : fight?.inSpace ? 'space' : 'ground';
+  const at = fight?.by === 'bloom' ? all.findIndex(([size, where]) => size === fight.size && where === is) : -1, [size, where] = all[(at + 1) % all.length];
+  debugBaseFight('fight', 'bloom', size, null, where);
+}
+
 function debugInvincible() {
   sim.invincible = !sim.invincible;
   hud.debug(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF');
@@ -2229,13 +2257,13 @@ const DEBUG_COMMANDS = {
   walker: debugWalker,
   airfield: debugAirfield,
   baseFight: debugBaseFight,
+  bloomAttack: debugBloomAttack,
   groundWar: () => debugGroundWar(),
   look: () => view.nextLook(),
   credits: debugCredits,
   given: debugGiven,
   base: debugBase,
   satellite: () => debugSatellite(),
-  garage: () => { GARAGE_SALE.open = true; },
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
@@ -2570,9 +2598,7 @@ window.starwake = {
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
-  /** Debug: the Garage and its vehicles for sale on the base's screen, or not (`showBase('garage3')` and the like show one: render/base/showing.js). */
-  garage(open = true) { GARAGE_SALE.open = open; },
-  /** Debug (the same): the Garage's vehicles drive out to their posts against the side `side` (gen/baseplan.js LANDINGS); and home, `hulls` by their place in the line the share of its hull each has left (none: whole). Both give the seconds it takes. */
+  /** Debug (`showBase('garage3')` and the like show a Garage: render/base/showing.js): its vehicles drive out to their posts against the side `side` (gen/baseplan.js LANDINGS); and home, `hulls` by their place in the line the share of its hull each has left (none: whole). Both give the seconds it takes. */
   garageOut: (side = 'west') => base.rollOut(side),
   garageHome: (hulls = []) => base.rollHome(base.state.vehicles?.map((v, i) => (hulls[i] === undefined ? v : { ...v, hull: hulls[i] }))),
   /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none). */
@@ -2605,7 +2631,7 @@ window.starwake = {
     this.settleJump();
     if (!liveRun() || !sim.player.alive || !Number.isInteger(n) || n < 1) return false;
     const pool = bossPool(n).filter((id) => BOSS_DRAW[id] > 0);
-    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, front: null, ...changes });
+    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, front: null, ...anyGround(), ...changes });
     buildSector();
     return true;
   },

@@ -32,6 +32,7 @@ import { erraticControls } from './erratic.js';
 import { createDevilfish, devilfish } from './devilfishfight.js';
 import { createGate, gate } from './gatefight.js';
 import { createCourse, roomAlong, stepCourse } from './course.js';
+import { stepAmong } from './wreckcourse.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, createRoll, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
@@ -49,6 +50,7 @@ import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ir
 import { veiled } from './smoke.js';
 import { createGrazer, grazer, grazerGuns, grazerWay, spoilBurst } from './grazer.js';
 import { createWarden, spoilGuns, warden, wardenGuns } from './warden.js';
+import { FLYER_ROLES, createGunner, createShutter, createStriker, gunner, gunnerGuns, SHUTTER, STRIKER, shutter, spoilFire, spoilLine, spoilThrow, striker } from './bloomflyers.js';
 import { FIELD_GUN, fieldgun, flakLow, screen, siege } from './baseguns.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, smokeGunState, smokegun, spoilSmoke, spoilWall } from './groundguns.js';
 
@@ -115,7 +117,8 @@ const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 1
  * The prison barge's: the longest of all, and the widest, round you and past you (see course.js and bargefight.js). Her legs end well
  * past her own length off you, or her prows would come round through you. And how she flies while she turns her bow in on you.
  */
-const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 860, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 220, wide: 250, deck: Object.freeze([250, 160, 500]) });
+const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 860, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 220, wide: 250, deck: Object.freeze([250, 160, 500]),
+  among: Object.freeze({ long: 566, wide: 264, over: 320, under: 190, berth: 40, comes: 60, haste: Object.freeze({ most: 90, turns: 2, beyond: 1250, over: 250, soon: 3 }) }) }); // (her hull's own sizes: bargelayout.js; the hanging drum lowest, her masts highest)
 const BARGE_TURN_IN = Object.freeze({ speed: 14, heel: 0.05 });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
@@ -511,6 +514,20 @@ export const ROLE_STATS = {
     class: 'creature', hull: 75, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 8, minSpeed: 0, accel: 4, boostSpeed: 8, boostMax: 1000, boostMinStart: 1, pitchRate: 0.6, yawRate: 0.6, rollRate: 0.8, alignRate: 1 },
   },
+  // The Bloom's flyers (see bloomflyers.js): each 1.2 times a gunboat's length, tougher than a frigate and less so than a gunboat. They
+  // hover (`hovers`: they slide, and fly the space step over a planet), and turn slowly.
+  striker: {
+    class: 'creature', hull: 110, shield: 0, fireInterval: Infinity, creature: true, hovers: true, boltSpeed: STRIKER.speed,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 58, minSpeed: 0, accel: 34, pitchRate: 0.75, yawRate: 0.75, rollRate: 1, alignRate: 1.5, climbMost: 1.3 },
+  },
+  gunner: {
+    class: 'creature', hull: 140, shield: 0, fireInterval: 1 / 15, boltDamage: 1.5, boltSpeed: 270, boltLook: 'acidfire', spread: 2.5, creature: true, hovers: true,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 62, minSpeed: 0, accel: 34, pitchRate: 0.55, yawRate: 0.55, rollRate: 0.8, alignRate: 1.5, climbMost: 1.3 },
+  },
+  shutter: {
+    class: 'creature', hull: 100, shield: 0, fireInterval: Infinity, creature: true, hovers: true, boltSpeed: SHUTTER.speed,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 48, minSpeed: 0, accel: 45, pitchRate: 0.9, yawRate: 0.9, rollRate: 1.2, alignRate: 1.5, climbMost: 1.3 },
+  },
   // A skimmer: the Bloom's own fighter, a manta of flesh that arrives in shoals (see run.js SKIMMER_SHOAL), fast and
   // soft, spitting acid (the Bloom's fire, see sides.js fireKind). It flies as a dart does, from its own numbers.
   skimmer: {
@@ -536,6 +553,7 @@ export const ROLE_STATS = {
   // Ground targets never fly (the world sets them on the ground).
   airfield: { class: 'structure', big: true, hull: 320, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // (its fighters and the guns beside it are its attack: see airfield.js)
   generator: { class: 'structure', big: true, hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  reactor: { class: 'structure', big: true, hull: 440, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a yard's, which feeds the guns on a hull's back (its hull there: see yards.js)
   flak: FLAK_STATS,
   spitter: { ...FLAK_STATS, class: 'creature', creature: true },
   burner: { class: 'structure', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // its fire is landingforce.js's
@@ -568,6 +586,8 @@ export const ROLE_STATS = {
   // A hive `sends` its spores at you while it stands (see the world's brood act).
   hive: HIVE_STATS,
   eggsac: HIVE_STATS,
+  shellpod: { class: 'creature', moored: true, hull: 240, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // the Bloom's, that falls on your base and opens there, held as basepods.js has it…
+  bell: { class: 'creature', moored: true, hull: 60, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // …and a soldier out of one, which packs.js moves and fires for
   marker: { class: 'structure', moored: true, blast: 0.5, hull: MARKER_HULL, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // what a cruiser over your base lets down over its mark, held as that has it (cruiserabove.js); wide but light, it goes up as one of half its size (`blast`)
   // The hostile satellites stand outside the waves, `moored`: held where they stand in space, never counted toward
   // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
@@ -617,7 +637,7 @@ const TURN_TRACK = 3;          // per second: how fast its read of the player's 
 const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed: 100 });
 /** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival) as a base attack's dropship's (see lander.js limp), a battle fleet's Aegis's, or one's with an engine shot off (pieces.js). */
 export const flightOf = (ship) => (ship.role === 'rival' || ship.lander ? ship.params : ship.role === 'ghost' ? ghostFlight(ship, ROLE_STATS.ghost.flight)
-  : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ship.pieces?.flight ?? ROLE_STATS[ship.role].flight); // (pieces: an engine shot off, pieces.js)
+  : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ship.role === 'barge' && ship.ai.course.flies ? ship.ai.course.flies : ship.pieces?.flight ?? ROLE_STATS[ship.role].flight); // (pieces: an engine shot off, pieces.js)
 const TURRET_RANGE = 500;
 const RAID_TURNS = 4; // s: one sent at your base that you hit turns on you for this long
 const TOWER_REACH = 130; // how far out the foot of your base's tower is met, for a dropship that has come for it
@@ -935,8 +955,9 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES, round = ship.radi
   for (const o of also) push(ship, o, out, round);
   const low = Math.min(pos.y, pos.y + vel.y * LOOKAHEAD) - (ship.radius + AVOID_MARGIN) * SQRT3;
   for (const cap of sim.solidHulls) if (!(low > cap.roof)) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
-  const hauler = sim.gangs?.inWay(ship); // the rogues' (see roguegangs.js)
-  if (hauler) hullAvoidance(ship, hauler, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out);
+  if (ship.carrier !== undefined && sim.boss?.role === 'barge' && ship.carrier === sim.boss.id) hullAvoidance(ship, sim.boss, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // one of her own waves, off a hull a kilometre long
+  const hauler = sim.gangs?.inWay(ship); // the rogues' (see roguegangs.js); while it lies at its work (of no gang yet: see stir) the ways of one that goes from berth to berth are clear of it (wreckcourse.js)
+  if (hauler && (hauler.gang || !ROLE_STATS[ship.role]?.course?.among)) hullAvoidance(ship, hauler, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out);
   return out;
 }
 
@@ -1029,8 +1050,8 @@ export function target(sim) {
 
 /** What `attack` of a boss's (`ship`, or a part of one) is aimed at: the wingman it is for (see bossquarry.js), where they were last if they are gone, else the target as ever. */
 export const attackAim = (ship, sim, attack) => mateOf(ship, attack)?.flight ?? groundMark(ship, sim);
-/** What a ground gun is on: on your side the foe it is given (see baseguns.js), else the target as ever. */
-const groundMark = (ship, sim) => (ship.friendly && ship.grounded ? sideQuarry(ship, sim)?.flight : null) ?? target(sim);
+/** What a ground gun is on: on your side the foe it is given (see baseguns.js), a yard's the wingman it is given (yards.js), else the target as ever. */
+const groundMark = (ship, sim) => (ship.grounded && (ship.friendly || ship.field) ? sideQuarry(ship, sim)?.flight : null) ?? target(sim);
 /** The turn it reads its mark flying (see readTurn): yours; a wingman's it does not read. */
 export const attackTurn = (ship, sim, attack) => (mateOf(ship, attack) ? sim.zero : ship.ai.turn ?? sim.zero);
 
@@ -1059,7 +1080,7 @@ export const QUARRY_STATION = QUARRY_YOU;
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil']);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil', ...FLYER_ROLES]);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -1154,7 +1175,7 @@ export function pickQuarry(ship, sim, spare = null) {
   for (const w of sim.wing) if (!w.brood?.shut && !w.hidden) nearer(w, w.brood?.shy ?? (guarding ? QUARRY_GUARD : ship.presses ? w.pressShy ?? 1 : 1)); // a brood is small fry, a shut mimic a rock; `pressShy`: see baseships.js
   for (const f of sim.freighters) nearer(f);
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
-  if (ship.presses) nearer(ship.presses, 1, TOWER_REACH); // a dropship over your base, its squad gone (see basefight.js)
+  if (ship.presses) nearer(ship.presses, 1, TOWER_REACH); // a dropship over your base, its squad gone (see basedrops.js press)
   // A ship of your side leaves a rival you have terms with (parley.js).
   if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.ofPost && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e, e.grounded ? QUARRY_ROOTED : 1);
   return best;
@@ -1267,7 +1288,7 @@ export const comesForYou = (ship, sim) => !ship.friendly && (!hunts(ship) || hos
  */
 export const visible = (sim, ship) => {
   const p = ship.flight.position;
-  if (veiled(sim, p, ship.friendly)) return false;
+  if (ship.field?.blind || veiled(sim, p, ship.friendly)) return false; // (blind: a yard's gun, a hull between it and everybody: yards.js)
   const w = sideQuarry(ship, sim);
   if (!w) return !waits(ship, sim) && comesForYou(ship, sim) && sim.player.alive && !sim.player.unseen;
   if (arriving(w)) return false;
@@ -1815,13 +1836,13 @@ const _spire = { position: new Vector3(), velocity: new Vector3() };
 /** A dropship's guns. One that has come for the tower of your base flies round it high over its foot, so it fires on the part of the spire level with it: its guns lay down only a little. */
 function dropshipGuns(ship, sim, dt) {
   const t = quarry(ship, sim), foot = ship.presses?.flight.position;
-  if (!foot || t.position !== foot) return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, t);
+  if (!foot || !ship.spire || t.position !== foot) return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, t);
   _spire.position.copy(foot).setY(foot.y + MathUtils.clamp(ship.flight.position.y - foot.y, ...ship.spire));
   return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, _spire);
 }
 
 /** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's and a dropship's domes, a Reaver's turret, a grazer's cradle, a warden's turret. */
-const GUNS = { warden: (ship, sim, dt) => wardenGuns(ship, sim, dt, HELM, quarry(ship, sim)), grazer: (ship, sim, dt) => grazerGuns(ship, sim, dt, HELM, quarry(ship, sim)), gunboat: gunboatGuns, anvil: anvilGuns, dropship: dropshipGuns, reaver: reaverGuns };
+const GUNS = { gunner: (ship, sim, dt) => gunnerGuns(ship, sim, dt, HELM, quarry(ship, sim)), warden: (ship, sim, dt) => wardenGuns(ship, sim, dt, HELM, quarry(ship, sim)), grazer: (ship, sim, dt) => grazerGuns(ship, sim, dt, HELM, quarry(ship, sim)), gunboat: gunboatGuns, anvil: anvilGuns, dropship: dropshipGuns, reaver: reaverGuns };
 
 /**
  * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks
@@ -1870,9 +1891,10 @@ function uprightHelm(ship, sim, dir, params, heel) {
 /** A great ship flies a course (see course.js): its role's, or `spec`'s. */
 function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
   const { flight } = ROLE_STATS[ship.role], c = ship.ai.course, t = target(sim);
-  stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
-  const helm = spec.about ? uprightHelm(ship, sim, c.dir, flight, spec.heel) : steer(ship, sim, c.dir, 0.5);
-  return { ...helm, throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
+  if (spec.among && sim.greatPieces?.length > 0) stepAmong(c, ship, t.position, t.velocity, spec, flight, sim, dt);
+  else stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
+  const goes = c.flies ?? flight, helm = spec.about ? uprightHelm(ship, sim, c.dir, goes, spec.heel) : steer(ship, sim, c.dir, 0.5);
+  return { ...helm, throttle: throttleFor(ship.flight, goes, Math.min(c.speed, goes.maxSpeed)), boost: false, fire: false };
 }
 
 /** Whether a carrier makes its last stand: its bridge is bare, its third stage come. */
@@ -2870,6 +2892,9 @@ function roleState(role, rng) {
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(...STRAFER_ORBIT), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   if (role === 'grazer') return createGrazer(rng);
   if (role === 'warden') return createWarden(rng);
+  if (role === 'striker') return createStriker(rng);
+  if (role === 'gunner') return createGunner(rng);
+  if (role === 'shutter') return createShutter(rng);
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'aegis') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), warding: false };
   if (role === 'tether') return { mode: 'move', timer: TETHER_FIRST, charge: 0, mark: null, held: null, hold: 0, strain: 0 }; // what it aims at, holds, and for how long; how long it has been boosted against
@@ -2951,12 +2976,13 @@ const BEHAVIOURS = {
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
+  striker: (ship, sim, dt) => striker(ship, sim, dt, HELM, quarry(ship, sim)), gunner: (ship, sim, dt) => gunner(ship, sim, dt, HELM, quarry(ship, sim)), shutter: (ship, sim, dt) => shutter(ship, sim, dt, HELM, quarry(ship, sim)),
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
-  generator: () => HOLD, airfield: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD, fortfan: () => HOLD, fortgun: () => HOLD, fortcore: () => HOLD,
+  generator: () => HOLD, airfield: () => HOLD, reactor: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD, fortfan: () => HOLD, fortgun: () => HOLD, fortcore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
   rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),
-  vehicle: () => HOLD, truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
+  shellpod: () => HOLD, bell: () => HOLD, vehicle: () => HOLD, truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
     ship.ai.flash = Math.max(0, ship.ai.flash - dt);
     return HOLD;
@@ -2990,6 +3016,9 @@ const INTERRUPTS = {
   smokegun: spoilSmoke,
   grazer: spoilBurst,
   warden: spoilGuns,
+  striker: spoilLine,
+  gunner: spoilFire,
+  shutter: spoilThrow,
   launcher: breakOff,
 };
 

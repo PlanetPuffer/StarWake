@@ -9,7 +9,7 @@
 // once. Three seeds of every scenario, 40 s each, take some twenty-five minutes in one process, a third of it the whole attacks.
 import { resolve, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { TRACED, fullAttack, tracedAttack } from '../baseattackkit.js';
+import { TRACED, fullAttack, nextFilling, tracedAttack } from '../baseattackkit.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
 await holdSlot();
@@ -71,7 +71,19 @@ function named(k, seed, { side = 'compact', n = 2, ace = false }) {
 const HABITS = ['hunter', 'jinker', 'guardian', 'grudge', 'wingmate', 'stubborn'];
 
 const WHOLE = 500; // s: as long as such an attack lasts, but for the longest sieges
-const FULL = [4, 1, 2, 3, 7, 8, 9, 11], FULL_POSTS = [2, 3, 4, 5, 8, 9, 10, 11]; // attacks that fill (on the land as it is: a change to it changes which do), and with outposts
+
+/**
+ * The `nth` attack at its fullest that fills here, and that same one in the other checkout (null where it never fills there).
+ * Seeds are asked for in turn, this checkout's first.
+ */
+const filled = new Map();
+function fullest(k, nth, posts) {
+  const key = posts ? 'posts' : 'bare', seeds = filled.get(key) ?? filled.set(key, []).get(key), fill = (seed) => fullAttack(k.attack, seed, posts);
+  if (k !== here) return fill(seeds[nth - 1]);
+  const next = nextFilling(fill, seeds[nth - 2] ?? 0);
+  seeds[nth - 1] = next.seed;
+  return next.sim;
+}
 
 /** The scenarios: a name, `(k, seed) => sim` in the checkout `k`, and how long it flies at least (s). */
 const SCENARIOS = [];
@@ -140,11 +152,13 @@ for (const holder of ['compact', 'hegemony']) for (const number of [5, 8]) add(`
 for (const biome of ['desert', 'forest', 'lava', 'ice', 'rocky']) for (const sector of [4, 8]) add(`ground battle ${biome} ${sector}`, (k, seed) => k.war.warSim({ seed, sector, biome, role: sector === 4 ? 'attack' : 'push', side: seed % 2 ? 'compact' : 'hegemony', walker: true, forces: null }));
 // Your base attacked, from its start (give it --seconds 200 for both dropships' and vehicles' part of it) and at its fullest.
 for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact'], ['bloom', 'compact']]) add(`your base ${side}`, (k, seed) => k.attack.baseSim({ seed, sector: 12, side, by, base: k.attack.BASES.full }));
-add('your base at its fullest', (k, seed) => fullAttack(k.attack, FULL[seed - 1]));
+add('your base at its fullest', (k, seed) => fullest(k, seed));
 // With its four outposts at IV: at its fullest, a flier over each, so that all their guns fire and their ships are up (as tests/baseperf.test.js times it); and a siege as it goes.
 const POSTS = Object.fromEntries(['west', 'north', 'east', 'south'].map((id) => [id, { level: 4 }]));
 add('your base at its fullest, its outposts awake', (k, seed) => {
-  const sim = fullAttack(k.attack, FULL_POSTS[seed - 1], POSTS), over = k.attack.OUTPOSTS.map((o, i) => ({ o, e: sim.baseFight.fliers[i] }));
+  const sim = fullest(k, seed, POSTS);
+  if (!sim) return null;
+  const over = k.attack.OUTPOSTS.map((o, i) => ({ o, e: sim.baseFight.fliers[i] }));
   for (const { e } of over) e.dmg.hull = e.dmg.hullMax = 1e9;
   sim.benchPilot = (s) => { for (const { o, e } of over) e.flight.position.set(o.x + 120, o.top + 160, o.z); return k.simkit.controls(s); };
   return sim;
@@ -168,6 +182,13 @@ for (const [kind, words] of [['space', 'in space, with a satellite'], ['both', '
   const { PILOTS, HANDS, BASES, baseSim, defender, skyDefender } = k.attack, [side, by] = PILOTS[seed % PILOTS.length], base = { ...BASES.full, posts: POSTS, ...(kind === 'space' && { sat: { level: 4 } }) };
   const sim = baseSim({ seed, sector: 12, side, by, size, kind, base, above: kind === 'both' }), up = skyDefender(HANDS.average, seed), below = defender(HANDS.average, seed);
   sim.benchPilot = (s) => (s.baseFight.inSpace ? up : below)(s);
+  return sim;
+}, WHOLE);
+// The two that go on above and below at once, whose ground goes on by itself while you are over it (baseboth.js): the navies' with a Garage's vehicles on it, the Bloom's on a base with none; from above, and from below.
+for (const [by, words] of [['navy', "a navy's on a Garage"], ['bloom', "the Bloom's"]]) for (const above of [true, false]) for (const size of ['assault', 'siege']) add(`both ${size}, ${words}, from ${above ? 'above' : 'below'}`, (k, seed) => {
+  const { PILOTS, HANDS, BASES, baseSim, withLoad, defender, skyDefender } = k.attack, [side, navy] = PILOTS[seed % PILOTS.length], hands = (above ? skyDefender : defender)(HANDS.average, seed);
+  const sim = baseSim({ seed, sector: 8, side, by: by === 'navy' ? navy : by, size, kind: 'both', above, base: by === 'navy' ? withLoad(BASES.full, 'light') : BASES.full });
+  sim.benchPilot = hands;
   return sim;
 }, WHOLE);
 add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky', mix: { kind: 'squadron', role: 'attack', wing: 3 }, mates: 3, more: { planet: true, leg: 'surface' } }));
@@ -207,6 +228,12 @@ add('boss prism losing ships', (k, seed) => {
   };
   return sim;
 });
+// The Bloom's great ship in a sector of its own, alone and with mates: its hauling, its pack and its charges.
+for (const mates of [0, 3]) add(`the Crescent${mates ? ', mates beside you' : ''}`, (k, seed) => {
+  const sim = sector(k, seed, { number: 12, mates, ...(mates && { mix: { kind: 'squadron', role: 'attack', wing: mates } }), more: { territory: { kind: 'rival', sides: ['bloom'] } } });
+  sim.callCrescent(new sim.player.flight.position.constructor(0, 0, -1));
+  return sim;
+}, 150);
 add('boss with a capital', (k, seed) => k.bench.bossFight('carrier', { seed, capital: true }));
 for (const holder of ['compact', 'hegemony']) add(`raid ${holder}`, (k, seed) => k.bench.capitalRaid({ seed, holder }));
 add('capital sector', (k, seed) => k.bench.capitalSector({ seed }));
@@ -272,6 +299,7 @@ function state(sim) {
   }
   for (const s of sim.structures ?? []) out.push(`structure ${structure(s)}`);
   for (const s of sim.standing) out.push(`standing ${s.stand.at} ${s.alive} ${dmg(s.dmg)}`);
+  if (sim.crescent) out.push(`crescent ${ship(sim.crescent)} ${vec(sim.crescent.normal)} ${sim.crescent.charge?.phase} ${num(sim.crescent.charge?.next)}`);
   if (sim.station) out.push(`station ${ship(sim.station)}`);
   for (const d of sim.pack.drones) if (d.alive) out.push(`drone ${d.index} ${vec(d.pos)} ${vec(d.vel)} ${d.hits} ${d.target?.id}`);
   sim.projectiles.forEachActive((p) => out.push(`shot ${p.owner} ${vec(p.pos)} ${vec(p.vel)} ${num(p.life)}`));
@@ -299,6 +327,7 @@ for (const [name, make, least] of SCENARIOS) {
   for (let seed = 1; seed <= SEEDS && !different; seed++) {
     const kits = [here, there];
     const sims = kits.map((k) => make(k, seed));
+    if (!sims[1]) { different = `seed ${seed}: this attack never fills in the other checkout`; break; }
     // Every other seed you can be hurt and shot down.
     for (const sim of sims) sim.invincible = seed % 2 === 1;
     for (let i = 0; i < Math.max(SECONDS, least) / here.simkit.DT; i++) {

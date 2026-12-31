@@ -2,6 +2,7 @@
 // file): handskit.js's shooter with the ground under it, which it sees coming and climbs from, and which breaks off a dive.
 // No great walker comes, nor a diving warship or a sky fortress (they are optional, and walkerfight.mjs, diverfight.mjs and fortfight.mjs have them). Their hull runs out as often as it may: it is
 // filled again and the flight goes on, so every flight is flown to its end and what lands is counted whole.
+import { hidden } from '../src/sim/greatguide.js';
 import { Vector3 } from 'three';
 import { hasDiver } from '../src/gen/diverloop.js';
 import { hasFort } from '../src/gen/fortloop.js';
@@ -13,8 +14,10 @@ import { createRun, sectorOptions } from '../src/sim/run.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
+import { RIVAL_SATS } from '../src/gen/rivalsatplan.js';
+import { satSize } from '../src/sim/rivalsat.js';
 import { DUEL_HANDS } from './duelkit.js';
-import { shooter, squadronSim } from './handskit.js';
+import { roundPieces, shooter, squadronSim } from './handskit.js';
 import { DT, controls, landed } from './simkit.js';
 
 const UP = new Vector3(0, 1, 0);
@@ -22,11 +25,11 @@ const LOOKS = [0, 0.4, 0.8, 1.3, 1.9], NEAR = 30, CLOSE = 12; // they look along
 const DIVE = 120, OUT = 350;            // they pull out of a dive on a ground target this far from it, and climb away until this far off,
 const TURN = 8, ROUND = 420;            // then fight the fliers within ROUND for up to this long, if there are any, and dive again
 const SEEN = 600, GLANCE = 0.3;         // from this near they see whether something solid stands before their target, looking this often (s),
-const SIDE = 260, EDGE = 15;            // and then make for the nearest place so far from it with a clear line, EDGE clear of what is solid
+const SIDE = 260, EDGE = 15, EDGE_AHEAD = 150;            // and then make for the nearest place so far from it with a clear line, EDGE clear of what is solid
 const POOL = 1e6;                       // held over their own hull, so that no hit ends the flight
 
-/** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1', the other navy's; 'rival2', the Bloom's); `wing`: with a beacon's wing beside you, the only one there is over a planet; `airfield`: one with an airfield wherever it fits (true) or with none (false), else as it comes; `walker`: one that a great walker walks, else never. */
-export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, walker = false, airfield, ...over }) {
+/** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1', the other navy's; 'rival2', the Bloom's); `wing`: with a beacon's wing beside you, the only one there is over a planet; `above`: a satellite of the holder's over it, left 'whole', 'spent' or 'broken' (satbelow.js); `airfield`: one with an airfield wherever it fits (true) or with none (false), else as it comes; `walker`: one that a great walker walks, else never. */
+export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, walker = false, airfield, above = null, ...over }) {
   const natural = walker === true; // (a shape by its name is asked of the surface itself, as a debug key does)
   const level = DUEL_HANDS[hands]?.level ?? 3, item = (id) => ({ id, level });
   let sectorSeed = seed * 7919 + number;
@@ -36,8 +39,10 @@ export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', sid
     twist: null, capital: null, battle: null, territory: held ? fillTerritory(held, side, side === 'hegemony' ? 'compact' : 'hegemony') : null,
     mix: { kind: 'solo' },
   };
+  const options = sectorOptions(run, { biome, airfield, ...(typeof walker === 'string' && { walker }) });
+  if (above) options.sector.below = { design: RIVAL_SATS[options.sector.territory.sides[0]][satSize(number)].design, state: above };
   const sim = createSim({
-    ...sectorOptions(run, { biome, airfield, ...(typeof walker === 'string' && { walker }) }), ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
+    ...options, ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
     loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }), ...over,
   });
   if (wing) landed(sim.callWing({ elite: false }));
@@ -59,6 +64,7 @@ export function clearWay(sim, from, to, short = 0, pad = 1, aim = null) {
   const d = from.distanceTo(to), k = d > short ? 1 - short / d : 0;
   _to.lerpVectors(from, to, k);
   if (sim.solidHulls.some((h) => (aim === null || h.id !== aim.id) && shipHit(h, from, _to, pad, 1) !== null)) return false;
+  if (sim.greatPieces.length && hidden(sim.obstacleGrid, from, _to, pad)) return false;
   for (let s = 10; s < d * k; s += 10) if (_p.lerpVectors(from, to, s / d).y < sim.terrain.surfaceAt(_p.x, _p.z)) return false;
   return true;
 }
@@ -113,6 +119,7 @@ export function surfacePilot(hands, seed, { straight = false, field = null, want
       way.copy(away);
       side = null;
     } else if (side) way.copy(side).sub(f.position).normalize();
+    roundPieces(sim, way, EDGE_AHEAD); // a great hull across it: round that
     const low = clearOfGround(sim, way);
     return controls(sim, { ...c, aimDir: way.clone(), aimUp: UP, throttle: leaves || side ? 1 : c.throttle, fire: c.fire && !leaves && !side, boost: c.boost && low > NEAR });
   };

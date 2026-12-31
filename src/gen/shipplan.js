@@ -19,6 +19,7 @@ import { ATTACKERS } from './shipkit/vehicles.js';
 import { SMOKE_PITCH } from './shipkit/smokegun.js';
 import { GUN as STARWAKE_GUN } from './shipkit/starwake.js';
 import { mouthAt } from './shipkit/switchblade.js';
+import { GUNNER_GUNS, STRIKER_MOUTH } from './shipkit/bloomflyers.js';
 import { MOUTH as OLD_GUARD_GUN } from './shipkit/oldguard.js';
 import { planThrusters } from './thrusters.js';
 import { arsenalPlan } from './warships/arsenal.js';
@@ -46,6 +47,8 @@ export const OVARCH_GROWN = 33;
 /** How far a cruiser's marker reaches (cruiserabove.js): big, so that any gun meets it. */
 export const MARKER_R = 14;
 
+export const POD_REACH = 9;
+const BELL_REACH = 3.7; // units: a shell pod's and a soldier's, as they are hit
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], starwake: [9.8, 9.8], // there is one
   dart: [1.5, 2.5], strafer: [3, 4.5], grazer: [3.2, 3.8], rammer: [2, 3],
@@ -77,6 +80,7 @@ export const ROLE_RADIUS = {
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4],
+  striker: [6, 6], gunner: [6, 6], shutter: [5, 5], // the Bloom's flyers, one size each, as they are drawn (shipkit/bloomflyers.js)
   // The ovarch and its parts by the one dial; its plates and glands a little under it, so a bared gland stays clear of
   // the other plates.
   ovarch: [REACH, REACH], plate: [PLATE_R, PLATE_R], gland: [GLAND_R, GLAND_R], // as its hull is drawn (gen/warships/ovarch.js)
@@ -86,12 +90,14 @@ export const ROLE_RADIUS = {
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
+  reactor: [15, 15], // a yard's (shipkit/reactor.js)
   airfield: [AIRFIELD_REACH, AIRFIELD_REACH], // as big as it is drawn (shipkit/airfield.js)
   root: [8, 9], // the Hive-ark's (see hiveparts.js)
   spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
   fieldgun: [6, 7],
   popup: [7.5, 8.5], flakbattery: [9, 9.5], rocketcarrier: [9, 9.5], repairrig: [8.5, 9.2], smokegun: [9, 9.5], // a guard's most: under the smallest of the targets it stands among
+  shellpod: [POD_REACH, POD_REACH], bell: [BELL_REACH, BELL_REACH], // what the Bloom lands on your base (sim/basepods.js, sim/packs.js), as big as it is drawn
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
   vehicle: [8.6, 8.6], // an attacker's on your base's ground, as big as it is drawn (shipkit/vehicles.js)
   truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
@@ -1143,6 +1149,7 @@ const BULK = Object.freeze({
   smokegun: [[[11.6, 1, 11.6], [0, 0.4, 0], 'dark'], [[8.4, 0.8, 8.4], [0, 1.35, 0], 'body', TURNS], [[1.9, 3.8, 4.6], [1.85, 3.2, 0.2], 'body', TURNS], [[2.6, 3.4, 2.6], [5, 6.8, 1.6], 'dark', TURNS], [[3.2, 3.2, 9.4], [-1.15, 3.85, -2.5], 'dark', LIFTS], [[0.7, 0.1, 0.1], [2.3, 1.8, -3.7], 'glow', TURNS, 'eye']],
   pointdef: [[[2.6, 0.5, 2.6], [0, 0.2, 0], 'dark'], [[1.2, 1.2, 1.2], [0, 1.7, 0.2], 'body', TURNS], [[0.3, 0.3, 1.4], [0, 1.45, -1.6], 'dark', LIFTS], beadAt(2.1, -0.4, TURNS)],
   radar: [[[2.6, 1.2, 2.4], [0, 0.6, 0], 'dark'], [[0.8, 1.6, 0.8], [0, 1.9, 0], 'dark'], [[4.6, 3.8, 1.4], [0, 4.4, 0], 'body'], beadAt(1, -1.2)],
+  reactor: [[[8.6, 0.6, 3.8], [0, 0, 0], 'dark'], [[3, 3.4, 3.4], [-2.6, 2.55, 0], 'body'], [[3, 3.4, 3.4], [2.6, 2.55, 0], 'body'], [[2, 2.3, 2.3], [0, 2.55, 0], 'glow', undefined, 'core']],
   generator: [[[4, 1, 4], [0, 0.5, 0], 'dark'], [[2.4, 4, 2.4], [0, 2.8, 0], 'body'], [[2, 1.8, 2], [0, 5.7, 0], 'glow', undefined, 'core']],
   spitter: [[[3.2, 1.1, 3.2], [0, 0.3, 0], 'accent'], [[1, 2.2, 1], [0, 1.7, 0], 'dark'], [[1.5, 1.5, 2], [0, 3, 0], 'body', TURNS], [[1.3, 1.3, 1.8], [0, 3, -1.7], 'body', LIFTS], beadAt(3, -1.9, LIFTS)],
   eggsac: [[[5.6, 0.9, 5.6], [0, 0.2, 0], 'accent'], [[3, 3.4, 3], [0, 2.2, 0], 'body'], beadAt(3.9, 0)],
@@ -1707,6 +1714,15 @@ function markerDesign() {
   return { design: 'marker', parts: [part('body', 'box', [12, 15, 12], [0, 0, 0]), part('claws', 'box', [24, 8, 24], [0, 1.5, 0], { material: 'metal' })], engines: [], guns: [] };
 }
 
+/** The Bloom's shell pod as it is hit, its foot down, half as wide as it is high (its drawing, and the soldier's: gen/shipkit/bloomarmy.js). */
+function shellpodDesign() {
+  return { design: 'shellpod', reach: POD_REACH, foot: 6.5, parts: [part('foot', 'box', [11, 7, 11], [0, -3, 0]), part('shell', 'box', [8, 12, 8], [0, 6, 0])], engines: [], guns: [] };
+}
+/** A soldier of its: the bell above, the ring below it; it hangs over the ground, touching nothing. */
+function bellDesign() {
+  return { design: 'bell', reach: BELL_REACH, foot: 3.2, parts: [part('bell', 'box', [3.6, 3.4, 3.6], [0, 1.4, 0]), part('ring', 'box', [6, 1, 6], [0, -1, 0], { material: 'accent' })], engines: [], guns: [] };
+}
+
 /** A command drone: a lantern between two plates, a big pod at each corner and a mast above and below. */
 function commandDroneDesign() {
   const parts = [
@@ -1780,6 +1796,43 @@ function veilwingDesign(r) {
   ];
   for (const k of [0.35, 0.6, 0.85]) parts.push(spot(0.14, [tip * k, 0.05, -L * 0.3 + (L * 0.5) * k], { mirror: true }));
   return { design: 'veilwing', parts, engines: [], guns: [] };
+}
+
+/**
+ * The Bloom's flyers (sim/bloomflyers.js), told in a few solids at their true size (`reach`: nothing scales them); they are drawn in
+ * shipkit/bloomflyers.js. A striker: collars of shell in line round one bore, whose mouth is its muzzle.
+ */
+function strikerDesign() {
+  const parts = [
+    part('stern', 'cylinder', [3.4, 3.4, 3.4], [0, 0, 3.2]), part('collar', 'cylinder', [3.4, 3.4, 2.4], [0, 0, 0]), part('mouth', 'cylinder', [3.4, 3.4, 3], [0, 0, -3.2]),
+    part('fin', 'chamfer', [1.2, 0.4, 9.6], [-1.1, -1.7, 0.4], { material: 'accent' }), eye(0.5, [-0.85, 1.2, -2.6]),
+  ];
+  return { design: 'striker', parts, engines: [[0, 0, 5.2]], guns: [[...STRIKER_MOUTH]], reach: ROLE_RADIUS.striker[0] };
+}
+/** A gunner: two unlike hulls side by side under one back, its guns on them. */
+function gunnerDesign() {
+  const parts = [
+    part('hull', 'chamfer', [2.8, 2.6, 7.6], [-1.55, 0, -0.3]), part('hull', 'chamfer', [3, 2.8, 7], [1.55, -0.3, 0.8]), part('back', 'chamfer', [6.4, 0.8, 4.4], [0, 1.4, 0.4], { material: 'accent' }),
+  ], guns = [], pivots = [];
+  GUNNER_GUNS.forEach(({ at, out, apart, ...arc }, k) => {
+    parts.push(part('gun', 'sphere', [1.2, 1.1, 1.2], at, { pivot: k }));
+    const face = arc.face ?? [0, 0, -1], right = [-face[2], 0, face[0]];
+    for (const s of [-1, 1]) {
+      const off = (d) => at.map((v, i) => v + face[i] * d + right[i] * s * apart);
+      parts.push(part('gun', 'cylinder', [0.3, 0.3, out * 0.8], off(out * 0.6), { pivot: k, elevates: true, material: 'dark', rot: [0, Math.atan2(-face[0], -face[2]), 0] }));
+      guns.push(off(out));
+    }
+    pivots.push({ at, ...arc, rate: [1.7, 1.5], kick: 0.22, guns: [k * 2, k * 2 + 1] });
+  });
+  return { design: 'gunner', parts, engines: [[-1.55, 0, 3.4], [1.55, -0.3, 4.3]], guns, pivots, reach: ROLE_RADIUS.gunner[0] };
+}
+/** A shutter: great curved plates about an eye, which looks out ahead once they part. */
+function shutterDesign() {
+  const parts = [
+    part('body', 'cylinder', [2.2, 2.2, 3], [0, 0, 2.6]), part('eye', 'sphere', [2.6, 2.6, 2.6], [0, 0, 0], { material: 'glow' }),
+    part('plate', 'chamfer', [6.4, 4.4, 1], [0, 0.4, -2.8]), part('plate', 'chamfer', [1, 4.6, 5], [3.1, 0.2, -0.6], { mirror: true }), part('plate', 'chamfer', [5, 0.9, 5], [0, 2.6, -0.4], { material: 'accent' }),
+  ];
+  return { design: 'shutter', parts, engines: [[0, 0, 4.2]], guns: [[0, 0, -2]], reach: ROLE_RADIUS.shutter[0] };
 }
 
 /**
@@ -1945,7 +1998,7 @@ function gearDesign(r) {
 }
 
 const DESIGNS = {
-  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], flagdrone: [commandDroneDesign], marker: [markerDesign],
+  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], flagdrone: [commandDroneDesign], marker: [markerDesign], shellpod: [shellpodDesign], bell: [bellDesign],
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign], starwake: [starwakeDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
@@ -1963,9 +2016,9 @@ const DESIGNS = {
   stormfort: [() => stormfortPlan()], stormcoil: [WARSHIP_PARTS.stormcoil], speargun: [WARSHIP_PARTS.speargun], stormrod: [WARSHIP_PARTS.stormrod], // the Storm Fort's
   barge: [bargePlan], rocketdrum: [WARSHIP_PARTS.rocketdrum], catchbeam: [WARSHIP_PARTS.catchbeam], scrapbank: [WARSHIP_PARTS.scrapbank], // the prison barge's
   organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], organbay: [WARSHIP_PARTS.organbay], fork: [forkPlan], anvil: [anvilPlan], // the Organ's
-  leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
+  leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign], striker: [strikerDesign], gunner: [gunnerDesign], shutter: [shutterDesign],
   devilfish: [() => devilfishPlan()], rayhorn: [WARSHIP_PARTS.rayhorn], raywing: [WARSHIP_PARTS.raywing], raytail: [WARSHIP_PARTS.raytail], // the Devilfish's
-  generator: [generatorDesign], airfield: DESIGNS_OF_AIRFIELD.map(airfieldDesign), flak: [flakDesign], hive: [hiveDesign],
+  generator: [generatorDesign], reactor: [() => defence('reactor', 'reactor')], airfield: DESIGNS_OF_AIRFIELD.map(airfieldDesign), flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],
   battery: [batteryDesign], fieldgun: [fieldGunDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], rocketcarrier: [rocketCarrierDesign], repairrig: [repairRigDesign], smokegun: [smokeGunDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],

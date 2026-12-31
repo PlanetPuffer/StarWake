@@ -27,7 +27,7 @@ test("each card's territory is drawn from the run seed, the sector and the route
 
 test("the territory and the mix change nothing else on the card, but that a planet the Bloom holds or borders is the alien world: the same cards, whichever side you fly for", () => {
   for (let seed = 1; seed <= 20; seed++) {
-    const cards = [null, 'compact', 'hegemony'].map((side) => routeCards({ ...createRun(seed, [], 'wayfarer', side), sector: 6 }));
+    const cards = [null, 'compact', 'hegemony'].map((side) => routeCards({ ...createRun(seed, [], 'wayfarer', side), sector: 6, rogueOffered: true })); // (rogue space goes by what each side's cards are: roguecard.test.js)
     // A card's biome is compared only where no side's card has the Bloom in it (there it is the alien world: see bloomspace.test.js).
     const bloom = cards[0].map((_, i) => cards.some((c) => bloomIn(c[i].territory)));
     // Nor its twist where a side's card holds an objective or a fleet battle, which never has one (see run.js

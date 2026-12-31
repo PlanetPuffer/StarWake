@@ -17,6 +17,7 @@
 //     seat: 300,                // how far off it is seen from the pilot's seat; or several, [300, 800]
 //     lens: 17,                 // how wide the view they stand side by side in is (degrees): wider, and so nearer, for great ones in haze
 //     high: 115,                // how far up they stand side by side, clear of what the ground has
+//     film: [1920, 1080],       // how large its film is, if not 1280 by 720
 //     tall: 0.4, strip: 200,    // how high the large pictures are, by their width (0.6 with `across`), and the one of all side by side (pixels)
 //     poses: [{ label: 'Flying', up: 45, state: { act: 0, burn: 15 } }, { label: 'Landed, open', up: 0, state: { act: 1 } }],
 //                               // (a model's own instead, in the same form: `shows` on it)
@@ -43,7 +44,7 @@
 // in place of `model` stands several, at one scale but for one's own `scale` (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); a shot with `outline: true` is their shape alone,
 // black on a pale sky, and one with `picture` (a JPEG's path, cut to the cell's shape already) is that picture; a row's `font` is how large its labels are, a shot's its own; `keys` are the states it moves through, by the second. What a model's `load`
 // gives rides in it here too. A shot's `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in that one's drawing. `blasts` ([[second, place, size]]) are the game's own explosions; its `bolts`, `rings` and `effects`
-// are yard.js shot's. A scene may move its things itself: `play(t)` gives such a shot at each moment (`up`: the way up in it), and `events` ([[second, effect]]) are the bursts on its way. `--stills` draws three pictures of
+// are yard.js shot's. On a planet a thing that `stands` has its height from the ground under it. A scene may move its things itself: `play(t)` gives such a shot at each moment (`up`: the way up in it), and `events` ([[second, effect]]) are the bursts on its way. `--stills` draws three pictures of
 // each scene on one sheet, to look at before filming.
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -104,7 +105,7 @@ export function seated(models, sizes, name, pose, yaw, seat) {
 const posesFor = ({ ROUND, MODELS }, name) => { const m = MODELS.find((x) => x.name === name); return m.shows ?? ROUND.poses ?? Object.entries(m.poses ?? { '': {} }).map(([label, state]) => ({ label, state })); };
 /** What stands in a picture of a finished model, one of `models`, with what rides in each. */
 function stood({ things, model, state = {} }, models) {
-  const hosts = (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, pitch = 0, roll = 0, scale = 1, state: own }) => ({ name, at, yaw, pitch, roll, scale, state: { ...state, ...own } }));
+  const hosts = (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, pitch = 0, roll = 0, scale = 1, stands, state: own }) => ({ name, at, yaw, pitch, roll, scale, stands, state: { ...state, ...own } }));
   return [...hosts, ...hosts.flatMap((h, on) => (models.find((m) => m.name === h.name)?.load?.(h.state) ?? []).map(({ model: name, ...r }) => ({ ...r, name, on })))];
 }
 /** A finished model's sheet: its rows of pictures, as `layout` gives a round's. */
@@ -263,12 +264,13 @@ async function main([file, out, flag]) {
       const scenes = ROUND.scenes ?? ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: posesFor(design, m.model).filter((p) => !p.model) })));
       const seconds = scenes.reduce((sum, s) => sum + (s.seconds ?? lasts(s.poses)), 0);
       part = join(dir, `.${title}.mp4`);
-      writer = reel(part, rateFor(seconds));
+      const size = ROUND.film ?? [1280, 720];
+      writer = reel(part, rateFor(seconds) * (ROUND.film ? 3 : 1));
       for (const s of scenes) {
         const long = s.seconds ?? lasts(s.poses);
         for (let k = 0; k < Math.round(long * FPS); k++) {
           const shot = s.play ? playedAt(s, k / FPS, MODELS, k === 0) : s.keys ? sceneAt(s, k / FPS, MODELS) : { ...moment(MODELS, sizes, s.model, s.poses, yaw, k / FPS, long), words: [s.title, s.label ?? ''] };
-          await writer.frame(bytes(await draw(shot, [1280, 720])));
+          await writer.frame(bytes(await draw(shot, size)));
         }
       }
       await writer.end();

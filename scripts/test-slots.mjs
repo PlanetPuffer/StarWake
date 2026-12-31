@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { availableParallelism, uptime } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { enqueue, finish, isLive, pidAlive, ticketsAhead } from './test-queue-lib.mjs';
+import { enqueue, finish, isLive, pidAlive, startedOf, ticketsAhead } from './test-queue-lib.mjs';
 
 export const PATIENCE_MS = 120000;
 export const POLL_MS = 400;
@@ -115,15 +115,18 @@ export function watchWait({ dir, size }, runner, say, { every = 10000, look } = 
 export async function acquire({ dir, size }, info, { onWait, gone = () => false, poll = POLL_MS, patience = PATIENCE_MS, since = clock() } = {}) {
   if (gone()) return null;
   mkdirSync(dir, { recursive: true });
-  const pid = process.pid;
+  const pid = process.pid, started = startedOf(pid) ?? undefined;
   const id = locked(dir, (s) => {
-    s.requests.push({ ...info, id: s.next, pid, at: since });
+    s.requests.push({ ...info, id: s.next, pid, started, at: since });
     return s.next++;
   });
   const release = () => locked(dir, (s) => {
     s.requests = s.requests.filter((r) => r.id !== id);
   });
-  release.child = (child) => locked(dir, (s) => Object.assign(s.requests.find((r) => r.id === id) ?? {}, { child }));
+  release.child = (child) => {
+    const childStarted = startedOf(child, { fresh: true }) ?? undefined; // (read before the pool is locked)
+    return locked(dir, (s) => Object.assign(s.requests.find((r) => r.id === id) ?? {}, { child, childStarted }));
+  };
   for (;;) {
     if (gone()) {
       release();

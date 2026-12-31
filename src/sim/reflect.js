@@ -23,6 +23,8 @@ export function reflectBolt(bolt, at, dir, rule, source, owner = 'enemy', kind =
   bolt.damageKind = kind;
   bolt.pierce = 1;
   bolt.twin = -1; // one of the two guns' marks nobody now
+  bolt.feeds = -1; // (nor does one meant to load a shutter)
+  bolt.near = 0;  // (nor does a striker's go off beside anybody)
   bolt.burst = 0; // a shell turned back must strike, as any shot of yours
   bolt.clearOf = null; // and may strike the hull it left
   bolt.hits.length = 0;

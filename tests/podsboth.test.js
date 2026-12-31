@@ -1,0 +1,393 @@
+// The Bloom's attack on your base fought on its ground and over it at once (src/sim/podsboth.js, with baseboth.js): one record, that crosses with you.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PODS_ALONE, STAYS, POD_WAY, podOut, podsAlone, podsOf, seatsLeft, sideOf, soldiersOf } from '../src/sim/podsboth.js';
+import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
+import { settleBoth, beginBoth, createGroundAlone } from '../src/sim/baseboth.js';
+import { BLOOM_EVERY, BOTH_EVERY, fliersOf } from '../src/sim/baseroster.js';
+import { offWall } from '../src/gen/baseplan.js';
+import { SEATS } from '../src/gen/warships/crescent.js';
+import { DT, controls } from './simkit.js';
+import { BASES, baseSim, crossed, usualAt } from './basefightkit.js';
+
+const O = { by: 'bloom', kind: 'both', base: BASES.start, seed: 3 }; // (packs left alone take less of the tower by this seed than by most: it stands long enough for what is looked at)
+const begun = (o = {}) => baseSim({ ...O, ...o });
+const record = (sim) => sim.baseFight.handBack();
+/** Flies `sim` on, its pilot out of reach. */
+function fly(sim, seconds, { each = () => {}, until = () => false } = {}) {
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    sim.player.flight.position.set(0, sim.baseFight.inSpace ? 700 : 840, 0);
+    sim.step(DT, controls(sim));
+    each(sim, sim.drainEvents());
+    if (until(sim)) return true;
+  }
+  return false;
+}
+const over = (sim, o = {}) => crossed(sim, { ...O, ...o });
+const states = (rec) => rec.drops.map((d) => d.at);
+/** What is undecided of it, in soldiers. */
+const undecided = ({ pods, drops }) => (pods.fromDark - pods.dark) * pods.each + seatsLeft({ pods }) * pods.each + drops.reduce((n, d) => n + (d.at === 'gone' || d.at === 'seated' ? 0 : d.at === 'down' ? d.squad?.length ?? pods.each : pods.each), 0);
+/** What crossing alone must leave be, plain: every pod, where it is, on what clock and with what hulls, and the ship, but for its brood, which it begins as it has settled. */
+const plain = ({ t, tower, broken, sent, waves, drops, pods: { dark, ship: { place, normal, seen, at, bears, packs, parts, horn, ...ship } } }) => ({ t, tower, broken, sent, waves, dark, ship, at, hurt: Object.fromEntries(Object.entries(parts).filter(([, hull]) => hull !== 1)), drops: drops.map(({ at: is, n, gone, lit, t: since, hull, spot, squad, pack, alone, went }) => ({
+  is, n, gone, lit, since, hull, spot, soldiers: squad?.length ?? null, hulls: squad?.map((b) => b.hull) ?? null, far: pack && pack.far, places: pack && pack.places, halt: pack && pack.halt })) });
+/** `a` is `b`, its numbers to within `off`. */
+function near(a, b, off, where) {
+  if (typeof a === 'number' && typeof b === 'number') return void assert.ok(Math.abs(a - b) <= off, `${where}: ${a}, not ${b}`);
+  if (a === null || b === null || typeof a !== 'object') return void assert.equal(a, b, where);
+  assert.deepEqual(Object.keys(a), Object.keys(b), where);
+  for (const k of Object.keys(a)) near(a[k], b[k], off, `${where}.${k}`);
+}
+
+test('an assault is twelve pods in three waves, a siege eighteen in five, eight of them the ship\'s, the same whether you begin above or below', () => {
+  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'assault' }).waves.map((w) => w.length), [4, 4, 4]);
+  assert.deepEqual(podsOf({ seed: 1, sector: 8, size: 'siege' }).waves.map((w) => w.length), [4, 4, 4, 3, 3]);
+  for (const above of [false, true]) assert.equal(undecided(record(begun({ above }))), 72);
+});
+
+test('any four pods in a row come down on four sides, and the first five and the last of a siege on all five', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const sides = Array.from({ length: 18 }, (_, n) => sideOf({ seed }, n));
+    for (let i = 0; i + 4 <= 18; i++) assert.equal(new Set(sides.slice(i, i + 4)).size, 4);
+    for (const i of [0, 13]) assert.equal(new Set(sides.slice(i, i + 5)).size, 5);
+  }
+});
+
+test('the record is plain, and crossing twenty times, whenever that is, leaves every pod and the ship as they would have been without', () => {
+  const bare = { ...BASES.start, spots: {} };
+  for (const [after, above] of [[1, false], [8, true], [15, false], [22, true], [25, false], [32, false], [70, true], [99, false], [101, true], [104, true], [107, false], [130, true]]) {
+    let sim = begun({ above, base: bare });
+    const alone = begun({ above, base: bare });
+    fly(sim, after);
+    fly(alone, after);
+    const was = record(sim);
+    assert.deepEqual(structuredClone(was), was);
+    for (let i = 0; i < 20; i++) { sim = over(sim); fly(sim, 3 * DT); }
+    fly(alone, 60 * DT);
+    assert.equal(sim.baseFight.over ?? alone.baseFight.over, null, `still on after ${after}`);
+    const now = record(sim), then = record(alone);
+    assert.equal(undecided(now), undecided(then), `after ${after}: ${states(now)} | ${states(then)}`);
+    for (const rec of [now, then]) for (const d of rec.drops) if (d.at === 'down' || (d.at === 'lands' && d.t >= POD_TIME.falls + POD_TIME.drills)) { d.at = 'down'; d.hull = 0; d.t = 0; if (d.pack) d.pack.far /= 120; } // (one that is opening is open, once you have crossed: its soldiers are named; and a pack waits for its last one as he climbs out)
+    now.drops.forEach((d, i) => { const o = then.drops[i]; if (!d.spot || !o.spot) d.spot = o.spot = null; if (!d.squad || !o.squad) d.squad = o.squad = null; if (!d.pack || !o.pack || !d.squad) d.pack = o.pack = null; }); // (its place is drawn, and its soldiers named, as you are first there, or as the first of them is shot)
+    near(plain(now), plain(then), 0.35, `after ${after}`);
+  }
+});
+
+test('each comes back as it was: on its way, falling, dug in, its soldiers with the hull they had and the way behind them', () => {
+  let sim = begun();
+  fly(sim, 20, { until: (s) => s.baseFight.landings.some((k) => k.phase === 'falls') });
+  const k = sim.baseFight.landings.find((l) => l.phase === 'falls'), spot = { ...k.spot };
+  k.ship.dmg.hull *= 0.5;
+  let up = over(sim);
+  assert.equal(record(up).drops.find((d) => d.n === k.n).at, 'lands');
+  fly(up, 1);
+  let down = over(up);
+  fly(down, DT);
+  const again = down.baseFight.landings.find((l) => l.n === k.n);
+  assert.deepEqual({ ...again.spot }, spot, 'the same place');
+  assert.ok(Math.abs(again.ship.dmg.hull / again.ship.dmg.hullMax - 0.5) < 0.01);
+  assert.ok(again.t > k.t + 0.9 || again.phase !== 'falls', 'it fell on meanwhile');
+  fly(down, 14);
+  const pack = down.baseFight.packs.find((p) => p.n === k.n), bell = pack.bells[1].ship, far = pack.far, n = pack.bells.filter((b) => b.ship.alive).length;
+  bell.dmg.hull *= 0.4;
+  up = over(down);
+  fly(up, 5);
+  down = over(up);
+  fly(down, DT);
+  const now = down.baseFight.packs.find((p) => p.n === k.n);
+  assert.equal(now.bells.length, n);
+  assert.ok(Math.abs(now.bells[1].ship.dmg.hull / now.bells[1].ship.dmg.hullMax - 0.4) < 0.01);
+  assert.ok(now.far > far + 20, 'it has marched on');
+  for (const b of now.bells) assert.ok(offWall(b.ship.flight.position.x, b.ship.flight.position.z) > 4, 'none in the wall');
+});
+
+test('a pod on its way above is on its long fall below, and the other way: neither place is quicker', () => {
+  const at = [];
+  for (const cross of [false, true]) {
+    let sim = begun({ quiet: false }), t = 0;
+    const landed = (s) => s.baseFight.landings.some((k) => k.phase === 'drills' || k.pack);
+    if (cross) { fly(sim, 4); t += 4; sim = over(sim); fly(sim, 6); t += 6; sim = over(sim); }
+    while (t < 40 && !landed(sim)) { fly(sim, DT); t += DT; }
+    at.push(t);
+  }
+  assert.ok(Math.abs(at[0] - at[1]) < 0.5, `${at}`);
+});
+
+test('the ship wounded above is so when you come up again: its hull, a winch, a seat shot empty, and none of it comes back', () => {
+  let sim = begun({ above: true });
+  fly(sim, 75);
+  const c = sim.crescent, winch = c.vital[0], seat = c.laden.pods[2];
+  c.dmg.hull *= 0.7;
+  winch.dmg.hull = 0; winch.alive = false;
+  seat.ship.dmg.hull = 0; seat.ship.alive = false; sim.baseFight.fell(seat.ship);
+  const hull = c.dmg.hull / c.dmg.hullMax;
+  const down = over(sim);
+  fly(down, 3);
+  assert.equal(down.baseFight.overhead.full.filter(Boolean).length, SEATS.length - 1);
+  assert.equal(down.baseFight.overhead.full[2], false);
+  const up = over(down);
+  fly(up, DT);
+  const d = up.crescent;
+  assert.ok(Math.abs(d.dmg.hull / d.dmg.hullMax - hull) < 0.02);
+  assert.ok(!d.parts.find((p) => p.of === winch.of).alive);
+  assert.equal(up.baseFight.landings.filter((k) => k.phase === 'seated').length, 7);
+  assert.equal(d.arrival, 0, 'it does not jump in again');
+  const on = d.flight.position.distanceTo(c.flight.position);
+  assert.ok(on > 10 && on < 200, `on its way in, as far on as it would be: ${on}`);
+});
+
+test('broken above it is gone from the sky below, seen as what is left of it, and those that fall still land', () => {
+  let sim = begun({ above: true });
+  fly(sim, 120, { until: (s) => s.baseFight.landings.filter((k) => k.seat !== undefined && k.phase === 'crosses').length >= 2 });
+  const falling = sim.baseFight.landings.filter((k) => k.phase === 'crosses').length;
+  assert.ok(falling >= 2);
+  sim.crescent.alive = false; sim.crescent.dying = 0;
+  const rec = record(sim);
+  assert.equal(rec.pods.ship.at, 'broken');
+  assert.equal(seatsLeft(rec), 0);
+  const down = over(sim);
+  fly(down, 1);
+  assert.ok(down.baseFight.overhead.broken < 5 && !down.baseFight.overhead.gone);
+  assert.ok(down.baseFight.landings.filter((k) => k.phase === 'far').length + down.baseFight.landings.filter((k) => k.phase === 'falls').length >= falling);
+  fly(down, 25);
+  assert.ok(down.baseFight.packs.length >= falling, 'their soldiers are out');
+  assert.equal(down.baseFight.landings.filter((k) => k.phase === 'seated').length, 0);
+  fly(down, 30);
+  assert.ok(down.baseFight.overhead.gone, 'and then the sky is clear');
+});
+
+test('its last pod gone it stays a minute, above as below, and goes; left with nothing it is no win to wait for', () => {
+  const first = begun({ base: BASES.full }); // (its first wave met by the base: a tower left to all three falls before)
+  fly(first, 80);
+  const sim = over(first);
+  fly(sim, 400, { until: (s) => !s.crescent });
+  assert.equal(sim.crescent, null);
+  const rec = record(sim);
+  assert.equal(rec.pods.ship.at, 'gone');
+  assert.ok(rec.pods.ship.idle >= STAYS && rec.pods.ship.idle < STAYS + 30);
+  const down = over(sim);
+  fly(down, DT);
+  assert.ok(!down.baseFight.overhead.here || down.baseFight.overhead.leaving);
+});
+
+test('left alone in either place the attack goes on in the other, and neither wins by itself for a base of two guns', () => {
+  for (const above of [true, false]) {
+    const sim = begun({ above, base: usualAt(8) });
+    fly(sim, 600, { until: (s) => s.baseFight.over !== null });
+    assert.equal(sim.baseFight.over, 'fell', above ? 'above' : 'below');
+  }
+});
+
+/** The ground left alone with `n` whole packs just down on it, their record `both`; `on(s)`: so many seconds more, `told` what is said meanwhile. */
+function packsAlone(n) {
+  const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.full }, { seed: 1, sector: 8 }), told = [];
+  Object.assign(both, { rigs: {}, tower: 2 }); // (nobody mends the tower, and there is enough of it)
+  for (let i = 0; i < n; i++) Object.assign(podOut(both, 0, 'waits'), { at: 'down', n: 0, hull: 0 }); // (all of one number: the same luck for each)
+  const ground = createGroundAlone(both, { emit: (e) => told.push(e), broken: [], withYou: () => [], lost() {} }, podsAlone(both));
+  return { both, told, on(s) { for (let t = 0; t < s; t += DT) ground.step(DT); return 2 - both.tower; } };
+}
+
+test('packs left to the base take the more of the tower the more of them are down together', () => {
+  const taken = (n) => {
+    const { both, on } = packsAlone(n), took = on(PODS_ALONE.takes + 1);
+    assert.ok(both.drops.every((d) => d.at === 'gone'));
+    return took;
+  };
+  const one = taken(1), two = taken(2) / one;
+  assert.ok(one > 0);
+  assert.ok(Math.abs(two - 4) < 0.05, `two together, each twice what one takes: ${two}`);
+});
+
+test('a pack left to the base marches first, then takes its share bit by bit: whoever comes back in time finds the rest of the tower', () => {
+  const { both, told, on } = packsAlone(4), { marches, takes } = PODS_ALONE;
+  assert.equal(on(marches - 1), 0);
+  assert.deepEqual(told, []);
+  const half = on((takes - marches) / 2 + 1);
+  assert.deepEqual(told.map(({ stopped }) => stopped), [false, false, false, false]);
+  assert.ok(both.drops.every((d) => d.at === 'down' && d.squad.length === both.pods.each / 2), 'half of each pack is shot by then');
+  const all = on(takes);
+  assert.ok(half > 0.6 * all && half < 0.95 * all, `the more of it while there are more of them: ${half} of ${all}`);
+  assert.ok(both.drops.every((d) => d.at === 'gone'));
+});
+
+test('packs count by how many are down now, not by how many were', () => {
+  const alone = packsAlone(1), looked = packsAlone(4);
+  looked.on(PODS_ALONE.marches - 1);
+  for (const d of looked.both.drops.slice(1)) d.at = 'gone';
+  const now = looked.on(PODS_ALONE.takes);
+  assert.ok(Math.abs(now / alone.on(PODS_ALONE.takes + 1) - 1) < 0.05, `${now}`);
+});
+
+test('packs that get in break things of the base', () => {
+  let broke = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.tenth }, { seed, sector: 8 }), broken = [];
+    for (let i = 0; i < 4; i++) Object.assign(podOut(both, 0, 'waits'), { at: 'down', hull: 0 });
+    const ground = createGroundAlone(both, { emit() {}, broken, withYou: () => [], lost() {} }, podsAlone(both));
+    for (let t = 0; t < PODS_ALONE.takes + 1; t += DT) ground.step(DT);
+    broke += broken.length;
+  }
+  assert.ok(broke >= 10, `${broke} by ten waves`);
+});
+
+test('a pack that is at the tower as you leave has no way to go, and takes no more in all than one that marched; a hurt one is shot sooner', () => {
+  const taken = (change) => { const { both, on } = packsAlone(1); change(both.drops[0], both.pods.each); return { both, on, all: on(PODS_ALONE.takes + 1) }; };
+  const soldiers = (n, stands) => Array.from({ length: n }, (_, i) => ({ i, hull: 1, at: null, stands, counts: 0.5 }));
+  const marched = taken(() => {}).all, stood = taken((d, each) => { d.squad = soldiers(each, 5); d.stands = 5; }).all;
+  assert.ok(Math.abs(stood / marched - 1) < 0.05, `${stood} beside ${marched}`);
+  const there = packsAlone(1);
+  Object.assign(there.both.drops[0], { squad: soldiers(there.both.pods.each, 5), stands: 5 });
+  assert.ok(there.on(3) > 0, 'it goes on at once');
+  there.on(PODS_ALONE.takes - PODS_ALONE.marches);
+  assert.equal(there.both.drops[0].at, 'gone');
+  const { both, on } = packsAlone(1);
+  both.drops[0].squad = soldiers(2, null);
+  on(PODS_ALONE.marches + ((PODS_ALONE.takes - PODS_ALONE.marches) * 2) / both.pods.each + 1);
+  assert.equal(both.drops[0].at, 'gone');
+});
+
+test('a pack that got in while you were above is met below by the soldiers it has left, each whole and at a place of his own', () => {
+  let sim = begun({ above: true, base: { ...BASES.full, spots: {} } });
+  const got = (s) => record(s).drops.find((d) => d.at === 'down' && d.there && d.squad.length < 5);
+  fly(sim, 200, { until: (s) => got(s) !== undefined });
+  const d = got(sim);
+  assert.ok(d);
+  sim = over(sim);
+  fly(sim, DT);
+  const left = sim.baseFight.packs.find((p) => p.n === d.n).bells.filter((b) => b.ship.alive);
+  assert.equal(left.length, d.squad.length);
+  assert.ok(left.every((b) => b.ship.dmg.hull === b.ship.dmg.hullMax));
+  assert.ok(left.every((b, i) => left.every((o, j) => i === j || b.ship.flight.position.distanceTo(o.ship.flight.position) > 3)));
+});
+
+test('below, its flyers come no oftener a wave than on the ground alone: the pilot has time for the soldiers', () => {
+  assert.equal(fliersOf('bloom', 8).every, BLOOM_EVERY);
+  assert.equal(fliersOf('bloom', 8, true).every, BOTH_EVERY);
+  assert.equal(fliersOf('compact', 8, true).every, null);
+  const came = (kind) => {
+    const sim = begun({ kind, size: 'siege', base: BASES.full }), seen = new Set();
+    fly(sim, 180, { each: (s) => { for (const e of s.baseFight.fliers) seen.add(e.id); } });
+    return seen.size;
+  };
+  assert.ok(came('both') <= came('ground'), `${came('both')} beside ${came('ground')}`);
+});
+
+test('no more soldiers are on the ground, or on their way there, than there is room for, however you cross', () => {
+  let sim = begun({ size: 'siege', above: true, base: BASES.full }), most = 0;
+  for (let i = 0; i < 12 && sim.baseFight.over === null; i++) {
+    fly(sim, 25, { until: (s) => s.baseFight.over !== null });
+    if (sim.baseFight.over) break;
+    most = Math.max(most, soldiersOf(record(sim)));
+    sim = over(sim);
+  }
+  assert.ok(most <= BELLS_MOST && most > 6, `${most}`);
+});
+
+test('below, its beams come on to your satellite every other charge', () => {
+  const sim = begun({ base: { ...BASES.full, sat: { level: 2 } } }), hits = [];
+  fly(sim, 200, { each: (s, events) => { for (const e of events) if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) hits.push(s.time); } });
+  assert.ok(hits.length >= 2, `${hits}`);
+  assert.ok(Math.abs(hits[0] - 105) < 2 && Math.abs(hits[1] - hits[0] - 76) < 2, `${hits}`);
+});
+
+test('gone from in the middle, what is left of it in both places counts, never more than all of it', () => {
+  const at = { by: 'bloom', size: 'assault', base: usualAt(8) }, fresh = beginBoth(at, { seed: 3, sector: 8 }), all = settleBoth(structuredClone(fresh), null).broken;
+  assert.ok(all > 0);
+  const half = structuredClone(fresh);
+  half.pods.ship.at = 'broken';
+  assert.ok(settleBoth(half, null).broken < all);
+  assert.equal(POD_WAY.seat + POD_TIME.falls, 17);
+});
+
+test('a pod off the ship comes back below on the line it came down, not from the ground', () => {
+  let sim = begun();
+  fly(sim, 140, { until: (s) => s.baseFight.landings.some((k) => k.seat !== undefined && k.phase === 'far' && k.t > 4) });
+  const k = sim.baseFight.landings.find((l) => l.seat !== undefined && l.phase === 'far' && l.t > 4), at = k.ship.flight.position.clone();
+  sim = over(over(sim));
+  fly(sim, DT);
+  const now = sim.baseFight.landings.find((l) => l.n === k.n);
+  assert.ok(now.start.length() > 3000, `${now.start.toArray()}`);
+  assert.ok(now.ship.flight.position.distanceTo(at) < 60, `${now.ship.flight.position.distanceTo(at)}`);
+  assert.equal(now.ship.nears, true, 'marked at the edge of the screen as before');
+});
+
+test('and above on the line it left its seat by, wherever it was let go', () => {
+  for (const above of [true, false]) {
+    let sim = begun({ above });
+    const seat = (s) => s.baseFight.landings.find((k) => k.drop && !k.drop.dark && k.drop.at === 'here' && k.phase === (above ? 'crosses' : 'far'));
+    fly(sim, 140, { until: (s) => seat(s)?.t > (above ? 4 : 0.2) });
+    const k = seat(sim), { n } = k.drop, was = above && k.ship.flight.position.clone();
+    sim = above ? over(over(sim)) : over(sim);
+    fly(sim, DT);
+    const now = sim.baseFight.landings.find((l) => l.drop?.n === n), hub = sim.crescent.flight.position;
+    assert.equal(now.seat, k.seat, 'still one off a seat, and drawn as it turns over from there');
+    if (above) assert.ok(now.ship.flight.position.distanceTo(was) < 25, `${now.ship.flight.position.distanceTo(was)}`);
+    else assert.ok(now.start.distanceTo(hub) > 50 && now.push.length() > 0.9, `${now.start.distanceTo(hub)}`);
+  }
+});
+
+test('a pod lit as the ship breaks burns with it, wherever you are then', () => {
+  let sim = begun({ above: true });
+  fly(sim, 140, { until: (s) => s.baseFight.landings.some((k) => k.phase === 'lights') });
+  sim.crescent.alive = false;
+  sim.crescent.dying = 0;
+  sim = over(sim);
+  fly(sim, DT);
+  assert.equal(sim.baseFight.landings.filter((k) => k.seat !== undefined && k.phase !== 'far').length, 0);
+  assert.ok(record(sim).drops.every((d) => d.hull > 0 || d.at === 'gone' || d.at === 'down'));
+});
+
+test('it is won in the same case above and below: no pod, no soldier, and the ship broken or gone', () => {
+  for (const above of [true, false]) {
+    const first = record(begun({ above: true }));
+    first.t = 130;
+    first.legs = 1;
+    first.pods.dark = first.pods.fromDark;
+    first.sent = 4;
+    first.waves = { wave: 2, lot: 4, began: -12, clock: 20, out: 12 };
+    Object.assign(first.pods.ship, { at: 'here', seats: SEATS.map(() => 0), idle: 20 });
+    const won = (ship) => {
+      const sim = crossed(begun({ above: !above }), O, (rec) => Object.assign(rec, structuredClone(first), { pods: { ...structuredClone(first.pods), ship: { ...structuredClone(first.pods.ship), ...ship } } }));
+      let t = 0;
+      while (sim.baseFight.over === null && t < 100) { fly(sim, 1); for (const e of sim.enemies) if (e !== sim.crescent && !e.mount) e.alive = false; t++; }
+      return t;
+    };
+    assert.ok(won({ at: 'broken', went: 100, hull: 0 }) < 5, 'the ship broken');
+    const stays = won({});
+    assert.ok(stays > 30 && stays < 60, `it is there to be fought till it goes: ${stays}`);
+  }
+});
+
+test('what it has woken fights on once it is broken, and comes after you', () => {
+  const sim = begun({ above: true });
+  fly(sim, 80);
+  const [e] = sim.spawnGroup('skimmer', sim.crescent.flight.position.clone(), 1, undefined, undefined, { side: 'bloom' });
+  assert.ok(e);
+  sim.crescent.raiders.push(e);
+  sim.crescent.alive = false;
+  sim.crescent.dying = 0;
+  const { raiders } = record(sim), { fliers } = sim.baseFight;
+  assert.equal(raiders.length, fliers.filter((o) => o.alive).length + 1);
+});
+
+test('broken long ago, it has fallen long ago', () => {
+  const sim = begun({ above: true, base: BASES.full });
+  fly(sim, 80);
+  sim.crescent.alive = false;
+  sim.crescent.dying = 0;
+  fly(sim, 50);
+  assert.ok(Math.abs(record(sim).pods.ship.went - 80) < 0.1);
+  const down = over(sim);
+  fly(down, DT);
+  assert.ok(down.baseFight.overhead.gone);
+});
+
+test('its beams do not strike your satellite as you cross: not in a moment, nor while it is too hurt to charge', () => {
+  let sim = begun({ above: true, base: { ...BASES.full, sat: { level: 2 } } });
+  fly(sim, 80);
+  sim.crescent.charge.next = -7;
+  sim.crescent.dmg.hull = 0.4 * sim.crescent.dmg.hullMax;
+  sim = over(sim);
+  let hit = null;
+  fly(sim, 6, { each: (s, events) => { if (hit === null && events.some((e) => e.type === 'yourSat' && e.what === 'struck')) hit = s.time; } });
+  assert.equal(hit, null);
+});

@@ -3,18 +3,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SHIPS } from '../src/sim/progress.js';
-import { BASES, usualAt } from './basefightkit.js';
+import { EVERYTHING, usualAt } from './basefightkit.js';
 import { atLeast, atMost, flownSample, flyBaseFight, lengthOf, share } from './basepilots.js';
 import { sample } from './sample.js';
 
 const LATE = [8, 12], won = (r) => r.won;
 /** `n` fights by each of `ways` at sectors 8 and 12: `[way, sector, runs]`. */
 const flown = (name, hands, base, n, ways, more = {}) => ways.flatMap((way) => LATE.map((sector) => [way, sector, flownSample(`${name} ${way} ${sector}`, hands, base, [sector], n, { kind: 'both', way, ...more })]));
-const alone = flown('alone', 'away', BASES.full, 36, ['ground', 'above']), siege = flown('siege alone', 'away', BASES.full, 36, ['ground', 'above'], { size: 'siege' });
-const fro = flown('to and fro', 'away', BASES.full, 24, ['between']), froSiege = flown('siege to and fro', 'away', BASES.full, 24, ['between'], { size: 'siege' });
+const alone = flown('alone', 'away', EVERYTHING, 36, ['ground', 'above']), siege = flown('siege alone', 'away', EVERYTHING, 36, ['ground', 'above'], { size: 'siege' });
+const fro = flown('to and fro', 'away', EVERYTHING, 24, ['between']), froSiege = flown('siege to and fro', 'away', EVERYTHING, 24, ['between'], { size: 'siege' });
 // (A siege to and fro has no limit for who fights: ruled 29 December 2026. That pilot turns his back every 40 s whatever goes on, and each squad so left takes a quarter of the tower, which is what leaving is meant to cost.)
 const STAYS = ['ground', 'above', 'up', 'once'], WAYS = [...STAYS, 'between'], usual = flown('usual', 'average', usualAt, 12, WAYS), sieges = flown('siege', 'average', usualAt, 12, STAYS, { size: 'siege' });
-const full = flown('full', 'average', BASES.full, 12, ['ground', 'above', 'up']), weak = flown('weak', 'weak', usualAt, 24, ['ground', 'above', 'up', 'between']);
+const full = flown('full', 'average', EVERYTHING, 12, ['ground', 'above', 'up']), weak = flown('weak', 'weak', usualAt, 24, ['ground', 'above', 'up', 'between']);
 
 // The owner: "if all is bought, then we need to make it win 18-20 fights without me" (of 24), and a siege 10 to 14.
 for (const [way, sector, all] of alone) test(`everything built and the pilot not firing, ${way}, wins 18 to 20 assaults of 24 at sector ${sector}`, () => { atLeast(all(), won, 0.67); atMost(all(), won, 0.92); });
@@ -59,8 +59,10 @@ test('a weak pilot over the usual base loses at most one thing more than skippin
 });
 
 const GUNS = ['pulse', 'scatter', 'rail'], HULLS = Object.keys(SHIPS);
-const stock = STAYS.map((way) => sample(`stock ${way}`, HULLS.flatMap((hull, i) => GUNS.map((gun, k) => ({ hull, gun, seed: 101 + 3 * i + k }))), (key) => flyBaseFight({ kind: 'both', way, hands: 'good', sector: 8, level: 1, base: usualAt(8), ...key })));
-// (At sector 8 they are asked for 70 in 100, as in tests/basebandsstock.test.js. All four ways together are held over that; the 33 fights of one way alone move 8 in 100 by chance.)
+// (Three seeds for each ship and gun, 99 fights a way.)
+const stock = STAYS.map((way) => sample(`stock ${way}`, [101, 201, 301].flatMap((from) => HULLS.flatMap((hull, i) => GUNS.map((gun, k) => ({ hull, gun, seed: from + 3 * i + k })))), (key) => flyBaseFight({ kind: 'both', way, hands: 'good', sector: 8, level: 1, base: usualAt(8), ...key })));
+// (At sector 8 they are asked for 70 in 100, as in tests/basebandsstock.test.js. 33 fights of one way move 8 in 100 by chance, and one way came out 0.58 of its 0.66 by that alone: on 198 other fights a way it won 0.80 on the ground,
+// 0.74 crossing once, 0.81 above and 0.86 going up.)
 test('a good pilot in the stock ships, each with each first gun, wins 70 in 100 assaults over the usual base at sector 8, whichever way', () => {
   for (const all of stock) atLeast(all(), won, 0.66);
   atLeast(stock.flatMap((all) => all()), won, 0.73);

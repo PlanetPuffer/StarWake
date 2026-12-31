@@ -39,7 +39,7 @@ test('about one squadron card in two is a duel, with no boss, twist, capital or 
 
 test("the duel's draw moves nothing else on any card", () => {
   for (let seed = 0; seed < 400; seed++) {
-    const run = launch(seed), with_ = routeCards(run), without = routeCards({ ...run, lastDuel: run.sector });
+    const run = { ...launch(seed), rogueOffered: true }, with_ = routeCards(run), without = routeCards({ ...run, lastDuel: run.sector });
     with_.forEach((c, i) => {
       if (!c.mix.duel) assert.deepEqual(c, without[i]);
       else {

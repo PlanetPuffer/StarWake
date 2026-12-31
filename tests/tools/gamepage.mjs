@@ -18,13 +18,33 @@ const SPACE = (environment, seconds, then = '', changes = '') => `
 /** Page code: from `eye` to `to`, `ball` the middle ball of the field's first dead warship. */
 const HULKS = (eye, to) => `{ const s = sw.sim, V = s.player.flight.position.constructor, [d] = s.derelictHulks, ball = d.spheres[d.spheres.length >> 1]; ${FACE(eye, to)} }`;
 /** Page code: the rogues' space (gen/roguespace.js) from `eye` to `to` (code; `way`: through its thick place, from the open end), a full wave, your squadron and their shots about you. */
-const ROGUES = (eye, to) => `sw.rogueSpace(3, { mix: { kind: 'squadron', role: 'defence', wing: 4 }, territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
+const ROGUES = (eye, to) => `sw.rogueSpace(3, { planet: false, mix: { kind: 'squadron', role: 'defence', wing: 4 }, territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, thick = s.plan.litter.ships.find((x) => x.kind === 'thick'), way = thick.through.map((p) => new V(...p));
     if (/bow|engines/.test(thick.pieces[0].name)) way.reverse();
     const at = (x, y, z) => new V(x, y, z).applyQuaternion(f.quaternion).add(f.position);
     const eye = ${eye}, to = ${to}, stand = () => { f.position.copy(eye); f.velocity.set(0, 0, 0); const d = to.clone().sub(eye).normalize(), q = f.quaternion; q.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-d.x, -d.z)).multiply(q.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(d.y))); sw.aim.reset(q); };
     stand();
     for (const [role, n, ...p] of [['gunboat', 3, -60, 30, -260], ['reaver', 1, 60, 30, -300], ['strafer', 5, 40, -20, -220], ['dart', 8, 0, 20, -160]]) s.spawnGroup(role, at(...p), n, undefined, undefined, { side: 'rogue' });
+    for (let i = 0; i < 50; i++) { stand(); sw.advance(0.05); }
+    if (s.enemies.length < 8 || !s.wing.length) throw new Error('no fight: ' + s.enemies.length + ' of them, ' + s.wing.length + ' of yours');
+  }`;
+/** Page code: the prison barge in the rogues' space at her fullest: her last stage, the storm turning, a round of hers out and her rockets in the air, you off her at (x, y, z) in her own frame. */
+const ROGUEBARGE = (x, y, z) => `sw.rogueSpace(3, { leg: 'orbit' }); sw.sim.invincible = true; {
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    for (let i = 0; i < 300 && !(s.boss && s.time > 8); i++) sw.advance(0.05);
+    const b = s.boss, stand = () => { f.position.set(${x}, ${y}, ${z}).applyQuaternion(b.flight.quaternion).add(b.flight.position); f.velocity.set(0, 0, 0); const d = b.flight.position.clone().sub(f.position).normalize(), q = f.quaternion; q.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-d.x, -d.z)).multiply(q.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(d.y))); sw.aim.reset(q); };
+    const out = () => s.enemies.filter((e) => e.alive && e.carrier === b.id && !e.mount).length;
+    for (let i = 0; i < 1800; i++) { b.dmg.hull = 0.2 * b.dmg.hullMax; b.phase = 4; stand(); sw.advance(0.05); if (b.ai.storm.mode === 'turns' && out() >= 2 && b.ai.rockets.out?.length !== 0) break; }
+    if (b.ai.storm.mode !== 'turns' || out() < 2) throw new Error('no fight: ' + b.ai.storm.mode + ', ' + out() + ' of hers');
+  }`;
+/** Page code: the Breaking Shore (gen/shore.js) from `eye` to `to` (code; `on(x, z, y)`: off its open hull, x out to the sea, z along it in its lengths), a full wave, your squadron and their shots about you. */
+const SHORE = (eye, to) => `sw.rogueSpace(3, { leg: 'surface', territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor, { shore } = s.terrain.plan, [a, b] = shore.through.map((p) => new V(...p)), mid = a.clone().lerp(b, 0.5), on = (x, z, y) => new V(mid.x + x, y, mid.z + z * Math.abs(b.z - a.z));
+    const at = (x, y, z) => new V(x, y, z).applyQuaternion(f.quaternion).add(f.position);
+    const eye = ${eye}, to = ${to}, stand = () => { f.position.copy(eye); f.velocity.set(0, 0, 0); const d = to.clone().sub(eye).normalize(), q = f.quaternion; q.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-d.x, -d.z)).multiply(q.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(d.y))); sw.aim.reset(q); };
+    stand();
+    for (const [role, n, ...p] of [['gunboat', 3, -20, 30, -260], ['reaver', 1, 20, 40, -300], ['strafer', 5, 20, 10, -220], ['dart', 8, 0, 20, -160]]) s.spawnGroup(role, at(...p), n, undefined, undefined, { side: 'rogue' });
+    chord('KeyB'); // your squadron: a beacon wing
     for (let i = 0; i < 50; i++) { stand(); sw.advance(0.05); }
     if (s.enemies.length < 8 || !s.wing.length) throw new Error('no fight: ' + s.enemies.length + ' of them, ' + s.wing.length + ' of yours');
   }`;
@@ -397,12 +417,12 @@ const LAST_ROAD = `sw.progress.voyage = { heard: 20, done: 4 };
 
 /** Page code: your base with everything built, in a siege, at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`; of `kind` 'both' with their cruiser over it (`c` where it stands), its marker (`m`) lit and its gun full of light. */
 const ATTACKED = (eye, at, how = 'full', kind = 'ground') => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('${how}', null, 'siege', null, '${kind}')) throw new Error('no attack'); sw.sim.invincible = true;
-    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax * (fight.garage && !e.friendly ? 40 : 1); e.dmg.shield = e.dmg.shieldMax; };
       const low = () => fight.above || fight.landings.some((k) => k.ship.alive && k.phase !== 'landed'); // (with a cruiser over it two of them fewer come, the stalker's perhaps)
       const walks = () => fight.above || fight.vehicles.some((v) => v.walker && v.next > 2);
-      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() && walks()); t++) { // (a stalker on its way among them)
+      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() && walks()); t++) { // (a stalker on its way among them; theirs last with the Garage's vehicles about, or it never fills)
         f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
-        for (const e of [...fight.fliers, ...fight.landings.map((k) => k.ship), ...fight.vehicles.map((v) => v.ship), ...fight.guns.guns.map((g) => g.ship)]) if (e.alive) mend(e);
+        for (const e of [...fight.fliers, ...fight.landings.map((k) => k.ship), ...fight.vehicles.map((v) => v.ship), ...fight.guns.guns.map((g) => g.ship), ...(fight.garage?.cars ?? []).map((c) => c.ship)]) if (e.alive) mend(e);
       }
       const w = fight.vehicles.find((v) => v.walker)?.ship.flight.position;
       if (fight.fliers.length < 5 || !low() || !(w || fight.above)) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
@@ -414,6 +434,17 @@ const ATTACKED = (eye, at, how = 'full', kind = 'ground') => `if (!sw.jumpToSect
       const [k] = fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed'), p = (k?.ship.flight.position ?? s.enemies[0].flight.position).clone();
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: fight.by });
       for (const x of [-60, 60]) s.spawnEnemy('dropship', p.clone().add({ x, y: 20, z: 0 }), undefined, 5, { side: fight.by });
+      ${FACE(eye, at)} }`;
+/** Page code: the Bloom's raid on a full base, 25 of its soldiers or more on the ground and at work, eight flyers over it, seen from `eye` to `at`, code on `p`, where the first pack stands. */
+const SWARMED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', 'bloom', 'raid')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight;
+      for (let t = 0; t < 600 && !(fight.vehicles.length >= 25 && fight.packs[0].bells.some((b) => b.on?.job)); t++) {
+        f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
+        for (const e of s.enemies) if (e.alive && !e.friendly) { e.dmg.hull = e.dmg.hullMax = 1e6; }
+      }
+      if (fight.vehicles.length < 25) throw new Error('only ' + fight.vehicles.length + ' soldiers');
+      for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy(['striker', 'gunner', 'shutter', 'veilwing', 'leech', 'striker', 'gunner', 'skimmer'][n], f.position.clone(), undefined, 5, { side: 'bloom' }); // (never so many of its heavy ones at once in play)
+      const p = fight.packs[0].bells[0].ship.flight.position.clone();
       ${FACE(eye, at)} }`;
 /** Page code: the first dropship of an attack on a full base from near by, just before it sets down. */
 const COMES_DOWN = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
@@ -554,6 +585,10 @@ export const SCENES = {
   wrecks: SPACE('wrecks', 8),
   rogueseat: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)'), // the rogues' space with a full fight on: as you come in, in the mouth of a thick place, and from afar
   roguethick: ROGUES('way[0].clone().lerp(way[1], 0.25)', 'way.at(-1).clone()'),
+  shoreabove: SHORE('on(508, 1.7, 330)', 'on(23, 0.5, 40)'), // the rogues' shore the same: coming in over the row, low along the hulls, and inside the open one
+  shorelow: SHORE('on(320, 0.7, 60)', 'on(60, -1.2, 60)'),
+  shorehull: SHORE('on(0, 0.42, 92)', 'on(0, -0.5, 92)'),
+  roguebarge: ROGUEBARGE(520, 240, -420), // the prison barge there, all of her fight on
   rogueafar: ROGUES('new V(760, 430, 1050)', 'new V(0, -40, -560)'),
   hulks: SPACE('wrecks', 1, HULKS('ball.pos.clone().multiplyScalar(-1).setLength(760).add(ball.pos)', 'ball.pos')), // the field's dead warships, most of them in view
   hulknear: SPACE('wrecks', 1, HULKS('ball.pos.clone().add(new V(0.4, 0.5, 1).setLength(2.3 * ball.radius))', 'ball.pos')), // one across the whole view
@@ -585,6 +620,7 @@ export const SCENES = {
       if (p.ability.shell.count < 40) throw new Error('hanging: ' + p.ability.shell.count); }`),
   armour: ARMOUR(SPACE('belt', 6)), // you in the Bastion's Bolt-on armour
   beasts: RAIDERS(1, ['leech', 'jelly', 'barbshell', 'rider']), // the wild animals
+  flyers: RAIDERS(1, ['striker', 'gunner', 'shutter']), // the Bloom's middle-sized flyers
   odd: RAIDERS(1, ODD), // the odd ones, the parts they carry on them
   oddfar: RAIDERS(4, ODD),
   pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
@@ -1045,6 +1081,7 @@ export const SCENES = {
     for (let i = 0; i < 240 && sw.takeoff?.phase !== 'space'; i++) sw.advance(0.5);
     if (sw.takeoff?.phase !== 'space') throw new Error('never came to space');
     sw.advance(4);`,
+  basebloom: SWARMED('{ x: 1.25 * p.x, y: p.y + 30, z: 1.25 * p.z }', '{ x: 0.9 * p.x, y: p.y, z: 0.9 * p.z }'), // the Bloom's raid, a pack close before you
   // The attack fought over your base (sim/basespace.js), its cruiser about to fire and nine things broken: from where a pilot is, all of them before you; and low over the island, its land, cloud and smoke filling the view.
   ...Object.fromEntries([['overcairn', '{ x: 0, y: 60, z: 0 }', 0.55], ['overcairnlow', '{ x: -62, y: -110, z: -68 }', 1]].map(([name, at, down]) => [name, `if (!sw.attackBase('full', 'compact', 'assault', null, 'space')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; sim.invincible = true;
@@ -1057,12 +1094,37 @@ export const SCENES = {
   rivalsat: `if (!sw.jumpToSector(12, { territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, planet: true, spaceWaves: 2, boss: null, capital: null, battle: null, sectorSeed: 4245 })) throw new Error('no sector');
     { const { sim } = sw, c = sim.rivalSat, f = sim.player.flight, M = sw.gfx.camera.matrix.constructor, V = f.position.constructor; if (!c) throw new Error('no satellite'); sim.invincible = true; sw.advance(16);
       f.position.copy(new V(-130, 90, -300).applyQuaternion(c.flight.quaternion).add(c.flight.position)); f.velocity.set(0, 0, 0); f.throttle = 0; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // The Bloom's great one filling the view; then a planet's ground with a satellite over it (sim/satbelow.js), looking up at that and its marker down, and the same place without; and so in a battle on the ground.
+  bloomsat: `if (!sw.jumpToSector(12, { territory: { kind: 'rival', sides: ['bloom'] }, mix: { kind: 'solo', wing: 0 }, planet: true, spaceWaves: 2, boss: null, capital: null, battle: null, sectorSeed: 4245 })) throw new Error('no sector');
+    { const { sim } = sw, c = sim.rivalSat, f = sim.player.flight, M = sw.gfx.camera.matrix.constructor, V = f.position.constructor; if (!c) throw new Error('no satellite'); sim.invincible = true; sw.advance(16);
+      f.position.copy(new V(-130, 90, -300).applyQuaternion(c.flight.quaternion).add(c.flight.position)); f.velocity.set(0, 0, 0); f.throttle = 0; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  ...Object.fromEntries([['satbelow', true, false], ['satbelownone', false, false], ['warbelow', true, true], ['warbelownone', false, true]].map(([name, there, war]) => [name, `{ const carry = { shield: 60, boost: 100, combo: 1, comboTimer: 0, flawless: true, novaArmed: false, overcharge: null, scan: null, secondaries: [], modules: []${there ? ", satellite: { design: 'ironstar3', state: 'whole' }" : ''} };
+    if (!sw.jumpToSector(12, { territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, planet: true, leg: 'surface', spaceWaves: 2, boss: null, twist: null, capital: null, battle: null, sectorSeed: 9, carry${war ? ", front: { theirs: 'hegemony', role: 'push' }" : ''} })) throw new Error('no sector');
+    const { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = ${war ? '(() => { const { at } = sim.groundFight.field, x = at.x(330, -30), z = at.z(330, -30); return new V(x, sim.terrain.surfaceAt(x, z) + 60, z); })()' : 'f.position.clone()'}; if (Boolean(sim.satBelow) !== ${there}) throw new Error('satellite'); sim.invincible = true;
+    for (let i = 0; i < 37 * 60; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+    const back = at.clone().add(new V(90, 10, 90)), look = at.clone(); f.position.copy(back); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(back, look, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) { f.position.copy(back); f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`])),
   // …and a siege of it as the most of them are up: raiders, two dropships, the cruiser and your base's ships, all before you.
   overcairnfull: `if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = fight.way.clone().multiplyScalar(-420).add(new V(0, 120, 0)); sim.invincible = true;
       const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && fight.landings.filter((k) => k.ship.alive && k.gone > 500).length >= 2;
       for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // …and the Bloom's siege there: its Crescent near and before you, pods in its seats and on their way, its raiders, your base's ships and a satellite at IV.
+  overcairnbloom: `sw.satellite(4); if (!sw.attackBase('full', 'bloom', 'siege', null, 'space')) throw new Error('no attack');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = new V(); sim.invincible = true;
+      const full = () => fight.cruiser?.alive && !(fight.cruiser.arrival > 0) && fight.fliers.length >= 4 && fight.landings.filter((k) => k.ship.alive).length >= 8 && fight.landings.some((k) => k.phase === 'crosses' && k.ship.alive);
+      for (let i = 0; i < 8000 && !full(); i++) { const c = fight.cruiser?.flight; f.position.copy(c ? at.set(-120, 90, -430).applyQuaternion(c.quaternion).add(c.position) : at.set(0, 900, 0)); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      if (!full()) throw new Error('it never fills');
+      f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, fight.cruiser.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // …and the Bloom's siege on Cairn's ground: its Crescent far in the sky, pods coming down from it, its soldiers and raiders over the town; the same look with neither, but for the soldiers; and the ship broken above, 8 s ago, its pieces falling.
+  ...Object.fromEntries([['undercrescent', true], ['undercrescentnone', false], ['undercrescentfalls', true, 8]].map(([name, there, broken]) => [name, `if (!sw.attackBase('full', 'bloom', 'siege', null, 'ground')) throw new Error('no attack');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, ship = fight.overhead, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = new V(), away = () => { f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); }; sim.invincible = true;
+      const full = () => ship.here && fight.vehicles.length >= 6 && fight.landings.some((k) => k.seat !== undefined && k.phase === 'far' && k.t > 3);
+      for (let i = 0; i < 9000 && !full(); i++) { away(); for (const e of sim.enemies) if (!e.friendly) e.dmg.hull = e.dmg.hullMax = 1e9; sw.advance(1 / 60); }
+      if (!full()) throw new Error('it never fills: ' + [fight.vehicles.length, ship.here, sim.time, fight.landings.map((k) => k.phase)].join(' '));
+      at.copy(ship.place).setY(0).normalize().multiplyScalar(-420).setY(230); f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, ship.place.clone().setY(ship.place.y * 0.5), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion);
+      ${there ? '' : 'sw.gfx.scene.getObjectByName("crescent above").removeFromParent();'}${broken ? `Object.defineProperty(ship, 'broken', { get: () => ${broken} });` : ''}
+      for (let i = 0; i < 6; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`])),
   // …and that siege with your satellite at IV there: it near and before you, its guns firing, its shield just struck (sim/satellite.js).
   satfightspace: `sw.satellite(4); if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, { sat } = fight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, c = sat.body.flight, at = new V(-210, 90, -330).applyQuaternion(c.quaternion).add(c.position); sim.invincible = true;
@@ -1139,6 +1201,9 @@ export const SCENES = {
   // …and all six driving out, over the city and from over the gate: with --passes, as play goes on while each frame is drawn (their shadows drawn anew).
   ...Object.fromEntries([['garagedrive', 'cityfar'], ['garagedrivenear', 'garagegate']].map(([name, from]) => [name, `sw.showBase('fullgarage', '${from}'); { const { view, sim } = sw, on = (s) => view.frame(s, 1, sim.player.flight.quaternion); on(1 / 60); sw.garageOut('north-west'); for (let i = 0; i < 120; i++) on(0.1); view.redraw = () => on(1 / 60); }`])),
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
+  // …and with the Garage and its six vehicles out there fighting: over all of it as portfight and postfight are, and from close behind one at its post.
+  garagefight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullgarage'),
+  garagepost: `${ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullgarage')} { const { cars } = sw.sim.baseFight.garage, { pose: p } = cars.find((c) => c.at === 'post') ?? cars[0], n = Math.hypot(p.x, p.z); ${FACE('{ x: p.x * (1 - 60 / n), y: p.y + 34, z: p.z * (1 - 60 / n) }', '{ x: p.x, y: p.y + 6, z: p.z }')} }`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
   // The same with four outposts at IV on their hills: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.
   postcity: `sw.showBase('fullposts', 'cityfar');`, postfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullposts'),
@@ -1288,7 +1353,7 @@ export const roguePage = () => otherPage('rogues', {
   minify: true,
   plugins: [{ name: 'rogues', setup(b) {
     b.onLoad({ filter: /src.sim.world\.js$/ }, ({ path }) => {
-      const was = readFileSync(path, 'utf8'), contents = was.replace('STARWAKE_SEED : seed, environment, {', "STARWAKE_SEED : seed, environment ?? (sector?.number > 1 && !sector.planet && !sector.battle && !sector.mix?.story && !sector.mix?.duel ? 'rogue' : null), {");
+      const was = readFileSync(path, 'utf8'), contents = was.replace('STARWAKE_SEED : seed, environment, {', "STARWAKE_SEED : seed, environment ?? (sector?.number > 1 && !sector.planet && !sector.battle && !sector.mix?.story && !sector.mix?.duel ? 'rogue' : null), {").replace('ROLE_STATS[sector?.boss]?.course?.among', 'ROLE_STATS.barge.course.among');
       if (contents === was) throw new Error('no planSector in world.js');
       return { contents };
     });

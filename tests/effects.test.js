@@ -4,6 +4,7 @@ import { Group, Object3D, PerspectiveCamera, Vector3, Color, Quaternion } from '
 import { createArc } from '../src/sim/arc.js';
 import { hullOf } from '../src/sim/boss.js';
 import { createEffects, heatColor, emitAlong } from '../src/render/effects.js';
+import { POD_LONG } from '../src/gen/shipkit/bloomarmy.js';
 import { createOrdnanceView } from '../src/render/ordnance.js';
 import { createProjectiles } from '../src/sim/projectiles.js';
 import { createOrdnance } from '../src/sim/ordnance.js';
@@ -476,4 +477,45 @@ test('an arc strikes a ship with hit boxes on its hull, not at its middle, where
   const leap = createArc(sim, { foesFor: () => ({ before: [long], ships: [], chunks: [], takes: [], after: [] }), oneBody: (e) => e, passes: () => false, credit: () => null, emit: () => {}, hurt: (e, damage, at) => struck.push(at) });
   leap({ serial: 1, leaps: 1, leap: 1000, falloff: 0.5, damage: 10, hits: [], owner: 'player' }, near);
   assert.ok(struck[0].distanceTo(new Vector3(0, 0, -200)) < 0.01, `struck at ${struck[0].toArray()}`);
+});
+
+test("what the Bloom's ground army bursts into has no orange in it: its own acid green, and grey", () => {
+  const scene = new Group(), fx = createEffects(scene);
+  fx.sapBurst(new Vector3(), 5);
+  assert.ok(fx.liveParticles > 0 && fx.liveParticles <= 160 && fx.liveSmoke > 0 && fx.liveSmoke <= 40, `${fx.liveParticles} ${fx.liveSmoke}`);
+  let seen = 0;
+  scene.traverse((o) => {
+    if (!o.isPoints) return;
+    const colors = o.geometry.attributes.aColor.array;
+    for (let i = 0; i < colors.length; i += 3) {
+      const [r, g, b] = colors.slice(i, i + 3);
+      if (r + g + b === 0) continue;
+      seen++;
+      assert.ok(r <= g * 1.15, `orange: ${r} ${g} ${b}`);
+    }
+  });
+  assert.ok(seen > 40);
+});
+
+test("a pod shot apart bursts no wider than half again its own length, and soon over: its pieces are what is seen", () => {
+  const scene = new Group(), fx = createEffects(scene), camera = new PerspectiveCamera(70, 1.6, 0.1, 1000), at = new Vector3();
+  fx.podBurst(at, POD_LONG);
+  assert.ok(fx.liveParticles > 0 && fx.liveSmoke > 0);
+  const wide = () => {
+    let most = 0;
+    scene.traverse((o) => {
+      if (!o.isPoints || o.name !== 'light') return;
+      const { position, aSize, aColor } = o.geometry.attributes;
+      for (let i = 0; i < aSize.count; i++) {
+        if (aColor.getX(i) + aColor.getY(i) + aColor.getZ(i) === 0 || aSize.getX(i) === 0) continue;
+        most = Math.max(most, 2 * at.distanceTo(new Vector3().fromBufferAttribute(position, i)) + aSize.getX(i) * 1.26);
+      }
+    });
+    return most;
+  };
+  for (let t = 0; t < 1.5; t += 0.05) {
+    fx.update(0.05, 900, camera);
+    assert.ok(wide() <= 1.5 * POD_LONG, `${wide().toFixed(1)} wide at ${t.toFixed(2)} s`);
+  }
+  assert.equal(fx.liveParticles, 0);
 });

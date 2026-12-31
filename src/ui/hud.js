@@ -37,7 +37,7 @@ import { BOSS_PHASES, MOST_FREE_PARTS, riding, shipHit, swarming } from '../sim/
 import { STEER_DEAD_ZONE } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { createOvarchMarks } from './ovarchmarks.js';
-import { ATMOSPHERE_SHELL } from '../gen/scene.js';
+import { shellOf } from '../gen/scene.js';
 
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel };
 import { TWISTS } from '../sim/twists.js';
@@ -87,6 +87,8 @@ const yours = (doing) => Boolean(doing) && !doing.who.wing;
 const rayAtYou = ({ act, over, noose, caught }) => (act?.mode !== 'set' && yours(act)) || yours(over) || yours(noose) || yours(caught);
 /** Whether `e` is a Devilfish or the Gate winding up at you: its edge arrow blinks through the whole of the sign, for what you have turned from. */
 export const windingUp = (e) => (e.role === 'devilfish' || e.role === 'greatgate') && e.ai.act?.mode === 'tell' && yours(e.ai.act);
+/** Whether one of the Bloom's middle-sized flyers warns: a striker's line shows, a gunner's lamps are lit, a full shutter comes, or opens. */
+const flyerWarns = ({ role, ai: { mode } }) => (role === 'striker' && mode === 'line') || (role === 'gunner' && mode === 'lamps') || (role === 'shutter' && (mode === 'runs' || mode === 'opens'));
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
  * tractor, lunging, its lamps lit for a burst at you, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
@@ -99,14 +101,14 @@ export function dangerous(e) {
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'devilfish' && rayAtYou(e.ai)) || (e.role === 'greatgate' && gateAtYou(e.ai)) || ((e.role === 'grazer' || e.role === 'warden') && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
-    || (e.role === 'barbshell' && mode === 'tell') || (e.role === 'husk' && !e.claim.hauled);
+    || (e.role === 'barbshell' && mode === 'tell') || (flyerWarns(e) && (e.ai.quarry?.role ?? 'player') === 'player') || (e.role === 'husk' && !e.claim.hauled);
 }
 
 /**
  * How far off an enemy's edge arrow still shows: ARROW_RANGE, or any distance for a barbshell, which may never come to
- * you, and for a Devilfish or the Gate as it winds up at you, or the Gate's fire is on its way. An intercept's courier has its own mark at any range (see objectiveShips).
+ * you, for one of the Bloom's pods on its way down to your base (basepods.js), and for a Devilfish or the Gate as it winds up at you, or the Gate's fire is on its way. An intercept's courier has its own mark at any range (see objectiveShips).
  */
-export const arrowRange = (e) => (e.role === 'barbshell' || windingUp(e) || (e.role === 'greatgate' && gateAtYou(e.ai)) ? Infinity : ARROW_RANGE);
+export const arrowRange = (e) => (e.nears || e.role === 'barbshell' || windingUp(e) || (e.role === 'greatgate' && gateAtYou(e.ai)) ? Infinity : ARROW_RANGE);
 
 /**
  * Edge arrows in the pool: one for every flier the field can hold, MAX_FIELD of room (the biggest field's), the fins
@@ -796,16 +798,17 @@ export function descentMark(sim) {
 export const runLabel = (sim) => (sim.sector === null ? placeLabel(sim) : `SECTOR ${sim.sector} · ${placeLabel(sim)}`); // no sector: a place only looked at
 
 /** The goal line of one fought in two places: what is left in each. */
-function leftInBoth({ above, ground }) {
-  const n = (k, word) => (k > 0 ? [`${k} ${word}${k > 1 ? 'S' : ''}`] : []), up = [...n(above.drops, 'DROPSHIP'), ...n(Number(above.cruiser), 'CRUISER')], down = [...n(ground.drops, 'DROPSHIP'), ...n(ground.vehicles, 'VEHICLE')];
+function leftInBoth({ above, ground }, [comes, drives]) {
+  const n = (k, word) => (k > 0 ? [`${k} ${word}${k > 1 ? 'S' : ''}`] : []), up = [...n(above.drops, comes), ...n(Number(above.cruiser), 'CRUISER')], down = [...n(ground.drops, comes), ...n(ground.vehicles, drives)];
   return `DEFEND CAIRN${up.length ? ` · ABOVE: ${up.join(', ')}` : ''}${down.length ? ` · GROUND: ${down.join(', ')}` : ''}`;
 }
 /** An attack on your base's goal line: what of it is left. */
 function attackLeft(fight) {
   if (fight.over === 'fell') return '';
-  if (fight.whereabouts) return leftInBoth(fight.whereabouts());
+  if (fight.whereabouts) return leftInBoth(fight.whereabouts(), fight.names);
   const d = fight.dropsLeft(), v = fight.vehicles.length, c = Number(Boolean(fight.cruiser?.alive)), n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
-  return `DEFEND CAIRN${n(d, 'DROPSHIP')}${n(v, 'VEHICLE')}${n(c, 'CRUISER')}`;
+  const [comes, drives] = fight.names;
+  return `DEFEND CAIRN${n(d, comes)}${n(v, drives)}${n(c, 'CRUISER')}`;
 }
 
 /**
@@ -882,7 +885,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'OBJECTIVE UNFINISHED · CLIMB TO LEAVE ANYWAY';
       }
       if (sim.landing && !o.done) return LANDING_GOAL;
-      return o ? `TARGETS ${o.total - o.left}/${o.total} · ${alt}` : alt;
+      return o ? `${sim.yards ? 'YARDS' : 'TARGETS'} ${o.total - o.left}/${o.total} · ${alt}` : alt;
     }
     default: return '';
   }
@@ -1091,8 +1094,8 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
 export function bossBar(sim, taken = null) {
   const b = sim.boss, c = sim.courier;
   if (sim.baseFight && sim.baseFight.over !== 'won') { // your base's tower
-    const n = sim.baseFight.ships.ships.length; // the base's own ships are one count here, and no rows of yours
-    return { name: `CAIRN TOWER${n > 0 ? ` · ${n} ${n === 1 ? 'SHIP' : 'SHIPS'}` : ''}`, ours: true, hull: sim.baseFight.towerShare(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [0.5], fuse: null };
+    const n = sim.baseFight.ships.ships.length, v = sim.baseFight.garage?.left ?? 0, some = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : ''); // the base's own ships are one count here, and no rows of yours; so are the Garage's vehicles
+    return { name: `CAIRN TOWER${some(n, 'SHIP')}${some(v, 'VEHICLE')}`, ours: true, hull: sim.baseFight.towerShare(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [0.5], fuse: null };
   }
   if (!b?.alive && c?.alive) { // an intercept's courier (see intercept.js) is marked in the boss's place
     const d = c.dmg;
@@ -2072,7 +2075,7 @@ export function createHud(root) {
       for (let i = 0; i < arrowed; i++) {
         const e = enemies[i] ?? sim.boss;
         const scan = scanning ? scanMark(e) : null;
-        if (e === sim.courier || e.claim?.hauled || (!scan && (riding(e) || e.grounded || e.hidden || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks; what the Crescent hauls is found by its arrow
+        if (e === sim.courier || e.claim?.hauled || (!scan && (riding(e) || e.grounded || (e.hidden && !e.nears) || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks; what the Crescent hauls is found by its arrow
         const arrow = arrows[shown++], as = e.falseOf ?? e; // a false ghost's is the Ghost's
         const light = scan ? null : comesOutAt(e), at = light ?? view.poseOf(e).position; // one about to jump: where its light is
         const s = projectToScreen(at, camera, width, height);
@@ -2162,7 +2165,7 @@ export function createHud(root) {
       planetArrow.classList.toggle('shut', mark?.open === false);
       if (planetSeen) {
         setAttr(planetMark, 'transform', `translate(${ps.x},${ps.y})`);
-        setText(planetLabel, mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL)) : descentShut(sim.waveTotal));
+        setText(planetLabel, mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - shellOf(descent))) : descentShut(sim.waveTotal));
         settle(planetLabel, planetLabel.textContent, ps.x, ps.y, PLANET_LABEL_Y);
       } else if (descent) edgeArrow(planetArrow, ps, cx, cy);
 

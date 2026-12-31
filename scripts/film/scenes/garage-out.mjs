@@ -1,5 +1,5 @@
 // The Garage's vehicles drive out (the ground war's design, §13d; sim/garageways.js, render/base/driving.js): the alarm, six leaving from both floors and the lift, the gate
-// opening and shutting, their line at its posts from your ship, and home again, a hurt one onto the lift. It is not on sale yet: the debug calls garageOut and garageHome send them.
+// opening and shutting, their line at its posts from your ship, and home again, a hurt one onto the lift. The debug calls garageOut and garageHome send them.
 import { attackBase, hour, later, nose, f, park, point, sim, sw, v } from '../kit.js';
 import { LEVEL, gateAt } from '../../../src/gen/baseplan.js';
 import { garageAt } from '../../../src/gen/garageplan.js';

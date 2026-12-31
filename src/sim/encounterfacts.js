@@ -31,6 +31,7 @@ import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
 import { CRUISER_PLANS, PART_ROLES as NAVY_ROLES } from '../gen/cruiserplan.js';
 import { RIVAL_SATS } from '../gen/rivalsatplan.js';
+import { BELOW, BURNS, WRECK } from './satbelow.js';
 import { BERTHS, CALL, SATS_FROM, SAT_PAY } from './rivalsat.js';
 import { AT_ONCE, CRESCENT_FROM, IN_ALL } from './crescent.js';
 import { PACK } from './crescentbrood.js';
@@ -49,6 +50,7 @@ import { INTERCEPT_TIME } from './intercept.js';
 import { KNEES_TO_OPEN } from '../gen/walkerplan.js';
 import { WALKER_FROM } from '../gen/walkerpath.js';
 import { FRONT_FROM } from './fronts.js';
+import { ROGUE_BOSS, ROGUE_FROM } from './roguecard.js';
 import { thirdsAt } from './vehicles.js';
 import { CRAWLER } from './warcrawler.js';
 import { WAR_UNITS, unitHull, unitPoints } from './warunits.js';
@@ -74,8 +76,8 @@ const WITH_RAIDERS = Object.freeze({ skimmer: BORDER_FROM, rider: RIDER_FROM });
 
 /** A navy's satellite by the name the encounters have for it, its three sizes; none for anything else. */
 const satelliteOf = (id) => Object.values(RIVAL_SATS).find((set) => set[0].known === id) ?? null;
-const SAT_DOES = `It is there before the first wave. Its dish turns on you and calls ${CALL.at} seconds after you arrive, and the first wave waits for that. While the dish stands the next wave comes sooner, and a badly hurt raider flies to one of its berths and is whole ${BERTHS.takes} seconds later. The way down to the planet opens when the waves are over, whether it stands or not.`;
-const SAT_TIP = 'Break its dish before it calls and the first wave comes later and a third smaller. Shoot at anything else of it and it calls at once. Leave it alone and you have only its waves to fight: its guns do not reach far. Until it has called your squadron leaves it to you, unless you target it or it shoots at them; only your own fire makes it call.';
+const SAT_DOES = `It is there before the first wave. Its dish turns on you and calls ${CALL.at} seconds after you arrive, and the first wave waits for that. While the dish stands the next wave comes sooner, and a badly hurt raider flies to one of its berths and is whole ${BERTHS.takes} seconds later. The way down to the planet opens when the waves are over, whether it stands or not. Left whole, it fires down once you are on the ground: a marker comes over you or a squadmate, and ${BELOW.marks} seconds later the shot lands under it, ${countWords(BELOW.shots[0])} to ${countWords(BELOW.shots[2])} of them in all. Broken, its wreck comes down by their guns and takes up to ${countWords(WRECK.guns[2])}.`;
+const SAT_TIP = 'Break its dish before it calls and the first wave comes later and a third smaller. Shoot at anything else of it and it calls at once. Leave it alone and you have only its waves to fight: its guns do not reach far. Until it has called your squadron leaves it to you, unless you target it or it shoots at them; only your own fire makes it call. On the ground, shoot its marker down and that shot is lost, or fly out from under it.';
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
 const ENTRIES = {
   dart: {
@@ -178,6 +180,18 @@ const ENTRIES = {
     name: 'Barbshell', description: 'A shell creature clamped to a hulk or a big rock. Shut, its shell turns most of every hit. Come before it and it opens, glowing within, looses a fan of slow barbs and stays open a moment. If its rock breaks it drifts loose, still fighting.',
     tip: 'Hit it while it is open, kinetic best. A penetration missile\'s breach lets your fire through the closed shell, and flares set its barbs off.',
   },
+  striker: {
+    name: 'Striker', description: 'A Bloom flyer grown round one long gun. It stops well off, and a line of light runs from it to where you will be, with a ring where its shot will reach you. A second and a half later it fires, and the shot bursts as it passes you.',
+    tip: 'Get outside the ring: the line holds still just before it fires. Then it has some five seconds to wait, and it turns slowly. One shot in four is for your wing.',
+  },
+  gunner: {
+    name: 'Gunner', description: 'A Bloom flyer with three twin guns that fire in turn, so there is hardly a gap in it. Its lamps come up before it opens fire.',
+    tip: 'Its belly and its left side are bare: no gun of its reaches there. It cannot follow a fast turn. When it breaks off to fire into a shutter, that is your moment.',
+  },
+  shutter: {
+    name: 'Shutter', description: 'A Bloom flyer shut in three great plates that puts itself between you and its friends. What hits the plates charges it, and its eye glows brighter. Full, it comes at you, then opens and throws it all back. Leave it alone and its friends charge it: a gunner breaks off to fire into it.',
+    tip: 'Outfly it as it comes, or turn as it opens, and most of the throw misses. Shoot its eye while it is open, for double damage, or come round behind it, where it is always bare. Guns do little to its plates; missiles and other heavy weapons get through, but charge it faster. Kill whoever is charging it.',
+  },
   needlefin: {
     name: 'Needlefin', description: `Small, quick, silver-finned creatures that fly as one shoal of ${countWords(SHOAL_SIZE)}. The shoal circles you, bunches into a ball, then streams through you in a line: each fin that touches you nips and flies on.`,
     tip: 'The ball tightens and its fins glint together just before the run. Scatter or flak into the ball, or throw flares as they run: each flare meets and burns a fin.',
@@ -197,6 +211,10 @@ const ENTRIES = {
   generator: {
     name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. In a city each one powers a shield dome nearby, which your fire cannot pass while it stands; out on the ground two or three stand round a shield network\'s dome as its relays, not required but marked while they power it, and a city may have relays on its roofs too.',
     tip: 'Energy for the shield, then explosives for the structure. A dome falls with the last of what powers it, or breaks for a while under heavy fire.',
+  },
+  reactor: {
+    name: 'Yard reactor', description: 'The heart of a yard on the Breaking Shore: the reactor of the great ship behind it, dragged out over the sand before her bow and set running again. It feeds the guns the rogues have bolted along her back, stolen from either navy. It does not fight.',
+    tip: 'Shoot the drum with the light in it. Once it bursts, every gun on that hull goes dead. Come in from inland, along the sand or over her back from the sea; what a hull hides from a gun, the gun cannot shoot.',
   },
   airfield: {
     name: 'Airfield', description: `A raised strip with three sheds and a control tower, one of the targets on some planets. Every dart, strafer and grazer you meet there comes off its strip, one after another, from a reserve of ${RESERVE.least} in sector ${AIRFIELDS_FROM} and one more each sector after, up to ${RESERVE.most}. The lamps over its sheds are the ships it has left. Hit it, or come within ${AIRFIELD.near}, and it sends up two groups at once. Its own guns stand along the strip, two at first and up to four later: flak batteries and pop-up guns, on you or one of your wing.`,
@@ -407,7 +425,7 @@ const ENTRIES = {
     name: 'Swarm', description: 'Some hundreds of drones flown as one weapon by a few command drones. It does not always fight the same way. They stand in straight ranks and change from shape to shape: a wall across your way that fires where its guns light, rings round you that fire as a light runs round them, streams that dive past and loose missiles, a spear that charges, a cage that closes round you with one way out, and a drill that chases you and goes through rocks. Now and then a few leave the ranks, blinking, to clamp on to a ship and slow it. A hit tears drones out of the ranks, and a hole stays until the next change.',
     tip: 'Break the command drones: tear the drones from round one, or catch them lit as they change. Fly where the wall has a hole. In the rings, keep turning and boosting. Outrun the drill, or shoot its point away. Boost or roll to throw off those on your hull, and shoot them off a squadmate. An EMP sets every drone in reach loose.',
   },
-  marker: { name: 'Marker', description: 'What a cruiser over your base lets down through the clouds, over the one thing its next shot is for. It hangs still. Shot down, that shot is lost.' },
+  marker: { name: 'Marker', description: 'What a cruiser over your base, or a satellite of theirs over a planet, lets down through the clouds over whatever its next shot is for. It hangs still. Shot down, that shot is lost.' },
   stormrod: { name: 'Storm rod', description: "One of the four that hold up a Storm Fort's wall. Destroying one makes the wall beyond it go dead." },
   ovarch: {
     name: 'Ovarch', description: 'A grown warship of the Bloom, plated above and ribbed below round its brood bays, that hangs off you, turning slowly to keep its forked bow to you. It spits acid in shapes, each marked with a ring where it will burst: one glob where you are heading, a row across your path, a string that follows you and, once hurt, a ring round your course and three straight jets; nearly broken, a wall with a gap in it. Its belly doors part and its bays burst into a needlefin shoal of its own that runs straight at you as it is born. Now and then the sacs in its bays stand out, acid green, and burst a ring of acid out in every direction. Hurt, it lobs clutches of eggs that soon hatch into spores; nearly broken, it sheds its plates. Its acid clings, and holds your shield from refilling.',
@@ -448,6 +466,10 @@ const ENTRIES = {
   lensstation: {
     name: 'Lens station', description: `The Compact's satellite over a planet of its own: a hull in crescents, a dish over it and a lens under it, small, middling or great by the sector. ${SAT_DOES}`,
     tip: SAT_TIP,
+  },
+  seedcrown: {
+    name: 'Seed crown', description: `The Bloom's satellite over a planet it holds, grown and shelled in bone: a bud, a flower or a crown of ribs by the sector. Its eye is its dish. ${SAT_DOES}`,
+    tip: `${SAT_TIP} The seed it drops burns where it lands for ${countWords(BURNS.for)} seconds.`,
   },
   ironmaw: {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It never stands: it trudges round you, its front on you, and every so often its engines roar and it hauls in at you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt. A blade launcher on each flank spins a blade up in its mouth, then throws three, straight, to where you will be, from a rack of nine it feeds up again between bursts. When you are before its bow, the two halves part: its intake pulls you, rocks, wreckage and drops into the furnace inside, then it spits them back molten, harder for what it has chewed; the drops it took spill out again when it dies. Nearly broken, the halves become jaws: they swing wide, glowing, then slam shut on whatever is between them.',
@@ -637,6 +659,7 @@ function foundOf(id, section) {
   if (section === 'Cruisers') return { from: CRESCENT_FROM, places: ['The last wave of a Bloom incursion with no boss'] };
   if (section === 'Bosses') {
     if (id === 'greatgate') return { from: ENDS_FROM, places: ["The last sector of the story in the log; the route card says so"] };
+    if (id === ROGUE_BOSS) return { from: ROGUE_FROM, places: ['The boss of rogue space, always; met nowhere else'] };
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
     // Half the ordinary sectors have a boss, shared out by their weights (run.js BOSS_ODDS, BOSS_DRAW).
     if (!BOSS_DRAW[id]) return { from, places: ['No route card names it yet'] };
@@ -646,6 +669,7 @@ function foundOf(id, section) {
   if (id === 'fortcore') return { from: WALKER_FROM, places: ['Half of the cities, lava worlds and gas giants with no convoy, drifting high off to one side of the targets'] };
   if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some forest worlds with no convoy, walking its beat off to one side of the targets', 'At the head of their army in a battle on a planet\'s ground'] };
+  if (id === 'reactor') return { from: ROGUE_FROM, places: ['The Breaking Shore, under rogue space: one before the bow of each yard'] };
   if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
   if (section === 'Ground') return groundPlaces(id);
   if (section === 'Ground war') return { from: frontFrom(WAR_UNITS[id][0]), places: ['A front line on a desert, forest, lava, icy or rocky world, for a Compact or Hegemony pilot, or one of no side who is hired; the map says which'] };
@@ -748,6 +772,7 @@ const PARTS_OF = Object.freeze({
   crescent: Object.freeze({ pdturret: { name: 'Spitter', description: 'One of its six small acid guns: one over its stern and one under it, and two on the flanks of each horn. It turns on whoever is near, or is hurting the ship.' } }),
   vigil: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One of its four small guns, two over its hull and two under it. It fires at whoever is near, or is hurting the ship.' } }),
   ironstar: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One on each wedge. It fires at you and your wing, whoever is near.' } }),
+  seedcrown: Object.freeze({ pdturret: { name: 'Spore pod', description: 'They stand on stalks round it. They spit acid at you and your wing, whoever is near.' } }),
   lensstation: Object.freeze({ pdturret: { name: 'Lamp gun', description: 'They stand on its first crescent. They fire at you and your wing, whoever is near.' } }),
   bombard: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One of its four small guns, all on its deck. It fires at whoever is near, or is hurting the ship.' } }),
   hiveark: Object.freeze({
@@ -774,16 +799,19 @@ function partsOf(id) {
   return roles.map((role) => ({ role, ...ENTRIES[role], ...PARTS_OF[id]?.[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
+/** The shares `marks` of a hull in words: "60% and again at 30%", "75%, 50% and again at 25%". */
+const marksOf = (marks) => marks.map((m) => `${Math.round(m * 100)}%`).join(', ').replace(/, (?=[^,]*$)/, ' and again at ');
+
 /** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, and where it seals. */
 function stayingOf(id) {
   const bodies = ROLE_STATS[id].bodies, past = ` Past sector ${CURVE_TOP} its own attacks hit harder the further you go.`;
   if (bodies) { // the hull is its bodies': each hardens and seals by itself
     const { marks } = ROLE_STATS[bodies.into], body = ENTRIES[bodies.into].name.toLowerCase();
     return `Under heavy fire a ${body}'s hull hardens: its seams glow, and the harder you hit it the less of each hit gets through. `
-      + `At ${marks.map((m) => `${Math.round(m * 100)}%`).join(' and again at ')} of its hull it seals for ${SEAL_TIME} s, and nothing gets through.` + past;
+      + `At ${marksOf(marks)} of its hull it seals for ${SEAL_TIME} s, and nothing gets through.` + past;
   }
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
-  const at = phases.filter((p) => !p.shatters && !p.opens).map((p) => `${Math.round(p.at * 100)}%`).join(' and again at ');
+  const at = marksOf(phases.filter((p) => !p.shatters && !p.opens).map((p) => p.at));
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
     + (at ? `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. ` : '') + `The parts of it that break never harden: spend that fire on them.`
     + past;

@@ -8,7 +8,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
 import { DYING } from '../gen/cruiserplan.js';
-import { CLEAR_Z, HELD, MOUTHS, SPIT_GUN, UNIT, passing } from '../gen/warships/crescent.js';
+import { CLEAR_Z, HELD, MOUTHS, SEATS, SPIT_GUN, UNIT, passing } from '../gen/warships/crescent.js';
 import { planShip } from '../gen/shipplan.js';
 import { createRng } from '../core/rng.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.js';
@@ -18,10 +18,11 @@ import { CRUISER_BLAST, CRUISER_PACE, CRUISER_TURN } from './cruiser.js';
 import { createDamageable, loseHull } from './damage.js';
 import { arriving } from './hyperspace.js';
 import { ROLE_STATS } from './ai.js';
+import { wakeAs } from './wake.js';
 import { ON_AIM } from './pivots.js';
 import { createBreach } from './breach.js';
-import { broodDies, broodGateDown, broodOpens, createPack, inGate, stepBrood } from './crescentbrood.js';
-import { chargeDies, charges, createCharge, flyCharge, isSpent, paceOf, stepCharge } from './crescentcharge.js';
+import { PACK, broodDies, broodGateDown, broodOpens, createPack, inGate, stepBrood } from './crescentbrood.js';
+import { CHARGE, chargeDies, charges, createCharge, flyCharge, isSpent, paceOf, stepCharge } from './crescentcharge.js';
 import { createThorns, stepThorns } from './crescentthorns.js';
 import { EASE, RING, lieAt, wayIn, wayOn, wayRound } from './ring.js';
 
@@ -44,6 +45,11 @@ const WRECKS = 10;
 const COOLS = 1.5;             // …and none is thrown to till it has drifted this long
 const DRAG = 0.5;              // a loose wreck loses this share of its way a second
 const AWAY = 26;               // a raider goes out of the gate at this speed more than its passage's
+/**
+ * One that carries shell pods to your base (the design of the Bloom's attack on Cairn, section 5): so many times as `tough`, its hull and its winches, or the winches would be the way round it; it goes round level, `over` the way
+ * down, and as it lets pods go its bow is `dips` (radians) down to the planet, in some `eases` s; its first charge is `charges` s after it has come, some of its pods away. Its spitters rest `rests` times as long: here there are its pods and the raiders to see to besides, and a navy's cruiser's guns rest longer over your base too (basespace.js CRUISER). What lies in its seats and when it goes: spacepods.js.
+ */
+export const LADEN = Object.freeze({ tough: 1.5, over: 90, dips: 0.7, eases: 6, charges: 45, rests: 2 });
 const COMES_ABOUT = 0.16;     // radians a second it turns back onto its way round after a charge
 const TORN = 2;                // a peak or an engine torn off takes so many times its own hull off the ship: no shot at them is wasted
 const NOSE_OUT = 7.6;          // a raider is in the world from here on along the ship (the drawing's units): its nose is through the gate
@@ -61,7 +67,7 @@ export const alongAt = (t) => {
   return s <= PASSAGE.aft ? Z + ((NOSE_OUT - Z) * s) / PASSAGE.aft : NOSE_OUT + ((DONE - NOSE_OUT) * (s - PASSAGE.aft)) / PASSAGE.gate;
 };
 
-const ORIGIN = new Vector3(), UP = new Vector3(0, 1, 0);
+const ORIGIN = new Vector3(), UP = new Vector3(0, 1, 0), ACROSS = new Vector3(1, 0, 0), AHEAD = new Vector3(0, 0, -1);
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _was = new Vector3(), _want = new Vector3();
 const _q = new Quaternion(), _wasTurn = new Quaternion();
 const _near = [];
@@ -91,7 +97,7 @@ export function createCrescents(world) {
   /** Whether nothing is at its gate or in its cradle, nor a horn lit: it may begin what needs them. */
   const free = (c) => !c.load && c.pack.t < 0 && !inGate(c) && c.thorns.horn < 0 && c.lines.every((l) => l.state !== 'in');
   const charge = { sim, emit, clearOf, seen, free, strike: world.strike, cut: world.cut };
-  const brood = { emit, bear: world.bear, room: world.room, free: (c) => free(c) && !charges(c), hauling };
+  const brood = { emit, bear: world.bear, mayBear: world.mayBear, room: world.room, free: (c) => free(c) && !charges(c), hauling };
 
   /** A wreck of what `as` says, with the hull, paint and look it had, adrift at `pos`. */
   function wreck({ of = null, as, plan, palette, look, radius }, pos, quaternion, vel) {
@@ -108,29 +114,40 @@ export function createCrescents(world) {
     return w;
   }
 
-  /** It jumps in `COMES_IN` out along `from` (a direction from the middle; see wayIn), of wave `wave` (null: of none), with `brings` wrecks (what `wreck` takes) on its lines. Null with one here. */
-  function stand(from, { wave = null, brings = [], palette }) {
+  /**
+   * It jumps in `COMES_IN` out along `from` (a direction from the middle; see wayIn), of wave `wave` (null: of none), with `brings` wrecks (what `wreck` takes) on its lines. Null with one here.
+   * `laden`: it carries pods to your base (LADEN): `{ up, prey, clear }`, the way up from the planet, and what it may charge beside you: `{ body() (your satellite's, or null), strike() }`; `clear`: what else it goes round, as the sector's bodies. `again`: it has been here before (podsboth.js `ship`, and `since`, s ago you left it): on its way round at once, untold, with the hull, the parts and the brood it had.
+   */
+  function stand(from, { wave = null, brings = [], palette, laden = null }) {
     if (sim.crescent) return null;
-    const plan = CRESCENT_PLAN, c = {
+    const again = laden?.again ?? null, plan = CRESCENT_PLAN, tough = laden ? LADEN.tough : 1, c = {
       id: world.newId(), design: plan.design, side: plan.side, plan, hull: shut, radius: shut.reach, palette,
       alive: true, capital: true, cruiser: true, battle: false, wave, // `capital`, `cruiser`: a host of parts drawn as one mesh
-      arrival: CAPITAL_ARRIVAL, grind: 0, doors: [],
+      arrival: again ? 0 : CAPITAL_ARRIVAL, grind: 0, doors: [],
       crippled: false, core: null, shields: new Set(), silent: new Set(), fallen: new Set(), engaged: null, // as a capital's
       flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() }, normal: null, rounds: null,
-      dmg: createDamageable({ hull: plan.hull * sim.difficulty.hull }), harm: new Map(), // its hull, and who has lately hurt it (bossquarry.js)
+      dmg: createDamageable({ hull: plan.hull * tough * sim.difficulty.hull }), harm: new Map(), // its hull, and who has lately hurt it (bossquarry.js)
       parts: [], vital: [], gate: null, peaks: [], drives: [], // its winches are `vital`; its gate's part, its two peaks and its two lower engines
       pack: createPack(), charge: createCharge(), // what it bears, and its charge (see their files)
       wrecks: [], lines: [], again: LINE.gap, // what drifts or hangs; its four lines; seconds to its next throw
       cradle: 0, load: null, gateOpen: false, out: 0, raiders: [], // how far its cradle stands open; the wreck inside (`{ wreck, t, z, raider }`); whether its gate can be hit; those it has woken, and those alive
       dying: null, apart: false,
+      laden: laden && { ...laden, left: 0, bodies: [...clearOf, ...laden.clear], goes: false, rushed: false, pods: [], dip: 0, onSat: true, waits: 0 }, // …and how many pods lie in its seats, whether it lets them go now, what lies or lay in each, whether it is too hurt to do it wave by wave (spacepods.js); how far its bow is down; whether its next charge is your satellite's, and how long it has looked for another mark (s)
       thorns: createThorns(), ai: {}, // what its horns throw (crescentthorns.js), and whom for (bossquarry.js)
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: 'crescent', class: ROLE_STATS.crescent.class, fenced: false, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
     };
+    if (laden) {
+      c.charge.next = LADEN.charges;
+      c.fireEvery = { pdturret: plan.fireEvery.pdturret * LADEN.rests };
+    }
     c.flight.position.copy(wayIn(shut, clearOf, from));
-    c.normal = wayRound(shut, clearOf, c.flight.position);
-    lieAt(c.flight.position, c.normal, c.flight.quaternion);
+    c.normal = laden ? laden.up.clone() : wayRound(shut, clearOf, c.flight.position);
+    const sat = laden?.prey.body();
+    if (sat && _a.crossVectors(c.normal, c.flight.position).dot(sat.flight.position) < 0) c.normal.negate(); // round by the side your satellite is on
+    if (again) goneOn(c, again);
+    lies(c, c.flight.position, c.flight.quaternion);
     sim.crescent = sim.waveCruiser = c;
     const looks = {};
     for (const p of plan.parts) {
@@ -140,7 +157,7 @@ export function createCrescents(world) {
       part.idle = p.kind !== 'spit';
       part.mending = false;
       part.wave = wave;
-      part.dmg.hull = part.dmg.hullMax = p.hull * sim.difficulty.hull;
+      part.dmg.hull = part.dmg.hullMax = p.hull * (p.vital ? tough : 1) * sim.difficulty.hull;
       part.of = p.name;
       if (p.vital) c.vital.push(part);
       if (p.kind === 'peak') c.peaks.push(part);
@@ -149,6 +166,7 @@ export function createCrescents(world) {
       c.gate = part;
       part.hull = mouth;
     }
+    if (again) asLeft(c, again);
     c.lines = c.vital.map((winch, i) => ({ winch, mouth: new Vector3(...MOUTH_AT[i]), slot: new Vector3(...SLOTS[i]), wreck: null, state: 'idle', t: 0, from: new Vector3() }));
     brings.slice(0, c.lines.length).forEach((spec, i) => {
       const line = c.lines[[1, 2, 0, 3][i]], w = wreck(spec, hullPoint(c, line.slot, _c), c.flight.quaternion, ORIGIN);
@@ -156,8 +174,40 @@ export function createCrescents(world) {
       line.state = 'wait';
       w.husk.arrival = c.arrival;
     });
-    emit({ type: 'crescentIn', id: c.id, pos: c.flight.position.clone(), brings: brings.length });
+    emit({ type: 'crescentIn', id: c.id, pos: c.flight.position.clone(), brings: brings.length, ...(laden && { pods: SEATS.length }), ...(again && { again: true }) });
     return c;
+  }
+
+  /** `c`, which carries pods, stands where it would by now, on its ring, from where you left it or, never seen up here, from where it comes in. */
+  function goneOn(c, { place, normal, since }) {
+    if (place) {
+      c.flight.position.fromArray(place);
+      c.normal.fromArray(normal);
+    }
+    const { position: p } = c.flight, { up } = c.laden, pace = CRUISER_PACE * CAPITAL_SPEED, off = p.length(), late = Math.max(0, off - RING) / pace, on = Math.max(0, since - late), level = Math.min(1, since / (2 * LADEN.eases));
+    p.addScaledVector(up, (LADEN.over - p.dot(up)) * level).setLength(Math.max(RING, off - pace * since)).applyAxisAngle(c.normal, (pace * on) / RING);
+  }
+  /** …and has what it had. */
+  function asLeft(c, { hull, parts, out, packs, bears, charge }) {
+    c.dmg.hull = c.dmg.hullMax * hull;
+    c.out = out;
+    c.pack.packs = packs;
+    if (bears !== null) c.pack.next = Math.max(0, bears);
+    c.charge.next = Math.max(0, charge.next);
+    c.laden.onSat = charge.onSat;
+    for (const p of c.parts) {
+      const share = parts[p.of] ?? 1;
+      if (share > 0) p.dmg.hull = p.dmg.hullMax * share;
+      else world.withdraw(p);
+    }
+  }
+  /** `c`, which carries pods, for the record (podsboth.js). A charge that is under way is as good as run: at your satellite its beams are on that in a moment, at another it is over. */
+  function kept(c) {
+    const { phase, next, sat, rest } = c.charge, { position: p } = c.flight;
+    return {
+      hull: c.dmg.hull / c.dmg.hullMax, parts: Object.fromEntries(c.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), out: c.out, packs: c.pack.packs + (c.pack.t >= 0), bears: c.pack.t >= 0 ? PACK.every : c.pack.next,
+      charge: phase === null ? { next: Math.max(next, CHARGE.wind), onSat: c.laden.onSat } : phase === 'spent' ? { next: Math.min(rest, CHARGE.every), onSat: c.laden.onSat } : { next: sat ? CHARGE.wind : CHARGE.every, onSat: true }, place: p.toArray(), normal: c.normal.toArray(),
+    };
   }
 
   /** Line `line` has wreck `w`: the Bloom's growth is on it from now. */
@@ -193,7 +243,7 @@ export function createCrescents(world) {
     const f = c.flight, pace = CRUISER_PACE * CAPITAL_SPEED * paceOf(c);
     _was.copy(f.position);
     _wasTurn.copy(f.quaternion);
-    const near = bodiesNear(c.hull, f.position, clearOf, CAPITAL_KEEP * 2, _near);
+    const near = bodiesNear(c.hull, f.position, c.laden?.bodies ?? clearOf, CAPITAL_KEEP * 2, _near);
     const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
     if (c.charge.phase) flyCharge(c, pace, dt);
     else goRound(c, pace, dt);
@@ -208,16 +258,34 @@ export function createCrescents(world) {
   function goRound(c, pace, dt) {
     const f = c.flight, { charge: s } = c;
     if (s.back === true) {
-      c.normal = wayRound(shut, clearOf, f.position, new Vector3(0, 0, -1).applyQuaternion(f.quaternion));
+      const nose = new Vector3(0, 0, -1).applyQuaternion(f.quaternion);
+      if (c.laden) c.normal.copy(c.laden.up).multiplyScalar(_a.crossVectors(c.laden.up, f.position).dot(nose) < 0 ? -1 : 1);
+      else c.normal = wayRound(shut, clearOf, f.position, nose);
       c.rounds = null;
       s.back = 'turning';
     }
     const r = f.position.length(), inward = Math.max(-0.9 * pace, Math.min(0.9 * pace, (RING - r) * EASE));
     _want.crossVectors(c.normal, f.position).normalize().multiplyScalar(Math.sqrt(pace * pace - inward * inward)).addScaledVector(f.position, inward / r);
+    if (c.laden) levels(c, pace, dt);
     wayOn(c, _want, pace, _near, dt);
-    lieAt(_b.copy(f.position).addScaledVector(f.velocity, dt), c.normal, _q);
-    f.quaternion.rotateTowards(_q, (s.back ? COMES_ABOUT : CRUISER_TURN) * dt);
+    lies(c, _b.copy(f.position).addScaledVector(f.velocity, dt), _q);
+    f.quaternion.rotateTowards(_q, (s.back || c.laden?.dip > 0 ? COMES_ABOUT : CRUISER_TURN) * dt);
     if (s.back && f.quaternion.angleTo(_q) < 0.02) s.back = false;
+  }
+
+  /** How it lies at `at` on its way round: one that carries pods the same way up whichever way that is, its bow as far down as it holds it. */
+  function lies(c, at, out) {
+    lieAt(at, c.normal, out);
+    if (!c.laden) return;
+    if (c.normal.dot(c.laden.up) < 0) out.multiply(_wasTurn.setFromAxisAngle(AHEAD, Math.PI));
+    out.multiply(_wasTurn.setFromAxisAngle(ACROSS, -LADEN.dips * smooth(c.laden.dip)));
+  }
+
+  /** One that carries pods keeps its height over the way down, and lowers its bow while it lets them go. */
+  function levels(c, pace, dt) {
+    const { up, goes } = c.laden, off = LADEN.over - c.flight.position.dot(up);
+    _want.addScaledVector(up, Math.max(-0.5 * pace, Math.min(0.5 * pace, off * EASE))).setLength(pace);
+    c.laden.dip = Math.max(0, Math.min(1, c.laden.dip + (goes ? dt : -dt) / LADEN.eases));
   }
 
   /** What drifts goes on drifting, and burns out. */
@@ -417,12 +485,36 @@ export function createCrescents(world) {
     if (c.dmg.hull <= 1e-6 || !c.vital.some((p) => p.alive)) down(c, by);
   }
 
+  /** Whether it still wants more to haul. */
+  function wants() {
+    const c = sim.crescent;
+    return Boolean(c?.alive) && c.out + (c.load && !c.load.raider ? 1 : 0) + c.lines.filter((l) => l.wreck?.husk).length < IN_ALL;
+  }
+
   return {
-    stand, partDown, wreck, down,
-    /** Whether what dies now is left whole for it to haul: it is here, and still wants more. */
-    wants() {
+    stand, partDown, wreck, down, kept,
+    /** One that carries pods has none left, and has been there to be fought: it jumps out, unbroken and unpaid, and drops what it hauls. */
+    leave() {
       const c = sim.crescent;
-      return Boolean(c?.alive) && c.out + (c.load && !c.load.raider ? 1 : 0) + c.lines.filter((l) => l.wreck?.husk).length < IN_ALL;
+      if (!c?.alive) return;
+      c.alive = false;
+      c.left = true;
+      for (const l of c.lines) letGo(c, l);
+      if (c.load) { if (c.load.wreck.husk) world.drop(c.load.wreck.husk); c.load = null; }
+      for (const p of c.parts) if (p.alive) world.withdraw(p);
+      sim.crescent = sim.waveCruiser = null;
+      emit({ type: 'cruiserOut', id: c.id, pos: c.flight.position.clone() });
+    },
+    /** What `ship`, which dies now, is left whole for it to haul as (wake.js wakeAs), or null: it wants none, or it cannot wake. One that carries pods to your base hauls the ships you lose and nothing else; one of a pilot of no side wakes as a rogue's. */
+    hauls(ship) {
+      if (!wants() || (sim.crescent.laden && !ship.wing)) return null;
+      return wakeAs(ship) ?? (sim.crescent.laden && !ship.woken ? { role: ship.built?.role ?? 'strafer', host: 'rogue' } : null);
+    },
+    /** A great blow on one over your base (satellite.js): `share` of its hull and of each of its winches off it, neither left under `least` of its own. No shot of its is lost by it: it has none. */
+    cripple(share, least) {
+      const { dmg, vital } = sim.crescent;
+      for (const d of [dmg, ...vital.filter((p) => p.alive).map((p) => p.dmg)]) d.hull = Math.max(Math.min(d.hull, d.hullMax * least), d.hull - share * d.hullMax);
+      return false;
     },
     step(dt) {
       const c = sim.crescent;

@@ -43,11 +43,14 @@ import { createWalkerView } from './walkerview.js';
 import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
+import { armyShapes, createBloomArmyView } from './bloomarmy.js';
 import { createCruiserAboveView } from './cruiserabove.js';
+import { createSatBelowView } from './satbelow.js';
 import { createCruiserFight } from './cruiserfight.js';
 import { drawnAs, errandPlan } from '../gen/cruiserplan.js';
 import { createCairnBelow } from './cairnbelow.js';
 import { createSatelliteOver } from './base/satellite.js';
+import { createCrescentAboveView } from './crescentabove.js';
 import { createCrescentView } from './crescentview.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
@@ -55,7 +58,8 @@ import { createDecoy } from './decoy.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, drawIn, openBehind, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld, sunDirection } from './surface.js';
 import { createGasWorld } from './gasgiant/world.js';
-import { GAS } from '../gen/terrain.js';
+import { buildShoreWorld } from './shore/world.js';
+import { GAS, SHORE } from '../gen/terrain.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
 import { createHazards } from './hazards.js';
@@ -106,6 +110,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   yield;
   const planets = [], rings = [];
   for (const p of sim.plan.planets) {
+    if (p.painted) continue; // its sky shows it
     const planet = createPlanet(p, sim.plan.star.pos);
     planets.push(planet);
     root.add(planet.object);
@@ -224,7 +229,7 @@ export function* buildView(sim, gfx, base = null) {
   const root = new THREE.Group();
   scene.add(root);
 
-  const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain?.plan.biome === SHORE ? yield* buildShoreWorld(sim, root, scene, gfx) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards && !sim.hazards.bolt ? createHazards(sim, root, scene) : null;
@@ -281,7 +286,7 @@ export function* buildView(sim, gfx, base = null) {
   const diver = sim.diver ? createDiverView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
   if (sim.fort) yield* fortShapes(sim.fort.navy);
   const fort = sim.fort ? createFortView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
-  const casters = world.shade ? createShadowCasters(sim, world.shade, actors.meshOf, actors.standing) : null;
+  const casters = world.shade ? createShadowCasters(sim, world.shade, actors.meshOf, actors.standing, actors.stands) : null;
   if (landmark) world.shade?.cast(landmark.object);
   let roadEnds = null; // the warp gate at the end of the story's road, once it is there (sim/voyageend.js)
   const lighting = Boolean(sim.mission?.place); // the first beacon's sector, or the last's
@@ -300,6 +305,11 @@ export function* buildView(sim, gfx, base = null) {
   const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects) : null; // …and yours beside it (broken, the level under it fights)
   const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
   const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship), sky?.group.position) : null; // their cruiser, far over the fight on its ground
+  if (sim.satBelow) yield* cruisers.prepare(sim.satBelow.design);
+  const satBelow = sim.satBelow ? createSatBelowView(sim, root, effects, cruisers, sunDirection(sim.terrain.plan), (ship) => actors.meshOf(ship)) : null; // their satellite, far over the ground of a planet you attack
+  if (sim.baseFight?.packs) yield* armyShapes();
+  const landed = sim.baseFight?.packs ? createBloomArmyView(sim, root, effects, (ship) => actors.meshOf(ship), () => crescent.shown?.ship.object ?? null) : null; // the Bloom's pods and soldiers on its ground
+  const overhead = sim.baseFight?.overhead ? yield* createCrescentAboveView(sim, root) : null; // …and its great ship, far over that
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
@@ -342,6 +352,7 @@ export function* buildView(sim, gfx, base = null) {
     satellite?.handle(ev);
     sky?.handle(ev, effects);
     above?.handle(ev);
+    satBelow?.handle(ev);
     scramble.handle(ev);
     finisher.handle(ev);
     crewLook.handle(ev, sim.capitals);
@@ -432,8 +443,11 @@ export function* buildView(sim, gfx, base = null) {
     satellite?.sync(time);
     sky?.sync(time);
     above?.sync(dt, time);
-    cruisers.update(dt, time, gfx.quality, camera.position);
+    satBelow?.sync(dt, time, camera.position);
     crescent.sync(dt, alpha, camera.position, gfx.quality);
+    overhead?.sync(dt, time);
+    landed?.sync(dt, time, camera.position); // (after it: what lies in its seats)
+    cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
@@ -520,7 +534,7 @@ export function* buildView(sim, gfx, base = null) {
     effects,
     /** The shells that came down round two armies in the last frame, `[{ x, y, z, size }]` (wararound.js), or null. */
     shelled: war?.struck ?? null,
-    cruisers,
+    cruisers, satBelow,
     crescent,
     satellite,
     poseOf,
@@ -537,6 +551,7 @@ export function* buildView(sim, gfx, base = null) {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
       if (sim.cruiserDue === 'crescent') crescent.ready();
+      else if (sim.baseFight?.cruiserDue === 'crescent') crescent.ready(true);
       else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
       else if (sim.baseFight?.cruiserDue) yield* cruisers.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
       yield* actors.read(gfx.quality);
@@ -618,6 +633,9 @@ export function* buildView(sim, gfx, base = null) {
       capitalFight.dispose();
       cruiserFight.dispose();
       cairn?.dispose();
+      satBelow?.dispose();
+      landed?.dispose();
+      overhead?.dispose();
       satellite?.dispose();
       crescent.dispose();
       cruisers.dispose();

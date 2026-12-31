@@ -11,10 +11,11 @@ export const GRAVITY = Object.freeze({
 
 const _d = new Vector3();
 
-/** The pull at `pos` from `bodies` (`{ pos, radius }`), in u/s², written to `out`. Inside a body it holds at surface strength. */
+/** The pull at `pos` from `bodies` (`{ pos, radius, draws }`; `draws` false: none of its), in u/s², written to `out`. Inside a body it holds at surface strength. */
 export function gravityAt(bodies, pos, out) {
   out.set(0, 0, 0);
   for (const b of bodies) {
+    if (b.draws === false) continue;
     _d.copy(b.pos).sub(pos);
     const d = _d.length();
     const r = b.radius;

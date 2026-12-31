@@ -513,10 +513,13 @@ test('a stalker with two legs shot off lies there still when you come back, and 
 });
 
 test('one of theirs that came up after you from the ground goes down again as it was there', () => {
-  const o = { base: usualAt(8), seed: 1 }, hulls = () => sim.baseFight.fliers.filter((e) => e.alive && !e.raid).map(({ role, dmg }) => `${role} ${Math.round(dmg.hullMax)}`).sort();
-  let sim = begun(o);
-  fly(sim, 60, { until: () => hulls().length > 0 });
-  const was = hulls(), n = record(sim).raiders.length;
+  let sim = null, o = null, was = [], n = 0; // (the first attack in which those that come first are no raid on the base; an escort that comes as you are back is new)
+  const hulls = () => sim.baseFight.fliers.filter((e) => e.alive && !e.raid && !e.escorting).map(({ role, dmg }) => `${role} ${Math.round(dmg.hullMax)}`).sort();
+  for (let seed = 1; seed <= 10 && !(was.length > 0 && n === was.length); seed++) {
+    sim = begun((o = { base: usualAt(8), seed }));
+    fly(sim, 60, { until: () => hulls().length > 0 });
+    [was, n] = [hulls(), record(sim).raiders.length];
+  }
   assert.ok(was.length > 0 && n === was.length);
   sim = crossed(sim, o);
   fly(sim, FOLLOWS + 0.1);
@@ -526,11 +529,14 @@ test('one of theirs that came up after you from the ground goes down again as it
 });
 
 test('the raids at the base go on where they were: the next goes for what it would have, and one that was here has the shells it had left', () => {
-  const o = { base: usualAt(8), seed: 1 }, raid = () => sim.baseFight.fliers.filter((e) => e.alive && e.raid && !e.raid.far);
-  let sim = begun(o);
-  fly(sim, 120, { until: () => raid().length > 1 && raid().length === raid()[0].raid.of });
-  const job = raid()[0].raid.job, n = raid().length;
-  assert.ok(n > 1);
+  const raid = () => sim.baseFight.fliers.filter((e) => e.alive && e.raid && !e.raid.far), whole = () => raid().length > 1 && raid()[0].raid.job > 0 && raid().length === raid()[0].raid.of;
+  let sim = null, o = null; // (the first attack with a pack among its later raids)
+  for (let seed = 1; seed <= 10 && !(sim && whole()); seed++) {
+    sim = begun((o = { base: usualAt(8), seed }));
+    fly(sim, 120, { until: whole });
+  }
+  assert.ok(whole());
+  const { job } = raid()[0].raid, n = raid().length;
   for (const e of raid()) e.raid.left = 1;
   assert.ok(job > 0, 'not the first there is');
   sim = crossed(crossed(sim, o), o);
@@ -601,6 +607,8 @@ test('the comms say what goes on in the place you left, and nothing twice of a c
   assert.equal(crossedTo({ to: 'ground', shots: 0 }), 'THE SKY IS CLEAR OF THEIR CRUISER');
   assert.equal(said({ type: 'squadAlone', stopped: true }), 'GROUND: A SQUAD IS STOPPED AT THE WALL');
   assert.equal(said({ type: 'squadAlone', stopped: false, tower: 62 }), 'GROUND: A SQUAD GOT IN · TOWER AT 62%');
+  assert.equal(said({ type: 'squadAlone', pack: true, stopped: false }), 'GROUND: A PACK IS HITTING THE TOWER');
+  assert.equal(said({ type: 'squadAlone', pack: true, stopped: true, tower: 62 }), 'GROUND: A PACK IS BEATEN · TOWER AT 62%');
   assert.equal(said({ type: 'baseSpared', how: 'dome', design: 'vigil' }), 'GROUND: THE DOME TOOK THE SHOT');
   assert.equal(said({ type: 'baseSpared', how: 'stopped', design: 'vigil' }), "GROUND: CAIRN'S GUNS STOPPED THE SHOT");
   assert.equal(messageFor({ type: 'cruiserIn', design: 'vigil', errand: true, again: true }, null), null);

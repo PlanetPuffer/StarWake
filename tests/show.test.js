@@ -48,7 +48,7 @@ function play(show, seconds, each = () => {}) {
 
 /** The acts: events an encounter's weapons, launches and contacts send. */
 const ACTS = new Set(['airfieldScramble',
-  'shot', 'snipe', 'beam', 'beamCharge', 'prismLance', 'crystals', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acidVolley', 'acidJets',
+  'shot', 'strike', 'throwBack', 'snipe', 'beam', 'beamCharge', 'prismLance', 'crystals', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acidVolley', 'acidJets',
   'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
   'chew', 'spew', 'storm', 'ray', 'weld', 'smokeFire', 'swarm', // the Swarm's change of shape: its drones are no ships
 ]);
@@ -69,7 +69,7 @@ function isAct(ev, own) {
   return ev.owner === 'enemy' && Boolean(at) && own.some((e) => e.flight.position.distanceTo(at) < e.radius + SOURCE_NEAR);
 }
 /** The encounters with no weapon: their act is to be hit (a 'hit' on them, or hp lost). */
-const UNARMED = new Set(['generator', 'radar', 'relay', 'mast', 'silo', 'truck', 'railcar', 'crawler', 'burner', 'waybuoy', 'balloon', ...Object.keys(WAR_UNITS)]); // a convoy's vehicles: their gun rides apart; an army's stand there with no army to fire for
+const UNARMED = new Set(['generator', 'reactor', 'radar', 'relay', 'mast', 'silo', 'truck', 'railcar', 'crawler', 'burner', 'waybuoy', 'balloon', ...Object.keys(WAR_UNITS)]); // a convoy's vehicles: their gun rides apart; an army's stand there with no army to fire for
 /**
  * The encounters whose act is to die: a rammer's blast, spores popping or withering, a row going up, a derelict
  * cracking, a rider consumed as the ship it holds becomes the Bloom's.
@@ -193,6 +193,9 @@ test('every entry of every page, at every variant, acts within 20 s, and nothing
   }
 });
 
+/** The stage a boss throws pieces of itself off in, whole of parts till then: the Gate its ring's, the prison barge a cell block with the drum on it. */
+const LOSES_IN = Object.freeze({ greatgate: 4, barge: 4 });
+
 test('a boss stays in its staged phase for 30 s, alive, in every phase, at every variant', () => {
   for (const id of BOSSES) {
     for (const [variant, phase] of variantsOf(id).flatMap((v) => phasesOf(id).map((n) => [v, n]))) {
@@ -209,7 +212,7 @@ test('a boss stays in its staged phase for 30 s, alive, in every phase, at every
       });
       assert.equal(left, null, `${id} ${variant.key} phase ${phase}: left it at ${left?.toFixed(1)} s`);
       assert.equal(shattered, phase > 1 && id === 'prism', `${id} ${variant.key} phase ${phase}: shattered only in a phase that shatters`);
-      if (!shattered && (id !== 'greatgate' || phase !== 4)) assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`); // a shatter breaks its parts off; the Gate throws pieces of its own ring in its fourth stage
+      if (!shattered && phase !== (Object.hasOwn(LOSES_IN, id) && LOSES_IN[id])) assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`); // a shatter breaks its parts off; the Gate throws pieces of its own ring in its fourth stage
     }
   }
 });
