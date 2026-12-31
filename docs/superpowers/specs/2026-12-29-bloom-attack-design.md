@@ -325,7 +325,7 @@ The Crescent with eight pods in its seats, and the attack round it in space. By 
 - An assault is 4 pods from the dark, already on their way as you arrive (or nothing would come down for a minute and a half), then the ship's 8 in two waves; a siege, 6 more from the dark after those.
 - The ship goes round 90 units over the way down, level, the same way up on either side, and dips its bow 40 degrees as it lets pods go. It goes round by the side your satellite stands on.
 - A pod let go is pushed out past the bow and to the side it goes down by, and falls 2.4 s after: straight from its seat, three of the eight went through a horn. For the same reason none goes while the ship is within 250 of the way down, as after a charge; nor beyond 1000.
-- Its first charge comes 45 s after it does, so that some pods go first. The first is your satellite's, then every other one; if nobody else has been in reach for as long as from one charge to the next, the satellite's again. With both tips of its horns off it does the satellite no harm and does not go for it. A satellite's shield (III and IV) comes back later than against a navy's cruiser (125 s), as those charges are farther apart, or none would ever break: II is broken by the third that reaches it, IV by the fourth.
+- Its first charge comes 45 s after it does, so that some pods go first. It goes for your satellite only while it owes pods or has none left, so that the charge costs it their time; a turn that falls in the breath between two waves is another's. The one after a charge at your satellite is another's, too; if nobody else has been in reach for as long as from one charge to the next, the satellite's again. With both tips of its horns off it does the satellite no harm and does not go for it. A satellite's shield (III and IV) comes back later than against a navy's cruiser (125 s), as those charges are farther apart, or none would ever break: II is broken by the third that reaches it, IV by the fourth.
 - A shot at a pod in its seat is a shot at the ship, once: a blast that reaches several pods and the hull is one blow to the ship, a slug that goes through a pod is not felt twice.
 - A pod that is lit as the ship is broken burns with it.
 - Its brood takes the place of raiders, so that no more fly at once than in a navy's attack. What it bears or wakes here fires as a raider does (`RAIDER_FIRE`, half), and its spitters rest twice as long as in its own sectors (`LADEN.rests`): a navy's cruiser's guns rest longer over Cairn too, and its own did two to three times their harm.
@@ -475,11 +475,12 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 
 **What was built, in space alone**
 - The first four pods take longer on their way (`BEGUN_TAKES`), so every base has ships up to meet them.
-- **The Crescent's answer to a satellite is its charge**, one in two, never before the first of its own pods is away. Its beams *sear* it (`SEARED`, 35 s): guns, missiles, great gun, dock and berths are out, and who lies in a berth is let go of. The comms say `SATELLITE SEARED`, the roster counts the seconds, its lamps go down and its dish stops; `THE SATELLITE WORKS AGAIN`. A navy's cruiser never sears.
+- **The Crescent's answer to a satellite is its charge**, one in two, never before the first of its own pods is away, nor in the breath between its waves. Its beams *sear* it (`SEARED`, 35 s): guns, missiles, great gun, dock and berths are out, and who lies in a berth is let go of. The comms say `SATELLITE SEARED`, the roster counts the seconds, its lamps go down and its dish stops; `THE SATELLITE WORKS AGAIN`. A navy's cruiser never sears.
 - Rushed, it lets its pods go one every 3 s (`LET_GO`): once you and your wing have shot three tenths of its hull off it. What the base's ships and satellite do to it hurries nothing; till then a satellite's own work brought the pods down. This holds above and below at once too.
 - A pod from a seat takes about 23 s, above or below, when the attack is in both, and 12 s on the ground alone (`OVERHEAD.falls`), where there is no clock in space to keep. The satellite is not spared after a crossing: its pods gone before you crossed, the ship still charges it as you come up again.
 - It lets pods go only from its way round (`LET_GO.within`): a charge at your satellite left it near the way down, its next pods had a tenth less far to fall and all eight got away, and that, not the searing, lost sieges with a satellite. A pod is a seventh of the tower at every sector (an eleventh in a siege).
-- The numbers (30 December): pods with half the hull they had (`POD_UP` 0.24), falling at 48 u/s in place of 72; the base's ships do them less harm (`SHIP_ON_POD` 0.8); below sector 8 at most four raiders are up, not six (`BLOOM_UP`); with the last pod settled no more raiders come. The larger share is what makes who shoots only at the ship lose, the weaker pods and fewer raiders what lets a gun alone win.
+- **Why a satellite at I or II lost sieges** (won of 96, seeds 101 to 148 at 8 and 12: none 44, I 22): the first charge at it came 52 s after the ship did, over before its second pods were due, and so cost it nothing; with no satellite the first charge, at a ship, falls on those pods and strings them out while the base's ships are at its horns. The Crescent was broken in 35 fights with I, 62 with none and 58 now. With the charge and the searing switched off I won 35, with its way round not taken from the satellite's side 33, with both off 43; berths, the warning, the raiders at the satellite, its dock and its call for help changed nothing (18 to 25). Now it goes for the satellite only as it owes pods, and I wins 45; it is seen to do so in 95 of 100 sieges, first some 90 s after it comes.
+- The numbers (30 December): pods with half the hull they had (`POD_UP` 0.24), falling at 48 u/s in place of 72; the base's ships do them less harm (`SHIP_ON_POD` 0.8); below sector 8 they come by twos and at most three are up, not six (`BLOOM_UP`); with the last pod settled no more raiders come. The larger share is what makes who shoots only at the ship lose, the weaker pods and fewer raiders what lets a gun alone win.
 
 **Measured** on GitHub, seeds 1 to 24, won of 24, while the numbers were being settled. Not yet flown: the committed set as a whole on fresh seeds, and a satellite at I to III.
 
@@ -489,6 +490,9 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 | full base alone, siege: none / IV (0.78) | | 9 / 18 | 13 / 13 | 10 to 14, none |
 | no missile, pulse | 17 | 18 | | 16 at least |
 | only the ship | 11 | 8 | | 18 at most |
+| at 5 with two together and three up, of 48: no missile, pulse / rail; only the ship | 39 / 37; 27 | | | 32 at least; 36 at most |
+| full base alone, assault, 8 and 12, of 96: none / I / II / III / IV | | 71 / 86 / 92 / 93 / **96** | | IV 80 to 88 |
+| full base alone, siege, the same | | 44 / 45 / 60 / 74 / 92 | | none 40 to 56, none worse |
 | no missile: pulse / scatter / rail, with a breath | 17 / 18 / 17 | 19 / 20 / 22 | 24 / 23 / 22 | 16 at least |
 | only pods, with a breath | 23 | 24 | 24 | 16 at least |
 | only the ship, with a breath | 4 | 9 | 12 | 18 at most |
@@ -497,6 +501,8 @@ From the join of `garage-fights`, above and below, everything built and nobody f
 "With a breath": 4 to 7 s from a raider shot down till the next, tried and taken out again, as a gun alone won as often without it. At `SHIP_ON_POD` 0.7 the base alone won 11 and 16 assaults, 6 and 7 sieges; 0.8 is a step up from the 0.78 flown.
 
 **Open**
+- **A satellite at IV wins every assault** since its charge costs the Crescent its pods' time (96 of 96 at 8 and 12; 85 before; the limit is 80 to 88).
+- **Pulse and no missile at 8** wins two in three, on the limit: 63 of 96. Weaker pods do not help it: 64 of 96 with `POD_UP` 0.22, 61 with 0.21, the ships' share scaled with it.
 - **The final table**: 48 fresh seeds from 101 of the committed numbers, with every level of the satellite.
 - **Above and below at once, staying above, the full base alone loses every assault** (0 of 36 at 8 and 12; a navy 3 of 4). It was so before this part, and has not been flown with these numbers, which hold there too (all but `BLOOM_UP`).
 

@@ -99,7 +99,7 @@ export function fliersOf(by, sector, both = false) {
 /** How much of what the Bloom flies against you in space is a navy's ships it has fused with, the rest its own. */
 const FUSED = 0.35;
 /** How many of the Bloom's raiders are up in space below the sector `under`, where a navy's would be more (baseraiders.js RAIDERS_UP): who has a first gun alone had no hands free there for its pods. */
-export const BLOOM_UP = Object.freeze({ under: 8, least: 3, most: 4 });
+export const BLOOM_UP = Object.freeze({ under: 8, least: 2, most: 3 });
 /** …and in space over it (basespace.js): the Bloom's own and, `host(role)` who built one of those, your rival's ships fused (undefined of the others); `side`: yours; `lots`, `room(role)`, `ups`: how many come together, the room one takes, and BLOOM_UP (none of a navy's: baseraiders.js). */
 export function raidersOf(by, sector, side = null) {
   const { mix, lots } = fliersOf(by, sector);
