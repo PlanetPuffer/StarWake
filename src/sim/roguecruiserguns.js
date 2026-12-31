@@ -7,15 +7,18 @@ import { Quaternion, Vector3 } from 'three';
 import { GUNS, NOSE_BORE, UNIT, aimOf, boreOf, clear, muzzleAt, noseAt, noseClear } from '../gen/roguecruiserplan.js';
 import { markFor, holdMark, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
 import { FLASH, addLine } from './lineshot.js';
+import { kick } from './roguecruiserflight.js';
 import { fireKind, hostile } from './sides.js';
 
-const LAMPS = Object.freeze([0, 2]), GREENS = Object.freeze([4, 5]);
+const LAMPS = Object.freeze([0, 2]), STEELS = Object.freeze([1, 3]), GREENS = Object.freeze([4, 5]);
 /** The two lamps' burning light: a line from each follows, lies still at the point it was laid on (it turns about that as the ship slides) and burns. */
 export const LIGHT = Object.freeze({ follow: 1.6, hold: 0.65, burn: 0.55, width: boreOf(0) * UNIT, damage: 6, reach: 900 });
 /** A lamp on a missile fired at it: lit for `light` s, then burnt; one every `every` s, whichever lamp it is, within `reach`, looked for every `look` s. */
 export const SHOOTS_DOWN = Object.freeze({ every: 3, light: 0.4, reach: 600, look: 0.25 });
 /** The nose's lightning: the point parts over `parts` s, its thread feels its way, lies still, and the lightning runs down it, once. Past `reach` it finds nobody. */
 export const BOLT = Object.freeze({ parts: 0.6, follow: 1.4, hold: 0.7, burn: 0, width: NOSE_BORE * UNIT, damage: 14, reach: 640, storm: true });
+/** A stolen gun of the Hegemony's great shot: its lane follows, lies still, and one slug goes down it at `speed`; the gun's kick throws the ship back at `kick`. The lane itself hurts nobody. */
+export const GREAT = Object.freeze({ follow: 1.9, hold: 0.9, burn: 0, width: boreOf(1) * UNIT, damage: 0, reach: 900, speed: 700, harm: 45, kick: 34 });
 /** What it leaves on whoever it hit: `harm` every `beat` s for `time` s; a second hit starts the time again and adds nothing. */
 export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
 /**
@@ -54,7 +57,7 @@ export function attacks(io) {
     lightning: {
       tell: BOLT.parts + BOLT.follow + BOLT.hold, lasts: FLASH, shuts: [],
       can: (c) => !c.gone.has('prow'),
-      at: (c, mark) => io.nose(c, mark.flight.position) && io.nose(c, io.led(mark, BOLT)) && io.finds(c, mark),
+      at: (c, mark) => io.nose(c, mark.flight.position) && io.nose(c, io.led(c, mark, BOLT)) && io.finds(c, mark),
       begin(c, a) { a.t = BOLT.parts; io.aims(c, -1, a.mark.flight.position); },
       step(c, a, dt) {
         if (a.t > 0) {
@@ -66,11 +69,18 @@ export function attacks(io) {
         return io.flies(c, a);
       },
     },
+    great: {
+      tell: GREAT.follow + GREAT.hold, lasts: FLASH, shuts: [],
+      can: (c) => io.any(c, STEELS),
+      at: (c, mark, taken) => io.free(c, STEELS, taken, (i) => io.reaches(c, i, mark, GREAT)) >= 0,
+      begin(c, a) { a.gun = io.free(c, STEELS, [], (i) => io.reaches(c, i, a.mark, GREAT)); a.lines.push(io.line(c, a, a.gun, GREAT)); },
+      step: (c, a) => io.flies(c, a),
+    },
     thorns: {
       tell: ROW.light + ROW.hold, lasts: 0, shuts: [],
       can: (c) => io.any(c, GREENS),
-      at: (c, mark, taken) => io.green(c, taken, (i) => io.begins(c, i, mark)) >= 0,
-      begin(c, a) { a.gun = io.green(c, [], (i) => io.begins(c, i, a.mark)); },
+      at: (c, mark, taken) => io.free(c, GREENS, taken, (i) => io.begins(c, i, mark)) >= 0,
+      begin(c, a) { a.gun = io.free(c, GREENS, [], (i) => io.begins(c, i, a.mark)); },
       step(c, a, dt) {
         const { row } = c.arms;
         if (c.gone.has(GUNS[a.gun].name)) return false;
@@ -89,8 +99,8 @@ export function attacks(io) {
     spit: {
       tell: SPIT.light, lasts: SPIT.time, shuts: [], loose: true,
       can: (c) => io.any(c, GREENS),
-      at: (c, mark, taken) => io.green(c, taken, (i) => io.nearest(c, i) !== null) >= 0,
-      begin(c, a) { a.gun = io.green(c, [], (i) => io.nearest(c, i) !== null); a.look = a.next = 0; },
+      at: (c, mark, taken) => io.free(c, GREENS, taken, (i) => io.nearest(c, i) !== null) >= 0,
+      begin(c, a) { a.gun = io.free(c, GREENS, [], (i) => io.nearest(c, i) !== null); a.look = a.next = 0; },
       step(c, a, dt) {
         const gun = c.arms.guns[a.gun];
         if (c.gone.has(GUNS[a.gun].name)) return false;
@@ -106,7 +116,7 @@ export function attacks(io) {
   };
 }
 /** The two together it was given (the design's list), by their attacks; `apart`: s the second's warning ends after the first's. */
-export const COMBOS = Object.freeze([{ parts: ['lamps', 'thorns'] }, { parts: ['lightning', 'spit'] }].map(Object.freeze));
+export const COMBOS = Object.freeze([{ parts: ['lamps', 'thorns'] }, { parts: ['lightning', 'spit'] }, { parts: ['great', 'lamps'] }].map(Object.freeze));
 
 /** All it may do next, out of `rows` (`tell`: how long till all its warnings are over; `needs`: how long till it has fired its last): each alone, those of COMBOS, and any other two whose ways out do not shut each other. */
 function choices(rows, combos) {
@@ -135,8 +145,10 @@ export function createRogueGuns(world) {
     /** Whether any of guns `list` is still on it. */
     any(c, list) { for (let k = 0; k < list.length; k++) if (!c.gone.has(GUNS[list[k]].name)) return true; return false; },
     /** Where `mark` will be when a line of `spec` at it lies still and burns; whether gun `i`, at nothing else, can fire there and at where it is; whether it, or the nose, can fire at `at`. */
-    led: (mark, spec) => _led.copy(mark.flight.position).addScaledVector(mark.flight.velocity, spec.follow + spec.hold),
-    reaches: (c, i, mark, spec) => !c.arms.guns[i].on && io.clear(c, i, mark.flight.position) && io.clear(c, i, io.led(mark, spec)),
+    led: (c, mark, spec) => _led.copy(mark.flight.position).addScaledVector(mark.flight.velocity, spec.follow + spec.hold + io.comes(c, mark, spec)),
+    reaches: (c, i, mark, spec) => !c.arms.guns[i].on && io.clear(c, i, mark.flight.position) && io.clear(c, i, io.led(c, mark, spec)),
+    /** How long what goes down a line of `spec` takes to `mark` once it is fired: no time, but for a slug. */
+    comes: (c, mark, spec) => (spec.speed ? mark.flight.position.distanceTo(c.flight.position) / spec.speed : 0),
     clear: (c, i, at) => clear(i, inHers(c, at, _to), c.arms.pose),
     nose: (c, at) => noseClear(inHers(c, at, _to), c.arms.pose),
     /** Gun `i`, or the nose (-1), is laid on `at` in the world; or, with that out of its swing or its way there not clear, it stays as it last lay on its ship. Where that is. */
@@ -150,9 +162,9 @@ export function createRogueGuns(world) {
     finds: (c, mark) => mark.flight.position.distanceTo(c.flight.position) < BOLT.reach,
     /** Where the fire of gun `i` leaves it, laid on `at`, into `out`. */
     muzzle: (c, i, at, out) => inWorld(c, muzzleAt(i, 0, c.fly.act, aimOf(i, inHers(c, at, _to), c.fly.act, _aim), out)),
-    /** The first of the Bloom's guns that is doing nothing, is not in `taken` and that `may(i)`: put in there; -1 for none. */
-    green(c, taken, may) {
-      for (const i of GREENS) if (!c.gone.has(GUNS[i].name) && !c.arms.guns[i].on && !taken.includes(i) && may(i)) { taken.push(i); return i; }
+    /** The first of guns `list` that is doing nothing, is not in `taken` and that `may(i)`: put in there; -1 for none. */
+    free(c, list, taken, may) {
+      for (const i of list) if (!c.gone.has(GUNS[i].name) && !c.arms.guns[i].on && !taken.includes(i) && may(i)) { taken.push(i); return i; }
       return -1;
     },
     /** How long a row takes to somebody at `at`. */
@@ -210,8 +222,8 @@ export function createRogueGuns(world) {
       a.struck = thrown > 0;
       if (thrown) emit({ type: 'sheath', what: 'thorns', id: c.id, gun: a.gun, thrown, pos: from, ...whose(a) });
     },
-    /** One of the Bloom's shots from it. */
-    fires: (c, pos, vel, shot) => sim.projectiles.spawn({ pos, vel, owner: 'enemy', damageKind: fireKind('bloom'), source: c.id, side: c.side, clearOf: c, ...shot, damage: shot.damage * sim.difficulty.damage }),
+    /** A shot from it, the Bloom's or that of the `navy` whose gun it is. */
+    fires: (c, pos, vel, { navy = 'bloom', ...shot }) => sim.projectiles.spawn({ pos, vel, owner: 'enemy', damageKind: fireKind(navy), source: c.id, side: c.side, clearOf: c, ...shot, damage: shot.damage * sim.difficulty.damage }),
     /** Whoever that it may hurt is nearest to it and within reach of gun `i`'s spit; null for nobody. */
     nearest(c, i) {
       let who = null, near = SPIT.reach;
@@ -234,6 +246,11 @@ export function createRogueGuns(world) {
       if (!a.struck) { a.struck = true; emit({ type: 'sheath', what: 'spit', id: c.id, gun: a.gun, time: SPIT.time, pos: from.clone() }); }
       io.fires(c, from, _way.copy(at).sub(from).setLength(SPIT.speed), { damage: SPIT.damage, radius: SPIT.radius, life: SPIT.reach / SPIT.speed, kind: 'rogueacid' });
     },
+    /** The slug down lane `shot`, and what that does to the ship. */
+    slug(c, shot, spec) {
+      io.fires(c, shot.from, _way.copy(shot.dir).multiplyScalar(spec.speed), { navy: 'hegemony', damage: spec.harm, radius: spec.width, life: spec.reach / spec.speed, kind: 'slug' });
+      if (spec.kick) kick(c.fly, spec.kick);
+    },
     /** Whether any line of attack `a`'s is still up. */
     flies(c, a) { for (let i = 0; i < a.lines.length; i++) if (c.arms.lines.includes(a.lines[i])) return true; return false; },
     /** Whether `at` lies ahead of it, where some gun of its may reach. */
@@ -243,11 +260,12 @@ export function createRogueGuns(world) {
       const { arms } = c, gun = i < 0 ? arms.nose : arms.guns[i], f = a.mark.flight, bolt = i < 0;
       if (!bolt) io.aims(c, i, f.position);
       const shot = addLine(sim.lines, {
+        ends: true,
         ship: c.parts.find((p) => p.of === (bolt ? 'prow' : GUNS[i].name)), spec, pins: true,
         muzzle: (out) => (bolt ? inWorld(c, noseAt(c.fly.act, out)) : io.muzzle(c, i, gun.to, out)),
-        lead: (t, out) => out.copy(io.aims(c, i, out.copy(f.position).addScaledVector(f.velocity, t))),
+        lead: (t, out) => out.copy(io.aims(c, i, out.copy(f.position).addScaledVector(f.velocity, t + io.comes(c, a.mark, spec)))),
         ok: () => (shot?.phase === 'follow' ? c.fly.act >= 1 && a.mark.alive && (!bolt || io.finds(c, a.mark)) : bolt ? io.nose(c, gun.to) : io.clear(c, i, gun.to)),
-        fires: () => { a.struck = true; emit({ type: 'sheath', what: 'strikes', attack: a.name, id: c.id, gun: i, time: Math.max(spec.burn, FLASH), pos: shot.from.clone(), ...whose(a) }); },
+        fires: () => { a.struck = true; if (spec.speed) io.slug(c, shot, spec); emit({ type: 'sheath', what: 'strikes', attack: a.name, id: c.id, gun: i, time: Math.max(spec.burn, FLASH), pos: shot.from.clone(), ...whose(a) }); },
         hit: bolt ? (who) => shocked(who, c) : null,
       });
       if (!shot) return null;

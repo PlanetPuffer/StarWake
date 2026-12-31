@@ -5,8 +5,8 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, GUNS, NOSE_BORE, PARTS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, prongEnd } from '../src/gen/roguecruiserplan.js';
 import { createRng } from '../src/core/rng.js';
 import { toLocal } from '../src/sim/boss.js';
-import { BOLT, FLOOR, LIGHT, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, attacks } from '../src/sim/roguecruiserguns.js';
-import { FLASH } from '../src/sim/lineshot.js';
+import { BOLT, FLOOR, GREAT, LIGHT, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, attacks } from '../src/sim/roguecruiserguns.js';
+import { FLASH, addLine, stepLines } from '../src/sim/lineshot.js';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
@@ -77,7 +77,7 @@ test('nothing it fires crosses its nose, its guns or its fins, however it lies a
       const far = to.clone().sub(from).setLength(400).add(from);
       for (let f = 0; f < 3; f++) { // every fin stands behind where it leaves from, and it goes ahead
         if (c.gone.has(FINS[f].name)) continue;
-        assert.ok(far.z < from.z && c.parts[f].mount.offset.z / UNIT > from.z, 'ahead of the fins');
+        assert.ok(far.z < from.z && c.parts[f].mount.offset.z / UNIT > from.z, `ahead of the fins: ${l.ship.of} ${from.z} ${far.z} ${c.parts[f].mount.offset.z / UNIT}`);
       }
       assert.ok(l.spec.width <= (i < 0 ? NOSE_BORE : 0.6) * UNIT + 1e-9);
     }
@@ -128,11 +128,11 @@ test('no line, lightning, lamp, thorn or blob passes through any solid of it, fe
         if (b.source !== c.id) return;
         const id = `${b.index} ${b.serial}`;
         if (!own.has(id)) {
-          const i = mouth(c, b.prev, 4, 5);
+          const i = b.kind === 'slug' ? mouth(c, b.prev, 1, 3) : mouth(c, b.prev, 4, 5);
           assert.ok(b.radius <= boreOf(i) * UNIT);
           own.set(id, GUNS[i].name);
         }
-        passes(c, b.kind, b.prev, b.pos, b.radius, own.get(id));
+        if (!b.prev.equals(b.pos)) passes(c, b.kind, b.prev, b.pos, b.radius, own.get(id)); // (a slug is born after the step's shots have flown)
       });
     } });
   });
@@ -551,4 +551,46 @@ test('about a quarter of its attacks are at your squadmates', () => {
 test('the same seed fights the same', () => {
   const run = () => fight({ seed: 6, left: 0.6, s: 40 }).seen.map((e) => `${e.what}${e.attack ?? ''}${e.t.toFixed(3)}`).join();
   assert.equal(run(), run());
+});
+
+/** The great shots of a fight: each lane it lays and each slug down one, with the harm done by those to you. */
+function greats(o) {
+  const slugs = new Set(), got = { slugs: 0, harm: 0, crossed: 0, wide: 0, early: 0 };
+  let down = 0;
+  fight({ ...o, hurt: true, each(x) {
+    const { sim, c, evs } = x;
+    for (const e of evs) if (e.what === 'strikes' && e.attack === 'great') down = x.t;
+    sim.projectiles.forEachActive((p) => {
+      if (p.kind !== 'slug') return;
+      if (!slugs.has(p)) {
+        slugs.add(p); got.slugs++;
+        if (x.t !== down) got.early++;
+        got.wide = Math.max(got.wide, p.radius);
+        const to = toLocal(c, p.pos.clone().addScaledVector(p.vel, 0.5), V()).divideScalar(UNIT);
+        if (!GUNS.some((g, i) => g.kind === 'hegemony' && clear(i, to, c.arms.pose))) got.crossed++;
+      }
+    });
+    for (const p of slugs) if (!p.active) slugs.delete(p);
+    for (const e of evs) if (e.shot === 'slug' && e.targetId === x.sim.player.id) got.harm++;
+    o.each?.(x);
+    mends(sim);
+  } });
+  return got;
+}
+test('the great shot: a lane laid nine tenths of a second, then one slug down it, that hits whoever flies on straight and nobody who left the lane', () => {
+  const sum = (extra) => [21, 22, 23].map((seed) => greats({ seed, s: 80, extra, off: ['prow'] })).reduce((a, b) => ({ slugs: a.slugs + b.slugs, harm: a.harm + b.harm, crossed: a.crossed + b.crossed, early: a.early + b.early, wide: Math.max(a.wide, b.wide) }));
+  const straight = sum({}), turns = sum(TURNS);
+  assert.ok(straight.slugs >= 4 && turns.slugs >= 4, JSON.stringify([straight, turns]));
+  assert.equal(straight.crossed + turns.crossed + straight.early + turns.early, 0);
+  assert.ok(straight.wide <= boreOf(1) * UNIT + 1e-9);
+  assert.ok(straight.harm >= straight.slugs * 0.6 && turns.harm <= turns.slugs * 0.15, JSON.stringify([straight, turns]));
+  assert.equal(greats({ seed: 21, s: 60, off: ['gun 2', 'gun 4'] }).slugs, 0, 'both its guns off');
+});
+test('a line that ends at the first ship on it harms nobody behind that one, and is drawn no farther', () => {
+  const ship = (id, z) => ({ id, alive: true, flight: { position: V(0, 0, z) } }), you = ship(1, -300), mate = ship(2, -200), hit = [], lines = [];
+  addLine(lines, { ship: { alive: true }, spec: { follow: 0.1, hold: 0.1, burn: 0.5, width: 1, damage: 5, reach: 900 }, muzzle: (out) => out.set(0, 0, 0), dir: V(0, 0, -1), ends: true });
+  const io = { player: you, wing: () => [mate], may: (w) => w.alive, at: (w) => w.flight.position, radius: () => 5, stop: () => null, hurt: (w) => hit.push(w.id) };
+  for (let i = 0; i < 30; i++) stepLines(lines, DT, io);
+  assert.deepEqual(hit, [2]);
+  assert.ok(Math.abs(lines[0].to.z + 194) < 0.5, `${lines[0].to.z}`);
 });
