@@ -238,7 +238,7 @@ test('a cruiser out of the sim, or gone from the fight, takes what lasts with it
     else { gone(); listen(2); }
     const cuts = played.slice(from).filter((p) => p.name === 'cut').map((p) => p.of);
     const rocket = sounded.find((of) => of.endsWith(':burning'));
-        assert.deepEqual(sounded.filter((of) => !cuts.includes(of)), [rocket], end);
+    assert.deepEqual(sounded.filter((of) => !cuts.includes(of)), [rocket], end);
     assert.deepEqual(listen(3).map((p) => p.of), [rocket], `${end}: its rocket flies on, and is still heard`);
     rockets.length = 0;
     assert.deepEqual(listen(4), [{ name: 'cut', of: rocket }], end);
