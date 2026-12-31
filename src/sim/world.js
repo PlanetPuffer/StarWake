@@ -297,7 +297,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
-  'sheath', // the rogues' cruiser (roguecruiser.js), by `what`: it 'comes', it 'opens' its fins, its skin is 'home', it 'launch'es, a fin's 'jet' lights (`push`, 0 to 1: how hard)
+  'sheath', // the rogues' cruiser (roguecruiser.js), by `what`: it 'comes', it 'opens' its fins, its skin is 'home', it 'launch'es, a fin's 'jet' lights (`push`, 0 to 1: how hard), it 'leaves' hurt and is 'gone'
   'cruiserIn', 'lampTurns', 'crescentIn', 'crescentLeaves', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
   'starwakeNext', 'starwakeOver', 'starwakeAboard', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeJump', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',

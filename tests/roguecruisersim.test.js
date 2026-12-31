@@ -51,7 +51,7 @@ test('what a shot meets is what is drawn: its boxes and its parts go with the sk
   const hull = hullOf(SHEATH), at = V(), turn = new Quaternion(), ship = { hull, flight: { position: V(), quaternion: new Quaternion() } };
   for (const act of [0, 0.3, 0.7, 1]) {
     standHull(hull, act, 0.2, new Set());
-    for (const p of PARTS) { // the middle of every part is in its hull, and just past its box's end is that far out of that box
+    for (const p of PARTS) { // the middle of every part is in its hull
       standing(p, act, 0.2, at, turn);
       assert.ok(hullGap(ship, at.clone().multiplyScalar(UNIT)) < 0, `${p.name} at ${act}`);
     }
