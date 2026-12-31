@@ -24,7 +24,7 @@ export const FLIGHT = Object.freeze({
   low: 12, main: 95,     // its engines' push: the most of them while it glides, and on a run
   holds: 45,             // …and while it glides with a fin gone: they alone then hold it round its target, however fast it goes round
   run: 150, tired: 122,  // a run's top speed; and once badly hurt
-  goes: [150, 90], wears: [160, 280], // …as it leaves, all it has left: the first with no more than so many seconds of fire behind it, down to the last after that many (see `tire`)
+  goes: [150, 90], wears: [75, 130], // …as it leaves, all it has left: the first with no more than so many seconds of fire behind it, down to the last after that many (see `tire`)
   power: [1, 0.85, 0.7, 0.5], // …times this, by how many of its engines are gone
   glows: 0.55,           // a fin glows this long before it can fire: which way it will go
   cools: 0.8,

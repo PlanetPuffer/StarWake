@@ -212,7 +212,7 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
         const shot = c.arms.lines[i], gun = GUN_NAMES.indexOf(shot.ship.of);
         if (gun < 0) continue;
         muzzleOf(ship, gun, _at, barrelOf(shot));
-        _to.copy(shot.to).sub(_at).multiplyScalar(Math.min(1, aimedAt(c, shot, poseOf).distanceTo(_at) / _to.length())).add(_at); // level with whom it is on
+        _to.lerpVectors(shot.from, shot.to, Math.min(1, aimedAt(c, shot, poseOf).distanceTo(shot.from) / shot.from.distanceTo(shot.to))); // on the line that burns, level with whom it is on (the gun has flown on from where that was laid)
         if (GUNS[gun].kind === 'hegemony') { steelLane(lamplight, shot, gun, _at, _to); continue; }
         shotLine(lamplight, shot, sim.time, LAMPLIGHT, _at, _to);
         shotLine(lamplight, shot, sim.time, LAMP_PAST, _to);

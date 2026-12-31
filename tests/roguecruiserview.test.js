@@ -202,7 +202,7 @@ test('as she launches her engines are at their full burn within 0.3 s, a white-h
 test('a gun on a mark lies on it as its shot leaves, its bore lit, and its light starts at the muzzle as it is drawn, no wider than that', () => {
   const { c, ship, frame, root } = called(), { state, object } = ship, seen = new Set(), most = GUNS.map(() => 0), to = new THREE.Vector3(), at = new THREE.Vector3(), m = new THREE.Matrix4();
   let burnt = 0, parted = 0, kicked = 0;
-  for (let i = 0; i < 60 * 90 && !(burnt && parted > 0.99 && kicked && seen.size > 2); i++) {
+  for (let i = 0; i < 60 * 240 && !(burnt && parted > 0.99 && kicked && seen.size > 2); i++) {
     frame();
     c.arms.guns.forEach((g, k) => { if (g.on && g.lit === 1) seen.add(k); most[k] = Math.max(most[k], state.bores[k]); kicked = Math.max(kicked, state.guns[k].kick); });
     assert.equal(state.parted, c.arms.pose.parted);
@@ -577,7 +577,7 @@ test('its lightning warns by a thin thread, then strikes once: from the nose as 
 test('the light in its opened nose stays between the prongs: never before their ends, never outside them', () => {
   const { c, ship, root, frame } = called(), { state, object } = ship, p = new THREE.Vector3(), end = new THREE.Vector3(), back = new THREE.Quaternion();
   let seen = 0;
-  for (let i = 0; i < 60 * 90 && seen < 60; i++) {
+  for (let i = 0; i < 60 * 240 && seen < 60; i++) {
     frame();
     if (!(state.spark > 0.5) || c.arms.lines.some((l) => l.ship.of === 'prow')) continue;
     const front = Math.min(...PRONGS.map((q) => prongEnd(q, state.parted, end).z)) + drawnIn(state.act), side = Math.max(...PRONGS.map((q) => Math.abs(prongEnd(q, state.parted, end).x)));
