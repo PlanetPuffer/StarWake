@@ -221,13 +221,13 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
     way.ends = end === goal;
     let n = 0;
     for (let i = end; i !== -1 && n < trail.length; i = from[i]) trail[n++] = i;
-    for (let i = n - 1, ax = p.x, az = p.z; i >= 0;) { // from the soldier on, each time as far as it can see
-      let to = i, near = i < n - 2 ? room[trail[i]] : CLEAR.open, least = near; // (as near as he is himself now is no part of it)
+    for (let i = n - 1, ax = p.x, az = p.z, own = offAll(ax, az); i >= 0; own = CLEAR.open) { // from the soldier on, each time as far as it can see
+      let to = i, near = i < n - 2 ? room[trail[i]] : CLEAR.open, least = near; // (as near as he is himself now is no part of it, and no more is asked of his first leg: else he sees no farther than his own square, and is sent to its middle)
       for (let k = i - 1; k >= 0; k--) {
         if (k < n - 2) near = Math.min(near, room[trail[k]]);
         if ((i - k) % 3 !== 0 && k > 0) continue;
         const last = k === 0 && way.ends; // (his place itself, not its square)
-        if (!sees(pack, ax, az, last ? q.x : mid(trail[k] % ACROSS), last ? q.z : mid(Math.floor(trail[k] / ACROSS)), near - 0.3)) break;
+        if (!sees(pack, ax, az, last ? q.x : mid(trail[k] % ACROSS), last ? q.z : mid(Math.floor(trail[k] / ACROSS)), Math.min(near, own) - 0.3)) break;
         to = k;
         least = near;
       }

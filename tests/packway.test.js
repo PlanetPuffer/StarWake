@@ -90,6 +90,27 @@ test('with his place behind a bulwark, one before it is sent round it, however n
   for (const speed of [0, BULWARK.speed]) for (const ahead of [6, 8, 10, 14]) for (const aside of [0, 3]) assert.ok(sent(ahead, aside, speed) > 0, `${ahead} before it, ${aside} aside, at ${speed}`);
 });
 
+/** A soldier that goes straight where he is sent, `ahead` before the gate of a bulwark that walks at him and `aside` of its middle, his place beyond it and `place` aside: how often he is turned back to the side he came from while he is before it. */
+function wavers(ahead, aside, place) {
+  const pack = { gap: { x: 0, z: 0 } }, at = { x: 420, z: 0 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, comes: false }, p = { x: at.x + aside, z: at.z - BULWARK.nose - ahead }, to = {};
+  const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -BULWARK.speed } } } }, ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
+  let turns = 0, side = 0;
+  for (let i = 0; i < 4 / DT && p.z < at.z - BULWARK.nose; i++) {
+    at.z -= BULWARK.speed * DT;
+    ways.step(DT);
+    ways.next(pack, way, p, { x: at.x + place, z: at.z + 8 }, 1 + i * DT, to);
+    const dx = to.x - p.x, dz = to.z - p.z, far = Math.hypot(dx, dz) || 1, now = Math.abs(dx) > 0.3 * far ? Math.sign(dx) : side;
+    if (side !== 0 && now !== side) turns++;
+    side = now;
+    p.x += (dx / far) * Math.min(far, BELL.speed * DT);
+    p.z += (dz / far) * Math.min(far, BELL.speed * DT);
+  }
+  return turns;
+}
+test('before one that walks at him he is led to one side of it, not to and fro', () => {
+  for (const ahead of [8, 10, 12, 14]) for (const aside of [-3, 0, 1.5, 4]) for (const place of [-18, 18]) assert.equal(wavers(ahead, aside, place), 0, `${ahead} before it, ${aside} aside, his place ${place} aside`);
+});
+
 test('in the path of one that walks, stunned or not, one gets out of its way, or is shoved, never through it', () => {
   for (const seed of [2, 3, 6]) for (const [ahead, aside] of [[14, 0], [12, 4], [14, -5]]) for (const stunned of [false, true]) {
     const { step, b } = walking(seed), one = b.pack.bells.find((o) => !o.bulwark && o.ship.alive), p = b.ship.flight.position, f = one.ship.flight, x = -Math.sin(b.yaw), z = -Math.cos(b.yaw);
