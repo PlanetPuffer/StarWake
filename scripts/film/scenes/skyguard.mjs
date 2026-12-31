@@ -19,17 +19,17 @@ const off = (a, u, h) => { const p = at(), s = Math.sin(yaw), c = Math.cos(yaw),
 /** What the eye looks at follows it softly: down with it too, once it is lost in the air. */
 const watch = () => { const p = at(); mark.lerp(v(p.x, d.ship.alive ? p.y : high(p.x, p.z) + 4, p.z), 0.06); };
 /** You go round over it, slowly, `OUT` from it and `UP` above, about the way `yaw`. */
-const OUT = 52, UP = 40, ROUND = 0.05, over = () => {
+const OUT = 52, UP = 40, ROUND = 0.035, over = () => {
   t += 1 / 60; const a = yaw + ROUND * (t - 8), p = at(), w = ROUND * OUT, goes = v(-w * Math.cos(a), 0, w * Math.sin(a));
   f.position.set(p.x - OUT * Math.sin(a), p.y + UP, p.z - OUT * Math.cos(a)); point(f.position.clone().add(goes)); f.velocity.copy(goes);
 };
 /** `tenths` of a second go by, what is filmed held; `each` before every one. */
 const passes = (tenths, each = () => {}) => { let i = 0; until(() => { hold(); each(i); return i++ >= tenths; }, 300); };
-/** The best `seconds` of an assault to see one roll: of 70 s, the farthest and straightest way with the most of its pack near it. The one it was, when it began, where it was half way. */
-const rolling = (seconds) => {
+/** The best `seconds` of an assault to see one roll: of its first 50 s, the farthest and straightest way with the most of its pack near it. The one it was, when it began, where it was half way. */
+const rolling = (seconds, seed) => {
   const seen = new Map(), n = 10 * seconds; let best = null;
-  assault();
-  passes(700, (i) => {
+  assault(seed);
+  passes(500, (i) => {
     for (const o of guards()) {
       const p = o.ship.flight.position, list = seen.get(o.ship.id) ?? seen.set(o.ship.id, []).get(o.ship.id);
       list.push({ i, rolls: o.phase === 'goes' && o.climbs === 0, x: p.x, z: p.z, yaw: o.yaw, near: o.pack.bells.filter((b) => b !== o && b.ship.alive && b.ship.flight.position.distanceTo(p) < 30).length });
@@ -40,22 +40,21 @@ const rolling = (seconds) => {
       if (!best || is > best.is) best = { is, far, id: o.ship.id, from: a.i, x: m.x, z: m.z, yaw: Math.atan2(a.x - b.x, a.z - b.z) };
     }
   });
-  console.log('skyguard rolls', JSON.stringify(best));
   return best;
 };
 const eye = () => eyeAt, look = () => mark, placed = { cut: true, rigid: true, sound: true };
 
 export const SCENES = {
   rolls: { // past you, from the side
-    ...placed, seconds: 7, fov: 50,
+    ...placed, seconds: 7, fov: 56,
     set: () => {
-      run ??= rolling(7.5); assault();
+      run ??= rolling(7.5, 20); assault(20); // (of seeds 1 to 24 the one where it rolls straight the longest: 35 units)
       passes(run.from);
-      d = guards().find((o) => o.ship.id === run.id); yaw = run.yaw; mark = at().clone();
-      const s = Math.sin(yaw), c = Math.cos(yaw), x = run.x + 26 * c - 5 * s, z = run.z - 26 * s - 5 * c; eyeAt = v(x, Math.max(at().y + 3, high(x, z) + 5), z);
+      d = guards().find((o) => o.ship.id === run.id); yaw = run.yaw; mark = ahead();
+      const s = Math.sin(yaw), c = Math.cos(yaw), x = run.x + 26 * c - 9 * s, z = run.z - 26 * s - 9 * c; eyeAt = v(x, Math.max(at().y + 3, high(x, z) + 5), z);
       say('The sky guard rolls in beside its pack');
     },
-    fly: () => { hold(); away(); watch(); }, eye, at: look,
+    fly: () => { hold(); away(); mark.lerp(ahead(), 0.2); }, eye, at: look,
   },
   plants: {
     ...placed, seconds: 5, fov: 46,
@@ -63,8 +62,8 @@ export const SCENES = {
     fly: () => { hold(); away(); watch(); }, eye, at: look,
   },
   above: {
-    ...placed, seconds: 9, fov: 62,
-    set: () => { assault(); come(() => d.phase === 'stands'); yaw += 1.9; eyeAt = off(33, 2, 17); // (from the side of its line to you, a little ahead of it)
+    ...placed, seconds: 9, fov: 66,
+    set: () => { assault(); come(() => d.phase === 'stands'); yaw -= 1.5; eyeAt = off(-34, 2, 17); // (from the side of its line to you, a little ahead of it)
       for (let i = 0; i < 240; i++) { hold(); over(); sw.advance(1 / 60); } mark = aims(); say('A light gathers in its gun, then it fires at you above'); },
     fly: () => { hold(); over(); mark.lerp(aims(), 0.06); },
     eye, at: look,
@@ -85,8 +84,10 @@ export const SCENES = {
     fly: (u) => { hold(d.ship); away(); watch(); lose(u > 0.06); }, eye, at: look,
   },
 };
+/** A little before it on its way, where its pack goes. */
+function ahead() { return at().clone().add(v(-6 * Math.sin(yaw), 0, -6 * Math.cos(yaw))); }
 /** Between it and you. */
-function aims() { return at().clone().add(v(0, 5, 0)).lerp(f.position, 0.42); }
+function aims() { return at().clone().add(v(0, 1, 0)).lerp(f.position, 0.4); }
 /** Once `now`, a last missile of yours strikes it. */
 function lose(now) {
   if (!now || sent) return;

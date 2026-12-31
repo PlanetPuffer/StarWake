@@ -48,11 +48,11 @@ function half(s, far, x, [a0, a1], R, W, paint, nv) {
   const lines = (v) => { const i = Math.min(2 * bands - 1, Math.floor(v * 2 * bands + 1e-6)), k = v * 2 * bands - i; return (Math.floor(i / 2) + (i % 2 ? 2 / 3 + k / 3 : (2 / 3) * k)) / bands; }, [u0, v0] = far ? [0, 0] : [0.08, 0.02];
   s.plate((u, v) => P(mix(u0, 1 - u0, u), mix(v0, 1 - v0, lines(v)), far ? 0.12 : 0.66), { nu: 1, nv: 2 * bands, thin: true, out: [0, -sin(a), cos(a)], paint: (u, v) => (Math.floor(v * 2 * bands) % 2 ? LIGHT : DARK) });
 }
-const side = (k) => (s, far) => { // a half ring, the boss its gun's axle turns in, and the light between them
+const side = (k) => (s, far) => { // a half ring, the boss its gun's axle turns in, closed (open, it was taken for a mouth), and the light between them
   if (k > 0) half(s, far, 4.7, [-150, 62], (v) => 4.8 - 0.7 * v ** 3, (v) => mix(1.35, 1.0, v), (u, v) => (v > 0.4 && v < 0.52 ? PLUM : BONE), 9);
   else half(s, far, -4.7, [-52, -232], (v) => 4.8 + 0.9 * v ** 2, (v) => mix(1.2, 1.5, v), (u, v) => (v < 0.16 ? PLUM : BONE), 8);
-  const boss = far ? [[1.95, 3.5], [2.1, 5.1], [1.35, 5.6], [0.02, 4.8]] : [[1.95, 3.5], [2.12, 4.2], [2.12, 5.0], [1.75, 5.6], [1.35, 5.6], [1.15, 4.6], [0.02, 4.6]];
-  s.within(new Matrix4().makeRotationY(k > 0 ? 0 : PI), () => turned(s, boss, { n: far ? 6 : 10, paint: far ? [HORN, IVORY, DARK] : [DARK, HORN, HORN, IVORY, DARK, DARK], flow: 0.7 }));
+  const boss = far ? [[1.95, 3.5], [2.1, 5.1], [1.35, 5.6], [0.02, 5.8]] : [[1.95, 3.5], [2.12, 4.2], [2.12, 5.0], [1.75, 5.6], [0.95, 5.65], [0.8, 5.85], [0.02, 5.85]];
+  s.within(new Matrix4().makeRotationY(k > 0 ? 0 : PI), () => turned(s, boss, { n: far ? 6 : 10, paint: far ? [HORN, IVORY, BONE] : [DARK, HORN, HORN, BONE, PLUM, IVORY], flow: 0.7 }));
   for (const a of [-1.3, -2.2, 0.4 * k - 0.4]) s.horn([[k * 4.6, sin(a) * 1.7, -cos(a) * 1.7], [k * 4.7, sin(a) * 4.6, -cos(a) * 4.6]], [[0.36, 0.36], [0.36, 0.36]], { n: far ? 3 : 4, rows: 1, paint: LIGHT, tip: null, flow: 0.7 });
 };
 /** How far under the gun's axle the light that bears the cradle leaves it. */

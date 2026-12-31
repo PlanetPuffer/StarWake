@@ -1,0 +1,8 @@
+## The sky guard, the Bloom's rolling gun (bloom-skyguard; Tab+F9 on the ground of your base, pressed again for the next of them; in play from sector 8)
+
+- [ ] From behind, from the side and from above: is it plain at a glance which end of its gun is the front?
+- [ ] Before a shot: do you see the light run along its gun to the mouth, from behind and from the side too, in time to turn away?
+- [ ] Rolling beside its pack: does its drum turn as fast as it travels, with nothing sliding?
+- [ ] Planting: does its drum open into the ground, and does the gun stand firm on it?
+- [ ] Its fire at you above, and its heavier shots at your base: can you tell the two apart by eye and by ear?
+- [ ] Shot down, planted or as it climbs out of its pod: does it come apart and lie on the ground, nothing left in the air?
