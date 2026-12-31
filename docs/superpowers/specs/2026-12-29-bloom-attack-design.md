@@ -674,5 +674,5 @@ Won of 48 on the ground (seeds 1 to 48, `npm run basetable`), with the sky guard
 | weak | 36 / 37 | 45 / 44 | 23 / 21 | 44 / 47 |
 | average | 48 / 47 | 48 / 48 | 45 / 45 | 48 / 48 |
 
-That was before it could always come back to its lane. Measured again at sector 8 since (seeds 1 to 48; 12 was not): weak pilots win 32 assaults and 17 sieges, average ones 47 and 44. The fall for weak pilots, 4 and 6 fights, is open: neither its strength nor its numbers were changed for it. In those 192 fights a sky guard was never the last of the attack alive for more than 20 s.
+That was before it could always come back to its lane. Measured again at sector 8 since (seeds 1 to 48; 12 was not): weak pilots win 32 assaults and 17 sieges, average ones 47 and 44. The fall for weak pilots, 4 and 6 fights, is open: neither its strength nor its numbers were changed for it. In those 192 fights a sky guard was never the last of the attack alive for more than 21 s. Weak pilots at 32 of 48 assaults are under the 70% asked of them.
 
