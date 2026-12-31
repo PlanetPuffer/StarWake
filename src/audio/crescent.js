@@ -3,7 +3,7 @@
 // have to reach the gate before what it woke is out.
 import { PASSAGE } from '../sim/crescent.js';
 import { PACK } from '../sim/crescentbrood.js';
-import { CHARGE } from '../sim/crescentcharge.js';
+import { BURNS } from '../sim/crescentbeam.js';
 import { THORN, THORN_TELL } from '../sim/crescentthorns.js';
 
 const LIDS = 4, LIFT = 98; // its bays, and the first one's note, Hz
@@ -23,14 +23,14 @@ export const CRESCENT_SOUNDS = Object.freeze({
     k.buzz('sawtooth', 131, 65, 1.5, 1, t + 0.2, 1.9, 0.08, out, { a: 0.35, slide: 1.4 });
     k.burst(t, 2, 0.1, 'lowpass', 320, 110, out, { deep: true, a: 0.6 }); } },
   /** Its horns light and its engines draw breath: air going in, and two notes that climb to one as the light nears the peaks. */
-  crescentWinds: { bus: 'warn', takes: 0, dur: CHARGE.wind + 0.02, duck: 'warn', play(k, t, out) {
-    const long = CHARGE.wind;
+  crescentWinds: { bus: 'warn', takes: 0, dur: BURNS.wind + 0.02, duck: 'warn', play(k, t, out) {
+    const long = BURNS.wind;
     k.burst(t, long, 0.2, 'bandpass', 180, 2600, out, { q: 1.1, a: long * 0.8 });
     k.buzz('sawtooth', 110, 440, 1.5, 1, t, long, 0.1, out, { a: long * 0.5, slide: long });
     k.buzz('sawtooth', 73.4, 440, 1.5, 1, t, long, 0.09, out, { a: long * 0.5, slide: long });
     for (let i = 0; i < 7; i++) k.tone('triangle', 330 * 1.1 ** i, 345 * 1.1 ** i, t + (long * 0.92 * i) / 7, 0.16, 0.05 + 0.008 * i, out); } },
   /** Both beams at once, and it comes: a crack, a howl held on the fifth, and its engines under it. */
-  crescentCharges: { bus: 'warn', takes: 0, dur: 3.27, duck: 'warn', play(k, t, out) {
+  crescentFires: { bus: 'warn', takes: 0, dur: 3.27, duck: 'warn', play(k, t, out) {
     k.tone('thump', 140, 38, t, 0.55, 0.5, out);
     k.burst(t, 0.12, 0.3, 'highpass', 2200, 900, out);
     for (const [f, v] of [[220, 0.11], [330, 0.08]]) k.buzz('sawtooth', f, f * 0.97, 1.01, 0.8, t + 0.02, 3.1, v, out, { a: 0.04 });

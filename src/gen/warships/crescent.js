@@ -285,7 +285,7 @@ export const DRIFT = [{ way: [1.5, 9.5, -5], spin: [-0.05, 0.02, 0.03] }, { way:
 export const SPIT_GUN = Object.freeze({ hinge: SPITTER.hinge * SPIT * UNIT, mouth: SPITTER.mouth * SPIT * UNIT });
 /** Where each horn's thorns leave it, upper and lower, root to tip, in the world's units: their points. */
 export const THORNS = THORN_AT.map((list) => list.map((a) => world(on(a, inner(a) + 0.05 - THORN))));
-/** Where each peak's beam leaves it, upper and lower, in the world's units; and along each horn, root to peak, the points its light runs up as it winds up to charge. */
+/** Where each peak's beam leaves it, upper and lower, in the world's units; and along each horn, root to peak, the points its light runs up as it winds up. */
 export const PEAKS = PEAKED.map(([at, n]) => world(at.map((v, i) => v + n[i] * PEAK * 1.05)));
 export const RUNS = [[26, 98], [-26, -80]].map(([a, b], n) => [...Array.from({ length: 13 }, (_, i) => { const at = lerp(a, b, i / 12); return world(on(at, inner(at) - 0.55)); }), PEAKS[n]]);
 /** In its drawing's units: the mouth of each winch, where its line leaves it; the middle of a wreck held in the cradle; and where a raider is clear of the gate's petals. */

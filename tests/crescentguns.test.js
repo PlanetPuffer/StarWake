@@ -23,7 +23,7 @@ function alone({ seed = 3, quiet = false, wing = 0 } = {}) {
   for (let i = 0; i < (CAPITAL_ARRIVAL + 0.1) / DT; i++) sim.step(DT, controls(sim));
   for (const l of c.lines) if (l.wreck) l.wreck.husk.alive = false;
   if (quiet) for (const s of spits(c)) s.stun = 1e9;
-  c.charge.next = c.pack.next = Infinity; // crescentcharge.test.js has those
+  c.beam.next = c.pack.next = Infinity; // crescentbeam.test.js has those
   sim.invincible = false;
   sim.drainEvents();
   return { sim, c };

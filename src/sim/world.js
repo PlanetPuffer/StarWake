@@ -178,7 +178,7 @@ import { createRivalSat, lighter, satelliteStand } from './rivalsat.js';
 import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { createSatBelow } from './satbelow.js';
 import { IN_ALL, IN_THE_GATE, bringsFor, createCrescents } from './crescent.js';
-import { CHARGE, fromLine, isSpent, runsDown } from './crescentcharge.js';
+import { BURNS, fromLine, isSpent } from './crescentbeam.js';
 import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, keeperOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
@@ -301,7 +301,7 @@ export const EVENT_TYPES = [
   'sheath', // the rogues' cruiser (roguecruiser.js), by `what`: it 'comes', it 'opens' its fins, its skin is 'home', it 'launch'es, a fin's 'jet' lights (`push`, 0 to 1: how hard), it 'leaves' hurt and is 'gone'; its attack `attack` 'warns' (for `time` s; `mate`: at that one of your wing; `under`: under a rest), then a line of it 'strikes' (from `gun`, -1 its nose, for `time` s), it throws 'thorns' or begins to 'spit', or it 'stops' with nothing fired; its lightning 'shocks' `who`
   'cruiserIn', 'lampTurns', 'crescentIn', 'crescentLeaves', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
   'starwakeNext', 'starwakeOver', 'starwakeAboard', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeJump', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
-  'bulwarkFlares', 'bulwarkMissile', 'bulwarkHit', 'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
+  'bulwarkFlares', 'bulwarkMissile', 'bulwarkHit', 'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentFires', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'strikeCue', 'strike', 'gunnerLamps', 'shutterRuns', 'shutterOpens', 'throwBack', 'shutterFills', 'shutterFed', // the Bloom's middle-sized flyers' (bloomflyers.js)
@@ -6833,7 +6833,7 @@ export function createSim({
     if (!ship.alive || arriving(ship) || ship.claim?.shutIn) return; // nothing hurts a ship still jumping in, nor a wreck shut in the Crescent
     if (ship.sat && !(ship = rivalSat.struck(hitPos))) return; // on its hull: what stands nearest of what it is broken by takes it
     if (ship.onStrip?.host === sim.crescent && sim.crescent) amount *= IN_THE_GATE;
-    if (sim.crescent && (ship === sim.crescent || ship.mount?.host === sim.crescent) && isSpent(sim.crescent)) amount *= CHARGE.opens;
+    if (sim.crescent && (ship === sim.crescent || ship.mount?.host === sim.crescent) && isSpent(sim.crescent)) amount *= BURNS.opens;
     if (ship.falseOf) return void falseIo.gone(ship, 'torn');
     if (BY_ITSELF.has(source) && !pack.mayHit(ship)) return; // nothing that fires by itself takes a challenge, quarter or one on one from you
     if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
@@ -11408,7 +11408,7 @@ export function createSim({
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
-      if (ship.parent !== host.id && !softBay(ship, host, minD) && !charging(host) && !runsDown(host) && !bearsDown(host) && !ofGate(host)) crash(ship, impact);
+      if (ship.parent !== host.id && !softBay(ship, host, minD) && !charging(host) && !bearsDown(host) && !ofGate(host)) crash(ship, impact);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
       const from = _touched[k];
       toLocal(host, pos, _own);

@@ -1,4 +1,4 @@
-// The Crescent's two later ways (src/sim/crescentbrood.js, crescentcharge.js): the packs it bears out of its stern with
+// The Crescent's two later ways (src/sim/crescentbrood.js, crescentbeam.js): the packs it bears out of its stern with
 // nothing to haul, and the charge its horns light for.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { DYING } from '../src/gen/cruiserplan.js';
 import { LINE } from '../src/sim/crescent.js';
 import { PACK, PACK_TIME } from '../src/sim/crescentbrood.js';
-import { BEAM, CHARGE, beamsOf, inTheWay, stepCharge } from '../src/sim/crescentcharge.js';
+import { BEAM, BURNS, beamsOf, inTheWay, stepCharge } from '../src/sim/crescentbeam.js';
 import { dodgeControls } from '../src/sim/wing.js';
 import { broadsideWarning } from '../src/ui/hud.js';
 import { createCrescentView } from '../src/render/crescentview.js';
@@ -25,7 +25,7 @@ function here({ seed = 3, wrecks = false, brood = Infinity, charge = Infinity, w
   for (const s of parts(c, 'pdturret')) s.stun = 1e9;
   c.thorns.next = Infinity;
   c.pack.next = brood;
-  c.charge.next = charge;
+  c.beam.next = charge;
   sim.invincible = false;
   sim.drainEvents();
   return { sim, c };
@@ -168,7 +168,7 @@ test('its brood goes with it: once it has broken nothing of it is left to hold t
 // ---------- its charge ----------
 
 /** Run till its charge is in `phase`, you held at the place `at(c)` gives, or the ship's ABEAM. */
-const till = (sim, c, phase, at = null) => run(sim, 40, () => { if (at) sim.player.flight.position.copy(at); else hold(sim, c, ABEAM); return c.charge.phase !== phase; });
+const till = (sim, c, phase, at = null) => run(sim, 40, () => { if (at) sim.player.flight.position.copy(at); else hold(sim, c, ABEAM); return c.beam.phase !== phase; });
 
 test('it swings its bow round on you, winds up, and comes: a warning of over a second and a half, no beam before it', () => {
   const { sim, c } = here({ charge: 0 }), at = hullPoint(c, ABEAM, new Vector3()), events = [];
@@ -178,7 +178,7 @@ test('it swings its bow round on you, winds up, and comes: a warning of over a s
   assert.ok(nose.angleTo(at.clone().sub(c.flight.position)) < 0.15, 'its bow on you');
   assert.equal(beamsOf(c).length, 0);
   let wind = 0;
-  events.push(...run(sim, 10, () => { sim.player.flight.position.copy(at); wind += DT; return c.charge.phase !== 'run'; }));
+  events.push(...run(sim, 10, () => { sim.player.flight.position.copy(at); wind += DT; return c.beam.phase !== 'run'; }));
   assert.ok(wind > 1.6, `${wind.toFixed(2)} s`);
   const was = life(sim);
   run(sim, BEAM.grows + 0.05, () => { sim.player.flight.position.copy(at); });
@@ -190,14 +190,14 @@ test('it swings its bow round on you, winds up, and comes: a warning of over a s
 /** What a charge at you costs, you flying `ways(t, right, up)` (units a second) from when it has come out of its wind-up for `late` s, `far` off as it begins. */
 function dodged(ways, { late = 0, far = 420, off = [] } = {}) {
   const { sim, c } = here({ charge: 0 }), at = hullPoint(c, new Vector3(-far, 20, -60), new Vector3());
-  for (const p of off.map((n) => c.parts.find((q) => q.of === n))) { c.charge.next = Infinity; sim.player.flight.position.copy(at); shootOff(sim, p); }
-  c.charge.next = 0;
+  for (const p of off.map((n) => c.parts.find((q) => q.of === n))) { c.beam.next = Infinity; sim.player.flight.position.copy(at); shootOff(sim, p); }
+  c.beam.next = 0;
   let gone = 0, taken = 0, before = null, fast = 0;
   const right = new Vector3(), up = new Vector3(), vel = new Vector3();
   run(sim, 40, () => {
-    const s = c.charge;
+    const s = c.beam;
     if (s.phase === 'wind' && s.t >= late) gone = 1;
-    if (s.phase === 'run' && late >= CHARGE.wind && s.t >= late - CHARGE.wind) gone = 1;
+    if (s.phase === 'run' && late >= BURNS.wind && s.t >= late - BURNS.wind) gone = 1;
     if (!right.lengthSq() && gone) { right.set(1, 0, 0).applyQuaternion(c.flight.quaternion); up.set(0, 1, 0).applyQuaternion(c.flight.quaternion); }
     if (gone) at.addScaledVector(vel.copy(right).multiplyScalar(ways[0]).addScaledVector(up, ways[1]), DT);
     sim.player.flight.position.copy(at);
@@ -216,13 +216,13 @@ test('sat still it burns you; breaking aside or over it as its horns are lit you
   assert.ok(still.taken >= 30 && still.taken <= 110, `${still.taken.toFixed(0)} taken sitting still`);
   for (const way of [[60, 0], [-60, 0]]) assert.equal(dodged(way, { late: 0.8 }).taken, 0, `at a cruise, ${way}`);
   for (const way of [[0, 110], [0, -110]]) assert.equal(dodged(way, { late: 0.5 }).taken, 0, `over or under it, ${way}`);
-  assert.equal(dodged([130, 0], { late: CHARGE.wind + 0.4, far: 640 }).taken, 0, 'late, on a boost');
+  assert.equal(dodged([130, 0], { late: BURNS.wind + 0.4, far: 640 }).taken, 0, 'late, on a boost');
 });
 
 test('beside its beams, behind its horns and between them nothing burns', () => {
   const { sim, c } = here({ charge: 0 }), far = hullPoint(c, ABEAM, new Vector3());
   for (const place of [new Vector3(60, 0, -300), new Vector3(-75, 60, -200), new Vector3(0, 0, -260), new Vector3(0, 40, 330)]) {
-    c.charge.phase = null; c.charge.next = 0; c.charge.due = false;
+    c.beam.phase = null; c.beam.next = 0; c.beam.due = false;
     till(sim, c, 'run', far);
     heal(sim);
     const was = life(sim);
@@ -232,27 +232,27 @@ test('beside its beams, behind its horns and between them nothing burns', () => 
 });
 
 test('one peak shot off is one beam, both is none, and an engine off is a slower run', () => {
-  const beams = (off) => { const { sim, c } = here(); for (const n of off) shootOff(sim, c.parts.find((p) => p.of === n)); c.charge.next = 0; till(sim, c, 'run', hullPoint(c, ABEAM, new Vector3())); return beamsOf(c).map((b) => b.n); };
+  const beams = (off) => { const { sim, c } = here(); for (const n of off) shootOff(sim, c.parts.find((p) => p.of === n)); c.beam.next = 0; till(sim, c, 'run', hullPoint(c, ABEAM, new Vector3())); return beamsOf(c).map((b) => b.n); };
   assert.deepEqual(beams([]), [0, 1]);
   assert.deepEqual(beams(['peak-1']), [1]);
   assert.deepEqual(beams(['peak-1', 'peak-2']), []);
   const whole = dodged([60, 0], { far: 700 }).fast, limps = dodged([60, 0], { far: 700, off: ['drive-1'] }).fast;
-  assert.ok(whole > CHARGE.speed * 0.9 && limps < whole * 0.85, `${whole.toFixed(0)} and ${limps.toFixed(0)}`);
+  assert.ok(whole > BURNS.speed * 0.9 && limps < whole * 0.85, `${whole.toFixed(0)} and ${limps.toFixed(0)}`);
 });
 
 test('it lies spent past you: slow, its gate open, its guns quiet, and all on it takes more', () => {
   const { sim, c } = dodged([60, 0]);
-  assert.equal(c.charge.phase, 'spent');
+  assert.equal(c.beam.phase, 'spent');
   run(sim, 2.5);
   assert.ok(c.flight.velocity.length() < 12, `${c.flight.velocity.length()}`);
   assert.equal(closedBy({ domes: [] }, c.gate), null);
   assert.ok(parts(c, 'pdturret').every((p) => p.idle));
   const hurt = () => { const was = c.vital[0].dmg.hull, p = c.vital[0]; sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 10, owner: 'player', life: 2, radius: 0.6 }); run(sim, 0.12); return was - c.vital[0].dmg.hull; };
   const open = hurt();
-  run(sim, CHARGE.spent);
-  assert.equal(c.charge.phase, null);
-  c.charge.next = Infinity;
-  assert.ok(Math.abs(open / hurt() - CHARGE.opens) < 0.01);
+  run(sim, BURNS.spent);
+  assert.equal(c.beam.phase, null);
+  c.beam.next = Infinity;
+  assert.ok(Math.abs(open / hurt() - BURNS.opens) < 0.01);
   run(sim, 60);
   const nose = new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion);
   assert.ok(Math.abs(nose.dot(c.flight.position.clone().normalize())) < 0.35, 'it is going round again');
@@ -262,20 +262,20 @@ test('it charges the sooner the more its hull is worn, and never as a horn is li
   const rests = [1, 0.3].map((share) => {
     const { sim, c } = dodged([60, 0]);
     c.dmg.hull = c.dmg.hullMax * share;
-    run(sim, CHARGE.spent + 0.1);
-    return c.charge.next;
+    run(sim, BURNS.spent + 0.1);
+    return c.beam.next;
   });
   assert.ok(rests[0] > rests[1] + 8, `${rests}`);
   const { sim, c } = here({ brood: 0, charge: 3 });
   c.thorns.next = 0;
   let seen = 0;
   run(sim, 150, () => {
-    if (c.charge.phase === null) hold(sim, c, new Vector3(-280, 60, -90)); // else you stay where you were
+    if (c.beam.phase === null) hold(sim, c, new Vector3(-280, 60, -90)); // else you stay where you were
     heal(sim);
     for (const e of sim.enemies) if (e.borne && !e.onStrip) e.alive = false;
-    const at = [c.charge.phase !== null, c.thorns.horn >= 0, c.pack.t >= 0].filter(Boolean).length;
+    const at = [c.beam.phase !== null, c.thorns.horn >= 0, c.pack.t >= 0].filter(Boolean).length;
     assert.ok(at <= 1, 'two at once');
-    if (c.charge.phase === 'run') seen++;
+    if (c.beam.phase === 'run') seen++;
   });
   assert.ok(seen > 0 && c.pack.packs > 0 && Math.max(...c.thorns.thrown) > 0, `all three were seen: ${seen}, ${c.pack.packs}, ${Math.max(...c.thorns.thrown)}`);
 });
@@ -284,19 +284,19 @@ test('it charges a squadmate now and then, and whoever is in its way gets out of
   const { sim, c } = here({ charge: 0, wing: 2 });
   let mates = 0, yours = 0;
   for (let i = 0; i < 24; i++) {
-    c.charge.phase = null; c.charge.next = 0;
+    c.beam.phase = null; c.beam.next = 0;
     for (const w of sim.wing) { hullPoint(c, new Vector3(-400, 60 * (w.id % 2 ? 1 : -1), 40), w.flight.position); w.dmg.hull = w.dmg.hullMax; }
-    const [ev] = of(run(sim, 3, () => { hold(sim, c, ABEAM); return c.charge.phase === null; }), 'crescentTurns');
-    if (!ev && !c.charge.phase) continue;
-    if (c.charge.at === sim.player) yours++; else mates++;
+    const [ev] = of(run(sim, 3, () => { hold(sim, c, ABEAM); return c.beam.phase === null; }), 'crescentTurns');
+    if (!ev && !c.beam.phase) continue;
+    if (c.beam.at === sim.player) yours++; else mates++;
     c.ai.marks = undefined;
   }
   assert.ok(mates > 0 && yours > mates, `${yours} at you, ${mates} at a squadmate`);
   const w = sim.wing.find((x) => x.flying?.dodge);
   assert.ok(w, 'a squadmate that dodges');
   {
-    c.charge.at = sim.player;
-    Object.assign(c.charge, { phase: 'run', t: 0.5 });
+    c.beam.at = sim.player;
+    Object.assign(c.beam, { phase: 'run', t: 0.5 });
     hullPoint(c, new Vector3(10, 0, -600), w.flight.position);
     assert.ok(inTheWay(c, w.flight.position));
     w.flying.dodge.left = w.flying.dodge.rest = 0;
@@ -312,7 +312,7 @@ test('the middle of the screen says so only as it is about to be on you', () => 
   assert.equal(broadsideWarning(sim), '');
   till(sim, c, 'run', at);
   const words = [];
-  run(sim, 6, () => { sim.player.flight.position.copy(at); words.push(broadsideWarning(sim)); return c.charge.phase === 'run' && c.flight.position.distanceTo(at) > 440; });
+  run(sim, 6, () => { sim.player.flight.position.copy(at); words.push(broadsideWarning(sim)); return c.beam.phase === 'run' && c.flight.position.distanceTo(at) > 440; });
   assert.equal(words[1], '');
   assert.equal(words.at(-1), 'BREAK ASIDE');
   sim.player.flight.position.copy(hullPoint(c, new Vector3(140, 0, -500), new Vector3()));
@@ -323,10 +323,10 @@ test('it never runs at one behind a body or another great hull, and breaks the r
   const { sim, c } = here(), at = hullPoint(c, new Vector3(-600, 0, 0), new Vector3()), between = hullPoint(c, new Vector3(-320, 0, 0), new Vector3());
   sim.player.flight.position.copy(at);
   const begins = (world) => {
-    c.charge.next = 0;
-    c.charge.phase = null;
+    c.beam.next = 0;
+    c.beam.phase = null;
     stepCharge(c, { sim, emit() {}, clearOf: [], seen: () => true, free: () => true, strike() {}, cut() {}, ...world }, DT);
-    return c.charge.phase === 'turn';
+    return c.beam.phase === 'turn';
   };
   assert.ok(begins({}));
   assert.ok(!begins({ clearOf: [{ pos: between, harm: 60 }] }), 'a body between');
@@ -336,8 +336,8 @@ test('it never runs at one behind a body or another great hull, and breaks the r
   const rock = sim.asteroids.find((a) => a.alive && a.hp !== Infinity);
   rock.pos.copy(between);
   sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
-  c.charge.phase = null;
-  c.charge.next = 0;
+  c.beam.phase = null;
+  c.beam.next = 0;
   till(sim, c, 'spent', at);
   assert.ok(!rock.alive, 'it burst as the beams met it');
 });
@@ -347,7 +347,7 @@ test('each beam burns all along it, and it turns after nobody who is out of its 
   till(sim, c, 'run', far);
   run(sim, 0.4, () => { sim.player.flight.position.copy(far); });
   for (const n of [0, 1]) for (const k of [0.25, 0.6]) {
-    c.charge.hit.clear();
+    c.beam.hit.clear();
     heal(sim);
     const was = life(sim);
     run(sim, 0.1, () => { const b = beamsOf(c)[n]; sim.player.flight.position.lerpVectors(b.from, b.to, k); sim.player.flight.velocity.copy(c.flight.velocity); });
@@ -365,7 +365,7 @@ test('its spitters fire while it turns and hold from its winding up on; its line
   run(sim, 40, () => {
     sim.player.flight.position.copy(far);
     heal(sim);
-    const { phase } = c.charge;
+    const { phase } = c.beam;
     if (!phase) return !seen.has('spent');
     seen.add(phase);
     for (const e of c.raiders) e.alive = false; // room for the next, but for the charge
@@ -373,7 +373,7 @@ test('its spitters fire while it turns and hold from its winding up on; its line
     hauled ??= on;
     assert.ok(on.includes('wait') && !c.load);
     assert.equal(on, hauled);
-    if (c.charge.t > DT * 1.5) assert.ok(guns.every((g) => g.idle === (phase !== 'turn')), phase);
+    if (c.beam.t > DT * 1.5) assert.ok(guns.every((g) => g.idle === (phase !== 'turn')), phase);
     return true;
   });
   assert.deepEqual([...seen], ['turn', 'wind', 'run', 'spent']);
@@ -383,18 +383,18 @@ test('however a charge ends it comes about along its way, and after one at a squ
   const { sim, c } = here({ charge: 0 }), off = () => new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion).angleTo(c.flight.velocity);
   till(sim, c, 'turn', hullPoint(c, new Vector3(0, 30, 420), new Vector3()));
   run(sim, 4, () => { sim.player.flight.position.copy(hullPoint(c, new Vector3(0, 30, 420), new Vector3())); });
-  c.charge.t = CHARGE.swingFor;
+  c.beam.t = BURNS.swingFor;
   run(sim, 0.1);
-  assert.equal(c.charge.phase, null);
-  c.charge.next = Infinity;
+  assert.equal(c.beam.phase, null);
+  c.beam.next = Infinity;
   run(sim, 25, () => { hold(sim, c, ABEAM); heal(sim); });
   assert.ok(off() < 0.15, `${off()} off its way`);
   const two = here({ charge: 0, wing: 2 }), mate = two.sim.wing[0], ahead = hullPoint(two.c, new Vector3(-420, 0, -40), new Vector3());
   till(two.sim, two.c, 'turn', ahead);
   two.c.ai.marks = { charge: { at: mate, on: mate, from: two.sim.time, next: 0 } };
-  two.c.charge.at = mate;
-  run(two.sim, 40, () => { mate.flight.position.copy(ahead); mate.dmg.hull = mate.dmg.hullMax; heal(two.sim); return two.c.charge.phase !== null; });
-  assert.ok(two.c.charge.next >= CHARGE.least - 0.1, `${two.c.charge.next} s to the next`);
+  two.c.beam.at = mate;
+  run(two.sim, 40, () => { mate.flight.position.copy(ahead); mate.dmg.hull = mate.dmg.hullMax; heal(two.sim); return two.c.beam.phase !== null; });
+  assert.ok(two.c.beam.next >= BURNS.least - 0.1, `${two.c.beam.next} s to the next`);
 });
 
 test('broken in mid-run it charges no more: it slows, and its hull is only a hull', () => {
@@ -405,26 +405,26 @@ test('broken in mid-run it charges no more: it slows, and its hull is only a hul
   for (const w of c.vital) if (w.alive) sim.projectiles.spawn({ pos: w.flight.position.clone().addScaledVector(w.mount.up, w.radius + 4), vel: w.mount.up.clone().multiplyScalar(-400).add(c.flight.velocity), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
   run(sim, 0.2);
   assert.equal(c.alive, false);
-  assert.equal(c.charge.phase, null);
+  assert.equal(c.beam.phase, null);
   run(sim, 2);
   assert.ok(c.flight.velocity.length() < 25, `${c.flight.velocity.length()}`);
 });
 
-test('it turns after you as it runs no quicker than CHARGE.steer, and its hull hurts you no more than a ram', () => {
+test('it turns after you as it runs no quicker than BURNS.steer, and its hull hurts you no more than a ram', () => {
   const { sim, c } = here({ charge: 0 }), nose = () => new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion), was = new Vector3();
   till(sim, c, 'run', hullPoint(c, new Vector3(-700, 0, -60), new Vector3()));
   for (let i = 0; i < 60; i++) {
     was.copy(nose());
     run(sim, DT * 1.5, () => { hullPoint(c, new Vector3(40, 0, -600), sim.player.flight.position); heal(sim); });
-    assert.ok(nose().angleTo(was) <= 2 * CHARGE.steer * DT + 1e-6, `${nose().angleTo(was) / DT} a second`);
+    assert.ok(nose().angleTo(was) <= 2 * BURNS.steer * DT + 1e-6, `${nose().angleTo(was) / DT} a second`);
   }
-  c.charge.hit.clear();
+  c.beam.hit.clear();
   heal(sim);
   const whole = life(sim);
   hullPoint(c, new Vector3(0, 0, -120), sim.player.flight.position); // it runs into you, you flying at it
   run(sim, 0.5, () => { sim.player.flight.velocity.copy(nose()).multiplyScalar(-60); });
   const took = whole - life(sim);
-  assert.ok(took > 0 && took <= CHARGE.ram * sim.difficulty.damage + 1e-6, `${took} of its hull`);
+  assert.ok(took > 0 && took <= BURNS.ram * sim.difficulty.damage + 1e-6, `${took} of its hull`);
 });
 
 test('it is said once that it turns on you, and one at a squadmate does not use that up', () => {
@@ -432,10 +432,10 @@ test('it is said once that it turns on you, and one at a squadmate does not use 
   const world = { sim, emit: (e) => firsts.push(e.first), clearOf: [], seen: () => true, free: () => true, strike() {}, cut() {} };
   for (const who of [mate, sim.player, sim.player]) {
     for (const s of [sim.player, ...sim.wing]) s.flight.position.copy(s === who ? at : at.clone().multiplyScalar(9));
-    Object.assign(c.charge, { phase: null, next: 0, at: null });
+    Object.assign(c.beam, { phase: null, next: 0, at: null });
     c.ai.marks = undefined;
-    for (let i = 0; i < 600 && !c.charge.phase; i++) stepCharge(c, world, DT);
-    assert.equal(c.charge.at, who);
+    for (let i = 0; i < 600 && !c.beam.phase; i++) stepCharge(c, world, DT);
+    assert.equal(c.beam.at, who);
   }
   assert.deepEqual(firsts, [false, true, false]);
 });
@@ -460,7 +460,7 @@ test('what is drawn is where the sim burns: a beam from each peak to one point, 
       sim.player.flight.position.copy(at);
       heal(sim);
       view.sync(DT, 1, at, 'high');
-      const rods = root.getObjectByName('crescent beams'), { phase, t } = c.charge;
+      const rods = root.getObjectByName('crescent beams'), { phase, t } = c.beam;
       if (phase === 'wind' && rods.visible) seen.wind++;
       if (phase === 'spent' && t > 0.5 && rods.visible) seen.spent++;
       if (phase === 'run' && t > 0.1) {
@@ -469,7 +469,7 @@ test('what is drawn is where the sim burns: a beam from each peak to one point, 
       }
       return !(phase === 'spent' && t > 1);
     });
-    assert.ok(of(events, 'crescentCharges').length === 1);
+    assert.ok(of(events, 'crescentFires').length === 1);
     assert.equal(seen.rods, 2 - off);
     assert.ok(seen.stray < 6, `${seen.stray} from where it burns`);
     assert.deepEqual([seen.wind, seen.spent], [0, 0]);

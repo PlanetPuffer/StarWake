@@ -798,7 +798,7 @@ function route(ev, cleared, arrivals) {
     case 'crescentIn': if (!ev.again) audio.crescentCalls(heard(ev.pos, FULL)); break;
     case 'crescentTurns': audio.crescentTurns(heard(ev.pos, ev.mate === undefined && !ev.sat ? TELL : undefined)); break;
     case 'crescentWinds': audio.crescentWinds(heard(ev.pos, ev.mate === undefined && !ev.sat ? TELL : undefined)); break;
-    case 'crescentCharges': audio.crescentCharges(heard(ev.pos, TELL)); break;
+    case 'crescentFires': audio.crescentFires(heard(ev.pos, TELL)); break;
     case 'crescentSpent': audio.crescentSpent(heard(ev.pos)); break;
     case 'broodStirs': audio.broodStirs(heard(ev.pos, TELL)); break;
     case 'broodOut': audio.broodOut(heard(ev.pos)); break;

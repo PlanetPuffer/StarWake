@@ -73,7 +73,7 @@ function fly(side, number, hands, seed, hull) {
       if (sim.phase === 'wave' && sim.waveIndex === sim.waveTotal - 1) from = sim.time;
       else sim.skipWave();
     }
-    const before = p.dmg.hull + p.dmg.shield, roles = TAKEN && new Map(sim.enemies.map((e) => [e.id, e.borne ? 'brood' : e.role])), runs = sim.crescent?.charge?.phase === 'run';
+    const before = p.dmg.hull + p.dmg.shield, roles = TAKEN && new Map(sim.enemies.map((e) => [e.id, e.borne ? 'brood' : e.role])), runs = sim.crescent?.beam?.phase === 'fire';
     sim.hurtYou.by = -1;
     const its = TAKEN && sim.waveCruiser?.leads ? sim.enemies.filter((e) => e.alive && !e.mount).map((e) => [e, e.dmg.hull + e.dmg.shield, e.wardedBy !== null]) : NOBODY;
     const standing = cruiserOf(sim)?.vital.filter((v) => v.alive).length ?? 0;

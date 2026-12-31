@@ -62,7 +62,7 @@ test('the first four are on their way as you arrive; it comes in a minute with a
   assert.equal(c.wrecks.length, 0);
   const told = go(sim, (g) => g.dropsLeft() === 0, { most: 160, each(g) {
     alone(g);
-    c.charge.next = 1e9;
+    c.beam.next = 1e9;
     for (const k of seated(g)) { const off = k.ship.flight.position.distanceTo(hullPoint(c, new Vector3(...SEATS[k.seat].at), new Vector3())); assert.ok(Math.abs(off - 13) < 0.5, `${off}`); }
     for (const k of g.landings) if (k.seat !== undefined) { if (k.phase === 'crosses' && !fell.has(k)) { went.push([sim.time, k]); fell.set(k, sim.time); } else if (k.phase === 'past' && !k.took) k.took = sim.time - fell.get(k); }
   } });
@@ -115,12 +115,12 @@ test('with three tenths of its hull shot off it by you it lets the rest go one e
     const sim = attack({ seed }), went = [];
     go(sim, (f) => here(f) && f.cruiser.flight.position.length() < LET_GO.within[1], { most: 100 });
     const { baseFight: f } = sim, c = f.cruiser;
-    go(sim, () => c.charge.phase === null, { most: 30 });
+    go(sim, () => c.beam.phase === null, { most: 30 });
     c.laden.yours = LET_GO.hurt * c.dmg.hullMax;
-    c.charge.next = 0;
+    c.beam.next = 0;
     const n = seated(f).length;
     assert.ok(n > 3);
-    go(sim, () => seated(f).length === 0, { most: 40, each(g) { alone(g); assert.equal(c.charge.phase, null); for (const k of g.landings) if (k.seat !== undefined && k.phase === 'crosses' && !went.includes(k)) { went.push(k); k.at0 = sim.time; } } });
+    go(sim, () => seated(f).length === 0, { most: 40, each(g) { alone(g); assert.equal(c.beam.phase, null); for (const k of g.landings) if (k.seat !== undefined && k.phase === 'crosses' && !went.includes(k)) { went.push(k); k.at0 = sim.time; } } });
     const gaps = went.slice(-n).slice(1).map((k, i) => k.at0 - went.slice(-n)[i].at0);
     most = Math.max(most, ...gaps);
   }
@@ -160,7 +160,7 @@ test('a charge that has brought it in costs it the way back: it lets none go til
       if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long);
       if (charged && k.phase === 'lights' && !off.includes(k)) { off.push(k); assert.ok(f.cruiser.flight.position.length() > LET_GO.within[0] - 10, `${f.cruiser.flight.position.length()}`); }
     }
-    charged ||= f.cruiser?.charge.phase === 'run';
+    charged ||= f.cruiser?.beam.phase === 'fire';
   } });
   assert.ok(charged && off.length > 0, `${charged} ${off.length}`);
 });
@@ -224,12 +224,12 @@ function sieged(level, { most = 620, peaks = true, bait = false } = {}) {
     alone(f);
     f.landings.forEach((k) => { if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); });
     if (!here(f)) return;
-    const c = f.cruiser, { charge: s } = c;
+    const c = f.cruiser, { beam: s } = c;
     if (!peaks) for (const p of c.peaks) if (p.alive) untip(sim, p);
     c.dmg.hull = c.dmg.hullMax;
     if (bait) sim.player.flight.position.copy(c.flight.position).addScaledVector(new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion), 500);
-    if (s.phase === 'run' && !run) at.push(s.sat ? 'sat' : 'you');
-    run = s.phase === 'run';
+    if (s.phase === 'fire' && !run) at.push(s.sat ? 'sat' : 'you');
+    run = s.phase === 'fire';
     if (f.sat.whole) assert.ok(c.flight.position.distanceTo(f.sat.body.flight.position) > 200, 'it does not fly into it');
   } });
   return { at, broken: !sim.baseFight.sat.whole };
@@ -259,7 +259,7 @@ test('it goes for your satellite once the first of its own pods is away, and nev
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const sim = attack({ seed, base: { ...usualAt(8), sat: { level: 4 } } }), { baseFight: f } = sim;
     let left = null;
-    go(sim, () => left !== null, { most: 320, each(g) { alone(g); for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); if (here(g) && g.cruiser.charge.phase === 'turn' && g.cruiser.charge.sat) left = [seated(g).length, g.cruiser.laden.goes]; } });
+    go(sim, () => left !== null, { most: 320, each(g) { alone(g); for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); if (here(g) && g.cruiser.beam.phase === 'turn' && g.cruiser.beam.sat) left = [seated(g).length, g.cruiser.laden.goes]; } });
     assert.ok(left && left[0] < 8 && (left[1] || left[0] === 0), `${seed}: ${left}`);
   }
 });
@@ -286,9 +286,9 @@ test('its beams put your satellite out for a while: no gun, missile, great gun, 
   assert.ok(!sat.open && sat.berths.every((b) => b.ship === null) && sat.berth(ship.ships[0] ?? sim.player) === null);
   let was = Infinity;
   const kicks = () => sat.guns.reduce((n, g) => n + g.kick, 0);
-  const more = go(sim, () => sat.seared === 0, { most: SEARED + 2, each(g, t) { for (const s of g.ships.ships) s.stun = 1e9; g.cruiser.charge.next = 1e9; for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); if (t > 1) assert.ok(sat.great.light === 0 && kicks() < was, `${kicks()}`); was = kicks() || 1e-9; } });
+  const more = go(sim, () => sat.seared === 0, { most: SEARED + 2, each(g, t) { for (const s of g.ships.ships) s.stun = 1e9; g.cruiser.beam.next = 1e9; for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); if (t > 1) assert.ok(sat.great.light === 0 && kicks() < was, `${kicks()}`); was = kicks() || 1e-9; } });
   assert.ok(more.some((e) => e.type === 'yourSat' && e.what === 'wakes') && !more.some((e) => e.type === 'yourSat' && ['fires', 'ready'].includes(e.what)));
-  go(sim, () => kicks() >= 1, { most: 30, each(g) { for (const s of g.ships.ships) s.stun = 1e9; g.cruiser.charge.next = 1e9; } });
+  go(sim, () => kicks() >= 1, { most: 30, each(g) { for (const s of g.ships.ships) s.stun = 1e9; g.cruiser.beam.next = 1e9; } });
   assert.ok(kicks() >= 1 && f.sat.kept.seared === 0);
   assert.ok(sat.berth(ship.ships[0] ?? sim.player) !== null);
 });
@@ -345,13 +345,13 @@ test('it hauls the ships you lose and nothing else, and nothing else wakes over 
   go(sim, () => !mine.alive, { most: 0.6, each() {} });
   assert.equal(mine.alive, false);
   assert.ok(c.wrecks.some((w) => w.of === mine.id));
-  go(sim, () => c.raiders.length > 0, { most: 60, each: (g) => { alone(g); c.charge.next = 1e9; } });
+  go(sim, () => c.raiders.length > 0, { most: 60, each: (g) => { alone(g); c.beam.next = 1e9; } });
   assert.ok(c.raiders.length > 0);
 });
 
 /** An attack whose ship has just hauled in and woken a wingman of `side`'s pilot: `{ sim, f, c, woken }`. */
 function wakesOne(side) {
-  const sim = attack({ seed: 4, base: BASES.tenth, side }), still = (g) => { alone(g); for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); if (g.cruiser) g.cruiser.charge.next = 1e9; };
+  const sim = attack({ seed: 4, base: BASES.tenth, side }), still = (g) => { alone(g); for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long); if (g.cruiser) g.cruiser.beam.next = 1e9; };
   go(sim, (f) => here(f) && f.cruiser.flight.position.length() < 800, { most: 110, each: still });
   const { baseFight: f } = sim, c = f.cruiser, mine = sim.wing.find((w) => w.alive);
   mine.arrival = 0;
@@ -397,7 +397,7 @@ test('the great gun of a satellite at IV takes its share of the ship\'s hull and
   let was = null;
   go(sim, () => blows.length === 3, { most: 220, each(g) {
     alone(g);
-    c.charge.next = 1e9;
+    c.beam.next = 1e9;
     for (const k of g.landings) if (k.phase === 'crosses') k.gone = Math.min(k.gone, 0.5 * k.long);
     if (g.sat.great.fired > blows.length) blows.push(all.map((p, i) => was[i] - p.dmg.hull / p.dmg.hullMax));
     if (blows.length === 2 && c.dmg.hull > 0.3 * c.dmg.hullMax) c.dmg.hull = 0.3 * c.dmg.hullMax;
@@ -411,7 +411,7 @@ test('the great gun of a satellite at IV takes its share of the ship\'s hull and
 
 test('its spitters rest longer than in its own sectors, and what it bears fires as a raider does', () => {
   const sim = attack({ seed: 4 });
-  go(sim, (f) => here(f) && f.cruiser.pack.born.length > 0, { most: 140, each: (f) => { alone(f); if (f.cruiser) f.cruiser.charge.next = 1e9; } });
+  go(sim, (f) => here(f) && f.cruiser.pack.born.length > 0, { most: 140, each: (f) => { alone(f); if (f.cruiser) f.cruiser.beam.next = 1e9; } });
   const { cruiser: c } = sim.baseFight;
   assert.equal(c.fireEvery.pdturret, CRESCENT_PLAN.fireEvery.pdturret * LADEN.rests);
   assert.ok(c.pack.born.length > 0 && c.pack.born.every(({ ship }) => ship.ai.power === RAIDER_FIRE * sim.difficulty.damage));
@@ -432,7 +432,7 @@ test('it goes round level, the same way up from either side, and dips its bow to
     go(sim, (f) => here(f) && f.dropsLeft() === 0, { most: 160, each(f) {
       offShip(sim)(f);
       if (!here(f)) return;
-      f.cruiser.charge.next = 1e9;
+      f.cruiser.beam.next = 1e9;
       least = Math.min(least, was.copy(up).applyQuaternion(f.cruiser.flight.quaternion).dot(f.cruiser.laden.up));
       dips = Math.max(dips, -new Vector3(0, 0, -1).applyQuaternion(f.cruiser.flight.quaternion).dot(f.cruiser.laden.up));
     } });

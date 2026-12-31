@@ -320,7 +320,7 @@ test('below, its beams come on to your satellite as it charges, one charge in tw
 test('left to its clock it goes for your satellite by the rule it has above: only as it owes pods or has none left, and never twice running', () => {
   const both = beginBoth({ by: 'bloom', size: 'assault', base: BASES.full }, { seed: 3, sector: 8 }), { ship } = both.pods;
   ship.at = 'here';
-  const next = (owes, left) => { ship.charge.next = 0; return shipAlone(both, DT, false, owes, left); };
+  const next = (owes, left) => { ship.beam.next = 0; return shipAlone(both, DT, false, owes, left); };
   assert.equal(next(true, SEATS.length), false, 'the first of its pods is not away yet');
   assert.equal(next(false, 4), false, 'the breath between two waves would cost it nothing');
   assert.equal(next(true, 4), true, 'and it has not lost its turn at it');
@@ -422,7 +422,7 @@ test('broken long ago, it has fallen long ago', () => {
 test('its beams do not strike your satellite as you cross: not in a moment, nor while it is too hurt to charge', () => {
   let sim = begun({ above: true, base: { ...BASES.full, sat: { level: 2 } } });
   fly(sim, 80);
-  sim.crescent.charge.next = -7;
+  sim.crescent.beam.next = -7;
   sim.crescent.laden.yours = 0.6 * sim.crescent.dmg.hullMax;
   sim = over(sim);
   let hit = null;
@@ -485,13 +485,13 @@ test('its pods gone before you crossed, it still charges your satellite when you
     fly(sim, 4);
     sim = crossed(sim, o);
     fly(sim, 1);
-    sim = crossed(sim, o, (both) => { both.pods.ship.seats = SEATS.map((_, n) => (n < left ? 1 : 0)); both.pods.ship.charge = { next: 0, onSat: true }; });
+    sim = crossed(sim, o, (both) => { both.pods.ship.seats = SEATS.map((_, n) => (n < left ? 1 : 0)); both.pods.ship.beam = { next: 0, onSat: true }; });
     let its = null;
     fly(sim, 320, { each: (s) => {
       const f = s.baseFight, c = f.cruiser;
       for (const e of f.fliers ?? []) e.alive = false;
       for (const o of f.ships?.ships ?? []) o.stun = 1e9;
-      if (c?.charge.sat) its = c.laden.left;
+      if (c?.beam.sat) its = c.laden.left;
     }, until: () => its !== null });
     assert.ok(its !== null && its <= left, `${left} left: ${its}`);
   }

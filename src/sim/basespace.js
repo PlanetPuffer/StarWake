@@ -9,7 +9,7 @@ import { CAIRN_WAY, fromBase, homePlan } from '../gen/homesystem.js';
 import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { SEATS } from '../gen/warships/crescent.js';
-import { CHARGE } from './crescentcharge.js';
+import { BURNS } from './crescentbeam.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, levelStands, onDuty } from './base.js';
 import { SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, lastOfAll, podsFor, podsMore, satBreaks, wavesOf } from './baseattack.js';
 import { ALONE, BY_CLOCK, FOLLOWS, baseNow, bothWaves, createGroundAlone, raiderKept, satOf, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt, crossing } from './baseboth.js';
@@ -106,7 +106,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   /** What one of `total` counts for, as many of theirs as a navy's dropships would be, and the shares of all of the force that pays: the cruiser's `due` beside them. */
   const each = sent ? (both ? bothDrops(sector, size) : drops(sector, size)) / total : 1, all = total * each + due;
   const lots = [], satFrom = both ? satOf(both) : levelStands(attacked.sat) > 0 ? satBegins(levelStands(attacked.sat)) : null; // (as it was left, in an attack fought on the ground too)
-  const sat = satFrom ? createSatellite({ sim, emit, ...world.satellite }, { level: satFrom.level, every: withShip ? 2 * CHARGE.every : both ? ABOVE.every[size] : undefined, from: satFrom, t: both?.t ?? 0, stands: SAT_STANDS, raiders: () => fliers, force: () => lots, cruiser: () => (cruiser?.alive ? cruiser : null) }) : null;
+  const sat = satFrom ? createSatellite({ sim, emit, ...world.satellite }, { level: satFrom.level, every: withShip ? 2 * BURNS.every : both ? ABOVE.every[size] : undefined, from: satFrom, t: both?.t ?? 0, stands: SAT_STANDS, raiders: () => fliers, force: () => lots, cruiser: () => (cruiser?.alive ? cruiser : null) }) : null;
   const ships = createShipsUp(world, { rng: rng.fork('base ships'), base, broken, out: OUT, home: CAIRN, over: at(330), way, duty: both?.duty, from: both?.legs ? both.ships : null, two: both !== null, sat });
   let over = both?.fell ? 'fell' : null, falling = both?.fell ?? 0, hits = 0, cruiser = null, called = both?.called ?? false, clock = both?.t ?? 0, back = both !== null && both.legs > 0, follow = FOLLOWS, last = 0,
     cairnFrom = sat?.whole ? Infinity : both?.cruiser.gone ?? 0; // how many of the cruiser's shots had gone as it turned to Cairn
@@ -228,8 +228,8 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     falling = FALLING;
     emit({ type: 'towerDown', by, pos: CAIRN.clone() });
   }
-  /** The Bloom's ship has charged your satellite, its beams on it: as a shot of a cruiser's. */
-  function charged() {
+  /** The Bloom's ship has had its beam on your satellite: as a shot of a cruiser's. */
+  function burnt() {
     if (over || !sat.whole) return;
     sat.strike(cruiser.design, false, true);
     if (!sat.whole) broken.push('sat');
@@ -238,7 +238,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   function bringCruiser() {
     if (sent) {
       const its = both?.pods.ship, again = its?.at === 'here' ? { ...its, since: its.place ? both.t - its.seen : both.t - CRUISER.at } : null;
-      cruiser = world.crescent(way, { again, up: OUT, prey: { body: () => (sat?.whole ? sat.body : null), strike: charged }, clear: sat ? [{ pos: sat.body.flight.position, radius: sat.body.radius, harm: sat.body.radius }] : [] });
+      cruiser = world.crescent(way, { again, up: OUT, prey: { body: () => (sat?.whole ? sat.body : null), strike: burnt }, clear: sat ? [{ pos: sat.body.flight.position, radius: sat.body.radius, harm: sat.body.radius }] : [] });
       if (cruiser) pods.aboard(cruiser);
       if (cruiser && both) its.at = 'here';
       return;
@@ -316,7 +316,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   function shipStays(dt) {
     const { ship } = both.pods;
     if (!cruiser?.alive || pods.left > 0) return;
-    if ((ship.idle += dt) < STAYS || cruiser.charge.phase !== null) return;
+    if ((ship.idle += dt) < STAYS || cruiser.beam.phase !== null) return;
     Object.assign(ship, { at: 'gone', went: clock });
     world.crescentLeaves();
     emit({ type: 'crescentLeaves', pos: cruiser.flight.position.clone() });

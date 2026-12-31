@@ -21,7 +21,7 @@ import { podWavesAt, podsOf, seatsLeft, shipLeft, sideOfWave } from './podsboth.
 import { baseGround } from './basevehicles.js';
 import { afterSquads } from './garagealone.js';
 import { createGarageFight } from './garagefight.js';
-import { CHARGE } from './crescentcharge.js';
+import { BURNS } from './crescentbeam.js';
 import { createSatelliteFar, satBegins } from './satellite.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { ABOVE, createCruiserAbove } from './cruiserabove.js';
@@ -96,7 +96,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const { sim, emit } = world, rng = createRng(seed).fork('base fight');
   const broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken, withYou: both !== null, duty: both?.duty, from: both?.ships, posted: both?.posted, sat: () => sat });
   const { mix, raids: its, escorts: beside, lots: together, every } = fliersOf(by, sector, both !== null), raidAs = { ...RAIDS, ...its }, pods = by !== 'bloom' ? null : both ? podsOf(both) : podsFor(sector, size, rng.fork('pods apart'), true), as = SIZES[size], list = pods?.waves ?? (both ? bothWaves(sector, size) : wavesOf(sector, size)), total = list.flat().length;
-  const sat = satFrom ? createSatelliteFar({ sim, emit }, { level: satFrom.level, vehicles: () => vehicles, cruisers: both !== null, every: pods ? 2 * CHARGE.every : ABOVE.every[size], from: satFrom, t: both?.t ?? 0 }) : null; // your satellite, a light in the sky: its alert, their cruiser's shots, its great gun
+  const sat = satFrom ? createSatelliteFar({ sim, emit }, { level: satFrom.level, vehicles: () => vehicles, cruisers: both !== null, every: pods ? 2 * BURNS.every : ABOVE.every[size], from: satFrom, t: both?.t ?? 0 }) : null; // your satellite, a light in the sky: its alert, their cruiser's shots, its great gun
   const above = both && !pods && shotsLeft(both) > 0 ? createCruiserAbove(world, { from: { ...both.cruiser, t: both.t }, rng: createRng(seed).fork('cruiser above'), by, size, base, broken, guns, sat, side: () => landings[0]?.on ?? LANDINGS[0] }) : null;
   const raids = both ? BOTH_RAIDS : raidAs.groups(sector); // groups that go for the base with each wave
   const force = forceAt(sector, size);

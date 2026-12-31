@@ -16,7 +16,7 @@ import { forwardOf, throttleFor } from './flight.js';
 import { bodily, hullGap, hullPoint } from './boss.js';
 import { warned } from './bossquarry.js';
 import { inLane } from './broadside.js';
-import { inTheWay } from './crescentcharge.js';
+import { inTheWay } from './crescentbeam.js';
 import { wayOutOf } from './organfront.js';
 import { massFoe } from './droneswarm.js';
 import { planKit } from './kits.js';
@@ -870,7 +870,7 @@ export const createDodge = (pace = 1, ways = DODGE) => ({ lined: 0, left: 0, res
 /**
  * Who has `w` in their sights: for a rival, an ace or a mate turned against you, you, with them as your target and your
  * lead on them within their dodge's `cone`; for a mate of yours, the first enemy hunting them (ai.js sideQuarry) within JINK_RANGE
- * with its nose within DODGE.cone of them, or a boss whose attack under way is for them (see bossquarry.js warned), or a wave's cruiser whose charge or lane they are in the way of. Else null.
+ * with its nose within DODGE.cone of them, or a boss whose attack under way is for them (see bossquarry.js warned), or a wave's cruiser whose beam or lane they are in the way of. Else null.
  */
 function linedUpBy(w, sim) {
   const p = sim.player;

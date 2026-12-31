@@ -290,7 +290,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     out.taken += Math.max(0, had - p.dmg.hull - p.dmg.shield);
     const events = sim.drainEvents(), kills = events.filter((e) => e.type === 'kill');
     for (const e of events) {
-      if (e.type === 'crescentCharges' && e.sat) out.charges.at++; // (the Crescent's at your satellite; those that reached it)
+      if (e.type === 'crescentFires' && e.sat) out.charges.at++; // (the Crescent's at your satellite; those that reached it)
       if (e.type === 'yourSat' && (e.what === 'struck' || e.what === 'broken')) out.charges.struck++;
       if (e.type === 'cruiserAbove' && e.what === 'marks') out.marks.came++;
       if (e.type === 'cruiserAbove' && e.what === 'lands') out.marks[e.dome ? 'domes' : 'landed']++;

@@ -200,7 +200,7 @@ export const SHEET = Object.freeze({
   lineThrown: 1,
   crescentTurns: 1,
   crescentWinds: 1,
-  crescentCharges: 1,
+  crescentFires: 1,
   crescentSpent: 1.3,
   broodStirs: 1,
   broodOut: 1.3,

@@ -1,7 +1,7 @@
-// The two beams of a Crescent's charge (sim/crescentcharge.js): each a round rod of acid light from a horn's peak, as wide at
-// its heart as it burns, strands twisting along it into the one point ahead of the ship where they meet; and the light at that point.
+// The Crescent's beam (sim/crescentbeam.js) and the two that feed it from its horns' peaks: each a round rod of acid light, as
+// wide at its heart as it burns, strands twisting along it; and the ball of light ahead of its bow where they meet.
 import * as THREE from 'three';
-import { BEAM } from '../sim/crescentcharge.js';
+import { BEAM } from '../sim/crescentbeam.js';
 
 const GLOW = 1.8;  // drawn this much wider than it burns, all of that soft
 const STAR = 3.4;  // the light where they meet, its half width over the reach of its burn
@@ -44,35 +44,36 @@ void main() {
   gl_FragColor = vec4(color * uShare * (1.0 - smoothstep(0.85, 1.0, d)), 1.0);
 }`;
 
-/** Both beams and the light where they meet, under `root`. */
+/** Up to three beams and the light where they meet, under `root`. */
 export function createCrescentBeams(root) {
   const uniforms = { uTime: { value: 0 }, uShare: { value: 1 } }, see = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false };
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5); // from z 0 to 1
-  const long = new THREE.InstancedBufferAttribute(new Float32Array(2), 1).setUsage(THREE.DynamicDrawUsage);
+  const long = new THREE.InstancedBufferAttribute(new Float32Array(3), 1).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('aLong', long);
-  const rods = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, ...see }), 2);
+  const rods = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, ...see }), 3);
   const star = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uSize: { value: BEAM.meet * STAR } }, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT, ...see }));
   Object.assign(rods, { name: 'crescent beams', frustumCulled: false, visible: false });
   Object.assign(star, { name: 'crescent beams meet', frustumCulled: false, visible: false });
   root.add(rods, star);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
   return {
-    /** `beams` (`{ from, to }`, as they are drawn this frame) at `share` of their light; `met`: they have reached the point they meet at. */
-    sync(beams, met, share, time) {
+    /** `beams` (`{ from, to, wide }`, as they are drawn this frame; `wide` is BEAM.wide unless given) at `share` of their light; `met`: whether the light where they meet is there, `at` where and how `big` (1 all of it). */
+    sync(beams, met, share, time, at = beams[0]?.to, big = 1) {
       rods.visible = beams.length > 0 && share > 0;
       star.visible = rods.visible && met;
       if (!rods.visible) return;
       uniforms.uTime.value = time % 1000;
       uniforms.uShare.value = share;
-      beams.forEach(({ from, to }, i) => {
-        const length = Math.max(1e-3, d.copy(to).sub(from).length()), wide = BEAM.wide * GLOW;
+      beams.forEach(({ from, to, wide: burns = BEAM.wide }, i) => {
+        const length = Math.max(1e-3, d.copy(to).sub(from).length()), wide = burns * GLOW;
         q.setFromUnitVectors(Z, d.divideScalar(length));
         rods.setMatrixAt(i, m.compose(from, q, s.set(wide, wide, length)));
         long.array[i] = length;
       });
       rods.count = beams.length;
       rods.instanceMatrix.needsUpdate = long.needsUpdate = true;
-      star.position.copy(beams[0].to);
+      star.position.copy(at);
+      star.material.uniforms.uSize.value = BEAM.meet * STAR * big;
     },
     dispose() {
       for (const mesh of [rods, star]) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); }

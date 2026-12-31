@@ -147,7 +147,7 @@ export function createSpacePods({ sim, emit, pod, gone }, { rng: draws, out, way
     wait = (s.rushed ? Math.min(wait, LET_GO.rush) : wait) - dt;
     const off = host.flight.position.length(), due = s.left > 0 && (owed > 0 || s.rushed);
     s.goes = due || lit;
-    if (!due || lit || wait > 0 || arriving(host) || host.charge.phase !== null || (s.rushed ? off < LET_GO.least : off < LET_GO.within[0] || off > LET_GO.within[1]) || !room()) return;
+    if (!due || lit || wait > 0 || arriving(host) || host.beam.phase !== null || (s.rushed ? off < LET_GO.least : off < LET_GO.within[0] || off > LET_GO.within[1]) || !room()) return;
     const d = both?.drops.find(isOwed), k = landings.find((l) => d && d.seat !== null && l.seat === d.seat && l.phase === 'seated' && l.ship.alive) ?? next(); // (the one that was next below is so here)
     if (both) {
       k.drop = d ?? podEarly(both, free());
