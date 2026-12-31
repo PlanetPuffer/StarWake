@@ -108,6 +108,11 @@ export const kick = (s, speed) => { s.vel.addScaledVector(_to.copy(Z).applyQuate
 export const charge = (s) => { s.charges = true; };
 /** It has had enough: it shuts and is off, and does not come back. */
 export const leave = (s) => { s.leaving = true; };
+/** It cannot leave after all: its run ends where any would, by `target`. */
+export function stay(s, target, around = NOTHING) {
+  s.leaving = s.off = false;
+  turnsOn(s, target, around);
+}
 /** It is on another `target` from now: it goes on as it goes, and turns to that. A run under way is laid anew, by the side of that one. */
 export function turnsOn(s, target, around = NOTHING) {
   if (s.state !== 'shuts' && s.state !== 'run') return;

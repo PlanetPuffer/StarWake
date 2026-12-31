@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { FINS, PARTS, UNIT, muzzleAt, standing } from '../src/gen/roguecruiserplan.js';
-import { hullGap, hullOf, hullPoint, isShut, shipHit } from '../src/sim/boss.js';
+import { awayFrom, hullGap, hullOf, hullPoint, isShut, shipHit } from '../src/sim/boss.js';
 import { noteHarm } from '../src/sim/bossquarry.js';
-import { COMES, HULL, SHEATH, SPARES, standHull, takesAt } from '../src/sim/roguecruiser.js';
+import { COMES, GONE, HULL, LEAVES, SHEATH, SPARES, standHull, takesAt } from '../src/sim/roguecruiser.js';
 import { FLIGHT } from '../src/sim/roguecruiserflight.js';
 import { DYING } from '../src/gen/cruiserplan.js';
 import { squadronSim } from './handskit.js';
@@ -168,6 +168,71 @@ test('in the sim as in its clip: open, its prow is on its mark; its hull clear o
     assert.ok(offs[Math.floor(offs.length * 0.95)] < 8, `seed ${seed}: ${offs[Math.floor(offs.length * 0.95)]}`);
     assert.ok(near > 50, `seed ${seed}: ${near}`);
     assert.ok(body > 55, `seed ${seed}: ${body} off a body`);
+  }
+});
+
+test('a knock against it costs what a knock against any cruiser does, and it shoves no harder', () => {
+  const knock = (call) => {
+    const sim = sector(), c = call(sim), { player } = sim, f = player.flight, was = V();
+    while (c.arrival > 0 || !sim.solidHulls.includes(c)) run(sim, 1);
+    sim.invincible = false;
+    f.position.copy(hullPoint(c, V(400, 0, 0), V()));
+    const out = awayFrom(c, f.position, V());
+    f.position.addScaledVector(out, player.radius + 1 - hullGap(c, f.position)); // by its hull, whichever way that lies
+    f.velocity.copy(awayFrom(c, f.position, out)).multiplyScalar(-90);
+    const whole = player.dmg.hull + player.dmg.shield;
+    was.copy(f.position);
+    for (let i = 0; i < 8; i++) run(sim, DT / 2);
+    return { costs: whole - player.dmg.hull - player.dmg.shield, thrown: f.velocity.length() };
+  };
+  const other = knock((sim) => sim.callCruiser('vigil', V(0, 0, -1))), its = knock(called);
+  assert.ok(other.costs > 5, `${other.costs}`);
+  assert.ok(Math.abs(its.costs - other.costs) < 0.15 * other.costs, `${its.costs} against ${other.costs}`);
+  assert.ok(its.thrown < other.thrown + 10, `${its.thrown} against ${other.thrown}`);
+});
+
+/** `c`'s hull down to `share` of itself, as shots would have it. */
+const wear = (sim, c, share) => { while (c.alive && c.dmg.hull > share * c.dmg.hullMax) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 20, 90); };
+
+test('at LEAVES of its hull it shuts and is off for good, slower than a run, and is gone once it is far from everyone and out of your sight', () => {
+  const sim = sector({ seed: 3 }), c = called(sim), told = [], heard = (events) => { for (const e of events) if (e.type === 'sheath' || e.type === 'cruiserDown') told.push(e.what ?? e.type); };
+  while (c.fly.state !== 'glide') run(sim, 1);
+  wear(sim, c, LEAVES + 0.05);
+  run(sim, 1);
+  assert.equal(c.fly.leaving, false);
+  wear(sim, c, LEAVES);
+  run(sim, 3, (_, events) => heard(events));
+  assert.ok(c.fly.leaving && told.includes('leaves'));
+  let top = 0, far = 0, unseen = 0;
+  const aim = V(), at = sim.player.flight.position.clone();
+  run(sim, 60, (t, events) => { // you stay, and look after it: it is not gone while you do
+    heard(events);
+    sim.player.flight.position.copy(at); // (past the sector's edge you would be turned back)
+    aim.subVectors(c.flight.position, sim.player.flight.position).normalize();
+    if (t > 6) top = Math.max(top, c.flight.velocity.length());
+    far = c.flight.position.distanceTo(sim.player.flight.position);
+  }, { aimDir: aim });
+  assert.ok(top < FLIGHT.tired + 5 && c.fly.act === 0, `${top}`);
+  assert.ok(far > GONE.off && sim.waveCruiser === c, `${far}`);
+  aim.negate();
+  const away = aim.clone();
+  run(sim, 15, (_, events) => { heard(events); if (sim.waveCruiser === c) unseen += DT; }, { aimDir: away });
+  assert.ok(unseen >= GONE.unseen, `${unseen}`);
+  assert.ok(told.includes('gone') && !told.includes('cruiserDown'));
+  assert.ok(!c.alive && sim.waveCruiser === null && !sim.cruisers.includes(c) && c.parts.every((p) => !p.alive));
+});
+
+test('with two of its engines off it cannot leave, whichever comes first: it opens again and fights to the end', () => {
+  for (const first of ['engines', 'hull']) {
+    const sim = sector({ seed: 3 }), c = called(sim), cut = () => { for (const p of [...c.parts]) if (p.of === 'engine 1' || p.of === 'engine 3') shoot(sim, p, p.flight.position, nose(c).negate(), 1e6, 60); };
+    while (c.fly.state !== 'glide') run(sim, 1);
+    if (first === 'engines') cut();
+    wear(sim, c, first === 'engines' ? LEAVES - 0.02 : LEAVES);
+    c.dmg.hull = Math.max(c.dmg.hull, 0.14 * c.dmg.hullMax);
+    if (first === 'hull') { run(sim, 4); assert.ok(c.fly.leaving); c.dmg.hull = c.dmg.hullMax * 0.4; cut(); c.dmg.hull = c.dmg.hullMax * 0.1; }
+    let glides = 0;
+    run(sim, 60, () => { if (c.fly.state === 'glide') glides += DT; });
+    assert.ok(c.alive && !c.fly.leaving && glides > 10, `${first}: ${glides} s open`);
   }
 });
 

@@ -16,10 +16,14 @@ import { CAPITAL_GRIND } from './capital.js';
 import { breakUp, comeApart, makeCruiser } from './cruiser.js';
 import { createDamageable, loseHull } from './damage.js';
 import { forwardOf } from './flight.js';
-import { FLIGHT, OFF, createFlight, lose, stepFlight, turnsOn } from './roguecruiserflight.js';
+import { FLIGHT, OFF, createFlight, leave, lose, stay, stepFlight, turnsOn } from './roguecruiserflight.js';
 
 /** Its own hull before the sector's scale, of which each part has its plan's share; under `TIRED` of it, it runs no faster than it can badly hurt. */
 export const HULL = 1300, TIRED = 0.4;
+/** At this share of its hull it leaves for good, if it has `ENGINES` of its engines to leave on. */
+export const LEAVES = 0.15, ENGINES = 2;
+/** Leaving, it is gone once it is so far `off` you and yours, and has been out of your sight so long (`unseen`, seconds): farther than `sight` off your nose (radians). */
+export const GONE = Object.freeze({ off: 2600, unseen: 2, sight: 0.9 });
 /** It comes from so far off, behind you. */
 export const COMES = 2400;
 /** You have not been whom it goes for this long (seconds): you are next, whoever hurts it. */
@@ -121,7 +125,7 @@ export function createRogueCruisers(world) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
     const gone = new Set(), c = makeCruiser(world, SHEATH, {
       side: SHEATH.side, palette, arrival: 0, flagship: null, battle: false, leads: true, rogue: true, wave: null, gone,
-      ai: {}, harm: new Map(), mark: null, onYou: sim.time, looks: 0, fly: null, // `mark`: whom it goes for, null for you where you were last seen; `onYou`: when that was you last; `looks`: s till it looks for one again
+      ai: {}, harm: new Map(), mark: null, onYou: sim.time, looks: 0, unseen: 0, left: false, fly: null, // `mark`: whom it goes for, null for you where you were last seen; `onYou`: when that was you last; `looks`: s till it looks for one again
       dmg: createDamageable({ hull: HULL * sim.difficulty.hull }),
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: SHEATH.design, class: ROLE_STATS.sheath.class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
@@ -202,6 +206,29 @@ export function createRogueCruisers(world) {
     for (let i = 0; i < 3; i++) if (fly.fins[i].fire > 0.02 && !(burnt & (1 << i))) emit({ type: 'sheath', what: 'jet', id: c.id, pos: c.parts[i].flight.position.clone() });
   }
 
+  /** Whether it is to leave, and if it does, whether it is gone by now: a warp out (warpsOut), unbroken and unpaid. */
+  function leaves(c, dt) {
+    const f = c.flight, { fly } = c, able = fly.engines >= ENGINES, { player } = sim;
+    if (!fly.leaving && able && c.dmg.hull <= LEAVES * c.dmg.hullMax) {
+      leave(fly);
+      emit({ type: 'sheath', what: 'leaves', id: c.id, pos: f.position.clone() });
+    } else if (fly.leaving && !able) stay(fly, target, around);
+    if (!fly.leaving) return false;
+    const seen = player.alive && forwardOf(player.flight.quaternion, _at).angleTo(_a.subVectors(f.position, player.flight.position)) < GONE.sight;
+    c.unseen = seen ? 0 : c.unseen + dt;
+    if (c.unseen < GONE.unseen || f.position.distanceTo(player.flight.position) < GONE.off) return false;
+    for (const w of sim.wing) if (w.alive && f.position.distanceTo(w.flight.position) < GONE.off) return false;
+    for (const p of c.parts) if (p.alive) world.withdraw(p);
+    c.left = true; // it is out of the sector's lists a step after its parts are
+    return true;
+  }
+  function warpsOut(c) {
+    c.alive = false;
+    sim.cruisers.splice(sim.cruisers.indexOf(c), 1);
+    sim.waveCruiser = null;
+    emit({ type: 'sheath', what: 'gone', id: c.id, pos: c.flight.position.clone() });
+  }
+
   function go(c, dt) {
     const f = c.flight, { fly } = c, { state, act } = fly;
     let burnt = 0;
@@ -215,6 +242,7 @@ export function createRogueCruisers(world) {
     }
     after(c);
     if (c.mark !== was) turnsOn(fly, target, around);
+    if (leaves(c, dt)) return;
     _was.copy(f.position);
     _wasTurn.copy(f.quaternion);
     const near = bodiesNear(c.hull, f.position, bodies, CAPITAL_KEEP * 2, _near);
@@ -257,7 +285,8 @@ export function createRogueCruisers(world) {
     },
     step(dt) {
       const c = its();
-      if (c?.alive) go(c, dt);
+      if (c?.alive && c.left) warpsOut(c);
+      else if (c?.alive) go(c, dt);
       else if (c) drift(c, dt);
     },
   };
