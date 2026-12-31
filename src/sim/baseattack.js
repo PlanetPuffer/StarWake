@@ -74,9 +74,9 @@ export function wavesOf(s, size, next = SIZES[size].next, n = drops(s, size), wa
 }
 /**
  * What comes out of its pods is as many over every sector from 8 on, and a base and a pilot grow: the soldiers' hulls grow so instead. By the size of the attack, this many times the usual over the first
- * sector that is attacked, by so much more over each after it till 8, and by `then` over each past that: where the great ship comes there are two and three times a raid's by then, and a full base left alone was overrun. A siege's lose a little of it: a navy's too is at its hardest at 8, before a base has grown. `both`: what is otherwise where it is fought above and below at once: a siege's are the same from 8 on.
+ * sector that is attacked, by so much more over each after it till 8, and by `then` over each past that: where the great ship comes there are two and three times a raid's by then, and a full base left alone was overrun. A siege's lose a little of it: a navy's too is at its hardest at 8, before a base has grown. `both`: what is otherwise where it is fought above and below at once: there a full base has its ships over it too and an assault's are the stouter for it, and both sizes' are about the same from 8 on.
  */
-export const PACK_STOUT = Object.freeze({ raid: { least: 0.75, by: 0.36, then: 0.36 }, assault: { least: 0.65, by: 0.4, then: 0.15 }, siege: { least: 1.2, by: 0.56, then: -0.06 }, both: { siege: { least: 1.2, by: 0.48, then: 0 } } });
+export const PACK_STOUT = Object.freeze({ raid: { least: 0.75, by: 0.36, then: 0.36 }, assault: { least: 0.65, by: 0.4, then: 0.15 }, siege: { least: 1.2, by: 0.56, then: -0.06 }, both: { assault: { least: 0.65, by: 0.68, then: 0.02 }, siege: { least: 1.2, by: 0.48, then: 0 } } });
 const stoutAt = (s, { least, by, then }) => least + by * Math.min(8 - ATTACK_FROM, Math.max(0, s - ATTACK_FROM)) + then * Math.max(0, s - 8);
 const POD_APART = Object.freeze([0.7, 2.4]); // s between two pods of a wave let go
 /** The Bloom's pods by the size of its attack, wave by wave, and which of those waves come off its ship, the Crescent, all of its eight seats (the design of its attack on Cairn, section 3); and how many soldiers are in one. */
