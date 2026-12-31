@@ -678,9 +678,8 @@ test('a line that ends at the first ship on it harms nobody behind that one, and
   assert.ok(Math.abs(lines[0].to.z + 194) < 0.5, `${lines[0].to.z}`);
 });
 
-test('its lamps, its lightning and its great shot harm the first ship on their way and nobody behind that one, a great hull of a navy too', () => {
-  const only = { lamps: ['prow', 'gun 3', 'gun 5', 'gun 6', ...STEEL], lightning: ['gun 1', 'gun 3', 'gun 5', 'gun 6', ...STEEL], great: ['prow', 'gun 1', 'gun 3', 'gun 5', 'gun 6'] };
-  for (const [what, off] of Object.entries(only)) {
+/** `what` of its weapons, with all else `off` it, at you held far down its way: you are not harmed with a small ship, or a great hull, half way. */
+function spares(what, off) {
     /** The steps in which one of its lines (`lines` were fired) had struck you, held 320 out on it, and what stood half way, `who`. */
     const run = (who) => {
       const got = { lines: 0, you: 0, first: 0 };
@@ -705,8 +704,10 @@ test('its lamps, its lightning and its great shot harm the first ship on their w
     const [bare, behind, hull] = [null, 'dart', 'capital'].map(run), says = `${what} ${JSON.stringify([bare, behind, hull])}`;
     assert.ok(bare.lines && behind.lines && hull.lines && bare.you && behind.first, says);
     assert.equal(behind.you + hull.you, 0, says);
-  }
-});
+}
+test('its lamps harm the first ship on their way and nobody behind that one, a great hull of a navy too', () => spares('lamps', ['prow', 'gun 3', 'gun 5', 'gun 6', ...STEEL]));
+test('its lightning strikes the first ship on its way and spares who stands behind that one, a great hull of a navy too', () => spares('lightning', ['gun 1', 'gun 3', 'gun 5', 'gun 6', ...STEEL]));
+test('its great shot stops in the first ship on its way, a great hull of a navy too', () => spares('great', ['prow', 'gun 1', 'gun 3', 'gun 5', 'gun 6']));
 
 /** All off it but the Hegemony's two guns: at sector 8, with neither the great shot nor the rockets, it has the volley alone. */
 const VOLLEYS = Object.freeze({ sector: 8, off: ['prow', 'gun 1', 'gun 3', 'gun 5', 'gun 6'] });
@@ -1083,7 +1084,7 @@ test('a charge is at one of your wing when it flies round that one, and hurts th
 });
 
 test('a charge\'s beams burn no farther off its nose than a peak swings, and once over as it bears off do not come back, whatever you do', () => {
-  let launched = 0, lit = 0, far = 0, again = 0;
+  let launched = 0, lit = 0, far = 0, again = 0, alone = 0;
   for (const sector of [8, 12]) for (const seed of [1, 2, 3]) for (const extra of [{ throttle: 1 }, breaks(SIDE(1))]) {
     let ran = false, was = false, over = false;
     charges({ sector, seed, extra, each({ sim, c }) {
@@ -1093,6 +1094,7 @@ test('a charge\'s beams burn no farther off its nose than a peak swings, and onc
       const nose = V(0, 0, -1).applyQuaternion(c.flight.quaternion), all = sim.lines.filter((l) => l.phase === 'burn' && l.ship.mount?.host === c && PEAKS.some((p) => p.name === l.ship.of));
       if (all.length && !was) { was = true; lit++; }
       if (all.length && over) again++;
+      if (all.length === 1) alone++;
       over ||= was && !all.length;
       for (const l of all) far = Math.max(far, l.dir.angleTo(nose));
     } });
@@ -1100,6 +1102,7 @@ test('a charge\'s beams burn no farther off its nose than a peak swings, and onc
   const says = `${launched} launched, ${lit} lit, ${again} steps lit again, up to ${(far * 57.3).toFixed(0)} degrees off its nose`;
   assert.ok(launched >= 12 && lit >= 0.7 * launched, says);
   assert.ok(again === 0 && far <= PEAK_SWINGS + 0.02, says); // (a step's turn)
+  assert.equal(alone, 0, `${alone} steps with one peak\u2019s beam burning and not the other\u2019s`);
 });
 
 /** Its charges with the lightning one by one, in the last stage: `laid` when the thread is, `ran` and `lit` when the lightning and the beams do, whether you were `hit` by either, and how far `aside` of where you would have been the thread lies, the way you drifted. */
