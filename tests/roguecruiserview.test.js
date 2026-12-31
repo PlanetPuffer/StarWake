@@ -671,3 +671,24 @@ test('nothing it fires is drawn through its own nose, a fin or another gun of it
   }
   for (const own of ['gun 1', 'gun 2', 'gun 3', 'gun 4', 'gun 5', 'peak 1', 'peak 2', 'prow']) assert.ok(seen.has(own), `${own} never fired`);
 });
+
+test('asleep it is drawn dark, no flame and no gun light; awake the light comes up over a second and a half, then its engines light', () => {
+  const { sim, ship, frame, c } = called({ dark: { position: new THREE.Vector3(0, 0, -1200), quaternion: new THREE.Quaternion() } });
+  const { uWake } = ship.hull.material.userData.u, eng = () => ship.state.engine;
+  for (let i = 0; i < 30; i++) frame();
+  assert.equal(sim.darkCruiser, c);
+  assert.deepEqual([uWake.value, eng(), Math.max(...ship.state.jets), Math.max(...ship.state.heat), ship.state.spark], [0, 0, 0, 0, 0]);
+  sim.projectiles.spawn({ pos: c.flight.position.clone().add(new THREE.Vector3(0, 60, 0)), vel: new THREE.Vector3(0, -400, 0), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+  for (let i = 0; i < 60 && sim.darkCruiser; i++) frame();
+  assert.equal(sim.darkCruiser, null);
+  for (let i = 0; i < 45; i++) frame();
+  assert.ok(uWake.value > 0.3 && uWake.value < 0.7, `half up: ${uWake.value}`);
+  assert.equal(eng(), 0);
+  for (let i = 0; i < 90; i++) frame();
+  assert.equal(uWake.value, 1);
+  assert.ok(eng() > 0.1, `engines ${eng()}`);
+});
+
+test('one that never slept is drawn lit from its first frame', () => {
+  assert.equal(called().ship.hull.material.userData.u.uWake.value, 1);
+});

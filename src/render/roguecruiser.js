@@ -54,6 +54,7 @@ const LIGHTS_IT = `
 
 /** What it gives off; and of a wreck's piece (uKeep.z over 0) only what lies between its two breaks (uKeep.xy, along her as she stood), ragged and hot there, dark inside, its lights out. */
 const TORN = ` totalEmissiveRadiance += vHot * (0.6 + 0.4 * facing);
+      if (abs(vFire) > 0.5) totalEmissiveRadiance *= uWake; // asleep its windows and lamps are out
       if (uKeep.z > 0.5) {
         float wild = (noise3(vAt * 0.5) - 0.5) * 7.0 + (noise3(vAt * 1.7) - 0.5) * 2.5, tear = min(vAlong - uKeep.x, uKeep.y - vAlong) + wild;
         if (tear < 0.0) discard;
@@ -62,6 +63,9 @@ const TORN = ` totalEmissiveRadiance += vHot * (0.6 + 0.4 * facing);
         diffuseColor.rgb *= 1.0 - 0.85 * burnt;
         totalEmissiveRadiance = totalEmissiveRadiance * (vFire > 0.5 ? 0.0 : 1.0 - 0.8 * burnt) + vec3(1.05, 0.27, 0.035) * (1.0 - smoothstep(0.0, 0.7, tear)) * smoothstep(0.4, 0.7, noise3(vAt * 1.3));
       }`;
+
+/** Asleep (uWake 0; 1 awake) it gives this share of its light back, so about a third as bright on the screen, its colours kept, with a faint cold rim so that it is no black hole. */
+const ASLEEP = `outgoingLight = outgoingLight * mix(0.12, 1.0, uWake) + (1.0 - uWake) * vec3(0.004, 0.008, 0.016) * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);\n`;
 
 /** The kit ship's material `m`, its parts lit one by one as `own` ({ uLit, uHue, ... }) says. */
 function lightParts(m, own) {
@@ -72,7 +76,8 @@ function lightParts(m, own) {
     const put = (code, at, add) => { if (!code.includes(at)) throw new Error('the kit ship\'s shader has changed'); return code.replace(at, `${at}${add}`); };
     shader.vertexShader = DECLARES + put(shader.vertexShader, 'vec3 movedAt = position, movedNormal = normal;', LIGHTS_IT);
     shader.vertexShader = put(shader.vertexShader, 'if (part > -0.5) carry(movedAt, movedNormal);', ' vAlong = movedAt.z;');
-    shader.fragmentShader = `varying vec3 vHot; varying float vAlong; uniform vec3 uKeep;\n${put(shader.fragmentShader, 'totalEmissiveRadiance += uArms.rgb * vArms;', TORN)}`;
+    shader.fragmentShader = `varying vec3 vHot; varying float vAlong; uniform vec3 uKeep; uniform float uWake;\n${put(shader.fragmentShader, 'totalEmissiveRadiance += uArms.rgb * vArms;', TORN)}`;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', (at) => `${ASLEEP}${at}`);
   };
   m.customProgramCacheKey = () => 'ship-kit-rogue-cruiser';
 }
@@ -207,7 +212,7 @@ export function createRogueCruiser() {
   const ship = assembleKitShip(fine, { palette: PALETTE, paints, radius: FLAME.radius, flame: FLAME.base }), { object, hull, moves } = ship;
   const parts = fine.parts.map((p) => p.name), lit = new Array(PARTS).fill(-1), hue = Array.from({ length: PARTS }, () => new THREE.Color(0, 0, 0)), u = hull.material.userData.u;
   lightParts(hull.material, {
-    uKeep: { value: new THREE.Vector3(-BEYOND, BEYOND, 0) }, uLit: { value: lit }, uHue: { value: hue }, uCold: { value: HOT.map((s) => HEATS[0][s].clone()) },
+    uKeep: { value: new THREE.Vector3(-BEYOND, BEYOND, 0) }, uWake: { value: 1 }, uLit: { value: lit }, uHue: { value: hue }, uCold: { value: HOT.map((s) => HEATS[0][s].clone()) },
     uRamp: { value: HEATS.flatMap((heat, step) => HOT.map((s, i) => heat[s].clone().multiplyScalar(step && (s !== 'primer' || step > 2) ? GIVES[i] : 0))) },
   });
   const partOf = (name) => { const i = parts.indexOf(name); if (i < 0) throw new Error(`no part ${name} on the rogues' cruiser`); return i; };

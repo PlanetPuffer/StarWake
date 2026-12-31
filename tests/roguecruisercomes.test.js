@@ -235,13 +235,20 @@ test('an enemy\'s bolt that stops on it wakes it, though it harms nothing, and n
   assert.equal(said[0].found, false);
 });
 
-test('with no clear place on the edge it comes with the raid, and the run has not met it till it is there', () => {
-  const seeds = [];
-  for (let seed = 0; seed < 300; seed++) {
-    if (raidOf(plan(seed, 9, { territory: OPEN })).find((g) => g.sheath)?.sheath !== 'edge') continue;
-    const sim = sectorAt(seed);
-    if (sim.rogueCruiserDue === 'raid') seeds.push(seed);
-    assert.equal(sim.rogueCruiserMet, Boolean(sim.darkCruiser));
+test('with no clear place on the edge it comes with the raid, and the run has met it only once it is there, and once', () => {
+  const seed = due('edge'), sim = sectorAt(seed, { arena: 700 }); // too small for any place far enough out
+  Object.assign(sim.player.dmg, { hull: 1e9, hullMax: 1e9 });
+  assert.equal(sim.darkCruiser, null);
+  assert.equal(sim.rogueCruiserDue, 'raid');
+  assert.equal(sim.rogueCruiserMet, false);
+  let came = 0;
+  for (let i = 0; i < 60 * 240 && !sim.waveCruiser; i++) {
+    sim.step(DT, controls(sim));
+    came += its(sim.drainEvents(), 'comes').length;
+    if (!sim.waveCruiser) { assert.equal(sim.rogueCruiserMet, false); sim.killAllEnemies(); }
   }
-  console.log(`no place on the edge: ${seeds.length} of 300 seeds`);
+  assert.ok(sim.waveCruiser?.rogue, 'it comes with them');
+  assert.equal(sim.rogueCruiserMet, true);
+  came += its(steps(sim, 60 * 5), 'comes').length;
+  assert.equal(came, 1);
 });

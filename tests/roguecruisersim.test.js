@@ -299,3 +299,22 @@ test('flying it makes nothing anew a step, its hull and its parts stood with it'
   assert.equal(states.size, 4);
   assert.ok(made < 0.2, `${made} objects and arrays a step`); // (some 0.05 are the look's own, the rest a choice every few seconds)
 });
+
+test('a part of it shot off may drop as a navy cruiser\'s does, and pays no bounty of its own', () => {
+  let drops = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const sim = sector({ seed }), c = called(sim), bounty = sim.bounty, heard = [];
+    sim.player.flight.position.set(0, 0, 0);
+    for (const p of c.parts) {
+      p.dmg.hull = 1;
+      shoot(sim, p, p.flight.position.clone(), outOf(c, p), 60, 60);
+      if (p.alive) continue;
+      assert.equal(p.place.paid, true);
+      heard.push(p);
+    }
+    assert.ok(heard.length > 3, `${heard.length} shot off`);
+    assert.equal(sim.bounty, bounty);
+    drops += sim.pickups.filter((x) => x.alive).length;
+  }
+  assert.ok(drops > 0, 'none dropped anything');
+});
