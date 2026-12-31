@@ -656,3 +656,10 @@ It does the harm of the three soldiers whose place it takes, so nothing was tune
 
 - **The drill's "heat"** has no number in the sim; it is the time at the thing it drills.
 - **No comms line** for its going under: section 6 and the sounds' list ask for none, and the grinding and the broken ground tell it.
+
+## Built: the sky guard (`bloom-skyguard`)
+
+**In play** in every assault and siege of Cairn from sector 8, never in a raid (`SKYGUARD_FROM`, baseattack.js): one pod of a wave has one, in the place of three soldiers, not the pod with the bulwark or the digger, and no more than two are there at once. Which pod is drawn on a stream of its own, above and below alike. With none due the attack is main's to the last bit: seven at sectors 5 and 7, raids at 5 and 12 and a navy's at 12, step for step.
+
+**What it does** (`src/sim/skyguard.js`, `src/sim/skygun.js`): it rolls behind its pack, plants itself off the lanes where it has the sky over the base, and cannot fire while it rolls. Hull 310, 210 points. At ships within 420, bursts of four every 4.5 s, 6 of harm each; with nobody there one shot of 22 every 3 s at the base. A light gathers in its gun 0.8 s before either and follows nobody for the last quarter of a second. Each first gun alone kills it within 20 s at sector 8.
+
