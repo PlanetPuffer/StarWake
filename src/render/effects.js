@@ -165,7 +165,7 @@ export const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's lobs, stream 
 const GILT = [new THREE.Color(1.9, 1.25, 0.4), new THREE.Color(1.5, 0.75, 0.2)]; // a Starfall's gold
 const SPORES = [new THREE.Color(1.8, 0.55, 1.1), new THREE.Color(0.5, 1.5, 1.2)]; // a spore call's burst
 const SAP = [new THREE.Color(1.2, 1.5, 0.9), ACID, new THREE.Color(0.25, 0.8, 0.08)]; // what of the Bloom's ground army bursts into
-const SAP_FLASH = new THREE.Color(1.1, 2.0, 0.6), DRILL_SPARK = new THREE.Color(1.5, 2.6, 1.1);
+const SAP_FLASH = new THREE.Color(1.1, 2.0, 0.6);
 const DART_FLASH = new THREE.Color(1.9, 2.6, 1.6); // green-white: a bulwark's missile landing
 const POD_FLASH = SAP_FLASH.clone().multiplyScalar(0.8);
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
@@ -728,8 +728,6 @@ export function createEffects(scene) {
     repairSparks(p) {
       burst(light, p, 4, 14, REPAIR_SPARKS, 0.6, 0.3, 1.5);
     },
-    /** One spark off what the Bloom's digger drills, thrown at (vx, vy, vz). */
-    drillSpark(p, vx, vy, vz) { light.spawn(p, vx, vy, vz, DRILL_SPARK, 0.42 + 0.3 * Math.random(), 0.2 + 0.25 * Math.random(), 1.8); },
     /**
      * A shot striking a hull: a white flash, orange sparks and a puff of dark smoke (strong or weak as `sparks`; on a
      * boss's `sealed` one, no flash and no smoke, only a few dull sparks skidding wide).

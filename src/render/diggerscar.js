@@ -8,10 +8,10 @@ import { onGround } from './sites.js';
 /** How many are kept at once. */
 export const SCARS = 24;
 const REACH = 3.4, NEAR = -0.6;       // units before the digger's middle: what its blades still break, and what is too near to be before it
-const HALF = 7, CELL = 0.2, WIDE = Math.round((2 * HALF) / CELL); // units: what is looked at, as wide each way; how finely; cells across that
+const HALF = 9, CELL = 0.2, WIDE = Math.round((2 * HALF) / CELL); // units: what is looked at, as wide each way; how finely; cells across that
 const FLAT = 0.24;                    // units a piece's edges may lie off the face under them, or it is made smaller
 const DEEP = 6, LATE = 14, COOLS = 3; // s of drilling till it is as good as whole, and till nothing more comes; s its light lasts after
-const TRENCH = 34, INNER = 18, CRACKS = 8, LONG = 3, SPLITS = TRENCH + INNER + CRACKS * LONG; // dark splits: where the blades' tips go round, where their roots do, and the cracks out from there, each of so many
+const TRENCH = 34, INNER = 18, CRACKS = 11, LONG = 5, SPLITS = TRENCH + INNER + CRACKS * LONG; // dark splits: where the blades' tips go round, where their roots do, and the cracks out from there, each of so many
 const SLABS = 30, CORE = 16, RUBBLE = 30, LUMPS = SLABS + CORE + RUBBLE; // lumps: slabs heaved up along the outside, and along the inside, and small stuff all over
 const KEPT = 13;                      // numbers of each piece: place 3, turn 4, size 3, when it comes, how fast, the part it is on
 const { sin, cos, abs, min, max, PI, floor } = Math, { smoothstep } = THREE.MathUtils;
@@ -174,14 +174,14 @@ export function createScars() {
         if (cell < 0 && band.length) { cell = band[floor(r(i, far) * band.length)]; a = Math.atan2((floor(cell / WIDE) + 0.5) * CELL - HALF, ((cell % WIDE) + 0.5) * CELL - HALF); }
         if (cell >= 0) more(cell, sin(a), -cos(a));
       };
-      for (let i = 0; i < TRENCH; i++) { const a = ((i + 0.5 * r(i, 1)) * 2 * PI) / TRENCH; lays(i, a, 3.95 + 0.5 * (r(i, 2) - 0.5), 3, (cell, tu, tw) => { dark(i, piece(s, i, met, cell, tu, tw, 1 + 0.5 * r(i, 3), 1, 0.75 + 0.7 * r(i, 4), 0, 0.03 + 0.03 * r(i, 5), 0.1 + 1.1 * r(i, 6), 0.8)); s.spots.push(cell); }); }
-      for (let i = 0; i < INNER; i++) { const j = TRENCH + i, a = ((i + 0.6 * r(j, 1)) * 2 * PI) / INNER; lays(j, a, 2.75 + 0.3 * r(j, 2), 3, (cell, tu, tw) => dark(j, piece(s, j, met, cell, tu, tw, 0.9 + 0.5 * r(j, 3), 1, 0.35 + 0.35 * r(j, 4), 0, 0.03 + 0.03 * r(j, 5), 0.6 + 2.4 * r(j, 6), 1))); }
+      for (let i = 0; i < TRENCH; i++) { const a = ((i + 0.5 * r(i, 1)) * 2 * PI) / TRENCH; lays(i, a, 3.95 + 0.5 * (r(i, 2) - 0.5), 3, (cell, tu, tw) => { dark(i, piece(s, i, met, cell, tu, tw, 1.7 + 0.5 * r(i, 3), 1, 0.9 + 0.7 * r(i, 4), 0, 0.03 + 0.03 * r(i, 5), 0.1 + 1.1 * r(i, 6), 0.8)); s.spots.push(cell); }); }
+      for (let i = 0; i < INNER; i++) { const j = TRENCH + i, a = ((i + 0.6 * r(j, 1)) * 2 * PI) / INNER; lays(j, a, 2.75 + 0.3 * r(j, 2), 3, (cell, tu, tw) => dark(j, piece(s, j, met, cell, tu, tw, 1.6 + 0.5 * r(j, 3), 1, 0.4 + 0.35 * r(j, 4), 0, 0.03 + 0.03 * r(j, 5), 0.6 + 2.4 * r(j, 6), 1))); }
       for (let i = 0; i < CRACKS; i++) {
         let a = ((i + 0.8 * r(i, 7)) * 2 * PI) / CRACKS, far = 4.7;
         for (let l = 0; l < LONG; l++) {
-          const j = TRENCH + INNER + i * LONG + l, step = 0.62 + 0.3 * r(j, 8), bend = 0.9 * (r(j, 9) - 0.5), cell = faceBy(far * cos(a), far * sin(a), 1);
+          const j = TRENCH + INNER + i * LONG + l, step = 0.7 + 0.45 * r(j, 8), bend = 1.1 * (r(j, 9) - 0.5), cell = faceBy(far * cos(a), far * sin(a), 1);
           if (cell < 0) break;
-          dark(j, piece(s, j, met, cell, cos(a + bend), sin(a + bend), step * 1.35, 1, 0.3 - 0.07 * l, 0, 0.03, 1.8 + 4 * r(i, 10) + 0.8 * l, 0.5));
+          dark(j, piece(s, j, met, cell, cos(a + bend), sin(a + bend), step * 1.9, 1, 0.85 - 0.13 * l, 0, 0.04, 0.6 + 2.6 * r(i, 10) + 0.55 * l, 0.5));
           far += step * 0.85; a += (bend * step) / far;
         }
       }
@@ -197,7 +197,10 @@ export function createScars() {
         const stood = gun.userData.standing(part);
         if (stood) s.parts.push({ part, gun, was: stood.clone(), back: stood.clone().premultiply(gun.matrixWorld).invert(), by: new THREE.Matrix4() });
       }
-      if (s.spots.length) { const { color } = met[which[s.spots[0]]]; s.color.copy(color); }
+      const shares = new Map(); // (its colour: that of most of what the blades are in, not of a leaf that hangs there)
+      for (const cell of s.spots) { const { color } = met[which[cell]], key = color.getHex(), n = (shares.get(key)?.n ?? 0) + 1; shares.set(key, { n, color }); }
+      let most = 0;
+      for (const { n, color } of shares.values()) if (n > most) { most = n; s.color.copy(color); }
       s.spots = s.spots.map((cell) => { const w = (floor(cell / WIDE) + 0.5) * CELL - HALF, u = ((cell % WIDE) + 0.5) * CELL - HALF, long = Math.hypot(u, w); return new THREE.Vector4(u, w, off[cell], long); });
       list[slot] = s;
       splits.count = max(splits.count, (slot + 1) * SPLITS); lumps.count = max(lumps.count, (slot + 1) * LUMPS);
@@ -225,7 +228,7 @@ export function createScars() {
           _own.compose(_p.fromArray(kept, o), _q.fromArray(kept, o + 3), _s.set(kept[o + 7] * k * more, dark ? 1 : kept[o + 8] * k * more, kept[o + 9] * wide));
           for (const p of s.parts) if (p.part === kept[o + 12]) _own.premultiply(p.by);
           mesh.setMatrixAt(at, _own);
-          if (dark) heat.array[at] = glow * (0.25 + 0.75 * rand(i, s.salt)) * (i < TRENCH + INNER ? 1 : 0.4);
+          if (dark) heat.array[at] = glow * (0.25 + 0.75 * rand(i, s.salt));
         }
         for (const { part, ranges } of sends) { if (!part.updateRanges.includes(ranges[slot])) part.updateRanges.push(ranges[slot]); part.needsUpdate = true; }
       }

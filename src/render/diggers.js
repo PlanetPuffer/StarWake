@@ -15,10 +15,12 @@ const GROWS = 0.45, FALLS = 30, GLOWS = 2.6; // s a heap takes to rise; units a 
 const LUMP = 16;                             // numbers kept of each lump: see lumps()
 const IN_POD = 0.8, BITES = 0.14, STEPS = 48; // of its size, folded in its pod; units its rim presses into the ground; how finely that rim is measured
 const TUBE = 1.9, OUT = DIGGER.radius - TUBE, CHISEL = 1.2; // units: half as thick as the ring is, the middle of that from its own, and how far its chisels stand out of its side
-const CHIPS = 72, CHIPPED = 0.045, SPARKED = 0.012, SPRAY = 6; // chips of what it drills that lie at once, one off every so many s; a spark every so many s, and no more than so many a frame
+const CHIPS = 160, CHIPPED = 0.035, PUFFED = 0.09;  // chips of what it drills that lie at once; s from one to the next, and from one puff of its dust to the next
+const SPARKS = 96, SPARKED = 0.007, SPRAY = 6;      // sparks in the air at once; s from one to the next, and no more than so many a frame
+const PRESSES = 1, IN = 6, ROCKS = 0.05;            // units it works itself deeper into what it drills, over so many s; radians it rocks as its blades catch
 const LIES = 40, GONE = 5;                   // s its blades lie where they fell, then sink away over
 const LEANS = 0.42;                          // radians at most, into a turn
-const EARTH = new THREE.Color(0x876b4b), DUST = new THREE.Color(0x8d7d66), GLOW = new THREE.Color(0.42, 1.1, 0.12), ENDS = 2; // (and how many lines at once are lit from below at their ends: two are out at most)
+const SPARK = new THREE.Color(2.4, 1.05, 0.2), TIP = 1.09, EARTH = new THREE.Color(0x876b4b), DUST = new THREE.Color(0x8d7d66), GLOW = new THREE.Color(0.42, 1.1, 0.12), ENDS = 2; // (TIP: how far round its ring from where a blade starts its chisel stands, in blades; ENDS: how many lines at once are lit from below at their ends, two are out at most)
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, abs, min, max, PI } = Math, TURN = (2 * PI) / BLADES;
 const rand = (i, n) => { const x = sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -108,16 +110,17 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
   const ends = Array.from({ length: ENDS }, () => new THREE.Vector4()), sods = new THREE.InstancedMesh(sodShape(), earthMaterial(ends, true), HEAPS * SODS), clods = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), earthMaterial(ends, false), HEAPS * CLODS);
   const cracks = new THREE.InstancedMesh(crackShape(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), LIT);
   const chips = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), onGround(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true })), CHIPS), scars = createScars();
-  const none = new THREE.Matrix4().makeScale(0, 0, 0), own = new THREE.Matrix4(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(), tint = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
-  for (const [mesh, name] of [[sods, 'sods'], [clods, 'clods'], [cracks, 'cracks'], [chips, 'chips']]) { mesh.name = `bloom digger ${name}`; mesh.frustumCulled = false; for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, none); mesh.count = 1; }
+  const sparks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.5, 0), onGround(new THREE.MeshBasicMaterial({ color: SPARK })), SPARKS);
+  const none = new THREE.Matrix4().makeScale(0, 0, 0), own = new THREE.Matrix4(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(), turnTo = new THREE.Quaternion(), tint = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
+  for (const [mesh, name] of [[sods, 'sods'], [clods, 'clods'], [cracks, 'cracks'], [chips, 'chips'], [sparks, 'sparks']]) { mesh.name = `bloom digger ${name}`; mesh.frustumCulled = false; for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, none); mesh.count = 1; }
   cracks.setColorAt(0, tint.setRGB(0, 0, 0));
   cracks.instanceColor.setUsage(THREE.DynamicDrawUsage);
   for (let i = 0; i < CHIPS; i++) chips.setColorAt(i, tint.setRGB(0, 0, 0));
-  group.add(hubs.mesh, blades.mesh, sods, clods, cracks, chips, scars.splits, scars.lumps);
+  group.add(hubs.mesh, blades.mesh, sods, clods, cracks, chips, sparks, scars.splits, scars.lumps);
   const seen = new Map(), turf = lumps(sods, HEAPS * SODS, none), bare = lumps(clods, HEAPS * CLODS, none); // by its ship's id: what the eye has seen of it
   const glows = Array.from({ length: LIT }, () => ({ x: 0, y: 0, z: 0, yaw: 0, size: 0, at: -1e9 })); // the last heaps broken, light in their cracks
-  const flying = Array.from({ length: CHIPS }, () => ({ at: new THREE.Vector3(), vx: 0, vy: 0, vz: 0, born: -1, floor: 0, size: 0, still: true }));
-  let broke = 0, chipped = 0, sparked = 0, lines = 0, dark = true, seenFrom = null;
+  const flying = Array.from({ length: CHIPS }, () => ({ at: new THREE.Vector3(), vx: 0, vy: 0, vz: 0, born: -1, floor: 0, size: 0, still: true })), shed = Array.from({ length: SPARKS }, () => ({ at: new THREE.Vector3(), vx: 0, vy: 0, vz: 0, dies: -1, long: 1 }));
+  let broke = 0, chipped = 0, sparked = 0, puffed = 0, lines = 0, dark = true, shone = 0, seenFrom = null;
 
   /**
    * Ground broken at (x, z) at `at`, `size` big, along `yaw`: a low bank of earth, sunk, its sods turned up and out to both sides of the crack in it, or `round` the hole it is on the rim of all outward; `low`, with no crack; and clods that flew.
@@ -171,28 +174,50 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
     if (on.stand) { for (const mesh of baseAt?.()?.children ?? []) if (mesh.isMesh && drawnAs(on, mesh)) found.push(mesh); } else meshOf(on).traverse((mesh) => { if (mesh.isMesh && mesh.geometry.attributes.normal && (mesh.geometry.attributes.ink || mesh.userData.paintOf)) found.push(mesh); });
     return found;
   }
-  /** What it drills, worked: a scar that deepens and glows while it cuts, sparks off its blades the way they turn, and chips of the thing's own colour that fly, fall and lie. */
-  function drills(b, st, dt) {
+  /** What it drills, worked: a scar that deepens and glows while it cuts; sparks in a fan off each blade's chisel along the face; and what it breaks out, that pours down at the foot of it in dust, falls and lies, some thrown back. */
+  function drills(b, st, dt, turned) {
     const { x, y, z } = b.ship.flight.position, ax = -sin(b.yaw), az = -cos(b.yaw);
     if (b.face < 0.95 || dt <= 0) return;
     if (st.scar?.on !== b.on || st.scar.gone) st.scar = scars.starts(b.on, drawingOf(b.on), x, y, z, ax, az, seenFrom);
     const { scar } = st, { spots } = scar;
     scars.works(scar, dt);
-    st.spark = min((st.spark ?? 0) + dt, SPRAY * SPARKED);
-    for (; spots.length && st.spark > SPARKED; st.spark -= SPARKED) {
-      // Off the face where a blade bites, along the way that goes (up at (1, 0) of the ring as it is looked at), and back off the face.
-      const n = sparked++, { x: su, y: sw, z: far, w: long } = spots[Math.floor(rand(n, 11) * spots.length)], go = (7 + 11 * rand(n, 12)) / long, back = 2 + 5 * rand(n, 13), side = sw * go, off = far - 0.15;
-      effects.drillSpark(v.set(x - az * su + ax * off, y + sw, z + ax * su + az * off), -az * side - ax * back, 2 * rand(n, 14) - su * go, ax * side - az * back);
+    if (!spots.length || b.ship.stun > 0) return;
+    // `u` across, the way (-az, ax), and `w` up: of the ring as it is looked at.
+    for (st.spark = min((st.spark ?? 0) + dt, SPRAY * SPARKED); st.spark > SPARKED; st.spark -= SPARKED) {
+      const n = sparked++, a = turned + (Math.floor(rand(n, 11) * BLADES) + TIP) * TURN + 0.25 * (rand(n, 12) - 0.5), s = sin(a), c = cos(a);
+      let spot = null;
+      for (let i = 0; i < spots.length && !spot; i++) if (spots[i].x * s + spots[i].y * c > 0.97 * spots[i].w) spot = spots[i];
+      if (!spot) continue; // (nothing before that blade)
+      const g = shed[n % SPARKS], go = 9 + 11 * rand(n, 13), out = 1 + 5 * rand(n, 14), back = 0.5 + 4 * rand(n, 15) ** 2, side = c * go + s * out, off = spot.z - 0.15;
+      g.at.set(x - az * 4.6 * s + ax * off, y + 4.6 * c, z + ax * 4.6 * s + az * off);
+      g.vx = -az * side - ax * back; g.vy = c * out - s * go; g.vz = ax * side - az * back;
+      g.long = 0.25 + 0.3 * rand(n, 16); g.dies = sim.time + g.long;
     }
     for (st.chip = (st.chip ?? 0) + dt; st.chip > CHIPPED; st.chip -= CHIPPED) {
-      const n = chipped++, c = flying[n % CHIPS], a = 6.3 * rand(n, 1), r = OUT + 1.2 * rand(n, 2), side = cos(a) * r, sx = -az, sz = ax, go = 5 + 6 * rand(n, 3); // (off the rim, the way that is going)
-      c.at.set(x + ax * 1.6 + sx * side, y + sin(a) * r, z + az * 1.6 + sz * side);
-      c.vx = -ax * go + sx * sin(a) * 5; c.vz = -az * go + sz * sin(a) * 5; c.vy = 3 + 5 * rand(n, 4); c.born = sim.time; c.size = 0.16 + 0.34 * rand(n, 5) ** 2; c.still = false;
-      chips.setColorAt(n % CHIPS, tint.copy(scar.color).multiplyScalar(0.75 + 0.5 * rand(n, 6)));
-      const long = (c.vy + Math.sqrt(c.vy ** 2 + 2 * FALLS * max(0.1, c.at.y - y + DIGGER.radius))) / FALLS;
-      c.floor = high(c.at.x + c.vx * long, c.at.z + c.vz * long) + 0.4 * c.size;
-      if (n % 5 === 0) effects.dustUp(c.at, -ax, -az, 4, 1.1, DUST);
+      const n = chipped++, c = flying[n % CHIPS], thrown = n % 4 === 0, { x: su, y: sw, z: far, w: long } = spots[Math.floor(rand(n, 1) * spots.length)], k = 1 + 0.3 * rand(n, 2), go = (thrown ? 7 : 3) * rand(n, 3), side = (sw / long) * go, back = thrown ? 4 + 6 * rand(n, 7) : 0.6 + 2.6 * rand(n, 7);
+      c.at.set(x - az * su * k + ax * (far - 0.4), y + sw * k, z + ax * su * k + az * (far - 0.4));
+      c.vx = -az * side - ax * back; c.vz = ax * side - az * back; c.vy = (thrown ? 3 : 0) + 2 * rand(n, 4) - (su / long) * go; c.born = sim.time; c.size = 0.18 + 0.42 * rand(n, 5) ** 2; c.still = false;
+      chips.setColorAt(n % CHIPS, tint.copy(scar.color).multiplyScalar(0.6 + 0.5 * rand(n, 6)));
+      const long2 = (c.vy + Math.sqrt(max(0, c.vy ** 2 + 2 * FALLS * (c.at.y - y + DIGGER.radius)))) / FALLS;
+      c.floor = high(c.at.x + c.vx * long2, c.at.z + c.vz * long2) + 0.25 * c.size;
     }
+    for (st.puff = (st.puff ?? 0) + dt; st.puff > PUFFED; st.puff -= PUFFED) {
+      const n = puffed++, su = 8 * (rand(n, 8) - 0.5), px = x - az * su + ax * (1 - 1.5 * rand(n, 9)), pz = z + ax * su + az * (1 - 1.5 * rand(n, 9)), go = 1 + 2 * rand(n, 10);
+      effects.pressedOut(v.set(px, high(px, pz) + 0.3 + 0.9 * rand(n, 17), pz), -az * su * 0.5 - ax * go, ax * su * 0.5 - az * go, 0.62, tint.copy(scar.color).multiplyScalar(0.62));
+    }
+  }
+  /** The sparks in the air: each a streak along its own way, that thins as it dies. */
+  function drawSparks() {
+    let lit = 0;
+    for (const g of shed) {
+      const left = g.dies - sim.time, t = g.long - left;
+      if (left <= 0 || t < 0) continue;
+      const vy = g.vy - FALLS * t, fast = Math.hypot(g.vx, vy, g.vz), k = min(1, (2.5 * left) / g.long);
+      sparks.setMatrixAt(lit++, m.compose(v.set(g.at.x + g.vx * t, g.at.y + (g.vy - 0.5 * FALLS * t) * t, g.at.z + g.vz * t), q.setFromUnitVectors(UP, up.set(g.vx, vy, g.vz).divideScalar(fast)), s3.set(0.13 * k, min(1.1, 0.06 * fast) * (0.4 + 0.6 * k), 0.13 * k)));
+    }
+    if (lit === 0 && shone === 0) return;
+    if (lit === 0) sparks.setMatrixAt(0, none);
+    shone = lit; sparks.count = max(1, lit); sparks.instanceMatrix.needsUpdate = true;
   }
   function drawChips(dt) {
     let moved = false;
@@ -204,6 +229,7 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
       chips.setMatrixAt(i, m.compose(v.set(c.at.x + c.vx * t, max(y, c.floor), c.at.z + c.vz * t), q.setFromEuler(e.set(11 * t + i, i, 8 * t)), s3.set(c.size, 0.6 * c.size, 0.8 * c.size)));
     });
     if (moved) { chips.count = min(CHIPS, max(1, chipped)); chips.instanceMatrix.needsUpdate = chips.instanceColor.needsUpdate = true; }
+    drawSparks();
     scars.draw(dt);
   }
   /** Broken: its light gone out, its five blades come apart, fall and lie where they fell. */
@@ -264,16 +290,22 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
       own.compose(v, q.setFromEuler(e.set(0, b.yaw, over)).multiply(q2.setFromAxisAngle(UP, (PI / 2) * (1 - b.face))), s3.setScalar(phase === 'climbs' ? lerp(IN_POD, 1, smoothstep(t, 0, 0.5)) : 1));
       const works = phase === 'cuts' || phase === 'rises' || phase === 'drills';
       const bright = 1.05 + 0.1 * sin(time * 2 + n) + 0.45 * st.hurt + (works ? 0.5 + 0.15 * sin(time * 17) : 0.3 * b.tip);
+      if (phase === 'drills' && st.scar?.on === b.on) { // (in its groove: ever deeper, and rocking as its blades catch)
+        const k = b.face * smoothstep(st.scar.worked, 0, 1), deep = b.face * PRESSES * (1 - (1 - min(1, st.scar.worked / IN)) ** 2) + 0.07 * k * sin(23 * t);
+        q.premultiply(q2.setFromAxisAngle(up.set(cos(5.1 * t), sin(5.1 * t), 0), ROCKS * k).premultiply(turnTo.setFromAxisAngle(UP, b.yaw)).multiply(turnTo.invert()));
+        v.x -= sin(b.yaw) * deep; v.z -= cos(b.yaw) * deep;
+        own.compose(v, q, s3);
+      }
       put(turned, held, bright);
       st.whole = b.sink > 3 ? null : st.kept.copy(own); st.turned = turned; st.at.copy(v.setFromMatrixPosition(own));
-      if (phase === 'drills') drills(b, st, dt);
+      if (phase === 'drills') drills(b, st, dt, turned);
       const shade = flies ? 0.35 : 0.85 * (1 - smoothstep(b.sink, 0, 4)), flat = min(1, s + b.face);
       if (shade > 0) under?.put(x, z, b.yaw, lerp(3.4, 6.4, flat), 6, 0.9 * bright * shade, shade, 0, n);
     },
     end(dt) { hubs.end(); blades.end(); drawGround(); drawChips(dt); },
     dispose() {
       for (const { mesh } of [hubs, blades]) { mesh.geometry.dispose(); mesh.dispose(); }
-      for (const mesh of [sods, clods, cracks, chips]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }
+      for (const mesh of [sods, clods, cracks, chips, sparks]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }
       scars.dispose();
       shell.dispose();
     },

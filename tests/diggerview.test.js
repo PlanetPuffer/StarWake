@@ -8,6 +8,7 @@ import { armyShapes, createBloomArmyView } from '../src/render/bloomarmy.js';
 import { DIGGER } from '../src/sim/digger.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
+import { drawnFor } from './diggerkit.js';
 
 const made = Object.fromEntries(Object.entries(DRAWN).map(([name, draw]) => { const k = createKit(); draw(k); const g = k.finish(); g.computeBoundingBox(); return [name, g]; }));
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -22,14 +23,15 @@ test('as big as the sim has it, and under 1,950 triangles whole', () => {
   assert.ok(whole <= 1950, `${whole}`);
 });
 
+const HOME = baseWith({}, { free: false }), { object: drawn } = drawnFor(HOME); // (the base they come to, and as it is drawn: what they drill is looked up on that)
 /** A fight with diggers in it, seen frame by frame: `each(b, view's root, what was)` for the first of them till `until`. */
 function watched(until, each, setup = () => {}) {
   for (const _ of armyShapes()); // eslint-disable-line no-unused-vars
-  const sim = baseSim({ by: 'bloom', size: 'assault', sector: 8, seed: 1, base: baseWith({}, { free: false }) }), fight = sim.baseFight, root = new Group(), said = [];
+  const sim = baseSim({ by: 'bloom', size: 'assault', sector: 8, seed: 1, base: HOME }), fight = sim.baseFight, root = new Group(), said = [];
   sim.invincible = true;
   const effects = new Proxy({}, { get: (_, name) => (...args) => said.push([name, ...args]) }), meshes = new Map();
   const meshOf = (ship) => { let m = meshes.get(ship.id); if (!m) meshes.set(ship.id, (m = new Mesh(made.hub, new MeshBasicMaterial()))); m.position.copy(ship.flight.position); m.quaternion.copy(ship.flight.quaternion); return m; };
-  const view = createBloomArmyView(sim, root, effects, meshOf), eye = new Vector3(0, 60, 200);
+  const view = createBloomArmyView(sim, root, effects, meshOf, undefined, () => drawn), eye = new Vector3(0, 60, 200);
   let b = null;
   for (let i = 0; i < 150 / DT; i++) {
     sim.player.flight.position.set(0, 900, 0); sim.player.flight.velocity.set(0, 0, 0);
