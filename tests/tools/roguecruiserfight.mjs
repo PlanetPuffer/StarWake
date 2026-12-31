@@ -96,17 +96,18 @@ function watch() {
     over = was ? 0 : over + DT;
     if (hurt <= 1e-6 || (sim.hurtYou.by !== c.id && !c.parts.some((p) => p.id === sim.hurtYou.by))) return;
     s.harm += hurt;
-    if (!now?.yours || over > LANDS || c.arms.under) return void ((s.kinds['(spit under)'] ??= { n: 0, hit: 0, harm: 0 }).harm += hurt);
+    if (!now?.yours || over > LANDS) return void ((s.kinds['(other)'] ??= { n: 0, hit: 0, harm: 0 }).harm += hurt);
     const k = now.in.kinds[now.key];
     if (now.harm === 0) k.hit++;
     now.harm += hurt; k.harm += hurt;
-    now.in.most = Math.max(now.in.most, now.harm / (d.hullMax + d.shieldMax));
+    k.most = Math.max(k.most ?? 0, now.harm / (d.hullMax + d.shieldMax));
+    now.in.most = Math.max(now.in.most, k.most);
   }, done() { if (now?.yours && now.harm > 0) now.in.hit++; now = null; } };
 }
 const add = (into, from) => { for (const [k, v] of Object.entries(from)) if (k === 'most') into.most = Math.max(into.most ?? 0, v); else if (typeof v === 'number') into[k] = (into[k] ?? 0) + v; else add(into[k] ??= {}, v); return into; };
 const pc = (a, b) => (b ? Math.round((100 * a) / b) : 0), mid = (xs) => (xs.length ? [...xs].sort((a, b) => a - b)[xs.length >> 1] : NaN);
 const said = (s) => (s.time ? `${(s.harm * 60 / s.time).toFixed(0)} a min, ${(s.n * 60 / s.time).toFixed(1)} att/min, ${(s.gaps ? s.gap / s.gaps : 0).toFixed(1)} s between, ${pc(s.hit, s.yours)}% land of ${s.yours}, most ${pc(s.most, 1)}%` : '-');
-const kinds = (s) => Object.entries(s.kinds ?? {}).sort((a, b) => b[1].harm - a[1].harm).map(([k, v]) => `${k} ${v.n}x ${pc(v.hit, v.n)}% ${v.n ? (v.harm / v.n).toFixed(0) : ''}${v.n ? '' : `Σ${v.harm.toFixed(0)}`}`).join('; ');
+const kinds = (s) => Object.entries(s.kinds ?? {}).sort((a, b) => b[1].harm - a[1].harm).map(([k, v]) => `${k} ${v.n ? `${v.n}x ${pc(v.hit, v.n)}% ${(v.harm / v.n).toFixed(0)} most ${pc(v.most ?? 0, 1)}%` : `Σ${v.harm.toFixed(0)}`}`).join('; ');
 
 const shipAt = (number, level, seed) => squadronSim({ side: 'compact', number, wing: 0, level, seed }).ship;
 const loaded = (level) => { const item = (id) => ({ id, level }); return mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }); };

@@ -401,7 +401,6 @@ test('a warning that comes to nothing says it stops, once, and no other does: it
         if (came) open.delete(came);
         if (e.what !== 'stops') continue;
         assert.ok(open.has(e.attack), `${e.attack} stops with no warning`);
-        assert.equal(e.under, open.get(e.attack).under);
         assert.ok(e.id === x.c.id && e.pos);
         open.delete(e.attack);
         stops.push(e);
@@ -509,11 +508,10 @@ test('the thorns: nine out of one gun in one flat row across you, spread, then c
   assert.ok(on.hits >= 2 && up.hits <= on.hits / 3, `${on.hits} straight on, ${up.hits} pulling up`);
 });
 
-test('the spit goes for whoever is nearest, whatever it hunts, and in its first two stages runs only under a rest', () => {
+test('the spit goes for whoever is nearest, whatever it hunts', () => {
   let blobs = 0;
   fight({ seed: 12, wing: 3, s: 90, each({ sim, c }) {
-    const under = c.arms.under, a = under ?? c.arms.now.find((n) => n.name === 'spit');
-    if (under) assert.equal(c.arms.now.length, 0, 'under no warning');
+    const a = c.arms.now.find((n) => n.name === 'spit');
     if (!a?.who?.alive || a.look < SPIT.look - DT * 1.5) return;
     blobs++;
     const far = (f) => f.position.distanceTo(c.flight.position), aim = a.who.flight;
@@ -608,14 +606,14 @@ test('sitting far out does not pay: it comes to you there, and one who holds sti
   fight({ seed: 15, wing: 3, s: 120, extra: { throttle: 0 }, each({ sim, evs }) {
     sim.player.flight.position.copy(spot);
     sim.player.flight.velocity.set(0, 0, 0);
-    for (const e of evs) if (e.what === 'warns' && !e.under && e.mate === undefined) at++;
+    for (const e of evs) if (e.what === 'warns' && e.mate === undefined) at++;
   } });
   assert.ok(at > 2, `${at} at you, far from the rest`);
 });
 
 test('about a quarter of its attacks are at your squadmates', () => {
   let mates = 0, all = 0;
-  for (const seed of [1, 2, 3]) for (const w of fight({ seed, wing: 3, s: 90 }).warns) if (!w.under) { all++; if (w.mate !== undefined) mates++; }
+  for (const seed of [1, 2, 3]) for (const w of fight({ seed, wing: 3, s: 90 }).warns) { all++; if (w.mate !== undefined) mates++; }
   assert.ok(mates / all > 0.1 && mates / all < 0.55, `${mates} of ${all}`);
 });
 

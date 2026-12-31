@@ -247,7 +247,7 @@ function* corners(mesh) {
 
 /** The attacks `these` ([name, seconds it waits first]) begun on `mark`, if none is on and there is time for them: whether they are. */
 function starts({ arms, fly }, mark, these) {
-  Object.assign(arms, { rest: 9, under: null });
+  Object.assign(arms, { rest: 9 });
   if (arms.now.length || fly.state !== 'glide' || fly.act < 1 || fly.stay - fly.since <= 5) return false;
   Object.assign(arms, { yours: true, now: these.map(([name, wait]) => ({ name, wait, mark, begun: false, struck: false, lines: [], gun: -1, t: 0 })) });
   return true;

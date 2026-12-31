@@ -523,7 +523,6 @@ export function createRogueGuns(world) {
 
   /** Whether gun `i` of `c` has a line up, a missile lit, or a row, its spit or its rockets under way. */
   function busy(c, i) {
-    if (c.arms.under?.gun === i) return true;
     for (let k = 0; k < c.arms.now.length; k++) if (c.arms.now[k].gun === i) return true;
     for (let k = 0; k < c.lamps.length; k++) if (c.lamps[k].gun === i && c.lamps[k].shot) return true;
     for (let k = 0; k < c.arms.lines.length; k++) if (c.arms.lines[k].ship.of === GUNS[i].name) return true;
@@ -573,11 +572,11 @@ export function createRogueGuns(world) {
     for (let i = 0; i < o.parts.length; i++) if (!rows[o.parts[i]].at(c, mark, _taken, o.parts.length === 1, o.lies === o.parts[i])) return false;
     return true;
   }
-  /** Puts into `_may` what may be begun at `mark` now of those together, or alone; with a charge in it or with none; only those it was `given`, or all; and alone, what is `loose` too, or not. */
-  function adds(c, mark, together, charges, given = false, loose = false) {
+  /** Puts into `_may` what may be begun at `mark` now of those together, or alone; with a charge in it or with none; only those it was `given`, or all. */
+  function adds(c, mark, together, charges, given = false) {
     for (let i = 0; i < all.length; i++) {
       const o = all[i];
-      if (o.parts.length > 1 === together && o.charges === charges && (!given || o.given) && (together || loose || !rows[o.key].loose) && begins(c, o, mark)) _may.push(o);
+      if (o.parts.length > 1 === together && o.charges === charges && (!given || o.given) && begins(c, o, mark)) _may.push(o);
     }
   }
   /**
@@ -591,7 +590,7 @@ export function createRogueGuns(world) {
     if (owed(c)) { if (due) adds(c, mark, true, true); if (!_may.length && !only) adds(c, mark, false, true); }
     if (!_may.length && due) adds(c, mark, true, false, twos(c, true) > 1);
     if (!_may.length && only) adds(c, mark, true, true);
-    if (!_may.length && !only) adds(c, mark, false, false, false, pairs === 1);
+    if (!_may.length && !only) adds(c, mark, false, false);
     if (!_may.length && !some && pairs === 1) adds(c, mark, false, true);
     return _may;
   }
@@ -615,10 +614,10 @@ export function createRogueGuns(world) {
   }
   /** `a` is over, or called off: warned of and nothing fired, it says that it stops. */
   function ends(c, a) {
-    if (a.begun && !a.struck) emit({ type: 'sheath', what: 'stops', attack: a.name, id: c.id, gun: a.gun, ...(a === c.arms.under && { under: true }), pos: c.flight.position.clone(), ...whose(a) });
+    if (a.begun && !a.struck) emit({ type: 'sheath', what: 'stops', attack: a.name, id: c.id, gun: a.gun, pos: c.flight.position.clone(), ...whose(a) });
   }
-  /** Attack `a` of `c`'s a step on (`under`: under a rest, at whoever is nearest): false once it is over, or cannot be begun. */
-  function goesOn(c, a, dt, under = false) {
+  /** Attack `a` of `c`'s a step on: false once it is over, or cannot be begun. */
+  function goesOn(c, a, dt) {
     const row = rows[a.name], able = row.when(c);
     if (!a.begun) {
       if (!able || !row.can(c) || (!row.loose && !a.mark.alive)) return false;
@@ -628,8 +627,8 @@ export function createRogueGuns(world) {
       a.begun = true;
       row.begin(c, a);
       if (a.gun >= 0) c.arms.guns[a.gun].on = true;
-      const mate = under ? null : mateOf(c, 'great');
-      emit({ type: 'sheath', what: 'warns', attack: a.name, id: c.id, ...(mate && { mate: mate.id }), ...(under && { under }), pos: c.flight.position.clone(), time: row.tell + (a.lies ? THREAD.hold - BOLT.hold : 0) });
+      const mate = mateOf(c, 'great');
+      emit({ type: 'sheath', what: 'warns', attack: a.name, id: c.id, ...(mate && { mate: mate.id }), pos: c.flight.position.clone(), time: row.tell + (a.lies ? THREAD.hold - BOLT.hold : 0) });
     }
     return (a.shots || (row.can(c) && (able || a.lines.length > 0))) && row.step(c, a, dt); // (rockets once out need neither their gun nor the glide)
   }
@@ -638,15 +637,13 @@ export function createRogueGuns(world) {
     const { arms } = c, { pairs, rest } = STAGES[stageOf(c)];
     arms.rest = restAfter(c, 'great', pairs === 1 && !joins(c) ? FLOOR : rng.range(...rest), sim.time, arms.yours ? FLOOR : 0);
     spend(c, 'great');
-    const under = SPIT.light + SPIT.time;
-    if (pairs !== 1 && rows.spit.can(c) && arms.rest > under && c.fly.stay - c.fly.since > under) arms.under = attack('spit', null, 0); // (over before the next warning)
   }
 
   return {
     /** The guns of `c`, which has just come to sector `sector`: which of its weapons it has there. */
     fit(c, sector) {
       const gun = () => ({ on: false, lit: 0, to: new Vector3(), own: new Vector3() }); // `to`: what it is laid on; `own`: that on its own ship, as it last was clear
-      c.arms = { sector, rest: FIRST, last: null, count: 0, alone: 0, runs: 0, was: 'run', yours: false, now: ORDER, under: null, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, fan: { at: LANES.map(() => new Vector3()), laid: LANES.map(() => false) }, outs: [0, 1].map(() => ({ at: new Vector3(), free: false })), parts: false, pose: { act: 0, parted: 0, gone: [] } };
+      c.arms = { sector, rest: FIRST, last: null, count: 0, alone: 0, runs: 0, was: 'run', yours: false, now: ORDER, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, fan: { at: LANES.map(() => new Vector3()), laid: LANES.map(() => false) }, outs: [0, 1].map(() => ({ at: new Vector3(), free: false })), parts: false, pose: { act: 0, parted: 0, gone: [] } };
       c.lamps = LAMPS.map((i) => ({ gun: i, part: c.parts.find((p) => p.of === GUNS[i].name), lit: 0, shot: null, serial: 0 }));
       c.burns = 0; // s till a lamp may take a missile
     },
@@ -662,7 +659,6 @@ export function createRogueGuns(world) {
       if (fly.state === 'run' && arms.was !== 'run') arms.runs = fly.charging ? 0 : arms.runs + 1;
       arms.was = fly.state;
       stepLamps(c, dt, able);
-      if (arms.under && !goesOn(c, arms.under, dt, true)) { ends(c, arms.under); arms.under = null; }
       if (arms.now.length) {
         for (let i = 0; i < arms.now.length;) { if (goesOn(c, arms.now[i], dt)) i++; else ends(c, arms.now.splice(i, 1)[0]); }
         arms.parts = parts(arms.now);
@@ -682,9 +678,8 @@ export function createRogueGuns(world) {
     /** It is broken, or gone: nothing of it fires on. */
     drop(c) {
       for (const a of c.arms.now) ends(c, a);
-      if (c.arms.under) ends(c, c.arms.under);
       for (const l of c.lamps) l.shot = null;
-      c.arms.now = ORDER; c.arms.under = null; c.arms.parts = false;
+      c.arms.now = ORDER; c.arms.parts = false;
       for (let i = 0; i < GUNS.length; i++) still(c.arms, i);
     },
     stepShocks,
