@@ -2615,8 +2615,8 @@ window.starwake = {
     frame(0, 1);
     return true;
   },
-  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
-  attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
+  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`; `skyguards`: with those among the Bloom's (Tab+F9). */
+  attackBase(how, by, size, posts, kind = 'ground', skyguards = false) { debugBaseFight(how, by, size, posts, kind, skyguards); return Boolean(sim.baseFight); },
   /** Debug (`showBase('garage3')` and the like show a Garage: render/base/showing.js): its vehicles drive out to their posts against the side `side` (gen/baseplan.js LANDINGS); and home, `hulls` by their place in the line the share of its hull each has left (none: whole). Both give the seconds it takes. */
   garageOut: (side = 'west') => base.rollOut(side),
   garageHome: (hulls = []) => base.rollHome(base.state.vehicles?.map((v, i) => (hulls[i] === undefined ? v : { ...v, hull: hulls[i] }))),

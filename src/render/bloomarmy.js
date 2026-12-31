@@ -15,7 +15,7 @@ import { LET_GO, POD_BIG, POD_LIES } from '../sim/spacepods.js';
 import { POD_REACH } from '../gen/shipplan.js';
 import { MOST as BULWARKS, createBulwarkView } from './bulwarks.js';
 import { MOST as DIGGERS, createDiggerView } from './diggers.js';
-import { MOST as GUARDS, createSkyguardView } from './skyguards.js';
+import { LAYS, MOST as GUARDS, createSkyguardView } from './skyguards.js';
 import { SKYGUARD, SKYGUARD_FAR } from '../gen/shipkit/skyguard.js';
 import { shellShares } from './groundlook.js';
 import { shipMaterial } from './kitship.js';
@@ -165,7 +165,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
   const earth = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), onGround(new THREE.MeshStandardMaterial({ color: EARTH, roughness: 1, flatShading: true })), PODS * CLODS);
   for (const mesh of [fires, rings, earth]) { mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, FLAT); }
   group.add(...herds.map((h) => h.mesh), fires, rings, earth);
-  const under = space ? null : createUnderlight(MOST + 5 * BULWARKS + DIGGERS + 2 * GUARDS, BLOOM_PAINT[ARMY_SHELL.inner], high);
+  const under = space ? null : createUnderlight(MOST + 5 * BULWARKS + DIGGERS + LAYS * GUARDS, BLOOM_PAINT[ARMY_SHELL.inner], high);
   if (under) group.add(under.mesh);
   const tools = { herd: herdOf, coat, strips: (count, white) => strips(plane(-1, 1, { way: 4, lit: 1 }, count), count, white), lies, under, effects, meshOf, high, baseAt }, comes = (kind) => fight.brings?.some(({ role }) => role === kind);
   const shields = comes('bulwark') ? createBulwarkView(sim, group, tools) : null, diggers = comes('digger') ? createDiggerView(sim, group, tools) : null, guards = comes('skyguard') ? createSkyguardView(sim, group, tools) : null;

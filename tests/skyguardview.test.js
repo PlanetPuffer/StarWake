@@ -80,10 +80,15 @@ test('it rolls as far as it goes, and planted its shells bite, stand still, and 
 test('lost, rolling or planted, every part comes down to the ground and lies there', () => {
   for (const phase of ['goes', 'stands']) {
     const s = seen(SLOPE);
-    s.phase(phase); s.go(0.5); s.ship.alive = false;
+    s.phase(phase); s.ship.guard.aim.yaw = 0.6; s.go(0.5); s.ship.alive = false;
     for (let i = 0; i < 120; i++) { s.go(1 / 60); for (const n of PARTS) assert.ok(s.low(n) > -BITES - 0.12, `${phase}: ${n} is ${s.low(n)} at ${i}`); }
     for (const n of PARTS) if (n !== 'cradle') assert.ok(s.low(n) < 0.25, `${phase}: ${n} hangs ${s.low(n)}`); // (its ring lies over the drum)
     const lies = PARTS.map((n) => s.where(n).clone()); s.go(1);
     PARTS.forEach((n, i) => assert.deepEqual(s.where(n).elements, lies[i].elements, n));
+    const v = new Vector3(), shells = [0, 1, 2].map((i) => s.where(`rind ${i}`).clone().invert());
+    for (const n of ['half 1', 'half -1']) { // each against a shell, never through it (a shell is part of a cylinder about its own x)
+      const at = NEAR[n].attributes.position;
+      for (let i = 0; i < at.count; i++) shells.forEach((shell, k) => { v.fromBufferAttribute(at, i).applyMatrix4(s.where(n)).applyMatrix4(shell); assert.ok(Math.abs(v.x) > GUARD_WIDE || Math.hypot(v.y, v.z) > GUARD_DRUM, `${phase}: ${n} through rind ${k}, ${v.toArray()}`); });
+    }
   }
 });

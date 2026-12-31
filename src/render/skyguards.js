@@ -17,15 +17,21 @@ export const BITES = 0.5;
 /** Units from the eye past which it is drawn in fewer faces; one drawn so stays so till it is this share nearer. */
 export const FAR = 230, KEEPS = 0.87;
 const NAMES = Object.keys(SKYGUARD), [DRUM, RIND, CRADLE, HALF, GUN] = ['drum', 'rind 0', 'cradle', 'half 1', 'gun'].map((n) => NAMES.indexOf(n)), SIDES = [1, -1];
-const MIDS = [131, 260, 364].map((a) => (a * Math.PI) / 180), LEANS = [0.7, 0.44, 0.44], OUT = [2.9, 4.5, 4.5]; // round the drum, the middle of each of its shells; open, how high that middle is about the shell's own axis; how far out from the drum's that is
+const MIDS = [131, 260, 364].map((a) => (a * Math.PI) / 180), LEANS = [1, 0.6, 0.6], OUT = [4.1, 4.5, 4.5]; // round the drum, the middle of each of its shells; open, how high that middle is about the shell's own axis; how far out from the drum's that is: low and wide enough for its gun's breech to come about over them
 const APART = Math.PI / 3;                 // the two smaller, opposite the great one, each turned so far aside
+const TREADS = 14, TREAD = 3.6;           // of the ground it has pressed, how many lengths are seen behind it, and units from one to the next
+/** Shadows one lays on the ground at most (underlight.js). */
+export const LAYS = 2 + TREADS;
 const HEAPS = 3 * MOST * 2, SODS = 7, CLODS = 6, GRIT = new THREE.Color(0xa29d88), HEART = new THREE.Color(0.75, 2.1, 0.3);
 const DROPS = [0.25, 0, 0.08, 0.16, 0.12, 0.1, 0.28, 0, 0.14], FALLS = [0.35, 0.5, 0.45, 0.5, 0.6, 0.75, 0.8, 0.1, 0.62]; // s after it is lost that each of its bodies (NAMES) goes, and s it falls
-const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, min, max, PI, exp, hypot, atan2, sqrt } = Math;
+const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, min, max, abs, PI, exp, hypot, atan2, sqrt } = Math;
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const rand = (i, n) => { const x = sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
 /** A blow and how it dies away, `t` s after it. */
 const kick = (t) => (t <= 0 ? 0 : t < 0.05 ? t / 0.05 : exp((0.05 - t) / 0.2));
+
+/** How far down on its core it is, 0 to 1, its shells `open`: it drops, and strikes the ground as the last of them does. */
+const sinks = (open) => { const k = clamp((open - 0.4) / 0.6, 0, 1); return k * k; };
 
 /** The points of a body furthest out each way: what may touch the ground of it, [x, y, z, x, ...]. */
 function corners(geometry) {
@@ -59,19 +65,29 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
     for (let j = 0; j < c.length; j += 3) { v.set(c[j], c[j + 1], c[j + 2]).applyQuaternion(r).add(p); low = min(low, v.y - high(v.x, v.z)); }
     return low;
   }
+  /** Whether body `i` at `p`, turned `r`, goes through one of the shells that lie at rest: each lies as a vault, part of a cylinder about its own axis. */
+  function through(st, i, p, r) {
+    const points = near[i].mesh.geometry.attributes.position;
+    for (let s = RIND; s < RIND + 3; s++) {
+      q2.copy(st.lain[s]).invert();
+      for (let j = 0; j < points.count; j++) if (abs(v.fromBufferAttribute(points, j).applyQuaternion(r).add(p).sub(st.rest[s]).applyQuaternion(q2).x) < GUARD_WIDE + 0.1 && hypot(v.y, v.z) < GUARD_DRUM + 0.1) return true;
+    }
+    return false;
+  }
   /** The ground's own lean at (x, z), into `into`. */
   function lay(x, z, into, wide = 3) {
     axis.set(high(x - wide, z) - high(x + wide, z), 2 * wide, high(x, z - wide) - high(x, z + wide)).normalize();
     return into.setFromUnitVectors(Y, axis);
   }
   const first = (ship, yaw) => ({
-    x: ship.flight.position.x, z: ship.flight.position.z, yaw, rolled: 0, slid: 0, lean: 0, leaning: 0, limp: 0, died: null, hull: ship.dmg.hull, hurt: 0, whole: true, open: 0, side: 1, bit: 0, settled: false, salt: ship.id % 97,
+    x: ship.flight.position.x, z: ship.flight.position.z, yaw, rolled: 0, slid: 0, lean: 0, leaning: 0, limp: 0, died: null, hull: ship.dmg.hull, hurt: 0, whole: true, open: 0, side: 1, bit: 0, settled: false, salt: ship.id % 97, struck: -1e9,
+    trod: new Float64Array(3 * TREADS), treads: 0, since: TREAD,
     at: NAMES.map(() => new THREE.Vector3()), turn: NAMES.map(() => new THREE.Quaternion()), rest: NAMES.map(() => new THREE.Vector3()), lain: NAMES.map(() => new THREE.Quaternion()), size: NAMES.map(() => 1),
   });
 
-  /** Where its shells stand open in the ground, and lie once they have come off a drum that rolls: rind `i`, its great one to `side` (1 ahead). */
-  function opened(st, i, flat, yaw, off) {
-    const s = i === 0 ? st.side : -st.side, w = i === 0 ? 0 : i === 1 ? -APART : APART, o = RIND + i, p = st.rest[o], r = st.lain[o], mid = flat ? PI / 2 : s > 0 ? LEANS[i] : PI - LEANS[i], far = OUT[i] + off;
+  /** Where its shells stand open in the ground, and lie once it is lost: rind `i`, its great one to `side` (1 ahead), the smaller ones turned `apart` from the other way. */
+  function opened(st, i, flat, yaw, off, apart = APART) {
+    const s = i === 0 ? st.side : -st.side, w = i === 0 ? 0 : i === 1 ? -apart : apart, o = RIND + i, p = st.rest[o], r = st.lain[o], mid = flat ? PI / 2 : s > 0 ? LEANS[i] : PI - LEANS[i], far = OUT[i] + off;
     lay(st.x, st.z, r).multiply(q.setFromAxisAngle(Y, yaw + w));
     p.set(0, 0, -s * far).applyQuaternion(r); p.x += st.x; p.z += st.z; p.y = high(p.x, p.z) + GUARD_CORE;
     if (flat) lay(p.x, p.z, r).multiply(q.setFromAxisAngle(Y, yaw + w));
@@ -94,13 +110,14 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
 
   /** Alive: how it goes and stands, into `st.at` and `st.turn`. */
   function lives(st, ship, yaw, dt, now) {
-    const { guard } = ship, { phase, t, aim } = guard, was = st.open, at = meshOf(ship)?.position ?? ship.flight.position;
+    const guard = ship.guard, phase = guard.phase, t = guard.t, aim = guard.aim, was = st.open, at = meshOf(ship)?.position ?? ship.flight.position;
     st.open = phase === 'plants' ? clamp(t / PLANTS, 0, 1) : phase === 'stands' ? 1 : phase === 'lifts' ? 1 - clamp(t / LIFTS, 0, 1) : 0;
     const goes = st.open === 0 && was === 0;
     if (goes) { // what it turns is the ground it covers; what of its way is aside is a turn's, not a roll's
       const dx = at.x - st.x, dz = at.z - st.z, on = -(dx * sin(yaw) + dz * cos(yaw)), rise = high(at.x, at.z) - high(st.x, st.z);
       st.rolled += Math.sign(on) * hypot(on, on ? rise : 0) / GUARD_DRUM;
-      st.x = at.x; st.z = at.z; st.yaw = yaw;
+      st.x = at.x; st.z = at.z; st.yaw = yaw; st.since += hypot(dx, dz);
+      if (st.since >= TREAD) { const i = 3 * (st.treads++ % TREADS); st.trod[i] = at.x; st.trod[i + 1] = at.z; st.trod[i + 2] = yaw; st.since = 0; }
       if (dt > 0) st.slid += (on / dt - st.slid) * min(1, 6 * dt);
     } else if (dt > 0) st.slid *= exp(-6 * dt);
     if (st.open > 0 && (was === 0 || !st.settled)) {
@@ -112,21 +129,21 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
     // It leans into its speed on a spring, so it rocks once as it stops.
     for (let left = min(dt, 0.1); left > 1e-6; left -= 1 / 120) { const h = min(left, 1 / 120); st.leaning += (60 * (clamp(0.014 * st.slid, -0.13, 0.13) - st.lean) - 7 * st.leaning) * h; st.lean += st.leaning * h; }
     st.limp += ((guard.stunned ? 1 : 0) - st.limp) * min(1, 4 * dt);
-    const since = now - (guard.fired ?? -1e9), back = kick(since), rocks = 0.06 * kick(since - 0.07), shoves = 0.07 * kick(since - 0.15), drops = smoothstep(st.open, 0.35, 1), a = GUARD_WIDE * 0.75;
+    const since = now - (guard.fired ?? -1e9), back = kick(since), rocks = 0.06 * kick(since - 0.07), shoves = 0.07 * kick(since - 0.15), jolts = 0.22 * kick(now - st.struck), drops = sinks(st.open), a = GUARD_WIDE * 0.75;
     // The drum, on the slope it is on; its core on the ground once its shells are out of its way.
-    const { x, z } = st, sy = sin(st.yaw), cy = cos(st.yaw), aside = atan2(high(x + a * cy, z - a * sy) - high(x - a * cy, z + a * sy), 2 * a), steep = (high(x - 2 * sy, z - 2 * cy) - high(x + 2 * sy, z + 2 * cy)) / 4;
+    const x = st.x, z = st.z, sy = sin(st.yaw), cy = cos(st.yaw), aside = atan2(high(x + a * cy, z - a * sy) - high(x - a * cy, z + a * sy), 2 * a), steep = (high(x - 2 * sy, z - 2 * cy) - high(x + 2 * sy, z + 2 * cy)) / 4;
     const tall = lerp(GUARD_DRUM, GUARD_CORE, drops) * sqrt(1 + steep * steep) / cos(aside), drum = st.at[DRUM].set(x, high(x, z) + tall, z);
     q2.setFromAxisAngle(Y, st.yaw).multiply(q.setFromAxisAngle(Z, aside));
     st.turn[DRUM].copy(q2).multiply(q.setFromAxisAngle(X, -st.rolled + shoves * cos(aim.yaw - st.yaw)));
     for (let i = 0; i < 3; i++) {
-      const o = RIND + i, p = st.at[o], r = st.turn[o], k = clamp(st.open * 1.16 - 0.08 * i, 0, 1), s = smoothstep(k, 0, 0.9), before = clamp(was * 1.16 - 0.08 * i, 0, 1);
+      const o = RIND + i, p = st.at[o], r = st.turn[o], k = clamp(st.open * 1.16 - 0.08 * i, 0, 1), s = k * k * (1.6 - 0.6 * k), before = clamp(was * 1.16 - 0.08 * i, 0, 1);
       if (k === 0) { p.copy(drum); r.copy(st.turn[DRUM]); continue; }
       p.lerpVectors(drum, st.rest[o], s); r.copy(q2).multiply(q.setFromAxisAngle(X, -st.rolled)).slerp(st.lain[o], s);
       if (k < 1) { p.y += 1.3 * sin(PI * k); p.y += max(0, -clears(o, p, r) - BITES * s); }
-      else if (before < 1) breaks(st, i, now);
+      else if (before < 1) { breaks(st, i, now); st.struck = now; }
     }
     // The cradle over it, upright, on its light; the gun in that.
-    const c = st.at[CRADLE], up = GUARD_AXLE - GUARD_DRUM - 0.5 * drops, lx = -st.lean * sy + rocks * sin(aim.yaw), lz = -st.lean * cy + rocks * cos(aim.yaw), tip = hypot(lx, lz);
+    const c = st.at[CRADLE], up = GUARD_AXLE - GUARD_DRUM - 0.5 * drops - jolts, lx = -st.lean * sy + rocks * sin(aim.yaw), lz = -st.lean * cy + rocks * cos(aim.yaw), tip = hypot(lx, lz);
     slope.identity(); if (tip > 1e-5) slope.setFromAxisAngle(axis.set(lz / tip, 0, -lx / tip), tip);
     c.set(0, up, 0).applyQuaternion(slope).add(drum);
     const turn = st.turn[CRADLE].copy(slope).multiply(q.setFromAxisAngle(Y, aim.yaw));
@@ -140,10 +157,10 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
   /** Lost: where each of its bodies will lie, from where they are. */
   function falls(st, yaw) {
     const { x, z } = st, ground = high(x, z), sx = -sin(yaw), sz = -cos(yaw);
-    st.rest[DRUM].set(x, ground + GUARD_CORE + (st.at[DRUM].y - ground - lerp(GUARD_DRUM, GUARD_CORE, smoothstep(st.open, 0.35, 1))), z); st.lain[DRUM].copy(st.turn[DRUM]);
-    if (st.open === 0) st.side = 1;
-    const off = 2 + 3.2 * Math.abs(sin(yaw - st.yaw)); // (clear of the drum, however that lies to them)
-    for (let i = 0; i < 3; i++) opened(st, i, true, st.open > 0 ? st.yaw : yaw, st.open > 0 ? 1.2 : off);
+    st.rest[DRUM].set(x, ground + GUARD_CORE + (st.at[DRUM].y - ground - lerp(GUARD_DRUM, GUARD_CORE, sinks(st.open))), z); st.lain[DRUM].copy(st.turn[DRUM]);
+    const rolled = st.open === 0, off = 2 + 3.2 * abs(sin(yaw - st.yaw)); // (clear of the drum, however that lies to them)
+    if (rolled) st.side = -1; // its great shell behind it and one to either side, none where its gun comes down
+    for (let i = 0; i < 3; i++) if (rolled) opened(st, i, true, yaw, off, 1.45); else opened(st, i, true, st.yaw, 1.2);
     // The gun goes down by its mouth, over the drum, and takes the ring it turned on over with it.
     const drum = st.rest[DRUM], long = GUARD_MOUTH - 0.9; let tip = 0.37;
     for (let i = 0; i < 8; i++) { const on = 5.3 * sin(tip) + long * cos(tip), mouth = high(x + sx * on, z + sz * on) + 2.35 * cos(tip); tip = clamp(tip + (drum.y + 5.3 * cos(tip) - long * sin(tip) - mouth) / 16, -0.2, 0.8); }
@@ -151,14 +168,19 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
     st.rest[CRADLE].set(0, GUARD_CORE + GUARD_BORNE, 0).applyQuaternion(r).add(drum);
     st.lain[GUN].copy(r); st.rest[GUN].set(0, GUARD_CORE + GUARD_BORNE - 0.3, 0).applyQuaternion(r).add(drum);
     st.rest[GUN].y += max(0, -clears(GUN, st.rest[GUN], r) - 0.1);
-    for (let i = 0; i < 2; i++) { // each half ring over outward, onto its boss
-      const k = SIDES[i], o = HALF + i, p = st.rest[o].set(x + k * 10.4 * cos(yaw), 0, z - k * 10.4 * sin(yaw)), l = lay(p.x, p.z, st.lain[o], 5).multiply(q.setFromAxisAngle(Y, yaw)).multiply(q.setFromAxisAngle(Z, (-k * PI) / 2));
-      p.y = high(p.x, p.z) + 6; p.y -= clears(o, p, l) + 0.15;
+    for (let i = 0; i < 2; i++) { // each half ring over outward, onto its boss, or against a shell that lies there: leant no more, and no farther out, than takes it over that
+      const k = SIDES[i], o = HALF + i, p = st.rest[o], l = st.lain[o];
+      for (let n = 0; n < 64; n++) {
+        const out = 10.4 + Math.floor(n / 8);
+        lay(p.set(x + k * out * cos(yaw), 0, z - k * out * sin(yaw)).x, p.z, l, 5).multiply(q.setFromAxisAngle(Y, yaw)).multiply(q.setFromAxisAngle(Z, -k * (PI / 2 + 0.08 * (n % 8))));
+        p.y = high(p.x, p.z) + 6; p.y -= clears(o, p, l) + 0.15;
+        if (!through(st, o, p, l)) break;
+      }
     }
   }
 
   function draw(b, dt, time, eye) {
-    const { ship } = b, { guard } = ship, yaw = b.yaw ?? 0, now = sim.time;
+    const ship = b.ship, guard = ship.guard, yaw = b.yaw ?? 0, now = sim.time;
     let st = seen.get(ship.id);
     if (!st) seen.set(ship.id, (st = first(ship, yaw)));
     if (ship.alive || st.died === null) lives(st, ship, yaw, ship.alive ? dt : 0, now);
@@ -191,6 +213,10 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
     const shades = (1 - smoothstep(off, 420, 640)) * (1 - smoothstep(t, rests, rests + LOST.sinks));
     if (!under || shades <= 0) return;
     under.put(st.x, st.z, st.yaw, 6.2, 4.6, 0.3 * bright * (1 - dead), 0.85 * shades, 0, st.salt);
+    for (let n = min(st.treads, TREADS), k = 1; k <= n; k++) { // the ground its drum has pressed, which stays where it was
+      const i = 3 * ((st.treads - k) % TREADS);
+      under.put(st.trod[i], st.trod[i + 1], st.trod[i + 2], 5.6, 4.4, 0, 0.42 * shades * (1 - k / (n + 1)), 0, st.salt);
+    }
     const g = st.died === null ? st.at[GUN] : st.rest[GUN], turned = guard.aim.yaw;
     under.put(g.x - 4 * sin(turned), g.z - 4 * cos(turned), turned, 4, 10, 0, 0.45 * shades, 0, st.salt);
   }
