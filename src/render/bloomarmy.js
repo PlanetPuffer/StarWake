@@ -12,9 +12,10 @@ import { POD_FALL, POD_UNDER } from '../sim/basepods.js';
 import { POD_TIME } from '../sim/podtime.js';
 import { LET_GO, POD_BIG, POD_LIES } from '../sim/spacepods.js';
 import { POD_REACH } from '../gen/shipplan.js';
-import { createBulwarkView } from './bulwarks.js';
+import { MOST as BULWARKS, createBulwarkView } from './bulwarks.js';
 import { shellShares } from './groundlook.js';
 import { shipMaterial } from './kitship.js';
+import { createUnderlight } from './underlight.js';
 import { shellMaterial, shellPaints } from './shellcoat.js';
 import { onGround } from './sites.js';
 import { throughAir } from './base/farair.js';
@@ -63,7 +64,7 @@ void main() {
 void main() {
   float side = abs(vAt.x), back = max(0.0, vAt.y), front = max(0.0, -vAt.y), core = exp(-side * side * 14.0), glow = exp(-side * side * 4.0) * (1.0 - side);
   float a = (core * 0.9 + glow * 0.55) * pow(max(0.0, 1.0 - back), 1.7) * (1.0 - front * front) * vLit;
-  gl_FragColor = vec4(mix(uColor, vec3(1.0), uWhite * core * (1.0 - back)) * a * 1.3, min(1.0, a));
+  gl_FragColor = vec4(mix(uColor, vec3(1.0), uWhite * core * (1.0 - back)) * a * 1.3, min(1.0, 1.6 * a)); // (it hides more than it lights, or it is lost on a cloud)
 }`,
 };
 /** The ring where one is coming down: it closes on the spot. */
@@ -118,9 +119,11 @@ function herdOf(name, material, count) {
     },
   };
 }
-/** What a pod's shell and a soldier's are made of, `size` its drawing's. */
-function coat(size) {
-  const paints = shellPaints(new THREE.Color(BLOOM_PAINT[ARMY_SHELL.inner])), { u } = shipMaterial(paints, { moves: createMoves([]) }).userData;
+/** What a pod's shell and a soldier's are made of, `size` its drawing's; `worn`: what its bone's paints are dulled by. */
+function coat(size, worn = null) {
+  const paints = shellPaints(new THREE.Color(BLOOM_PAINT[ARMY_SHELL.inner]));
+  if (worn) for (const slot of ['body', 'patch', 'metal']) paints[slot].multiply(worn);
+  const { u } = shipMaterial(paints, { moves: createMoves([]) }).userData;
   u.uShare.value = shellShares(paints);
   return shellMaterial(u, { inner: BLOOM_PAINT[ARMY_SHELL.inner], size, herd: true });
 }
@@ -158,7 +161,9 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
   const earth = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), onGround(new THREE.MeshStandardMaterial({ color: EARTH, roughness: 1, flatShading: true })), PODS * CLODS);
   for (const mesh of [fires, rings, earth]) { mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, FLAT); }
   group.add(...herds.map((h) => h.mesh), fires, rings, earth);
-  const shields = fight.brings?.some(({ role }) => role === 'bulwark') ? createBulwarkView(sim, group, { herd: herdOf, coat, strips: (count, white) => strips(plane(-1, 1, { way: 4, lit: 1 }, count), count, white), lies, effects, meshOf, high }) : null;
+  const under = space ? null : createUnderlight(MOST + 5 * BULWARKS, BLOOM_PAINT[ARMY_SHELL.inner], high);
+  if (under) group.add(under.mesh);
+  const shields = fight.brings?.some(({ role }) => role === 'bulwark') ? createBulwarkView(sim, group, { herd: herdOf, coat, strips: (count, white) => strips(plane(-1, 1, { way: 4, lit: 1 }, count), count, white), lies, under, effects, meshOf, high }) : null;
   const air = space ? null : crescentAir(shell, true); // (its pods come to the army out of the air their ship is seen through)
   if (space) for (const mesh of [top.mesh, low.mesh, far.mesh, rings, earth]) mesh.visible = false;
 
@@ -322,13 +327,17 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
     e.set(0.07 * sin(time * 1.3 + n * 1.7) * level + 0.1 * (1 - level) * side, st.way + 0.25 * sin(time * 0.35 + n), 0.07 * cos(time * 1.15 + n) * level);
     m.compose(v.set(st.at.x, lowAt, st.at.z), q.setFromEuler(e), ONE);
     if (st.whole) { top.put(own, run, dead, bright); low.put(m, 0, dead, bright); } else far.put(own, run, dead, bright);
+    const lit = 1 - smoothstep(Math.sqrt(st.sort), 0.7 * SEEN.near, SEEN.near); // (nothing under those far off)
+    if (lit > 0 && dead < 1) under?.put(st.at.x, st.at.z, st.way, 4.6, 4.6, 1.3 * bright * lit * (1 - dead), 0.75 * lit * (1 - dead), 0.8 * lit * (1 - dead), n);
   }
 
   return {
+    trodden: shields?.trodden ?? [],
     /** Everything where the fight has it, `dt` s on, seen from `eye`. */
     sync(dt, time, eye) {
       air?.hour(LAMPS.value);
       for (const h of herds) h.begin();
+      under?.begin();
       shields?.begin();
       for (const mesh of [fires, rings]) for (let i = 0; i < PODS; i++) mesh.setMatrixAt(i, FLAT);
       for (const k of fight.landings) drawPod(k, k.n % PODS, dt, time);
@@ -338,12 +347,14 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
       near.forEach((st, i) => { st.whole = i < SEEN.whole && st.sort < SEEN.near * SEEN.near; stand(st, time); });
       for (const h of herds) h.end();
       shields?.end();
+      under?.end();
       for (const mesh of [fires, rings]) { mesh.instanceMatrix.needsUpdate = true; for (const a of ['way', 'lit', 'near']) if (mesh.geometry.attributes[a]) mesh.geometry.attributes[a].needsUpdate = true; }
     },
     dispose() {
       for (const { mesh } of herds) { mesh.geometry.dispose(); mesh.dispose(); }
       for (const mesh of [fires, rings, earth]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }
       shields?.dispose();
+      under?.dispose();
       soldier.dispose();
       shell.dispose();
       group.removeFromParent();
