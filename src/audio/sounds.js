@@ -21,7 +21,6 @@ import { COMMUNION_SOUNDS } from './communion.js';
 import { CRESCENT_SOUNDS } from './crescent.js';
 import { DEVILFISH_SOUNDS } from './devilfish.js';
 import { DIGGER_SOUNDS } from './digger.js';
-import { SKYGUARD_SOUNDS } from './skyguard.js';
 import { DIVER_SOUNDS } from './diver.js';
 import { DOCK_SOUNDS } from './dock.js';
 import { FIGHT_SOUNDS } from './fight.js';
@@ -32,6 +31,7 @@ import { playHail } from './hail.js';
 import { ORGAN_SOUNDS } from './organ.js';
 import { SATELLITE_SOUNDS } from './satellitesounds.js';
 import { SILENT_SOUNDS } from './silent.js';
+import { SKYGUARD_SOUNDS } from './skyguard.js';
 import { STORM_SOUNDS } from './storm.js';
 import { SWARM_SOUNDS } from './swarm.js';
 import { TAKEOFF_SOUNDS } from './takeoff.js';
@@ -312,7 +312,6 @@ export const SOUNDS = Object.freeze({
   ...CRESCENT_SOUNDS,
   ...DEVILFISH_SOUNDS,
   ...DIGGER_SOUNDS,
-  ...SKYGUARD_SOUNDS,
   ...DIVER_SOUNDS,
   ...DOCK_SOUNDS,
   ...FIGHT_SOUNDS,
@@ -323,6 +322,7 @@ export const SOUNDS = Object.freeze({
   ...POWER_SOUNDS,
   ...SATELLITE_SOUNDS,
   ...SILENT_SOUNDS,
+  ...SKYGUARD_SOUNDS,
   ...STORM_SOUNDS,
   ...SWARM_SOUNDS,
   ...TAKEOFF_SOUNDS,
