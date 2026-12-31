@@ -13,6 +13,7 @@ const ACID = new THREE.Color(0.5, 1.15, 0.12);
 const THIN = Object.freeze({ wide: 0.22, on: 700, near: 60, past: 400 }); // the lines: half their width, how far on past where they meet, and where they fade by your eye
 // How far open it is, and how far off its nose they are to meet, as the peaks' lines come in, and as they are whole: any further and its guns or its point stand across them
 const CLEARS = Object.freeze({ open: [0.3, 0.45], off: [HOLDS, 1.5 * HOLDS] });
+const FAINT = 0.03;                                    // a peak's line under so much of full is not drawn: it would show only where it cuts across the prow
 const SIZE = Object.freeze({ wide: PEAKS[0].r * UNIT, meet: 9, seen: 0.1, down: 0.45 }); // (down their length, from your seat, the two are one white column with its ship behind it)
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Color();
 
@@ -44,7 +45,7 @@ export function createRogueCharge(root) {
         if (shot?.phase === 'burn') {
           burns = true;
           if (n < kept.length) { kept[n].from.copy(_a); kept[n++].to.copy(_b); }
-        } else if (shut && (shot || c.fly.state === 'shuts')) lines.add(_a, _b, _c.copy(ACID).multiplyScalar(shut * state.peaks[i]), THIN.wide, THIN.near, 1, 0, SLIM);
+        } else if (shut * state.peaks[i] >= FAINT && (shot || c.fly.state === 'shuts')) lines.add(_a, _b, _c.copy(ACID).multiplyScalar(shut * state.peaks[i]), THIN.wide, THIN.near, 1, 0, SLIM);
       }
       if (!burns) lines.add(_b, _a.copy(_b).addScaledVector(c.fly.line, THIN.on), _c.copy(ACID).multiplyScalar(0.7 * share), THIN.wide, THIN.past, 1, 0, SLIM);
     },

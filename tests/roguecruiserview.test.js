@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { DYING } from '../src/gen/cruiserplan.js';
 import { GUNS, NOSE_BORE, PEAKS, PROW, UNIT, aimOf, boreOf, drawnIn, muzzleAt, noseAt, peakAt, prongEnd, PRONGS } from '../src/gen/roguecruiserplan.js';
 import { boltShape, createEffects } from '../src/render/effects.js';
-import { warned } from '../src/render/roguecharge.js';
+import { createRogueCharge, warned } from '../src/render/roguecharge.js';
+import { FLIGHT } from '../src/sim/roguecruiserflight.js';
 import { JET } from '../src/render/roguerockets.js';
 import { LIGHT } from '../src/sim/roguecruiserguns.js';
 import { madeBy } from './madekit.js';
@@ -404,6 +405,19 @@ test('its two great rockets are as thick as their barrels and no thicker, nose o
   assert.ok(counts.smoke > 0 && JET.wide <= 1 && JET.heart < JET.wide);
   frame();
   assert.equal(mesh().visible, flying().length > 0);
+});
+
+test('a peak\'s thin warning line is drawn at 3% of full or not at all: fainter, it only showed as it cut across the prow', () => {
+  const charge = createRogueCharge(new THREE.Group()), object = new THREE.Object3D(), state = { act: 0, peaks: [0, 0] }, drawn = [];
+  const fly = { charging: true, state: 'shuts', since: 0, from: new THREE.Vector3(), pos: new THREE.Vector3(), line: new THREE.Vector3(0, 0, -1) };
+  const c = { alive: true, fly, gone: new Set(), flight: { position: new THREE.Vector3() }, arms: { lines: [] } };
+  const lines = { add: (from, to, color, wide, near) => { if (near === 60) drawn.push(color.g / 1.15); } }; // (the peaks' own: the one on ahead fades past your eye)
+  for (let since = 0; since <= FLIGHT.shuts + FLIGHT.beat; since += 0.02) for (let act = 0.3; act <= 0.46; act += 0.01) for (const off of [0, 0.19, 0.2]) {
+    fly.since = since; state.act = act; object.rotation.y = off;
+    charge.add({ c, ship: { object, state } }, lines);
+  }
+  assert.ok(drawn.length > 100 && Math.max(...drawn) > 0.9, `${drawn.length} drawn, at most ${Math.max(...drawn)}`);
+  assert.ok(Math.min(...drawn) >= 0.03 - 1e-9, `${Math.min(...drawn)}`);
 });
 
 test('its charge: its peaks light one after another before its beams do, which run from both as drawn to the one point ahead, no wider at heart than their mouths, and are gone with the sim\'s; a peak shot off is dark', () => {
