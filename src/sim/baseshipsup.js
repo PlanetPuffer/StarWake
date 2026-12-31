@@ -121,7 +121,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   function berths(o) {
     const { w, berth: b } = o, { flight: f } = w;
     if (o.at === 'leaves') return;
-    if (b.ship !== w) return unberth(o); // the satellite is broken
+    if (b.ship !== w) return unberth(o); // the satellite is broken, or seared
     if (o.at !== 'berths') return;
     w.dock.point.copy(sat.wayTo(b, f.position));
     if (f.position.distanceTo(b.off) > BERTH.from || !w.dock.point.equals(b.off)) return;

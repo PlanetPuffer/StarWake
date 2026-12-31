@@ -208,6 +208,7 @@ export function* buildBase(gfx, clock) {
         const m = new THREE.Mesh(yield* part.finishing(0.5, isPost(name) ? postShade(name, p.points) : shade.open), skin);
         m.castShadow = m.receiveShadow = !isPost(name); // (an outpost lies out of the shadows' picture)
         m.geometry.computeBoundingSphere();
+        m.name = name;
         made.push(m);
         yield;
       }

@@ -38,6 +38,7 @@ bone grown over a machine, whose joints, pistons and engines show at the seams.
 - `sheet-1`: the pod, and the runner, the ram and the burrower in two makes. `sheet-3`: the three that shoot from the ground, the longhorn, the lobber and the sky guard.
 - `sheet-4.jpg`: the first round of the three middle-sized flyers (`sky.js` in commit 6baf53992); now see `FLYERS.md`.
 - `army-a.js`: the shellbacks, four legs under lapped pale plates, amber light. `army-b.js`: the blackhorns, not gone on with. `pod.js`: the pod, its crater, a jaw broken off.
+- `bulwark-moves.js` (drawn in `bulwark-takes.js`): the bulwark on the move, two takes for the owner to pick from: A afloat, its slabs breathing from gate to stern; B carried on its own four walls. Both shoot four small missiles from under their lids; neither has a loose piece.
 - `beast.js` (legs, joints, pistons, bells, jaws, lames) and `shellwork.js` (plates, horns, their light) are what they are drawn with.
 
 The owner has turned down the giant ("No giant"), and growth on buildings.

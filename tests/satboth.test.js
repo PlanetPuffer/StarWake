@@ -429,6 +429,20 @@ test('a ship in a berth stays there while you are below: it is none of the two t
   assert.equal(there().w.dmg.hull, there().w.dmg.hullMax);
 });
 
+test('…and as it is seared over the ground, so do they: its berths are out', () => {
+  const o = { kind: 'both', base: withSat(4), quiet: true };
+  let sim = baseSim({ ...o, above: true });
+  fly(sim, 15);
+  const sick = sim.baseFight.ships.own.find((k) => k.at === 'up');
+  hurt(sick, 0.2);
+  fly(sim, 30, { until: () => sick.at === 'lies' });
+  sim = crossed(sim, o);
+  assert.ok(sim.baseFight.ships.own.some((k) => k.at === 'berth'));
+  sim.baseFight.sat.strike('crescent', false, true);
+  fly(sim, 0.2);
+  assert.ok(sim.baseFight.sat.whole && sim.baseFight.ships.own.every((k) => k.at !== 'berth'));
+});
+
 test('…and as it breaks over the ground, they come down as hurt as they are; one on its way to a berth as you cross gets nothing of it', () => {
   const o = { kind: 'both', base: withSat(1), quiet: true };
   let sim = baseSim({ ...o, above: true });

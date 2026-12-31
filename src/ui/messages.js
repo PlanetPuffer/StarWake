@@ -34,7 +34,7 @@ import { PLAY_TIME } from '../sim/voyage.js';
 import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { GAS, SHORE } from '../gen/terrain.js';
-import { ROMAN, thingName as nameOfThing } from './basemodel.js';
+import { ROMAN, podSidesText, thingName as nameOfThing } from './basemodel.js';
 import { PORT_PAYS } from '../sim/base.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
@@ -130,7 +130,8 @@ const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser abov
 function satelliteSays(ev) {
   const its = { key: 'cairn cruiser' };
   switch (ev.what) {
-    case 'struck': return { news: news('bad', `THE SATELLITE IS HIT · ${ev.left} MORE AND IT BREAKS`, its) };
+    case 'struck': return { news: news('bad', ev.sears ? `SATELLITE SEARED · IT IS OUT FOR A WHILE · ${ev.left} MORE AND IT BREAKS` : `THE SATELLITE IS HIT · ${ev.left} MORE AND IT BREAKS`, its) };
+    case 'wakes': return { news: news('good', 'THE SATELLITE WORKS AGAIN', { key: 'satellite' }) };
     case 'broken': return { news: news('bad', `SATELLITE BROKEN · ${ev.faster ? 'THEY FIRE FASTER ON CAIRN' : 'REPAIRS GO HOME AGAIN'}`, its) };
     case 'shield': return { news: news('good', "THE SATELLITE'S SHIELD IS BACK", { key: 'satellite' }) };
     case 'mends': return ev.first ? { news: news('good', 'A SHIP OF OURS MENDS AT THE SATELLITE', { key: 'satellite' }) } : null;
@@ -999,7 +1000,11 @@ export function messageFor(ev, sim) {
       return ev.mate !== undefined ? onMate(ev, sim, 'THE BOMBARD') : ev.first ? { news: news('bad', 'THE BOMBARD IS CHARGING · HIT ITS BREECH TO SPOIL THE SHOT') } : null;
     case 'shotSpoiled': return ev.errand ? { news: news('good', 'ITS SHOT IS SPOILED', { key: 'cairn cruiser' }) } : ev.leads && ev.first ? { news: news('good', 'ITS SHOT IS SPOILED') } : null;
     case 'lampTurns': return ev.first && ev.mate === undefined ? { news: news('bad', 'ITS FREE LAMPS ARE TURNING ON YOU') } : null;
-    case 'cruiserDown': if (RIVAL_SAT_PLANS[ev.design]) return { news: news('good', 'THEIR SATELLITE IS BREAKING UP', { key: 'their satellite', ends: true }) };
+    case 'sheath': // the rogues' cruiser
+      if (ev.what === 'comes') return { news: news('bad', 'A ROGUE CRUISER IS HERE · SHOOT OFF ITS FINS AND GUNS') };
+      return ev.what === 'leaves' ? { news: news('bad', 'THE ROGUE CRUISER IS HURT · IT IS LEAVING') } : null;
+    case 'cruiserDown': if (ev.design === 'sheath') return { news: news('good', 'THE ROGUE CRUISER IS BREAKING UP', { ends: true }) };
+      if (RIVAL_SAT_PLANS[ev.design]) return { news: news('good', 'THEIR SATELLITE IS BREAKING UP', { key: 'their satellite', ends: true }) };
       return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${TARGET_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
@@ -1055,7 +1060,8 @@ export function messageFor(ev, sim) {
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
     case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
-    case 'waveNext': return { news: news('bad', [`${NTH[ev.n - 1]} WAVE`, ev.from && ev.from.join(', ').replace(/, (?=[^,]*$)/, ' and ').toUpperCase()].filter(Boolean).join(' · ')) };
+    case 'waveNext': if (ev.pods) return { news: news('bad', `MORE PODS${ev.from ? ` · ${podSidesText(ev.from).replace('every side but the', 'all but').toUpperCase()}` : ''}`) };
+      return { news: news('bad', [`${NTH[ev.n - 1]} WAVE`, ev.from && ev.from.join(', ').replace(/, (?=[^,]*$)/, ' and ').toUpperCase()].filter(Boolean).join(' · ')) };
     case 'dropEscort': return { news: news('bad', `${[...new Set(ev.roles)].map((role) => ESCORT_SAYS[role][ev.roles.filter((r) => r === role).length > 1 ? 1 : 0]).join(' AND ')} BESIDE THE DROPSHIP`, { key: 'dropship' }) };
     case 'landingSoon': return { news: news('bad', `LANDING IN THE ${ev.from.toUpperCase()}`, { key: 'dropship' }) };
     case 'raidSoon': return { news: news('bad', `RAIDERS FOR ${RAID_FOR[ev.at]}`, { key: 'raid soon' }) };

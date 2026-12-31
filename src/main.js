@@ -81,6 +81,7 @@ import { createAudio } from './audio/audio.js';
 import { createConductor } from './audio/conductor.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
+import { createSheathEar } from './audio/sheathear.js';
 import { createGroaning, lineNear, windOn } from './audio/ambient.js';
 import { createGhostEar } from './audio/ghostear.js';
 import { createWalkerEar } from './audio/walkerear.js';
@@ -88,11 +89,14 @@ import { createDiverEar } from './audio/diverear.js';
 import { createFortEar } from './audio/fortear.js';
 import { createDevilfishEar } from './audio/devilfishear.js';
 import { createGateEar } from './audio/gateear.js';
+import { createPackEar } from './audio/packear.js';
 import { createCommunionEar } from './audio/communionear.js';
 import { createBargeEar } from './audio/bargeear.js';
 import { createOrganEar } from './audio/organear.js';
 import { createGangEar } from './audio/gangear.js';
 import { createRoadEar } from './audio/roadear.js';
+import { createTreadEar } from './audio/treadear.js';
+import { createDiggerEar } from './audio/diggerear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
 import { tellSeconds } from './audio/tells.js';
@@ -176,7 +180,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearGangs = createGangEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearBarge = createBargeEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearPacks = createPackEar(audio, heard), hearTread = createTreadEar(audio, heard), hearDigger = createDiggerEar(audio, heard), hearGangs = createGangEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearBarge = createBargeEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard), hearSheath = createSheathEar(audio, heard, (id) => sim.cruisers.find((c) => c.id === id && c.design === 'sheath'));
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -582,8 +586,8 @@ function route(ev, cleared, arrivals) {
     case 'arc': audio.arcLeap(heard(ev.from)); break;
     case 'ricochet': audio.ricochet(heard(ev.pos)); break;
     case 'hit':
-      if (ev.targetId === sim.player.id && ev.plate) audio.plateHit();
-      else if (ev.targetId === sim.player.id) audio.hitYou(ev.shield);
+      if (ev.targetId === sim.player.id && ev.plate) audio[ev.shot === 'rogueacid' ? 'dropOnPlate' : 'plateHit']();
+      else if (ev.targetId === sim.player.id) audio[ev.shot === 'rogueacid' ? 'dropOnYou' : 'hitYou'](ev.shield); // drops come too fast for each to be heard
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
@@ -711,7 +715,10 @@ function route(ev, cleared, arrivals) {
     case 'satSees': audio.armsGear(heard(ev.pos, FULL)); break; // their satellite's dish comes round to you…
     case 'satCalls': audio.siren(heard(ev.pos, FULL)); break; // …and it calls
     case 'satSilenced': case 'satPart': audio.explosion(4, heard(ev.pos, FULL)); break;
-    case 'cruiserDown': if (ev.design === 'crescent' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
+    case 'sheath': hearSheath.told(ev, sim.time); break; // the rogues' cruiser (sim/roguecruiser.js)
+    case 'lampBurn': hearSheath.burns(ev); break; // its lamp burning a missile; a navy's cruiser's is silent
+    case 'cruiserDown': if (ev.design === 'sheath') hearSheath.down(ev.id); // what it was warning of dies with it
+      if (ev.design === 'crescent' || ev.design === 'sheath' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
     case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
     case 'cruiserAbove': // their cruiser over your base (sim/cruiserabove.js): it comes, its marker, its gun, the shot that lands; the marker shot down is heard as its kill
       if (ev.what === 'comes') audio.arrival('capital', sim.baseFight.by, heard(ev.pos, FULL));
@@ -796,6 +803,10 @@ function route(ev, cleared, arrivals) {
     case 'crescentSpent': audio.crescentSpent(heard(ev.pos)); break;
     case 'broodStirs': audio.broodStirs(heard(ev.pos, TELL)); break;
     case 'broodOut': audio.broodOut(heard(ev.pos)); break;
+    case 'digger': hearDigger.told(ev); break;
+    case 'bulwarkMissile': audio.bulwarkMissile(heard(ev.pos)); break;
+    case 'bulwarkHit': audio.bulwarkHit(heard(ev.at)); break;
+    case 'bulwarkFlares': audio.bulwarkFlares(heard(ev.pos)); break;
     case 'thornsLit': audio.thornsLit(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break; // yours is heard from as far as it reaches
     case 'thornsThrown': audio.thornsThrown(heard(ev.pos)); break;
     case 'lineThrown': audio.lineThrown(heard(ev.pos)); break;
@@ -833,7 +844,8 @@ function route(ev, cleared, arrivals) {
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': if (!ev.again) audio.dropship(); break;
-    case 'pod': if (POD_HEARD[ev.what]) audio[POD_HEARD[ev.what]](...(ev.what === 'falls' ? [POD_TIME.falls] : []), heard(ev.pos)); break; // the Bloom's, on your base
+    case 'pod': if (ev.what === 'sent' && ev.seat !== undefined && sim.baseFight?.inSpace) audio.podLetsGo(heard(ev.pos));
+      if (POD_HEARD[ev.what]) audio[POD_HEARD[ev.what]](...(ev.what === 'falls' ? [POD_TIME.falls] : []), heard(ev.pos)); break; // the Bloom's, on your base
     case 'dropshipDown': case 'stalkerLand': audio.explosion(LANDS, heard(ev.pos, { level: 0.6 })); break;
     case 'landerShield': audio.shieldTears(heard(ev.pos)); break;
     case 'stalkerCrouch': audio.jetsTell(ev.seconds, heard(ev.pos, { ...TELL, of: ev.id })); break; // (shot down in it, it is heard no more: see 'explode')
@@ -1028,9 +1040,13 @@ function frame(dt, alpha, interval = null) {
   hearCommunion.listen(sim);
   hearRoad.listen(sim);
   hearGangs.listen(sim);
+  hearPacks(sim);
+  hearTread.listen(view.trodden, sim);
+  hearDigger.listen(sim);
   hearGhost.listen(sim);
   hearWalker.listen(sim);
   hearDiver.listen(sim);
+  hearSheath.listen(sim);
   hearGate.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
@@ -1808,6 +1824,18 @@ function callCruiserAhead() {
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 
+/** Debug: the rogues' cruiser comes from behind you, unless a cruiser is here: once it is made ready, a little a frame. */
+function callRogueCruiser() {
+  if (!sim.player.alive) return;
+  if (sim.terrain) return rogueCruiserComes();
+  const into = view;
+  view.whenReady('sheath', rogueCruiserComes, (more) => requestAnimationFrame(() => { if (view === into) more(); }));
+}
+function rogueCruiserComes() {
+  if (sim.callRogueCruiser(run.sector)) hud.debug("ROGUES' CRUISER INBOUND");
+  else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
+}
+
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
 let swarmsBrought = 0;
 function spawnBossAhead(role) {
@@ -2243,6 +2271,7 @@ const DEBUG_COMMANDS = {
   objective: debugObjective,
   deadShip: debugDeadShip,
   cruiser: callCruiserAhead,
+  rogueCruiser: callRogueCruiser,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),

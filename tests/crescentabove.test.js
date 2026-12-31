@@ -12,6 +12,7 @@ import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
 import { OVERHEAD } from '../src/sim/crescentabove.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { LET_GO, POD_LIES } from '../src/sim/spacepods.js';
+import { POD_WAY } from '../src/sim/podsboth.js';
 import { createRng } from '../src/core/rng.js';
 import { arrowRange } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
@@ -121,10 +122,10 @@ test('all of the first four shot at once, the next share still waits for the shi
 });
 
 test('no more soldiers at once than there is room for: a pod that would make it more waits on its seat', () => {
-  const sim = attack('siege'), ground = () => sim.baseFight.vehicles.length;
+  const sim = attack('siege'), ground = () => sim.baseFight.vehicles.reduce((n, v) => n + v.counts, 0); // (a bulwark, or a digger, as those it came for)
   let most = 0, waited = false;
   until(sim, () => sim.time > 260, 270, (s) => {
-    for (const e of [...s.enemies]) if (e.friendly) e.stun = 1e9; else if (e.role !== 'shellpod' && e.role !== 'bell') e.alive = false; // (none is shot)
+    for (const e of [...s.enemies]) if (e.friendly) e.stun = 1e9; else if (!['shellpod', 'bell', 'bulwark', 'digger'].includes(e.role)) e.alive = false; // (none is shot)
     const aboard = s.baseFight.landings.reduce((n, k) => n + (!k.ship || k.ship.alive ? k.inside : 0), 0);
     most = Math.max(most, ground() + aboard);
     waited ||= ground() + aboard === BELLS_MOST;
@@ -153,6 +154,16 @@ test('the tower down with pods still aboard, it turns away', () => {
   sim.standing[0].alive = false;
   until(sim, (f) => f.over === 'fell', 5);
   until(sim, (f) => f.overhead.leaving, 1);
+});
+
+test('on the ground alone a pod off the ship falls by the ground\'s own clock; fought above as well it takes as long as in space', () => {
+  const seated = (o) => {
+    const sim = attack('assault', o), its = (f) => f.landings.find((k) => k.seat !== undefined);
+    until(sim, its, 200);
+    return its(sim.baseFight).far;
+  };
+  assert.equal(seated(), 12);
+  assert.equal(seated({ kind: 'both' }), POD_WAY.seat);
 });
 
 test('a pod is marked from the moment it is let go of: an arrow to it from however far, and on the radar the place it comes down on', () => {

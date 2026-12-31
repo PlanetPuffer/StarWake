@@ -95,10 +95,12 @@ function laid(name, stops, blending) {
   };
   return { name, size: [2, 0.1, 2], unit: 1, ground: 0, pieces: { body: { object } }, pose() {} };
 }
+/** A flat thing laid at `[px, pz]`, `scale` wide and `up` off it, as the ground lies there. */
+export const lie = (model, [px, pz], scale, up, more = {}) => { const rise = (dx, dz) => (G(px + dx, pz + dz) - G(px - dx, pz - dz)) / (2 * scale); return { model, at: on(px, pz, up), scale, pitch: -Math.atan(rise(0, scale)), roll: Math.atan(rise(scale, 0)), ...more }; };
 /** The two of them under a thing at `[x, z]`, `r` wide, lying as the ground does. */
 export const under = ([x, z], r, light = 0.8) => {
-  const lie = (model, [px, pz], scale) => { const rise = (dx, dz) => (G(px + dx, pz + dz) - G(px - dx, pz - dz)) / (2 * scale); return { model, at: on(px, pz, r < 5 ? 0.3 : 0.7), scale, pitch: -Math.atan(rise(0, scale)), roll: Math.atan(rise(scale, 0)) }; };
-  return [...(r < 5 ? [lie('shadow', [x, z], r)] : [[0, 0], [1, 0.6], [-1, 0.6], [0.7, -0.8], [-0.7, -0.8]].map(([dx, dz]) => lie('shadow', [x + dx * r * 0.45, z + dz * r * 0.45], r * 0.55))), lie('pool', [x, z], r * light)];
+  const up = r < 5 ? 0.3 : 0.7;
+  return [...(r < 5 ? [lie('shadow', [x, z], r, up)] : [[0, 0], [1, 0.6], [-1, 0.6], [0.7, -0.8], [-0.7, -0.8]].map(([dx, dz]) => lie('shadow', [x + dx * r * 0.45, z + dz * r * 0.45], r * 0.55, up))), lie('pool', [x, z], r * light, up)];
 };
 export const LAID = [laid('shadow', [[0, '10,8,14', 0.8], [0.45, '10,8,14', 0.62], [0.8, '10,8,14', 0.16], [1, '10,8,14', 0]], THREE.NormalBlending), laid('pool', [[0, '200,255,120', 0.75], [0.25, '134,224,16', 0.42], [0.55, '110,200,10', 0.14], [1, '90,180,0', 0]], THREE.AdditiveBlending)];
 
@@ -113,4 +115,4 @@ export const UNITS = [
   make('bulwark', [16, 12, 18], hanger, hangPose, { lids: [0, 1] }, { size: 6, crease: 0.25 }, afloat(['shield 0 (3)', 'shield 1 (4)', 'shield 2 (5)', 'cup (9)', 'chip 0 (24)', 'chip 1 (25)', 'chip 2 (26)', 'chip 0 (27)', 'chip 1 (28)', 'chip 2 (29)', 'chip 0 (30)'])),
   make('digger', [13, 13, 8], ring, ringPose, { spin: [0, 1.2] }, { size: 4.5, crease: 0.3 }, afloat(['hub'])),
 ];
-export { HANG, RH };
+export { CUPS, DEEP, HANG, HIGH, RH, SHIELDS, afloat, cup, flare, hoop, hoopPose, slab, vent };

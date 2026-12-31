@@ -19,7 +19,7 @@ const EYE = new THREE.Vector3(0, 0, 400);
 /** `sim`'s cruisers drawn, their effects counted by name: `frame(seconds)` steps the sim and the picture together. */
 function shown(sim) {
   const root = new THREE.Group(), counts = {}, effects = new Proxy({}, { get: (_, name) => () => { counts[name] = (counts[name] ?? 0) + 1; return 0; } });
-  const cruisers = createCruisers(root, effects, new THREE.Vector3(0, 0, -5000)), fight = createCruiserFight(sim, root, effects, cruisers);
+  const cruisers = createCruisers(root, effects, new THREE.Vector3(0, 0, -5000)), fight = createCruiserFight(sim, root, effects, cruisers, (ship) => ship.flight);
   for (const _ of fight.build());
   sim.drainEvents();
   let time = 0;

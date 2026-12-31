@@ -25,7 +25,7 @@ function heardEvents() {
   for (const block of route.split(/\n(?= {4}(?:case '|default:))/)) {
     labels.push(...[...block.matchAll(/case '(\w+)':/g)].map(([, type]) => type));
     if (!block.replace(/case '\w+':|\/\/.*|[\s{]/g, '')) continue;
-    if (/audio[.[]|hear(?:Storm|Road|Communion|Organ|Barge|Ray|Ghost|Swarm|Walker|Diver|Gate|Fort)\./.test(block)) for (const type of labels) heard.add(type);
+    if (/audio[.[]|hear(?:Storm|Road|Communion|Organ|Barge|Ray|Ghost|Swarm|Walker|Diver|Gate|Fort|Sheath)\./.test(block)) for (const type of labels) heard.add(type);
     labels = [];
   }
   return heard;
@@ -122,4 +122,11 @@ test("a weapon levelled sounds heavier: longer, and no quieter for it on the she
     if (typeof dur === 'function') assert.ok(dur(1) >= dur(0), name);
     assert.ok(levelOf(name, 1) > 0, name);
   }
+});
+
+test('what main.js’s route calls on is there to be called: a name it has not got stops the game at that event', () => {
+  const code = route.replace(/\/\/.*|'[^'\n]*'/g, ''), used = new Set([...code.matchAll(/(?<![.\w?\]])([a-zA-Z_]\w*)\??\./g)].map(([, name]) => name));
+  const has = (name) => name in globalThis || new RegExp(`(?:\\b(?:const|let|var|function|import)\\b[^\\n]*|\\n\\s+)\\b${name}\\b\\s*(?:[,=:})(]|from)|function route\\([^)]*\\b${name}\\b`).test(main);
+  assert.ok(used.has('audio') && used.size > 5);
+  assert.deepEqual([...used].filter((name) => !has(name)), []);
 });

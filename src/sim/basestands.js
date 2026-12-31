@@ -137,22 +137,22 @@ function postStand(o, { level, broken }) {
 
 /**
  * Everything whole that stands at `base` (as the save has it, sim/base.js), the tower first and the houses last:
- * the port and the outposts too with their top level broken: `{ at (its key in the save; null for the houses), open (the solids of the section with the Garage's gate as that stands open; no other has them), kind ('tower', 'building', 'wall', 'port', 'post' or 'houses'), id, x, z, y (of an outpost alone), hull (0: nothing hurts it), solids }`,
+ * the port and the outposts too with their top level broken: `{ at (its key in the save; null for the houses), open (the solids of the section with the Garage's gate as that stands open; no other has them), kind ('tower', 'building', 'wall', 'port', 'post' or 'houses'), id, level (of a building and a section of wall too), x, z, yaw (a building's), y (of an outpost alone), hull (0: nothing hurts it), solids }`,
  * its solids about (x, y, z), y LEVEL where it has none.
  */
 export function standsOf(base) {
   const out = [{ at: 'tower', kind: 'tower', id: 'tower', x: 0, z: 0, hull: STAND_HULL.tower[base.tower.broken ? 0 : (base.tower.level ?? 1) - 1], solids: [...TERRACES.map(([r, h]) => drum(0, 0, r, FOOT, h, 0, 0)), ...SPIRE.map(([r, a, b]) => drum(0, 0, r, a, b, 0, 0))] }];
   for (const lot of LOTS) {
     const b = base.lots[lot.id];
-    if (b && !b.broken) out.push({ at: lot.id, kind: 'building', id: b.id, x: lot.x, z: lot.z, hull: STAND_HULL.building[b.level - 1], solids: bodyOf(BODIES[b.id][b.level - 1], lot) });
+    if (b && !b.broken) out.push({ at: lot.id, kind: 'building', id: b.id, level: b.level, x: lot.x, z: lot.z, yaw: lot.yaw, hull: STAND_HULL.building[b.level - 1], solids: bodyOf(BODIES[b.id][b.level - 1], lot) });
   }
   const garage = base.lots[GARAGE.id];
-  if (garage && !garage.broken) out.push({ at: GARAGE.id, kind: 'building', id: 'garage', x: GARAGE.x, z: GARAGE.z, hull: STAND_HULL.building[garage.level - 1], solids: bodyOf(GARAGE_BODIES[garage.level - 1], GARAGE) });
+  if (garage && !garage.broken) out.push({ at: GARAGE.id, kind: 'building', id: 'garage', level: garage.level, x: GARAGE.x, z: GARAGE.z, yaw: GARAGE.yaw, hull: STAND_HULL.building[garage.level - 1], solids: bodyOf(GARAGE_BODIES[garage.level - 1], GARAGE) });
   for (const s of SECTIONS) {
     const w = base.walls[s.id];
     if (!w || w.broken) continue;
     const [x, z] = WALL[s.gun];
-    out.push({ at: `wall${s.id}`, kind: 'wall', id: 'wall', x, z, hull: STAND_HULL.wall[w.level - 1], solids: wallSolids(s, w.level, x, z, Boolean(garage) && s.id === GARAGE_GATE.section), ...(garage && s.id === GARAGE_GATE.section && { open: wallSolids(s, w.level, x, z, true, true) }) });
+    out.push({ at: `wall${s.id}`, kind: 'wall', id: 'wall', level: w.level, x, z, hull: STAND_HULL.wall[w.level - 1], solids: wallSolids(s, w.level, x, z, Boolean(garage) && s.id === GARAGE_GATE.section), ...(garage && s.id === GARAGE_GATE.section && { open: wallSolids(s, w.level, x, z, true, true) }) });
   }
   if (base.port) out.push(portStand(base.port));
   for (const o of OUTPOSTS) if (base.posts?.[o.id]) out.push(postStand(o, base.posts[o.id]));

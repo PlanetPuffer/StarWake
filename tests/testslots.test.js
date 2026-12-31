@@ -17,7 +17,8 @@ const temp = (t) => {
   return d;
 };
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-async function until(what, done, ms = 15000) {
+/** Waits for `done`. `ms` only ends a hang: a busy machine may take many seconds to start each program. */
+async function until(what, done, ms = 120000) {
   for (const end = Date.now() + ms; !done(); await sleep(50)) assert.ok(Date.now() < end, `waited too long for ${what}`);
 }
 const ask = (id, more = {}) => ({ id, at: 1000, ...more });

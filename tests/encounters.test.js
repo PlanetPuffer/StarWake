@@ -363,6 +363,7 @@ test('where they are found', () => {
   assert.deepEqual(found('barge'), { from: 5, places: ['The boss of rogue space, always; met nowhere else'] });
   assert.deepEqual(found('ovarch'), { from: 6, places: ['The boss of a few of the sectors from 6; the route card says which'] });
   assert.equal(found('flak').from, 3);
+  assert.deepEqual(found('crescent').places, ['The last wave of a Bloom incursion with no boss', 'Cairn, in any attack by the Bloom larger than a raid']);
   for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7], ['popup', 4], ['flakbattery', 4], ['rocketcarrier', 6], ['repairrig', 5], ['smokegun', 5]]) {
     assert.equal(found(id).from, from, id);
     assert.match(foundLine(encounterFacts(id)), new RegExp(`^From sector ${from}: `), id);

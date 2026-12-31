@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL } from '../gen/baseplan.js';
 import { ROLE_STATS } from './ai.js';
-import { ABOVE_WORTH, DROPS_MOST, SIZES, bothDrops, drops, landingOrder, shieldsAmong } from './baseattack.js';
+import { ABOVE_WORTH, DROPS_MOST, SIZES, SQUAD, bothDrops, drops, landingOrder, shieldsAmong } from './baseattack.js';
 import { crossAlone, groundOfWave, standsAt, vehicleKept } from './baseboth.js';
 import { BASE_FIRE, SPOTTED_FIRE } from './baseguns.js';
 import { SHIP_ON_FORCE } from './baseships.js';
@@ -17,7 +17,6 @@ import { VEHICLES, createVehicles, squadOf } from './vehicles.js';
 
 /** The most vehicles that drive at once, a stalker counted as the three it comes for: a dropship with no room for its three waits. */
 export const VEHICLES_MOST = 12;
-export const SQUAD = 3;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: those that have landed stay to fight here. */
 export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack, the more as they are easier to hit: this many times the hull of one of those. */

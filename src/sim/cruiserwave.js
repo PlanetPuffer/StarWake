@@ -130,8 +130,8 @@ export function createWaveCruiser(world) {
     }
   }
 
-  /** A navy's, if one is here; its satellite over a planet is no ship of its waves (rivalsat.js). */
-  const its = () => (sim.waveCruiser?.leads && !sim.waveCruiser.sat ? sim.waveCruiser : null);
+  /** A navy's, if one is here; its satellite over a planet is no ship of its waves (rivalsat.js), nor is the rogues' (roguecruiser.js). */
+  const its = () => (sim.waveCruiser?.leads && !sim.waveCruiser.sat && !sim.waveCruiser.rogue ? sim.waveCruiser : null);
 
   /** Its hull is gone, or its last part that counts, by `by`: those still standing go with it, and pay as if shot off. */
   function down(c, by) {

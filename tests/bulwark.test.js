@@ -1,0 +1,512 @@
+// The Bloom's shield walker (src/sim/bulwark.js): how it goes ahead of its pack, what its gate takes, its small missiles, and its flares.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { BULWARK, BULWARK_COMES, PLATES, RACKS_OF, VOLLEY, plateShare } from '../src/sim/bulwark.js';
+import { offWall } from '../src/gen/baseplan.js';
+import { openAt } from '../src/sim/basevehicles.js';
+import { shipHit } from '../src/sim/boss.js';
+import { ON_TOWER } from '../src/sim/basefight.js';
+import { ITEMS } from '../src/sim/arsenal.js';
+import { DT, controls } from './simkit.js';
+import { onto } from '../src/sim/packway.js';
+import { BASES, baseSim, baseWith, offBulwark } from './basefightkit.js';
+
+const assault = (o = {}) => baseSim({ by: 'bloom', size: 'assault', base: baseWith({}, { free: false }), sector: 8, ...o });
+const shieldsOf = (sim) => sim.baseFight.packs.flatMap((p) => p.bells).filter((b) => b.bulwark);
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** `sim` flown for `seconds` with nothing of theirs in the air, `each(sim, t, events)` after every step (true: enough); its events. */
+function fly(sim, seconds, each = () => {}) {
+  const told = [];
+  for (let i = 0; i < seconds / DT; i++) {
+    for (const e of sim.enemies) if (!e.ofLanding && !e.grounded && !e.friendly) e.alive = false;
+    sim.step(DT, controls(sim));
+    const now = sim.drainEvents();
+    told.push(...now);
+    if (each(sim, i * DT, now) === true) break;
+  }
+  return told;
+}
+/** …till the first one is out of its pod: that one, its pack beside it. */
+function first(sim) {
+  let b = null;
+  fly(sim, 60, () => { b = shieldsOf(sim).find((s) => s.climbs === 0) ?? null; return b !== null; });
+  assert.ok(b, 'one comes out of the first wave');
+  return b;
+}
+const ahead = (b, far, up = 0, turn = 0) => b.ship.flight.position.clone().add(new Vector3(-Math.sin(b.yaw + turn) * far, up, -Math.cos(b.yaw + turn) * far));
+
+test('one pod of a wave bears one, in the place of four soldiers (three of a pod of four), from sector 7, never in a raid, and no more than two are out at once', () => {
+  for (const [sector, each, size, instead] of [[8, 6, 'assault', BULWARK_COMES.for], [7, 4, 'assault', 3], [8, 6, 'siege', 4]]) {
+    const sim = assault({ sector, size, seed: 2 });
+    let most = 0;
+    fly(sim, 200, () => { most = Math.max(most, shieldsOf(sim).filter((b) => b.ship.alive).length); });
+    const packs = sim.baseFight.packs.filter((p) => p.all), with1 = packs.filter((p) => p.bells.some((b) => b.bulwark));
+    assert.ok(with1.length >= 2 && most <= BULWARK_COMES.most, `${with1.length} of ${packs.length} packs, ${most} at once`);
+    for (const p of packs) {
+      assert.equal(p.bells.reduce((n, b) => n + b.counts, 0), each, 'as many as without');
+      assert.ok(p.bells.filter((b) => b.bulwark).length <= 1);
+      if (p.bears) assert.ok(p.bells[0].bulwark && p.bells[0].counts === instead && p.bells.length === each - instead + 1, 'it is the first out');
+    }
+  }
+  for (const o of [{ sector: 6 }, { size: 'raid', sector: 12 }]) {
+    const sim = assault(o);
+    fly(sim, 60);
+    assert.ok(sim.baseFight.packs.length > 0 && shieldsOf(sim).length === 0);
+  }
+});
+
+test('from ahead its gate takes most of a shot; from behind, the side and above none; a missile or a burst goes past it', () => {
+  const sim = assault(), b = first(sim), { ship } = b, at = ship.flight.position;
+  const share = (from, past) => plateShare(ship, at.clone().sub(from), null, past);
+  assert.equal(share(ahead(b, 80)), PLATES.lets);
+  assert.equal(share(ahead(b, 80, 20, 0.7)), PLATES.lets);
+  for (const from of [ahead(b, -80), ahead(b, 80, 0, 1.5), ahead(b, 80, 0, -1.5), ahead(b, 40, 80)]) assert.equal(share(from), 1);
+  assert.equal(share(ahead(b, 80), true), 1);
+  const hit = (from) => {
+    const was = ship.dmg.hull;
+    sim.projectiles.spawn({ pos: from, vel: at.clone().sub(from).normalize().multiplyScalar(400), damage: 10, owner: 'player', source: sim.player.id, life: 1, radius: 0.5 });
+    fly(sim, 0.15);
+    return was - ship.dmg.hull;
+  };
+  const before = hit(ahead(b, 30)), behind = hit(ahead(b, -30));
+  assert.ok(before > 0 && Math.abs(before / behind - PLATES.lets) < 0.02, `${before} from ahead, ${behind} from behind`);
+});
+
+test('it goes ahead of its pack at a walk, no soldier overtaking it on the open ground, through no wall that stands nor any building', () => {
+  const sim = assault({ base: BASES.small, seed: 3 }), b = first(sim), { pack } = b;
+  let apart = 0, n = 0, was = b.ship.flight.position.clone();
+  fly(sim, 45, () => {
+    const { position: p } = b.ship.flight, others = pack.bells.filter((o) => o !== b && o.ship.alive && o.climbs === 0);
+    if (!b.ship.alive) return true;
+    assert.ok(flat(p, was) <= BULWARK.speed * 1.3 * DT + 0.02, `${flat(p, was) / DT} a second`);
+    was = p.clone();
+    if (!b.aim && !b.off && others.length) { apart += others.reduce((s, o) => s + (o.ship.flight.position.x - p.x) * Math.sin(b.yaw) + (o.ship.flight.position.z - p.z) * Math.cos(b.yaw), 0) / others.length; n++; }
+    if (pack.section?.alive) assert.ok(offWall(p.x, p.z) > 5 + BULWARK.nose - 2.2);
+    if (!b.off) assert.ok(openAt(p.x, p.z, 4));
+    return false;
+  });
+  assert.ok(n > 100 && apart / n > 13, `they come ${apart / n} behind it`);
+});
+
+test('stunned, or back from a gun, its place waits for it: its pack never gets ahead of it, and it goes round what stands there', () => {
+  const sim = assault({ base: BASES.small, seed: 4 });
+  for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0;
+  const b = first(sim), { pack } = b;
+  let past = 0, n = 0, left = null, went = Infinity;
+  fly(sim, 60, (_, t) => {
+    if (!b.ship.alive) return true;
+    b.ship.dmg.hull = b.ship.dmg.hullMax;
+    if (Math.floor(t / 12) !== Math.floor((t - DT) / 12)) b.ship.stun = 4;
+    if (b.off || b.aim) [left, went] = [b.ship.flight.position.clone(), Infinity]; // (where the gun stood; its pack goes on without it meanwhile)
+    if (b.off || b.aim || b.ship.stun > 0) return false;
+    const { position: p } = b.ship.flight;
+    assert.ok(left || b.short < 12, `${b.short} behind its place`); // (back from a gun it has a way to go: its place waits for it)
+    if (offWall(p.x, p.z) > 12 && !(left && flat(left, p) < 14)) assert.ok(openAt(p.x, p.z, 3), `in what stands at ${p.x}, ${p.z}`);
+    if (left && pack.far > went) assert.ok(onto(pack.way.went, pack.way.laid, pack.far) <= b.far - BULWARK.ahead + 1 + 1e-6, 'its pack went on before it was in front again');
+    went = pack.far;
+    if (!left) for (const o of pack.bells) if (o !== b && o.ship.alive && o.climbs === 0) { n++; if ((o.ship.flight.position.x - p.x) * Math.sin(b.yaw) + (o.ship.flight.position.z - p.z) * Math.cos(b.yaw) < -2) past++; }
+    return false;
+  });
+  assert.ok(n > 165 * (pack.bells.length - 1) && past === 0, `${past} of ${n} ahead of it`);
+});
+
+test('short of the wall it always comes to send its missiles, with its pack or alone', () => {
+  for (const seed of [3, 5, 6]) for (const alone of [false, true]) {
+    const sim = assault({ base: BASES.small, seed }), waited = new Map();
+    for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0;
+    fly(sim, 120, () => {
+      for (const { section, bells } of sim.baseFight.packs) {
+        if (section) section.dmg.hull = section.dmg.hullMax;
+        for (const o of bells) { if (o.bulwark) o.ship.dmg.hull = o.ship.dmg.hullMax; else if (alone && o.climbs === 0) o.ship.alive = false; else o.wait = 9; }
+      }
+      for (const b of shieldsOf(sim)) if (b.ship.alive && b.climbs === 0 && !b.off && !b.aim && offWall(b.ship.flight.position.x, b.ship.flight.position.z) < 58) { waited.set(b, (waited.get(b) ?? 0) + DT); assert.ok(waited.get(b) < 12, `seed ${seed}: stands before the wall and sends nothing`); }
+    });
+    assert.ok(waited.size > 0);
+  }
+});
+
+test('it never runs after a gun that drives: once at a gun it stays at it till that falls, and its place never goes far back', () => {
+  let picks = 0;
+  for (const [base, seed] of [[BASES.third, 3], [BASES.full, 5]]) {
+    const sim = assault({ base, seed }), had = new Map();
+    fly(sim, 140, () => {
+      for (const b of shieldsOf(sim)) if (b.ship.alive && b.climbs === 0) {
+        b.ship.dmg.hull = b.ship.dmg.hullMax;
+        const was = had.get(b);
+        if (b.gun && b.gun !== was) { picks++; assert.ok(!['rocketcarrier', 'repairrig'].includes(b.gun.role)); assert.ok(!was?.alive, `left a ${was?.role} that stood`); }
+        if (b.gun) had.set(b, b.gun);
+      }
+    });
+  }
+  assert.ok(picks > 0);
+});
+
+test('it goes at the nearest gun it can get at, or at the wall, gate first, and that gives in the end', () => {
+  const sim = assault({ base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }), seed: 1 });
+  for (const { ship } of sim.baseFight.guns.guns) { ship.ai.power = 0; ship.dmg.hull = ship.dmg.hullMax = 500; } // (they do it no harm here, and stand its soldiers' fire till it is there)
+  const at = new Set(), kinds = new Set(), broke = new Set();
+  fly(sim, 300, () => {
+    for (const b of shieldsOf(sim)) {
+      if (!b.ship.alive || !b.aim || b.settles < 1) continue;
+      const p = b.ship.flight.position, q = b.aim.flight.position;
+      at.add(b.aim);
+      kinds.add(b.aim.stand?.kind ?? 'gun');
+      if (!b.aim.stand) assert.ok((-Math.sin(b.yaw) * (q.x - p.x) - Math.cos(b.yaw) * (q.z - p.z)) / flat(p, q) > 0.9, 'gate first');
+    }
+    for (const e of at) if (!e.alive) broke.add(e);
+    return kinds.has('wall') && kinds.has('gun') && broke.size > 1;
+  });
+  assert.ok(kinds.has('wall') && kinds.has('gun'), [...kinds].join());
+  assert.ok(broke.size > 1, `${at.size} gone at, ${broke.size} broken`);
+});
+
+const HALF = 3.4; // half a soldier
+/** How near a soldier of any pack is to a bulwark, or to what is left of one (`dead`: when it was lost), between their sides: on the open ground, and by the wall; `[open, wall]`. */
+function gaps(sim, dead = new Map()) {
+  const least = [Infinity, Infinity], bells = sim.baseFight.packs.flatMap((p) => p.bells);
+  for (const b of bells.filter((o) => o.bulwark && (o.ship.alive ? o.climbs === 0 : sim.time - dead.get(o) < o.lies + 4))) {
+    for (const { ship, bulwark, climbs } of bells) {
+      if (bulwark || !ship.alive || climbs > 0 || ship.under) continue; // (a digger goes by below it)
+      const { x, z } = ship.flight.position, k = offWall(x, z) < 38 ? 1 : 0;
+      least[k] = Math.min(least[k], offBulwark(b, x, z) - HALF);
+    }
+  }
+  return least;
+}
+/** An assault whose soldiers nothing shoots, its first bulwark lost `at` units on from where its pack began (the wall in its way with it, past `opens`): flown till its pack is past what is left of it. */
+function lose(seed, at, { opens = false, climbing = false, stun = false } = {}) {
+  const sim = assault({ base: BASES.small, seed }), dead = new Map(), least = [Infinity, Infinity];
+  const behind = new Map(); // (s each soldier has been far from its place)
+  let b = null, still = 0, longest = 0, was = 0;
+  const halted = ({ section, far, lane, halt }) => section?.alive && far >= lane.went[lane.breach] - halt - 0.2;
+  fly(sim, 200, () => {
+    const bells = sim.baseFight.packs.flatMap((p) => p.bells);
+    for (const { ship } of bells) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax;
+    b ??= bells.find((o) => o.bulwark && (climbing ? o.climbs > 0 && o.climbs < 1.5 : o.climbs === 0 && o.pack.all && o.pack.far > o.pack.lane.went[o.pack.start] + at)) ?? null;
+    if (!b) return false;
+    if (!dead.has(b)) { b.ship.alive = false; dead.set(b, sim.time); }
+    const { pack } = b, on = sim.time - dead.get(b);
+    if (opens && pack.section?.alive) pack.section.dmg.hull = Math.min(pack.section.dmg.hull, 1);
+    if (stun && on > 2 && on < 2.1) pack.bells.at(-1).ship.stun = 3;
+    if (on > (climbing ? 2 : 0)) gaps(sim, dead).forEach((d, k) => { least[k] = Math.min(least[k], d); });
+    for (const o of pack.bells) if (!o.bulwark && o.ship.alive) { behind.set(o, o.short > 11 ? (behind.get(o) ?? 0) + DT : 0); longest = Math.max(longest, behind.get(o)); }
+    still = pack.all && pack.far === was && !halted(pack) ? still + DT : 0;
+    longest = Math.max(longest, still);
+    was = pack.far;
+    return pack.there || (halted(pack) && on > 22);
+  });
+  return { sim, b, least, longest, past: b.pack.there || halted(b.pack) };
+}
+
+test('round one that stands at a gun as well: none of them is left behind there', () => {
+  const sim = assault({ base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }), seed: 1 }), behind = new Map();
+  for (const { ship } of sim.baseFight.guns.guns) { ship.ai.power = 0; ship.dmg.hull = ship.dmg.hullMax = 500; }
+  let stood = 0;
+  fly(sim, 160, () => {
+    for (const b of sim.baseFight.packs.flatMap((p) => p.bells)) {
+      if (b.bulwark) stood += b.aim && b.gun ? DT : 0;
+      else if (b.ship.alive && b.climbs === 0) behind.set(b, b.short > 11 ? (behind.get(b) ?? 0) + DT : 0);
+      assert.ok(!(behind.get(b) > 12), `at ${sim.time} s one is ${b.short} from its place`);
+    }
+    return sim.baseFight.over;
+  });
+  assert.ok(stood > 30);
+});
+
+test('a pack that has gone round something halts as far short of a wall that stands, on the ground, and its bulwark goes on by itself', () => {
+  const sim = assault({ base: BASES.small, seed: 3 }), b = first(sim), { pack } = b, { lane, halt } = pack;
+  for (const { ship } of sim.baseFight.guns.guns) { ship.ai.power = 0; b.passed.add(ship); }
+  // A way round, as packway.js makes one: out to a side and back between two places of its lane, longer by twice `side`, each corner `laid` where the lane has it.
+  const side = 20, i = lane.went.findIndex((w) => w > pack.far), [a, c] = [lane.points[i - 1], lane.points[i]], run = lane.went[i] - lane.went[i - 1];
+  const nx = -(c.z - a.z) / run, nz = (c.x - a.x) / run, k = (pack.far - lane.went[i - 1]) / run, from = { x: a.x + (c.x - a.x) * k, z: a.z + (c.z - a.z) * k };
+  const points = [...lane.points.slice(0, i), from, { x: from.x + nx * side, z: from.z + nz * side }, { x: c.x + nx * side, z: c.z + nz * side }, ...lane.points.slice(i)];
+  const laid = [...lane.went.slice(0, i), pack.far, pack.far, lane.went[i], ...lane.went.slice(i)];
+  const went = [0];
+  for (let j = 1; j < points.length; j++) went.push(went[j - 1] + flat(points[j], points[j - 1]));
+  Object.assign(pack, { way: { ...lane, points, went, laid }, end: went.at(-1) });
+  const stop = onto(laid, went, lane.went[lane.breach]) - halt; // (along its way)
+  let atWall = false, was = -1, still = 0, held = 0;
+  fly(sim, 120, () => {
+    pack.section.dmg.hull = pack.section.dmg.hullMax;
+    for (const { ship } of pack.bells) if (ship.alive) ship.dmg.hull = ship.dmg.hullMax;
+    // Held up for a while where its way, but not yet its lane, has brought it as far as it will halt: its bulwark waits for it.
+    if (held < 8 && pack.far > lane.went[lane.breach] - halt - 1 && pack.far < stop - 10) held += DT;
+    pack.all = !(held > 0 && held < 8);
+    still = pack.all && pack.far === was ? still + DT : 0;
+    was = pack.far;
+    if (pack.far < stop - 1.5) assert.ok(b.far <= onto(went, laid, pack.far) + BULWARK.ahead + 1e-6, `it goes on to ${b.far} with its pack ${stop - pack.far} short of halting`);
+    atWall ||= b.aim === pack.section;
+    return atWall && still > 3;
+  });
+  assert.ok(held >= 8 && still > 3, 'it was held up, and halts');
+  // On the ground: from where it stands, corner to corner of its way, to the place in the wall.
+  const gap = lane.points[lane.breach], to = points.indexOf(gap), next = went.findIndex((w) => w > pack.far), j = (pack.far - went[next - 1]) / (went[next] - went[next - 1]);
+  const at = { x: points[next - 1].x + (points[next].x - points[next - 1].x) * j, z: points[next - 1].z + (points[next].z - points[next - 1].z) * j };
+  let short = flat(at, points[next]);
+  for (let n = next; n < to; n++) short += flat(points[n], points[n + 1]);
+  assert.ok(Math.abs(short - halt) < 0.5, `${short} short of the wall, not ${halt}`);
+  assert.ok(atWall, 'its bulwark goes on by itself');
+});
+
+test('they go round what is left of one, wherever it fell, and it holds none of them up for long', () => {
+  for (const [seed, at, how] of [[2, 10], [2, 40, { stun: true }], [2, 190, { opens: true }], [3, 190, { opens: true }], [3, 250, { opens: true }], [3, 300, { opens: true }], [6, 145, { opens: true }], [5, 175, { opens: true }], [2, 0, { climbing: true }]]) {
+    const { least, longest, past } = lose(seed, at, how);
+    assert.ok(past, `seed ${seed}, ${at} on: its pack goes on without it`);
+    assert.ok(longest < 10, `seed ${seed}, ${at} on: held up ${longest} s`);
+    assert.ok(least[0] > 0 && least[1] > 0, `seed ${seed}, ${at} on: ${least}`);
+  }
+});
+
+test('it fires at nobody', () => {
+  const sim = assault({ seed: 4 }), ids = new Set();
+  const told = fly(sim, 80, () => { for (const b of shieldsOf(sim)) ids.add(b.ship.id); });
+  assert.ok(ids.size > 0 && told.some((e) => e.type === 'shot'));
+  assert.ok(!told.some((e) => e.type === 'shot' && ids.has(e.id)));
+});
+
+/** What stands of theirs, and their guns. */
+test('a gun that none of its missiles can reach it goes to once, and then goes on to the wall', () => {
+  const sim = assault({ base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }), seed: 1 }), took = new Map(), was = new Map();
+  for (const { ship } of sim.baseFight.guns.guns) {
+    ship.ai.power = 0;
+    ship.dmg.hull = ship.dmg.hullMax = 1e6;
+    sim.standing.push({ alive: true, radius: ship.radius + 8, flight: ship.flight, dmg: ship.dmg, stand: { kind: 'shell' } }); // (round it, what every missile to it meets)
+  }
+  let atWall = false;
+  fly(sim, 300, () => {
+    for (const b of shieldsOf(sim)) {
+      b.ship.dmg.hull = b.ship.dmg.hullMax;
+      if (b.gun && was.get(b) !== b.gun) {
+        const mine = took.get(b) ?? took.set(b, []).get(b);
+        mine.push(b.gun);
+      }
+      was.set(b, b.gun);
+      atWall ||= b.aim?.stand?.kind === 'wall' && b.settles === 1;
+    }
+    return atWall;
+  });
+  assert.ok(took.size > 0, 'it goes for a gun');
+  for (const mine of took.values()) assert.equal(mine.length, new Set(mine).size, `${mine.length} times, ${new Set(mine).size} guns`);
+  assert.ok(atWall, 'and on to the wall');
+});
+
+const marksOf = (sim) => [...sim.standing, ...sim.baseFight.guns.guns.map((g) => g.ship)];
+/** An assault in which nothing but the bulwarks does any harm, and none comes to them: `sent`, one for each missile that went up, for `seconds`. */
+function volleys(o, seconds, { hull = 1e5, each = () => {}, tower = false } = {}) {
+  const sim = assault(o), sent = [], had = new Set();
+  const told = fly(sim, seconds, (_, t, now) => {
+    for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0;
+    for (const e of marksOf(sim)) if (e.alive && !had.has(e)) { had.add(e); e.dmg.hull = e.dmg.hullMax = hull; }
+    for (const pack of sim.baseFight.packs) {
+      if (tower && pack.section?.alive && pack.bells.some((b) => b.bulwark && b.aim)) pack.section.dmg.hull = 0.5;
+      for (const b of pack.bells) if (b.bulwark) { b.ship.dmg.hull = b.ship.dmg.hullMax; for (const m of b.missiles) if (!sent.some((v) => v.m === m)) sent.push({ m, b, aim: m.on, from: m.from.clone(), time: sim.time, path: [] }); } else if (b.climbs === 0) b.wait = 9;
+    }
+    for (const v of sent) if (v.b.missiles.includes(v.m)) v.path.push(v.m.flight.position.clone());
+    return each(sim, t, sent, now);
+  });
+  return { sim, sent, told };
+}
+
+test('it sends four small missiles at a gun, a section of wall and the tower, from well off: they go up, over, and land on it; it touches nothing', () => {
+  const kinds = new Map(), guns = { base: baseWith({ o1: 'popup', o2: 'popup', o3: 'popup', o4: 'popup', o5: 'popup', o6: 'popup' }), seed: 1 }, small = { base: BASES.small, seed: 3 };
+  for (const [o, tower] of [[guns, false], [small, false], [small, true]]) {
+    const { told, sent } = volleys(o, 170, { tower, each: (sim) => {
+      for (const b of shieldsOf(sim)) if (b.ship.alive && b.climbs === 0) for (const e of marksOf(sim)) if (e.alive) {
+        const p = b.ship.flight.position, kind = e.stand?.kind ?? 'gun', near = kind === 'gun' ? flat(p, e.flight.position) - e.radius : shipHit(e, p, p, BULWARK.half, 1) === null ? 99 : 0;
+        assert.ok(near > BULWARK.half, `${near} from a ${kind}`);
+      }
+    } });
+    const hits = told.filter((e) => e.type === 'bulwarkHit');
+    assert.ok(hits.length >= 8);
+    assert.equal(told.filter((e) => e.type === 'bulwarkMissile').length, sent.length);
+    for (const { aim, from, path, m } of sent.filter((v) => v.m.left === 0 || !v.b.missiles.includes(v.m))) {
+      const kind = aim.stand?.kind ?? 'gun', end = m.flight.position, far = flat(from, end);
+      kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+      assert.ok(far > 38 && far < 68, `${far} from a ${kind}`);
+      assert.ok(Math.max(...path.map((p) => p.y)) > from.y + 18, 'up it goes');
+      const last = path.at(-1).clone().sub(path.at(-6));
+      assert.ok(last.y < -Math.hypot(last.x, last.z) * 0.5, 'and down on it');
+      assert.ok(hits.some((h) => h.at.distanceTo(end) < 1e-6));
+      assert.ok(aim.stand ? shipHit(aim, end.clone().setY(end.y + 1), end.clone().setY(end.y - 1), 1.5, 1) !== null : end.distanceTo(aim.flight.position) < aim.radius + 2, `lands on the ${kind}`);
+    }
+  }
+  assert.ok(['gun', 'wall', 'tower'].every((k) => kinds.get(k) >= 4), JSON.stringify([...kinds]));
+});
+
+test('its missiles go through no building nor wall on their way', () => {
+  let n = 0;
+  for (const [base, seed] of [[BASES.third, 3], [BASES.full, 5]]) {
+    volleys({ base, seed }, 120, { each: (sim, t, sent) => {
+      for (const { b, m, aim, path } of sent) if (b.missiles.includes(m) && path.length > 1) for (const s of sim.standing) {
+        if (s !== aim && s.alive) { n++; assert.equal(shipHit(s, path.at(-2), path.at(-1), 0, 1), null, `through a ${s.stand?.kind}`); }
+      }
+    } });
+  }
+  assert.ok(n > 1000);
+});
+
+test('to what it goes at it is as strong as it was: 8 of harm a second, a volley of four every 9 s', () => {
+  for (const [name, o, opts] of [['wall', { base: BASES.small, seed: 3 }, {}], ['tower', { base: BASES.small, seed: 3 }, { tower: true }]]) {
+    const { sent } = volleys(o, 170, opts), of = sent.filter((v) => v.b === sent[0].b && (v.aim.stand?.kind ?? 'gun') === name), firsts = of.filter((v) => v.m.i === 0);
+    assert.ok(firsts.length >= 4, `${firsts.length} volleys at the ${name}`);
+    for (let i = 1; i < firsts.length; i++) assert.ok(Math.abs(firsts[i].time - firsts[i - 1].time - VOLLEY.every) < 0.1, `${firsts[i].time - firsts[i - 1].time} s between two`);
+  }
+  assert.equal(VOLLEY.harm, 8);
+});
+
+test('what they do to a gun and to a wall, a second, is what leaning did', () => {
+  const guns = { base: baseWith({ o1: 'flak', o2: 'flak', o3: 'flak', o4: 'flak', o5: 'flak', o6: 'flak' }), seed: 1 }, small = { base: BASES.small, seed: 3 }; // (a pop-up gun that is down has its shell over it)
+  for (const [kind, o] of [['gun', guns], ['wall', small]]) {
+    const had = new Map(), { sim, sent, told } = volleys(o, 170, { each: (sim) => {
+      for (const e of marksOf(sim)) if (!had.has(e) && e.alive) had.set(e, e.dmg.hull + e.dmg.shield);
+      for (const { bells } of sim.baseFight.packs) for (const b of bells) if (!b.bulwark && b.climbs === 0) b.ship.alive = false; // (they alone are at it)
+    } });
+    const at = [...had.keys()].filter((e) => (e.stand?.kind ?? 'gun') === kind), landed = told.filter((e) => e.type === 'bulwarkHit').length, lost = at.reduce((n, e) => n + had.get(e) - e.dmg.hull - e.dmg.shield, 0);
+    const first = sent.filter((v, i) => at.includes(v.aim) && v.m.i % VOLLEY.count === 0), gaps = first.flatMap((v, i) => { const was = first.slice(0, i).findLast((w) => w.b === v.b); return was ? [v.time - was.time] : []; });
+    assert.ok(landed >= 2 * VOLLEY.count && told.length > 0 && sim.baseFight, `${landed} on a ${kind}`);
+    assert.ok(Math.min(...gaps) > VOLLEY.every - 0.1 && Math.min(...gaps) < VOLLEY.every + 0.1, `a volley every ${Math.min(...gaps)} s at a ${kind}`);
+    const each = (lost / landed) * (VOLLEY.count / VOLLEY.every);
+    assert.ok(Math.abs(each / 1.3 - 8) < 0.8, `${each} a second to a ${kind}`); // (theirs all hit 1.3 times as hard at sector 8, and leaning did 10.4)
+  }
+});
+
+/** What one missile takes off a `kind` of the base's: one figure for every step with a single hit that cost one, the bulwarks as `posed(ship, now)` leaves them. */
+function takes(kind, tower, posed = () => {}) {
+  const had = new Map(), found = [];
+  volleys({ base: BASES.small, seed: 3 }, 170, { tower, each: (sim, t, sent, now) => {
+    const hits = now.filter((e) => e.type === 'bulwarkHit').length;
+    for (const e of marksOf(sim)) {
+      const left = e.dmg.hull + e.dmg.shield;
+      if (hits === 1 && e.stand?.kind === kind && had.get(e) > left) found.push(had.get(e) - left);
+      had.set(e, left);
+    }
+    for (const { bells } of sim.baseFight.packs) for (const b of bells) if (b.bulwark) posed(b.ship, sim.time); else if (b.climbs === 0) b.ship.alive = false;
+  } });
+  assert.ok(found.length >= 2 * VOLLEY.count, `${found.length} hits on a ${kind}`);
+  assert.ok(Math.max(...found) - Math.min(...found) < 1e-6, `${Math.min(...found)} to ${Math.max(...found)} a missile to a ${kind}`);
+  return found[0];
+}
+
+test('a missile does to the tower what it does to a wall, by what a hit on the tower is worth: little fought, much left alone there', () => {
+  const wall = takes('wall', false);
+  for (const [name, posed] of [
+    ['fought', (ship, now) => Object.assign(ship, { atTower: now - 100, spottedAt: now })],
+    ['unfought', (ship) => Object.assign(ship, { atTower: undefined, spottedAt: undefined })],
+    ['alone', (ship, now) => Object.assign(ship, { atTower: now - 100, spottedAt: undefined })],
+  ]) {
+    const tower = takes('tower', true, posed);
+    assert.ok(Math.abs(tower / wall - ON_TOWER[name]) < 1e-6, `${name}: ${tower} to the tower, ${wall} to a wall`);
+  }
+});
+
+test('your dome over the wall shelters it from its missiles, till that breaks', () => {
+  const sim = assault({ base: { ...BASES.small, spots: { ...BASES.small.spots, i7: { id: 'generator', level: 1 } } }, seed: 3 }), b = first(sim), [dome] = sim.domes;
+  let from = null, wall = null, open = false, most = 0;
+  const told = fly(sim, 160, () => {
+    for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0;
+    for (const pack of sim.baseFight.packs) for (const o of pack.bells) if (o !== b && o.climbs === 0) o.ship.alive = false;
+    b.ship.dmg.hull = b.ship.dmg.hullMax;
+    if (from === null && b.missiles.length === 1 && b.aim?.stand?.kind === 'wall') { [from, wall] = [sim.time, b.aim]; wall.dmg.hull = wall.dmg.hullMax = 1e5; dome.center.set(wall.flight.position.x, dome.center.y, wall.flight.position.z); }
+    if (from === null) return false;
+    most = Math.max(most, dome.strain);
+    if (sim.time < from + 2 * VOLLEY.every) { dome.strain = 0; assert.equal(wall.dmg.hull, 1e5); } else if (!open) { open = true; Object.assign(dome, { up: false, down: 99 }); }
+    return sim.time > from + 4 * VOLLEY.every;
+  });
+  assert.ok(open && most > 0 && told.filter((e) => e.type === 'domeHit').length >= 2 * VOLLEY.count, `${most}`);
+  assert.ok(wall.dmg.hull < 1e5);
+});
+
+test('its flares go up while its missiles do, and take none of them: a missile at it in the middle of a volley is drawn off', () => {
+  const sim = assault({ base: BASES.small, seed: 3 }), b = first(sim);
+  let told = [], shot = false;
+  for (const { ship } of sim.baseFight.guns.guns) ship.ai.power = 0;
+  told = fly(sim, 140, () => {
+    if (!shot) b.ship.dmg.hull = b.ship.dmg.hullMax;
+    if (!shot && b.missiles.length === 1 && b.full === 1) { missile(sim, b, ahead(b, -100, 50)); shot = sim.time; }
+    return shot && sim.time > shot + 4;
+  });
+  const up = told.filter((e) => e.type === 'bulwarkFlares');
+  assert.equal(up.length, 1);
+  assert.equal(told.filter((e) => e.type === 'bulwarkMissile').length % VOLLEY.count, 0);
+  assert.equal(b.ship.dmg.hull, b.ship.dmg.hullMax);
+  assert.ok(told.some((e) => e.type === 'ordnanceHit' && e.targetId === null));
+});
+
+test('what it sent up flies on when it is lost, and its way over the ground is what its flight says', () => {
+  const sim = assault({ base: BASES.small, seed: 3 }), b = first(sim), was = b.ship.flight.position.clone();
+  let lost = false;
+  const told = fly(sim, 140, () => {
+    const { position: p, velocity: v } = b.ship.flight;
+    if (!lost) { assert.ok(p.clone().sub(was).divideScalar(DT).distanceTo(v) < 1e-6); b.ship.dmg.hull = b.ship.dmg.hullMax; }
+    was.copy(p);
+    if (!lost && b.missiles.length === 2) { lost = true; b.ship.alive = false; }
+    return lost && b.missiles.length === 0;
+  });
+  assert.ok(lost);
+  assert.equal(told.filter((e) => e.type === 'bulwarkHit').length, 2);
+});
+
+const missile = (sim, b, from) => sim.ordnance.spawn({ kind: 'missile', pos: from, vel: b.ship.flight.position.clone().sub(from).normalize().multiplyScalar(120), speed: 130, accel: 60, turnRate: 3, life: 6, damage: 40, owner: 'player', source: sim.player.id, target: b.ship, targetId: b.ship.id, radius: 0.5 });
+
+test('its flares draw a missile off; the next gets through; twenty seconds after its racks are full again', () => {
+  const sim = assault({ seed: 1 }), b = first(sim), { ship } = b;
+  const shot = (from) => { const was = ship.dmg.hull; missile(sim, b, from); const told = fly(sim, 3); return { took: was - ship.dmg.hull, up: told.filter((e) => e.type === 'bulwarkFlares').length, told }; };
+  const one = shot(ahead(b, -140, 50));
+  assert.equal(one.up, 1);
+  assert.equal(one.took, 0);
+  const { pos } = one.told.find((e) => e.type === 'ordnanceHit' && e.targetId === null);
+  assert.ok(pos.y - ship.flight.position.y > 12, 'it goes off on a flare, well over it');
+  assert.ok(b.full < 0.2 && b.flares.length === 0);
+  const two = shot(ahead(b, -140, 50));
+  assert.equal(two.up, 0);
+  assert.ok(two.took > 0, 'the second gets through');
+  ship.dmg.hull = ship.dmg.hullMax;
+  fly(sim, RACKS_OF.fills - 6);
+  assert.ok(b.full < 1);
+  fly(sim, 3);
+  assert.equal(b.full, 1);
+  const three = shot(ahead(b, -140, 50));
+  assert.equal(three.up, 1);
+  assert.equal(three.took, 0);
+});
+
+test('from any side, and from as near as 80, its flares draw a missile off', () => {
+  const sim = assault({ seed: 1 }), b = first(sim), { ship } = b;
+  for (const far of [80, 130]) for (let a = 0; a < 8; a++) {
+    Object.assign(b, { full: 1, lifting: false, lids: 0, flares: [] });
+    ship.dmg.hull = ship.dmg.hullMax;
+    missile(sim, b, new Vector3(far * Math.sin((a * Math.PI) / 4), 0.6 * far, far * Math.cos((a * Math.PI) / 4)).add(ship.flight.position));
+    fly(sim, 3);
+    assert.equal(ship.dmg.hull, ship.dmg.hullMax, `${far} off, ${a} eighths round`);
+  }
+});
+
+test('missiles that come together are drawn off together, six at most; one a second behind them is not', () => {
+  const sim = assault({ seed: 1 }), b = first(sim), { ship } = b, was = ship.dmg.hull;
+  missile(sim, b, ahead(b, -140, 50));
+  missile(sim, b, ahead(b, -138, 54));
+  fly(sim, 1.1);
+  assert.equal(ship.dmg.hull, was);
+  missile(sim, b, ahead(b, -140, 50));
+  fly(sim, 3);
+  assert.ok(ship.dmg.hull < was);
+});
+
+test('shot from ahead alone, each first gun breaks it: its gate slows a pilot, and stops none', () => {
+  for (const gun of ['pulse', 'scatter', 'rail']) {
+    const { damage, rate, pellets = 1 } = { ...ITEMS[gun].base, ...ITEMS[gun].l1 }, sim = assault({ seed: 1 }), b = first(sim);
+    b.ship.stun = 1e3;
+    let t = 0;
+    for (; b.ship.alive && t < 60; t += 1 / rate) {
+      for (let i = 0; i < pellets; i++) sim.projectiles.spawn({ pos: ahead(b, 30), vel: ahead(b, -30).sub(ahead(b, 30)).normalize().multiplyScalar(500), damage, owner: 'player', source: sim.player.id, life: 1, radius: 0.4 });
+      fly(sim, 1 / rate);
+    }
+    assert.ok(!b.ship.alive && t > 2 && t < 30, `${gun}: ${t} s`);
+  }
+});
+
+test('the fight is flown the same again from its seed', () => {
+  const run = () => { const sim = assault({ seed: 7, base: BASES.small }); fly(sim, 70); return sim.enemies.filter((e) => e.alive).map((e) => [e.role, ...e.flight.position.toArray(), e.dmg.hull]); };
+  assert.deepEqual(run(), run());
+});

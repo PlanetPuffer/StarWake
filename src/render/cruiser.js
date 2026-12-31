@@ -303,19 +303,32 @@ export function createCruiser(design, { paints = RIVAL_SAT_PAINTS[RIVAL_SAT_PLAN
 /** The cruisers of a sector under `root`, their blasts through `effects`, lit by the star at `sun`: `add(design, flight)` stands one (`flight` its position and quaternion), `prepare(design)` makes its shapes first, a generator in slices, `update(dt, time, quality, eye)` each frame. */
 export function createCruisers(root, effects, sun) {
   const ships = [], burning = [], blast = (at, size) => effects.explosion(at, size);
-  let fire = null;
+  let fire = null, waits = null; // `waits`: the rogues', made and hidden until it comes, so that it is on the GPU with the rest (warmup.js)
+  const fires = () => (fire ??= createWreckFire(root, MOST * WOUNDS * 4, sun));
   const clear = () => { for (const s of ships.splice(0)) s.dispose(); fire?.sync([], 0, 'high'); };
-  function* prepare(design) { if (design === ROGUE_CRUISER) yield* rogueCruiserSteps(); else for (const fine of [true, false]) yield* shapeSteps(design, fine); }
+  // `prepare('sheath')` is asked for only while a sector loads (its single steps take up to 0.1 s), never in flight; the debug key may hitch.
+  function* prepare(design) {
+    if (design !== ROGUE_CRUISER) { for (const fine of [true, false]) yield* shapeSteps(design, fine); return; }
+    if (waits) return;
+    yield* rogueCruiserSteps();
+    if (waits) return; // (made meanwhile)
+    waits = createRogueCruiser();
+    waits.object.visible = false;
+    waits.object.userData.waits = fires().mesh.userData.waits = true;
+    root.add(waits.object);
+  }
   return {
     ships,
     add(design, { position, quaternion }) {
-      const ship = design === ROGUE_CRUISER ? createRogueCruiser() : createCruiser(design);
+      const ship = design === ROGUE_CRUISER ? waits ?? createRogueCruiser() : createCruiser(design);
+      if (ship === waits) waits = null;
+      ship.object.visible = true;
+      ship.object.userData.waits = false;
       ship.object.position.copy(position);
       ship.object.quaternion.copy(quaternion);
       root.add(ship.object);
       ships.push(ship);
-      fire ??= createWreckFire(root, MOST * WOUNDS * 4, sun);
-      fire.acid(ship.plan.side === 'bloom');
+      fires().acid(ship.plan.side === 'bloom');
       return ship;
     },
     remove(ship) {
@@ -330,6 +343,6 @@ export function createCruisers(root, effects, sun) {
       for (const s of ships) if (s.object.visible) { s.update(dt, eye, blast); burning.push(...s.fires); }
       fire.sync(burning, time, quality);
     },
-    dispose() { clear(); fire?.dispose(); },
+    dispose() { clear(); waits?.dispose(); waits = null; fire?.dispose(); },
   };
 }

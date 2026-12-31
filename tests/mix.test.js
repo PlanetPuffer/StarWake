@@ -124,6 +124,15 @@ test('what gave way to a sound that is cut comes back with it, and nothing else 
   assert.deepEqual(['yours', 'music'].map((name) => turnedTo(mix, name, 3)), [1, DUCKS.warn.music]);
 });
 
+test('a warning that is cut leaves what gave way to another still sounding turned down', () => {
+  const { mix, ctx } = mixed();
+  mix.duck('warn', 0, 1, 'first');
+  mix.duck('warn', 0.5, 2, 'second');
+  ctx.currentTime = 0.8;
+  mix.cut('first', 0.8);
+  assert.deepEqual([1, 2.4, 2.6].map((t) => turnedTo(mix, 'music', t)), [DUCKS.warn.music, DUCKS.warn.music, 1]);
+});
+
 test('an alarm is not held down by the warnings that come after it, however many', () => {
   const { mix, ctx } = mixed();
   mix.duck('alarm', 0, 1.2);

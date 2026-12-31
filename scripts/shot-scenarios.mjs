@@ -28,7 +28,7 @@ import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { WAR_UNITS } from '../src/sim/warunits.js';
 import { planCity } from '../src/gen/city.js';
-import { OUTPOSTS, POST_FLOOR, onPost } from '../src/gen/baseplan.js';
+import { GATES, OUTPOSTS, POST_FLOOR, gateAt, onPost } from '../src/gen/baseplan.js';
 import { BASE_VIEWS } from '../src/render/base/showing.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
@@ -3603,6 +3603,94 @@ const BOMBARD_GUN_SHOTS = () => {
   ];
 };
 
+/**
+ * The rogues' cruiser flown by the sim round you where you hang still, alone with you: `n` pictures `every` seconds apart of what it does from when `till` (page code, `c` the sim's) first holds,
+ * after `does` (page code; `shoot(name)` shoots a part of its plan off, `shoot()` breaks the ship). `eye`: from where, in its own frame as it then stood, the camera going along with it but never turning; null, from your seat with the HUD off;
+ * `both`: each moment from your seat and then from there; `at: 'you'`: in your ship's frame instead. `starts`: the attacks it begins at you, as soon as it is open and over again as they end, each `[name, seconds it waits first]`, and none but those; null, whatever it likes. `hurts`: its hits tell on you (you are made whole again each step): nothing shocks you else.
+ */
+const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], fov = 50, n = 8, every = 0.25, both = false, at = 'it', starts = null, hurts = false, flies = 0 }) => [
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // few rocks, and no freight
+  { call: `(() => {
+    const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, starts = ${JSON.stringify(starts)}, up = new V(0, 1, 0);
+    sim.invincible = ${!hurts}; sim.killAllEnemies(); document.getElementById('hud').style.display = 'none';
+    const c = sim.callRogueCruiser(9), stood = f.position.clone();
+    if (!c) return 'FAIL: it did not come';
+    const step = () => {
+      for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') e.alive = false;
+      f.velocity.set(0, 0, 0);
+      if (${flies} && c.arms.guns.some((g) => g.lit > 0.4)) { f.velocity.subVectors(c.flight.position, stood).normalize(); const to = f.velocity.clone(); f.velocity.multiplyScalar(0.5).addScaledVector(to.cross(up).normalize(), 0.866).multiplyScalar(${flies}); stood.addScaledVector(f.velocity, 1 / 60); }
+      f.position.copy(stood); f.quaternion.setFromRotationMatrix(new M().lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
+      if (starts) {
+        const { arms, fly } = c;
+        arms.rest = 9; arms.under = null;
+        if (!arms.now.length && fly.state === 'glide' && fly.act >= 1 && fly.stay - fly.since > 5) { arms.yours = true; arms.now = starts.map(([name, wait]) => ({ name, wait, mark: sim.player, begun: false, struck: false, lines: [], gun: -1, t: 0 })); }
+      }
+      const { dmg } = sim.player;
+      dmg.hull = dmg.hullMax; dmg.shield = dmg.shieldMax;
+      sw.advance(1 / 60);
+    };
+    const shot = (pos, way, radius) => sim.projectiles.spawn({ pos: pos.clone().addScaledVector(way, radius), vel: way.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    const shoot = (name) => {
+      const p = name ? c.parts.find((q) => q.of === name) : c, way = name && new V(p.mount.offset.x, p.mount.offset.y, 0).normalize().applyQuaternion(c.flight.quaternion);
+      if (name) shot(p.flight.position, way, p.radius + 6); else shot(c.flight.position, new V(0, 1, 0).applyQuaternion(c.flight.quaternion), 60);
+    };
+    let i = 0;
+    for (; i < 7200 && !(${till}); i++) step();
+    if (i === 7200) return 'FAIL: it never did that';
+    const q = c.flight.quaternion.clone();
+    window.__rc = { off: () => (c.gone.size ? 'off: ' + [...c.gone].join(', ') : 'whole'), on(seconds) { for (let k = Math.round(seconds * 60); k > 0; k--) step(); }, look() {
+      if (!eye) return;
+      const cam = sw.gfx.camera, { position, quaternion } = ${at === 'you' ? 'f' : '{ position: c.flight.position, quaternion: q }'}, at = new V(${on}).applyQuaternion(quaternion).add(position);
+      cam.position.set(...eye).applyQuaternion(quaternion).add(position); cam.up.copy(up); cam.lookAt(at); const was = cam.fov; cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); sw.view.redraw();
+      cam.fov = was; cam.updateProjectionMatrix();
+    } };
+    ${does};
+    return 'after ' + sim.time.toFixed(1) + ' s: ' + c.fly.state + ', ' + __rc.off();
+  })()` },
+  ...Array.from({ length: n }, (_, i) => {
+    const on = `__rc.on(${i ? every : 1 / 60})`, nth = String(i + 1).padStart(2, '0');
+    if (!both) return [{ call: `(() => { ${on}; __rc.look(); return __rc.off(); })()` }, { shot: `rogue-${nth}` }];
+    return [{ call: `(() => { ${on}; return __rc.off(); })()` }, { shot: `rogue-${nth}-seat` }, { call: "(() => { __rc.look(); return 'from the side'; })()" }, { shot: `rogue-${nth}-side` }];
+  }).flat(),
+];
+const ROGUE_ACROSS = { eye: [-190, 46, -250], on: [0, -4, -245], fov: 62, both: true, hurts: true }, THREAD_LAID = "c.arms.lines.some((l) => l.ship.of === 'prow' && l.phase === 'hold')";
+const ROGUE_MISSILE = "while (!c.lamps.some((l) => l.shot)) { if (sim.time % 1 < 1 / 60) sim.ordnance.spawn({ kind: 'missile', pos: stood.clone().addScaledVector(up, -4), vel: c.flight.position.clone().sub(stood).setLength(150), damage: 1, life: 9, turnRate: 1, speed: 150, target: c, targetId: c.id, owner: 'player' }); step(); }";
+const ROGUE_BESIDE = [-250, 60, -190], GLIDES = "c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((f) => f.fire > 0.05)";
+/** What it does, by name: from beside it, and as its target sees it. */
+const ROGUE_CRUISERS = {
+  glide: ['gliding round you on its jets', { till: GLIDES, eye: ROGUE_BESIDE, n: 12 }],
+  'glide-seat': ['gliding, from your seat', { till: GLIDES, n: 12 }],
+  opens: ['stopping, turning its prow on you and opening', { till: "c.fly.state !== 'run'", eye: ROGUE_BESIDE, n: 12 }],
+  launch: ['shutting, and off at a run', { till: "c.fly.state === 'shuts'", eye: ROGUE_BESIDE, n: 12 }],
+  'launch-seat': ['shutting and off at a run, from your seat', { till: "c.fly.state === 'shuts'", n: 12 }],
+  kick: ['its engines in the quarter seconds from a launch, from its side', { till: "(c.fly.state === 'run' && window.__was === 'shuts') || ((window.__was = c.fly.state), false)", eye: [-330, 30, 40], n: 9 }],
+  parts: ['a fin, a gun and an engine shot off as it glides', { till: GLIDES, does: "shoot('fin 1'); __rc.on(1); shoot('engine 2'); shoot('gun 4')", eye: [-120, 240, -170], n: 12 }],
+  breaks: ['breaking up', { till: GLIDES, does: 'shoot(); __rc.on(1.8)', eye: ROGUE_BESIDE, n: 12, every: 0.35 }],
+  leaves: ['leaving at its last 15%, from your seat', { till: GLIDES, does: 'c.dmg.hull = 0.14 * c.dmg.hullMax', n: 12, every: 0.7 }],
+  lamps: ['its lamps following you, then burning', { till: "c.arms.lines.some((l) => l.ship.of !== 'prow' && l.phase === 'hold')", eye: ROGUE_BESIDE, n: 8 }],
+  'lamps-seat': ['its lamps on you, from your seat', { till: "c.arms.lines.some((l) => l.ship.of !== 'prow' && l.phase === 'hold')", n: 8 }],
+  nose: ['its point parting for the lightning, from close by', { till: 'c.arms.parts', eye: [-110, 40, -190], on: [0, 0, -90], n: 12 }],
+  lightning: ['its lightning, thread then bolt, from your seat and from beside', { ...ROGUE_ACROSS, starts: [['lightning', 0]], till: `${THREAD_LAID} && c.arms.lines[0].t < 0.35`, n: 8, every: 0.1 }],
+  thread: ['the thread of its lightning feeling its way to you, from your seat and from beside', { ...ROGUE_ACROSS, starts: [['lightning', 0]], till: 'c.arms.lines.length > 0', n: 8 }],
+  shock: ['the shock on your ship', { eye: [6, 5, 16], at: 'you', fov: 50, both: true, hurts: true, starts: [['lightning', 0]], till: 'sim.shocks.length > 0', n: 8, every: 0.2 }],
+  thorns: ['the Bloom thorns: the row that warns, then the thorns', { ...ROGUE_ACROSS, eye: [-170, 130, -260], on: [0, 0, -262], starts: [['thorns', 0]], till: 'c.arms.row.fill > 0.3', n: 10 }],
+  spit: ['the Bloom spit: the muzzle filling, then the stream', { ...ROGUE_ACROSS, starts: [['spit', 0]], till: 'c.arms.guns.some((g) => g.lit > 0.4)', n: 8, every: 0.2 }],
+  'spit-pass': ['its spit as you go past it at boost, from your seat', { ...ROGUE_ACROSS, both: false, eye: null, starts: [['spit', 0]], flies: 150, till: 'c.arms.guns.some((g) => g.lit > 0.4)', n: 16, every: 0.15 }],
+  'rocket-burst': ['its two great rockets ending far off, in their bursts', { ...ROGUE_ACROSS, starts: [['rockets', 0]], till: `(() => { let far = false; sim.ordnance.forEachActive((o) => { far ||= !!o.clearOf?.rogue && o.kind === 'missile' && o.pos.distanceTo(c.flight.position) > 260; }); return far; })()`, does: "sim.ordnance.forEachActive((o) => { if (o.clearOf?.rogue) o.life = 0.01; })", n: 8, every: 0.1 }],
+  great: ['the great shot: its lane, then the slug down it', { ...ROGUE_ACROSS, starts: [['great', 0]], till: 'c.arms.lines.length > 0 && c.arms.lines[0].t < 0.6', n: 12 }],
+  'great-fires': ['the great shot as it leaves', { ...ROGUE_ACROSS, starts: [['great', 0]], till: "c.arms.lines.length > 0 && c.arms.lines[0].phase === 'hold' && c.arms.lines[0].t < 0.04", n: 8, every: 1 / 30 }],
+  volley: ['the volley: its four lanes, then two shells from each gun', { ...ROGUE_ACROSS, starts: [['volley', 0]], till: 'c.arms.lines.length > 0 && c.arms.lines[0].t < 1.1', n: 10 }],
+  'volley-fires': ['the volley as it is fired, its guns swinging over', { ...ROGUE_ACROSS, starts: [['volley', 0]], till: 'c.arms.lines.length > 0 && c.arms.lines[0].t < 0.06', n: 12, every: 0.06 }],
+  rockets: ['the two great rockets: both muzzles light, then they part and come round', { ...ROGUE_ACROSS, starts: [['rockets', 0]], till: 'c.arms.guns.some((g) => g.lit > 0.3)', n: 14 }],
+  charge: ['its charge: its peaks light as it shuts, the lines, then the two beams', { ...ROGUE_ACROSS, eye: [-330, 110, -190], on: [0, 0, -170], starts: [['charge', 0]], till: "c.fly.charging && c.fly.state === 'shuts'", n: 18 }],
+  'charge-near': ['its peaks lighting as it shuts, close by', { eye: [-60, 70, -190], on: [0, 10, -60], fov: 50, hurts: true, starts: [['charge', 0]], till: "c.fly.charging && c.fly.state === 'shuts'", n: 14 }],
+  'charge-lightning': ['its charge with its lightning', { ...ROGUE_ACROSS, eye: [-330, 110, -190], on: [0, 0, -170], starts: [['lightning', 0], ['charge', 1]], till: "c.fly.charging && c.fly.state === 'shuts'", n: 16 }],
+  navies: ['lamps, volley and thorns together', { ...ROGUE_ACROSS, starts: [['lamps', 0], ['volley', 0.4], ['thorns', 0.8]], till: 'c.arms.lines.length > 3', n: 14 }],
+  missile: ['a lamp burning a missile of yours', { ...ROGUE_ACROSS, starts: [], does: ROGUE_MISSILE, n: 8, every: 0.08 }],
+  'lamps-thorns': ['its lamps and thorns together', { ...ROGUE_ACROSS, eye: [-170, 130, -260], on: [0, 0, -262], starts: [['lamps', 0], ['thorns', 1]], till: 'c.arms.row.fill > 0.3 && c.arms.lines.length > 0', n: 10 }],
+  'lightning-spit': ['its lightning and spit together', { ...ROGUE_ACROSS, starts: [['lightning', 0], ['spit', 2.1]], till: `${THREAD_LAID} && c.arms.lines[0].t < 0.5`, n: 10, every: 0.2 }],
+};
+
 const HIVE_AROUND = (tag) => [
   ...HIVE_VIEW(`${tag}-starboard-far`, [900, 180, -120], [0, 0, 0]),
   ...HIVE_VIEW(`${tag}-port-far`, [-900, 180, -120], [0, 0, 0]),
@@ -4001,14 +4089,14 @@ const FAR_VOLLEY = (sky, quality = 'high') => [
   ...[['a', 3], ['b', 14], ['c', 30], ['d', 50], ['e', 70]].flatMap(([k, frames]) => [GUN_WATCH('meridian', sky, 'far', { frames, pick: 'sim.capitals[0]' }), { shot: `volley-${sky}${quality === 'low' ? '-low' : ''}-${k}` }]),
 ];
 
-/** A run in sector `sector` (7 where none is asked) with a usual base, its Radar station II, at the warp with an attack on it offered. */
-const ATTACKED = (side, sector) => [
+/** A run in sector `sector` (7 where none is asked) with a usual base, its Radar station II, at the warp with an attack on it offered, by the other navy or `by`. */
+const ATTACKED = (side, sector, by = null) => [
   { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
   { call: `(() => { const p = starwake.progress; p.credits = 6200; Object.assign(p.base, { last: 'raid',
     lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'power', level: 1 }, l3: { id: 'workshop', level: 1 }, l4: { id: 'radar', level: 2 } }, walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: n % 2 + 1 }])),
     spots: { ...p.base.spots, i1: { id: 'generator', level: 1 }, i2: { id: 'mortar', level: 1 }, i5: { id: 'battery', level: 2 }, w2: { id: 'fieldgun', level: 1 }, w4: { id: 'beamtower', level: 1 }, w7: { id: 'fieldgun', level: 1 }, o1: { id: 'popup', level: 1 } } }); return 'ok'; })()` },
   ...launchFromDock(sector > 1 ? sector : 7), ...invincible,
-  { call: `(() => starwake.anger(starwake.run.side === 'compact' ? 'hegemony' : 'compact') && starwake.warpToRoute() ? 'ok' : 'FAIL')()` }, { wait: 200 }, FRAMES(130), { wait: 1700 },
+  { call: `(() => starwake.anger(${by ? `'${by}'` : "starwake.run.side === 'compact' ? 'hegemony' : 'compact'"}) && starwake.warpToRoute() ? 'ok' : 'FAIL')()` }, { wait: 200 }, FRAMES(130), { wait: 1700 },
 ];
 /** `n` frames of the game, each its step and its drawing. */
 const FRAMES = (n) => ({ call: `(() => { for (let i = 0; i < ${n}; i++) starwake.advance(1 / 60); return 'ok'; })()` });
@@ -4842,6 +4930,11 @@ const onShore = (at, to, stays = 'false') => ({ call: `(() => { const sim = star
       dispatchEvent(new MouseEvent('mousemove', { clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true }));
       for (let i = 0; i < 40; i++) { f.position.copy(at); f.quaternion.setFromAxisAngle(new V(0, 1, 0), yaw).multiply(up.setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); f.velocity.set(0, 0, 0); starwake.advance(0.05); }
       return 'ok'; })()` });
+/** What the Bloom's digger is shown drilling, and page code for which `e` that is. */
+const DIGGER_AT = {
+  tower: ['the tower', "e.stand?.id === 'tower'"], house: ['the homes', "e.stand?.id === 'homes'"], power: ['the power house', "e.stand?.id === 'power'"], generator: ['the shield generator', "e.role === 'generator'"], battery: ['a gun battery', "e.role === 'battery'"],
+  wall: ['the wall', "e === d.pack.section"], gate: ['the gate', "e === gate()"],
+};
 export const SCENARIOS = {
   'rogue-space': {
     describe: "the rogues' space (Tab+Home; `--seed` lays it out): from the seat as you come in, back along the lane, in the mouth of a thick place, inside it, beside the first ship and from afar; `BARE=1`: without the HUD",
@@ -5079,6 +5172,10 @@ export const SCENARIOS = {
       ];
     },
   },
+  ...Object.fromEntries(Object.entries(ROGUE_CRUISERS).map(([name, [what, how]]) => [`rogue-cruiser-${name}`, {
+    describe: `the rogues' cruiser flown by the sim: ${what}`,
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...ROGUE_CRUISER(how)],
+  }])),
   crescent: {
     describe: "the Crescent, the Bloom's cruiser, in play: its lines out, a wreck in the cradle, going aft, out of the gate awake, a winch off, broken up",
     steps: ({ side, sector }) => [
@@ -6083,6 +6180,8 @@ export const SCENARIOS = {
           ...till("(sat.great.fired > 0 ? (sw.fired ??= s.time) < s.time - 0.12 : (f.cruiser && s.time > 101 && f.cruiser.volley && f.mark(f.cruiser.vital.find((x) => x.alive)), false))", 'gun', 'The great gun, on their cruiser', [430, 60, 260], [-60, 70, -300], 66),
           ...till('!sat.whole && (sw.fell ??= s.time) < s.time - 0.9', 'broken', 'Broken by the fourth', [-300, 90, -430], [0, -30, 0]),
         ] : []),
+        ...(parts.includes('sear') ? [...start(4), ...till('f.cruiser?.charge.phase === \'run\' && f.cruiser.charge.sat && f.cruiser.charge.t > 3', 'charge', 'The Crescent, on its way at it (BY=bloom)', [-420, 200, -160], [0, 0, -300]),
+          ...till('sat.seared > 0 && sat.seared < 57', 'seared', 'Seared: its lights and guns out', [260, 90, 330], [0, -20, 0]), ...till('sat.seared < 56', 'seared-seat', 'From your seat')] : []),
         ...(parts.includes('seat') ? [...start(4), ...till('s.time > 1.2', 'seat', 'From your seat, as you come out'), ...till("f.cruiser?.volley && s.time > 80", 'seat-aims', 'Their cruiser takes aim at it')] : []),
       ];
     },
@@ -6531,6 +6630,34 @@ export const SCENARIOS = {
         FRAMES(45), { shot: '5-out-of-the-clouds' }, FRAMES(150), { shot: '6-over-it' },
         { call: `(() => { starwake.sim.baseFight.stands.tower.dmg.hull *= 0.4; for (let i = 0; i < 40; i++) starwake.advance(1 / 60); window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { wait: 200 }, { shot: '7-pause' },
         { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.progress.base.fell ? 'ok' : 'FAIL: it stands'; })()` }, { wait: 2600 }, { shot: '8-run-over' },
+      ];
+    },
+  },
+  bloomcomes: {
+    describe: 'the Bloom comes for your base in a run (--gpu --sheet): the warning and your base on the map, its card, the build map, and by turns an attack on the ground, over it and in both places: the first pods, `MORE PODS`, held to its end, then one lost and the page after',
+    steps: ({ side, sector }) => {
+      const card = `document.querySelector('.route-dest[data-base]')`, go = `[...document.querySelectorAll('.bm-panel .bm-do')].find((b) => b.textContent === 'Go')`;
+      /** The first attack from the asked sector on whose card says `what`, chosen on the map. */
+      const met = (what) => ({ call: `(() => {
+        for (let n = ${sector > 1 ? sector : 8}; n < 60; n++) {
+          starwake.jumpToSector(n, { planet: false, battle: null, capital: null, warped: false }); starwake.advance(1 / 60);
+          if (!starwake.anger('bloom') || !starwake.warpToRoute()) return 'FAIL: no attack';
+          ${card}.focus();
+          if (${what}.test(${card}.getAttribute('aria-label'))) return 'from sector ' + n;
+        }
+        return 'FAIL: none so';
+      })()` });
+      const fly = (seconds, until) => ({ call: `(() => { const s = starwake.sim; for (let i = 0; i < ${seconds} * 30; i++) { s.invincible = true; for (const t of s.standing) if (t.stand.kind === 'tower') t.dmg.hull = t.dmg.hullMax; if (${until}) return 'ok'; starwake.advance(1 / 30); } return 'FAIL: ' + starwake.mode; })()` });
+      const begun = [{ call: `(() => { ${card}.click(); ${go}.click(); return 'ok'; })()` }, { wait: 100 }, { call: `(() => { starwake.settleJump(); starwake.loop.setPaused(true); starwake.sim.invincible = true; return starwake.sim.baseFight?.by === 'bloom' ? 'ok' : 'FAIL: ' + starwake.mode; })()` }];
+      const said = (word) => `/${word}/.test(document.getElementById('hud').textContent)`;
+      return [
+        ...ATTACKED(side, sector, 'bloom'), met('/ASSAULT.*ABOVE AND BELOW/s'), FRAMES(130), { wait: 1700 }, { shot: '1-map' }, { call: `(() => { document.activeElement.blur(); ${card}.focus(); return 'ok'; })()` }, { wait: 100 }, { shot: '2-card' },
+        { call: `(() => { ${card}.click(); return 'ok'; })()` }, { wait: 200 }, { shot: '3-build-map' }, { call: `(() => { for (let i = 0; i < 2; i++) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); return 'ok'; })()` },
+        met('/ON THE GROUND/'), FRAMES(130), { wait: 1700 }, ...begun, fly(60, `s.baseFight.landings.some((k) => k.phase === 'falls')`), FRAMES(60), { shot: '4-pods' }, fly(150, said('MORE PODS')), FRAMES(20), { shot: '5-more-pods' },
+        { call: `(() => { const s = starwake.sim; for (let i = 0; i < 400 * 30 && s.baseFight.over === null; i++) { s.invincible = true; if (i % 15 === 0) s.killAllEnemies(); starwake.advance(1 / 30); } return s.baseFight.over === 'won' ? 'ok' : 'FAIL: ' + s.baseFight.over; })()` }, FRAMES(30), { shot: '6-held' },
+        met('/IN SPACE/'), FRAMES(130), { wait: 1700 }, ...begun, fly(90, `s.enemies.some((e) => e.role === 'shellpod')`), FRAMES(400), { shot: '7-in-space' },
+        met('/ON THE GROUND/'), FRAMES(130), { wait: 1700 }, ...begun, FRAMES(120),
+        { call: `(() => { starwake.sim.baseFight.stands.tower.dmg.hull = 1; window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { wait: 200 }, { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.progress.base.fell ? 'ok' : 'FAIL: it stands'; })()` }, { wait: 2600 }, { shot: '8-fallen' },
       ];
     },
   },
@@ -8410,6 +8537,68 @@ export const SCENARIOS = {
       ];
     },
   },
+  ...Object.fromEntries(Object.entries({
+    // The Bloom's digger (sim/digger.js), a quarter of a second between pictures, each sixtieth of it drawn (advance() draws one frame however long it steps, and sparks, chips and light age by the frame): [what it shows, when it starts, frames, the eye off it by its heading (aside, up, ahead), how wide it looks, what is done as it starts, what sets it before a thing once it is out and rolls, and pictures a second apart when it has drilled for eight seconds and is broken].
+    'digger-rolls': ['climbs out of its pod and rolls off, on its rim', "d.phase === 'climbs'", 20, [17, 5, 12], 60],
+    'digger-rolls-seat': ['the same from a fighter low over the ground', "d.phase === 'climbs'", 12, [-60, 37, 70], 50],
+    'digger-digs': ['tips blades first and cuts itself under', "d.phase === 'tips'", 16, [13, 9, 15], 60],
+    'digger-digs-seat': ['the same from a fighter low over the ground', "d.phase === 'tips'", 12, [55, 24, 60], 50],
+    'digger-line-seat': ['the line it breaks as it goes under, from a fighter over it', "d.phase === 'under' && d.broken > 5", 12, [95, 45, 60], 50],
+    'digger-rises': ['comes up through the floor and makes for what it will drill', "d.phase === 'rises'", 16, [15, 9, -10], 60],
+    'digger-drills': ['turning against what it drills, chips flying off', "d.phase === 'drills' && d.face >= 1", 12, [14, 4, 3], 60],
+    'digger-drills-seat': ['the same from a fighter low over the ground', "d.phase === 'drills' && d.face >= 1", 12, [60, 26, -65], 50],
+    ...Object.fromEntries(Object.entries(DIGGER_AT).map(([name, [what, which]]) => [`digger-at-${name}`, [`against ${what}, then broken there and the scar it leaves`, "d.phase === 'drills' && d.face >= 1", 12, [12, 5, -4], 60, '', `const e = things().find((e) => ${which}); if (!e) return 'FAIL: there is none'; if (!before(d, e)) return 'FAIL: no way to it';`, 6]])),
+    'digger-cuts': ['at each of those in turn, four seconds and seven in, from beside it and from a fighter some 70 off; then the scar in each, square on', '', 0, [], 60],
+    'digger-thrown': ['thrown out of the ground by a blast: tumbles, stands up, shakes, rolls on', "d.phase === 'under' && d.broken > 5", 14, [18, 9, 16], 60, 'd.ship.thrown = true;'],
+    'digger-dies': ['broken as it rolls: its blades fall and stay', "d.phase === 'rolls' && d.t > 1", 10, [15, 7, 13], 60, 'breaks(d);'],
+  }).map(([name, [what, when, frames, off, fov, first = '', against = '', more = 0]]) => [name, {
+    describe: `the Bloom's digger ${what}${frames ? ': frames a quarter of a second apart' : ''}`,
+    steps: ({ side, sector }) => {
+      const run = (code) => ({ call: `(() => { const { sim, gfx, view } = starwake, f = sim.player.flight, fight = sim.baseFight;
+        const still = () => { for (const e of sim.enemies) { if (e.friendly) e.stun = 1e9; else if (['shellpod', 'bell', 'bulwark', 'digger'].includes(e.role)) { e.hidden = true; if (starwake.digger && e.role === 'bell') e.stun = 1e9; } else if (!e.mount && !e.seatedOn) e.alive = false; } f.position.set(0, 900, 0); f.velocity.set(0, 0, 0); };
+        const all = () => fight.packs.flatMap((p) => p.bells).filter((b) => b.digger), step = (s) => { still(); starwake.advance(s); };
+        const breaks = (d) => { d.ship.flight.velocity.set(0, 0, 0); sim.projectiles.spawn({ pos: d.ship.flight.position.clone().add({ x: 9 * Math.sin(d.yaw), y: 25, z: 9 * Math.cos(d.yaw) }), vel: d.ship.flight.position.clone().set(-108 * Math.sin(d.yaw), -300, -108 * Math.cos(d.yaw)), damage: 4 * d.ship.dmg.hullMax, owner: 'player', life: 1, radius: 3, source: sim.player.id }); };
+        const things = () => [...sim.standing, ...fight.guns.guns.map((g) => g.ship)].filter((e) => e.alive), gate = () => { const g = ${JSON.stringify(gateAt(GATES[2]))}, off = (e) => Math.hypot(e.flight.position.x - g[0], e.flight.position.z - g[1]); return things().filter((e) => e.stand?.kind === 'wall').sort((a, b) => off(a) - off(b))[0]; };
+        // Set down beside \`e\` with nothing else to go for as it chooses: all else is elsewhere for that one step.
+        const before = (d, e) => {
+          for (const b of fight.packs.flatMap((k) => k.bells)) if (b !== d && b.ship.alive) { b.ship.dmg.hull = 0; b.ship.alive = false; } // (a bulwark's way keeps it from a door)
+          const p = e.flight.position, wall = e.stand?.kind === 'wall', c = Math.hypot(p.x, p.z), rest = things().filter((o) => o !== e && !(o.stand?.kind === 'wall')).map((o) => [o, o.flight.position.x]);
+          for (let k = 0; k < 24 && d.on !== e; k++) {
+            const a = wall ? Math.atan2(p.z, p.x) : Math.atan2(-p.z, -p.x) + k * 0.262, far = wall ? 30 : 16 + 2 * (k % 6), x = p.x + far * Math.cos(a), z = p.z + far * Math.sin(a);
+            if (wall) { const from = { x: p.x + (80 * p.x) / c, z: p.z + (80 * p.z) / c }; d.pack = { ...d.pack, section: e, lane: { ...d.pack.lane, points: [from, { x: p.x, z: p.z }], went: [0, 80], breach: 1 } }; }
+            Object.assign(d, { phase: 'goes', t: 0, look: 0, off: null, on: null, door: null, inside: !wall, out: wall, sink: 0, tip: 0, face: 0 });
+            d.ship.under = false; d.ship.hidden = true; d.ship.flight.position.set(x, sim.terrain.surfaceAt(x, z) + 6, z);
+            for (const [o] of rest) o.flight.position.x = 1e5;
+            step(1 / 60);
+            for (const [o, was] of rest) o.flight.position.x = was;
+          }
+          return d.on === e;
+        };
+        ${code} })()` });
+      const see = `const d = starwake.digger, at = d.ship.flight.position; starwake.eye ??= (() => { const [a, u, h] = ${JSON.stringify(off)}, s = Math.sin(d.yaw), c = Math.cos(d.yaw); return at.clone().add({ x: a * c - h * s, y: u, z: -a * s - h * c }); })();
+        const cam = gfx.camera, to = at.clone(); to.y += Math.min(d.sink, 6); cam.position.copy(starwake.eye); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(to); cam.updateMatrixWorld(); view.redraw(); gfx.render(); return d.phase + ' ' + d.t.toFixed(2);`;
+      const comes = [...launchRun(side, Math.max(sector, 8)), ...invincible,
+        { call: "(() => { document.getElementById('hud').style.display = 'none'; starwake.day.set(12); return starwake.attackBase('full', 'bloom', 'assault') || 'FAIL: no attack'; })()" }];
+      if (!frames) {
+        const eye = ([a, u, h], fov, up = 0) => `const { at, yaw } = starwake.at, s = Math.sin(yaw), c = Math.cos(yaw), cam = gfx.camera; cam.position.copy(at).add({ x: ${a} * c - ${h} * s, y: ${u}, z: ${-a} * s - ${h} * c }); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(at.clone().add({ x: 0, y: ${up}, z: 0 })); cam.updateMatrixWorld(); view.redraw(); gfx.render(); return 'ok';`;
+        const works = (s) => `for (let k = 0; k < ${s * 30}; k++) { d.on.dmg.hull = d.on.dmg.hullMax; step(1 / 30); }`;
+        return [...comes,
+          run("for (let t = 0; t < 150; t += 0.25) { step(0.25); const d = all()[0]; if (d?.phase === 'rolls' && d.t > 0.6) { starwake.digger = d; starwake.places = {}; return 'ok'; } } return 'FAIL: none came';"),
+          ...Object.entries(DIGGER_AT).flatMap(([thing, [, which]]) => [
+            run(`const d = starwake.digger, e = things().find((e) => ${which}); if (!e) return 'FAIL: no ${thing}, but ' + fight.guns.guns.map((g) => g.ship.role + g.ship.alive); if (!before(d, e)) return 'FAIL: no way to ${thing}'; for (let k = 0; k < 900 && !(d.phase === 'drills' && d.face >= 1); k++) { e.dmg.hull = e.dmg.hullMax; step(1 / 30); } if (d.on !== e || d.face < 1) return 'FAIL: it never drilled ${thing}: ' + d.phase; ${works(4)} starwake.at = starwake.places['${thing}'] = { at: d.ship.flight.position.clone(), yaw: d.yaw }; ${eye([17, 4, -4], 50)}`), { shot: `${thing}-1-beside` },
+            run(eye([34, 20, -58], 70)), { shot: `${thing}-2-seat` },
+            run(`const d = starwake.digger; ${works(3)} ${eye([-30, 30, -55], 70)}`), { shot: `${thing}-3-seat` }]),
+          run("starwake.digger.ship.flight.velocity.set(0, 0, 0); for (const b of all()) { b.ship.dmg.hull = 0; b.ship.alive = false; } for (let k = 0; k < 240; k++) step(1 / 30); return 'ok';"),
+          ...Object.keys(DIGGER_AT).flatMap((thing) => [run(`starwake.at = starwake.places['${thing}']; ${eye([3, 3, -13], 70)}`), { shot: `${thing}-4-scar` }]),
+        ];
+      }
+      return [...comes,
+        run(`for (let t = 0; t < 150;) { const by = starwake.digger ? 0.15 : 0.25; t += by; step(by); const d = starwake.digger ?? all()[0]; if (!d) continue; starwake.digger = d; if (${against ? 'true' : 'false'} && !starwake.set) { if (d.phase !== 'rolls' || d.t < 0.6) continue; starwake.set = true; ${against} } if (${when}) { ${first} return 'at ' + sim.time.toFixed(1); } } return 'FAIL: it never came to that: ' + JSON.stringify([sim.time, sim.baseFight === fight, fight.landings.map((k) => k.phase), fight.packs.map((p) => p.bells.length), starwake.digger?.phase]);`),
+        ...Array.from({ length: frames }, (_, i) => [run(`${i ? 'for (let k = 0; k < 15; k++) step(1 / 60);' : ''} ${see}`), { shot: String(i).padStart(2, '0') }]).flat(),
+        ...Array.from({ length: more }, (_, i) => [run(`const b = starwake.digger; ${i ? '' : 'for (let k = 0; k < 300; k++) step(1 / 60); breaks(b);'} for (let k = 0; k < 60; k++) step(1 / 60); ${see}`), { shot: `scar-${i}` }]).flat(),
+      ];
+    },
+  }])),
   'bloom-both': {
     describe: "the Bloom's assault above and below at once (Tab+Delete, four times): its ship up there as you come down; a pod let go above seen falling below; up again to it wounded, seats empty and a winch gone; broken, and what is seen of that from the ground, near its fall and some seconds on; the sky clear after",
     steps: ({ side, sector }) => {

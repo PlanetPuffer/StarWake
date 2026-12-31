@@ -74,7 +74,7 @@ function hero(s) {
   const war = s.war, ended = war?.resolved;
   if (s.base?.fell) {
     return { kind: 'fell', tone: 'danger', crown: null, big: `${BASE_NAME} has fallen`, count: null, under: [
-      [`The ${SIDES[s.base.by].short} ransacked it and brought the tower down. Everything is broken, and still yours. What it brought down is rebuilt at half the usual price.`],
+      [`The ${SIDES[s.base.by].short} ${s.base.by === 'bloom' ? 'overran' : 'ransacked'} it and brought the tower down. Everything is broken, and still yours. What it brought down is rebuilt at half the usual price.`],
       [`They will not be back for ${QUIET} sectors.`],
     ] };
   }

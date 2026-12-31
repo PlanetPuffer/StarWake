@@ -59,9 +59,9 @@ export const alienWorld = (territory, you) => bloomIn(territory) || homeGround(t
 /**
  * The side that builds the raider roles no wave plans for in a sector held by `territory` (a boss's fighters, a
  * caller's pack, a surface's fliers and defences, a distress call's raid): its holder, or the rogues in no one's space
- * and in the Bloom's (its fusions are planned in its waves alone: see run.js planWaves).
+ * and in the Bloom's, or over your base where it attacks (its fusions are planned in its waves alone: see run.js planWaves).
  */
-export const raiderSide = (territory) => (!territory || bloomHeld(territory) ? 'rogue' : territory.sides[0]);
+export const raiderSide = (territory) => (!territory || territory.sides[0] === 'bloom' ? 'rogue' : territory.sides[0]);
 
 /** Whether a pilot flying for `side` flies for no one (null: unaligned): not for a navy, nor for the Bloom. */
 const unaligned = (side) => !PLAYABLE_SIDES.includes(side);

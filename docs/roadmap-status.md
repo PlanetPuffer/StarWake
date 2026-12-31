@@ -93,7 +93,7 @@ The owner's approved queue; specs are in `docs/superpowers/specs/`.
    (11; needs its design first, till then your own space deals no battle); enemy towns and defending yours (12 to 14);
    stalkers in the defence (15); the walker yard (20); your own walker (21).
 
-The rogue cruiser joins the queue once the owner has picked a shape (no spec yet).
+The rogue cruiser (H picked, spec `2026-12-30-rogue-cruiser-design.md`) is building: see its own heading below.
 
 **Parked**
 
@@ -115,7 +115,7 @@ the Pulsar. Offered and not taken: the Foundry, the Claw, the Siege Gun, the Ram
 - As hard as it plays today is fine, harder than other sectors. Nothing may be seen to appear or change as you fly near (this holds everywhere).
 - Littered space, fuller but not messy, no town built of it, no gloom. The Breaking Shore is seen at sunrise.
 
-**The rogue cruiser** (H, the sheath: spec `docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md`; its model is built, PR 1 of 7)
+**The rogue cruiser** (H, the sheath: spec `docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md`; PRs 1 to 4 of 7 built: its model, its flying and all its weapons, behind Tab+Space)
 - Like a pirate ship of space, not of the sea, and not one more warship. It comes only when rogues join a fight as the
   third side.
 - Two arrivals: with its gang, or waiting at the edge till both sides are worn. It chases, gets away hurt and comes back
@@ -159,8 +159,6 @@ the Pulsar. Offered and not taken: the Foundry, the Claw, the Siege Gun, the Ram
 
 The coordinating session's pick first where there is one. Nothing here blocks the queue.
 
-- **The rogue cruiser:** which shape, G (parts in two, fins outside), H (armour slides back off its guns) or K (a long arm
-  of guns)? All three were shown (sheets on the two branches above); no pick yet.
 - **The Breaking Shore:** a night as well? (Sunrise always, at first.)
 - **Ground war** (§16): do the rules against just gunning the walker yard's and the siege's objective read well?
 - **Fleet battles:** strong scripted pilots win 95 to 100% where about 70% was approved (it never held). If battles feel

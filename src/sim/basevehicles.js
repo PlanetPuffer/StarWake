@@ -131,7 +131,7 @@ export function baseGround(sim, guns, garage = false, gapes = () => false) {
   const ways = garage ? WAYS_BY_GARAGE : WAYS;
   return {
     ways, lane: (w, kind, i, follows) => laneFor(w, kind, i, follows, ways), atGoal: JOBS[0], halt,
-    marks: [...guns.guns.map(({ ship }) => ({ e: ship, kind: 'gun' })), ...sim.standing.map((s) => ({ e: s, kind: s.stand.id === 'garage' ? 'garage' : s.stand.kind }))],
+    marks: [...guns.guns.map(({ at, ship }) => ({ e: ship, kind: 'gun', at })), ...sim.standing.map((s) => ({ e: s, kind: s.stand.id === 'garage' ? 'garage' : s.stand.kind }))],
     closes: (way) => (way.section === GARAGE_GATE.section && BY_GATE.has(way.points[way.breach]) && gapes() ? null : sim.standing.find((s) => s.stand.at === `wall${way.section}`) ?? null),
     route: sim.terrain.wayTo, tall: (x, z) => Math.hypot(x, z) < SPIRE,
     jobOf: (kind, n) => (kind === 'siegegun' ? SHELLS : kind === 'stalker' ? HUNTS : JOBS[n % 3]),

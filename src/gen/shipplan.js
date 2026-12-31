@@ -48,6 +48,8 @@ export const OVARCH_GROWN = 33;
 export const MARKER_R = 14;
 
 export const POD_REACH = 9;
+const BULWARK_REACH = 6.8; // units: the Bloom's shield walker's, as it is hit
+const DIGGER_REACH = 4.8; // units: its digger's, as it is hit
 const BELL_REACH = 3.7; // units: a shell pod's and a soldier's, as they are hit
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], starwake: [9.8, 9.8], // there is one
@@ -76,7 +78,7 @@ export const ROLE_RADIUS = {
   // (tests/partsfit.test.js).
   pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [15, 16.5], firenode: [11, 12], coolant: [12, 13], coupling: [15, 16], forge: [22, 24],
   crawlerrack: [6, 7], crawlergun: [5, 9.5], // …and a command crawler's, whose size its own drawing gives (shipkit/crawlers.js)
-  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], keellens: [10, 11], satdish: [16, 17], satheart: [15, 16], linewinch: [13, 14], sterngate: [20, 21], hornpeak: [12, 13], sterndrive: [15, 16], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
+  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], keellens: [10, 11], satdish: [16, 17], satheart: [15, 16], linewinch: [13, 14], sterngate: [20, 21], hornpeak: [12, 13], sterndrive: [15, 16], sheathfin: [24, 25], sheathgun: [11, 12], sheathpoint: [16, 17], sheathpeak: [9, 10], sheathengine: [25, 26], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4],
@@ -97,7 +99,7 @@ export const ROLE_RADIUS = {
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
   fieldgun: [6, 7],
   popup: [7.5, 8.5], flakbattery: [9, 9.5], rocketcarrier: [9, 9.5], repairrig: [8.5, 9.2], smokegun: [9, 9.5], // a guard's most: under the smallest of the targets it stands among
-  shellpod: [POD_REACH, POD_REACH], bell: [BELL_REACH, BELL_REACH], // what the Bloom lands on your base (sim/basepods.js, sim/packs.js), as big as it is drawn
+  shellpod: [POD_REACH, POD_REACH], bell: [BELL_REACH, BELL_REACH], bulwark: [BULWARK_REACH, BULWARK_REACH], digger: [DIGGER_REACH, DIGGER_REACH], // what the Bloom lands on your base (sim/basepods.js, sim/packs.js), as big as it is drawn
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
   vehicle: [8.6, 8.6], // an attacker's on your base's ground, as big as it is drawn (shipkit/vehicles.js)
   truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
@@ -1722,6 +1724,10 @@ function shellpodDesign() {
 function bellDesign() {
   return { design: 'bell', reach: BELL_REACH, foot: 3.2, parts: [part('bell', 'box', [3.6, 3.4, 3.6], [0, 1.4, 0]), part('ring', 'box', [6, 1, 6], [0, -1, 0], { material: 'accent' })], engines: [], guns: [] };
 }
+/** What goes ahead of some of them (sim/bulwark.js): its gate before, the rest of it behind, hung low (drawn in gen/shipkit/bulwark.js). */
+function bulwarkDesign() {
+  return { design: 'bulwark', reach: BULWARK_REACH, foot: 5.46, parts: [part('gate', 'box', [11.6, 6.2, 2.4], [0, 0.9, -4.4]), part('body', 'box', [10.6, 5.2, 10], [0, 0, 2.4], { material: 'accent' })], engines: [], guns: [] };
+}
 
 /** A command drone: a lantern between two plates, a big pod at each corner and a mast above and below. */
 function commandDroneDesign() {
@@ -1996,9 +2002,13 @@ function gearDesign(r) {
   for (let k = 0; k <= N / 2; k++) parts.push(part('tooth', 'box', [w, T, len], round(k * step, 1 + len / 2 - 0.02), { rot: [0, -k * step, 0], mirror: k > 0 && k < N / 2, material: 'dark' }));
   return { design: spoked ? 'spoked' : 'spur', parts, engines: [], guns: [] };
 }
+/** What goes under the wall (sim/digger.js): a ring on its rim, its middle 4.76 over the ground. */
+function diggerDesign() {
+  return { design: 'digger', reach: DIGGER_REACH, foot: 4.76, parts: [part('ring', 'box', [2.6, 8.2, 8.2], [0, 0, 0]), part('heart', 'box', [3.2, 3.2, 3.2], [0, 0, 0], { material: 'accent' })], engines: [], guns: [] };
+}
 
 const DESIGNS = {
-  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], flagdrone: [commandDroneDesign], marker: [markerDesign], shellpod: [shellpodDesign], bell: [bellDesign],
+  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], flagdrone: [commandDroneDesign], marker: [markerDesign], shellpod: [shellpodDesign], bell: [bellDesign], bulwark: [bulwarkDesign], digger: [diggerDesign],
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign], starwake: [starwakeDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
@@ -2006,7 +2016,7 @@ const DESIGNS = {
   carrier: [(r, loadout, form = 3) => carrierPlan(form)], turret: [turretDesign], hangar: [hangarDesign],
   deckgun: [WARSHIP_PARTS.deckgun],
   pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [emitterDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
-  crawlerrack: [nodeDesign], crawlergun: [nodeDesign], lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], keellens: [capacitorDesign], satdish: [capacitorDesign], satheart: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], hornpeak: [capacitorDesign], sterndrive: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
+  crawlerrack: [nodeDesign], crawlergun: [nodeDesign], lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], keellens: [capacitorDesign], satdish: [capacitorDesign], satheart: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], hornpeak: [capacitorDesign], sterndrive: [capacitorDesign], sheathfin: [capacitorDesign], sheathgun: [nodeDesign], sheathpoint: [capacitorDesign], sheathpeak: [nodeDesign], sheathengine: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
   bridge: [WARSHIP_PARTS.bridge], // the Carrier's

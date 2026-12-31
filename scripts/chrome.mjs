@@ -1,5 +1,5 @@
 // Chrome for the tools that make pictures and measure them (film/film.mjs, studio/open.mjs and round.mjs, shot.mjs,
-// tests/tools/gpuframe.mjs and heat.mjs), with a limit on every wait on it. A Chrome on a busy machine can start and then never answer, to a new tab or to being closed, and Playwright waits
+// tests/tools/gpuframe.mjs and heat.mjs) and for the tests that open a page (`onPage`), with a limit on every wait on it. A Chrome on a busy machine can start and then never answer, to a new tab or to being closed, and Playwright waits
 // for ever on most calls: here a wait that runs out ends that Chrome by its process, and the work is tried once more in a
 // fresh one. No Chrome is left behind, interrupted or not. STARWAKE_WAIT_SCALE stretches (or shortens) these limits
 // (not Playwright's own 30 s on a page's load).
@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from './shot-lib.mjs';
 
 /** The longest waits, in seconds: many times what each takes at a load of 25. */
-export const LIMIT = Object.freeze({ launch: 60, load: 120, set: 180, frame: 60, sheet: 60, close: 15 });
+export const LIMIT = Object.freeze({ launch: 60, load: 120, set: 180, frame: 60, sheet: 60, page: 150, close: 15 });
 const scaled = (seconds) => seconds * (Number(process.env.STARWAKE_WAIT_SCALE) || 1);
 
 export class Stalled extends Error {}
@@ -22,7 +22,8 @@ export function within(seconds, what, promise) {
 }
 
 /** Whether `error` is the browser's failing (stalled, crashed, gone), which a fresh one may mend, and not the work's. */
-export const lost = (error, browser) => !browser?.isConnected() || error instanceof Stalled || error.name === 'TimeoutError' || /crashed|has been closed/.test(error.message);
+export const lost = (error, browser) => error.code !== 'ERR_ASSERTION'
+  && (!browser?.isConnected() || error instanceof Stalled || error.name === 'TimeoutError' || /crashed|has been closed/.test(error.message));
 
 let watching = false;
 // An interrupted tool exits at once, and Playwright kills its browsers as it does (its own handlers would first ask a
@@ -36,9 +37,9 @@ function exitOnSignals() {
 let started = 0;
 /**
  * A headless Chrome, on the GPU unless `gpu` is false, with any more switches in `args`: `{ browser, kill(), end() }`.
- * `end` closes it, by force if it will not.
+ * `switches` is all it is started with, for a caller that wants none of the usual ones. `end` closes it, by force if it will not.
  */
-export async function startChrome({ gpu = true, args = [] } = {}) {
+export async function startChrome({ gpu = true, args = [], switches = chromeArgs({ gpu }) } = {}) {
   exitOnSignals();
   // Playwright gives no hold on the process it starts, and does not end one that never answered its start: Node tells of
   // every child process made, and this one is known by a switch of its own, which Chrome passes over.
@@ -54,7 +55,7 @@ export async function startChrome({ gpu = true, args = [] } = {}) {
   subscribe('child_process', note);
   try {
     browser = await chromium.launch({
-      executablePath: findChrome(), args: [...chromeArgs({ gpu }), ...args, mark], timeout: Math.round(scaled(LIMIT.launch) * 1000),
+      executablePath: findChrome(), args: [...switches, ...args, mark], timeout: Math.round(scaled(LIMIT.launch) * 1000),
       handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
     });
   } catch (error) {
@@ -97,4 +98,16 @@ export function keeper(open, start = startChrome) {
     }
   }
   return { use, end };
+}
+
+/**
+ * A test's work on a new page: `await onPage(t.name, async (page) => ..., { switches })` gives what the work gives. It has
+ * `seconds` to come to its end, in a Chrome of its own that is ended afterwards; a browser that fails is dealt with as
+ * `keeper` does, so the work starts over from its first line. A failed assertion is thrown as it is.
+ */
+export async function onPage(name, work, { switches = ['--headless=new'], seconds = LIMIT.page, start = startChrome } = {}) {
+  const chrome = keeper((browser) => browser, () => start({ switches }));
+  try {
+    return await chrome.use(name, (browser) => within(seconds, 'the work on the page', browser.newPage().then(work)));
+  } finally { await chrome.end(); }
 }

@@ -89,6 +89,10 @@ whole. Each tool's own header says more.
   pilot took; `--mortal`: flown with its own hull, and how often it won; `--share 0.5`: only that part of every hit
   lands, for a pilot who dodges the rest; `--ships all`: every ship you can fly, stock, with its own hull; `--misses 0.25`: the pilot gets out of
   an Organ's sound, but for that share it never notices). The limits: `tests/bosstime.test.js`.
+- `node tests/tools/roguecruiserflown.mjs [--pilots still,c80] [--lost -,1,02,012,-e1] [--seeds 6] [--from 1] [--charge] [--within 0]`, or `--trace <pilot> [--lost 012]
+  [--seed 3] [--from 20] [--to 40]`: how the rogues' cruiser flies round calm pilots, chasers, one sitting on its stern and one ramming, with fins and engines
+  lost: longest run, charge and opening, shortest glide, share of the time gliding, nearest its hull came and the flights it touched in; or one flight every
+  half second. For a change to its flying or its weapons; the limits: `tests/roguecruiserflight.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/gatefight.mjs [--hands average,good] [--dodge] [--stages 1,2] [--held] [--only wall,lid] [--seeds n] [--wing n] [--ship wayfarer]`: the fight with the Gate, the last boss, stage by
@@ -124,8 +128,11 @@ whole. Each tool's own header says more.
 - `npm run film -- garage-fights <out folder> --sound --mb 12`: the Garage's vehicles in an attack on Cairn, one battle played: parked, the alarm, out by the gate, the fight with tanks and a walker, one mended and out again, one lost, home, 56 s.
 - `npm run film -- cairn-roster <out folder> --sound --mb 11`: who comes with the dropships over Cairn: a raid, an assault and a siege with their escorts, one fought off, a Gunboat and a Missile frigate at their work, and the sky above, 55 s.
 - `npm run film -- bloom-pods <out folder> --sound --mb 11`: the Bloom's raid on Cairn: its lines of fire, a pod shot apart, one landing and opening, its pack at work, you strafing it, a missile, the last soldier, 56 s.
+- `npm run film -- bulwark <out folder> --sound --mb 11.6`: the Bloom's shield walker on Cairn: out of its pod, walking, your fire on its gate (its hull written over it), among its pack, its missiles up, over and down on a gun and on the wall, its flares against one missile and not the next, lost, 42 s. For a change to `src/sim/bulwark.js`, `src/render/bulwarks.js` or `bulwarkwalk.js`. `npm run gpuframe -- --scenes bloomcrowd`: all its siege has out at once, two bulwarks and 28 soldiers, before your ship.
+- `npm run film -- digger <out folder> --sound --mb 11.6`: the Bloom's digger, out of its pod, cutting under, seen from your seat, up inside the wall, drilling, thrown out and lost. For a change to it.
 - `npm run film -- crescent-pods <out folder> --sound --mb 11.5`: the Bloom's great ship against Cairn: in space with its pods, one let go, one shot on its horn, a ship hauled in; then from the ground, its pods coming down, one shot, one landing, and it turning away, 59 s. For a change to that attack or to the ship's look from below.
 - `npm run film -- swarm-fourth <out folder> --sound --mb 11`: the Swarm's last stage: the third command drone's fall, the fourth waking and the bar climbing, its drill, the launch ship back and the warship filling, its drone cannon from your seat and from outside, its end; then a Swarm of four from the start and one of three as more come in, 58 s. `npm run gpuframe -- --scenes swarmship,swarmthree,swarmwall,swarmcage`; `sim.swarmWay` (`surprise`, `four`, `three`) forces which way it goes, and `--way` of `node tests/tools/swarmfight.mjs`.
+- `node tests/tools/diggerstands.mjs [--dry]`: where the Bloom's digger stands to drill each building, gun, stretch of wall and the tower, found from the drawing and written to `src/sim/diggerstands.js`: run it when the look of one of them has changed and `tests/diggerstands.test.js` fails.
 - `node tests/tools/ghostjumps.mjs [--sector 5,8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--triple '{"ends":4}'] [--hands] [--both]`:
   how often a Ghost jumps in a fight, alone and three running, how often one is broken, how often it comes out of the dark as three, and how long
   the fight lasts with its jumps and without (`--both`), for a change to its numbers (see that file).
@@ -195,12 +202,13 @@ whole. Each tool's own header says more.
   shows them, `tests/mapplaceperf.test.js` holds the time.
 - `node tests/tools/buildtime.mjs [barge,organ,...] [--root <checkout>]`: how many frames, of the some 240 a warning lasts, each great warship takes to be shaped at the
   game's 3 ms a frame, its longest step and its triangles, for a bigger ship or a change to the kit; then `bossframes.mjs` for what the browser makes of it.
-- `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound [effects]]`: **every film of the game**, from a
+- `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--ratio 1.5] [--quality low] [--html x.html] [--sound [effects]]`: **every film of the game**, from a
   file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
-  way up in the picture). `--sound`: with the game's own sound under it, `--sound effects` without its music (`scripts/film/sound.mjs`). `--stills` first: three pictures a scene on one sheet, in half a minute. `--at 0.1,0.5,0.9`: at those shares of each scene instead; `--zoom n`: nearer; `--pictures 2`: each still by itself too, at twice the size. The film is 1280x720, 60 fps,
+  way up in the picture). `--sound`: with the game's own sound under it, `--sound effects` without its music (`scripts/film/sound.mjs`). `--stills` first: three pictures a scene on one sheet, in half a minute. `--at 0.1,0.5,0.9`: at those shares of each scene instead; `--zoom n`: nearer; `--pictures 2`: each still by itself too, at twice the size. The film is 1280x720 (`--ratio 1.5`: 1080p), 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
-  (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits).
+  (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits). A test that opens a page does it through
+  that file's `onPage`, which does the same.
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
@@ -368,7 +376,7 @@ whole. Each tool's own header says more.
 - `for p in 1 2 3 4 5 6; do npm run film -- last-fight <out>/$p --part $p --sound --mb 9.5; done`: the whole last fight from the game in six films (the Gate twice, the wreck, the jump, the end of the road, Communion and the last pass), named as each thing comes, under 13 MB each; the ending after it is `last-sector`.
 - `npm run film -- last-sector <out folder> --sound`: the story's last sector as its pilot sees it won, from their seat in one take: the last pass, the hatch, aboard, the beacons, the gate, the ending's page and on, 58 s. `npm run shot -- lastsector --gpu`: the same in stills, with its card, the Gate's page and the log (`NOSIDE=1`: the page of a pilot of no side). `story-shape` and `story-title`: drawings of what the story might leave in the sky and behind the title, not in the game. `npm run gpuframe -- --scenes lastsectorroad` times its road out.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
-- `npm run film -- rogue-cruiser <out folder> --sound --mb 12`: the rogues' cruiser before its fight is built, the finished model on its own flying (`docs/mockups/rogue-cruiser/flight.js`): the run, the opening, the glide, all nine attacks and the way out of each, a fin off, 60 s. For a change to how it flies. Its model: `npm run shot -- rogue-cruiser --sheet`, `npm run gpuframe -- --scenes rogueship`.
+- `npm run film -- rogue-cruiser <out folder> --sound --ratio 1.5 --mb 10.6`: the rogues' cruiser as the game flies it (Tab+Space): it runs you down, opens, glides round you as you fly (from outside and from your seat), launches after you and opens near you, a fin and a gun shot off, leaving hurt, another broken, 48 s at 1080p.
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--above whole|spent|broken (their satellite as you left it, with --held)] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces, a gas giant's (`--biomes gas`) too, flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
@@ -415,6 +423,8 @@ whole. Each tool's own header says more.
   harm a minute by who did it, that of the last 15 s of those shot down, and how each fight ended; for why a hand loses where `basefight.mjs` says how often.
 - `node tests/tools/basewhose.mjs <none,empty,light,mixed,heavy> <raid|assault|siege> <sector> <seeds, 101-116> [ground|both] [satellite's level]`: whose harm falls on what in that fight with
   nobody flying (your guns, wall, tower, ships, the Garage's vehicles) and what of it is mended, a column for each load of the Garage; for why a base holds oftener where `basefight.mjs` says how often.
+- `node tests/tools/spacewhose.mjs <navy|bloom> <assault|siege> <sector> <seeds, 101-112> [satellite's levels, 0,4] [base: full] [hands: away] [gun: pulse]`: the same question of the attack in space, with nobody flying or one of the hands: who shoots down the pods or dropships, the great ship and the
+  raiders, what the great gun is at, how often the satellite is struck and broken, a column for each level of it; a second or two a fight.
 - `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,
   shot down or landed, crouches and leaps your wall in that fight, and how long it lives; for a change to when they come or their numbers.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and

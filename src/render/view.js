@@ -18,7 +18,7 @@ import { kitSwatch } from './playership.js';
 import { turretSwatch } from './turrets.js';
 import { FLAME } from './flames.js';
 import { buildActors } from './actors.js';
-import { WAIT } from './warmup.js';
+import { WAIT, warmWaiting, workOn } from './warmup.js';
 import { makeNoise } from './roguenoise.js';
 import { createRogueSky } from './roguesky.js';
 import { createGangView } from './gangview.js';
@@ -89,6 +89,7 @@ const ITS_WAKE = Object.freeze({ points: STAYS.points, strength: 0.55, slim: Obj
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
+const DART_WIDE = 7;      // units across: a bulwark's missile landing, about as wide as its body is high
 const smoothstep = (t) => t * t * (3 - 2 * t);
 const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no jump under way (see jump.js jumpLook)
 
@@ -300,7 +301,7 @@ export function* buildView(sim, gfx, base = null) {
   if (snare) yield* snare.build();
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
   if (deadShip) yield* deadShip.build(gfx);
-  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
+  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers, poseOf);
   const cairn = sim.baseFight?.inSpace ? createCairnBelow(sim, root, effects) : null; // your base, far below the fight over it
   const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects) : null; // …and yours beside it (broken, the level under it fights)
   const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
@@ -308,7 +309,7 @@ export function* buildView(sim, gfx, base = null) {
   if (sim.satBelow) yield* cruisers.prepare(sim.satBelow.design);
   const satBelow = sim.satBelow ? createSatBelowView(sim, root, effects, cruisers, sunDirection(sim.terrain.plan), (ship) => actors.meshOf(ship)) : null; // their satellite, far over the ground of a planet you attack
   if (sim.baseFight?.packs) yield* armyShapes();
-  const landed = sim.baseFight?.packs ? createBloomArmyView(sim, root, effects, (ship) => actors.meshOf(ship), () => crescent.shown?.ship.object ?? null) : null; // the Bloom's pods and soldiers on its ground
+  const landed = sim.baseFight?.packs ? createBloomArmyView(sim, root, effects, (ship) => actors.meshOf(ship), () => crescent.shown?.ship.object ?? null, () => base?.object ?? null) : null; // the Bloom's pods and soldiers on its ground
   const overhead = sim.baseFight?.overhead ? yield* createCrescentAboveView(sim, root) : null; // …and its great ship, far over that
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
@@ -363,6 +364,7 @@ export function* buildView(sim, gfx, base = null) {
       case 'gateOpen':
         gate.show(sim.gate, time);
         break;
+      case 'bulwarkHit': effects.dartBurst(ev.at, DART_WIDE); break;
       case 'starwakeShell': itsRoad.burst(ev.pos, SHELLS.blast * 1.5); break;
       case 'starwakeHint': itsSky.hint(camera); break;
       case 'closeCall': closeRoll.kick(ev.side); break;
@@ -400,6 +402,12 @@ export function* buildView(sim, gfx, base = null) {
   }
 
   let early = []; // the events of `settle`, for the first frame to return
+  const readied = new Map(); // what was asked for before it came, by design: whether it is made ready yet
+  /** A cruiser of `design` made ready while this is on screen: its steps. */
+  function* ready(design) {
+    yield* cruiserFight.prepare(design);
+    yield* warmWaiting(gfx, scene);
+  }
 
   /** Everything placed as the sim stands, `alpha` of the way through its step, and the camera; returns the sim's events. */
   function place(dt, alpha, aimQuaternion, shake, jump, steady) {
@@ -488,6 +496,7 @@ export function* buildView(sim, gfx, base = null) {
     decoy.sync(sim.decoy, time);
     if (base && sim.baseFight) actors.postGuns(camera.position);
     actors.draw(dt, camera, gfx.renderer.domElement.height, world.foes);
+    cruiserFight.draw(camera, gfx.renderer.domElement.height);
     airfield?.draw(camera, gfx.renderer.domElement.height, world.foes);
     world.bend?.(actors.bends);
     if (base && sim.baseFight) {
@@ -540,11 +549,26 @@ export function* buildView(sim, gfx, base = null) {
     poseOf,
     /** The wrecks that came down on the ground this frame, each `{ pos, size }`: whoever hears them empties it. */
     struck: actors.struck,
+    /** Where the bulwarks' walls came down, likewise. */
+    trodden: landed?.trodden ?? [],
     /** On screen from now on, in place of the view that was. */
     enter() {
       gfx.scene = scene;
       scene.add(camera);
       camera.add(streaks.object);
+    },
+    /** `then()` once a cruiser of `design` is made ready, to come without a stop: at once if it is, or has come; else after a slice in each frame `later` gives. A call while it is being made is left to the first. */
+    whenReady(design, then, later) {
+      const made = readied.get(design);
+      if (made === false) return;
+      if (made || cruiserFight.made(design)) { then(); return; }
+      readied.set(design, false);
+      const steps = ready(design);
+      const more = () => {
+        if (!workOn(steps, 4).done) later(more);
+        else { readied.set(design, true); then(); }
+      };
+      more();
     },
     /** Everything in its place for the first frame, before it is seen: a generator, in steps as buildView. */
     *settle() {
@@ -552,8 +576,8 @@ export function* buildView(sim, gfx, base = null) {
       yield* cruiserFight.build();
       if (sim.cruiserDue === 'crescent') crescent.ready();
       else if (sim.baseFight?.cruiserDue === 'crescent') crescent.ready(true);
-      else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
-      else if (sim.baseFight?.cruiserDue) yield* cruisers.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
+      else if (sim.cruiserDue) yield* cruiserFight.prepare(sim.cruiserDue);
+      else if (sim.baseFight?.cruiserDue) yield* cruiserFight.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
       yield* actors.read(gfx.quality);
       beacon?.ready();
       gate.ready();

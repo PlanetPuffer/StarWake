@@ -53,6 +53,7 @@ import { FRONT_FROM } from './fronts.js';
 import { ROGUE_BOSS, ROGUE_FROM } from './roguecard.js';
 import { thirdsAt } from './vehicles.js';
 import { CRAWLER } from './warcrawler.js';
+import { BASE_NAME } from './base.js';
 import { WAR_UNITS, unitHull, unitPoints } from './warunits.js';
 import { walkerPay } from './walkerfight.js';
 
@@ -448,7 +449,7 @@ const ENTRIES = {
     tip: 'Keep your guns on the socket as the sac bursts: the root is there at once, and gone soon after. A gland and a knot never grow back.',
   },
   crescent: {
-    name: 'Crescent', description: `The Bloom's cruiser, ${Math.round(CRESCENT_PLAN.length)} long. It goes slowly round the middle of the sector and hauls in what has died near it: a line from one of its four winches to each wreck. A wreck goes in at its bow and right through it, and comes out of the gate at its stern a raider awake, against you: ${countWords(AT_ONCE)} alive at once, ${countWords(IN_ALL)} in all. It has ${countWords(CRESCENT_PLAN.parts.filter((p) => p.kind === 'spit').length)} spitters that turn on whoever is near, two or three of them wherever you are. And its horns throw thorns: the inner edge of one lights from root to tip, holds a moment, and ${countWords(THORNS[0].length)} go at you in a flat row. With no wreck near enough to haul, it bears ${countWords(PACK.pack)} skimmers of its own out of its stern. And it charges: it swings its bow round on you, its horns light from root to peak, and it comes behind two beams that meet ahead of it.`,
+    name: 'Crescent', description: `The Bloom's cruiser, ${Math.round(CRESCENT_PLAN.length)} long. It goes slowly round the middle of the sector and hauls in what has died near it: a line from one of its four winches to each wreck. A wreck goes in at its bow and right through it, and comes out of the gate at its stern a raider awake, against you: ${countWords(AT_ONCE)} alive at once, ${countWords(IN_ALL)} in all. It has ${countWords(CRESCENT_PLAN.parts.filter((p) => p.kind === 'spit').length)} spitters that turn on whoever is near, two or three of them wherever you are. And its horns throw thorns: the inner edge of one lights from root to tip, holds a moment, and ${countWords(THORNS[0].length)} go at you in a flat row. With no wreck near enough to haul, it bears ${countWords(PACK.pack)} skimmers of its own out of its stern. And it charges: it swings its bow round on you, its horns light from root to peak, and it comes behind two beams that meet ahead of it. When it comes for Cairn it carries eight shell pods along the inside of its horns, a pack of soldiers in each, lets them go one by one, and is half as tough again.`,
     tip: 'Shoot its winches off, or its hull, or go after what it hauls: a wreck shot on its line is gone for good. Two spitters shot off one flank open that side. When a horn is lit to its tip, turn out of the row\'s plane; a horn with both its winches off throws nothing. Lids lift one after another down its flank before the gate opens: be there, and what flies out takes twice the harm till it is clear. As its horns light to charge, break aside or go over it: its beams turn only as it does. Then it lies spent for some seconds, its flanks open, and all your fire on it does double. A peak shot off is a beam less, an engine shot off a slower charge.',
   },
   vigil: {
@@ -521,6 +522,11 @@ const ENTRIES = {
   recoilram: { name: 'Recoil ram', description: "One of the two that run the Bombard's great gun out again. Each broken makes its shots slower to come." },
   hornpeak: { name: 'Peak', description: "The end of one of the Crescent's horns, where its beam leaves it as it charges. Broken, that horn has no beam." },
   sterndrive: { name: 'Engine', description: 'One of the two engines of the Crescent that can be shot off. Each one gone, it goes and charges slower.' },
+  sheathfin: { name: 'Fin', description: "One of the three of the rogues' cruiser. Each is a jet that pushes it the other way as it glides round you. Shot off, that push is gone, and it has to run sooner." },
+  sheathgun: { name: 'Stolen gun', description: "One of six round the neck of the rogues' cruiser, two from each navy. It lies under the skin while that is shut." },
+  sheathpoint: { name: 'Point', description: "The steel nose of the rogues' cruiser." },
+  sheathpeak: { name: 'Stolen peak', description: "One of two off a Bloom horn, on the skin of the rogues' cruiser." },
+  sheathengine: { name: 'Stolen engine', description: "One of the three of the rogues' cruiser, bare from behind, where a hit counts half as much again. Each one gone, it runs slower." },
   linewinch: { name: 'Winch', description: "One of the Crescent's four. It throws a line to a wreck and hauls it in; broken, its line drops and the wreck drifts free. Each is a quarter of the ship: with all four off it breaks up." },
   sterngate: { name: 'Stern gate', description: "Where the Crescent lets out what it has woken. It can be hit only while it stands open; broken, it never shuts again, and a wreck inside can be shot from astern." },
   emitter: { name: 'Shield emitter', description: "One of the pair on each of its rings. While one stands, the turrets, bays and fire control of that ring's section of the hull take no damage." },
@@ -656,7 +662,7 @@ function foundOf(id, section) {
     const space = SIDES[CRUISER_PLANS[id].side].short;
     return { from: NAVY_FROM, places: [`The last wave of a sector in ${space} space with no boss, for a Compact or Hegemony pilot whose rival it is, or one of no side`, `A fleet battle against the ${space}, from sector ${BATTLE_FROM}`] };
   }
-  if (section === 'Cruisers') return { from: CRESCENT_FROM, places: ['The last wave of a Bloom incursion with no boss'] };
+  if (section === 'Cruisers') return { from: CRESCENT_FROM, places: ['The last wave of a Bloom incursion with no boss', `${BASE_NAME}, in any attack by the Bloom larger than a raid`] };
   if (section === 'Bosses') {
     if (id === 'greatgate') return { from: ENDS_FROM, places: ["The last sector of the story in the log; the route card says so"] };
     if (id === ROGUE_BOSS) return { from: ROGUE_FROM, places: ['The boss of rogue space, always; met nowhere else'] };

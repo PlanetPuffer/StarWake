@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BANKS } from '../src/gen/warships/bargelayout.js';
+import { BANKS, REACHES, UNIT } from '../src/gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, TURNS_IN, beamOn, emitterOf, meets } from '../src/sim/bargefight.js';
 import { shipGap } from '../src/sim/boss.js';
 import { warned } from '../src/sim/bossquarry.js';
@@ -121,14 +121,14 @@ test('her scrap comes after a second of heat, at one off her bow: near it hurts 
 });
 
 test('her scrap meets one who circles her: she turns her bow round to them, and fires for where they will be; far off her bow she holds it', () => {
-  for (const [ring, speed, way] of [[500, 140, 1], [700, 100, -1]]) {
+  for (const [ring, speed, way] of [[71.4 * UNIT, 20 * UNIT, 1], [100 * UNIT, 14.3 * UNIT, -1]]) { // (circles as big beside her whatever her size)
     const m = meet(V(0, 0, -ring)), { boss } = m, f = m.sim.player.flight, met = new Set(), fired = [], wide = [];
     m.sim.invincible = true;
     boss.ai.scrap.wait = SCRAP.first;
     boss.ai.turnIn.wait = TURNS_IN.first;
     let a = 0;
     on(m, 120, () => {
-      const { blasts } = boss.ai.scrap, bow = boss.flight.quaternion, middle = V(0, -32, -357).applyQuaternion(bow).add(boss.flight.position);
+      const { blasts } = boss.ai.scrap, bow = boss.flight.quaternion, middle = V(0, -4.6, -51).multiplyScalar(UNIT).applyQuaternion(bow).add(boss.flight.position);
       if (blasts.at(-1)?.t < DT * 1.5 && fired.at(-1)?.serial !== blasts.at(-1).serial) fired.push({ serial: blasts.at(-1).serial, middle, home: bow.clone().invert(), at: m.sim.time, met: false });
       for (const b of fired) if (!b.met && (m.sim.time - b.at) * 445 >= b.middle.distanceTo(f.position)) { // the plates have come to them: how far off her bow, as she fired, they are
         const off = f.position.clone().sub(b.middle).applyQuaternion(b.home);
@@ -144,9 +144,9 @@ test('her scrap meets one who circles her: she turns her bow round to them, and 
       f.quaternion.setFromUnitVectors(V(0, 0, -1), f.velocity.clone().normalize());
     });
     const blasts = m.events.filter((e) => e.what === 'scrap').length;
-    assert.ok(blasts >= 3, `${ring} off: ${blasts} blasts in two minutes`);
-    assert.ok(wide.toSorted((a, b) => a - b)[wide.length >> 1] < 6, `${ring} off: ${wide.map((w) => w.toFixed(1))} degrees off her bow`);
-    assert.ok(met.size >= blasts, `${ring} off: ${met.size} plates met them in ${blasts} blasts`);
+    assert.ok(blasts >= 3, `${Math.round(ring)} off: ${blasts} blasts in two minutes`);
+    assert.ok(wide.toSorted((a, b) => a - b)[wide.length >> 1] < 6, `${Math.round(ring)} off: ${wide.map((w) => w.toFixed(1))} degrees off her bow`);
+    assert.ok(met.size >= blasts, `${Math.round(ring)} off: ${met.size} plates met them in ${blasts} blasts`);
   }
   const late = meet(V(300, 0, -600));
   Object.assign(late.boss.ai.turnIn, { left: 0.2, blasts: 0 });
@@ -172,10 +172,10 @@ test('she turns in only where she has room: not onto one parked too near for her
   };
   const side = V(980, 0, 0);
   assert.ok(turnsIn(side).turning > 5, 'she has room');
-  assert.equal(turnsIn(V(660, 0, 0)).turning, 0, 'parked by her: her prows would come round through them');
+  assert.equal(turnsIn(V(REACHES + 94, 0, 0)).turning, 0, 'parked by her: her prows would come round through them');
   const wall = (m) => m.sim.bodies.push({ pos: V(700, 0, -450), harm: 200, radius: 200 });
   assert.equal(turnsIn(side, 6, wall).turning, 0, 'a body where she would come round to');
-  assert.equal(turnsIn(side, 6, (m) => { m.sim.plan.arena = 800; }).turning, 0, 'the edge');
+  assert.equal(turnsIn(side, 6, (m) => { m.sim.plan.arena = m.boss.radius + TURNS_IN.clear + TURNS_IN.spare + 44; }).turning, 0, 'the edge');
   const long = turnsIn(V(0, 0, -860), 20, (m) => { m.boss.ai.scrap.wait = 4.9; }); // on her bow, all she does is come on: she breaks it off
   assert.ok(long.turning > 0 && long.near > 90, `${long.turning.toFixed(1)} s, as near as ${long.near.toFixed(0)}`);
   const m = turnsIn(side, 2);
@@ -238,7 +238,7 @@ test('flown round for three minutes she holds you and your wingmen in turn, thei
 });
 
 test('where her scrap will meet somebody counts in how her bow swings the guns round before they fire', () => {
-  const { boss, sim } = meet(V(100, 0, -800)), up = V(0, 1, 0), guns = V(0, -4.6 * 7, -51 * 7);
+  const { boss, sim } = meet(V(100, 0, -800)), up = V(0, 1, 0), guns = V(0, -4.6 * UNIT, -51 * UNIT);
   boss.flight.velocity.set(0, 0, -30);
   boss.ai.swing.copy(up).multiplyScalar(-0.14);
   const from = guns.applyAxisAngle(up, -0.14).add(V(0, 0, -30)).add(boss.flight.position), to = meets(boss, sim.player.flight, V(), 1, (at, vel, turn, t, out) => out.copy(at), V());
