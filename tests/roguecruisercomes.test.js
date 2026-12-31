@@ -1,6 +1,7 @@
 // How the rogues' cruiser comes into a run (the design's §7): who gets one, with the raid or dark on the edge, what wakes it, what it holds, and what it pays.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROGUE_SPACE } from '../src/gen/scene.js';
 import { SHEATH_FROM, SHEATH_ODDS, SHEATH_OPEN_ODDS, WAVE_WEIGHT, SHEATH_RAID, planWaves } from '../src/sim/run.js';
@@ -87,4 +88,132 @@ test('with the raid it jumps in where they do, shut, far off, nothing touching i
   assert.ok(way(c.flight.position).angleTo(way(from.flight.position)) < 1.2, 'from the way of the raid');
   for (let i = 0; i < 60 * 3; i++) sim.step(DT, controls(sim));
   assert.ok(!arriving(c) && !c.parts.some(arriving) && c.flight.velocity.length() > 100);
+});
+
+/** A sector with it dark on the edge, by seed `seed`, you unhurt by anything. */
+function edge(seed = due('edge'), more = {}) {
+  const sim = sectorAt(seed, more);
+  Object.assign(sim.player.dmg, { hull: 1e9, hullMax: 1e9 });
+  return sim;
+}
+const steps = (sim, n, each = () => {}) => { const evs = []; for (let i = 0; i < n; i++) { sim.step(DT, controls(sim)); evs.push(...sim.drainEvents()); if (each(evs) === true) break; } return evs; };
+const its = (evs, what) => evs.filter((e) => e.type === 'sheath' && e.what === what);
+/** One of yours at `pos`: a bolt that stops on what is there. */
+const away = (c, d) => c.flight.position.clone().add(new Vector3(0, 0, 1).applyQuaternion(c.flight.quaternion).multiplyScalar(d));
+
+test('on the edge it is there from the start: shut, cold, no parts, far out, in a clear place, and nothing points at it', () => {
+  let hidden = 0, n = 0;
+  for (let seed = 1; n < 12; seed = due('edge', {}, seed) + 1) {
+    const s = due('edge', {}, seed), sim = sectorAt(s), c = sim.darkCruiser;
+    n++;
+    assert.ok(c?.rogue && c.alive, `seed ${s}`);
+    assert.deepEqual(sim.cruisers, [c]);
+    assert.equal(sim.waveCruiser, null);
+    assert.equal(c.parts.length, 0);
+    assert.equal(c.fly.act, 0);
+    assert.equal(c.fly.engine, 0);
+    assert.equal(c.flight.velocity.length(), 0);
+    const far = c.flight.position.distanceTo(sim.player.flight.position);
+    assert.ok(far >= 800 && c.flight.position.length() < 1600, `seed ${s}: ${far}`);
+    for (const a of sim.asteroids) if (a.alive) assert.ok(a.pos.distanceTo(c.flight.position) > a.radius + 10);
+    const at = c.flight.position.clone(), evs = steps(sim, 60);
+    assert.equal(its(evs, 'comes').length, 0);
+    assert.ok(at.equals(c.flight.position));
+    const p = sim.player.flight.position, way = at.clone().sub(p), hides = (o) => { const k = o.pos.clone().sub(p).dot(way) / way.lengthSq(); return k > 0 && k < 1 && o.radius >= 25 && p.clone().addScaledVector(way, k).distanceTo(o.pos) < o.radius; };
+    if (sim.bodies.some(hides) || sim.asteroids.some(hides)) hidden++;
+  }
+  assert.ok(hidden >= 8, `${hidden} of 12 behind something`);
+});
+
+test('it wakes early, slower, if you come within 500 of it or a shot of your side strikes it; the harm stays', () => {
+  const near = edge(), c = near.darkCruiser;
+  near.player.flight.position.copy(away(c, 480));
+  const evs = steps(near, 2);
+  assert.equal(near.waveCruiser, c);
+  assert.equal(near.darkCruiser, null);
+  assert.ok(c.parts.length > 5);
+  assert.equal(its(evs, 'comes').length, 1);
+  assert.equal(its(evs, 'comes')[0].found, true);
+  let top = 0;
+  steps(near, 60 * 5, () => { if (c.fly.state === 'run') top = Math.max(top, c.flight.velocity.length()); });
+  assert.ok(top > 60 && top <= 101, `its first run at ${top}`);
+
+  for (const how of ['bolt', 'mate']) {
+    const sim = edge(), d = sim.darkCruiser, whole = d.dmg.hull;
+    const from = away(d, 700);
+    sim.projectiles.spawn({ pos: from, vel: d.flight.position.clone().sub(from).setLength(500), damage: 20, owner: how === 'mate' ? 'wing' : 'player', life: 3, radius: 0.6 });
+    steps(sim, 60 * 3, () => !!sim.waveCruiser);
+    assert.equal(sim.waveCruiser, d, how);
+    assert.ok(d.dmg.hull < whole, how);
+  }
+});
+
+test('it wakes by itself once half the planned ships are down and your side is worn, and at the latest with half the last wave down; then at its full speed', () => {
+  /** When it wakes, in steps, with a wave blown up every second, you at `hull` of your hull. */
+  const wakes = (seed, hull) => {
+    const sim = edge(seed);
+    for (let i = 0; i < 60 * 400; i++) {
+      sim.player.dmg.hull = hull * sim.player.dmg.hullMax;
+      sim.step(DT, controls(sim));
+      if (sim.waveCruiser) return { i, wave: sim.waveIndex, waves: sim.waveTotal };
+      if (i % 60 === 0) sim.killAllEnemies();
+    }
+    throw new Error(`seed ${seed}: it never wakes`);
+  };
+  let sooner = 0;
+  for (let k = 0, seed = 1; k < 6; k++, seed++) {
+    seed = due('edge', {}, seed);
+    const worn = wakes(seed, 0.5), whole = wakes(seed, 0.8);
+    assert.ok(worn.i <= whole.i && worn.wave > 0, `seed ${seed}`);
+    assert.equal(whole.wave, whole.waves - 1);
+    if (worn.i < whole.i) sooner++;
+  }
+  assert.ok(sooner >= 3, `worn, it wakes sooner in ${sooner} of 6`);
+
+  const whole = edge();
+  let at = -1;
+  const said = [];
+  for (let i = 0; i < 60 * 400 && at < 0; i++) {
+    whole.step(DT, controls(whole));
+    said.push(...whole.drainEvents());
+    if (i % 60 === 0) whole.killAllEnemies();
+    if (whole.waveCruiser) at = whole.waveIndex;
+    assert.ok(whole.waveCruiser || whole.phase !== 'gate', 'a sector does not end with it asleep');
+  }
+  assert.equal(at, whole.waveTotal - 1);
+  assert.equal(its(said, 'comes')[0].found, false);
+  assert.equal(whole.waveCruiser.fly.pace, 1);
+});
+
+test('its first run is at the weakest big ship of either side', () => {
+  const sim = edge();
+  steps(sim, 60 * 30, () => sim.enemies.some((e) => e.alive && e.class === 'armoured' && !e.mount && !e.arrival && e.side !== 'rogue'));
+  const big = sim.enemies.find((e) => e.alive && e.class === 'armoured' && !e.mount && !e.arrival && e.side !== 'rogue');
+  if (big) big.dmg.hull = 0.2 * big.dmg.hullMax;
+  else sim.player.dmg.hull = 0.2 * sim.player.dmg.hullMax;
+  const c = sim.darkCruiser;
+  c.dmg.hull -= 1;
+  steps(sim, 1);
+  assert.equal(sim.waveCruiser.mark, big ?? sim.player);
+});
+
+test('the sector is not clear while it lives, and is once it is down, or off and far away: 40 of them end', () => {
+  for (let k = 0, seed = 1; k < 40; k++, seed++) {
+    const how = k % 2 ? 'edge' : 'raid';
+    seed = due(how, {}, seed);
+    const sim = edge(seed), goes = k % 4 > 1;
+    let c = null, i = 0, held = 0;
+    for (; i < 60 * 600 && sim.phase !== 'gate'; i++) {
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      c ??= sim.waveCruiser;
+      if (i % 30 === 0 && !c?.alive) sim.killAllEnemies();
+      if (c?.alive) for (const e of sim.enemies) if (e.alive && !e.mount && !e.arrival) e.dmg.hull = Math.min(e.dmg.hull, 1), sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new Vector3(), damage: 50, owner: 'player', life: 0.1, radius: 0.6 });
+      if (!c?.alive || c.arrival > 0) continue;
+      held++;
+      if (held >= 600 && held % 60 === 0) { if (goes) c.dmg.hull = 0.1 * c.dmg.hullMax; else { c.dmg.hull = 1; sim.projectiles.spawn({ pos: away(c, -300), vel: c.flight.position.clone().sub(away(c, -300)).setLength(600), damage: 500, owner: 'player', life: 2, radius: 0.6 }); } }
+    }
+    assert.ok(c && held >= 600, `seed ${seed}, ${how}: it held its wave for ${held}`);
+    assert.ok(i < 60 * 600, `seed ${seed}, ${how}, ${goes ? 'gone' : 'down'}: stays at ${sim.phase}, wave ${sim.waveIndex + 1} of ${sim.waveTotal}`);
+  }
 });

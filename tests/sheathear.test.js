@@ -125,6 +125,7 @@ test('a cruiser gone takes all it sounded with it', () => {
 test('the comms say it comes, that it leaves hurt, and that it breaks up', () => {
   const says = (ev) => messageFor(ev, {})?.news.text;
   assert.match(says({ type: 'sheath', what: 'comes' }), /^A ROGUE CRUISER IS HERE/);
+  assert.match(says({ type: 'sheath', what: 'comes', found: true }), /^YOU FOUND A ROGUE CRUISER/);
   assert.match(says({ type: 'sheath', what: 'leaves' }), /^THE ROGUE CRUISER IS HURT/);
   assert.equal(says({ type: 'cruiserDown', design: 'sheath' }), 'THE ROGUE CRUISER IS BREAKING UP');
   for (const what of ['opens', 'home', 'launch', 'jet', 'gone']) assert.equal(messageFor({ type: 'sheath', what }, {}), null, what);

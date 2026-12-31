@@ -191,5 +191,5 @@ export function leanRole(side, stats) {
  * own frigate) pays a sector of open space's bounties in one, about a warp-shop consumable: more than an elite, under
  * any ace's (sector 1's is 200), and it wears the ace's three rings.
  */
-export const ROGUE_BOUNTY = Object.freeze({ plain: 8, elite: 24, reaver: 160 });
+export const ROGUE_BOUNTY = Object.freeze({ plain: 8, elite: 24, reaver: 160, sheath: 240 }); // (sheath: their cruiser)
 export const ROGUE_RINGS = Object.freeze({ plain: 1, elite: 2, ace: 3, reaver: 3 });

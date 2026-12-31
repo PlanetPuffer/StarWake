@@ -27,6 +27,8 @@ export const LEAVES = 0.15, ENGINES = 2;
 export const GONE = Object.freeze({ off: 2600, unseen: 2, sight: 0.9 });
 /** It comes from so far off, behind you. */
 export const COMES = 2400;
+/** Dark on the edge (the design, §7) it wakes with you this near; found so, or by a shot of your side's, its first run has this much of its speed. */
+export const NEAR = 500, FOUND = 2 / 3;
 /** You have not been whom it goes for this long (seconds): you are next, whoever hurts it. */
 export const SPARES = 25;
 /** With nobody to go for it looks again so soon (seconds). */
@@ -61,6 +63,9 @@ export function standHull(hull, act, lean, gone) {
   refitHull(hull);
 }
 
+/** How far its hull reaches from its middle. */
+export const REACH = hullOf(SHEATH).reach;
+
 /** How much of a hit at `at` (its own frame, world units) tells on one open by `act`: on its skin, or on the neck that leaves bare. */
 export function takesAt(at, act) {
   const z = at.z / UNIT, middle = SKIN.mid[2] + slid(act);
@@ -78,7 +83,7 @@ function ballsIn({ min, max }) {
 }
 
 /**
- * A sector's, at most one. `world`: `{ sim, seed, emit, newId(), addPart(host, plan, mount, place), withdraw(part), grind(c), blast(pos, harm), defeat(design), bodies, wreck, sees(c) }`:
+ * A sector's, at most one. `world`: `{ sim, seed, emit, newId(), addPart(host, plan, mount, place), withdraw(part), destroy(part, by), bounty(c, by), grind(c), blast(pos, harm), defeat(design), foes(each), bodies, wreck, sees(c) }`:
  * `bodies` the big bodies it keeps clear of and goes round, `wreck` a hull whose balls are among them already, `sees` whether it sees you.
  */
 export function createRogueCruisers(world) {
@@ -122,11 +127,14 @@ export function createRogueCruisers(world) {
     return from(best);
   }
 
-  /** It comes, shut, at a run, with the weapons it has in sector `sector`: out of your sight, or jumping in with a raid that does at `from`; `hull` times its own hull. Null with a cruiser or a battle here. */
-  function stand({ palette, sector, from = null, hull = 1 }) {
+  /**
+   * It comes, shut, at a run, with the weapons it has in sector `sector`: out of your sight, or jumping in with a raid that does at `from`; `hull` times its own hull.
+   * With `dark`, where `{ position, quaternion }`, it only lies there, shut and cold, and nothing but its hull is there (`sim.darkCruiser`) till it wakes. Null with a cruiser or a battle here.
+   */
+  function stand({ palette, sector, from = null, hull = 1, dark = null }) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
     const gone = new Set(), c = makeCruiser(world, SHEATH, {
-      side: SHEATH.side, palette, arrival: from ? CAPITAL_ARRIVAL : 0, flagship: null, battle: false, leads: true, rogue: true, wave: null, gone,
+      side: SHEATH.side, palette, arrival: from ? CAPITAL_ARRIVAL : 0, flagship: null, battle: false, leads: true, rogue: true, wave: null, gone, sector, payScale: 1,
       ai: {}, harm: new Map(), mark: null, onYou: sim.time, looks: 0, unseen: 0, left: false, fly: null, // `mark`: whom it goes for, null for you where you were last seen; `onYou`: when that was you last; `looks`: s till it looks for one again
       dmg: createDamageable({ hull: HULL * hull * sim.difficulty.hull }),
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
@@ -136,14 +144,31 @@ export function createRogueCruisers(world) {
       stood: { act: -1, lean: 0, gone: 0 },
     });
     const { player } = sim, f = c.flight;
-    look(c);
-    f.position.copy(wayFrom(player.flight, from));
-    f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, player.flight.position, Y));
-    forwardOf(f.quaternion, f.velocity).multiplyScalar(FLIGHT.run);
+    if (dark) {
+      f.position.copy(dark.position);
+      f.quaternion.copy(dark.quaternion);
+    } else {
+      look(c);
+      f.position.copy(wayFrom(player.flight, from));
+      f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, player.flight.position, Y));
+      forwardOf(f.quaternion, f.velocity).multiplyScalar(FLIGHT.run);
+    }
     c.fly = createFlight({ rng: rng.fork('flight'), body: f, open: false, comes: true });
+    sim.cruisers.push(c);
+    if (dark) {
+      c.fly.engine = 0;
+      settle(c);
+      sim.darkCruiser = c;
+    } else leads(c);
+    return c;
+  }
+
+  /** `c` leads its wave from now: its parts on it, its weapons those of its sector, off at whom it goes for first. `woken`: it lay dark; `found`: and your side found it. */
+  function leads(c, woken = false, found = false) {
+    const f = c.flight;
     for (const p of PARTS) {
       if (!p.off) continue;
-      const role = PART_ROLES[p.kind], part = world.addPart(c, planShip(createRng(rng.int(0, 0xffffffff)), role), { kind: role }, { paid: true }); // what they pay is still to come (the design, §9)
+      const role = PART_ROLES[p.kind], part = world.addPart(c, planShip(createRng(rng.int(0, 0xffffffff)), role), { kind: role });
       part.hull = hullOf({ solids: [{ ...boxOf(p), center: [0, 0, 0], turn: null }] });
       part.idle = true;
       part.arrival = c.arrival;
@@ -153,15 +178,37 @@ export function createRogueCruisers(world) {
       if (p.takes !== 1) part.struckHull = (amount) => amount * p.takes;
       part.plate = p;
     }
-    guns.fit(c, sector);
+    guns.fit(c, c.sector);
+    c.stood.act = -1; // (its parts are to be stood too)
     settle(c);
-    c.mark = choose(c);
+    look(c);
+    c.onYou = sim.time;
+    c.mark = (woken && weakest()) || choose(c);
     after(c);
     turnsOn(c.fly, target, around);
     sim.waveCruiser = c;
-    sim.cruisers.push(c);
-    emit({ type: 'sheath', what: 'comes', id: c.id, pos: f.position.clone() });
-    return c;
+    emit({ type: 'sheath', what: 'comes', found, id: c.id, pos: f.position.clone() });
+  }
+
+  /** The one that lies dark wakes; `found` by your side, before its time. What harm its hull has it keeps. */
+  function wake(found = false) {
+    const c = sim.darkCruiser;
+    sim.darkCruiser = null;
+    if (found) c.fly.pace = FOUND;
+    leads(c, true, found);
+  }
+
+  /** Whom one that wakes goes for: of you, your mates and the big ships it fights, the one with the least of its hull left. */
+  function weakest() {
+    let mark = null, least = Infinity;
+    const weigh = (s) => {
+      const left = s.dmg.hull / s.dmg.hullMax;
+      if (left < least) [mark, least] = [s, left];
+    };
+    if (here(sim.player)) weigh(sim.player);
+    for (const w of sim.wing) if (w.alive) weigh(w);
+    world.foes((e) => { if (e.class === 'armoured' && !e.mount && !e.grounded) weigh(e); });
+    return mark;
   }
 
   /** Its parts and its hull stood as it now is open. */
@@ -179,7 +226,7 @@ export function createRogueCruisers(world) {
     }
   }
 
-  const anywhere = () => true, here = (s) => s.alive && (s === sim.player ? !s.unseen : sim.wing.includes(s));
+  const anywhere = () => true, here = (s) => s.alive && (s === sim.player ? !s.unseen : sim.wing.includes(s) || sim.enemies.includes(s)); // (an enemy: whom it woke for)
   /** Whom it goes for from now: you, if it has left you alone too long; whoever has lately hurt it most; else as a boss's attack has it (bossquarry.js). Null: nobody to be seen. */
   function choose(c) {
     const { player } = sim, you = player.alive && world.sees(c);
@@ -275,10 +322,25 @@ export function createRogueCruisers(world) {
   }
 
   const its = () => (sim.waveCruiser?.rogue ? sim.waveCruiser : null);
-  /** Its hull is gone, by `by`: it breaks up. */
-  const down = (c, by) => { if (!c.alive) return; breakUp(world, c, by); guns.drop(c); };
+  /** Its hull is gone, by `by`: it breaks up. The parts still on it go with it, and pay as if shot off. */
+  function down(c, by) {
+    if (!c.alive) return;
+    if (c === sim.darkCruiser) wake(true);
+    c.alive = false;
+    if (by) {
+      for (const p of c.parts) if (p.alive) world.destroy(p, by);
+      world.bounty(c, by);
+    }
+    breakUp(world, c, by);
+    guns.drop(c);
+  }
   return {
-    stand, down,
+    stand, down, wake,
+    /** Whether it holds its wave open: it lives, and is not off and far from you already. */
+    holds() {
+      const c = its();
+      return !!c?.alive && !(c.fly.leaving && c.flight.position.distanceTo(sim.player.flight.position) >= GONE.off);
+    },
     /** Its part `part` is off, by `by`: what it was for goes with it, and its share of the hull. */
     partDown(c, part, by) {
       const { name, kind, share } = part.plate;
@@ -290,6 +352,8 @@ export function createRogueCruisers(world) {
       if (c.dmg.hull <= 1e-6) down(c, by);
     },
     step(dt) {
+      const dark = sim.darkCruiser;
+      if (dark && (dark.dmg.hull < dark.dmg.hullMax || (sim.player.alive && dark.flight.position.distanceTo(sim.player.flight.position) < NEAR))) wake(true);
       const c = its();
       guns.stepShocks(dt); // (it bites on, whatever becomes of it)
       if (c?.alive && c.left) warpsOut(c);

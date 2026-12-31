@@ -99,7 +99,7 @@ export function createFlight({ seed = 1, rng = createRng(seed).fork('rogue cruis
     pos: f.position, vel: f.velocity, q: f.quaternion, spin: new Vector3(), // `spin`: how it turns, on its own axes
     state: open ? 'glide' : 'run', since: 0, stay: 14, owes: 0, act: open ? 1 : 0, // 'opens', 'glide', 'shuts', 'run'; how far it is open
     fins: [0, 1, 2].map((i) => ({ on: !gone.includes(i), lit: 0, fire: 0, want: 0 })), twist: 0, lean: 0, stand: 0, // `want`: how hard a fin is asked to push; `stand`: the roll it wants
-    engine: open ? 0.2 : 1, engines: 3, // how hard they burn; how many it has
+    engine: open ? 0.2 : 1, engines: 3, pace: 1, // how hard they burn; how many it has; how much of its top speed this run has
     slides: slides.map((s) => [...s]), slide: { x: 0, y: 0, until: 0 }, burning: false, gives: false, faces: false, // `gives`: it turns out of the way; `faces`: its nose is where it wants it
     goal: new Vector3(), coming: comes, leaving: false, off: false, charges: false, charging: false, hurt: false, // `off`: it has turned to go; `charges`: its next run is a charge; `charging`: this one is
     from: new Vector3(), line: new Vector3(), way: new Vector3(), bears: false, // a charge's line, `from` where which way: laid as it launches from where its target is then and how that goes, and never moved after: its beams run along it. `way`: its own, that too till it `bears` off them
@@ -128,7 +128,7 @@ export function turnsOn(s, target, around = NOTHING) {
   aim(s, target, around);
 }
 
-const turnTo = (s, state) => { s.state = state; s.since = 0; s.burning = false; };
+const turnTo = (s, state) => { s.state = state; s.since = 0; s.burning = false; s.pace = 1; };
 const _to = new Vector3(), _rel = new Vector3(), _own = new Vector3(), _side = new Vector3(), _want = new Vector3(), _q = new Quaternion(), _inv = new Quaternion(), _g = new Vector3();
 const _go = new Vector3(), _end = new Vector3(), _best = new Vector3(), _n = new Vector3(), _wants = new Vector3(), _half = new Vector3();
 const _fires = [0, 0, 0], _on = [true, true, true];
@@ -170,7 +170,7 @@ function pick(s, high, around) {
 const clearOf = (s) => (s.fins[0].on && s.fins[1].on && s.fins[2].on ? FLIGHT.clear : FLIGHT.wide);
 /** How near a run to `end` that begins now comes to where its target is by then, as that goes on: middle to middle, over the first few seconds. */
 function passes(s, target, end) {
-  const { shuts, beat, main, run, power } = FLIGHT, wait = s.state === 'run' ? 0 : shuts + beat, top = run * power[3 - s.engines], gets = top / (main * power[3 - s.engines]); // `gets`: s to its top speed
+  const { shuts, beat, main, run, power } = FLIGHT, wait = s.state === 'run' ? 0 : shuts + beat, top = run * power[3 - s.engines] * s.pace, gets = top / (main * power[3 - s.engines]); // `gets`: s to its top speed
   _n.subVectors(end, s.pos).normalize();
   let least = Infinity;
   for (let t = 0; t <= 6; t += 0.5) {
@@ -382,7 +382,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   let drive = 0;
   if (running) { // (what it still has across counts to its top speed: it goes over into its way, below)
     const along = s.vel.dot(ahead);
-    drive = F.main * power * clamp(((s.hurt ? F.tired : F.run) * power - (along > 0 ? s.vel.length() : along)) / 12);
+    drive = F.main * power * clamp(((s.hurt ? F.tired : F.run) * power * s.pace - (along > 0 ? s.vel.length() : along)) / 12);
   }
   else if (s.state === 'opens') drive = gone ? shoves * F.main * power : off < 0.8 ? clamp(-fast * 2, 0, F.main * 0.6) * power : 0;
   else if (shoves) drive = shoves * F.main * power;

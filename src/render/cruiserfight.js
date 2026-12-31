@@ -153,6 +153,12 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
       if (!p.alive) { if (c.gone.has(p.of) && ship.hurt(p.of, f.velocity)) effects.explosion(p.flight.position, p.plate.kind === 'fin' || p.plate.kind === 'engine' ? 4 : 2.5); } else if (p.dmg.hull < ROGUE.smokes * p.dmg.hullMax) ship.worn(p.of);
     }
     if (!c.alive) return;
+    if (c === sim.darkCruiser) { // it lies dark on the edge: nothing of it burns
+      state.engine = state.kick = state.spark = 0;
+      state.heat.fill(0);
+      state.jets.fill(0);
+      return;
+    }
     state.act = THREE.MathUtils.lerp(d.prevAct, fly.act, alpha);
     state.lean = THREE.MathUtils.lerp(d.prevLean, fly.lean, alpha);
     const runs = fly.state === 'run', slow = Math.max(0, 1 - f.velocity.length() / FLIGHT.run), eased = 1 - Math.exp(-dt * ROGUE.burns);

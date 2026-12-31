@@ -6,7 +6,9 @@ import { FINS, PARTS, UNIT, muzzleAt, standing } from '../src/gen/roguecruiserpl
 import { awayFrom, hullGap, hullOf, hullPoint, isShut, shipHit } from '../src/sim/boss.js';
 import { noteHarm } from '../src/sim/bossquarry.js';
 import { COMES, GONE, HULL, LEAVES, SHEATH, SPARES, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
+import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { FLIGHT } from '../src/sim/roguecruiserflight.js';
+import { POINTS } from '../src/sim/world.js';
 import { DYING } from '../src/gen/cruiserplan.js';
 import { squadronSim } from './handskit.js';
 import { madeBy } from './madekit.js';
@@ -131,12 +133,30 @@ test('each part shot off takes its share of the hull and what it was for: a fin 
   assert.ok(!sim.solidHulls.includes(c));
 });
 
-test('hull alone wins too: with nothing shot off it, it breaks up, and its parts go with it unpaid', () => {
-  const sim = sector(), c = called(sim), score = sim.score;
+test('hull alone wins too: with nothing shot off it, it breaks up, and its parts go with it and pay as if shot off, 600 in all, and their bounty once', () => {
+  const sim = sector(), c = called(sim), score = sim.score, bounty = sim.bounty;
   for (let i = 0; i < 400 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90);
   assert.equal(c.alive, false);
   assert.ok(c.parts.every((p) => !p.alive));
-  assert.equal(sim.score, score);
+  assert.equal(c.parts.reduce((n, p) => n + POINTS[p.role], 0), 600);
+  assert.ok(sim.score - score >= 600, `${sim.score - score}`); // (more by the combo)
+  assert.equal(sim.bounty - bounty, ROGUE_BOUNTY.sheath);
+  run(sim, 2);
+  assert.equal(sim.bounty - bounty, ROGUE_BOUNTY.sheath);
+});
+
+test('gone, it pays only for what was shot off it, and no bounty', () => {
+  const sim = sector(), c = called(sim), score = sim.score, bounty = sim.bounty, part = c.parts[0];
+  part.dmg.hull = 1;
+  shoot(sim, part, part.flight.position.clone(), outOf(c, part), 60, 60);
+  assert.equal(part.alive, false);
+  const paid = sim.score - score;
+  assert.ok(paid >= POINTS[part.role]);
+  c.dmg.hull = 0.1 * c.dmg.hullMax;
+  run(sim, 90, () => sim.player.flight.position.set(0, 0, 0));
+  assert.equal(sim.waveCruiser, null, 'gone');
+  assert.equal(sim.score - score, paid);
+  assert.equal(sim.bounty, bounty);
 });
 
 test('it goes for you, a squadmate, or whoever hurts it most; and one that sits out is come for all the same', () => {
