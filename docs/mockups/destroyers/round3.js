@@ -48,7 +48,7 @@ function barrel(k, { y, tip, end, lit, yokes, w = 1.12 }) {
 
 /**
  * The muzzle: two square blocks that shut to one blunt hammer over the rails' tips and slide straight apart to fire. They ride on
- * three bars across a cradle under the rails and one over them; ribs of burnt steel line their inner faces.
+ * two bars across a cradle under the rails and one over them; ribs of burnt steel line their inner faces.
  */
 function muzzle(k, y, tip, open) {
   const x = open ? 1.86 : 0.87, back = tip + 3.3;
@@ -95,8 +95,8 @@ function scales(k, { x, y, zs, high, long, rake, from, gone }) {
     if (gone && s > 0 && i === 1) return;
     swung(k, [s * x, y, z], s * 0.24, () => {
       k.fin(cut(0), 0.34, [0, 0, 0], 0, { paint: 'accent', cut: 0.1, both: false });
-      k.fin(cut(0.2), 0.5, [0, 0, 0], 0, { paint: 'patch', cut: 0.08, both: false });
-      for (const q of SIDES) box(k, [0.66, 0.42, 0.42], [0, q * high * 0.2, -q * rake * 0.2], 'body', { cut: 0 });
+      k.fin(cut(0.2), 0.5, [0, 0, 0], 0, { paint: 'body', cut: 0.08, both: false });
+      for (const q of SIDES) box(k, [0.66, 0.42, 0.42], [0, q * high * 0.2, -q * rake * 0.2], 'patch', { cut: 0 });
     });
   });
 }
@@ -182,13 +182,13 @@ function racks(k, { x, y, zs, open, out }) {
   const long = zs.at(-1) - zs[0] + 2.3, mid = (zs[0] + zs.at(-1)) / 2, turn = Math.atan2(x(zs.at(-1)) - x(zs[0]), zs.at(-1) - zs[0]);
   for (const s of SIDES) {
     swung(k, [s * (x(mid) - 0.12), y, mid], s * turn, () => {
-      for (const q of SIDES) { box(k, [0.92, 0.24, long], [s * 0.15, q * 1.02, 0], 'patch', { cut: 0.07 }); box(k, [0.18, 0.56, 0.4], [s * 0.44, q * 0.72, q * (long / 2 - 0.3)], 'patch', { cut: 0 }); }
-      box(k, [0.1, 0.12, long - 0.5], [s * 0.6, 1.02, 0], 'accent', { cut: 0 });
+      for (const q of SIDES) { box(k, [1.2, 0.24, long], [s * 0.29, q * 1.02, 0], 'patch', { cut: 0.07 }); box(k, [0.18, 0.56, 0.4], [s * 0.72, q * 0.72, q * (long / 2 - 0.3)], 'patch', { cut: 0 }); }
+      box(k, [0.1, 0.12, long - 0.5], [s * 0.88, 1.02, 0], 'accent', { cut: 0 });
       box(k, [0.16, 1.9, long - 0.2], [0, 0, 0], 'dark', { cut: 0.03 });
       zs.forEach((z, i) => {
         const at = z - mid;
-        k.turned(([a, b, c]) => [s * c, b, at - s * a], () => k.drum([0, 0], [[-0.1, 0.96, 0.94, 'iron'], [0.56, 0.96, 0.94, 'iron'], [0.56, 0.82, 0.8, 'soot'], [0.09, 0.82, 0.8, 'soot'], [0.09, 0.02, 0.02, 'soot']], { seg: 6, both: false }));
-        if (!(open && i === 0)) drone(k, [s * 0.3, 0, at], s);
+        k.turned(([a, b, c]) => [s * c, b, at - s * a], () => k.drum([0, 0], [[-0.1, 0.96, 0.94, 'iron'], [0.84, 0.96, 0.94, 'iron'], [0.84, 0.82, 0.8, 'soot'], [0.09, 0.82, 0.8, 'soot'], [0.09, 0.02, 0.02, 'soot']], { seg: 6, both: false }));
+        if (!(open && i === 0)) drone(k, [s * 0.22, 0, at], s);
       });
     });
     if (open) drone(k, [s * out[0], out[1], out[2]]);
