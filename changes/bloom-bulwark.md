@@ -1,6 +1,6 @@
 ### Added
 
-- **The bulwark, the Bloom's shield walker, in its attacks on Cairn** (debug keys only, from sector 7; nothing in play). It
+- **The bulwark, the Bloom's shield walker, in its attacks on Cairn**, which now come in a run (from sector 7). It
   climbs out of a pod in the place of four soldiers and walks slowly ahead of the rest on four great slabs, two at a
   time, its gate taking most of a shot from ahead and nothing from the side, behind or above. Well short of a gun, the wall or the tower it
   stops, opens its back and sends four small missiles up and down on it, about every 9 seconds; it never shoots at you. A missile
