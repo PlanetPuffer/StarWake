@@ -89,6 +89,7 @@ const ITS_WAKE = Object.freeze({ points: STAYS.points, strength: 0.55, slim: Obj
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
+const DART_WIDE = 7;      // units across: a bulwark's missile landing, about as wide as its body is high
 const smoothstep = (t) => t * t * (3 - 2 * t);
 const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no jump under way (see jump.js jumpLook)
 
@@ -363,6 +364,7 @@ export function* buildView(sim, gfx, base = null) {
       case 'gateOpen':
         gate.show(sim.gate, time);
         break;
+      case 'bulwarkHit': effects.dartBurst(ev.at, DART_WIDE); break;
       case 'starwakeShell': itsRoad.burst(ev.pos, SHELLS.blast * 1.5); break;
       case 'starwakeHint': itsSky.hint(camera); break;
       case 'closeCall': closeRoll.kick(ev.side); break;
@@ -541,6 +543,8 @@ export function* buildView(sim, gfx, base = null) {
     poseOf,
     /** The wrecks that came down on the ground this frame, each `{ pos, size }`: whoever hears them empties it. */
     struck: actors.struck,
+    /** Where the bulwarks' walls came down, likewise. */
+    trodden: landed?.trodden ?? [],
     /** On screen from now on, in place of the view that was. */
     enter() {
       gfx.scene = scene;

@@ -9,6 +9,7 @@ import { flyAhead } from '../src/sim/course.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { createSim } from '../src/sim/world.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
+import { BELLS, LENGTH, UNIT } from '../src/gen/warships/bargelayout.js';
 import { DT, controls, landed } from './simkit.js';
 
 /** The bosses that fly a course. */
@@ -26,8 +27,9 @@ const still = (sim) => {
   sim.player.flight.velocity.set(0, 0, 0);
   return controls(sim, { throttle: -1 });
 };
-/** How far off its middle a pilot circles: 200 clear of its bow; the barge's prows are 470 before hers. */
-const RING = { barge: 700 };
+const PROWS = LENGTH - BELLS[0][2] * UNIT; // the barge's, so far before her middle
+/** How far off its middle a pilot circles: 200 clear of its bow, 230 of the barge's prows. */
+const RING = { barge: PROWS + 230 };
 /** Round the boss at cruise, one way or the other. */
 const circle = (way) => (sim, boss) => {
   const out = sim.player.flight.position.clone().sub(boss.flight.position), d = out.length();
@@ -87,9 +89,9 @@ function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt',
   out.round *= 60 / seconds;
   return out;
 }
-/** How far ahead of its middle a pilot is parked on its bow: 100 to 350 clear of it; the barge, whose prows are 470 before her
- * middle and come round 240 to each side of it, from 150: with less, at the speed of her legs, neither stopping nor turning keeps them off you. */
-const AHEAD = { barge: [620, 720, 820], carrier: [320, 420, 570], arsenal: [230, 330, 480], dreadnought: [320, 420, 570] };
+/** How far ahead of its middle a pilot is parked on its bow: 100 to 350 clear of it; the barge, whose prows reach so far before her
+ * middle and come round wide to each side of it, from 150: with less, at the speed of her legs, neither stopping nor turning keeps them off you. */
+const AHEAD = { barge: [150, 250, 350].map((clear) => PROWS + clear), carrier: [320, 420, 570], arsenal: [230, 330, 480], dreadnought: [320, 420, 570] };
 /** Degrees round a still pilot a minute, at least: the bigger ship is the statelier, and the barge is by far the longest of them: her legs run
  * nearly twice as far off you as the Carrier's, more slowly, and she stops them to turn her bow in. */
 const ROUND = { barge: 75, carrier: 155, arsenal: 170, dreadnought: 175 };

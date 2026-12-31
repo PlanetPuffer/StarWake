@@ -115,7 +115,7 @@ the Pulsar. Offered and not taken: the Foundry, the Claw, the Siege Gun, the Ram
 - As hard as it plays today is fine, harder than other sectors. Nothing may be seen to appear or change as you fly near (this holds everywhere).
 - Littered space, fuller but not messy, no town built of it, no gloom. The Breaking Shore is seen at sunrise.
 
-**The rogue cruiser** (H, the sheath: spec `docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md`; its model is built, PR 1 of 7)
+**The rogue cruiser** (H, the sheath: spec `docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md`; PRs 1 to 3 of 7 built: its model, its flying and its first weapons, behind Tab+Space)
 - Like a pirate ship of space, not of the sea, and not one more warship. It comes only when rogues join a fight as the
   third side.
 - Two arrivals: with its gang, or waiting at the edge till both sides are worn. It chases, gets away hurt and comes back

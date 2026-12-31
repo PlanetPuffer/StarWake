@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BARGE } from '../src/gen/warships/barge.js';
-import { BANKS, BARRELS, CATCH, DRUM, DRUMS, mouthAt } from '../src/gen/warships/bargelayout.js';
+import { BANKS, BARRELS, CATCH, DRUM, DRUMS, UNIT, mouthAt } from '../src/gen/warships/bargelayout.js';
 import { get } from '../src/render/kitbuild.js';
 import { bears, clearLine, mouthOf } from '../src/sim/bargebeam.js';
 import { HOLD_BEAM, SCRAP, barrelMouth, emitterOf, scrapWay } from '../src/sim/bargefight.js';
@@ -36,7 +36,7 @@ test('her swivels stand where they are drawn, and their mouths where the layout 
   for (const [p, plan] of swivels) {
     for (const [yaw, pitch] of [[0, 0], [1.2, 0.5], [-2.6, -0.2]]) {
       Object.assign(p.pivots[0], { yaw, pitch });
-      p.flight.position.fromArray(plan.pivot).multiplyScalar(7).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+      p.flight.position.fromArray(plan.pivot).multiplyScalar(UNIT).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
       p.flight.quaternion.copy(boss.flight.quaternion);
       if (plan.frame[1][1] < 0) p.flight.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI));
       const want = mouthAt(plan, yaw, pitch, V()).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
@@ -55,7 +55,7 @@ test('all round her, whatever her emitter and her drums say they bear on, a line
       for (let k = 0; k < 40; k++) turnPivot(p, 0, way.copy(at).sub(pivotPoint(p, 0, mouth)).normalize(), 1);
       mouthOf(p, mouth);
       assert.ok(clearLine(boss, mouth, at, HOLD_BEAM.pad - 0.5, i < 3 ? i : -1), `${p.role} ${i} at ${at.toArray().map(Math.round)}`);
-      assert.ok(barrel(p, 0, way).angleTo(at.clone().sub(mouth)) < 0.01 + Math.asin((DRUM.mouth[1] * DRUM.s * 7) / (at.distanceTo(p.flight.position) - 92)) * (i < 3), 'and along its barrel');
+      assert.ok(barrel(p, 0, way).angleTo(at.clone().sub(mouth)) < 0.01 + Math.asin((DRUM.mouth[1] * DRUM.s * UNIT) / (at.distanceTo(p.flight.position) - 13.1 * UNIT)) * (i < 3), 'and along its barrel');
     }
     return n / ROUND.length;
   });
@@ -65,7 +65,7 @@ test('all round her, whatever her emitter and her drums say they bear on, a line
 
 test('nor does it meet any triangle of the hull she is drawn with', () => {
   const { boss } = meet(V(0, 0, -900)), part = emitterOf(boss), { position, act } = get({ warship: BARGE }, true).geometry.attributes, hull = [];
-  for (let v = 0; v < position.count; v += 3) if (act.getX(v) < 0) hull.push([0, 1, 2].map((i) => V().fromBufferAttribute(position, v + i).multiplyScalar(7)));
+  for (let v = 0; v < position.count; v += 3) if (act.getX(v) < 0) hull.push([0, 1, 2].map((i) => V().fromBufferAttribute(position, v + i).multiplyScalar(UNIT)));
   assert.ok(hull.length > 40000, `${hull.length}`);
   const ray = new THREE.Ray(), way = V(), mouth = V(), hit = V();
   let n = 0;

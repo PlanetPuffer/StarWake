@@ -1,6 +1,7 @@
 // The prison barge's waves (sim/bargewaves.js), her riot line and her elites by turns, and the elites themselves (sim/bargeelites.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { UNIT } from '../src/gen/warships/bargelayout.js';
 import { MAX_ENEMIES } from '../src/sim/world.js';
 import { ELITES, pairMark } from '../src/sim/bargeelites.js';
 import { WAVES } from '../src/sim/bargewaves.js';
@@ -167,7 +168,7 @@ test('two elites, three from sector 8, out of the hatch and through nothing of h
       if (pair(m).length) assert.ok(m.ai.hatch.open > 0.3, 'the hatch is up');
     } }));
     assert.equal(pair(m).length, many);
-    assert.ok(first.z > 38 * 7 && first.z < 44 * 7 && Math.abs(first.x) < 80, 'the first is seen in the hatch');
+    assert.ok(first.z > 38 * UNIT && first.z < 44 * UNIT && Math.abs(first.x) < 11.4 * UNIT, 'the first is seen in the hatch');
   }
 });
 

@@ -2,12 +2,15 @@
 // go off early when shot, hers with them; and none is left once she is gone. And that nobody finds a place by her where nothing comes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { RACK, UNIT } from '../src/gen/warships/bargelayout.js';
 import { BROADSIDE } from '../src/sim/bargebroadside.js';
 import { FIRE_DRUMS, asternOf, fireAt, rackEnd } from '../src/sim/bargefuel.js';
 import { TURNS } from '../src/sim/bargeturns.js';
 import { V, meet, on, said, shoot } from './bargelinekit.js';
 
-const ASTERN = V(0, 60, 800), wants = ['fuel'], { rolls, burns, each } = FIRE_DRUMS;
+const ASTERN = V(0, 60, RACK.end * UNIT + 286), // as far behind her rack, however long she is
+  OFF = 57 * UNIT, HARD = 37.7 * UNIT, // off her flank, and hard against it
+  wants = ['fuel'], { rolls, burns, each } = FIRE_DRUMS;
 const rolled = (m) => on(m, 12, () => m.ai.fuel.out.length === each);
 
 test('from her third stage, at one dead astern: every drum off the end of its rack, one after another', () => {
@@ -81,7 +84,7 @@ test('one that goes off early hurts what of hers is beside it: a rogue, and her 
 });
 
 test('dead astern of her tower, off either flank and hard against it, what is meant for there begins every cycle of it', () => {
-  for (const [at, what, { every }] of [[ASTERN, 'rattles', FIRE_DRUMS], [V(400, -20, 40), 'lights', BROADSIDE], [V(-400, -20, 40), 'lights', BROADSIDE], [V(264, -10, 40), 'lights', BROADSIDE], [V(-264, -10, 40), 'lights', BROADSIDE]]) for (const stage of [3, 4]) {
+  for (const [at, what, { every }] of [[ASTERN, 'rattles', FIRE_DRUMS], [V(OFF, -20, 40), 'lights', BROADSIDE], [V(-OFF, -20, 40), 'lights', BROADSIDE], [V(HARD, -10, 40), 'lights', BROADSIDE], [V(-HARD, -10, 40), 'lights', BROADSIDE]]) for (const stage of [3, 4]) {
     const m = meet(at, { stage, wants: ['grip', 'broadside', 'fuel', 'rockets', 'scrap'] }), came = [0];
     m.ai.block.side = at.x > 0 ? -1 : 1; // (the flank she keeps in her last stage: bargestorm.test.js has the other)
     on(m, 50, () => false, { each: (t) => { if (said(m, what).length >= came.length) came.push(t); m.boss.dmg.hull = m.boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01); m.boss.phase = stage; } });
