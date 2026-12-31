@@ -13,7 +13,9 @@ import { cam, f, ride, sector, sim, sw, v } from '../kit.js';
 const BLUE = 0x4fa8ff, ORANGE = 0xff8a2a, GREEN = 0x8dff4a, DT = 1 / 60, HIGH = new THREE.Vector3(0, 300, 0), YOU = Object.freeze({ least: 1 });
 const ease = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, hash = (i, s = 0) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
 const A = (p) => p.toArray(), guns = (kind) => GUNS.flatMap((g, i) => (g.kind === kind ? [i] : [])), [LAMPS, SIEGE, BLOOM] = ['compact', 'hegemony', 'bloom'].map(guns);
-let ship, s, t, fx, path, act, heard, told, sparks;
+let ship, s, t, fx, path, told, sparks;
+let act; // (what this scene does, step by step)
+let heard; // (how a place sounds from where you are)
 
 /** Empty space, you on `way(t)` (a place at `t` seconds), and it as `flight` says, `warm` seconds on already; `plays(t)` is what it does. */
 function begin(way, flight, plays, { warm = 0, first = () => {} } = {}) {
