@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PODS_ALONE, STAYS, POD_WAY, podOut, podsAlone, podsOf, seatsLeft, sideOf, soldiersOf } from '../src/sim/podsboth.js';
+import { SQUAD } from '../src/sim/baseattack.js';
 import { BELLS_MOST, POD_TIME } from '../src/sim/podtime.js';
 import { settleBoth, beginBoth, createGroundAlone } from '../src/sim/baseboth.js';
 import { BLOOM_EVERY, BOTH_EVERY, fliersOf } from '../src/sim/baseroster.js';
@@ -26,7 +27,7 @@ function fly(sim, seconds, { each = () => {}, until = () => false } = {}) {
 const over = (sim, o = {}) => crossed(sim, { ...O, ...o });
 const states = (rec) => rec.drops.map((d) => d.at);
 /** What is undecided of it, in soldiers. */
-const undecided = ({ pods, drops }) => (pods.fromDark - pods.dark) * pods.each + seatsLeft({ pods }) * pods.each + drops.reduce((n, d) => n + (d.at === 'gone' || d.at === 'seated' ? 0 : d.at === 'down' ? d.squad?.length ?? pods.each : pods.each), 0);
+const undecided = ({ pods, drops }) => (pods.fromDark - pods.dark) * pods.each + seatsLeft({ pods }) * pods.each + drops.reduce((n, d) => n + (d.at === 'gone' || d.at === 'seated' ? 0 : d.at === 'down' && d.squad ? Math.round((d.squad.reduce((m, v) => m + v.counts, 0) * pods.each) / SQUAD) : pods.each), 0);
 /** What crossing alone must leave be, plain: every pod, where it is, on what clock and with what hulls, and the ship, but for its brood, which it begins as it has settled. */
 const plain = ({ t, tower, broken, sent, waves, drops, pods: { dark, ship: { place, normal, seen, at, bears, packs, parts, horn, ...ship } } }) => ({ t, tower, broken, sent, waves, dark, ship, at, hurt: Object.fromEntries(Object.entries(parts).filter(([, hull]) => hull !== 1)), drops: drops.map(({ at: is, n, gone, lit, t: since, hull, spot, squad, pack, alone, went }) => ({
   is, n, gone, lit, since, hull, spot, soldiers: squad?.length ?? null, hulls: squad?.map((b) => b.hull) ?? null, far: pack && pack.far, places: pack && pack.places, halt: pack && pack.halt })) });

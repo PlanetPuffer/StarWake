@@ -8,6 +8,7 @@
 import { Vector3 } from 'three';
 import { offWall } from '../gen/baseplan.js';
 import { openAt } from './basevehicles.js';
+import { BULWARK } from './bulwark.js';
 import { shipGap, shipHit } from './boss.js';
 import { hypot2, hypot3 } from './hypot.js';
 
@@ -53,7 +54,7 @@ export function diggerOf(draw, n = 1, taken = -1) {
  * The diggers of `packs` (packs.js). `list`: all of theirs that live on the ground, each `{ ship, room, digger? }`; `lane(lane, far, i)`: the place so far along it; `whole(pack)`, `ways` as packs.js has them;
  * `hits(ship, on, harm, way)`: what a bite does; `rng`: their own stream.
  */
-export function createDiggers({ sim, emit, hits }, { ground, list, lane: along, whole, ways, rng }) {
+export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane: along, whole, ways, rng }) {
   const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage), R = DIGGER.radius;
   const tells = (b, what, more) => emit({ type: 'digger', what, id: b.ship.id, pos: b.ship.flight.position.clone(), yaw: b.yaw, ...more });
   const isOpen = (x, z, half = DIGGER.half) => openAt(x, z, half, garage);
@@ -70,10 +71,13 @@ export function createDiggers({ sim, emit, hits }, { ground, list, lane: along, 
     if (what) tells(b, what, more);
   }
 
+  /** Whether what is left of a bulwark lies at (x, z). */
+  const inWreck = (x, z) => wrecks.some(({ ship: { flight: { position: p }, radius } }) => hypot2(p.x - x, p.z - z) < R + radius + 1);
   /** Whether nobody stands within its reach of (x, z): theirs, yours, or what drives and lies on your ground. */
   function clearOf(b, x, z) {
     const off = (e, reach) => !e.alive || hypot2(e.flight.position.x - x, e.flight.position.z - z) > R + reach || Math.abs(e.flight.position.y - high(x, z)) > 30;
     for (const o of list) if (o !== b && !o.ship.under && !off(o.ship, o.digger ? R + 1 : o.ship.radius + 1)) return false;
+    if (inWreck(x, z)) return false;
     for (const { e, kind } of ground.marks) if (kind === 'car' && !off(e, e.radius + 1)) return false;
     if (!off(sim.player, sim.player.radius + 1)) return false;
     for (const e of sim.wing) if (!off(e, e.radius + 1)) return false;
@@ -121,7 +125,24 @@ export function createDiggers({ sim, emit, hits }, { ground, list, lane: along, 
     }
     return null;
   }
-  const taken = (b, d) => list.some((o) => o !== b && o.digger && o.door && !o.ship.under && hypot2(o.door.x - d.x, o.door.z - d.z) < 2 * R + 1);
+  /** Whether a bulwark has yet to come by (x, z), or stands there: those make way for nobody. */
+  function onWayOf(o, x, z) {
+    const { lane } = o.pack, last = lane.went.at(-1), clear = R + BULWARK.half + 1;
+    for (let far = Math.min(o.far, last); ; far = Math.min(last, far + 4)) {
+      const at = along(lane, far, 0);
+      if (hypot2(at.x - x, at.z - z) < clear) return true;
+      if (far >= last) return false;
+    }
+  }
+  /** Whether another has door `d`: a digger, or a bulwark on its way, or what is left of one, anywhere from the face to where it starts straight for it. */
+  function taken(b, d) {
+    for (const o of list) if (o !== b && o.digger && o.ship.alive && o.door && !o.ship.under && hypot2(o.door.x - d.x, o.door.z - d.z) < 2 * R + 1) return true;
+    for (let back = 0; ; back = Math.min(d.back, back + 6)) {
+      const x = d.x - d.dx * back, z = d.z - d.dz * back;
+      if (inWreck(x, z) || list.some((o) => o.bulwark && o.ship.alive && onWayOf(o, x, z))) return true;
+      if (back >= d.back) return false;
+    }
+  }
   /** The best way at `on` from (x, z): of eight round it the nearest it can go. */
   function doorOf(b, on, x, z) {
     const { x: ox, z: oz } = on.flight.position, first = Math.atan2(oz - z, ox - x);
