@@ -52,7 +52,7 @@ Two states. You can tell them apart from far off.
 - **The slugs are gone.** *(Ruling)* The fins threw glowing slugs in sheet 4. A fin that both pushes and shoots says two things with one light. The jets hurt nobody.
 - **The charge's line is fixed as it launches**, from where you are then and how you are going. It turns off it only to give way: to you as it reaches you, or to a great body.
 - **How near a charge passes,** its hull from you, at the least, over 100 seeds: 74 if you stay still, 82 if you fly straight, 79 if you weave, 56 if you come at it, 7 if you circle. Its beams pass one who flies straight at it by about 80: to be looked at when the charge gets its harm. On the boost you can still fly into it: an ordinary knock, as with any great ship.
-- **It leaves** below 15% of the hull it has at that meeting (section 8): it shuts, flies off at 122, and is gone once it is 2,600 from everyone and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
+- **It leaves** below 15% of the hull it has at that meeting (section 8): it shuts, flies off at 122, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
 - **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
 
 ## 4. What it fires
@@ -206,7 +206,7 @@ Measured as the navies' cruisers are, with `tests/tools/crescentfight.mjs` and a
 3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
 4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Also to settle there, both written here as built: a bolt that hits you is drawn ending at you, though its line goes on and can harm a ship behind; and the spit runs under the rest in the second stage as well as the first.
 5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
-6. **Leaving and coming back,** by the rules of section 8.
+6. **Leaving and coming back,** by the rules of section 8. Built so far: it leaves at 15%, but measures its 2,600 from you and yours only.
 7. **Its page, its last sounds, its film.**
 
 ## 13. Open with the owner
@@ -255,6 +255,6 @@ Rulings, beyond section 4:
 - **If one of a pair breaks off,** the other goes on.
 - **No shock if the bolt did nothing.**
 - **Acid at a squadmate during a pair** is no attack at you.
-- **The acid is 20 drops a second of 1 harm.** A drop loses its glow over its last 120 units to your eye, its core staying.
+- **The acid is 20 drops a second of 1 harm.** A drop loses its glow from 120 units off your eye, and from 60 the whole drop shrinks and dims.
 - **The spit runs under the rest** in the second stage as well as the first.
 - **A bolt that hits you is drawn ending at you,** though its line goes on and can harm a ship behind.
