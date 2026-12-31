@@ -430,3 +430,16 @@ The ship small in the sky, its pods coming down from it. By `attackBase('fight',
 - **Still outside**: who crosses every 40 s, 25 in 100 below the best in a siege and 17 in an assault (the aim: 15); weak hands in an assault at 5 and 8, 21 behind a navy's each (the aim: 12). At 0.42 the assaults' orders are all within 8, and weak hands win 23 at 8 and 18 at 5: what mends them is the same number that holds the full base down, so it is one or the other till the base's own guns count for more against a pack left alone (the guard takes some 8 in 100 off it, 18 off a navy's squad). In a siege the waves come every 80 s and he crosses every 90 or so: he is above as most of them land.
 - **Ruled, 30 December.** `PODS_ALONE.most` stays 0.46 in an assault: 0.42 lets a full base alone hold too many, against the owner's 18 to 20 in 24. That a pilot who crosses every 40 s wins 18 of 24 sieges and 20 of 24 assaults at 8 is accepted. Weak hands at 5 and 8 in an assault (16 and 18 of 24) are looked at again when the attack comes in runs (`bloom-comes`).
 - **What the comms say of a pack left alone**: "A PACK IS HITTING THE TOWER" as it is through, since it may be found outside a wall that stands; "A PACK IS BEATEN · TOWER AT n%" as the last of it is shot.
+
+## Built: it comes in a run (`bloom-comes`, PR 6)
+
+**What it is.** The attack is in normal runs: clear a sector the Bloom holds, whatever is in it, and it may come for Cairn as a navy does. A pilot of the Bloom's never angers it.
+
+- **How often** (`basepace.mjs`, 600 runs a cell, one attack every so many sectors, before and after): sectors 3 to 8, 12.4 to 11.7; 4 to 10, 8.8 to 8.3; 8 to 14, 5.8 to 5.5. Skipping every one costs 6.0% of a run's earnings at 4 to 10 and 10.2% at 8 to 14 with the usual base, 14.4% at worst (everything built, 8 to 14, the front pushed): under the 15%, so every anger of the Bloom's counts.
+- **The front line's push** counts as 0 for it (`lineFor`). A sector it holds is asked before a navy's, and the first anger owed stands.
+- **Told** by one card (`attackCard`): its pods (6, 12, 18) and, at Radar II, the sides the first wave falls on, drawn from the fight's own seed, so the card is right. `MORE PODS` names the sides, or those left free where they are fewer; in the comms only. Of the waves off its ship it is said only while pods are left in the seats, with no more sides than pods.
+- **Outposts**: its raid may go for one, as a navy's. Only what is dropped on an outpost wears it: a striker's own shots, which go off as they pass, counted as well and broke it every time. A navy's attacks are the same to the last bit (`simtrace`: 18 on Cairn, 3 with outposts, 10 whole ones to their end).
+- **Heard**: the packs hum on the march, a pod lets go of its seat.
+- Differs from the design: the pod and the soldier have no page of their own in the codex. A page needs a show, and nothing stages them away from your base's ground; the Crescent's page tells of them.
+
+**Its bands** are tests (`tests/basebandsbloom.test.js`, `basebandsbloomspace.test.js`, `basebandsbloomboth.test.js`), with a navy's own limits. The last tuning waits for `garage-fights` and `bloom-bulwark`, which both move the figures.
